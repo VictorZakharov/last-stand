@@ -1,0 +1,1 @@
+import{o as e}from"./foeKit-BD68F_nN.js";import{E as t}from"./index-IR7Ie8C2.js";e({colossus:()=>t(`colossus`)});
