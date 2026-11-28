@@ -29,17 +29,20 @@ import { ALE_BOOST } from '../data/tavern';
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 export const KEY_LABEL: Record<SkillKey, string> = { mouse0: 'LMB', mouse2: 'RMB', '1': '1', '2': '2', '3': '3', '4': '4', q: 'Q' };
 
-/** the ale buff's tankard: oak staves, brass bands and a foam head, drawn for ~26 px (an emoji shifted by platform) */
-const ALE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aleWood" x1="0" y1="0" x2="1" y2="0">`
-  + `<stop offset="0" stop-color="#b07a3a"/><stop offset=".5" stop-color="#7a4e22"/><stop offset="1" stop-color="#4a2a10"/></linearGradient></defs>`
-  + `<path d="M14.5 9.5h2.4c2.6 0 2.6 6.5 0 6.5h-2.1" fill="none" stroke="#1f1006" stroke-width="3" stroke-linecap="round"/>`
-  + `<rect x="4" y="9" width="11" height="11" rx="1.6" fill="url(#aleWood)" stroke="#1f1006" stroke-width="1.1"/>`
-  + `<rect x="4" y="11.2" width="11" height="2.2" fill="#e8b050"/><rect x="4" y="16.6" width="11" height="2.2" fill="#e8b050" opacity=".9"/>`
-  + `<rect x="5.8" y="10" width="2" height="8.4" fill="#fff" opacity=".28"/>`
-  + `<ellipse cx="9.5" cy="9" rx="6.2" ry="2.6" fill="#fff6e2" stroke="#b98f5a" stroke-width=".9"/>`
-  + `<circle cx="5.8" cy="6.8" r="1.8" fill="#fffdf4" stroke="#b98f5a" stroke-width=".8"/>`
-  + `<circle cx="9.4" cy="5.6" r="2.3" fill="#fffdf4" stroke="#b98f5a" stroke-width=".8"/>`
-  + `<circle cx="13.2" cy="7" r="1.6" fill="#fffdf4" stroke="#b98f5a" stroke-width=".8"/></svg>`;
+/** the ale buff's mug: amber beer in glass under an overflowing foam head, drawn for ~28 px (an emoji shifted by platform) */
+const ALE_ICON = `<svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="aleBeer" x1="0" y1="0" x2="1" y2="0">`
+  + `<stop offset="0" stop-color="#f2b23e"/><stop offset=".55" stop-color="#c67a17"/><stop offset="1" stop-color="#7a3f08"/></linearGradient></defs>`
+  + `<path d="M18.5 11h2.2c3.2 0 3.2 8.5 0 8.5h-2" fill="none" stroke="#a06a28" stroke-width="4.6" stroke-linecap="round"/>`
+  + `<path d="M18.5 11h2.2c3.2 0 3.2 8.5 0 8.5h-2" fill="none" stroke="#241104" stroke-width="3" stroke-linecap="round"/>`
+  + `<rect x="4.5" y="10.5" width="14" height="13" rx="2.5" fill="url(#aleBeer)" stroke="#241104" stroke-width="1.4"/>`
+  + `<rect x="6.6" y="12.5" width="2.4" height="9" rx="1.2" fill="#ffe9b0" opacity=".55"/>`
+  + `<rect x="4.5" y="10.5" width="14" height="13" rx="2.5" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".7"/>`
+  + `<path d="M4.5 13c0-1 1-1.4 1-2.5l12.5 0c0 1.1 1 1.5 1 2.5l-14.5 0z" fill="#fff6e0"/>`
+  + `<ellipse cx="11.5" cy="9.5" rx="7.5" ry="3.2" fill="#fff8e6" stroke="#c49a5a" stroke-width="1"/>`
+  + `<circle cx="6.5" cy="6.8" r="2.2" fill="#fffdf2" stroke="#c49a5a" stroke-width=".9"/>`
+  + `<circle cx="11" cy="5.4" r="2.8" fill="#fffdf2" stroke="#c49a5a" stroke-width=".9"/>`
+  + `<circle cx="15.8" cy="7" r="1.9" fill="#fffdf2" stroke="#c49a5a" stroke-width=".9"/>`
+  + `<path d="M16.8 12.5c.8 1.6.8 4.4 0 6" fill="none" stroke="#fff3cf" stroke-width="1.4" opacity=".7" stroke-linecap="round"/></svg>`;
 
 interface HotbarSlot { key: SkillKey; el: HTMLElement; cd: HTMLElement; cdt: HTMLElement; def: SkillDef | null }
 let slots: HotbarSlot[] = [];
