@@ -39,9 +39,9 @@ const ALE_ICON = `<svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradi
   + `<rect x="4.5" y="10.5" width="14" height="13" rx="2.5" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".7"/>`
   + `<path d="M4.5 13c0-1 1-1.4 1-2.5l12.5 0c0 1.1 1 1.5 1 2.5l-14.5 0z" fill="#fff6e0"/>`
   + `<ellipse cx="11.5" cy="9.5" rx="7.5" ry="3.2" fill="#fff8e6" stroke="#c49a5a" stroke-width="1"/>`
-  + `<circle cx="6.5" cy="6.8" r="2.2" fill="#fffdf2" stroke="#c49a5a" stroke-width=".9"/>`
-  + `<circle cx="11" cy="5.4" r="2.8" fill="#fffdf2" stroke="#c49a5a" stroke-width=".9"/>`
-  + `<circle cx="15.8" cy="7" r="1.9" fill="#fffdf2" stroke="#c49a5a" stroke-width=".9"/>`
+  + `<circle cx="6.6" cy="7" r="1.5" fill="#fffdf2" stroke="#c49a5a" stroke-width=".8"/>`
+  + `<circle cx="11" cy="5.8" r="1.9" fill="#fffdf2" stroke="#c49a5a" stroke-width=".8"/>`
+  + `<circle cx="15.4" cy="7.1" r="1.3" fill="#fffdf2" stroke="#c49a5a" stroke-width=".8"/>`
   + `<path d="M16.8 12.5c.8 1.6.8 4.4 0 6" fill="none" stroke="#fff3cf" stroke-width="1.4" opacity=".7" stroke-linecap="round"/></svg>`;
 
 interface HotbarSlot { key: SkillKey; el: HTMLElement; cd: HTMLElement; cdt: HTMLElement; def: SkillDef | null }
@@ -400,7 +400,7 @@ export function updateHud(): void {
   const aleLife = Math.round(ALE_BOOST.life * 100);
   const aleWaves = `${aleBoost.waves} wave${aleBoost.waves === 1 ? '' : 's'}`;
   const aleHtml = aleBoost.waves > 0
-    ? `<div class="buff ale" title="Ale: +${aleLife}% max health for ${aleWaves} left">`
+    ? `<div class="buff ale" title="Ale: +${aleLife}% max health (lasts ${aleWaves})">`
     + `${ALE_ICON}<span class="bt">+${aleLife}%</span></div>` : '';
   const buffHtml = wardHtml + aleHtml;
   if (lastBuffs !== buffHtml) { buffs.innerHTML = buffHtml; lastBuffs = buffHtml; }

@@ -90,7 +90,7 @@ export async function boostThroughRun(lab: Lab, canary: boolean): Promise<Report
     if (hud !== want) problems.push(`${stage}: wrong ale HUD (${hud})`);
     if (waves > 0) {
       const tip = document.querySelector('#buffs .ale')?.getAttribute('title') ?? '';
-      const wantTip = `Ale: +${Math.round(ALE_BOOST.life * 100)}% max health for ${waves} wave${waves === 1 ? '' : 's'} left`;
+      const wantTip = `Ale: +${Math.round(ALE_BOOST.life * 100)}% max health (lasts ${waves} wave${waves === 1 ? '' : 's'})`;
       if (tip !== wantTip) problems.push(`${stage}: wrong ale hover (${tip})`);
     }
     if (showing !== waiting || (waiting && !notice?.textContent?.includes(`${expectedText} health in your next run, for ${ALE_BOOST.waves} waves`))) {
