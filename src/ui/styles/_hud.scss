@@ -28,6 +28,8 @@
   font-family: var(--font-display); font-size: 17px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .bar .bar-label { position: absolute; top: 3px; z-index: 2; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,.55); text-shadow: 0 1px 2px #000; }
 .bar.life .bar-label { left: 22px; } .bar.energy .bar-label { right: 22px; }
+/* the ale's pill takes the health bar's right end: the numbers step left half a pill so they never slide under it */
+.bar.life.aled .txt { translate: -45px 0; }
 .bar.low .fill { animation: lowpulse .6s infinite alternate; }
 @keyframes lowpulse { to { filter: brightness(1.8); } }
 .gem { width: 64px; height: 64px; z-index: 2; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -76,14 +78,16 @@
 .slot.busy .icon { filter: grayscale(.85) brightness(.4); }
 .slot.sep { margin-left: 10px; }
 
-#buffs { position: absolute; left: calc(50% - 470px); bottom: 76px; display: flex; gap: 4px; }
+/* the buffs ride inside the health bar's bottom-right: the row's right edge anchored there (its own width
+   reaching left, whatever it holds), the numbers making room for the ale's pill */
+#buffs { position: absolute; left: calc(50% - 258px); bottom: 17px; transform: translateX(-100%); z-index: 3; display: flex; gap: 4px; }
 .buff { width: 30px; height: 30px; border: 1px solid var(--frame); display: flex; align-items: center; justify-content: center; font-size: 18px; background: #111;
   position: relative; box-shadow: 0 0 8px rgba(0,0,0,.8); }
 .buff .bt { position: absolute; bottom: -14px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; white-space: nowrap; }
-/* the ale sits on the health bar's top edge as a pill of its own: the icon and its words in a row, nothing hanging
-   below to bridge the gap (the ward keeps its timer under it, so the row itself stays where it was) */
+/* the ale rides inside the health bar's bottom-right as a pill of its own: the icon and `+5%` in a row, nothing
+   hanging below (the ward keeps its timer below, in the margin under the bar). Hoverable, so its waves are a hover away */
 .buff.ale { width: auto; height: 36px; padding: 0 12px 0 8px; gap: 8px; border-radius: 10px; border-color: rgba(216,164,64,.55);
-  background: linear-gradient(180deg, #241610, #0e0a08); color: #ffd98a; position: relative; top: 14px;
+  background: linear-gradient(180deg, #241610, #0e0a08); color: #ffd98a; pointer-events: auto; cursor: $cursor;
   box-shadow: 0 0 0 1px #000, 0 0 10px rgba(216,164,64,.28), inset 0 1px 0 rgba(255,220,150,.18); }
 .buff.ale svg { width: 28px; height: 28px; display: block; }
 .buff.ale .bt { position: static; font-size: 13px; font-weight: 700; color: #ffd98a; text-shadow: 0 1px 2px #000; }
@@ -261,4 +265,4 @@ body.touch #minimap { pointer-events: auto; touch-action: none; -webkit-touch-ca
 #decision  { scale: var(--hud, 1); transform-origin: left top; }
 #banner    { scale: var(--hud, 1); transform-origin: left top; }
 #minimap-wrap { scale: var(--hud, 1); transform-origin: right top; }
-#buffs     { scale: var(--hud, 1); transform-origin: left bottom; left: calc(50% - 470px * var(--hud, 1)); bottom: hud(76px); }
+#buffs     { scale: var(--hud, 1); transform-origin: left bottom; left: calc(50% - 258px * var(--hud, 1)); bottom: hud(17px); transform: translateX(-100%); z-index: 3; }

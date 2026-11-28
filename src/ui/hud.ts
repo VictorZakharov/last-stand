@@ -404,6 +404,7 @@ export function updateHud(): void {
     + `${ALE_ICON}<span class="bt">+${aleLife}%</span></div>` : '';
   const buffHtml = wardHtml + aleHtml;
   if (lastBuffs !== buffHtml) { buffs.innerHTML = buffHtml; lastBuffs = buffHtml; }
+  h('.bar.life').classList.toggle('aled', aleBoost.waves > 0);
 
   if (!r) return;
   // objectives
