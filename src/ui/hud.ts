@@ -29,6 +29,18 @@ import { ALE_BOOST } from '../data/tavern';
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 export const KEY_LABEL: Record<SkillKey, string> = { mouse0: 'LMB', mouse2: 'RMB', '1': '1', '2': '2', '3': '3', '4': '4', q: 'Q' };
 
+/** the ale buff's tankard: oak staves, brass bands and a foam head, legible at 20 px (an emoji shifted by platform) */
+const ALE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aleWood" x1="0" y1="0" x2="1" y2="0">`
+  + `<stop offset="0" stop-color="#a8744a"/><stop offset=".5" stop-color="#7a4e26"/><stop offset="1" stop-color="#4a2c12"/></linearGradient></defs>`
+  + `<path d="M14.5 9h2.6c2.4 0 2.4 7 0 7h-2.3" fill="none" stroke="#3a2410" stroke-width="2.6" stroke-linecap="round"/>`
+  + `<rect x="4" y="8.5" width="11" height="11.5" rx="1.6" fill="url(#aleWood)" stroke="#241408" stroke-width="1"/>`
+  + `<rect x="4" y="11" width="11" height="2" fill="#d8a040"/><rect x="4" y="17" width="11" height="2" fill="#d8a040" opacity=".85"/>`
+  + `<rect x="5.6" y="10" width="1.8" height="8.6" fill="#fff" opacity=".22"/>`
+  + `<ellipse cx="9.5" cy="8.5" rx="6" ry="2.4" fill="#fbf3dc" stroke="#c8a878" stroke-width=".8"/>`
+  + `<circle cx="6" cy="6.4" r="1.7" fill="#fff8ea" stroke="#c8a878" stroke-width=".7"/>`
+  + `<circle cx="9.4" cy="5.4" r="2.1" fill="#fff8ea" stroke="#c8a878" stroke-width=".7"/>`
+  + `<circle cx="13" cy="6.6" r="1.5" fill="#fff8ea" stroke="#c8a878" stroke-width=".7"/></svg>`;
+
 interface HotbarSlot { key: SkillKey; el: HTMLElement; cd: HTMLElement; cdt: HTMLElement; def: SkillDef | null }
 let slots: HotbarSlot[] = [];
 /** the hero the hotbar was built for */
@@ -379,9 +391,12 @@ export function updateHud(): void {
   // buffs
   const buffs = h('#buffs');
   const wardHtml = p.ward ? `<div class="buff" style="color:#c9b8ff">◈<span class="bt">${Math.ceil(p.ward.t)}</span></div>` : '';
-  // (the tavern's ale: its share of life and the waves it still lasts, written out, so a finger needs no hover)
+  // (the tavern's ale: its share of life and the waves it still lasts, written out, so a finger needs no hover; a
+  // painted tankard, not an emoji, whose look shifts by platform)
+  const aleLife = Math.round(ALE_BOOST.life * 100);
   const aleHtml = aleBoost.waves > 0
-    ? `<div class="buff ale" style="color:#f0c060">🍺<span class="bt">+${Math.round(ALE_BOOST.life * 100)}% · ${aleBoost.waves}</span></div>` : '';
+    ? `<div class="buff ale" title="Ale: +${aleLife}% max health, ${aleBoost.waves} wave${aleBoost.waves === 1 ? '' : 's'} left">`
+    + `${ALE_ICON}<span class="bt">+${aleLife}% · ${aleBoost.waves}</span></div>` : '';
   const buffHtml = wardHtml + aleHtml;
   if (lastBuffs !== buffHtml) { buffs.innerHTML = buffHtml; lastBuffs = buffHtml; }
 
