@@ -85,7 +85,8 @@ export async function boostThroughRun(lab: Lab, canary: boolean): Promise<Report
     const notice = document.querySelector('#ale-fortified');
     const showing = !!notice?.checkVisibility();
     if (!lifeMatches(waves)) problems.push(`${stage}: wrong max health (${G.player.stats.maxLife})`);
-    if (hud !== (waves > 0 ? `${expectedText} · ${waves}` : '')) problems.push(`${stage}: wrong ale HUD (${hud})`);
+    const want = waves > 0 ? `${expectedText} · ${waves} wave${waves === 1 ? '' : 's'}` : '';
+    if (hud !== want) problems.push(`${stage}: wrong ale HUD (${hud})`);
     if (showing !== waiting || (waiting && !notice?.textContent?.includes(`${expectedText} health in your next run, for ${ALE_BOOST.waves} waves`))) {
       problems.push(`${stage}: wrong Fortified by ale notice`);
     }
