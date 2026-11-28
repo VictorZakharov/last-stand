@@ -393,11 +393,12 @@ export function updateHud(): void {
   const wardHtml = p.ward ? `<div class="buff" style="color:#c9b8ff">◈<span class="bt">${Math.ceil(p.ward.t)}</span></div>` : '';
   // (the tavern's ale: its share of life and the waves it still lasts, written out, so a finger needs no hover; a
   // painted tankard, not an emoji, whose look shifts by platform)
+  // (the pill names the boost alone; its waves are the hover's, so the pill never reads as two numbers)
   const aleLife = Math.round(ALE_BOOST.life * 100);
   const aleWaves = `${aleBoost.waves} wave${aleBoost.waves === 1 ? '' : 's'}`;
   const aleHtml = aleBoost.waves > 0
-    ? `<div class="buff ale" title="Ale: +${aleLife}% max health for ${aleWaves}">`
-    + `${ALE_ICON}<span class="bt">+${aleLife}% · ${aleWaves}</span></div>` : '';
+    ? `<div class="buff ale" title="Ale: +${aleLife}% max health for ${aleWaves} left">`
+    + `${ALE_ICON}<span class="bt">+${aleLife}%</span></div>` : '';
   const buffHtml = wardHtml + aleHtml;
   if (lastBuffs !== buffHtml) { buffs.innerHTML = buffHtml; lastBuffs = buffHtml; }
 
