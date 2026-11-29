@@ -187,9 +187,13 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   // (a rich stash meets dearer wares, cheap ones always among them, never above what the wave sells)
   p.inventory = stashOf();
   delete p.merchant;
-  const rich = stockOf(p).map((it) => it.rarity).sort().join(',');
-  lines.push(`a rich stash meets: ${rich}`);
-  if (rich !== 'epic,epic,epic,magic,rare') problems.push(`a rich stash meets ${rich}`);
+  if (!STOCK_RARITIES.includes('legendary' as TradedRarity)) {
+    lines.push('stock to means: not in this tree');
+  } else {
+    const rich = stockOf(p).map((it) => it.rarity).sort().join(',');
+    lines.push(`a rich stash meets: ${rich}`);
+    if (rich !== 'epic,epic,epic,magic,rare') problems.push(`a rich stash meets ${rich}`);
+  }
   const legendary = p.inventory.find((it) => it.rarity === 'legendary')!;
   const ascendant = p.inventory.find((it) => it.rarity === 'ascendant')!;
   // (into his shop by its door, to his counter)
@@ -311,9 +315,13 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   G.profile.inventory = [...geared('epic', 8, 8), ...geared('rare', 10, 8), ...geared('ascendant', 1, 8)];
   delete G.profile.merchant;
   const wares = stockOf(G.profile);
-  const mixed = wares.map((it) => it.rarity).sort().join(',');
-  lines.push(`a rich stash at wave 8 meets: ${mixed}`);
-  if (mixed !== 'legendary,legendary,legendary,magic,rare') problems.push(`a rich stash at wave 8 meets ${mixed}`);
+  if (!STOCK_RARITIES.includes('legendary' as TradedRarity)) {
+    lines.push('dearer wares to means: not in this tree');
+  } else {
+    const mixed = wares.map((it) => it.rarity).sort().join(',');
+    lines.push(`a rich stash at wave 8 meets: ${mixed}`);
+    if (mixed !== 'legendary,legendary,legendary,magic,rare') problems.push(`a rich stash at wave 8 meets ${mixed}`);
+  }
   const legend = wares.find((it) => it.rarity === 'legendary');
   showMerchant(false);
   showMerchant(true);
