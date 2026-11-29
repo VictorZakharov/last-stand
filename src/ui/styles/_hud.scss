@@ -12,8 +12,9 @@
   display: none;
 }
 
-/* bottom HUD: [health] [abilities] [energy] in a single compact row */
-#bottombar { position: absolute; left: 50%; bottom: hud(12px); transform: translateX(-50%); display: flex; align-items: center; gap: 0;
+/* bottom HUD: [health] [abilities] [energy] in a single compact row, raised so the ale's tab hangs off the health
+   bar's bottom edge with room to spare (the ward's timer hangs there too) */
+#bottombar { position: absolute; left: 50%; bottom: hud(40px); transform: translateX(-50%); display: flex; align-items: center; gap: 0;
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.85)); }
 .bar { position: relative; width: 300px; height: 46px; background: linear-gradient(#0a0808, #1a1414); overflow: hidden;
   @include frame(var(--frame), 0 0 0 1px #000, inset 0 8px 14px rgba(0,0,0,.6)); }
@@ -80,19 +81,22 @@
 
 /* the buffs ride inside the health bar's bottom-right: the row's right edge anchored there (its own width
    reaching left, whatever it holds), the numbers making room for the ale's pill */
-#buffs { position: absolute; left: calc(50% - 258px); bottom: 17px; transform: translateX(-100%); z-index: 3; display: flex; gap: 4px; }
+#buffs { position: absolute; left: calc(50% - 258px); bottom: 10px; transform: translateX(-100%); z-index: 3; display: flex; gap: 8px; align-items: flex-end; }
 .buff { width: 30px; height: 30px; border: 1px solid var(--frame); display: flex; align-items: center; justify-content: center; font-size: 18px; background: #111;
   position: relative; box-shadow: 0 0 8px rgba(0,0,0,.8); }
 .buff .bt { position: absolute; bottom: -14px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; white-space: nowrap; }
-/* the ale hangs off the health bar's bottom-right edge as a pill of its own: the icon and `+5%` in a row, its
-   bottom in the margin under the bar so it all stays visible (the ward keeps its timer below, in the same margin).
-   Hoverable, so its waves are a hover away */
-.buff.ale { width: auto; height: 36px; padding: 0 12px 0 8px; gap: 8px; border-radius: 10px; border-color: rgba(216,164,64,.55);
-  background: linear-gradient(180deg, #241610, #0e0a08); color: #ffd98a; pointer-events: auto; cursor: $cursor;
-  position: relative; top: 15px;
+/* the ale hangs off the health bar's bottom edge as a tab of its own: the icon and `+5%` in a row, its top tucked
+   6 px under the bar so the two read as one piece. Hoverable, so its waves are a hover away */
+.buff.ale { width: auto; height: 36px; padding: 0 12px 0 8px; gap: 8px; border-radius: 0 0 10px 10px; border-color: rgba(216,164,64,.55);
+  border-top: none; background: linear-gradient(180deg, #241610, #0e0a08); color: #ffd98a; pointer-events: auto; cursor: $cursor;
   box-shadow: 0 0 0 1px #000, 0 0 10px rgba(216,164,64,.28), inset 0 1px 0 rgba(255,220,150,.18); }
 .buff.ale svg { width: 28px; height: 28px; display: block; }
-.buff.ale .bt { position: static; font-size: 13px; font-weight: 700; color: #ffd98a; text-shadow: 0 1px 2px #000; }
+.buff.ale .bt { font-size: 13px; }
+/* every buff's words sit in its row, so nothing hangs below into the margin (the ward's timer with them) */
+#buffs .buff { width: auto; height: 30px; padding: 0 10px; gap: 6px; border-radius: 8px; }
+#buffs .buff .bt { position: static; font-size: 12px; font-weight: 700; color: inherit; }
+#buffs .buff.ale { height: 36px; border-radius: 0 0 10px 10px; }
+#buffs .buff.ale .bt { font-size: 13px; }
 
 #target { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 260px; }
 .t-name { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: #f5d27a; text-shadow: 0 2px 4px #000, 0 0 10px #000; }
@@ -267,4 +271,4 @@ body.touch #minimap { pointer-events: auto; touch-action: none; -webkit-touch-ca
 #decision  { scale: var(--hud, 1); transform-origin: left top; }
 #banner    { scale: var(--hud, 1); transform-origin: left top; }
 #minimap-wrap { scale: var(--hud, 1); transform-origin: right top; }
-#buffs     { scale: var(--hud, 1); transform-origin: left bottom; left: calc(50% - 258px * var(--hud, 1)); bottom: hud(17px); transform: translateX(-100%); z-index: 3; }
+#buffs     { scale: var(--hud, 1); transform-origin: left bottom; left: calc(50% - 258px * var(--hud, 1)); bottom: hud(10px); transform: translateX(-100%); z-index: 3; }
