@@ -79,9 +79,12 @@
 .slot.busy .icon { filter: grayscale(.85) brightness(.4); }
 .slot.sep { margin-left: 10px; }
 
-/* the buffs ride inside the health bar's bottom-right: the row's right edge anchored there (its own width
-   reaching left, whatever it holds), the numbers making room for the ale's pill */
-#buffs { position: absolute; left: calc(50% - 258px); bottom: 10px; transform: translateX(-100%); z-index: 3; display: flex; gap: 8px; align-items: flex-end; }
+/* the buffs hang off the health bar's bottom edge, in the bar itself: its right end, 6 px tucked under it so the
+   row and the bar read as one piece at every scale (a viewport-anchored row drifted 14 px off). The bar keeps its
+   fill clipped with its own corners; the numbers make room for the ale's pill */
+.bar.life { overflow: visible; }
+.bar.life .fill, .bar.life .lag { border-radius: 23px 0 0 23px; }
+#buffs { position: absolute; right: 6px; bottom: -30px; z-index: 3; display: flex; gap: 8px; align-items: flex-end; }
 .buff { width: 30px; height: 30px; border: 1px solid var(--frame); display: flex; align-items: center; justify-content: center; font-size: 18px; background: #111;
   position: relative; box-shadow: 0 0 8px rgba(0,0,0,.8); }
 .buff .bt { position: absolute; bottom: -14px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; white-space: nowrap; }
@@ -271,4 +274,4 @@ body.touch #minimap { pointer-events: auto; touch-action: none; -webkit-touch-ca
 #decision  { scale: var(--hud, 1); transform-origin: left top; }
 #banner    { scale: var(--hud, 1); transform-origin: left top; }
 #minimap-wrap { scale: var(--hud, 1); transform-origin: right top; }
-#buffs     { scale: var(--hud, 1); transform-origin: left bottom; left: calc(50% - 258px * var(--hud, 1)); bottom: hud(10px); transform: translateX(-100%); z-index: 3; }
+

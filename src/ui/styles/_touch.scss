@@ -62,7 +62,8 @@ body.touch #bottombar { left: $touch-beside; top: 12px; bottom: auto; transform:
 body.touch .bar { width: var(--touch-bar, 220px); height: 24px; border-radius: 12px !important; border: 1px solid var(--frame-dark) !important; }
 body.touch .bar .txt { font-size: 13px; }
 body.touch .bar .bar-label { display: none; }
-body.touch #buffs { left: $touch-beside; top: touch(76px); bottom: auto; transform: none; transform-origin: left top; }
+/* (out of the health bar, which it rides in on desktop: fixed to the viewport instead) */
+body.touch #buffs { position: fixed; left: $touch-beside; top: touch(76px); bottom: auto; right: auto; }
 body.touch #decision .k { display: none; }
 // (but Continue's while it's sent: its spinner, `_hud.scss`)
 body.touch #decision .cont.sending .k { display: inline-block; }
