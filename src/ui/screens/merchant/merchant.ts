@@ -124,7 +124,7 @@ function render(): void {
   if (!stock.length) wares.textContent = 'Sold out: he restocks after your next runs.';
   if (wanted && !stock.some((it) => it.id === wanted)) wanted = null;
   const piece = stock.find((it) => it.id === wanted);
-  // (his trade's pieces, the best first, so a few rares are at hand before many commons; none above epic)
+  // (his trade's pieces, the best first, so a few rares are at hand before many commons)
   const stash = $('#merchant .mc-stash');
   const tradeable = p.inventory.filter(takes).sort((a, b) => worth(b) - worth(a));
   stash.replaceChildren(...tradeable.map((it) => tile(it, 'Value', worth(it), given.has(it.id), () => {
@@ -132,9 +132,7 @@ function render(): void {
     render();
   })));
   if (!tradeable.length) stash.textContent = 'Nothing in your inventory he takes: bank some gear first.';
-  const kept = p.inventory.length - tradeable.length;
-  $('#merchant .mc-count').textContent = `${p.inventory.length} / ${RUN.stores.inventory}`
-    + (kept ? ` · ${kept} legendary or better he won't take` : '');
+  $('#merchant .mc-count').textContent = `${p.inventory.length} / ${RUN.stores.inventory}`;
   // (the inventory waits for a ware to be chosen: dimmed, and says so)
   $('#merchant .mc-give').classList.toggle('waiting', !piece);
   $('#merchant .mc-hint').textContent = piece

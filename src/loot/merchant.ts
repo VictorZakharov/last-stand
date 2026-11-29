@@ -1,7 +1,7 @@
 // The village's merchant: what gear is worth to him (data/merchant.ts), his stock kept in the hero's profile (one a class
 // and save slot, as everything of a hero is), restocked every few runs, and a trade: gear from the inventory for one piece
-// of his stock, worth at least what he asks. Only banked gear is in the inventory, so nothing unbanked is ever traded, and
-// nothing above epic is (`TRADED`).
+// of his stock, worth at least what he asks. Only banked gear is in the inventory, so nothing unbanked is ever traded.
+// He takes every rarity and sells up to legendary (`TRADED`, `STOCK_RARITIES`).
 import { CLASSES } from '../data/classes/index';
 import { SLOTS } from '../data/items';
 import {
@@ -12,7 +12,7 @@ import { saveProfile } from './profile';
 import { randInt } from '../util';
 import type { Item, Profile, Slot } from '../types';
 
-/** Whether he deals in `item`'s rarity (none above epic). */
+/** Whether he takes `item`'s rarity: everything banked, common to ultimate. */
 export const takes = (item: Item): boolean => (TRADED as readonly string[]).includes(item.rarity);
 
 /** What `item` is worth to the merchant, in the cheapest common's (nothing, for what he doesn't take). */
@@ -89,7 +89,7 @@ export function trade(p: Profile, wantedId: string, ids: readonly string[]): boo
 
 /**
  * The fewest pieces of the inventory worth what he asks for `wanted`, little over it: of the pieces of a lower rarity than
- * his (a player's own epic is never offered for him), the best taken first until they're enough, as few as any can be;
+ * his (a player's own best is never offered for him), the best taken first until they're enough, as few as any can be;
  * then the last one taken swapped for the smallest piece left that's still enough, and any piece dropped that isn't
  * needed, the smallest first. An inventory worth too little gives all it has of them. Equipped gear is never in the inventory.
  */

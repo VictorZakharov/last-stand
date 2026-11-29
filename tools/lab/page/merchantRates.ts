@@ -7,7 +7,7 @@ import { ENEMIES } from '../../../src/data/enemies';
 import { LOOT, WAVES } from '../../../src/data/waves';
 import { CUT, RARITY_VALUE, TRADED, type TradedRarity } from '../../../src/data/merchant';
 
-/** How many of each rarity a stretch of play drops, in `RARITIES`' order (common to ascendant). */
+/** How many of each rarity a stretch of play drops, in `RARITIES`' order (common to ultimate). */
 export type Drops = number[];
 
 /** One drop's chances of each rarity, at `wave` with a reward bonus of `bonus`, as `rollRarity` rolls it. */
@@ -27,7 +27,7 @@ function addDrops(into: Drops, count: number, wave: number, bonus: number): void
 /** What wave `wave` of `biome` drops on average: its foes' kills (heroes' more often and better), its clear's reward,
  *  and a boss wave's boss, as `game/run.ts` rolls them. */
 export function waveDrops(biome: BiomeId, wave: number): Drops {
-  const drops: Drops = [0, 0, 0, 0, 0, 0];
+  const drops: Drops = [0, 0, 0, 0, 0, 0, 0];
   const pool = BIOMES[biome].pool(wave);
   const weightOf = pool.reduce((sum, [, w]) => sum + w, 0);
   const boss = wave % WAVES.bossEvery === 0;
@@ -46,7 +46,7 @@ export function waveDrops(biome: BiomeId, wave: number): Drops {
 
 /** What a run from wave 1 to `last` drops on average. */
 export function runDrops(biome: BiomeId, last: number): Drops {
-  const drops: Drops = [0, 0, 0, 0, 0, 0];
+  const drops: Drops = [0, 0, 0, 0, 0, 0, 0];
   for (let wave = 1; wave <= last; wave++) {
     waveDrops(biome, wave).forEach((count, i) => {
       drops[i] += count;

@@ -1,13 +1,15 @@
-// `lab merchant`: Odo's trade as a player makes it (`src/loot/merchant.ts`, its screen `src/ui/merchant.ts`, his shop
-// `src/world/houses/merchant.ts`), and his prices against the drop rates. First the rates: for each rarity he sells, from the wave
-// he sells it, a run's lesser gear must be worth no more than he asks for each piece of it the run drops (else trading
-// beats playing), and no stock at any level holds anything above epic or a rarity before its wave. Then the trade: a
-// hero of wave 6 given 40 commons, 6 rares and a legendary walks into the shop and presses E at the counter. The screen
-// is up within the window, his full stock shown, the legendary not offered. His epic picked, one common short given:
-// Trade held off, and the trade asked anyway refused, nothing changed. One more: Trade clicked, the commons gone, the
-// epic in the stash, the stock one fewer, saved. His other epic: Auto-fill cheapest pays with a few rares, no epic, enough.
-// Then three runs begun: a new stock, full again. `--canary` puts the epic back in his stock after the trade, which
-// must be caught.
+// `lab merchant`: Odo's trade as a player makes it (`src/loot/merchant.ts`, his screen
+// `src/ui/screens/merchant/merchant.ts`, his shop `src/world/houses/merchant.ts`), and his prices against the drop
+// rates. First the rates: for each rarity he sells, from the wave he sells it, a run's lesser gear must be worth no
+// more than he asks for each piece of it the run drops (else trading beats playing), and no stock at any level holds
+// a rarity above legendary or a rarity before its wave. Then the trade: a hero of wave 6 given 40 commons, 6 rares, a
+// legendary and an ascendant walks into the shop and presses E at the counter. The screen is up within the window, his
+// full stock shown, the legendary and the ascendant both offered (the ascendant worth many times an epic's price). His
+// epic picked, one common short given: Trade held off, and the trade asked anyway refused, nothing changed. One more:
+// Trade clicked, the commons gone, the epic in the stash, the stock one fewer, saved. His other epic: Auto-fill
+// cheapest pays with a few rares, never an epic of his own and never the legendary or the ascendant. At wave 8 his
+// stock holds a legendary, bought with epics. Then three runs begun: a new stock, full again. `--canary` puts the epic
+// back in his stock after the trade, which must be caught.
 import { Vec3 } from './sceneApi.ts';
 import { boxOf } from './lab';
 import type { Lab, Pictured, Report } from './lab';
@@ -16,6 +18,7 @@ import { RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity }
 import { HOUSES, outsideOf } from '../../../src/data/houses';
 import { makeItem } from '../../../src/loot/items';
 import { fewestFor, offer, price, stockedAs, stockOf, takes, trade, worth } from '../../../src/loot/merchant';
+import { showMerchant } from '../../../src/ui/screens/merchant/merchant';
 import { loadProfile } from '../../../src/loot/profile';
 import { objectNear, villageObject } from '../../../src/game/village';
 import { enterRoom } from '../../../src/game/rooms';
@@ -43,7 +46,7 @@ const MOST_PIECES = 30;
 const RUNS_REPORTED = [1, 3, 5, 6, 8, 10, 15];
 const BIOMES_RATED: BiomeId[] = ['crypt', 'forest'];
 /** the rarities he sells above magic, whose road is checked */
-const SOLD: TradedRarity[] = ['rare', 'epic'];
+const SOLD: TradedRarity[] = ['rare', 'epic', 'legendary'];
 
 const element = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
 const tileOf = (box: string, id: string): HTMLElement | null =>
@@ -88,12 +91,16 @@ function checkRates(lines: string[], problems: string[]): void {
   }
 }
 
-/** The stash he's met with: commons and rares of the hero's level, and a legendary he mustn't take. */
-function stashOf(): Item[] {
+/** `count` pieces of `rarity` at `ilvl` for the hero's class. */
+function geared(rarity: Item['rarity'], count: number, ilvl: number): Item[] {
   const cls = CLASSES[G.profile.classId];
-  const of = (rarity: Item['rarity'], count: number): Item[] =>
-    Array.from({ length: count }, () => makeItem({ rarity, ilvl: WAVE, cls }));
-  return [...of('common', COMMONS), ...of('rare', RARES), ...of('legendary', 1)];
+  return Array.from({ length: count }, () => makeItem({ rarity, ilvl, cls }));
+}
+
+/** The stash he's met with: commons and rares of the hero's level, and a legendary and an ascendant he takes. */
+function stashOf(): Item[] {
+  return [...geared('common', COMMONS, WAVE), ...geared('rare', RARES, WAVE), ...geared('legendary', 1, WAVE),
+    ...geared('ascendant', 1, WAVE)];
 }
 
 /** `lab merchant`. */
@@ -169,6 +176,7 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   delete p.merchant;
   p.inventory = stashOf();
   const legendary = p.inventory.find((it) => it.rarity === 'legendary')!;
+  const ascendant = p.inventory.find((it) => it.rarity === 'ascendant')!;
   // (into his shop by its door, to his counter)
   const out = outsideOf('merchant');
   await stand(lab, out.x, out.z, out.facing + Math.PI);
@@ -194,13 +202,14 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (stock.length !== STOCK_RARITIES.length) {
     problems.push(`his stock holds ${stock.length} pieces, not ${STOCK_RARITIES.length}`);
   }
-  if (stock.some((it) => !takes(it))) problems.push('his stock holds a piece above epic');
+  if (stock.some((it) => !takes(it))) problems.push('his stock holds a piece he will not take');
   if (shownWares !== stock.length) problems.push(`the screen shows ${shownWares} of his ${stock.length} wares`);
   stepsAre(1, true, 'opened', lines, problems);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   moments.push(await lab.screen('merchant-step1', ['opened: step 1, choose one of his wares']));
-  if (tileOf('.mc-stash', legendary.id)) problems.push('the stash offers him a legendary');
+  if (!tileOf('.mc-stash', legendary.id)) problems.push('the stash does not offer him a legendary');
+  if (!tileOf('.mc-stash', ascendant.id)) problems.push('the stash does not offer him an ascendant');
   const epics = stock.filter((it) => it.rarity === 'epic');
   if (epics.length < 2) {
     return { text: lines.join('\n'), problems: [...problems, 'his stock has no two epics'], moments };
@@ -210,7 +219,10 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const needed = Math.ceil(price(epic) / worth(common) - 1e-6);
   lines.push(`his epic (level ${epic.ilvl}) asks ${price(epic).toFixed(2)}: ${needed} commons of level ${WAVE}`);
   if (needed > MOST_PIECES) problems.push(`an epic costs ${needed} commons of its level, over ${MOST_PIECES}`);
-  if (offer(p, epic, [legendary.id]).worth !== 0) problems.push('a legendary counts toward a trade');
+  if (offer(p, epic, [legendary.id]).worth !== worth(legendary)) problems.push('a legendary counts for nothing');
+  if (offer(p, epic, [ascendant.id]).worth < 10 * price(epic)) {
+    problems.push('one ascendant pays for less than 10 of his epic prices');
+  }
   // (one short: Trade held off, and refused when asked anyway)
   await lab.clickOn(tileOf('.mc-wares', epic.id)!);
   await lab.step(2);
@@ -272,6 +284,41 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (!offer(G.profile, other, fewest).enough) problems.push('Auto-fill cheapest gave less than he asks');
   if (picked.length > RARES + 1) {
     problems.push(`Auto-fill cheapest gave ${picked.length} pieces with ${RARES} rares at hand`);
+  }
+  // (a wave further on his stock holds a legendary, bought with epics: never the ascendant, never itself)
+  G.profile.records.bestReached = { crypt: 8 };
+  G.profile.inventory = [...geared('epic', 8, 8), ...geared('rare', 10, 8), ...geared('ascendant', 1, 8)];
+  delete G.profile.merchant;
+  const wares = stockOf(G.profile);
+  const legend = wares.find((it) => it.rarity === 'legendary');
+  showMerchant(false);
+  showMerchant(true);
+  await lab.step(SETTLE);
+  if (!legend) {
+    problems.push('at wave 8 his stock holds no legendary');
+  } else {
+    const pricey = price(legend);
+    const paidIn = Math.ceil(pricey / worth(G.profile.inventory.find((it) => it.rarity === 'epic')!) - 1e-6);
+    lines.push(`his legendary (level ${legend.ilvl}) asks ${pricey.toFixed(2)}: ${paidIn} epics of level 8`);
+    if (paidIn > MOST_PIECES) problems.push(`a legendary costs ${paidIn} epics of its level, over ${MOST_PIECES}`);
+    await lab.clickOn(tileOf('.mc-wares', legend.id)!);
+    await lab.clickOn(element('#merchant .mc-fill-best'));
+    await lab.step(2);
+    const paying = [...document.querySelectorAll<HTMLElement>('#merchant .mc-stash .mc-item.picked')]
+      .map((tile) => G.profile.inventory.find((it) => it.id === tile.dataset.id)!);
+    const payingIds = paying.map((it) => it.id);
+    const payingRarities = paying.map((it) => it.rarity).join(', ');
+    lines.push(`Auto-fill cheapest for his legendary: ${paying.length} pieces (${payingRarities})`);
+    moments.push(await lab.screen('merchant-legend'));
+    if (paying.some((it) => rankOf(it) >= rankOf(legend))) {
+      problems.push('Auto-fill cheapest offered a legendary or better for a legendary');
+    }
+    if (!offer(G.profile, legend, payingIds).enough) problems.push('Auto-fill cheapest gave less than he asks');
+    if (trade(G.profile, legend.id, payingIds)) {
+      lines.push(`bought his legendary: ${stockOf(G.profile).length} wares left`);
+    } else {
+      problems.push('the legendary could not be bought with what Auto-fill cheapest gave');
+    }
   }
   // (three runs begun: he restocks, full again)
   const ids = stockOf(G.profile).map((it) => it.id).join();
