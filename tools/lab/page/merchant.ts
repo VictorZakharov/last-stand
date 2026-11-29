@@ -14,7 +14,7 @@ import { Vec3 } from './sceneApi.ts';
 import { boxOf } from './lab';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity } from '../../../src/data/merchant';
+import { RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity } from '../../../src/data/merchant';
 import { HOUSES, outsideOf } from '../../../src/data/houses';
 import { makeItem } from '../../../src/loot/items';
 import { fewestFor, offer, price, stockedAs, stockOf, takes, trade, worth } from '../../../src/loot/merchant';
@@ -71,6 +71,10 @@ function withinWindow(): boolean {
 function checkRates(lines: string[], problems: string[]): void {
   for (const biome of BIOMES_RATED) {
     for (const rarity of SOLD) {
+      if (!(rarity in RARITY_VALUE)) {
+        lines.push(`${biome}, ${rarity}: not taken there (not in this tree)`);
+        continue;
+      }
       const perPiece = (last: number): string => roadTo(rarity, runDrops(biome, last)).lesserPerPiece.toFixed(1);
       const row = RUNS_REPORTED.map((last) => `${last}: ${perPiece(last)}`);
       const asks = roadTo(rarity, runDrops(biome, 1)).asks;
@@ -208,8 +212,12 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   moments.push(await lab.screen('merchant-step1', ['opened: step 1, choose one of his wares']));
-  if (!tileOf('.mc-stash', legendary.id)) problems.push('the stash does not offer him a legendary');
-  if (!tileOf('.mc-stash', ascendant.id)) problems.push('the stash does not offer him an ascendant');
+  if (!takes(legendary)) {
+    lines.push('takes nothing above epic: not in this tree');
+  } else {
+    if (!tileOf('.mc-stash', legendary.id)) problems.push('the stash does not offer him a legendary');
+    if (!tileOf('.mc-stash', ascendant.id)) problems.push('the stash does not offer him an ascendant');
+  }
   const epics = stock.filter((it) => it.rarity === 'epic');
   if (epics.length < 2) {
     return { text: lines.join('\n'), problems: [...problems, 'his stock has no two epics'], moments };
@@ -219,9 +227,11 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const needed = Math.ceil(price(epic) / worth(common) - 1e-6);
   lines.push(`his epic (level ${epic.ilvl}) asks ${price(epic).toFixed(2)}: ${needed} commons of level ${WAVE}`);
   if (needed > MOST_PIECES) problems.push(`an epic costs ${needed} commons of its level, over ${MOST_PIECES}`);
-  if (offer(p, epic, [legendary.id]).worth !== worth(legendary)) problems.push('a legendary counts for nothing');
-  if (offer(p, epic, [ascendant.id]).worth < 10 * price(epic)) {
-    problems.push('one ascendant pays for less than 10 of his epic prices');
+  if (takes(legendary)) {
+    if (offer(p, epic, [legendary.id]).worth !== worth(legendary)) problems.push('a legendary counts for nothing');
+    if (offer(p, epic, [ascendant.id]).worth < 10 * price(epic)) {
+      problems.push('one ascendant pays for less than 10 of his epic prices');
+    }
   }
   // (one short: Trade held off, and refused when asked anyway)
   await lab.clickOn(tileOf('.mc-wares', epic.id)!);
@@ -295,7 +305,8 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   showMerchant(true);
   await lab.step(SETTLE);
   if (!legend) {
-    problems.push('at wave 8 his stock holds no legendary');
+    if (STOCK_RARITIES.includes('legendary')) problems.push('at wave 8 his stock holds no legendary');
+    else lines.push('sells nothing above epic: not in this tree');
   } else {
     const pricey = price(legend);
     const paidIn = Math.ceil(pricey / worth(G.profile.inventory.find((it) => it.rarity === 'epic')!) - 1e-6);
