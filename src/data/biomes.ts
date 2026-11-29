@@ -34,10 +34,12 @@ export interface BiomeDef {
   title: string;
   /** enemy pool unlocked at wave `w`, as [enemy, weight] */
   pool(w: number): [EnemyId, number][];
-  /** its bosses in the order the boss waves meet them: the first on the first boss wave (`WAVES.bossEvery`) no exception
-   *  holds, the second on the next, and round again from the first when the list runs out (each time harder, by
-   *  `SCALING`) */
+  /** its bosses in the order the boss waves meet them: the first on the biome's first boss wave (`firstBossWave`),
+   *  the second on the next, and round again from the first when the list runs out (each time harder, by `SCALING`) */
   bosses: BossRung[];
+  /** the first boss wave of this biome's ladder (its first boss comes there, the boss waves before it hold none:
+   *  wave 10 for both biomes, so each has its two bosses at waves 10 and 15) */
+  firstBossWave: number;
   /** boss waves another boss holds over the ladder (`bossOfWave`): from wave `wave` and every `every` after; the ladder
    *  goes on at the next boss wave none holds */
   bossWaves?: BossWave[];
@@ -79,6 +81,8 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       // (the second rung is an encounter: the Ossuary Cantor and two Bell-Wardens, its choir and its guards)
       { id: 'cantor', short: 'Ossuary Cantor', banner: 'The choir of the dead assembles…', guards: { id: 'bellwarden', count: 2, at: CANTOR_GUARDS } },
     ],
+    // (its two bosses come at waves 10 and 15, then the ladder goes on: the wave 5 boss wave holds none)
+    firstBossWave: 10,
     // (the Ossuary Twins at wave 15, 35, 55...: the ladder holds every other boss wave)
     bossWaves: [{ wave: 15, every: 20, id: 'twinslab', twin: 'twinreliquary', short: 'Ossuary Twins', banner: 'Two rise, bound in bone…' }],
     minimap: { wall: 'octagon', portal: '#b050ff' },
@@ -98,6 +102,8 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { id: 'rootmother', short: 'Rootmother', banner: 'Something stirs beneath the roots…' },
       { id: 'stag', short: 'Stag of Ash', banner: 'Embers drift between the trees…' },
     ],
+    // (its two bosses come at waves 10 and 15, then the ladder goes on: the wave 5 boss wave holds none)
+    firstBossWave: 10,
     minimap: { wall: 'circle', portal: '#70ff60' },
     surface: { floor: 'earth' },
     music: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },
@@ -115,14 +121,17 @@ const exceptionAt = (biome: BiomeId, wave: number): BossWave | undefined =>
 
 /**
  * Wave `wave`'s boss in `biome`, or null on a wave that has none: an exception's where one holds it (`bossWaves`), else
- * its ladder's next rung, the ladder going on only at the boss waves it holds (round again past its end).
+ * its ladder's next rung, the ladder going on only at the boss waves it holds (round again past its end). The ladder
+ * starts at the biome's `firstBossWave`: the boss waves before it hold no ladder boss.
  */
 export function bossOfWave(biome: BiomeId, wave: number): WaveBoss | null {
   if (!isBossWave(wave)) return null;
   const special = exceptionAt(biome, wave);
   if (special) return { id: special.id, twin: special.twin, short: special.short, banner: special.banner };
+  const first = BIOMES[biome].firstBossWave;
+  if (wave < first) return null;
   let held = 0;
-  for (let w = WAVES.bossEvery; w < wave; w += WAVES.bossEvery) if (!exceptionAt(biome, w)) held++;
+  for (let w = first; w < wave; w += WAVES.bossEvery) if (!exceptionAt(biome, w)) held++;
   const ladder = BIOMES[biome].bosses;
   return ladder[held % ladder.length];
 }

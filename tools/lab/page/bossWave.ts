@@ -33,17 +33,18 @@ interface Encounter {
   brought?: EnemyId[];
 }
 
-/** Expected encounters and their readying text, independent of the game's boss selection. */
+/** Expected encounters and their readying text, independent of the game's boss selection (each biome's two bosses
+ *  come at waves 10 and 15, the wave 5 boss wave holding none). */
 const WAVES: Record<BiomeId, Encounter[]> = {
   crypt: [
-    { wave: 5, bosses: ['colossus'], label: 'Readying Colossus' },
-    { wave: 10, bosses: ['cantor', 'bellwarden', 'bellwarden'], label: 'Readying Ossuary Cantor' },
+    { wave: 10, bosses: ['colossus'], label: 'Readying Colossus' },
     { wave: 15, bosses: ['twinslab', 'twinreliquary'], label: 'Readying Ossuary Twins' },
+    { wave: 20, bosses: ['cantor', 'bellwarden', 'bellwarden'], label: 'Readying Ossuary Cantor' },
   ],
   forest: [
-    { wave: 5, bosses: ['thornheart'], label: 'Readying Thornheart' },
-    { wave: 10, bosses: ['rootmother'], label: 'Readying Rootmother', brought: ['seedpod', 'bigpod'] },
-    { wave: 15, bosses: ['stag'], label: 'Readying Stag of Ash' },
+    { wave: 10, bosses: ['thornheart'], label: 'Readying Thornheart' },
+    { wave: 15, bosses: ['rootmother'], label: 'Readying Rootmother', brought: ['seedpod', 'bigpod'] },
+    { wave: 20, bosses: ['stag'], label: 'Readying Stag of Ash' },
   ],
 };
 

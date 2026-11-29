@@ -392,8 +392,10 @@ export function showDecision(): void {
     // and on its own wave
     box.classList.toggle('staked', !r.training);
     $('.bank-stake', box).textContent = r.training ? '' : isCoop() ? 'Keep yours · the rest fight on' : 'Keep all you carry · the run ends';
-    // (the next boss wave's boss, its rung on the battleground's ladder)
-    const boss = Math.ceil(next / WAVES.bossEvery) * WAVES.bossEvery;
+    // (the next boss wave's boss, its rung on the battleground's ladder: the wave 5 boss wave holds none, so the
+    // next one with a boss in it is looked for)
+    let boss = Math.ceil(next / WAVES.bossEvery) * WAVES.bossEvery;
+    while (boss < next + WAVES.bossEvery * 2 && !bossOfWave(G.arena.biome, boss)) boss += WAVES.bossEvery;
     const bossShort = bossOfWave(G.arena.biome, boss)?.short;
     $('.cont-stake', box).textContent = r.training || waiting ? ''
       : bossNext ? `Boss: ${bossNext} · better loot`
