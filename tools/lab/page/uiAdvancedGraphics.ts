@@ -3,11 +3,16 @@ import { readCookie, removeCookie, writeCookie } from '../../../src/core/cookies
 import { lampShadowsAllowed } from '../../../src/core/lamps';
 import { advancedSetting, qualityLevel, qualitySetting } from '../../../src/core/quality';
 import * as renderer from '../../../src/core/renderer';
-import { burst, particles } from '../../../src/fx/particles';
+import * as particlesModule from '../../../src/fx/particles';
 import { isTouch } from '../../../src/ui/touch';
 import type { Lab, Pictured } from './lab';
 import { openPause } from './uiPause';
 import type { Found } from './uiKit';
+
+// (an A/B copies this page's code into main's tree, which has no `smokeEnabled`: read it off the namespace, and the
+// other side runs without the smoke control, saying so, as `shakeNow` does below)
+const { burst, particles } = particlesModule;
+const smokeEnabledHere = (particlesModule as unknown as { smokeEnabled?: () => boolean }).smokeEnabled;
 
 const COOKIE = 'last-stand-advanced';
 const SHAKE_COOKIE = 'last-stand-screen-shake';
@@ -17,10 +22,14 @@ const CHOICES = {
   floorPlants: false,
   simpleTrees: false,
   particles: 0.5,
+  smoke: false,
   lampShadows: false,
 } as const;
 type Key = keyof typeof CHOICES;
 const KEYS = Object.keys(CHOICES) as Key[];
+
+/** The keys this tree's page has a control for: the A/B's other side lacks the new ones, and says so. */
+const keysHere = (): Key[] => KEYS.filter((key) => !!document.querySelector(`#opt-adv-${key}`));
 
 /** The selected-button regression the lab must detect independently of the saved setting. */
 export const ADVANCED_CANARY = { name: 'bloomShare selection', what: 'a wrong selected Bloom button' };
@@ -138,7 +147,7 @@ function outputs(lab: Lab): string {
   } finally {
     particles.glow.count = previous;
   }
-  return `bloom ${renderer.bloomDrawn() ? 'on' : 'off'}, lamp shadows ${lampShadowsAllowed() ? 'on' : 'off'}, ${spawned}/8 particles`;
+  return `bloom ${renderer.bloomDrawn() ? 'on' : 'off'}, lamp shadows ${lampShadowsAllowed() ? 'on' : 'off'}, ${spawned}/8 particles${smokeEnabledHere ? `, smoke ${smokeEnabledHere() ? 'on' : 'off'}` : ''}`;
 }
 
 /** Check each choice in the UI and cookie, then verify live overrides outlast a preset change and Auto clears them. */
@@ -147,7 +156,9 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
   const problems: string[] = [];
   const previousQuality = qualitySetting();
   const previousCookie = readCookie(COOKIE);
-  const previousChoices = new Map(KEYS.map((key) => [key, advancedSetting(key)]));
+  const keys = keysHere();
+  for (const key of KEYS) if (!keys.includes(key)) lines.push(`  ${key}: not in this tree`);
+  const previousChoices = new Map(keys.map((key) => [key, advancedSetting(key)]));
   const checkOutputs = (phase: string, expected: string): void => {
     const actual = outputs(lab);
     lines.push(`  ${phase}: ${actual}`);
@@ -161,7 +172,7 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
   };
   try {
     await choosePreset('high');
-    for (const key of KEYS) {
+    for (const key of keys) {
       await press(lab, target(`#opt-adv-${key} button[data-v="${CHOICES[key]}"]`));
     }
     if (canary) {
@@ -169,25 +180,26 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
       target('#opt-adv-bloomShare button[data-v="1"]').classList.add('active');
     }
     const kept = JSON.parse(readCookie(COOKIE) ?? '{}') as Record<string, unknown>;
-    for (const key of KEYS) {
+    for (const key of keys) {
       if (!selectionOk(key, String(CHOICES[key]))) problems.push(`${key} selection did not show the clicked choice`);
       if (kept[key] !== CHOICES[key]) problems.push(`${key} did not save the clicked value and type`);
     }
-    checkOutputs('High overridden', 'bloom off, lamp shadows off, 4/8 particles');
+    const overridden = `bloom off, lamp shadows off, 4/8 particles${smokeEnabledHere ? ', smoke off' : ''}`;
+    checkOutputs('High overridden', overridden);
     await choosePreset('medium');
-    checkOutputs('Medium overridden', 'bloom off, lamp shadows off, 4/8 particles');
+    checkOutputs('Medium overridden', overridden);
 
-    for (const key of KEYS) {
+    for (const key of keys) {
       await press(lab, target(`#opt-adv-${key} button[data-v=""]`));
       if (!selectionOk(key, '')) problems.push(`${key} did not select Auto`);
     }
     const cleared = JSON.parse(readCookie(COOKIE) ?? '{}') as Record<string, unknown>;
-    for (const key of KEYS) {
+    for (const key of keys) {
       if (key in cleared) problems.push(`${key} remained in the cookie after Auto`);
     }
-    checkOutputs('Medium restored by Auto', 'bloom on, lamp shadows on, 8/8 particles');
+    checkOutputs('Medium restored by Auto', `bloom on, lamp shadows on, 8/8 particles${smokeEnabledHere ? ', smoke on' : ''}`);
     await checkShake(lab, lines, problems);
-    lines.push(`  ${KEYS.length} controls checked for selected buttons and typed cookie values`);
+    lines.push(`  ${keys.length} controls checked for selected buttons and typed cookie values`);
   } finally {
     // Use the original controls to restore their labels as well as the runtime settings.
     for (const [key, value] of previousChoices) {

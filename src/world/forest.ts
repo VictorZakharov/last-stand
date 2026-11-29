@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeThrough } from '../core/seeThrough';
 import { ARENA } from '../data/balance';
 import { forestFloor, bark, flagstone, moss, rock, wood, pbrMaterialMaps, runeCircle, type Repeat } from '../core/textures';
-import { particles, col } from '../fx/particles';
+import { particles, col, smokeEnabled } from '../fx/particles';
 import { makeFbm, mulberry, rand, TAU } from '../util';
 import { boulderGeo, boxUVs, buildDaySky, boxWithUV, buildGrassTuft, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, asLeaves, contactShadows, staticShadow, WALL_R, GATE_W, type BiomeBuilder, type EnvColours, type GatePlace, type Portal, type TuftColours, type Updater } from './props';
 
@@ -596,7 +596,7 @@ export const buildForest: BiomeBuilder = (scene) => {
         vx: rand(-0.25, 0.25), vy: rand(-0.08, 0.12), vz: rand(-0.25, 0.25),
         life: rand(3, 5), size: rand(0.035, 0.06), color: col(0xfff2c0, 0.45), colorEnd: col(0xd8c890, 0.1), alpha: 0.7,
       });
-      if (Math.random() < 0.25) {
+      if (Math.random() < 0.25 && smokeEnabled()) {
         const b = Math.random() * TAU, br = rand(10, 28);
         particles.smoke.spawn({
           x: Math.cos(b) * br, y: 0.3, z: Math.sin(b) * br, vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3), vy: 0.02,

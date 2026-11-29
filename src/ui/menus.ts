@@ -284,7 +284,7 @@ export function initMenus(h: MenuHooks): void {
     b.onclick = () => { sfx.click(); setGearGlow(b.dataset.g === 'on'); renderGearGlowOptions(); };
   });
   renderGearGlowOptions();
-  for (const key of ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'lampShadows'] as const) {
+  for (const key of ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'smoke', 'lampShadows'] as const) {
     document.querySelectorAll<HTMLElement>(`#opt-adv-${key} button`).forEach((b) => {
       b.onclick = () => { sfx.click(); setAdvanced(key, advancedValue(b.dataset.v ?? '') as never); renderAdvancedOptions(); };
     });
@@ -1140,7 +1140,7 @@ function advancedValue(text: string): number | boolean | undefined {
 
 /** The advanced graphics' buttons, each setting's choice lit (Auto where it's the level's). */
 function renderAdvancedOptions(): void {
-  for (const key of ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'lampShadows'] as const) {
+  for (const key of ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'smoke', 'lampShadows'] as const) {
     const chosen = advancedSetting(key);
     const lit = chosen === undefined ? '' : String(chosen);
     document.querySelectorAll<HTMLElement>(`#opt-adv-${key} button`).forEach((b) => b.classList.toggle('active', b.dataset.v === lit));

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { G } from '../state';
 import { QUALITY, QUALITY_ORDER, AUTO_QUALITY, type QualityLevel, type QualityPreset, type QualitySetting } from '../data/quality';
 import { setBloomShare, setRenderQuality, setResolutionShare, setShadowInTurns } from './renderer';
-import { setParticleShare } from '../fx/particles';
+import { setParticleShare, setSmokeEnabled } from '../fx/particles';
 import { setFlameSteps } from '../world/fire';
 
 import { readCookie, writeCookie } from './cookies';
@@ -66,8 +66,8 @@ let budget = Infinity;
  * flag a uniform or a mesh's visibility reads), so a choice compiles nothing and shows at once. Kept in the cookie
  * `last-stand-advanced`.
  */
-export type AdvancedKey = 'bloomShare' | 'grassSpread' | 'floorPlants' | 'simpleTrees' | 'particles' | 'lampShadows';
-const ADVANCED_KEYS: readonly AdvancedKey[] = ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'lampShadows'];
+export type AdvancedKey = 'bloomShare' | 'grassSpread' | 'floorPlants' | 'simpleTrees' | 'particles' | 'smoke' | 'lampShadows';
+const ADVANCED_KEYS: readonly AdvancedKey[] = ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'smoke', 'lampShadows'];
 const ADVANCED_COOKIE = 'last-stand-advanced';
 let advanced: Partial<Pick<QualityPreset, AdvancedKey>> = readAdvanced();
 
@@ -396,6 +396,7 @@ function apply(l: QualityLevel, most = Infinity): void {
   // (its map made anew at another size, or its casters another set: drawn again)
   G.arena.sunShadowChanged();
   setParticleShare(p.particles);
+  setSmokeEnabled(p.smoke);
   setGearGlowByLevel(p.gearGlow);
   setFlameSteps(p.flameSteps, p.flameLite);
   for (const p of G.players) applyShadowDetail(p.obj);

@@ -30,7 +30,7 @@ import {
 } from '../core/textures';
 import { COLUMN_SHAFT, IN_HALL_COLUMN, OVER_SHAFT, hallRoomIs, seeThrough, sortByNearest } from '../core/seeThrough';
 import type { FadesWhole } from '../core/seeThrough';
-import { particles, col } from '../fx/particles';
+import { particles, col, smokeEnabled } from '../fx/particles';
 import { mulberry, rand, TAU } from '../util';
 import { bannerGeo, buildBrazier } from './crypt';
 import { placeShelterOpenings, type ShelterOpening } from '../core/lamps';
@@ -2522,6 +2522,7 @@ function portalMotes(): Updater {
 function chimneySmoke(): Updater {
   let due = 0;
   return (dt) => {
+    if (!smokeEnabled()) return;
     due += dt * chimneys.length * 1.6;
     for (; due >= 1; due--) {
       const at = chimneys[Math.floor(Math.random() * chimneys.length)];

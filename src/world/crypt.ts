@@ -10,7 +10,7 @@ import { dampNodes, outsideOutputNode } from './cryptNodes';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARENA } from '../data/balance';
 import { cobblestone, soil, ashlar, granite, limestone, marble, slate, bark, bannerCloth, pbrMaterialMaps, runeCircle } from '../core/textures';
-import { particles, col } from '../fx/particles';
+import { particles, col, smokeEnabled } from '../fx/particles';
 import { damp, mulberry, rand, TAU } from '../util';
 import { viewMode } from '../core/renderer';
 import { seeThrough, seeThroughFade, seeValue } from '../core/seeThrough';
@@ -512,7 +512,7 @@ export const buildCrypt: BiomeBuilder = (scene) => {
         vx: rand(-0.2, 0.2), vy: rand(0.05, 0.3), vz: rand(-0.2, 0.2),
         life: rand(3, 6), size: rand(0.04, 0.09), color: col(0x7fa8ff, 1.2), colorEnd: col(0x3040a0, 0.6), alpha: 0.8,
       });
-      if (Math.random() < 0.3) {
+      if (Math.random() < 0.3 && smokeEnabled()) {
         const b = Math.random() * TAU, rr = rand(12, 27);
         particles.smoke.spawn({
           x: Math.cos(b) * rr, y: 0.3, z: Math.sin(b) * rr, vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3), vy: 0.02,

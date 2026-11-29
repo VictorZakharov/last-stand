@@ -9,7 +9,7 @@ import { rustLook } from '../engine/custom';
 import { emberLook } from '../engine/looks/fire';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { particles, col } from '../fx/particles';
+import { particles, col, smokeEnabled } from '../fx/particles';
 import { rand } from '../util';
 import { seeThrough, seeThroughFade } from '../core/seeThrough';
 import { inTheFog } from '../core/sight';
@@ -662,10 +662,12 @@ export function buildFire(scene: THREE.Object3D, spec: FireSpec, updaters: Updat
       due.embers -= 1;
       spawnEmber(inWorld, radius, height);
     }
-    due.smoke += dt * spec.smoke;
-    while (due.smoke >= 1) {
-      due.smoke -= 1;
-      spawnSmoke(inWorld, radius, height * puff, spec.smokeColour);
+    if (smokeEnabled()) {
+      due.smoke += dt * spec.smoke;
+      while (due.smoke >= 1) {
+        due.smoke -= 1;
+        spawnSmoke(inWorld, radius, height * puff, spec.smokeColour);
+      }
     }
   });
 }

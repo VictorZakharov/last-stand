@@ -10,7 +10,7 @@ import { ALL_STILL, inShadowsOnly, type StillDrawn } from './culling';
 import { bySide, casterMaterial, piecesOf, type Piece } from './breakableShadows';
 import { rand, TAU } from '../util';
 import { valueNoise3 } from '../core/patterns';
-import { particles } from '../fx/particles';
+import { particles, smokeEnabled } from '../fx/particles';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import type { Obstacle } from '../types';
 import type { Prop } from './destructible';
@@ -564,7 +564,7 @@ export function portalMembrane(parent: THREE.Object3D, angle: number, colors: { 
         life: rand(0.6, 0.9), size: rand(0.05, 0.1), color: edgeCol.clone().multiplyScalar(1.6), colorEnd: coreCol.clone().multiplyScalar(0.6), drag: 0.5,
       });
       // and a low mist spilling out onto the floor
-      if (Math.random() < 0.15) {
+      if (Math.random() < 0.15 && smokeEnabled()) {
         const u = rand(-1.6, 1.6);
         particles.smoke.spawn({
           x: cx + sx * u + dir.x * 0.6, y: 0.25, z: cz + sz * u + dir.z * 0.6, vx: dir.x * rand(0.4, 0.8), vy: 0.02, vz: dir.z * rand(0.4, 0.8),
