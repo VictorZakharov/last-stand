@@ -2,7 +2,9 @@
 // `src/ui/screens/merchant/merchant.ts`, his shop `src/world/houses/merchant.ts`), and his prices against the drop
 // rates. First the rates: for each rarity he sells, from the wave he sells it, a run's lesser gear must be worth no
 // more than he asks for each piece of it the run drops (else trading beats playing), and no stock at any level holds
-// a rarity above legendary or a rarity before its wave. Then the trade: a hero of wave 6 given 40 commons, 6 rares, a
+// a rarity above legendary or a rarity before its wave. His dearer wares run to what the stash can pay (a poor stash
+// meets the mix as it was, a rich one dearer wares with cheap ones always among them, never above what the wave
+// sells). Then the trade: a hero of wave 6 given 40 commons, 6 rares, a
 // legendary and an ascendant walks into the shop and presses E at the counter. The screen is up within the window, his
 // full stock shown, the legendary and the ascendant both offered (the ascendant worth many times an epic's price). His
 // epic picked, one common short given: Trade held off, and the trade asked anyway refused, nothing changed. One more:
@@ -175,10 +177,19 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const first = stockOf(p).map((it) => it.rarity);
   lines.push(`a hero of wave 1 meets: ${first.join(', ')}`);
   if (first.some((rarity) => rarity !== 'magic')) problems.push(`a hero of wave 1 meets ${first.join(', ')}`);
-  // (a hero of wave 6, his stash as `stashOf` gives it, no stock yet)
+  // (a hero of wave 6: a poor stash meets the mix as it was, nothing held up, the two cheap wares first)
   p.records.bestReached = { crypt: WAVE };
+  p.inventory = [...geared('common', 10, WAVE)];
   delete p.merchant;
+  const poor = stockOf(p).map((it) => it.rarity).sort().join(',');
+  lines.push(`a poor stash meets: ${poor}`);
+  if (poor !== 'epic,epic,magic,rare,rare') problems.push(`a poor stash meets ${poor}`);
+  // (a rich stash meets dearer wares, cheap ones always among them, never above what the wave sells)
   p.inventory = stashOf();
+  delete p.merchant;
+  const rich = stockOf(p).map((it) => it.rarity).sort().join(',');
+  lines.push(`a rich stash meets: ${rich}`);
+  if (rich !== 'epic,epic,epic,magic,rare') problems.push(`a rich stash meets ${rich}`);
   const legendary = p.inventory.find((it) => it.rarity === 'legendary')!;
   const ascendant = p.inventory.find((it) => it.rarity === 'ascendant')!;
   // (into his shop by its door, to his counter)
@@ -300,6 +311,9 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   G.profile.inventory = [...geared('epic', 8, 8), ...geared('rare', 10, 8), ...geared('ascendant', 1, 8)];
   delete G.profile.merchant;
   const wares = stockOf(G.profile);
+  const mixed = wares.map((it) => it.rarity).sort().join(',');
+  lines.push(`a rich stash at wave 8 meets: ${mixed}`);
+  if (mixed !== 'legendary,legendary,legendary,magic,rare') problems.push(`a rich stash at wave 8 meets ${mixed}`);
   const legend = wares.find((it) => it.rarity === 'legendary');
   showMerchant(false);
   showMerchant(true);

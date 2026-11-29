@@ -42,8 +42,12 @@ export const STOCKED_FROM: Record<TradedRarity, number> =
   { common: 1, magic: 1, rare: 5, epic: 6, legendary: 8, ascendant: 12, ultimate: 16 };
 
 /** His stock: the rarities of its pieces, each of a slot of its own the hero's class wears, at the item level of the
- *  best wave the hero has reached, give or take one. The legendary comes as an epic below wave 8. */
+ *  best wave the hero has reached, give or take one. The legendary comes as an epic below wave 8; past the two cheap
+ *  wares, each slot is held up to what the stash can pay (`AFFORD_SHARE`), never above what the wave sells. */
 export const STOCK_RARITIES: readonly TradedRarity[] = ['magic', 'rare', 'rare', 'epic', 'legendary'];
+
+/** A ware is held to a rarity the hero can afford while he asks no more than this share of the stash's whole worth. */
+export const AFFORD_SHARE = 1;
 
 /**
  * He restocks once every this many runs begun (`records.runs`): tied to play, so waiting doesn't refresh him and a

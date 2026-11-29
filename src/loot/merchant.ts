@@ -5,7 +5,7 @@
 import { CLASSES } from '../data/classes/index';
 import { SLOTS } from '../data/items';
 import {
-  CUT, RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, VALUE_PER_LEVEL, type TradedRarity,
+  AFFORD_SHARE, CUT, RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, VALUE_PER_LEVEL, type TradedRarity,
 } from '../data/merchant';
 import { makeItem } from './items';
 import { saveProfile } from './profile';
@@ -31,7 +31,12 @@ export function stockedAs(rarity: TradedRarity, level: number): TradedRarity {
   return best[best.length - 1] ?? 'common';
 }
 
-/** A fresh stock for `p`'s class: a piece of each of `STOCK_RARITIES` he sells at its level, each of a slot of its own. */
+/**
+ * A fresh stock for `p`'s class: a piece of each of `STOCK_RARITIES` he sells at its level, each of a slot of its own.
+ * The dearer wares run to what the stash can pay: past the two cheap ones, each slot is held to the best rarity its
+ * price still fits in the stash's worth, never above what the wave sells, so a stash of ascendants meets legendaries
+ * and a poor one the mix as it was. An empty stash pays for nothing above a common, and every stock stays that mix.
+ */
 function freshStock(p: Profile): Item[] {
   const cls = CLASSES[p.classId];
   const slots: Slot[] = SLOTS.filter((s) => !cls.excludeSlots?.includes(s));
@@ -41,8 +46,22 @@ function freshStock(p: Profile): Item[] {
     [slots[i], slots[j]] = [slots[j], slots[i]];
   }
   const level = stockLevel(p);
-  return STOCK_RARITIES.slice(0, slots.length).map((rarity, i) =>
-    makeItem({ slot: slots[i], rarity: stockedAs(rarity, level), ilvl: level + randInt(0, 1), cls }));
+  const cap = stockedAs('legendary', level);
+  const stashWorth = p.inventory.reduce((sum, it) => sum + worth(it), 0);
+  return STOCK_RARITIES.slice(0, slots.length).map((rarity, i) => {
+    const ilvl = level + randInt(0, 1);
+    let sold = stockedAs(rarity, level);
+    // (the two cheap wares stay cheap, whatever the stash holds)
+    if (i >= 2) {
+      let next = TRADED[TRADED.indexOf(sold) + 1];
+      while (next && TRADED.indexOf(next) <= TRADED.indexOf(cap)
+        && RARITY_VALUE[next] * (1 + VALUE_PER_LEVEL * (ilvl - 1)) * CUT <= stashWorth * AFFORD_SHARE) {
+        sold = next;
+        next = TRADED[TRADED.indexOf(sold) + 1];
+      }
+    }
+    return makeItem({ slot: slots[i], rarity: sold, ilvl, cls });
+  });
 }
 
 /** How many runs until he restocks (0: he restocks now). */
