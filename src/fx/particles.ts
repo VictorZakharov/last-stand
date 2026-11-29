@@ -157,6 +157,17 @@ let particleShare = 1;
 export function setParticleShare(share: number): void { particleShare = share; }
 const thinned = (count: number): number => count <= 1 ? count : Math.max(1, Math.round(count * particleShare));
 
+/** whether chimney, fire, mist and impact smoke spawns (the quality level's `smoke`, or the player's Advanced
+ *  choice): embers, debris, glows and skill trails keep spawning, only the soft smoke quads stop */
+let smokeOn = true;
+export const smokeEnabled = (): boolean => smokeOn;
+/** Smoke on or off, live: switched off, the smoke pool lets every particle go at the next frame, so the screen
+ *  clears at once (debris shares that pool, and its 1 s of life is lost with it). Nothing compiles. */
+export function setSmokeEnabled(on: boolean): void {
+  if (smokeOn && !on) particles.smoke.clear();
+  smokeOn = on;
+}
+
 export interface BurstOpts {
   count?: number; color?: ColorRepresentation; colorEnd?: ColorRepresentation | null; intensity?: number;
   speed?: number; up?: number; life?: number; size?: number; sizeEnd?: number; gravity?: number; drag?: number; spread?: number;
@@ -178,6 +189,7 @@ export function burst(pos: Vec3Like, { count = 20, color = 0xffffff, colorEnd = 
 export interface SmokeOpts { count?: number; color?: ColorRepresentation; alpha?: number; size?: number; sizeEnd?: number; life?: number; speed?: number; rise?: number }
 
 export function smokePuff(pos: Vec3Like, { count = 8, color = 0x111118, alpha = 0.55, size = 1.4, sizeEnd = 3, life = 1.4, speed = 1.2, rise = 0.8 }: SmokeOpts = {}): void {
+  if (!smokeOn) return;
   const c = col(color);
   for (let i = 0, n = thinned(count); i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * Math.random();

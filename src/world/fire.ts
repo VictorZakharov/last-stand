@@ -13,7 +13,7 @@ import {
   VolumeTexture,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { particles, col } from '../fx/particles';
+import { particles, col, smokeEnabled } from '../fx/particles';
 import { rand } from '../util';
 import { seeThrough, seeThroughFade } from '../core/seeThrough';
 import { inTheFog } from '../core/sight';
@@ -367,10 +367,12 @@ export function buildFire(scene: Node, spec: FireSpec, updaters: Updater[]): voi
       due.embers -= 1;
       spawnEmber(inWorld, radius, height);
     }
-    due.smoke += dt * spec.smoke;
-    while (due.smoke >= 1) {
-      due.smoke -= 1;
-      spawnSmoke(inWorld, radius, height * puff, spec.smokeColour);
+    if (smokeEnabled()) {
+      due.smoke += dt * spec.smoke;
+      while (due.smoke >= 1) {
+        due.smoke -= 1;
+        spawnSmoke(inWorld, radius, height * puff, spec.smokeColour);
+      }
     }
   });
 }
