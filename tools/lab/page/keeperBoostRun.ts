@@ -85,14 +85,23 @@ export async function boostThroughRun(lab: Lab, canary: boolean): Promise<Report
     const notice = document.querySelector('#ale-fortified');
     const showing = !!notice?.checkVisibility();
     if (!lifeMatches(waves)) problems.push(`${stage}: wrong max health (${G.player.stats.maxLife})`);
-    // (the pill names the boost alone; its waves are the hover's `title`, read beside it)
+    // (the pill names the boost alone; its waves are the hover's game tooltip, opened here for real: a missing
+    // bind leaves no tooltip, as the browser's own `title` did)
     const want = waves > 0 ? expectedText : '';
     if (hud !== want) problems.push(`${stage}: wrong ale HUD (${hud})`);
+    const ale = document.querySelector<HTMLElement>('#buffs .ale');
     if (waves > 0) {
-      const tip = document.querySelector('#buffs .ale')?.getAttribute('title') ?? '';
-      const wantTip = `Ale: +${Math.round(ALE_BOOST.life * 100)}% max health (lasts ${waves} wave${waves === 1 ? '' : 's'})`;
-      if (tip !== wantTip) problems.push(`${stage}: wrong ale hover (${tip})`);
-    }
+      if (!ale) problems.push(`${stage}: no ale pill to hover`);
+      else {
+        const r = ale.getBoundingClientRect();
+        ale.dispatchEvent(new MouseEvent('mouseenter',
+          { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true }));
+        const tip = document.getElementById('tooltip')!;
+        const shown = !tip.classList.contains('hidden') && tip.textContent?.includes(`Lasts ${waves} wave`);
+        if (!shown) problems.push(`${stage}: hovering the ale pill showed no waves tooltip`);
+        ale.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      }
+    } else if (ale) problems.push(`${stage}: an ale pill with no waves`);
     if (showing !== waiting || (waiting && !notice?.textContent?.includes(`${expectedText} health in your next run, for ${ALE_BOOST.waves} waves`))) {
       problems.push(`${stage}: wrong Fortified by ale notice`);
     }

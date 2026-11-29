@@ -396,14 +396,23 @@ export function updateHud(): void {
   const wardHtml = p.ward ? `<div class="buff" style="color:#c9b8ff">◈<span class="bt">${Math.ceil(p.ward.t)}</span></div>` : '';
   // (the tavern's ale: its share of life and the waves it still lasts, written out, so a finger needs no hover; a
   // painted tankard, not an emoji, whose look shifts by platform)
-  // (the pill names the boost alone; its waves are the hover's, so the pill never reads as two numbers)
+  // (the pill names the boost alone; its waves are the hover's game tooltip — instant, and on touch a tap pins it —
+  // never the browser's own `title`, which gave no sign it was there)
   const aleLife = Math.round(ALE_BOOST.life * 100);
-  const aleWaves = `${aleBoost.waves} wave${aleBoost.waves === 1 ? '' : 's'}`;
-  const aleHtml = aleBoost.waves > 0
-    ? `<div class="buff ale" title="Ale: +${aleLife}% max health (lasts ${aleWaves})">`
-    + `${ALE_ICON}<span class="bt">+${aleLife}%</span></div>` : '';
+  const aleHtml = aleBoost.waves > 0 ? `<div class="buff ale">${ALE_ICON}<span class="bt">+${aleLife}%</span></div>` : '';
   const buffHtml = wardHtml + aleHtml;
-  if (lastBuffs !== buffHtml) { buffs.innerHTML = buffHtml; lastBuffs = buffHtml; }
+  if (lastBuffs !== buffHtml) {
+    buffs.innerHTML = buffHtml; lastBuffs = buffHtml;
+    const ale = buffs.querySelector<HTMLElement>('.ale');
+    if (ale) {
+      bindTooltip(ale, () => aleBoost.waves > 0 ? {
+        html: `<div class="tt-name" style="color:#ffd98a">Ember & Oak Ale</div>`
+          + `<div class="tt-stat">+${Math.round(ALE_BOOST.life * 100)}% max health</div>`
+          + `<div class="tt-stat">Lasts ${aleBoost.waves} wave${aleBoost.waves === 1 ? '' : 's'}</div>`,
+        color: '#ffd98a',
+      } : null);
+    }
+  }
   h('.bar.life').classList.toggle('aled', aleBoost.waves > 0);
 
   if (!r) return;
