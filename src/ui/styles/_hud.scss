@@ -84,15 +84,18 @@
    fill clipped with its own corners; the numbers make room for the ale's pill */
 .bar.life { overflow: visible; }
 .bar.life .fill, .bar.life .lag { border-radius: 23px 0 0 23px; }
-#buffs { position: absolute; right: 6px; bottom: -30px; z-index: 3; display: flex; gap: 8px; align-items: flex-end; }
+/* the row hangs under the bar's bottom edge, tucked 6 px behind it: the bar's own height is 46 px and its frame a
+   shade over that, so the row's top sits at the bar's bottom (measured: the tab's top on the bar's edge). The row is
+   under the bar in the stacking order, so the bar's frame paints over the tab's top and the two read as one piece */
+#buffs { position: absolute; right: 6px; bottom: -39px; z-index: 1; display: flex; gap: 8px; align-items: flex-end; }
 .buff { width: 30px; height: 30px; border: 1px solid var(--frame); display: flex; align-items: center; justify-content: center; font-size: 18px; background: #111;
   position: relative; box-shadow: 0 0 8px rgba(0,0,0,.8); }
 .buff .bt { position: absolute; bottom: -14px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; white-space: nowrap; }
-/* the ale hangs off the health bar's bottom edge as a tab of its own: the icon and `+5%` in a row, its top tucked
-   6 px under the bar so the two read as one piece. Hoverable, so its waves are a hover away */
+/* the ale hangs off the health bar's bottom edge as a tab of its own: the icon and `+5%` in a row, its top under the
+   bar (which paints over it) so the two read as one piece. Hoverable, so its waves are a hover away */
 .buff.ale { width: auto; height: 36px; padding: 0 12px 0 8px; gap: 8px; border-radius: 0 0 10px 10px; border-color: rgba(216,164,64,.55);
   border-top: none; background: linear-gradient(180deg, #241610, #0e0a08); color: #ffd98a; pointer-events: auto; cursor: $cursor;
-  box-shadow: 0 0 0 1px #000, 0 0 10px rgba(216,164,64,.28), inset 0 1px 0 rgba(255,220,150,.18); }
+  box-shadow: 0 0 0 1px #000, 0 0 10px rgba(216,164,64,.28); }
 .buff.ale svg { width: 28px; height: 28px; display: block; }
 .buff.ale .bt { font-size: 13px; }
 /* every buff's words sit in its row, so nothing hangs below into the margin (the ward's timer with them) */
