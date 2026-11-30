@@ -5,8 +5,9 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 /** `lab merchant`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'Odo\'s prices against the drop rates (no rarity sold from a wave where trading beats playing for it, none '
-    + 'above epic) and his trade at his counter (the screen within the window, its three steps lit in turn and the '
-    + 'stash dimmed till a ware is chosen, the legendary not offered, Auto-fill cheapest paying with rares, his full '
+    + 'above legendary, a legendary from wave 8) and his trade at his counter (the screen within the window, its three '
+    + 'steps lit in turn and the stash dimmed till a ware is chosen, every rarity taken, a legendary and an ascendant '
+    + 'among them, Auto-fill cheapest paying with rares and never with them, his full '
     + 'stock, a trade one common short held off and refused, one with enough made and saved, the stock one fewer, his '
     + 'restock after three runs; Odo pictured close and over the shoulder); `--canary` puts the piece bought back in '
     + 'his stock and leaves the stash dimmed with a ware chosen.',

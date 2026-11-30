@@ -6,7 +6,11 @@
 import type { RarityId } from '../types';
 
 /** The rarities he deals in, takes and sells: common to legendary. He takes ascendant and ultimate too (he just never
- *  sells them: their fair price is past what 60 pieces can pay). */
+ *  sells them: their fair price is past what 60 pieces can pay). He once dealt in nothing above epic either way (from
+ *  the owner and the maintainer: "Remove, just up to epic", "I don't think we should give legendary or ascendant at
+ *  all"); a stash of legendaries then had nothing he would take (#985), and the owner chose to have him take every
+ *  rarity and sell up to legendary (on #1025's review), legendary held to wave 8 and its fair price (`STOCKED_FROM`,
+ *  `RARITY_VALUE`). */
 export type TradedRarity = 'common' | 'magic' | 'rare' | 'epic' | 'legendary' | 'ascendant' | 'ultimate';
 export const TRADED: readonly TradedRarity[] = ['common', 'magic', 'rare', 'epic', 'legendary', 'ascendant', 'ultimate'];
 
