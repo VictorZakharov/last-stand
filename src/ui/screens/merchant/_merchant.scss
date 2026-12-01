@@ -43,8 +43,11 @@
 // --- the pieces ---
 .mc-wares, .mc-stash { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; margin-top: 6px; }
 .mc-stash { max-height: 40vh; overflow-y: auto; padding-right: 4px; }
-.mc-hint { margin: 4px 0 0; font-size: 13px; color: var(--ink-dim); }
-.mc-give.waiting .mc-stash { opacity: .35; pointer-events: none; }
+// (two lines kept for the hint, the deal's lines and what's said, whatever they say: the box is centred, and a
+// line more or less moved it up or down as a ware was chosen; from review, "Clicking different items causes layout
+// shift")
+.mc-hint { min-height: 2.5em; margin: 4px 0 0; font-size: 13px; line-height: 1.25; color: var(--ink-dim); }
+.mc-give.waiting:not(.empty) .mc-stash { opacity: .35; pointer-events: none; }
 .mc-give.waiting .mc-hint { color: #ffd27a; }
 .mc-item { position: relative; display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 6px;
   align-items: center; min-height: 52px; padding: 5px 6px; text-align: left; cursor: $cursor-hand; color: var(--ink);
@@ -68,9 +71,11 @@
 // --- the deal: what you get beside what you give ---
 .mc-deal-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; }
 .mc-side { display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
-.mc-got { max-height: 220px; overflow-y: auto; }
+// (the card a fixed height, whatever the ware's lines: its own height moved the centred box with each ware chosen)
+.mc-got { height: 220px; overflow-y: auto; }
 .mc-got .tt-card { width: auto; padding: 6px 8px; font-size: 12px; }
-.mc-none { display: block; padding: 14px 8px; text-align: center; font-size: 13px; color: var(--ink-dim);
+.mc-none { display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 100%;
+  padding: 14px 8px; text-align: center; font-size: 13px; color: var(--ink-dim);
   border: 1px dashed rgba($frame, .4); border-radius: 3px; }
 .mc-swap { justify-self: center; font-size: 22px; line-height: 1; color: #ffd27a; transform: rotate(90deg); }
 .mc-bar { position: relative; height: 28px; border: 1px solid rgba($frame, .6); background: rgba(0, 0, 0, .45); }
@@ -78,10 +83,10 @@
 .mc-bar.enough .mc-fill { background: linear-gradient(90deg, #2a6a2a, #46a84a); }
 .mc-sum { position: relative; display: block; text-align: center; line-height: 26px; font-size: 14px;
   font-variant-numeric: lining-nums tabular-nums; text-shadow: 0 1px 2px #000; }
-.mc-need { min-height: 1.2em; margin: 4px 0 0; font-size: 13px; color: #ffb27a; }
+.mc-need { min-height: 2.5em; margin: 4px 0 0; font-size: 13px; line-height: 1.25; color: #ffb27a; }
 .mc-need.ok { color: #7ad87e; }
 
-.mc-said { min-height: 1.2em; margin: 0; text-align: center; font-size: 14px; color: #ffe7b0; }
+.mc-said { min-height: 2.5em; margin: 0; text-align: center; font-size: 14px; line-height: 1.25; color: #ffe7b0; }
 .mc-row { display: flex; justify-content: center; align-items: center; gap: 16px; flex-wrap: wrap; }
 .mc-trade { min-width: 150px; font-size: 18px; }
 .mc-warn { margin: 0; text-align: center; font-size: 12px; color: var(--ink-dim); }
@@ -94,7 +99,7 @@
   .mc-sub, .mc-warn { display: none; }
   .mc-step { padding: 5px 8px; }
   .mc-stash { max-height: 34vh; }
-  .mc-got { max-height: 70px; }
+  .mc-got { height: 70px; }
   .mc-swap { display: none; }
   .mc-item { min-height: 44px; }
 }
@@ -103,5 +108,24 @@
   .mc-box { grid-template-columns: minmax(0, 1fr); grid-template-rows: none;
     grid-template-areas: 'who' 'want' 'give' 'deal' 'said' 'row' 'warn'; }
   .mc-stash { max-height: 26vh; }
+}
+// --- an empty stash: a card saying so and how to fill it, not a dim line (from review, "lets make this pane
+// fancier"): his emblem, a title and a line, lit as the pane is, never dimmed with it ---
+.mc-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 22px 16px; text-align: center; border: 1px dashed rgba(#ffd27a, .45); border-radius: 4px;
+  background: radial-gradient(ellipse at 50% 35%, rgba(#ffd27a, .1), transparent 70%); }
+// (in the middle of the pane, which the deal's column makes tall on a desktop: at its top it left a gap under it)
+.mc-give.empty { display: flex; flex-direction: column; }
+.mc-give.empty .mc-stash { flex: 1; display: flex; align-items: center; max-height: none; overflow: visible; }
+.mc-give.empty .mc-empty { flex: 1; }
+.mc-empty-art { width: 54px; height: 54px; color: #d8b060; }
+.mc-empty-art svg { width: 100%; height: 100%; }
+.mc-empty-title { font: 700 16px var(--font-display); letter-spacing: .06em; text-transform: uppercase;
+  color: #ffe7b0; }
+.mc-empty-line { max-width: 34em; font-size: 13px; line-height: 1.35; color: var(--ink-dim); }
+@media (max-height: 520px) {
+  .mc-empty { padding: 10px 12px; gap: 3px; }
+  .mc-empty-art { width: 34px; height: 34px; }
+  .mc-empty-title { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .mc-fill, .mc-step { transition: none; } }

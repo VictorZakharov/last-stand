@@ -10,8 +10,11 @@
 // epic picked, one common short given: Trade held off, and the trade asked anyway refused, nothing changed. One more:
 // Trade clicked, the commons gone, the epic in the stash, the stock one fewer, saved. His other epic: Auto-fill
 // cheapest pays with a few rares, never an epic of his own and never the legendary or the ascendant. At wave 8 his
-// stock holds a legendary, bought with epics. Then three runs begun: a new stock, full again. `--canary` puts the epic
-// back in his stock after the trade, which must be caught.
+// stock holds a legendary, bought with epics. Then three runs begun: a new stock, full again. The screen holds still
+// as each of his wares is chosen in turn (its box neither moving nor changing size: from review, "Clicking different
+// items causes layout shift"), and an empty stash shows its card in the "Offer gear" pane, lit with no ware chosen
+// (from review, "lets make this pane fancier"). `--canary` puts the epic back in his stock after the trade, and lets
+// the deal's card grow with its ware as it did: both must be caught.
 import { Vec3 } from './sceneApi.ts';
 import { boxOf } from './lab';
 import type { Lab, Pictured, Report } from './lab';
@@ -133,6 +136,86 @@ function stepsAre(now: number, waiting: boolean, when: string, lines: string[], 
   if (!stashWaits && waiting) problems.push(`${when}: the stash is open with no ware chosen`);
 }
 
+/** how far the screen's box may move or change size from ware to ware (css px: a rounding) */
+const STEADY_PX = 1;
+
+/** The trade screen's box on the page now (css px). */
+function boxNow(): DOMRect {
+  return element('#merchant .mc-box').getBoundingClientRect();
+}
+
+/**
+ * Each of his wares chosen in turn and let go again: the screen's box must stand where it stood with none chosen,
+ * as large. `canary`: the deal's card lets its height follow its ware again, as it did before the review.
+ */
+async function holdsStill(
+  lab: Lab, canary: boolean, stash: string, lines: string[], problems: string[],
+): Promise<void> {
+  const got = element('#merchant .mc-got');
+  if (canary) {
+    got.style.height = 'auto';
+    got.style.maxHeight = '220px';
+  }
+  const first = boxNow();
+  let worst = 0;
+  let worstWare = '';
+  for (const ware of [...document.querySelectorAll<HTMLElement>('#merchant .mc-wares .mc-item')]) {
+    await lab.clickOn(ware);
+    await lab.step(2);
+    const now = boxNow();
+    const moved = Math.max(Math.abs(now.top - first.top), Math.abs(now.height - first.height),
+      Math.abs(now.left - first.left), Math.abs(now.width - first.width));
+    if (moved > worst) {
+      worst = moved;
+      worstWare = ware.querySelector('.mc-name')?.textContent ?? '';
+    }
+    await lab.clickOn(ware);
+    await lab.step(2);
+  }
+  if (canary) {
+    got.style.height = '';
+    got.style.maxHeight = '';
+  }
+  const wares = document.querySelectorAll('#merchant .mc-wares .mc-item').length;
+  lines.push(`${stash}, each of his ${wares} wares chosen in turn: the screen moved ${worst.toFixed(1)} px at most`
+    + (worst > STEADY_PX ? ` (${worstWare})` : ''));
+  if (worst > STEADY_PX) {
+    problems.push(`${stash}, the screen moves ${worst.toFixed(1)} px as a ware is chosen (${worstWare})`);
+  }
+}
+
+/** An empty stash: the "Offer gear" pane shows its card, within the window, lit with no ware chosen; and the screen
+ *  holds still from ware to ware there too, where the deal's column is the taller and sets its height (Victor's case:
+ *  with a full stash the stash's column set it, and a card growing with its ware moved nothing). */
+async function emptyCard(
+  lab: Lab, canary: boolean, lines: string[], problems: string[], moments: Pictured[],
+): Promise<void> {
+  const kept = G.profile.stash;
+  G.profile.stash = [];
+  showMerchant(false);
+  showMerchant(true);
+  await lab.step(SETTLE);
+  const card = document.querySelector<HTMLElement>('#merchant .mc-stash .mc-empty');
+  const box = card?.getBoundingClientRect();
+  const inside = !!box && box.left >= -1 && box.top >= -1
+    && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
+  const lit = !!card && Number(getComputedStyle(element('#merchant .mc-stash')).opacity) > 0.9;
+  const shown = card ? 'its card shown' : 'no card';
+  lines.push(`an empty stash: ${shown}, ${inside ? 'within the window' : 'not within it'}, `
+    + `${lit ? 'lit' : 'dimmed'} with no ware chosen`);
+  if (!card) problems.push('an empty stash shows no card in the "Offer gear" pane');
+  else if (!inside) problems.push('the empty stash\'s card leaves the window');
+  if (card && !lit) problems.push('the empty stash\'s card is dimmed with the pane');
+  await lab.mouseTo({ x: 2, y: 2 });
+  await lab.step(2);
+  moments.push(await lab.screen('merchant-empty', ['an empty stash: its card in the "Offer gear" pane']));
+  await holdsStill(lab, canary, 'an empty stash', lines, problems);
+  G.profile.stash = kept;
+  showMerchant(false);
+  showMerchant(true);
+  await lab.step(SETTLE);
+}
+
 /** Whether Odo stands at his desk serving (none in a commit without his day: then he always stands there). */
 function odoAtDesk(): boolean {
   const odo = G.arena.rooms?.merchant?.odo?.();
@@ -224,6 +307,8 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (stock.some((it) => !takes(it))) problems.push('his stock holds a piece he will not take');
   if (shownWares !== stock.length) problems.push(`the screen shows ${shownWares} of his ${stock.length} wares`);
   stepsAre(1, true, 'opened', lines, problems);
+  await holdsStill(lab, options.canary, 'a full stash', lines, problems);
+  await emptyCard(lab, options.canary, lines, problems, moments);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   moments.push(await lab.screen('merchant-step1', ['opened: step 1, choose one of his wares']));
@@ -365,8 +450,10 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caughtStock = problems.some((line) => line.startsWith('his stock holds'));
   const caughtWaiting = problems.some((line) => line.includes('the stash still waits'));
-  const caught = caughtStock && caughtWaiting;
+  const caughtShift = problems.some((line) => line.includes('as a ware is chosen'));
+  const caught = caughtStock && caughtWaiting && caughtShift;
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the piece bought put back in his stock: `
-    + `${caughtStock ? 'found' : 'unseen'}; the stash left waiting with a ware chosen: ${caughtWaiting ? 'found' : 'unseen'})`);
+    + `${caughtStock ? 'found' : 'unseen'}; the stash left waiting with a ware chosen: ${caughtWaiting ? 'found' : 'unseen'}; `
+    + `the deal's card following its ware: ${caughtShift ? 'found' : 'unseen'})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }
