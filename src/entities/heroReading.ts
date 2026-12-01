@@ -1,0 +1,12 @@
+// What holds a hero to a book (the library's studies, game/study.ts), asked by the player's input and pose
+// (entities/player.ts): while he reads he stands where he is, and his arms, head and back are laid over his model's pose
+// as he holds the book and reads it. A module that imports nothing at run time, so the player needn't bring the
+// study's code in: its module sets its own as it loads.
+import type { Player } from './player';
+
+export const heroReading: {
+  /** whether hero `p` stands reading (his keys move and cast nothing: they ask whether he leaves his studies) */
+  holds(p: Player): boolean;
+  /** his reading laid over the pose his model has just taken (`dt` the time it was posed for) */
+  pose(p: Player, dt: number): void;
+} = { holds: () => false, pose: () => undefined };

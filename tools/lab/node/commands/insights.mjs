@@ -1,0 +1,29 @@
+// `npm run lab -- insights`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
+import { picturePairs, asText, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { COMMON_OPTIONS } from '../optionKit.mjs';
+
+/** `lab insights`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
+export default {
+  summary: 'The library\'s Insights (#964): the bonus on the foe studied alone, a wave counted only when it was struck, '
+    + 'five on at most, two to four partners\' books never one table; a study by real input (E at the scroll shelf, a '
+    + 'foe met open and an unmet one and an unbeaten boss shut, each lit book walked to and read, the leave prompt up '
+    + 'on a key and gone with none), its Insight on, a second study left by F keeping nothing, the knowledge menu\'s '
+    + 'columns lined up, the guide page\'s facts; pictured as the player sees each; `--canary` plants every fault.',
+  help: 'the library\'s Insights played through: the bonus, the countdown, the cap, the partners\' books, a study by '
+    + 'real input with its leave prompt, the knowledge menu and the guide page',
+  options: {
+    pose: { kind: 'switch', help: 'his reading pose alone, pictured close at the first table (for --tune readPose.<field>=...)' },
+    canary: { kind: 'switch', help: 'plant every fault (the bonus on every foe, every wave counted, no cap, one book for all, the prompt held)' },
+    ...COMMON_OPTIONS,
+  },
+  each(side, options) {
+    return side.command('insights', { canary: Boolean(options.canary), pose: Boolean(options.pose) });
+  },
+  // (its moments written: the shelf, the lit book, reading, the prompt, the menu, the guide)
+  finish(results, options, session) {
+    return textWithMoments(results, session.outFor('insights'), session.browser);
+  },
+  textOf: asText,
+  problemsOf: problemsIn,
+  pictures: picturePairs,
+};

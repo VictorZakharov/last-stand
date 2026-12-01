@@ -22,6 +22,7 @@ import { HOUSE_OBJECTS } from '../../data/houses';
 import { buildRoomParchment } from '../parchments';
 import { buildCirclet } from '../trophies/circlet';
 import { scholarRounds, type Rounds } from '../scholarRounds';
+import { buildStudy } from '../studyBooks';
 import { chairSeat } from '../seats';
 import { joinParts, seatWoods } from '../stool';
 import {
@@ -821,6 +822,20 @@ export function build(group: Node): Room {
   gift.name = 'library circlet';
   gift.visible = false;
   g.add(gift);
+  // (the library's study, #964: its reading tables and the books a hero studies a foe from, lit one at a time, and
+  // the open ones in his hands: world/studyBooks.ts, game/study.ts; the room's own book models, so the shelves' programs)
+  const studyShown = buildStudy(g, M, b.obstacles, () => {
+    const book = new THREE.Mesh(bookModel().lying, [heldMat.clone(), M.paper]);
+    book.scale.set(0.24, 0.05, 0.17);
+    book.castShadow = true;
+    keepApart(book);
+    return book;
+  }, (seed) => {
+    const open = new THREE.Group(), made = openBook(open, M, 0, -0.02, 0, 0, OPEN_HELD, seed);
+    open.scale.set(0.34 / OPEN_HELD, 1, 0.24 / made.shape.depth);
+    keepApart(open);
+    return open;
+  });
   const room = finish(id, b, {
     look: libraryLook(),
     *seatFolk() {
@@ -843,6 +858,7 @@ export function build(group: Node): Room {
     gift.visible = true;
     // (and what he holds and wears only while he's up: shown for the warm-up's draw, hidden again by his rounds)
     held.visible = openHeld.visible = cloth.visible = true;
+    studyShown();
     for (const m of scholar?.parts ?? []) if (/ standing$|^scholar robe/.test(m.name)) m.visible = true;
   };
   return room;

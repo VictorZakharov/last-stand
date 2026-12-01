@@ -1,0 +1,64 @@
+// The library's study (ui/screens/study/study.ts): the scroll shelf's list, a grid of fixed columns so every row lines
+// up and nothing moves as one is picked (from Victor: rows and columns aligned whatever the content); the tracker at the
+// screen's top while a study runs, its fact's lines reserved so it never grows or shrinks; and the leave prompt at the
+// screen's foot in the drink buttons' look. A finger's height on touch.
+@use 'theme' as *;
+
+.sd-box { width: min(760px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.sd-sub { margin: 0; font-size: 14px; color: var(--ink-dim); font-style: italic; text-align: center; }
+.sd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+// (each row the same columns: name, bonus, waves, time, state)
+.sd-foe { display: grid; grid-template-columns: minmax(0, 2.2fr) 1.2fr 0.9fr 1.3fr 1.3fr; align-items: center; column-gap: 8px;
+  min-height: 40px; padding: 4px 10px; text-align: left; color: var(--ink); background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba($frame, .35); border-radius: 3px; cursor: $cursor-hand; font-variant-numeric: lining-nums tabular-nums; }
+.sd-foe:hover:not(:disabled), .sd-foe:focus-visible { background: rgba(255, 231, 176, .08); }
+.sd-foe.picked { border-color: #ffd27a; box-shadow: inset 0 0 0 2px #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); }
+.sd-foe.locked { opacity: .45; cursor: default; }
+.sd-name { font: 700 15px var(--font-display); color: #ffe7b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-bonus { color: #7ad87e; font-size: 13px; }
+.sd-waves, .sd-time, .sd-state { font-size: 13px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-state { text-align: right; }
+.sd-said { min-height: 1.2em; margin: 0; text-align: center; font-size: 14px; color: #ffb27a; }
+.sd-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
+.sd-go { min-width: 220px; }
+body.touch .sd-foe { min-height: 44px; }
+
+// --- the tracker: its title and book on one line, the fact under it in two lines' room ---
+#study-track { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + #{ui(10px)}); z-index: 40;
+  width: min(#{ui(560px)}, 92vw); padding: ui(6px) ui(12px); transform: translateX(-50%); color: #ffe7b0;
+  background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .6); border-radius: 4px; }
+#study-track.hidden { display: none; }
+.st-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: ui(10px); }
+.st-title { font: 700 ui(15px) var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-book { font-size: ui(13px); color: var(--ink-dim); font-variant-numeric: lining-nums tabular-nums; }
+.st-stop { height: ui(24px); padding: 0 ui(10px); font: 700 ui(12px) var(--font-display); color: #ffe7b0; cursor: $cursor-hand;
+  background: rgba(40, 28, 16, .9); border: 1px solid rgba($frame, .7); border-radius: 3px; }
+body.touch .st-stop { height: max(36px, #{ui(24px)}); }
+.st-fact { margin: ui(4px) 0 0; min-height: 2.6em; font-size: ui(14px); line-height: 1.3; font-style: italic; color: var(--ink); }
+#study-track:not(.reading) .st-fact { color: #ffd166; font-style: normal; }
+
+// --- the leave prompt, where the drink's buttons stand ---
+#study-leave { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + #{ui(120px)}); z-index: 41;
+  display: flex; align-items: center; justify-content: center; gap: ui(8px); width: ui(240px); height: ui(40px);
+  transform: translateX(-50%); font: 700 ui(16px) var(--font-display); letter-spacing: .5px; color: #ffe7b0; cursor: $cursor-hand;
+  background: rgba(18, 12, 8, .86); border: 1px solid rgba($frame, .7); border-radius: 3px; box-shadow: 0 0 10px rgba(0, 0, 0, .7); }
+#study-leave.hidden { display: none; }
+#study-leave:hover, #study-leave:focus-visible { border-color: var(--accent); background: rgba(40, 28, 16, .9); }
+#study-leave .k { min-width: ui(20px); padding: 0 ui(4px); font-size: ui(12px); text-align: center; border: 1px solid var(--frame);
+  border-radius: 2px; color: var(--accent); }
+body.touch #study-leave { height: max(44px, #{ui(40px)}); }
+body.touch #study-leave .k { display: none; }
+
+// --- a short screen (a phone held sideways) ---
+@media (max-height: 520px) {
+  .sd-sub { display: none; }
+  .sd-list { max-height: 48vh; }
+  .sd-foe { grid-template-columns: minmax(0, 2fr) 1.1fr 0.9fr 1.3fr; }
+  .sd-state { display: none; }
+}
+// --- an upright narrow screen: the time and state under the name ---
+@media (max-width: 560px) {
+  .sd-foe { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto; row-gap: 2px; }
+  .sd-time { grid-column: 1; grid-row: 2; }
+  .sd-state { grid-column: 2 / 4; grid-row: 2; }
+}

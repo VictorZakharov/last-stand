@@ -1,0 +1,48 @@
+// The knowledge menu (ui/screens/insights/insights.ts): one grid of fixed columns for the header and every row, so the
+// names, bonuses, waves and switches line up whatever their words, and each switch keeps its width whatever it says
+// (On, Off, Swap): nothing moves as one is flipped (from Victor: no layout shift). The ask line keeps its room.
+@use 'theme' as *;
+
+$in-cols: minmax(0, 1fr) ui(70px) ui(96px) ui(112px);
+
+.in-box { width: min(620px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.in-sub { margin: 0; font-size: 13px; color: var(--ink-dim); font-style: italic; text-align: center; }
+.in-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 2.6em; }
+.in-count { flex: none; font: 700 15px var(--font-display); color: #ffe7b0; font-variant-numeric: lining-nums tabular-nums; }
+.in-ask { font-size: 13px; color: #ffd166; text-align: right; }
+.in-cols, .in-foe { display: grid; grid-template-columns: $in-cols; align-items: center; column-gap: 10px; }
+.in-cols { padding: 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.in-cols span:nth-child(n + 2) { text-align: center; }
+.in-list { display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; padding-right: 4px; }
+.in-foe { min-height: 40px; padding: 4px 10px; border: 1px solid rgba($frame, .35); border-radius: 3px; background: rgba(255, 255, 255, .03);
+  font-variant-numeric: lining-nums tabular-nums; }
+.in-foe.on { border-color: rgba(#7ad87e, .55); background: rgba(#7ad87e, .06); }
+.in-foe.out { opacity: .55; }
+.in-name { font: 700 15px var(--font-display); color: #ffe7b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-bonus { text-align: center; color: #7ad87e; font-size: 14px; }
+.in-waves { text-align: center; font-size: 14px; color: var(--ink); }
+.in-switch { display: flex; justify-content: center; font-size: 12px; color: var(--ink-dim); }
+.in-none { margin: 10px 0; text-align: center; font-size: 14px; color: var(--ink-dim); }
+// (a switch: a track with a knob and its word, all one width)
+.in-toggle { display: grid; grid-template-columns: ui(18px) 1fr; align-items: center; gap: 6px; width: ui(96px); height: ui(28px);
+  padding: 0 ui(8px) 0 ui(5px); font: 700 13px var(--font-display); color: var(--ink-dim); cursor: $cursor-hand;
+  background: rgba(0, 0, 0, .4); border: 1px solid rgba($frame, .6); border-radius: ui(14px); }
+.in-knob { width: ui(16px); height: ui(16px); border-radius: 50%; background: #6a5a44; }
+.in-toggle[aria-checked='true'] { color: #d8ffd8; border-color: #46a84a; background: rgba(#46a84a, .25); }
+.in-toggle[aria-checked='true'] .in-knob { background: #7ad87e; }
+.in-toggle.swap { color: #ffd27a; border-color: #ffd27a; }
+.in-toggle:disabled { opacity: .35; cursor: $cursor; }
+.in-toggle:hover:not(:disabled), .in-toggle:focus-visible { border-color: var(--accent); }
+.in-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
+.in-keep.hidden { display: none; }
+body.touch .in-foe { min-height: 48px; }
+body.touch .in-toggle { height: max(40px, #{ui(28px)}); }
+
+@media (max-height: 520px) {
+  .in-sub { display: none; }
+  .in-list { max-height: 46vh; }
+}
+@media (max-width: 480px) {
+  $narrow: minmax(0, 1fr) ui(54px) ui(64px) ui(100px);
+  .in-cols, .in-foe { grid-template-columns: $narrow; column-gap: 6px; }
+}
