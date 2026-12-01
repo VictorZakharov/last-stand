@@ -371,7 +371,9 @@ export interface Profile {
   questHollis?: { started: boolean; collected: string[]; done: boolean };
   /** what he's learnt in the library (game/insights.ts, #964): the foes he's met in a run, and each foe studied (its
    *  Insight's waves left, 0 once run out; whether it's on; how many times he's studied it). None: from before it. */
-  insights?: { met: string[]; known: Record<string, { waves: number; on: boolean; studied: number }> };
+  insights?: { met: string[]; known: Record<string, { waves: number; on: boolean; studied: number }>;
+    /** the scroll shelf has been used once: its first-visit highlight is off (game/study.ts) */
+    shelfSeen?: boolean };
 }
 
 // ---------------------------------------------------------------------------

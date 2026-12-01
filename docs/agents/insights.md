@@ -35,6 +35,22 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
 - **The guide**: a tip page (`ui/guide/insights.ts`, its figures read from the table) and, on each foe's page, its
   Insight's line and, once studied, what its books told.
 
+## The study corner and the first visit
+
+- **The scroll shelf** is `world/scrollShelf.ts` (from Kenneth's play: "plain octagonal tubes stuck in the cubbies"):
+  rolled scrolls whose parts (the roll with its lip, its ends' spirals, wooden and brass knobs, ribbons, wax seals,
+  tags on strings) are each one geometry drawn as one instanced mesh, every scroll lying on its cubby's floor or in
+  the groove of two below it. Over the cabinet a carved board ("Of the Foes") and a framed beast sketch; a lectern
+  with an open bestiary and an unlit candle by the front wall, a candle stand on the other side. No light of its own:
+  the room keeps its ten. It draws from a stream of its own, and the room's stream still draws the old rack's numbers
+  (`oldRackDraws` in `world/houses/library.ts`), so nothing else in the room moved.
+- **A first visit points it out** (`shelfLit` in `game/study.ts`): until the hero has used the shelf once
+  (`Profile.insights.shelfSeen`, set as its list opens), in the library its scrolls glow warm, breathing at 2.6 s, and
+  a marker over it says "Scrolls of Foes: study here". From the top view as he walks in, the west wall is cut away
+  and the marker is what he sees; the glow shows from inside the room.
+- **The lists' text has a floor once zoomed** (`readable` in `_study.scss` and `_insights.scss`): a phone's `--ui` of
+  0.5 to 0.6 took 13 px to 7 ("small and dim"), so each size is at least its css px over `--ui`.
+
 ## The reading pose
 
 `entities/models/readPose.ts`, laid over the model's own pose after `animate` (`heroReading.pose` from

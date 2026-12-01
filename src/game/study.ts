@@ -16,9 +16,10 @@ import { particles, col } from '../fx/particles';
 import { heroReading } from '../entities/heroReading';
 import { readHold, readingPose, type Reading } from '../entities/models/readPose';
 import { study, STUDY_HEROES, type StudySpot } from '../world/studyBooks';
+import { shelf } from '../world/scrollShelf';
 import { takeKeyWhen, takeClickWhen } from './keyTakers';
 import { INSIGHTS, INSIGHT_DEFS } from '../data/insights';
-import { known, learn, roomForMore, studyLength } from './insights';
+import { known, learn, roomForMore, shelfSeen, studyLength } from './insights';
 import { anchorLabel, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
@@ -64,9 +65,9 @@ let light: LightSlot | null = null, marker: Label | null = null, markerSaid = ''
 let shownGear: Gear | null = null;
 /** what the study has said as it ended, for the UI (ui/screens/study): the foe learnt, or left */
 export const studyNews = { learnt: null as EnemyId | null, left: false, askOff: null as EnemyId | null };
-/** a harness's planted faults (`lab insights --canary`): every partner sent to the same book, and the leave prompt
- *  held up for good once raised */
-export const studyPlant = { sameBook: false, promptStays: false };
+/** a harness's planted faults (`lab insights --canary`): every partner sent to the same book, the leave prompt held
+ *  up for good once raised, and the scroll shelf's first-visit highlight kept on after it's been used */
+export const studyPlant = { sameBook: false, promptStays: false, shelfStays: false };
 
 export const studying = (): Study | null => now;
 /** whether the leave prompt is up */
@@ -300,10 +301,42 @@ export function studyFact(): string | null {
   return facts[now.done % facts.length];
 }
 
+// --- the scroll shelf pointed out on a first visit (from Kenneth's play: point the way until it's been used) ---
+
+/** the shelf's highlight: its scrolls' glow (warm, breathing slower than once in 2 s: the flash rule) and its marker */
+const SHELF_LIT = { colour: 0xffb050, strength: 0.55, breathe: 0.3, period: 2.6, says: 'Scrolls of Foes: study here ▼' };
+let shelfMarker: Label | null = null, shelfMarkerSaid = false;
+
+/** Whether the scroll shelf is pointed out now: in the library, while the hero has never used it, and no study on. */
+export const shelfLit = (): boolean =>
+  !!shelf.glow && G.arena.room === 'library' && !now && (!shelfSeen() || studyPlant.shelfStays);
+
+/** Where the shelf's marker stands (world), while it's pointed out. */
+function shelfMarkerAt(): { x: number; y: number; z: number } | null {
+  if (!shelfLit() || !study.group) return null;
+  const at = study.group.localToWorld(shelf.at.clone());
+  return { x: at.x, y: at.y, z: at.z };
+}
+
+/** The shelf's glow and marker for this frame. */
+function pointOutShelf(): void {
+  shelfMarker ??= Object.assign(anchorLabel(ORDER.marker, shelfMarkerAt, true), { ay: 1 });
+  const lit = shelfLit();
+  if (lit && !shelfMarkerSaid) {
+    shelfMarker.show(textArt(SHELF_LIT.says, { face: 'display', size: 15, weight: 700, spacing: 0.5, color: '#ffd166', shadows: OUTLINE }));
+  }
+  shelfMarkerSaid = lit;
+  const glow = shelf.glow;
+  if (!glow) return;
+  glow.emissive.setHex(lit ? SHELF_LIT.colour : 0);
+  glow.emissiveIntensity = lit ? SHELF_LIT.strength + SHELF_LIT.breathe * Math.sin((G.time * Math.PI * 2) / SHELF_LIT.period) : 1;
+}
+
 /** The study's own frame for the UI and its marker (from ui/screens/study, after the game's update). */
 export function studyFrame(): void {
   marker ??= Object.assign(anchorLabel(ORDER.marker, markerAt, true), { ay: 1 });
   sayMarker();
+  pointOutShelf();
   if (!now) for (let k = 0; k < STUDY_HEROES; k++) unlight(k);
 }
 

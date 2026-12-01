@@ -134,6 +134,17 @@ export function insightStruck(by: Player, enemy: Enemy): void {
   struck.add(id);
 }
 
+/** Whether the local hero has used the scroll shelf yet (its first-visit highlight shows until he has). */
+export const shelfSeen = (): boolean => !!G.profile.insights?.shelfSeen;
+
+/** The scroll shelf used: its highlight off for good, kept in his profile. */
+export function markShelfSeen(): void {
+  const s = insightsOf();
+  if (s.shelfSeen) return;
+  s.shelfSeen = true;
+  saveProfile(G.profile);
+}
+
 /** `id` met in a run (struck, or striking him) */
 export function met(id: EnemyId): void {
   const s = insightsOf();

@@ -23,6 +23,7 @@ import { buildRoomParchment } from '../parchments';
 import { buildCirclet } from '../trophies/circlet';
 import { scholarRounds, type Rounds } from '../scholarRounds';
 import { buildStudy } from '../studyBooks';
+import { buildScrollShelf } from '../scrollShelf';
 import { chairSeat } from '../seats';
 import { joinParts, seatWoods } from '../stool';
 import {
@@ -434,22 +435,13 @@ function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furnitu
 const CHAIR_TURN = -Math.PI / 2 - 0.5;
 const CHAIR = { sit: -0.06, near: -0.04, reach: 0.8 };
 
-/** A cabinet of pigeonholes against a wall (its frame) at x, each holding a rolled scroll or two. */
-function scrollRack(frame: Node, M: Mats, x: number, rng: () => number): void {
-  const W = 1.0, H = 1.2, D = 0.36, cols = 5, rows = 5;
-  box(frame, W, H, 0.02, x, 0, 0.01, M.timber);
-  for (let c = 0; c <= cols; c++) box(frame, 0.025, H, D, x - W / 2 + (c * W) / cols, 0, D / 2, M.panel);
-  for (let r = 0; r <= rows; r++) box(frame, W, 0.025, D, x, (r * H) / rows - (r === rows ? 0.025 : 0), D / 2, M.panel);
-  for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) {
-      const n = rng() < 0.2 ? 0 : rng() < 0.6 ? 1 : 2;
-      for (let k = 0; k < n; k++) {
-        const rad = 0.03 + rng() * 0.015;
-        const scroll = new Mesh(shapes.cylinder(rad, rad, D - 0.02, 8).rotateX(Math.PI / 2), M.paper);
-        scroll.position.set(x - W / 2 + ((c + 0.5) * W) / cols + (k - (n - 1) / 2) * 0.07, (r * H) / rows + 0.025 + rad, D / 2 + 0.02);
-        frame.add(scroll);
-      }
-    }
+/** The draws from the room's stream the old scroll rack made (a scroll's count a cubby, each one's radius), drawn still
+ *  so everything built after it stands where it did: the study corner draws from a stream of its own
+ *  (world/scrollShelf.ts). */
+function oldRackDraws(rng: () => number): void {
+  for (let k = 0; k < 25; k++) {
+    const n = rng() < 0.2 ? 0 : rng() < 0.6 ? 1 : 2;
+    for (let j = 0; j < n; j++) rng();
   }
 }
 
@@ -675,7 +667,10 @@ export function build(group: Node): Room {
   bookcase(g, M, shelves.west, west, 1.05, 2.2, caseHigh, rng, b.obstacles);
   bookcase(g, M, shelves.west, west, 3.2, 1.0, caseHigh, rng, b.obstacles);
   const ladderFoot = ladder(west, M, -0.9, caseHigh, 1.15, b.obstacles);
-  scrollRack(west, M, -3.1, rng);
+  // (the study corner, #964: the scroll shelf a foe is studied from, dressed as the place for it: world/scrollShelf.ts)
+  oldRackDraws(rng);
+  buildScrollShelf(west, M, -3.1, mulberry(964), b.obstacles, (along, out) => [-hx + out, -along],
+    (top) => { openBook(top, M, 0, 0, 0, 0, 0.36, 7); });
   lantern(west, M, -(hz - 0.45), 2.4, 0, 0, 1, { ...LANTERN, intensity: 8, reach: 8 });
   // --- the east wall: the hearth between two cases, an armchair before it, a lantern by the front ---
   hearth(g, M, new Vec3(hx, 0, -0.6), -Math.PI / 2, high, b.updaters, b.obstacles);

@@ -4,7 +4,8 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab insights`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'The library\'s Insights (#964): the bonus on the foe studied alone, a wave counted only when it was struck, '
+  summary: 'The library\'s Insights (#964): the scroll shelf pointed out on a first visit and plain once used (kept in '
+    + 'the profile), the bonus on the foe studied alone, a wave counted only when it was struck, '
     + 'five on at most, two to four partners\' books never one table; a study by real input (E at the scroll shelf, a '
     + 'foe met open and an unmet one and an unbeaten boss shut, each lit book walked to and read, the leave prompt up '
     + 'on a key and gone with none), its Insight on, a second study left by F keeping nothing, the knowledge menu\'s '
@@ -12,8 +13,15 @@ export default {
   help: 'the library\'s Insights played through: the bonus, the countdown, the cap, the partners\' books, a study by '
     + 'real input with its leave prompt, the knowledge menu and the guide page',
   options: {
-    pose: { kind: 'switch', help: 'his reading pose alone, pictured close at the first table (for --tune readPose.<field>=...)' },
-    canary: { kind: 'switch', help: 'plant every fault (the bonus on every foe, every wave counted, no cap, one book for all, the prompt held)' },
+    pose: {
+      kind: 'switch',
+      help: 'his reading pose alone, pictured close at the first table (for --tune readPose.<field>=...)',
+    },
+    canary: {
+      kind: 'switch',
+      help: 'plant every fault (the bonus on every foe, every wave counted, no cap, one book for all, the prompt '
+        + 'held, the shelf still pointed out)',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

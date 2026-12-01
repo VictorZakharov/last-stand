@@ -3,24 +3,27 @@
 // (On, Off, Swap): nothing moves as one is flipped (from Victor: no layout shift). The ask line keeps its room.
 @use 'theme' as *;
 
+/** a font size that reads on any screen: `$v` as the box is zoomed, but at least `$least` css px once zoomed */
+@function readable($v, $least) { @return max(#{$v}, calc(#{$least} / var(--ui, 1))); }
+
 $in-cols: minmax(0, 1fr) ui(70px) ui(96px) ui(112px);
 
 .in-box { width: min(620px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
-.in-sub { margin: 0; font-size: 13px; color: var(--ink-dim); font-style: italic; text-align: center; }
+.in-sub { margin: 0; font-size: readable(14px, 12px); color: var(--ink); font-style: italic; text-align: center; }
 .in-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 2.6em; }
-.in-count { flex: none; font: 700 15px var(--font-display); color: #ffe7b0; font-variant-numeric: lining-nums tabular-nums; }
-.in-ask { font-size: 13px; color: #ffd166; text-align: right; }
+.in-count { flex: none; font: 700 readable(16px, 13px) var(--font-display); color: #ffe7b0; font-variant-numeric: lining-nums tabular-nums; }
+.in-ask { font-size: readable(14px, 12px); color: #ffd166; text-align: right; }
 .in-cols, .in-foe { display: grid; grid-template-columns: $in-cols; align-items: center; column-gap: 10px; }
-.in-cols { padding: 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.in-cols { padding: 0 10px; font-size: readable(11px, 10px); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
 .in-cols span:nth-child(n + 2) { text-align: center; }
 .in-list { display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; padding-right: 4px; }
 .in-foe { min-height: 40px; padding: 4px 10px; border: 1px solid rgba($frame, .35); border-radius: 3px; background: rgba(255, 255, 255, .03);
   font-variant-numeric: lining-nums tabular-nums; }
 .in-foe.on { border-color: rgba(#7ad87e, .55); background: rgba(#7ad87e, .06); }
 .in-foe.out { opacity: .55; }
-.in-name { font: 700 15px var(--font-display); color: #ffe7b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.in-bonus { text-align: center; color: #7ad87e; font-size: 14px; }
-.in-waves { text-align: center; font-size: 14px; color: var(--ink); }
+.in-name { font: 700 readable(16px, 13.5px) var(--font-display); color: #ffe7b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-bonus { text-align: center; color: #8ae88e; font-size: readable(15px, 12.5px); font-weight: 700; }
+.in-waves { text-align: center; font-size: readable(15px, 12.5px); color: var(--ink); }
 .in-switch { display: flex; justify-content: center; font-size: 12px; color: var(--ink-dim); }
 .in-none { margin: 10px 0; text-align: center; font-size: 14px; color: var(--ink-dim); }
 // (a switch: a track with a knob and its word, all one width)

@@ -14,7 +14,7 @@ import { openPanels } from '../../menus';
 import { on } from '../../../events';
 import { ENEMIES, type EnemyId } from '../../../data/enemies';
 import { INSIGHT_DEFS } from '../../../data/insights';
-import { known, studiedBefore, studyLength, studyList } from '../../../game/insights';
+import { known, markShelfSeen, studiedBefore, studyLength, studyList } from '../../../game/insights';
 import { beginStudy, leaveStudy, studyFact, studyFrame, studyPrompt, studying } from '../../../game/study';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
@@ -57,8 +57,9 @@ function render(): void {
     $('.sd-name', b).textContent = foeName(id);
     $('.sd-bonus', b).textContent = `${pct(def.bonus)} damage`;
     $('.sd-waves', b).textContent = `${def.waves} waves`;
-    $('.sd-time', b).textContent = open ? `${books} books, ~${Math.round(read)} s` : '';
-    $('.sd-state', b).textContent = open ? lasting : lockedWhy(id);
+    // (why it's shut where its time would be: the one column a phone held sideways keeps beside the waves)
+    $('.sd-time', b).textContent = open ? `${books} books, ~${Math.round(read)} s` : lockedWhy(id);
+    $('.sd-state', b).textContent = open ? lasting : '';
     b.addEventListener('click', () => { sfx.click(); picked = picked === id ? null : id; render(); });
     return b;
   }));
@@ -95,7 +96,7 @@ function frame(): void {
 
 // (the scroll shelf used: the list; Leave or walking off puts it away)
 villageUse('study', {
-  use() { showVillageCard(null); openPanels(null); showStudy(true); },
+  use() { showVillageCard(null); openPanels(null); showStudy(true); markShelfSeen(); },
   leave() { showStudy(false); },
   shows: () => studyOpen(),
 });
