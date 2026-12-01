@@ -16,6 +16,7 @@ import { ENEMIES, type EnemyId } from '../../../data/enemies';
 import { INSIGHT_DEFS } from '../../../data/insights';
 import { known, markShelfSeen, studiedBefore, studyLength, studyList } from '../../../game/insights';
 import { beginStudy, leaveStudy, studyFact, studyFrame, studyPrompt, studying } from '../../../game/study';
+import { cardOnRow, hideFoeCard } from './foeCard';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -28,7 +29,7 @@ export const studyOpen = (): boolean => !$('#study').classList.contains('hidden'
 /** The list shown, or put away. */
 export function showStudy(on: boolean): void {
   $('#study').classList.toggle('hidden', !on);
-  if (!on) return;
+  if (!on) { hideFoeCard(); return; }
   picked = null;
   $('#study .sd-said').textContent = '';
   render();
@@ -51,16 +52,18 @@ function render(): void {
     b.disabled = !open;
     b.setAttribute('role', 'listitem');
     b.dataset.id = id;
-    const lasting = k && k.waves > 0 ? `${k.waves} waves left` : studiedBefore(id) ? 'Run out' : '';
+    // (counted in fights, a wave he strikes the foe in: "25 waves left" read as 25 waves of play, from Kenneth's play)
+    const lasting = k && k.waves > 0 ? `${k.waves} fights left` : studiedBefore(id) ? 'Run out' : '';
     b.innerHTML = '<span class="sd-name"></span><span class="sd-bonus"></span><span class="sd-waves"></span>'
       + '<span class="sd-time"></span><span class="sd-state"></span>';
     $('.sd-name', b).textContent = foeName(id);
     $('.sd-bonus', b).textContent = `${pct(def.bonus)} damage`;
-    $('.sd-waves', b).textContent = `${def.waves} waves`;
+    $('.sd-waves', b).textContent = `${def.waves} fights`;
     // (why it's shut where its time would be: the one column a phone held sideways keeps beside the waves)
     $('.sd-time', b).textContent = open ? `${books} books, ~${Math.round(read)} s` : lockedWhy(id);
     $('.sd-state', b).textContent = open ? lasting : '';
     b.addEventListener('click', () => { sfx.click(); picked = picked === id ? null : id; render(); });
+    cardOnRow(b, id, foeName(id));
     return b;
   }));
   const go = $<HTMLButtonElement>('#study .sd-go');

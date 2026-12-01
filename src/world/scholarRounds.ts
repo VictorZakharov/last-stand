@@ -16,6 +16,7 @@ import type { VillageObject } from '../data/village';
 import { WALK, type HandAim, type Pinch, type Scholar, type ScholarAct } from '../entities/models/scholar';
 import { clamp, lerp, mulberry, smooth } from '../util';
 import { SCHOLAR_DOES } from '../data/houses/library';
+import { claimPlant, heroNear, shelfClaims, shelfSlots, showSlot as showShelfSlot, type ShelfSlot } from './shelfSlots';
 
 /** The room as his rounds need it, every place in the room's frame (`g`'s). */
 export interface RoundsRoom {
@@ -218,7 +219,7 @@ const STACK = { most: 8, fewest: 1, stands: [new Vec3(1.02, 0, 0.72), new Vec3(0
 
 /** A book on a shelf he can take: its spine's mesh and instance, where it stands, how it's turned, its size, the way
  *  its spine faces (out of the case) and where he stands for it. */
-interface Slot { shelf: number; index: number; at: Vec3; turn: Quat; size: Vec3; out: Vec3; stand: Vec2 }
+type Slot = ShelfSlot;
 /** a stretch of a case's front he stands at: its first book's stand, the way out of the case, its books, whether a clear
  *  way from his table reaches it, how often he's gone to it */
 interface Spot { stand: Vec2; out: Vec3; slots: Slot[]; reachable: boolean; used: number }
@@ -385,16 +386,12 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   // --- the books he can take: standing on a shelf at a hand's height, with room before their case ---
   const slots: Slot[] = [], everySlot: Slot[] = [];
   /** the ladder's foot (the room's frame, on the floor) */
-  const foot = new Vec2(room.ladder.x, room.ladder.z);
-  room.shelves.forEach(({ matrices }, shelf) => matrices.forEach((m, index) => {
-    const at = new Vec3(), turn = new Quat(), size = new Vec3();
-    m.decompose(at, turn, size);
-    const up = new Vec3(0, 1, 0).applyQuaternion(turn), out = new Vec3(0, 0, 1).applyQuaternion(turn).setY(0).normalize();
-    if (up.y < 0.95 || at.y < SHELF.low || at.y > SHELF.high) return;
-    const stand = new Vec2(at.x + out.x * (SHELF.stand + size.z / 2), at.z + out.z * (SHELF.stand + size.z / 2));
-    everySlot.push({ shelf, index, at, turn, size, out, stand });
-    if (standFree(stand)) slots.push(everySlot[everySlot.length - 1]);
-  }));
+  const foot = new THREE.Vector2(room.ladder.x, room.ladder.z);
+  // (the shelves' books as a hero's studies read them too: world/shelfSlots.ts)
+  for (const slot of shelfSlots(room.shelves, SHELF.low, SHELF.high, SHELF.stand)) {
+    everySlot.push(slot);
+    if (standFree(slot.stand)) slots.push(slot);
+  }
   // (the stretches of the cases' fronts he stands at, from the room's own books: those he can walk to from his table)
   const spots: Spot[] = [];
   for (const slot of slots) {
@@ -411,21 +408,17 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   /** A book's slot to go to (`can` it be one), at the spot he's gone to least this visit he can walk to: round the cases,
    *  not the same two again and again. */
   const pickSlot = (can: (slot: Slot) => boolean = () => true): Slot | undefined => {
-    const open = spots.filter((sp) => sp.reachable && sp.slots.some((sl) => !gaps.includes(sl) && can(sl)));
+    // (never where a hero is at the shelves taking or reading a book: `shelfClaims`, from Kenneth's play)
+    const open = spots.filter((sp) => sp.reachable && (claimPlant.hollisHeedless || !heroNear(sp.stand)) && sp.slots.some((sl) => !gaps.includes(sl) && can(sl)));
     if (!open.length) return undefined;
     const least = Math.min(...open.map((sp) => sp.used)), fewest = open.filter((sp) => sp.used === least);
     const spot = fewest[(rng() * fewest.length) | 0];
     spot.used++;
+    shelfClaims.hollis = spot.stand.clone();
     const books = spot.slots.filter((sl) => !gaps.includes(sl) && can(sl));
     return books[(rng() * books.length) | 0];
   };
-  const hidden = new Mat4().makeScale(0, 0, 0);
-  const showSlot = (slot: Slot, on: boolean) => {
-    const { mesh, pages, offset, matrices } = room.shelves[slot.shelf];
-    mesh.setMatrixAt(slot.index, on ? matrices[slot.index] : hidden);
-    pages.setMatrixAt(offset + slot.index, on ? matrices[slot.index] : hidden);
-    mesh.instanceMatrix.needsUpdate = pages.instanceMatrix.needsUpdate = true;
-  };
+  const showSlot = (slot: Slot, on: boolean) => showShelfSlot(room.shelves, slot, on);
 
   // --- where he is: his place and the way he faces (yaw, the room's frame) ---
   const me = { p: new Vec2(seat.x, seat.z), yaw: deskYaw };

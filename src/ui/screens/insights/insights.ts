@@ -1,5 +1,5 @@
 // The knowledge menu (#964; game/insights.ts): at the library's reading desk, every foe learnt, each a row of the same
-// columns (its name, its bonus, the waves it has left, an on/off switch: "Insight: Barkhulk +8%, 14 waves left"), at
+// columns (its name, its bonus, the waves it has left, an on/off switch: "Insight: Barkhulk +8%, 14 fights left"), at
 // most five on (`INSIGHTS.mostOn`: past it the switches still off are greyed). A study ended with five on opens it
 // asking which to switch off for the new one (`studyNews.askOff`): each switch that's on then says "Swap", and Keep it
 // off leaves the new one off. Run out, a row says so and its switch is gone till it's studied again.
@@ -19,6 +19,8 @@ import type { EnemyId } from '../../../data/enemies';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
+/** the foe whose switch was just flipped: drawn again, its knob slides over from where it was (`.just`) */
+let slid: EnemyId | null = null;
 /** the new Insight it asks room for (none: it's opened at the desk) */
 let asking: EnemyId | null = null;
 
@@ -55,7 +57,7 @@ function render(): void {
     row.className = 'in-foe' + (lasting ? '' : ' out') + (k.on && lasting ? ' on' : '');
     row.setAttribute('role', 'listitem');
     row.dataset.id = id;
-    row.title = `Insight: ${foeName(id)} +${Math.round(def.bonus * 100)}%, ${k.waves} waves left`;
+    row.title = `Insight: ${foeName(id)} +${Math.round(def.bonus * 100)}%, ${k.waves} fights left`;
     row.innerHTML = '<span class="in-name"></span><span class="in-bonus"></span><span class="in-waves"></span><span class="in-switch"></span>';
     $('.in-name', row).textContent = foeName(id);
     $('.in-bonus', row).textContent = `+${Math.round(def.bonus * 100)}%`;
@@ -75,6 +77,7 @@ function render(): void {
     b.innerHTML = '<span class="in-knob"></span><span class="in-word"></span>';
     $('.in-word', b).textContent = swap ? 'Swap' : isOn ? 'On' : 'Off';
     b.classList.toggle('swap', swap);
+    b.classList.toggle('just', id === slid);
     b.addEventListener('click', () => {
       sfx.click();
       if (swap) {
@@ -82,7 +85,9 @@ function render(): void {
         switchInsight(asking!, true);
         asking = null;
       } else switchInsight(id, !isOn);
+      slid = id;
       render();
+      slid = null;
     });
     cell.append(b);
     return row;

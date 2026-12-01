@@ -4,13 +4,14 @@
 // in at each end and its loose edge a lip along it, some on wooden or brass rods with knobs, some tied with a ribbon
 // and sealed in wax, a few with a tag hanging off the front: each part one geometry shared by every scroll and drawn
 // as one instanced mesh, every scroll lying on its cubby's floor or in the groove of two below it. Over the cabinet a
-// carved board, "Of the Foes"; over that a framed sketch of a beast; beside it a lectern with an open bestiary and an
+// carved board, "Of the Foes"; over that a framed anatomical plate of a foe (`foePlate.ts`); beside it a lectern with an open bestiary and an
 // unlit candle, and a candle stand by the cabinet's other side, all standing on the floor or the cabinet. No light of
 // its own: the room keeps its ten. Until a hero has used it once, its scrolls glow (`shelf.glow`, game/study.ts).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, candle, drum, framed, parchment, writing, keepApart, DISPLAY, BODY, type Mats } from './rooms';
 import type { Obstacle } from '../types';
+import { drawFoePlate } from './foePlate';
 
 /** the cabinet: its width, height and depth (m), its pigeonholes across and up, and its boards' thickness */
 const CABINET = { wide: 1.0, high: 1.2, deep: 0.36, cols: 5, rows: 5, board: 0.025 };
@@ -157,43 +158,15 @@ function header(frame: THREE.Object3D, M: Mats, x: number, y: number): void {
   framed(frame, M, board, x, y, 0.9, 0.21);
 }
 
-/** A framed sketch of a beast on parchment over the board: a hunched, horned thing in ink, its notes round it. */
-function sketch(frame: THREE.Object3D, M: Mats, x: number, y: number): void {
-  const page = writing(M, 300, 340, 0.5, 0.56);
+/** The framed anatomical plate of the Voidling over the board (world/foePlate.ts draws it), hung flat on the wall. */
+function plate(frame: THREE.Object3D, M: Mats, x: number, y: number): void {
+  const page = writing(M, 600, 700, 0.5, 0.58);
   page.write((cx, w, h) => {
     parchment(cx, w, h, 91);
-    cx.strokeStyle = '#3a2410'; cx.lineWidth = 3; cx.lineJoin = 'round'; cx.lineCap = 'round';
-    // (a horned beast in side view, as a naturalist draws one: its body a heavy barrel washed in sepia, its head low
-    // with two swept horns, four legs planted, a tail; ink over the wash, then hatching along its belly)
-    const ink = '#3a2410';
-    cx.fillStyle = 'rgba(110,70,30,0.28)';
-    cx.beginPath(); cx.ellipse(140, 190, 82, 48, -0.08, 0, Math.PI * 2); cx.fill();
-    cx.beginPath(); cx.ellipse(232, 196, 26, 22, 0.3, 0, Math.PI * 2); cx.fill();
-    cx.strokeStyle = ink; cx.lineWidth = 3; cx.lineJoin = 'round'; cx.lineCap = 'round';
-    cx.beginPath(); cx.ellipse(140, 190, 82, 48, -0.08, 0, Math.PI * 2); cx.stroke();
-    cx.beginPath(); cx.ellipse(232, 196, 26, 22, 0.3, 0, Math.PI * 2); cx.stroke();
-    cx.beginPath();
-    // (its horns, swept back over its head)
-    cx.moveTo(222, 178); cx.quadraticCurveTo(212, 140, 182, 128);
-    cx.moveTo(238, 176); cx.quadraticCurveTo(240, 138, 214, 120);
-    // (its legs, each with a hoof)
-    for (const [x0, x1] of [[88, 82], [116, 116], [168, 172], [196, 204]]) {
-      cx.moveTo(x0, 220); cx.lineTo(x1, 286); cx.moveTo(x1 - 8, 286); cx.lineTo(x1 + 8, 286);
-    }
-    // (its tail)
-    cx.moveTo(60, 176); cx.quadraticCurveTo(30, 170, 34, 214);
-    cx.stroke();
-    cx.beginPath(); cx.arc(242, 192, 3.5, 0, Math.PI * 2); cx.fillStyle = ink; cx.fill();
-    cx.lineWidth = 1.2;
-    for (let k = 0; k < 9; k++) { cx.beginPath(); cx.moveTo(84 + k * 14, 226); cx.lineTo(96 + k * 14, 212); cx.stroke(); }
-    // (notes in a hand along its top)
-    cx.lineWidth = 1.5;
-    for (let k = 0; k < 4; k++) { cx.beginPath(); cx.moveTo(24, 40 + k * 12); cx.lineTo(150 - k * 14, 40 + k * 12); cx.stroke(); }
-    cx.beginPath(); cx.moveTo(160, 52); cx.lineTo(205, 120); cx.stroke();
-    cx.font = `700 22px ${DISPLAY}`; cx.fillStyle = '#3a2410'; cx.textAlign = 'center';
-    cx.fillText('Know thy foe', w / 2, h - 18, w - 30);
+    drawFoePlate(cx, w, h);
   });
-  framed(frame, M, page, x, y, 0.5, 0.56);
+  framed(frame, M, page, x, y, 0.5, 0.58);
+  page.mesh.name = 'foe plate';
 }
 
 /** A lectern at (x, z) in the wall's frame, turned `turn`: a post on a foot, a slanted top with a lip, a bestiary
@@ -218,14 +191,14 @@ function lectern(frame: THREE.Object3D, M: Mats, x: number, z: number, turn: num
 }
 
 /** The study corner on the west wall (its frame `frame`, the room's group `g`), the cabinet at x along it: the cabinet
- *  and its scrolls, the board and the sketch over it, the lectern toward the front wall, a candle stand on its other
+ *  and its scrolls, the board and the plate over it, the lectern toward the front wall, a candle stand on its other
  *  side; their circles into `obstacles` (the room's frame). `open(g)` lays an open book on a lectern's top. */
 export function buildScrollShelf(frame: THREE.Object3D, M: Mats, x: number, rng: () => number, obstacles: Obstacle[],
   toRoom: (along: number, out: number) => [number, number], open: (g: THREE.Object3D) => void): void {
   cabinet(frame, M, x);
   shelf.glow = scrolls(frame, M, x, rng);
   header(frame, M, x, CABINET.high + 0.27);
-  sketch(frame, M, x, CABINET.high + 0.95);
+  plate(frame, M, x, CABINET.high + 0.97);
   // (the lectern in the corner toward the front wall, turned to the room; a candle stand by the cabinet's other side)
   const lecternAt = x - 0.76, lecternOut = 0.45;
   lectern(frame, M, lecternAt, lecternOut, -0.55, open);

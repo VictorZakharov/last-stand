@@ -25,8 +25,8 @@ export const INSIGHT_TIP: Tip = {
         'Pick one, then walk to the <b class="gold">glowing book</b>: your hero takes it up and reads it. Each book tells something about the foe; read them all, at the tables about the room, and you have learnt it.',
         `Studying takes about ${Math.round(r0)} to ${Math.round(r1)} seconds of reading, longer for the weaker foes, which give the bigger bonus. Studying a foe again later takes ${pct(INSIGHTS.again)} of that.`,
         'Any key, click or touch while you read asks whether you leave your studies: <b>F</b> or a click leaves, and nothing of that study is kept. Wait a moment and you read on.',
-        `An <b>Insight</b> gives you ${pct(b0)} to ${pct(b1)} more damage against that one foe, less for the big foes and the bosses. It lasts ${w0} to ${w1} waves, and a wave counts only if you struck that foe in it.`,
-        `At most <b>${INSIGHTS.mostOn}</b> can be on at once. Switch them on and off at the notes on the reading desk; off, an Insight keeps its waves. When it runs out, study the foe again.`,
+        `An <b>Insight</b> gives you ${pct(b0)} to ${pct(b1)} more damage against that one foe, less for the big foes and the bosses. It lasts ${w0} to ${w1} fights: a fight is a wave you strike that foe in, and its count only drops on those.`,
+        `At most <b>${INSIGHTS.mostOn}</b> can be on at once. Switch them on and off at the notes on the reading desk; off, an Insight keeps its fights. When it runs out, study the foe again.`,
         'In a party each hero learns for himself, and each is sent to books of his own.',
       ]);
   },
@@ -39,8 +39,8 @@ export function insightPart(id: EnemyId): string {
   if (!key || !def) return '';
   const k = G.profile?.insights?.known[key];
   const name = ENEMIES[key].pair ?? ENEMIES[key].name;
-  const line = `<b>Insight:</b> ${pct(def.bonus)} more damage against ${name} for ${def.waves} waves`;
+  const line = `<b>Insight:</b> ${pct(def.bonus)} more damage against ${name} for ${def.waves} fights (waves you strike it in)`;
   if (!k || k.studied <= 0) return head('Insight') + para(`${line}. Study it in the library to learn more about it.`);
-  const now = k.waves > 0 ? ` (${k.on ? 'on' : 'off'}, ${k.waves} waves left)` : ' (run out: study it again)';
+  const now = k.waves > 0 ? ` (${k.on ? 'on' : 'off'}, ${k.waves} fights left)` : ' (run out: study it again)';
   return head('Insight') + para(`${line}${now}.`) + points('Learnt in the library', [...def.facts]);
 }

@@ -8,11 +8,24 @@
  *  --ui of 0.5 to 0.6 took the list's 13 px to 7: "small and dim", from Kenneth's play) */
 @function readable($v, $least) { @return max(#{$v}, calc(#{$least} / var(--ui, 1))); }
 
-.sd-box { width: min(760px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+/** the list's columns, its heads' and every row's: each may shrink (a column at its words' width, as `1fr` alone is,
+ *  pushed the box past the window's edge at Kenneth's UI scale: "Leave" and the books' column cut off) */
+$sd-cols: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.3fr);
+
+// (in the window's units over --ui: the box is zoomed by it, and its 94vw was 94% of the window times the UI's scale)
+.sd-box { width: min(760px, calc(94vw / var(--ui, 1))); max-height: calc(94vh / var(--ui, 1)); display: flex;
+  flex-direction: column; gap: 8px; text-align: left; }
 .sd-sub { margin: 0; font-size: readable(15px, 12px); color: var(--ink); font-style: italic; text-align: center; }
-.sd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
-// (each row the same columns: name, bonus, waves, time, state)
-.sd-foe { display: grid; grid-template-columns: minmax(0, 2.2fr) 1.2fr 0.9fr 1.3fr 1.3fr; align-items: center; column-gap: 8px;
+.sd-note { margin: 0; font-size: readable(13px, 11px); color: var(--ink-dim); text-align: center; }
+// (the scrollbar the game's other lists have: thin, in the frame's gold on the panel)
+.sd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: calc(52vh / var(--ui, 1)); overflow-y: auto;
+  padding-right: 4px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba($frame, .55) $panel; }
+// (the heads and each row the same columns: name, bonus, fights, time, state)
+.sd-cols, .sd-foe { display: grid; grid-template-columns: $sd-cols; align-items: center; column-gap: 8px; }
+.sd-cols { padding: 0 17px 0 13px; font-size: readable(11px, 10px); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ink-dim); white-space: nowrap; }
+.sd-cols span:last-child { text-align: right; }
+.sd-foe {
   min-height: 44px; padding: 5px 12px; text-align: left; color: var(--ink); background: rgba(255, 255, 255, .05);
   border: 1px solid rgba($frame, .35); border-radius: 3px; cursor: $cursor-hand; font-variant-numeric: lining-nums tabular-nums; }
 .sd-foe:hover:not(:disabled), .sd-foe:focus-visible { background: rgba(255, 231, 176, .08); }
@@ -57,12 +70,31 @@ body.touch #study-leave .k { display: none; }
 @media (max-height: 520px) {
   .sd-sub { display: none; }
   .sd-list { max-height: 48vh; }
-  .sd-foe { grid-template-columns: minmax(0, 2fr) 1.1fr 0.9fr 1.3fr; }
-  .sd-state { display: none; }
+  .sd-note { display: none; }
+  .sd-cols, .sd-foe { grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1.3fr); }
+  .sd-state, .sd-cols span:last-child { display: none; }
 }
 // --- an upright narrow screen: the time and state under the name ---
 @media (max-width: 560px) {
   .sd-foe { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto; row-gap: 2px; }
+  .sd-cols { display: none; }
   .sd-time { grid-column: 1; grid-row: 2; }
   .sd-state { grid-column: 2 / 4; grid-row: 2; }
 }
+
+// --- a foe's card beside the list while a row is hovered, focused or held (ui/screens/study/foeCard.ts): one size
+// whatever it says, placed by its transform alone, taking no pointer ---
+#study-card { position: fixed; left: 0; top: 0; z-index: 60; display: grid; grid-template-columns: ui(96px) minmax(0, 1fr);
+  gap: ui(10px); width: min(#{ui(330px)}, calc(100vw - 20px)); height: ui(168px); padding: ui(10px); overflow: hidden;
+  pointer-events: none; color: var(--ink); background: $panel-raised; border: 1px solid rgba($frame, .7); border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .7); will-change: transform; }
+#study-card.hidden { display: none; }
+.sc-pic { width: ui(96px); height: ui(96px); border: 1px solid rgba($frame, .5); border-radius: 3px; background: rgba(0, 0, 0, .35); }
+.sc-pic canvas { display: block; width: 100%; height: 100%; }
+.sc-pic.waiting canvas { opacity: 0; }
+.sc-text { min-width: 0; display: flex; flex-direction: column; gap: ui(3px); }
+.sc-name { font: 700 max(#{ui(16px)}, 13px) var(--font-display); color: #ffe7b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-where { font-size: max(#{ui(12px)}, 11px); color: var(--ink-dim); font-style: italic; }
+.sc-facts { margin: ui(2px) 0 0; padding-left: ui(14px); font-size: max(#{ui(12.5px)}, 11px); line-height: 1.25; }
+.sc-facts li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-terms { margin-top: auto; font-size: max(#{ui(12.5px)}, 11px); font-weight: 700; color: #8ae88e; }

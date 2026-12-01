@@ -819,17 +819,29 @@ export function build(group: Node): Room {
   g.add(gift);
   // (the library's study, #964: its reading tables and the books a hero studies a foe from, lit one at a time, and
   // the open ones in his hands: world/studyBooks.ts, game/study.ts; the room's own book models, so the shelves' programs)
-  const studyShown = buildStudy(g, M, b.obstacles, () => {
-    const book = new THREE.Mesh(bookModel().lying, [heldMat.clone(), M.paper]);
-    book.scale.set(0.24, 0.05, 0.17);
-    book.castShadow = true;
-    keepApart(book);
-    return book;
-  }, (seed) => {
-    const open = new THREE.Group(), made = openBook(open, M, 0, -0.02, 0, 0, OPEN_HELD, seed);
-    open.scale.set(0.34 / OPEN_HELD, 1, 0.24 / made.shape.depth);
-    keepApart(open);
-    return open;
+  const studyShown = buildStudy(g, M, b.obstacles, shelfMeshes, {
+    // (a shelf's book as a hero takes it: the shelves' own model, its spine's map and its colour set to the book's)
+    closed: () => {
+      const book = new THREE.Mesh(bookModel().whole, [heldMat.clone(), M.paper]);
+      book.castShadow = book.receiveShadow = true;
+      keepApart(book);
+      return book;
+    },
+    open: (seed) => {
+      const group = new THREE.Group(), made = openBook(group, M, 0, -0.02, 0, 0, OPEN_HELD, seed);
+      const cover = (group.children[0] as THREE.Group).children.find((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh)!;
+      (cover.material as THREE.MeshStandardMaterial) = (cover.material as THREE.MeshStandardMaterial).clone();
+      keepApart(group);
+      // (opened as Hollis's opens: as wide across as twice its depth, as deep as it's tall, its cover its colour, its
+      // pages the very book's)
+      const openAs = (size: THREE.Vector3, colour: THREE.Color, n: number) => {
+        group.scale.set((size.z * 2) / OPEN_HELD, 1, size.y / made.shape.depth);
+        (cover.material as THREE.MeshStandardMaterial).color.copy(colour);
+        for (const print of made.prints) showPage((print.material as THREE.MeshStandardMaterial).map!, print.userData.initial, pageVariant(n));
+      };
+      openAs(new THREE.Vector3(0.05, 0.24, 0.17), new THREE.Color(0x5a1814), seed);
+      return { group, openAs };
+    },
   });
   const room = finish(id, b, {
     look: libraryLook(),

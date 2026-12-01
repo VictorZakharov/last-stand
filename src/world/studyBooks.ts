@@ -4,7 +4,9 @@
 // warmed with the room), kept in `study` for the game's module, which moves and lights them.
 import * as THREE from 'three';
 import { table, type Mats } from './rooms';
+import type { Shelving } from './shelfSlots';
 import type { Obstacle } from '../types';
+import { HERO_RADIUS } from '../data/balance';
 
 /** A reading spot: its table's middle and top (the room's frame, m), and where a hero stands to read there and which
  *  way he faces (rad about y: 0 faces +z). */
@@ -12,8 +14,9 @@ export interface StudySpot { x: number; z: number; top: number; stand: [number, 
 
 /** the tables' size (m across) and height */
 const TABLE = { wide: 0.56, high: 0.8 };
-/** how far from a table's middle a hero stands to read (m) */
-const STAND_OFF = 0.72;
+/** how far from a table's middle a hero stands to read (m): its circle, his body's (`HERO_RADIUS`) and a little more,
+ *  so nothing pushes him off it (at 0.72 his body's circle lay 6 cm into the table's, and the camera shook) */
+const STAND_OFF = TABLE.wide / 2 + 0.05 + HERO_RADIUS + 0.04;
 
 /** the reading tables (the room's frame: its middle at 0, the door at +z), each turned to the room so its reader stands
  *  on the open floor: by the back cases either side of the Codex, by the hearth, in the front's west corner and by
@@ -22,49 +25,63 @@ const TABLES: readonly [number, number, number][] = [
   // [x, z, which way the reader stands from it (rad: 0 toward +z)]
   [-4.0, -2.95, 0.7],
   [2.45, -3.2, -0.25],
-  [4.75, -1.75, -Math.PI / 2 + 0.25],
+  [1.15, -0.55, -Math.PI / 2 + 0.25],
   [-2.65, 3.45, Math.PI],
   [-4.55, 1.95, Math.PI / 2 - 0.3],
   [4.55, 3.4, Math.PI + 0.6],
 ];
 
-/** What the study's game module moves and lights: the spots (the room's frame), the books lying on them (one per hero
- *  studying at once, put on the spot he's to read at next), the open books in heroes' hands, and the room's group. */
+/** What the study's game module moves and lights: the reading tables (the room's frame), the shelves' books
+ *  (world/shelfSlots.ts), a closed book for each hero (the shelves' model, set to the book he's to take or holds shut:
+ *  lit where it lies or stands for him to find), the open books in heroes' hands (each with its sizing to the book it
+ *  is), and the room's group (game/studyBooks.ts moves them). */
 export const study: {
   spots: StudySpot[];
-  lying: THREE.Mesh[];
+  closed: THREE.Mesh[];
   open: THREE.Group[];
+  openAs: ((size: THREE.Vector3, colour: THREE.Color, n: number) => void)[];
+  shelves: Shelving[];
   group: THREE.Group | null;
-  /** the lit cover's material of each lying book (its emissive is its glow) */
-  glow: THREE.MeshStandardMaterial[];
-} = { spots: [], lying: [], open: [], group: null, glow: [] };
+  /** each closed book's cover's material (its spine's map and colour the book's; its emissive is its glow) */
+  closedGlow: THREE.MeshStandardMaterial[];
+} = { spots: [], closed: [], open: [], openAs: [], shelves: [], group: null, closedGlow: [] };
 
 /** the most heroes studying at once (a party of four) */
 export const STUDY_HEROES = 4;
 
-/** The study built into the library's group `g`: its tables (their circles into `obstacles`), and for each hero who may
- *  study at once a book lying (`lying()`: the room's lying book, its cover's material its own to light) and an open one
- *  (`open(seed)`). Returns what a warm-up's draw must show (a hidden mesh compiles nothing). */
-export function buildStudy(g: THREE.Group, M: Mats, obstacles: Obstacle[], lying: () => THREE.Mesh, open: (seed: number) => THREE.Group): () => void {
+/** What the room hands the study to build its books from (its own models: their programs the shelves'). */
+export interface StudyParts {
+  /** a shelf's book standing as the shelves' are (a unit box: its thickness x, height y, depth z, spine +z) */
+  closed(): THREE.Mesh;
+  /** an open book, and its sizing and colouring to the book it is */
+  open(seed: number): { group: THREE.Group; openAs(size: THREE.Vector3, colour: THREE.Color, n: number): void };
+}
+
+/** The study built into the library's group `g`: its tables (their circles into `obstacles`), the shelves' books
+ *  (`shelves`), and for each hero who may study at once a closed book and an open one. Returns what a
+ *  warm-up's draw must show (a hidden mesh compiles nothing). */
+export function buildStudy(g: THREE.Group, M: Mats, obstacles: Obstacle[], shelves: Shelving[], parts: StudyParts): () => void {
   study.group = g;
+  study.shelves = shelves;
   study.spots = TABLES.map(([x, z, out]) => {
     table(g, M, x, z, TABLE.wide, TABLE.wide, obstacles, TABLE.high, true);
     const sx = x + Math.sin(out) * STAND_OFF, sz = z + Math.cos(out) * STAND_OFF;
     return { x, z, top: TABLE.high, stand: [sx, sz], facing: out + Math.PI };
   });
-  study.lying = []; study.open = []; study.glow = [];
+  study.closed = []; study.open = []; study.openAs = []; study.closedGlow = [];
   for (let k = 0; k < STUDY_HEROES; k++) {
-    const book = lying();
-    book.name = 'study book';
-    book.visible = false;
-    g.add(book);
-    study.lying.push(book);
-    study.glow.push((book.material as THREE.MeshStandardMaterial[])[0]);
-    const held = open(11 + k);
-    held.name = 'study open book';
-    held.visible = false;
-    g.add(held);
-    study.open.push(held);
+    const closed = parts.closed();
+    closed.name = 'study closed book';
+    closed.visible = false;
+    g.add(closed);
+    study.closed.push(closed);
+    study.closedGlow.push((closed.material as THREE.MeshStandardMaterial[])[0]);
+    const { group, openAs } = parts.open(11 + k);
+    group.name = 'study open book';
+    group.visible = false;
+    g.add(group);
+    study.open.push(group);
+    study.openAs.push(openAs);
   }
-  return () => { for (const o of [...study.lying, ...study.open]) o.visible = true; };
+  return () => { for (const o of [...study.closed, ...study.open]) o.visible = true; };
 }

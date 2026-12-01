@@ -25,6 +25,8 @@ const LOOP = 64, LINE = LOOP / 20;
 export const READ_HOLD = tunable('readPose', {
   ahead: 0.3, down: 0.17, tip: Math.PI / 2 - 0.96, edge: 0.13, up: -0.04, under: 0.045, palmIn: 0.8,
 });
+/** a harness's planted fault (`lab insights --canary`): the open book held flat, its pages to the ceiling */
+export const readPlant = { flat: false };
 /** how far he bends to the book: at his spine and his chest while he reads (rad), and more as he reaches down to a
  *  table for it, by how far under his shoulders it lies (rad a metre) */
 const BEND = { spine: 0.06, chest: 0.05, reach: 0.55 };
@@ -42,6 +44,16 @@ export interface Reading {
   read: number;
   /** the time he's read (s), for his lines and page turns */
   t: number;
+  /** each hand's own aim in place of the open book's hold (a hand to a shelf's book, both on a shut one's boards): a
+   *  hand absent is left as his model posed it; none at all, both hold the open book */
+  hands?: { L?: HandGoal | null; R?: HandGoal | null };
+}
+
+/** A hand's aim (world): where its wrist goes, the way its fingers point and its palm faces, how far it's gone to it
+ *  (0 to 1), and the board its fingers lie on there (none: open and easy) */
+export interface HandGoal {
+  wrist: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; reach: number;
+  board?: { at: THREE.Vector3; normal: THREE.Vector3 } | null;
 }
 
 const _mid = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _f = new THREE.Vector3(), _l = new THREE.Vector3();
@@ -65,7 +77,8 @@ export function readHold(j: Joints, at: THREE.Vector3, turn: THREE.Quaternion): 
   at.copy(_mid).addScaledVector(_f, READ_HOLD.ahead).addScaledVector(UP, -READ_HOLD.down);
   // (its x across to his right, its y its pages' face tipped toward him, its z up the page away from him)
   _x.copy(_l).negate();
-  _y.copy(UP).multiplyScalar(Math.cos(READ_HOLD.tip)).addScaledVector(_f, -Math.sin(READ_HOLD.tip)).normalize();
+  const tip = readPlant.flat ? 0 : READ_HOLD.tip;
+  _y.copy(UP).multiplyScalar(Math.cos(tip)).addScaledVector(_f, -Math.sin(tip)).normalize();
   _z.crossVectors(_x, _y);
   turn.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
 }
@@ -91,7 +104,51 @@ function ease(joint: THREE.Object3D, from: THREE.Quaternion, k: number): void {
   joint.quaternion.copy(from).slerp(_q, k);
 }
 
-/** `r` laid over `j`'s pose (his model has just posed him), his hands `hands` (laid on the book's cover once there). */
+/** a goal's vectors, made once each (a pose's goals are written into these, never made a frame) */
+export const newGoal = (): HandGoal => ({ wrist: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3(), reach: 0, board: { at: new THREE.Vector3(), normal: new THREE.Vector3() } });
+
+/**
+ * Each hand's aim holding the open book at `at`, turned `turn` (world), as he reads it, into `out`: under each board by
+ * its outer edge, its palm on the back of the cover and its fingers up it, laid on it; `t` and `read` turn a page now
+ * and then with his right hand, lifted off the cover and across toward the spine and back.
+ */
+export function openHold(at: THREE.Vector3, turn: THREE.Quaternion, t: number, read: number, out: { L: HandGoal; R: HandGoal }): void {
+  _x.set(1, 0, 0).applyQuaternion(turn);
+  _y.set(0, 1, 0).applyQuaternion(turn);
+  _up.copy(UP).addScaledVector(_y, -_y.y).normalize();
+  if (_up.lengthSq() < 1e-6) _up.set(0, 0, 1).applyQuaternion(turn);
+  // (the first turn half a round in: a reader reads the page he opened to first)
+  const into = (t + TURN.every / 2) % TURN.every, turning = into < TURN.takes ? Math.sin((Math.PI * into) / TURN.takes) * smooth(read) : 0;
+  for (const side of ['L', 'R'] as const) {
+    const goal = out[side], outward = side === 'L' ? -1 : 1, H = READ_HOLD;
+    goal.wrist.copy(at).addScaledVector(_x, outward * H.edge).addScaledVector(_up, H.up).addScaledVector(_y, -H.under);
+    goal.fingers.copy(_up);
+    goal.palm.copy(_y).addScaledVector(_x, -outward * H.palmIn).normalize();
+    goal.reach = 1;
+    goal.board ??= { at: new THREE.Vector3(), normal: new THREE.Vector3() };
+    goal.board.at.copy(at).addScaledVector(_y, -0.02);
+    goal.board.normal.copy(_y).negate();
+    if (side === 'R' && turning > 0) {
+      goal.wrist.addScaledVector(_y, TURN.lift * turning).addScaledVector(_x, -TURN.across * turning);
+      goal.fingers.addScaledVector(_x, -0.5 * turning).normalize();
+      if (turning > 0.3) goal.board = null;
+    }
+  }
+}
+
+/** goal `a` taken `k` of the way to `b`, into `out` (its board `b`'s once past half way) */
+export function mixGoal(a: HandGoal, b: HandGoal, k: number, out: HandGoal): HandGoal {
+  out.wrist.lerpVectors(a.wrist, b.wrist, k);
+  out.fingers.lerpVectors(a.fingers, b.fingers, k).normalize();
+  out.palm.lerpVectors(a.palm, b.palm, k).normalize();
+  out.reach = a.reach + (b.reach - a.reach) * k;
+  out.board = k < 0.5 ? a.board : b.board;
+  return out;
+}
+
+const holding = { L: newGoal(), R: newGoal() };
+
+/** `r` laid over `j`'s pose (his model has just posed him), his hands `hands` (laid on what they hold once there). */
 export function readingPose(j: Joints, hands: { L: Hand; R: Hand } | undefined, r: Reading): void {
   if (r.reach <= 0) return;
   for (const k of JOINTS) posed.get(k)!.copy(j[k].quaternion);
@@ -103,41 +160,33 @@ export function readingPose(j: Joints, hands: { L: Hand; R: Hand } | undefined, 
   j.chest.rotation.set(BEND.chest + low * BEND.reach * 0.4, 0, 0);
   for (const k of ['spine', 'chest'] as const) ease(j[k], posed.get(k)!, reach);
   j.root.updateMatrixWorld(true);
-  // --- his hands under the book: their wrists by its lower edge, palms up to it, fingers up the page ---
-  _x.set(1, 0, 0).applyQuaternion(r.turn);
-  _y.set(0, 1, 0).applyQuaternion(r.turn);
-  _up.copy(UP).addScaledVector(_y, -_y.y).normalize();
-  if (_up.lengthSq() < 1e-6) _up.set(0, 0, 1).applyQuaternion(r.turn);
-  // (a page turned: his right hand up off the cover and across toward the spine and back)
-  const into = r.t % TURN.every, turning = into < TURN.takes ? Math.sin((Math.PI * into) / TURN.takes) * smooth(r.read) : 0;
+  // --- his hands: on the open book as he reads it, or each its own aim (a shelf's book, a shut one's boards) ---
+  if (!r.hands) openHold(r.at, r.turn, r.t, r.read, holding);
+  const goals = r.hands ?? holding;
   for (const side of ['L', 'R'] as const) {
-    const left = side === 'L', out = left ? -1 : 1, H = READ_HOLD;
-    const wrist = _z.copy(r.at).addScaledVector(_x, out * H.edge).addScaledVector(_up, H.up).addScaledVector(_y, -H.under);
-    const fingers = _head.copy(_up);
-    const palm = _w2.copy(_y).addScaledVector(_x, -out * H.palmIn).normalize();
-    if (!left && turning > 0) {
-      wrist.addScaledVector(_y, TURN.lift * turning).addScaledVector(_x, -TURN.across * turning);
-      fingers.addScaledVector(_x, -0.5 * turning).normalize();
-    }
+    const goal = goals[side], left = side === 'L';
+    if (!goal || goal.reach <= 0) continue;
     // (the posed hand's palm is its joint's +z here: turned by the joint's -z, its back lay on the cover)
-    handTurn(fingers, palm.negate(), _q);
+    handTurn(goal.fingers, _w2.copy(goal.palm).negate(), _q);
     // (his elbows down at his sides, a little out and back)
     _pole.set(left ? 0.3 : -0.3, -1, -0.3).transformDirection(j.root.matrixWorld);
-    solveArm(j, left, { wrist: wrist.clone(), hand: _q.clone(), pole: _pole.clone(), keep: 20 });
-    for (const k of left ? (['shoulderL', 'elbowL', 'handL'] as const) : (['shoulderR', 'elbowR', 'handR'] as const)) {
-      ease(j[k], posed.get(k)!, reach);
+    solveArm(j, left, { wrist: goal.wrist.clone(), hand: _q.clone(), pole: _pole.clone(), keep: 20 });
+    const k = smooth(Math.min(1, goal.reach)) * reach;
+    for (const joint of left ? (['shoulderL', 'elbowL', 'handL'] as const) : (['shoulderR', 'elbowR', 'handR'] as const)) {
+      ease(j[joint], posed.get(joint)!, k);
     }
   }
   j.root.updateMatrixWorld(true);
-  // (his fingers laid on the cover once his hands are there; open and easy on their way)
+  // (his fingers laid on what they hold once his hands are there; open and easy on their way)
   if (hands) {
     for (const side of ['L', 'R'] as const) {
-      const h = hands[side];
-      if (reach > 0.85 && !(side === 'R' && turning > 0.3)) layOn(h, { at: _a.copy(r.at).addScaledVector(_y, -0.02), normal: _b.copy(_y).negate() });
-      else poseHand(h, 0.3, 0.15);
+      const goal = goals[side];
+      if (!goal || goal.reach <= 0) continue;
+      if (goal.board && goal.reach * reach > 0.85) layOn(hands[side], goal.board);
+      else poseHand(hands[side], 0.3, 0.15);
     }
   }
-  // --- his head: bowed to the book, running along each line and down the page ---
+  // --- his head: bowed to the book, running along each line and down the page as he reads ---
   j.head.getWorldPosition(_head);
   const dy = _head.y - r.at.y, flat = Math.hypot(r.at.x - _head.x, r.at.z - _head.z);
   const pitch = Math.atan2(dy, Math.max(0.05, flat)) - BEND.spine - BEND.chest;

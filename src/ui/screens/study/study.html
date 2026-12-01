@@ -1,10 +1,15 @@
   <div id="study" class="modal hidden"><div class="modal-box sd-box" role="dialog" aria-label="Scrolls of foes">
     <div class="sm-title">Scrolls of foes</div>
     <p class="sd-sub">Pick a foe you have met to study. Read its books about the library, and you strike it harder for a while.</p>
+    <p class="sd-note">Lasts so many fights: a fight is a wave you strike that foe in. Its count only drops on those.</p>
+    <div class="sd-cols" aria-hidden="true"><span>Foe</span><span>Bonus</span><span>Lasts</span><span>Study</span><span>Yours</span></div>
     <div class="sd-list" role="list"></div>
     <p class="sd-said" role="status"></p>
     <div class="sd-row"><button class="btn primary sd-go" disabled>Study</button><button class="link sd-close">Leave</button></div>
-  </div></div>
+  </div>
+  <div id="study-card" class="hidden" aria-hidden="true"><span class="sc-pic waiting"><canvas width="320" height="320"></canvas></span>
+    <div class="sc-text"><div class="sc-name"></div><div class="sc-where"></div><ul class="sc-facts"></ul><div class="sc-terms"></div></div></div>
+  </div>
   <div id="study-track" class="hidden" role="status">
     <div class="st-head"><span class="st-title"></span><span class="st-book"></span><button class="st-stop" type="button">Stop</button></div>
     <p class="st-fact"></p>
