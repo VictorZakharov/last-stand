@@ -24,6 +24,7 @@ import { beginStudy, leaveStudy, studyFact, studyFrame, studyNews, studyPrompt, 
 import { cardOnRow, hideFoeCard } from './foeCard';
 import { foeName } from './foeNames';
 import { askRoomFor, keepItOff, renderInsights } from './insightsTab';
+import { initLearnt, learntFrame } from './learnt';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -124,6 +125,7 @@ let tracked: string | null = null, promptShown = false;
 
 function frame(): void {
   studyFrame();
+  learntFrame();
   const s = studying();
   const track = $('#study-track');
   const said = s ? `${s.foe}|${s.done}|${s.phase === 'walk' ? 'w' : 'r'}` : '';
@@ -134,7 +136,7 @@ function frame(): void {
       $('.st-title', track).textContent = `Studying ${foeName(s.foe)}`;
       $('.st-book', track).textContent = `Book ${Math.min(s.done + 1, s.books)} of ${s.books}`;
       const fact = studyFact();
-      $('.st-fact', track).textContent = fact ?? 'Walk to the glowing book.';
+      $('.st-fact', track).textContent = fact ?? 'Walk to the outlined book.';
       track.classList.toggle('reading', !!fact);
     }
   }
@@ -182,6 +184,7 @@ screen({
       button.onclick = () => { if (tab !== name) sfx.click(); showTab(name); };
       button.addEventListener('keydown', tabKeys);
     }
+    initLearnt();
     $('#study .in-keep').onclick = () => { sfx.click(); keepItOff(); };
     $('#study-track .st-stop').onclick = () => { sfx.click(); leaveStudy(); };
     const leave = $('#study-leave');

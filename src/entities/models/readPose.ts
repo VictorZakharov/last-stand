@@ -162,7 +162,7 @@ const _scale = new Vec3();
 const EYEBALLS = new WeakMap<Node, Node[]>();
 
 /** `head`'s eyeballs, found the first time it's asked for them */
-function eyesOf(head: Node): Node[] {
+export function eyesOf(head: Node): Node[] {
   let eyes = EYEBALLS.get(head);
   if (!eyes) {
     eyes = [];
@@ -174,7 +174,7 @@ function eyesOf(head: Node): Node[] {
 
 /** `h`'s length from its wrist to its middle finger's tip (m, as built: its joint to the finger's root, and the
  *  finger's bones) */
-function handLength(h: Hand): number {
+export function handLength(h: Hand): number {
   const finger = h.f[2];
   h.vis.updateWorldMatrix(true, true);
   const k = h.vis.getWorldScale(_scale).x;

@@ -21,12 +21,19 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   left", the Insights tab's column is Fights left, the card says "lasts 20 fights", the guide's line "for 20 fights
   (waves you strike it in)", and each tab says in a line that the count only drops on those.
 - **The study** is `game/study.ts`, its books `game/studyBooks.ts` (below): picked at the scroll shelf on the west
-  wall by the front (`studyShelf`, `ui/screens/study`), it lights one book at a time (glowing, breathing at 2.2 s, a
-  pooled light over it, motes rising, the overlay's marker "Book N of M" over it). From Kenneth: the player walks there
+  wall by the front (`studyShelf`, `ui/screens/study`), it marks one book at a time: the game's object outline round it
+  (`outline`, `ui/overlay/outline.ts`, white as a seat's) and the overlay's marker "Book N of M" over it, no glow,
+  light or emissive on it or its neighbours (from Kenneth: "too much glowing, just highlight book instead", "highlight
+  meaning outline"; it glowed, breathing at 2.2 s, under a pooled light with motes rising, which lit the books beside it). From Kenneth: the player walks there
   himself. Within `ARRIVE.near` of its reading place he stops where his own steps stop him and turns to the book (never
   pulled onto the place: below), his weapon put away (`setGear` on his model alone, his gear unchanged), takes it up,
   reads it for its share of the reading while the tracker at the screen's top shows its fact, and puts it back; the
-  next is lit somewhere else. The last read, the Insight is learnt. Studying a foe again takes `INSIGHTS.again` of the
+  next is lit somewhere else. The last read, the Insight is learnt as he begins to put that book back (`learnNow`), and "Insight learnt" slides
+  down under the tracker (`ui/screens/study/learnt.ts`: the foe's picture as the hover card has it, its name, its bonus
+  and fights, whether it's on or left off with five on, a chime; held `LEARNT_FOR`, 6.5 s of the game's clock, its time
+  along its foot, a click or a tap puts it away; from Kenneth: "should be more clear when fully learned, maybe pop up
+  saying completed"). `lab insights` reads it shown once for a study done and never for one left by F, and pictures
+  it (`insights-learnt`); its canary shows it at every book's put-back. Studying a foe again takes `INSIGHTS.again` of the
   reading and a book fewer.
 - **Leaving**: while he reads, any key, click (not on the UI) or touch raises "Leave your studies? F" at the screen's
   foot (`#study-leave`), kept up `INSIGHTS.prompt` s past the last input; F or a click or a tap on it leaves, keeping
@@ -52,24 +59,30 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
 From Kenneth's play: "many more reading spots", "books from the library's real shelves", "take each book like
 Hollis". `game/studyBooks.ts`:
 
-- **A book is a table's or a shelf's** (`Source`): the six reading tables' (`world/studyBooks.ts`), and the shelves'
-  own books at a hand's height (`SHELF_REACH`: 1.15 to 1.72 m, mostly at his eyes), each found with where he stands
-  for it (`world/shelfSlots.ts`, shared with Hollis's rounds, which read the shelves the same way) and grouped into
-  spots a body's width wide (`heroSpots`). A study's next book is a table's a fifth of the time, else a shelf's at a
-  spot he hasn't read at this study, of the spots read longest ago (`leastRead`: picked at random, three studies of four
-  books came back to five spots of eleven).
+- **A book is a shelf's, at Hollis's heights** (`Source`): the shelves' books Hollis himself takes (his rounds'
+  `slots`, read by `world/shelfSlots.ts`: at his eyes' height, never a low shelf's) where a hero's body stands too
+  (`heroSlots`, `standFree`), each with Hollis's own stand before it, grouped into spots a body's width wide
+  (`heroSpots`). A study's next book is at a spot he hasn't read at this study, of the spots read longest ago
+  (`leastRead`: picked at random, three studies of four books came back to five spots of eleven). The reading
+  tables' books are gone (from Kenneth: "Have him take books on eye level only, like Hollis"): Hollis takes none.
 - **The very book**: the closed model in his hands is the shelves' own, its spine's map and colour the book's; its
   instance on the shelf is hidden from as it's drawn out until it's pushed back in (`showSlot`); opened, the open book
   sized and coloured to it.
-- **Taken as Hollis takes one**: the hand on its side to its spine (`leftHand`: by the book's side of him as the take
-  begins), drawn out of its gap, brought to his chest shut, opened into the reading hold; put back the same way
-  reversed. Taken with his right hand always, a book on his left drew it across his body; and the hand that held
-  nothing, eased in from an aim left over from an earlier book, came across his body as he put a book back (Kenneth:
-  "arms cross"). It comes to its own side of the shut book now.
+- **Taken as Hollis takes one, by Hollis's own code** (from Kenneth's play: "I want EXACT animation from Hollis, not
+  similar"): each hero has a reader (`readerOf`), a copy of Hollis's rounds (`world/scholarRounds.ts`, run with
+  `RoundsAs.reader` on a stand-in for the hero), told to read his book (`readBook`) as he arrives, and its act
+  (`ScholarAct`) posed on the hero's rig each frame by `entities/models/actPose.ts`, Hollis's `standing` ported to a
+  hero (his stoop, his look, his arms' IK, his hands' turns and grips; the hero's own legs). The beats are Hollis's
+  to the word: looking for a book, taking it from the shelf, looking it over, opening it, reading it standing,
+  putting it back (`beatOf` maps them to the study's take, read and put). Hollis is untouched by it but for the
+  reader's hooks. Ported piece by piece, a pose of the hero's own (the hand to its spine, the book to his chest)
+  read nothing like Hollis's ("Horrid, 0/10").
+- **Hollis's pace**: some 14 s pass from the look along the shelf to the read (his scan, a 4 s take, the turn, a
+  2.6 s look-over, the opening), each book's share of the reading after it.
 - **Nobody shares a place**: Hollis never goes where a hero is (`shelfClaims.heroes`, `heroNear` in his `pickSlot`), a
-  hero is never sent within `CLAIM_NEAR` of where Hollis is or last went (`nearHollis`), tables included, and each
+  hero is never sent within `CLAIM_NEAR` of where Hollis is or last went (`nearHollis`), and each
   book's own place is tested, not only its spot's middle (a spot's books stand up to its width from it). In a party
-  each hero takes every n-th spot and table from his slot's (`spotsFor`), so no two are ever sent to one.
+  each hero takes every n-th spot from his slot's (`spotsFor`), so no two are ever sent to one.
 - **Only places a hero can walk to** (`reachable`, by `reaches` in `world/walkPath.ts` from the room's middle): the
   grid's half-metre cells and the village's 0.25 m margin closed the library's aisles, every east spot had no way to
   it and the scroll shelf sat in a pocket of its own, from which he walked straight into a table. A house's room now
@@ -77,12 +90,26 @@ Hollis". `game/studyBooks.ts`:
   nearest open cell he steps to in a straight line, nothing between (`wayFrom`). 10 of the 11 spots are reachable; the
   one between the back wall's table and its case isn't. Two tables were moved for it (the one by the west cases now
   stands clear of the scroll shelf's way out, the one before the east cases out on the floor).
+- **Only books he steps back from** (`wayTo` in `game/studyBooks.ts`): each book's own stand is asked, not its spot's,
+  for a straight step of 0.8 m back into the room with nothing but the cases in its way, to a place the walk's grid
+  reaches within 0.35 m. `reaches` alone counts a place reached with an open cell up to a metre off it, which can be
+  on a table's far side: he walked there, was eased onto the stand through the table (`ARRIVE` in `game/study.ts`)
+  and stood stuck behind it walking to his next book (behind the west back table, and in the pocket between the east
+  table, the globe and the back case). Moving the tables instead made new pockets or cut the east spots off, so they
+  stand as before. A walk away from the stand must find its way too (`reaches` from the stand to the room's middle),
+  a step away from the case he stands against counting as clear (`stepClear` in `world/walkPath.ts`): with none, a
+  walk off the east case's stand went straight at the next book, past the hearth, into a gap 0.8 m wide. His walk
+  turns onto its next point only once his whole body sees it (`routeStep` in `entities/player.ts`): turned at a
+  stride whatever stood between, he cut the corner of the back table and stood against it.
+- **His wrists are read across his chest** (`acrossChest` in the lab's `insightsBooks.ts`): he turns at the chest to
+  look along a case (up to half a radian at its end), and read across his body's own facing a book held in both hands
+  read his right wrist 10.6 cm past his middle, his arms never crossed against his body.
 - **The tables stand by the room's sides** (from Kenneth's play of the preview: "have it be on the sides, not middle
   of room"): one stood between the rugs and the globe; it's by the front wall west of the door now, each table 0.6
   to 1.25 m off its nearest wall, the room's middle clear. Under the front's east window it walled off the floor
   between the reading desk and the corner table, two east shelf spots lost their way and the hero stood stuck there:
-  a table's reading place is asked for a way to it as a spot's is (`tableReachable`), and `lab insights` holds each
-  table by a wall with a way to it (`insightsTables.ts`, its canary one back in the middle), pictured from above.
+  the tables are furniture now, none a book's place, and `lab insights` holds each
+  by a wall (`insightsTables.ts`, its canary one back in the middle), pictured from above.
 
 ## The study corner and the first visit
 
@@ -117,16 +144,12 @@ Hollis". `game/studyBooks.ts`:
 
 ## The reading pose
 
-`entities/models/readPose.ts`, laid over the model's own pose after `animate` (`heroReading.pose` from
-`Player.pose`): **Hollis's own hold** (`entities/models/bookHold.ts` `openBookHands`, which his `readHands` in
-`world/scholarRounds.ts` calls too, on the same open book's model): the book up at his chest, near him (`READ_HOLD`),
-tipped 35 degrees back from upright, his left palm behind the cover by the spine and his right behind the right half,
-each palm to the cover's back and its fingers up it; a hand longer than Hollis's goes lower on the book, its palm under
-its foot, so its fingertips stop inside the page (`TIPS_UP`, the hand's length read off it, `handLength`). His head
-bows 25 degrees from his chest at most (`READ_HOLD.bow`), his eyes the rest of the way down to the page and running
-along each line (`EYES`); he breathes (`BREATH`), and a page is turned every 7 s, the first half a round in. The arms
-are solved within the body's ranges by `solveArm`, for every class. From Kenneth's play of the preview and his clip:
-"That's not how Hollis reads his books", "Why are hands other way", "looking down too much", "frozen".
+The read is Hollis's `reading a book standing` on the hero (`actPose.ts`, above). `entities/models/readPose.ts` is
+the hold it took over from, laid over the model's own pose after `animate` (`heroReading.pose` from `Player.pose`),
+now lending its eyes and hand length alone; what it learnt stands below. Hollis's neck bows 37 to 38 degrees from
+his chest reading standing (`measureBody`), and a hero's, by his code, 39: `lab insights` holds it to 42. From
+Kenneth's play of the preview and his clip: "That's not how Hollis reads his books", "Why are hands other way",
+"looking down too much", "frozen".
 
 - **A quaternion eased into itself is its start**: `q.slerpQuaternions(a, q, t)` copies `a` into `q` before reading
   it, so the first overlay gave back the model's pose untouched, the book floating before him with his arms hanging
@@ -145,28 +168,25 @@ are solved within the body's ranges by `solveArm`, for every class. From Kenneth
 From Kenneth's clip: the staff swung across the camera on the walk, "the book floats up off the table" on his open palm
 with his arm stretched flat, the camera came in on his face, "Leave your studies?" with no input.
 
-- **Within reach** (`game/study.ts` `ARRIVE`): he took a book up within 0.6 m of his reading place, and up to 1.4 m
-  from a table's book his arm fell short as the book rose by itself. He walks on to within 12 cm now (or 0.6 m, stood
-  still by what's in his way), leans toward a book far along the floor as well as down to a low one (`BEND`, at most
-  0.9 rad), and a table's book lies at its near edge (`TABLE_NEAR`). A shelf's reading place is where his body stays
-  (`standFree` pushes a body there by `resolveWorld`). `lab insights` takes a book at every table and every shelf
-  spot's furthest (`insightsReach.ts`), each hand holding the book read on its aim frame by frame while it's off its
-  rest (`heldNow`, 4 cm at most), its canary the book rising as his hands still reach.
-- **A table's book in both hands, uncrossed**: its +y is his left as it lies, and the left hand went to its -y end, so
-  his arms crossed to take one (`gripAims`; the crossed-arms flake, 11 to 14 cm, was this).
+- **Within reach** (`game/study.ts` `ARRIVE`): he walks on to within 12 cm of Hollis's stand before the book (or
+  0.6 m, stood still by what's in his way), and stands as near the case as Hollis does (`relaxedFor`: the cases'
+  fronts nearer than his body's room). `lab insights` takes the furthest book at every shelf spot
+  (`insightsReach.ts`), the shut book's middle held within 20 cm of his nearer hand while it's off its shelf.
 - **His weapon is put away as the study begins** (`putWeaponAway`), not as he comes to the book.
 - **The camera swings behind him** as he takes the book in the close views (`CAMERA_SWING`): turned to the book, he
   faced the camera, which came in on his face. The mouse is his again after.
 - **The camera's keys ask nothing** (`CAMERA_KEYS`: V, the right and middle buttons, Alt): a change of view raised the
   leave prompt.
-- **Films**: `lab insights --film --class <hero>` films a table's book's take, read and put-back every 0.25 s, over
-  his shoulder and from his side framed on the book; `--film --hollis` films Hollis's browse alike (a run of its own:
-  filmed after a hero's study the page reloaded itself some two minutes into the command, not yet looked into).
+- **Films**: `lab insights --film --class <hero>` films a hero's first book and Hollis's browse, both from his look along
+  the shelf (`FROM_BEAT`) to his put-back, every 0.25 s from over his shoulder, his left and his right, aimed at his
+  hands' place (`handsOf`: aimed at the book, the camera went into the case with it), Hollis turned from his case the
+  same way as the hero (`roundsPlant.turnSide`). Three views a picture, a page runs out of memory at some 125
+  pictures and reloads: a film ends at the first book's put-back, its read shortened to 6 s.
 
 ## Co-op
 
 A hero reading says his book and beat in his state (`StateMsg.rd`, `net/reading.ts`, the protocol's part
-`reading-1`: a table's id, or 100 and a shelf book's), and each partner's game poses its copy holding its own book
+`reading-1`: 100 and a shelf book's), and each partner's game poses its copy holding its own book
 and claims his place at the shelves. Nothing of the Insights goes over the link.
 
 ## Measures
@@ -174,8 +194,8 @@ and claims his place at the shelves. Nothing of the Insights goes over the link.
 `npm run lab -- insights` (`tools/lab/page/insights.ts`, `insightsBooks.ts`, `insightsList.ts`): the bonus on real
 foes, the countdown, the cap; the tables by the walls, the room from above; the books a few studies draw (how many spots, none by Hollis, no partner sharing),
 Hollis going only to a spot no hero is at and laying a book on his stack with his wrists on their sides (and a strip of
-him doing it); a study by real input to its end, each book walked to, the very book in his hands, the hold's tilt and
-wrists, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,
+him doing it); a study by real input to its end, each book walked to, its beats Hollis's in his order (`judgeBeats`), the very
+book in his hands, the hold's tilt and wrists, his neck's bow against Hollis's, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,
 his wrists never crossing (a strip of him putting a book back); the leave prompt, a study left by F; the list inside
 the window, its column heads over their cells, the card shown for the right foe on hover and a finger's hold, clear of
 its row and gone after; the plate flat on its wall, the lectern clear of the walls and the cabinet, upright, its book

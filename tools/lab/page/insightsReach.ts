@@ -1,30 +1,28 @@
-// `lab insights`'s sweep of every place a book is taken from (#964): each table's book and each shelf spot's furthest
-// book taken up with the hero stood at its reading place, his hands read on the book frame by frame through the take
-// (`BookWatch`: each hand holding it off its rest at its aim on it). A study draws four books at random, and the worst
-// places (a table's book, a shelf book at the far end of its spot) went unread run after run; from Kenneth's clip, a
-// table's book rose off it flat on his open palm, his arm stretched out short of it.
+// `lab insights`'s sweep of every place a book is taken from (#964): each shelf spot's furthest book taken up with the
+// hero stood at its reading place, his hands read on the book frame by frame through the take (`BookWatch`: the book
+// in his hand off its shelf, his beats Hollis's). A study draws four books at random, and the worst places (a shelf
+// book at the far end of its spot) went unread run after run; from Kenneth's clip, a book rose flat on his open palm,
+// his arm stretched out short of it.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
-import { BookWatch } from './insightsBooks';
+import { BookWatch, ON_BOOK } from './insightsBooks';
 import { G } from '../../../src/state';
 import type { EnemyId } from '../../../src/data/enemies';
 import { study } from '../../../src/world/studyBooks';
 import { beginStudy, leaveStudy, studying } from '../../../src/game/study';
 import {
-  heroSlots, heroSpots, reachableSpots, sourcePlant, standWorld, tableReachable, type Source,
+  heroSlots, heroSpots, reachableSpots, sourcePlant, standWorld, type Source,
 } from '../../../src/game/studyBooks';
 
-/** how far a hand holding the book may be from its aim on it (m: `insightsBooks.ts`'s) */
-const ON_BOOK = 0.04;
 /** the most frames a take is followed for, and the frame the worst place's take is pictured at (as the book leaves) */
-const TAKE_MOST = 300;
+const TAKE_MOST = 1200;
 const PICTURE_AT = 48;
 /** the most frames Hollis is waited for to sit back down at his table */
 const HOLLIS_SEATED = 6000;
 
-/** The book at each table with a way to it, and each shelf spot's book furthest from where he stands for it. */
+/** Each shelf spot's book furthest from where he stands for it. */
 function everyPlace(): Source[] {
-  const places: Source[] = study.spots.flatMap((_, id) => (tableReachable(id) ? [{ kind: 'table' as const, id }] : []));
+  const places: Source[] = [];
   heroSpots().forEach((spot, i) => {
     if (!reachableSpots(i)) return;
     const far = spot.slots.reduce((a, b) => {
@@ -42,7 +40,6 @@ function whereSaid(src: Source): string {
   const hollis = G.arena.rooms.library.folk?.()?.root.getWorldPosition(new Vec3());
   const stand = standWorld(src);
   const byHollis = hollis ? `, Hollis ${Math.hypot(hollis.x - stand.x, hollis.z - stand.z).toFixed(2)} m off` : '';
-  if (src.kind !== 'shelf') return `a table${byHollis}`;
   const slot = heroSlots()[src.id];
   return `${slot.at.y.toFixed(2)} m up, ${Math.hypot(slot.at.x - slot.stand.x, slot.at.z - slot.stand.y).toFixed(2)} m `
     + `from where he stands${byHollis}`;
@@ -51,7 +48,7 @@ function whereSaid(src: Source): string {
 /** `src`'s book taken up with him stood at its reading place: how far a hand holding it was off its aim at most (m),
  *  and the frames it was held by a hand still reaching. */
 async function takeAt(lab: Lab, foe: EnemyId, src: Source,
-  picture?: Pictured[]): Promise<{ off: number; short: number; at: string } | null> {
+  picture?: Pictured[]): Promise<{ off: number; at: string } | null> {
   sourcePlant.first = src;
   if (!beginStudy(foe)) return null;
   const at = standWorld(src);
@@ -69,10 +66,10 @@ async function takeAt(lab: Lab, foe: EnemyId, src: Source,
   }
   leaveStudy();
   await lab.step(2);
-  return { off: watch.offBook, short: watch.heldShort, at: watch.offBookAt };
+  return { off: watch.offBook, at: watch.offBookAt };
 }
 
-/** Every table's and shelf spot's book taken up, his hands on it as it moves. */
+/** Every shelf spot's book taken up, his hands on it as it moves. */
 export async function takesEverywhere(lab: Lab, foe: EnemyId, lines: string[],
   problems: string[]): Promise<Pictured[]> {
   // (Hollis at his table and held there: the game sends no hero where he is, and stood beside him a hero was pushed
@@ -106,12 +103,12 @@ async function sweep(lab: Lab, foe: EnemyId, lines: string[], problems: string[]
       worstAt = name;
       worstSrc = src;
     }
-    if (took.off > ON_BOOK || took.short > 0) {
+    if (took.off > ON_BOOK) {
       short.push(`${name} ${(took.off * 100).toFixed(1)} cm (${whereSaid(src)}; ${took.at})`);
     }
   }
-  lines.push(`a book taken at each of ${places.length} places (every table, each shelf spot's furthest): its hands `
-    + `${(worst * 100).toFixed(1)} cm off their aims on it at most (${worstAt || 'none'})`);
+  lines.push(`a book taken at each of ${places.length} places (each shelf spot's furthest): his right wrist `
+    + `${(worst * 100).toFixed(1)} cm off its aim on it at most (${worstAt || 'none'})`);
   if (short.length) problems.push(`the book moved without his hand on it at ${short.join(', ')}`);
   // (the worst place's take again, pictured as the book leaves its rest)
   const pictured: Pictured[] = [];

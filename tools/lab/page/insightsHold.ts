@@ -8,12 +8,15 @@
 import { Vec3 } from './sceneApi.ts';
 import type { Hand } from '../../../src/entities/models/hands';
 import { measureBody } from '../../../src/entities/models/anatomy';
+import type { Joints } from '../../../src/entities/models/rig';
+import type { Node } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { study } from '../../../src/world/studyBooks';
 
 /** how far a palm may face from the cover's back, and the fingers from straight up the book (degrees), and how far his
- *  neck may bow from his chest (degrees: Hollis's 20 to 25, his eyes the rest of the way down) */
-const LIMIT = { palm: 30, fingers: 30, neck: 25 };
+ *  neck may bow from his chest (degrees: Hollis's own 37 to 38 reading standing, by this measure, `hollisNeck`; the
+ *  hero's pose is Hollis's, actPose.ts, and a few degrees over it caught by this) */
+const LIMIT = { palm: 30, fingers: 30, neck: 42 };
 
 const deg = (cos: number): number => (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
 const at = (node: { getWorldPosition(v: Vec3): Vec3 }): Vec3 => node.getWorldPosition(new Vec3());
@@ -29,6 +32,13 @@ function handWays(hand: Hand): { palm: Vec3; fingers: Vec3 } {
   const palm = new Vec3().crossVectors(across, fingers).normalize();
   if (at(hand.thumb.j[0]).sub(wrist).dot(palm) < 0) palm.negate();
   return { palm, fingers };
+}
+
+/** How far Hollis's neck bows from his chest (degrees), read by the same measure as a hero's: his rig's joints found
+ *  by their names (`scholar <joint>`) under `root`. */
+export function hollisNeck(root: Node): number {
+  const joints = new Proxy({}, { get: (_, key) => root.getObjectByName(`scholar ${String(key)}`) }) as Joints;
+  return measureBody(joints)['neck.flexion'];
 }
 
 /** Each hand holding the open book with its palm to the cover's back and its fingers up it, read off the hand as drawn;
@@ -54,6 +64,6 @@ export function holdAsHollis(lines: string[], problems: string[]): void {
   const neck = measureBody(G.player.model.joints!)['neck.flexion'];
   lines.push(`his hands on the open book: ${said.join(', ')}; his neck bowed ${neck.toFixed(0)}° from his chest`);
   if (neck > LIMIT.neck) {
-    problems.push(`his neck bowed ${neck.toFixed(0)}° from his chest (Hollis's ${LIMIT.neck} at most)`);
+    problems.push(`his neck bowed ${neck.toFixed(0)}° from his chest (Hollis's own 38, ${LIMIT.neck} at most)`);
   }
 }

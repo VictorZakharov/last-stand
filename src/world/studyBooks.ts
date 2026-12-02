@@ -7,6 +7,7 @@ import { table, type Mats } from './rooms';
 import type { Shelving } from './shelfSlots';
 import type { Obstacle } from '../types';
 import { HERO_RADIUS } from '../data/balance';
+import type { Rounds, RoundsActor, RoundsAs } from './scholarRounds';
 
 /** A reading spot: its table's middle and top (the room's frame, m), and where a hero stands to read there and which
  *  way he faces (rad about y: 0 faces +z). */
@@ -44,9 +45,14 @@ export const study: {
   openAs: ((size: Vec3, colour: Color, n: number) => void)[];
   shelves: Shelving[];
   group: Node | null;
-  /** each closed book's cover's material (its spine's map and colour the book's; its emissive is its glow) */
+  /** each closed book's cover's material (its spine's map and colour the book's; never lit: the book to take is outlined) */
   closedGlow: LitMaterial[];
-} = { spots: [], closed: [], open: [], openAs: [], shelves: [], group: null, closedGlow: [] };
+  /** Brother Hollis's rounds run on hero `k`'s stand-in (`RoundsAs.reader`): his books' beats, the hero's books
+   *  (the room sets it as it's built) */
+  reader: ((actor: RoundsActor, k: number, as: RoundsAs) => Rounds) | null;
+  /** the cases' fronts among the room's obstacles: a hero stands as near them as Hollis does to take a book */
+  cases: Obstacle[];
+} = { spots: [], closed: [], open: [], openAs: [], shelves: [], group: null, closedGlow: [], reader: null, cases: [] };
 
 /** the most heroes studying at once (a party of four) */
 export const STUDY_HEROES = 4;

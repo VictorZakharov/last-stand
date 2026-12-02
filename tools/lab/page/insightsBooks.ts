@@ -2,7 +2,9 @@
 // shelves across a few studies, none beside Brother Hollis, no spot two partners share), what's seen as one is taken
 // and read (the shelf's own book hidden while it's out and back after, the same book in his hands, the open book held
 // as a reader holds it, the camera smooth through the take, his wrists each on its own side of him as he takes a book
-// and lays it down), and Hollis keeping off a spot a hero is at, and his own wrists as he lays a book on his table.
+// and lays it down, and each book's beats Hollis's own in Hollis's order: the hero's take is his rounds', from
+// Kenneth's play, "I want EXACT animation from Hollis, not similar"), and Hollis keeping off a spot a hero is at, and
+// his own wrists as he lays a book on his table.
 import { holdAsHollis } from './insightsHold';
 import { LitMaterial, Mat4, Maths, Vec2, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
@@ -10,7 +12,7 @@ import { G } from '../../../src/state';
 import { study } from '../../../src/world/studyBooks';
 import { CLAIM_NEAR, shelfClaims } from '../../../src/world/shelfSlots';
 import {
-  heldNow, heroSlots, heroSpots, pickSource, reachableSpots, spotsFor, standOf, standWorld, type Source,
+  heroSlots, heroSpots, pickSource, reachableSpots, readerOf, spotsFor, standOf, type Source,
 } from '../../../src/game/studyBooks';
 import type { Study } from '../../../src/game/study';
 import type { Player } from '../../../src/entities/player';
@@ -22,14 +24,28 @@ const SPREAD = { studies: 3, books: 4, fewest: 6 };
 const HOLD = { least: 25, most: 42, palmFront: 0.01, tipsOver: 0.03 };
 /** the most the camera's move from frame to frame may change in a frame (m) and its turn (deg), through a take */
 const SMOOTH = { move: 0.012, turn: 1.0 };
-/** how far past his body's middle a wrist may go as he takes and lays down a book (m): both hands on a book's two ends
- *  a little to one side of him take one a few centimetres over (8 at a table), as a person's do; crossed, one hand
- *  over the other, they swap sides, which is caught whatever the reach (the put-down Kenneth saw went 30 cm over) */
+/** how far past his chest's middle a wrist may go as he takes and lays down a book (m), while both hands are on it: both
+ *  hands on a book's two ends a little to one side of him take one a few centimetres over as a person's do; crossed,
+ *  one hand over the other, they swap sides, which is caught whatever the reach and whatever holds them (the put-down
+ *  Kenneth saw went 30 cm over). One hand alone reaching across to a book on his other side is no crossing: Hollis's
+ *  right hand takes a book at a case's end by the corner some 20 cm past his middle, as a person's does */
 const MIDLINE = 0.1;
-/** how far a hand holding the book off its rest may be from its aim on it (m: the arm's solve within its ranges
- *  leaves a hand a little short; past this, the book moves by itself, from Kenneth's clip: it rose off its table flat
- *  on his open palm, his arm stretched out short of it) */
-const ON_BOOK = 0.04;
+/** how far his right wrist may be from where his reader aims it on the book off its shelf (m), while his hand moves
+ *  the book (`MOVES_IT`), and how far the book may move in his grip once it's closed (m, read in his hand's frame):
+ *  Hollis's beats put the hand on the book (a finger over its top as it's tipped out, round its spine, then gripped),
+ *  so a wrist short of its aim is the book moving by itself (as he opens it, his hand goes from its spine to its cover
+ *  over a blend and lags its aim 4 to 5 cm, the book in his other hand), from Kenneth's clip: it rose off its
+ *  table flat on his open palm, his arm stretched out short of it. Read from the wrist to the book's middle instead, a
+ *  finger hooked over a tall book's top read 23 to 28 cm by Hollis's own beats */
+export const ON_BOOK = 0.04;
+/** the beats in which his right hand moves the shut book ungripped: the take off its shelf, the put back */
+const MOVES_IT = ['taking a book from the shelf', 'putting a book back'];
+/** Hollis's beats of a book from his shelf, in his order (world/scholarRounds.ts's `doing`): each must be seen, the
+ *  hero's take his rounds' own */
+export const HOLLIS_BEATS = [
+  'looking for a book', 'taking a book from the shelf', 'looking a book over', 'opening a book',
+  'reading a book standing', 'putting a book back',
+];
 /** how far his chest's tip and his eyes' turn must range as he reads (rad): his breath, his eyes along the lines */
 const LIFE = { chest: 0.01, eyes: 0.05 };
 
@@ -44,6 +60,20 @@ function eyeOf(head: Node): Node | undefined {
 }
 
 const _a = new Vec3(), _b = new Vec3();
+
+/** How far each of `hands` stands to the left of the chest's middle (m), across the way the chest faces, read in the
+ *  body's frame (`root`). Read across the body's own facing, a hero turned at the chest to look along a case's shelves
+ *  (up to half a radian as he looks to its end) with a book in both hands read his right wrist 10.6 cm past his middle,
+ *  his arms never crossed against his body. */
+function acrossChest(root: Node, chest: Node, hands: readonly Node[]): number[] {
+  const middle = root.worldToLocal(chest.getWorldPosition(new Vec3()));
+  const ahead = root.worldToLocal(chest.getWorldPosition(new Vec3()).add(chest.getWorldDirection(new Vec3())));
+  const yaw = Math.atan2(ahead.x - middle.x, ahead.z - middle.z);
+  return hands.map((hand) => {
+    const at = root.worldToLocal(hand.getWorldPosition(new Vec3())).sub(middle);
+    return at.x * Math.cos(yaw) - at.z * Math.sin(yaw);
+  });
+}
 
 /** The books a few studies draw: how many spots of the shelves' they reach, and how many of their books lie at a hand's
  *  height (every one of them, by how they're found). */
@@ -60,7 +90,7 @@ export function spread(lines: string[], problems: string[]): void {
   }
   const reachable = heroSpots().filter((_, i) => reachableSpots(i)).length;
   lines.push(`books: ${heroSlots().length} on the shelves at a hand's height round ${heroSpots().length} spots `
-    + `(${reachable} with a way to), and 6 tables; ${SPREAD.studies} studies of ${SPREAD.books} took ${shelfBooks} off `
+    + `(${reachable} with a way to); ${SPREAD.studies} studies of ${SPREAD.books} took ${shelfBooks} off `
     + `the shelves from ${spots.size} spots`);
   lines.push(`the spots: ${heroSpots().map((sp, i) => `${sp.stand.x.toFixed(2)},${sp.stand.y.toFixed(2)}`
     + `${reachableSpots(i) ? '' : ' (no way)'}`).join('; ')}`);
@@ -85,21 +115,16 @@ export function apartFromHollis(lines: string[], problems: string[]): void {
   if (near) problems.push(`${near} of 20 books picked within ${CLAIM_NEAR} m of where Hollis is`);
 }
 
-/** Two to four partners' books: no spot of the shelves' and no table shared. */
+/** Two to four partners' books: no spot of the shelves' shared. */
 export function partnersApart(lines: string[], problems: string[]): void {
   const players = G.players;
   for (const n of [2, 3, 4]) {
     const party = Array.from({ length: n }, (_, slot) => ({ slot }) as unknown as Player);
     (G as { players: Player[] }).players = party;
     const each = party.map((q) => spotsFor(q));
-    const shared = (pick: (s: { spots: number[]; tables: number[] }) => number[]) =>
-      each.flatMap((s, i) => pick(s).filter((x) => each.some((o, j) => j !== i && pick(o).includes(x))));
-    const spots = shared((s) => s.spots), tables = shared((s) => s.tables);
-    lines.push(`a party of ${n}: spots ${each.map((s) => s.spots.length).join(', ')}, tables `
-      + `${each.map((s) => `[${s.tables.join(',')}]`).join(' ')}`);
-    if (spots.length || tables.length) {
-      problems.push(`a party of ${n} shares ${spots.length} spots and ${tables.length} tables`);
-    }
+    const shared = each.flatMap((s, i) => s.filter((x) => each.some((o, j) => j !== i && o.includes(x))));
+    lines.push(`a party of ${n}: spots ${each.map((s) => s.length).join(', ')}`);
+    if (shared.length) problems.push(`a party of ${n} shares ${shared.length} spots`);
   }
   (G as { players: Player[] }).players = players;
 }
@@ -117,11 +142,13 @@ export class BookWatch {
   crossedAt = '';
   shelfShownWhileOut = 0;
   takes = 0;
-  /** the furthest a hand holding the book off its rest was from its aim on it (m), and where */
+  /** the furthest his right wrist was from its aim on the book off its shelf (m), and where */
   offBook = 0;
   offBookAt = '';
-  /** frames the book was off its rest held by a hand not yet at its aim */
-  heldShort = 0;
+  /** the book's place in his right hand's frame as his grip closed on it (null: not gripped now) */
+  private gripAt: Vec3 | null = null;
+  /** his reader's beats as he went through them (Hollis's `doing`), each once as it began */
+  beats: string[] = [];
   /** frames he walked to a book with his weapon still shown (counted by the walk: `armed`) */
   armedWalking = 0;
   /** how far his chest's tip and his eyes' turn ranged over his reading (rad): his breath, his eyes along the lines */
@@ -150,41 +177,49 @@ export class BookWatch {
       this.lastAt = at;
       this.lastYaw = yaw;
     }
-    // (his wrists in his own frame: his left is +x; each kept on its side)
+    // (his wrists across his chest's middle, as it faces: his left is +x; each kept on its side)
     const j = p.model.joints!;
-    const left = p.model.root.worldToLocal(j.handL.getWorldPosition(_a)).x;
-    const right = p.model.root.worldToLocal(j.handR.getWorldPosition(_b)).x;
+    const [left, right] = acrossChest(p.model.root, j.chest, [j.handL, j.handR]);
     // (the wrists swapped, the left right of the right, count as crossed by how far apart)
-    const past = Math.max(-left, right, right - left);
+    const both = (readerOf(p)?.act.reachL ?? 0) > 0.99 && (readerOf(p)?.act.reachR ?? 0) > 0.99;
+    const past = both ? Math.max(-left, right, right - left) : right - left;
     if ((s.phase === 'take' || s.phase === 'put') && past > this.crossed) {
       this.crossed = past;
       const swapped = right - left >= Math.max(-left, right);
       const which = swapped ? 'wrists swapped' : -left > right ? 'left wrist' : 'right wrist';
       this.crossedAt = `his ${which}, ${s.t.toFixed(2)} s into the ${s.phase} of `
-        + `${s.src.kind} book ${s.src.id}`;
+        + `${s.src.kind} book ${s.src.id}, ${readerOf(p)?.rounds.doing ?? 'no beat'}`;
     }
-    // (each hand holding the book off its rest: on it, at its aim, as its wrist is drawn)
-    if (heldNow.away && (s.phase === 'take' || s.phase === 'put')) {
-      for (const { side, goal } of heldNow.hands) {
-        if (goal.reach < 0.99) this.heldShort++;
-        const off = (side === 'L' ? j.handL : j.handR).getWorldPosition(_a).distanceTo(goal.wrist);
-        if (off > this.offBook) {
-          this.offBook = off;
-          const [shoulder, elbow, hand] = side === 'L'
-            ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR];
-          const sAt = shoulder.getWorldPosition(new Vec3()), eAt = elbow.getWorldPosition(new Vec3());
-          const arm = sAt.distanceTo(eAt) + eAt.distanceTo(hand.getWorldPosition(new Vec3()));
-          this.offBookAt = `his ${side} hand, ${s.t.toFixed(2)} s into the ${s.phase} of `
-            + `${s.src.kind} book ${s.src.id}: its shoulder ${sAt.distanceTo(goal.wrist).toFixed(2)} m from its aim, `
-            + `the arm ${arm.toFixed(2)} m long; he stands `
-            + `${Math.hypot(p.pos.x - standWorld(s.src).x, p.pos.z - standWorld(s.src).z).toFixed(2)} m from his `
-            + `reading place, the aim ${Math.hypot(p.pos.x - goal.wrist.x, p.pos.z - goal.wrist.z).toFixed(2)} m from `
-            + `him along the floor`;
-        }
+    // (his reader's beats, each as it begins)
+    const doing = readerOf(p)?.rounds.doing;
+    if (doing && doing !== this.beats[this.beats.length - 1]) this.beats.push(doing);
+    // (the shut book off its shelf: in his hand, never moving by itself)
+    const k = p.slot % 4, closed = study.closed[k];
+    const reader = readerOf(p);
+    const act = reader?.act;
+    const out = closed.visible && (s.phase === 'take' || s.phase === 'put') && !instanceShown(s.src);
+    // (gripped: the book kept where it was in his hand as his pinch closed, read in his hand's frame; else, his hand
+    // on it: his wrist on its aim)
+    let off = -1, how = '';
+    if (out && reader?.rounds.gripped) {
+      j.handR.updateWorldMatrix(true, false);
+      const inHand = j.handR.worldToLocal(closed.getWorldPosition(_a));
+      if (!this.gripAt) this.gripAt = inHand.clone();
+      off = inHand.distanceTo(this.gripAt);
+      how = 'moved in his grip';
+    } else {
+      this.gripAt = null;
+      if (out && act?.handR && act.reachR > 0.99 && MOVES_IT.includes(doing ?? '')) {
+        off = j.handR.getWorldPosition(_b).distanceTo(act.handR.at);
+        how = 'his wrist off its aim';
       }
     }
+    if (off > this.offBook) {
+      this.offBook = off;
+      this.offBookAt = `${how}, ${s.t.toFixed(2)} s into the ${s.phase} of shelf book ${s.src.id}, ${doing ?? 'no beat'}`;
+    }
     // (his breath and his eyes as he reads: a man still as a statue reads as frozen, from Kenneth's clip)
-    if (s.phase === 'read' && s.reading.read >= 1) {
+    if (s.phase === 'read' && s.t >= 1) {
       this.chestSeen = rangeWith(this.chestSeen, j.chest.rotation.x);
       const eye = eyeOf(j.head);
       if (eye) this.eyesSeen = rangeWith(this.eyesSeen, eye.rotation.y);
@@ -193,6 +228,16 @@ export class BookWatch {
     }
     // (a shelf's book: hidden on its shelf while he reads it)
     if (s.phase === 'read' && s.src.kind === 'shelf' && instanceShown(s.src)) this.shelfShownWhileOut++;
+  }
+}
+
+/** Hollis's beats of a book, each seen in his order among `beats` (a reader's, as they began). */
+export function judgeBeats(beats: readonly string[], lines: string[], problems: string[]): void {
+  let at = 0;
+  for (const beat of beats) if (beat === HOLLIS_BEATS[at]) at++;
+  lines.push(`his beats: ${beats.join(' > ') || 'none'}`);
+  if (at < HOLLIS_BEATS.length) {
+    problems.push(`his take isn't Hollis's: "${HOLLIS_BEATS[at]}" never came in Hollis's order`);
   }
 }
 
@@ -214,12 +259,12 @@ export function judgeWatch(watch: BookWatch, lines: string[], problems: string[]
     problems.push(`the camera jerked as he took a book (${(watch.jerk * 100).toFixed(1)} cm, `
       + `${watch.turnJerk.toFixed(2)}° in a frame)`);
   }
-  lines.push(`the book off its rest: its hands ${(watch.offBook * 100).toFixed(1)} cm off their aims on it at most`
-    + `${watch.offBookAt ? ` (${watch.offBookAt})` : ''}, ${watch.heldShort} frames held by a hand still reaching`);
-  if (watch.offBook > ON_BOOK || watch.heldShort > 0) {
-    problems.push(`the book moved without his hand on it (${(watch.offBook * 100).toFixed(1)} cm off, `
-      + `${watch.heldShort} frames still reaching)`);
+  lines.push(`the book off its shelf: his right wrist ${(watch.offBook * 100).toFixed(1)} cm off its aim on it at most`
+    + `${watch.offBookAt ? ` (${watch.offBookAt})` : ''}`);
+  if (watch.offBook > ON_BOOK) {
+    problems.push(`the book moved without his hand on it (${(watch.offBook * 100).toFixed(1)} cm off)`);
   }
+  judgeBeats(watch.beats, lines, problems);
   lines.push(`walking to his books with his weapon shown: ${watch.armedWalking} frames; as he read, his chest moved `
     + `${watch.chestMoved.toFixed(3)} rad with his breath and his eyes ${watch.eyesMoved.toFixed(3)} rad `
     + 'along the lines');

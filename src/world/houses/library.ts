@@ -19,10 +19,11 @@ import { scholarSteps, type Scholar } from '../../entities/models/scholar';
 import { blockGeometry, bookShape, printGeometry, type BookShape } from '../../entities/models/book';
 import { SCHOLAR_DESK, SCHOLAR_DOES } from '../../data/houses/library';
 import { HOUSE_OBJECTS } from '../../data/houses';
+import type { VillageObject } from '../../data/village';
 import { buildRoomParchment } from '../parchments';
 import { buildCirclet } from '../trophies/circlet';
 import { scholarRounds, type Rounds } from '../scholarRounds';
-import { buildStudy } from '../studyBooks';
+import { buildStudy, study } from '../studyBooks';
 import { buildScrollShelf } from '../scrollShelf';
 import { chairSeat } from '../seats';
 import { joinParts, seatWoods } from '../stool';
@@ -843,6 +844,16 @@ export function build(group: Node): Room {
       return { group, openAs };
     },
   });
+  // (a hero's studies take, read and put back their books on Brother Hollis's own beats, his rounds run on the hero:
+  // from Kenneth's play, "I want EXACT animation from Hollis, not similar". The room as his, without his table's things,
+  // and its obstacles without his body)
+  study.cases = b.obstacles.filter((o) => o.r === CASE_R);
+  study.reader = (actor, k, as) => scholarRounds(actor, {
+    g, desk: seat.desk, sat: seat.sat, half: [hx, hz], obstacles: b.obstacles.filter((o) => o !== rounds?.body),
+    cases: study.cases, shelves: shelfMeshes, stack: [], chair: new Node(),
+    held: study.closed[k], openHeld: study.open[k], talk: { at: [0, 0], stand: [0, 0] } as unknown as VillageObject,
+    cloth: new Node(), puff: () => undefined, globe: new Node(), openAs: study.openAs[k], ladder: ladderFoot,
+  }, as);
   const room = finish(id, b, {
     look: libraryLook(),
     *seatFolk() {

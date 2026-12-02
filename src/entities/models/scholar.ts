@@ -60,20 +60,20 @@ export const scholarPlant = { noSeatBlend: false, cowlLoose: false };
  *  quickly they go (per s). Fitted, they only bunch: fallen back 6 cm and tipped 17 degrees as the wide bells did, a
  *  raised forearm came out of the side of its sleeve, from play: "the arm/hand is outside of sleeve" */
 const SLEEVE_FALL = { most: 0.02, tip: 0.09, from: 0, over: 0.25, ease: 6 };
-const FOLLOW = { up: 14, settle: 0.8, most: Maths.degToRad(450), speeds: Maths.degToRad(15000) };
+export const FOLLOW = { up: 14, settle: 0.8, most: Maths.degToRad(450), speeds: Maths.degToRad(15000) };
 /** how long a hand is drawn into a hold begun or changed, from where his pose's follow has it (s: from a pinch to flat fingers his thumb turns near half round, and over half a second it turned 10 degrees a frame) */
-const HOLD_IN = 0.9;
+export const HOLD_IN = 0.9;
 /** how far up and back toward him a sat hand arcs on its way from the table to his chair's seat and back (m) */
 /** a sat hand's way between his book and his chair's seat (`sitWay`): how far through it (a share) it's come across
  *  to the seat's place, and from where it goes down to the seat's height; how far it lifts off on the way (m) */
 const SIT_WAY = { across: 0.6, down: 0.55, lift: 0.05 };
 /** how far a held finger's joint may turn in a frame of 60 a second (rad: within a man's joint's 450 degrees a second,
  *  and its turning changed no faster than his can change) */
-const HOLD_TURN = Maths.degToRad(5);
+export const HOLD_TURN = Maths.degToRad(5);
 /** how far forward he bends on his feet (rad: his spine, his chest): bent 15 degrees, he slouched, from play */
-const STOOP = { spine: 0.05, chest: 0.03 };
+export const STOOP = { spine: 0.05, chest: 0.03 };
 /** how low a hand's aim is (m over his feet) before he bends to it, and how much lower he's bent all the way */
-const BEND = { from: 1.08, over: 0.7 };
+export const BEND = { from: 1.08, over: 0.7 };
 
 /** The open book he reads, in his frame (x across him, +z ahead, up from the floor): the spine's foot in the gutter at
  *  its middle, its shape (models/book.ts), and the page he turns's material. */

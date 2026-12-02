@@ -22,7 +22,7 @@ export const INSIGHT_TIP: Tip = {
     const [b0, b1] = span((d) => d.bonus), [w0, w1] = span((d) => d.waves), [r0, r1] = span((d) => d.read);
     return para('In the <b>library</b>, the scrolls on the shelf by the front open one menu: its <b>Study</b> tab lists the foes you can study: any you have met in a run, and a boss once you have beaten it.')
       + points('', [
-        'Pick one, then walk to the <b class="gold">glowing book</b>: your hero takes it up and reads it. Each book tells something about the foe; read them all, at the tables about the room, and you have learnt it.',
+        'Pick one, then walk to the <b class="gold">outlined book</b> on the library\'s shelves: your hero takes it down and reads it standing, as Brother Hollis does, and puts it back. Each book tells something about the foe; read them all and you have learnt it, which a note at the top of the screen tells you.',
         `Studying takes about ${Math.round(r0)} to ${Math.round(r1)} seconds of reading, longer for the weaker foes, which give the bigger bonus. Studying a foe again later takes ${pct(INSIGHTS.again)} of that.`,
         'Any key, click or touch while you read asks whether you leave your studies: <b>F</b> or a click leaves, and nothing of that study is kept. Wait a moment and you read on.',
         `An <b>Insight</b> gives you ${pct(b0)} to ${pct(b1)} more damage against that one foe, less for the big foes and the bosses. It lasts ${w0} to ${w1} fights: a fight is a wave you strike that foe in, and its count only drops on those.`,

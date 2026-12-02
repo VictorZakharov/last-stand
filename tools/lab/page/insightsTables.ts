@@ -6,7 +6,6 @@ import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { HOUSES } from '../../../src/data/houses';
 import { study } from '../../../src/world/studyBooks';
-import { tableReachable } from '../../../src/game/studyBooks';
 
 /** how far a table's middle may stand from the nearest wall's face (m): a table, its reader's side to the room, and
  *  the bookcases' depth between */
@@ -24,17 +23,15 @@ function nearestWall(x: number, z: number): { wall: string; off: number } {
   return walls.reduce((a, b) => (b.off < a.off ? b : a));
 }
 
-/** Each reading table by a wall, its distance said, and a way to its reading place; the canary stands one in the
+/** Each reading table by a wall, its distance said (no book is read at one: Hollis takes his from the shelves); the canary stands one in the
  *  room's middle, where Kenneth found one. */
 export function tablesBySides(lines: string[], problems: string[], canary: boolean): void {
   const spots = study.spots.map((spot) => ({ x: spot.x, z: spot.z }));
   if (canary) spots[0] = { x: 1.15, z: -0.55 };
   const said = spots.map((t, k) => {
     const { wall, off } = nearestWall(t.x, t.z);
-    const way = tableReachable(k);
     if (off > BY_A_WALL) problems.push(`table ${k} stands ${off.toFixed(2)} m from the nearest wall: out on the floor`);
-    if (!way) problems.push(`table ${k}'s reading place has no way to it from the room's middle`);
-    return `${k} ${off.toFixed(2)} m off the ${wall}${way ? '' : ' (no way)'}`;
+    return `${k} ${off.toFixed(2)} m off the ${wall}`;
   });
   lines.push(`the reading tables, each from its nearest wall: ${said.join(', ')}`);
 }
