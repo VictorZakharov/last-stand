@@ -37,6 +37,8 @@ export interface VillageObject {
   tall: number;
   name: string;
   verb: string;
+  /** whether it's away now, not there to use or name (a curio sold off Odo's stand: game/decorShop.ts) */
+  away?: () => boolean;
 }
 
 /** a point of the village's floor (x, z) */

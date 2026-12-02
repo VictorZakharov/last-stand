@@ -1,0 +1,398 @@
+// `lab decor`'s house of records: the curios on the room's own furniture (`src/world/recordsDecor.ts`, its display spots
+// `DISPLAY_SPOTS` in `src/data/decor.ts`) and the placement menu (`src/ui/screens/curios/`). The piece bought stands on
+// its own spot and no other shows. Every piece owned: the first `DISPLAY_MOST` stand on their spots, the rest in
+// storage; each one shown rests on its spot's top by its lowest point, its middle on the spot's, within the spot's
+// share of the top, furniture under every corner of it (rays down at its corners meet the top, nothing else first),
+// every part of it on another down to its holder, none in another and none near a trophy's place. The menu opened by E
+// at the curios lectern: a curio from storage put on a spot sends what was there to storage, kept in the profile as saved
+// and shown in the room; a curio from storage onto an empty spot with the most shown is refused and said; Put away
+// stores one. Pictured: the room from above, the mantel, each bookcase's top and the desk walking up and from above,
+// the menu, each piece shown close up.
+import { Box3, Mesh, Node, Raycaster, Vec3, boundsOf } from './sceneApi.ts';
+import type { Lab } from './lab';
+import { G } from '../../../src/state';
+import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
+import { loadProfile, saveProfile } from '../../../src/loot/profile';
+import { arrangementOf, decorOf } from '../../../src/loot/decor';
+import { labelSays, objectNear, villageObject } from '../../../src/game/village';
+import { recordsDecor, showRecordsDecor, unmergedPiece, type RecordsPiece } from '../../../src/world/recordsDecor';
+import { countedFrame } from './villageHallCull';
+import { shot, type Aim } from './decorShots';
+import { goInto, SETTLE, standAt, type Findings } from './decorStand';
+
+/** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
+ *  other (m) */
+const ON_SPOT = 0.002;
+const TOUCHING = 0.0015;
+/** a ray down at a piece's corner: how far in from the corner, and how far over the top it may first meet something */
+const CORNER_IN = 0.012;
+const UNDER = 0.004;
+/** the least a piece stands from a trophy's place (m), and how far the canary lifts one off its spot */
+const CLEAR_OF_TROPHIES = 1.0;
+const LIFTED = 0.05;
+/** a close-up's least distance from a piece's middle (m), its distance for each metre of the piece's size, the way back
+ *  to its camera from before the piece and from over it (in the piece's frame: +z its front), its field of view */
+const CLOSE = 0.32;
+const CLOSE_PER_SIZE = 2.6;
+const CLOSE_FROM = new Vec3(0, 0.45, 1);
+const CLOSE_OVER = new Vec3(0, 1.8, 0.7);
+const CLOSE_FOV = 35;
+/** where the hero stands to see the room from above (by its door, facing in) */
+const TOP_STAND = { at: [0, 2.6] as [number, number], facing: Math.PI };
+
+/** Every mesh's world box under `root`. */
+function boxesOf(root: Node): Box3[] {
+  root.updateMatrixWorld(true);
+  const boxes: Box3[] = [];
+  root.traverse((part) => {
+    if ((part as Mesh).isMesh) boxes.push(boundsOf(part));
+  });
+  return boxes;
+}
+
+/**
+ * How many parts of piece `id` (built unmerged, a mesh a part) rest on nothing: parts whose boxes touch are joined, and
+ * every part must join the one at its foot.
+ */
+function hangingParts(id: DecorId): number {
+  const built = unmergedPiece(id);
+  if (!built) throw new Error('lab: decor: the house of records has no curios built');
+  const boxes = boxesOf(built);
+  const joined = new Set<number>();
+  boxes.forEach((box, i) => {
+    if (box.min.y <= ON_SPOT) joined.add(i);
+  });
+  for (let grew = true; grew;) {
+    grew = false;
+    boxes.forEach((box, i) => {
+      if (joined.has(i)) return;
+      const grown = box.clone().expandByScalar(TOUCHING);
+      if ([...joined].some((j) => grown.intersectsBox(boxes[j]))) {
+        joined.add(i);
+        grew = true;
+      }
+    });
+  }
+  return boxes.length - joined.size;
+}
+
+/** Whether `object` and all over it are shown. */
+function shownAll(object: Node): boolean {
+  for (let o: Node | null = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
+/** Whether `object` is `group` or within it. */
+function within(object: Node, group: Node): boolean {
+  for (let o: Node | null = object; o; o = o.parent) if (o === group) return true;
+  return false;
+}
+
+/** How many of rays down at `box`'s four corners (a little in) and its middle meet, first of what's shown and not the
+ *  piece, something within `UNDER` of `top`: furniture under the piece where it stands. */
+function cornersOnTop(piece: Node, box: Box3, top: number): number {
+  const room = G.arena.shownGroup();
+  room.updateMatrixWorld(true);
+  const xs = [box.min.x + CORNER_IN, box.max.x - CORNER_IN];
+  const zs = [box.min.z + CORNER_IN, box.max.z - CORNER_IN];
+  const points = [...xs.flatMap((x) => zs.map((z) => [x, z])), [(xs[0] + xs[1]) / 2, (zs[0] + zs[1]) / 2]];
+  return points.filter(([x, z]) => {
+    const ray = new Raycaster(new Vec3(x, box.max.y + 0.01, z), new Vec3(0, -1, 0), 0, 1);
+    const hit = ray.intersectObject(room, true).find((h) => shownAll(h.object) && !within(h.object, piece));
+    return !!hit && Math.abs(hit.point.y - top) <= UNDER;
+  }).length;
+}
+
+/** How far a piece reaches from its spot's middle along the top and into it, each way's farthest (m): its box against
+ *  the spot's middle, turned by the spot's turn (a lopsided piece, an open case's lid, reaches further one way). */
+function reachOf(box: Box3, spot: readonly [number, number, number], turn: number): [number, number] {
+  const xs = [box.min.x - spot[0], box.max.x - spot[0]].map(Math.abs);
+  const zs = [box.min.z - spot[2], box.max.z - spot[2]].map(Math.abs);
+  const across = Math.abs(Math.cos(turn)) > 0.5;
+  return across ? [Math.max(...xs), Math.max(...zs)] : [Math.max(...zs), Math.max(...xs)];
+}
+
+/** One piece shown on its spot read: its lines, and its problems. */
+function pieceRead(f: Findings, p: RecordsPiece, spot: SpotId, trophyAt: Vec3[]): Box3 {
+  const at = DISPLAY_SPOTS[spot];
+  p.piece.updateMatrixWorld(true);
+  const box = boundsOf(p.piece, new Box3(), true);
+  const off = box.min.y - at.at[1];
+  const middle = box.getCenter(new Vec3());
+  const [along, deep] = reachOf(box, at.at, at.turn);
+  const onTop = cornersOnTop(p.piece, box, at.at[1]);
+  const hanging = hangingParts(p.id);
+  const nearest = Math.min(...trophyAt.map((t) => t.distanceTo(middle)));
+  const cm = (m: number): string => (m * 100).toFixed(1);
+  f.lines.push(`${p.id} on ${spot}: ${(off * 1000).toFixed(1)} mm off its top, reaching ${cm(along)} cm along it and `
+    + `${cm(deep)} into it of the spot's ${cm(at.room[0] / 2)} and ${cm(at.room[1] / 2)}, ${onTop} of 5 rays on the top, `
+    + `${hanging} parts hanging, ${nearest.toFixed(2)} m from a trophy`);
+  if (Math.abs(off) > ON_SPOT) f.problems.push(`the ${p.id} stands ${(off * 1000).toFixed(1)} mm off its spot`);
+  if (along > at.room[0] / 2 + 1e-3 || deep > at.room[1] / 2 + 1e-3) {
+    f.problems.push(`the ${p.id} reaches past ${spot}'s share of its top`);
+  }
+  if (onTop < 5) f.problems.push(`the ${p.id} on ${spot} has furniture under ${onTop} of its 5 points`);
+  if (hanging) f.problems.push(`the ${p.id} has ${hanging} parts resting on nothing`);
+  if (nearest < CLEAR_OF_TROPHIES) f.problems.push(`the ${p.id} stands ${nearest.toFixed(2)} m from a trophy`);
+  return box;
+}
+
+/** Each piece as the room has it against `want` (the arrangement it should show): shown where it should be and
+ *  hidden otherwise, no more than the most shown, and with `rest`, each shown one read where it stands. */
+function piecesRead(f: Findings, want: ReadonlyMap<SpotId, DecorId>, rest: boolean): void {
+  const trophyAt = (G.arena.rooms!.records.trophyPlaces?.() ?? []).map((t) => t.at);
+  const pieces = recordsDecor();
+  const shown = pieces.filter((p) => p.piece.visible);
+  const wantOf = new Map([...want].map(([spot, id]) => [id, spot]));
+  if (shown.length > DISPLAY_MOST) f.problems.push(`${shown.length} curios shown, more than ${DISPLAY_MOST}`);
+  const boxes: { id: DecorId; box: Box3 }[] = [];
+  for (const p of pieces) {
+    const spot = wantOf.get(p.id) ?? null;
+    if (p.piece.visible !== !!spot) f.problems.push(`the ${p.id} is ${p.piece.visible ? 'shown' : 'hidden'} wrongly`);
+    if (spot && p.spot !== spot) f.problems.push(`the ${p.id} stands on ${p.spot ?? 'nothing'}, not ${spot}`);
+    if (rest && p.piece.visible && p.spot) boxes.push({ id: p.id, box: pieceRead(f, p, p.spot, trophyAt) });
+  }
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      if (a.box.intersectsBox(b.box)) f.problems.push(`the ${a.id} and the ${b.id} stand in each other`);
+    }
+  }
+}
+
+/** The room counted from above by its door with the hero hidden, so two states differ by the curios alone. */
+async function counted(lab: Lab, f: Findings, state: string): Promise<string> {
+  await standAt(lab, TOP_STAND.at[0], TOP_STAND.at[1], TOP_STAND.facing, 'top');
+  G.player.obj.visible = false;
+  await lab.step(SETTLE);
+  const frame = countedFrame(lab);
+  G.player.obj.visible = true;
+  await lab.step(2);
+  f.moments.push(await lab.screen(`decor-records-top-${state}`));
+  return `${frame.draws} draws and ${frame.triangles} triangles`;
+}
+
+/** The furniture the curios stand on, each from a step back walking up to it and from over it: where it looks at, and
+ *  the way back from there to the camera (into the room), each inside the room. */
+const FURNITURE: Record<string, { at: [number, number, number]; back: [number, number, number]; distance: number }> = {
+  mantel: { at: [3.79, 1.6, 0.25], back: [-1, 0.35, 0], distance: 2.3 },
+  'bookcase by the door': { at: [-4.41, 2.75, 1.9], back: [1, 0.45, 0], distance: 1.9 },
+  'bookcase by the trophies': { at: [-4.41, 2.75, -1.7], back: [1, 0.45, 0], distance: 1.9 },
+  desk: { at: [3.95, 0.86, 2.2], back: [-1, 0.9, 0], distance: 1.3 },
+};
+
+/** where the hero stands to look at the mantel and at the bookcase by the door over the shoulder (the room's frame),
+ *  and what he looks at */
+const WALKED_UP: Record<string, { stand: [number, number]; at: [number, number] }> = {
+  mantel: { stand: [1.7, 1.1], at: [3.79, 0.25] },
+  bookcase: { stand: [-2.4, 0.4], at: [-4.41, 1.9] },
+};
+
+/** The mantel and the bookcase by the door over the shoulder, as the player sees them walking up. */
+async function walkedUp(lab: Lab, f: Findings, state: string): Promise<void> {
+  for (const [name, { stand, at }] of Object.entries(WALKED_UP)) {
+    await standAt(lab, stand[0], stand[1], Math.atan2(at[0] - stand[0], at[1] - stand[1]), 'third');
+    f.moments.push(await lab.screen(`decor-records-third-${name}-${state}`, [`walking up to the ${name}, over the shoulder`]));
+  }
+}
+
+/** Each piece of furniture pictured walking up to it and from over it. */
+function furniturePictured(lab: Lab, f: Findings, state: string): void {
+  for (const [name, { at, back, distance }] of Object.entries(FURNITURE)) {
+    const middle = new Vec3(...at);
+    const level = new Vec3(...back);
+    const over = new Vec3(back[0] * 0.45, 1.6, back[2] * 0.45);
+    const aims: Record<string, Aim> = {
+      'walking up': { at: middle, from: level, distance, fov: 50 },
+      'from above': { at: middle, from: over, distance, fov: 50 },
+    };
+    f.moments.push(shot(lab, `decor-records-${name.replace(/ /g, '-')}-${state}`, [`the ${name}, ${state}`], aims));
+  }
+}
+
+/** the two lecterns of the house of records: each one's middle (the room's frame, over its desk) and where its
+ *  reader stands (the curios lectern's data/decor.ts `ARRANGE_AT`, the chronicle's data/houses/records.ts) */
+const LECTERNS: Record<string, { at: [number, number, number]; reader: [number, number] }> = {
+  'curios lectern': { at: [2.6, 0.95, 1.35], reader: [1.85, 1.35] },
+  'chronicle lectern': { at: [-3.7, 1.0, 2.0], reader: [-2.6, 2.0] },
+};
+
+/** The curios lectern beside the chronicle's, each from a step behind where its reader stands, a little over him. */
+function lecternsPictured(lab: Lab, f: Findings): void {
+  const aims: Record<string, Aim> = {};
+  for (const [name, { at, reader }] of Object.entries(LECTERNS)) {
+    const back = new Vec3(reader[0] - at[0], 0, reader[1] - at[2]).normalize().setY(0.75);
+    aims[name] = { at: new Vec3(...at), from: back, distance: 1.5, fov: 45 };
+  }
+  f.moments.push(shot(lab, 'decor-lecterns', ['the curios lectern beside the chronicle\'s, as each reader comes up'], aims));
+}
+
+/** Each piece shown close up, framed on its middle from before it and from over it, turned as it stands. */
+function closeUps(lab: Lab, f: Findings): void {
+  for (const p of recordsDecor().filter((piece) => piece.piece.visible)) {
+    const box = boundsOf(p.piece, new Box3(), true);
+    const at = box.getCenter(new Vec3());
+    const size = box.getSize(new Vec3());
+    const distance = Math.max(CLOSE, Math.max(size.x, size.y, size.z) * CLOSE_PER_SIZE);
+    const turn = p.piece.rotation.y;
+    const turned = (v: Vec3): Vec3 => v.clone().applyAxisAngle(new Vec3(0, 1, 0), turn);
+    f.moments.push(shot(lab, `decor-close-${p.id}`, [DECOR[p.id].name], {
+      front: { at, from: turned(CLOSE_FROM), distance, fov: CLOSE_FOV },
+      above: { at, from: turned(CLOSE_OVER), distance, fov: CLOSE_FOV },
+    }));
+  }
+}
+
+const menu = (): HTMLElement => document.getElementById('curios')!;
+const menuShown = (): boolean => !menu().classList.contains('hidden');
+const said = (): string => menu().querySelector('.cu-said')?.textContent ?? '';
+
+/** The row named `name` in the menu's list `list` (`.cu-spots`, `.cu-pieces`). */
+function rowOf(list: string, name: string): HTMLElement {
+  const rows = [...menu().querySelectorAll<HTMLElement>(`${list} .cu-item`)];
+  const found = rows.find((row) => row.querySelector('.cu-name')?.textContent === name);
+  if (!found) throw new Error(`lab: decor: the menu has no row "${name}" in ${list}`);
+  return found;
+}
+
+/** A curio then a spot chosen in the menu, as a player clicks them. */
+async function moveIn(lab: Lab, piece: DecorId, spot: SpotId): Promise<void> {
+  await lab.clickOn(rowOf('.cu-pieces', DECOR[piece].name));
+  await lab.step(2);
+  await lab.clickOn(rowOf('.cu-spots', DISPLAY_SPOTS[spot].name));
+  await lab.step(SETTLE);
+}
+
+/** Whether the menu's box lies within the window. */
+function menuWithinWindow(): boolean {
+  const box = menu().querySelector('.cu-box')!.getBoundingClientRect();
+  return box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
+}
+
+/** The first spot holding a curio other than `not`, and an empty spot, in the arrangement now. */
+function spotsNow(not: DecorId): { held: SpotId; empty: SpotId | null; stored: DecorId[] } {
+  const shown = arrangementOf(G.profile);
+  const held = [...shown].find(([, id]) => id !== not)![0];
+  const empty = (Object.keys(DISPLAY_SPOTS) as SpotId[]).find((spot) => !shown.has(spot)) ?? null;
+  const stored = DECOR_IDS.filter((id) => ![...shown.values()].includes(id));
+  return { held, empty, stored };
+}
+
+/**
+ * The menu opened by E at the curios lectern and used: a stored curio put on a held spot (its curio to storage, kept as
+ * saved, shown in the room); a stored curio onto an empty spot with the most shown, refused and said; Put away; the
+ * size of its box the same throughout. `canary` puts the saved arrangement back after the move.
+ */
+async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
+  const o = villageObject('recordsCurios')!;
+  await standAt(lab, o.stand[0], o.stand[1], Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]), 'third');
+  if (objectNear() !== o) f.problems.push(`at the curios lectern the object near is ${objectNear()?.id ?? 'none'}`);
+  const says = labelSays(o).says;
+  f.lines.push(`at the curios lectern: "${says}"`);
+  if (!says.includes('Arrange curios')) f.problems.push(`the curios lectern's prompt says "${says}"`);
+  f.moments.push(await lab.screen('decor-lectern-third', ['at the curios lectern, over the shoulder']));
+  await lab.step(1, () => ({ keys: ['e'] }));
+  await lab.step(SETTLE);
+  if (!menuShown()) {
+    f.problems.push('E at the curios lectern opened no menu');
+    return;
+  }
+  if (!menuWithinWindow()) f.problems.push('the curios menu leaves the window');
+  const size = menu().querySelector('.cu-box')!.getBoundingClientRect();
+  await lab.mouseTo({ x: 2, y: 2 });
+  await lab.step(2);
+  f.moments.push(await lab.screen('decor-menu', ['the curios menu as it opens'], '#curios .cu-box'));
+  // (a stored curio onto a held spot: what was there goes to storage)
+  // (the dagger out of storage where it's there: every piece owned at once leaves it stored)
+  const first = spotsNow(DECOR_IDS[0]);
+  const piece = first.stored.includes('dagger') ? 'dagger' : first.stored[0];
+  const before = arrangementOf(G.profile).get(first.held)!;
+  const savedBefore = JSON.stringify(G.profile.decorShown ?? null);
+  await moveIn(lab, piece, first.held);
+  if (canary) {
+    G.profile.decorShown = JSON.parse(savedBefore) ?? undefined;
+    saveProfile(G.profile);
+  }
+  const saved = arrangementOf(loadProfile(G.profile.classId));
+  const shownPiece = recordsDecor().find((p) => p.id === piece)!;
+  f.lines.push(`the menu: the ${piece} put on ${first.held} (the ${before} there to storage): saved there `
+    + `${saved.get(first.held) === piece ? 'yes' : 'no'}, shown there ${shownPiece.spot === first.held ? 'yes' : 'no'}, `
+    + `said "${said()}"`);
+  if (saved.get(first.held) !== piece) f.problems.push(`the menu's move of the ${piece} wasn't saved`);
+  if (shownPiece.spot !== first.held || !shownPiece.piece.visible) f.problems.push(`the ${piece} moved isn't shown there`);
+  if ([...saved.values()].includes(before)) f.problems.push(`the ${before} moved off its spot wasn't put away`);
+  // (the most shown: a stored curio onto an empty spot is refused)
+  const capped = spotsNow(piece);
+  const count = arrangementOf(G.profile).size;
+  if (count === DISPLAY_MOST && capped.empty && capped.stored.length) {
+    await moveIn(lab, capped.stored[0], capped.empty);
+    const after = arrangementOf(G.profile);
+    f.lines.push(`the menu at ${count} shown: the ${capped.stored[0]} onto ${capped.empty} ${after.has(capped.empty)
+      ? 'put there' : 'refused'}, said "${said()}"`);
+    if (after.size > DISPLAY_MOST || after.has(capped.empty)) f.problems.push('the menu put a curio out past the most');
+    if (!/the most/.test(said())) f.problems.push(`the menu said nothing of the most shown: "${said()}"`);
+  } else f.problems.push(`the menu's cap wasn't reached to check (${count} shown)`);
+  // (Put away: another shown curio than the one put out, to storage)
+  const [awaySpot, away] = [...arrangementOf(G.profile)].find(([, id]) => id !== piece)!;
+  await lab.clickOn(rowOf('.cu-pieces', DECOR[away].name));
+  await lab.clickOn(menu().querySelector<HTMLElement>('.cu-store')!);
+  await lab.step(SETTLE);
+  const stored = !arrangementOf(G.profile).has(awaySpot);
+  f.lines.push(`Put away the ${away}: ${stored ? 'in storage' : 'still shown'}, ${arrangementOf(G.profile).size} shown`);
+  if (!stored) f.problems.push(`Put away left the ${away} shown`);
+  const moved = menu().querySelector('.cu-box')!.getBoundingClientRect();
+  if (Math.abs(moved.width - size.width) > 1 || Math.abs(moved.height - size.height) > 1) {
+    f.problems.push('the curios menu changed its size as curios moved');
+  }
+  f.moments.push(await lab.screen('decor-menu-moved', ['the menu after the moves'], '#curios .cu-box'));
+  await lab.clickOn(menu().querySelector<HTMLElement>('.cu-close')!);
+  await lab.step(SETTLE);
+  if (menuShown()) f.problems.push('Done left the curios menu up');
+}
+
+/** The house of records with the piece bought and then with every piece owned, read, pictured and arranged. */
+export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canary: boolean): Promise<void> {
+  await goInto(lab, 'records');
+  piecesRead(f, arrangementOf(G.profile), true);
+  if (!recordsDecor().find((p) => p.id === bought)?.piece.visible) f.problems.push(`the ${bought} bought isn't shown`);
+  const one = await counted(lab, f, 'one');
+  // (every piece owned, none arranged yet: each on its own spot, the most shown)
+  G.profile.decor = [...decorOf(G.profile), ...DECOR_IDS.filter((id) => id !== bought)];
+  delete G.profile.decorShown;
+  saveProfile(G.profile);
+  await goInto(lab, 'records');
+  const all = arrangementOf(G.profile);
+  f.lines.push(`every curio owned: ${all.size} shown (${[...all].map(([spot, id]) => `${id} on ${spot}`).join(', ')})`);
+  if (all.size !== DISPLAY_MOST) f.problems.push(`${all.size} curios shown with every one owned, not ${DISPLAY_MOST}`);
+  piecesRead(f, all, true);
+  const full = await counted(lab, f, 'all');
+  f.lines.push(`the house of records from above by its door, the hero hidden: ${one} with one curio, ${full} with `
+    + `${all.size}`);
+  await walkedUp(lab, f, `${all.size}-shown`);
+  furniturePictured(lab, f, `${all.size} shown`);
+  lecternsPictured(lab, f);
+  await menuUsed(lab, f, canary);
+  // (the room as the menu left it, read again; the canary lifts a piece and puts a ninth out)
+  const now = arrangementOf(G.profile);
+  if (canary) {
+    recordsDecor().find((p) => p.piece.visible)!.piece.position.y += LIFTED;
+    // (stored curios put out on free spots till one more than the most stands)
+    const over = new Map(now);
+    const stored = DECOR_IDS.filter((id) => ![...now.values()].includes(id));
+    for (const spot of (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((free) => !now.has(free))) {
+      if (over.size > DISPLAY_MOST || !stored.length) break;
+      over.set(spot, stored.shift()!);
+    }
+    showRecordsDecor(over);
+  }
+  piecesRead(f, now, true);
+  closeUps(lab, f);
+}
+
+/** Whether every planted fault of the records' half was caught: each named, found or not. */
+export function recordsCanaries(f: Findings): Record<string, boolean> {
+  return {
+    'a piece lifted off its spot': f.problems.some((p) => p.includes('off its spot')),
+    'a ninth curio put out': f.problems.some((p) => p.includes(`more than ${DISPLAY_MOST}`)),
+    'the menu\'s move not saved': f.problems.some((p) => p.includes('wasn\'t saved')),
+  };
+}

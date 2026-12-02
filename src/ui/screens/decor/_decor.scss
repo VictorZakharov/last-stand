@@ -1,0 +1,49 @@
+// A curio's buy card (ui/screens/decor/decor.ts): a narrow card over the shop, its name, a line on it, Odo's price as
+// the trade screen's badge, the stash's pieces that pay it in a grid of tiles in their rarities' colours, Buy. The
+// pieces' area keeps three rows' height whatever it holds and Buy its room once bought, so the card never moves.
+@use 'theme' as *;
+
+.db-box { width: min(460px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.db-box .sm-title { text-align: center; font-size: 26px; margin: 0; }
+.db-line { margin: 0; text-align: center; font-size: 14px; font-style: italic; color: var(--ink-dim); }
+.db-side { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.db-price { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.db-price .db-side { display: inline; }
+.db-value { padding: 0 8px; border-radius: 9px; font-size: 15px; color: #1a120a; background: #d8b060;
+  font-variant-numeric: lining-nums tabular-nums; }
+.db-value::before { content: '\25C6\00A0'; font-size: 10px; }
+.db-unit { font-size: 12px; color: var(--ink-dim); }
+.db-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.db-fill { padding: 2px 10px; font-size: 12px; }
+.db-pay { padding: 8px 10px; border: 1px solid rgba($frame, .25); border-radius: 4px; background: rgba(255, 255, 255, .015); }
+// (three rows of tiles tall whatever it holds, none to six pieces: scrolled past that)
+.db-given { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); grid-auto-rows: 44px; gap: 6px;
+  align-content: start; margin-top: 6px; height: 144px; overflow-y: auto; }
+.db-item { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; column-gap: 6px; padding: 4px 6px;
+  color: var(--ink); background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+  border-radius: 3px; cursor: $cursor-hand; text-align: left; }
+.db-item:hover, .db-item:focus-visible { background: rgba(255, 231, 176, .08); }
+// picked: a gold edge whatever its rarity, as the trade screen's
+.db-item.picked { border-color: #ffd27a; box-shadow: inset 0 0 0 2px #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); }
+.db-icon { width: 30px; height: 30px; display: flex; }
+.db-icon svg { width: 100%; height: 100%; }
+.db-iname { font-size: 12px; line-height: 1.15; color: var(--rc); overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.db-ivalue { padding: 0 5px; border-radius: 8px; font-size: 11px; color: #1a120a; background: #d8b060;
+  font-variant-numeric: lining-nums tabular-nums; }
+.db-need { min-height: 2.4em; margin: 6px 0 0; font-size: 13px; color: #ffb27a; }
+.db-need.ok { color: var(--ink-dim); }
+.db-said { min-height: 2.4em; margin: 0; text-align: center; font-size: 14px; color: #ffe7b0; }
+.db-row { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 40px; }
+.db-buy { min-width: 150px; font-size: 18px; }
+// (bought, Buy's room kept: the card's size never moves)
+.db-buy.gone { visibility: hidden; }
+.db-warn { margin: 0; text-align: center; font-size: 12px; color: var(--ink-dim); }
+
+// --- a short screen (a phone held sideways): tighter ---
+@media (max-height: 520px) {
+  .db-box { gap: 4px; }
+  .db-box .sm-title { font-size: 20px; }
+  .db-warn, .db-line { display: none; }
+  .db-given { height: 94px; }
+}

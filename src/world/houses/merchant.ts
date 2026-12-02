@@ -31,6 +31,7 @@ import {
   armour, armsMats, armsRack, bracketLantern, hangRecord, helmOnStand, restRecord, settle, shieldOnPegs, strongbox,
   type ArmsMats, type ShieldLook,
 } from '../shopArms';
+import { dressShopDecor } from '../shopDecor';
 
 /** how much of the lowest left shelf is left bare for Odo to stock (m) */
 const STOCK_GAP = 0.4;
@@ -840,6 +841,7 @@ export function build(group: Node): Room {
   // from it, as the library's is: between two beams, 0.2 over the ceiling's height, its wheel and candles ran into
   // the one at -0.5, `lab houses`)
   chandelier(g, M, -0.5, high, 1.5, high - CROSS_UNDER);
+  dressShopDecor(b); // (his curios for sale on their stands: world/shopDecor.ts)
   return finish(id, b, {
     *seatFolk() {
       if (odo) return;

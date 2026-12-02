@@ -21,6 +21,8 @@ import { clearProjectiles } from '../combat/projectiles';
 import { clearFloaters } from '../ui/floaters';
 import { rand } from '../util';
 import { chronicleOf, favouriteSkill } from './chronicle';
+import { arrangementOf } from '../loot/decor';
+import { showRecordsDecor } from '../world/recordsDecor';
 import { readyingWhile, whenWarm } from './warm';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
@@ -330,4 +332,5 @@ function slainBy(heroes: { p: Profile }[]): Partial<Record<EnemyId, number>> {
 /** The house of records' boards and trophies written afresh. */
 export function writeRecords(): void {
   G.arena.rooms.records.showRecords?.(recordsShown());
+  showRecordsDecor(arrangementOf(G.profile));
 }

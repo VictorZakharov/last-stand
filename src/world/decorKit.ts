@@ -1,0 +1,109 @@
+// What Odo's curios (world/decor/<id>.ts, data/decor.ts) are built of: their metals, stones and velvets, made once and
+// shared by every piece in both rooms (look-alike materials are one engine material, so a piece shown in the shop or
+// the house of records asks for no pipeline the other hasn't), and the helpers their models are made with.
+import { Color, Geometry, LitMaterial, Material, Mesh, Node, Quat, Vec2, Vec3 } from '../engine/api/index.ts';
+import * as shapes from '../engine/api/shapes/index.ts';
+import type { Mats } from './rooms';
+
+/**
+ * A piece's model built into `g`: facing +z (its front to the room), its foot at y = 0 on the top it stands on, its
+ * middle over the origin, within `PIECE_ROOM` (data/decor.ts). Its holder (a case, a stand, a bust, a dish) is part of
+ * it, every part resting on the one under it. `M` is the room's materials, for what it shares with the room (its wood).
+ */
+export type DecorModel = (g: Node, M: Mats) => void;
+
+/** The curios' own materials. */
+export interface Fine {
+  gold: LitMaterial; silver: LitMaterial; brass: LitMaterial;
+  bronze: LitMaterial; pewter: LitMaterial; walnut: LitMaterial;
+  steel: LitMaterial;
+  marble: LitMaterial; wax: LitMaterial; pearl: LitMaterial;
+  sand: LitMaterial; glass: LitMaterial; leather: LitMaterial;
+  velvetRed: LitMaterial; velvetBlue: LitMaterial; velvetGreen: LitMaterial;
+  ruby: LitMaterial; sapphire: LitMaterial; emerald: LitMaterial;
+  amber: LitMaterial; amethyst: LitMaterial; garnet: LitMaterial;
+  moonstone: LitMaterial;
+}
+
+/** a cut stone: its colour deep in it, a glint off its facets, a little glow of its own so it reads in a dim room (as
+ *  the shop's own gems are, world/houses/merchant.ts) */
+const stone = (colour: number, glow = 0.28): LitMaterial => new LitMaterial({
+  color: colour, roughness: 0.04, metalness: 0.25, flatShading: true,
+  emissive: new Color(colour).multiplyScalar(glow), envMapIntensity: 2.2,
+});
+const metal = (colour: number, roughness: number, metalness = 1): LitMaterial =>
+  new LitMaterial({ color: colour, metalness, roughness, envMapIntensity: 1.6 });
+const matte = (colour: number, roughness = 0.95): LitMaterial =>
+  new LitMaterial({ color: colour, roughness });
+
+let fine: Fine | null = null;
+/** The curios' materials, made at the first piece built. */
+export function fineMats(): Fine {
+  return (fine ??= {
+    gold: metal(0xf0c050, 0.24),
+    silver: metal(0xdfe3ea, 0.26),
+    brass: metal(0xd0a050, 0.34, 0.95),
+    // (an old bronze, browned, its polish worn to a dull sheen)
+    bronze: metal(0x8a5a30, 0.48, 0.9),
+    pewter: metal(0xa4a49c, 0.5, 0.8),
+    // (a blade's: brushed, not a mirror; in the silver, by the hearth's fire on the mantel, it blew out white)
+    steel: metal(0xb8bcc4, 0.42, 0.85),
+    walnut: matte(0x6e4426, 0.55),
+    marble: new LitMaterial({ color: 0xd8d2c6, roughness: 0.3 }),
+    wax: matte(0xf2e8cc, 0.6),
+    pearl: new LitMaterial({ color: 0xf4eee2, roughness: 0.18, metalness: 0.1, envMapIntensity: 1.8 }),
+    sand: matte(0xd8b878, 1),
+    glass: new LitMaterial({ color: 0xdfe8f0, roughness: 0.04, metalness: 0.1, transparent: true,
+      opacity: 0.22, depthWrite: false, envMapIntensity: 2 }),
+    leather: matte(0x3a1a12, 0.6),
+    velvetRed: matte(0x5a1420, 1),
+    velvetBlue: matte(0x1a2448, 1),
+    velvetGreen: matte(0x14301e, 1),
+    ruby: stone(0xd0202c), sapphire: stone(0x2050e0), emerald: stone(0x20b050), amber: stone(0xe08a18, 0.4),
+    amethyst: stone(0x9a4ae0), garnet: stone(0x8a0a1a, 0.35),
+    moonstone: new LitMaterial({ color: 0xdce6f0, roughness: 0.12, metalness: 0.05,
+      emissive: 0x30405a, emissiveIntensity: 0.6 }),
+  });
+}
+
+type P3 = [number, number, number];
+
+/** A mesh of `geo` in `mat` added to `g` at `at`, turned by `rot`, casting and taking shadows. */
+export function part(g: Node, geo: Geometry, mat: Material, at: P3 = [0, 0, 0],
+  rot: P3 = [0, 0, 0]): Mesh {
+  const mesh = new Mesh(geo, mat);
+  mesh.position.set(...at);
+  mesh.rotation.set(...rot);
+  mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh);
+  return mesh;
+}
+
+/** A turned shape (a lathe's profile of [radius, height] points from its foot up), `sides` round. */
+export function turned(profile: readonly (readonly [number, number])[], sides = 20): Geometry {
+  return shapes.lathe(profile.map(([r, y]) => new Vec2(r, y)), sides);
+}
+
+/** A box `w` by `h` by `d` standing on its foot at (x, y, z). */
+export function slab(g: Node, w: number, h: number, d: number, at: P3, mat: Material): Mesh {
+  return part(g, shapes.box(w, h, d), mat, [at[0], at[1] + h / 2, at[2]]);
+}
+
+/** A cut stone `r` across its girdle, its table along +y: a brilliant's crown over a deeper pavilion to a point. */
+export function gemCut(r: number): Geometry {
+  return turned([[0, -r * 0.86], [r, -0.02 * r], [r, 0.02 * r], [r * 0.62, r * 0.36], [0, r * 0.36]], 8).toNonIndexed();
+}
+
+/** A stone `r` across set at `at` in a gold collet, its table facing `normal` (out of what it's set in). */
+export function setStone(g: Node, r: number, at: Vec3, normal: Vec3,
+  stoneMat: Material, setting: Material): void {
+  const turn = new Quat().setFromUnitVectors(new Vec3(0, 1, 0), normal.clone().normalize());
+  const collet = new Mesh(shapes.cylinder(r * 1.15, r * 0.9, r * 0.5, 10), setting);
+  collet.position.copy(at);
+  collet.quaternion.copy(turn);
+  g.add(collet);
+  const gem = new Mesh(gemCut(r), stoneMat);
+  gem.position.copy(at).addScaledVector(normal.clone().normalize(), r * 0.22);
+  gem.quaternion.copy(turn);
+  g.add(gem);
+}

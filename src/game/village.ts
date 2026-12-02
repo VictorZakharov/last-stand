@@ -89,7 +89,7 @@ const OBJECTS: readonly VillageObject[] = [...VILLAGE_OBJECTS, ...HOUSE_OBJECTS,
 /** the houses' doors, outside and in (lit and glowing as he comes near: game/doorGlow.ts) */
 const DOORS = HOUSE_OBJECTS.filter((o) => o.use === 'enter' || o.use === 'leave');
 /** Whether `o` stands where the hero is: in the room he's in, or in the village with him. */
-const here = (o: VillageObject): boolean => (o.room ?? null) === (G.arena?.room ?? null);
+const here = (o: VillageObject): boolean => (o.room ?? null) === (G.arena?.room ?? null) && !o.away?.();
 /** the object the hero is near (the one E uses), the pointer's (top view), the one he's walking to use, and the one
  *  whose panel or card is open */
 let near: VillageObject | null = null, pointed: VillageObject | null = null, going: VillageObject | null = null;

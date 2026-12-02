@@ -1,0 +1,41 @@
+// `lab decor`'s shared steps: what its checks find, the hero stood somewhere in the room he's in, and the doors of the
+// houses walked through (`decor.ts` the shop's checks, `decorRecords.ts` the house of records').
+import { Vec3 } from './sceneApi.ts';
+import type { Lab, Pictured } from './lab';
+import { G } from '../../../src/state';
+import { enterRoom, leaveRoom } from '../../../src/game/rooms';
+import { faceCamera, viewMode, type ViewMode } from '../../../src/core/renderer';
+import { groundHeight } from '../../../src/world/ground';
+import type { RoomId } from '../../../src/data/houses';
+import { viewBy } from './villageHallCull';
+
+/** What the checks found: lines for the report, problems, and the moments pictured. */
+export interface Findings { lines: string[]; problems: string[]; moments: Pictured[] }
+
+/** the frames a stand or a click settles for, and the most a door may take to open */
+export const SETTLE = 12;
+const DOOR_FRAMES = 600;
+
+/** The hero put at (x, z) of the room he's in, facing `facing`, in `view`, and let settle. */
+export async function standAt(lab: Lab, x: number, z: number, facing: number, view?: ViewMode): Promise<void> {
+  if (view && viewMode() !== view) await viewBy(lab, view);
+  G.player.walkTo = null;
+  G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
+  faceCamera(facing);
+  await lab.step(SETTLE);
+}
+
+/** Into house `id` by its door, out of any he's in first. */
+export async function goInto(lab: Lab, id: RoomId): Promise<void> {
+  if (G.arena.room) leaveRoom();
+  await lab.step(2);
+  enterRoom(id);
+  await lab.until(() => G.arena.room === id, DOOR_FRAMES, `${id} never opened`);
+  await lab.step(SETTLE);
+}
+
+/** Out of the room he's in, into the village. */
+export async function goOut(lab: Lab): Promise<void> {
+  leaveRoom();
+  await lab.step(SETTLE);
+}

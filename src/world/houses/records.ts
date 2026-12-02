@@ -11,6 +11,8 @@ import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { watchTrophies } from '../../ui/trophyCard';
 import { buildRoomParchment } from '../parchments';
 import { placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
+import { dressRecordsDecor } from '../recordsDecor';
+import { dressDesk } from '../recordsDesk';
 import type { EnemyId } from '../../data/enemies';
 import type { Updater } from '../props';
 import {
@@ -489,15 +491,7 @@ export function build(group: Node): Room {
   framed(east, M, feats, DESK, 1.8, 1.0, 1.25);
   table(g, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
   b.seats.push(stoolSeatOf(stool(g, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
-  for (const [dz, r] of [[-0.3, 0.035], [0.1, 0.03], [0.32, 0.04]]) {
-    const scroll = new Mesh(shapes.cylinder(r, r, 0.42, 10).rotateX(Math.PI / 2), M.paper);
-    scroll.position.set(hx - 0.6 + dz * 0.3, 0.76 + r, DESK + dz);
-    scroll.rotation.y = dz;
-    scroll.castShadow = true;
-    g.add(scroll);
-  }
-  drum(g, 0.03, 0.04, 0.06, hx - 0.85, 0.76, DESK + 0.35, M.dark, 8);
-  candle(g, M, hx - 0.5, 0.76, DESK + 0.4, 0.14, CANDLE);
+  dressDesk(g, M, { x: hx - 0.65, z: DESK, top: 0.76 }); // (its ledger, ink, seal, parchments, candle: recordsDesk.ts)
   // (the lights by the front: on the side walls by it, as the front wall is cut away from above and a lantern on it
   // would hang in the air)
   lantern(west, M, -(hz - 0.7), 2.3, 0, 0, 1);
@@ -555,6 +549,7 @@ export function build(group: Node): Room {
     }
     showCircletForWarmUp();
   };
+  dressRecordsDecor(room, M); // (Odo's curios on the room's own furniture: world/recordsDecor.ts)
   return room;
 }
 
