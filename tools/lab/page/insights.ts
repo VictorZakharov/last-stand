@@ -6,7 +6,7 @@
 // with no more input, the study done and its Insight on; a second study left by F and nothing of it kept; the knowledge
 // menu at the desk (its rows' columns lined up), and the foe's guide page with what its books told. Two to four
 // partners' books never one table. Each fault planted by `--canary` must be caught.
-import * as THREE from 'three';
+import { boundsOf, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { emit } from '../../../src/events';
@@ -57,7 +57,7 @@ const el = (selector: string): HTMLElement => document.querySelector<HTMLElement
 /** The hero put at (x, z), facing `facing`, and let settle. */
 async function stand(lab: Lab, x: number, z: number, facing: number): Promise<void> {
   G.player.walkTo = null;
-  G.player.place(new THREE.Vector3(x, groundHeight(x, z), z), facing);
+  G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
   await lab.step(SETTLE);
 }
 
@@ -82,7 +82,7 @@ async function inTheRun(lab: Lab, lines: string[], problems: string[]): Promise<
   learn('imp');
   learn('husk');
   switchInsight('husk', false);
-  const far = (k: number) => new THREE.Vector3(18 + k * 2, 0, 18);
+  const far = (k: number) => new Vec3(18 + k * 2, 0, 18);
   const imp = spawnEnemy('imp', far(0), { wave: 1 }), husk = spawnEnemy('husk', far(1), { wave: 1 });
   const witch = spawnEnemy('witch', far(2), { wave: 1 });
   await lab.step(2);
@@ -140,7 +140,9 @@ function weaponShown(): boolean {
   const tip = G.player.model.weaponTip ?? G.player.model.tip;
   if (!tip) return false;
   let shown = tip.visible;
-  tip.traverseAncestors((o) => { if (!o.visible) shown = false; });
+  for (let up = tip.parent; up; up = up.parent) {
+    if (!up.visible) shown = false;
+  }
   return shown;
 }
 
@@ -173,7 +175,7 @@ function toldPartners(src: Source, lines: string[], problems: string[]): void {
 const CORNER = { distance: 1.7, lectern: [-5.15, 3.86] as const, away: [-3.0, 1.2] as const };
 
 /** The scroll shelf's middle, high on its cabinet (world). */
-function shelfWorld(): THREE.Vector3 {
+function shelfWorld(): Vec3 {
   return study.group!.localToWorld(shelf.at.clone().setY(0.75));
 }
 
@@ -199,7 +201,7 @@ async function shelfFirstVisit(lab: Lab, lines: string[], problems: string[]): P
   moments.push(lab.picture('insights-corner', ['back'], ['the study corner: the board, the sketch, the '
     + 'lectern, the candle stand'],
     { at: corner, distance: 3.4 }));
-  const lectern = study.group!.localToWorld(new THREE.Vector3(CORNER.lectern[0], 1.0, CORNER.lectern[1]));
+  const lectern = study.group!.localToWorld(new Vec3(CORNER.lectern[0], 1.0, CORNER.lectern[1]));
   moments.push(lab.picture('insights-lectern-close', ['back', 'above'], ['the lectern with the bestiary, close'],
     { at: lectern, distance: 1.4 }));
   await stand(lab, shelfObject.stand[0], shelfObject.stand[1], -Math.PI / 2);
@@ -233,7 +235,7 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
     lab.player.walkTo = null;
     moments.push(await lab.screen('insights-book', ['the first book lit where it is, its marker over it, the '
       + 'tracker at the top']));
-    const book = study.closed.find((b) => b.visible)?.getWorldPosition(new THREE.Vector3());
+    const book = study.closed.find((b) => b.visible)?.getWorldPosition(new Vec3());
     if (book) {
       await lab.step(20);
       moments.push(lab.picture('insights-book-close', ['front', 'left'], ['the lit book, close'],
@@ -280,7 +282,7 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
 }
 
 /** Where he stands against where he's going, and the study's beat, for a line saying why he never got there. */
-function whereHe(to: THREE.Vector3): string {
+function whereHe(to: Vec3): string {
   const at = G.player.pos;
   return `he stands at ${at.x.toFixed(2)}, ${at.z.toFixed(2)} for ${to.x.toFixed(2)}, ${to.z.toFixed(2)}, `
     + `${studying()?.phase ?? 'not studying'}, walking ${G.player.walkTo ? 'on' : 'nowhere'} by `
@@ -306,7 +308,7 @@ function standMap(): string {
 function spotsSaid(): string {
   const all = heroSpots();
   const p = G.player;
-  const world = all.map((sp) => study.group!.localToWorld(new THREE.Vector3(sp.stand.x, 0, sp.stand.y)));
+  const world = all.map((sp) => study.group!.localToWorld(new Vec3(sp.stand.x, 0, sp.stand.y)));
   const standing = world.filter((w) => stands(w.x, w.z, HERO_RADIUS)).length;
   const reached = world.filter((w) => reaches(p.pos.x, p.pos.z, w.x, w.z, HERO_RADIUS)).length;
   return `${all.length} spots, ${standing} a body stands at, ${reached} he has a way to from `
@@ -322,7 +324,7 @@ async function putStrip(lab: Lab, watch: BookWatch): Promise<Pictured[]> {
   await lab.until(putting, 60 * 60, 'never put the book back');
   const strip: Pictured[] = [];
   for (let k = 0; k < 4 && studying()?.phase === 'put'; k++) {
-    const at = G.player.model.joints!.chest.getWorldPosition(new THREE.Vector3());
+    const at = G.player.model.joints!.chest.getWorldPosition(new Vec3());
     strip.push(lab.picture(`insights-put-${k + 1}`, ['left', 'right'],
       [`putting the book back, ${(k * 0.4).toFixed(1)} s in`], { at, distance: 2.8 }));
     await lab.step(24, () => { watch.sample(studying()); return {}; });
@@ -335,9 +337,9 @@ async function putStrip(lab: Lab, watch: BookWatch): Promise<Pictured[]> {
 function closedSaid(k: number, lines: string[], problems: string[]): void {
   const book = study.closed[k];
   book.updateWorldMatrix(true, true);
-  const box = new THREE.Box3().setFromObject(book), size = box.getSize(new THREE.Vector3());
-  const middle = box.getCenter(new THREE.Vector3()), j = G.player.model.joints!;
-  const hand = Math.min(...[j.handL, j.handR].map((h) => h.getWorldPosition(new THREE.Vector3()).distanceTo(middle)));
+  const box = boundsOf(book), size = box.getSize(new Vec3());
+  const middle = box.getCenter(new Vec3()), j = G.player.model.joints!;
+  const hand = Math.min(...[j.handL, j.handR].map((h) => h.getWorldPosition(new Vec3()).distanceTo(middle)));
   lines.push(`the closed book as he takes it: ${book.visible ? 'shown' : 'hidden'}, ${(size.y * 100).toFixed(1)} cm `
     + `tall, ${(hand * 100).toFixed(0)} cm from his nearer hand`);
   if (!book.visible || size.y < 0.1) problems.push('no closed book shows in his hands as he takes it');
@@ -378,14 +380,14 @@ async function poseAlone(lab: Lab): Promise<Report> {
   // (each framed on the book, from his sides and behind: he faces the case, and a camera before him stands in it)
   const k = G.player.slot % 4;
   await lab.step(Math.round(0.8 * 60));
-  const taking = study.closed[k].getWorldPosition(new THREE.Vector3());
+  const taking = study.closed[k].getWorldPosition(new Vec3());
   closedSaid(k, lines, problems);
   moments.push(lab.picture('insights-take', ['left', 'right'],
     ['drawing the book off its shelf at his eyes\' height'], { at: taking, distance: 1.4 }));
   await lab.until(() => studying()?.phase === 'read', 600, 'never came to read');
   await lab.step(60);
   judgeHold(studying()!, lines, problems);
-  const reading = study.open[k].getWorldPosition(new THREE.Vector3());
+  const reading = study.open[k].getWorldPosition(new Vec3());
   moments.push(lab.picture('insights-pose', ['left', 'right'],
     ['reading it beside its shelf'], { at: reading, distance: 1.2 }));
   moments.push(await lab.screen('insights-pose-screen', ['reading, as the player sees it']));

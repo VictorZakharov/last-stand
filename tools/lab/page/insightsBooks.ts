@@ -3,7 +3,7 @@
 // and read (the shelf's own book hidden while it's out and back after, the same book in his hands, the open book held
 // as a reader holds it, the camera smooth through the take, his wrists each on its own side of him as he takes a book
 // and lays it down), and Hollis keeping off a spot a hero is at, and his own wrists as he lays a book on his table.
-import * as THREE from 'three';
+import { LitMaterial, Mat4, Maths, Vec2, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { study } from '../../../src/world/studyBooks';
@@ -26,7 +26,7 @@ const SMOOTH = { move: 0.012, turn: 1.0 };
  *  over the other, they swap sides, which is caught whatever the reach (the put-down Kenneth saw went 30 cm over) */
 const MIDLINE = 0.1;
 
-const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const _a = new Vec3(), _b = new Vec3();
 
 /** The books a few studies draw: how many spots of the shelves' they reach, and how many of their books lie at a hand's
  *  height (every one of them, by how they're found). */
@@ -89,8 +89,8 @@ export function partnersApart(lines: string[], problems: string[]): void {
 
 /** What's read frame by frame through a study: the camera's moves, the wrists against his middle, the shelf's book. */
 export class BookWatch {
-  private lastAt: THREE.Vector3 | null = null;
-  private lastMove: THREE.Vector3 | null = null;
+  private lastAt: Vec3 | null = null;
+  private lastMove: Vec3 | null = null;
   private lastYaw: number | null = null;
   private lastTurn: number | null = null;
   jerk = 0;
@@ -107,9 +107,9 @@ export class BookWatch {
     if (!s || s.phase === 'walk') { this.lastAt = this.lastMove = null; this.lastYaw = this.lastTurn = null; return; }
     // (the camera: its move from the last frame, and how that move changed, through the take)
     if (s.phase === 'take') {
-      const at = G.camera.getWorldPosition(new THREE.Vector3());
-      const dir = G.camera.getWorldDirection(new THREE.Vector3());
-      const yaw = THREE.MathUtils.radToDeg(Math.atan2(dir.x, dir.z));
+      const at = G.camera.getWorldPosition(new Vec3());
+      const dir = G.camera.getWorldDirection(new Vec3());
+      const yaw = Maths.radToDeg(Math.atan2(dir.x, dir.z));
       if (this.lastAt) {
         const move = at.clone().sub(this.lastAt);
         if (this.lastMove) this.jerk = Math.max(this.jerk, move.distanceTo(this.lastMove));
@@ -142,9 +142,9 @@ export class BookWatch {
 /** Whether `src`'s own book shows on its shelf (its instance's matrix not shrunk away). */
 export function instanceShown(src: Source): boolean {
   const slot = heroSlots()[src.id], { mesh } = study.shelves[slot.shelf];
-  const m = new THREE.Matrix4();
+  const m = new Mat4();
   mesh.getMatrixAt(slot.index, m);
-  return new THREE.Vector3().setFromMatrixScale(m).x > 1e-6;
+  return new Vec3().setFromMatrixScale(m).x > 1e-6;
 }
 
 /** The watch's verdicts, said and checked. */
@@ -173,7 +173,7 @@ export function judgeHold(s: Study, lines: string[], problems: string[]): void {
   const k = G.player.slot % 4, open = study.open[k];
   if (s.src.kind === 'shelf') {
     const slot = heroSlots()[s.src.id], shelving = study.shelves[slot.shelf];
-    const mat = study.closedGlow[k], shelfMap = (shelving.mesh.material as THREE.MeshStandardMaterial).map;
+    const mat = study.closedGlow[k], shelfMap = (shelving.mesh.material as LitMaterial).map;
     const same = mat.map === shelfMap && mat.color.equals(shelving.colours[slot.index]);
     const whose = same ? 'the shelf\'s own (its spine and colour)' : 'another than the shelf\'s';
     lines.push(`the book in his hands: ${whose}`);
@@ -181,14 +181,14 @@ export function judgeHold(s: Study, lines: string[], problems: string[]): void {
   }
   if (!open.visible) { problems.push('no open book shows as he reads'); return; }
   open.updateMatrixWorld(true);
-  const normal = new THREE.Vector3(0, 1, 0).transformDirection(open.matrixWorld);
-  const tilt = 90 - THREE.MathUtils.radToDeg(Math.asin(Math.min(1, normal.y)));
+  const normal = new Vec3(0, 1, 0).transformDirection(open.matrixWorld);
+  const tilt = 90 - Maths.radToDeg(Math.asin(Math.min(1, normal.y)));
   const j = G.player.model.joints!, hands = G.player.model.hands;
-  const wrists = [j.handL, j.handR].map((h) => open.worldToLocal(h.getWorldPosition(new THREE.Vector3())).y);
+  const wrists = [j.handL, j.handR].map((h) => open.worldToLocal(h.getWorldPosition(new Vec3())).y);
   let tipsOver = -Infinity;
   for (const hand of hands ? [hands.L, hands.R] : []) {
     for (const digit of hand.f) {
-      const tip = digit.j[digit.j.length - 1].localToWorld(new THREE.Vector3(0, -digit.len[digit.len.length - 1], 0));
+      const tip = digit.j[digit.j.length - 1].localToWorld(new Vec3(0, -digit.len[digit.len.length - 1], 0));
       tipsOver = Math.max(tipsOver, open.worldToLocal(tip).y);
     }
   }
@@ -226,7 +226,7 @@ export async function hollisKeepsOff(lab: Lab, lines: string[], problems: string
   } finally {
     claimed.forEach((_, i) => shelfClaims.heroes.delete(100 + i));
   }
-  const at = new THREE.Vector2(rounds.body.x, rounds.body.z);
+  const at = new Vec2(rounds.body.x, rounds.body.z);
   const off = Math.min(...claimed.map((sp) => at.distanceTo(sp.stand)));
   lines.push(`Hollis, heroes at ${claimed.length} of his ${his.length} spots, took his book ${off.toFixed(2)} m from `
     + 'the '
@@ -258,12 +258,12 @@ export async function hollisLaysDown(lab: Lab, lines: string[], problems: string
   const watch = () => {
     if (!/stack/.test(rounds.doing)) return;
     frames++;
-    const [l, r] = hands.map((h) => s.root.worldToLocal(h.getWorldPosition(new THREE.Vector3())).x);
+    const [l, r] = hands.map((h) => s.root.worldToLocal(h.getWorldPosition(new Vec3())).x);
     crossed = Math.max(crossed, -l, r, r - l);
   };
   try {
     await lab.until(() => { watch(); return laying(); }, HOLLIS_WAIT.laid, 'Hollis never laid a book down');
-    const at = s.root.getWorldPosition(new THREE.Vector3()).setY(1.2);
+    const at = s.root.getWorldPosition(new Vec3()).setY(1.2);
     for (let k = 0; k < STRIP.count && laying(); k++) {
       strip.push(lab.picture(`insights-hollis-lays-${k + 1}`, ['left', 'right'],
         [`Hollis laying a book on his stack, ${(k * STRIP.every / 60).toFixed(1)} s in`], { at, distance: 3.2 }));

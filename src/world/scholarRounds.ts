@@ -386,7 +386,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   // --- the books he can take: standing on a shelf at a hand's height, with room before their case ---
   const slots: Slot[] = [], everySlot: Slot[] = [];
   /** the ladder's foot (the room's frame, on the floor) */
-  const foot = new THREE.Vector2(room.ladder.x, room.ladder.z);
+  const foot = new Vec2(room.ladder.x, room.ladder.z);
   // (the shelves' books as a hero's studies read them too: world/shelfSlots.ts)
   for (const slot of shelfSlots(room.shelves, SHELF.low, SHELF.high, SHELF.stand)) {
     everySlot.push(slot);

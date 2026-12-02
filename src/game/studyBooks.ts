@@ -5,7 +5,7 @@
 // beat is a place and turn for the book and an aim for each hand (entities/models/readPose.ts): his right hand to its
 // spine and the book drawn out of its gap (from a table, both hands to its ends), brought to his chest on its boards,
 // opened into the reading hold, and the same back. From Kenneth's play: "take each book like Hollis".
-import * as THREE from 'three';
+import { Color, LitMaterial, Mat4, Node, Quat, Texture, Vec2, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { HERO_RADIUS } from '../data/balance';
 import { HOUSES } from '../data/houses';
@@ -30,15 +30,15 @@ const SPOT = { wide: 0.7, facing: 0.9 };
 /** how likely a study's next book is a table's (the rest the shelves') */
 const TABLE_SHARE = 0.2;
 /** a table's book as it lies there: its size (thick, tall, deep: as a shelf's), its colours by table */
-const TABLE_BOOK = { size: new THREE.Vector3(0.05, 0.24, 0.17), colours: [0x7a1e16, 0x2a4a2a, 0x24304e, 0x6a4418, 0x4a1c3a, 0x8a6a2a] };
+const TABLE_BOOK = { size: new Vec3(0.05, 0.24, 0.17), colours: [0x7a1e16, 0x2a4a2a, 0x24304e, 0x6a4418, 0x4a1c3a, 0x8a6a2a] };
 
 /** a stretch of a case's front a hero stands at, and its books (indices into `heroSlots`) */
-interface HeroSpot { stand: THREE.Vector2; out: THREE.Vector3; slots: number[] }
+interface HeroSpot { stand: Vec2; out: Vec3; slots: number[] }
 let slots: ShelfSlot[] | null = null, spots: HeroSpot[] = [];
 
 /** whether a hero can stand at `p` (the room's frame) to take a book: inside the walls and clear of what stands there
  *  by his body's room, so nothing pushes him off it as he takes and reads it (the camera shook where it did) */
-function standFree(p: THREE.Vector2): boolean {
+function standFree(p: Vec2): boolean {
   const [hx, hz] = HOUSES.library.half, room = G.arena.rooms.library;
   if (Math.abs(p.x) > hx - HERO_RADIUS - 0.1 || Math.abs(p.y) > hz - HERO_RADIUS - 0.1) return false;
   return room.obstacles.every((o) => o.r <= 0 || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + HERO_RADIUS + 0.03);
@@ -72,7 +72,7 @@ export const reachableSpots = (i: number): boolean => (heroSlots(), reachable(i)
 export const heroSpots = (): readonly HeroSpot[] => (heroSlots(), spots);
 
 /** Whether a place (the room's frame) is where Brother Hollis is or last went for a book. */
-function nearHollis(at: THREE.Vector2): boolean {
+function nearHollis(at: Vec2): boolean {
   const body = G.arena.rooms.library.rounds?.()?.body;
   if (body && Math.hypot(body.x - at.x, body.z - at.y) < CLAIM_NEAR) return true;
   return !!shelfClaims.hollis && shelfClaims.hollis.distanceTo(at) < CLAIM_NEAR;
@@ -105,8 +105,8 @@ function leastRead(ids: number[]): number[] {
 /** Whether a hero has a way to spot `i` from the middle of the room (asked once: the room never changes). */
 function reachable(i: number): boolean {
   if (reached[i] === undefined) {
-    const at = study.group!.localToWorld(new THREE.Vector3(spots[i].stand.x, 0, spots[i].stand.y));
-    const middle = study.group!.localToWorld(new THREE.Vector3());
+    const at = study.group!.localToWorld(new Vec3(spots[i].stand.x, 0, spots[i].stand.y));
+    const middle = study.group!.localToWorld(new Vec3());
     reached[i] = reaches(middle.x, middle.z, at.x, at.z, HERO_RADIUS);
   }
   return reached[i];
@@ -117,7 +117,7 @@ const reached: boolean[] = [];
  *  clear of Brother Hollis and of every partner at the shelves. `usedSpots` is what this study has taken (spot keys). */
 export function pickSource(p: Player, usedSpots: Set<string>): Source | null {
   const { spots: mine, tables } = spotsFor(p);
-  const clear = (at: THREE.Vector2) => (sourcePlant.besideHollis || !nearHollis(at)) && !heroNear(at, p.slot);
+  const clear = (at: Vec2) => (sourcePlant.besideHollis || !nearHollis(at)) && !heroNear(at, p.slot);
   const freeTables = tables.filter((i) => !usedSpots.has(`t${i}`) && clear(standOf({ kind: 'table', id: i })));
   const open = mine.filter((i) => spots[i].slots.some((k) => clear(slots![k].stand)) && reachable(i));
   const fresh = open.filter((i) => !usedSpots.has(`s${i}`));
@@ -138,29 +138,29 @@ export function pickSource(p: Player, usedSpots: Set<string>): Source | null {
 }
 
 /** where a source's reader stands (the room's frame) */
-export function standOf(src: Source): THREE.Vector2 {
+export function standOf(src: Source): Vec2 {
   if (src.kind === 'shelf') return heroSlots()[src.id].stand;
   const s = study.spots[src.id];
-  return new THREE.Vector2(s.stand[0], s.stand[1]);
+  return new Vec2(s.stand[0], s.stand[1]);
 }
 
 /** A source's book as it lies or stands at its place (world): its middle, its turn (the closed model's frame: its
  *  thickness x, height y, depth z, its spine +z), its size, its colour, its spine's map and its pages' variant. */
-export interface BookAt { at: THREE.Vector3; turn: THREE.Quaternion; size: THREE.Vector3; colour: THREE.Color; map: THREE.Texture | null; page: number }
-const _gq = new THREE.Quaternion();
+export interface BookAt { at: Vec3; turn: Quat; size: Vec3; colour: Color; map: Texture | null; page: number }
+const _gq = new Quat();
 
 /** `src`'s book at its place (world), for a reader facing `facing` (a table's lies with its spine to him) */
 export function bookAt(src: Source, facing: number, out: BookAt): BookAt {
   const g = study.group!;
   g.getWorldQuaternion(_gq);
-  const first = (study.shelves[0]?.mesh.material as THREE.MeshStandardMaterial | undefined)?.map ?? null;
+  const first = (study.shelves[0]?.mesh.material as LitMaterial | undefined)?.map ?? null;
   if (src.kind === 'shelf') {
     const slot = heroSlots()[src.id], shelving = study.shelves[slot.shelf];
     out.at.copy(slot.at).applyMatrix4(g.matrixWorld);
     out.turn.copy(_gq).multiply(slot.turn);
     out.size.copy(slot.size);
     out.colour.copy(shelving.colours[slot.index]);
-    out.map = (shelving.mesh.material as THREE.MeshStandardMaterial).map ?? first;
+    out.map = (shelving.mesh.material as LitMaterial).map ?? first;
     out.page = shelving.offset + slot.index;
     return out;
   }
@@ -169,9 +169,9 @@ export function bookAt(src: Source, facing: number, out: BookAt): BookAt {
   out.at.set(s.x, s.top + TABLE_BOOK.size.x / 2, s.z).applyMatrix4(g.matrixWorld);
   // (lying on its boards, its height across his way, its spine toward him)
   const away = facing + (sourcePlant.crossed ? 0 : Math.PI);
-  const toHim = new THREE.Vector3(Math.sin(away), 0, Math.cos(away));
-  const bx = new THREE.Vector3(0, 1, 0), bz = toHim, by = new THREE.Vector3().crossVectors(bz, bx);
-  out.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz));
+  const toHim = new Vec3(Math.sin(away), 0, Math.cos(away));
+  const bx = new Vec3(0, 1, 0), bz = toHim, by = new Vec3().crossVectors(bz, bx);
+  out.turn.setFromRotationMatrix(new Mat4().makeBasis(bx, by, bz));
   out.colour.setHex(TABLE_BOOK.colours[src.id % TABLE_BOOK.colours.length]);
   out.map = first;
   out.page = 900 + src.id;
@@ -187,9 +187,9 @@ export function beatsOf(src: Source): { take: number; put: number } {
   return { take: B.reach + B.pull * shelf + B.cradle + B.open, put: B.close + B.back + B.push * shelf + B.release };
 }
 
-const _b0 = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), size: new THREE.Vector3(), colour: new THREE.Color(), map: null as THREE.Texture | null, page: 0 };
-const _pulled = new THREE.Vector3(), _hold = new THREE.Vector3(), _read = new THREE.Quaternion(), _shut = new THREE.Quaternion();
-const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
+const _b0 = { at: new Vec3(), turn: new Quat(), size: new Vec3(), colour: new Color(), map: null as Texture | null, page: 0 };
+const _pulled = new Vec3(), _hold = new Vec3(), _read = new Quat(), _shut = new Quat();
+const _bx = new Vec3(), _by = new Vec3(), _bz = new Vec3(), _m = new Mat4(), _q = new Quat();
 const goals = { gripL: newGoal(), gripR: newGoal(), shutL: newGoal(), shutR: newGoal(), openL: newGoal(), openR: newGoal() };
 const shown = { L: newGoal(), R: newGoal() };
 /** what each hero's book was last set to (by its book's slot: closed, open), so a book is coloured once a take */
@@ -199,7 +199,7 @@ const leftHand: boolean[] = Array.from({ length: STUDY_HEROES }, () => false);
 
 /** each hand on the book at `at` turned `turn` of size `size` as it's taken: a shelf's by his right hand on its spine
  *  (his left let be), a table's by both at its ends */
-function gripAims(src: Source, at: THREE.Vector3, turn: THREE.Quaternion, size: THREE.Vector3, reachL: number, reachR: number,
+function gripAims(src: Source, at: Vec3, turn: Quat, size: Vec3, reachL: number, reachR: number,
   left = false): void {
   _bx.set(1, 0, 0).applyQuaternion(turn); _by.set(0, 1, 0).applyQuaternion(turn); _bz.set(0, 0, 1).applyQuaternion(turn);
   const L = goals.gripL, R = goals.gripR;
@@ -226,7 +226,7 @@ function gripAims(src: Source, at: THREE.Vector3, turn: THREE.Quaternion, size: 
 }
 
 /** each hand on the shut book at `at` turned `turn` before his chest: on its spine and its fore-edge, palms in */
-function shutAims(at: THREE.Vector3, turn: THREE.Quaternion, size: THREE.Vector3): void {
+function shutAims(at: Vec3, turn: Quat, size: Vec3): void {
   _by.set(0, 1, 0).applyQuaternion(turn); _bz.set(0, 0, 1).applyQuaternion(turn);
   for (const [g, side] of [[goals.shutL, 1], [goals.shutR, -1]] as const) {
     g.wrist.copy(at).addScaledVector(_bz, side * (size.z / 2 + 0.03)).addScaledVector(_by, -size.y * 0.18);
@@ -261,7 +261,7 @@ export function holdBook(p: Player, src: Source, beat: BookBeat, t: number, r: R
   open.scale.x = open.userData.wide ?? open.scale.x;
   // (out of its gap: a shelf's, drawn out its depth and a little more along its spine's way)
   _bz.set(0, 0, 1).applyQuaternion(book.turn);
-  _pulled.copy(book.at).addScaledVector(_bz, shelf ? book.size.z + 0.04 : 0).addScaledVector(new THREE.Vector3(0, 1, 0), shelf ? 0 : 0.03);
+  _pulled.copy(book.at).addScaledVector(_bz, shelf ? book.size.z + 0.04 : 0).addScaledVector(new Vec3(0, 1, 0), shelf ? 0 : 0.03);
   readHold(p.model.joints!, _hold, _read);
   // (shut before his chest: its front board to him, its spine on his left, upright as the open one is held)
   _bx.set(0, -1, 0).applyQuaternion(_read);
@@ -292,13 +292,13 @@ export function holdBook(p: Player, src: Source, beat: BookBeat, t: number, r: R
     } else if (u < pullEnd) {
       const k2 = smooth((u - reachIn) / B.pull);
       _q.copy(book.turn);
-      const now = new THREE.Vector3().lerpVectors(book.at, _pulled, k2);
+      const now = new Vec3().lerpVectors(book.at, _pulled, k2);
       gripAims(src, now, _q, book.size, 0, 1, leftHand[k]);
       at = now; turn = book.turn;
       shown.L = goals.gripL; shown.R = goals.gripR;
     } else if (u < cradleEnd) {
       const k2 = smooth((u - pullEnd) / B.cradle);
-      const now = new THREE.Vector3().lerpVectors(_pulled, _hold, k2), q = new THREE.Quaternion().slerpQuaternions(book.turn, _shut, k2);
+      const now = new Vec3().lerpVectors(_pulled, _hold, k2), q = new Quat().slerpQuaternions(book.turn, _shut, k2);
       gripAims(src, now, q, book.size, 1, 1, leftHand[k]);
       if (shelf) (leftHand[k] ? goals.gripR : goals.gripL).reach = k2;
       shutAims(now, q, book.size);
@@ -345,7 +345,7 @@ export function letBook(p: Player, src: Source | null): void {
 }
 
 /** `src`'s book lit where it lies or stands for hero `p` to find (his closed book there, its own hidden) */
-export function showLit(p: Player, src: Source): THREE.Vector3 {
+export function showLit(p: Player, src: Source): Vec3 {
   const k = p.slot % STUDY_HEROES, closed = study.closed[k];
   const book = bookAt(src, p.facing, _b0);
   setFor[k] = null;
@@ -361,13 +361,13 @@ export function showLit(p: Player, src: Source): THREE.Vector3 {
 }
 
 /** `o` placed at `at` turned `turn` (world) */
-function holdFrame(o: THREE.Object3D, at: THREE.Vector3, turn: THREE.Quaternion): void {
+function holdFrame(o: Node, at: Vec3, turn: Quat): void {
   o.position.copy(o.parent!.worldToLocal(at.clone()));
   o.quaternion.copy(o.parent!.getWorldQuaternion(_q).invert().multiply(turn));
 }
 
 /** the place to stand for `src` (world), and the book's middle (world) */
-export function standWorld(src: Source): THREE.Vector3 {
+export function standWorld(src: Source): Vec3 {
   const s = standOf(src);
-  return study.group!.localToWorld(new THREE.Vector3(s.x, 0, s.y));
+  return study.group!.localToWorld(new Vec3(s.x, 0, s.y));
 }

@@ -3,7 +3,7 @@
 // right foe's, inside the window, clear of the row and gone as the pointer leaves. From Kenneth's play: the list ran
 // off the window's right ("…and you s", "3 books, ~3", Leave past its edge), and "a hover card" with the foe.
 import { realWait, type Lab, type Pictured } from './lab';
-import * as THREE from 'three';
+import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { HOUSES } from '../../../src/data/houses';
 import { cardPlant, foeCardShown } from '../../../src/ui/screens/study/foeCard';
@@ -155,8 +155,8 @@ export function plateHangs(lines: string[], problems: string[], canary: boolean)
   if (canary) plate.position.z += 0.3;
   plate.updateMatrix();
   plate.updateWorldMatrix(true, false);
-  const at = room.worldToLocal(plate.getWorldPosition(new THREE.Vector3()));
-  const facing = new THREE.Vector3(0, 0, 1).transformDirection(plate.matrixWorld);
+  const at = room.worldToLocal(plate.getWorldPosition(new Vec3()));
+  const facing = new Vec3(0, 0, 1).transformDirection(plate.matrixWorld);
   if (canary) {
     plate.position.z -= 0.3;
     plate.updateMatrix();

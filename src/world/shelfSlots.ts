@@ -3,32 +3,32 @@
 // again as it's put back, and who is at which books now. Brother Hollis's rounds (world/scholarRounds.ts) and a hero's
 // studies (game/study.ts) take their books by it alike, and keep out of each other's way by its claims (from Kenneth:
 // "Hollis must not go to a spot or book a hero is reading at, and the hero is never sent to one Hollis is at").
-import * as THREE from 'three';
+import { Color, InstancedMesh, Mat4, Quat, Vec2, Vec3 } from '../engine/api/index.ts';
 
 /** One spine's books on the shelves: its covers' instanced mesh, every book's pages' mesh and where this spine's begin
  *  in it, and each book's matrix and colour. */
-export interface Shelving { mesh: THREE.InstancedMesh; pages: THREE.InstancedMesh; offset: number; matrices: THREE.Matrix4[]; colours: THREE.Color[] }
+export interface Shelving { mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[] }
 
 /** A book on a shelf: its spine's mesh and instance, where it stands, how it's turned, its size, the way its spine faces
  *  (out of the case) and where one stands to take it (the room's frame). */
-export interface ShelfSlot { shelf: number; index: number; at: THREE.Vector3; turn: THREE.Quaternion; size: THREE.Vector3; out: THREE.Vector3; stand: THREE.Vector2 }
+export interface ShelfSlot { shelf: number; index: number; at: Vec3; turn: Quat; size: Vec3; out: Vec3; stand: Vec2 }
 
 /** Every book standing upright on `shelves` between heights `low` and `high` (m), each with where one stands `off` m
  *  past its spine to take it, in the shelves' own order (Hollis's rounds draw from them by index). */
 export function shelfSlots(shelves: readonly Shelving[], low: number, high: number, off: number): ShelfSlot[] {
   const slots: ShelfSlot[] = [];
   shelves.forEach(({ matrices }, shelf) => matrices.forEach((m, index) => {
-    const at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
+    const at = new Vec3(), turn = new Quat(), size = new Vec3();
     m.decompose(at, turn, size);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn), out = new THREE.Vector3(0, 0, 1).applyQuaternion(turn).setY(0).normalize();
+    const up = new Vec3(0, 1, 0).applyQuaternion(turn), out = new Vec3(0, 0, 1).applyQuaternion(turn).setY(0).normalize();
     if (up.y < 0.95 || at.y < low || at.y > high) return;
-    const stand = new THREE.Vector2(at.x + out.x * (off + size.z / 2), at.z + out.z * (off + size.z / 2));
+    const stand = new Vec2(at.x + out.x * (off + size.z / 2), at.z + out.z * (off + size.z / 2));
     slots.push({ shelf, index, at, turn, size, out, stand });
   }));
   return slots;
 }
 
-const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+const HIDDEN = new Mat4().makeScale(0, 0, 0);
 
 /** `slot`'s book shown on its shelf, or hidden (out of it: in someone's hands, or lying elsewhere). */
 export function showSlot(shelves: readonly Shelving[], slot: ShelfSlot, on: boolean): void {
@@ -41,8 +41,8 @@ export function showSlot(shelves: readonly Shelving[], slot: ShelfSlot, on: bool
 /** Who's at the shelves now (the room's frame): the place Brother Hollis last went to for a book (none: at his table),
  *  and each hero studying there, by his slot, where he takes his book or reads it. */
 export const shelfClaims = {
-  hollis: null as THREE.Vector2 | null,
-  heroes: new Map<number, THREE.Vector2>(),
+  hollis: null as Vec2 | null,
+  heroes: new Map<number, Vec2>(),
 };
 
 /** how near a place another is at counts as taken (m): two bodies' breadth and an arm between */
@@ -52,7 +52,7 @@ export const CLAIM_NEAR = 1.2;
 export const claimPlant = { hollisHeedless: false };
 
 /** Whether a place (the room's frame) is near where a hero is at the shelves, but `except` (a hero's own slot). */
-export function heroNear(at: THREE.Vector2, except = -1): boolean {
+export function heroNear(at: Vec2, except = -1): boolean {
   for (const [slot, claim] of shelfClaims.heroes) if (slot !== except && claim.distanceTo(at) < CLAIM_NEAR) return true;
   return false;
 }

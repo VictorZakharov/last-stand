@@ -7,7 +7,7 @@
 // click or touch asks whether he leaves his studies (`studyPrompt`: F or a click leaves, keeping nothing; with no more
 // input for a moment it goes and he reads on). Each hero's own: in co-op a hero's books are the tables his slot has
 // (`spotsFor`), never a partner's, and his reading is told to the other games in his state (`readingOf`, net).
-import * as THREE from 'three';
+import { Color, Quat, Texture, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { on, emit } from '../events';
 import { input, wasPressed } from '../core/input';
@@ -80,7 +80,7 @@ export const reading = (): boolean => !!now && now.phase !== 'walk';
 /** Whether a study can begin: the library built, he's in it, and nothing else under way. */
 export const canBeginStudy = (): boolean => !!study.group && study.spots.length > 0 && G.arena.room === 'library' && !now;
 
-const newReading = (): Reading => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), reach: 0, read: 0, t: 0 });
+const newReading = (): Reading => ({ at: new Vec3(), turn: new Quat(), reach: 0, read: 0, t: 0 });
 
 /** A study of `foe` begun by the local hero: its first book lit. */
 export function beginStudy(foe: EnemyId): boolean {
@@ -148,7 +148,7 @@ function anyInput(): boolean {
   return Math.hypot(input.stick.x, input.stick.y) > 0.3 || input.touch.size > 0;
 }
 
-const _book = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), size: new THREE.Vector3(), colour: new THREE.Color(), map: null as THREE.Texture | null, page: 0 };
+const _book = { at: new Vec3(), turn: new Quat(), size: new Vec3(), colour: new Color(), map: null as Texture | null, page: 0 };
 
 /** The study's frame for the local hero (`dt` his pose's): his walk's end, his reading's beats, the prompt, the books. */
 function step(p: Player, dt: number): void {
