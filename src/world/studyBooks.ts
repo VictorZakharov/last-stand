@@ -18,14 +18,16 @@ const TABLE = { wide: 0.56, high: 0.8 };
  *  so nothing pushes him off it (at 0.72 his body's circle lay 6 cm into the table's, and the camera shook) */
 const STAND_OFF = TABLE.wide / 2 + 0.05 + HERO_RADIUS + 0.04;
 
-/** the reading tables (the room's frame: its middle at 0, the door at +z), each turned to the room so its reader stands
- *  on the open floor: by the back cases either side of the Codex, by the hearth, in the front's west corner and by
- *  the west cases, and the east's front corner. Kept off Brother Hollis's ways to the cases and the door's line. */
+/** the reading tables (the room's frame: its middle at 0, the door at +z), each by the room's sides, turned to it so its
+ *  reader stands on the open floor: by the back cases either side of the Codex, by the front wall west of the door, in the
+ *  front's west corner and by the west cases, and the east's front corner. Kept off Brother Hollis's ways to the cases
+ *  and the door's line, and the room's middle clear: one stood out between the rugs and the globe (from Kenneth's
+ *  play: "have it be on the sides, not middle of room"; `lab insights` holds each by a wall) */
 const TABLES: readonly [number, number, number][] = [
   // [x, z, which way the reader stands from it (rad: 0 toward +z)]
   [-4.0, -2.95, 0.7],
   [2.45, -3.2, -0.25],
-  [1.15, -0.55, -Math.PI / 2 + 0.25],
+  [-1.4, 3.62, Math.PI],
   [-2.65, 3.45, Math.PI],
   [-4.55, 1.95, Math.PI / 2 - 0.3],
   [4.55, 3.4, Math.PI + 0.6],

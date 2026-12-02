@@ -77,6 +77,12 @@ Hollis". `game/studyBooks.ts`:
   nearest open cell he steps to in a straight line, nothing between (`wayFrom`). 10 of the 11 spots are reachable; the
   one between the back wall's table and its case isn't. Two tables were moved for it (the one by the west cases now
   stands clear of the scroll shelf's way out, the one before the east cases out on the floor).
+- **The tables stand by the room's sides** (from Kenneth's play of the preview: "have it be on the sides, not middle
+  of room"): one stood between the rugs and the globe; it's by the front wall west of the door now, each table 0.6
+  to 1.25 m off its nearest wall, the room's middle clear. Under the front's east window it walled off the floor
+  between the reading desk and the corner table, two east shelf spots lost their way and the hero stood stuck there:
+  a table's reading place is asked for a way to it as a spot's is (`tableReachable`), and `lab insights` holds each
+  table by a wall with a way to it (`insightsTables.ts`, its canary one back in the middle), pictured from above.
 
 ## The study corner and the first visit
 
@@ -138,7 +144,7 @@ and claims his place at the shelves. Nothing of the Insights goes over the link.
 ## Measures
 
 `npm run lab -- insights` (`tools/lab/page/insights.ts`, `insightsBooks.ts`, `insightsList.ts`): the bonus on real
-foes, the countdown, the cap; the books a few studies draw (how many spots, none by Hollis, no partner sharing),
+foes, the countdown, the cap; the tables by the walls, the room from above; the books a few studies draw (how many spots, none by Hollis, no partner sharing),
 Hollis going only to a spot no hero is at and laying a book on his stack with his wrists on their sides (and a strip of
 him doing it); a study by real input to its end, each book walked to, the very book in his hands, the hold's tilt and
 wrists, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,

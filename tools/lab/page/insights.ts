@@ -23,6 +23,7 @@ import { reaches, stands } from '../../../src/world/walkPath';
 import { claimPlant } from '../../../src/world/shelfSlots';
 import { lecternStands } from './insightsCorner';
 import { menuTabs } from './insightsMenu';
+import { roomPlan, tablesBySides } from './insightsTables';
 import { cardShows, listFits, plateHangs } from './insightsList';
 import { HERO_RADIUS } from '../../../src/data/balance';
 import { readPlant } from '../../../src/entities/models/readPose';
@@ -439,6 +440,8 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     INSIGHT_DEFS[FOE]!.read = READ_HERE;
     await intoLibrary(lab, problems);
     spread(lines, problems);
+    tablesBySides(lines, problems, options.canary);
+    moments.push(roomPlan(lab));
     apartFromHollis(lines, problems);
     partnersApart(lines, problems);
     await hollisKeepsOff(lab, lines, problems);

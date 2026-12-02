@@ -113,12 +113,25 @@ function reachable(i: number): boolean {
 }
 const reached: boolean[] = [];
 
+/** Whether a hero has a way to table `i`'s reading place from the middle of the room (asked once): a table moved
+ *  against a wall can close the floor round it, as one under the front's east window did. */
+export function tableReachable(i: number): boolean {
+  if (tableReached[i] === undefined) {
+    const at = standWorld({ kind: 'table', id: i });
+    const middle = study.group!.localToWorld(new Vec3());
+    tableReached[i] = reaches(middle.x, middle.z, at.x, at.z, HERO_RADIUS);
+  }
+  return tableReached[i];
+}
+const tableReached: boolean[] = [];
+
 /** The next book for hero `p`: a table's now and then, else a shelf's at a spot of his he hasn't read at this study,
  *  clear of Brother Hollis and of every partner at the shelves. `usedSpots` is what this study has taken (spot keys). */
 export function pickSource(p: Player, usedSpots: Set<string>): Source | null {
   const { spots: mine, tables } = spotsFor(p);
   const clear = (at: Vec2) => (sourcePlant.besideHollis || !nearHollis(at)) && !heroNear(at, p.slot);
-  const freeTables = tables.filter((i) => !usedSpots.has(`t${i}`) && clear(standOf({ kind: 'table', id: i })));
+  const freeTables = tables.filter((i) => !usedSpots.has(`t${i}`) && clear(standOf({ kind: 'table', id: i }))
+    && tableReachable(i));
   const open = mine.filter((i) => spots[i].slots.some((k) => clear(slots![k].stand)) && reachable(i));
   const fresh = open.filter((i) => !usedSpots.has(`s${i}`));
   if (freeTables.length && (!open.length || Math.random() < TABLE_SHARE)) {
