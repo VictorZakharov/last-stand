@@ -235,8 +235,9 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.rect(0.04, -0.24, 0.2, 0.16);
   },
   signetRing: (cx) => {
-    oval(cx, 0, 0.12, 0.28, 0.28);
-    cx.rect(-0.14, -0.3, 0.28, 0.16);
+    oval(cx, 0, 0.02, 0.24, 0.26);
+    oval(cx, 0, -0.27, 0.15, 0.06);
+    oval(cx, 0, 0.32, 0.36, 0.1);
   },
   snuffBox: (cx) => {
     cx.rect(-0.3, 0.05, 0.6, 0.25);
@@ -268,7 +269,6 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
 const STONES: Partial<Record<DecorId, readonly [number, number, number]>> = {
   amulet: [0, 0.08, 0.06], brooch: [0, 0, 0.08], crown: [0, -0.02, 0.06], dagger: [0, 0.4, 0.06], goblet: [0, -0.18, 0.06], ring: [0, -0.26, 0.1],
   sapphireRing: [0, -0.26, 0.06], pearls: [0, 0.32, 0.07], gemDish: [0, -0.04, 0.05], gemTray: [0, 0.06, 0.04],
-  signetRing: [0, -0.22, 0.05],
 };
 
 /** Curio `id`'s sketch at (x, y), `s` across, in ink with its stone in red. */

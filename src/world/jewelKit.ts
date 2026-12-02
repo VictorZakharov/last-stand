@@ -35,7 +35,7 @@ export function brilliant(r: number, long = 1, sides = 16): Geometry {
 /** A ring of `sides` round a circle of radius `R` in the xy plane (its axis z), its section by `section(at, around)`
  *  (`at` the angle round the ring from its top, `around` round the section from its outside): [out from the ring's
  *  middle, along z] in metres. Wound outward. */
-function hoopOf(R: number, rounds: number, sides: number,
+export function hoopOf(R: number, rounds: number, sides: number,
   section: (at: number, around: number) => [number, number]): Geometry {
   const positions: number[] = [];
   const index: number[] = [];

@@ -45,6 +45,8 @@ const CLOSE_FROM = new Vec3(0, 0.45, 1);
 const CLOSE_OVER = new Vec3(0, 1.8, 0.7);
 /** the sheet's third view: before it and off to its right, as a player walking up to it sees it */
 const CLOSE_QUARTER = new Vec3(0.75, 0.45, 0.75);
+/** and from its side, level: a neck's length and a ring's band read in profile */
+const CLOSE_SIDE = new Vec3(1, 0.15, 0);
 /** the sheet's fourth: as a player standing in the room sees it, from a few paces before it at a man's eye */
 const ROOM_VIEW = { from: new Vec3(0.3, 0.75, 1), distance: 1.8, fov: 50 };
 const CLOSE_FOV = 35;
@@ -509,7 +511,7 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
 }
 
 /** Each piece of the pool alone on a spot of the house of records (a grand one in the table's middle, the rest on the
- *  mantel), close up from before it, from three-quarters and from over it, and from a player's distance: for looking at a model, the checks left out. */
+ *  mantel), close up from before it, from three-quarters, from its side and from over it, and from a player's distance: for looking at a model, the checks left out. */
 export async function piecesSheet(lab: Lab, f: Findings): Promise<void> {
   await goInto(lab, 'records');
   await lab.step(SETTLE);
@@ -527,6 +529,7 @@ export async function piecesSheet(lab: Lab, f: Findings): Promise<void> {
     f.moments.push(shot(lab, `piece-${id}`, [DECOR[id].name], {
       front: { at, from: turned(CLOSE_FROM), distance, fov: CLOSE_FOV },
       'three-quarter': { at, from: turned(CLOSE_QUARTER), distance, fov: CLOSE_FOV },
+      side: { at, from: turned(CLOSE_SIDE), distance, fov: CLOSE_FOV },
       above: { at, from: turned(CLOSE_OVER), distance, fov: CLOSE_FOV },
       'from the room': { at, from: turned(ROOM_VIEW.from), distance: ROOM_VIEW.distance, fov: ROOM_VIEW.fov },
     }));

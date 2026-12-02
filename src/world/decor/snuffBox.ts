@@ -7,8 +7,10 @@ import { fineMats, part, ring, setStone, turned } from '../decorKit';
 import { rope, satinMetals } from '../jewelKit';
 import type { Mats } from '../rooms';
 
-/** the box's radius and height, the lid's thickness, how far it swings open (rad) */
-const BOX = { r: 0.058, high: 0.032, lid: 0.014, open: 1.2 };
+/** the box's radius and height, the lid's thickness, how far it swings open (rad: nearly upright, its chased inside
+ *  facing the room level; at 1.2 it faced down at the hearth under the mantel and mirrored the fire as a glow, and past
+ *  upright its rim lay flush on the drum's) */
+const BOX = { r: 0.058, high: 0.032, lid: 0.014, open: 1.5 };
 const TRAY = 0.014;
 /** the well's depth under the box's rim (m) */
 const WELL = 0.008;
@@ -39,7 +41,8 @@ export function model(g: Node, M: Mats): void {
   hinge.position.set(0, BOX.high, -BOX.r);
   hinge.rotation.x = -BOX.open;
   box.add(hinge);
-  part(hinge, shapes.cylinder(BOX.r, BOX.r, BOX.lid, 36), metals.silver, [0, BOX.lid / 2, BOX.r]);
+  // (the lid's silver brushed, as the tray under a ring is: what fire it still catches spread soft)
+  part(hinge, shapes.cylinder(BOX.r, BOX.r, BOX.lid, 36), metals.brushed, [0, BOX.lid / 2, BOX.r]);
   // (the chasing and its border satin gold, the border a twisted rope: sixteen polished beads round it bloomed in the
   // fire as a ring of lights)
   const satin = metals.gold;

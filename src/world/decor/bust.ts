@@ -23,6 +23,13 @@ const SOCLE_TOP = 0.072;
 const CUT = -0.29;
 /** the neck joint under the head's (m): the neck kit's length, life size */
 const NECK = 0.085;
+/** how far the head sits down into the shoulders from where the head kit's frame puts it (m, life size): at the kit's
+ *  own height the neck showed half the head's height from chin to chest, the head stretched up off the shoulders (from
+ *  play, Kenneth's: "Neck is wayyyy too long bud"); a man's chin to the notch of his collarbones is about a third of it */
+const HEAD_DOWN = 0.05;
+/** where a face lies in the head's frame (m, life size: y up from the chin, z forward from the ear canals): the veins
+ *  fade out there, as a sculptor picks a block whose veins miss the face (one ran across his eye and cheek, a scar) */
+const FACE = { front: [0.02, 0.05], chin: [-0.015, 0.015], brow: [0.15, 0.175] } as const;
 
 /** The head whose geometry is there already (made by the head workers as the game loads): the mage's own first look,
  *  else the look he's played in (every hero's chosen head is made ahead), so the bust sculpts nothing as it's built. */
@@ -81,9 +88,16 @@ function veinAt(x: number, y: number, z: number): number {
   return Math.min(Math.max(line + cloud, 0), 1);
 }
 
+/** How much of a face is at `p` (the head's frame), 0 to 1. */
+function faceAt(p: Vec3): number {
+  const ramp = (a: number, b: number, t: number): number => smooth(Math.min(Math.max((t - a) / (b - a), 0), 1));
+  return ramp(FACE.front[0], FACE.front[1], p.z) * ramp(FACE.chin[0], FACE.chin[1], p.y)
+    * (1 - ramp(FACE.brow[0], FACE.brow[1], p.y));
+}
+
 /** `geo` made a part of the stone: no index, its position and normal alone, and its veins' colours by where each
- *  corner is (`toStone`: the part's frame into the stone's, life size) */
-function stoned(geo: Geometry, toStone: Mat4): Geometry {
+ *  corner is (`toStone`: the part's frame into the stone's, life size), none on a face where `face` (the head's parts) */
+function stoned(geo: Geometry, toStone: Mat4, face = false): Geometry {
   const flat = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const name of Object.keys(flat.attributes)) {
     if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
@@ -93,8 +107,10 @@ function stoned(geo: Geometry, toStone: Mat4): Geometry {
   const colours = new Float32Array(position.count * 3);
   const at = new Vec3();
   for (let i = 0; i < position.count; i++) {
-    at.fromBufferAttribute(position, i).applyMatrix4(toStone);
-    const vein = veinAt(at.x, at.y, at.z);
+    at.fromBufferAttribute(position, i);
+    const clear = face ? 1 - faceAt(at) : 1;
+    at.applyMatrix4(toStone);
+    const vein = veinAt(at.x, at.y, at.z) * clear;
     for (let c = 0; c < 3; c++) colours[i * 3 + c] = GROUND[c] + (VEIN[c] - GROUND[c]) * vein;
   }
   flat.setAttribute('color', new Attribute(colours, 3));
@@ -130,8 +146,10 @@ function carvedHair(cap: Geometry): Geometry {
 
 /** the shoulders' half width, the chest's depth before and behind, the middle of the section (z) */
 const BODY = { wide: 0.225, front: 0.11, back: 0.095, z: -0.02 };
-/** where the shoulders' roll begins and where it closes round the neck (y), and the neck there (half width, depth) */
-const ROLL = { from: -0.15, to: -0.095, neckWide: 0.07, neckDeep: 0.066 };
+/** where the shoulders' roll begins and where it closes round the neck (y), and the neck there (half width, depth): a
+ *  hair inside the neck kit's neck where it passes, the head seated down (`HEAD_DOWN`; level with its wider foot, the
+ *  narrower neck left a dark slit round it at the back) */
+const ROLL = { from: -0.15, to: -0.095, neckWide: 0.06, neckDeep: 0.053 };
 /** the cloak: its band from the left shoulder down across the chest, its folds */
 const CLOAK = { from: [0.16, -0.12], to: [-0.12, CUT], half: 0.07, lift: 0.012, fold: 0.009, folds: 0.04 };
 
@@ -174,7 +192,7 @@ function chestGeometry(): Geometry {
       const deep = cosA >= 0 ? BODY.front : BODY.back;
       let x: number, y: number, z: number, roll = 0;
       // (the upper chest sloping up to the neck before, the collarbones' line: begun level all round it read as a shelf)
-      const from = ROLL.from - 0.04 * Math.max(cosA, 0) ** 2;
+      const from = ROLL.from - 0.025 * Math.max(cosA, 0) ** 2;
       if (v <= 0.55) {
         // (the chest, drawn in a little to the cut as the arms' stumps are)
         const t = v / 0.55;
@@ -246,27 +264,29 @@ export function model(root: Node, M: Mats): void {
   const spec = bustHead();
   const who: FaceId = spec.who;
   const head = new Node();
+  head.position.set(0, -HEAD_DOWN, 0);
   bust.add(head);
+  const inHead = new Mat4().makeTranslation(0, -HEAD_DOWN, 0);
   const headShape = headShapes(who, spec);
-  if (headShape.cap) part(head, stoned(carvedHair(headShape.cap), same), F.veined);
+  if (headShape.cap) part(head, stoned(carvedHair(headShape.cap), inHead), F.veined);
   for (const geo of [headShape.skin, ...headShape.ears, headShape.beard?.volume]) {
-    if (geo) part(head, stoned(geo, same), F.veined);
+    if (geo) part(head, stoned(geo, inHead, true), F.veined);
   }
   for (const side of [1, -1]) {
     const at = toGroup(side * EYE.x, EYE.y, EYE.z);
     const eye = headShape.eye.clone().translate(at.x, at.y, at.z);
-    part(head, stoned(eye, same), F.veined);
+    part(head, stoned(eye, inHead, true), F.veined);
   }
   // (the neck kit's own neck under it, matched to the head's skin at its seam; its kit material swapped for the stone)
   const neckJoint = new Node();
-  neckJoint.position.set(0, -NECK, 0);
+  neckJoint.position.set(0, -NECK - HEAD_DOWN, 0);
   bust.add(neckJoint);
   buildNeck(neckJoint, createKit(), who, NECK);
   for (const neck of [...neckJoint.children]) {
     const mesh = neck as unknown as { geometry: Geometry; isMesh?: boolean };
     if (!mesh.isMesh) continue;
     neck.removeFromParent();
-    part(neckJoint, stoned(mesh.geometry, new Mat4().makeTranslation(0, -NECK, 0)), F.veined);
+    part(neckJoint, stoned(mesh.geometry, new Mat4().makeTranslation(0, -NECK - HEAD_DOWN, 0)), F.veined);
     mesh.geometry.dispose();
   }
 }

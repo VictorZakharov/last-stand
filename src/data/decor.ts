@@ -87,7 +87,7 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     spot: 'mantel-4' },
   ship: { name: 'Miniature Ship', line: 'A ship under full sail, carved of boxwood, in its cradle.', legendaries: 12,
     spot: 'mantel-5', grand: true },
-  signetRing: { name: 'Signet Ring', line: 'A heavy gold signet ring, its seal cut flat, on a brass ring stand.',
+  signetRing: { name: 'Signet Ring', line: 'A heavy gold signet ring, a crest cut in its oval seal, on a velvet cushion.',
     legendaries: 3, spot: 'stack-2' },
   snuffBox: { name: 'Silver Snuff Box', line: 'A round silver snuff box, its lid ajar on the hinge.', legendaries: 4,
     spot: 'bookcase-door-1' },
