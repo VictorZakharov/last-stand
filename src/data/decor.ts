@@ -218,7 +218,8 @@ export const ROTATE_AFTER = 600;
 export type SpotOn = 'mantel' | 'bookcase' | 'desk' | 'table' | 'shelf' | 'stack';
 
 /**
- * A display spot: its name in the placement menu, the furniture it's on, its middle on that top in the room's frame
+ * A display spot: its name in the placement menu (short, so it reads whole there and tells the spot from its neighbours
+ * by its first words: `lab decor` reads it for cuts), the furniture it's on, its middle on that top in the room's frame
  * (x, the top's height, z), the way a piece there faces (rad about y: 0 faces the door, +z; each faces into the room),
  * and how much of the top is its own (m: along it and deep), which a piece must stand within, clear of its neighbours'.
  * A grand spot shows a grand piece `GRAND_SCALE` as big (a plain piece there stands its own size).
@@ -244,7 +245,7 @@ export const LEDGER = { wide: 0.42, high: 0.07, deep: 0.32 };
 /** A spot on the open shelf's board `b` (0 to 2), its left (-1) or right (1) half, facing the room (wall x = -z). */
 function shelfSpot(b: number, side: -1 | 1): DisplaySpot {
   return {
-    name: `Open shelf, ${['low', 'middle', 'high'][b]} ${side < 0 ? 'right' : 'left'}`, on: 'shelf', turn: Math.PI / 2,
+    name: `Shelf, ${['low', 'middle', 'high'][b]} ${side < 0 ? 'right' : 'left'}`, on: 'shelf', turn: Math.PI / 2,
     at: [-4.6 + RECORDS_SHELF.deep / 2 + 0.01, RECORDS_SHELF.boards[b] + 0.018, RECORDS_SHELF.z + side * RECORDS_SHELF.apart],
     room: [0.4, 0.34],
   };
@@ -253,7 +254,7 @@ function shelfSpot(b: number, side: -1 | 1): DisplaySpot {
 function stackSpot(i: number): DisplaySpot {
   const s = RECORDS_STACKS[i];
   return {
-    name: `Stack of ledgers, ${i === 0 ? 'by the bests' : 'by the trophies'}`, on: 'stack',
+    name: `Ledgers by the ${i === 0 ? 'bests' : 'trophies'}`, on: 'stack',
     at: [s.at[0], s.books * LEDGER.high, s.at[1]], turn: i === 0 ? Math.PI / 2 : 0, room: [0.36, 0.28],
   };
 }
@@ -280,27 +281,27 @@ function stackSpot(i: number): DisplaySpot {
  */
 export const DISPLAY_SPOTS = {
   'bookcase-door-1': {
-    name: 'Bookcase by the door, 1st', on: 'bookcase', at: [-4.41, 2.6, 2.44], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase 1', on: 'bookcase', at: [-4.41, 2.6, 2.44], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-door-2': {
-    name: 'Bookcase by the door, 2nd', on: 'bookcase', at: [-4.41, 2.6, 2.08], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase 2', on: 'bookcase', at: [-4.41, 2.6, 2.08], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-door-3': {
-    name: 'Bookcase by the door, 3rd', on: 'bookcase', at: [-4.41, 2.6, 1.72], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase 3', on: 'bookcase', at: [-4.41, 2.6, 1.72], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-door-4': {
-    name: 'Bookcase by the door, 4th', on: 'bookcase', at: [-4.41, 2.6, 1.36], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase 4', on: 'bookcase', at: [-4.41, 2.6, 1.36], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-trophies-1': {
-    name: 'Bookcase by the trophies, 1st', on: 'bookcase', at: [-4.41, 2.6, -1.3], turn: Math.PI / 2,
+    name: 'Trophy bookcase 1', on: 'bookcase', at: [-4.41, 2.6, -1.3], turn: Math.PI / 2,
     room: [0.4, 0.36],
   },
   'bookcase-trophies-2': {
-    name: 'Bookcase by the trophies, 2nd', on: 'bookcase', at: [-4.41, 2.6, -1.7], turn: Math.PI / 2,
+    name: 'Trophy bookcase 2', on: 'bookcase', at: [-4.41, 2.6, -1.7], turn: Math.PI / 2,
     room: [0.4, 0.36],
   },
   'bookcase-trophies-3': {
-    name: 'Bookcase by the trophies, 3rd', on: 'bookcase', at: [-4.41, 2.6, -2.1], turn: Math.PI / 2,
+    name: 'Trophy bookcase 3', on: 'bookcase', at: [-4.41, 2.6, -2.1], turn: Math.PI / 2,
     room: [0.4, 0.36],
   },
   desk: { name: 'Reading desk', on: 'desk', at: [3.92, 0.76, 1.83], turn: -Math.PI / 2, room: [0.34, 0.3] },

@@ -26,6 +26,7 @@ import { shot } from './decorShots';
 import { goInto, goOut, SETTLE, standAt, type Findings } from './decorStand';
 import { inTheRecords, piecesSheet, recordsCanaries } from './decorRecords';
 import { lecternCanaries, saveSlotsReachable } from './decorLecterns';
+import { menuTextCanaries } from './decorMenuText';
 import { poolCanaries, rotates, shopStandsRead } from './decorPool';
 import { furnitureCanaries } from './decorFurniture';
 import { facesCanaries, piecesFaces } from './decorFaces';
@@ -312,6 +313,7 @@ function canaryRead(f: Findings): string[] {
     'a price tag missing': f.problems.some((p) => p.includes('price tag is missing')),
     ...recordsCanaries(f),
     ...lecternCanaries(f),
+    ...menuTextCanaries(f),
     ...poolCanaries(f),
     ...furnitureCanaries(f),
     ...facesCanaries(f),

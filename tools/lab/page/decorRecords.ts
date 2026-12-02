@@ -21,6 +21,7 @@ import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
 import { lectersRead } from './decorLecterns';
 import { menuListsRead, poolRead } from './decorPool';
+import { menuTextRead } from './decorMenuText';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 
 /** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
@@ -389,6 +390,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (!menuWithinWindow()) f.problems.push('the curios menu leaves the window');
   const size = menu().querySelector('.cu-box')!.getBoundingClientRect();
   menuListsRead(f, canary);
+  await menuTextRead(lab, f, canary);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   f.moments.push(await lab.screen('decor-menu', ['the curios menu as it opens'], '#curios .cu-box'));
