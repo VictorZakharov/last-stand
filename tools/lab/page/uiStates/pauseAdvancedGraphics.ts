@@ -1,6 +1,6 @@
 // The expanded Advanced graphics controls in the pause menu.
 import {
-  ADVANCED_CANARY, checkAdvancedGraphics, closeAdvancedGraphics, openAdvancedGraphics, pictureShakeOff,
+  ADVANCED_CANARY, checkAdvancedGraphics, closeAdvancedGraphics, openAdvancedGraphics, pictureShakeOff, pictureVeryLowSmoke,
 } from '../uiAdvancedGraphics';
 import { closePause } from '../uiPause';
 import { caught, type Steps } from '../uiKit';
@@ -14,7 +14,7 @@ const STATE: Steps = {
     closePause();
   },
   check: (canary, lab) => checkAdvancedGraphics(lab, canary),
-  pictures: (lab) => pictureShakeOff(lab),
+  pictures: async (lab) => [...(await pictureShakeOff(lab)), ...(await pictureVeryLowSmoke(lab))],
   canary: (found, state) => {
     const result = caught(ADVANCED_CANARY)(found, state);
     return {

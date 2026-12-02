@@ -144,6 +144,20 @@ export async function pictureShakeOff(lab: Lab): Promise<Pictured[]> {
   removeCookie(SHAKE_COOKIE);
   return [shot];
 }
+/** The Advanced graphics at Very low with every row on Auto: Smoke reads on there, as at every level. */
+export async function pictureVeryLowSmoke(lab: Lab): Promise<Pictured[]> {
+  const previousQuality = qualitySetting();
+  openPause('performance', false);
+  await press(lab, target('#opt-quality button[data-q="verylow"]'));
+  openPause('settings', false);
+  const smoke = smokeEnabledHere ? smokeEnabledHere() : undefined;
+  const shot = await lab.screen('very low smoke on', [`Very low, Smoke on by Auto (smoke ${smoke ? 'on' : 'off'})`]);
+  openPause('performance', false);
+  target(`#opt-quality button[data-q="${previousQuality}"]`).click();
+  openPause('settings', false);
+  return smoke === false ? [] : [shot];
+}
+
 /** Read the outputs affected by Bloom, Lamp shadows and Particles on the live game. */
 function outputs(lab: Lab): string {
   const previous = particles.glow.stagedCount;
@@ -172,7 +186,7 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
     lines.push(`  ${phase}: ${actual}`);
     if (actual !== expected) problems.push(`${phase}: expected ${expected}, got ${actual}`);
   };
-  const choosePreset = async (level: 'high' | 'medium'): Promise<void> => {
+  const choosePreset = async (level: 'high' | 'medium' | 'verylow'): Promise<void> => {
     openPause('performance', false);
     await press(lab, target(`#opt-quality button[data-q="${level}"]`));
     if (qualityLevel() !== level) problems.push(`the ${level} preset did not take effect`);
@@ -206,6 +220,13 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
       if (key in cleared) problems.push(`${key} remained in the cookie after Auto`);
     }
     checkOutputs('Medium restored by Auto', `bloom on, lamp shadows on, 8/8 particles${smokeEnabledHere ? ', smoke on' : ''}`);
+    // (Smoke is on at every level: Very low's Auto must leave it spawning, only the Advanced row turns it off)
+    await choosePreset('verylow');
+    if (smokeEnabledHere) {
+      const smoke = smokeEnabledHere();
+      lines.push(`  Very low by Auto: smoke ${smoke ? 'on' : 'off'}`);
+      if (!smoke) problems.push('Smoke was off at Very low by Auto: it is on at every level');
+    }
     await checkShake(lab, lines, problems);
     lines.push(`  ${keys.length} controls checked for selected buttons and typed cookie values`);
   } finally {

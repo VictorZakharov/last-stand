@@ -101,8 +101,8 @@ const SETTINGS = {
    *  (`setSimpleTrees` in world/simpleTrees.ts): geometries alone */
   simpleTrees: { high: false, medium: false, low: true, verylow: true },
   /** whether chimney, fire and mist smoke spawns (chimneys, fires, portal mist, ground haze, impact puffs;
-   *  `setSmokeEnabled` in fx/particles.ts): large soft quads of fill, off at Very low */
-  smoke: { high: true, medium: true, low: true, verylow: false },
+   *  `setSmokeEnabled` in fx/particles.ts): large soft quads of fill; on at every level, the player's Advanced choice turns it off */
+  smoke: { high: true, medium: true, low: true, verylow: true },
   /** whether the sun's shadow is of what stands still alone, drawn only when that changes (`setSunShadowStill` in
    *  world/props.ts): its pass drew the whole biome again each time; the heroes and foes cast none by it then */
   stillSunShadow: { high: false, medium: false, low: false, verylow: true },
