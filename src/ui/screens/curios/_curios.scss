@@ -1,19 +1,28 @@
-// The curios' placement menu (ui/screens/curios/curios.ts): two columns, the display spots and the curios owned, each a
-// list of rows of one height, every row a button with its name left and where it stands right, a chosen one edged in
-// gold, an empty spot or a curio in storage dimmed. Each list keeps room for all its rows (ten spots, ten curios), so
-// nothing moves as curios are moved or bought. One column on an upright phone; rows a finger's height on touch.
+// The curios' placement menu (ui/screens/curios/curios.ts): two columns, the curios owned (step 1) and the display
+// spots (step 2), each headed by its step's number, the step to take now lit; each a list of rows of one height, every
+// row a button with its name left and where it stands right, a chosen one edged in gold, an empty spot or a curio in
+// storage dimmed. Each list keeps room for all its rows (ten spots, ten curios), so nothing moves as curios are moved
+// or bought; its scrollbar the game's own (`scroller`). One column on an upright phone; rows a finger's height on touch.
 @use 'theme' as *;
+@use 'mixins' as *;
 
 .cu-box { width: min(820px, 96vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .cu-box .sm-title { text-align: center; font-size: 26px; margin: 0; }
 .cu-sub { margin: 0; text-align: center; font-size: 14px; color: var(--ink-dim); }
 .cu-count { color: #ffe7b0; font-variant-numeric: lining-nums tabular-nums; }
 .cu-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-.cu-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cu-side { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.cu-col { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+// (a step's heading: its number in a small ring, lit gold while it's the step to take)
+.cu-side { display: flex; align-items: center; gap: 7px; font-size: 12px; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--ink-dim); }
+.cu-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid rgba($frame, .6); font-size: 11px; font-weight: 700; letter-spacing: 0; color: var(--ink-dim);
+  font-variant-numeric: lining-nums; }
+.cu-col.now .cu-side { color: $accent; }
+.cu-col.now .cu-step { color: #1a1206; background: $accent; border-color: $accent; }
 // (ten rows' room in each, the rows one height: 10 x 34 and the gaps)
-.cu-spots, .cu-pieces { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 34px; gap: 4px;
-  align-content: start; height: 376px; overflow-y: auto; padding-right: 2px; }
+.cu-spots, .cu-pieces { @include scroller; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 34px;
+  gap: 4px; align-content: start; height: 376px; overflow-y: auto; padding-right: 4px; }
 .cu-item { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; column-gap: 8px;
   padding: 0 10px; text-align: left; cursor: $cursor-hand; color: var(--ink); background: rgba(255, 255, 255, .03);
   border: 1px solid rgba($frame, .35); border-radius: 3px; }
@@ -23,6 +32,11 @@
 .cu-where { text-align: right; color: #ffe7b0; }
 .cu-item.empty .cu-where { color: var(--ink-dim); font-style: italic; }
 .cu-none { margin: 6px 0 0; font-size: 13px; color: var(--ink-dim); }
+// (the curios' column lit once when an empty spot is clicked with none chosen: a gold frame and glow laid over the
+// column, its opacity alone animated from curios.ts, so nothing is laid out or painted again; it takes no click)
+.cu-nudge { position: absolute; inset: -4px; border-radius: 5px; pointer-events: none; opacity: 0;
+  border: 2px solid $highlight; box-shadow: 0 0 14px rgba($highlight, .55), inset 0 0 18px rgba($highlight, .25);
+  will-change: opacity; }
 .cu-said { min-height: 2.4em; margin: 0; text-align: center; font-size: 14px; color: #ffe7b0; }
 .cu-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
 .cu-row .btn { min-width: 130px; }
@@ -39,7 +53,7 @@ body.touch {
   body.touch .cu-spots, body.touch .cu-pieces { height: 52vh; }
   .cu-said { min-height: 1.2em; }
 }
-// --- an upright phone: one column ---
+// --- an upright phone: one column, the curios over the spots ---
 @media (orientation: portrait) and (max-width: 600px) {
   .cu-cols { grid-template-columns: minmax(0, 1fr); }
   .cu-spots, .cu-pieces { height: 30vh; }

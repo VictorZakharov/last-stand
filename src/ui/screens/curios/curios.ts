@@ -1,7 +1,9 @@
 // The curios' placement menu (`#curios`, opened at the house of records' curios lectern: data/decor.ts `arrangeObject`):
-// the room's display spots in one column, each naming the curio on it or Empty, and the curios the save slot owns in
-// the other, each saying where it stands or In storage. A curio chosen (a click or a tap) then a spot puts it there,
-// what was on that spot going to storage; a spot with a curio chosen first picks that curio up. Put away sends the
+// the curios the save slot owns in the first column (step 1), each saying where it stands or In storage, and the
+// room's display spots in the second (step 2), each naming the curio on it or Empty: first then second, as they're
+// read (the spots stood first, and the step to take first was the one read last). A curio chosen (a click or a tap)
+// then a spot puts it there, what was on that spot going to storage; a spot with a curio on it chosen first picks that
+// curio up, and an empty one says to choose a curio first and lights their column. Put away sends the
 // chosen one to storage. No more than `DISPLAY_MOST` stand at once: a curio from storage onto an empty spot with that
 // many shown is refused, said in words. Every change is kept at once (loot/decor.ts `keepArrangement`) and the room
 // shows it (world/recordsDecor.ts). Both columns keep a row for every spot and every curio there could be, so nothing
@@ -44,9 +46,30 @@ function keep(after: Arrangement): void {
   showRecordsDecor(after);
 }
 
+/** How long the curios' column is lit when an empty spot is clicked with none chosen (ms): one slow swell and fade, never
+ *  a flash (the root's rule: nothing large pulses faster than 1.5 times a second). */
+export const NUDGE_MS = 1100;
+
+/** An empty spot clicked with no curio chosen (from play, Kenneth's: "should be more clear that you need to click item
+ *  ... first, maybe have popup if not done"): said in the line kept for what's said, and the curios' column lit once by
+ *  a frame over it (`.cu-nudge`, its opacity alone, so nothing is laid out again). */
+function chooseFirst(): void {
+  const none = !$('#curios .cu-pieces .cu-item');
+  $('#curios .cu-said').textContent = none
+    ? 'You own no curios yet: Odo sells them in his shop.'
+    : 'Choose a curio first, then its spot.';
+  const glow = $('#curios .cu-nudge');
+  glow.getAnimations().forEach((a) => a.cancel());
+  glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: NUDGE_MS, easing: 'ease-in-out' });
+}
+
 /** A spot chosen: the chosen curio put on it (refused past the cap), or the curio on it chosen. */
 function spotPicked(spot: SpotId, shown: Arrangement): void {
   const there = shown.get(spot) ?? null;
+  if (!chosen && !there) {
+    chooseFirst();
+    return;
+  }
   if (!chosen) {
     chosen = there;
     render();
@@ -95,6 +118,9 @@ function render(clear = true): void {
     none.textContent = 'You own no curios yet: Odo sells them in his shop.';
     list.append(none);
   }
+  // (the step to take now lit: the curios' heading till one is chosen, then the spots')
+  $('#curios .cu-col-pieces').classList.toggle('now', !chosen);
+  $('#curios .cu-col-spots').classList.toggle('now', !!chosen);
   const store = $<HTMLButtonElement>('#curios .cu-store');
   store.disabled = !chosen || !spotOf.has(chosen);
 }

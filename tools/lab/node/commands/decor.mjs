@@ -18,9 +18,9 @@ export default {
     + 'the furniture walking up and from above, the menu, each piece shown close up; '
     + "every piece's faces, none wound inside out and no two parts in different materials lying on each other; "
     + '`--pieces` each alone, `--faces` the faces alone); '
-    + '`--canary` puts the piece bought back on its spot, stocks it early, lifts a piece off its spot, puts one too '
-    + "many out, leaves the menu's move unsaved, a price tag off, books under a piece, a buying place walled off, a plate laid on a "
-    + 'box and a box wound inside out.',
+    + "`--canary` takes back the menu's ask for a curio first, puts the piece bought back on its spot, stocks it "
+    + 'early, lifts a piece off its spot, puts one too many out, leaves the menu\'s move unsaved, a price tag off, '
+    + 'books under a piece, a buying place walled off, a plate laid on a box and a box wound inside out.',
   help: "Odo's curios bought with gear, his restock after its time and not before, the curios on the house of records' "
     + 'own furniture and the placement menu, each piece resting on its spot; pictured in both rooms',
   options: {

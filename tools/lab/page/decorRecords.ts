@@ -9,7 +9,7 @@
 // stores one. Pictured: the room from above, the mantel, each bookcase's top and the desk walking up and from above,
 // the menu, each piece shown close up.
 import { Box3, Mesh, Node, Raycaster, Vec3, boundsOf } from './sceneApi.ts';
-import type { Lab } from './lab';
+import { realWait, type Lab } from './lab';
 import { G } from '../../../src/state';
 import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
 import { furnitureDressed } from './decorFurniture';
@@ -289,6 +289,71 @@ function menuWithinWindow(): boolean {
   return box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
 }
 
+/** How far into the nudge's glow its picture is taken (ms of the browser's time: its animation runs on the page's
+ *  own clock), about its brightest (`NUDGE_MS`' 0.3). */
+const NUDGE_SEEN_MS = 300;
+
+/**
+ * An empty spot clicked with no curio chosen (Kenneth's round 9: "should be more clear that you need to click item
+ * ... first"): nothing moved, the line said asks for a curio first, the curios' column lit (its glow's animation
+ * running), the step to take now the curios' and the box its size. `canary` takes the words and the glow back as the
+ * click lands.
+ */
+async function chooseFirstRead(lab: Lab, f: Findings, canary: boolean, size: DOMRect): Promise<void> {
+  const empty = spotsNow(DECOR_IDS[0]).empty;
+  if (!empty) {
+    f.problems.push('the curios menu had no empty spot to click with no curio chosen');
+    return;
+  }
+  const before = JSON.stringify([...arrangementOf(G.profile)]);
+  await lab.clickOn(rowOf('.cu-spots', DISPLAY_SPOTS[empty].name));
+  const glow = menu().querySelector<HTMLElement>('.cu-nudge')!;
+  if (canary) {
+    menu().querySelector('.cu-said')!.textContent = '';
+    glow.getAnimations().forEach((a) => a.cancel());
+  }
+  const lit = glow.getAnimations().some((a) => a.playState === 'running');
+  const stepNow = menu().querySelector('.cu-col-pieces')!.classList.contains('now');
+  const moved = JSON.stringify([...arrangementOf(G.profile)]) !== before;
+  f.lines.push(`the menu: ${empty} clicked with no curio chosen: said "${said()}", the curios' column `
+    + `${lit ? 'lit' : 'not lit'}, step 1 ${stepNow ? 'lit' : 'not lit'}, ${moved ? 'the arrangement changed' : 'nothing moved'}`);
+  if (!/choose a curio first/i.test(said())) f.problems.push(`a spot clicked first didn't ask for a curio: "${said()}"`);
+  if (!lit) f.problems.push('a spot clicked first left the curios\' column unlit');
+  if (!stepNow) f.problems.push('the curios\' step isn\'t lit with none chosen');
+  if (moved) f.problems.push('an empty spot clicked with no curio chosen changed the arrangement');
+  const box = menu().querySelector('.cu-box')!.getBoundingClientRect();
+  if (Math.abs(box.width - size.width) > 1 || Math.abs(box.height - size.height) > 1) {
+    f.problems.push('the curios menu changed its size as it asked for a curio first');
+  }
+  await realWait(NUDGE_SEEN_MS);
+  f.moments.push(await lab.screen('decor-menu-choose-first', ['an empty spot clicked first: asked for a curio'],
+    '#curios .cu-box'));
+  await chooseFirstTapped(lab, f, empty);
+}
+
+/** The same asked by a finger's tap on the empty spot (touch mode, its rows a finger's height), then the mouse back. */
+async function chooseFirstTapped(lab: Lab, f: Findings, empty: SpotId): Promise<void> {
+  menu().querySelector('.cu-said')!.textContent = '';
+  const row = rowOf('.cu-spots', DISPLAY_SPOTS[empty].name);
+  row.scrollIntoView({ block: 'nearest' });
+  const at = row.getBoundingClientRect();
+  await lab.tap({ x: at.left + at.width / 2, y: at.top + at.height / 2 });
+  await lab.step(2);
+  const touch = document.body.classList.contains('touch');
+  const lit = menu().querySelector<HTMLElement>('.cu-nudge')!.getAnimations().some((a) => a.playState === 'running');
+  const rows = rowOf('.cu-spots', DISPLAY_SPOTS[empty].name).getBoundingClientRect().height;
+  f.lines.push(`the menu by touch: ${empty} tapped with no curio chosen: said "${said()}", the column `
+    + `${lit ? 'lit' : 'not lit'}, rows ${Math.round(rows)} px ${touch ? '(touch mode)' : '(not in touch mode)'}`);
+  if (!/choose a curio first/i.test(said())) f.problems.push(`a spot tapped first didn't ask for a curio: "${said()}"`);
+  if (!lit) f.problems.push('a spot tapped first left the curios\' column unlit');
+  await realWait(NUDGE_SEEN_MS);
+  f.moments.push(await lab.screen('decor-menu-choose-first-touch', ['tapped first, on touch: asked for a curio'],
+    '#curios .cu-box'));
+  await lab.mouseTo({ x: 2, y: 2 });
+  await lab.mouseTo({ x: 4, y: 4 });
+  await lab.step(2);
+}
+
 /** The first spot holding a curio other than `not`, and an empty spot, in the arrangement now. */
 function spotsNow(not: DecorId): { held: SpotId; empty: SpotId | null; stored: DecorId[] } {
   const shown = arrangementOf(G.profile);
@@ -323,6 +388,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   f.moments.push(await lab.screen('decor-menu', ['the curios menu as it opens'], '#curios .cu-box'));
+  await chooseFirstRead(lab, f, canary, size);
   // (a stored curio onto a held spot: what was there goes to storage)
   // (the dagger out of storage where it's there: every piece owned at once leaves it stored)
   const first = spotsNow(DECOR_IDS[0]);
@@ -429,6 +495,8 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
     'a piece lifted off its spot': f.problems.some((p) => p.includes('off its spot')),
     'a ninth curio put out': f.problems.some((p) => p.includes(`more than ${DISPLAY_MOST}`)),
     'the menu\'s move not saved': f.problems.some((p) => p.includes('wasn\'t saved')),
+    'a spot clicked first unexplained': f.problems.some((p) => p.includes('didn\'t ask for a curio'))
+      && f.problems.some((p) => p.includes('column unlit')),
   };
 }
 
