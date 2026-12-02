@@ -39,7 +39,8 @@ export const HOUSE: House = {
     { id: 'insightsDesk', use: 'insights', at: [1.9, 2.2], reach: 1.9, stand: [1.68, 3.25], label: 1.2, tall: 1.0,
       name: 'Notes on foes', verb: 'Your Insights' },
     scholar(),
-    { id: 'studyShelf', use: 'study', at: [-lx + 0.3, lz - 1.1], reach: 1.9, stand: [-lx + 1.25, lz - 1.1], label: 1.45,
+    // (its stand a little toward the back of the cabinet's middle: the lectern stands before its front end)
+    { id: 'studyShelf', use: 'study', at: [-lx + 0.3, lz - 1.1], reach: 1.9, stand: [-lx + 1.25, lz - 1.35], label: 1.45,
       tall: 1.3, name: 'Scrolls of foes', verb: 'Study a foe' },
   ],
 };

@@ -21,6 +21,7 @@ import {
 import { heroSpots, sourcePlant, standWorld, type Source } from '../../../src/game/studyBooks';
 import { reaches, stands } from '../../../src/world/walkPath';
 import { claimPlant } from '../../../src/world/shelfSlots';
+import { lecternStands } from './insightsCorner';
 import { cardShows, listFits, plateHangs } from './insightsList';
 import { HERO_RADIUS } from '../../../src/data/balance';
 import { readPlant } from '../../../src/entities/models/readPose';
@@ -171,8 +172,14 @@ function toldPartners(src: Source, lines: string[], problems: string[]): void {
   if (code !== want || beat !== 1) problems.push(`while reading ${said(src)} his state says ${rd}`);
 }
 
-/** where the study corner's pieces are pictured from (m), and the lectern's place in the room's frame */
-const CORNER = { distance: 1.7, lectern: [-5.15, 3.86] as const, away: [-3.0, 1.2] as const };
+/** how far off the lectern its pictures' camera stands (m) */
+const LECTERN_SEEN = 3.0;
+
+/** the corner's close-ups: how far off the shelf's camera stands, where he steps away to, the place the
+ *  lectern is seen from as Kenneth saw it (the room, on the shelf's left, a little above), and beside it as he stands */
+const CORNER = {
+  distance: 1.7, away: [-3.0, 1.2] as const, seenFrom: [-3.0, 2.2] as const, beside: [-3.8, 2.6] as const,
+};
 
 /** The scroll shelf's middle, high on its cabinet (world). */
 function shelfWorld(): Vec3 {
@@ -201,9 +208,21 @@ async function shelfFirstVisit(lab: Lab, lines: string[], problems: string[]): P
   moments.push(lab.picture('insights-corner', ['back'], ['the study corner: the board, the sketch, the '
     + 'lectern, the candle stand'],
     { at: corner, distance: 3.4 }));
-  const lectern = study.group!.localToWorld(new Vec3(CORNER.lectern[0], 1.0, CORNER.lectern[1]));
-  moments.push(lab.picture('insights-lectern-close', ['back', 'above'], ['the lectern with the bestiary, close'],
-    { at: lectern, distance: 1.4 }));
+  const lectern = G.arena.rooms.library.group.getObjectByName('bestiary lectern')!;
+  const lecternAt = lectern.localToWorld(new Vec3(0, 1.0, 0));
+  // (from the room on the shelf's left, facing the lectern, as Kenneth saw it; and from above)
+  const [fromX, fromZ] = CORNER.seenFrom;
+  const toLectern = study.group!.worldToLocal(lecternAt.clone());
+  const way = Math.atan2(toLectern.x - fromX, toLectern.z - fromZ);
+  // (he stands that way from it, past where the camera is put, out of its picture)
+  const past = LECTERN_SEEN + 1.2;
+  await stand(lab, toLectern.x - Math.sin(way) * past, toLectern.z - Math.cos(way) * past, way);
+  moments.push(lab.picture('insights-lectern', ['back', 'above'], ['the lectern with the bestiary, from the '
+    + "room on the shelf's left and from above"],
+    { at: lecternAt.clone().setY(lecternAt.y - 0.3), distance: LECTERN_SEEN }));
+  // (as the player sees it, beside the lectern facing the wall, as Kenneth did)
+  await stand(lab, CORNER.beside[0], CORNER.beside[1], -Math.PI / 2);
+  moments.push(await lab.screen('insights-lectern-play', ['the lectern by the scroll shelf as the player sees it']));
   await stand(lab, shelfObject.stand[0], shelfObject.stand[1], -Math.PI / 2);
   return moments;
 }
@@ -275,7 +294,10 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
   if (k === 0) moments.push(...(await putStrip(lab, watch)));
   await lab.until(() => { watch.sample(studying()); return !studying() || studying()!.done > k; }, 60 * 60,
     `book ${k + 1}: never read to its end`);
-  if (src.kind === 'shelf' && !instanceShown(src)) {
+  // (a book read again at once is lit for its next read, off its shelf: the canary's one spot picks it so)
+  const next = studying()?.src;
+  const againAtOnce = next?.kind === src.kind && next.id === src.id;
+  if (src.kind === 'shelf' && !againAtOnce && !instanceShown(src)) {
     problems.push(`book ${k + 1}: its book not back on its shelf after`);
   }
   return true;
@@ -438,6 +460,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     if (row('colossus')?.disabled !== true) problems.push('the Colossus, never beaten, can be studied');
     listFits(lines, problems, options.canary);
     plateHangs(lines, problems, options.canary);
+    lecternStands(lines, problems, options.canary);
     moments.push(...(await cardShows(lab, lines, problems, options.canary)));
     await lab.clickOn(row('imp')!);
     await lab.step(2);

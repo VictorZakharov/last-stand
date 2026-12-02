@@ -133,8 +133,12 @@ function scrolls(frame: Node, M: Mats, x: number, rng: () => number): LitMateria
 }
 
 /** The cabinet of pigeonholes against the wall (its frame) at x: its back, uprights and shelves. */
-function cabinet(frame: Node, M: Mats, x: number): void {
+function cabinet(wall: Node, M: Mats, x: number): void {
   const { wide, high, deep, cols, rows, board } = CABINET;
+  // (its parts under a node of its own, named, so a check finds them: `lab insights`' `lecternStands`)
+  const frame = new Node();
+  frame.name = 'scroll cabinet';
+  wall.add(frame);
   box(frame, wide, high, 0.02, x, 0, 0.01, M.timber);
   for (let c = 0; c <= cols; c++) box(frame, board, high, deep, x - wide / 2 + (c * wide) / cols, 0, deep / 2, M.panel);
   for (let r = 0; r <= rows; r++) box(frame, wide, board, deep, x, (r * high) / rows - (r === rows ? board : 0), deep / 2, M.panel);
@@ -171,10 +175,17 @@ function plate(frame: Node, M: Mats, x: number, y: number): void {
   page.mesh.name = 'foe plate';
 }
 
+/** where the lectern stands in the wall's frame from the cabinet's middle `x` along it: along it toward the front
+ *  wall, out from it, and turned (rad about y, 0: its book faces straight out). Its foot 42 cm off the front wall, 67
+ *  off the west, 31 cm clear of the cabinet's front, and clear of where he stands to use the shelf; its book faces
+ *  the room's middle (`lab insights` holds it: `lecternStands`) */
+export const LECTERN = { place: (x: number): [number, number, number] => [x - 0.36, 0.95, 0.64] };
+
 /** A lectern at (x, z) in the wall's frame, turned `turn`: a post on a foot, a slanted top with a lip, a bestiary
  *  open on it (`open`), an unlit candle on its corner. */
 function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open: (g: Node) => void): void {
   const l = new Node();
+  l.name = 'bestiary lectern';
   l.position.set(x, 0, z);
   l.rotation.y = turn;
   frame.add(l);
@@ -183,13 +194,15 @@ function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open:
   const top = new Node();
   top.position.set(0, 1.08, 0);
   top.rotation.x = 0.32;
+  top.name = 'bestiary lectern top';
   l.add(top);
   box(top, 0.4, 0.04, 0.32, 0, -0.04, 0, M.oak);
   box(top, 0.4, 0.04, 0.02, 0, -0.02, 0.16, M.timber);
   open(top);
-  candle(l, M, 0.15, 1.02, -0.2, 0.12);
-  box(l, 0.1, 0.02, 0.1, 0.15, 1.0, -0.2, M.brass);
-  box(l, 0.02, 0.1, 0.02, 0.06, 0.9, -0.16, M.panel);
+  // (the candle's ledge at its back on the side away from the cabinet)
+  candle(l, M, -0.15, 1.02, -0.2, 0.12);
+  box(l, 0.1, 0.02, 0.1, -0.15, 1.0, -0.2, M.brass);
+  box(l, 0.02, 0.1, 0.02, -0.06, 0.9, -0.16, M.panel);
 }
 
 /** The study corner on the west wall (its frame `frame`, the room's group `g`), the cabinet at x along it: the cabinet
@@ -201,9 +214,11 @@ export function buildScrollShelf(frame: Node, M: Mats, x: number, rng: () => num
   shelf.glow = scrolls(frame, M, x, rng);
   header(frame, M, x, CABINET.high + 0.27);
   plate(frame, M, x, CABINET.high + 0.97);
-  // (the lectern in the corner toward the front wall, turned to the room; a candle stand by the cabinet's other side)
-  const lecternAt = x - 0.76, lecternOut = 0.45;
-  lectern(frame, M, lecternAt, lecternOut, -0.55, open);
+  // (the lectern before the cabinet's end toward the front wall, out of the corner, its book turned to the room's
+  // middle; a candle stand by the cabinet's other side. From Kenneth's play: jammed into the corner, its book to the
+  // wall and its candle's ledge against the cabinet, "position of the stand in the corner needs to be fixed")
+  const [lecternAt, lecternOut, lecternTurn] = LECTERN.place(x);
+  lectern(frame, M, lecternAt, lecternOut, lecternTurn, open);
   const [lx, lz] = toRoom(lecternAt, lecternOut);
   obstacles.push({ x: lx, z: lz, r: 0.26, h: 1.2 });
   const standAt = x + 0.68, standOut = 0.17;

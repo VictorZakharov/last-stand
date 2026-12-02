@@ -78,7 +78,13 @@ Hollis". `game/studyBooks.ts`:
   rolled scrolls whose parts (the roll with its lip, its ends' spirals, wooden and brass knobs, ribbons, wax seals,
   tags on strings) are each one geometry drawn as one instanced mesh, every scroll lying on its cubby's floor or in
   the groove of two below it. Over the cabinet a carved board ("Of the Foes") and a framed anatomical plate of the Voidling in fine ink, its parts named by leader lines (`world/foePlate.ts`: the beast sketch before it read as a child's stick drawing, from Kenneth's play; `lab insights` holds it flat on the wall, 5 cm proud, facing the room); a lectern
-  with an open bestiary and an unlit candle by the front wall, a candle stand on the other side. No light of its own:
+  with an open bestiary and an unlit candle before the cabinet's front end, a candle stand on the other side. **The
+  lectern stands free** (`LECTERN`): jammed into the corner between the cabinet and the front wall, its book turned to
+  the wall and its candle's ledge against the cabinet's side, it read as put away (Kenneth: "position of the stand in
+  the corner needs to be fixed"). It stands 43 cm off the front wall, 70 off the west and 31 clear of the cabinet's
+  front, its book to the room's middle, its candle at its back on the side away from the cabinet, and the shelf's
+  stand is 25 cm toward the cabinet's other end so the two never meet; `lab insights` reads its parts as the room
+  stands built (`lecternStands`: the merge's kept boxes, `mergedParts`), the canary at its old place. No light of its own:
   the room keeps its ten. It draws from a stream of its own, and the room's stream still draws the old rack's numbers
   (`oldRackDraws` in `world/houses/library.ts`), so nothing else in the room moved.
 - **A first visit points it out** (`shelfLit` in `game/study.ts`): until the hero has used the shelf once
@@ -132,5 +138,5 @@ him doing it); a study by real input to its end, each book walked to, the very b
 wrists, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,
 his wrists never crossing (a strip of him putting a book back); the leave prompt, a study left by F; the list inside
 the window, its column heads over their cells, the card shown for the right foe on hover and a finger's hold, clear of
-its row and gone after; the knowledge menu's columns and the guide page. `--canary` plants every fault, `--pose` a
+its row and gone after; the plate flat on its wall, the lectern clear of the walls and the cabinet, upright, its book to the room; the knowledge menu's columns and the guide page. `--canary` plants every fault, `--pose` a
 shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC.
