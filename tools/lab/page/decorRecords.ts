@@ -18,6 +18,7 @@ import { labelSays, objectNear, villageObject } from '../../../src/game/village'
 import { recordsDecor, showRecordsDecor, unmergedPiece, type RecordsPiece } from '../../../src/world/recordsDecor';
 import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
+import { lectersRead } from './decorLecterns';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 
 /** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
@@ -210,20 +211,23 @@ function furniturePictured(lab: Lab, f: Findings, state: string): void {
 }
 
 /** the two lecterns of the house of records: each one's middle (the room's frame, over its desk) and where its
- *  reader stands (the curios lectern's data/decor.ts `ARRANGE_AT`, the chronicle's data/houses/records.ts) */
+ *  reader stands (the curios lectern's data/decor.ts `ARRANGE_AT`, the ledger's data/houses/records.ts) */
 const LECTERNS: Record<string, { at: [number, number, number]; reader: [number, number] }> = {
-  'curios lectern': { at: [2.6, 0.95, 1.35], reader: [1.85, 1.35] },
-  'chronicle lectern': { at: [-3.7, 1.0, 2.0], reader: [-2.6, 2.0] },
+  'curios lectern': { at: [-3.7, 1.05, 2.0], reader: [-2.6, 2.0] },
+  'great ledger': { at: [0, 1.15, -0.9], reader: [0, 0.4] },
 };
 
-/** The curios lectern beside the chronicle's, each from a step behind where its reader stands, a little over him. */
+/** Each lectern from a step behind where its reader stands, a little over him, from his eyes and from straight above:
+ *  its book's two pages, as he reads them. */
 function lecternsPictured(lab: Lab, f: Findings): void {
   const aims: Record<string, Aim> = {};
   for (const [name, { at, reader }] of Object.entries(LECTERNS)) {
-    const back = new Vec3(reader[0] - at[0], 0, reader[1] - at[2]).normalize().setY(0.75);
-    aims[name] = { at: new Vec3(...at), from: back, distance: 1.5, fov: 45 };
+    const back = new Vec3(reader[0] - at[0], 0, reader[1] - at[2]).normalize();
+    aims[`${name} over the shoulder`] = { at: new Vec3(...at), from: back.clone().setY(0.75), distance: 1.5, fov: 45 };
+    aims[`${name} from his eyes`] = { at: new Vec3(...at), from: back.clone().setY(0.55), distance: 0.9, fov: 40 };
+    aims[`${name} from above`] = { at: new Vec3(...at), from: back.clone().multiplyScalar(0.3).setY(1), distance: 1.3, fov: 40 };
   }
-  f.moments.push(shot(lab, 'decor-lecterns', ['the curios lectern beside the chronicle\'s, as each reader comes up'], aims));
+  f.moments.push(shot(lab, 'decor-lecterns', ['the curios lectern and the great ledger: the open books, as read'], aims));
 }
 
 /** Each piece shown close up, framed on its middle from before it and from over it, turned as it stands. */
@@ -370,6 +374,7 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   await walkedUp(lab, f, `${all.size}-shown`);
   furniturePictured(lab, f, `${all.size} shown`);
   lecternsPictured(lab, f);
+  lectersRead(f, canary);
   await menuUsed(lab, f, canary);
   // (the room as the menu left it, read again; the canary lifts a piece and puts a ninth out)
   const now = arrangementOf(G.profile);

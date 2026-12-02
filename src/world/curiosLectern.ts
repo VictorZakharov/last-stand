@@ -1,18 +1,20 @@
 // The house of records' curios lectern (from play, Kenneth's: like the chronicle's lectern, "just have it look slightly
 // different, more obvious for what it does"): where the curios' placement menu is opened (`arrangeObject` in
-// data/decor.ts, ui/screens/curios). A smaller stand than the chronicle's, beside the mantel the curios stand on: a
-// round foot, a turned column with a brass plate reading CURIOS, a slanted desk holding an open register of curios, its
-// pages drawn with the pieces and their spots, and a ledge at its side with a ring on a velvet cushion. No candle: a
-// flame needs a light of the room's ten or the room's own flicker, which is made before this is built.
-import { LitMaterial, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
+// data/decor.ts, ui/screens/curios). It stands at the west wall by the door, where the room's save-slot pedestal stood
+// (Kenneth's: "swap with save slot pedestal, we already got one near hall of heroes"). A smaller stand than the
+// chronicle's: a round foot, a turned column with a brass plate reading CURIOS, a slanted desk holding the library's
+// open book (world/openBook.ts) drawn with the curios and their spots, a ledge at its side with a ring on a velvet
+// cushion and one with a candle, the light of the room's ten the pedestal's candle held.
+import { LitMaterial, Mesh, Node, Vec2, Vec3, type Texture } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ARRANGE_AT } from '../data/decor';
 import { fineMats, setStone } from './decorKit';
-import { box, BODY, DISPLAY, drum, parchment, writing, type Mats, type Room } from './rooms';
+import { box, BODY, CANDLE, candle, DISPLAY, drum, parchment, writing, type Mats, type Room } from './rooms';
+import { COVER, openBook } from './openBook';
 
 /** the desk's height at its middle, its tilt toward the reader (rad), its size; the book's open size */
 const DESK = { y: 0.98, tilt: 0.36, w: 0.52, d: 0.38 };
-const BOOK = { w: 0.46, d: 0.32 };
+const BOOK = { size: 0.48 };
 
 /** A little sketch of a curio in ink at (x, y), `s` its size: a ring, a goblet, a dagger, an owl or a candlestick. */
 function sketch(cx: CanvasRenderingContext2D, kind: number, x: number, y: number, s: number): void {
@@ -152,20 +154,14 @@ export function curiosLectern(room: Room, M: Mats): void {
   box(desk, DESK.w, 0.03, DESK.d, 0, -0.03, 0, M.oak);
   box(desk, DESK.w, 0.045, 0.025, 0, -0.03, DESK.d / 2, M.timber);
   box(g, 0.05, DESK.y - 0.89, 0.05, 0, 0.89, -0.02, M.timber);
-  // (the register: its cover, its two pages' stacks bowed to the spine, each page drawn)
-  const cover = new LitMaterial({ color: 0x1e3a2a, roughness: 0.6 });
-  box(desk, BOOK.w, 0.012, BOOK.d, 0, 0, 0, cover);
-  const pages = new LitMaterial({ color: 0xe6d6b0, roughness: 0.9 });
-  for (const side of [-1, 1]) {
-    const stack = box(desk, BOOK.w / 2 - 0.02, 0.03, BOOK.d - 0.03, side * (BOOK.w / 4 - 0.002), 0.012, 0, pages);
-    stack.rotation.z = -side * 0.06;
-    const page = writing(M, 256, 340, BOOK.w / 2 - 0.025, BOOK.d - 0.035);
-    page.mesh.rotation.set(-Math.PI / 2, -side * 0.06, 0);
-    page.mesh.position.set(side * (BOOK.w / 4 - 0.002), 0.012 + 0.03 + 0.002, 0);
-    page.write((cx, w, h) => registerPage(cx, w, h, side < 0));
-    desk.add(page.mesh);
-  }
-  box(desk, 0.014, 0.024, BOOK.d, 0, 0.012, 0, cover);
+  // (the register: the library's open book, models/book.ts, its two full pages drawn; flat page planes on tilted stacks
+  // of pages had their inner halves under the stacks' raised edges, from play: "can't see the pages, only half")
+  const pages = [true, false].map((left) => {
+    const page = writing(M, 256, 340, 0.2, 0.27);
+    page.write((cx, w, h) => registerPage(cx, w, h, left));
+    return (page.mesh.material as LitMaterial).map!;
+  }) as [Texture, Texture];
+  openBook(desk, M, 0, -0.015 + COVER / 2, 0, 0, BOOK.size, 0, { pages, cover: 0x1e3a2a, ribbon: true });
   // (a ledge on an arm out of the column under the desk's side, a velvet cushion on it and a gold ring with a ruby
   // lying on the cushion: held by a bracket that stopped short of the column, it stood in the air)
   const LEDGE = { x: 0.3, y: 0.78 };
@@ -179,5 +175,11 @@ export function curiosLectern(room: Room, M: Mats): void {
   ring.position.set(LEDGE.x, LEDGE.y + 0.03, 0);
   g.add(ring);
   setStone(g, 0.005, new Vec3(LEDGE.x, LEDGE.y + 0.032, 0.013), new Vec3(0, 0.4, 1), F.ruby, F.gold);
+  // (and a candle in a brass dish on a ledge at the other side, its light the one of the room's ten the save-slot
+  // pedestal's candle held: the room keeps its ten, and the register's pages are lit for reading)
+  box(g, 0.25, 0.02, 0.04, -0.165, LEDGE.y - 0.02, 0, M.timber);
+  box(g, 0.13, 0.02, 0.13, -LEDGE.x, LEDGE.y - 0.02, 0, M.timber);
+  drum(g, 0.045, 0.03, 0.02, -LEDGE.x, LEDGE.y, 0, M.brass, 12);
+  candle(g, M, -LEDGE.x, LEDGE.y + 0.02, 0, 0.14, CANDLE);
   room.obstacles.push({ x, z, r: 0.3, h: 1.2 });
 }

@@ -16,7 +16,7 @@ import { mulberry, rand } from '../../util';
 import { particles, col } from '../../fx/particles';
 import { G } from '../../state';
 import { scholarSteps, type Scholar } from '../../entities/models/scholar';
-import { blockGeometry, bookShape, printGeometry, type BookShape } from '../../entities/models/book';
+import { COVER, openBook } from '../openBook';
 import { SCHOLAR_DESK, SCHOLAR_DOES } from '../../data/houses/library';
 import { HOUSE_OBJECTS } from '../../data/houses';
 import { buildRoomParchment } from '../parchments';
@@ -25,7 +25,7 @@ import { scholarRounds, type Rounds } from '../scholarRounds';
 import { chairSeat } from '../seats';
 import { joinParts, seatWoods } from '../stool';
 import {
-  BODY, CANDLE, CROSS_UNDER, DISPLAY, LANTERN, ROOM_LOOK, againstWall, begin, box, candle, chandelier, drum, finish, framed, hearth, inkedPage, lantern, onWall, pageTexture, pageVariant, showPage,
+  BODY, CANDLE, CROSS_UNDER, DISPLAY, LANTERN, ROOM_LOOK, againstWall, begin, box, candle, chandelier, drum, finish, framed, hearth, inkedPage, lantern, onWall, pageVariant, showPage,
   parchment, rug, stool, table, writing, keepApart, type Build, type Furniture, type Mats, type Room,
 } from '../rooms';
 
@@ -319,50 +319,6 @@ function globe(g: Node, M: Mats, x: number, z: number): Mesh {
 
 /** the open book he reads standing as it's built (m across): it's scaled to the book he took (`openAs`) */
 const OPEN_HELD = 0.26;
-/** how thick an open book's cover is (m): its pages lie on it */
-const COVER = 0.012;
-
-/** An open book as built: its two halves' blocks of pages (each in its own frame, x from the spine to its outer edge:
- *  models/book.ts), their printed pages, and its shape. */
-interface OpenBook { blocks: Mesh[]; prints: Mesh[]; shape: BookShape }
-
-/** A book lying open at (x, y, z) turned `turn`, `size` across: its cover, and each half a block of pages from its outer
- *  edge to the spine, curving down into the gutter, its printed page over it edge to spine (models/book.ts). (Two
- *  boxes with a print laid on each left a plain strip and a dark gap at the spine, from play.) */
-function openBook(g: Node, M: Mats, x: number, y: number, z: number, turn: number, size: number, seed: number): OpenBook {
-  const b = new Node();
-  b.position.set(x, y, z);
-  b.rotation.y = turn;
-  g.add(b);
-  const cover = new LitMaterial({ color: [0x5a1814, 0x1e3a24, 0x23304e][seed % 3], roughness: 0.6 });
-  // (its parts named: a harness reads his fingers against them)
-  box(b, size * 1.02, COVER, size * 0.7, 0, 0, 0, cover).name = 'open book cover';
-  const shape = bookShape(size), block = blockGeometry(shape), print = printGeometry(shape);
-  const blocks: Mesh[] = [], prints: Mesh[] = [];
-  for (const sx of [1, -1]) {
-    // (the -x half is the +x half turned round the spine: its print's uv turned round with it, so it reads the same way)
-    const half = new Mesh(block, M.paper);
-    half.name = 'open book half';
-    half.position.y = COVER;
-    half.rotation.y = sx > 0 ? 0 : Math.PI;
-    half.castShadow = half.receiveShadow = true;
-    b.add(half);
-    // (its page one of the page atlas's, by the book's seed: each book its own chapter mark and lines, one image for
-    // them all, `pageTexture`)
-    const geo = sx > 0 ? print : print.clone();
-    if (sx < 0) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); }
-    const paper = M.paper.clone();
-    paper.map = pageTexture(sx < 0, seed);
-    const page = new Mesh(geo, paper);
-    page.receiveShadow = true;
-    page.userData.initial = sx < 0;
-    half.add(page);
-    blocks.push(half);
-    prints.push(page);
-  }
-  return { blocks, prints, shape };
-}
-
 /** A reading desk at (x, z), turned `turn`: its top, legs and a drawer front; an open book, a stack, a quill in its
  *  inkwell, scrolls, and a candle (its light one of the room's ten); a stool at it. */
 function readingDesk(g: Node, M: Mats, b: Build, loose: Shelving, x: number, z: number, turn: number, seed: number): void {

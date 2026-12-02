@@ -132,10 +132,12 @@ export const SPOT_IDS: readonly SpotId[] = [
  *  "only so many can be on display at once"). Fewer than the spots, so where each stands is a choice. */
 export const DISPLAY_MOST = 8;
 
-/** where the placement menu is opened (the room's frame): the curios lectern (world/curiosLectern.ts) by the mantel,
- *  clear of the hearth's stone, the desk's stool and the way in, and where its reader stands, west of it, the mantel
- *  over it as he reads */
-export const ARRANGE_AT = { at: [2.6, 1.35] as [number, number], stand: [1.85, 1.35] as [number, number] };
+/** where the placement menu is opened (the room's frame): the curios lectern (world/curiosLectern.ts) at the west wall by
+ *  the door, where the room's own save-slot pedestal stood (from play, Kenneth's: "swap with save slot pedestal, we
+ *  don't need it, we already got one near hall of heroes": the village's chronicle on the hall's porch opens the same
+ *  save slots), and where its reader stands, east of it, facing the wall (the house's half is 4.6 by 3.6: its x is
+ *  -4.6 + 0.9, its z 3.6 - 1.6) */
+export const ARRANGE_AT = { at: [-3.7, 2.0] as [number, number], stand: [-2.6, 2.0] as [number, number] };
 
 /** The house of records' object that opens the placement menu (data/houses/records.ts). */
 export function arrangeObject(): Omit<VillageObject, 'room'> {

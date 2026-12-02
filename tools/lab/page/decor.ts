@@ -26,6 +26,7 @@ import { toVillage } from './village';
 import { shot } from './decorShots';
 import { goInto, goOut, SETTLE, standAt, type Findings } from './decorStand';
 import { inTheRecords, recordsCanaries } from './decorRecords';
+import { lecternCanaries, saveSlotsReachable } from './decorLecterns';
 
 /** `--canary`: a fault planted in each check. */
 export interface DecorOptions {
@@ -270,6 +271,7 @@ function canaryRead(f: Findings): string[] {
     'a spot stocked before its time': f.problems.some((p) => p.includes('before its time: the spot sold shows')),
     'the legendary handed back': f.problems.some((p) => p.includes('wasn\'t taken')),
     ...recordsCanaries(f),
+    ...lecternCanaries(f),
   };
   const all = Object.values(caught).every(Boolean);
   const parts = Object.entries(caught).map(([what, found]) => `${what}: ${found ? 'found' : 'unseen'}`);
@@ -300,6 +302,7 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await restocked(lab, f, options.canary);
   await legendaryPays(lab, f, options.canary);
   await inTheRecords(lab, f, bought, options.canary);
+  await saveSlotsReachable(lab, f, options.canary);
   const pipelines = PIPELINES.made - made;
   f.lines.push(`pipelines made from the shop's door to the end: ${pipelines}`);
   if (pipelines) f.problems.push(`${pipelines} pipelines made in the shop or the house of records`);

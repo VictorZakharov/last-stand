@@ -27,14 +27,12 @@ export const HOUSE: House = {
   id: 'records', cottage: 0, name: 'House of Records', half: [4.6, 3.6], high: 3.3,
   // (what it keeps is kept: studded and locked)
   door: 'studded',
-  objects: ([rx, rz]) => [
+  objects: () => [
     // (the great ledger on its lectern, before the trophies)
     { id: 'ledger', use: 'records', at: [0, -0.9], reach: 1.9, stand: [0, 0.4], label: 1.45, tall: 1.6,
       name: 'Great Ledger', verb: 'Read the records' },
-    // (the Chronicle's own lectern, at home here: the save slots, as the one on the hall's porch)
-    { id: 'roomChronicle', use: 'chronicle', at: [-rx + 0.9, rz - 1.6], reach: 1.7, stand: [-rx + 2.0, rz - 1.6],
-      label: 1.5, tall: 1.6, name: 'Chronicle', verb: 'Save slots' },
-    // (the curios lectern by the mantel: where the curios bought stand is arranged, data/decor.ts)
+    // (the curios lectern at the west wall by the door, where a second save-slot pedestal stood: the save slots are
+    // the Chronicle's lectern on the hall's porch alone; where the curios bought stand is arranged, data/decor.ts)
     arrangeObject(),
   ],
 };
