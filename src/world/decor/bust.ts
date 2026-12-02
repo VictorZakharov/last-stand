@@ -1,54 +1,271 @@
-// The Marble Bust (data/decor.ts, a grand piece): a marble bust of a bearded elder, his hair swept back from a high brow, a
-// fold of toga over one shoulder, on a turned socle of marble and a stepped plinth of dark slate edged in brass.
-import { Node } from '../../engine/api/index.ts';
+// The Marble Bust (data/decor.ts, a grand piece): a classical portrait bust in white veined marble, the head the
+// game's own sculpted head (entities/models/head.ts: the mage's, clean-shaven with his hair cropped short, a Roman
+// portrait's), his neck, shoulders and chest cut off in a curve below the collarbones, a cloak over his left shoulder
+// pinned by a round brooch and falling across his chest in folds, on a round turned socle. One marble for all of it,
+// its veins painted into each part's vertex colours by where the part is in the stone, so they run on unbroken from
+// the chest up into the neck and the face.
+// (a face sculpted of spheres and boxes read as a cartoon, a box for a face and a slot for a mouth: from play,
+// Kenneth's "This model is terrible")
+import { Attribute, Geometry, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, slab, turned } from '../decorKit';
+import { createKit } from '../../core/materials';
+import { EYE, type FaceId } from '../../entities/models/face';
+import {
+  HERO_HEADS, buildNeck, headFor, headMade, headShapes, toGroup, type HeadSpec,
+} from '../../entities/models/head';
+import { fineMats, part, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
+/** the bust's scale against a life-size man (the head kit's metres): the whole within `PIECE_ROOM`'s height */
+const SCALE = 0.48;
+/** the socle's height (m, the piece's own) and the bust's foot on it, a life-size bust's metres under the chin */
+const SOCLE_TOP = 0.072;
+const CUT = -0.29;
+/** the neck joint under the head's (m): the neck kit's length, life size */
+const NECK = 0.085;
+
+/** The head whose geometry is there already (made by the head workers as the game loads): the mage's own first look,
+ *  else the look he's played in (every hero's chosen head is made ahead), so the bust sculpts nothing as it's built. */
+function bustHead(): HeadSpec {
+  const own = HERO_HEADS.mage;
+  if (headMade(own)) return own;
+  const played = headFor('mage');
+  return headMade(played) ? played : own;
+}
+
+// --- the stone's veins: a value noise in the stone's space (life-size metres)
+
+const hash = (x: number, y: number, z: number): number => {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** a smooth noise in [0, 1] at `p` */
+function noise(x: number, y: number, z: number): number {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = smooth(x - ix), fy = smooth(y - iy), fz = smooth(z - iz);
+  const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+  const plane = (k: number): number => mix(
+    mix(hash(ix, iy, iz + k), hash(ix + 1, iy, iz + k), fx),
+    mix(hash(ix, iy + 1, iz + k), hash(ix + 1, iy + 1, iz + k), fx), fy);
+  return mix(plane(0), plane(1), fz);
+}
+
+/** a few octaves of `noise` */
+function fbm(x: number, y: number, z: number): number {
+  let sum = 0, amp = 0.5, f = 1;
+  for (let o = 0; o < 4; o++) {
+    sum += amp * noise(x * f, y * f, z * f);
+    amp *= 0.5;
+    f *= 2.1;
+  }
+  return sum;
+}
+
+/** the marble's ground (linear) and its veins' grey */
+// (a little cool: the rooms' firelight is orange, and a warm white read as tan)
+const GROUND = [0.76, 0.79, 0.84] as const;
+const VEIN = [0.5, 0.52, 0.55] as const;
+
+/** How much of a vein is at `p` (life-size metres): thin grey lines winding through the stone on a slant, a second
+ *  fainter set crossing them, and a cloud of faint shading. */
+function veinAt(x: number, y: number, z: number): number {
+  const warp = fbm(x * 9, y * 9, z * 9) * 3.2;
+  const main = Math.abs(Math.sin((x * 0.8 + y * 1.3 + z * 0.4) * 26 + warp));
+  const fine = Math.abs(Math.sin((x * -1.1 + y * 0.6 + z * 0.9) * 41 + warp * 1.4));
+  // (soft-edged and faint: drawn sharp and dark they read as cracks and scars across the face)
+  const line = Math.max(1 - main / 0.16, 0) ** 2 * 0.7 + Math.max(1 - fine / 0.1, 0) ** 2 * 0.3;
+  const cloud = (fbm(x * 5 + 7, y * 5, z * 5) - 0.5) * 0.3;
+  return Math.min(Math.max(line + cloud, 0), 1);
+}
+
+/** `geo` made a part of the stone: no index, its position and normal alone, and its veins' colours by where each
+ *  corner is (`toStone`: the part's frame into the stone's, life size) */
+function stoned(geo: Geometry, toStone: Mat4): Geometry {
+  const flat = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const name of Object.keys(flat.attributes)) {
+    if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
+  }
+  if (!flat.attributes.normal) flat.computeVertexNormals();
+  const position = flat.attributes.position;
+  const colours = new Float32Array(position.count * 3);
+  const at = new Vec3();
+  for (let i = 0; i < position.count; i++) {
+    at.fromBufferAttribute(position, i).applyMatrix4(toStone);
+    const vein = veinAt(at.x, at.y, at.z);
+    for (let c = 0; c < 3; c++) colours[i * 3 + c] = GROUND[c] + (VEIN[c] - GROUND[c]) * vein;
+  }
+  flat.setAttribute('color', new Attribute(colours, 3));
+  return flat;
+}
+
+/** The hair's cap carved as a marble's hair is: the cap lifted off the scalp in locks combed forward from the crown,
+ *  a groove between each and the locks broken into clumps (laid flat on the skin in one stone, the cap didn't show:
+ *  the bust read as bald). */
+function carvedHair(cap: Geometry): Geometry {
+  const geo = cap.clone();
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const position = geo.attributes.position, normal = geo.attributes.normal;
+  const skull = toGroup(0, 128, -12);
+  const at = new Vec3(), out = new Vec3();
+  for (let i = 0; i < position.count; i++) {
+    at.fromBufferAttribute(position, i);
+    out.fromBufferAttribute(normal, i);
+    const az = Math.atan2(at.x - skull.x, at.z - skull.z);
+    const up = at.y - skull.y;
+    // (smooth where the strands meet at the crown, or they read as a starburst from above)
+    const fromCrown = Math.min(1, Math.max(0, (Math.hypot(at.x - skull.x, at.z - skull.z) - 0.02) / 0.04));
+    const strand = fromCrown * 0.5 + fromCrown * 0.5 * Math.sin(az * 26 + up * 40 + fbm(at.x * 30, at.y * 30, at.z * 30) * 5);
+    const clump = fbm(at.x * 45 + 3, at.y * 45, at.z * 45);
+    const lift = 0.0018 + 0.0042 * strand ** 1.5 * (0.55 + 0.9 * clump);
+    position.setXYZ(i, at.x + out.x * lift, at.y + out.y * lift, at.z + out.z * lift);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// --- the chest and shoulders, cut off below the collarbones (life-size metres, the head's frame: y up from the chin)
+
+/** the shoulders' half width, the chest's depth before and behind, the middle of the section (z) */
+const BODY = { wide: 0.225, front: 0.11, back: 0.095, z: -0.02 };
+/** where the shoulders' roll begins and where it closes round the neck (y), and the neck there (half width, depth) */
+const ROLL = { from: -0.15, to: -0.095, neckWide: 0.07, neckDeep: 0.066 };
+/** the cloak: its band from the left shoulder down across the chest, its folds */
+const CLOAK = { from: [0.16, -0.12], to: [-0.12, CUT], half: 0.07, lift: 0.012, fold: 0.009, folds: 0.04 };
+
+/** the cut's height round the chest: lowest at the breastbone, rising to the arms' stumps at the sides */
+const cutAt = (sinA: number, cosA: number): number => CUT + 0.075 * sinA * sinA + (cosA < 0 ? 0.025 * -cosA : 0);
+
+/** how far the cloak lifts a point of the chest off it (x, y: before it), its folds running down its length */
+function cloakAt(x: number, y: number, cosA: number, top: number): number {
+  const [ax, ay] = CLOAK.from, [bx, by] = CLOAK.to;
+  const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
+  const along = ((x - ax) * dx + (y - ay) * dy) / (len * len);
+  const across = ((x - ax) * -dy + (y - ay) * dx) / len;
+  // (over the shoulder it's gathered whole, before it in the band, fading round to the back)
+  const onShoulder = Math.max(0, Math.min(1, (x - 0.07) / 0.05)) * Math.max(0, Math.min(1, (y + 0.2) / 0.04));
+  const inBand = along > -0.15 && along < 1.05 ? Math.max(0, 1 - (across / CLOAK.half) ** 2) : 0;
+  const front = Math.max(0, Math.min(1, (cosA + 0.35) / 0.4));
+  const cover = Math.max(onShoulder, inBand * front);
+  if (cover <= 0) return 0;
+  // (round-backed folds a few fingers apart, deepening down the band as cloth hangs, a rolled hem along each edge)
+  const folds = (Math.sin((across / CLOAK.folds) * Math.PI * 2 + along * 1.6) * 0.5 + 0.5) ** 0.6 * (0.5 + 0.5 * along);
+  const hem = Math.exp(-(((Math.abs(across) - CLOAK.half * 0.86) / 0.006) ** 2)) * inBand * front;
+  // (its edges a hem rolled thicker, the shoulder's folds gathered under the brooch)
+  return cover ** 0.5 * (CLOAK.lift + CLOAK.fold * folds) * (1 - 0.3 * top) + hem * 0.004;
+}
+
+/** The chest and shoulders: a section round the body (boxy, a man's chest) from the cut up to the shoulders' line,
+ *  then rolled in over the shoulders to close round the neck; the cloak lifted off it; the cut closed under it. */
+function chestGeometry(): Geometry {
+  const round = 96, rows = 52;
+  const positions: number[] = [];
+  const index: number[] = [];
+  const out = new Vec3();
+  for (let row = 0; row <= rows; row++) {
+    const v = row / rows;
+    for (let i = 0; i <= round; i++) {
+      const a = (i / round) * Math.PI * 2;
+      const sinA = Math.sin(a), cosA = Math.cos(a);
+      const sx = Math.sign(sinA) * Math.abs(sinA) ** 0.75;
+      const sz = Math.sign(cosA) * Math.abs(cosA) ** 0.75;
+      const deep = cosA >= 0 ? BODY.front : BODY.back;
+      let x: number, y: number, z: number, roll = 0;
+      // (the upper chest sloping up to the neck before, the collarbones' line: begun level all round it read as a shelf)
+      const from = ROLL.from - 0.04 * Math.max(cosA, 0) ** 2;
+      if (v <= 0.55) {
+        // (the chest, drawn in a little to the cut as the arms' stumps are)
+        const t = v / 0.55;
+        const taper = 0.86 + 0.14 * Math.sin((t * Math.PI) / 2);
+        y = cutAt(Math.abs(sinA), cosA) + (from - cutAt(Math.abs(sinA), cosA)) * t;
+        x = sx * BODY.wide * taper;
+        z = BODY.z + sz * deep * (0.92 + 0.08 * t);
+      } else {
+        // (the shoulders' roll: round over the deltoid, flattening in to the neck, the chest's front rising to it)
+        roll = ((v - 0.55) / 0.45) * (Math.PI / 2);
+        const keep = Math.cos(roll);
+        const wide = ROLL.neckWide + (BODY.wide - ROLL.neckWide) * keep;
+        const depth = ROLL.neckDeep + (deep - ROLL.neckDeep) * keep;
+        y = from + (ROLL.to - from) * Math.sin(roll) - 0.02 * Math.abs(sinA) * Math.sin(roll) * keep;
+        x = sx * wide;
+        z = BODY.z + sz * depth;
+      }
+      // (lifted along the way the surface faces: out round the chest, up over the roll)
+      const lift = cloakAt(x, y, cosA, roll / (Math.PI / 2));
+      out.set(sinA * Math.cos(roll), Math.sin(roll), cosA * Math.cos(roll)).normalize();
+      positions.push(x + out.x * lift, y + out.y * lift, z + out.z * lift);
+    }
+  }
+  const across = round + 1;
+  for (let row = 0; row < rows; row++) {
+    for (let i = 0; i < round; i++) {
+      const a = row * across + i, b = a + across;
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  // (the cut closed: a fan to its middle, facing down)
+  const middle = positions.length / 3;
+  positions.push(0, CUT + 0.02, BODY.z);
+  for (let i = 0; i < round; i++) index.push(middle, i + 1, i);
+  const geo = new Geometry();
+  geo.setAttribute('position', new Attribute(new Float32Array(positions), 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function model(root: Node, M: Mats): void {
-  // (built a little large and brought to the pieces' height)
-  const g = new Node();
-  g.scale.setScalar(0.82);
-  root.add(g);
   void M;
   const F = fineMats();
-  // (the plinth: a stepped block of slate with a brass inlay line, a marble cap)
-  slab(g, 0.22, 0.02, 0.2, [0, 0, 0], F.slate);
-  slab(g, 0.19, 0.06, 0.17, [0, 0.02, 0], F.slate);
-  part(g, shapes.box(0.194, 0.004, 0.174), F.brass, [0, 0.062, 0]);
-  slab(g, 0.2, 0.014, 0.18, [0, 0.08, 0], F.marble);
-  // (the socle: a turned marble stem flaring to the bust's chest)
-  part(g, turned([[0, 0.094], [0.06, 0.094], [0.056, 0.104], [0.036, 0.116], [0.03, 0.14], [0.042, 0.16], [0, 0.16]], 24), F.marble);
-  // (the chest and shoulders: broad, cut off square below the collar bone, a shallow chest)
-  part(g, shapes.sphere(1, 24, 14).scale(0.105, 0.075, 0.062), F.marble, [0, 0.2, 0]);
-  part(g, shapes.box(0.2, 0.05, 0.1), F.marble, [0, 0.168, 0]);
-  // (a fold of toga over the left shoulder and across the chest: a thick band on a slant, its edge a thin ridge)
-  part(g, shapes.cylinder(0.026, 0.026, 0.19, 12).scale(1, 1, 0.55), F.marble, [0.012, 0.205, 0.045], [0, 0, 1.0]);
-  part(g, shapes.torus(0.05, 0.007, 6, 16, Math.PI), F.marble, [-0.05, 0.19, 0.052], [0, 0, 3.4]);
-  // (the neck and the head: a tall skull, a high brow, the cheeks and jaw)
-  part(g, shapes.cylinder(0.026, 0.034, 0.045, 16), F.marble, [0, 0.245, 0.002]);
-  part(g, shapes.sphere(1, 28, 20).scale(0.052, 0.068, 0.058), F.marble, [0, 0.305, 0]);
-  part(g, shapes.sphere(1, 16, 10).scale(0.046, 0.036, 0.044), F.marble, [0, 0.278, 0.012]);
-  // (the face: brow ridge over deep eyes, a straight nose, cheekbones, the mouth hidden in the beard, ears)
-  part(g, shapes.box(0.082, 0.012, 0.016), F.marble, [0, 0.312, 0.052]);
-  for (const s of [-1, 1]) {
-    part(g, shapes.sphere(1, 10, 8).scale(0.011, 0.007, 0.006), F.slate, [s * 0.02, 0.304, 0.056]);
-    part(g, shapes.sphere(1, 10, 8).scale(0.012, 0.01, 0.01), F.marble, [s * 0.026, 0.288, 0.05]);
-    part(g, shapes.sphere(1, 10, 8).scale(0.008, 0.016, 0.01), F.marble, [s * 0.053, 0.295, -0.002]);
+  // (the socle: a round foot with a torus moulding, a cove up to a short stem, flaring to the bust's seat)
+  part(root, stoned(turned([
+    [0, 0], [0.07, 0], [0.07, 0.006], [0.067, 0.011], [0.06, 0.014], [0.052, 0.02], [0.04, 0.028], [0.032, 0.036],
+    [0.029, 0.048], [0.031, 0.056], [0.038, 0.063], [0.047, 0.067], [0.049, 0.072], [0, SOCLE_TOP],
+  ], 48), new Mat4().makeScale(1 / SCALE, 1 / SCALE, 1 / SCALE)), F.veined);
+
+  // (the bust, life size in a node of its own scaled down, its cut resting on the socle)
+  const bust = new Node();
+  bust.scale.setScalar(SCALE);
+  bust.position.set(0, SOCLE_TOP - (CUT + 0.02) * SCALE, -BODY.z * SCALE);
+  root.add(bust);
+  const same = new Mat4();
+  part(bust, stoned(chestGeometry(), same), F.veined);
+
+  // (the brooch pinning the cloak on the left shoulder: a boss with a ring round it)
+  const pin = new Vec3(0.15, -0.13, 0.055);
+  const facing: [number, number, number] = [-0.55, 0.45, 0];
+  const boss = part(bust, stoned(shapes.sphere(0.026, 20, 12).scale(1, 1, 0.5),
+    new Mat4().makeTranslation(pin.x, pin.y, pin.z)), F.veined, [pin.x, pin.y, pin.z], facing);
+  boss.updateMatrix();
+  part(bust, stoned(shapes.torus(0.029, 0.006, 8, 28), boss.matrix), F.veined, [pin.x, pin.y, pin.z], facing);
+
+  // (the head and its neck: the game's own sculpted head, its hair the cap's short crop, the eyes blank in their
+  // sockets as a marble portrait's are)
+  const spec = bustHead();
+  const who: FaceId = spec.who;
+  const head = new Node();
+  bust.add(head);
+  const headShape = headShapes(who, spec);
+  if (headShape.cap) part(head, stoned(carvedHair(headShape.cap), same), F.veined);
+  for (const geo of [headShape.skin, ...headShape.ears, headShape.beard?.volume]) {
+    if (geo) part(head, stoned(geo, same), F.veined);
   }
-  part(g, shapes.cone(0.012, 0.04, 4).scale(1, 1, 0.8), F.marble, [0, 0.292, 0.06], [0.2, 0, 0]);
-  part(g, shapes.sphere(1, 10, 8).scale(0.016, 0.008, 0.01), F.marble, [0, 0.268, 0.056]);
-  // (the beard: a thick wedge from the cheeks to a point at the chest, in three fluted locks; the moustache over it)
-  part(g, shapes.sphere(1, 18, 12).scale(0.04, 0.052, 0.034), F.marble, [0, 0.252, 0.034]);
-  for (const x of [-0.022, 0, 0.022]) {
-    part(g, shapes.cone(0.014, 0.05, 6), F.marble, [x, 0.215, 0.05], [Math.PI + 0.12, x * 6, 0]);
+  for (const side of [1, -1]) {
+    const at = toGroup(side * EYE.x, EYE.y, EYE.z);
+    const eye = headShape.eye.clone().translate(at.x, at.y, at.z);
+    part(head, stoned(eye, same), F.veined);
   }
-  part(g, shapes.capsule(0.006, 0.05, 4, 8).rotateZ(Math.PI / 2), F.marble, [0, 0.272, 0.062]);
-  // (the hair swept back over the skull in waves: a cap, and rolls of locks behind each ear and across the crown)
-  part(g, shapes.sphere(1, 24, 12, 0, Math.PI * 2, 0, 1.2).scale(0.056, 0.06, 0.063), F.marble, [0, 0.318, -0.006], [-0.3, 0, 0]);
-  for (let k = 0; k < 5; k++) {
-    part(g, shapes.torus(0.05 - k * 0.003, 0.006, 6, 20, Math.PI * 0.9), F.marble, [0, 0.318 + k * 0.01, -0.012 - k * 0.002],
-      [0.9 - k * 0.15, 0, Math.PI * 0.55]);
+  // (the neck kit's own neck under it, matched to the head's skin at its seam; its kit material swapped for the stone)
+  const neckJoint = new Node();
+  neckJoint.position.set(0, -NECK, 0);
+  bust.add(neckJoint);
+  buildNeck(neckJoint, createKit(), who, NECK);
+  for (const neck of [...neckJoint.children]) {
+    const mesh = neck as unknown as { geometry: Geometry; isMesh?: boolean };
+    if (!mesh.isMesh) continue;
+    neck.removeFromParent();
+    part(neckJoint, stoned(mesh.geometry, new Mat4().makeTranslation(0, -NECK, 0)), F.veined);
+    mesh.geometry.dispose();
   }
-  for (const s of [-1, 1]) part(g, shapes.sphere(1, 12, 8).scale(0.016, 0.03, 0.02), F.marble, [s * 0.046, 0.28, -0.02]);
 }

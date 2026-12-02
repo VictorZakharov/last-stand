@@ -56,16 +56,24 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
   },
   brooch: (cx) => {
     oval(cx, 0, 0, 0.32, 0.24);
-    oval(cx, 0, 0, 0.16, 0.12);
-    for (let k = 0; k < 6; k++) oval(cx, Math.sin(k) * 0.25, Math.cos(k) * 0.18, 0.03, 0.03);
+    oval(cx, 0, 0, 0.27, 0.2);
+    oval(cx, 0, 0, 0.13, 0.1);
+    for (let k = 0; k < 8; k++) oval(cx, Math.sin(k * Math.PI / 4) * 0.2, Math.cos(k * Math.PI / 4) * 0.15, 0.025, 0.025);
   },
   bust: (cx) => {
-    oval(cx, 0, -0.22, 0.13, 0.16);
-    cx.moveTo(-0.32, 0.25);
-    cx.quadraticCurveTo(-0.3, -0.02, 0, -0.04);
-    cx.quadraticCurveTo(0.3, -0.02, 0.32, 0.25);
-    cx.closePath();
-    cx.rect(-0.2, 0.25, 0.4, 0.18);
+    oval(cx, 0, -0.26, 0.11, 0.15);
+    stroke(cx, -0.05, -0.12, -0.05, -0.02);
+    stroke(cx, 0.05, -0.12, 0.05, -0.02);
+    cx.moveTo(-0.32, 0.24);
+    cx.quadraticCurveTo(-0.34, -0.04, -0.05, -0.02);
+    cx.lineTo(0.05, -0.02);
+    cx.quadraticCurveTo(0.34, -0.04, 0.32, 0.24);
+    cx.quadraticCurveTo(0, 0.3, -0.32, 0.24);
+    stroke(cx, -0.1, 0.27, -0.06, 0.34);
+    stroke(cx, 0.1, 0.27, 0.06, 0.34);
+    stroke(cx, -0.18, 0.42, 0.18, 0.42);
+    stroke(cx, -0.06, 0.34, -0.18, 0.42);
+    stroke(cx, 0.06, 0.34, 0.18, 0.42);
   },
   candlesticks: (cx) => {
     for (const x of [-0.18, 0.18]) {
@@ -208,7 +216,8 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     oval(cx, 0, -0.3, 0.06, 0.06);
   },
   ring: (cx) => {
-    oval(cx, 0, 0.1, 0.32, 0.32);
+    oval(cx, 0, 0.1, 0.3, 0.3);
+    oval(cx, 0, -0.26, 0.08, 0.07);
   },
   sapphireRing: (cx) => {
     oval(cx, 0, 0.1, 0.3, 0.3);

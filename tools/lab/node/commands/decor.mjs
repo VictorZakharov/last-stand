@@ -30,7 +30,8 @@ export default {
     },
     pieces: {
       kind: 'switch',
-      help: 'only the pieces: each model alone on the mantel, close up from before it and from over it (no checks)',
+      help: 'only the pieces: each model alone on the mantel, close up from before it, three-quarters and over it, '
+        + "and from a player's distance (no checks)",
     },
     faces: {
       kind: 'switch',

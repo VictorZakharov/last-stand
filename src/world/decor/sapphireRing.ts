@@ -1,51 +1,42 @@
-// The Sapphire Ring (data/decor.ts): a silver ring with an oval sapphire in a halo of eight small diamonds, its shoulders
-// scrolled, laid on a plump tufted velvet cushion with a button in its middle, piped in silver and tasselled at the corners,
-// in a shallow silver dish on three ball feet.
-import { Node, Vec3 } from '../../engine/api/index.ts';
+// The Sapphire Ring (data/decor.ts): a silver ring as a jeweller would show it: its band a polished D tapering up its
+// shoulders to four claws, an oval sapphire cut deep set east to west in them, a halo of seed pearls round its girdle;
+// standing upright in the slit between the two rolls of a small velvet ring cushion, so its band shows whole above them,
+// in a shallow dish of brushed silver on three ball feet with a plain rolled rim.
+// (its band seen edge on, a halo of big pearls and forty beads round the dish's rim, it read as "a flower or lollipop on
+// a stick", the beads as fairy lights: from play, Kenneth's)
+import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, ring, setStone, turned } from '../decorKit';
+import { fineMats, part, turned } from '../decorKit';
+import { jewellersRing, satinMetals } from '../jewelKit';
 import type { Mats } from '../rooms';
+
+/** the dish's floor, the cushion's two rolls (their radius, length and the slit between them) */
+const FLOOR = 0.02;
+const ROLL = { r: 0.022, long: 0.07, slit: 0.0034 };
+/** the ring, about three times a real one's size so it reads from the room (at twice, its stone was a blue dot) */
+const RING = { inside: 0.025, thick: 0.0052, wide: 0.0074, taper: 0.38, stone: 0.0098, long: 1.25, claws: 4, pearls: 14 };
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  // (the dish: a shallow round of silver on three ball feet, its rim beaded)
+  const satin = satinMetals();
+  // (the dish: three ball feet, a shallow bowl rising to a plain rolled rim, all of one turning)
   for (let k = 0; k < 3; k++) {
     const a = k * Math.PI * 2 / 3 + 0.5;
-    part(g, shapes.sphere(0.011, 8, 6), F.silver, [Math.sin(a) * 0.08, 0.009, Math.cos(a) * 0.08]);
+    part(g, shapes.sphere(0.011, 10, 8), satin.brushed, [Math.sin(a) * 0.058, 0.009, Math.cos(a) * 0.058]);
   }
-  part(g, turned([[0, 0.01], [0.06, 0.01], [0.11, 0.02], [0.125, 0.034], [0.122, 0.036], [0.105, 0.028], [0.05, 0.02], [0, 0.02]], 36), F.silver);
-  for (let k = 0; k < 30; k++) {
-    const a = k * Math.PI / 15;
-    part(g, shapes.sphere(0.0042, 6, 4), F.silver, [Math.sin(a) * 0.1235, 0.0365, Math.cos(a) * 0.1235]);
+  part(g, turned([[0, 0.012], [0.055, 0.012], [0.08, 0.018], [0.087, 0.025], [0.09, 0.031], [0.088, 0.035],
+    [0.083, 0.035], [0.08, 0.029], [0.075, 0.025], [0.055, FLOOR], [0, FLOOR]], 48), satin.brushed);
+  // (the cushion: two plump velvet rolls side by side across the dish, the ring held in the slit between them)
+  const rollY = FLOOR + ROLL.r * 0.92;
+  for (const side of [-1, 1]) {
+    part(g, shapes.capsule(ROLL.r, ROLL.long, 8, 20).rotateZ(Math.PI / 2), F.velvetRed,
+      [0, rollY, side * (ROLL.r + ROLL.slit / 2)]);
   }
-  // (the cushion: a pillow of blue velvet, plump in the middle, pinched at four tufts, silver piping round its seam)
-  const pillow = new Node();
-  pillow.position.set(0, 0.026, 0);
-  g.add(pillow);
-  part(pillow, shapes.sphere(1, 24, 14).scale(0.092, 0.03, 0.092), F.velvetRed, [0, 0.02, 0]);
-  ring(pillow, 0.092, 0.003, F.silver, [0, 0.017]);
-  part(pillow, shapes.sphere(0.0065, 8, 6), F.silver, [0, 0.048, -0.04]);
-  for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2 + Math.PI / 4;
-    part(pillow, shapes.sphere(0.006, 8, 6), F.silver, [Math.sin(a) * 0.052, 0.036, Math.cos(a) * 0.052]);
-    const out = new Vec3(Math.sin(a), 0, Math.cos(a));
-    part(pillow, shapes.cone(0.009, 0.026, 8), F.silver, [out.x * 0.1, 0.012, out.z * 0.1], [out.z * 0.6, 0, -out.x * 0.6]);
-  }
-  // (the ring: a silver hoop, scrolled shoulders, the oval sapphire in a halo of eight diamonds, lying on its side)
-  const hoop = new Node();
-  hoop.position.set(0, 0.058, 0.014);
-  hoop.rotation.x = 0.28;
-  hoop.scale.setScalar(1.8);
-  pillow.add(hoop);
-  part(hoop, shapes.torus(0.0125, 0.0028, 8, 24).rotateY(Math.PI / 2), F.silver, [0, 0.0125, 0]);
-  for (const s of [-1, 1]) {
-    part(hoop, shapes.sphere(1, 8, 6).scale(0.0036, 0.0036, 0.006), F.silver, [0, 0.0235, s * 0.0075], [s * 0.4, 0, 0]);
-  }
-  part(hoop, shapes.cylinder(0.012, 0.007, 0.007, 12), F.silver, [0, 0.0262, 0]);
-  setStone(hoop, 0.0105, new Vec3(0, 0.0305, 0), new Vec3(0, 1, 0), F.sapphire, F.silver);
-  for (let k = 0; k < 8; k++) {
-    const a = k * Math.PI / 4;
-    part(hoop, shapes.sphere(0.0028, 6, 5), F.moonstone, [Math.sin(a) * 0.0145, 0.0332, Math.cos(a) * 0.0145]);
-  }
+  // (the ring upright in the slit, its foot down between the rolls, leaning a little towards the room)
+  const ring = new Node();
+  ring.position.set(0, rollY + RING.inside + RING.thick * 0.4, 0);
+  ring.rotation.x = 0.22;
+  g.add(ring);
+  jewellersRing(ring, RING, satin.silver, F.sapphire, F.pearl);
 }

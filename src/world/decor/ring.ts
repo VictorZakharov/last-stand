@@ -1,12 +1,15 @@
-// The Garnet Ring (data/decor.ts): a gold ring set with a garnet in six claws, the band tapering and beaded at the
-// shoulders, sitting in a slit of a velvet roll in a leather ring box open on its hinge: the box's body gold-tooled, its
-// lid raised and lined in cream silk with a little brass catch.
+// The Garnet Ring (data/decor.ts): a gold solitaire, a round garnet cut deep in six claws, its band a polished D
+// tapering up its shoulders, standing upright in the slit of a velvet roll so its band shows whole to the room, in a
+// leather ring box open on its hinge: the box's body gold-tooled, its lid raised and lined in cream silk with a little
+// brass catch. (Its band stood edge on to the room, a stick under the stone.)
 import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, ring, setStone, slab, turned } from '../decorKit';
+import { fineMats, part, slab } from '../decorKit';
+import { jewellersRing, satinMetals } from '../jewelKit';
 import type { Mats } from '../rooms';
-import { Vec3 } from '../../engine/api/index.ts';
 
+/** the ring, about three times a real one's size so it reads from the room */
+const RING = { inside: 0.024, thick: 0.0054, wide: 0.0075, taper: 0.35, stone: 0.0094, long: 1, claws: 6, pearls: 0 };
 /** the box's breadth, depth and height (m) */
 const BOX = { w: 0.21, d: 0.16, high: 0.06 };
 
@@ -21,22 +24,15 @@ export function model(g: Node, M: Mats): void {
   slab(g, BOX.w - 0.02, 0.006, BOX.d - 0.02, [0, BOX.high, 0], F.velvetRed);
   const top = BOX.high + 0.006;
   // (the roll the ring stands in: a plump velvet cylinder with a slit along its top, ends capped)
-  part(g, shapes.cylinder(0.026, 0.026, 0.13, 20).rotateZ(Math.PI / 2), F.velvetRed, [0, top + 0.014, 0]);
-  part(g, shapes.box(0.12, 0.002, 0.003), F.ebony, [0, top + 0.04, 0]);
-  ring(g, 0.0262, 0.0015, F.gold, [0, top + 0.014, 0]);
-  // (the ring in the slit: a band seen end on, tapering up to the claws: its hoop a torus, the stone on top)
+  const rollY = top + 0.014, rollR = 0.026;
+  part(g, shapes.cylinder(rollR, rollR, 0.13, 24).rotateZ(Math.PI / 2), F.velvetRed, [0, rollY, 0]);
+  part(g, shapes.box(0.12, 0.002, 0.003), F.ebony, [0, rollY + rollR - 0.0005, 0]);
+  // (the ring in the slit, its foot down in the roll, its band whole above it, leaning a little towards the room)
   const band = new Node();
-  band.position.set(0, top + 0.019, 0);
-  band.scale.setScalar(1.7);
+  band.position.set(0, rollY + rollR - 0.006 + RING.inside + RING.thick, 0);
+  band.rotation.x = 0.18;
   g.add(band);
-  part(band, shapes.torus(0.0125, 0.0026, 8, 24).rotateY(Math.PI / 2), F.gold, [0, 0.0125, 0]);
-  for (const s of [-1, 1]) part(band, shapes.sphere(0.0034, 6, 4), F.gold, [0, 0.0235, s * 0.0065]);
-  part(band, shapes.cylinder(0.0075, 0.005, 0.01, 8), F.gold, [0, 0.0278, 0]);
-  setStone(band, 0.0105, new Vec3(0, 0.035, 0), new Vec3(0, 1, 0), F.garnet, F.gold);
-  for (let k = 0; k < 6; k++) {
-    const a = k * Math.PI / 3;
-    part(band, shapes.cone(0.0021, 0.01, 5), F.gold, [Math.sin(a) * 0.0103, 0.0395, Math.cos(a) * 0.0103], [Math.cos(a) * -0.3, 0, Math.sin(a) * 0.3]);
-  }
+  jewellersRing(band, RING, satinMetals().gold, F.garnet, F.pearl);
   // (the lid: raised behind, a leather shell with a cream silk lining and a tooled gold edge; a brass hinge and a front catch)
   const lid = new Node();
   lid.position.set(0, BOX.high + 0.004, -BOX.d / 2);
@@ -48,6 +44,4 @@ export function model(g: Node, M: Mats): void {
   part(lid, shapes.cylinder(0.014, 0.014, 0.002, 20), F.gold, [0, 0.0205, BOX.d / 2]);
   part(g, shapes.cylinder(0.0045, 0.0045, 0.07, 8).rotateZ(Math.PI / 2), F.brass, [0, BOX.high + 0.004, -BOX.d / 2]);
   part(g, shapes.box(0.018, 0.012, 0.006), F.brass, [0, BOX.high - 0.012, BOX.d / 2 + 0.003]);
-  void turned;
-  void slab;
 }

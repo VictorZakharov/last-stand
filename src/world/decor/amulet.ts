@@ -1,10 +1,12 @@
 // The Amulet under Glass (data/decor.ts; one of the goods on Odo's display table, from play: "its items should be buyable
-// curios too"): a sapphire in a gold oval, a rope of gold beads round it and a bail at its head, leaning back on a plump
+// curios too"): a sapphire in a gold oval, a twisted gold rope round it and a bail at its head, leaning back on a plump
 // velvet cushion, its chain of links laid round the cushion's crown; a glass cloche over it with a turned knob, its rim
-// in a brass ring let into a moulded walnut base.
+// in a brass ring let into a moulded walnut base. Its fine gold is satin (jewelKit.ts): polished, its rope of eighteen
+// beads and its forty links bloomed in the fire as fairy lights, as the sapphire ring's did (from play, Kenneth's).
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { fineMats, part, ring, setStone, turned } from '../decorKit';
+import { rope, satinMetals } from '../jewelKit';
 import type { Mats } from '../rooms';
 
 /** the base's top, the cushion's radius and squash, the cloche's rim radius and height (m) */
@@ -21,6 +23,7 @@ const cushionAt = (x: number, z: number): number =>
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
+  const fine = satinMetals().gold;
   // (the base: a moulded walnut disc, a cove under its lip, a brass ring its cloche stands in)
   part(g, turned([[0, 0], [0.088, 0], [0.09, 0.004], [0.086, 0.008], [0.082, 0.012], [0.084, 0.018], [0.08, BASE],
     [0, BASE]], 40), F.walnut);
@@ -42,7 +45,7 @@ export function model(g: Node, M: Mats): void {
   for (let k = 0; k < CHAIN.links; k++) {
     const angle = (k / CHAIN.links) * Math.PI * 2;
     const x = Math.sin(angle) * CHAIN.loop, z = -CHAIN.back + Math.cos(angle) * CHAIN.loop * 0.9;
-    const mesh = part(g, link, F.gold, [x, middle + cushionAt(x, z) + 0.0009, z]);
+    const mesh = part(g, link, fine, [x, middle + cushionAt(x, z) + 0.0009, z]);
     const along = new Vec3(Math.cos(angle), 0, -Math.sin(angle) * 0.9).normalize();
     mesh.quaternion.copy(new Quat().setFromUnitVectors(new Vec3(1, 0, 0), along));
     if (k % 2) mesh.quaternion.multiply(new Quat().setFromAxisAngle(new Vec3(1, 0, 0), Math.PI / 2));
@@ -57,16 +60,13 @@ export function model(g: Node, M: Mats): void {
   const oval = new Node();
   oval.scale.set(1, 1.25, 1);
   pendant.add(oval);
-  part(oval, shapes.cylinder(0.019, 0.019, 0.003, 28).rotateX(Math.PI / 2), F.gold, [0, 0, -0.0025]);
-  part(oval, shapes.torus(0.0195, 0.0026, 8, 32), F.gold);
-  for (let k = 0; k < 18; k++) {
-    const angle = (k / 18) * Math.PI * 2;
-    part(oval, shapes.sphere(0.0018, 6, 4), F.gold, [Math.sin(angle) * 0.0232, Math.cos(angle) * 0.0232, 0.0004]);
-  }
-  setStone(oval, 0.0135, new Vec3(0, 0, 0.0005), new Vec3(0, 0, 1), F.sapphire, F.gold);
-  part(pendant, shapes.torus(0.0045, 0.0013, 6, 14), F.gold, [0, 0.0305, -0.0005], [0, Math.PI / 2, 0]);
-  part(pendant, shapes.sphere(0.003, 8, 6), F.gold, [0, -0.0285, 0]);
-  setStone(pendant, 0.0042, new Vec3(0, -0.0345, 0.0005), new Vec3(0, -0.4, 1), F.sapphire, F.gold);
+  part(oval, shapes.cylinder(0.019, 0.019, 0.003, 28).rotateX(Math.PI / 2), fine, [0, 0, -0.0025]);
+  part(oval, shapes.torus(0.0195, 0.0026, 8, 32), fine);
+  part(oval, rope(0.0232, 0.0026).rotateX(Math.PI / 2), fine, [0, 0, 0.0004]);
+  setStone(oval, 0.0135, new Vec3(0, 0, 0.0005), new Vec3(0, 0, 1), F.sapphire, fine);
+  part(pendant, shapes.torus(0.0045, 0.0013, 6, 14), fine, [0, 0.0305, -0.0005], [0, Math.PI / 2, 0]);
+  part(pendant, shapes.sphere(0.003, 8, 6), fine, [0, -0.0285, 0]);
+  setStone(pendant, 0.0042, new Vec3(0, -0.0345, 0.0005), new Vec3(0, -0.4, 1), F.sapphire, fine);
   // (the cloche: a shell of glass, its wall's two faces round a rounded rim, a shoulder, a neck and a turned knob)
   const { r, high, wall } = CLOCHE;
   const outside: [number, number][] = [[r, 0], [r, high * 0.55], [r * 0.95, high * 0.7], [r * 0.8, high * 0.82],
