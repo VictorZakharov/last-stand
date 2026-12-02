@@ -24,7 +24,7 @@ const SPREAD = { studies: 3, books: 4, fewest: 6 };
 const HOLD = { least: 25, most: 42, palmFront: 0.01, tipsOver: 0.03 };
 /** the most the camera's move from frame to frame may change in a frame (m) and its turn (deg), through a take */
 const SMOOTH = { move: 0.012, turn: 1.0 };
-/** how far past his chest's middle a wrist may go as he takes and lays down a book (m), while both hands are on it: both
+/** how far past his body's middle a wrist may go as he takes and lays down a book (m), while both hands are on it: both
  *  hands on a book's two ends a little to one side of him take one a few centimetres over as a person's do; crossed,
  *  one hand over the other, they swap sides, which is caught whatever the reach and whatever holds them (the put-down
  *  Kenneth saw went 30 cm over). One hand alone reaching across to a book on his other side is no crossing: Hollis's
@@ -61,19 +61,19 @@ function eyeOf(head: Node): Node | undefined {
 
 const _a = new Vec3(), _b = new Vec3();
 
-/** How far each of `hands` stands to the left of the chest's middle (m), across the way the chest faces, read in the
- *  body's frame (`root`). Read across the body's own facing, a hero turned at the chest to look along a case's shelves
- *  (up to half a radian as he looks to its end) with a book in both hands read his right wrist 10.6 cm past his middle,
- *  his arms never crossed against his body. */
-function acrossChest(root: Node, chest: Node, hands: readonly Node[]): number[] {
-  const middle = root.worldToLocal(chest.getWorldPosition(new Vec3()));
-  const ahead = root.worldToLocal(chest.getWorldPosition(new Vec3()).add(chest.getWorldDirection(new Vec3())));
-  const yaw = Math.atan2(ahead.x - middle.x, ahead.z - middle.z);
-  return hands.map((hand) => {
-    const at = root.worldToLocal(hand.getWorldPosition(new Vec3())).sub(middle);
-    return at.x * Math.cos(yaw) - at.z * Math.sin(yaw);
-  });
+/** Each hand's reach and its aim in his frame (his left +x, ahead +z), for a line saying what held it there: it found
+ *  a book's cradle left in his hands from the book before as he looked for the next (`stand` in scholarRounds.ts). */
+function aimsSaid(p: Player): string {
+  const act = readerOf(p)?.act;
+  if (!act) return 'no reader';
+  const said = (name: string, aim: { at: Vec3 } | null, reach: number): string => {
+    if (!aim) return `${name} no aim (reach ${reach.toFixed(2)})`;
+    const at = p.model.root.worldToLocal(aim.at.clone());
+    return `${name} aimed at ${at.x.toFixed(2)}, ${at.y.toFixed(2)}, ${at.z.toFixed(2)} (reach ${reach.toFixed(2)})`;
+  };
+  return `${said('left', act.handL, act.reachL)}, ${said('right', act.handR, act.reachR)}`;
 }
+
 
 /** The books a few studies draw: how many spots of the shelves' they reach, and how many of their books lie at a hand's
  *  height (every one of them, by how they're found). */
@@ -177,9 +177,10 @@ export class BookWatch {
       this.lastAt = at;
       this.lastYaw = yaw;
     }
-    // (his wrists across his chest's middle, as it faces: his left is +x; each kept on its side)
+    // (his wrists in his own frame: his left is +x; each kept on its side)
     const j = p.model.joints!;
-    const [left, right] = acrossChest(p.model.root, j.chest, [j.handL, j.handR]);
+    const left = p.model.root.worldToLocal(j.handL.getWorldPosition(_a)).x;
+    const right = p.model.root.worldToLocal(j.handR.getWorldPosition(_b)).x;
     // (the wrists swapped, the left right of the right, count as crossed by how far apart)
     const both = (readerOf(p)?.act.reachL ?? 0) > 0.99 && (readerOf(p)?.act.reachR ?? 0) > 0.99;
     const past = both ? Math.max(-left, right, right - left) : right - left;
@@ -188,7 +189,7 @@ export class BookWatch {
       const swapped = right - left >= Math.max(-left, right);
       const which = swapped ? 'wrists swapped' : -left > right ? 'left wrist' : 'right wrist';
       this.crossedAt = `his ${which}, ${s.t.toFixed(2)} s into the ${s.phase} of `
-        + `${s.src.kind} book ${s.src.id}, ${readerOf(p)?.rounds.doing ?? 'no beat'}`;
+        + `${s.src.kind} book ${s.src.id}, ${readerOf(p)?.rounds.doing ?? 'no beat'}; ${aimsSaid(p)}`;
     }
     // (his reader's beats, each as it begins)
     const doing = readerOf(p)?.rounds.doing;

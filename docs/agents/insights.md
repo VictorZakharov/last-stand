@@ -101,9 +101,10 @@ Hollis". `game/studyBooks.ts`:
   walk off the east case's stand went straight at the next book, past the hearth, into a gap 0.8 m wide. His walk
   turns onto its next point only once his whole body sees it (`routeStep` in `entities/player.ts`): turned at a
   stride whatever stood between, he cut the corner of the back table and stood against it.
-- **His wrists are read across his chest** (`acrossChest` in the lab's `insightsBooks.ts`): he turns at the chest to
-  look along a case (up to half a radian at its end), and read across his body's own facing a book held in both hands
-  read his right wrist 10.6 cm past his middle, his arms never crossed against his body.
+- **A reader's hands let go as he's stood** (`stand` in `world/scholarRounds.ts`), not at `standing`'s first step: a
+  book begun before that step (the lab's takes at every place, then the study) was looked for with the last book's
+  cradle in his hands, holding nothing, his right wrist 15 cm across his chest (the take's failure line says each
+  hand's aim, `aimsSaid`).
 - **The tables stand by the room's sides** (from Kenneth's play of the preview: "have it be on the sides, not middle
   of room"): one stood between the rugs and the globe; it's by the front wall west of the door now, each table 0.6
   to 1.25 m off its nearest wall, the room's middle clear. Under the front's east window it walled off the floor

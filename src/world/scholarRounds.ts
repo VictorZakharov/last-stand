@@ -1627,6 +1627,10 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       for (const slot of gaps.splice(0)) showSlot(slot, true);
       out = null; carried = null; shown.held = shown.openHeld = false; act.grip = 0;
       act.pinchL = act.pinchR = null; act.flatL = act.flatR = null;
+      // (let go here, not at `standing`'s first step: a book begun before it was stepped (the lab's takes at every
+      // place, one after another) was looked for with the last one's cradle still in his hands, his right wrist 15 cm
+      // across his chest)
+      act.handL = act.handR = null; act.reachL = act.reachR = 0;
       room.held.visible = room.openHeld.visible = false;
       rounds = standing();
     },
