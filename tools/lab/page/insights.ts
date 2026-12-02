@@ -22,6 +22,7 @@ import { heroSpots, sourcePlant, standWorld, type Source } from '../../../src/ga
 import { reaches, stands } from '../../../src/world/walkPath';
 import { claimPlant } from '../../../src/world/shelfSlots';
 import { lecternStands } from './insightsCorner';
+import { menuTabs } from './insightsMenu';
 import { cardShows, listFits, plateHangs } from './insightsList';
 import { HERO_RADIUS } from '../../../src/data/balance';
 import { readPlant } from '../../../src/entities/models/readPose';
@@ -67,11 +68,6 @@ function runSaid(): string {
   const run = G.run;
   if (!run) return 'none';
   return `wave ${run.wave}${run.training ? ', training' : ''}${run.duel ? ', a duel' : ''}`;
-}
-
-/** Where `selector`'s cell starts across each row (css px, rounded): one place if the column lines up. */
-function columnStarts(rows: HTMLElement[], selector: string): Set<number> {
-  return new Set(rows.map((row) => Math.round(row.querySelector(selector)!.getBoundingClientRect().left)));
 }
 
 /** The bonus and the countdown, on foes spawned in the run the lab boots into. */
@@ -176,7 +172,8 @@ function toldPartners(src: Source, lines: string[], problems: string[]): void {
 const LECTERN_SEEN = 3.0;
 
 /** the corner's close-ups: how far off the shelf's camera stands, where he steps away to, the place the
- *  lectern is seen from as Kenneth saw it (the room, on the shelf's left, a little above), and beside it as he stands */
+ *  lectern is seen from as Kenneth saw it (the room, on the shelf's left, a little above), and beside it as he
+ *  stands */
 const CORNER = {
   distance: 1.7, away: [-3.0, 1.2] as const, seenFrom: [-3.0, 2.2] as const, beside: [-3.8, 2.6] as const,
 };
@@ -505,29 +502,10 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     }
     INSIGHT_DEFS[FOE]!.read = read;
     moments.push(...(await shelfAfter(lab, lines, problems)));
-    // --- the knowledge menu at the reading desk ---
+    // --- the scroll shelf's menu: its Study and Insights tabs ---
     G.profile.insights!.met.push('husk', 'witch', 'brute', 'thornling', 'mossback');
     for (const id of ['husk', 'witch', 'brute', 'thornling', 'mossback'] as EnemyId[]) learn(id);
-    const desk = villageObject('insightsDesk')!;
-    await stand(lab, desk.stand[0], desk.stand[1], Math.PI);
-    await lab.step(1, () => ({ keys: ['e'] }));
-    await lab.step(SETTLE);
-    if (!shown('#insights')) problems.push('E at the reading desk opened no knowledge menu');
-    const rows = [...document.querySelectorAll<HTMLElement>('#insights .in-foe')];
-    const columns = ['.in-name', '.in-bonus', '.in-waves', '.in-switch'];
-    const aligned = columns.every((sel) => columnStarts(rows, sel).size === 1);
-    const greyed = rows.filter((r) => r.querySelector<HTMLButtonElement>('.in-toggle')?.disabled).length;
-    lines.push(`the knowledge menu: ${rows.length} rows, ${el('#insights .in-count').textContent}, ${greyed} `
-      + `switch(es) greyed, columns ${aligned ? 'aligned' : 'apart'}`);
-    if (!aligned) problems.push('the knowledge menu\'s columns don\'t line up');
-    if (activeInsights().length >= INSIGHTS.mostOn && greyed < 1) problems.push('with five on, no switch is greyed');
-    const box = el('#insights .in-box').getBoundingClientRect();
-    if (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1) {
-      problems.push('the knowledge menu leaves the window');
-    }
-    moments.push(await lab.screen('insights-menu', ['the knowledge menu at the reading desk: six learnt, five on']));
-    el('#insights .in-close').click();
-    await lab.step(SETTLE);
+    moments.push(...(await menuTabs(lab, lines, problems, options.canary)));
     // --- the guide's page for the foe studied ---
     openGuide({ section: 'foes', entry: FOE });
     await lab.step(SETTLE);

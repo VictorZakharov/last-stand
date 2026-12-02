@@ -5,9 +5,9 @@
 // facts and tips his books tell him as he reads, newly written for each foe (shown in the guide once learned).
 import type { EnemyId } from './enemies';
 
-// (the library's two objects of it: the scroll shelf a study is picked at, the reading desk's notes the Insights are
-// managed at: data/houses/library.ts, ui/screens/study, ui/screens/insights)
-declare module './village' { interface VillageUses { insights: true; study: true } }
+// (the library's object of it: the scroll shelf, whose menu's tabs pick a study and switch the Insights:
+// data/houses/library.ts, ui/screens/study)
+declare module './village' { interface VillageUses { study: true } }
 
 /** One foe's Insight: its damage bonus (a share: 0.08 is +8%), how many waves of fighting it lasts, how long its first
  *  study's reading takes (s, all its books together: the walks between them add a few), how many books it's read

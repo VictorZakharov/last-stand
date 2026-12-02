@@ -8,10 +8,10 @@ export default {
     + 'the profile), the bonus on the foe studied alone, a wave counted only when it was struck, '
     + 'five on at most, two to four partners\' books never one table; a study by real input (E at the scroll shelf, a '
     + 'foe met open and an unmet one and an unbeaten boss shut, each lit book walked to and read, the leave prompt up '
-    + 'on a key and gone with none), its Insight on, a second study left by F keeping nothing, the knowledge menu\'s '
-    + 'columns lined up, the guide page\'s facts; pictured as the player sees each; `--canary` plants every fault.',
+    + 'on a key and gone with none), its Insight on, a second study left by F keeping nothing, the shelf\'s menu on '
+    + 'Study as it opens, its tabs by key, tap and arrow at one size, a switch flipped, the guide page\'s facts; pictured as the player sees each; `--canary` plants every fault.',
   help: 'the library\'s Insights played through: the bonus, the countdown, the cap, the partners\' books, a study by '
-    + 'real input with its leave prompt, the knowledge menu and the guide page',
+    + 'real input with its leave prompt, the shelf\'s menu and its tabs, and the guide page',
   options: {
     pose: {
       kind: 'switch',

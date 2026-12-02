@@ -426,6 +426,8 @@ const NAMED_KEYS = {
   Escape: { key: 'Escape', windowsVirtualKeyCode: 27 },
   Tab: { key: 'Tab', windowsVirtualKeyCode: 9 },
   ArrowDown: { key: 'ArrowDown', windowsVirtualKeyCode: 40 },
+  ArrowLeft: { key: 'ArrowLeft', windowsVirtualKeyCode: 37 },
+  ArrowRight: { key: 'ArrowRight', windowsVirtualKeyCode: 39 },
   ArrowUp: { key: 'ArrowUp', windowsVirtualKeyCode: 38 },
   AltLeft: { key: 'Alt', windowsVirtualKeyCode: 18, location: 1 },
   ControlLeft: { key: 'Control', windowsVirtualKeyCode: 17, location: 1 },

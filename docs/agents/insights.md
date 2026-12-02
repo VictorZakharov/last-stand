@@ -12,14 +12,14 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
 - **The rules** are `game/insights.ts`, kept in the hero's profile (`Profile.insights`: a save from before it has none,
   and starts with the common foes of every battleground he's reached taken as met). A foe is met by striking it in a
   run (`insightStruck` from `combat/damage.ts` `hitEnemy`), a boss by seeing it fall. A learnt Insight is on at once,
-  at most `INSIGHTS.mostOn` (5) on; a sixth learnt is left off and the knowledge menu asks which to swap for it. A wave
+  at most `INSIGHTS.mostOn` (5) on; a sixth learnt is left off and the menu's Insights tab asks which to swap for it. A wave
   uses one of its fights only if the hero struck that foe in it (`waveCleared`, and a wave he fell in, `playerDied`);
   off, it keeps them; run out, it's off until studied again. The bonus is `insightShare` in `hitEnemy`, the local
   hero's alone: each game judges its own hero's hits (`net/role.ts`), so each player's Insights are his own in co-op.
 - **"Fights", never "waves left"** (from Kenneth's play: "25 waves left" read as 25 waves of play): what an Insight
   lasts is counted in fights, a fight being a wave he strikes that foe in. The list says "20 fights" and "12 fights
-  left", the knowledge menu's column is Fights left, the card says "lasts 20 fights", the guide's line "for 20 fights
-  (waves you strike it in)", and the list and the menu each say in a line that the count only drops on those.
+  left", the Insights tab's column is Fights left, the card says "lasts 20 fights", the guide's line "for 20 fights
+  (waves you strike it in)", and each tab says in a line that the count only drops on those.
 - **The study** is `game/study.ts`, its books `game/studyBooks.ts` (below): picked at the scroll shelf on the west
   wall by the front (`studyShelf`, `ui/screens/study`), it lights one book at a time (glowing, breathing at 2.2 s, a
   pooled light over it, motes rising, the overlay's marker "Book N of M" over it). From Kenneth: the player walks there
@@ -33,8 +33,14 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   nothing; with no input it goes and he reads on. His keys move and cast nothing while he reads
   (`entities/heroReading.ts` `holds`), and E and a click are the study's (`takeKeyWhen`, `takeClickWhen`). The tracker's
   Stop leaves too, as does walking out of the library or a run beginning.
-- **The knowledge menu** is the reading desk's notes (`insightsDesk`, `ui/screens/insights`): every foe learnt, a row
-  each of fixed columns (name, bonus, fights left, a switch), the switches still off greyed with five on. **The switch
+- **One menu at the scroll shelf, two tabs** (`ui/screens/study`; from Kenneth's play: the list and the Insights
+  "combined into one menu"): **Study**, which it opens on, the list a foe is picked from, and **Insights**
+  (`insightsTab.ts`), every foe learnt, a row each of fixed columns (name, bonus, fights left, a switch), the switches
+  still off greyed with five on. The Insights were a menu of their own at the reading desk's notebook (`insightsDesk`,
+  gone: the desk is the room's furniture again, as it was before #964). Both panels stand in one grid cell, the one
+  not shown hidden but laid out (`.sd-panel.off`: visibility, never `display: none`), so the window is the larger's
+  size on either tab. The tabs by a click, a tap, the arrow keys, Home and End on the focused tab (a roving tab stop),
+  or 1 and 2 (the dialog's `keys`); a study ended with five on opens the menu on Insights, asking. **The switch
   is a real one** (from Kenneth's play): off, its knob at the left of a dark track, its word on the right; on, the knob
   at the right of a green track, its word on the left where the knob left room; one size both ways. The row is drawn
   again as it's flipped, so the knob slides by an animation from the other end (`.just`), none with reduced motion.
@@ -138,5 +144,7 @@ him doing it); a study by real input to its end, each book walked to, the very b
 wrists, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,
 his wrists never crossing (a strip of him putting a book back); the leave prompt, a study left by F; the list inside
 the window, its column heads over their cells, the card shown for the right foe on hover and a finger's hold, clear of
-its row and gone after; the plate flat on its wall, the lectern clear of the walls and the cabinet, upright, its book to the room; the knowledge menu's columns and the guide page. `--canary` plants every fault, `--pose` a
+its row and gone after; the plate flat on its wall, the lectern clear of the walls and the cabinet, upright, its book
+to the room; the menu opened on Study, its tabs by 2, a tap and the arrow key, its window one size on both, the
+Insights tab's columns and a switch flipped off and on (`insightsMenu.ts`); and the guide page. `--canary` plants every fault, `--pose` a
 shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC.

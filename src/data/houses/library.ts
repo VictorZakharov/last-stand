@@ -34,12 +34,11 @@ export const HOUSE: House = {
     // (the library's great book on its lectern before the back wall's shelves: the in-game guide)
     { id: 'codex', use: 'guide', at: [0, -lz + 1.6], reach: 1.9, stand: [0, -lz + 2.9], label: 1.55, tall: 1.7,
       name: 'Codex of Wardenhollow', verb: 'Read the guide' },
-    // (the study, #964: the scroll shelf on the west wall by the front, where a foe is picked to study, and the reading
-    // desk's open notebook, where what's been learnt is kept and switched on and off: data/insights.ts)
-    { id: 'insightsDesk', use: 'insights', at: [1.9, 2.2], reach: 1.9, stand: [1.68, 3.25], label: 1.2, tall: 1.0,
-      name: 'Notes on foes', verb: 'Your Insights' },
     scholar(),
-    // (its stand a little toward the back of the cabinet's middle: the lectern stands before its front end)
+    // (the study, #964: the scroll shelf on the west wall by the front, its menu where a foe is picked to study and what's
+    // been learnt is switched on and off, data/insights.ts; the reading desk's notebook opened the Insights apart until
+    // Kenneth's play put both in one menu. Its stand a little toward the back of the cabinet's middle: the lectern
+    // stands before its front end)
     { id: 'studyShelf', use: 'study', at: [-lx + 0.3, lz - 1.1], reach: 1.9, stand: [-lx + 1.25, lz - 1.35], label: 1.45,
       tall: 1.3, name: 'Scrolls of foes', verb: 'Study a foe' },
   ],
