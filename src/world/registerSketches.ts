@@ -27,6 +27,18 @@ const stroke = (cx: Pen, x0: number, y0: number, x1: number, y1: number): void =
 
 /** Each curio's sketch, in a square of side 1 round (0, 0), y down; the path stroked after, stones filled in it. */
 const SKETCH: Record<DecorId, (cx: Pen) => void> = {
+  amulet: (cx) => {
+    cx.moveTo(-0.28, 0.38);
+    cx.lineTo(-0.28, -0.1);
+    cx.quadraticCurveTo(-0.28, -0.42, 0, -0.42);
+    cx.quadraticCurveTo(0.28, -0.42, 0.28, -0.1);
+    cx.lineTo(0.28, 0.38);
+    stroke(cx, -0.36, 0.38, 0.36, 0.38);
+    oval(cx, 0, 0.26, 0.2, 0.07);
+    cx.moveTo(-0.1, -0.16);
+    cx.quadraticCurveTo(0, 0.02, 0.1, -0.16);
+    oval(cx, 0, 0.08, 0.07, 0.09);
+  },
   armillary: (cx) => {
     oval(cx, 0, -0.08, 0.3, 0.3);
     oval(cx, 0, -0.08, 0.3, 0.1);
@@ -116,6 +128,11 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.closePath();
     for (const x of [-0.16, 0, 0.16]) oval(cx, x, -0.04, 0.06, 0.05);
   },
+  gemTray: (cx) => {
+    cx.rect(-0.4, -0.1, 0.8, 0.32);
+    cx.rect(-0.36, -0.06, 0.72, 0.24);
+    for (let k = 0; k < 3; k++) oval(cx, -0.22 + k * 0.22, 0.06, 0.06, 0.05);
+  },
   globe: (cx) => {
     oval(cx, 0, -0.08, 0.3, 0.3);
     cx.moveTo(-0.1, -0.35);
@@ -134,6 +151,18 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     oval(cx, 0, -0.15, 0.22, 0.28);
     oval(cx, 0, -0.15, 0.16, 0.22);
     stroke(cx, 0, 0.13, 0, 0.45);
+  },
+  helm: (cx) => {
+    cx.moveTo(-0.24, 0.08);
+    cx.quadraticCurveTo(-0.24, -0.3, 0, -0.36);
+    cx.quadraticCurveTo(0.24, -0.3, 0.24, 0.08);
+    cx.lineTo(0.16, 0.2);
+    cx.lineTo(-0.16, 0.2);
+    cx.closePath();
+    stroke(cx, 0, -0.3, 0, 0.2);
+    stroke(cx, 0, -0.36, 0.12, -0.46);
+    cx.rect(-0.1, 0.2, 0.2, 0.12);
+    cx.rect(-0.2, 0.32, 0.4, 0.08);
   },
   hourglass: (cx) => {
     stroke(cx, -0.25, -0.42, 0.25, -0.42);
@@ -228,8 +257,9 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
 
 /** where each sketch has its stone, if it has one (x, y, r: the sketch's units) */
 const STONES: Partial<Record<DecorId, readonly [number, number, number]>> = {
-  brooch: [0, 0, 0.08], crown: [0, -0.02, 0.06], dagger: [0, 0.4, 0.06], goblet: [0, -0.18, 0.06], ring: [0, -0.26, 0.1],
-  sapphireRing: [0, -0.26, 0.06], pearls: [0, 0.32, 0.07], gemDish: [0, -0.04, 0.05], signetRing: [0, -0.22, 0.05],
+  amulet: [0, 0.08, 0.06], brooch: [0, 0, 0.08], crown: [0, -0.02, 0.06], dagger: [0, 0.4, 0.06], goblet: [0, -0.18, 0.06], ring: [0, -0.26, 0.1],
+  sapphireRing: [0, -0.26, 0.06], pearls: [0, 0.32, 0.07], gemDish: [0, -0.04, 0.05], gemTray: [0, 0.06, 0.04],
+  signetRing: [0, -0.22, 0.05],
 };
 
 /** Curio `id`'s sketch at (x, y), `s` across, in ink with its stone in red. */

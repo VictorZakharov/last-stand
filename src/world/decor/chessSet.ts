@@ -9,6 +9,9 @@ import type { Mats } from '../rooms';
 
 /** a square's side (m), the frame's breadth, the board's thickness and its feet's height */
 const SQ = 0.029, EDGE = 0.024, THICK = 0.016, FEET = 0.012;
+/** the inlaid squares' thickness over the board: the pieces stand on them (stood at the board's top, every piece's foot
+ *  lay in its square's bottom face, from play: "flicker with overlap") */
+const INLAY = 0.0034;
 type Kind = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
 /** the position, (file 0-7, rank 0-7), the side (1 ivory), the piece, and which way a knight faces */
 const GAME: readonly (readonly [number, number, 1 | -1, Kind])[] = [
@@ -38,7 +41,7 @@ function piece(g: Node, kind: Kind, side: 1 | -1, x: number, z: number, facing: 
   const mat = side > 0 ? F.ivory : F.ebony;
   const trim = side > 0 ? F.gold : F.brass;
   const at = new Node();
-  at.position.set(x, THICK + FEET, z);
+  at.position.set(x, THICK + FEET + INLAY, z);
   at.rotation.y = facing;
   g.add(at);
   part(at, turned(TURNED[kind], 18), mat);
@@ -72,7 +75,8 @@ function piece(g: Node, kind: Kind, side: 1 | -1, x: number, z: number, facing: 
     part(at, shapes.box(0.0042, 0.015, 0.0042), mat, [0, 0.078, 0]);
     part(at, shapes.box(0.012, 0.0042, 0.0042), mat, [0, 0.0805, 0]);
   }
-  part(at, shapes.cylinder(0.0155, 0.0155, 0.0014, 18), trim, [0, 0.0007, 0]);
+  // (its trim's foot half a mm over the piece's: level with it, the two bottoms flickered)
+  part(at, shapes.cylinder(0.0155, 0.0155, 0.0014, 18), trim, [0, 0.0012, 0]);
 }
 
 export function model(g: Node, M: Mats): void {
@@ -92,7 +96,7 @@ export function model(g: Node, M: Mats): void {
   const origin = -SQ * 3.5;
   for (let file = 0; file < 8; file++) for (let rank = 0; rank < 8; rank++) {
     const light = (file + rank) % 2 === 0;
-    slab(g, SQ, 0.0034, SQ, [origin + file * SQ, FEET + THICK, origin + rank * SQ], light ? F.ivory : F.ebony);
+    slab(g, SQ, INLAY, SQ, [origin + file * SQ, FEET + THICK, origin + rank * SQ], light ? F.ivory : F.ebony);
   }
   // (the pieces, the ivory side nearest the viewer)
   for (const [file, rank, side, kind] of GAME) {

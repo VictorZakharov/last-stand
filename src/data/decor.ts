@@ -13,9 +13,9 @@ declare module './village' {
 
 /** The pieces, each a model of its own (world/decor/<id>.ts). */
 export const DECOR_IDS = [
-  'armillary', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'compass', 'crown', 'crystals', 'dagger',
-  'gemDish', 'globe', 'goblet', 'handMirror', 'hourglass', 'inkwellSet', 'musicBox', 'owl', 'pearls', 'pocketWatch',
-  'ring', 'sapphireRing', 'ship', 'signetRing', 'snuffBox', 'spyglass', 'urn',
+  'amulet', 'armillary', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'compass', 'crown', 'crystals', 'dagger',
+  'gemDish', 'gemTray', 'globe', 'goblet', 'handMirror', 'helm', 'hourglass', 'inkwellSet', 'musicBox', 'owl', 'pearls',
+  'pocketWatch', 'ring', 'sapphireRing', 'ship', 'signetRing', 'snuffBox', 'spyglass', 'urn',
 ] as const;
 export type DecorId = (typeof DECOR_IDS)[number];
 
@@ -36,6 +36,8 @@ export const GRAND_SCALE = 1.6;
 /** The table `DECOR` is made from: what each asks in level-1 legendaries (from play, Kenneth's: "prices go up a lot... the
  *  dear pieces cost many legendaries"): three for the plainest, four to six in the middle, eight to twelve for the top. */
 const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
+  amulet: { name: 'Amulet under Glass', line: 'A sapphire amulet on its chain, laid on a cushion under a glass cloche.',
+    legendaries: 7, spot: 'mantel-2' },
   armillary: { name: 'Brass Armillary', line: 'A great armillary sphere of brass rings turning on its stand.', legendaries: 8,
     spot: 'table-centre', grand: true },
   bell: { name: 'Brass Hand Bell', line: 'A hand bell of polished brass with a turned wooden handle, on its block.',
@@ -43,7 +45,7 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
   brooch: { name: 'Moonstone Brooch', line: 'A silver brooch round a pale moonstone, on a velvet pad.', legendaries: 3,
     spot: 'desk' },
   bust: { name: 'Marble Bust', line: 'A marble bust of a bearded elder, carved on a plinth of dark stone.', legendaries: 8,
-    spot: 'table-1', grand: true },
+    spot: 'bookcase-trophies-3', grand: true },
   candlesticks: { name: 'Brass Candlesticks', line: 'A pair of turned brass candlesticks, their tapers new.', legendaries: 4,
     spot: 'mantel-1' },
   chessSet: { name: 'Carved Chess Set', line: 'A board of dark and pale squares, the pieces carved in ivory and ebony.',
@@ -55,27 +57,31 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
   crystals: { name: 'Amethyst Cluster', line: 'A cluster of amethyst crystals grown from a stone base.', legendaries: 6,
     spot: 'mantel-6' },
   dagger: { name: 'Ornate Dagger', line: 'A gilt-hilted dagger with a garnet pommel, cradled on its stand.', legendaries: 6,
-    spot: 'table-3' },
+    spot: 'shelf-4' },
   gemDish: { name: 'Dish of Loose Gems', line: 'A pewter dish of cut stones, waiting for their settings.', legendaries: 6,
     spot: 'mantel-3' },
+  gemTray: { name: 'Tray of Cut Gems', line: 'Six cut stones, each in its hollow of a velvet tray in a brass-cornered box.',
+    legendaries: 7, spot: 'shelf-6' },
   globe: { name: 'Brass Globe', line: 'A great globe of the world on a brass meridian, its seas blue and its lands painted.',
-    legendaries: 10, spot: 'table-4', grand: true },
+    legendaries: 10, spot: 'bookcase-door-3', grand: true },
   goblet: { name: 'Jewelled Goblet', line: 'A gold goblet set round its bowl with rubies and sapphires.', legendaries: 8,
-    spot: 'bookcase-door-4' },
+    spot: 'stack-1' },
   handMirror: { name: 'Silver Hand Mirror', line: 'A silver hand mirror, its glass bright, propped on a little easel.',
     legendaries: 6, spot: 'shelf-5' },
+  helm: { name: 'Plumed Helm', line: 'A nasal helm of polished plate with brass strips and a red plume, on a carved head.',
+    legendaries: 9, spot: 'mantel-4', grand: true },
   hourglass: { name: 'Brass Hourglass', line: 'An hourglass in a brass frame, its sand run through.', legendaries: 4,
-    spot: 'stack-1' },
+    spot: 'stack-2' },
   inkwellSet: { name: 'Inkwell Set', line: 'A pewter inkwell with a quill and a sand pot on a little tray.', legendaries: 4,
     spot: 'shelf-1' },
   musicBox: { name: 'Music Box', line: 'A walnut box, open on its brass comb and pinned drum.', legendaries: 9,
     spot: 'shelf-2' },
   owl: { name: 'Bronze Owl', line: 'A little bronze owl with amber eyes, on a stone plinth.', legendaries: 6,
-    spot: 'mantel-2' },
+    spot: 'mantel-5' },
   pearls: { name: 'Pearl Necklace', line: 'A strand of pearls with a sapphire drop, on its velvet bust.', legendaries: 9,
-    spot: 'table-2' },
+    spot: 'bookcase-door-1' },
   pocketWatch: { name: 'Gold Pocket Watch', line: 'A gold pocket watch with its chain, open on a little stand.', legendaries: 8,
-    spot: 'table-5' },
+    spot: 'bookcase-door-4' },
   ring: { name: 'Garnet Ring', line: 'A gold ring set with a garnet, in its open case.', legendaries: 4, spot: 'shelf-4' },
   sapphireRing: { name: 'Sapphire Ring', line: 'A silver ring set with a sapphire, on its velvet cushion.', legendaries: 5,
     spot: 'mantel-4' },
@@ -113,29 +119,42 @@ export interface Placed { x: number; z: number; turn: number }
 
 /** Odo's two display stands, either side of the way from his door to his counter, each turned a little to the door's
  *  middle; each stand's top (m: its width, depth and height, the velvet cloth's thickness over it) and how far either
- *  side of its middle its pieces stand: three a stand. */
-export const SHOP_STANDS: readonly Placed[] = [{ x: -2.35, z: -0.75, turn: 0.35 }, { x: 2.35, z: -0.75, turn: -0.35 }];
+ *  side of its middle its pieces stand: three a stand. The east one stands nearer the door than the west (from play,
+ *  Kenneth's: "the hero can't get round the right back table to reach the item behind it"): at the west one's depth it
+ *  left 26 cm between it and the armour stand, and the plinth in the corner behind it was walled off. */
+export const SHOP_STANDS: readonly Placed[] = [{ x: -2.35, z: -0.75, turn: 0.35 }, { x: 2.1, z: 0.0, turn: -0.35 }];
 export const SHOP_STAND = { w: 1.0, d: 0.42, top: 0.92, cloth: 0.006, apart: 0.3 };
 
-/** The shop's own furniture a spot is on: his two stands, the strongbox's lid, the grand plinths, the hearth's mantel. */
-export type ShopOn = 'stand' | 'strongbox' | 'plinth' | 'mantel';
+/** The shop's own furniture a spot is on: his two stands, the display table by the door, the grand plinths, the
+ *  hearth's mantel. */
+export type ShopOn = 'stand' | 'table' | 'plinth' | 'mantel';
 
 /**
  * A spot of Odo's shop (the shop's frame): the furniture it's on, its middle on that top (x, the top's height, z), the
  * way a piece there faces (rad about y: 0 faces the door, +z), how much of the top is its own (m: along it and deep),
  * and where the hero stands to buy (x, z), clear of the furniture and Odo's way along his counter. A grand spot shows
- * only grand pieces, `scale` as big (on a plinth `GRAND_SCALE`; on the mantel less, to keep to its depth).
+ * only grand pieces, `scale` as big (on a plinth `GRAND_SCALE`; on the mantel less, to keep to its depth). A spot that
+ * `shows` a piece is stocked with it whenever the slot doesn't own it and no other spot shows it (the display table's
+ * goods, each a curio: from play, Kenneth's "its items should be buyable curios too").
  */
 export interface ShopSpotDef {
   on: ShopOn; at: readonly [number, number, number]; turn: number; room: readonly [number, number];
-  stand: readonly [number, number]; grand?: true; scale?: number;
+  stand: readonly [number, number]; grand?: true; scale?: number; shows?: DecorId;
 }
 
 /** how far before a spot on a stand the hero stands to buy (m: clear of his stand's circle and his own) */
 const BUY_BEFORE = 0.95;
-/** the strongbox by the door: where its middle stands, how it's turned, the height of its iron lid, how far apart its two
- *  spots are on it and how far before them the hero stands */
-const SHOP_STRONGBOX = { x: 1.7, z: 2.0, turn: -0.2, lid: 0.506, apart: 0.21, before: 0.95 };
+/** the display table by the door (world/houses/merchant.ts): its middle, and its runner's top, where its goods stand;
+ *  its three spots (the table's frame, m): the helm on its head at the west end (a grand spot, the helm shown its own
+ *  size), the cloche and the rings or the gems towards the east, staggered back and front about the candle; where
+ *  the hero stands to buy, before the table on the room's side (its back to the wall of arms) */
+export const SHOP_TABLE = { x: -1.6, z: 1.4, top: 0.797 };
+const TABLE_SPOTS: readonly { at: readonly [number, number]; shows: DecorId; grand?: true }[] = [
+  { at: [-0.26, 0.02], shows: 'helm', grand: true }, { at: [0.1, -0.12], shows: 'amulet' },
+  { at: [0.34, 0.13], shows: 'gemTray' },
+];
+/** the hero's place before each of the display table's spots (m off the table's front edge, toward the room) */
+const TABLE_BEFORE = 0.75;
 /** the two grand plinths on the shop's floor, each a stone block with a cap (their top's height, their breadth): the
  *  two back corners beyond Odo's counter's ends, each turned to the room's middle, the hero's place to buy a step in front
  *  (the west one deep in its corner: a step out, it stood in the way along the back wall, `lab houses`) */
@@ -157,21 +176,19 @@ function standSpotAt(stand: Placed, k: number): [number, number, number] {
   return [x, SHOP_STAND.top + SHOP_STAND.cloth, z];
 }
 
-/** Every spot of the shop, in the order they're numbered (`shopDecor0`...): three on each stand, two on the strongbox,
- *  then the grand ones, the two plinths and the mantel's two. */
+/** Every spot of the shop, in the order they're numbered (`shopDecor0`...): three on each stand, three on the display
+ *  table, then the grand ones, the two plinths and the mantel's two. */
 export const SHOP_SPOT_DEFS: readonly ShopSpotDef[] = [
   ...SHOP_STANDS.flatMap((stand): ShopSpotDef[] => [-1, 0, 1].map((k) => ({
     on: 'stand', at: standSpotAt(stand, k),
     turn: stand.turn, room: [SHOP_STAND.apart, 0.3] as const, stand: inRoom(stand, k * SHOP_STAND.apart, BUY_BEFORE),
   }))),
-  ...[-1, 1].map((k): ShopSpotDef => {
-    const box: Placed = { x: SHOP_STRONGBOX.x, z: SHOP_STRONGBOX.z, turn: SHOP_STRONGBOX.turn };
-    const [x, z] = inRoom(box, k * SHOP_STRONGBOX.apart, 0);
-    return {
-      on: 'strongbox', at: [x, SHOP_STRONGBOX.lid, z], turn: box.turn, room: [0.4, 0.36],
-      stand: inRoom(box, k * SHOP_STRONGBOX.apart, SHOP_STRONGBOX.before),
-    };
-  }),
+  ...TABLE_SPOTS.map((t): ShopSpotDef => ({
+    on: 'table', at: [SHOP_TABLE.x + t.at[0], SHOP_TABLE.top, SHOP_TABLE.z + t.at[1]], turn: 0,
+    room: t.grand ? [0.44, 0.44] : [0.3, 0.28], shows: t.shows,
+    stand: [SHOP_TABLE.x + t.at[0], SHOP_TABLE.z - 0.3 - TABLE_BEFORE],
+    ...(t.grand ? { grand: true as const, scale: GRAND_SCALE } : {}),
+  })),
   ...PLINTHS.map((p): ShopSpotDef => ({
     on: 'plinth', at: [p.at[0], SHOP_PLINTH.top, p.at[1]], turn: p.turn, room: [SHOP_PLINTH.wide, SHOP_PLINTH.wide],
     stand: p.stand, grand: true, scale: GRAND_SCALE,
@@ -211,25 +228,19 @@ export interface DisplaySpot {
   grand?: true;
 }
 
-/** the round table's middle (the room's frame), its top's height and radius, and the ring its five spots stand on */
-export const RECORDS_TABLE = { x: 1.3, z: 1.9, top: 0.786, radius: 0.85, ring: 0.56 };
+/** the round table's middle (the room's frame), its top's height and radius: a small table against the west wall under
+ *  the board of bests (from play, Kenneth's: "way too big... put a smaller version under the Best waves banked board"),
+ *  one grand piece in its middle */
+export const RECORDS_TABLE = { x: -4.1, z: 0.1, top: 0.766, radius: 0.4 };
 /** the open shelf against the west wall: its middle's z, its width, depth and height, its boards' heights and how far
  *  either side of its middle its two spots on a board stand (all m); wall x = -z in the wall's frame */
 export const RECORDS_SHELF = { z: -3.0, wide: 0.9, deep: 0.38, high: 1.95, boards: [0.5, 0.95, 1.4] as const, apart: 0.22 };
 /** the two stacks of ledgers on the floor: where each stands (room frame), how many ledgers high, each ledger's thickness */
 export const RECORDS_STACKS: readonly { at: readonly [number, number]; books: number }[] = [
-  { at: [-4.0, 0.7], books: 6 }, { at: [3.2, -3.0], books: 5 },
+  { at: [-4.0, -0.75], books: 6 }, { at: [3.2, -3.0], books: 5 },
 ];
 export const LEDGER = { wide: 0.42, high: 0.07, deep: 0.32 };
 
-/** A ring spot of the table: its place at angle `k` of five. */
-function tableSpot(k: number): DisplaySpot {
-  const a = (k + 0.5) * (Math.PI * 2 / 5);
-  return {
-    name: `Round table, ${['1st', '2nd', '3rd', '4th', '5th'][k]}`, on: 'table', turn: a, room: [0.46, 0.34],
-    at: [RECORDS_TABLE.x + Math.sin(a) * RECORDS_TABLE.ring, RECORDS_TABLE.top, RECORDS_TABLE.z + Math.cos(a) * RECORDS_TABLE.ring],
-  };
-}
 /** A spot on the open shelf's board `b` (0 to 2), its left (-1) or right (1) half, facing the room (wall x = -z). */
 function shelfSpot(b: number, side: -1 | 1): DisplaySpot {
   return {
@@ -260,8 +271,8 @@ function stackSpot(i: number): DisplaySpot {
  *   facing it. Lit by the west wall's lantern between them.
  * - The reading desk by the door on the east wall: its top 0.76 up, 0.7 deep by 1.1 along, at z 2.2; one spot at its
  *   end by the hearth, its ledger, ink, seal, scrolls and candle beside it (world/recordsDesk.ts).
- * - A round table on the floor (`RECORDS_TABLE`) between the door's way and the desk's stool: five spots round its rim
- *   facing out, and a grand one in its middle (world/recordsFurniture.ts).
+ * - A small round table against the west wall under the board of bests (`RECORDS_TABLE`): a grand spot in its middle
+ *   (world/recordsFurniture.ts).
  * - An open shelf against the west wall by the back corner (`RECORDS_SHELF`): three boards of two spots, books standing
  *   on each half-board till a piece takes it, when they leave it.
  * - Two stacks of ledgers on the floor (`RECORDS_STACKS`), a spot on top of each.
@@ -302,11 +313,9 @@ export const DISPLAY_SPOTS = {
   'shelf-1': shelfSpot(0, 1), 'shelf-2': shelfSpot(0, -1), 'shelf-3': shelfSpot(1, 1), 'shelf-4': shelfSpot(1, -1),
   'shelf-5': shelfSpot(2, 1), 'shelf-6': shelfSpot(2, -1),
   'stack-1': stackSpot(0), 'stack-2': stackSpot(1),
-  'table-1': tableSpot(0), 'table-2': tableSpot(1), 'table-3': tableSpot(2), 'table-4': tableSpot(3),
-  'table-5': tableSpot(4),
   'table-centre': {
-    name: 'Round table, middle', on: 'table', at: [RECORDS_TABLE.x, RECORDS_TABLE.top, RECORDS_TABLE.z], turn: 0,
-    room: [0.55, 0.55], grand: true,
+    name: 'Round table', on: 'table', at: [RECORDS_TABLE.x, RECORDS_TABLE.top, RECORDS_TABLE.z], turn: Math.PI / 2,
+    room: [0.62, 0.62], grand: true,
   },
 } as const satisfies Record<string, DisplaySpot>;
 export type SpotId = keyof typeof DISPLAY_SPOTS;
@@ -314,7 +323,7 @@ export type SpotId = keyof typeof DISPLAY_SPOTS;
 export const SPOT_IDS: readonly SpotId[] = [
   'mantel-1', 'mantel-2', 'mantel-3', 'mantel-4', 'mantel-5', 'mantel-6', 'bookcase-door-1', 'bookcase-door-2',
   'bookcase-door-3', 'bookcase-door-4', 'bookcase-trophies-1', 'bookcase-trophies-2', 'bookcase-trophies-3', 'desk',
-  'table-1', 'table-2', 'table-3', 'table-4', 'table-5', 'table-centre',
+  'table-centre',
   'shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6', 'stack-1', 'stack-2',
 ];
 

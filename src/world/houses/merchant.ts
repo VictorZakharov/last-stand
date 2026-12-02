@@ -1,8 +1,7 @@
 // The village's merchant's shop, Odo's Wares (data/houses/merchant.ts, its room found by world/houses.ts with
 // every other house's in this folder; its trade is loot/merchant.ts and ui/merchant.ts): Odo behind a long counter across the back, a brass
 // scale, his ledger and a candle on it, shelves of jars, bottles and boxes behind him under his sign; swords, axes and
-// a spear in a rack down one wall, shields and an armour stand by the hearth on the other; a display table of helms and
-// rings, a strongbox, crates and barrels by the door, a rug. Behind the counter, what Odo handles as he works
+// a spear in a rack down one wall, shields and an armour stand by the hearth on the other; a display table of curios, a strongbox, crates and barrels by the door, a rug. Behind the counter, what Odo handles as he works
 // (entities/models/odoLife.ts): jars on a crate for the lowest shelf's bare end, a duster in a pot, a dagger. Its goods
 // round the walls and its two showpieces are merchantWares.ts; its counter and display tops an oiled wood apart from the
 // floor's planks (`oiledWood`). As every
@@ -28,7 +27,7 @@ import { pbrMaterialMaps, wood } from '../../core/textures';
 import { dressWares } from '../merchantWares';
 import { dressJar, jarGeo, waresShelf } from '../shopShelves';
 import {
-  armour, armsMats, armsRack, bracketLantern, hangRecord, helmOnStand, restRecord, settle, shieldOnPegs, strongbox,
+  armour, armsMats, armsRack, bracketLantern, hangRecord, restRecord, settle, shieldOnPegs, strongbox,
   type ArmsMats, type ShieldLook,
 } from '../shopArms';
 import { dressShopDecor } from '../shopDecor';
@@ -445,12 +444,12 @@ function dagger(M: Mats, steel: Material): Node {
 /**
  * The display table by the door (from play: "We need more detail on this table", a plain table with a flat runner, a
  * steel dome, flat rings and a candle): turned legs joined by an apron with a moulding and low stretchers, an oak top
- * with a rounded edge; an embroidered runner draped over its ends to a fringe; a helm on a stand, a glass cloche over an
- * amulet on a cushion, rings with their stones set, cut gems on a velvet tray, a few struck coins, two price tags, and
- * the candle in a brass holder, run with drips of wax. All of it still: a few dozen meshes, none moving, on materials
- * the room already has (and the glass's and the velvet's, warmed with the room).
+ * with a rounded edge; an embroidered runner draped over its ends to a fringe, and the candle in a brass holder, run
+ * with drips of wax. Its goods (a helm on its head, a cloche over an amulet, cut gems on a velvet tray, a ring) are
+ * Odo's curios, each for sale on a spot of the runner (data/decor.ts `SHOP_TABLE`; from play, Kenneth's: "its items
+ * should be buyable curios too"), with a price tag by it as on his stands.
  */
-function displayTable(g: Node, M: Mats, A: ArmsMats, steel: Material, tx: number, tz: number): void {
+function displayTable(g: Node, M: Mats, tx: number, tz: number): void {
   const t = new Node();
   t.position.set(tx, 0, tz);
   g.add(t);
@@ -540,98 +539,8 @@ function displayTable(g: Node, M: Mats, A: ArmsMats, steel: Material, tx: number
     fringe.mesh.rotation.y = sx * Math.PI / 2;
     t.add(fringe.mesh);
   }
-  // --- a nasal helm on a carved wooden head on its stand (shopArms.ts `helmOnStand`): a faceted ball with two flat
-  // posts for cheek guards and a bar for a crest, read as "whatever this is" (from play) ---
-  {
-    const hx = -0.3, at = ON;
-    const { stand, helm } = helmOnStand(M, A, new LitMaterial({ color: 0x8a1a16, roughness: 1 }));
-    stand.position.set(hx, at, 0.02);
-    stand.rotation.y = 0.35;
-    t.add(stand);
-    restRecord(g, helm, 'the helm on its wooden head', [M.oak]);
-  }
-  // --- a glass cloche over an amulet on a cushion, on a turned base ---
-  {
-    const cx0 = -0.02, cz0 = -0.1;
-    drum(t, 0.07, 0.075, 0.016, cx0, ON, cz0, M.oak, 18);
-    const cushion = new Mesh(shapes.sphere(0.045, 14, 8).scale(1, 0.35, 1), velvet(0x1e2a5a));
-    cushion.position.set(cx0, ON + 0.026, cz0);
-    t.add(cushion);
-    const amulet = new Mesh(gemGeometry(0.02), gemMaterial(0x3f9fff));
-    amulet.position.set(cx0, ON + 0.05, cz0);
-    amulet.rotation.set(-1.1, 0, 0);
-    t.add(amulet);
-    const mount = new Mesh(shapes.torus(0.021, 0.0028, 6, 20), M.brass);
-    mount.position.copy(amulet.position);
-    mount.rotation.x = -1.1 + Math.PI / 2;
-    t.add(mount);
-    const chain = new Mesh(shapes.torus(0.03, 0.0012, 4, 24).rotateX(Math.PI / 2), M.brass);
-    chain.position.set(cx0, ON + 0.04, cz0 - 0.01);
-    t.add(chain);
-    const glass = new LitMaterial({ color: 0xdfe8f0, roughness: 0.04, metalness: 0.1, transparent: true,
-      opacity: 0.22, depthWrite: false, envMapIntensity: 2 });
-    const dome = new Mesh(shapes.lathe([[0.066, 0], [0.066, 0.08], [0.06, 0.12], [0.04, 0.15], [0.014, 0.162],
-      [0.012, 0.175], [0.018, 0.185], [0, 0.19]].map(([r, y]) => new Vec2(r, y)), 28), glass);
-    dome.position.set(cx0, ON + 0.016, cz0);
-    t.add(dome);
-  }
-  // --- rings: each a gold band with a setting of four claws and its stone ---
-  const stones = [0xb070ff, 0x46de5c, 0xe8443a];
-  stones.forEach((colour, i) => {
-    const r = new Node();
-    r.position.set(0.12 + i * 0.07, ON + 0.004, 0.12);
-    r.rotation.set(0.1, i * 0.7, 0);
-    t.add(r);
-    const band = new Mesh(shapes.torus(0.016, 0.0035, 8, 20), M.brass);
-    band.position.y = 0.016;
-    r.add(band);
-    const seat = new Mesh(shapes.cylinder(0.007, 0.004, 0.006, 8), M.brass);
-    seat.position.y = 0.035;
-    r.add(seat);
-    const stone = new Mesh(gemGeometry(0.007), gemMaterial(colour));
-    stone.position.y = 0.04;
-    r.add(stone);
-  });
-  // --- a velvet tray of cut gems ---
-  {
-    const tray = new Node();
-    tray.position.set(0.3, ON, -0.12);
-    tray.rotation.y = -0.15;
-    t.add(tray);
-    box(tray, 0.2, 0.02, 0.13, 0, 0, 0, M.oak);
-    box(tray, 0.184, 0.004, 0.114, 0, 0.02, 0, velvet(0x14301e));
-    [0xb070ff, 0x3f9fff, 0x46de5c, 0xf2da55, 0xe8443a, 0xffffff].forEach((colour, i) => {
-      const gem = new Mesh(gemGeometry(0.011), gemMaterial(colour));
-      gem.position.set(-0.06 + (i % 3) * 0.06, 0.03, -0.025 + Math.floor(i / 3) * 0.05);
-      gem.rotation.set(0.2 * i, i, 0.1);
-      tray.add(gem);
-    });
-  }
-  // --- a few struck coins: a little stack and two laid by it ---
-  for (let k = 0; k < 5; k++) {
-    const c = new Mesh(coinGeometry(), M.brass);
-    const stacked = k < 3;
-    c.position.set(stacked ? 0.36 : 0.32 + k * 0.03, ON + 0.0016 + (stacked ? k * 0.0031 : 0), stacked ? 0.13 : 0.18);
-    c.rotation.y = k * 1.3;
-    t.add(c);
-  }
-  // --- two price tags on strings, one by the cloche, one by the rings ---
-  ([[0.06, -0.02, '3 rares'], [0.24, 0.2, '2 magic']] as const).forEach(([x, z, text]) => {
-    const tag = writing(M, 96, 48, 0.05, 0.025);
-    tag.write((cx, w, h) => {
-      cx.fillStyle = '#e8d8b0'; cx.fillRect(0, 0, w, h);
-      cx.strokeStyle = '#6a4a2a'; cx.lineWidth = 2; cx.strokeRect(2, 2, w - 4, h - 4);
-      cx.fillStyle = '#3a2210'; cx.font = `italic 600 18px ${BODY}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      cx.fillText(text, w / 2, h / 2 + 1, w - 8);
-    });
-    tag.mesh.rotation.set(-Math.PI / 2 + 0.25, 0, 0.3);
-    tag.mesh.position.set(x, ON + 0.006, z);
-    t.add(tag.mesh);
-    const string = new Mesh(shapes.cylinder(0.0008, 0.0008, 0.05, 4), M.leather);
-    string.rotation.set(Math.PI / 2, 0, 0.6);
-    string.position.set(x - 0.03, ON + 0.002, z - 0.012);
-    t.add(string);
-  });
+  // (its goods, the helm on its head, the cloche, the rings and the gems, are curios for sale on its spots: their
+  // models world/decor/, their spots data/decor.ts `SHOP_TABLE`, stocked by world/shopDecor.ts)
   // --- the candle in a brass holder, wax run down it and pooled on the holder ---
   {
     const cxc = 0.38, czc = -0.2;
@@ -651,11 +560,6 @@ function displayTable(g: Node, M: Mats, A: ArmsMats, steel: Material, tx: number
     pool.position.set(cxc, ON + 0.028, czc);
     t.add(pool);
   }
-}
-
-/** a velvet: soft and matt, its colour deep */
-function velvet(colour: number): LitMaterial {
-  return new LitMaterial({ color: colour, roughness: 1, metalness: 0 });
 }
 
 /** The shop: built into `group`. */
@@ -818,7 +722,7 @@ export function build(group: Node): Room {
   // --- the floor: a rug, a display table of helms and rings, a strongbox, crates and barrels by the door ---
   rug(g, M, 0, 0.9, 3.0, 2.0, ['#3a1a2a', '#c09a50', '#1e3a2a'], 59);
   const [tx, tz] = [-1.6, 1.4];
-  displayTable(g, M, A, steel, tx, tz);
+  displayTable(g, M, tx, tz);
   // (the shop's goods round its walls and corners, and its two showpieces: merchantWares.ts)
   dressWares(g, M, A, steel, V3(-1.75, top, cz), b.obstacles, b.sides[1].group);
   b.obstacles.push({ x: tx, z: tz, r: 0.52, h: 0.8 });

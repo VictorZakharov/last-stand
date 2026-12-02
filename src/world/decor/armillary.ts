@@ -5,11 +5,14 @@ import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { fineMats, line, part, ring, turned } from '../decorKit';
 import type { Mats } from '../rooms';
+import { mapMaterial } from './globe';
 
 /** the sphere's radius (m), its middle's height over the foot, the axis's lean (rad) */
 const R = 0.1;
 const MIDDLE = 0.2;
 const LEAN = 0.41;
+/** how far out the sun stands on its arm (m) */
+const SUN = 0.06;
 
 export function model(g: Node, M: Mats): void {
   void M;
@@ -53,11 +56,13 @@ export function model(g: Node, M: Mats): void {
   // (the polar axis through it, its caps, the little earth in the middle and the sun on its arm)
   line(axis, [0, -R - 0.03, 0], [0, R + 0.03, 0], 0.0035, F.brass, 8);
   for (const s of [-1, 1]) part(axis, shapes.sphere(0.009, 8, 6), F.gold, [0, s * (R + 0.032), 0]);
-  part(axis, shapes.sphere(0.02, 20, 14), F.cobalt);
-  for (const [lat, lon] of [[0.5, 0.3], [0.1, 2.2], [-0.4, 4.0], [0.8, 4.5]] as const) {
-    part(axis, shapes.sphere(1, 8, 6).scale(0.008, 0.003, 0.01), F.jade,
-      [Math.cos(lat) * Math.sin(lon) * 0.0195, Math.sin(lat) * 0.0195, Math.cos(lat) * Math.cos(lon) * 0.0195]);
+// (the earth painted with the brass globe's own map: blobs of land laid on a ball stood off it and cut into it)
+  part(axis, shapes.sphere(0.02, 24, 16), mapMaterial());
+  // (the sun on its arm, well inside the rings: on the ring it sank into it, from play: "overlapping")
+  line(axis, [0, 0, 0], [SUN, 0, 0], 0.0018, F.brass, 5);
+  part(axis, shapes.sphere(0.011, 16, 12), F.gold, [SUN, 0, 0]);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    part(axis, shapes.cone(0.003, 0.009, 5), F.gold, [SUN + Math.cos(a) * 0.014, Math.sin(a) * 0.014, 0], [0, 0, a - Math.PI / 2]);
   }
-  line(axis, [0, 0, 0], [R - 0.006, 0, 0], 0.0018, F.brass, 5);
-  part(axis, shapes.sphere(0.013, 14, 10), F.gold, [R - 0.006, 0, 0]);
 }

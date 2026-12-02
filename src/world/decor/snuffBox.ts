@@ -9,6 +9,8 @@ import type { Mats } from '../rooms';
 /** the box's radius and height, the lid's thickness, how far it swings open (rad) */
 const BOX = { r: 0.058, high: 0.032, lid: 0.014, open: 1.2 };
 const TRAY = 0.014;
+/** the well's depth under the box's rim (m) */
+const WELL = 0.008;
 
 export function model(g: Node, M: Mats): void {
   void M;
@@ -21,11 +23,14 @@ export function model(g: Node, M: Mats): void {
   box.position.set(0.01, base, 0.004);
   g.add(box);
   // (the body: a silver drum, its foot moulded, a gold band at its waist, a gilt lining and the snuff)
-  part(box, turned([[0, 0], [BOX.r, 0], [BOX.r + 0.003, 0.004], [BOX.r, 0.008], [BOX.r, BOX.high], [BOX.r - 0.004, BOX.high], [0, BOX.high - 0.003]], 36), F.silver);
+  // (its well hollowed to a flat floor, the snuff heaped in it: a top sloping in by a hair lay on the lining, flickering)
+  part(box, turned([[0, 0], [BOX.r, 0], [BOX.r + 0.003, 0.004], [BOX.r, 0.008], [BOX.r, BOX.high], [BOX.r - 0.004, BOX.high],
+    [BOX.r - 0.006, BOX.high - WELL], [0, BOX.high - WELL]], 36), F.silver);
   ring(box, BOX.r + 0.0008, 0.0026, F.gold, [0, BOX.high * 0.55]);
   ring(box, BOX.r, 0.002, F.silver, [0, BOX.high]);
-  part(box, shapes.cylinder(BOX.r - 0.006, BOX.r - 0.006, 0.002, 32), F.gold, [0, BOX.high - 0.002, 0]);
-  part(box, shapes.sphere(BOX.r - 0.012, 20, 6, 0, Math.PI * 2, 0, 0.7).scale(1, 0.2, 1), F.ebony, [0, BOX.high - 0.006, 0]);
+  const heap = (BOX.r - 0.012) * 0.2;
+  part(box, shapes.sphere(BOX.r - 0.012, 24, 6, 0, Math.PI * 2, 0, 0.7).scale(1, 0.2, 1), F.ebony,
+    [0, BOX.high - WELL - heap * Math.cos(0.7) + 0.0004, 0]);
   // (the lid: hinged along the back edge, swung up; its face chased with rings, a garnet at its middle, a gold rim)
   const hinge = new Node();
   hinge.position.set(0, BOX.high, -BOX.r);

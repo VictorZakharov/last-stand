@@ -16,7 +16,8 @@ export function model(g: Node, M: Mats): void {
   // (the box's body: dark leather, a gold line tooled round its edge, a hollow lined in velvet)
   slab(g, BOX.w, BOX.high, BOX.d, [0, 0, 0], F.leather);
   slab(g, BOX.w + 0.004, 0.004, BOX.d + 0.004, [0, BOX.high * 0.5, 0], F.gold);
-  slab(g, BOX.w + 0.004, 0.003, BOX.d + 0.004, [0, 0.0, 0], F.gold);
+  // (the foot's gold line a mm up from the bottom: level with it, the two bottoms flickered)
+  slab(g, BOX.w + 0.004, 0.003, BOX.d + 0.004, [0, 0.001, 0], F.gold);
   slab(g, BOX.w - 0.02, 0.006, BOX.d - 0.02, [0, BOX.high, 0], F.velvetRed);
   const top = BOX.high + 0.006;
   // (the roll the ring stands in: a plump velvet cylinder with a slit along its top, ends capped)

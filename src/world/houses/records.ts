@@ -18,7 +18,7 @@ import { COVER, openBook } from '../openBook';
 import type { EnemyId } from '../../data/enemies';
 import type { Updater } from '../props';
 import {
-  banner, begin, keepApart, type Board, BODY, bookcase, box, CANDLE, candle, chandelier, CHANDELIER_DROP, DISPLAY, drum, finish,
+  banner, begin, keepApart, type Board, BODY, box, CANDLE, candle, chandelier, CHANDELIER_DROP, DISPLAY, drum, finish,
   framed, hearth, lantern, LANTERN, type Mats, onWall, parchment, type RecordsShown, RIDGE_UNDER, type Room, rug,
   stool, stoolSeatOf, table, type TrophyPlaceShown, writing,
 } from '../rooms';
@@ -369,8 +369,6 @@ export function build(group: Node): Room {
   obstacles.push({ x: 0, z: -0.9, r: 0.42, h: 1.2 });
   // --- the west wall: bookcases round the board of bests; the curios lectern by the door (curiosLectern.ts) ---
   const west = onWall(g, id, 'west');
-  bookcase(west, M, -1.9, 1.5, 2.6, rng);
-  bookcase(west, M, 1.7, 1.2, 2.6, rng);
   const bests = writing(M, 512, 640, 1.1, 1.38);
   framed(west, M, bests, -0.1, 1.75, 1.1, 1.38);
   lantern(west, M, -0.1, 2.75, 0, 0, 1, { ...LANTERN, intensity: 3.2 });
@@ -397,7 +395,7 @@ export function build(group: Node): Room {
   // wheel and candles, from play "light fixture, it goes through a beam")
   chandelier(g, M, 1.6, high - CHANDELIER_DROP, 0.1, high - RIDGE_UNDER);
   // (the round table, the open shelf and two stacks of ledgers, each a spot for Odo's curios: recordsFurniture.ts)
-  dressRecordsFurniture(g, west, M, obstacles);
+  dressRecordsFurniture(g, west, M, obstacles, rng);
   const shown = (s: RecordsShown): void => {
     bests.write((cx, w, h) => writeBoard(cx, w, h, s.bests, 3));
     feats.write((cx, w, h) => writeBoard(cx, w, h, s.feats, 5));

@@ -1001,7 +1001,9 @@ export function helmOnStand(M: Mats, A: ArmsMats, plume: Material): { stand: Nod
     put(helm, nailHead(0.0035), M.brass, V(Math.sin(angle) * 0.0975, 0.012, Math.cos(angle) * 0.0975 * 1.08), [0, angle, 0]);
   }
   // (four brass strips up the bowl from the band to the crown, each a narrow slice standing a hair proud)
-  const strip = BOWL.map(([r, y]) => [r + 0.0015, y] as [number, number]).filter(([, y]) => y > 0.02);
+  // (standing proud along the bowl's normal, out at its sides and up at its crown: out alone, they lay in the bowl's
+  // nearly flat top, `lab decor --faces`)
+  const strip = BOWL.map(([r, y]) => [r + 0.0015, y + 0.0015 * Math.min(1, y / 0.12)] as [number, number]).filter(([, y]) => y > 0.02);
   for (let n = 0; n < 4; n++) {
     const angle = (n / 4) * Math.PI * 2;
     put(helm, slice(strip, 2, angle - 0.09, 0.18), M.brass);
@@ -1011,7 +1013,8 @@ export function helmOnStand(M: Mats, A: ArmsMats, plume: Material): { stand: Nod
     }
   }
   // (the plume holder at the crown: a socket, and a plume of red horsehair arching back from it)
-  put(helm, lathe([[0.001, 0.155], [0.011, 0.155], [0.009, 0.165], [0.008, 0.188], [0.01, 0.192], [0.007, 0.194], [0.001, 0.194]], 10), M.brass);
+  // (its foot sunk under the bowl's inside: at the bowl's top it lay in the bowl's inside face)
+  put(helm, lathe([[0.001, 0.15], [0.011, 0.15], [0.011, 0.155], [0.009, 0.165], [0.008, 0.188], [0.01, 0.192], [0.007, 0.194], [0.001, 0.194]], 10), M.brass);
   for (let n = 0; n < 7; n++) {
     const lean = (n - 3) * 0.05, back = 0.07 + (n % 3) * 0.015;
     const curve = new CatmullRom3([V(0, 0.188, 0), V(lean * 0.4, 0.23, -0.01), V(lean, 0.255, -back * 0.6),
@@ -1027,7 +1030,9 @@ export function helmOnStand(M: Mats, A: ArmsMats, plume: Material): { stand: Nod
   // (the cheek guards, each a curved plate hung from the band at its side and front on two hinge knuckles)
   for (const side of [-1, 1]) {
     const middle = side * 1.05;
-    const guard: [number, number][] = [[0.0875, 0], [0.0905, 0], [0.087, -0.05], [0.08, -0.095], [0.077, -0.095], [0.0835, -0.05]];
+    // (traced round from its inner top down its inside and up its outside, so its faces point out: the other way round
+    // it was wound inside out, `lab decor --faces`)
+    const guard: [number, number][] = [[0.0835, -0.05], [0.077, -0.095], [0.08, -0.095], [0.087, -0.05], [0.0905, 0], [0.0875, 0]];
     put(helm, slice(guard, 8, middle - 0.42, 0.84), A.plate);
     for (const off of [-0.25, 0.25]) {
       const angle = middle + off, r = 0.093;

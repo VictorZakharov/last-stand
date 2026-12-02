@@ -3,7 +3,7 @@
 // easel: a slanted board with a brass lip, a strut behind it, and a little tray at its foot.
 import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, slab, setStone } from '../decorKit';
+import { fineMats, part, slab, setStone, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 import { Vec3 } from '../../engine/api/index.ts';
 
@@ -49,7 +49,7 @@ export function model(g: Node, M: Mats): void {
   for (const s of [-1, 1]) {
     part(pin, shapes.torus(0.014, 0.0034, 6, 16, Math.PI * 1.4).rotateX(Math.PI / 2), F.silver, [s * 0.066, 0.004, 0], [0, 0, 0]);
     part(pin, shapes.sphere(0.007, 8, 6), F.silver, [s * 0.075, 0.004, 0.012]);
-    part(pin, shapes.sphere(0.0055, 8, 6), F.moonstone, [s * 0.068, 0.006, -0.012]);
+    part(pin, turned([[0, 0], [0.0055, 0], [0.0052, 0.0018], [0.0038, 0.0038], [0, 0.0046]], 14), F.moonstone, [s * 0.068, 0.004, -0.012]);
   }
   // (the moonstone cabochon in six prongs)
   part(pin, shapes.sphere(0.026, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), F.moonstone, [0, 0.008, 0]);

@@ -188,9 +188,9 @@ const FURNITURE: Record<string, { at: [number, number, number]; back: [number, n
   'bookcase by the door': { at: [-4.41, 2.75, 1.9], back: [1, 0.45, 0], distance: 1.9 },
   'bookcase by the trophies': { at: [-4.41, 2.75, -1.7], back: [1, 0.45, 0], distance: 1.9 },
   desk: { at: [3.95, 0.86, 2.2], back: [-1, 0.9, 0], distance: 1.3 },
-  'round table': { at: [1.3, 0.95, 1.9], back: [-0.3, 0.75, 1], distance: 2.6 },
+  'round table': { at: [-4.1, 1.0, 0.1], back: [1, 0.7, 0.25], distance: 1.9 },
   'open shelf': { at: [-4.4, 0.95, -3.0], back: [1, 0.12, 0.05], distance: 1.7 },
-  'stack by the bests': { at: [-4.0, 0.45, 0.7], back: [1, 0.6, 0.2], distance: 1.3 },
+  'stack by the bests': { at: [-4.0, 0.45, -0.75], back: [1, 0.6, -0.2], distance: 1.3 },
   'stack by the trophies': { at: [3.2, 0.45, -3.0], back: [-0.3, 0.6, 1], distance: 1.3 },
 };
 

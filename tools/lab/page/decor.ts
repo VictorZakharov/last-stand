@@ -28,12 +28,16 @@ import { inTheRecords, piecesSheet, recordsCanaries } from './decorRecords';
 import { lecternCanaries, saveSlotsReachable } from './decorLecterns';
 import { poolCanaries, rotates, shopStandsRead } from './decorPool';
 import { furnitureCanaries } from './decorFurniture';
+import { facesCanaries, piecesFaces } from './decorFaces';
+import { placesReached, walkCanaries } from './decorWalk';
 
 /** `--canary`: a fault planted in each check. */
 export interface DecorOptions {
   canary: boolean;
   /** only each piece alone, close up (`piecesSheet`) */
   pieces?: boolean;
+  /** only every piece's faces read (`piecesFaces`) */
+  faces?: boolean;
 }
 
 const card = (): HTMLElement => document.getElementById('decor-buy')!;
@@ -67,7 +71,7 @@ function shopStocked(f: Findings, canary: boolean): void {
   if (new Set(shows).size !== shows.length) f.problems.push('the shop shows one piece twice');
   const ownedShown = shows.filter((id) => id && owned.has(id));
   if (ownedShown.length) f.problems.push(`the shop shows pieces the slot owns: ${ownedShown.join(', ')}`);
-  // (each on its spot's top: a stand's cloth, the strongbox's lid, a plinth, the mantel)
+  // (each on its spot's top: a stand's cloth, the display table's runner, a plinth, the mantel)
   if (canary) shopDecor()!.holderAt(SHOP_SPOTS - 1).position.y += LIFTED;
   shows.forEach((id, i) => {
     if (!id) return;
@@ -278,8 +282,8 @@ function footOf(piece: Node, on: number): { off: number; box: Box3 } {
 
 /** The shop's furniture holding spots, each with the spots (by number) on it. */
 const SHOP_FURNITURE: Record<string, readonly number[]> = {
-  'west stand': [0, 1, 2], 'east stand': [3, 4, 5], strongbox: [6, 7], 'north-east plinth': [8],
-  'north-west plinth': [9], mantel: [10, 11],
+  'west stand': [0, 1, 2], 'east stand': [3, 4, 5], 'display table': [6, 7, 8], 'north-east plinth': [9],
+  'north-west plinth': [10], mantel: [11, 12],
 };
 
 /** Each piece of the shop's furniture that holds spots, walking up to it from where the hero buys and from over it,
@@ -310,6 +314,8 @@ function canaryRead(f: Findings): string[] {
     ...lecternCanaries(f),
     ...poolCanaries(f),
     ...furnitureCanaries(f),
+    ...facesCanaries(f),
+    ...walkCanaries(f),
   };
   const all = Object.values(caught).every(Boolean);
   const parts = Object.entries(caught).map(([what, found]) => `${what}: ${found ? 'found' : 'unseen'}`);
@@ -324,6 +330,14 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
     await piecesSheet(lab, f);
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
   }
+  if (options.faces) {
+    piecesFaces(f, options.canary);
+    const missed = options.canary && !Object.values(facesCanaries(f)).every(Boolean);
+    const problems = f.problems.filter((p) => !p.startsWith('canary piece:'));
+    if (missed) problems.push('canary: a planted fault went unseen');
+    return { text: f.lines.join('\n'), problems, moments: [] };
+  }
+  piecesFaces(f, options.canary);
   lab.drawing = true;
   const p = G.profile = loadProfile(G.profile.classId);
   p.decor = [];
@@ -336,6 +350,8 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await lab.step(SETTLE);
   shopStocked(f, options.canary);
   shopStandsRead(f, options.canary);
+  placesReached(lab, f, 'merchant', SHOP_SPOT_DEFS.map((spot, i) => ({ name: `spot ${i} (${spot.on})`, at: spot.stand })),
+    options.canary, 'decor-shop-walk');
   const shop = countedFrame(lab);
   f.lines.push(`the shop from where he stands: ${shop.draws} draws and ${shop.triangles} triangles`);
   await standAt(lab, 0, 0.8, Math.PI, 'top');

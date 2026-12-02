@@ -1,5 +1,5 @@
 // Odo's curios on sale (data/decor.ts; his spots world/shopDecor.ts, the buy card ui/screens/decor): what each of his
-// twelve spots shows, a spot bought bare till he restocks it, and the restock: a sold spot stocked again once the hero
+// spots shows, a spot bought bare till he restocks it, and the restock: a sold spot stocked again once the hero
 // has been out of the shop RESTOCK_AFTER (2 to 3 minutes of game time, picked at the sale), as he next comes in, never
 // while he's in it. He shows only pieces the save slot doesn't own yet (each has a place of its own in the house of
 // records, so a second would have nowhere to stand), never one twice; with none left, a spot stays bare. What's shown
@@ -19,10 +19,17 @@ const restockIn: (number | null)[] = Array.from({ length: SHOP_SPOTS }, () => nu
 /** the game time the shop was last shown (s), and whether it's been stocked once */
 let lastShown = -Infinity, stocked = false;
 
+/** the pieces a spot of their own shows (the display table's), never stocked on another */
+const KEPT_FOR = new Set(SHOP_SPOT_DEFS.flatMap((spot) => (spot.shows ? [spot.shows] : [])));
+
 /** A piece for a spot: one the slot doesn't own and no spot shows, at random, a grand one for a grand spot and a plain
- *  one for the rest; none left, none. */
-export function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[], grand = false): DecorId | null {
-  const left = DECOR_IDS.filter((id) => !!DECOR[id].grand === grand && !owned.has(id) && !shown.includes(id));
+ *  one for the rest; none left, none. A spot that `shows` a piece of its own (the display table's goods) is stocked with
+ *  it while the slot doesn't own it and no other spot shows it, and never shown elsewhere (`KEPT_FOR`). */
+export function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[], grand = false,
+  shows?: DecorId): DecorId | null {
+  if (shows && !owned.has(shows) && !shown.includes(shows)) return shows;
+  const left = DECOR_IDS.filter((id) => !!DECOR[id].grand === grand && !owned.has(id) && !shown.includes(id)
+    && !KEPT_FOR.has(id));
   return left.length ? left[randInt(0, left.length - 1)] : null;
 }
 
@@ -57,7 +64,7 @@ export function cameIn(now: number, left: number): void {
     const refill = !stocked || rotate || (id !== null && owned.has(id)) || (id === null && due !== null && now - left >= due);
     if (!refill) continue;
     shown[i] = null;
-    const next = nextPiece(owned, shown, !!SHOP_SPOT_DEFS[i].grand);
+    const next = nextPiece(owned, shown, !!SHOP_SPOT_DEFS[i].grand, SHOP_SPOT_DEFS[i].shows);
     shown[i] = next;
     restockIn[i] = null;
     stock(i, next);

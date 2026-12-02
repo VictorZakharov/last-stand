@@ -19,10 +19,11 @@ export function model(g: Node, M: Mats): void {
   const top = 0.02;
   // (the inkwell: a faceted glass pot in a turned pewter collar, a hinged lid with a knob)
   const well = new Node();
-  well.position.set(-0.06, top, 0.01);
+  well.position.set(-0.085, top, 0.01);
   g.add(well);
   part(well, shapes.cylinder(0.034, 0.038, 0.044, 8), F.glass, [0, 0.022, 0]);
-  part(well, shapes.cylinder(0.03, 0.034, 0.03, 8), F.ebony, [0, 0.015, 0]);
+  // (the ink in it, its foot a little over the glass's: level with it, the two bottoms flickered)
+  part(well, shapes.cylinder(0.03, 0.034, 0.028, 8), F.ebony, [0, 0.017, 0]);
   part(well, turned([[0.038, 0], [0.042, 0.004], [0.038, 0.008], [0.036, 0.008], [0.036, 0.004]], 20), F.pewter);
   part(well, turned([[0.03, 0.04], [0.036, 0.044], [0.03, 0.05], [0.02, 0.054], [0.016, 0.062], [0.01, 0.064], [0.01, 0.07], [0.006, 0.072],
     [0.016, 0.076], [0.004, 0.08], [0, 0.08]], 20), F.pewter);
@@ -44,19 +45,17 @@ export function model(g: Node, M: Mats): void {
   g.add(holder);
   part(holder, turned([[0, 0], [0.024, 0], [0.026, 0.006], [0.016, 0.014], [0.01, 0.03], [0.014, 0.04], [0.02, 0.046], [0.01, 0.05],
     [0, 0.05]], 18), F.pewter);
-  line(holder, [0, 0.046, 0], [0.012, 0.19, -0.018], 0.0022, F.ivory, 5);
+  // (its shaft thinner than the vane is thick, so it runs inside it and shows only below it)
+  line(holder, [0, 0.046, 0], [0.012, 0.19, -0.018], 0.0012, F.ivory, 6);
   part(holder, shapes.sphere(1, 10, 8).scale(0.016, 0.07, 0.003), F.parchment, [0.014, 0.14, -0.012], [0.0, 0.0, -0.14]);
-  for (let k = 0; k < 6; k++) {
-    part(holder, shapes.box(0.012, 0.0014, 0.002), F.ivory, [0.006 + k * 0.0009, 0.095 + k * 0.012, -0.009 - k * 0.0008], [0, 0, -0.5]);
-  }
   // (a stick of sealing wax and a letter folded and ready: a pale packet with a red tongue)
-  part(g, shapes.box(0.07, 0.008, 0.012), F.ruby, [-0.01, top + 0.004, -0.058], [0, 0.18, 0]);
-  part(g, shapes.box(0.012, 0.009, 0.014), F.gold, [-0.047, top + 0.0045, -0.052], [0, 0.18, 0]);
+  part(g, shapes.box(0.07, 0.008, 0.012), F.ruby, [-0.01, top + 0.004, -0.07], [0, 0.18, 0]);
+  part(g, shapes.box(0.012, 0.009, 0.014), F.gold, [-0.047, top + 0.0045, -0.063], [0, 0.18, 0]);
   const letter = new Node();
-  letter.position.set(-0.04, top + 0.003, -0.012);
+  letter.position.set(0.005, top + 0.003, -0.022);
   letter.rotation.y = -0.25;
   g.add(letter);
-  part(letter, shapes.box(0.08, 0.004, 0.056), F.parchment, [0.0, 0.0, 0], [0, 0, 0]);
-  part(letter, shapes.box(0.06, 0.003, 0.02), F.parchment, [0.0, 0.0035, 0.014]);
+  part(letter, shapes.box(0.07, 0.004, 0.05), F.parchment, [0.0, 0.0, 0], [0, 0, 0]);
+  part(letter, shapes.box(0.052, 0.003, 0.018), F.parchment, [0.0, 0.0035, 0.012]);
   part(letter, shapes.cylinder(0.008, 0.008, 0.003, 14), F.ruby, [0.0, 0.0065, 0.005]);
 }

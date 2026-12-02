@@ -18,12 +18,13 @@ export function model(g: Node, M: Mats): void {
     part(g, turned([[0, 0], [0.013, 0], [0.016, 0.006], [0.012, BOX.feet], [0, BOX.feet]], 12), F.walnut, [sx * (BOX.w / 2 - 0.02), 0, sz * (BOX.d / 2 - 0.02)]);
   }
   slab(g, BOX.w, BOX.high, BOX.d, [0, BOX.feet, 0], F.rosewood);
-  slab(g, BOX.w + 0.004, 0.003, BOX.d + 0.004, [0, top - 0.003, 0], F.brass);
+  // (the beading's top a mm under the case's: level with it, the two tops flickered)
+  slab(g, BOX.w + 0.004, 0.003, BOX.d + 0.004, [0, top - 0.004, 0], F.brass);
   slab(g, BOX.w - BOX.wall * 2, 0.004, BOX.d - BOX.wall * 2, [0, top, 0], F.velvetGreen);
   slab(g, BOX.w + 0.006, 0.004, BOX.d + 0.006, [0, BOX.feet + 0.012, 0], F.brass);
   // (the movement under its plate: a brass plate, a comb's base of steel, thirty teeth of two lengths, a pinned cylinder)
   const plate = top + 0.003;
-  slab(g, 0.19, 0.004, 0.11, [-0.015, plate - 0.001, -0.005], F.brass);
+  slab(g, 0.19, 0.004, 0.11, [-0.012, plate - 0.001, -0.005], F.brass);
   slab(g, 0.19, 0.008, 0.014, [-0.015, plate + 0.003, 0.03], F.steel);
   for (let k = 0; k < 30; k++) {
     const long = 0.026 - (k % 7) * 0.0022 + (k < 8 ? 0.004 : 0);
@@ -51,7 +52,6 @@ export function model(g: Node, M: Mats): void {
   part(hinge, shapes.box(BOX.w + 0.004, 0.003, BOX.d + 0.004), F.brass, [0, -0.0005, BOX.d / 2]);
   part(hinge, shapes.box(BOX.w - 0.034, 0.003, BOX.d - 0.034), F.mirror, [0, -0.0022, BOX.d / 2]);
   part(hinge, shapes.cylinder(1, 1, 0.003, 32).scale(0.075, 1, 0.045), F.sand, [0, lid + 0.0008, BOX.d / 2]);
-  ring(hinge, 0.0001, 0.0001, F.brass, [0, lid, BOX.d / 2]);
   for (const s of [-1, 1]) part(g, shapes.cylinder(0.004, 0.004, 0.034, 8).rotateZ(Math.PI / 2), F.brass, [s * 0.08, top + 0.001, -BOX.d / 2]);
   // (the dancer on the plate by the comb: a turned skirt, a little body, a head, two arms raised in a ring)
   const dancer = new Node();
