@@ -10,7 +10,7 @@
 import { Box3, Node, Vec3, boundsOf } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { DECOR, DECOR_IDS, SHOP_STANDS, type DecorId } from '../../../src/data/decor';
+import { DECOR, DECOR_IDS, SHOP_SPOT_DEFS, SHOP_SPOTS, shopSpotTop, type DecorId } from '../../../src/data/decor';
 import { makeItem } from '../../../src/loot/items';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
 import { decorOf, payFor, slotDecor, worthOf } from '../../../src/loot/decor';
@@ -18,7 +18,7 @@ import { worth } from '../../../src/loot/merchant';
 import { CLASSES } from '../../../src/data/classes/index';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
 import { forgetShop, restockOf, shopShows } from '../../../src/game/decorShop';
-import { SPOT_TOP, shopDecor } from '../../../src/world/shopDecor';
+import { shopDecor } from '../../../src/world/shopDecor';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import type { Item } from '../../../src/types';
 import { countedFrame } from './villageHallCull';
@@ -27,6 +27,7 @@ import { shot } from './decorShots';
 import { goInto, goOut, SETTLE, standAt, type Findings } from './decorStand';
 import { inTheRecords, recordsCanaries } from './decorRecords';
 import { lecternCanaries, saveSlotsReachable } from './decorLecterns';
+import { poolCanaries, rotates, shopStandsRead } from './decorPool';
 
 /** `--canary`: a fault planted in each check. */
 export interface DecorOptions {
@@ -53,8 +54,8 @@ function cardWithinWindow(): boolean {
   return box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
 }
 
-/** The shop as it opens: every spot shows a piece, none twice, none the slot owns. */
-function shopStocked(f: Findings): void {
+/** The shop as it opens: every spot shows a piece, none twice, none the slot owns. `canary` lifts the last piece off its spot. */
+function shopStocked(f: Findings, canary: boolean): void {
   const shows = shopShows();
   const owned = slotDecor(G.profile);
   f.lines.push(`the shop shows: ${shows.map((id) => id ?? 'nothing').join(', ')}`);
@@ -62,12 +63,14 @@ function shopStocked(f: Findings): void {
   if (new Set(shows).size !== shows.length) f.problems.push('the shop shows one piece twice');
   const ownedShown = shows.filter((id) => id && owned.has(id));
   if (ownedShown.length) f.problems.push(`the shop shows pieces the slot owns: ${ownedShown.join(', ')}`);
-  // (each on its stand's cloth)
+  // (each on its spot's top: a stand's cloth, the mantel, the strongbox's lid, a crate's top)
+  if (canary) shopDecor()!.holderAt(SHOP_SPOTS - 1).position.y += LIFTED;
   shows.forEach((id, i) => {
     if (!id) return;
-    const { off } = footOf(shopDecor()!.holderAt(i), SPOT_TOP);
-    if (Math.abs(off) > ON_STAND) f.problems.push(`the ${id} stands ${(off * 1000).toFixed(1)} mm off its stand`);
+    const { off } = footOf(shopDecor()!.holderAt(i).children[0], shopSpotTop(i));
+    if (Math.abs(off) > ON_STAND) f.problems.push(`the ${id} stands ${(off * 1000).toFixed(1)} mm off its spot ${i}`);
   });
+  if (canary) shopDecor()!.holderAt(SHOP_SPOTS - 1).position.y -= LIFTED;
 }
 
 /** At the first spot: E opens the card with the piece's price; Buy takes the least that pays. Returns the piece bought. */
@@ -235,8 +238,9 @@ async function restocked(lab: Lab, f: Findings, canary: boolean): Promise<void> 
 /** what the stash is given: commons and magics of level 1, and a legendary he doesn't take */
 const COMMONS = 8;
 const MAGICS = 2;
-/** how far a piece's foot may stand off its stand's top (m) */
+/** how far a piece's foot may stand off its spot's top (m), and how far the canary lifts one (m) */
 const ON_STAND = 0.002;
+const LIFTED = 0.05;
 /** how long before and after its restock's time the shop is come back to (s) */
 const EARLY = 5;
 const LATE = 1;
@@ -252,16 +256,25 @@ function footOf(piece: Node, on: number): { off: number; box: Box3 } {
   return { off: box.min.y - on, box };
 }
 
-/** Each of Odo's stands walking up to it and from over it, turned as it's turned. */
-function shopStandsPictured(lab: Lab, f: Findings): void {
-  SHOP_STANDS.forEach((stand, i) => {
-    const at = new Vec3(stand.x, SPOT_TOP + 0.1, stand.z);
-    const front = (from: Vec3): Vec3 => from.clone().applyAxisAngle(new Vec3(0, 1, 0), stand.turn);
-    f.moments.push(shot(lab, `decor-shop-stand-${i}`, [`Odo's ${i ? 'east' : 'west'} stand`], {
-      'walking up': { at, ...WALK_UP, from: front(WALK_UP.from) },
-      'from above': { at, ...OVER, from: front(OVER.from) },
+/** The shop's furniture holding spots, each with the spots (by number) on it. */
+const SHOP_FURNITURE: Record<string, readonly number[]> = {
+  'west stand': [0, 1, 2], 'east stand': [3, 4, 5], mantel: [6, 7, 8], strongbox: [9, 10], crate: [11],
+};
+
+/** Each piece of the shop's furniture that holds spots, walking up to it from where the hero buys and from over it,
+ *  the spots' middle looked at. */
+function shopSpotsPictured(lab: Lab, f: Findings): void {
+  for (const [name, spots] of Object.entries(SHOP_FURNITURE)) {
+    const mean = (pick: (i: number) => number): number => spots.reduce((sum, i) => sum + pick(i), 0) / spots.length;
+    const at = new Vec3(mean((i) => SHOP_SPOT_DEFS[i].at[0]), mean((i) => SHOP_SPOT_DEFS[i].at[1]) + 0.1,
+      mean((i) => SHOP_SPOT_DEFS[i].at[2]));
+    const way = new Vec3(mean((i) => SHOP_SPOT_DEFS[i].stand[0]) - at.x, 0, mean((i) => SHOP_SPOT_DEFS[i].stand[1]) - at.z)
+      .normalize();
+    f.moments.push(shot(lab, `decor-shop-${name.replace(' ', '-')}`, [`Odo's ${name}, its ${spots.length} spots`], {
+      'walking up': { at, ...WALK_UP, from: way.clone().setY(WALK_UP.from.y) },
+      'from above': { at, ...OVER, from: way.clone().multiplyScalar(OVER.from.z).setY(OVER.from.y) },
     }));
-  });
+  }
 }
 
 /** Whether the canary's every planted fault was caught: lines saying which, and its verdict. */
@@ -270,8 +283,10 @@ function canaryRead(f: Findings): string[] {
     'the piece bought put back on its spot': f.problems.some((p) => p.includes('just bought: the spot sold shows')),
     'a spot stocked before its time': f.problems.some((p) => p.includes('before its time: the spot sold shows')),
     'the legendary handed back': f.problems.some((p) => p.includes('wasn\'t taken')),
+    'a shop piece off its spot': f.problems.some((p) => p.includes('mm off its spot')),
     ...recordsCanaries(f),
     ...lecternCanaries(f),
+    ...poolCanaries(f),
   };
   const all = Object.values(caught).every(Boolean);
   const parts = Object.entries(caught).map(([what, found]) => `${what}: ${found ? 'found' : 'unseen'}`);
@@ -290,12 +305,15 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   forgetShop();
   const made = PIPELINES.made;
   await goInto(lab, 'merchant');
-  shopStocked(f);
+  rotates(f, options.canary);
+  await lab.step(SETTLE);
+  shopStocked(f, options.canary);
+  shopStandsRead(f, options.canary);
   const shop = countedFrame(lab);
   f.lines.push(`the shop from where he stands: ${shop.draws} draws and ${shop.triangles} triangles`);
   await standAt(lab, 0, 0.8, Math.PI, 'top');
   f.moments.push(await lab.screen('decor-shop-top', ['the shop from above, its two stands either side']));
-  shopStandsPictured(lab, f);
+  shopSpotsPictured(lab, f);
   const bought = await buyAtFirstSpot(lab, f, options.canary);
   if (!bought) return { text: f.lines.join('\n'), problems: [...f.problems, 'nothing was bought'], moments: f.moments };
   spotBare(f, 'just bought');

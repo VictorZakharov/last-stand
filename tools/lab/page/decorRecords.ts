@@ -19,6 +19,7 @@ import { recordsDecor, showRecordsDecor, unmergedPiece, type RecordsPiece } from
 import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
 import { lectersRead } from './decorLecterns';
+import { menuListsRead, poolRead } from './decorPool';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 
 /** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
@@ -55,7 +56,7 @@ function boxesOf(root: Node): Box3[] {
  * How many parts of piece `id` (built unmerged, a mesh a part) rest on nothing: parts whose boxes touch are joined, and
  * every part must join the one at its foot.
  */
-function hangingParts(id: DecorId): number {
+export function hangingParts(id: DecorId): number {
   const built = unmergedPiece(id);
   if (!built) throw new Error('lab: decor: the house of records has no curios built');
   const boxes = boxesOf(built);
@@ -302,6 +303,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   }
   if (!menuWithinWindow()) f.problems.push('the curios menu leaves the window');
   const size = menu().querySelector('.cu-box')!.getBoundingClientRect();
+  menuListsRead(f, canary);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   f.moments.push(await lab.screen('decor-menu', ['the curios menu as it opens'], '#curios .cu-box'));
@@ -356,6 +358,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
 /** The house of records with the piece bought and then with every piece owned, read, pictured and arranged. */
 export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canary: boolean): Promise<void> {
   await goInto(lab, 'records');
+  poolRead(f, canary);
   piecesRead(f, arrangementOf(G.profile), true);
   if (!recordsDecor().find((p) => p.id === bought)?.piece.visible) f.problems.push(`the ${bought} bought isn't shown`);
   const one = await counted(lab, f, 'one');

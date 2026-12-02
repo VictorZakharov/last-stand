@@ -15,7 +15,7 @@ import { HOLLIS } from '../../data/talk';
 import { HOUSES } from '../../data/houses';
 import { CUT, RESTOCK_RUNS, STOCKED_FROM, TRADED } from '../../data/merchant';
 import { SCHOLAR_DOES } from '../../data/houses/library';
-import { DECOR, DECOR_IDS, DISPLAY_MOST, RESTOCK_AFTER, SHOP_SPOTS } from '../../data/decor';
+import { DECOR, DECOR_IDS, DISPLAY_MOST, RESTOCK_AFTER, ROTATE_AFTER, SHOP_SPOTS } from '../../data/decor';
 
 export interface Tip { id: string; title: string; html: () => string }
 
@@ -200,10 +200,10 @@ export const TIPS_PAGES: Tip[] = [
   },
   {
     id: 'curios', title: "Odo's curios",
-    html: () => para(`Besides gear, <b class="gold">Odo</b> sells curios: jewellery, gems and other fine things, ${whole(SHOP_SPOTS)} at a time on the two stands either side of his shop's floor. Walk up to one and press <b>E</b> (or tap Use, or click it) to see what he asks. He takes gear for them as he does for his wares, a few commons or a magic or two: the card picks the least of your stash's gear that pays, or pick it yourself; any gear will do, a legendary too, though he gives no change. Buy gives it to him for good. A curio bought goes to the House of Records, onto its own furniture (the hearth's mantel, the tops of the bookcases, the reading desk), for every hero of your save slot. Press <b>E</b> at the curios lectern by the mantel (its open register drawn with them) to arrange them: choose a curio, then the spot it goes on; ${whole(DISPLAY_MOST)} stand on display at most, and the rest wait in storage. They are decor alone: no stats, no power.`)
+    html: () => para(`Besides gear, <b class="gold">Odo</b> sells curios: jewellery, gems and other fine things, ${whole(SHOP_SPOTS)} at a time, on his two stands, the hearth's mantel, the strongbox's lid and a crate's top. Walk up to one and press <b>E</b> (or tap Use, or click it) to see what he asks. He takes gear for them as he does for his wares, a few commons or a magic or two: the card picks the least of your stash's gear that pays, or pick it yourself; any gear will do, a legendary too, though he gives no change. Buy gives it to him for good. A curio bought goes to the House of Records, onto its own furniture (the hearth's mantel, the tops of the bookcases, the reading desk), for every hero of your save slot. Press <b>E</b> at the curios lectern by the mantel (its open register drawn with them) to arrange them: choose a curio, then the spot it goes on; ${whole(DISPLAY_MOST)} stand on display at most, and the rest wait in storage. They are decor alone: no stats, no power.`)
       + points('', [
-        `Each curio is sold once a save slot: he only shows the ones your slot doesn't own yet, and when every one is bought his stands stay bare.`,
-        `A curio sold leaves its spot bare while you're in his shop. ${whole(RESTOCK_AFTER.least / 60)} to ${whole(RESTOCK_AFTER.most / 60)} minutes after you leave, he sets out another there.`,
+        `Each curio is sold once a save slot: he only shows the ones your slot doesn't own yet, and when every one is bought his spots stay bare.`,
+        `A curio sold leaves its spot bare while you're in his shop. ${whole(RESTOCK_AFTER.least / 60)} to ${whole(RESTOCK_AFTER.most / 60)} minutes after you leave, he sets out another there, picked from all he has; and if you stay away ${whole(ROTATE_AFTER / 60)} minutes or more, he sets out something new on every spot.`,
         `The curios: ${DECOR_IDS.map((id) => `${DECOR[id].name} (${DECOR[id].price})`).join(', ')}. Each figure is his price in his trade's value: a common of the first level is worth 1, a magic 2.`,
       ]),
   },

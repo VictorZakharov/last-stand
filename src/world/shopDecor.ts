@@ -1,17 +1,16 @@
 // Odo's curios for sale in his shop (data/decor.ts; what's shown and sold is game/decorShop.ts): two display stands
 // either side of the way from his door to his counter, each a little table on turned legs, a velvet cloth over its
-// top hanging over its front, a brass gallery along its back, and two spots on it, each showing a piece or bare.
+// top hanging over its front, a brass gallery along its back, and three spots on it; and spots on the shop's own
+// furniture (the hearth's mantel, the strongbox's lid, a crate's top): each showing a piece or bare.
 import { Material, Mesh, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, shopSpot, type DecorId } from '../data/decor';
+import { SHOP_SPOT_DEFS, SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, type DecorId } from '../data/decor';
 import { buildPiece } from './decorPieces';
 import { fineMats } from './decorKit';
 import { box, drum, keepApart, type Build, type Mats } from './rooms';
 
 /** the velvet cloth's thickness over a stand's top (m): what a piece stands on is the top and this */
-export const CLOTH = 0.006;
-/** the height a piece's foot stands at on a stand (m) */
-export const SPOT_TOP = SHOP_STAND.top + CLOTH;
+export const CLOTH = SHOP_STAND.cloth;
 
 /** A spot as built: the group its piece goes into (its foot at the spot's top) and the piece shown, if any. */
 interface Spot { holder: Node; id: DecorId | null; piece: Node | null }
@@ -67,14 +66,14 @@ export function dressShopDecor(b: Build): void {
     frame.rotation.y = p.turn;
     b.g.add(frame);
     stand(frame, b.M, F.velvetGreen, b.M.brass);
-    b.obstacles.push({ x: p.x, z: p.z, r: Math.hypot(SHOP_STAND.w, SHOP_STAND.d) / 2, h: SPOT_TOP });
+    b.obstacles.push({ x: p.x, z: p.z, r: Math.hypot(SHOP_STAND.w, SHOP_STAND.d) / 2, h: SHOP_STAND.top + CLOTH });
   }
   const spots: Spot[] = Array.from({ length: SHOP_SPOTS }, (_, i) => {
-    const { stand: placed, at } = shopSpot(i);
+    const spot = SHOP_SPOT_DEFS[i];
     const holder = new Node();
     holder.name = `curio spot ${i}`;
-    holder.position.set(at[0], SPOT_TOP, at[1]);
-    holder.rotation.y = placed.turn;
+    holder.position.set(...spot.at);
+    holder.rotation.y = spot.turn;
     b.g.add(holder);
     keepApart(holder, true);
     return { holder, id: null, piece: null };

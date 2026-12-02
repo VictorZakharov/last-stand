@@ -1,11 +1,11 @@
-// Odo's curios on sale (data/decor.ts; his stands world/shopDecor.ts, the buy card ui/screens/decor): what each of his
-// four spots shows, a spot bought bare till he restocks it, and the restock: a sold spot stocked again once the hero
+// Odo's curios on sale (data/decor.ts; his spots world/shopDecor.ts, the buy card ui/screens/decor): what each of his
+// twelve spots shows, a spot bought bare till he restocks it, and the restock: a sold spot stocked again once the hero
 // has been out of the shop RESTOCK_AFTER (2 to 3 minutes of game time, picked at the sale), as he next comes in, never
 // while he's in it. He shows only pieces the save slot doesn't own yet (each has a place of its own in the house of
 // records, so a second would have nowhere to stand), never one twice; with none left, a spot stays bare. What's shown
 // is this game's alone (kept for the page's life, not saved): a reload or another game stocks afresh.
 import { G } from '../state';
-import { DECOR, DECOR_IDS, RESTOCK_AFTER, SHOP_SPOTS, type DecorId } from '../data/decor';
+import { DECOR, DECOR_IDS, RESTOCK_AFTER, ROTATE_AFTER, SHOP_SPOTS, type DecorId } from '../data/decor';
 import { villageObject } from './village';
 import { slotDecor } from '../loot/decor';
 import { shopDecor, whileShopShown } from '../world/shopDecor';
@@ -20,7 +20,7 @@ const restockIn: (number | null)[] = Array.from({ length: SHOP_SPOTS }, () => nu
 let lastShown = -Infinity, stocked = false;
 
 /** A piece for a spot: one the slot doesn't own and no spot shows, at random; none left, none. */
-function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[]): DecorId | null {
+export function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[]): DecorId | null {
   const left = DECOR_IDS.filter((id) => !owned.has(id) && !shown.includes(id));
   return left.length ? left[randInt(0, left.length - 1)] : null;
 }
@@ -52,7 +52,8 @@ export function cameIn(now: number, left: number): void {
   for (let i = 0; i < SHOP_SPOTS; i++) {
     const id = shown[i];
     const due = restockIn[i];
-    const refill = !stocked || (id !== null && owned.has(id)) || (id === null && due !== null && now - left >= due);
+    const rotate = now - left >= ROTATE_AFTER;
+    const refill = !stocked || rotate || (id !== null && owned.has(id)) || (id === null && due !== null && now - left >= due);
     if (!refill) continue;
     shown[i] = null;
     const next = nextPiece(owned, shown);

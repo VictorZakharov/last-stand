@@ -49,8 +49,8 @@ function heldTo(spots: Record<string, string>, owned: ReadonlySet<DecorId>): Arr
 
 /**
  * Where the slot's curios stand: its newest arrangement among its heroes (`Profile.decorShown`), held to what may stand.
- * None arranged yet (a slot from before the menu): each piece owned on its own spot (`DecorDef.spot`) while the cap
- * allows, in the data's order.
+ * None arranged yet (a slot from before the menu): each piece owned on its own spot (`DecorDef.spot`), or the first free
+ * one where another piece took it, while the cap allows, in the data's order.
  */
 export function arrangementOf(current: Profile): Arrangement {
   const owned = slotDecor(current);
@@ -58,7 +58,11 @@ export function arrangementOf(current: Profile): Arrangement {
     .sort((a, b) => b!.at - a!.at)[0];
   if (newest) return heldTo(newest.spots, owned);
   const spots: Record<string, string> = {};
-  for (const id of DECOR_IDS) if (owned.has(id)) spots[DECOR[id].spot] = id;
+  for (const id of DECOR_IDS) {
+    if (!owned.has(id)) continue;
+    const spot = !spots[DECOR[id].spot] ? DECOR[id].spot : SPOT_IDS.find((free) => !spots[free]);
+    if (spot) spots[spot] = id;
+  }
   return heldTo(spots, owned);
 }
 
