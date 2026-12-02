@@ -17,7 +17,9 @@ const BAND = { inside: 0.025, thinBack: 0.0042, thickTop: 0.0078, wideBack: 0.00
  *  sides flare down into the shoulders */
 const SEAL = { across: 0.0128, along: 0.0102, high: 0.0032, skirt: 0.0042 };
 /** the engraving: its grooves' half width and depth (m) */
-const CUT = { half: 0.00055, deep: 0.0005 };
+const CUT = { half: 0.0007, deep: 0.00035 };
+/** the seal's face grid: cells across, each about half a groove wide (fewer and the grooves broke into steps) */
+const FACE_CELLS = 40;
 /** how far the ring is tipped back toward the room (rad), and how deep its foot sits in the cushion's slit */
 const TIP = 0.42;
 const SUNK = 0.009;
@@ -52,48 +54,71 @@ function cutAt(x: number, z: number): number {
 }
 
 /** The seal, its face at `high` over its foot: a flat oval face with the crest cut in, its rim rounded over and its
- *  sides flaring down `skirt` to tuck into the shoulders, closed under. A grid of rings round its middle. */
+ *  sides flaring down `skirt` to tuck into the shoulders, closed under. Its face an even grid (a square's grid laid
+ *  into the oval, Shirley and Chiu's mapping), each cell about the grooves' half width: rings round its middle crowded
+ *  the middle and needed 240 round to cut the grooves at the border, 27k triangles where this is under 4k. */
 function sealGeometry(): Geometry {
-  const rings = 52, round = 240;
-  // (each row: its share of the way out, its height; the face's rows, then the rim and the skirt)
-  const rows: [number, number][] = [];
-  // (its first ring a point, the face's middle)
-  for (let i = 0; i <= rings; i++) rows.push([i / rings * 0.97, SEAL.high]);
-  rows.push([0.995, SEAL.high - 0.0003], [1.02, SEAL.high - 0.0011], [1.03, 0], [0.92, -SEAL.skirt]);
+  const n = FACE_CELLS;
   const positions: number[] = [];
-  for (const [out, y] of rows) {
-    for (let j = 0; j < round; j++) {
-      const a = (j / round) * Math.PI * 2;
-      const x = Math.cos(a) * SEAL.across * out, z = Math.sin(a) * SEAL.along * out;
-      positions.push(x, y === SEAL.high ? y - cutAt(x, z) : y, z);
+  const index: number[] = [];
+  /** a point of the face from the square's (a, b), each -1 to 1 */
+  const facePoint = (a: number, b: number): void => {
+    let r = 0, phi = 0;
+    if (a !== 0 || b !== 0) {
+      if (Math.abs(a) > Math.abs(b)) { r = a; phi = (Math.PI / 4) * (b / a); }
+      else { r = b; phi = Math.PI / 2 - (Math.PI / 4) * (a / b); }
+    }
+    const x = r * Math.cos(phi) * SEAL.across * 0.97, z = r * Math.sin(phi) * SEAL.along * 0.97;
+    positions.push(x, SEAL.high - cutAt(x, z), z);
+  };
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) facePoint((2 * i) / n - 1, (2 * j) / n - 1);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
+      index.push(a, b, d, a, d, c);
     }
   }
-  const index: number[] = [];
-  for (let r = 0; r < rows.length - 1; r++) {
-    for (let j = 0; j < round; j++) {
-      const a = r * round + j, b = r * round + (j + 1) % round;
-      index.push(a, b, a + round, b, b + round, a + round);
+  // (the face's edge, the square's rim, in order round: each its angle)
+  const edge: number[] = [];
+  for (let i = 0; i < n; i++) edge.push(i);
+  for (let j = 0; j < n; j++) edge.push(j * (n + 1) + n);
+  for (let i = n; i > 0; i--) edge.push(n * (n + 1) + i);
+  for (let j = n; j > 0; j--) edge.push(j * (n + 1));
+  const angles = edge.map((v) => Math.atan2(positions[v * 3 + 2] / SEAL.along, positions[v * 3] / SEAL.across));
+  // (the rim and the skirt, rows at the edge's own angles)
+  let last = edge;
+  for (const [out, y] of [[0.995, SEAL.high - 0.0003], [1.02, SEAL.high - 0.0011], [1.03, 0], [0.92, -SEAL.skirt]]) {
+    const row = angles.map((a) => {
+      positions.push(Math.cos(a) * SEAL.across * out, y, Math.sin(a) * SEAL.along * out);
+      return positions.length / 3 - 1;
+    });
+    for (let k = 0; k < row.length; k++) {
+      const k1 = (k + 1) % row.length;
+      index.push(last[k], last[k1], row[k], last[k1], row[k1], row[k]);
     }
+    last = row;
   }
   // (closed under: a fan to a middle below the skirt)
   const under = positions.length / 3;
   positions.push(0, -SEAL.skirt, 0);
-  const last = (rows.length - 1) * round;
-  for (let j = 0; j < round; j++) index.push(under, last + (j + 1) % round, last + j);
-  return outward(positions, index);
+  for (let k = 0; k < last.length; k++) index.push(under, last[(k + 1) % last.length], last[k]);
+  return outward(positions, index, n * n * 6, [0, (SEAL.high - SEAL.skirt) / 2, 0]);
 }
 
-/** A mesh of `positions` and `index`, its triangles turned to face out if they were wound in. */
-function outward(positions: number[], index: number[]): Geometry {
-  let volume = 0;
+/** A mesh of `positions` and `index`, each triangle turned to face out (the face's grid and its rim's rows are wound
+ *  each its own way): the first `up` indices, the face, up (its grooves' walls lean out to the border, which a test
+ *  against the middle turned in), the rest away from `middle` */
+function outward(positions: number[], index: number[], up: number, middle: [number, number, number]): Geometry {
+  const p = (v: number, k: number): number => positions[v * 3 + k];
   for (let t = 0; t < index.length; t += 3) {
-    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
-    volume += positions[a] * (positions[b + 1] * positions[c + 2] - positions[b + 2] * positions[c + 1])
-      - positions[a + 1] * (positions[b] * positions[c + 2] - positions[b + 2] * positions[c])
-      + positions[a + 2] * (positions[b] * positions[c + 1] - positions[b + 1] * positions[c]);
-  }
-  if (volume < 0) {
-    for (let t = 0; t < index.length; t += 3) [index[t + 1], index[t + 2]] = [index[t + 2], index[t + 1]];
+    const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+    const u = [p(b, 0) - p(a, 0), p(b, 1) - p(a, 1), p(b, 2) - p(a, 2)];
+    const w = [p(c, 0) - p(a, 0), p(c, 1) - p(a, 1), p(c, 2) - p(a, 2)];
+    const nx = u[1] * w[2] - u[2] * w[1], ny = u[2] * w[0] - u[0] * w[2], nz = u[0] * w[1] - u[1] * w[0];
+    const ox = (p(a, 0) + p(b, 0) + p(c, 0)) / 3 - middle[0];
+    const oy = (p(a, 1) + p(b, 1) + p(c, 1)) / 3 - middle[1];
+    const oz = (p(a, 2) + p(b, 2) + p(c, 2)) / 3 - middle[2];
+    if ((t < up ? ny : nx * ox + ny * oy + nz * oz) < 0) [index[t + 1], index[t + 2]] = [c, b];
   }
   const geo = new Geometry();
   geo.setAttribute('position', new Attribute(new Float32Array(positions), 3));
@@ -105,7 +130,7 @@ function outward(positions: number[], index: number[]): Geometry {
 /** The band: a hoop round the z axis, a D in section (round outside, flatter in), thin at the back and swelling in
  *  thickness and width up its shoulders to the seal at its top. */
 function bandGeometry(): Geometry {
-  return hoopOf(BAND.inside, 96, 18, (at, around) => {
+  return hoopOf(BAND.inside, 56, 12, (at, around) => {
     // (how near the top: 1 under the seal, 0 at the back)
     const top = ((1 + Math.cos(at)) / 2) ** 2.2;
     const thick = BAND.thinBack + (BAND.thickTop - BAND.thinBack) * top;
@@ -129,9 +154,9 @@ export function model(g: Node, M: Mats): void {
   const gold = wornGold();
   // (the dish: a turned walnut round with a moulded lip; the cushion domed on it, a slit along its top)
   part(g, turned([[0, 0], [DISH.r, 0], [DISH.r + 0.002, 0.004], [DISH.r - 0.002, 0.01], [DISH.r - 0.008, DISH.high],
-    [0, DISH.high]], 40), F.walnut);
+    [0, DISH.high]], 28), F.walnut);
   const cushionY = DISH.high + CUSHION.high * 0.55;
-  part(g, shapes.sphere(1, 32, 16).scale(CUSHION.across, CUSHION.high, CUSHION.deep), F.velvetGreen, [0, cushionY, 0]);
+  part(g, shapes.sphere(1, 24, 12).scale(CUSHION.across, CUSHION.high, CUSHION.deep), F.velvetGreen, [0, cushionY, 0]);
   const top = cushionY + CUSHION.high;
   slab(g, CUSHION.across * 1.1, 0.002, 0.0026, [0, top - 0.0012, 0], F.ebony);
   // (the ring in the slit, tipped back toward the room: its seal up and facing the room, its band whole below it)

@@ -155,6 +155,10 @@ const CLOAK = { from: [0.16, -0.12], to: [-0.12, CUT], half: 0.07, lift: 0.012, 
 
 /** the cut's height round the chest: lowest at the breastbone, rising to the arms' stumps at the sides */
 const cutAt = (sinA: number, cosA: number): number => CUT + 0.075 * sinA * sinA + (cosA < 0 ? 0.025 * -cosA : 0);
+/** the hollow under the cut: its vault's height, over the cut's highest point at the arms */
+const VAULT = CUT + 0.09;
+/** the socle's stem up into the hollow (radius, life size) */
+const STEM = 0.06;
 
 /** how far the cloak lifts a point of the chest off it (x, y: before it), its folds running down its length */
 function cloakAt(x: number, y: number, cosA: number, top: number): number {
@@ -223,10 +227,26 @@ function chestGeometry(): Geometry {
       index.push(a, a + 1, b, a + 1, b + 1, b);
     }
   }
-  // (the cut closed: a fan to its middle, facing down)
+  // (the cut closed as a carver hollows a bust's back: a lip in from the rim, then a vault up over its highest point,
+  // which the socle's stem rises into; closed by a plate from rim to middle, the cut rising to the arms showed it from
+  // the side as a flat sheet past the socle)
   const middle = positions.length / 3;
-  positions.push(0, CUT + 0.02, BODY.z);
-  for (let i = 0; i < round; i++) index.push(middle, i + 1, i);
+  positions.push(0, VAULT, BODY.z);
+  const ring = (share: number, up: number): number => {
+    const from = positions.length / 3;
+    for (let i = 0; i <= round; i++) {
+      const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
+      positions.push(x * share, y + (VAULT - y) * up, BODY.z + (z - BODY.z) * share);
+    }
+    return from;
+  };
+  const hollow = [ring(0.93, 0.08), ring(0.7, 0.55), ring(0.4, 0.88)];
+  let outer = 0;
+  for (const inner of hollow) {
+    for (let i = 0; i < round; i++) index.push(outer + i, inner + i, outer + i + 1, outer + i + 1, inner + i, inner + i + 1);
+    outer = inner;
+  }
+  for (let i = 0; i < round; i++) index.push(middle, outer + i + 1, outer + i);
   const geo = new Geometry();
   geo.setAttribute('position', new Attribute(new Float32Array(positions), 3));
   geo.setIndex(index);
@@ -238,9 +258,10 @@ export function model(root: Node, M: Mats): void {
   void M;
   const F = fineMats();
   // (the socle: a round foot with a torus moulding, a cove up to a short stem, flaring to the bust's seat)
+  // (its seat inside the chest's back: wider, its rim showed past it from the side)
   part(root, stoned(turned([
     [0, 0], [0.07, 0], [0.07, 0.006], [0.067, 0.011], [0.06, 0.014], [0.052, 0.02], [0.04, 0.028], [0.032, 0.036],
-    [0.029, 0.048], [0.031, 0.056], [0.038, 0.063], [0.047, 0.067], [0.049, 0.072], [0, SOCLE_TOP],
+    [0.029, 0.048], [0.031, 0.056], [0.036, 0.063], [0.041, 0.067], [0.042, 0.072], [0, SOCLE_TOP],
   ], 48), new Mat4().makeScale(1 / SCALE, 1 / SCALE, 1 / SCALE)), F.veined);
 
   // (the bust, life size in a node of its own scaled down, its cut resting on the socle)
@@ -250,6 +271,11 @@ export function model(root: Node, M: Mats): void {
   root.add(bust);
   const same = new Mat4();
   part(bust, stoned(chestGeometry(), same), F.veined);
+  // (the socle's stem up into the hollow under the cut)
+  const stemFoot = CUT + 0.015, stemTop = VAULT + 0.005;
+  const stemAt = new Mat4().makeTranslation(0, (stemFoot + stemTop) / 2, BODY.z);
+  part(bust, stoned(shapes.cylinder(STEM, STEM, stemTop - stemFoot, 32), stemAt), F.veined,
+    [0, (stemFoot + stemTop) / 2, BODY.z]);
 
   // (the brooch pinning the cloak on the left shoulder: a boss with a ring round it)
   const pin = new Vec3(0.15, -0.13, 0.055);
