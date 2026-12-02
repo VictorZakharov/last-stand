@@ -5,21 +5,35 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
 ## What it is
 
 - **The table** is `data/insights.ts` (`INSIGHT_DEFS`, `INSIGHTS`): each foe's bonus (+5 to 10% damage against it
-  alone, smaller for the big foes and the bosses), the fights it lasts (20 to 25), its first study's reading (s, all
+  alone, smaller for the big foes and the bosses), the damage it lasts for (`budget`, below), its first study's reading (s, all
   its books) and how many books, the bosses whose fall opens it (`beatenBy`), a twin it also counts against (`also`),
   and the facts its books tell (newly written for each foe). Every number to tune is there; from Victor's wariness of
   lasting power, the bonus is small and runs out.
 - **The rules** are `game/insights.ts`, kept in the hero's profile (`Profile.insights`: a save from before it has none,
   and starts with the common foes of every battleground he's reached taken as met). A foe is met by striking it in a
   run (`insightStruck` from `combat/damage.ts` `hitEnemy`), a boss by seeing it fall. A learnt Insight is on at once,
-  at most `INSIGHTS.mostOn` (5) on; a sixth learnt is left off and the menu's Insights tab asks which to swap for it. A wave
-  uses one of its fights only if the hero struck that foe in it (`waveCleared`, and a wave he fell in, `playerDied`);
-  off, it keeps them; run out, it's off until studied again. The bonus is `insightShare` in `hitEnemy`, the local
-  hero's alone: each game judges its own hero's hits (`net/role.ts`), so each player's Insights are his own in co-op.
-- **"Fights", never "waves left"** (from Kenneth's play: "25 waves left" read as 25 waves of play): what an Insight
-  lasts is counted in fights, a fight being a wave he strikes that foe in. The list says "20 fights" and "12 fights
-  left", the Insights tab's column is Fights left, the card says "lasts 20 fights", the guide's line "for 20 fights
-  (waves you strike it in)", and each tab says in a line that the count only drops on those.
+  at most `INSIGHTS.mostOn` (5) on; a sixth learnt is left off and the menu's Insights tab asks which to swap for it.
+  The bonus is `insightShare` in `hitEnemy`, the local hero's alone: each game judges its own hero's hits
+  (`net/role.ts`), so each player's Insights are his own in co-op.
+- **An Insight lasts for an amount of damage dealt to its foe** (from Kenneth: "not waves and not kills"; it counted
+  fights, a wave he struck that foe in, and before that waves): `InsightDef.budget`, used up by what the hero's own
+  hits take off that foe's kind (and `also`) while it's on (`insightStruck(by, enemy, dealt)` from `hitEnemy`, the
+  damage the foe really took: overkill counts nothing), a partner's hits never (`by.local`). At the budget it's off and
+  run out until studied again; off, it keeps what's left. `Known.used` is saved as a wave clears or he falls, and at
+  once as one runs out. The budgets are the foe's life at wave 10 (`SCALING.life(10)`, x4.6) times how many of it an
+  Insight lasts for: a common foe's about three a fight over the fights it lasted (the imp's 19,500, the husk's
+  39,500), a big foe's (brute, Barkhide Hulk) 1.2 a fight, a boss's three of its lives. Higher waves' foes have more
+  life, so it drains faster there (at wave 20 in some 40% of the time), and a party's foes more again. A save from
+  the fights' time is read once (`fromFights`: any fights left, the budget whole; none, run out).
+- **A bar, never a count** (from Kenneth: "a slider/bar showing how much of the Insight is left. No numbers on the bar
+  itself", no "fights", "waves" or "kills" anywhere): `ui/screens/study/budgetBar.ts`, its fill by its transform
+  alone, one size whatever it holds, orange under a fifth; its figure ("19,750 / 39,500 damage used") is shown
+  alone on hover or a tap, on a card of the menu's own over the bar (`#study-tip`; a tap on the Study tab's bar picks no
+  row): the game's tooltip is drawn by the engine, under the page, and this menu is the page's, so shown through it the
+  figure lay under the menu's box, unseen in every picture while the lab read its words as shown (`lab insights` holds
+  the card within the window and on a card, `tipFault`; its canary shows it bare). The Insights tab's column is Left, the Study
+  tab's Yours shows it for a learnt foe, the card and "Insight learnt" say it wears off as you strike, the guide says
+  most of it, about half or little left.
 - **The study** is `game/study.ts`, its books `game/studyBooks.ts` (below): picked at the scroll shelf on the west
   wall by the front (`studyShelf`, `ui/screens/study`), it marks one book at a time: the game's object outline round it
   (`outline`, `ui/overlay/outline.ts`, white as a seat's) and the overlay's marker "Book N of M" over it, no glow,
@@ -30,7 +44,7 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   reads it for its share of the reading while the tracker at the screen's top shows its fact, and puts it back; the
   next is lit somewhere else. The last read, the Insight is learnt as he begins to put that book back (`learnNow`), and "Insight learnt" slides
   down under the tracker (`ui/screens/study/learnt.ts`: the foe's picture as the hover card has it, its name, its bonus
-  and fights, whether it's on or left off with five on, a chime; held `LEARNT_FOR`, 6.5 s of the game's clock, its time
+  and that it wears off as he strikes, whether it's on or left off with five on, a chime; held `LEARNT_FOR`, 6.5 s of the game's clock, its time
   along its foot, a click or a tap puts it away; from Kenneth: "should be more clear when fully learned, maybe pop up
   saying completed"). `lab insights` reads it shown once for a study done and never for one left by F, and pictures
   it (`insights-learnt`); its canary shows it at every book's put-back. Studying a foe again takes `INSIGHTS.again` of the
@@ -42,7 +56,7 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   Stop leaves too, as does walking out of the library or a run beginning.
 - **One menu at the scroll shelf, two tabs** (`ui/screens/study`; from Kenneth's play: the list and the Insights
   "combined into one menu"): **Study**, which it opens on, the list a foe is picked from, and **Insights**
-  (`insightsTab.ts`), every foe learnt, a row each of fixed columns (name, bonus, fights left, a switch), the switches
+  (`insightsTab.ts`), every foe learnt, a row each of fixed columns (name, bonus, its bar, a switch), the switches
   still off greyed with five on. The Insights were a menu of their own at the reading desk's notebook (`insightsDesk`,
   gone: the desk is the room's furniture again, as it was before #964). Both panels stand in one grid cell, the one
   not shown hidden but laid out (`.sd-panel.off`: visibility, never `display: none`), so the window is the larger's
@@ -161,6 +175,9 @@ Kenneth's play of the preview and his clip: "That's not how Hollis reads his boo
   holding nothing. The lab's old read passed it, as it read the wrists against the cover, not the hand: `lab insights`
   reads each hand off its own joints now (`insightsHold.ts`: its palm by its knuckles' row and its thumb, within 30
   degrees of the cover's back, its fingers up the book), and the neck's bow as a clinician does (`measureBody`).
+- **His eyes run along the lines** while both hands hold the open book (`EYES` in `actPose.ts`, `ActState.reading`):
+  they followed his look alone and stood fixed on the page, and `lab insights`'s still read (the eyes' turn as he
+  reads, over 0.05 rad) passed only by the luck of the book drawn.
 - **The camera shook as he took a book** (Kenneth): pulled onto his reading place each frame, his body's circle pushed
   him back off the table as often, and the camera following him with it. He stops where his steps stop him now.
 
@@ -193,7 +210,9 @@ and claims his place at the shelves. Nothing of the Insights goes over the link.
 ## Measures
 
 `npm run lab -- insights` (`tools/lab/page/insights.ts`, `insightsBooks.ts`, `insightsList.ts`): the bonus on real
-foes, the countdown, the cap; the tables by the walls, the room from above; the books a few studies draw (how many spots, none by Hollis, no partner sharing),
+foes, the budget (`insightsBudget.ts`: a hit by the game's `hitEnemy` on spawned imps uses what it dealt of the imp's
+alone, the husk's on and unstruck untouched, and drained to its budget the imp's ends there exactly, its bonus gone),
+the cap; the tables by the walls, the room from above; the books a few studies draw (how many spots, none by Hollis, no partner sharing),
 Hollis going only to a spot no hero is at and laying a book on his stack with his wrists on their sides (and a strip of
 him doing it); a study by real input to its end, each book walked to, its beats Hollis's in his order (`judgeBeats`), the very
 book in his hands, the hold's tilt and wrists, his neck's bow against Hollis's, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,
@@ -201,5 +220,8 @@ his wrists never crossing (a strip of him putting a book back); the leave prompt
 the window, its column heads over their cells, the card shown for the right foe on hover and a finger's hold, clear of
 its row and gone after; the plate flat on its wall, the lectern clear of the walls and the cabinet, upright, its book
 to the room; the menu opened on Study, its tabs by 2, a tap and the arrow key, its window one size on both, the
-Insights tab's columns and a switch flipped off and on (`insightsMenu.ts`); and the guide page. `--canary` plants every fault, `--pose` a
+Insights tab's columns and a switch flipped off and on (`insightsMenu.ts`), its bars set full, half used and nearly
+gone, each fill as drawn its share, no digit on one, all one size, the figure under the mouse alone and under a
+finger's tap on the Study tab (`insightsBars.ts`); and the guide page. A walk that never reaches its book says where
+it started and the way he took (`trail`). `--canary` plants every fault, `--pose` a
 shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC.

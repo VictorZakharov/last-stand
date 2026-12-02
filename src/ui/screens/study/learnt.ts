@@ -74,7 +74,7 @@ function write(b: HTMLElement, id: EnemyId): void {
   const def = INSIGHT_DEFS[id]!;
   const on = !!known(id)?.on;
   b.querySelector('.sl-foe')!.textContent = foeName(id);
-  b.querySelector('.sl-terms')!.textContent = `+${Math.round(def.bonus * 100)}% damage against it, for ${def.waves} fights`;
+  b.querySelector('.sl-terms')!.textContent = `+${Math.round(def.bonus * 100)}% damage against it, wearing off as you strike it`;
   const state = b.querySelector('.sl-state')!;
   state.textContent = on ? 'On now' : 'Left off: five are on. Swap one on the Insights tab.';
   state.classList.toggle('off', !on);

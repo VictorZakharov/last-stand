@@ -19,7 +19,8 @@ import { openPanels } from '../../menus';
 import { on } from '../../../events';
 import { ENEMIES, type EnemyId } from '../../../data/enemies';
 import { INSIGHT_DEFS } from '../../../data/insights';
-import { known, markShelfSeen, studiedBefore, studyLength, studyList } from '../../../game/insights';
+import { insightLasts, known, markShelfSeen, studiedBefore, studyLength, studyList } from '../../../game/insights';
+import { budgetBar, hideBudgetTip } from './budgetBar';
 import { beginStudy, leaveStudy, studyFact, studyFrame, studyNews, studyPrompt, studying } from '../../../game/study';
 import { cardOnRow, hideFoeCard } from './foeCard';
 import { foeName } from './foeNames';
@@ -51,7 +52,7 @@ export const studyTab = (): StudyTab => tab;
  *  away. */
 export function showStudy(on: boolean, open: StudyTab = 'study', ask: EnemyId | null = null): void {
   $('#study').classList.toggle('hidden', !on);
-  if (!on) { hideFoeCard(); askRoomFor(null); return; }
+  if (!on) { hideFoeCard(); hideBudgetTip(); askRoomFor(null); return; }
   picked = null;
   $('#study .sd-said').textContent = '';
   askRoomFor(ask);
@@ -73,6 +74,7 @@ export function showTab(to: StudyTab, focus = false): void {
     if (shown && focus) button.focus();
   }
   if (to !== 'study') hideFoeCard();
+  hideBudgetTip();
 }
 
 const pct = (share: number): string => `+${Math.round(share * 100)}%`;
@@ -90,16 +92,16 @@ function render(): void {
     b.disabled = !open;
     b.setAttribute('role', 'listitem');
     b.dataset.id = id;
-    // (counted in fights, a wave he strikes the foe in: "25 waves left" read as 25 waves of play, from Kenneth's play)
-    const lasting = k && k.waves > 0 ? `${k.waves} fights left` : studiedBefore(id) ? 'Run out' : '';
-    b.innerHTML = '<span class="sd-name"></span><span class="sd-bonus"></span><span class="sd-waves"></span>'
+    b.innerHTML = '<span class="sd-name"></span><span class="sd-bonus"></span>'
       + '<span class="sd-time"></span><span class="sd-state"></span>';
     $('.sd-name', b).textContent = foeName(id);
     $('.sd-bonus', b).textContent = `${pct(def.bonus)} damage`;
-    $('.sd-waves', b).textContent = `${def.waves} fights`;
-    // (why it's shut where its time would be: the one column a phone held sideways keeps beside the waves)
+    // (why it's shut where its time would be)
     $('.sd-time', b).textContent = open ? `${books} books, ~${Math.round(read)} s` : lockedWhy(id);
-    $('.sd-state', b).textContent = open ? lasting : '';
+    // (yours: what's left of it as a bar, its figure on hover or a tap; run out, said so)
+    const state = $('.sd-state', b);
+    if (open && k && insightLasts(id)) state.append(budgetBar(id));
+    else state.textContent = open && studiedBefore(id) ? 'Run out' : '';
     b.addEventListener('click', () => { sfx.click(); picked = picked === id ? null : id; render(); });
     cardOnRow(b, id, foeName(id));
     return b;

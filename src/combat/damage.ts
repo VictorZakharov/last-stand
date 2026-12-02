@@ -150,8 +150,8 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   if (!enemy.standIn) dealtSink?.(enemy, { amount: dealt, crit, type, knock, from: opts.from, chill: opts.chill, freeze: opts.freeze, fling });
   logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head: !!opts.head });
   if (!enemy.ally) countDealt(dealt, !enemy.alive);
-  // (his Insight of it used this wave, and the foe met: game/insights.ts)
-  if (dealt > 0) insightStruck(by, enemy);
+  // (what he dealt it uses up his Insight of it, and the foe is met: game/insights.ts)
+  if (dealt > 0) insightStruck(by, enemy, dealt);
   // everyone sees their own numbers (a rival's is the struck hero's own, as his game worked the hit out)
   if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, opts.head);
   // (a partner struck by friendly fire feeds none of it: game/friendlyFire.ts)

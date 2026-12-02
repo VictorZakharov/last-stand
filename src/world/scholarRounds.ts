@@ -311,7 +311,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     act.reachR = k; act.reachL = 0;
     act.grip = 0.7;
   };
-  const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8 };
+  const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8, moves: true };
   // (a reader's body is the hero's own, kept off the room by his game)
   if (!as.reader) room.obstacles.push(body);
   const talkAt: [number, number] = [room.talk.at[0], room.talk.at[1]], talkStand: [number, number] = [room.talk.stand[0], room.talk.stand[1]];

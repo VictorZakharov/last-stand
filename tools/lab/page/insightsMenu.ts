@@ -10,6 +10,7 @@ import { INSIGHTS } from '../../../src/data/insights';
 import { G } from '../../../src/state';
 import { tabPlant } from '../../../src/ui/screens/study/study';
 import { switchPlant } from '../../../src/ui/screens/study/insightsTab';
+import { barTapped, barsShown } from './insightsBars';
 
 /** how far the window's box may move or change size between the tabs (css px: the browser's rounding) */
 const SAME_BOX = 1;
@@ -56,7 +57,7 @@ async function tapTab(lab: Lab, name: string): Promise<void> {
  *  on flipped off and back on by clicks, each read by its own state and the Insights on. */
 async function insightsTabRead(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   const rows = [...document.querySelectorAll<HTMLElement>('#sd-insights .in-foe')];
-  const columns = ['.in-name', '.in-bonus', '.in-waves', '.in-switch'];
+  const columns = ['.in-name', '.in-bonus', '.in-left', '.in-switch'];
   const aligned = rows.length > 0 && columns.every((sel) => columnStarts(rows, sel).size === 1);
   const greyed = rows.filter((r) => r.querySelector<HTMLButtonElement>('.in-toggle')?.disabled).length;
   lines.push(`the Insights tab: ${rows.length} rows, ${el('#sd-insights .in-count').textContent}, ${greyed} `
@@ -115,12 +116,14 @@ export async function menuTabs(lab: Lab, lines: string[], problems: string[], ca
     const byKey = tabShown();
     moments.push(await lab.screen('insights-menu-insights', ['its Insights tab, by 2: six learnt, five on']));
     await insightsTabRead(lab, lines, problems);
+    moments.push(...(await barsShown(lab, lines, problems, canary)));
     await tapTab(lab, 'study');
     const byTap = tabShown();
     // (read on Study by the tap and on Insights by the arrow after it, both in touch mode, the tap's: read as it
     // opened, on the wrong tab both boxes were read on Insights, and read across the tap a finger's taller tabs
     // passed for a change of size)
     const onStudy = el('#study .sd-box').getBoundingClientRect();
+    moments.push(...(await barTapped(lab, lines, problems, canary)));
     el('#sd-tab-study').focus();
     await lab.press('ArrowRight');
     await lab.step(SETTLE);

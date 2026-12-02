@@ -192,7 +192,10 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   nearest one on the desk's far side saw the spot, and he walked straight into the desk. A step away from what the
   body already stands against counts as clear (`stepClear`): asked as `lineClear` asks, a hero at a shelf book's stand,
   nearer the case than the margin, stepped nowhere, found no way and walked straight at his next book, past the
-  library's hearth into a gap narrower than he is. `reaches` says whether a spot has a way to it (the study's shelf
+  library's hearth into a gap narrower than he is. A body that walks (`Obstacle.moves`: Brother Hollis up from his
+  table) is left out of the grid and the first step: in it, Hollis stood in the aisle as a study's walk began closed
+  the only way to the east shelves, and the hero walked straight along the case into the stool by it (`lab insights`,
+  its fourth book every run). `reaches` says whether a spot has a way to it (the study's shelf
   spots, `game/studyBooks.ts`).
 - `wall.ts`: a ray enters a part where it enters the part's box (`Part.box`, the world's axes; its sphere first, quicker
   to miss), and the parts are met in that order until the next is entered past a surface met. By the sphere alone, a

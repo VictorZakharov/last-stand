@@ -42,7 +42,7 @@ function fill(card: HTMLElement, id: EnemyId, name: string): void {
     li.textContent = text;
     return li;
   }));
-  $('.sc-terms', card).textContent = def ? `+${Math.round(def.bonus * 100)}% damage, lasts ${def.waves} fights` : '';
+  $('.sc-terms', card).textContent = def ? `+${Math.round(def.bonus * 100)}% damage, wearing off as you strike it` : '';
 }
 
 /** The foe's picture in the card, once the guide has made it (a spinner's look till then). */

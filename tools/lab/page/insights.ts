@@ -1,20 +1,21 @@
 // `lab insights` (#964): the library's Insights played through. In the run the lab boots into: the bonus against the
-// foe studied alone (on real foes spawned there), a wave counted down only when that foe was struck in it, and at most
-// five on. Then in the library, by the game's own input: the scroll shelf's list by E (a foe met open, one not met and
-// an unbeaten boss shut), a study begun by a click, each lit book walked to by the game's own walk (`goTo`, as a click
-// on the floor walks him), taken up and read with his weapon away, the leave prompt raised by a key and gone again
-// with no more input, the study done and its Insight on; a second study left by F and nothing of it kept; the knowledge
-// menu at the desk (its rows' columns lined up), and the foe's guide page with what its books told. Two to four
-// partners' books never at one spot; each book's take is Hollis's beats in Hollis's order. Each fault planted by `--canary` must be caught.
+// foe studied alone (on real foes spawned there), its budget drained by the damage dealt that foe alone and ended at
+// its budget (`insightsBudget.ts`), and at most five on. Then in the library, by the game's own input: the scroll
+// shelf's list by E (a foe met open, one not met and an unbeaten boss shut), a study begun by a click, each lit book
+// walked to by the game's own walk (`goTo`, as a click on the floor walks him), taken up and read with his weapon
+// away, the leave prompt raised by a key and gone again with no more input, the study done and its Insight on; a
+// second study left by F and nothing of it kept; the knowledge menu at the desk (its rows' columns lined up), its
+// budget bars (`insightsBars.ts`), and the foe's guide page with what its books told. Two to four partners' books
+// never at one spot; each book's take is Hollis's beats in Hollis's order. Each fault planted by `--canary` must be
+// caught.
 import { boundsOf, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { emit } from '../../../src/events';
 import { spawnEnemy } from '../../../src/entities/spawner';
 import { INSIGHTS, INSIGHT_DEFS } from '../../../src/data/insights';
 import { outsideOf } from '../../../src/data/houses';
-import { activeInsights, insightShare, insightStruck, insightsPlant, known, learn,
-  switchInsight } from '../../../src/game/insights';
+import { activeInsights, insightShare, insightsPlant, known, learn, switchInsight } from '../../../src/game/insights';
+import { budgetDrains } from './insightsBudget';
 import {
   beginStudy, leaveStudy, shelfLit, studyPlant, studyPrompt, studying, type Study,
 } from '../../../src/game/study';
@@ -24,6 +25,9 @@ import { claimPlant } from '../../../src/world/shelfSlots';
 import { lecternStands } from './insightsCorner';
 import { menuTabs } from './insightsMenu';
 import { filmHollis, filmStudy } from './insightsFilm';
+import { besideHollis } from './insightsBeside';
+import { outlinePlant, outlineRead } from './insightsOutline';
+import { viewMode } from '../../../src/core/renderer';
 import { takesEverywhere } from './insightsReach';
 import { roomPlan, tablesBySides } from './insightsTables';
 import { cardShows, listFits, plateHangs } from './insightsList';
@@ -49,7 +53,7 @@ import type { EnemyId } from '../../../src/data/enemies';
 
 /** `--canary`: every fault planted at once (`plant`). `--pose`: his take and read of a shelf's book alone, pictured
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
-export interface InsightsOptions { canary: boolean; pose: boolean; film: boolean; hollis: boolean }
+export interface InsightsOptions { canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean }
 
 /** the frames a stand or a click settles for, and the most frames a book's walk and Hollis's beats up to its reading
  *  may take (the last book's read and put-back still under way as it's asked, his walk, his look along the shelf, his
@@ -77,7 +81,7 @@ function runSaid(): string {
   return `wave ${run.wave}${run.training ? ', training' : ''}${run.duel ? ', a duel' : ''}`;
 }
 
-/** The bonus and the countdown, on foes spawned in the run the lab boots into. */
+/** The bonus and the budget, on foes spawned in the run the lab boots into. */
 async function inTheRun(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   await lab.setup({});
   const p = G.profile;
@@ -99,23 +103,9 @@ async function inTheRun(lab: Lab, lines: string[], problems: string[]): Promise<
   }
   if (share(husk) !== 1) problems.push(`an Insight switched off still gives ×${share(husk)}`);
   if (share(witch) !== 1) problems.push(`a foe never studied takes ×${share(witch)}`);
-  // (a wave the imp was struck in counts; one it wasn't, nothing)
-  switchInsight('husk', true);
-  const before = { imp: known('imp')!.waves, husk: known('husk')!.waves };
-  insightStruck(G.player, imp);
-  emit('waveCleared', G.run?.wave ?? 1);
-  const one = { imp: known('imp')!.waves, husk: known('husk')!.waves };
-  emit('waveStarted', (G.run?.wave ?? 1) + 1);
-  emit('waveCleared', (G.run?.wave ?? 1) + 1);
-  const two = { imp: known('imp')!.waves, husk: known('husk')!.waves };
-  lines.push(`the countdown: imp ${before.imp} → ${one.imp} (struck) → ${two.imp} (not struck); `
-    + 'husk on, never struck: '
-    + `${before.husk} → ${one.husk} → ${two.husk}`);
-  if (one.imp !== before.imp - 1) {
-    problems.push(`a wave the imp was struck in took it from ${before.imp} to ${one.imp} waves`);
-  }
-  if (two.imp !== one.imp) problems.push(`a wave the imp wasn't struck in took it from ${one.imp} to ${two.imp} waves`);
-  if (two.husk !== before.husk) problems.push(`the husk, never struck, went from ${before.husk} to ${two.husk} waves`);
+  for (const e of [imp, husk, witch]) { e.alive = false; e.obj.visible = false; }
+  G.enemies = G.enemies.filter((e) => e !== imp && e !== husk && e !== witch);
+  await budgetDrains(lab, lines, problems);
   // (the cap: six learnt, five on at most, the sixth refused)
   p.insights = { met: ['brute', 'husk', 'imp', 'mossback', 'thornling', 'witch'], known: {} };
   for (const id of p.insights.met as EnemyId[]) learn(id);
@@ -124,8 +114,6 @@ async function inTheRun(lab: Lab, lines: string[], problems: string[]): Promise<
   lines.push(`the cap: six learnt, ${on} on, the sixth (${sixth ?? 'none'}) ${refused ? 'refused' : 'switched on'}`);
   if (on > INSIGHTS.mostOn) problems.push(`${on} Insights on at once, over ${INSIGHTS.mostOn}`);
   if (!sixth || !refused) problems.push('a sixth Insight was switched on');
-  for (const e of [imp, husk, witch]) { e.alive = false; e.obj.visible = false; }
-  G.enemies = G.enemies.filter((e) => e !== imp && e !== husk && e !== witch);
 }
 
 /** The library walked into, the hero at the scroll shelf. */
@@ -154,9 +142,13 @@ function weaponShown(): boolean {
  *  (`watch`), until he's taken its book up. Returns whether he did. */
 async function walkTo(lab: Lab, src: Source, watch: BookWatch): Promise<boolean> {
   const at = standWorld(src);
+  trail.length = 0;
+  let frames = 0;
   goTo(at.x, at.z);
   try {
     await lab.until(() => {
+      if (frames === 1) trail.push(`(his route ${routeSaid()})`);
+      if (frames++ % TRAIL_EVERY === 0) trail.push(placeSaid(G.player.pos.x, G.player.pos.z));
       watch.sample(studying());
       if (studying()?.phase === 'walk' && weaponShown()) watch.armedWalking++;
       return studying()?.phase === 'read' || !studying();
@@ -166,6 +158,18 @@ async function walkTo(lab: Lab, src: Source, watch: BookWatch): Promise<boolean>
   }
   return !!studying();
 }
+
+/** how many frames apart his walk's places are kept (`trail`) */
+const TRAIL_EVERY = 60;
+/** where he stood along the last walk to a book, from its start, said as a stuck walk is (`whereHe`) */
+const trail: string[] = [];
+
+/** the route his walk heads along now (`Player.route`, its points in turn) */
+const routeSaid = (): string => (G.player as unknown as { route: [number, number][] }).route
+  .map(([x, z]) => placeSaid(x, z)).join(' ');
+
+/** a place on the floor as a line says it */
+const placeSaid = (x: number, z: number): string => `${x.toFixed(2)},${z.toFixed(2)}`;
 
 /** a source as a line says it */
 const said = (src: Source): string => `shelf book ${src.id}`;
@@ -259,6 +263,7 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
   taken.push(src);
   if (k === 0) {
     lab.player.walkTo = null;
+    outlineRead(lab, `in the ${viewMode()} view`, lines, problems);
     moments.push(await lab.screen('insights-book', ['the first book lit where it is, its marker over it, the '
       + 'tracker at the top']));
     const book = study.closed.find((b) => b.visible)?.getWorldPosition(new Vec3());
@@ -325,9 +330,9 @@ function whereHe(to: Vec3): string {
   const at = G.player.pos;
   return `he stands at ${at.x.toFixed(2)}, ${at.z.toFixed(2)} for ${to.x.toFixed(2)}, ${to.z.toFixed(2)}, `
     + `${studying()?.phase ?? 'not studying'}, walking ${G.player.walkTo ? 'on' : 'nowhere'} by `
-    + (G.player as unknown as { route: [number, number][] }).route.map(([x, z]) => `${x.toFixed(2)},${z.toFixed(2)}`)
-      .join(' ') + ', beside him ' + G.arena.obstacles.filter((o) => Math.hypot(o.x - at.x, o.z - at.z) < 1.6)
+    + routeSaid() + ', beside him ' + G.arena.obstacles.filter((o) => Math.hypot(o.x - at.x, o.z - at.z) < 1.6)
       .map((o) => `(${o.x.toFixed(2)}, ${o.z.toFixed(2)} r ${o.r.toFixed(2)} h ${o.h.toFixed(2)})`).join(' ')
+    + `, his walk from its start ${trail.join(' ')}`
     + ` map ${standMap()}`;
 }
 
@@ -409,7 +414,7 @@ const FILM_READ = 6;
 /** `--film`: a study of a shelf's book filmed close every 0.25 s; with `--hollis`, Hollis's browse instead, filmed
  *  alike (a run of its own: filmed after a hero's study, the page reloaded itself some two minutes into the command,
  *  not yet looked into). */
-async function filmAlone(lab: Lab, hollis: boolean): Promise<Report> {
+async function filmAlone(lab: Lab, hollis: boolean, beside = false): Promise<Report> {
   const problems: string[] = [], moments: Pictured[] = [];
   await lab.setup({});
   await toVillage(lab);
@@ -421,7 +426,10 @@ async function filmAlone(lab: Lab, hollis: boolean): Promise<Report> {
   // (Hollis and the hero turn from the case the same way, for the two films side by side)
   roundsPlant.turnSide = 1;
   try {
-    if (hollis) {
+    if (beside) {
+      moments.push(...(await besideHollis(lab, lines, problems, () => !!beginWithShelfBook())));
+      leaveStudy();
+    } else if (hollis) {
       moments.push(...(await filmHollis(lab, lines)));
     } else {
       if (!beginWithShelfBook()) return { text: '', problems: ["no study began with a shelf's book"], moments };
@@ -474,13 +482,14 @@ async function poseAlone(lab: Lab): Promise<Report> {
 
 /** Every fault `--canary` plants, set or let go. */
 function plant(on: boolean): void {
-  insightsPlant.everyFoe = insightsPlant.everyWave = insightsPlant.noCap = on;
+  insightsPlant.everyFoe = insightsPlant.everyKind = insightsPlant.neverEnds = insightsPlant.noCap = on;
   studyPlant.promptStays = studyPlant.shelfStays = studyPlant.snap = studyPlant.armed = studyPlant.cameraAsks = on;
   sourcePlant.sharedSpots = sourcePlant.besideHollis = sourcePlant.oneSpot = on;
   sourcePlant.leaveOnShelf = on;
   readPlant.flat = readPlant.handsTurned = readPlant.headDown = readPlant.still = on;
   learntSeen.plantEveryBook = on;
   claimPlant.hollisHeedless = on;
+  outlinePlant.thin = on;
 }
 
 /** The "Insight learnt" pop-up pictured as it first shows, the last book (`k`) read (from Kenneth's play: "should be
@@ -528,7 +537,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
   plant(options.canary);
   try {
     if (options.pose) return await poseAlone(lab);
-    if (options.film) return await filmAlone(lab, options.hollis);
+    if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);
     await toVillage(lab);
     // (a hero who's met the Voidling alone, and seen no boss fall)
@@ -579,10 +588,8 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     lines.push(`the study took ${(G.time - begun).toFixed(1)} s with its walks, at ${places.size} places`);
     judgeWatch(watch, lines, problems);
     const k = known(FOE);
-    lines.push(`learnt: ${k ? `${k.on ? 'on' : 'off'}, ${k.waves} waves, studied ${k.studied} time(s)` : 'nothing'}`);
-    if (!k || !k.on || k.waves !== INSIGHT_DEFS[FOE]!.waves) {
-      problems.push('the study done left no Insight on with its waves');
-    }
+    lines.push(`learnt: ${k ? `${k.on ? 'on' : 'off'}, ${k.used} used, studied ${k.studied} time(s)` : 'nothing'}`);
+    if (!k || !k.on || k.used !== 0) problems.push('the study done left no Insight on with its budget whole');
     const popsDone = learntSeen.shown.length;
     judgePops(learntSeen.shown.slice(popsBefore), 'the study done', 1, lines, problems);
     // --- a second study left by F: nothing kept ---

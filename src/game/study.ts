@@ -22,7 +22,7 @@ import { beatOf, bookAt, dropReaders, heroSlots, letBook, pickSource, readerOf, 
 import { shelf } from '../world/scrollShelf';
 import { takeKeyWhen, takeClickWhen } from './keyTakers';
 import { INSIGHTS, INSIGHT_DEFS } from '../data/insights';
-import { known, learn, roomForMore, shelfSeen, studyLength } from './insights';
+import { insightLasts, known, learn, roomForMore, shelfSeen, studyLength } from './insights';
 import { anchorLabel, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
@@ -166,7 +166,7 @@ function finish(): void {
  *  Insights learnt, which the pop-up follows (ui/screens/study/learnt.ts). Left during the put-back, it stays
  *  learnt. */
 function learnNow(s: Study): void {
-  const wasOn = !!known(s.foe)?.on && (known(s.foe)?.waves ?? 0) > 0;
+  const wasOn = !!known(s.foe)?.on && insightLasts(s.foe);
   learn(s.foe);
   s.learnt = true;
   s.askOff = !wasOn && !known(s.foe)?.on && !roomForMore() ? s.foe : null;

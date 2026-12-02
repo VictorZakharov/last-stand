@@ -40,18 +40,18 @@ function beatSaid(t: number): string {
 /** where a film's close camera is aimed (world): where the hands are, up `root` and ahead of it (`HIS_HANDS`, its
  *  frame), the same point of Hollis's and of a hero's every frame. Aimed at the book, the camera went into the case
  *  with it as it came off its shelf, and both films' take showed the inside of a bookcase. */
-function handsOf(root: Node): Vec3 {
+export function handsOf(root: Node): Vec3 {
   return root.localToWorld(new Vec3(0, HIS_HANDS.up, HIS_HANDS.ahead));
 }
 
 /** a yaw of the room's (his rounds' `at.yaw`, as a hero reading is turned by: game/study.ts) in the world */
-function worldYaw(yaw: number): number {
+export function worldYaw(yaw: number): number {
   const way = new Vec3(Math.sin(yaw), 0, Math.cos(yaw)).transformDirection(study.group!.matrixWorld);
   return Math.atan2(way.x, way.z);
 }
 
 /** `picture` taken with the lab's views turned round `facing` (they turn round the hero's), and the hero's put back */
-function turnedTo<T>(facing: number, picture: () => T): T {
+export function turnedTo<T>(facing: number, picture: () => T): T {
   const was = G.player.facing;
   G.player.facing = facing;
   try {

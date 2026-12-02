@@ -8,7 +8,9 @@
 // out: his legs (the hero's own stand and steps hold his feet) and what he does sat, walking or talking. Added: his
 // breath, which Hollis's standing has none of (his model breathes "all the while" sat): a man stood still as a statue
 // reads as frozen (Kenneth's clip of the hero's read), so the hero's chest rises and falls as it did before this pose
-// took his read over (`readPose.ts`'s), under his arms' IK, which still puts each hand on its aim.
+// took his read over (`readPose.ts`'s), under his arms' IK, which still puts each hand on its aim; and his eyes run
+// along the lines while the open book is in his hands (`EYES`, `readPose.ts`'s): his eyes followed his look alone, a
+// tenth of his head's turn, and over a read with his head still they stood fixed on the page.
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { layOn, pinch, poseHand, type Hand } from './hands';
 import { reachArm, type Joints } from './rig';
@@ -20,6 +22,9 @@ import { clamp, damp, lerp, smooth } from '../../util';
 const LET_GO = 0.4;
 /** his breath: its time (s), and how far his chest and his spine rise and fall with it (rad: `readPose.ts`'s) */
 const BREATH = { every: 4.2, chest: 0.018, spine: 0.01 };
+/** his eyes along the lines as he reads: a line every `line` s, out along it and back quicker, `along` from its middle
+ *  (rad: `readPose.ts`'s), eased in and out at `ease` as the open book comes into his hands and leaves them */
+const EYES = { line: 3.2, along: 0.16, ease: 3 };
 
 /** What a hero's Hollis pose remembers from frame to frame: each joint's turn and turning as followed, his look, his
  *  grip, his holds drawn in, and how far his pose is his model's own again. */
@@ -36,10 +41,12 @@ export interface ActState {
   on: number;
   /** his breath's clock (s) */
   t: number;
+  /** how far his eyes run along the lines (0 to 1: the open book in his hands) */
+  reading: number;
 }
 export const newActState = (): ActState => ({
   joints: null, was: new Map(), spins: new Map(), following: false, look: { yaw: 0, pitch: 0 }, grip: 0,
-  holdIn: [{ kind: '', w: 0 }, { kind: '', w: 0 }], heldWas: new Map(), on: 0, t: 0,
+  holdIn: [{ kind: '', w: 0 }, { kind: '', w: 0 }], heldWas: new Map(), on: 0, t: 0, reading: 0,
 });
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
@@ -114,7 +121,11 @@ export function poseByAct(j: Joints, hands: { L: Hand; R: Hand }, eyes: readonly
   j.neck.rotation.y = st.look.yaw * 0.25;
   j.neck.rotation.x = -(st.look.pitch + bodyPitch) * 0.4;
   j.head.rotation.set(-(st.look.pitch + bodyPitch) * 0.6, st.look.yaw * 0.45, 0);
-  for (const e of eyes) e.rotation.set(-st.look.pitch * 0.15 + 0.05, st.look.yaw * 0.1, 0);
+  // (his eyes along each line while the open book is in his hands: both of them laid under its cover)
+  st.reading = damp(st.reading, act.flatL && act.flatR ? 1 : 0, EYES.ease, dt);
+  const inLine = (st.t % EYES.line) / EYES.line, along = inLine < 0.85 ? inLine / 0.85 : 1 - (inLine - 0.85) / 0.15;
+  const lines = readPlant.still ? 0 : -(along - 0.5) * 2 * EYES.along * st.reading;
+  for (const e of eyes) e.rotation.set(-st.look.pitch * 0.15 + 0.05, st.look.yaw * 0.1 + lines, 0);
   j.root.updateMatrixWorld(true);
   // --- his arms: each hand hanging at his side, or gone to its aim ---
   const inv = new Quat().copy(j.root.getWorldQuaternion(_qb)).invert();
