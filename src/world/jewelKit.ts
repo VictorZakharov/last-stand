@@ -6,14 +6,19 @@ import { Attribute, Geometry, LitMaterial, Material, Node, Vec3 } from '../engin
 import * as shapes from '../engine/api/shapes/index.ts';
 import { line, part, turned } from './decorKit';
 
-let satin: { gold: LitMaterial; silver: LitMaterial; brushed: LitMaterial } | null = null;
+/** The satin metals: gold, silver and brass for fine work, brushed silver for plate under it. */
+interface Satin { gold: LitMaterial; silver: LitMaterial; brass: LitMaterial; brushed: LitMaterial }
+
+let satin: Satin | null = null;
 /** Gold and silver for the fine work, satin-polished: polished as the curios' plate is, every bead, link and claw
  *  bloomed into a point of light by the fire; `brushed` for plate under them (a dish, a tray), whose rim caught the
- *  fire as a line of light round it. */
-export function satinMetals(): { gold: LitMaterial; silver: LitMaterial; brushed: LitMaterial } {
+ *  fire as a line of light round it; `brass` for a stand or a box's body, turned and polished, which bloomed whole on
+ *  the mantel over the hearth. */
+export function satinMetals(): Satin {
   return (satin ??= {
     gold: new LitMaterial({ color: 0xe8b850, metalness: 1, roughness: 0.42, envMapIntensity: 1.05 }),
     silver: new LitMaterial({ color: 0xd8dce4, metalness: 1, roughness: 0.42, envMapIntensity: 1.05 }),
+    brass: new LitMaterial({ color: 0xc89a50, metalness: 1, roughness: 0.5, envMapIntensity: 0.9 }),
     brushed: new LitMaterial({ color: 0xb8bcc4, metalness: 0.9, roughness: 0.62, envMapIntensity: 0.8 }),
   });
 }

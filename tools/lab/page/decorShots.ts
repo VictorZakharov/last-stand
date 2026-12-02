@@ -70,8 +70,30 @@ function aimed(aim: Aim): () => void {
   };
 }
 
+/** The frame drawn from `aim` with `node` shown and then hidden (the hero hidden throughout), each drawn steady: the
+ *  pixels that differ are the node's (and its shadow's, which a reading tells apart by their being darker shown). */
+export function shownAndHidden(lab: Lab, aim: Aim, node: { visible: boolean }): { shown: ImageData; hidden: ImageData } {
+  const hero = G.player.obj.visible;
+  const was = node.visible;
+  G.player.obj.visible = false;
+  const restore = aimed(aim);
+  try {
+    node.visible = true;
+    drawnNow(lab);
+    const shown = drawnNow(lab);
+    node.visible = false;
+    drawnNow(lab);
+    const hidden = drawnNow(lab);
+    return { shown, hidden };
+  } finally {
+    node.visible = was;
+    restore();
+    G.player.obj.visible = hero;
+  }
+}
+
 /** `image` as a picture named `view`. */
-function tileOf(image: ImageData, view: string): Tile {
+export function tileOf(image: ImageData, view: string): Tile {
   const canvas = canvasOf(image);
   return { view, png: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
 }

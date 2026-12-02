@@ -28,6 +28,7 @@ import { inTheRecords, piecesSheet, recordsCanaries } from './decorRecords';
 import { lecternCanaries, saveSlotsReachable } from './decorLecterns';
 import { menuTextCanaries } from './decorMenuText';
 import { poolCanaries, rotates, shopStandsRead } from './decorPool';
+import { toneCanaries } from './decorTone';
 import { furnitureCanaries } from './decorFurniture';
 import { facesCanaries, piecesFaces } from './decorFaces';
 import { placesReached, walkCanaries } from './decorWalk';
@@ -314,6 +315,7 @@ function canaryRead(f: Findings): string[] {
     ...recordsCanaries(f),
     ...lecternCanaries(f),
     ...menuTextCanaries(f),
+    ...toneCanaries(f),
     ...poolCanaries(f),
     ...furnitureCanaries(f),
     ...facesCanaries(f),

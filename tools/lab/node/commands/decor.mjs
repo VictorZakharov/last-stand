@@ -13,12 +13,12 @@ export default {
     + "the small round table under the bests, the open shelf whose books make way for a piece, the stacks of ledgers), each resting on its "
     + "spot's top with furniture under all of it, every part on another down to its holder, none in another, none "
     + 'near a trophy; the placement menu by E at the curios lectern: a stored curio onto a held spot, saved and shown, '
-    + "one past the most refused, Put away, the menu's size held, no word of it cut at eight screens; no pipeline made; both rooms counted and pictured, "
+    + "one past the most refused, Put away, the menu's size held, no word of it cut at eight screens; the Marble Bust as a player sees it on its spot, cooler than a plain stone white in the same light and nowhere blown white; no pipeline made; both rooms counted and pictured, "
     + "every buying place reached on foot from each room's door, the way pictured from above; "
     + 'the furniture walking up and from above, the menu, each piece shown close up; '
     + "every piece's faces, none wound inside out and no two parts in different materials lying on each other; "
     + '`--pieces` each alone, `--faces` the faces alone); '
-    + "`--canary` takes back the menu's ask for a curio first, writes a spot's name too long for its row, puts the piece bought back on its spot, stocks it "
+    + "`--canary` takes back the menu's ask for a curio first, writes a spot's name too long for its row, tints the marble tan, puts the piece bought back on its spot, stocks it "
     + 'early, lifts a piece off its spot, puts one too many out, leaves the menu\'s move unsaved, a price tag off, '
     + 'books under a piece, a buying place walled off, a plate laid on a box and a box wound inside out.',
   help: "Odo's curios bought with gear, his restock after its time and not before, the curios on the house of records' "

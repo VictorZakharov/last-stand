@@ -53,8 +53,11 @@ export function fineMats(): Fine {
     steel: metal(0xb8bcc4, 0.42, 0.85),
     walnut: matte(0x6e4426, 0.55),
     marble: new LitMaterial({ color: 0xd8d2c6, roughness: 0.3 }),
-    // (a carved marble's: white, its grey veins in its vertex colours, painted by where each part is in the stone)
-    veined: new LitMaterial({ color: 0xffffff, roughness: 0.34, vertexColors: true, envMapIntensity: 1.1 }),
+    // (a carved marble's: white, its grey veins in its vertex colours, painted by where each part is in the stone; a
+    // faint cool fill of its own, as daylight from a window gives white stone, well under anything that blooms: the
+    // rooms' firelight and the grade turned any pale colour tan, a cool white's too, 2.06 times as red as blue against
+    // a warm white's 2.29; with the fill 1.59, a plain stone white's 2.88, `lab decor`'s tone of the bust)
+    veined: new LitMaterial({ color: 0xffffff, roughness: 0.34, vertexColors: true, envMapIntensity: 1.1, emissive: 0x30404f }),
     wax: matte(0xf2e8cc, 0.6),
     pearl: new LitMaterial({ color: 0xf4eee2, roughness: 0.18, metalness: 0.1, envMapIntensity: 1.8 }),
     sand: matte(0xd8b878, 1),

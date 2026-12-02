@@ -64,19 +64,20 @@ function fbm(x: number, y: number, z: number): number {
 }
 
 /** the marble's ground (linear) and its veins' grey */
-// (a little cool: the rooms' firelight is orange, and a warm white read as tan)
-const GROUND = [0.76, 0.79, 0.84] as const;
-const VEIN = [0.5, 0.52, 0.55] as const;
+// (cool, and its veins bold enough to read from the room: the rooms' firelight is orange, and a warm white read as
+// tan with its veins lost; the material's cool fill does the most, `veined` in decorKit.ts, held by `lab decor`)
+const GROUND = [0.7, 0.76, 0.88] as const;
+const VEIN = [0.22, 0.25, 0.32] as const;
 
 /** How much of a vein is at `p` (life-size metres): thin grey lines winding through the stone on a slant, a second
  *  fainter set crossing them, and a cloud of faint shading. */
 function veinAt(x: number, y: number, z: number): number {
   const warp = fbm(x * 9, y * 9, z * 9) * 3.2;
-  const main = Math.abs(Math.sin((x * 0.8 + y * 1.3 + z * 0.4) * 26 + warp));
+  const main = Math.abs(Math.sin((x * 0.8 + y * 1.3 + z * 0.4) * 30 + warp));
   const fine = Math.abs(Math.sin((x * -1.1 + y * 0.6 + z * 0.9) * 41 + warp * 1.4));
   // (soft-edged and faint: drawn sharp and dark they read as cracks and scars across the face)
-  const line = Math.max(1 - main / 0.16, 0) ** 2 * 0.7 + Math.max(1 - fine / 0.1, 0) ** 2 * 0.3;
-  const cloud = (fbm(x * 5 + 7, y * 5, z * 5) - 0.5) * 0.3;
+  const line = Math.max(1 - main / 0.4, 0) ** 2 * 0.85 + Math.max(1 - fine / 0.18, 0) ** 2 * 0.35;
+  const cloud = (fbm(x * 4 + 7, y * 4, z * 4) - 0.5) * 0.6;
   return Math.min(Math.max(line + cloud, 0), 1);
 }
 

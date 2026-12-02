@@ -22,6 +22,7 @@ import { shot, type Aim } from './decorShots';
 import { lectersRead } from './decorLecterns';
 import { menuListsRead, poolRead } from './decorPool';
 import { menuTextRead } from './decorMenuText';
+import { stoneToneRead } from './decorTone';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 
 /** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
@@ -493,6 +494,7 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   }
   piecesRead(f, now, true);
   closeUps(lab, f);
+  stoneToneRead(lab, f, canary);
 }
 
 /** Whether every planted fault of the records' half was caught: each named, found or not. */
