@@ -3,110 +3,79 @@
 // data/decor.ts, ui/screens/curios). It stands at the west wall by the door, where the room's save-slot pedestal stood
 // (Kenneth's: "swap with save slot pedestal, we already got one near hall of heroes"). A smaller stand than the
 // chronicle's: a round foot, a turned column with a brass plate reading CURIOS, a slanted desk holding the library's
-// open book (world/openBook.ts) drawn with the curios and their spots, a ledge at its side with a ring on a velvet
-// cushion and one with a candle, the light of the room's ten the pedestal's candle held.
+// open book (world/openBook.ts), its pages the Register of Curios: what stands out, each curio's own sketch
+// (world/registerSketches.ts) by its name and the spot it stands on, written again as the arrangement changes
+// (`writeRegister`), no ribbon down its gutter (from play: "no red line down the spine"); a ledge at its side with a ring
+// on a velvet cushion and one with a candle, the light of the room's ten the pedestal's candle held.
 import { LitMaterial, Mesh, Node, Vec2, Vec3, type Texture } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { ARRANGE_AT } from '../data/decor';
+import { ARRANGE_AT, DECOR, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
+import { sketchOf } from './registerSketches';
 import { fineMats, setStone } from './decorKit';
-import { box, BODY, CANDLE, candle, DISPLAY, drum, parchment, writing, type Mats, type Room } from './rooms';
+import { box, BODY, CANDLE, candle, DISPLAY, drum, parchment, writing, type Mats, type Room, type Writing } from './rooms';
 import { COVER, openBook } from './openBook';
 
 /** the desk's height at its middle, its tilt toward the reader (rad), its size; the book's open size */
 const DESK = { y: 0.98, tilt: 0.36, w: 0.52, d: 0.38 };
 const BOOK = { size: 0.48 };
 
-/** A little sketch of a curio in ink at (x, y), `s` its size: a ring, a goblet, a dagger, an owl or a candlestick. */
-function sketch(cx: CanvasRenderingContext2D, kind: number, x: number, y: number, s: number): void {
-  cx.save();
-  cx.translate(x, y);
-  cx.strokeStyle = '#3a2410';
-  cx.fillStyle = '#7a1a14';
-  cx.lineWidth = Math.max(1.5, s * 0.06);
-  cx.beginPath();
-  if (kind === 0) {
-    // (a ring, its stone on top)
-    cx.arc(0, s * 0.1, s * 0.32, 0, Math.PI * 2);
-    cx.stroke();
-    cx.beginPath();
-    cx.arc(0, -s * 0.26, s * 0.1, 0, Math.PI * 2);
-    cx.fill();
-  } else if (kind === 1) {
-    // (a goblet: its bowl, stem and foot)
-    cx.moveTo(-s * 0.3, -s * 0.4);
-    cx.quadraticCurveTo(-s * 0.3, 0, 0, s * 0.05);
-    cx.quadraticCurveTo(s * 0.3, 0, s * 0.3, -s * 0.4);
-    cx.moveTo(0, s * 0.05);
-    cx.lineTo(0, s * 0.35);
-    cx.moveTo(-s * 0.2, s * 0.4);
-    cx.lineTo(s * 0.2, s * 0.4);
-    cx.stroke();
-  } else if (kind === 2) {
-    // (a dagger, point up: blade, guard, grip, pommel)
-    cx.moveTo(0, -s * 0.45);
-    cx.lineTo(s * 0.07, s * 0.05);
-    cx.lineTo(-s * 0.07, s * 0.05);
-    cx.closePath();
-    cx.moveTo(-s * 0.2, s * 0.08);
-    cx.lineTo(s * 0.2, s * 0.08);
-    cx.moveTo(0, s * 0.08);
-    cx.lineTo(0, s * 0.34);
-    cx.stroke();
-    cx.beginPath();
-    cx.arc(0, s * 0.4, s * 0.06, 0, Math.PI * 2);
-    cx.fill();
-  } else if (kind === 3) {
-    // (an owl: its body, head, ears and eyes)
-    cx.ellipse(0, s * 0.12, s * 0.2, s * 0.28, 0, 0, Math.PI * 2);
-    cx.moveTo(s * 0.17, -s * 0.22);
-    cx.arc(0, -s * 0.22, s * 0.17, 0, Math.PI * 2);
-    cx.moveTo(-s * 0.15, -s * 0.32);
-    cx.lineTo(-s * 0.2, -s * 0.46);
-    cx.moveTo(s * 0.15, -s * 0.32);
-    cx.lineTo(s * 0.2, -s * 0.46);
-    cx.stroke();
-    for (const ex of [-0.07, 0.07]) {
-      cx.beginPath();
-      cx.arc(s * ex, -s * 0.23, s * 0.045, 0, Math.PI * 2);
-      cx.fill();
-    }
-  } else {
-    // (a candlestick: its taper, knopped stem and foot)
-    cx.rect(-s * 0.05, -s * 0.45, s * 0.1, s * 0.3);
-    cx.moveTo(-s * 0.12, -s * 0.15);
-    cx.lineTo(s * 0.12, -s * 0.15);
-    cx.moveTo(0, -s * 0.15);
-    cx.lineTo(0, s * 0.35);
-    cx.moveTo(-s * 0.2, s * 0.4);
-    cx.lineTo(s * 0.2, s * 0.4);
-    cx.stroke();
-  }
-  cx.restore();
-}
+/** the register's rows a page, and its two pages as built (written again as the room's arrangement changes) */
+const ROWS = 4;
+let register: [Writing, Writing] | null = null;
 
-/** A page of the register: its heading, and rows of a sketched curio beside lines of entry, in ink on parchment. */
-function registerPage(cx: CanvasRenderingContext2D, w: number, h: number, left: boolean): void {
+/** One page of the register on parchment: the left one headed with the whole title, the right with how many stand out;
+ *  then a row for each curio on display, its own sketch beside its name and the spot it stands on, in the room's words. */
+function registerPage(cx: CanvasRenderingContext2D, w: number, h: number, left: boolean,
+  rows: readonly (readonly [DecorId, SpotId])[], shown: number): void {
   parchment(cx, w, h, left ? 61 : 67);
   cx.fillStyle = '#3a200c';
   cx.textAlign = 'center';
   cx.textBaseline = 'top';
-  cx.font = `700 ${Math.round(w * 0.085)}px ${DISPLAY}`;
-  cx.fillText(left ? 'Register of' : 'Curios', w / 2, h * 0.05, w * 0.9);
+  cx.font = `700 ${Math.round(w * 0.075)}px ${DISPLAY}`;
+  cx.fillText(left ? 'Register of Curios' : `On display: ${shown} of ${DISPLAY_MOST}`, w / 2, h * 0.05, w * 0.86);
   cx.fillStyle = '#7a4a1a';
-  cx.fillRect(w * 0.1, h * 0.05 + w * 0.12, w * 0.8, 2);
-  const rows = 3;
-  for (let k = 0; k < rows; k++) {
-    const y = h * (0.3 + k * 0.23);
-    sketch(cx, (left ? 0 : 3) + k, w * 0.22, y, w * 0.26);
-    cx.fillStyle = 'rgba(46,26,10,0.75)';
-    for (let line = 0; line < 4; line++) {
-      cx.fillRect(w * 0.42, y - h * 0.06 + line * h * 0.035, w * (0.44 - (line % 3) * 0.07), 2);
-    }
-    cx.font = `500 ${Math.round(w * 0.05)}px ${BODY}`;
-    cx.textAlign = 'left';
-    cx.fillText(['Mantel', 'Bookcase', 'Desk'][k], w * 0.42, y + h * 0.075, w * 0.5);
-    cx.textAlign = 'center';
+  cx.fillRect(w * 0.1, h * 0.05 + w * 0.11, w * 0.8, 2);
+  const top = h * 0.2, step = (h * 0.76) / ROWS;
+  if (!rows.length) {
+    cx.fillStyle = 'rgba(46,26,10,0.8)';
+    cx.font = `italic 500 ${Math.round(w * 0.05)}px ${BODY}`;
+    cx.fillText(left ? 'No curio stands out yet.' : 'Odo sells them in his shop.', w / 2, top + step, w * 0.84);
   }
+  rows.forEach(([id, spot], k) => {
+    const y = top + step * (k + 0.5);
+    sketchOf(cx, id, w * 0.17, y, step * 0.7);
+    cx.textAlign = 'left';
+    cx.textBaseline = 'middle';
+    cx.fillStyle = '#2e1a0a';
+    cx.font = `700 ${Math.round(w * 0.052)}px ${BODY}`;
+    cx.fillText(DECOR[id].name, w * 0.33, y - step * 0.14, w * 0.62);
+    cx.fillStyle = 'rgba(46,26,10,0.8)';
+    cx.font = `italic 500 ${Math.round(w * 0.045)}px ${BODY}`;
+    cx.fillText(DISPLAY_SPOTS[spot].name, w * 0.33, y + step * 0.16, w * 0.62);
+    cx.fillStyle = 'rgba(90,50,20,0.35)';
+    cx.fillRect(w * 0.08, y + step * 0.46, w * 0.84, 1);
+  });
+  const more = shown - ROWS * 2;
+  if (!left && more > 0) {
+    cx.textAlign = 'right';
+    cx.textBaseline = 'bottom';
+    cx.fillStyle = 'rgba(46,26,10,0.8)';
+    cx.font = `italic 500 ${Math.round(w * 0.042)}px ${BODY}`;
+    cx.fillText(`and ${more} more`, w * 0.92, h * 0.985, w * 0.6);
+  }
+}
+
+/** The register written for the room's arrangement (world/recordsDecor.ts `showRecordsDecor`): the curios on display in
+ *  the menu's order of their spots, the first `ROWS` on the left page and the next on the right. */
+export function writeRegister(shown: ReadonlyMap<SpotId, DecorId>): void {
+  if (!register) return;
+  const rows = SPOT_IDS.flatMap((spot): (readonly [DecorId, SpotId])[] => {
+    const id = shown.get(spot);
+    return id ? [[id, spot]] : [];
+  });
+  const [left, right] = register;
+  left.write((cx, w, h) => registerPage(cx, w, h, true, rows.slice(0, ROWS), rows.length));
+  right.write((cx, w, h) => registerPage(cx, w, h, false, rows.slice(ROWS, ROWS * 2), rows.length));
 }
 
 /** The curios lectern built into the house of records (`room.group`, its circle into its obstacles), facing its reader
@@ -156,12 +125,10 @@ export function curiosLectern(room: Room, M: Mats): void {
   box(g, 0.05, DESK.y - 0.89, 0.05, 0, 0.89, -0.02, M.timber);
   // (the register: the library's open book, models/book.ts, its two full pages drawn; flat page planes on tilted stacks
   // of pages had their inner halves under the stacks' raised edges, from play: "can't see the pages, only half")
-  const pages = [true, false].map((left) => {
-    const page = writing(M, 256, 340, 0.2, 0.27);
-    page.write((cx, w, h) => registerPage(cx, w, h, left));
-    return (page.mesh.material as LitMaterial).map!;
-  }) as [Texture, Texture];
-  openBook(desk, M, 0, -0.015 + COVER / 2, 0, 0, BOOK.size, 0, { pages, cover: 0x1e3a2a, ribbon: true });
+  register = [writing(M, 384, 512, 0.2, 0.27), writing(M, 384, 512, 0.2, 0.27)];
+  const pages = register.map((page) => (page.mesh.material as LitMaterial).map!) as [Texture, Texture];
+  writeRegister(new Map());
+  openBook(desk, M, 0, -0.015 + COVER / 2, 0, 0, BOOK.size, 0, { pages, cover: 0x1e3a2a });
   // (a ledge on an arm out of the column under the desk's side, a velvet cushion on it and a gold ring with a ruby
   // lying on the cushion: held by a bracket that stopped short of the column, it stood in the air)
   const LEDGE = { x: 0.3, y: 0.78 };

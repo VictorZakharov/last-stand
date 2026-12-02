@@ -12,6 +12,7 @@ import { Box3, Mesh, Node, Raycaster, Vec3, boundsOf } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
+import { furnitureDressed } from './decorFurniture';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
 import { arrangementOf, decorOf } from '../../../src/loot/decor';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
@@ -36,6 +37,8 @@ const LIFTED = 0.05;
  *  to its camera from before the piece and from over it (in the piece's frame: +z its front), its field of view */
 const CLOSE = 0.32;
 const CLOSE_PER_SIZE = 2.6;
+/** the sheet of every piece: a closer frame */
+const SHEET_PER_SIZE = 1.9;
 const CLOSE_FROM = new Vec3(0, 0.45, 1);
 const CLOSE_OVER = new Vec3(0, 1.8, 0.7);
 const CLOSE_FOV = 35;
@@ -110,6 +113,8 @@ function cornersOnTop(piece: Node, box: Box3, top: number): number {
 function reachOf(box: Box3, spot: readonly [number, number, number], turn: number): [number, number] {
   const xs = [box.min.x - spot[0], box.max.x - spot[0]].map(Math.abs);
   const zs = [box.min.z - spot[2], box.max.z - spot[2]].map(Math.abs);
+  // (a spot turned off the room's axes, the table's ring: the box's farthest each way, both against the spot's reach)
+  if (Math.abs(Math.sin(turn * 2)) >= 0.05) return [Math.max(...xs, ...zs), Math.max(...xs, ...zs)];
   const across = Math.abs(Math.cos(turn)) > 0.5;
   return across ? [Math.max(...xs), Math.max(...zs)] : [Math.max(...zs), Math.max(...xs)];
 }
@@ -130,7 +135,10 @@ function pieceRead(f: Findings, p: RecordsPiece, spot: SpotId, trophyAt: Vec3[])
     + `${cm(deep)} into it of the spot's ${cm(at.room[0] / 2)} and ${cm(at.room[1] / 2)}, ${onTop} of 5 rays on the top, `
     + `${hanging} parts hanging, ${nearest.toFixed(2)} m from a trophy`);
   if (Math.abs(off) > ON_SPOT) f.problems.push(`the ${p.id} stands ${(off * 1000).toFixed(1)} mm off its spot`);
-  if (along > at.room[0] / 2 + 1e-3 || deep > at.room[1] / 2 + 1e-3) {
+  const square = Math.abs(Math.sin(at.turn * 2)) < 0.05;
+  const [shareAlong, shareDeep] = square ? [at.room[0] / 2, at.room[1] / 2]
+    : [Math.hypot(...at.room) / 2, Math.hypot(...at.room) / 2];
+  if (along > shareAlong + 1e-3 || deep > shareDeep + 1e-3) {
     f.problems.push(`the ${p.id} reaches past ${spot}'s share of its top`);
   }
   if (onTop < 5) f.problems.push(`the ${p.id} on ${spot} has furniture under ${onTop} of its 5 points`);
@@ -180,6 +188,10 @@ const FURNITURE: Record<string, { at: [number, number, number]; back: [number, n
   'bookcase by the door': { at: [-4.41, 2.75, 1.9], back: [1, 0.45, 0], distance: 1.9 },
   'bookcase by the trophies': { at: [-4.41, 2.75, -1.7], back: [1, 0.45, 0], distance: 1.9 },
   desk: { at: [3.95, 0.86, 2.2], back: [-1, 0.9, 0], distance: 1.3 },
+  'round table': { at: [1.3, 0.95, 1.9], back: [-0.3, 0.75, 1], distance: 2.6 },
+  'open shelf': { at: [-4.4, 0.95, -3.0], back: [1, 0.12, 0.05], distance: 1.7 },
+  'stack by the bests': { at: [-4.0, 0.45, 0.7], back: [1, 0.6, 0.2], distance: 1.3 },
+  'stack by the trophies': { at: [3.2, 0.45, -3.0], back: [-0.3, 0.6, 1], distance: 1.3 },
 };
 
 /** where the hero stands to look at the mantel and at the bookcase by the door over the shoulder (the room's frame),
@@ -355,6 +367,16 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (menuShown()) f.problems.push('Done left the curios menu up');
 }
 
+/** The new furniture read (the shelf's books, the walk round the table), dressed with pieces and pictured, then bare. */
+async function furnitureOut(lab: Lab, f: Findings, canary: boolean): Promise<void> {
+  await furnitureDressed(lab, f, canary);
+  furniturePictured(lab, f, 'dressed');
+  showRecordsDecor(new Map());
+  // (the room's shadows drawn again without the pieces: two frames left their shadows on the table)
+  await lab.step(SETTLE * 3);
+  furniturePictured(lab, f, 'bare');
+}
+
 /** The house of records with the piece bought and then with every piece owned, read, pictured and arranged. */
 export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canary: boolean): Promise<void> {
   await goInto(lab, 'records');
@@ -378,6 +400,7 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   furniturePictured(lab, f, `${all.size} shown`);
   lecternsPictured(lab, f);
   lectersRead(f, canary);
+  await furnitureOut(lab, f, canary);
   await menuUsed(lab, f, canary);
   // (the room as the menu left it, read again; the canary lifts a piece and puts a ninth out)
   const now = arrangementOf(G.profile);
@@ -403,4 +426,28 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
     'a ninth curio put out': f.problems.some((p) => p.includes(`more than ${DISPLAY_MOST}`)),
     'the menu\'s move not saved': f.problems.some((p) => p.includes('wasn\'t saved')),
   };
+}
+
+/** Each piece of the pool alone on a spot of the house of records (a grand one in the table's middle, the rest on the
+ *  mantel), close up from before it and from over it: for looking at a model, the checks left out. */
+export async function piecesSheet(lab: Lab, f: Findings): Promise<void> {
+  await goInto(lab, 'records');
+  await lab.step(SETTLE);
+  for (const id of DECOR_IDS) {
+    const spot: SpotId = DECOR[id].grand ? 'table-centre' : 'mantel-3';
+    showRecordsDecor(new Map([[spot, id]]));
+    const p = recordsDecor().find((piece) => piece.id === id)!;
+    p.piece.updateMatrixWorld(true);
+    const box = boundsOf(p.piece, new Box3(), true);
+    const at = box.getCenter(new Vec3());
+    const size = box.getSize(new Vec3());
+    const distance = Math.max(CLOSE, Math.max(size.x, size.y, size.z) * SHEET_PER_SIZE);
+    const turn = p.piece.rotation.y;
+    const turned = (v: Vec3): Vec3 => v.clone().applyAxisAngle(new Vec3(0, 1, 0), turn);
+    f.moments.push(shot(lab, `piece-${id}`, [DECOR[id].name], {
+      front: { at, from: turned(CLOSE_FROM), distance, fov: CLOSE_FOV },
+      above: { at, from: turned(CLOSE_OVER), distance, fov: CLOSE_FOV },
+    }));
+  }
+  f.lines.push(`${DECOR_IDS.length} pieces pictured alone`);
 }

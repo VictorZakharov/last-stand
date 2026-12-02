@@ -1,29 +1,46 @@
-// The Brass Hourglass (data/decor.ts): two brass discs held apart by three turned posts, the glass between them pinched
-// to a neck, its sand all run through into a heap in the lower bulb.
+// The Brass Hourglass (data/decor.ts): an hourglass of two blown glass bulbs joined at a waist, the sand run mostly through
+// and a thread still falling, held between two turned walnut end plates by three twisted brass columns, a brass collar at
+// the waist, on a stepped round foot.
 import { Node } from '../../engine/api/index.ts';
-import { fineMats, part, turned } from '../decorKit';
+import * as shapes from '../../engine/api/shapes/index.ts';
+import { fineMats, line, part, ring, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the discs' radius and thickness, the frame's height, the posts' radius and how far out they stand (m) */
-const DISC = { r: 0.045, h: 0.008 };
-const HIGH = 0.15;
-const POST = { r: 0.004, out: 0.037 };
+/** the bulbs' radius, the plates' spacing and where the waist is (m over the foot) */
+const BULB = 0.058;
+const FOOT = 0.03, GAP = 0.19;
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  const disc = turned([[0, 0], [DISC.r - 0.002, 0], [DISC.r, 0.002], [DISC.r, DISC.h - 0.002], [DISC.r - 0.002, DISC.h],
-    [0, DISC.h]], 28);
-  part(g, disc, F.brass);
-  part(g, disc, F.brass, [0, HIGH - DISC.h, 0]);
-  const post = turned([[POST.r, 0], [POST.r * 1.4, 0.012], [POST.r, 0.024], [POST.r * 0.8, HIGH / 2 - DISC.h],
-    [POST.r, HIGH - DISC.h * 2 - 0.024], [POST.r * 1.4, HIGH - DISC.h * 2 - 0.012], [POST.r, HIGH - DISC.h * 2]], 10);
+  const low = FOOT + 0.014, high = low + GAP;
+  const waist = (low + high) / 2;
+  // (the foot: a stepped round of walnut with a brass band, the lower plate on it)
+  part(g, turned([[0, 0], [0.1, 0], [0.104, 0.005], [0.098, 0.012], [0.085, 0.02], [0.082, FOOT], [0, FOOT]], 36), F.walnut);
+  ring(g, 0.099, 0.0026, F.brass, [0, 0.008]);
+  part(g, turned([[0, FOOT], [0.085, FOOT], [0.085, low - 0.004], [0.08, low], [0, low]], 32), F.walnut);
+  part(g, turned([[0, high], [0.08, high], [0.085, high + 0.004], [0.085, high + 0.014], [0, high + 0.014]], 32), F.walnut);
+  ring(g, 0.083, 0.0024, F.brass, [0, low - 0.002]);
+  ring(g, 0.083, 0.0024, F.brass, [0, high + 0.002]);
+  part(g, turned([[0, high + 0.014], [0.03, high + 0.014], [0.026, high + 0.022], [0.012, high + 0.03], [0, high + 0.032]], 18), F.walnut);
+  // (three twisted columns of brass between the plates, each wound with a thin gilt thread)
   for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2 + Math.PI / 6;
-    part(g, post, F.brass, [Math.sin(a) * POST.out, DISC.h, Math.cos(a) * POST.out]);
+    const a = k * Math.PI * 2 / 3 + 0.5;
+    const x = Math.sin(a) * 0.066, z = Math.cos(a) * 0.066;
+    line(g, [x, low, z], [x, high, z], 0.0048, F.brass, 8);
+    for (let n = 0; n < 11; n++) {
+      part(g, shapes.torus(0.0052, 0.0011, 4, 8).rotateX(Math.PI / 2), F.gold, [x, low + 0.012 + n * (GAP - 0.024) / 10, z], [0.25, 0, 0.25]);
+    }
   }
-  // (the sand's heap on the lower bulb's floor, drawn before the glass round it)
-  part(g, turned([[0, DISC.h + 0.001], [0.024, DISC.h + 0.006], [0.028, 0.026], [0.018, 0.036], [0, 0.042]], 20), F.sand);
-  part(g, turned([[0.003, DISC.h], [0.026, 0.016], [0.031, 0.034], [0.026, 0.056], [0.004, 0.075], [0.026, 0.094],
-    [0.031, 0.116], [0.026, 0.134], [0.003, HIGH - DISC.h]], 24), F.glass);
+  // (the glass: two bulbs on a narrow waist, their glass thin and bright, a brass collar at the waist)
+  part(g, turned([[0, low + 0.004], [0.034, low + 0.004], [0.052, low + 0.02], [BULB, low + 0.05], [0.054, low + 0.08],
+    [0.028, waist - 0.014], [0.009, waist - 0.003], [0.006, waist], [0.009, waist + 0.003], [0.028, waist + 0.014],
+    [0.054, high - 0.08], [BULB, high - 0.05], [0.052, high - 0.02], [0.034, high - 0.004], [0, high - 0.004]], 32), F.glass);
+  ring(g, 0.012, 0.0036, F.brass, [0, waist]);
+  // (sand: a heap in the bottom bulb, a little left in the top one, a thread falling between)
+  part(g, turned([[0, low + 0.005], [0.04, low + 0.005], [0.05, low + 0.02], [0.054, low + 0.034], [0.03, low + 0.05], [0.008, low + 0.066],
+    [0, low + 0.068]], 28), F.sand);
+  part(g, turned([[0, waist + 0.006], [0.012, waist + 0.014], [0.026, waist + 0.03], [0, waist + 0.03]], 18), F.sand, [0, 0.0, 0]);
+  line(g, [0, waist + 0.006, 0], [0, low + 0.066, 0], 0.0011, F.sand, 4);
+  void Node;
 }

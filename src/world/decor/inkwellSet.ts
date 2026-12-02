@@ -1,31 +1,62 @@
-// The Inkwell Set (data/decor.ts): a walnut tray with a pewter inkwell (its brass cap off beside it) and a sand pot, and a
-// white quill laid across the tray's front.
+// The Inkwell Set (data/decor.ts): a writing set on a footed pewter tray with a gallery rim: a cut-glass inkwell in a pewter
+// collar with a hinged lid, a goose quill standing in a turned holder, a pierced sand pot, a stick of red sealing wax and a
+// folded letter waiting to be sealed.
 import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, slab, turned } from '../decorKit';
+import { fineMats, line, part, ring, slab, turned } from '../decorKit';
 import type { Mats } from '../rooms';
-
-/** the tray (m): its size, its floor's thickness, its rim */
-const TRAY = { w: 0.22, d: 0.13, floor: 0.008, rim: 0.012 };
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  slab(g, TRAY.w, TRAY.floor, TRAY.d, [0, 0, 0], F.walnut);
-  for (const sz of [-1, 1]) slab(g, TRAY.w, TRAY.rim, 0.01, [0, TRAY.floor, sz * (TRAY.d / 2 - 0.005)], F.walnut);
-  for (const sx of [-1, 1]) slab(g, 0.01, TRAY.rim, TRAY.d - 0.02, [sx * (TRAY.w / 2 - 0.005), TRAY.floor, 0], F.walnut);
-  // (the inkwell: a squat body, a shoulder, a neck, the cap beside it; the sand pot: a small shaker)
-  part(g, turned([[0, 0], [0.036, 0], [0.04, 0.008], [0.04, 0.03], [0.03, 0.04], [0.016, 0.046], [0.016, 0.054],
-    [0.012, 0.056], [0, 0.056]], 20), F.pewter, [-0.055, TRAY.floor, -0.01]);
-  part(g, turned([[0, 0], [0.018, 0], [0.018, 0.012], [0.014, 0.016], [0, 0.016]], 14), F.brass, [-0.02, TRAY.floor, 0.025],
-    [0, 0, 0]);
-  part(g, turned([[0, 0], [0.026, 0], [0.028, 0.006], [0.028, 0.026], [0.018, 0.036], [0.012, 0.042], [0.004, 0.058],
-    [0, 0.058]], 16), F.pewter, [0.06, TRAY.floor, -0.015]);
-  // (the quill lying across the front of the tray, its feather swept along it)
-  const quill = new Node();
-  quill.position.set(0.0, TRAY.floor + 0.004, 0.038);
-  quill.rotation.y = 0.12;
-  g.add(quill);
-  part(quill, shapes.cylinder(0.0012, 0.003, 0.17, 6).rotateZ(Math.PI / 2), F.wax, [0, 0, 0]);
-  part(quill, shapes.sphere(1, 10, 6).scale(0.07, 0.004, 0.014), F.wax, [0.03, 0.001, 0.005]);
+  // (the tray: pewter, a flat floor and a low gallery rim of balusters, on four ball feet)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, shapes.sphere(0.01, 8, 6), F.pewter, [sx * 0.125, 0.008, sz * 0.075]);
+  slab(g, 0.29, 0.008, 0.18, [0, 0.01, 0], F.pewter);
+  slab(g, 0.29, 0.012, 0.008, [0, 0.018, 0.086], F.pewter);
+  slab(g, 0.29, 0.012, 0.008, [0, 0.018, -0.086], F.pewter);
+  for (const s of [-1, 1]) slab(g, 0.008, 0.012, 0.18, [s * 0.141, 0.018, 0], F.pewter);
+  part(g, shapes.box(0.272, 0.003, 0.162), F.velvetGreen, [0, 0.019, 0]);
+  const top = 0.02;
+  // (the inkwell: a faceted glass pot in a turned pewter collar, a hinged lid with a knob)
+  const well = new Node();
+  well.position.set(-0.06, top, 0.01);
+  g.add(well);
+  part(well, shapes.cylinder(0.034, 0.038, 0.044, 8), F.glass, [0, 0.022, 0]);
+  part(well, shapes.cylinder(0.03, 0.034, 0.03, 8), F.ebony, [0, 0.015, 0]);
+  part(well, turned([[0.038, 0], [0.042, 0.004], [0.038, 0.008], [0.036, 0.008], [0.036, 0.004]], 20), F.pewter);
+  part(well, turned([[0.03, 0.04], [0.036, 0.044], [0.03, 0.05], [0.02, 0.054], [0.016, 0.062], [0.01, 0.064], [0.01, 0.07], [0.006, 0.072],
+    [0.016, 0.076], [0.004, 0.08], [0, 0.08]], 20), F.pewter);
+  ring(well, 0.034, 0.0022, F.pewter, [0, 0.042]);
+  part(well, shapes.box(0.006, 0.006, 0.02), F.pewter, [0, 0.046, -0.03]);
+  // (the sand pot: a squat turned pot with a domed pierced top)
+  const sand = new Node();
+  sand.position.set(0.06, top, 0.052);
+  g.add(sand);
+  part(sand, turned([[0, 0], [0.022, 0], [0.027, 0.01], [0.024, 0.026], [0.018, 0.036], [0.014, 0.044], [0.018, 0.05], [0.012, 0.056],
+    [0.004, 0.06], [0, 0.062]], 20), F.pewter);
+  for (let k = 0; k < 10; k++) {
+    const a = k * Math.PI / 5;
+    part(sand, shapes.sphere(0.0016, 4, 3), F.ebony, [Math.sin(a) * 0.01, 0.054, Math.cos(a) * 0.01]);
+  }
+  // (the quill in its holder: a turned stem with a ring to stand the feather in, the feather tall and bent)
+  const holder = new Node();
+  holder.position.set(0.075, top, -0.04);
+  g.add(holder);
+  part(holder, turned([[0, 0], [0.024, 0], [0.026, 0.006], [0.016, 0.014], [0.01, 0.03], [0.014, 0.04], [0.02, 0.046], [0.01, 0.05],
+    [0, 0.05]], 18), F.pewter);
+  line(holder, [0, 0.046, 0], [0.012, 0.19, -0.018], 0.0022, F.ivory, 5);
+  part(holder, shapes.sphere(1, 10, 8).scale(0.016, 0.07, 0.003), F.parchment, [0.014, 0.14, -0.012], [0.0, 0.0, -0.14]);
+  for (let k = 0; k < 6; k++) {
+    part(holder, shapes.box(0.012, 0.0014, 0.002), F.ivory, [0.006 + k * 0.0009, 0.095 + k * 0.012, -0.009 - k * 0.0008], [0, 0, -0.5]);
+  }
+  // (a stick of sealing wax and a letter folded and ready: a pale packet with a red tongue)
+  part(g, shapes.box(0.07, 0.008, 0.012), F.ruby, [-0.01, top + 0.004, -0.058], [0, 0.18, 0]);
+  part(g, shapes.box(0.012, 0.009, 0.014), F.gold, [-0.047, top + 0.0045, -0.052], [0, 0.18, 0]);
+  const letter = new Node();
+  letter.position.set(-0.04, top + 0.003, -0.012);
+  letter.rotation.y = -0.25;
+  g.add(letter);
+  part(letter, shapes.box(0.08, 0.004, 0.056), F.parchment, [0.0, 0.0, 0], [0, 0, 0]);
+  part(letter, shapes.box(0.06, 0.003, 0.02), F.parchment, [0.0, 0.0035, 0.014]);
+  part(letter, shapes.cylinder(0.008, 0.008, 0.003, 14), F.ruby, [0.0, 0.0065, 0.005]);
 }

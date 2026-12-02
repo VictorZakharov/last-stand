@@ -6,9 +6,10 @@
 // piece on a bookcase hangs in the west wall's group, so it goes with its bookcase as the camera cuts that wall away.
 // Decor alone: nothing reads them.
 import { Node } from '../engine/api/index.ts';
-import { DECOR, DECOR_IDS, DISPLAY_SPOTS, type DecorId, type SpotId } from '../data/decor';
+import { DECOR, DECOR_IDS, DISPLAY_SPOTS, GRAND_SCALE, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
 import { buildPiece } from './decorPieces';
-import { curiosLectern } from './curiosLectern';
+import { shelfBooks } from './recordsFurniture';
+import { curiosLectern, writeRegister } from './curiosLectern';
 import { keepApart, type Mats, type Room } from './rooms';
 
 /** A piece as the room has it: its group (its foot on its spot's top), the spot it stands on (none: in storage, hidden),
@@ -32,11 +33,13 @@ export const unmergedPiece = (id: DecorId): Node | null => (mats ? buildPiece(id
 /** `p` stood on `spot`: in the group its furniture goes with, at the spot's middle, turned to the room. */
 function standOn(p: RecordsPiece, spot: SpotId): void {
   const at = DISPLAY_SPOTS[spot];
-  const holder = at.on === 'bookcase' && westWall ? westWall : roomGroup!;
+  const holder = (at.on === 'bookcase' || at.on === 'shelf') && westWall ? westWall : roomGroup!;
   // (the wall's holder stands in the room's frame, as everything gathered against a wall does: `finish` in rooms.ts)
   if (p.piece.parent !== holder) holder.add(p.piece);
   p.piece.position.set(at.at[0], at.at[1], at.at[2]);
   p.piece.rotation.set(0, at.turn, 0);
+  // (a grand piece on a grand spot stands half as big again; anywhere else its own size)
+  p.piece.scale.setScalar('grand' in at && DECOR[p.id].grand ? GRAND_SCALE : 1);
   p.piece.updateMatrixWorld(true);
   p.spot = spot;
 }
@@ -51,6 +54,12 @@ export function showRecordsDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
     else p.spot = null;
     p.shown = !!spot;
     p.piece.visible = p.shown;
+  }
+  writeRegister(shown);
+  // (the open shelf's books stand on each half-board till a piece takes it, when they leave it)
+  for (const spot of SPOT_IDS) {
+    const standing = shelfBooks(spot);
+    if (standing) standing.visible = !shown.has(spot);
   }
 }
 

@@ -1,19 +1,26 @@
 // Odo's curios for sale in his shop (data/decor.ts; what's shown and sold is game/decorShop.ts): two display stands
 // either side of the way from his door to his counter, each a little table on turned legs, a velvet cloth over its
-// top hanging over its front, a brass gallery along its back, and three spots on it; and spots on the shop's own
-// furniture (the hearth's mantel, the strongbox's lid, a crate's top): each showing a piece or bare.
+// top hanging over its front, a brass gallery along its back, and three spots on it; spots on the shop's own
+// furniture (the strongbox's lid); and grand spots for the big pieces, two plinths on the floor (half as big again) and two on
+// the hearth's mantel (a little larger, to keep to its depth):
+// each showing a piece or bare, with a paper tag by it saying its price in legendaries.
 import { Material, Mesh, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { SHOP_SPOT_DEFS, SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, type DecorId } from '../data/decor';
+import {
+  priceTag, SHOP_PLINTH, SHOP_SPOT_DEFS, SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, type DecorId, type ShopOn, type ShopSpotDef,
+} from '../data/decor';
 import { buildPiece } from './decorPieces';
 import { fineMats } from './decorKit';
-import { box, drum, keepApart, type Build, type Mats } from './rooms';
+import { BODY, box, drum, keepApart, writing, type Build, type Mats } from './rooms';
 
 /** the velvet cloth's thickness over a stand's top (m): what a piece stands on is the top and this */
 export const CLOTH = SHOP_STAND.cloth;
 
-/** A spot as built: the group its piece goes into (its foot at the spot's top) and the piece shown, if any. */
-interface Spot { holder: Node; id: DecorId | null; piece: Node | null }
+/** A spot's price tag: its mesh, and its words set for the piece shown (none: the tag hidden). */
+interface TagOf { mesh: Mesh; set(id: DecorId | null): void }
+
+/** A spot as built: the group its piece goes into (its foot at the spot's top), the piece shown, if any, and its tag. */
+interface Spot { holder: Node; id: DecorId | null; piece: Node | null; tag: TagOf }
 
 /** The shop's curios as built: each spot's piece shown or taken away, and what each shows. */
 export interface ShopDecor {
@@ -23,6 +30,8 @@ export interface ShopDecor {
   shownAt(i: number): DecorId | null;
   /** spot `i`'s holder (the lab reads where it stands and what's on it) */
   holderAt(i: number): Node;
+  /** spot `i`'s price tag (shown with its piece) */
+  tagAt(i: number): Mesh;
 }
 
 let built: ShopDecor | null = null;
@@ -68,6 +77,7 @@ export function dressShopDecor(b: Build): void {
     stand(frame, b.M, F.velvetGreen, b.M.brass);
     b.obstacles.push({ x: p.x, z: p.z, r: Math.hypot(SHOP_STAND.w, SHOP_STAND.d) / 2, h: SHOP_STAND.top + CLOTH });
   }
+  for (const def of SHOP_SPOT_DEFS) if (def.on === 'plinth') plinth(b, def);
   const spots: Spot[] = Array.from({ length: SHOP_SPOTS }, (_, i) => {
     const spot = SHOP_SPOT_DEFS[i];
     const holder = new Node();
@@ -76,7 +86,7 @@ export function dressShopDecor(b: Build): void {
     holder.rotation.y = spot.turn;
     b.g.add(holder);
     keepApart(holder, true);
-    return { holder, id: null, piece: null };
+    return { holder, id: null, piece: null, tag: priceTagFor(b.M, holder, spot.on) };
   });
   b.updaters.push((dt) => whileShown(dt));
   built = {
@@ -90,12 +100,62 @@ export function dressShopDecor(b: Build): void {
       spot.id = id;
       spot.piece = id ? buildPiece(id, b.M) : null;
       if (spot.piece) {
+        spot.piece.scale.setScalar(SHOP_SPOT_DEFS[i].scale ?? 1);
         spot.holder.add(spot.piece);
         keepApart(spot.piece, true);
-        spot.holder.updateMatrixWorld(true);
       }
+      spot.tag.set(id);
+      spot.holder.updateMatrixWorld(true);
     },
     shownAt: (i) => spots[i].id,
     holderAt: (i) => spots[i].holder,
+    tagAt: (i) => spots[i].tag.mesh,
+  };
+}
+
+/** A grand spot's plinth: a block of dark stone on a timber foot, an oak cap, a brass band (its top the spot's height). */
+function plinth(b: Build, def: ShopSpotDef): void {
+  const frame = new Node();
+  frame.name = 'curio plinth';
+  frame.position.set(def.at[0], 0, def.at[2]);
+  frame.rotation.y = def.turn;
+  b.g.add(frame);
+  const w = SHOP_PLINTH.wide, top = SHOP_PLINTH.top;
+  box(frame, w + 0.08, 0.08, w + 0.08, 0, 0, 0, b.M.timber);
+  box(frame, w - 0.06, top - 0.13, w - 0.06, 0, 0.08, 0, b.M.panel);
+  box(frame, w, 0.03, w, 0, top - 0.05, 0, b.M.brass);
+  box(frame, w + 0.04, 0.025, w + 0.04, 0, top - 0.025, 0, b.M.oak);
+  b.obstacles.push({ x: def.at[0], z: def.at[2], r: w * 0.62, h: top });
+}
+
+/** The tag on a spot (as the paper tags on his display table: "3 rares"): its price in legendaries, lying on the cloth before
+ *  the piece, or on a grand piece's plinth, leaning on its front; shown with the piece. */
+function priceTagFor(M: Mats, holder: Node, on: ShopOn): TagOf {
+  const big = on === 'plinth' || on === 'mantel';
+  const w = big ? 192 : 160, h = big ? 64 : 56;
+  const tag = writing(M, w, h, big ? 0.15 : 0.075, big ? 0.05 : 0.026);
+  // (on a plinth leaning on its front; on the mantel hung from its front edge; else lying on the cloth before the piece)
+  if (on === 'plinth') tag.mesh.position.set(0, -0.2, SHOP_PLINTH.wide / 2 + 0.036);
+  else if (on === 'mantel') tag.mesh.position.set(0, -0.035, 0.17);
+  else {
+    tag.mesh.rotation.set(-Math.PI / 2 + 0.25, 0, 0.12);
+    tag.mesh.position.set(0.02, 0.004, 0.17);
+  }
+  tag.mesh.visible = false;
+  tag.mesh.name = 'curio price tag';
+  holder.add(tag.mesh);
+  return {
+    mesh: tag.mesh,
+    set(id) {
+      tag.mesh.visible = !!id;
+      if (!id) return;
+      tag.write((cx, cw, ch) => {
+        cx.fillStyle = '#e8d8b0'; cx.fillRect(0, 0, cw, ch);
+        cx.strokeStyle = '#6a4a2a'; cx.lineWidth = 3; cx.strokeRect(3, 3, cw - 6, ch - 6);
+        cx.fillStyle = '#3a2210'; cx.font = `italic 600 ${Math.round(ch * 0.46)}px ${BODY}`;
+        cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.fillText(priceTag(id), cw / 2, ch / 2 + 1, cw - 14);
+      });
+    },
   };
 }

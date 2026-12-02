@@ -1,57 +1,66 @@
-// The Pearl Necklace (data/decor.ts): a jeweller's bust in red velvet on an oak foot, its sloping shoulders and neck,
-// and a strand of pearls lying round the neck on the shoulders, lower at the front, a gold bail and a sapphire drop
-// hung from it over the chest's edge.
-import { Node, Vec2, Vec3 } from '../../engine/api/index.ts';
+// The Pearl Necklace (data/decor.ts): a three-strand necklace of graduated pearls with a gold clasp and a sapphire drop in a
+// pearl-ringed gold setting, hung on a jeweller's neck stand of navy velvet (shoulders sloping into a long neck, a gold
+// band at its foot), each strand high at the back of the neck and lower in front, on a turned walnut stem and round foot.
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, setStone, turned } from '../decorKit';
+import { fineMats, part, ring, setStone, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the shoulders: a cone from the neck's foot (its radius and height) out and down to the shoulders' edge */
-const NECK = { r: 0.03, y: 0.225 };
-const EDGE = { r: 0.07, y: 0.205 };
-/** a pearl's radius; how far the strand lies out from the neck at its back and at its front */
-const PEARL = 0.0045;
-const STRAND = { back: 0.036, front: 0.064 };
-/** how deep the bust is for its width */
-const FLAT = 0.62;
+/** the neck stand's profile (radius, height), from its foot up */
+const NECK: readonly (readonly [number, number])[] = [
+  [0, 0], [0.1, 0], [0.1, 0.012], [0.088, 0.03], [0.066, 0.055], [0.046, 0.078], [0.034, 0.098], [0.03, 0.12], [0.03, 0.14],
+  [0.026, 0.152], [0.016, 0.16], [0, 0.162],
+];
 
-/** The shoulders' height at radius `r` (on the cone between the neck and the edge). */
-const shoulderAt = (r: number): number => NECK.y - ((r - NECK.r) / (EDGE.r - NECK.r)) * (NECK.y - EDGE.y);
-
-export function model(root: Node, M: Mats): void {
-  const F = fineMats();
-  part(root, turned([[0, 0], [0.055, 0], [0.056, 0.008], [0.05, 0.014], [0, 0.014]], 24), M.oak);
-  // (the bust and its strand flattened front to back, as a jeweller's neck-form is: round, it read as a vase)
-  const g = new Node();
-  g.scale.z = FLAT;
-  root.add(g);
-  // (the bust: a waist from the foot, a chest out to the shoulders' edge, the shoulders' slope in to the neck, the neck)
-  part(g, turned([[0, 0.014], [0.028, 0.014], [0.02, 0.04], [0.022, 0.09], [0.05, 0.15], [0.068, 0.19],
-    [EDGE.r, EDGE.y], [NECK.r, NECK.y], [0.022, 0.236], [0.02, 0.3], [0.024, 0.31], [0, 0.31]], 28), F.velvetRed);
-  // (the shoulders' slope's normal, out and up, a pearl's middle that far off the velvet)
-  const slope = new Vec2(NECK.y - EDGE.y, EDGE.r - NECK.r).normalize();
-  const strandAt = (a: number): Vec3 => {
-    const front = ((1 + Math.cos(a)) / 2) ** 2;
-    const r = STRAND.back + (STRAND.front - STRAND.back) * front;
-    const out = r + slope.x * PEARL, y = shoulderAt(r) + slope.y * PEARL;
-    return new Vec3(Math.sin(a) * out, y, Math.cos(a) * out);
-  };
-  // (the pearls strung close round the loop: the loop walked finely, a pearl laid every pearl's width along it)
-  // (each pearl round as drawn, the flattening undone on it; laid apart as they stand once flattened)
-  const pearl = shapes.sphere(PEARL, 10, 8).scale(1, 1, 1 / FLAT);
-  const apart = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * FLAT);
-  let last = strandAt(0);
-  part(g, pearl, F.pearl, last.toArray());
-  for (let k = 1; k <= 720; k++) {
-    const p = strandAt((k / 720) * Math.PI * 2);
-    if (apart(p, last) < PEARL * 2.05 || apart(p, strandAt(0)) < PEARL * 2.05) continue;
-    part(g, pearl, F.pearl, p.toArray());
-    last = p;
+/** The neck stand's radius at height `y` (m). */
+function radiusAt(y: number): number {
+  for (let k = 1; k < NECK.length; k++) {
+    const [r0, y0] = NECK[k - 1], [r1, y1] = NECK[k];
+    if (y <= y1 && y1 > y0) return r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0));
   }
-  // (the drop: a gold bail from the front pearl down over the chest's edge, the sapphire set against the velvet)
-  const front = strandAt(0);
-  const chest = new Vec3(0, 0.188, 0.0685);
-  part(g, shapes.cylinder(0.0012, 0.0012, front.distanceTo(chest), 5), F.gold,
-    front.clone().add(chest).multiplyScalar(0.5).toArray(), [Math.atan2(front.z - chest.z, front.y - chest.y), 0, 0]);
-  setStone(g, 0.0075, chest.clone().add(new Vec3(0, -0.004, 0.0025)), new Vec3(0, -0.25, 1), F.sapphire, F.gold);
+  return 0;
 }
+
+export function model(g: Node, M: Mats): void {
+  void M;
+  const F = fineMats();
+  // (the foot and stem: a round foot with a brass band, a turned stem into the form's chest)
+  part(g, turned([[0, 0], [0.1, 0], [0.104, 0.006], [0.094, 0.014], [0.07, 0.022], [0.034, 0.03], [0.02, 0.05], [0.026, 0.07],
+    [0.016, 0.086], [0.02, 0.1], [0, 0.1]], 32), F.walnut);
+  ring(g, 0.1, 0.0026, F.brass, [0, 0.008]);
+  ring(g, 0.022, 0.0034, F.brass, [0, 0.07]);
+  // (the neck form: a turned stand in navy velvet, shoulders sloping from its broad foot into a long neck with a rounded
+  // top, a gold band at its foot: a jeweller's neck stand)
+  const form = new Node();
+  form.position.set(0, 0.1, 0);
+  g.add(form);
+  part(form, turned(NECK, 32), F.velvetBlue);
+  ring(form, 0.1, 0.0024, F.gold, [0, 0.006]);
+  // (the necklace: three strands of graduated pearls, each high at the back of the neck and hanging lower in front, the
+  // longest lowest, its pearls lying on the stand's velvet)
+  for (let i = 0; i < 3; i++) {
+    const back = 0.1 - i * 0.008, drop = 0.026 + i * 0.016, size = 0.0062 - i * 0.0003;
+    let last: Vec3 | null = null;
+    for (let k = 0; k <= 400; k++) {
+      const t = (k / 400 - 0.5) * Math.PI * 2;
+      const y = back - drop * (1 + Math.cos(t)) / 2;
+      const r = radiusAt(y) + size * 0.85;
+      const at = new Vec3(Math.sin(t) * r, y, Math.cos(t) * r);
+      const grow = 1 + 0.35 * ((1 + Math.cos(t)) / 2) ** 2;
+      if (last && last.distanceTo(at) < size * grow * 2.05) continue;
+      part(form, shapes.sphere(size * grow, 10, 8), F.pearl, [at.x, at.y, at.z]);
+      last = at;
+    }
+  }
+  // (the clasp at the back of the neck: a gold box with a pearl; the drop: a sapphire in gold ringed with seed pearls)
+  part(form, shapes.box(0.016, 0.012, 0.01), F.gold, [0, 0.1, -radiusAt(0.1) - 0.005]);
+  const lowest = 0.1 - 0.016 * 2 - 0.026;
+  const front = radiusAt(lowest - 0.02) + 0.012;
+  part(form, shapes.torus(0.005, 0.0014, 5, 10), F.gold, [0, lowest - 0.006, front - 0.002], [0, Math.PI / 2, 0]);
+  setStone(form, 0.0125, new Vec3(0, lowest - 0.022, front), new Vec3(0, 0.25, 1), F.sapphire, F.gold);
+  for (let k = 0; k < 10; k++) {
+    const a = k * Math.PI / 5;
+    part(form, shapes.sphere(0.0036, 6, 4), F.pearl, [Math.sin(a) * 0.0175, lowest - 0.022 + Math.cos(a) * 0.0175, front]);
+  }
+}
+

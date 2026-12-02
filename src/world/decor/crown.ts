@@ -1,31 +1,73 @@
-// The Gem-set Crown (data/decor.ts): a small gold crown, a band set with rubies and sapphires and eight points with a
-// pearl on each, lying on a round velvet cushion with a gold edge.
+// The Gem-set Crown (data/decor.ts): a small gold crown on a tasselled velvet cushion: a band chased with a rope and set round
+// with rubies, sapphires and pearls, eight fleurons rising from it, four arches meeting over an orb with a cross, a
+// crimson velvet cap showing inside, all on a deep red cushion with gold piping and a tassel at each corner, on a low walnut
+// tray.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, setStone, turned } from '../decorKit';
+import { fineMats, part, ring, setStone, slab, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the cushion's radius and height at its middle, the band's radius and height, how far the band sinks into the cushion */
-const CUSHION = { r: 0.085, high: 0.045 };
-const BAND = { r: 0.058, high: 0.042, sunk: 0.012 };
-const POINTS = 8;
+/** the crown's band radius and height (m), the tray's height and the cushion's thickness over it */
+const BAND = { r: 0.068, high: 0.034 };
+const TRAY = 0.012, PILLOW = 0.044;
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  part(g, turned([[0, 0], [CUSHION.r, 0], [CUSHION.r + 0.004, 0.008], [CUSHION.r, 0.018], [0.075, 0.03], [0.04, 0.042],
-    [0, CUSHION.high]], 32), F.velvetRed);
-  part(g, shapes.torus(CUSHION.r, 0.004, 6, 36).rotateX(Math.PI / 2), F.gold, [0, 0.008, 0]);
-  const foot = CUSHION.high - BAND.sunk - 0.012;
-  part(g, shapes.cylinder(BAND.r, BAND.r, BAND.high, 28, 1, true), F.gold, [0, foot + BAND.high / 2, 0]);
-  part(g, shapes.torus(BAND.r, 0.0035, 6, 32).rotateX(Math.PI / 2), F.gold, [0, foot + BAND.high, 0]);
-  const point = shapes.cone(0.0075, 0.03, 6);
-  for (let k = 0; k < POINTS; k++) {
-    const a = (k / POINTS) * Math.PI * 2;
-    const x = Math.sin(a) * BAND.r, z = Math.cos(a) * BAND.r;
-    part(g, point, F.gold, [x, foot + BAND.high + 0.012, z]);
-    part(g, shapes.sphere(0.005, 8, 6), F.pearl, [x, foot + BAND.high + 0.031, z]);
-    const stone = k % 2 ? F.sapphire : F.ruby;
-    setStone(g, 0.0075, new Vec3(x, foot + BAND.high * 0.5, z), new Vec3(Math.sin(a), 0, Math.cos(a)), stone, F.gold);
+  // (the tray: a walnut slab with a brass edge, under a plump cushion with piping and four tassels)
+  slab(g, 0.29, TRAY, 0.25, [0, 0, 0], F.walnut);
+  slab(g, 0.294, 0.003, 0.254, [0, TRAY - 0.003, 0], F.brass);
+  part(g, shapes.box(0.25, PILLOW * 0.7, 0.21).translate(0, 0, 0), F.velvetRed, [0, TRAY + PILLOW * 0.35, 0]);
+  part(g, shapes.sphere(1, 20, 10).scale(0.125, PILLOW * 0.55, 0.105), F.velvetRed, [0, TRAY + PILLOW * 0.62, 0]);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * 0.122, z = sz * 0.1;
+    part(g, shapes.sphere(0.012, 8, 6), F.gold, [x, TRAY + PILLOW * 0.5, z]);
+    part(g, shapes.cone(0.011, 0.034, 8), F.gold, [x + sx * 0.012, TRAY + 0.02, z + sz * 0.012], [sz * 0.5, 0, -sx * 0.5]);
+    for (let k = 0; k < 4; k++) {
+      part(g, shapes.cylinder(0.0014, 0.0014, 0.028, 4), F.gold,
+        [x + sx * (0.016 + k * 0.003), TRAY + 0.0142, z + sz * (0.016 + (k % 2) * 0.003)]);
+    }
   }
+  const base = TRAY + PILLOW * 0.95;
+  // (the crown's band: gold, a rope round its edges, the studs and the stones set in it)
+  part(g, turned([[BAND.r - 0.003, 0], [BAND.r + 0.0025, 0], [BAND.r + 0.0025, BAND.high], [BAND.r - 0.003, BAND.high]], 40), F.gold, [0, base, 0]);
+  ring(g, BAND.r + 0.0025, 0.0032, F.gold, [0, base + 0.002]);
+  ring(g, BAND.r + 0.0025, 0.0032, F.gold, [0, base + BAND.high - 0.002]);
+  part(g, turned([[0, 0.014], [BAND.r - 0.002, 0.014], [BAND.r - 0.002, 0.019], [0, 0.019]], 30), F.velvetRed, [0, base, 0]);
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4;
+    const out = new Vec3(Math.sin(a), 0, Math.cos(a));
+    const stone = k % 2 ? F.sapphire : F.ruby;
+    setStone(g, 0.0095, out.clone().multiplyScalar(BAND.r + 0.0025).setY(base + BAND.high / 2), out, stone, F.gold);
+    for (const s of [-1, 1]) {
+      const b = a + s * 0.19;
+      part(g, shapes.sphere(0.0046, 8, 6), F.pearl, [Math.sin(b) * (BAND.r + 0.004), base + BAND.high / 2 + (s > 0 ? 0.002 : -0.002), Math.cos(b) * (BAND.r + 0.004)]);
+    }
+    // (a fleuron: a leaf of gold up from the band between the stones' places, a pearl at its tip)
+    const f = a + Math.PI / 8;
+    const root = new Vec3(Math.sin(f) * BAND.r, base + BAND.high, Math.cos(f) * BAND.r);
+    const leaf = new Node();
+    leaf.position.copy(root);
+    leaf.rotation.y = f;
+    g.add(leaf);
+    part(leaf, shapes.cone(0.008, 0.034, 4).scale(1, 1, 0.35), F.gold, [0, 0.017, 0]);
+    part(leaf, shapes.sphere(0.0058, 8, 6), F.pearl, [0, 0.036, 0]);
+    part(leaf, shapes.sphere(0.0038, 6, 4), F.gold, [0, 0.014, 0.004]);
+  }
+  // (four arches of gold rising from the band's points to meet over the middle, each a half-turn of rope)
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    const arch = new Node();
+    arch.position.set(0, base + BAND.high, 0);
+    arch.rotation.y = a;
+    g.add(arch);
+    part(arch, shapes.torus(BAND.r * 0.98, 0.0042, 6, 24, Math.PI).scale(1, 0.62, 1), F.gold);
+  }
+  // (the orb where they meet, its band, and the cross on it)
+  const top = base + BAND.high + BAND.r * 0.98 * 0.62;
+  part(g, shapes.sphere(0.0165, 14, 10), F.gold, [0, top + 0.012, 0]);
+  ring(g, 0.0166, 0.0016, F.sapphire, [0, top + 0.012]);
+  part(g, shapes.box(0.005, 0.03, 0.005), F.gold, [0, top + 0.04, 0]);
+  part(g, shapes.box(0.02, 0.005, 0.005), F.gold, [0, top + 0.045, 0]);
+  setStone(g, 0.005, new Vec3(0, top + 0.018, 0.013), new Vec3(0, 0, 1), F.ruby, F.gold);
 }

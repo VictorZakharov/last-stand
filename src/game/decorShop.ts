@@ -5,7 +5,7 @@
 // records, so a second would have nowhere to stand), never one twice; with none left, a spot stays bare. What's shown
 // is this game's alone (kept for the page's life, not saved): a reload or another game stocks afresh.
 import { G } from '../state';
-import { DECOR, DECOR_IDS, RESTOCK_AFTER, ROTATE_AFTER, SHOP_SPOTS, type DecorId } from '../data/decor';
+import { DECOR, DECOR_IDS, RESTOCK_AFTER, ROTATE_AFTER, SHOP_SPOT_DEFS, SHOP_SPOTS, type DecorId } from '../data/decor';
 import { villageObject } from './village';
 import { slotDecor } from '../loot/decor';
 import { shopDecor, whileShopShown } from '../world/shopDecor';
@@ -19,9 +19,10 @@ const restockIn: (number | null)[] = Array.from({ length: SHOP_SPOTS }, () => nu
 /** the game time the shop was last shown (s), and whether it's been stocked once */
 let lastShown = -Infinity, stocked = false;
 
-/** A piece for a spot: one the slot doesn't own and no spot shows, at random; none left, none. */
-export function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[]): DecorId | null {
-  const left = DECOR_IDS.filter((id) => !owned.has(id) && !shown.includes(id));
+/** A piece for a spot: one the slot doesn't own and no spot shows, at random, a grand one for a grand spot and a plain
+ *  one for the rest; none left, none. */
+export function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[], grand = false): DecorId | null {
+  const left = DECOR_IDS.filter((id) => !!DECOR[id].grand === grand && !owned.has(id) && !shown.includes(id));
   return left.length ? left[randInt(0, left.length - 1)] : null;
 }
 
@@ -56,7 +57,7 @@ export function cameIn(now: number, left: number): void {
     const refill = !stocked || rotate || (id !== null && owned.has(id)) || (id === null && due !== null && now - left >= due);
     if (!refill) continue;
     shown[i] = null;
-    const next = nextPiece(owned, shown);
+    const next = nextPiece(owned, shown, !!SHOP_SPOT_DEFS[i].grand);
     shown[i] = next;
     restockIn[i] = null;
     stock(i, next);

@@ -10,11 +10,10 @@
 import { Box3, Node, Vec3, boundsOf } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { DECOR, DECOR_IDS, SHOP_SPOT_DEFS, SHOP_SPOTS, shopSpotTop, type DecorId } from '../../../src/data/decor';
+import { DECOR, DECOR_IDS, priceTag, SHOP_SPOT_DEFS, SHOP_SPOTS, shopSpotTop, type DecorId } from '../../../src/data/decor';
 import { makeItem } from '../../../src/loot/items';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
-import { decorOf, payFor, slotDecor, worthOf } from '../../../src/loot/decor';
-import { worth } from '../../../src/loot/merchant';
+import { curioWorth, decorOf, payFor, slotDecor, worthOf } from '../../../src/loot/decor';
 import { CLASSES } from '../../../src/data/classes/index';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
 import { forgetShop, restockOf, shopShows } from '../../../src/game/decorShop';
@@ -25,24 +24,29 @@ import { countedFrame } from './villageHallCull';
 import { toVillage } from './village';
 import { shot } from './decorShots';
 import { goInto, goOut, SETTLE, standAt, type Findings } from './decorStand';
-import { inTheRecords, recordsCanaries } from './decorRecords';
+import { inTheRecords, piecesSheet, recordsCanaries } from './decorRecords';
 import { lecternCanaries, saveSlotsReachable } from './decorLecterns';
 import { poolCanaries, rotates, shopStandsRead } from './decorPool';
+import { furnitureCanaries } from './decorFurniture';
 
 /** `--canary`: a fault planted in each check. */
 export interface DecorOptions {
   canary: boolean;
+  /** only each piece alone, close up (`piecesSheet`) */
+  pieces?: boolean;
 }
 
 const card = (): HTMLElement => document.getElementById('decor-buy')!;
 const cardShown = (): boolean => !card().classList.contains('hidden');
 
-/** The stash the hero comes with: commons and magics of level 1 for the price, and a legendary he mustn't be asked. */
+/** The stash the hero comes with: every rung of level 1 gear, worth more than the dearest piece asks (a legendary counts as
+ *  an epic: `curioWorth`). */
 function stashOf(): Item[] {
   const cls = CLASSES[G.profile.classId];
   const of = (rarity: Item['rarity'], count: number): Item[] =>
     Array.from({ length: count }, () => makeItem({ rarity, ilvl: 1, cls }));
-  return [...of('common', COMMONS), ...of('magic', MAGICS), ...of('legendary', 1)];
+  return [...of('common', COMMONS), ...of('magic', MAGICS), ...of('rare', RARES), ...of('epic', EPICS),
+    ...of('legendary', LEGENDARIES)];
 }
 
 /** The card's box's size on the screen (css px). */
@@ -63,14 +67,23 @@ function shopStocked(f: Findings, canary: boolean): void {
   if (new Set(shows).size !== shows.length) f.problems.push('the shop shows one piece twice');
   const ownedShown = shows.filter((id) => id && owned.has(id));
   if (ownedShown.length) f.problems.push(`the shop shows pieces the slot owns: ${ownedShown.join(', ')}`);
-  // (each on its spot's top: a stand's cloth, the mantel, the strongbox's lid, a crate's top)
+  // (each on its spot's top: a stand's cloth, the strongbox's lid, a plinth, the mantel)
   if (canary) shopDecor()!.holderAt(SHOP_SPOTS - 1).position.y += LIFTED;
   shows.forEach((id, i) => {
     if (!id) return;
-    const { off } = footOf(shopDecor()!.holderAt(i).children[0], shopSpotTop(i));
+    const piece = shopDecor()!.holderAt(i).children.find((child) => child.userData.curio)!;
+    const { off } = footOf(piece, shopSpotTop(i));
     if (Math.abs(off) > ON_STAND) f.problems.push(`the ${id} stands ${(off * 1000).toFixed(1)} mm off its spot ${i}`);
   });
   if (canary) shopDecor()!.holderAt(SHOP_SPOTS - 1).position.y -= LIFTED;
+  // (a paper tag by each piece shown, saying its price in legendaries as the card does; none by a bare spot)
+  if (canary) shopDecor()!.tagAt(0).visible = false;
+  const tagged = shows.filter((id, i) => !!id && shopDecor()!.tagAt(i).visible).length;
+  f.lines.push(`price tags: ${tagged} of ${shows.filter(Boolean).length} pieces tagged (${shows.map((id) => (id ? priceTag(id) : '-')).join(', ')})`);
+  shows.forEach((id, i) => {
+    if (!!id !== shopDecor()!.tagAt(i).visible) f.problems.push(`spot ${i}'s price tag is ${id ? 'missing' : 'shown bare'}`);
+  });
+  if (canary) shopDecor()!.tagAt(0).visible = true;
 }
 
 /** At the first spot: E opens the card with the piece's price; Buy takes the least that pays. Returns the piece bought. */
@@ -101,10 +114,9 @@ async function buyAtFirstSpot(lab: Lab, f: Findings, canary: boolean): Promise<D
   const before = G.profile.stash.map((it) => it.id);
   const sized = cardSize();
   const pay = payFor(G.profile, id);
-  const legendary = G.profile.stash.find((it) => it.rarity === 'legendary')!;
   await lab.clickOn(card().querySelector('.db-buy')!);
   await lab.step(SETTLE);
-  stashCharged(f, before, pay, legendary, id);
+  stashCharged(f, before, pay, id);
   const now = cardSize();
   f.lines.push(`the card ${sized.width.toFixed(0)} by ${sized.height.toFixed(0)} px, once bought `
     + `${now.width.toFixed(0)} by ${now.height.toFixed(0)}`);
@@ -121,7 +133,7 @@ async function buyAtFirstSpot(lab: Lab, f: Findings, canary: boolean): Promise<D
 
 /** After Buy: the pieces paid gone and nothing else, what was paid within one piece of the price, the curio his and
  *  saved, the spot bare and not there to use. */
-function stashCharged(f: Findings, before: string[], pay: Item[], legendary: Item, id: DecorId): void {
+function stashCharged(f: Findings, before: string[], pay: Item[], id: DecorId): void {
   const after = new Set(G.profile.stash.map((it) => it.id));
   const gone = before.filter((it) => !after.has(it));
   const paid = worthOf(pay);
@@ -130,9 +142,8 @@ function stashCharged(f: Findings, before: string[], pay: Item[], legendary: Ite
   if (gone.length !== pay.length || pay.some((it) => after.has(it.id))) {
     f.problems.push(`the stash lost ${gone.length} pieces, not the ${pay.length} paid`);
   }
-  if (pay.includes(legendary) || !after.has(legendary.id)) f.problems.push('a legendary was taken for a curio');
   // (enough, and no piece given that wasn't needed: without the least of them it would fall short)
-  const least = Math.min(...pay.map(worth));
+  const least = Math.min(...pay.map(curioWorth));
   if (paid < DECOR[id].price - 1e-6 || paid - least >= DECOR[id].price - 1e-6) {
     f.problems.push(`${paid} was paid for a price of ${DECOR[id].price}`);
   }
@@ -152,30 +163,32 @@ function spotBare(f: Findings, when: string): void {
 }
 
 /** Out of the shop and back just before the spot's time: bare; out and back past it: a piece the slot doesn't own. */
-/** the commons the legendary's buyer holds besides it: enough to pay any curio, so auto-fill picks them */
-const LEGENDARY_BESIDE = 6;
 const tileIn = (id: string): HTMLElement | null =>
   card().querySelector<HTMLElement>(`.db-given .db-item[data-id="${id}"]`);
 const pickedIds = (): string[] =>
   [...card().querySelectorAll<HTMLElement>('.db-given .db-item.picked')].map((tile) => tile.dataset.id!);
 
+/** the commons held besides the legendaries: fewer than a legendary pays, so the card's own pick leaves them */
+const COMMONS_BESIDE = 6;
+
 /**
- * A legendary pays for a curio (from play, Kenneth's: any gear may pay, a poor deal, no change given): at the second
- * spot, with commons and a legendary in the stash, the card's own pick is commons alone; the player lets them go and
- * picks the legendary by hand, the card says he gives no change, and Buy takes the legendary and keeps the commons.
- * `canary` hands the legendary back after the sale.
+ * A legendary pays as an epic does (from play, Kenneth's: "many legendaries"; any gear may pay): at the second spot, with
+ * twice the piece's legendaries in the stash and a few commons, the card's own pick is exactly the piece's legendaries and
+ * "Enough"; the rest of them picked by hand, it says he gives no change; Buy takes those picked and keeps the commons. The
+ * tag in the shop says the same count (`priceTag`). `canary` hands the legendaries back after the sale.
  */
 async function legendaryPays(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const o = villageObject('shopDecor1')!;
   const id = shopShows()[1];
   if (!id) {
-    f.problems.push('the second spot shows nothing to buy with a legendary');
+    f.problems.push('the second spot shows nothing to buy with legendaries');
     return;
   }
+  const count = DECOR[id].legendaries;
   const cls = CLASSES[G.profile.classId];
-  const commons = Array.from({ length: LEGENDARY_BESIDE }, () => makeItem({ rarity: 'common', ilvl: 1, cls }));
-  const legendary = makeItem({ rarity: 'legendary', ilvl: 1, cls });
-  G.profile.stash = [...commons, legendary];
+  const commons = Array.from({ length: COMMONS_BESIDE }, () => makeItem({ rarity: 'common', ilvl: 1, cls }));
+  const legendaries = Array.from({ length: count * 2 }, () => makeItem({ rarity: 'legendary', ilvl: 1, cls }));
+  G.profile.stash = [...commons, ...legendaries];
   saveProfile(G.profile);
   await standAt(lab, o.stand[0], o.stand[1], Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]), 'third');
   await lab.step(1, () => ({ keys: ['e'] }));
@@ -185,31 +198,35 @@ async function legendaryPays(lab: Lab, f: Findings, canary: boolean): Promise<vo
     return;
   }
   const auto = pickedIds();
-  f.lines.push(`a legendary beside ${LEGENDARY_BESIDE} commons, the ${id} asking ${DECOR[id].price}: the card picks `
-    + `${auto.length} pieces, the legendary ${auto.includes(legendary.id) ? 'among them' : 'not'}`);
-  if (auto.includes(legendary.id)) f.problems.push('the card picked the legendary where commons paid');
-  for (const picked of auto) await lab.clickOn(tileIn(picked)!);
-  await lab.clickOn(tileIn(legendary.id)!);
+  const autoLegendaries = auto.filter((pick) => legendaries.some((it) => it.id === pick)).length;
+  f.lines.push(`${count * 2} legendaries and ${COMMONS_BESIDE} commons, the ${id} asking ${DECOR[id].price} (${count} legendaries): the `
+    + `card picks ${auto.length} pieces, ${autoLegendaries} of them legendaries`);
+  if (autoLegendaries !== count || auto.length !== count) {
+    f.problems.push(`the card picked ${autoLegendaries} legendaries of ${auto.length} for a price of ${count} legendaries`);
+  }
+  const enough = card().querySelector('.db-need')?.textContent ?? '';
+  if (!/Enough/.test(enough)) f.problems.push(`${count} legendaries for a price of ${count} legendaries: the card says "${enough}"`);
+  for (const it of legendaries) if (!auto.includes(it.id)) await lab.clickOn(tileIn(it.id)!);
   await lab.step(2);
   const note = card().querySelector('.db-need')?.textContent ?? '';
-  f.lines.push(`the legendary picked by hand alone: "${note}"`);
-  if (pickedIds().join() !== legendary.id) f.problems.push(`picked by hand: ${pickedIds().length} pieces, not the legendary alone`);
+  f.lines.push(`all ${count * 2} legendaries picked by hand: "${note}"`);
   if (!/no change/.test(note)) f.problems.push(`given far over his price, the card says "${note}"`);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
-  f.moments.push(await lab.screen('decor-card-legendary', ['a legendary picked by hand: no change given'],
+  f.moments.push(await lab.screen('decor-card-legendary', ['legendaries picked by hand: no change given'],
     '#decor-buy .db-box'));
   await lab.clickOn(card().querySelector<HTMLElement>('.db-buy')!);
   await lab.step(SETTLE);
-  if (canary) G.profile.stash.push(legendary);
+  if (canary) G.profile.stash.push(...legendaries);
   const saved = loadProfile(G.profile.classId);
+  const taken = legendaries.filter((it) => !G.profile.stash.some((left) => left.id === it.id)
+    && !saved.stash.some((left) => left.id === it.id)).length;
   const kept = commons.filter((it) => G.profile.stash.some((left) => left.id === it.id)).length;
-  const taken = !G.profile.stash.some((it) => it.id === legendary.id) && !saved.stash.some((it) => it.id === legendary.id);
-  f.lines.push(`bought with the legendary: it ${taken ? 'taken' : 'still in the stash'}, ${kept} of `
-    + `${LEGENDARY_BESIDE} commons kept, the ${id} ${decorOf(saved).includes(id) ? 'his and saved' : 'not his'}`);
-  if (!taken) f.problems.push('the legendary paid for a curio wasn\'t taken');
-  if (kept !== LEGENDARY_BESIDE) f.problems.push(`${LEGENDARY_BESIDE - kept} commons were taken with the legendary`);
-  if (!decorOf(saved).includes(id)) f.problems.push(`the ${id} bought with the legendary isn't his`);
+  f.lines.push(`bought with legendaries: ${taken} of ${count * 2} taken, ${kept} of ${COMMONS_BESIDE} commons kept, the ${id} `
+    + `${decorOf(saved).includes(id) ? 'his and saved' : 'not his'}`);
+  if (taken !== count * 2) f.problems.push(`the legendaries paid for a curio weren't all taken (${taken} of ${count * 2})`);
+  if (kept !== COMMONS_BESIDE) f.problems.push(`${COMMONS_BESIDE - kept} commons were taken with the legendaries`);
+  if (!decorOf(saved).includes(id)) f.problems.push(`the ${id} bought with legendaries isn't his`);
   await lab.clickOn(card().querySelector<HTMLElement>('.db-close')!);
   await lab.step(SETTLE);
 }
@@ -235,9 +252,12 @@ async function restocked(lab: Lab, f: Findings, canary: boolean): Promise<void> 
   if (next && slotDecor(G.profile).has(next)) f.problems.push(`the spot was stocked with the ${next} the slot owns`);
 }
 
-/** what the stash is given: commons and magics of level 1, and a legendary he doesn't take */
-const COMMONS = 8;
-const MAGICS = 2;
+/** what the stash is given: gear of level 1 of every rung up to legendary */
+const COMMONS = 20;
+const MAGICS = 8;
+const RARES = 6;
+const EPICS = 6;
+const LEGENDARIES = 4;
 /** how far a piece's foot may stand off its spot's top (m), and how far the canary lifts one (m) */
 const ON_STAND = 0.002;
 const LIFTED = 0.05;
@@ -258,7 +278,8 @@ function footOf(piece: Node, on: number): { off: number; box: Box3 } {
 
 /** The shop's furniture holding spots, each with the spots (by number) on it. */
 const SHOP_FURNITURE: Record<string, readonly number[]> = {
-  'west stand': [0, 1, 2], 'east stand': [3, 4, 5], mantel: [6, 7, 8], strongbox: [9, 10], crate: [11],
+  'west stand': [0, 1, 2], 'east stand': [3, 4, 5], strongbox: [6, 7], 'north-east plinth': [8],
+  'north-west plinth': [9], mantel: [10, 11],
 };
 
 /** Each piece of the shop's furniture that holds spots, walking up to it from where the hero buys and from over it,
@@ -282,11 +303,13 @@ function canaryRead(f: Findings): string[] {
   const caught = {
     'the piece bought put back on its spot': f.problems.some((p) => p.includes('just bought: the spot sold shows')),
     'a spot stocked before its time': f.problems.some((p) => p.includes('before its time: the spot sold shows')),
-    'the legendary handed back': f.problems.some((p) => p.includes('wasn\'t taken')),
+    'the legendaries handed back': f.problems.some((p) => p.includes('weren\'t all taken')),
     'a shop piece off its spot': f.problems.some((p) => p.includes('mm off its spot')),
+    'a price tag missing': f.problems.some((p) => p.includes('price tag is missing')),
     ...recordsCanaries(f),
     ...lecternCanaries(f),
     ...poolCanaries(f),
+    ...furnitureCanaries(f),
   };
   const all = Object.values(caught).every(Boolean);
   const parts = Object.entries(caught).map(([what, found]) => `${what}: ${found ? 'found' : 'unseen'}`);
@@ -297,6 +320,10 @@ function canaryRead(f: Findings): string[] {
 export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   const f: Findings = { lines: [], problems: [], moments: [] };
   await toVillage(lab);
+  if (options.pieces) {
+    await piecesSheet(lab, f);
+    return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
+  }
   lab.drawing = true;
   const p = G.profile = loadProfile(G.profile.classId);
   p.decor = [];

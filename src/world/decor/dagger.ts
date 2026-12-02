@@ -1,87 +1,70 @@
-// The Ornate Dagger (data/decor.ts): a dagger shown as a cutler shows one, its flat to the room on a velvet board
-// leaning back on a walnut base, its blade's lower edge resting on two brass pegs out of the board: a broad polished
-// blade with a raised midrib to its point, a gilt guard swept into curls, a grip bound in leather and gold wire, a gold
-// pommel set with a garnet. (Laid flat across two forked rests, its 4 mm blade read from above as a stick across a box.)
-import { Node, Outline, Vec3 } from '../../engine/api/index.ts';
+// The Ornate Dagger (data/decor.ts): a gilt-hilted dagger and its scabbard on a green velvet board in a walnut stand: a
+// double-edged blade with a raised fuller and bevelled edges, a curved gold crossguard ending in balls, a wire-wrapped grip,
+// a garnet pommel in a gold setting; beside it the scabbard of black leather with a gold locket, a gold chape and a ring.
+// The board slants back on its two forked feet.
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, setStone, slab } from '../decorKit';
+import { fineMats, part, ring, setStone, slab } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the base (m), and the board on it: its size, how far back of the base's middle its foot stands, its lean (rad) */
-const BASE = { w: 0.27, h: 0.02, d: 0.08 };
-const BOARD = { w: 0.25, h: 0.115, thick: 0.01, back: 0.016, lean: 0.44 };
-/** the velvet on the board's face, and the dagger's middle line in the board's frame (up its face, out from it) */
-const VELVET = 0.003;
-const AXIS = { up: 0.046, out: VELVET + 0.0085 };
-/** the blade: where it starts and ends along the dagger (x), its half width at the guard and near the point, its
- *  thickness; the grip's radius */
-const BLADE = { from: -0.03, to: 0.135, half: 0.016, halfNear: 0.012, near: 0.1, thick: 0.005 };
-const GRIP = 0.0085;
-/** how far the blade's bevelled edge stands past its outline (m) */
-const BEVEL = 0.002;
-/** where the pegs stand along the board (x): each under the blade's lower edge */
-const PEGS = [0.005, 0.085];
-
-/** The blade's half width at `x` along it (its edges straight to near the point, then in to it). */
-function halfAt(x: number): number {
-  const t = (x - BLADE.from) / (BLADE.near - BLADE.from);
-  return BLADE.half + (BLADE.halfNear - BLADE.half) * Math.min(1, Math.max(0, t));
-}
+/** the board's length, breadth, its tilt (rad) and the stand's height at its back */
+const BOARD = { long: 0.28, wide: 0.17, tilt: 0.42 };
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  slab(g, BASE.w, BASE.h, BASE.d, [0, 0, 0], F.walnut);
-  slab(g, BASE.w + 0.006, 0.004, BASE.d + 0.006, [0, 0, 0], F.brass);
-  // (the board's frame: its foot on the base, x along it, y up its face, z out of it toward the room)
+  // (the stand: a base slab, two forked feet, the board on them tilted toward the viewer, a brass lip along its foot)
+  slab(g, 0.29, 0.012, 0.19, [0, 0, 0], F.walnut);
+  for (const s of [-1, 1]) {
+    slab(g, 0.016, 0.07, 0.016, [s * 0.12, 0.012, -0.06], F.walnut);
+    slab(g, 0.016, 0.026, 0.016, [s * 0.12, 0.012, 0.06], F.walnut);
+  }
   const board = new Node();
-  board.position.set(0, BASE.h, -BOARD.back);
-  board.rotation.x = -BOARD.lean;
+  board.position.set(0, 0.062, 0);
+  board.rotation.z = 0;
+  board.rotation.x = BOARD.tilt;
   g.add(board);
-  part(board, shapes.box(BOARD.w, BOARD.h, BOARD.thick), F.walnut, [0, BOARD.h / 2, -BOARD.thick / 2]);
-  part(board, shapes.box(BOARD.w - 0.012, BOARD.h - 0.012, VELVET), F.velvetGreen,
-    [0, BOARD.h / 2, VELVET / 2]);
-  // (the pegs, each up to the blade's lower edge there)
-  for (const x of PEGS) {
-    const top = AXIS.up - halfAt(x) - BEVEL;
-    part(board, shapes.cylinder(0.003, 0.003, 0.016, 8).rotateX(Math.PI / 2), F.brass,
-      [x, top - 0.003, VELVET + 0.008]);
+  part(board, shapes.box(BOARD.long, 0.012, BOARD.wide), F.walnut, [0, 0, 0]);
+  part(board, shapes.box(BOARD.long - 0.016, 0.005, BOARD.wide - 0.016), F.velvetGreen, [0, 0.008, 0]);
+  part(board, shapes.box(BOARD.long, 0.01, 0.006), F.brass, [0, 0.004, BOARD.wide / 2]);
+  // (the dagger on the board, hilt to the left, point to the right, its face up; laid in the board's frame)
+  const knife = new Node();
+  knife.position.set(0, 0.012, -0.04);
+  board.add(knife);
+  const blade = 0.17;
+  const bladeX = 0.02;
+  part(knife, shapes.box(blade, 0.003, 0.03), F.steel, [bladeX + blade / 2, 0.0035, 0]);
+  part(knife, shapes.cone(0.015, 0.03, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.1), F.steel, [bladeX + blade + 0.015, 0.0035, 0]);
+  part(knife, shapes.box(blade - 0.01, 0.0042, 0.008), F.steel, [bladeX + blade / 2 - 0.005, 0.0055, 0]);
+  part(knife, shapes.box(blade - 0.02, 0.002, 0.003), F.ebony, [bladeX + blade / 2 - 0.01, 0.0072, 0]);
+  for (const s of [-1, 1]) part(knife, shapes.box(blade - 0.02, 0.0014, 0.004), F.silver, [bladeX + blade / 2, 0.0054, s * 0.0135]);
+  // (the guard: a curved bar with a ball at each end, a gilt langet down the blade)
+  part(knife, shapes.box(0.012, 0.0095, 0.084), F.gold, [bladeX - 0.006, 0.006, 0]);
+  for (const s of [-1, 1]) part(knife, shapes.box(0.012, 0.0095, 0.03), F.gold, [bladeX - 0.01, 0.006, s * 0.034], [0, s * 0.35, 0]);
+  for (const s of [-1, 1]) part(knife, shapes.sphere(0.0085, 10, 8), F.gold, [bladeX - 0.008, 0.006, s * 0.042]);
+  part(knife, shapes.box(0.03, 0.004, 0.012), F.gold, [bladeX + 0.014, 0.0045, 0]);
+  // (the grip: a rod wrapped in gold wire, with a swell, ring-bound; the pommel with the garnet)
+  part(knife, shapes.cylinder(0.0085, 0.0085, 0.07, 12).rotateZ(Math.PI / 2), F.leather, [-0.022, 0.0065, 0]);
+  for (let k = 0; k < 12; k++) {
+    part(knife, shapes.torus(0.0088, 0.0012, 5, 12).rotateY(Math.PI / 2), F.gold, [-0.052 + k * 0.0055, 0.0065, 0]);
   }
-  // (the dagger along x, its flat to the room, its grip toward -x)
-  const dagger = new Node();
-  dagger.position.set(0, AXIS.up, AXIS.out);
-  board.add(dagger);
-  const shape = new Outline();
-  shape.moveTo(BLADE.from, -BLADE.half);
-  shape.lineTo(BLADE.near, -BLADE.halfNear);
-  shape.lineTo(BLADE.to, 0);
-  shape.lineTo(BLADE.near, BLADE.halfNear);
-  shape.lineTo(BLADE.from, BLADE.half);
-  shape.lineTo(BLADE.from, -BLADE.half);
-  const blade = shapes.extrude(shape, { depth: BLADE.thick, bevelEnabled: true, bevelSize: BEVEL,
-    bevelThickness: 0.0015, bevelSegments: 1 }).translate(0, 0, -BLADE.thick / 2);
-  part(dagger, blade, F.steel);
-  // (the midrib: a ridge down the blade's face to near its point)
-  const rib = shapes.cylinder(0.0022, 0.0012, BLADE.near - BLADE.from, 6).rotateZ(Math.PI / 2);
-  part(dagger, rib, F.steel, [(BLADE.near + BLADE.from) / 2, 0, BLADE.thick / 2 + 0.0008]);
-  // (the guard across the blade's foot, its quillons swept toward the point and curled)
-  part(dagger, shapes.box(0.009, 0.058, 0.012), F.gold, [BLADE.from - 0.004, 0, 0]);
-  for (const side of [-1, 1]) {
-    part(dagger, shapes.torus(0.007, 0.0026, 6, 14, Math.PI * 1.4), F.gold, [BLADE.from + 0.002, side * 0.032, 0],
-      [0, 0, side > 0 ? -0.6 : Math.PI + 0.6]);
-  }
-  setStone(dagger, 0.0045, new Vec3(BLADE.from - 0.004, 0, 0.006), new Vec3(0, 0, 1), F.ruby, F.gold);
-  // (the grip bound in leather, gold wire round it, a collar at each end; the pommel)
-  const gripFrom = BLADE.from - 0.008, gripTo = gripFrom - 0.068;
-  part(dagger, shapes.cylinder(GRIP, GRIP * 0.92, gripFrom - gripTo, 12).rotateZ(Math.PI / 2), F.leather,
-    [(gripFrom + gripTo) / 2, 0, 0]);
-  for (let k = 0; k < 7; k++) {
-    part(dagger, shapes.torus(GRIP + 0.0004, 0.0009, 4, 14).rotateY(Math.PI / 2), F.gold,
-      [gripTo + 0.006 + k * 0.009, 0, 0]);
-  }
-  for (const x of [gripFrom, gripTo]) {
-    part(dagger, shapes.cylinder(GRIP + 0.0015, GRIP + 0.0015, 0.005, 12).rotateZ(Math.PI / 2), F.gold, [x, 0, 0]);
-  }
-  part(dagger, shapes.sphere(0.0115, 16, 12), F.gold, [gripTo - 0.01, 0, 0]);
-  setStone(dagger, 0.0055, new Vec3(gripTo - 0.01, 0, 0.0105), new Vec3(0, 0, 1), F.garnet, F.gold);
+  part(knife, shapes.sphere(0.0125, 12, 8), F.gold, [-0.022, 0.0065, 0]);
+  part(knife, shapes.sphere(0.014, 12, 8).scale(1.2, 1, 1), F.gold, [-0.064, 0.0065, 0]);
+  setStone(knife, 0.0085, new Vec3(-0.0775, 0.0065, 0), new Vec3(-1, 0, 0), F.garnet, F.gold);
+  // (the scabbard beside it: black leather with a gold locket, a belt ring and a chape, its mouth toward the hilt)
+  const sheath = new Node();
+  sheath.position.set(0, 0.012, 0.04);
+  board.add(sheath);
+  part(sheath, shapes.box(0.2, 0.011, 0.028), F.ebony, [0.1 + 0.0, 0.0085, 0]);
+  part(sheath, shapes.cone(0.014, 0.05, 4).rotateZ(-Math.PI / 2).scale(1, 0.4, 1), F.ebony, [0.225, 0.0085, 0]);
+  part(sheath, shapes.box(0.036, 0.0128, 0.0305), F.gold, [0.032, 0.0088, 0]);
+  part(sheath, shapes.box(0.03, 0.0128, 0.0305), F.gold, [0.215, 0.0088, 0]);
+  part(sheath, shapes.cone(0.013, 0.036, 4).rotateZ(-Math.PI / 2).scale(1, 0.4, 1), F.gold, [0.246, 0.0088, 0]);
+  ring(sheath, 0.01, 0.0014, F.gold, [0.0, 0.0125, 0.0], [0, 0]);
+  part(sheath, shapes.torus(0.008, 0.0016, 5, 12).rotateX(Math.PI / 2), F.gold, [0.12, 0.014, 0.0]);
+  part(sheath, shapes.box(0.02, 0.0125, 0.0305), F.gold, [0.12, 0.0088, 0]);
+  knife.position.x = -0.05;
+  sheath.position.x = -0.105;
+  knife.scale.setScalar(0.78);
+  sheath.scale.setScalar(0.78);
 }

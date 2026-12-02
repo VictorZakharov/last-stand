@@ -28,6 +28,8 @@ const CAP = { least: 12, most: 16 };
  *  counter's customers' edge (m) */
 const HERO_R = 0.25;
 const COUNTER_CLEAR = 0.6;
+/** half the counter's length (m) */
+const COUNTER_HALF = 2.1;
 /** how many stockings of the shop are made and how many different pieces one spot must show among them, the tolerance
  *  on a piece's size against its room (m) */
 const STOCKINGS = 30;
@@ -106,7 +108,9 @@ export function shopStandsRead(f: Findings, canary: boolean): void {
     const hit = room.obstacles.find((o) => Math.hypot(o.x - x, o.z - z) < o.r + HERO_R);
     if (hit) blocked.push(i);
     if (hit && !canary) f.lines.push(`spot ${i}'s buying place (${x.toFixed(2)}, ${z.toFixed(2)}) is in the circle at (${hit.x.toFixed(2)}, ${hit.z.toFixed(2)}) r ${hit.r.toFixed(2)}`);
-    if (z < front + COUNTER_CLEAR || spot.at[2] < front + COUNTER_CLEAR) near.push(i);
+    // (only the counter's own length: Odo walks along it, the corners beyond its ends are not his way)
+    const alongCounter = Math.abs(x) < COUNTER_HALF + COUNTER_CLEAR;
+    if (alongCounter && (z < front + COUNTER_CLEAR || spot.at[2] < front + COUNTER_CLEAR)) near.push(i);
   });
   if (planted) room.obstacles.splice(room.obstacles.indexOf(planted), 1);
   f.lines.push(`the shop's ${SHOP_SPOTS} buying places: ${blocked.length} inside an obstacle, ${near.length} too near `

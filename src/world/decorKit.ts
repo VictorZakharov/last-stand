@@ -23,6 +23,9 @@ export interface Fine {
   ruby: LitMaterial; sapphire: LitMaterial; emerald: LitMaterial;
   amber: LitMaterial; amethyst: LitMaterial; garnet: LitMaterial;
   moonstone: LitMaterial;
+  porcelain: LitMaterial; cobalt: LitMaterial; jade: LitMaterial; ebony: LitMaterial; ivory: LitMaterial;
+  slate: LitMaterial; copper: LitMaterial; turquoise: LitMaterial; mirror: LitMaterial; rosewood: LitMaterial;
+  fur: LitMaterial; parchment: LitMaterial;
 }
 
 /** a cut stone: its colour deep in it, a glint off its facets, a little glow of its own so it reads in a dim room (as
@@ -63,6 +66,18 @@ export function fineMats(): Fine {
     amethyst: stone(0x9a4ae0), garnet: stone(0x8a0a1a, 0.35),
     moonstone: new LitMaterial({ color: 0xdce6f0, roughness: 0.12, metalness: 0.05,
       emissive: 0x30405a, emissiveIntensity: 0.6 }),
+    porcelain: new LitMaterial({ color: 0xeef0f2, roughness: 0.12, metalness: 0.02, envMapIntensity: 1.6 }),
+    cobalt: new LitMaterial({ color: 0x1c3a8a, roughness: 0.14, metalness: 0.05, envMapIntensity: 1.6 }),
+    jade: new LitMaterial({ color: 0x3a8a62, roughness: 0.25, metalness: 0.05, envMapIntensity: 1.4 }),
+    ebony: new LitMaterial({ color: 0x1c1410, roughness: 0.3, metalness: 0.05, envMapIntensity: 1.2 }),
+    ivory: new LitMaterial({ color: 0xe9dfc4, roughness: 0.35 }),
+    slate: matte(0x4a4c52, 0.7),
+    copper: metal(0xb8683c, 0.4, 0.95),
+    mirror: new LitMaterial({ color: 0xf6f8fb, metalness: 1, roughness: 0.03, envMapIntensity: 1.6, emissive: new Color(0x3a4048) }),
+    rosewood: new LitMaterial({ color: 0x4a1a14, roughness: 0.38, envMapIntensity: 1.2 }),
+    fur: matte(0xe8e0d0, 1),
+    parchment: matte(0xe6d6a8, 0.9),
+    turquoise: new LitMaterial({ color: 0x2aa0a8, roughness: 0.3, envMapIntensity: 1.3 }),
   });
 }
 
@@ -106,4 +121,23 @@ export function setStone(g: Node, r: number, at: Vec3, normal: Vec3,
   gem.position.copy(at).addScaledVector(normal.clone().normalize(), r * 0.22);
   gem.quaternion.copy(turn);
   g.add(gem);
+}
+
+/** A rod of radius `r` from point `a` to point `b` in `mat` (a rigging line, a chain's strand, a wire). */
+export function line(g: Node, a: P3, b: P3, r: number, mat: Material, sides = 5): Mesh {
+  const from = new Vec3(...a), to = new Vec3(...b);
+  const along = to.clone().sub(from);
+  const rod = new Mesh(shapes.cylinder(r, r, along.length(), sides), mat);
+  rod.position.copy(from).addScaledVector(along, 0.5);
+  rod.quaternion.copy(new Quat().setFromUnitVectors(new Vec3(0, 1, 0), along.normalize()));
+  rod.castShadow = true;
+  g.add(rod);
+  return rod;
+}
+
+/** A flat ring (a two-number place is x and y, z none) of tube radius `r` and radius `R` round a vertical axis through `at`, tilted by `rot` (rad about x, z). */
+export function ring(g: Node, R: number, r: number, mat: Material, at: P3 | [number, number], rot: [number, number] = [0, 0],
+  sides = 32): Mesh {
+  const place: P3 = at.length === 2 ? [at[0], at[1], 0] : at;
+  return part(g, shapes.torus(R, r, 6, sides).rotateX(Math.PI / 2), mat, place, [rot[0], 0, rot[1]]);
 }

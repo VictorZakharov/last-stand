@@ -1,28 +1,51 @@
-// The Silver Snuff Box (data/decor.ts): a round silver box with a gold band, its lid swung open on its hinge and set
-// with a garnet, standing on a little green velvet pad.
+// The Silver Snuff Box (data/decor.ts): a round silver snuff box with a gold band and a chased lid of concentric rings,
+// the lid swung open on its hinge and set with a garnet, a gilt lining and a pinch of brown snuff inside, a little silver
+// spoon laid by it, on a green velvet pad on a turned walnut tray with a brass rim.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, part, setStone, slab } from '../decorKit';
+import { fineMats, part, ring, setStone, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the pad (m), the box's radius and height, the lid's thickness, how far it swings open (rad) */
-const PAD = { w: 0.13, h: 0.006, d: 0.12 };
-const BOX = { r: 0.045, high: 0.022, lid: 0.012, open: 1.1 };
+/** the box's radius and height, the lid's thickness, how far it swings open (rad) */
+const BOX = { r: 0.058, high: 0.032, lid: 0.014, open: 1.2 };
+const TRAY = 0.014;
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  slab(g, PAD.w, PAD.h, PAD.d, [0, 0, 0], F.velvetGreen);
-  const disc = (r: number, h: number): ReturnType<typeof shapes.cylinder> => shapes.cylinder(r, r, h, 32);
-  part(g, disc(BOX.r, BOX.high), F.silver, [0, PAD.h + BOX.high / 2, 0]);
-  part(g, shapes.torus(BOX.r, 0.0025, 6, 32).rotateX(Math.PI / 2), F.gold, [0, PAD.h + BOX.high * 0.6, 0]);
-  part(g, disc(BOX.r - 0.004, 0.002), F.wax, [0, PAD.h + BOX.high, 0]);
-  // (the lid, hinged along the box's back top edge and swung up and back, a garnet set on its face)
+  part(g, turned([[0, 0], [0.135, 0], [0.139, 0.004], [0.132, 0.01], [0.13, TRAY], [0, TRAY]], 40), F.walnut);
+  ring(g, 0.134, 0.0028, F.brass, [0, TRAY - 0.002]);
+  part(g, shapes.cylinder(0.118, 0.118, 0.003, 40), F.velvetGreen, [0, TRAY + 0.001, 0]);
+  const base = TRAY + 0.003;
+  const box = new Node();
+  box.position.set(0.01, base, 0.004);
+  g.add(box);
+  // (the body: a silver drum, its foot moulded, a gold band at its waist, a gilt lining and the snuff)
+  part(box, turned([[0, 0], [BOX.r, 0], [BOX.r + 0.003, 0.004], [BOX.r, 0.008], [BOX.r, BOX.high], [BOX.r - 0.004, BOX.high], [0, BOX.high - 0.003]], 36), F.silver);
+  ring(box, BOX.r + 0.0008, 0.0026, F.gold, [0, BOX.high * 0.55]);
+  ring(box, BOX.r, 0.002, F.silver, [0, BOX.high]);
+  part(box, shapes.cylinder(BOX.r - 0.006, BOX.r - 0.006, 0.002, 32), F.gold, [0, BOX.high - 0.002, 0]);
+  part(box, shapes.sphere(BOX.r - 0.012, 20, 6, 0, Math.PI * 2, 0, 0.7).scale(1, 0.2, 1), F.ebony, [0, BOX.high - 0.006, 0]);
+  // (the lid: hinged along the back edge, swung up; its face chased with rings, a garnet at its middle, a gold rim)
   const hinge = new Node();
-  hinge.position.set(0, PAD.h + BOX.high, -BOX.r);
+  hinge.position.set(0, BOX.high, -BOX.r);
   hinge.rotation.x = -BOX.open;
-  g.add(hinge);
-  part(hinge, disc(BOX.r, BOX.lid), F.silver, [0, BOX.lid / 2 - 0.002, BOX.r]);
-  setStone(hinge, 0.0075, new Vec3(0, BOX.lid + 0.001, BOX.r), new Vec3(0, 1, 0), F.garnet, F.gold);
-  part(hinge, shapes.torus(BOX.r - 0.006, 0.002, 6, 32).rotateX(Math.PI / 2), F.gold, [0, BOX.lid - 0.003, BOX.r]);
+  box.add(hinge);
+  part(hinge, shapes.cylinder(BOX.r, BOX.r, BOX.lid, 36), F.silver, [0, BOX.lid / 2, BOX.r]);
+  for (const r of [0.048, 0.038, 0.028]) ring(hinge, r, 0.0013, F.gold, [0, -0.0004, BOX.r]);
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8;
+    part(hinge, shapes.sphere(0.0028, 6, 4), F.gold, [Math.sin(a) * 0.0535, -0.0002, BOX.r + Math.cos(a) * 0.0535]);
+  }
+  setStone(hinge, 0.0105, new Vec3(0, -0.001, BOX.r), new Vec3(0, -1, 0), F.garnet, F.gold);
+  ring(hinge, BOX.r - 0.001, 0.002, F.gold, [0, BOX.lid - 0.002, BOX.r]);
+  part(hinge, shapes.cylinder(0.0048, 0.0048, 0.034, 8).rotateZ(Math.PI / 2), F.gold, [0, 0.002, 0.0]);
+  // (the spoon laid on the velvet: a long silver handle ending in a little bowl)
+  const spoon = new Node();
+  spoon.position.set(-0.07, base + 0.0015, 0.074);
+  spoon.rotation.y = -0.5;
+  g.add(spoon);
+  part(spoon, shapes.box(0.07, 0.0022, 0.006), F.silver, [0.035, 0.0012, 0]);
+  part(spoon, shapes.sphere(1, 10, 6).scale(0.012, 0.0045, 0.009), F.silver, [0.075, 0.0025, 0]);
+  part(spoon, shapes.sphere(0.0045, 6, 4), F.silver, [-0.0005, 0.003, 0]);
 }

@@ -13,6 +13,7 @@ import { buildRoomParchment } from '../parchments';
 import { placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
 import { dressRecordsDecor } from '../recordsDecor';
 import { dressDesk } from '../recordsDesk';
+import { dressRecordsFurniture } from '../recordsFurniture';
 import { COVER, openBook } from '../openBook';
 import type { EnemyId } from '../../data/enemies';
 import type { Updater } from '../props';
@@ -395,13 +396,8 @@ export function build(group: Node): Room {
   // under the ridge beam, hung from it, its candles' tops clear of it: at the ceiling's height, the beam ran through its
   // wheel and candles, from play "light fixture, it goes through a beam")
   chandelier(g, M, 1.6, high - CHANDELIER_DROP, 0.1, high - RIDGE_UNDER);
-  // (stacks of ledgers on the floor by the bookcases)
-  for (const [x, z, n] of [[-hx + 0.55, 0.6, 5], [-hx + 0.6, -2.9, 3]] as const) {
-    for (let k = 0; k < n; k++) {
-      const book = box(g, 0.3, 0.06, 0.22, x + (rng() - 0.5) * 0.05, k * 0.06, z + (rng() - 0.5) * 0.05, M.leather);
-      book.rotation.y = (rng() - 0.5) * 0.6;
-    }
-  }
+  // (the round table, the open shelf and two stacks of ledgers, each a spot for Odo's curios: recordsFurniture.ts)
+  dressRecordsFurniture(g, west, M, obstacles);
   const shown = (s: RecordsShown): void => {
     bests.write((cx, w, h) => writeBoard(cx, w, h, s.bests, 3));
     feats.write((cx, w, h) => writeBoard(cx, w, h, s.feats, 5));
