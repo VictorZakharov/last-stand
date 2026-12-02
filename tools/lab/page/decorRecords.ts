@@ -194,6 +194,9 @@ const FURNITURE: Record<string, { at: [number, number, number]; back: [number, n
   'stack by the trophies': { at: [3.2, 0.45, -3.0], back: [-0.3, 0.6, 1], distance: 1.3 },
 };
 
+/** the furniture added for the curios (the round table, the open shelf, the stacks), pictured dressed and bare */
+const NEW_FURNITURE = ['round table', 'open shelf', 'stack by the bests', 'stack by the trophies'] as const;
+
 /** where the hero stands to look at the mantel and at the bookcase by the door over the shoulder (the room's frame),
  *  and what he looks at */
 const WALKED_UP: Record<string, { stand: [number, number]; at: [number, number] }> = {
@@ -210,8 +213,9 @@ async function walkedUp(lab: Lab, f: Findings, state: string): Promise<void> {
 }
 
 /** Each piece of furniture pictured walking up to it and from over it. */
-function furniturePictured(lab: Lab, f: Findings, state: string): void {
+function furniturePictured(lab: Lab, f: Findings, state: string, only?: readonly string[]): void {
   for (const [name, { at, back, distance }] of Object.entries(FURNITURE)) {
+    if (only && !only.includes(name)) continue;
     const middle = new Vec3(...at);
     const level = new Vec3(...back);
     const over = new Vec3(back[0] * 0.45, 1.6, back[2] * 0.45);
@@ -370,11 +374,11 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
 /** The new furniture read (the shelf's books, the walk round the table), dressed with pieces and pictured, then bare. */
 async function furnitureOut(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   await furnitureDressed(lab, f, canary);
-  furniturePictured(lab, f, 'dressed');
+  furniturePictured(lab, f, 'dressed', NEW_FURNITURE);
   showRecordsDecor(new Map());
   // (the room's shadows drawn again without the pieces: two frames left their shadows on the table)
   await lab.step(SETTLE * 3);
-  furniturePictured(lab, f, 'bare');
+  furniturePictured(lab, f, 'bare', NEW_FURNITURE);
 }
 
 /** The house of records with the piece bought and then with every piece owned, read, pictured and arranged. */

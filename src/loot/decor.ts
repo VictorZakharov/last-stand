@@ -59,7 +59,9 @@ export function arrangementOf(current: Profile): Arrangement {
   if (newest) return heldTo(newest.spots, owned);
   const spots: Record<string, string> = {};
   for (const id of DECOR_IDS) {
-    if (!owned.has(id)) continue;
+    // (the cap counted here, in the data's order: held to it by the spots' order instead, the first spots in the menu
+    // filled and the table, the shelf and the stacks, last in it, stood bare with every piece owned)
+    if (!owned.has(id) || Object.keys(spots).length >= DISPLAY_MOST) continue;
     const spot = !spots[DECOR[id].spot] ? DECOR[id].spot : SPOT_IDS.find((free) => !spots[free]);
     if (spot) spots[spot] = id;
   }

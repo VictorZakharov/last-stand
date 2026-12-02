@@ -22,7 +22,7 @@ export type DecorId = (typeof DECOR_IDS)[number];
 /**
  * A piece: its name, a line on it (the buy card's), what Odo asks for it (in the cheapest common's, as his trade's
  * prices are: `worth` in loot/merchant.ts; set in legendaries, `legendaries`, below), the display spot it takes as it's
- * bought, while that's free, and whether it's a grand piece: built the same size as the rest but shown half as big
+ * bought, while that's free (spread over every piece of furniture, so a slot owning them all shows some on each), and whether it's a grand piece: built the same size as the rest but shown half as big
  * again on the shop's plinths and the records' table, where only grand pieces are sold.
  */
 export interface DecorDef { name: string; line: string; legendaries: number; price: number; spot: SpotId; grand?: true }
@@ -43,29 +43,29 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
   brooch: { name: 'Moonstone Brooch', line: 'A silver brooch round a pale moonstone, on a velvet pad.', legendaries: 3,
     spot: 'desk' },
   bust: { name: 'Marble Bust', line: 'A marble bust of a bearded elder, carved on a plinth of dark stone.', legendaries: 8,
-    spot: 'table-centre', grand: true },
+    spot: 'table-1', grand: true },
   candlesticks: { name: 'Brass Candlesticks', line: 'A pair of turned brass candlesticks, their tapers new.', legendaries: 4,
     spot: 'mantel-1' },
   chessSet: { name: 'Carved Chess Set', line: 'A board of dark and pale squares, the pieces carved in ivory and ebony.',
     legendaries: 8, spot: 'bookcase-trophies-1' },
   compass: { name: 'Brass Compass', line: 'A mariner\'s compass in its open brass case, its needle quivering.', legendaries: 5,
-    spot: 'bookcase-door-3' },
+    spot: 'shelf-3' },
   crown: { name: 'Gem-set Crown', line: 'A small gold crown set with rubies and sapphires, on its velvet cushion.',
     legendaries: 10, spot: 'bookcase-trophies-2' },
   crystals: { name: 'Amethyst Cluster', line: 'A cluster of amethyst crystals grown from a stone base.', legendaries: 6,
     spot: 'mantel-6' },
   dagger: { name: 'Ornate Dagger', line: 'A gilt-hilted dagger with a garnet pommel, cradled on its stand.', legendaries: 6,
-    spot: 'bookcase-trophies-3' },
+    spot: 'table-3' },
   gemDish: { name: 'Dish of Loose Gems', line: 'A pewter dish of cut stones, waiting for their settings.', legendaries: 6,
     spot: 'mantel-3' },
   globe: { name: 'Brass Globe', line: 'A great globe of the world on a brass meridian, its seas blue and its lands painted.',
-    legendaries: 10, spot: 'table-centre', grand: true },
+    legendaries: 10, spot: 'table-4', grand: true },
   goblet: { name: 'Jewelled Goblet', line: 'A gold goblet set round its bowl with rubies and sapphires.', legendaries: 8,
     spot: 'bookcase-door-4' },
   handMirror: { name: 'Silver Hand Mirror', line: 'A silver hand mirror, its glass bright, propped on a little easel.',
-    legendaries: 6, spot: 'bookcase-door-1' },
+    legendaries: 6, spot: 'shelf-5' },
   hourglass: { name: 'Brass Hourglass', line: 'An hourglass in a brass frame, its sand run through.', legendaries: 4,
-    spot: 'mantel-4' },
+    spot: 'stack-1' },
   inkwellSet: { name: 'Inkwell Set', line: 'A pewter inkwell with a quill and a sand pot on a little tray.', legendaries: 4,
     spot: 'shelf-1' },
   musicBox: { name: 'Music Box', line: 'A walnut box, open on its brass comb and pinned drum.', legendaries: 9,
@@ -73,22 +73,22 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
   owl: { name: 'Bronze Owl', line: 'A little bronze owl with amber eyes, on a stone plinth.', legendaries: 6,
     spot: 'mantel-2' },
   pearls: { name: 'Pearl Necklace', line: 'A strand of pearls with a sapphire drop, on its velvet bust.', legendaries: 9,
-    spot: 'table-1' },
-  pocketWatch: { name: 'Gold Pocket Watch', line: 'A gold pocket watch with its chain, open on a little stand.', legendaries: 8,
     spot: 'table-2' },
-  ring: { name: 'Garnet Ring', line: 'A gold ring set with a garnet, in its open case.', legendaries: 4, spot: 'shelf-3' },
+  pocketWatch: { name: 'Gold Pocket Watch', line: 'A gold pocket watch with its chain, open on a little stand.', legendaries: 8,
+    spot: 'table-5' },
+  ring: { name: 'Garnet Ring', line: 'A gold ring set with a garnet, in its open case.', legendaries: 4, spot: 'shelf-4' },
   sapphireRing: { name: 'Sapphire Ring', line: 'A silver ring set with a sapphire, on its velvet cushion.', legendaries: 5,
-    spot: 'shelf-4' },
+    spot: 'mantel-4' },
   ship: { name: 'Miniature Ship', line: 'A ship under full sail, carved of boxwood, in its cradle.', legendaries: 12,
-    spot: 'table-centre', grand: true },
+    spot: 'mantel-5', grand: true },
   signetRing: { name: 'Signet Ring', line: 'A heavy gold signet ring, its seal cut flat, on a brass ring stand.',
-    legendaries: 3, spot: 'stack-1' },
+    legendaries: 3, spot: 'stack-2' },
   snuffBox: { name: 'Silver Snuff Box', line: 'A round silver snuff box, its lid ajar on the hinge.', legendaries: 4,
-    spot: 'stack-2' },
+    spot: 'bookcase-door-1' },
   spyglass: { name: 'Brass Spyglass', line: 'A brass spyglass with a leather grip, lying in its two forked rests.',
-    legendaries: 6, spot: 'table-3' },
+    legendaries: 6, spot: 'bookcase-door-3' },
   urn: { name: 'Glazed Urn', line: 'A great urn of white porcelain painted in blue, its handles gilt and its lid knobbed.',
-    legendaries: 6, spot: 'table-centre', grand: true },
+    legendaries: 6, spot: 'bookcase-trophies-3', grand: true },
 };
 
 /** Every piece, each with what he asks (its legendaries at an epic's worth each). */
@@ -135,7 +135,7 @@ export interface ShopSpotDef {
 const BUY_BEFORE = 0.95;
 /** the strongbox by the door: where its middle stands, how it's turned, the height of its iron lid, how far apart its two
  *  spots are on it and how far before them the hero stands */
-const SHOP_STRONGBOX = { x: 1.7, z: 2.0, turn: -0.2, lid: 0.51, apart: 0.21, before: 0.95 };
+const SHOP_STRONGBOX = { x: 1.7, z: 2.0, turn: -0.2, lid: 0.506, apart: 0.21, before: 0.95 };
 /** the two grand plinths on the shop's floor, each a stone block with a cap (their top's height, their breadth): the
  *  two back corners beyond Odo's counter's ends, each turned to the room's middle, the hero's place to buy a step in front
  *  (the west one deep in its corner: a step out, it stood in the way along the back wall, `lab houses`) */
