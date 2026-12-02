@@ -17,6 +17,15 @@ export default {
       kind: 'switch',
       help: 'his reading pose alone, pictured close at the first table (for --tune readPose.<field>=...)',
     },
+    film: {
+      kind: 'switch',
+      help: "instead, a study of a table's book filmed close every 0.25 s, over his shoulder and from his side "
+        + '(`--class` each hero)',
+    },
+    hollis: {
+      kind: 'switch',
+      help: 'with --film, Brother Hollis taking a book down and reading it, filmed as the heroes are',
+    },
     canary: {
       kind: 'switch',
       help: 'plant every fault (the bonus on every foe, every wave counted, no cap, one book for all, the prompt '
@@ -25,7 +34,10 @@ export default {
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('insights', { canary: Boolean(options.canary), pose: Boolean(options.pose) });
+    return side.command('insights', {
+      canary: Boolean(options.canary), pose: Boolean(options.pose),
+      film: Boolean(options.film), hollis: Boolean(options.hollis),
+    });
   },
   // (its moments written: the shelf, the lit book, reading, the prompt, the menu, the guide)
   finish(results, options, session) {

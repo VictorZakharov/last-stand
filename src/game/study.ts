@@ -11,10 +11,12 @@ import { Color, Quat, Texture, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { on, emit } from '../events';
 import { input, wasPressed } from '../core/input';
+import { cameraYaw, turnBy, viewMode } from '../core/renderer';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { particles, col } from '../fx/particles';
 import { heroReading } from '../entities/heroReading';
 import { readingPose, type Reading } from '../entities/models/readPose';
+import { OPEN_SIZE } from '../entities/models/bookHold';
 import { study, STUDY_HEROES } from '../world/studyBooks';
 import { shelfClaims } from '../world/shelfSlots';
 import { BOOK_BEATS, beatsOf, bookAt, heroSlots, holdBook, letBook, pickSource, showLit, standOf, standWorld, type BookBeat, type Source } from './studyBooks';
@@ -29,8 +31,17 @@ import type { EnemyId } from '../data/enemies';
 import type { Player } from '../entities/player';
 import type { Gear } from '../types';
 
-/** how near his reading place he takes the book up (m), and how fast he turns to face it (1/s) */
-const ARRIVE = { near: 0.6, ease: 9 };
+/** how near his reading place he takes the book up (m), or nearer than `stuck` once his walk has brought him to a
+ *  stand (m, and m/s: something in his way), and how fast he turns to face it (1/s). Taken up within 0.6 m, he stopped
+ *  where his steps did, up to 1.4 m from a table's book, and his arm stretched flat to it while the book rose to his
+ *  hands by itself (from Kenneth's clip) */
+const ARRIVE = { near: 0.12, stuck: 0.6, still: 0.08, ease: 9 };
+/** how fast the close views' camera swings round behind him as he takes the book (1/s): turned to it, he faced the
+ *  camera, which came in on his face and hands (from Kenneth's clip) */
+const CAMERA_SWING = 3;
+/** the keys and buttons that move the camera, which never ask whether he leaves (V and the mouse's middle and right
+ *  buttons, Alt's cursor): a change of view raised "Leave your studies?" in Kenneth's clip */
+const CAMERA_KEYS = new Set(['v', 'mouse1', 'mouse2', 'altleft', 'altright']);
 /** the lit book's glow: its colour, its strength and how much it breathes (at most once every 2 s: the flash rule),
  *  its light's colour, strength and reach, and the marker over it (m) */
 const LIT = { colour: 0xffc060, strength: 0.9, breathe: 0.35, period: 2.2, light: 0xffc870, intensity: 5, reach: 3.2, marker: 0.4 };
@@ -69,7 +80,7 @@ let shownGear: Gear | null = null;
 export const studyNews = { learnt: null as EnemyId | null, left: false, askOff: null as EnemyId | null };
 /** a harness's planted faults (`lab insights --canary`): the leave prompt held up for good once raised, the scroll
  *  shelf's first-visit highlight kept on after it's been used, the hero snapped 5 cm as he takes a book up */
-export const studyPlant = { promptStays: false, shelfStays: false, snap: false };
+export const studyPlant = { promptStays: false, shelfStays: false, snap: false, armed: false, cameraAsks: false };
 
 export const studying = (): Study | null => now;
 /** whether the leave prompt is up */
@@ -80,7 +91,7 @@ export const reading = (): boolean => !!now && now.phase !== 'walk';
 /** Whether a study can begin: the library built, he's in it, and nothing else under way. */
 export const canBeginStudy = (): boolean => !!study.group && study.spots.length > 0 && G.arena.room === 'library' && !now;
 
-const newReading = (): Reading => ({ at: new Vec3(), turn: new Quat(), reach: 0, read: 0, t: 0 });
+const newReading = (): Reading => ({ at: new Vec3(), turn: new Quat(), size: OPEN_SIZE.clone(), hand: 0.19, reach: 0, read: 0, t: 0 });
 
 /** A study of `foe` begun by the local hero: its first book lit. */
 export function beginStudy(foe: EnemyId): boolean {
@@ -91,9 +102,19 @@ export function beginStudy(foe: EnemyId): boolean {
   now = { foe, src, used, read: [], done: 0, books, each: read / books, phase: 'walk', t: 0, reading: newReading() };
   studyNews.learnt = null; studyNews.left = false;
   prompt.until = -1;
+  // (the canary's: his weapon put away only as he comes to the book, as it was)
+  if (!studyPlant.armed) putWeaponAway(p);
   lightBook();
   emit('studyChanged');
   return true;
+}
+
+/** his weapon put away on his model alone (his gear unchanged) as a study begins, and his shield: walked to the lit
+ *  book with it, the mage's staff swung across the camera as he turned (from Kenneth's clip) */
+function putWeaponAway(p: Player): void {
+  if (shownGear) return;
+  shownGear = { ...p.gear };
+  p.model.setGear?.({ ...p.gear, weapon: null, offWeapon: null, shield: false, twoHanded: false });
 }
 
 /** The study left (by the prompt, the tracker's Stop, or the hero gone from the library): nothing of it kept. */
@@ -141,7 +162,7 @@ function finish(): void {
 /** whether anything was pressed, clicked or touched this frame that isn't the prompt's own answer (nor the camera's) */
 function anyInput(): boolean {
   for (const k of input.pressed) {
-    if (k === 'f' || k === 'escape') continue;
+    if (k === 'f' || k === 'escape' || (CAMERA_KEYS.has(k) && !studyPlant.cameraAsks)) continue;
     if (k.startsWith('mouse') && input.mouse.overUI) continue;
     return true;
   }
@@ -159,7 +180,8 @@ function step(p: Player, dt: number): void {
   const { take, put } = beatsOf(s.src);
   if (s.phase === 'walk') {
     const at = standWorld(s.src);
-    if (Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < ARRIVE.near) { s.phase = 'take'; s.t = 0; p.walkTo = null; s.reading.t = 0; }
+    const off = Math.hypot(at.x - p.pos.x, at.z - p.pos.z), still = Math.hypot(p.vel.x, p.vel.z) < ARRIVE.still;
+    if (off < ARRIVE.near || (off < ARRIVE.stuck && still)) { s.phase = 'take'; s.t = 0; p.walkTo = null; s.reading.t = 0; }
   }
   if (s.phase !== 'walk') {
     // (he stays where he stopped, slowed to a stand by his own steps, and turns to face the book: pulled onto his
@@ -170,9 +192,12 @@ function step(p: Player, dt: number): void {
     const turn = Math.atan2(Math.sin(want - p.facing), Math.cos(want - p.facing));
     p.facing += turn * Math.min(1, ARRIVE.ease * dt);
     if (studyPlant.snap && s.phase === 'take') p.pos.x += Math.floor(s.t * 60) % 2 ? 0.04 : -0.04;
-    if (!shownGear) {
-      shownGear = { ...p.gear };
-      p.model.setGear?.({ ...p.gear, weapon: null, offWeapon: null, shield: false, twoHanded: false });
+    putWeaponAway(p);
+    // (over the shoulder or through the eyes, the camera swung round behind him as he takes it, to look over his
+    // shoulder at the book; his own look round after it is his)
+    if (s.phase === 'take' && viewMode() !== 'top') {
+      const behind = want + Math.PI, off = Math.atan2(Math.sin(behind - cameraYaw()), Math.cos(behind - cameraYaw()));
+      turnBy(off * Math.min(1, CAMERA_SWING * dt));
     }
     // (the prompt: any input asks; F, or a click on it, leaves; none for a moment, and he reads on)
     if (studyPrompt() && wasPressed('f')) { leaveStudy(); return; }

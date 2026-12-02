@@ -3,13 +3,14 @@
 // and read (the shelf's own book hidden while it's out and back after, the same book in his hands, the open book held
 // as a reader holds it, the camera smooth through the take, his wrists each on its own side of him as he takes a book
 // and lays it down), and Hollis keeping off a spot a hero is at, and his own wrists as he lays a book on his table.
-import { LitMaterial, Mat4, Maths, Vec2, Vec3 } from './sceneApi.ts';
+import { holdAsHollis } from './insightsHold';
+import { LitMaterial, Mat4, Maths, Vec2, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { study } from '../../../src/world/studyBooks';
 import { CLAIM_NEAR, shelfClaims } from '../../../src/world/shelfSlots';
 import {
-  heroSlots, heroSpots, pickSource, reachableSpots, spotsFor, standOf, type Source,
+  heldNow, heroSlots, heroSpots, pickSource, reachableSpots, spotsFor, standOf, standWorld, type Source,
 } from '../../../src/game/studyBooks';
 import type { Study } from '../../../src/game/study';
 import type { Player } from '../../../src/entities/player';
@@ -25,6 +26,22 @@ const SMOOTH = { move: 0.012, turn: 1.0 };
  *  a little to one side of him take one a few centimetres over (8 at a table), as a person's do; crossed, one hand
  *  over the other, they swap sides, which is caught whatever the reach (the put-down Kenneth saw went 30 cm over) */
 const MIDLINE = 0.1;
+/** how far a hand holding the book off its rest may be from its aim on it (m: the arm's solve within its ranges
+ *  leaves a hand a little short; past this, the book moves by itself, from Kenneth's clip: it rose off its table flat
+ *  on his open palm, his arm stretched out short of it) */
+const ON_BOOK = 0.04;
+/** how far his chest's tip and his eyes' turn must range as he reads (rad): his breath, his eyes along the lines */
+const LIFE = { chest: 0.01, eyes: 0.05 };
+
+/** `range` widened to take `value` in */
+function rangeWith(range: [number, number] | null, value: number): [number, number] {
+  return range ? [Math.min(range[0], value), Math.max(range[1], value)] : [value, value];
+}
+
+/** an eyeball of `head` (models/head.ts names them), or none */
+function eyeOf(head: Node): Node | undefined {
+  return head.getObjectByName('eye') ?? undefined;
+}
 
 const _a = new Vec3(), _b = new Vec3();
 
@@ -100,6 +117,18 @@ export class BookWatch {
   crossedAt = '';
   shelfShownWhileOut = 0;
   takes = 0;
+  /** the furthest a hand holding the book off its rest was from its aim on it (m), and where */
+  offBook = 0;
+  offBookAt = '';
+  /** frames the book was off its rest held by a hand not yet at its aim */
+  heldShort = 0;
+  /** frames he walked to a book with his weapon still shown (counted by the walk: `armed`) */
+  armedWalking = 0;
+  /** how far his chest's tip and his eyes' turn ranged over his reading (rad): his breath, his eyes along the lines */
+  chestMoved = 0;
+  eyesMoved = 0;
+  private chestSeen: [number, number] | null = null;
+  private eyesSeen: [number, number] | null = null;
 
   /** a frame of `s` (its phase as it stands after the frame) */
   sample(s: Study | null): void {
@@ -134,6 +163,34 @@ export class BookWatch {
       this.crossedAt = `his ${which}, ${s.t.toFixed(2)} s into the ${s.phase} of `
         + `${s.src.kind} book ${s.src.id}`;
     }
+    // (each hand holding the book off its rest: on it, at its aim, as its wrist is drawn)
+    if (heldNow.away && (s.phase === 'take' || s.phase === 'put')) {
+      for (const { side, goal } of heldNow.hands) {
+        if (goal.reach < 0.99) this.heldShort++;
+        const off = (side === 'L' ? j.handL : j.handR).getWorldPosition(_a).distanceTo(goal.wrist);
+        if (off > this.offBook) {
+          this.offBook = off;
+          const [shoulder, elbow, hand] = side === 'L'
+            ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR];
+          const sAt = shoulder.getWorldPosition(new Vec3()), eAt = elbow.getWorldPosition(new Vec3());
+          const arm = sAt.distanceTo(eAt) + eAt.distanceTo(hand.getWorldPosition(new Vec3()));
+          this.offBookAt = `his ${side} hand, ${s.t.toFixed(2)} s into the ${s.phase} of `
+            + `${s.src.kind} book ${s.src.id}: its shoulder ${sAt.distanceTo(goal.wrist).toFixed(2)} m from its aim, `
+            + `the arm ${arm.toFixed(2)} m long; he stands `
+            + `${Math.hypot(p.pos.x - standWorld(s.src).x, p.pos.z - standWorld(s.src).z).toFixed(2)} m from his `
+            + `reading place, the aim ${Math.hypot(p.pos.x - goal.wrist.x, p.pos.z - goal.wrist.z).toFixed(2)} m from `
+            + `him along the floor`;
+        }
+      }
+    }
+    // (his breath and his eyes as he reads: a man still as a statue reads as frozen, from Kenneth's clip)
+    if (s.phase === 'read' && s.reading.read >= 1) {
+      this.chestSeen = rangeWith(this.chestSeen, j.chest.rotation.x);
+      const eye = eyeOf(j.head);
+      if (eye) this.eyesSeen = rangeWith(this.eyesSeen, eye.rotation.y);
+      this.chestMoved = this.chestSeen[1] - this.chestSeen[0];
+      this.eyesMoved = this.eyesSeen ? this.eyesSeen[1] - this.eyesSeen[0] : 0;
+    }
     // (a shelf's book: hidden on its shelf while he reads it)
     if (s.phase === 'read' && s.src.kind === 'shelf' && instanceShown(s.src)) this.shelfShownWhileOut++;
   }
@@ -156,6 +213,19 @@ export function judgeWatch(watch: BookWatch, lines: string[], problems: string[]
   if (watch.jerk > SMOOTH.move || watch.turnJerk > SMOOTH.turn) {
     problems.push(`the camera jerked as he took a book (${(watch.jerk * 100).toFixed(1)} cm, `
       + `${watch.turnJerk.toFixed(2)}° in a frame)`);
+  }
+  lines.push(`the book off its rest: its hands ${(watch.offBook * 100).toFixed(1)} cm off their aims on it at most`
+    + `${watch.offBookAt ? ` (${watch.offBookAt})` : ''}, ${watch.heldShort} frames held by a hand still reaching`);
+  if (watch.offBook > ON_BOOK || watch.heldShort > 0) {
+    problems.push(`the book moved without his hand on it (${(watch.offBook * 100).toFixed(1)} cm off, `
+      + `${watch.heldShort} frames still reaching)`);
+  }
+  lines.push(`walking to his books with his weapon shown: ${watch.armedWalking} frames; as he read, his chest moved `
+    + `${watch.chestMoved.toFixed(3)} rad with his breath and his eyes ${watch.eyesMoved.toFixed(3)} rad `
+    + 'along the lines');
+  if (watch.armedWalking > 0) problems.push(`his weapon shown ${watch.armedWalking} frames as he walked to a book`);
+  if (watch.chestMoved < LIFE.chest || watch.eyesMoved < LIFE.eyes) {
+    problems.push('he stood still as he read: no breath or no eyes along the lines');
   }
   if (watch.crossed > MIDLINE) {
     problems.push(`a wrist ${(watch.crossed * 100).toFixed(1)} cm past his middle as he took or laid down a book: `
@@ -205,6 +275,7 @@ export function judgeHold(s: Study, lines: string[], problems: string[]): void {
   if (tipsOver > HOLD.tipsOver) {
     problems.push(`a fingertip ${(tipsOver * 100).toFixed(1)} cm over the open book's pages`);
   }
+  holdAsHollis(lines, problems);
 }
 
 /** Hollis keeps off a spot a hero is at: a hero's claim set at a spot of his, and he goes to take a book. */

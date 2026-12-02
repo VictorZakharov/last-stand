@@ -118,22 +118,50 @@ Hollis". `game/studyBooks.ts`:
 ## The reading pose
 
 `entities/models/readPose.ts`, laid over the model's own pose after `animate` (`heroReading.pose` from
-`Player.pose`): Hollis's standing read (from Kenneth: "reuse Hollis's animation for reading"), the book open before his
-chest tipped 35 degrees back from upright, each palm behind a board's outer edge, his thumbs on the pages, his head
-bowed, a line every 3.2 s and a page turned every 21 s, its first half a round in (a reader reads the page he opened
-to first; turning at once, his right hand was lifted off the board as the hold was first read). The arms are solved
-within the body's ranges by `solveArm`, each hand to its own aim (`HandGoal`), for every class. Its hold is tunable
-(`--tune readPose.<field>=...`).
+`Player.pose`): **Hollis's own hold** (`entities/models/bookHold.ts` `openBookHands`, which his `readHands` in
+`world/scholarRounds.ts` calls too, on the same open book's model): the book up at his chest, near him (`READ_HOLD`),
+tipped 35 degrees back from upright, his left palm behind the cover by the spine and his right behind the right half,
+each palm to the cover's back and its fingers up it; a hand longer than Hollis's goes lower on the book, its palm under
+its foot, so its fingertips stop inside the page (`TIPS_UP`, the hand's length read off it, `handLength`). His head
+bows 25 degrees from his chest at most (`READ_HOLD.bow`), his eyes the rest of the way down to the page and running
+along each line (`EYES`); he breathes (`BREATH`), and a page is turned every 7 s, the first half a round in. The arms
+are solved within the body's ranges by `solveArm`, for every class. From Kenneth's play of the preview and his clip:
+"That's not how Hollis reads his books", "Why are hands other way", "looking down too much", "frozen".
 
 - **A quaternion eased into itself is its start**: `q.slerpQuaternions(a, q, t)` copies `a` into `q` before reading
   it, so the first overlay gave back the model's pose untouched, the book floating before him with his arms hanging
   (`ease`).
-- **The posed hand's palm is its joint's +z here** (`handTurn(fingers, palm.negate())`): turned by Hollis's
-  convention his palms faced out from the cover's back.
-- **Hollis's grip (left palm under the spine) took a hero's forearm 105 to 109 degrees round**, past its 90; held by
-  each board's outer edge, palms on the back of the cover, none of his joints is past its range as he reads.
+- **The hands were the other way round**: the hero's hand was turned by `handTurn(fingers, palm.negate())`, read as
+  "the posed hand's palm is its joint's +z here". It's its -z, as Hollis's is (`handTurn` is the same function in
+  `scholar.ts`): each hand was half round on its forearm, palm down beside the book and fingers pointing out past it,
+  holding nothing. The lab's old read passed it, as it read the wrists against the cover, not the hand: `lab insights`
+  reads each hand off its own joints now (`insightsHold.ts`: its palm by its knuckles' row and its thumb, within 30
+  degrees of the cover's back, its fingers up the book), and the neck's bow as a clinician does (`measureBody`).
 - **The camera shook as he took a book** (Kenneth): pulled onto his reading place each frame, his body's circle pushed
   him back off the table as often, and the camera following him with it. He stops where his steps stop him now.
+
+## The take and the put-back
+
+From Kenneth's clip: the staff swung across the camera on the walk, "the book floats up off the table" on his open palm
+with his arm stretched flat, the camera came in on his face, "Leave your studies?" with no input.
+
+- **Within reach** (`game/study.ts` `ARRIVE`): he took a book up within 0.6 m of his reading place, and up to 1.4 m
+  from a table's book his arm fell short as the book rose by itself. He walks on to within 12 cm now (or 0.6 m, stood
+  still by what's in his way), leans toward a book far along the floor as well as down to a low one (`BEND`, at most
+  0.9 rad), and a table's book lies at its near edge (`TABLE_NEAR`). A shelf's reading place is where his body stays
+  (`standFree` pushes a body there by `resolveWorld`). `lab insights` takes a book at every table and every shelf
+  spot's furthest (`insightsReach.ts`), each hand holding the book read on its aim frame by frame while it's off its
+  rest (`heldNow`, 4 cm at most), its canary the book rising as his hands still reach.
+- **A table's book in both hands, uncrossed**: its +y is his left as it lies, and the left hand went to its -y end, so
+  his arms crossed to take one (`gripAims`; the crossed-arms flake, 11 to 14 cm, was this).
+- **His weapon is put away as the study begins** (`putWeaponAway`), not as he comes to the book.
+- **The camera swings behind him** as he takes the book in the close views (`CAMERA_SWING`): turned to the book, he
+  faced the camera, which came in on his face. The mouse is his again after.
+- **The camera's keys ask nothing** (`CAMERA_KEYS`: V, the right and middle buttons, Alt): a change of view raised the
+  leave prompt.
+- **Films**: `lab insights --film --class <hero>` films a table's book's take, read and put-back every 0.25 s, over
+  his shoulder and from his side framed on the book; `--film --hollis` films Hollis's browse alike (a run of its own:
+  filmed after a hero's study the page reloaded itself some two minutes into the command, not yet looked into).
 
 ## Co-op
 

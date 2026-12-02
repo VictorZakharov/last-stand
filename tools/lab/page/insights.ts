@@ -23,6 +23,8 @@ import { reaches, stands } from '../../../src/world/walkPath';
 import { claimPlant } from '../../../src/world/shelfSlots';
 import { lecternStands } from './insightsCorner';
 import { menuTabs } from './insightsMenu';
+import { filmHollis, filmStudy } from './insightsFilm';
+import { takesEverywhere } from './insightsReach';
 import { roomPlan, tablesBySides } from './insightsTables';
 import { cardShows, listFits, plateHangs } from './insightsList';
 import { HERO_RADIUS } from '../../../src/data/balance';
@@ -45,7 +47,7 @@ import type { EnemyId } from '../../../src/data/enemies';
 
 /** `--canary`: every fault planted at once (`plant`). `--pose`: his take and read of a shelf's book alone, pictured
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
-export interface InsightsOptions { canary: boolean; pose: boolean }
+export interface InsightsOptions { canary: boolean; pose: boolean; film: boolean; hollis: boolean }
 
 /** the frames a stand or a click settles for, and the most frames a book's walk or reading may take */
 const SETTLE = 10;
@@ -150,8 +152,11 @@ async function walkTo(lab: Lab, src: Source, watch: BookWatch): Promise<boolean>
   const at = standWorld(src);
   goTo(at.x, at.z);
   try {
-    await lab.until(() => { watch.sample(studying()); return studying()?.phase === 'read' || !studying(); },
-      WALK_MOST, 'never reached');
+    await lab.until(() => {
+      watch.sample(studying());
+      if (studying()?.phase === 'walk' && weaponShown()) watch.armedWalking++;
+      return studying()?.phase === 'read' || !studying();
+    }, WALK_MOST, 'never reached');
   } catch {
     return false;
   }
@@ -273,6 +278,15 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
     moments.push(await lab.screen('insights-reading', ['reading the first book, its fact in the tracker']));
     moments.push(lab.picture('insights-reading-close', ['front', 'left', 'right'],
       ['his hold on the open book, Hollis\'s standing read']));
+    // (V round every view and back, as a player looks: no prompt; from Kenneth's clip, a change of view asked him)
+    // (a few frames a view: the first book's reading is short in the lab, and the prompt's check comes after)
+    for (let press = 0; press < VIEWS_ROUND; press++) {
+      await lab.step(1, () => ({ keys: ['v'] }));
+      await lab.step(6, () => { watch.sample(studying()); return {}; });
+    }
+    const byView = studyPrompt();
+    lines.push(`V pressed ${VIEWS_ROUND} times while reading: ${byView ? 'the leave prompt up' : 'no leave prompt'}`);
+    if (byView) problems.push('changing the view while reading asked whether he leaves his studies');
     // (any key: the prompt; then nothing for a while: gone, and he reads on)
     await lab.step(1, () => ({ keys: ['w'] }));
     await lab.step(2);
@@ -380,6 +394,48 @@ function beginWithShelfBook(): Study | null {
   return null;
 }
 
+/** A study begun with a table's book first (a few tries: its first book is a table's a fifth of the time), or none. */
+function beginWithTableBook(): Study | null {
+  for (let k = 0; k < 40; k++) {
+    beginStudy(FOE);
+    const s = studying();
+    if (s?.src.kind === 'table') return s;
+    leaveStudy();
+  }
+  return null;
+}
+
+/** how many presses of V take the view round every view and back (top-down, over the shoulder, through the eyes) */
+const VIEWS_ROUND = 3;
+
+/** how long each book is read in the film (s): long enough to see him read, short enough for a strip */
+const FILM_READ = 12;
+
+/** `--film`: a study of a table's book filmed close every 0.25 s; with `--hollis`, Hollis's browse instead, filmed
+ *  alike (a run of its own: filmed after a hero's study, the page reloaded itself some two minutes into the command,
+ *  not yet looked into). */
+async function filmAlone(lab: Lab, hollis: boolean): Promise<Report> {
+  const problems: string[] = [], moments: Pictured[] = [];
+  await lab.setup({});
+  await toVillage(lab);
+  G.profile.insights = { met: [FOE], known: {} };
+  await intoLibrary(lab, problems);
+  const read = INSIGHT_DEFS[FOE]!.read;
+  INSIGHT_DEFS[FOE]!.read = FILM_READ * INSIGHT_DEFS[FOE]!.books;
+  try {
+    if (hollis) {
+      moments.push(...(await filmHollis(lab)));
+    } else {
+      if (!beginWithTableBook()) return { text: '', problems: ["no study began with a table's book"], moments };
+      moments.push(...(await filmStudy(lab, G.player.cls.id)));
+      leaveStudy();
+    }
+  } finally {
+    INSIGHT_DEFS[FOE]!.read = read;
+  }
+  return { text: `${moments.length} pictures`, problems, moments };
+}
+
 /** His take and read of a shelf's book alone: the study begun at the scroll shelf, a shelf's book walked to, taken at
  *  a hand's height and read beside its shelf, pictured close and as the player sees it, the hold read. */
 async function poseAlone(lab: Lab): Promise<Report> {
@@ -418,10 +474,10 @@ async function poseAlone(lab: Lab): Promise<Report> {
 /** Every fault `--canary` plants, set or let go. */
 function plant(on: boolean): void {
   insightsPlant.everyFoe = insightsPlant.everyWave = insightsPlant.noCap = on;
-  studyPlant.promptStays = studyPlant.shelfStays = studyPlant.snap = on;
+  studyPlant.promptStays = studyPlant.shelfStays = studyPlant.snap = studyPlant.armed = studyPlant.cameraAsks = on;
   sourcePlant.sharedSpots = sourcePlant.besideHollis = sourcePlant.oneSpot = on;
-  sourcePlant.leaveOnShelf = sourcePlant.otherBook = sourcePlant.crossed = on;
-  readPlant.flat = on;
+  sourcePlant.leaveOnShelf = sourcePlant.otherBook = sourcePlant.crossed = sourcePlant.early = on;
+  readPlant.flat = readPlant.handsTurned = readPlant.headDown = readPlant.still = on;
   claimPlant.hollisHeedless = on;
 }
 
@@ -431,6 +487,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
   plant(options.canary);
   try {
     if (options.pose) return await poseAlone(lab);
+    if (options.film) return await filmAlone(lab, options.hollis);
     await inTheRun(lab, lines, problems);
     await toVillage(lab);
     // (a hero who's met the Voidling alone, and seen no boss fall)
@@ -446,6 +503,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     partnersApart(lines, problems);
     await hollisKeepsOff(lab, lines, problems);
     moments.push(...(await hollisLaysDown(lab, lines, problems)));
+    moments.push(...(await takesEverywhere(lab, FOE, lines, problems)));
     moments.push(...(await shelfFirstVisit(lab, lines, problems)));
     // --- the scroll shelf's list, by E ---
     await lab.step(1, () => ({ keys: ['e'] }));

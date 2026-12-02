@@ -16,6 +16,7 @@ import type { VillageObject } from '../data/village';
 import { WALK, type HandAim, type Pinch, type Scholar, type ScholarAct } from '../entities/models/scholar';
 import { clamp, lerp, mulberry, smooth } from '../util';
 import { SCHOLAR_DOES } from '../data/houses/library';
+import { OPEN_SIZE, OPEN_UNDER, PALM_UNDER, newBookHand, openBookHands } from '../entities/models/bookHold';
 import { claimPlant, heroNear, shelfClaims, shelfSlots, showSlot as showShelfSlot, type ShelfSlot } from './shelfSlots';
 
 /** The room as his rounds need it, every place in the room's frame (`g`'s). */
@@ -119,9 +120,6 @@ const HOLD = { ahead: 0.3, high: 1.24, tilt: 0.55 };
 /** how far back from upright the open book is held to read (rad from horizontal of its pages' facing: 55 degrees,
  *  the book 35 from upright) */
 const READ_TILT = 0.96;
-/** how far under the open book's origin its cover's underside is (m: library.ts builds it 2 cm down), and how far under
- *  that his palm's aim is (m: half his palm's thickness, and a hair) */
-const OPEN_UNDER = 0.02, PALM_UNDER = 0.027;
 /** as he opens a book: how far through his hands' going round behind it his right hand has slid off its spine (a share),
  *  and how far (m: past a thumb's length) */
 const OPEN_OFF = 0.45, OPEN_SLIDE = 0.08;
@@ -965,23 +963,22 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     const r = { at: new Vec3(), turn: new Quat() };
     // (the open book the very book he took, opened, and his hands on it as it's sized)
     room.openAs(slot.size, room.shelves[slot.shelf].colours[slot.index], room.shelves[slot.shelf].offset + slot.index);
-    const open = new Vec3(0.26, 0.04, 0.2).multiply(room.openHeld.scale);
+    const open = OPEN_SIZE.clone().multiply(room.openHeld.scale);
+    const bookHands = { L: newBookHand(), R: newBookHand() };
     /** his hands under the open book at `r`: his left palm behind its spine low down, his right behind its right
      *  board, his fingers flat up the boards (curled, they came through its pages, from play), `behind` the book's
      *  origin (m: its cover's underside is `OPEN_UNDER` under it; aimed 1.7 cm behind, his palms were in its cover and
      *  pages, his fingers up through them by the gutter and his forearm's linen lying along it, from play: "fingers go
      *  through the book") */
     const readHands = (q: typeof r, behind: number) => {
-      // (`x` to his left: the book's -x, its lines running to his right)
-      const y = new Vec3(0, 1, 0).applyQuaternion(q.turn), x = new Vec3(-1, 0, 0).applyQuaternion(q.turn);
-      const upPage = new Vec3(0, 1, 0).addScaledVector(y, -y.y).normalize();
+      const y = new Vec3(0, 1, 0).applyQuaternion(q.turn);
       // (each hand square to the board, its fingers each laid along its back (`layFlat`): a hand at rest curls a
       // little, and its fingers rose 2 cm over their length into the pages; tipped back off the board by one rest curl
-      // for all, their tips went up to 9 mm into its cover and stood 4.7 cm off it)
-      act.handL = aim(q.at.clone().addScaledVector(x, open.x * 0.05).addScaledVector(upPage, -open.z * 0.42).addScaledVector(y, -behind),
-        y, upPage.clone().addScaledVector(x, 0.08));
-      act.handR = aim(q.at.clone().addScaledVector(x, -open.x * 0.3).addScaledVector(upPage, -open.z * 0.38).addScaledVector(y, -behind),
-        y, upPage.clone().addScaledVector(x, -0.15));
+      // for all, their tips went up to 9 mm into its cover and stood 4.7 cm off it. The hold is a hero's too, in the
+      // library's study: models/bookHold.ts)
+      openBookHands(q.at, q.turn, open, behind, bookHands);
+      act.handL = aim(bookHands.L.wrist, bookHands.L.palm, bookHands.L.fingers);
+      act.handR = aim(bookHands.R.wrist, bookHands.R.palm, bookHands.R.fingers);
       act.reachL = act.reachR = 1;
       act.grip = 0;
       // (the cover's underside, its face toward his hands)

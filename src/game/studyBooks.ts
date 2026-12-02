@@ -11,9 +11,11 @@ import { HERO_RADIUS } from '../data/balance';
 import { HOUSES } from '../data/houses';
 import { study, STUDY_HEROES } from '../world/studyBooks';
 import { CLAIM_NEAR, heroNear, shelfClaims, shelfSlots, showSlot, type ShelfSlot } from '../world/shelfSlots';
-import { mixGoal, newGoal, openHold, readHold, type Reading } from '../entities/models/readPose';
+import { mixGoal, newGoal, openHold, readHold, type HandGoal, type Reading } from '../entities/models/readPose';
+import { OPEN_SIZE } from '../entities/models/bookHold';
 import { smooth } from '../util';
 import { reaches } from '../world/walkPath';
+import { resolveWorld } from '../world/collision';
 import type { Player } from '../entities/player';
 
 /** A book a study reads: one of the tables' (`id` its table) or of the shelves' (`id` its place in `heroSlots`). */
@@ -24,13 +26,16 @@ export interface Source { kind: 'table' | 'shelf'; id: number }
 export const BOOK_BEATS = { reach: 0.55, pull: 0.5, cradle: 0.65, open: 0.4, close: 0.4, back: 0.65, push: 0.5, release: 0.4 };
 /** the heights a hero takes a shelf's book from (m: mostly at his eyes, from Kenneth's play: "mostly at eye level so
  *  they're easy to reach"), and how far from its spine he may stand for it (m: the nearest of these clear of the room) */
-const SHELF_REACH = { low: 1.15, high: 1.72, stands: [0.45, 0.6, 0.75, 0.9] };
+const SHELF_REACH = { low: 1.15, high: 1.72, stands: [0.45, 0.6, 0.75] };
 /** how wide a stretch of a case's front is one spot (m), and how near facing its books are (as Hollis's spots) */
 const SPOT = { wide: 0.7, facing: 0.9 };
 /** how likely a study's next book is a table's (the rest the shelves') */
 const TABLE_SHARE = 0.2;
 /** a table's book as it lies there: its size (thick, tall, deep: as a shelf's), its colours by table */
 const TABLE_BOOK = { size: new Vec3(0.05, 0.24, 0.17), colours: [0x7a1e16, 0x2a4a2a, 0x24304e, 0x6a4418, 0x4a1c3a, 0x8a6a2a] };
+/** how far from a table's middle its book lies toward where its reader stands (m): in its middle, 0.8 m from him, his
+ *  arm stretched flat to it and short, and the book rose by itself (from Kenneth's clip) */
+const TABLE_NEAR = 0.2;
 
 /** a stretch of a case's front a hero stands at, and its books (indices into `heroSlots`) */
 interface HeroSpot { stand: Vec2; out: Vec3; slots: number[] }
@@ -38,16 +43,26 @@ let slots: ShelfSlot[] | null = null, spots: HeroSpot[] = [];
 
 /** whether a hero can stand at `p` (the room's frame) to take a book: inside the walls and clear of what stands there
  *  by his body's room, so nothing pushes him off it as he takes and reads it (the camera shook where it did) */
+/** how far the world may push a body stood at a reading place and it still stand there (m) */
+const STAYS = 0.03;
+
 function standFree(p: Vec2): boolean {
   const [hx, hz] = HOUSES.library.half, room = G.arena.rooms.library;
   if (Math.abs(p.x) > hx - HERO_RADIUS - 0.1 || Math.abs(p.y) > hz - HERO_RADIUS - 0.1) return false;
-  return room.obstacles.every((o) => o.r <= 0 || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + HERO_RADIUS + 0.03);
+  if (!room.obstacles.every((o) => o.r <= 0 || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + HERO_RADIUS + 0.03)) return false;
+  // (and where his body stays put, as the world pushes it (`resolveWorld`), low things too: stood where a stool's
+  // circle reached, he was pushed 0.44 m off it, out of his arm's reach of the book, `lab insights`' every place)
+  const at = study.group!.localToWorld(new Vec3(p.x, 0, p.y));
+  const body = { x: at.x, z: at.z };
+  for (let pass = 0; pass < 3; pass++) resolveWorld(body, HERO_RADIUS);
+  return Math.hypot(body.x - at.x, body.z - at.z) < STAYS;
 }
 
 /** The shelves' books a hero may take (each at the nearest stand clear of the room), and their spots: made once the
  *  library's room is built. */
 export function heroSlots(): ShelfSlot[] {
-  if (slots || !study.shelves.length) return slots ?? [];
+  // (worked out in the library alone: the walk grid is the place's that shows)
+  if (slots || !study.shelves.length || G.arena.room !== 'library') return slots ?? [];
   const chosen = new Map<string, ShelfSlot>();
   for (const off of SHELF_REACH.stands) {
     for (const slot of shelfSlots(study.shelves, SHELF_REACH.low, SHELF_REACH.high, off)) {
@@ -81,7 +96,16 @@ function nearHollis(at: Vec2): boolean {
 /** a harness's planted faults (`lab insights --canary`): every partner's books from one set, Hollis's place no bar to
  *  a hero's book, every book from one spot, the taken book left showing on its shelf, another book's colour in his
  *  hands, and a table's book lying the wrong way round (his hands crossing to it) */
-export const sourcePlant = { sharedSpots: false, besideHollis: false, oneSpot: false, leaveOnShelf: false, otherBook: false, crossed: false };
+export const sourcePlant: {
+  sharedSpots: boolean; besideHollis: boolean; oneSpot: boolean; leaveOnShelf: boolean; otherBook: boolean; crossed: boolean;
+  early: boolean;
+  /** a harness's next pick, given once (`lab insights` takes a book at every table and shelf spot) */
+  first: Source | null;
+} = { sharedSpots: false, besideHollis: false, oneSpot: false, leaveOnShelf: false, otherBook: false, crossed: false, early: false, first: null };
+/** the hands that hold his book this frame, each with its aim, and whether the book is off where it rests (for a
+ *  harness: `lab insights` reads each such hand on the book frame by frame; a book that rose from its table as his
+ *  arm still reached for it, from Kenneth's clip, is a hand off its aim) */
+export const heldNow: { away: boolean; hands: { side: 'L' | 'R'; goal: HandGoal }[] } = { away: false, hands: [] };
 
 /** The spots and tables hero `p` takes his books from: in a party, those of his slot's turn round them (a party of n
  *  takes every n-th from its slot's), so no two partners are ever sent to one book or one spot. */
@@ -128,6 +152,11 @@ const tableReached: boolean[] = [];
 /** The next book for hero `p`: a table's now and then, else a shelf's at a spot of his he hasn't read at this study,
  *  clear of Brother Hollis and of every partner at the shelves. `usedSpots` is what this study has taken (spot keys). */
 export function pickSource(p: Player, usedSpots: Set<string>): Source | null {
+  if (sourcePlant.first) {
+    const given = sourcePlant.first;
+    sourcePlant.first = null;
+    return given;
+  }
   const { spots: mine, tables } = spotsFor(p);
   const clear = (at: Vec2) => (sourcePlant.besideHollis || !nearHollis(at)) && !heroNear(at, p.slot);
   const freeTables = tables.filter((i) => !usedSpots.has(`t${i}`) && clear(standOf({ kind: 'table', id: i }))
@@ -179,7 +208,9 @@ export function bookAt(src: Source, facing: number, out: BookAt): BookAt {
   }
   const s = study.spots[src.id];
   out.size.copy(TABLE_BOOK.size);
-  out.at.set(s.x, s.top + TABLE_BOOK.size.x / 2, s.z).applyMatrix4(g.matrixWorld);
+  const toStand = Math.atan2(s.stand[0] - s.x, s.stand[1] - s.z);
+  out.at.set(s.x + Math.sin(toStand) * TABLE_NEAR, s.top + TABLE_BOOK.size.x / 2, s.z + Math.cos(toStand) * TABLE_NEAR)
+    .applyMatrix4(g.matrixWorld);
   // (lying on its boards, its height across his way, its spine toward him)
   const away = facing + (sourcePlant.crossed ? 0 : Math.PI);
   const toHim = new Vec3(Math.sin(away), 0, Math.cos(away));
@@ -227,8 +258,9 @@ function gripAims(src: Source, at: Vec3, turn: Quat, size: Vec3, reachL: number,
     free.reach = 0;
     return;
   } else {
-    // (both hands to its ends where it lies, palms in to them, fingers along it away from him)
-    for (const [g, side] of [[L, -1], [R, 1]] as const) {
+    // (both hands to its ends where it lies, palms in to them, fingers along it away from him: its +y is his left
+    // as it lies (`bookAt`), so his left hand to its +y end; sent to its -y end, his arms crossed to take it)
+    for (const [g, side] of [[L, 1], [R, -1]] as const) {
       g.wrist.copy(at).addScaledVector(_by, side * (size.y / 2 + 0.035)).addScaledVector(_bz, 0.02);
       g.fingers.copy(_bz).negate(); g.palm.copy(_by).multiplyScalar(-side);
       g.board = { at: at.clone().addScaledVector(_by, side * size.y / 2), normal: _by.clone().multiplyScalar(side) };
@@ -257,6 +289,11 @@ export function holdBook(p: Player, src: Source, beat: BookBeat, t: number, r: R
   const k = p.slot % STUDY_HEROES, closed = study.closed[k], open = study.open[k], B = BOOK_BEATS;
   const shelf = src.kind === 'shelf';
   const book = bookAt(src, p.facing, _b0);
+  const mine = p === G.player;
+  if (mine) {
+    heldNow.away = false;
+    heldNow.hands.length = 0;
+  }
   // (the very book: its spine's map and colour, and the open one sized and paged to it, set once a take)
   const key = `${src.kind}${src.id}`;
   if (setFor[k] !== key) {
@@ -280,9 +317,15 @@ export function holdBook(p: Player, src: Source, beat: BookBeat, t: number, r: R
   _bx.set(0, -1, 0).applyQuaternion(_read);
   _by.set(0, 0, 1).applyQuaternion(_read);
   _shut.setFromRotationMatrix(_m.makeBasis(_bx, _by, _bz.crossVectors(_bx, _by)));
-  openHold(_hold, _read, r.t, r.read, { L: goals.openL, R: goals.openR });
+  // (its size as it reads, opened full width: Hollis's hold on the same open book's model, `bookHold.ts`)
+  r.size.copy(OPEN_SIZE).multiply(open.scale);
+  r.size.x = OPEN_SIZE.x * (open.userData.wide ?? open.scale.x);
+  openHold(_hold, _read, r.size, r.hand, r.t, r.read, { L: goals.openL, R: goals.openR });
   r.hands = shown;
   let at = book.at, turn = book.turn, isOpen = false, out = shelf;
+  // (the hands holding it: a shelf's by the one on its side till it's opened, a table's by both)
+  const grip: ('L' | 'R')[] = shelf ? [leftHand[k] ? 'L' : 'R'] : ['L', 'R'];
+  let holders: ('L' | 'R')[] = grip;
   const reachIn = B.reach, pullEnd = reachIn + (shelf ? B.pull : 0), cradleEnd = pullEnd + B.cradle;
   if (beat === 'read') {
     r.read = Math.min(1, r.read + dt / 0.8);
@@ -302,6 +345,8 @@ export function holdBook(p: Player, src: Source, beat: BookBeat, t: number, r: R
       out = false;
       at = book.at; turn = book.turn;
       shown.L = goals.gripL; shown.R = goals.gripR;
+      // (the canary's: the book rising toward his chest as his hands still reach for it)
+      if (sourcePlant.early && mine && k2 > 0.05) at = new Vec3().lerpVectors(book.at, _hold, 0.6 * k2);
     } else if (u < pullEnd) {
       const k2 = smooth((u - reachIn) / B.pull);
       _q.copy(book.turn);
@@ -332,12 +377,18 @@ export function holdBook(p: Player, src: Source, beat: BookBeat, t: number, r: R
       shown.L = mixGoal(goals.shutL, goals.openL, k2, newShown.L);
       shown.R = mixGoal(goals.shutR, goals.openR, k2, newShown.R);
       at = _hold; turn = _read; isOpen = true;
+      holders = ['L', 'R'];
       // (opening out from its spine: its boards from shut to flat)
       open.scale.x = Math.max(0.15, k2) * open.userData.wide;
     }
   }
   r.at.copy(at);
   r.turn.copy(turn);
+  // (which hands hold it, for a harness: off its rest, each one holding it at its full aim)
+  if (mine && beat !== 'read' && at !== book.at) {
+    heldNow.away = true;
+    for (const side of holders) heldNow.hands.push({ side, goal: shown[side] });
+  }
   // (its own on the shelf hidden from as it's drawn out to as it's pushed back in)
   if (shelf) showSlot(study.shelves, heroSlots()[src.id], !out || sourcePlant.leaveOnShelf);
   closed.visible = !isOpen;
