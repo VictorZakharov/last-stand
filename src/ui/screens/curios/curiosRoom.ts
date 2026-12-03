@@ -17,6 +17,7 @@ import {
   type SpotId,
 } from '../../../data/decor';
 import { mulberry } from '../../../util';
+import { drawHearth } from './curiosHearth';
 
 /** a marker on its wall: its spot and its box's left and top (px of the wall, at the UI's scale) */
 export interface Marker { spot: SpotId; left: number; top: number }
@@ -182,29 +183,12 @@ const shelf: Piece = {
   },
 };
 
-/** A flame's markup: a tongue from `x` along the hearth's floor `y`, `wide` across and `high` tall (px). */
-const flame = (cls: string, x: number, y: number, wide: number, high: number): string => {
-  const [l, r, top] = [(x - wide / 2).toFixed(1), (x + wide / 2).toFixed(1), (y - high).toFixed(1)];
-  return `<path class="${cls}" d="M${l},${y.toFixed(1)} Q${l},${(y - high * 0.55).toFixed(1)} ${x.toFixed(1)},${top} `
-    + `Q${r},${(y - high * 0.55).toFixed(1)} ${r},${y.toFixed(1)} Z"/>`;
-};
-
-/** The hearth: the chimney breast in stone, the mantel's shelf with its six spots and the fire under it. */
+/** The hearth: the chimney breast in stone, the mantel's shelf with its six spots and the fire under it
+ *  (curiosHearth.ts). */
 const hearth: Piece = {
   name: 'Mantel', from: -0.88, to: 1.38, spots: ['mantel-1', 'mantel-2', 'mantel-3', 'mantel-4', 'mantel-5', 'mantel-6'],
   draw(at, up, left, right) {
-    const mantel = up(DISPLAY_SPOTS['mantel-1'].at[1]);
-    const mid = (left + right) / 2;
-    const half = (right - left) * 0.24;
-    return rect('cu-stone', left + 10, up(2.6) - 30, right - 10, up(0))
-      + rect('cu-fire-box', mid - half, up(0.95), mid + half, up(0), 3)
-      + rect('cu-log', mid - half * 0.7, up(0) - 6, mid + half * 0.7, up(0) - 1, 2)
-      + flame('cu-fire', mid - half * 0.32, up(0) - 5, half * 0.5, (up(0) - up(0.95)) * 0.45)
-      + flame('cu-fire', mid + half * 0.3, up(0) - 5, half * 0.45, (up(0) - up(0.95)) * 0.38)
-      + flame('cu-fire', mid, up(0) - 5, half * 0.62, (up(0) - up(0.95)) * 0.62)
-      + flame('cu-fire-core', mid, up(0) - 5, half * 0.3, (up(0) - up(0.95)) * 0.34)
-      + rect('cu-wood-lit', left, mantel, right, mantel + 6, 1)
-      + rect('cu-wood', left + 6, mantel + 6, right - 6, mantel + 11);
+    return drawHearth(up, left, right, up(DISPLAY_SPOTS['mantel-1'].at[1]), up(2.6) - 30);
   },
 };
 

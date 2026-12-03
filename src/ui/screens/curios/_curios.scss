@@ -135,11 +135,36 @@
   .cu-book.b0 { fill: #5e2a22; } .cu-book.b1 { fill: #2f4733; } .cu-book.b2 { fill: #2c3a52; } .cu-book.b3 { fill: #6b5a36; }
   .cu-ledger { fill: #4b2f22; stroke: #1a110b; stroke-width: .6; }
   .cu-ledger.b1 { fill: #3d2b1e; } .cu-ledger.b2 { fill: #57392a; }
-  .cu-stone { fill: #2b2724; }
+  // (the hearth: curiosHearth.ts, its stone coursed, its fire in layered tongues)
+  .cu-stone { fill: #332d28; }
+  .cu-stone-tone { fill: #4a423a; opacity: .35; }
+  .cu-stone-dim { fill: #1c1815; opacity: .4; }
+  .cu-stone-lit { fill: #4a4038; }
+  .cu-stone-lit-edge { fill: #5a4e43; opacity: .45; }
+  .cu-key { fill: #5e5246; stroke: #1a1512; stroke-width: .6; }
+  .cu-joint { fill: none; stroke: #15110e; stroke-width: .7; }
+  .cu-shade { fill: #000; opacity: .32; }
   .cu-fire-box { fill: #0b0807; }
-  .cu-fire { fill: #b4561c; opacity: .8; }
-  .cu-fire-core { fill: #e9a24a; opacity: .75; }
-  .cu-log { fill: #2a1a10; }
+  .cu-brick { fill: none; stroke: #2a130b; stroke-width: .8; }
+  .cu-iron { fill: #1d1c1f; }
+  .cu-iron-lit { fill: #4a4850; }
+  .cu-iron-line { fill: none; stroke: #2c2b30; stroke-width: 1.3; stroke-linecap: round; }
+  .cu-iron-ring { fill: none; stroke: #4a4850; stroke-width: 1.1; }
+  .cu-brush { fill: #5a3f22; }
+  .cu-log { fill: #3f2617; }
+  .cu-log-lit { fill: #7a4a26; }
+  .cu-log-end { fill: #b0763e; }
+  .cu-flame-outer { fill: #8f3410; opacity: .85; }
+  .cu-flame { fill: #d4661c; opacity: .88; }
+  .cu-flame-mid { fill: #f0a03e; opacity: .9; }
+  .cu-flame-core { fill: #ffe3a6; opacity: .92; }
+  .cu-ember { fill: #ff9a3a; }
+  .cu-corbel { fill: #573c27; }
+  .cu-corbel-lit { fill: #7a5838; }
+  .cu-frieze { fill: none; stroke: #6e5034; stroke-width: .8; }
+  .cu-mantel-edge { fill: none; stroke: $frame; stroke-width: .8; }
+  .cu-hearthstone { fill: #3b342e; }
+  .cu-hearthstone-lit { fill: #6a5c4f; }
   .cu-board-of-bests { fill: #2e231a; stroke: $frame; stroke-width: 1; }
 }
 // (a spot's marker on its furniture: a faint dashed ring where none stands, a curio's picture in its rarity's colour
