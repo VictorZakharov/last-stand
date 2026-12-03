@@ -5,8 +5,8 @@
 // than the stash's 60 places hold.
 import type { RarityId } from '../types';
 
-/** The rarities he deals in, takes and sells: common to legendary. He takes ascendant and ultimate too (he just never
- *  sells them: their fair price is past what 60 pieces can pay). He once dealt in nothing above epic either way (from
+/** The rarities he takes: every one, common to ultimate. He sells fewer, common to legendary (`STOCK_RARITIES`): an
+ *  ascendant's or an ultimate's fair price is past what 60 pieces can pay. He once dealt in nothing above epic either way (from
  *  the owner and the maintainer: "Remove, just up to epic", "I don't think we should give legendary or ascendant at
  *  all"); a stash of legendaries then had nothing he would take (#985), and the owner chose to have him take every
  *  rarity and sell up to legendary (on #1025's review), legendary held to wave 8 and its fair price (`STOCKED_FROM`,
@@ -40,7 +40,8 @@ export const CUT = 1.25;
  * more than he asks for each piece of it the run drops, and buying would beat playing for it (a rare asks 5.6; a run to
  * wave 4 drops 6.3 of commons and magics for each rare, one to wave 5 4.8; an epic asks 25, a run to wave 5 drops 26.3
  * of gear below epic for each epic, one to wave 6 24.5). A rarity not stocked yet comes as the best one that is.
- * (Ascendant and ultimate are never stocked: he sells nothing above legendary.)
+ * Ascendant's and ultimate's waves are never reached: his stock is held to legendary at most (`stockedAs`), these two
+ * only fill out the record.
  */
 export const STOCKED_FROM: Record<TradedRarity, number> =
   { common: 1, magic: 1, rare: 5, epic: 6, legendary: 8, ascendant: 12, ultimate: 16 };

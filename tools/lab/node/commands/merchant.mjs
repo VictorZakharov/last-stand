@@ -9,13 +9,16 @@ export default {
     + 'steps lit in turn and the stash dimmed till a ware is chosen, every rarity taken, a legendary and an ascendant '
     + 'among them, Auto-fill cheapest paying with rares and never with them, his full '
     + 'stock, a trade one common short held off and refused, one with enough made and saved, the stock one fewer, his '
-    + 'restock after three runs; Odo pictured close and over the shoulder); `--canary` puts the piece bought back in '
-    + 'his stock and leaves the stash dimmed with a ware chosen.',
+    + 'restock after three runs; the screen as drawn holding still from ware to ware, the stash full and empty, an '
+    + 'empty stash\'s card drawn whole; Odo pictured close and over the shoulder); `--canary` puts the piece bought '
+    + 'back in his stock, leaves the stash dimmed with a ware chosen, lets the deal\'s card follow its ware and draws '
+    + 'the empty card as words.',
   help: "Odo's trade at his counter: the screen within the window and his full stock, a trade one common short "
     + 'held off and refused, one with enough made (the gear given gone, his piece in the stash, the stock one '
     + 'fewer, saved), and his restock after three runs',
   options: {
-    canary: { kind: 'switch', help: 'put the piece bought back in his stock, which must be caught' },
+    canary: { kind: 'switch', help: 'put the piece bought back in his stock, the deal\'s card loose and the empty '
+      + 'card as words, each of which must be caught' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

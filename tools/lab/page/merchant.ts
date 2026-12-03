@@ -11,12 +11,16 @@
 // Trade clicked, the commons gone, the epic in the stash, the stock one fewer, saved. His other epic: Auto-fill
 // cheapest pays with a few rares, never an epic of his own and never the legendary or the ascendant. At wave 8 his
 // stock holds a legendary, bought with epics. Then three runs begun: a new stock, full again. The screen holds still
-// as each of his wares is chosen in turn (its box neither moving nor changing size: from review, "Clicking different
-// items causes layout shift"), and an empty stash shows its card in the "Offer gear" pane, lit with no ware chosen
-// (from review, "lets make this pane fancier"). `--canary` puts the epic back in his stock after the trade, and lets
-// the deal's card grow with its ware as it did: both must be caught.
+// as each of his wares is chosen in turn (its box as the engine draws it neither moving nor changing size: from
+// review, "Clicking different items causes layout shift"), and an empty stash shows its card in the "Offer gear"
+// pane, lit with no ware chosen, its chest, title and line each drawn apart (from review, "lets make this pane
+// fancier"). The screen is read where the engine draws it (`boxOf`): read off the page's copy, out of sight, it
+// held still while the drawn one moved 89.6 px. `--canary` puts the epic back in his stock after the trade, lets
+// the deal's card follow its ware's height as it did, and makes the empty card again with classes no rule knows,
+// drawn as words: each must be caught.
 import { Vec3 } from './sceneApi.ts';
-import { boxOf } from './lab';
+import { boxOf, kitDrawsItself } from './lab';
+import { drawnOpacity } from '../../../src/ui/kit/press';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity } from '../../../src/data/merchant';
@@ -139,29 +143,41 @@ function stepsAre(now: number, waiting: boolean, when: string, lines: string[], 
 /** how far the screen's box may move or change size from ware to ware (css px: a rounding) */
 const STEADY_PX = 1;
 
-/** The trade screen's box on the page now (css px). */
+/** The trade screen's box as the player sees it (css px): where the engine draws it (`boxOf`), as the page's own
+ *  box is out of sight. Read off the page, the box held still while the drawn one moved with each ware. */
 function boxNow(): DOMRect {
-  return element('#merchant .mc-box').getBoundingClientRect();
+  return boxOf(element('#merchant .mc-box'));
+}
+
+/** the class the canary swaps the deal's card's for, so no rule of the screen's sheet holds its height */
+const LOOSE_GOT = 'mc-got-loose';
+
+/** The deal's card as the canary leaves it, or as it is (`loose` off): its class swapped for one no rule knows, so it
+ *  follows its ware's height as it did before the review. Put back before the next ware is chosen, which the screen
+ *  writes into `.mc-got`. */
+async function loosen(lab: Lab, loose: boolean): Promise<void> {
+  const got = document.querySelector('#merchant .mc-got, #merchant .' + LOOSE_GOT)!;
+  got.classList.toggle('mc-got', !loose);
+  got.classList.toggle(LOOSE_GOT, loose);
+  await lab.step(2);
 }
 
 /**
  * Each of his wares chosen in turn and let go again: the screen's box must stand where it stood with none chosen,
- * as large. `canary`: the deal's card lets its height follow its ware again, as it did before the review.
+ * as large. `canary`: the deal's card follows its ware's height again, as it did before the review.
  */
 async function holdsStill(
   lab: Lab, canary: boolean, stash: string, lines: string[], problems: string[],
 ): Promise<void> {
-  const got = element('#merchant .mc-got');
-  if (canary) {
-    got.style.height = 'auto';
-    got.style.maxHeight = '220px';
-  }
+  if (canary) await loosen(lab, true);
   const first = boxNow();
   let worst = 0;
   let worstWare = '';
   for (const ware of [...document.querySelectorAll<HTMLElement>('#merchant .mc-wares .mc-item')]) {
+    if (canary) await loosen(lab, false);
     await lab.clickOn(ware);
     await lab.step(2);
+    if (canary) await loosen(lab, true);
     const now = boxNow();
     const moved = Math.max(Math.abs(now.top - first.top), Math.abs(now.height - first.height),
       Math.abs(now.left - first.left), Math.abs(now.width - first.width));
@@ -169,12 +185,9 @@ async function holdsStill(
       worst = moved;
       worstWare = ware.querySelector('.mc-name')?.textContent ?? '';
     }
+    if (canary) await loosen(lab, false);
     await lab.clickOn(ware);
     await lab.step(2);
-  }
-  if (canary) {
-    got.style.height = '';
-    got.style.maxHeight = '';
   }
   const wares = document.querySelectorAll('#merchant .mc-wares .mc-item').length;
   lines.push(`${stash}, each of his ${wares} wares chosen in turn: the screen moved ${worst.toFixed(1)} px at most`
@@ -182,6 +195,47 @@ async function holdsStill(
   if (worst > STEADY_PX) {
     problems.push(`${stash}, the screen moves ${worst.toFixed(1)} px as a ware is chosen (${worstWare})`);
   }
+}
+
+/** what the canary names the empty card's classes in place of `mc-empty`, so no rule of the screen's sheet knows
+ *  them and it draws the card as words, as it was drawn while the review's card was in the page's styles alone */
+const PLAIN_EMPTY = 'mc-plain';
+
+/** The empty card made again with its classes named so no rule knows them (`plain`), or as the screen made it: made
+ *  afresh, as the kit builds an element's panel as it comes and a class changed in place kept its picture. */
+function plainCard(plain: boolean, made: string): void {
+  const stash = element('#merchant .mc-stash');
+  stash.innerHTML = plain ? made.replaceAll('mc-empty', PLAIN_EMPTY) : made;
+}
+
+/** the least size of the empty card's chest as drawn (css px): a phone held sideways draws it at 34 of the box's px */
+const LEAST_ART = 16;
+
+/**
+ * The empty card's parts as the engine draws them: the chest a picture of its own, and the title over the line, each
+ * a box of its own, neither on the other. Drawn as words alone (its sheet's rules missing: the review's card was in
+ * the page's styles alone, which the engine never reads), the title and the line ran on as one line and the chest
+ * was lost.
+ */
+function cardParts(lines: string[], problems: string[]): void {
+  const card = document.querySelector(`#merchant :is(.mc-empty, .${PLAIN_EMPTY})`);
+  const art = card?.querySelector('svg');
+  const [title, line] = [card?.children[1], card?.children[2]];
+  if (!art || !title || !line) {
+    problems.push('the empty card has no chest, title or line');
+    return;
+  }
+  const artBox = boxOf(art);
+  const titleBox = boxOf(title);
+  const lineBox = boxOf(line);
+  // (each its own panel: a part drawn as a run of the card's words is read as the card's box, which passes for any)
+  const artShown = kitDrawsItself(art) && Math.min(artBox.width, artBox.height) >= LEAST_ART;
+  const stacked = kitDrawsItself(title) && kitDrawsItself(line) && titleBox.bottom <= lineBox.top + 1
+    && artBox.bottom <= titleBox.top + 1;
+  lines.push(`the empty card: its chest ${artShown ? `drawn ${artBox.width.toFixed(0)} px` : 'not drawn'}, `
+    + `${stacked ? 'the chest, the title and the line one under another' : 'its parts not one under another'}`);
+  if (!artShown) problems.push('the empty card\'s chest is not drawn');
+  if (!stacked) problems.push('the empty card\'s title and line are not drawn apart, one under another');
 }
 
 /** An empty stash: the "Offer gear" pane shows its card, within the window, lit with no ware chosen; and the screen
@@ -195,17 +249,23 @@ async function emptyCard(
   showMerchant(false);
   showMerchant(true);
   await lab.step(SETTLE);
-  const card = document.querySelector<HTMLElement>('#merchant .mc-stash .mc-empty');
-  const box = card?.getBoundingClientRect();
-  const inside = !!box && box.left >= -1 && box.top >= -1
+  const made = element('#merchant .mc-stash').innerHTML;
+  if (canary) plainCard(true, made);
+  await lab.step(2);
+  const card = document.querySelector<HTMLElement>(`#merchant .mc-stash :is(.mc-empty, .${PLAIN_EMPTY})`);
+  const box = card ? boxOf(card) : null;
+  const inside = !!box && box.width > 0 && box.left >= -1 && box.top >= -1
     && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
-  const lit = !!card && Number(getComputedStyle(element('#merchant .mc-stash')).opacity) > 0.9;
+  const lit = !!card && drawnOpacity(element('#merchant .mc-stash')) > 0.9;
   const shown = card ? 'its card shown' : 'no card';
   lines.push(`an empty stash: ${shown}, ${inside ? 'within the window' : 'not within it'}, `
     + `${lit ? 'lit' : 'dimmed'} with no ware chosen`);
   if (!card) problems.push('an empty stash shows no card in the "Offer gear" pane');
   else if (!inside) problems.push('the empty stash\'s card leaves the window');
   if (card && !lit) problems.push('the empty stash\'s card is dimmed with the pane');
+  cardParts(lines, problems);
+  if (canary) plainCard(false, made);
+  await lab.step(2);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   moments.push(await lab.screen('merchant-empty', ['an empty stash: its card in the "Offer gear" pane']));
@@ -451,9 +511,11 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const caughtStock = problems.some((line) => line.startsWith('his stock holds'));
   const caughtWaiting = problems.some((line) => line.includes('the stash still waits'));
   const caughtShift = problems.some((line) => line.includes('as a ware is chosen'));
-  const caught = caughtStock && caughtWaiting && caughtShift;
-  lines.push(`canary: ${caught ? 'caught' : 'missed'} (the piece bought put back in his stock: `
-    + `${caughtStock ? 'found' : 'unseen'}; the stash left waiting with a ware chosen: ${caughtWaiting ? 'found' : 'unseen'}; `
-    + `the deal's card following its ware: ${caughtShift ? 'found' : 'unseen'})`);
+  const caughtPlain = problems.some((line) => line.startsWith('the empty card'));
+  const caught = caughtStock && caughtWaiting && caughtShift && caughtPlain;
+  const said = (found: boolean): string => (found ? 'found' : 'unseen');
+  lines.push(`canary: ${caught ? 'caught' : 'missed'} (the piece bought put back in his stock: ${said(caughtStock)}; `
+    + `the stash left waiting with a ware chosen: ${said(caughtWaiting)}; `
+    + `the deal's card following its ware: ${said(caughtShift)}; the empty card drawn as words: ${said(caughtPlain)})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }

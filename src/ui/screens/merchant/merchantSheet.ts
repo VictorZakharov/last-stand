@@ -42,6 +42,28 @@ function pieceWidth(list: Panel | null, inStash: boolean): number {
  *  the lobby's scale, so the window's share times that scale on the screen). */
 const stashMost = (): number => innerHeight * (UPRIGHT() ? 0.26 : SHORT() ? 0.34 : 0.4);
 
+/** the lines kept for the hint, what's missing and what he says, whatever they say (`min-height: 2.5em`) */
+const HINT_LINES = 2;
+/** their line's height (`line-height: 1.25`) */
+const LINE = 1.25;
+
+/** An empty stash: a card in the "Offer gear" pane in place of a dim line (from review, "lets make this pane
+ *  fancier"), filling the pane and lit whether a ware is chosen or not: a chest in a gold glow, a title and how to
+ *  fill it, framed in gold and dashed as the empty places elsewhere are. */
+const EMPTY: Sheet = [
+  { at: '.mc-give.empty .mc-stash', box: { grow: 1, direction: 'column', maxHeight: 'auto', overflow: 'visible' },
+    look: { opacity: 1 } },
+  { at: '.mc-empty', flex: true, box: () => ({ grow: 1, width: '100%', direction: 'column', alignItems: 'center',
+    justify: 'center', gap: SHORT() ? 3 : 6, padding: SHORT() ? [10, 12] : [22, 16], border: 1 }),
+    look: { fill: [alpha(GOLD, 0.16), 'rgba(0,0,0,0)'], radial: { y: 0.35, stop: 0.7 }, border: alpha(GOLD, 0.45),
+      radius: 4, dash: 4 } },
+  { at: '.mc-empty-art', box: () => (SHORT() ? { width: 34, height: 34 } : { width: 64, height: 64 }) },
+  { at: '.mc-empty-art svg', picture: () => (SHORT() ? [34, 34] : [64, 64]) },
+  { at: '.mc-empty-title', text: () => ({ face: 'display', weight: 700, size: SHORT() ? 14 : 16, spacing: 0.96,
+    upper: true, color: PALE, align: 'center', whole: true }) },
+  { at: '.mc-empty-line', box: { maxWidth: 442 }, text: { size: 13, line: 1.35, color: INK_DIM, align: 'center' } },
+];
+
 /** The box, its face and name, and the two columns. */
 const FRAMEWORK: Sheet = [
   ...HELP_TEXT,
@@ -66,11 +88,14 @@ const FRAMEWORK: Sheet = [
 /** The steps: framed, each with its numbered disc, the next lit, those before ticked. */
 const STEPS: Sheet = [
   { at: '.mc-step', flex: true, box: () => ({ direction: 'column', padding: SHORT() ? [5, 8] : [8, 10], border: 1 }),
-    look: { fill: 'rgba(255,255,255,.015)', border: alpha(FRAME, 0.25), radius: 4 } },
+    // (lit from its top, as a lamp over a counter: from review, "lets make this pane fancier")
+    look: { fill: ['rgba(255,231,176,.05)', 'rgba(0,0,0,.18)'], border: alpha(FRAME, 0.3), radius: 4,
+      shadow: { blur: 8, y: 2, color: 'rgba(0,0,0,.45)' } } },
   // (the stash's step down to the column's foot; the deal as tall as it holds: the page's `align-self: stretch` on
   // a row of `auto` height)
   { at: '.mc-give', box: { grow: 1 } },
-  { at: '.mc-step.now', look: { fill: alpha(GOLD, 0.05), border: alpha(GOLD, 0.7) } },
+  { at: '.mc-step.now', look: { fill: [alpha(GOLD, 0.09), alpha(GOLD, 0.02)], border: alpha(GOLD, 0.7),
+    shadow: { blur: 12, color: alpha(GOLD, 0.18) } } },
   { at: '.mc-head', flex: true, box: { direction: 'row', justify: 'between', alignItems: 'center', gap: 8 } },
   { at: '.mc-label', flex: true, box: { direction: 'row', alignItems: 'center', gap: 8 },
     text: { face: 'display', weight: 700, size: 15, spacing: 0.75, upper: true, color: PALE, whole: true } },
@@ -80,7 +105,9 @@ const STEPS: Sheet = [
   { at: '.mc-step.now .mc-num', look: { fill: GOLD } },
   { at: '.mc-step.done .mc-num', look: { fill: '#46a84a' }, says: '✓', text: { color: '#fff' } },
   { at: ':is(.mc-restock, .mc-count)', text: { size: 13, color: INK_DIM, whole: true } },
-  { at: '.mc-hint', box: { margin: [4, 0, 0, 0] }, text: { size: 13, color: INK_DIM, align: 'start' } },
+  // (two lines kept for the hint, whatever it says: the box is centred, and a line more or less moved it)
+  { at: '.mc-hint', box: { margin: [4, 0, 0, 0], minHeight: HINT_LINES * 13 * LINE },
+    text: { size: 13, line: LINE, color: INK_DIM, align: 'start' } },
   { at: '.mc-give.waiting .mc-hint', text: { color: GOLD } },
 ];
 
@@ -91,6 +118,7 @@ const PIECES: Sheet = [
   { at: '.mc-stash', scrolls: true, box: () => ({ overflow: 'scroll', maxHeight: stashMost(),
     padding: [0, STASH_PAD, 0, 0] }) },
   { at: '.mc-give.waiting .mc-stash', look: { opacity: 0.35 } },
+  ...EMPTY,
   {
     at: '.mc-item',
     flex: true,
@@ -123,9 +151,12 @@ const DEAL: Sheet = [
   { at: '.mc-deal-row', flex: true, box: { direction: 'column', gap: 6, margin: [6, 0, 0, 0] } },
   { at: '.mc-side', box: { margin: [0, 0, 4, 0] },
     text: { size: 12, upper: true, spacing: 0.72, color: INK_DIM, align: 'start' } },
-  { at: '.mc-got', flex: true, scrolls: true, box: () => ({ overflow: 'scroll', maxHeight: SHORT() ? 70 : 220 }) },
+  // (a fixed height, whatever the ware's lines: its own height moved the centred box with each ware chosen; from
+  // review, "Clicking different items causes layout shift")
+  { at: '.mc-got', flex: true, scrolls: true, box: () => ({ overflow: 'scroll', height: SHORT() ? 70 : 220 }) },
   { at: '.mc-got .tt-card', box: { width: 'auto', padding: [6, 8] }, text: { size: 12 } },
-  { at: '.mc-none', box: { padding: [14, 8], border: 1 }, look: { border: alpha(FRAME, 0.4), radius: 3 },
+  { at: '.mc-none', flex: true, box: { grow: 1, justify: 'center', padding: [14, 8], border: 1 },
+    look: { border: alpha(FRAME, 0.4), radius: 3, dash: 3 },
     text: { size: 13, color: INK_DIM, align: 'center' } },
   { at: '.mc-swap', box: () => ({ alignSelf: 'center', display: SHORT() ? 'none' : 'flex' }),
     says: '⇅', text: { size: 22, line: 1, color: GOLD } },
@@ -136,10 +167,11 @@ const DEAL: Sheet = [
   { at: '.mc-bar.enough .mc-fill', look: { fill: '#389038' } },
   { at: '.mc-sum', text: { size: 14, line: 26 / 14, color: INK, align: 'center',
     shadows: [{ x: 0, y: 1, blur: 2, color: '#000' }] } },
-  { at: '.mc-need', box: { margin: [4, 0, 0, 0], minHeight: 13 * 1.2 }, text: { size: 13, color: '#ffb27a',
-    align: 'start' } },
+  { at: '.mc-need', box: { margin: [4, 0, 0, 0], minHeight: HINT_LINES * 13 * LINE },
+    text: { size: 13, line: LINE, color: '#ffb27a', align: 'start' } },
   { at: '.mc-need.ok', text: { color: '#7ad87e' } },
-  { at: '.mc-said', box: { margin: 0, minHeight: 14 * 1.2 }, text: { size: 14, color: PALE, align: 'center' } },
+  { at: '.mc-said', box: { margin: 0, minHeight: HINT_LINES * 14 * LINE },
+    text: { size: 14, line: LINE, color: PALE, align: 'center' } },
   { at: '.mc-row', flex: true, box: { direction: 'row', wrap: true, justify: 'center', alignItems: 'center', gap: 16 } },
   { at: '.mc-row .btn', box: () => ({ minHeight: TOUCH() ? finger(36) : undefined }) },
   { at: '.mc-trade', box: { minWidth: 150 }, text: { size: 18 } },

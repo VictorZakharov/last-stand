@@ -30,9 +30,13 @@
 .mc-restock, .mc-count { font-size: 13px; color: var(--ink-dim); }
 
 // --- the steps: a numbered disc each; the next to do lit, a done one ticked ---
-.mc-step { padding: 8px 10px; border: 1px solid rgba($frame, .25); border-radius: 4px; background: rgba(255, 255, 255, .015);
+// (each lit from its top, as a lamp over a counter, the one to do next glowing: from review, "lets make this pane
+// fancier")
+.mc-step { padding: 8px 10px; border: 1px solid rgba($frame, .3); border-radius: 4px;
+  background: linear-gradient(rgba(255, 231, 176, .05), rgba(0, 0, 0, .18)); box-shadow: 0 2px 8px rgba(0, 0, 0, .45);
   transition: border-color .2s, background-color .2s; }
-.mc-step.now { border-color: rgba(#ffd27a, .7); background: rgba(#ffd27a, .05); }
+.mc-step.now { border-color: rgba(#ffd27a, .7); background: linear-gradient(rgba(#ffd27a, .09), rgba(#ffd27a, .02));
+  box-shadow: 0 0 12px rgba(#ffd27a, .18); }
 .mc-num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 700 13px var(--font-display);
   color: #1a120a; background: rgba($frame, .7); }
 .mc-step.now .mc-num { background: #ffd27a; }
@@ -113,12 +117,12 @@
 // fancier"): his emblem, a title and a line, lit as the pane is, never dimmed with it ---
 .mc-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 22px 16px; text-align: center; border: 1px dashed rgba(#ffd27a, .45); border-radius: 4px;
-  background: radial-gradient(ellipse at 50% 35%, rgba(#ffd27a, .1), transparent 70%); }
+  background: radial-gradient(circle at 50% 35%, rgba(#ffd27a, .16), transparent 70%); }
 // (in the middle of the pane, which the deal's column makes tall on a desktop: at its top it left a gap under it)
 .mc-give.empty { display: flex; flex-direction: column; }
 .mc-give.empty .mc-stash { flex: 1; display: flex; align-items: center; max-height: none; overflow: visible; }
 .mc-give.empty .mc-empty { flex: 1; }
-.mc-empty-art { width: 54px; height: 54px; color: #d8b060; }
+.mc-empty-art { width: 64px; height: 64px; color: #d8b060; }
 .mc-empty-art svg { width: 100%; height: 100%; }
 .mc-empty-title { font: 700 16px var(--font-display); letter-spacing: .06em; text-transform: uppercase;
   color: #ffe7b0; }
