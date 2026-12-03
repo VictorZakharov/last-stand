@@ -9,7 +9,7 @@
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { shopShows, soldFrom } from '../../../game/decorShop';
-import { DECOR, FAR_OVER, priceTag, type DecorId } from '../../../data/decor';
+import { DECOR, FAR_OVER, rarityCount, type DecorId } from '../../../data/decor';
 import { buyDecor, curioWorth, payableFor, payFor, worthOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
@@ -71,8 +71,14 @@ function render(): void {
   $('#db-name').textContent = def.name;
   $('#decor-buy .db-line').textContent = def.line;
   $('#decor-buy .db-value').textContent = shown(def.price);
-  // (in gear, and as his tag by the piece says it: a legendary pays as much as an epic)
-  $('#decor-buy .db-unit').textContent = `in gear: ${priceTag(open.id)} (each worth an epic)`;
+  // (in gear, as his tag by the piece says it, the rarity in its own colour; any gear worth as much pays too)
+  const [count, rarity] = def.cost;
+  const unit = $('#decor-buy .db-unit');
+  const named = document.createElement('b');
+  named.className = 'db-rarity';
+  named.style.color = rarityOf(rarity).color;
+  named.textContent = rarityCount(count, rarity);
+  unit.replaceChildren('in gear: ', named, ', or any gear worth as much');
   const stash = bought ? [] : payableFor(G.profile);
   for (const id of [...given]) if (!stash.some((it) => it.id === id)) given.delete(id);
   const list = $('#decor-buy .db-given');

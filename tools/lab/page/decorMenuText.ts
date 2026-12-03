@@ -72,7 +72,10 @@ function rowHeights(): { said: string; uneven: boolean } {
 }
 
 /** The page put in touch mode by a finger's tap on the menu's title (a tap on the world would land on the menu). */
-async function tappedIn(lab: Lab): Promise<boolean> {
+export async function tappedIn(lab: Lab): Promise<boolean> {
+  // (scrolled into view first: on an upright phone the menu's box scrolls, and the title's place lay over a row)
+  menu().querySelector<HTMLElement>('.sm-title')!.scrollIntoView({ block: 'nearest' });
+  await window.__labClock.realFrame();
   const title = menu().querySelector<HTMLElement>('.sm-title')!.getBoundingClientRect();
   await lab.tap({ x: title.left + title.width / 2, y: title.top + title.height / 2 });
   await lab.step(LAID_OUT);

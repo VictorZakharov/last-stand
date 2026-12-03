@@ -8,10 +8,19 @@
 // many shown is refused, said in words. Every change is kept at once (loot/decor.ts `keepArrangement`) and the room
 // shows it (world/recordsDecor.ts). Both columns keep a row for every spot and every curio there could be, so nothing
 // moves as curios are bought or moved (from Victor's review rules: aligned, no layout shift).
+// Each curio has a tick by it, and Auto-place lays out the ticked ones over the room, spread and never side by side
+// (loot/decor.ts `autoPlaced`; from play, Kenneth's "some on the bookcases, one on top, one on the table, a couple
+// above the fire"); the tick in the column's heading ticks them all or none. A curio pointed at in the list (or
+// tapped) shows a picture of it beside it, so the player knows what it is: its model drawn by the guide's portraits
+// (ui/guide/portraits.ts), in a card of the menu's own (`.cu-peek`) kept inside the window. Not the game's tooltip:
+// the engine draws that on its canvas, under the menu the page paints, and the picture stood hidden behind it.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId } from '../../../data/decor';
-import { arrangementOf, keepArrangement, placed, slotDecor, type Arrangement } from '../../../loot/decor';
+import { arrangementOf, autoPlaced, keepArrangement, placed, slotDecor, type Arrangement } from '../../../loot/decor';
+import { rarityOf } from '../../../loot/items';
+import { input } from '../../../core/input';
+import { portrait, portraitMade } from '../../guide/portraits';
 import { showRecordsDecor } from '../../../world/recordsDecor';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
@@ -24,6 +33,17 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 
 /** the curio chosen, to be put on the next spot chosen */
 let chosen: DecorId | null = null;
+
+/** the curios Auto-place may use (unticked ones left out); a curio bought since the menu was last open comes ticked */
+const unticked = new Set<DecorId>();
+/** the curio whose picture shows (pointed at, or tapped), and its row */
+let pictured: DecorId | null = null;
+/** each curio's picture as an image's source, made once from its portrait */
+const pictureSrc = new Map<DecorId, string>();
+/** the picture's size (css px, at the UI's scale): its room kept whether it's made yet or not */
+export const PICTURE_PX = 160;
+/** the gap kept between the picture's card and its row, and the window's edges (css px) */
+const PEEK_GAP = 8;
 
 /** Whether the menu is up. */
 export const curiosOpen = (): boolean => !$('#curios').classList.contains('hidden');
@@ -38,6 +58,80 @@ function row(left: string, right: string, picked: boolean, empty: boolean, onPic
   $('.cu-where', b).textContent = right;
   b.addEventListener('click', () => { sfx.click(); onPick(); });
   return b;
+}
+
+/** a picture's source as kept: WebP, some 15 KB where a PNG was ten times that */
+const sourceOf = (pic: HTMLCanvasElement): string => pic.toDataURL('image/webp', 0.9);
+
+/** Curio `id`'s picture as an image's source, or '' while it's being made (its making asked for). */
+function pictureOf(id: DecorId): string {
+  const have = pictureSrc.get(id);
+  if (have) return have;
+  const pic = portraitMade(`curio:${id}`);
+  if (pic) {
+    pictureSrc.set(id, sourceOf(pic));
+    return pictureSrc.get(id)!;
+  }
+  void portrait(`curio:${id}`).then((made) => {
+    if (!made) return;
+    pictureSrc.set(id, sourceOf(made));
+    const img = document.querySelector<HTMLImageElement>(`#curios .cu-peek img[data-curio="${id}"]`);
+    if (img) {
+      img.src = pictureSrc.get(id)!;
+      img.parentElement!.classList.remove('making');
+    }
+  });
+  return '';
+}
+
+/** The picture's card (`.cu-peek`), made the first time it's asked for, over the menu in its own layer. */
+function peek(): HTMLElement {
+  let card = document.querySelector<HTMLElement>('#curios .cu-peek');
+  if (!card) {
+    card = document.createElement('div');
+    card.className = 'cu-peek hidden';
+    card.setAttribute('aria-hidden', 'true');
+    card.innerHTML = '<div class="cu-pic"><img alt=""></div><div class="cu-peek-name"></div>';
+    $('#curios').append(card);
+  }
+  return card;
+}
+
+/** Where a card `w` by `h` (css px) stands by `row`: right of it, else left, else above or below it, always
+ *  inside the window. */
+function peekAt(row: DOMRect, w: number, h: number): { x: number; y: number } {
+  const clamp = (v: number, most: number): number => Math.max(PEEK_GAP, Math.min(v, most - PEEK_GAP));
+  const right = row.right + PEEK_GAP, left = row.left - PEEK_GAP - w;
+  if (right + w <= innerWidth - PEEK_GAP || left >= PEEK_GAP) {
+    const x = right + w <= innerWidth - PEEK_GAP ? right : left;
+    return { x, y: clamp(row.top + row.height / 2 - h / 2, innerHeight - h) };
+  }
+  // (no room beside it, an upright phone's: over the row where it fits, else under it)
+  const above = row.top - PEEK_GAP - h;
+  const y = above >= PEEK_GAP ? above : row.bottom + PEEK_GAP;
+  return { x: clamp(row.left + row.width / 2 - w / 2, innerWidth - w), y: clamp(y, innerHeight - h) };
+}
+
+/** Curio `id`'s picture shown by `row` (beside it, inside the window); on touch it stays till the next tap. */
+function showPicture(id: DecorId, row: HTMLElement): void {
+  pictured = id;
+  const src = pictureOf(id);
+  const card = peek();
+  card.style.setProperty('--c', rarityOf(DECOR[id].cost[1]).color);
+  const img = $<HTMLImageElement>('img', card);
+  img.dataset.curio = id;
+  if (src) img.src = src; else img.removeAttribute('src');
+  $('.cu-pic', card).classList.toggle('making', !src);
+  $('.cu-peek-name', card).textContent = DECOR[id].name;
+  card.classList.remove('hidden');
+  const at = peekAt(row.getBoundingClientRect(), card.offsetWidth, card.offsetHeight);
+  card.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+}
+
+/** The picture put away (the pointer left its row, or the next tap came). */
+function hidePicture(): void {
+  pictured = null;
+  document.querySelector('#curios .cu-peek')?.classList.add('hidden');
 }
 
 /** `after` kept as the slot's arrangement and shown in the room. */
@@ -107,11 +201,42 @@ function render(clear = true): void {
   const list = $('#curios .cu-pieces');
   list.replaceChildren(...pieces.map((id) => {
     const spot = spotOf.get(id);
-    return row(DECOR[id].name, spot ? DISPLAY_SPOTS[spot].name : 'In storage', id === chosen, !spot, () => {
+    const b = row(DECOR[id].name, spot ? DISPLAY_SPOTS[spot].name : 'In storage', id === chosen, !spot, () => {
       chosen = chosen === id ? null : id;
       render();
+      // (a tap shows its picture too, pinned by the row drawn again)
+      if (input.touchMode) showPicture(id, list.querySelector<HTMLElement>(`.cu-line[data-curio="${id}"] .cu-item`)!);
     });
+    b.addEventListener('mouseenter', () => { if (!input.touchMode) showPicture(id, b); });
+    b.addEventListener('mouseleave', () => { if (!input.touchMode) hidePicture(); });
+    // (its tick: whether Auto-place may use it, a box of its own beside the row, so ticking chooses nothing)
+    const tick = document.createElement('label');
+    tick.className = 'cu-tick';
+    tick.title = 'Auto-place may use it';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !unticked.has(id);
+    box.setAttribute('aria-label', `Auto-place may use the ${DECOR[id].name}`);
+    box.addEventListener('change', () => {
+      sfx.click();
+      if (box.checked) unticked.delete(id); else unticked.add(id);
+      showTicks(pieces);
+    });
+    tick.append(box);
+    const line = document.createElement('div');
+    line.className = 'cu-line';
+    line.dataset.curio = id;
+    line.setAttribute('role', 'listitem');
+    b.removeAttribute('role');
+    line.append(tick, b);
+    return line;
   }));
+  showTicks(pieces);
+  // (drawn again under the pointer: its picture kept by the new row, which no pointer entered)
+  if (pictured && !input.touchMode) {
+    const under = list.querySelector<HTMLElement>(`.cu-line[data-curio="${pictured}"] .cu-item`);
+    if (under?.matches(':hover')) showPicture(pictured, under); else hidePicture();
+  }
   if (!pieces.length) {
     const none = document.createElement('p');
     none.className = 'cu-none';
@@ -125,11 +250,40 @@ function render(clear = true): void {
   store.disabled = !chosen || !spotOf.has(chosen);
 }
 
+/** The heading's tick and Auto-place's button as the ticks stand among `pieces` (the curios owned). */
+function showTicks(pieces: readonly DecorId[]): void {
+  const all = $<HTMLInputElement>('#curios .cu-all input');
+  const ticked = pieces.filter((id) => !unticked.has(id)).length;
+  all.checked = pieces.length > 0 && ticked === pieces.length;
+  all.indeterminate = ticked > 0 && ticked < pieces.length;
+  all.disabled = !pieces.length;
+  $<HTMLButtonElement>('#curios .cu-auto').disabled = !ticked;
+}
+
+/** Auto-place pressed: the ticked curios laid out over the room, the rest in storage; said in words. */
+function autoPlace(): void {
+  const ticked = DECOR_IDS.filter((id) => slotDecor(G.profile).has(id) && !unticked.has(id));
+  if (!ticked.length) return;
+  sfx.click();
+  const after = autoPlaced(ticked);
+  keep(after);
+  chosen = null;
+  render();
+  const left = ticked.length - after.size;
+  $('#curios .cu-said').textContent = `${after.size} set out round the room, spread apart`
+    + (left ? `; ${left} in storage.` : '.');
+}
+
 /** The menu shown, or put away. */
 function showCurios(on: boolean): void {
   $('#curios').classList.toggle('hidden', !on);
   chosen = null;
-  if (on) render();
+  hidePicture();
+  if (on) {
+    render();
+    // (the pictures of the curios owned made behind the lobby as the menu opens, so one pointed at is ready)
+    for (const id of DECOR_IDS) if (slotDecor(G.profile).has(id)) pictureOf(id);
+  }
 }
 
 dialog({ open: curiosOpen, close: () => showCurios(false) });
@@ -151,6 +305,18 @@ screen({
       render();
       $('#curios .cu-said').textContent = `The ${name} is in storage.`;
     };
+    $('#curios .cu-auto').onclick = autoPlace;
+    $<HTMLInputElement>('#curios .cu-all input').onchange = (e) => {
+      sfx.click();
+      const on = (e.target as HTMLInputElement).checked;
+      for (const id of DECOR_IDS) if (on) unticked.delete(id); else unticked.add(id);
+      render(false);
+    };
+    $('#curios .cu-pieces').addEventListener('scroll', () => { if (!input.touchMode) hidePicture(); });
+    // (on touch a tap anywhere but a curio's row puts the picture away; a row's own tap shows its own)
+    document.addEventListener('pointerdown', (e) => {
+      if (pictured && input.touchMode && !(e.target as Element).closest?.('.cu-pieces .cu-item')) hidePicture();
+    }, true);
     $('#curios .cu-close').onclick = () => {
       sfx.click();
       showCurios(false);

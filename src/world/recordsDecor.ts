@@ -29,6 +29,9 @@ export const recordsDecor = (): readonly RecordsPiece[] => pieces;
 /** Piece `id` built afresh in the room's materials, each part a mesh of its own (the lab's), or none before the
  *  room is built. */
 export const unmergedPiece = (id: DecorId): Node | null => (mats ? buildPiece(id, mats, false) : null);
+/** Piece `id` built as the room builds it, for its picture in the curios menu (ui/guide/portraits.ts); null before the
+ *  room is built. */
+export const curioPiece = (id: DecorId): Node | null => (mats ? buildPiece(id, mats) : null);
 
 /** `p` stood on `spot`: in the group its furniture goes with, at the spot's middle, turned to the room. */
 function standOn(p: RecordsPiece, spot: SpotId): void {

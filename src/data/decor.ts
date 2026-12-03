@@ -6,6 +6,7 @@
 // stat, no power, nothing a run reads. Each model is world/decor/<id>.ts.
 import type { VillageObject } from './village';
 import { RARITY_VALUE } from './merchant';
+import type { RarityId } from '../types';
 
 declare module './village' {
   interface VillageUses { curios: true; decor: true }
@@ -19,91 +20,107 @@ export const DECOR_IDS = [
 ] as const;
 export type DecorId = (typeof DECOR_IDS)[number];
 
-/**
- * A piece: its name, a line on it (the buy card's), what Odo asks for it (in the cheapest common's, as his trade's
- * prices are: `worth` in loot/merchant.ts; set in legendaries, `legendaries`, below), the display spot it takes as it's
- * bought, while that's free (spread over every piece of furniture, so a slot owning them all shows some on each), and whether it's a grand piece: built the same size as the rest but shown half as big
- * again on the shop's plinths and the records' table, where only grand pieces are sold.
- */
-export interface DecorDef { name: string; line: string; legendaries: number; price: number; spot: SpotId; grand?: true }
+/** The rarities a curio's price is set in: any but common. */
+export type CurioRarity = Exclude<RarityId, 'common'>;
 
-/** How much a legendary pays toward a curio: an epic's worth, as he'd never trade one but takes it for a trinket (a level-1
- *  epic is worth 20 of the cheapest common's; higher-level gear is worth a tenth more a level, as in his trade). */
-export const LEGENDARY_WORTH = RARITY_VALUE.epic;
+/**
+ * A piece: its name, a line on it (the buy card's), what Odo asks for it (`cost`: so many pieces of a rarity, as his tag
+ * says it; `price`, that in the cheapest common's, as his trade's prices are: `worth` in loot/merchant.ts), the display
+ * spot it takes as it's bought, while that's free (spread over every piece of furniture, so a slot owning them all shows
+ * some on each), and whether it's a grand piece: built the same size as the rest but shown half as big again on the
+ * shop's plinths and the records' table, where only grand pieces are sold.
+ */
+export interface DecorDef {
+  name: string; line: string; cost: readonly [number, CurioRarity]; price: number; spot: SpotId; grand?: true;
+}
+
+/** What a level-1 piece of each rarity pays toward a curio, in the cheapest common's (higher-level gear a tenth more a
+ *  level, as in his trade): his trade's worth up to epic, and above it each rung a few of the one under, as they drop
+ *  (a legendary about a third as often as an epic deep in a run, an ascendant a tenth as often as a legendary, an
+ *  ultimate a quarter as often as an ascendant: `LOOT.rarityWeights` in data/waves.ts). He'd never trade a legendary or
+ *  better, but takes one for a trinket. (Every legendary once paid an epic's worth, and every piece was priced in
+ *  legendaries: from play, Kenneth's "not everything should cost legendaries", the mirror among the cheap.) */
+export const CURIO_WORTH: Record<RarityId, number> = { ...RARITY_VALUE, legendary: 50, ascendant: 200, ultimate: 800 };
 /** A grand piece's size over a plain one's where it stands on a grand spot. */
 export const GRAND_SCALE = 1.6;
 
-/** The table `DECOR` is made from: what each asks in level-1 legendaries (from play, Kenneth's: "prices go up a lot... the
- *  dear pieces cost many legendaries"): three for the plainest, four to six in the middle, eight to twelve for the top. */
+/** The table `DECOR` is made from: what each asks, in pieces of one rarity. The plain household pieces (an inkwell, a
+ *  bell, a mirror, a compass) magics and rares, the finer ones epics, jewellery and the larger pieces legendaries, the
+ *  grandest few (a globe, an armillary, the pearls, the crown) ascendants, and the ship alone an ultimate. */
 const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
   amulet: { name: 'Amulet under Glass', line: 'A sapphire amulet on its chain, laid on a cushion under a glass cloche.',
-    legendaries: 7, spot: 'mantel-2' },
-  armillary: { name: 'Brass Armillary', line: 'A great armillary sphere of brass rings turning on its stand.', legendaries: 8,
+    cost: [5, 'legendary'], spot: 'mantel-2' },
+  armillary: { name: 'Brass Armillary', line: 'A great armillary sphere of brass rings turning on its stand.', cost: [2, 'ascendant'],
     spot: 'table-centre', grand: true },
   bell: { name: 'Brass Hand Bell', line: 'A hand bell of polished brass with a turned wooden handle, on its block.',
-    legendaries: 3, spot: 'bookcase-door-2' },
-  brooch: { name: 'Moonstone Brooch', line: 'A silver brooch round a pale moonstone, on a velvet pad.', legendaries: 3,
+    cost: [3, 'rare'], spot: 'bookcase-door-2' },
+  brooch: { name: 'Moonstone Brooch', line: 'A silver brooch round a pale moonstone, on a velvet pad.', cost: [2, 'legendary'],
     spot: 'desk' },
-  bust: { name: 'Marble Bust', line: 'A marble portrait bust, a cloak pinned at his shoulder, on a turned socle.', legendaries: 8,
+  bust: { name: 'Marble Bust', line: 'A marble portrait bust, a cloak pinned at his shoulder, on a turned socle.', cost: [6, 'legendary'],
     spot: 'bookcase-trophies-3', grand: true },
-  candlesticks: { name: 'Brass Candlesticks', line: 'A pair of turned brass candlesticks, their tapers new.', legendaries: 4,
+  candlesticks: { name: 'Brass Candlesticks', line: 'A pair of turned brass candlesticks, their tapers new.', cost: [5, 'magic'],
     spot: 'mantel-1' },
   chessSet: { name: 'Carved Chess Set', line: 'A board of dark and pale squares, the pieces carved in ivory and ebony.',
-    legendaries: 8, spot: 'bookcase-trophies-1' },
-  compass: { name: 'Brass Compass', line: 'A mariner\'s compass in its open brass case, its needle quivering.', legendaries: 5,
+    cost: [3, 'epic'], spot: 'bookcase-trophies-1' },
+  compass: { name: 'Brass Compass', line: 'A mariner\'s compass in its open brass case, its needle quivering.', cost: [4, 'rare'],
     spot: 'shelf-3' },
   crown: { name: 'Gem-set Crown', line: 'A small gold crown set with rubies and sapphires, on its velvet cushion.',
-    legendaries: 10, spot: 'bookcase-trophies-2' },
-  crystals: { name: 'Amethyst Cluster', line: 'A cluster of amethyst crystals grown from a stone base.', legendaries: 6,
+    cost: [3, 'ascendant'], spot: 'bookcase-trophies-2' },
+  crystals: { name: 'Amethyst Cluster', line: 'A cluster of amethyst crystals grown from a stone base.', cost: [2, 'epic'],
     spot: 'mantel-6' },
-  dagger: { name: 'Ornate Dagger', line: 'A gilt-hilted dagger with a garnet pommel, cradled on its stand.', legendaries: 6,
+  dagger: { name: 'Ornate Dagger', line: 'A gilt-hilted dagger with a garnet pommel, cradled on its stand.', cost: [3, 'epic'],
     spot: 'shelf-4' },
-  gemDish: { name: 'Dish of Loose Gems', line: 'A pewter dish of cut stones, waiting for their settings.', legendaries: 6,
+  gemDish: { name: 'Dish of Loose Gems', line: 'A pewter dish of cut stones, waiting for their settings.', cost: [3, 'legendary'],
     spot: 'mantel-3' },
   gemTray: { name: 'Tray of Cut Gems', line: 'Six cut stones, each in its hollow of a velvet tray in a brass-cornered box.',
-    legendaries: 7, spot: 'shelf-6' },
+    cost: [4, 'legendary'], spot: 'shelf-6' },
   globe: { name: 'Brass Globe', line: 'A great globe of the world on a brass meridian, its seas blue and its lands painted.',
-    legendaries: 10, spot: 'bookcase-door-3', grand: true },
-  goblet: { name: 'Jewelled Goblet', line: 'A gold goblet set round its bowl with rubies and sapphires.', legendaries: 8,
+    cost: [2, 'ascendant'], spot: 'bookcase-door-3', grand: true },
+  goblet: { name: 'Jewelled Goblet', line: 'A gold goblet set round its bowl with rubies and sapphires.', cost: [4, 'legendary'],
     spot: 'stack-1' },
   handMirror: { name: 'Silver Hand Mirror', line: 'A silver hand mirror, its glass bright, propped on a little easel.',
-    legendaries: 6, spot: 'shelf-5' },
+    cost: [4, 'rare'], spot: 'shelf-5' },
   helm: { name: 'Plumed Helm', line: 'A nasal helm of polished plate with brass strips and a red plume, on a carved head.',
-    legendaries: 9, spot: 'mantel-4', grand: true },
-  hourglass: { name: 'Brass Hourglass', line: 'An hourglass in a brass frame, its sand run through.', legendaries: 4,
+    cost: [6, 'legendary'], spot: 'mantel-4', grand: true },
+  hourglass: { name: 'Brass Hourglass', line: 'An hourglass in a brass frame, its sand run through.', cost: [3, 'rare'],
     spot: 'stack-2' },
-  inkwellSet: { name: 'Inkwell Set', line: 'A pewter inkwell with a quill and a sand pot on a little tray.', legendaries: 4,
+  inkwellSet: { name: 'Inkwell Set', line: 'A pewter inkwell with a quill and a sand pot on a little tray.', cost: [4, 'magic'],
     spot: 'shelf-1' },
-  musicBox: { name: 'Music Box', line: 'A walnut box, open on its brass comb and pinned drum.', legendaries: 9,
+  musicBox: { name: 'Music Box', line: 'A walnut box, open on its brass comb and pinned drum.', cost: [4, 'epic'],
     spot: 'shelf-2' },
-  owl: { name: 'Bronze Owl', line: 'A little bronze owl with amber eyes, on a stone plinth.', legendaries: 6,
+  owl: { name: 'Bronze Owl', line: 'A little bronze owl with amber eyes, on a stone plinth.', cost: [2, 'epic'],
     spot: 'mantel-5' },
-  pearls: { name: 'Pearl Necklace', line: 'A strand of pearls with a sapphire drop, on its velvet bust.', legendaries: 9,
+  pearls: { name: 'Pearl Necklace', line: 'A strand of pearls with a sapphire drop, on its velvet bust.', cost: [2, 'ascendant'],
     spot: 'bookcase-door-1' },
-  pocketWatch: { name: 'Gold Pocket Watch', line: 'A gold pocket watch with its chain, open on a little stand.', legendaries: 8,
+  pocketWatch: { name: 'Gold Pocket Watch', line: 'A gold pocket watch with its chain, open on a little stand.', cost: [3, 'legendary'],
     spot: 'bookcase-door-4' },
-  ring: { name: 'Garnet Ring', line: 'A gold ring set with a garnet, in its open case.', legendaries: 4, spot: 'shelf-4' },
-  sapphireRing: { name: 'Sapphire Ring', line: 'A silver ring, its sapphire ringed in seed pearls, on its velvet cushion.', legendaries: 5,
+  ring: { name: 'Garnet Ring', line: 'A gold ring set with a garnet, in its open case.', cost: [2, 'legendary'], spot: 'shelf-4' },
+  sapphireRing: { name: 'Sapphire Ring', line: 'A silver ring, its sapphire ringed in seed pearls, on its velvet cushion.', cost: [3, 'legendary'],
     spot: 'mantel-4' },
-  ship: { name: 'Miniature Ship', line: 'A ship under full sail, carved of boxwood, in its cradle.', legendaries: 12,
+  ship: { name: 'Miniature Ship', line: 'A ship under full sail, carved of boxwood, in its cradle.', cost: [1, 'ultimate'],
     spot: 'mantel-5', grand: true },
   signetRing: { name: 'Signet Ring', line: 'A heavy gold signet ring, a crest cut in its oval seal, on a velvet cushion.',
-    legendaries: 3, spot: 'stack-2' },
-  snuffBox: { name: 'Silver Snuff Box', line: 'A round silver snuff box, its lid ajar on the hinge.', legendaries: 4,
+    cost: [2, 'legendary'], spot: 'stack-2' },
+  snuffBox: { name: 'Silver Snuff Box', line: 'A round silver snuff box, its lid ajar on the hinge.', cost: [5, 'rare'],
     spot: 'bookcase-door-1' },
   spyglass: { name: 'Brass Spyglass', line: 'A brass spyglass with a leather grip, lying in its two forked rests.',
-    legendaries: 6, spot: 'bookcase-door-3' },
+    cost: [2, 'epic'], spot: 'bookcase-door-3' },
   urn: { name: 'Glazed Urn', line: 'A great urn of white porcelain painted in blue, its handles gilt and its lid knobbed.',
-    legendaries: 6, spot: 'bookcase-trophies-3', grand: true },
+    cost: [4, 'legendary'], spot: 'bookcase-trophies-3', grand: true },
 };
 
-/** Every piece, each with what he asks (its legendaries at an epic's worth each). */
-export const DECOR = Object.fromEntries(DECOR_IDS.map((id) => [id, { ...DEFS[id], price: DEFS[id].legendaries * LEGENDARY_WORTH }]),
-) as Record<DecorId, DecorDef>;
+/** Every piece, each with what he asks (its cost's pieces at their rarity's worth). */
+export const DECOR = Object.fromEntries(DECOR_IDS.map((id) => {
+  const [count, rarity] = DEFS[id].cost;
+  return [id, { ...DEFS[id], price: count * CURIO_WORTH[rarity] }];
+})) as Record<DecorId, DecorDef>;
 
-/** The words on a piece's price tag in the shop (as the tags on his display table: "3 rares", "2 magic"): its price in
- *  legendaries, which a level-1 epic pays as well. */
-export const priceTag = (id: DecorId): string => `${DECOR[id].legendaries} legendaries`;
+/** A rarity's name as a tag says it, for `count` pieces: "1 ultimate", "4 rares", "2 legendaries". */
+export const rarityCount = (count: number, rarity: RarityId): string =>
+  `${count} ${count === 1 ? rarity : rarity === 'legendary' ? 'legendaries' : `${rarity}s`}`;
+
+/** The words on a piece's price tag in the shop (as the tags on his display table: "3 rares"): its cost. */
+export const priceTag = (id: DecorId): string => rarityCount(...DECOR[id].cost);
 
 /** How many times his price what's given must be worth for the card to say it's a poor deal: he gives no change, and
  *  a curio may be paid with anything, a legendary too (from play, Kenneth's: "a legendary can pay for a curio... just
@@ -327,6 +344,22 @@ export const SPOT_IDS: readonly SpotId[] = [
   'table-centre',
   'shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6', 'stack-1', 'stack-2',
 ];
+
+/** The spots Auto-place fills in the curios menu (loot/decor.ts `autoPlaced`; from play, Kenneth's: "some on the
+ *  bookcases, one on top, one on the table, a couple above the fire... a little apart, never crowded", the mantel set
+ *  in a row of six all side by side), in the order it fills them: round the room's furniture in turn, so however few
+ *  are ticked they spread over it, and never two neighbouring spots of one piece of furniture (on the mantel its second
+ *  and fifth, a bookcase's first and third, the shelf's boards in a zigzag). Its spots past the ticked pieces stand
+ *  empty; ticked pieces past its spots wait in storage. */
+const AUTO_SPOTS: readonly SpotId[] = [
+  'table-centre', 'mantel-2', 'bookcase-door-1', 'desk', 'bookcase-trophies-1', 'mantel-5', 'shelf-5', 'stack-1',
+  'bookcase-door-3', 'shelf-1', 'bookcase-trophies-3', 'stack-2', 'shelf-4',
+];
+export const AUTO_PLACE = {
+  spots: AUTO_SPOTS,
+  /** how many it sets over the fire */
+  mantel: AUTO_SPOTS.filter((s) => DISPLAY_SPOTS[s].on === 'mantel').length,
+};
 
 /** The most pieces on display at once in the house of records: the rest stay owned, in storage (from play, Kenneth's:
  *  "only so many can be on display at once"). Fewer than the spots, so where each stands is a choice. */

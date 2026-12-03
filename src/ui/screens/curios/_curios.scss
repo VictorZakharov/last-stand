@@ -5,6 +5,10 @@
 // high, so the rows stay one height and in line whatever their words (cut with an ellipsis, "Bookcase by the door, ..."
 // stood four times over and the word that told them apart was the one lost). Each list keeps room for all its rows (ten spots, ten curios), so nothing moves as curios are moved
 // or bought; its scrollbar the game's own (`scroller`). One column on an upright phone; rows a finger's height on touch.
+// Each curio's row has its tick for Auto-place in a cell of its own before it (the spots' rows as tall, so the two
+// columns' rows stay in line), the heading's All tick at its right; the three buttons share the row under the lists,
+// narrowed on a narrow screen rather than wrapped. A curio's picture shows in a card of the menu's own (`.cu-peek`,
+// placed by curios.ts in window px, its inside at the UI's scale), its room kept whether it's drawn yet or not.
 @use 'theme' as *;
 @use 'mixins' as *;
 
@@ -15,13 +19,23 @@
 .cu-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .cu-col { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 // (a step's heading: its number in a small ring, lit gold while it's the step to take)
-.cu-side { display: flex; align-items: center; gap: 7px; font-size: 12px; text-transform: uppercase;
+.cu-side { display: flex; align-items: center; gap: 7px; height: 24px; font-size: 12px; text-transform: uppercase;
   letter-spacing: .06em; color: var(--ink-dim); }
 .cu-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
   border: 1px solid rgba($frame, .6); font-size: 11px; font-weight: 700; letter-spacing: 0; color: var(--ink-dim);
   font-variant-numeric: lining-nums; }
 .cu-col.now .cu-side { color: $accent; }
 .cu-col.now .cu-step { color: #1a1206; background: $accent; border-color: $accent; }
+// (the heading's tick: every curio for Auto-place, or none; its words as the heading's, never lit; the heading one
+// height with the mouse and on touch, so its larger box on touch moves no row under a finger)
+.cu-all { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--ink-dim);
+  cursor: $cursor-hand; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.cu-all input, .cu-tick input { width: 15px; height: 15px; margin: 0; accent-color: $accent; cursor: $cursor-hand; }
+.cu-all input:disabled { cursor: $cursor; }
+// (a curio's line: its tick, then its row)
+.cu-line { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 4px; min-width: 0; }
+.cu-tick { display: grid; place-items: center; cursor: $cursor-hand; background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba($frame, .35); border-radius: 3px; }
 // (ten rows' room in each, the rows one height, two lines of words: 10 x 34 and the gaps)
 .cu-spots, .cu-pieces { @include scroller; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 34px;
   gap: 4px; align-content: start; height: 376px; overflow-y: auto; padding-right: 4px; }
@@ -42,10 +56,33 @@
 .cu-said { min-height: 2.4em; margin: 0; text-align: center; font-size: 14px; color: #ffe7b0; }
 .cu-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
 .cu-row .btn { min-width: 130px; }
+.cu-row .btn:disabled { cursor: $cursor; }
+
+// --- a curio's picture, a card over the menu (curios.ts `showPicture`) ---
+.cu-peek { position: fixed; left: 0; top: 0; z-index: 2; pointer-events: none; will-change: transform;
+  padding: 8px 8px 6px; text-align: center; background: rgba(8,7,8,.97); border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px var(--c, $frame), 0 8px 24px rgba(0,0,0,.9); }
+.cu-peek > * { zoom: var(--ui, 1); }
+.cu-peek.hidden { display: none; }
+.cu-peek .cu-pic { position: relative; width: 160px; height: 160px; border: 1px solid rgba($frame, .3);
+  background: radial-gradient(circle at 50% 40%, #2a2420, #0c0a09 75%); }
+.cu-peek img { display: block; width: 160px; height: 160px; }
+.cu-peek .making img { visibility: hidden; }
+.cu-peek .making::after { content: 'Drawing…'; position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--ink-dim); font-size: 12px; font-style: italic; }
+.cu-peek-name { margin-top: 5px; font-family: var(--font-display); font-size: 15px; font-weight: 700;
+  color: var(--c); white-space: nowrap; }
 
 // --- touch: each row a finger's height ---
 body.touch {
   .cu-spots, .cu-pieces { grid-auto-rows: 44px; height: 476px; }
+  .cu-line { grid-template-columns: 44px minmax(0, 1fr); }
+  .cu-tick input, .cu-all input { width: 22px; height: 22px; }
+}
+// --- a narrow screen: the three buttons share the row ---
+@media (max-width: 560px) {
+  .cu-row { gap: 8px; }
+  .cu-row .btn { min-width: 0; flex: 1 1 0; padding-left: 6px; padding-right: 6px; }
 }
 // --- a short screen (a phone held sideways): the lists scroll within the box ---
 @media (max-height: 520px) {
@@ -59,4 +96,9 @@ body.touch {
 @media (orientation: portrait) and (max-width: 600px) {
   .cu-cols { grid-template-columns: minmax(0, 1fr); }
   .cu-spots, .cu-pieces { height: 30vh; }
+  // (as tall on touch: the touch rule's 476 px won here, the menu grew past the window as a first tap put the page
+  // in touch mode, and the box, centred, moved under the finger, its lift landing on a curio's row)
+  body.touch .cu-spots, body.touch .cu-pieces { height: 30vh; }
+  // (three lines kept for what's said: Auto-place's words took three there, and the menu grew as they came)
+  .cu-said { min-height: 3.6em; }
 }

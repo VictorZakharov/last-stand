@@ -4,12 +4,13 @@
 // display table by the door (merchant.ts), each stocked with the goods that stood there (`ShopSpotDef.shows`); and grand
 // spots for the big pieces, two plinths on the floor (half as big again) and two on the hearth's mantel (a little
 // larger, to keep to its depth):
-// each showing a piece or bare, with a paper tag by it saying its price in legendaries.
+// each showing a piece or bare, with a paper tag by it saying its price ("4 rares", "2 legendaries").
 import { Material, Mesh, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import {
-  priceTag, SHOP_PLINTH, SHOP_SPOT_DEFS, SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, type DecorId, type ShopOn, type ShopSpotDef,
+  DECOR, priceTag, SHOP_PLINTH, SHOP_SPOT_DEFS, SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, type DecorId, type ShopOn, type ShopSpotDef,
 } from '../data/decor';
+import { RARITIES } from '../data/items';
 import { buildPiece } from './decorPieces';
 import { fineMats } from './decorKit';
 import { BODY, box, drum, keepApart, writing, type Build, type Mats } from './rooms';
@@ -132,7 +133,8 @@ function plinth(b: Build, def: ShopSpotDef): void {
 /** the tag's place before a piece on the display table's runner (m out from the spot's middle; a grand spot's further) */
 const TABLE_TAG = { plain: 0.13, grand: 0.2 };
 
-/** The tag on a spot (paper, as his other wares' were: "3 rares"): its price in legendaries, lying on the cloth before
+/** The tag on a spot (paper, as his other wares' were: "3 rares"): its price, a gem of its rarity's colour before the
+ *  words (on paper a magic's yellow or an ascendant's orange as ink didn't read), lying on the cloth before
  *  the piece, or on a grand piece's plinth, leaning on its front; shown with the piece. */
 function priceTagFor(M: Mats, holder: Node, spot: ShopSpotDef): TagOf {
   const on: ShopOn = spot.on;
@@ -161,8 +163,15 @@ function priceTagFor(M: Mats, holder: Node, spot: ShopSpotDef): TagOf {
         cx.fillStyle = '#e8d8b0'; cx.fillRect(0, 0, cw, ch);
         cx.strokeStyle = '#6a4a2a'; cx.lineWidth = 3; cx.strokeRect(3, 3, cw - 6, ch - 6);
         cx.fillStyle = '#3a2210'; cx.font = `italic 600 ${Math.round(ch * 0.46)}px ${BODY}`;
-        cx.textAlign = 'center'; cx.textBaseline = 'middle';
-        cx.fillText(priceTag(id), cw / 2, ch / 2 + 1, cw - 14);
+        cx.textAlign = 'left'; cx.textBaseline = 'middle';
+        const words = priceTag(id), gem = ch * 0.17;
+        const wide = Math.min(cx.measureText(words).width, cw - 30 - gem * 3);
+        const from = (cw - wide - gem * 3) / 2;
+        cx.beginPath(); cx.arc(from + gem, ch / 2, gem, 0, Math.PI * 2);
+        cx.fillStyle = RARITIES.find((r) => r.id === DECOR[id].cost[1])!.color; cx.fill();
+        cx.strokeStyle = '#3a2210'; cx.lineWidth = 2; cx.stroke();
+        cx.fillStyle = '#3a2210';
+        cx.fillText(words, from + gem * 3, ch / 2 + 1, wide);
       });
     },
   };

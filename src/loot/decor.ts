@@ -1,15 +1,16 @@
 // Odo's curios as the hero's own (data/decor.ts): which the save slot owns (every hero of it: the house of records is
 // the slot's, as its trophies are), and a piece bought: paid for in gear from the stash as his trade is (each piece's
-// worth to him, `worth` in loot/merchant.ts; anything above epic an epic's worth, as he'd never trade it but takes it
-// for a trinket, no change given; nothing in an open trade's offer), the pieces given gone for good, the curio his,
+// worth to him by its rarity, `CURIO_WORTH` in data/decor.ts, his trade's up to epic; above it he'd never trade one
+// but takes it for a trinket, no change given; nothing in an open trade's offer), the pieces given gone for good, the curio his,
 // saved in the buying hero's profile. His trade itself (loot/merchant.ts) still takes nothing above epic. And where the slot's curios stand in the house of
 // records: which piece on which display spot, `DISPLAY_MOST` at most, the rest in storage, arranged by the player
 // (ui/screens/curios) and kept in the profile of the hero who arranged them last, the slot's newest shown. Decor
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
-import { DECOR, DECOR_IDS, DISPLAY_MOST, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
-import { takes, worth } from './merchant';
-import { RARITY_VALUE, VALUE_PER_LEVEL } from '../data/merchant';
+import {
+  AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId, type SpotOn,
+} from '../data/decor';
+import { VALUE_PER_LEVEL } from '../data/merchant';
 import { peekProfile, saveProfile } from './profile';
 import { saveSlot } from './saveSlots';
 import { tradeLocked } from './trade';
@@ -86,6 +87,33 @@ export function placed(shown: Arrangement, id: DecorId, spot: SpotId | null): Ar
   return after.size > DISPLAY_MOST ? null : after;
 }
 
+/** How well a piece suits each furniture, the best 0: a grand piece on the round table or up on a bookcase, where it
+ *  reads from across the room; a small one at the eye, on the desk, the shelf or the mantel (a ring on a bookcase's
+ *  top, 2.6 m up, was seen by no one). */
+const SUITS: Record<'grand' | 'plain', Record<SpotOn, number>> = {
+  grand: { table: 0, bookcase: 1, stack: 2, mantel: 3, shelf: 4, desk: 5 },
+  plain: { desk: 0, shelf: 1, mantel: 1, stack: 2, bookcase: 3, table: 4 },
+};
+
+/**
+ * The curios `ids` laid out by Auto-place (the curios menu): as many as `AUTO_PLACE`'s spots hold, the finest first
+ * (the dearest), each on the first of its spots that's free and suits it best, its spots taken in their order so the
+ * pieces spread over the room and none stands by another; the rest in storage. Pure: the menu keeps it.
+ */
+export function autoPlaced(ids: readonly DecorId[]): Arrangement {
+  const spots = AUTO_PLACE.spots.slice(0, Math.min(ids.length, DISPLAY_MOST));
+  const finest = [...new Set(ids)].sort((a, b) => DECOR[b].price - DECOR[a].price).slice(0, spots.length);
+  const order = [...finest.filter((id) => DECOR[id].grand), ...finest.filter((id) => !DECOR[id].grand)];
+  const shown: Arrangement = new Map();
+  for (const id of order) {
+    const suits = SUITS[DECOR[id].grand ? 'grand' : 'plain'];
+    const free = spots.filter((s) => !shown.has(s));
+    const best = Math.min(...free.map((s) => suits[DISPLAY_SPOTS[s].on]));
+    shown.set(free.find((s) => suits[DISPLAY_SPOTS[s].on] === best)!, id);
+  }
+  return shown;
+}
+
 /** A curio just bought set out: on its own spot, else the first free one, while the cap allows; else in storage. */
 function setOut(p: Profile, id: DecorId): void {
   const shown = arrangementOf(p);
@@ -94,11 +122,10 @@ function setOut(p: Profile, id: DecorId): void {
   if (spot) keepArrangement(p, new Map([...shown, [spot, id]]));
 }
 
-/** What `item` is worth toward a curio: his trade's worth, and anything above epic an epic's of its level (a legendary
- *  pays for any curio; he gives no change). */
+/** What `item` is worth toward a curio: its rarity's worth (`CURIO_WORTH`: his trade's up to epic), a tenth more a
+ *  level as in his trade (he gives no change). */
 export function curioWorth(item: Item): number {
-  if (takes(item)) return worth(item);
-  return RARITY_VALUE.epic * (1 + VALUE_PER_LEVEL * Math.max(0, item.ilvl - 1));
+  return CURIO_WORTH[item.rarity] * (1 + VALUE_PER_LEVEL * Math.max(0, item.ilvl - 1));
 }
 
 /** What of the stash can pay for a curio: any piece, but what an open trade's offer holds; the least worth first. */

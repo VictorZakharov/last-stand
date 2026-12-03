@@ -13,6 +13,8 @@
 // The village folk are pictured here too, each first as his card asks for it (Brother Hollis's talk, Odo's trade):
 // another of him built on his own model, looking into the camera, head and shoulders in the room behind him
 // (`folkPortraits.ts`; from play, "lets have an actual picture of him, of his actual face", "Have him look straight").
+// Odo's curios too, each as the curios menu asks for it (its picture by a curio in the list: from play, Kenneth's "so
+// the player knows what it is"), built as the house of records builds it.
 //
 // From #973 to its fix the pictures were drawn by nothing (three's WebGL renderer gone, the engine not drawing them yet),
 // and every foe's place showed its glyph (from play, "mob pics dont show in guide, like ever").
@@ -32,6 +34,8 @@ import { buildFirst, buildLater, buildOnly, finishNow, queued } from '../../game
 import { perfClock } from '../perfHud';
 import type { Model, Profile } from '../../types';
 import { FOLK, folkStaged, isFolk, type FolkId } from './folkPortraits';
+import type { DecorId } from '../../data/decor';
+import { curioPiece } from '../../world/recordsDecor';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
 
@@ -86,8 +90,10 @@ function picturesShare(): number {
  *  `failNext`'s picture failing, as one came back empty in play and the talk card showed a drawing (`lab talk`) */
 export const portraitPlant = { allAtOnce: false, notWhileOpen: false, failNext: null as Who | null };
 
-/** Whose picture: a foe's id, `hero:` and a class's id, or one of the village folk. */
-export type Who = EnemyId | `hero:${string}` | FolkId;
+/** Whose picture: a foe's id, `hero:` and a class's id, one of the village folk, or `curio:` and a curio's id. */
+export type Who = EnemyId | `hero:${string}` | FolkId | `curio:${DecorId}`;
+/** Whether `id` is a curio's picture. */
+const isCurio = (id: Who): id is `curio:${DecorId}` => id.startsWith('curio:');
 
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
@@ -130,7 +136,7 @@ function guides(): Who[] {
   return [...foes.filter((id) => !ENEMIES[id].boss), ...foes.filter((id) => ENEMIES[id].boss), ...CLASS_IDS.map((id) => `hero:${id}` as Who)];
 }
 /** Every picture the guide makes once it's opened (the folk's are their cards', each made as it asks for it:
- *  `startFolk`). */
+ *  `startOne`). */
 const everyone = (): Who[] => guides();
 
 /** The pictures not made yet, of every foe, boss and hero the guide shows (a harness's: `lab guide`). */
@@ -160,13 +166,13 @@ function copied(from: CanvasImageSource): HTMLCanvasElement {
 export function portrait(id: Who): Promise<HTMLCanvasElement | null> {
   const have = made.get(id);
   if (have || failed) return Promise.resolve(have ?? null);
-  if (isFolk(id)) startFolk(id); else startPortraits();
+  if (isFolk(id) || isCurio(id)) startOne(id); else startPortraits();
   return new Promise((done) => waiting.set(id, [...(waiting.get(id) ?? []), done]));
 }
 
-/** One of the folk's pictures alone queued, for his card: the guide's are made once the guide is opened, not because
- *  he was talked to or traded with. */
-function startFolk(id: FolkId): void {
+/** One picture alone queued (one of the folk's, for his card; a curio's, for the curios menu): the guide's are made once
+ *  the guide is opened, not because he was talked to or traded with. */
+function startOne(id: Who): void {
   if (made.has(id) || pending.includes(id) || making.some((m) => m.id === id)) return;
   pending.unshift(id);
   requeue();
@@ -363,7 +369,7 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     yield;
     ({ root, scene, camera } = piece(`${next}: staged`, () => folkStaged(sitter, folk.backdrop)));
   } else {
-    const model: Model = yield* timedSteps(`${next}: its model built`, modelOf(next));
+    const model: Shown = yield* timedSteps(`${next}: its model built`, modelOf(next));
     yield;
     root = model.root;
     ({ scene, camera } = piece(`${next}: staged and framed`, () => staged(model)));
@@ -420,8 +426,17 @@ function* steps(): Generator<void, void, undefined> {
   }
 }
 
-/** Whose model built: a foe's in one piece, or a hero's in his build's own pieces, holding his class's starting gear. */
-function* modelOf(id: Who): Generator<void, Model, undefined> {
+/** What a picture's stager reads of a model: its root and its idle. */
+type Shown = Pick<Model, 'root' | 'animate'>;
+
+/** Whose model built: a curio as the house of records builds it, a foe's in one piece, or a hero's in his build's own
+ *  pieces, holding his class's starting gear. */
+function* modelOf(id: Who): Generator<void, Shown, undefined> {
+  if (isCurio(id)) {
+    const root = curioPiece(id.slice('curio:'.length) as DecorId);
+    if (!root) throw new Error(`no house of records built to build the ${id} with`);
+    return { root, animate: () => undefined };
+  }
   if (!id.startsWith('hero:')) {
     // (a boss's code is loaded at its wave: loaded here first, its picture a frame or more later)
     let here = foeLoaded(id as EnemyId);

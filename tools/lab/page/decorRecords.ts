@@ -21,9 +21,10 @@ import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
 import { lectersRead } from './decorLecterns';
 import { menuListsRead, poolRead } from './decorPool';
-import { menuTextRead } from './decorMenuText';
+import { menuTextRead, tappedIn } from './decorMenuText';
 import { stoneToneRead } from './decorTone';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
+import { autoAndNames } from './decorAuto';
 
 /** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
  *  other (m) */
@@ -221,7 +222,7 @@ async function walkedUp(lab: Lab, f: Findings, state: string): Promise<void> {
 }
 
 /** Each piece of furniture pictured walking up to it and from over it. */
-function furniturePictured(lab: Lab, f: Findings, state: string, only?: readonly string[]): void {
+export function furniturePictured(lab: Lab, f: Findings, state: string, only?: readonly string[]): void {
   for (const [name, { at, back, distance }] of Object.entries(FURNITURE)) {
     if (only && !only.includes(name)) continue;
     const middle = new Vec3(...at);
@@ -339,8 +340,11 @@ async function chooseFirstRead(lab: Lab, f: Findings, canary: boolean, size: DOM
   await chooseFirstTapped(lab, f, empty);
 }
 
-/** The same asked by a finger's tap on the empty spot (touch mode, its rows a finger's height), then the mouse back. */
+/** The same asked by a finger's tap on the empty spot (touch mode, its rows a finger's height), then the mouse back.
+ *  The page is put in touch mode first, as a phone's player's is: the first tap of all switches it, the rows grow a
+ *  finger's height under the finger, and on a phone the tap's lift landed on another row and nothing was said. */
 async function chooseFirstTapped(lab: Lab, f: Findings, empty: SpotId): Promise<void> {
+  await tappedIn(lab);
   menu().querySelector('.cu-said')!.textContent = '';
   const row = rowOf('.cu-spots', DISPLAY_SPOTS[empty].name);
   row.scrollIntoView({ block: 'nearest' });
@@ -481,6 +485,9 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   lectersRead(f, canary);
   await furnitureOut(lab, f, canary);
   await menuUsed(lab, f, canary);
+  await autoAndNames(lab, f, canary);
+  // (the bust's tone read before the canary's plants: a ninth curio put out may stand before it)
+  stoneToneRead(lab, f, canary);
   // (the room as the menu left it, read again; the canary lifts a piece and puts a ninth out)
   const now = arrangementOf(G.profile);
   if (canary) {
@@ -496,7 +503,6 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   }
   piecesRead(f, now, true);
   closeUps(lab, f);
-  stoneToneRead(lab, f, canary);
 }
 
 /** Whether every planted fault of the records' half was caught: each named, found or not. */

@@ -51,7 +51,7 @@ function shownBox(root: Node): Box3 {
 
 /** The model at rest, a moment into its idle, in a scene of its own, and a camera framing it head to feet from a
  *  little round its front. */
-export function staged(model: Model): { scene: World; camera: PerspectiveCamera } {
+export function staged(model: Pick<Model, 'root' | 'animate'>): { scene: World; camera: PerspectiveCamera } {
   for (let i = 0; i < 3; i++) model.animate({ t: 0.4 + i * 0.1, dt: 0.1, phase: 0, move: 0, action: null, hit: 0, dead: -1 });
   const scene = new World();
   lights(scene);

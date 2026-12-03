@@ -5,15 +5,15 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 /** `lab decor`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: "Odo's curios (a hero with gear of every rung walks into his shop: every spot showing a piece, none twice, "
-    + 'each on its spot and tagged with its price in legendaries; E at one opening the card within the window at its '
+    + 'each on its spot and tagged with its price in gear of one rarity; E at one opening the card within the window at its '
     + "price; Buy taking the least of the stash that pays, the curio his and saved, the card's size held, the spot "
-    + "bare and unusable; a legendary paying as an epic; back just before its restock still bare, back after it "
+    + "bare and unusable; gear of the rarity a piece is priced in paying its count exactly; back just before its restock still bare, back after it "
     + "stocked with a piece the slot doesn't own; in the house of records the piece bought shown on its display spot, "
     + "then every piece owned, the most shown on the room's own furniture (the mantel, the bookcases' tops, the desk, "
     + "the small round table under the bests, the open shelf whose books make way for a piece, the stacks of ledgers), each resting on its "
     + "spot's top with furniture under all of it, every part on another down to its holder, none in another, none "
     + 'near a trophy; the placement menu by E at the curios lectern: a stored curio onto a held spot, saved and shown, '
-    + "one past the most refused, Put away, the menu's size held, no word of it cut at eight screens; the Marble Bust as a player sees it on its spot, cooler than a plain stone white in the same light and nowhere blown white; no pipeline made; both rooms counted and pictured, "
+    + "one past the most refused, Put away, the menu's size held, no word of it cut at eight screens; a curio pointed at in the list pictured beside it inside the window; Auto-place leaving an unticked curio out and setting none side by side over the bookcases, the table and the mantel; a curio on display pointed at named alone; the Marble Bust as a player sees it on its spot, cooler than a plain stone white in the same light and nowhere blown white; no pipeline made; both rooms counted and pictured, "
     + "every buying place reached on foot from each room's door, the way pictured from above; "
     + 'the furniture walking up and from above, the menu, each piece shown close up; '
     + "every piece's faces, none wound inside out and no two parts in different materials lying on each other; "

@@ -165,7 +165,9 @@ export function stoneToneRead(lab: Lab, f: Findings, canary: boolean): void {
     stone.veined.color.setHex(white);
     stone.veined.emissive.setHex(fill);
     const plainFrames = wearing(piece.piece, stone.veined, stone.marble, () => shownAndHidden(lab, aim, piece.piece));
-    const mask = pieceMask(frames.shown, frames.hidden);
+    // (its pixels found in the plain white's frames, the same shape lit brighter: found in its own, the canary's tan,
+    // darker than the bookcase behind it where Auto-place stands it, showed 43 px)
+    const mask = pieceMask(plainFrames.shown, plainFrames.hidden);
     const tone = toneOf(frames.shown, mask);
     const plain = toneOf(plainFrames.shown, mask);
     f.lines.push(`the ${id} from a player's distance on ${piece.spot} (${tone.count} px): ${said(tone)}; `
