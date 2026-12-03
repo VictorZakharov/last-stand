@@ -174,8 +174,22 @@ export function portrait(id: Who): Promise<HTMLCanvasElement | null> {
  *  the guide is opened, not because he was talked to or traded with. */
 function startOne(id: Who): void {
   if (made.has(id) || pending.includes(id) || making.some((m) => m.id === id)) return;
-  pending.unshift(id);
-  requeue();
+  // (the pictures the browser kept read first, once: the curios menu's cards were all made again each visit, some
+  // 25 frames a picture, while each was kept as it was made)
+  void readKept().then(() => {
+    if (made.has(id) || pending.includes(id) || making.some((m) => m.id === id)) return;
+    pending.unshift(id);
+    requeue();
+  });
+}
+
+/** the read of the pictures the browser kept, begun once (by the guide's opening or a picture asked for alone) */
+let keptRead: Promise<void> | null = null;
+
+/** The pictures this build kept on an earlier visit settled, read once whoever asks first. */
+function readKept(): Promise<void> {
+  keptRead ??= kept<Who>((id, picture) => { if (!made.has(id)) settle(id, copied(picture)); });
+  return keptRead;
 }
 
 /** `id`'s picture made before the others (a page showing it opened), the build behind the lobby moved to the front. */
@@ -256,7 +270,7 @@ export function forgetPortraits(): void {
 export function startPortraits(): void {
   if (started || failed) return;
   started = true;
-  void kept<Who>((id, picture) => settle(id, copied(picture))).then(() => {
+  void readKept().then(() => {
     pending = everyone().filter((id) => !made.has(id));
     if (pending.length && !queued(JOB)) buildLater(JOB, steps(), () => undefined);
   });

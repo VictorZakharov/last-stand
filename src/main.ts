@@ -46,6 +46,7 @@ import { initHud, showHud, layOutHudAhead, slotsAhead, buildHotbar, banner, show
 import { cancelProfile, profiling } from './ui/profileTab';
 import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/index';
 import { portrait, stepPortraits } from './ui/guide/portraits';
+import { curiosWaiting } from './ui/curioPicture';
 import { initMenus, layOutMenuAhead, slideMenuAhead, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, lobbyViewShift, renderMenu, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, layOutHelpAhead, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
@@ -1507,7 +1508,7 @@ function frame(timestamp: number): void {
   // (the guide open: its pictures made first, whatever else is building or warming, ui/guide/portraits.ts)
   // (and a card's face while it waits for it, whatever holds the build behind the lobby: a room's warm-up)
   if (guideOpen()) stepPortraits();
-  else if (facesWaiting()) stepPortraits(false);
+  else if (facesWaiting() || curiosWaiting()) stepPortraits(false);
   // (the developer mode's free camera, flown by the browser's clock with the game frozen or not)
   if (dev && revealed) dev.frame(Math.min(rawDt, 0.1));
   // (photo mode's camera, flown by the browser's clock too: solo the game stands frozen meanwhile)

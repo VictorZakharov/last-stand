@@ -185,6 +185,15 @@ function keep(after: Arrangement): void {
 function showTab(tab: 'pieces' | 'spots'): void {
   $('#curios .cu-box').classList.toggle('on-spots', tab === 'spots');
   hidePicture();
+  sayMoreBelow();
+}
+
+/** The cards' area says whether more lie below its foot (`.more`: a fade and its words), read as it's drawn, scrolled
+ *  or its tab shown, never each frame. */
+function sayMoreBelow(): void {
+  const list = $('#curios .cu-pieces');
+  const below = list.scrollHeight - list.clientHeight - list.scrollTop > 4;
+  $('#curios .cu-col-pieces').classList.toggle('more', below);
 }
 
 /** How long the curios' cards are lit when an empty spot is chosen with none chosen (ms): one slow swell and fade,
@@ -437,6 +446,7 @@ function render(clear = true): void {
   for (const sel of ['.cu-col-spots', '.cu-head-spots']) $(`#curios ${sel}`).classList.toggle('now', !!chosen);
   $('#curios .cu-hint').textContent = chosen ? `Placing the ${DECOR[chosen].name}`
     : input.touchMode ? 'Choose a curio first' : 'Or drag a curio onto one';
+  sayMoreBelow();
   const store = $<HTMLButtonElement>('#curios .cu-store');
   store.disabled = !chosen || !spotOf.has(chosen);
   peekAgain();
@@ -582,7 +592,10 @@ screen({
       };
     }
     for (const sel of ['.cu-pieces', '.cu-room']) {
-      $(`#curios ${sel}`).addEventListener('scroll', () => { if (!input.touchMode) hidePicture(); });
+      $(`#curios ${sel}`).addEventListener('scroll', () => {
+        if (!input.touchMode) hidePicture();
+        sayMoreBelow();
+      });
     }
     window.addEventListener('pointermove', dragMove);
     window.addEventListener('pointerup', dragEnd);

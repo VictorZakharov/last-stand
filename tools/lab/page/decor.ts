@@ -40,6 +40,7 @@ import { facesCanaries, piecesFaces } from './decorFaces';
 import { placesReached, walkCanaries } from './decorWalk';
 import { autoCanaries } from './decorAuto';
 import { caseShelvesCanaries } from './decorCaseShelves';
+import { picturesCanaries } from './decorPictures';
 import { replaceCanaries } from './decorReplace';
 import { homeCanaries, homeRead } from './decorHome';
 
@@ -407,6 +408,7 @@ function canaryRead(f: Findings): string[] {
     ...walkCanaries(f),
     ...autoCanaries(f),
     ...caseShelvesCanaries(f),
+    ...picturesCanaries(f),
     ...replaceCanaries(f),
     ...homeCanaries(f),
   };

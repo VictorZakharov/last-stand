@@ -8,6 +8,7 @@
 import type { Lab, Screen } from './lab';
 import type { Findings } from './decorStand';
 import { menuRoomRead } from './decorMenuRoom';
+import { moreBelowRead, picturesCome } from './decorPictures';
 
 /** a screen the menu is read on, and whether it's played by a finger (touch mode, its markers a finger's size) */
 interface MenuScreen { screen: Screen; touch: boolean }
@@ -67,24 +68,6 @@ function cardSizes(): { said: string; uneven: boolean } {
   return { said: [...sizes].join('/'), uneven: sizes.size > 1 };
 }
 
-/** the most frames every card's picture is waited for (each curio's model drawn behind the lobby, a piece a frame) */
-const PICTURES_FRAMES = 2400;
-
-/** Every card waited for till its picture comes (the menu asks for them all as it opens), so the screens read and
- *  pictured are the cards as a player sees them a moment after opening it: a card still without one is a problem. */
-async function picturesCome(lab: Lab, f: Findings): Promise<void> {
-  const waiting = (): number => [...menu().querySelectorAll<HTMLImageElement>('.cu-pieces .cu-item img')]
-    .filter((img) => !img.getAttribute('src')).length;
-  let frames = 0;
-  for (; frames < PICTURES_FRAMES && waiting(); frames++) {
-    await lab.step(1);
-    if (frames % 30 === 0) await window.__labClock.realFrame();
-  }
-  const cards = menu().querySelectorAll('.cu-pieces .cu-item').length;
-  f.lines.push(`the menu's pictures: ${cards - waiting()} of ${cards} cards pictured after ${frames} frames`);
-  if (waiting()) f.problems.push(`${waiting()} of the curios menu's cards had no picture after ${frames} frames`);
-}
-
 /** The page put in touch mode by a finger's tap on the menu's title (a tap on the world would land on the menu). */
 export async function tappedIn(lab: Lab): Promise<boolean> {
   // (scrolled into view first: on an upright phone the menu's box scrolls, and the title's place lay over a card)
@@ -117,7 +100,7 @@ export async function menuTextRead(lab: Lab, f: Findings, canary: boolean): Prom
   const was: Screen = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
   const planted = menu().querySelector<HTMLElement>('.cu-pieces .cu-item .cu-name')!;
   const name = planted.textContent;
-  await picturesCome(lab, f);
+  await picturesCome(lab, f, canary);
   for (const { screen, touch } of SCREENS) {
     await lab.showOn(screen);
     await lab.step(LAID_OUT);
@@ -133,6 +116,7 @@ export async function menuTextRead(lab: Lab, f: Findings, canary: boolean): Prom
     f.lines.push(`the menu's words at ${size}${touch ? ' by touch' : ''}: ${cut.length} cut, cards ${cards.said} px`);
     for (const each of cut) f.problems.push(`the curios menu at ${size}: words cut: ${each}`);
     if (cards.uneven) f.problems.push(`the curios menu at ${size}: its cards aren't one size (${cards.said})`);
+    await moreBelowRead(lab, f, size);
     f.moments.push(await lab.screen(`decor-menu-${size}`, [`the curios menu at ${size}`], '#curios .cu-box'));
     const tabbed = roomHidden();
     await turnTo(lab, 'spots', touch);
