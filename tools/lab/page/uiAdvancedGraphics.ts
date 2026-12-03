@@ -151,11 +151,23 @@ export async function pictureVeryLowSmoke(lab: Lab): Promise<Pictured[]> {
   await press(lab, target('#opt-quality button[data-q="verylow"]'));
   openPause('settings', false);
   const smoke = smokeEnabledHere ? smokeEnabledHere() : undefined;
-  const shot = await lab.screen('very low smoke on', [`Very low, Smoke on by Auto (smoke ${smoke ? 'on' : 'off'})`]);
+  const shot = await lab.screen('very low smoke on', [`Very low, Smoke's toggle On by default (smoke ${smoke ? 'on' : 'off'})`]);
   openPause('performance', false);
   target(`#opt-quality button[data-q="${previousQuality}"]`).click();
   openPause('settings', false);
   return smoke === false ? [] : [shot];
+}
+
+/** Smoke's toggle as the level leaves it: its On lit (no Auto beside it) and smoke spawning. */
+function checkSmokeOnByDefault(lines: string[], problems: string[]): void {
+  const smoke = smokeEnabledHere?.() ?? false;
+  const lit = document.querySelector<HTMLElement>('#opt-adv-smoke button.active');
+  const labels = [...document.querySelectorAll<HTMLElement>('#opt-adv-smoke button')].map((b) => b.textContent);
+  const litLabel = lit?.textContent ?? 'nothing';
+  lines.push(`  Very low by default: smoke ${smoke ? 'on' : 'off'}, ${litLabel} lit of ${labels.join('/')}`);
+  if (!smoke) problems.push('Smoke was off at Very low by default: it is on at every level');
+  if (lit?.textContent !== 'On') problems.push("Smoke's toggle did not light On at Very low by default");
+  if (labels.includes('Auto')) problems.push("Smoke's toggle has an Auto: it is On or Off alone");
 }
 
 /** Read the outputs affected by Bloom, Lamp shadows and Particles on the live game. */
@@ -220,13 +232,9 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
       if (key in cleared) problems.push(`${key} remained in the cookie after Auto`);
     }
     checkOutputs('Medium restored by Auto', `bloom on, lamp shadows on, 8/8 particles${smokeEnabledHere ? ', smoke on' : ''}`);
-    // (Smoke is on at every level: Very low's Auto must leave it spawning, only the Advanced row turns it off)
+    // (Smoke is a toggle on at every level: at Very low its On is lit and it spawns, only Off turns it off)
     await choosePreset('verylow');
-    if (smokeEnabledHere) {
-      const smoke = smokeEnabledHere();
-      lines.push(`  Very low by Auto: smoke ${smoke ? 'on' : 'off'}`);
-      if (!smoke) problems.push('Smoke was off at Very low by Auto: it is on at every level');
-    }
+    if (smokeEnabledHere) checkSmokeOnByDefault(lines, problems);
     await checkShake(lab, lines, problems);
     lines.push(`  ${keys.length} controls checked for selected buttons and typed cookie values`);
   } finally {

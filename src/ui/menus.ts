@@ -1369,11 +1369,12 @@ function advancedValue(text: string): number | boolean | undefined {
   return Number(text);
 }
 
-/** The advanced graphics' buttons, each setting's choice lit (Auto where it's the level's). */
+/** The advanced graphics' buttons, each setting's choice lit (Auto where it's the level's; Smoke's On). */
 function renderAdvancedOptions(): void {
   for (const key of ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'smoke', 'lampShadows'] as const) {
     const chosen = advancedSetting(key);
-    const lit = chosen === undefined ? '' : String(chosen);
+    // (Smoke is a toggle, on at every level: its On is the level's own, so a choice of on reads as it too)
+    const lit = chosen === undefined || (key === 'smoke' && chosen === true) ? '' : String(chosen);
     document.querySelectorAll<HTMLElement>(`#opt-adv-${key} button`).forEach((b) => b.classList.toggle('active', b.dataset.v === lit));
   }
 }
