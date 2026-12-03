@@ -122,6 +122,15 @@ export const holdShare = (): number => (heldOn ? Math.min(1, held / Math.max(hol
 
 const ray = new Raycaster(), ndc = new Vec2();
 const _to = new Vec3();
+const _facing = new Vec3(), _lookTo = new Vec3();
+/** In the close views, the object within reach the view looks at is the one used, over a nearer one beside or behind
+ *  him (from Victor's review of #1076: "looking at one item but buying another", the camera on the Brass Armillary and
+ *  E naming the Dish of Loose Gems beside it): the one whose middle lies nearest the crosshair, within this cone (the
+ *  cosine of its half angle, 25 degrees); none within it, the nearest. From above the cursor picks as before. */
+const LOOKED_CONE = Math.cos(25 * Math.PI / 180);
+/** where an object's middle is read: this far under its name (m, which hangs just over the thing: a curio's over its
+ *  top), and never lower than `LOOKED_LOWEST` over its floor */
+const LOOKED_UNDER = 0.25, LOOKED_LOWEST = 0.3;
 
 /** the most light a highlight on a hero reflects here (`Player.shine`): a lamp over his steel, a glint on an axe's head
  *  and a shield's rim burned white and bloomed */
@@ -250,16 +259,30 @@ export function usedWhileSat(): boolean {
   return !!o && !usedByHolding(o);
 }
 
-/** The object the hero is near enough to use (the nearest), or null. */
+/** The object the hero is near enough to use (in the close views the one looked at, else the nearest), or null. */
 function nearest(): VillageObject | null {
   let best: VillageObject | null = null, bestD = Infinity;
+  let looked: VillageObject | null = null, lookedBy = LOOKED_CONE;
+  const close = viewMode() !== 'top';
+  if (close) G.camera.getWorldDirection(_facing);
   for (const o of OBJECTS) {
     if (!here(o)) continue;
     if (o.use === 'parchment' && !parchmentShown(o.id)) continue;
     const d = distanceTo(o);
-    if (d < o.reach && d < bestD) { best = o; bestD = d; }
+    if (d >= o.reach) continue;
+    if (d < bestD) { best = o; bestD = d; }
+    const by = close ? lookedAt(o) : -1;
+    if (by > lookedBy) { looked = o; lookedBy = by; }
   }
-  return best;
+  return looked ?? best;
+}
+
+/** How square the view looks at object `o` (the cosine of the angle between the camera's way and the way to its
+ *  middle, from the camera): the close views' crosshair is the screen's middle, so the one it rests nearest is the one
+ *  looked at (`_facing`, the camera's way, set by the caller). */
+function lookedAt(o: VillageObject): number {
+  _lookTo.set(o.at[0], floorAt(o) + Math.max(LOOKED_LOWEST, o.label - LOOKED_UNDER), o.at[1]).sub(G.camera.position).normalize();
+  return _lookTo.dot(_facing);
 }
 
 /** `o`'s pick column: round its middle, from its floor to over its top. */

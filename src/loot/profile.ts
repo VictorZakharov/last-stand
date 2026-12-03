@@ -11,6 +11,7 @@ import { checkSum, legalProfile, signedProfile } from './legal';
 import { seedPr423Gear } from './pr423Gear'; // PR 423's test gear: to remove, unbind these lines only (pr423Gear.ts says why)
 import { seedPr499Gear } from './pr499Gear'; // PR 499's test gear: to remove, unbind these lines only
 import { seedPr527Gear } from './pr527Gear'; // PR 527's test gear: to remove, unbind these lines only
+import { seedPr1076Curios } from './pr1076Curios'; // PR 1076's test curios: to remove, unbind these lines only
 import { seedPr487Staffs } from './pr487Staffs'; // PR 487's test staffs: to remove, unbind these lines only
 import { otherStore, placeBanked, splitOldStore, type StoreId } from './stores';
 import type { Item, Profile, Slot } from '../types';
@@ -42,6 +43,7 @@ function fresh(classId: string): Profile {
   seedPr499Gear(p, true); // PR 499's test gear
   seedPr527Gear(p, true); // PR 527's test gear
   seedPr487Staffs(p, true); // PR 487's test staffs
+  seedPr1076Curios(p, true); // PR 1076's test curios
   return p;
 }
 
@@ -104,6 +106,7 @@ export function loadProfile(classId: string): Profile {
       if (seedPr499Gear(loaded, false)) saveProfile(loaded); // PR 499's test gear
       if (seedPr527Gear(loaded, false)) saveProfile(loaded); // PR 527's test gear
       if (seedPr487Staffs(loaded, false)) saveProfile(loaded); // PR 487's test staffs
+      if (seedPr1076Curios(loaded, false)) saveProfile(loaded); // PR 1076's test curios
       return loaded;
     }
     if (classId === 'mage' && saveSlot() === 1) {
