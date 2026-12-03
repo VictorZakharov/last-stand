@@ -709,7 +709,8 @@ export function build(group: Node): Room {
   const bowl = new Mesh(shapes.sphere(0.1, 14, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), M.oak);
   bowl.position.set(bx, 1.13, bz);
   g.add(bowl);
-  // (the first gem the one he takes up to look over: kept apart, as it leaves the bowl while he holds it)
+  // (the first gem the one he takes up to look over: he holds a copy of his own, so it stays in the bowl, frozen with
+  // the rest; kept apart and shrunk as he held it, its draw was left naming a mesh a portrait of him disposed)
   const gems = [0xb070ff, 0x3f9fff, 0x46de5c, 0xf2da55].map((c, i) => {
     const gem = new Mesh(gemGeometry(0.018), gemMaterial(c));
     gem.position.set(bx + (i - 1.5) * 0.034, 1.085 + (i % 2) * 0.006, bz + (i % 2) * 0.03 - 0.012);
@@ -717,7 +718,6 @@ export function build(group: Node): Room {
     g.add(gem);
     return gem;
   });
-  keepApart(gems[0]);
   // --- what Odo handles behind his counter (entities/models/odoLife.ts): jars on a crate to stock the shelf with, a
   // feather duster in a pot at the counter's end, a dagger on the counter to look over ---
   const top = 1.06, near = cz - 0.35;
