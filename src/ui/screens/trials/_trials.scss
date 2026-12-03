@@ -1,0 +1,22 @@
+// The Trials' card (ui/screens/trials): in the modals' frame, cold blue for the stone's light. The box is zoomed by
+// the UI's scale (`_modals.scss`); its buttons a finger's height on touch; on a short screen the picture shrinks.
+@use 'theme' as *;
+
+.tr-box { width: 440px; max-width: calc(100vw / var(--ui, 1) - 24px); display: flex; flex-direction: column;
+  align-items: center; gap: 8px; text-align: center; border-color: rgba(111, 216, 255, .75); }
+.tr-kicker { font: 700 13px/1.2 $font-display; letter-spacing: .16em; text-transform: uppercase; color: #8fe4ff; }
+.tr-art { width: 220px; height: 132px; }
+.tr-name { font: 900 22px/1.15 $font-display; color: var(--accent); }
+.tr-says { font-size: 15px; line-height: 1.4; color: var(--ink); }
+.tr-who { font-size: 13px; line-height: 1.4; font-style: italic; color: var(--ink-dim); }
+.tr-earn { font: 600 13px/1.35 $font-body; color: #9fffe8; }
+.tr-shut { margin-top: 2px; padding: 6px 10px; border: 1px solid rgba(111, 216, 255, .4); border-radius: 3px;
+  font-size: 13px; line-height: 1.35; color: #cfefff; background: rgba(20, 40, 52, .6); }
+.tr-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.tr-buttons .btn { min-width: 140px; }
+body.touch .tr-buttons .btn { min-height: calc(44px / var(--ui, 1)); }
+@media (max-height: 520px) {
+  .tr-box { gap: 4px; padding-top: 10px; padding-bottom: 10px; }
+  .tr-art { width: 120px; height: 72px; }
+  .tr-says { font-size: 13px; }
+}

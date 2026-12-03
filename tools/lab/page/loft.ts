@@ -65,7 +65,7 @@ const SHORT_BY = 0.12;
 /** the hour of the day and of the night the cottage is pictured at */
 const HOURS = { day: 13, night: 23 };
 /** the cottage's index (data/houses/home.ts) */
-const HOME_COTTAGE = HOUSES.home.cottage;
+const HOME_COTTAGE = HOUSES.home.cottage!;
 /** how much taller than the tallest other cottage its ridge must stand (m) */
 const TALLER_BY = 0.5;
 /** how low the camera must stay while the ceiling's drawn (m: its ridge beam's underside, world/rooms.ts; over it,

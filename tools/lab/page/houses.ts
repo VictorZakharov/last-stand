@@ -56,9 +56,11 @@ const KEPT_IN = 0.1;
  *  between the round table and the stair, on under the loft's west end to the back wall; the records' far over to the
  *  west: held into a wall a body slides along it toward its door, and from 1.6 m off the open doorway into the
  *  Homestead he slid into it and through) */
-const LANES: Record<RoomId, number> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: -3.2 };
+const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: -3.2 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
-const BACK_STOP: Record<RoomId, number> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+/** the houses of the village, timber rooms of the kit's: the stone chamber under the ruins is `lab trials`' */
+const KIT_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => !HOUSES[id].way);
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
  *  kept in the room's walls as he stood inside, they were shoved into its corner by the fountain and left there */
 const DUMMY_KEPT = 0.05;
@@ -468,13 +470,13 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     problems.push(...zoomed.problems);
   }
   // (walked at the back wall down a lane clear of what stands in the room: held in by it)
-  await stand(lab, [LANES[id], G.player.pos.z], Math.PI);
+  await stand(lab, [LANES[id] ?? 0, G.player.pos.z], Math.PI);
   const from = G.player.pos.z;
   await lab.step(WALK, () => ({ keys: ['w'] }));
   // (its back wall's face in its house's scene: the hall of records' is against the living room's front)
   const back = roomAt(id) - HOUSES[id].half[1];
   const walked = from - G.player.pos.z;
-  const reached = G.player.pos.z < back + BACK_STOP[id];
+  const reached = G.player.pos.z < back + (BACK_STOP[id] ?? 0.85);
   if (!reached) problems.push(`${id}: walking at the back wall he stopped ${walked.toFixed(2)} m on, short of it`);
   if (G.player.pos.z < back + KEPT_IN) {
     problems.push(`${id}: walked through the back wall to z ${G.player.pos.z.toFixed(2)}`);
@@ -581,7 +583,7 @@ function fixturesClear(canary: boolean): { lines: string[]; problems: string[]; 
   let caught = false;
   // (the canary lifts the first room's chandelier that has one: the living room has none)
   let toLift = canary;
-  for (const id of ROOM_IDS) {
+  for (const id of KIT_ROOMS) {
     const room = roomGroup(id);
     room.updateMatrixWorld(true);
     const ceiling = room.getObjectByName('ceiling');
@@ -669,12 +671,12 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
   }
   // (every room's front wall over his shoulder, its plaster's seams as the owner saw them, whatever rooms are visited:
   // a change to the shell shows in each; then every room's walls read)
-  await wallPictures(lab, ROOM_IDS, moments);
+  await wallPictures(lab, KIT_ROOMS, moments);
   moments.push(await yardPicture(lab));
   // (each house with a door of its own spawned in over the shoulder from before it, its first frames' walls read)
   const spawned: Awaited<ReturnType<typeof spawnFrames>>[] = [];
   await viewAs(lab, 'third');
-  for (const id of options.rooms ?? ROOM_IDS) {
+  for (const id of options.rooms ?? KIT_ROOMS) {
     if (HOUSES[id].within) continue;
     const door = villageObject(`${id}Door`)!;
     const facing = outsideOf(id).facing + Math.PI;
@@ -686,7 +688,7 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
   }
   const fixtures = fixturesClear(options.canary);
   const plaster = plasterSeams(options.canary);
-  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : ROOM_IDS.join(', ')}`, ...fixtures.lines,
+  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : KIT_ROOMS.join(', ')}`, ...fixtures.lines,
     ...plaster.lines, ...visits.flatMap((v) => v.lines), ...spawned.map((s) => s.line)];
   const problems = [...fixtures.problems, ...plaster.problems, ...visits.flatMap((v) => v.problems),
     ...spawned.flatMap((s) => s.problems)];

@@ -1,0 +1,32 @@
+  <!-- the Trials' card (ui/screens/trials): the Waking Stone's, the class's trial and Begin (not open yet: part 2) -->
+  <div id="trials" class="modal hidden"><div class="modal-box tr-box" role="dialog" aria-labelledby="tr-name">
+    <div class="tr-kicker">Your trial</div>
+    <svg class="tr-art" viewBox="0 0 200 120" aria-hidden="true">
+      <defs>
+        <radialGradient id="tr-halo" cx=".5" cy=".55" r=".5">
+          <stop offset="0" stop-color="rgba(111,216,255,.45)"/><stop offset="1" stop-color="rgba(111,216,255,0)"/>
+        </radialGradient>
+        <linearGradient id="tr-rock" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#5a6470"/><stop offset=".55" stop-color="#2c333c"/><stop offset="1" stop-color="#14181d"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="100" cy="66" rx="90" ry="50" fill="url(#tr-halo)"/>
+      <!-- the stone on its rough plinth, veins of light running up it -->
+      <path d="M62 108 L138 108 L130 96 L70 96 Z" fill="#20262d" stroke="#0c0f12" stroke-width=".8"/>
+      <path d="M78 96 L74 66 L82 34 L96 14 L110 18 L122 40 L128 70 L122 96 Z" fill="url(#tr-rock)" stroke="#0c0f12" stroke-width="1"/>
+      <path d="M96 94 L92 74 L98 56 L94 38 L100 22 M108 94 L112 76 L106 60 L114 44 M86 90 L84 72 L90 60" fill="none"
+        stroke="#9fffe8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+      <path d="M96 94 L92 74 L98 56 L94 38 L100 22 M108 94 L112 76 L106 60 L114 44 M86 90 L84 72 L90 60" fill="none"
+        stroke="#6fd8ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".25"/>
+      <circle cx="98" cy="56" r="4" fill="#dffff6"/>
+    </svg>
+    <div class="tr-name" id="tr-name"></div>
+    <div class="tr-says"></div>
+    <div class="tr-who"></div>
+    <div class="tr-earn"></div>
+    <div class="tr-shut hidden" role="status">The stone stays dark: this trial is not yet open. Come back soon.</div>
+    <div class="tr-buttons">
+      <button class="btn primary tr-begin">Begin the trial</button>
+      <button class="btn tr-leave">Leave</button>
+    </div>
+  </div></div>

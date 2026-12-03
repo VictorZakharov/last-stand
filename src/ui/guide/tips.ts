@@ -19,6 +19,7 @@ import {
   AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, priceTag, RESTOCK_EVERY, SHOP_SPOTS, WARES,
 } from '../../data/decor';
 import { INSIGHT_TIP } from './insights';
+import { CHAMBER, TRIALS_QUEST, TRIALS_WAVE } from '../../data/trials';
 
 export interface Tip { id: string; title: string; html: () => string }
 
@@ -217,6 +218,17 @@ export const TIPS_PAGES: Tip[] = [
         `He sets out a new choice every ${whole(RESTOCK_EVERY / 3600000)} hours of real time, picked at random, the common pieces more often than the rare; his Curios tab says how long till the next. One sold leaves its spot bare until then. A curio you own already may turn up again, and can be bought again: each copy stands out on a spot of its own. In co-op everyone sees the host's choice, and each buys for themselves.`,
         `Hollis\u2019s Circlet, the reward for his hunt, is a curio too, never sold or traded, its card ringed in a teal of its own: set it out on any display spot or put it away (it lies on its cushion in the Hall of Records then). Its +2% movement speed for every hero holds wherever it is.`,
         `The curios and their tags: ${WARES.map((id) => `${DECOR[id].name} (${priceTag(id)}${DECOR[id].grand ? ', grand' : ''})`).join(', ')}. What gear of the first level is worth toward one: a common ${CURIO_WORTH.common}, a magic ${CURIO_WORTH.magic}, a rare ${CURIO_WORTH.rare}, an epic ${whole(CURIO_WORTH.epic)}, a legendary ${whole(CURIO_WORTH.legendary)}, an ascendant ${whole(CURIO_WORTH.ascendant)}, an ultimate ${whole(CURIO_WORTH.ultimate)}; higher levels a little more. Any mix worth as much as his tag pays.`,
+      ]),
+    },
+    {
+    id: 'trials', title: 'The ruins and the Stone Chamber',
+    html: () => para(`Behind the hall of heroes, between its back wall and the palisade, stand the ruins of a building older than the village: stubs of wall, a fallen column, and an outcrop of rock split by a dark crack. Press <b>E</b> there (or tap Use) and at first the rocks don't budge.`)
+      + points('', [
+        `Once your hero has reached wave ${whole(TRIALS_WAVE)} in the Crypt or the Thornwood, <b class="gold">${HOLLIS.name}</b> in the library has something to ask: talk to him and take up his quest, <b class="gold">${TRIALS_QUEST.title}</b>. It shows in the quest panel under the minimap.`,
+        `With the quest begun, hold <b>E</b> at the crack (on touch, hold Use) to climb down into <b class="gold">${CHAMBER.name}</b>, a great cavern under the village. Walking in completes the quest's step. The way back up is the rough stair behind you as you come in: hold <b>E</b> there.`,
+        `The chamber is safe: no foes come there. At its middle stands the <b class="gold">${CHAMBER.stoneName}</b>, its veins of light slowly brightening and fading. Press <b>E</b>, tap it or click it to see your class's trial: the guardians waiting below and the power it earns, one for that hero alone.`,
+        'The trials themselves are not open yet: Begin says so for now. They come in a later update.',
+        'In co-op each player goes down on their own, as into a house; the others outside see who is in there.',
       ]),
   },
   {
