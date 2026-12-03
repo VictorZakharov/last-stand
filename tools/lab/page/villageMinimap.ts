@@ -120,6 +120,8 @@ function housesTilted(pixels: ImageData, tilt: number): string[] {
   const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
   const tilted: string[] = [];
   for (const id of ROOM_IDS) {
+    // (the stone chamber stands under no cottage: no mark)
+    if (HOUSES[id].cottage === undefined) continue;
     const cottage = COTTAGES[HOUSES[id].cottage];
     const [x, y] = onCanvas(cottage.x, cottage.z, 0);
     for (const [u, v, gold] of HOUSE_SAMPLES) {

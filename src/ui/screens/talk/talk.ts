@@ -22,6 +22,7 @@ import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
 import { FolkFace } from '../../folkFace';
 import { acceptQuest, claimReward, questAvailable, questCount, questDone, questFound, questNeed, questStarted } from '../../../game/hollisQuest';
+import { acceptTrials, trialsAvailable, trialsFound, trialsStarted } from '../../../game/trialsQuest';
 import { idOpen } from '../../domCache';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
@@ -85,6 +86,7 @@ export function openTalk(id: string): void {
     cls: G.player.cls, records: G.profile.records,
     questAvailable: questAvailable(), questStarted: questStarted(), questDone: questDone(), questFound: questFound(),
     questCount: questCount(), questNeed: questNeed(),
+    trialsAvailable: trialsAvailable(), trialsStarted: trialsStarted(), trialsFound: trialsFound(),
   };
   memory.visits++;
   saveProfile(G.profile);
@@ -252,6 +254,7 @@ villageUse('talk', {
 function acted(act: TalkAct): void {
   if (act === 'ale' && G.player) G.arena.rooms?.tavern?.serveAle?.(G.player);
   if (act === 'quest') acceptQuest();
+  if (act === 'trials') acceptTrials();
   // (the circlet taken: the hunt done, and the artifact's card told by `questCompleted`, ui/screens/artifact)
   if (act === 'reward') claimReward();
 }

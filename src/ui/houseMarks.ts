@@ -38,7 +38,7 @@ function markOf(id: RoomId): { label: Label; says: string } {
   if (m) return m;
   const door = houseDoor(id);
   const label = anchorLabel(ORDER.tag, () => (byHouse.has(id) && outside()
-    ? { x: door.x, y: groundHeight(door.x, door.z) + MARK_HIGH * COTTAGES[HOUSES[id].cottage].size, z: door.z } : null), true);
+    ? { x: door.x, y: groundHeight(door.x, door.z) + MARK_HIGH * (COTTAGES[HOUSES[id].cottage ?? -1]?.size ?? 1), z: door.z } : null), true);
   m = { label, says: '' };
   marks.set(id, m);
   return m;
