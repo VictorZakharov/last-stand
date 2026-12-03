@@ -1,0 +1,31 @@
+# `lab odogems`
+
+Odo's bowl of gems on his counter (`world/houses/merchant.ts`), as the player sees it. From Kenneth's play: the
+purple gem showed as a huge flat lilac blob over the bowl, with purple streaks along the glossy counter.
+
+What it was: Odo's gem in hand was a clone of the bowl's purple gem, sharing its geometry. His trade's card in the
+guide builds a second Odo on the real shop's plan for its picture (`ui/guide/folkPortraits.ts`), and disposes his
+geometries once the picture is made (`disposeGeometries`). That disposed the bowl gem's geometry: the engine dropped
+its mesh, but the bowl gem's draw still named the mesh's id (a draw is written again only when what it's made of
+changes), so the gem wasn't drawn, or was drawn with whatever later took that id, glowing purple on the counter. Now
+Odo holds a gem of his own, on a copy of the geometry, and the bowl keeps its four.
+
+The hero walks into the shop and up to the counter, and the camera is aimed at the bowl from two eyes: walking up
+(1.9 m off, as the player comes to the counter) and close up (0.55 m, over it). From each, each gem is hidden in turn
+at the same moment and the frame drawn again: the pixels it changes near it, against its sphere's disc on the screen
+(at least 0.12 of it and at most 2.5 times it), and away from it (at most 0.25 of its disc: a glint, never streaks).
+The frame is drawn twice first and what differs between the two (the grain, the candle) is left out.
+
+It reads the bowl:
+
+- as the shop opens;
+- once his trade's picture is made (`portrait('odo')`, made afresh), the moment main lost the gem;
+- while Odo holds the gem he weighs (the bowl still full), and the gem in his hand (at least 0.05 of its disc: his
+  fingers hide most of it);
+- after he has put it down.
+
+Each moment is pictured from both eyes. `--canary` disposes the bowl's purple gem's geometry once his picture is made,
+as the picture did on main, which the reads after must catch (0 px). Against main (`--ab=upstream/main`) the purple
+gem reads 0 px once the picture is made and while he holds his gem.
+
+About 12 s on a booted page.
