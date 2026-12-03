@@ -55,6 +55,18 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   nothing; with no input it goes and he reads on. His keys move and cast nothing while he reads
   (`entities/heroReading.ts` `holds`), and E and a click are the study's (`takeKeyWhen`, `takeClickWhen`). The tracker's
   Stop leaves too, as does walking out of the library or a run beginning.
+- **The tracker clear of the corners** (`ui/screens/study/trackPlace.ts`; from Kenneth's play on a phone: at 844x390
+  and 832x384 it ran under the touch row's Bag and Map): from its sheet's place, the top's middle, it's narrowed and
+  slid to stay left of the minimap's column and right of the partners' frames (each read where the engine draws it:
+  the column's own panel is seen indoors with nothing in it, and slid it 51 px off the middle on an upright tablet),
+  then dropped under any corner control it would lie over. The village's touch row counts as reaching the screen's
+  left edge wherever the tracker stands, as Use comes and goes at its left with words of any length: it never moves
+  for it. On a phone it stands 45 to 48 px lower, 62 to 67 on a tablet or a desktop in touch mode; with the mouse
+  nothing is there and it stays at its sheet's place. Written as offsets (`margin`) and a width, only as they change.
+  `lab ui --states studyTrackTouch` begins a real study on touch at any `--screen` and reads it inside the window,
+  over no touch button, corner control, minimap or leave prompt, and in the same place with Use showing "Hold · Enter
+  the House of Records" and 30 frames on; its canary leaves it at its sheet's place (Use shown), caught at all ten of
+  `src/ui/AGENTS.md`'s sizes. The crest isn't judged: the lab's boot keeps it, the game blows it away in 8 s.
 - **One menu at the scroll shelf, two tabs** (`ui/screens/study`; from Kenneth's play: the list and the Insights
   "combined into one menu"): **Study**, which it opens on, the list a foe is picked from, and **Insights**
   (`insightsTab.ts`), every foe learnt, a row each of fixed columns (name, bonus, its bar, a switch), the switches

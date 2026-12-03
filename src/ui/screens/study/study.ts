@@ -26,6 +26,7 @@ import { cardOnRow, hideFoeCard } from './foeCard';
 import { foeName } from './foeNames';
 import { askRoomFor, keepItOff, renderInsights } from './insightsTab';
 import { initLearnt, learntFrame } from './learnt';
+import { placeTrack, unplaceTrack } from './trackPlace';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -152,6 +153,9 @@ function frame(): void {
       track.classList.toggle('reading', !!fact);
     }
   }
+  // (kept clear of the corners' controls and the minimap: trackPlace.ts)
+  if (s) placeTrack(track);
+  else unplaceTrack(track);
   const up = studyPrompt();
   if (up !== promptShown) {
     promptShown = up;
