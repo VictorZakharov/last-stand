@@ -42,6 +42,11 @@ export default {
       help: "instead, the way between Brother Hollis's table and the ladder walked by a click and by a move key held "
         + '(he comes through it both ways)',
     },
+    hands: {
+      kind: 'switch',
+      help: "instead, where each hand sits across the open book as it's read, the hero's and Brother Hollis's (each "
+        + "in the middle of its own half, evenly), pictured from the front, through the eyes and on Hollis",
+    },
     canary: {
       kind: 'switch',
       help: 'plant every fault (the bonus on every foe, every kind\'s budget drained and none ending, a figure on '
@@ -54,7 +59,7 @@ export default {
     return side.command('insights', {
       canary: Boolean(options.canary), pose: Boolean(options.pose),
       film: Boolean(options.film), hollis: Boolean(options.hollis), beside: Boolean(options.beside),
-      eyes: Boolean(options.eyes), gap: Boolean(options.gap),
+      eyes: Boolean(options.eyes), gap: Boolean(options.gap), hands: Boolean(options.hands),
     });
   },
   // (its moments written: the shelf, the lit book, reading, the prompt, the menu, the guide)

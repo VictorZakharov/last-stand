@@ -190,6 +190,13 @@ Kenneth's play of the preview and his clip: "That's not how Hollis reads his boo
   holding nothing. The lab's old read passed it, as it read the wrists against the cover, not the hand: `lab insights`
   reads each hand off its own joints now (`insightsHold.ts`: its palm by its knuckles' row and its thumb, within 30
   degrees of the cover's back, its fingers up the book), and the neck's bow as a clinician does (`measureBody`).
+- **The hands sit centred on the covers**, each palm behind the middle of its own half, one either side of the spine
+  and mirrored (`HANDS` in `entities/models/bookHold.ts`, Hollis's and the hero's one rule; from Kenneth, k7: "Right
+  now they are shifted to one side"): his left palm sat 0.2 of its half from the spine and his right 1.2, past its
+  outer edge. `lab insights --hands` reads each palm off its drawn joints in the open book's frame (`insightsHands.ts`:
+  0.55 and 0.55 of a half on the hero, 0.54 and 0.54 on Hollis, 0.5 the half's middle), pictured from the front,
+  through the eyes and on Hollis; its canary puts the old places back (`holdPlant.offCentre`). The arms' solve glides
+  to a new aim: a plant reads as the old places for some 45 frames (`EASE`).
 - **His eyes run along the lines** while both hands hold the open book (`EYES` in `actPose.ts`, `ActState.reading`):
   they followed his look alone and stood fixed on the page, and `lab insights`'s still read (the eyes' turn as he
   reads, over 0.05 rad) passed only by the luck of the book drawn.
@@ -254,6 +261,9 @@ it started and the way he took (`trail`). `--canary` plants every fault, `--pose
 shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC. `--eyes` watches a shelf
 book's take through the eyes (his hands and the book on the screen at every look, the view's turn between looks held
 to 15 degrees) and over the shoulder turned by the mouse (`insightsEyes.ts`; its canary leaves the eyes off and
-the swing on), `--gap` walks the way by the ladder (`insightsGap.ts`), and `lab ui --states
+the swing on), `--gap` walks the way by the ladder (`insightsGap.ts`), `--hands` reads the hands across the open
+book (above), the full run presses Study with no foe picked by a click ("Select a foe to study" over the button, in
+the window, not cut short, nothing in the menu moved, cleared by a pick: `insightsNone.ts`, its canary the old
+disabled button, which said nothing), and `lab ui --states
 studyLearnt,studyLearntTouch` holds "Insight learnt" against the right edge over nothing at every screen
 (`uiLearnt.ts`, its canary back in the middle).

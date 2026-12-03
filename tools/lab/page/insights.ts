@@ -28,6 +28,8 @@ import { filmHollis, filmStudy } from './insightsFilm';
 import { besideHollis } from './insightsBeside';
 import { orbitedAtTake, throughTheEyes } from './insightsEyes';
 import { throughTheGap } from './insightsGap';
+import { handsOnBook } from './insightsHands';
+import { studyWithNone } from './insightsNone';
 import { outlinePlant, outlineRead } from './insightsOutline';
 import { viewMode } from '../../../src/core/renderer';
 import { takesEverywhere } from './insightsReach';
@@ -57,6 +59,7 @@ import type { EnemyId } from '../../../src/data/enemies';
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
 export interface InsightsOptions {
   canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
+  hands: boolean;
 }
 
 /** the frames a stand or a click settles for, and the most frames a book's walk and Hollis's beats up to its reading
@@ -481,6 +484,27 @@ async function gapAlone(lab: Lab, canary: boolean): Promise<Report> {
   return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
 }
 
+/** how long each book is read in `--hands` (s): long enough for its reads, its canary and its pictures in the read */
+const HANDS_READ = 40;
+
+/** `--hands`: the hands on the open book, the hero's as he reads a shelf's book and Hollis's reading standing
+ *  (`insightsHands.ts`). `canary` plants the fault that catches, and no other. */
+async function handsAlone(lab: Lab, canary: boolean): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  await lab.setup({});
+  await toVillage(lab);
+  G.profile.insights = { met: [FOE], known: {} };
+  await intoLibrary(lab, problems);
+  const read = INSIGHT_DEFS[FOE]!.read;
+  INSIGHT_DEFS[FOE]!.read = HANDS_READ * INSIGHT_DEFS[FOE]!.books;
+  try {
+    const moments = await handsOnBook(lab, () => !!beginWithShelfBook(), lines, problems, canary);
+    return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
+  } finally {
+    INSIGHT_DEFS[FOE]!.read = read;
+  }
+}
+
 /** His take and read of a shelf's book alone: the study begun at the scroll shelf, a shelf's book walked to, taken at
  *  a hand's height and read beside its shelf, pictured close and as the player sees it, the hold read. */
 async function poseAlone(lab: Lab): Promise<Report> {
@@ -576,10 +600,11 @@ function judgePops(shown: readonly EnemyId[], study: string, want: number, lines
 /** `lab insights`. */
 export async function insights(lab: Lab, options: InsightsOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
-  plant(options.canary && !options.eyes && !options.gap);
+  plant(options.canary && !options.eyes && !options.gap && !options.hands);
   try {
     if (options.eyes) return await eyesAlone(lab, options.canary);
     if (options.gap) return await gapAlone(lab, options.canary);
+    if (options.hands) return await handsAlone(lab, options.canary);
     if (options.pose) return await poseAlone(lab);
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);
@@ -614,8 +639,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     plateHangs(lines, problems, options.canary);
     lecternStands(lines, problems, options.canary);
     moments.push(...(await cardShows(lab, lines, problems, options.canary)));
-    await lab.clickOn(row('imp')!);
-    await lab.step(2);
+    moments.push(await studyWithNone(lab, row('imp')!, lines, problems, options.canary));
     await lab.mouseTo({ x: 2, y: 2 });
     moments.push(await lab.screen('insights-shelf', ['the scroll shelf\'s list, the Voidling picked']));
     await lab.clickOn(el('#study .sd-go'));

@@ -4,6 +4,7 @@ import type { Lab, Report } from '../lab';
 /** What `lab insights` asks of the page (its switches). */
 export interface InsightsCommand {
   canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
+  hands: boolean;
 }
 
 /** The library's Insights: the bonus, the budget, the cap, a study by real input, the leave prompt, the menus. */

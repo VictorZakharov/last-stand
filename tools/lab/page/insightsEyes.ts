@@ -105,7 +105,7 @@ function outOfView(): string[] {
 }
 
 /** The view made `view` as the player makes it, by V, the glide cut short (it isn't what's measured). */
-async function intoView(lab: Lab, view: renderer.ViewMode): Promise<void> {
+export async function intoView(lab: Lab, view: renderer.ViewMode): Promise<void> {
   const camera = CAMERA as { switchTime: number };
   const glide = camera.switchTime;
   camera.switchTime = 1e-4;

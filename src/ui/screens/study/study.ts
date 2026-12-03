@@ -38,6 +38,9 @@ export type StudyTab = (typeof STUDY_TABS)[number];
  *  taken out of the layout (the window its own tab's size, moving as they're switched) */
 export const tabPlant = { opensOnInsights: false, sizeFollows: false };
 
+/** what Study pressed with no foe picked says, in the line over it */
+export const NONE_PICKED = 'Select a foe to study';
+
 /** the foe picked in the list */
 let picked: EnemyId | null = null;
 /** the tab shown */
@@ -102,12 +105,19 @@ function render(): void {
     const state = $('.sd-state', b);
     if (open && k && insightLasts(id)) state.append(budgetBar(id));
     else state.textContent = open && studiedBefore(id) ? 'Run out' : '';
-    b.addEventListener('click', () => { sfx.click(); picked = picked === id ? null : id; render(); });
+    b.addEventListener('click', () => {
+      sfx.click();
+      picked = picked === id ? null : id;
+      if (picked) $('#study .sd-said').textContent = '';
+      render();
+    });
     cardOnRow(b, id, foeName(id));
     return b;
   }));
   const go = $<HTMLButtonElement>('#study .sd-go');
-  go.disabled = !picked;
+  // (never disabled: pressed with no foe picked it says so in the line over it, whose room is kept; from Kenneth,
+  // of a press that did nothing: "It should tell the player, for example 'Select a foe to study'")
+  go.setAttribute('aria-disabled', String(!picked));
   go.textContent = picked ? `Study ${foeName(picked)}` : 'Study';
 }
 
@@ -175,7 +185,11 @@ screen({
     const closed = () => closedFrom(villageObject('studyShelf'));
     $('#study .sd-close').onclick = () => { sfx.click(); showStudy(false); closed(); };
     $('#study .sd-go').onclick = () => {
-      if (!picked) return;
+      if (!picked) {
+        sfx.click();
+        $('#study .sd-said').textContent = NONE_PICKED;
+        return;
+      }
       if (!beginStudy(picked)) { $('#study .sd-said').textContent = 'You can study here only in the library, one foe at a time.'; return; }
       sfx.click();
       showStudy(false);

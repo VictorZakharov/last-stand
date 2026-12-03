@@ -54,7 +54,11 @@ body.touch .sd-tab .k { display: none; }
 .sd-bonus { color: #8ae88e; font-size: readable(15px, 12.5px); font-weight: 700; }
 .sd-time, .sd-state { font-size: readable(15px, 12.5px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-state { display: flex; justify-content: flex-end; align-items: center; color: #e0c898; }
-.sd-said { min-height: 1.2em; margin: 0; text-align: center; font-size: readable(15px, 12px); color: #ffb27a; }
+// (the line over Study, its one line's room kept whether it says anything or not: "Select a foe to study" as it's
+// pressed with none picked, so nothing moves as it comes: one line exactly, its height its line's, empty or not; at
+// 1.2em under the page's taller line it grew 8 px as words came)
+.sd-said { height: 1.4em; margin: 0; line-height: 1.4; text-align: center; font-size: readable(15px, 12px); color: #ffb27a;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
 .sd-go { min-width: 220px; }
 body.touch .sd-foe { min-height: 44px; }
