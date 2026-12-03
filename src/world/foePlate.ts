@@ -1,215 +1,322 @@
-// The study corner's framed plate (#964; world/scrollShelf.ts hangs it over the scroll shelf): an anatomical plate of
-// the Voidling as a naturalist engraves one, in fine ink on parchment. Side on and crouched, its long skull and ridged
-// horns curled back, needle teeth, a torn bat wing half spread, a spined back, hooked claws and a barbed tail
-// (entities/models/imp.ts is the model it's drawn from), shaded by hatching, each part named by a leader line, its
-// plate number and title under it. It took the place of a beast sketch that read as a child's stick drawing (from
-// Kenneth's play: "looks like a child's drawing"). Drawn once onto the room's writing canvas: no texture of its own.
+// The study corner's framed plate (#964; world/scrollShelf.ts hangs it over the scroll shelf): a bestiary's plate of
+// the foe the hero studies, as a naturalist engraves one in fine ink on parchment. Its figure is the foe's own model
+// engraved (world/foeEngraving.ts: its outline, its inner lines and its shade hatched, from the guide's picture of it),
+// its parts named in the margins by short level leader lines from the figure's edge (data/foePlates.ts), its plate
+// number over it and its name and a scholar's line under it. It took the place of a Voidling drawn by hand in a few
+// shapes on a 600 by 700 canvas, which from play read "blurry and low-resolution", its words smeared and its leader
+// lines crossing the figure at long angles (from Victor: "study foes PR needs work"); a beast sketch before that read
+// as a child's stick drawing. Laid out on a 896 by 1040 page (`PAGE`), drawn at whatever size its canvas is.
 import { BODY, DISPLAY } from './rooms';
+import { edgeOnRow, engrave, type Source } from './foeEngraving';
+import { FOE_PLATES, type PlatePart } from '../data/foePlates';
+import { INSIGHT_DEFS } from '../data/insights';
+import { ENEMIES, type EnemyId } from '../data/enemies';
 
 type Ctx = CanvasRenderingContext2D;
-type P = [number, number];
 
-/** the ink, its wash and the line weights (px of a 600 px wide plate) */
-const INK = '#2e1d0c', WASH = 'rgba(96, 60, 26, 0.18)', LINE = 1.6, FINE = 0.8;
+/** the page the plate is laid out on (px): its size, its borders, the box its figure fills and its words' places */
+export const PAGE = {
+  w: 896, h: 1040,
+  border: { outer: 28, inner: 38 },
+  figure: { left: 236, right: 660, top: 116, bottom: 744 },
+  number: 84, title: 836, rule: 862, line: 902, lineGap: 34,
+};
+/** the ink, its line weights (px of the page) */
+const INK = '#2e1d0c';
+/** the parts' names: their size (px), the gap from the figure's box to their words, how close two may stand, the
+ *  dot at a line's start, and how far into the figure that dot sits (px) */
+const PART = { size: 30, gap: 16, apart: 60, dot: 3, into: 3, lineHeight: 31, wide: 178 };
+/** the title's size (px) and the most it may spread across, the line's under it (px) */
+const TITLE = { size: 50, wide: 760 };
+const LINE = { size: 27, wide: 720 };
+/** the engraving's margin round its figure (px) */
+export const PLATE_PAD = 4;
+const PAD = PLATE_PAD;
 
-/** A smooth path through `pts` (a Catmull-Rom spline drawn as Béziers), closed when asked. */
-function curve(cx: Ctx, pts: P[], closed = false): void {
-  const at = (i: number): P => pts[closed ? (i + pts.length) % pts.length : Math.max(0, Math.min(pts.length - 1, i))];
-  cx.moveTo(...pts[0]);
-  const n = closed ? pts.length : pts.length - 1;
-  for (let i = 0; i < n; i++) {
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    cx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
-      p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
-  }
-  if (closed) cx.closePath();
+/** a planted fault (`lab foeplates --canary`): each part's line started at the figure's middle, across it */
+export const platePlant = { fromMiddle: false };
+
+/** A box on the page (px). */
+export interface PageBox { left: number; top: number; right: number; bottom: number }
+
+/** The foe's name as its plate is titled: "The ..." */
+export function plateTitle(foe: EnemyId): string {
+  const name = ENEMIES[foe].pair ?? ENEMIES[foe].name;
+  return name.startsWith('The ') ? name : `The ${name}`;
 }
 
-/** A shape washed in sepia, inked round, and hatched inside it at `angle` every `gap` px (none if `gap` is 0). */
-function part(cx: Ctx, pts: P[], gap = 0, angle = 0.8): void {
-  cx.beginPath();
-  curve(cx, pts, true);
-  cx.fillStyle = WASH;
-  cx.fill();
-  if (gap) {
-    cx.save();
-    cx.clip();
-    cx.lineWidth = FINE;
-    const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
-    for (let t = -700; t < 700; t += gap) {
-      cx.beginPath();
-      cx.moveTo(300 + dy * t - dx * 700, 330 - dx * t - dy * 700);
-      cx.lineTo(300 + dy * t + dx * 700, 330 - dx * t + dy * 700);
-      cx.stroke();
+/** `n` in Roman numerals. */
+function roman(n: number): string {
+  const steps: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  for (const [value, letters] of steps) {
+    while (n >= value) {
+      out += letters;
+      n -= value;
     }
-    cx.restore();
   }
-  cx.beginPath();
-  curve(cx, pts, true);
-  cx.lineWidth = LINE;
-  cx.stroke();
+  return out;
 }
 
-/** An open stroke along `pts`, `width` px. */
-function stroke(cx: Ctx, pts: P[], width = LINE): void {
-  cx.beginPath();
-  curve(cx, pts);
-  cx.lineWidth = width;
-  cx.stroke();
+/** `text` broken into lines no wider than `wide` px in the context's font. */
+function wrapped(cx: Ctx, text: string, wide: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const tried = line ? `${line} ${word}` : word;
+    if (line && cx.measureText(tried).width > wide) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = tried;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
 }
 
-/** A horn: a tapering curl of ridged rings from its root `from` round to its tip. */
-function horn(cx: Ctx, path: P[], root: number): void {
-  for (let i = 0; i < path.length - 1; i++) {
-    const [a, b] = [path[i], path[i + 1]], k = 1 - i / (path.length - 1);
-    const [nx, ny] = [-(b[1] - a[1]), b[0] - a[0]], len = Math.hypot(nx, ny) || 1, r = root * k;
+/** The page's ruled border, double, as an engraver's, and the plate's number over the figure between two rules. */
+function frame(cx: Ctx, foe: EnemyId): void {
+  const { w, h, border } = PAGE;
+  cx.strokeStyle = INK;
+  cx.fillStyle = INK;
+  cx.lineWidth = 3;
+  cx.strokeRect(border.outer, border.outer, w - border.outer * 2, h - border.outer * 2);
+  cx.lineWidth = 1.2;
+  cx.strokeRect(border.inner, border.inner, w - border.inner * 2, h - border.inner * 2);
+  const index = Object.keys(INSIGHT_DEFS).indexOf(foe) + 1;
+  cx.font = `600 24px ${BODY}`;
+  cx.textAlign = 'center';
+  cx.textBaseline = 'alphabetic';
+  const number = `PLATE  ${roman(Math.max(1, index))}`;
+  cx.fillText(number, w / 2, PAGE.number);
+  const half = cx.measureText(number).width / 2 + 18;
+  cx.lineWidth = 1.2;
+  for (const side of [-1, 1]) {
     cx.beginPath();
-    cx.moveTo(a[0] + (nx / len) * r, a[1] + (ny / len) * r);
-    cx.lineTo(a[0] - (nx / len) * r, a[1] - (ny / len) * r);
-    cx.lineWidth = FINE;
+    cx.moveTo(w / 2 + side * half, PAGE.number - 8);
+    cx.lineTo(w / 2 + side * (half + 90), PAGE.number - 8);
     cx.stroke();
   }
-  stroke(cx, path, root * 0.9);
 }
 
-/** A hooked claw at `at`, pointing `dir` (rad). */
-function claw(cx: Ctx, at: P, dir: number, long = 14): void {
-  const [x, y] = at, tip: P = [x + Math.cos(dir) * long, y + Math.sin(dir) * long];
-  const bend: P = [x + Math.cos(dir - 0.6) * long * 0.7, y + Math.sin(dir - 0.6) * long * 0.7];
+/** Words set on the page: their text, their size (px) and the box they fill. */
+export interface WordsLaid { lines: string[]; size: number; box: PageBox }
+
+/** The title laid: as large as `TITLE.size` where it fits `TITLE.wide`, smaller where it doesn't. */
+function titleLaid(cx: Ctx, foe: EnemyId): WordsLaid {
+  const title = plateTitle(foe);
+  let size = TITLE.size;
+  cx.font = `700 ${size}px ${DISPLAY}`;
+  while (size > 30 && cx.measureText(title).width > TITLE.wide) {
+    size -= 2;
+    cx.font = `700 ${size}px ${DISPLAY}`;
+  }
+  const half = cx.measureText(title).width / 2;
+  // (Cinzel's letters are all capitals: its cap height some 0.7 of its size)
+  const box = { left: PAGE.w / 2 - half, right: PAGE.w / 2 + half, top: PAGE.title - size * 0.72, bottom: PAGE.title };
+  return { lines: [title], size, box };
+}
+
+/** The scholar's line laid under the title, in two lines at most. */
+function lineLaid(cx: Ctx, foe: EnemyId): WordsLaid {
+  cx.font = `italic 500 ${LINE.size}px ${BODY}`;
+  const lines = wrapped(cx, FOE_PLATES[foe]?.line ?? '', LINE.wide).slice(0, 2);
+  const half = Math.max(0, ...lines.map((line) => cx.measureText(line).width)) / 2;
+  const box = {
+    left: PAGE.w / 2 - half, right: PAGE.w / 2 + half,
+    top: PAGE.line - LINE.size * 0.75, bottom: PAGE.line + (lines.length - 1) * PAGE.lineGap + LINE.size * 0.25,
+  };
+  return { lines, size: LINE.size, box };
+}
+
+/** The foe's name, a rule with a lozenge under it, and the scholar's line under that. */
+function words(cx: Ctx, title: WordsLaid, line: WordsLaid): void {
+  const { w } = PAGE;
+  cx.fillStyle = INK;
+  cx.strokeStyle = INK;
+  cx.textAlign = 'center';
+  cx.textBaseline = 'alphabetic';
+  cx.font = `700 ${title.size}px ${DISPLAY}`;
+  cx.fillText(title.lines[0], w / 2, PAGE.title);
+  cx.lineWidth = 1.2;
+  for (const side of [-1, 1]) {
+    cx.beginPath();
+    cx.moveTo(w / 2 + side * 14, PAGE.rule);
+    cx.lineTo(w / 2 + side * 170, PAGE.rule);
+    cx.stroke();
+  }
+  cx.beginPath();
+  cx.moveTo(w / 2, PAGE.rule - 6);
+  cx.lineTo(w / 2 + 7, PAGE.rule);
+  cx.lineTo(w / 2, PAGE.rule + 6);
+  cx.lineTo(w / 2 - 7, PAGE.rule);
+  cx.closePath();
+  cx.fill();
+  cx.font = `italic 500 ${line.size}px ${BODY}`;
+  line.lines.forEach((text, i) => cx.fillText(text, w / 2, PAGE.line + i * PAGE.lineGap));
+}
+
+/** Where the figure is drawn on the page: its engraving's corner and its scale (page px a picture's pixel). */
+export interface Placed { x: number; y: number; scale: number; width: number; height: number }
+
+/** The figure placed in its box: as large as fits, in the middle across, standing on the box's foot. */
+export function placed(source: Source): Placed {
+  const { figure } = PAGE;
+  const room = { w: figure.right - figure.left, h: figure.bottom - figure.top };
+  const scale = Math.min(room.w / source.box.w, room.h / source.box.h);
+  const width = source.box.w * scale;
+  const height = source.box.h * scale;
+  return { x: figure.left + (room.w - width) / 2 - PAD, y: figure.bottom - height - PAD, scale, width, height };
+}
+
+/** A part's name set by its line's end, and its line from the dot at the figure's edge. */
+interface Laid { part: PlatePart; from: [number, number]; y: number; lines: string[] }
+
+/** how far up and down the figure (shares of its height) a part's line may start from its height, at the row whose
+ *  edge stands furthest out that side: its line the shortest, and a row the figure misses never left with none */
+const SEEK = { reach: 0.05, step: 0.005 };
+
+/** The row near `at` (a share of the figure's height) whose edge on the side stands furthest out, and that edge
+ *  (page px from the engraving's corner), or null where the figure has none near. */
+function nearestEdge(source: Source, at: Placed, share: number, left: boolean): { row: number; edge: number } | null {
+  let best: { row: number; edge: number } | null = null;
+  for (let d = -SEEK.reach; d <= SEEK.reach + 1e-9; d += SEEK.step) {
+    const s = Math.min(1, Math.max(0, share + d));
+    const row = at.y + PAD + s * at.height;
+    const edge = edgeOnRow(source, at.scale, PAD, row - at.y, left);
+    if (edge === null) continue;
+    // (furthest out, the nearest the asked height on a tie)
+    const better = !best || (left ? edge < best.edge - 0.5 : edge > best.edge + 0.5);
+    if (better) best = { row, edge };
+  }
+  return best;
+}
+
+/** The parts' names laid out down each margin: each at its height on the figure, kept apart from its neighbours. */
+function laidParts(cx: Ctx, source: Source, at: Placed, parts: readonly PlatePart[]): Laid[] {
+  cx.font = `italic 700 ${PART.size}px ${BODY}`;
+  const laid: Laid[] = [];
+  for (const part of parts) {
+    const left = part.side === 'left';
+    const found = nearestEdge(source, at, part.at, left);
+    if (!found) continue;
+    const { row, edge } = found;
+    const middle = at.x + PAD + at.width / 2;
+    const x = platePlant.fromMiddle ? middle : at.x + edge + (left ? PART.into : -PART.into);
+    laid.push({ part, from: [x, row], y: row, lines: wrapped(cx, part.text, PART.wide) });
+  }
+  for (const side of ['left', 'right'] as const) {
+    const column = laid.filter((l) => l.part.side === side).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < column.length; i++) {
+      const least = column[i - 1].y + PART.apart + (column[i - 1].lines.length - 1) * PART.lineHeight;
+      column[i].y = Math.max(column[i].y, least);
+    }
+    const top = PAGE.figure.top + 6;
+    const bottom = PAGE.figure.bottom;
+    const over = column.length ? column[column.length - 1].y - bottom : 0;
+    if (over > 0) for (const l of column) l.y -= over;
+    if (column.length && column[0].y < top) {
+      const under = top - column[0].y;
+      for (const l of column) l.y += under;
+    }
+  }
+  return laid;
+}
+
+/** A part as its plate names it: its name's lines, its line from the dot at the figure's edge to the name, and the
+ *  box its words fill (page px). */
+export interface PartLaid {
+  text: string; lines: string[]; from: [number, number]; to: [number, number]; box: PageBox; size: number;
+}
+
+/** A part laid as it's named: its line's end by its words, and their box. */
+function partLaid(cx: Ctx, laid: Laid): PartLaid {
+  const left = laid.part.side === 'left';
+  const textX = left ? PAGE.figure.left - PART.gap : PAGE.figure.right + PART.gap;
+  const end = textX + (left ? 6 : -6);
+  const wide = Math.max(...laid.lines.map((line) => cx.measureText(line).width));
+  const tall = laid.lines.length * PART.lineHeight;
+  const box = {
+    left: left ? textX - wide : textX, right: left ? textX : textX + wide,
+    top: laid.y - tall / 2, bottom: laid.y + tall / 2,
+  };
+  return { text: laid.part.text, lines: laid.lines, from: laid.from, to: [end, laid.y], box, size: PART.size };
+}
+
+/** A part named: a dot at the figure's edge, a fine line out to the margin, and its name at the line's end. */
+function named(cx: Ctx, part: PartLaid): void {
+  const left = part.to[0] < part.from[0];
+  const [x, y] = part.from;
+  cx.beginPath();
+  cx.arc(x, y, PART.dot, 0, Math.PI * 2);
+  cx.fill();
   cx.beginPath();
   cx.moveTo(x, y);
-  cx.quadraticCurveTo(bend[0], bend[1], tip[0], tip[1]);
-  cx.lineWidth = LINE;
+  cx.lineTo(part.to[0], part.to[1]);
+  cx.lineWidth = 1.1;
   cx.stroke();
-}
-
-/** A leader line from the part at `from` to its name at `to`, the name set beside the line's end. */
-function label(cx: Ctx, from: P, to: P, text: string): void {
-  cx.beginPath();
-  cx.arc(from[0], from[1], 1.8, 0, Math.PI * 2);
-  cx.fill();
-  cx.beginPath();
-  cx.moveTo(...from);
-  cx.lineTo(...to);
-  cx.lineWidth = FINE;
-  cx.stroke();
-  const left = to[0] < from[0];
   cx.textAlign = left ? 'right' : 'left';
-  cx.fillText(text, to[0] + (left ? -5 : 5), to[1] + 4);
+  cx.textBaseline = 'middle';
+  const textX = left ? part.box.right : part.box.left;
+  const first = part.to[1] - ((part.lines.length - 1) * PART.lineHeight) / 2;
+  part.lines.forEach((line, i) => cx.fillText(line, textX, first + i * PART.lineHeight));
 }
 
-/** The Voidling, crouched side on, facing right, its middle about (300, 330). */
-function voidling(cx: Ctx): void {
-  cx.strokeStyle = INK;
-  cx.fillStyle = INK;
-  cx.lineJoin = 'round';
-  cx.lineCap = 'round';
-  // (its torn wing first, behind the body: three finger bones from the shoulder and a scalloped membrane)
-  const shoulder: P = [292, 268];
-  const fingers: P[] = [[150, 150], [128, 222], [170, 290]];
-  cx.beginPath();
-  cx.moveTo(...shoulder);
-  cx.lineTo(...fingers[0]);
-  cx.quadraticCurveTo(150, 196, fingers[1][0], fingers[1][1]);
-  cx.quadraticCurveTo(162, 250, fingers[2][0], fingers[2][1]);
-  cx.quadraticCurveTo(228, 286, 262, 300);
-  cx.closePath();
-  cx.fillStyle = 'rgba(96, 60, 26, 0.1)';
-  cx.fill();
-  cx.fillStyle = INK;
-  cx.lineWidth = FINE;
-  cx.stroke();
-  for (const f of fingers) stroke(cx, [shoulder, [(shoulder[0] + f[0]) / 2, (shoulder[1] + f[1]) / 2 - 8], f], LINE);
-  // (its tears: a few nicks in the membrane's edge)
-  stroke(cx, [[142, 205], [150, 212], [146, 218]], FINE);
-  stroke(cx, [[176, 268], [184, 262], [190, 270]], FINE);
-  // (its barbed tail, whipping back and up)
-  stroke(cx, [[228, 360], [180, 372], [130, 350], [96, 306], [84, 268]], 3);
-  part(cx, [[84, 268], [70, 256], [92, 250], [96, 262]]);
-  // (its far legs, a shade lighter, then the body)
-  cx.globalAlpha = 0.55;
-  part(cx, [[268, 378], [250, 420], [262, 452], [276, 450], [270, 420], [286, 386]]);
-  cx.globalAlpha = 1;
-  // (the body: a narrow chest, a wasp waist, haunches, its spined back curving down to its tail)
-  const body: P[] = [[300, 262], [340, 270], [360, 300], [352, 334], [326, 352], [300, 360], [260, 372], [226, 366],
-    [212, 340], [226, 312], [258, 290]];
-  part(cx, body, 6, 1.0);
-  // (the split in its belly, where the void shows)
-  stroke(cx, [[300, 346], [318, 340], [334, 330]], FINE);
-  stroke(cx, [[304, 349], [320, 344]], FINE);
-  // (its spines along the back)
-  for (let i = 0; i < 6; i++) {
-    const x = 296 - i * 14, y = 262 + i * 6;
+/** A ground under the figure's feet: a few level strokes, longer in the middle, as an engraver's shadow. */
+function ground(cx: Ctx, at: Placed): void {
+  const middle = at.x + PAD + at.width / 2;
+  const foot = at.y + PAD + at.height;
+  const half = Math.min(at.width * 0.45, 150);
+  cx.lineWidth = 1;
+  for (let k = 0; k < 3; k++) {
+    const reach = half * (1 - k * 0.3);
     cx.beginPath();
-    cx.moveTo(x, y);
-    cx.lineTo(x - 6, y - 14 + i);
-    cx.lineTo(x - 10, y + 2);
-    cx.lineWidth = FINE;
+    cx.moveTo(middle - reach, foot - 2 + k * 4);
+    cx.lineTo(middle + reach, foot - 2 + k * 4);
     cx.stroke();
   }
-  // (its near hind leg: thigh, a backward knee, a long foot, its spur and claws)
-  part(cx, [[246, 352], [276, 344], [290, 380], [282, 418], [300, 446], [318, 450], [316, 458], [282, 458],
-    [266, 424], [262, 392], [240, 376]], 5, 2.2);
-  stroke(cx, [[262, 392], [250, 398]], LINE);
-  for (const [x, d] of [[316, 0.2], [306, 0.5], [296, 0.8]] as const) claw(cx, [x, 456], d, 10);
-  // (its near arm, reaching forward low, its hand's hooked claws)
-  part(cx, [[338, 290], [358, 300], [372, 338], [396, 368], [404, 380], [394, 386], [366, 352], [344, 318]], 5, 2.6);
-  for (const d of [0.9, 1.3, 1.7]) claw(cx, [400, 384], d, 14);
-  // (its neck and long skull, the jaw open on needle teeth)
-  part(cx, [[330, 268], [352, 248], [386, 236], [430, 240], [452, 256], [446, 268], [420, 270], [400, 282], [372, 286],
-    [348, 284]], 5, 0.4);
-  part(cx, [[392, 282], [428, 278], [450, 288], [430, 296], [400, 294]]);
-  for (let i = 0; i < 7; i++) {
-    const x = 404 + i * 6;
-    stroke(cx, [[x, 270 + i * 0.6], [x + 1.5, 278 + i * 0.4]], FINE);
-    stroke(cx, [[x, 288], [x + 1.5, 281]], FINE);
-  }
-  // (its eye, a ring and a dark slit)
-  cx.beginPath();
-  cx.arc(412, 250, 5, 0, Math.PI * 2);
-  cx.lineWidth = LINE;
-  cx.stroke();
-  cx.beginPath();
-  cx.ellipse(412, 250, 1.2, 4, 0, 0, Math.PI * 2);
-  cx.fill();
-  // (its ridged horns curling back over the skull)
-  horn(cx, [[384, 238], [370, 214], [346, 200], [320, 204], [306, 222], [314, 236]], 7);
-  horn(cx, [[398, 236], [394, 208], [378, 186], [356, 180]], 5);
 }
 
-/** The whole plate drawn onto `cx` (`w` by `h` px, parchment already laid by the caller). */
-export function drawFoePlate(cx: Ctx, w: number, h: number): void {
-  const sx = w / 600, sy = h / 700;
+/** A plate as it's laid out (page px): its title, its line, its figure's place and its parts named. */
+export interface PlateLayout { title: WordsLaid; line: WordsLaid; figure: Placed | null; parts: PartLaid[] }
+
+/** `foe`'s plate laid out, measured in `cx` (its words' fonts are set on it), its figure from `source` (none: no
+ *  figure and no parts). */
+export function plateLayout(cx: Ctx, foe: EnemyId, source: Source | null): PlateLayout {
+  const title = titleLaid(cx, foe);
+  const line = lineLaid(cx, foe);
+  if (!source) return { title, line, figure: null, parts: [] };
+  const figure = placed(source);
+  const laid = laidParts(cx, source, figure, FOE_PLATES[foe]?.parts ?? []);
+  cx.font = `italic 700 ${PART.size}px ${BODY}`;
+  return { title, line, figure, parts: laid.map((l) => partLaid(cx, l)) };
+}
+
+/**
+ * The whole plate of `foe` drawn onto `cx` (`w` by `h` px, parchment already laid by the caller): `source` its
+ * picture read for engraving (`engravingSource`), or null while it's being made (its frame and words alone).
+ */
+export function drawFoePlate(cx: Ctx, w: number, h: number, foe: EnemyId, source: Source | null): void {
+  const k = w / PAGE.w;
   cx.save();
-  cx.scale(sx, sy);
-  // (the plate's ruled border, double, as an engraver's)
-  cx.strokeStyle = INK;
-  cx.lineWidth = 2;
-  cx.strokeRect(22, 22, 556, 656);
-  cx.lineWidth = FINE;
-  cx.strokeRect(30, 30, 540, 640);
-  cx.fillStyle = INK;
-  cx.textAlign = 'center';
-  cx.font = `600 18px ${BODY}`;
-  cx.fillText('PLATE IV', 300, 62);
-  // (the creature, and a ground line under its feet)
-  voidling(cx);
-  stroke(cx, [[150, 462], [460, 462]], FINE);
-  // (its parts named, small italic, round it)
-  cx.font = `italic 500 17px ${BODY}`;
-  label(cx, [348, 196], [440, 130], 'ridged horns');
-  label(cx, [418, 284], [500, 330], 'needle teeth');
-  label(cx, [140, 200], [80, 130], 'torn wing');
-  label(cx, [402, 388], [470, 430], 'hooked claws');
-  label(cx, [78, 260], [62, 420], 'barbed tail');
-  label(cx, [318, 340], [420, 500], 'void-split belly');
-  label(cx, [270, 284], [180, 112], 'spined back');
-  // (its title and a line of the scholar's hand under it)
-  cx.textAlign = 'center';
-  cx.font = `700 34px ${DISPLAY}`;
-  cx.fillText('The Voidling', 300, 566);
-  cx.font = `italic 500 17px ${BODY}`;
-  cx.fillText('Daemon minor, drawn from the life. Light of body:', 300, 600);
-  cx.fillText('every blow throws it, and alone it loses heart.', 300, 624);
+  cx.scale(k, h / PAGE.h);
+  cx.lineJoin = 'round';
+  cx.lineCap = 'round';
+  const layout = plateLayout(cx, foe, source);
+  frame(cx, foe);
+  words(cx, layout.title, layout.line);
+  const at = layout.figure;
+  if (source && at) {
+    ground(cx, at);
+    cx.save();
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.drawImage(engrave(source, at.scale * k, Math.round(PAD * k)), Math.round(at.x * k), Math.round(at.y * k));
+    cx.restore();
+    cx.fillStyle = INK;
+    cx.strokeStyle = INK;
+    cx.font = `italic 700 ${PART.size}px ${BODY}`;
+    for (const part of layout.parts) named(cx, part);
+  }
   cx.restore();
 }

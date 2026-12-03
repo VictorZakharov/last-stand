@@ -152,7 +152,7 @@ Hollis". `game/studyBooks.ts`:
 - **The scroll shelf** is `world/scrollShelf.ts` (from Kenneth's play: "plain octagonal tubes stuck in the cubbies"):
   rolled scrolls whose parts (the roll with its lip, its ends' spirals, wooden and brass knobs, ribbons, wax seals,
   tags on strings) are each one geometry drawn as one instanced mesh, every scroll lying on its cubby's floor or in
-  the groove of two below it. Over the cabinet a carved board ("Of the Foes") and a framed anatomical plate of the Voidling in fine ink, its parts named by leader lines (`world/foePlate.ts`: the beast sketch before it read as a child's stick drawing, from Kenneth's play; `lab insights` holds it flat on the wall, 5 cm proud, facing the room); a lectern
+  the groove of two below it. Over the cabinet a carved board ("Of the Foes") and a framed bestiary plate of the foe being studied, engraved from its own model, its parts named by short level leader lines (`world/foePlate.ts`, `foeEngraving.ts`, `plateShown.ts`, the words `data/foePlates.ts`: a hand-drawn Voidling before it, blurry and crude from Victor's picture; `lab foeplates` judges every foe's plate and reads the hung one's sharpness and words where the player stands, `lab insights` holds it flat on the wall, 5 cm proud, facing the room); a lectern
   with an open bestiary and an unlit candle before the cabinet's front end, a candle stand on the other side. **The
   lectern stands free** (`LECTERN`): jammed into the corner between the cabinet and the front wall, its book turned to
   the wall and its candle's ledge against the cabinet's side, it read as put away (Kenneth: "position of the stand in

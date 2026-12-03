@@ -4,7 +4,7 @@
 // in at each end and its loose edge a lip along it, some on wooden or brass rods with knobs, some tied with a ribbon
 // and sealed in wax, a few with a tag hanging off the front: each part one geometry shared by every scroll and drawn
 // as one instanced mesh, every scroll lying on its cubby's floor or in the groove of two below it. Over the cabinet a
-// carved board, "Of the Foes"; over that a framed anatomical plate of a foe (`foePlate.ts`); beside it a lectern with an open bestiary and an
+// carved board, "Of the Foes"; over that a framed bestiary plate of the foe studied (`foePlate.ts`, `plateShown.ts`); beside it a lectern with an open bestiary and an
 // unlit candle, and a candle stand by the cabinet's other side, all standing on the floor or the cabinet. No light of
 // its own: the room keeps its ten. Until a hero has used it once, its scrolls glow (`shelf.glow`, game/study.ts).
 import {
@@ -12,8 +12,9 @@ import {
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { box, candle, drum, framed, parchment, writing, keepApart, DISPLAY, BODY, type Mats } from './rooms';
+import type { Texture } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
-import { drawFoePlate } from './foePlate';
+import { hangPlate, PLATE_SIZE } from './plateShown';
 
 /** the cabinet: its width, height and depth (m), its pigeonholes across and up, and its boards' thickness */
 const CABINET = { wide: 1.0, high: 1.2, deep: 0.36, cols: 5, rows: 5, board: 0.025 };
@@ -164,15 +165,20 @@ function header(frame: Node, M: Mats, x: number, y: number): void {
   framed(frame, M, board, x, y, 0.9, 0.21);
 }
 
-/** The framed anatomical plate of the Voidling over the board (world/foePlate.ts draws it), hung flat on the wall. */
+/** the plate's size on the wall (m: its page's shape, world/plateShown.ts' PLATE_SIZE): a fifth larger than the
+ *  hand-drawn plate's 0.5 by 0.58, so its parts' names read from where one stands at the shelf */
+export const PLATE_HUNG = { w: 0.6, h: 0.696 };
+/** the plate's anisotropic filtering: read at a slant from beside the shelf, its words kept sharp along it */
+const PLATE_ANISOTROPY = 8;
+
+/** The framed bestiary plate over the board (world/foePlate.ts draws it, world/plateShown.ts picks its foe), hung flat
+ *  on the wall. */
 function plate(frame: Node, M: Mats, x: number, y: number): void {
-  const page = writing(M, 600, 700, 0.5, 0.58);
-  page.write((cx, w, h) => {
-    parchment(cx, w, h, 91);
-    drawFoePlate(cx, w, h);
-  });
-  framed(frame, M, page, x, y, 0.5, 0.58);
+  const page = writing(M, PLATE_SIZE.w, PLATE_SIZE.h, PLATE_HUNG.w, PLATE_HUNG.h);
+  (page.mesh.material as unknown as { map: Texture }).map.anisotropy = PLATE_ANISOTROPY;
+  framed(frame, M, page, x, y, PLATE_HUNG.w, PLATE_HUNG.h);
   page.mesh.name = 'foe plate';
+  hangPlate(page);
 }
 
 /** where the lectern stands in the wall's frame from the cabinet's middle `x` along it: along it toward the front
@@ -213,7 +219,7 @@ export function buildScrollShelf(frame: Node, M: Mats, x: number, rng: () => num
   cabinet(frame, M, x);
   shelf.glow = scrolls(frame, M, x, rng);
   header(frame, M, x, CABINET.high + 0.27);
-  plate(frame, M, x, CABINET.high + 0.97);
+  plate(frame, M, x, CABINET.high + 1.03);
   // (the lectern before the cabinet's end toward the front wall, out of the corner, its book turned to the room's
   // middle; a candle stand by the cabinet's other side. From Kenneth's play: jammed into the corner, its book to the
   // wall and its candle's ledge against the cabinet, "position of the stand in the corner needs to be fixed")
