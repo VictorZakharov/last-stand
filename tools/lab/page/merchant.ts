@@ -17,7 +17,8 @@
 // fancier"). The screen is read where the engine draws it (`boxOf`): read off the page's copy, out of sight, it
 // held still while the drawn one moved 89.6 px. `--canary` puts the epic back in his stock after the trade, lets
 // the deal's card follow its ware's height as it did, and makes the empty card again with classes no rule knows,
-// drawn as words: each must be caught.
+// drawn as words: each must be caught. Last, PR 1025's preview gear (`merchantPreviewGear.ts`), whose canary takes
+// any PR's preview for its host.
 import { Vec3 } from './sceneApi.ts';
 import { boxOf, kitDrawsItself } from './lab';
 import { drawnOpacity } from '../../../src/ui/kit/press';
@@ -140,6 +141,20 @@ function stepsAre(now: number, waiting: boolean, when: string, lines: string[], 
   if (!stashWaits && waiting) problems.push(`${when}: the stash is open with no ware chosen`);
 }
 
+/** PR 1025's preview gear's check (`merchantPreviewGear.ts`), loaded where the tree has the gear (an A/B's other
+ *  commit, main, hasn't: imported whole, the command would stop loading there) */
+const PREVIEW_GEAR = Object.keys(import.meta.glob('../../../src/loot/pr1025Gear.ts')).length > 0;
+
+/** PR 1025's preview gear checked, or said to be missing from this tree. */
+async function checkPreviewGear(canary: boolean, lines: string[], problems: string[]): Promise<void> {
+  if (!PREVIEW_GEAR) {
+    lines.push('PR 1025\'s gear: not in this tree');
+    return;
+  }
+  const { previewGear } = await import('./merchantPreviewGear');
+  previewGear(canary, lines, problems);
+}
+
 /** how far the screen's box may move or change size from ware to ware (css px: a rounding) */
 const STEADY_PX = 1;
 
@@ -244,8 +259,8 @@ function cardParts(lines: string[], problems: string[]): void {
 async function emptyCard(
   lab: Lab, canary: boolean, lines: string[], problems: string[], moments: Pictured[],
 ): Promise<void> {
-  const kept = G.profile.stash;
-  G.profile.stash = [];
+  const kept = G.profile.inventory;
+  G.profile.inventory = [];
   showMerchant(false);
   showMerchant(true);
   await lab.step(SETTLE);
@@ -270,7 +285,7 @@ async function emptyCard(
   await lab.step(2);
   moments.push(await lab.screen('merchant-empty', ['an empty stash: its card in the "Offer gear" pane']));
   await holdsStill(lab, canary, 'an empty stash', lines, problems);
-  G.profile.stash = kept;
+  G.profile.inventory = kept;
   showMerchant(false);
   showMerchant(true);
   await lab.step(SETTLE);
@@ -507,15 +522,18 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (fresh.length !== STOCK_RARITIES.length) problems.push(`restocked, he holds ${fresh.length}`);
   if (fresh.some((it) => ids.split(',').includes(it.id))) problems.push('the restock kept old wares');
   await lab.step(1, () => ({ keys: ['e'] }));
+  await checkPreviewGear(options.canary, lines, problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caughtStock = problems.some((line) => line.startsWith('his stock holds'));
   const caughtWaiting = problems.some((line) => line.includes('the stash still waits'));
   const caughtShift = problems.some((line) => line.includes('as a ware is chosen'));
   const caughtPlain = problems.some((line) => line.startsWith('the empty card'));
-  const caught = caughtStock && caughtWaiting && caughtShift && caughtPlain;
+  const caughtHost = problems.some((line) => line.startsWith('PR 1025\'s gear seeded on pr-1024'));
+  const caught = caughtStock && caughtWaiting && caughtShift && caughtPlain && caughtHost;
   const said = (found: boolean): string => (found ? 'found' : 'unseen');
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the piece bought put back in his stock: ${said(caughtStock)}; `
     + `the stash left waiting with a ware chosen: ${said(caughtWaiting)}; `
-    + `the deal's card following its ware: ${said(caughtShift)}; the empty card drawn as words: ${said(caughtPlain)})`);
+    + `the deal's card following its ware: ${said(caughtShift)}; the empty card drawn as words: ${said(caughtPlain)}; `
+    + `PR 1025's gear on any PR's preview: ${said(caughtHost)})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }

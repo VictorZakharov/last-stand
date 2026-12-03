@@ -28,6 +28,7 @@ export function heroEntries(classId: string): Entry[] {
     { name: `last-stand.pr423-gear.${classId}`, cookie: false },
     { name: `last-stand.pr499-gear.${classId}`, cookie: false },
     { name: `last-stand.pr487-staffs.${classId}`, cookie: false },
+    { name: `last-stand.pr1025-gear.${classId}`, cookie: false }, // PR 1025's test gear
     ...STYLES.map((style) => ({ name: `last-stand-loadout-${classId}${style ? '-' + style : ''}`, cookie: true })),
   ];
 }
