@@ -3,7 +3,7 @@
 // the east wall (each boss's model its own, world/trophies/; an empty shield or stand where its boss still stands), the great ledger and the boards of bests and feats it writes
 // (game/rooms.ts `writeRecords`), the Chronicle's lectern. Built of the rooms' kit (world/rooms.ts) and found by
 // world/houses.ts with every other house's room in this folder.
-import { Geometry, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
+import { DoubleSide, Geometry, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKind, type TrophyPlace } from '../../data/houses';
 import { TROPHY_PLACES } from '../../data/houses/records';
@@ -11,17 +11,116 @@ import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { watchTrophies } from '../../ui/trophyCard';
 import { buildRoomParchment } from '../parchments';
 import { placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
-import { dressRecordsDecor } from '../recordsDecor';
-import { dressDesk } from '../recordsDesk';
-import { dressRecordsFurniture } from '../recordsFurniture';
 import { COVER, openBook } from '../openBook';
 import type { EnemyId } from '../../data/enemies';
 import type { Updater } from '../props';
 import {
-  banner, begin, keepApart, type Board, BODY, box, CANDLE, candle, chandelier, CHANDELIER_DROP, DISPLAY, drum, finish,
-  framed, hearth, lantern, LANTERN, type Mats, onWall, parchment, type RecordsShown, RIDGE_UNDER, type Room, rug,
+  banner, begin, keepApart, type Board, BODY, bookcase, box, CANDLE, candle, chandelier, CHANDELIER_DROP, DISPLAY, drum, finish,
+  framed, hearth, inkedPage, lantern, LANTERN, type Mats, onWall, parchment, type RecordsShown, RIDGE_UNDER, type Room, rug,
   stool, stoolSeatOf, table, type TrophyPlaceShown, writing,
 } from '../rooms';
+
+/** The Chronicle's lectern, in its frame (its reader at +z): a stepped octagonal base, a turned column with a brass
+ *  name plate, carved brackets under a slanted desk with a lip and cheeks, a thick book open on it (its pages inked, a
+ *  red initial, a ribbon, brass corners), an inkwell and a quill on a ledge, and a candle on a brass arm (its light one
+ *  of the room's ten). */
+function chronicleStand(g: Node, M: Mats): void {
+  // (the base: two octagonal steps, a brass band between)
+  drum(g, 0.3, 0.33, 0.07, 0, 0, 0, M.timber, 8);
+  drum(g, 0.23, 0.26, 0.06, 0, 0.07, 0, M.panel, 8);
+  drum(g, 0.235, 0.235, 0.012, 0, 0.13, 0, M.brass, 8).castShadow = false;
+  // (the column, turned: a foot, a long belly, rings, a neck under the capital)
+  const profile = [[0.0, 0.0], [0.12, 0.0], [0.12, 0.03], [0.085, 0.06], [0.07, 0.12], [0.08, 0.2], [0.09, 0.3], [0.075, 0.42],
+    [0.055, 0.5], [0.07, 0.53], [0.07, 0.56], [0.05, 0.6], [0.05, 0.7], [0.075, 0.73], [0.075, 0.76], [0.05, 0.79], [0.0, 0.79]];
+  const column = new Mesh(shapes.lathe(profile.map(([r, y]) => new Vec2(r, y)), 16), M.panel);
+  column.position.y = 0.142;
+  column.castShadow = column.receiveShadow = true;
+  g.add(column);
+  for (const y of [0.142 + 0.545, 0.142 + 0.745]) {
+    const ring = new Mesh(shapes.torus(0.072, 0.008, 6, 20).rotateX(Math.PI / 2), M.brass);
+    ring.position.y = y;
+    g.add(ring);
+  }
+  // (a brass plate on its front, the Chronicle's name)
+  const plate = writing(M, 256, 96, 0.13, 0.05);
+  const brass = plate.mesh.material as LitMaterial;
+  brass.metalness = 0.6;
+  brass.roughness = 0.4;
+  plate.write((cx, w, h) => {
+    cx.fillStyle = '#c89a4a'; cx.fillRect(0, 0, w, h);
+    cx.strokeStyle = '#6a4a14'; cx.lineWidth = 6; cx.strokeRect(5, 5, w - 10, h - 10);
+    cx.fillStyle = '#3a2408'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.font = `700 40px ${DISPLAY}`;
+    cx.fillText('CHRONICLE', w / 2, h / 2 + 2, w - 24);
+  });
+  plate.mesh.position.set(0, 0.48, 0.093);
+  g.add(plate.mesh);
+  // (the capital and two carved brackets under the desk)
+  box(g, 0.34, 0.05, 0.26, 0, 0.93, 0, M.timber);
+  for (const sx of [-1, 1]) {
+    const bracket = box(g, 0.04, 0.16, 0.18, sx * 0.13, 0.86, 0, M.timber);
+    bracket.rotation.z = sx * 0.35;
+  }
+  // (the desk, slanted to its reader: a board, a lip along its foot, cheeks either side)
+  const desk = new Node();
+  desk.position.y = 1.03;
+  desk.rotation.x = 0.33;
+  g.add(desk);
+  box(desk, 0.66, 0.035, 0.48, 0, -0.035, 0, M.panel);
+  box(desk, 0.66, 0.06, 0.035, 0, -0.035, 0.24, M.timber);
+  for (const sx of [-1, 1]) box(desk, 0.03, 0.05, 0.48, sx * 0.345, -0.035, 0, M.timber);
+  // (the book: its cover, two thick stacks of pages bowed to the spine, its pages inked)
+  const cover = new LitMaterial({ color: 0x5a1814, roughness: 0.6 });
+  box(desk, 0.6, 0.014, 0.4, 0, 0, 0, cover);
+  for (const [sx, cx] of [[-1, -0.3], [1, 0.3]] as const) {
+    for (const cz of [-0.2, 0.2]) box(desk, 0.035, 0.016, 0.035, cx - sx * 0.015, 0.004, cz - Math.sign(cz) * 0.015, M.brass).castShadow = false;
+  }
+  const pageTint = new LitMaterial({ color: 0xe6d6b0, roughness: 0.9 });
+  for (const sx of [-1, 1]) {
+    const stack = box(desk, 0.27, 0.04, 0.36, sx * 0.142, 0.012, 0, pageTint);
+    stack.rotation.z = -sx * 0.07;
+    const page = writing(M, 256, 340, 0.265, 0.355);
+    page.mesh.rotation.set(-Math.PI / 2, 0, 0);
+    page.mesh.rotation.y = -sx * 0.07;
+    page.mesh.position.set(sx * 0.142, 0.054 + 0.004, 0);
+    page.write((cx, w, h) => inkedPage(cx, w, h, sx < 0, sx < 0 ? 41 : 43));
+    desk.add(page.mesh);
+  }
+  // (the spine's hollow, and a red ribbon from it down over the lip)
+  box(desk, 0.02, 0.03, 0.36, 0, 0.012, 0, cover);
+  const ribbon = new LitMaterial({ color: 0x9a1a1a, roughness: 0.7, side: DoubleSide });
+  const tail = new Mesh(shapes.plane(0.018, 0.2), ribbon);
+  tail.position.set(0.02, 0.02, 0.24);
+  tail.rotation.set(-0.5, 0, 0.05);
+  desk.add(tail);
+  // (a ledge on its left with an inkwell and a quill)
+  box(g, 0.14, 0.025, 0.14, -0.48, 0.98, -0.02, M.timber);
+  box(g, 0.03, 0.08, 0.03, -0.44, 0.9, -0.02, M.timber).rotation.z = 0.6;
+  drum(g, 0.03, 0.035, 0.05, -0.48, 1.005, -0.02, M.dark, 10);
+  drum(g, 0.012, 0.012, 0.012, -0.48, 1.055, -0.02, M.brass, 8);
+  const quill = new Mesh(shapes.cone(0.012, 0.24, 6), new LitMaterial({ color: 0xf0ece0, roughness: 0.8 }));
+  quill.position.set(-0.51, 1.16, -0.04);
+  quill.rotation.set(0.25, 0, 0.35);
+  quill.castShadow = true;
+  g.add(quill);
+  // (the candle on a brass arm out of the column's right, out past the desk's cheek so its flame stands clear of the
+  // book (under the desk's edge it stood through the pages), wax run down it)
+  const ARM = { x: 0.5, y: 0.8, up: 0.2 };
+  const bar = new Mesh(shapes.cylinder(0.01, 0.01, ARM.x - 0.05, 8).rotateZ(Math.PI / 2), M.brass);
+  bar.position.set((ARM.x + 0.05) / 2, ARM.y, 0);
+  g.add(bar);
+  drum(g, 0.012, 0.012, ARM.up, ARM.x, ARM.y, 0, M.brass, 8);
+  const scroll = new Mesh(shapes.torus(0.05, 0.008, 6, 12, Math.PI), M.brass);
+  scroll.position.set(ARM.x - 0.05, ARM.y, 0);
+  scroll.rotation.z = Math.PI;
+  g.add(scroll);
+  const dish = ARM.y + ARM.up;
+  drum(g, 0.055, 0.03, 0.025, ARM.x, dish, 0, M.brass, 12);
+  candle(g, M, ARM.x, dish + 0.025, 0, 0.17, CANDLE);
+  for (const [dx, dz, len] of [[0.02, 0.01, 0.06], [-0.018, 0.012, 0.04], [0.004, -0.022, 0.08]]) {
+    drum(g, 0.006, 0.008, len, ARM.x + dx, dish + 0.025 + 0.17 - len - 0.01, dz, M.wax, 6).castShadow = false;
+  }
+}
 
 /** A board's rows written on parchment: its title, a rule, each row's words left and figure right over a dotted
  *  leader, shrunk to fit. */
@@ -310,7 +409,7 @@ function plateOf(place: Place): Plate {
 /** The house of records: a records hall. Its trophies on carved shields along the back wall, banners at its ends, and in a
  *  cabinet against the east wall;
  *  the great ledger open on its lectern before them on a rug; tall bookcases down the west wall round the board of bests,
- *  the curios lectern by the door; the hearth on the east wall, the board of feats beside it, a reading desk. */
+ *  the Chronicle's lectern by the door; the hearth on the east wall, the board of feats beside it, a reading desk. */
 export function build(group: Node): Room {
   const id: RoomId = 'records', b = begin(id, group, 917), { g, M, obstacles, rng } = b;
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
@@ -353,7 +452,7 @@ export function build(group: Node): Room {
   box(desk, 0.8, 0.05, 0.55, 0, -0.03, 0, M.panel);
   box(desk, 0.8, 0.05, 0.03, 0, 0.02, 0.28, M.timber);
   box(desk, 0.76, 0.03, 0.5, 0, 0.01, 0, M.leather);
-  // (the library's open book, models/book.ts: its two pages full, spine to edge, drawn by `left` and `right`; the flat
+  // (the library's open book, openBook.ts: its two pages full, spine to edge, drawn by `left` and `right`; the flat
   // planes on a thick cover's slab it had were half under its top, from play: "can't see the pages, only half")
   const left = writing(M, 384, 512, 0.36, 0.46), right = writing(M, 384, 512, 0.36, 0.46);
   openBook(desk, M, 0, 0.025 + COVER / 2, 0, 0, 0.72, 0, {
@@ -367,13 +466,21 @@ export function build(group: Node): Room {
   candle(g, M, 0.6, 1.2, -0.75, 0.16, CANDLE);
   obstacles.push({ x: 0.6, z: -0.75, r: 0.16, h: 1.3 });
   obstacles.push({ x: 0, z: -0.9, r: 0.42, h: 1.2 });
-  // --- the west wall: bookcases round the board of bests; the curios lectern by the door (curiosLectern.ts) ---
+  // --- the west wall: bookcases round the board of bests; the Chronicle's lectern by the door ---
   const west = onWall(g, id, 'west');
+  bookcase(west, M, -1.9, 1.5, 2.6, rng);
+  bookcase(west, M, 1.7, 1.2, 2.6, rng);
   const bests = writing(M, 512, 640, 1.1, 1.38);
   framed(west, M, bests, -0.1, 1.75, 1.1, 1.38);
   lantern(west, M, -0.1, 2.75, 0, 0, 1, { ...LANTERN, intensity: 3.2 });
   for (const z of [-1.9, 1.7]) obstacles.push({ x: -hx + 0.25, z: -z, r: 0.45, h: 2.6 });
   obstacles.push({ x: -hx + 0.3, z: 1.2, r: 0.35, h: 2.6 });
+  const chron = new Node();
+  chron.position.set(-hx + 0.9, 0, hz - 1.6);
+  chron.rotation.y = Math.PI / 2;
+  g.add(chron);
+  chronicleStand(chron, M);
+  obstacles.push({ x: -hx + 0.9, z: hz - 1.6, r: 0.32, h: 1.2 });
   // --- the east wall: the hearth, the board of feats, a reading desk with scrolls ---
   // (the hearth along the wall from the trophy cabinet, the desk after it: with the hearth's breast between the room
   // and a cabinet in the corner, the cabinet was hidden from most of the room)
@@ -384,7 +491,15 @@ export function build(group: Node): Room {
   framed(east, M, feats, DESK, 1.8, 1.0, 1.25);
   table(g, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
   b.seats.push(stoolSeatOf(stool(g, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
-  dressDesk(g, M, { x: hx - 0.65, z: DESK, top: 0.76 }); // (its ledger, ink, seal, parchments, candle: recordsDesk.ts)
+  for (const [dz, r] of [[-0.3, 0.035], [0.1, 0.03], [0.32, 0.04]]) {
+    const scroll = new Mesh(shapes.cylinder(r, r, 0.42, 10).rotateX(Math.PI / 2), M.paper);
+    scroll.position.set(hx - 0.6 + dz * 0.3, 0.76 + r, DESK + dz);
+    scroll.rotation.y = dz;
+    scroll.castShadow = true;
+    g.add(scroll);
+  }
+  drum(g, 0.03, 0.04, 0.06, hx - 0.85, 0.76, DESK + 0.35, M.dark, 8);
+  candle(g, M, hx - 0.5, 0.76, DESK + 0.4, 0.14, CANDLE);
   // (the lights by the front: on the side walls by it, as the front wall is cut away from above and a lantern on it
   // would hang in the air)
   lantern(west, M, -(hz - 0.7), 2.3, 0, 0, 1);
@@ -394,8 +509,13 @@ export function build(group: Node): Room {
   // under the ridge beam, hung from it, its candles' tops clear of it: at the ceiling's height, the beam ran through its
   // wheel and candles, from play "light fixture, it goes through a beam")
   chandelier(g, M, 1.6, high - CHANDELIER_DROP, 0.1, high - RIDGE_UNDER);
-  // (the round table, the open shelf and two stacks of ledgers, each a spot for Odo's curios: recordsFurniture.ts)
-  dressRecordsFurniture(g, west, M, obstacles, rng);
+  // (stacks of ledgers on the floor by the bookcases)
+  for (const [x, z, n] of [[-hx + 0.55, 0.6, 5], [-hx + 0.6, -2.9, 3]] as const) {
+    for (let k = 0; k < n; k++) {
+      const book = box(g, 0.3, 0.06, 0.22, x + (rng() - 0.5) * 0.05, k * 0.06, z + (rng() - 0.5) * 0.05, M.leather);
+      book.rotation.y = (rng() - 0.5) * 0.6;
+    }
+  }
   const shown = (s: RecordsShown): void => {
     bests.write((cx, w, h) => writeBoard(cx, w, h, s.bests, 3));
     feats.write((cx, w, h) => writeBoard(cx, w, h, s.feats, 5));
@@ -437,7 +557,6 @@ export function build(group: Node): Room {
     }
     showCircletForWarmUp();
   };
-  dressRecordsDecor(room, M); // (Odo's curios on the room's own furniture: world/recordsDecor.ts)
   return room;
 }
 

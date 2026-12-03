@@ -28,12 +28,18 @@ export interface TalkContext {
   questFound: boolean;
   questCount: number;
   questNeed: number;
+  /** the curio of Odo's the hero asked about at its stand (its name, its line and his price in words), or none */
+  curio: { name: string; line: string; price: string } | null;
+  /** how many of the day's curios still stand on his spots for this hero */
+  curiosLeft: number;
 }
 /** A line, as it is or as the talk's context has it. */
 export type Said = string | ((c: TalkContext) => string);
 /** What a reply does besides leading on (ui/talk.ts tells main.ts): `ale`, the tavern's keeper pours one;
- *  `quest`, Hollis's hunt is taken up (game/hollisQuest.ts); `reward`, the circlet taken from his hand. */
-export type TalkAct = 'ale' | 'quest' | 'reward';
+ *  `quest`, Hollis's hunt is taken up (game/hollisQuest.ts); `reward`, the circlet taken from his hand; `trade`, Odo's
+ *  trade opened; `curios`, his curios of the day listed; `buyCurio`, the curio asked about shown to buy
+ *  (ui/screens/decor). */
+export type TalkAct = 'ale' | 'buyCurio' | 'curios' | 'quest' | 'reward' | 'trade';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). */
 export interface TalkReply { text: Said; to: string | null; when?: (c: TalkContext) => boolean; act?: TalkAct; quest?: boolean }
@@ -269,4 +275,39 @@ export const TUNWELL: Speaker = {
   },
 };
 
-export const SPEAKERS: Record<string, Speaker> = { scholar: HOLLIS, keeper: TUNWELL };
+/** Odo behind his counter (entities/models/merchant.ts): his trade and his curios, each bought through him (from
+ *  Victor's review of #1076: a curio used walks the hero to the counter and he talks of it, then the buy; his talk has
+ *  a Curios choice). His id is his counter's object's, which opens it (data/houses/merchant.ts). */
+const TRADE: TalkReply = { text: 'Show me your gear.', to: null, act: 'trade' };
+const CURIOS: TalkReply = { text: 'Show me your curios.', to: null, act: 'curios', when: (c) => c.curiosLeft > 0 };
+const SO_LONG: TalkReply = { text: 'Not today, Odo.', to: null };
+export const ODO: Speaker = {
+  id: 'shopCounter',
+  name: 'Odo',
+  title: 'Merchant of fine things',
+  portrait: 'odo',
+  start: (c) => (c.curio ? 'ask' : 'start'),
+  nodes: {
+    start: {
+      says: [(c) => (c.first ? 'Welcome, welcome! Odo, at your service. Gear for gear here, no coin: coin is for people without taste.'
+        : 'Back again! Odo never forgets a face, or what it traded.'),
+      (c) => (c.curiosLeft > 0 ? 'Gear for your gear, or one of my curios for a look at your stash. What will it be?'
+        : 'Gear for your gear, then. My curios are all spoken for today.')],
+      replies: [TRADE, CURIOS, { text: 'Tell me about your curios.', to: 'curios' }, SO_LONG],
+    },
+    curios: {
+      says: ['Fine things, from far places. A few on show at a time, four at most, and a fresh lot every day at the turn of the day.',
+        'Bought, a piece is gone from its stand till the next lot, and it goes to your house, across the road from the tavern.',
+        'Seen one you own already? Buy it again: a pair on a mantel looks very well.'],
+      replies: [TRADE, CURIOS, SO_LONG],
+    },
+    ask: {
+      says: [(c) => `Ah, the ${c.curio?.name ?? 'piece'}. You have an eye.`, (c) => c.curio?.line ?? '',
+        (c) => `For that one I ask ${c.curio?.price ?? 'gear'}, or any gear worth as much. And no change given, mind.`],
+      replies: [{ text: 'I\'ll take it.', to: null, act: 'buyCurio' },
+        { text: 'Show me your other curios.', to: null, act: 'curios' }, TRADE, SO_LONG],
+    },
+  },
+};
+
+export const SPEAKERS: Record<string, Speaker> = { keeper: TUNWELL, scholar: HOLLIS, shopCounter: ODO };

@@ -57,12 +57,12 @@ export function seedPr1076Curios(p: Profile, isNew: boolean): boolean {
   const cls = CLASSES[p.classId];
   if (!cls) return false;
   for (const [rarity, count] of Object.entries(PR1076_GEAR) as [RarityId, number][]) {
-    for (let i = 0; i < count && p.stash.length < RUN.bagLimit; i++) p.stash.push(makeItem({ rarity, ilvl: ILVL, cls }));
+    for (let i = 0; i < count && p.stash.length < RUN.stores.stash; i++) p.stash.push(makeItem({ rarity, ilvl: ILVL, cls }));
   }
-  p.decor = [...new Set([...(p.decor ?? []), ...PR1076_OWNED])];
+  p.decor = [...(p.decor ?? []).filter((id) => !PR1076_OWNED.includes(id as DecorId)), ...PR1076_OWNED];
   const spots = Object.fromEntries(PR1076_OWNED.slice(0, SHOWN).map((id, i) => [SPOT_IDS[i], id]));
   // (stamped long ago, so an arrangement the tester makes on any hero is the newest and wins)
-  p.decorShown ??= { spots, at: 1 };
+  p.decorShown ??= { spots, at: 1, v: 2 };
   noteGiven(p.classId);
   return true;
 }

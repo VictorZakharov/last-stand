@@ -1,5 +1,5 @@
 // Odo's curios built by id (each piece's model its own file, world/decor/<id>.ts, found by the folder): the shop's
-// stands (world/shopDecor.ts) and the house of records' shelves (world/recordsDecor.ts) build them alike.
+// stands (world/shopDecor.ts) and the house of records' shelves (world/homeDecor.ts) build them alike.
 import { Mesh, Node } from '../engine/api/index.ts';
 import { DECOR_IDS, type DecorId } from '../data/decor';
 import type { DecorModel } from './decorKit';

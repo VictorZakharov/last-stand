@@ -1,22 +1,15 @@
-// Odo's curios for sale in his shop (data/decor.ts; what's shown and sold is game/decorShop.ts): two display stands
-// either side of the way from his door to his counter, each a little table on turned legs, a velvet cloth over its
-// top hanging over its front, a brass gallery along its back, and three spots on it; three on the runner of the shop's
-// display table by the door (merchant.ts), each stocked with the goods that stood there (`ShopSpotDef.shows`); and grand
-// spots for the big pieces, two plinths on the floor (half as big again) and two on the hearth's mantel (a little
-// larger, to keep to its depth):
-// each showing a piece or bare, with a paper tag by it saying its price ("4 rares", "2 legendaries").
-import { Material, Mesh, Node } from '../engine/api/index.ts';
-import * as shapes from '../engine/api/shapes/index.ts';
+// Odo's curios for sale in his shop (data/decor.ts; what's shown and sold is game/decorShop.ts): four at a time, three
+// on the runner of the shop's display table by the door (merchant.ts), the west one grand, and a grand one on a plinth
+// on the floor beyond his counter's east end (half as big again), each showing a piece or bare, with a paper tag by
+// it saying its price ("4 rares", "2 legendaries"). (Two velvet stands of three, a second plinth and the mantel's two
+// stood there too, till Victor's review of #1076: "should be fewer at a time... to give more value, like 3-4".)
+import { Mesh, Node } from '../engine/api/index.ts';
 import {
-  DECOR, priceTag, SHOP_PLINTH, SHOP_SPOT_DEFS, SHOP_SPOTS, SHOP_STAND, SHOP_STANDS, type DecorId, type ShopOn, type ShopSpotDef,
+  DECOR, priceTag, SHOP_PLINTH, SHOP_SPOT_DEFS, SHOP_SPOTS, type DecorId, type ShopOn, type ShopSpotDef,
 } from '../data/decor';
 import { RARITIES } from '../data/items';
 import { buildPiece } from './decorPieces';
-import { fineMats } from './decorKit';
-import { BODY, box, drum, keepApart, writing, type Build, type Mats } from './rooms';
-
-/** the velvet cloth's thickness over a stand's top (m): what a piece stands on is the top and this */
-export const CLOTH = SHOP_STAND.cloth;
+import { BODY, box, keepApart, writing, type Build, type Mats } from './rooms';
 
 /** A spot's price tag: its mesh, and its words set for the piece shown (none: the tag hidden). */
 interface TagOf { mesh: Mesh; set(id: DecorId | null): void }
@@ -45,40 +38,8 @@ let whileShown: (dt: number) => void = () => undefined;
 /** `fn` run each frame the shop's room is shown, before it's drawn. */
 export function whileShopShown(fn: (dt: number) => void): void { whileShown = fn; }
 
-/** A display stand in its frame (its front +z): four turned legs, an apron, an oak top, the cloth over it. */
-function stand(g: Node, M: Mats, cloth: Material, brass: Material): void {
-  const { w, d, top } = SHOP_STAND;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (w / 2 - 0.06), z = sz * (d / 2 - 0.06);
-    drum(g, 0.022, 0.016, top - 0.12, x, 0.04, z, M.timber, 10);
-    drum(g, 0.03, 0.03, 0.04, x, 0, z, M.timber, 10);
-    drum(g, 0.028, 0.028, 0.08, x, top - 0.12, z, M.timber, 10);
-  }
-  for (const sz of [-1, 1]) box(g, w - 0.1, 0.08, 0.02, 0, top - 0.12, sz * (d / 2 - 0.06), M.panel);
-  for (const sx of [-1, 1]) box(g, 0.02, 0.08, d - 0.1, sx * (w / 2 - 0.06), top - 0.12, 0, M.panel);
-  box(g, w, 0.04, d, 0, top - 0.04, 0, M.oak);
-  // (the cloth over the top, hanging down over its front edge)
-  box(g, w - 0.04, CLOTH, d - 0.03, 0, top, 0.005, cloth);
-  box(g, w - 0.04, 0.07, CLOTH, 0, top + CLOTH - 0.07, d / 2 + 0.005, cloth);
-  // (a brass gallery along its back: a rail on three posts)
-  for (const x of [-w / 2 + 0.03, 0, w / 2 - 0.03]) drum(g, 0.005, 0.005, 0.07, x, top, -d / 2 + 0.02, brass, 6);
-  const rail = new Mesh(shapes.cylinder(0.006, 0.006, w - 0.05, 8).rotateZ(Math.PI / 2), brass);
-  rail.position.set(0, top + 0.07, -d / 2 + 0.02);
-  g.add(rail);
-}
-
-/** The stands built into the shop (world/houses/merchant.ts), each spot bare till the shop is stocked. */
+/** The plinth and the spots built into the shop (world/houses/merchant.ts), each spot bare till the shop is stocked. */
 export function dressShopDecor(b: Build): void {
-  const F = fineMats();
-  for (const p of SHOP_STANDS) {
-    const frame = new Node();
-    frame.name = 'curio stand';
-    frame.position.set(p.x, 0, p.z);
-    frame.rotation.y = p.turn;
-    b.g.add(frame);
-    stand(frame, b.M, F.velvetGreen, b.M.brass);
-    b.obstacles.push({ x: p.x, z: p.z, r: Math.hypot(SHOP_STAND.w, SHOP_STAND.d) / 2, h: SHOP_STAND.top + CLOTH });
-  }
   for (const def of SHOP_SPOT_DEFS) if (def.on === 'plinth') plinth(b, def);
   const spots: Spot[] = Array.from({ length: SHOP_SPOTS }, (_, i) => {
     const spot = SHOP_SPOT_DEFS[i];
@@ -138,16 +99,15 @@ const TABLE_TAG = { plain: 0.13, grand: 0.2 };
  *  the piece, or on a grand piece's plinth, leaning on its front; shown with the piece. */
 function priceTagFor(M: Mats, holder: Node, spot: ShopSpotDef): TagOf {
   const on: ShopOn = spot.on;
-  const big = on === 'plinth' || on === 'mantel';
+  const big = on === 'plinth';
   const w = big ? 192 : 160, h = big ? 64 : 56;
   const tag = writing(M, w, h, big ? 0.15 : 0.075, big ? 0.05 : 0.026);
-  // (on a plinth leaning on its front; on the mantel hung from its front edge; else lying on the cloth before the piece)
+  // (on a plinth leaning on its front; else lying on the runner before the piece)
   if (on === 'plinth') tag.mesh.position.set(0, -0.2, SHOP_PLINTH.wide / 2 + 0.036);
-  else if (on === 'mantel') tag.mesh.position.set(0, -0.035, 0.17);
   else {
     // (lying on the cloth, its far edge propped a little on the piece's foot; on the display table's runner short of
     // its edge)
-    const out = on === 'table' ? (spot.grand ? TABLE_TAG.grand : TABLE_TAG.plain) : 0.17;
+    const out = spot.grand ? TABLE_TAG.grand : TABLE_TAG.plain;
     tag.mesh.rotation.set(-Math.PI / 2 + 0.25, 0, 0.12);
     tag.mesh.position.set(0.02, 0.004, out);
   }

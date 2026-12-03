@@ -1,4 +1,4 @@
-// `lab decor`'s house of records: the curios on the room's own furniture (`src/world/recordsDecor.ts`, its display spots
+// `lab decor`'s house of records: the curios on the room's own furniture (`src/world/homeDecor.ts`, its display spots
 // `DISPLAY_SPOTS` in `src/data/decor.ts`) and the placement menu (`src/ui/screens/curios/`). The piece bought stands on
 // its own spot and no other shows. Every piece owned: the first `DISPLAY_MOST` stand on their spots, the rest in
 // storage; each one shown rests on its spot's top by its lowest point, its middle on the spot's, within the spot's
@@ -16,12 +16,13 @@ import { furnitureDressed } from './decorFurniture';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
 import { arrangementOf, decorOf } from '../../../src/loot/decor';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
-import { recordsDecor, showRecordsDecor, unmergedPiece, type RecordsPiece } from '../../../src/world/recordsDecor';
+import { homeDecor, showHomeDecor, unmergedPiece, type HomePiece } from '../../../src/world/homeDecor';
 import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
 import { lectersRead } from './decorLecterns';
 import { menuListsRead, poolRead } from './decorPool';
 import { menuTextRead, mouseBack, tappedIn, turnTo } from './decorMenuText';
+import { answerReplace, replaceRead } from './decorReplace';
 import { stoneToneRead } from './decorTone';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { autoAndNames } from './decorAuto';
@@ -130,7 +131,7 @@ function reachOf(box: Box3, spot: readonly [number, number, number], turn: numbe
 }
 
 /** One piece shown on its spot read: its lines, and its problems. */
-function pieceRead(f: Findings, p: RecordsPiece, spot: SpotId, trophyAt: Vec3[]): Box3 {
+function pieceRead(f: Findings, p: HomePiece, spot: SpotId, trophyAt: Vec3[]): Box3 {
   const at = DISPLAY_SPOTS[spot];
   p.piece.updateMatrixWorld(true);
   const box = boundsOf(p.piece, new Box3(), true);
@@ -160,8 +161,8 @@ function pieceRead(f: Findings, p: RecordsPiece, spot: SpotId, trophyAt: Vec3[])
 /** Each piece as the room has it against `want` (the arrangement it should show): shown where it should be and
  *  hidden otherwise, no more than the most shown, and with `rest`, each shown one read where it stands. */
 function piecesRead(f: Findings, want: ReadonlyMap<SpotId, DecorId>, rest: boolean): void {
-  const trophyAt = (G.arena.rooms!.records.trophyPlaces?.() ?? []).map((t) => t.at);
-  const pieces = recordsDecor();
+  const trophyAt = (G.arena.rooms!.home.trophyPlaces?.() ?? []).map((t) => t.at);
+  const pieces = homeDecor();
   const shown = pieces.filter((p) => p.piece.visible);
   const wantOf = new Map([...want].map(([spot, id]) => [id, spot]));
   if (shown.length > DISPLAY_MOST) f.problems.push(`${shown.length} curios shown, more than ${DISPLAY_MOST}`);
@@ -259,7 +260,7 @@ function lecternsPictured(lab: Lab, f: Findings): void {
 
 /** Each piece shown close up, framed on its middle from before it and from over it, turned as it stands. */
 function closeUps(lab: Lab, f: Findings): void {
-  for (const p of recordsDecor().filter((piece) => piece.piece.visible)) {
+  for (const p of homeDecor().filter((piece) => piece.piece.visible)) {
     const box = boundsOf(p.piece, new Box3(), true);
     const at = box.getCenter(new Vec3());
     const size = box.getSize(new Vec3());
@@ -299,6 +300,8 @@ async function moveIn(lab: Lab, piece: DecorId, spot: SpotId): Promise<void> {
   await turnTo(lab, 'spots', false);
   await lab.clickOn(markerOf(spot));
   await lab.step(SETTLE);
+  // (a filled spot asks first: Replace, as the player answers it; decorReplace.ts reads the warning itself)
+  await answerReplace(lab, true);
 }
 
 /** The middle of `element` (css px). */
@@ -328,6 +331,7 @@ async function dragOnto(lab: Lab, piece: DecorId, spot: SpotId, blocked: boolean
   const lit = markerOf(spot).classList.contains('over');
   await lab.mouseUp(to);
   await lab.step(SETTLE);
+  await answerReplace(lab, true);
   if (blocked) markerOf(spot).style.pointerEvents = '';
   menu().dataset.labDrag = `${ghost ? 'ghost' : 'no ghost'}, ${lit ? 'lit' : 'unlit'}`;
 }
@@ -463,7 +467,7 @@ function spotsNow(not: DecorId): { held: SpotId; empty: SpotId | null; stored: D
  * size of its box the same throughout. `canary` puts the saved arrangement back after the move.
  */
 async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
-  const o = villageObject('recordsCurios')!;
+  const o = villageObject('homeCurios')!;
   await standAt(lab, o.stand[0], o.stand[1], Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]), 'third');
   if (objectNear() !== o) f.problems.push(`at the curios lectern the object near is ${objectNear()?.id ?? 'none'}`);
   const says = labelSays(o).says;
@@ -496,7 +500,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
     saveProfile(G.profile);
   }
   const saved = arrangementOf(loadProfile(G.profile.classId));
-  const shownPiece = recordsDecor().find((p) => p.id === piece)!;
+  const shownPiece = homeDecor().find((p) => p.id === piece)!;
   f.lines.push(`the menu: the ${piece} put on ${first.held} (the ${before} there to storage): saved there `
     + `${saved.get(first.held) === piece ? 'yes' : 'no'}, shown there ${shownPiece.spot === first.held ? 'yes' : 'no'}, `
     + `said "${said()}"`);
@@ -537,7 +541,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
 async function furnitureOut(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   await furnitureDressed(lab, f, canary);
   furniturePictured(lab, f, 'dressed', NEW_FURNITURE);
-  showRecordsDecor(new Map());
+  showHomeDecor(new Map());
   // (the room's shadows drawn again without the pieces: two frames left their shadows on the table)
   await lab.step(SETTLE * 3);
   furniturePictured(lab, f, 'bare', NEW_FURNITURE);
@@ -545,16 +549,16 @@ async function furnitureOut(lab: Lab, f: Findings, canary: boolean): Promise<voi
 
 /** The house of records with the piece bought and then with every piece owned, read, pictured and arranged. */
 export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canary: boolean): Promise<void> {
-  await goInto(lab, 'records');
+  await goInto(lab, 'home');
   poolRead(f, canary);
   piecesRead(f, arrangementOf(G.profile), true);
-  if (!recordsDecor().find((p) => p.id === bought)?.piece.visible) f.problems.push(`the ${bought} bought isn't shown`);
+  if (!homeDecor().find((p) => p.id === bought)?.piece.visible) f.problems.push(`the ${bought} bought isn't shown`);
   const one = await counted(lab, f, 'one');
   // (every piece owned, none arranged yet: each on its own spot, the most shown)
   G.profile.decor = [...decorOf(G.profile), ...DECOR_IDS.filter((id) => id !== bought)];
   delete G.profile.decorShown;
   saveProfile(G.profile);
-  await goInto(lab, 'records');
+  await goInto(lab, 'home');
   const all = arrangementOf(G.profile);
   f.lines.push(`every curio owned: ${all.size} shown (${[...all].map(([spot, id]) => `${id} on ${spot}`).join(', ')})`);
   if (all.size !== DISPLAY_MOST) f.problems.push(`${all.size} curios shown with every one owned, not ${DISPLAY_MOST}`);
@@ -570,12 +574,13 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   await caseShelvesRead(lab, f, canary);
   await menuUsed(lab, f, canary);
   await autoAndNames(lab, f, canary);
+  await replaceRead(lab, f, canary);
   // (the bust's tone read before the canary's plants: a ninth curio put out may stand before it)
   stoneToneRead(lab, f, canary);
   // (the room as the menu left it, read again; the canary lifts a piece and puts a ninth out)
   const now = arrangementOf(G.profile);
   if (canary) {
-    recordsDecor().find((p) => p.piece.visible)!.piece.position.y += LIFTED;
+    homeDecor().find((p) => p.piece.visible)!.piece.position.y += LIFTED;
     // (stored curios put out on free spots till one more than the most stands)
     const over = new Map(now);
     const stored = DECOR_IDS.filter((id) => ![...now.values()].includes(id));
@@ -583,7 +588,7 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
       if (over.size > DISPLAY_MOST || !stored.length) break;
       over.set(spot, stored.shift()!);
     }
-    showRecordsDecor(over);
+    showHomeDecor(over);
   }
   piecesRead(f, now, true);
   closeUps(lab, f);
@@ -604,12 +609,12 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
 /** Each piece of the pool alone on a spot of the house of records (a grand one in the table's middle, the rest on the
  *  mantel), close up from before it, from three-quarters, from its side and from over it, and from a player's distance: for looking at a model, the checks left out. */
 export async function piecesSheet(lab: Lab, f: Findings): Promise<void> {
-  await goInto(lab, 'records');
+  await goInto(lab, 'home');
   await lab.step(SETTLE);
   for (const id of DECOR_IDS) {
     const spot: SpotId = DECOR[id].grand ? 'table-centre' : 'mantel-3';
-    showRecordsDecor(new Map([[spot, id]]));
-    const p = recordsDecor().find((piece) => piece.id === id)!;
+    showHomeDecor(new Map([[spot, id]]));
+    const p = homeDecor().find((piece) => piece.id === id)!;
     p.piece.updateMatrixWorld(true);
     const box = boundsOf(p.piece, new Box3(), true);
     const at = box.getCenter(new Vec3());

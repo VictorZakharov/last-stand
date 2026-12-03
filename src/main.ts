@@ -1303,8 +1303,9 @@ function update(dt: number): void {
   if (revealed && villageActive()) prepareWalks(HERO_RADIUS);
   updateVillageMap(dt);
   const villageOut = villageActive() && !panelsOpen() && !villageCardOf() && !G.arena.room;
-  // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there)
-  updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && !G.arena.room, !!panelsOpen(), panelsOpen() === 'chest');
+  // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there; and in the
+  // player's house, where the stash's chest stands)
+  updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || G.arena.room === 'home'), !!panelsOpen(), panelsOpen() === 'chest');
   updateQuestTracker(villageOut);
   // (inside a house the minimap's column stands with its quest card alone: Hollis's hunt shows indoors too, #929)
   updateVillageMinimap(dt, villageOut, villageActive() && !panelsOpen() && !villageCardOf() && !!G.arena.room);

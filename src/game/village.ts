@@ -219,11 +219,12 @@ function distanceTo(o: VillageObject): number {
 /** Whether what `id` is stands awake as the hero comes and goes, from whether it was (`on`: he walks the village). */
 function awake(id: string, was: boolean, on: boolean): boolean {
   const o = villageObject(id);
-  const off = on && o ? distanceTo(o) : Infinity;
+  const off = on && o && here(o) ? distanceTo(o) : Infinity;
   return off < WAKES.near || (was && off <= WAKES.far);
 }
 
-/** The chest's lid opened and the chronicle's candle lit as the hero comes to them, shut and out as he leaves. */
+/** The chest's lid opened and the chronicle's candle lit as the hero comes to them (each where it stands: the chest in
+ *  his house, data/houses/home.ts), shut and out as he leaves. */
 function wakeByHero(on: boolean): void {
   chestOpen = awake('chest', chestOpen, on);
   candleLit = awake('chronicle', candleLit, on);
@@ -513,7 +514,7 @@ export function updateVillage(dt = 0): void {
   const on = hooks.active();
   const p = G.player;
   for (const hero of G.players) hero.shine = on ? VILLAGE_SHINE : 0;
-  wakeByHero(on && !G.arena.room);
+  wakeByHero(on);
   glowDoors(DOORS.filter(here), on, dt);
   p.armed = !on || armedAnywhere || inYard(p.pos.x, p.pos.z);
   // (outside the yard the right mouse button casts nothing: held, it zooms the close views' lens, #811)

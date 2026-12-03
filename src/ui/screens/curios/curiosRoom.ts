@@ -13,7 +13,7 @@
 // on a shelf needs under the next; the bookcases' bare tops over that squeezed to a marker's height. So however big a
 // marker is (a finger's size on touch), no two lie on each other, and `lab decor` holds them so at every screen.
 import {
-  CASE_GAP, DISPLAY_SPOTS, RECORDS_CASES, RECORDS_SHELF, RECORDS_STACKS, RECORDS_TABLE, LEDGER, caseShelfTop,
+  CASE_GAP, DISPLAY_SPOTS, HOME_CASES, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, caseShelfTop,
   type SpotId,
 } from '../../../data/decor';
 import { mulberry } from '../../../util';
@@ -60,7 +60,7 @@ const BETWEEN = 18;
  *  only the bookcases' bare tops, squeezed to a marker's height */
 const LOW = 0.5;
 const LOW_PX = 26;
-const KNEE = caseShelfTop(RECORDS_CASES.shelves - 1);
+const KNEE = caseShelfTop(HOME_CASES.shelves - 1);
 /** the closest two spots one over another (m): the open shelf's boards, 0.45 apart (a bookcase's shelves are 0.48) */
 const CLOSEST_UP = 0.45;
 /** a piece of furniture's scale when no two of its spots are side by side (px per m, over the marker's size) */
@@ -104,9 +104,9 @@ function books(x0: number, x1: number, y: number, top: number, gaps: readonly [n
   return out;
 }
 
-/** A bookcase of `RECORDS_CASES`: its carcass, its shelves and books (a spot's room left bare on its shelf). */
+/** A bookcase of `HOME_CASES`: its carcass, its shelves and books (a spot's room left bare on its shelf). */
 function bookcase(c: number, wall: Wall['id']): Piece {
-  const kase = RECORDS_CASES.cases[c];
+  const kase = HOME_CASES.cases[c];
   const own = (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((id) => {
     const on = DISPLAY_SPOTS[id].on;
     return (on === 'bookcase' || on === 'caseShelf') && Math.abs(alongOf(id, wall) - kase.along) < kase.wide / 2;
@@ -115,13 +115,13 @@ function bookcase(c: number, wall: Wall['id']): Piece {
     name: kase.name, from: kase.along - kase.wide / 2, to: kase.along + kase.wide / 2, spots: own,
     draw(at, up, left, right) {
       const floor = up(0);
-      let out = rect('cu-wood', left, up(RECORDS_CASES.high), right, floor);
-      out += rect('cu-back', left + 4, up(RECORDS_CASES.high) + 6, right - 4, floor - 5);
-      out += rect('cu-wood-lit', left - 2, up(RECORDS_CASES.high) - 1, right + 2, up(RECORDS_CASES.high) + 5);
-      for (let k = 0; k < RECORDS_CASES.shelves; k++) {
+      let out = rect('cu-wood', left, up(HOME_CASES.high), right, floor);
+      out += rect('cu-back', left + 4, up(HOME_CASES.high) + 6, right - 4, floor - 5);
+      out += rect('cu-wood-lit', left - 2, up(HOME_CASES.high) - 1, right + 2, up(HOME_CASES.high) + 5);
+      for (let k = 0; k < HOME_CASES.shelves; k++) {
         const top = up(caseShelfTop(k));
         out += rect('cu-board', left + 4, top, right - 4, top + 3);
-        const next = k + 1 < RECORDS_CASES.shelves ? up(caseShelfTop(k + 1)) + 3 : up(RECORDS_CASES.high) + 6;
+        const next = k + 1 < HOME_CASES.shelves ? up(caseShelfTop(k + 1)) + 3 : up(HOME_CASES.high) + 6;
         const gaps = own.filter((id) => DISPLAY_SPOTS[id].on === 'caseShelf'
           && Math.abs(DISPLAY_SPOTS[id].at[1] - caseShelfTop(k)) < 1e-6).map((id): [number, number] => {
           const x = at(alongOf(id, wall));
@@ -137,11 +137,11 @@ function bookcase(c: number, wall: Wall['id']): Piece {
 
 /** The round table under the board of bests (the board on the wall over it). */
 const table: Piece = {
-  name: 'Round table', from: -RECORDS_TABLE.z - RECORDS_TABLE.radius, to: -RECORDS_TABLE.z + RECORDS_TABLE.radius,
+  name: 'Round table', from: -HOME_TABLE.z - HOME_TABLE.radius, to: -HOME_TABLE.z + HOME_TABLE.radius,
   spots: ['table-centre'],
   draw(at, up, left, right) {
     const mid = (left + right) / 2;
-    const top = up(RECORDS_TABLE.top);
+    const top = up(HOME_TABLE.top);
     return rect('cu-board-of-bests', mid - (right - left) * 0.45, up(2.25), mid + (right - left) * 0.45, up(1.7), 2)
       + rect('cu-wood-lit', left, top, right, top + 5, 2)
       + rect('cu-wood', mid - 4, top + 5, mid + 4, up(0.06))
@@ -149,9 +149,9 @@ const table: Piece = {
   },
 };
 
-/** Ledger stack `i` (`RECORDS_STACKS`) on the floor: its books one on another. */
+/** Ledger stack `i` (`HOME_STACKS`) on the floor: its books one on another. */
 function stack(i: number, wall: Wall['id']): Piece {
-  const s = RECORDS_STACKS[i];
+  const s = HOME_STACKS[i];
   const along = (wall === 'west' ? -1 : 1) * s.at[1];
   return {
     name: i === 0 ? 'Ledgers by the bests' : 'Ledgers by the trophies', from: along - LEDGER.wide / 2,
@@ -170,14 +170,14 @@ function stack(i: number, wall: Wall['id']): Piece {
 
 /** The open shelf by the back corner: its sides and three boards. */
 const shelf: Piece = {
-  name: 'Open shelf', from: -RECORDS_SHELF.z - RECORDS_SHELF.wide / 2, to: -RECORDS_SHELF.z + RECORDS_SHELF.wide / 2,
+  name: 'Open shelf', from: -HOME_SHELF.z - HOME_SHELF.wide / 2, to: -HOME_SHELF.z + HOME_SHELF.wide / 2,
   spots: ['shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6'],
   draw(at, up, left, right) {
-    let out = rect('cu-back', left + 4, up(RECORDS_SHELF.high), right - 4, up(0.1));
-    out += rect('cu-wood', left, up(RECORDS_SHELF.high), left + 5, up(0));
-    out += rect('cu-wood', right - 5, up(RECORDS_SHELF.high), right, up(0));
-    out += rect('cu-wood-lit', left - 2, up(RECORDS_SHELF.high) - 4, right + 2, up(RECORDS_SHELF.high));
-    for (const board of RECORDS_SHELF.boards) out += rect('cu-board', left + 5, up(board), right - 5, up(board) + 3);
+    let out = rect('cu-back', left + 4, up(HOME_SHELF.high), right - 4, up(0.1));
+    out += rect('cu-wood', left, up(HOME_SHELF.high), left + 5, up(0));
+    out += rect('cu-wood', right - 5, up(HOME_SHELF.high), right, up(0));
+    out += rect('cu-wood-lit', left - 2, up(HOME_SHELF.high) - 4, right + 2, up(HOME_SHELF.high));
+    for (const board of HOME_SHELF.boards) out += rect('cu-board', left + 5, up(board), right - 5, up(board) + 3);
     return out;
   },
 };
@@ -253,10 +253,10 @@ function wallOf(half: ReturnType<typeof halves>[number], size: number): Wall {
   const { id, pieces } = half;
   // (heights: the full scale up to the knee, a marker one over another a gap apart; above it the bookcases' tops)
   const scaleUp = (size + MARKER_GAP) / CLOSEST_UP;
-  const overKnee = (size + MARKER_GAP + 4) / (RECORDS_CASES.high - KNEE);
+  const overKnee = (size + MARKER_GAP + 4) / (HOME_CASES.high - KNEE);
   const lifted = (y: number): number => Math.min(y, LOW) * (LOW_PX / LOW)
     + Math.max(0, Math.min(y, KNEE) - LOW) * scaleUp + Math.max(0, y - KNEE) * overKnee;
-  const height = Math.ceil(HEAD + size + 2 + lifted(RECORDS_CASES.high) + FOOT);
+  const height = Math.ceil(HEAD + size + 2 + lifted(HOME_CASES.high) + FOOT);
   const floor = height - FOOT;
   const up = (y: number): number => floor - lifted(y);
   let svg = '';

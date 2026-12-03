@@ -1,7 +1,7 @@
 // Odo's curios (from play, Kenneth's: "in Odo's shop you can buy jewellery, gems and some other display pieces... each
-// one bought is placed somewhere in the house of records, purely as decor"): what each piece is, what he asks for it,
-// where it stands in his shop for sale (world/shopDecor.ts, game/decorShop.ts), and the house of records' display spots
-// on its own furniture that a piece bought may stand on, so many at once (world/recordsDecor.ts; arranged by the
+// one bought is placed somewhere in the house of records, purely as decor"; their house the player's own since #1076's review): what each piece is, what he asks for it,
+// where it stands in his shop for sale (world/shopDecor.ts, game/decorShop.ts), and the player's house's display spots
+// on its own furniture that a piece bought may stand on, so many at once (world/homeDecor.ts; arranged by the
 // player, ui/screens/curios). Paid for in gear, as his trade is (loot/decor.ts): no coin. Decor only: a piece gives no
 // stat, no power, nothing a run reads. Each model is world/decor/<id>.ts.
 import type { VillageObject } from './village';
@@ -134,17 +134,8 @@ export const PIECE_ROOM = { across: 0.3, deep: 0.24, tall: 0.34 };
  *  door, +z). */
 export interface Placed { x: number; z: number; turn: number }
 
-/** Odo's two display stands, either side of the way from his door to his counter, each turned a little to the door's
- *  middle; each stand's top (m: its width, depth and height, the velvet cloth's thickness over it) and how far either
- *  side of its middle its pieces stand: three a stand. The east one stands nearer the door than the west (from play,
- *  Kenneth's: "the hero can't get round the right back table to reach the item behind it"): at the west one's depth it
- *  left 26 cm between it and the armour stand, and the plinth in the corner behind it was walled off. */
-export const SHOP_STANDS: readonly Placed[] = [{ x: -2.35, z: -0.75, turn: 0.35 }, { x: 2.1, z: 0.0, turn: -0.35 }];
-export const SHOP_STAND = { w: 1.0, d: 0.42, top: 0.92, cloth: 0.006, apart: 0.3 };
-
-/** The shop's own furniture a spot is on: his two stands, the display table by the door, the grand plinths, the
- *  hearth's mantel. */
-export type ShopOn = 'stand' | 'table' | 'plinth' | 'mantel';
+/** The shop's own furniture a spot is on: the display table by the door and the grand plinth beyond the counter. */
+export type ShopOn = 'table' | 'plinth';
 
 /**
  * A spot of Odo's shop (the shop's frame): the furniture it's on, its middle on that top (x, the top's height, z), the
@@ -156,65 +147,38 @@ export type ShopOn = 'stand' | 'table' | 'plinth' | 'mantel';
  */
 export interface ShopSpotDef {
   on: ShopOn; at: readonly [number, number, number]; turn: number; room: readonly [number, number];
-  stand: readonly [number, number]; grand?: true; scale?: number; shows?: DecorId;
+  stand: readonly [number, number]; grand?: true; scale?: number;
 }
 
-/** how far before a spot on a stand the hero stands to buy (m: clear of his stand's circle and his own) */
-const BUY_BEFORE = 0.95;
-/** the display table by the door (world/houses/merchant.ts): its middle, and its runner's top, where its goods stand;
- *  its three spots (the table's frame, m): the helm on its head at the west end (a grand spot, the helm shown its own
- *  size), the cloche and the rings or the gems towards the east, staggered back and front about the candle; where
- *  the hero stands to buy, before the table on the room's side (its back to the wall of arms) */
+/** the display table by the door (world/houses/merchant.ts): its middle, and its runner's top, where its curios stand;
+ *  its three spots (the table's frame, m): a grand one at the west end (the helm on its carved head stood there), two
+ *  plain ones towards the east, staggered back and front about the candle; where the hero stands to buy, before the
+ *  table on the room's side (its back to the wall of arms) */
 export const SHOP_TABLE = { x: -1.6, z: 1.4, top: 0.797 };
-const TABLE_SPOTS: readonly { at: readonly [number, number]; shows: DecorId; grand?: true }[] = [
-  { at: [-0.26, 0.02], shows: 'helm', grand: true }, { at: [0.1, -0.12], shows: 'amulet' },
-  { at: [0.34, 0.13], shows: 'gemTray' },
+const TABLE_SPOTS: readonly { at: readonly [number, number]; grand?: true }[] = [
+  { at: [-0.26, 0.02], grand: true }, { at: [0.1, -0.12] }, { at: [0.34, 0.13] },
 ];
 /** the hero's place before each of the display table's spots (m off the table's front edge, toward the room) */
 const TABLE_BEFORE = 0.75;
-/** the two grand plinths on the shop's floor, each a stone block with a cap (their top's height, their breadth): the
- *  two back corners beyond Odo's counter's ends, each turned to the room's middle, the hero's place to buy a step in front
- *  (the west one deep in its corner: a step out, it stood in the way along the back wall, `lab houses`) */
+/** the grand plinth on the shop's floor, a stone block with a cap (its top's height, its breadth), in the back corner
+ *  beyond the east end of Odo's counter, turned to the room's middle, the hero's place to buy a step in front */
 export const SHOP_PLINTH = { top: 0.5, wide: 0.6 };
-const PLINTHS: readonly { at: readonly [number, number]; turn: number; stand: readonly [number, number] }[] = [
-  { at: [3.75, -2.9], turn: -0.55, stand: [3.15, -2.2] },
-  { at: [-4.0, -3.2], turn: 0.75, stand: [-3.4, -2.55] },
-];
-/** the hearth's mantel on the east wall (its middle at z 1.1, as world/houses/merchant.ts builds it): its top, 0.32 deep,
- *  two grand spots on it either side of its middle (from play, Kenneth's: the small pieces over the fire were "bad
- *  product placement"; "put larger decor items there instead... big and heavy pieces"), each grand piece shown
- *  `MANTEL_SCALE` as big so it keeps to the shelf's depth, and where the hero stands to buy */
-const SHOP_MANTEL = { x: 3.79, z: 1.1, top: 1.45, apart: 0.48, before: 1.04 };
-export const MANTEL_SCALE = 1.15;
+const PLINTH = { at: [3.75, -2.9] as const, turn: -0.55, stand: [3.15, -2.2] as const };
 
-/** The middle of a stand's spot k (-1, 0, 1) on its cloth. */
-function standSpotAt(stand: Placed, k: number): [number, number, number] {
-  const [x, z] = inRoom(stand, k * SHOP_STAND.apart, 0);
-  return [x, SHOP_STAND.top + SHOP_STAND.cloth, z];
-}
-
-/** Every spot of the shop, in the order they're numbered (`shopDecor0`...): three on each stand, three on the display
- *  table, then the grand ones, the two plinths and the mantel's two. */
+/** Every spot of the shop, in the order they're numbered (`shopDecor0`...): three on the display table, then the grand
+ *  plinth: four pieces at a time (from Victor's review of #1076: "should be fewer at a time... to give more value,
+ *  like 3-4"; two stands of three, two plinths and the mantel's two stood there before). */
 export const SHOP_SPOT_DEFS: readonly ShopSpotDef[] = [
-  ...SHOP_STANDS.flatMap((stand): ShopSpotDef[] => [-1, 0, 1].map((k) => ({
-    on: 'stand', at: standSpotAt(stand, k),
-    turn: stand.turn, room: [SHOP_STAND.apart, 0.3] as const, stand: inRoom(stand, k * SHOP_STAND.apart, BUY_BEFORE),
-  }))),
   ...TABLE_SPOTS.map((t): ShopSpotDef => ({
     on: 'table', at: [SHOP_TABLE.x + t.at[0], SHOP_TABLE.top, SHOP_TABLE.z + t.at[1]], turn: 0,
-    room: t.grand ? [0.44, 0.44] : [0.3, 0.28], shows: t.shows,
+    room: t.grand ? [0.44, 0.44] : [0.3, 0.28],
     stand: [SHOP_TABLE.x + t.at[0], SHOP_TABLE.z - 0.3 - TABLE_BEFORE],
     ...(t.grand ? { grand: true as const, scale: GRAND_SCALE } : {}),
   })),
-  ...PLINTHS.map((p): ShopSpotDef => ({
-    on: 'plinth', at: [p.at[0], SHOP_PLINTH.top, p.at[1]], turn: p.turn, room: [SHOP_PLINTH.wide, SHOP_PLINTH.wide],
-    stand: p.stand, grand: true, scale: GRAND_SCALE,
-  })),
-  ...[-1, 1].map((k): ShopSpotDef => ({
-    on: 'mantel', at: [SHOP_MANTEL.x, SHOP_MANTEL.top, SHOP_MANTEL.z + k * SHOP_MANTEL.apart], turn: -Math.PI / 2,
-    room: [SHOP_MANTEL.apart * 2 - 0.4, 0.32], grand: true, scale: MANTEL_SCALE,
-    stand: [SHOP_MANTEL.x - SHOP_MANTEL.before, SHOP_MANTEL.z + k * SHOP_MANTEL.apart],
-  })),
+  {
+    on: 'plinth', at: [PLINTH.at[0], SHOP_PLINTH.top, PLINTH.at[1]], turn: PLINTH.turn,
+    room: [SHOP_PLINTH.wide, SHOP_PLINTH.wide], stand: PLINTH.stand, grand: true, scale: GRAND_SCALE,
+  },
 ];
 /** how many pieces his shop shows at once */
 export const SHOP_SPOTS = SHOP_SPOT_DEFS.length;
@@ -222,14 +186,16 @@ export const SHOP_SPOTS = SHOP_SPOT_DEFS.length;
 /** The height a piece's foot stands at on shop spot `i` (m) */
 export const shopSpotTop = (i: number): number => SHOP_SPOT_DEFS[i].at[1];
 
-/** How long after the hero leaves the shop (game seconds, `G.time`) a sold spot is stocked again: picked for each sale
- *  between the two. A spot sold is left bare while he's in. */
-export const RESTOCK_AFTER = { least: 120, most: 180 };
-/** How long the hero must have been out of the shop (game seconds) for Odo to restock every spot, not only those sold:
- *  the stock turns over between visits (from play, Kenneth's: "more of other ones in rotation"). */
-export const ROTATE_AFTER = 600;
-
-/** The furniture of the house of records a spot is on: the hearth's mantel, a bookcase's top or one of its shelves
+/** How often Odo sets out new curios (ms of real time: from Victor's review of #1076, "maybe once every 24 hours",
+ *  "every couple waves... thats too often, low value"): the stock is the day's, counted from the epoch, the same
+ *  for every game on that day, and in co-op the host's day. */
+export const RESTOCK_EVERY = 24 * 60 * 60 * 1000;
+/** How likely a curio priced in each rarity is to be set out, against the others (the dearer, the rarer: an ultimate
+ *  piece turns up about one day in ten on the plinth, a magic one most days on the table) */
+export const RESTOCK_WEIGHT: Record<CurioRarity, number> = {
+  magic: 10, rare: 8, epic: 5, legendary: 3, ascendant: 1.5, ultimate: 0.6,
+};
+/** The furniture of the player's house a spot is on: the hearth's mantel, a bookcase's top or one of its shelves
  *  among its books (each against the west wall, so shown and hidden with it), the reading desk, the round table, the open
  *  shelf (against the west wall) and the two stacks of ledgers on the floor. */
 export type SpotOn = 'mantel' | 'bookcase' | 'caseShelf' | 'desk' | 'table' | 'shelf' | 'stack';
@@ -249,26 +215,26 @@ export interface DisplaySpot {
 /** the round table's middle (the room's frame), its top's height and radius: a small table against the west wall under
  *  the board of bests (from play, Kenneth's: "way too big... put a smaller version under the Best waves banked board"),
  *  one grand piece in its middle */
-export const RECORDS_TABLE = { x: -4.1, z: 0.1, top: 0.766, radius: 0.4 };
+export const HOME_TABLE = { x: -4.1, z: 0.1, top: 0.766, radius: 0.4 };
 /** the open shelf against the west wall: its middle's z, its width, depth and height, its boards' heights and how far
  *  either side of its middle its two spots on a board stand (all m); wall x = -z in the wall's frame */
-export const RECORDS_SHELF = { z: -3.0, wide: 0.9, deep: 0.38, high: 1.95, boards: [0.5, 0.95, 1.4] as const, apart: 0.22 };
-/** the west wall's two bookcases (world/recordsFurniture.ts): their depth, shelves and height (their tops spots), each
+export const HOME_SHELF = { z: -3.0, wide: 0.9, deep: 0.38, high: 1.95, boards: [0.5, 0.95, 1.4] as const, apart: 0.22 };
+/** the west wall's two bookcases (world/homeFurniture.ts): their depth, shelves and height (their tops spots), each
  *  one's name, its middle along the wall (the wall's frame: x = -z) and its width; each shelf's board 0.035 thick, the
  *  first 0.1 up and the rest `(high - 0.2) / shelves` apart */
-export const RECORDS_CASES = {
+export const HOME_CASES = {
   deep: 0.38, shelves: 5, high: 2.6, board: 0.035,
   cases: [{ name: 'Door bookcase', along: -1.9, wide: 1.5 }, { name: 'Trophy bookcase', along: 1.7, wide: 1.2 }],
 } as const;
 /** how far apart a bookcase's shelves are (m), and the height of shelf `k`'s top (0 the lowest) */
-export const CASE_PITCH = (RECORDS_CASES.high - 0.2) / RECORDS_CASES.shelves;
-export const caseShelfTop = (k: number): number => 0.1 + k * CASE_PITCH + RECORDS_CASES.board;
+export const CASE_PITCH = (HOME_CASES.high - 0.2) / HOME_CASES.shelves;
+export const caseShelfTop = (k: number): number => 0.1 + k * CASE_PITCH + HOME_CASES.board;
 /** the clear height over a bookcase's shelf, under the next (m) */
-export const CASE_CLEAR = CASE_PITCH - RECORDS_CASES.board;
+export const CASE_CLEAR = CASE_PITCH - HOME_CASES.board;
 /** what a spot among a bookcase's books has of its shelf (m: along it, deep), the books in it making way for a piece */
 export const CASE_GAP = [0.34, 0.3] as const;
 /** the two stacks of ledgers on the floor: where each stands (room frame), how many ledgers high, each ledger's thickness */
-export const RECORDS_STACKS: readonly { at: readonly [number, number]; books: number }[] = [
+export const HOME_STACKS: readonly { at: readonly [number, number]; books: number }[] = [
   { at: [-4.0, -0.75], books: 6 }, { at: [3.2, -3.0], books: 5 },
 ];
 export const LEDGER = { wide: 0.42, high: 0.07, deep: 0.32 };
@@ -277,24 +243,24 @@ export const LEDGER = { wide: 0.42, high: 0.07, deep: 0.32 };
 function shelfSpot(b: number, side: -1 | 1): DisplaySpot {
   return {
     name: `Shelf, ${['low', 'middle', 'high'][b]} ${side < 0 ? 'right' : 'left'}`, on: 'shelf', turn: Math.PI / 2,
-    at: [-4.6 + RECORDS_SHELF.deep / 2 + 0.01, RECORDS_SHELF.boards[b] + 0.018, RECORDS_SHELF.z + side * RECORDS_SHELF.apart],
+    at: [-4.6 + HOME_SHELF.deep / 2 + 0.01, HOME_SHELF.boards[b] + 0.018, HOME_SHELF.z + side * HOME_SHELF.apart],
     room: [0.4, 0.34],
   };
 }
-/** A spot among bookcase `c`'s books (`RECORDS_CASES`), on its shelf `k` (0 the lowest), `off` along it from its
+/** A spot among bookcase `c`'s books (`HOME_CASES`), on its shelf `k` (0 the lowest), `off` along it from its
  *  middle (the wall's x), facing the room: named by its shelf counted from the top, as one reads a bookcase (from play,
  *  Kenneth's: "allow more placing on these book shelves as well"). Its middle is the shelf's, 0.19 out of the wall, where
  *  the books' spines are a little behind. */
 function caseSpot(c: number, k: number, off: number): DisplaySpot {
-  const kase = RECORDS_CASES.cases[c];
+  const kase = HOME_CASES.cases[c];
   return {
-    name: `${kase.name}, shelf ${RECORDS_CASES.shelves - k}`, on: 'caseShelf', turn: Math.PI / 2,
-    at: [-4.6 + RECORDS_CASES.deep / 2, caseShelfTop(k), -(kase.along + off)], room: CASE_GAP,
+    name: `${kase.name}, shelf ${HOME_CASES.shelves - k}`, on: 'caseShelf', turn: Math.PI / 2,
+    at: [-4.6 + HOME_CASES.deep / 2, caseShelfTop(k), -(kase.along + off)], room: CASE_GAP,
   };
 }
 /** A spot on top of ledger stack `i`. */
 function stackSpot(i: number): DisplaySpot {
-  const s = RECORDS_STACKS[i];
+  const s = HOME_STACKS[i];
   return {
     name: `Ledgers by the ${i === 0 ? 'bests' : 'trophies'}`, on: 'stack',
     at: [s.at[0], s.books * LEDGER.high, s.at[1]], turn: i === 0 ? Math.PI / 2 : 0, room: [0.36, 0.28],
@@ -302,10 +268,10 @@ function stackSpot(i: number): DisplaySpot {
 }
 
 /**
- * The house of records' display spots, on the room's own furniture (from play, Kenneth's: "no new tables", then "a round
+ * The player's house's display spots, on the room's own furniture (laid out as the house of records' were, where they first stood) (from play, Kenneth's: "no new tables", then "a round
  * table in the House of Records" and "a bookshelf with no books to put items on... items placeable on top of stacks of
  * books"), clear of what already stands on each and of the trophies' places and plates (the back wall's shields, the east
- * wall's cabinet). The room (world/houses/records.ts): half 4.6 by 3.6.
+ * wall's cabinet). The room (world/houses/home.ts): half 4.6 by 3.6.
  * - The hearth's mantel on the east wall (its middle at z 0.25, turned to face west): its shelf's top 1.45 m up, 0.32
  *   deep from 0.65 to 0.97 out of the wall, 2.3 long; six spots along it, left to right facing it. Lit by the fire
  *   under it.
@@ -315,12 +281,12 @@ function stackSpot(i: number): DisplaySpot {
  * - Three spots among each bookcase's books (`caseSpot`), on three of its shelves, left and right in turn: the
  *   books on each spot's part of its shelf stand there till a piece takes it, when they leave it.
  * - The reading desk by the door on the east wall: its top 0.76 up, 0.7 deep by 1.1 along, at z 2.2; one spot at its
- *   end by the hearth, its ledger, ink, seal, scrolls and candle beside it (world/recordsDesk.ts).
- * - A small round table against the west wall under the board of bests (`RECORDS_TABLE`): a grand spot in its middle
- *   (world/recordsFurniture.ts).
- * - An open shelf against the west wall by the back corner (`RECORDS_SHELF`): three boards of two spots, books standing
+ *   end by the hearth, its ledger, ink, seal, scrolls and candle beside it (world/homeDesk.ts).
+ * - A small round table against the west wall under the board of bests (`HOME_TABLE`): a grand spot in its middle
+ *   (world/homeFurniture.ts).
+ * - An open shelf against the west wall by the back corner (`HOME_SHELF`): three boards of two spots, books standing
  *   on each half-board till a piece takes it, when they leave it.
- * - Two stacks of ledgers on the floor (`RECORDS_STACKS`), a spot on top of each.
+ * - Two stacks of ledgers on the floor (`HOME_STACKS`), a spot on top of each.
  * (A window's sill is 0.18 deep, less than a piece's own room, and the cabinet's cornice a crest: neither holds one.)
  */
 export const DISPLAY_SPOTS = {
@@ -364,7 +330,7 @@ export const DISPLAY_SPOTS = {
   'shelf-5': shelfSpot(2, 1), 'shelf-6': shelfSpot(2, -1),
   'stack-1': stackSpot(0), 'stack-2': stackSpot(1),
   'table-centre': {
-    name: 'Round table', on: 'table', at: [RECORDS_TABLE.x, RECORDS_TABLE.top, RECORDS_TABLE.z], turn: Math.PI / 2,
+    name: 'Round table', on: 'table', at: [HOME_TABLE.x, HOME_TABLE.top, HOME_TABLE.z], turn: Math.PI / 2,
     room: [0.62, 0.62], grand: true,
   },
 } as const satisfies Record<string, DisplaySpot>;
@@ -395,7 +361,7 @@ export const AUTO_PLACE = {
   mantel: AUTO_SPOTS.filter((s) => DISPLAY_SPOTS[s].on === 'mantel').length,
 };
 
-/** The most pieces on display at once in the house of records: the rest stay owned, in storage (from play, Kenneth's:
+/** The most pieces on display at once in the player's house: the rest stay owned, in storage (from play, Kenneth's:
  *  "only so many can be on display at once"). Fewer than the spots, so where each stands is a choice. */
 export const DISPLAY_MOST = 16;
 
@@ -406,10 +372,10 @@ export const DISPLAY_MOST = 16;
  *  -4.6 + 0.9, its z 3.6 - 1.6) */
 export const ARRANGE_AT = { at: [-3.7, 2.0] as [number, number], stand: [-2.6, 2.0] as [number, number] };
 
-/** The house of records' object that opens the placement menu (data/houses/records.ts). */
+/** The player's house's object that opens the placement menu (data/houses/home.ts). */
 export function arrangeObject(): Omit<VillageObject, 'room'> {
   return {
-    id: 'recordsCurios', use: 'curios', at: ARRANGE_AT.at, reach: 1.4, stand: ARRANGE_AT.stand, label: 1.5,
+    id: 'homeCurios', use: 'curios', at: ARRANGE_AT.at, reach: 1.4, stand: ARRANGE_AT.stand, label: 1.5,
     tall: 1.5, name: 'Curios', verb: 'Arrange curios',
   };
 }

@@ -5,7 +5,7 @@
 // overlapping"). Its canary builds a piece with a plate laid on its top in another material and a box wound inside out.
 import { boundsOf, DoubleSide, LitMaterial, Material, Mesh, Node, Raycaster, Vec3, shapes } from './sceneApi.ts';
 import { DECOR_IDS, type DecorId } from '../../../src/data/decor';
-import { unmergedPiece } from '../../../src/world/recordsDecor';
+import { unmergedPiece } from '../../../src/world/homeDecor';
 import { facingOf, partsOf } from './windingParts';
 import { overlapsOf } from './coplanar';
 import type { Findings } from './decorStand';

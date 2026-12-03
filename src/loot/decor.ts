@@ -1,9 +1,10 @@
-// Odo's curios as the hero's own (data/decor.ts): which the save slot owns (every hero of it: the house of records is
-// the slot's, as its trophies are), and a piece bought: paid for in gear from the stash as his trade is (each piece's
+// Odo's curios as the hero's own (data/decor.ts): which the save slot owns and how many of each (every hero of it: the
+// player's house is the slot's, as its trophies are; a curio may be bought again, from Victor's review of #1076, "Should
+// items appear on rotation even if you own 1 already?" "I'd say yes"), and a piece bought: paid for in gear from the stash as his trade is (each piece's
 // worth to him by its rarity, `CURIO_WORTH` in data/decor.ts, his trade's up to epic; above it he'd never trade one
 // but takes it for a trinket, no change given; nothing in an open trade's offer), the pieces given gone for good, the curio his,
-// saved in the buying hero's profile. His trade itself (loot/merchant.ts) still takes nothing above epic. And where the slot's curios stand in the house of
-// records: which piece on which display spot, `DISPLAY_MOST` at most, the rest in storage, arranged by the player
+// saved in the buying hero's profile. His trade itself (loot/merchant.ts) still takes nothing above epic. And where the slot's curios stand in the player's
+// house (world/houses/home.ts): which piece on which display spot, `DISPLAY_MOST` at most, the rest in storage, arranged by the player
 // (ui/screens/curios) and kept in the profile of the hero who arranged them last, the slot's newest shown. Decor
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
@@ -18,7 +19,7 @@ import type { Item, Profile } from '../types';
 
 const known = (id: string): id is DecorId => (DECOR_IDS as readonly string[]).includes(id);
 
-/** The curios hero `p` bought (a saved id no longer in the data left out). */
+/** The curios hero `p` bought, a copy an entry (a saved id no longer in the data left out). */
 export const decorOf = (p: Profile): DecorId[] => (p.decor ?? []).filter(known);
 
 /** Every hero of the save slot in play: `current` (the hero played, freshest) and every other one as stored. */
@@ -32,32 +33,48 @@ export function slotDecor(current: Profile): Set<DecorId> {
   return new Set(slotHeroes(current).flatMap(decorOf));
 }
 
+/** How many of each curio the save slot in play owns (every hero's copies counted). */
+export function slotCopies(current: Profile): Map<DecorId, number> {
+  const copies = new Map<DecorId, number>();
+  for (const id of slotHeroes(current).flatMap(decorOf)) copies.set(id, (copies.get(id) ?? 0) + 1);
+  return copies;
+}
+
+/** How many of curio `id` stand out in `shown`. */
+export const shownCopies = (shown: Arrangement, id: DecorId): number => [...shown.values()].filter((d) => d === id).length;
+
 /** Which curio stands on each display spot (a spot not in it is empty). */
 export type Arrangement = Map<SpotId, DecorId>;
 
-/** `spots` held to what may stand: known spots, pieces the slot owns, each on one spot alone, `DISPLAY_MOST` at most
- *  (the first in the menu's order kept). */
-function heldTo(spots: Record<string, string>, owned: ReadonlySet<DecorId>): Arrangement {
+/** `spots` held to what may stand: known spots, pieces the slot owns, no more of each out than it owns copies,
+ *  `DISPLAY_MOST` at most (the first in the menu's order kept). */
+function heldTo(spots: Record<string, string>, owned: ReadonlyMap<DecorId, number>): Arrangement {
   const shown: Arrangement = new Map();
   for (const spot of SPOT_IDS) {
     const id = spots[spot];
-    if (!id || !known(id) || !owned.has(id) || [...shown.values()].includes(id)) continue;
+    if (!id || !known(id) || shownCopies(shown, id) >= (owned.get(id) ?? 0)) continue;
     if (shown.size >= DISPLAY_MOST) break;
     shown.set(spot, id);
   }
   return shown;
 }
 
+/** the arrangement's version: 2 since the curios stand in the player's house (an arrangement of the house of records,
+ *  from before, puts every piece in the house's storage: from Victor's review of #1076, "owned curios placed there
+ *  before move into the new house's storage") */
+const HOUSE_ARRANGED = 2;
+
 /**
- * Where the slot's curios stand: its newest arrangement among its heroes (`Profile.decorShown`), held to what may stand.
- * None arranged yet (a slot from before the menu): each piece owned on its own spot (`DecorDef.spot`), or the first free
- * one where another piece took it, while the cap allows, in the data's order.
+ * Where the slot's curios stand: its newest arrangement among its heroes (`Profile.decorShown`), held to what may stand;
+ * one made in the house of records (no `v`) stands nothing out, every piece in storage. None arranged yet (a slot
+ * that has bought none): each piece owned on its own spot (`DecorDef.spot`), or the first free one where another piece
+ * took it, while the cap allows, in the data's order.
  */
 export function arrangementOf(current: Profile): Arrangement {
-  const owned = slotDecor(current);
+  const owned = slotCopies(current);
   const newest = slotHeroes(current).map((p) => p.decorShown).filter((d) => !!d)
     .sort((a, b) => b!.at - a!.at)[0];
-  if (newest) return heldTo(newest.spots, owned);
+  if (newest) return newest.v === HOUSE_ARRANGED ? heldTo(newest.spots, owned) : new Map();
   const spots: Record<string, string> = {};
   for (const id of DECOR_IDS) {
     // (the cap counted here, in the data's order: held to it by the spots' order instead, the first spots in the menu
@@ -71,18 +88,28 @@ export function arrangementOf(current: Profile): Arrangement {
 
 /** `shown` kept as the slot's arrangement, in `p`'s profile (the hero played), stamped now; saved. */
 export function keepArrangement(p: Profile, shown: Arrangement): void {
-  p.decorShown = { spots: Object.fromEntries(shown), at: Date.now() };
+  p.decorShown = { spots: Object.fromEntries(shown), at: Date.now(), v: HOUSE_ARRANGED };
   saveProfile(p);
 }
 
 /**
- * Curio `id` put on `spot` (none: put away in storage), what was there put away: the arrangement after, or null where
- * it would show more than `DISPLAY_MOST` (a piece from storage onto an empty spot with the cap reached). Pure: the
- * menu keeps it (`keepArrangement`).
+ * Curio `id` put on `spot` (none: put away in storage), what was there put away: a copy from storage while the slot
+ * has one there (`copies`, how many it owns), else the one out moved (the one on `from`, if it's there, else the
+ * first); put away, the one on `from` (else the last out). The arrangement after, or null where it would show more
+ * than `DISPLAY_MOST` (a piece from storage onto an empty spot with the cap reached). Pure: the menu keeps it
+ * (`keepArrangement`).
  */
-export function placed(shown: Arrangement, id: DecorId, spot: SpotId | null): Arrangement | null {
-  const after: Arrangement = new Map([...shown].filter(([, there]) => there !== id));
-  if (!spot) return after;
+export function placed(shown: Arrangement, id: DecorId, spot: SpotId | null, copies = 1,
+  from: SpotId | null = null): Arrangement | null {
+  const after: Arrangement = new Map(shown);
+  const out = [...shown].filter(([, there]) => there === id).map(([s]) => s);
+  const moved = from && out.includes(from) ? from : spot ? out[0] : out[out.length - 1];
+  if (!spot) {
+    if (moved) after.delete(moved);
+    return after;
+  }
+  if (after.get(spot) === id) return after;
+  if (moved && (out.length >= copies || from === moved)) after.delete(moved);
   after.set(spot, id);
   return after.size > DISPLAY_MOST ? null : after;
 }
@@ -103,7 +130,7 @@ const SUITS: Record<'grand' | 'plain', Record<SpotOn, number>> = {
  */
 export function autoPlaced(ids: readonly DecorId[]): Arrangement {
   const spots = AUTO_PLACE.spots.slice(0, Math.min(ids.length, DISPLAY_MOST));
-  const finest = [...new Set(ids)].sort((a, b) => DECOR[b].price - DECOR[a].price).slice(0, spots.length);
+  const finest = [...ids].sort((a, b) => DECOR[b].price - DECOR[a].price).slice(0, spots.length);
   const order = [...finest.filter((id) => DECOR[id].grand), ...finest.filter((id) => !DECOR[id].grand)];
   const shown: Arrangement = new Map();
   for (const id of order) {
@@ -115,10 +142,11 @@ export function autoPlaced(ids: readonly DecorId[]): Arrangement {
   return shown;
 }
 
-/** A curio just bought set out: on its own spot, else the first free one, while the cap allows; else in storage. */
+/** A curio just bought set out (a copy of one owned too): on its own spot, else the first free one, while the cap
+ *  allows; else in storage. */
 function setOut(p: Profile, id: DecorId): void {
   const shown = arrangementOf(p);
-  if ([...shown.values()].includes(id) || shown.size >= DISPLAY_MOST) return;
+  if (shownCopies(shown, id) >= (slotCopies(p).get(id) ?? 0) || shown.size >= DISPLAY_MOST) return;
   const spot = !shown.has(DECOR[id].spot) ? DECOR[id].spot : SPOT_IDS.find((s) => !shown.has(s));
   if (spot) keepArrangement(p, new Map([...shown, [spot, id]]));
 }
@@ -167,7 +195,7 @@ export function buyDecor(p: Profile, id: DecorId, ids: readonly string[]): boole
   const given = payableFor(p).filter((it) => unique.has(it.id));
   if (!unique.size || given.length !== unique.size || worthOf(given) < DECOR[id].price - 1e-6) return false;
   p.stash = p.stash.filter((it) => !unique.has(it.id));
-  p.decor = [...decorOf(p).filter((d) => d !== id), id];
+  p.decor = [...decorOf(p), id];
   saveProfile(p);
   setOut(p, id);
   return true;

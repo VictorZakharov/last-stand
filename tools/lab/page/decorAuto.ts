@@ -11,14 +11,15 @@ import { Box3, Vec3, boundsOf } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { AUTO_PLACE, DECOR, DECOR_IDS, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
-import { arrangementOf, keepArrangement, slotDecor } from '../../../src/loot/decor';
+import { arrangementOf, keepArrangement, slotCopies, slotDecor } from '../../../src/loot/decor';
 import { loadProfile } from '../../../src/loot/profile';
 import { villageObject } from '../../../src/game/village';
-import { recordsDecor, showRecordsDecor } from '../../../src/world/recordsDecor';
+import { homeDecor, showHomeDecor } from '../../../src/world/homeDecor';
 import { portraitMade } from '../../../src/ui/guide/portraits';
 import { curioNameShown, trophyCardShown } from '../../../src/ui/trophyCard';
 import { SETTLE, standAt, type Findings } from './decorStand';
 import { furniturePictured } from './decorRecords';
+import { answerReplace } from './decorReplace';
 
 /** the curio left unticked, and the one whose picture is asked for */
 const UNTICKED: DecorId = 'signetRing';
@@ -75,7 +76,7 @@ function crowdedPairs(spots: readonly SpotId[]): string[] {
 
 /** The menu opened at the curios lectern. */
 async function openMenu(lab: Lab): Promise<boolean> {
-  const o = villageObject('recordsCurios')!;
+  const o = villageObject('homeCurios')!;
   await standAt(lab, o.stand[0], o.stand[1], Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]), 'third');
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.step(SETTLE);
@@ -191,22 +192,27 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   await lab.step(2);
   await lab.clickOn(auto);
   await lab.step(SETTLE);
+  // (over pieces set out it asks once first: answered Auto-place, as the player would; decorReplace.ts reads it)
+  await answerReplace(lab, true);
   if (canary) {
     // (a stored curio put on the spot by the first the mantel holds)
     const now = arrangementOf(G.profile);
     const stored = DECOR_IDS.find((id) => ![...now.values()].includes(id) && id !== UNTICKED)!;
     const by = (['mantel-1', 'mantel-3'] as SpotId[]).find((s) => !now.has(s))!;
     keepArrangement(G.profile, new Map([...now, [by, stored]]));
-    showRecordsDecor(arrangementOf(G.profile));
+    showHomeDecor(arrangementOf(G.profile));
   }
   const placed = arrangementOf(loadProfile(G.profile.classId));
   const spots = [...placed.keys()];
   const ticked = DECOR_IDS.filter((id) => slotDecor(G.profile).has(id) && id !== UNTICKED).length;
-  const want = Math.min(ticked, AUTO_PLACE.spots.length);
+  // (a curio owned twice is two to set out: the shop's buy before this owns a second copy of one)
+  const copies = slotCopies(G.profile);
+  const tickedCopies = DECOR_IDS.filter((id) => id !== UNTICKED).reduce((sum, id) => sum + (copies.get(id) ?? 0), 0);
+  const want = Math.min(tickedCopies, AUTO_PLACE.spots.length);
   const crowded = crowdedPairs(spots);
   const off = spots.filter((s) => !AUTO_PLACE.spots.includes(s));
   const unshown = [...placed].filter(([spot, id]) => {
-    const p = recordsDecor().find((piece) => piece.id === id);
+    const p = homeDecor().find((piece) => piece.id === id);
     return !p || p.spot !== spot || !p.piece.visible;
   }).map(([, id]) => id);
   const on = (kind: string): number => spots.filter((s) => DISPLAY_SPOTS[s].on === kind).length;
@@ -218,8 +224,8 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (placed.size !== want) f.problems.push(`Auto-place set out ${placed.size} curios, not ${want}`);
   if ([...placed.values()].includes(UNTICKED)) f.problems.push(`Auto-place set out the ${UNTICKED} left unticked`);
   // (the ticked ones it had no room for said as such: "16 in storage" read as its ticks ignored)
-  const unfit = `${ticked - want} ticked didn't fit`;
-  if (ticked > want && !said().includes(unfit)) f.problems.push(`Auto-place didn't say "${unfit}"`);
+  const unfit = `${tickedCopies - want} ticked didn't fit`;
+  if (tickedCopies > want && !said().includes(unfit)) f.problems.push(`Auto-place didn't say "${unfit}"`);
   if (crowded.length) f.problems.push(`Auto-place set curios side by side: ${crowded.join(', ')}`);
   if (off.length) f.problems.push(`Auto-place used spots not its own: ${off.join(', ')}`);
   if (unshown.length) f.problems.push(`curios Auto-placed aren't shown on their spots: ${unshown.join(', ')}`);
@@ -235,7 +241,7 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
 /** Out of the menu, a curio on the mantel pointed at from above: its name alone shows. The canary points at the wall. */
 async function nameRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const id = arrangementOf(G.profile).get(NAMED_SPOT);
-  const piece = recordsDecor().find((p) => p.id === id)?.piece;
+  const piece = homeDecor().find((p) => p.id === id)?.piece;
   if (!id || !piece) {
     f.problems.push(`nothing on the ${NAMED_SPOT} to point at for its name`);
     return;
@@ -282,7 +288,7 @@ export async function autoAndNames(lab: Lab, f: Findings, canary: boolean): Prom
   await nameRead(lab, f, canary);
   // (back where the menu is used, as the room's read after expects: from above the west wall is cut away, and the
   // rays down onto its bookcases met nothing)
-  const o = villageObject('recordsCurios')!;
+  const o = villageObject('homeCurios')!;
   await standAt(lab, o.stand[0], o.stand[1], Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]), 'third');
 }
 

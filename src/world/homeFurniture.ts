@@ -11,7 +11,7 @@
 import { Box3, LitMaterial, Mat4, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import {
-  CASE_GAP, CASE_PITCH, RECORDS_CASES, RECORDS_SHELF, RECORDS_STACKS, RECORDS_TABLE, LEDGER, DISPLAY_SPOTS, caseShelfTop,
+  CASE_GAP, CASE_PITCH, HOME_CASES, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, DISPLAY_SPOTS, caseShelfTop,
   type SpotId,
 } from '../data/decor';
 import { againstWall, box, drum, keepApart, type Mats } from './rooms';
@@ -67,7 +67,7 @@ function wayMade(group: Node, own: Shelving, M: Mats, id: SpotId): void {
  *  apron and a moulded top under a velvet cloth falling a hand's breadth over its edge, its hem bound in brass. Its
  *  circle in `obstacles`. */
 function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
-  const { x, z, radius, top } = RECORDS_TABLE;
+  const { x, z, radius, top } = HOME_TABLE;
   const cloth = new LitMaterial({ color: 0x5a1420, roughness: 1 });
   const t = new Node();
   t.name = 'records round table';
@@ -110,7 +110,7 @@ function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
  *  in a group of their own instead (`g` the room's floor frame), to make way for a piece. */
 function recordsBookcase(g: Node, west: Node, M: Mats, shelving: Shelving, x: number, w: number,
   rng: () => number): void {
-  const { deep: D, shelves, high } = RECORDS_CASES;
+  const { deep: D, shelves, high } = HOME_CASES;
   const gaps = (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((id) => DISPLAY_SPOTS[id].on === 'caseShelf'
     && Math.abs(-DISPLAY_SPOTS[id].at[2] - x) < w / 2);
   west.updateMatrix();
@@ -157,7 +157,7 @@ function recordsBookcase(g: Node, west: Node, M: Mats, shelving: Shelving, x: nu
  *  boards with a lip each; on its lowest shelf books that never leave, and on each half-board above its own books, kept
  *  apart to be shown and hidden. */
 function openShelf(g: Node, west: Node, M: Mats): void {
-  const { z, wide, deep, high, boards } = RECORDS_SHELF;
+  const { z, wide, deep, high, boards } = HOME_SHELF;
   const x = -z;
   for (const sx of [-1, 1]) box(west, 0.05, high, deep, x + sx * (wide / 2 - 0.025), 0, deep / 2, M.panel);
   box(west, wide, 0.06, deep + 0.03, x, high - 0.06, deep / 2 + 0.015, M.panel);
@@ -191,7 +191,7 @@ function openShelf(g: Node, west: Node, M: Mats): void {
 function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
   const shelving = shelvingOf();
   const frame = new Node();
-  RECORDS_STACKS.forEach((s, i) => {
+  HOME_STACKS.forEach((s, i) => {
     const rng = mulberry(31 + i);
     const [x, z] = s.at;
     for (let k = 0; k < s.books; k++) {
@@ -208,10 +208,10 @@ function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
 
 /** The round table, the west wall's bookcases, the open shelf and the two stacks, built into the room (its floor frame
  *  `g`, its west wall `west`); `rng` the room's stream, which the bookcases' books draw from as the kit's did. */
-export function dressRecordsFurniture(g: Node, west: Node, M: Mats, obstacles: Obstacle[], rng: () => number): void {
+export function dressHomeFurniture(g: Node, west: Node, M: Mats, obstacles: Obstacle[], rng: () => number): void {
   roundTable(g, M, obstacles);
   const shelving = shelvingOf();
-  for (const { along, wide } of RECORDS_CASES.cases) recordsBookcase(g, west, M, shelving, along, wide, rng);
+  for (const { along, wide } of HOME_CASES.cases) recordsBookcase(g, west, M, shelving, along, wide, rng);
   const cases = new Node();
   cases.name = 'records bookcase books';
   againstWall(cases, 'west');

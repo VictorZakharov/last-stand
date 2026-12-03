@@ -24,7 +24,8 @@ import { groundDrops } from '../../../src/game/groundItems';
 import { updateRun } from '../../../src/game/run';
 import { skipTraining } from '../../../src/game/training';
 import { sparringShade, stationDone, stationSteps, tutorialStation, tutorialStep } from '../../../src/game/tutorial';
-import { villageObject } from '../../../src/game/village';
+import { objectNear, villageObject } from '../../../src/game/village';
+import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { project } from '../../../src/ui/floaters';
 import { heroSelectOpen } from '../../../src/ui/heroSelect';
 import { barLayout, panelsOpen } from '../../../src/ui/menus';
@@ -322,7 +323,16 @@ export async function tutorial(lab: Lab, options: TutorialOptions): Promise<Repo
     await lab.step(SHOW_FRAMES, REST);
     check(groundDrops().length === 0, `the item is still on the ground (under the click: ${name ? under(name) : 'nothing'})`);
   }
-  if (await asked('stash')) await use('chest');
+  if (await asked('stash')) {
+    // (the stash's chest stands in the player's house: its door first, as the step says, then the chest by its wall)
+    const door = villageObject('homeDoor');
+    if (!door) throw new Error('lab: tutorial: the village has no homeDoor');
+    await stand(door.stand);
+    check(objectNear() === door, `at the house's door the object near is ${objectNear()?.id ?? 'none'}`);
+    enterRoom('home');
+    await lab.until(() => G.arena.room === 'home', STEP_FRAMES, 'the house never opened');
+    await use('chest');
+  }
   if (await asked('wear')) {
     const wornBefore = worn();
     const item = document.querySelector<HTMLElement>(`#inventory .sitem[draggable="true"][data-slot="${thrown}"]`)
@@ -331,6 +341,10 @@ export async function tutorial(lab: Lab, options: TutorialOptions): Promise<Repo
     await press(item);
     if (touch) await press(element('#item-sheet .is-a'));
     check(worn() >= wornBefore, 'nothing was put on from the stash');
+  }
+  if (G.arena.room) {
+    leaveRoom();
+    await lab.step(SHOW_FRAMES, REST);
   }
   check(stationDone('items'), 'the items station is not done after its steps');
   check(tutorialStation()?.id === 'combat', 'the combat station did not follow the items');

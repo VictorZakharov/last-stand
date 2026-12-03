@@ -154,6 +154,23 @@
 .cu-row .btn { min-width: 130px; }
 .cu-row .btn:disabled { cursor: $cursor; }
 
+// --- the replace warning (curios.ts `confirmFirst`): laid over the whole box, its card in the middle, so nothing under
+// it moves; its buttons a finger's height on touch ---
+.cu-box { position: relative; }
+.cu-confirm { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+  padding: 12px; border-radius: inherit; background: rgba(8, 6, 4, .72); }
+.cu-confirm.hidden { display: none; }
+.cu-confirm-card { max-width: min(440px, 100%); padding: 18px 20px 16px; border-radius: 4px; text-align: center;
+  background: #1a130d; border: 1px solid rgba($accent, .7); box-shadow: 0 6px 24px rgba(0, 0, 0, .7); }
+.cu-confirm-words { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: #ffe7b0; }
+.cu-confirm-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.cu-confirm-row .btn { min-width: 120px; }
+body.touch .cu-confirm-row .btn { min-height: calc(44px / var(--ui, 1)); }
+// (a curio owned twice or more: its count on its picture's corner)
+.cu-copies { position: absolute; right: 2px; bottom: 2px; padding: 0 5px; border-radius: 8px; font-size: 12px;
+  line-height: 16px; color: #ffe7b0; background: rgba(10, 7, 5, .85); border: 1px solid rgba($accent, .6);
+  font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
+
 // --- a card dragged by the mouse: its picture under the pointer, over the menu in its own layer ---
 .cu-ghost { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; will-change: transform; }
 .cu-ghost .cu-pic { zoom: var(--ui, 1); display: block; width: 56px; height: 56px; margin: -28px 0 0 -28px;

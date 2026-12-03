@@ -1,17 +1,18 @@
-// `lab decor`'s lecterns of the house of records (Kenneth's notes from play: the curios lectern moved into the place of
-// the room's own save-slot pedestal, "we already got one near hall of heroes"; the books the library's open book; "can't
-// see the pages for some reason, only half"). Read: the curios lectern stands where the pedestal stood and the pedestal
-// is gone (one circle of the room's obstacles there, no save-slot object in the house), clear of every trophy and of
-// the great ledger and its reader; the save slots stay reachable at the Chronicle's lectern on the hall's porch (the
-// hero stood at it, its prompt "Save slots"); and each lectern's book, read from where its reader stands, shows both
-// of its pages whole and printed: rays from his eye to a grid over each page's print meet the print first, and its
-// canvas has ink on it. `--canary` lays a slab over half of one page, plants a second obstacle at the old pedestal's
-// spot and stands the hero far from the porch's lectern: each must be seen.
+// `lab decor`'s curios lectern, in the player's house (from Victor's review of #1076: the curios placed in the
+// player's own house, the House of Records without them; before, Kenneth's from play: "can't see the pages for some
+// reason, only half"). Read: the curios lectern is the house's own object (none in the House of Records, whose
+// save-slot pedestal stands again as before the curios), one circle of the room's obstacles at it, clear of the
+// stash's chest and its user; the save slots stay reachable at the Chronicle's lectern on the hall's porch (the hero
+// stood at it, its prompt "Save slots"); and the lectern's book, read from where its reader stands, shows both of its
+// pages whole and printed: rays from his eye to a grid over each page's print meet the print first, and its canvas has
+// ink on it. `--canary` lays a slab over half of one page, plants a second obstacle at the lectern and stands the hero
+// far from the porch's lectern: each must be seen.
 import { Box3, LitMaterial, Mesh, Node, Raycaster, Vec3, boundsOf, shapes } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { ARRANGE_AT } from '../../../src/data/decor';
-import { HOUSES } from '../../../src/data/houses';
+import { HOUSE_OBJECTS } from '../../../src/data/houses';
+import { HOME_CHEST } from '../../../src/data/houses/home';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
 import { goOut, standAt, type Findings } from './decorStand';
 
@@ -22,10 +23,9 @@ const HIDDEN_MOST = 0;
 /** the least a page's canvas is inked: the share of its pixels darker than `INK_LUMA` of 255 */
 const INK_LEAST = 0.01;
 const INK_LUMA = 130;
-/** the least the curios lectern stands from a trophy's place, from the great ledger's lectern, and its reader from the
- *  ledger's reader (m) */
-const CLEAR = { trophy: 1.0, ledger: 1.2, reader: 0.9 };
-/** how near the old pedestal's spot an obstacle counts as one standing there (m) */
+/** the least the curios lectern stands from the stash's chest, and its reader from the chest's user (m) */
+const CLEAR = { chest: 1.2, reader: 0.9 };
+/** how near the lectern an obstacle counts as one standing there (m) */
 const AT_SPOT = 0.5;
 /** where the hero stands from the porch's lectern to be far from it (m) */
 const FAR_FROM_PORCH = 8;
@@ -37,10 +37,10 @@ const FIRST_COLUMN = 2;
 const SEEN_WITHIN = 0.003;
 const ALONG = [0.1, 0.5, 0.9];
 
-/** The two lecterns whose books are read: the room's frame positions of the book and of where its reader stands. */
+/** The lectern whose book is read (in the player's house): the room's frame positions of the book and of where its
+ *  reader stands. */
 const READ: Record<string, { book: [number, number]; reader: [number, number] }> = {
   'curios lectern': { book: ARRANGE_AT.at, reader: ARRANGE_AT.stand },
-  'great ledger': { book: [0, -0.9], reader: [0, 0.4] },
 };
 
 /** Whether `object` and all over it are shown. */
@@ -58,7 +58,7 @@ function within(object: Node, group: Node): boolean {
 /** The printed pages of the open book near (x, z) of the room: each open book half's print mesh. */
 function printsNear(x: number, z: number): Mesh[] {
   const prints: Mesh[] = [];
-  const room = G.arena.rooms!.records.group;
+  const room = G.arena.rooms!.home.group;
   room.updateMatrixWorld(true);
   room.traverse((part) => {
     if (part.name !== 'open book half') return;
@@ -144,42 +144,46 @@ function coverHalf(print: Mesh): () => void {
   const middle = box.getCenter(new Vec3());
   const slab = new Mesh(shapes.box(size.x * 0.6, 0.02, size.z), new LitMaterial({ color: 0x808080 }));
   slab.position.set(middle.x, box.max.y + 0.03, middle.z);
-  G.arena.rooms!.records.group.add(slab);
+  G.arena.rooms!.home.group.add(slab);
   return () => slab.removeFromParent();
 }
 
-/** The curios lectern where the save-slot pedestal stood, and nothing of the pedestal left: its spot, its distance from
- *  every trophy, from the ledger and its reader, and the one circle of the room's obstacles there. `canary` adds a second. */
+/** The curios lectern the player's house's own, none in the House of Records (its save-slot pedestal back), one circle
+ *  of the room's obstacles at it, clear of the stash's chest and its user. `canary` adds a second circle. */
 function placed(f: Findings, canary: boolean): void {
-  const [hx, hz] = HOUSES.records.half;
-  const spot: [number, number] = [-hx + 0.9, hz - 1.6];
-  const o = villageObject('recordsCurios');
+  const o = villageObject('homeCurios');
   if (!o) {
-    f.problems.push('the house of records has no curios lectern object');
+    f.problems.push('the player\'s house has no curios lectern object');
     return;
   }
-  if (Math.hypot(o.at[0] - spot[0], o.at[1] - spot[1]) > 0.01) {
-    f.problems.push(`the curios lectern is at ${o.at.join(', ')}, not where the save-slot pedestal stood (${spot.join(', ')})`);
-  }
-  if (villageObject('roomChronicle')) f.problems.push('the house of records still has a save-slot pedestal object');
-  const room = G.arena.rooms!.records;
+  const curiosIn = HOUSE_OBJECTS.filter((other) => other.use === 'curios').map((other) => other.room);
+  const pedestal = villageObject('roomChronicle')?.room;
+  f.lines.push(`curios lecterns in: ${curiosIn.join(', ') || 'no house'}; the save-slot pedestal in: ${pedestal ?? 'none'}`);
+  if (curiosIn.length !== 1 || curiosIn[0] !== 'home') f.problems.push(`the curios lecterns stand in ${curiosIn.join(', ')}`);
+  if (pedestal !== 'records') f.problems.push('the House of Records has lost its save-slot pedestal');
+  // (the House of Records as before the curios: not one piece built in it)
+  let inRecords = 0;
+  G.arena.rooms!.records.group.traverse((part) => {
+    if (part.userData.curio) inRecords++;
+  });
+  f.lines.push(`curio pieces built in the House of Records: ${inRecords}`);
+  if (inRecords) f.problems.push(`the House of Records holds ${inRecords} curio pieces`);
+  const room = G.arena.rooms!.home;
+  const spot = o.at;
   const planted = canary ? { x: spot[0], z: spot[1], r: 0.32, h: 1.2 } : null;
   if (planted) room.obstacles.push(planted);
   const there = room.obstacles.filter((ob) => Math.hypot(ob.x - spot[0], ob.z - spot[1]) < AT_SPOT && ob.h < 2);
   if (planted) room.obstacles.splice(room.obstacles.indexOf(planted), 1);
-  const trophies = (room.trophyPlaces?.() ?? []).map((t) => t.at);
-  const nearest = Math.min(...trophies.map((t) => Math.hypot(t.x - spot[0], t.z - spot[1])));
-  const ledger = Math.hypot(READ['great ledger'].book[0] - spot[0], READ['great ledger'].book[1] - spot[1]);
-  const readers = Math.hypot(READ['great ledger'].reader[0] - o.stand[0], READ['great ledger'].reader[1] - o.stand[1]);
-  f.lines.push(`the curios lectern at (${o.at.join(', ')}), the old pedestal's spot: ${there.length} obstacle circle there, `
-    + `${nearest.toFixed(2)} m from a trophy, ${ledger.toFixed(2)} m from the ledger, its reader ${readers.toFixed(2)} m from the ledger's`);
-  if (there.length !== 1) f.problems.push(`${there.length} obstacle circles stand at the old pedestal's spot, not one`);
-  if (nearest < CLEAR.trophy) f.problems.push(`the curios lectern stands ${nearest.toFixed(2)} m from a trophy`);
-  if (ledger < CLEAR.ledger) f.problems.push(`the curios lectern stands ${ledger.toFixed(2)} m from the great ledger`);
-  if (readers < CLEAR.reader) f.problems.push(`its reader stands ${readers.toFixed(2)} m from the ledger's reader`);
+  const chest = Math.hypot(HOME_CHEST.x - spot[0], HOME_CHEST.z - spot[1]);
+  const readers = Math.hypot(HOME_CHEST.stand[0] - o.stand[0], HOME_CHEST.stand[1] - o.stand[1]);
+  f.lines.push(`the curios lectern at (${spot.join(', ')}): ${there.length} obstacle circle there, ${chest.toFixed(2)} m `
+    + `from the stash's chest, its reader ${readers.toFixed(2)} m from the chest's user`);
+  if (there.length !== 1) f.problems.push(`${there.length} obstacle circles stand at the curios lectern, not one`);
+  if (chest < CLEAR.chest) f.problems.push(`the curios lectern stands ${chest.toFixed(2)} m from the stash's chest`);
+  if (readers < CLEAR.reader) f.problems.push(`its reader stands ${readers.toFixed(2)} m from the chest's user`);
 }
 
-/** The house of records' lecterns read: where the curios lectern stands and what's left of the pedestal, and each book. */
+/** The curios lectern read: where it stands, and its book. */
 export function lectersRead(f: Findings, canary: boolean): void {
   placed(f, canary);
   booksRead(f, canary);
@@ -208,7 +212,7 @@ export async function saveSlotsReachable(lab: Lab, f: Findings, canary: boolean)
 export function lecternCanaries(f: Findings): Record<string, boolean> {
   return {
     'half a page hidden': f.problems.some((p) => p.includes('page is hidden')),
-    'a second pedestal at the old spot': f.problems.some((p) => p.includes('obstacle circles stand')),
+    'a second circle at the lectern': f.problems.some((p) => p.includes('obstacle circles stand')),
     'the porch lectern out of reach': f.problems.some((p) => p.includes('not reachable')),
   };
 }

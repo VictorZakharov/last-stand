@@ -1,14 +1,14 @@
-// The curios' placement menu (`#curios`, opened at the house of records' curios lectern: data/decor.ts `arrangeObject`),
+// The curios' placement menu (`#curios`, opened at the player's house's curios lectern: data/decor.ts `arrangeObject`),
 // a picture of the room rather than lists (from play, Kenneth's round 16: "I would make this a more graphical
 // interface, this is boring"): the curios the save slot owns as cards (step 1), each its picture, its name, a badge
-// for where it stands or In storage and its rarity's edge, and the house of records drawn below them (step 2,
+// for where it stands or In storage and its rarity's edge, and the player's house drawn below them (step 2,
 // curiosRoom.ts), each display spot a marker on its furniture, a curio's small picture where one stands and a faint
 // outline where none does. A card chosen (a click or a tap) then a marker puts the curio there, what was on it going to
 // storage; with the mouse a card is dragged onto a marker too. A marker with a curio on it chosen first picks that curio
 // up, and an empty one says to choose a curio first and lights the cards. Put away sends the chosen one to storage. No
 // more than `DISPLAY_MOST` stand at once: a curio from storage onto an empty spot with that many shown is refused, said
 // in words. Every change is kept at once (loot/decor.ts `keepArrangement`) and the room shows it
-// (world/recordsDecor.ts). The cards' area and the room's keep their size whatever they hold, so nothing moves as
+// (world/homeDecor.ts). The cards' area and the room's keep their size whatever they hold, so nothing moves as
 // curios are bought or moved (from Victor's review rules: aligned, no layout shift).
 // Each card has a tick in its corner, and Auto-place lays out the ticked ones over the room, spread and never side by
 // side (loot/decor.ts `autoPlaced`; from play, Kenneth's "some on the bookcases, one on top, one on the table, a couple
@@ -16,17 +16,22 @@
 // large beside it, and a marker its spot's name and what stands on it, in a card of the menu's own (`.cu-peek`) kept
 // inside the window. Not the game's tooltip: the engine draws that on its canvas, under the menu the page paints, and
 // the picture stood hidden behind it. On a phone (a short screen, or held upright) the two steps are tabs, a card
-// chosen turning to the room's.
+// chosen turning to the room's. A curio the slot owns more than one of is one card, its count on it ("x2"), each copy
+// set out on a spot of its own. A curio put on a spot another stands on asks first, naming both (from Victor's review
+// of #1076: "if there is stuff there already, you show a replace warning"), by a click, a tap or a drag alike, and
+// Auto-place moving pieces already set out asks once for the lot (`.cu-confirm`: Replace or Cancel, Esc cancels).
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
   DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId, type SpotOn,
 } from '../../../data/decor';
-import { arrangementOf, autoPlaced, keepArrangement, placed, slotDecor, type Arrangement } from '../../../loot/decor';
+import {
+  arrangementOf, autoPlaced, keepArrangement, placed, shownCopies, slotCopies, slotDecor, type Arrangement,
+} from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { input } from '../../../core/input';
-import { portrait, portraitMade } from '../../guide/portraits';
-import { showRecordsDecor } from '../../../world/recordsDecor';
+import { picture, pictureOf } from '../../curioPicture';
+import { showHomeDecor } from '../../../world/homeDecor';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { dialog } from '../../dialogs';
@@ -39,15 +44,16 @@ import { roomWalls, type Wall } from './curiosRoom';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
-/** the curio chosen, to be put on the next spot chosen */
+/** the curio chosen, to be put on the next spot chosen, and the spot it was picked up from (null: its card) */
 let chosen: DecorId | null = null;
+let chosenFrom: SpotId | null = null;
+/** what the replace warning will do on Replace, while it's up */
+let confirming: (() => void) | null = null;
 
 /** the curios Auto-place may use (unticked ones left out); a curio bought since the menu was last open comes ticked */
 const unticked = new Set<DecorId>();
 /** what the picture's card shows (a curio's card pointed at or tapped, or a spot's marker), or null */
 let peeked: { kind: 'curio' | 'spot'; id: string } | null = null;
-/** each curio's picture as an image's source, made once from its portrait */
-const pictureSrc = new Map<DecorId, string>();
 /** the picture's size in its card (css px, at the UI's scale): its room kept whether it's made yet or not */
 export const PICTURE_PX = 160;
 /** the gap kept between the picture's card and what it's shown by, and the window's edges (css px) */
@@ -85,49 +91,6 @@ export const curiosOpen = (): boolean => !$('#curios').classList.contains('hidde
 
 /** Whether the two steps are tabs (a phone's layouts). */
 const tabbed = (): boolean => matchMedia(TABBED).matches;
-
-/** a picture's source as kept: WebP, some 15 KB where a PNG was ten times that */
-const sourceOf = (pic: HTMLCanvasElement): string => pic.toDataURL('image/webp', 0.9);
-
-/** Every image of curio `id` in the menu given its picture (made since they were drawn). */
-function pictureCame(id: DecorId): void {
-  for (const img of document.querySelectorAll<HTMLImageElement>(`#curios img[data-curio="${id}"]`)) {
-    img.src = pictureSrc.get(id)!;
-    img.parentElement!.classList.remove('making');
-  }
-}
-
-/** Curio `id`'s picture as an image's source, or '' while it's being made (its making asked for). */
-function pictureOf(id: DecorId): string {
-  const have = pictureSrc.get(id);
-  if (have) return have;
-  const pic = portraitMade(`curio:${id}`);
-  if (pic) {
-    pictureSrc.set(id, sourceOf(pic));
-    return pictureSrc.get(id)!;
-  }
-  void portrait(`curio:${id}`).then((made) => {
-    if (!made) return;
-    pictureSrc.set(id, sourceOf(made));
-    pictureCame(id);
-  });
-  return '';
-}
-
-/** `holder` (a `.cu-pic`) showing curio `id`'s picture, or its making till it comes. */
-function picture(holder: HTMLElement, id: DecorId): void {
-  let img = holder.querySelector('img');
-  if (!img) {
-    img = document.createElement('img');
-    img.alt = '';
-    img.draggable = false;
-    holder.append(img);
-  }
-  const src = pictureOf(id);
-  img.dataset.curio = id;
-  if (src) img.src = src; else img.removeAttribute('src');
-  holder.classList.toggle('making', !src);
-}
 
 /** The picture's card (`.cu-peek`), made the first time it's asked for, over the menu in its own layer. */
 function peek(): HTMLElement {
@@ -173,11 +136,14 @@ function showPeek(by: HTMLElement, head: string, id: DecorId | null, bare: strin
   card.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
 }
 
-/** Curio `id`'s picture shown by its card `by`: its name and where it stands. */
+/** Curio `id`'s picture shown by its card `by`: its name and where it stands (how many of its copies are out). */
 function showPicture(id: DecorId, by: HTMLElement): void {
   peeked = { kind: 'curio', id };
-  const spot = [...arrangementOf(G.profile)].find(([, there]) => there === id)?.[0];
-  showPeek(by, '', id, '', spot ? DISPLAY_SPOTS[spot].name : 'In storage');
+  const shown = arrangementOf(G.profile);
+  const spot = [...shown].find(([, there]) => there === id)?.[0];
+  const copies = slotCopies(G.profile).get(id) ?? 1;
+  const where = copies > 1 ? `${shownCopies(shown, id)} of ${copies} on display` : spot ? DISPLAY_SPOTS[spot].name : 'In storage';
+  showPeek(by, '', id, '', where);
 }
 
 /** Spot `spot`'s name and what stands on it, shown by its marker `by`. */
@@ -212,7 +178,7 @@ function peekAgain(): void {
 /** `after` kept as the slot's arrangement and shown in the room. */
 function keep(after: Arrangement): void {
   keepArrangement(G.profile, after);
-  showRecordsDecor(after);
+  showHomeDecor(after);
 }
 
 /** The step shown on a phone's layout: the curios' cards, or the room. */
@@ -239,7 +205,47 @@ function chooseFirst(): void {
   glow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: NUDGE_MS, easing: 'ease-in-out' });
 }
 
-/** A spot chosen: the chosen curio put on it (refused past the cap), or the curio on it chosen. */
+/** whether a curio put on a filled spot asks first (a harness's canary sets it off: `holdReplaceWarning`) */
+let warnsBeforeReplace = true;
+
+/** For a harness (tools/lab): the replace warning left out (`on` false), the move made at once as before it. */
+export function holdReplaceWarning(on: boolean): void { warnsBeforeReplace = on; }
+
+/** Whether the replace warning is up. */
+export const confirmUp = (): boolean => confirming !== null;
+
+/** The replace warning shown over the menu (`words`; `yes` the button's word), `then` run on it, nothing on Cancel or
+ *  Esc. Laid over the menu's box, so nothing in it moves. */
+function confirmFirst(words: string, yes: string, then: () => void): void {
+  if (!warnsBeforeReplace) {
+    then();
+    return;
+  }
+  confirming = then;
+  const box = $('#curios .cu-confirm');
+  $('.cu-confirm-words', box).textContent = words;
+  $('.cu-confirm-yes', box).textContent = yes;
+  box.classList.remove('hidden');
+  hidePicture();
+  $<HTMLButtonElement>('.cu-confirm-yes', box).focus({ preventScroll: true });
+}
+
+/** The replace warning put away: Replace runs what it asked about (`yes`), Cancel or Esc nothing. */
+function confirmed(yes: boolean): void {
+  const then = confirming;
+  confirming = null;
+  $('#curios .cu-confirm').classList.add('hidden');
+  if (yes) then?.();
+  else {
+    // (cancelled: nothing chosen, so the next card or marker starts afresh)
+    chosen = null;
+    chosenFrom = null;
+    render(false);
+  }
+}
+
+/** A spot chosen: the chosen curio put on it (refused past the cap; asked first where another curio stands there), or
+ *  the curio on it chosen. */
 function spotPicked(spot: SpotId, shown: Arrangement): void {
   const there = shown.get(spot) ?? null;
   if (!chosen && !there) {
@@ -248,22 +254,33 @@ function spotPicked(spot: SpotId, shown: Arrangement): void {
   }
   if (!chosen) {
     chosen = there;
+    chosenFrom = spot;
     render();
     return;
   }
-  const after = placed(shown, chosen, spot);
+  const id = chosen;
+  const after = placed(shown, id, spot, slotCopies(G.profile).get(id) ?? 1, chosenFrom);
   if (!after) {
     $('#curios .cu-said').textContent = `${DISPLAY_MOST} curios are on display, the most at once: put one away first.`;
     render(false);
     return;
   }
-  const name = DECOR[chosen].name;
-  keep(after);
-  $('#curios .cu-said').textContent = there && there !== chosen
-    ? `The ${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}; the ${DECOR[there].name} went to storage.`
-    : `The ${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}.`;
-  chosen = null;
-  render(false);
+  const put = (): void => {
+    keep(after);
+    const name = DECOR[id].name;
+    $('#curios .cu-said').textContent = there && there !== id
+      ? `The ${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}; the ${DECOR[there].name} went to storage.`
+      : `The ${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}.`;
+    chosen = null;
+    chosenFrom = null;
+    render(false);
+  };
+  if (there && there !== id) {
+    confirmFirst(`Replace the ${DECOR[there].name} with the ${DECOR[id].name}? The ${DECOR[there].name} goes to storage.`,
+      'Replace', put);
+    return;
+  }
+  put();
 }
 
 /** A marker's size now (px of the menu's box): a finger's on touch, or where the device has a touch screen. */
@@ -338,7 +355,7 @@ function showMarkers(shown: Arrangement): void {
 
 /** A curio's card: its picture in its rarity's edge, its name, its badge (where it stands, or In storage), and its tick
  *  for Auto-place in its corner (a box of its own over the card, so ticking chooses nothing). */
-function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[]): HTMLElement {
+function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[], copies = 1, out = 0): HTMLElement {
   const line = document.createElement('div');
   line.className = 'cu-line';
   line.dataset.curio = id;
@@ -349,12 +366,21 @@ function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[])
   b.innerHTML = '<span class="cu-pic"></span><span class="cu-where"></span><span class="cu-name"></span>';
   picture($('.cu-pic', b), id);
   $('.cu-name', b).textContent = DECOR[id].name;
-  $('.cu-where', b).textContent = spot ? PLACE[DISPLAY_SPOTS[spot].on] : 'In storage';
-  b.setAttribute('aria-label', `${DECOR[id].name}: ${spot ? DISPLAY_SPOTS[spot].name : 'in storage'}`);
+  // (a curio owned twice or more: its count on the picture, and how many of them stand out)
+  if (copies > 1) {
+    const n = document.createElement('span');
+    n.className = 'cu-copies';
+    n.textContent = `x${copies}`;
+    $('.cu-pic', b).append(n);
+  }
+  const where = copies > 1 ? `${out} of ${copies} out` : spot ? PLACE[DISPLAY_SPOTS[spot].on] : 'In storage';
+  $('.cu-where', b).textContent = where;
+  b.setAttribute('aria-label', `${DECOR[id].name}${copies > 1 ? `, ${copies} owned` : ''}: ${copies > 1 ? where : spot ? DISPLAY_SPOTS[spot].name : 'in storage'}`);
   b.addEventListener('click', () => {
     if (dropped) return;
     sfx.click();
     chosen = chosen === id ? null : id;
+    chosenFrom = null;
     render();
     if (chosen && tabbed()) showTab('spots');
     // (a tap shows its picture too, pinned by the card drawn again)
@@ -387,16 +413,18 @@ function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[])
 /** The menu drawn as the slot's curios stand (`clear`: what was said last cleared). */
 function render(clear = true): void {
   const owned = slotDecor(G.profile);
+  const copies = slotCopies(G.profile);
   const shown = arrangementOf(G.profile);
   const spotOf = new Map([...shown].map(([spot, id]) => [id, spot]));
   if (chosen && !owned.has(chosen)) chosen = null;
+  if (chosenFrom && shown.get(chosenFrom) !== chosen) chosenFrom = null;
   if (clear) $('#curios .cu-said').textContent = '';
   $('#curios .cu-count').textContent = `On display ${shown.size} of ${DISPLAY_MOST}`;
   drawRoom();
   showMarkers(shown);
   const pieces = DECOR_IDS.filter((id) => owned.has(id));
   const list = $('#curios .cu-pieces');
-  list.replaceChildren(...pieces.map((id) => card(id, spotOf.get(id), pieces)));
+  list.replaceChildren(...pieces.map((id) => card(id, spotOf.get(id), pieces, copies.get(id) ?? 1, shownCopies(shown, id))));
   showTicks(pieces);
   if (!pieces.length) {
     const none = document.createElement('p');
@@ -424,19 +452,35 @@ function showTicks(pieces: readonly DecorId[]): void {
   $<HTMLButtonElement>('#curios .cu-auto').disabled = !ticked;
 }
 
-/** Auto-place pressed: the ticked curios laid out over the room, the rest in storage; said in words. */
+/** Auto-place pressed: the ticked curios laid out over the room (each copy owned of them), the rest in storage; said in
+ *  words. Where it would move or put away curios already set out, it asks once first, for the lot. */
 function autoPlace(): void {
-  const ticked = DECOR_IDS.filter((id) => slotDecor(G.profile).has(id) && !unticked.has(id));
+  const copies = slotCopies(G.profile);
+  const ticked = DECOR_IDS.filter((id) => copies.has(id) && !unticked.has(id))
+    .flatMap((id) => Array.from({ length: copies.get(id)! }, () => id));
   if (!ticked.length) return;
   sfx.click();
+  const before = arrangementOf(G.profile);
   const after = autoPlaced(ticked);
-  keep(after);
-  chosen = null;
-  render();
-  // (the ticked ones it had no room for said as such: "16 in storage" beside "13 of 16" read as its ticks ignored)
-  const left = ticked.length - after.size;
-  $('#curios .cu-said').textContent = `${after.size} set out, spread apart.`
-    + (left ? ` ${left} ticked didn't fit, the cheapest; untick some to choose which.` : '');
+  const lay = (): void => {
+    keep(after);
+    chosen = null;
+    chosenFrom = null;
+    render();
+    // (the ticked ones it had no room for said as such: "16 in storage" beside "13 of 16" read as its ticks ignored)
+    const left = ticked.length - after.size;
+    $('#curios .cu-said').textContent = `${after.size} set out, spread apart.`
+      + (left ? ` ${left} ticked didn't fit, the cheapest; untick some to choose which.` : '');
+  };
+  // (the pieces out now that it moves or puts away: one warning for them all)
+  const moved = [...before].filter(([spot, id]) => after.get(spot) !== id).length;
+  if (moved) {
+    const what = moved === 1 ? 'the curio' : `the ${moved} curios`;
+    confirmFirst(`Auto-place will move ${what} already set out; any it has no room for go to storage.`,
+      'Auto-place', lay);
+    return;
+  }
+  lay();
 }
 
 /** The held card's picture following the mouse (`.cu-ghost`, over the menu in its own layer, moved by its transform). */
@@ -489,6 +533,8 @@ function dragEnd(): void {
 function showCurios(on: boolean): void {
   $('#curios').classList.toggle('hidden', !on);
   chosen = null;
+  chosenFrom = null;
+  if (confirming) confirmed(false);
   hidePicture();
   if (on) {
     showTab('pieces');
@@ -498,8 +544,9 @@ function showCurios(on: boolean): void {
   }
 }
 
-dialog({ open: curiosOpen, close: () => showCurios(false) });
-// (the curios lectern used, in the house of records: game/villageUses.ts)
+// (Esc puts the replace warning away first, then the menu)
+dialog({ open: curiosOpen, close: () => { if (confirming) confirmed(false); else showCurios(false); } });
+// (the curios lectern used, in the player's house: game/villageUses.ts)
 villageUse('curios', {
   use() { showVillageCard(null); openPanels(null); showCurios(true); },
   leave() { showCurios(false); },
@@ -508,12 +555,15 @@ villageUse('curios', {
 
 screen({
   init() {
+    $('#curios .cu-confirm-yes').onclick = () => { sfx.click(); confirmed(true); };
+    $('#curios .cu-confirm-no').onclick = () => { sfx.click(); confirmed(false); };
     $('#curios .cu-store').onclick = () => {
       if (!chosen) return;
       sfx.click();
       const name = DECOR[chosen].name;
-      keep(placed(arrangementOf(G.profile), chosen, null)!);
+      keep(placed(arrangementOf(G.profile), chosen, null, 1, chosenFrom)!);
       chosen = null;
+      chosenFrom = null;
       render();
       $('#curios .cu-said').textContent = `The ${name} is in storage.`;
     };
@@ -561,7 +611,7 @@ screen({
     $('#curios .cu-close').onclick = () => {
       sfx.click();
       showCurios(false);
-      closedFrom(villageObject('recordsCurios'));
+      closedFrom(villageObject('homeCurios'));
     };
   },
 });

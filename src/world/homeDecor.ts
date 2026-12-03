@@ -1,22 +1,23 @@
-// Odo's curios on show in the house of records (data/decor.ts; bought in his shop, game/decorShop.ts; arranged by the
+// Odo's curios on show in the player's house (data/decor.ts; bought in his shop, game/decorShop.ts; arranged by the
 // player, ui/screens/curios): on the room's own furniture, its display spots on the hearth's mantel, the bookcases'
-// tops and the reading desk (`DISPLAY_SPOTS`), clear of the trophies on the back wall and in the east wall's cabinet.
+// tops and shelves, the round table, the open shelf, the ledgers and the reading desk (`DISPLAY_SPOTS`).
 // Every piece is built once with the room, so the room's warm-up draws them all, and moved to the spot it's arranged on,
-// or hidden in storage; game/rooms.ts shows the slot's arrangement as the hero comes in, as it writes the trophies. A
+// or hidden in storage; a second copy of a piece bought is built as it's first set out (its materials the first's, so
+// no pipeline is new). game/rooms.ts shows the slot's arrangement as the hero comes in (`writeHome`). A
 // piece on a bookcase hangs in the west wall's group, so it goes with its bookcase as the camera cuts that wall away.
 // Decor alone: nothing reads them.
 import { Node } from '../engine/api/index.ts';
 import { DECOR, DECOR_IDS, DISPLAY_SPOTS, GRAND_SCALE, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
 import { buildPiece } from './decorPieces';
-import { shelfBooks } from './recordsFurniture';
+import { shelfBooks } from './homeFurniture';
 import { curiosLectern, writeRegister } from './curiosLectern';
 import { keepApart, type Mats, type Room } from './rooms';
 
 /** A piece as the room has it: its group (its foot on its spot's top), the spot it stands on (none: in storage, hidden),
  *  and whether it's shown. */
-export interface RecordsPiece { id: DecorId; piece: Node; spot: SpotId | null; shown: boolean }
+export interface HomePiece { id: DecorId; piece: Node; spot: SpotId | null; shown: boolean }
 
-let pieces: RecordsPiece[] = [];
+let pieces: HomePiece[] = [];
 /** the room's materials, for a piece built again (the lab reads its parts unmerged) */
 let mats: Mats | null = null;
 /** the room's group, and what stands against its west wall (the bookcases), which a piece on a bookcase hangs in */
@@ -24,7 +25,7 @@ let roomGroup: Node | null = null;
 let westWall: Node | null = null;
 
 /** Each piece as the room has it (the lab reads them). */
-export const recordsDecor = (): readonly RecordsPiece[] => pieces;
+export const homeDecor = (): readonly HomePiece[] => pieces;
 
 /** Piece `id` built afresh in the room's materials, each part a mesh of its own (the lab's), or none before the
  *  room is built. */
@@ -34,7 +35,7 @@ export const unmergedPiece = (id: DecorId): Node | null => (mats ? buildPiece(id
 export const curioPiece = (id: DecorId): Node | null => (mats ? buildPiece(id, mats) : null);
 
 /** `p` stood on `spot`: in the group its furniture goes with, at the spot's middle, turned to the room. */
-function standOn(p: RecordsPiece, spot: SpotId): void {
+function standOn(p: HomePiece, spot: SpotId): void {
   const at = DISPLAY_SPOTS[spot];
   const holder = (at.on === 'bookcase' || at.on === 'caseShelf' || at.on === 'shelf') && westWall ? westWall : roomGroup!;
   // (the wall's holder stands in the room's frame, as everything gathered against a wall does: `finish` in rooms.ts)
@@ -47,12 +48,28 @@ function standOn(p: RecordsPiece, spot: SpotId): void {
   p.spot = spot;
 }
 
-/** The slot's arrangement shown: each piece on the spot it's on, the rest hidden in storage. An empty spot shows
- *  nothing. */
-export function showRecordsDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
-  const onSpot = new Map([...shown].map(([spot, id]) => [id, spot]));
+/** A piece of curio `id` built for the room as the first ones were (a copy set out). */
+function pieceOf(id: DecorId): HomePiece {
+  const p: HomePiece = { id, piece: buildPiece(id, mats!), spot: null, shown: false };
+  keepApart(p.piece, true);
+  // (kept out of the room's baked shadows, which take hidden meshes too: baked, a piece cast its shadow where it was
+  // built for good, shown or not; it casts as it stands)
+  p.piece.traverse((part) => { part.userData.noBake = true; });
+  p.piece.visible = false;
+  return p;
+}
+
+/** The slot's arrangement shown: each piece on the spot it's on (a copy for each spot a curio stands on, built as it's
+ *  first needed), the rest hidden in storage. An empty spot shows nothing. */
+export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
+  const spotsOf = new Map<DecorId, SpotId[]>();
+  for (const [spot, id] of shown) spotsOf.set(id, [...(spotsOf.get(id) ?? []), spot]);
+  for (const [id, spots] of spotsOf) {
+    const have = pieces.filter((p) => p.id === id).length;
+    for (let k = have; k < spots.length && mats && roomGroup; k++) pieces.push(pieceOf(id));
+  }
   for (const p of pieces) {
-    const spot = onSpot.get(p.id);
+    const spot = spotsOf.get(p.id)?.shift();
     if (spot) standOn(p, spot);
     else p.spot = null;
     p.shown = !!spot;
@@ -67,22 +84,17 @@ export function showRecordsDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
   }
 }
 
-/** Every piece built into the house of records' room (after its build: world/houses/records.ts), each on its own spot
+/** Every piece built into the player's house's room (after its build: world/houses/home.ts), each on its own spot
  *  and hidden till the slot shows it; shown by the room's warm-up with the rest. */
-export function dressRecordsDecor(room: Room, M: Mats): void {
+export function dressHomeDecor(room: Room, M: Mats): void {
   mats = M;
   roomGroup = room.group;
   // (the lectern the curios are arranged at, by the mantel)
   curiosLectern(room, M);
   westWall = room.group.getObjectByName('against the west wall') ?? null;
   pieces = DECOR_IDS.map((id) => {
-    const p: RecordsPiece = { id, piece: buildPiece(id, M), spot: null, shown: false };
+    const p = pieceOf(id);
     standOn(p, DECOR[id].spot);
-    keepApart(p.piece, true);
-    // (kept out of the room's baked shadows, which take hidden meshes too: baked, a piece cast its shadow where it was
-    // built for good, shown or not; it casts as it stands)
-    p.piece.traverse((part) => { part.userData.noBake = true; });
-    p.piece.visible = false;
     return p;
   });
   // (every piece shown for the warm-up's draw, as the trophies are: a hidden mesh compiles nothing)

@@ -65,7 +65,7 @@ function registerPage(cx: CanvasRenderingContext2D, w: number, h: number, left: 
   }
 }
 
-/** The register written for the room's arrangement (world/recordsDecor.ts `showRecordsDecor`): the curios on display in
+/** The register written for the room's arrangement (world/homeDecor.ts `showHomeDecor`): the curios on display in
  *  the menu's order of their spots, the first `ROWS` on the left page and the next on the right. */
 export function writeRegister(shown: ReadonlyMap<SpotId, DecorId>): void {
   if (!register) return;

@@ -1,39 +1,72 @@
-// Odo's curios on sale (data/decor.ts; his spots world/shopDecor.ts, the buy card ui/screens/decor): what each of his
-// spots shows, a spot bought bare till he restocks it, and the restock: a sold spot stocked again once the hero
-// has been out of the shop RESTOCK_AFTER (2 to 3 minutes of game time, picked at the sale), as he next comes in, never
-// while he's in it. He shows only pieces the save slot doesn't own yet (each has a place of its own in the house of
-// records, so a second would have nowhere to stand), never one twice; with none left, a spot stays bare. What's shown
-// is this game's alone (kept for the page's life, not saved): a reload or another game stocks afresh.
+// Odo's curios on sale (data/decor.ts; his spots world/shopDecor.ts, the buying ui/screens/decor through his talk):
+// four pieces at a time, set out afresh every 24 hours of real time (from Victor's review of #1076: "maybe once every
+// 24 hours", "should be fewer at a time... to give more value, like 3-4"). The day's stock is picked from the day's
+// number alone (`stockOf`), weighted by each piece's price (`RESTOCK_WEIGHT`: the dearer, the rarer), a grand piece for
+// a grand spot, none twice: so every game shows the same on the same day, and in co-op every game shows the host's day
+// ("people would be seeing host's selection, so in shop everyone sees same"), asked as a guest comes in. A curio the
+// slot owns may turn up and be bought again ("Should items appear on rotation even if you own 1 already?" "I'd say
+// yes"). A piece bought is gone from its spot for that hero till the next day (`Profile.odoSold`): buying is each
+// player's own.
 import { G } from '../state';
-import { DECOR, DECOR_IDS, RESTOCK_AFTER, ROTATE_AFTER, SHOP_SPOT_DEFS, SHOP_SPOTS, type DecorId } from '../data/decor';
+import {
+  DECOR, DECOR_IDS, RESTOCK_EVERY, RESTOCK_WEIGHT, SHOP_SPOT_DEFS, SHOP_SPOTS, type DecorId,
+} from '../data/decor';
 import { villageObject } from './village';
-import { slotDecor } from '../loot/decor';
+import { saveProfile } from '../loot/profile';
 import { shopDecor, whileShopShown } from '../world/shopDecor';
-import { rand, randInt } from '../util';
+import { onMessages } from '../net/messages';
+import { isHost, isGuest } from '../net/role';
+import { sendControl, sendPeer } from '../net/session';
+import { mulberry } from '../util';
 
 /** how long the shop may go unshown between two frames and the hero still be counted in it (s) */
 const AWAY_FROM = 0.5;
+/** a seed mixed into each day's number, so the day's pick isn't the day's number's first draw */
+const DAY_SEED = 0x6f646f;
 
-/** each spot's sale: how long after he leaves it's stocked again (s), or null while it shows a piece or was never sold */
-const restockIn: (number | null)[] = Array.from({ length: SHOP_SPOTS }, () => null);
-/** the game time the shop was last shown (s), and whether it's been stocked once */
-let lastShown = -Infinity, stocked = false;
+/** the clock the day is read by (ms since the epoch): the browser's, or a harness's held one */
+let clock: () => number = () => Date.now();
+/** the host's day, while this game is a guest that has heard it (null: its own) */
+let hostDay: number | null = null;
+/** the day the shop was last stocked for, and the game time it was last shown (s) */
+let stockedDay: number | null = null, lastShown = -Infinity;
 
-/** the pieces a spot of their own shows (the display table's), never stocked on another */
-const KEPT_FOR = new Set(SHOP_SPOT_DEFS.flatMap((spot) => (spot.shows ? [spot.shows] : [])));
+/** The day `now` falls in (days since the epoch, by `RESTOCK_EVERY`). */
+export const dayOf = (now: number): number => Math.floor(now / RESTOCK_EVERY);
 
-/** A piece for a spot: one the slot doesn't own and no spot shows, at random, a grand one for a grand spot and a plain
- *  one for the rest; none left, none. A spot that `shows` a piece of its own (the display table's goods) is stocked with
- *  it while the slot doesn't own it and no other spot shows it, and never shown elsewhere (`KEPT_FOR`). */
-export function nextPiece(owned: ReadonlySet<DecorId>, shown: readonly (DecorId | null)[], grand = false,
-  shows?: DecorId): DecorId | null {
-  if (shows && !owned.has(shows) && !shown.includes(shows)) return shows;
-  const left = DECOR_IDS.filter((id) => !!DECOR[id].grand === grand && !owned.has(id) && !shown.includes(id)
-    && !KEPT_FOR.has(id));
-  return left.length ? left[randInt(0, left.length - 1)] : null;
+/** The day the shop shows now: the host's in co-op, else this game's own. */
+export const shopDay = (): number => hostDay ?? dayOf(clock());
+
+/** One piece drawn by `draw` among `left`, each as likely as its price's weight. */
+function weighted(left: readonly DecorId[], draw: () => number): DecorId | null {
+  const total = left.reduce((sum, id) => sum + RESTOCK_WEIGHT[DECOR[id].cost[1]], 0);
+  let at = draw() * total;
+  for (const id of left) {
+    at -= RESTOCK_WEIGHT[DECOR[id].cost[1]];
+    if (at < 0) return id;
+  }
+  return left[left.length - 1] ?? null;
 }
 
-/** What each spot shows now. */
+/** What each spot shows on day `day`: pure, the same for every game, a grand piece on a grand spot, none twice. */
+export function stockOf(day: number): DecorId[] {
+  const draw = mulberry((day ^ DAY_SEED) >>> 0);
+  const shown: DecorId[] = [];
+  for (const spot of SHOP_SPOT_DEFS) {
+    const left = DECOR_IDS.filter((id) => !!DECOR[id].grand === !!spot.grand && !shown.includes(id));
+    const id = weighted(left, draw);
+    if (id) shown.push(id);
+  }
+  return shown;
+}
+
+/** The spots the hero in play has bought from on day `day`. */
+function soldOn(day: number): readonly number[] {
+  const sold = G.profile.odoSold;
+  return sold && sold.day === day ? sold.spots : [];
+}
+
+/** What each spot shows now (null: bare). */
 export function shopShows(): (DecorId | null)[] {
   const shop = shopDecor();
   return Array.from({ length: SHOP_SPOTS }, (_, i) => shop?.shownAt(i) ?? null);
@@ -45,50 +78,39 @@ function stock(i: number, id: DecorId | null): void {
   const o = villageObject(`shopDecor${i}`);
   if (o && id) {
     o.name = DECOR[id].name;
-    o.verb = `Buy ${DECOR[id].name}`;
+    o.verb = `Ask about the ${DECOR[id].name}`;
   }
 }
 
-/**
- * The hero come into the shop at game time `now`, having last been in it at `left`: the first time every spot is
- * stocked; after, each spot sold is stocked once he's been away its time, and a piece the slot has come to own another
- * way (a save slot switched, a partner's game) is swapped for one it doesn't.
- */
-export function cameIn(now: number, left: number): void {
-  const owned = slotDecor(G.profile);
-  const shown = shopShows();
-  for (let i = 0; i < SHOP_SPOTS; i++) {
-    const id = shown[i];
-    const due = restockIn[i];
-    const rotate = now - left >= ROTATE_AFTER;
-    const refill = !stocked || rotate || (id !== null && owned.has(id)) || (id === null && due !== null && now - left >= due);
-    if (!refill) continue;
-    shown[i] = null;
-    const next = nextPiece(owned, shown, !!SHOP_SPOT_DEFS[i].grand, SHOP_SPOT_DEFS[i].shows);
-    shown[i] = next;
-    restockIn[i] = null;
-    stock(i, next);
-  }
-  stocked = true;
+/** The shop stocked for the day it shows now, each spot the hero bought from today bare: done as he comes in, and as
+ *  the host's day is heard. */
+export function stockShop(): void {
+  const day = shopDay();
+  const pieces = stockOf(day);
+  const sold = soldOn(day);
+  for (let i = 0; i < SHOP_SPOTS; i++) stock(i, sold.includes(i) ? null : pieces[i] ?? null);
+  stockedDay = day;
 }
 
-/** The piece on spot `i` sold: the spot bare, its restock picked (counted from when he leaves the shop). */
+/** The piece on spot `i` bought by the hero in play: the spot bare for him till the next day, kept in his profile. */
 export function soldFrom(i: number): void {
+  const day = shopDay();
+  G.profile.odoSold = { day, spots: [...new Set([...soldOn(day), i])] };
+  saveProfile(G.profile);
   stock(i, null);
-  restockIn[i] = rand(RESTOCK_AFTER.least, RESTOCK_AFTER.most);
 }
 
-/** How long after he leaves spot `i` is stocked again (s), or null: it isn't waiting on a restock. */
-export const restockOf = (i: number): number | null => restockIn[i];
+/** For a harness (tools/lab): the clock the day is read by held at `now` (ms; null: the browser's again), the shop
+ *  stocked again for it. */
+export function holdShopClock(now: number | null): void {
+  clock = now === null ? () => Date.now() : () => now;
+  stockShop();
+}
 
-/** For a harness (tools/lab): the shop as never stocked, every spot bare and no sale waiting. */
-export function forgetShop(): void {
-  for (let i = 0; i < SHOP_SPOTS; i++) {
-    shopDecor()?.show(i, null);
-    restockIn[i] = null;
-  }
-  stocked = false;
-  lastShown = -Infinity;
+/** For a harness: the host's day as a guest heard it (null: none heard), the shop stocked again for it. */
+export function heardHostDay(day: number | null): void {
+  hostDay = day;
+  stockShop();
 }
 
 // (each spot's object away while it's bare: not named, not near, not used)
@@ -97,9 +119,39 @@ for (let i = 0; i < SHOP_SPOTS; i++) {
   if (o) o.away = () => shopDecor()?.shownAt(i) == null;
 }
 
-// (every frame the shop is shown, before it's drawn: a frame after a gap is his coming in)
+// (every frame the shop is shown, before it's drawn: a frame after a gap is his coming in, when a guest asks the host
+// for its day; a day turned over while he's in stocks it afresh)
 whileShopShown(() => {
   const now = G.time;
-  if (now - lastShown > AWAY_FROM) cameIn(now, lastShown);
+  if (now - lastShown > AWAY_FROM) {
+    if (isGuest()) sendControl({ t: 'odoDay?' });
+    else hostDay = null;
+    stockShop();
+  } else if (shopDay() !== stockedDay) stockShop();
   lastShown = now;
 });
+
+// (co-op: a guest asks the host's day as it comes in, and the host answers it alone)
+onMessages(['odoDay?'], (_m, from) => {
+  if (isHost()) sendPeer({ t: 'odoDay', day: dayOf(clock()) }, from);
+});
+onMessages(['odoDay'], (m) => {
+  if (isGuest() && typeof m.day === 'number') heardHostDay(m.day);
+});
+
+/** the spot whose curio the hero asked Odo about at its stand, till his talk takes it up */
+let asked: number | null = null;
+
+/** Spot `i`'s curio asked about (walked to the counter to ask: ui/screens/decor), or none. */
+export function askAbout(i: number | null): void { asked = i; }
+
+/** The spot asked about, taken up by Odo's talk as it opens (none asked: null), and forgotten. */
+export function takeAsked(): { spot: number; id: DecorId } | null {
+  const spot = asked;
+  asked = null;
+  const id = spot === null ? null : shopShows()[spot];
+  return spot !== null && id ? { spot, id } : null;
+}
+
+/** How many of the day's curios still stand on his spots for the hero in play. */
+export const curiosLeft = (): number => shopShows().filter((id) => id !== null).length;

@@ -787,8 +787,10 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     part.userData.mergeWithin = true;
   }
   yield;
-  const lid = buildChest(scene, M, obstacles);
-  // (drawn over the sun's kept map each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
+  // (the stash's chest, built with the village's materials but stood in the player's own house: world/houses/home.ts
+  // takes it, `takeStashChest`; from Victor's review of #1076, "the stash moves into the house")
+  const lid = buildChest(M);
+  // (drawn over the kept maps each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
   // ms of the page, and the first turn of the view by the chest fell to 70 a second)
   movesInShadows(lid);
   const pile = lid.parent!.getObjectByName('chest-hoard')!;
@@ -854,16 +856,22 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
 
   let lidOpen = 0, chestShown = false, chestNear = false, candleLit = 0, candleNear = false;
   let hoardWanted = 1, hoardFull = 1, hoardDrawn = { full: -1, open: -1 };
+  stashChest = {
+    node: lid.parent!,
+    // (run by the room it stands in, while that's shown)
+    update(dt) {
+      lidOpen += ((chestShown || chestNear ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
+      lid.rotation.x = -lidOpen * 1.4;
+      // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
+      hoardFull += (hoardWanted - hoardFull) * Math.min(1, dt * HOARD_EASE);
+      if (lidOpen < LID_STILL || Math.abs(hoardWanted - hoardFull) < HOARD_NEAR) hoardFull = hoardWanted;
+      if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
+        (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
+        hoardDrawn = { full: hoardFull, open: lidOpen };
+      }
+    },
+  };
   updaters.push((dt) => {
-    lidOpen += ((chestShown || chestNear ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
-    lid.rotation.x = -lidOpen * 1.4;
-    // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
-    hoardFull += (hoardWanted - hoardFull) * Math.min(1, dt * HOARD_EASE);
-    if (lidOpen < LID_STILL || Math.abs(hoardWanted - hoardFull) < HOARD_NEAR) hoardFull = hoardWanted;
-    if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
-      (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
-      hoardDrawn = { full: hoardFull, open: lidOpen };
-    }
     candleLit += ((candleNear ? 1 : 0) - candleLit) * Math.min(1, dt * 5);
     // (never quite out: a light at no strength stays a light, or every shader compiles again)
     candle.scale.setScalar(Math.max(0.001, candleLit));
@@ -2089,11 +2097,21 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
   };
 }
 
-/** The stash's chest right of the hall's door: an iron-bound box, its lid hinged at the back (returned, to swing). */
-function buildChest(scene: Node, M: Mats, obstacles: Obstacle[]): Node {
+/** The stash's chest as the village built it, for the room it stands in (world/houses/home.ts): its group (its foot at
+ *  its origin, its front +z), and its lid's swing and hoard, run by that room while it's shown. */
+export interface StashChest { node: Node; update(dt: number): void }
+let stashChest: StashChest | null = null;
+/** The stash's chest, once the village is built (the houses' rooms are built after it). */
+export function takeStashChest(): StashChest {
+  if (!stashChest) throw new Error('The stash chest is built with the village, before the houses');
+  return stashChest;
+}
+
+/** The stash's chest: an iron-bound box, its lid hinged at the back (returned, to swing), built standing at its own
+ *  origin and kept out of the village (the player's house stands it, `takeStashChest`). */
+function buildChest(M: Mats): Node {
   const g = new Node();
-  g.position.set(CHEST.x, TERRACE.high, CHEST.z);
-  g.rotation.y = CHEST.facing;
+  g.name = 'stash chest';
   const w = 1.15, d = 0.7, h = 0.55, side = 0.05, strap = 0.42, tile = 0.84;
   // (a board's grain along the box's faces: the tile's v along its length)
   const laid = (mesh: Mesh): Mesh => {
@@ -2198,8 +2216,6 @@ function buildChest(scene: Node, M: Mats, obstacles: Obstacle[]): Node {
   mergeChildren(g);
   mergeChildren(hinge);
   g.traverse((o) => { o.userData.noBake = true; });
-  scene.add(g);
-  obstacles.push({ x: CHEST.x, z: CHEST.z, r: 0.7, h: h + 0.35 });
   return hinge;
 }
 

@@ -1,14 +1,30 @@
-  <div id="decor-buy" class="modal hidden"><div class="modal-box db-box" role="dialog" aria-labelledby="db-name">
-    <!-- a curio of Odo's on its stand (ui/screens/decor/decor.ts): its name, a line on it, his price, and the stash to pay it from -->
-    <div class="sm-title" id="db-name"></div>
-    <p class="db-line"></p>
-    <div class="db-price"><span class="db-side">Odo asks</span><b class="db-value"></b><span class="db-unit">in gear</span></div>
-    <div class="db-pay">
-      <div class="db-head"><span class="db-side">You give <span class="db-count"></span></span><button class="btn db-fill" title="Picks the least of your gear that pays his price">Auto-fill cheapest</button></div>
-      <div class="db-given" role="list"></div>
-      <p class="db-need" role="status"></p>
+  <div id="decor-buy" class="modal hidden"><div class="modal-box db-box" role="dialog" aria-labelledby="db-title">
+    <!-- Odo's curios (ui/screens/decor/decor.ts): the day's pieces as cards, and one shown to buy; both views in one
+         cell of the box, the one not shown hidden, so the box keeps its size whichever shows -->
+    <div class="db-view db-list" aria-label="Odo's curios">
+      <div class="sm-title" id="db-title">Odo's Curios</div>
+      <p class="db-sub">Today's pieces. A fresh lot comes every day.</p>
+      <div class="db-cards" role="list"></div>
+      <p class="db-empty hidden">All of today's curios are bought. A fresh lot comes at the turn of the day.</p>
+      <div class="db-row"><button class="btn primary db-list-close">Done</button></div>
     </div>
-    <p class="db-said" role="status"></p>
-    <div class="db-row"><button class="btn primary db-buy">Buy</button><button class="link db-close">Leave</button></div>
-    <p class="db-warn">Decor for the House of Records: it gives no power. Odo keeps the gear you give, and gives no change.</p>
+    <div class="db-view db-one off">
+      <div class="db-top">
+        <div class="db-pic"></div>
+        <div class="db-about">
+          <div class="sm-title" id="db-name"></div>
+          <p class="db-line"></p>
+          <div class="db-price"><span class="db-side">Odo asks</span><span class="db-tag"><i class="db-gem" aria-hidden="true"></i><b class="db-count-of"></b></span><b class="db-value" title="What it's worth, in the stash's values"></b></div>
+          <p class="db-unit">or any gear worth as much</p>
+        </div>
+      </div>
+      <div class="db-pay">
+        <div class="db-head"><span class="db-side">You give <span class="db-count"></span></span><button class="btn db-fill" title="Picks the least of your gear that pays his price">Auto-fill cheapest</button></div>
+        <div class="db-given" role="list"></div>
+        <p class="db-need" role="status"></p>
+      </div>
+      <p class="db-said" role="status"></p>
+      <div class="db-row"><button class="link db-back">All curios</button><button class="btn primary db-buy">Buy</button><button class="link db-close">Leave</button></div>
+      <p class="db-warn">Decor for your house: it gives no power. Odo keeps the gear you give, and gives no change.</p>
+    </div>
   </div></div>

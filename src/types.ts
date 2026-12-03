@@ -360,11 +360,16 @@ export interface Profile {
   saved?: number;
   /** the village's merchant's stock for this hero (loot/merchant.ts), and the runs begun when he last restocked */
   merchant?: { stock: Item[]; restockedAt: number };
-  /** Odo's curios this hero bought (data/decor.ts ids; loot/decor.ts): decor in the house of records, no stat */
+  /** Odo's curios this hero bought, a copy an entry (data/decor.ts ids; loot/decor.ts): decor in the player's house, no
+   *  stat */
   decor?: string[];
-  /** where the save slot's curios stand in the house of records (display spot id to curio id, loot/decor.ts) and when
-   *  it was arranged (ms since the epoch): the slot's newest arrangement among its heroes is the one shown */
-  decorShown?: { spots: Record<string, string>; at: number };
+  /** where the save slot's curios stand in the player's house (display spot id to curio id, loot/decor.ts), when it
+   *  was arranged (ms since the epoch: the slot's newest arrangement among its heroes is the one shown) and its version
+   *  (2: the house's; none, the house of records' from before, which stands every piece in storage) */
+  decorShown?: { spots: Record<string, string>; at: number; v?: number };
+  /** the spots of Odo's shop this hero bought from on a day (game/decorShop.ts: days since the epoch), bare for him
+   *  till the next */
+  odoSold?: { day: number; spots: number[] };
   /** his look and hair colour (data/heroLooks.ts; none kept: his first look, his own hair) */
   look?: HeroLook;
   /** its class's starter stash has been given to it (`ClassDef.starterStash`) */

@@ -7,10 +7,10 @@ import { Box3, Mat4, Node, Vec3, boundsOf, type InstancedMesh } from './sceneApi
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import {
-  CASE_CLEAR, DECOR, DECOR_IDS, DISPLAY_SPOTS, RECORDS_CASES, SPOT_IDS, type DecorId, type SpotId,
+  CASE_CLEAR, DECOR, DECOR_IDS, DISPLAY_SPOTS, HOME_CASES, SPOT_IDS, type DecorId, type SpotId,
 } from '../../../src/data/decor';
-import { recordsDecor, showRecordsDecor } from '../../../src/world/recordsDecor';
-import { shelfBooks } from '../../../src/world/recordsFurniture';
+import { homeDecor, showHomeDecor } from '../../../src/world/homeDecor';
+import { shelfBooks } from '../../../src/world/homeFurniture';
 import { shot } from './decorShots';
 import { SETTLE, type Findings } from './decorStand';
 
@@ -30,10 +30,10 @@ const CANARY_SCALE = 2;
 /** The spots among the bookcases' books, in the menu's order. */
 export const caseSpots = (): SpotId[] => SPOT_IDS.filter((id) => DISPLAY_SPOTS[id].on === 'caseShelf');
 
-/** The bookcase spot `spot` is on (`RECORDS_CASES`), by where it stands along the wall. */
-function caseOf(spot: SpotId): (typeof RECORDS_CASES.cases)[number] {
+/** The bookcase spot `spot` is on (`HOME_CASES`), by where it stands along the wall. */
+function caseOf(spot: SpotId): (typeof HOME_CASES.cases)[number] {
   const along = -DISPLAY_SPOTS[spot].at[2];
-  return RECORDS_CASES.cases.find((c) => Math.abs(along - c.along) < c.wide / 2)!;
+  return HOME_CASES.cases.find((c) => Math.abs(along - c.along) < c.wide / 2)!;
 }
 
 /** Whether `object` and every group it's in is shown. */
@@ -44,7 +44,7 @@ function shownAll(object: Node): boolean {
 
 /** Every book shown in the house of records: each instance's box in the world (the covers' instanced meshes). */
 function booksShown(): Box3[] {
-  const room = G.arena.rooms!.records.group;
+  const room = G.arena.rooms!.home.group;
   room.updateMatrixWorld(true);
   const boxes: Box3[] = [];
   const matrix = new Mat4();
@@ -63,14 +63,14 @@ function booksShown(): Box3[] {
 /** How piece `id` on `spot` sits on its shelf: off its top, its head room under the shelf above, and whether it keeps
  *  within the case's sides and depth (m; negative head room: into the shelf above). */
 function fitOf(id: DecorId, spot: SpotId): { box: Box3; off: number; head: number; inside: boolean } {
-  const p = recordsDecor().find((piece) => piece.id === id)!;
+  const p = homeDecor().find((piece) => piece.id === id)!;
   p.piece.updateMatrixWorld(true);
   const box = boundsOf(p.piece, new Box3(), true);
   const at = DISPLAY_SPOTS[spot].at;
   const kase = caseOf(spot);
   const [near, far] = [-(kase.along + kase.wide / 2 - SIDE), -(kase.along - kase.wide / 2 + SIDE)];
   const inside = box.min.z >= near && box.max.z <= far && box.min.x >= WALL_X + BACK
-    && box.max.x <= WALL_X + RECORDS_CASES.deep;
+    && box.max.x <= WALL_X + HOME_CASES.deep;
   return { box, off: box.min.y - at[1], head: at[1] + CASE_CLEAR - box.max.y, inside };
 }
 
@@ -79,7 +79,7 @@ async function everyCurioTried(lab: Lab, f: Findings): Promise<void> {
   const misfits: string[] = [];
   let least = Infinity;
   for (const id of DECOR_IDS) {
-    showRecordsDecor(new Map([[TRIED_ON, id]]));
+    showHomeDecor(new Map([[TRIED_ON, id]]));
     const fit = fitOf(id, TRIED_ON);
     least = Math.min(least, fit.head);
     if (Math.abs(fit.off) > ON_SHELF || fit.head < HEAD_ROOM || !fit.inside) {
@@ -104,9 +104,9 @@ function dressing(): Map<SpotId, DecorId> {
  *  left reaching into a piece; each piece on its shelf and inside it. `canary` leaves the first spot's books standing
  *  and stands its piece twice its size. */
 function booksRead(f: Findings, dressed: ReadonlyMap<SpotId, DecorId>, canary: boolean): void {
-  showRecordsDecor(dressed);
+  showHomeDecor(dressed);
   const first = [...dressed][0];
-  const big = first && recordsDecor().find((p) => p.id === first[1])!.piece;
+  const big = first && homeDecor().find((p) => p.id === first[1])!.piece;
   if (canary && big) {
     shelfBooks(first[0])!.visible = true;
     big.scale.multiplyScalar(CANARY_SCALE);

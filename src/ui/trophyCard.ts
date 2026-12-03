@@ -6,7 +6,7 @@
 // its name and part (data/foes/<boss>.ts, its guide note's `role`), where it comes (the guide's own reading of the
 // battlegrounds, ui/guide/foes.ts `bossComesIn`), the first of its note's lines, and how often it fell. Nothing is
 // written twice; the profile keeps no date a boss first fell, so the card gives none.
-// A curio on display there (world/recordsDecor.ts) pointed at, or tapped, the same way shows its name alone, small, in
+// A curio on display there (world/homeDecor.ts) pointed at, or tapped, the same way shows its name alone, small, in
 // the same tooltip (from play, Kenneth's: "hovering a curio on display shows its name only, small. Nothing else").
 import { Node, Raycaster, Vec2 } from '../engine/api/index.ts';
 import { G } from '../state';
@@ -14,7 +14,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { FOE_NOTES } from '../data/guide';
 import { TROPHIES } from '../data/houses';
 import { DECOR, type DecorId } from '../data/decor';
-import { recordsDecor } from '../world/recordsDecor';
+import { homeDecor } from '../world/homeDecor';
 import { cursorRay, input } from '../core/input';
 import { bossComesIn } from './guide/foes';
 import { css } from './guide/parts';
@@ -92,11 +92,15 @@ function seen(o: Node): boolean {
   return true;
 }
 
+/** Whether the hero stands where things are pointed at: the house of records (its trophies) or his own house (its
+ *  curios, world/homeDecor.ts). */
+const pointedRoom = (): boolean => G.arena?.room === 'records' || G.arena?.room === 'home';
+
 /** What's drawn under (`x`, `y`) on the page, a trophy of those shown or a curio on display, the nearer, within
  *  `REACH` of the camera; null for none. */
 function pointedAt(x: number, y: number): Pointed | null {
   const shown = shownNow();
-  const curios = recordsDecor().filter((p) => p.shown && seen(p.piece));
+  const curios = homeDecor().filter((p) => p.shown && seen(p.piece));
   if (!shown.length && !curios.length) return null;
   ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   G.camera.updateMatrixWorld();
@@ -169,7 +173,7 @@ function bindTap(): void {
   let pressed: { id: number; x: number; y: number; t: number } | null = null;
   document.addEventListener('pointerdown', (e) => {
     pressed = null;
-    if (e.pointerType !== 'touch' || G.arena?.room !== 'records') return;
+    if (e.pointerType !== 'touch' || !pointedRoom()) return;
     if (pad && e.target === pad) {
       pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
       return;
@@ -186,7 +190,7 @@ function bindTap(): void {
   document.addEventListener('pointerup', (e) => {
     const was = pressed;
     pressed = null;
-    if (!was || was.id !== e.pointerId || G.arena?.room !== 'records') return;
+    if (!was || was.id !== e.pointerId || !pointedRoom()) return;
     if (e.timeStamp - was.t > TAP.ms || Math.hypot(e.clientX - was.x, e.clientY - was.y) > TAP.near) return;
     tapAt(was.x, was.y, 'the stick\'s pad');
   }, true);
@@ -194,8 +198,8 @@ function bindTap(): void {
 
 /** The card's frame: the trophy under the mouse or the crosshair found, its card shown, followed or put away. */
 function frame(): void {
-  if (G.arena?.room !== 'records' || G.mode !== 'menu') {
-    said = `not in the house of records (room ${G.arena?.room}, mode ${G.mode})`;
+  if (!pointedRoom() || G.mode !== 'menu') {
+    said = `not in the house of records or his own (room ${G.arena?.room}, mode ${G.mode})`;
     if (showing) close();
     return;
   }
@@ -226,6 +230,15 @@ function frame(): void {
 /** The house of records' trophies watched for the card: `shown` says those shown now. Returns the room's updater. */
 export function watchTrophies(shown: () => TrophyShown[]): () => void {
   shownNow = shown;
+  if (!bound) {
+    bound = true;
+    bindTap();
+  }
+  return frame;
+}
+
+/** The player's house's curios watched for their names (none of its own trophies): the room's updater. */
+export function watchCurios(): () => void {
   if (!bound) {
     bound = true;
     bindTap();

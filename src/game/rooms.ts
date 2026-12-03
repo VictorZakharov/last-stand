@@ -22,7 +22,7 @@ import { clearFloaters } from '../ui/floaters';
 import { rand } from '../util';
 import { chronicleOf, favouriteSkill } from './chronicle';
 import { arrangementOf } from '../loot/decor';
-import { showRecordsDecor } from '../world/recordsDecor';
+import { showHomeDecor } from '../world/homeDecor';
 import { readyingWhile, whenWarm } from './warm';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
@@ -120,6 +120,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   G.arena.showRoom(id);
   showFoes(false);
   if (id === 'records') writeRecords();
+  if (id === 'home') writeHome();
   holdZoom(ROOM_ZOOM);
   const at = insideOf(id);
   if (slot > 0) {
@@ -332,5 +333,9 @@ function slainBy(heroes: { p: Profile }[]): Partial<Record<EnemyId, number>> {
 /** The house of records' boards and trophies written afresh. */
 export function writeRecords(): void {
   G.arena.rooms.records.showRecords?.(recordsShown());
-  showRecordsDecor(arrangementOf(G.profile));
+}
+
+/** The player's house shown as the save slot has it: its curios as arranged (world/homeDecor.ts). */
+export function writeHome(): void {
+  showHomeDecor(arrangementOf(G.profile));
 }

@@ -14,7 +14,7 @@ import { Box3, Vec3, boundsOf, type Mesh, type Node } from './sceneApi.ts';
 import type { Lab } from './lab';
 import type { LitMaterial } from '../../../src/engine/api/index.ts';
 import { fineMats } from '../../../src/world/decorKit';
-import { recordsDecor } from '../../../src/world/recordsDecor';
+import { homeDecor } from '../../../src/world/homeDecor';
 import { shownAndHidden, tileOf, type Aim } from './decorShots';
 import type { Findings } from './decorStand';
 
@@ -151,7 +151,7 @@ export function stoneToneRead(lab: Lab, f: Findings, canary: boolean): void {
   const white = stone.veined.color.getHex();
   const fill = stone.veined.emissive.getHex();
   for (const id of STONE) {
-    const piece = recordsDecor().find((p) => p.id === id && p.piece.visible);
+    const piece = homeDecor().find((p) => p.id === id && p.piece.visible);
     if (!piece) {
       f.problems.push(`the ${id} isn't shown in the house of records to read its tone`);
       continue;
