@@ -25,6 +25,7 @@ import { menuTextRead, tappedIn } from './decorMenuText';
 import { stoneToneRead } from './decorTone';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { autoAndNames } from './decorAuto';
+import { caseShelvesRead } from './decorCaseShelves';
 
 /** how far a piece's foot may stand off its spot's top, and how far apart two parts may be and still rest one on the
  *  other (m) */
@@ -484,6 +485,7 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
   lecternsPictured(lab, f);
   lectersRead(f, canary);
   await furnitureOut(lab, f, canary);
+  await caseShelvesRead(lab, f, canary);
   await menuUsed(lab, f, canary);
   await autoAndNames(lab, f, canary);
   // (the bust's tone read before the canary's plants: a ninth curio put out may stand before it)

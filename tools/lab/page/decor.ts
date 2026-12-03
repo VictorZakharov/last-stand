@@ -35,6 +35,7 @@ import { furnitureCanaries } from './decorFurniture';
 import { facesCanaries, piecesFaces } from './decorFaces';
 import { placesReached, walkCanaries } from './decorWalk';
 import { autoCanaries } from './decorAuto';
+import { caseShelvesCanaries } from './decorCaseShelves';
 
 /** `--canary`: a fault planted in each check. */
 export interface DecorOptions {
@@ -330,6 +331,7 @@ function canaryRead(f: Findings): string[] {
     ...facesCanaries(f),
     ...walkCanaries(f),
     ...autoCanaries(f),
+    ...caseShelvesCanaries(f),
   };
   const all = Object.values(caught).every(Boolean);
   const parts = Object.entries(caught).map(([what, found]) => `${what}: ${found ? 'found' : 'unseen'}`);

@@ -36,7 +36,7 @@ export const curioPiece = (id: DecorId): Node | null => (mats ? buildPiece(id, m
 /** `p` stood on `spot`: in the group its furniture goes with, at the spot's middle, turned to the room. */
 function standOn(p: RecordsPiece, spot: SpotId): void {
   const at = DISPLAY_SPOTS[spot];
-  const holder = (at.on === 'bookcase' || at.on === 'shelf') && westWall ? westWall : roomGroup!;
+  const holder = (at.on === 'bookcase' || at.on === 'caseShelf' || at.on === 'shelf') && westWall ? westWall : roomGroup!;
   // (the wall's holder stands in the room's frame, as everything gathered against a wall does: `finish` in rooms.ts)
   if (p.piece.parent !== holder) holder.add(p.piece);
   p.piece.position.set(at.at[0], at.at[1], at.at[2]);
@@ -59,7 +59,8 @@ export function showRecordsDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
     p.piece.visible = p.shown;
   }
   writeRegister(shown);
-  // (the open shelf's books stand on each half-board till a piece takes it, when they leave it)
+  // (the open shelf's books, and a bookcase's on a spot's part of its shelf, stand there till a piece takes it, when
+  // they leave it)
   for (const spot of SPOT_IDS) {
     const standing = shelfBooks(spot);
     if (standing) standing.visible = !shown.has(spot);

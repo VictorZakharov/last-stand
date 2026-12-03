@@ -88,11 +88,12 @@ export function placed(shown: Arrangement, id: DecorId, spot: SpotId | null): Ar
 }
 
 /** How well a piece suits each furniture, the best 0: a grand piece on the round table or up on a bookcase, where it
- *  reads from across the room; a small one at the eye, on the desk, the shelf or the mantel (a ring on a bookcase's
- *  top, 2.6 m up, was seen by no one). */
+ *  reads from across the room; a small one at the eye, on the desk, a shelf (the open one's or a bookcase's, among its
+ *  books) or the mantel (a ring on a bookcase's top, 2.6 m up, was seen by no one); a grand one among a bookcase's
+ *  books the last of all. */
 const SUITS: Record<'grand' | 'plain', Record<SpotOn, number>> = {
-  grand: { table: 0, bookcase: 1, stack: 2, mantel: 3, shelf: 4, desk: 5 },
-  plain: { desk: 0, shelf: 1, mantel: 1, stack: 2, bookcase: 3, table: 4 },
+  grand: { table: 0, bookcase: 1, stack: 2, mantel: 3, shelf: 4, desk: 5, caseShelf: 6 },
+  plain: { desk: 0, shelf: 1, caseShelf: 1, mantel: 1, stack: 2, bookcase: 3, table: 4 },
 };
 
 /**

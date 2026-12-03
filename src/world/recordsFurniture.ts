@@ -2,14 +2,18 @@
 // a bookshelf with no books to put items on... items placeable on top of stacks of books"), and its books: a small round
 // table against the west wall under the board of bests (from play, "way too big... put a smaller version under the
 // Best waves banked board"), its top under a velvet cloth and a grand piece in its middle; the west wall's two
-// bookcases and an open shelf by the back corner (three boards of two spots, books standing on each half-board till a
-// piece takes it, when they leave it: `shelfBooks`); and two stacks of ledgers on the floor, each with a spot on top.
+// bookcases (three spots among each one's books, on three of its shelves: the books on a spot's part of its shelf stand
+// there till a piece takes it, when they leave it) and an open shelf by the back corner (three boards of two spots, its
+// books making way the same: `shelfBooks`); and two stacks of ledgers on the floor, each with a spot on top.
 // Every book is the library's (world/books.ts: boards round a block of pages, a rounded spine, its spine painted; from
 // play, "better book models in the house of records": they were plain boxes, the leaning ones sunk into their neighbours
 // and the shelf). Built with the room (world/houses/records.ts); the spots are `DISPLAY_SPOTS`'.
-import { LitMaterial, Mesh, Node, Vec2 } from '../engine/api/index.ts';
+import { Box3, LitMaterial, Mat4, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { RECORDS_SHELF, RECORDS_STACKS, RECORDS_TABLE, LEDGER, DISPLAY_SPOTS, type SpotId } from '../data/decor';
+import {
+  CASE_GAP, CASE_PITCH, RECORDS_CASES, RECORDS_SHELF, RECORDS_STACKS, RECORDS_TABLE, LEDGER, DISPLAY_SPOTS, caseShelfTop,
+  type SpotId,
+} from '../data/decor';
 import { againstWall, box, drum, keepApart, type Mats } from './rooms';
 import { SPINES, lieBook, shelfOfBooks, shelve, type Shelving } from './books';
 import { mulberry } from '../util';
@@ -27,8 +31,37 @@ const shelvingOf = (): Shelving => Array.from({ length: SPINES }, () => ({ matri
 const turned = (profile: readonly (readonly [number, number])[], sides: number) =>
   shapes.lathe(profile.map(([r, y]) => new Vec2(r, y)), sides);
 
-/** a bookcase's depth, its shelves' count and the height its top stands at (its top a spot: `DISPLAY_SPOTS`) */
-const CASE = { deep: 0.38, shelves: 5, high: 2.6 };
+/** how much wider than a spot's own room along its shelf the books cleared for it reach (m, each side): a book leaning
+ *  toward it, or one whose spine stands at the gap's edge, is cleared with them */
+const GAP_MARGIN = 0.01;
+
+/** Where book matrix `m` (the room's frame) reaches along the west wall, in the wall's frame (`toWall`: the room's
+ *  frame into the wall's): its least and most x. */
+function alongWall(m: Mat4, toWall: Mat4): [number, number] {
+  const box = new Box3(new Vec3(-0.5, -0.5, -0.5), new Vec3(0.5, 0.5, 0.5)).applyMatrix4(m.clone().premultiply(toWall));
+  return [box.min.x, box.max.x];
+}
+
+/** A group against the west wall for the books making way for spot `id`: a copy of the wall's frame in it, so what's
+ *  added to that frame (a jar) stands where it stood on the wall. */
+function makingWay(g: Node, west: Node, id: SpotId): { group: Node; frame: Node } {
+  const group = new Node();
+  group.name = `shelf books ${id}`;
+  againstWall(group, 'west');
+  g.add(group);
+  const frame = new Node();
+  frame.position.copy(west.position);
+  frame.rotation.copy(west.rotation);
+  group.add(frame);
+  return { group, frame };
+}
+
+/** The books making way for spot `id` shown (kept apart, shown and hidden as a piece leaves it and comes). */
+function wayMade(group: Node, own: Shelving, M: Mats, id: SpotId): void {
+  shelve(group, own, M.paper);
+  keepApart(group, true);
+  books.set(id, group);
+}
 
 /** The small round table under the board of bests: a turned pedestal on three feet ending in scrolls on brass pads, an
  *  apron and a moulded top under a velvet cloth falling a hand's breadth over its edge, its hem bound in brass. Its
@@ -73,21 +106,50 @@ function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
 
 /** A bookcase against the west wall (its frame `west`, x along it, z out of it) at x, `w` wide: its carcass (a plinth,
  *  sides, a back, a cornice under a slab whose face, 2.6 m up, is a spot), its shelves with a lip proud of each, and
- *  the library's books on them, shelved on `shelving`. */
-function recordsBookcase(west: Node, M: Mats, shelving: Shelving, x: number, w: number, rng: () => number): void {
-  const { deep: D, shelves, high } = CASE;
+ *  the library's books on them, shelved on `shelving`; the books reaching into a spot among them (`caseShelf`) shelved
+ *  in a group of their own instead (`g` the room's floor frame), to make way for a piece. */
+function recordsBookcase(g: Node, west: Node, M: Mats, shelving: Shelving, x: number, w: number,
+  rng: () => number): void {
+  const { deep: D, shelves, high } = RECORDS_CASES;
+  const gaps = (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((id) => DISPLAY_SPOTS[id].on === 'caseShelf'
+    && Math.abs(-DISPLAY_SPOTS[id].at[2] - x) < w / 2);
+  west.updateMatrix();
+  const toWall = west.matrix.clone().invert();
   box(west, w + 0.02, 0.1, D + 0.015, x, 0, D / 2 + 0.0125, M.timber);
   for (const sx of [-1, 1]) box(west, 0.06, high, D, x + sx * (w / 2 - 0.03), 0, D / 2, M.panel);
   box(west, w - 0.1, high - 0.1, 0.02, x, 0.1, 0.012, M.timber);
   box(west, w + 0.04, 0.05, D + 0.03, x, high - 0.11, D / 2 + 0.015, M.timber);
   box(west, w, 0.06, D, x, high - 0.06, D / 2, M.panel);
-  const shelfH = (high - 0.2) / shelves;
+  const shelfH = CASE_PITCH;
   for (let k = 0; k < shelves; k++) {
     const y = 0.1 + k * shelfH;
     box(west, w - 0.1, 0.035, D - 0.02, x, y, D / 2, M.panel);
     // (a lip standing a few mm proud of the shelf, so their tops never share a plane)
     box(west, w - 0.1, 0.045, 0.018, x, y - 0.004, D - 0.01, M.timber);
-    shelfOfBooks(west, M, shelving, west, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.035, shelfH - 0.06, rng);
+    const gap = gaps.find((id) => Math.abs(DISPLAY_SPOTS[id].at[1] - caseShelfTop(k)) < 1e-6);
+    if (!gap) {
+      shelfOfBooks(west, M, shelving, west, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.035, shelfH - 0.06, rng);
+      continue;
+    }
+    // (the shelf's books shelved as ever, then those reaching into the spot's room along it moved to its own group,
+    // with any jar standing there: the rest of the row stands as it would, the gap theirs alone)
+    const along = -DISPLAY_SPOTS[gap].at[2];
+    const [from, to] = [along - CASE_GAP[0] / 2 - GAP_MARGIN, along + CASE_GAP[0] / 2 + GAP_MARGIN];
+    const row = shelvingOf();
+    const before = new Set(west.children);
+    shelfOfBooks(west, M, row, west, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.035, shelfH - 0.06, rng);
+    const { group, frame } = makingWay(g, west, gap);
+    const own = shelvingOf();
+    row.forEach(({ matrices, colours }, design) => matrices.forEach((m, i) => {
+      const [least, most] = alongWall(m, toWall);
+      const into = most > from && least < to ? own : shelving;
+      into[design].matrices.push(m);
+      into[design].colours.push(colours[i]);
+    }));
+    for (const jar of west.children.filter((child) => !before.has(child))) {
+      if (jar.position.x + 0.05 > from && jar.position.x - 0.05 < to) frame.add(jar);
+    }
+    wayMade(group, own, M, gap);
   }
 }
 
@@ -116,20 +178,11 @@ function openShelf(g: Node, west: Node, M: Mats): void {
   (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((id) => DISPLAY_SPOTS[id].on === 'shelf').forEach((id, k) => {
     const spot = DISPLAY_SPOTS[id];
     const along = -spot.at[2];
-    const group = new Node();
-    group.name = `shelf books ${id}`;
-    againstWall(group, 'west');
-    g.add(group);
-    const frame = new Node();
-    frame.position.copy(west.position);
-    frame.rotation.copy(west.rotation);
-    group.add(frame);
+    const { group, frame } = makingWay(g, west, id);
     const own = shelvingOf();
     const from = Math.max(x - wide / 2 + 0.06, along - 0.18), to = Math.min(x + wide / 2 - 0.06, along + 0.18);
     shelfOfBooks(group, M, own, frame, from, to, spot.at[1], 0.4, mulberry(11 + k * 5));
-    shelve(group, own, M.paper);
-    keepApart(group, true);
-    books.set(id, group);
+    wayMade(group, own, M, id);
   });
 }
 
@@ -158,8 +211,7 @@ function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
 export function dressRecordsFurniture(g: Node, west: Node, M: Mats, obstacles: Obstacle[], rng: () => number): void {
   roundTable(g, M, obstacles);
   const shelving = shelvingOf();
-  recordsBookcase(west, M, shelving, -1.9, 1.5, rng);
-  recordsBookcase(west, M, shelving, 1.7, 1.2, rng);
+  for (const { along, wide } of RECORDS_CASES.cases) recordsBookcase(g, west, M, shelving, along, wide, rng);
   const cases = new Node();
   cases.name = 'records bookcase books';
   againstWall(cases, 'west');

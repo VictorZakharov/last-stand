@@ -182,6 +182,7 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   }).map(([, id]) => id);
   const on = (kind: string): number => spots.filter((s) => DISPLAY_SPOTS[s].on === kind).length;
   f.lines.push(`Auto-place with ${ticked} ticked (the ${UNTICKED} not): ${placed.size} set out (${on('bookcase')} on the bookcases, `
+    + `${on('caseShelf')} among their books, `
     + `${on('table')} on the table, ${on('mantel')} over the fire, ${on('shelf')} on the shelf, ${on('desk')} on the desk, `
     + `${on('stack')} on the ledgers), side by side: ${crowded.join(', ') || 'none'}; said "${said()}"`);
   f.lines.push(`  ${[...placed].map(([spot, id]) => `${id} on ${spot}`).join(', ')}`);
@@ -194,6 +195,7 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (off.length) f.problems.push(`Auto-place used spots not its own: ${off.join(', ')}`);
   if (unshown.length) f.problems.push(`curios Auto-placed aren't shown on their spots: ${unshown.join(', ')}`);
   if (!on('bookcase') || !on('table') || on('mantel') < 2) f.problems.push('Auto-place left the bookcases, the table or the mantel bare');
+  if (!on('caseShelf')) f.problems.push('Auto-place set nothing among the bookcases\' books');
   const moved = boxOf('.cu-box');
   if (Math.abs(moved.width - size.width) > 1 || Math.abs(moved.height - size.height) > 1) {
     f.problems.push('the curios menu changed its size with Auto-place');

@@ -229,10 +229,10 @@ export const RESTOCK_AFTER = { least: 120, most: 180 };
  *  the stock turns over between visits (from play, Kenneth's: "more of other ones in rotation"). */
 export const ROTATE_AFTER = 600;
 
-/** The furniture of the house of records a spot is on: the hearth's mantel, a bookcase's top (each against the west
- *  wall, so shown and hidden with it), the reading desk, the round table, the open shelf (against the west wall) and the
- *  two stacks of ledgers on the floor. */
-export type SpotOn = 'mantel' | 'bookcase' | 'desk' | 'table' | 'shelf' | 'stack';
+/** The furniture of the house of records a spot is on: the hearth's mantel, a bookcase's top or one of its shelves
+ *  among its books (each against the west wall, so shown and hidden with it), the reading desk, the round table, the open
+ *  shelf (against the west wall) and the two stacks of ledgers on the floor. */
+export type SpotOn = 'mantel' | 'bookcase' | 'caseShelf' | 'desk' | 'table' | 'shelf' | 'stack';
 
 /**
  * A display spot: its name in the placement menu (short, so it reads whole there and tells the spot from its neighbours
@@ -253,6 +253,20 @@ export const RECORDS_TABLE = { x: -4.1, z: 0.1, top: 0.766, radius: 0.4 };
 /** the open shelf against the west wall: its middle's z, its width, depth and height, its boards' heights and how far
  *  either side of its middle its two spots on a board stand (all m); wall x = -z in the wall's frame */
 export const RECORDS_SHELF = { z: -3.0, wide: 0.9, deep: 0.38, high: 1.95, boards: [0.5, 0.95, 1.4] as const, apart: 0.22 };
+/** the west wall's two bookcases (world/recordsFurniture.ts): their depth, shelves and height (their tops spots), each
+ *  one's name, its middle along the wall (the wall's frame: x = -z) and its width; each shelf's board 0.035 thick, the
+ *  first 0.1 up and the rest `(high - 0.2) / shelves` apart */
+export const RECORDS_CASES = {
+  deep: 0.38, shelves: 5, high: 2.6, board: 0.035,
+  cases: [{ name: 'Door bookcase', along: -1.9, wide: 1.5 }, { name: 'Trophy bookcase', along: 1.7, wide: 1.2 }],
+} as const;
+/** how far apart a bookcase's shelves are (m), and the height of shelf `k`'s top (0 the lowest) */
+export const CASE_PITCH = (RECORDS_CASES.high - 0.2) / RECORDS_CASES.shelves;
+export const caseShelfTop = (k: number): number => 0.1 + k * CASE_PITCH + RECORDS_CASES.board;
+/** the clear height over a bookcase's shelf, under the next (m) */
+export const CASE_CLEAR = CASE_PITCH - RECORDS_CASES.board;
+/** what a spot among a bookcase's books has of its shelf (m: along it, deep), the books in it making way for a piece */
+export const CASE_GAP = [0.34, 0.3] as const;
 /** the two stacks of ledgers on the floor: where each stands (room frame), how many ledgers high, each ledger's thickness */
 export const RECORDS_STACKS: readonly { at: readonly [number, number]; books: number }[] = [
   { at: [-4.0, -0.75], books: 6 }, { at: [3.2, -3.0], books: 5 },
@@ -265,6 +279,17 @@ function shelfSpot(b: number, side: -1 | 1): DisplaySpot {
     name: `Shelf, ${['low', 'middle', 'high'][b]} ${side < 0 ? 'right' : 'left'}`, on: 'shelf', turn: Math.PI / 2,
     at: [-4.6 + RECORDS_SHELF.deep / 2 + 0.01, RECORDS_SHELF.boards[b] + 0.018, RECORDS_SHELF.z + side * RECORDS_SHELF.apart],
     room: [0.4, 0.34],
+  };
+}
+/** A spot among bookcase `c`'s books (`RECORDS_CASES`), on its shelf `k` (0 the lowest), `off` along it from its
+ *  middle (the wall's x), facing the room: named by its shelf counted from the top, as one reads a bookcase (from play,
+ *  Kenneth's: "allow more placing on these book shelves as well"). Its middle is the shelf's, 0.19 out of the wall, where
+ *  the books' spines are a little behind. */
+function caseSpot(c: number, k: number, off: number): DisplaySpot {
+  const kase = RECORDS_CASES.cases[c];
+  return {
+    name: `${kase.name}, shelf ${RECORDS_CASES.shelves - k}`, on: 'caseShelf', turn: Math.PI / 2,
+    at: [-4.6 + RECORDS_CASES.deep / 2, caseShelfTop(k), -(kase.along + off)], room: CASE_GAP,
   };
 }
 /** A spot on top of ledger stack `i`. */
@@ -287,6 +312,8 @@ function stackSpot(i: number): DisplaySpot {
  * - The two bookcases' tops on the west wall, 2.6 m up and 0.38 deep (`bookcase` in world/rooms.ts): the one by the
  *   door 1.5 wide at z 1.9, four spots on it; the one by the trophies 1.2 wide at z -1.7, three; each left to right
  *   facing it. Lit by the west wall's lantern between them.
+ * - Three spots among each bookcase's books (`caseSpot`), on three of its shelves, left and right in turn: the
+ *   books on each spot's part of its shelf stand there till a piece takes it, when they leave it.
  * - The reading desk by the door on the east wall: its top 0.76 up, 0.7 deep by 1.1 along, at z 2.2; one spot at its
  *   end by the hearth, its ledger, ink, seal, scrolls and candle beside it (world/recordsDesk.ts).
  * - A small round table against the west wall under the board of bests (`RECORDS_TABLE`): a grand spot in its middle
@@ -298,29 +325,34 @@ function stackSpot(i: number): DisplaySpot {
  */
 export const DISPLAY_SPOTS = {
   'bookcase-door-1': {
-    name: 'Door bookcase 1', on: 'bookcase', at: [-4.41, 2.6, 2.44], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase, top 1', on: 'bookcase', at: [-4.41, 2.6, 2.44], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-door-2': {
-    name: 'Door bookcase 2', on: 'bookcase', at: [-4.41, 2.6, 2.08], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase, top 2', on: 'bookcase', at: [-4.41, 2.6, 2.08], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-door-3': {
-    name: 'Door bookcase 3', on: 'bookcase', at: [-4.41, 2.6, 1.72], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase, top 3', on: 'bookcase', at: [-4.41, 2.6, 1.72], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-door-4': {
-    name: 'Door bookcase 4', on: 'bookcase', at: [-4.41, 2.6, 1.36], turn: Math.PI / 2, room: [0.36, 0.36],
+    name: 'Door bookcase, top 4', on: 'bookcase', at: [-4.41, 2.6, 1.36], turn: Math.PI / 2, room: [0.36, 0.36],
   },
   'bookcase-trophies-1': {
-    name: 'Trophy bookcase 1', on: 'bookcase', at: [-4.41, 2.6, -1.3], turn: Math.PI / 2,
+    name: 'Trophy bookcase, top 1', on: 'bookcase', at: [-4.41, 2.6, -1.3], turn: Math.PI / 2,
     room: [0.4, 0.36],
   },
   'bookcase-trophies-2': {
-    name: 'Trophy bookcase 2', on: 'bookcase', at: [-4.41, 2.6, -1.7], turn: Math.PI / 2,
+    name: 'Trophy bookcase, top 2', on: 'bookcase', at: [-4.41, 2.6, -1.7], turn: Math.PI / 2,
     room: [0.4, 0.36],
   },
   'bookcase-trophies-3': {
-    name: 'Trophy bookcase 3', on: 'bookcase', at: [-4.41, 2.6, -2.1], turn: Math.PI / 2,
+    name: 'Trophy bookcase, top 3', on: 'bookcase', at: [-4.41, 2.6, -2.1], turn: Math.PI / 2,
     room: [0.4, 0.36],
   },
+  // (the door bookcase's lower two on its side away from the door: the curios lectern stands before its other side,
+  // its desk over a metre up, and hid a piece there from the room)
+  'case-door-2': caseSpot(0, 3, -0.35), 'case-door-3': caseSpot(0, 2, 0.45), 'case-door-4': caseSpot(0, 1, 0.45),
+  'case-trophies-2': caseSpot(1, 3, 0.27), 'case-trophies-3': caseSpot(1, 2, -0.27),
+  'case-trophies-4': caseSpot(1, 1, 0.27),
   desk: { name: 'Reading desk', on: 'desk', at: [3.92, 0.76, 1.83], turn: -Math.PI / 2, room: [0.34, 0.3] },
   'mantel-1': { name: 'Mantel, far left', on: 'mantel', at: [3.79, 1.45, -0.7], turn: -Math.PI / 2, room: [0.38, 0.3] },
   'mantel-2': { name: 'Mantel, left', on: 'mantel', at: [3.79, 1.45, -0.32], turn: -Math.PI / 2, room: [0.38, 0.3] },
@@ -337,10 +369,12 @@ export const DISPLAY_SPOTS = {
   },
 } as const satisfies Record<string, DisplaySpot>;
 export type SpotId = keyof typeof DISPLAY_SPOTS;
-/** the spots in the placement menu's order: the mantel left to right, the bookcases, the desk, the table, the shelf, the stacks */
+/** the spots in the placement menu's order: the mantel left to right, the bookcases (each one's top, then its shelves
+ *  from the top down), the desk, the table, the shelf, the stacks */
 export const SPOT_IDS: readonly SpotId[] = [
   'mantel-1', 'mantel-2', 'mantel-3', 'mantel-4', 'mantel-5', 'mantel-6', 'bookcase-door-1', 'bookcase-door-2',
-  'bookcase-door-3', 'bookcase-door-4', 'bookcase-trophies-1', 'bookcase-trophies-2', 'bookcase-trophies-3', 'desk',
+  'bookcase-door-3', 'bookcase-door-4', 'case-door-2', 'case-door-3', 'case-door-4', 'bookcase-trophies-1',
+  'bookcase-trophies-2', 'bookcase-trophies-3', 'case-trophies-2', 'case-trophies-3', 'case-trophies-4', 'desk',
   'table-centre',
   'shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6', 'stack-1', 'stack-2',
 ];
@@ -348,12 +382,12 @@ export const SPOT_IDS: readonly SpotId[] = [
 /** The spots Auto-place fills in the curios menu (loot/decor.ts `autoPlaced`; from play, Kenneth's: "some on the
  *  bookcases, one on top, one on the table, a couple above the fire... a little apart, never crowded", the mantel set
  *  in a row of six all side by side), in the order it fills them: round the room's furniture in turn, so however few
- *  are ticked they spread over it, and never two neighbouring spots of one piece of furniture (on the mantel its second
+ *  are ticked they spread over it, and never two neighbouring spots of one piece of furniture (a bookcase's shelves among its books too; on the mantel its second
  *  and fifth, a bookcase's first and third, the shelf's boards in a zigzag). Its spots past the ticked pieces stand
  *  empty; ticked pieces past its spots wait in storage. */
 const AUTO_SPOTS: readonly SpotId[] = [
-  'table-centre', 'mantel-2', 'bookcase-door-1', 'desk', 'bookcase-trophies-1', 'mantel-5', 'shelf-5', 'stack-1',
-  'bookcase-door-3', 'shelf-1', 'bookcase-trophies-3', 'stack-2', 'shelf-4',
+  'table-centre', 'mantel-2', 'bookcase-door-1', 'desk', 'case-door-3', 'bookcase-trophies-1', 'mantel-5', 'shelf-5',
+  'stack-1', 'case-trophies-2', 'bookcase-door-3', 'shelf-1', 'bookcase-trophies-3', 'stack-2', 'shelf-4',
 ];
 export const AUTO_PLACE = {
   spots: AUTO_SPOTS,
