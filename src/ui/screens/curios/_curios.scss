@@ -6,14 +6,32 @@
 // stood four times over and the word that told them apart was the one lost). Each list keeps room for all its rows (ten spots, ten curios), so nothing moves as curios are moved
 // or bought; its scrollbar the game's own (`scroller`). One column on an upright phone; rows a finger's height on touch.
 // Each curio's row has its tick for Auto-place in a cell of its own before it (the spots' rows as tall, so the two
-// columns' rows stay in line), the heading's All tick at its right; the three buttons share the row under the lists,
-// narrowed on a narrow screen rather than wrapped. A curio's picture shows in a card of the menu's own (`.cu-peek`,
+// columns' rows stay in line), the heading's All tick at its right. Auto-place stands at the top left, beside the
+// title (from play, Kenneth's: "top of page left... very slightly different from the other two buttons"): smaller and
+// outlined, with a mark of its own; Put away and Done share the row under the lists, narrowed on a narrow screen
+// rather than wrapped. A curio's picture shows in a card of the menu's own (`.cu-peek`,
 // placed by curios.ts in window px, its inside at the UI's scale), its room kept whether it's drawn yet or not.
 @use 'theme' as *;
 @use 'mixins' as *;
 
 .cu-box { width: min(820px, 96vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .cu-box .sm-title { text-align: center; font-size: 26px; margin: 0; }
+// (the title's row: Auto-place in the left cell, the title in the middle, the right cell as wide as the left so the
+// title stays centred; each cell at least its words' width, so on an upright phone, where the two don't fit centred,
+// the title moves right rather than under the button (at 384 px, with minmax(0, 1fr), the button ran over the title);
+// one height with the mouse and on touch)
+.cu-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px;
+  min-height: 32px; }
+.cu-top .sm-title { grid-column: 2; }
+// (Auto-place: a lighter button than the row's two, outlined in gold on the box's dark, its words smaller, a small
+// diamond of four before them for pieces set out apart)
+.btn.cu-auto { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; gap: 7px; height: 32px;
+  padding: 0 12px 0 10px; font-size: 13px; letter-spacing: .5px; color: #ffe7b0; white-space: nowrap;
+  background: rgba(255, 231, 176, .05); box-shadow: inset 0 0 0 1px rgba($accent, .75), 0 1px 4px rgba(0, 0, 0, .5); }
+.btn.cu-auto:disabled { cursor: $cursor; color: var(--ink-dim); filter: none; box-shadow: inset 0 0 0 1px rgba($frame, .5); }
+.cu-auto-mark { position: relative; width: 10px; height: 10px; flex: none; transform: rotate(45deg); }
+.cu-auto-mark::before { content: ''; position: absolute; left: 0; top: 0; width: 4px; height: 4px; background: currentColor;
+  box-shadow: 6px 0 currentColor, 0 6px currentColor, 6px 6px currentColor; }
 .cu-sub { margin: 0; text-align: center; font-size: 14px; color: var(--ink-dim); }
 .cu-count { color: #ffe7b0; font-variant-numeric: lining-nums tabular-nums; }
 .cu-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -83,6 +101,7 @@ body.touch {
 @media (max-width: 560px) {
   .cu-row { gap: 8px; }
   .cu-row .btn { min-width: 0; flex: 1 1 0; padding-left: 6px; padding-right: 6px; }
+  .btn.cu-auto { padding: 0 9px 0 8px; font-size: 12px; gap: 5px; }
 }
 // --- a short screen (a phone held sideways): the lists scroll within the box ---
 @media (max-height: 520px) {

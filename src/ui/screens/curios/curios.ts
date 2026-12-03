@@ -191,7 +191,7 @@ function render(clear = true): void {
   const spotOf = new Map([...shown].map(([spot, id]) => [id, spot]));
   if (chosen && !owned.has(chosen)) chosen = null;
   if (clear) $('#curios .cu-said').textContent = '';
-  $('#curios .cu-count').textContent = `On display: ${shown.size} of ${DISPLAY_MOST}.`;
+  $('#curios .cu-count').textContent = `On display: ${shown.size} (${DISPLAY_MOST} at most).`;
   $('#curios .cu-spots').replaceChildren(...SPOT_IDS.map((spot) => {
     const id = shown.get(spot);
     return row(DISPLAY_SPOTS[spot].name, id ? DECOR[id].name : 'Empty', !!id && id === chosen, !id,
@@ -269,9 +269,10 @@ function autoPlace(): void {
   keep(after);
   chosen = null;
   render();
+  // (the ticked ones it had no room for said as such: "16 in storage" beside "13 of 16" read as its ticks ignored)
   const left = ticked.length - after.size;
-  $('#curios .cu-said').textContent = `${after.size} set out round the room, spread apart`
-    + (left ? `; ${left} in storage.` : '.');
+  $('#curios .cu-said').textContent = `${after.size} set out, spread apart.`
+    + (left ? ` ${left} ticked didn't fit, the cheapest; untick some to choose which.` : '');
 }
 
 /** The menu shown, or put away. */

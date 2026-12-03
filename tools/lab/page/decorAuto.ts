@@ -112,6 +112,37 @@ async function pictureRead(lab: Lab, f: Findings, canary: boolean): Promise<void
   }
 }
 
+/** Whether rects `a` and `b` share any area (px). */
+const overlap = (a: DOMRect, b: DOMRect): boolean =>
+  a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+
+/**
+ * Auto-place's place: at the menu's top left, beside the title (from play, Kenneth's: "top of page left"), inside the
+ * window and the menu's box, over the lists and covering neither them nor the title, out of the row of Put away and
+ * Done. Its canary stands it in the lists' place.
+ */
+function autoButtonRead(f: Findings, canary: boolean): void {
+  const auto = menu().querySelector<HTMLButtonElement>('.cu-auto')!;
+  if (canary) Object.assign(auto.style, { position: 'relative', top: `${boxOf('.cu-cols').top - boxOf('.cu-auto').top + 30}px` });
+  const button = boxOf('.cu-auto');
+  const box = boxOf('.cu-box');
+  const title = boxOf('.sm-title');
+  const lists = boxOf('.cu-cols');
+  const inWindow = button.left >= 0 && button.top >= 0 && button.right <= innerWidth && button.bottom <= innerHeight;
+  const inBox = button.left >= box.left && button.right <= box.right && button.top >= box.top && button.bottom <= box.bottom;
+  const leftSide = button.right <= box.left + box.width / 2 && button.right <= title.left;
+  const inRow = auto.closest('.cu-row') !== null;
+  f.lines.push(`Auto-place at ${Math.round(button.left - box.left)},${Math.round(button.top - box.top)} in the menu, `
+    + `${Math.round(button.width)} by ${Math.round(button.height)} px (the title from ${Math.round(title.left - box.left)}, `
+    + `the lists from ${Math.round(lists.top - box.top)} down)`);
+  if (!inWindow || !inBox) f.problems.push('Auto-place stands outside the window or the menu');
+  if (!leftSide || button.bottom > lists.top) f.problems.push('Auto-place isn\'t at the menu\'s top left');
+  if (overlap(button, title) || overlap(button, lists)) f.problems.push('Auto-place covers the title or the lists');
+  if (inRow) f.problems.push('Auto-place is still in the row of Put away and Done');
+  if (canary) auto.style.removeProperty('position');
+  if (canary) auto.style.removeProperty('top');
+}
+
 /** The ticks and Auto-place: none ticked holds it off; all but one, it lays them out, spread. */
 async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const size = boxOf('.cu-box');
@@ -156,6 +187,9 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   f.lines.push(`  ${[...placed].map(([spot, id]) => `${id} on ${spot}`).join(', ')}`);
   if (placed.size !== want) f.problems.push(`Auto-place set out ${placed.size} curios, not ${want}`);
   if ([...placed.values()].includes(UNTICKED)) f.problems.push(`Auto-place set out the ${UNTICKED} left unticked`);
+  // (the ticked ones it had no room for said as such: "16 in storage" read as its ticks ignored)
+  const unfit = `${ticked - want} ticked didn't fit`;
+  if (ticked > want && !said().includes(unfit)) f.problems.push(`Auto-place didn't say "${unfit}"`);
   if (crowded.length) f.problems.push(`Auto-place set curios side by side: ${crowded.join(', ')}`);
   if (off.length) f.problems.push(`Auto-place used spots not its own: ${off.join(', ')}`);
   if (unshown.length) f.problems.push(`curios Auto-placed aren't shown on their spots: ${unshown.join(', ')}`);
@@ -209,6 +243,7 @@ export async function autoAndNames(lab: Lab, f: Findings, canary: boolean): Prom
     return;
   }
   await pictureRead(lab, f, canary);
+  autoButtonRead(f, canary);
   await autoRead(lab, f, canary);
   await lab.clickOn(menu().querySelector<HTMLElement>('.cu-close')!);
   await lab.step(SETTLE);
@@ -225,6 +260,7 @@ export function autoCanaries(f: Findings): Record<string, boolean> {
   return {
     'a spot\'s row pointed at for a picture': f.problems.some((p) => p.includes('no picture by the')),
     'a curio put by another': f.problems.some((p) => p.includes('side by side')),
+    'Auto-place stood over the lists': f.problems.some((p) => p.includes('Auto-place covers')),
     'the wall pointed at for a name': f.problems.some((p) => p.includes('showed no name')),
   };
 }

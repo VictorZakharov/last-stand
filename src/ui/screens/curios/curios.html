@@ -1,11 +1,11 @@
   <div id="curios" class="modal hidden"><div class="modal-box cu-box" role="dialog" aria-labelledby="cu-title">
     <!-- where the slot's curios stand in the house of records (ui/screens/curios/curios.ts): the pieces owned first, then the display spots, in the order they're chosen -->
-    <div class="sm-title" id="cu-title">Curios</div>
+    <div class="cu-top"><button class="btn cu-auto" title="Lays out the ticked curios over the room, spread apart"><i class="cu-auto-mark" aria-hidden="true"></i>Auto-place</button><div class="sm-title" id="cu-title">Curios</div></div>
     <p class="cu-sub">Choose a curio, then the spot it goes on. <span class="cu-count"></span></p>
     <div class="cu-cols">
       <div class="cu-col cu-col-pieces"><span class="cu-side"><b class="cu-step">1</b>Choose a curio<label class="cu-all" title="Tick every curio for Auto-place, or none"><input type="checkbox" aria-label="Tick every curio for Auto-place">All</label></span><div class="cu-pieces" role="list"></div><i class="cu-nudge" aria-hidden="true"></i></div>
       <div class="cu-col cu-col-spots"><span class="cu-side"><b class="cu-step">2</b>Choose its spot</span><div class="cu-spots" role="list"></div></div>
     </div>
     <p class="cu-said" role="status"></p>
-    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn cu-auto" title="Lays out the ticked curios over the room, spread apart">Auto-place</button><button class="btn primary cu-close">Done</button></div>
+    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn primary cu-close">Done</button></div>
   </div></div>
