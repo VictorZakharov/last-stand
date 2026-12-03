@@ -116,7 +116,7 @@ export async function menuTextRead(lab: Lab, f: Findings, canary: boolean): Prom
     f.lines.push(`the menu's words at ${size}${touch ? ' by touch' : ''}: ${cut.length} cut, cards ${cards.said} px`);
     for (const each of cut) f.problems.push(`the curios menu at ${size}: words cut: ${each}`);
     if (cards.uneven) f.problems.push(`the curios menu at ${size}: its cards aren't one size (${cards.said})`);
-    await moreBelowRead(lab, f, size);
+    await moreBelowRead(lab, f, size, canary);
     f.moments.push(await lab.screen(`decor-menu-${size}`, [`the curios menu at ${size}`], '#curios .cu-box'));
     const tabbed = roomHidden();
     await turnTo(lab, 'spots', touch);

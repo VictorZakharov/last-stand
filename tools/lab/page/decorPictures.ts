@@ -2,7 +2,8 @@
 // picture comes, by frames the game steps as a player's browser would, and each picture looked into for its ink, so a
 // card that shows a picture with nothing in it is caught as one with none (from the review of #1076's pictures: on a
 // phone five of 22 cards showed only the making's diamond, the pictures made a piece now and then behind the lobby).
-// `--canary` swaps one card's picture for a blank one of the same size; it must be seen.
+// `--canary` swaps one card's picture for a blank one of the same size, and lays "More below" over the cards' foot
+// (where it lay on a card's "In storage" in the phone's pictures); both must be seen.
 import type { Lab } from './lab';
 import type { Findings } from './decorStand';
 
@@ -69,17 +70,72 @@ export async function picturesCome(lab: Lab, f: Findings, canary: boolean): Prom
 
 /** Whether the pictures' planted fault was caught. */
 export function picturesCanaries(f: Findings): Record<string, boolean> {
-  return { 'a card with a blank picture': f.problems.some((p) => p.includes('with a blank picture')) };
+  return {
+    'a card with a blank picture': f.problems.some((p) => p.includes('with a blank picture')),
+    '"More below" over the cards\' words': f.problems.some((p) => p.includes('"More below" lies on words')),
+  };
 }
 
-/** The cards' "More below" read at screen `size`: shown while cards lie past the area's foot, and gone once it's
- *  scrolled to its end (scrolled back to its top after). */
-export async function moreBelowRead(lab: Lab, f: Findings, size: string): Promise<void> {
+/** where the canary lays "More below": up over the cards' foot (px from the column's foot) */
+const CANARY_MORE_UP = '40px';
+/** the least area two boxes of words must share to lie on each other (px²) */
+const OVER_LEAST = 2;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The boxes of the words under `root` as they're shown (each text node's lines), but those under `skip`; the
+ *  cards' words cut to the part of the cards' area shown. */
+function wordBoxes(root: HTMLElement, skip: HTMLElement, list: HTMLElement): Box[] {
+  const shown = list.getBoundingClientRect();
+  const boxes: Box[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const host = node.parentElement;
+    if (!host || !node.textContent?.trim() || skip.contains(host) || host.offsetParent === null) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const line of range.getClientRects()) {
+      const clip = list.contains(host) ? shown : line;
+      const box = { left: Math.max(line.left, clip.left), top: Math.max(line.top, clip.top),
+        right: Math.min(line.right, clip.right), bottom: Math.min(line.bottom, clip.bottom) };
+      if (box.right > box.left && box.bottom > box.top) boxes.push(box);
+    }
+  }
+  return boxes;
+}
+
+/** The area two boxes share (px²). */
+const shared = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+  * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/** The words "More below" lies on at screen `size` (its own words' box against every other shown in the menu). */
+function moreCovers(hint: HTMLElement, list: HTMLElement): string[] {
+  const own = hint.getBoundingClientRect();
+  const covered: string[] = [];
+  for (const box of wordBoxes(menu(), hint, list)) {
+    const area = shared(own, box);
+    if (area >= OVER_LEAST) covered.push(`${Math.round(area)} px² at ${Math.round(box.left)},${Math.round(box.top)}`);
+  }
+  return covered;
+}
+
+/** The cards' "More below" read at screen `size`: shown while cards lie past the area's foot, lying on no words, and
+ *  gone once it's scrolled to its end (scrolled back to its top after). */
+export async function moreBelowRead(lab: Lab, f: Findings, size: string, canary = false): Promise<void> {
   const list = menu().querySelector<HTMLElement>('.cu-pieces')!;
   const column = menu().querySelector<HTMLElement>('.cu-col-pieces')!;
+  const hint = menu().querySelector<HTMLElement>('.cu-more')!;
   if (list.offsetParent === null) return;
   const overflows = list.scrollHeight - list.clientHeight > 4;
   const saidAtTop = column.classList.contains('more');
+  if (canary) hint.style.bottom = CANARY_MORE_UP;
+  const covers = saidAtTop ? moreCovers(hint, list) : [];
+  if (canary) hint.style.bottom = '';
+  f.lines.push(`"More below" at ${size}: ${saidAtTop ? `on ${covers.length} words` : 'not said'}`);
+  if (covers.length) {
+    f.problems.push(`the curios menu at ${size}: "More below" lies on words: ${covers.slice(0, 3).join('; ')}`);
+  }
   list.scrollTop = list.scrollHeight;
   list.dispatchEvent(new Event('scroll'));
   await lab.step(2);
