@@ -117,7 +117,7 @@ function roomPlaster(id: RoomId, canary: boolean): RoomPlaster {
 
 /** Every room's walls read for seams and tints (`canary`: a slid face and a tinted one planted in each, all caught). */
 export function plasterSeams(canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
-  const read = ROOM_IDS.map((id) => roomPlaster(id, canary));
+  const read = ROOM_IDS.filter((id) => !HOUSES[id].way).map((id) => roomPlaster(id, canary));
   const lines = read.map((r) => r.line);
   const problems = read.flatMap((r) => r.problems);
   if (!canary) return { lines, problems, caught: false };

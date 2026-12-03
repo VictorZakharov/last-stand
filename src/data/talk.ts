@@ -4,13 +4,15 @@
 // (whether they've met, what's been asked before, the hero's class and records: `TalkContext`), and a node asked before
 // may say something else the second time (`again`). What's been asked is kept in the hero's profile (`Profile.talk`).
 // The library's Brother Hollis (entities/models/scholar.ts) is the first; his `rumour` hints at a place behind the
-// hall of heroes that isn't built yet. The village's names are read from its data, so none goes stale.
+// hall of heroes, which a hero past wave 15 is asked to find (`trials`: the ruins and the stone chamber under them,
+// data/trials.ts). The village's names are read from its data, so none goes stale.
 import { HOUSES } from './houses';
 import { BIOMES } from './biomes';
 import { ENEMIES } from './enemies';
 import type { ClassDef, Profile } from '../types';
 import type { FolkId } from '../ui/guide/folkPortraits';
 import { KEEPER } from './tavern';
+import { TRIALS_QUEST, TRIALS_WAVE } from './trials';
 
 /** What a talk knows as it's had: whether this is the first meeting, how many times they've talked before, whether a
  *  node was heard (in an earlier talk or this one), the hero's class and his records. */
@@ -32,14 +34,18 @@ export interface TalkContext {
   curio: { name: string; line: string; price: string } | null;
   /** how many of the day's curios still stand on his spots for this hero */
   curiosLeft: number;
+  /** the Trials' quest (game/trialsQuest.ts): offered (wave 15 reached on a battleground), taken up, the chamber found */
+  trialsAvailable: boolean;
+  trialsStarted: boolean;
+  trialsFound: boolean;
 }
 /** A line, as it is or as the talk's context has it. */
 export type Said = string | ((c: TalkContext) => string);
 /** What a reply does besides leading on (ui/talk.ts tells main.ts): `ale`, the tavern's keeper pours one;
  *  `quest`, Hollis's hunt is taken up (game/hollisQuest.ts); `reward`, the circlet taken from his hand; `trade`, Odo's
  *  trade opened; `curios`, his curios of the day listed; `buyCurio`, the curio asked about shown to buy
- *  (ui/screens/decor). */
-export type TalkAct = 'ale' | 'buyCurio' | 'curios' | 'quest' | 'reward' | 'trade';
+ *  (ui/screens/decor); `trials`, Hollis's quest under the ruins taken up (game/trialsQuest.ts). */
+export type TalkAct = 'ale' | 'buyCurio' | 'curios' | 'quest' | 'reward' | 'trade' | 'trials';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). */
 export interface TalkReply { text: Said; to: string | null; when?: (c: TalkContext) => boolean; act?: TalkAct; quest?: boolean }
@@ -72,6 +78,9 @@ const TOPICS: TalkReply[] = [
   // (every page found: handed in to him, and the circlet given, issue #929)
   { text: 'I found all ten pages. (Quest)', to: 'questHand', when: (c) => c.questFound, quest: true },
   { text: 'About the circlet. (Quest)', to: 'questDone', when: (c) => c.questDone, quest: true },
+  // (the way into the Trials, once wave 15 stands on a battleground: from Kenneth's design)
+  { text: 'The ruins behind the hall? (Quest)', to: 'trials', when: (c) => c.trialsAvailable && !c.trialsStarted, quest: true },
+  { text: 'About the ruins. (Quest)', to: 'trialsOn', when: (c) => c.trialsStarted, quest: true },
   BYE,
 ];
 
@@ -236,6 +245,28 @@ export const HOLLIS: Speaker = {
     questDone: {
       says: ['The charters are whole, and the circlet rests on its cushion in your homestead. No one wears it: it is kept, and its blessing goes with every hero who lives here, +2% movement speed, forever.',
         'Keep it dusted, and keep it from the masons.'],
+      replies: [MORE, BYE],
+    },
+
+    // --- the way under the ruins (the Trials' quest, from Kenneth's design) ---
+    trials: {
+      says: [`You have stood ${TRIALS_WAVE} waves deep. Then you are the one I have been waiting for, and did not dare ask.`,
+        'Behind the great hall, where it backs onto the hill, there are old ruins, and between them a crack in the rock. The masons call it nothing. The charters call it the way down to the Waking Stone.',
+        'Something sleeps under the village. The Wardens set guardians over it, and they say the guardians test whoever comes, and give the worthy something of their own.',
+        `Quest: ${TRIALS_QUEST.title}. Objective: go down through the crack in the ruins behind the hall of heroes, and find the chamber below.`],
+      replies: [{ text: 'I’ll go down and see.', to: 'trialsTake', act: 'trials', quest: true }, MORE, BYE],
+    },
+    trialsTake: {
+      says: [`Hold fast to the rock as you go: it gives way only to the willing. Taken up: ${TRIALS_QUEST.title}.`],
+      replies: [MORE, BYE],
+    },
+    trialsOn: {
+      says: [(c) => (c.trialsFound
+        ? 'You found it! The chamber, the stone, all of it, under our feet the whole time. Did it wake? Did anything wake?'
+        : 'The crack between the ruins, behind the great hall: through it, and down. Tell me everything you see.'),
+      (c) => (c.trialsFound
+        ? 'The charters say its guardians stir only when the stone is ready. Touch it, and listen; and come back to me when it answers.'
+        : 'And mind the dark. The Wardens did not build that place to be comfortable.')],
       replies: [MORE, BYE],
     },
 

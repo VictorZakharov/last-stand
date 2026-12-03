@@ -64,6 +64,7 @@ import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlaces } from './places';
 import { buildVillageParchments } from './parchments';
 import { PARCHMENTS } from '../data/quests/hollis';
+import { CRACK, RUINS } from '../data/trials';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
@@ -1349,6 +1350,10 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE);
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.6, 0.45);
   mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
+  // (the ruins' stones and the rock's foot, the ground before the crack trodden: world/places/ruins.ts)
+  mask.clearRect(RUINS.x - 10, RUINS.z - 2, RUINS.x + 7.5, RUINS.z + 1.4, 0.55, 0);
+  mask.clearCircle(CRACK.x, CRACK.z, 2.4, 0.55);
+  mask.clearCircle(CRACK.x + Math.sin(CRACK.facing) * 1.2, CRACK.z + Math.cos(CRACK.facing) * 1.2, 1.2, 0.2);
   // (the bare ground behind the board where one of Hollis's lost pages lies, issue #929: no blade through it)
   for (const spot of PARCHMENTS.filter((s) => s.bare)) mask.clearCircle(spot.at[0], spot.at[1], 0.4, 0);
   // (the rack's foot, and the ground before it trodden by who comes to it)
@@ -2730,7 +2735,7 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number): void {
     head: HOUSE_DOOR.head,
     frameOut: HOUSE_DOOR.frameOut,
     frame: true,
-  }, HOUSES[id].cottage + 11);
+  }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
   g.add(door.group);
   // (the steps out from the footing, 0.1 m past the wall's face; the upper one narrower, on the lower, and its top a
