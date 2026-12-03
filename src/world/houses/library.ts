@@ -243,8 +243,8 @@ function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, 
 }
 
 /** A rolling ladder leaning on a case (the case's frame), its foot `out` from the wall: two rails and rungs, a rail
- *  along the case's top it hangs from. Its footprint on the floor, from the case out to its foot and as wide as its rails
- *  with a hand either side, among the room's obstacles: the hero and Brother Hollis walk round it, and he takes no book
+ *  along the case's top it hangs from. Its footprint on the floor, from the case out to its foot, as wide as its rails,
+ *  is among the room's obstacles: the hero and Brother Hollis walk round it, and he takes no book
  *  from where it leans (from play: "should not go through the ladder when standing/walking": he stood reading in it).
  *  Returns where its foot stands (the room's frame). Its rails' and rungs' boxes are kept on the case's frame's parent
  *  (`userData.ladderParts`: each a box in its own frame, and that frame in the parent's), as the room's merge takes the
@@ -271,14 +271,22 @@ function ladder(frame: Node, M: Mats, x: number, high: number, out: number, obst
     parts.push({ matrix: frame.matrix.clone().multiply(l.matrix).multiply(m.matrix), box: m.geometry.boundingBox!.clone() });
   }
   frame.parent!.userData.ladderParts = parts;
-  for (let z = 0.5; z <= out + 0.01; z += (out - 0.5) / 3) {
+  // (its circles reach as far out as it stands at a hip's height, its foot under a passing body: reaching past the
+  // foot, they closed the way between it and Brother Hollis's table)
+  const reach = out - LADDER_IN - LADDER_R;
+  for (let z = 0.5; z <= reach + 0.01; z += (reach - 0.5) / 2) {
     const at = new Vec3(x, 0, z).applyMatrix4(frame.matrix);
     obstacles.push({ x: at.x, z: at.z, r: LADDER_R, h: high });
   }
   return new Vec3(x, 0, out).applyMatrix4(frame.matrix);
 }
-/** how wide each of the ladder's footprint's circles is (m: its rails are 0.44 apart) */
-const LADDER_R = 0.3;
+/** how wide each of the ladder's footprint's circles is (m: its rails are 0.44 apart, 0.49 over their sides), how far
+ *  its foot stands out from the case's wall (m), and how far in from its foot the footprint ends (m: the leaning
+ *  ladder stands 0.85 out at a hip's height, its foot at a shin's under a passing body's shoulders). With its foot at
+ *  1.15 and its footprint's last circle round the foot, 1.45 out, the way between it and Brother Hollis's chair was
+ *  0.73 m, where a hero needs 1.06 and a cell of the room's walk grid more (from Kenneth: "The hero can't walk between
+ *  Hollis's table and the ladder"); 1.31 now */
+const LADDER_R = 0.25, LADDER_OUT = 1.0, LADDER_IN = 0.15;
 /** a rail or rung of the ladder: its box in its own frame, and that frame in the room's */
 export interface LadderPart { matrix: Mat4; box: Box3 }
 /** how wide each circle along a case's front is (m; a harness tells the cases' from the room's other furniture by it:
@@ -667,7 +675,7 @@ export function build(group: Node): Room {
   bookcase(g, M, shelves.west, west, -1.4, 2.2, caseHigh, rng, b.obstacles);
   bookcase(g, M, shelves.west, west, 1.05, 2.2, caseHigh, rng, b.obstacles);
   bookcase(g, M, shelves.west, west, 3.2, 1.0, caseHigh, rng, b.obstacles);
-  const ladderFoot = ladder(west, M, -0.9, caseHigh, 1.15, b.obstacles);
+  const ladderFoot = ladder(west, M, -0.9, caseHigh, LADDER_OUT, b.obstacles);
   // (the study corner, #964: the scroll shelf a foe is studied from, dressed as the place for it: world/scrollShelf.ts)
   oldRackDraws(rng);
   buildScrollShelf(west, M, -3.1, mulberry(964), b.obstacles, (along, out) => [-hx + out, -along],

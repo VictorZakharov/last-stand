@@ -12,7 +12,7 @@ import { Color, Quat, Texture, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { on, emit } from '../events';
 import { input, wasPressed } from '../core/input';
-import { cameraYaw, turnBy, viewMode } from '../core/renderer';
+import { cameraYaw, holdEyesBy, turnBy, viewMode } from '../core/renderer';
 import { heroReading } from '../entities/heroReading';
 import { eyesOf } from '../entities/models/readPose';
 import { poseByAct } from '../entities/models/actPose';
@@ -71,6 +71,9 @@ export interface Study {
    *  switching off for it, five being on */
   learnt: boolean;
   askOff: EnemyId | null;
+  /** the camera's yaw as the take's swing behind him last left it (null: the swing is done, or the player turned the
+   *  camera himself, which ends it: the camera is his to orbit from then, as it is while he reads) */
+  swingLeft: number | null;
 }
 
 /** the study under way (none: he isn't studying) */
@@ -86,8 +89,11 @@ export const studyNews = { learnt: null as EnemyId | null, left: false, askOff: 
 /** a harness's planted faults (`lab insights --canary`): the leave prompt held up for good once raised, the scroll
  *  shelf's first-visit highlight kept on after it's been used, the hero snapped 10 cm to and fro as he takes a book
  *  up (4 cm, under the camera's smoothing, read at the measure's limit and went unseen in a run that took other
- *  books) */
-export const studyPlant = { promptStays: false, shelfStays: false, snap: false, armed: false, cameraAsks: false };
+ *  books), the first person's eyes left off the book (`blind`), the take's swing kept on over the player's own turn
+ *  (`swingStays`) */
+export const studyPlant = {
+  promptStays: false, shelfStays: false, snap: false, armed: false, cameraAsks: false, blind: false, swingStays: false,
+};
 
 export const studying = (): Study | null => now;
 /** whether the leave prompt is up */
@@ -104,7 +110,8 @@ export function beginStudy(foe: EnemyId): boolean {
   const p = G.player, { read, books } = studyLength(foe), used = new Set<string>();
   const src = pickSource(p, used);
   if (!src) return false;
-  now = { foe, src, used, read: [], done: 0, books, each: read / books, phase: 'walk', t: 0, readSeen: false, learnt: false, askOff: null };
+  now = { foe, src, used, read: [], done: 0, books, each: read / books, phase: 'walk', t: 0, readSeen: false, learnt: false, askOff: null,
+    swingLeft: null };
   studyNews.learnt = null; studyNews.left = false;
   prompt.until = -1;
   // (the canary's: his weapon put away only as he comes to the book, as it was)
@@ -198,6 +205,21 @@ function worldYaw(yaw: number): number {
   return Math.atan2(_dir.x, _dir.z);
 }
 
+/** how near behind him the swing leaves the camera before it's done (rad) */
+const SWING_DONE = 0.02;
+
+/** A step of the take's swing round behind him, ended as it gets there or as the player turns the camera himself. */
+function swingBehind(s: Study, p: Player, dt: number): void {
+  const turned = (a: number, b: number): number => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  if (!studyPlant.swingStays && Math.abs(turned(cameraYaw(), s.swingLeft!)) > 1e-4) { s.swingLeft = null; return; }
+  bookAt(s.src, _book);
+  const behind = Math.atan2(_book.at.x - p.pos.x, _book.at.z - p.pos.z) + Math.PI;
+  const off = turned(behind, cameraYaw());
+  if (Math.abs(off) < SWING_DONE && !studyPlant.swingStays) { s.swingLeft = null; return; }
+  turnBy(off * Math.min(1, CAMERA_SWING * dt));
+  s.swingLeft = cameraYaw();
+}
+
 /** The study's frame for the local hero (`dt` his pose's): his walk's end, his reader's beats, the prompt, the books. */
 function step(p: Player, dt: number, reader: Reader): void {
   const s = now!;
@@ -209,6 +231,7 @@ function step(p: Player, dt: number, reader: Reader): void {
     const off = Math.hypot(at.x - p.pos.x, at.z - p.pos.z), still = Math.hypot(p.vel.x, p.vel.z) < ARRIVE.still;
     if (off < ARRIVE.near || (off < ARRIVE.stuck && still)) {
       s.phase = 'take'; s.t = 0; s.readSeen = false; p.walkTo = null;
+      s.swingLeft = cameraYaw();
       // (his lit book back on its shelf, unlit: Hollis's beats take it from there)
       letBook(p, s.src);
       reader.rounds.readBook(heroSlots()[s.src.id], s.each, roomYaw(p.facing));
@@ -224,14 +247,10 @@ function step(p: Player, dt: number, reader: Reader): void {
     // (his beats, Hollis's, from where he stands: they turn him, and his facing is theirs)
     reader.rounds.update(dt, _hero.set(p.pos.x, 0, p.pos.z), false, 0);
     p.facing = worldYaw(reader.rounds.at.yaw);
-    // (over the shoulder or through the eyes, the camera swung round behind him as he takes it, to look over his
-    // shoulder at the book; his own look round after it is his)
-    if (s.phase === 'take' && viewMode() !== 'top') {
-      bookAt(s.src, _book);
-      const want = Math.atan2(_book.at.x - p.pos.x, _book.at.z - p.pos.z);
-      const behind = want + Math.PI, off = Math.atan2(Math.sin(behind - cameraYaw()), Math.cos(behind - cameraYaw()));
-      turnBy(off * Math.min(1, CAMERA_SWING * dt));
-    }
+    // (over the shoulder or through the eyes, the camera swings round behind him once as he takes it, to look over
+    // his shoulder at the book, and is the player's from then: held behind him every frame, it couldn't be orbited
+    // round him till he read, from Kenneth's play)
+    if (s.phase === 'take' && viewMode() !== 'top' && (s.swingLeft !== null || studyPlant.swingStays)) swingBehind(s, p, dt);
     // (the prompt: any input asks; F, or a click on it, leaves; none for a moment, and he reads on)
     if (studyPrompt() && wasPressed('f')) { leaveStudy(); return; }
     if (anyInput()) prompt.until = G.time + INSIGHTS.prompt;
@@ -403,8 +422,107 @@ function poseReader(p: Player, reader: Reader, dt: number, on: boolean): void {
   if (on) reader.rounds.held();
 }
 
+/** through the eyes at a book: the share of half the view a hand at work or the book in it is kept within, the most
+ *  the view turns off his head's look to keep them there (rad), how fast it eases back (1/s), and the fastest it turns
+ *  (rad/s: a quick turn of the head; turned at once, it jerked 50 degrees in a twentieth of a second as a hand set out) */
+const EYES_HANDS = { inView: 0.42, most: 1.2, follow: 20, speed: 3 };
+/** a hand's reach past which it's followed by the view: as it starts to move, before it's at work (0.3, where
+ *  `lab insights --eyes` holds it to the view), so the view has turned to it by then */
+const AT_WORK = 0.05;
+/** the first person view's height (deg: `CAMERA.first.fov`) */
+const EYES_FOV = 66;
+/** how far ahead of his eyes' joints the view stands (m), clear of his face */
+const EYES_AHEAD = 0.04;
+const _eyeAt = new Vec3(), _eyeQ = new Quat(), _toHand = new Vec3();
+const _viewF = new Vec3(), _viewR = new Vec3(), _viewU = new Vec3(), _up = new Vec3(0, 1, 0);
+/** how far the view turns off his head's look to keep his work in it, up (pitch) and round (yaw), in rad, followed
+ *  frame to frame */
+const eyesOff = { pitch: 0, yaw: 0, t: 0 };
+/** the view's way as it was last given (none: not given since he came to a book), turned on from at `speed` at most:
+ *  his head's own look snaps 38 degrees in a twentieth of a second as he turns to the case, which through his eyes
+ *  was a jerk */
+let eyesWas: Vec3 | null = null;
+
+/** The turns of the view that keep every one of `offs` (angles off its middle) within `half` of it, the least and the
+ *  most (where they can't all be, both the middle between) */
+function turnsKeeping(offs: number[], half: number): { low: number; high: number } {
+  if (!offs.length) return { low: -Infinity, high: Infinity };
+  const low = Math.max(...offs) - half, high = Math.min(...offs) + half;
+  return low <= high ? { low, high } : { low: (low + high) / 2, high: (low + high) / 2 };
+}
+
+/** One way of the view's turn off his head's look (`off`) moved on a frame, by `step` at most: at once by as little as keeps his work in
+ *  view where it's slipping out (`low`, `high`: the turns from where the view stands that keep it), else eased (`ease`,
+ *  a share) back toward his head's own look as near as keeps it; held to `most` either way. */
+function turnOn(off: number, turns: { low: number; high: number }, ease: number, most: number, step: number): number {
+  const keep = (v: number): number => Math.max(-most, Math.min(most, Math.max(off - step, Math.min(off + step, v))));
+  // (slipping out: turned at once to the nearer edge of what keeps it)
+  if (turns.low > 0) return keep(off + turns.low);
+  if (turns.high < 0) return keep(off + turns.high);
+  // (all in view: eased toward his head's look, no further than keeps it)
+  const home = Math.min(Math.max(0, off + turns.low), off + turns.high);
+  return keep(off + (home - off) * ease);
+}
+
+/** `look` turned from the way last given by `most` (rad) at most, and kept as the way last given. */
+function turnedAtMost(look: Vec3, most: number): void {
+  if (eyesWas) {
+    const turned = Math.acos(Math.max(-1, Math.min(1, look.dot(eyesWas))));
+    if (turned > most) look.copy(eyesWas.clone().lerp(look, most / turned)).normalize();
+  }
+  eyesWas = (eyesWas ?? new Vec3()).copy(look);
+}
+
+/** His eyes and their look while he's at a book (`holdEyesBy`): the view through the eyes is his head's, looking
+ *  where he looks (from Kenneth's play: his hands showed as he gripped the book, then went, the view his own and the
+ *  hands placed under it while the book stayed in the world), turned up, down or round past it to keep the hands at
+ *  work and the book in them in view. */
+function eyesAtBook(p: Player, at: Vec3, look: Vec3): boolean {
+  const reader = now && now.phase !== 'walk' ? readerOf(p) : null;
+  const j = p.model.joints;
+  if (!reader || !j || studyPlant.blind) { eyesOff.pitch = eyesOff.yaw = 0; eyesWas = null; return false; }
+  const eyes = eyesOf(j.head);
+  at.set(0, 0, 0);
+  if (eyes.length) { for (const e of eyes) at.add(e.getWorldPosition(_eyeAt)); at.divideScalar(eyes.length); }
+  else j.head.getWorldPosition(at);
+  look.set(0, 0, 1).applyQuaternion(j.head.getWorldQuaternion(_eyeQ)).normalize();
+  at.addScaledVector(look, EYES_AHEAD);
+  const level = Math.asin(Math.max(-1, Math.min(1, look.y))), heading = Math.atan2(look.x, look.z);
+  // (each hand at work, and the book while one is)
+  const targets: Vec3[] = [];
+  if (reader.act.reachL > AT_WORK) targets.push(j.handL.getWorldPosition(new Vec3()));
+  if (reader.act.reachR > AT_WORK) targets.push(j.handR.getWorldPosition(new Vec3()));
+  const k = p.slot % 4;
+  const book = study.open[k]?.visible ? study.open[k] : study.closed[k]?.visible ? study.closed[k] : null;
+  if (book && targets.length) targets.push(book.getWorldPosition(new Vec3()));
+  // (read as angles in the view as it stands, its own up and right: tipped steeply down, a hand off to one side
+  // lands lower on the screen than its angle off his head's look in the world's terms says, and fell off its foot)
+  const viewPitch = Math.max(-1.35, Math.min(1.2, level + eyesOff.pitch)), viewYaw = heading + eyesOff.yaw;
+  _viewF.set(Math.sin(viewYaw) * Math.cos(viewPitch), Math.sin(viewPitch), Math.cos(viewYaw) * Math.cos(viewPitch));
+  _viewR.crossVectors(_up, _viewF).normalize();
+  _viewU.crossVectors(_viewF, _viewR);
+  const ups: number[] = [], rounds: number[] = [];
+  for (const target of targets) {
+    _toHand.subVectors(target, at);
+    const ahead = _toHand.dot(_viewF);
+    ups.push(Math.atan2(_toHand.dot(_viewU), ahead));
+    rounds.push(Math.atan2(_toHand.dot(_viewR), ahead));
+  }
+  const half = ((EYES_FOV * Math.PI) / 180) / 2, wide = Math.atan(Math.tan(half) * (G.camera.aspect || 16 / 9));
+  // (with nothing to keep in view, eased back to where his head looks)
+  const dt = Math.max(0, Math.min(0.1, G.time - eyesOff.t)), ease = Math.min(1, EYES_HANDS.follow * dt);
+  eyesOff.t = G.time;
+  eyesOff.pitch = turnOn(eyesOff.pitch, turnsKeeping(ups, half * EYES_HANDS.inView), ease, EYES_HANDS.most, EYES_HANDS.speed * dt);
+  eyesOff.yaw = turnOn(eyesOff.yaw, turnsKeeping(rounds, wide * EYES_HANDS.inView), ease, EYES_HANDS.most, EYES_HANDS.speed * dt);
+  const pitch = Math.max(-1.35, Math.min(1.2, level + eyesOff.pitch)), yaw = heading + eyesOff.yaw;
+  look.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  turnedAtMost(look, EYES_HANDS.speed * dt);
+  return true;
+}
+
 // (while he reads: he stands where he is, and E and a click are the prompt's, not a village object's)
 heroReading.holds = (p) => p === G.player && reading();
+holdEyesBy((at, look) => eyesAtBook(G.player, at, look));
 heroReading.relaxed = (p) => ((p === G.player ? !!now : partners.has(p)) ? relaxedFor() : null);
 heroReading.pose = (p, dt) => {
   if (!p.model.joints || !p.model.hands || !study.group || G.arena.room !== 'library') return;

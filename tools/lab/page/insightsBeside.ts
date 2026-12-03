@@ -15,12 +15,12 @@ import { study } from '../../../src/world/studyBooks';
 import { handsOf, turnedTo, worldYaw } from './insightsFilm';
 
 /** A moment pictured on both: its name on the sheet, the beat it falls in and how far into it (s). */
-interface Moment { name: string; beat: string; at: number }
+export interface Moment { name: string; beat: string; at: number }
 
 /** The moments, in the take's order. Hollis turns no page and shuts no book by a move of his own: his read is the
  *  open book held, shut again as the read ends (`readStanding`), so the read and the first frame of the put-back
  *  stand in their places. The take's own steps are timed by his `BEAT` (reach 1.0 s, tip 0.5, grasp 0.8, pull 0.6). */
-const MOMENTS: readonly Moment[] = [
+export const MOMENTS: readonly Moment[] = [
   // (his turn to the case is the end of his walk to it, `walking to a case`, the hero's a beat of its own: both look
   // for the book once turned to it)
   { name: 'at the case', beat: 'looking for a book', at: 0.3 },
@@ -38,12 +38,12 @@ const VIEW = 'right';
 const DISTANCE = 2.4;
 /** frames stepped between two looks at the beat (0.05 s), the most a take is followed for, and the most Hollis is
  *  waited for to sit at his table, where his browse begins */
-const STEP = 3;
+export const STEP = 3;
 const MOST = 60 * 60;
 const HOLLIS_SEATED = 6000;
 
 /** A taker's beat now and the frames he's been in it, followed frame to frame. */
-class BeatClock {
+export class BeatClock {
   beat = '';
   frames = 0;
 
@@ -64,7 +64,7 @@ class BeatClock {
 }
 
 /** The moments still to picture whose time has come now (each once). */
-function dueNow(clock: BeatClock, taken: Map<string, Pictured>): Moment[] {
+export function dueNow(clock: BeatClock, taken: Map<string, Pictured>): Moment[] {
   return MOMENTS.filter((m) => !taken.has(m.name) && m.beat === clock.beat && clock.seconds >= m.at);
 }
 

@@ -43,6 +43,10 @@ let slots: ShelfSlot[] | null = null, spots: HeroSpot[] = [];
 export interface Reader { rounds: Rounds; act: ScholarAct; model: Model; pose: ActState }
 const readers = new Map<Player, Reader>();
 
+/** how much further out and up than Hollis a hero holds the open book to read (m): held as Hollis holds his, his
+ *  neck bowed 40 degrees and his chin on his chest, from Kenneth's play: "he looks down too far while reading" */
+export const HERO_READ = { out: 0.12, up: 0.05 };
+
 /** Hero `p`'s reader, made for his model as it is (a model changed, made again: his height and hand are its own). */
 export function readerOf(p: Player): Reader | null {
   const j = p.model.joints, hands = p.model.hands;
@@ -54,7 +58,7 @@ export function readerOf(p: Player): Reader | null {
   // (his height against Hollis's (his model's scale: the rig is Hollis's own), his hand's length, his right hand)
   j.root.updateMatrixWorld(true);
   const rounds = study.reader({ act, root: new Node(), update: () => undefined, calm: true }, p.slot % STUDY_HEROES,
-    { reader: { tall: j.root.scale.x, hand: handLength(hands.R), handR: () => j.handR } });
+    { reader: { tall: j.root.scale.x, hand: handLength(hands.R), handR: () => j.handR, read: HERO_READ } });
   const reader: Reader = { rounds, act, model: p.model, pose: newActState() };
   readers.set(p, reader);
   return reader;

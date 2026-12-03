@@ -43,7 +43,8 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   pulled onto the place: below), his weapon put away (`setGear` on his model alone, his gear unchanged), takes it up,
   reads it for its share of the reading while the tracker at the screen's top shows its fact, and puts it back; the
   next is lit somewhere else. The last read, the Insight is learnt as he begins to put that book back (`learnNow`), and "Insight learnt" slides
-  down under the tracker (`ui/screens/study/learnt.ts`: the foe's picture as the hover card has it, its name, its bonus
+  down against the screen's right edge (from Kenneth: "right up against the right edge"), under the tracker and the
+  top right corner's minimap and buttons (`ui/screens/study/learnt.ts`: the foe's picture as the hover card has it, its name, its bonus
   and that it wears off as he strikes, whether it's on or left off with five on, a chime; held `LEARNT_FOR`, 6.5 s of the game's clock, its time
   along its foot, a click or a tap puts it away; from Kenneth: "should be more clear when fully learned, maybe pop up
   saying completed"). `lab insights` reads it shown once for a study done and never for one left by F, and pictures
@@ -125,6 +126,14 @@ Hollis". `game/studyBooks.ts`:
   between the reading desk and the corner table, two east shelf spots lost their way and the hero stood stuck there:
   the tables are furniture now, none a book's place, and `lab insights` holds each
   by a wall (`insightsTables.ts`, its canary one back in the middle), pictured from above.
+- **A way between Hollis's table and the ladder** (from Kenneth: "The hero can't walk between Hollis's table and the
+  ladder... Check click-to-walk as well as the move keys"): the ladder's footprint reached 1.45 m out from its case,
+  its last circle round its foot, and left 0.73 m to Hollis's chair, where a hero needs 1.06 and a cell of the room's
+  walk grid more; south of it the reading table by the west cases met Hollis's table's circles. The ladder's foot
+  stands 1.0 m out now (`LADDER_OUT`, a lean of 10 degrees), its footprint 0.85 m out, where it stands at a hip's
+  height (`LADDER_IN`), and that table stands into the cases' corner (`TABLES` in `world/studyBooks.ts`): 1.31 m.
+  Hollis's table, chair and rounds are as they were. `lab insights --gap` walks it by a click and by a key held
+  (its canary puts back the old footprint), with a map of where a body stands round it.
 
 ## The study corner and the first visit
 
@@ -166,6 +175,12 @@ his chest reading standing (`measureBody`), and a hero's, by his code, 39: `lab 
 Kenneth's play of the preview and his clip: "That's not how Hollis reads his books", "Why are hands other way",
 "looking down too much", "frozen".
 
+- **A hero holds the open book further out and higher than Hollis** (`HERO_READ` in `game/studyBooks.ts`, the
+  reader's `read` offset in `world/scholarRounds.ts`; Hollis's own is none): by Hollis's hold his neck bowed 40
+  degrees, his chin on his chest from the side (from Kenneth: "He should hold the open book slightly further from his
+  body, so his neck bends less"). 12 cm further out and 5 cm higher, it bows 21 (`lab insights --pose`, its
+  `insights-pose-neck` picture from his side).
+
 - **A quaternion eased into itself is its start**: `q.slerpQuaternions(a, q, t)` copies `a` into `q` before reading
   it, so the first overlay gave back the model's pose untouched, the book floating before him with his arms hanging
   (`ease`).
@@ -192,7 +207,19 @@ with his arm stretched flat, the camera came in on his face, "Leave your studies
   (`insightsReach.ts`), the shut book's middle held within 20 cm of his nearer hand while it's off its shelf.
 - **His weapon is put away as the study begins** (`putWeaponAway`), not as he comes to the book.
 - **The camera swings behind him** as he takes the book in the close views (`CAMERA_SWING`): turned to the book, he
-  faced the camera, which came in on his face. The mouse is his again after.
+  faced the camera, which came in on his face. The swing runs once, as he comes to the book, and ends at its end or as
+  the player turns the camera (`Study.swingLeft`): pulled behind him every frame of the take, the camera couldn't be
+  orbited round him at the case, the reach and the grip (from Kenneth: "Make the whole animation orbit as freely as
+  the reading part already does"). `lab insights --eyes` turns it by the mouse at each and holds it there.
+- **Through the eyes he watches his hands** (`eyesAtBook` in `game/study.ts`, given to the renderer by
+  `holdEyesBy` in `core/renderer.ts`): from his arrival at the book the first person view is his head's eyes, eased
+  in over 0.4 s (`EYES_EASE`: over 0.2 it turned 17 degrees in a twentieth of a second), turned up, down or round
+  past his head's look as little as keeps each hand at work and the book in them within the middle 0.42 of the view
+  (`EYES_HANDS`), at most 3 rad/s; the arms of first person are left as his model has them (`eyesHeld`,
+  `viewArms`). The view was the camera's own, the arms put under it, and the book stayed in the world: his hands
+  showed as he gripped the book, then went (Kenneth's k2). They show at every look from his first reach to the
+  book put back; not while he scans the shelf, his hands at his sides. His head's own pose snaps 38 degrees in
+  0.05 s at the turn to the case, Hollis's beat: the view's turn is held to 3 rad/s over that.
 - **The camera's keys ask nothing** (`CAMERA_KEYS`: V, the right and middle buttons, Alt): a change of view raised the
   leave prompt.
 - **Films**: `lab insights --film --class <hero>` films a hero's first book and Hollis's browse, both from his look along
@@ -224,4 +251,9 @@ Insights tab's columns and a switch flipped off and on (`insightsMenu.ts`), its 
 gone, each fill as drawn its share, no digit on one, all one size, the figure under the mouse alone and under a
 finger's tap on the Study tab (`insightsBars.ts`); and the guide page. A walk that never reaches its book says where
 it started and the way he took (`trail`). `--canary` plants every fault, `--pose` a
-shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC.
+shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC. `--eyes` watches a shelf
+book's take through the eyes (his hands and the book on the screen at every look, the view's turn between looks held
+to 15 degrees) and over the shoulder turned by the mouse (`insightsEyes.ts`; its canary leaves the eyes off and
+the swing on), `--gap` walks the way by the ladder (`insightsGap.ts`), and `lab ui --states
+studyLearnt,studyLearntTouch` holds "Insight learnt" against the right edge over nothing at every screen
+(`uiLearnt.ts`, its canary back in the middle).

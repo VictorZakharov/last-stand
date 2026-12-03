@@ -1,6 +1,7 @@
 // "Insight learnt": the pop-up as a study's last book is read (from Kenneth's play: "should be more clear when fully
-// learned, maybe pop up saying completed"; game/study.ts `learnNow`). A card that slides down under the study's
-// tracker at the screen's top, as a friend's invite does (screens/invite): the foe's picture (the guide's own, as the
+// learned, maybe pop up saying completed"; game/study.ts `learnNow`). A card against the screen's right edge (from
+// Kenneth: "right up against the right edge") that slides down under the study's tracker and the top right corner's
+// minimap and buttons, as a friend's invite does (screens/invite): the foe's picture (the guide's own, as the
 // scroll shelf's hover card shows it), "Insight learnt", the foe, its bonus and how long it lasts, and whether it's on
 // (or left off, five being on), with a chime; held `LEARNT_FOR` with its time running down along its foot, then faded.
 // A click or a tap puts it away sooner. Timed by the game's clock (held while it's paused, and the same in the lab),
@@ -20,8 +21,9 @@ export const LEARNT_FOR = 6.5;
 const FADE_FOR = 0.6;
 /** its gap under what stands over it at the screen's top (css px) */
 const GAP = 10;
-/** what stands over it at the screen's top, its top put under the lowest shown: the study's tracker, the crest */
-const UNDER = ['#study-track', '.menu-crest'];
+/** what stands over it at the screen's top, its top put under the lowest shown: the study's tracker, the crest, and
+ *  what stands in the top right corner it's against (the minimap's column, the touch buttons by it) */
+const UNDER = ['#study-track', '.menu-crest', '#minimap-wrap', '#training', '#touch-village', '#btn-pause', '#btn-full'];
 /** its top with none of those shown (css px) */
 const NO_TRACKER_TOP = 14;
 

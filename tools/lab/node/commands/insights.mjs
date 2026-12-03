@@ -32,6 +32,16 @@ export default {
       help: 'instead, Brother Hollis\'s take of a shelf book and the hero\'s side by side, a row a moment (at the '
         + 'case, reach, grip, pull out, open, read, shut, put back), one camera at one distance off each one\'s hands',
     },
+    eyes: {
+      kind: 'switch',
+      help: 'instead, a shelf book\'s take watched through the eyes (his hands and the book in view throughout) and '
+        + 'over the shoulder with the camera turned by the mouse at the case, reach and grip (it stays turned)',
+    },
+    gap: {
+      kind: 'switch',
+      help: "instead, the way between Brother Hollis's table and the ladder walked by a click and by a move key held "
+        + '(he comes through it both ways)',
+    },
     canary: {
       kind: 'switch',
       help: 'plant every fault (the bonus on every foe, every kind\'s budget drained and none ending, a figure on '
@@ -44,6 +54,7 @@ export default {
     return side.command('insights', {
       canary: Boolean(options.canary), pose: Boolean(options.pose),
       film: Boolean(options.film), hollis: Boolean(options.hollis), beside: Boolean(options.beside),
+      eyes: Boolean(options.eyes), gap: Boolean(options.gap),
     });
   },
   // (its moments written: the shelf, the lit book, reading, the prompt, the menu, the guide)

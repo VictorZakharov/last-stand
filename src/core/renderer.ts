@@ -608,6 +608,20 @@ export const viewSettled = (): boolean => rig.blend >= 1;
 export const eyesInGlide = (): boolean => rig.blend < 1 && (rig.view === 'first' || rig.fromView === 'first');
 /** Camera yaw in radians: screen-up is world (-sin, -cos) on XZ. */
 export const cameraYaw = (): number => rig.yaw;
+
+/** the view through the eyes held to a body's own eyes (a hero at a book, game/study.ts: his hands and the book stay
+ *  where his pose has them, so the view goes to his eyes), eased in and out over `EYES_EASE` */
+const eyesHold = { on: false, at: new Vec3(), look: new Vec3(0, 0, -1), w: 0 };
+/** how fast the view through the eyes eases onto a body's own eyes and off them (1/s: over 0.4 s; over 0.2 it turned
+ *  17 degrees in a twentieth of a second as he came to a book) */
+const EYES_EASE = 2.5;
+/** what holds the view through the eyes, asked each frame: true with where the eyes are (`at`) and their look
+ *  (`look`, a unit way) written, false to let go */
+let eyesOwner: ((at: Vec3, look: Vec3) => boolean) | null = null;
+/** The view through the eyes held by `owner` (game/study.ts's hero at a book), asked each frame it's drawn. */
+export function holdEyesBy(owner: (at: Vec3, look: Vec3) => boolean): void { eyesOwner = owner; }
+/** how far the view through the eyes is a body's own eyes now (0 none, 1 wholly) */
+export const eyesHeld = (): number => (rig.view === 'first' ? eyesHold.w : 0);
 /** the top-down view's zoom as drawn (1 the game's own, under it nearer) */
 export const cameraZoom = (): number => rig.zoom;
 /** The camera turned at once to look the way `facing` goes (a hero's heading), in every view: back from a run, out of
@@ -933,11 +947,30 @@ export function holdTopOnGround(held: boolean): void {
   topOnGround = held;
 }
 
+const _eyesAt = new Vec3(), _eyesLook = new Vec3();
+/** The view through the eyes (`at`, and `_fwd` its way) eased onto a body's own eyes while they're held
+ *  (`holdEyesBy`), and off them; held wholly, the camera's own turn is set to theirs, so letting go turns nothing. */
+function heldEyes(at: Vec3, dt: number): void {
+  eyesHold.on = !!eyesOwner && eyesOwner(_eyesAt, _eyesLook);
+  if (eyesHold.on) { eyesHold.at.copy(_eyesAt); eyesHold.look.copy(_eyesLook); }
+  eyesHold.w = clamp(eyesHold.w + (eyesHold.on ? dt : -dt) * EYES_EASE, 0, 1);
+  if (eyesHold.w <= 0) return;
+  const e = ease(eyesHold.w);
+  at.lerp(eyesHold.at, e);
+  _fwd.lerp(eyesHold.look, e).normalize();
+  if (eyesHold.on && eyesHold.w >= 1) {
+    const look = eyesHold.look;
+    rig.yaw = rig.targetYaw = Math.atan2(-look.x, -look.z);
+    rig.look = clamp(-Math.asin(clamp(look.y, -1, 1)), CAMERA.first.minPitch, CAMERA.first.maxPitch);
+  }
+}
+
 /** `height`: the character's, for the close views' shoulder and eye level, over `floor`: the ground he stands on (his
  *  body's height, `obj.position.y`: the player's `pos.y` is always 0, and over it, through the eyes up the village's
  *  stair, the eyes stayed at the square's level, "in 1st person cannot walk up the stairs"). */
 export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0): void {
   const cam = G.camera;
+  if (rig.view !== 'first') eyesHold.w = 0;
   shift.x = damp(shift.x, shift.tx, 6, dt);
   shift.y = damp(shift.y, shift.ty, 6, dt);
   if (Math.abs(shift.x) + Math.abs(shift.y) > 0.5) {
@@ -996,6 +1029,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     } else {
       fov = CAMERA.first.fov; near = 0.08;
       cam.position.set(focus.x - sy * 0.12, floor + height * 0.9, focus.z - cy * 0.12);
+      heldEyes(cam.position, dt);
     }
     cam.lookAt(_look.copy(cam.position).add(_fwd));
   }

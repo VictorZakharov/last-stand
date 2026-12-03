@@ -261,12 +261,17 @@ export type RoundsActor = Pick<Scholar, 'act' | 'root' | 'update' | 'calm'>;
  *  length (m: `bookHold.ts`). His rounds have no day at a table, no body of their own among the room's obstacles and
  *  no talk; `readBook` runs a book's beats (the turn to its case, the look along it, the take, the turn to the room,
  *  the look over and the read, the turn back and the put-back) and `held` keeps the book in his hand once his pose
- *  is made. */
-export interface RoundsAs { reader?: { tall: number; hand: number; handR(): Node } }
+ *  is made. `read` moves the open book further out and up as he reads it than Hollis holds his (m, out from him and
+ *  up), so his neck bends less (from Kenneth's play: he looked down too far while reading). */
+export interface RoundsAs {
+  reader?: { tall: number; hand: number; handR(): Node; read?: { out: number; up: number } };
+}
 
 export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {}): Rounds {
   /** how tall he is against Hollis: his holds' heights are Hollis's times it (Hollis's own 1) */
   const tall = as.reader?.tall ?? 1;
+  /** how much further out and up than Hollis's the open book is held to read (m: none for Hollis himself) */
+  const readOff = as.reader?.read ?? { out: 0, up: 0 };
   const { g, desk, act } = { ...room, act: s.act };
   // (each visit its own: seeded the same every visit, he went to the same cases in the same order, from play: "add more
   // spots for him to stand/pick books, not just two". A harness's runs fix the page's randomness, so its are the same)
@@ -518,7 +523,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
    *  play: "Fix upside down book") */
   const readPose = (out: typeof pose) => {
     const f = fwd(), l = left();
-    out.at.set(me.p.x, (HOLD.high + 0.03) * tall, me.p.y).addScaledVector(f, HOLD.ahead - 0.04);
+    out.at.set(me.p.x, (HOLD.high + 0.03 + readOff.up) * tall, me.p.y).addScaledVector(f, HOLD.ahead - 0.04 + readOff.out);
     const y = f.clone().negate().multiplyScalar(Math.cos(READ_TILT)).add(new Vec3(0, Math.sin(READ_TILT), 0)).normalize();
     const x = l.clone().negate();
     const z = new Vec3().crossVectors(x, y);

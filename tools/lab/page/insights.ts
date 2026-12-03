@@ -26,6 +26,8 @@ import { lecternStands } from './insightsCorner';
 import { menuTabs } from './insightsMenu';
 import { filmHollis, filmStudy } from './insightsFilm';
 import { besideHollis } from './insightsBeside';
+import { orbitedAtTake, throughTheEyes } from './insightsEyes';
+import { throughTheGap } from './insightsGap';
 import { outlinePlant, outlineRead } from './insightsOutline';
 import { viewMode } from '../../../src/core/renderer';
 import { takesEverywhere } from './insightsReach';
@@ -53,7 +55,9 @@ import type { EnemyId } from '../../../src/data/enemies';
 
 /** `--canary`: every fault planted at once (`plant`). `--pose`: his take and read of a shelf's book alone, pictured
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
-export interface InsightsOptions { canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean }
+export interface InsightsOptions {
+  canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
+}
 
 /** the frames a stand or a click settles for, and the most frames a book's walk and Hollis's beats up to its reading
  *  may take (the last book's read and put-back still under way as it's asked, his walk, his look along the shelf, his
@@ -443,6 +447,40 @@ async function filmAlone(lab: Lab, hollis: boolean, beside = false): Promise<Rep
   return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
 }
 
+/** `--eyes`: a shelf book's take watched through the eyes, then over the shoulder with the camera turned by the
+ *  mouse (`insightsEyes.ts`), each its own study. `canary` plants the two faults those catch, and no other. */
+async function eyesAlone(lab: Lab, canary: boolean): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  await lab.setup({});
+  await toVillage(lab);
+  G.profile.insights = { met: [FOE], known: {} };
+  await intoLibrary(lab, problems);
+  const read = INSIGHT_DEFS[FOE]!.read;
+  INSIGHT_DEFS[FOE]!.read = FILM_READ * INSIGHT_DEFS[FOE]!.books;
+  const begin = (): boolean => !!beginWithShelfBook();
+  try {
+    moments.push(...(await throughTheEyes(lab, lines, problems, begin, canary)));
+    leaveStudy();
+    await lab.step(SETTLE);
+    moments.push(...(await orbitedAtTake(lab, lines, problems, begin, canary)));
+    leaveStudy();
+  } finally {
+    INSIGHT_DEFS[FOE]!.read = read;
+  }
+  return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
+}
+
+/** `--gap`: the way between Brother Hollis's table and the ladder walked by a click and by a key (`insightsGap.ts`).
+ *  `canary` plants the fault that catches, and no other. */
+async function gapAlone(lab: Lab, canary: boolean): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  await lab.setup({});
+  await toVillage(lab);
+  await intoLibrary(lab, problems);
+  const moments = await throughTheGap(lab, lines, problems, canary);
+  return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
+}
+
 /** His take and read of a shelf's book alone: the study begun at the scroll shelf, a shelf's book walked to, taken at
  *  a hand's height and read beside its shelf, pictured close and as the player sees it, the hold read. */
 async function poseAlone(lab: Lab): Promise<Report> {
@@ -475,6 +513,10 @@ async function poseAlone(lab: Lab): Promise<Report> {
   const reading = study.open[k].getWorldPosition(new Vec3());
   moments.push(lab.picture('insights-pose', ['left', 'right'],
     ['reading it beside its shelf'], { at: reading, distance: 1.2 }));
+  // (his head and the book together from his side, for his neck's bow: from Kenneth's play, he looked down too far)
+  const head = G.player.model.joints!.head.getWorldPosition(new Vec3());
+  moments.push(lab.picture('insights-pose-neck', ['right'],
+    ['his neck as he reads, from his side'], { at: head.clone().lerp(reading, 0.5), distance: 1.6 }));
   moments.push(await lab.screen('insights-pose-screen', ['reading, as the player sees it']));
   leaveStudy();
   return { text: lines.join('\n'), problems, moments };
@@ -534,8 +576,10 @@ function judgePops(shown: readonly EnemyId[], study: string, want: number, lines
 /** `lab insights`. */
 export async function insights(lab: Lab, options: InsightsOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
-  plant(options.canary);
+  plant(options.canary && !options.eyes && !options.gap);
   try {
+    if (options.eyes) return await eyesAlone(lab, options.canary);
+    if (options.gap) return await gapAlone(lab, options.canary);
     if (options.pose) return await poseAlone(lab);
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);
