@@ -35,7 +35,7 @@ const COUNTER_HALF = 2.1;
 const STOCKINGS = 30;
 const ROTATE_LEAST = 8;
 const FITS = 0.002;
-/** how far the canary scales a piece up, and the row it stretches (px) */
+/** how far the canary scales a piece up, and the height it gives one of the menu's cards (px) */
 const BIGGER = 2.5;
 const STRETCHED = 60;
 /** the owned pieces left out for the canary's small pool */
@@ -144,29 +144,39 @@ export function rotates(f: Findings, canary: boolean): void {
   if (twice) f.problems.push(`the shop stocked showed ${twice} pieces twice`);
 }
 
-/** The placement menu's two lists: each a fixed height whatever it holds, its rows one height and one under another, its
- *  last row reachable by scrolling it. `canary` stretches a row first (put back after). */
+/** A box's size as "w x h" (px, rounded). */
+const sizeOf = (r: DOMRect): string => `${Math.round(r.width)}x${Math.round(r.height)}`;
+
+/** The placement menu's cards: one size, in a grid's columns (each card's left one of the first row's), their area a
+ *  fixed height whatever it holds, the last card reachable by scrolling it; the room's markers one size. `canary`
+ *  squeezes a card first (put back after). */
 export function menuListsRead(f: Findings, canary: boolean): void {
   const menu = document.getElementById('curios')!;
-  for (const list of ['.cu-spots', '.cu-pieces']) {
-    const box = menu.querySelector<HTMLElement>(list)!;
-    const rows = [...box.querySelectorAll<HTMLElement>('.cu-item')];
-    if (canary && list === '.cu-spots') rows[1].style.height = `${STRETCHED}px`;
-    const heights = new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height)));
-    const lefts = new Set(rows.map((row) => Math.round(row.getBoundingClientRect().left)));
-    box.scrollTop = box.scrollHeight;
-    const last = rows[rows.length - 1].getBoundingClientRect();
-    const view = box.getBoundingClientRect();
-    const reached = last.bottom <= view.bottom + 1 && last.top >= view.top - 1;
-    box.scrollTop = 0;
-    if (canary && list === '.cu-spots') rows[1].style.height = '';
-    f.lines.push(`the menu's ${list.slice(1)}: ${rows.length} rows of ${[...heights].join('/')} px in ${lefts.size} column(s), `
-      + `${box.scrollHeight > box.clientHeight ? 'scrolls' : 'fits'} in ${Math.round(view.height)} px, last row `
-      + `${reached ? 'reached' : 'out of reach'}`);
-    if (heights.size > 1) f.problems.push(`the menu's ${list} rows aren't all one height (${[...heights].join(', ')} px)`);
-    if (lefts.size > 1) f.problems.push(`the menu's ${list} rows aren't in line`);
-    if (!reached) f.problems.push(`the menu's ${list} last row can't be scrolled to`);
-  }
+  const box = menu.querySelector<HTMLElement>('.cu-pieces')!;
+  const cards = [...box.querySelectorAll<HTMLElement>('.cu-item')];
+  if (canary) cards[1].style.height = `${STRETCHED}px`;
+  const boxes = cards.map((card) => card.getBoundingClientRect());
+  const sizes = new Set(boxes.map(sizeOf));
+  const top = Math.round(boxes[0].top);
+  const columns = new Set(boxes.filter((r) => Math.round(r.top) === top).map((r) => Math.round(r.left)));
+  const offColumn = boxes.filter((r) => !columns.has(Math.round(r.left))).length;
+  const rows = new Set(boxes.map((r) => Math.round(r.top)));
+  box.scrollTop = box.scrollHeight;
+  const last = cards[cards.length - 1].getBoundingClientRect();
+  const view = box.getBoundingClientRect();
+  const reached = last.bottom <= view.bottom + 1 && last.top >= view.top - 1;
+  box.scrollTop = 0;
+  if (canary) cards[1].style.height = '';
+  const markers = new Set([...menu.querySelectorAll<HTMLElement>('.cu-marker')]
+    .map((marker) => sizeOf(marker.getBoundingClientRect())));
+  f.lines.push(`the menu's cards: ${cards.length} of ${[...sizes].join('/')} px in ${columns.size} columns and `
+    + `${rows.size} rows, ${box.scrollHeight > box.clientHeight ? 'scrolls' : 'fits'} `
+    + `in ${Math.round(view.height)} px, `
+    + `the last ${reached ? 'reached' : 'out of reach'}; the room's markers ${[...markers].join('/')} px`);
+  if (sizes.size > 1) f.problems.push(`the menu's cards aren't all one size (${[...sizes].join(', ')} px)`);
+  if (offColumn) f.problems.push(`${offColumn} of the menu's cards aren't in its columns`);
+  if (!reached) f.problems.push('the menu\'s last card can\'t be scrolled to');
+  if (markers.size > 1) f.problems.push(`the room's markers aren't all one size (${[...markers].join(', ')} px)`);
 }
 
 /** Whether every planted fault of the pool's checks was caught. */
@@ -175,6 +185,6 @@ export function poolCanaries(f: Findings): Record<string, boolean> {
     'a piece too big for its spot': f.problems.some((p) => p.includes('past the smallest spot')),
     'a buying place inside an obstacle': f.problems.some((p) => p.includes('inside an obstacle')),
     'the pool too small to rotate': f.problems.some((p) => p.includes('showed only')),
-    'a menu row out of line': f.problems.some((p) => p.includes('rows aren\'t all one height')),
+    'a menu card out of line': f.problems.some((p) => p.includes('cards aren\'t all one size')),
   };
 }

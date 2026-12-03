@@ -21,7 +21,7 @@ import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
 import { lectersRead } from './decorLecterns';
 import { menuListsRead, poolRead } from './decorPool';
-import { menuTextRead, tappedIn } from './decorMenuText';
+import { menuTextRead, mouseBack, tappedIn, turnTo } from './decorMenuText';
 import { stoneToneRead } from './decorTone';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { autoAndNames } from './decorAuto';
@@ -277,20 +277,98 @@ const menu = (): HTMLElement => document.getElementById('curios')!;
 const menuShown = (): boolean => !menu().classList.contains('hidden');
 const said = (): string => menu().querySelector('.cu-said')?.textContent ?? '';
 
-/** The row named `name` in the menu's list `list` (`.cu-spots`, `.cu-pieces`). */
-function rowOf(list: string, name: string): HTMLElement {
-  const rows = [...menu().querySelectorAll<HTMLElement>(`${list} .cu-item`)];
-  const found = rows.find((row) => row.querySelector('.cu-name')?.textContent === name);
-  if (!found) throw new Error(`lab: decor: the menu has no row "${name}" in ${list}`);
+/** Curio `id`'s card in the menu (its button). */
+function cardOf(id: DecorId): HTMLElement {
+  const found = menu().querySelector<HTMLElement>(`.cu-line[data-curio="${id}"] .cu-item`);
+  if (!found) throw new Error(`lab: decor: the menu has no card for the ${id}`);
   return found;
 }
 
-/** A curio then a spot chosen in the menu, as a player clicks them. */
+/** Spot `spot`'s marker in the menu's room. */
+function markerOf(spot: SpotId): HTMLElement {
+  const found = menu().querySelector<HTMLElement>(`.cu-marker[data-spot="${spot}"]`);
+  if (!found) throw new Error(`lab: decor: the menu's room has no marker for ${spot}`);
+  return found;
+}
+
+/** A curio then a spot chosen in the menu, as a player clicks them (a phone's tabs turned as they need). */
 async function moveIn(lab: Lab, piece: DecorId, spot: SpotId): Promise<void> {
-  await lab.clickOn(rowOf('.cu-pieces', DECOR[piece].name));
+  await turnTo(lab, 'pieces', false);
+  await lab.clickOn(cardOf(piece));
   await lab.step(2);
-  await lab.clickOn(rowOf('.cu-spots', DISPLAY_SPOTS[spot].name));
+  await turnTo(lab, 'spots', false);
+  await lab.clickOn(markerOf(spot));
   await lab.step(SETTLE);
+}
+
+/** The middle of `element` (css px). */
+function middle(element: Element): { x: number; y: number } {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/** how many moves a drag takes from its card to its marker, past the menu's few px before a press is a drag */
+const DRAG_MOVES = 6;
+
+/** Curio `piece`'s card dragged by the mouse onto `spot`'s marker and let go. `blocked` lets the marker take no
+ *  pointer, as a drop that finds no marker under it. */
+async function dragOnto(lab: Lab, piece: DecorId, spot: SpotId, blocked: boolean): Promise<void> {
+  cardOf(piece).scrollIntoView({ block: 'nearest' });
+  markerOf(spot).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const from = middle(cardOf(piece));
+  const to = middle(markerOf(spot));
+  if (blocked) markerOf(spot).style.pointerEvents = 'none';
+  await lab.mouseDown(from);
+  for (let i = 1; i <= DRAG_MOVES; i++) {
+    const t = i / DRAG_MOVES;
+    await lab.mouseTo({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+    await lab.step(1);
+  }
+  const ghost = !!menu().querySelector('.cu-ghost');
+  const lit = markerOf(spot).classList.contains('over');
+  await lab.mouseUp(to);
+  await lab.step(SETTLE);
+  if (blocked) markerOf(spot).style.pointerEvents = '';
+  menu().dataset.labDrag = `${ghost ? 'ghost' : 'no ghost'}, ${lit ? 'lit' : 'unlit'}`;
+}
+
+/**
+ * A stored curio's card dragged onto a held spot's marker (from Kenneth's round 16: "also allow dragging a card onto a
+ * marker on desktop"): its picture follows the mouse, the marker under it lit, and let go there the curio stands on it,
+ * saved, what was there to storage; one dragged and let go over bare wall changes nothing. `canary` lets the marker
+ * take no pointer as the card is dropped on it.
+ */
+async function dragRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
+  const now = spotsNow(DECOR_IDS[0]);
+  const piece = now.stored[0];
+  const before = JSON.stringify([...arrangementOf(G.profile)]);
+  await dragOnto(lab, piece, now.held, canary);
+  const saved = arrangementOf(loadProfile(G.profile.classId));
+  const left = !!menu().querySelector('.cu-ghost') || menu().classList.contains('dragging');
+  f.lines.push(`the ${piece} dragged onto ${now.held} (${menu().dataset.labDrag}): `
+    + `${saved.get(now.held) === piece ? 'put there' : 'not put there'}, said "${said()}"`);
+  if (saved.get(now.held) !== piece) f.problems.push(`the ${piece} dragged onto ${now.held} wasn't put there`);
+  if (!menu().dataset.labDrag!.startsWith('ghost')) f.problems.push('a card dragged showed no picture under the mouse');
+  if (left) f.problems.push('the dragged card\'s picture stayed after it was let go');
+  // (dragged to the room's corner, over no marker, and let go: nothing changes)
+  const after = JSON.stringify([...arrangementOf(G.profile)]);
+  const other = spotsNow(DECOR_IDS[0]).stored[0];
+  const corner = menu().querySelector<HTMLElement>('.cu-wall')!.getBoundingClientRect();
+  const from = middle(cardOf(other));
+  await lab.mouseDown(from);
+  for (let i = 1; i <= DRAG_MOVES; i++) {
+    await lab.mouseTo({ x: from.x + (corner.left + 3 - from.x) * i / DRAG_MOVES,
+      y: from.y + (corner.top + 3 - from.y) * i / DRAG_MOVES });
+    await lab.step(1);
+  }
+  await lab.mouseUp({ x: corner.left + 3, y: corner.top + 3 });
+  await lab.step(SETTLE);
+  const kept = JSON.stringify([...arrangementOf(G.profile)]) === after;
+  f.lines.push(`the ${other} dragged to bare wall and let go: ${kept ? 'nothing moved' : 'the arrangement changed'}`);
+  if (!kept) f.problems.push('a card let go over no marker changed the arrangement');
+  if (before === after && !canary) f.problems.push('the drag changed nothing to check');
+  const dragged = `the ${DECOR[piece].name} dragged onto ${DISPLAY_SPOTS[now.held].name}`;
+  f.moments.push(await lab.screen('decor-menu-dragged', [dragged], '#curios .cu-box'));
 }
 
 /** Whether the menu's box lies within the window. */
@@ -316,7 +394,8 @@ async function chooseFirstRead(lab: Lab, f: Findings, canary: boolean, size: DOM
     return;
   }
   const before = JSON.stringify([...arrangementOf(G.profile)]);
-  await lab.clickOn(rowOf('.cu-spots', DISPLAY_SPOTS[empty].name));
+  await turnTo(lab, 'spots', false);
+  await lab.clickOn(markerOf(empty));
   const glow = menu().querySelector<HTMLElement>('.cu-nudge')!;
   if (canary) {
     menu().querySelector('.cu-said')!.textContent = '';
@@ -325,7 +404,7 @@ async function chooseFirstRead(lab: Lab, f: Findings, canary: boolean, size: DOM
   const lit = glow.getAnimations().some((a) => a.playState === 'running');
   const stepNow = menu().querySelector('.cu-col-pieces')!.classList.contains('now');
   const moved = JSON.stringify([...arrangementOf(G.profile)]) !== before;
-  f.lines.push(`the menu: ${empty} clicked with no curio chosen: said "${said()}", the curios' column `
+  f.lines.push(`the menu: ${empty}'s marker clicked with no curio chosen: said "${said()}", the curios' cards `
     + `${lit ? 'lit' : 'not lit'}, step 1 ${stepNow ? 'lit' : 'not lit'}, ${moved ? 'the arrangement changed' : 'nothing moved'}`);
   if (!/choose a curio first/i.test(said())) f.problems.push(`a spot clicked first didn't ask for a curio: "${said()}"`);
   if (!lit) f.problems.push('a spot clicked first left the curios\' column unlit');
@@ -341,30 +420,32 @@ async function chooseFirstRead(lab: Lab, f: Findings, canary: boolean, size: DOM
   await chooseFirstTapped(lab, f, empty);
 }
 
-/** The same asked by a finger's tap on the empty spot (touch mode, its rows a finger's height), then the mouse back.
- *  The page is put in touch mode first, as a phone's player's is: the first tap of all switches it, the rows grow a
- *  finger's height under the finger, and on a phone the tap's lift landed on another row and nothing was said. */
+/** The same asked by a finger's tap on the empty spot's marker (touch mode, its markers a finger's size), then the
+ *  mouse back. The page is put in touch mode first, as a phone's player's is: the first tap of all switches it, and the
+ *  room is drawn again for a finger after its click, so the marker tapped is read where it stands then. */
 async function chooseFirstTapped(lab: Lab, f: Findings, empty: SpotId): Promise<void> {
   await tappedIn(lab);
   menu().querySelector('.cu-said')!.textContent = '';
-  const row = rowOf('.cu-spots', DISPLAY_SPOTS[empty].name);
-  row.scrollIntoView({ block: 'nearest' });
-  const at = row.getBoundingClientRect();
+  await turnTo(lab, 'spots', true);
+  const marker = markerOf(empty);
+  marker.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const at = marker.getBoundingClientRect();
   await lab.tap({ x: at.left + at.width / 2, y: at.top + at.height / 2 });
   await lab.step(2);
   const touch = document.body.classList.contains('touch');
   const lit = menu().querySelector<HTMLElement>('.cu-nudge')!.getAnimations().some((a) => a.playState === 'running');
-  const rows = rowOf('.cu-spots', DISPLAY_SPOTS[empty].name).getBoundingClientRect().height;
-  f.lines.push(`the menu by touch: ${empty} tapped with no curio chosen: said "${said()}", the column `
-    + `${lit ? 'lit' : 'not lit'}, rows ${Math.round(rows)} px ${touch ? '(touch mode)' : '(not in touch mode)'}`);
+  const size = markerOf(empty).getBoundingClientRect().width;
+  const tip = menu().querySelector('.cu-peek:not(.hidden) .cu-peek-head')?.textContent ?? '';
+  f.lines.push(`the menu by touch: ${empty}'s marker tapped with no curio chosen: said "${said()}", the cards `
+    + `${lit ? 'lit' : 'not lit'}, markers ${Math.round(size)} px ${touch ? '(touch mode)' : '(not in touch mode)'}`
+    + `, its card says "${tip}"`);
   if (!/choose a curio first/i.test(said())) f.problems.push(`a spot tapped first didn't ask for a curio: "${said()}"`);
   if (!lit) f.problems.push('a spot tapped first left the curios\' column unlit');
+  if (tip !== DISPLAY_SPOTS[empty].name) f.problems.push(`a marker tapped showed "${tip}", not its spot's name`);
   await realWait(NUDGE_SEEN_MS);
   f.moments.push(await lab.screen('decor-menu-choose-first-touch', ['tapped first, on touch: asked for a curio'],
     '#curios .cu-box'));
-  await lab.mouseTo({ x: 2, y: 2 });
-  await lab.mouseTo({ x: 4, y: 4 });
-  await lab.step(2);
+  await mouseBack(lab);
 }
 
 /** The first spot holding a curio other than `not`, and an empty spot, in the arrangement now. */
@@ -422,6 +503,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (saved.get(first.held) !== piece) f.problems.push(`the menu's move of the ${piece} wasn't saved`);
   if (shownPiece.spot !== first.held || !shownPiece.piece.visible) f.problems.push(`the ${piece} moved isn't shown there`);
   if ([...saved.values()].includes(before)) f.problems.push(`the ${before} moved off its spot wasn't put away`);
+  await dragRead(lab, f, canary);
   // (the most shown: a stored curio onto an empty spot is refused)
   const capped = spotsNow(piece);
   const count = arrangementOf(G.profile).size;
@@ -435,7 +517,7 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   } else f.problems.push(`the menu's cap wasn't reached to check (${count} shown)`);
   // (Put away: another shown curio than the one put out, to storage)
   const [awaySpot, away] = [...arrangementOf(G.profile)].find(([, id]) => id !== piece)!;
-  await lab.clickOn(rowOf('.cu-pieces', DECOR[away].name));
+  await lab.clickOn(cardOf(away));
   await lab.clickOn(menu().querySelector<HTMLElement>('.cu-store')!);
   await lab.step(SETTLE);
   const stored = !arrangementOf(G.profile).has(awaySpot);
@@ -513,6 +595,7 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
     'a piece lifted off its spot': f.problems.some((p) => p.includes('off its spot')),
     'a ninth curio put out': f.problems.some((p) => p.includes(`more than ${DISPLAY_MOST}`)),
     'the menu\'s move not saved': f.problems.some((p) => p.includes('wasn\'t saved')),
+    'a drop that found no marker': f.problems.some((p) => p.includes('dragged onto') && p.includes('put there')),
     'a spot clicked first unexplained': f.problems.some((p) => p.includes('didn\'t ask for a curio'))
       && f.problems.some((p) => p.includes('column unlit')),
   };

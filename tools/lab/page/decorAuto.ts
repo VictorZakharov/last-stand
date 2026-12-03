@@ -1,11 +1,12 @@
 // `lab decor`'s Auto-place, the curios' pictures and their names (the curios menu `src/ui/screens/curios/`, its layout
 // `autoPlaced` in `src/loot/decor.ts`, the names `src/ui/trophyCard.ts`). With every curio owned, at the curios
-// lectern: a curio pointed at in the menu's list shows its picture beside it, drawn and inside the window; the
-// heading's All tick takes every tick off (Auto-place then held off) and puts them back; one curio unticked, Auto-place
-// lays out the rest: as many as its spots, the unticked one left out, each on one of its spots, no two side by side on
-// one piece of furniture, saved, shown in the room, the menu's size held; then out of the menu, a curio on the mantel
-// pointed at from above shows its name alone. Each is pictured. `--canary` points at a spot's row for the picture,
-// puts a curio by another after Auto-place and points at bare wall for the name, which it must catch.
+// lectern: a curio's card pointed at in the menu shows its picture beside it, drawn and inside the window, and a
+// marker in its room its spot's name and the curio on it; the heading's All tick takes every tick off (Auto-place
+// then held off) and puts them back; one curio unticked, Auto-place lays out the rest: as many as its spots, the
+// unticked one left out, each on one of its spots, no two side by side on one piece of furniture, saved, shown in the
+// room, the menu's size held; then out of the menu, a curio on the mantel pointed at from above shows its name alone.
+// Each is pictured. `--canary` points at an empty marker for the picture and for the filled marker's card, puts a
+// curio by another after Auto-place and points at bare wall for the name, which it must catch.
 import { Box3, Vec3, boundsOf } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
@@ -81,14 +82,15 @@ async function openMenu(lab: Lab): Promise<boolean> {
   return menuShown();
 }
 
-/** A curio pointed at in the list: its picture beside it, drawn, in the window. The canary points at a spot's row. */
+/** A curio's card pointed at: its picture beside it, drawn, in the window. The canary points at an empty marker. */
 async function pictureRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   lineOf(PICTURED).scrollIntoView({ block: 'center' });
   // (its scroll's event let come first: the browser sends it at its next frame, and the list's scroll puts the
   // picture away, so pointed at before it the picture went as the screen was pictured)
   await window.__labClock.realFrame();
   await lab.step(2);
-  const row = canary ? menu().querySelector<HTMLElement>('.cu-spots .cu-item')! : lineOf(PICTURED).querySelector('.cu-item')!;
+  const row = canary ? menu().querySelector<HTMLElement>('.cu-marker:not(.filled)')!
+    : lineOf(PICTURED).querySelector<HTMLElement>('.cu-item')!;
   const r = row.getBoundingClientRect();
   await lab.mouseTo({ x: r.left + r.width * 0.4, y: r.top + r.height / 2 });
   let frames = 0;
@@ -110,6 +112,33 @@ async function pictureRead(lab: Lab, f: Findings, canary: boolean): Promise<void
   if (!peekCard().classList.contains('hidden')) {
     f.problems.push('the curio\'s picture stayed up with the pointer gone');
   }
+  await spotCardRead(lab, f, canary);
+}
+
+/** A marker with a curio on it pointed at: its card names the spot and the curio there, its picture shown, inside the
+ *  window (from Kenneth's round 16: "hover/tap on a marker shows its name ... and what's on it"). The canary points at
+ *  an empty marker and reads it as the filled one's. */
+async function spotCardRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
+  const [spot, id] = [...arrangementOf(G.profile)][0];
+  const pointed = canary ? menu().querySelector<HTMLElement>('.cu-marker:not(.filled)')!
+    : menu().querySelector<HTMLElement>(`.cu-marker[data-spot="${spot}"]`)!;
+  pointed.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  await window.__labClock.realFrame();
+  const r = pointed.getBoundingClientRect();
+  await lab.mouseTo({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const pictured = (): boolean => !!menu().querySelector(`.cu-peek img[data-curio="${id}"]`)?.getAttribute('src');
+  for (let frames = 0; !canary && frames < PICTURE_FRAMES && !pictured(); frames++) await lab.step(1);
+  const head = peekCard().querySelector('.cu-peek-head')?.textContent ?? '';
+  const named = peekCard().querySelector('.cu-peek-name')?.textContent ?? '';
+  const shown = !peekCard().classList.contains('hidden');
+  f.lines.push(`the ${spot} marker pointed at: ${shown ? `its card says "${head}", "${named}"` : 'no card'}`);
+  if (!shown || head !== DISPLAY_SPOTS[spot].name || named !== DECOR[id].name) {
+    f.problems.push(`a marker pointed at didn't name its spot and the ${id} on it ("${head}", "${named}")`);
+  }
+  if (shown && !inWindow(peekCard().getBoundingClientRect())) f.problems.push('a marker\'s card leaves the window');
+  f.moments.push(await lab.screen('decor-menu-spot-card', [`the ${DISPLAY_SPOTS[spot].name} pointed at: its card`]));
+  await lab.mouseTo({ x: 2, y: 2 });
+  await lab.step(2);
 }
 
 /** Whether rects `a` and `b` share any area (px). */
@@ -260,7 +289,8 @@ export async function autoAndNames(lab: Lab, f: Findings, canary: boolean): Prom
 /** Whether each planted fault was caught. */
 export function autoCanaries(f: Findings): Record<string, boolean> {
   return {
-    'a spot\'s row pointed at for a picture': f.problems.some((p) => p.includes('no picture by the')),
+    'an empty marker pointed at for a picture': f.problems.some((p) => p.includes('no picture by the')),
+    'an empty marker read as a filled one': f.problems.some((p) => p.includes('didn\'t name its spot')),
     'a curio put by another': f.problems.some((p) => p.includes('side by side')),
     'Auto-place stood over the lists': f.problems.some((p) => p.includes('Auto-place covers')),
     'the wall pointed at for a name': f.problems.some((p) => p.includes('showed no name')),
