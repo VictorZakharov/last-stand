@@ -1,17 +1,23 @@
-// The Brass Compass (data/decor.ts): a mariner's compass in a brass case, its glass over a card painted with the thirty-two
-// points and a red fleur-de-lis north, its needle on a pivot, the lid swung up on its hinge with a gilt ring set round it
-// for the thumb, all lying in an open walnut presentation box lined in green velvet, its own lid up behind it.
+// The Brass Compass (data/decor.ts): a ship's binnacle in little, a mariner's compass on its post: a turned walnut
+// post on a moulded foot, a brass bowl on its capital, the card painted with the thirty-two points and a red
+// fleur-de-lis north under a glass dome, its needle on a pivot; two brass ribs over the dome to a knob, and the two
+// soft-iron balls on their brackets either side that a binnacle carries to steady its needle.
+// (it lay in an open walnut box with its lid up, one of the open boxes that read alike from the room, "both like a
+// laptop", from Victor's review of #1076: a post with a dome and two balls is its own shape)
 import { LitMaterial, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
-import { fineMats, part, ring, slab, turned } from '../decorKit';
+import { fineMats, line, part, ring, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the box: its width, depth and the walls' height and thickness; the case's radius and height */
-const BOX = { w: 0.26, d: 0.22, high: 0.045, wall: 0.012 };
-const CASE = { r: 0.075, high: 0.03 };
-/** the card's canvas (px; 256 KB on the GPU) and how far under the case's rim it lies (m) */
+/** the post's capital's height; the bowl's radius and height; the dome's height over the bowl (m) */
+const POST = 0.162;
+const CASE = { r: 0.054, high: 0.026 };
+const DOME = 0.046;
+/** the card's canvas (px; 256 KB on the GPU) and how far under the bowl's rim it lies (m) */
 const CARD = { px: 256, under: 0.006 };
+/** the balls: their radius and how far out from the middle (m) */
+const BALL = { r: 0.019, out: 0.086 };
 
 /** The card painted: an aged paper disc, a ring of degrees numbered by tens, the thirty-two points as a star of
  *  shaded rays (the cardinal ones longest), a red fleur-de-lis at north, the winds' initials, a little rose at its middle. */
@@ -98,36 +104,17 @@ const cardMaterial = (): LitMaterial =>
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  // (the box: a floor and four walls in walnut, a brass edge, the velvet lining, a hinge and the lid raised behind)
-  slab(g, BOX.w, 0.012, BOX.d, [0, 0, 0], F.walnut);
-  for (const s of [-1, 1]) {
-    slab(g, BOX.wall, BOX.high, BOX.d, [s * (BOX.w / 2 - BOX.wall / 2), 0.012, 0], F.walnut);
-    slab(g, BOX.w - BOX.wall * 2, BOX.high, BOX.wall, [0, 0.012, s * (BOX.d / 2 - BOX.wall / 2)], F.walnut);
-  }
-  slab(g, BOX.w - BOX.wall * 2, 0.008, BOX.d - BOX.wall * 2, [0, 0.012, 0], F.velvetGreen);
-  slab(g, BOX.w + 0.002, 0.003, 0.004, [0, 0.012 + BOX.high, BOX.d / 2], F.brass);
-  const lid = new Node();
-  lid.position.set(0, 0.012 + BOX.high, -BOX.d / 2);
-  lid.rotation.x = -1.62;
-  g.add(lid);
-  slab(lid, BOX.w, 0.012, BOX.d, [0, 0, BOX.d / 2 - BOX.d / 2], F.walnut).position.z = BOX.d / 2;
-  part(lid, shapes.box(BOX.w - 0.024, 0.004, BOX.d - 0.024), F.velvetGreen, [0, -0.0015, BOX.d / 2]);
-  part(lid, shapes.box(0.05, 0.002, 0.012), F.brass, [0, -0.0035, BOX.d - 0.03]);
-  for (const s of [-1, 1]) part(g, shapes.cylinder(0.005, 0.005, 0.03, 8).rotateZ(Math.PI / 2), F.brass, [s * 0.07, 0.057, -BOX.d / 2]);
-  // (the case in the box, a velvet cradle round it)
-  const at = 0.02;
-  part(g, turned([[0, at], [CASE.r + 0.012, at], [CASE.r + 0.012, at + 0.004], [0, at + 0.004]], 32), F.velvetGreen);
-  // (the case: a brass cup, its outside moulded, a rolled rim, its inside wall down to the floor the card lies on)
-  const floor = at + CASE.high - CARD.under;
-  part(g, turned([[0, at + 0.004], [CASE.r + 0.003, at + 0.004], [CASE.r + 0.006, at + 0.01], [CASE.r, at + CASE.high - 0.004],
-    [CASE.r - 0.002, at + CASE.high], [CASE.r - 0.005, at + CASE.high], [CASE.r - 0.006, floor], [0, floor]], 48), F.brass);
-  ring(g, CASE.r + 0.004, 0.003, F.gold, [0, at + 0.012]);
+  // (the post: a moulded foot, a turned shaft with a collar, a capital flaring under the bowl)
+  part(g, turned([[0, 0], [0.062, 0], [0.064, 0.006], [0.058, 0.012], [0.04, 0.018], [0.026, 0.03], [0.022, 0.06],
+    [0.027, 0.066], [0.022, 0.072], [0.02, 0.13], [0.03, 0.146], [0.046, 0.156], [0.048, POST], [0, POST]], 32), F.walnut);
+  // (the bowl: a brass cup, moulded outside, a rolled rim, its inside down to the floor the card lies on)
+  const at = POST;
   const top = at + CASE.high;
-  // (the card: its paper painted with the points and degrees, a hair over the case's floor)
-  part(g, shapes.circle(CASE.r - 0.007, 48).rotateX(-Math.PI / 2), cardMaterial(), [0, floor + 0.0008, 0]);
-  // (the glass dome over it in a gilt bezel, the needle on its pivot, a little cap on it)
-  part(g, shapes.sphere(CASE.r - 0.005, 32, 8, 0, Math.PI * 2, 0, 0.5).scale(1, 0.22, 1), F.glass, [0, top - 0.0133, 0]);
-  ring(g, CASE.r - 0.004, 0.0034, F.gold, [0, top], [0, 0], 48);
+  const floor = top - CARD.under;
+  part(g, turned([[0, at], [CASE.r - 0.006, at], [CASE.r, at + 0.006], [CASE.r + 0.002, top - 0.004], [CASE.r, top],
+    [CASE.r - 0.004, top], [CASE.r - 0.005, floor], [0, floor]], 48), F.brass);
+  ring(g, CASE.r + 0.002, 0.0026, F.gold, [0, at + 0.012]);
+  part(g, shapes.circle(CASE.r - 0.006, 48).rotateX(-Math.PI / 2), cardMaterial(), [0, floor + 0.0008, 0]);
   // (the needle: a slim lozenge of blued steel, its north half red, balanced on a pin over the card's middle)
   const needle = new Node();
   needle.position.set(0, floor + 0.004, 0);
@@ -135,17 +122,24 @@ export function model(g: Node, M: Mats): void {
   g.add(needle);
   part(needle, shapes.cylinder(0.0012, 0.0012, 0.004, 6), F.brass, [0, -0.002, 0]);
   for (const end of [-1, 1]) {
-    const half = shapes.cone(0.0042, 0.05, 4).scale(1, 1, 0.3).rotateX(end * Math.PI / 2);
-    part(needle, half, end > 0 ? F.ruby : F.steel, [0, 0.0008, end * 0.025]);
+    const half = shapes.cone(0.0036, 0.04, 4).scale(1, 1, 0.3).rotateX(end * Math.PI / 2);
+    part(needle, half, end > 0 ? F.ruby : F.steel, [0, 0.0008, end * 0.02]);
   }
-  part(needle, shapes.sphere(0.0035, 10, 8), F.gold, [0, 0.0015, 0]);
-  // (the thumb ring on its hinge at the case's front and the case's own hinged lid, raised)
-  ring(g, 0.012, 0.0022, F.gold, [0, at + 0.022, CASE.r - 0.0005], [Math.PI / 2, 0]);
-  const caseLid = new Node();
-  caseLid.position.set(0, top, -CASE.r + 0.006);
-  caseLid.rotation.x = -1.65;
-  g.add(caseLid);
-  part(caseLid, shapes.cylinder(CASE.r, CASE.r, 0.006, 36), F.brass, [0, 0.002, CASE.r]);
-  ring(caseLid, CASE.r - 0.008, 0.0022, F.gold, [0, -0.0015, CASE.r]);
-  part(caseLid, shapes.cylinder(CASE.r - 0.016, CASE.r - 0.016, 0.002, 28), F.sapphire, [0, -0.0025, CASE.r]);
+  part(needle, shapes.sphere(0.0032, 10, 8), F.gold, [0, 0.0015, 0]);
+  // (the dome of glass over it in a gilt bezel, two brass ribs crossing over it to a knob)
+  part(g, shapes.sphere(CASE.r - 0.003, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME / (CASE.r - 0.003), 1),
+    F.glass, [0, top, 0]);
+  ring(g, CASE.r - 0.002, 0.0032, F.gold, [0, top], [0, 0], 48);
+  for (const turn of [0, Math.PI / 2]) {
+    part(g, shapes.torus(1, 0.0022 / (CASE.r - 0.001), 5, 24, Math.PI).scale(CASE.r - 0.001, DOME + 0.001, CASE.r - 0.001),
+      F.brass, [0, top, 0], [0, turn, 0]);
+  }
+  part(g, turned([[0, 0], [0.008, 0], [0.006, 0.006], [0.0035, 0.008], [0.005, 0.012], [0, 0.015]], 16), F.brass,
+    [0, top + DOME - 0.001, 0]);
+  // (the two balls on their brackets either side of the bowl, each on a little arm from the capital)
+  for (const side of [-1, 1]) {
+    line(g, [side * 0.04, at - 0.004, 0], [side * (BALL.out - 0.004), at + 0.006, 0], 0.0035, F.brass, 8);
+    part(g, turned([[0, 0], [0.008, 0], [0.008, 0.004], [0, 0.004]], 12), F.brass, [side * BALL.out, at + 0.004, 0]);
+    part(g, shapes.sphere(BALL.r, 20, 14), F.brass, [side * BALL.out, at + 0.008 + BALL.r, 0]);
+  }
 }

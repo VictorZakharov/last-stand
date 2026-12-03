@@ -17,7 +17,7 @@ export default {
     + "every buying place reached on foot from each room's door, the way pictured from above; "
     + 'the furniture walking up and from above, the menu, each piece shown close up; '
     + "every piece's faces, none wound inside out and no two parts in different materials lying on each other; "
-    + '`--pieces` each alone, `--faces` the faces alone); '
+    + '`--pieces` each alone, `--lineup` every card over its look from the room, `--faces` the faces alone); '
     + "`--canary` takes back the menu's ask for a curio first, writes a spot's name too long for its row, tints the marble tan, puts the piece bought back on its spot, stocks it "
     + 'early, lifts a piece off its spot, puts one too many out, leaves the menu\'s move unsaved, a price tag off, '
     + 'books under a piece, a buying place walled off, a plate laid on a box and a box wound inside out.',
@@ -33,6 +33,11 @@ export default {
       help: 'only the pieces: each model alone on the mantel, close up from before it, three-quarters, its side and over it, '
         + "and from a player's distance (no checks)",
     },
+    lineup: {
+      kind: 'switch',
+      help: "only every piece side by side: its card's picture over its look from the room a few paces off, and its "
+        + 'triangles and draws (no checks)',
+    },
     faces: {
       kind: 'switch',
       help: 'only the faces: every piece read for parts inside out and parts lying on each other (no checks else)',
@@ -41,7 +46,7 @@ export default {
   },
   each(side, options) {
     return side.command('decor', { canary: Boolean(options.canary), pieces: Boolean(options.pieces),
-      faces: Boolean(options.faces) });
+      faces: Boolean(options.faces), lineup: Boolean(options.lineup) });
   },
   // (its moments written: the shop, the card, the house of records each way, the menu, each piece close up)
   finish(results, options, session) {

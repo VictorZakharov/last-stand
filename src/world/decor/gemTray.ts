@@ -1,77 +1,52 @@
-// The Tray of Cut Gems (data/decor.ts; one of the goods on Odo's display table, from play: "its items should be buyable
-// curios too"): a walnut box on four bun feet, brass caps at its corners and a brass escutcheon at its front, its floor a
-// bed of green velvet with six hollows, a cut stone sitting in each, its lid open on two brass hinges behind, lined in
-// the same velvet with a gilt line round it.
+// The Tiered Stand of Cut Gems (data/decor.ts; one of the goods on Odo's display table, from play: "its items should be
+// buyable curios too"): a brass stand of three dishes on one turned rod, each smaller than the one under it and lined in
+// green velvet, cut stones set round each in a ring, a large emerald in a cup at the rod's top.
+// (it was six stones in the hollows of a walnut box, its lid open behind, and beside the brooch on its easel the two read
+// as one shape, "both like a laptop", from Victor's review of #1076: three tiers stand tall where no other curio does)
 import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fineMats, gemCut, part, slab } from '../decorKit';
+import { fineMats, gemCut, part, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
-/** the box's breadth, depth and its walls' height over its floor, their thickness, the feet's height (m) */
-const BOX = { w: 0.24, d: 0.16, high: 0.042, wall: 0.009, foot: 0.008 };
-/** the velvet bed's top over the box's foot */
-const BED = BOX.foot + 0.008 + 0.012;
+/** each tier: its height (its dish's foot, m), its radius, how many stones and how big */
+const TIERS: readonly { y: number; r: number; stones: number; gem: number }[] = [
+  { y: 0.032, r: 0.094, stones: 7, gem: 0.0115 },
+  { y: 0.112, r: 0.068, stones: 5, gem: 0.0105 },
+  { y: 0.186, r: 0.044, stones: 4, gem: 0.009 },
+];
+/** a dish's floor over its foot, and the velvet's thickness (m) */
+const FLOOR = 0.008;
+const VELVET = 0.003;
+/** the rod's radius and its top (m) */
+const ROD = { r: 0.0048, top: 0.236 };
 
 export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
-  const { w, d, high, wall, foot } = BOX;
-  // (four bun feet, then the bottom board, the four walls standing on it and a moulding round the top)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    part(g, shapes.sphere(0.009, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI).scale(1, 0.9, 1), F.brass,
-      [sx * (w / 2 - 0.016), foot, sz * (d / 2 - 0.016)]);
-  }
-  slab(g, w, 0.008, d, [0, foot, 0], F.walnut);
-  const floor = foot + 0.008;
-  slab(g, w, high, wall, [0, floor, d / 2 - wall / 2], F.walnut);
-  slab(g, w, high, wall, [0, floor, -d / 2 + wall / 2], F.walnut);
-  for (const sx of [-1, 1]) slab(g, wall, high, d - wall * 2, [sx * (w / 2 - wall / 2), floor, 0], F.walnut);
-  const rim = floor + high;
-  // (a rounded brass bead round the walls' top, standing a hair proud of their faces)
-  for (const sz of [-1, 1]) {
-    part(g, shapes.cylinder(0.0022, 0.0022, w + 0.003, 8).rotateZ(Math.PI / 2), F.brass, [0, rim, sz * (d / 2 + 0.0005)]);
-  }
-  for (const sx of [-1, 1]) {
-    part(g, shapes.cylinder(0.0022, 0.0022, d + 0.003, 8).rotateX(Math.PI / 2), F.brass, [sx * (w / 2 + 0.0005), rim, 0]);
-  }
-  // (brass caps over the four corners, each wrapping the corner a few mm proud, two nail heads on each)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (w / 2 - 0.009), z = sz * (d / 2 - 0.009);
-    slab(g, 0.022, 0.016, 0.022, [x, rim - 0.0155, z], F.brass);
-    for (const y of [rim - 0.006, rim - 0.012]) {
-      part(g, shapes.sphere(0.0015, 6, 4), F.gold, [sx * (w / 2 + 0.002), y, z - sz * 0.004]);
+  // (the foot: a round brass base, moulded and domed up into the rod)
+  part(g, turned([[0, 0], [0.07, 0], [0.072, 0.005], [0.064, 0.01], [0.03, 0.016], [0.012, 0.026], [0.008, 0.034],
+    [0, 0.034]], 32), F.brass);
+  part(g, shapes.cylinder(ROD.r, ROD.r, ROD.top - 0.03, 12), F.brass, [0, 0.03 + (ROD.top - 0.03) / 2, 0]);
+  const stones = [F.ruby, F.sapphire, F.emerald, F.amber, F.amethyst, F.garnet, F.moonstone];
+  TIERS.forEach((tier, t) => {
+    const { y, r } = tier;
+    // (the dish: shallow, its rim rolled, a knop under it on the rod)
+    part(g, turned([[0, 0], [r * 0.3, 0], [r, 0.004], [r + 0.004, 0.012], [r + 0.001, 0.0135], [r - 0.004, FLOOR],
+      [0, FLOOR]], 40), F.brass, [0, y, 0]);
+    part(g, shapes.sphere(0.009, 12, 8).scale(1, 0.6, 1), F.brass, [0, y - 0.003, 0]);
+    const bed = y + FLOOR + 0.0005;
+    part(g, shapes.cylinder(r - 0.007, r - 0.007, VELVET, 36), F.velvetGreen, [0, bed + VELVET / 2, 0]);
+    // (the stones round it, each sitting down a little in the velvet, its table up)
+    for (let k = 0; k < tier.stones; k++) {
+      const a = (k / tier.stones) * Math.PI * 2 + t * 0.4;
+      const gem = tier.gem * (k % 2 ? 0.9 : 1);
+      const at = r * 0.66;
+      part(g, gemCut(gem), stones[(k + t * 2) % stones.length],
+        [Math.sin(a) * at, bed + VELVET + gem * 0.86 * 0.5, Math.cos(a) * at], [-0.2, a, 0]);
     }
-  }
-  // (the escutcheon at the front: a little brass plate with a keyhole, and a hasp over it from the lid's edge)
-  part(g, shapes.box(0.026, 0.02, 0.002), F.brass, [0, floor + high * 0.55, d / 2 + 0.001]);
-  part(g, shapes.cylinder(0.0022, 0.0022, 0.0025, 8).rotateX(Math.PI / 2), F.ebony, [0, floor + high * 0.6, d / 2 + 0.0019]);
-  part(g, shapes.box(0.0014, 0.006, 0.0025), F.ebony, [0, floor + high * 0.48, d / 2 + 0.0019]);
-  // (the velvet bed, and its six hollows: a darker ring of velvet round each, the stone sitting down in it)
-  slab(g, w - wall * 2 + 0.002, 0.012, d - wall * 2 + 0.002, [0, floor, 0], F.velvetGreen);
-  const stones = [F.ruby, F.sapphire, F.emerald, F.amber, F.amethyst, F.moonstone];
-  stones.forEach((stone, i) => {
-    const x = -0.068 + (i % 3) * 0.068, z = -0.03 + Math.floor(i / 3) * 0.062;
-    part(g, shapes.torus(0.017, 0.0045, 8, 20).rotateX(Math.PI / 2), F.velvetGreen, [x, BED - 0.001, z]);
-    const r = 0.0125 + (i % 2) * 0.002;
-    part(g, gemCut(r), stone, [x, BED + r * 0.86 * 0.55, z], [-0.25, i * 0.7, 0]);
   });
-  // (the lid, opened back on its hinges past upright: its board, its walls' rim and its velvet lining on its inside,
-  // the face that comes toward the room as it opens; the hasp hanging from its front edge)
-  const lid = new Node();
-  lid.position.set(0, rim + 0.002, -d / 2);
-  lid.rotation.x = -(Math.PI / 2 + 0.28);
-  g.add(lid);
-  slab(lid, w, 0.012, d, [0, 0, d / 2], F.walnut);
-  slab(lid, w - 0.03, 0.003, d - 0.03, [0, 0.012, d / 2], F.walnut);
-  part(lid, shapes.box(w - wall * 2, 0.004, d - wall * 2), F.velvetGreen, [0, -0.002, d / 2]);
-  part(lid, shapes.box(w - wall * 2 - 0.012, 0.0012, 0.0016), F.gold, [0, -0.0046, d - wall - 0.007]);
-  part(lid, shapes.box(w - wall * 2 - 0.012, 0.0012, 0.0016), F.gold, [0, -0.0046, wall + 0.007]);
-  for (const sx of [-1, 1]) {
-    part(lid, shapes.box(0.0016, 0.0012, d - wall * 2 - 0.012), F.gold, [sx * (w / 2 - wall - 0.007), -0.0046, d / 2]);
-  }
-  part(lid, shapes.box(0.012, 0.03, 0.0025), F.brass, [0, -0.013, d + 0.0015]);
-  // (two hinges at the back: knuckles along the hinge's line)
-  for (const sx of [-1, 1]) {
-    part(g, shapes.cylinder(0.0035, 0.0035, 0.03, 10).rotateZ(Math.PI / 2), F.brass, [sx * 0.07, rim + 0.002, -d / 2 - 0.002]);
-  }
+  // (the finial: a little brass cup at the rod's top, a large emerald sitting in it)
+  part(g, turned([[0, 0], [0.004, 0], [0.012, 0.008], [0.013, 0.012], [0.009, 0.011], [0, 0.006]], 20), F.brass,
+    [0, ROD.top - 0.002, 0]);
+  part(g, gemCut(0.016), F.emerald, [0, ROD.top + 0.004 + 0.016 * 0.86, 0]);
 }

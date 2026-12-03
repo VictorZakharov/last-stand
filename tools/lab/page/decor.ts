@@ -51,6 +51,8 @@ export interface DecorOptions {
   pieces?: boolean;
   /** only every piece's faces read (`piecesFaces`) */
   faces?: boolean;
+  /** only every piece lined up, its card over its look from the room (`lineupSheet`) */
+  lineup?: boolean;
 }
 
 const card = (): HTMLElement => document.getElementById('decor-buy')!;
@@ -423,6 +425,11 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await toVillage(lab);
   if (options.pieces) {
     await piecesSheet(lab, f);
+    return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
+  }
+  if (options.lineup) {
+    const { lineupSheet } = await import('./decorLineup');
+    await lineupSheet(lab, f);
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
   }
   if (options.faces) {

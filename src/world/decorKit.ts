@@ -26,6 +26,9 @@ export interface Fine {
   porcelain: LitMaterial; cobalt: LitMaterial; jade: LitMaterial; ebony: LitMaterial; ivory: LitMaterial;
   slate: LitMaterial; copper: LitMaterial; turquoise: LitMaterial; mirror: LitMaterial; rosewood: LitMaterial;
   fur: LitMaterial; parchment: LitMaterial;
+  // (the battlegrounds' artifacts': old bone, the Thornwood's bark and moss, fallen iron, a glowing ichor and runes)
+  bone: LitMaterial; thornwood: LitMaterial; moss: LitMaterial; meteor: LitMaterial; ichor: LitMaterial;
+  rune: LitMaterial; greenstone: LitMaterial; fossil: LitMaterial;
 }
 
 /** a cut stone: its colour deep in it, a glint off its facets, a little glow of its own so it reads in a dim room (as
@@ -83,6 +86,16 @@ export function fineMats(): Fine {
     fur: matte(0xe8e0d0, 1),
     parchment: matte(0xe6d6a8, 0.9),
     turquoise: new LitMaterial({ color: 0x2aa0a8, roughness: 0.3, envMapIntensity: 1.3 }),
+    bone: matte(0xd8ccb0, 0.75),
+    thornwood: matte(0x3a281a, 0.9),
+    moss: matte(0x46602c, 1),
+    // (an iron that fell from the sky: near black, a dull metal sheen)
+    meteor: metal(0x34302c, 0.62, 0.75),
+    // (what glows of its own: well under anything that blooms, so it reads lit in a dim room and not as a light)
+    ichor: new LitMaterial({ color: 0x58e070, roughness: 0.1, metalness: 0.05, emissive: 0x1e8a34, emissiveIntensity: 0.9 }),
+    rune: new LitMaterial({ color: 0x70d8f0, roughness: 0.4, emissive: 0x2a90c0, emissiveIntensity: 0.9 }),
+    greenstone: new LitMaterial({ color: 0x4a6a52, roughness: 0.45, metalness: 0.05, envMapIntensity: 1.2 }),
+    fossil: matte(0xb8a07a, 0.7),
   });
 }
 
@@ -145,4 +158,19 @@ export function ring(g: Node, R: number, r: number, mat: Material, at: P3 | [num
   sides = 32): Mesh {
   const place: P3 = at.length === 2 ? [at[0], at[1], 0] : at;
   return part(g, shapes.torus(R, r, 6, sides).rotateX(Math.PI / 2), mat, place, [rot[0], 0, rot[1]]);
+}
+
+/** A bent rod through `points` (a horn, a coil, a root), its radius at each point `radii`: a tapered cylinder from
+ *  each point to the next and a ball at each joint, so it bends round smooth. */
+export function swept(g: Node, points: readonly P3[], radii: readonly number[], mat: Material, sides = 10): void {
+  for (let k = 0; k + 1 < points.length; k++) {
+    const from = new Vec3(...points[k]), to = new Vec3(...points[k + 1]);
+    const along = to.clone().sub(from);
+    const rod = new Mesh(shapes.cylinder(radii[k + 1], radii[k], along.length(), sides), mat);
+    rod.position.copy(from).addScaledVector(along, 0.5);
+    rod.quaternion.copy(new Quat().setFromUnitVectors(new Vec3(0, 1, 0), along.normalize()));
+    rod.castShadow = rod.receiveShadow = true;
+    g.add(rod);
+    if (k > 0) part(g, shapes.sphere(radii[k], sides, Math.max(4, sides / 2)), mat, points[k]);
+  }
 }

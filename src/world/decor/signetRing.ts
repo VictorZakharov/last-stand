@@ -1,5 +1,7 @@
-// The Signet Ring (data/decor.ts): a heavy gold signet ring standing upright in the slit of a small velvet cushion on a
-// turned walnut dish, tipped back toward the room so its seal shows. The band is a hoop, thin at the back and swelling up
+// The Signet Ring (data/decor.ts): a heavy gold signet ring standing upright in a slit in the velvet top of a small
+// square walnut plinth, tipped back toward the room so its seal shows, a folded letter leaning on the plinth's side
+// sealed in red wax with the ring's crest, a stick of sealing wax lying before it. (On a round velvet cushion it read
+// with the sapphire ring's and the watch's as round things on cushions alike, from Victor's review of #1076.) The band is a hoop, thin at the back and swelling up
 // its shoulders to the seal; the seal a flat oval set on the band's top, its sides flaring down into the shoulders; a
 // crest cut into its face as an engraver cuts one (a border, a shield and a chevron), grooves in the gold that the light
 // shades. Worn gold, about three times a real ring's size as the curios' rings are.
@@ -23,9 +25,10 @@ const FACE_CELLS = 40;
 /** how far the ring is tipped back toward the room (rad), and how deep its foot sits in the cushion's slit */
 const TIP = 0.42;
 const SUNK = 0.009;
-/** the dish and the cushion on it (m) */
-const DISH = { r: 0.062, high: 0.012 };
-const CUSHION = { across: 0.048, high: 0.026, deep: 0.042 };
+/** the plinth: its side, its height, its velvet top's thickness (m) */
+const PLINTH = { side: 0.07, high: 0.075, velvet: 0.006 };
+/** the letter leaning on the plinth: its breadth, height, its lean toward it from upright (rad) */
+const LETTER = { w: 0.085, high: 0.11, lean: 0.24 };
 
 // --- the crest, in the seal's face (x across, v up the crest: away from the room, the ring tipped toward it)
 
@@ -152,17 +155,33 @@ export function model(g: Node, M: Mats): void {
   void M;
   const F = fineMats();
   const gold = wornGold();
-  // (the dish: a turned walnut round with a moulded lip; the cushion domed on it, a slit along its top)
-  part(g, turned([[0, 0], [DISH.r, 0], [DISH.r + 0.002, 0.004], [DISH.r - 0.002, 0.01], [DISH.r - 0.008, DISH.high],
-    [0, DISH.high]], 28), F.walnut);
-  const cushionY = DISH.high + CUSHION.high * 0.55;
-  part(g, shapes.sphere(1, 24, 12).scale(CUSHION.across, CUSHION.high, CUSHION.deep), F.velvetGreen, [0, cushionY, 0]);
-  const top = cushionY + CUSHION.high;
-  slab(g, CUSHION.across * 1.1, 0.002, 0.0026, [0, top - 0.0012, 0], F.ebony);
+  // (the plinth: walnut, a moulded foot and cap, a green velvet top with a slit across it)
+  const x0 = 0.03;
+  slab(g, PLINTH.side + 0.01, 0.008, PLINTH.side + 0.01, [x0, 0, 0], F.walnut);
+  slab(g, PLINTH.side, PLINTH.high - 0.016, PLINTH.side, [x0, 0.008, 0], F.walnut);
+  slab(g, PLINTH.side + 0.008, 0.008, PLINTH.side + 0.008, [x0, PLINTH.high - 0.008, 0], F.walnut);
+  slab(g, PLINTH.side - 0.004, PLINTH.velvet, PLINTH.side - 0.004, [x0, PLINTH.high, 0], F.velvetGreen);
+  const top = PLINTH.high + PLINTH.velvet;
+  slab(g, 0.04, 0.0008, 0.0026, [x0, top, 0], F.ebony);
+  // (the letter: folded parchment standing on its near corner and leaning sideways on the plinth's left side, its far
+  // top corner on the plinth, a red wax seal on its face over a ribbon)
+  const letter = new Node();
+  letter.position.set(x0 - PLINTH.side / 2 - LETTER.high * Math.sin(LETTER.lean), 0, -0.012);
+  letter.rotation.z = -LETTER.lean;
+  g.add(letter);
+  const mid = -LETTER.w / 2;
+  slab(letter, LETTER.w, LETTER.high, 0.004, [mid, 0, 0], F.parchment);
+  part(letter, shapes.box(LETTER.w - 0.006, 0.0012, 0.0006), F.slate, [mid, LETTER.high * 0.62, 0.0023]);
+  part(letter, shapes.box(0.008, LETTER.high * 0.5, 0.001), F.velvetRed, [mid, LETTER.high * 0.28, 0.0025]);
+  part(letter, shapes.cylinder(0.014, 0.0145, 0.004, 18).rotateX(Math.PI / 2), F.ruby, [mid, LETTER.high * 0.46, 0.0045]);
+  part(letter, shapes.cylinder(0.008, 0.008, 0.001, 14).rotateX(Math.PI / 2), F.garnet, [mid, LETTER.high * 0.46, 0.0068]);
+  // (a stick of red sealing wax lying on the shelf before them, its wick end blackened)
+  part(g, shapes.cylinder(0.005, 0.005, 0.07, 6).rotateZ(Math.PI / 2), F.garnet, [-0.03, 0.005, 0.05], [0, 0.3, 0]);
+  part(g, shapes.sphere(0.0045, 6, 4), F.ebony, [-0.063, 0.005, 0.0605]);
   // (the ring in the slit, tipped back toward the room: its seal up and facing the room, its band whole below it)
   const ring = new Node();
   const foot = BAND.inside + BAND.thinBack;
-  ring.position.set(0, top - SUNK + foot * Math.cos(TIP), foot * Math.sin(TIP));
+  ring.position.set(x0, top - SUNK + foot * Math.cos(TIP), foot * Math.sin(TIP));
   ring.rotation.x = TIP;
   g.add(ring);
   part(ring, bandGeometry(), gold);
