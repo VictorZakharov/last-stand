@@ -220,9 +220,17 @@ with his arm stretched flat, the camera came in on his face, "Leave your studies
   the reading part already does"). `lab insights --eyes` turns it by the mouse at each and holds it there.
 - **Through the eyes he watches his hands** (`eyesAtBook` in `game/study.ts`, given to the renderer by
   `holdEyesBy` in `core/renderer.ts`): from his arrival at the book the first person view is his head's eyes, eased
-  in over 0.4 s (`EYES_EASE`: over 0.2 it turned 17 degrees in a twentieth of a second), turned up, down or round
-  past his head's look as little as keeps each hand at work and the book in them within the middle 0.42 of the view
-  (`EYES_HANDS`), at most 3 rad/s; the arms of first person are left as his model has them (`eyesHeld`,
+  following his work roughly and smoothly (`EYES_FOLLOW`): it looks at the hands at work and the book in them
+  (each hand by its reach, `AT_WORK`), at his head's own look while none is, the aim eased over 0.15 s and then
+  come onto by critically damped springs (`settleOn`, stable at any frame rate) for its turn and its place, the
+  aim lowered or raised to keep each in 0.7 of the view's half height (`EYES_KEEP`), and its heading following the
+  work only as far as the work lies out from under his eyes: read off a look tipped near straight down, a hair's
+  sway of it swung the view round and rolled it 110 to 180 deg/s. It was kept at once on the hands' edge of the
+  view and on his head's look, and through his eyes the view shook some 4 times a second, its turn changing by up
+  to 24 thousand deg/s² (Kenneth's k8: "camera starts to shake very aggressively, should be smooth... Cam should
+  follow hands roughly"); now it turns 150 deg/s at most, its turn changing 720 deg/s² at most, never swinging
+  back, at 60 and at 30 frames a second, a hand or the book out of view in 3 to 4% of the looks (a quick reach to
+  a low shelf). The arms of first person are left as his model has them (`eyesHeld`,
   `viewArms`). The view was the camera's own, the arms put under it, and the book stayed in the world: his hands
   showed as he gripped the book, then went (Kenneth's k2). They show at every look from his first reach to the
   book put back; not while he scans the shelf, his hands at his sides. His head's own pose snaps 38 degrees in
@@ -259,9 +267,12 @@ gone, each fill as drawn its share, no digit on one, all one size, the figure un
 finger's tap on the Study tab (`insightsBars.ts`); and the guide page. A walk that never reaches its book says where
 it started and the way he took (`trail`). `--canary` plants every fault, `--pose` a
 shelf book's take and read alone (`--class` each hero). About 70 s a run on this PC. `--eyes` watches a shelf
-book's take through the eyes (his hands and the book on the screen at every look, the view's turn between looks held
-to 15 degrees) and over the shoulder turned by the mouse (`insightsEyes.ts`; its canary leaves the eyes off and
-the swing on), `--gap` walks the way by the ladder (`insightsGap.ts`), `--hands` reads the hands across the open
+book's take through the eyes (his hands and the book on the screen at 95% of the looks, the view's turn between looks
+held to 15 degrees) and over the shoulder turned by the mouse (`insightsEyes.ts`; its canary leaves the eyes off and
+the swing on), `--shake` reads the view through the eyes frame by frame for shake as a shelf book is taken, read and put back,
+at 60 and 30 frames a second (its turn, the turn's change, its swings back, its place's jolts, the work roughly in
+view; a film of the read: `insightsShake.ts`, its canary the follow before, `insightsShakyEyes.ts`), `--gap` walks
+the way by the ladder (`insightsGap.ts`), `--hands` reads the hands across the open
 book (above), the full run presses Study with no foe picked by a click ("Select a foe to study" over the button, in
 the window, not cut short, nothing in the menu moved, cleared by a pick: `insightsNone.ts`, its canary the old
 disabled button, which said nothing), and `lab ui --states

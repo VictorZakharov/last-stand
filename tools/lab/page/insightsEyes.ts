@@ -18,10 +18,14 @@ import { BeatClock, MOMENTS, STEP, dueNow, type Moment } from './insightsBeside'
 /** the most frames a take is followed for, and the presses of V that go round every view */
 const MOST = 60 * 60;
 const VIEW_PRESSES = 4;
-/** a hand's reach past which it's at work, and must be in view (the eyes' own: `EYES_HANDS` in game/study.ts) */
+/** a hand's reach past which it's at work, and kept in view (the eyes follow it wholly from 0.35: `AT_WORK` in
+ *  game/study.ts) */
 const AT_WORK = 0.3;
 /** how near the screen's edge a point may lie and count as in view (in NDC, 1 the edge) */
 const IN_VIEW = 0.98;
+/** the share of looks a hand at work or the book may be out of view: the view follows his hands roughly, eased,
+ *  never locked on them (from Kenneth, k8: "Cam should follow hands roughly"; its smoothness is `--shake`'s) */
+const OUT_SHARE = 0.05;
 /** the turn the mouse makes over the shoulder at each moment turned at (rad: to his one side, his other, and back
  *  behind him, so each picture shows him: turned one way each time, the camera stood in the case at the reach), the
  *  frames it's held for, and how far the camera may drift off it meanwhile (rad) */
@@ -87,7 +91,7 @@ function bookInHand(): Vec3 | null {
 }
 
 /** What should be in view now and isn't, by name (none: all of it is). */
-function outOfView(): string[] {
+export function outOfView(): string[] {
   const reader = readerOf(G.player);
   const joints = G.player.model.joints;
   if (!reader || !joints) return [];
@@ -199,7 +203,9 @@ export async function throughTheEyes(lab: Lab, lines: string[], problems: string
   const lostIn = ([beat, count]: [string, number]): string => `${count} ${beat} (first ${tally.firstBy.get(beat)})`;
   const beats = [...tally.byBeat].map(lostIn).join(', ');
   if (tally.out) lines.push(`through the eyes, lost by beat: ${beats}`);
-  if (tally.out) problems.push(`through the eyes: ${tally.out} of ${tally.looked} looks lose sight: ${tally.worst}`);
+  if (tally.out > OUT_SHARE * tally.looked) {
+    problems.push(`through the eyes: ${tally.out} of ${tally.looked} looks lose sight: ${tally.worst}`);
+  }
   if (tally.notHeld) problems.push(`through the eyes: ${tally.notHeld} looks not through his head's eyes`);
   missed(MOMENTS, taken, 'through the eyes', problems);
   return [...taken.values()];

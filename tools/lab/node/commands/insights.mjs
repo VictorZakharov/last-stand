@@ -47,6 +47,12 @@ export default {
       help: "instead, where each hand sits across the open book as it's read, the hero's and Brother Hollis's (each "
         + "in the middle of its own half, evenly), pictured from the front, through the eyes and on Hollis",
     },
+    shake: {
+      kind: 'switch',
+      help: "instead, the view through the eyes read frame by frame for shake as a shelf's book is taken, read and "
+        + 'put back, at the game\'s frame rate and at 30 (its turn, how sharply that changes, its swings back, its '
+        + 'place), the hands and the book kept roughly in view',
+    },
     canary: {
       kind: 'switch',
       help: 'plant every fault (the bonus on every foe, every kind\'s budget drained and none ending, a figure on '
@@ -60,6 +66,7 @@ export default {
       canary: Boolean(options.canary), pose: Boolean(options.pose),
       film: Boolean(options.film), hollis: Boolean(options.hollis), beside: Boolean(options.beside),
       eyes: Boolean(options.eyes), gap: Boolean(options.gap), hands: Boolean(options.hands),
+      shake: Boolean(options.shake),
     });
   },
   // (its moments written: the shelf, the lit book, reading, the prompt, the menu, the guide)
