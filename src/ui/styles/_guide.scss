@@ -23,6 +23,9 @@
   border: 1px solid transparent; color: var(--ink); font-size: 15px; font-family: var(--font-body); cursor: $cursor-hand; }
 .gd-entry:hover, .gd-entry.alt-hover { border-color: rgba($frame, .35); }
 .gd-entry.active { background: $well-lit; border-color: rgba($frame, .7); color: var(--highlight); }
+// a boss's name with its wave under it
+.gd-named { display: flex; flex-direction: column; min-width: 0; }
+.gd-when { font-size: 12px; letter-spacing: .5px; color: var(--ink-dim); }
 .gd-mini { width: 38px; height: 38px; flex: none; border-radius: 50%; overflow: hidden;
   background: radial-gradient(circle at 50% 40%, rgba($frame, .3), rgba(0, 0, 0, .5) 70%); }
 .gd-glyph { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%;

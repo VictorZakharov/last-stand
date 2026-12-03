@@ -8,7 +8,7 @@ import { drawModal, finger, windowShare } from '../modalSheet';
 import { TOUCH } from '../controlsSheet';
 import { accent } from '../diagFrame';
 import { CARDS } from '../tooltipPanel';
-import { FRAME, HIGHLIGHT, INK, WELL_LIT, alpha } from '../kit/theme';
+import { FRAME, HIGHLIGHT, INK, INK_DIM, WELL_LIT, alpha } from '../kit/theme';
 import { scrolledAcross } from '../kit/scroll';
 import { GUIDE_TEXT, NARROW, innerOf } from './guideRoom';
 import { PAGE } from './guidePageSheet';
@@ -76,6 +76,9 @@ const ENTRIES: Sheet = [
   { at: '.gd-entry.active', look: { fill: WELL_LIT, border: alpha(FRAME, 0.7) }, text: { color: HIGHLIGHT },
     marks: () => (NARROW() ? [] : [{ inset: [0, 'auto', 0, 0], bar: { width: 3, fill: HIGHLIGHT } }]),
     hover: { look: { border: alpha(FRAME, 0.7) } } },
+  // a boss's name with its wave under it (`.gd-named`, `.gd-when`)
+  { at: '.gd-named', flex: true, box: { direction: 'column', alignItems: 'start', minWidth: 0 } },
+  { at: '.gd-when', text: () => ({ size: NARROW() ? 11 : 12, spacing: 0.5, color: INK_DIM }) },
   { at: '.gd-mini', box: () => ({ width: mini(), height: mini(), shrink: 0 }),
     look: { radius: MINI.wide / 2 }, ring: alpha(FRAME, 0.6), paint: portrait },
   { at: '.gd-glyph', box: () => ({ width: mini(), height: mini(), shrink: 0, border: 1 }),

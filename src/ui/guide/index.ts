@@ -20,7 +20,11 @@ const SECTIONS: { id: GuideSection; label: string }[] = [
 ];
 
 /** An entry of a section: its id, its name in the list (and the group it's listed under), a small picture, its page. */
-interface Entry { id: string; label: string; group?: string; foe?: Who; glyph?: string; colour?: string; page: () => string }
+interface Entry {
+  id: string; label: string; group?: string; foe?: Who; glyph?: string; colour?: string; page: () => string;
+  /** a small line under its name: a boss's wave (`.gd-when`) */
+  when?: string;
+}
 
 /** where the guide was left, for the next opening (this visit or the next) */
 const KEPT = 'last-stand.guide-page';
@@ -31,8 +35,12 @@ let entry = '';
 let bound = false;
 
 function foeEntry(f: Foe): Entry {
-  return { id: f.id, label: f.def.name, group: BIOMES[f.biome].title, foe: f.id, page: () => foePage(f) };
+  return { id: f.id, label: f.def.name, group: BIOMES[f.biome].title, foe: f.id, page: () => foePage(f),
+    when: f.def.boss ? bossWhen(f) : undefined };
 }
+
+/** A boss's wave in the list, under its name: where each battleground's bosses come, seen at a glance (#1001). */
+const bossWhen = (f: Foe): string => `Wave ${f.from}${f.guards ? ' · a guard' : ''}`;
 
 /** A section's entries, as the game's data has them now. */
 function entries(of: GuideSection): Entry[] {
@@ -57,13 +65,18 @@ function badge(e: Entry): string {
   return `<span class="gd-glyph" style="${e.colour ? `color:${e.colour}` : ''}">${e.glyph ?? ''}</span>`;
 }
 
+/** An entry's name in the list, with its small line under it where it has one. */
+const entryName = (e: Entry): string => (e.when
+  ? `<span class="gd-named"><span>${e.label}</span><span class="gd-when">${e.when}</span></span>`
+  : `<span>${e.label}</span>`);
+
 function renderNav(list: Entry[]): void {
   $('#guide .gd-sections').innerHTML = SECTIONS.map((s) =>
     `<button class="tab${s.id === section ? ' active' : ''}" data-gs="${s.id}" role="tab" aria-selected="${s.id === section}">${s.label}</button>`).join('');
   let html = '', group = '';
   for (const e of list) {
     if (e.group && e.group !== group) { group = e.group; html += `<div class="gd-group">${group}</div>`; }
-    html += `<button class="gd-entry${e.id === entry ? ' active' : ''}" data-ge="${e.id}">${badge(e)}<span>${e.label}</span></button>`;
+    html += `<button class="gd-entry${e.id === entry ? ' active' : ''}" data-ge="${e.id}">${badge(e)}${entryName(e)}</button>`;
   }
   $('#guide .gd-entries').innerHTML = html;
 }

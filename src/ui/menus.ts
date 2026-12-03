@@ -10,7 +10,6 @@ import { restartTutorial, startStation, stationDone, stationSteps, tutorialStepD
 import { TUTORIAL } from '../data/tutorial';
 import { SLOTS, SLOT_INFO } from '../data/items';
 import { RUN } from '../data/balance';
-import { WAVES } from '../data/waves';
 import { CLASSES } from '../data/classes/index';
 import { rarityOf, rarityIndex, itemPower, byValue, isTwoHanded, OFFHAND_WEAPON } from '../loot/items';
 import { SKILL_KEYS } from '../loot/loadout';
@@ -40,7 +39,7 @@ import { eyesPortal, setEyesPortal } from '../core/eyesEffects';
 import { screenShakeOn, setScreenShake } from '../core/screenShake';
 import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type HdrStatus } from '../core/hdr';
 import { QUALITY, type QualitySetting } from '../data/quality';
-import { BIOMES } from '../data/biomes';
+import { BIOMES, bossOfWave } from '../data/biomes';
 import { bestStart, type Bests } from '../game/biome';
 import { whenWarm } from '../game/warm';
 import { cachedId, idOpen } from './domCache';
@@ -846,7 +845,8 @@ function renderWaveOptions(): void {
   // a co-op guest plays the host's choice
   const guest = isGuest(), wave = guest ? session.wave : startWave;
   const box = $('#opt-wave');
-  const html = `Wave ${wave}${wave % WAVES.bossEvery === 0 ? ' <small>Boss</small>' : ''}`;
+  // (marked Boss where a boss comes: the first boss wave of a battleground's ladder is wave 10)
+  const html = `Wave ${wave}${bossOfWave(s, wave) ? ' <small>Boss</small>' : ''}`;
   if (html !== lastWaveHTML) {
     lastWaveHTML = html;
     $('.wv-val', box).innerHTML = html;

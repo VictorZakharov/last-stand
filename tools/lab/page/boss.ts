@@ -85,8 +85,9 @@ export interface BossOptions {
 
 /** where the hero stands (m), off the dais and clear of props */
 export const SPOT: [number, number] = [12, 12];
-/** how many boss waves of each ladder are set off: twice round the Crypt's */
-const RUNGS = 4;
+/** how many boss waves of each battleground are set off (5 to 25): wave 5, before the ladders start, then twice round
+ *  the Crypt's from wave 10 and a rung past it, where the canary's slipped rung comes (#1001) */
+const RUNGS = 5;
 /** the most frames a boss takes to rise, and a wave to start */
 const RISE_FRAMES = 200;
 const WAVE_FRAMES = 30;
@@ -173,9 +174,14 @@ async function ladder(lab: Lab, options: BossOptions, lines: string[], problems:
         const wave = WAVES.bossEvery * (rung + 1);
         const sent = await bossOfWaveSent(lab, wave);
         const ladderOf = shipped[biome];
-        const wanted: { id: EnemyId; banner: string; short: string; guards?: BossRung['guards'] } = exceptionOn(biome, wave)
-          ?? ladderOf[held++ % ladderOf.length];
+        const exception = exceptionOn(biome, wave);
         met.push(`wave ${wave} ${sent.boss ?? 'none'}`);
+        if (!exception && wave < firstBossWave(biome)) {
+          noBossOn(biome, wave, sent, problems);
+          continue;
+        }
+        const wanted: { id: EnemyId; banner: string; short: string; guards?: BossRung['guards'] } = exception
+          ?? ladderOf[held++ % ladderOf.length];
         if (sent.boss !== wanted.id) problems.push(`${biome} wave ${wave}: the run sent ${sent.boss ?? 'no boss'}, its schedule's is ${wanted.id}`);
         const guards = Array.from({ length: wanted.guards?.count ?? 0 }, () => wanted.guards!.id);
         if (sent.guards.join() !== guards.join()) {
@@ -191,6 +197,20 @@ async function ladder(lab: Lab, options: BossOptions, lines: string[], problems:
   } finally {
     if (options.canary) crypt.pop();
   }
+}
+
+/** The first boss wave of `biome`'s ladder (#1001: wave 10); the first boss wave of all on a commit whose biomes
+ *  have none, as an A/B's other side may. */
+function firstBossWave(biome: BiomeId): number {
+  const biomeDef: { firstBossWave?: number } = BIOMES[biome];
+  return biomeDef.firstBossWave ?? WAVES.bossEvery;
+}
+
+/** A boss wave before the ladder starts: the run must send no boss, and the Continue button must name none. */
+function noBossOn(biome: BiomeId, wave: number, sent: { boss: EnemyId | undefined }, problems: string[]): void {
+  if (sent.boss) problems.push(`${biome} wave ${wave}: the run sent ${sent.boss} before its ladder's first wave`);
+  const label = bossOfWave(biome, wave)?.short;
+  if (label) problems.push(`${biome} wave ${wave}: the Continue button would name ${label} before its ladder's first wave`);
 }
 
 /** Wave `wave` set off from its countdown as the game begins one (`startNextWave`: its banner put up), then let

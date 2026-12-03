@@ -63,7 +63,7 @@ export const TIPS_PAGES: Tip[] = [
         `<b class="gold">Continue</b> (C): a harder wave with better loot. You get back ${pct(RUN.healOnContinue)} of your Health and ${pct(RUN.energyOnContinue)} of your Energy first, and every skill is ready again.`,
         '<b class="red">If you die, every unbanked item is lost.</b>',
       ])
-      + para(`Each cleared wave adds rewards to your bag: ${[1, 5, 10, 15].map((w) => `${LOOT.waveRewards(w)} at wave ${w}`).join(', ')}, rarer the deeper you go. A foe drops an item ${pct(LOOT.killDropChance)} of the time, an elite ${pct(LOOT.heroDropChance)}, and a boss ${LOOT.bossDrops}. A boss comes every ${WAVES.bossEvery}th wave, from wave ${firstBossWave} on: the two first bosses of each battleground come at waves ${firstBossWave} and ${firstBossWave + WAVES.bossEvery}, and the rest of the ladder follows.`)
+      + para(`Each cleared wave adds rewards to your bag: ${[1, 5, 10, 15].map((w) => `${LOOT.waveRewards(w)} at wave ${w}`).join(', ')}, rarer the deeper you go. A foe drops an item ${pct(LOOT.killDropChance)} of the time, an elite ${pct(LOOT.heroDropChance)}, and a boss ${LOOT.bossDrops}. A boss comes every ${WAVES.bossEvery}th wave from wave ${firstBossWave} on: each battleground's first two bosses come at waves ${firstBossWave} and ${firstBossWave + WAVES.bossEvery}, and the rest of its ladder follows (the Bosses page lists each one's wave).`)
       + points('When to bank', [
         'Your Health is low and your draught is cooling down.',
         'The next wave is a boss wave and you are not sure you can beat it.',

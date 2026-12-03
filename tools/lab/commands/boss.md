@@ -9,9 +9,10 @@ chosen biome's first three boss waves. `--canary` loads the final selected boss 
 Continue. It must catch both plants independently of the encounter's own pipeline count.
 
 - `boss`: the bosses' fights (`page/boss.ts`; `src/entities/bossKit.ts`), in parts (`--parts`, all by default).
-  `ladder`: in each battleground, boss waves 5, 10, 15 and 20 set off from their countdown as the run sets one off
+  `ladder`: in each battleground, boss waves 5, 10, 15, 20 and 25 set off from their countdown as the run sets one off
   (its wave and timer), the boss the run holds for it (`RunState.boss`) against its ladder's rung (`data/biomes.ts`
-  `bosses`, round again past its end) or the exception holding that wave (`bossWaves`: the Twins on the Crypt's 15th),
+  `bosses`, round again past its end, from its `firstBossWave`: a boss wave before it sends none) or the exception
+  holding that wave (`bossWaves`: the Twins on the Crypt's 15th),
   the banner's line and the Continue button's name. `stand`: the hero walks into a Colossus held still for 3 s: it
   may give way 2 cm at most, and he must reach its body and be held off it (`holdOffBoss`). `ttk`: the hero's basic
   attack (LMB) held 8 s on a Colossus held still 3.6 m off (a shooter 8 m), its damage a second, and from it the time
