@@ -2181,6 +2181,15 @@ function buildChest(M: Mats): Node {
     M.liningInside);
   lining.position.set(0, 0, d / 2);
   hinge.add(lining);
+  // (a board closing each end of the drum, a hair inside its cap: the cap faces out alone, and the open lid seen from
+  // the front showed through its ends into the room, hollow, from Kenneth's review of #1076)
+  for (const s of [-1, 1]) {
+    const end = new Mesh(
+      shapes.cylinder(d / 2 - 0.004, d / 2 - 0.004, side - 0.004, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2),
+      M.chestWood);
+    end.position.set(s * (w / 2 - side / 2 - 0.002), 0, d / 2);
+    hinge.add(end);
+  }
   for (const z of [side / 2, d - side / 2]) block(hinge, w, 0.012, side, 0, 0, z, M.timber).castShadow = false;
   for (const s of [-1, 1]) block(hinge, side, 0.012, d, s * (w - side) / 2, 0, d / 2, M.timber).castShadow = false;
   const lidRivets: Geometry[] = [];

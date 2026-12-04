@@ -198,13 +198,15 @@ const STANDS: readonly { name: string; at: [number, number]; up?: boolean; facin
 const m = (value: number): string => value.toFixed(2);
 
 /** What's wrong with the camera at `eye`, the room's sides cut away `cut`, him on the loft's floor (`up`) or under
- *  it: from on it, under its floor; from under it, in its floor or over it while it's drawn; among the ceiling's beams
- *  while they're drawn; or within `HEAD_CLEAR` of `head`'s middle. */
+ *  it: from on it, under its floor; from under it, in its floor (over it, what of it hides him thins: it's never cut
+ *  away whole, world/homeLoft.ts `thinnedForHim`); among the ceiling's beams while they're drawn; or within
+ *  `HEAD_CLEAR` of `head`'s middle. */
 function cameraWrong(eye: Vec3, cut: readonly string[], head: Vec3 | null, up: boolean): string | null {
   const overLoft = eye.x > X0 && eye.x < HX && eye.z < FRONT && eye.z > -HZ;
   const where = `${m(eye.y)} m up at z ${m(eye.z)}`;
   if (up && overLoft && eye.y < TOP + 0.02) return `under the loft's floor (${where})`;
-  if (!up && overLoft && eye.y > UNDERSIDE && !cut.includes('loft')) return `in or over the loft's floor from under it (${where})`;
+  const inFloor = eye.y > UNDERSIDE && eye.y < TOP + 0.02;
+  if (!up && overLoft && inFloor) return `in the loft's floor from under it (${where})`;
   if (!cut.includes('ceiling') && eye.y > UNDER_BEAMS) return `among the ceiling's beams, drawn (${where})`;
   if (head && eye.distanceTo(head) < HEAD_CLEAR) return `in his head (${m(eye.distanceTo(head))} m from its middle)`;
   return null;

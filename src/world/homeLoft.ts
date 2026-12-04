@@ -13,18 +13,18 @@
 // it, the stair's both. A body stands on the one his feet are at (`standAt`, each frame), and what stands on the other
 // is passed by: each piece of furniture is a tight footprint for the floor it stands on (`keepBox`), the loft's edges
 // kept off up there alone, the stair's sides on both, its head from under the loft. Seen from above with the hero under
-// it, the loft is cut away (a side of the room's own, `loft`, with the curios on its spots); over his shoulder up
-// there the camera stays under the ceiling's ridge beam, so no beam crosses between it and him (Victor's: "no AI slop",
-// the camera among the rafters cutting his head off). Nothing of it is a light: the room keeps its ten.
-import { DoubleSide, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
+// it, what of the loft stands between the eye and him thins, as the village's props do (`thinnedForHim`); over his
+// shoulder up there the camera stays under the ceiling's ridge beam, so no beam crosses between it and him (Victor's:
+// "no AI slop", the camera among the rafters cutting his head off). Nothing of it is a light: the room keeps its ten.
+import { DoubleSide, LitMaterial, Material, Mesh, Node, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { HOUSES } from '../data/houses';
-import { DISPLAY_SPOTS, HOME_LOFT } from '../data/decor';
+import { HOME_LOFT } from '../data/decor';
 import { LOFT } from '../data/houses/home';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
+import { seeThrough } from '../core/seeThrough';
 import { showUpper, standAt, standsAloft, type Relief } from './ground';
-import { homeDecor } from './homeDecor';
 import { banner, box, drum, onWall, RIDGE_UNDER, rug, tankard, type Build, type Mats, type WallSide } from './rooms';
 import type { WallUse } from './wall';
 import { mulberry } from '../util';
@@ -486,11 +486,11 @@ function cameraCeiling(b: Build, high: number): void {
   b.wall.add(holder, false);
 }
 
-/** The loft cut away from above while the hero stands under it (a side of the room's own, `loft`), and the curios on
- *  its spots with it: from above, its floor hid him wherever he went under it. The cut is said to the floor's picking
- *  (`showUpper`: a click then goes to the floor under it). */
+/** The eye over the loft while the hero stands under it, said to the floor's picking (`showUpper`: a click then goes to
+ *  the floor under it). The loft stays drawn (it was cut away whole, a side of the room's own): what hides him of it
+ *  thins (`thinnedForHim`). */
 /** how far under the loft's floor its underside is (m: its boards and joists, its beams a little lower): an eye over
- *  it, the hero under the loft, has the loft cut away */
+ *  it, the hero under the loft, picks the floor under it */
 const UNDERSIDE = 0.3;
 const _him = new Vec3();
 /** whether the hero stands under the loft (on the room's floor within its footprint and a hand), set by cutFromAbove */
@@ -509,16 +509,29 @@ function cutFromAbove(b: Build, loft: Node): void {
     outside: (eye) => {
       b.g.worldToLocal(_eye.copy(eye));
       const cut = heroUnder() && _eye.y > LOFT.top - UNDERSIDE;
-      // (the curios on the loft's spots, shown as the slot has them while it's drawn: world/homeDecor.ts)
-      for (const p of homeDecor()) {
-        if (!p.spot || DISPLAY_SPOTS[p.spot].on !== 'loft') continue;
-        if (cut) p.piece.visible = false;
-        else if (was) p.piece.visible = p.shown;
-      }
       if (cut !== was) showUpper(!cut);
       was = cut;
-      return cut;
+      // (never cut away whole: what of it stands between the eye and him thins, `thinnedForHim`)
+      return false;
     },
+  });
+}
+
+/** The loft's materials made its own, each thinned where it stands between the eye and the hero as the village's
+ *  props are (core/seeThrough.ts, `prop`): cut away whole while he stood under it, the loft was gone with the camera
+ *  pulled out a little, its posts and braces left floating ("Loft should not just disappear like that", from Kenneth's
+ *  review of #1076). The room's own materials stay whole: a copy each, made once. */
+function thinnedForHim(loft: Node): void {
+  const own = new Map<Material, Material>();
+  const thinned = (m: Material): Material => {
+    let copy = own.get(m);
+    if (!copy) own.set(m, copy = seeThrough(m.clone(), 'built'));
+    return copy;
+  };
+  loft.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(thinned) : thinned(mesh.material);
   });
 }
 
@@ -627,6 +640,7 @@ export function buildLoft(b: Build, high: number): Relief {
   for (const side of ['back', 'front', 'west', 'east'] as const) framing(g, M, side, high);
   cameraCeiling(b, high);
   cutFromAbove(b, loft);
+  thinnedForHim(loft);
   // (the floor he stands on, as his feet are: on the loft's at the stair's middle or over)
   b.updaters.push(() => { if (G.player) standAt(G.player.obj.position.y); });
   return loftRelief();
