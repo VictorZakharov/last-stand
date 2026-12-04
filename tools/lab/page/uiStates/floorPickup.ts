@@ -8,12 +8,16 @@
 // shown, and a click or a tap anywhere on it but its icon and its counts (its right end, under its counts) shows
 // every tag. Walking onto an item takes nothing with autopickup off and takes it with it on; Z turns it over. Its
 // canaries: pick up all taking one item alone, the inventory's room never counted, autopickup taking with it off, the
-// plate opened by its title alone, and pick up all opening the pile.
+// plate opened by its title alone, and pick up all opening the pile. From his review of #1135 ("autopickup state needs
+// to be shown somewhere, that its active, with tooltip on mouse hover"): with it on, its mark stands in the status row,
+// laid out and saying what it does as the mouse rests on it and as a finger taps it, nothing else on the HUD moved; off,
+// it's gone. Canary: the mark never shown.
 import { G } from '../../../../src/state';
 import { makeItem } from '../../../../src/loot/items';
 import { RUN } from '../../../../src/data/balance';
 import { clearGround, FLOOR_PLANTS, floorPlate, floorTagsShown, groundDrops, setFloorTags, throwItem } from '../../../../src/game/groundItems';
 import { autoPickup, setAutoPickup } from '../../../../src/game/floorAuto';
+import { AUTO_MARK_PLANTS } from '../../../../src/ui/autoPickupMark';
 import { tooltipBox } from '../../../../src/ui/tooltip';
 import { screenClear } from '../uiPerfAsk';
 import { asked, plantsCaught, type Found, type Steps } from '../uiKit';
@@ -27,6 +31,7 @@ const PLANT_ROOM = 'past a full inventory';
 const PLANT_AUTO = 'with autopickup off';
 const PLANT_TITLE = 'the plate still folded';
 const PLANT_OPENS = 'opened by pick up all';
+const PLANT_MARK = 'with no mark on the HUD';
 /** how far in from the plate's right edge the body is pressed (px of the plate's art): inside its padding, clear of
  *  its title and counts */
 const BODY_IN = 4;
@@ -112,6 +117,20 @@ function closeUp(): Clip | undefined {
   const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - CLOSE_MARGIN);
   const right = Math.min(innerWidth, Math.max(...boxes.map((b) => b.x + b.w)) + CLOSE_MARGIN);
   const bottom = Math.min(innerHeight, Math.max(...boxes.map((b) => b.y + b.h)) + CLOSE_MARGIN);
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** The area round autopickup's mark and the tooltip if one shows, for a close-up (css px, inside the window). */
+function markCloseUp(): Clip | undefined {
+  const mark = autoMark();
+  if (!mark) return undefined;
+  const box = mark.getBoundingClientRect();
+  const boxes = [{ x: box.left, y: box.top, w: box.width, h: box.height }, tooltipBox()];
+  const shown = boxes.filter((b): b is NonNullable<typeof b> => !!b);
+  const left = Math.max(0, Math.min(...shown.map((b) => b.x)) - CLOSE_MARGIN);
+  const top = Math.max(0, Math.min(...shown.map((b) => b.y)) - CLOSE_MARGIN);
+  const right = Math.min(innerWidth, Math.max(...shown.map((b) => b.x + b.w)) + CLOSE_MARGIN);
+  const bottom = Math.min(innerHeight, Math.max(...shown.map((b) => b.y + b.h)) + CLOSE_MARGIN);
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
@@ -213,8 +232,56 @@ async function checkTakeKeepsFolded(lab: Lab, tally: Tally): Promise<void> {
     `no room: ${groundDrops().length} of ${PILE} left and ${floorTagsShown().length} tags shown, ${folded ? 'folded' : PLANT_OPENS}`);
 }
 
+/** Autopickup's mark in the status row, or null where none is laid out. */
+function autoMark(): HTMLElement | null {
+  const mark = document.querySelector<HTMLElement>('#buffs .auto-pickup');
+  if (!mark) return null;
+  const box = mark.getBoundingClientRect();
+  return box.width > 0 && box.height > 0 ? mark : null;
+}
+
+/** The middle of an element's box (css px). */
+function middleOf(element: HTMLElement): { x: number; y: number } {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/** The minimap's column's box, as a string to compare: what of the village's HUD a mark coming could push. */
+function hudPlace(): string {
+  const box = document.getElementById('minimap-wrap')?.getBoundingClientRect();
+  return box ? [box.left, box.top, box.width, box.height].map((v) => v.toFixed(1)).join(',') : 'none';
+}
+
+/** What the tooltip says now, or '' with none shown. */
+const tooltipWords = (): string => (tooltipBox() ? document.getElementById('tooltip')?.textContent ?? '' : '');
+
+/** Autopickup's mark with it on: laid out, the HUD round it unmoved, its tooltip by the mouse and by a tap. */
+async function checkMarkOn(lab: Lab, tally: Tally, before: string): Promise<void> {
+  const mark = autoMark();
+  tally.expect(!!mark, 'autopickup on: its mark stands in the status row', `autopickup on ${PLANT_MARK}`);
+  tally.expect(hudPlace() === before, 'the mark coming moved nothing of the HUD',
+    `the mark coming moved the minimap's column (${before} to ${hudPlace()})`);
+  if (!mark) return;
+  const at = middleOf(mark);
+  await hoverAt(lab, at.x, at.y);
+  const hovered = tooltipWords();
+  tally.expect(hovered.includes('Autopickup on') && hovered.includes('Press Z to turn off'),
+    'the mark hovered says autopickup is on and Z turns it off', `the mark hovered said "${hovered}"`);
+  await hoverAt(lab, 2, 2);
+  mark.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: at.x, clientY: at.y }));
+  await lab.step(1);
+  mark.click();
+  await lab.step(SETTLE);
+  const tapped = tooltipWords();
+  tally.expect(tapped.includes('Autopickup on') && tapped.includes('Settings'),
+    'the mark tapped says autopickup is on and where to turn it off', `the mark tapped said "${tapped}"`);
+  await hoverAt(lab, 2, 2);
+}
+
 /** He walks onto one item with autopickup off (left there) and onto another with it on (taken); Z turns it over. */
 async function checkAuto(lab: Lab, tally: Tally): Promise<void> {
+  // (the mouse in hand: the touch checks before leave the game in touch mode, its status row where a finger has it)
+  await hoverAt(lab, 2, 2);
   inventoryWithRoom(RUN.stores.inventory);
   clearGround();
   const p = G.player.pos, home = p.clone();
@@ -227,21 +294,54 @@ async function checkAuto(lab: Lab, tally: Tally): Promise<void> {
     await lab.step(SETTLE);
   };
   setAutoPickup(false, false);
+  await lab.step(SETTLE);
+  tally.expect(!autoMark(), 'autopickup off: no mark on the HUD', 'autopickup off showed its mark');
+  const before = hudPlace();
   await walkOnto(east);
   const leftOff = groundDrops().some((d) => d.id === east.id);
   tally.expect(leftOff, 'autopickup off: walked onto, an item stays on the floor', `an item was taken ${PLANT_AUTO}`);
   await lab.step(1, () => ({ keys: ['z'] }));
   await lab.step(SETTLE);
   tally.expect(autoPickup(), 'Z turns autopickup on', 'Z left autopickup off');
+  await checkMarkOn(lab, tally, before);
   await walkOnto(west);
   tally.expect(!groundDrops().some((d) => d.id === west.id), 'autopickup on: walked onto, an item is taken',
     'autopickup on: walked onto, an item stayed on the floor');
   await lab.step(1, () => ({ keys: ['z'] }));
   await lab.step(SETTLE);
   tally.expect(!autoPickup(), 'Z again turns it off', 'Z again left autopickup on');
+  tally.expect(!autoMark() && hudPlace() === before, 'Z again takes the mark away, the HUD unmoved',
+    `Z again left ${autoMark() ? 'the mark up' : 'the HUD moved'}`);
   setAutoPickup(false, false);
   G.player.place(home, G.player.facing);
   await lab.step(SETTLE);
+}
+
+/** Autopickup's mark hovered and tapped, the screen and a close-up of each, the mouse back in hand after. */
+async function markPictures(lab: Lab): Promise<Pictured[]> {
+  const out: Pictured[] = [];
+  const mark = autoMark();
+  if (!mark) return out;
+  const at = middleOf(mark);
+  await hoverAt(lab, at.x, at.y);
+  out.push(await screenClear(lab, 'floorPickup autopickup mark hovered'));
+  out.push(await screenClear(lab, 'floorPickup autopickup mark hovered close up', markCloseUp()));
+  await hoverAt(lab, 2, 2);
+  // (a finger's tap: touch mode lays the row out where a finger has it, so the mark is found again there)
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: 2, clientY: 2 }));
+  await lab.step(SETTLE);
+  const touched = autoMark();
+  if (touched) {
+    const spot = middleOf(touched);
+    touched.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: spot.x, clientY: spot.y }));
+    await lab.step(1);
+    touched.click();
+    await lab.step(SETTLE);
+    out.push(await screenClear(lab, 'floorPickup autopickup mark tapped'));
+    out.push(await screenClear(lab, 'floorPickup autopickup mark tapped close up', markCloseUp()));
+  }
+  await hoverAt(lab, 2, 2);
+  return out;
 }
 
 const STATE: Steps = {
@@ -253,6 +353,7 @@ const STATE: Steps = {
     FLOOR_PLANTS.autoAlways = asked.canary;
     FLOOR_PLANTS.titleOnly = asked.canary;
     FLOOR_PLANTS.takeOpens = asked.canary;
+    AUTO_MARK_PLANTS.hidden = asked.canary;
     setFloorTags(true, false);
     setAutoPickup(false, false);
   },
@@ -262,6 +363,7 @@ const STATE: Steps = {
     FLOOR_PLANTS.autoAlways = false;
     FLOOR_PLANTS.titleOnly = false;
     FLOOR_PLANTS.takeOpens = false;
+    AUTO_MARK_PLANTS.hidden = false;
     setAutoPickup(false, false);
     clearGround();
     G.profile.inventory = kept;
@@ -283,6 +385,7 @@ const STATE: Steps = {
     { name: PLANT_AUTO, what: 'autopickup taking with it off' },
     { name: PLANT_TITLE, what: 'the plate opened by its title alone' },
     { name: PLANT_OPENS, what: 'pick up all opening the pile' },
+    { name: PLANT_MARK, what: 'autopickup on with no mark' },
   ]),
   /** the plate with its icon, a close-up of it, its pick up all hovered (what it does), its body hovered (lit), and
    *  autopickup turned on and off by Z */
@@ -307,6 +410,7 @@ const STATE: Steps = {
     await lab.step(1, () => ({ keys: ['z'] }));
     await lab.step(10);
     out.push(await screenClear(lab, 'floorPickup autopickup on'));
+    out.push(...await markPictures(lab));
     await lab.step(90);
     await lab.step(1, () => ({ keys: ['z'] }));
     await lab.step(10);
