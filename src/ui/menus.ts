@@ -39,6 +39,7 @@ import { readCookie, writeCookie } from '../core/cookies';
 import { gearGlow, setGearGlow } from '../core/materials';
 import { eyesPortal, setEyesPortal } from '../core/eyesEffects';
 import { floorTags, setFloorTags } from '../game/groundItems';
+import { AUTO_KEY, renderFloorAutoOptions, setAutoPickup } from '../game/floorAuto';
 import { screenShakeOn, setScreenShake } from '../core/screenShake';
 import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type HdrStatus } from '../core/hdr';
 import { QUALITY, type QualitySetting } from '../data/quality';
@@ -106,7 +107,8 @@ export function renderControlsHelp(): void {
       ['Skill buttons', 'Tap: cast at the nearest foe'], ['', 'Drag, then let go: cast where you aim'], ['', 'Hold a channelled skill to keep it going'],
       ['Pinch', 'Zoom'], ['❚❚', 'Pause'], ['Guide', "Every foe, hero and tip: the pause menu's Guide tab"],
       ...(G.mode === 'menu'
-        ? [['Use', 'What the hero is near (a tap on it walks him there)'], ['Bag', 'The inventory'], ['Map', "The village's map"]]
+        ? [['Use', 'What the hero is near (a tap on it walks him there)'], ['Bag', 'The inventory'], ['Map', "The village's map"],
+          ['Item pile', 'Left icon: pick up all (tap twice) · right icon: show every item'], ['Autopickup', 'Settings: walking over an item picks it up']]
         : [['Bank / Continue', 'The buttons after each wave'], ['Revive', 'Hold it by a downed partner (co-op)']])];
     const html = rows.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('');
     document.querySelectorAll('.controls-help').forEach((el) => { el.classList.remove('diagrams'); el.innerHTML = html; });
@@ -169,6 +171,7 @@ function keyboardDiagram(): string {
       e: { icon: CONTROL_ICONS.use, cap: 'Use', tip: 'Use what the hero is near (a click on it walks him there)' },
       i: { icon: '⛉', cap: 'Inventory', tip: 'Inventory: equipment, attributes and skills' },
       m: { icon: '⌖', cap: 'Map', tip: "The village's map" },
+      [AUTO_KEY]: { icon: '⤓', cap: 'Autopickup', tip: 'Autopickup on or off: walking over an item on the floor picks it up' },
     });
   }
   for (const k of SKILL_KEYS) {
@@ -299,6 +302,10 @@ export function initMenus(h: MenuHooks): void {
     b.onclick = () => { sfx.click(); setFloorTags(b.dataset.g === 'on'); renderFloorTagsOptions(); };
   });
   renderFloorTagsOptions();
+  document.querySelectorAll<HTMLElement>('#opt-floor-auto button').forEach((b) => {
+    b.onclick = () => { sfx.click(); setAutoPickup(b.dataset.g === 'on'); renderFloorAutoOptions(); };
+  });
+  renderFloorAutoOptions();
   document.querySelectorAll<HTMLElement>('#opt-shake button').forEach((b) => {
     b.onclick = () => { sfx.click(); setScreenShake(b.dataset.g === 'on'); renderShakeOptions(); };
   });

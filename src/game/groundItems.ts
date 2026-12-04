@@ -27,6 +27,7 @@ import { uiScales } from '../ui/scale';
 import type { Item, RarityId } from '../types';
 import { hallOpen } from './hall';
 import { emit } from '../events';
+import { autoPickup, floorAutoKeys } from './floorAuto';
 
 /** The floor is on show: in the lobby, and not while the hall of heroes stands in its place (a Greataxe thrown there
  *  showed its shaft and name among the heroes). */
@@ -83,6 +84,8 @@ const COLLAPSE_AWAY_M = 5;
  *  rarity, then it stays, but no overlap. And possible to open two rarities at the same time") */
 let expanded: null | 'all' = null;
 const opened = new Set<RarityId>();
+/** how near the hero a drop is walked onto, for autopickup (m) */
+const AUTO_REACH = 1;
 /** how near the pointer a drop's spot counts as hovering it when its tag isn't drawn (css px) */
 const HOVER_PX = 30;
 /** each candidate's place on the screen as last laid out (css px), for hovering what isn't drawn */
@@ -92,12 +95,22 @@ let plateLabel: Label | null = null;
 let plateKey = '';
 /** the plate's clickable rarity counts, each in px of its art from its top left */
 let plateSpans: PlateSpan[] = [];
+/** the plate's icon under the mouse (lit), and the drops of the pile it stands for, as last laid out */
+let plateLit: PlateIcon | null = null;
+let pileIds: string[] = [];
+/** the drops he stands on, taken or refused once: walked off and back onto, autopickup tries again (one thrown at
+ *  his feet is among them as it lands, so what he throws away isn't taken straight back) */
+const stoodOn = new Set<string>();
 /** the pile's item lost next, whose time left the plate tells (its id, rarity and whole seconds), for the lab */
 let plateNext: { id: string; rarity: RarityId; second: number } | null = null;
 /** the lab's canaries (`lab ui --states floorCrowd --canary`): an opened rarity's tags laid with no heed of the plate,
  *  a folded pile's unshown items hovered (their cards over the plate), as #1022's earlier rounds had them, and the
  *  plate's clock telling the item lost last instead of next */
-export const FLOOR_PLANTS = { tagsOnPlate: false, hoverFolded: false, plateLatest: false };
+export const FLOOR_PLANTS = {
+  tagsOnPlate: false, hoverFolded: false, plateLatest: false,
+  /** pick up all taking the first item alone; the inventory's room never counted; autopickup on whatever it's set to */
+  takeOne: false, roomIgnored: false, autoAlways: false,
+};
 
 interface Drop extends GroundDrop {
   /** its name over it, with its icon, in its rarity's colour (pickable: a click, or a tap and another) */
@@ -462,10 +475,17 @@ function bindPicking(): void {
     // (set as it changes alone: cleared on every move, the stash's divider never kept its resize cursor)
     if (d || onPlate) { if (!handShown) { handShown = true; canvas.style.cursor = 'var(--cursor-hand)'; } }
     else if (handShown) { handShown = false; canvas.style.cursor = ''; }
+    const hit = onPlate ? plateHit(at.clientX, at.clientY) : null;
+    const lit = hit === 'take' || hit === 'expand' ? hit : null;
+    if (lit !== plateLit) {
+      plateLit = lit;
+      if (lit) showPlateTip(lit, false);
+      else if (!d) hideTooltip();
+    }
     if (d !== hovered) {
       hovered = d;
       if (d) showCard(d, pointOf(e), false);
-      else hideTooltip();
+      else if (!lit) hideTooltip();
     }
   });
   window.addEventListener('pointerdown', (e) => {
@@ -490,8 +510,14 @@ function bindPicking(): void {
       if (hit) {
         e.preventDefault();
         e.stopPropagation();
-        tapped = null;
         pressed = null;
+        // (pick up all on a finger: its first tap says what it does, as a tag's shows its card; the second takes)
+        if (hit === 'take' && tapped !== TAKE_TAPPED) {
+          tapped = TAKE_TAPPED;
+          showPlateTip('take', true);
+          return;
+        }
+        tapped = null;
         hideTooltip();
         applyPlateHit(hit);
         return;
@@ -525,6 +551,27 @@ function bindPicking(): void {
     const d = over(e);
     if (d === was) pickUp(d);
   }, true);
+}
+
+/** `tapped` while the plate's pick up all has been tapped once */
+const TAKE_TAPPED = 'plate:take';
+
+/** What a plate's icon does, shown beside the plate clear of the floor's names; `pin`: a tap's, till the next. */
+function showPlateTip(icon: PlateIcon, pin: boolean): void {
+  const n = pileIds.length;
+  const body = icon === 'take'
+    ? `Every item here your hero can use into your inventory, the best first, as many as it has room for.${pin ? ' Tap again to pick them up.' : ''}`
+    : 'Every item\'s name shown, as a click on the title does.';
+  const card: TooltipContent = {
+    html: `<div class="tt-card"><div class="tt-name">${icon === 'take' ? `Pick up all ${n}` : 'Show every item'}</div><div class="tt-type">${body}</div></div>`,
+    color: '#e8ddc4',
+  };
+  const plate = plateLabel?.shown ? { ...plateLabel.box } : null;
+  if (!plate) return;
+  const clear = [plate, ...[...drops.values()].filter((o) => o.label.shown).map((o) => ({ ...o.label.box }))];
+  const side = (1 + PLATE_SIDE) * uiScales.ui;
+  const x = icon === 'take' ? plate.x + side / 2 : plate.x + plate.w - side / 2;
+  showTooltipClear(card, clear, { x, y: plate.y + plate.h / 2 }, pin);
 }
 
 /** A drop's card shown clear of the floor's names and the plate drawn, the nearest its own such spot (from review on
@@ -687,7 +734,14 @@ const TITLE_STYLE: TextStyle = { face: 'display', size: 13, color: '#e8ddc4', sh
 const PLATE_RARITIES = 4;
 /** a rarity's count on the plate, where a click opens it (px of the plate's art from its top left) */
 interface PlateSpan { rarity: RarityId; x: number; y: number; w: number; h: number }
-function plateArt(total: number, entries: { rarity: RarityId; n: number }[], best: number, next: { rarity: RarityId; second: number }): LabelArt {
+/** the plate's two icons, each a column the plate's height at its ends: what a press there does */
+type PlateIcon = 'take' | 'expand';
+/** what a press on the plate does: pick up all, expand (its icon or its title), or open or close a rarity */
+type PlateHit = PlateIcon | 'toggle' | RarityId;
+/** an icon's column on the plate (px of its art, its divider's line among them), and the icon's size in it */
+const PLATE_SIDE = 24;
+const ICON = 14;
+function plateArt(total: number, entries: { rarity: RarityId; n: number }[], best: number, next: { rarity: RarityId; second: number }, lit: PlateIcon | null): LabelArt {
   const title = `${total} items · best ${best} +`;
   const head = measure(title, TITLE_STYLE);
   // (the next item to go: its time left after the title, in its rarity's colour, as a tag's is after its name; its
@@ -710,12 +764,14 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
   const lineH = measure('Ag', COUNT_STYLE).h;
   const pad = { top: 3, right: 10, bottom: 3, left: 10 };
   const inner = Math.max(titleW, ...lines.map(widthOf));
-  const w = 2 + pad.left + inner + pad.right, h = 2 + pad.top + head.h + 2 + lineH * lines.length + pad.bottom;
+  // (the icons' columns at its ends, of fixed width whatever the pile: from review, nothing shifts)
+  const left = 1 + PLATE_SIDE;
+  const w = 2 + 2 * PLATE_SIDE + pad.left + inner + pad.right, h = 2 + pad.top + head.h + 2 + lineH * lines.length + pad.bottom;
   // (kept for the pointer, in the art's px from the plate's top left: hit-tested against the drawn box)
   plateSpans = [];
   const laid: { part: Part; x: number; y: number }[] = [];
   lines.forEach((line, row) => {
-    let x = 1 + pad.left;
+    let x = left + pad.left;
     const y = 1 + pad.top + head.h + 2 + row * lineH;
     for (const part of line) {
       if (part.rarity) plateSpans.push({ rarity: part.rarity, x, y, w: part.text.w, h: lineH });
@@ -723,19 +779,32 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
       x += part.text.w;
     }
   });
-  const tx = 1 + pad.left + (inner - titleW) / 2;
+  const tx = left + pad.left + (inner - titleW) / 2;
   const cx = tx + titleW - clock.w;
+  const right = w - 1 - PLATE_SIDE;
   return {
     w, h,
     paint(c, s) {
       roundRect(c, 0.5, 0.5, w - 1, h - 1, 3);
       c.fillStyle = 'rgba(12,11,14,.8)';
       c.fill();
+      // (the icon under the mouse lit, as a button is)
+      if (lit) {
+        c.fillStyle = 'rgba(232,221,196,.12)';
+        c.fillRect(lit === 'take' ? 1 : right, 1, PLATE_SIDE, h - 2);
+      }
       c.globalAlpha = 0.55;
       c.strokeStyle = '#b8b0a2';
       c.lineWidth = 1;
       c.stroke();
+      // (each icon's column parted from the middle by a line)
+      c.globalAlpha = 0.35;
+      c.fillStyle = '#b8b0a2';
+      c.fillRect(left, 3, 1, h - 6);
+      c.fillRect(right - 1, 3, 1, h - 6);
       c.globalAlpha = 1;
+      plateIcon(c, 'take', 1 + (PLATE_SIDE - ICON) / 2, (h - ICON) / 2);
+      plateIcon(c, 'expand', right + (PLATE_SIDE - ICON) / 2, (h - ICON) / 2);
       drawText(c, head, tx, 1 + pad.top, TITLE_STYLE, s);
       drawText(c, clock, cx, 1 + pad.top + (head.h - clock.h) / 2, clockStyle, s);
       for (const { part, x, y } of laid) {
@@ -750,14 +819,43 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
   };
 }
 
-/** What a click on the plate at (x, y, css px) means: its counts open or close that rarity, anywhere else expands
- *  the pile whole (`toggle`), and nothing off it. */
-export function plateHit(x: number, y: number): 'toggle' | RarityId | null {
+/** An icon of the plate in a box `ICON` px square at (x, y): pick up all an arrow down into a tray, expand four
+ *  corners drawn outwards. */
+function plateIcon(c: CanvasRenderingContext2D, icon: PlateIcon, x: number, y: number): void {
+  const at = (u: number, v: number): [number, number] => [x + (u / 16) * ICON, y + (v / 16) * ICON];
+  const line = (...points: [number, number][]): void => {
+    c.beginPath();
+    points.forEach(([u, v], i) => (i ? c.lineTo(...at(u, v)) : c.moveTo(...at(u, v))));
+    c.stroke();
+  };
+  c.save();
+  c.strokeStyle = '#e8ddc4';
+  c.lineWidth = 1.6;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  if (icon === 'take') {
+    line([8, 1.5], [8, 10]);
+    line([4, 6.5], [8, 10.5], [12, 6.5]);
+    line([2, 10], [2, 14.5], [14, 14.5], [14, 10]);
+  } else {
+    line([2, 6], [2, 2], [6, 2]);
+    line([10, 2], [14, 2], [14, 6]);
+    line([14, 10], [14, 14], [10, 14]);
+    line([6, 14], [2, 14], [2, 10]);
+  }
+  c.restore();
+}
+
+/** What a click on the plate at (x, y, css px) means: its left icon picks the pile up, its right one expands it whole
+ *  (`expand`, as its title does, `toggle`), its counts open or close that rarity, and nothing off it. */
+export function plateHit(x: number, y: number): PlateHit | null {
   const el = plateLabel;
   if (!el || !el.shown) return null;
   const b = el.box;
   if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) return null;
   const u = uiScales.ui, ax = (x - b.x) / u, ay = (y - b.y) / u;
+  if (ax < 1 + PLATE_SIDE) return 'take';
+  if (ax >= b.w / u - 1 - PLATE_SIDE) return 'expand';
   for (const s of plateSpans) if (ax >= s.x && ax < s.x + s.w && ay >= s.y && ay < s.y + s.h) return s.rarity;
   return 'toggle';
 }
@@ -776,19 +874,26 @@ export function floorTagsShown(): { box: Box; at: { x: number; y: number } }[] {
 export function floorPlate(): {
   x: number; y: number; w: number; h: number; titleH: number; spans: PlateSpan[];
   next: { id: string; rarity: RarityId; second: number } | null;
+  take: Box; expand: Box;
 } | null {
   const el = plateLabel;
   if (!el || !el.shown) return null;
   const u = uiScales.ui, b = el.box;
   const spans = plateSpans.map((s) => ({ rarity: s.rarity, x: b.x + s.x * u, y: b.y + s.y * u, w: s.w * u, h: s.h * u }));
   const titleH = spans.length ? Math.min(...spans.map((s) => s.y)) - b.y : b.h;
-  return { x: b.x, y: b.y, w: b.w, h: b.h, titleH, spans, next: plateNext && { ...plateNext } };
+  const side = (1 + PLATE_SIDE) * u;
+  return {
+    x: b.x, y: b.y, w: b.w, h: b.h, titleH, spans, next: plateNext && { ...plateNext },
+    take: { x: b.x, y: b.y, w: side, h: b.h }, expand: { x: b.x + b.w - side, y: b.y, w: side, h: b.h },
+  };
 }
 
 /** A plate click: its counts open or close that rarity's tags, anywhere else on it expands the pile whole (the
  *  plate goes with it: from review, "When expanded, should hide the button"). */
-function applyPlateHit(hit: 'toggle' | RarityId): void {
-  if (hit === 'toggle') {
+function applyPlateHit(hit: PlateHit): void {
+  if (hit === 'take') {
+    takeAll();
+  } else if (hit === 'toggle' || hit === 'expand') {
     expanded = 'all';
     opened.clear();
   } else if (opened.has(hit)) {
@@ -984,6 +1089,7 @@ function hidePlate(): void {
   plateLabel.shown = false;
   plateKey = '';
   plateNext = null;
+  pileIds = [];
 }
 
 /** The pile's plate shown over its lowest drop, kept on the screen: its box (css px), or null with no pile. It
@@ -997,9 +1103,10 @@ function showPlate(candidates: { d: Drop; s: { x: number; y: number } }[], entri
   const next = { id: soon.id, rarity: soon.item.rarity, second: soon.shownSecond };
   plateNext = next;
   const u = uiScales.ui;
-  const key = `${candidates.length}|${entries.map((e) => `${e.rarity}:${e.n}`).join(',')}|${best}|${open}|${next.rarity}:${next.second}`;
+  pileIds = candidates.map(({ d }) => d.id);
+  const key = `${candidates.length}|${entries.map((e) => `${e.rarity}:${e.n}`).join(',')}|${best}|${open}|${next.rarity}:${next.second}|${plateLit}`;
   if (!plateLabel) { plateLabel = new Label(ORDER.floor); plateLabel.sizedBy = 'ui'; plateLabel.ax = plateLabel.ay = 0; }
-  if (key !== plateKey) { plateLabel.show(plateArt(candidates.length, entries, best, next)); plateKey = key; }
+  if (key !== plateKey) { plateLabel.show(plateArt(candidates.length, entries, best, next, plateLit)); plateKey = key; }
   const el = plateLabel, w = el.size.w * u, h = el.size.h * u;
   const low = candidates.reduce((a, b) => (b.s.y > a.s.y ? b : a));
   const margin = 8;
@@ -1012,27 +1119,83 @@ function showPlate(candidates: { d: Drop; s: { x: number; y: number } }[], entri
 /** the label a touch tapped last: the next tap on it picks the item up */
 let tapped: string | null = null;
 
-/** The local player picks a drop up: into the inventory, if the class can use it and there's room. */
-function pickUp(d: Drop): void {
+/** What a take of a drop came to: taken (or asked of the host, in co-op), not for his class, no room, or not yet
+ *  (still in the air, or asked a moment ago). */
+type Taken = 'took' | 'asked' | 'notFor' | 'full' | 'wait';
+
+/** The local player takes a drop into the inventory, if the class can use it and there's room (`room`: the
+ *  inventory's free slots, less what this pick-up already asked the host for), saying nothing. */
+function take(d: Drop, room: number): Taken {
   const p = G.player;
-  if (G.mode !== 'menu' || d.t < TOSS || G.time - d.asked < ASK_AGAIN) return;
-  const own = usersOf(d.item).some((c) => c.id === p.cls.id);
-  if (!own || G.profile.inventory.length >= RUN.stores.inventory) {
-    floatText(d.x, 1.6, d.z, own ? 'Inventory full' : `Not for a ${p.cls.name}`, 'info', '#ffcf70');
-    return;
-  }
-  hideTooltip();
+  if (G.mode !== 'menu' || d.t < TOSS || G.time - d.asked < ASK_AGAIN) return 'wait';
+  if (!usersOf(d.item).some((c) => c.id === p.cls.id)) return 'notFor';
+  if (room <= 0 && !FLOOR_PLANTS.roomIgnored) return 'full';
   // a guest asks the host, who may have given it to someone else already
-  if (net?.ask(d.id)) { d.asked = G.time; return; }
+  if (net?.ask(d.id)) { d.asked = G.time; return 'asked'; }
   const g = removeDrop(d.id);
-  if (!g) return;
+  if (!g) return 'wait';
   net?.taken(g.id);
   const it = { ...g.item, id: newItemId() };
-  if (picked(it)) { sfx.pickup(); emit('itemTaken', it); }
+  if (!picked(it)) return 'full';
+  emit('itemTaken', it);
+  return 'took';
+}
+
+/** the inventory's free slots */
+const roomLeft = (): number => RUN.stores.inventory - G.profile.inventory.length;
+
+/** The local player picks a drop up: into the inventory, if the class can use it and there's room. */
+function pickUp(d: Drop): void {
+  const got = take(d, roomLeft());
+  if (got === 'took' || got === 'asked') { hideTooltip(); if (got === 'took') sfx.pickup(); }
+  else if (got !== 'wait') floatText(d.x, 1.6, d.z, got === 'full' ? 'Inventory full' : `Not for a ${G.player.cls.name}`, 'info', '#ffcf70');
+}
+
+/** The pile's plate's left icon (Victor on #1022: "an option to pick up whole stack... To save time"): every item of
+ *  the pile his class can use into the inventory, the best first, as many as it has room for; the rest left on the
+ *  floor, and what came of it said once over the pile, as a pick's own words are. */
+function takeAll(): void {
+  const pile = pileIds.map((id) => drops.get(id)).filter((d): d is Drop => !!d)
+    .sort((a, b) => rarityIndex(b.item.rarity) - rarityIndex(a.item.rarity) || itemPower(b.item) - itemPower(a.item));
+  if (!pile.length) return;
+  hideTooltip();
+  const at = pile.reduce((a, b) => ({ x: a.x + b.x / pile.length, z: a.z + b.z / pile.length }), { x: 0, z: 0 });
+  let took = 0, asked = 0, notFor = 0, full = 0;
+  for (const d of pile) {
+    const got = take(d, roomLeft() - asked);
+    if (got === 'took') took++;
+    else if (got === 'asked') asked++;
+    else if (got === 'notFor') notFor++;
+    else if (got === 'full') full++;
+    if (FLOOR_PLANTS.takeOne && took + asked) break;
+  }
+  if (took) sfx.pickup();
+  const said = [
+    took + asked ? `Picked up ${took + asked}` : '',
+    full ? `Inventory full: ${full} left` : '',
+    notFor ? `${notFor} not for a ${G.player.cls.name}` : '',
+  ].filter(Boolean).join(' · ');
+  if (said) floatText(at.x, 1.6, at.z, said, 'info', '#ffcf70');
+}
+
+/** Autopickup (`floorAuto.ts`, Z): each drop he walks onto taken, once until he walks off it and back. */
+function autoTake(dt: number): void {
+  const on = (autoPickup() || FLOOR_PLANTS.autoAlways) && floorShown() && !!G.player;
+  const p = G.player?.pos;
+  for (const d of drops.values()) {
+    const near = on && !!p && Math.hypot(d.x - p.x, d.z - p.z) <= AUTO_REACH;
+    if (!near) { stoodOn.delete(d.id); continue; }
+    if (stoodOn.has(d.id)) continue;
+    stoodOn.add(d.id);
+    // (landed at his feet: his own throw, left there until he walks off it and back)
+    if (d.t < TOSS + dt) continue;
+    pickUp(d);
+  }
 }
 
 /** Every frame: the drops' motion, drag preview animation, and labels. */
 export function updateGround(dt: number): void {
+  floorAutoKeys();
   for (const d of [...drops.values()]) {
     d.t += dt;
     // (its time running out, its label painted again as each whole second goes; at none it's lost, on every game by
@@ -1050,6 +1213,7 @@ export function updateGround(dt: number): void {
     // the class on show can change (a class or save slot switch in the lobby): another class's drop dimmed
     d.label.alpha = usersOf(d.item).some((c) => c.id === G.player.cls.id) ? 1 : 0.6;
   }
+  autoTake(dt);
   if (preview) {
     if (!floorShown()) {
       preview = null;
