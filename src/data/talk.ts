@@ -229,12 +229,12 @@ export const HOLLIS: Speaker = {
     // (he holds the circlet out to the hero while this shows: world/scholarRounds.ts `offer`, told by ui/talk.ts)
     questHand: {
       says: ['All ten? Let me see. Water-stained, boot-printed, and every one of them here. The charters are whole again.',
-        'Then this is yours to keep: the circlet of the first wardens, waiting in my drawer for feet worth quickening. It is not for wearing. Set it on its cushion in your house, among your trophies, and every hero who lives here will move the lighter for it.'],
-      again: ['The circlet still waits for you to carry it to your house.'],
+        'Then this is yours to keep: the circlet of the first wardens, waiting in my drawer for feet worth quickening. It is not for wearing. Set it on its cushion in your homestead, among your trophies, and every hero who lives here will move the lighter for it.'],
+      again: ['The circlet still waits for you to carry it to your homestead.'],
       replies: [{ text: 'Take the circlet.', to: null, act: 'reward', quest: true }, { text: 'Not yet.', to: null }],
     },
     questDone: {
-      says: ['The charters are whole, and the circlet rests on its cushion in your house. No one wears it: it is kept, and its blessing goes with every hero who lives here, +2% movement speed, forever.',
+      says: ['The charters are whole, and the circlet rests on its cushion in your homestead. No one wears it: it is kept, and its blessing goes with every hero who lives here, +2% movement speed, forever.',
         'Keep it dusted, and keep it from the masons.'],
       replies: [MORE, BYE],
     },
@@ -297,7 +297,7 @@ export const ODO: Speaker = {
     },
     curios: {
       says: ['Fine things, from far places. A few on show at a time, four at most, and a fresh lot every day at the turn of the day.',
-        'Bought, a piece is gone from its stand till the next lot, and it goes to your house, by the notice board, to stand in its living room.',
+        'Bought, a piece is gone from its stand till the next lot, and it goes to your homestead, by the notice board, to stand in its living room.',
         'Seen one you own already? Buy it again: a pair on a mantel looks very well.'],
       replies: [TRADE, CURIOS, SO_LONG],
     },

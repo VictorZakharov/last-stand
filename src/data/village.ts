@@ -36,7 +36,7 @@ export interface VillageObject {
   /** how high a click or a tap on it counts over its floor (m) */
   tall: number;
   /** the height of the floor it stands on (m), where the floor's relief there is another's: the stash's chest in the
-   *  nook under Your House's loft, whose relief is the loft's floor over it (world/homeLoft.ts) */
+   *  nook under Homestead's loft, whose relief is the loft's floor over it (world/homeLoft.ts) */
   floor?: number;
   name: string;
   verb: string;

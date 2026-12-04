@@ -215,7 +215,7 @@ const MARKER = { yard: { says: 'Training yard', high: 2.8 }, shade: { says: SHAD
 const markerSays = (at: TutorialPlace): string =>
   (at === 'yard' || at === 'shade' || at === 'drop' ? MARKER[at].says : placeName(at));
 
-/** A village object's name for its marker, with the house it's in while he's outside it ("Stash, in Your House"). */
+/** A village object's name for its marker, with the house it's in while he's outside it ("Stash, in Homestead"). */
 function placeName(at: TutorialPlace): string {
   const o = villageObject(at);
   if (!o) return '';

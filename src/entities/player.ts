@@ -289,7 +289,7 @@ export class Player {
   armed = true;
   /** where he walks of himself, with no key or stick held (the village: an object clicked, walked to and used), or
    *  null; a key or the stick takes him back. Its y is the height of the floor the spot is on (0 but where the place
-   *  has two floors: up in Your House's loft) */
+   *  has two floors: up in Homestead's loft) */
   walkTo: Vec3 | null = null;
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
@@ -1664,7 +1664,7 @@ export class Player {
   }
 
   pose(dt: number, t: number, move: number, dir: number, lean: number, action: ActionState | null): void {
-    // (he rises to the floor faster than he settles onto it: Your House's loft stair, 40 degrees, left him 0.41 m sunk
+    // (he rises to the floor faster than he settles onto it: Homestead's loft stair, 40 degrees, left him 0.41 m sunk
     // into its treads at 14 as he climbed, world/homeLoft.ts)
     const floor = groundHeight(this.pos.x, this.pos.z), y = this.obj.position.y;
     this.obj.position.set(this.pos.x, damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt), this.pos.z);

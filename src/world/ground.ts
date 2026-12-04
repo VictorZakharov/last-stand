@@ -32,7 +32,7 @@ export interface Relief {
   slopeZ?: Float32Array;
   /** false: no dais in the middle (the village's square is level with its lanes; its floor is its relief alone) */
   dais?: boolean;
-  /** a floor over part of this one, walked under and on (Your House's loft, world/homeLoft.ts): its own heights over
+  /** a floor over part of this one, walked under and on (Homestead's loft, world/homeLoft.ts): its own heights over
    *  the same grid (this one's where nothing is over it, and both alike where a stair joins them), the height a body
    *  stands at or over to be on it (`standAt`), its top, and the way between the two: points up the stair from
    *  before its foot on the lower floor to past its head on the upper (x, z), walked through in turn */

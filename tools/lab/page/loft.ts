@@ -472,7 +472,7 @@ async function canaries(lab: Lab): Promise<boolean[]> {
   return caught;
 }
 
-/** `lab loft`: Your House's loft read, walked and pictured, inside and out. */
+/** `lab loft`: Homestead's loft read, walked and pictured, inside and out. */
 export async function loft(lab: Lab, options: LoftOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;

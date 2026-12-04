@@ -212,7 +212,7 @@ function buy(): void {
   soldFrom(open.spot);
   bought = true;
   given.clear();
-  $('#decor-buy .db-said').textContent = `The ${DECOR[open.id].name} is yours: it's on show in your house.`;
+  $('#decor-buy .db-said').textContent = `The ${DECOR[open.id].name} is yours: it's on show in your homestead.`;
   renderMenu();
   render();
 }

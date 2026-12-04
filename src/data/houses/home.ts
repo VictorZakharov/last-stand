@@ -35,7 +35,7 @@ export const LOFT = {
 export const HOUSE: House = {
   // (the wing behind the house of records, data/village.ts `COTTAGES`' last, a storey and a half for the loft as its
   // walls outside are, `Cottage.loft`; its furniture holds the curios as the records room's did when they stood there)
-  id: 'home', cottage: 8, name: 'Your House', half: [4.6, 3.6], high: 5.2, within: 'records', roomName: 'Living Room',
+  id: 'home', cottage: 8, name: 'Homestead', half: [4.6, 3.6], high: 5.2, within: 'records', roomName: 'Living Room',
   // (its door, into the records room, the house's own: studded as its front door)
   door: 'studded',
   // (the loft's two gable windows, one at each end over its floor, as the cottage's gables have them outside; back

@@ -5,7 +5,7 @@
 // bookcase on the left, then the round table under the board of bests and the ledgers by the bests; then the trophy
 // bookcase and the open shelf), and the hearth wall (the east: the ledgers by the trophies and the mantel over the
 // fire; then the reading desk by the door), and the loft over the back wall (its blanket chest; then the stand at the bed's
-// head: in Your House alone, whose room is the records' with a loft, world/homeLoft.ts). Each spot is a marker on the furniture it belongs to, laid out from the
+// head: in Homestead alone, whose room is the records' with a loft, world/homeLoft.ts). Each spot is a marker on the furniture it belongs to, laid out from the
 // spots' own places (data/decor.ts `DISPLAY_SPOTS`), so a spot moved there moves here.
 // Not to scale: spots on a bookcase's top stand 0.36 m apart, and to scale a marker a finger can take would lie over
 // its neighbour. Each piece of furniture is drawn at the scale its closest two spots need to keep a marker's width

@@ -1,6 +1,6 @@
 # `lab loft`
 
-Your House's loft as a player meets it (`src/world/homeLoft.ts`, `docs/agents/village-rooms.md`; from Kenneth, #1076: "Let's do a loft, but exterior has to reflect it too"). About 50 s.
+the Homestead's loft as a player meets it (`src/world/homeLoft.ts`, `docs/agents/village-rooms.md`; from Kenneth, #1076: "Let's do a loft, but exterior has to reflect it too"). About 50 s.
 
 Read:
 

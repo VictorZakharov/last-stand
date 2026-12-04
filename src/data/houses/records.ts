@@ -30,7 +30,7 @@ export const LEDGER = { x: 1.1, z: -0.9, reach: 1.6 };
 
 export const HOUSE: House = {
   // (the cottage nearest the notice board, beside the Thornwood's road: from play, its pick)
-  id: 'records', cottage: 0, name: 'Your House', roomName: 'Hall of Records', half: [4.6, 3.6], high: 3.3,
+  id: 'records', cottage: 0, name: 'Homestead', roomName: 'Hall of Records', half: [4.6, 3.6], high: 3.3,
   // (what it keeps is kept: studded and locked)
   door: 'studded',
   objects: ([rx, rz]) => [

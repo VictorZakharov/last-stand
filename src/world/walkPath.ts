@@ -3,7 +3,7 @@
 // (`navigation.ts`) know only round obstacles and the arena's ring; the village's walls, ledges and cottages are the
 // wall's outlines, which the grid takes from the wall's own test of a body (`Wall.keepIn`). Walked straight at a spot
 // over the map, he ran into whatever was in the way ("map waypoints dont work, when path is long and curved... it
-// just runs into obstacles"). Where the place has two floors (Your House's loft over its room, `Relief.upper`), a grid
+// just runs into obstacles"). Where the place has two floors (Homestead's loft over its room, `Relief.upper`), a grid
 // a floor, each with what stands on it, and a way from one to the other goes by the stair: to its foot on the floor
 // he's on, up or down it, and on from its other end over the other floor's grid.
 import { G } from '../state';
@@ -13,7 +13,7 @@ import { aloftAt, onStorey, standsAloft, upperFloor } from './ground';
 
 /** a cell of the grid (m), and of a small place's (a house's room, the wall no further than `SMALL` m from its
  *  middle): at half a metre a cell, a gap a body passes with the margin to spare (1.4 m between two pieces of furniture)
- *  was closed where no cell's middle fell in it, and a click into Your House's back corner walked him into the table */
+ *  was closed where no cell's middle fell in it, and a click into Homestead's back corner walked him into the table */
 const CELL = 0.5;
 const SMALL = { most: 10, cell: 0.25 };
 /** how far a body may be moved off a cell's middle by the wall's test and still stand there (m) */

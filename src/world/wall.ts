@@ -82,7 +82,7 @@ interface Part {
   /** the floor of two a body is kept off it on (`Relief.upper`, world/ground.ts): true the upper, false the lower;
    *  unset, both */
   aloft?: boolean;
-  /** whether a cast passes it now (Your House's loft's floor, while the hero stands under it: the camera rises through
+  /** whether a cast passes it now (Homestead's loft's floor, while the hero stands under it: the camera rises through
    *  it, the loft cut away over him, world/homeLoft.ts, where pressed under it the camera sat on his head) */
   passes?: () => boolean;
 }

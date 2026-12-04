@@ -20,7 +20,7 @@ const DOOR_FRAMES = 600;
 export async function standAt(lab: Lab, x: number, z: number, facing: number, view?: ViewMode, floor = 0): Promise<void> {
   if (view && viewMode() !== view) await viewBy(lab, view);
   G.player.walkTo = null;
-  // (on the floor `floor` high: Your House's loft over the room's, world/ground.ts)
+  // (on the floor `floor` high: Homestead's loft over the room's, world/ground.ts)
   setAloft(aloftAt(floor));
   G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
   faceCamera(facing);

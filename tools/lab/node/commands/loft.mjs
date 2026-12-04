@@ -4,7 +4,7 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab loft`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the loft in the player\'s house (Your House): its two floors, stair and curio spots read, the open floor '
+  summary: 'the loft in the player\'s house (Homestead): its two floors, stair and curio spots read, the open floor '
     + 'round the table, the stair and under the loft stood on with the walk planner\'s margin, the hero walked up the '
     + 'stair, along the loft, under it to the window seat and the back corner, by the planner between the floors, and '
     + 'at each edge (the loft\'s front and west, the stair\'s sides and head: each kept off, never fallen through), the '

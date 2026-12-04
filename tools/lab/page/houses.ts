@@ -47,7 +47,7 @@ const WALK = 150;
 const PLACED_WITHIN = 0.3;
 /** how far inside its walls' inner faces the hero walked into the back wall must still stand (m) */
 const KEPT_IN = 0.1;
-/** where across each room (x, m) a walk from the door to the back wall meets nothing standing in it (Your House's
+/** where across each room (x, m) a walk from the door to the back wall meets nothing standing in it (Homestead's
  *  between the round table and the stair, on under the loft's west end to the back wall) */
 const LANES: Record<RoomId, number> = { home: -2.95, records: -1.6, tavern: 2.2, library: -1.45, merchant: -3.2 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */

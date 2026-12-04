@@ -32,5 +32,5 @@ export const SIGNPOSTS: readonly Signpost[] = [
   // (west of the square, beside the Thornwood's road as it leaves: the player's house up the path behind, named as its
   // door is, the library south past the campfire; from Victor's review of #1076, its arm read Records once the house
   // was his: "Forgot to update street sign")
-  { at: [-8.3, 4.5], arms: [THORNWOOD, toHouse('records', 'Your House'), toHouse('library', 'Library')] },
+  { at: [-8.3, 4.5], arms: [THORNWOOD, toHouse('records', 'Homestead'), toHouse('library', 'Library')] },
 ];

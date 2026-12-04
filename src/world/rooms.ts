@@ -959,7 +959,7 @@ export function finish(id: RoomId, b: Build, extra: Partial<Room> = {}): Room {
       for (const s of b.sides) s.group.visible = true;
       for (const objects of against) for (const object of objects) object.visible = true;
     },
-    // (a side a room adds past the shell's by its group's name: Your House's eaves, world/homeLoft.ts)
+    // (a side a room adds past the shell's by its group's name: Homestead's eaves, world/homeLoft.ts)
     cutNow: () => b.sides.flatMap((s, i) => (s.group.visible ? [] : [SIDE_NAMES[i] ?? s.group.name])),
     ...extra,
   };
