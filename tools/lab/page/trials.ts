@@ -5,13 +5,14 @@
 // now taking him down, no pipeline made going in, the quest's step done by walking in; the chamber's stone
 // (`trialsStone.ts`: its light, the frame's cost, its card); and out by the way up, back before the crack. Its
 // canaries: the crack's lock let go (a hold before the quest must be found taking him down), the stone hidden and its
-// card made wider than the window.
+// card made wider than the window, the wall at the island's rim let go (`trialsCavern.ts`: he must walk off it).
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { stand, useByE, viewAs, DOOR_FRAMES } from './houses';
 import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { stoneChecked } from './trialsStone';
+import { cavernChecked } from './trialsCavern';
 import { G } from '../../../src/state';
 import { labelSays, villageObject, HOLD_TO_USE } from '../../../src/game/village';
 import { holdHour } from '../../../src/game/clock';
@@ -31,6 +32,9 @@ const SETTLE = 20;
 const FRAMES_A_SECOND = 60;
 /** the frames E is held at the shut crack: its whole hold and a half again */
 const SHUT_HOLD = Math.ceil(HOLD_TO_USE * FRAMES_A_SECOND * 1.5);
+/** how far out from the crack's mouth, and how far along the strip behind the hall, its face is pictured from (m: the
+ *  hall's back wall stands 4 m before it) */
+const FACE_BACK = 2.6, FACE_ASIDE = 1.1;
 /** how far from before the crack he may come out (m) */
 const OUT_WITHIN = 0.6;
 /** the ruins' middle, a little over the ground, where their pictures are framed */
@@ -74,6 +78,18 @@ async function ruinsPictured(lab: Lab, moments: Pictured[]): Promise<void> {
     moments.push(await lab.screen(`trials-ruins-${name}`, [`the ruins behind the hall at ${hour}:00`]));
   }
   holdHour(12);
+}
+
+/** The crack's rock face from back and aside, as a player walking up to it sees it (`label`, `note`). */
+async function crackFace(lab: Lab, moments: Pictured[], label: string, note: string): Promise<void> {
+  const s = Math.sin(CRACK.facing), c = Math.cos(CRACK.facing);
+  const x = CRACK.x + s * FACE_BACK + c * FACE_ASIDE, z = CRACK.z + c * FACE_BACK - s * FACE_ASIDE;
+  const facing = Math.atan2(CRACK.x - x, CRACK.z - z);
+  await viewAs(lab, 'third');
+  await stand(lab, [x, z], facing);
+  turnTo(facing);
+  await lab.step(SETTLE);
+  moments.push(await lab.screen(label, [note]));
 }
 
 /** The crack held at before the quest: he must stay in the village (`unlocked`: the canary's lock let go). */
@@ -176,6 +192,7 @@ async function intoChamber(lab: Lab, moments: Pictured[]): Promise<Found> {
   const lines: string[] = [];
   const problems: string[] = [];
   const crack = villageObject('crack')!;
+  await crackFace(lab, moments, 'trials-crack-face-open', 'the crack with the quest begun: its light deep in it');
   await stand(lab, crack.stand, CRACK.facing + Math.PI);
   turnTo(CRACK.facing + Math.PI);
   await lab.step(SETTLE);
@@ -228,11 +245,14 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   const found: Found[] = [];
   heroAt(TRIALS_WAVE - 1);
   await ruinsPictured(lab, moments);
+  await crackFace(lab, moments, 'trials-crack-face', 'the crack in the rock face among the ruins, shut');
   const shut = await shutCrack(lab, moments, false);
   found.push(shut);
   const canaryShut = options.canary ? await shutCrack(lab, moments, true) : null;
   found.push(await hollisOffers(lab, moments));
   found.push(await intoChamber(lab, moments));
+  const cavern = await cavernChecked(lab, moments, options.canary);
+  found.push(cavern);
   const stone = await stoneChecked(lab, moments, options.canary);
   found.push(stone);
   found.push(await leaveChamber(lab, moments));
@@ -240,10 +260,11 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   const lines = found.flatMap((f) => f.lines);
   const problems = found.flatMap((f) => f.problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  const caught = (canaryShut?.caught ?? false) && stone.caught;
+  const caught = (canaryShut?.caught ?? false) && stone.caught && cavern.caught;
   const lockSeen = canaryShut?.caught ? 'found' : 'unseen';
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the crack's lock let go: ${lockSeen}`
-    + `; the stone hidden and its card too wide: ${stone.caught ? 'found' : 'unseen'})`);
+    + `; the stone hidden and its card too wide: ${stone.caught ? 'found' : 'unseen'}`
+    + `; the wall let go at the rim: ${cavern.caught ? 'found' : 'unseen'})`);
   const missed = caught ? [] : ['canary: a planted fault went unseen'];
   return { text: lines.join('\n'), problems: [...problems, ...missed], moments };
 }
