@@ -65,12 +65,12 @@ function seedHostOnly(f: Findings, canary: boolean): void {
   const before = location.search;
   if (canary) history.replaceState(null, '', `${location.pathname}?pr1076Curios`);
   const profile: Profile = JSON.parse(JSON.stringify(G.profile));
-  const stash = profile.stash.length;
+  const held = profile.inventory.length + profile.stash.length;
   const given = seedPr1076Curios(profile, true);
   const preview = onPr1076();
   if (canary) history.replaceState(null, '', `${location.pathname}${before}`);
   f.lines.push(`the preview's seed on ${location.hostname}: ${preview ? 'taken as the preview' : 'not the preview'}, `
-    + `${given ? `given (${profile.stash.length - stash} pieces)` : 'not given'}`);
+    + `${given ? `given (${profile.inventory.length + profile.stash.length - held} pieces)` : 'not given'}`);
   if (preview || given) f.problems.push(`the preview's seed was given on ${location.hostname}`);
 }
 

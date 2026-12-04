@@ -291,7 +291,7 @@ export const ODO: Speaker = {
     start: {
       says: [(c) => (c.first ? 'Welcome, welcome! Odo, at your service. Gear for gear here, no coin: coin is for people without taste.'
         : 'Back again! Odo never forgets a face, or what it traded.'),
-      (c) => (c.curiosLeft > 0 ? 'Gear for your gear, or one of my curios for a look at your stash. What will it be?'
+      (c) => (c.curiosLeft > 0 ? 'Gear for your gear, or one of my curios for a look at your gear. What will it be?'
         : 'Gear for your gear, then. My curios are all spoken for today.')],
       replies: [TRADE, CURIOS, { text: 'Tell me about your curios.', to: 'curios' }, SO_LONG],
     },

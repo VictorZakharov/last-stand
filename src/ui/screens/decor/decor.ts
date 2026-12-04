@@ -132,8 +132,8 @@ function render(): void {
   const far = enough && value >= def.price * FAR_OVER;
   need.classList.toggle('ok', enough && !far);
   need.textContent = bought ? ''
-    : !stash.length ? 'Your stash is empty: bank some gear from a run first.'
-      : !pay.length ? 'Pick gear from your stash, or press Auto-fill cheapest.'
+    : !stash.length ? 'You carry no gear: bank some from a run, or take some from your stash.'
+      : !pay.length ? 'Pick gear you carry, or press Auto-fill cheapest.'
         : !enough ? `${shown(def.price - value)} more value needed.`
           : far ? 'Worth far more than he asks: no change given.'
             : 'Enough: he keeps what you give.';

@@ -57,7 +57,12 @@ export function seedPr1076Curios(p: Profile, isNew: boolean): boolean {
   const cls = CLASSES[p.classId];
   if (!cls) return false;
   for (const [rarity, count] of Object.entries(PR1076_GEAR) as [RarityId, number][]) {
-    for (let i = 0; i < count && p.stash.length < RUN.stores.stash; i++) p.stash.push(makeItem({ rarity, ilvl: ILVL, cls }));
+    // (into the inventory, which pays Odo, then the stash once it's full)
+    for (let i = 0; i < count; i++) {
+      const store = p.inventory.length < RUN.stores.inventory ? p.inventory
+        : p.stash.length < RUN.stores.stash ? p.stash : null;
+      store?.push(makeItem({ rarity, ilvl: ILVL, cls }));
+    }
   }
   p.decor = [...(p.decor ?? []).filter((id) => !PR1076_OWNED.includes(id as DecorId)), ...PR1076_OWNED];
   const spots = Object.fromEntries(PR1076_OWNED.slice(0, SHOWN).map((id, i) => [SPOT_IDS[i], id]));

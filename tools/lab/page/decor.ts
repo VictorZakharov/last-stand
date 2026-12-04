@@ -1,9 +1,9 @@
 // `lab decor`: Odo's curios as a player meets them (`src/data/decor.ts`; his stands `src/world/shopDecor.ts`, the sale
 // and the restock `src/game/decorShop.ts`, the card `src/ui/screens/decor/`, the house of records'
-// `src/world/homeDecor.ts`). A hero with a stash of commons, magics and a legendary he doesn't take walks into the
+// `src/world/homeDecor.ts`). A hero carrying commons, magics and a legendary he doesn't take walks into the
 // shop: every spot shows a piece, none twice. At the first spot E opens the card, within the window, asking the
-// piece's price; Buy takes the least of the stash that pays, the stash charged that much and no more, the piece his
-// and saved, the spot bare and not to be used. Out of the shop and back a little before the spot's restock: still
+// piece's price; Buy takes the least of what he carries that pays, the inventory charged that much and no more, the
+// piece his and saved, the spot bare and not to be used. Out of the shop and back a little before the spot's restock: still
 // bare; out and back past it: stocked, with a piece the slot doesn't own. The house of records' half (its display
 // spots on the room's own furniture, the placement menu) is `decorRecords.ts`. No pipeline is made in either room;
 // each is counted and pictured. `--canary` plants a fault in each check, which it must catch.
@@ -60,8 +60,8 @@ export interface DecorOptions {
 const card = (): HTMLElement => document.getElementById('decor-buy')!;
 const cardShown = (): boolean => !card().classList.contains('hidden');
 
-/** The stash the hero comes with: every rung of level 1 gear, worth more than the dearest piece asks (`curioWorth`). */
-function stashOf(): Item[] {
+/** The gear the hero carries in: every rung of level 1 gear, worth more than the dearest piece asks (`curioWorth`). */
+function gearOf(): Item[] {
   const cls = CLASSES[G.profile.classId];
   const of = (rarity: Item['rarity'], count: number): Item[] =>
     Array.from({ length: count }, () => makeItem({ rarity, ilvl: 1, cls }));
@@ -202,12 +202,12 @@ async function buyAtFirstSpot(lab: Lab, f: Findings, canary: boolean): Promise<D
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   f.moments.push(await lab.screen('decor-card', ['the buy card'], '#decor-buy .db-box'));
-  const before = G.profile.stash.map((it) => it.id);
+  const before = G.profile.inventory.map((it) => it.id);
   const sized = cardSize();
   const pay = payFor(G.profile, id);
   await lab.clickOn(card().querySelector('.db-buy')!);
   await lab.step(SETTLE);
-  stashCharged(f, before, pay, id);
+  inventoryCharged(f, before, pay, id);
   const now = cardSize();
   f.lines.push(`the card ${sized.width.toFixed(0)} by ${sized.height.toFixed(0)} px, once bought `
     + `${now.width.toFixed(0)} by ${now.height.toFixed(0)}`);
@@ -224,14 +224,14 @@ async function buyAtFirstSpot(lab: Lab, f: Findings, canary: boolean): Promise<D
 
 /** After Buy: the pieces paid gone and nothing else, what was paid within one piece of the price, the curio his and
  *  saved, the spot bare and not there to use. */
-function stashCharged(f: Findings, before: string[], pay: Item[], id: DecorId): void {
-  const after = new Set(G.profile.stash.map((it) => it.id));
+function inventoryCharged(f: Findings, before: string[], pay: Item[], id: DecorId): void {
+  const after = new Set(G.profile.inventory.map((it) => it.id));
   const gone = before.filter((it) => !after.has(it));
   const paid = worthOf(pay);
   f.lines.push(`bought: ${pay.length} pieces given (${pay.map((it) => it.rarity).join(', ')}, value ${paid}), `
-    + `${gone.length} gone from the stash, ${G.profile.stash.length} left`);
+    + `${gone.length} gone from the inventory, ${G.profile.inventory.length} left`);
   if (gone.length !== pay.length || pay.some((it) => after.has(it.id))) {
-    f.problems.push(`the stash lost ${gone.length} pieces, not the ${pay.length} paid`);
+    f.problems.push(`the inventory lost ${gone.length} pieces, not the ${pay.length} paid`);
   }
   // (enough, and no piece given that wasn't needed: without the least of them it would fall short)
   const least = Math.min(...pay.map(curioWorth));
@@ -241,7 +241,7 @@ function stashCharged(f: Findings, before: string[], pay: Item[], id: DecorId): 
   if (!decorOf(G.profile).includes(id)) f.problems.push(`the ${id} bought isn't the hero's`);
   const saved = loadProfile(G.profile.classId);
   if (!decorOf(saved).includes(id)) f.problems.push(`the ${id} bought wasn't saved`);
-  if (saved.stash.some((it) => gone.includes(it.id))) f.problems.push('the stash saved still holds what was paid');
+  if (saved.inventory.some((it) => gone.includes(it.id))) f.problems.push('the inventory saved still holds what was paid');
 }
 
 /** The spot sold read bare, its object away, and nothing to use there. */
@@ -268,7 +268,7 @@ const commonsBeside = (rarity: CurioRarity): number => Math.min(COMMONS_BESIDE, 
 /**
  * Gear of the rarity a piece is priced in pays it, its tag's count exactly (from play, Kenneth's: "not everything
  * should cost legendaries"; any gear may pay): at the second spot, with twice the piece's count of its rarity in the
- * stash and a few commons, the card's own pick is exactly its count of that rarity and "Enough"; the rest of them picked
+ * inventory and a few commons, the card's own pick is exactly its count of that rarity and "Enough"; the rest of them picked
  * by hand, it says he gives no change; Buy takes those picked and keeps the commons. The tag in the shop says the same
  * count (`priceTag`). `canary` hands the gear back after the sale. (The pieces were all priced in legendaries once.)
  */
@@ -284,7 +284,7 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
   const cls = CLASSES[G.profile.classId];
   const commons = Array.from({ length: beside }, () => makeItem({ rarity: 'common', ilvl: 1, cls }));
   const legendaries = Array.from({ length: count * 2 }, () => makeItem({ rarity, ilvl: 1, cls }));
-  G.profile.stash = [...commons, ...legendaries];
+  G.profile.inventory = [...commons, ...legendaries];
   saveProfile(G.profile);
   // (through his eyes: over the shoulder the view's middle rests nearer the first spot beside it, and E takes what the
   // view looks at, its prompt saying so)
@@ -314,11 +314,11 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
     '#decor-buy .db-box'));
   await lab.clickOn(card().querySelector<HTMLElement>('.db-buy')!);
   await lab.step(SETTLE);
-  if (canary) G.profile.stash.push(...legendaries);
+  if (canary) G.profile.inventory.push(...legendaries);
   const saved = loadProfile(G.profile.classId);
-  const taken = legendaries.filter((it) => !G.profile.stash.some((left) => left.id === it.id)
-    && !saved.stash.some((left) => left.id === it.id)).length;
-  const kept = commons.filter((it) => G.profile.stash.some((left) => left.id === it.id)).length;
+  const taken = legendaries.filter((it) => !G.profile.inventory.some((left) => left.id === it.id)
+    && !saved.inventory.some((left) => left.id === it.id)).length;
+  const kept = commons.filter((it) => G.profile.inventory.some((left) => left.id === it.id)).length;
   f.lines.push(`bought with ${rarity}: ${taken} of ${count * 2} taken, ${kept} of ${beside} commons kept, the ${id} `
     + `${decorOf(saved).includes(id) ? 'his and saved' : 'not his'}`);
   if (taken !== count * 2) f.problems.push(`the gear paid for a curio wasn't all taken (${taken} of ${count * 2})`);
@@ -344,7 +344,7 @@ async function restocked(lab: Lab, f: Findings, canary: boolean): Promise<void> 
   if (!next) f.problems.push('the spot sold was never stocked again');
 }
 
-/** what the stash is given: gear of level 1 of every rung, worth more than the dearest piece (an ultimate) */
+/** what the inventory is given: gear of level 1 of every rung, worth more than the dearest piece (an ultimate) */
 const COMMONS = 20;
 const MAGICS = 8;
 const RARES = 6;
@@ -453,7 +453,7 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   lab.drawing = true;
   const p = G.profile = loadProfile(G.profile.classId);
   p.decor = [];
-  p.stash = stashOf();
+  p.inventory = gearOf();
   p.odoSold = undefined;
   saveProfile(p);
   holdShopClock(TODAY);

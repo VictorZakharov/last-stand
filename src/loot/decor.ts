@@ -157,14 +157,16 @@ export function curioWorth(item: Item): number {
   return CURIO_WORTH[item.rarity] * (1 + VALUE_PER_LEVEL * Math.max(0, item.ilvl - 1));
 }
 
-/** What of the stash can pay for a curio: any piece, but what an open trade's offer holds; the least worth first. */
+/** What of the inventory can pay for a curio: any piece, but what an open trade's offer holds; the least worth first
+ *  (what he carries, as Odo's wares are paid for: #1116 split the stash into the inventory and the stash, and the
+ *  stash's chest is in his house). */
 export const payableFor = (p: Profile): Item[] =>
-  p.stash.filter((it) => !tradeLocked.has(it.id)).sort((a, b) => curioWorth(a) - curioWorth(b));
+  p.inventory.filter((it) => !tradeLocked.has(it.id)).sort((a, b) => curioWorth(a) - curioWorth(b));
 
 /**
- * The pieces of the stash that pay for curio `id` at least cost: the least worth first, so a few commons go before
+ * The pieces of the inventory that pay for curio `id` at least cost: the least worth first, so a few commons go before
  * anything better, until they're enough, then any piece dropped that isn't needed, the biggest first (none of the
- * hero's best gear given for a trinket). Empty when the whole stash he'd take is worth too little.
+ * hero's best gear given for a trinket). Empty when all he carries that he'd take is worth too little.
  */
 export function payFor(p: Profile, id: DecorId): Item[] {
   const asked = DECOR[id].price - 1e-6;
@@ -188,13 +190,13 @@ export function payFor(p: Profile, id: DecorId): Item[] {
 /** The worth of `items` to him toward a curio. */
 export const worthOf = (items: readonly Item[]): number => items.reduce((sum, it) => sum + curioWorth(it), 0);
 
-/** Curio `id` bought by `p` with the stash's pieces `ids`: they leave the stash for good, the curio is his; saved.
- *  False (nothing changed) when they aren't all in the stash and his to give, or are worth less than he asks. */
+/** Curio `id` bought by `p` with the inventory's pieces `ids`: they leave it for good, the curio is his; saved.
+ *  False (nothing changed) when they aren't all in the inventory and his to give, or are worth less than he asks. */
 export function buyDecor(p: Profile, id: DecorId, ids: readonly string[]): boolean {
   const unique = new Set(ids);
   const given = payableFor(p).filter((it) => unique.has(it.id));
   if (!unique.size || given.length !== unique.size || worthOf(given) < DECOR[id].price - 1e-6) return false;
-  p.stash = p.stash.filter((it) => !unique.has(it.id));
+  p.inventory = p.inventory.filter((it) => !unique.has(it.id));
   p.decor = [...decorOf(p), id];
   saveProfile(p);
   setOut(p, id);
