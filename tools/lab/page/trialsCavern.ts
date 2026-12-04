@@ -2,7 +2,8 @@
 // walked at the rim from the island's middle the ways it drops away (W held, as a player walks), and must stop short of
 // it: on the island, inside its guard. Pictured: through his eyes at the way in, over his shoulder at the rim looking
 // out over the drop, and from the developer mode's free camera, across the drop at the island, down over its edge
-// to the water, up from its floor at the roof, and up across the cavern at it; what the engine draws at the first two said (draws, triangles).
+// to the water, up from its floor at the roof, up across the cavern at it, and from the edge across and down; what
+// the engine draws at the first two said (draws, triangles).
 // Its canary lets the wall go (its keeping-in a no-op): walked so, he must be found past the rim.
 import type { Lab, Pictured } from './lab';
 import { Vec3 } from './sceneApi.ts';
@@ -27,6 +28,8 @@ const RIM_KEEP = 0.3;
 const RIM_STAND = -2.0;
 /** the way round the free camera looks down over the drop from (rad about y) */
 const DOWN_WAY = -2.2;
+/** the way round the island the edge's view looks out across the drop from (rad about y) */
+const EDGE_LOOK = 2.4;
 /** the frames a stand or a view settles for */
 const SETTLE = 20;
 /** the frames between looks at whether he's still moving */
@@ -136,6 +139,13 @@ async function cavernPictured(lab: Lab, moments: Pictured[]): Promise<string[]> 
   const beyond = new Vec3(-18, -2, 11);
   const vault = new Vec3(14, ROOF * 0.62, -20);
   moments.push(await fromFreeCamera(lab, 'trials-wide-roof', beyond, vault, 'across the cavern, up at its roof'));
+  // (from the island's edge, looking across the drop and down to the far walls' foot)
+  // (a step out past the rim and a little up, so the rim's own stones don't fill the frame)
+  const edgeAt = islandReach(EDGE_LOOK) + 1.2;
+  const edge = new Vec3(Math.sin(EDGE_LOOK) * edgeAt, 3, Math.cos(EDGE_LOOK) * edgeAt);
+  const farFoot = new Vec3(Math.sin(EDGE_LOOK) * 40, -DROP * 0.55, Math.cos(EDGE_LOOK) * 40);
+  const edgeNote = 'from the edge, across and down the drop';
+  moments.push(await fromFreeCamera(lab, 'trials-edge-across', edge, farFoot, edgeNote));
   return costs;
 }
 

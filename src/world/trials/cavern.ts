@@ -16,13 +16,21 @@ import { nearGlow } from '../../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo, type Updater } from '../props';
+import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import {
   CAVERN, cavernReach, DROP, ease, frontOf, guardReach, islandReach, OPENING, ROOF, WALLS_TO, WAY, wrap,
 } from './shape';
 import { STONE } from '../../data/houses/trials';
 
 /** the cavern's slices round the middle, its columns and rows (the walls up to `WALLS_TO`, the roof over them) */
-const SLICES = 16, AROUND = 160, WALL_ROWS = 46, ROOF_ROWS = 32;
+const SLICES = 16, AROUND = 160, WALL_ROWS = 80, ROOF_ROWS = 32;
+/** the walls' and the cliffs' columns round the middle: finer than the roof's, for their buttresses and fissures */
+const WALL_AROUND = 256, CLIFF_AROUND = 256;
+/** the walls: their buttresses' depth (m), fissures' depth (m), strata's height and overhang (m), caves' depth (m) and
+ *  the scree's reach out from their foot into the water (m) */
+const WALL = { buttress: 6, fissure: 5, strata: 4.2, overhang: 1.5, cave: 18, scree: 10 };
+/** the crystal veins in the walls, the roots hanging from the island's rim, and the natural columns in the water */
+const VEINS = 18, ROOTS = 80, COLUMNS = 10;
 /** the roof's layers: how tall each band of rock is (m), the share of a band its step takes, and how far a band's
  *  underside overhangs the one over it (m) */
 const LAYER = { tall: 3.4, step: 0.3, overhang: 2.2 };
@@ -33,7 +41,7 @@ const DRIPS = { clusters: 46, broken: 0.22 };
 /** the rock masses hanging from the roof, and the crystal clusters among them */
 const MASSES = 22, ROOF_CRYSTALS = 7;
 /** the island's floor's rings out to its rim, and the cliffs' rows down to the water */
-const TOP_RINGS = 22, CLIFF_ROWS = 34;
+const TOP_RINGS = 22, CLIFF_ROWS = 64;
 /** the cavern's foot under the water, so no edge shows (m under the floor) */
 const FOOT = DROP + 4;
 
@@ -82,12 +90,24 @@ function cavernAt(a: number, v: number, out: RockPoint): RockPoint {
   const chip = valueNoise3(x * 0.7, y * 0.7, z * 0.7, 172) - 0.5;
   // (ledges: the push held flat over bands of height, so the walls break in steps)
   const ledge = Math.round((valueNoise3(x * 0.09, y * 0.11, z * 0.09, 174) - 0.5) * 3) * 1.6;
-  const front = frontOf(a), nearFloor = 1 - ease(10, 16, Math.abs(y - 3));
+  const front = frontOf(a), nearFloor = 1 - ease(10, 16, Math.abs(y - 3)), nearBody = 1 - ease(6, 12, Math.abs(y - 3));
   // (ribs and fissures running up the walls, sharp-edged, and a coarser chip: no smooth face anywhere)
   const rib = 1 - 2 * Math.abs(valueNoise3(x * 0.22, y * 0.025, z * 0.22, 179) - 0.5);
   const coarse = valueNoise3(x * 0.3, y * 0.3, z * 0.3, 180) - 0.5;
   let push = 9 * lump + 3.6 * ridge + 0.9 * chip + ledge + 3.2 * rib + 1.8 * coarse;
-  const roof = ease(WALLS_TO - 6, WALLS_TO + 4, y);
+  const roof = ease(WALLS_TO - 6, WALLS_TO + 4, y), wall = 1 - roof;
+  if (wall > 0) {
+    // (the walls: buttresses standing in from the face, fissures running up into it, strata stepping in layers each
+    // overhanging the one under, caves, and scree spreading from their foot into the water)
+    const buttress = ease(0.55, 0.68, valueNoise3(Math.sin(a) * 7, y * 0.012, Math.cos(a) * 7, 181));
+    const fissure = Math.max(0, 1 - Math.abs(valueNoise3(x * 0.35, y * 0.018, z * 0.35, 182) - 0.5) * 14);
+    const layer = y / WALL.strata + valueNoise3(x * 0.03, 0.2, z * 0.03, 183) * 3;
+    const strata = ease(0.72, 1, layer - Math.floor(layer));
+    const cave = Math.max(0, valueNoise3(x * 0.05, y * 0.06, z * 0.05, 184) - 0.6) / 0.4;
+    const scree = ease(-DROP + 18, -DROP - 2, y) * (0.7 + 0.6 * valueNoise3(x * 0.1, 0.4, z * 0.1, 185));
+    push += wall * (-WALL.buttress * buttress + WALL.fissure * fissure - WALL.overhang * strata
+      + WALL.cave * cave * cave - WALL.scree * scree);
+  }
   if (roof > 0) {
     // (the roof rougher still: sharp ridges between its masses, deep recesses, the cleft over the stone)
     const sharp = 1 - 2 * Math.abs(valueNoise3(x * 0.07, y * 0.05, z * 0.07, 177) - 0.5);
@@ -95,7 +115,7 @@ function cavernAt(a: number, v: number, out: RockPoint): RockPoint {
     const cleft = 1 - ease(OPENING.round * 0.9, OPENING.round * 2.4, Math.hypot(x - STONE.x, z - STONE.z));
     push += roof * (5 * lump + 6 * sharp - 3 + RECESS.deep * hollow * hollow + (OPENING.rise + 4) * cleft);
   }
-  push *= 1 - 0.75 * front;
+  push *= 1 - 0.75 * front * Math.max(nearBody, roof * 0.5);
   // (the front's rock stands back from the island where a body is: pushed out only)
   if (front > 0.01) push = push * (1 - front * nearFloor) + Math.max(0, push) * front * nearFloor;
   out.pushed = push;
@@ -108,11 +128,33 @@ function cavernAt(a: number, v: number, out: RockPoint): RockPoint {
 /** The cavern's colour at `p`, pushed out by `pushed` (linear RGB into `out` at `i`): a cold grey in bands of strata,
  *  darker in its recesses and down toward the water, paler on what stands out. */
 function cavernShade(p: Vec3, pushed: number, out: Float32Array, i: number): void {
-  const strata = 0.68 + 0.32 * Math.sin(p.y * 0.9 + valueNoise3(p.x * 0.05, p.y * 0.04, p.z * 0.05, 175) * 9);
+  // (the roof keeps its paler grey and broad strata, which Kenneth liked; the walls darker, in finer layers)
+  const up = ease(WALLS_TO - 6, WALLS_TO + 2, p.y);
+  const fine = 0.8 + 0.2 * Math.sin(p.y * 2.3 + valueNoise3(p.x * 0.06, p.y * 0.05, p.z * 0.06, 175) * 12);
+  const broad = 0.68 + 0.32 * Math.sin(p.y * 0.9 + valueNoise3(p.x * 0.05, p.y * 0.04, p.z * 0.05, 175) * 9);
+  const strata = fine * (1 - up) + broad * up;
   const stands = Math.min(1.5, Math.max(0.25, 1.05 - pushed * 0.07));
   const deep = 0.35 + 0.65 * ease(-DROP, 4, p.y);
-  const k = 0.5 * strata * stands * deep;
-  out.set([k * 0.84, k * 0.92, k], i * 3);
+  // (water seeping down it in dark streaks)
+  const wet = ease(0.6, 0.74, valueNoise3(p.x * 0.6, p.y * 0.015, p.z * 0.6, 186)) * (1 - ease(WALLS_TO - 4, WALLS_TO, p.y));
+  // (the front's rock darker: it stands nearest the stone's lights, and lit as the rest it read as pale plaster)
+  const front = frontOf(Math.atan2(p.x, p.z)) * (1 - up);
+  const k = (ROCK_GREY * (1 - up) + ROOF_GREY * up) * strata * stands * deep * (1 - 0.5 * wet) * (1 - 0.5 * front);
+  out.set([k * 0.84, k * (0.92 + 0.04 * wet), k * (1 + 0.1 * wet)], i * 3);
+}
+
+/** the cavern's rock's grey (linear, before its strata and recesses): dark, so its light catches its edges alone */
+const ROCK_GREY = 0.36, ROOF_GREY = 0.5;
+
+/** `g` (flat-shaded) shaded by which way each face looks: a ledge's top paler (dust, light from above), an
+ *  overhang's underside darker, so its layers read even in the dark. */
+function byFacing(g: Geometry): Geometry {
+  const n = g.attributes.normal, colour = g.attributes.color;
+  for (let i = 0; i < n.count; i++) {
+    const up = n.getY(i), k = up > 0 ? 1 + 0.6 * ease(0.35, 0.9, up) : 1 - 0.45 * ease(0.2, 0.8, -up);
+    colour.setXYZ(i, colour.getX(i) * k, colour.getY(i) * k, colour.getZ(i) * k);
+  }
+  return g;
 }
 
 /** A grid of points made by `point(i / cols, j / rows)`, coloured by `shade`, its UVs by `uvAt`: wound so a grid
@@ -186,11 +228,19 @@ function islandPoint(a: number, depth: number, out: Vec3): number {
     return 0;
   }
   const y = -depth * (DROP + 2);
-  const lean = 1 - 0.1 * ease(0, 24, -y) + 0.35 * ease(DROP - 12, DROP + 2, -y) ** 2;
+  // (narrowing down into the dark, then spreading in scree at the water)
+  const lean = 1 - 0.1 * ease(0, 24, -y) - 0.22 * ease(16, DROP, -y) + 0.45 * ease(DROP - 10, DROP + 2, -y) ** 2;
   const x = x0 * rim, z = z0 * rim;
-  const lump = valueNoise3(x * 0.2, y * 0.08, z * 0.2, 215) - 0.5, chip = valueNoise3(x * 0.8, y * 0.5, z * 0.8, 216) - 0.5;
+  const lump = valueNoise3(x * 0.2, y * 0.06, z * 0.2, 215) - 0.5, chip = valueNoise3(x * 0.8, y * 0.5, z * 0.8, 216) - 0.5;
   const ledge = Math.round((valueNoise3(x * 0.12, y * 0.14, z * 0.12, 217) - 0.5) * 3) * 0.9;
-  const push = (2.4 * lump + 0.6 * chip + ledge) * ease(0, 1.5, -y);
+  // (crags running down it, sharp-edged; cracks cut into it; each band of its strata jutting out at its top, a ledge
+  // over the band under it)
+  const crag = 1 - 2 * Math.abs(valueNoise3(x * 0.45, y * 0.035, z * 0.45, 219) - 0.5);
+  const crack = Math.max(0, 1 - Math.abs(valueNoise3(x * 0.9, y * 0.03, z * 0.9, 220) - 0.5) * 12);
+  const layer = -y / 3.2 + valueNoise3(x * 0.1, 0.3, z * 0.1, 221) * 2, jut = ease(0.7, 1, layer - Math.floor(layer));
+  let push = (4 * lump + 2.4 * crag - 2.6 * crack + 0.8 * chip + 1.4 * jut + ledge) * ease(0, 1.5, -y);
+  // (never jutting far out just under the rim, where it would hide the drop from the island)
+  push = Math.min(push, 0.5 + 0.12 * -y);
   const r = rim * lean + push;
   out.set(x0 * r, y - 0.2, z0 * r);
   return push;
@@ -199,10 +249,10 @@ function islandPoint(a: number, depth: number, out: Vec3): number {
 /** The island's colour at `p` (linear RGB into `out` at `i`): its floor a dark worn grey, the rim's lip paler, the
  *  cliffs cold grey in strata going dark down to the water. */
 function islandShade(p: Vec3, pushed: number, out: Float32Array, i: number): void {
-  const strata = 0.72 + 0.28 * Math.sin(p.y * 1.3 + valueNoise3(p.x * 0.1, p.y * 0.08, p.z * 0.1, 218) * 6);
-  const down = p.y < -0.3 ? 0.45 + 0.55 * ease(-DROP * 0.8, -0.3, p.y) : 1;
+  const strata = 0.8 + 0.2 * Math.sin(p.y * 2.1 + valueNoise3(p.x * 0.15, p.y * 0.08, p.z * 0.15, 218) * 10);
+  const down = p.y < -0.3 ? 0.3 + 0.7 * ease(-DROP * 0.7, -0.3, p.y) : 1;
   // (the floor's skin dark, seen only between the flagstones and where they're gone)
-  const k = (p.y > -0.3 ? 0.11 + Math.max(0, p.y) * 0.9 : 0.4 * strata) * down * Math.min(1.4, 1 + pushed * 0.08);
+  const k = (p.y > -0.3 ? 0.11 + Math.max(0, p.y) * 0.9 : ROCK_GREY * strata) * down * Math.min(1.4, 1 + pushed * 0.08);
   out.set([k * 0.86, k * 0.92, k], i * 3);
 }
 
@@ -221,18 +271,20 @@ export function spire(seed: number, thick: number, long: number, point = 0.04): 
 /** A stack of rock standing up out of the water: a lumpy column narrowing a little as it rises, broken off ragged at
  *  its top; its foot at 0, `long` m tall, `thick` m round at its foot. */
 function stack(seed: number, thick: number, long: number): Geometry {
-  const g = shapes.cylinder(thick * 0.55, thick, long, 10, 14).translate(0, long / 2, 0), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z);
-    const lump = valueNoise3(Math.sin(a) * 1.5, y * 0.12, Math.cos(a) * 1.5, seed) - 0.5;
-    const k = 1 + 0.45 * lump;
-    // (its top broken: the rim's points dropped by their own amounts, its middle sunk)
-    const top = y > long - 0.01 ? -(valueNoise3(Math.sin(a) * 3, 0.5, Math.cos(a) * 3, seed + 1)) * thick * 0.9 : 0;
-    p.setXYZ(i, x * k, y + top, z * k);
+  // (blocks of rock one on another, each its own size and a little off the one under, as a column weathers apart;
+  // a plain lumpy cylinder read as a dark slab standing in the water)
+  const rng = mulberry(seed), blocks: Geometry[] = [];
+  let y = 0;
+  while (y < long) {
+    const t = y / long, tall = thick * (0.9 + rng() * 0.9), round = thick * (1 - 0.4 * t) * (0.75 + rng() * 0.35);
+    const block = boulderGeo(seed * 31 + blocks.length, 1, 1).scale(round, tall * 0.62, round * (0.75 + rng() * 0.4));
+    block.rotateY(rng() * TAU).translate((rng() - 0.5) * thick * 0.35, y + tall * 0.3, (rng() - 0.5) * thick * 0.35);
+    blocks.push(block);
+    y += tall * 0.8;
   }
-  const flat = g.toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
+  const g = mergeGeometries(blocks.map((b) => b.toNonIndexed()));
+  g.computeVertexNormals();
+  return byFacing(hungRock(g, seed));
 }
 
 /** A shard of crystal: a six-sided prism coming to a point, its foot at 0 and its tip `long` m up. */
@@ -257,6 +309,8 @@ function softSliver(): ReturnType<typeof textureFromCanvas> {
 
 /** the haze down the drop: the heights of its layers (m) and how bright they are */
 const HAZE = { at: [-DROP * 0.45, -DROP * 0.75], opacity: 0.09 };
+/** the mist lying on the water: its height over it (m) and how bright */
+const MIST = { over: 2.5, opacity: 0.16 };
 
 /** The haze's picture: soft drifts of it, thicker away from the middle (where the island stands over it), gone at
  *  its rim. */
@@ -322,11 +376,13 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
   const rng = mulberry(9157);
   // --- the island: its floor's skin out to the rim, the rim's lip, the cliffs under it to the water ---
   const islandUV = (u: number, p: Vec3): [number, number] => p.y > -0.4 ? [p.x / 4, p.z / 4] : [u * TAU * 14 / 4, p.y / 4];
-  const top = new Mesh(grid(AROUND, TOP_RINGS, (u, v, at) => islandPoint(u * TAU, v - 1, at), islandShade, islandUV), M.rock);
+  const top = new Mesh(grid(AROUND, TOP_RINGS, (u, v, at) => islandPoint(u * TAU, v - 1, at), islandShade, islandUV),
+    M.rock);
   top.receiveShadow = true;
   top.name = 'island';
   group.add(top);
-  const cliffs = new Mesh(grid(AROUND, CLIFF_ROWS, (u, v, at) => islandPoint(u * TAU, v, at), islandShade, islandUV), M.rock);
+  const cliffFaces = grid(CLIFF_AROUND, CLIFF_ROWS, (u, v, at) => islandPoint(u * TAU, v, at), islandShade, islandUV);
+  const cliffs = new Mesh(byFacing(faceted(cliffFaces)), M.rock);
   cliffs.receiveShadow = true;
   cliffs.name = 'cliffs';
   group.add(cliffs);
@@ -340,11 +396,11 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
     const slice = new Node();
     slice.name = `rock ${s}`;
     group.add(slice);
-    const g = faceted(grid(AROUND / SLICES, WALL_ROWS, (u, v, p) => {
+    const g = byFacing(faceted(grid(WALL_AROUND / SLICES, WALL_ROWS, (u, v, p) => {
       cavernAt(a0 + u * TAU / SLICES, v * wallShare, at);
       p.copy(at.p);
       return at.pushed;
-    }, cavernShade, cavernUV(a0)));
+    }, cavernShade, cavernUV(a0))));
     const mesh = new Mesh(g, M.rock);
     mesh.receiveShadow = true;
     slice.add(mesh);
@@ -443,11 +499,11 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
   crack.name = 'light crack';
   ceiling.add(crack);
   // --- stacks of rock standing up out of the water between the island and the far walls, broken off at their tops ---
-  for (let k = 0; k < 7; k++) {
-    const a = Math.PI * (0.32 + 1.36 * (k / 6)) * (k % 2 ? 1 : -1) + (rng() - 0.5) * 0.2;
-    const r = 24 + rng() * 12, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    const long = DROP - 6 + rng() * 22, thick = 3 + rng() * 3;
-    const column = new Mesh(stack(1300 + k, thick, long), M.loose);
+  for (let k = 0; k < COLUMNS; k++) {
+    const a = Math.PI * (0.32 + 1.36 * (k / (COLUMNS - 1))) * (k % 2 ? 1 : -1) + (rng() - 0.5) * 0.2;
+    const r = 37 + rng() * 6, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    const long = DROP - 10 + rng() * 26, thick = 2 + rng() * 1.6;
+    const column = new Mesh(stack(1300 + k, thick, long), M.rock);
     column.position.set(x, -FOOT, z);
     column.rotation.set((rng() - 0.5) * 0.08, rng() * TAU, (rng() - 0.5) * 0.08);
     group.add(column);
@@ -474,6 +530,45 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       cluster.add(shard);
     }
   }
+  // --- veins of crystal in the walls' rock, a line of small shards along each, glowing in the dark ---
+  for (let k = 0; k < VEINS; k++) {
+    const a = Math.PI * (0.5 + rng() * 1.0) * (k % 2 ? 1 : -1), y0 = -34 + rng() * 52;
+    let y = y0, turn = a;
+    for (let n = 0; n < 7; n++) {
+      cavernAt(turn, ((y + FOOT) / (WALLS_TO + FOOT)) * wallShare, at);
+      const shard = new Mesh(crystalShard(0.1 + rng() * 0.12, 0.5 + rng() * 1.1), glass);
+      shard.position.copy(at.p).multiplyScalar(0.992);
+      shard.rotation.set((rng() - 0.5) * 0.8, turn + Math.PI, (rng() - 0.5) * 1.2);
+      group.add(shard);
+      y += 0.9 + rng() * 0.6;
+      turn += (rng() - 0.5) * 0.03;
+    }
+  }
+  // --- roots and hanging growth down from the island's rim, thin and dark ---
+  const strands: Geometry[] = [];
+  for (let k = 0; k < ROOTS; k++) {
+    const a = rng() * TAU;
+    if (frontOf(a) > 0.2) continue;
+    const r = islandReach(a) - 0.1, long = 1.2 + rng() * rng() * 7;
+    const strand = shapes.cylinder(0.05 + rng() * 0.04, 0.012, long, 4).translate(0, -long / 2, 0);
+    strand.rotateZ((rng() - 0.5) * 0.25).translate(Math.sin(a) * r, -0.15, Math.cos(a) * r);
+    strands.push(strand.toNonIndexed());
+  }
+  const roots = new Mesh(mergeGeometries(strands), new LitMaterial({ color: 0x252b1c, roughness: 0.95 }));
+  roots.name = 'roots';
+  group.add(roots);
+  // --- rubble on the scree at the walls' foot, down into the water ---
+  for (let k = 0; k < 36; k++) {
+    const a = rng() * TAU;
+    if (frontOf(a) > 0.3) continue;
+    const y = -DROP + rng() * 9;
+    cavernAt(a, ((y + FOOT) / (WALLS_TO + FOOT)) * wallShare, at);
+    const round = 1 + rng() * 2.4, block = new Mesh(byFacing(hungRock(faceted(boulderGeo(1700 + k, 1, 1)), 1700 + k)), M.rock);
+    block.scale.setScalar(round);
+    block.position.copy(at.p).multiplyScalar(0.96);
+    block.rotation.set(rng(), rng() * TAU, rng());
+    group.add(block);
+  }
   // --- lamps far off on the walls' ledges, a warm point each against the cold (no light of their own) ---
   const ember = nearGlow(new UnlitMaterial({ color: new Color(0xffb35a).multiplyScalar(2.2) }));
   for (let k = 0; k < 7; k++) {
@@ -495,8 +590,8 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       map: soft, color: new Color(0x8fd8ff), transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
     }));
     const pos: number[] = [], uv: number[] = [], index: number[] = [];
-    for (let k = 0; k < 70; k++) {
-      const a = rng() * TAU, r = 12 + rng() * 30, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    for (let k = 0; k < 110; k++) {
+      const a = rng() * TAU, r = 12 + rng() * 34, x = Math.sin(a) * r, z = Math.cos(a) * r;
       const w = 0.06 + rng() * 0.12, l = w * (6 + rng() * 10), turn = rng() * TAU, c = Math.cos(turn), s = Math.sin(turn);
       const base = pos.length / 3;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -531,6 +626,16 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
     layer.userData.noBake = true;
     group.add(layer);
   }
+  const mistLook = nearGlow(new UnlitMaterial({
+    map: haze.map, color: new Color(0x6aa8d8), transparent: true, opacity: MIST.opacity,
+    blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+  }));
+  const mist = new Mesh(shapes.plane(CAVERN.far * 2.2, CAVERN.far * 2.2).rotateX(-Math.PI / 2), mistLook);
+  mist.position.y = -DROP + MIST.over;
+  mist.rotation.y = 0.6;
+  mist.userData.noBake = true;
+  mist.name = 'mist';
+  group.add(mist);
   // --- the way up: steps of rough stone rising into the dark of the rock at the front, the dark beyond them ---
   const way = new Node();
   way.name = 'the way up';
