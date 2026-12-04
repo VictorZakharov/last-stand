@@ -92,9 +92,12 @@ let plateLabel: Label | null = null;
 let plateKey = '';
 /** the plate's clickable rarity counts, each in px of its art from its top left */
 let plateSpans: PlateSpan[] = [];
+/** the pile's item lost next, whose time left the plate tells (its id, rarity and whole seconds), for the lab */
+let plateNext: { id: string; rarity: RarityId; second: number } | null = null;
 /** the lab's canaries (`lab ui --states floorCrowd --canary`): an opened rarity's tags laid with no heed of the plate,
- *  and a folded pile's unshown items hovered (their cards over the plate), as #1022's earlier rounds had them */
-export const FLOOR_PLANTS = { tagsOnPlate: false, hoverFolded: false };
+ *  a folded pile's unshown items hovered (their cards over the plate), as #1022's earlier rounds had them, and the
+ *  plate's clock telling the item lost last instead of next */
+export const FLOOR_PLANTS = { tagsOnPlate: false, hoverFolded: false, plateLatest: false };
 
 interface Drop extends GroundDrop {
   /** its name over it, with its icon, in its rarity's colour (pickable: a click, or a tap and another) */
@@ -559,6 +562,12 @@ export function receiveItem(item: Item): void {
 /** Everything on the floor, as the games tell each other about it (for a guest joining). */
 export const groundDrops = (): GroundDrop[] => [...drops.values()].map((d) => ({ id: d.id, item: d.item, x: d.x, z: d.z, fx: d.fx, fz: d.fz, left: d.left }));
 
+/** A drop given `seconds` left, for the lab: a pile thrown at once has every item's time the same. */
+export function setDropLeft(id: string, seconds: number): void {
+  const d = drops.get(id);
+  if (d) d.left = Math.max(0, Math.min(LASTS, seconds));
+}
+
 /** Whatever is left on the floor is lost (a run starts, or a guest leaves the host's lobby). */
 export function clearGround(): void {
   if (preview) { preview = null; recolour = true; }
@@ -678,9 +687,15 @@ const TITLE_STYLE: TextStyle = { face: 'display', size: 13, color: '#e8ddc4', sh
 const PLATE_RARITIES = 4;
 /** a rarity's count on the plate, where a click opens it (px of the plate's art from its top left) */
 interface PlateSpan { rarity: RarityId; x: number; y: number; w: number; h: number }
-function plateArt(total: number, entries: { rarity: RarityId; n: number }[], best: number): LabelArt {
+function plateArt(total: number, entries: { rarity: RarityId; n: number }[], best: number, next: { rarity: RarityId; second: number }): LabelArt {
   const title = `${total} items · best ${best} +`;
   const head = measure(title, TITLE_STYLE);
+  // (the next item to go: its time left after the title, in its rarity's colour, as a tag's is after its name; its
+  // room the widest a time can be, so the plate never changes its width as the seconds go)
+  const clockStyle: TextStyle = { ...CLOCK_STYLE, color: rarityOf(next.rarity).color };
+  const clock = measure(clockOf(next.second), clockStyle);
+  const clockGap = 8;
+  const titleW = head.w + clockGap + clockWidth();
   // (each count its own span: the lab clicks one to open that rarity; the dots between are none)
   type Part = { text: Measured; style: TextStyle; rarity: RarityId | null };
   const lines: Part[][] = [];
@@ -694,7 +709,7 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
   const widthOf = (line: Part[]): number => line.reduce((w, p) => w + p.text.w, 0);
   const lineH = measure('Ag', COUNT_STYLE).h;
   const pad = { top: 3, right: 10, bottom: 3, left: 10 };
-  const inner = Math.max(head.w, ...lines.map(widthOf));
+  const inner = Math.max(titleW, ...lines.map(widthOf));
   const w = 2 + pad.left + inner + pad.right, h = 2 + pad.top + head.h + 2 + lineH * lines.length + pad.bottom;
   // (kept for the pointer, in the art's px from the plate's top left: hit-tested against the drawn box)
   plateSpans = [];
@@ -708,7 +723,8 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
       x += part.text.w;
     }
   });
-  const tx = 1 + pad.left + (inner - head.w) / 2;
+  const tx = 1 + pad.left + (inner - titleW) / 2;
+  const cx = tx + titleW - clock.w;
   return {
     w, h,
     paint(c, s) {
@@ -721,6 +737,7 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
       c.stroke();
       c.globalAlpha = 1;
       drawText(c, head, tx, 1 + pad.top, TITLE_STYLE, s);
+      drawText(c, clock, cx, 1 + pad.top + (head.h - clock.h) / 2, clockStyle, s);
       for (const { part, x, y } of laid) {
         drawText(c, part.text, x, y, part.style, s);
         // (a rarity opened is underlined: its tags are the ones shown over the plate)
@@ -756,13 +773,16 @@ export function floorTagsShown(): { box: Box; at: { x: number; y: number } }[] {
 }
 
 /** The plate's box, the foot of its title and its clickable counts (css px) for the lab, or null while it's hidden. */
-export function floorPlate(): { x: number; y: number; w: number; h: number; titleH: number; spans: PlateSpan[] } | null {
+export function floorPlate(): {
+  x: number; y: number; w: number; h: number; titleH: number; spans: PlateSpan[];
+  next: { id: string; rarity: RarityId; second: number } | null;
+} | null {
   const el = plateLabel;
   if (!el || !el.shown) return null;
   const u = uiScales.ui, b = el.box;
   const spans = plateSpans.map((s) => ({ rarity: s.rarity, x: b.x + s.x * u, y: b.y + s.y * u, w: s.w * u, h: s.h * u }));
   const titleH = spans.length ? Math.min(...spans.map((s) => s.y)) - b.y : b.h;
-  return { x: b.x, y: b.y, w: b.w, h: b.h, titleH, spans };
+  return { x: b.x, y: b.y, w: b.w, h: b.h, titleH, spans, next: plateNext && { ...plateNext } };
 }
 
 /** A plate click: its counts open or close that rarity's tags, anywhere else on it expands the pile whole (the
@@ -963,6 +983,7 @@ function hidePlate(): void {
   if (!plateLabel) { plateLabel = new Label(ORDER.floor); plateLabel.sizedBy = 'ui'; plateLabel.ax = plateLabel.ay = 0; }
   plateLabel.shown = false;
   plateKey = '';
+  plateNext = null;
 }
 
 /** The pile's plate shown over its lowest drop, kept on the screen: its box (css px), or null with no pile. It
@@ -970,9 +991,15 @@ function hidePlate(): void {
 function showPlate(candidates: { d: Drop; s: { x: number; y: number } }[], entries: { rarity: RarityId; n: number }[], best: number): Box | null {
   if (candidates.length === 0) { hidePlate(); return null; }
   const open = [...opened].sort().join(',');
-  const u = uiScales.ui, key = `${candidates.length}|${entries.map((e) => `${e.rarity}:${e.n}`).join(',')}|${best}|${open}`;
+  // (the item lost next: the least time left, told on the plate; at none it's gone and the next one's told)
+  const lasts = FLOOR_PLANTS.plateLatest ? (a: Drop, b: Drop) => b.left > a.left : (a: Drop, b: Drop) => b.left < a.left;
+  const soon = candidates.reduce((a, b) => (lasts(a.d, b.d) ? b : a)).d;
+  const next = { id: soon.id, rarity: soon.item.rarity, second: soon.shownSecond };
+  plateNext = next;
+  const u = uiScales.ui;
+  const key = `${candidates.length}|${entries.map((e) => `${e.rarity}:${e.n}`).join(',')}|${best}|${open}|${next.rarity}:${next.second}`;
   if (!plateLabel) { plateLabel = new Label(ORDER.floor); plateLabel.sizedBy = 'ui'; plateLabel.ax = plateLabel.ay = 0; }
-  if (key !== plateKey) { plateLabel.show(plateArt(candidates.length, entries, best)); plateKey = key; }
+  if (key !== plateKey) { plateLabel.show(plateArt(candidates.length, entries, best, next)); plateKey = key; }
   const el = plateLabel, w = el.size.w * u, h = el.size.h * u;
   const low = candidates.reduce((a, b) => (b.s.y > a.s.y ? b : a));
   const margin = 8;
