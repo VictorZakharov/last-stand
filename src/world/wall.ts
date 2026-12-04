@@ -343,6 +343,11 @@ export class Wall {
     return this.reach[(i + BINS) % BINS] * (1 - f) + this.reach[(i + 1) % BINS] * f;
   }
 
+  /** The parts named `name`, to have their use changed for a while (tools/lab: a canary's fault). */
+  named(name: string): { use: WallUse }[] {
+    return this.parts.filter((part) => part.name === name);
+  }
+
   /** What bounds the floor towards (x, z): the mesh, what it is to what moves, and the height it was met at (m); null
    *  where the wall's face or a gate's portal does. */
   boundAt(x: number, z: number): { name: string; use: WallUse; y: number } | null {

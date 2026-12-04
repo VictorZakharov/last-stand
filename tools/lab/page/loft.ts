@@ -30,7 +30,8 @@ import { RIDGE_UNDER } from '../../../src/world/rooms';
 import type { Obstacle } from '../../../src/types';
 import { HERO_RADIUS } from '../../../src/data/balance';
 import { putAway } from '../../../src/perf/consent';
-import { faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
+import { cameraYaw, faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
+import { STAIR_SIDE } from '../../../src/world/homeLoft';
 import { stand, viewAs } from './houses';
 import { toVillage } from './village';
 import { endFlight, flewFrom, flyTo, takeFlight, type Flown } from './perfFly';
@@ -53,6 +54,10 @@ const LONG_WALK = 720;
 const NEAR_SPOT = 0.45;
 /** how near the floor under him his height must stay (m): the damped follow trails a step's rise by a frame or two */
 const ON_FLOOR = 0.12;
+/** how far the camera may move across the view in a frame against him, walking the stair (m): it jerked left and right
+ *  up it, each step's edge taking the shoulder in and letting it out (from Victor's review of #1076, "also when walking
+ *  up the stairs camera jerks left/right") */
+const ACROSS_JERK = 0.05;
 /** how far short of a keep-off's line he may stop (m, past his own radius) */
 const SHORT_BY = 0.12;
 /** the hour of the day and of the night the cottage is pictured at */
@@ -106,6 +111,8 @@ interface Walk {
   toFloor?: number;
   straight?: boolean;
   frames?: number;
+  /** whether it walks the stair (the camera's jerks across the view read) */
+  stair?: boolean;
   ends: (at: Vec3) => string | null;
 }
 
@@ -119,7 +126,7 @@ const near = (at: Vec3, [x, z]: readonly [number, number]): boolean => Math.hypo
 const WALKS: readonly Walk[] = [
   {
     name: 'up the stair from the room', from: [STAIR_X, FOOT + 0.9], facing: Math.PI, to: [STAIR_X, ON_LOFT], toFloor: TOP,
-    ends: (at) => (at.z < FRONT - 0.2 && onLoft(at) ? null : 'never came up onto the loft'),
+    stair: true, ends: (at) => (at.z < FRONT - 0.2 && onLoft(at) ? null : 'never came up onto the loft'),
   },
   {
     name: 'along the loft to its middle', from: [STAIR_X, ON_LOFT], up: true, facing: Math.PI / 2, to: [1.2, ON_LOFT],
@@ -163,7 +170,7 @@ const WALKS: readonly Walk[] = [
   },
   {
     name: 'from the loft to the window seat by the planner', from: [1.0, -2.0], up: true, facing: -Math.PI / 2,
-    to: [...SEAT], frames: LONG_WALK,
+    to: [...SEAT], frames: LONG_WALK, stair: true,
     ends: (at) => (near(at, SEAT) && onRoom(at) ? null : 'never came down and under the loft'),
   },
 ];
@@ -286,6 +293,8 @@ async function walked(lab: Lab, w: Walk, pushOff: boolean): Promise<Read> {
   await standOn(lab, w.from, w.facing, w.up);
   let off = 0;
   let worstAt = 0;
+  // (the camera across the view against him, a frame to the next, while he's on the stair)
+  let across: number | null = null, jerk = 0;
   const frames = w.frames ?? WALK;
   G.player.walkTo = new Vec3(w.to[0], w.toFloor ?? 0, w.to[1]);
   routing.on = !w.straight;
@@ -301,6 +310,11 @@ async function walked(lab: Lab, w: Walk, pushOff: boolean): Promise<Read> {
         off = gap;
         worstAt = p.z;
       }
+      const eye = G.camera.position, yaw = cameraYaw();
+      const now = (eye.x - p.x) * Math.cos(yaw) - (eye.z - p.z) * Math.sin(yaw);
+      const onStair = p.x > X0 && p.x < X1 && p.z > FRONT && p.z < FOOT;
+      if (across !== null && w.stair && onStair) jerk = Math.max(jerk, Math.abs(now - across));
+      across = now;
     }
   } finally {
     routing.on = true;
@@ -313,8 +327,9 @@ async function walked(lab: Lab, w: Walk, pushOff: boolean): Promise<Read> {
   if (wrong) problems.push(`${w.name}: ${wrong} (at ${m(at.x)}, ${m(at.y)}, ${m(at.z)})`);
   const settledOff = Math.abs(at.y - groundHeight(at.x, at.z));
   if (settledOff > 0.02) problems.push(`${w.name}: stood ${m(settledOff)} m off the floor under him at its end`);
+  if (w.stair && jerk > ACROSS_JERK) problems.push(`${w.name}: the camera jerked ${m(jerk)} m across the view in a frame`);
   const line = `${w.name}: ended at ${m(at.x)}, ${m(at.y)} up, ${m(at.z)}; at worst ${m(off)} m `
-    + `off the floor under him on the way (at z ${m(worstAt)})`;
+    + `off the floor under him on the way (at z ${m(worstAt)})${w.stair ? `; the camera across the view ${m(jerk)} m a frame at most` : ''}`;
   return { lines: [line], problems };
 }
 
@@ -459,6 +474,14 @@ async function canaries(lab: Lab): Promise<boolean[]> {
   setRelief(was);
   await viewAs(lab, 'third');
   caught.push((await walked(lab, WALKS[2], true)).problems.length > 0);
+  // (the stair's sides walls to the boom again, as they were: the camera jerks across the view up the stair)
+  const sides = G.arena.wall.named(STAIR_SIDE);
+  for (const part of sides) part.use = 'wall';
+  try {
+    caught.push((await walked(lab, WALKS[0], false)).problems.length > 0);
+  } finally {
+    for (const part of sides) part.use = 'keep';
+  }
   // (a circle on the window seat's rug: the open floor and the walk there must both find it)
   const block: Obstacle = { x: SEAT[0], z: SEAT[1], r: 0.5, h: 1, aloft: false };
   caught.push(openRead(block).problems.length > 0);

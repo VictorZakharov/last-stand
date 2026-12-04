@@ -10,8 +10,11 @@
 // (loot/decor.ts `keepArrangement`) and the room shows it (world/homeDecor.ts), and the spot's object is named by
 // what stands on it ("(E) Inspect the Glazed Urn" at a curio, "(E) Place a curio" at an empty spot); spots one over
 // another (the open shelf's boards) are one object, which opens the highest with a curio on it, else the highest.
-// The arrows beside the spot's name step through every spot of the piece of furniture it's on (the mantel's six, a
-// bookcase's top and shelves, the shelf's boards), so every spot is reached from any of them. The box keeps
+// The arrows beside the spot's name step through every spot in the room, round it as seen from above (`ROUND`): ▶
+// clockwise, so the camera, in front of the spot facing it, moves the way the arrow points; spots one over another
+// from the top down (from Victor's review of #1076: "left/right should cycle through ALL places in the living room",
+// "and left/right should logically go clockwise or counter clockwise around the room"; before, they stepped through
+// the piece of furniture's spots alone, and ◀ went right on the mantel). The box keeps
 // its size whatever it shows: the card's lines and the cards' area are kept their height, so nothing moves as curios
 // are chosen or moved (from Victor's review rules: aligned, no layout shift). Leave, Esc or walking off puts it away.
 // It's a panel down the screen's right side (a sheet at an upright phone's foot) with the room seen beside it, and the
@@ -22,7 +25,7 @@
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
-  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotsBeside, spotStack,
+  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
   type DecorId, type SpotId,
 } from '../../../data/decor';
 import { arrangementOf, keepArrangement, placed, shownCopies, slotCopies, type Arrangement } from '../../../loot/decor';
@@ -34,6 +37,7 @@ import { picture, pictureOf } from '../../curioPicture';
 import { showHomeDecor } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
 import { spotShot, type Covered } from './spotShot';
+import { markSpots, pickSpots } from './spotMarks';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
@@ -46,6 +50,23 @@ declare module '../../../data/village' {
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
+
+/** how near round the room two spots stand to be one column, stepped from the top down (rad: a bookcase's top shelf
+ *  and the cupboard under it, 9 cm apart along the wall, stepped down the cupboard and back up to the shelf) */
+const COLUMN = 0.026;
+/** Every spot in the order the arrows step them: clockwise round the room's middle as seen from above (its x to the
+ *  right and z toward the foot of the top view's screen: the angle `atan2(z, x)` grows clockwise there), spots in a
+ *  column (`COLUMN`) from the top down. */
+const ROUND: readonly SpotId[] = (() => {
+  const turn = (s: SpotId): number => Math.atan2(DISPLAY_SPOTS[s].at[2], DISPLAY_SPOTS[s].at[0]);
+  const columns: SpotId[][] = [];
+  for (const s of [...SPOT_IDS].sort((a, b) => turn(a) - turn(b))) {
+    const last = columns[columns.length - 1];
+    if (last && turn(s) - turn(last[0]) < COLUMN) last.push(s);
+    else columns.push([s]);
+  }
+  return columns.flatMap((column) => column.sort((a, b) => DISPLAY_SPOTS[b].at[1] - DISPLAY_SPOTS[a].at[1]));
+})();
 
 /** the spot shown, its object (to say it's closed), and the curio chosen to go there */
 let spot: SpotId | null = null;
@@ -103,11 +124,10 @@ function elsewhere(id: DecorId, shown: Arrangement, here: SpotId): SpotId | null
 function showCard(here: SpotId, id: DecorId | null): void {
   const box = $('#curio-spot');
   $('.cs-spot-name', box).textContent = DISPLAY_SPOTS[here].name;
-  // (the arrows kept in their places, out of sight, where the furniture has this spot alone)
-  const beside = spotsBeside(here);
+  // (the arrows kept in their places, out of sight, where the room has this spot alone)
   for (const arrow of box.querySelectorAll<HTMLButtonElement>('.cs-step')) {
-    arrow.classList.toggle('off', beside.length < 2);
-    arrow.disabled = beside.length < 2;
+    arrow.classList.toggle('off', ROUND.length < 2);
+    arrow.disabled = ROUND.length < 2;
   }
   const pic = $('.cs-pic', box);
   pic.classList.toggle('bare', !id);
@@ -230,6 +250,7 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
   document.body.classList.toggle('spot-shown', !!at);
   if (!at) {
     if (!was) return;
+    markSpots(null);
     // (back to the hero's view, the room as kept, the hero shown as he was)
     stageCamera(null, reduced());
     showHomeDecor(arrangementOf(G.profile));
@@ -245,13 +266,19 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
   for (const id of DECOR_IDS) if (slotCopies(G.profile).has(id)) pictureOf(id);
 }
 
-/** The next spot of the furniture shown (`by` 1) or the one before (-1), round from its end; the curio chosen kept. */
+/** The next spot round the room clockwise (`by` 1, ▶) or counter-clockwise (-1, ◀); the curio chosen kept. */
 function step(by: 1 | -1): void {
-  if (!spot) return;
-  const beside = spotsBeside(spot);
-  if (beside.length < 2) return;
+  if (!spot || ROUND.length < 2) return;
   sfx.click();
-  spot = beside[(beside.indexOf(spot) + by + beside.length) % beside.length];
+  spot = ROUND[(ROUND.indexOf(spot) + by + ROUND.length) % ROUND.length];
+  render();
+}
+
+/** The spot `at` shown, as the arrows would step there (a spot in the room clicked while the dialog shows). */
+export function showSpotAt(at: SpotId): void {
+  if (!spot || at === spot) return;
+  sfx.click();
+  spot = at;
   render();
 }
 
@@ -315,6 +342,7 @@ dialog({
   open: curioSpotOpen,
   close: () => showSpot(null),
   keys: () => {
+    markSpots(spot);
     if (wasPressed('arrowleft')) step(-1);
     else if (wasPressed('arrowright')) step(1);
   },
@@ -339,6 +367,7 @@ screen({
     $('#curio-spot .cs-x').onclick = () => $<HTMLButtonElement>('#curio-spot .cs-close').click();
     $('#curio-spot .cs-prev').onclick = () => step(-1);
     $('#curio-spot .cs-next').onclick = () => step(1);
+    pickSpots(curioSpotOpen, showSpotAt);
     // (the spot framed again in what the panel leaves as the window changes its size or turns)
     addEventListener('resize', () => { if (spot) render(false); });
     $('#curio-spot .cs-close').onclick = () => {

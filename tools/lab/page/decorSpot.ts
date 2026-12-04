@@ -11,7 +11,7 @@
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import {
-  DECOR, DECOR_IDS, DISPLAY_SPOTS, SPOT_IDS, spotFurniture, spotObjectId, spotsBeside, spotStack, type DecorId, type SpotId,
+  DECOR, DECOR_IDS, DISPLAY_SPOTS, SPOT_IDS, spotObjectId, spotStack, type DecorId, type SpotId,
 } from '../../../src/data/decor';
 import { HOUSE_OBJECTS } from '../../../src/data/houses';
 import { arrangementOf, keepArrangement } from '../../../src/loot/decor';
@@ -19,7 +19,9 @@ import { goUse, labelSays, objectNear, villageObject } from '../../../src/game/v
 import { curioSpotShown } from '../../../src/ui/screens/curioSpot/curioSpot';
 import { aloftAt, groundHeight, onStorey } from '../../../src/world/ground';
 import type { VillageObject } from '../../../src/data/village';
-import { showHomeDecor } from '../../../src/world/homeDecor';
+import { LOFT } from '../../../src/data/houses/home';
+import { homeToWorld, showHomeDecor } from '../../../src/world/homeDecor';
+import { Vec3 } from '../../../src/engine/api/index.ts';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { cutIn, SCREENS } from './decorMenuText';
 import { closedRead, flightCanaries, flightRead, framedRead } from './decorSpotFlight';
@@ -36,6 +38,8 @@ const LAID_OUT = 3;
  *  frames a walk to it may take (a loft spot's up the stair too) */
 const MIDDLE: readonly [number, number] = [0, 1.2];
 const WALK_MOST = 900;
+/** frames the camera is given to fly on between the arrows' presses */
+const STEP_FLIGHT = 40;
 
 const box = (): HTMLElement => document.querySelector<HTMLElement>('#curio-spot .cs-box')!;
 const open = (): boolean => !document.getElementById('curio-spot')!.classList.contains('hidden');
@@ -144,17 +148,33 @@ function placeWithin(o: VillageObject, facing: number, nearest = false): [number
 const opensAt = (spot: SpotId): SpotId =>
   spotStack(spot).find((other) => arrangementOf(G.profile).has(other)) ?? spotStack(spot)[0];
 
-/** The furniture's spots stepped through by the Right arrow from the one open, round to it again: the spots it
- *  showed, in turn. */
-async function steppedThrough(lab: Lab): Promise<SpotId[]> {
-  const first = curioSpotShown()!;
+/** Where spot `spot` is across the screen as the camera stands now (css px), or null behind it. */
+function acrossScreen(spot: SpotId): number | null {
+  const point = new Vec3(...DISPLAY_SPOTS[spot].at);
+  const ndc = homeToWorld(point).project(G.camera);
+  return ndc.z < 1 ? ((ndc.x + 1) / 2) * innerWidth : null;
+}
+
+/** Whether a step from `a` to `b` goes between the loft and the room's floor (the camera moves down or up, not across) */
+const changesFloor = (a: SpotId, b: SpotId): boolean => (DISPLAY_SPOTS[a].at[1] > LOFT.top) !== (DISPLAY_SPOTS[b].at[1] > LOFT.top);
+
+/** Every spot in the room stepped through by the Right arrow from the one open, round to it again: the spots it
+ *  showed, in turn, and how many steps went left on the screen (each read the frame after its press, the camera
+ *  still where it stood: the next spot right of the one it left, where both are before it). */
+async function steppedThrough(lab: Lab): Promise<{ seen: SpotId[]; leftward: string[] }> {
   const seen: SpotId[] = [];
-  for (let k = 0; k < spotsBeside(first).length; k++) {
+  const leftward: string[] = [];
+  for (let k = 0; k < SPOT_IDS.length; k++) {
+    const was = curioSpotShown()!;
     await lab.step(1, () => ({ keys: ['arrowright'] }));
     await lab.step(1);
-    seen.push(curioSpotShown()!);
+    const now = curioSpotShown()!;
+    const [a, b] = [acrossScreen(was), acrossScreen(now)];
+    if (a !== null && b !== null && b < a - 1 && !changesFloor(was, now)) leftward.push(`${was} to ${now}`);
+    seen.push(now);
+    await lab.step(STEP_FLIGHT);
   }
-  return seen;
+  return { seen, leftward };
 }
 
 /** Spot `spot`'s object used by E from above, stood where it's the nearest object: whether its dialog opened for the
@@ -173,16 +193,17 @@ async function usedByE(lab: Lab, f: Findings, spot: SpotId, stepped: Set<string>
     f.problems.push(`E at ${spot} from ${place[0].toFixed(2)}, ${place[1].toFixed(2)} opened `
       + `${curioSpotShown() ?? 'nothing'}, not ${wanted} (the object near: ${objectNear()?.id ?? 'none'})`);
   }
-  const furniture = spotFurniture(wanted);
-  if (came && !stepped.has(furniture) && spotsBeside(wanted).length > 1) {
-    stepped.add(furniture);
-    const seen = await steppedThrough(lab);
-    const beside = spotsBeside(wanted);
-    const each = beside.every((other) => seen.filter((one) => one === other).length === 1);
-    f.lines.push(`the ${furniture}'s arrows from ${wanted}: ${seen.join(', ')}`);
+  // (the first dialog opened: its arrows round the whole room, from Victor's review of #1076, "left/right should cycle
+  // through ALL places in the living room", clockwise, "press left, goes right")
+  if (came && !stepped.size) {
+    stepped.add('room');
+    const { seen, leftward } = await steppedThrough(lab);
+    const each = SPOT_IDS.every((other) => seen.filter((one) => one === other).length === 1);
+    f.lines.push(`the arrows round the room from ${wanted}: ${seen.join(', ')}; ${leftward.length} step(s) left on screen`);
     if (!each || seen[seen.length - 1] !== wanted) {
-      f.problems.push(`the ${furniture}'s arrows didn't step through each of its spots once (${seen.join(', ')})`);
+      f.problems.push(`the arrows didn't step through each spot in the room once (${seen.join(', ')})`);
     }
+    if (leftward.length) f.problems.push(`the Right arrow went left on the screen: ${leftward.join('; ')}`);
   }
   if (open()) await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(2);
@@ -219,10 +240,10 @@ async function everySpotUsed(lab: Lab, f: Findings): Promise<void> {
     if (came === null) noPlace.push(spot);
     else if (came) byE.push(...spotStack(spot));
   }
-  const byArrows = SPOT_IDS.filter((spot) => !byE.includes(spot) && stepped.has(spotFurniture(spot)));
+  const byArrows = SPOT_IDS.filter((spot) => !byE.includes(spot) && stepped.has('room'));
   const unreached = SPOT_IDS.filter((spot) => !byE.includes(spot) && !byArrows.includes(spot));
   f.lines.push(`every spot: ${byE.length} of ${SPOT_IDS.length} by E at its object, ${byArrows.length} by its `
-    + `furniture's arrows${noPlace.length ? ` (nowhere it's the nearest: ${noPlace.join(', ')})` : ''}`);
+    + `arrows round the room${noPlace.length ? ` (nowhere it's the nearest: ${noPlace.join(', ')})` : ''}`);
   if (unreached.length) f.problems.push(`spots reached neither by E nor by the arrows: ${unreached.join(', ')}`);
   const unwalked: SpotId[] = [];
   for (const spot of SPOT_IDS) {

@@ -40,10 +40,14 @@ export const HOUSE: House = {
   door: 'studded',
   // (the loft's two gable windows, one at each end over its floor, as the cottage's gables have them outside; back
   // toward the loft's middle and up, clear of the trophy bookcase's top under the west one and of the bed's headboard
-  // under the east; and one in the back wall over the washstand, as the cottage's back has it at the loft's height)
+  // under the east; and one in the back wall over the washstand, as the cottage's back has it at the loft's height);
+  // under the loft two in the back wall, the house's outside, one over the window seat and one west of the stash's
+  // chest, clear of the pewter shelf between (none in its front, the wall it shares with the Hall of Records: from
+  // Kenneth's review of #1076, "Just have those windows in the back instead")
   windows: [
     { side: 'west', x: 2.95, low: 3.45, high: 4.15 }, { side: 'east', x: -2.95, low: 3.45, high: 4.15 },
     { side: 'back', x: -0.1, low: 3.25, high: 3.95 },
+    { side: 'back', x: -1.25, low: 1.1, high: 1.95 }, { side: 'back', x: 2.65, low: 1.1, high: 1.95 },
   ],
   objects: () => [
     // (the stash's chest, moved in from the hall's porch: from the review, "the stash moves into the house")

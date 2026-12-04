@@ -407,10 +407,12 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
   const sides: { group: Node; outside: (e: Vec3) => boolean }[] = [];
   // each wall in its own frame: x along it, its inner face at z = 0, facing +z (into the room)
   let door: Door | null = null;
-  // (the front's two windows every room's; the others a house's own, `House.windows`)
+  // (the front's two windows every room's but a room within another's, whose front is the wall it shares with that one:
+  // windows there looked out of the Homestead's living room into the night through the Hall of Records, from Kenneth's
+  // review of #1076; the others a house's own, `House.windows`)
   const own = (side: 'back' | 'west' | 'east'): Opening[] => (HOUSES[id].windows ?? []).filter((w) => w.side === side)
     .map((w) => ({ x: w.x, half: WINDOW.half, low: w.low, high: w.high }));
-  const front = [-hx * 0.55, hx * 0.55].map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high }));
+  const front = (HOUSES[id].within ? [] : [-hx * 0.55, hx * 0.55]).map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high }));
   const walls: { length: number; at: Vec3; turn: number; door: boolean; windows: Opening[]; outside: (e: Vec3) => boolean }[] = [
     { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: !!roomBehind(id), windows: own('back'), outside: (e) => e.z < -hz - OUTSIDE },
     { length: hx * 2, at: new Vec3(0, 0, hz), turn: Math.PI, door: true, windows: front, outside: (e) => e.z > hz + OUTSIDE },

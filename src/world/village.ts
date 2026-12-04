@@ -2531,6 +2531,17 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
       }
     }
   }
+  // (a wing's back windows below its loft, where its room has them in its back wall, `House.windows`: the
+  // Homestead's living room's two under its loft, from Kenneth's review of #1076; its x as the room's, to the wall's)
+  const wingRoom = wing ? ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && HOUSES[id].within) : undefined;
+  for (const pane of wingRoom ? HOUSES[wingRoom].windows ?? [] : []) {
+    if (pane.side !== 'back' || pane.high > COTTAGE.h - 0.5) continue;
+    const wx = (pane.x * (w / 2)) / HOUSES[wingRoom!].half[0], face = -(d / 2 + 0.05);
+    solid(g, shapes.box(0.8, 0.7, 0.04), M.window).position.set(wx, 1.7, face);
+    for (const ex of [-1, 1]) block(g, 0.08, 0.85, 0.1, wx + ex * 0.44, 1.27, face - 0.02, M.timber);
+    block(g, 0.96, 0.08, 0.12, wx, 2.05, face - 0.02, M.timber);
+    block(g, 1.04, 0.07, 0.2, wx, 1.29, face - 0.06, M.timber);
+  }
   // the door and two windows on its face (+z, as it's turned), lit within by night: each its panes set in a timber
   // casing, a sill under it; a house walked into has a door of its own, its name over it
   const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && !HOUSES[id].within);

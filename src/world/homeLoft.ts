@@ -49,6 +49,8 @@ const RAIL = { post: 0.08, apart: 1.25, rail: [0.07, 0.06], baluster: 0.032, gap
 /** how high a keep-off stands (m): from the floor past the railing (a body's circle is kept off its outline at a knee,
  *  a hip and a head, world/wall.ts) */
 const KEEP_HIGH = LOFT.top + LOFT.rail;
+/** the name of the stair's sides in the wall (tools/lab `loft` finds them) */
+export const STAIR_SIDE = "the stair's side";
 /** the height of the feet a body is on the loft's floor at or over (m: halfway up the stair, where both floors are
  *  the stair's) */
 const ALOFT_FROM = LOFT.top / 2;
@@ -125,11 +127,13 @@ function intoWall(b: Build, mesh: Mesh, use: WallUse, aloft?: boolean): void {
 /**
  * A line a body is kept off from (x0, z0) to (x1, z1), from the floor to `KEEP_HIGH` (world/wall.ts outlines it: the
  * same both sides): on floor `aloft` of the two alone (unset, both), and met by the camera's boom as a wall (`use`
- * 'wall': the stair's sides) or by nothing but a body ('keep': the loft's edges, the stair's head from under it).
+ * 'wall') or by nothing but a body ('keep': the stair's sides, the loft's edges, the stair's head from under it).
  */
-function keepOff(b: Build, x0: number, z0: number, x1: number, z1: number, use: WallUse, aloft?: boolean): void {
+function keepOff(b: Build, x0: number, z0: number, x1: number, z1: number, use: WallUse, aloft?: boolean,
+  name = 'keep-off'): void {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const mesh = new Mesh(shapes.box(len, KEEP_HIGH, 0.08), b.M.panel);
+  mesh.name = name;
   mesh.position.set((x0 + x1) / 2, KEEP_HIGH / 2, (z0 + z1) / 2);
   mesh.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
   intoWall(b, mesh, use, aloft);
@@ -419,9 +423,9 @@ function nook(b: Build, hz: number): void {
   cushion.castShadow = cushion.receiveShadow = true;
   g.add(cushion);
   keepBox(b, x0 - 0.03, back, x1 + 0.03, back + 0.48, false);
-  // (the banner over it on the wall, its rod under the joists)
-  const wall = onWall(g, 'home', 'back');
-  banner(wall, M, mx, LOFT.top - 0.34, [0.36, 0.2, 0.08], mulberry(1077), 0.5);
+  // (a window over it, the back wall's, `HOUSES.home.windows`: from Kenneth, "Just have those windows in the back
+  // instead"; the banner that hung here is on the wall shared with the Hall of Records, `sharedWall`)
+  sharedWall(b);
   // (a shelf on two brackets west of it, pewter on it)
   const sx0 = 0.55, sx1 = 1.6;
   box(g, sx1 - sx0, 0.035, 0.2, (sx0 + sx1) / 2, 1.5, back + 0.1, M.oak);
@@ -441,7 +445,7 @@ function framing(g: Node, M: Mats, side: WallSide, high: number): void {
   const wall = onWall(g, 'home', side), clear = FRAME_CLEAR[side];
   // (the wall's posts where `shell` builds them: none by its door or a window)
   const holes = side === 'front'
-    ? [{ x: 0, half: 0.6 }, { x: -hx * 0.55, half: 0.45 }, { x: hx * 0.55, half: 0.45 }]
+    ? [{ x: 0, half: 0.6 }]
     : (HOUSES.home.windows ?? []).filter((w) => w.side === side).map((w) => ({ x: w.x, half: 0.45 }));
   const posts = [-length / 2 + 0.1, length / 2 - 0.1, ...(length > 8 ? [-length / 4, length / 4] : [])]
     .filter((x) => !holes.some((h) => Math.abs(h.x - x) < h.half + 0.2));
@@ -469,6 +473,15 @@ function framing(g: Node, M: Mats, side: WallSide, high: number): void {
       beam(wall, new Vec3(p + s * 0.1, plate - down, FRAME.studD / 2), new Vec3(to, plate + 0.01, FRAME.studD / 2), 0.1, FRAME.studD, M.timber);
     }
   }
+}
+
+/** The wall the living room shares with the Hall of Records (its front, the door through it in its middle): no windows,
+ *  as it looks into the other room (from Kenneth's review of #1076, "why are there windows... its facing the wall of the
+ *  house of records"), a banner either side of the door where they stood. */
+function sharedWall(b: Build): void {
+  const wall = onWall(b.g, 'home', 'front'), x = HOUSES.home.half[0] * 0.55;
+  banner(wall, b.M, -x, 2.3, [0.36, 0.2, 0.08], mulberry(1077), 0.5);
+  banner(wall, b.M, x, 2.3, [0.16, 0.22, 0.3], mulberry(1078), 0.5);
 }
 
 /** The camera's ceiling up there: a plane in the room's wall alone (drawn nowhere) at the ridge beam's underside, so
@@ -609,10 +622,13 @@ export function buildLoft(b: Build, high: number): Relief {
   // --- the railings round what's open: along its front from the stair's top to the east wall, along its west edge ---
   railing(loft, M, x1, front, hx - 0.02, front);
   railing(loft, M, x0 + 0.04, -hz + 0.02, x0 + 0.04, front);
-  // --- what keeps a body off where the floor drops: the stair's sides on both floors (walls to the boom, as its
-  // cheeks are), the loft's front and west edges up there alone, the stair's head from under the loft ---
-  keepOff(b, x0, front, x0, foot, 'wall');
-  keepOff(b, x1, front, x1, foot, 'wall');
+  // --- what keeps a body off where the floor drops: the stair's sides on both floors, the loft's front and west edges
+  // up there alone, the stair's head from under the loft, each met by a body alone (the stair's sides were walls to the
+  // boom, sheets to the loft's railing's height: the camera over his shoulder was pulled in between them as he stepped
+  // onto the stair and jerked across the view, from Victor's review of #1076, "also when walking up the stairs camera
+  // jerks left/right"; the steps themselves are a raised floor the boom keeps over, `cameraFloorAt`) ---
+  keepOff(b, x0, front, x0, foot, 'keep', undefined, STAIR_SIDE);
+  keepOff(b, x1, front, x1, foot, 'keep', undefined, STAIR_SIDE);
   keepOff(b, x0, -hz, x0, front, 'keep', true);
   keepOff(b, x1, front, hx, front, 'keep', true);
   keepOff(b, x0, front, x1, front, 'keep', false);
