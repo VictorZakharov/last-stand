@@ -43,6 +43,8 @@ const MOST_AWAY = 0.25;
 const WALK_UP = { dx: -0.9, z: 0.15 };
 const GLIDE_FRAMES = 90;
 const HELD_FRAMES = 3;
+/** how high over his tray's foot his gem is read once lifted (m) */
+const LIFTED = 0.15;
 /** frames given his picture to be made */
 const PORTRAIT_WITHIN = 600;
 /** where the hero stands by the door while Odo works (the shop's frame, as `lab odo` stands him) */
@@ -69,10 +71,12 @@ const BOWL_STONES = 7;
 /** where the hero stands for the game's own views of the bowl: at the counter's front by it (the shop's frame: from the
  *  bowl across, from the counter's front out), and how far down he looks through the eyes (rad) */
 const AT_COUNTER = { dx: -0.9, dz: 0.3, down: 0.7 };
-/** the presses of V at most to come round to a view (three views) */
-const VIEW_PRESSES = 3;
+/** the presses of V at most to come round to a view (three views, twice round: a press while the camera still glides
+ *  to the last view may be let go), and the frames after each */
+const VIEW_PRESSES = 6;
+const PRESS_FRAMES = 10;
 /** the box round the bowl pictured close up (css px) */
-const BOWL_CROP = { width: 420, height: 280 };
+const BOWL_CROP = { width: 560, height: 380 };
 /** the frames the game's camera is given to come to a view */
 const VIEW_FRAMES = 90;
 
@@ -114,6 +118,13 @@ export function bowlGems(odo: Odo): Mesh[] {
 function heldBy(mesh: Mesh, odo: Odo): boolean {
   for (let up = mesh.parent; up; up = up.parent) if (up === odo.root) return true;
   return false;
+}
+
+/** Whether the gem in Odo's hand is lifted `LIFTED` over his tray of stones. */
+function liftedClear(odo: Odo): boolean {
+  const shop = odo.root.parent!;
+  const tray = shop.localToWorld(odo.life.shop.bowl.at.clone());
+  return heldGems(odo).some((gem) => gem.getWorldPosition(new Vec3()).y > tray.y + LIFTED);
 }
 
 /** The gem in Odo's hand as he weighs it: his own meshes in a gem's stone. */
@@ -368,6 +379,22 @@ async function pictureBowl(lab: Lab, odo: Odo, label: string, notes: string[]): 
   return { label, tiles, notes };
 }
 
+/** The gem in Odo's hand close up, from the eye its read is judged from. */
+async function pictureHeld(lab: Lab, odo: Odo, gem: Mesh): Promise<Pictured> {
+  const eye = EYES[EYES.length - 1];
+  holdAdaptation(true);
+  const undo = aimAt(odo, gem.getWorldPosition(new Vec3()), eye);
+  try {
+    await frameNow(lab);
+    const shown = canvasOf(readOpaque(aroundOnScreen(gem.getWorldPosition(new Vec3()), BOWL_CROP)));
+    const tile = { view: 'in his hand', png: shown.toDataURL('image/png'), width: shown.width, height: shown.height };
+    return { label: 'odo-gem-held', tiles: [tile], notes: ['the gem Odo weighs, in his fingers'] };
+  } finally {
+    undo();
+    holdAdaptation(false);
+  }
+}
+
 /** The middle of `meshes` in the world. */
 function middleOf(meshes: Mesh[]): Vec3 {
   const sum = new Vec3();
@@ -403,7 +430,7 @@ async function shownNow(lab: Lab, view: string): Promise<Pictured['tiles'][numbe
 async function pressViewTo(lab: Lab, view: ViewMode): Promise<void> {
   for (let press = 0; press < VIEW_PRESSES && viewMode() !== view; press++) {
     await lab.step(1, () => ({ keys: ['v'] }));
-    await lab.step(2);
+    await lab.step(PRESS_FRAMES);
   }
   if (viewMode() !== view) throw new Error(`odoGems: the view is ${viewMode()}, not ${view}`);
 }
@@ -522,13 +549,19 @@ export async function odoGems(lab: Lab, options: OdoGemsOptions): Promise<Report
       problems.push(`Odo never took a gem up to weigh it (he's at ${life.now})`);
       return { text: lines.join('\n'), problems, moments };
     }
-    // (a few frames alone: stood at the counter long, he'd put it down to serve)
+    // (lifted clear of the tray first: taken up, his fingers lie over its top and his hand over the stones behind it.
+    // Then a few frames alone: stood at the counter long, he'd put it down to serve)
+    if (!await stepTill(lab, () => liftedClear(odo), TAKE_WITHIN)) {
+      problems.push(`Odo never lifted his gem clear of the tray (he's at ${life.now})`);
+      return { text: lines.join('\n'), problems, moments };
+    }
     await walkUp(lab, odo, HELD_FRAMES);
     await readGems(lab, odo, bowlGems(odo), 'while Odo holds his gem', lines, problems);
     const held = heldGems(odo);
     if (held.length !== 1) problems.push(`Odo holds ${held.length} gems as he weighs, not one`);
     // (close up alone: from the room his fingers round it hide it whole)
     await readGems(lab, odo, held, "in Odo's hand", lines, problems, LEAST_HELD, [EYES[EYES.length - 1]]);
+    if (held.length === 1) moments.push(await pictureHeld(lab, odo, held[0]));
     moments.push(await pictureBowl(lab, odo, 'odo-gems-held', ['the bowl while Odo holds the gem he weighs']));
     await byTheDoor(lab, odo);
     if (!await stepTill(lab, () => !life.doing.gem, TAKE_WITHIN)) {
