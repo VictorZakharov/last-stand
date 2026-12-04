@@ -33,6 +33,8 @@ export interface Fine {
   // cloth's or a sail's, a glaze's, a crystal's; and a wrought iron)
   paintedStone: LitMaterial; paintedMatte: LitMaterial; paintedGloss: LitMaterial; crystal: LitMaterial;
   iron: LitMaterial;
+  // (silver and gilt engraved or chased: the cuts darker in their corners, satin as the jewellery's so none blooms)
+  paintedSilver: LitMaterial; paintedGold: LitMaterial;
 }
 
 /** a cut stone: its colour deep in it, a glint off its facets, a little glow of its own so it reads in a dim room (as
@@ -110,6 +112,8 @@ export function fineMats(): Fine {
     crystal: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.06, metalness: 0.15, flatShading: true,
       envMapIntensity: 2.2, emissive: 0x1a0a2c }),
     iron: metal(0x2c2a2a, 0.55, 0.8),
+    paintedSilver: new LitMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 0.4, envMapIntensity: 0.95 }),
+    paintedGold: new LitMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 0.42, envMapIntensity: 0.9 }),
   });
 }
 

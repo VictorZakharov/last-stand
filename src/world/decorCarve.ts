@@ -3,8 +3,9 @@
 // (a stone's mottling darker in its hollows, a crystal's violet deepening to its root, a hull's planks), read by
 // `decorKit.ts`'s painted materials. Every shape is pushed by its corner's place alone, never its normal, so the corners
 // a seam or a hard edge doubles move together and no crack opens.
-import { Attribute, Geometry, Vec3 } from '../engine/api/index.ts';
+import { Attribute, Geometry, Vec2, Vec3 } from '../engine/api/index.ts';
 import { mergeVertices } from '../engine/api/geometry/index.ts';
+import * as shapes from '../engine/api/shapes/index.ts';
 
 const hash = (x: number, y: number, z: number): number => {
   const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
@@ -139,6 +140,33 @@ export function bothSides(geo: Geometry): Geometry {
   }
   out.computeVertexNormals();
   return out;
+}
+
+/** A turned shape whose rings are rounded oblongs, not circles (a box with rounded corners, a plinth): the profile's
+ *  [k, y], k the share of the way out to the oblong's edge (`a` across x, `b` along z, m), `n` how square its
+ *  corners are (2 a plain oval, higher squarer). */
+export function boxLathe(profile: readonly (readonly [number, number])[], sides: number, a: number, b: number, n = 4): Geometry {
+  const geo = shapes.lathe(profile.map(([k, y]) => new Vec2(k, y)), sides);
+  return shaped(geo, (at) => {
+    const k = Math.hypot(at.x, at.z);
+    if (k < 1e-9) return;
+    const s = at.x / k, c = at.z / k;
+    at.x = k * a * Math.sign(s) * Math.abs(s) ** (2 / n);
+    at.z = k * b * Math.sign(c) * Math.abs(c) ** (2 / n);
+  });
+}
+
+/** `geo`'s uv laid flat from its x and y: the box from (x0, y0) `w` by `h` across the picture (a sheet's face and its
+ *  edges, which take the picture's colour at its rim). */
+export function uvFromXY(geo: Geometry, x0: number, y0: number, w: number, h: number): Geometry {
+  const position = geo.attributes.position;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    uv[i * 2] = (position.getX(i) - x0) / w;
+    uv[i * 2 + 1] = (position.getY(i) - y0) / h;
+  }
+  geo.setAttribute('uv', new Attribute(uv, 2));
+  return geo;
 }
 
 /** `geo` with the corners that share a place (and a colour) welded, its normals made round across them: a hull or a

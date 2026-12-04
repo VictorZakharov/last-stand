@@ -407,12 +407,15 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.closePath();
   },
   snuffBox: (cx) => {
-    cx.rect(-0.3, 0.05, 0.6, 0.25);
-    oval(cx, 0, 0.05, 0.3, 0.07);
-    cx.moveTo(-0.3, 0.05);
-    cx.lineTo(-0.2, -0.35);
-    cx.lineTo(0.3, -0.25);
-    cx.lineTo(0.3, 0.05);
+    cx.rect(-0.42, 0.3, 0.84, 0.08);
+    cx.rect(-0.3, 0.04, 0.6, 0.26);
+    stroke(cx, -0.3, 0.1, 0.3, 0.1);
+    stroke(cx, -0.3, 0.24, 0.3, 0.24);
+    cx.moveTo(-0.3, 0.04);
+    cx.lineTo(-0.26, -0.38);
+    cx.lineTo(0.34, -0.38);
+    cx.lineTo(0.3, 0.04);
+    oval(cx, 0.04, -0.17, 0.12, 0.1);
   },
   spyglass: (cx) => {
     cx.rect(-0.42, -0.06, 0.3, 0.14);

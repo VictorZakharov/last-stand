@@ -118,15 +118,15 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     spot: 'mantel-5', grand: true },
   signetRing: { name: 'Signet Ring', line: 'A heavy gold signet ring on a walnut plinth, a letter sealed with its crest beside it.',
     cost: [2, 'legendary'], spot: 'stack-2' },
-  snuffBox: { name: 'Silver Snuff Box', line: 'A round silver snuff box, its lid ajar on the hinge.', cost: [5, 'rare'],
+  snuffBox: { name: 'Silver Snuff Box', line: 'An engraved silver snuff box, its lid open on its hinge, gilt inside.', cost: [5, 'rare'],
     spot: 'bookcase-door-1' },
-  spyglass: { name: 'Brass Spyglass', line: 'A brass spyglass with a leather grip, lying in its two forked rests.',
+  spyglass: { name: 'Brass Spyglass', line: 'A brass spyglass with a leather grip, lying in its walnut cradle.',
     cost: [2, 'epic'], spot: 'bookcase-door-3' },
   totem: { name: 'Thornwood Totem', line: 'A post of black thornwood carved with three faces, an owl at the top, thorns at its sides.',
     cost: [3, 'epic'], spot: 'mantel-1' },
   urn: { name: 'Glazed Urn', line: 'A great urn of white porcelain painted in blue, its handles gilt and its lid knobbed.',
     cost: [4, 'legendary'], spot: 'bookcase-trophies-3', grand: true },
-  vial: { name: 'Vial of Bog-Light', line: 'A glass vial of the Thornwood\'s glowing bog-ichor, corked and waxed, in a silver stand.',
+  vial: { name: 'Vial of Bog-Light', line: 'A glass vial of the Thornwood\'s glowing bog-ichor, corked and waxed, in a brass stand.',
     cost: [2, 'epic'], spot: 'shelf-2' },
 };
 
