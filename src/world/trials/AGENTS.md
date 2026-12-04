@@ -30,7 +30,17 @@ very tall, its edge guarded but the drop plain).
   arms were inside the rock). Hung from it: 46 clusters of stalactites (one long, the rest shorter, a fifth broken
   off), 22 slabs of its layers (coarse, `boulderGeo` at detail 1: finer, they read as smooth pillows stuck on), 7
   crystal clusters; all in the rock's own colours (`hungRock`: in the loose stones' grey they were black blobs
-  against it), none over the cleft or the shaft; the island's top skin and its cliffs down past the water
+  against it), none over the cleft or the shaft. **The walls** (Kenneth's round 4: "We need some better walls"; they
+  were smooth, pale and evenly lit, with plain dark slabs standing before them): the same rock as the roof, finer
+  (`WALL_AROUND`, `WALL_ROWS`), with buttresses standing in, fissures running up, strata stepping in layers each
+  overhanging the one under, caves and scree spreading from their foot into the water (`WALL`), darker
+  (`ROCK_GREY` 0.36 against the roof's 0.5, the front's rock nearest the stone's lights darker still), streaked with
+  seeping water, every face shaded by which way it looks (`byFacing`: a ledge's top paler, an overhang's underside
+  darker) so the light catches its edges alone; 18 veins of crystal in them and rubble on the scree. **The island's
+  sides** craggy (crags, cracks, each band of strata jutting over the one under), narrowing into the dark, never
+  jutting far out just under the rim where it would hide the drop, roots hanging from its rim. The columns standing in
+  the water are blocks of rock one on another (`stack`), out near the walls, where nearer the island they stood in
+  every view; the island's top skin and its cliffs down past the water
   with scree; 84 stalactites (every sixth a crystal), 7 broken stacks standing out of the water (pointed spires read
   as teeth), 16 crystal clusters on the cliffs (clusters on the far walls read as floating shards and went), 7 far
   lamps as emissive boxes (no light: the pool is spent), the water a dark emissive plane with three sets of soft
@@ -56,5 +66,6 @@ very tall, its edge guarded but the drop plain).
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters and two lanterns at the back rim. The far lamps are emissive alone.
 - **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 77 draws,
-  124k triangles; over his shoulder at the rim 59 draws, 244k triangles (round 2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines
+  195k triangles; over his shoulder at the rim 63 draws, 312k triangles (round 3: 77 and 124k, 59 and 244k; round
+  2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines
   made). Frames on this PC are capped by its display (16.4 ms); phones not measured.
