@@ -1435,7 +1435,9 @@ export class Player {
     this.facesWay = false;
     // (sat, or going down or up: the sit turns him)
     if (this.sitting.placed) this.aimHold = 0;
-    else if (look !== null && !d) this.facing = look;
+    // (reading, the reading's pose faces him: turned by the view, he was turned by the mouse a frame at a time and his
+    // legs stepped under the pose, #964)
+    else if (look !== null && !d) { if (!heroReading.keepsFacing(this)) this.facing = look; }
     else if (!fighting && this.aimHold > 0) this.faceTowards(this.aim);
     // (the tavern's ale too, walked as he drinks: held to his aim, he walked sideways with the mug at his lips, his hip
     // 36 degrees out past its range, Kenneth's round 6)

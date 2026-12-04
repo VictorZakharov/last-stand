@@ -240,13 +240,29 @@ with his arm stretched flat, the camera came in on his face, "Leave your studies
   sway of it swung the view round and rolled it 110 to 180 deg/s. It was kept at once on the hands' edge of the
   view and on his head's look, and through his eyes the view shook some 4 times a second, its turn changing by up
   to 24 thousand deg/s² (Kenneth's k8: "camera starts to shake very aggressively, should be smooth... Cam should
-  follow hands roughly"); now it turns 150 deg/s at most, its turn changing 720 deg/s² at most, never swinging
-  back, at 60 and at 30 frames a second, a hand or the book out of view in 3 to 4% of the looks (a quick reach to
-  a low shelf). The arms of first person are left as his model has them (`eyesHeld`,
+  follow hands roughly"); now it turns 110 deg/s at most, its turn changing 590 deg/s² at most, never swinging
+  back, at 60 and at 30 frames a second, a hand or the book out of view in under 1% of the looks. Its pitch goes
+  down to 1.3 rad (`lowest`): at 1.2, once the mouse no longer turned him (below), a reach to a low shelf left his
+  hand under the view in 5% of the looks at 30 frames a second. The arms of first person are left as his model has them (`eyesHeld`,
   `viewArms`). The view was the camera's own, the arms put under it, and the book stayed in the world: his hands
   showed as he gripped the book, then went (Kenneth's k2). They show at every look from his first reach to the
   book put back; not while he scans the shelf, his hands at his sides. His head's own pose snaps 38 degrees in
   0.05 s at the turn to the case, Hollis's beat: the view's turn is held to 3 rad/s over that.
+- **The mouse looks round from his eyes and never moves him** (the free look in `core/renderer.ts`: `lookFreely`,
+  `lookedFreely`, `FREE_LOOK`; `heroReading.keepsFacing`; #964, from play: "when moving the mouse, you can still
+  mess up the animation, should be disabled completely, you should be able to move camera around (not locked),
+  instead of moving the body of the character... Could look up down mostly, and a bit to the side"). Through the
+  eyes `lookFacing` is the camera's turn, and the player's update set his facing to it every frame, reading too:
+  the study's pose then put his facing back, a frame late, so a mouse's move turned his root for a frame and his
+  legs stepped under the pose; left alone, the held view's own turn fed his facing the same way, turning him
+  towards his work as the view followed it (the reading pose's facing is Hollis's). While his eyes are held the
+  mouse and a drag (`ui/touch.ts`, through the same `lookBy`) go to an offset on the held look instead: up to
+  about 67 degrees up and 39 down, 31 to either side, each held softly at its limit (`tanh`, its given turn run
+  no further than 1.5 times the limit past it, so moving back answers at once), and left alone 1.2 s it eases back
+  to none by a critically damped spring, the view settling where the follow has it. The game reads no gamepad.
+  `lab insights --look` throws the mouse every way through a read and holds every bone of his to a read left
+  alone, frame by frame (its canary, `studyPlant.lookTurnsBody` with the free look off, turned his root by up to
+  0.96 of a quaternion's part).
 - **The camera's keys ask nothing** (`CAMERA_KEYS`: V, the right and middle buttons, Alt): a change of view raised the
   leave prompt.
 - **Films**: `lab insights --film --class <hero>` films a hero's first book and Hollis's browse, both from his look along
@@ -283,7 +299,12 @@ book's take through the eyes (his hands and the book on the screen at 95% of the
 held to 15 degrees) and over the shoulder turned by the mouse (`insightsEyes.ts`; its canary leaves the eyes off and
 the swing on), `--shake` reads the view through the eyes frame by frame for shake as a shelf book is taken, read and put back,
 at 60 and 30 frames a second (its turn, the turn's change, its swings back, its place's jolts, the work roughly in
-view; a film of the read: `insightsShake.ts`, its canary the follow before, `insightsShakyEyes.ts`), `--gap` walks
+view; a film of the read: `insightsShake.ts`, its canary the follow before, `insightsShakyEyes.ts`), `--look` throws the mouse
+right, left, up, down and round through a shelf book's read and holds every bone of his (each node's place, turn and
+size) to a read left alone, frame by frame (`insightsLook.ts`: a first read thrown away, then two left alone that
+must agree, then the mouse's; each read put back to one start, his own values, his pose, the camera, the seed and
+his reader, Hollis held at his table, the book the first one took given to the rest; the free look's reach each
+way, held softly, settled back; its canary the mouse turning him as before), `--gap` walks
 the way by the ladder (`insightsGap.ts`), `--hands` reads the hands across the open
 book (above), the full run presses Study with no foe picked by a click ("Select a foe to study" over the button, in
 the window, not cut short, nothing in the menu moved, cleared by a pick: `insightsNone.ts`, its canary the old

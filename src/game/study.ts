@@ -90,9 +90,11 @@ export const studyNews = { learnt: null as EnemyId | null, left: false, askOff: 
  *  shelf's first-visit highlight kept on after it's been used, the hero snapped 10 cm to and fro as he takes a book
  *  up (4 cm, under the camera's smoothing, read at the measure's limit and went unseen in a run that took other
  *  books), the first person's eyes left off the book (`blind`), the take's swing kept on over the player's own turn
- *  (`swingStays`) */
+ *  (`swingStays`), the view through the eyes turning his body as it did before the free look (`lookTurnsBody`, with
+ *  core/renderer.ts's `lookFreeWhileHeld(false)`) */
 export const studyPlant = {
   promptStays: false, shelfStays: false, snap: false, armed: false, cameraAsks: false, blind: false, swingStays: false,
+  lookTurnsBody: false,
 };
 
 export const studying = (): Study | null => now;
@@ -434,7 +436,7 @@ function poseReader(p: Player, reader: Reader, dt: number, on: boolean): void {
  *  his eyes is still in view at `lowest`, the view 66 degrees high. Its heading follows the work only as far as the
  *  work lies out from under his eyes (`under` to `out`: the level share of the way to it), as straight under them
  *  its heading is none, and swung the view round as a hand passed under (rolled 110 to 180 deg/s). */
-const EYES_FOLLOW = { aim: 0.15, look: 0.3, place: 0.2, lowest: -1.2, highest: 1.1, under: 0.15, out: 0.45 };
+const EYES_FOLLOW = { aim: 0.15, look: 0.3, place: 0.2, lowest: -1.3, highest: 1.1, under: 0.15, out: 0.45 };
 /** the work held in view: a hand followed at least `from` and the book are kept within `within` of the view's half
  *  height from its middle, the aim lowered or raised to them (Kenneth: "Cam should follow hands roughly") */
 const EYES_KEEP = { from: 0.5, within: 0.7 };
@@ -543,6 +545,8 @@ function eyesAtBook(p: Player, at: Vec3, look: Vec3): boolean {
 
 // (while he reads: he stands where he is, and E and a click are the prompt's, not a village object's)
 heroReading.holds = (p) => p === G.player && reading();
+// (the mouse and a drag look round from his eyes, core/renderer.ts's free look, and never turn him: #964)
+heroReading.keepsFacing = (p) => heroReading.holds(p) && !studyPlant.lookTurnsBody;
 /** the view through the eyes held to the local hero's at a book (`eyesAtBook`): a harness puts it back after one
  *  of its own */
 export const heroEyes = (at: Vec3, look: Vec3): boolean => eyesAtBook(G.player, at, look);

@@ -8,8 +8,10 @@ import type { Relaxed } from '../world/seats';
 export const heroReading: {
   /** whether hero `p` stands reading (his keys move and cast nothing: they ask whether he leaves his studies) */
   holds(p: Player): boolean;
+  /** whether hero `p` keeps the way his reading faces him, the view through his eyes turning him not at all (#964) */
+  keepsFacing(p: Player): boolean;
   /** his reading laid over the pose his model has just taken (`dt` the time it was posed for) */
   pose(p: Player, dt: number): void;
   /** what hero `p` stands nearer than his body's room while he studies (the cases' fronts, as near as Hollis), or none */
   relaxed(p: Player): Relaxed | null;
-} = { holds: () => false, pose: () => undefined, relaxed: () => null };
+} = { holds: () => false, keepsFacing: () => false, pose: () => undefined, relaxed: () => null };

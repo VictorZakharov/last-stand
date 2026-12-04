@@ -579,6 +579,7 @@ export function turnBy(rad: number): void {
 /** Mouse look in the close views: right turns right, down looks down. */
 export function lookBy(dx: number, dy: number): void {
   if (rig.view === 'top') return;
+  if (rig.view === 'first' && eyesHold.on && freeLook.on) { lookFreely(dx, dy); return; }
   rig.yaw = rig.targetYaw = rig.yaw - dx * CAMERA.lookSpeed;
   const v = CAMERA[rig.view];
   rig.look = clamp(rig.look + dy * CAMERA.lookSpeed, v.minPitch, v.maxPitch);
@@ -622,6 +623,79 @@ let eyesOwner: ((at: Vec3, look: Vec3) => boolean) | null = null;
 export function holdEyesBy(owner: (at: Vec3, look: Vec3) => boolean): void { eyesOwner = owner; }
 /** how far the view through the eyes is a body's own eyes now (0 none, 1 wholly) */
 export const eyesHeld = (): number => (rig.view === 'first' ? eyesHold.w : 0);
+/** The player's own look while his eyes are held (a hero at a book: #964, from play, "you should be able to move camera
+ *  around (not locked), instead of moving the body of the character and messing with the animation. Could look up down
+ *  mostly, and a bit to the side"): the mouse or a drag turns the view alone, as an offset on the held look, never the
+ *  body (`lookFacing` turned him while he read, his legs stepping under the pose). Its turn (`yaw`, the rig's sense)
+ *  and its pitch (`pitch`, down positive as the rig's `look`) are taken as given and shown through a soft limit
+ *  (`softly`), and once the player has left it alone `FREE_LOOK.rest` s each eases back to none by a critically damped
+ *  spring (its speed `yawSpeed`, `pitchSpeed`), so with the mouse still the view settles where the held look has it. */
+const freeLook = { on: true, yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0, idle: Infinity };
+/** the free look's limits (rad: each side, up, down; the way its given turn may run past them before it's held, as a
+ *  share of them), the seconds left alone before it eases back, and the spring's rate (1/s) */
+const FREE_LOOK = { side: 0.6, up: 1.3, down: 0.75, past: 1.5, rest: 1.2, back: 2.2 };
+/** the held look's pitch is kept within this (rad) whatever the free look adds: past it the view would roll over */
+const FREE_PITCH_MOST = 1.45;
+const _freeLook = new Vec3();
+
+/** `x` held softly within `-low` to `high`: as it is near none, easing into each limit and never quite reaching it. */
+function softly(x: number, low: number, high: number): number {
+  const most = x < 0 ? low : high;
+  return most * Math.tanh(x / most);
+}
+
+/** The mouse's or a drag's movement taken as the free look's (right turns right, down looks down, as `lookBy`). */
+function lookFreely(dx: number, dy: number): void {
+  const L = FREE_LOOK;
+  freeLook.yaw = clamp(freeLook.yaw - dx * CAMERA.lookSpeed, -L.side * L.past, L.side * L.past);
+  freeLook.pitch = clamp(freeLook.pitch + dy * CAMERA.lookSpeed, -L.up * L.past, L.down * L.past);
+  freeLook.yawSpeed = 0;
+  freeLook.pitchSpeed = 0;
+  freeLook.idle = 0;
+}
+
+/** `x` and its speed `v` one step of `dt` along a critically damped spring to none at `rate`. */
+function springBack(x: number, v: number, rate: number, dt: number): [number, number] {
+  const pull = -rate * rate * x - 2 * rate * v;
+  const speed = v + pull * dt;
+  return [x + speed * dt, speed];
+}
+
+/** The held look with the free look's offset on it (a unit way, valid till the next call); the offset eased back
+ *  once it's been left alone. */
+function lookedFreely(dt: number): Vec3 {
+  const L = FREE_LOOK;
+  freeLook.idle += dt;
+  if (freeLook.idle > L.rest) {
+    [freeLook.yaw, freeLook.yawSpeed] = springBack(freeLook.yaw, freeLook.yawSpeed, L.back, dt);
+    [freeLook.pitch, freeLook.pitchSpeed] = springBack(freeLook.pitch, freeLook.pitchSpeed, L.back, dt);
+  }
+  const look = eyesHold.look;
+  const yaw = Math.atan2(-look.x, -look.z) + softly(freeLook.yaw, L.side, L.side);
+  const down = -Math.asin(clamp(look.y, -1, 1)) + softly(freeLook.pitch, L.up, L.down);
+  const pitch = clamp(down, -FREE_PITCH_MOST, FREE_PITCH_MOST);
+  const across = Math.cos(pitch);
+  return _freeLook.set(-Math.sin(yaw) * across, -Math.sin(pitch), -Math.cos(yaw) * across);
+}
+
+/** The eyes let go: the free look's offset is kept in the look they ease off from, and none is left. */
+function letLookGo(): void {
+  if (freeLook.yaw === 0 && freeLook.pitch === 0) return;
+  eyesHold.look.copy(lookedFreely(0));
+  Object.assign(freeLook, { yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0, idle: Infinity });
+}
+
+/** The free look's offset as shown (rad: its turn, the rig's sense, and its pitch, down positive), for a harness. */
+export function freeLookShown(): { yaw: number; pitch: number } {
+  const L = FREE_LOOK;
+  return { yaw: softly(freeLook.yaw, L.side, L.side), pitch: softly(freeLook.pitch, L.up, L.down) };
+}
+
+/** For a harness's canary (tools/lab, `insights --look`): the free look off, the mouse turning the rig as before. */
+export function lookFreeWhileHeld(on: boolean): void {
+  freeLook.on = on;
+}
+
 /** the top-down view's zoom as drawn (1 the game's own, under it nearer) */
 export const cameraZoom = (): number => rig.zoom;
 /** The camera turned at once to look the way `facing` goes (a hero's heading), in every view: back from a run, out of
@@ -952,14 +1026,14 @@ const _eyesAt = new Vec3(), _eyesLook = new Vec3();
  *  (`holdEyesBy`), and off them; held wholly, the camera's own turn is set to theirs, so letting go turns nothing. */
 function heldEyes(at: Vec3, dt: number): void {
   eyesHold.on = !!eyesOwner && eyesOwner(_eyesAt, _eyesLook);
-  if (eyesHold.on) { eyesHold.at.copy(_eyesAt); eyesHold.look.copy(_eyesLook); }
+  if (eyesHold.on) { eyesHold.at.copy(_eyesAt); eyesHold.look.copy(_eyesLook); } else letLookGo();
   eyesHold.w = clamp(eyesHold.w + (eyesHold.on ? dt : -dt) * EYES_EASE, 0, 1);
   if (eyesHold.w <= 0) return;
+  const look = lookedFreely(dt);
   const e = ease(eyesHold.w);
   at.lerp(eyesHold.at, e);
-  _fwd.lerp(eyesHold.look, e).normalize();
+  _fwd.lerp(look, e).normalize();
   if (eyesHold.on && eyesHold.w >= 1) {
-    const look = eyesHold.look;
     rig.yaw = rig.targetYaw = Math.atan2(-look.x, -look.z);
     rig.look = clamp(-Math.asin(clamp(look.y, -1, 1)), CAMERA.first.minPitch, CAMERA.first.maxPitch);
   }

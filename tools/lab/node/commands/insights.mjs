@@ -47,6 +47,12 @@ export default {
       help: "instead, where each hand sits across the open book as it's read, the hero's and Brother Hollis's (each "
         + "in the middle of its own half, evenly), pictured from the front, through the eyes and on Hollis",
     },
+    look: {
+      kind: 'switch',
+      help: "instead, the mouse thrown every way through the eyes as a shelf's book is taken, read and put back: his "
+        + 'bones the same in every frame as a read left alone, the view looking up, down and a little aside, held '
+        + 'softly at its limits and settling back',
+    },
     shake: {
       kind: 'switch',
       help: "instead, the view through the eyes read frame by frame for shake as a shelf's book is taken, read and "
@@ -66,7 +72,7 @@ export default {
       canary: Boolean(options.canary), pose: Boolean(options.pose),
       film: Boolean(options.film), hollis: Boolean(options.hollis), beside: Boolean(options.beside),
       eyes: Boolean(options.eyes), gap: Boolean(options.gap), hands: Boolean(options.hands),
-      shake: Boolean(options.shake),
+      look: Boolean(options.look), shake: Boolean(options.shake),
     });
   },
   // (its moments written: the shelf, the lit book, reading, the prompt, the menu, the guide)
