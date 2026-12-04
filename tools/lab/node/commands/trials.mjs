@@ -6,12 +6,13 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'the way into the Trials as a player walks it: the ruins behind the hall pictured by day and night, the '
     + 'crack held at before Hollis\'s quest taking him nowhere and saying the rocks don\'t budge, Hollis offering the '
-    + 'quest at wave 15 and not at 14, the crack then taking him down into the stone chamber with no pipeline made '
+    + 'quest at wave 15 and not at 14, the quest card with its step inside it and no line over another, the '
+    + 'crack then taking him down into the stone chamber with no pipeline made '
     + 'and the quest\'s step done, the Waking Stone\'s light read off the frame (brighter than the cavern, rising '
     + 'and falling, under 1.5 flashes a second), the frame\'s cost there, the stone\'s card within the window with '
     + 'Begin saying the trial isn\'t open, and out by the way up before the crack; run it on a desktop and a '
     + 'phone (`--screens 1920x1080@1,844x390@3`); `--canary` lets the crack\'s lock go, hides the stone and makes '
-    + 'its card wider than the window',
+    + 'its card wider than the window, and says the quest card\'s title on one line',
   help: 'the way into the Trials: the ruins, the crack shut and open, Hollis\'s offer, the stone chamber, its stone\'s '
     + 'light and card, and out again',
   options: {
