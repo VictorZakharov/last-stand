@@ -101,8 +101,10 @@ const IN_THE_ROOM: Stand = { label: 'shop-player-room', at: [0.6, 1.8], facing: 
  *  same tree drew 374 times. With review's fixes (the rack's pegs, the scrolls piled, the potions' glass, corks and
  *  labels, the helm, the duster) 372 draws and 384 thousand triangles, the room 319 thousand and 19.3 MB. With the
  *  shelves behind Odo made again (their bottles, boxes and jars, `world/shopShelves.ts`) 360 draws and 400 thousand
- *  triangles, the room 339 thousand and 20.0 MB, and the shelves' labels' atlas (the potions' too) 0.67 MB on the GPU. */
-const SHOP_BUDGET = { draws: 380, triangles: 408_000, roomTriangles: 346_000, roomMegabytes: 21 };
+ *  triangles, the room 339 thousand and 20.0 MB, and the shelves' labels' atlas (the potions' too) 0.67 MB on the GPU.
+ *  With the gems cut as stones (`world/cutGems.ts`: 80 to 96 triangles a stone where a lathe's was 64, 17 in the
+ *  shop, three more in the bowl) the room 346.6 thousand, at most 318 draws. */
+const SHOP_BUDGET = { draws: 380, triangles: 408_000, roomTriangles: 347_000, roomMegabytes: 21 };
 
 /** how many of the room's heaviest meshes are named */
 const HEAVIEST = 14;
