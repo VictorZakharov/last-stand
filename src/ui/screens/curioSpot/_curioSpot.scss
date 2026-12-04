@@ -18,14 +18,17 @@
 .cs-box { position: relative; pointer-events: auto; box-sizing: border-box;
   width: min(400px, calc(40vw / var(--ui, 1))); max-width: none;
   max-height: calc(100vh / var(--ui, 1) - 24px); margin: 12px;
-  display: flex; flex-direction: column; gap: 8px; text-align: left; overflow: hidden; padding: 30px 20px 16px; }
+  display: flex; flex-direction: column; gap: 8px; text-align: left; overflow: hidden; padding: 44px 20px 16px; }
 // (its X in the corner, as the talk card's, over a band of its own: the arrows' row under it never moves; from
 // Kenneth's review of #1076, "needs an X close button")
-.cs-x { position: absolute; top: 4px; right: 6px; width: 32px; height: 32px; padding: 0; font-size: 26px; line-height: 1;
-  background: none; border: none; color: var(--ink-dim); cursor: $cursor-hand; z-index: 1; }
-.cs-x:hover, .cs-x:focus-visible { color: var(--ink); }
-body.touch .cs-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 0; right: 2px; }
-body.touch .cs-box { padding-top: calc(40px / var(--ui, 1)); }
+// (framed and bright, as the map's touch X: drawn faint in the ink's dim on the panel it was missed at a desktop's size,
+// from Kenneth's review of #1076, "tiny and faint")
+.cs-x { position: absolute; top: 6px; right: 8px; width: 34px; height: 34px; padding: 0 0 2px; font: 700 26px/1 sans-serif;
+  display: grid; place-items: center; background: #a3241c; border: 2px solid #4a120d; border-radius: 6px;
+  color: #fbf1d6; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); cursor: $cursor-hand; z-index: 1; }
+.cs-x:hover, .cs-x:focus-visible { background: #c02c22; color: #fff; }
+body.touch .cs-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: 4px; }
+body.touch .cs-box { padding-top: calc(50px / var(--ui, 1)); }
 // (on touch, held sideways, the panel under the top row of touch buttons, pause and full screen, which stand over the
 // right side; the row's Use, Bag and Map out of sight while it shows, `spot-shown`)
 @media (orientation: landscape) {

@@ -10,8 +10,10 @@ import { G } from '../../../src/state';
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import { DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
 import { arrangementOf } from '../../../src/loot/decor';
-import { cameraStaged, stageCamera } from '../../../src/core/renderer';
-import { homeDecor, homeToWorld, showHomeDecor } from '../../../src/world/homeDecor';
+// (by their modules whole: an A/B against a commit before the side dialog copies this module into its tree, where
+// `cameraStaged` and `homeToWorld` aren't, and a named import of an export it hasn't got stops the page loading)
+import * as renderer from '../../../src/core/renderer';
+import * as homeDecorWorld from '../../../src/world/homeDecor';
 import type { Findings } from './decorStand';
 
 /** frames the camera is given to fly to the spot (its glide is most of the way in about a second) */
@@ -28,27 +30,32 @@ const arranged = (): string => JSON.stringify([...arrangementOf(G.profile)]);
 
 /** The spot's top on the screen (css px), and whether it's in front of the camera. */
 function onScreen(spot: SpotId): { x: number; y: number; ahead: boolean } {
-  const ndc = homeToWorld(new Vec3(...DISPLAY_SPOTS[spot].at)).project(G.camera);
+  const point = new Vec3(...DISPLAY_SPOTS[spot].at);
+  const ndc = (homeDecorWorld.homeToWorld?.(point) ?? point).project(G.camera);
   return { x: ((ndc.x + 1) / 2) * innerWidth, y: ((1 - ndc.y) / 2) * innerHeight, ahead: ndc.z < 1 };
 }
 
+/** Whether a staged shot has the camera (never, on a commit before the side dialog). */
+const staged = (): boolean => renderer.cameraStaged?.() ?? false;
+
 /** Whether curio `id` is shown standing on `spot` in the room. */
-const standsOn = (id: DecorId, spot: SpotId): boolean => homeDecor().some((p) => p.id === id && p.spot === spot && p.shown);
+const standsOn = (id: DecorId, spot: SpotId): boolean =>
+  homeDecorWorld.homeDecor().some((piece) => piece.id === id && piece.spot === spot && piece.shown);
 
 /** The camera's flight and the preview read with the dialog up on `spot`, `stored` a curio in storage. */
 export async function flightRead(lab: Lab, f: Findings, spot: SpotId, stored: DecorId, canary: boolean): Promise<void> {
-  if (canary) stageCamera(null, true);
+  if (canary) renderer.stageCamera(null, true);
   await lab.step(FLIGHT);
   const at = onScreen(spot);
   const edge = panel().getBoundingClientRect().left;
   const framed = at.ahead && at.x > MARGIN && at.x < edge - MARGIN && at.y > MARGIN && at.y < innerHeight - MARGIN;
-  f.lines.push(`the camera ${cameraStaged() ? 'staged' : 'the hero\'s'}: ${spot} at ${Math.round(at.x)}, `
+  f.lines.push(`the camera ${staged() ? 'staged' : 'the hero\'s'}: ${spot} at ${Math.round(at.x)}, `
     + `${Math.round(at.y)} of ${innerWidth}x${innerHeight}, the panel from ${Math.round(edge)}`);
-  if (!cameraStaged()) f.problems.push('the spot\'s dialog left the camera on the hero');
+  if (!staged()) f.problems.push('the spot\'s dialog left the camera on the hero');
   if (!framed) f.problems.push(`the spot's dialog's camera doesn't frame ${spot} beside the panel`);
   const before = arranged();
   await lab.clickOn(cardOf(stored));
-  if (canary) showHomeDecor(arrangementOf(G.profile));
+  if (canary) homeDecorWorld.showHomeDecor(arrangementOf(G.profile));
   await lab.step(CHOSEN);
   const previewed = standsOn(stored, spot);
   const kept = arranged() === before;
@@ -84,8 +91,8 @@ export async function framedRead(lab: Lab, f: Findings, spot: SpotId, size: stri
 /** The camera and the hero given back as the dialog closed. */
 export function closedRead(f: Findings): void {
   const hero = G.player.obj.visible;
-  f.lines.push(`closed: the camera ${cameraStaged() ? 'still staged' : 'the hero\'s'}, the hero ${hero ? 'shown' : 'hidden'}`);
-  if (cameraStaged()) f.problems.push('the spot\'s dialog closed with the camera still staged');
+  f.lines.push(`closed: the camera ${staged() ? 'still staged' : 'the hero\'s'}, the hero ${hero ? 'shown' : 'hidden'}`);
+  if (staged()) f.problems.push('the spot\'s dialog closed with the camera still staged');
   if (!hero) f.problems.push('the spot\'s dialog closed with the hero hidden');
 }
 
