@@ -8,7 +8,7 @@
 // him and he can't step off it. Lit as every room is, as a biome: 10 point lights, two casting the still shadows (the
 // shaft's from high over the stone, and the way up's); the crystals among the rocks, a lantern on the rim, the lantern
 // at the tunnel's bend and the stone's own glow are the rest. Found by world/houses.ts with every other house's room in this folder.
-import { LitMaterial, Mesh, Node, PointLight, UnlitMaterial, Color, Vec3 } from '../../engine/api/index.ts';
+import { type Geometry, LitMaterial, Mesh, Node, PointLight, UnlitMaterial, Color, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { type RoomId } from '../../data/houses';
@@ -30,6 +30,92 @@ import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/bou
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
 import { frontOf, guardReach, islandReach, keptClear, ROOF, tunnelWalk } from '../trials/shape';
+
+/** A stalagmite to set down: its seed, foot (m), height (m), turn about y (rad) and where it stands. */
+interface Spire { seed: number; thick: number; high: number; turn: number; x: number; z: number }
+/** A stalagmite set down: its geometry, and how far its foot reaches from where it stands (m). */
+interface SpireSet extends Spire { geometry: Geometry; reach: number }
+
+/** The island's merged rock and its pieces, as built (dev builds alone): `lab trials` tests every spire against it. */
+export const TRIALS_ROCK: { geometry: Geometry | null; pieces: { spire: boolean; from: number; count: number }[] } = {
+  geometry: null,
+  pieces: [],
+};
+
+/** the tunnel's bend lantern's light: its strength and reach (m) */
+const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
+
+/** the least gap between a stalagmite's foot and any rock laid before it (m) */
+const SPIRE_GAP = 0.08;
+/** the spots a stalagmite tries in turn, off where it was drawn (m, rad about y): its own, then round the compass */
+const SPIRE_STEPS: readonly [number, number][] = [[0, 0], ...[1.2, 2.4].flatMap((step) =>
+  Array.from({ length: 8 }, (_, k): [number, number] => [step, (k / 8) * TAU]))];
+
+/** How far `g`'s points under `below` (m) reach from (x, z) across the floor. */
+function footOf(g: Geometry, x: number, z: number, below: number): number {
+  const p = g.attributes.position;
+  let reach = 0;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < below) reach = Math.max(reach, Math.hypot(p.getX(i) - x, p.getZ(i) - z));
+  }
+  return reach;
+}
+
+/** The stalagmites that stand clear of every rock in `rocks` and of each other, each set down: a spire is built,
+ *  and left out where its foot's reach comes within `SPIRE_GAP` of a rock's points at its height. Round 7's were
+ *  placed among the boulders by their middles alone, and one stood up through a boulder's back (Kenneth). */
+function spiresClear(spires: Spire[], rocks: Geometry[]): SpireSet[] {
+  const kept: SpireSet[] = [];
+  const boxes = rocks.map((g) => {
+    g.computeBoundingBox();
+    return g.boundingBox!;
+  });
+  /** Whether a foot reaching `reach` at (x, z) meets a rock or a spire set down, or leaves the island's clear floor. */
+  const blocked = (x: number, z: number, reach: number, high: number): boolean => {
+    const a = Math.atan2(x, z);
+    if (keptClear(x, z, 1.2) || frontOf(a) > 0.5 || Math.hypot(x, z) > guardReach(a) - 1.2 - reach) return true;
+    const near = (bx: number, bz: number, room: number) => Math.hypot(bx - x, bz - z) < reach + room;
+    const hits = boxes.some((b, i) => {
+      const room = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + SPIRE_GAP;
+      if (!near((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, room)) return false;
+      return pointsWithin(rocks[i], x, z, reach + SPIRE_GAP, high);
+    });
+    return hits || kept.some((o) => near(o.x, o.z, o.reach + SPIRE_GAP));
+  };
+  for (const spire of spires) {
+    const shape = rockSpire(spire.seed, spire.thick, spire.high).rotateY(spire.turn);
+    const reach = footOf(shape, 0, 0, spire.high);
+    // (where it was drawn, else a step or two off it round the compass, the first spot clear: dropped, round 8's
+    // first try left 2 of the island's 5)
+    const spot = SPIRE_STEPS.map(([step, way]) => [spire.x + Math.sin(way) * step, spire.z + Math.cos(way) * step])
+      .find(([x, z]) => !blocked(x, z, reach, spire.high));
+    if (!spot) continue;
+    const [x, z] = spot;
+    kept.push({ ...spire, x, z, geometry: shape.translate(x, -0.05, z), reach });
+  }
+  return kept;
+}
+
+/** Whether any of `g`'s points under `below` (m) lies within `reach` of (x, z) across the floor. */
+function pointsWithin(g: Geometry, x: number, z: number, reach: number, below: number): boolean {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < below && Math.hypot(p.getX(i) - x, p.getZ(i) - z) < reach) return true;
+  }
+  return false;
+}
+
+/** The merged rock's pieces as runs of its points (dev builds): the first `rocks` are rock, the rest spires. */
+function piecesOf(parts: Geometry[], rocks: number): { spire: boolean; from: number; count: number }[] {
+  const pieces: { spire: boolean; from: number; count: number }[] = [];
+  let from = 0;
+  parts.forEach((g, i) => {
+    const count = g.attributes.position.count;
+    pieces.push({ spire: i >= rocks, from, count });
+    from += count;
+  });
+  return pieces;
+}
 import type { Relief } from '../ground';
 import type { Obstacle } from '../../types';
 
@@ -87,6 +173,7 @@ export function build(group: Node): Room {
   // (the small pieces in a mesh of their own that casts no shadow: under a knee's height their shadows go unseen,
   // and cast, every chip was drawn again in each casting light's map, round 7)
   const fallen: ReturnType<typeof weatheredBoulder>[] = [], chips: ReturnType<typeof weatheredBoulder>[] = [];
+  const spires: Spire[] = [];
   for (let k = 0; k < 120; k++) {
     const a = (k / 120) * TAU + (rng() - 0.5) * 0.03;
     if (frontOf(a) > 0.3 || rng() < 0.35) continue;
@@ -118,9 +205,9 @@ export function build(group: Node): Room {
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
     if (rng() < 0.45) {
       const high = 1 + rng() * rng() * 4, thick = 0.3 + high * 0.12;
-      // (in the fallen rock's detail and merged with it: round 6's were black pyramids, round 5's spires)
-      fallen.push(rockSpire(700 + k, thick, high).rotateY(rng() * TAU).translate(x, -0.05, z));
-      obstacles.push({ x, z, r: thick + 0.15, h: high });
+      // (in the fallen rock's detail and merged with it: round 6's were black pyramids, round 5's spires; set
+      // down once every boulder is laid, off them all: round 7's stood up through a boulder, `spiresClear`)
+      spires.push({ seed: 700 + k, thick, high, turn: rng() * TAU, x, z });
     } else {
       const size = boulderSize(rng, 0.3, 1.5);
       fallen.push(weatheredBoulder(500 + k, size, anyTurn(rng), k).translate(x, 0, z));
@@ -141,6 +228,10 @@ export function build(group: Node): Room {
     fallen.push(weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z));
     if (size > 0.35) obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
   }
+  const kept = spiresClear(spires, [...fallen, ...chips]);
+  for (const s of kept) obstacles.push({ x: s.x, z: s.z, r: s.reach + 0.15, h: s.high });
+  const rocks = fallen.length;
+  fallen.push(...kept.map((s) => s.geometry));
   const pebbles = new Mesh(mergeGeometries(chips), M.stones);
   pebbles.receiveShadow = true;
   pebbles.name = 'chips of rock';
@@ -148,6 +239,9 @@ export function build(group: Node): Room {
   const boulders = new Mesh(mergeGeometries(fallen), M.stones);
   boulders.castShadow = boulders.receiveShadow = true;
   boulders.name = 'boulders';
+  // (dev builds: which of its points are a spire's and which a rock's, so `lab trials` can test the spires against
+  // the rock as drawn)
+  if (import.meta.env.DEV) Object.assign(TRIALS_ROCK, { geometry: boulders.geometry, pieces: piecesOf(fallen, rocks) });
   group.add(boulders);
   // --- clusters of crystal among the rocks near the rim, each a light of its own, glowing slowly out of time ---
   // (each a heart and lesser shafts out of a rocky foot, small ones round it: Kenneth's round 5, "crystals need work")
@@ -207,7 +301,8 @@ export function build(group: Node): Room {
     }
   }
   // (the tunnel's lantern, lit: the way in warm against the cold rock)
-  const bend = new PointLight(0xffa850, 14, 9, 2);
+  // (round 8: reaching the rockfall 5 m past it, so the heap's broken faces catch it: at 9 m it was spent short of it)
+  const bend = new PointLight(0xffa850, TUNNEL_LANTERN.strength, TUNNEL_LANTERN.reach, 2);
   bend.position.copy(tunnel.lanternAt);
   group.add(bend);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---

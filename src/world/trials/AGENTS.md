@@ -67,7 +67,14 @@ very tall, its edge guarded but the drop plain).
   past 35° (`creased`, off the index: smooth everywhere they read as soap, flat as paper), coloured in its vertices
   (blotches, specks, seams, streaks, moss, a dark foot, `dust` on what faces up). The island's spires
   (`rockSpire`, round 7) are built the same way, drawn up to a point and fluted: round 5's (`spire` in cavern.ts,
-  a coarse sphere drawn up, flat in the loose grey) read as black pyramids among the new rock. The rim (round 7, "few
+  a coarse sphere drawn up, flat in the loose grey) read as black pyramids among the new rock; painted pale
+  flowstone (`FLOWSTONE`: in the rock's grey, backlit by the altar, they still read dark). They're set down after
+  every rock is laid (`spiresClear` in houses/trials.ts): a spire's foot, as built, must stand `SPIRE_GAP` clear of
+  every rock's points at its height and of the spires before it, else it tries spots round the compass a step or two
+  off (`SPIRE_STEPS`) and is left out where none is clear. Round 7's were laid among the boulders by their middles
+  and one stood up through a boulder's back (Kenneth's round 8); `lab trials` tests every spire against the rock as
+  built (`TRIALS_ROCK`, dev builds). Fresh-broken rock (`rockPiece`'s `fresh`, `FRESH`): more fracture planes,
+  lumps worn less, its fracture faces paler and bare, as new-broken rock is: the rockfall's. The rim (round 7, "few
   stones at the rim"): its lip's stones 0.3 to 0.75 m, and 18 blocks broken off the edge (`RIM_STONES`, a stream of
   their own) lying on it, each kept off as an obstacle, with a piece or two by it; the pieces under 0.45 m and the
   pebbles cast no shadow (`chips`). The island's, the rim's (they were 78 meshes of their own in the
@@ -91,7 +98,10 @@ very tall, its edge guarded but the drop plain).
   balls in a slot"): a heap of 64 slabs, wedges and blocks dropped across the passage's mouth where its slope
   stands, larger low, tilted every way, its top 2.3 m up (`JAM.heap`, under the roof: filled to it, no light
   showed); three slabs leaning across its foot; chockstones wedged higher in the crack where it's narrow (placed
-  where it was still wide, they came out 3 to 4 m across); scree and gravel spilled forward, banks of dust at its
+  where it was still wide, they came out 3 to 4 m across), every piece of it fresh-broken (`RUBBLE_FRESH`: round 8,
+  in the dark its weathered pieces read as soft grey lumps, Kenneth's "the boulders there need work"; their pale
+  broken faces against their dark skins show each piece's edges by the lantern's light, which reaches it now, 20
+  strong over 12 m, `TUNNEL_LANTERN`); scree and gravel spilled forward, banks of dust at its
   foot; a ragged sliver of daylight up the crack's last 3.4 m over it (`SLIVER`: a short one alone was the "small
   white mark" over the old stack). The way stays shut by the tunnel's bounds. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
   middles) into the chamber. Its floor is walked as a ramp through the treads' middles (`tunnelWalk` in
@@ -101,7 +111,8 @@ very tall, its edge guarded but the drop plain).
   out of the merged cliffs; the way is now 1 where its length is 0, and `lab trials` fails any point past 120 m.
 - **The walls cut as the eye looks** (round 5, k5: they vanished when he looked away): a slice is cut by its own
   span of angles and the eye's nearest rock, never by the camera's facing; `lab trials` reads it from 192 eyes.
-- **The towers** (`tower` in `cavern.ts`; rounds 6 and 7: "invisible in every picture", "too dim"): 16 sides, a
+- **The towers** (`tower` in `cavern.ts`; rounds 6 to 8: "invisible in every picture", "too dim", "still very
+  dark"): 16 sides, a
   row every 1.5 m, chipped and grained at two scales over their flutes (`TOWER_DETAIL`). Each bunch stands `off`
   (3 m) and up to 5 more in from the wall's nearest face between the water and the towers' tops (`wallNearest`):
   placed by the wall's face at the water alone, the strata overhanging above swallowed each tower but a pale sliver
@@ -109,19 +120,25 @@ very tall, its edge guarded but the drop plain).
   stone's spill lit them, with a cold rim where they turn away (`litFromIsland`), and their material is the rock's
   cloned with a faint glow (`glow`, a hint: at round 6's strength it drowned their paint and they read as flat pale
   sheets once clear of the wall). Crystal clusters grow out of their faces toward the island (`towerCrystals`, a
-  stream of their own). No light reaches them (the pool is spent): they read under the cavern's ambient by their paint
-  alone. `trials-towers` pictures two bunches from back on the island, up 10 m (from 2 m past the rim the nearest
-  filled the frame like the wall).
+  stream of their own), and 3 or 4 veins of crystal wander up each face toward the island (`towerVeins`,
+  `TOWER_VEIN`: ribbons a forearm to an arm wide, 5 cm off the rock, round 8), in the crystals' own material and
+  emission map (`veinRibbon` in crystals.ts), so they glow as the crystals do: no light reaches the towers (the
+  pool is spent), and by their paint alone under the cavern's ambient they still read "very dark" from the island.
+  `trials-towers` pictures two bunches from back on the island, up 10 m (from 2 m past the rim the nearest filled
+  the frame like the wall), and `trials-towers-eye` the same from the rim at a man's eyes.
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
-  the tunnel's bend lantern (orange, 14 strong over 9 m). The far lamps are emissive alone.
+  the tunnel's bend lantern (orange, 20 strong over 12 m, reaching the rockfall). The far lamps are emissive alone.
 - **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 54 draws,
-  324k triangles; over his shoulder at the rim 69 draws, 458k triangles (round 7: a row off the large pieces,
+  330k triangles; over his shoulder at the rim 69 draws, 464k triangles (round 8: the towers' veins and the
+  rockfall's fracture planes, 6k; round 7, 324k and 458k: a row off the large pieces,
   `rowsFor`, the rockfall's buried pieces two rows coarser, the tunnel's stone casting no shadow, the rim's chips and
   pebbles receiving alone: the stones' mesh 101k where round 6's was 115k, the shadow casters 53k where they were 122k;
   round 6: 54 and 353k, 67 and 486k; round 5: 54 and 231k, 67 and 364k; round 4: 77 and 195k, 63 and 312k; round 3:
   77 and 124k, 59 and 244k; round 2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines made).
   **On the phone** (`lab trialscost --device phone`, the best quarter of 48 frames, the engine's GPU clock): rounds 5,
   6 and 7 all read 9 to 11 ms a frame at both stands (round 5 10.4 and 9.2, round 6 10.4 and 9.7, round 7 10.4 to
-  10.9 and 9.6 to 10.0), the same tree moving 0.5 ms from run to run: drawn at the phone's load (its screen at six
+  10.9 and 9.6 to 10.0, round 8 10.4 and 9.6), the same tree moving 0.5 ms from run to run, and 23 to 27 ms with
+  another's work on the GPU (both sides alike; a side kept by the A/B's cache keeps such a reading, so judge a cost by
+  runs taken when the GPU is quiet): drawn at the phone's load (its screen at six
   times the pixels) the frame is filled pixels, not triangles, and the chamber is well inside the phone's frame.

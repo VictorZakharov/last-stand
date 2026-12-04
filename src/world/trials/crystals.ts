@@ -89,6 +89,40 @@ function shaft(thick: number, long: number, tint: number, shade: readonly number
   return g;
 }
 
+/** A ribbon of crystal `wide` m across laid along `spine` (points in order, each with the way out of the rock
+ *  there and the way across it, unit), standing `proud` m off it: a vein's glow, in the shafts' map (one column,
+ *  `tint`, bright down its middle, its band where the shafts are clearest), drawn by the shafts' material. Its
+ *  faces look out along `out`. */
+export function veinRibbon(spine: readonly { at: Vec3; out: Vec3; across: Vec3; wide: number }[], tint: number,
+  proud: number): Geometry {
+  const pos: number[] = [], uv: number[] = [], colour: number[] = [];
+  const column = 1 / TINTS.length, u0 = tint * column, shade = [0.62, 0.8, 0.95];
+  const edgeOf = (k: number, side: number): Vec3 => {
+    const { at, out, across, wide } = spine[k];
+    return at.clone().addScaledVector(out, proud).addScaledVector(across, (side * wide) / 2);
+  };
+  const put = (p: Vec3, across: number, k: number): void => {
+    pos.push(p.x, p.y, p.z);
+    uv.push(u0 + (0.04 + across * 0.92) * column, 0.5 + 0.25 * Math.sin(k * 0.9));
+    colour.push(shade[0], shade[1], shade[2]);
+  };
+  for (let k = 0; k + 1 < spine.length; k++) {
+    const l0 = edgeOf(k, -1), r0 = edgeOf(k, 1), l1 = edgeOf(k + 1, -1), r1 = edgeOf(k + 1, 1);
+    put(l0, 0, k);
+    put(l1, 0, k + 1);
+    put(r0, 1, k);
+    put(r0, 1, k);
+    put(l1, 0, k + 1);
+    put(r1, 1, k + 1);
+  }
+  const g = new Geometry();
+  g.setAttribute('position', floats(new Float32Array(pos), 3));
+  g.setAttribute('uv', floats(new Float32Array(uv), 2));
+  g.setAttribute('color', floats(new Float32Array(colour), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** The rock a cluster grows out of: a squat lump sunk into what it stands on, dark and coarse. */
 function base(seed: number, size: number): Geometry {
   const g = boulderGeo(seed, 1, 1).toNonIndexed();
