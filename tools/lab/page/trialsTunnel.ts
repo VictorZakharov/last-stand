@@ -38,24 +38,26 @@ const FEET_OFF = 0.25;
 
 /** the way round (rad) the rim's stones are pictured at, and the way a bunch of towers stands (the cavern's second
  *  bunch, `TOWER_BUNCHES` in cavern.ts, give or take its jitter) */
-const RIM_WAY = 2.6;
+const RIM_WAY = 0.9;
 /** the crack's line along the tunnel's west leg (z: tunnel.ts' `WEST_Z`, the bend's middle and its radius) */
 const CREVICE_Z = TUNNEL.stairs[1] + 2;
-const TOWER_WAY = Math.PI * (0.36 + 1.28 / 6);
+const TOWER_WAY = 1.45;
 
 /** an eye a little in from the rim at `way`, looking along it and down at its stones */
 function rimView(way: number): [Vec3, Vec3] {
-  const reach = guardReach(way) + 0.8, along = way + 0.22;
-  const eye = new Vec3(Math.sin(along) * (reach - 1.6), 1.8, Math.cos(along) * (reach - 1.6));
-  return [eye, new Vec3(Math.sin(way) * (reach - 0.4), 0.1, Math.cos(way) * (reach - 0.4))];
+  const reach = guardReach(way) + 0.8, along = way + 0.3;
+  const eye = new Vec3(Math.sin(along) * (reach - 2), 1.7, Math.cos(along) * (reach - 2));
+  return [eye, new Vec3(Math.sin(way) * (reach - 0.6), 0, Math.cos(way) * (reach - 0.6))];
 }
 
 /** an eye at the rim toward a bunch of towers, looking out across the water at them */
 function towersView(): [Vec3, Vec3] {
   // (a step out past the rim and up, as `trials-edge-across` stands: from inside it the rim's own rock hid them)
-  const out = guardReach(TOWER_WAY) + 2;
-  const eye = new Vec3(Math.sin(TOWER_WAY) * out, 3, Math.cos(TOWER_WAY) * out);
-  return [eye, new Vec3(Math.sin(TOWER_WAY) * 40, -30, Math.cos(TOWER_WAY) * 40)];
+  // (round 7: 2 m past the rim the nearest tower filled the frame, a face of rock like the wall's; from back on the
+  // island and up, two bunches stand in it with the wall behind)
+  const back = guardReach(TOWER_WAY) - 5;
+  const eye = new Vec3(Math.sin(TOWER_WAY) * back, 10, Math.cos(TOWER_WAY) * back);
+  return [eye, new Vec3(Math.sin(TOWER_WAY) * 38, -20, Math.cos(TOWER_WAY) * 38)];
 }
 
 /** What the tunnel's part found. */

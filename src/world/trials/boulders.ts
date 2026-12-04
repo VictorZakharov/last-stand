@@ -43,17 +43,22 @@ const KINDS: Record<RockKind, KindForm> = {
 const MIX: readonly RockKind[] = ['boulder', 'block', 'slab', 'boulder', 'wedge', 'river', 'block', 'boulder'];
 /** the rock's grey (linear), its seams' and its foot's */
 const GREY = 0.24, SEAM = 0.06, FOOT = 0.5, DUST = 0.42;
+/** a spire's flowstone over the rock's grey (rgb, times the grey painted): stalagmites are laid down by dripping
+ *  water, pale calcite; in the boulders' grey, stood between the eye and the altar's glow, they read black */
+const FLOWSTONE = [2.3, 2.15, 1.9] as const;
 /** how far a piece's base is sunk under the floor, a share of its height */
 const SINK = 0.14;
 /** where faces meeting at a point are creased rather than smoothed (rad) */
 const CREASE = 0.62;
 
-/** a piece's division: rows a face of its icosahedron, by its size (m): 20 (rows + 1)² triangles */
+/** a piece's division: rows a face of its icosahedron, by its size (m): 20 (rows + 1)² triangles. Round 7 took a
+ *  row off the large ones (980 faces for 1280 at a man's height, 500 for 720 at a knee's): up close they read the
+ *  same, their creases and colours doing the work, and round 6's rock had put half again on the chamber's frame. */
 function rowsFor(size: number): number {
-  if (size >= 0.9) return 7;
-  if (size >= 0.5) return 5;
-  if (size >= 0.25) return 3;
-  if (size >= 0.1) return 2;
+  if (size >= 1.6) return 6;
+  if (size >= 0.8) return 4;
+  if (size >= 0.3) return 3;
+  if (size >= 0.12) return 2;
   return 1;
 }
 
@@ -162,6 +167,47 @@ function creased(g: Geometry, angle: number): Geometry {
   const flat = g.toNonIndexed();
   flat.setAttribute('normal', floats(normals, 3));
   return flat;
+}
+
+/** A spire of rock (a stalagmite), `thick` m round at its foot and `high` m tall, its foot sunk into the floor at the
+ *  origin: built as a piece of fallen rock is (a finely divided sphere, noise at three scales, creased normals, its
+ *  colours in its vertices), drawn up into a point and fluted down its length where water ran. Round 7: the island's
+ *  spires were still round 5's (`spire` in cavern.ts, a coarse sphere drawn up, flat-shaded in the loose grey) and
+ *  read as black pyramids among the new rock. */
+export function rockSpire(seed: number, thick: number, high: number): Geometry {
+  const rng = mulberry(seed * 5 + 3), rows = high > 2.2 ? 5 : 3, s = seed * 0.53;
+  let g = shapes.icosahedron(1, rows);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const lean = (rng() - 0.5) * 0.25, tip = 0.04 + rng() * 0.08;
+  const p = g.attributes.position, v = new Vec3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const up = Math.min(1, Math.max(0, (v.y + 0.85) / 1.85)), narrow = (1 - up) ** 1.3 * (1 - tip) + tip;
+    const a = Math.atan2(v.z, v.x);
+    const flute = valueNoise3(Math.cos(a) * 3 + s, up * 1.5, Math.sin(a) * 3, seed) - 0.5;
+    const lumps = valueNoise3(v.x * 2.2 + s, up * 3.5, v.z * 2.2, seed + 1) - 0.5;
+    const chips = valueNoise3(v.x * 5 + s, up * 11, v.z * 5, seed + 2) - 0.5;
+    const grain = valueNoise3(v.x * 12 + s, up * 28, v.z * 12, seed + 3) - 0.5;
+    // (rings where it grew in layers, each a little step in, wandering round it)
+    const bed = up * high * 2.6 + 0.8 * valueNoise3(Math.cos(a) + s, up * 2, Math.sin(a), seed + 4);
+    const fromBed = (((bed % 1) + 1) % 1) - 0.5;
+    const ring = Math.exp(-(fromBed * fromBed) / 0.01);
+    const r = (thick / 2) * narrow * (1 + 0.4 * flute + 0.42 * lumps + 0.22 * chips + 0.06 * grain - 0.1 * ring);
+    const flat = Math.hypot(v.x, v.z) || 1;
+    p.setXYZ(i, (v.x / flat) * r * Math.min(1, flat * 4) + lean * up * high, up * high, (v.z / flat) * r * Math.min(1, flat * 4));
+  }
+  g.translate(0, -high * 0.04, 0);
+  paint(g, seed, high, 0);
+  const colour = g.attributes.color;
+  for (let i = 0; i < colour.count; i++) {
+    colour.setXYZ(i, colour.getX(i) * FLOWSTONE[0], colour.getY(i) * FLOWSTONE[1], colour.getZ(i) * FLOWSTONE[2]);
+  }
+  const out = creased(g, CREASE);
+  out.setAttribute('uv', floats(new Float32Array(out.attributes.position.count * 2), 2));
+  boxUVs(out);
+  return out;
 }
 
 /** a fracture plane: its way out (unit) and how far out it stands from the middle (in the unit form) */

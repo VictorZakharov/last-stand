@@ -32,9 +32,9 @@ const WALL_AROUND = 256, CLIFF_AROUND = 256;
 const WALL = { buttress: 6, fissure: 5, strata: 4.2, overhang: 1.5, cave: 18, scree: 10 };
 /** the crystal veins in the walls, the roots hanging from the island's rim, and the natural columns in the water */
 const VEINS = 16, ROOTS = 80, TOWER_BUNCHES = 7;
-/** the towers' division (sides round, metres a row), how much paler their faces toward the island are, and their
- *  faint glow (linear) */
-const TOWER_DETAIL = { sides: 18, row: 1.2, spill: 1.6, glow: 0x1a2c3c };
+/** the towers' division (sides round, metres a row), how much paler their faces toward the island are and their
+ *  edges as seen from it, their cold glow, and how far off the wall's face they stand at the least (m) */
+const TOWER_DETAIL = { sides: 16, row: 1.5, spill: 3.2, rim: 2.2, glow: 0x172a3c, off: 3 };
 /** the roof's layers: how tall each band of rock is (m), the share of a band its step takes, and how far a band's
  *  underside overhangs the one over it (m) */
 const LAYER = { tall: 3.4, step: 0.3, overhang: 2.2 };
@@ -301,7 +301,7 @@ function islandShade(p: Vec3, pushed: number, out: Float32Array, i: number): voi
 
 /** A spire of rock (a stalagmite, a stack, or hung upside down a stalactite): a lumpy stone drawn up toward a point,
  *  its foot at 0 and its top `long` m up, `thick` m round at its foot, `point` of that round left at its top. */
-export function spire(seed: number, thick: number, long: number, point = 0.04): Geometry {
+function spire(seed: number, thick: number, long: number, point = 0.04): Geometry {
   const g = boulderGeo(seed, 1, 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const up = Math.min(1, Math.max(0, (p.getY(i) + 0.3) / 1.6)), narrow = (1 - up) ** 1.4 * (1 - point) + point;
@@ -394,16 +394,35 @@ function tower(seed: number, thick: number, long: number): Geometry {
   return byFacing(hungRock(flat, seed));
 }
 
+/** the heights a wall's face is read at for its nearest, from the water up past the towers' tops (m) */
+const TOWER_SPAN = { from: -DROP + 4, to: 14, steps: 24 };
+
+/** How near the middle the cavern's wall comes at angle `a` (rad) between the water and the towers' tops (m). */
+function wallNearest(a: number): number {
+  const wallShare = 0.72, point: RockPoint = { p: new Vec3(), pushed: 0 };
+  let nearest = Infinity;
+  for (let k = 0; k <= TOWER_SPAN.steps; k++) {
+    const y = TOWER_SPAN.from + ((TOWER_SPAN.to - TOWER_SPAN.from) * k) / TOWER_SPAN.steps;
+    cavernAt(a, ((y + FOOT) / (WALLS_TO + FOOT)) * wallShare, point);
+    nearest = Math.min(nearest, Math.hypot(point.p.x, point.p.z));
+  }
+  return nearest;
+}
+
 /** A tower's faces toward the island made paler, as the stone's glow and the shaft's spill would light them from
  *  across the water, the more the higher they stand (its points as placed in the room: the island at the middle). */
 function litFromIsland(g: Geometry): Geometry {
   const p = g.attributes.position, n = g.attributes.normal, colour = g.attributes.color;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), far = Math.hypot(x, z) || 1;
-    const facing = Math.max(0, -(n.getX(i) * x + n.getZ(i) * z) / far);
+    const toward = -(n.getX(i) * x + n.getZ(i) * z) / far, facing = Math.max(0, toward);
     const high = ease(-DROP, 10, p.getY(i));
-    const k = 1 + TOWER_DETAIL.spill * facing * (0.35 + 0.65 * high);
-    colour.setXYZ(i, colour.getX(i) * k, colour.getY(i) * k, colour.getZ(i) * k * 1.06);
+    // (its edges as seen from the island, where a face turns away from it, a cold rim: round 7, they still read dim)
+    const rim = Math.max(0, 1 - Math.abs(toward) * 2.2) ** 2;
+    const k = 1 + TOWER_DETAIL.spill * facing * (0.6 + 0.4 * high);
+    const edge = TOWER_DETAIL.rim * rim * (0.4 + 0.6 * high);
+    colour.setXYZ(i, colour.getX(i) * k + 0.05 * edge, colour.getY(i) * k + 0.08 * edge,
+      colour.getZ(i) * k * 1.06 + 0.12 * edge);
   }
   return g;
 }
@@ -597,11 +616,14 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
   const towers: Geometry[] = [], towerRng = mulberry(4417), towerCrystals: CrystalParts = { shafts: [], rock: [] };
   for (let k = 0; k < TOWER_BUNCHES; k++) {
     const a = Math.PI * (0.36 + 1.28 * (k / (TOWER_BUNCHES - 1))) * (k % 2 ? 1 : -1) + (rng() - 0.5) * 0.15;
-    // (the wall's own face at the water's height that way: the bunch stands against it)
-    cavernAt(a, ((-DROP + 4 + FOOT) / (WALLS_TO + FOOT)) * wallShare, at);
-    const face = Math.hypot(at.p.x, at.p.z), many = 2 + Math.floor(rng() * 3);
+    // (the wall's face that way at its nearest from the water up to the towers' tops: the bunch stands against it.
+    // Round 7: read at the water's height alone, the wall's strata overhanging above it swallowed each tower but its
+    // top, a pale piece showing out of the rock: "invisible in every picture")
+    const face = wallNearest(a), many = 2 + Math.floor(rng() * 3);
     for (let n = 0; n < many; n++) {
-      const turn = a + (rng() - 0.5) * 0.12, r = face - 1.5 - rng() * 4.5;
+      // (round 7: stood 1.5 to 6 m off the wall's face, its buttresses and lumps swallowed most of each, a pale
+      // piece showing here and there; out of them now, still bunched against it)
+      const turn = a + (rng() - 0.5) * 0.12, r = face - TOWER_DETAIL.off - rng() * 5;
       const long = DROP - 14 + rng() * 30 - n * 6, thick = 2.2 + rng() * 2.2;
       const g = tower(1300 + k * 7 + n, thick, long);
       g.rotateY(rng() * TAU).rotateZ((rng() - 0.5) * 0.06).translate(Math.sin(turn) * r, -FOOT, Math.cos(turn) * r);
