@@ -59,9 +59,15 @@ very tall, its edge guarded but the drop plain).
   chipped rims, a band of glyphs sunk into the middle one, cracks, the rune circle sunk into its top (`SUNK`) and
   rubble round its foot, in granite coloured by its vertices (moss where it faces up). It replaced the broken
   pedestal; `PEDESTAL` in `stone.ts` reads its height and reach.
-- `boulders.ts`: weathered boulders (`weatheredBoulder`: streaks, seams, moss and a dark foot in vertex colours,
-  box-mapped, sunk into the floor), the island's and 14 round the altar, merged into one mesh, the stand before
-  the stone kept clear.
+- `boulders.ts`: every piece of fallen rock (`rockPiece`; round 6, Kenneth: round 5's were "a few big flat facets,
+  like crumpled paper", 80 to 180 faces each): one of five kinds (`KINDS`: boulder, slab, wedge, block, river stone,
+  each its own proportions and squareness, a superellipsoid), cut flat by a few fracture planes, grooved along tilted
+  strata, displaced by noise at three scales (lumps, chips, grain), its base flattened and sunk 14% of its height,
+  divided by its size (`rowsFor`: 80 to 1280 faces) and its normals creased past 35° (`creased`, off the index:
+  smooth everywhere they read as soap, flat as paper), coloured in its vertices (blotches, specks, seams, streaks,
+  moss, a dark foot, `dust` on what faces up). The island's, the rim's (they were 78 meshes of their own in the
+  loose grey) and 14 round the altar merge into one mesh, the tunnel's rockfall into another, in `M.stones`.
+  `weatheredBoulder`'s size is a piece's reach from its middle, as the chamber's always were.
 - `flags.ts`: the island's floor, broken flagstones on a jittered grid (Voronoi slabs, dark gaps, some gone, cracked
   or chipped, tilted a little), each slab's grey and tint its own; the floor read as pale tiles when the slabs were
   even and light. Round 5
@@ -76,7 +82,13 @@ very tall, its edge guarded but the drop plain).
   swell, twist, rings and shards quicken, it lifts a little, `stoneSounds.stir`) and settles past `STIR.far`;
   touched (`wakeStone`, from the quest's use) it twists and rises for `WAKE.for` s with `stoneSounds.wake`.
 - `tunnel.ts`: where he arrives (round 5, k1 to k3): a twisting tunnel from the crevice he came down, blocked
-  behind him by fallen rock, round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
+  behind him by fallen rock (`rockfall`; round 6, k12: round 5's was "a neat vertical stack of identical faceted
+  balls in a slot"): a heap of 64 slabs, wedges and blocks dropped across the passage's mouth where its slope
+  stands, larger low, tilted every way, its top 2.3 m up (`JAM.heap`, under the roof: filled to it, no light
+  showed); three slabs leaning across its foot; chockstones wedged higher in the crack where it's narrow (placed
+  where it was still wide, they came out 3 to 4 m across); scree and gravel spilled forward, banks of dust at its
+  foot; a ragged sliver of daylight up the crack's last 3.4 m over it (`SLIVER`: a short one alone was the "small
+  white mark" over the old stack). The way stays shut by the tunnel's bounds. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
   middles) into the chamber. Its floor is walked as a ramp through the treads' middles (`tunnelWalk` in
   `shape.ts`, the room's relief): read as steps, his feet stood 0.25 m off them, the body's height trailing the
   ground by its damping (0.21 m still, `lab trials`' limit 0.25). Its arches pushed a ring's points out by a way
@@ -84,10 +96,17 @@ very tall, its edge guarded but the drop plain).
   out of the merged cliffs; the way is now 1 where its length is 0, and `lab trials` fails any point past 120 m.
 - **The walls cut as the eye looks** (round 5, k5: they vanished when he looked away): a slice is cut by its own
   span of angles and the eye's nearest rock, never by the camera's facing; `lab trials` reads it from 192 eyes.
+- **The towers** (`tower` in `cavern.ts`; round 6: "invisible in every picture"): 18 sides, a row every 1.2 m, chipped and
+  grained at two scales over their flutes (`TOWER_DETAIL`), their faces toward the island painted paler as if the
+  stone's spill lit them (`litFromIsland`), in the rock's material cloned with a faint cold glow (no light of the pool
+  reaches the far walls: painted alone they stayed black), and crystal clusters grown out of their faces toward the
+  island (`towerCrystals`, a stream of their own). They read from the island's edge (`trials-towers`).
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
   the tunnel's bend lantern (orange, 14 strong over 9 m). The far lamps are emissive alone.
 - **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 54 draws,
-  231k triangles; over his shoulder at the rim 67 draws, 364k triangles (round 4: 77 and 195k, 63 and 312k; round 3: 77 and 124k, 59 and 244k; round
+  353k triangles; over his shoulder at the rim 67 draws, 486k triangles (round 6's rock: the stones' mesh, every
+  boulder, the rim's stones and the rockfall with the tunnel's steps, 115k of it; the towers 38k; round 5: 54 and
+  231k, 67 and 364k; round 4: 77 and 195k, 63 and 312k; round 3: 77 and 124k, 59 and 244k; round
   2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines
   made). Frames on this PC are capped by its display (16.4 ms); phones not measured.

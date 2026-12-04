@@ -18,7 +18,7 @@ import { granite, pbrMaterialMaps, rock } from '../../core/textures';
 import { nearGlow } from '../../core/materials';
 import { particles, col } from '../../fx/particles';
 import { mulberry, rand, TAU } from '../../util';
-import { boulderGeo, staticShadow, type BiomeLook, type Updater } from '../props';
+import { staticShadow, type BiomeLook, type Updater } from '../props';
 import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
 import { keepApart, mergeRoom, type Room } from '../rooms';
@@ -80,19 +80,17 @@ export function build(group: Node): Room {
   flags.receiveShadow = true;
   flags.name = 'flagstones';
   group.add(flags);
-  // --- low broken stones along the rim, gaps between them, the drop beyond plain through them ---
+  // --- low broken stones along the rim, gaps between them, the drop beyond plain through them (merged with the
+  // fallen rock below, in its detail: Kenneth's round 6, "too low poly, everywhere") ---
+  const fallen: ReturnType<typeof weatheredBoulder>[] = [];
   for (let k = 0; k < 120; k++) {
     const a = (k / 120) * TAU + (rng() - 0.5) * 0.03;
     if (frontOf(a) > 0.3 || rng() < 0.35) continue;
     const r = islandReach(a) - 0.4 - rng() * 0.2, size = 0.2 + rng() * 0.3;
-    const lip = new Mesh(boulderGeo(1500 + k, size, 1), M.loose);
-    lip.position.set(Math.sin(a) * r, size * 0.15, Math.cos(a) * r);
-    lip.rotation.y = rng() * TAU;
-    lip.castShadow = lip.receiveShadow = true;
-    group.add(lip);
+    const turn = rng() * TAU;
+    fallen.push(weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.3 ? 4 : 3).translate(Math.sin(a) * r, 0, Math.cos(a) * r));
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in ---
-  const fallen: ReturnType<typeof weatheredBoulder>[] = [];
   for (let k = 0; k < 40; k++) {
     const a = rng() * TAU, f = 0.45 + rng() * 0.45, r = (guardReach(a) - 1.2) * f, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
@@ -125,7 +123,6 @@ export function build(group: Node): Room {
     if (size > 0.35) obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
   }
   const boulders = new Mesh(mergeGeometries(fallen), M.stones);
-  boulders.geometry.computeVertexNormals();
   boulders.castShadow = boulders.receiveShadow = true;
   boulders.name = 'boulders';
   group.add(boulders);

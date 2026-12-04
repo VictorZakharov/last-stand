@@ -17,7 +17,8 @@ import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { nearGlow } from '../../core/materials';
 import { mulberry, TAU } from '../../util';
-import { boulderGeo, boxUVs } from '../props';
+import { boxUVs } from '../props';
+import { rockPiece, type RockKind } from './boulders';
 import { ease, MOUTH, TUNNEL, TUNNEL_BOUNDS, tunnelFloor } from './shape';
 import { bracket, lantern } from './lantern';
 
@@ -31,6 +32,11 @@ const ARCH = { half: 1.6, high: TUNNEL.high, flare: [MOUTH.half + 0.35, MOUTH.hi
 const CRACK = { half: 0.32, high: 7.2 };
 /** samples along the way (m apart) and round the arch */
 const ALONG = 0.22, ROUND = 18;
+/** the daylight's sliver up the crack: how long it runs (m), down from the crack's head */
+const SLIVER = { long: 3.4 };
+/** the jam: how many pieces, their sizes low and high in it (m), how far its foot runs out over the floor (m), how
+ *  many great slabs lean across it, how high its heap stands at its middle (m: under the passage's roof, a gap left) */
+const JAM = { pieces: 64, low: 1.1, high: 0.4, toe: 0.9, slabs: 3, heap: 2.3 };
 /** the dressed stone's grey and the raw rock's (linear) */
 const STEP_GREY = 0.22, ROCK = 0.27;
 
@@ -274,39 +280,77 @@ function steps(rng: () => number): Geometry {
   return mergeGeometries([g, gritGeo]);
 }
 
-/** The rock fallen into the crack he came down: great boulders wedged in it one on another, rubble at their foot, a
- *  few spilled into the tunnel. */
+/** The crack's half width at x along the west leg (m): the passage's, drawn in to the crack's as it closes. */
+function crackHalf(x: number): number {
+  const crack = x < CRACK_FROM ? ease(CRACK_FROM, CRACK_TO, x) : 0;
+  return ARCH.half + (CRACK.half - ARCH.half) * crack;
+}
+
+/** The rock fallen into the crack he came down, choking it (Kenneth's round 6: round 5's was "a neat vertical stack of
+ *  identical faceted balls in a slot", placed, not fallen): broken slabs, wedges and split blocks of many sizes jammed
+ *  across the passage's mouth into the crack, the largest low, each wedged into the walls either side and tilted as it
+ *  came to rest; slabs lodged across the crack higher up as it narrows, where the daylight slips past them; scree and
+ *  gravel spilled forward onto the tunnel's floor, thinning away from the face, a bank of dust at its foot, dust on
+ *  every face that looks up. The way stays shut by the tunnel's bounds (`TUNNEL.end`). */
 function rockfall(rng: () => number): Geometry {
   const parts: Geometry[] = [];
-  const add = (x: number, y: number, z: number, size: number, seed: number): void => {
-    const g = boulderGeo(seed, 1, 2).toNonIndexed();
-    g.scale(size * (0.9 + rng() * 0.4), size * (0.7 + rng() * 0.3), size * (0.8 + rng() * 0.4));
-    g.rotateY(rng() * TAU).rotateX((rng() - 0.5) * 0.4).translate(x, y, z);
+  const floorAt = (x: number, z: number): number => tunnelFloor(x, z);
+  const angular: readonly RockKind[] = ['slab', 'wedge', 'block', 'block', 'slab', 'wedge', 'boulder'];
+  let seed = 1801;
+  const add = (kind: RockKind, size: number, x: number, y: number, z: number, lean: number, dust: number,
+    rows?: number): void => {
+    const g = rockPiece(seed++, size, rng() * TAU, kind, dust, rows);
+    g.rotateX((rng() - 0.5) * lean).rotateZ((rng() - 0.5) * lean).translate(x, y, z);
     parts.push(g);
   };
-  const floor = TUNNEL.rise;
-  // (the big ones jammed across the crack, the lowest the largest, the top one lodged high between its walls)
-  add(TUNNEL.end - 0.6, floor + 0.55, WEST_Z - 0.35, 0.85, 1801);
-  add(TUNNEL.end - 0.8, floor + 0.6, WEST_Z + 0.55, 0.75, 1802);
-  add(TUNNEL.end - 1.4, floor + 1.55, WEST_Z + 0.05, 0.8, 1803);
-  add(TUNNEL.end - 1.9, floor + 2.6, WEST_Z - 0.1, 0.6, 1804);
-  add(TUNNEL.end - 2.2, floor + 3.6, WEST_Z + 0.1, 0.45, 1805);
-  add(TUNNEL.end - 1.0, floor + 1.4, WEST_Z - 0.75, 0.45, 1806);
-  // (rubble spilled at their foot and a little way into the tunnel)
-  for (let k = 0; k < 16; k++) {
-    const x = TUNNEL.end + 0.4 - rng() * 1.2, z = WEST_Z + (rng() - 0.5) * 2.2, size = 0.08 + rng() * 0.2;
-    add(x, floor + size * 0.3, z, size, 1810 + k);
+  // (the jam across the passage's mouth, a heap as it came to rest, no rows: pieces dropped where the heap's slope
+  // stands over each spot across it, bigger low, set back and forward by a hand or two, tilted every way, the heap
+  // lower at its sides where it ran down the walls; dark holes left between them. A first try in rows read as a
+  // dry-stone wall.)
+  const face = TUNNEL.end - 0.15, floor = floorAt(face, WEST_Z), top = floor + JAM.heap;
+  for (let k = 0; k < JAM.pieces; k++) {
+    const across = (rng() * 2 - 1), z = WEST_Z + across * (crackHalf(face) + 0.2);
+    const heapTop = top - (top - floor) * 0.35 * across * across;
+    const up = rng() ** 0.8, y = floor - 0.15 + (heapTop - floor) * up;
+    const size = (JAM.low - (JAM.low - JAM.high) * up) * (0.55 + rng() * 0.8);
+    const x = face + JAM.toe * (1 - up) ** 1.5 - rng() * 0.7, kind = angular[Math.floor(rng() * angular.length)];
+    add(kind, size, x, y, z, 2.2, 0.35, size > 0.6 ? 5 : 3);
   }
-  const g = mergeGeometries(parts);
-  g.computeVertexNormals();
-  const p = g.attributes.position, colour = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const up = g.attributes.normal.getY(i);
-    const k = (0.2 + 0.1 * valueNoise3(p.getX(i) * 2, p.getY(i) * 2, p.getZ(i) * 2, 471)) * (up > 0.4 ? 1.2 : 0.9);
-    colour.set([k * 0.9, k * 0.93, k], i * 3);
+  // (a few great slabs come down across the heap, leaning on it from the walls, a corner stuck out over the floor)
+  for (let k = 0; k < JAM.slabs; k++) {
+    const side = k % 2 ? 1 : -1, z = WEST_Z + side * (0.4 + rng() * 0.7), y = floor + 0.2 + rng() * 0.9;
+    const g = rockPiece(seed++, 1 + rng() * 0.5, rng() * TAU, 'slab', 0.3, 5);
+    g.rotateX(side * (0.35 + rng() * 0.4)).rotateZ((rng() - 0.5) * 0.9).translate(face - 0.1 - rng() * 0.3, y, z);
+    parts.push(g);
   }
-  g.setAttribute('color', floats(colour, 3));
-  return g;
+  // (behind the heap, deeper into the crack, the rock that fell first, and a few chockstones wedged higher up between
+  // its walls: dark gaps over the heap's top let the eye up the crack to the daylight, Kenneth's "a sliver of faint
+  // light high up where he came down")
+  for (let k = 0; k < 8; k++) {
+    const high = k >= 5, x = high ? CRACK_TO + 0.7 + rng() * 0.8 : CRACK_FROM - 0.2 - rng() * 1.2, half = crackHalf(x);
+    const y = high ? floor + 4.2 + rng() * 1.6 : floor + 1 + rng() * 1.2;
+    const size = Math.min(high ? 0.9 : 1.3, half * 2 * (1 + rng() * 0.3) + 0.1);
+    add(rng() < 0.6 ? 'slab' : 'wedge', size, x, y, WEST_Z + (rng() - 0.5) * half, 1.4, 0.2, 3);
+  }
+  // (scree spilled forward onto the floor, thinning away from the face, angular)
+  for (let k = 0; k < 46; k++) {
+    const out = rng() ** 1.6 * 1.9, x = face + 0.35 + out, z = WEST_Z + (rng() - 0.5) * 2 * (ARCH.half - 0.25 - out * 0.25);
+    const size = (0.07 + rng() ** 2 * 0.36) * (1 - out * 0.3);
+    add(angular[Math.floor(rng() * angular.length)], size, x, floorAt(x, z), z, 0.6, 0.55);
+  }
+  // (gravel, fine, further out)
+  for (let k = 0; k < 90; k++) {
+    const out = rng() ** 1.3 * 2.8, x = face + 0.3 + out, z = WEST_Z + (rng() - 0.5) * 2 * (ARCH.half - 0.2);
+    add(rng() < 0.5 ? 'block' : 'wedge', 0.025 + rng() * 0.045, x, floorAt(x, z) + 0.004, z, 1, 0.6, 0);
+  }
+  // (a bank of dust and grit at the face's foot, filling the gaps under the blocks)
+  for (let k = 0; k < 5; k++) {
+    const z = WEST_Z + (k / 4 - 0.5) * 2 * (ARCH.half - 0.5), x = face + 0.35 + rng() * 0.3;
+    const bank = rockPiece(seed++, 0.9 + rng() * 0.5, rng() * TAU, 'river', 1, 3);
+    bank.scale(1, 0.22, 1).translate(x, floorAt(x, z) - 0.02, z);
+    parts.push(bank);
+  }
+  return mergeGeometries(parts);
 }
 
 /** What the tunnel gives the room. */
@@ -356,12 +400,17 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   fallen.name = 'rockfall';
   group.add(fallen);
   // (a sliver of daylight high up the crack, past the fallen rock: the way he came, out of reach)
-  const day = nearGlow(new UnlitMaterial({ color: new Color(0xa8c8e8).multiplyScalar(1.3) }));
-  const sliver = shapes.plane(0.16, 2.6, 1, 4);
+  const day = nearGlow(new UnlitMaterial({ color: new Color(0xa8c8e8).multiplyScalar(0.9) }));
+  // (ragged and thin, zigzagging up the crack's last metres over the jam: Kenneth's round 6, the faint light high up
+  // where he came down; a short sliver of it alone showed over the old stack, a stray white mark)
+  const sliver = shapes.plane(0.12, SLIVER.long, 1, 16);
   const sp = sliver.attributes.position;
-  for (let i = 0; i < sp.count; i++) sp.setX(i, sp.getX(i) * (1 - Math.abs(sp.getY(i)) / 1.6) + Math.sin(sp.getY(i) * 3) * 0.05);
+  for (let i = 0; i < sp.count; i++) {
+    const t = sp.getY(i) / SLIVER.long + 0.5, wide = Math.max(0, Math.sin(Math.PI * t)) ** 0.6;
+    sp.setX(i, sp.getX(i) * wide + valueNoise3(0.3, t * 6, 0.7, 481) * 0.22 - 0.11);
+  }
   const light = new Mesh(sliver.rotateY(Math.PI / 2), day);
-  light.position.set(CRACK_TO + 0.35, TUNNEL.rise + CRACK.high - 1.8, WEST_Z);
+  light.position.set(CRACK_TO + 0.3, TUNNEL.rise + CRACK.high - SLIVER.long / 2 - 0.2, WEST_Z);
   light.name = 'crack daylight';
   group.add(light);
   // (the lantern at the bend, hung from a bracket in its outer wall, facing the bend's middle)
