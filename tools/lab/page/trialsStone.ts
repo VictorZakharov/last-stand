@@ -12,6 +12,7 @@ import { stand, useByE } from './houses';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
 import { STONE } from '../../../src/data/houses/trials';
+import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
 
 /** the frames the stone's light is read over: 6 s at the lab's 60, more than one whole pulse of 0.22 a second */
@@ -21,7 +22,7 @@ const FRAMES_A_SECOND = 60;
 /** the half-width of the box read round the stone's middle on the screen (css px) */
 const BOX_HALF = 36;
 /** how far over the stone's foot its middle is read (m) */
-const STONE_MIDDLE = 2.2;
+const STONE_MIDDLE = STONE.float;
 /** the stone is dark rock with veins of light: its box's brightest pixels (this share of them) are its veins */
 const VEIN_SHARE = 0.04;
 /** its veins at their dimmest must be this many times as bright as the frame round it */
@@ -200,7 +201,11 @@ export async function stoneChecked(lab: Lab, moments: Pictured[], canary: boolea
   const lines: string[] = [];
   const problems: string[] = [];
   // (stood off to one side of it and back, the stone before him and clear of his body over the shoulder)
-  await stand(lab, [STONE.x + SIDE_STAND, STONE.z + SIDE_STAND], Math.atan2(-SIDE_STAND, -SIDE_STAND));
+  const facing = Math.atan2(-SIDE_STAND, -SIDE_STAND);
+  await stand(lab, [STONE.x + SIDE_STAND, STONE.z + SIDE_STAND], facing);
+  // (the camera brought round behind him: left as the last stand had it, the stone stood at the frame's corner)
+  faceCamera(facing);
+  settleCamera(G.player.pos);
   await lab.step(30);
   const cost = await frameCost(lab);
   const fps = 1000 / cost.mean;
@@ -225,6 +230,10 @@ export async function stoneChecked(lab: Lab, moments: Pictured[], canary: boolea
   const card = await cardProblems(lab, moments, canary);
   lines.push(...card.lines);
   problems.push(...card.problems);
-  if (canary) lines.push(`canary: the stone hidden ${lightCaught ? "found" : "unseen"}, its card too wide ${card.caught ? "found" : "unseen"}`);
+  if (canary) {
+    const hiddenSeen = lightCaught ? 'found' : 'unseen';
+    const wideSeen = card.caught ? 'found' : 'unseen';
+    lines.push(`canary: the stone hidden ${hiddenSeen}, its card too wide ${wideSeen}`);
+  }
   return { lines, problems, caught: lightCaught && card.caught };
 }
