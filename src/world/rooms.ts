@@ -176,7 +176,8 @@ export interface Mats {
 function makeMats(): Mats {
   return {
     floor: new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: 0x9a7452 }),
-    plaster: new LitMaterial({ ...pbrMaterialMaps(grunge(), 1, 0.5), color: 0xe0c8a4 }),
+    // (named: `lab houses` reads every wall's plaster by it)
+    plaster: new LitMaterial({ ...pbrMaterialMaps(grunge(), 1, 0.5), color: 0xe0c8a4, name: 'room plaster' }),
     timber: new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0x4a3222 }),
     panel: new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0x6e4a2e }),
     oak: new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0x8a6440 }),
@@ -371,6 +372,28 @@ export function chandelier(room: Node, M: Mats, x: number, high: number, z: numb
 /** a hole in a wall for a window (its frame: its middle along it, its half width, its sill's and head's heights) */
 interface Opening { x: number; half: number; low: number; high: number }
 
+/** the plaster's texture's tiles a metre of wall (`box`'s, as each piece had it) */
+const PLASTER_TILES = 0.5;
+
+/**
+ * A piece of a wall's plaster: a box `w` x `h`, the wall's thickness deep, standing on (x, y) of the wall's frame
+ * behind its inner face, its texture mapped from where it stands on the wall, `along` m on round the room from its
+ * west wall's corner with the back (and up from the floor). Every piece round the openings and every wall in turn
+ * reads one plaster, with no seam but the one corner where the round closes; each face's texture runs the way
+ * three's box runs it (`boxWithUV`), so the normal map lies as it did.
+ */
+function plaster(side: Node, M: Mats, w: number, h: number, x: number, y: number, along: number): void {
+  const t = WALL_THICK, mesh = box(side, w, h, t, x, y, -t / 2, M.plaster, false);
+  const { position, normal, uv } = mesh.geometry.attributes;
+  for (let k = 0; k < uv.count; k++) {
+    const X = position.getX(k) + x + along, Y = position.getY(k) + y + h / 2, Z = position.getZ(k) - t / 2;
+    const nx = normal.getX(k), ny = normal.getY(k), nz = normal.getZ(k);
+    // (three's box: its faces across z run u along x, mirrored behind; its ends u along z; its top and foot v along z)
+    const [u, v] = Math.abs(nz) > 0.5 ? [nz > 0 ? X : -X, Y] : Math.abs(nx) > 0.5 ? [nx > 0 ? -Z : Z, Y] : [X, ny > 0 ? -Z : Z];
+    uv.setXY(k, u * PLASTER_TILES, v * PLASTER_TILES);
+  }
+}
+
 /** The room's shell: the floor, the walls (plaster over a panelled wainscot between timber posts, a door in the front,
  *  windows either side of it), the ceiling's planks on beams. Each wall and the ceiling in a group of its own (the
  *  cut away's), each added to the room's wall. */
@@ -396,6 +419,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
   ];
   for (const [i, w] of walls.entries()) {
     const side = new Node();
+    side.name = `${SIDE_NAMES[i]} wall`;
     side.position.copy(w.at);
     side.rotation.y = w.turn;
     g.add(side);
@@ -407,14 +431,18 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
     // the plaster's body behind, in pieces round the door and windows
     const holes = [...(w.door ? [{ x: 0, half: DOOR.half, low: 0, high: DOOR.high }] : []),
       ...w.windows].sort((a, b) => a.x - b.x);
+    // (each piece's texture mapped from where it stands on the wall, the walls in turn round the room: each piece
+    // began its own once, and every edge round the openings showed as a hard band up the wall, from the owner, #1076)
+    const along = [hx, 3 * hx + 2 * hz, 4 * hx + 3 * hz, 2 * hx + hz][i];
+    const piece = (w: number, h: number, x: number, y: number): void => plaster(side, M, w, h, x, y, along);
     let from = -L / 2;
     for (const hole of holes) {
-      box(side, hole.x - hole.half - from, high, t, (from + hole.x - hole.half) / 2, 0, -t / 2, M.plaster, false);
-      if (hole.low > 0) box(side, hole.half * 2, hole.low, t, hole.x, 0, -t / 2, M.plaster, false);
-      box(side, hole.half * 2, high - hole.high, t, hole.x, hole.high, -t / 2, M.plaster, false);
+      piece(hole.x - hole.half - from, high, (from + hole.x - hole.half) / 2, 0);
+      if (hole.low > 0) piece(hole.half * 2, hole.low, hole.x, 0);
+      piece(hole.half * 2, high - hole.high, hole.x, hole.high);
       from = hole.x + hole.half;
     }
-    box(side, L / 2 - from, high, t, (from + L / 2) / 2, 0, -t / 2, M.plaster, false);
+    piece(L / 2 - from, high, (from + L / 2) / 2, 0);
     // the wainscot's panels and its rail, broken by the door
     // (stopped under the door's frame, which stands out past them all: ended in it a hand in, the skirting's face lay
     // in one plane with the frame's and flickered)

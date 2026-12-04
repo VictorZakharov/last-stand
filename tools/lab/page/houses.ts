@@ -23,6 +23,7 @@ import { groundHeight } from '../../../src/world/ground';
 import { toVillage } from './village';
 import { holdThroughDoor } from './housesDoor';
 import { doorFacesSteady } from './housesFaces';
+import { plasterSeams, wallPictures } from './housesPlaster';
 import { ownZoom, zoomGivenBack, zoomInRoom } from './housesZoom';
 import { YARD_DUMMIES, type VillageObject } from '../../../src/data/village';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -542,17 +543,23 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
     const plantTalk = options.canary && id === 'library' && view === 'third';
     visits.push(await visit(lab, id, view, options.canary && i === 0, moments, plantTalk));
   }
+  // (every room's front wall over his shoulder, its plaster's seams as the owner saw them, whatever rooms are visited:
+  // a change to the shell shows in each; then every room's walls read)
+  await wallPictures(lab, ROOM_IDS, moments);
   moments.push(await yardPicture(lab));
   const fixtures = fixturesClear(options.canary);
-  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : ROOM_IDS.join(', ')}`, ...fixtures.lines, ...visits.flatMap((v) => v.lines)];
-  const problems = [...fixtures.problems, ...visits.flatMap((v) => v.problems)];
+  const plaster = plasterSeams(options.canary);
+  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : ROOM_IDS.join(', ')}`, ...fixtures.lines,
+    ...plaster.lines, ...visits.flatMap((v) => v.lines)];
+  const problems = [...fixtures.problems, ...plaster.problems, ...visits.flatMap((v) => v.problems)];
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const talked = visits.find((v, i) => VISITS[i].id === 'library' && VISITS[i].view === 'third');
-  const caught = visits[0].caught === true && talked?.caught === true && fixtures.caught;
+  const caught = visits[0].caught === true && talked?.caught === true && fixtures.caught && plaster.caught;
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the dummies kept in the room's `
     + 'walls, the room left drawn going out, a tap through a door made a press, a sheet in the door frame, the zoom '
     + `let go in a room: ${visits[0].caught ? 'found' : 'unseen'}; `
     + `the scholar's talk card wider than the window: ${talked?.caught ? 'found' : 'unseen'}; `
-    + `a chandelier lifted and the tavern sign returned into their beams: ${fixtures.caught ? 'found' : 'unseen'})`);
+    + `a chandelier lifted and the tavern sign returned into their beams: ${fixtures.caught ? 'found' : 'unseen'}; `
+    + `a plaster face slid along its wall and one tinted, in every room: ${plaster.caught ? 'found' : 'unseen'})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }
