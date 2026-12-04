@@ -13,7 +13,8 @@ Odo holds a gem of his own, on a copy of the geometry, and the bowl keeps its fo
 The hero walks into the shop and up to the counter, and the camera is aimed at the bowl from two eyes: walking up
 (1.9 m off, as the player comes to the counter) and close up (0.55 m, over it). From each, each gem is hidden in turn
 at the same moment and the frame drawn again: the pixels it changes near it, against its sphere's disc on the screen
-(at least 0.12 of it and at most 2.5 times it), and away from it (at most 0.25 of its disc: a glint, never streaks).
+(at least 0.12 of it and at most 4 times it: a facet's glint blooms round the stone, the topaz's and the sapphire's
+3.2 times theirs close up; the fault it was written for, a stone drawn the tray's size, is some 60), and away from it (at most 0.25 of its disc: a glint, never streaks).
 The frame is drawn twice first and what differs between the two (the grain, the candle) is left out.
 
 It reads the bowl:
@@ -24,8 +25,12 @@ It reads the bowl:
   fingers hide most of it);
 - after he has put it down.
 
-Each moment is pictured from both eyes, and the bowl close up at the screen's own pixels (on the sheet a stone is a
-few pixels). The bowl (a silver tray since Kenneth's play of #1114, `world/gemTray.ts`; the plan still calls it the
+Each moment is pictured from both eyes, the bowl close up at the screen's own pixels (on the sheet a stone is a few
+pixels) and the stones nearer still (0.7 m off, as a stone's facets are judged). The display table's top is pictured
+as the shop opens, walking up and close up: its oiled wood round the goods on it (from Kenneth's play, long streaks
+of magenta and gold light along its planks and the counter's: the oiled wood was near a mirror, each ridge of its
+grain's normal map catching a light as a line). A stone is told by its material: a glow of its own and a roughness of
+0.2 at most. The bowl (a silver tray since Kenneth's play of #1114, `world/gemTray.ts`; the plan still calls it the
 bowl) holds seven cut stones (`world/cutGems.ts`, from Victor's review of #1114: "Gems look like
 candy"): a stone's hue is read off its material's glow, white under a saturation of 0.25, and two of one colour are
 named apart ("blue 2"). Odo's picture is pictured as his card shows it, and the bowl from the game's own views stood

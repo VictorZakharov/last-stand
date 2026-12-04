@@ -7,12 +7,13 @@ export default {
   summary: "Odo's bowl of gems on his counter as the player sees it walking up and close up (each gem hidden in "
     + "turn at one moment: the pixels it changes near it against its sphere's disc on the screen, and none away from "
     + "it), as the shop opens, once his trade's picture is made, while he holds the gem he weighs (and that gem) and "
-    + "after; the bowl close up, from the game's own views at the counter and Odo's picture (in full in "
+    + "after; the bowl and its stones close up, the display table's top, the bowl from the game's own views at the "
+    + "counter and Odo's picture (in full in "
     + "`commands/odogems.md`); `--canary` disposes the bowl's purple gem's geometry as the picture did on main.",
   help: "Odo's bowl of gems as the player sees it walking up to his counter and close up: each gem hidden in turn at "
     + 'one moment, the pixels it changes near it held to its size on the screen and none away from it, as the shop '
-    + "opens, once his trade's picture is made, while he weighs a gem and after; pictured close up, over the shoulder "
-    + 'and through the eyes at the counter, and his picture',
+    + "opens, once his trade's picture is made, while he weighs a gem and after; pictured close up (and the stones "
+    + "nearer), the display table's top, over the shoulder and through the eyes at the counter, and his picture",
   options: {
     canary: {
       kind: 'switch',
