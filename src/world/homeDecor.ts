@@ -6,7 +6,7 @@
 // no pipeline is new). game/rooms.ts shows the slot's arrangement as the hero comes in (`writeHome`). A
 // piece on a bookcase hangs in the west wall's group, so it goes with its bookcase as the camera cuts that wall away.
 // Decor alone: nothing reads them.
-import { Node } from '../engine/api/index.ts';
+import { Node, type Vec3 } from '../engine/api/index.ts';
 import { DECOR, DECOR_IDS, DISPLAY_SPOTS, GRAND_SCALE, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
 import { buildPiece } from './decorPieces';
 import { shelfBooks } from './homeFurniture';
@@ -59,9 +59,18 @@ function pieceOf(id: DecorId): HomePiece {
   return p;
 }
 
+/** A point in the player's house's room frame (`DISPLAY_SPOTS`) in the world's, moved in place (the spot dialog's
+ *  camera, ui/screens/curioSpot/spotShot.ts); as it is before the room is built. */
+export function homeToWorld(v: Vec3): Vec3 {
+  if (!roomGroup) return v;
+  roomGroup.updateMatrixWorld(true);
+  return roomGroup.localToWorld(v);
+}
+
 /** The slot's arrangement shown: each piece on the spot it's on (a copy for each spot a curio stands on, built as it's
- *  first needed), the rest hidden in storage. An empty spot shows nothing. */
-export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
+ *  first needed), the rest hidden in storage. An empty spot shows nothing. `register`: the register by the lectern
+ *  written to match; a preview (a curio shown on a spot before it's placed, ui/screens/curioSpot) leaves it. */
+export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>, register = true): void {
   const spotsOf = new Map<DecorId, SpotId[]>();
   for (const [spot, id] of shown) spotsOf.set(id, [...(spotsOf.get(id) ?? []), spot]);
   for (const [id, spots] of spotsOf) {
@@ -75,7 +84,7 @@ export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>): void {
     p.shown = !!spot;
     p.piece.visible = p.shown;
   }
-  writeRegister(shown);
+  if (register) writeRegister(shown);
   // (the open shelf's books, and a bookcase's on a spot's part of its shelf, stand there till a piece takes it, when
   // they leave it)
   for (const spot of SPOT_IDS) {

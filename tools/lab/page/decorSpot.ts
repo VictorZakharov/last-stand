@@ -22,6 +22,7 @@ import type { VillageObject } from '../../../src/data/village';
 import { showHomeDecor } from '../../../src/world/homeDecor';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { cutIn, SCREENS } from './decorMenuText';
+import { closedRead, flightCanaries, flightRead, framedRead } from './decorSpotFlight';
 
 /** the spot the dialog is read at, and the other spot a curio is set out on for the swap */
 const SPOT: SpotId = 'mantel-1';
@@ -327,6 +328,12 @@ async function screensRead(lab: Lab, f: Findings, ids: DecorId[]): Promise<void>
     const size = `${screen.width}x${screen.height}`;
     let tapped = '';
     if (touch) {
+      // (the page in touch mode first, as a player who tapped Use has it, by a tap on the spot's name, which does
+      // nothing: the first finger's press lays the panel out for touch, its band and cards taller, and a card read
+      // before it moved from under the finger)
+      const name = box().querySelector<HTMLElement>('.cs-spot-name')!.getBoundingClientRect();
+      await lab.tap({ x: name.left + name.width / 2, y: name.top + name.height / 2 });
+      await lab.step(LAID_OUT);
       const card = cardOf(ids[2]);
       card.scrollIntoView({ block: 'nearest' });
       await window.__labClock.realFrame();
@@ -334,12 +341,16 @@ async function screensRead(lab: Lab, f: Findings, ids: DecorId[]): Promise<void>
       await lab.tap({ x: at.left + at.width / 2, y: at.top + at.height / 2 });
       await lab.step(LAID_OUT);
       tapped = cardOf(ids[2]).classList.contains('picked') ? ', a card chosen by a tap' : ', a tap chose nothing';
-      if (!tapped.includes('chosen')) f.problems.push(`the spot's dialog at ${size}: a tap on a card chose nothing`);
+      // (what the finger met there named, so a miss says what took it)
+      const met = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+      const metSaid = met ? `${met.tagName.toLowerCase()}${met.id ? '#' + met.id : ''}.${[...met.classList].join('.')}` : 'nothing';
+      if (!tapped.includes('chosen')) f.problems.push(`the spot's dialog at ${size}: a tap on a card chose nothing (met ${metSaid})`);
     }
     const problems = fitProblems(touch);
     f.lines.push(`the spot's dialog at ${size}${touch ? ' by touch' : ''}: ${problems.length} problems${tapped}`);
     for (const each of problems) f.problems.push(`the spot's dialog at ${size}: ${each}`);
     f.moments.push(await lab.screen(`decor-spot-${size}`, [`the spot's dialog at ${size}`], '#curio-spot .cs-box'));
+    await framedRead(lab, f, SPOT, size);
     if (touch) {
       // (the card let go again, so the next screen starts as this one did)
       const card = cardOf(ids[2]);
@@ -360,11 +371,14 @@ export async function spotRead(lab: Lab, f: Findings, canary: boolean): Promise<
   await goInto(lab, 'home');
   const ids = arrangeForTheCheck();
   await movesRead(lab, f, ids, canary);
+  // (the camera on the spot and a stored curio shown there before it's placed: the first, put away by the replace)
+  if (open()) await flightRead(lab, f, SPOT, ids[0], canary);
   if (open()) await screensRead(lab, f, ids);
   await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(SETTLE);
   f.lines.push(`Esc: the spot's dialog ${open() ? 'still up' : 'away'}`);
   if (open()) f.problems.push('Esc left the spot\'s dialog up');
+  closedRead(f);
   await everySpotUsed(lab, f);
   G.profile.decor = kept.decor;
   G.profile.decorShown = kept.decorShown;
@@ -376,5 +390,6 @@ export function spotCanaries(f: Findings): Record<string, boolean> {
   return {
     'a filled spot named as empty': f.problems.some((p) => p.includes('doesn\'t say Inspect')),
     'the main button sized to its word': f.problems.some((p) => p.includes('spot\'s dialog moved')),
+    ...flightCanaries(f),
   };
 }

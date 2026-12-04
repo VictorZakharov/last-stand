@@ -1,14 +1,24 @@
-// A display spot used (ui/screens/curioSpot/curioSpot.ts), in the look of Odo's buy card (ui/screens/decor): the curio
-// on it as its card, its picture large beside its name in its rarity's colour, its rarity and its story, or the spot
-// shown empty, a faint frame where a picture would be; under it the curios owned as small cards edged in their
-// rarity's colour, the one chosen edged gold, the one standing here marked Here. The card's lines, the cards' area and
-// the line under them keep their heights whatever they hold, so nothing moves as curios are chosen or moved. The
-// spot's name stands between its arrows in a row of fixed columns, so a longer name never moves them, and where the
-// furniture has the one spot the arrows keep their room out of sight.
+// A display spot used (ui/screens/curioSpot/curioSpot.ts), in the look of Odo's buy card (ui/screens/decor), as a
+// panel down the screen's right side with the room seen beside it: the camera flies to the spot and a curio chosen
+// stands there in the room (from Victor's review of #1076: "show dialog on side", "item should be visible in real
+// room"). Nothing dims the room: the panel alone takes the pointer. On an upright phone it's a sheet at the screen's
+// foot, the spot seen above it. In it the curio on the spot as its card, its picture beside its name in its rarity's
+// colour, its rarity and its story, or the spot shown empty, a faint frame where a picture would be; under it the
+// curios owned as small cards edged in their rarity's colour, the one chosen edged gold, the one standing here marked
+// Here. The panel is as tall as what it holds, the screen's height at most, the list scrolled past that, and every
+// line keeps its height whatever it holds, so nothing moves as curios are chosen or moved. The spot's name stands
+// between its arrows
+// in a row of fixed columns, so a longer name never moves them, and where the furniture has the one spot the arrows
+// keep their room out of sight.
 @use 'theme' as *;
 
-.cs-box { position: relative; width: min(560px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left;
-  padding-top: 30px; }
+// --- the panel: down the right side, the room seen and nothing dimmed ---
+#curio-spot { justify-content: flex-end; align-items: center; background: none; backdrop-filter: none;
+  pointer-events: none; }
+.cs-box { position: relative; pointer-events: auto; box-sizing: border-box;
+  width: min(400px, calc(40vw / var(--ui, 1))); max-width: none;
+  max-height: calc(100vh / var(--ui, 1) - 24px); margin: 12px;
+  display: flex; flex-direction: column; gap: 8px; text-align: left; overflow: hidden; padding: 30px 20px 16px; }
 // (its X in the corner, as the talk card's, over a band of its own: the arrows' row under it never moves; from
 // Kenneth's review of #1076, "needs an X close button")
 .cs-x { position: absolute; top: 4px; right: 6px; width: 32px; height: 32px; padding: 0; font-size: 26px; line-height: 1;
@@ -16,7 +26,15 @@
 .cs-x:hover, .cs-x:focus-visible { color: var(--ink); }
 body.touch .cs-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 0; right: 2px; }
 body.touch .cs-box { padding-top: calc(40px / var(--ui, 1)); }
-.cs-spot { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 8px;
+// (on touch, held sideways, the panel under the top row of touch buttons, pause and full screen, which stand over the
+// right side; the row's Use, Bag and Map out of sight while it shows, `spot-shown`)
+@media (orientation: landscape) {
+  body.touch #curio-spot { padding-top: 58px; }
+  body.touch .cs-box { max-height: calc((100vh - 58px) / var(--ui, 1) - 16px); }
+}
+body.spot-shown #touch-village { display: none; }
+
+.cs-spot { flex: none; display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 8px;
   font-size: 12px; text-transform: uppercase; letter-spacing: .08em; text-align: center; color: var(--ink-dim); }
 .cs-spot-name { min-width: 0; }
 .cs-step { width: 32px; height: 28px; padding: 0; font-size: 12px; line-height: 1; color: #ffe7b0;
@@ -28,21 +46,22 @@ body.touch .cs-step { width: calc(44px / var(--ui, 1)); height: calc(44px / var(
 .cs-side { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
 
 // --- the card: the curio on the spot, or the spot empty ---
-.cs-top { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; align-items: center; }
-.cs-pic { position: relative; width: 132px; height: 132px; border-radius: 4px;
+.cs-top { flex: none; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
+.cs-pic { position: relative; width: 96px; height: 96px; border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
   background: radial-gradient(circle at 50% 40%, #2a2018, #120d09); }
 .cs-pic.bare { border-style: dashed; border-color: rgba($frame, .35); background: rgba(255, 255, 255, .015); }
-.cs-about { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cs-box .cs-name { margin: 0; font-size: 24px; text-align: left; color: var(--c); }
+.cs-about { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cs-box .cs-name { margin: 0; font-size: 21px; line-height: 1.15; text-align: left; color: var(--c); overflow-wrap: anywhere; }
 .cs-rarity { font-size: 13px; color: var(--ink-dim); }
-.cs-line { margin: 0; min-height: 4.05em; font-size: 14px; font-style: italic; line-height: 1.35; color: var(--ink-dim); }
+.cs-line { margin: 0; min-height: 4.05em; font-size: 13px; font-style: italic; line-height: 1.35; color: var(--ink-dim); }
 
-// --- the curios owned: three rows of cards tall whatever they hold, scrolled past that ---
-.cs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+// --- the curios owned: what the panel leaves, scrolled past that ---
+.cs-head { flex: none; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cs-count { font-size: 12px; color: var(--ink-dim); font-variant-numeric: lining-nums tabular-nums; }
-.cs-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: minmax(60px, auto); gap: 6px;
-  align-content: start; height: 194px; overflow-y: auto; padding: 1px; }
+.cs-pieces { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-rows: minmax(60px, auto); gap: 6px; align-content: start; overflow-y: auto; overscroll-behavior: contain;
+  padding: 1px; }
 .cs-item { display: grid; grid-template-columns: 42px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px;
   align-items: center; align-content: center; padding: 4px 6px; min-width: 0; text-align: left; color: var(--ink);
   background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc) 50%, transparent);
@@ -69,36 +88,39 @@ body.touch .cs-step { width: calc(44px / var(--ui, 1)); height: calc(44px / var(
 @keyframes cs-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cs-pic.making::after, .cs-ipic.making::after { animation: none; } }
 
-.cs-said { min-height: 2.7em; margin: 0; text-align: center; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
-.cs-row { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 40px; }
-.cs-place { min-width: 140px; }
+.cs-said { flex: none; min-height: 4.05em; margin: 0; text-align: center; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
+.cs-row { flex: none; display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 40px; }
+.cs-place { min-width: 150px; }
 // (Put away on an empty spot: nothing to put away, so out of sight, its room kept so the row never moves; shown
 // disabled, it read as a button that did nothing, from Kenneth's review of #1076)
 .cs-store.bare { visibility: hidden; }
 body.touch .cs-row .btn, body.touch .cs-row .link, body.touch .cs-item { min-height: calc(44px / var(--ui, 1)); }
 
-// --- an upright phone: the picture smaller, the cards one a row ---
-@media (orientation: portrait) and (max-width: 600px) {
-  .cs-top { grid-template-columns: 88px minmax(0, 1fr); gap: 10px; }
-  .cs-pic { width: 88px; height: 88px; }
-  .cs-box .cs-name { font-size: 20px; }
-  .cs-line { font-size: 13px; min-height: 5.4em; }
-  .cs-pieces { grid-template-columns: minmax(0, 1fr); }
-  .cs-said { min-height: 4.05em; }
+// --- a short screen (a phone held sideways): the panel's parts smaller, the story left out ---
+@media (max-height: 520px) {
+  .cs-box { gap: 4px; padding: 26px 12px 8px; max-height: calc(100vh / var(--ui, 1) - 12px); margin: 6px;
+    width: min(400px, calc(46vw / var(--ui, 1))); }
+  .cs-top { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
+  .cs-pic { width: 56px; height: 56px; }
+  .cs-box .cs-name { font-size: 16px; }
+  .cs-line { display: none; }
+  .cs-said { min-height: 2.7em; font-size: 13px; }
+  .cs-row { gap: 10px; }
 }
 
-// --- a short screen (a phone held sideways): the card beside the list, the story left out ---
-@media (max-height: 520px) {
-  .cs-box { width: min(760px, 96vw); display: grid; grid-template-columns: 220px minmax(0, 1fr);
-    grid-template-areas: 'spot spot' 'top head' 'top list' 'said said' 'row row'; gap: 4px 12px; }
-  .cs-spot { grid-area: spot; }
-  .cs-top { grid-area: top; grid-template-columns: minmax(0, 1fr); justify-items: center; align-self: start; gap: 6px; }
-  .cs-about { align-items: center; text-align: center; }
-  .cs-box .cs-name { font-size: 18px; text-align: center; }
-  .cs-pic { width: 72px; height: 72px; }
+// --- an upright screen: a sheet at the foot, the spot seen above it (down an upright tablet's side the panel was a
+// third of its width, its curio's name broken in two and Leave cut off) ---
+@media (orientation: portrait) {
+  #curio-spot { justify-content: center; align-items: flex-end; }
+  .cs-box { width: min(560px, calc(100vw / var(--ui, 1) - 16px)); max-height: calc(50vh / var(--ui, 1)); margin: 8px; }
+}
+// (on a phone the parts smaller and the cards one a row)
+@media (orientation: portrait) and (max-width: 600px) {
+  .cs-box { max-height: calc(56vh / var(--ui, 1)); gap: 5px; padding: 26px 12px 8px; }
+  .cs-top { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
+  .cs-pic { width: 56px; height: 56px; }
+  .cs-box .cs-name { font-size: 17px; }
   .cs-line { display: none; }
-  .cs-head { grid-area: head; }
-  .cs-pieces { grid-area: list; height: 126px; }
-  .cs-said { grid-area: said; min-height: 2.7em; font-size: 13px; }
-  .cs-row { grid-area: row; }
+  .cs-pieces { grid-template-columns: minmax(0, 1fr); }
+  .cs-said { min-height: 2.7em; font-size: 13px; }
 }

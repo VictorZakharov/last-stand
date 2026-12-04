@@ -14,6 +14,11 @@
 // bookcase's top and shelves, the shelf's boards), so every spot is reached from any of them. The box keeps
 // its size whatever it shows: the card's lines and the cards' area are kept their height, so nothing moves as curios
 // are chosen or moved (from Victor's review rules: aligned, no layout shift). Leave, Esc or walking off puts it away.
+// It's a panel down the screen's right side (a sheet at an upright phone's foot) with the room seen beside it, and the
+// camera flies to the spot as it opens, as the arrows step and back to the hero's view as it closes (a cut with reduced
+// motion), the hero out of the shot meanwhile; a curio chosen stands on the spot in the room at once, the rest as they
+// would be, and only Place here keeps it (from Victor's review: "show dialog on side, and have camera animate/fly to
+// that location", "item should be visible in real room"; the shot: ./spotShot.ts).
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
@@ -27,6 +32,8 @@ import { sfx } from '../../../core/audio';
 import { wasPressed } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
 import { showHomeDecor } from '../../../world/homeDecor';
+import { stageCamera } from '../../../core/renderer';
+import { spotShot, type Covered } from './spotShot';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
@@ -44,6 +51,26 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 let spot: SpotId | null = null;
 let from: VillageObject | null = null;
 let chosen: DecorId | null = null;
+/** whether the hero showed as the dialog opened (put back as it closes) */
+let heroShown = true;
+
+const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Where the dialog covers the screen: an upright screen's sheet at the foot, else the panel down the right side (as
+ *  `_curioSpot.scss` lays it out). */
+function covered(): Covered {
+  const box = $('#curio-spot .cs-box').getBoundingClientRect();
+  const sheet = matchMedia('(orientation: portrait)').matches;
+  return sheet
+    ? { side: 0, foot: Math.min(0.8, (innerHeight - box.top) / innerHeight) }
+    : { side: Math.min(0.8, (innerWidth - box.left) / innerWidth), foot: 0 };
+}
+
+/** The camera on the spot shown, `id` standing on it (`cut`: at once). */
+function frame(id: DecorId | null, cut = false): void {
+  if (!spot) return;
+  stageCamera(spotShot(spot, id, G.camera.aspect, covered()), cut || reduced());
+}
 
 /** Whether the dialog is up. */
 export const curioSpotOpen = (): boolean => !$('#curio-spot').classList.contains('hidden');
@@ -185,15 +212,34 @@ function render(clear = true): void {
   place.disabled = !chosen;
   $<HTMLButtonElement>('#curio-spot .cs-store').disabled = !there;
   $('#curio-spot .cs-store').classList.toggle('bare', !there);
+  // (the curio chosen shown standing here in the room, the rest as they'd be once placed; nothing kept till Place here)
+  const preview = chosen ? arranged(here, chosen, shown) : null;
+  showHomeDecor(preview ?? shown, !preview);
+  frame(preview ? chosen : there);
 }
 
 /** The dialog shown for `at` (used from `o`), or put away. */
 function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
+  const was = spot;
   spot = at;
   from = o;
   chosen = null;
   $('#curio-spot').classList.toggle('hidden', !at);
-  if (!at) return;
+  // (the touch row's Use, Bag and Map out of sight meanwhile, as the backdrop covered them: Use named the curio on the
+  // spot while another stood there in the preview)
+  document.body.classList.toggle('spot-shown', !!at);
+  if (!at) {
+    if (!was) return;
+    // (back to the hero's view, the room as kept, the hero shown as he was)
+    stageCamera(null, reduced());
+    showHomeDecor(arrangementOf(G.profile));
+    G.player.show(heroShown);
+    return;
+  }
+  if (!was) {
+    heroShown = G.player.obj.visible;
+    G.player.show(false);
+  }
   render();
   // (the pictures of the curios owned made behind the lobby as it opens)
   for (const id of DECOR_IDS) if (slotCopies(G.profile).has(id)) pictureOf(id);
@@ -293,6 +339,8 @@ screen({
     $('#curio-spot .cs-x').onclick = () => $<HTMLButtonElement>('#curio-spot .cs-close').click();
     $('#curio-spot .cs-prev').onclick = () => step(-1);
     $('#curio-spot .cs-next').onclick = () => step(1);
+    // (the spot framed again in what the panel leaves as the window changes its size or turns)
+    addEventListener('resize', () => { if (spot) render(false); });
     $('#curio-spot .cs-close').onclick = () => {
       sfx.click();
       const o = from;

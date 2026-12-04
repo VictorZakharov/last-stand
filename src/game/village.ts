@@ -15,7 +15,7 @@ import { VILLAGE_OBJECTS, YARD, inYard, worldToYard, type VillageObject } from '
 import { HOUSE_OBJECTS } from '../data/houses';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, wasPressed, cylinder } from '../core/input';
-import { setLens, viewMode } from '../core/renderer';
+import { cameraStaged, setLens, viewMode } from '../core/renderer';
 import { groundHeight } from '../world/ground';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
@@ -535,7 +535,9 @@ export function updateVillage(dt = 0): void {
   if (!p.walkTo) going = null;
   // (none named or used while E is the sit's: sat on the campfire's logs, it offered Play together over him)
   // (nor while E is another's, the tavern's mug the pointer is on: `keyTaken`)
-  near = p.sitting.takesKey || keyTaken() ? null : nearest();
+  // (and the one in use kept while a staged shot has the camera, a display spot's: the close views pick by the camera's
+  // way, which looks at the spot from elsewhere then)
+  near = p.sitting.takesKey || keyTaken() ? null : cameraStaged() ? near : nearest();
   // (what it opened put away by its own button: E opens it again where he stands, as he hadn't walked off it, "when I
   // press got it, I cannot press E again until I move away")
   if (opened && !hooks.shows(opened)) opened = null;
