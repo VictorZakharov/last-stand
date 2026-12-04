@@ -111,15 +111,15 @@ function tile(item: Item, what: string, value: number, picked: boolean, onPick: 
   return b;
 }
 
-/** An empty stash's card in the "Offer gear" pane: a chest open on nothing, what's wrong and how to put it right
+/** An empty inventory's card in the "Offer gear" pane: a chest open on nothing, what's wrong and how to put it right
  *  (from review, "lets make this pane fancier": it was a dim line of text). */
-const EMPTY_STASH = '<div class="mc-empty"><span class="mc-empty-art" aria-hidden="true">'
+const EMPTY_INVENTORY = '<div class="mc-empty"><span class="mc-empty-art" aria-hidden="true">'
   + '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">'
   + '<path d="M8 22h32v18H8z"/><path d="M8 22l4-12h24l4 12"/><path d="M20 22v6h8v-6"/>'
   + '<path d="M14 31h4M30 31h4" stroke-linecap="round"/></svg></span>'
-  + '<b class="mc-empty-title">Your stash is empty</b>'
-  + '<span class="mc-empty-line">Bank gear from a run, then offer it here. He takes every rarity, common to '
-  + 'ultimate, the rarer the more it\'s worth.</span></div>';
+  + '<b class="mc-empty-title">Your inventory is empty</b>'
+  + '<span class="mc-empty-line">Bank gear from a run, or move some from your stash at the chest, then offer it '
+  + 'here. He takes every rarity, common to ultimate, the rarer the more it\'s worth.</span></div>';
 
 /** The screen drawn for the trade as it stands: the step to do next lit, the ones before it done. */
 function render(): void {
@@ -141,7 +141,7 @@ function render(): void {
     if (given.has(it.id)) given.delete(it.id); else given.add(it.id);
     render();
   })));
-  if (!tradeable.length) stash.innerHTML = EMPTY_STASH;
+  if (!tradeable.length) stash.innerHTML = EMPTY_INVENTORY;
   $('#merchant .mc-give').classList.toggle('empty', !tradeable.length);
   $('#merchant .mc-count').textContent = `${p.inventory.length} / ${RUN.stores.inventory}`;
   // (the inventory waits for a ware to be chosen: dimmed, and says so)

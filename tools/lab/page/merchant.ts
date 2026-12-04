@@ -12,7 +12,7 @@
 // cheapest pays with a few rares, never an epic of his own and never the legendary or the ascendant. At wave 8 his
 // stock holds a legendary, bought with epics. Then three runs begun: a new stock, full again. The screen holds still
 // as each of his wares is chosen in turn (its box as the engine draws it neither moving nor changing size: from
-// review, "Clicking different items causes layout shift"), and an empty stash shows its card in the "Offer gear"
+// review, "Clicking different items causes layout shift"), and an empty inventory shows its card in the "Offer gear"
 // pane, lit with no ware chosen, its chest, title and line each drawn apart (from review, "lets make this pane
 // fancier"). The screen is read where the engine draws it (`boxOf`): read off the page's copy, out of sight, it
 // held still while the drawn one moved 89.6 px. `--canary` puts the epic back in his stock after the trade, lets
@@ -253,7 +253,7 @@ function cardParts(lines: string[], problems: string[]): void {
   if (!stacked) problems.push('the empty card\'s title and line are not drawn apart, one under another');
 }
 
-/** An empty stash: the "Offer gear" pane shows its card, within the window, lit with no ware chosen; and the screen
+/** An empty inventory: the "Offer gear" pane shows its card, within the window, lit with no ware chosen; and the screen
  *  holds still from ware to ware there too, where the deal's column is the taller and sets its height (Victor's case:
  *  with a full stash the stash's column set it, and a card growing with its ware moved nothing). */
 async function emptyCard(
@@ -273,18 +273,18 @@ async function emptyCard(
     && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
   const lit = !!card && drawnOpacity(element('#merchant .mc-stash')) > 0.9;
   const shown = card ? 'its card shown' : 'no card';
-  lines.push(`an empty stash: ${shown}, ${inside ? 'within the window' : 'not within it'}, `
+  lines.push(`an empty inventory: ${shown}, ${inside ? 'within the window' : 'not within it'}, `
     + `${lit ? 'lit' : 'dimmed'} with no ware chosen`);
-  if (!card) problems.push('an empty stash shows no card in the "Offer gear" pane');
-  else if (!inside) problems.push('the empty stash\'s card leaves the window');
-  if (card && !lit) problems.push('the empty stash\'s card is dimmed with the pane');
+  if (!card) problems.push('an empty inventory shows no card in the "Offer gear" pane');
+  else if (!inside) problems.push('the empty inventory\'s card leaves the window');
+  if (card && !lit) problems.push('the empty inventory\'s card is dimmed with the pane');
   cardParts(lines, problems);
   if (canary) plainCard(false, made);
   await lab.step(2);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
-  moments.push(await lab.screen('merchant-empty', ['an empty stash: its card in the "Offer gear" pane']));
-  await holdsStill(lab, canary, 'an empty stash', lines, problems);
+  moments.push(await lab.screen('merchant-empty', ['an empty inventory: its card in the "Offer gear" pane']));
+  await holdsStill(lab, canary, 'an empty inventory', lines, problems);
   G.profile.inventory = kept;
   showMerchant(false);
   showMerchant(true);

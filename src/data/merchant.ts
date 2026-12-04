@@ -1,8 +1,8 @@
 // The village's merchant (loot/merchant.ts trades, ui/merchant.ts shows it): what gear is worth to him, his cut, and
 // how his stock is made and when it changes. Gear for gear, no gold. He takes every rarity, common to ultimate, at
 // a steep multiple of the one below (a single ascendant pays for many times an epic's price); he sells nothing above
-// legendary, whose fair price a strong stash can still pay, where an ascendant's or an ultimate's would take more
-// than the stash's 60 places hold.
+// legendary, whose fair price a strong inventory can still pay, where an ascendant's or an ultimate's would take more
+// than the inventory's 40 places hold.
 import type { RarityId } from '../types';
 
 /** The rarities he takes: every one, common to ultimate. He sells fewer, common to legendary (`STOCK_RARITIES`): an
@@ -48,10 +48,10 @@ export const STOCKED_FROM: Record<TradedRarity, number> =
 
 /** His stock: the rarities of its pieces, each of a slot of its own the hero's class wears, at the item level of the
  *  best wave the hero has reached, give or take one. The legendary comes as an epic below wave 8; past the two cheap
- *  wares, each slot is held up to what the stash can pay (`AFFORD_SHARE`), never above what the wave sells. */
+ *  wares, each slot is held up to what the inventory can pay (`AFFORD_SHARE`), never above what the wave sells. */
 export const STOCK_RARITIES: readonly TradedRarity[] = ['magic', 'rare', 'rare', 'epic', 'legendary'];
 
-/** A ware is held to a rarity the hero can afford while he asks no more than this share of the stash's whole worth. */
+/** A ware is held to a rarity the hero can afford while he asks no more than this share of the inventory's whole worth. */
 export const AFFORD_SHARE = 1;
 
 /**

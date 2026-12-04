@@ -33,9 +33,10 @@ export function stockedAs(rarity: TradedRarity, level: number): TradedRarity {
 
 /**
  * A fresh stock for `p`'s class: a piece of each of `STOCK_RARITIES` he sells at its level, each of a slot of its own.
- * The dearer wares run to what the stash can pay: past the two cheap ones, each slot is held to the best rarity its
- * price still fits in the stash's worth, never above what the wave sells, so a stash of ascendants meets legendaries
- * and a poor one the mix as it was. An empty stash pays for nothing above a common, and every stock stays that mix.
+ * The dearer wares run to what the inventory can pay (what he's paid from): past the two cheap ones, each slot is held
+ * to the best rarity its price still fits in the inventory's worth, never above what the wave sells, so an inventory of
+ * ascendants meets legendaries and a poor one the mix as it was. An empty inventory pays for nothing above a common,
+ * and every stock stays that mix.
  */
 function freshStock(p: Profile): Item[] {
   const cls = CLASSES[p.classId];
@@ -47,15 +48,15 @@ function freshStock(p: Profile): Item[] {
   }
   const level = stockLevel(p);
   const cap = stockedAs('legendary', level);
-  const stashWorth = p.inventory.reduce((sum, it) => sum + worth(it), 0);
+  const carried = p.inventory.reduce((sum, it) => sum + worth(it), 0);
   return STOCK_RARITIES.slice(0, slots.length).map((rarity, i) => {
     const ilvl = level + randInt(0, 1);
     let sold = stockedAs(rarity, level);
-    // (the two cheap wares stay cheap, whatever the stash holds)
+    // (the two cheap wares stay cheap, whatever the inventory holds)
     if (i >= 2) {
       let next = TRADED[TRADED.indexOf(sold) + 1];
       while (next && TRADED.indexOf(next) <= TRADED.indexOf(cap)
-        && RARITY_VALUE[next] * (1 + VALUE_PER_LEVEL * (ilvl - 1)) * CUT <= stashWorth * AFFORD_SHARE) {
+        && RARITY_VALUE[next] * (1 + VALUE_PER_LEVEL * (ilvl - 1)) * CUT <= carried * AFFORD_SHARE) {
         sold = next;
         next = TRADED[TRADED.indexOf(sold) + 1];
       }

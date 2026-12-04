@@ -47,7 +47,7 @@ const HINT_LINES = 2;
 /** their line's height (`line-height: 1.25`) */
 const LINE = 1.25;
 
-/** An empty stash: a card in the "Offer gear" pane in place of a dim line (from review, "lets make this pane
+/** An empty inventory: a card in the "Offer gear" pane in place of a dim line (from review, "lets make this pane
  *  fancier"), filling the pane and lit whether a ware is chosen or not: a chest in a gold glow, a title and how to
  *  fill it, framed in gold and dashed as the empty places elsewhere are. */
 const EMPTY: Sheet = [
