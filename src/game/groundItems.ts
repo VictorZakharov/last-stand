@@ -95,8 +95,10 @@ let plateLabel: Label | null = null;
 let plateKey = '';
 /** the plate's clickable rarity counts, each in px of its art from its top left */
 let plateSpans: PlateSpan[] = [];
+/** the plate's title (its words and clock), px of its art: the `titleOnly` canary's one place that opens the pile */
+let plateTitle = { x: 0, y: 0, w: 0, h: 0 };
 /** the plate's icon under the mouse (lit), and the drops of the pile it stands for, as last laid out */
-let plateLit: PlateIcon | null = null;
+let plateLit: PlateLit | null = null;
 let pileIds: string[] = [];
 /** the drops he stands on, taken or refused once: walked off and back onto, autopickup tries again (one thrown at
  *  his feet is among them as it lands, so what he throws away isn't taken straight back) */
@@ -110,6 +112,8 @@ export const FLOOR_PLANTS = {
   tagsOnPlate: false, hoverFolded: false, plateLatest: false,
   /** pick up all taking the first item alone; the inventory's room never counted; autopickup on whatever it's set to */
   takeOne: false, roomIgnored: false, autoAlways: false,
+  /** the plate opened by its title alone, as before; pick up all opening the pile as well */
+  titleOnly: false, takeOpens: false,
 };
 
 interface Drop extends GroundDrop {
@@ -472,20 +476,23 @@ function bindPicking(): void {
     const onPlate = e.target === canvas && !!plateHit(at.clientX, at.clientY);
     // (over a name or the plate the hero doesn't aim there, as over the page's own)
     if (d || onPlate) input.mouse.overUI = true;
-    // (set as it changes alone: cleared on every move, the stash's divider never kept its resize cursor)
-    if (d || onPlate) { if (!handShown) { handShown = true; canvas.style.cursor = 'var(--cursor-hand)'; } }
+    // (cleared as it changes alone: cleared on every move, the stash's divider never kept its resize cursor; set on
+    // every move over a name or the plate, as the kit's pointer move writes its own before this one, `kit/press.ts`,
+    // and set once, the hand was gone at the next move)
+    if (d || onPlate) { handShown = true; canvas.style.cursor = 'var(--cursor-hand)'; }
     else if (handShown) { handShown = false; canvas.style.cursor = ''; }
     const hit = onPlate ? plateHit(at.clientX, at.clientY) : null;
-    const lit = hit === 'take' || hit === 'expand' ? hit : null;
+    // (the icon lit and said, the rest of the plate lit alone: a card over the folded pile hid it, #1022)
+    const lit: PlateLit | null = hit === 'take' ? 'take' : hit ? 'body' : null;
     if (lit !== plateLit) {
       plateLit = lit;
-      if (lit) showPlateTip(lit, false);
+      if (lit === 'take') showPlateTip(false);
       else if (!d) hideTooltip();
     }
     if (d !== hovered) {
       hovered = d;
       if (d) showCard(d, pointOf(e), false);
-      else if (!lit) hideTooltip();
+      else if (lit !== 'take') hideTooltip();
     }
   });
   window.addEventListener('pointerdown', (e) => {
@@ -514,7 +521,7 @@ function bindPicking(): void {
         // (pick up all on a finger: its first tap says what it does, as a tag's shows its card; the second takes)
         if (hit === 'take' && tapped !== TAKE_TAPPED) {
           tapped = TAKE_TAPPED;
-          showPlateTip('take', true);
+          showPlateTip(true);
           return;
         }
         tapped = null;
@@ -556,22 +563,20 @@ function bindPicking(): void {
 /** `tapped` while the plate's pick up all has been tapped once */
 const TAKE_TAPPED = 'plate:take';
 
-/** What a plate's icon does, shown beside the plate clear of the floor's names; `pin`: a tap's, till the next. */
-function showPlateTip(icon: PlateIcon, pin: boolean): void {
+/** What the plate's pick up all does, shown beside the plate clear of the floor's names; `pin`: a tap's, till the
+ *  next. */
+function showPlateTip(pin: boolean): void {
   const n = pileIds.length;
-  const body = icon === 'take'
-    ? `Every item here your hero can use into your inventory, the best first, as many as it has room for.${pin ? ' Tap again to pick them up.' : ''}`
-    : 'Every item\'s name shown, as a click on the title does.';
+  const body = `Every item here your hero can use into your inventory, the best first, as many as it has room for.${pin ? ' Tap again to pick them up.' : ''}`;
   const card: TooltipContent = {
-    html: `<div class="tt-card"><div class="tt-name">${icon === 'take' ? `Pick up all ${n}` : 'Show every item'}</div><div class="tt-type">${body}</div></div>`,
+    html: `<div class="tt-card"><div class="tt-name">Pick up all ${n}</div><div class="tt-type">${body}</div></div>`,
     color: '#e8ddc4',
   };
   const plate = plateLabel?.shown ? { ...plateLabel.box } : null;
   if (!plate) return;
   const clear = [plate, ...[...drops.values()].filter((o) => o.label.shown).map((o) => ({ ...o.label.box }))];
   const side = (1 + PLATE_SIDE) * uiScales.ui;
-  const x = icon === 'take' ? plate.x + side / 2 : plate.x + plate.w - side / 2;
-  showTooltipClear(card, clear, { x, y: plate.y + plate.h / 2 }, pin);
+  showTooltipClear(card, clear, { x: plate.x + side / 2, y: plate.y + plate.h / 2 }, pin);
 }
 
 /** A drop's card shown clear of the floor's names and the plate drawn, the nearest its own such spot (from review on
@@ -734,14 +739,15 @@ const TITLE_STYLE: TextStyle = { face: 'display', size: 13, color: '#e8ddc4', sh
 const PLATE_RARITIES = 4;
 /** a rarity's count on the plate, where a click opens it (px of the plate's art from its top left) */
 interface PlateSpan { rarity: RarityId; x: number; y: number; w: number; h: number }
-/** the plate's two icons, each a column the plate's height at its ends: what a press there does */
-type PlateIcon = 'take' | 'expand';
-/** what a press on the plate does: pick up all, expand (its icon or its title), or open or close a rarity */
-type PlateHit = PlateIcon | 'toggle' | RarityId;
-/** an icon's column on the plate (px of its art, its divider's line among them), and the icon's size in it */
-const PLATE_SIDE = 24;
-const ICON = 14;
-function plateArt(total: number, entries: { rarity: RarityId; n: number }[], best: number, next: { rarity: RarityId; second: number }, lit: PlateIcon | null): LabelArt {
+/** what the pointer lights on the plate: its pick up all, or the rest of it, which opens the pile whole */
+type PlateLit = 'take' | 'body';
+/** what a press on the plate does: pick up all (its icon), open or close a rarity (its count), or show every tag
+ *  (anywhere else on it: from review, "Users can click on whole badge to open all") */
+type PlateHit = 'take' | 'toggle' | RarityId;
+/** the pick up all's column on the plate (px of its art, its divider's line among it), and the icon's size in it */
+const PLATE_SIDE = 28;
+const ICON = 22;
+function plateArt(total: number, entries: { rarity: RarityId; n: number }[], best: number, next: { rarity: RarityId; second: number }, lit: PlateLit | null): LabelArt {
   const title = `${total} items · best ${best} +`;
   const head = measure(title, TITLE_STYLE);
   // (the next item to go: its time left after the title, in its rarity's colour, as a tag's is after its name; its
@@ -764,14 +770,15 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
   const lineH = measure('Ag', COUNT_STYLE).h;
   const pad = { top: 3, right: 10, bottom: 3, left: 10 };
   const inner = Math.max(titleW, ...lines.map(widthOf));
-  // (the icons' columns at its ends, of fixed width whatever the pile: from review, nothing shifts)
+  // (the icon's column at its left, of fixed width whatever the pile: from review, nothing shifts)
   const left = 1 + PLATE_SIDE;
-  const w = 2 + 2 * PLATE_SIDE + pad.left + inner + pad.right, h = 2 + pad.top + head.h + 2 + lineH * lines.length + pad.bottom;
+  const w = 2 + PLATE_SIDE + pad.left + inner + pad.right, h = 2 + pad.top + head.h + 2 + lineH * lines.length + pad.bottom;
   // (kept for the pointer, in the art's px from the plate's top left: hit-tested against the drawn box)
   plateSpans = [];
   const laid: { part: Part; x: number; y: number }[] = [];
   lines.forEach((line, row) => {
-    let x = left + pad.left;
+    // (each line centred in the plate's body, as its title is)
+    let x = left + pad.left + (inner - widthOf(line)) / 2;
     const y = 1 + pad.top + head.h + 2 + row * lineH;
     for (const part of line) {
       if (part.rarity) plateSpans.push({ rarity: part.rarity, x, y, w: part.text.w, h: lineH });
@@ -781,30 +788,29 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
   });
   const tx = left + pad.left + (inner - titleW) / 2;
   const cx = tx + titleW - clock.w;
-  const right = w - 1 - PLATE_SIDE;
+  plateTitle = { x: tx, y: 1 + pad.top, w: titleW, h: head.h };
   return {
     w, h,
     paint(c, s) {
       roundRect(c, 0.5, 0.5, w - 1, h - 1, 3);
       c.fillStyle = 'rgba(12,11,14,.8)';
       c.fill();
-      // (the icon under the mouse lit, as a button is)
+      // (what the pointer is over lit, as a button is: the icon's column, or the body a click opens)
       if (lit) {
         c.fillStyle = 'rgba(232,221,196,.12)';
-        c.fillRect(lit === 'take' ? 1 : right, 1, PLATE_SIDE, h - 2);
+        if (lit === 'take') c.fillRect(1, 1, PLATE_SIDE, h - 2);
+        else c.fillRect(left + 1, 1, w - left - 2, h - 2);
       }
-      c.globalAlpha = 0.55;
+      c.globalAlpha = lit ? 0.85 : 0.55;
       c.strokeStyle = '#b8b0a2';
       c.lineWidth = 1;
       c.stroke();
-      // (each icon's column parted from the middle by a line)
+      // (the icon's column parted from the body by a line)
       c.globalAlpha = 0.35;
       c.fillStyle = '#b8b0a2';
       c.fillRect(left, 3, 1, h - 6);
-      c.fillRect(right - 1, 3, 1, h - 6);
       c.globalAlpha = 1;
-      plateIcon(c, 'take', 1 + (PLATE_SIDE - ICON) / 2, (h - ICON) / 2);
-      plateIcon(c, 'expand', right + (PLATE_SIDE - ICON) / 2, (h - ICON) / 2);
+      takeIcon(c, 1 + (PLATE_SIDE - ICON) / 2, (h - ICON) / 2);
       drawText(c, head, tx, 1 + pad.top, TITLE_STYLE, s);
       drawText(c, clock, cx, 1 + pad.top + (head.h - clock.h) / 2, clockStyle, s);
       for (const { part, x, y } of laid) {
@@ -819,35 +825,79 @@ function plateArt(total: number, entries: { rarity: RarityId; n: number }[], bes
   };
 }
 
-/** An icon of the plate in a box `ICON` px square at (x, y): pick up all an arrow down into a tray, expand four
- *  corners drawn outwards. */
-function plateIcon(c: CanvasRenderingContext2D, icon: PlateIcon, x: number, y: number): void {
-  const at = (u: number, v: number): [number, number] => [x + (u / 16) * ICON, y + (v / 16) * ICON];
-  const line = (...points: [number, number][]): void => {
+/** Pick up all's icon in a box `ICON` px square at (x, y): a coin pouch tied at its neck, its mouth open, an arrow
+ *  going down into it, drawn as the item icons are (`ui/itemIcons.ts`: a gradient's leather, a dark edge, gold). From
+ *  review, the tray with an arrow it was read as Download. */
+function takeIcon(c: CanvasRenderingContext2D, x: number, y: number): void {
+  const k = ICON / 16;
+  const at = (u: number, v: number): [number, number] => [x + u * k, y + v * k];
+  const shape = (points: [number, number][]): void => {
     c.beginPath();
     points.forEach(([u, v], i) => (i ? c.lineTo(...at(u, v)) : c.moveTo(...at(u, v))));
-    c.stroke();
+    c.closePath();
   };
   c.save();
-  c.strokeStyle = '#e8ddc4';
-  c.lineWidth = 1.6;
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  if (icon === 'take') {
-    line([8, 1.5], [8, 10]);
-    line([4, 6.5], [8, 10.5], [12, 6.5]);
-    line([2, 10], [2, 14.5], [14, 14.5], [14, 10]);
-  } else {
-    line([2, 6], [2, 2], [6, 2]);
-    line([10, 2], [14, 2], [14, 6]);
-    line([14, 10], [14, 14], [10, 14]);
-    line([6, 14], [2, 14], [2, 10]);
-  }
+  const leather = c.createLinearGradient(...at(3, 6), ...at(13, 16));
+  leather.addColorStop(0, '#e0a86c');
+  leather.addColorStop(0.5, '#9c6034');
+  leather.addColorStop(1, '#552f15');
+  // (its body: round at its foot, drawn in to its neck)
+  c.beginPath();
+  c.moveTo(...at(6.3, 8.6));
+  c.bezierCurveTo(...at(1.6, 9.8), ...at(1.2, 15.7), ...at(8, 15.7));
+  c.bezierCurveTo(...at(14.8, 15.7), ...at(14.4, 9.8), ...at(9.7, 8.6));
+  c.closePath();
+  c.fillStyle = leather;
+  c.fill();
+  c.strokeStyle = '#2a170a';
+  c.lineWidth = 1;
+  c.stroke();
+  // (a gleam on its shoulder)
+  c.beginPath();
+  c.moveTo(...at(4.4, 11.2));
+  c.quadraticCurveTo(...at(4.6, 9.9), ...at(6, 9.5));
+  c.strokeStyle = 'rgba(255,236,200,.55)';
+  c.lineWidth = 0.9;
+  c.stroke();
+  // (its neck flared open above the tie)
+  shape([[4.4, 5.3], [11.6, 5.3], [9.7, 7.9], [6.3, 7.9]]);
+  c.fillStyle = leather;
+  c.fill();
+  c.strokeStyle = '#2a170a';
+  c.stroke();
+  c.beginPath();
+  c.ellipse(...at(8, 5.3), 3.6 * k, 0.95 * k, 0, 0, Math.PI * 2);
+  c.fillStyle = '#1a0e06';
+  c.fill();
+  c.strokeStyle = '#e8c878';
+  c.lineWidth = 0.9;
+  c.stroke();
+  // (the gold cord round its neck)
+  shape([[5.9, 7.6], [10.1, 7.6], [10, 8.9], [6, 8.9]]);
+  c.fillStyle = '#d4a64a';
+  c.fill();
+  c.strokeStyle = '#6e4a18';
+  c.lineWidth = 0.7;
+  c.stroke();
+  // (the arrow, going down into its mouth)
+  c.strokeStyle = '#f6ead0';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(...at(8, -0.4));
+  c.lineTo(...at(8, 4.4));
+  c.stroke();
+  c.beginPath();
+  c.moveTo(...at(5.5, 2.1));
+  c.lineTo(...at(8, 4.7));
+  c.lineTo(...at(10.5, 2.1));
+  c.stroke();
   c.restore();
 }
 
-/** What a click on the plate at (x, y, css px) means: its left icon picks the pile up, its right one expands it whole
- *  (`expand`, as its title does, `toggle`), its counts open or close that rarity, and nothing off it. */
+/** What a click on the plate at (x, y, css px) means: its icon picks the pile up, its counts open or close that rarity,
+ *  anywhere else on it shows every tag (`toggle`), and nothing off it. */
 export function plateHit(x: number, y: number): PlateHit | null {
   const el = plateLabel;
   if (!el || !el.shown) return null;
@@ -855,8 +905,9 @@ export function plateHit(x: number, y: number): PlateHit | null {
   if (x < b.x || x >= b.x + b.w || y < b.y || y >= b.y + b.h) return null;
   const u = uiScales.ui, ax = (x - b.x) / u, ay = (y - b.y) / u;
   if (ax < 1 + PLATE_SIDE) return 'take';
-  if (ax >= b.w / u - 1 - PLATE_SIDE) return 'expand';
   for (const s of plateSpans) if (ax >= s.x && ax < s.x + s.w && ay >= s.y && ay < s.y + s.h) return s.rarity;
+  const t = plateTitle;
+  if (FLOOR_PLANTS.titleOnly && !(ax >= t.x && ax < t.x + t.w && ay >= t.y && ay < t.y + t.h)) return null;
   return 'toggle';
 }
 
@@ -870,11 +921,12 @@ export function floorTagsShown(): { box: Box; at: { x: number; y: number } }[] {
   return out;
 }
 
-/** The plate's box, the foot of its title and its clickable counts (css px) for the lab, or null while it's hidden. */
+/** The plate's box, the foot of its title, its clickable counts and its pick up all's column (css px) for the lab, or
+ *  null while it's hidden. */
 export function floorPlate(): {
   x: number; y: number; w: number; h: number; titleH: number; spans: PlateSpan[];
   next: { id: string; rarity: RarityId; second: number } | null;
-  take: Box; expand: Box;
+  take: Box; lit: PlateLit | null;
 } | null {
   const el = plateLabel;
   if (!el || !el.shown) return null;
@@ -884,16 +936,17 @@ export function floorPlate(): {
   const side = (1 + PLATE_SIDE) * u;
   return {
     x: b.x, y: b.y, w: b.w, h: b.h, titleH, spans, next: plateNext && { ...plateNext },
-    take: { x: b.x, y: b.y, w: side, h: b.h }, expand: { x: b.x + b.w - side, y: b.y, w: side, h: b.h },
+    take: { x: b.x, y: b.y, w: side, h: b.h }, lit: plateLit,
   };
 }
 
-/** A plate click: its counts open or close that rarity's tags, anywhere else on it expands the pile whole (the
- *  plate goes with it: from review, "When expanded, should hide the button"). */
+/** A plate click: its counts open or close that rarity's tags, anywhere else on it but its icon shows the pile whole
+ *  (the plate goes with it: from review, "When expanded, should hide the button"). */
 function applyPlateHit(hit: PlateHit): void {
   if (hit === 'take') {
     takeAll();
-  } else if (hit === 'toggle' || hit === 'expand') {
+    if (FLOOR_PLANTS.takeOpens) expanded = 'all';
+  } else if (hit === 'toggle') {
     expanded = 'all';
     opened.clear();
   } else if (opened.has(hit)) {

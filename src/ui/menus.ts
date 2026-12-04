@@ -108,7 +108,7 @@ export function renderControlsHelp(): void {
       ['Pinch', 'Zoom'], ['❚❚', 'Pause'], ['Guide', "Every foe, hero and tip: the pause menu's Guide tab"],
       ...(G.mode === 'menu'
         ? [['Use', 'What the hero is near (a tap on it walks him there)'], ['Bag', 'The inventory'], ['Map', "The village's map"],
-          ['Item pile', 'Left icon: pick up all (tap twice) · right icon: show every item'], ['Autopickup', 'Settings: walking over an item picks it up']]
+          ['Item pile', 'Tap it: show every item · its pouch: pick up all (tap twice)'], ['Autopickup', 'Settings: walking over an item picks it up']]
         : [['Bank / Continue', 'The buttons after each wave'], ['Revive', 'Hold it by a downed partner (co-op)']])];
     const html = rows.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('');
     document.querySelectorAll('.controls-help').forEach((el) => { el.classList.remove('diagrams'); el.innerHTML = html; });

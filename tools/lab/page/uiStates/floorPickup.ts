@@ -1,10 +1,14 @@
 // `lab ui`'s `floorPickup` state, held to Victor's asks on #1022 ("an option to pick up whole stack. Maybe left side
 // icon to pick up all, right side to expand. To save time. Maybe autopickup toggle key, so players can choose an
-// approach that works for them"): a pile thrown round the hero, its plate's left icon clicked takes the whole pile
-// into the inventory; with room for four, four are taken, the best, and the rest left on the floor; on touch the
-// icon's first tap says what it does and takes nothing, the second takes; its right icon shows every tag. Walking
-// onto an item takes nothing with autopickup off and takes it with it on; Z turns it over. Its canaries: pick up all
-// taking one item alone, the inventory's room never counted, and autopickup taking with it off.
+// approach that works for them"), and to his word after it ("Users can click on whole badge to open all. We don't
+// need a full-screen icon if it's meant to see all"): a pile thrown round the hero, its plate's pick up all clicked
+// takes the whole pile into the inventory; with room for four, four are taken, the best, and the rest left on the
+// floor; with no room nothing is taken and the pile stays folded; on touch the icon's first tap says what it does and
+// takes nothing, the second takes. The plate has no other icon: hovered off its icon its body is lit and the hand
+// shown, and a click or a tap anywhere on it but its icon and its counts (its right end, under its counts) shows
+// every tag. Walking onto an item takes nothing with autopickup off and takes it with it on; Z turns it over. Its
+// canaries: pick up all taking one item alone, the inventory's room never counted, autopickup taking with it off, the
+// plate opened by its title alone, and pick up all opening the pile.
 import { G } from '../../../../src/state';
 import { makeItem } from '../../../../src/loot/items';
 import { RUN } from '../../../../src/data/balance';
@@ -13,13 +17,21 @@ import { autoPickup, setAutoPickup } from '../../../../src/game/floorAuto';
 import { tooltipBox } from '../../../../src/ui/tooltip';
 import { screenClear } from '../uiPerfAsk';
 import { asked, plantsCaught, type Found, type Steps } from '../uiKit';
-import type { Lab, Pictured } from '../lab';
+import type { Clip, Lab, Pictured } from '../lab';
+import { uiScales } from '../../../../src/ui/scale';
 import type { Item, RarityId, Slot } from '../../../../src/types';
 
 /** the canaries' plants, each named in the problem it must cause */
 const PLANT_ONE = 'the pile left on the floor';
 const PLANT_ROOM = 'past a full inventory';
 const PLANT_AUTO = 'with autopickup off';
+const PLANT_TITLE = 'the plate still folded';
+const PLANT_OPENS = 'opened by pick up all';
+/** how far in from the plate's right edge the body is pressed (px of the plate's art): inside its padding, clear of
+ *  its title and counts */
+const BODY_IN = 4;
+/** the close-up's room round the plate and the card beside it (css px) */
+const CLOSE_MARGIN = 24;
 /** drops in a pile (more than the five that fold to a plate), and the inventory's room in the full case */
 const PILE = 9;
 const ROOM = 4;
@@ -73,10 +85,34 @@ async function hoverAt(lab: Lab, x: number, y: number): Promise<void> {
   await lab.step(SETTLE);
 }
 
-/** The middle of the plate's pick up all or expand icon, or null with no plate. */
-function iconAt(icon: 'take' | 'expand'): { x: number; y: number } | null {
-  const b = floorPlate()?.[icon];
+/** The middle of the plate's pick up all icon, or null with no plate. */
+function iconAt(): { x: number; y: number } | null {
+  const b = floorPlate()?.take;
   return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+}
+
+/** Points on the plate's body clear of its title and counts: its right end, where an expand icon was, and its foot
+ *  under the counts (css px), or none with no plate. */
+function bodyPoints(): { where: string; x: number; y: number }[] {
+  const plate = floorPlate();
+  if (!plate) return [];
+  const inset = BODY_IN * uiScales.ui;
+  return [
+    { where: 'its right end', x: plate.x + plate.w - inset - 1, y: plate.y + plate.h / 2 },
+    { where: 'under its counts', x: plate.x + plate.take.w + (plate.w - plate.take.w) / 2, y: plate.y + plate.h - 2 },
+  ];
+}
+
+/** The area round the plate, and the card beside it if one shows, for a close-up of them (css px, inside the window). */
+function closeUp(): Clip | undefined {
+  const plate = floorPlate();
+  if (!plate) return undefined;
+  const boxes = [plate, tooltipBox()].filter((b): b is NonNullable<typeof b> => !!b);
+  const left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - CLOSE_MARGIN);
+  const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - CLOSE_MARGIN);
+  const right = Math.min(innerWidth, Math.max(...boxes.map((b) => b.x + b.w)) + CLOSE_MARGIN);
+  const bottom = Math.min(innerHeight, Math.max(...boxes.map((b) => b.y + b.h)) + CLOSE_MARGIN);
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /** A tally of what the checks found: its lines and its problems. */
@@ -93,7 +129,7 @@ class Tally {
 async function checkTakeAll(lab: Lab, tally: Tally): Promise<void> {
   inventoryWithRoom(RUN.stores.inventory);
   await throwPile(lab, PILE);
-  const at = iconAt('take');
+  const at = iconAt();
   tally.expect(!!at, `${PILE} drops fold to a plate with a pick up all icon`, `no plate's pick up all icon over ${PILE} drops`);
   if (!at) return;
   await hoverAt(lab, at.x, at.y);
@@ -110,7 +146,7 @@ async function checkFull(lab: Lab, tally: Tally): Promise<void> {
   inventoryWithRoom(ROOM);
   await throwPile(lab, PILE);
   const best = groundDrops().map((d) => RARITIES.indexOf(d.item.rarity)).sort((a, b) => b - a).slice(0, ROOM);
-  const at = iconAt('take');
+  const at = iconAt();
   if (!at) { tally.problems.push('floorPickup: no plate to pick up from with the inventory nearly full'); return; }
   await pressAt(lab, at.x, at.y, 'mouse');
   const left = groundDrops().length, held = G.profile.inventory.length;
@@ -121,12 +157,12 @@ async function checkFull(lab: Lab, tally: Tally): Promise<void> {
   tally.expect(takenBest.join() === best.join(), 'the best taken first', `taken ${takenBest.join()} where the best were ${best.join()}`);
 }
 
-/** On touch: pick up all's first tap says what it does and takes nothing, the second takes the pile; its right icon
- *  shows every tag. */
+/** On touch: pick up all's first tap says what it does and takes nothing, the second takes the pile; a tap on the
+ *  plate's body shows every tag. */
 async function checkTouch(lab: Lab, tally: Tally): Promise<void> {
   inventoryWithRoom(RUN.stores.inventory);
   await throwPile(lab, PILE);
-  const at = iconAt('take');
+  const at = iconAt();
   if (!at) { tally.problems.push('floorPickup: no plate to tap'); return; }
   await pressAt(lab, at.x, at.y, 'touch');
   tally.expect(!!tooltipBox() && groundDrops().length === PILE, 'a first tap on pick up all says what it does, taking nothing',
@@ -134,10 +170,47 @@ async function checkTouch(lab: Lab, tally: Tally): Promise<void> {
   await pressAt(lab, at.x, at.y, 'touch');
   tally.expect(groundDrops().length === 0, 'a second tap takes the pile', `a second tap left ${groundDrops().length} items ${PLANT_ONE}`);
   await throwPile(lab, PILE);
-  const expand = iconAt('expand');
-  if (expand) await pressAt(lab, expand.x, expand.y, 'touch');
-  tally.expect(floorTagsShown().length === PILE && !floorPlate(), 'a tap on the right icon shows every tag, the plate gone',
-    `a tap on the right icon showed ${floorTagsShown().length} tags of ${PILE}${floorPlate() ? ', the plate still there' : ''}`);
+  const [end] = bodyPoints();
+  if (end) await pressAt(lab, end.x, end.y, 'touch');
+  tally.expect(floorTagsShown().length === PILE && !floorPlate(), 'a tap on the plate\'s right end shows every tag, the plate gone',
+    `a tap on the plate's right end showed ${floorTagsShown().length} tags of ${PILE}, ${floorPlate() ? PLANT_TITLE : 'the plate gone'}`);
+}
+
+/** The plate has its pick up all alone; hovered off it, its body is lit with the hand shown, and a click anywhere on
+ *  it but its icon and counts shows every tag. */
+async function checkBody(lab: Lab, tally: Tally): Promise<void> {
+  inventoryWithRoom(RUN.stores.inventory);
+  for (const point of [0, 1]) {
+    await throwPile(lab, PILE);
+    const at = bodyPoints()[point];
+    if (!at) { tally.problems.push('floorPickup: no plate to click'); return; }
+    if (point === 0) {
+      const plate = floorPlate()!;
+      tally.expect(!('expand' in plate), 'the plate has no expand icon', 'the plate still has an expand icon');
+      await hoverAt(lab, at.x, at.y);
+      const lit = floorPlate()?.lit ?? null;
+      const hand = G.renderer.domElement.style.cursor.includes('hand');
+      tally.expect(lit === 'body' && hand, 'its body hovered is lit, the hand shown',
+        `its body hovered: lit ${lit ?? 'nothing'}, the cursor "${G.renderer.domElement.style.cursor}"`);
+    }
+    await pressAt(lab, at.x, at.y, 'mouse');
+    await hoverAt(lab, 2, 2);
+    tally.expect(floorTagsShown().length === PILE && !floorPlate(), `a click on ${at.where} shows every tag, the plate gone`,
+      `a click on the plate's body (${at.where}) showed ${floorTagsShown().length} tags of ${PILE}, ${floorPlate() ? PLANT_TITLE : 'the plate gone'}`);
+  }
+}
+
+/** With no room, pick up all takes nothing and the pile stays folded: its icon never opens the pile. */
+async function checkTakeKeepsFolded(lab: Lab, tally: Tally): Promise<void> {
+  inventoryWithRoom(0);
+  await throwPile(lab, PILE);
+  const at = iconAt();
+  if (!at) { tally.problems.push('floorPickup: no plate to pick up from with the inventory full'); return; }
+  await pressAt(lab, at.x, at.y, 'mouse');
+  await hoverAt(lab, 2, 2);
+  const folded = !!floorPlate() && floorTagsShown().length === 0;
+  tally.expect(groundDrops().length === PILE && folded, 'no room: pick up all takes nothing and the pile stays folded',
+    `no room: ${groundDrops().length} of ${PILE} left and ${floorTagsShown().length} tags shown, ${folded ? 'folded' : PLANT_OPENS}`);
 }
 
 /** He walks onto one item with autopickup off (left there) and onto another with it on (taken); Z turns it over. */
@@ -178,6 +251,8 @@ const STATE: Steps = {
     FLOOR_PLANTS.takeOne = asked.canary;
     FLOOR_PLANTS.roomIgnored = asked.canary;
     FLOOR_PLANTS.autoAlways = asked.canary;
+    FLOOR_PLANTS.titleOnly = asked.canary;
+    FLOOR_PLANTS.takeOpens = asked.canary;
     setFloorTags(true, false);
     setAutoPickup(false, false);
   },
@@ -185,6 +260,8 @@ const STATE: Steps = {
     FLOOR_PLANTS.takeOne = false;
     FLOOR_PLANTS.roomIgnored = false;
     FLOOR_PLANTS.autoAlways = false;
+    FLOOR_PLANTS.titleOnly = false;
+    FLOOR_PLANTS.takeOpens = false;
     setAutoPickup(false, false);
     clearGround();
     G.profile.inventory = kept;
@@ -193,6 +270,8 @@ const STATE: Steps = {
     const tally = new Tally();
     await checkTakeAll(lab, tally);
     await checkFull(lab, tally);
+    await checkTakeKeepsFolded(lab, tally);
+    await checkBody(lab, tally);
     await checkTouch(lab, tally);
     await checkAuto(lab, tally);
     await throwPile(lab, PILE);
@@ -202,19 +281,29 @@ const STATE: Steps = {
     { name: PLANT_ONE, what: 'pick up all taking one item alone' },
     { name: PLANT_ROOM, what: 'pick up all past a full inventory' },
     { name: PLANT_AUTO, what: 'autopickup taking with it off' },
+    { name: PLANT_TITLE, what: 'the plate opened by its title alone' },
+    { name: PLANT_OPENS, what: 'pick up all opening the pile' },
   ]),
-  /** the plate with its icons, its pick up all hovered (what it does), and autopickup turned on and off by Z */
+  /** the plate with its icon, a close-up of it, its pick up all hovered (what it does), its body hovered (lit), and
+   *  autopickup turned on and off by Z */
   async pictures(lab: Lab) {
     if (asked.canary) return [];
     const out: Pictured[] = [];
     if (!floorPlate()) await throwPile(lab, PILE);
-    out.push(await screenClear(lab, 'floorPickup the plate and its icons'));
-    const at = iconAt('take');
+    out.push(await screenClear(lab, 'floorPickup the plate and its icon'));
+    out.push(await screenClear(lab, 'floorPickup the plate close up', closeUp()));
+    const at = iconAt();
     if (at) {
       await hoverAt(lab, at.x, at.y);
       out.push(await screenClear(lab, 'floorPickup pick up all hovered'));
-      await hoverAt(lab, 2, 2);
+      out.push(await screenClear(lab, 'floorPickup pick up all hovered close up', closeUp()));
     }
+    const [end] = bodyPoints();
+    if (end) {
+      await hoverAt(lab, end.x, end.y);
+      out.push(await screenClear(lab, 'floorPickup the plate hovered close up', closeUp()));
+    }
+    await hoverAt(lab, 2, 2);
     await lab.step(1, () => ({ keys: ['z'] }));
     await lab.step(10);
     out.push(await screenClear(lab, 'floorPickup autopickup on'));
