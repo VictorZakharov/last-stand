@@ -16,6 +16,9 @@ export const ISLAND = { far: 14.6, front: 17.6, frontHalf: 0.55, ease: 0.32 };
 /** how far down the water lies (m under the floor), how high the roof stands over the middle (m), and how far up the
  *  cavern's walls rise before they lean in to it */
 export const DROP = 58, ROOF = 46, WALLS_TO = 31;
+/** the cleft in the roof over the stone that the shaft of light comes down through: how far round it opens (m) and
+ *  how far up into the rock it runs over the roof (m), the light's crack at its head */
+export const OPENING = { round: 3.4, rise: 12 };
 /** the cavern's rock: how far it stands at the front (the way up's face) and round the rest (m, before its lumps) */
 export const CAVERN = { front: 16.7, far: 47 };
 /** the way up: its mouth's half width (rad round the middle, at the front), how high it is (m), how deep it runs in */
