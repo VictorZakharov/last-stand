@@ -2,7 +2,7 @@
 // walked at the rim from the island's middle the ways it drops away (W held, as a player walks), and must stop short of
 // it: on the island, inside its guard. Pictured: through his eyes at the way in, over his shoulder at the rim looking
 // out over the drop, and from the developer mode's free camera, across the drop at the island, down over its edge
-// to the water, and up from its floor at the roof; what the engine draws at the first two said (draws, triangles).
+// to the water, up from its floor at the roof, and up across the cavern at it; what the engine draws at the first two said (draws, triangles).
 // Its canary lets the wall go (its keeping-in a no-op): walked so, he must be found past the rim.
 import type { Lab, Pictured } from './lab';
 import { Vec3 } from './sceneApi.ts';
@@ -131,6 +131,11 @@ async function cavernPictured(lab: Lab, moments: Pictured[]): Promise<string[]> 
   const floor = new Vec3(4, 1.7, 9);
   const up = new Vec3(STONE.x, ROOF * 0.7, STONE.z - 8);
   moments.push(await fromFreeCamera(lab, 'trials-wide-up', floor, up, 'up from the floor at the shaft and the roof'));
+  // (from beyond the rim, low, looking up across the cavern: the far walls and the roof over them; nearer the
+  // middle than the walls' slices are cut away from)
+  const beyond = new Vec3(-18, -2, 11);
+  const vault = new Vec3(14, ROOF * 0.62, -20);
+  moments.push(await fromFreeCamera(lab, 'trials-wide-roof', beyond, vault, 'across the cavern, up at its roof'));
   return costs;
 }
 

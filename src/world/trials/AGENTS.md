@@ -20,19 +20,31 @@ very tall, its edge guarded but the drop plain).
   ranges at a crevice's sharp notch and held on against it (`lab trials`' rim walks hold W till he stops,
   `walkTillStopped`). He stops 1.25 m short of the rim at the nearest; with the wall let go he walks off it 3 ways
   of 7 (the canary).
-- `cavern.ts`: the cavern's rock (walls to `WALLS_TO`, then a vault to the roof, lumps, ridges and ledges, its front
-  never pushed in at the floor, the way up's mouth opened in it), in 16 slices round the island, each cut away as the
-  eye stands outside it, and the roof cut away from above; the island's top skin and its cliffs down past the water
+- `cavern.ts`: the cavern's rock (walls to `WALLS_TO`, then the roof, lumps, ridges, ribs and ledges, its front
+  never pushed in at the floor, the way up's mouth opened in it), every face its own (flat-shaded: smooth-shaded, the
+  walls read as soft folds), in 16 slices round the island, each cut away as the eye stands outside it, and the roof
+  cut away from above. **The roof is no dome** (Kenneth's round 3: "have a rocky ceiling, should look realistic"): its
+  rock in layers (`LAYER`: each band held near level, then stepping up, its underside overhanging), sharp ridges,
+  deep recesses (`RECESS`), and a cleft over the stone (`OPENING`) with a jagged crack of light at its head that
+  the shaft comes down from (`lightCrack`, set under the cleft's lowest rock round it: at its middle's height, its
+  arms were inside the rock). Hung from it: 46 clusters of stalactites (one long, the rest shorter, a fifth broken
+  off), 22 slabs of its layers (coarse, `boulderGeo` at detail 1: finer, they read as smooth pillows stuck on), 7
+  crystal clusters; all in the rock's own colours (`hungRock`: in the loose stones' grey they were black blobs
+  against it), none over the cleft or the shaft; the island's top skin and its cliffs down past the water
   with scree; 84 stalactites (every sixth a crystal), 7 broken stacks standing out of the water (pointed spires read
   as teeth), 16 crystal clusters on the cliffs (clusters on the far walls read as floating shards and went), 7 far
   lamps as emissive boxes (no light: the pool is spent), the water a dark emissive plane with three sets of soft
   glints (soft slivers: hard points read as confetti) and two layers of haze down the drop. Colour is the vertices'
   (strata, recesses), over the `rock` map's relief alone.
-- `crack.ts`: the crack's rock face, two blocks of rock split top to bottom along a zigzag, a hand's breadth at its
-  head and a man's shoulders at its foot, flat-shaded, coloured by vertex (darker into the split and at its foot), in
-  its own material (`faceRock` in ruins.ts: granite's relief, no colour map, which read flat and dark). At a vertex
-  colour of 0.95 it was white in the sun; 0.24 now. The old crack was two boulders and a capstone over a black
-  triangle (Kenneth: not a real crack). Broken columns (`brokenShaft`) frame it.
+- `crack.ts`: the crack, an outcrop about a head and a half high (`FACE.tall` 2.7 m): one weathered boulder split
+  top to bottom (`splitHalf`: both halves from one seed, its points past the zigzag laid onto it, the halves drawn
+  apart by the split's width, a finger's at its head and a hand's at its foot, leaning off it a little), boulders
+  stacked round it (`STONES` in ruins.ts), in the village's field stones' material (`M.fireStones`) and colours
+  (`weathered`: their greys, moss on what faces up and at the foot, dark into the split), 1.6 times paler than the
+  campfire's (`PALE`: in the hall's shadow, at their greys, it read as dark blobs, the split unseen). A faint cold
+  glow deep in the split once Hollis's quest is begun. Round 2's face was two flat slabs 3.4 m tall with a blue sliver
+  (Kenneth: "does not look like a rock formation... make it look more natural, and smaller"); round 1's two boulders
+  and a capstone over a black triangle. Broken columns (`brokenShaft`) frame it.
 - `flags.ts`: the island's floor, broken flagstones on a jittered grid (Voronoi slabs, dark gaps, some gone, cracked
   or chipped, tilted a little), each slab's grey and tint its own; the floor read as pale tiles when the slabs were
   even and light.
@@ -43,6 +55,6 @@ very tall, its edge guarded but the drop plain).
   low (by its foot and before it): over it they blew it out white.
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters and two lanterns at the back rim. The far lamps are emissive alone.
-- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 79 draws,
-  106k triangles; over his shoulder at the rim 60 draws, 221k triangles. Nothing compiles going in (0 pipelines
+- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 77 draws,
+  124k triangles; over his shoulder at the rim 59 draws, 244k triangles (round 2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines
   made). Frames on this PC are capped by its display (16.4 ms); phones not measured.

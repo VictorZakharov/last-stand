@@ -1,67 +1,90 @@
-// The crack in the ruins behind the hall of heroes (world/places/ruins.ts places it): a face of the hill's rock split
-// top to bottom, the split zigzagging up it, a hand's breadth at its head and as wide as a man's shoulders at its foot,
-// dark going in. Each side of it a block of rock of its own, its inner face following the split, every face of it pushed
-// in and out and flat-shaded as split stone is, its colour its vertices' (darker into the split and toward its foot).
-// Framed by broken columns: a shaft snapped off at a slant.
+// The crack in the ruins behind the hall of heroes (world/places/ruins.ts places it): an outcrop of the hill's rock,
+// a weathered boulder about a head and a half high split top to bottom, the split zigzagging up it, a finger's
+// breadth at its head and a hand's at its foot, dark going in. Both halves are the one boulder (one seed) cut along
+// the split and drawn a little apart, so their faces match as a split stone's do; boulders lie stacked round it.
+// Coloured as the village's field stones are (their vertices' greys over the granite's map, `M.fireStones`), mossed
+// on what faces up and at their foot, dark into the split. Framed by broken columns: a shaft snapped off at a slant.
 import { floats, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { valueNoise3 } from '../../core/patterns';
+import { boulderGeo } from '../props';
 
-/** the rock face: each side's width (m), how deep it stands (m), the split's half width at its foot and its head (m),
- *  and how far its zigzag swings (m) */
-export const FACE = { wide: 2.5, deep: 2.0, footGap: 0.5, headGap: 0.07, swing: 0.24 };
+/** the split boulder: its half width (m, before its lumps), its height, its half depth and how far back its middle
+ *  stands from the mouth (m); the split's half width at its foot and its head (m), and how far its zigzag swings */
+export const FACE = { wide: 1.25, tall: 2.7, deep: 1.0, back: 0.75, footGap: 0.15, headGap: 0.025, swing: 0.1 };
+
+/** a field stone's greys (as the campfire's stones: linear RGB, over the granite's map) */
+const GREYS = [[0.62, 0.62, 0.64], [0.55, 0.56, 0.6], [0.68, 0.65, 0.6]] as const;
+/** the moss's colour on the stone (linear RGB) */
+const MOSS = [0.3, 0.42, 0.12] as const;
+/** how much paler than the campfire's stones the outcrop is: it stands in the hall's shadow, and at their greys it read
+ *  as dark blobs, its split unseen */
+const PALE = 1.6;
 
 /** How far across the split's middle stands at height share `t` (0 its foot, 1 its head): its zigzag. */
 const zigzag = (t: number): number => FACE.swing * (Math.sin(t * 9.5 + 0.7) * 0.7 + Math.sin(t * 23 + 2.1) * 0.3);
 /** The split's half width at height share `t`. */
 const gapAt = (t: number): number => FACE.headGap + (FACE.footGap - FACE.headGap) * (1 - t) ** 1.2;
+/** `x` held between 0 and 1 */
+const unit = (x: number): number => Math.min(1, Math.max(0, x));
 
 /**
- * One side of the split (`side` -1 its left as one faces it, +1 its right), `tall` m high, in the crack's frame: x
- * across, its mouth's middle at x 0, z out from the rock (its face at 0, its back at -`FACE.deep`), y up from the ground.
- * Its inner face follows the split; its top is ragged, lower toward the split; its faces pushed in and out.
+ * `g` (flat-shaded, its normals made) coloured as a weathered field stone: grey `pick` of `GREYS`, darker toward its
+ * foot, moss on the faces that look up and in a ragged band at its foot. `dark(x, y, z)` darkens a point (0 to 1:
+ * the split's inside).
  */
-export function crackSide(side: -1 | 1, tall: number, seed: number): Geometry {
-  const g = shapes.box(FACE.wide, tall, FACE.deep, 6, 8, 4).translate(side * FACE.wide / 2, tall / 2, -FACE.deep / 2);
-  const p = g.attributes.position;
+export function weathered(g: Geometry, pick: number, seed: number, dark?: (x: number, y: number, z: number) => number): Geometry {
+  const p = g.attributes.position, n = g.attributes.normal, colour = new Float32Array(p.count * 3);
+  const grey = GREYS[pick % GREYS.length];
   for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const t = Math.min(1, Math.max(0, y / tall)), out = Math.abs(x) / FACE.wide;
-    // (the inner face carried to the split, the rest of the block following less as it goes out)
-    const inner = zigzag(t) + side * gapAt(t);
-    x += inner * (1 - out) ** 2;
-    // (its top ragged, falling toward the split; its outer end rounded off)
-    // (a notch at its head where the split comes out at the top, seen from above)
-    if (y > tall - 0.01) y = tall * (0.62 + 0.38 * Math.sqrt(out)) + (valueNoise3(x * 1.4, z * 1.4, 0.5, seed) - 0.5) * 0.7;
-    if (out > 0.99) x -= side * (valueNoise3(y * 1.4, z * 1.4, 1.5, seed) - 0.3) * 0.5;
-    const lump = valueNoise3(x * 0.6, y * 0.6, z * 0.6, seed + 1) - 0.5;
-    const chip = valueNoise3(x * 3.2, y * 3.2, z * 3.2, seed + 2) - 0.5;
-    const push = 0.5 * lump + 0.1 * chip;
-    // (pushed out from the block's middle, never across the split)
-    const front = z > -0.01 ? 1 : 0;
-    p.setXYZ(i, x + side * Math.abs(push) * 0.4 * out, Math.max(0, y + push * 0.5 * (y > 0.01 ? 1 : 0)), z + push * front * 0.8);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const patch = valueNoise3(x * 1.7, y * 1.7, z * 1.7, seed + 7);
+    const up = unit((n.getY(i) - 0.25) / 0.4) * unit((patch - 0.3) / 0.25);
+    const foot = (1 - unit(y / 0.55)) * unit((patch - 0.2) / 0.25);
+    const moss = Math.max(up, foot) * 0.85;
+    const shade = (0.72 + 0.28 * unit(y / 1.2)) * (0.9 + 0.2 * valueNoise3(x * 4, y * 4, z * 4, seed + 8));
+    const into = dark ? 1 - 0.85 * dark(x, y, z) : 1;
+    for (let c = 0; c < 3; c++) colour[i * 3 + c] = (grey[c] * (1 - moss) + MOSS[c] * moss) * shade * into * PALE;
+  }
+  g.setAttribute('color', floats(colour, 3));
+  return g;
+}
+
+/**
+ * One half of the split boulder (`side` -1 its left as one faces it, +1 its right), in the crack's frame: x across,
+ * its mouth's middle at x 0, z out from the rock, y up from the ground. The boulder's points past the split are laid
+ * onto it (its inner face), and the half is drawn `gapAt` off the split's middle.
+ */
+export function splitHalf(side: -1 | 1, seed: number): Geometry {
+  const g = boulderGeo(seed, 1, 5), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    // (the boulder's foot, flattened at -0.3, set on the ground; its top about `FACE.tall` up)
+    const y = (p.getY(i) + 0.3) * FACE.tall / 1.6;
+    const t = unit(y / FACE.tall), split = zigzag(t);
+    let x = p.getX(i) * FACE.wide;
+    if (side * (x - split) < 0) x = split + side * 0.004 * valueNoise3(y * 6, p.getZ(i) * 6, 0.5, seed);
+    p.setXYZ(i, x + side * gapAt(t), y, p.getZ(i) * FACE.deep - FACE.back);
   }
   const flat = g.toNonIndexed();
-  const q = flat.attributes.position, colour = new Float32Array(q.count * 3);
-  for (let i = 0; i < q.count; i++) {
-    const x = q.getX(i), y = q.getY(i), z = q.getZ(i);
-    const t = Math.min(1, Math.max(0, y / tall)), fromSplit = Math.abs(x - zigzag(t)) - gapAt(t);
-    // (dark into the split, as no light gets down it; paler where the face stands out, darker at its foot)
-    const into = fromSplit < 0.25 ? 0.25 + 0.75 * Math.min(1, Math.max(0, (z + FACE.deep) / FACE.deep) ** 2.5) : 1;
-    const strata = 0.85 + 0.15 * Math.sin(y * 5 + valueNoise3(x, y, z, 77) * 4);
-    const k = 0.24 * into * strata * (0.7 + 0.3 * Math.min(1, y / 1.2));
-    colour.set([k, k * 1.01, k * 1.04], i * 3);
-  }
-  flat.setAttribute('color', floats(colour, 3));
   flat.computeVertexNormals();
-  return flat;
+  return weathered(flat, seed, seed, (x, y) => {
+    const t = unit(y / FACE.tall), fromSplit = Math.abs(x - zigzag(t)) - gapAt(t);
+    return 1 - unit(fromSplit / 0.12);
+  });
+}
+
+/** A loose boulder of the outcrop, `round` m round, weathered as the split one is. */
+export function outcropStone(seed: number, round: number, pick: number): Geometry {
+  const flat = boulderGeo(seed, round, 3).toNonIndexed();
+  flat.computeVertexNormals();
+  return weathered(flat, pick, seed);
 }
 
 /** The split's outline on the rock's face, its foot at y 0 (x across, y up): what darkens it and lights it within. */
 export function splitOutline(tall: number, inset: number): [number, number][] {
   const left: [number, number][] = [], right: [number, number][] = [];
   for (let k = 0; k <= 12; k++) {
-    const t = k / 12, y = t * tall * 0.85, half = Math.max(0.01, gapAt(t) - inset);
+    const t = k / 12, y = t * tall, half = Math.max(0.005, gapAt(t) - inset);
     left.push([zigzag(t) - half, y]);
     right.push([zigzag(t) + half, y]);
   }
