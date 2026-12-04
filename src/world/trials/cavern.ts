@@ -32,6 +32,9 @@ const WALL_AROUND = 256, CLIFF_AROUND = 256;
 const WALL = { buttress: 6, fissure: 5, strata: 4.2, overhang: 1.5, cave: 18, scree: 10 };
 /** the crystal veins in the walls, the roots hanging from the island's rim, and the natural columns in the water */
 const VEINS = 16, ROOTS = 80, TOWER_BUNCHES = 7;
+/** the towers' division (sides round, metres a row), how much paler their faces toward the island are, and their
+ *  faint glow (linear) */
+const TOWER_DETAIL = { sides: 18, row: 1.2, spill: 1.6, glow: 0x1a2c3c };
 /** the roof's layers: how tall each band of rock is (m), the share of a band its step takes, and how far a band's
  *  underside overhangs the one over it (m) */
 const LAYER = { tall: 3.4, step: 0.3, overhang: 2.2 };
@@ -347,9 +350,12 @@ function hazePicture(): ReturnType<typeof textureFromCanvas> {
 
 /** A tower of rock standing out of the water: a column of the cavern's own rock, fluted down its length where the
  *  water ran, stepping in at its strata, narrowing as it rises and broken off ragged at its top; its foot at 0, `long` m
- *  tall, `thick` m round at its foot. Flat-shaded, coloured as the hung rock is. */
+ *  tall, `thick` m round at its foot. Flat-shaded, coloured as the hung rock is. Kenneth's round 6: at 11 sides and a row
+ *  every 1.6 m they read as nothing, so they're divided finely (`TOWER_DETAIL`), chipped and grained at two finer
+ *  scales over their flutes, and their faces toward the island paler, catching the stone's and the shaft's spill. */
 function tower(seed: number, thick: number, long: number): Geometry {
-  const sides = 11, rows = Math.max(8, Math.round(long / 1.6)), points: number[] = [], index: number[] = [];
+  const sides = TOWER_DETAIL.sides, rows = Math.max(12, Math.round(long / TOWER_DETAIL.row));
+  const points: number[] = [], index: number[] = [];
   const rng = mulberry(seed);
   const brokenAt = Array.from({ length: sides }, () => 1 - rng() * 0.12);
   for (let j = 0; j <= rows; j++) {
@@ -360,7 +366,10 @@ function tower(seed: number, thick: number, long: number): Geometry {
       const flute = valueNoise3(Math.cos(a) * 2.2, y * 0.04, Math.sin(a) * 2.2, seed) - 0.5;
       const strata = ease(0.7, 1, (y / 3.6 + valueNoise3(0.3, y * 0.05, 0.7, seed + 1)) % 1);
       const lump = valueNoise3(Math.cos(a) * 0.8, y * 0.08, Math.sin(a) * 0.8, seed + 2) - 0.5;
-      const r = thick / 2 * (1 - 0.4 * t) * (1 + 0.5 * flute + 0.35 * lump) + 0.25 * strata * thick * 0.2;
+      const chip = valueNoise3(Math.cos(a) * 5, y * 0.5, Math.sin(a) * 5, seed + 3) - 0.5;
+      const grain = valueNoise3(Math.cos(a) * 14, y * 1.6, Math.sin(a) * 14, seed + 4) - 0.5;
+      const r = thick / 2 * (1 - 0.4 * t) * (1 + 0.5 * flute + 0.35 * lump + 0.12 * chip + 0.05 * grain)
+        + 0.25 * strata * thick * 0.2;
       points.push(Math.cos(a) * r, y, Math.sin(a) * r);
     }
   }
@@ -383,6 +392,20 @@ function tower(seed: number, thick: number, long: number): Geometry {
   const p = flat.attributes.position, uv = flat.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.atan2(p.getX(i), p.getZ(i)) * thick) / 4, p.getY(i) / 4);
   return byFacing(hungRock(flat, seed));
+}
+
+/** A tower's faces toward the island made paler, as the stone's glow and the shaft's spill would light them from
+ *  across the water, the more the higher they stand (its points as placed in the room: the island at the middle). */
+function litFromIsland(g: Geometry): Geometry {
+  const p = g.attributes.position, n = g.attributes.normal, colour = g.attributes.color;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), far = Math.hypot(x, z) || 1;
+    const facing = Math.max(0, -(n.getX(i) * x + n.getZ(i) * z) / far);
+    const high = ease(-DROP, 10, p.getY(i));
+    const k = 1 + TOWER_DETAIL.spill * facing * (0.35 + 0.65 * high);
+    colour.setXYZ(i, colour.getX(i) * k, colour.getY(i) * k, colour.getZ(i) * k * 1.06);
+  }
+  return g;
 }
 
 /** A group's crystals made into meshes in `node`: their shafts in `glass`, their rock in `rock`. */
@@ -571,7 +594,7 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
   // --- towers of rock standing out of the water against the far walls, in bunches, some half in the rock (Kenneth's
   // round 5: they stood alone out in the water as stacks of round blocks, "push them into the wall, add more, bunch them
   // against the wall") ---
-  const towers: Geometry[] = [];
+  const towers: Geometry[] = [], towerRng = mulberry(4417), towerCrystals: CrystalParts = { shafts: [], rock: [] };
   for (let k = 0; k < TOWER_BUNCHES; k++) {
     const a = Math.PI * (0.36 + 1.28 * (k / (TOWER_BUNCHES - 1))) * (k % 2 ? 1 : -1) + (rng() - 0.5) * 0.15;
     // (the wall's own face at the water's height that way: the bunch stands against it)
@@ -583,9 +606,24 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       const g = tower(1300 + k * 7 + n, thick, long);
       g.rotateY(rng() * TAU).rotateZ((rng() - 0.5) * 0.06).translate(Math.sin(turn) * r, -FOOT, Math.cos(turn) * r);
       towers.push(g);
+      // (crystals grown out of its face toward the island, glowing: what catches the eye across the water, Kenneth's
+      // round 6 "invisible in every picture"; a stream of their own, so nothing placed after moves)
+      for (let c = n === 0 ? 2 : towerRng() < 0.5 ? 1 : 0; c > 0; c--) {
+        const y = -FOOT + long * (0.45 + towerRng() * 0.45), toward = turn + (towerRng() - 0.5) * 0.7;
+        const reach = thick * 0.42 * (1 - 0.4 * ((y + FOOT) / long));
+        const cx = Math.sin(turn) * r - Math.sin(toward) * reach, cz = Math.cos(turn) * r - Math.cos(toward) * reach;
+        const out = new Vec3(-Math.sin(toward), 0.35, -Math.cos(toward)).normalize();
+        crystalCluster(2600 + k * 9 + n * 3 + c, 3 + towerRng() * 2.2, towerRng, towerCrystals,
+          growingFrom(new Vec3(cx, y, cz), out, towerRng() * TAU));
+      }
     }
   }
-  const towerMesh = new Mesh(mergeGeometries(towers), M.rock);
+  addCrystals(group, towerCrystals, glass, M.rock, 'tower crystals');
+  // (in the rock's own material with a faint cold glow of its own: out by the far walls no light of the pool reaches
+  // them, and painted paler alone they stayed black; no pipeline of its own)
+  const towerRock = M.rock.clone();
+  towerRock.emissive = TOWER_DETAIL.glow;
+  const towerMesh = new Mesh(litFromIsland(mergeGeometries(towers)), towerRock);
   towerMesh.name = 'towers';
   group.add(towerMesh);
   // --- crystals: clusters growing out of the cliffs under the rim, glowing in the dark (no light of their own) ---
