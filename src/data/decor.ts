@@ -262,9 +262,9 @@ export const HOME_STACKS: readonly { at: readonly [number, number]; books: numbe
 /** the loft's furniture (world/homeLoft.ts; data/houses/home.ts `LOFT` lays the loft out): its floor's top, the bed
  *  along the back wall (its x from and to, its head at the east wall; its z from and to), the blanket chest at its foot
  *  (its middle, its size along x and z, its height) and the stand at its head (its middle, its side, its height); the
- *  chest's top and the stand's each a spot (all m, the room's frame) */
+ *  chest's top and the stand's each a spot, and its floor's front edge (z) (all m, the room's frame) */
 export const HOME_LOFT = {
-  top: 2.4,
+  top: 2.4, front: -1.4,
   bed: { x0: 2.35, x1: 4.48, z0: -3.52, z1: -2.48 },
   chest: { x: 1.92, z: -3.0, w: 0.48, d: 0.92, high: 0.5 },
   stand: { x: 4.2, z: -2.05, side: 0.42, high: 0.58 },
@@ -419,6 +419,56 @@ export function arrangeObject(): Omit<VillageObject, 'room'> {
     id: 'homeCurios', use: 'curios', at: ARRANGE_AT.at, reach: 1.4, stand: ARRANGE_AT.stand, label: 1.5,
     tall: 1.5, name: 'Curios', verb: 'Arrange curios',
   };
+}
+
+/** how near the hero must be to a display spot to use it (the mantel's end is reached past the ledgers beside the
+ *  hearth, a bookcase's top past the lectern and the table before it), how far out before it its user stands, how far
+ *  back from the loft's front edge he stands at a loft spot, how far over the spot's top its name hangs, and how near
+ *  two spots' places on the floor are for them to stand one over the other (m) */
+const AT_SPOT = { reach: 1.3, before: 0.8, offEdge: 0.35, label: 0.38, stacked: 0.01 };
+
+/** The spots standing one over another at `spot`'s place on the floor (the open shelf's three boards), the highest
+ *  first: one object uses them all, as from above or across the room no one of them can be told from the others. */
+export function spotStack(spot: SpotId): SpotId[] {
+  const [x, , z] = DISPLAY_SPOTS[spot].at;
+  const over = (other: SpotId): boolean => Math.abs(DISPLAY_SPOTS[other].at[0] - x) < AT_SPOT.stacked
+    && Math.abs(DISPLAY_SPOTS[other].at[2] - z) < AT_SPOT.stacked;
+  return SPOT_IDS.filter(over).sort((a, b) => DISPLAY_SPOTS[b].at[1] - DISPLAY_SPOTS[a].at[1]);
+}
+
+/** Whether `spot` has an object of its own: the first of its stack in `SPOT_IDS`' order. */
+const leadsStack = (spot: SpotId): boolean => SPOT_IDS.find((other) => spotStack(spot).includes(other)) === spot;
+
+/** The piece of furniture `spot` is on, by its name before the comma ("Mantel", "Door bookcase", "Shelf", "Loft"),
+ *  and every spot on it in `SPOT_IDS`' order: the spot's dialog steps through them (ui/screens/curioSpot). */
+export const spotFurniture = (spot: SpotId): string => DISPLAY_SPOTS[spot].name.split(',')[0];
+export const spotsBeside = (spot: SpotId): SpotId[] => SPOT_IDS.filter((other) => spotFurniture(other) === spotFurniture(spot));
+
+/** The id of the object at display spot `spot` (ui/screens/curioSpot), its stack's, and the spot leading the stack an
+ *  object's id names (null: no spot's object). */
+export const spotObjectId = (spot: SpotId): string => `curioSpot-${SPOT_IDS.find((other) => spotStack(spot).includes(other))}`;
+export const spotOfObject = (id: string): SpotId | null => SPOT_IDS.find((spot) => `curioSpot-${spot}` === id) ?? null;
+
+/** Each display spot as an object to use, a stack of them as one (data/houses/home.ts; from Victor's review of #1076,
+ *  "where is (E) inspect" and "dialog to place something new there"): E (a click, a tap) at a curio on display opens
+ *  its card, with what else may stand there, and at an empty spot what may stand there (ui/screens/curioSpot names
+ *  each by what stands on it as the arrangement is). A loft spot's floor is the loft's, so it's used from up there
+ *  alone. */
+export function displaySpotObjects(): Omit<VillageObject, 'room'>[] {
+  return SPOT_IDS.filter(leadsStack).map((spot) => {
+    const { at, turn, on } = DISPLAY_SPOTS[spot];
+    const top = Math.max(...spotStack(spot).map((other) => DISPLAY_SPOTS[other].at[1]));
+    const loft = on === 'loft';
+    const x = at[0] + Math.sin(turn) * AT_SPOT.before;
+    const z = at[2] + Math.cos(turn) * AT_SPOT.before;
+    const floor = loft ? HOME_LOFT.top : 0;
+    return {
+      id: spotObjectId(spot), use: 'curioSpot', at: [at[0], at[2]], reach: AT_SPOT.reach,
+      stand: [x, loft ? Math.min(z, HOME_LOFT.front - AT_SPOT.offEdge) : z],
+      label: top - floor + AT_SPOT.label, tall: top - floor + AT_SPOT.label, floor,
+      name: DISPLAY_SPOTS[spot].name, verb: 'Place a curio',
+    };
+  });
 }
 
 /** A point (x, z) of `p`'s own frame in the room's. */

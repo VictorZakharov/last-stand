@@ -20,7 +20,11 @@ export default {
     + '`--pieces` each alone, `--lineup` every card over its look from the room, `--faces` the faces alone); '
     + "`--canary` takes back the menu's ask for a curio first, writes a spot's name too long for its row, tints the marble tan, puts the piece bought back on its spot, stocks it "
     + 'early, lifts a piece off its spot, puts one too many out, leaves the menu\'s move unsaved, a price tag off, '
-    + 'books under a piece, a buying place walled off, a plate laid on a box and a box wound inside out.',
+    + 'books under a piece, a buying place walled off, a plate laid on a box and a box wound inside out; '
+    + "the display spots in the player's house: at a filled one the curio's name and Inspect, E opening its card, "
+    + 'a stored curio chosen saying Replace and what goes where before anything moves, one from another spot Swap, Put away '
+    + 'leaving the spot saying Place a curio, the box kept in place through it all, and fitting eight screens by '
+    + "touch and mouse (`--spot` that alone; `--canary` names a filled spot as empty and sizes the main button to its word).",
   help: "Odo's curios bought with gear, his restock after its time and not before, the curios on the house of records' "
     + 'own furniture and the placement menu, each piece resting on its spot; pictured in both rooms',
   options: {
@@ -49,6 +53,11 @@ export default {
       help: 'only every piece turned round in the house as the view turns, on a spot of each kind of furniture, its '
         + 'flicker read (`--only` some; `--canary` lays a plate level on its top)',
     },
+    spot: {
+      kind: 'switch',
+      help: "only the display spots in the player's house: their (E) Inspect and the dialog to place, swap or put away a "
+        + 'curio, at eight screens',
+    },
     faces: {
       kind: 'switch',
       help: 'only the faces: every piece read for parts inside out and parts lying on each other (no checks else)',
@@ -60,7 +69,8 @@ export default {
     // (its tunes set on the page before its work: `--orbit --tune rust.bloom=0` reads the flicker without the bloom)
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     return side.command('decor', { canary: Boolean(options.canary), pieces: Boolean(options.pieces),
-      faces: Boolean(options.faces), lineup: Boolean(options.lineup), orbit: Boolean(options.orbit), only: options.only, tune });
+      faces: Boolean(options.faces), lineup: Boolean(options.lineup), orbit: Boolean(options.orbit), spot: Boolean(options.spot), only: options.only,
+      tune });
   },
   // (its moments written: the shop, the card, the house of records each way, the menu, each piece close up)
   finish(results, options, session) {

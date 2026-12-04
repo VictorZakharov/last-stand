@@ -1,0 +1,301 @@
+// A display spot in the player's house used (`#curio-spot`; its objects data/decor.ts `displaySpotObjects`; from
+// Victor's review of #1076: "also where is (E) inspect" and "and dialog to place something new there"): E (the touch
+// Use button, a click or a tap on it) at a curio on display opens its card, its picture large, its name in its
+// rarity's colour and its story, and at an empty spot says it's empty. Under it the curios the slot owns, a card each
+// (its picture, name, and where it stands now: Here, a spot's place, In storage, or how many of its copies are out);
+// one chosen, the main button says what it will do (Place here on an empty spot; Swap where the one chosen stands on
+// another spot, the one here going there; Replace where it comes from storage, the one here going to storage) and the
+// line under the cards says it in words before anything moves, so a curio is never put away unasked (the menu's
+// replace warning, from the same review). Put away sends the one here to storage. Every change is kept at once
+// (loot/decor.ts `keepArrangement`) and the room shows it (world/homeDecor.ts), and the spot's object is named by
+// what stands on it ("(E) Inspect the Glazed Urn" at a curio, "(E) Place a curio" at an empty spot); spots one over
+// another (the open shelf's boards) are one object, which opens the highest with a curio on it, else the highest.
+// The arrows beside the spot's name step through every spot of the piece of furniture it's on (the mantel's six, a
+// bookcase's top and shelves, the shelf's boards), so every spot is reached from any of them. The box keeps
+// its size whatever it shows: the card's lines and the cards' area are kept their height, so nothing moves as curios
+// are chosen or moved (from Victor's review rules: aligned, no layout shift). Leave, Esc or walking off puts it away.
+import { closedFrom, villageObject } from '../../../game/village';
+import { villageUse } from '../../../game/villageUses';
+import {
+  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotsBeside, spotStack,
+  type DecorId, type SpotId,
+} from '../../../data/decor';
+import { arrangementOf, keepArrangement, placed, shownCopies, slotCopies, type Arrangement } from '../../../loot/decor';
+import { rarityOf } from '../../../loot/items';
+import { G } from '../../../state';
+import { sfx } from '../../../core/audio';
+import { wasPressed } from '../../../core/input';
+import { picture, pictureOf } from '../../curioPicture';
+import { showHomeDecor } from '../../../world/homeDecor';
+import { dialog } from '../../dialogs';
+import { openPanels } from '../../menus';
+import { showVillageCard } from '../../villageCard';
+import { screen } from '../../screenKit';
+import { PLACE } from '../curios/curios';
+import type { VillageObject } from '../../../data/village';
+
+declare module '../../../data/village' {
+  interface VillageUses { curioSpot: true }
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
+
+/** the spot shown, its object (to say it's closed), and the curio chosen to go there */
+let spot: SpotId | null = null;
+let from: VillageObject | null = null;
+let chosen: DecorId | null = null;
+
+/** Whether the dialog is up. */
+export const curioSpotOpen = (): boolean => !$('#curio-spot').classList.contains('hidden');
+
+/** The spot the dialog shows, or null (tools/lab `decor`). */
+export const curioSpotShown = (): SpotId | null => (curioSpotOpen() ? spot : null);
+
+/** What stands on `at` in the slot's arrangement, or null. */
+const standingOn = (at: SpotId): DecorId | null => arrangementOf(G.profile).get(at) ?? null;
+
+/** The spot an object at `at` shows: the highest of its stack with a curio on it, else the highest. */
+const shownOf = (at: SpotId): SpotId => spotStack(at).find((other) => standingOn(other)) ?? spotStack(at)[0];
+
+/** `after` kept as the slot's arrangement and shown in the room. */
+function keep(after: Arrangement): void {
+  keepArrangement(G.profile, after);
+  showHomeDecor(after);
+}
+
+/** Where a spot is, lower case, as said in a line ("the mantel, far left"). */
+const spotSaid = (at: SpotId): string => `the ${DISPLAY_SPOTS[at].name.toLowerCase()}`;
+
+/** The spot a curio stands on, other than this one (its first copy out elsewhere), or null. */
+function elsewhere(id: DecorId, shown: Arrangement, here: SpotId): SpotId | null {
+  return [...shown].find(([at, there]) => there === id && at !== here)?.[0] ?? null;
+}
+
+/** The card at the top: the curio on the spot (its picture, its name in its rarity's colour, its rarity and story),
+ *  or the spot shown empty. */
+function showCard(here: SpotId, id: DecorId | null): void {
+  const box = $('#curio-spot');
+  $('.cs-spot-name', box).textContent = DISPLAY_SPOTS[here].name;
+  // (the arrows kept in their places, out of sight, where the furniture has this spot alone)
+  const beside = spotsBeside(here);
+  for (const arrow of box.querySelectorAll<HTMLButtonElement>('.cs-step')) {
+    arrow.classList.toggle('off', beside.length < 2);
+    arrow.disabled = beside.length < 2;
+  }
+  const pic = $('.cs-pic', box);
+  pic.classList.toggle('bare', !id);
+  box.style.setProperty('--c', id ? rarityOf(DECOR[id].cost[1]).color : 'var(--ink-dim)');
+  if (id) picture(pic, id);
+  else {
+    pic.replaceChildren();
+    pic.classList.remove('making');
+  }
+  $('.cs-name', box).textContent = id ? DECOR[id].name : 'Nothing here yet';
+  $('.cs-rarity', box).textContent = id ? `${rarityOf(DECOR[id].cost[1]).name} curio, on display` : 'An empty spot';
+  $('.cs-line', box).textContent = id ? DECOR[id].line : 'Choose one of your curios below to set it out here.';
+}
+
+/** A curio's card in the list: its picture in its rarity's edge, its name, and where it stands now. */
+function card(id: DecorId, here: SpotId, shown: Arrangement, copies: number): HTMLElement {
+  const b = document.createElement('button');
+  const on = shown.get(here) === id;
+  b.className = 'cs-item' + (id === chosen ? ' picked' : '') + (on ? ' here' : '');
+  b.setAttribute('role', 'listitem');
+  b.dataset.curio = id;
+  b.style.setProperty('--rc', rarityOf(DECOR[id].cost[1]).color);
+  b.innerHTML = '<span class="cs-ipic"></span><span class="cs-iname"></span><span class="cs-where"></span>';
+  picture($('.cs-ipic', b), id);
+  $('.cs-iname', b).textContent = DECOR[id].name;
+  const out = shownCopies(shown, id);
+  const at = elsewhere(id, shown, here);
+  const where = on ? 'Here' : copies > 1 ? `${out} of ${copies} out` : at ? PLACE[DISPLAY_SPOTS[at].on] : 'In storage';
+  $('.cs-where', b).textContent = where;
+  b.setAttribute('aria-label', `${DECOR[id].name}: ${where}`);
+  // (the one standing here stays where it is: choosing it would move nothing)
+  b.disabled = on && copies <= 1;
+  b.addEventListener('click', () => {
+    sfx.click();
+    chosen = chosen === id ? null : id;
+    render(false);
+  });
+  return b;
+}
+
+/** What the main button will do with the curio chosen on `here`: its word, the line saying it first, and the line
+ *  saying it's done. */
+function plan(here: SpotId, id: DecorId, shown: Arrangement): { word: string; line: string; done: string } {
+  const there = shown.get(here) ?? null;
+  const name = DECOR[id].name;
+  const at = (slotCopies(G.profile).get(id) ?? 1) > shownCopies(shown, id) ? null : elsewhere(id, shown, here);
+  if (!there && at) {
+    return { word: 'Place here', line: `The ${name} moves here from ${spotSaid(at)}.`, done: `The ${name} moved here.` };
+  }
+  if (!there) {
+    return { word: 'Place here', line: `The ${name} comes out of storage to stand here.`, done: `The ${name} is set out here.` };
+  }
+  const other = DECOR[there].name;
+  if (at) {
+    return { word: 'Swap', line: `The ${name} comes here from ${spotSaid(at)}, and the ${other} goes there.`,
+      done: `The ${name} and the ${other} swapped places.` };
+  }
+  return { word: 'Replace', line: `The ${name} comes out of storage, and the ${other} goes to storage.`,
+    done: `The ${name} stands here; the ${other} is in storage.` };
+}
+
+/** The arrangement after curio `id` is put on `here`: a copy from storage while the slot has one there, else the one
+ *  out moved, and what stood here sent where it came from (a swap) or to storage; null past the cap. */
+function arranged(here: SpotId, id: DecorId, shown: Arrangement): Arrangement | null {
+  const there = shown.get(here) ?? null;
+  const copies = slotCopies(G.profile).get(id) ?? 1;
+  const at = copies > shownCopies(shown, id) ? null : elsewhere(id, shown, here);
+  const after = placed(shown, id, here, copies, at);
+  if (after && there && at) after.set(at, there);
+  return after;
+}
+
+/** The dialog drawn as the slot's curios stand (`clear`: what was said last cleared). */
+function render(clear = true): void {
+  if (!spot) return;
+  const here = spot;
+  const shown = arrangementOf(G.profile);
+  const copies = slotCopies(G.profile);
+  if (chosen && (!copies.has(chosen) || (shown.get(here) === chosen && (copies.get(chosen) ?? 1) <= 1))) chosen = null;
+  const there = shown.get(here) ?? null;
+  showCard(here, there);
+  $('#curio-spot .cs-count').textContent = `On display ${shown.size} of ${DISPLAY_MOST}`;
+  const owned = DECOR_IDS.filter((id) => copies.has(id));
+  const list = $('#curio-spot .cs-pieces');
+  list.replaceChildren(...owned.map((id) => card(id, here, shown, copies.get(id) ?? 1)));
+  if (!owned.length) {
+    const none = document.createElement('p');
+    none.className = 'cs-none';
+    none.textContent = 'You own no curios yet: Odo sells them in his shop.';
+    list.append(none);
+  }
+  const place = $<HTMLButtonElement>('#curio-spot .cs-place');
+  const said = $('#curio-spot .cs-said');
+  if (chosen) {
+    const next = plan(here, chosen, shown);
+    place.textContent = next.word;
+    said.textContent = next.line;
+  } else {
+    place.textContent = there ? 'Swap' : 'Place here';
+    if (clear) said.textContent = owned.length ? (there ? 'Choose a curio to stand here instead.' : 'Choose a curio to stand here.') : '';
+  }
+  place.disabled = !chosen;
+  $<HTMLButtonElement>('#curio-spot .cs-store').disabled = !there;
+}
+
+/** The dialog shown for `at` (used from `o`), or put away. */
+function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
+  spot = at;
+  from = o;
+  chosen = null;
+  $('#curio-spot').classList.toggle('hidden', !at);
+  if (!at) return;
+  render();
+  // (the pictures of the curios owned made behind the lobby as it opens)
+  for (const id of DECOR_IDS) if (slotCopies(G.profile).has(id)) pictureOf(id);
+}
+
+/** The next spot of the furniture shown (`by` 1) or the one before (-1), round from its end; the curio chosen kept. */
+function step(by: 1 | -1): void {
+  if (!spot) return;
+  const beside = spotsBeside(spot);
+  if (beside.length < 2) return;
+  sfx.click();
+  spot = beside[(beside.indexOf(spot) + by + beside.length) % beside.length];
+  render();
+}
+
+/** The chosen curio put on the spot (refused past the cap, said in words). */
+function placeChosen(): void {
+  if (!spot || !chosen) return;
+  const here = spot, id = chosen;
+  const shown = arrangementOf(G.profile);
+  const done = plan(here, id, shown).done;
+  const after = arranged(here, id, shown);
+  if (!after) {
+    $('#curio-spot .cs-said').textContent = `${DISPLAY_MOST} curios are on display, the most at once: put one away first.`;
+    return;
+  }
+  sfx.click();
+  keep(after);
+  chosen = null;
+  render(false);
+  $('#curio-spot .cs-said').textContent = done;
+}
+
+/** The curio on the spot put away in storage. */
+function storeHere(): void {
+  if (!spot) return;
+  const there = standingOn(spot);
+  if (!there) return;
+  sfx.click();
+  keep(placed(arrangementOf(G.profile), there, null, 1, spot)!);
+  chosen = null;
+  render(false);
+  $('#curio-spot .cs-said').textContent = `The ${DECOR[there].name} is in storage.`;
+}
+
+/** Each spot's object named by what stands on the spot it shows as the arrangement is: a curio's name and Inspect
+ *  the curio, or the spot's own name and Place a curio (read as the name shows, so a slot's switch or a change in the
+ *  menu names it at once). */
+function nameSpots(): void {
+  for (const at of SPOT_IDS) {
+    const o = villageObject(`curioSpot-${at}`);
+    if (!o) continue;
+    Object.defineProperty(o, 'name', {
+      get: () => {
+        const id = standingOn(shownOf(at));
+        return id ? DECOR[id].name : DISPLAY_SPOTS[shownOf(at)].name;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(o, 'verb', {
+      get: () => {
+        const id = standingOn(shownOf(at));
+        return id ? `Inspect the ${DECOR[id].name}` : 'Place a curio';
+      },
+      configurable: true,
+    });
+  }
+}
+nameSpots();
+
+// (Esc puts it away; the arrow keys step through the furniture's spots)
+dialog({
+  open: curioSpotOpen,
+  close: () => showSpot(null),
+  keys: () => {
+    if (wasPressed('arrowleft')) step(-1);
+    else if (wasPressed('arrowright')) step(1);
+  },
+});
+// (a display spot used, in the player's house: game/villageUses.ts)
+villageUse('curioSpot', {
+  use(o) {
+    const at = spotOfObject(o.id);
+    if (!at) return;
+    showVillageCard(null);
+    openPanels(null);
+    showSpot(shownOf(at), o);
+  },
+  leave() { showSpot(null); },
+  shows: (o) => curioSpotOpen() && from === o,
+});
+
+screen({
+  init() {
+    $('#curio-spot .cs-place').onclick = placeChosen;
+    $('#curio-spot .cs-store').onclick = storeHere;
+    $('#curio-spot .cs-prev').onclick = () => step(-1);
+    $('#curio-spot .cs-next').onclick = () => step(1);
+    $('#curio-spot .cs-close').onclick = () => {
+      sfx.click();
+      const o = from;
+      showSpot(null);
+      closedFrom(o ?? undefined);
+    };
+  },
+});

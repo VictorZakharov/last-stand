@@ -6,7 +6,7 @@
 // a copy of his own, alone, a partner's never shown (game/home.ts). Read by data/houses.ts with every other house's
 // file in this folder.
 import type { House } from '../houses';
-import { arrangeObject, HOME_LOFT } from '../decor';
+import { arrangeObject, displaySpotObjects, HOME_LOFT } from '../decor';
 
 declare module '../houses' {
   interface RoomIds { home: true }
@@ -25,7 +25,7 @@ export const HOME_CHEST = { x: 0, z: -1.9, facing: 0, stand: [0, -0.75] as [numb
  * the eaves' slope: where it meets the back wall, and how far out from the back wall it reaches the ceiling's beams.
  */
 export const LOFT = {
-  top: HOME_LOFT.top, front: -1.4, west: -3.9, rail: 0.95,
+  top: HOME_LOFT.top, front: HOME_LOFT.front, west: -3.9, rail: 0.95,
   stair: { x0: -2.75, x1: -1.45, foot: 1.5, steps: 12 },
   eaves: { low: 3.85, out: 2.7 },
 };
@@ -45,5 +45,7 @@ export const HOUSE: House = {
       tall: 1.2, floor: 0, name: 'Stash', verb: 'Open the stash' },
     // (the curios lectern at the west wall by the door: where the curios bought stand is arranged, data/decor.ts)
     arrangeObject(),
+    // (each display spot, its curio inspected or one placed there: ui/screens/curioSpot)
+    ...displaySpotObjects(),
   ],
 };

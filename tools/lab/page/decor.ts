@@ -44,6 +44,7 @@ import { caseShelvesCanaries } from './decorCaseShelves';
 import { picturesCanaries } from './decorPictures';
 import { replaceCanaries } from './decorReplace';
 import { homeCanaries, homeRead } from './decorHome';
+import { spotCanaries, spotRead } from './decorSpot';
 
 /** `--canary`: a fault planted in each check. */
 export interface DecorOptions {
@@ -52,6 +53,8 @@ export interface DecorOptions {
   pieces?: boolean;
   /** only every piece turned round in the house, its flicker read (`piecesOrbited`) */
   orbit?: boolean;
+  /** only the display spots' objects and dialog read (`spotRead`) */
+  spot?: boolean;
   /** only every piece's faces read (`piecesFaces`) */
   faces?: boolean;
   /** only every piece lined up, its card over its look from the room (`lineupSheet`) */
@@ -418,6 +421,7 @@ function canaryRead(f: Findings): string[] {
     ...picturesCanaries(f),
     ...replaceCanaries(f),
     ...homeCanaries(f),
+    ...spotCanaries(f),
   };
   const all = Object.values(caught).every(Boolean);
   const parts = Object.entries(caught).map(([what, found]) => `${what}: ${found ? 'found' : 'unseen'}`);
@@ -453,6 +457,13 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
     const { lineupSheet } = await import('./decorLineup');
     await lineupSheet(lab, f, piecesOf(options.only));
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
+  }
+  if (options.spot) {
+    lab.drawing = true;
+    await spotRead(lab, f, options.canary);
+    const missed = options.canary && !Object.values(spotCanaries(f)).every(Boolean);
+    const problems = options.canary ? (missed ? ['canary: a planted fault went unseen'] : []) : f.problems;
+    return { text: f.lines.join('\n'), problems, moments: f.moments };
   }
   if (options.faces) {
     piecesFaces(f, options.canary);
@@ -493,6 +504,7 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await inTheRecords(lab, f, bought, options.canary);
   await saveSlotsReachable(lab, f, options.canary);
   await homeRead(lab, f, options.canary);
+  await spotRead(lab, f, options.canary);
   holdShopClock(null);
   const pipelines = PIPELINES.made - made;
   f.lines.push(`pipelines made from the shop's door to the end: ${pipelines}`);

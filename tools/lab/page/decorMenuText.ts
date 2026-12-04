@@ -11,10 +11,10 @@ import { menuRoomRead } from './decorMenuRoom';
 import { moreBelowRead, picturesCome } from './decorPictures';
 
 /** a screen the menu is read on, and whether it's played by a finger (touch mode, its markers a finger's size) */
-interface MenuScreen { screen: Screen; touch: boolean }
+export interface MenuScreen { screen: Screen; touch: boolean }
 
 /** the screens: by the mouse first, then by a finger (a mouse's move after the first tap would end touch mode) */
-const SCREENS: readonly MenuScreen[] = [
+export const SCREENS: readonly MenuScreen[] = [
   { screen: { width: 1920, height: 1080, ratio: 1 }, touch: false },
   { screen: { width: 1280, height: 720, ratio: 1 }, touch: false },
   { screen: { width: 1024, height: 700, ratio: 1 }, touch: false },
@@ -35,7 +35,7 @@ const LAID_OUT = 3;
 const menu = (): HTMLElement => document.getElementById('curios')!;
 
 /** Why `part` (a card's `.cu-name` or `.cu-where`) shows its words cut, or null when they're whole. */
-function cutIn(part: HTMLElement, card: DOMRect): string | null {
+export function cutIn(part: HTMLElement, card: DOMRect): string | null {
   const style = getComputedStyle(part);
   const box = part.getBoundingClientRect();
   if (style.textOverflow === 'ellipsis' && style.overflowX !== 'visible') return 'ends in an ellipsis';
