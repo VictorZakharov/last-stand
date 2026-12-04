@@ -1,7 +1,8 @@
-// The Brass Compass (data/decor.ts): a ship's binnacle in little, a mariner's compass on its post: a turned walnut
-// post on a moulded foot, a brass bowl on its capital, the card painted with the thirty-two points and a red
-// fleur-de-lis north under a glass dome, its needle on a pivot; two brass ribs over the dome to a knob, and the two
-// soft-iron balls on their brackets either side that a binnacle carries to steady its needle.
+// The Brass Binnacle (data/decor.ts): a ship's binnacle in little, a mariner's compass on its post: a post turned in
+// dark walnut on a brass plate, banded in brass at its foot, knop, shaft and capital; a brass bowl hung in a
+// gimbal ring between two posts and tipped toward the room, the card painted with the thirty-two points and a red
+// fleur-de-lis north under a low glass in a beaded bezel, a lubber line, its needle on a pivot; and the two soft-iron
+// balls on their brass brackets either side that a binnacle carries to steady its needle, each with a finial.
 // (it lay in an open walnut box with its lid up, one of the open boxes that read alike from the room, "both like a
 // laptop", from Victor's review of #1076: a post with a dome and two balls is its own shape)
 import { LitMaterial, Node } from '../../engine/api/index.ts';
@@ -102,44 +103,74 @@ const cardMaterial = (): LitMaterial =>
   (card ??= new LitMaterial({ map: textureFromCanvas(paintCard()), roughness: 0.7 }));
 
 export function model(g: Node, M: Mats): void {
-  void M;
   const F = fineMats();
-  // (the post: a moulded foot, a turned shaft with a collar, a capital flaring under the bowl)
-  part(g, turned([[0, 0], [0.062, 0], [0.064, 0.006], [0.058, 0.012], [0.04, 0.018], [0.026, 0.03], [0.022, 0.06],
-    [0.027, 0.066], [0.022, 0.072], [0.02, 0.13], [0.03, 0.146], [0.046, 0.156], [0.048, POST], [0, POST]], 32), F.walnut);
-  // (the bowl: a brass cup, moulded outside, a rolled rim, its inside down to the floor the card lies on)
-  const at = POST;
+  // (the post: turned in a dark grained walnut, the room's own wood, a moulded foot on a brass plate, a knop banded in
+  // brass, a shaft and a capital flaring under the bowl, banded again; brass rods laid along the shaft as flutes lay
+  // their faces on its own, `lab decor --faces`)
+  // (in the curios' plain walnut, a lathe's smooth shape and nothing else, it read as "a plain orange lathe shape",
+  // from Kenneth's review of #1076)
+  part(g, turned([[0, 0], [0.066, 0], [0.066, 0.004], [0, 0.004]], 40), F.brass);
+  part(g, turned([[0, 0.004], [0.062, 0.004], [0.064, 0.009], [0.058, 0.015], [0.044, 0.019], [0.03, 0.028],
+    [0.024, 0.04], [0.021, 0.056], [0.024, 0.06], [0.03, 0.064], [0.03, 0.072], [0.024, 0.076], [0.019, 0.082],
+    [0.017, 0.128], [0.02, 0.132], [0.028, 0.142], [0.042, 0.152], [0.046, 0.156], [0.046, POST - 0.004], [0, POST - 0.004]],
+  40), M.panel);
+  for (const [y, r] of [[0.0185, 0.045], [0.068, 0.0305], [0.13, 0.019], [0.155, 0.0465]] as const) {
+    ring(g, r, 0.0018, F.brass, [0, y], [0, 0], 40);
+  }
+  // (the capital's top: a brass plate the gimbal's two posts stand on)
+  part(g, turned([[0, 0], [0.05, 0], [0.051, 0.002], [0.048, 0.004], [0, 0.004]], 40), F.brass, [0, POST - 0.004, 0]);
+  // (the gimbal: two brass posts either side, a ring hung between them on pivots, the bowl tipped in it toward the
+  // room so its card shows: a gimballed bowl swings, and a binnacle's card read flat as a line at a man's eye)
+  const pivot = POST + CASE.high * 0.6;
+  for (const side of [-1, 1]) {
+    line(g, [side * (CASE.r + 0.006), POST, 0], [side * (CASE.r + 0.006), pivot, 0], 0.0026, F.brass, 8);
+    part(g, shapes.sphere(0.0038, 10, 8), F.brass, [side * (CASE.r + 0.006), pivot, 0]);
+  }
+  ring(g, CASE.r + 0.006, 0.0022, F.brass, [0, pivot, 0], [0, 0], 48);
+  const bowl = new Node();
+  bowl.position.set(0, pivot, 0);
+  bowl.rotation.x = 0.42;
+  g.add(bowl);
+  // (the bowl: a brass cup, moulded outside, a rolled rim, its inside down to the card's floor near the rim)
+  const at = -CASE.high * 0.6;
   const top = at + CASE.high;
   const floor = top - CARD.under;
-  part(g, turned([[0, at], [CASE.r - 0.006, at], [CASE.r, at + 0.006], [CASE.r + 0.002, top - 0.004], [CASE.r, top],
+  part(bowl, turned([[0, at], [CASE.r - 0.008, at], [CASE.r - 0.002, at + 0.005], [CASE.r, top - 0.004], [CASE.r, top],
     [CASE.r - 0.004, top], [CASE.r - 0.005, floor], [0, floor]], 48), F.brass);
-  ring(g, CASE.r + 0.002, 0.0026, F.gold, [0, at + 0.012]);
-  part(g, shapes.circle(CASE.r - 0.006, 48).rotateX(-Math.PI / 2), cardMaterial(), [0, floor + 0.0008, 0]);
+  for (const side of [-1, 1]) {
+    part(bowl, shapes.cylinder(0.003, 0.003, 0.008, 10).rotateZ(Math.PI / 2), F.brass, [side * (CASE.r + 0.003), 0, 0]);
+  }
+  part(bowl, shapes.circle(CASE.r - 0.006, 48).rotateX(-Math.PI / 2), cardMaterial(), [0, floor + 0.0008, 0]);
+  // (the lubber line: a black mark on the bowl's inside at its fore edge, the heading read against it)
+  part(bowl, shapes.box(0.0016, 0.004, 0.0012), F.ebony, [0, floor + 0.0026, -(CASE.r - 0.0056)]);
   // (the needle: a slim lozenge of blued steel, its north half red, balanced on a pin over the card's middle)
   const needle = new Node();
   needle.position.set(0, floor + 0.004, 0);
   needle.rotation.y = 0.38;
-  g.add(needle);
+  bowl.add(needle);
   part(needle, shapes.cylinder(0.0012, 0.0012, 0.004, 6), F.brass, [0, -0.002, 0]);
   for (const end of [-1, 1]) {
     const half = shapes.cone(0.0036, 0.04, 4).scale(1, 1, 0.3).rotateX(end * Math.PI / 2);
     part(needle, half, end > 0 ? F.ruby : F.steel, [0, 0.0008, end * 0.02]);
   }
   part(needle, shapes.sphere(0.0032, 10, 8), F.gold, [0, 0.0015, 0]);
-  // (the dome of glass over it in a gilt bezel, two brass ribs crossing over it to a knob)
-  part(g, shapes.sphere(CASE.r - 0.003, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, DOME / (CASE.r - 0.003), 1),
+  // (the glass over it: a low dome in a brass bezel, a knurled ring of beads round the bezel)
+  part(bowl, shapes.sphere(CASE.r - 0.003, 32, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, (DOME * 0.5) / (CASE.r - 0.003), 1),
     F.glass, [0, top, 0]);
-  ring(g, CASE.r - 0.002, 0.0032, F.gold, [0, top], [0, 0], 48);
-  for (const turn of [0, Math.PI / 2]) {
-    part(g, shapes.torus(1, 0.0022 / (CASE.r - 0.001), 5, 24, Math.PI).scale(CASE.r - 0.001, DOME + 0.001, CASE.r - 0.001),
-      F.brass, [0, top, 0], [0, turn, 0]);
+  ring(bowl, CASE.r - 0.002, 0.0032, F.brass, [0, top], [0, 0], 48);
+  for (let k = 0; k < 36; k++) {
+    const a = (k / 36) * Math.PI * 2;
+    part(bowl, shapes.sphere(0.0013, 5, 4), F.brass, [Math.sin(a) * (CASE.r + 0.0012), top - 0.002, Math.cos(a) * (CASE.r + 0.0012)]);
   }
-  part(g, turned([[0, 0], [0.008, 0], [0.006, 0.006], [0.0035, 0.008], [0.005, 0.012], [0, 0.015]], 16), F.brass,
-    [0, top + DOME - 0.001, 0]);
-  // (the two balls on their brackets either side of the bowl, each on a little arm from the capital)
+  // (the two soft-iron balls on their brackets either side: a brass arm from the capital, a turned brass saddle, the
+  // ball dark iron, a brass finial on its top)
   for (const side of [-1, 1]) {
-    line(g, [side * 0.04, at - 0.004, 0], [side * (BALL.out - 0.004), at + 0.006, 0], 0.0035, F.brass, 8);
-    part(g, turned([[0, 0], [0.008, 0], [0.008, 0.004], [0, 0.004]], 12), F.brass, [side * BALL.out, at + 0.004, 0]);
-    part(g, shapes.sphere(BALL.r, 20, 14), F.brass, [side * BALL.out, at + 0.008 + BALL.r, 0]);
+    line(g, [side * 0.044, POST - 0.006, 0], [side * (BALL.out - 0.006), POST + 0.002, 0], 0.003, F.brass, 8);
+    line(g, [side * 0.03, POST - 0.03, 0], [side * (BALL.out - 0.012), POST - 0.002, 0], 0.0022, F.brass, 8);
+    part(g, turned([[0, 0], [0.01, 0], [0.011, 0.002], [0.007, 0.005], [0.009, 0.007], [0, 0.007]], 16), F.brass,
+      [side * BALL.out, POST - 0.002, 0]);
+    part(g, shapes.sphere(BALL.r, 24, 16), F.iron, [side * BALL.out, POST + 0.005 + BALL.r, 0]);
+    part(g, turned([[0, 0], [0.004, 0], [0.003, 0.004], [0.0015, 0.006], [0.0025, 0.008], [0, 0.0095]], 12), F.brass,
+      [side * BALL.out, POST + 0.004 + BALL.r * 2, 0]);
   }
 }

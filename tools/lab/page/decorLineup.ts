@@ -78,14 +78,14 @@ function roomShot(lab: Lab, id: DecorId): { tile: Tile; triangles: number; draws
 }
 
 /** Every curio's card over its look from the room, `PER_ROW` a row, and each one's triangles and draws said. */
-export async function lineupSheet(lab: Lab, f: Findings): Promise<void> {
+export async function lineupSheet(lab: Lab, f: Findings, pool: readonly DecorId[] = DECOR_IDS): Promise<void> {
   await goInto(lab, 'home');
   await lab.step(SETTLE);
   const counts: string[] = [];
   let triangles = 0;
   let draws = 0;
-  for (let first = 0; first < DECOR_IDS.length; first += PER_ROW) {
-    const ids = DECOR_IDS.slice(first, first + PER_ROW);
+  for (let first = 0; first < pool.length; first += PER_ROW) {
+    const ids = pool.slice(first, first + PER_ROW);
     const cards: Tile[] = [];
     const room: Tile[] = [];
     for (const id of ids) {
@@ -105,6 +105,6 @@ export async function lineupSheet(lab: Lab, f: Findings): Promise<void> {
     f.moments.push(cardRow, roomRow);
   }
   showHomeDecor(new Map());
-  f.lines.push(`${DECOR_IDS.length} curios lined up, ${Math.round(triangles)} triangles in ${draws} draws in all`);
+  f.lines.push(`${pool.length} curios lined up, ${Math.round(triangles)} triangles in ${draws} draws in all`);
   f.lines.push(...counts);
 }

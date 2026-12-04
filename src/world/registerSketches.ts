@@ -55,15 +55,24 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     oval(cx, 0, 0.36, 0.05, 0.05);
   },
   brooch: (cx) => {
-    stroke(cx, 0, 0.42, 0, -0.36);
-    stroke(cx, -0.22, 0.42, 0.22, 0.42);
-    stroke(cx, 0, -0.1, -0.26, -0.26);
-    stroke(cx, 0, -0.1, 0.26, -0.26);
-    stroke(cx, 0, 0.08, -0.22, -0.02);
-    stroke(cx, 0, 0.08, 0.22, -0.02);
-    oval(cx, -0.26, -0.18, 0.03, 0.04);
-    oval(cx, 0.26, -0.18, 0.03, 0.04);
-    oval(cx, 0, 0.16, 0.1, 0.07);
+    cx.rect(-0.22, 0.38, 0.44, 0.06);
+    cx.moveTo(-0.02, 0.38);
+    cx.quadraticCurveTo(0.02, 0.1, -0.01, -0.12);
+    for (const side of [-1, 1]) {
+      cx.moveTo(0, -0.12);
+      cx.quadraticCurveTo(side * 0.1, -0.22, side * 0.24, -0.3);
+      stroke(cx, side * 0.12, -0.2, side * 0.14, -0.38);
+      cx.moveTo(0, -0.02);
+      cx.quadraticCurveTo(side * 0.14, -0.06, side * 0.3, -0.14);
+      stroke(cx, side * 0.24, -0.3, side * 0.24, -0.2);
+      oval(cx, side * 0.24, -0.18, 0.025, 0.03);
+      stroke(cx, side * 0.3, -0.14, side * 0.3, -0.06);
+      oval(cx, side * 0.3, -0.04, 0.025, 0.03);
+    }
+    stroke(cx, 0, -0.12, 0, -0.42);
+    oval(cx, 0, 0.16, 0.13, 0.1);
+    oval(cx, 0, 0.16, 0.07, 0.055);
+    oval(cx, 0, 0.32, 0.025, 0.035);
   },
   bust: (cx) => {
     oval(cx, 0, -0.26, 0.11, 0.15);
@@ -101,19 +110,26 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.lineTo(0.26, 0.12);
   },
   compass: (cx) => {
-    stroke(cx, 0, 0.42, 0, 0.0);
-    stroke(cx, -0.16, 0.42, 0.16, 0.42);
-    cx.moveTo(-0.18, 0.0);
-    cx.lineTo(0.18, 0.0);
-    cx.lineTo(0.14, -0.12);
-    cx.lineTo(-0.14, -0.12);
-    cx.closePath();
-    cx.moveTo(-0.14, -0.12);
-    cx.quadraticCurveTo(0, -0.36, 0.14, -0.12);
-    oval(cx, -0.32, -0.06, 0.07, 0.07);
-    oval(cx, 0.32, -0.06, 0.07, 0.07);
-    stroke(cx, -0.25, -0.06, -0.18, -0.06);
-    stroke(cx, 0.25, -0.06, 0.18, -0.06);
+    cx.moveTo(-0.06, 0.38);
+    cx.lineTo(-0.05, 0.08);
+    cx.lineTo(-0.1, 0.0);
+    cx.lineTo(0.1, 0.0);
+    cx.lineTo(0.05, 0.08);
+    cx.lineTo(0.06, 0.38);
+    stroke(cx, -0.06, 0.26, 0.06, 0.26);
+    stroke(cx, -0.06, 0.14, 0.06, 0.14);
+    cx.rect(-0.18, 0.38, 0.36, 0.05);
+    stroke(cx, -0.16, 0.0, -0.16, -0.14);
+    stroke(cx, 0.16, 0.0, 0.16, -0.14);
+    oval(cx, 0, -0.14, 0.16, 0.06);
+    cx.moveTo(-0.16, -0.14);
+    cx.quadraticCurveTo(0, -0.34, 0.16, -0.14);
+    stroke(cx, -0.06, -0.15, 0.06, -0.13);
+    for (const side of [-1, 1]) {
+      oval(cx, side * 0.32, -0.08, 0.07, 0.07);
+      stroke(cx, side * 0.25, -0.04, side * 0.1, 0.0);
+      stroke(cx, side * 0.32, -0.15, side * 0.32, -0.2);
+    }
   },
   crown: (cx) => {
     cx.moveTo(-0.34, 0.3);
@@ -127,14 +143,21 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     stroke(cx, -0.34, 0.15, 0.34, 0.15);
   },
   crystals: (cx) => {
-    for (const [x, h, lean] of [[-0.18, 0.5, -0.15], [0, 0.7, 0], [0.18, 0.55, 0.15]] as const) {
-      cx.moveTo(x - 0.07, 0.35);
-      cx.lineTo(x - 0.07 + lean, 0.35 - h + 0.1);
-      cx.lineTo(x + lean, 0.35 - h);
-      cx.lineTo(x + 0.07 + lean, 0.35 - h + 0.1);
-      cx.lineTo(x + 0.07, 0.35);
+    cx.moveTo(-0.38, 0.4);
+    cx.quadraticCurveTo(-0.44, 0.12, -0.3, 0.06);
+    cx.lineTo(0.3, 0.06);
+    cx.quadraticCurveTo(0.44, 0.12, 0.38, 0.4);
+    cx.closePath();
+    oval(cx, 0, 0.08, 0.3, 0.06);
+    for (const [x, h, lean, w] of [[-0.2, 0.32, -0.12, 0.05], [-0.07, 0.5, -0.04, 0.06], [0.06, 0.42, 0.06, 0.055],
+      [0.18, 0.28, 0.14, 0.045], [-0.12, 0.22, -0.18, 0.035], [0.12, 0.2, 0.2, 0.035]] as const) {
+      cx.moveTo(x - w, 0.08);
+      cx.lineTo(x - w + lean, 0.08 - h + w * 1.6);
+      cx.lineTo(x + lean * 1.1, 0.08 - h);
+      cx.lineTo(x + w + lean, 0.08 - h + w * 1.6);
+      cx.lineTo(x + w, 0.08);
+      stroke(cx, x + lean * 0.3, 0.08, x + lean * 1.1, 0.08 - h);
     }
-    stroke(cx, -0.32, 0.38, 0.32, 0.38);
   },
   dagger: (cx) => {
     cx.rect(-0.3, 0.12, 0.6, 0.18);
@@ -221,15 +244,27 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.quadraticCurveTo(0.18, 0.05, 0.18, 0.4);
   },
   idol: (cx) => {
-    oval(cx, 0, -0.16, 0.2, 0.18);
-    oval(cx, 0, 0.18, 0.24, 0.2);
-    stroke(cx, -0.08, -0.36, -0.1, -0.44);
-    stroke(cx, 0, -0.34, 0, -0.46);
-    stroke(cx, 0.08, -0.36, 0.1, -0.44);
-    oval(cx, -0.08, -0.17, 0.04, 0.03);
-    oval(cx, 0.08, -0.17, 0.04, 0.03);
-    stroke(cx, -0.08, -0.06, 0.08, -0.06);
-    cx.rect(-0.34, 0.38, 0.68, 0.07);
+    cx.rect(-0.36, 0.38, 0.72, 0.07);
+    cx.rect(-0.3, 0.32, 0.6, 0.06);
+    cx.rect(-0.2, -0.36, 0.4, 0.3);
+    cx.moveTo(-0.16, -0.36);
+    cx.lineTo(-0.12, -0.46);
+    cx.lineTo(0.12, -0.46);
+    cx.lineTo(0.16, -0.36);
+    stroke(cx, -0.2, -0.32, 0.2, -0.32);
+    cx.rect(-0.12, -0.25, 0.08, 0.04);
+    cx.rect(0.04, -0.25, 0.08, 0.04);
+    stroke(cx, 0, -0.2, 0, -0.14);
+    cx.moveTo(-0.07, -0.1);
+    cx.quadraticCurveTo(0, -0.13, 0.07, -0.1);
+    oval(cx, -0.23, -0.22, 0.03, 0.05);
+    oval(cx, 0.23, -0.22, 0.03, 0.05);
+    cx.moveTo(-0.16, -0.06);
+    cx.lineTo(-0.26, 0.32);
+    cx.moveTo(0.16, -0.06);
+    cx.lineTo(0.26, 0.32);
+    oval(cx, 0, 0.06, 0.06, 0.06);
+    cx.rect(-0.24, 0.16, 0.48, 0.07);
   },
   inkwellSet: (cx) => {
     cx.rect(-0.4, 0.25, 0.8, 0.1);
@@ -239,19 +274,23 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.quadraticCurveTo(0.4, -0.2, 0.2, 0.0);
   },
   meteorite: (cx) => {
-    cx.moveTo(-0.3, -0.04);
-    cx.lineTo(-0.2, -0.3);
-    cx.lineTo(0.06, -0.38);
-    cx.lineTo(0.3, -0.2);
-    cx.lineTo(0.32, 0.06);
-    cx.lineTo(0.12, 0.2);
-    cx.lineTo(-0.18, 0.18);
-    cx.closePath();
-    stroke(cx, -0.1, -0.16, 0.12, -0.02);
-    stroke(cx, 0.0, -0.26, 0.18, -0.18);
-    stroke(cx, -0.16, 0.18, -0.06, 0.36);
-    stroke(cx, 0.16, 0.16, 0.06, 0.36);
-    cx.rect(-0.28, 0.36, 0.56, 0.07);
+    cx.moveTo(-0.26, -0.06);
+    cx.quadraticCurveTo(-0.28, -0.3, -0.06, -0.38);
+    cx.quadraticCurveTo(0.2, -0.42, 0.28, -0.2);
+    cx.quadraticCurveTo(0.34, 0.02, 0.14, 0.12);
+    cx.quadraticCurveTo(-0.1, 0.18, -0.26, -0.06);
+    oval(cx, 0.02, -0.14, 0.15, 0.13);
+    stroke(cx, -0.08, -0.22, 0.1, -0.04);
+    stroke(cx, -0.04, -0.24, 0.13, -0.1);
+    stroke(cx, -0.1, -0.08, 0.12, -0.2);
+    oval(cx, -0.18, -0.24, 0.025, 0.02);
+    oval(cx, 0.22, -0.02, 0.02, 0.02);
+    stroke(cx, 0, 0.14, 0, 0.32);
+    cx.moveTo(-0.02, 0.24);
+    cx.quadraticCurveTo(-0.24, 0.2, -0.26, 0.0);
+    cx.moveTo(0.02, 0.24);
+    cx.quadraticCurveTo(0.26, 0.2, 0.3, 0.0);
+    cx.rect(-0.26, 0.32, 0.52, 0.1);
   },
   musicBox: (cx) => {
     cx.rect(-0.36, 0.0, 0.72, 0.32);
@@ -285,17 +324,28 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.quadraticCurveTo(-0.1, 0.42, 0.14, 0.4);
   },
   reliquary: (cx) => {
-    cx.moveTo(-0.3, 0.32);
-    cx.lineTo(-0.3, -0.06);
-    cx.quadraticCurveTo(-0.3, -0.38, 0, -0.38);
-    cx.quadraticCurveTo(0.3, -0.38, 0.3, -0.06);
-    cx.lineTo(0.3, 0.32);
-    stroke(cx, 0, -0.38, 0, -0.48);
-    stroke(cx, -0.05, -0.44, 0.05, -0.44);
-    oval(cx, 0, 0.06, 0.13, 0.13);
-    oval(cx, -0.05, 0.05, 0.03, 0.03);
-    oval(cx, 0.05, 0.05, 0.03, 0.03);
-    cx.rect(-0.36, 0.32, 0.72, 0.1);
+    cx.moveTo(-0.28, 0.2);
+    cx.quadraticCurveTo(-0.3, -0.36, 0, -0.38);
+    cx.quadraticCurveTo(0.3, -0.36, 0.28, 0.2);
+    cx.moveTo(-0.12, 0.2);
+    cx.quadraticCurveTo(-0.14, -0.34, 0, -0.38);
+    cx.moveTo(0.12, 0.2);
+    cx.quadraticCurveTo(0.14, -0.34, 0, -0.38);
+    oval(cx, 0, -0.38, 0.03, 0.03);
+    stroke(cx, 0, -0.41, 0, -0.49);
+    stroke(cx, -0.04, -0.46, 0.04, -0.46);
+    cx.moveTo(-0.13, 0.08);
+    cx.quadraticCurveTo(-0.15, -0.16, 0, -0.17);
+    cx.quadraticCurveTo(0.15, -0.16, 0.13, 0.08);
+    cx.lineTo(0.08, 0.14);
+    cx.lineTo(-0.08, 0.14);
+    cx.closePath();
+    oval(cx, -0.06, -0.03, 0.04, 0.035);
+    oval(cx, 0.06, -0.03, 0.04, 0.035);
+    stroke(cx, 0, 0.0, 0, 0.05);
+    for (let k = -3; k <= 3; k++) stroke(cx, k * 0.02, 0.09, k * 0.02, 0.13);
+    oval(cx, 0, 0.22, 0.3, 0.05);
+    cx.rect(-0.34, 0.28, 0.68, 0.12);
   },
   ring: (cx) => {
     cx.moveTo(-0.12, 0.38);
@@ -326,15 +376,26 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     oval(cx, 0, -0.26, 0.12, 0.08);
   },
   ship: (cx) => {
-    cx.moveTo(-0.42, 0.15);
-    cx.lineTo(0.42, 0.15);
-    cx.lineTo(0.3, 0.32);
-    cx.lineTo(-0.32, 0.32);
-    cx.closePath();
-    stroke(cx, -0.12, 0.15, -0.12, -0.42);
-    stroke(cx, 0.14, 0.15, 0.14, -0.32);
-    cx.rect(-0.24, -0.34, 0.24, 0.2);
-    cx.rect(0.04, -0.24, 0.2, 0.16);
+    cx.moveTo(-0.38, 0.1);
+    cx.quadraticCurveTo(-0.3, 0.26, -0.1, 0.26);
+    cx.lineTo(0.24, 0.26);
+    cx.lineTo(0.34, 0.06);
+    cx.lineTo(-0.38, 0.1);
+    stroke(cx, -0.36, 0.16, 0.3, 0.14);
+    stroke(cx, 0.34, 0.06, 0.48, -0.08);
+    for (const [x, top] of [[-0.18, -0.4], [0.02, -0.46], [0.2, -0.34]] as const) {
+      stroke(cx, x, 0.08, x, top);
+      cx.moveTo(x - 0.1, top + 0.06);
+      cx.quadraticCurveTo(x - 0.13, top + 0.2, x - 0.09, top + 0.3);
+      cx.lineTo(x + 0.09, top + 0.3);
+      cx.quadraticCurveTo(x + 0.05, top + 0.2, x + 0.1, top + 0.06);
+      cx.closePath();
+      stroke(cx, x, top, x + 0.22, 0.06);
+    }
+    cx.moveTo(-0.44, 0.3);
+    cx.quadraticCurveTo(-0.22, 0.24, 0, 0.3);
+    cx.quadraticCurveTo(0.22, 0.36, 0.44, 0.3);
+    cx.rect(-0.44, 0.34, 0.88, 0.08);
   },
   signetRing: (cx) => {
     cx.rect(-0.04, 0.08, 0.38, 0.34);
@@ -399,8 +460,8 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
 
 /** where each sketch has its stone, if it has one (x, y, r: the sketch's units) */
 const STONES: Partial<Record<DecorId, readonly [number, number, number]>> = {
-  amulet: [0, 0.08, 0.06], brooch: [0, 0.16, 0.06], crown: [0, -0.02, 0.06], dagger: [0, -0.4, 0.05],
-  gemDish: [0, -0.04, 0.05], gemTray: [0, -0.4, 0.05], goblet: [0, -0.18, 0.06], idol: [0.08, -0.17, 0.03], pearls: [0, 0.32, 0.07],
+  amulet: [0, 0.08, 0.06], brooch: [0, 0.16, 0.05], crown: [0, -0.02, 0.06], dagger: [0, -0.4, 0.05],
+  gemDish: [0, -0.04, 0.05], gemTray: [0, -0.4, 0.05], goblet: [0, -0.18, 0.06], idol: [0.08, -0.23, 0.02], pearls: [0, 0.32, 0.07],
   ring: [0, -0.08, 0.04], sapphireRing: [0, -0.26, 0.06], signetRing: [-0.2, -0.02, 0.06],
 }
 

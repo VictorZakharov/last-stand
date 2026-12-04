@@ -53,6 +53,8 @@ export interface DecorOptions {
   faces?: boolean;
   /** only every piece lined up, its card over its look from the room (`lineupSheet`) */
   lineup?: boolean;
+  /** with `pieces` or `lineup`: only these curios (all where none) */
+  only?: string[];
 }
 
 const card = (): HTMLElement => document.getElementById('decor-buy')!;
@@ -419,17 +421,25 @@ function canaryRead(f: Findings): string[] {
   return [`canary: ${all ? 'caught' : 'missed'} (${parts.join('; ')})`, all ? 'caught' : 'missed'];
 }
 
+/** The curios `only` names (every one where it names none); throws on an id the pool hasn't. */
+function piecesOf(only: string[] | undefined): readonly DecorId[] {
+  if (!only?.length) return DECOR_IDS;
+  const unknown = only.filter((id) => !(DECOR_IDS as readonly string[]).includes(id));
+  if (unknown.length) throw new Error(`--only: no curio ${unknown.join(', ')} (data/decor.ts's ids)`);
+  return only as DecorId[];
+}
+
 /** `lab decor`. */
 export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   const f: Findings = { lines: [], problems: [], moments: [] };
   await toVillage(lab);
   if (options.pieces) {
-    await piecesSheet(lab, f);
+    await piecesSheet(lab, f, piecesOf(options.only));
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
   }
   if (options.lineup) {
     const { lineupSheet } = await import('./decorLineup');
-    await lineupSheet(lab, f);
+    await lineupSheet(lab, f, piecesOf(options.only));
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
   }
   if (options.faces) {

@@ -38,6 +38,11 @@ export default {
       help: "only every piece side by side: its card's picture over its look from the room a few paces off, and its "
         + 'triangles and draws (no checks)',
     },
+    only: {
+      kind: 'list',
+      usage: 'id,id',
+      help: 'with --pieces or --lineup: only these curios (their ids in data/decor.ts), for working on a few',
+    },
     faces: {
       kind: 'switch',
       help: 'only the faces: every piece read for parts inside out and parts lying on each other (no checks else)',
@@ -46,7 +51,7 @@ export default {
   },
   each(side, options) {
     return side.command('decor', { canary: Boolean(options.canary), pieces: Boolean(options.pieces),
-      faces: Boolean(options.faces), lineup: Boolean(options.lineup) });
+      faces: Boolean(options.faces), lineup: Boolean(options.lineup), only: options.only });
   },
   // (its moments written: the shop, the card, the house of records each way, the menu, each piece close up)
   finish(results, options, session) {

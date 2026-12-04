@@ -29,6 +29,10 @@ export interface Fine {
   // (the battlegrounds' artifacts': old bone, the Thornwood's bark and moss, fallen iron, a glowing ichor and runes)
   bone: LitMaterial; thornwood: LitMaterial; moss: LitMaterial; meteor: LitMaterial; ichor: LitMaterial;
   rune: LitMaterial; greenstone: LitMaterial; fossil: LitMaterial;
+  // (the finer pieces' painted ones, their colours in their corners (decorCarve.ts): a carved stone's, a bone's, a
+  // cloth's or a sail's, a glaze's, a crystal's; and a wrought iron)
+  paintedStone: LitMaterial; paintedMatte: LitMaterial; paintedGloss: LitMaterial; crystal: LitMaterial;
+  iron: LitMaterial;
 }
 
 /** a cut stone: its colour deep in it, a glint off its facets, a little glow of its own so it reads in a dim room (as
@@ -60,7 +64,9 @@ export function fineMats(): Fine {
     // faint cool fill of its own, as daylight from a window gives white stone, well under anything that blooms: the
     // rooms' firelight and the grade turned any pale colour tan, a cool white's too, 2.06 times as red as blue against
     // a warm white's 2.29; with the fill 1.59, a plain stone white's 2.88, `lab decor`'s tone of the bust)
-    veined: new LitMaterial({ color: 0xffffff, roughness: 0.34, vertexColors: true, envMapIntensity: 1.1, emissive: 0x30404f }),
+    // (its ground a grey-white and its fill a third of what it was: near white with the fill as strong, the bust bloomed
+    // on the menu's card and in the room, its face lost, from Kenneth's review of #1076)
+    veined: new LitMaterial({ color: 0xffffff, roughness: 0.38, vertexColors: true, envMapIntensity: 0.9, emissive: 0x141c24 }),
     wax: matte(0xf2e8cc, 0.6),
     pearl: new LitMaterial({ color: 0xf4eee2, roughness: 0.18, metalness: 0.1, envMapIntensity: 1.8 }),
     sand: matte(0xd8b878, 1),
@@ -96,6 +102,14 @@ export function fineMats(): Fine {
     rune: new LitMaterial({ color: 0x70d8f0, roughness: 0.4, emissive: 0x2a90c0, emissiveIntensity: 0.9 }),
     greenstone: new LitMaterial({ color: 0x4a6a52, roughness: 0.45, metalness: 0.05, envMapIntensity: 1.2 }),
     fossil: matte(0xb8a07a, 0.7),
+    paintedStone: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0.02, envMapIntensity: 1.1 }),
+    paintedMatte: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.85 }),
+    paintedGloss: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.22, metalness: 0.02, envMapIntensity: 1.5 }),
+    // (a crystal's facets each lit apart, a glint off them, and a faint violet of its own so its depth reads in a dim room
+    // (as `stone`'s glow), well under any bloom: its colour, deep at the root and pale at the tip, is its corners')
+    crystal: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.06, metalness: 0.15, flatShading: true,
+      envMapIntensity: 2.2, emissive: 0x1a0a2c }),
+    iron: metal(0x2c2a2a, 0.55, 0.8),
   });
 }
 

@@ -608,10 +608,10 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
 
 /** Each piece of the pool alone on a spot of the house of records (a grand one in the table's middle, the rest on the
  *  mantel), close up from before it, from three-quarters, from its side and from over it, and from a player's distance: for looking at a model, the checks left out. */
-export async function piecesSheet(lab: Lab, f: Findings): Promise<void> {
+export async function piecesSheet(lab: Lab, f: Findings, ids: readonly DecorId[] = DECOR_IDS): Promise<void> {
   await goInto(lab, 'home');
   await lab.step(SETTLE);
-  for (const id of DECOR_IDS) {
+  for (const id of ids) {
     const spot: SpotId = DECOR[id].grand ? 'table-centre' : 'mantel-3';
     showHomeDecor(new Map([[spot, id]]));
     const p = homeDecor().find((piece) => piece.id === id)!;
@@ -630,5 +630,5 @@ export async function piecesSheet(lab: Lab, f: Findings): Promise<void> {
       'from the room': { at, from: turned(ROOM_VIEW.from), distance: ROOM_VIEW.distance, fov: ROOM_VIEW.fov },
     }));
   }
-  f.lines.push(`${DECOR_IDS.length} pieces pictured alone`);
+  f.lines.push(`${ids.length} pieces pictured alone`);
 }

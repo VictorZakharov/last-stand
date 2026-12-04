@@ -6,6 +6,9 @@
 // the chest up into the neck and the face.
 // (a face sculpted of spheres and boxes read as a cartoon, a box for a face and a slot for a mouth: from play,
 // Kenneth's "This model is terrible")
+// (its marble a near white with a cool fill of its own glowed and bloomed on the curios menu's card and in the room, its
+// face lost in it: "too much light in image", from Kenneth's review of #1076; a grey-white now, its irises cut and its
+// pupils drilled as a Roman portrait's are, its locks cut deeper, darker in their grooves)
 import { Attribute, Geometry, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -73,8 +76,8 @@ function fbm(x: number, y: number, z: number): number {
 /** the marble's ground (linear) and its veins' grey */
 // (cool, and its veins bold enough to read from the room: the rooms' firelight is orange, and a warm white read as
 // tan with its veins lost; the material's cool fill does the most, `veined` in decorKit.ts, held by `lab decor`)
-const GROUND = [0.7, 0.76, 0.88] as const;
-const VEIN = [0.22, 0.25, 0.32] as const;
+const GROUND = [0.44, 0.47, 0.53] as const;
+const VEIN = [0.15, 0.17, 0.22] as const;
 
 /** How much of a vein is at `p` (life-size metres): thin grey lines winding through the stone on a slant, a second
  *  fainter set crossing them, and a cloud of faint shading. */
@@ -96,8 +99,10 @@ function faceAt(p: Vec3): number {
 }
 
 /** `geo` made a part of the stone: no index, its position and normal alone, and its veins' colours by where each
- *  corner is (`toStone`: the part's frame into the stone's, life size), none on a face where `face` (the head's parts) */
-function stoned(geo: Geometry, toStone: Mat4, face = false): Geometry {
+ *  corner is (`toStone`: the part's frame into the stone's, life size), none on a face where `face` (the head's parts),
+ *  each corner darkened by `cut` (0 to 1, by its place in the part's frame) where the chisel cut in (a groove, a
+ *  drilled pupil) */
+function stoned(geo: Geometry, toStone: Mat4, face = false, cut: (at: Vec3) => number = () => 0): Geometry {
   const flat = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const name of Object.keys(flat.attributes)) {
     if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
@@ -109,9 +114,10 @@ function stoned(geo: Geometry, toStone: Mat4, face = false): Geometry {
   for (let i = 0; i < position.count; i++) {
     at.fromBufferAttribute(position, i);
     const clear = face ? 1 - faceAt(at) : 1;
+    const shadow = 1 - cut(at);
     at.applyMatrix4(toStone);
     const vein = veinAt(at.x, at.y, at.z) * clear;
-    for (let c = 0; c < 3; c++) colours[i * 3 + c] = GROUND[c] + (VEIN[c] - GROUND[c]) * vein;
+    for (let c = 0; c < 3; c++) colours[i * 3 + c] = (GROUND[c] + (VEIN[c] - GROUND[c]) * vein) * shadow;
   }
   flat.setAttribute('color', new Attribute(colours, 3));
   return flat;
@@ -124,23 +130,43 @@ function carvedHair(cap: Geometry): Geometry {
   const geo = cap.clone();
   if (!geo.attributes.normal) geo.computeVertexNormals();
   const position = geo.attributes.position, normal = geo.attributes.normal;
-  const skull = toGroup(0, 128, -12);
   const at = new Vec3(), out = new Vec3();
   for (let i = 0; i < position.count; i++) {
     at.fromBufferAttribute(position, i);
     out.fromBufferAttribute(normal, i);
-    const az = Math.atan2(at.x - skull.x, at.z - skull.z);
-    const up = at.y - skull.y;
-    // (smooth where the strands meet at the crown, or they read as a starburst from above)
-    const fromCrown = Math.min(1, Math.max(0, (Math.hypot(at.x - skull.x, at.z - skull.z) - 0.02) / 0.04));
-    const strand = fromCrown * 0.5 + fromCrown * 0.5 * Math.sin(az * 26 + up * 40 + fbm(at.x * 30, at.y * 30, at.z * 30) * 5);
-    const clump = fbm(at.x * 45 + 3, at.y * 45, at.z * 45);
-    const lift = 0.0018 + 0.0042 * strand ** 1.5 * (0.55 + 0.9 * clump);
+    const lift = 0.0016 + 0.0056 * lockAt(at);
     position.setXYZ(i, at.x + out.x * lift, at.y + out.y * lift, at.z + out.z * lift);
   }
   geo.computeVertexNormals();
   return geo;
 }
+
+/** How far a lock stands out at `at` on the hair's cap (0 in a groove, 1 on a lock's crest): locks combed forward from
+ *  the crown, each curling a little at its end, broken into clumps. */
+function lockAt(at: Vec3): number {
+  const skull = toGroup(0, 128, -12);
+  const az = Math.atan2(at.x - skull.x, at.z - skull.z);
+  const up = at.y - skull.y;
+  // (smooth where the strands meet at the crown, or they read as a starburst from above)
+  const fromCrown = Math.min(1, Math.max(0, (Math.hypot(at.x - skull.x, at.z - skull.z) - 0.02) / 0.04));
+  const curl = Math.sin(up * 90 + az * 3) * 0.8;
+  const strand = 0.5 + 0.5 * Math.sin(az * 30 + up * 46 + curl + fbm(at.x * 30, at.y * 30, at.z * 30) * 5);
+  const clump = fbm(at.x * 45 + 3, at.y * 45, at.z * 45);
+  return fromCrown * (0.25 + 0.75 * strand ** 1.6 * (0.55 + 0.9 * clump));
+}
+
+/** How dark the chisel left an eye at `p` (its middle `middle`, looking along +z): its iris a ring cut round, its
+ *  pupil a drilled hollow, as a Roman portrait's eyes are carved; the rest plain. */
+function irisCut(p: Vec3, middle: Vec3): number {
+  const off = p.clone().sub(middle).normalize();
+  const angle = Math.acos(Math.min(1, Math.max(-1, off.z)));
+  const ring = Math.max(0, 1 - Math.abs(angle - IRIS.ring) / IRIS.width);
+  const pupil = Math.max(0, 1 - angle / IRIS.pupil);
+  return Math.min(0.75, ring * 0.55 + pupil * 0.75);
+}
+
+/** the iris's ring and the pupil cut into the eye: the ring's angle off the eye's axis, its width, the pupil's (rad) */
+const IRIS = { ring: 0.36, width: 0.07, pupil: 0.16 };
 
 // --- the chest and shoulders, cut off below the collarbones (life-size metres, the head's frame: y up from the chin)
 
@@ -294,14 +320,18 @@ export function model(root: Node, M: Mats): void {
   bust.add(head);
   const inHead = new Mat4().makeTranslation(0, -HEAD_DOWN, 0);
   const headShape = headShapes(who, spec);
-  if (headShape.cap) part(head, stoned(carvedHair(headShape.cap), inHead), F.veined);
+  // (the hair's grooves darker as the chisel's cut holds shadow: the locks read from the room)
+  if (headShape.cap) {
+    const cap = headShape.cap;
+    part(head, stoned(carvedHair(cap), inHead, false, (at) => 0.5 * (1 - Math.min(1, lockAt(at) * 1.6))), F.veined);
+  }
   for (const geo of [headShape.skin, ...headShape.ears, headShape.beard?.volume]) {
     if (geo) part(head, stoned(geo, inHead, true), F.veined);
   }
   for (const side of [1, -1]) {
     const at = toGroup(side * EYE.x, EYE.y, EYE.z);
     const eye = headShape.eye.clone().translate(at.x, at.y, at.z);
-    part(head, stoned(eye, inHead, true), F.veined);
+    part(head, stoned(eye, inHead, true, (p) => irisCut(p, at)), F.veined);
   }
   // (the neck kit's own neck under it, matched to the head's skin at its seam; its kit material swapped for the stone)
   const neckJoint = new Node();
