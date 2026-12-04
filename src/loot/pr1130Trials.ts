@@ -1,7 +1,9 @@
 // PR 1130's test progress (the Trials, part 1). On that PR's preview every hero has reached wave 15 in the Crypt,
 // so Brother Hollis offers his quest under the ruins at once (`trialsAvailable` in game/trialsQuest.ts), and the
-// ranger has it taken up already, so the crack behind the hall of heroes lets him straight down into the Stone
-// Chamber; from Kenneth's ask (3 Dec): seed the preview so the quest can be tried without playing to wave 15 first.
+// crack behind the hall of heroes lets every hero straight down into the Stone Chamber, quest taken up or not
+// (`pr1130WayOpen`); from Kenneth's asks: seed the preview so the quest can be tried without playing to wave 15
+// first (3 Dec), and so the chamber can be gone down to without its quest (4 Dec). The quest stays to be taken up
+// from Hollis and played from its start.
 // Only on that PR's host, or in a dev build with `?pr1130Trials`. Bound by the lines marked "PR 1130" in
 // `profile.ts`: to remove it, unbind those, as with PR 423's (`pr423Gear.ts`).
 import { TRIALS_WAVE } from '../data/trials';
@@ -11,8 +13,6 @@ import type { Profile } from '../types';
 const HOST = 'pr-1130.ls.wellscoped.dev';
 /** the battleground the wave is counted reached in */
 const BIOME = 'crypt';
-/** the class whose hero has the quest taken up already (the others take it up from Hollis) */
-const STARTED = 'ranger';
 
 /** Whether this page is PR 1130's preview (or a dev build asked to act as it). */
 function onPr1130(): boolean {
@@ -38,8 +38,13 @@ function noteGiven(classId: string): void {
   } catch { /* storage unavailable */ }
 }
 
-/** Give a profile wave 15 reached and banked in the Crypt (and the ranger the quest taken up): a new one always (it
- *  isn't stored yet), a stored one once. True when it did. */
+/** Whether the crack lets him down with the quest not taken up: PR 1130's preview alone. */
+export function pr1130WayOpen(): boolean {
+  return onPr1130();
+}
+
+/** Give a profile wave 15 reached and banked in the Crypt: a new one always (it isn't stored yet), a stored one
+ *  once. True when it did. */
 export function seedPr1130Trials(p: Profile, isNew: boolean): boolean {
   if (!onPr1130()) return false;
   if (!isNew && wasGiven(p.classId)) return false;
@@ -47,10 +52,6 @@ export function seedPr1130Trials(p: Profile, isNew: boolean): boolean {
   rec.bestWave = Math.max(rec.bestWave, TRIALS_WAVE);
   rec.bestReached[BIOME] = Math.max(rec.bestReached[BIOME] ?? 0, TRIALS_WAVE);
   rec.bestBanked[BIOME] = Math.max(rec.bestBanked[BIOME] ?? 0, TRIALS_WAVE);
-  if (p.classId === STARTED) {
-    const kept = p as { questTrials?: { started: boolean; found: boolean; done: boolean } };
-    kept.questTrials ??= { started: true, found: false, done: false };
-  }
   noteGiven(p.classId);
   return true;
 }
