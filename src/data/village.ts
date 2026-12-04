@@ -186,17 +186,36 @@ export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
 
 /** The cottages: each one's middle, the way its door faces (rad about y: 0 faces +z) and its size (1 a cottage, under
  *  it a shed), and its footpath's way to a road from its door (worn into the grass), if it has one; `loft`, how much
- *  taller its walls stand for a loft inside (m, before its size: the player's house, data/houses/home.ts). */
-export interface Cottage { x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number }
+ *  taller its walls stand for a loft inside (m, before its size); `wingOf`, the cottage it's built onto the back of, a
+ *  wing of it with no door of its own (the player's living room behind the house of records, data/houses/home.ts). */
+export interface Cottage {
+  x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number; wingOf?: number;
+}
+
+/** a cottage's depth before its size (m: world/villagePlan.ts `COTTAGE.d`, which checks the two agree) */
+export const COTTAGE_DEEP = 4.6;
+
+/** A wing of `size` built onto the back of cottage `c` (`index` of it), facing as it does, their walls meeting. */
+function wingBehind(c: Cottage, index: number, size: number, loft: number): Cottage {
+  const back = (COTTAGE_DEEP / 2) * (c.size + size);
+  return { x: c.x - Math.sin(c.facing) * back, z: c.z - Math.cos(c.facing) * back, facing: c.facing, size, loft, wingOf: index };
+}
+
+/** the house of records' cottage: the player's house, its living room in a wing behind it (data/houses/home.ts) */
+const RECORDS_COTTAGE: Cottage = { x: -14.2, z: -3.4, facing: 0.22, size: 1, path: [[-13.4, 0.2], [-12.8, 1.8], [-12.6, 3.0]] };
+/** the living room's wing: a little smaller than the house it's built onto, its walls a loft's taller (m) */
+const LIVING_WING = { size: 0.9, loft: 1.2 };
 export const COTTAGES: readonly Cottage[] = [
-  { x: -14.2, z: -3.4, facing: 0.22, size: 1, path: [[-13.4, 0.2], [-12.8, 1.8], [-12.6, 3.0]] },
+  RECORDS_COTTAGE,
   { x: -21.6, z: -6.2, facing: 0.62, size: 0.85, path: [[-19.4, -3.4], [-18.2, 1.0], [-17.8, 5.6]] },
   { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
   { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
   { x: -3.8, z: 17.2, facing: Math.PI + 0.42, size: 1, path: [[-2.6, 14.6], [-0.4, 11.0], [2.2, 7.4]] },
   { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
   { x: 21.6, z: 9.6, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
-  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], loft: 1.2 },
+  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
+  // (last, so no house's cottage moves: the living room's wing behind the house of records)
+  wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
 ];
 
 /** the campfire's middle */

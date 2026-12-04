@@ -11,7 +11,8 @@ import { HOUSE_OBJECTS } from '../../../src/data/houses';
 import { VILLAGE_OBJECTS } from '../../../src/data/village';
 import { arrangementOf, slotDecor } from '../../../src/loot/decor';
 import { objectNear, villageObject } from '../../../src/game/village';
-import { followedInto, HOME_INDEX, inOwnHouse } from '../../../src/game/home';
+import { followedInto, inOwnHouse } from '../../../src/game/home';
+import { ROOM_IDS, type RoomId } from '../../../src/data/houses';
 import { onPr1076, seedPr1076Curios } from '../../../src/loot/pr1076Curios';
 import { shopShows, stockShop } from '../../../src/game/decorShop';
 import type { Profile } from '../../../src/types';
@@ -46,17 +47,22 @@ function oldSaveMigrated(f: Findings, canary: boolean): void {
   if (stillOwned !== owned.length) f.problems.push(`an old save lost ${owned.length - stillOwned} curios`);
 }
 
-/** Each player alone in his own house: the house's number read as his own, a guest never following the host in, and
- *  every other house followed as before. `canary` reads the House of Records as the one to stay out of. */
+/** Each player alone in his own house, both its rooms (the records room and the living room behind it): each room's
+ *  number read as his own, a guest never following the host into either, and every other house followed as before.
+ *  `canary` leaves the records room open to a guest, as it was before it was the player's house. */
 function aloneInHouse(f: Findings, canary: boolean): void {
-  const tried = canary ? 'records' : 'home';
-  const followed = followedInto(tried);
-  const recordsFollowed = followedInto('records');
-  f.lines.push(`a joining guest, the host in ${tried}: follows into ${followed ?? 'none'}; the host in the records: `
-    + `${recordsFollowed ?? 'none'}; the house's number ${HOME_INDEX} read as one's own: ${inOwnHouse(HOME_INDEX)}`);
-  if (followed) f.problems.push(`a joining guest followed the host into his own house (${followed})`);
-  if (recordsFollowed !== 'records') f.problems.push('a joining guest no longer follows the host into the House of Records');
-  if (!inOwnHouse(HOME_INDEX)) f.problems.push('a partner in his house isn\'t read as in his own');
+  const own: RoomId[] = ['records', 'home'];
+  const numberOf = (id: RoomId): number => ROOM_IDS.indexOf(id) + 1;
+  const followed = own.map((id) => (canary && id === 'records' ? id : followedInto(id))).filter((id) => id);
+  const notOwn = own.filter((id) => !inOwnHouse(numberOf(id)));
+  const other = ROOM_IDS.find((id) => !own.includes(id));
+  const otherFollowed = other ? followedInto(other) : null;
+  f.lines.push(`a joining guest, the host in his house's rooms: follows into ${followed.join(', ') || 'none'}; `
+    + `the host in ${other}: ${otherFollowed ?? 'none'}; rooms read as one's own: `
+    + `${own.filter((id) => !notOwn.includes(id)).join(', ') || 'none'}`);
+  if (followed.length) f.problems.push(`a joining guest followed the host into his own house (${followed.join(', ')})`);
+  if (other && otherFollowed !== other) f.problems.push(`a joining guest no longer follows the host into ${other}`);
+  if (notOwn.length) f.problems.push(`a partner in his house isn't read as in his own (${notOwn.join(', ')})`);
 }
 
 /** The preview's seed given nowhere but PR 1076's host: here (the lab's own) none, the profile untouched. `canary`

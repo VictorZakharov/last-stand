@@ -429,13 +429,14 @@ export function build(group: Node): Room {
   for (const sx of [-1, 1]) banner(back, M, sx * (hx - 0.55), high - 0.4, sx < 0 ? [0.42, 0.08, 0.06] : [0.08, 0.16, 0.36], rng, 0.72);
   // (on the posts between each side's two shields, lighting both)
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.25, 3.0, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 5 });
-  // (between them, a tapestry of the village's crest)
-  const tapestry = writing(M, 384, 448, 1.3, 1.52);
+  // (between them, the door into the living room behind (data/houses/home.ts), and over it a hanging of the village's
+  // crest: a tapestry its height hung there till the door came)
+  const tapestry = writing(M, 384, 264, 0.9, 0.62);
   (tapestry.mesh.material as LitMaterial).color.setHex(0xffffff);
-  tapestry.mesh.position.set(0, 1.95, 0.04);
+  tapestry.mesh.position.set(0, 2.42, 0.04);
   back.add(tapestry.mesh);
-  const rod = new Mesh(shapes.cylinder(0.025, 0.025, 1.55, 8).rotateZ(Math.PI / 2), M.iron);
-  rod.position.set(0, 2.74, 0.06);
+  const rod = new Mesh(shapes.cylinder(0.02, 0.02, 0.98, 8).rotateZ(Math.PI / 2), M.iron);
+  rod.position.set(0, 3.05, 0.06);
   back.add(rod);
   tapestry.write((cx, w, h) => drawCrest(cx, w, h));
   // --- the great ledger on its lectern, on a rug ---
@@ -570,7 +571,8 @@ function drawCrest(cx: CanvasRenderingContext2D, w: number, h: number): void {
   for (let y = 0; y < h; y += 3) { cx.fillStyle = y % 6 ? 'rgba(0,0,0,0.08)' : 'rgba(255,200,160,0.05)'; cx.fillRect(0, y, w, 1); }
   cx.strokeStyle = '#c99a48'; cx.lineWidth = 10; cx.strokeRect(14, 14, w - 28, h - 60);
   cx.lineWidth = 3; cx.strokeRect(30, 30, w - 60, h - 92);
-  const sx = w / 2, sy = h * 0.46, sw = w * 0.3;
+  // (its shield sized to the hanging's height as well as its width: the hanging over the door is wider than tall)
+  const sw = Math.min(w * 0.3, h * 0.26), sx = w / 2, sy = h * 0.46 - sw * 0.2;
   cx.beginPath();
   cx.moveTo(sx - sw, sy - sw); cx.lineTo(sx + sw, sy - sw); cx.lineTo(sx + sw, sy);
   cx.quadraticCurveTo(sx + sw, sy + sw * 0.9, sx, sy + sw * 1.3); cx.quadraticCurveTo(sx - sw, sy + sw * 0.9, sx - sw, sy);

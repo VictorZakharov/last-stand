@@ -4,7 +4,7 @@
 // village is the heaviest place to draw, and a house seen open from it would add its inside to every frame there.
 // A room's frame: x across it, z from its back wall (-) to its door (+), its middle at the origin, its floor at 0.
 import { FOE_ENTRIES, type EnemyId } from './enemies';
-import { COTTAGES, type VillageObject } from './village';
+import { COTTAGES, type Spot, type VillageObject } from './village';
 import { TROPHY_PLACES } from './houses/records';
 
 /** The houses' ids, each declared by its file in data/houses/ (`declare module '../houses'`): a new house is a file
@@ -20,7 +20,10 @@ export type DoorStyle = 'grilled' | 'panelled' | 'strapped' | 'studded';
 
 /** A house: the cottage it is (its index in `COTTAGES`), its name, its room's inner half width and depth and height to
  *  its beams (m), and what stands in its room to use (`objects`, in the room's frame, given its half width and depth).
- *  Its door is the cottage's own, the middle of the room's front wall inside, dressed as `door` says. */
+ *  Its door is the cottage's own, the middle of the room's front wall inside, dressed as `door` says; a room
+ *  `within` another has none in the village: it's walked into from the other's back wall, where a door of its own
+ *  stands, and its front wall's door leads back there (the player's living room, through the house of records: from
+ *  Kenneth, "same building, expand it a bit"). */
 export interface House {
   id: RoomId; cottage: number; name: string; half: [number, number]; high: number;
   door: DoorStyle;
@@ -29,6 +32,11 @@ export interface House {
    *  its wall, its middle along it (the wall's frame, faced from inside: x to the right) and its sill's and head's
    *  heights (m) */
   windows?: readonly { side: 'back' | 'west' | 'east'; x: number; low: number; high: number }[];
+  /** the room it's walked into from, through a door in that room's back wall; its own door leads back there */
+  within?: RoomId;
+  /** what its room is called within its house, where the house has more than one (the name on the doors between
+   *  them: "Go through: Living Room") */
+  roomName?: string;
 }
 
 const HOUSE_FILES = import.meta.glob<House>('./houses/*.ts', { eager: true, import: 'HOUSE' });
@@ -41,10 +49,19 @@ export const ROOM_IDS: readonly RoomId[] = Object.values(HOUSE_FILES).map((h) =>
 export const ENTER_IN = 1.9;
 export const EXIT_OUT = 1.3;
 
+/** The room whose back wall has a door into room `id` (none: it's walked into from the village). */
+export const roomWithin = (id: RoomId): RoomId | undefined => HOUSES[id].within;
+
+/** The room with a door in its back wall into another, and that other (none: its back wall is a wall). */
+export const roomBehind = (id: RoomId): RoomId | undefined => ROOM_IDS.find((other) => HOUSES[other].within === id);
+
+/** The house whose door in the village house `id` is reached by: its own, or the one it's within's. */
+export const doorHouse = (id: RoomId): RoomId => HOUSES[id].within ?? id;
+
 /** Where house `id`'s door is in the village (the middle of its face, on the ground), and the way out of it (rad about y:
- *  0 faces +z). */
+ *  0 faces +z): a room within another's is that other's. */
 export function houseDoor(id: RoomId): { x: number; z: number; facing: number } {
-  const c = COTTAGES[HOUSES[id].cottage];
+  const c = COTTAGES[HOUSES[doorHouse(id)].cottage];
   // (as `doorOf` in world/villagePlan.ts: the cottage's door, its face 0.15 m out from the plaster)
   const out = (4.6 / 2 + 0.15) * c.size;
   return { x: c.x + Math.sin(c.facing) * out, z: c.z + Math.cos(c.facing) * out, facing: c.facing };
@@ -56,14 +73,16 @@ export function outsideOf(id: RoomId): { x: number; z: number; facing: number } 
   return { x: d.x + Math.sin(d.facing) * EXIT_OUT, z: d.z + Math.cos(d.facing) * EXIT_OUT, facing: d.facing };
 }
 
-/** Where a hero coming into room `id` stands, facing in (-z: rad about y, 0 faces +z). */
-export function insideOf(id: RoomId): { x: number; z: number; facing: number } {
+/** Where a hero coming into room `id` stands, facing in (-z: rad about y, 0 faces +z): in from its front door, or, come
+ *  from the room behind it (`from`), in from its back wall's door, facing the front. */
+export function insideOf(id: RoomId, from?: RoomId | null): { x: number; z: number; facing: number } {
+  if (from && roomBehind(id) === from) return { x: 0, z: -HOUSES[id].half[1] + ENTER_IN, facing: 0 };
   return { x: 0, z: HOUSES[id].half[1] - ENTER_IN, facing: Math.PI };
 }
 
 /** The objects to use outside the houses (their doors) and in their rooms (`room`: used only in it). */
 export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
-  const doors = ROOM_IDS.map((id): VillageObject => {
+  const doors = ROOM_IDS.filter((id) => !HOUSES[id].within).map((id): VillageObject => {
     const d = houseDoor(id), s = outsideOf(id);
     // (its name over the door's lintel, a hair out from it)
     return {
@@ -73,14 +92,22 @@ export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
     };
   });
   const way = (id: RoomId): VillageObject => {
-    const z = HOUSES[id].half[1];
+    const z = HOUSES[id].half[1], within = HOUSES[id].within;
+    const out = { id: `${id}Out`, room: id, at: [0, z - 0.2] as Spot, reach: 1.4, stand: [0, z - 1.0] as Spot, label: 2.25, tall: 2.2 };
+    // (a room within another's: its door leads back into that one)
+    return within ? { ...out, use: 'enter', into: within, name: HOUSES[within].roomName ?? HOUSES[within].name, verb: 'Go through' }
+      : { ...out, use: 'leave', name: 'Door', verb: 'Leave' };
+  };
+  // (the door in a room's back wall into the room within it)
+  const inner = (id: RoomId): VillageObject => {
+    const into = roomBehind(id)!, z = -HOUSES[id].half[1];
     return {
-      id: `${id}Out`, use: 'leave', room: id, at: [0, z - 0.2], reach: 1.4, stand: [0, z - 1.0], label: 2.25, tall: 2.2,
-      name: 'Door', verb: 'Leave',
+      id: `${into}In`, use: 'enter', room: id, into, at: [0, z + 0.2], reach: 1.4, stand: [0, z + 1.0], label: 2.25,
+      tall: 2.2, name: HOUSES[into].roomName ?? HOUSES[into].name, verb: 'Go through',
     };
   };
   const inside = ROOM_IDS.flatMap((id) => (HOUSES[id].objects?.(HOUSES[id].half) ?? []).map((o) => ({ ...o, room: id })));
-  return [...doors, ...ROOM_IDS.map(way), ...inside];
+  return [...doors, ...ROOM_IDS.map(way), ...ROOM_IDS.filter((id) => roomBehind(id)).map(inner), ...inside];
 })();
 
 /**

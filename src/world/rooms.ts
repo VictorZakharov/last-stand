@@ -18,7 +18,7 @@ import type { Keeper } from '../entities/models/keeper';
 import type { Player } from '../entities/player';
 import type { Scholar } from '../entities/models/scholar';
 import type { Rounds } from './scholarRounds';
-import { HOUSES, ROOM_IDS, type RoomId, type TrophyKind, type TrophyPlace } from '../data/houses';
+import { HOUSES, roomBehind, ROOM_IDS, type RoomId, type TrophyKind, type TrophyPlace } from '../data/houses';
 import type { Odo } from '../entities/models/merchant';
 import type { EnemyId } from '../data/enemies';
 import { ashlar, bannerCloth, boards, ctx2d, canvasOf, flagstone, grunge, pbrMaterialMaps, textureFromCanvas, wood } from '../core/textures';
@@ -389,7 +389,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
     .map((w) => ({ x: w.x, half: WINDOW.half, low: w.low, high: w.high }));
   const front = [-hx * 0.55, hx * 0.55].map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high }));
   const walls: { length: number; at: Vec3; turn: number; door: boolean; windows: Opening[]; outside: (e: Vec3) => boolean }[] = [
-    { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: false, windows: own('back'), outside: (e) => e.z < -hz - OUTSIDE },
+    { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: !!roomBehind(id), windows: own('back'), outside: (e) => e.z < -hz - OUTSIDE },
     { length: hx * 2, at: new Vec3(0, 0, hz), turn: Math.PI, door: true, windows: front, outside: (e) => e.z > hz + OUTSIDE },
     { length: hz * 2, at: new Vec3(-hx, 0, 0), turn: Math.PI / 2, door: false, windows: own('west'), outside: (e) => e.x < -hx - OUTSIDE },
     { length: hz * 2, at: new Vec3(hx, 0, 0), turn: -Math.PI / 2, door: false, windows: own('east'), outside: (e) => e.x > hx + OUTSIDE },
@@ -440,13 +440,21 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
     // the door in its frame, its reveal lined, shut (the night beyond: world/door.ts), and each window's casing, panes
     // and sill. (Its jambs stood half into the wall's thickness, their faces in one plane with the plaster's beside the
     // hole and under its head, which flickered against them seen from inside, from play)
-    if (w.door) {
-      door = buildDoor({ frame: M.timber, leaf: M.doorLeaf, iron: M.doorIron }, {
+    // (the front wall's door is the room's own, swung as he goes through; the back wall's into the room behind stands
+    // shut, a door of the same make, the dark of that room past it; each glows as he comes near, in the rooms' shared
+    // look, as one room shows at a time: world/doorGlow.ts)
+    const mats = { frame: M.timber, leaf: M.doorLeaf, iron: M.doorIron };
+    if (w.door && i > 0) {
+      door = buildDoor(mats, {
         wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: 1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
       }, 3 + ROOM_IDS.indexOf(id));
       side.add(door.group);
-      // (one room shows at a time, so its door glows in the rooms' shared look: world/doorGlow.ts)
       glowingDoor(`${id}Out`, M.doorLeaf, M.doorIron);
+    } else if (w.door) {
+      side.add(buildDoor(mats, {
+        wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: -1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
+      }, 7 + ROOM_IDS.indexOf(id)).group);
+      glowingDoor(`${roomBehind(id)}In`, M.doorLeaf, M.doorIron);
     }
     for (const { x, low, high: head } of w.windows) {
       box(side, WINDOW.half * 2, head - low, 0.03, x, low, -t / 2, M.glass, false).castShadow = false;

@@ -1,5 +1,7 @@
-// The house of records (its room built by world/houses/records.ts): its cottage, its room's size and what stands in it
-// to use. Read by data/houses.ts with every other house's file in this folder.
+// The house of records, the player's house (its room built by world/houses/records.ts): its cottage, its room's size
+// and what stands in it to use. His trophies, his records and the Chronicle are in this room; his living room, with his
+// curios, his stash and his loft, is behind it, through the door in its back wall (data/houses/home.ts). Named his on
+// its door. Read by data/houses.ts with every other house's file in this folder.
 import type { House } from '../houses';
 
 declare module '../houses' {
@@ -23,7 +25,7 @@ export const TROPHY_PLACES = {
 
 export const HOUSE: House = {
   // (the cottage nearest the notice board, beside the Thornwood's road: from play, its pick)
-  id: 'records', cottage: 0, name: 'House of Records', half: [4.6, 3.6], high: 3.3,
+  id: 'records', cottage: 0, name: 'Your House', roomName: 'Hall of Records', half: [4.6, 3.6], high: 3.3,
   // (what it keeps is kept: studded and locked)
   door: 'studded',
   objects: ([rx, rz]) => [

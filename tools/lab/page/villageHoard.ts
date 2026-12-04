@@ -1,14 +1,14 @@
 // `lab village`'s chest's hoard as full as the stash is (from play, "it should be filled proportionally to how full it
 // actually is, if 0, it should be literally empty"): the frame from over the open chest drawn with the hoard and
 // without at one moment, as the stash holds more. `canary` reads five items as the empty stash, which must be found.
+// The chest stands in the player's living room (data/houses/home.ts): read there, the room shown.
 import { LitMaterial, Mesh, Node, shapes, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { RUN } from '../../../src/data/balance';
 import { holdAdaptation } from '../../../src/core/renderer';
-import { groundHeight } from '../../../src/world/ground';
-import { CHEST, TERRACE } from '../../../src/data/village';
 import { villageObject } from '../../../src/game/village';
+import { goInto, goOut } from './decorStand';
 import type { Item } from '../../../src/types';
 import { drawFrame } from './light';
 import { changedShare } from './villageHallCull';
@@ -16,7 +16,7 @@ import type { LightsChecked } from './villageLights';
 
 /** the frames given for the lid to open and the hoard to settle */
 const SETTLE = 90;
-/** how high over the terrace the frame is drawn from (m), and how far before the chest */
+/** how high over the chest's foot the frame is drawn from (m), and how far before the chest */
 const OVER = 2;
 const BEFORE = 0.6;
 /** the stash's sizes read, the first of them empty */
@@ -30,13 +30,16 @@ function hoardDraws(lab: Lab, stand: readonly [number, number]): number {
   if (!pile) throw new Error('lab: village: no chest-hoard in the scene');
   const camera = G.camera;
   const kept = { at: camera.position.clone(), turn: camera.quaternion.clone() };
-  const off = Math.hypot(stand[0] - CHEST.x, stand[1] - CHEST.z);
+  // (the chest where the room has it: the hoard's place, its foot the room's floor)
+  const chest = pile.getWorldPosition(new Vec3());
+  const foot = G.player.pos.y;
+  const off = Math.hypot(stand[0] - chest.x, stand[1] - chest.z);
   camera.position.set(
-    CHEST.x + ((stand[0] - CHEST.x) / off) * BEFORE,
-    TERRACE.high + OVER,
-    CHEST.z + ((stand[1] - CHEST.z) / off) * BEFORE,
+    chest.x + ((stand[0] - chest.x) / off) * BEFORE,
+    foot + OVER,
+    chest.z + ((stand[1] - chest.z) / off) * BEFORE,
   );
-  camera.lookAt(CHEST.x, TERRACE.high + 0.4, CHEST.z);
+  camera.lookAt(chest.x, foot + 0.4, chest.z);
   camera.updateMatrixWorld();
   holdAdaptation(true);
   try {
@@ -72,11 +75,13 @@ function hoardVertices(): number {
 
 /** The hoard read with the stash at each size: nothing in an empty one, more as it fills. */
 export async function hoardShowsStash(lab: Lab, canary: boolean): Promise<LightsChecked> {
-  const stand = villageObject('chest')?.stand;
-  if (!stand) throw new Error('lab: village: no chest to stand by');
+  const chest = villageObject('chest');
+  const stand = chest?.stand;
+  if (!chest?.room || !stand) throw new Error('lab: village: no chest in a house to stand by');
+  await goInto(lab, chest.room);
   const stash = G.profile.stash;
   G.player.walkTo = null;
-  G.player.place(new Vec3(stand[0], groundHeight(stand[0], stand[1]), stand[1]), 0);
+  G.player.place(new Vec3(stand[0], G.player.pos.y, stand[1]), 0);
   const shares: number[] = [];
   const drawn: number[] = [];
   try {
@@ -90,6 +95,7 @@ export async function hoardShowsStash(lab: Lab, canary: boolean): Promise<Lights
   } finally {
     G.profile.stash = stash;
     await lab.step(SETTLE);
+    await goOut(lab);
   }
   const read = shares.map((share, i) => `${SIZES[i]}: ${(share * 100).toFixed(2)}%`).join(', ');
   const line = `the chest's hoard draws of the frame over it, by the stash's size: ${read}; `

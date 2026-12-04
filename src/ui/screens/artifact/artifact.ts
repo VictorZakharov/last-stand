@@ -21,7 +21,7 @@ export const artifactOpen = (): boolean => !(box()?.classList.contains('hidden')
 export function openArtifact(): void {
   const card = box();
   if (!card) return;
-  card.querySelector('.af-does')!.textContent = 'Kept on its cushion in the house of records, its blessing on every hero who lives here: +2% movement speed, forever.';
+  card.querySelector('.af-does')!.textContent = 'Kept on its cushion among the trophies in your house, its blessing on every hero who lives here: +2% movement speed, forever.';
   card.querySelector('.af-where')!.textContent = 'Not for wearing: it is set with the trophies, and works from there.';
   card.classList.remove('hidden');
   parchmentSounds.taken();

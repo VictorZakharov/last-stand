@@ -59,6 +59,7 @@ import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { standGhost, standGhostInSteps, updateGhost, ghostsWarmed, ghostBiome } from './game/ghost';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, seatEveryFolk, updateRooms, writeRecords } from './game/rooms';
+import { inOwnHouseRoom } from './game/home';
 import { initVillage, prepareLamps, updateVillage, closedFrom, inYard, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, holdUse, holdShare } from './game/village';
 import { seenShareAt } from './core/sight';
 import { initVillageMap, layOutMapAhead, setVillageMap, villageMapOpen, updateVillageMap } from './ui/villageMap';
@@ -1305,8 +1306,8 @@ function update(dt: number): void {
   updateVillageMap(dt);
   const villageOut = villageActive() && !panelsOpen() && !villageCardOf() && !G.arena.room;
   // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there; and in the
-  // player's house, where the stash's chest stands)
-  updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || G.arena.room === 'home'), !!panelsOpen(), panelsOpen() === 'chest');
+  // player's house, both its rooms: the stash's chest stands in the living room, through the records room)
+  updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || inOwnHouseRoom(G.arena.room)), !!panelsOpen(), panelsOpen() === 'chest');
   updateQuestTracker(villageOut);
   // (inside a house the minimap's column stands with its quest card alone: Hollis's hunt shows indoors too, #929)
   updateVillageMinimap(dt, villageOut, villageActive() && !panelsOpen() && !villageCardOf() && !!G.arena.room);

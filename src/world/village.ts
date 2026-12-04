@@ -2477,6 +2477,8 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
   const { w, d, eave, slate } = COTTAGE, { h, rise } = cottageHigh(c), loft = c.loft ?? 0;
+  // (a wing's face stands against the back of the house it's built onto: nothing in it would be seen)
+  const wing = c.wingOf !== undefined;
   // (the roof's slopes rise from their eaves, past the walls: where they cross the walls' faces, their slates' middle)
   const roofAtWall = rise * eave / (d / 2 + eave);
   block(g, w + 0.2, 0.5, d + 0.2, 0, 0, 0, M.ashlar);
@@ -2510,7 +2512,7 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
     }
     // (a small window over each of the face's and the back's below, at the loft's height, lit by night: with the gables'
     // alone, its face was a blank wall over its windows from the road)
-    for (const sz of [-1, 1]) {
+    for (const sz of wing ? [-1] : [-1, 1]) {
       for (const sx of [-1, 1]) {
         const wx = sx * (w / 2 - 1.2), face = sz * (d / 2 + 0.05), wy = floor + 0.3;
         solid(g, shapes.box(0.6, 0.5, 0.04), M.window).position.set(wx, wy + 0.25, face);
@@ -2522,10 +2524,10 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   }
   // the door and two windows on its face (+z, as it's turned), lit within by night: each its panes set in a timber
   // casing, a sill under it; a house walked into has a door of its own, its name over it
-  const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c));
+  const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && !HOUSES[id].within);
   if (house) houseDoor(g, M, house, d / 2);
-  else block(g, 1.0, 1.9, 0.08, 0, 0.5, d / 2 + 0.04, M.planks);
-  for (const sx of [-1, 1]) {
+  else if (!wing) block(g, 1.0, 1.9, 0.08, 0, 0.5, d / 2 + 0.04, M.planks);
+  for (const sx of wing ? [] : [-1, 1]) {
     const wx = sx * (w / 2 - 1.2), face = d / 2 + 0.05;
     // (its own uvs: the panes' picture once across its face)
     solid(g, shapes.box(0.8, 0.7, 0.04), M.window).position.set(wx, 1.7, face);

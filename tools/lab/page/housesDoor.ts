@@ -47,7 +47,9 @@ export async function holdThroughDoor(lab: Lab, o: VillageObject, moments: Pictu
   const said = labelSays(o);
   const share = holdShare();
   if (share < READ_AT * 0.8) problems.push(`${o.id}: E held ${READ_AT} of its time, the hold read ${share.toFixed(2)}`);
-  if (o.use === 'enter' && !said.says.includes(HOUSES[house].name)) {
+  // (a door between a house's rooms names the room it leads to)
+  const named = o.room ? HOUSES[house].roomName ?? HOUSES[house].name : HOUSES[house].name;
+  if (o.use === 'enter' && !said.says.includes(named)) {
     problems.push(`${o.id}'s prompt says "${said.says}", not its house's name`);
   }
   if (picture) moments.push(await lab.screen(picture, [`${o.id}: held ${share.toFixed(2)}`]));

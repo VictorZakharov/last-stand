@@ -20,6 +20,7 @@ import { bossComesIn } from './guide/foes';
 import { css } from './guide/parts';
 import { altCursorOn, pointOf } from './altCursor';
 import { hideTooltip, moveTooltip, showTooltipAt, type TooltipContent } from './tooltip';
+import { inOwnHouseRoom } from '../game/home';
 
 /** A trophy shown on its place: its boss, the trophy as built, and how often its boss fell. */
 export interface TrophyShown { boss: EnemyId; trophy: Node; slain: number }
@@ -94,7 +95,7 @@ function seen(o: Node): boolean {
 
 /** Whether the hero stands where things are pointed at: the house of records (its trophies) or his own house (its
  *  curios, world/homeDecor.ts). */
-const pointedRoom = (): boolean => G.arena?.room === 'records' || G.arena?.room === 'home';
+const pointedRoom = (): boolean => !!G.arena?.room && inOwnHouseRoom(G.arena.room);
 
 /** What's drawn under (`x`, `y`) on the page, a trophy of those shown or a curio on display, the nearer, within
  *  `REACH` of the camera; null for none. */
@@ -199,7 +200,7 @@ function bindTap(): void {
 /** The card's frame: the trophy under the mouse or the crosshair found, its card shown, followed or put away. */
 function frame(): void {
   if (!pointedRoom() || G.mode !== 'menu') {
-    said = `not in the house of records or his own (room ${G.arena?.room}, mode ${G.mode})`;
+    said = `not in his house (room ${G.arena?.room}, mode ${G.mode})`;
     if (showing) close();
     return;
   }

@@ -324,13 +324,20 @@ export async function tutorial(lab: Lab, options: TutorialOptions): Promise<Repo
     check(groundDrops().length === 0, `the item is still on the ground (under the click: ${name ? under(name) : 'nothing'})`);
   }
   if (await asked('stash')) {
-    // (the stash's chest stands in the player's house: its door first, as the step says, then the chest by its wall)
-    const door = villageObject('homeDoor');
-    if (!door) throw new Error('lab: tutorial: the village has no homeDoor');
+    // (the stash's chest stands in the player's living room: the house's door first, as the step says, then the door
+    // in the records room's back wall, then the chest under the loft)
+    const door = villageObject('recordsDoor');
+    if (!door) throw new Error('lab: tutorial: the village has no recordsDoor');
     await stand(door.stand);
     check(objectNear() === door, `at the house's door the object near is ${objectNear()?.id ?? 'none'}`);
+    enterRoom('records');
+    await lab.until(() => G.arena.room === 'records', STEP_FRAMES, 'the house never opened');
+    const inner = villageObject('homeIn');
+    if (!inner) throw new Error('lab: tutorial: the records room has no door into the living room');
+    await stand(inner.stand);
+    check(objectNear() === inner, `at the living room's door the object near is ${objectNear()?.id ?? 'none'}`);
     enterRoom('home');
-    await lab.until(() => G.arena.room === 'home', STEP_FRAMES, 'the house never opened');
+    await lab.until(() => G.arena.room === 'home', STEP_FRAMES, 'the living room never opened');
     await use('chest');
   }
   if (await asked('wear')) {

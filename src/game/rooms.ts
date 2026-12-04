@@ -116,13 +116,15 @@ export const everyFolkSeated = (): boolean => ROOM_IDS.every((id) => !G.arena.ro
 /** Put the hero inside house `id` immediately (`rooms` must already be warm). `slot`: party slot (0 for solo entry). */
 function goIntoRoom(id: RoomId, slot = 0): void {
   if (G.mode !== 'menu' || roomHere() === id) return;
+  // (come from the room behind it, through the door in its back wall: in by that door)
+  const from = roomHere();
   leaveTheVillageBehind();
   G.arena.showRoom(id);
   showFoes(false);
   if (id === 'records') writeRecords();
   if (id === 'home') writeHome();
   holdZoom(ROOM_ZOOM);
-  const at = insideOf(id);
+  const at = insideOf(id, from);
   if (slot > 0) {
     const [ox, oz] = JOIN_SPOTS[(slot - 1) % JOIN_SPOTS.length];
     const pos = { x: at.x + ox, z: at.z + oz };
@@ -131,7 +133,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
     at.z = pos.z;
   }
   placeHero(at);
-  doorPuff(0, HOUSES[id].half[1] - 0.4);
+  doorPuff(0, Math.sign(at.z) * (HOUSES[id].half[1] - 0.4));
   told(id);
 }
 
