@@ -63,9 +63,14 @@ very tall, its edge guarded but the drop plain).
   like crumpled paper", 80 to 180 faces each): one of five kinds (`KINDS`: boulder, slab, wedge, block, river stone,
   each its own proportions and squareness, a superellipsoid), cut flat by a few fracture planes, grooved along tilted
   strata, displaced by noise at three scales (lumps, chips, grain), its base flattened and sunk 14% of its height,
-  divided by its size (`rowsFor`: 80 to 1280 faces) and its normals creased past 35° (`creased`, off the index:
-  smooth everywhere they read as soap, flat as paper), coloured in its vertices (blotches, specks, seams, streaks,
-  moss, a dark foot, `dust` on what faces up). The island's, the rim's (they were 78 meshes of their own in the
+  divided by its size (`rowsFor`: 80 to 980 faces, a row off the large ones in round 7) and its normals creased
+  past 35° (`creased`, off the index: smooth everywhere they read as soap, flat as paper), coloured in its vertices
+  (blotches, specks, seams, streaks, moss, a dark foot, `dust` on what faces up). The island's spires
+  (`rockSpire`, round 7) are built the same way, drawn up to a point and fluted: round 5's (`spire` in cavern.ts,
+  a coarse sphere drawn up, flat in the loose grey) read as black pyramids among the new rock. The rim (round 7, "few
+  stones at the rim"): its lip's stones 0.3 to 0.75 m, and 18 blocks broken off the edge (`RIM_STONES`, a stream of
+  their own) lying on it, each kept off as an obstacle, with a piece or two by it; the pieces under 0.45 m and the
+  pebbles cast no shadow (`chips`). The island's, the rim's (they were 78 meshes of their own in the
   loose grey) and 14 round the altar merge into one mesh, the tunnel's rockfall into another, in `M.stones`.
   `weatheredBoulder`'s size is a piece's reach from its middle, as the chamber's always were.
 - `flags.ts`: the island's floor, broken flagstones on a jittered grid (Voronoi slabs, dark gaps, some gone, cracked
@@ -96,17 +101,27 @@ very tall, its edge guarded but the drop plain).
   out of the merged cliffs; the way is now 1 where its length is 0, and `lab trials` fails any point past 120 m.
 - **The walls cut as the eye looks** (round 5, k5: they vanished when he looked away): a slice is cut by its own
   span of angles and the eye's nearest rock, never by the camera's facing; `lab trials` reads it from 192 eyes.
-- **The towers** (`tower` in `cavern.ts`; round 6: "invisible in every picture"): 18 sides, a row every 1.2 m, chipped and
-  grained at two scales over their flutes (`TOWER_DETAIL`), their faces toward the island painted paler as if the
-  stone's spill lit them (`litFromIsland`), in the rock's material cloned with a faint cold glow (no light of the pool
-  reaches the far walls: painted alone they stayed black), and crystal clusters grown out of their faces toward the
-  island (`towerCrystals`, a stream of their own). They read from the island's edge (`trials-towers`).
+- **The towers** (`tower` in `cavern.ts`; rounds 6 and 7: "invisible in every picture", "too dim"): 16 sides, a
+  row every 1.5 m, chipped and grained at two scales over their flutes (`TOWER_DETAIL`). Each bunch stands `off`
+  (3 m) and up to 5 more in from the wall's nearest face between the water and the towers' tops (`wallNearest`):
+  placed by the wall's face at the water alone, the strata overhanging above swallowed each tower but a pale sliver
+  (round 7, found with the towers drawn red and unlit). Their faces toward the island are painted paler, as if the
+  stone's spill lit them, with a cold rim where they turn away (`litFromIsland`), and their material is the rock's
+  cloned with a faint glow (`glow`, a hint: at round 6's strength it drowned their paint and they read as flat pale
+  sheets once clear of the wall). Crystal clusters grow out of their faces toward the island (`towerCrystals`, a
+  stream of their own). No light reaches them (the pool is spent): they read under the cavern's ambient by their paint
+  alone. `trials-towers` pictures two bunches from back on the island, up 10 m (from 2 m past the rim the nearest
+  filled the frame like the wall).
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
   the tunnel's bend lantern (orange, 14 strong over 9 m). The far lamps are emissive alone.
 - **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 54 draws,
-  353k triangles; over his shoulder at the rim 67 draws, 486k triangles (round 6's rock: the stones' mesh, every
-  boulder, the rim's stones and the rockfall with the tunnel's steps, 115k of it; the towers 38k; round 5: 54 and
-  231k, 67 and 364k; round 4: 77 and 195k, 63 and 312k; round 3: 77 and 124k, 59 and 244k; round
-  2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines
-  made). Frames on this PC are capped by its display (16.4 ms); phones not measured.
+  324k triangles; over his shoulder at the rim 69 draws, 458k triangles (round 7: a row off the large pieces,
+  `rowsFor`, the rockfall's buried pieces two rows coarser, the tunnel's stone casting no shadow, the rim's chips and
+  pebbles receiving alone: the stones' mesh 101k where round 6's was 115k, the shadow casters 53k where they were 122k;
+  round 6: 54 and 353k, 67 and 486k; round 5: 54 and 231k, 67 and 364k; round 4: 77 and 195k, 63 and 312k; round 3:
+  77 and 124k, 59 and 244k; round 2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines made).
+  **On the phone** (`lab trialscost --device phone`, the best quarter of 48 frames, the engine's GPU clock): rounds 5,
+  6 and 7 all read 9 to 11 ms a frame at both stands (round 5 10.4 and 9.2, round 6 10.4 and 9.7, round 7 10.4 to
+  10.9 and 9.6 to 10.0), the same tree moving 0.5 ms from run to run: drawn at the phone's load (its screen at six
+  times the pixels) the frame is filled pixels, not triangles, and the chamber is well inside the phone's frame.
