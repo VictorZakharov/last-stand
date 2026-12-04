@@ -314,12 +314,14 @@ function rockfall(rng: () => number): Geometry {
     const up = rng() ** 0.8, y = floor - 0.15 + (heapTop - floor) * up;
     const size = (JAM.low - (JAM.low - JAM.high) * up) * (0.55 + rng() * 0.8);
     const x = face + JAM.toe * (1 - up) ** 1.5 - rng() * 0.7, kind = angular[Math.floor(rng() * angular.length)];
-    add(kind, size, x, y, z, 2.2, 0.35, size > 0.6 ? 5 : 3);
+    // (round 7: those set back into the heap show a face or two, so a row coarser; its front's large ones as before)
+    const deep = x < face - 0.35;
+    add(kind, size, x, y, z, 2.2, 0.35, size > 0.6 && !deep ? 4 : deep ? 2 : 3);
   }
   // (a few great slabs come down across the heap, leaning on it from the walls, a corner stuck out over the floor)
   for (let k = 0; k < JAM.slabs; k++) {
     const side = k % 2 ? 1 : -1, z = WEST_Z + side * (0.4 + rng() * 0.7), y = floor + 0.2 + rng() * 0.9;
-    const g = rockPiece(seed++, 1 + rng() * 0.5, rng() * TAU, 'slab', 0.3, 5);
+    const g = rockPiece(seed++, 1 + rng() * 0.5, rng() * TAU, 'slab', 0.3, 4);
     g.rotateX(side * (0.35 + rng() * 0.4)).rotateZ((rng() - 0.5) * 0.9).translate(face - 0.1 - rng() * 0.3, y, z);
     parts.push(g);
   }
@@ -330,13 +332,13 @@ function rockfall(rng: () => number): Geometry {
     const high = k >= 5, x = high ? CRACK_TO + 0.7 + rng() * 0.8 : CRACK_FROM - 0.2 - rng() * 1.2, half = crackHalf(x);
     const y = high ? floor + 4.2 + rng() * 1.6 : floor + 1 + rng() * 1.2;
     const size = Math.min(high ? 0.9 : 1.3, half * 2 * (1 + rng() * 0.3) + 0.1);
-    add(rng() < 0.6 ? 'slab' : 'wedge', size, x, y, WEST_Z + (rng() - 0.5) * half, 1.4, 0.2, 3);
+    add(rng() < 0.6 ? 'slab' : 'wedge', size, x, y, WEST_Z + (rng() - 0.5) * half, 1.4, 0.2, 2);
   }
   // (scree spilled forward onto the floor, thinning away from the face, angular)
   for (let k = 0; k < 46; k++) {
     const out = rng() ** 1.6 * 1.9, x = face + 0.35 + out, z = WEST_Z + (rng() - 0.5) * 2 * (ARCH.half - 0.25 - out * 0.25);
     const size = (0.07 + rng() ** 2 * 0.36) * (1 - out * 0.3);
-    add(angular[Math.floor(rng() * angular.length)], size, x, floorAt(x, z), z, 0.6, 0.55);
+    add(angular[Math.floor(rng() * angular.length)], size, x, floorAt(x, z), z, 0.6, 0.55, size > 0.25 ? 2 : 1);
   }
   // (gravel, fine, further out)
   for (let k = 0; k < 90; k++) {
@@ -346,7 +348,7 @@ function rockfall(rng: () => number): Geometry {
   // (a bank of dust and grit at the face's foot, filling the gaps under the blocks)
   for (let k = 0; k < 5; k++) {
     const z = WEST_Z + (k / 4 - 0.5) * 2 * (ARCH.half - 0.5), x = face + 0.35 + rng() * 0.3;
-    const bank = rockPiece(seed++, 0.9 + rng() * 0.5, rng() * TAU, 'river', 1, 3);
+    const bank = rockPiece(seed++, 0.9 + rng() * 0.5, rng() * TAU, 'river', 1, 2);
     bank.scale(1, 0.22, 1).translate(x, floorAt(x, z) - 0.02, z);
     parts.push(bank);
   }
@@ -392,11 +394,13 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   floor.name = 'tunnel floor';
   group.add(floor);
   const stairs = new Mesh(steps(rng), M.stone);
-  stairs.receiveShadow = stairs.castShadow = true;
+  // (the tunnel's stone casts no shadow: the two lights that cast, the shaft's and the stone's, never reach into it,
+  // and cast, its steps and rockfall were half of the chamber's shadow casters' triangles, round 7)
+  stairs.receiveShadow = true;
   stairs.name = 'tunnel steps';
   group.add(stairs);
   const fallen = new Mesh(rockfall(rng), M.stone);
-  fallen.castShadow = fallen.receiveShadow = true;
+  fallen.receiveShadow = true;
   fallen.name = 'rockfall';
   group.add(fallen);
   // (a sliver of daylight high up the crack, past the fallen rock: the way he came, out of reach)

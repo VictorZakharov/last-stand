@@ -22,11 +22,11 @@ import { staticShadow, type BiomeLook, type Updater } from '../props';
 import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
 import { keepApart, mergeRoom, type Room } from '../rooms';
-import { buildCavern, spire } from '../trials/cavern';
+import { buildCavern } from '../trials/cavern';
 import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from '../trials/crystals';
 import { bracket, lantern } from '../trials/lantern';
 import { buildTunnel } from '../trials/tunnel';
-import { anyTurn, boulderSize, weatheredBoulder } from '../trials/boulders';
+import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
 import { frontOf, guardReach, islandReach, keptClear, ROOF, tunnelWalk } from '../trials/shape';
@@ -49,6 +49,8 @@ const LOOK: BiomeLook = {
 const CEILING_EYE = ROOF - 8;
 /** the floor's relief: the tunnel's stairs and the floor past them, on a grid of `RELIEF.cell` m out to `RELIEF.half` */
 const RELIEF = { half: 26, cell: 0.2 };
+/** the stones along the rim: the least reach and how much more (m), and how many blocks lie back from it */
+const RIM_STONES = { least: 0.3, more: 0.45, blocks: 18 };
 
 /** The relief of the tunnel's floor, its stairs and the landing over them, as a body walks it (`tunnelWalk`). */
 function tunnelRelief(): Relief {
@@ -65,7 +67,7 @@ export function build(group: Node): Room {
     // (its colour its vertices': the strata, the recesses, the cliffs going dark; the rock's relief its own)
     rock: new LitMaterial({ ...pbrMaterialMaps(rock(17), 0.35, 1.5), map: null, roughnessMap: null, vertexColors: true, roughness: 0.92 }),
     flags: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.5, 1.2), map: null, vertexColors: true, roughness: 0.88 }),
-    // (what stands loose of it, the spires and the fallen rock: the rock's grain in its cold grey)
+    // (what stands loose of it, the Waking Stone's own: the rock's grain in its cold grey)
     loose: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.7, 1.6), color: 0x5e6874, roughness: 0.92 }),
     // (the fallen boulders and the tunnel's steps and rockfall: the granite's grain, their colour their vertices')
     stones: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.8, 1.5), map: null, vertexColors: true, roughness: 0.9 }),
@@ -82,13 +84,33 @@ export function build(group: Node): Room {
   group.add(flags);
   // --- low broken stones along the rim, gaps between them, the drop beyond plain through them (merged with the
   // fallen rock below, in its detail: Kenneth's round 6, "too low poly, everywhere") ---
-  const fallen: ReturnType<typeof weatheredBoulder>[] = [];
+  // (the small pieces in a mesh of their own that casts no shadow: under a knee's height their shadows go unseen,
+  // and cast, every chip was drawn again in each casting light's map, round 7)
+  const fallen: ReturnType<typeof weatheredBoulder>[] = [], chips: ReturnType<typeof weatheredBoulder>[] = [];
   for (let k = 0; k < 120; k++) {
     const a = (k / 120) * TAU + (rng() - 0.5) * 0.03;
     if (frontOf(a) > 0.3 || rng() < 0.35) continue;
-    const r = islandReach(a) - 0.4 - rng() * 0.2, size = 0.2 + rng() * 0.3;
+    // (round 7, "few stones at the rim": half again as large, from a shin's height to a knee's)
+    const r = islandReach(a) - 0.4 - rng() * 0.2, size = RIM_STONES.least + rng() * RIM_STONES.more;
     const turn = rng() * TAU;
-    fallen.push(weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.3 ? 4 : 3).translate(Math.sin(a) * r, 0, Math.cos(a) * r));
+    const lip = weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.5 ? 4 : 3);
+    (size > 0.45 ? fallen : chips).push(lip.translate(Math.sin(a) * r, 0, Math.cos(a) * r));
+  }
+  // (and blocks broken off the edge lying on it, a waist high, each with a piece or two by it: the rim read as a
+  // lip of pebbles; out on the edge past the guard, so he still comes up to it between them; a stream of their own,
+  // so nothing placed after them moves, and each kept off)
+  const rimRng = mulberry(5507);
+  for (let k = 0; k < RIM_STONES.blocks; k++) {
+    const a = (k / RIM_STONES.blocks) * TAU + (rimRng() - 0.5) * 0.35, size = 0.45 + rimRng() * 0.35;
+    const r = islandReach(a) - size * 0.8 - rimRng() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (frontOf(a) > 0.3 || keptClear(x, z, size + 0.6)) continue;
+    fallen.push(weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z));
+    obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
+    for (let n = 1 + Math.floor(rimRng() * 2); n > 0; n--) {
+      const b = a + (rimRng() - 0.5) * 0.12, rr = r + (rimRng() - 0.3) * size * 1.6, bit = 0.12 + rimRng() * 0.2;
+      chips.push(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 2)
+        .translate(Math.sin(b) * rr, 0, Math.cos(b) * rr));
+    }
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in ---
   for (let k = 0; k < 40; k++) {
@@ -96,11 +118,8 @@ export function build(group: Node): Room {
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
     if (rng() < 0.45) {
       const high = 1 + rng() * rng() * 4, thick = 0.3 + high * 0.12;
-      const mite = new Mesh(spire(700 + k, thick, high), M.loose);
-      mite.position.set(x, -0.05, z);
-      mite.rotation.y = rng() * TAU;
-      mite.castShadow = mite.receiveShadow = true;
-      group.add(mite);
+      // (in the fallen rock's detail and merged with it: round 6's were black pyramids, round 5's spires)
+      fallen.push(rockSpire(700 + k, thick, high).rotateY(rng() * TAU).translate(x, -0.05, z));
       obstacles.push({ x, z, r: thick + 0.15, h: high });
     } else {
       const size = boulderSize(rng, 0.3, 1.5);
@@ -109,7 +128,7 @@ export function build(group: Node): Room {
       // (smaller pieces broken off it, lying by it)
       for (let n = Math.floor(rng() * 3); n > 0; n--) {
         const a2 = rng() * TAU, d = size * (1.2 + rng() * 0.6), bit = 0.1 + rng() * size * 0.3;
-        fallen.push(weatheredBoulder(560 + k * 3 + n, bit, anyTurn(rng), k + n).translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
+        chips.push(weatheredBoulder(560 + k * 3 + n, bit, anyTurn(rng), k + n).translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
       }
     }
   }
@@ -122,6 +141,10 @@ export function build(group: Node): Room {
     fallen.push(weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z));
     if (size > 0.35) obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
   }
+  const pebbles = new Mesh(mergeGeometries(chips), M.stones);
+  pebbles.receiveShadow = true;
+  pebbles.name = 'chips of rock';
+  group.add(pebbles);
   const boulders = new Mesh(mergeGeometries(fallen), M.stones);
   boulders.castShadow = boulders.receiveShadow = true;
   boulders.name = 'boulders';
