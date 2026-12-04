@@ -16,7 +16,7 @@ import { nearGlow } from '../../core/materials';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo, type Updater } from '../props';
 import { keepApart } from '../rooms';
-import { ROOF } from './shape';
+import { OPENING, ROOF } from './shape';
 
 /** the pedestal's height (m) and how far round it is */
 export const PEDESTAL = { high: 0.95, round: 1.75 };
@@ -80,7 +80,7 @@ function shaftGeometry(): Geometry {
     const a = (k / 4) * Math.PI, s = Math.sin(a), c = Math.cos(a), base = pos.length / 3;
     for (const [side, up] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
       const half = up ? SHAFT.top : SHAFT.foot;
-      pos.push(c * side * half, up * ROOF, -s * side * half);
+      pos.push(c * side * half, up * (ROOF + OPENING.rise), -s * side * half);
       uv.push((side + 1) / 2, up);
     }
     index.push(base, base + 1, base + 2, base, base + 2, base + 3);
