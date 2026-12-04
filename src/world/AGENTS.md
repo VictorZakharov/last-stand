@@ -58,6 +58,17 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `collision.ts`: a rooted foe stands as a guard that stands does (`stands`): the others are pushed off it and the hero slides round it, as round the dummy. Pushed as any foe, a rooted husk in a pack was moved 10 to 18 cm by those closing round it (`lab snarebloom`, 0 cm now).
 - `culls.ts`: every cull or merge of what's drawn that can be held off live registers its hold there (`registerCull`: what doorways hide, the grass behind walls, the hall's heroes as one), and `lab village --only sweepWithinBudgets` holds the frame with them all to the frame with none from every stand of its sweep (`docs/agents/village.md`). A new one registers too, or nothing checks that it hides only what isn't seen.
 - `curiosLectern.ts`, `decor/`, `decorKit.ts`, `decorPieces.ts`, `homeDecor.ts`, `homeDesk.ts`, `homeFurniture.ts`, `registerSketches.ts`, `shopDecor.ts`: Odo's curios, the pieces' models, their rooms and the register's sketches: read [`docs/agents/curios.md`](../../docs/agents/curios.md) before changing any of them.
+- `cutGems.ts`: a gem is cut as a stone (from Victor's review of #1114: "Gems look like candy"; Odo's bowl, his display
+  table's tray, rings and amulet): a brilliant, an oval, an emerald's step cut or a cabochon, each facet its own flat
+  face shaded apart in its vertices' colour (the table light, the crown's facets by it bright, those by the girdle
+  and the girdle dark, the pavilion's dark with a glint now and then), a brilliant's table showing its pavilion's
+  arrows through it (a dark wedge to each corner: each fan triangle dark in turn read as a pinwheel). The shop is lit
+  by candles, so a stone glows a little of its own, each facet its own share: the engine's glow is the material's
+  colour times its glow map, never its vertices', so a facet's uv picks a step of a 16 by 1 grey ramp
+  (`emissiveMap`, shared). Glowing even over the stone, as the lathed ones did at 0.28, is what read as sweets. One
+  material a tint (`GemMaterials`), 80 to 96 triangles a stone where a lathe's was 64. A stone in the bowl sits on
+  the bowl's inside or the counter's top, whichever is higher: the bowl's sphere is sunk into the counter, and seated
+  on the sphere alone the stones lay inside the counter and read 0 px. `lab odogems` reads each.
 - `destructible.ts`: `TRAMPLES_FROM` is 0.7 m of body (the Brute 0.8, the Barkhide Hulk 0.75, the bosses), read against the radii as their silhouettes have them since the foes' rooms were matched to their bodies (it was 0.9 against the Brute's and the Hulk's 1.0).
 - `destructible.ts`: the yard's fence holds wear (#1193): in the lobby's village no prop past its fade band wears down from a lobby cast (`hurtPropsNear` gated by `game/yardBounds.ts`).
 - `door.ts`, `doorFaces.ts`, `doorGlow.ts`, `doorIron.ts`, `doorKit.ts`, `doorLook.ts`: the houses' doors, both faces, each house's style, their own look and their glow near the hero: read [`docs/agents/doors.md`](../../docs/agents/doors.md) before changing a door (what shone through or off it, what each part costs, `lab doors`).

@@ -24,7 +24,12 @@ It reads the bowl:
   fingers hide most of it);
 - after he has put it down.
 
-Each moment is pictured from both eyes. `--canary` disposes the bowl's purple gem's geometry once his picture is made,
+Each moment is pictured from both eyes, and the bowl close up at the screen's own pixels (on the sheet a stone is a
+few pixels). The bowl holds seven cut stones (`world/cutGems.ts`, from Victor's review of #1114: "Gems look like
+candy"): a stone's hue is read off its material's glow, white under a saturation of 0.25, and two of one colour are
+named apart ("blue 2"). Odo's picture is pictured as his card shows it, and the bowl from the game's own views stood
+at the counter beside it (pressing V, as the player does: `setView` alone was back to the room's camera the next
+frame): over the shoulder the counter's lip hides the bowl, through the eyes it shows, small. `--canary` disposes the bowl's purple gem's geometry once his picture is made,
 as the picture did on main, which the reads after must catch (0 px). Against main (`--ab=upstream/main`) the purple
 gem reads 0 px once the picture is made and while he holds his gem.
 

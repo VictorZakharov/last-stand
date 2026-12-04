@@ -10,11 +10,12 @@ import { G } from '../../../src/state';
 import { outsideOf } from '../../../src/data/houses';
 import { enterRoom } from '../../../src/game/rooms';
 import { groundHeight } from '../../../src/world/ground';
-import { faceCamera, holdAdaptation, setView, setZoom } from '../../../src/core/renderer';
+import { CAMERA } from '../../../src/data/balance';
+import { faceCamera, holdAdaptation, lookBy, setView, setZoom, viewMode, type ViewMode } from '../../../src/core/renderer';
 import type { Odo } from '../../../src/entities/models/merchant';
 import { drawFrame, type Canvas } from './light';
 import { drawnWhole } from './gpuTurns';
-import { canvasOf, readOpaque } from './pixels';
+import { canvasOf, readOpaque, type Area } from './pixels';
 import { toVillage } from './village';
 import { forgetPortrait, hurryPortrait, portrait, stepPortraits } from '../../../src/ui/guide/portraits';
 
@@ -60,8 +61,20 @@ const EYES: Eye[] = [
   { name: 'walking up', from: new Vec3(0.35, 0.75, 1), distance: 1.9, fov: 50 },
   { name: 'close up', from: new Vec3(0.2, 1.4, 1), distance: 0.55, fov: 45 },
 ];
-/** a gem's colour told by its hue: the bowl's four are purple, blue, green and yellow */
-const COLOURS: [string, number][] = [['purple', 270], ['blue', 210], ['green', 130], ['yellow', 52]];
+/** a gem's colour told by its glow's hue (its own colour is its facets'), and a stone of little colour white */
+const COLOURS: [string, number][] = [['purple', 270], ['blue', 220], ['green', 140], ['yellow', 40], ['red', 350]];
+const WHITE_UNDER = 0.25;
+/** how many stones the bowl holds (world/houses/merchant.ts `BOWL`) */
+const BOWL_STONES = 7;
+/** where the hero stands for the game's own views of the bowl: at the counter's front by it (the shop's frame: from the
+ *  bowl across, from the counter's front out), and how far down he looks through the eyes (rad) */
+const AT_COUNTER = { dx: -0.9, dz: 0.3, down: 0.7 };
+/** the presses of V at most to come round to a view (three views) */
+const VIEW_PRESSES = 3;
+/** the box round the bowl pictured close up (css px) */
+const BOWL_CROP = { width: 420, height: 280 };
+/** the frames the game's camera is given to come to a view */
+const VIEW_FRAMES = 90;
 
 /** What hiding one gem changed in the frame. */
 interface GemRead {
@@ -85,7 +98,16 @@ export function bowlGems(odo: Odo): Mesh[] {
     if (!mesh.isMesh || !isGemMaterial(mesh) || heldBy(mesh, odo)) return;
     if (mesh.getWorldPosition(new Vec3()).distanceTo(bowl) < reach) gems.push(mesh);
   });
-  return gems.sort((a, b) => hueOf(a) - hueOf(b));
+  gems.sort((a, b) => hueOf(a) - hueOf(b));
+  // (named by colour, a second of a colour by its number)
+  const seen = new Map<string, number>();
+  for (const gem of gems) {
+    const colour = colourOf(gem);
+    const count = (seen.get(colour) ?? 0) + 1;
+    seen.set(colour, count);
+    gem.userData.labName = count === 1 ? colour : `${colour} ${count}`;
+  }
+  return gems;
 }
 
 /** Whether `mesh` is Odo's own, on his body or in his hand. */
@@ -111,17 +133,29 @@ function isGemMaterial(mesh: Mesh): boolean {
   return material.emissive.r + material.emissive.g + material.emissive.b > 0.01;
 }
 
-/** The hue of `mesh`'s colour (degrees). */
-function hueOf(mesh: Mesh): number {
-  const colour = (mesh.material as unknown as { color: { getHSL: (to: { h: number }) => { h: number } } }).color;
-  return colour.getHSL({ h: 0 }).h * 360;
+/** `mesh`'s stone's colour as its glow has it (its material's emissive: the facets' colour is the vertices'). */
+function glowOf(mesh: Mesh): { h: number; s: number } {
+  const glow = (mesh.material as unknown as { emissive: { getHSL: (to: { h: number; s: number; l: number }) =>
+    { h: number; s: number } } }).emissive;
+  return glow.getHSL({ h: 0, s: 0, l: 0 });
 }
 
-/** `mesh`'s colour by name. */
-function colourName(mesh: Mesh): string {
+/** The hue of `mesh`'s stone (degrees). */
+function hueOf(mesh: Mesh): number {
+  return glowOf(mesh).h * 360;
+}
+
+/** `mesh`'s stone's colour by name. */
+function colourOf(mesh: Mesh): string {
+  if (glowOf(mesh).s < WHITE_UNDER) return 'white';
   const hue = hueOf(mesh);
-  const nearest = COLOURS.reduce((best, one) => (Math.abs(one[1] - hue) < Math.abs(best[1] - hue) ? one : best));
-  return nearest[0];
+  const off = (one: [string, number]): number => Math.min(Math.abs(one[1] - hue), 360 - Math.abs(one[1] - hue));
+  return COLOURS.reduce((best, one) => (off(one) < off(best) ? one : best))[0];
+}
+
+/** `mesh`'s name in the lines: its colour, and its number where the bowl has two of it. */
+function colourName(mesh: Mesh): string {
+  return (mesh.userData.labName as string | undefined) ?? colourOf(mesh);
 }
 
 /** Where `mesh`'s sphere is on the game camera's screen, `width` by `height` px: its middle (from the bottom left)
@@ -248,13 +282,13 @@ function aimAt(odo: Odo, at: Vec3, eye: Eye): () => void {
 
 /** Each of `gems` read from each eye as the frame is drawn now, and judged: a line each, problems for those off. */
 async function readGems(lab: Lab, odo: Odo, gems: Mesh[], when: string, lines: string[], problems: string[],
-  least = LEAST_OF_DISC,
+  least = LEAST_OF_DISC, eyes = EYES,
 ): Promise<void> {
   const shop = odo.root.parent!;
   const at = shop.localToWorld(odo.life.shop.bowl.at.clone());
   holdAdaptation(true);
   try {
-    for (const eye of EYES) {
+    for (const eye of eyes) {
       const undo = aimAt(odo, at, eye);
       try {
         const whole = await steadyFrame(lab);
@@ -319,6 +353,11 @@ async function pictureBowl(lab: Lab, odo: Odo, label: string, notes: string[]): 
         await frameNow(lab);
         const shown = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
         tiles.push({ view: eye.name, png: shown.toDataURL('image/png'), width: shown.width, height: shown.height });
+        // (and close up, the bowl alone at the screen's own pixels: on the sheet a stone is a few pixels)
+        if (eye === EYES[EYES.length - 1]) {
+          const bowl = canvasOf(readOpaque(aroundOnScreen(middleOf(bowlGems(odo)), BOWL_CROP)));
+          tiles.push({ view: 'the bowl', png: bowl.toDataURL('image/png'), width: bowl.width, height: bowl.height });
+        }
       } finally {
         undo();
       }
@@ -327,6 +366,88 @@ async function pictureBowl(lab: Lab, odo: Odo, label: string, notes: string[]): 
     holdAdaptation(false);
   }
   return { label, tiles, notes };
+}
+
+/** The middle of `meshes` in the world. */
+function middleOf(meshes: Mesh[]): Vec3 {
+  const sum = new Vec3();
+  for (const mesh of meshes) sum.add(mesh.getWorldPosition(new Vec3()));
+  return sum.multiplyScalar(1 / Math.max(1, meshes.length));
+}
+
+/** A box of the screen (css px) `size` across round where `at` (the world) is on it, kept within the screen. */
+function aroundOnScreen(at: Vec3, size: { width: number; height: number }): Area {
+  const ndc = at.clone().project(G.camera);
+  const x = ((ndc.x + 1) / 2) * innerWidth;
+  const y = ((1 - ndc.y) / 2) * innerHeight;
+  const left = Math.round(Math.min(Math.max(x - size.width / 2, 0), innerWidth - size.width));
+  const top = Math.round(Math.min(Math.max(y - size.height / 2, 0), innerHeight - size.height));
+  return { left, top, width: size.width, height: size.height };
+}
+
+/** The bowl where the frame just drawn shows it, at the screen's own pixels. */
+function bowlAsShown(odo: Odo, view: string): Pictured['tiles'][number] {
+  const bowl = canvasOf(readOpaque(aroundOnScreen(middleOf(bowlGems(odo)), BOWL_CROP)));
+  return { view, png: bowl.toDataURL('image/png'), width: bowl.width, height: bowl.height };
+}
+
+/** The frame as the game's own camera draws it now, as a picture of `view`. */
+async function shownNow(lab: Lab, view: string): Promise<Pictured['tiles'][number]> {
+  await frameNow(lab);
+  const shown = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
+  return { view, png: shown.toDataURL('image/png'), width: shown.width, height: shown.height };
+}
+
+/** The game's view made `view` as the player makes it, pressing V (the game sets its camera's view from its own every
+ *  frame: `setView` alone was back to the room's camera by the next, and both views pictured the same). */
+async function pressViewTo(lab: Lab, view: ViewMode): Promise<void> {
+  for (let press = 0; press < VIEW_PRESSES && viewMode() !== view; press++) {
+    await lab.step(1, () => ({ keys: ['v'] }));
+    await lab.step(2);
+  }
+  if (viewMode() !== view) throw new Error(`odoGems: the view is ${viewMode()}, not ${view}`);
+}
+
+/** The bowl as the player sees it from the game's own views at the counter: over the shoulder and through the eyes,
+ *  looking down at it. */
+async function pictureFromViews(lab: Lab, odo: Odo, label: string): Promise<Pictured> {
+  const shop = odo.root.parent!;
+  const bowl = odo.life.shop.bowl.at;
+  shop.updateMatrixWorld(true);
+  const front = odo.life.shop.counter.front;
+  const at = shop.localToWorld(new Vec3(bowl.x + AT_COUNTER.dx, 0, front.z + AT_COUNTER.dz));
+  // (square on to the counter, the bowl beside him: facing it, his back hid it over the shoulder)
+  const ahead = shop.localToWorld(new Vec3(bowl.x + AT_COUNTER.dx, 0, bowl.z));
+  const facing = Math.atan2(ahead.x - at.x, ahead.z - at.z);
+  G.player.walkTo = null;
+  G.player.place(new Vec3(at.x, groundHeight(at.x, at.z), at.z), facing);
+  const tiles: Pictured['tiles'] = [];
+  holdAdaptation(true);
+  try {
+    await pressViewTo(lab, 'third');
+    faceCamera(facing);
+    await lab.step(VIEW_FRAMES);
+    tiles.push(await shownNow(lab, 'over the shoulder'));
+    tiles.push(bowlAsShown(odo, 'the bowl over the shoulder'));
+    await pressViewTo(lab, 'first');
+    faceCamera(facing);
+    lookBy(0, AT_COUNTER.down / CAMERA.lookSpeed);
+    await lab.step(VIEW_FRAMES);
+    tiles.push(await shownNow(lab, 'through the eyes'));
+    tiles.push(bowlAsShown(odo, 'the bowl through the eyes'));
+  } finally {
+    holdAdaptation(false);
+    await pressViewTo(lab, 'top');
+  }
+  return { label, tiles, notes: ['the bowl from the game\'s own views, stood at the counter'] };
+}
+
+/** His trade's picture as the guide's card shows it. */
+async function pictureOfOdo(): Promise<Pictured | null> {
+  const made = await portrait('odo');
+  if (!made) return null;
+  const tile = { view: 'his picture', png: made.toDataURL('image/png'), width: made.width, height: made.height };
+  return { label: 'odo-portrait', tiles: [tile], notes: ["Odo's picture on his trade's card"] };
 }
 
 /** Odo's picture made as his trade's card asks for it (`ui/guide/folkPortraits.ts`: his model built on his shop's
@@ -380,13 +501,16 @@ export async function odoGems(lab: Lab, options: OdoGemsOptions): Promise<Report
   await walkUp(lab, odo);
   const gems = bowlGems(odo);
   lines.push(`the bowl's gems: ${gems.map(colourName).join(', ') || 'none'}`);
-  if (gems.length !== COLOURS.length) problems.push(`the bowl holds ${gems.length} gems, not ${COLOURS.length}`);
+  if (gems.length !== BOWL_STONES) problems.push(`the bowl holds ${gems.length} gems, not ${BOWL_STONES}`);
   let undo = (): void => {};
   try {
     await readGems(lab, odo, gems, 'as the shop opens', lines, problems);
     moments.push(await pictureBowl(lab, odo, 'odo-gems-as-it-opens', ['the bowl of gems as the hero walks up']));
     if (!await odoPictured(lab)) problems.push("Odo's picture for his trade was never made");
     if (options.canary) undo = plantOldGem(gems);
+    const ofOdo = await pictureOfOdo();
+    if (ofOdo) moments.push(ofOdo);
+    moments.push(await pictureFromViews(lab, odo, 'odo-gems-views'));
     await walkUp(lab, odo);
     await readGems(lab, odo, bowlGems(odo), "once his trade's picture is made", lines, problems);
     moments.push(await pictureBowl(lab, odo, 'odo-gems-pictured', ["the bowl once his trade's card has his picture"]));
@@ -403,7 +527,8 @@ export async function odoGems(lab: Lab, options: OdoGemsOptions): Promise<Report
     await readGems(lab, odo, bowlGems(odo), 'while Odo holds his gem', lines, problems);
     const held = heldGems(odo);
     if (held.length !== 1) problems.push(`Odo holds ${held.length} gems as he weighs, not one`);
-    await readGems(lab, odo, held, "in Odo's hand", lines, problems, LEAST_HELD);
+    // (close up alone: from the room his fingers round it hide it whole)
+    await readGems(lab, odo, held, "in Odo's hand", lines, problems, LEAST_HELD, [EYES[EYES.length - 1]]);
     moments.push(await pictureBowl(lab, odo, 'odo-gems-held', ['the bowl while Odo holds the gem he weighs']));
     await byTheDoor(lab, odo);
     if (!await stepTill(lab, () => !life.doing.gem, TAKE_WITHIN)) {

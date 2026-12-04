@@ -24,6 +24,7 @@ import { particles, col } from '../../fx/particles';
 import { mulberry, rand } from '../../util';
 import { lathe } from '../../entities/models/shapes';
 import { pbrMaterialMaps, wood } from '../../core/textures';
+import { GemMaterials, gemGeometry, type GemCut } from '../cutGems';
 import { dressWares } from '../merchantWares';
 import { dressJar, jarGeo, waresShelf } from '../shopShelves';
 import {
@@ -207,22 +208,21 @@ function chainLinks(from: Vec3, to: Vec3): Geometry[] {
  *  round it; merchant.ts seats the jar where they wrap). At the handles' gap, 1.1 cm, his palm's heel went 2 cm into
  *  the jar (the lab). */
 const JAR_HOLD = { belly: 0.06, cy: -0.06, gap: 0.032 };
-/** A cut gem `r` across its girdle (its table up): a brilliant's crown of facets over a deeper pavilion to a point,
- *  each facet its own face. (Plain octahedra read as flat-shaded dice, from play.) */
-function gemGeometry(r: number): Geometry {
-  const g = shapes.lathe([[0, -r * 0.86], [r, -0.02 * r], [r, 0.02 * r], [r * 0.62, r * 0.36], [0, r * 0.36]]
-    .map(([x, y]) => new Vec2(x, y)), 8);
-  return g.toNonIndexed();
-}
-
-/** a gem's stone: its colour deep in it, a glint off its facets, a little of its own glow so it reads in the shadow */
-function gemMaterial(colour: number): LitMaterial {
-  const deep = new Color(colour);
-  return new LitMaterial({
-    color: deep, roughness: 0.04, metalness: 0.25, flatShading: true,
-    emissive: deep.clone().multiplyScalar(0.28), envMapIntensity: 2.2,
-  });
-}
+/** the shop's stones' colours, deep and saturated as cut stones are (bright and pale, they read as sweets) */
+const GEM = { amethyst: 0x6a1fc8, sapphire: 0x1840c8, emerald: 0x0c8a3c, topaz: 0xe09a12, ruby: 0xb0102c,
+  diamond: 0xdce6f0 };
+/** The bowl's stones, each its cut, colour, size across its girdle (m) and place in the bowl (from its middle, m; how
+ *  far it's heaped on those under it, and its turn): small and of every size, cut every way, heaped. The first is the
+ *  one Odo takes up to weigh. */
+const BOWL: [GemCut, number, number, number, number, number, [number, number, number]][] = [
+  ['brilliant', GEM.amethyst, 0.011, -0.006, 0.026, 0.006, [0.35, 0.4, 0.1]],
+  ['emerald', GEM.sapphire, 0.01, -0.03, 0.004, 0, [0.15, 1.1, -0.2]],
+  ['cabochon', GEM.topaz, 0.009, 0.026, -0.006, 0, [-0.1, 2.3, 0.15]],
+  ['oval', GEM.ruby, 0.008, 0.008, -0.026, 0, [0.3, 0.7, 0.25]],
+  ['emerald', GEM.emerald, 0.012, 0.004, 0, 0.007, [-0.35, 2.9, 0.2]],
+  ['brilliant', GEM.diamond, 0.006, 0.03, 0.022, 0, [0.6, 1.9, -0.3]],
+  ['brilliant', GEM.sapphire, 0.007, -0.026, -0.024, 0, [-0.5, 0.2, 0.4]],
+];
 
 /** A crate of slats on four corner posts at (x, y, z), `w` by `h` by `d`, turned `turn`: three slats a side with gaps
  *  between them, its lid of boards. */
@@ -566,7 +566,7 @@ function displayTable(g: Node, M: Mats, tx: number, tz: number): void {
 export function build(group: Node): Room {
   const id: RoomId = 'merchant', b: Build = begin(id, group, 1618), { g, M } = b;
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
-  const steel = steelMat(), A = armsMats(M, steel);
+  const steel = steelMat(), A = armsMats(M, steel), gemMats = new GemMaterials();
   // (what the room's walls are drawn in: lab shop reads a hung thing against the first of them behind it)
   g.userData.shell = [M.plaster, M.panel, M.timber];
   // --- the back wall: his shelves of wares under his sign, lanterns over them ---
@@ -614,12 +614,17 @@ export function build(group: Node): Room {
   const bowl = new Mesh(shapes.sphere(0.1, 14, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), M.oak);
   bowl.position.set(bx, 1.13, bz);
   g.add(bowl);
-  // (the first gem the one he takes up to look over: he holds a copy of his own, so it stays in the bowl, frozen with
-  // the rest; kept apart and shrunk as he held it, its draw was left naming a mesh a portrait of him disposed)
-  const gems = [0xb070ff, 0x3f9fff, 0x46de5c, 0xf2da55].map((c, i) => {
-    const gem = new Mesh(gemGeometry(0.018), gemMaterial(c));
-    gem.position.set(bx + (i - 1.5) * 0.034, 1.085 + (i % 2) * 0.006, bz + (i % 2) * 0.03 - 0.012);
-    gem.rotation.set(0.5 + i * 0.4, i * 1.3, 0.3 - i * 0.2);
+  // (the first gem the one he takes up to look over: he holds a copy of his own, so it stays in the bowl; shrunk as
+  // he held it, on a geometry his clone shared, its draw was left naming a mesh a portrait of him disposed. Each kept
+  // apart, a draw as each was: the lab hides them one by one, and his reach is the first's place)
+  const gems = BOWL.map(([cut, colour, size, x, z, rise, turn], i) => {
+    const gem = new Mesh(gemGeometry(cut, size, colour, 40 + i), gemMats.of(colour));
+    // (sat on the bowl's inside where it lies, heaped on those under it by `rise`: its sphere's foot is sunk in the
+    // counter, whose top is the floor of its middle)
+    const floor = Math.max(1.13 - Math.sqrt(0.1 * 0.1 - x * x - z * z), 1.06);
+    gem.position.set(bx + x, floor + size * 0.75 + rise, bz + z);
+    gem.rotation.set(turn[0], turn[1], turn[2]);
+    keepApart(gem);
     g.add(gem);
     return gem;
   });
