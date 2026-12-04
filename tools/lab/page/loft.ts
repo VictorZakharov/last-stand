@@ -1,26 +1,33 @@
 // `lab loft`: the player's house's loft as a player meets it (src/world/homeLoft.ts, data/houses/home.ts `LOFT`; from
-// Kenneth: "Let's do a loft, but exterior has to reflect it too"). Read: the room's floor under the loft and its stair
-// (the relief: its floor's height up there, each step a rise), its two curio spots on their furniture, the hero
-// walking from the room up the stair onto the loft and along it (where he ends and how high, his height off the floor
-// under him on the way), walking off its front edge and its west edge, into the nook from the room and off the stair's
-// sides (each stopped short by the keep-off, never falling or climbing), and the camera over his shoulder in each
-// stand (never under the loft's floor, never over the eaves' slope or the ceiling while they're drawn, never in his
-// head). Pictured: the cottage from the road by day and by night beside its neighbours, its front by day and its gable
-// by night (the free camera), inside from the door, the stair, the hero standing in the loft, the bed, and the room
-// seen down from the loft's edge. `--canary` flattens the floor, lifts the spots, pushes him off the edge as he walks
-// at it and puts the camera under the loft, each of which must be found (`commands/loft.md`).
+// Kenneth: "Let's do a loft, but exterior has to reflect it too"). Read: the room's two floors (the relief: the loft's
+// floor's height up there, the room's under it, each step a rise on both), its two curio spots on their furniture, the
+// open floor Victor pointed at (between the round table and the stair, the back corner, under the loft before the
+// window seat and behind the stash's chest: each a place a body stands with the walk planner's margin), the hero
+// walking from the room up the stair onto the loft and along it, under the loft to the window seat and to the back
+// corner, between the table and the stair, from the room to the loft and down again by the walk planner (where he
+// ends and how high, his height off the floor under him on the way), walking off its front edge and its west edge,
+// onto the stair's head from under the loft and off the stair's sides (each stopped short, never falling or climbing),
+// and the camera over his shoulder in each stand (never in the loft's floor, over it from under it or under it from on
+// it, never among the ceiling's beams while they're drawn, never in his head). Pictured: the cottage from the road by
+// day and by night beside its neighbours, its front by day and its gable by night (the free camera), inside from the
+// door, the stair, the hero standing in the loft, the bed, the room seen down from the loft's edge, and the floor
+// under it (from the stair's side, from the stash's chest, from above). `--canary` flattens the floor, lifts the
+// spots, pushes him off the edge as he walks at it, drops a circle on the window seat's rug, and puts the camera
+// under the loft and among the beams, each of which must be found (`commands/loft.md`).
 import { Raycaster, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom } from '../../../src/game/rooms';
 import { holdHour } from '../../../src/game/clock';
 import { HOUSES } from '../../../src/data/houses';
-import { DISPLAY_SPOTS, SPOT_IDS } from '../../../src/data/decor';
+import { DISPLAY_SPOTS, HOME_TABLE, SPOT_IDS } from '../../../src/data/decor';
 import { LOFT } from '../../../src/data/houses/home';
 import { COTTAGES, type Cottage } from '../../../src/data/village';
 import { cottageHigh } from '../../../src/world/villagePlan';
-import { eavesUnder } from '../../../src/world/homeLoft';
-import { groundHeight, reliefNow, setRelief } from '../../../src/world/ground';
+import { groundHeight, onStorey, reliefNow, setAloft, setRelief, standsAloft } from '../../../src/world/ground';
+import { routing, stands as standsThere } from '../../../src/world/walkPath';
+import { RIDGE_UNDER } from '../../../src/world/rooms';
+import type { Obstacle } from '../../../src/types';
 import { HERO_RADIUS } from '../../../src/data/balance';
 import { putAway } from '../../../src/perf/consent';
 import { faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
@@ -39,8 +46,11 @@ interface Read {
   problems: string[];
 }
 
-/** the frames a walk is given (at a walk's pace, 3 m and more) */
+/** the frames a walk is given (at a walk's pace, 3 m and more), and one from one floor to the other by the stair */
 const WALK = 240;
+const LONG_WALK = 720;
+/** how near the spot a walk to one must end (m: the walk slows over its last metre, and stops a stride short) */
+const NEAR_SPOT = 0.45;
 /** how near the floor under him his height must stay (m): the damped follow trails a step's rise by a frame or two */
 const ON_FLOOR = 0.12;
 /** how far short of a keep-off's line he may stop (m, past his own radius) */
@@ -51,8 +61,11 @@ const HOURS = { day: 13, night: 23 };
 const HOME_COTTAGE = HOUSES.home.cottage;
 /** how much taller than the tallest other cottage its ridge must stand (m) */
 const TALLER_BY = 0.5;
-/** the ceiling's planks' thickness, which the camera must stay under (m: `shell`'s ceiling in world/rooms.ts) */
-const PLANKS = 0.04;
+/** how low the camera must stay while the ceiling's drawn (m: its ridge beam's underside, world/rooms.ts; over it,
+ *  a beam came between it and him and cut his head off, Victor's review) */
+const UNDER_BEAMS = HOUSES.home.high - RIDGE_UNDER;
+/** the loft's floor's underside, its joists' (m: world/homeLoft.ts `FLOOR`), which the camera under it must stay under */
+const UNDERSIDE = LOFT.top - 0.06 - 0.18;
 /** how near the camera may come to the middle of his head over the shoulder (m: a head's half and a hand) */
 const HEAD_CLEAR = 0.3;
 /** how far under the top of his model his head's middle is (m) */
@@ -74,58 +87,109 @@ const KEPT = HERO_RADIUS - SHORT_BY;
 const STAIR_X = (X0 + X1) / 2;
 /** where he stands on the loft before its front */
 const ON_LOFT = FRONT - 0.6;
+/** before the window seat under the loft, on its rug (the settle's footprint ends 0.48 off the back wall) */
+const SEAT = [2.65, -2.38] as const;
+/** the back corner west of the loft, by the open shelf */
+const CORNER = [-3.3, -2.85] as const;
+/** between the round table and the stair */
+const TABLE_GAP = [(HOME_TABLE.x + HOME_TABLE.radius + X0) / 2, HOME_TABLE.z] as const;
 
-/** A walk: its name, where he starts and which way he faces, where he's sent, and what must hold at its end. */
+/** A walk: its name, where he starts (on the loft's floor, `up`) and which way he faces, where he's sent (on a floor
+ *  `toFloor` high), what must hold at its end, and whether he walks straight at it (`straight`: at an edge, as a
+ *  walking key takes him, not round by the walk planner) and for how many frames. */
 interface Walk {
   name: string;
   from: [number, number];
+  up?: boolean;
   facing: number;
   to: [number, number];
+  toFloor?: number;
+  straight?: boolean;
+  frames?: number;
   ends: (at: Vec3) => string | null;
 }
 
-/** Whether `at` stands on the loft's floor. */
+/** Whether `at` stands on the loft's floor, or on the room's. */
 const onLoft = (at: Vec3): boolean => Math.abs(at.y - TOP) < ON_FLOOR;
+const onRoom = (at: Vec3): boolean => Math.abs(at.y) < ON_FLOOR;
+/** Whether `at` ended near (x, z). */
+const near = (at: Vec3, [x, z]: readonly [number, number]): boolean => Math.hypot(at.x - x, at.z - z) < NEAR_SPOT;
 
 /** the walks, from the room up onto the loft and along it, and at each edge */
 const WALKS: readonly Walk[] = [
   {
-    name: 'up the stair from the room', from: [STAIR_X, FOOT + 0.9], facing: Math.PI, to: [STAIR_X, ON_LOFT],
+    name: 'up the stair from the room', from: [STAIR_X, FOOT + 0.9], facing: Math.PI, to: [STAIR_X, ON_LOFT], toFloor: TOP,
     ends: (at) => (at.z < FRONT - 0.2 && onLoft(at) ? null : 'never came up onto the loft'),
   },
   {
-    name: 'along the loft to its middle', from: [STAIR_X, ON_LOFT], facing: Math.PI / 2, to: [1.2, ON_LOFT],
-    ends: (at) => (at.x > 0.9 && onLoft(at) ? null : 'never came along the loft'),
+    name: 'along the loft to its middle', from: [STAIR_X, ON_LOFT], up: true, facing: Math.PI / 2, to: [1.2, ON_LOFT],
+    toFloor: TOP, ends: (at) => (at.x > 0.9 && onLoft(at) ? null : 'never came along the loft'),
   },
   {
-    name: 'off the loft\'s front edge', from: [0.6, FRONT - 0.7], facing: 0, to: [0.6, 1.0],
+    name: 'off the loft\'s front edge', from: [0.6, FRONT - 0.7], up: true, facing: 0, to: [0.6, 1.0], straight: true,
     ends: (at) => (at.z <= FRONT - KEPT && at.y > TOP - ON_FLOOR ? null : 'went over the edge'),
   },
   {
-    name: 'off the loft\'s west edge', from: [STAIR_X, -2.8], facing: -Math.PI / 2, to: [-4.3, -2.8],
-    ends: (at) => (at.x >= X0 + KEPT && at.y > TOP - ON_FLOOR ? null : 'went over the edge'),
+    name: 'off the loft\'s west edge', from: [X0 + 0.7, -2.4], up: true, facing: -Math.PI / 2, to: [-4.3, -2.4],
+    straight: true, ends: (at) => (at.x >= X0 + KEPT && !onRoom(at) ? null : 'went over the edge'),
   },
   {
-    name: 'into the nook from the room', from: [0.6, -0.4], facing: Math.PI, to: [0.6, -3.2],
-    ends: (at) => (at.z >= FRONT + KEPT && at.y < ON_FLOOR ? null : 'came into the nook under the loft'),
+    name: 'under the loft to the window seat', from: [0.6, -0.4], facing: Math.PI, to: [...SEAT],
+    ends: (at) => (near(at, SEAT) && onRoom(at) ? null : 'never came under the loft to the window seat'),
   },
   {
-    name: 'off the stair\'s west side', from: [STAIR_X, -0.2], facing: -Math.PI / 2, to: [-4.3, -0.2],
+    name: 'under the loft to the back corner', from: [0.6, -0.4], facing: Math.PI, to: [...CORNER], frames: LONG_WALK,
+    ends: (at) => (near(at, CORNER) && onRoom(at) ? null : 'never came to the back corner'),
+  },
+  {
+    name: 'between the round table and the stair', from: [-2.6, 2.3], facing: Math.PI, to: [TABLE_GAP[0], -0.5],
+    ends: (at) => (near(at, [TABLE_GAP[0], -0.5]) && onRoom(at) ? null : 'never came between the table and the stair'),
+  },
+  {
+    name: 'onto the stair\'s head from under the loft', from: [STAIR_X, -2.4], facing: 0, to: [STAIR_X, 0.5], straight: true,
+    ends: (at) => (at.z <= FRONT - KEPT && onRoom(at) ? null : 'came up onto the stair from under it'),
+  },
+  {
+    name: 'off the stair\'s west side', from: [STAIR_X, -0.2], facing: -Math.PI / 2, to: [-4.3, -0.2], straight: true,
     ends: (at) => (at.x >= X0 + KEPT ? null : 'came off the stair'),
   },
   {
-    name: 'off the stair\'s east side', from: [STAIR_X, -0.2], facing: Math.PI / 2, to: [0.8, -0.2],
+    name: 'off the stair\'s east side', from: [STAIR_X, -0.2], facing: Math.PI / 2, to: [0.8, -0.2], straight: true,
     ends: (at) => (at.x <= X1 - KEPT ? null : 'came off the stair'),
+  },
+  {
+    name: 'from the room to the loft by the planner', from: [1.4, 0.4], facing: Math.PI, to: [1.0, -2.0], toFloor: TOP,
+    frames: LONG_WALK, ends: (at) => (near(at, [1.0, -2.0]) && onLoft(at) ? null : 'never came up to the loft'),
+  },
+  {
+    name: 'from the loft to the window seat by the planner', from: [1.0, -2.0], up: true, facing: -Math.PI / 2,
+    to: [...SEAT], frames: LONG_WALK,
+    ends: (at) => (near(at, SEAT) && onRoom(at) ? null : 'never came down and under the loft'),
   },
 ];
 
-/** The stands the camera is read at over his shoulder: where he stands and which way he faces. */
-const STANDS: readonly { name: string; at: [number, number]; facing: number }[] = [
-  { name: 'in the loft facing the bed', at: [1.2, ON_LOFT], facing: Math.PI / 2 },
-  { name: 'in the loft facing the room', at: [1.2, ON_LOFT], facing: 0 },
-  { name: 'in the loft by the back wall facing the room', at: [3.0, -2.1], facing: 0 },
-  { name: 'in the loft facing the back wall', at: [1.2, ON_LOFT], facing: Math.PI },
+/** The open floor Victor pointed at, each where a body stands with the walk planner's margin (`stands`), on the
+ *  room's floor. */
+const OPEN: readonly { name: string; at: readonly [number, number] }[] = [
+  { name: 'between the round table and the stair', at: TABLE_GAP },
+  { name: 'in the back corner by the open shelf', at: CORNER },
+  { name: 'under the loft before the window seat', at: SEAT },
+  { name: 'under the loft behind the stash\'s chest', at: [0, -2.82] },
+  { name: 'under the loft by the stair\'s head', at: [STAIR_X, -2.3] },
+];
+
+/** The stands the camera is read at over his shoulder: where he stands (on the loft's floor, `up`) and which way he
+ *  faces. */
+const STANDS: readonly { name: string; at: [number, number]; up?: boolean; facing: number }[] = [
+  { name: 'in the loft facing the bed', at: [1.2, ON_LOFT], up: true, facing: Math.PI / 2 },
+  { name: 'in the loft facing the room', at: [1.2, ON_LOFT], up: true, facing: 0 },
+  { name: 'in the loft by the back wall facing the room', at: [0.9, -2.85], up: true, facing: 0 },
+  { name: 'in the loft facing the back wall', at: [1.2, ON_LOFT], up: true, facing: Math.PI },
+  { name: 'in the loft at the stair\'s head facing the bed', at: [STAIR_X, -1.9], up: true, facing: Math.PI / 2 },
   { name: 'before the nook facing the door', at: [0.6, FRONT + 0.6], facing: 0 },
+  { name: 'under the loft before the window seat facing it', at: [...SEAT], facing: Math.PI },
+  { name: 'under the loft before the window seat facing the room', at: [...SEAT], facing: 0 },
+  { name: 'under the loft behind the chest facing the stair', at: [0, -2.82], facing: -Math.PI / 2 },
   { name: 'on the stair facing up', at: [STAIR_X, 0.0], facing: Math.PI },
   { name: 'on the stair facing down', at: [STAIR_X, -0.8], facing: 0 },
 ];
@@ -133,19 +197,23 @@ const STANDS: readonly { name: string; at: [number, number]; facing: number }[] 
 /** A length (m) as the report says it, to the centimetre. */
 const m = (value: number): string => value.toFixed(2);
 
-/** What's wrong with the camera at `eye`, the room's sides cut away `cut`: under the loft's floor, over the eaves or
- *  the ceiling while they're drawn, or within `HEAD_CLEAR` of `head`'s middle. */
-function cameraWrong(eye: Vec3, cut: readonly string[], head: Vec3 | null): string | null {
+/** What's wrong with the camera at `eye`, the room's sides cut away `cut`, him on the loft's floor (`up`) or under
+ *  it: from on it, under its floor; from under it, in its floor or over it while it's drawn; among the ceiling's beams
+ *  while they're drawn; or within `HEAD_CLEAR` of `head`'s middle. */
+function cameraWrong(eye: Vec3, cut: readonly string[], head: Vec3 | null, up: boolean): string | null {
   const overLoft = eye.x > X0 && eye.x < HX && eye.z < FRONT && eye.z > -HZ;
   const where = `${m(eye.y)} m up at z ${m(eye.z)}`;
-  const ceilingDrawn = !cut.includes('ceiling');
-  const eavesDrawn = ceilingDrawn && !cut.includes('eaves');
-  const overEaves = eye.z < -HZ + LOFT.eaves.out && eye.y > eavesUnder(eye.z);
-  if (overLoft && eye.y < TOP + 0.02) return `under the loft's floor (${where})`;
-  if (ceilingDrawn && eye.y > HOUSES.home.high - PLANKS) return `over the ceiling, drawn (${where})`;
-  if (eavesDrawn && overEaves) return `over the eaves, drawn (${where})`;
+  if (up && overLoft && eye.y < TOP + 0.02) return `under the loft's floor (${where})`;
+  if (!up && overLoft && eye.y > UNDERSIDE && !cut.includes('loft')) return `in or over the loft's floor from under it (${where})`;
+  if (!cut.includes('ceiling') && eye.y > UNDER_BEAMS) return `among the ceiling's beams, drawn (${where})`;
   if (head && eye.distanceTo(head) < HEAD_CLEAR) return `in his head (${m(eye.distanceTo(head))} m from its middle)`;
   return null;
+}
+
+/** The hero stood at `at` facing `facing`, on the loft's floor (`up`) or the room's. */
+async function standOn(lab: Lab, at: readonly [number, number], facing: number, up = false): Promise<void> {
+  setAloft(up);
+  await stand(lab, [at[0], at[1]], facing);
 }
 
 /** The loft's curio spots read against what's under them: a ray down at each one's middle meets furniture at its
@@ -171,41 +239,69 @@ function loftSpots(lift: number): Read {
 const heightsAt = (points: readonly (readonly [number, number])[]): number[] =>
   points.map(([x, z]) => groundHeight(x, z));
 
-/** The floor's heights read against the loft's: up there, before it, and at each step's middle. */
+/** The floors' heights read against the loft's: up there, under it, before it, and at each step's middle on both. */
 function floorRead(): Read {
   const problems: string[] = [];
-  const up = heightsAt([[0, -2.5], [3.5, -3.3], [X0 + 0.2, -3.4], [HX - 0.2, FRONT - 0.1]]);
+  const loftAt: [number, number][] = [[0, -2.5], [3.5, -3.3], [X0 + 0.2, -3.4], [HX - 0.2, FRONT - 0.1]];
+  const up = onStorey(true, () => heightsAt(loftAt));
+  const under = onStorey(false, () => heightsAt(loftAt));
   const down = heightsAt([[0, 0], [0, FRONT + 0.15], [X0 - 0.3, -2.5], [X1 + 0.3, 0.5]]);
-  const steps = Array.from({ length: LOFT.stair.steps }, (_, k) => groundHeight(STAIR_X, FOOT - (k + 0.5) * RUN));
+  const stepsOn = (aloft: boolean): number[] => onStorey(aloft, () =>
+    Array.from({ length: LOFT.stair.steps }, (_, k) => groundHeight(STAIR_X, FOOT - (k + 0.5) * RUN)));
+  const steps = stepsOn(false), stepsUp = stepsOn(true);
   if (up.some((h) => Math.abs(h - TOP) > 1e-3)) problems.push(`the loft's floor reads ${up.map(m)} where it's ${TOP}`);
+  if (under.some((h) => Math.abs(h) > 1e-3)) problems.push(`the floor under the loft reads ${under.map(m)} where it's 0`);
   if (down.some((h) => Math.abs(h) > 1e-3)) problems.push(`the room's floor reads ${down.map(m)} where it's 0`);
-  steps.forEach((h, k) => {
+  [steps, stepsUp].forEach((list, floor) => list.forEach((h, k) => {
     const should = (k + 1) * RISE;
-    if (Math.abs(h - should) > 1e-3) problems.push(`step ${k + 1} reads ${m(h)} m where it's ${m(should)}`);
-  });
-  const line = `the floor: the loft's ${up.map(m).join(', ')}, the room's ${down.map(m).join(', ')}, `
-    + `the steps ${steps.map(m).join(' ')}`;
+    if (Math.abs(h - should) > 1e-3) problems.push(`step ${k + 1} reads ${m(h)} m where it's ${m(should)} (${floor ? 'from the loft' : 'from the room'})`);
+  }));
+  const line = `the floor: the loft's ${up.map(m).join(', ')}, under it ${under.map(m).join(', ')}, `
+    + `the room's ${down.map(m).join(', ')}, the steps ${steps.map(m).join(' ')}`;
   return { lines: [line], problems };
+}
+
+/** The open floor Victor pointed at, each place read as a body stands there with the walk planner's margin, on the
+ *  room's floor (`blocked`: a circle dropped there first, the canary's fault). */
+function openRead(blocked?: Obstacle): Read {
+  const read: Read = { lines: [], problems: [] };
+  if (blocked) G.arena.obstacles.push(blocked);
+  try {
+    for (const o of OPEN) {
+      const open = standsThere(o.at[0], o.at[1], HERO_RADIUS, false);
+      read.lines.push(`the open floor ${o.name} (${m(o.at[0])}, ${m(o.at[1])}): ${open ? 'a body stands there' : 'blocked'}`);
+      if (!open) read.problems.push(`the open floor ${o.name} is blocked to a body with the walk planner's margin`);
+    }
+  } finally {
+    if (blocked) G.arena.obstacles.splice(G.arena.obstacles.indexOf(blocked), 1);
+  }
+  return read;
 }
 
 /** Walk `w`: where he ended, his height off the floor under him at its worst, and what's wrong (`pushOff`, the
  *  canary's fault: he's put out over the loft's front edge halfway, as a missing keep-off would let him walk). */
 async function walked(lab: Lab, w: Walk, pushOff: boolean): Promise<Read> {
-  await stand(lab, w.from, w.facing);
+  await standOn(lab, w.from, w.facing, w.up);
   let off = 0;
   let worstAt = 0;
-  G.player.walkTo = new Vec3(w.to[0], 0, w.to[1]);
-  for (let f = 0; f < WALK; f++) {
-    if (pushOff && f === WALK / 2) {
-      G.player.place(new Vec3(G.player.pos.x, G.player.obj.position.y, FRONT + 0.6), w.facing);
+  const frames = w.frames ?? WALK;
+  G.player.walkTo = new Vec3(w.to[0], w.toFloor ?? 0, w.to[1]);
+  routing.on = !w.straight;
+  try {
+    for (let f = 0; f < frames; f++) {
+      if (pushOff && f === frames / 2) {
+        G.player.place(new Vec3(G.player.pos.x, G.player.obj.position.y, FRONT + 0.6), w.facing);
+      }
+      await lab.step(1);
+      const p = G.player.obj.position;
+      const gap = Math.abs(p.y - groundHeight(p.x, p.z));
+      if (gap > off) {
+        off = gap;
+        worstAt = p.z;
+      }
     }
-    await lab.step(1);
-    const p = G.player.obj.position;
-    const gap = Math.abs(p.y - groundHeight(p.x, p.z));
-    if (gap > off) {
-      off = gap;
-      worstAt = p.z;
-    }
+  } finally {
+    routing.on = true;
   }
   G.player.walkTo = null;
   await lab.step(20);
@@ -220,9 +316,10 @@ async function walked(lab: Lab, w: Walk, pushOff: boolean): Promise<Read> {
   return { lines: [line], problems };
 }
 
-/** The hero stood at `at` facing `facing`, the camera turned behind him (and `down` px of mouse look down). */
-async function standSeen(lab: Lab, at: [number, number], facing: number, down = 0): Promise<void> {
-  await stand(lab, at, facing);
+/** The hero stood at `at` facing `facing` (on the loft's floor, `up`), the camera turned behind him (and `down` px
+ *  of mouse look down). */
+async function standSeen(lab: Lab, at: readonly [number, number], facing: number, down = 0, up = false): Promise<void> {
+  await standOn(lab, at, facing, up);
   faceCamera(facing);
   settleCamera(G.player.pos);
   if (down) lookBy(0, down);
@@ -233,11 +330,11 @@ async function standSeen(lab: Lab, at: [number, number], facing: number, down = 
 async function cameraRead(lab: Lab): Promise<Read> {
   const read: Read = { lines: [], problems: [] };
   for (const s of STANDS) {
-    await standSeen(lab, s.at, s.facing);
+    await standSeen(lab, s.at, s.facing, 0, s.up);
     const eye = G.camera.getWorldPosition(new Vec3());
     const feet = G.player.obj.position;
     const head = feet.clone().setY(feet.y + G.player.model.height - HEAD_UNDER);
-    const wrong = cameraWrong(eye, G.arena.rooms!.home.cutNow(), head);
+    const wrong = cameraWrong(eye, G.arena.rooms!.home.cutNow(), head, standsAloft());
     read.lines.push(`the camera ${s.name}: at ${m(eye.x)}, ${m(eye.y)}, ${m(eye.z)}${wrong ? `: ${wrong}` : ''}`);
     if (wrong) read.problems.push(`the camera ${s.name}: ${wrong}`);
   }
@@ -300,7 +397,9 @@ async function outside(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
-/** Inside, pictured as the player sees it: the stair, the loft, the bed and the room seen down from it. */
+/** Inside, pictured as the player sees it: the stair, the loft (over his shoulder each way, from across the stair),
+ *  the bed, the room seen down from it, and the floor under it (Victor's three views: the floor between the round table
+ *  and the stair, under the loft from the stash's chest's side, the loft over his shoulder). */
 async function inside(lab: Lab): Promise<Pictured[]> {
   const moments: Pictured[] = [];
   await viewAs(lab, 'third');
@@ -308,19 +407,42 @@ async function inside(lab: Lab): Promise<Pictured[]> {
   moments.push(await shot(lab, 'loft: the stair over his shoulder'));
   await standSeen(lab, [STAIR_X, -0.2], Math.PI);
   moments.push(await shot(lab, 'loft: halfway up the stair'));
+  await standSeen(lab, [TABLE_GAP[0], 0.9], Math.PI, LOOK_AT_BED);
+  moments.push(await shot(lab, 'loft: between the round table and the stair, over his shoulder'));
+  await standSeen(lab, [-1.0, -2.45], -Math.PI / 2);
+  moments.push(await shot(lab, 'loft: under the loft from the stash chest\'s side, over his shoulder'));
+  await standSeen(lab, [SEAT[0], SEAT[1] + 0.2], -Math.PI * 0.8);
+  moments.push(await shot(lab, 'loft: under the loft by the window seat, over his shoulder'));
+  await viewAs(lab, 'first');
+  await standSeen(lab, [1.0, -0.9], Math.PI * 0.85, LOOK_AT_BED / 2);
+  moments.push(await shot(lab, 'loft: under the loft, through his eyes'));
   await viewAs(lab, 'top');
-  await stand(lab, [0.6, ON_LOFT], Math.PI / 2);
+  await standOn(lab, [SEAT[0], SEAT[1]], 0);
+  moments.push(await shot(lab, 'loft: under the loft, from above (the loft cut away)'));
+  await standOn(lab, [0.6, ON_LOFT], Math.PI / 2, true);
   moments.push(await shot(lab, 'loft: standing in the loft, from above'));
   await viewAs(lab, 'third');
-  await standSeen(lab, [0.6, ON_LOFT], Math.PI / 2);
+  await standSeen(lab, [0.6, ON_LOFT], Math.PI / 2, 0, true);
   moments.push(await shot(lab, 'loft: standing in the loft, over his shoulder'));
+  await standSeen(lab, [STAIR_X, -1.9], Math.PI / 2, 0, true);
+  moments.push(await shot(lab, 'loft: at the stair\'s head facing the bed, over his shoulder'));
+  await standSeen(lab, [1.2, ON_LOFT], 0, 0, true);
+  moments.push(await shot(lab, 'loft: in the loft facing the room, over his shoulder'));
+  await standSeen(lab, [1.2, ON_LOFT], Math.PI, 0, true);
+  moments.push(await shot(lab, 'loft: in the loft facing the back wall, over his shoulder'));
+  await standSeen(lab, [3.4, -1.95], -Math.PI / 2, 0, true);
+  moments.push(await shot(lab, 'loft: by the bed facing the stair, over his shoulder'));
+  await standSeen(lab, [X1 + 0.9, FOOT + 0.6], Math.PI * 0.85, LOOK_AT_BED);
+  moments.push(await shot(lab, 'loft: the loft from across the stair, over his shoulder'));
   await viewAs(lab, 'first');
-  await standSeen(lab, [1.3, -2.3], Math.PI / 2, LOOK_AT_BED);
+  await standSeen(lab, [1.3, -2.0], Math.PI / 2, LOOK_AT_BED, true);
   moments.push(await shot(lab, 'loft: the bed, through his eyes'));
-  await standSeen(lab, [0.2, FRONT - 0.5], 0, LOOK_DOWN);
+  await standSeen(lab, [0.6, -2.0], Math.PI, LOOK_AT_BED / 2, true);
+  moments.push(await shot(lab, 'loft: the back wall and its window, through his eyes'));
+  await standSeen(lab, [0.2, FRONT - 0.5], 0, LOOK_DOWN, true);
   moments.push(await shot(lab, 'loft: the room seen down from the loft, through his eyes'));
   await viewAs(lab, 'third');
-  await standSeen(lab, [0.2, FRONT - 0.5], 0, LOOK_DOWN / 2);
+  await standSeen(lab, [0.2, FRONT - 0.5], 0, LOOK_DOWN / 2, true);
   moments.push(await shot(lab, 'loft: the room seen down from the loft, over his shoulder'));
   await viewAs(lab, 'top');
   return moments;
@@ -335,7 +457,18 @@ async function canaries(lab: Lab): Promise<boolean[]> {
   setRelief(was);
   await viewAs(lab, 'third');
   caught.push((await walked(lab, WALKS[2], true)).problems.length > 0);
-  caught.push(cameraWrong(new Vec3(0.6, 1.6, FRONT - 0.8), [], null) !== null);
+  // (a circle on the window seat's rug: the open floor and the walk there must both find it)
+  const block: Obstacle = { x: SEAT[0], z: SEAT[1], r: 0.5, h: 1, aloft: false };
+  caught.push(openRead(block).problems.length > 0);
+  G.arena.obstacles.push(block);
+  try {
+    caught.push((await walked(lab, WALKS[4], false)).problems.length > 0);
+  } finally {
+    G.arena.obstacles.splice(G.arena.obstacles.indexOf(block), 1);
+  }
+  caught.push(cameraWrong(new Vec3(0.6, 1.6, FRONT - 0.8), [], null, true) !== null);
+  caught.push(cameraWrong(new Vec3(0.6, 4.9, FRONT - 0.8), [], null, true) !== null);
+  caught.push(cameraWrong(new Vec3(0.6, 2.3, FRONT - 0.8), [], null, false) !== null);
   return caught;
 }
 
@@ -348,9 +481,9 @@ export async function loft(lab: Lab, options: LoftOptions): Promise<Report> {
   enterRoom('home');
   await lab.until(() => G.arena.room === 'home', 600, 'loft: the house never opened');
   await viewAs(lab, 'top');
-  await stand(lab, [0, HZ - 1.9], Math.PI);
+  await standOn(lab, [0, HZ - 1.9], Math.PI);
   moments.push(await shot(lab, 'loft: inside from the door'));
-  reads.push(floorRead(), loftSpots(0));
+  reads.push(floorRead(), loftSpots(0), openRead());
   // (the walks over the shoulder, as a player walks)
   await viewAs(lab, 'third');
   for (const w of WALKS) reads.push(await walked(lab, w, false));

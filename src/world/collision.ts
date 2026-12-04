@@ -4,7 +4,7 @@ import { G } from '../state';
 import { FOE_SPACE } from '../data/balance';
 import { foeGridMaxRadius, queryFoeBox, separateFoeGrid } from './foeGrid';
 import { wasmSeparatedThisTick } from '../entities/swarmWasm';
-import { groundHeight } from './ground';
+import { groundHeight, standsAloft } from './ground';
 import { state as props, type Prop } from './destructible';
 import { placeBefore, stackBefore } from '../entities/carry';
 import type { Enemy } from '../entities/enemy';
@@ -19,7 +19,10 @@ export function resolveWorld(pos: { x: number; z: number }, radius: number): voi
 
 /** A body of `radius` at `pos` pushed off the static obstacles (not the wall). */
 export function resolveProps(pos: { x: number; z: number }, radius: number, relaxed?: Relaxed | null): void {
+  const up = standsAloft();
   for (const o of G.arena.obstacles) {
+    // (on the other floor of two, walked by: under a loft, what stands up there)
+    if (o.aloft !== undefined && o.aloft !== up) continue;
     const dx = pos.x - o.x, dz = pos.z - o.z;
     // (a seat's circles nearer: walking up to sit and leaving it, `entities/sitting.ts`)
     const min = o.r + (relaxed?.circles.includes(o) ? Math.min(radius, relaxed.r) : radius);

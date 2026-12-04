@@ -17,7 +17,7 @@ import { HOUSE_OBJECTS } from '../../../src/data/houses';
 import { arrangementOf, keepArrangement } from '../../../src/loot/decor';
 import { goUse, labelSays, objectNear, villageObject } from '../../../src/game/village';
 import { curioSpotShown } from '../../../src/ui/screens/curioSpot/curioSpot';
-import { groundHeight } from '../../../src/world/ground';
+import { aloftAt, groundHeight, onStorey } from '../../../src/world/ground';
 import type { VillageObject } from '../../../src/data/village';
 import { showHomeDecor } from '../../../src/world/homeDecor';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
@@ -93,6 +93,10 @@ const NEAR_LEVEL = 0.9;
 /** Whether a body stands at (x, z) at `floor`'s height, as the body is held when he walks (clear of the obstacles
  *  and the wall's outlines by his radius alone). */
 function standsAt(x: number, z: number, floor: number): boolean {
+  return onStorey(aloftAt(floor), () => standsOn(x, z, floor));
+}
+/** `standsAt` on the floor the bodies stand on now. */
+function standsOn(x: number, z: number, floor: number): boolean {
   const radius = G.player.radius;
   if (Math.abs(groundHeight(x, z) - floor) > LEVEL) return false;
   if (G.arena.obstacles.some((ob) => ob.h >= 0.3 && Math.hypot(x - ob.x, z - ob.z) < ob.r + radius)) return false;
@@ -129,7 +133,7 @@ function placeWithin(o: VillageObject, facing: number, nearest = false): [number
       const x = o.at[0] + Math.sin(turn) * o.reach * ring;
       const z = o.at[1] + Math.cos(turn) * o.reach * ring;
       if (!standsAt(x, z, o.floor ?? 0)) continue;
-      if (nearest && nearestAt(x, z) !== o) continue;
+      if (nearest && onStorey(aloftAt(o.floor ?? 0), () => nearestAt(x, z)) !== o) continue;
       return [x, z];
     }
   }
@@ -160,7 +164,7 @@ async function usedByE(lab: Lab, f: Findings, spot: SpotId, stepped: Set<string>
   const o = villageObject(spotObjectId(spot))!;
   const place = placeWithin(o, DISPLAY_SPOTS[spot].turn, true);
   if (!place) return null;
-  await standAt(lab, place[0], place[1], Math.atan2(o.at[0] - place[0], o.at[1] - place[1]), 'top');
+  await standAt(lab, place[0], place[1], Math.atan2(o.at[0] - place[0], o.at[1] - place[1]), 'top', o.floor ?? 0);
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.step(SETTLE);
   const wanted = opensAt(spot);
@@ -186,12 +190,13 @@ async function usedByE(lab: Lab, f: Findings, spot: SpotId, stepped: Set<string>
 }
 
 /** Spot `spot` clicked from the room's middle (`goUse`), as a player clicks it from above: whether he walked there and
- *  its dialog opened within `WALK_MOST` frames. */
+ *  its dialog opened within `WALK_MOST` frames, at the spot of its stack it opens (`opensAt`, as E's is: the open
+ *  shelf's, read against its first board, were said not walked to though he came and the dialog opened). */
 async function walkedTo(lab: Lab, spot: SpotId): Promise<boolean> {
   const o = villageObject(spotObjectId(spot))!;
   await standAt(lab, MIDDLE[0], MIDDLE[1], Math.PI, 'top');
   goUse(o);
-  const came = await lab.until(() => curioSpotShown() === spot, WALK_MOST, '').then(() => true, () => false);
+  const came = await lab.until(() => curioSpotShown() === opensAt(spot), WALK_MOST, '').then(() => true, () => false);
   // (Esc only where a dialog is up: with none it opens the pause menu, which holds the next walk)
   if (open()) await lab.step(1, () => ({ keys: ['escape'] }));
   G.player.walkTo = null;
@@ -201,9 +206,9 @@ async function walkedTo(lab: Lab, spot: SpotId): Promise<boolean> {
 
 /** Every spot reached: by E at its object, stood where that's the nearest, or by the arrows of a piece of furniture
  *  E opened (a problem where a spot is reached neither way); and every spot clicked from the room's middle, said
- *  alone: the hero's walk finds its way over a grid that keeps a body a margin off every line (world/walkPath.ts),
- *  and the loft's stair and the lane between it and the west wall's furniture are narrower than that, though his body
- *  walks them (#1076's review round: a follow-up of its own). */
+ *  alone: the hero's walk finds its way over a grid that keeps a body a margin off every line (world/walkPath.ts), and
+ *  over the loft's stair to the loft's spots (since #1076's review, each walked to: the lane between the stair and
+ *  the west wall's furniture a body's width and the margin's). */
 async function everySpotUsed(lab: Lab, f: Findings): Promise<void> {
   const stepped = new Set<string>();
   const byE: SpotId[] = [];

@@ -288,7 +288,8 @@ export class Player {
   /** whether the hero may cast (in the village, in its training yard alone: game/village.ts) */
   armed = true;
   /** where he walks of himself, with no key or stick held (the village: an object clicked, walked to and used), or
-   *  null; a key or the stick takes him back */
+   *  null; a key or the stick takes him back. Its y is the height of the floor the spot is on (0 but where the place
+   *  has two floors: up in Your House's loft) */
   walkTo: Vec3 | null = null;
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
@@ -1154,7 +1155,8 @@ export class Player {
   private routeStep(to: Vec3): [number, number] {
     if (this.routeFor !== to) {
       this.routeFor = to;
-      this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius);
+      // (`to.y`: the height of the floor it's on, where the place has two: up in the loft from the room under it)
+      this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius, to.y);
     }
     while (this.route.length > 1) {
       const [x, z] = this.route[0];

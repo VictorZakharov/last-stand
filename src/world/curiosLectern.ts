@@ -148,5 +148,7 @@ export function curiosLectern(room: Room, M: Mats): void {
   box(g, 0.13, 0.02, 0.13, -LEDGE.x, LEDGE.y - 0.02, 0, M.timber);
   drum(g, 0.045, 0.03, 0.02, -LEDGE.x, LEDGE.y, 0, M.brass, 12);
   candle(g, M, -LEDGE.x, LEDGE.y + 0.02, 0, 0.14, CANDLE);
-  room.obstacles.push({ x, z, r: 0.3, h: 1.2 });
+  // (its footprint its foot's round step, the ledges over a body's knee: between it and the stair's foot a body walks
+  // with the walk planner's margin to spare, Victor's review)
+  room.obstacles.push({ x, z, r: 0.25, h: 1.2 });
 }

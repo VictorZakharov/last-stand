@@ -32,10 +32,27 @@ export interface Relief {
   slopeZ?: Float32Array;
   /** false: no dais in the middle (the village's square is level with its lanes; its floor is its relief alone) */
   dais?: boolean;
+  /** a floor over part of this one, walked under and on (Your House's loft, world/homeLoft.ts): its own heights over
+   *  the same grid (this one's where nothing is over it, and both alike where a stair joins them), the height a body
+   *  stands at or over to be on it (`standAt`), its top, and the way between the two: points up the stair from
+   *  before its foot on the lower floor to past its head on the upper (x, z), walked through in turn */
+  upper?: Storey;
+}
+
+/** A relief's upper floor (`Relief.upper`). */
+export interface Storey {
+  heights: Float32Array;
+  from: number;
+  top: number;
+  stair: readonly (readonly [number, number])[];
 }
 
 /** the biome's relief, if it has one (the arena sets it as it switches biome) */
 let relief: Relief | null = null;
+/** whether the bodies stand on the relief's upper floor (a place with one is the hero's alone: his house) */
+let aloft = false;
+/** the relief as its upper floor has it, for its copies (`reliefNow`) */
+let upperView: Relief | null = null;
 /** how many times the relief was set, so a copy of it (the engine's) knows when to take it again */
 let reliefSets = 0;
 function bakeReliefSlopes(r: Relief): void {
@@ -62,6 +79,8 @@ function bakeReliefSlopes(r: Relief): void {
 export function setRelief(r: Relief | null): void {
   if (r && (!r.slopeX || !r.slopeZ)) bakeReliefSlopes(r);
   relief = r;
+  aloft = false;
+  upperView = r?.upper ? { ...r, heights: r.upper.heights } : null;
   reliefSets++;
 }
 
@@ -70,9 +89,52 @@ export function reliefStamp(): number {
   return reliefSets;
 }
 
-/** the relief the floor has now (the lab's `legtape` writes it for Bulwark's port of the animation) */
+/** the relief the floor has now, as the floor the bodies stand on has it (the lab's `legtape` writes it for Bulwark's
+ *  port of the animation) */
 export function reliefNow(): Relief | null {
-  return relief;
+  return aloft && upperView ? upperView : relief;
+}
+
+/** The relief's upper floor, if it has one. */
+export const upperFloor = (): Storey | null => relief?.upper ?? null;
+
+/** whether the relief's upper floor is drawn (cut away from above while the hero is under it: world/homeLoft.ts) */
+let upperDrawn = true;
+/** Whether the relief's upper floor is drawn now, so a ray from the eye meets it (`core/input.ts`). */
+export const upperSeen = (): boolean => upperDrawn;
+/** The relief's upper floor drawn (`on`) or cut away. */
+export function showUpper(on: boolean): void { upperDrawn = on; }
+
+/** Whether the bodies stand on the relief's upper floor now. */
+export const standsAloft = (): boolean => aloft;
+
+/** Whether a floor `y` high is the relief's upper floor (none has one where the relief has none). */
+export const aloftAt = (y: number): boolean => !!relief?.upper && y >= relief.upper.from;
+
+/** The floor the bodies stand on set by the height the hero's feet are at (`y`): the relief's upper floor at its
+ *  `from` or over. Set where it changes alone, so the engine's copy is taken again only then. */
+export function standAt(y: number): void {
+  setAloft(aloftAt(y));
+}
+
+/** The bodies stood on the relief's upper floor (`up`, where it has one) or its lower. */
+export function setAloft(up: boolean): void {
+  const now = up && !!relief?.upper;
+  if (now === aloft) return;
+  aloft = now;
+  reliefSets++;
+}
+
+/** `read` with the bodies on the relief's upper floor (`up`) or its lower for its while, as they were after (no copy
+ *  taken again): a planner's grid or a spot read on the floor the hero isn't on. */
+export function onStorey<T>(up: boolean, read: () => T): T {
+  const was = aloft;
+  aloft = up && !!relief?.upper;
+  try {
+    return read();
+  } finally {
+    aloft = was;
+  }
 }
 
 /** the grid a relief is baked on (m): a root's top, 0.56 m across at its widest, over 4 or more cells */
@@ -126,7 +188,7 @@ function layCapsule(a: number[], b: number[], heights: Float32Array, n: number, 
 /** the relief's height at (x, z), between the grid's points; 0 off it, or with none */
 function reliefAt(x: number, z: number): number {
   if (!relief) return 0;
-  const { half, cell, n, heights } = relief;
+  const { half, cell, n } = relief, heights = aloft && relief.upper ? relief.upper.heights : relief.heights;
   const fx = (x + half) / cell, fz = (z + half) / cell;
   if (fx < 0 || fz < 0 || fx >= n - 1 || fz >= n - 1) return 0;
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = j * n + i;

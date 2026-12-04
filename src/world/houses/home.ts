@@ -11,11 +11,12 @@
 import { LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { HOME_CHEST } from '../../data/houses/home';
+import { HOME_CASES, HOME_SHELF } from '../../data/decor';
 import { takeStashChest } from '../village';
 import { dressHomeDecor } from '../homeDecor';
 import { dressDesk } from '../homeDesk';
 import { dressHomeFurniture } from '../homeFurniture';
-import { buildLoft } from '../homeLoft';
+import { buildLoft, keepBox } from '../homeLoft';
 import { watchCurios } from '../../ui/trophyCard';
 import {
   begin, box, CANDLE, candle, chandelier, drum, finish, framed, hearth, lantern, LANTERN,
@@ -87,10 +88,12 @@ export function build(group: Node): Room {
   b.updaters.push((dt) => chest.update(dt));
   // (a curio on display pointed at or tapped: its name, small, ui/trophyCard.ts)
   b.updaters.push(watchCurios());
-  // (no circle round it, nor the candlestand, nor the drawers: under the loft, a body is kept out of the nook by its
-  // edge, and a circle there kept him off the loft's floor over it)
+  // (its footprint on the floor under the loft, as the candlestand's and the drawers' are: walked by on the loft over
+  // them, world/homeLoft.ts)
+  keepBox(b, HOME_CHEST.x - 0.6, HOME_CHEST.z - 0.37, HOME_CHEST.x + 0.6, HOME_CHEST.z + 0.37, false);
   // (a brass candlestand by the chest's right, its candle at a man's chest: the room's tenth light)
-  const stand = { x: HOME_CHEST.x + 1.05, z: HOME_CHEST.z + 0.1 };
+  const stand = { x: HOME_CHEST.x + 0.92, z: HOME_CHEST.z + 0.1 };
+  obstacles.push({ x: stand.x, z: stand.z, r: 0.16, h: 1.2, aloft: false });
   drum(g, 0.12, 0.15, 0.04, stand.x, 0, stand.z, M.brass, 12);
   drum(g, 0.018, 0.022, 1.12, stand.x, 0.04, stand.z, M.brass, 8);
   drum(g, 0.06, 0.03, 0.04, stand.x, 1.16, stand.z, M.brass, 10);
@@ -102,7 +105,7 @@ export function build(group: Node): Room {
   framed(back, M, over, 3.35, 3.3, 0.96, 0.72);
   over.write((cx, w, h) => landscape(cx, w, h, 7));
   // --- the middle: a rug before the hearth and the chest ---
-  rug(g, M, 0.7, 0.4, 3.2, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43);
+  rug(g, M, 0.8, 0.4, 3.0, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43);
   // --- the west wall: the bookcases round a painting over the round table; the curios lectern by the door ---
   const west = onWall(g, id, 'west');
   const view = writing(M, 512, 640, 1.0, 1.25);
@@ -110,8 +113,10 @@ export function build(group: Node): Room {
   framed(west, M, view, -0.1, 1.75, 1.0, 1.25);
   view.write((cx, w, h) => landscape(cx, w, h, 19));
   lantern(west, M, -0.1, 2.75, 0, 0, 1, { ...LANTERN, intensity: 3.2 });
-  for (const z of [-1.9, 1.7]) obstacles.push({ x: -hx + 0.25, z: -z, r: 0.45, h: 2.6 });
-  obstacles.push({ x: -hx + 0.3, z: 1.2, r: 0.35, h: 2.6 });
+  // (the bookcases' and the open shelf's footprints against it, tight: circles round them stood out into the floor
+  // between them and the stair, Victor's review)
+  for (const kase of HOME_CASES.cases) keepBox(b, -hx, -kase.along - kase.wide / 2, -hx + HOME_CASES.deep + 0.04, -kase.along + kase.wide / 2);
+  keepBox(b, -hx, HOME_SHELF.z - HOME_SHELF.wide / 2, -hx + HOME_SHELF.deep + 0.03, HOME_SHELF.z + HOME_SHELF.wide / 2);
   // --- the east wall: the hearth, a reading desk by the door, a chest of drawers in the back corner ---
   const east = onWall(g, id, 'east');
   hearth(g, M, new Vec3(hx, 0, 0.25), -Math.PI / 2, high, b.updaters, obstacles);
@@ -125,6 +130,7 @@ export function build(group: Node): Room {
   box(drawers, DRAWERS.w, 0.08, DRAWERS.d - 0.04, 0, 0, 0, M.timber);
   box(drawers, DRAWERS.w, DRAWERS.high - 0.12, DRAWERS.d, 0, 0.08, 0, M.panel);
   box(drawers, DRAWERS.w + 0.04, 0.04, DRAWERS.d + 0.03, 0, DRAWERS.high - 0.04, 0, M.timber);
+  keepBox(b, hx - DRAWERS.d - 0.04, DRAWERS.z - DRAWERS.w / 2 - 0.02, hx, DRAWERS.z + DRAWERS.w / 2 + 0.02, false);
   for (let k = 0; k < 3; k++) {
     const y = 0.14 + k * 0.24;
     box(drawers, DRAWERS.w - 0.08, 0.2, 0.012, 0, y, DRAWERS.d / 2 + 0.004, M.oak);

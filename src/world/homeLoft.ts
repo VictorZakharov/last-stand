@@ -1,21 +1,32 @@
 // The player's house's loft (data/houses/home.ts `LOFT`, its furniture data/decor.ts `HOME_LOFT`; from Kenneth, of the
 // house as every other: "looks like the interior of all the other village houses", "Let's do a loft, but exterior has
 // to reflect it too"): a timber floor along the back wall on a beam and posts, a stair down from its front edge into
-// the room with a rail either side, a railing round what's open, and under the eaves' slope a bed (a straw mattress in
-// ticking, a wool blanket, a pillow), a blanket chest at its foot and a stand at its head, the chest's lid and the
-// stand's top each a curio's spot. Under it, the nook the stash's chest stands at the front of: a settle with a cushion
-// against the back wall, a shelf of pewter over it. The room's floor is its relief (world/ground.ts): the loft's floor
-// at its height, the stair a step a tread, so feet climb it as the village's stairs; a body is kept off every edge a
-// floor drops at by an outline from the floor to over the railing (world/wall.ts), so the stair is the only way up and
-// the nook is seen and never walked into. Nothing of it is a light: the room keeps its ten.
-import { DoubleSide, LitMaterial, Mesh, Node, Outline, Vec3 } from '../engine/api/index.ts';
+// the room with a rail either side, a railing round what's open, and on it a bedroom: a bed against the back wall (a
+// straw mattress in ticking, a wool blanket, a pillow), a blanket chest at its foot and a stand at its head (the chest's
+// lid and the stand's top each a curio's spot), a clothes press, a washstand under the back wall's window, a peg rail
+// with a cloak and a hat. The room's walls are framed over the loft's height (a girt, studs, knee braces under the
+// plate: from Victor's review, the loft's walls were "a blank orange haze"). Under it, walked into (from Victor's: "should
+// be possible to walk under too"), the nook the stash's chest stands at the front of: a settle against the back wall
+// with a cushion and a banner over it, a shelf of pewter, a rug.
+//
+// The room has two floors (`Relief.upper`, world/ground.ts): the room's, the stair's steps on it, and the loft's over
+// it, the stair's both. A body stands on the one his feet are at (`standAt`, each frame), and what stands on the other
+// is passed by: each piece of furniture is a tight footprint for the floor it stands on (`keepBox`), the loft's edges
+// kept off up there alone, the stair's sides on both, its head from under the loft. Seen from above with the hero under
+// it, the loft is cut away (a side of the room's own, `loft`, with the curios on its spots); over his shoulder up
+// there the camera stays under the ceiling's ridge beam, so no beam crosses between it and him (Victor's: "no AI slop",
+// the camera among the rafters cutting his head off). Nothing of it is a light: the room keeps its ten.
+import { DoubleSide, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
+import { G } from '../state';
 import { HOUSES } from '../data/houses';
-import { HOME_LOFT } from '../data/decor';
+import { DISPLAY_SPOTS, HOME_LOFT } from '../data/decor';
 import { LOFT } from '../data/houses/home';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
-import type { Relief } from './ground';
-import { banner, box, drum, rug, tankard, type Build, type Mats } from './rooms';
+import { showUpper, standAt, standsAloft, type Relief } from './ground';
+import { homeDecor } from './homeDecor';
+import { banner, box, drum, onWall, RIDGE_UNDER, rug, tankard, type Build, type Mats, type WallSide } from './rooms';
+import type { WallUse } from './wall';
 import { mulberry } from '../util';
 
 /** the relief's grid (m): a 5 cm cell over the room, so a step's edge is sharp under a foot (a tread is 20 cm) */
@@ -27,29 +38,67 @@ const RUN = (LOFT.stair.foot - LOFT.front) / LOFT.stair.steps;
  *  (wide, tall, apart), the posts under its front beam (side) */
 const FLOOR = { boards: 0.05, beam: [0.18, 0.26], joist: [0.09, 0.18, 0.55], post: 0.14 };
 /** where the posts under the front beam stand (x: by the stair's east side, two along the nook clear of the stash's
- *  chest, one by the east wall) */
-const POSTS = [LOFT.stair.x1 + 0.08, 1.35, 3.1, 4.48];
+ *  chest, one by the east wall), and the one at its west corner by the stair's head (the west beam spans from it to
+ *  the back wall: the space under the loft open to the room's west side). The two along the nook 2 m apart, before the
+ *  window seat: the way in under the loft from the room, a body through it with the walk planner's margin and a cell
+ *  of its grid to spare (1.75 apart, its grid found the way some times and not others) */
+const POSTS = [LOFT.stair.x1 + 0.08, 1.25, 3.25, 4.48];
+const WEST_POST = LOFT.stair.x0 + 0.07;
 /** the railings: a post's side and how far apart they stand at most, the rails' and the balusters' sides (m) */
 const RAIL = { post: 0.08, apart: 1.25, rail: [0.07, 0.06], baluster: 0.032, gap: 0.13 };
-/** how far the keep-offs stand over the loft's floor (m): past the railing, so the boom over his shoulder meets them
- *  from the room below, never from up there over it */
+/** how high a keep-off stands (m): from the floor past the railing (a body's circle is kept off its outline at a knee,
+ *  a hip and a head, world/wall.ts) */
 const KEEP_HIGH = LOFT.top + LOFT.rail;
+/** the height of the feet a body is on the loft's floor at or over (m: halfway up the stair, where both floors are
+ *  the stair's) */
+const ALOFT_FROM = LOFT.top / 2;
+/** the walk planner's way up the stair (m): before its foot on the room's floor, on its first step, on its last, and
+ *  past its head on the loft, each off its end (each passed within a stride, so he comes onto it square: from a point
+ *  by its foot alone he cut its newel's corner and stuck there) */
+const STAIR_WAY = { before: 1.1, first: -0.3, last: 0.3, past: -0.9 };
+/** the walls' framing over the loft's height: the girt's foot over the floor and its height (just over the west
+ *  bookcases' tops), its and the studs' depths off the wall, a stud's width, how far apart they stand, and a knee
+ *  brace's reach along and down from the plate */
+const FRAME = { girt: 2.62, girtH: 0.16, girtD: 0.07, studD: 0.06, stud: 0.12, apart: 1.15, brace: [0.6, 0.62] };
+/** where each wall's framing leaves room (the wall's own x, from its middle): its window, a lantern hung on it, the
+ *  painting over the bed, the hearth's breast */
+const FRAME_CLEAR: Record<WallSide, readonly (readonly [number, number])[]> = {
+  back: [[-0.65, 0.45], [2.75, 3.95]],
+  front: [],
+  west: [[-0.4, 0.2], [2.4, 3.5]],
+  east: [[-0.85, 1.35], [-3.5, -2.4]],
+};
 
-/** The height of the floor at (x, z): the loft's floor, the stair's steps, the room's floor (0). */
-export function loftFloorAt(x: number, z: number): number {
+/** The height of the floor at (x, z): on the loft's floor (`up`) or the room's under it, the stair's steps on both. */
+export function loftFloorAt(x: number, z: number, up = true): number {
   const [hx, hz] = HOUSES.home.half, { x0, x1, foot } = LOFT.stair, e = 1e-6;
-  if (x >= x0 - e && x <= hx + e && z >= -hz - e && z <= LOFT.front + e) return LOFT.top;
+  if (up && x >= x0 - e && x <= hx + e && z >= -hz - e && z <= LOFT.front + e) return LOFT.top;
   if (x >= x0 - e && x <= x1 + e && z > LOFT.front && z <= foot + e) {
     return Math.min(LOFT.top, Math.max(0, Math.ceil((foot - z) / RUN - 1e-6)) * RISE);
   }
   return 0;
 }
 
-/** The room's relief: `loftFloorAt` over its grid. */
+/** The room's relief: the room's floor and the stair (`loftFloorAt` under the loft) over its grid, the loft's over
+ *  it its upper floor. */
 function loftRelief(): Relief {
-  const { half, cell } = RELIEF, n = Math.round((2 * half) / cell) + 1, heights = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = loftFloorAt(i * cell - half, j * cell - half);
-  return { half, cell, n, heights, dais: false };
+  const { half, cell } = RELIEF, n = Math.round((2 * half) / cell) + 1;
+  const heights = new Float32Array(n * n), upper = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      heights[j * n + i] = loftFloorAt(i * cell - half, j * cell - half, false);
+      upper[j * n + i] = loftFloorAt(i * cell - half, j * cell - half, true);
+    }
+  }
+  const { x0, x1, foot } = LOFT.stair, mid = (x0 + x1) / 2;
+  return {
+    half, cell, n, heights, dais: false,
+    upper: {
+      heights: upper, from: ALOFT_FROM, top: LOFT.top,
+      stair: [[mid, foot + STAIR_WAY.before], [mid, foot + STAIR_WAY.first], [mid, LOFT.front + STAIR_WAY.last],
+        [mid, LOFT.front + STAIR_WAY.past]],
+    },
+  };
 }
 
 /** A box of side `w` by `h` along the line from `a` to `b` (its length), added to `g`. */
@@ -62,21 +111,38 @@ function beam(g: Node, a: Vec3, b: Vec3, w: number, h: number, m: LitMaterial): 
   return mesh;
 }
 
-/**
- * A line a body is kept off from (x0, z0) to (x1, z1), from the floor to `KEEP_HIGH` (world/wall.ts outlines it: the
- * same both sides, however high he stands): drawn nowhere, in the room's wall alone, placed as the room's group is.
- */
-function keepOff(b: Build, x0: number, z0: number, x1: number, z1: number): void {
+/** `mesh` into the room's wall alone, drawn nowhere, placed as the room's group is (hulled: a body is kept off its
+ *  outline), `use` what it is to what moves, `aloft` the floor it's on of the two (unset, both). */
+function intoWall(b: Build, mesh: Mesh, use: WallUse, aloft?: boolean): void {
   const holder = new Node();
   holder.position.copy(b.g.position);
   holder.rotation.copy(b.g.rotation);
   holder.scale.copy(b.g.scale);
+  holder.add(mesh);
+  b.wall.add(holder, false, use, true, aloft);
+}
+
+/**
+ * A line a body is kept off from (x0, z0) to (x1, z1), from the floor to `KEEP_HIGH` (world/wall.ts outlines it: the
+ * same both sides): on floor `aloft` of the two alone (unset, both), and met by the camera's boom as a wall (`use`
+ * 'wall': the stair's sides) or by nothing but a body ('keep': the loft's edges, the stair's head from under it).
+ */
+function keepOff(b: Build, x0: number, z0: number, x1: number, z1: number, use: WallUse, aloft?: boolean): void {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const mesh = new Mesh(shapes.box(len, KEEP_HIGH, 0.08), b.M.panel);
   mesh.position.set((x0 + x1) / 2, KEEP_HIGH / 2, (z0 + z1) / 2);
   mesh.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
-  holder.add(mesh);
-  b.wall.add(holder, false, 'wall', true);
+  intoWall(b, mesh, use, aloft);
+}
+
+/** A piece of furniture's footprint a body is kept off, from x0 to x1 and z0 to z1 (the room's frame), on floor
+ *  `aloft` of the two (unset, both): tight to what's drawn, where a circle round a long piece blocked the floor beside
+ *  it (Victor's review: "this area should be walkable"). Met by nothing but a body. */
+export function keepBox(b: Build, x0: number, z0: number, x1: number, z1: number, aloft?: boolean): void {
+  const y = aloft ? LOFT.top : 0, high = Math.max(KEEP_HIGH, y + 2);
+  const mesh = new Mesh(shapes.box(x1 - x0, high, z1 - z0), b.M.panel);
+  mesh.position.set((x0 + x1) / 2, high / 2, (z0 + z1) / 2);
+  intoWall(b, mesh, 'keep', aloft);
 }
 
 /** A railing on the loft's floor from (x0, z0) to (x1, z1): posts at its ends and between, a handrail and a foot rail,
@@ -110,9 +176,10 @@ function cloth(M: Mats, w: number, h: number, draw: (cx: CanvasRenderingContext2
 }
 
 /** The bedding's cloths, made once: the mattress's ticking (a coarse linen striped in faded blue, its straw showing
- *  through in lumps) and the blanket's wool (a russet check, worn), the pillow's linen the ticking's. */
-let bedding: { ticking: LitMaterial; wool: LitMaterial } | null = null;
-function beddingOf(M: Mats): { ticking: LitMaterial; wool: LitMaterial } {
+ *  through in lumps), the blanket's wool (a russet check, worn), the pillow's linen the ticking's, and the cloak's
+ *  felted wool (a dark green, its weave and wear). */
+let bedding: { ticking: LitMaterial; wool: LitMaterial; felt: LitMaterial } | null = null;
+function beddingOf(M: Mats): { ticking: LitMaterial; wool: LitMaterial; felt: LitMaterial } {
   if (bedding) return bedding;
   const rng = mulberry(1076);
   const ticking = cloth(M, 256, 256, (cx) => {
@@ -137,7 +204,14 @@ function beddingOf(M: Mats): { ticking: LitMaterial; wool: LitMaterial } {
       cx.fillRect(rng() * 256, rng() * 256, 2, 2);
     }
   });
-  bedding = { ticking, wool };
+  const felt = cloth(M, 128, 128, (cx) => {
+    cx.fillStyle = '#2e3a26'; cx.fillRect(0, 0, 128, 128);
+    for (let k = 0; k < 1600; k++) {
+      cx.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(200,210,160,0.06)';
+      cx.fillRect(rng() * 128, rng() * 128, 1 + rng() * 2, 1 + rng() * 2);
+    }
+  });
+  bedding = { ticking, wool, felt };
   return bedding;
 }
 
@@ -153,9 +227,8 @@ function shaped(geometry: ReturnType<typeof shapes.box>, move: (p: Vec3) => void
   return geometry;
 }
 
-/** The bed under the eaves along the back wall, its head at the east wall: an oak frame (posts, a headboard of
- *  planks, rails on a slatted base), its straw mattress, a pillow and the blanket thrown over it, falling over its
- *  front side. */
+/** The bed along the back wall, its head at the east wall: an oak frame (posts, a headboard of planks, rails on a
+ *  slatted base), its straw mattress, a pillow and the blanket thrown over it, falling over its front side. */
 function bed(g: Node, M: Mats): void {
   const { x0, x1, z0, z1 } = HOME_LOFT.bed, y = LOFT.top, W = x1 - x0, D = z1 - z0, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
   const { ticking, wool } = beddingOf(M);
@@ -245,10 +318,98 @@ function bedsideStand(g: Node, M: Mats): void {
   box(g, 0.24, 0.05, 0.2, x, y + 0.18, z, beddingOf(M).ticking);
 }
 
-/** The nook under the loft, behind the stash's chest: a settle against the back wall with a wool cushion, a shelf of
- *  pewter over it, a rag rug on its floor. */
-function nook(g: Node, M: Mats, hz: number): void {
-  const x0 = 1.95, x1 = 3.35, mx = (x0 + x1) / 2, back = -hz;
+/** what stands against the back wall up in the loft west of the bed (the room's frame: each one's middle along the
+ *  wall, its width, depth and height; the press and the washstand stand off the wall by a hand, clear of its framing) */
+const UP_THERE = {
+  press: { x: -1.5, w: 0.9, d: 0.5, high: 1.85 },
+  wash: { x: -0.1, w: 0.6, d: 0.42, high: 0.76 },
+  pegs: { x: 1.0, w: 0.9, at: 1.5, cloak: 1.0 },
+  off: 0.08,
+};
+
+/** The clothes press against the back wall (into `g`): a tall cupboard of oak on a plinth, two panelled doors with
+ *  iron hinges and a ring each, a cornice; and its footprint. */
+function clothesPress(b: Build, g: Node): void {
+  const { M } = b, { x, w, d, high } = UP_THERE.press, [, hz] = HOUSES.home.half, y = LOFT.top;
+  const z = -hz + UP_THERE.off + d / 2, front = z + d / 2;
+  box(g, w, 0.1, d - 0.02, x, y, z, M.timber);
+  box(g, w, high - 0.18, d, x, y + 0.1, z, M.panel);
+  box(g, w + 0.06, 0.08, d + 0.05, x, y + high - 0.08, z + 0.01, M.oak);
+  for (const sx of [-1, 1]) {
+    const dx = x + sx * (w / 4);
+    // (each door's frame and its sunk panel, its hinges at the press's side, its ring by the meeting stiles)
+    box(g, w / 2 - 0.03, high - 0.32, 0.02, dx, y + 0.18, front + 0.01, M.oak);
+    box(g, w / 2 - 0.15, high - 0.6, 0.012, dx, y + 0.32, front + 0.025, M.panel);
+    for (const hy of [0.4, high - 0.42]) box(g, 0.1, 0.03, 0.006, x + sx * (w / 2 - 0.06), y + hy, front + 0.024, M.iron);
+    const ring = new Mesh(shapes.torus(0.025, 0.005, 6, 12), M.iron);
+    ring.position.set(x + sx * 0.05, y + high * 0.5, front + 0.03);
+    g.add(ring);
+  }
+  keepBox(b, x - w / 2 - 0.04, -hz, x + w / 2 + 0.04, front + 0.04, true);
+}
+
+/** The washstand under the back wall's window (into `g`): four turned legs, a shelf, a top with a bowl in it and a
+ *  jug on its shelf, a towel over its rail; and its footprint. */
+function washstand(b: Build, g: Node): void {
+  const { M } = b, { x, w, d, high } = UP_THERE.wash, [, hz] = HOUSES.home.half, y = LOFT.top;
+  const z = -hz + UP_THERE.off + d / 2;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    drum(g, 0.018, 0.022, high - 0.03, x + sx * (w / 2 - 0.04), y, z + sz * (d / 2 - 0.04), M.oak, 8);
+  }
+  box(g, w, 0.03, d, x, y + high - 0.03, z, M.oak);
+  box(g, w - 0.06, 0.02, d - 0.06, x, y + 0.2, z, M.oak);
+  // (a rail across its front for the towel, a linen towel hung over it)
+  box(g, w - 0.04, 0.025, 0.025, x, y + high - 0.12, z + d / 2 + 0.02, M.oak);
+  box(g, 0.3, 0.32, 0.008, x + 0.1, y + high - 0.43, z + d / 2 + 0.04, beddingOf(M).ticking);
+  // (the bowl in its top and the jug on the shelf, earthenware: the room's pewter's for the lip, the panel's for the clay)
+  const bowl = new Mesh(shapes.lathe([[0.05, 0], [0.1, 0.03], [0.14, 0.08], [0.15, 0.09], [0.14, 0.09], [0.13, 0.08],
+    [0.09, 0.035], [0.0, 0.03]].map(([r, h]) => new Vec2(r, h)), 18), M.pewter);
+  bowl.position.set(x, y + high, z);
+  bowl.castShadow = bowl.receiveShadow = true;
+  g.add(bowl);
+  const jug = new Mesh(shapes.lathe([[0.06, 0], [0.085, 0.06], [0.09, 0.14], [0.06, 0.22], [0.05, 0.26], [0.065, 0.29],
+    [0.06, 0.295], [0.0, 0.29]].map(([r, h]) => new Vec2(r, h)), 16), M.pewter);
+  jug.position.set(x - 0.12, y + 0.22, z);
+  jug.castShadow = jug.receiveShadow = true;
+  g.add(jug);
+  keepBox(b, x - w / 2 - 0.03, -hz, x + w / 2 + 0.03, z + d / 2 + 0.07, true);
+}
+
+/** A peg rail on the back wall, a cloak hung from one peg and a hat on the next; and the cloak's footprint. */
+function pegRail(b: Build): void {
+  const { g, M } = b, { x, w, at, cloak } = UP_THERE.pegs, [, hz] = HOUSES.home.half, y = LOFT.top + at;
+  const back = onWall(g, 'home', 'back');
+  box(back, w, 0.09, 0.03, x, y, 0.075, M.oak);
+  for (const k of [-1, 0, 1]) {
+    const peg = drum(back, 0.014, 0.018, 0.1, x + k * 0.3, y + 0.03, 0.14, M.timber, 8);
+    peg.rotation.x = Math.PI / 2 - 0.25;
+  }
+  // (the cloak: a hood gathered at the peg, falling in folds wider at the hem, a hand off the wall)
+  const { felt } = beddingOf(M);
+  const fall = new Mesh(shaped(shapes.cylinder(0.12, 0.26, cloak, 14, 6, true), (p) => {
+    const down = (cloak / 2 - p.y) / cloak;
+    p.z *= 0.45;
+    p.x += Math.sin(p.z * 30 + down * 3) * 0.015 * down;
+    p.z += Math.sin(Math.atan2(p.z, p.x) * 7) * 0.02 * down;
+  }), felt);
+  (fall.material as LitMaterial).side = DoubleSide;
+  fall.position.set(x - 0.3, y + 0.05 - cloak / 2, 0.19);
+  fall.castShadow = fall.receiveShadow = true;
+  back.add(fall);
+  const hood = new Mesh(shapes.sphere(0.12, 12, 8), felt);
+  hood.scale.set(1, 0.8, 0.6);
+  hood.position.set(x - 0.3, y + 0.05, 0.2);
+  back.add(hood);
+  // (a felt hat on the middle peg: a crown and a brim)
+  drum(back, 0.08, 0.1, 0.11, x, y + 0.02, 0.24, felt, 14);
+  drum(back, 0.17, 0.17, 0.01, x, y + 0.02, 0.24, felt, 18);
+  keepBox(b, x - 0.62, -hz, x + 0.02, -hz + 0.34, true);
+}
+
+/** The nook under the loft, behind the stash's chest: a settle against the back wall with a wool cushion and a banner
+ *  over it, a shelf of pewter beside it, a rag rug before it; the settle's footprint. */
+function nook(b: Build, hz: number): void {
+  const { g, M } = b, x0 = 1.95, x1 = 3.35, mx = (x0 + x1) / 2, back = -hz;
   box(g, x1 - x0, 0.05, 0.42, mx, 0.4, back + 0.25, M.oak);
   box(g, x1 - x0, 0.42, 0.42, mx, 0, back + 0.25, M.panel);
   box(g, x1 - x0, 0.72, 0.05, mx, 0.45, back + 0.06, M.panel);
@@ -257,82 +418,151 @@ function nook(g: Node, M: Mats, hz: number): void {
   cushion.position.set(mx, 0.485, back + 0.26);
   cushion.castShadow = cushion.receiveShadow = true;
   g.add(cushion);
-  // (a shelf over it on two brackets, pewter on it)
-  box(g, x1 - x0, 0.035, 0.2, mx, 1.5, back + 0.1, M.oak);
-  for (const sx of [x0 + 0.2, x1 - 0.2]) box(g, 0.04, 0.18, 0.15, sx, 1.32, back + 0.08, M.timber);
-  for (const [k, metal] of [[0, true], [1, false], [2, true]] as const) tankard(g, M, x0 + 0.35 + k * 0.35, 1.535, back + 0.1, metal);
+  keepBox(b, x0 - 0.03, back, x1 + 0.03, back + 0.48, false);
+  // (the banner over it on the wall, its rod under the joists)
+  const wall = onWall(g, 'home', 'back');
+  banner(wall, M, mx, LOFT.top - 0.34, [0.36, 0.2, 0.08], mulberry(1077), 0.5);
+  // (a shelf on two brackets west of it, pewter on it)
+  const sx0 = 0.55, sx1 = 1.6;
+  box(g, sx1 - sx0, 0.035, 0.2, (sx0 + sx1) / 2, 1.5, back + 0.1, M.oak);
+  for (const sx of [sx0 + 0.15, sx1 - 0.15]) box(g, 0.04, 0.18, 0.15, sx, 1.32, back + 0.08, M.timber);
+  for (const [k, metal] of [[0, true], [1, false], [2, true]] as const) tankard(g, M, sx0 + 0.22 + k * 0.3, 1.535, back + 0.1, metal);
   const floor = new Node();
   g.add(floor);
   rug(floor, M, mx, back + 0.95, 1.5, 0.8, ['#4a3a2a', '#a07a4a', '#3a4a3a'], 77);
 }
 
-/** The eaves' slope over the loft: rafters and boards from the back wall up to under the ceiling's beams, a board
- *  closing it to the ceiling there; in the ceiling's group (cut away with it from above), and cut away itself while the
- *  camera is over it (a side of the room's own, `eaves`). It's kept out of the room's wall: the boom met it, and on the
- *  loft facing the room the camera, its way back under the slope's 1.5 m of headroom, stood in the hero's head. */
-function eaves(b: Build, high: number): void {
-  const [hx, hz] = HOUSES.home.half, { low, out } = LOFT.eaves;
-  const ceiling = b.g.getObjectByName('ceiling');
-  if (!ceiling) throw new Error('the loft finds no ceiling in the room');
-  const slope = new Node();
-  slope.name = 'eaves';
-  ceiling.add(slope);
-  // (its top under the cross beams' undersides, `RIDGE_UNDER`'s neighbour 0.26 under the ceiling, a hair clear)
-  const topY = high - 0.3, a = new Vec3(0, low, -hz), z1 = -hz + out, c = new Vec3(0, topY, z1);
-  const along = c.clone().sub(a), len = along.length(), n = along.clone().normalize();
-  // (its boards over the rafters: their underside the room sees, between)
-  const boards = new Mesh(shapes.box(hx * 2, 0.04, len), b.M.panel);
-  boards.position.copy(a).addScaledVector(along, 0.5).add(new Vec3(0, 0.07, 0));
-  boards.quaternion.setFromUnitVectors(new Vec3(0, 0, 1), n);
-  boards.castShadow = boards.receiveShadow = true;
-  slope.add(boards);
-  for (let x = -hx + 0.25; x < hx; x += 0.8) beam(slope, new Vec3(x, a.y, a.z), new Vec3(x, c.y, c.z), 0.08, 0.12, b.M.timber);
-  // (a plate under it along the back wall, and the board closing it up to the ceiling's planks)
-  box(slope, hx * 2, 0.12, 0.14, 0, low - 0.1, -hz + 0.07, b.M.timber);
-  box(slope, hx * 2, high - topY - 0.09, 0.04, 0, topY + 0.09, z1 + 0.02, b.M.panel);
-  b.sides.push({ group: slope, outside: (e) => e.z < z1 + 0.05 && e.y > eavesUnder(e.z) - 0.1 });
+/** Wall `side`'s framing over the loft's height: a girt along it, studs from it to the plate every `FRAME.apart`
+ *  but where the wall's posts or what hangs on it stand, a knee brace either way under the plate from each of its
+ *  posts (`shell`'s, at its ends and on a long wall its quarters). In the wall's frame, so it goes with it as the camera
+ *  cuts it away. */
+function framing(g: Node, M: Mats, side: WallSide, high: number): void {
+  const [hx, hz] = HOUSES.home.half, length = side === 'back' || side === 'front' ? hx * 2 : hz * 2;
+  const wall = onWall(g, 'home', side), clear = FRAME_CLEAR[side];
+  // (the wall's posts where `shell` builds them: none by its door or a window)
+  const holes = side === 'front'
+    ? [{ x: 0, half: 0.6 }, { x: -hx * 0.55, half: 0.45 }, { x: hx * 0.55, half: 0.45 }]
+    : (HOUSES.home.windows ?? []).filter((w) => w.side === side).map((w) => ({ x: w.x, half: 0.45 }));
+  const posts = [-length / 2 + 0.1, length / 2 - 0.1, ...(length > 8 ? [-length / 4, length / 4] : [])]
+    .filter((x) => !holes.some((h) => Math.abs(h.x - x) < h.half + 0.2));
+  const free = (x: number, room: number): boolean => clear.every(([a, b]) => x + room < a || x - room > b);
+  // (the girt, in runs between what it leaves room for: the side walls stop short of the front's and back's faces)
+  const end = length / 2 - (side === 'west' || side === 'east' ? 0.07 : 0);
+  let from = -end;
+  for (const [a, b] of [...clear].sort((p, q) => p[0] - q[0])) {
+    if (a > from) box(wall, a - from, FRAME.girtH, FRAME.girtD, (from + a) / 2, FRAME.girt, FRAME.girtD / 2, M.timber);
+    from = Math.max(from, b);
+  }
+  if (end > from) box(wall, end - from, FRAME.girtH, FRAME.girtD, (from + end) / 2, FRAME.girt, FRAME.girtD / 2, M.timber);
+  const plate = high - 0.2, up = FRAME.girt + FRAME.girtH;
+  // (from the wall's middle out each way, a stud every `apart` short of its ends)
+  for (let k = -Math.floor(length / 2 / FRAME.apart); k * FRAME.apart < length / 2 - 0.3; k++) {
+    const x = k * FRAME.apart;
+    if (Math.abs(x) > length / 2 - 0.3 || posts.some((p) => Math.abs(p - x) < 0.35) || !free(x, FRAME.stud / 2 + 0.02)) continue;
+    box(wall, FRAME.stud, plate - up, FRAME.studD, x, up, FRAME.studD / 2, M.timber);
+  }
+  const [along, down] = FRAME.brace;
+  for (const p of posts) {
+    for (const s of [-1, 1]) {
+      const to = p + s * (along + 0.1);
+      if (Math.abs(to) > length / 2 - 0.1 || !free(p + s * 0.4, along / 2)) continue;
+      beam(wall, new Vec3(p + s * 0.1, plate - down, FRAME.studD / 2), new Vec3(to, plate + 0.01, FRAME.studD / 2), 0.1, FRAME.studD, M.timber);
+    }
+  }
 }
 
-/** The eaves' slope's underside over z (m: from the back wall, `LOFT.eaves.low`, to its top under the ceiling's beams). */
-export function eavesUnder(z: number): number {
-  const [, hz] = HOUSES.home.half, { low, out } = LOFT.eaves, topY = HOUSES.home.high - 0.3;
-  return low + Math.min(1, Math.max(0, (z + hz) / out)) * (topY - low);
+/** The camera's ceiling up there: a plane in the room's wall alone (drawn nowhere) at the ridge beam's underside, so
+ *  the boom over his shoulder in the loft stays under every beam of the ceiling and none crosses between it and him
+ *  (from Victor's review, the camera among the beams with his head cut off). */
+function cameraCeiling(b: Build, high: number): void {
+  const [hx, hz] = HOUSES.home.half;
+  const mesh = new Mesh(shapes.box(hx * 2, 0.02, hz * 2), b.M.panel);
+  mesh.position.set(0, high - RIDGE_UNDER - 0.01, 0);
+  const holder = new Node();
+  holder.position.copy(b.g.position);
+  holder.rotation.copy(b.g.rotation);
+  holder.scale.copy(b.g.scale);
+  holder.add(mesh);
+  b.wall.add(holder, false);
 }
 
-/** The loft built into the room (its group `b.g`, `high` its ceiling's height): what it's made of, its keep-offs in
- *  the room's wall, the beds and spots up there and the nook under it. Returns the room's floor as relief. */
+/** The loft cut away from above while the hero stands under it (a side of the room's own, `loft`), and the curios on
+ *  its spots with it: from above, its floor hid him wherever he went under it. The cut is said to the floor's picking
+ *  (`showUpper`: a click then goes to the floor under it). */
+/** how far under the loft's floor its underside is (m: its boards and joists, its beams a little lower): an eye over
+ *  it, the hero under the loft, has the loft cut away */
+const UNDERSIDE = 0.3;
+const _him = new Vec3();
+/** whether the hero stands under the loft (on the room's floor within its footprint and a hand), set by cutFromAbove */
+let heroUnder = (): boolean => false;
+function cutFromAbove(b: Build, loft: Node): void {
+  const _eye = new Vec3();
+  let was = false;
+  heroUnder = () => {
+    const p = G.player?.obj.position;
+    if (!p || standsAloft()) return false;
+    const [hx, hz] = HOUSES.home.half, { front } = LOFT, { x0 } = LOFT.stair, him = b.g.worldToLocal(_him.copy(p));
+    return him.x > x0 - 0.4 && him.x < hx && him.z > -hz && him.z < front + 0.4;
+  };
+  b.sides.push({
+    group: loft,
+    outside: (eye) => {
+      b.g.worldToLocal(_eye.copy(eye));
+      const cut = heroUnder() && _eye.y > LOFT.top - UNDERSIDE;
+      // (the curios on the loft's spots, shown as the slot has them while it's drawn: world/homeDecor.ts)
+      for (const p of homeDecor()) {
+        if (!p.spot || DISPLAY_SPOTS[p.spot].on !== 'loft') continue;
+        if (cut) p.piece.visible = false;
+        else if (was) p.piece.visible = p.shown;
+      }
+      if (cut !== was) showUpper(!cut);
+      was = cut;
+      return cut;
+    },
+  });
+}
+
+/** The loft built into the room (its group `b.g`, `high` its ceiling's height): what it's made of, its keep-offs and
+ *  footprints in the room's wall, the bedroom up there, the nook under it, the walls' framing over it. Returns the
+ *  room's floors as relief. */
 export function buildLoft(b: Build, high: number): Relief {
   const { g, M } = b, [hx, hz] = HOUSES.home.half, { top, front } = LOFT, { x0, x1, foot } = LOFT.stair;
+  // (what's cut away from above as he goes under it: its floor and all that's on it)
+  const loft = new Node();
+  loft.name = 'loft';
+  g.add(loft);
   // --- its floor: boards on joists, a beam along its front and west edges on posts ---
   const deck = new Mesh(shapes.plane(hx - x0, hz + front).rotateX(-Math.PI / 2), M.floor);
   const uv = deck.geometry.attributes.uv;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (hx - x0) * 0.5, uv.getY(k) * (hz + front) * 0.5);
   deck.position.set((x0 + hx) / 2, top, (front - hz) / 2);
   deck.receiveShadow = true;
-  g.add(deck);
-  const under = box(g, hx - x0, FLOOR.boards, hz + front, (x0 + hx) / 2, top - 0.01 - FLOOR.boards, (front - hz) / 2, M.panel);
+  loft.add(deck);
+  const under = box(loft, hx - x0, FLOOR.boards, hz + front, (x0 + hx) / 2, top - 0.01 - FLOOR.boards, (front - hz) / 2, M.panel);
   const [bd, bh] = FLOOR.beam, beamFoot = top - 0.012 - bh;
-  const frontBeam = box(g, hx - x0 + 0.02, bh, bd, (x0 + hx) / 2, beamFoot, front + 0.02 - bd / 2, M.timber);
-  const westBeam = box(g, bd, bh, hz + front - bd, x0 - 0.02 + bd / 2, beamFoot, (front - bd - hz) / 2, M.timber);
+  const frontBeam = box(loft, hx - x0 + 0.02, bh, bd, (x0 + hx) / 2, beamFoot, front + 0.02 - bd / 2, M.timber);
+  const westBeam = box(loft, bd, bh, hz + front - bd, x0 - 0.02 + bd / 2, beamFoot, (front - bd - hz) / 2, M.timber);
+  const joists: Mesh[] = [];
   for (let x = x0 + 0.4; x < hx - 0.2; x += FLOOR.joist[2]) {
-    box(g, FLOOR.joist[0], FLOOR.joist[1], hz + front - bd, x, top - 0.01 - FLOOR.boards - FLOOR.joist[1], (front - bd - hz) / 2, M.timber);
+    joists.push(box(loft, FLOOR.joist[0], FLOOR.joist[1], hz + front - bd, x, top - 0.01 - FLOOR.boards - FLOOR.joist[1],
+      (front - bd - hz) / 2, M.timber));
   }
   // (its nosing along the front, a lip over the boards' edge)
-  box(g, hx - x1, 0.045, 0.035, (x1 + hx) / 2, top - 0.04, front + 0.0375, M.oak);
-  for (const x of POSTS) {
+  box(loft, hx - x1, 0.045, 0.035, (x1 + hx) / 2, top - 0.04, front + 0.0375, M.oak);
+  for (const x of [...POSTS, WEST_POST]) {
     box(g, FLOOR.post, beamFoot, FLOOR.post, x, 0, front - bd / 2 + 0.02, M.timber);
-    // (a knee brace either side into the beam, but at the ends)
+    b.obstacles.push({ x, z: front - bd / 2 + 0.02, r: FLOOR.post * 0.75, h: beamFoot, aloft: false });
+    // (a knee brace either side into the beam, but at the ends: high enough to walk under beside the post)
     if (x > x1 + 0.5 && x < hx - 0.3) {
       for (const s of [-1, 1]) {
-        beam(g, new Vec3(x + s * 0.06, beamFoot - 0.42, front - bd / 2 + 0.02), new Vec3(x + s * 0.44, beamFoot + 0.02,
+        beam(g, new Vec3(x + s * 0.06, beamFoot - 0.3, front - bd / 2 + 0.02), new Vec3(x + s * 0.34, beamFoot + 0.02,
           front - bd / 2 + 0.02), 0.08, 0.08, M.timber);
       }
     }
   }
-  // (under its west edge, boards from the floor to the beam: the space behind the stair shut in)
-  box(g, 0.03, beamFoot, hz + front, x0 + 0.03, 0, (front - hz) / 2, M.panel);
-  // the boom over the shoulder meets its floor from the room below (never under it)
-  for (const part of [deck, under, frontBeam, westBeam]) b.wall.add(part, false);
+  // the boom over the shoulder meets its floor and what's under it, from the room and from under it
+  // (passed while he stands under it: the camera rises through, the loft cut away, cutFromAbove)
+  for (const part of [deck, under, frontBeam, westBeam, ...joists]) b.wall.add(part, false, 'wall', false, undefined, () => heroUnder());
   // --- the stair: boarded cheeks either side, treads and risers, a rail on each cheek ---
   const cheek = new Outline();
   const toTop = (z: number): number => RISE + ((foot - z) * (top - RISE)) / (foot - front - RUN);
@@ -349,6 +579,8 @@ export function buildLoft(b: Build, high: number): Relief {
     box(g, inside, 0.04, RUN + 0.03, mid, k * RISE - 0.04, foot - (k - 0.5) * RUN + 0.015, M.oak);
     box(g, inside, RISE - 0.04, 0.02, mid, (k - 1) * RISE, foot - (k - 1) * RUN - 0.01, M.panel);
   }
+  // (the space under the stair boarded shut at its head, as seen from under the loft)
+  box(g, inside, beamFoot - 0.02, 0.03, mid, 0, front + 0.035, M.panel);
   // (a newel at the foot of each rail, the rail along the cheek's top 0.85 over the treads' nosings to the loft's posts,
   // a baluster from each tread up to it)
   for (const x of [x0 + 0.025, x1 - 0.025]) {
@@ -362,35 +594,40 @@ export function buildLoft(b: Build, high: number): Relief {
     }
   }
   // --- the railings round what's open: along its front from the stair's top to the east wall, along its west edge ---
-  railing(g, M, x1, front, hx - 0.02, front);
-  railing(g, M, x0 + 0.04, -hz + 0.02, x0 + 0.04, front);
-  // --- what keeps a body off its edges (the floor drops at each): the stair's sides (the west's runs on along the
-  // loft's west edge to the back wall) and the loft's front, east of the stair ---
-  keepOff(b, x0, -hz, x0, foot);
-  keepOff(b, x1, front, x1, foot);
-  keepOff(b, x1, front, hx, front);
-  // --- up there: the bed, the blanket chest at its foot, the stand at its head, a rag rug before it; and the bed's
-  // circles, the chest's and the stand's (each blocks the nook's floor under it too, which nothing walks) ---
-  bed(g, M);
-  blanketChest(g, M);
-  bedsideStand(g, M);
+  railing(loft, M, x1, front, hx - 0.02, front);
+  railing(loft, M, x0 + 0.04, -hz + 0.02, x0 + 0.04, front);
+  // --- what keeps a body off where the floor drops: the stair's sides on both floors (walls to the boom, as its
+  // cheeks are), the loft's front and west edges up there alone, the stair's head from under the loft ---
+  keepOff(b, x0, front, x0, foot, 'wall');
+  keepOff(b, x1, front, x1, foot, 'wall');
+  keepOff(b, x0, -hz, x0, front, 'keep', true);
+  keepOff(b, x1, front, hx, front, 'keep', true);
+  keepOff(b, x0, front, x1, front, 'keep', false);
+  // --- up there: the bed, the blanket chest at its foot, the stand at its head, a rag rug before it, the press, the
+  // washstand and the pegs, each one's footprint on the loft's floor ---
+  bed(loft, M);
+  blanketChest(loft, M);
+  bedsideStand(loft, M);
   const loftFloor = new Node();
   loftFloor.position.y = top;
-  g.add(loftFloor);
+  loft.add(loftFloor);
   rug(loftFloor, M, (HOME_LOFT.bed.x0 + HOME_LOFT.bed.x1) / 2 - 0.1, HOME_LOFT.bed.z1 + 0.32, 1.7, 0.6,
     ['#3a2a40', '#c09858', '#6a2a1a'], 91);
-  for (const x of [2.85, 3.45, 4.05]) b.obstacles.push({ x, z: -3.0, r: 0.5, h: top + 0.5 });
-  b.obstacles.push({ x: HOME_LOFT.chest.x, z: HOME_LOFT.chest.z, r: 0.38, h: top + HOME_LOFT.chest.high });
-  b.obstacles.push({ x: HOME_LOFT.stand.x, z: HOME_LOFT.stand.z, r: 0.28, h: top + HOME_LOFT.stand.high });
-  // --- under it: the nook; two banners hung from the front beam over it, either side of the stash's chest ---
-  nook(g, M, hz);
-  const hung = new Node();
-  hung.position.set(0, 0, front + 0.04);
-  g.add(hung);
-  const rng = mulberry(1077);
-  banner(hung, M, -0.95, beamFoot - 0.02, [0.2, 0.3, 0.16], rng, 0.55);
-  banner(hung, M, 2.25, beamFoot - 0.02, [0.36, 0.2, 0.08], rng, 0.55);
-  // --- the eaves' slope over it all ---
-  eaves(b, high);
+  const { bed: bd0, chest, stand } = HOME_LOFT;
+  keepBox(b, bd0.x0 - 0.02, -hz, bd0.x1 + 0.02, bd0.z1 + 0.06, true);
+  keepBox(b, chest.x - chest.w / 2 - 0.03, chest.z - chest.d / 2 - 0.02, chest.x + chest.w / 2 + 0.02, chest.z + chest.d / 2 + 0.02, true);
+  keepBox(b, stand.x - stand.side / 2, stand.z - stand.side / 2, stand.x + stand.side / 2, stand.z + stand.side / 2, true);
+  clothesPress(b, loft);
+  washstand(b, loft);
+  pegRail(b);
+  // --- under it: the nook ---
+  nook(b, hz);
+  // --- the walls framed over the loft's height, the camera's ceiling up there, and the loft cut from above as he
+  // walks under it ---
+  for (const side of ['back', 'front', 'west', 'east'] as const) framing(g, M, side, high);
+  cameraCeiling(b, high);
+  cutFromAbove(b, loft);
+  // (the floor he stands on, as his feet are: on the loft's at the stair's middle or over)
+  b.updaters.push(() => { if (G.player) standAt(G.player.obj.position.y); });
   return loftRelief();
 }

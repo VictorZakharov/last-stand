@@ -101,7 +101,8 @@ function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
   const hem = new Mesh(shapes.torus(radius + 0.015, 0.004, 6, 48).rotateX(Math.PI / 2), M.brass);
   hem.position.set(0, top - 0.093, 0);
   t.add(hem);
-  obstacles.push({ x, z, r: radius + 0.05, h: top });
+  // (tight to its cloth's hem: a circle wider than it stood in the way between it and the stair, Victor's review)
+  obstacles.push({ x, z, r: radius + 0.02, h: top });
 }
 
 /** A bookcase against the west wall (its frame `west`, x along it, z out of it) at x, `w` wide: its carcass (a plinth,
@@ -198,7 +199,8 @@ function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
       lieBook(shelving, frame, x + (rng() - 0.5) * 0.015, k * LEDGER.high, z + (rng() - 0.5) * 0.015, LEDGER.high,
         LEDGER.wide - k * 0.004, LEDGER.deep - k * 0.003, (rng() - 0.5) * 0.28 + (k % 2 ? Math.PI : 0), rng);
     }
-    obstacles.push({ x, z, r: 0.32, h: s.books * LEDGER.high });
+    // (round the ledgers' corners as they lie turned, and no wider)
+    obstacles.push({ x, z, r: Math.hypot(LEDGER.wide, LEDGER.deep) / 2 + 0.005, h: s.books * LEDGER.high });
   });
   const stacks = new Node();
   stacks.name = 'ledger stacks';

@@ -13,21 +13,23 @@ declare module '../houses' {
 }
 
 /** the stash's chest in the nook under the loft, at its front in the back wall's middle, facing the door (the room's
- *  frame; rad about y: 0 faces +z), and where its user stands, before it out in the room */
-export const HOME_CHEST = { x: 0, z: -1.9, facing: 0, stand: [0, -0.75] as [number, number] };
+ *  frame; rad about y: 0 faces +z), and where its user stands, before it out in the room (its back 1.68 m off the
+ *  wall, its front a little out past the loft's edge: a body walks behind it under the loft, the walk planner's margin
+ *  with it and a cell of its grid to spare, wherever the grid's rows fall) */
+export const HOME_CHEST = { x: 0, z: -1.55, facing: 0, stand: [0, -0.6] as [number, number] };
 
 /**
  * The loft along the back wall (world/homeLoft.ts; from Kenneth: "looks like the interior of all the other village
  * houses", "Let's do a loft, but exterior has to reflect it too"), all in the room's frame (m): its floor's top, its
- * front edge (z) and its west edge (x; it runs east to the east wall and back to the back wall), and its railing's
- * height over its floor. Its stair comes down from its front edge into the room, west of the stash's nook: its sides
- * (x), its foot (z) and how many steps (each `top / steps` up and `(foot - front) / steps` along). The room under
- * the eaves' slope: where it meets the back wall, and how far out from the back wall it reaches the ceiling's beams.
+ * front edge (z), and its railing's height over its floor. Its stair comes down from its front edge into the room,
+ * west of the stash's nook: its sides (x; the west one the loft's west edge too, it runs east to the east wall and back
+ * to the back wall), its foot (z) and how many steps (each `top / steps` up and `(foot - front) / steps` along). The
+ * stair (1.1 m wide) stands 1.6 m clear of the round table against the west wall: a body walks between them, and the
+ * walk planner finds the way, its margin to spare (Victor's review: "this area should be walkable").
  */
 export const LOFT = {
-  top: HOME_LOFT.top, front: HOME_LOFT.front, west: -3.9, rail: 0.95,
-  stair: { x0: -2.75, x1: -1.45, foot: 1.5, steps: 12 },
-  eaves: { low: 3.85, out: 2.7 },
+  top: HOME_LOFT.top, front: HOME_LOFT.front, rail: 0.95,
+  stair: { x0: -2.0, x1: -0.9, foot: 1.5, steps: 12 },
 };
 
 export const HOUSE: House = {
@@ -37,8 +39,12 @@ export const HOUSE: House = {
   // (its door, into the records room, the house's own: studded as its front door)
   door: 'studded',
   // (the loft's two gable windows, one at each end over its floor, as the cottage's gables have them outside; back
-  // toward the loft's middle and up, clear of the trophy bookcase's top under the west one)
-  windows: [{ side: 'west', x: 2.95, low: 3.05, high: 3.75 }, { side: 'east', x: -2.95, low: 3.05, high: 3.75 }],
+  // toward the loft's middle and up, clear of the trophy bookcase's top under the west one and of the bed's headboard
+  // under the east; and one in the back wall over the washstand, as the cottage's back has it at the loft's height)
+  windows: [
+    { side: 'west', x: 2.95, low: 3.45, high: 4.15 }, { side: 'east', x: -2.95, low: 3.45, high: 4.15 },
+    { side: 'back', x: -0.1, low: 3.25, high: 3.95 },
+  ],
   objects: () => [
     // (the stash's chest, moved in from the hall's porch: from the review, "the stash moves into the house")
     { id: 'chest', use: 'stash', at: [HOME_CHEST.x, HOME_CHEST.z], reach: 2.0, stand: HOME_CHEST.stand, label: 0.75,

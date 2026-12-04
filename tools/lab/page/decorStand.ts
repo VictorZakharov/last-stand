@@ -5,7 +5,7 @@ import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { faceCamera, viewMode, type ViewMode } from '../../../src/core/renderer';
-import { groundHeight } from '../../../src/world/ground';
+import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 import type { RoomId } from '../../../src/data/houses';
 import { viewBy } from './villageHallCull';
 
@@ -17,9 +17,11 @@ export const SETTLE = 12;
 const DOOR_FRAMES = 600;
 
 /** The hero put at (x, z) of the room he's in, facing `facing`, in `view`, and let settle. */
-export async function standAt(lab: Lab, x: number, z: number, facing: number, view?: ViewMode): Promise<void> {
+export async function standAt(lab: Lab, x: number, z: number, facing: number, view?: ViewMode, floor = 0): Promise<void> {
   if (view && viewMode() !== view) await viewBy(lab, view);
   G.player.walkTo = null;
+  // (on the floor `floor` high: Your House's loft over the room's, world/ground.ts)
+  setAloft(aloftAt(floor));
   G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
   faceCamera(facing);
   await lab.step(SETTLE);

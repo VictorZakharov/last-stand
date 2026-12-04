@@ -16,7 +16,7 @@ import { HOUSE_OBJECTS } from '../data/houses';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode } from '../core/renderer';
-import { groundHeight } from '../world/ground';
+import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
@@ -323,7 +323,8 @@ export function goUse(o: VillageObject): void {
   if (distanceTo(o) < o.reach) { useNow(o); return; }
   going = o;
   const [x, z] = spotToUse(o);
-  G.player.walkTo = new Vec3(x, 0, z);
+  // (its floor's height with it: an object up in the loft is walked to by the stair, `walkPath`)
+  G.player.walkTo = new Vec3(x, floorAt(o), z);
 }
 
 /** the places round an object's reach looked at for the nearest to walk to, and how far in from its edge they are (m) */
@@ -334,15 +335,16 @@ const REACH_IN = 0.15;
  *  Walked to `stand`, a place on one side of it, he went round the campfire and its logs to get there, from play, "when I
  *  click on campfire, hero moves in from the left side, it should be the shortest path". */
 export function spotToUse(o: VillageObject): [number, number] {
-  const p = G.player;
+  const p = G.player, floor = floorAt(o), up = aloftAt(floor);
   let best: [number, number] = [o.stand[0], o.stand[1]];
-  let bestWay = walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius);
+  let bestWay = walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius, floor);
   for (let spot = 0; spot < REACH_SPOTS; spot++) {
     const round = (spot / REACH_SPOTS) * Math.PI * 2;
     const x = o.at[0] + Math.sin(round) * (o.reach - REACH_IN);
     const z = o.at[1] + Math.cos(round) * (o.reach - REACH_IN);
-    if (Math.abs(groundHeight(x, z) - floorAt(o)) > LEVEL || !stands(x, z, p.radius)) continue;
-    const way = walkLength(p.pos.x, p.pos.z, x, z, p.radius);
+    // (read on its floor where the place has two: under the loft, the floor up there isn't the room's)
+    if (Math.abs(onStorey(up, () => groundHeight(x, z)) - floor) > LEVEL || !stands(x, z, p.radius, up)) continue;
+    const way = walkLength(p.pos.x, p.pos.z, x, z, p.radius, floor);
     if (way < bestWay) {
       best = [x, z];
       bestWay = way;
@@ -351,10 +353,11 @@ export function spotToUse(o: VillageObject): [number, number] {
   return best;
 }
 
-/** The hero walked to (x, z), using nothing there (a place picked on the map: the training yard). */
-export function goTo(x: number, z: number): void {
+/** The hero walked to (x, z), using nothing there (a place picked on the map: the training yard), on a floor `floor`
+ *  high (where the place has two: the loft's, clicked from above). */
+export function goTo(x: number, z: number, floor = 0): void {
   going = null;
-  G.player.walkTo = new Vec3(x, 0, z);
+  G.player.walkTo = new Vec3(x, floor, z);
 }
 
 function useNow(o: VillageObject): void {
@@ -471,7 +474,7 @@ const steeredTo = new Vec3();
 
 /** The walk aimed where the pointer meets the ground now. */
 function walkToPointer(): void {
-  goTo(input.ground.x, input.ground.z);
+  goTo(input.ground.x, input.ground.z, input.groundFloor);
   steeredTo.set(input.ground.x, 0, input.ground.z);
   steeredAt = G.time;
 }

@@ -256,8 +256,9 @@ export const CASE_CLEAR = CASE_PITCH - HOME_CASES.board;
 export const CASE_GAP = [0.34, 0.3] as const;
 /** the two stacks of ledgers on the floor: where each stands (room frame), how many ledgers high, each ledger's thickness */
 export const HOME_STACKS: readonly { at: readonly [number, number]; books: number }[] = [
-  // (the second out before the nook by the hearth's corner: at the back wall, where it stood, the loft came over it)
-  { at: [-4.0, -0.75], books: 6 }, { at: [2.9, -0.95], books: 5 },
+  // (the second out before the nook by the hearth's corner, east of the posts: at the back wall, where it stood, the loft
+  // came over it, and between the posts it stood in the way into the nook under the loft)
+  { at: [-4.0, -0.75], books: 6 }, { at: [3.8, -0.95], books: 5 },
 ];
 /** the loft's furniture (world/homeLoft.ts; data/houses/home.ts `LOFT` lays the loft out): its floor's top, the bed
  *  along the back wall (its x from and to, its head at the east wall; its z from and to), the blanket chest at its foot
@@ -411,7 +412,7 @@ export const DISPLAY_MOST = 16;
  *  don't need it, we already got one near hall of heroes": the village's chronicle on the hall's porch opens the same
  *  save slots), and where its reader stands, east of it, facing the wall (the house's half is 4.6 by 3.6: its x is
  *  -4.6 + 0.9, its z 3.6 - 1.6) */
-export const ARRANGE_AT = { at: [-3.7, 2.0] as [number, number], stand: [-2.6, 2.0] as [number, number] };
+export const ARRANGE_AT = { at: [-3.8, 2.0] as [number, number], stand: [-2.6, 2.0] as [number, number] };
 
 /** The player's house's object that opens the placement menu (data/houses/home.ts). */
 export function arrangeObject(): Omit<VillageObject, 'room'> {
