@@ -13,6 +13,7 @@ import { realWait, type Lab } from './lab';
 import { G } from '../../../src/state';
 import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
 import { furnitureDressed } from './decorFurniture';
+import { LEDGER } from '../../../src/data/houses/records';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
 import { arrangementOf, decorOf } from '../../../src/loot/decor';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
@@ -242,7 +243,7 @@ export function furniturePictured(lab: Lab, f: Findings, state: string, only?: r
  *  reader stands (the curios lectern's data/decor.ts `ARRANGE_AT`, the ledger's data/houses/records.ts) */
 const LECTERNS: Record<string, { at: [number, number, number]; reader: [number, number] }> = {
   'curios lectern': { at: [-3.7, 1.05, 2.0], reader: [-2.6, 2.0] },
-  'great ledger': { at: [0, 1.15, -0.9], reader: [0, 0.4] },
+  'great ledger': { at: [LEDGER.x, 1.15, LEDGER.z], reader: [LEDGER.x, LEDGER.z + 1.3] },
 };
 
 /** Each lectern from a step behind where its reader stands, a little over him, from his eyes and from straight above:

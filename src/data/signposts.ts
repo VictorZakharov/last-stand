@@ -29,7 +29,8 @@ const YARD_GATE: SignArm = { name: 'Yard', to: yardToWorld(YARD.gateAt, -YARD.ha
 export const SIGNPOSTS: readonly Signpost[] = [
   // (east of the square, between the Crypt's road and the yard's, where both leave it)
   { at: [8.0, 2.3], arms: [CRYPT, YARD_GATE, toHouse('tavern', 'Tavern')] },
-  // (west of the square, beside the Thornwood's road as it leaves: the house of records up the path behind, the
-  // library south past the campfire)
-  { at: [-8.3, 4.5], arms: [THORNWOOD, toHouse('records', 'Records'), toHouse('library', 'Library')] },
+  // (west of the square, beside the Thornwood's road as it leaves: the player's house up the path behind, named as its
+  // door is, the library south past the campfire; from Victor's review of #1076, its arm read Records once the house
+  // was his: "Forgot to update street sign")
+  { at: [-8.3, 4.5], arms: [THORNWOOD, toHouse('records', 'Your House'), toHouse('library', 'Library')] },
 ];

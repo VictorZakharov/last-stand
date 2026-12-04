@@ -7,7 +7,15 @@
 // furniture has the one spot the arrows keep their room out of sight.
 @use 'theme' as *;
 
-.cs-box { width: min(560px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.cs-box { position: relative; width: min(560px, 94vw); display: flex; flex-direction: column; gap: 8px; text-align: left;
+  padding-top: 30px; }
+// (its X in the corner, as the talk card's, over a band of its own: the arrows' row under it never moves; from
+// Kenneth's review of #1076, "needs an X close button")
+.cs-x { position: absolute; top: 4px; right: 6px; width: 32px; height: 32px; padding: 0; font-size: 26px; line-height: 1;
+  background: none; border: none; color: var(--ink-dim); cursor: $cursor-hand; z-index: 1; }
+.cs-x:hover, .cs-x:focus-visible { color: var(--ink); }
+body.touch .cs-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 0; right: 2px; }
+body.touch .cs-box { padding-top: calc(40px / var(--ui, 1)); }
 .cs-spot { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 8px;
   font-size: 12px; text-transform: uppercase; letter-spacing: .08em; text-align: center; color: var(--ink-dim); }
 .cs-spot-name { min-width: 0; }
@@ -64,6 +72,9 @@ body.touch .cs-step { width: calc(44px / var(--ui, 1)); height: calc(44px / var(
 .cs-said { min-height: 2.7em; margin: 0; text-align: center; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
 .cs-row { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 40px; }
 .cs-place { min-width: 140px; }
+// (Put away on an empty spot: nothing to put away, so out of sight, its room kept so the row never moves; shown
+// disabled, it read as a button that did nothing, from Kenneth's review of #1076)
+.cs-store.bare { visibility: hidden; }
 body.touch .cs-row .btn, body.touch .cs-row .link, body.touch .cs-item { min-height: calc(44px / var(--ui, 1)); }
 
 // --- an upright phone: the picture smaller, the cards one a row ---

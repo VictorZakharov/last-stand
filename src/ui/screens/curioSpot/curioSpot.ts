@@ -184,6 +184,7 @@ function render(clear = true): void {
   }
   place.disabled = !chosen;
   $<HTMLButtonElement>('#curio-spot .cs-store').disabled = !there;
+  $('#curio-spot .cs-store').classList.toggle('bare', !there);
 }
 
 /** The dialog shown for `at` (used from `o`), or put away. */
@@ -289,6 +290,7 @@ screen({
   init() {
     $('#curio-spot .cs-place').onclick = placeChosen;
     $('#curio-spot .cs-store').onclick = storeHere;
+    $('#curio-spot .cs-x').onclick = () => $<HTMLButtonElement>('#curio-spot .cs-close').click();
     $('#curio-spot .cs-prev').onclick = () => step(-1);
     $('#curio-spot .cs-next').onclick = () => step(1);
     $('#curio-spot .cs-close').onclick = () => {

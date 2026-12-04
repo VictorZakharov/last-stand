@@ -6,7 +6,7 @@
 import { DoubleSide, Geometry, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKind, type TrophyPlace } from '../../data/houses';
-import { TROPHY_PLACES } from '../../data/houses/records';
+import { LEDGER, TROPHY_PLACES } from '../../data/houses/records';
 import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { watchTrophies } from '../../ui/trophyCard';
 import { buildRoomParchment } from '../parchments';
@@ -406,6 +406,10 @@ function plateOf(place: Place): Plate {
   return { title: place.def.plaque, line: `Slain ${place.slain} ${place.slain === 1 ? 'time' : 'times'}` };
 }
 
+/** the crest's hanging over the back door: its width and height (m, the picture's own shape) and its foot's height,
+ *  over the door frame's head (2.35 m, world/rooms.ts `DOOR` and world/door.ts `FRAME`) */
+const CREST = { wide: 0.76, high: 0.52, foot: 2.45 };
+
 /** The house of records: a records hall. Its trophies on carved shields along the back wall, banners at its ends, and in a
  *  cabinet against the east wall;
  *  the great ledger open on its lectern before them on a rug; tall bookcases down the west wall round the board of bests,
@@ -430,19 +434,20 @@ export function build(group: Node): Room {
   // (on the posts between each side's two shields, lighting both)
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.25, 3.0, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 5 });
   // (between them, the door into the living room behind (data/houses/home.ts), and over it a hanging of the village's
-  // crest: a tapestry its height hung there till the door came)
-  const tapestry = writing(M, 384, 264, 0.9, 0.62);
+  // crest, its fringe clear of the door frame's head: hung lower, the head cut across its foot and the fringe showed
+  // under it, from Kenneth's review of #1076)
+  const tapestry = writing(M, 384, 264, CREST.wide, CREST.high);
   (tapestry.mesh.material as LitMaterial).color.setHex(0xffffff);
-  tapestry.mesh.position.set(0, 2.42, 0.04);
+  tapestry.mesh.position.set(0, CREST.foot + CREST.high / 2, 0.04);
   back.add(tapestry.mesh);
-  const rod = new Mesh(shapes.cylinder(0.02, 0.02, 0.98, 8).rotateZ(Math.PI / 2), M.iron);
-  rod.position.set(0, 3.05, 0.06);
+  const rod = new Mesh(shapes.cylinder(0.02, 0.02, CREST.wide + 0.08, 8).rotateZ(Math.PI / 2), M.iron);
+  rod.position.set(0, CREST.foot + CREST.high + 0.03, 0.06);
   back.add(rod);
   tapestry.write((cx, w, h) => drawCrest(cx, w, h));
   // --- the great ledger on its lectern, on a rug ---
   rug(g, M, 0, -0.6, 3.2, 2.2, ['#5a1a16', '#c09a50', '#1e2a40'], 31);
   const lectern = new Node();
-  lectern.position.set(0, 0, -0.9);
+  lectern.position.set(LEDGER.x, 0, LEDGER.z);
   g.add(lectern);
   box(lectern, 0.5, 0.06, 0.4, 0, 0, 0, M.timber);
   drum(lectern, 0.06, 0.08, 1.0, 0, 0.06, 0, M.panel, 8);
@@ -460,13 +465,14 @@ export function build(group: Node): Room {
     pages: [(left.mesh.material as LitMaterial).map!, (right.mesh.material as LitMaterial).map!],
     cover: 0x5a1814, ribbon: true,
   });
-  // (a brass candlestand beside it, its candle at the book's height)
-  drum(g, 0.12, 0.15, 0.04, 0.6, 0, -0.75, M.brass, 12);
-  drum(g, 0.018, 0.022, 1.12, 0.6, 0.04, -0.75, M.brass, 8);
-  drum(g, 0.06, 0.03, 0.04, 0.6, 1.16, -0.75, M.brass, 10);
-  candle(g, M, 0.6, 1.2, -0.75, 0.16, CANDLE);
-  obstacles.push({ x: 0.6, z: -0.75, r: 0.16, h: 1.3 });
-  obstacles.push({ x: 0, z: -0.9, r: 0.42, h: 1.2 });
+  // (a brass candlestand beside it, its candle at the book's height, on its side away from the door's way)
+  const cx = LEDGER.x + 0.6, cz = LEDGER.z + 0.15;
+  drum(g, 0.12, 0.15, 0.04, cx, 0, cz, M.brass, 12);
+  drum(g, 0.018, 0.022, 1.12, cx, 0.04, cz, M.brass, 8);
+  drum(g, 0.06, 0.03, 0.04, cx, 1.16, cz, M.brass, 10);
+  candle(g, M, cx, 1.2, cz, 0.16, CANDLE);
+  obstacles.push({ x: cx, z: cz, r: 0.16, h: 1.3 });
+  obstacles.push({ x: LEDGER.x, z: LEDGER.z, r: 0.42, h: 1.2 });
   // --- the west wall: bookcases round the board of bests; the Chronicle's lectern by the door ---
   const west = onWall(g, id, 'west');
   bookcase(west, M, -1.9, 1.5, 2.6, rng);
