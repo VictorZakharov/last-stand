@@ -37,6 +37,7 @@ import { poolCanaries, rotates, shopStandsRead } from './decorPool';
 import { toneCanaries } from './decorTone';
 import { furnitureCanaries } from './decorFurniture';
 import { facesCanaries, piecesFaces } from './decorFaces';
+import { piecesInShop, piecesSetOut } from './decorPieceViews';
 import { placesReached, walkCanaries } from './decorWalk';
 import { autoCanaries } from './decorAuto';
 import { caseShelvesCanaries } from './decorCaseShelves';
@@ -435,6 +436,8 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await toVillage(lab);
   if (options.pieces) {
     await piecesSheet(lab, f, piecesOf(options.only));
+    await piecesSetOut(lab, f, piecesOf(options.only));
+    await piecesInShop(lab, f, piecesOf(options.only));
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
   }
   if (options.lineup) {

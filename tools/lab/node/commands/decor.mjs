@@ -31,7 +31,8 @@ export default {
     pieces: {
       kind: 'switch',
       help: 'only the pieces: each model alone on the mantel, close up from before it, three-quarters, its side and over it, '
-        + "and from a player's distance (no checks)",
+        + "and from a player's distance; then on its own spot in the house and on a shop stand, close up and from the "
+        + 'floor (no checks)',
     },
     lineup: {
       kind: 'switch',
