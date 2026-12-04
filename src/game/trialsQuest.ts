@@ -14,6 +14,7 @@ import { villageUse } from './villageUses';
 import { lockRoom } from './rooms';
 import { openTrials, trialsOpen, closeTrials } from '../ui/screens/trials/trials';
 import { wakeStone } from '../world/trials/stone';
+import { pr1130WayOpen } from '../loot/pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
 
 declare module '../data/village' {
   interface VillageUses { trialStone: true }
@@ -75,8 +76,11 @@ export function acceptTrials(): void {
   save();
 }
 
+/** The crack open: the quest begun, or PR 1130's preview (its seed: the chamber gone down to without the quest). */
+const crackOpen = (): boolean => trialsStarted() || pr1130WayOpen(); // PR 1130's test progress
+
 // (the crack shut till the quest has begun)
-lockRoom('trials', () => (trialsStarted() ? null : CHAMBER.locked));
+lockRoom('trials', () => (crackOpen() ? null : CHAMBER.locked));
 
 // (the chamber walked into: the quest's step done)
 on('roomEntered', (id) => {
@@ -106,5 +110,5 @@ villageUse('trialStone', {
   available: trialsAvailable,
   started: trialsStarted,
   found: trialsFound,
-  lockedLine: () => (trialsStarted() ? null : CHAMBER.locked),
+  lockedLine: () => (crackOpen() ? null : CHAMBER.locked),
 };
