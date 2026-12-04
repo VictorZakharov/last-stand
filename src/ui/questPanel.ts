@@ -94,7 +94,8 @@ function build(short: boolean, zoom: number, touch: boolean): Drawn | null {
   const arrow = new Panel(header, { width: side, height: side, shrink: 0, margin: touch ? [-4 * z, -2 * z, 0, 0] : 0 });
   pressable({ panel: arrow, mirror: page.fold, shows: (state) => { arrowLit = state !== 'none'; } });
   const body = new Panel(root, { direction: 'column', alignSelf: 'stretch', padding: [0, 4 * z, 0, 0] });
-  const count = new Panel(body, { alignSelf: 'start', margin: [2 * z, 0, 0, 0] });
+  // (its words wrapped inside the card as the hint's: said on one line, the Trials' step ran past its edge, cut)
+  const count = new Panel(body, { alignSelf: 'stretch', margin: [2 * z, 0, 0, 0] });
   const hint = new Panel(body, { alignSelf: 'stretch', margin: [2 * z, 0, 0, 0] });
   const next = new Panel(body, { alignSelf: 'stretch', margin: [4 * z, 0, 0, 0] });
   standIn(page.root, root);
@@ -133,7 +134,7 @@ function follow(): void {
     d.arrow.picture(`quest-arrow ${arrowKey}`, side, side, paintArrow(side, folded, lit));
   }
   d.body.show(!folded);
-  d.count.say(page.count.textContent ?? '', zoomed(COUNT, zoom));
+  d.count.say(page.count.textContent ?? '', zoomed(COUNT, zoom), 'left');
   d.hint.say(page.hint.textContent ?? '', zoomed(HINT, zoom), 'left');
   const next = page.next.textContent ?? '';
   d.next.show(next !== '');
