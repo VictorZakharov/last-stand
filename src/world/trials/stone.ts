@@ -15,11 +15,28 @@ import { canvasOf, ctx2d, granite, pbrMaterialMaps, runeCircle, textureFromCanva
 import { nearGlow } from '../../core/materials';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo, type Updater } from '../props';
+import { G } from '../../state';
+import { stoneSounds } from '../../core/sounds/stone';
+import { altar, ALTAR_ROUND, SUNK } from './altar';
 import { keepApart } from '../rooms';
 import { OPENING, ROOF } from './shape';
 
-/** the pedestal's height (m) and how far round it is */
-export const PEDESTAL = { high: 0.95, round: 1.75 };
+/** the altar's height (m) and how far round it reaches at its foot (world/trials/altar.ts) */
+export const PEDESTAL = { high: 0.95, round: ALTAR_ROUND };
+/** how it stirs as he comes near (Kenneth's round 5: "the stone animates as you approach and as you Touch the stone"):
+ *  within `near` m it wakes to him over `ease` s, turning faster (`spin` rad/s more) and rising `lift` m; touched, it
+ *  twists a further `twist` rad and rises `rise` m over `for` s, its glow swelling once. Never faster than its veins'
+ *  own slow breath, so nothing flashes. */
+const STIR = { near: 6.5, far: 8, ease: 1.6, spin: 0.32, lift: 0.18 };
+const WAKE = { twist: Math.PI * 0.75, rise: 0.4, for: 3.2 };
+
+/** the stone's touch, from its village use (game/trialsQuest.ts): the time it was touched on the game's clock */
+let touchedAt = -Infinity, wakeAsked = false;
+/** The stone touched: it twists and rises in its air, its glow swelling, and grinds as it wakes. */
+export function wakeStone(): void {
+  wakeAsked = true;
+  stoneSounds.wake();
+}
 /** the stone's size (its half widths, m), how far it rises and falls (m) and in how long (s) */
 const BODY = { x: 1.1, y: 1.55, z: 0.95, bob: 0.12, bobFor: 7.5 };
 /** its rings: each its radius (m), its tilt (rad about x and z), how long it takes round (s, + one way, - the other) */
@@ -106,36 +123,19 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
   stone.name = 'waking stone';
   stone.position.set(STONE.x, 0, STONE.z);
   group.add(stone);
-  // --- the pedestal: a round of old dressed stone, broken, its blocks fallen against its foot ---
-  const drum = shapes.cylinder(PEDESTAL.round * 0.92, PEDESTAL.round, PEDESTAL.high, 11, 2);
-  const dp = drum.attributes.position;
-  for (let i = 0; i < dp.count; i++) {
-    const x = dp.getX(i), y = dp.getY(i), z = dp.getZ(i), a = Math.atan2(x, z);
-    // (its rim broken away in places, its sides chipped)
-    const broken = y > 0 ? -Math.max(0, Math.sin(a * 3 + 1.3)) * 0.22 * (rng() * 0.6 + 0.4) : 0;
-    const k = 1 + (rng() - 0.5) * 0.08;
-    dp.setXYZ(i, x * k, y + broken + PEDESTAL.high / 2, z * k);
-  }
-  const plinth = new Mesh(drum.toNonIndexed(), loose);
-  plinth.geometry.computeVertexNormals();
+  // --- the altar: an ancient carved round in three tiers, the rune circle sunk into its top (world/trials/altar.ts) ---
+  const carved = new LitMaterial({ ...pbrMaterialMaps(granite(7), 1, 1.3), map: null, vertexColors: true, roughness: 0.9 });
+  const plinth = new Mesh(altar(), carved);
+  plinth.name = 'altar';
   plinth.castShadow = plinth.receiveShadow = true;
   stone.add(plinth);
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * TAU + rng() * 0.5, r = PEDESTAL.round + 0.2 + rng() * 0.35, size = 0.28 + rng() * 0.25;
-    const block = new Mesh(boulderGeo(830 + k, 1, 1), loose);
-    block.scale.set(size * 1.5, size, size * 1.1);
-    block.position.set(Math.sin(a) * r, size * 0.35, Math.cos(a) * r);
-    block.rotation.set((rng() - 0.5) * 0.5, a + rng(), (rng() - 0.5) * 0.4);
-    block.castShadow = block.receiveShadow = true;
-    stone.add(block);
-  }
   // (the runes on its top: a swirl of them, turning slowly)
   const runes = nearGlow(new UnlitMaterial({
     map: runeCircle(7, 512), color: new Color(CHAMBER.vein).multiplyScalar(0.9), transparent: true,
     blending: AdditiveBlending, depthWrite: false,
   }));
-  const swirl = new Mesh(shapes.plane(PEDESTAL.round * 1.7, PEDESTAL.round * 1.7).rotateX(-Math.PI / 2), runes);
-  swirl.position.y = PEDESTAL.high + 0.015;
+  const swirl = new Mesh(shapes.plane(SUNK.round * 2, SUNK.round * 2).rotateX(-Math.PI / 2), runes);
+  swirl.position.y = PEDESTAL.high - SUNK.deep + 0.008;
   stone.add(swirl);
   // --- the stone itself, floating: jagged, faceted, its veins glowing; a second weave of light over them ---
   const body = new LitMaterial({
@@ -198,18 +198,37 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
   shaft.name = 'shaft';
   stone.add(shaft);
   keepApart(stone);
-  let glow = 0;
-  updaters.push((_dt, t) => {
+  let glow = 0, stirred = 0, turned = 0, ringTurn = 0, shardTurn = 0, near = false;
+  touchedAt = -Infinity;
+  updaters.push((dt, t) => {
+    // (how near he is: woken to him within STIR.near, let go past STIR.far, eased either way)
+    const p = G.player?.pos, d = p ? Math.hypot(p.x - STONE.x, p.z - STONE.z) : Infinity;
+    if (!near && d < STIR.near) { near = true; stoneSounds.stir(); }
+    else if (near && d > STIR.far) near = false;
+    stirred += ((near ? 1 : 0) - stirred) * Math.min(1, dt / STIR.ease);
+    if (wakeAsked) { wakeAsked = false; touchedAt = t; }
+    // (its waking: one swell over WAKE.for s, eased in and out)
+    let swell = 0, twist = 0;
+    if (touchedAt > -Infinity) {
+      const w = Math.max(0, (t - touchedAt) / WAKE.for);
+      if (w >= 1) { turned += WAKE.twist; touchedAt = -Infinity; }
+      else { swell = Math.sin(Math.PI * w); twist = WAKE.twist * w * w * (3 - 2 * w); }
+    }
     glow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse);
-    body.emissiveIntensity = 2.6 + 2.4 * glow;
-    weave.opacity = 0.3 + 0.55 * (1 - glow);
-    floating.position.y = STONE.float + BODY.bob * Math.sin(t * TAU / BODY.bobFor);
-    floating.rotation.y = t * 0.09;
-    swirl.rotation.y = -t * 0.12;
-    for (const ring of rings) ring.turn.rotation.y = t * TAU / ring.round;
+    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell);
+    weave.opacity = (0.3 + 0.55 * (1 - glow)) * (1 + 0.3 * stirred);
+    floating.position.y = STONE.float + BODY.bob * Math.sin(t * TAU / BODY.bobFor) + STIR.lift * stirred + WAKE.rise * swell;
+    turned += dt * (0.09 + STIR.spin * stirred);
+    floating.rotation.y = turned + twist;
+    floating.rotation.z = 0.08 * swell * Math.sin(t * 1.3);
+    swirl.rotation.y = -t * 0.12 - turned * 0.4;
+    ringTurn += dt * (1 + 1.2 * stirred + 2 * swell);
+    shardTurn += dt * (1 + 0.8 * stirred + 1.5 * swell);
+    for (const ring of rings) ring.turn.rotation.y = ringTurn * TAU / ring.round;
     for (const s of shards) {
-      const a = s.at + t * s.speed;
-      s.piece.position.set(Math.sin(a) * s.r, s.y + 0.18 * Math.sin(t * 0.5 + s.phase), Math.cos(a) * s.r);
+      const a = s.at + shardTurn * s.speed;
+      const out = 1 + 0.12 * stirred + 0.3 * swell;
+      s.piece.position.set(Math.sin(a) * s.r * out, s.y + 0.18 * Math.sin(t * 0.5 + s.phase) + STIR.lift * stirred, Math.cos(a) * s.r * out);
       s.piece.rotation.set(t * s.spin, t * s.spin * 0.7 + s.phase, 0.3);
     }
     shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05));

@@ -13,6 +13,7 @@ import { saveProfile } from '../loot/profile';
 import { villageUse } from './villageUses';
 import { lockRoom } from './rooms';
 import { openTrials, trialsOpen, closeTrials } from '../ui/screens/trials/trials';
+import { wakeStone } from '../world/trials/stone';
 
 declare module '../data/village' {
   interface VillageUses { trialStone: true }
@@ -89,6 +90,7 @@ on('roomEntered', (id) => {
 // (the stone used, by E, the touch Use button, or a click or a tap on it: the trial of the class played)
 villageUse('trialStone', {
   use() {
+    wakeStone();
     openTrials(G.profile.classId);
     const q = trialsOf();
     if (q.started && !q.touched) {
