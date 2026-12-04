@@ -5,7 +5,7 @@
 .tr-box { width: 440px; max-width: calc(100vw / var(--ui, 1) - 24px); display: flex; flex-direction: column;
   align-items: center; gap: 8px; text-align: center; border-color: rgba(111, 216, 255, .75); }
 .tr-kicker { font: 700 13px/1.2 $font-display; letter-spacing: .16em; text-transform: uppercase; color: #8fe4ff; }
-.tr-art { width: 220px; height: 132px; }
+.tr-art { width: 300px; height: 180px; }
 .tr-name { font: 900 22px/1.15 $font-display; color: var(--accent); }
 .tr-says { font-size: 15px; line-height: 1.4; color: var(--ink); }
 .tr-who { font-size: 13px; line-height: 1.4; font-style: italic; color: var(--ink-dim); }
@@ -17,6 +17,6 @@
 body.touch .tr-buttons .btn { min-height: calc(44px / var(--ui, 1)); }
 @media (max-height: 520px) {
   .tr-box { gap: 4px; padding-top: 10px; padding-bottom: 10px; }
-  .tr-art { width: 120px; height: 72px; }
+  .tr-art { width: 150px; height: 90px; }
   .tr-says { font-size: 13px; }
 }

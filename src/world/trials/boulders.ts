@@ -1,58 +1,217 @@
-// The chamber's fallen rock (world/houses/trials.ts lays them round the altar and over the island): boulders broken
-// off the roof and the walls, each its own shape (squat, tall, slabbed or split), cracked through in dark seams, streaked
-// down its sides where water ran, mossed on what faces up and darkened at its foot where it sits in the floor's grit;
-// sizes from a fist to a man's height, most small (Kenneth's round 5: the boulders round the dais were plain grey lumps
-// alike, "more shape, cracks, moss, streaks, varied sizes"). Coloured in their vertices over the granite's relief,
-// box-mapped in metres, so they're merged into one mesh whatever their size.
-import { floats, Geometry } from '../../engine/api/index.ts';
+// The chamber's fallen rock (world/houses/trials.ts lays it round the altar and over the island, trials/tunnel.ts jams
+// it into the crack he came down): rock broken off the roof and the walls, each piece one of several kinds (a weathered
+// boulder, a slab split off a stratum, a wedge, a block split square, a stone rounded by water), never one shape
+// scaled. Each is a finely divided sphere pushed to its kind's form (a rounded box of its own proportions), cut flat by
+// a few fracture planes (sharp edges among the rounded ones), grooved along its strata, and displaced by noise at three
+// scales (its lumps, its chips, its grain), its base flattened and sunk into the floor; then cracked through in dark
+// seams, streaked down its sides where water ran, mossed on what faces up and darkened at its foot. Coloured in its
+// vertices over the granite's relief and box-mapped in metres, so every piece merges into one mesh whatever its size,
+// smooth-shaded (Kenneth's round 6: round 5's boulders were 80 to 180 flat facets, "like crumpled paper").
+import { floats, Geometry, mergeVertices, Vec3 } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
 import { valueNoise3 } from '../../core/patterns';
-import { TAU } from '../../util';
-import { boulderGeo, boxUVs } from '../props';
+import { mulberry, TAU } from '../../util';
+import { boxUVs } from '../props';
 
-/** the shapes a boulder is squashed to (x, y, z), one picked a boulder */
-const SHAPES: readonly (readonly [number, number, number])[] = [[1.3, 0.75, 1], [1, 1.25, 0.9], [1.6, 0.5, 1.1], [1.1, 0.9, 1.2]];
+/** The kinds of fallen rock. */
+export type RockKind = 'boulder' | 'slab' | 'wedge' | 'block' | 'river';
+
+/** What makes each kind its own: its proportions (x, y, z of its middle's reach), how square it is (a superellipse's
+ *  power: 2 round, 6 near a box), how many fracture planes cut it and how far in, and its noise at three scales. */
+interface KindForm {
+  axes: readonly [number, number, number];
+  square: number;
+  /** fracture planes cut into it: the fewest and the most */
+  cuts: readonly [number, number];
+  /** how far out each plane stands, a share of the reach that way: the smaller, the more it takes off */
+  cutAt: readonly [number, number];
+  /** noise's strength at its lumps', chips' and grain's scale, a share of its size */
+  noise: readonly [number, number, number];
+  /** how deep its strata's grooves are, a share of its size */
+  strata: number;
+}
+
+const KINDS: Record<RockKind, KindForm> = {
+  boulder: { axes: [1, 0.78, 0.92], square: 2.6, cuts: [2, 3], cutAt: [0.62, 0.84], noise: [0.12, 0.07, 0.02], strata: 0.025 },
+  slab: { axes: [1.25, 0.4, 1], square: 4.5, cuts: [2, 3], cutAt: [0.7, 0.9], noise: [0.06, 0.035, 0.012], strata: 0.03 },
+  wedge: { axes: [1.1, 0.8, 0.8], square: 4, cuts: [2, 3], cutAt: [0.45, 0.7], noise: [0.06, 0.035, 0.013], strata: 0.02 },
+  block: { axes: [1, 0.85, 0.9], square: 5.5, cuts: [2, 4], cutAt: [0.72, 0.9], noise: [0.05, 0.03, 0.012], strata: 0.03 },
+  river: { axes: [1.15, 0.6, 0.9], square: 2.2, cuts: [0, 0], cutAt: [1, 1], noise: [0.05, 0.012, 0.004], strata: 0 },
+};
+
+/** the kinds in turn for a pick, the boulder and the block most often */
+const MIX: readonly RockKind[] = ['boulder', 'block', 'slab', 'boulder', 'wedge', 'river', 'block', 'boulder'];
 /** the rock's grey (linear), its seams' and its foot's */
-const GREY = 0.3, SEAM = 0.07, FOOT = 0.55;
+const GREY = 0.24, SEAM = 0.06, FOOT = 0.5, DUST = 0.42;
+/** how far a piece's base is sunk under the floor, a share of its height */
+const SINK = 0.14;
+/** where faces meeting at a point are creased rather than smoothed (rad) */
+const CREASE = 0.62;
 
-/** A boulder `size` m across its middle, sat on the floor at the origin, turned `turn` about the vertical: its points
- *  and colours alone (box-mapped, its normals made by the merge it goes into). */
-export function weatheredBoulder(seed: number, size: number, turn: number, pick: number): Geometry {
-  const [sx, sy, sz] = SHAPES[pick % SHAPES.length];
-  const g = boulderGeo(seed, 1, size > 0.6 ? 2 : 1).toNonIndexed();
-  g.scale(size * sx, size * sy, size * sz).rotateY(turn);
-  // (sat in the floor: its foot a fifth of its height under it, so no edge stands off the slabs)
-  g.computeBoundingBox();
-  const sink = g.boundingBox!.min.y + size * sy * 0.18;
-  g.translate(0, -sink, 0);
-  const p = g.attributes.position, colour = new Float32Array(p.count * 3), high = size * sy * 1.6;
-  for (let i = 0; i < p.count; i += 3) {
-    // (each face's own colour: flat as split stone, its facing read from its three points)
-    const ax = p.getX(i), ay = p.getY(i), az = p.getZ(i);
-    const ux = p.getX(i + 1) - ax, uy = p.getY(i + 1) - ay, uz = p.getZ(i + 1) - az;
-    const vx = p.getX(i + 2) - ax, vy = p.getY(i + 2) - ay, vz = p.getZ(i + 2) - az;
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
-    const up = ny / nl;
-    for (let k = 0; k < 3; k++) {
-      const x = p.getX(i + k), y = p.getY(i + k), z = p.getZ(i + k), s = seed * 0.37;
-      const blotch = 0.8 + 0.35 * valueNoise3(x * 1.8 + s, y * 1.8, z * 1.8, 901);
-      // (streaks down its sides: noise long in y, where water ran)
-      const streak = Math.max(0, valueNoise3(x * 6 + s, y * 0.6, z * 6, 902) - 0.55) * 1.8 * (1 - Math.max(0, up));
-      // (seams: a thin ridge of noise through it, dark)
-      const seam = Math.max(0, 1 - Math.abs(valueNoise3(x * 2.4 + s, y * 2.4, z * 2.4, 903) - 0.5) / 0.03);
-      // (moss on what faces up, in patches, more low)
-      const moss = Math.max(0, up - 0.35) * Math.max(0, valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.4) * 3.2;
-      const foot = 1 - (1 - FOOT) * Math.max(0, 1 - (y + sink * 0.2) / (high * 0.25));
-      let k0 = GREY * blotch * (1 - 0.45 * streak) * foot;
-      k0 = k0 * (1 - seam) + SEAM * seam;
-      const m = Math.min(1, moss);
-      colour.set([k0 * (1 - 0.5 * m) + 0.04 * m, k0 * (1 - 0.1 * m) + 0.09 * m, k0 * (0.97 - 0.5 * m) + 0.03 * m], (i + k) * 3);
+/** a piece's division: rows a face of its icosahedron, by its size (m): 20 (rows + 1)² triangles */
+function rowsFor(size: number): number {
+  if (size >= 0.9) return 7;
+  if (size >= 0.5) return 5;
+  if (size >= 0.25) return 3;
+  if (size >= 0.1) return 2;
+  return 1;
+}
+
+/** the kind a pick gives */
+export const kindOf = (pick: number): RockKind => MIX[((pick % MIX.length) + MIX.length) % MIX.length];
+
+/** A piece of fallen rock of `kind`, `size` m across its middle, its base sunk into the floor at the origin, turned
+ *  `turn` about the vertical: its points, colours, uvs and normals, unindexed, creased where faces meet at more than
+ *  `CREASE` (a fracture's edge, a chip) and smooth across the rest (its rounded, weathered faces). `dust`
+ *  (0 to 1) settles pale dust on what faces up; `rows` divides it more or less than its size would. */
+export function rockPiece(seed: number, size: number, turn: number, kind: RockKind, dust = 0, rows = rowsFor(size)): Geometry {
+  const form = KINDS[kind], rng = mulberry(seed * 7 + 13);
+  let g = shapes.icosahedron(1, rows);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const stretch = form.axes.map((a) => a * (0.85 + rng() * 0.3));
+  const cuts = planes(rng, form);
+  const tilt = (rng() - 0.5) * 0.5, strataEvery = 0.22 + rng() * 0.2, s = seed * 0.71;
+  const p = g.attributes.position, v = new Vec3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // (its kind's form: a superellipsoid of its own proportions, met along this direction)
+    const ex = Math.abs(v.x / stretch[0]) ** form.square, ey = Math.abs(v.y / stretch[1]) ** form.square;
+    const ez = Math.abs(v.z / stretch[2]) ** form.square;
+    v.multiplyScalar(1 / (ex + ey + ez) ** (1 / form.square));
+    // (the fracture planes: what stands past one is laid onto it, a sharp flat face)
+    let onCut = 0;
+    for (const c of cuts) {
+      const past = v.dot(c.n) - c.at;
+      if (past > 0) {
+        v.addScaledVector(c.n, -past);
+        onCut = 1;
+      }
     }
+    // (noise at three scales, out along the point's way from the middle; a fracture face keeps the fine grain alone)
+    const lumps = valueNoise3(v.x * 1.3 + s, v.y * 1.3, v.z * 1.3, seed) - 0.5;
+    const chips = valueNoise3(v.x * 3.6 + s, v.y * 3.6, v.z * 3.6, seed + 1) - 0.5;
+    const grain = valueNoise3(v.x * 10 + s, v.y * 10, v.z * 10, seed + 2) - 0.5;
+    // (strata: thin grooves along tilted beds, wandering a little)
+    const bed = (v.y + v.x * tilt) / strataEvery + 0.6 * valueNoise3(v.x * 2 + s, v.y * 0.5, v.z * 2, seed + 3);
+    const fromBed = (((bed % 1) + 1) % 1) - 0.5;
+    const groove = Math.exp(-(fromBed * fromBed) / 0.004);
+    const out = (1 - onCut * 0.85) * (form.noise[0] * lumps + form.noise[1] * chips) + form.noise[2] * grain
+      - form.strata * groove;
+    const len = v.length() || 1;
+    v.multiplyScalar(1 + (out * 2) / len);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.scale(size / 2, size / 2, size / 2).rotateY(turn);
+  // (its base flattened where it rests and sunk into the floor, so no edge stands off it)
+  g.computeBoundingBox();
+  const low = g.boundingBox!.min.y, high = g.boundingBox!.max.y - low, flat = low + high * 0.22;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y < flat) p.setY(i, flat + (y - flat) * 0.12);
+  }
+  g.translate(0, -(flat - (flat - low) * 0.12) - high * SINK, 0);
+  paint(g, seed, high, dust);
+  const out = creased(g, CREASE);
+  out.setAttribute('uv', floats(new Float32Array(out.attributes.position.count * 2), 2));
+  boxUVs(out);
+  return out;
+}
+
+/** `g` (indexed) unindexed, with normals smooth across the faces meeting at a point within `angle` of each other
+ *  and creased where they meet at more: a fracture's sharp edge kept sharp, a weathered face round (smooth across
+ *  every face, round 6's first pieces read as soap; flat, round 5's as crumpled paper). The faces round each point
+ *  are read off the index (by their places, keyed as strings, the chamber's pieces held its build up). */
+function creased(g: Geometry, angle: number): Geometry {
+  const p = g.attributes.position, index = g.index!.array, faces = index.length / 3;
+  const fx = new Float32Array(faces), fy = new Float32Array(faces), fz = new Float32Array(faces);
+  const a = new Vec3(), b = new Vec3(), c = new Vec3();
+  for (let f = 0; f < faces; f++) {
+    a.fromBufferAttribute(p, index[f * 3]);
+    b.fromBufferAttribute(p, index[f * 3 + 1]).sub(a);
+    c.fromBufferAttribute(p, index[f * 3 + 2]).sub(a);
+    b.cross(c);
+    const len = b.length() || 1;
+    fx[f] = b.x / len;
+    fy[f] = b.y / len;
+    fz[f] = b.z / len;
+  }
+  // (each point's faces, packed: `start[v]` to `start[v + 1]` in `around`)
+  const start = new Uint32Array(p.count + 1);
+  for (let i = 0; i < index.length; i++) start[index[i] + 1]++;
+  for (let v = 0; v < p.count; v++) start[v + 1] += start[v];
+  const around = new Uint32Array(index.length), filled = start.slice(0, p.count);
+  for (let i = 0; i < index.length; i++) around[filled[index[i]]++] = (i / 3) | 0;
+  const normals = new Float32Array(index.length * 3), most = Math.cos(angle);
+  for (let i = 0; i < index.length; i++) {
+    const own = (i / 3) | 0, v = index[i];
+    let nx = 0, ny = 0, nz = 0;
+    for (let k = start[v]; k < start[v + 1]; k++) {
+      const other = around[k];
+      if (fx[own] * fx[other] + fy[own] * fy[other] + fz[own] * fz[other] < most) continue;
+      nx += fx[other];
+      ny += fy[other];
+      nz += fz[other];
+    }
+    const len = Math.hypot(nx, ny, nz) || 1;
+    normals[i * 3] = nx / len;
+    normals[i * 3 + 1] = ny / len;
+    normals[i * 3 + 2] = nz / len;
+  }
+  const flat = g.toNonIndexed();
+  flat.setAttribute('normal', floats(normals, 3));
+  return flat;
+}
+
+/** a fracture plane: its way out (unit) and how far out it stands from the middle (in the unit form) */
+interface Cut { n: Vec3; at: number }
+
+/** a piece's fracture planes: ways out mostly round its sides and over it, rarely under (its base is its own) */
+function planes(rng: () => number, form: KindForm): Cut[] {
+  const count = form.cuts[0] + Math.floor(rng() * (form.cuts[1] - form.cuts[0] + 1)), cuts: Cut[] = [];
+  for (let k = 0; k < count; k++) {
+    const a = rng() * TAU, up = (rng() - 0.25) * 1.3;
+    const n = new Vec3(Math.sin(a), up, Math.cos(a)).normalize();
+    // (the form's own reach that way, a superellipsoid met along n)
+    const [ax, ay, az] = form.axes, q = form.square;
+    const reach = 1 / (Math.abs(n.x / ax) ** q + Math.abs(n.y / ay) ** q + Math.abs(n.z / az) ** q) ** (1 / q);
+    cuts.push({ n, at: reach * (form.cutAt[0] + rng() * (form.cutAt[1] - form.cutAt[0])) });
+  }
+  return cuts;
+}
+
+/** A piece's colours: blotched grey, its seams dark, streaks down its sides, moss on what faces up, its foot darker. */
+function paint(g: Geometry, seed: number, high: number, dust: number): void {
+  g.computeVertexNormals();
+  const p = g.attributes.position, nrm = g.attributes.normal, colour = new Float32Array(p.count * 3), s = seed * 0.37;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = nrm.getY(i);
+    const blotch = 0.7 + 0.55 * valueNoise3(x * 1.8 + s, y * 1.8, z * 1.8, 901);
+    const speck = 0.92 + 0.16 * valueNoise3(x * 14 + s, y * 14, z * 14, 905);
+    // (streaks down its sides: noise long in y, where water ran)
+    const streak = Math.max(0, valueNoise3(x * 6 + s, y * 0.6, z * 6, 902) - 0.55) * 1.8 * (1 - Math.max(0, up));
+    // (seams: a thin ridge of noise through it, dark)
+    const seam = Math.max(0, 1 - Math.abs(valueNoise3(x * 2.4 + s, y * 2.4, z * 2.4, 903) - 0.5) / 0.025);
+    // (moss on what faces up, in patches)
+    const moss = Math.max(0, up - 0.45) * Math.max(0, valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.42) * 3.2;
+    const foot = 1 - (1 - FOOT) * Math.max(0, 1 - (y + high * SINK) / (high * 0.3));
+    let k0 = GREY * blotch * speck * (1 - 0.45 * streak) * foot;
+    k0 = k0 * (1 - seam) + SEAM * seam;
+    const m = Math.min(1, moss) * (1 - dust);
+    // (dust settled on what faces up, where rock fell and broke: its own pale fawn over the grey)
+    const d = dust * Math.max(0, up) ** 1.2 * (0.7 + 0.6 * valueNoise3(x * 5 + s, y * 5, z * 5, 906));
+    k0 = k0 * (1 - d) + DUST * d;
+    colour.set([k0 * (1 - 0.5 * m) + 0.04 * m, k0 * (1 - 0.1 * m) + 0.09 * m, k0 * (0.97 - 0.5 * m) + 0.03 * m], i * 3);
   }
   g.setAttribute('color', floats(colour, 3));
-  if (!g.attributes.uv) g.setAttribute('uv', floats(new Float32Array(p.count * 2), 2));
-  boxUVs(g);
   g.deleteAttribute('normal');
-  return g;
+}
+
+/** A weathered piece of fallen rock as the chamber lays them: its kind by `pick`, its division by its size or `rows`. */
+export function weatheredBoulder(seed: number, size: number, turn: number, pick: number, rows?: number): Geometry {
+  // (`size` here is its reach from its middle, as the chamber's boulders always took it: its width twice that)
+  return rockPiece(seed, size * 2, turn, kindOf(pick), 0, rows);
 }
 
 /** a boulder's size, drawn: most small, a few large (m) */
