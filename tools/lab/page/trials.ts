@@ -13,6 +13,7 @@ import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { stoneChecked } from './trialsStone';
 import { cavernChecked } from './trialsCavern';
+import { tunnelChecked } from './trialsTunnel';
 import { trackerChecked } from './trialsTracker';
 import { G } from '../../../src/state';
 import { labelSays, villageObject, HOLD_TO_USE } from '../../../src/game/village';
@@ -256,6 +257,8 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   found.push(await intoChamber(lab, moments));
   const cavern = await cavernChecked(lab, moments, options.canary);
   found.push(cavern);
+  const tunnel = await tunnelChecked(lab, moments, options.canary);
+  found.push(tunnel);
   const stone = await stoneChecked(lab, moments, options.canary);
   found.push(stone);
   found.push(await leaveChamber(lab, moments));
@@ -263,12 +266,14 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   const lines = found.flatMap((f) => f.lines);
   const problems = found.flatMap((f) => f.problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  const caught = (canaryShut?.caught ?? false) && stone.caught && cavern.caught && tracker.caught;
+  const caught = (canaryShut?.caught ?? false) && stone.caught && cavern.caught && tracker.caught
+    && tunnel.caught;
   const lockSeen = canaryShut?.caught ? 'found' : 'unseen';
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the crack's lock let go: ${lockSeen}`
     + `; the stone hidden and its card too wide: ${stone.caught ? 'found' : 'unseen'}`
     + `; the wall let go at the rim: ${cavern.caught ? 'found' : 'unseen'}`
-    + `; the card's title on one line: ${tracker.caught ? 'found' : 'unseen'})`);
+    + `; the card's title on one line: ${tracker.caught ? 'found' : 'unseen'}`
+    + `; a slice across from the eye cut: ${tunnel.caught ? 'found' : 'unseen'})`);
   const missed = caught ? [] : ['canary: a planted fault went unseen'];
   return { text: lines.join('\n'), problems: [...problems, ...missed], moments };
 }

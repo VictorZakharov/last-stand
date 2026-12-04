@@ -2,13 +2,15 @@
 // of rock standing in a vast dark cavern, its broken rim dropping sheer to water glinting far below, crevices cut down its
 // cliffs, the cavern's walls far off and broken, its roof lost high in the dark and hung with stalactites and crystal
 // (world/trials/cavern.ts, its shape world/trials/shape.ts); its floor old flagstones, broken (world/trials/flags.ts);
-// at its middle the Waking Stone floating over its pedestal in a shaft of light (world/trials/stone.ts). A body is kept
+// at its middle the Waking Stone floating over its carved altar in a shaft of light (world/trials/stone.ts); he comes in
+// down a narrow twisting tunnel from the blocked crack he fell through (world/trials/tunnel.ts). A body is kept
 // inside a guard short of the rim, never shown, low broken stones along the rim itself, so the drop stays plain beside
 // him and he can't step off it. Lit as every room is, as a biome: 10 point lights, two casting the still shadows (the
-// shaft's from high over the stone, and the way up's); the crystals among the rocks, two lanterns on the rim and the
-// stone's own glow are the rest. Found by world/houses.ts with every other house's room in this folder.
-import { LitMaterial, Mesh, Node, PointLight, UnlitMaterial, Color } from '../../engine/api/index.ts';
+// shaft's from high over the stone, and the way up's); the crystals among the rocks, a lantern on the rim, the lantern
+// at the tunnel's bend and the stone's own glow are the rest. Found by world/houses.ts with every other house's room in this folder.
+import { LitMaterial, Mesh, Node, PointLight, UnlitMaterial, Color, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { type RoomId } from '../../data/houses';
 import { STONE } from '../../data/houses/trials';
 import { CHAMBER } from '../../data/trials';
@@ -20,10 +22,15 @@ import { boulderGeo, staticShadow, type BiomeLook, type Updater } from '../props
 import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
 import { keepApart, mergeRoom, type Room } from '../rooms';
-import { buildCavern, crystalShard, spire } from '../trials/cavern';
+import { buildCavern, spire } from '../trials/cavern';
+import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from '../trials/crystals';
+import { bracket, lantern } from '../trials/lantern';
+import { buildTunnel } from '../trials/tunnel';
+import { anyTurn, boulderSize, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
-import { frontOf, guardReach, islandReach, keptClear, ROOF } from '../trials/shape';
+import { frontOf, guardReach, islandReach, keptClear, ROOF, tunnelWalk } from '../trials/shape';
+import type { Relief } from '../ground';
 import type { Obstacle } from '../../types';
 
 /** The chamber's light: dark and cold, deep enough to see far down and far up, the stone the brightest thing in it. */
@@ -40,6 +47,15 @@ const LOOK: BiomeLook = {
 
 /** the eye's height past which the roof is cut away (m): never, short of a free camera */
 const CEILING_EYE = ROOF - 8;
+/** the floor's relief: the tunnel's stairs and the floor past them, on a grid of `RELIEF.cell` m out to `RELIEF.half` */
+const RELIEF = { half: 26, cell: 0.2 };
+
+/** The relief of the tunnel's floor, its stairs and the landing over them, as a body walks it (`tunnelWalk`). */
+function tunnelRelief(): Relief {
+  const { half, cell } = RELIEF, n = Math.round((2 * half) / cell) + 1, heights = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = tunnelWalk(i * cell - half, j * cell - half);
+  return { half, cell, n, heights, dais: false };
+}
 
 /** The chamber. */
 export function build(group: Node): Room {
@@ -51,9 +67,15 @@ export function build(group: Node): Room {
     flags: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.5, 1.2), map: null, vertexColors: true, roughness: 0.88 }),
     // (what stands loose of it, the spires and the fallen rock: the rock's grain in its cold grey)
     loose: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.7, 1.6), color: 0x5e6874, roughness: 0.92 }),
+    // (the fallen boulders and the tunnel's steps and rockfall: the granite's grain, their colour their vertices')
+    stones: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.8, 1.5), map: null, vertexColors: true, roughness: 0.9 }),
+    iron: new LitMaterial({ color: 0x2b2826, roughness: 0.78, metalness: 0.45 }),
+    panes: nearGlow(new UnlitMaterial({ color: new Color(0xffb35a).multiplyScalar(2.2) })),
   };
   // --- the cavern, the island and the drop ---
   const cavern = buildCavern(group, updaters, M);
+  // --- the tunnel he comes in by: down from the blocked crack, round its bend, down its stairs to the chamber ---
+  const tunnel = buildTunnel(group, { rock: M.rock, stone: M.stones, iron: M.iron, panes: M.panes });
   const flags = new Mesh(brokenFlags(), M.flags);
   flags.receiveShadow = true;
   flags.name = 'flagstones';
@@ -70,6 +92,7 @@ export function build(group: Node): Room {
     group.add(lip);
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in ---
+  const fallen: ReturnType<typeof weatheredBoulder>[] = [];
   for (let k = 0; k < 40; k++) {
     const a = rng() * TAU, f = 0.45 + rng() * 0.45, r = (guardReach(a) - 1.2) * f, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
@@ -82,30 +105,43 @@ export function build(group: Node): Room {
       group.add(mite);
       obstacles.push({ x, z, r: thick + 0.15, h: high });
     } else {
-      const size = 0.45 + rng() * 0.8;
-      const boulder = new Mesh(boulderGeo(500 + k, size, 1), M.loose);
-      boulder.position.set(x, size * 0.15, z);
-      boulder.rotation.y = rng() * TAU;
-      boulder.castShadow = boulder.receiveShadow = true;
-      group.add(boulder);
-      obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
+      const size = boulderSize(rng, 0.3, 1.5);
+      fallen.push(weatheredBoulder(500 + k, size, anyTurn(rng), k).translate(x, 0, z));
+      obstacles.push({ x, z, r: size * 1.1, h: size * 1.1 });
+      // (smaller pieces broken off it, lying by it)
+      for (let n = Math.floor(rng() * 3); n > 0; n--) {
+        const a2 = rng() * TAU, d = size * (1.2 + rng() * 0.6), bit = 0.1 + rng() * size * 0.3;
+        fallen.push(weatheredBoulder(560 + k * 3 + n, bit, anyTurn(rng), k + n).translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
+      }
     }
   }
+  // --- boulders fallen round the altar, from a fist to a man's height, a few heaped together ---
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * TAU + (rng() - 0.5) * 0.35, size = boulderSize(rng, 0.18, 1.1);
+    const r = PEDESTAL.round + 1.0 + size * 0.6 + rng() * 1.6, x = STONE.x + Math.sin(a) * r, z = STONE.z + Math.cos(a) * r;
+    // (none on the way up to it, where he stands to touch it)
+    if (Math.abs(x - STONE.x) < 1.6 && z > STONE.z) continue;
+    fallen.push(weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z));
+    if (size > 0.35) obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
+  }
+  const boulders = new Mesh(mergeGeometries(fallen), M.stones);
+  boulders.geometry.computeVertexNormals();
+  boulders.castShadow = boulders.receiveShadow = true;
+  boulders.name = 'boulders';
+  group.add(boulders);
   // --- clusters of crystal among the rocks near the rim, each a light of its own, glowing slowly out of time ---
-  const crystal = nearGlow(new LitMaterial({ color: 0x1a3440, roughness: 0.25, metalness: 0.1, emissive: CHAMBER.vein, emissiveIntensity: 0.9 }));
-  const lights: PointLight[] = [];
+  // (each a heart and lesser shafts out of a rocky foot, small ones round it: Kenneth's round 5, "crystals need work")
+  const crystal = crystalMaterial(1);
+  const lights: PointLight[] = [], grown: CrystalParts = { shafts: [], rock: [] };
   for (const a of [-1.62, -0.92, 1.4, 2.45]) {
     const r = guardReach(a) - 0.7, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    const cluster = new Node();
-    cluster.position.set(x, 0, z);
-    cluster.rotation.y = a + Math.PI;
-    group.add(cluster);
-    for (let k = 0; k < 11; k++) {
-      const shard = new Mesh(crystalShard(0.12 + rng() * 0.18, 0.6 + rng() * 1.8), crystal);
-      shard.position.set((rng() - 0.5) * 1.1, -0.1, (rng() - 0.5) * 0.7);
-      shard.rotation.set((rng() - 0.5) * 0.9, rng() * TAU, (rng() - 0.5) * 0.9);
-      shard.castShadow = true;
-      cluster.add(shard);
+    crystalCluster(2600 + Math.round(a * 10), 1.1 + rng() * 0.4, rng, grown, growingFrom(new Vec3(x, -0.1, z),
+      new Vec3(-Math.sin(a) * 0.25, 1, -Math.cos(a) * 0.25).normalize(), rng() * TAU));
+    // (and two small ones a step off it)
+    for (let n = 0; n < 2; n++) {
+      const b = a + (rng() - 0.5) * 0.18, rr = r - 0.6 - rng() * 0.8;
+      crystalCluster(2700 + Math.round(a * 10) * 3 + n, 0.35 + rng() * 0.3, rng, grown, growingFrom(
+        new Vec3(Math.sin(b) * rr, -0.05, Math.cos(b) * rr), new Vec3((rng() - 0.5) * 0.5, 1, (rng() - 0.5) * 0.5).normalize(), rng() * TAU));
     }
     obstacles.push({ x, z, r: 0.8, h: 1.6 });
     const l = new PointLight(CHAMBER.vein, 14, 10, 2);
@@ -113,39 +149,59 @@ export function build(group: Node): Room {
     group.add(l);
     lights.push(l);
   }
-  // --- two lanterns on posts at the rim behind the stone, old and warm against the cold ---
+  const shafts = new Mesh(mergeGeometries(grown.shafts), crystal);
+  shafts.name = 'floor crystals';
+  shafts.castShadow = true;
+  group.add(shafts);
+  const crystalRock = new Mesh(mergeGeometries(grown.rock), M.rock);
+  crystalRock.name = 'floor crystals\' rock';
+  crystalRock.receiveShadow = true;
+  group.add(crystalRock);
+  // --- two lanterns on posts at the rim behind the stone, old and warm against the cold: iron lanterns hung from a
+  // bracket on a squared post, one lit (the pool's other warm light is the tunnel's lantern) ---
   const timber = new LitMaterial({ color: 0x4a3626, roughness: 0.85 });
-  const flame = nearGlow(new UnlitMaterial({ color: new Color(0xffb35a).multiplyScalar(2.4) }));
-  for (const a of [Math.PI - 0.55, Math.PI + 0.62]) {
+  const lamp = lantern();
+  for (const [n, a] of [Math.PI - 0.55, Math.PI + 0.62].entries()) {
     const r = guardReach(a) - 0.35, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    const post = new Mesh(shapes.box(0.16, 2.6, 0.16).translate(0, 1.3, 0), timber);
-    post.position.set(x, 0, z);
-    post.rotation.z = (rng() - 0.5) * 0.08;
+    const stand = new Node();
+    stand.position.set(x, 0, z);
+    // (its bracket toward the middle)
+    stand.rotation.set(0, a + Math.PI, (rng() - 0.5) * 0.06);
+    group.add(stand);
+    const post = new Mesh(shapes.box(0.16, 2.7, 0.16).translate(0, 1.35, 0), timber);
     post.castShadow = true;
-    group.add(post);
-    const arm = new Mesh(shapes.box(0.7, 0.1, 0.1), timber);
-    arm.position.set(x, 2.5, z);
-    arm.rotation.y = a + Math.PI / 2;
-    group.add(arm);
-    const glass = new Mesh(shapes.box(0.22, 0.3, 0.22), flame);
-    glass.position.set(x - Math.sin(a) * 0.3, 2.2, z - Math.cos(a) * 0.3);
-    group.add(glass);
-    obstacles.push({ x, z, r: 0.3, h: 2.6 });
-    const l = new PointLight(0xffa850, 16, 11, 2);
-    l.position.set(glass.position.x, 2.1, glass.position.z);
-    group.add(l);
+    stand.add(post);
+    stand.add(new Mesh(shapes.box(0.2, 0.08, 0.2).translate(0, 2.72, 0), timber));
+    const arm = new Mesh(bracket(0.5), M.iron);
+    arm.position.set(0, 2.45, 0.08);
+    stand.add(arm);
+    const hung = new Node();
+    hung.position.set(0, 2.42, 0.57);
+    stand.add(hung);
+    hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
+    obstacles.push({ x, z, r: 0.3, h: 2.7 });
+    if (n === 0) {
+      const l = new PointLight(0xffa850, 16, 11, 2);
+      l.position.set(x - Math.sin(a) * 0.57, 2.05, z - Math.cos(a) * 0.57);
+      group.add(l);
+    }
   }
+  // (the tunnel's lantern, lit: the way in warm against the cold rock)
+  const bend = new PointLight(0xffa850, 14, 9, 2);
+  bend.position.copy(tunnel.lanternAt);
+  group.add(bend);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---
   const stone = buildStone(group, updaters, M.loose);
-  obstacles.push({ x: STONE.x, z: STONE.z, r: 2.1, h: STONE.high });
+  obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: STONE.high });
   // --- its lights: the shaft's from high over it (casting), its own glow and the runes' at its foot, the way up's cold
-  // light from above it (casting): with the crystals' four and the lanterns' two, 10 ---
+  // light from above it (casting): with the crystals' four, the rim's lantern and the tunnel's, 10 ---
   const shaft = new PointLight(0xb8dcff, 700, 50, 1.3);
   shaft.position.set(STONE.x, 26, STONE.z + 0.6);
   staticShadow(shaft);
-  // (low, on the floor round the pedestal, and under the stone on the pedestal's top: lit from in front it read white)
+  // (low, in the gap between the altar and the stone floating over it: lit from in front, 0.5 m from where he stands to
+  // touch it, the hero glared white, Kenneth's round 5; from its middle the light is the stone's, and he's 3 m off it)
   const glow = new PointLight(CHAMBER.vein, 30, 12, 1.6);
-  glow.position.set(STONE.x, 1.2, STONE.z + 2.6);
+  glow.position.set(STONE.x, PEDESTAL.high + 0.45, STONE.z);
   const foot = new PointLight(CHAMBER.core, 14, 5, 2);
   foot.position.set(STONE.x, PEDESTAL.high + 0.5, STONE.z);
   const above = new PointLight(0x9fb8e0, 70, 16, 1.2);
@@ -175,14 +231,16 @@ export function build(group: Node): Room {
   });
   // --- the guard: what the wall keeps a body inside of (never shown, never in the scene) ---
   wall.add(cavern.guard, true);
+  wall.add(tunnel.bounds, true, 'wall', true);
   wall.seal();
-  const sides = [...cavern.slices, { group: cavern.ceiling, name: 'ceiling', outside: (e: { y: number }) => e.y > CEILING_EYE }];
+  const sides = [...cavern.slices, { group: cavern.ceiling, name: 'ceiling', outside: (e: { y: number }) => e.y > CEILING_EYE },
+    { group: tunnel.roof, name: 'tunnel roof', outside: (e: { y: number }) => e.y > tunnel.top }];
   for (const s of sides) keepApart(s.group, true);
   keepApart(stone.group);
   mergeRoom(group);
   return {
     id, group, look: LOOK, wall, obstacles, seats: [],
-    relief: { half: 1, cell: 1, n: 2, heights: new Float32Array(4), dais: false },
+    relief: tunnelRelief(),
     update(dt, t) { for (const u of updaters) u(dt, t); },
     cutAway(eye) { for (const s of sides) s.group.visible = !s.outside(eye); },
     showAll() { for (const s of sides) s.group.visible = true; },

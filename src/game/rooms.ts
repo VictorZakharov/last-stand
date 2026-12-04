@@ -210,8 +210,9 @@ function goIntoRoom(id: RoomId, slot = 0): void {
     at.z = pos.z;
   }
   placeHero(at);
-  // (the dust of its door, which a doorway hasn't)
-  if (!HOUSES[id].within) doorPuff(0, at.z + ENTER_IN - 0.4);
+  // (the dust where he came in by, the door's inside or the way he came down: a doorway has none)
+  const by = HOUSES[id].out?.at;
+  if (!HOUSES[id].within) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
   told(roomHere());
   emit('roomEntered', id);
 }

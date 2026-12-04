@@ -31,7 +31,11 @@ export interface House {
   id: RoomId; cottage?: number; name: string; half: [number, number]; high: number;
   door?: DoorStyle;
   way?: { x: number; z: number; facing: number };
-  out?: { name: string; verb: string };
+  /** its way out: its name and verb, and where it stands and is stood at to use (`at`, `stand`, the room's frame), at the
+   *  middle of its front wall unless given */
+  out?: { name: string; verb: string; at?: [number, number]; stand?: [number, number] };
+  /** where a hero coming in stands and faces (the room's frame), `ENTER_IN` in from its front wall unless given */
+  inside?: { x: number; z: number; facing: number };
   /** the top view's zoom held inside it (game/rooms.ts' `ROOM_ZOOM` unless set: a cavern wants more of it seen) */
   zoom?: { least: number; most: number };
   objects?: (half: [number, number]) => Omit<VillageObject, 'room'>[];
@@ -130,7 +134,8 @@ export function outsideOf(id: RoomId): { x: number; z: number; facing: number } 
 /** Where a hero coming into room `id` stands in its house's scene, facing in (-z: rad about y, 0 faces +z): just
  *  inside its front wall, by its door from the village (a room within another's, by the open doorway from that one). */
 export function insideOf(id: RoomId): { x: number; z: number; facing: number } {
-  return { x: 0, z: roomAt(id) + HOUSES[id].half[1] - ENTER_IN, facing: Math.PI };
+  const given = HOUSES[id].inside;
+  return given ? { ...given } : { x: 0, z: roomAt(id) + HOUSES[id].half[1] - ENTER_IN, facing: Math.PI };
 }
 
 /** The objects to use outside the houses (their doors) and in their rooms (`room`: used only in it). */
@@ -147,9 +152,10 @@ export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
   });
   // (a room within another's opens into it through an open doorway, walked through with no object: one scene)
   const way = (id: RoomId): VillageObject => {
-    const z = HOUSES[id].half[1];
+    const z = HOUSES[id].half[1], out = HOUSES[id].out;
     return {
-      id: `${id}Out`, use: 'leave', room: id, at: [0, z - 0.2], reach: 1.4, stand: [0, z - 1.0], label: 2.25, tall: 2.2,
+      id: `${id}Out`, use: 'leave', room: id, at: out?.at ?? [0, z - 0.2], reach: 1.4, stand: out?.stand ?? [0, z - 1.0],
+      label: 2.25, tall: 2.2,
       name: HOUSES[id].out?.name ?? 'Door', verb: HOUSES[id].out?.verb ?? 'Leave',
     };
   };
