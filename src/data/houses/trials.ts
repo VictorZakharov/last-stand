@@ -10,16 +10,19 @@ declare module '../houses' {
   interface RoomIds { trials: true }
 }
 
-/** where the stone stands in the chamber's frame (x across, z back(-) to the way out(+)), and its height (m) */
-export const STONE = { x: 0, z: -1.2, high: 4.2 };
+/** where the stone stands in the chamber's frame (x across, z back(-) to the way out(+)), how high its middle floats
+ *  over the floor and how high its top reaches (m) */
+export const STONE = { x: 0, z: -2, float: 3.1, high: 4.9 };
 
 export const HOUSE: House = {
-  // (a cavern far larger than any house's room, and tall: from Kenneth, "very large, tall and wide, darkish")
-  id: 'trials', name: CHAMBER.name, half: [13, 11], high: 15, zoom: { least: 0.75, most: 1.05 },
+  // (an island of rock in a vast cavern, its edges dropping to water far below, the roof lost high in the dark: from
+  // Kenneth, "cave wayyyy too small, and it should be like an island ish thing, around it are crevices/cliff off into
+  // some water wayyyy down, and ceiling should be a lot higher"; `half` is the island's reach, the cavern far wider)
+  id: 'trials', name: CHAMBER.name, half: [16, 15], high: 46, zoom: { least: 0.75, most: 1.3 },
   way: { x: CRACK.x, z: CRACK.z, facing: CRACK.facing },
   out: { name: 'Way up', verb: 'Climb out' },
   objects: () => [
-    { id: 'trialStone', use: 'trialStone', at: [STONE.x, STONE.z], reach: 3.4, stand: [STONE.x, STONE.z + 2.9],
+    { id: 'trialStone', use: 'trialStone', at: [STONE.x, STONE.z], reach: 3.6, stand: [STONE.x, STONE.z + 3.1],
       label: STONE.high + 0.5, tall: STONE.high, name: CHAMBER.stoneName, verb: CHAMBER.stoneVerb },
   ],
 };

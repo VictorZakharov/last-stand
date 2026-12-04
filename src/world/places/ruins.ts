@@ -6,15 +6,33 @@
 // materials, so it's lit and thinned as what stands free round it is; its circles into the obstacles, never the wall
 // (the wall bounds the village from its middle out). Built with the village's other places by world/places.ts.
 import {
-  AdditiveBlending, Color, floats, Mesh, Node, UnlitMaterial, type Geometry, type Material,
+  AdditiveBlending, Color, floats, LitMaterial, Mesh, Node, UnlitMaterial, type Geometry, type Material,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { CHAMBER, CRACK, RUINS } from '../../data/trials';
 import { nearGlow } from '../../core/materials';
+import { seeThrough } from '../../core/seeThrough';
+import { granite, pbrMaterialMaps } from '../../core/textures';
 import { G } from '../../state';
 import { boulderGeo, boxWithUV } from '../props';
+import { brokenShaft, crackSide, FACE, splitOutline } from '../trials/crack';
 import { mulberry, TAU } from '../../util';
 import type { PlaceKit } from '../placeKit';
+
+/** the rock face's two sides' heights (m), and how far into the split its dark back stands (m) */
+const ROCK_TALL = [3.4, 3.0] as const, SPLIT_BACK = 1.1;
+/** the columns framing the crack: each where it stands (across and out from the crack's mouth, m), its height, how
+ *  far its break falls across it (m) and a seed for its chips */
+const COLUMNS: readonly (readonly [number, number, number, number, number])[] = [[-2.85, 0.45, 2.6, 0.8, 3], [2.75, 0.3, 1.25, 0.45, 5]];
+
+/** `points` as an outline to fill */
+function outlineOf(points: [number, number][]): InstanceType<typeof shapes.Outline> {
+  const o = new shapes.Outline();
+  o.moveTo(points[0][0], points[0][1]);
+  for (const [x, y] of points.slice(1)) o.lineTo(x, y);
+  o.lineTo(points[0][0], points[0][1]);
+  return o;
+}
 
 /** a field stone's colours (its vertices': the campfire's stones are coloured the same way) */
 const GREYS = [[0.62, 0.62, 0.64], [0.55, 0.56, 0.6], [0.68, 0.65, 0.6]] as const;
@@ -49,47 +67,44 @@ export function build(kit: PlaceKit): void {
     const s = Math.sin(CRACK.facing), c = Math.cos(CRACK.facing);
     return [CRACK.x + c * side + s * out, CRACK.z - s * side + c * out];
   };
-  // --- the outcrop: two shoulders of rock leant together over the crack, a capstone behind them ---
-  for (const [side, seed, w, h] of [[-1.55, 41, 1.15, 1.7], [1.5, 42, 1.05, 1.5]] as const) {
-    const [x, z] = fromCrack(side, -0.6);
-    const rock = add(greyed(boulderGeo(seed, 1, 2), seed), M.fireStones, x, 0.35, z, CRACK.facing);
-    rock.scale.set(w, h, 1.1);
-    rock.rotation.z = -Math.sign(side) * 0.12;
-    obstacles.push({ x, z, r: 1.25, h: 2.2 });
+  // --- the rock face, split top to bottom: a block of the hill's rock either side of the split ---
+  const face = new Node();
+  face.name = 'crack face';
+  face.position.set(CRACK.x, 0, CRACK.z);
+  face.rotation.y = CRACK.facing;
+  ruins.add(face);
+  // (its colour its vertices' alone over the granite's relief: under the granite's dark speckled colour, in the hall's
+  // shadow, the face read as one flat dark slab)
+  const faceRock = seeThrough(new LitMaterial({
+    ...pbrMaterialMaps(granite(7), 0.7, 1.6), map: null, roughnessMap: null, vertexColors: true, roughness: 0.95,
+  }), 'prop');
+  for (const [side, tall, seed] of [[-1, ROCK_TALL[0], 41], [1, ROCK_TALL[1], 42]] as const) {
+    const half = new Mesh(crackSide(side, tall, seed), faceRock);
+    half.castShadow = half.receiveShadow = true;
+    face.add(half);
+    for (const [across, out, r] of [[1.55, -1.0, 1.0], [0.75, -1.45, 0.6]] as const) {
+      const [x, z] = fromCrack(side * across, out);
+      obstacles.push({ x, z, r, h: tall });
+    }
   }
-  {
-    const [x, z] = fromCrack(0, -1.5);
-    const cap = add(greyed(boulderGeo(43, 1, 2), 2), M.fireStones, x, 1.5, z, CRACK.facing + 0.5);
-    cap.scale.set(1.9, 1.3, 1.1);
-    obstacles.push({ x, z, r: 1.3, h: 2.5 });
-  }
-  // (the crack itself: dark going in, narrowing as it rises)
+  // (the split dark going in: its back, and its floor running in under the rock)
   const dark = new UnlitMaterial({ color: 0x020203 });
-  const { Outline } = shapes;
-  const cleft = new Outline();
-  cleft.moveTo(-0.42, 0); cleft.lineTo(0.38, 0); cleft.lineTo(0.22, 1.2); cleft.lineTo(0.06, 2.0); cleft.lineTo(-0.12, 1.5);
-  cleft.lineTo(-0.3, 0.8); cleft.lineTo(-0.42, 0);
+  const back = new Mesh(shapes.flat(outlineOf(splitOutline(ROCK_TALL[1], 0))), dark);
+  back.position.z = -SPLIT_BACK;
+  back.name = 'crack';
+  face.add(back);
+  const floor = new Mesh(shapes.plane(FACE.footGap * 2.4, SPLIT_BACK).rotateX(-Math.PI / 2), dark);
+  floor.position.set(0, 0.012, -SPLIT_BACK / 2 - 0.05);
+  face.add(floor);
   {
-    const [x, z] = fromCrack(0, -0.25);
-    const mouth = new Mesh(shapes.flat(cleft), dark);
-    mouth.position.set(x, 0.01, z);
-    mouth.rotation.y = CRACK.facing;
-    mouth.scale.set(1.5, 1.25, 1);
-    mouth.name = 'crack';
-    ruins.add(mouth);
     // (a sliver of the stone's light down in it, waking as Hollis's quest is begun: shut, the crack is dark)
-    const seep = new Outline();
-    seep.moveTo(-0.12, 0.05); seep.lineTo(0.1, 0.05); seep.lineTo(0.05, 1.0); seep.lineTo(0.0, 1.5);
-    seep.lineTo(-0.06, 1.05); seep.lineTo(-0.12, 0.05);
     const glow = nearGlow(new UnlitMaterial({
       color: new Color(CHAMBER.vein), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false,
     }));
-    const sliver = new Mesh(shapes.flat(seep), glow);
-    sliver.position.set(x + Math.sin(CRACK.facing) * 0.01, 0.02, z + Math.cos(CRACK.facing) * 0.01);
-    sliver.rotation.y = CRACK.facing;
-    sliver.scale.set(1.5, 1.25, 1);
+    const sliver = new Mesh(shapes.flat(outlineOf(splitOutline(ROCK_TALL[1] * 0.8, 0.12))), glow);
+    sliver.position.z = -SPLIT_BACK + 0.02;
     sliver.userData.noBake = true;
-    ruins.add(sliver);
+    face.add(sliver);
     let shown = 0;
     kit.updaters.push((dt, t) => {
       const open = (G.profile as { questTrials?: { started?: boolean } }).questTrials?.started ? 1 : 0;
@@ -98,6 +113,24 @@ export function build(kit: PlaceKit): void {
       glow.opacity = shown * (0.55 + 0.25 * Math.sin(t * Math.PI * 2 * CHAMBER.pulse));
       sliver.visible = shown > 0.01;
     });
+  }
+  // --- broken columns framing it, a fallen drum and a lintel lying before it ---
+  for (const [side, out, tall, fall, seed] of COLUMNS) {
+    const [x, z] = fromCrack(side, out);
+    add(boxWithUV(0.95, 0.24, 0.95, 0.5), M.freeAshlar, x, 0.12, z, CRACK.facing + 0.1);
+    const shaft = add(brokenShaft(0.34, tall, fall, seed), M.freeCoping, x, 0.24, z, CRACK.facing + seed);
+    shaft.rotation.z = side * 0.03;
+    obstacles.push({ x, z, r: 0.55, h: tall + 0.24 });
+  }
+  {
+    const [x, z] = fromCrack(-1.9, 1.9);
+    const drum = add(shapes.cylinder(0.34, 0.34, 0.7, 14), M.freeCoping, x, 0.34, z, CRACK.facing + 0.9);
+    drum.rotation.z = Math.PI / 2;
+    obstacles.push({ x, z, r: 0.42, h: 0.7 });
+    const [lx, lz] = fromCrack(1.7, 1.5);
+    const lintel = add(boxWithUV(1.7, 0.42, 0.55, 0.5), M.freeAshlar, lx, 0.2, lz, CRACK.facing - 0.35);
+    lintel.rotation.x = 0.08;
+    obstacles.push({ x: lx, z: lz, r: 0.6, h: 0.42 });
   }
   // (rubble fallen before it, kept off its middle)
   for (let k = 0; k < 6; k++) {

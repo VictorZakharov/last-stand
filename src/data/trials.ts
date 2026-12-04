@@ -2,8 +2,9 @@
 // strip of ground behind the hall of heroes, by its footing, from the first visit, with a natural crack in
 // the rock between them; once a hero has reached wave 15 on a battleground, Brother Hollis asks him to find what lies
 // under them (game/trialsQuest.ts), and only then does the crack let him through, into the stone chamber: a great
-// cavern under the village, a magic stone at its middle (world/houses/trials.ts). Using the stone shows the trial of
-// the class played; the fight itself comes later (part 2), so its Begin says it isn't open yet.
+// cavern under the village, an island over a deep drop with a magic stone at its middle (world/houses/trials.ts).
+// Using the stone shows the trial of the class played; the fight itself comes later (part 2), so its Begin says it
+// isn't open yet.
 // x is east, z south, as data/village.ts has it; this file imports nothing, so the village's places and its houses
 // both read it without a loop.
 
