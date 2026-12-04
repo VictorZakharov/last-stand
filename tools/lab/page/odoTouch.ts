@@ -134,16 +134,14 @@ export function intoScale(parts: ScaleParts, points: HandPoint[], wider = 0): In
   return deepestOf(points, depthOf, (at) => ` (the scale: ${scaleDepth(parts, at, wider).part})`);
 }
 
-/** How far `points` go through the gems' bowl (a sphere's lower cap, open over `rimY`): under its inside within its
- *  rim, read `wider` than it is. */
-export function intoBowl(bowl: { at: Vec3; r: number }, rimY: number, points: HandPoint[], wider = 0): Into {
+/** How far `points` go into the gems' tray (its velvet's top, within its rim), read `wider` than it is: as far as
+ *  `UNDER_SHELL` under it. */
+export function intoBowl(bowl: { at: Vec3; r: number; floor: number }, points: HandPoint[], wider = 0): Into {
   return deepestOf(points, (at) => {
-    if (at.y > rimY) return 0;
     const radial = Math.hypot(at.x - bowl.at.x, at.z - bowl.at.z);
-    const rim = Math.sqrt(Math.max(0, bowl.r * bowl.r - (rimY - bowl.at.y) ** 2));
-    const through = at.distanceTo(bowl.at) - (bowl.r - wider);
-    return radial < rim && through < UNDER_SHELL ? through : 0;
-  }, () => ' (the bowl)');
+    const under = bowl.at.y + bowl.floor + wider - at.y;
+    return radial < bowl.r + wider && under > 0 && under < UNDER_SHELL ? under : 0;
+  }, () => ' (the tray)');
 }
 
 /** How far his duster's stick goes into the shelves (`boards`, the shop's frame), each read `wider` than it is. */
