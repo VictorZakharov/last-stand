@@ -292,14 +292,19 @@ function crackHalf(x: number): number {
  *  came to rest; slabs lodged across the crack higher up as it narrows, where the daylight slips past them; scree and
  *  gravel spilled forward onto the tunnel's floor, thinning away from the face, a bank of dust at its foot, dust on
  *  every face that looks up. The way stays shut by the tunnel's bounds (`TUNNEL.end`). */
+/** how new-broken the rockfall's pieces are (`rockPiece`'s `fresh`) */
+const RUBBLE_FRESH = 1;
+
 function rockfall(rng: () => number): Geometry {
   const parts: Geometry[] = [];
   const floorAt = (x: number, z: number): number => tunnelFloor(x, z);
   const angular: readonly RockKind[] = ['slab', 'wedge', 'block', 'block', 'slab', 'wedge', 'boulder'];
   let seed = 1801;
+  // (round 8: the rock came down fresh, so its pieces are new-broken, sharp-edged and paler where they broke: the
+  // heap read as soft grey lumps in the dark, "the boulders there need work")
   const add = (kind: RockKind, size: number, x: number, y: number, z: number, lean: number, dust: number,
     rows?: number): void => {
-    const g = rockPiece(seed++, size, rng() * TAU, kind, dust, rows);
+    const g = rockPiece(seed++, size, rng() * TAU, kind, dust, rows, RUBBLE_FRESH);
     g.rotateX((rng() - 0.5) * lean).rotateZ((rng() - 0.5) * lean).translate(x, y, z);
     parts.push(g);
   };
@@ -321,7 +326,7 @@ function rockfall(rng: () => number): Geometry {
   // (a few great slabs come down across the heap, leaning on it from the walls, a corner stuck out over the floor)
   for (let k = 0; k < JAM.slabs; k++) {
     const side = k % 2 ? 1 : -1, z = WEST_Z + side * (0.4 + rng() * 0.7), y = floor + 0.2 + rng() * 0.9;
-    const g = rockPiece(seed++, 1 + rng() * 0.5, rng() * TAU, 'slab', 0.3, 4);
+    const g = rockPiece(seed++, 1 + rng() * 0.5, rng() * TAU, 'slab', 0.3, 4, RUBBLE_FRESH);
     g.rotateX(side * (0.35 + rng() * 0.4)).rotateZ((rng() - 0.5) * 0.9).translate(face - 0.1 - rng() * 0.3, y, z);
     parts.push(g);
   }

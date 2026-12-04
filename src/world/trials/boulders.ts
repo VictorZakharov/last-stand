@@ -48,6 +48,10 @@ const GREY = 0.24, SEAM = 0.06, FOOT = 0.5, DUST = 0.42;
 const FLOWSTONE = [2.3, 2.15, 1.9] as const;
 /** how far a piece's base is sunk under the floor, a share of its height */
 const SINK = 0.14;
+/** fresh-broken rock (`rockPiece`'s `fresh`): fracture planes added at its most, how much of its lumps it keeps,
+ *  and how much paler its fracture faces are than its weathered skin (new-broken rock is lighter: in the tunnel's dark
+ *  that edge is what shows a piece's shape, round 8) */
+const FRESH = { cuts: 3, lumps: 0.45, pale: 0.9 } as const;
 /** where faces meeting at a point are creased rather than smoothed (rad) */
 const CREASE = 0.62;
 
@@ -68,17 +72,20 @@ export const kindOf = (pick: number): RockKind => MIX[((pick % MIX.length) + MIX
 /** A piece of fallen rock of `kind`, `size` m across its middle, its base sunk into the floor at the origin, turned
  *  `turn` about the vertical: its points, colours, uvs and normals, unindexed, creased where faces meet at more than
  *  `CREASE` (a fracture's edge, a chip) and smooth across the rest (its rounded, weathered faces). `dust`
- *  (0 to 1) settles pale dust on what faces up; `rows` divides it more or less than its size would. */
-export function rockPiece(seed: number, size: number, turn: number, kind: RockKind, dust = 0, rows = rowsFor(size)): Geometry {
+ *  (0 to 1) settles pale dust on what faces up; `rows` divides it more or less than its size would; `fresh` (0 to 1)
+ *  makes it new-broken: more fracture planes, its lumps worn less, its fracture faces paler (`FRESH`). */
+export function rockPiece(seed: number, size: number, turn: number, kind: RockKind, dust = 0, rows = rowsFor(size),
+  fresh = 0): Geometry {
   const form = KINDS[kind], rng = mulberry(seed * 7 + 13);
   let g = shapes.icosahedron(1, rows);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
   const stretch = form.axes.map((a) => a * (0.85 + rng() * 0.3));
-  const cuts = planes(rng, form);
+  const cuts = planes(rng, form, Math.round(fresh * FRESH.cuts));
   const tilt = (rng() - 0.5) * 0.5, strataEvery = 0.22 + rng() * 0.2, s = seed * 0.71;
-  const p = g.attributes.position, v = new Vec3();
+  const p = g.attributes.position, v = new Vec3(), cutFaces = new Float32Array(p.count);
+  const worn = 1 - fresh * (1 - FRESH.lumps);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     // (its kind's form: a superellipsoid of its own proportions, met along this direction)
@@ -102,8 +109,9 @@ export function rockPiece(seed: number, size: number, turn: number, kind: RockKi
     const bed = (v.y + v.x * tilt) / strataEvery + 0.6 * valueNoise3(v.x * 2 + s, v.y * 0.5, v.z * 2, seed + 3);
     const fromBed = (((bed % 1) + 1) % 1) - 0.5;
     const groove = Math.exp(-(fromBed * fromBed) / 0.004);
-    const out = (1 - onCut * 0.85) * (form.noise[0] * lumps + form.noise[1] * chips) + form.noise[2] * grain
+    const out = (1 - onCut * 0.85) * worn * (form.noise[0] * lumps + form.noise[1] * chips) + form.noise[2] * grain
       - form.strata * groove;
+    cutFaces[i] = onCut * fresh;
     const len = v.length() || 1;
     v.multiplyScalar(1 + (out * 2) / len);
     p.setXYZ(i, v.x, v.y, v.z);
@@ -117,7 +125,7 @@ export function rockPiece(seed: number, size: number, turn: number, kind: RockKi
     if (y < flat) p.setY(i, flat + (y - flat) * 0.12);
   }
   g.translate(0, -(flat - (flat - low) * 0.12) - high * SINK, 0);
-  paint(g, seed, high, dust);
+  paint(g, seed, high, dust, cutFaces);
   const out = creased(g, CREASE);
   out.setAttribute('uv', floats(new Float32Array(out.attributes.position.count * 2), 2));
   boxUVs(out);
@@ -214,8 +222,9 @@ export function rockSpire(seed: number, thick: number, high: number): Geometry {
 interface Cut { n: Vec3; at: number }
 
 /** a piece's fracture planes: ways out mostly round its sides and over it, rarely under (its base is its own) */
-function planes(rng: () => number, form: KindForm): Cut[] {
-  const count = form.cuts[0] + Math.floor(rng() * (form.cuts[1] - form.cuts[0] + 1)), cuts: Cut[] = [];
+function planes(rng: () => number, form: KindForm, more = 0): Cut[] {
+  const most = form.cuts[1] + more;
+  const count = form.cuts[0] + more + Math.floor(rng() * (most - form.cuts[0] - more + 1)), cuts: Cut[] = [];
   for (let k = 0; k < count; k++) {
     const a = rng() * TAU, up = (rng() - 0.25) * 1.3;
     const n = new Vec3(Math.sin(a), up, Math.cos(a)).normalize();
@@ -227,8 +236,9 @@ function planes(rng: () => number, form: KindForm): Cut[] {
   return cuts;
 }
 
-/** A piece's colours: blotched grey, its seams dark, streaks down its sides, moss on what faces up, its foot darker. */
-function paint(g: Geometry, seed: number, high: number, dust: number): void {
+/** A piece's colours: blotched grey, its seams dark, streaks down its sides, moss on what faces up, its foot darker;
+ *  where `fresh` gives a point (0 to 1), a new fracture face, paler and bare. */
+function paint(g: Geometry, seed: number, high: number, dust: number, fresh?: Float32Array): void {
   g.computeVertexNormals();
   const p = g.attributes.position, nrm = g.attributes.normal, colour = new Float32Array(p.count * 3), s = seed * 0.37;
   for (let i = 0; i < p.count; i++) {
@@ -240,9 +250,11 @@ function paint(g: Geometry, seed: number, high: number, dust: number): void {
     // (seams: a thin ridge of noise through it, dark)
     const seam = Math.max(0, 1 - Math.abs(valueNoise3(x * 2.4 + s, y * 2.4, z * 2.4, 903) - 0.5) / 0.025);
     // (moss on what faces up, in patches)
-    const moss = Math.max(0, up - 0.45) * Math.max(0, valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.42) * 3.2;
+    const bare = fresh ? fresh[i] : 0;
+    const moss = Math.max(0, up - 0.45) * Math.max(0, valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.42) * 3.2
+      * (1 - bare);
     const foot = 1 - (1 - FOOT) * Math.max(0, 1 - (y + high * SINK) / (high * 0.3));
-    let k0 = GREY * blotch * speck * (1 - 0.45 * streak) * foot;
+    let k0 = GREY * blotch * speck * (1 - 0.45 * streak) * foot * (1 + FRESH.pale * bare);
     k0 = k0 * (1 - seam) + SEAM * seam;
     const m = Math.min(1, moss) * (1 - dust);
     // (dust settled on what faces up, where rock fell and broke: its own pale fawn over the grey)

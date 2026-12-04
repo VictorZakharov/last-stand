@@ -42,6 +42,8 @@ const RIM_WAY = 0.9;
 /** the crack's line along the tunnel's west leg (z: tunnel.ts' `WEST_Z`, the bend's middle and its radius) */
 const CREVICE_Z = TUNNEL.stairs[1] + 2;
 const TOWER_WAY = 1.45;
+/** a man's eyes over the floor (m) */
+const EYE_HIGH = 1.7;
 
 /** an eye a little in from the rim at `way`, looking along it and down at its stones */
 function rimView(way: number): [Vec3, Vec3] {
@@ -58,6 +60,14 @@ function towersView(): [Vec3, Vec3] {
   const back = guardReach(TOWER_WAY) - 5;
   const eye = new Vec3(Math.sin(TOWER_WAY) * back, 10, Math.cos(TOWER_WAY) * back);
   return [eye, new Vec3(Math.sin(TOWER_WAY) * 38, -20, Math.cos(TOWER_WAY) * 38)];
+}
+
+/** an eye at the rim at a man's height toward the same bunch, as a player standing there sees the towers (round 8:
+ *  "show them from the island at eye height too") */
+function towersAtEyes(): [Vec3, Vec3] {
+  const at = guardReach(TOWER_WAY) - 0.3;
+  const eye = new Vec3(Math.sin(TOWER_WAY) * at, EYE_HIGH, Math.cos(TOWER_WAY) * at);
+  return [eye, new Vec3(Math.sin(TOWER_WAY) * 34, -6, Math.cos(TOWER_WAY) * 34)];
 }
 
 /** What the tunnel's part found. */
@@ -150,6 +160,7 @@ async function piecesPictured(lab: Lab, moments: Pictured[]): Promise<void> {
   moments.push(await freeShot(lab, 'trials-boulders-near', nearEye, nearAt, 'a boulder up close: its edges, seams, foot'));
   moments.push(await freeShot(lab, 'trials-rim-rocks', ...rimView(RIM_WAY), 'the broken stones along the rim, close'));
   moments.push(await freeShot(lab, 'trials-towers', ...towersView(), 'towers of rock against the far wall'));
+  moments.push(await freeShot(lab, 'trials-towers-eye', ...towersAtEyes(), 'the towers from the rim at eye height'));
   // (the hero where he stands to touch the stone, seen from before him: its glow on him, not blowing him out)
   await stand(lab, [STONE.x, STONE.z + 3.1], Math.PI);
   const glowEye = new Vec3(STONE.x + 1.2, 1.8, STONE.z + 5.6);

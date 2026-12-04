@@ -20,7 +20,7 @@ import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import {
   bandReach, CAVERN, cavernReach, DROP, ease, frontOf, islandReach, MOUTH, OPENING, ROOF, WALLS_TO, wrap,
 } from './shape';
-import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from './crystals';
+import { crystalCluster, crystalMaterial, growingFrom, veinRibbon, type CrystalParts } from './crystals';
 import { STONE } from '../../data/houses/trials';
 
 /** the cavern's slices round the middle, its columns and rows (the walls up to `WALLS_TO`, the roof over them) */
@@ -34,7 +34,10 @@ const WALL = { buttress: 6, fissure: 5, strata: 4.2, overhang: 1.5, cave: 18, sc
 const VEINS = 16, ROOTS = 80, TOWER_BUNCHES = 7;
 /** the towers' division (sides round, metres a row), how much paler their faces toward the island are and their
  *  edges as seen from it, their cold glow, and how far off the wall's face they stand at the least (m) */
-const TOWER_DETAIL = { sides: 16, row: 1.5, spill: 3.2, rim: 2.2, glow: 0x172a3c, off: 3 };
+/** a tower's veins: how far either side of its face toward the island they run (rad), how far they wander (rad),
+ *  a row every `step` m, their width (m, least and most) and how far they stand off the rock (m) */
+const TOWER_VEIN = { spread: 1.5, wander: 0.22, step: 1, wide: [0.3, 0.8], proud: 0.05 } as const;
+const TOWER_DETAIL = { sides: 16, row: 1.5, spill: 3.6, rim: 2.4, glow: 0x1e3550, off: 3 };
 /** the roof's layers: how tall each band of rock is (m), the share of a band its step takes, and how far a band's
  *  underside overhangs the one over it (m) */
 const LAYER = { tall: 3.4, step: 0.3, overhang: 2.2 };
@@ -363,13 +366,7 @@ function tower(seed: number, thick: number, long: number): Geometry {
     for (let i = 0; i <= sides; i++) {
       const a = (i % sides) / sides * TAU, top = j === rows ? brokenAt[i % sides] : 1;
       const y = t * long * (j === rows ? top : 1);
-      const flute = valueNoise3(Math.cos(a) * 2.2, y * 0.04, Math.sin(a) * 2.2, seed) - 0.5;
-      const strata = ease(0.7, 1, (y / 3.6 + valueNoise3(0.3, y * 0.05, 0.7, seed + 1)) % 1);
-      const lump = valueNoise3(Math.cos(a) * 0.8, y * 0.08, Math.sin(a) * 0.8, seed + 2) - 0.5;
-      const chip = valueNoise3(Math.cos(a) * 5, y * 0.5, Math.sin(a) * 5, seed + 3) - 0.5;
-      const grain = valueNoise3(Math.cos(a) * 14, y * 1.6, Math.sin(a) * 14, seed + 4) - 0.5;
-      const r = thick / 2 * (1 - 0.4 * t) * (1 + 0.5 * flute + 0.35 * lump + 0.12 * chip + 0.05 * grain)
-        + 0.25 * strata * thick * 0.2;
+      const r = towerRadius(seed, thick, t, a, y);
       points.push(Math.cos(a) * r, y, Math.sin(a) * r);
     }
   }
@@ -392,6 +389,40 @@ function tower(seed: number, thick: number, long: number): Geometry {
   const p = flat.attributes.position, uv = flat.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.atan2(p.getX(i), p.getZ(i)) * thick) / 4, p.getY(i) / 4);
   return byFacing(hungRock(flat, seed));
+}
+
+/** A tower's radius (m) at angle `a` (rad, local: its points at (cos a, sin a)) and height `y`, `t` of the way up. */
+function towerRadius(seed: number, thick: number, t: number, a: number, y: number): number {
+  const flute = valueNoise3(Math.cos(a) * 2.2, y * 0.04, Math.sin(a) * 2.2, seed) - 0.5;
+  const strata = ease(0.7, 1, (y / 3.6 + valueNoise3(0.3, y * 0.05, 0.7, seed + 1)) % 1);
+  const lump = valueNoise3(Math.cos(a) * 0.8, y * 0.08, Math.sin(a) * 0.8, seed + 2) - 0.5;
+  const chip = valueNoise3(Math.cos(a) * 5, y * 0.5, Math.sin(a) * 5, seed + 3) - 0.5;
+  const grain = valueNoise3(Math.cos(a) * 14, y * 1.6, Math.sin(a) * 14, seed + 4) - 0.5;
+  return thick / 2 * (1 - 0.4 * t) * (1 + 0.5 * flute + 0.35 * lump + 0.12 * chip + 0.05 * grain)
+    + 0.25 * strata * thick * 0.2;
+}
+
+/** A tower's veins of crystal (round 8, "the towers are still very dark"): 3 or 4 glowing ribbons wandering up its
+ *  face toward the island (`toward`, local rad), from near its foot to near its top, a forearm to an arm wide,
+ *  standing off its rock by `TOWER_VEIN.proud`; in its own frame, as `tower` builds it. Drawn by the crystals'
+ *  material, so they glow as the crystals do, with no light and no pipeline of their own: by them a tower reads as a
+ *  pillar from the island however dark its rock. */
+function towerVeins(seed: number, thick: number, long: number, toward: number): Geometry[] {
+  const rng = mulberry(seed + 9001), veins: Geometry[] = [];
+  for (let v = 3 + (rng() < 0.5 ? 1 : 0); v > 0; v--) {
+    const a0 = toward + (rng() - 0.5) * TOWER_VEIN.spread, phase = rng() * TAU, tint = Math.floor(rng() * 4);
+    const from = long * (0.04 + rng() * 0.12), to = long * (0.78 + rng() * 0.16);
+    const spine: { at: Vec3; out: Vec3; across: Vec3; wide: number }[] = [];
+    for (let y = from; y <= to; y += TOWER_VEIN.step) {
+      const a = a0 + TOWER_VEIN.wander * Math.sin(y * 0.12 + phase), t = y / long;
+      const r = towerRadius(seed, thick, t, a, y);
+      const out = new Vec3(Math.cos(a), 0, Math.sin(a)), across = new Vec3(-Math.sin(a), 0, Math.cos(a));
+      const wide = TOWER_VEIN.wide[0] + (TOWER_VEIN.wide[1] - TOWER_VEIN.wide[0]) * (0.5 + 0.5 * Math.sin(y * 0.3 + phase));
+      spine.push({ at: new Vec3(Math.cos(a) * r, y, Math.sin(a) * r), out, across, wide });
+    }
+    if (spine.length > 1) veins.push(veinRibbon(spine, tint, TOWER_VEIN.proud));
+  }
+  return veins;
 }
 
 /** the heights a wall's face is read at for its nearest, from the water up past the towers' tops (m) */
@@ -626,8 +657,16 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       const turn = a + (rng() - 0.5) * 0.12, r = face - TOWER_DETAIL.off - rng() * 5;
       const long = DROP - 14 + rng() * 30 - n * 6, thick = 2.2 + rng() * 2.2;
       const g = tower(1300 + k * 7 + n, thick, long);
-      g.rotateY(rng() * TAU).rotateZ((rng() - 0.5) * 0.06).translate(Math.sin(turn) * r, -FOOT, Math.cos(turn) * r);
+      const spin = rng() * TAU, tilt = (rng() - 0.5) * 0.06, x = Math.sin(turn) * r, z = Math.cos(turn) * r;
+      g.rotateY(spin).rotateZ(tilt).translate(x, -FOOT, z);
       towers.push(g);
+      // (its face toward the island in its own frame: the way back to the middle, turned back by its spin)
+      const homeX = -Math.sin(turn), homeZ = -Math.cos(turn);
+      const toward = Math.atan2(homeX * Math.sin(spin) + homeZ * Math.cos(spin),
+        homeX * Math.cos(spin) - homeZ * Math.sin(spin));
+      for (const vein of towerVeins(1300 + k * 7 + n, thick, long, toward)) {
+        towerCrystals.shafts.push(vein.rotateY(spin).rotateZ(tilt).translate(x, -FOOT, z));
+      }
       // (crystals grown out of its face toward the island, glowing: what catches the eye across the water, Kenneth's
       // round 6 "invisible in every picture"; a stream of their own, so nothing placed after moves)
       for (let c = n === 0 ? 2 : towerRng() < 0.5 ? 1 : 0; c > 0; c--) {
