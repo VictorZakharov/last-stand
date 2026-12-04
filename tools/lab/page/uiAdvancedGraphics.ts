@@ -151,14 +151,19 @@ export async function pictureVeryLowSmoke(lab: Lab): Promise<Pictured[]> {
   await press(lab, target('#opt-quality button[data-q="verylow"]'));
   openPause('settings', false);
   const smoke = smokeEnabledHere ? smokeEnabledHere() : undefined;
-  const shot = await lab.screen('very low smoke on', [`Very low, Smoke's toggle On by default (smoke ${smoke ? 'on' : 'off'})`]);
+  const shot = await lab.screen('very low smoke on', [`Very low, Smoke on Auto (smoke ${smoke ? 'on' : 'off'})`]);
   openPause('performance', false);
   target(`#opt-quality button[data-q="${previousQuality}"]`).click();
   openPause('settings', false);
   return smoke === false ? [] : [shot];
 }
 
-/** Smoke's toggle as the level leaves it: its On lit (no Auto beside it) and smoke spawning. */
+/** the rows whose buttons are Auto, On and Off, as Smoke's: each button stands in the same column as theirs */
+const ON_OFF_ROWS = ['bloomShare', 'floorPlants', 'lampShadows'] as const;
+/** how far apart a column's buttons may stand, css px (a pixel's rounding either side) */
+const COLUMN_SLACK = 1.5;
+
+/** Smoke as the level leaves it: Auto, On and Off like every row, Auto lit, smoke spawning, its buttons in line. */
 function checkSmokeOnByDefault(lines: string[], problems: string[]): void {
   const smoke = smokeEnabledHere?.() ?? false;
   const lit = document.querySelector<HTMLElement>('#opt-adv-smoke button.active');
@@ -166,8 +171,29 @@ function checkSmokeOnByDefault(lines: string[], problems: string[]): void {
   const litLabel = lit?.textContent ?? 'nothing';
   lines.push(`  Very low by default: smoke ${smoke ? 'on' : 'off'}, ${litLabel} lit of ${labels.join('/')}`);
   if (!smoke) problems.push('Smoke was off at Very low by default: it is on at every level');
-  if (lit?.textContent !== 'On') problems.push("Smoke's toggle did not light On at Very low by default");
-  if (labels.includes('Auto')) problems.push("Smoke's toggle has an Auto: it is On or Off alone");
+  if (labels.join('/') !== 'Auto/On/Off') problems.push(`Smoke's buttons are ${labels.join('/')}, not Auto/On/Off`);
+  if (lit?.textContent !== 'Auto') problems.push(`Smoke lit ${litLabel} at Very low by default, not Auto`);
+  const off = smokeColumnsOff();
+  const said = Number.isFinite(off) ? `${off.toFixed(1)} px off their columns at most` : 'not as many buttons';
+  lines.push(`  Smoke's buttons against ${ON_OFF_ROWS.join(', ')}: ${said}`);
+  if (off > COLUMN_SLACK) problems.push(`Smoke's buttons stand out of line with the rows round it (${said})`);
+}
+
+/** How far Smoke's buttons stand from the same buttons of the other Auto/On/Off rows, at most (left and right edges). */
+function smokeColumnsOff(): number {
+  const edges = (key: string): number[] => [...document.querySelectorAll<HTMLElement>(`#opt-adv-${key} button`)]
+    .flatMap((button) => {
+      const box = boxOf(button);
+      return [box.x, box.x + box.width];
+    });
+  const smoke = edges('smoke');
+  let most = 0;
+  for (const key of ON_OFF_ROWS) {
+    const row = edges(key);
+    if (row.length !== smoke.length) return Infinity;
+    row.forEach((edge, at) => { most = Math.max(most, Math.abs(edge - smoke[at])); });
+  }
+  return most;
 }
 
 /** Read the outputs affected by Bloom, Lamp shadows and Particles on the live game. */
@@ -232,7 +258,7 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
       if (key in cleared) problems.push(`${key} remained in the cookie after Auto`);
     }
     checkOutputs('Medium restored by Auto', `bloom on, lamp shadows on, 8/8 particles${smokeEnabledHere ? ', smoke on' : ''}`);
-    // (Smoke is a toggle on at every level: at Very low its On is lit and it spawns, only Off turns it off)
+    // (Smoke is on at every level: at Very low its Auto is lit and it spawns, only Off turns it off)
     await choosePreset('verylow');
     if (smokeEnabledHere) checkSmokeOnByDefault(lines, problems);
     await checkShake(lab, lines, problems);

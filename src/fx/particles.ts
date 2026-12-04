@@ -8,6 +8,7 @@ import {
   Material, Mesh, NormalBlending, World,
 } from '../engine/api/index.ts';
 import { nearGlow } from '../core/materials';
+import { tunable } from '../core/tuning';
 import { dazedField } from './dazed';
 import { particleQuads } from './particleNodes';
 
@@ -160,7 +161,9 @@ const thinned = (count: number): number => count <= 1 ? count : Math.max(1, Math
 /** whether chimney, fire, mist and impact smoke spawns (the quality level's `smoke`, or the player's Advanced
  *  choice): embers, debris, glows and skill trails keep spawning, only the soft smoke quads stop */
 let smokeOn = true;
-export const smokeEnabled = (): boolean => smokeOn;
+/** dev builds: smoke held off whatever the setting (`--tune smoke.off=1`), so the lab times a frame without it */
+const SMOKE_TUNE = tunable('smoke', { off: 0 });
+export const smokeEnabled = (): boolean => smokeOn && !SMOKE_TUNE.off;
 /** Smoke on or off, live: switched off, the smoke pool lets every particle go at the next frame, so the screen
  *  clears at once (debris shares that pool, and its 1 s of life is lost with it). Nothing compiles. */
 export function setSmokeEnabled(on: boolean): void {
@@ -189,7 +192,7 @@ export function burst(pos: Vec3Like, { count = 20, color = 0xffffff, colorEnd = 
 export interface SmokeOpts { count?: number; color?: ColorRepresentation; alpha?: number; size?: number; sizeEnd?: number; life?: number; speed?: number; rise?: number }
 
 export function smokePuff(pos: Vec3Like, { count = 8, color = 0x111118, alpha = 0.55, size = 1.4, sizeEnd = 3, life = 1.4, speed = 1.2, rise = 0.8 }: SmokeOpts = {}): void {
-  if (!smokeOn) return;
+  if (!smokeEnabled()) return;
   const c = col(color);
   for (let i = 0, n = thinned(count); i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * Math.random();
