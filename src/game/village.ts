@@ -194,7 +194,7 @@ export function initVillage(h: VillageHooks): void {
 }
 
 /** the floor's height under an object */
-const floorAt = (o: VillageObject): number => groundHeight(o.at[0], o.at[1]);
+const floorAt = (o: VillageObject): number => o.floor ?? groundHeight(o.at[0], o.at[1]);
 
 /** Whether `o`'s name shows: the hero is near it or walking to it, or the pointer is on it. On touch the Use button
  *  names the one near, and its name over it stood under the button in the screen's corner. */

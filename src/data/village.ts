@@ -35,6 +35,9 @@ export interface VillageObject {
   label: number;
   /** how high a click or a tap on it counts over its floor (m) */
   tall: number;
+  /** the height of the floor it stands on (m), where the floor's relief there is another's: the stash's chest in the
+   *  nook under Your House's loft, whose relief is the loft's floor over it (world/homeLoft.ts) */
+  floor?: number;
   name: string;
   verb: string;
   /** whether it's away now, not there to use or name (a curio sold off Odo's stand: game/decorShop.ts) */
@@ -182,8 +185,9 @@ export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
 ];
 
 /** The cottages: each one's middle, the way its door faces (rad about y: 0 faces +z) and its size (1 a cottage, under
- *  it a shed), and its footpath's way to a road from its door (worn into the grass), if it has one. */
-export interface Cottage { x: number; z: number; facing: number; size: number; path?: readonly Spot[] }
+ *  it a shed), and its footpath's way to a road from its door (worn into the grass), if it has one; `loft`, how much
+ *  taller its walls stand for a loft inside (m, before its size: the player's house, data/houses/home.ts). */
+export interface Cottage { x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number }
 export const COTTAGES: readonly Cottage[] = [
   { x: -14.2, z: -3.4, facing: 0.22, size: 1, path: [[-13.4, 0.2], [-12.8, 1.8], [-12.6, 3.0]] },
   { x: -21.6, z: -6.2, facing: 0.62, size: 0.85, path: [[-19.4, -3.4], [-18.2, 1.0], [-17.8, 5.6]] },
@@ -192,7 +196,7 @@ export const COTTAGES: readonly Cottage[] = [
   { x: -3.8, z: 17.2, facing: Math.PI + 0.42, size: 1, path: [[-2.6, 14.6], [-0.4, 11.0], [2.2, 7.4]] },
   { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
   { x: 21.6, z: 9.6, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
-  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
+  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], loft: 1.2 },
 ];
 
 /** the campfire's middle */

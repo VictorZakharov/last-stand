@@ -73,7 +73,7 @@ export const TABBED = '(max-height: 520px), (orientation: portrait) and (max-wid
 /** a curio's place in a word or two, on its card's badge (the spot's whole name in its picture's card) */
 const PLACE: Record<SpotOn, string> = {
   mantel: 'Mantel', bookcase: 'Bookcase top', caseShelf: 'In a bookcase', desk: 'Desk', table: 'Table',
-  shelf: 'Open shelf', stack: 'Ledgers',
+  shelf: 'Open shelf', stack: 'Ledgers', loft: 'Loft',
 };
 
 /** the size the room was last drawn for (its markers' px), and the walls drawn */

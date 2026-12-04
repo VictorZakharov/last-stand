@@ -55,7 +55,7 @@ import { cullInCells, eachInstance, gridCell } from './culling';
 import { buildFountain, type FountainLight } from './fountain';
 import { fireSeat, lengthSeat, type Seat } from './seats';
 import {
-  COTTAGE, PODIUM, SQUARE_R, TOMB, builtAt, footpathOf, fromGap, inWay, insidePalisade, palisadeCurve, palisadePolygon, roadLines, solidAt,
+  COTTAGE, PODIUM, SQUARE_R, TOMB, builtAt, cottageHigh, footpathOf, fromGap, inWay, insidePalisade, palisadeCurve, palisadePolygon, roadLines, solidAt,
   withinVillage,
 } from './villagePlan';
 import { buildCryptWay, buildForestWay, groveTrees } from './villageWays';
@@ -2476,7 +2476,7 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
-  const { w, d, h, rise, eave, slate } = COTTAGE;
+  const { w, d, eave, slate } = COTTAGE, { h, rise } = cottageHigh(c), loft = c.loft ?? 0;
   // (the roof's slopes rise from their eaves, past the walls: where they cross the walls' faces, their slates' middle)
   const roofAtWall = rise * eave / (d / 2 + eave);
   block(g, w + 0.2, 0.5, d + 0.2, 0, 0, 0, M.ashlar);
@@ -2493,6 +2493,32 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
     const endX = sx * (w / 2 + 0.02);
     for (const z of [-(d / 2 - 0.09), 0, d / 2 - 0.09]) block(g, 0.06, h - 0.51, 0.18, endX, 0.5, z, M.timber);
     for (const y of [0.5, h - 0.18]) block(g, 0.08, 0.16, d, endX, y, 0, M.timber);
+  }
+  // (a loft's floor: a rail round the house at its height, the walls over it a storey's; and a window up in each
+  // gable end, toward the back where the loft is, lit within by night as the others are)
+  if (loft > 0) {
+    const floor = COTTAGE.h - 0.12;
+    for (const sz of [-1, 1]) block(g, w + 0.05, 0.14, 0.09, 0, floor, sz * (d / 2 + 0.025), M.timber);
+    for (const sx of [-1, 1]) {
+      const endX = sx * (w / 2 + 0.025), wz = -d / 4, wy = floor + 0.25;
+      // (a hair under the faces' rail, whose top it meets at the corners)
+      block(g, 0.09, 0.14, d + 0.05, endX, floor - 0.005, 0, M.timber);
+      solid(g, shapes.box(0.04, 0.62, 0.72), M.window).position.set(sx * (w / 2 + 0.05), wy + 0.36, wz);
+      for (const ez of [-1, 1]) block(g, 0.1, 0.78, 0.08, endX + sx * 0.03, wy - 0.03, wz + ez * 0.4, M.timber);
+      block(g, 0.12, 0.08, 0.92, endX + sx * 0.03, wy + 0.75, wz, M.timber);
+      block(g, 0.2, 0.07, 1.0, endX + sx * 0.07, wy - 0.07, wz, M.timber);
+    }
+    // (a small window over each of the face's and the back's below, at the loft's height, lit by night: with the gables'
+    // alone, its face was a blank wall over its windows from the road)
+    for (const sz of [-1, 1]) {
+      for (const sx of [-1, 1]) {
+        const wx = sx * (w / 2 - 1.2), face = sz * (d / 2 + 0.05), wy = floor + 0.3;
+        solid(g, shapes.box(0.6, 0.5, 0.04), M.window).position.set(wx, wy + 0.25, face);
+        for (const ex of [-1, 1]) block(g, 0.08, 0.64, 0.1, wx + ex * 0.34, wy - 0.07, face + sz * 0.02, M.timber);
+        block(g, 0.76, 0.08, 0.12, wx, wy + 0.53, face + sz * 0.02, M.timber);
+        block(g, 0.84, 0.07, 0.18, wx, wy - 0.07, face + sz * 0.05, M.timber);
+      }
+    }
   }
   // the door and two windows on its face (+z, as it's turned), lit within by night: each its panes set in a timber
   // casing, a sill under it; a house walked into has a door of its own, its name over it

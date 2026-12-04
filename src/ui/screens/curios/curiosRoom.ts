@@ -4,7 +4,8 @@
 // allows (so a phone held upright takes the widest half whole). The bookcase wall (the west: facing it, the door
 // bookcase on the left, then the round table under the board of bests and the ledgers by the bests; then the trophy
 // bookcase and the open shelf), and the hearth wall (the east: the ledgers by the trophies and the mantel over the
-// fire; then the reading desk by the door). Each spot is a marker on the furniture it belongs to, laid out from the
+// fire; then the reading desk by the door), and the loft over the back wall (its blanket chest; then the stand at the bed's
+// head: in Your House alone, whose room is the records' with a loft, world/homeLoft.ts). Each spot is a marker on the furniture it belongs to, laid out from the
 // spots' own places (data/decor.ts `DISPLAY_SPOTS`), so a spot moved there moves here.
 // Not to scale: spots on a bookcase's top stand 0.36 m apart, and to scale a marker a finger can take would lie over
 // its neighbour. Each piece of furniture is drawn at the scale its closest two spots need to keep a marker's width
@@ -13,7 +14,7 @@
 // on a shelf needs under the next; the bookcases' bare tops over that squeezed to a marker's height. So however big a
 // marker is (a finger's size on touch), no two lie on each other, and `lab decor` holds them so at every screen.
 import {
-  CASE_GAP, DISPLAY_SPOTS, HOME_CASES, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, caseShelfTop,
+  CASE_GAP, DISPLAY_SPOTS, HOME_CASES, HOME_LOFT, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, caseShelfTop,
   type SpotId,
 } from '../../../data/decor';
 import { mulberry } from '../../../util';
@@ -38,7 +39,7 @@ export interface Drawn {
  *  that stand side by side where they fit and one under the other where they don't (an upright phone's screen is
  *  narrower than a whole wall with a finger's markers). */
 export interface Wall {
-  id: 'west' | 'east';
+  id: 'west' | 'east' | 'loft';
   key: string;
   name: string;
   width: number;
@@ -79,8 +80,15 @@ interface Piece {
   draw: (at: (along: number) => number, up: (y: number) => number, left: number, right: number) => string;
 }
 
-/** A spot's place along the wall it's against, as the wall is faced (m): the west faced, +z is on the left. */
-const alongOf = (spot: SpotId, wall: Wall['id']): number => (wall === 'west' ? -1 : 1) * DISPLAY_SPOTS[spot].at[2];
+/** A spot's place along the wall it's against, as the wall is faced (m): the west faced, +z is on the left; the loft
+ *  faced from the room (north), -x. */
+const alongOf = (spot: SpotId, wall: Wall['id']): number => {
+  const at = DISPLAY_SPOTS[spot].at;
+  return wall === 'loft' ? at[0] : (wall === 'west' ? -1 : 1) * at[2];
+};
+/** A spot's height over the floor it stands on (m): the loft's over the loft's floor. */
+const heightOf = (spot: SpotId): number =>
+  DISPLAY_SPOTS[spot].at[1] - (DISPLAY_SPOTS[spot].on === 'loft' ? HOME_LOFT.top : 0);
 
 /** A rectangle's markup (px, rounded), in class `cls`. */
 const rect = (cls: string, x0: number, y0: number, x1: number, y1: number, round = 0): string =>
@@ -206,17 +214,48 @@ const desk: Piece = {
   },
 };
 
-/** The two walls' furniture, left to right as each is faced. */
+/** The loft's blanket chest at the bed's foot: its boards, its lid and two iron straps. */
+const loftChest: Piece = {
+  name: 'Blanket chest', from: HOME_LOFT.chest.x - HOME_LOFT.chest.d / 2, to: HOME_LOFT.chest.x + HOME_LOFT.chest.d / 2,
+  spots: ['loft-chest'],
+  draw(at, up, left, right) {
+    const top = up(HOME_LOFT.chest.high);
+    return rect('cu-wood', left + 2, top + 4, right - 2, up(0))
+      + rect('cu-wood-lit', left, top, right, top + 5, 1)
+      + rect('cu-back', left + (right - left) * 0.28, top + 5, left + (right - left) * 0.28 + 4, up(0.02))
+      + rect('cu-back', right - (right - left) * 0.28 - 4, top + 5, right - (right - left) * 0.28, up(0.02));
+  },
+};
+
+/** The stand at the loft bed's head: its top, a shelf and its legs. */
+const loftStand: Piece = {
+  name: 'Bedside stand', from: HOME_LOFT.stand.x - HOME_LOFT.stand.side / 2, to: HOME_LOFT.stand.x + HOME_LOFT.stand.side / 2,
+  spots: ['loft-stand'],
+  draw(at, up, left, right) {
+    const top = up(HOME_LOFT.stand.high);
+    return rect('cu-wood-lit', left, top, right, top + 5, 1)
+      + rect('cu-wood', left + 3, top + 5, left + 8, up(0))
+      + rect('cu-wood', right - 8, top + 5, right - 3, up(0))
+      + rect('cu-board', left + 8, up(0.2), right - 8, up(0.2) + 3);
+  },
+};
+
 /** The walls' halves, left to right: the bookcase wall's by the door and at the back, the hearth wall's hearth and its
  *  desk by the door. */
-function halves(): { id: Wall['id']; key: string; name: string; pieces: Piece[] }[] {
+function halves(): { id: Wall['id']; key: string; name: string; pieces: Piece[]; high?: number }[] {
   return [
     { id: 'west', key: 'west-1', name: 'Bookcase wall', pieces: [bookcase(0, 'west'), table, stack(0, 'west')] },
     { id: 'west', key: 'west-2', name: '', pieces: [bookcase(1, 'west'), shelf] },
     { id: 'east', key: 'east-1', name: 'Hearth wall', pieces: [stack(1, 'east'), hearth] },
     { id: 'east', key: 'east-2', name: '', pieces: [desk] },
+    // (its two halves as low as the stand's top and a marker: no bookcase up there)
+    { id: 'loft', key: 'loft-1', name: 'Loft', pieces: [loftChest], high: LOFT_HIGH },
+    { id: 'loft', key: 'loft-2', name: '', pieces: [loftStand], high: LOFT_HIGH },
   ];
 }
+
+/** how high the loft's halves are drawn (m over its floor): its stand's top and a little */
+const LOFT_HIGH = HOME_LOFT.stand.high + 0.1;
 
 /** The scale piece `p` is drawn at (px per m along the wall) for markers `size` px wide: its two closest spots side by
  *  side a marker and a gap apart, and the piece at least a marker and its margins wide. */
@@ -224,7 +263,7 @@ function scaleOf(p: Piece, wall: Wall['id'], size: number): number {
   let closest = Infinity;
   for (const a of p.spots) {
     for (const b of p.spots) {
-      if (a >= b || Math.abs(DISPLAY_SPOTS[a].at[1] - DISPLAY_SPOTS[b].at[1]) > ONE_LEVEL) continue;
+      if (a >= b || Math.abs(heightOf(a) - heightOf(b)) > ONE_LEVEL) continue;
       closest = Math.min(closest, Math.abs(alongOf(a, wall) - alongOf(b, wall)));
     }
   }
@@ -240,7 +279,7 @@ function wallOf(half: ReturnType<typeof halves>[number], size: number): Wall {
   const overKnee = (size + MARKER_GAP + 4) / (HOME_CASES.high - KNEE);
   const lifted = (y: number): number => Math.min(y, LOW) * (LOW_PX / LOW)
     + Math.max(0, Math.min(y, KNEE) - LOW) * scaleUp + Math.max(0, y - KNEE) * overKnee;
-  const height = Math.ceil(HEAD + size + 2 + lifted(HOME_CASES.high) + FOOT);
+  const height = Math.ceil(HEAD + size + 2 + lifted(half.high ?? HOME_CASES.high) + FOOT);
   const floor = height - FOOT;
   const up = (y: number): number => floor - lifted(y);
   let svg = '';
@@ -254,9 +293,9 @@ function wallOf(half: ReturnType<typeof halves>[number], size: number): Wall {
     const right = at(p.to);
     svg += p.draw(at, up, left, right);
     for (const spot of p.spots) {
-      markers.push({ spot, left: at(alongOf(spot, id)) - size / 2, top: up(DISPLAY_SPOTS[spot].at[1]) - size });
+      markers.push({ spot, left: at(alongOf(spot, id)) - size / 2, top: up(heightOf(spot)) - size });
     }
-    const top = Math.min(...p.spots.map((spot) => up(DISPLAY_SPOTS[spot].at[1])));
+    const top = Math.min(...p.spots.map((spot) => up(heightOf(spot))));
     drawn.push({ name: p.name, spots: p.spots, left, right, top, bottom: floor });
     x = right + BETWEEN;
   }
@@ -265,7 +304,7 @@ function wallOf(half: ReturnType<typeof halves>[number], size: number): Wall {
   return { id, key: half.key, name: half.name, width, height, svg: ground + svg, markers, pieces: drawn };
 }
 
-/** The room's two walls drawn for markers `size` px wide, each in its two halves. */
+/** The room's walls (the two and the loft) drawn for markers `size` px wide, each in its two halves. */
 export function roomWalls(size: number): Wall[] {
   return halves().map((half) => wallOf(half, size));
 }

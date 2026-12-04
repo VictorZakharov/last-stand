@@ -3,7 +3,8 @@
 // (data/decor.ts `DISPLAY_SPOTS`) and the placing menu's picture of the room (ui/screens/curios/curiosRoom.ts) stand as
 // they did: the west wall's two bookcases, the small round table between them under a painting, the open shelf and
 // two stacks of ledgers (homeFurniture.ts); the curios lectern by the door (curiosLectern.ts); the hearth on the east
-// wall, a reading desk and a chest of drawers; the stash's chest against the back wall's middle, the village's own
+// wall, a reading desk and a chest of drawers. Taller than the other rooms, a loft along its back wall (homeLoft.ts:
+// its stair, its bed, two spots of its own), the stash's chest at the front of the nook under it, the village's own
 // (world/village.ts `takeStashChest`), its lid swung and its hoard heaped as the room runs. As every room: 10 point
 // lights, two casting (the hearth and the chandelier). Built of the rooms' kit (world/rooms.ts) and found by
 // world/houses.ts with every other house's room in this folder.
@@ -14,9 +15,10 @@ import { takeStashChest } from '../village';
 import { dressHomeDecor } from '../homeDecor';
 import { dressDesk } from '../homeDesk';
 import { dressHomeFurniture } from '../homeFurniture';
+import { buildLoft } from '../homeLoft';
 import { watchCurios } from '../../ui/trophyCard';
 import {
-  banner, begin, box, CANDLE, candle, chandelier, CHANDELIER_DROP, drum, finish, framed, hearth, lantern, LANTERN,
+  begin, box, CANDLE, candle, chandelier, drum, finish, framed, hearth, lantern, LANTERN,
   keepApart, onWall, RIDGE_UNDER, type Room, rug, stool, stoolSeatOf, table, writing,
 } from '../rooms';
 
@@ -73,8 +75,8 @@ function landscape(cx: CanvasRenderingContext2D, w: number, h: number, seed: num
 export function build(group: Node): Room {
   const id: RoomId = 'home', b = begin(id, group, 431), { g, M, obstacles, rng } = b;
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
-  // --- the back wall: the stash's chest in its middle, a candlestand beside it, banners at its ends, a light over each
-  // end ---
+  // --- the back wall: the stash's chest in its middle at the nook's front, a candlestand beside it; up in the loft a
+  // light over each end, a painting over the bed ---
   const back = onWall(g, id, 'back');
   const chest = takeStashChest();
   chest.node.position.set(HOME_CHEST.x, 0, HOME_CHEST.z);
@@ -85,23 +87,22 @@ export function build(group: Node): Room {
   b.updaters.push((dt) => chest.update(dt));
   // (a curio on display pointed at or tapped: its name, small, ui/trophyCard.ts)
   b.updaters.push(watchCurios());
-  obstacles.push({ x: HOME_CHEST.x, z: HOME_CHEST.z, r: 0.62, h: 0.9 });
+  // (no circle round it, nor the candlestand, nor the drawers: under the loft, a body is kept out of the nook by its
+  // edge, and a circle there kept him off the loft's floor over it)
   // (a brass candlestand by the chest's right, its candle at a man's chest: the room's tenth light)
   const stand = { x: HOME_CHEST.x + 1.05, z: HOME_CHEST.z + 0.1 };
   drum(g, 0.12, 0.15, 0.04, stand.x, 0, stand.z, M.brass, 12);
   drum(g, 0.018, 0.022, 1.12, stand.x, 0.04, stand.z, M.brass, 8);
   drum(g, 0.06, 0.03, 0.04, stand.x, 1.16, stand.z, M.brass, 10);
   candle(g, M, stand.x, 1.2, stand.z, 0.16, CANDLE);
-  obstacles.push({ x: stand.x, z: stand.z, r: 0.16, h: 1.3 });
-  for (const sx of [-1, 1]) banner(back, M, sx * (hx - 0.55), high - 0.4, sx < 0 ? [0.2, 0.3, 0.16] : [0.36, 0.2, 0.08], rng, 0.72);
-  for (const sx of [-1, 1]) lantern(back, M, sx * 2.25, 3.0, 0, 0, 1, { ...LANTERN, intensity: 6, reach: 5 });
-  // (over the chest, a painting of the hills in the evening)
-  const over = writing(M, 512, 384, 1.4, 1.05);
+  for (const sx of [-1, 1]) lantern(back, M, sx * 2.25, 3.45, 0, 0, 1, { ...LANTERN, intensity: 6, reach: 5 });
+  // (over the bed in the loft, a painting of the hills in the evening)
+  const over = writing(M, 512, 384, 0.96, 0.72);
   (over.mesh.material as LitMaterial).color.setHex(0xffffff);
-  framed(back, M, over, 0, 1.9, 1.4, 1.05);
+  framed(back, M, over, 3.35, 3.3, 0.96, 0.72);
   over.write((cx, w, h) => landscape(cx, w, h, 7));
   // --- the middle: a rug before the hearth and the chest ---
-  rug(g, M, 0.3, -0.4, 3.2, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43);
+  rug(g, M, 0.7, 0.4, 3.2, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43);
   // --- the west wall: the bookcases round a painting over the round table; the curios lectern by the door ---
   const west = onWall(g, id, 'west');
   const view = writing(M, 512, 640, 1.0, 1.25);
@@ -129,19 +130,21 @@ export function build(group: Node): Room {
     box(drawers, DRAWERS.w - 0.08, 0.2, 0.012, 0, y, DRAWERS.d / 2 + 0.004, M.oak);
     for (const sx of [-1, 1]) drum(drawers, 0.014, 0.014, 0.02, sx * 0.28, y + 0.1, DRAWERS.d / 2 + 0.02, M.brass, 8).rotation.x = Math.PI / 2;
   }
-  obstacles.push({ x: hx - 0.3, z: DRAWERS.z - 0.3, r: 0.32, h: DRAWERS.high });
-  obstacles.push({ x: hx - 0.3, z: DRAWERS.z + 0.3, r: 0.32, h: DRAWERS.high });
   const portrait = writing(M, 512, 640, 0.8, 1.0);
   (portrait.mesh.material as LitMaterial).color.setHex(0xffffff);
   framed(east, M, portrait, DESK, 1.8, 0.8, 1.0);
   portrait.write((cx, w, h) => landscape(cx, w, h, 29));
   // (the lights by the front: on the side walls by it, as the front wall is cut away from above)
   lantern(west, M, -(hz - 0.7), 2.3, 0, 0, 1);
-  lantern(east, M, DRAWERS.z + DRAWERS.w / 2 + 0.3, 2.6, 0, 0, 1);
-  chandelier(g, M, 1.6, high - CHANDELIER_DROP, 0.1, high - RIDGE_UNDER);
+  // (the east one out before the loft's edge, under it)
+  lantern(east, M, -1.0, 2.2, 0, 0, 1);
+  // (hung low on long chains from the ridge beam: at the taller room's ceiling its light lit the beams)
+  chandelier(g, M, 1.6, 4.0, 0.1, high - RIDGE_UNDER);
   // (the round table, the open shelf, the bookcases and two stacks of ledgers, each a spot for the curios)
   dressHomeFurniture(g, west, M, obstacles, rng);
-  const room = finish(id, b);
+  // (the loft, its stair and the nook under it; the room's floor its relief)
+  const relief = buildLoft(b, high);
+  const room = finish(id, b, { relief });
   dressHomeDecor(room, M); // (the curios on the room's own furniture: world/homeDecor.ts)
   return room;
 }

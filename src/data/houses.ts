@@ -25,6 +25,10 @@ export interface House {
   id: RoomId; cottage: number; name: string; half: [number, number]; high: number;
   door: DoorStyle;
   objects?: (half: [number, number]) => Omit<VillageObject, 'room'>[];
+  /** windows of its own in its back and side walls (world/rooms.ts `shell`; the front's two are every room's): each
+   *  its wall, its middle along it (the wall's frame, faced from inside: x to the right) and its sill's and head's
+   *  heights (m) */
+  windows?: readonly { side: 'back' | 'west' | 'east'; x: number; low: number; high: number }[];
 }
 
 const HOUSE_FILES = import.meta.glob<House>('./houses/*.ts', { eager: true, import: 'HOUSE' });

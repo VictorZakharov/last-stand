@@ -219,7 +219,7 @@ export const RESTOCK_WEIGHT: Record<CurioRarity, number> = {
 /** The furniture of the player's house a spot is on: the hearth's mantel, a bookcase's top or one of its shelves
  *  among its books (each against the west wall, so shown and hidden with it), the reading desk, the round table, the open
  *  shelf (against the west wall) and the two stacks of ledgers on the floor. */
-export type SpotOn = 'mantel' | 'bookcase' | 'caseShelf' | 'desk' | 'table' | 'shelf' | 'stack';
+export type SpotOn = 'mantel' | 'bookcase' | 'caseShelf' | 'desk' | 'table' | 'shelf' | 'stack' | 'loft';
 
 /**
  * A display spot: its name in the placement menu (short, so it reads whole there and tells the spot from its neighbours
@@ -256,8 +256,19 @@ export const CASE_CLEAR = CASE_PITCH - HOME_CASES.board;
 export const CASE_GAP = [0.34, 0.3] as const;
 /** the two stacks of ledgers on the floor: where each stands (room frame), how many ledgers high, each ledger's thickness */
 export const HOME_STACKS: readonly { at: readonly [number, number]; books: number }[] = [
-  { at: [-4.0, -0.75], books: 6 }, { at: [3.2, -3.0], books: 5 },
+  // (the second out before the nook by the hearth's corner: at the back wall, where it stood, the loft came over it)
+  { at: [-4.0, -0.75], books: 6 }, { at: [2.9, -0.95], books: 5 },
 ];
+/** the loft's furniture (world/homeLoft.ts; data/houses/home.ts `LOFT` lays the loft out): its floor's top, the bed
+ *  along the back wall (its x from and to, its head at the east wall; its z from and to), the blanket chest at its foot
+ *  (its middle, its size along x and z, its height) and the stand at its head (its middle, its side, its height); the
+ *  chest's top and the stand's each a spot (all m, the room's frame) */
+export const HOME_LOFT = {
+  top: 2.4,
+  bed: { x0: 2.35, x1: 4.48, z0: -3.52, z1: -2.48 },
+  chest: { x: 1.92, z: -3.0, w: 0.48, d: 0.92, high: 0.5 },
+  stand: { x: 4.2, z: -2.05, side: 0.42, high: 0.58 },
+};
 export const LEDGER = { wide: 0.42, high: 0.07, deep: 0.32 };
 
 /** A spot on the open shelf's board `b` (0 to 2), its left (-1) or right (1) half, facing the room (wall x = -z). */
@@ -350,6 +361,15 @@ export const DISPLAY_SPOTS = {
   'shelf-1': shelfSpot(0, 1), 'shelf-2': shelfSpot(0, -1), 'shelf-3': shelfSpot(1, 1), 'shelf-4': shelfSpot(1, -1),
   'shelf-5': shelfSpot(2, 1), 'shelf-6': shelfSpot(2, -1),
   'stack-1': stackSpot(0), 'stack-2': stackSpot(1),
+  // (the loft's two: the blanket chest's lid at the bed's foot, the stand by its head)
+  'loft-chest': {
+    name: 'Loft, blanket chest', on: 'loft', turn: 0, room: [0.42, 0.8],
+    at: [HOME_LOFT.chest.x, HOME_LOFT.top + HOME_LOFT.chest.high, HOME_LOFT.chest.z],
+  },
+  'loft-stand': {
+    name: 'Loft, bedside stand', on: 'loft', turn: 0, room: [0.36, 0.36],
+    at: [HOME_LOFT.stand.x, HOME_LOFT.top + HOME_LOFT.stand.high, HOME_LOFT.stand.z],
+  },
   'table-centre': {
     name: 'Round table', on: 'table', at: [HOME_TABLE.x, HOME_TABLE.top, HOME_TABLE.z], turn: Math.PI / 2,
     room: [0.62, 0.62], grand: true,
@@ -363,7 +383,7 @@ export const SPOT_IDS: readonly SpotId[] = [
   'bookcase-door-3', 'bookcase-door-4', 'case-door-2', 'case-door-3', 'case-door-4', 'bookcase-trophies-1',
   'bookcase-trophies-2', 'bookcase-trophies-3', 'case-trophies-2', 'case-trophies-3', 'case-trophies-4', 'desk',
   'table-centre',
-  'shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6', 'stack-1', 'stack-2',
+  'shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6', 'stack-1', 'stack-2', 'loft-chest', 'loft-stand',
 ];
 
 /** The spots Auto-place fills in the curios menu (loot/decor.ts `autoPlaced`; from play, Kenneth's: "some on the

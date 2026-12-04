@@ -368,6 +368,9 @@ export function chandelier(room: Node, M: Mats, x: number, high: number, z: numb
   return l;
 }
 
+/** a hole in a wall for a window (its frame: its middle along it, its half width, its sill's and head's heights) */
+interface Opening { x: number; half: number; low: number; high: number }
+
 /** The room's shell: the floor, the walls (plaster over a panelled wainscot between timber posts, a door in the front,
  *  windows either side of it), the ceiling's planks on beams. Each wall and the ceiling in a group of its own (the
  *  cut away's), each added to the room's wall. */
@@ -381,11 +384,15 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
   const sides: { group: Node; outside: (e: Vec3) => boolean }[] = [];
   // each wall in its own frame: x along it, its inner face at z = 0, facing +z (into the room)
   let door: Door | null = null;
-  const walls: { length: number; at: Vec3; turn: number; door: boolean; windows: number[]; outside: (e: Vec3) => boolean }[] = [
-    { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: false, windows: [], outside: (e) => e.z < -hz - OUTSIDE },
-    { length: hx * 2, at: new Vec3(0, 0, hz), turn: Math.PI, door: true, windows: [-hx * 0.55, hx * 0.55], outside: (e) => e.z > hz + OUTSIDE },
-    { length: hz * 2, at: new Vec3(-hx, 0, 0), turn: Math.PI / 2, door: false, windows: [], outside: (e) => e.x < -hx - OUTSIDE },
-    { length: hz * 2, at: new Vec3(hx, 0, 0), turn: -Math.PI / 2, door: false, windows: [], outside: (e) => e.x > hx + OUTSIDE },
+  // (the front's two windows every room's; the others a house's own, `House.windows`)
+  const own = (side: 'back' | 'west' | 'east'): Opening[] => (HOUSES[id].windows ?? []).filter((w) => w.side === side)
+    .map((w) => ({ x: w.x, half: WINDOW.half, low: w.low, high: w.high }));
+  const front = [-hx * 0.55, hx * 0.55].map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high }));
+  const walls: { length: number; at: Vec3; turn: number; door: boolean; windows: Opening[]; outside: (e: Vec3) => boolean }[] = [
+    { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: false, windows: own('back'), outside: (e) => e.z < -hz - OUTSIDE },
+    { length: hx * 2, at: new Vec3(0, 0, hz), turn: Math.PI, door: true, windows: front, outside: (e) => e.z > hz + OUTSIDE },
+    { length: hz * 2, at: new Vec3(-hx, 0, 0), turn: Math.PI / 2, door: false, windows: own('west'), outside: (e) => e.x < -hx - OUTSIDE },
+    { length: hz * 2, at: new Vec3(hx, 0, 0), turn: -Math.PI / 2, door: false, windows: own('east'), outside: (e) => e.x > hx + OUTSIDE },
   ];
   for (const [i, w] of walls.entries()) {
     const side = new Node();
@@ -399,7 +406,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
     const short = (depth: number): number => (across ? depth : 0);
     // the plaster's body behind, in pieces round the door and windows
     const holes = [...(w.door ? [{ x: 0, half: DOOR.half, low: 0, high: DOOR.high }] : []),
-      ...w.windows.map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high }))].sort((a, b) => a.x - b.x);
+      ...w.windows].sort((a, b) => a.x - b.x);
     let from = -L / 2;
     for (const hole of holes) {
       box(side, hole.x - hole.half - from, high, t, (from + hole.x - hole.half) / 2, 0, -t / 2, M.plaster, false);
@@ -441,14 +448,14 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
       // (one room shows at a time, so its door glows in the rooms' shared look: world/doorGlow.ts)
       glowingDoor(`${id}Out`, M.doorLeaf, M.doorIron);
     }
-    for (const x of w.windows) {
-      box(side, WINDOW.half * 2, WINDOW.high - WINDOW.low, 0.03, x, WINDOW.low, -t / 2, M.glass, false).castShadow = false;
-      box(side, 0.05, WINDOW.high - WINDOW.low, 0.05, x, WINDOW.low, -t / 2 + 0.02, M.timber);
-      box(side, WINDOW.half * 2, 0.05, 0.05, x, (WINDOW.low + WINDOW.high) / 2, -t / 2 + 0.02, M.timber);
+    for (const { x, low, high: head } of w.windows) {
+      box(side, WINDOW.half * 2, head - low, 0.03, x, low, -t / 2, M.glass, false).castShadow = false;
+      box(side, 0.05, head - low, 0.05, x, low, -t / 2 + 0.02, M.timber);
+      box(side, WINDOW.half * 2, 0.05, 0.05, x, (low + head) / 2, -t / 2 + 0.02, M.timber);
       // (its casing on the wall's face, a hair off it: half into the wall, its faces lay in the hole's, as the door's did)
-      for (const sx of [-1, 1]) box(side, 0.1, WINDOW.high - WINDOW.low + 0.1, 0.08, x + sx * (WINDOW.half + 0.05), WINDOW.low - 0.05, 0.042, M.timber);
-      box(side, WINDOW.half * 2 + 0.3, 0.1, 0.1, x, WINDOW.high, 0.052, M.timber);
-      box(side, WINDOW.half * 2 + 0.36, 0.06, 0.2, x, WINDOW.low - 0.07, 0.08, M.timber);
+      for (const sx of [-1, 1]) box(side, 0.1, head - low + 0.1, 0.08, x + sx * (WINDOW.half + 0.05), low - 0.05, 0.042, M.timber);
+      box(side, WINDOW.half * 2 + 0.3, 0.1, 0.1, x, head, 0.052, M.timber);
+      box(side, WINDOW.half * 2 + 0.36, 0.06, 0.2, x, low - 0.07, 0.08, M.timber);
     }
     wall.add(side, false);
     sides.push({ group: side, outside: w.outside });
@@ -909,14 +916,15 @@ export function finish(id: RoomId, b: Build, extra: Partial<Room> = {}): Room {
     cutAway(eye) {
       b.sides.forEach((s, i) => {
         s.group.visible = !s.outside(eye);
-        for (const object of against[i]) object.visible = s.group.visible;
+        for (const object of against[i] ?? []) object.visible = s.group.visible;
       });
     },
     showAll() {
       for (const s of b.sides) s.group.visible = true;
       for (const objects of against) for (const object of objects) object.visible = true;
     },
-    cutNow: () => b.sides.flatMap((s, i) => (s.group.visible ? [] : [SIDE_NAMES[i]])),
+    // (a side a room adds past the shell's by its group's name: Your House's eaves, world/homeLoft.ts)
+    cutNow: () => b.sides.flatMap((s, i) => (s.group.visible ? [] : [SIDE_NAMES[i] ?? s.group.name])),
     ...extra,
   };
 }
