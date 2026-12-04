@@ -37,11 +37,13 @@ import { dressShopDecor } from '../shopDecor';
 /** how much of the lowest left shelf is left bare for Odo to stock (m) */
 const STOCK_GAP = 0.4;
 
-/** The counter's and the display table's tops: oiled, planed oak, a dark stain with a sheen, its grain finer and laid
- *  along the boards, against the floor's worn, matt, paler planks (from play: "different texture for table vs floor"):
- *  the oak's maps and program, another colour, repeat and finish. */
+/** The counter's and the display table's tops: oiled, planed oak, a dark stain worn matt, its grain finer and laid
+ *  along the boards, against the floor's paler planks (from play: "different texture for table vs floor"): the oak's
+ *  maps and program, another colour and repeat. At 0.32 rough (its map's own 0.8 on it: some 0.26) it was near a
+ *  mirror, and each ridge of the grain's normal map caught a light as a long streak along the planks, magenta and gold
+ *  round Odo's gems and the crown's stand (from Kenneth's play). */
 const oiledWood = (): LitMaterial =>
-  new LitMaterial({ ...pbrMaterialMaps(wood(), [2.4, 1], 0.45), color: 0x4a2612, roughness: 0.32, envMapIntensity: 1.3 });
+  new LitMaterial({ ...pbrMaterialMaps(wood(), [2.4, 1], 0.45), color: 0x4a2612, roughness: 0.85, envMapIntensity: 1 });
 
 /** bright steel for what's for sale (the rooms' iron is dark, for brackets and hoops) */
 const steelMat = (): LitMaterial => new LitMaterial({ color: 0xb8bcc4, metalness: 0.85, roughness: 0.35 });

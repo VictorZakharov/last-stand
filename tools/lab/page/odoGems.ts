@@ -31,7 +31,9 @@ const CHANGED = 0.03;
 const LEAST_OF_DISC = 0.12;
 /** the least of its disc the gem in Odo's hand may change (his fingers round it hide most of it from the room) */
 const LEAST_HELD = 0.05;
-const MOST_OF_DISC = 2.5;
+/** (the most: a glint off a facet blooms round the stone, and close up the topaz's and the sapphire's read 3.2 of
+ *  their discs; the fault it guards against, a stone drawn the tray's size, is some 60) */
+const MOST_OF_DISC = 4;
 /** how far from a gem's middle a changed pixel still counts as the gem's (its disc's radii, and px past them) */
 const NEAR_RADII = 2.5;
 const NEAR_PX = 6;
@@ -77,6 +79,13 @@ const VIEW_PRESSES = 6;
 const PRESS_FRAMES = 10;
 /** the box round the bowl pictured close up (css px) */
 const BOWL_CROP = { width: 560, height: 380 };
+/** the stones pictured nearer still, as close as a player leans in over the counter: the eye, and the box round the
+ *  tray's middle (css px), small enough that the sheet shows it at its own pixels */
+const STONES_EYE: Eye = { name: 'the stones', from: new Vec3(0.2, 1.4, 1), distance: 0.7, fov: 45 };
+const STONES_CROP = { width: 340, height: 230 };
+/** the display table's top, where its tray, rings and amulet lie (the shop's frame: world/houses/merchant.ts's
+ *  `displayTable` at (-1.6, 1.4), its top's face 0.8 m up): pictured for the wood's finish round them */
+const DISPLAY_TOP = new Vec3(-1.6, 0.8, 1.4);
 /** the frames the game's camera is given to come to a view */
 const VIEW_FRAMES = 90;
 
@@ -137,10 +146,14 @@ function heldGems(odo: Odo): Mesh[] {
   return held;
 }
 
-/** Whether `mesh` is drawn in a gem's stone: a glow of its own colour, polished (`gemMaterial`). */
+/** the roughest a gem's stone is (world/cutGems.ts's materials: 0.12, its facets catching the shop's candles as
+ *  glints), and nothing else glowing in the shop is as polished */
+const GEM_ROUGHEST = 0.2;
+
+/** Whether `mesh` is drawn in a gem's stone: a glow of its own colour, polished (`GemMaterials`). */
 function isGemMaterial(mesh: Mesh): boolean {
   const material = mesh.material as { emissive?: { r: number; g: number; b: number }; roughness?: number };
-  if (Array.isArray(mesh.material) || !material.emissive || (material.roughness ?? 1) > 0.1) return false;
+  if (Array.isArray(mesh.material) || !material.emissive || (material.roughness ?? 1) > GEM_ROUGHEST) return false;
   return material.emissive.r + material.emissive.g + material.emissive.b > 0.01;
 }
 
@@ -373,6 +386,15 @@ async function pictureBowl(lab: Lab, odo: Odo, label: string, notes: string[]): 
         undo();
       }
     }
+    // (and the stones nearer still, as a stone's facets are judged: on the bowl's tile a stone is some 40 px)
+    const undo = aimAt(odo, at, STONES_EYE);
+    try {
+      await frameNow(lab);
+      const stones = canvasOf(readOpaque(aroundOnScreen(at, STONES_CROP)));
+      tiles.push({ view: 'the stones', png: stones.toDataURL('image/png'), width: stones.width, height: stones.height });
+    } finally {
+      undo();
+    }
   } finally {
     holdAdaptation(false);
   }
@@ -393,6 +415,30 @@ async function pictureHeld(lab: Lab, odo: Odo, gem: Mesh): Promise<Pictured> {
     undo();
     holdAdaptation(false);
   }
+}
+
+/** The display table's top as each eye sees it: its oiled wood round the goods on it (from play, Kenneth's: long
+ *  streaks of magenta and gold light along its planks round the crown's stand). */
+async function pictureTable(lab: Lab, odo: Odo): Promise<Pictured> {
+  const shop = odo.root.parent!;
+  const at = shop.localToWorld(DISPLAY_TOP.clone());
+  const tiles: Pictured['tiles'] = [];
+  holdAdaptation(true);
+  try {
+    for (const eye of EYES) {
+      const undo = aimAt(odo, at, eye);
+      try {
+        await frameNow(lab);
+        const shown = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
+        tiles.push({ view: eye.name, png: shown.toDataURL('image/png'), width: shown.width, height: shown.height });
+      } finally {
+        undo();
+      }
+    }
+  } finally {
+    holdAdaptation(false);
+  }
+  return { label: 'odo-display-table', tiles, notes: ["the display table's top and the goods on it"] };
 }
 
 /** The middle of `meshes` in the world. */
@@ -533,6 +579,7 @@ export async function odoGems(lab: Lab, options: OdoGemsOptions): Promise<Report
   try {
     await readGems(lab, odo, gems, 'as the shop opens', lines, problems);
     moments.push(await pictureBowl(lab, odo, 'odo-gems-as-it-opens', ['the bowl of gems as the hero walks up']));
+    moments.push(await pictureTable(lab, odo));
     if (!await odoPictured(lab)) problems.push("Odo's picture for his trade was never made");
     if (options.canary) undo = plantOldGem(gems);
     const ofOdo = await pictureOfOdo();
