@@ -1,0 +1,147 @@
+// The chamber's crystals (world/trials/cavern.ts on its walls, cliffs and roof; world/houses/trials.ts among the rocks of
+// the island, each of those a light of its own): clusters growing out of the rock as quartz does, never floating. Each is
+// a lump of rock sunk into what it grows from, and out of it a few faceted shafts of different thickness, leaning apart,
+// the largest at its heart, small ones crowding round their feet; each shaft six-sided, uneven, coming to a point, its
+// colour its own (cold cyan, ice, teal, a violet blue), glowing from within: brightest down its middle and toward its
+// tip, its edges darker (its emissive map, one column a tint). From Kenneth's round 5: the crystals were plain prisms
+// standing loose, and the shards along the walls hung in the air off the rock. A cluster is built in its own frame, +y
+// out of the rock, and laid where it grows by a matrix: every shaft in the chamber is one geometry of a group's, every
+// rock under them merged with the cavern's.
+import { floats, Geometry, LitMaterial, Mat4, Quat, Vec3 } from '../../engine/api/index.ts';
+import { valueNoise3 } from '../../core/patterns';
+import { nearGlow } from '../../core/materials';
+import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
+import { TAU } from '../../util';
+import { boulderGeo } from '../props';
+
+/** the tints a shaft glows in (linear RGB), one a column of the emissive map */
+const TINTS: readonly (readonly [number, number, number])[] = [
+  [0.42, 0.88, 1.0], [0.78, 0.94, 1.0], [0.3, 0.86, 0.78], [0.55, 0.6, 1.0],
+];
+/** the emissive map's size (px: a column a tint, across a facet; along a shaft, its foot to its tip) */
+const GLOW = { w: 128, h: 64 };
+
+/** The shafts' glow from within: each column a tint, bright down a facet's middle and up toward the tip, its edges and
+ *  foot darker, a band of brighter light two thirds up where the shaft is clearest. */
+function glowPicture(): ReturnType<typeof textureFromCanvas> {
+  const c = canvasOf(GLOW.w, GLOW.h), cx = ctx2d(c), image = cx.createImageData(GLOW.w, GLOW.h);
+  const column = GLOW.w / TINTS.length;
+  for (let j = 0; j < GLOW.h; j++) {
+    for (let i = 0; i < GLOW.w; i++) {
+      const tint = TINTS[Math.floor(i / column)], u = (i % column + 0.5) / column, v = 1 - (j + 0.5) / GLOW.h;
+      const across = 1 - Math.abs(u * 2 - 1);
+      const band = Math.exp(-(((v - 0.68) / 0.12) ** 2));
+      const k = (0.3 + 0.7 * across ** 1.4) * (0.4 + 0.45 * v + 0.35 * band);
+      const at = (j * GLOW.w + i) * 4;
+      image.data[at] = Math.round(255 * Math.min(1, tint[0] * k));
+      image.data[at + 1] = Math.round(255 * Math.min(1, tint[1] * k));
+      image.data[at + 2] = Math.round(255 * Math.min(1, tint[2] * k));
+      image.data[at + 3] = 255;
+    }
+  }
+  cx.putImageData(image, 0, 0);
+  return textureFromCanvas(c);
+}
+
+/** The crystals' material: glassy and dark where it's lit, glowing from within by its map (`strength` its glow). */
+export function crystalMaterial(strength: number): LitMaterial {
+  return nearGlow(new LitMaterial({
+    color: 0xffffff, vertexColors: true, roughness: 0.16, metalness: 0.08,
+    emissive: 0xffffff, emissiveMap: glowPicture(), emissiveIntensity: strength,
+  }));
+}
+
+/** One shaft: six uneven sides narrowing a little up to its shoulder, then its point; its foot at 0 and its tip
+ *  `long` m up, `thick` m across its foot. `tint` picks its column of the glow, `shade` its glassy colour. */
+function shaft(thick: number, long: number, tint: number, shade: readonly number[], rng: () => number): Geometry {
+  const corners = Array.from({ length: 6 }, (_, k) => {
+    const a = (k / 6) * TAU + (rng() - 0.5) * 0.35, r = thick / 2 * (0.82 + rng() * 0.36);
+    return [Math.sin(a) * r, Math.cos(a) * r];
+  });
+  const shoulder = long * (0.66 + rng() * 0.16), narrow = 0.78 + rng() * 0.12;
+  const tip = [(rng() - 0.5) * thick * 0.2, long, (rng() - 0.5) * thick * 0.2];
+  const pos: number[] = [], uv: number[] = [], colour: number[] = [];
+  const column = 1 / TINTS.length, u0 = tint * column;
+  const put = (x: number, y: number, z: number, across: number, k: number): void => {
+    pos.push(x, y, z);
+    uv.push(u0 + (0.04 + across * 0.92) * column, y / long);
+    colour.push(shade[0] * k, shade[1] * k, shade[2] * k);
+  };
+  for (let k = 0; k < 6; k++) {
+    const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 6];
+    // (its side: foot to shoulder)
+    put(ax, 0, az, 0, 0.7);
+    put(bx, 0, bz, 1, 0.7);
+    put(bx * narrow, shoulder, bz * narrow, 1, 1);
+    put(ax, 0, az, 0, 0.7);
+    put(bx * narrow, shoulder, bz * narrow, 1, 1);
+    put(ax * narrow, shoulder, az * narrow, 0, 1);
+    // (its facet of the point)
+    put(ax * narrow, shoulder, az * narrow, 0, 1);
+    put(bx * narrow, shoulder, bz * narrow, 1, 1);
+    put(tip[0], tip[1], tip[2], 0.5, 1.25);
+  }
+  const g = new Geometry();
+  g.setAttribute('position', floats(new Float32Array(pos), 3));
+  g.setAttribute('uv', floats(new Float32Array(uv), 2));
+  g.setAttribute('color', floats(new Float32Array(colour), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The rock a cluster grows out of: a squat lump sunk into what it stands on, dark and coarse. */
+function base(seed: number, size: number): Geometry {
+  const g = boulderGeo(seed, 1, 1).toNonIndexed();
+  g.scale(size * 1.25, size * 0.55, size * 1.05).translate(0, -size * 0.18, 0);
+  g.computeVertexNormals();
+  const p = g.attributes.position, colour = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.2 + 0.12 * valueNoise3(p.getX(i) * 3, p.getY(i) * 3, p.getZ(i) * 3, seed);
+    colour.set([k * 0.86, k * 0.92, k], i * 3);
+  }
+  g.setAttribute('color', floats(colour, 3));
+  return g;
+}
+
+/** What a cluster is made of, in its own frame or laid where it grows: its shafts and its rock. */
+export interface CrystalParts { shafts: Geometry[]; rock: Geometry[] }
+
+/** A cluster `size` m across, its rock at its foot sunk below 0 and its shafts growing up (+y) out of it, the largest
+ *  leaning least; `rock` false leaves its rock off (one grown out of a cliff's own rock). Into `into`, laid by `at`. */
+export function crystalCluster(seed: number, size: number, rng: () => number, into: CrystalParts, at: Mat4,
+  rock = true): void {
+  const tint = Math.floor(rng() * TINTS.length);
+  const glass = [0.05 + rng() * 0.04, 0.12 + rng() * 0.06, 0.16 + rng() * 0.06];
+  const parts: Geometry[] = [];
+  const grow = (thick: number, long: number, x: number, z: number, lean: number, own: number): void => {
+    const g = shaft(thick, long, own, glass, rng);
+    const turn = new Quat().setFromAxisAngle(new Vec3(Math.cos(Math.atan2(x, z)), 0, -Math.sin(Math.atan2(x, z))), lean);
+    g.applyMatrix4(new Mat4().compose(new Vec3(x, size * 0.06, z), turn, new Vec3(1, 1, 1)));
+    g.rotateY(rng() * 0.3);
+    parts.push(g);
+  };
+  // (its heart: one long, thick shaft, leaning a little; then a few lesser, leaning apart; then small ones at their feet,
+  // some of another tint, as a cluster grows)
+  grow(size * (0.2 + rng() * 0.08), size * (1.3 + rng() * 0.7), 0, 0, (rng() - 0.5) * 0.3, tint);
+  const lesser = 3 + Math.floor(rng() * 3);
+  for (let k = 0; k < lesser; k++) {
+    const a = (k / lesser) * TAU + rng() * 0.8, r = size * (0.14 + rng() * 0.2);
+    grow(size * (0.08 + rng() * 0.1), size * (0.5 + rng() * 0.8), Math.sin(a) * r, Math.cos(a) * r,
+      0.25 + rng() * 0.45, rng() < 0.75 ? tint : Math.floor(rng() * TINTS.length));
+  }
+  const small = 4 + Math.floor(rng() * 5);
+  for (let k = 0; k < small; k++) {
+    const a = rng() * TAU, r = size * (0.25 + rng() * 0.3);
+    grow(size * (0.03 + rng() * 0.04), size * (0.14 + rng() * 0.3), Math.sin(a) * r, Math.cos(a) * r,
+      0.4 + rng() * 0.6, rng() < 0.6 ? tint : Math.floor(rng() * TINTS.length));
+  }
+  for (const g of parts) into.shafts.push(g.applyMatrix4(at));
+  if (rock) into.rock.push(base(seed, size).applyMatrix4(at));
+}
+
+/** The matrix laying a cluster at `p` growing out along `out` (one long), turned `spin` about it. */
+export function growingFrom(p: Vec3, out: Vec3, spin: number): Mat4 {
+  const turn = new Quat().setFromUnitVectors(new Vec3(0, 1, 0), out);
+  turn.multiply(new Quat().setFromAxisAngle(new Vec3(0, 1, 0), spin));
+  return new Mat4().compose(p, turn, new Vec3(1, 1, 1));
+}

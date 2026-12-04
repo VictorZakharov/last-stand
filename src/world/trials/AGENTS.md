@@ -55,17 +55,39 @@ very tall, its edge guarded but the drop plain).
   glow deep in the split once Hollis's quest is begun. Round 2's face was two flat slabs 3.4 m tall with a blue sliver
   (Kenneth: "does not look like a rock formation... make it look more natural, and smaller"); round 1's two boulders
   and a capstone over a black triangle. Broken columns (`brokenShaft`) frame it.
+- `altar.ts`: the stone's altar (Kenneth's round 5, k12: "the dais"), three tiers of 40 sides with a chamfer,
+  chipped rims, a band of glyphs sunk into the middle one, cracks, the rune circle sunk into its top (`SUNK`) and
+  rubble round its foot, in granite coloured by its vertices (moss where it faces up). It replaced the broken
+  pedestal; `PEDESTAL` in `stone.ts` reads its height and reach.
+- `boulders.ts`: weathered boulders (`weatheredBoulder`: streaks, seams, moss and a dark foot in vertex colours,
+  box-mapped, sunk into the floor), the island's and 14 round the altar, merged into one mesh, the stand before
+  the stone kept clear.
 - `flags.ts`: the island's floor, broken flagstones on a jittered grid (Voronoi slabs, dark gaps, some gone, cracked
   or chipped, tilted a little), each slab's grey and tint its own; the floor read as pale tiles when the slabs were
-  even and light.
-- `stone.ts`: the Waking Stone floating over its broken pedestal (bobbing `BODY.bob` over `BODY.bobFor` s), jagged
+  even and light. Round 5
+  (k11): ragged, bevelled edges, a worn paler middle, dirt, grit in the gaps, and a carved ring of curved slabs in
+  two bands round the altar with a groove between (`RING`), the floor's slabs clipped off it.
+- `stone.ts`: the Waking Stone floating over its altar (bobbing `BODY.bob` over `BODY.bobFor` s), jagged
   veined granite whose veins' glow and the weave over it breathe at `CHAMBER.pulse` (0.22 a second), two slow rings
   of light with a bead each, nine shards, a rune swirl on the pedestal (`runeCircle` at 512: at 1024 it was 5.3 MB
   with its levels for a ring seen at most 300 px across), and the shaft of light down onto it. The glow's lights stand
-  low (by its foot and before it): over it they blew it out white.
+  low (by its foot and before it): over it they blew it out white; moved over the altar's top and dimmed,
+  the hero stood at it is lit, not glared (round 5, k9). It stirs as he comes within `STIR.near` (6.5 m: its
+  swell, twist, rings and shards quicken, it lifts a little, `stoneSounds.stir`) and settles past `STIR.far`;
+  touched (`wakeStone`, from the quest's use) it twists and rises for `WAKE.for` s with `stoneSounds.wake`.
+- `tunnel.ts`: where he arrives (round 5, k1 to k3): a twisting tunnel from the crevice he came down, blocked
+  behind him by fallen rock, round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
+  middles) into the chamber. Its floor is walked as a ramp through the treads' middles (`tunnelWalk` in
+  `shape.ts`, the room's relief): read as steps, his feet stood 0.25 m off them, the body's height trailing the
+  ground by its damping (0.21 m still, `lab trials`' limit 0.25). Its arches pushed a ring's points out by a way
+  divided by its length, near zero at the west leg's foot: a point at 1e19 m made giant slabs across the chamber
+  out of the merged cliffs; the way is now 1 where its length is 0, and `lab trials` fails any point past 120 m.
+- **The walls cut as the eye looks** (round 5, k5: they vanished when he looked away): a slice is cut by its own
+  span of angles and the eye's nearest rock, never by the camera's facing; `lab trials` reads it from 192 eyes.
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
-  glow and foot, four crystal clusters and two lanterns at the back rim. The far lamps are emissive alone.
-- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 77 draws,
-  195k triangles; over his shoulder at the rim 63 draws, 312k triangles (round 3: 77 and 124k, 59 and 244k; round
+  glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
+  the tunnel's bend lantern (orange, 14 strong over 9 m). The far lamps are emissive alone.
+- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 54 draws,
+  231k triangles; over his shoulder at the rim 67 draws, 364k triangles (round 4: 77 and 195k, 63 and 312k; round 3: 77 and 124k, 59 and 244k; round
   2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines
   made). Frames on this PC are capped by its display (16.4 ms); phones not measured.

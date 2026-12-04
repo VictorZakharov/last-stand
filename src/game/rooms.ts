@@ -140,7 +140,9 @@ function goIntoRoom(id: RoomId, slot = 0): void {
     at.z = pos.z;
   }
   placeHero(at);
-  doorPuff(0, HOUSES[id].half[1] - 0.4);
+  // (where he came in by: the door's inside, or the way he came down)
+  const by = HOUSES[id].out?.at;
+  doorPuff(by?.[0] ?? 0, by?.[1] ?? HOUSES[id].half[1] - 0.4);
   told(id);
   emit('roomEntered', id);
 }
