@@ -22,6 +22,7 @@ import { cameraZoom, setZoom, viewMode } from '../../../../src/core/renderer';
 import { CAMERA } from '../../../../src/data/balance';
 import { project } from '../../../../src/ui/floaters';
 import { groundHeight } from '../../../../src/world/ground';
+import { screenClear } from '../uiPerfAsk';
 import { asked, plantsCaught, type Found, type Steps } from '../uiKit';
 import type { Lab, Pictured } from '../lab';
 import type { RarityId, Slot } from '../../../../src/types';
@@ -451,29 +452,29 @@ const STATE: Steps = {
     if (legendary) {
       setDropLeft(legendary.id, PICTURED_LEFT);
       await lab.step(SETTLE);
-      out.push(await lab.screen('floorCrowd folded, the next to go a legendary'));
+      out.push(await screenClear(lab, 'floorCrowd folded, the next to go a legendary'));
       setDropLeft(legendary.id, LASTS);
       await lab.step(SETTLE);
     }
     const at = dropOffPlate(plate);
     if (at) await hoverAt(lab, at.x, at.y);
-    out.push(await lab.screen('floorCrowd folded, an item hovered'));
+    out.push(await screenClear(lab, 'floorCrowd folded, an item hovered'));
     await hoverAt(lab, 2, 2);
     const spots = raritySpots();
     for (const spot of [spots[0], spots[spots.length - 1]]) await pressAt(lab, spot.x, spot.y, 'mouse');
-    out.push(await lab.screen('floorCrowd two rarities open'));
+    out.push(await screenClear(lab, 'floorCrowd two rarities open'));
     const tag = floorTags()[0];
     if (tag) {
       await hoverAt(lab, tag.x + tag.w / 2, tag.y + tag.h / 2);
-      out.push(await lab.screen('floorCrowd an opened tag hovered'));
+      out.push(await screenClear(lab, 'floorCrowd an opened tag hovered'));
       await hoverAt(lab, 2, 2);
     }
     await aimAt(lab, ANGLES[2]);
-    out.push(await lab.screen('floorCrowd two rarities open, over the shoulder'));
+    out.push(await screenClear(lab, 'floorCrowd two rarities open, over the shoulder'));
     await aimAt(lab, LOBBY_VIEW);
     const title = titleOf();
     if (title) await pressAt(lab, title.x, title.y, 'mouse');
-    out.push(await lab.screen('floorCrowd expanded'));
+    out.push(await screenClear(lab, 'floorCrowd expanded'));
     return out;
   },
 };

@@ -11,6 +11,7 @@ import { RUN } from '../../../../src/data/balance';
 import { clearGround, FLOOR_PLANTS, floorPlate, floorTagsShown, groundDrops, setFloorTags, throwItem } from '../../../../src/game/groundItems';
 import { autoPickup, setAutoPickup } from '../../../../src/game/floorAuto';
 import { tooltipBox } from '../../../../src/ui/tooltip';
+import { screenClear } from '../uiPerfAsk';
 import { asked, plantsCaught, type Found, type Steps } from '../uiKit';
 import type { Lab, Pictured } from '../lab';
 import type { Item, RarityId, Slot } from '../../../../src/types';
@@ -207,20 +208,20 @@ const STATE: Steps = {
     if (asked.canary) return [];
     const out: Pictured[] = [];
     if (!floorPlate()) await throwPile(lab, PILE);
-    out.push(await lab.screen('floorPickup the plate and its icons'));
+    out.push(await screenClear(lab, 'floorPickup the plate and its icons'));
     const at = iconAt('take');
     if (at) {
       await hoverAt(lab, at.x, at.y);
-      out.push(await lab.screen('floorPickup pick up all hovered'));
+      out.push(await screenClear(lab, 'floorPickup pick up all hovered'));
       await hoverAt(lab, 2, 2);
     }
     await lab.step(1, () => ({ keys: ['z'] }));
     await lab.step(10);
-    out.push(await lab.screen('floorPickup autopickup on'));
+    out.push(await screenClear(lab, 'floorPickup autopickup on'));
     await lab.step(90);
     await lab.step(1, () => ({ keys: ['z'] }));
     await lab.step(10);
-    out.push(await lab.screen('floorPickup autopickup off'));
+    out.push(await screenClear(lab, 'floorPickup autopickup off'));
     setAutoPickup(false, false);
     return out;
   },
