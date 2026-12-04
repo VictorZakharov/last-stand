@@ -50,6 +50,8 @@ export interface DecorOptions {
   canary: boolean;
   /** only each piece alone, close up (`piecesSheet`) */
   pieces?: boolean;
+  /** only every piece turned round in the house, its flicker read (`piecesOrbited`) */
+  orbit?: boolean;
   /** only every piece's faces read (`piecesFaces`) */
   faces?: boolean;
   /** only every piece lined up, its card over its look from the room (`lineupSheet`) */
@@ -439,6 +441,13 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
     await piecesSetOut(lab, f, piecesOf(options.only));
     await piecesInShop(lab, f, piecesOf(options.only));
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
+  }
+  if (options.orbit) {
+    const { piecesOrbited } = await import('./decorOrbit');
+    await piecesOrbited(lab, f, piecesOf(options.only), options.canary);
+    // (a canary run fails only on its canary missed: its pieces' own flicker is the plain run's to judge)
+    const problems = options.canary ? f.problems.filter((p) => p.startsWith('canary:')) : f.problems;
+    return { text: f.lines.join('\n'), problems, moments: f.moments };
   }
   if (options.lineup) {
     const { lineupSheet } = await import('./decorLineup');

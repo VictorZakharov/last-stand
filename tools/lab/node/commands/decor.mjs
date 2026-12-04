@@ -1,6 +1,6 @@
 // `npm run lab -- decor`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { picturePairs, asText, problemsIn, textWithMoments } from '../commandKit.mjs';
-import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { picturePairs, asText, problemsIn, textWithMoments, tunesFrom } from '../commandKit.mjs';
+import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 
 /** `lab decor`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -42,17 +42,25 @@ export default {
     only: {
       kind: 'list',
       usage: 'id,id',
-      help: 'with --pieces or --lineup: only these curios (their ids in data/decor.ts), for working on a few',
+      help: 'with --pieces, --lineup or --orbit: only these curios (their ids in data/decor.ts), for working on a few',
+    },
+    orbit: {
+      kind: 'switch',
+      help: 'only every piece turned round in the house as the view turns, on a spot of each kind of furniture, its '
+        + 'flicker read (`--only` some; `--canary` lays a plate level on its top)',
     },
     faces: {
       kind: 'switch',
       help: 'only the faces: every piece read for parts inside out and parts lying on each other (no checks else)',
     },
+    tune: SETUP_OPTIONS.tune,
     ...COMMON_OPTIONS,
   },
   each(side, options) {
+    // (its tunes set on the page before its work: `--orbit --tune rust.bloom=0` reads the flicker without the bloom)
+    const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     return side.command('decor', { canary: Boolean(options.canary), pieces: Boolean(options.pieces),
-      faces: Boolean(options.faces), lineup: Boolean(options.lineup), only: options.only });
+      faces: Boolean(options.faces), lineup: Boolean(options.lineup), orbit: Boolean(options.orbit), only: options.only, tune });
   },
   // (its moments written: the shop, the card, the house of records each way, the menu, each piece close up)
   finish(results, options, session) {

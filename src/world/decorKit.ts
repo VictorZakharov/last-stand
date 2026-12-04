@@ -40,7 +40,7 @@ export interface Fine {
 /** a cut stone: its colour deep in it, a glint off its facets, a little glow of its own so it reads in a dim room (as
  *  the shop's own gems are, world/houses/merchant.ts) */
 const stone = (colour: number, glow = 0.28): LitMaterial => new LitMaterial({
-  color: colour, roughness: 0.04, metalness: 0.25, flatShading: true,
+  color: colour, roughness: 0.15, metalness: 0.25, flatShading: true,
   emissive: new Color(colour).multiplyScalar(glow), envMapIntensity: 2.2,
 });
 const metal = (colour: number, roughness: number, metalness = 1): LitMaterial =>
@@ -52,9 +52,9 @@ let fine: Fine | null = null;
 /** The curios' materials, made at the first piece built. */
 export function fineMats(): Fine {
   return (fine ??= {
-    gold: metal(0xf0c050, 0.24),
-    silver: metal(0xdfe3ea, 0.26),
-    brass: metal(0xd0a050, 0.34, 0.95),
+    gold: metal(0xf0c050, 0.4),
+    silver: metal(0xdfe3ea, 0.4),
+    brass: metal(0xd0a050, 0.45, 0.95),
     // (an old bronze, browned, its polish worn to a dull sheen)
     bronze: metal(0x8a5a30, 0.48, 0.9),
     pewter: metal(0xa4a49c, 0.5, 0.8),
