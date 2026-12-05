@@ -46,9 +46,10 @@ function markOf(id: RoomId): { label: Label; says: string } {
   return m;
 }
 
-/** The hand-in marker over the library's door while the hunt waits on Hollis (issue #1186): a gold "Hollis ▼"
- *  in the tutorial marker's look (`game/tutorial.ts`), same height and order, shown only with every page found and the
- *  hero outside in the village. Its art is painted once; the anchor hides it everywhere else. */
+/** The hand-in marker over the library's door while the hunt waits on Hollis (issue #1186): a big gold
+ *  "Hollis · Collect reward ▼" in the tutorial marker's look (`game/tutorial.ts`), stood over the door as high as a
+ *  partner's tag and shown only with every page found and the hero outside in the village. Its art is painted once;
+ *  the anchor hides it everywhere else. */
 let handIn: Label | null = null;
 let handInSaid = '';
 
@@ -81,9 +82,9 @@ export function updateHouseMarks(): void {
     if (says) m.label.show(textArt(says, { ...ALLY_NAME, size: 14, weight: 700 }));
   }
   handIn ??= anchorLabel(ORDER.marker, handInAt, true);
-  const found = questFound() && outside() ? 'Hollis ▼' : '';
+  const found = questFound() && outside() ? 'Hollis · Collect reward ▼' : '';
   if (found !== handInSaid) {
     handInSaid = found;
-    if (found) handIn.show(textArt(found, { face: 'display', size: 15, weight: 700, spacing: 0.5, color: '#ffc85a', shadows: OUTLINE }));
+    if (found) handIn.show(textArt(found, { face: 'display', size: 22, weight: 700, spacing: 0.5, color: '#ffc85a', shadows: OUTLINE }));
   }
 }

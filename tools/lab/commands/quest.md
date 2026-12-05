@@ -40,7 +40,7 @@ import: on main's side of an `--ab` they are missing and it reports "not in this
   it's back in the village after (the run's HUD pictured without it).
 - all ten found: not done, the hunt waiting on its hand-in, the card counting 10 of 10 and
   sending him back to Hollis, nothing "complete" on the page and no artifact card; a
-  gold "Hollis ▼" marker stands over the library's door out of doors, and a gold ring
+  big gold "Hollis · Collect reward ▼" marker stands over the library's door out of doors, and a gold ring
   and dot at its door on the minimap, till the hand-in.
 - the hand-in at Hollis's table (held there): the reply "I found all ten pages", marked;
   his arms out and the circlet lying on both his open palms (its lowest point on his
