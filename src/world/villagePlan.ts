@@ -7,6 +7,7 @@ import {
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
+import { CRACK, RUINS } from '../data/trials';
 
 /** a cottage's size: its walls (across, deep, tall: to their plate), its roof's rise over them, its overhang and its
  *  slates' thickness */
@@ -181,6 +182,8 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
+  // (the old ruins behind the hall and the rock split between them, data/trials.ts)
+  if (Math.hypot(x - RUINS.x, z - RUINS.z) < 3.4 + pad || Math.hypot(x - CRACK.x, z - CRACK.z) < 2.6 + pad) return true;
   if (roadLines.some((r) => toPolyline(x, z, r.line) < r.width / 2 + 0.8 + pad)) return true;
   return inWay(x, z, pad);
 }

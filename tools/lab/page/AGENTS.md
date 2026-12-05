@@ -301,6 +301,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   commit hasn't got (the engine's API) isn't imported here. `--canary` hides the hero for the second draw.
 - `trail.ts`: the trail is read with the engine's bloom out (`TUNE.bloom` 0): the game's `holdBloom` holds three's
   passes alone, and the trail was read with its glow.
+- `trials*.ts`: `lab trials`' and `lab trialscost`'s checks' notes, a bullet a module, are [`TRIALS.md`](TRIALS.md),
+  moved out of this file as it passed 60k characters: read it before changing one of those checks.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
   a flat-shaded Phong of its own made no pipeline under the engine, and went uncaught.
 - `twinsBelt.ts`: the Twins' belt skulls (`lab twins --parts belt,bomb,poison,inherit,cost,beltPictures`). A throw's record is held by itself, never by its index in `SKULLS_THROWN`: the log keeps the last 16, and `compiles` waited 300 frames for a bomb whose index had run past its end. A cloud judged through a stun is thrown to land before the blast (`CLOUD_BEFORE`): landed after it, its ticks proved nothing. The floor's pictures in each view set the view up through `lab.setup` (`setView` alone came out top-down), and found a real leak: a bomb's skull and glow stayed lying for good where a set-up cleared the effects on its fuse.

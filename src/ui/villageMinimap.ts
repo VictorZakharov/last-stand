@@ -160,6 +160,8 @@ function drawHouses(c: CanvasRenderingContext2D, s: number): void {
   const turned = c.getTransform();
   const scale = Math.hypot(turned.a, turned.b);
   for (const id of ROOM_IDS) {
+    // (a room under no cottage, the stone chamber, has no house to mark)
+    if (HOUSES[id].cottage === undefined) continue;
     const cottage = COTTAGES[HOUSES[id].cottage];
     const at = turned.transformPoint({ x: cottage.x * s, y: cottage.z * s });
     c.setTransform(scale, 0, 0, scale, at.x, at.y);

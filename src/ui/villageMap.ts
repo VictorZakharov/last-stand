@@ -126,7 +126,7 @@ export function initVillageMap(h: VillageMapHooks): void {
     b.querySelector('span')!.textContent = o.name;
     houseNames.set(o.into, { button: b, inside: b.querySelector<HTMLElement>('.vm-inside')!, says: '' });
     b.setAttribute('aria-label', `${o.name}: go in`);
-    const cottage = COTTAGES[HOUSES[o.into].cottage];
+    const cottage = COTTAGES[HOUSES[o.into].cottage!];
     const [u, v] = toSheet(cottage.x, cottage.z);
     b.style.left = `${u * 100}%`;
     b.style.top = `${v * 100}%`;

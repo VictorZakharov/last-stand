@@ -1,0 +1,144 @@
+# `src/world/trials`
+
+The Trials' places as built: the Stone Chamber under the ruins (`houses/trials.ts` puts these pieces together) and
+the split rock of the crack in the ruins behind the hall (`places/ruins.ts`). The rules across the game are the
+[root AGENTS.md](../../../AGENTS.md); the world's are [`src/world/AGENTS.md`](../AGENTS.md).
+
+The chamber as Kenneth asked for it in his review of #1130: "cave wayyyy too small, and it should be like an island
+ish thing, around it are crevices/cliff off into some water wayyyy down, and ceiling should be a lot higher... both
+with tall ceilings, not like an egg shell". Part 2's battleground keeps the same rules (an island over a deep drop,
+very tall, its edge guarded but the drop plain).
+
+- **One shape, read by all** (`shape.ts`): the island's reach round its middle (`islandReach`: lumps, chips and five
+  crevices cut into its edge; at its front, where the way up comes down, it runs under the cavern's rock), the
+  cavern's foot (`cavernReach`), the drop (`DROP`, 58 m to the water), the roof (`ROOF`, 46 m over the middle), and
+  the guard (`guardReach`). The cavern's walls, the floor's slabs, the rim's stones, the guard band and the lab's rim
+  walks all read it, so none can drift from another.
+- **The guard is the wall's, not a fence** (`guardReach`, the invisible band `buildCavern` returns as `guard`,
+  `wall.add(guard, true)` then `wall.seal()`): `GUARD_IN` (0.8 m) in from the rim, and over a crevice the nearest
+  rim over ±0.09 rad, so a crevice is kept off whole. Kept to the rim as drawn, his legs were thrown past their
+  ranges at a crevice's sharp notch and held on against it (`lab trials`' rim walks hold W till he stops,
+  `walkTillStopped`). He stops 1.25 m short of the rim at the nearest; with the wall let go he walks off it 3 ways
+  of 7 (the canary).
+- `cavern.ts`: the cavern's rock (walls to `WALLS_TO`, then the roof, lumps, ridges, ribs and ledges, its front
+  never pushed in at the floor, the way up's mouth opened in it), every face its own (flat-shaded: smooth-shaded, the
+  walls read as soft folds), in 16 slices round the island, each cut away as the eye stands outside it, and the roof
+  cut away from above. **The roof is no dome** (Kenneth's round 3: "have a rocky ceiling, should look realistic"): its
+  rock in layers (`LAYER`: each band held near level, then stepping up, its underside overhanging), sharp ridges,
+  deep recesses (`RECESS`), and a cleft over the stone (`OPENING`) with a jagged crack of light at its head that
+  the shaft comes down from (`lightCrack`, set under the cleft's lowest rock round it: at its middle's height, its
+  arms were inside the rock). Hung from it: 46 clusters of stalactites (one long, the rest shorter, a fifth broken
+  off), 22 slabs of its layers (coarse, `boulderGeo` at detail 1: finer, they read as smooth pillows stuck on), 7
+  crystal clusters; all in the rock's own colours (`hungRock`: in the loose stones' grey they were black blobs
+  against it), none over the cleft or the shaft. **The walls** (Kenneth's round 4: "We need some better walls"; they
+  were smooth, pale and evenly lit, with plain dark slabs standing before them): the same rock as the roof, finer
+  (`WALL_AROUND`, `WALL_ROWS`), with buttresses standing in, fissures running up, strata stepping in layers each
+  overhanging the one under, caves and scree spreading from their foot into the water (`WALL`), darker
+  (`ROCK_GREY` 0.36 against the roof's 0.5, the front's rock nearest the stone's lights darker still), streaked with
+  seeping water, every face shaded by which way it looks (`byFacing`: a ledge's top paler, an overhang's underside
+  darker) so the light catches its edges alone; 18 veins of crystal in them and rubble on the scree. **The island's
+  sides** craggy (crags, cracks, each band of strata jutting over the one under), narrowing into the dark, never
+  jutting far out just under the rim where it would hide the drop, roots hanging from its rim. The columns standing in
+  the water are blocks of rock one on another (`stack`), out near the walls, where nearer the island they stood in
+  every view; the island's top skin and its cliffs down past the water
+  with scree; 84 stalactites (every sixth a crystal), 7 broken stacks standing out of the water (pointed spires read
+  as teeth), 16 crystal clusters on the cliffs (clusters on the far walls read as floating shards and went), 7 far
+  lamps as emissive boxes (no light: the pool is spent), the water a dark emissive plane with three sets of soft
+  glints (soft slivers: hard points read as confetti) and two layers of haze down the drop. Colour is the vertices'
+  (strata, recesses), over the `rock` map's relief alone.
+- `crack.ts`: the crack, an outcrop about a head and a half high (`FACE.tall` 2.7 m): one weathered boulder split
+  top to bottom (`splitHalf`: both halves from one seed, its points past the zigzag laid onto it, the halves drawn
+  apart by the split's width, a finger's at its head and a hand's at its foot, leaning off it a little), boulders
+  stacked round it (`STONES` in ruins.ts), in the village's field stones' material (`M.fireStones`) and colours
+  (`weathered`: their greys, moss on what faces up and at the foot, dark into the split), 1.6 times paler than the
+  campfire's (`PALE`: in the hall's shadow, at their greys, it read as dark blobs, the split unseen). A faint cold
+  glow deep in the split once Hollis's quest is begun. Round 2's face was two flat slabs 3.4 m tall with a blue sliver
+  (Kenneth: "does not look like a rock formation... make it look more natural, and smaller"); round 1's two boulders
+  and a capstone over a black triangle. Broken columns (`brokenShaft`) frame it.
+- `altar.ts`: the stone's altar (Kenneth's round 5, k12: "the dais"), three tiers of 40 sides with a chamfer,
+  chipped rims, a band of glyphs sunk into the middle one, cracks, the rune circle sunk into its top (`SUNK`) and
+  rubble round its foot, in granite coloured by its vertices (moss where it faces up). It replaced the broken
+  pedestal; `PEDESTAL` in `stone.ts` reads its height and reach.
+- `boulders.ts`: every piece of fallen rock (`rockPiece`; round 6, Kenneth: round 5's were "a few big flat facets,
+  like crumpled paper", 80 to 180 faces each): one of five kinds (`KINDS`: boulder, slab, wedge, block, river stone,
+  each its own proportions and squareness, a superellipsoid), cut flat by a few fracture planes, grooved along tilted
+  strata, displaced by noise at three scales (lumps, chips, grain), its base flattened and sunk 14% of its height,
+  divided by its size (`rowsFor`: 80 to 980 faces, a row off the large ones in round 7) and its normals creased
+  past 35° (`creased`, off the index: smooth everywhere they read as soap, flat as paper), coloured in its vertices
+  (blotches, specks, seams, streaks, moss, a dark foot, `dust` on what faces up). The island's spires
+  (`rockSpire`, round 7) are built the same way, drawn up to a point and fluted: round 5's (`spire` in cavern.ts,
+  a coarse sphere drawn up, flat in the loose grey) read as black pyramids among the new rock; painted pale
+  flowstone (`FLOWSTONE`: in the rock's grey, backlit by the altar, they still read dark). They're set down after
+  every rock is laid (`spiresClear` in houses/trials.ts): a spire's foot, as built, must stand `SPIRE_GAP` clear of
+  every rock's points at its height and of the spires before it, else it tries spots round the compass a step or two
+  off (`SPIRE_STEPS`) and is left out where none is clear. Round 7's were laid among the boulders by their middles
+  and one stood up through a boulder's back (Kenneth's round 8); `lab trials` tests every spire against the rock as
+  built (`TRIALS_ROCK`, dev builds). Fresh-broken rock (`rockPiece`'s `fresh`, `FRESH`): more fracture planes,
+  lumps worn less, its fracture faces paler and bare, as new-broken rock is: the rockfall's. The rim (round 7, "few
+  stones at the rim"): its lip's stones 0.3 to 0.75 m, and 18 blocks broken off the edge (`RIM_STONES`, a stream of
+  their own) lying on it, each kept off as an obstacle, with a piece or two by it; the pieces under 0.45 m and the
+  pebbles cast no shadow (`chips`). The island's, the rim's (they were 78 meshes of their own in the
+  loose grey) and 14 round the altar merge into one mesh, the tunnel's rockfall into another, in `M.stones`.
+  `weatheredBoulder`'s size is a piece's reach from its middle, as the chamber's always were.
+- `flags.ts`: the island's floor, broken flagstones on a jittered grid (Voronoi slabs, dark gaps, some gone, cracked
+  or chipped, tilted a little), each slab's grey and tint its own; the floor read as pale tiles when the slabs were
+  even and light. Round 5
+  (k11): ragged, bevelled edges, a worn paler middle, dirt, grit in the gaps, and a carved ring of curved slabs in
+  two bands round the altar with a groove between (`RING`), the floor's slabs clipped off it.
+- `stone.ts`: the Waking Stone floating over its altar (bobbing `BODY.bob` over `BODY.bobFor` s), jagged
+  veined granite whose veins' glow and the weave over it breathe at `CHAMBER.pulse` (0.22 a second), two slow rings
+  of light with a bead each, nine shards, a rune swirl on the pedestal (`runeCircle` at 512: at 1024 it was 5.3 MB
+  with its levels for a ring seen at most 300 px across), and the shaft of light down onto it. The glow's lights stand
+  low (by its foot and before it): over it they blew it out white; moved over the altar's top and dimmed,
+  the hero stood at it is lit, not glared (round 5, k9). It stirs as he comes within `STIR.near` (6.5 m: its
+  swell, twist, rings and shards quicken, it lifts a little, `stoneSounds.stir`) and settles past `STIR.far`;
+  touched (`wakeStone`, from the quest's use) it twists and rises for `WAKE.for` s with `stoneSounds.wake`.
+- `tunnel.ts`: where he arrives (round 5, k1 to k3): a twisting tunnel from the crevice he came down, blocked
+  behind him by fallen rock (`rockfall`; round 6, k12: round 5's was "a neat vertical stack of identical faceted
+  balls in a slot"): a heap of 64 slabs, wedges and blocks dropped across the passage's mouth where its slope
+  stands, larger low, tilted every way, its top 2.3 m up (`JAM.heap`, under the roof: filled to it, no light
+  showed); three slabs leaning across its foot; chockstones wedged higher in the crack where it's narrow (placed
+  where it was still wide, they came out 3 to 4 m across), every piece of it fresh-broken (`RUBBLE_FRESH`: round 8,
+  in the dark its weathered pieces read as soft grey lumps, Kenneth's "the boulders there need work"; their pale
+  broken faces against their dark skins show each piece's edges by the lantern's light, which reaches it now, 20
+  strong over 12 m, `TUNNEL_LANTERN`); scree and gravel spilled forward, banks of dust at its
+  foot; a ragged sliver of daylight up the crack's last 3.4 m over it (`SLIVER`: a short one alone was the "small
+  white mark" over the old stack). The way stays shut by the tunnel's bounds. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
+  middles) into the chamber. Its floor is walked as a ramp through the treads' middles (`tunnelWalk` in
+  `shape.ts`, the room's relief): read as steps, his feet stood 0.25 m off them, the body's height trailing the
+  ground by its damping (0.21 m still, `lab trials`' limit 0.25). Its arches pushed a ring's points out by a way
+  divided by its length, near zero at the west leg's foot: a point at 1e19 m made giant slabs across the chamber
+  out of the merged cliffs; the way is now 1 where its length is 0, and `lab trials` fails any point past 120 m.
+- **The walls cut as the eye looks** (round 5, k5: they vanished when he looked away): a slice is cut by its own
+  span of angles and the eye's nearest rock, never by the camera's facing; `lab trials` reads it from 192 eyes.
+- **The towers** (`tower` in `cavern.ts`; rounds 6 to 8: "invisible in every picture", "too dim", "still very
+  dark"): 16 sides, a
+  row every 1.5 m, chipped and grained at two scales over their flutes (`TOWER_DETAIL`). Each bunch stands `off`
+  (3 m) and up to 5 more in from the wall's nearest face between the water and the towers' tops (`wallNearest`):
+  placed by the wall's face at the water alone, the strata overhanging above swallowed each tower but a pale sliver
+  (round 7, found with the towers drawn red and unlit). Their faces toward the island are painted paler, as if the
+  stone's spill lit them, with a cold rim where they turn away (`litFromIsland`), and their material is the rock's
+  cloned with a faint glow (`glow`, a hint: at round 6's strength it drowned their paint and they read as flat pale
+  sheets once clear of the wall). Crystal clusters grow out of their faces toward the island (`towerCrystals`, a
+  stream of their own), and 3 or 4 veins of crystal wander up each face toward the island (`towerVeins`,
+  `TOWER_VEIN`: ribbons a forearm to an arm wide, 5 cm off the rock, round 8), in the crystals' own material and
+  emission map (`veinRibbon` in crystals.ts), so they glow as the crystals do: no light reaches the towers (the
+  pool is spent), and by their paint alone under the cavern's ambient they still read "very dark" from the island.
+  `trials-towers` pictures two bunches from back on the island, up 10 m (from 2 m past the rim the nearest filled
+  the frame like the wall), and `trials-towers-eye` the same from the rim at a man's eyes.
+- **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
+  glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
+  the tunnel's bend lantern (orange, 20 strong over 12 m, reaching the rockfall). The far lamps are emissive alone.
+- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 54 draws,
+  330k triangles; over his shoulder at the rim 69 draws, 464k triangles (round 8: the towers' veins and the
+  rockfall's fracture planes, 6k; round 7, 324k and 458k: a row off the large pieces,
+  `rowsFor`, the rockfall's buried pieces two rows coarser, the tunnel's stone casting no shadow, the rim's chips and
+  pebbles receiving alone: the stones' mesh 101k where round 6's was 115k, the shadow casters 53k where they were 122k;
+  round 6: 54 and 353k, 67 and 486k; round 5: 54 and 231k, 67 and 364k; round 4: 77 and 195k, 63 and 312k; round 3:
+  77 and 124k, 59 and 244k; round 2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines made).
+  **On the phone** (`lab trialscost --device phone`, the best quarter of 48 frames, the engine's GPU clock): rounds 5,
+  6 and 7 all read 9 to 11 ms a frame at both stands (round 5 10.4 and 9.2, round 6 10.4 and 9.7, round 7 10.4 to
+  10.9 and 9.6 to 10.0, round 8 10.4 and 9.6), the same tree moving 0.5 ms from run to run, and 23 to 27 ms with
+  another's work on the GPU (both sides alike; a side kept by the A/B's cache keeps such a reading, so judge a cost by
+  runs taken when the GPU is quiet): drawn at the phone's load (its screen at six
+  times the pixels) the frame is filled pixels, not triangles, and the chamber is well inside the phone's frame.

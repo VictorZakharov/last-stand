@@ -1,0 +1,133 @@
+// The stone chamber's shape (world/houses/trials.ts builds it; data/houses/trials.ts its size and the stone's place):
+// an island of rock standing in a great cavern, its edge broken into crevices and dropping sheer to dark water far
+// below, the cavern's walls far off and broken, its roof lost high in the dark. Only the front of the island meets the
+// cavern's rock, where the way up comes down. Pure numbers and the functions that read them, so the cavern, the floor,
+// the guard round the edge and the lab read one shape. Angles are about y in the chamber's frame: 0 faces +z (the way
+// up), π/2 +x.
+import { valueNoise3 } from '../../core/patterns';
+import { HOUSES } from '../../data/houses';
+import { STONE } from '../../data/houses/trials';
+
+/** the island's half reach along z (its front, the way up's foot, at +z) */
+export const FRONT_Z = HOUSES.trials.half[1];
+/** how far the island reaches round its back and sides (m), and at its front where it runs under the cavern's rock;
+ *  how far round the front the rock meets it (rad either side of +z) and over how much more it eases out */
+export const ISLAND = { far: 14.6, front: 17.6, frontHalf: 0.55, ease: 0.32 };
+/** how far down the water lies (m under the floor), how high the roof stands over the middle (m), and how far up the
+ *  cavern's walls rise before they lean in to it */
+export const DROP = 58, ROOF = 46, WALLS_TO = 31;
+/** the cleft in the roof over the stone that the shaft of light comes down through: how far round it opens (m) and
+ *  how far up into the rock it runs over the roof (m), the light's crack at its head */
+export const OPENING = { round: 3.4, rise: 12 };
+/** the cavern's rock: how far it stands at the front (the way up's face) and round the rest (m, before its lumps) */
+export const CAVERN = { front: 16.7, far: 47 };
+/** the way up's mouth in the front's rock: the hole cut through the rock for the tunnel (its half width across x and its
+ *  height, m), the tunnel's own walls standing in it */
+export const MOUTH = { half: 2.3, high: 4.3 };
+/**
+ * The tunnel the crack brings him down into (Kenneth's round 5: "Should spawn you in the tunnel, that kinda twists out,
+ * so you don't see everything at the moment you teleport"): from the mouth it runs straight back into the rock (+z),
+ * climbing by carved steps, then bends west (-x) to where the crack came down, blocked by fallen rock. Its legs' half
+ * width as walked (m: their walls stand a little further out), its height over its floor (m), where its walls start in
+ * the mouth (z), the west leg's sides (z), its blocked end (x, the rubble's face), how high its upper floor stands
+ * (m), and its steps (where they begin and end along z, how many).
+ */
+export const TUNNEL = {
+  half: 1.4, high: 3.5, mouth: 16.2, north: [20.6, 23.4] as const, end: -6.6, rise: 1.6,
+  stairs: [16.6, 20.0] as const, steps: 8,
+};
+/** the angles round the middle the tunnel's legs lie in (rad): the guard's band opened over them, the tunnel's own
+ *  walls (`tunnelBounds`) keeping a body in it */
+const OPEN = { from: -0.345, to: 0.1, reach: 27 };
+/** the crevices cut into the island's edge: each its way (rad), its half width there (rad) and how far in it cuts (m) */
+const CREVICES: readonly (readonly [number, number, number])[] = [
+  [1.95, 0.075, 4.6], [-2.35, 0.09, 5.2], [3.02, 0.06, 3.6], [-1.25, 0.05, 2.8], [1.05, 0.045, 2.4],
+];
+/** how far in from the edge a body is kept (m): the drop stays plain beside him and he can't step off it */
+export const GUARD_IN = 0.8;
+/** the nearest the front's guard lets him come to the way up's face (m short of `FRONT_Z`) */
+const FRONT_KEEP = 0.35;
+
+/** `a` brought into (-π, π] */
+export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/** 0 below `from`, 1 above `to`, eased between */
+export const ease = (from: number, to: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** How much of the front the way `a` is (1 where the cavern's rock meets the island, 0 round its open sides). */
+export function frontOf(a: number): number {
+  const d = Math.abs(wrap(a));
+  return 1 - ease(ISLAND.frontHalf, ISLAND.frontHalf + ISLAND.ease, d);
+}
+
+/** How far the island's floor reaches the way `a` (m): its broken rim, the crevices cut into it. */
+export function islandReach(a: number): number {
+  const c = Math.cos(a), s = Math.sin(a);
+  const lumps = valueNoise3(c * 1.7, s * 1.7, 0.3, 211) - 0.5, chips = valueNoise3(c * 6, s * 6, 1.7, 212) - 0.5;
+  let r = ISLAND.far * (1 + 0.16 * lumps) + 0.7 * chips;
+  for (const [at, half, deep] of CREVICES) {
+    const d = Math.abs(wrap(a - at));
+    if (d < half) r -= deep * (1 - (d / half) ** 2) ** 1.4;
+  }
+  const front = frontOf(a);
+  return r * (1 - front) + ISLAND.front * front;
+}
+
+/** How far out a body may go the way `a` (m): short of the rim by `GUARD_IN`, and short of the way up's face. */
+export function guardReach(a: number): number {
+  // (the rim's nearest over a little way either side: a crevice is kept off whole, its sides no sharp notch to walk into)
+  let near = Infinity;
+  for (let k = -3; k <= 3; k++) near = Math.min(near, islandReach(a + k * 0.03));
+  const rim = near - GUARD_IN, c = Math.cos(a);
+  return c > 0.05 ? Math.min(rim, (FRONT_Z - FRONT_KEEP) / c) : rim;
+}
+
+/** How far out the guard's band stands the way `a` (m): the guard, but over the tunnel's legs, out past them, where
+ *  the tunnel's own walls bound the floor. */
+export function bandReach(a: number): number {
+  const w = wrap(a);
+  return w > OPEN.from && w < OPEN.to ? OPEN.reach : guardReach(a);
+}
+
+/** The tunnel's floor's height at (x, z) (m): 0 at its mouth, its steps, then its upper floor; 0 off it. */
+export function tunnelFloor(x: number, z: number): number {
+  const [from, to] = TUNNEL.stairs;
+  if (z < from || x < TUNNEL.end - 3 || x > TUNNEL.half + 1.5) return 0;
+  if (z >= to) return TUNNEL.rise;
+  const step = Math.min(TUNNEL.steps - 1, Math.floor((z - from) / ((to - from) / TUNNEL.steps)));
+  return (step + 1) * (TUNNEL.rise / TUNNEL.steps);
+}
+
+/** The height a body walks at over the tunnel's floor (m): over the stairs a slope through their treads' middles, so a
+ *  body eased to the floor's height follows them smoothly (stepped, it lagged a step behind, 0.25 m off the treads);
+ *  the floor as drawn elsewhere (`tunnelFloor`). */
+export function tunnelWalk(x: number, z: number): number {
+  const [from, to] = TUNNEL.stairs, drawn = tunnelFloor(x, z);
+  if (z < from || z >= to || drawn === 0) return drawn;
+  const half = TUNNEL.rise / TUNNEL.steps / 2;
+  return Math.min(TUNNEL.rise, half + (TUNNEL.rise * (z - from)) / (to - from));
+}
+
+/** The boxes that bound the tunnel's floor (x0, z0, x1, z1, m), each its walls' rock as a body meets it: the rock
+ *  beside its legs, behind its bend (one turned square to the bend, its middle and half side), and the rubble in the
+ *  crack at its end. */
+export const TUNNEL_BOUNDS = {
+  boxes: [
+    [-11, 14.5, -TUNNEL.half, TUNNEL.north[0]], [TUNNEL.half, 14.5, 9, 26], [-11, TUNNEL.north[1], 9, 27],
+    [-11, 19, TUNNEL.end, 27],
+  ] as const,
+  corner: { x: TUNNEL.half, z: TUNNEL.north[1], half: 1.2 },
+};
+
+/** How far the cavern's rock stands the way `a` at its foot (m), before its lumps. */
+export function cavernReach(a: number): number {
+  const d = Math.abs(wrap(a)), open = ease(0.42, 1.3, d);
+  return CAVERN.front + (CAVERN.far - CAVERN.front) * open;
+}
+
+/** Whether (x, z) is where the island keeps its floor clear: the stone's pedestal and the way in from the way up. */
+export function keptClear(x: number, z: number, room: number): boolean {
+  return Math.hypot(x - STONE.x, z - STONE.z) < 3.2 + room || (z > STONE.z + 2 && Math.abs(x) < 2.6 + room);
+}

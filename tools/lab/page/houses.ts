@@ -46,9 +46,11 @@ const PLACED_WITHIN = 0.3;
 /** how far inside its walls' inner faces the hero walked into the back wall must still stand (m) */
 const KEPT_IN = 0.1;
 /** where across each room (x, m) a walk from the door to the back wall meets nothing standing in it */
-const LANES: Record<RoomId, number> = { records: -1.6, tavern: 2.2, library: -1.45, merchant: -3.2 };
+const LANES: Partial<Record<RoomId, number>> = { records: -1.6, tavern: 2.2, library: -1.45, merchant: -3.2 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
-const BACK_STOP: Record<RoomId, number> = { records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+const BACK_STOP: Partial<Record<RoomId, number>> = { records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+/** the houses under a cottage, timber rooms of the kit's: the stone chamber under the ruins is `lab trials`' */
+const COTTAGE_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => HOUSES[id].cottage !== undefined);
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
  *  kept in the room's walls as he stood inside, they were shoved into its corner by the fountain and left there */
 const DUMMY_KEPT = 0.05;
@@ -371,12 +373,12 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     problems.push(...zoomed.problems);
   }
   // (walked at the back wall down a lane clear of what stands in the room: held in by it)
-  await stand(lab, [LANES[id], G.player.pos.z], Math.PI);
+  await stand(lab, [LANES[id] ?? 0, G.player.pos.z], Math.PI);
   const from = G.player.pos.z;
   await lab.step(WALK, () => ({ keys: ['w'] }));
   const [, hz] = HOUSES[id].half;
   const walked = from - G.player.pos.z;
-  const reached = G.player.pos.z < -hz + BACK_STOP[id];
+  const reached = G.player.pos.z < -hz + (BACK_STOP[id] ?? 0.85);
   if (!reached) problems.push(`${id}: walking at the back wall he stopped ${walked.toFixed(2)} m on, short of it`);
   if (G.player.pos.z < -hz + KEPT_IN) {
     problems.push(`${id}: walked through the back wall to z ${G.player.pos.z.toFixed(2)}`);
@@ -459,7 +461,7 @@ function fixturesClear(canary: boolean): { lines: string[]; problems: string[]; 
   const lines: string[] = [];
   const problems: string[] = [];
   let caught = false;
-  for (const [i, id] of ROOM_IDS.entries()) {
+  for (const [i, id] of COTTAGE_ROOMS.entries()) {
     const room = G.arena.rooms![id].group;
     room.updateMatrixWorld(true);
     const ceiling = room.getObjectByName('ceiling');
@@ -519,7 +521,7 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
   }
   moments.push(await yardPicture(lab));
   const fixtures = fixturesClear(options.canary);
-  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : ROOM_IDS.join(', ')}`, ...fixtures.lines, ...visits.flatMap((v) => v.lines)];
+  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : COTTAGE_ROOMS.join(', ')}`, ...fixtures.lines, ...visits.flatMap((v) => v.lines)];
   const problems = [...fixtures.problems, ...visits.flatMap((v) => v.problems)];
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const talked = visits.find((v, i) => VISITS[i].id === 'library' && VISITS[i].view === 'third');

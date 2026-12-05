@@ -6,12 +6,16 @@
 // It stands beside the training's own card, never in its place, so a tutorial station and the
 // hunt read together. All ten found, it says the hunt isn't done: the pages go back to Hollis,
 // its next step lit in gold. Handed in, the artifact's card says the rest (ui/screens/artifact),
-// and this one goes.
+// and this one goes. Hollis's second quest, the way into the Trials (game/trialsQuest.ts), takes the same card once
+// it's begun, while the hunt isn't under way: its step (the crack, then the stone chamber found) and what's next, till
+// the stone has been touched (its trial is part 2's).
 import { on } from '../events';
 import { parchmentShown, questCount, questDone, questFound, questNeed, questStarted } from '../game/hollisQuest';
 import { refreshParchments } from '../world/parchments';
 import { refreshCirclet } from '../world/trophies/circlet';
 import { HOLLIS_QUEST } from '../data/quests/hollis';
+import { TRIALS_QUEST } from '../data/trials';
+import { trialsFound, trialsOf, trialsStarted } from '../game/trialsQuest';
 import { G } from '../state';
 import { initQuestPanel } from './questPanel';
 import { readCookie, writeCookie } from '../core/cookies';
@@ -23,18 +27,30 @@ export const QUEST_FOLD = { dead: false };
 
 let root: HTMLElement, title: HTMLElement, count: HTMLElement, hint: HTMLElement, next: HTMLElement, doneLine: HTMLElement;
 let shown = false;
+/** the quest the card shows: the hunt, the Trials' or none */
+type Shows = 'hunt' | 'trials' | null;
+let showing: Shows = null;
 let fold: HTMLButtonElement;
 
 /** whether the card is wanted now: the hunt under way (from its start to its hand-in: done, the artifact's card told
  *  it) and the hero in the village or its houses, where the hunt is, never in a run */
-const wanted = (): boolean =>
-  questStarted() && !questDone() && G.mode !== 'run' && G.arena?.place === 'village';
+const wanted = (): boolean => shows() !== null;
+
+/** which quest the card shows now (the hunt first), out of a run and in the village or its houses alone */
+function shows(): Shows {
+  if (G.mode === 'run' || G.arena?.place !== 'village') return null;
+  if (questStarted() && !questDone()) return 'hunt';
+  if (trialsStarted() && !trialsOf().touched) return 'trials';
+  return null;
+}
 
 function render(): void {
   refreshParchments(parchmentShown);
   refreshCirclet(questDone());
-  if (!wanted()) { setShown(false); return; }
+  showing = shows();
+  if (!showing) { setShown(false); return; }
   setShown(true);
+  if (showing === 'trials') { renderTrials(); return; }
   const n = questCount(), need = questNeed(), found = questFound();
   title.textContent = `Quest: ${HOLLIS_QUEST.title}`;
   count.textContent = `${n} of ${need} parchments`;
@@ -46,6 +62,19 @@ function render(): void {
   root.classList.toggle('found', found);
   // (folded, the header says the quest and its count alone)
   root.dataset.short = `Quest · ${n}/${need}`;
+  root.classList.remove('done');
+}
+
+/** the Trials' quest on the card: its step (done once the chamber is found) and what's next */
+function renderTrials(): void {
+  const found = trialsFound();
+  title.textContent = `Quest: ${TRIALS_QUEST.title}`;
+  count.textContent = found ? TRIALS_QUEST.stepDone : TRIALS_QUEST.step;
+  hint.textContent = found ? '' : TRIALS_QUEST.blurb;
+  next.textContent = found ? TRIALS_QUEST.next : '';
+  doneLine.textContent = '';
+  root.classList.toggle('found', found);
+  root.dataset.short = `Quest · ${found ? 1 : 0}/2`;
   root.classList.remove('done');
 }
 
@@ -82,6 +111,7 @@ export function initQuestTracker(): void {
   initQuestPanel();
   render();
   on('questChanged', render);
+  on('trialsChanged', render);
 }
 
 /** its frame: the hunt's pages and the circlet refreshed (rooms build on demand: a page built while the hunt runs must
@@ -90,6 +120,6 @@ export function initQuestTracker(): void {
 export function updateQuestTracker(_visible: boolean): void {
   refreshParchments(parchmentShown);
   refreshCirclet(questDone());
-  if (wanted() === shown) return;
+  if (shows() === showing && wanted() === shown) return;
   render();
 }

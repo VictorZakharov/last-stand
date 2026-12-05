@@ -494,10 +494,11 @@ export class Enemy {
     G.scene.add(obj);
 
     // (in the village a dummy's readout shows while the hero is in the training yard alone: from play, "training dummy
-    // labels only should be visible when player enters the training area")
+    // labels only should be visible when player enters the training area"), never in a room shown over the yard's ground
+    // (the stone chamber's cavern: #1130's round 9)
     if (def.dummy) {
       this.meter = new DamageMeter(def.name, () => ({ x: this.pos.x, y: obj.position.y + this.height + 0.3, z: this.pos.z }),
-        () => G.arena.place !== 'village' || inYard(G.player.pos.x, G.player.pos.z));
+        () => G.arena.place !== 'village' || (!G.arena.room && inYard(G.player.pos.x, G.player.pos.z)));
     } else if (!this.boss || this.guard) this.createBar();
   }
 
