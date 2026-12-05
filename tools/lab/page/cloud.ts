@@ -191,7 +191,7 @@ export interface CloudState {
   identity: ReturnType<typeof cloud.cloudIdentity>;
   pending: number;
   token: string;
-  dialog: { open: boolean; title: string; text: string; buttons: string[] };
+  dialog: { open: boolean; title: string; text: string; buttons: string[]; lit: string[]; hoverLit: boolean };
   savesOpen: boolean;
   /** the bar's Account dropdown is open */
   menuOpen: boolean;
@@ -213,6 +213,8 @@ export function cloudState(): CloudState {
       title: box.querySelector('.sm-title')?.textContent ?? '',
       text: (box.querySelector('.cd-body') as HTMLElement | null)?.innerText ?? '',
       buttons,
+      lit: [...box.querySelectorAll<HTMLElement>('.cd-side.cd-lit')].map((el) => el.dataset.keep ?? ''),
+      hoverLit: box.querySelector('.dc-buttons button[data-keep]') !== null,
     },
     savesOpen: !document.getElementById('saves')!.classList.contains('hidden'),
     menuOpen: document.querySelector('#saves .sc-more[open]') !== null,

@@ -139,6 +139,8 @@
 .cd-slot span { font-size: 13px; color: var(--ink-dim); }
 .cd-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
 .cd-side { padding: 10px 12px; background: var(--panel-raised); border: 1px solid rgba($frame, .4); }
+/* a side its Keep button previews: hovering or focusing the button (or tapping the side, which has no hover) lights it */
+.cd-side.cd-lit { border-color: var(--accent); box-shadow: 0 0 14px rgba($accent-glow, .25); }
 .cd-side h3 { margin: 0 0 4px; font: 700 18px var(--font-display); color: var(--ink); }
 .cd-side .cd-dev { font-size: 13px; color: var(--ink-dim); }
 .cd-side dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 14px; }

@@ -197,7 +197,18 @@ function failure(e: unknown): string {
 function afterSignIn(): void { void chooseCloudSave(); }
 
 // --- the dialog ------------------------------------------------------------------------------------------
-interface Button { label: string; kind?: 'primary' | 'danger'; run?: () => void | Promise<void>; whileBusy?: boolean }
+interface Button {
+  label: string; kind?: 'primary' | 'danger'; run?: () => void | Promise<void>; whileBusy?: boolean;
+  /** the conflict side this button keeps: hovering or focusing it lights that side's box */
+  keep?: 'here' | 'cloud';
+}
+
+/** Lights the conflict side `which` would keep (null: none lit): hovering or focusing its Keep button previews it. */
+function lightSide(box: ParentNode, which: 'here' | 'cloud' | null): void {
+  for (const el of box.querySelectorAll('.cd-side')) {
+    el.classList.toggle('cd-lit', !!which && el.getAttribute('data-keep') === which);
+  }
+}
 
 /** The dialog with a title, its text (HTML) and buttons; a button without `run` closes it. */
 function dialog(title: string, html: string, buttons: Button[]): void {
@@ -215,8 +226,21 @@ function dialog(title: string, html: string, buttons: Button[]): void {
       if (!b.run) { closeDialog(); return; }
       await b.run();
     };
+    // a Keep button previews its side: hovering or focusing it lights that side's box, and tapping a side lights it
+    // for touch, which has no hover
+    const keep = b.keep;
+    if (keep) {
+      el.dataset.keep = keep;
+      el.addEventListener('pointerenter', () => lightSide(box, keep));
+      el.addEventListener('pointerleave', () => lightSide(box, null));
+      el.addEventListener('focus', () => lightSide(box, keep));
+      el.addEventListener('blur', () => lightSide(box, null));
+    }
     return el;
   }));
+  for (const el of box.querySelectorAll('.cd-side[data-keep]')) {
+    el.addEventListener('click', () => lightSide(box, (el as HTMLElement).dataset.keep as 'here' | 'cloud'));
+  }
   box.classList.remove('hidden', 'typing');
   (row.firstElementChild as HTMLElement | null)?.focus();
 }
@@ -398,10 +422,10 @@ export function askConflicts(): void {
     : '<p class="cd-warn">No slot is free: the copy you don\'t keep will be <b>lost</b>.</p>';
   const { lastSync } = cloud.cloudStatus();
   dialog(`The ${name} changed in two places`, `<p>The ${name} was played on this device and on another since they last synced. Choose which to keep: they are never merged.</p>`
-    + `<div class="cd-sides">${side('This device', cloud.deviceName(), lastSync ? `last synced ${ago(lastSync)}` : 'never synced', here, base)}`
-    + `${side('The cloud', conflict.cloudDevice || 'another device', `saved ${ago(conflict.cloudUpdated)}`, there, base)}</div>${fate}`, [
-    { label: 'Keep this device\'s', kind: 'primary', run: () => settle(conflict, 'here') },
-    { label: 'Keep the cloud\'s', kind: 'primary', run: () => settle(conflict, 'cloud') },
+    + `<div class="cd-sides">${side('This device', cloud.deviceName(), lastSync ? `last synced ${ago(lastSync)}` : 'never synced', here, base, 'here')}`
+    + `${side('The cloud', conflict.cloudDevice || 'another device', `saved ${ago(conflict.cloudUpdated)}`, there, base, 'cloud')}</div>${fate}`, [
+    { label: 'Keep this device\'s', kind: 'primary', keep: 'here', run: () => settle(conflict, 'here') },
+    { label: 'Keep the cloud\'s', kind: 'primary', keep: 'cloud', run: () => settle(conflict, 'cloud') },
   ]);
 }
 
@@ -411,12 +435,13 @@ async function settle(conflict: cloud.Conflict, keep: 'here' | 'cloud'): Promise
   if (cloud.pendingConflicts().length) askConflicts();
 }
 
-function side(title: string, device: string, when: string, p: Profile | null, base: Profile | null): string {
-  if (!p) return `<div class="cd-side"><h3>${title}</h3><p>${escape(device)}</p><p>No hero</p></div>`;
+function side(title: string, device: string, when: string, p: Profile | null, base: Profile | null,
+  keep: 'here' | 'cloud'): string {
+  if (!p) return `<div class="cd-side" data-keep="${keep}"><h3>${title}</h3><p>${escape(device)}</p><p>No hero</p></div>`;
   const changed = changesSince(p, base);
   // when the hero was last played on that side: what tells two copies apart when the devices look alike
   const played = p.saved ? `<dt>Last played</dt><dd title="${new Date(p.saved).toLocaleString()}">${ago(p.saved)}</dd>` : '';
-  return `<div class="cd-side"><h3>${title}</h3><p class="cd-dev">${escape(device)}<br>${when}</p><dl>${played}`
+  return `<div class="cd-side" data-keep="${keep}"><h3>${title}</h3><p class="cd-dev">${escape(device)}<br>${when}</p><dl>${played}`
     + `<dt>Best wave</dt><dd>${p.records.bestWave}</dd><dt>Item power</dt><dd>${power(p).toLocaleString()}</dd>`
     + `<dt>Inventory</dt><dd>${carried(p).length} / ${RUN.stores.inventory}</dd>`
     + `<dt>Stash</dt><dd>${p.stash.length} / ${RUN.stores.stash}</dd><dt>Runs</dt><dd>${p.records.runs}</dd>`
