@@ -1,21 +1,34 @@
-// `lab merchant`: Odo's trade as a player makes it (`src/loot/merchant.ts`, its screen `src/ui/merchant.ts`, his shop
-// `src/world/houses/merchant.ts`), and his prices against the drop rates. First the rates: for each rarity he sells, from the wave
-// he sells it, a run's lesser gear must be worth no more than he asks for each piece of it the run drops (else trading
-// beats playing), and no stock at any level holds anything above epic or a rarity before its wave. Then the trade: a
-// hero of wave 6 given 40 commons, 6 rares and a legendary walks into the shop and presses E at the counter. The screen
-// is up within the window, his full stock shown, the legendary not offered. His epic picked, one common short given:
-// Trade held off, and the trade asked anyway refused, nothing changed. One more: Trade clicked, the commons gone, the
-// epic in the stash, the stock one fewer, saved. His other epic: Auto-fill cheapest pays with a few rares, no epic, enough.
-// Then three runs begun: a new stock, full again. `--canary` puts the epic back in his stock after the trade, which
-// must be caught.
+// `lab merchant`: Odo's trade as a player makes it (`src/loot/merchant.ts`, his screen
+// `src/ui/screens/merchant/merchant.ts`, his shop `src/world/houses/merchant.ts`), and his prices against the drop
+// rates. First the rates: for each rarity he sells, from the wave he sells it, a run's lesser gear must be worth no
+// more than he asks for each piece of it the run drops (else trading beats playing), and no stock at any level holds
+// a rarity above legendary or a rarity before its wave. His dearer wares run to what the stash can pay (a poor stash
+// meets the mix as it was, a rich one dearer wares with cheap ones always among them, never above what the wave
+// sells). Then the trade: a hero of wave 6 given 40 commons, 6 rares, a
+// legendary and an ascendant walks into the shop and presses E at the counter. The screen is up within the window, his
+// full stock shown, the legendary and the ascendant both offered (the ascendant worth many times an epic's price). His
+// epic picked, one common short given: Trade held off, and the trade asked anyway refused, nothing changed. One more:
+// Trade clicked, the commons gone, the epic in the stash, the stock one fewer, saved. His other epic: Auto-fill
+// cheapest pays with a few rares, never an epic of his own and never the legendary or the ascendant. At wave 8 his
+// stock holds a legendary, bought with epics. Then three runs begun: a new stock, full again. The screen holds still
+// as each of his wares is chosen in turn (its box as the engine draws it neither moving nor changing size: from
+// review, "Clicking different items causes layout shift"), and an empty inventory shows its card in the "Offer gear"
+// pane, lit with no ware chosen, its chest, title and line each drawn apart (from review, "lets make this pane
+// fancier"). The screen is read where the engine draws it (`boxOf`): read off the page's copy, out of sight, it
+// held still while the drawn one moved 89.6 px. `--canary` puts the epic back in his stock after the trade, lets
+// the deal's card follow its ware's height as it did, and makes the empty card again with classes no rule knows,
+// drawn as words: each must be caught. Last, PR 1025's preview gear (`merchantPreviewGear.ts`), whose canary takes
+// any PR's preview for its host.
 import { Vec3 } from './sceneApi.ts';
-import { boxOf } from './lab';
+import { boxOf, kitDrawsItself } from './lab';
+import { drawnOpacity } from '../../../src/ui/kit/press';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity } from '../../../src/data/merchant';
+import { RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity } from '../../../src/data/merchant';
 import { HOUSES, outsideOf } from '../../../src/data/houses';
 import { makeItem } from '../../../src/loot/items';
 import { fewestFor, offer, price, stockedAs, stockOf, takes, trade, worth } from '../../../src/loot/merchant';
+import { showMerchant } from '../../../src/ui/screens/merchant/merchant';
 import { loadProfile } from '../../../src/loot/profile';
 import { objectNear, villageObject } from '../../../src/game/village';
 import { enterRoom } from '../../../src/game/rooms';
@@ -43,7 +56,7 @@ const MOST_PIECES = 30;
 const RUNS_REPORTED = [1, 3, 5, 6, 8, 10, 15];
 const BIOMES_RATED: BiomeId[] = ['crypt', 'forest'];
 /** the rarities he sells above magic, whose road is checked */
-const SOLD: TradedRarity[] = ['rare', 'epic'];
+const SOLD: TradedRarity[] = ['rare', 'epic', 'legendary'];
 
 const element = (selector: string): HTMLElement => document.querySelector<HTMLElement>(selector)!;
 const tileOf = (box: string, id: string): HTMLElement | null =>
@@ -68,6 +81,10 @@ function withinWindow(): boolean {
 function checkRates(lines: string[], problems: string[]): void {
   for (const biome of BIOMES_RATED) {
     for (const rarity of SOLD) {
+      if (!(rarity in RARITY_VALUE)) {
+        lines.push(`${biome}, ${rarity}: not taken there (not in this tree)`);
+        continue;
+      }
       const perPiece = (last: number): string => roadTo(rarity, runDrops(biome, last)).lesserPerPiece.toFixed(1);
       const row = RUNS_REPORTED.map((last) => `${last}: ${perPiece(last)}`);
       const asks = roadTo(rarity, runDrops(biome, 1)).asks;
@@ -88,12 +105,16 @@ function checkRates(lines: string[], problems: string[]): void {
   }
 }
 
-/** The stash he's met with: commons and rares of the hero's level, and a legendary he mustn't take. */
-function stashOf(): Item[] {
+/** `count` pieces of `rarity` at `ilvl` for the hero's class. */
+function geared(rarity: Item['rarity'], count: number, ilvl: number): Item[] {
   const cls = CLASSES[G.profile.classId];
-  const of = (rarity: Item['rarity'], count: number): Item[] =>
-    Array.from({ length: count }, () => makeItem({ rarity, ilvl: WAVE, cls }));
-  return [...of('common', COMMONS), ...of('rare', RARES), ...of('legendary', 1)];
+  return Array.from({ length: count }, () => makeItem({ rarity, ilvl, cls }));
+}
+
+/** The stash he's met with: commons and rares of the hero's level, and a legendary and an ascendant he takes. */
+function stashOf(): Item[] {
+  return [...geared('common', COMMONS, WAVE), ...geared('rare', RARES, WAVE), ...geared('legendary', 1, WAVE),
+    ...geared('ascendant', 1, WAVE)];
 }
 
 /** `lab merchant`. */
@@ -118,6 +139,156 @@ function stepsAre(now: number, waiting: boolean, when: string, lines: string[], 
   if (done.join(',') !== doneWanted) problems.push(`${when}: steps ${done.join(',') || 'none'} ticked, not ${doneWanted || 'none'}`);
   if (stashWaits && !waiting) problems.push(`${when}: the stash still waits, dimmed`);
   if (!stashWaits && waiting) problems.push(`${when}: the stash is open with no ware chosen`);
+}
+
+/** PR 1025's preview gear's check (`merchantPreviewGear.ts`), loaded where the tree has the gear (an A/B's other
+ *  commit, main, hasn't: imported whole, the command would stop loading there) */
+const PREVIEW_GEAR = Object.keys(import.meta.glob('../../../src/loot/pr1025Gear.ts')).length > 0;
+
+/** PR 1025's preview gear checked, or said to be missing from this tree. */
+async function checkPreviewGear(canary: boolean, lines: string[], problems: string[]): Promise<void> {
+  if (!PREVIEW_GEAR) {
+    lines.push('PR 1025\'s gear: not in this tree');
+    return;
+  }
+  const { previewGear } = await import('./merchantPreviewGear');
+  previewGear(canary, lines, problems);
+}
+
+/** how far the screen's box may move or change size from ware to ware (css px: a rounding) */
+const STEADY_PX = 1;
+
+/** The trade screen's box as the player sees it (css px): where the engine draws it (`boxOf`), as the page's own
+ *  box is out of sight. Read off the page, the box held still while the drawn one moved with each ware. */
+function boxNow(): DOMRect {
+  return boxOf(element('#merchant .mc-box'));
+}
+
+/** the class the canary swaps the deal's card's for, so no rule of the screen's sheet holds its height */
+const LOOSE_GOT = 'mc-got-loose';
+
+/** The deal's card as the canary leaves it, or as it is (`loose` off): its class swapped for one no rule knows, so it
+ *  follows its ware's height as it did before the review. Put back before the next ware is chosen, which the screen
+ *  writes into `.mc-got`. */
+async function loosen(lab: Lab, loose: boolean): Promise<void> {
+  const got = document.querySelector('#merchant .mc-got, #merchant .' + LOOSE_GOT)!;
+  got.classList.toggle('mc-got', !loose);
+  got.classList.toggle(LOOSE_GOT, loose);
+  await lab.step(2);
+}
+
+/**
+ * Each of his wares chosen in turn and let go again: the screen's box must stand where it stood with none chosen,
+ * as large. `canary`: the deal's card follows its ware's height again, as it did before the review.
+ */
+async function holdsStill(
+  lab: Lab, canary: boolean, stash: string, lines: string[], problems: string[],
+): Promise<void> {
+  if (canary) await loosen(lab, true);
+  const first = boxNow();
+  let worst = 0;
+  let worstWare = '';
+  for (const ware of [...document.querySelectorAll<HTMLElement>('#merchant .mc-wares .mc-item')]) {
+    if (canary) await loosen(lab, false);
+    await lab.clickOn(ware);
+    await lab.step(2);
+    if (canary) await loosen(lab, true);
+    const now = boxNow();
+    const moved = Math.max(Math.abs(now.top - first.top), Math.abs(now.height - first.height),
+      Math.abs(now.left - first.left), Math.abs(now.width - first.width));
+    if (moved > worst) {
+      worst = moved;
+      worstWare = ware.querySelector('.mc-name')?.textContent ?? '';
+    }
+    if (canary) await loosen(lab, false);
+    await lab.clickOn(ware);
+    await lab.step(2);
+  }
+  const wares = document.querySelectorAll('#merchant .mc-wares .mc-item').length;
+  lines.push(`${stash}, each of his ${wares} wares chosen in turn: the screen moved ${worst.toFixed(1)} px at most`
+    + (worst > STEADY_PX ? ` (${worstWare})` : ''));
+  if (worst > STEADY_PX) {
+    problems.push(`${stash}, the screen moves ${worst.toFixed(1)} px as a ware is chosen (${worstWare})`);
+  }
+}
+
+/** what the canary names the empty card's classes in place of `mc-empty`, so no rule of the screen's sheet knows
+ *  them and it draws the card as words, as it was drawn while the review's card was in the page's styles alone */
+const PLAIN_EMPTY = 'mc-plain';
+
+/** The empty card made again with its classes named so no rule knows them (`plain`), or as the screen made it: made
+ *  afresh, as the kit builds an element's panel as it comes and a class changed in place kept its picture. */
+function plainCard(plain: boolean, made: string): void {
+  const stash = element('#merchant .mc-stash');
+  stash.innerHTML = plain ? made.replaceAll('mc-empty', PLAIN_EMPTY) : made;
+}
+
+/** the least size of the empty card's chest as drawn (css px): a phone held sideways draws it at 34 of the box's px */
+const LEAST_ART = 16;
+
+/**
+ * The empty card's parts as the engine draws them: the chest a picture of its own, and the title over the line, each
+ * a box of its own, neither on the other. Drawn as words alone (its sheet's rules missing: the review's card was in
+ * the page's styles alone, which the engine never reads), the title and the line ran on as one line and the chest
+ * was lost.
+ */
+function cardParts(lines: string[], problems: string[]): void {
+  const card = document.querySelector(`#merchant :is(.mc-empty, .${PLAIN_EMPTY})`);
+  const art = card?.querySelector('svg');
+  const [title, line] = [card?.children[1], card?.children[2]];
+  if (!art || !title || !line) {
+    problems.push('the empty card has no chest, title or line');
+    return;
+  }
+  const artBox = boxOf(art);
+  const titleBox = boxOf(title);
+  const lineBox = boxOf(line);
+  // (each its own panel: a part drawn as a run of the card's words is read as the card's box, which passes for any)
+  const artShown = kitDrawsItself(art) && Math.min(artBox.width, artBox.height) >= LEAST_ART;
+  const stacked = kitDrawsItself(title) && kitDrawsItself(line) && titleBox.bottom <= lineBox.top + 1
+    && artBox.bottom <= titleBox.top + 1;
+  lines.push(`the empty card: its chest ${artShown ? `drawn ${artBox.width.toFixed(0)} px` : 'not drawn'}, `
+    + `${stacked ? 'the chest, the title and the line one under another' : 'its parts not one under another'}`);
+  if (!artShown) problems.push('the empty card\'s chest is not drawn');
+  if (!stacked) problems.push('the empty card\'s title and line are not drawn apart, one under another');
+}
+
+/** An empty inventory: the "Offer gear" pane shows its card, within the window, lit with no ware chosen; and the screen
+ *  holds still from ware to ware there too, where the deal's column is the taller and sets its height (Victor's case:
+ *  with a full stash the stash's column set it, and a card growing with its ware moved nothing). */
+async function emptyCard(
+  lab: Lab, canary: boolean, lines: string[], problems: string[], moments: Pictured[],
+): Promise<void> {
+  const kept = G.profile.inventory;
+  G.profile.inventory = [];
+  showMerchant(false);
+  showMerchant(true);
+  await lab.step(SETTLE);
+  const made = element('#merchant .mc-stash').innerHTML;
+  if (canary) plainCard(true, made);
+  await lab.step(2);
+  const card = document.querySelector<HTMLElement>(`#merchant .mc-stash :is(.mc-empty, .${PLAIN_EMPTY})`);
+  const box = card ? boxOf(card) : null;
+  const inside = !!box && box.width > 0 && box.left >= -1 && box.top >= -1
+    && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
+  const lit = !!card && drawnOpacity(element('#merchant .mc-stash')) > 0.9;
+  const shown = card ? 'its card shown' : 'no card';
+  lines.push(`an empty inventory: ${shown}, ${inside ? 'within the window' : 'not within it'}, `
+    + `${lit ? 'lit' : 'dimmed'} with no ware chosen`);
+  if (!card) problems.push('an empty inventory shows no card in the "Offer gear" pane');
+  else if (!inside) problems.push('the empty inventory\'s card leaves the window');
+  if (card && !lit) problems.push('the empty inventory\'s card is dimmed with the pane');
+  cardParts(lines, problems);
+  if (canary) plainCard(false, made);
+  await lab.step(2);
+  await lab.mouseTo({ x: 2, y: 2 });
+  await lab.step(2);
+  moments.push(await lab.screen('merchant-empty', ['an empty inventory: its card in the "Offer gear" pane']));
+  await holdsStill(lab, canary, 'an empty inventory', lines, problems);
+  G.profile.inventory = kept;
+  showMerchant(false);
+  showMerchant(true);
+  await lab.step(SETTLE);
 }
 
 /** Whether Odo stands at his desk serving (none in a commit without his day: then he always stands there). */
@@ -164,11 +335,25 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const first = stockOf(p).map((it) => it.rarity);
   lines.push(`a hero of wave 1 meets: ${first.join(', ')}`);
   if (first.some((rarity) => rarity !== 'magic')) problems.push(`a hero of wave 1 meets ${first.join(', ')}`);
-  // (a hero of wave 6, his stash as `stashOf` gives it, no stock yet)
+  // (a hero of wave 6: a poor stash meets the mix as it was, nothing held up, the two cheap wares first)
   p.records.bestReached = { crypt: WAVE };
+  p.inventory = [...geared('common', 10, WAVE)];
   delete p.merchant;
+  const poor = stockOf(p).map((it) => it.rarity).sort().join(',');
+  lines.push(`a poor stash meets: ${poor}`);
+  if (poor !== 'epic,epic,magic,rare,rare') problems.push(`a poor stash meets ${poor}`);
+  // (a rich stash meets dearer wares, cheap ones always among them, never above what the wave sells)
   p.inventory = stashOf();
+  delete p.merchant;
+  if (!STOCK_RARITIES.includes('legendary' as TradedRarity)) {
+    lines.push('stock to means: not in this tree');
+  } else {
+    const rich = stockOf(p).map((it) => it.rarity).sort().join(',');
+    lines.push(`a rich stash meets: ${rich}`);
+    if (rich !== 'epic,epic,epic,magic,rare') problems.push(`a rich stash meets ${rich}`);
+  }
   const legendary = p.inventory.find((it) => it.rarity === 'legendary')!;
+  const ascendant = p.inventory.find((it) => it.rarity === 'ascendant')!;
   // (into his shop by its door, to his counter)
   const out = outsideOf('merchant');
   await stand(lab, out.x, out.z, out.facing + Math.PI);
@@ -194,13 +379,20 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (stock.length !== STOCK_RARITIES.length) {
     problems.push(`his stock holds ${stock.length} pieces, not ${STOCK_RARITIES.length}`);
   }
-  if (stock.some((it) => !takes(it))) problems.push('his stock holds a piece above epic');
+  if (stock.some((it) => !takes(it))) problems.push('his stock holds a piece he will not take');
   if (shownWares !== stock.length) problems.push(`the screen shows ${shownWares} of his ${stock.length} wares`);
   stepsAre(1, true, 'opened', lines, problems);
+  await holdsStill(lab, options.canary, 'a full stash', lines, problems);
+  await emptyCard(lab, options.canary, lines, problems, moments);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   moments.push(await lab.screen('merchant-step1', ['opened: step 1, choose one of his wares']));
-  if (tileOf('.mc-stash', legendary.id)) problems.push('the stash offers him a legendary');
+  if (!takes(legendary)) {
+    lines.push('takes nothing above epic: not in this tree');
+  } else {
+    if (!tileOf('.mc-stash', legendary.id)) problems.push('the stash does not offer him a legendary');
+    if (!tileOf('.mc-stash', ascendant.id)) problems.push('the stash does not offer him an ascendant');
+  }
   const epics = stock.filter((it) => it.rarity === 'epic');
   if (epics.length < 2) {
     return { text: lines.join('\n'), problems: [...problems, 'his stock has no two epics'], moments };
@@ -210,7 +402,12 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const needed = Math.ceil(price(epic) / worth(common) - 1e-6);
   lines.push(`his epic (level ${epic.ilvl}) asks ${price(epic).toFixed(2)}: ${needed} commons of level ${WAVE}`);
   if (needed > MOST_PIECES) problems.push(`an epic costs ${needed} commons of its level, over ${MOST_PIECES}`);
-  if (offer(p, epic, [legendary.id]).worth !== 0) problems.push('a legendary counts toward a trade');
+  if (takes(legendary)) {
+    if (offer(p, epic, [legendary.id]).worth !== worth(legendary)) problems.push('a legendary counts for nothing');
+    if (offer(p, epic, [ascendant.id]).worth < 10 * price(epic)) {
+      problems.push('one ascendant pays for less than 10 of his epic prices');
+    }
+  }
   // (one short: Trade held off, and refused when asked anyway)
   await lab.clickOn(tileOf('.mc-wares', epic.id)!);
   await lab.step(2);
@@ -273,6 +470,49 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (picked.length > RARES + 1) {
     problems.push(`Auto-fill cheapest gave ${picked.length} pieces with ${RARES} rares at hand`);
   }
+  // (a wave further on his stock holds a legendary, bought with epics: never the ascendant, never itself)
+  G.profile.records.bestReached = { crypt: 8 };
+  G.profile.inventory = [...geared('epic', 8, 8), ...geared('rare', 10, 8), ...geared('ascendant', 1, 8)];
+  delete G.profile.merchant;
+  const wares = stockOf(G.profile);
+  if (!STOCK_RARITIES.includes('legendary' as TradedRarity)) {
+    lines.push('dearer wares to means: not in this tree');
+  } else {
+    const mixed = wares.map((it) => it.rarity).sort().join(',');
+    lines.push(`a rich stash at wave 8 meets: ${mixed}`);
+    if (mixed !== 'legendary,legendary,legendary,magic,rare') problems.push(`a rich stash at wave 8 meets ${mixed}`);
+  }
+  const legend = wares.find((it) => it.rarity === 'legendary');
+  showMerchant(false);
+  showMerchant(true);
+  await lab.step(SETTLE);
+  if (!legend) {
+    if (STOCK_RARITIES.includes('legendary')) problems.push('at wave 8 his stock holds no legendary');
+    else lines.push('sells nothing above epic: not in this tree');
+  } else {
+    const pricey = price(legend);
+    const paidIn = Math.ceil(pricey / worth(G.profile.inventory.find((it) => it.rarity === 'epic')!) - 1e-6);
+    lines.push(`his legendary (level ${legend.ilvl}) asks ${pricey.toFixed(2)}: ${paidIn} epics of level 8`);
+    if (paidIn > MOST_PIECES) problems.push(`a legendary costs ${paidIn} epics of its level, over ${MOST_PIECES}`);
+    await lab.clickOn(tileOf('.mc-wares', legend.id)!);
+    await lab.clickOn(element('#merchant .mc-fill-best'));
+    await lab.step(2);
+    const paying = [...document.querySelectorAll<HTMLElement>('#merchant .mc-stash .mc-item.picked')]
+      .map((tile) => G.profile.inventory.find((it) => it.id === tile.dataset.id)!);
+    const payingIds = paying.map((it) => it.id);
+    const payingRarities = paying.map((it) => it.rarity).join(', ');
+    lines.push(`Auto-fill cheapest for his legendary: ${paying.length} pieces (${payingRarities})`);
+    moments.push(await lab.screen('merchant-legend'));
+    if (paying.some((it) => rankOf(it) >= rankOf(legend))) {
+      problems.push('Auto-fill cheapest offered a legendary or better for a legendary');
+    }
+    if (!offer(G.profile, legend, payingIds).enough) problems.push('Auto-fill cheapest gave less than he asks');
+    if (trade(G.profile, legend.id, payingIds)) {
+      lines.push(`bought his legendary: ${stockOf(G.profile).length} wares left`);
+    } else {
+      problems.push('the legendary could not be bought with what Auto-fill cheapest gave');
+    }
+  }
   // (three runs begun: he restocks, full again)
   const ids = stockOf(G.profile).map((it) => it.id).join();
   G.profile.records.runs += RESTOCK_RUNS;
@@ -282,11 +522,18 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (fresh.length !== STOCK_RARITIES.length) problems.push(`restocked, he holds ${fresh.length}`);
   if (fresh.some((it) => ids.split(',').includes(it.id))) problems.push('the restock kept old wares');
   await lab.step(1, () => ({ keys: ['e'] }));
+  await checkPreviewGear(options.canary, lines, problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caughtStock = problems.some((line) => line.startsWith('his stock holds'));
   const caughtWaiting = problems.some((line) => line.includes('the stash still waits'));
-  const caught = caughtStock && caughtWaiting;
-  lines.push(`canary: ${caught ? 'caught' : 'missed'} (the piece bought put back in his stock: `
-    + `${caughtStock ? 'found' : 'unseen'}; the stash left waiting with a ware chosen: ${caughtWaiting ? 'found' : 'unseen'})`);
+  const caughtShift = problems.some((line) => line.includes('as a ware is chosen'));
+  const caughtPlain = problems.some((line) => line.startsWith('the empty card'));
+  const caughtHost = problems.some((line) => line.startsWith('PR 1025\'s gear seeded on pr-1024'));
+  const caught = caughtStock && caughtWaiting && caughtShift && caughtPlain && caughtHost;
+  const said = (found: boolean): string => (found ? 'found' : 'unseen');
+  lines.push(`canary: ${caught ? 'caught' : 'missed'} (the piece bought put back in his stock: ${said(caughtStock)}; `
+    + `the stash left waiting with a ware chosen: ${said(caughtWaiting)}; `
+    + `the deal's card following its ware: ${said(caughtShift)}; the empty card drawn as words: ${said(caughtPlain)}; `
+    + `PR 1025's gear on any PR's preview: ${said(caughtHost)})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }
