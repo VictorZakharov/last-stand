@@ -511,8 +511,8 @@ function wire(l: Link): void {
   setPingNet((m) => send('ctl', { t: 'ping', ...m }));
   // a hero's wall broken in the village by touch: the toucher's game tells every other (net/wardTouch.ts)
   setWardTouchNet((x, z) => send('ctl', { t: 'wardTouch', x, z }));
-  // the host's training restart, told to every other game (game/run.ts): the host alone sends it
-  setTrainingNet({ reset: () => send('ctl', { t: 'treset' }), hostId: () => session.hostId });
+  // the host's training wave (re)start, told to every other game with the wave (game/run.ts)
+  setTrainingNet({ reset: (wave) => send('ctl', { t: 'treset', w: wave }), hostId: () => session.hostId });
   // chat has no gameplay effect: every game sends its own to every other (net/chat.ts)
   setChatNet((text) => send('ctl', { t: 'chat', text }));
   // a trade between two players in the lobby: straight between them, the host ruling it done or off (net/trade.ts)

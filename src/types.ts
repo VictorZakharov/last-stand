@@ -800,13 +800,15 @@ export interface TrainingOpts {
   noCd: boolean;
   /** infinite energy (training alone) */
   inf: boolean;
+  /** ghostly shades (on): off fights in their own skins, to test high waves as the player sees them */
+  ghosts: boolean;
 }
 
 /** Training as the ghost offers it: the shades fight back, no cheats. */
-export const fairTrainingOpts = (): TrainingOpts => ({ harm: true, noCd: false, inf: false });
+export const fairTrainingOpts = (): TrainingOpts => ({ harm: true, noCd: false, inf: false, ghosts: true });
 
-/** `m's` training options as told over the link, cleaned: harm stays on unless switched off. */
+/** `m's` training options as told over the link, cleaned: harm and ghosts stay on unless switched off. */
 export const readTrainingOpts = (m: unknown): TrainingOpts => {
   const o = (m ?? {}) as Partial<TrainingOpts>;
-  return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true };
+  return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true, ghosts: o.ghosts !== false };
 };

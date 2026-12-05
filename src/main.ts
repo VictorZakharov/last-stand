@@ -39,7 +39,7 @@ import { loadProfile, savedClass, saveClass, addToInventory, hasSavedClass, peek
 import { initGround, updateGround, clearGround } from './game/groundItems';
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
 import { buildableLook, chooseLooks, profileLook, readyLook } from './game/looks';
-import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun, reviveTrainingFall, restartTrainingWave } from './game/run';
+import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave } from './game/run';
 import { updateFloaters } from './ui/floaters';
 import { noteBank } from './ui/choiceLesson';
 import { initHud, showHud, layOutHudAhead, slotsAhead, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimap, renderSpoils } from './ui/hud';
@@ -48,7 +48,7 @@ import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/
 import { portrait, stepPortraits } from './ui/guide/portraits';
 import { gearOpenBetweenWaves, setGearBetweenWaves, toggleGearBetweenWaves, updateGearBetweenWaves } from './game/gearBetweenWaves';
 import { initMenus, layOutMenuAhead, slideMenuAhead, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, layOutHelpAhead, changeHero as askForHeroes, type Panels } from './ui/menus';
-import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
+import { initVillageCard, showVillageCard, villageCardOf, refreshTrainingSub } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
 import { closeTalk, stepTalk } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
@@ -313,7 +313,7 @@ async function boot() {
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
   initMenus({ start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
     abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide:
-    showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall });
+    showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
   initPhoto({ back: (toPause) => openPause(toPause) });
   // (the rehearsed panels given his gear while they lie over the loading screen: rendered first at the lobby's entry,
   // into panels stowed (unseen, drawn by nothing), his items were rastered at the chest's first opening, 0.4 to 1.9 s
@@ -883,6 +883,7 @@ function toMenu(keepSummary = false) {
 /** The host's battleground, starting wave and ghost's options, shown in the guests' lobbies. */
 function sendLobbyChoice() {
   if (!isGuest()) sendLobby(G.arena.biome, selectedWave(), trainingSelected(), selectedTrainingOpts());
+  refreshTrainingSub();
 }
 
 /** The training fall's Rise: back on his feet, whole, where he fell, and the panel put away. */
@@ -895,6 +896,12 @@ function reviveFall() {
 function restartFall() {
   hideSummary();
   restartTrainingWave();
+}
+
+/** The training fall's Continue: the next wave from its countdown, on every game, and the panel put away. */
+function continueFall() {
+  hideSummary();
+  continueTrainingWave();
 }
 
 /** The summary closed: back to the lobby, or (in co-op, with the run still on) watch the others; over the lobby, a

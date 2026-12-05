@@ -216,7 +216,7 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   G.arena.setCalm(0);
   const biome = BIOMES[G.arena.biome];
   ui.banner(`${training ? 'Training · ' : ''}Wave ${wave}`, training
-    ? trainingSub(topts)
+    ? trainingSub()
     : bossOfWave(G.arena.biome, wave)?.banner ?? `${biome.title} · Survive the onslaught`);
 }
 
@@ -231,9 +231,8 @@ function watchFromStart(r: RunState): void {
   ui.banner(`Spectating · Wave ${r.wave}`, `${BIOMES[G.arena.biome].title} · Your party fights on`);
 }
 
-/** A training wave's banner line: its foes are shades, and whether they fight back. */
-export const trainingSub = (topts: TrainingOpts): string =>
-  `${topts.harm ? 'Shades' : 'Harmless shades'} · No loot or score`;
+/** A training wave's banner line: nothing at stake but the wave. */
+export const trainingSub = (): string => 'No loot or score';
 
 /** A run at its start. */
 const blankRun = (wave: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()): RunState => ({
@@ -631,7 +630,7 @@ export function startNextWave(): void {
   void readyNextBoss(r.wave);
   const boss = bossOfWave(G.arena.biome, r.wave);
   ui.banner(`${r.training ? 'Training · ' : ''}Wave ${r.wave}`, r.training
-    ? trainingSub(r.topts)
+    ? trainingSub()
     : boss?.banner ?? 'Hold the line');
 }
 
@@ -698,24 +697,39 @@ export function reviveTrainingFall(): void {
 }
 
 /**
- * The training wave begun again from its countdown, on every game (the host's word carries it: `treset`,
- * the protocol's `training-grounds-2`): the field cleared, every hero whole, the same wave and options.
+ * A training wave begun from its countdown, on every game (the host's word carries it with the wave: `treset`,
+ * the protocol's `training-grounds-2`): the field cleared, every hero whole, the same options.
  */
-export function restartTrainingWave(): void {
+function beginTrainingWave(wave: number): void {
   const r = G.run;
   if (!r?.training) return;
-  if (!fightGuest()) trainingNet?.reset();
-  startRun(r.wave, true, null, false, r.topts);
+  if (!fightGuest()) trainingNet?.reset(wave);
+  startRun(wave, true, null, false, r.topts);
+}
+
+/** The training dead's way back: the wave begun again from its countdown. */
+export function restartTrainingWave(): void {
+  const r = G.run;
+  if (r?.training) beginTrainingWave(r.wave);
+}
+
+/** The training dead's way on: the next wave from its countdown. */
+export function continueTrainingWave(): void {
+  const r = G.run;
+  if (r?.training) beginTrainingWave(r.wave + 1);
 }
 
 /** The link out, set by net/session (game code never imports the session: net/wardTouch.ts). */
-let trainingNet: { reset(): void; hostId(): string } | null = null;
-/** The host's training restart, told to every other game as `treset`. */
+let trainingNet: { reset(wave: number): void; hostId(): string } | null = null;
+/** The host's training wave (re)start, told to every other game as `treset` with the wave. */
 export const setTrainingNet = (net: typeof trainingNet): void => { trainingNet = net; };
 
-onMessages(['treset'], (_m, from) => {
-  // (the host's restart alone: a guest's own never leaves it, and it never re-broadcasts)
-  if (isGuest() && trainingNet && from === trainingNet.hostId()) restartTrainingWave();
+onMessages(['treset'], (m, from) => {
+  // (the host's wave alone: a guest's own never leaves it, and it never re-broadcasts)
+  if (isGuest() && trainingNet && from === trainingNet.hostId() && G.run?.training) {
+    const w = m.w as number;
+    if (Number.isInteger(w) && w >= 1 && w <= 9999) startRun(w, true, null, false, G.run.topts);
+  }
 });
 
 /**

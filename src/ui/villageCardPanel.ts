@@ -59,6 +59,12 @@ const CARD: Sheet = [
   // the battleground's and the wave's rows
   { at: '.biome-row', flex: true, box: { direction: 'row', alignItems: 'center', justify: 'between', gap: 10 } },
   { at: '.br-label', text: { size: 11, spacing: 1.5, upper: true, color: INK_DIM } },
+  // the ghost's options, two by two to take less room: each cell its name over its choice
+  { at: '.tg-grid', flex: true, box: { direction: 'row', wrap: true, gap: [8, 12] } },
+  {
+    at: '.tg-cell', flex: true,
+    box: { direction: 'column', alignItems: 'start', gap: 4, basis: '47%', grow: 1, minWidth: 0 },
+  },
   { at: '#opt-wave button', box: { padding: [5, 10] }, text: { size: 18, line: 1 } },
   { at: '#opt-wave button:disabled', look: { opacity: 0.35 }, hover: { text: { color: INK_DIM } } },
   {

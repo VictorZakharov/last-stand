@@ -56,6 +56,9 @@ const SHEET: Sheet = [
   { at: '.sm-items .chip[data-r="ultimate"]', look: { border: 'rgba(255,43,69,.7)' } },
   { at: '.sm-note', text: { color: '#9ccfff' } },
   { at: '.sm-note:empty', box: { display: 'none' } },
+  // (the fall's wave choices side by side, as the page's own row is: a column left the engine's presses elsewhere)
+  { at: '#summary .sm-duo', flex: true, box: { direction: 'row', gap: 12, shrink: 0 } },
+  { at: '#summary .sm-duo .btn', box: { grow: 1, basis: 0, minWidth: 0 } },
 ];
 
 /** The run's summary drawn by the engine from now on. */

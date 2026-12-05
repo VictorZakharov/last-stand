@@ -45,7 +45,6 @@ import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type
 import { QUALITY, type QualitySetting } from '../data/quality';
 import { BIOMES } from '../data/biomes';
 import { bestStart, type Bests } from '../game/biome';
-import { trainingSub } from '../game/run';
 import { whenWarm } from '../game/warm';
 import { cachedId, idOpen } from './domCache';
 import { heldHour, holdHour, hourNow } from '../game/clock';
@@ -87,6 +86,8 @@ export interface MenuHooks {
   reviveTraining(): void;
   /** the training fall's Begin-again button: the wave from its countdown, on every game */
   restartTraining(): void;
+  /** the training fall's Continue button: the next wave from its countdown, on every game */
+  continueTraining(): void;
   /** the battleground or starting wave changed (a co-op host shows its guests) */
   lobbyChanged(): void;
   /** the inventory or the stash opened or put away (`open`: which, or null): the chest's lid follows it */
@@ -247,9 +248,10 @@ export function initMenus(h: MenuHooks): void {
   $('#btn-summary').onclick = () => { sfx.click(); hooks.summaryDone(); };
   $('#btn-fall-revive').onclick = () => { sfx.click(); hooks.reviveTraining(); };
   $('#btn-fall-restart').onclick = () => { sfx.click(); hooks.restartTraining(); };
+  $('#btn-fall-next').onclick = () => { sfx.click(); hooks.continueTraining(); };
   // (a click or a tap anywhere on the summary but its buttons opens every cache still to open, #734)
   $('#summary').addEventListener('pointerdown', (event) => {
-    if (!(event.target as Element).closest('#btn-summary,#btn-fall-revive,#btn-fall-restart')) revealAllNow();
+    if (!(event.target as Element).closest('#btn-summary,#btn-fall-revive,#btn-fall-restart,#btn-fall-next')) revealAllNow();
   });
   $('#btn-resume').onclick = () => { sfx.click(); hooks.resume(); };
   initProfileTab();
@@ -326,12 +328,13 @@ export function initMenus(h: MenuHooks): void {
   });
   waves.addEventListener('wheel', (e) => { e.preventDefault(); stepWave(e.deltaY < 0 ? 1 : -1); }, { passive: false });
   // (the ghost's training options: the host picks, a guest's card shows the host's)
-  for (const [id, key] of [['opt-harm', 'harm'], ['opt-nocd', 'noCd'], ['opt-inf', 'inf']] as const) {
+  for (const [id, key] of [['opt-harm', 'harm'], ['opt-nocd', 'noCd'], ['opt-inf', 'inf'], ['opt-ghost', 'ghosts']] as const) {
     document.querySelectorAll<HTMLElement>(`#${id} button`).forEach((b) => {
       b.onclick = () => {
         sfx.click();
         const o = selectedTrainingOpts();
-        pickTrainingOpts(key === 'harm' ? b.dataset.v === '1' : o.harm, key === 'noCd' ? b.dataset.v === '1' : o.noCd, key === 'inf' ? b.dataset.v === '1' : o.inf);
+        const on = b.dataset.v === '1';
+        pickTrainingOpts(key === 'harm' ? on : o.harm, key === 'noCd' ? on : o.noCd, key === 'inf' ? on : o.inf, key === 'ghosts' ? on : o.ghosts);
       };
     });
   }
@@ -760,16 +763,18 @@ export function selectTraining(on: boolean): void {
   hooks.lobbyChanged();
 }
 
-// The ghost's training options: whether the shades fight back (on), no skill cooldowns, infinite energy. The host
-// picks (a guest's card shows the host's); told with the wave, and only the lobby reads them.
-let groundsHarm = true, groundsNoCd = false, groundsInf = false;
+// The ghost's training options: whether the shades fight back (on), no skill cooldowns, infinite energy, and
+// whether they show as shades (on) or fight in their own skins. The host picks (a guest's card shows the host's);
+// told with the wave, and only the lobby reads them.
+let groundsHarm = true, groundsNoCd = false, groundsInf = false, groundsGhosts = true;
 /** The training options in force: the host's (a guest reads them off the room), the ghost's own solo. */
 export const selectedTrainingOpts = (): TrainingOpts =>
-  isGuest() ? readTrainingOpts(session.topts) : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf };
+  isGuest() ? readTrainingOpts(session.topts)
+    : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts };
 /** The ghost's card picked an option: the lobby and the guests shown. */
-export function pickTrainingOpts(harm: boolean, noCd: boolean, inf: boolean): void {
-  if (isGuest() || (harm === groundsHarm && noCd === groundsNoCd && inf === groundsInf)) return;
-  groundsHarm = harm; groundsNoCd = noCd; groundsInf = inf;
+export function pickTrainingOpts(harm: boolean, noCd: boolean, inf: boolean, ghosts: boolean): void {
+  if (isGuest() || (harm === groundsHarm && noCd === groundsNoCd && inf === groundsInf && ghosts === groundsGhosts)) return;
+  groundsHarm = harm; groundsNoCd = noCd; groundsInf = inf; groundsGhosts = ghosts;
   renderLobbyOptions();
   hooks.lobbyChanged();
 }
@@ -777,7 +782,7 @@ export function pickTrainingOpts(harm: boolean, noCd: boolean, inf: boolean): vo
 /** The ghost's option rows, on the host's or the room's: a guest's are shown, never picked. */
 function renderTrainingOpts(): void {
   const guest = isGuest(), o = selectedTrainingOpts();
-  for (const [id, on] of [['opt-harm', o.harm], ['opt-nocd', o.noCd], ['opt-inf', o.inf]] as const) {
+  for (const [id, on] of [['opt-harm', o.harm], ['opt-nocd', o.noCd], ['opt-inf', o.inf], ['opt-ghost', o.ghosts]] as const) {
     document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => {
       const isOn = (b.dataset.v === '1') === on;
       if (b.classList.contains('active') !== isOn) b.classList.toggle('active', isOn);
@@ -1385,8 +1390,10 @@ export function showSummary({ training, fall, outcome, wave, score, kills, bag, 
   t.textContent = training ? (fall ? 'You Have Fallen' : 'Training Complete') : dead ? 'You Have Fallen' : 'Spoils Secured';
   t.classList.toggle('dead', dead);
   $('.sm-sub', box).innerHTML = training
-    ? (fall ? 'The shades stand down. Rise whole where you fell, or begin the wave again.'
-      : `${trainingSub(G.run?.topts ?? selectedTrainingOpts())}. No records earned.`)
+    ? (fall ? (G.run?.topts.ghosts === false
+      ? 'Rise whole where you fell, go on to the next wave, or begin this one again.'
+      : 'The shades stand down. Rise whole where you fell, go on to the next wave, or begin this one again.')
+      : 'No loot, score or records earned.')
     : dead
       ? (bag.length ? `The arena claims your <b class="red">${bag.length}</b> unbanked item${bag.length === 1 ? '' : 's'}, never seen.` : 'You carried nothing out — and lost nothing.')
       : `${carried} item${s(carried)} moved to your inventory.${toStash.length ? ` Inventory full: ${toStash.length} put in your stash.` : ''}${over ? ` <b class="red">Both full: your stash holds ${over} over its ${RUN.stores.stash}. Make room before it takes more.</b>` : ''}`;
@@ -1431,12 +1438,18 @@ export function showSummary({ training, fall, outcome, wave, score, kills, bag, 
   if (!dead) markNew(bag);
   $('.sm-note', box).textContent = note ?? '';
   // in co-op the others may fight on: the button then watches them, and the lobby follows the run's end
-  $('#btn-summary').textContent = watch ? 'Watch the rest of the run' : fall ? 'Leave training' : 'Return to the Sanctuary';
-  // a training fall with the wave still on: rise or begin again, or leave; begun again only where nobody
-  // fights on (solo, or the whole party down)
-  const restart = !!fall && !G.players.some((q) => q !== G.player && q.active);
+  const leave = $('#btn-summary');
+  leave.textContent = watch ? 'Watch the rest of the run' : fall ? 'Leave training' : 'Return to the Sanctuary';
+  leave.className = fall ? 'btn' : 'btn primary big';
+  // a training fall with the wave still on: rise, or the wave again or the next, or leave; the wave's own
+  // choices only where nobody fights on (solo, or the whole party down)
+  const waves = !!fall && !G.players.some((q) => q !== G.player && q.active);
   $('#btn-fall-revive').classList.toggle('hidden', !fall);
-  $('#btn-fall-restart').classList.toggle('hidden', !restart);
+  $('#fall-duo').classList.toggle('hidden', !waves);
+  $('#btn-fall-restart').classList.toggle('hidden', !waves);
+  const next = $('#btn-fall-next');
+  next.classList.toggle('hidden', !waves);
+  next.textContent = `Continue to Wave ${wave + 1}`;
   box.classList.remove('hidden');
 }
 

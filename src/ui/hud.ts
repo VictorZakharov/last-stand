@@ -527,7 +527,11 @@ export function updateHud(): void {
   // (against what it shows, not what it last wrote: a duel writes its rounds there (ui/duelHud.ts), and a run after
   // one at the wave last written here kept the duel's last round, from play: "players sometimes see the wrong wave
   // number (often wave 1)", #855)
-  if (r && !r.duel) showText(h('.gem-num'), String(r.wave));
+  if (r && !r.duel) {
+    showText(h('.gem-num'), String(r.wave));
+    // (a training wave is marked as one, whatever the screenshot is taken for: no flexing a wave 100)
+    showText(h('.gem-label'), r.training ? 'Training' : 'Wave');
+  }
 
   for (const slot of slots) {
     const sk = p.skillAt(slot.key);
