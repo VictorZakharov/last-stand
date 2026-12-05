@@ -791,3 +791,22 @@ export interface Effect {
 /** A prop's footprint on the floor (a circle), and `h`: the height of its top. Everything walks round
  *  it; only a shot below its top hits it (projectiles fly level, so they pass over low cover). */
 export interface Obstacle { x: number; z: number; r: number; h: number; /** what an arrow meets here where this isn't a breakable prop (the fountain's tiers and basin: `propSurface`) */ drawn?: readonly import('./engine/api/index.ts').Node[]; /** how far round and how tall it stands to the eye where that isn't what stops a body and a shot (a fountain's tiers over its basin: `core/heroHidden.ts`) */ sight?: { r: number; h: number }; /** set on a breakable prop's circles: the prop they belong to (`world/destructible.ts`) */ prop?: import('./world/destructible').Prop }
+
+/** The training grounds' options, picked on the ghost's card (the host's in a party, told with the wave). */
+export interface TrainingOpts {
+  /** the shades fight back (on): their blows land, and a fall can end the round */
+  harm: boolean;
+  /** no skill cooldowns (training alone) */
+  noCd: boolean;
+  /** infinite energy (training alone) */
+  inf: boolean;
+}
+
+/** Training as the ghost offers it: the shades fight back, no cheats. */
+export const fairTrainingOpts = (): TrainingOpts => ({ harm: true, noCd: false, inf: false });
+
+/** `m's` training options as told over the link, cleaned: harm stays on unless switched off. */
+export const readTrainingOpts = (m: unknown): TrainingOpts => {
+  const o = (m ?? {}) as Partial<TrainingOpts>;
+  return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true };
+};

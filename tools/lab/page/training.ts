@@ -13,7 +13,7 @@ import { startRun, abandonRun, updateRun, gainLoot, hostLeft } from '../../../sr
 import { hurtPlayer, hitEnemy } from '../../../src/combat/damage';
 import { clearEnemies } from '../../../src/entities/enemy';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
-import { renderMenu, renderLobbyOptions, selectedWave, trainingSelected } from '../../../src/ui/menus';
+import { renderMenu, renderLobbyOptions, selectedWave, selectedTrainingOpts, trainingSelected, pickTrainingOpts } from '../../../src/ui/menus';
 import type { DamageType } from '../../../src/types';
 
 /** The command's deliberate fault must be found without leaving it in the game. */
@@ -151,6 +151,15 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   await lab.clickOn(element(`#opt-biome [data-b="${biome}"]`));
   check(G.arena.biome === biome, 'the ghost\'s card never picked the battleground back');
   check(selectedWave() === 4, 'Training did not offer the failed wave');
+  // (the ghost's options, the host's in a party: foe damage on, no cheats; any wave up to the training's most)
+  check(element('#opt-harm [data-v="1"]').classList.contains('active'), 'foe damage is not on by default');
+  check(element('#opt-nocd [data-v="0"]').classList.contains('active'), 'cooldowns are off by default');
+  check(element('#opt-inf [data-v="0"]').classList.contains('active'), 'infinite energy is off by default');
+  await lab.clickOn(element('#opt-harm [data-v="0"]'));
+  check(selectedTrainingOpts().harm === false, 'foe damage did not switch off');
+  check(element('#opt-harm [data-v="0"]').classList.contains('active'), 'foe damage shows on while off');
+  await lab.clickOn(element('#opt-harm [data-v="1"]'));
+  check(selectedTrainingOpts().harm === true, 'foe damage did not switch back on');
   moments.push(await lab.screen('training-lobby'));
   const before = profileText();
   await lab.clickOn(element('#btn-start'));
@@ -161,6 +170,14 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   check(profileText() === before, 'starting training changed the saved profile');
 
   const damageTypes: DamageType[] = ['physical', 'arcane', 'fire', 'cold', 'lightning', 'vitality'];
+  // (live shades, the card's default: their blows land, of every kind)
+  lab.player.guardUntil = 0;
+  const liveLife = lab.player.life;
+  const liveDealt = hurtPlayer(lab.player, 100, 'physical');
+  check(liveDealt > 0 && lab.player.life < liveLife, 'live shades dealt no damage');
+  lab.player.life = lab.player.stats.maxLife;
+  // (harmless shades, the card switched off: nothing lands, of any kind)
+  run.topts.harm = false;
   for (const type of damageTypes) {
     lab.player.guardUntil = 0;
     const life = lab.player.life;
@@ -223,6 +240,23 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   element('#decision .cont').click();
   updateRun(0.1);
   check(run.wave === 4 && String(run.phase) === 'countdown', 'repeat advanced beyond the selected wave');
+  // (the fall's way back, no summary: rise whole where he fell, or the wave again)
+  run.topts.harm = true;
+  lab.player.guardUntil = 0;
+  hurtPlayer(lab.player, 1e9);
+  check(!lab.player.alive, 'a lethal blow did not fell the training hero');
+  check(shown('#summary') && shown('#btn-fall-revive') && shown('#btn-fall-restart'), 'the fall offered no rise or restart');
+  check(element('#summary .sm-title').textContent === 'You Have Fallen', 'the fall showed an ordinary summary');
+  moments.push(await lab.screen('training-fall'));
+  await lab.clickOn(element('#btn-fall-revive'));
+  check(lab.player.alive && lab.player.life === lab.player.stats.maxLife, 'revive did not make the hero whole');
+  check(!shown('#summary'), 'revive left the fall open');
+  hurtPlayer(lab.player, 1e9);
+  await lab.clickOn(element('#btn-fall-restart'));
+  const again = G.run!;
+  check(again.wave === 4 && String(again.phase) === 'countdown', 'restart did not begin the wave again');
+  check(lab.player.alive && lab.player.life === lab.player.stats.maxLife, 'restart left the hero fallen');
+  check(!shown('#summary'), 'restart left the fall open');
   hostLeft();
   check(profileText() === before, 'training/disconnect changed the saved profile');
   const summaryTitle = element('#summary .sm-title').textContent;
@@ -231,7 +265,7 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   check(profileText() === before, 'abandoning training changed the saved profile');
   renderLobbyOptions();
   lines.push('migration, failed-wave reload, banked-only Arena and reached-wave Training: checked');
-  lines.push('normal damage control, training damage types, projection kill, late loot and wave rewards: checked');
-  lines.push('repeat, host disconnect and abandon: no score, loot or profile changes');
+  lines.push('live and harmless shades, projection kill, late loot and wave rewards: checked');
+  lines.push('repeat, the fall (revive, restart), host disconnect and abandon: no score, loot or profile changes');
   return { text: lines.join('\n'), problems, moments };
 }

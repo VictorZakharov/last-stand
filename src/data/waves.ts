@@ -2,6 +2,7 @@
 // biome's enemy pool unlocked at that wave (data/biomes.ts); boss waves add its boss.
 
 export const WAVES = {
+  trainingMost: 999,           // the highest wave the training grounds offer (any wave up to it, reached or not)
   budget: (w: number) => 9 + w * 3.2,
   groups: (w: number) => Math.min(5, 2 + Math.floor(w / 3)),   // spawn bursts per wave
   groupInterval: 5.5,                                    // seconds between bursts

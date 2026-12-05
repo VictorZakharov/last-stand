@@ -14,10 +14,10 @@ async function runTrainingCoop(...args) {
 /** `lab training`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'Training grounds (#405): attempted-wave persistence/migration, the village\'s ghost talked to and its '
-    + 'card\'s battleground and wave controls, harmless projections, no rewards or records, repeat and leave; '
-    + '`--canary` plants ordinary damage and a solid ghost.',
-  help: 'training grounds: reached-wave saves and migration, host choices, harmless holograms, no rewards, '
-    + 'repeat and leave; includes a normal-run damage control',
+    + 'card\'s battleground, wave and shade options, live and harmless shades, the fall\'s revive and restart, no '
+    + 'rewards or records, repeat and leave; `--canary` plants ordinary damage and a solid ghost.',
+  help: 'training grounds: reached-wave saves and migration, host choices, live and harmless shades, the fall\'s '
+    + 'revive and restart, no rewards, repeat and leave; includes a normal-run damage control',
   options: {
     coop: { kind: 'switch', help: 'two real peers: host unlocks, immunity, rewards, repeat and leave' },
     canary: { kind: 'switch', help: 'plant ordinary damage in training and verify it is detected' },

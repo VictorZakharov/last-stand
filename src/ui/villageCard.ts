@@ -48,7 +48,7 @@ export function showVillageCard(o: VillageObject | null): void {
   // (closed, the duel's menu gives back an ask's prompt it held to the screen's top)
   if (!o) { renderPvp(); return; }
   const page = o.use === 'portal' || o.use === 'training' ? 'portal' : o.use === 'pvp' ? 'pvp' : o.use === 'records' ? 'records' : 'chronicle';
-  $('.vc-grounds', card).classList.toggle('hidden', o.use !== 'training');
+  card.querySelectorAll<HTMLElement>('.vc-grounds').forEach((row) => row.classList.toggle('hidden', o.use !== 'training'));
   card.dataset.page = page;
   card.querySelectorAll<HTMLElement>('.vc-page').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== page));
   if (o.use === 'portal' && o.biome) {
@@ -58,7 +58,7 @@ export function showVillageCard(o: VillageObject | null): void {
   } else if (o.use === 'training') {
     $('.vc-title', card).textContent = 'Training Grounds';
     $('.vc-sub', card).textContent =
-      'Any wave you have reached, its foes but shades: no harm, loot, score or progress.';
+      'Any wave, its foes but shades: no loot, score or progress.';
     renderLobbyOptions();
   } else if (o.use === 'pvp') {
     $('.vc-title', card).textContent = 'A Duel';

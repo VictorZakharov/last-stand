@@ -20,7 +20,7 @@ import { BELL_WARDEN } from '../data/foes/bellwarden';
 import { CANTOR } from '../data/foes/cantor';
 import { WAVES } from '../data/waves';
 import { ARENA, BLOCK, partyScale } from '../data/balance';
-import { hurtPlayer } from '../combat/damage';
+import { hurtPlayer, trainingFoesLive } from '../combat/damage';
 import { soundRing } from '../fx/effects';
 import { smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
@@ -174,7 +174,8 @@ const dives = new WeakMap<Enemy, Dive>();
  */
 function dive(e: Enemy, ghosts: GhostsSeen, rest: number[], dt: number): void {
   const p = G.player, g = B.dive;
-  const free = !seized && p.active && !p.seized && !p.stunned && G.time >= graceUntil && !e.training;
+  const free = !seized && p.active && !p.seized && !p.stunned && G.time >= graceUntil
+    && (!e.training || trainingFoesLive());
   let d = dives.get(e);
   if (!d) {
     if (!free || rest[0] > 0 || !ghosts.freeAt(0, _ghost)) return;

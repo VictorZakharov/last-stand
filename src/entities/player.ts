@@ -282,6 +282,10 @@ export class Player {
   private phaseDir = 1;
   /** true in the lobby: free casting, no costs, no cooldowns */
   sandbox = false;
+  /** the training cheats, picked on the ghost's card (training alone, never a real run): no skill cooldowns */
+  get noCooldowns(): boolean { return !!G.run?.training && !!G.run.topts?.noCd; }
+  /** the training cheats: infinite energy */
+  get freeEnergy(): boolean { return !!G.run?.training && !!G.run.topts?.inf; }
   /** whether the hero may cast (in the village, in its training yard alone: game/village.ts) */
   armed = true;
   /** where he walks of himself, with no key or stick held (the village: an object clicked, walked to and used), or
@@ -938,14 +942,14 @@ export class Player {
   tryCast(s: KnownSkill, key?: SkillKey, at: Vec3 = this.aim): boolean {
     this.refused = null;
     if (this.staggered || !this.alive) return false;
-    if (this.cooldownLeft(s.def.impl) > 0) { this.refused = 'cooldown'; return false; }
+    if (!this.noCooldowns && this.cooldownLeft(s.def.impl) > 0) { this.refused = 'cooldown'; return false; }
     // (over a cast or a channel only a skill cast over one, which leaves it going: Bull Rush as Steel Tempest spins; in
     // a dash only as an open one lets, and no charge or blink)
     if ((this.casting || (this.channel && !this.channel.skill.def.block)) && !s.def.overCast) return false;
     // (nothing over a cast he stands still through: the tavern's ale is drunk to its end)
     if (this.casting?.skill.def.still) return false;
     if (this.dash && (this.dashShut() || (s.impl.dashes && !this.chainsOver(s)))) return false;
-    if (!this.sandbox && this.energy < this.costOf(s.def)) { this.lowEnergy(); this.refused = 'energy'; return false; }
+    if (!this.sandbox && !this.freeEnergy && this.energy < this.costOf(s.def)) { this.lowEnergy(); this.refused = 'energy'; return false; }
     const target = at.clone();
     if (!s.impl.channel && s.impl.canCast && !s.impl.canCast(this, s.def, target)) { this.noTarget(); this.refused = 'target'; return false; }
     // Only a cast that can actually start lowers the shield; failed cooldown/energy/target checks keep it up. A skill
@@ -1009,11 +1013,13 @@ export class Player {
   fire(s: KnownSkill, target: Vec3, power = 1): void {
     if (s.impl.channel) return;
     if (isBowShot(s)) this.nocked = 0;
-    // sandbox (lobby practice): no costs or cooldowns
+    // sandbox (lobby practice) and the training cheats: no costs or cooldowns
     if (!this.sandbox) {
-      this.energy -= this.costOf(s.def);
-      this.cooldowns.set(s.def.impl, this.cooldownOf(s.def));
-      if (s.def.overCooldownCost) this.runCost(s.def);
+      if (!this.freeEnergy) this.energy -= this.costOf(s.def);
+      if (!this.noCooldowns) {
+        this.cooldowns.set(s.def.impl, this.cooldownOf(s.def));
+        if (s.def.overCooldownCost) this.runCost(s.def);
+      }
     }
     if (this.local) actionSink?.({ t: 'fire', s: s.def.impl, x: target.x, z: target.z, px: this.pos.x, pz: this.pos.z, f: this.facing, ...(s.def.draw ? { k: power } : {}), ...(target.y > 0 ? { y: Math.round(target.y * 100) / 100 } : {}) });
     if (this.local) recorder.mark(`cast ${s.def.impl}`);
@@ -1244,7 +1250,7 @@ export class Player {
     if (this.channel && !this.channel.skill.def.block) return;
     // a broken guard can't be raised again until the shield recovers
     if (this.staggered) return;
-    if (!this.sandbox && this.energy < s.def.cost * 0.2) { this.lowEnergy(); this.refused = 'energy'; return; }
+    if (!this.sandbox && !this.freeEnergy && this.energy < s.def.cost * 0.2) { this.lowEnergy(); this.refused = 'energy'; return; }
     if (this.channel) this.stopChannel();
     if (this.local) recorder.mark(`channel ${s.def.impl}`);
     // (the hand its key casts it from, before it starts: its look is made for it)
@@ -1384,7 +1390,7 @@ export class Player {
       // (and one that lasts so long at the most drains at least his whole bar over it: Steel Tempest)
       const lasts = ch.skill.def.lasts ? this.stats.maxEnergy / ch.skill.def.lasts : 0;
       const perSecond = Math.max(lasts, own * ((ch.skill.impl as ChannelSkill).drainScale?.(ch.state) ?? 1));
-      const cost = this.sandbox ? 0 : perSecond * dt;
+      const cost = this.sandbox || this.freeEnergy ? 0 : perSecond * dt;
       if (this.energy < cost) { this.lowEnergy(); this.stopChannel(); }
       else {
         this.energy -= cost;
@@ -1437,7 +1443,7 @@ export class Player {
     this.resumeHeldBlock();
 
     // resources & cooldowns
-    if (!this.channel) this.energy = Math.min(this.stats.maxEnergy, this.energy + this.stats.energyRegen * dt);
+    if (!this.channel) this.energy = this.freeEnergy ? this.stats.maxEnergy : Math.min(this.stats.maxEnergy, this.energy + this.stats.energyRegen * dt);
     for (const [id, cd] of this.cooldowns) this.cooldowns.set(id, Math.max(0, cd - dt));
     for (const [id, run] of this.costRuns) if ((run.left -= dt) <= 0) this.costRuns.delete(id);
     this.tickVitals(dt);

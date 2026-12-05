@@ -43,8 +43,8 @@ export async function runTrainingCoop(side, options) {
     await checkPages('leave');
     await pair.until((host, other) => host.mode === 'menu' && other.mode === 'menu', 600, 'training return');
     await checkPages('finished');
-    lines.push('100 ms link: guest with wave 1 follows host training at reached wave 4');
-    lines.push('both peers: no damage, loot, score or profile changes; repeat and leave checked');
+    lines.push('100 ms link: guest with wave 1 follows host training at reached wave 4, harmless by its choice');
+    lines.push('both peers: harmless shades, no loot, score or profile changes; repeat and leave checked');
     return { text: lines.join('\n'), problems };
   } finally {
     await side.closePartner();

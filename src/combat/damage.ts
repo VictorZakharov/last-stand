@@ -184,6 +184,10 @@ export function carryEnemy(enemy: Enemy, by: Player, way: XZ, seconds: number): 
   if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', carry: { seconds, way } });
 }
 
+/** Whether the training shades fight back (the ghost's card says so, on): their blows land, and their bosses'
+ *  holds and stuns. A training attacker outside a live round (the tutorial's sparring shade) never lands. */
+export const trainingFoesLive = (): boolean => G.run?.training === true && (G.run.topts?.harm ?? true);
+
 /** Damage a player (after armor / resistance / ward), dealt `by` a foe's attack. Only its own game's: a partner's is
  *  judged where its player sees the blow (net/role). */
 export function hurtPlayer(
@@ -192,7 +196,9 @@ export function hurtPlayer(
   if (!p.active || !p.local) return 0;
   // (thrown through the air: nothing lands on him till he's down, his landing hurt by what threw him once he is)
   if (p.flying) return 0;
-  if (G.run?.training || by?.foe?.training) {
+  // training shades are harmless unless the ghost's card says they fight back (on): a training attacker
+  // outside a live round (the tutorial's sparring shade) never lands
+  if ((G.run?.training || by?.foe?.training) && !trainingFoesLive()) {
     if (!G.run) sparSink?.(p, from, by?.foe ?? null);
     return 0;
   }

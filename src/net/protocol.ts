@@ -33,6 +33,7 @@ const PARTS = [
   'stag-1:the Stag of Ash lane, run, fire, gore, crash, antler gore, stamp, kick, breath, burning wood, toss and embers, enemy fx (entities/bosses/stag.ts)',
   'tavern-1: the tavern\'s keeper and mugs, ctl tv (the host\'s ledger and keeper) and tv? (a guest\'s asks) (world/tavernKeeper.ts)',
   'tavern-talk-1: a guest\'s talk with the keeper opened, tv? a talk, which calls him to the bar (world/tavernKeeper.ts)',
+  'training-grounds-2: the ghost\'s options ride the lobby, the start and the welcome (session training, wave and opts) and the host\'s restart of its wave, ctl treset (game/run.ts)',
   'ward-1: the Hedgeward rising, struck and breaking, the enemy fx `ward` (combat/skills/hedgeward.ts)',
   'ward-touch-1: a hero\'s wall broken in the village by a partner\'s touch, ctl wardTouch (net/wardTouch.ts)',
   'watch-joined-1: the welcome says the run under way to a joiner, rw, and a player watching it says so, StateMsg wt (net/watchJoin.ts)',

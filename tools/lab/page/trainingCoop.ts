@@ -4,7 +4,7 @@ import type { Lab, Report } from './lab';
 import { G } from '../../../src/state';
 import { BIOME_IDS } from '../../../src/data/biomes';
 import { saveProfile } from '../../../src/loot/profile';
-import { renderMenu, selectTraining } from '../../../src/ui/menus';
+import { renderMenu, selectedTrainingOpts, selectTraining, pickTrainingOpts } from '../../../src/ui/menus';
 import { hurtPlayer, hitEnemy } from '../../../src/combat/damage';
 import { gainLoot } from '../../../src/game/run';
 
@@ -31,20 +31,25 @@ export async function trainingCoop(lab: Lab, command: TrainingStep): Promise<Rep
     saved = JSON.stringify(G.profile);
     G.arena.setBiome(biome);
     renderMenu();
-    // (the ghost's choice, as its card makes it: talked to in `training`)
-    if (command.host) selectTraining(true);
+    // (the ghost's choice, as its card makes it: talked to in `training`; the host's shades harmless here)
+    if (command.host) { selectTraining(true); pickTrainingOpts(false, false, false); }
   } else if (command.step === 'lobby') {
     check(element('#btn-start').textContent === 'Enter the Training Grounds' || !command.host,
       'host mode not shown');
     check(element('.wv-val').textContent?.includes('Wave 4') === true, 'host reached wave not shown');
     if (!command.host) {
-      const choices = document.querySelectorAll<HTMLButtonElement>('#opt-biome button, #opt-wave button');
+      const choices = document.querySelectorAll<HTMLButtonElement>(
+        '#opt-biome button, #opt-wave button, #opt-harm button, #opt-nocd button, #opt-inf button');
       check([...choices].every((button) => button.disabled), 'guest can override the host selection');
+      check(selectedTrainingOpts().harm === false, 'guest was not told the host\'s harmless shades');
+    } else {
+      check(selectedTrainingOpts().harm === false, 'host lost its harmless shades');
     }
   } else if (command.step === 'fight' || command.step === 'canary') {
     const run = G.run!;
     check(run.training && run.wave === 4, 'host training mode/wave not used');
     check(!lab.player.sandbox, 'training has lobby free casting');
+    check(run.topts.harm === false, 'the host\'s harmless shades did not reach the run');
     lab.player.guardUntil = 0;
     const life = lab.player.life;
     if (command.step === 'canary') run.training = false;

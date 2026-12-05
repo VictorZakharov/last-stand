@@ -10,6 +10,7 @@ import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import type { Player } from '../entities/player';
 import { fight } from './role';
 import { fightServer } from './fightServer';
+import { fairTrainingOpts, readTrainingOpts, type TrainingOpts } from '../types';
 
 /** A run under way that a joiner may watch, as the host's welcome says it (`rw`). */
 export interface RunWatch {
@@ -18,16 +19,18 @@ export interface RunWatch {
   /** the run's props' seed, so the arena stands as the others' does */
   seed: number;
   training: boolean;
+  /** the ghost's options, so a watched training round fights as the party's does */
+  topts: TrainingOpts;
   /** the fight's server's peer, '' where the host's game runs the fight */
   fs: string;
 }
 
 /** this game's run under way as it began (none in a duel: a duel's watchers are its menu's) */
-let begun: { biome: BiomeId; seed: number; training: boolean } | null = null;
+let begun: { biome: BiomeId; seed: number; training: boolean; topts: TrainingOpts } | null = null;
 
 /** A run began on this game (a host's, a guest's or solo): what a joiner would be told of it. */
-export function runBegun(biome: BiomeId, seed: number, training: boolean, duel: boolean): void {
-  begun = duel ? null : { biome, seed, training };
+export function runBegun(biome: BiomeId, seed: number, training: boolean, duel: boolean, topts: TrainingOpts = fairTrainingOpts()): void {
+  begun = duel ? null : { biome, seed, training, topts };
 }
 
 /** Host: the run a joiner may watch, for its welcome; none out of a run, in a duel or once it's over. */
@@ -44,7 +47,7 @@ export function readWatch(v: unknown): RunWatch | null {
   if (!BIOME_IDS.includes(w.biome as BiomeId)) return null;
   if (!Number.isInteger(w.wave) || (w.wave as number) < 1 || (w.wave as number) > 9999) return null;
   if (!Number.isFinite(w.seed)) return null;
-  return { biome: w.biome as BiomeId, wave: w.wave as number, seed: w.seed as number, training: w.training === true, fs: typeof w.fs === 'string' ? w.fs : '' };
+  return { biome: w.biome as BiomeId, wave: w.wave as number, seed: w.seed as number, training: w.training === true, topts: readTrainingOpts(w.topts), fs: typeof w.fs === 'string' ? w.fs : '' };
 }
 
 /** the lab's canary (`lab coop --scenarios watch-join --canary`): this game's state never says it watches */

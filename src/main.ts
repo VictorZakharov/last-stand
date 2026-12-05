@@ -39,7 +39,7 @@ import { loadProfile, savedClass, saveClass, addToInventory, hasSavedClass, peek
 import { initGround, updateGround, clearGround } from './game/groundItems';
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
 import { buildableLook, chooseLooks, profileLook, readyLook } from './game/looks';
-import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun } from './game/run';
+import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun, reviveTrainingFall, restartTrainingWave } from './game/run';
 import { updateFloaters } from './ui/floaters';
 import { noteBank } from './ui/choiceLesson';
 import { initHud, showHud, layOutHudAhead, slotsAhead, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimap, renderSpoils } from './ui/hud';
@@ -47,7 +47,7 @@ import { cancelProfile, profiling } from './ui/profileTab';
 import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/index';
 import { portrait, stepPortraits } from './ui/guide/portraits';
 import { gearOpenBetweenWaves, setGearBetweenWaves, toggleGearBetweenWaves, updateGearBetweenWaves } from './game/gearBetweenWaves';
-import { initMenus, layOutMenuAhead, slideMenuAhead, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, lobbyViewShift, renderMenu, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, layOutHelpAhead, changeHero as askForHeroes, type Panels } from './ui/menus';
+import { initMenus, layOutMenuAhead, slideMenuAhead, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, layOutHelpAhead, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
 import { closeTalk, stepTalk } from './ui/screens/talk/talk';
@@ -143,7 +143,8 @@ import type { BiomeId } from './data/biomes';
 import type { DevApi } from './dev/index';
 /** the developer mode built in (a PR preview's build: vite.config.ts); a dev build has it too, by `import.meta.env.DEV` */
 declare const __DEV_TOOLS__: boolean;
-import type { Profile } from './types';
+import type { Profile, TrainingOpts } from './types';
+import { fairTrainingOpts } from './types';
 
 const $ = (s: string): HTMLElement => document.querySelector<HTMLElement>(s)!;
 const timer = new FrameClock();
@@ -310,7 +311,9 @@ async function boot() {
   initRun({ banner, showDecision, hideDecision, resetDecision, showSummary });
   initDuel({ banner, name: nameOf, face: faceCamera, result: showDuelResult, back: () => toMenu(), waiting: showDuelWait });
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
-  initMenus({ start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume, abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide: showGuide, photo: openPhoto });
+  initMenus({ start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
+    abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide:
+    showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall });
   initPhoto({ back: (toPause) => openPause(toPause) });
   // (the rehearsed panels given his gear while they lie over the loading screen: rendered first at the lobby's entry,
   // into panels stowed (unseen, drawn by nothing), his items were rastered at the chest's first opening, 0.4 to 1.9 s
@@ -490,10 +493,10 @@ async function loadDevMode(): Promise<void> {
     }),
     toLobby: () => { if (G.mode === 'run') toMenu(); },
     reset: () => {
-      const loaded = { mode: G.mode, biome: G.arena.biome, wave: G.run?.wave ?? 1, training: G.run?.training ?? false };
+      const loaded = { mode: G.mode, biome: G.arena.biome, wave: G.run?.wave ?? 1, training: G.run?.training ?? false, topts: G.run?.topts ?? fairTrainingOpts() };
       toMenu();
       G.arena.setBiome(loaded.biome);
-      if (loaded.mode === 'run') fightWarm(() => beginRun(loaded.wave, nextSeed, loaded.training));
+      if (loaded.mode === 'run') fightWarm(() => beginRun(loaded.wave, nextSeed, loaded.training, null, false, loaded.topts));
     },
     switchClass: (id) => {
       // (and not under a trade: what it moves is this hero's, net/trade.ts)
@@ -708,8 +711,8 @@ function start() {
   // (the props a run shapes anew: its columns, its stumps; the guests' built from the same)
   const seed = nextSeed;
   nextSeed = Math.floor(Math.random() * 2 ** 31);
-  sendStart(G.arena.biome, selectedWave(), seed, trainingSelected());
-  beginRun(selectedWave(), seed, trainingSelected());
+  sendStart(G.arena.biome, selectedWave(), seed, trainingSelected(), selectedTrainingOpts());
+  beginRun(selectedWave(), seed, trainingSelected(), null, false, selectedTrainingOpts());
   // (a fight on our server waits for the host's game too, as for every guest's: net/fightServer.ts)
   if (fightGuest()) sendInRun();
 }
@@ -736,7 +739,7 @@ function guestDuel(setup: DuelSetup, seed: number) {
 
 
 /** A guest's run the host started, its fight warm, waiting for the joining bar to be drawn (`joinWhenShown`). */
-let joinAsked: { biome: BiomeId; wave: number; seed: number; training: boolean; frames: number; watch?: RunWatch } | null = null;
+let joinAsked: { biome: BiomeId; wave: number; seed: number; training: boolean; topts: TrainingOpts; frames: number; watch?: RunWatch } | null = null;
 /** the frames counted from the host's start before a warm guest's run begins in one task, so the joining bar is
  *  drawn and painted in at least one of them (a slow device's start took seconds, and nothing said the host had
  *  started: #561; `lab coop`'s warm start: the bar shown a frame, as its run began) */
@@ -747,7 +750,7 @@ const JOIN_SHOWN_FRAMES = 2;
  * put away (the hall of heroes, the save slots, the map, a dialog: the run began under them, unseen), and its run
  * begins once its fight's programs are warm and the bar has been drawn. Till then the host is told how far it is.
  */
-function guestStarted(biome: BiomeId, wave: number, seed: number, training: boolean) {
+function guestStarted(biome: BiomeId, wave: number, seed: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()) {
   watchAsked = null;   // (a run of its own now: the one it was readying to watch is over)
   readyingAfresh();
   showJoining(true);
@@ -757,10 +760,10 @@ function guestStarted(biome: BiomeId, wave: number, seed: number, training: bool
   openCoop(false);
   hideHelp();
   // (the host's battleground built and warmed here first, if it isn't: game/biomeReady.ts)
-  afterBiome(biome, () => joinWhenWarm(biome, wave, seed, training));
+  afterBiome(biome, () => joinWhenWarm(biome, wave, seed, training, topts));
 }
-const joinWhenWarm = whenWarm(['fight'], (biome: BiomeId, wave: number, seed: number, training: boolean) => {
-  joinAsked = { biome, wave, seed, training, frames: JOIN_SHOWN_FRAMES };
+const joinWhenWarm = whenWarm(['fight'], (biome: BiomeId, wave: number, seed: number, training: boolean, topts: TrainingOpts) => {
+  joinAsked = { biome, wave, seed, training, topts, frames: JOIN_SHOWN_FRAMES };
 }, READYING.join);
 
 /** A guest that joined its party's run under way chose to watch it (net/watchJoin.ts, #956): readied as a start is,
@@ -792,36 +795,36 @@ function joinWhenShown() {
   if (!isGuest() || G.mode !== 'menu' || (watchAsked && watchSeen && !partnerInRun())) { joinAsked = null; watchAsked = null; showJoining(false); return; }
   if (!watchAsked) sendReadying(joiningShare());
   if (!joinAsked || --joinAsked.frames > 0) return;
-  const { biome, wave, seed, training, watch } = joinAsked;
+  const { biome, wave, seed, training, topts, watch } = joinAsked;
   joinAsked = null;
   watchAsked = null;
   if (watch) watchStart(watch);
-  else guestStart(biome, wave, seed, training);
+  else guestStart(biome, wave, seed, training, topts);
 }
 
 /** The run joined under way, begun watched: the fight's server told as a start tells it, no `inrun` (none waits). */
 function watchStart(w: RunWatch) {
   serverFightTold(w.fs);
   G.arena.setBiome(w.biome);
-  beginRun(w.wave, w.seed, w.training, null, true);
+  beginRun(w.wave, w.seed, w.training, null, true, w.topts);
   showJoining(false);
 }
 
-function guestStart(biome: BiomeId, wave: number, seed: number, training: boolean) {
+function guestStart(biome: BiomeId, wave: number, seed: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()) {
   G.arena.setBiome(biome);
-  beginRun(wave, seed, training);
+  beginRun(wave, seed, training, null, false, topts);
   showJoining(false);
   // (the host's countdown held till now: a slow device's readying outlasted it, and the wave came without it)
   sendInRun();
 }
 
-function beginRun(wave: number, seed: number, training = false, duel: DuelSetup | null = null, watching = false) {
+function beginRun(wave: number, seed: number, training = false, duel: DuelSetup | null = null, watching = false, topts: TrainingOpts = fairTrainingOpts()) {
   // (a way in that didn't ready its battleground, a dev build's wave picked: readied first, game/biomeReady.ts)
   if (!biomeReady(G.arena.biome)) {
-    void readyBiome(G.arena.biome).then(() => { if (G.mode === 'menu') beginRun(wave, seed, training, duel, watching); });
+    void readyBiome(G.arena.biome).then(() => { if (G.mode === 'menu') beginRun(wave, seed, training, duel, watching, topts); });
     return;
   }
-  runBegun(G.arena.biome, seed, training, !!duel);
+  runBegun(G.arena.biome, seed, training, !!duel, topts);
   endTrades('a run started');   // a trade in the lobby is off, nothing moved (net/trade.ts)
   clearGround();   // what's left on the lobby floor is lost
   fromDuel = !!duel;
@@ -846,7 +849,7 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
   syncAway();
   setZoom(1);
   G.arena.restoreProps();
-  startRun(wave, training, duel, watching);
+  startRun(wave, training, duel, watching, topts);
   renderSpoils();
   updateDuelHud();
 }
@@ -877,9 +880,21 @@ function toMenu(keepSummary = false) {
   enterMenu(keepSummary);
 }
 
-/** The host's battleground and starting wave, shown in the guests' lobbies. */
+/** The host's battleground, starting wave and ghost's options, shown in the guests' lobbies. */
 function sendLobbyChoice() {
-  if (!isGuest()) sendLobby(G.arena.biome, selectedWave(), trainingSelected());
+  if (!isGuest()) sendLobby(G.arena.biome, selectedWave(), trainingSelected(), selectedTrainingOpts());
+}
+
+/** The training fall's Rise: back on his feet, whole, where he fell, and the panel put away. */
+function reviveFall() {
+  hideSummary();
+  reviveTrainingFall();
+}
+
+/** The training fall's Begin-again: the wave from its countdown, on every game, and the panel put away. */
+function restartFall() {
+  hideSummary();
+  restartTrainingWave();
 }
 
 /** The summary closed: back to the lobby, or (in co-op, with the run still on) watch the others; over the lobby, a
