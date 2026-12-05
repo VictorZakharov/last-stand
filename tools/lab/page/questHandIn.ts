@@ -164,6 +164,9 @@ export async function notCompleteYet(lab: Lab, hq: HollisQuestApi, canary: boole
   if (canary) quest().querySelector('.q-done')!.textContent = '';
   out.moments.push(await lab.screen('quest-all-found', ['all ten found: back to Hollis, nothing complete yet']));
   out.moments.push(await lab.screen('quest-handin-mark', ['all ten found: the marker over the library’s door']));
+  const doorAt = new Vec3(door.x, groundHeight(door.x, door.z) + 2, door.z);
+  out.moments.push(lab.picture('quest-handin-mark-door', ['above'],
+    ['all ten found: the gold marker over the library’s door'], { at: doorAt, distance: 6 }));
   return out;
 }
 
