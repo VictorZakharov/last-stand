@@ -23,6 +23,7 @@ import { particles, col } from '../fx/particles';
 import { mulberry, rand } from '../util';
 import { joinParts, seatWoods, STOOL_R } from './stool';
 import { bannerGeo, CRYPT_ENV } from './crypt';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildFire, emberMat, type FireLog } from './fire';
 import { boxWithUV, mergeStill, staticShadow, type BiomeLook, type Updater } from './props';
 import { Wall } from './wall';
@@ -550,39 +551,203 @@ export function againstWall(object: THREE.Object3D, side: WallSide): void {
   object.userData.againstWall = side;
 }
 
-/** A bookcase against a wall (its frame, facing +z) at x, `w` wide: its carcass, shelves, and books of every colour
- *  and height on them, one instanced mesh, some leaning. */
+/** how many spine designs the room's books share, and each one's canvas (px) */
+export const SPINES = 5;
+const SPINE_PX = { w: 64, h: 256 };
+/** the books' colours: leathers and cloths, deep and warm (each a spine's paint is multiplied by) */
+export const BOOK_COLOURS = [0x7a1e16, 0x2a4a2a, 0x24304e, 0x6a4418, 0x4a1c3a, 0x8a6a2a, 0x3a3030, 0x5a2a10, 0x2a4a4a, 0x8a3a1a];
+
+/** Every book of the room: a matrix and a colour for each of the spine designs (one instanced mesh each). */
+export type Shelving = { matrices: THREE.Matrix4[]; colours: THREE.Color[] }[];
+
+/** A spine's canvas: a pale leather the book's colour tints, its bands, ribs, label and title, by its design. */
+function spineCanvas(design: number, seed: number): HTMLCanvasElement {
+  const { w, h } = SPINE_PX;
+  const c = canvasOf(w, h), cx = ctx2d(c), rng = mulberry(seed);
+  cx.fillStyle = '#d8d0c4';
+  cx.fillRect(0, 0, w, h);
+  // (leather's grain, and its spine rounded: darker to its edges; the strip at u 0 left plain for the other faces)
+  for (let k = 0; k < 500; k++) {
+    cx.fillStyle = `rgba(60,40,30,${0.04 + rng() * 0.08})`;
+    cx.fillRect(4 + rng() * (w - 4), rng() * h, 1 + rng() * 2, 1 + rng() * 2);
+  }
+  const shade = cx.createLinearGradient(4, 0, w, 0);
+  shade.addColorStop(0, 'rgba(0,0,0,0.35)'); shade.addColorStop(0.5, 'rgba(255,255,255,0.08)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+  cx.fillStyle = shade;
+  cx.fillRect(4, 0, w - 4, h);
+  const gold = '#f4e4b0', dark = 'rgba(30,20,10,0.6)';
+  const band = (y: number, t: number) => { cx.fillStyle = gold; cx.fillRect(4, y, w - 4, t); };
+  const rib = (y: number) => { cx.fillStyle = dark; cx.fillRect(4, y, w - 4, 3); cx.fillStyle = 'rgba(255,255,255,0.25)'; cx.fillRect(4, y + 3, w - 4, 2); };
+  const title = (y: number, rows: number) => {
+    cx.fillStyle = gold;
+    for (let r = 0; r < rows; r++) cx.fillRect(14 + rng() * 6, y + r * 9, w - 32 - rng() * 10, 3);
+  };
+  if (design === 0) { band(14, 5); band(24, 2); band(h - 30, 2); band(h - 22, 5); title(60, 3); }
+  if (design === 1) { for (const y of [30, 80, 130, 180, 226]) rib(y); title(96, 2); }
+  if (design === 2) {
+    cx.fillStyle = '#efe4c8'; cx.fillRect(12, 50, w - 20, 60);
+    cx.strokeStyle = '#3a2a1a'; cx.lineWidth = 2; cx.strokeRect(14, 52, w - 24, 56);
+    cx.fillStyle = '#3a2a1a'; for (let r = 0; r < 3; r++) cx.fillRect(18, 64 + r * 12, w - 34, 3);
+    band(h - 18, 4);
+  }
+  if (design === 3) { band(8, 3); band(h - 12, 3); cx.fillStyle = gold; cx.beginPath(); cx.arc(w / 2 + 2, h / 2, 9, 0, Math.PI * 2); cx.fill(); title(40, 2); }
+  if (design === 4) { for (let y = 20; y < h - 10; y += 46) { band(y, 2); band(y + 6, 2); } }
+  return c;
+}
+
+/** One book's model, for the shelves (as the village library's: its own bookcase builder): a unit box (its thickness
+ *  x, its height y, its depth z, its spine +z), two boards round a block of pages set in from them at the head, the
+ *  foot and the fore-edge, and a rounded spine the whole height of the book joining the boards, capped at both ends,
+ *  so from its spine's side only the cover shows. The cover (the spine's canvas across the spine, its plain strip on
+ *  the boards and caps) and the pages are apart for the shelves (each book's colour is its cover's alone: one
+ *  instanced colour tinted the pages too), merged as two groups for a book of its own; `lying` that one laid flat
+ *  (its height x, its thickness y). Only the faces that can show are kept: 42 triangles a book, where a box was 12. */
+const BOOK = { board: 0.12, spine: 0.07, inset: 0.03, round: 4 };
+interface BookParts { cover: THREE.BufferGeometry; pages: THREE.BufferGeometry; whole: THREE.BufferGeometry; lying: THREE.BufferGeometry }
+let bookParts: BookParts | null = null;
+export function bookModel(): BookParts {
+  if (bookParts) return bookParts;
+  const { board: B, spine: S, inset: IN, round: R } = BOOK;
+  /** a geometry's faces (its groups by index) alone, unindexed */
+  const faces = (g: THREE.BufferGeometry, keep: number[], plain = false) => {
+    const flat = g.toNonIndexed(), out: THREE.BufferGeometry[] = [];
+    for (const k of keep) {
+      const { start, count } = g.groups[k];
+      const part = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'uv'] as const) {
+        const a = flat.attributes[name] as THREE.BufferAttribute;
+        part.setAttribute(name, new THREE.BufferAttribute((a.array as Float32Array).slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
+      }
+      if (plain) { const uv = part.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.03, 0.5); }
+      out.push(part);
+    }
+    return mergeGeometries(out)!;
+  };
+  // (the boards: both faces, the head, the foot and the fore-edge; the side by the spine is inside it)
+  const boards = [-1, 1].map((sd) => faces(new THREE.BoxGeometry(B, 1, 1 - S).translate(sd * (0.5 - B / 2), 0, -S / 2), [0, 1, 2, 3, 5], true));
+  // (the spine: half round, the whole height, its two ends capped)
+  const round = new THREE.CylinderGeometry(0.5, 0.5, 1, R, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, S * 2).translate(0, 0, 0.5 - S);
+  const cover = mergeGeometries([faces(round, [0]), faces(round, [1, 2], true), ...boards])!;
+  // (the pages: their head, foot and fore-edge, set in from the boards' edges)
+  const pages = faces(new THREE.BoxGeometry(1 - B * 2, 1 - IN * 2, 1 - S - IN).translate(0, 0, (IN - S) / 2), [2, 3, 5]);
+  const whole = mergeGeometries([cover, pages], true)!;
+  bookParts = { cover, pages, whole, lying: whole.clone().rotateZ(Math.PI / 2) };
+  return bookParts;
+}
+
+/** each spine design's material, made once: the shelves' books' */
+const spineMaterials: THREE.MeshStandardMaterial[] = [];
+export const spineMaterial = (design: number) => (spineMaterials[design] ??= new THREE.MeshStandardMaterial({ map: textureFromCanvas(spineCanvas(design, 300 + design)), roughness: 0.75 }));
+
+/** A wall's books drawn (`bookModel`), into `g`: an instanced mesh of covers for each spine, every book its own matrix
+ *  and colour, and one of the wall's every book's pages, uncoloured, each spine's books from its `offset` on. Returns
+ *  each spine's covers with their books (none for a spine no book of the wall's has). `prefix` names the meshes (the
+ *  library's own name, read by the harnesses). */
+export function shelve(g: THREE.Object3D, shelving: Shelving, paper: THREE.Material, prefix = 'shelf books'): ShelfMesh[] {
+  const { cover, pages: leaves } = bookModel();
+  const meshes: ShelfMesh[] = [];
+  const pages = new THREE.InstancedMesh(leaves, paper, shelving.reduce((n, s) => n + s.matrices.length, 0));
+  let at = 0;
+  shelving.forEach(({ matrices, colours }, design) => {
+    if (!matrices.length) return;
+    const mesh = new THREE.InstancedMesh(cover, spineMaterial(design), matrices.length);
+    matrices.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, colours[i]); pages.setMatrixAt(at + i, m); });
+    meshes.push({ mesh, pages, offset: at, matrices, colours });
+    at += matrices.length;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.name = `${prefix} ${design}`;
+    g.add(mesh);
+  });
+  pages.castShadow = pages.receiveShadow = true;
+  pages.name = `${prefix} pages`;
+  g.add(pages);
+  return meshes;
+}
+
+/** a spine's books on a wall's shelves: their covers' instanced mesh, the wall's pages' and where theirs begin in it,
+ *  and each one's matrix (the room's) and colour */
+export interface ShelfMesh { mesh: THREE.InstancedMesh; pages: THREE.InstancedMesh; offset: number; matrices: THREE.Matrix4[]; colours: THREE.Color[] }
+
+/** A wall's books shelved apart from the others', so they go with their wall as the camera cuts it away. */
+export const shelvingOf = (): Shelving => Array.from({ length: SPINES }, () => ({ matrices: [], colours: [] }));
+
+/** A book put on the room's shelving: in `frame`'s space at `at`, sized `size` (thick, tall, deep), turned by `turn`. */
+export function addBook(shelving: Shelving, frame: THREE.Object3D, at: THREE.Vector3, size: THREE.Vector3, turn: THREE.Euler,
+  rng: () => number): void {
+  frame.updateMatrix();
+  const local = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromEuler(turn), size);
+  const design = (rng() * SPINES) | 0;
+  shelving[design].matrices.push(local.premultiply(frame.matrix));
+  shelving[design].colours.push(new THREE.Color(BOOK_COLOURS[(rng() * BOOK_COLOURS.length) | 0]).multiplyScalar(0.75 + rng() * 0.45));
+}
+
+/** A book lying flat on `shelving` (`frame`'s space), its foot's middle at (x, y, z), `thick` high, `tall` long and `deep`
+ *  wide, turned `turn` about the upright. */
+export function lieBook(shelving: Shelving, frame: THREE.Object3D, x: number, y: number, z: number, thick: number, tall: number, deep: number,
+  turn: number, rng: () => number): void {
+  addBook(shelving, frame, new THREE.Vector3(x, y + thick / 2, z), new THREE.Vector3(thick, tall, deep), new THREE.Euler(0, turn, Math.PI / 2), rng);
+}
+
+/** A shelf's books from `from` to `to` along it (the case's frame, its shelf's top at `y`, `space` m clear over it):
+ *  rows standing, now and then one leaning on the last, a stack laid flat, a gap, or a jar. */
+export function shelfOfBooks(g: THREE.Object3D, M: Mats, shelving: Shelving, frame: THREE.Object3D, from: number, to: number,
+  y: number, space: number, rng: () => number): void {
+  void g;
+  let at = from;
+  while (at < to - 0.05) {
+    const roll = rng();
+    if (roll < 0.07 && to - at > 0.3) {
+      // (a stack laid flat, spines out)
+      const n = 2 + ((rng() * 4) | 0);
+      const wide = 0.2 + rng() * 0.08;
+      let h = y;
+      for (let k = 0; k < n; k++) {
+        const thick = 0.035 + rng() * 0.03;
+        addBook(shelving, frame, new THREE.Vector3(at + wide / 2 + (rng() - 0.5) * 0.02, h + thick / 2, 0.16),
+          new THREE.Vector3(thick, wide, 0.2 + rng() * 0.05), new THREE.Euler(0, (rng() - 0.5) * 0.15, Math.PI / 2), rng);
+        h += thick;
+      }
+      at += wide + 0.03;
+      continue;
+    }
+    if (roll < 0.1) {
+      // (a little clay jar, or nothing)
+      if (rng() < 0.5) {
+        const jar = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.05, 0.05], [0.04, 0.11], [0.025, 0.13], [0.03, 0.15], [0, 0.15]]
+          .map(([r, yy]) => new THREE.Vector2(r, yy)), 10), M.oak);
+        jar.position.set(at + 0.06, y, 0.18);
+        frame.add(jar);
+      }
+      at += 0.14;
+      continue;
+    }
+    const thick = 0.03 + rng() * 0.045, tall = Math.min(space - 0.03, 0.17 + rng() * 0.16), deep = 0.17 + rng() * 0.08;
+    const lean = rng() < 0.06 ? (0.18 + rng() * 0.22) : 0;
+    addBook(shelving, frame, new THREE.Vector3(at + thick / 2 + lean * tall * 0.5, y + tall / 2 * Math.cos(lean), deep / 2 + 0.04),
+      new THREE.Vector3(thick, tall, deep), new THREE.Euler(0, 0, -lean), rng);
+    at += thick + 0.003 + lean * tall;
+  }
+}
+
+/** A bookcase against a wall (its frame, facing +z) at x, `w` wide: its carcass, shelves, and the library's detailed
+ *  book models on them (`shelfOfBooks`, one builder for every shelf in the village), some leaning, some stacked flat. */
 export function bookcase(g: THREE.Object3D, M: Mats, x: number, w: number, high: number, rng: () => number): void {
   const D = 0.38, shelves = 5;
   for (const sx of [-1, 1]) box(g, 0.06, high, D, x + sx * (w / 2 - 0.03), 0, D / 2, M.panel);
   box(g, w, 0.06, D, x, high - 0.06, D / 2, M.panel);
   box(g, w, 0.02, 0.02, x, 0, 0.01, M.panel);
   box(g, w - 0.1, high, 0.02, x, 0, 0.012, M.timber);
-  const rows: number[] = [];
+  const shelfH = (high - 0.2) / shelves;
+  // (the books in a frame of their own, at no turn from the case's: `shelfOfBooks` lays them in its frame's space)
+  const shelf = new THREE.Group();
+  g.add(shelf);
+  const shelving = shelvingOf();
   for (let k = 0; k < shelves; k++) {
     const y = 0.08 + k * (high - 0.2) / shelves;
     box(g, w - 0.1, 0.035, D - 0.02, x, y, D / 2, M.panel);
-    rows.push(y + 0.035);
+    shelfOfBooks(g, M, shelving, shelf, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.035, shelfH - 0.04, rng);
   }
-  const books: THREE.Matrix4[] = [], colours: THREE.Color[] = [];
-  const palette = [0x6a1a14, 0x1e3a24, 0x23304e, 0x5a3a14, 0x3a1830, 0x7a5a20, 0x2a2a2a, 0x4a1a0a, 0x284a4a];
-  const shelfH = (high - 0.2) / shelves;
-  for (const y of rows) {
-    let at = x - w / 2 + 0.1;
-    while (at < x + w / 2 - 0.12) {
-      const thick = 0.03 + rng() * 0.04, tall = Math.min(shelfH - 0.06, 0.18 + rng() * 0.14), deep = 0.18 + rng() * 0.08;
-      if (rng() < 0.06) { at += 0.06; continue; }
-      const lean = rng() < 0.08 ? 0.25 : 0;
-      books.push(new THREE.Matrix4().compose(new THREE.Vector3(at + thick / 2 + lean * 0.05, y + tall / 2, deep / 2 + 0.04),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -lean)), new THREE.Vector3(thick, tall, deep)));
-      colours.push(new THREE.Color(palette[(rng() * palette.length) | 0]).multiplyScalar(0.7 + rng() * 0.5));
-      at += thick + 0.004;
-    }
-  }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M.leather, books.length);
-  books.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, colours[i]); });
-  mesh.castShadow = mesh.receiveShadow = true;
-  g.add(mesh);
+  shelve(shelf, shelving, M.paper);
 }
 
 /** A table on its legs at (x, z), `w` by `d` and `high`, its top oak. Its circles into `obstacles`. */
