@@ -42,6 +42,13 @@ const PLUSH_MOST = 0.006;
 const CLEAR_OF_TABLE = 0.02;
 
 const found = (): Found => ({ lines: [], problems: [], moments: [] });
+
+/** The hand-in markers over the library's door and over Hollis himself: branch-only, read where this tree has them
+ *  so an A/B's main side, whose house marks know no such labels, still loads. */
+const { hollisHandInMark: handInMark, hollisHandInTalkMark: talkMarkOf } = (houseMarks as unknown as {
+  hollisHandInMark?: () => { label: Label; says: string } | undefined;
+  hollisHandInTalkMark?: () => { label: Label; says: string } | undefined;
+});
 const quest = (): HTMLElement => document.querySelector<HTMLElement>('#quest')!;
 const textOf = (selector: string): string => document.querySelector(selector)?.textContent ?? '';
 
@@ -135,11 +142,6 @@ export async function notCompleteYet(lab: Lab, hq: HollisQuestApi, canary: boole
   const door = outsideOf('library');
   await stand(lab, [door.x, door.z], door.facing + Math.PI);
   await lab.step(5);
-  // (the hand-in marker over the library's door: branch-only, read where this tree has it so an A/B's main
-  // side, whose house marks know no such label, still loads)
-  const handInMark = (houseMarks as unknown as {
-    hollisHandInMark?: () => { label: Label; says: string } | undefined;
-  }).hollisHandInMark;
   if (canary) handInMark?.()?.label.remove();
   const mark = handInMark?.();
   const marked = !!mark && mark.label.shown && !!mark.label.slot;
@@ -227,6 +229,17 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
   if (G.arena.room !== 'library') enterRoom('library');
   await lab.until(() => G.arena.room === 'library', 600, 'never got into the library');
   await lab.step(15);
+  // (the smaller hand-in marker over Hollis himself indoors: the door's is out of sight in here)
+  if (canary) talkMarkOf?.()?.label.remove();
+  const talkMark = talkMarkOf?.();
+  const talkShown = !!talkMark && talkMark.label.shown && !!talkMark.label.slot;
+  out.lines.push(`hand-in talk mark: ${talkShown ? `shown "${talkMark!.says}"` : 'NOT shown'}`);
+  if (!talkShown) out.problems.push(`quest: no hand-in talk mark over Hollis with all ten found${canary ? ' (canary)' : ''}`);
+  else {
+    if (!talkMark!.says.includes('Hollis')) out.problems.push('quest: the hand-in talk mark names nothing of Hollis');
+    if (canary) out.problems.push('quest: the hand-in talk mark still shown with its label removed (canary missed)');
+  }
+  out.moments.push(await lab.screen('quest-handin-talk-mark', ['all ten found: the talk mark over Hollis in the library']));
   // (held at his table, where he's talked to across it, so each run is the same)
   const room = G.arena.rooms!.library;
   const rounds = room.rounds?.();

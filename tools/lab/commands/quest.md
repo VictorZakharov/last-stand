@@ -42,7 +42,8 @@ import: on main's side of an `--ab` they are missing and it reports "not in this
   sending him back to Hollis, nothing "complete" on the page and no artifact card; a
   big gold "Hollis · Collect reward ▼" marker stands over the library's door out of doors, and a gold ring
   and dot at its door on the minimap, till the hand-in.
-- the hand-in at Hollis's table (held there): the reply "I found all ten pages", marked;
+- the hand-in at Hollis's table (held there): a smaller gold "Talk to Hollis · hand in the quest ▼" marker
+  over Hollis himself (the door's marker is out of sight indoors); the reply "I found all ten pages", marked;
   his arms out and the circlet lying on both his open palms (its lowest point on his
   hands, none of it more than 8 mm in), level, its front within 40° of the way to the
   hero, at least 2 cm clear of his table and book (pictured close up, from above and
