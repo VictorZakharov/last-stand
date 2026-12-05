@@ -13,18 +13,24 @@ import type { TextStyle } from './overlay/paint';
 import { uiScales } from './scale';
 import { skillArt } from './skillArt';
 import { FACE, artLoaded, faceKey, paintFace, type SlotFace } from './slotFace';
+import { BEVEL, CREST, KEEL, paintBevel, paintCrest, paintKeel } from './barArt';
 
-/** the slot's side and its gap after a separator (`.slot`, `.slot.sep`), the tray's gap and padding (`#hotbar`) */
+/** the slot's side (its face and a 1 px black border), its gap after a separator (`.slot.sep`), the tray's gap and
+ *  padding (top, sides, foot) */
 const SLOT = 62;
 const SEP = 10;
-const GAP = 6;
-const PAD: [number, number] = [7, 12];
-/** the tray's border and its corners (`frame` in _mixins.scss: 2 px of the frame's dark) */
+const GAP = 4;
+const PAD: [number, number, number] = [8, 12, 4];
+/** the key's tab under a slot, over the bevel's foot by `over` (its letter stood in the slot's corner before) */
+const TAB = { h: 16, w: 22, over: 7 };
+const TAB_FILL: [string, string] = ['#2a221c', '#0d0a08'];
+const TAB_LINE = '#b8894a';
+/** the tray: a dark-metal plate in a gold border, a faint gold line inside it */
 const BORDER = 2;
-const RADIUS = 4;
-const FRAME_DARK = '#4a3620';
-const TRAY: [string, string] = ['#1a1614', '#0a0909'];
-const TRAY_LINE = 'rgba(160, 124, 70, .6)';
+const RADIUS = 8;
+const FRAME_DARK = '#a57a3c';
+const TRAY: [string, string] = ['#2c2520', '#0c0a09'];
+const TRAY_LINE = 'rgba(250, 215, 140, .28)';
 const TRAY_SHADOW = { blur: 14, y: 6, color: 'rgba(0,0,0,.8)' };
 /** a cast's glow round its slot (`.slot.active`'s `0 0 12px rgba($highlight, .6)`) */
 const CAST_GLOW = { blur: 12, color: 'rgba(240,200,96,.6)' };
@@ -33,13 +39,15 @@ const SECONDS: TextStyle = {
   face: 'display', size: 20, weight: 700, color: '#fff', shadows: [{ x: 0, y: 0, blur: 4, color: '#000' }],
 };
 const KEY: TextStyle = {
-  face: 'body', size: 12, weight: 700, color: '#fff',
+  face: 'body', size: 12, weight: 700, color: '#f6e4b4',
   shadows: [{ x: 0, y: 0, blur: 3, color: '#000' }, { x: 0, y: 0, blur: 3, color: '#000' }],
 };
 
 /** A slot drawn: its panels, the page's slot it follows, and cached DOM refs to avoid 28 `querySelector`s a frame. */
 interface DrawnSlot {
   page: HTMLElement;
+  /** the slot's bevel and key tab round it (what's taken away with it) */
+  cell: Panel;
   root: Panel;
   face: Panel;
   cooldown: Panel;
@@ -73,9 +81,19 @@ export function makeHotbar(parent: Panel): Hotbar {
   // (its black ring and its shadow, laid out as if they weren't there, as CSS's box-shadow is)
   const root = new Panel(parent, { border: 1, margin: -1 }, { border: '#000', radius: RADIUS + 1, shadow: TRAY_SHADOW });
   const tray = new Panel(root, {
-    position: 'relative', direction: 'row', alignItems: 'center', gap: GAP, padding: PAD, border: BORDER,
+    position: 'relative', direction: 'row', alignItems: 'start', gap: GAP,
+    padding: [PAD[0], PAD[1], PAD[2], PAD[1]], border: BORDER,
   }, { fill: TRAY, border: FRAME_DARK, radius: RADIUS });
   new Panel(tray, { position: 'absolute', inset: 0, border: 1 }, { border: TRAY_LINE, radius: RADIUS - BORDER });
+  // (the crest over the tray's top and the jewel under its foot, centred, taking no room: `barArt.ts`)
+  const crestAt = new Panel(tray, {
+    position: 'absolute', inset: [-(CREST.h - CREST.over) - BORDER, 0, 'auto', 0], direction: 'row', justify: 'center',
+  });
+  new Panel(crestAt, { width: CREST.w, height: CREST.h }).picture('barCrest', CREST.w, CREST.h, paintCrest(), true);
+  const keelAt = new Panel(tray, {
+    position: 'absolute', inset: ['auto', 0, -(KEEL.h - KEEL.over) - BORDER, 0], direction: 'row', justify: 'center',
+  });
+  new Panel(keelAt, { width: KEEL.w, height: KEEL.h }).picture('barKeel', KEEL.w, KEEL.h, paintKeel(), true);
   const page = document.getElementById('hotbar');
   if (page) standIn(page, tray);
   return { root, tray, slots: [] };
@@ -83,18 +101,26 @@ export function makeHotbar(parent: Panel): Hotbar {
 
 /** A slot made at the tray's end for the page's slot `page`. */
 function makeSlot(tray: Panel, page: HTMLElement): DrawnSlot {
-  const root = new Panel(tray, {
-    width: SLOT, height: SLOT, border: 1, overflow: 'hidden', margin: [0, 0, 0, page.classList.contains('sep') ? SEP : 0],
-  }, { border: '#000', radius: 3 });
+  // (a column: the slot in its gold bevel, its key's tab under it)
+  const cell = new Panel(tray, {
+    direction: 'column', alignItems: 'center', margin: [0, 0, 0, page.classList.contains('sep') ? SEP : 0],
+  });
+  const bevel = new Panel(cell, { width: BEVEL, height: BEVEL, alignItems: 'center', justify: 'center' })
+    .picture('slotBevel', BEVEL, BEVEL, paintBevel(), true);
+  const root = new Panel(bevel, { width: SLOT, height: SLOT, border: 1, overflow: 'hidden' }, { border: '#000', radius: 3 });
   const inner = { position: 'absolute', inset: 0 } as const;
   const face = new Panel(root, { ...inner, width: FACE, height: FACE }, { radius: 2 });
   const cooldown = new Panel(root, inner, { fill: COOLDOWN, radius: 2, sweep: 0 });
   const middle = new Panel(root, { ...inner, alignItems: 'center', justify: 'center' });
   const seconds = new Panel(middle, {});
-  const key = new Panel(root, { position: 'absolute', inset: ['auto', 4, 2, 'auto'] });
+  const tab = new Panel(cell, {
+    minWidth: TAB.w, height: TAB.h, padding: [0, 5], margin: [-TAB.over, 0, 0, 0], border: 1,
+    alignItems: 'center', justify: 'center',
+  }, { fill: TAB_FILL, border: TAB_LINE, radius: 3, shadow: { blur: 4, color: 'rgba(0,0,0,.7)' } });
+  const key = new Panel(tab, {});
   tips(root, page);
   return {
-    page, root, face, cooldown, seconds, key,
+    page, cell, root, face, cooldown, seconds, key,
     cdEl: page.querySelector<HTMLElement>('.cd'),
     cdtEl: page.querySelector<HTMLElement>('.cdt'),
     keyEl: page.querySelector<HTMLElement>('.key'),
@@ -115,7 +141,7 @@ function makeSlot(tray: Panel, page: HTMLElement): DrawnSlot {
 function dropSlot(slot: DrawnSlot): void {
   untipped(slot.root);
   noStandIn(slot.page);
-  slot.root.remove();
+  slot.cell.remove();
 }
 
 /** The address of a painted icon in `icon`'s background, if it has one. */
@@ -253,7 +279,10 @@ export function followHotbar(bar: Hotbar, page: HTMLElement): void {
 }
 
 /** The tray's height (px), as the page lays it out: the bottom bar's row is as tall. */
-export const HOTBAR_HEIGHT = SLOT + PAD[0] * 2 + BORDER * 2;
+export const HOTBAR_HEIGHT = BEVEL + TAB.h - TAB.over + PAD[0] + PAD[2] + BORDER * 2;
+
+/** how far the crest rises over the tray's top (px): what stands over the bar stands clear of it */
+export const CREST_RISE = CREST.h - CREST.over;
 
 /** The tray's width with `bar`'s slots (px), as the page lays it out: its ring's room in the bottom bar. */
 export const hotbarWidth = (bar: Hotbar): number => trayWidth(bar.slots.map((slot) => slot.page));
@@ -268,5 +297,5 @@ export function pageHotbarWidth(page: HTMLElement): number {
 function trayWidth(slots: readonly Element[]): number {
   const n = slots.length;
   const seps = slots.filter((slot) => slot.classList.contains('sep')).length;
-  return BORDER * 2 + PAD[1] * 2 + n * SLOT + Math.max(0, n - 1) * GAP + seps * SEP;
+  return BORDER * 2 + PAD[1] * 2 + n * BEVEL +Math.max(0, n - 1) * GAP + seps * SEP;
 }
