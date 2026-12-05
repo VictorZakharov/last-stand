@@ -36,6 +36,8 @@ const FRAME_DARK = '#a57a3c';
 const WELL: [string, string] = ['#0a0808', '#1a1414'];
 const LIFE = ['#ff6a52', '#c8161f', '#5a0307'];
 const ENERGY = ['#86f6ec', '#14a39a', '#053c3a'];
+/** the row's foot over the window's (px of the HUD): the jewel under the keys reaches 13 px below it */
+const BAR_FOOT = 15;
 /** the room an orb and its scroll take beside a desktop bar (px of the HUD: the orb less the pill under it) */
 const ORB_ROOM = ORB - ORB_OVERLAP + WING.out;
 /** the dark plate behind the bars and the orbs, from orb's middle to orb's middle: its height, its rim */
@@ -233,7 +235,7 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
   // (the number over its name, centred in what the orb leaves of the pill)
   const tucked = touch ? 0 : ORB_OVERLAP;
   const middle = new Panel(bar, {
-    position: 'absolute', inset: 0, alignItems: 'center', justify: 'center',
+    position: 'absolute', inset: 0, direction: 'column', alignItems: 'center', justify: 'center',
     padding: life ? [0, 0, 0, tucked] : [0, tucked, 0, 0],
   });
   const text = new Panel(middle, {});
@@ -319,7 +321,7 @@ function make(touch: boolean, w = DESKTOP.w): Drawn {
   const fit = touch ? { ...TOUCH, w: touchBarWidth() } : { ...DESKTOP, w };
   const root = new Panel(null, touch
     ? { position: 'absolute', direction: 'column', alignItems: 'stretch', gap: 4 }
-    : { position: 'absolute', inset: ['auto', 0, 12, 0], direction: 'row', justify: 'center' }, {}, scaled);
+    : { position: 'absolute', inset: ['auto', 0, BAR_FOOT, 0], direction: 'row', justify: 'center' }, {}, scaled);
   const row = touch ? root : new Panel(root, { position: 'relative', direction: 'row', alignItems: 'center' });
   // (the plate behind it all, from the health's orb's middle to the energy's, drawn first: under the bars and keys)
   const plate = touch ? null : makePlate(row);
@@ -528,7 +530,7 @@ function follow(): void {
   } else {
     // (with the bag open, in the middle of the room its panel leaves at the window's left)
     const right = bag ? (innerWidth - room) / (uiScales.hud || 1) : 0;
-    d.root.style({ inset: ['auto', right, 12, 0] });
+    d.root.style({ inset: ['auto', right, BAR_FOOT, 0] });
   }
   followBar(d.life);
   followBar(d.energy);

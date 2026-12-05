@@ -13,7 +13,7 @@ export const ORB_OVERLAP = 26;
 export const WING = { w: 30, h: 76, out: 14 };
 /** the crest over the skill bar and the jewel under it (their boxes, and how far each sits over the tray's edge) */
 export const CREST = { w: 150, h: 44, over: 14 };
-export const KEEL = { w: 40, h: 18, over: 9 };
+export const KEEL = { w: 40, h: 16, over: 3 };
 /** a slot's bevel: its box round the slot (px), the gold band's width */
 export const BEVEL = 72;
 const BAND = 4;
