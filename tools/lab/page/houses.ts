@@ -22,6 +22,7 @@ import { faceCamera, settleCamera, viewMode, type ViewMode } from '../../../src/
 import { groundHeight } from '../../../src/world/ground';
 import { toVillage } from './village';
 import { holdThroughDoor } from './housesDoor';
+import { throughDoorway } from './housesDoorway';
 import { doorFacesSteady } from './housesFaces';
 import { plasterSeams, wallPictures } from './housesPlaster';
 import { ownZoom, zoomGivenBack, zoomInRoom } from './housesZoom';
@@ -48,8 +49,10 @@ const PLACED_WITHIN = 0.3;
 /** how far inside its walls' inner faces the hero walked into the back wall must still stand (m) */
 const KEPT_IN = 0.1;
 /** where across each room (x, m) a walk from the door to the back wall meets nothing standing in it (Homestead's
- *  between the round table and the stair, on under the loft's west end to the back wall) */
-const LANES: Record<RoomId, number> = { home: -2.95, records: -1.6, tavern: 2.2, library: -1.45, merchant: -3.2 };
+ *  between the round table and the stair, on under the loft's west end to the back wall; the records' far over to the
+ *  west: held into a wall a body slides along it toward its door, and from 1.6 m off the open doorway into the
+ *  Homestead he slid into it and through) */
+const LANES: Record<RoomId, number> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: -3.2 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
 const BACK_STOP: Record<RoomId, number> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
@@ -58,6 +61,8 @@ const DUMMY_KEPT = 0.05;
 /** each visit: the house and the view it's walked in */
 const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
   { id: 'home', view: 'top' },
+  // (over the shoulder too: its open doorway pictured from either side, the crest over it, the ledger by it)
+  { id: 'home', view: 'third' },
   { id: 'records', view: 'top' },
   { id: 'tavern', view: 'third' },
   { id: 'records', view: 'first' },
@@ -335,11 +340,14 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
   if (within) {
     await lab.until(() => G.arena.room === within, DOOR_FRAMES, `${within}'s door never took him in`);
     await lab.step(SETTLE);
-    const inner = villageObject(`${id}In`);
-    if (!inner) throw new Error(`lab: houses: ${within} has no door into ${id}`);
-    await stand(lab, inner.stand, Math.PI);
-    if (view !== 'top') moments.push(await lab.screen(`houses-${id}-door-in-${within}-${view}`));
-    problems.push(...await holdThroughDoor(lab, inner, moments, first ? `houses-${id}-hold-in-${view}` : null));
+    // (walked through its open doorway, no door to hold: pictured from before it first, the room beyond lit)
+    if (view !== 'top') {
+      await stand(lab, [0, -(HOUSES[within].half[1] - 1.9)], Math.PI);
+      moments.push(await lab.screen(`houses-${id}-doorway-from-${within}-${view}`));
+    }
+    const walked = await throughDoorway(lab, within, id);
+    lines.push(walked.line);
+    problems.push(...walked.problems);
   }
   await lab.until(() => G.arena.room === id, DOOR_FRAMES, `${id}'s door never took him in`);
   await lab.step(SETTLE, () => {
@@ -348,7 +356,8 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
   });
   const into = insideOf(id, within);
   const placed = Math.hypot(G.player.pos.x - into.x, G.player.pos.z - into.z);
-  if (placed > PLACED_WITHIN) problems.push(`${id}: he came in ${placed.toFixed(2)} m from the door's inside`);
+  // (a room within another's is walked into through its open doorway, where he comes out by it: `throughDoorway`)
+  if (!within && placed > PLACED_WITHIN) problems.push(`${id}: he came in ${placed.toFixed(2)} m from the door's inside`);
   if (villageShown()) problems.push(`${id}: the village is drawn inside the room`);
   if (!roomShown(id)) problems.push(`${id}: the room isn't shown`);
   const seenFoes = G.enemies.filter((e) => e.model.kit.u.uDissolve.value < 1).length;
@@ -411,20 +420,23 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     problems.push(...talk.problems);
     talkCaught = talk.caught;
   }
-  // (out by its door inside, held as going in was: pictured mid-hold, its frame and leaf as he sees them)
-  const way = villageObject(`${id}Out`)!;
-  await stand(lab, way.stand, 0);
-  if (view !== 'top') moments.push(await lab.screen(`houses-${id}-door-inside-${view}`));
+  // (out by its door inside, held as going in was: pictured mid-hold, its frame and leaf as he sees them; a room within
+  // another's walked out of through its open doorway, with no door to hold)
   const leaving = programs();
-  problems.push(...await holdThroughDoor(lab, way, moments, first ? `houses-${id}-hold-out-${view}` : null));
-  if (within) {
-    // (its door leads back into the room it's within, before the door in that one's back wall; then out of that one)
-    await lab.until(() => G.arena.room === within, DOOR_FRAMES, `${id}'s door never led back into ${within}`);
+  if (!within) {
+    const way = villageObject(`${id}Out`)!;
+    await stand(lab, way.stand, 0);
+    if (view !== 'top') moments.push(await lab.screen(`houses-${id}-door-inside-${view}`));
+    problems.push(...await holdThroughDoor(lab, way, moments, first ? `houses-${id}-hold-out-${view}` : null));
+  } else {
+    if (view !== 'top') {
+      await stand(lab, [0, HOUSES[id].half[1] - 1.9], 0);
+      moments.push(await lab.screen(`houses-${id}-doorway-inside-${view}`));
+    }
+    const walked = await throughDoorway(lab, id, within);
+    lines.push(walked.line);
+    problems.push(...walked.problems);
     await lab.step(SETTLE);
-    const back = insideOf(within, id);
-    const backAt = Math.hypot(G.player.pos.x - back.x, G.player.pos.z - back.z);
-    lines.push(`${id}: back into ${within} at ${G.player.pos.x.toFixed(2)},${G.player.pos.z.toFixed(2)}`);
-    if (backAt > PLACED_WITHIN) problems.push(`${id}: back in ${within} ${backAt.toFixed(2)} m from its back door`);
     const outer = villageObject(`${within}Out`)!;
     await stand(lab, outer.stand, 0);
     problems.push(...await holdThroughDoor(lab, outer, moments, null));

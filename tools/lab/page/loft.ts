@@ -33,6 +33,7 @@ import { putAway } from '../../../src/perf/consent';
 import { cameraYaw, faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
 import { STAIR_SIDE } from '../../../src/world/homeLoft';
 import { stand, viewAs } from './houses';
+import { loftFade } from './loftFade';
 import { toVillage } from './village';
 import { endFlight, flewFrom, flyTo, takeFlight, type Flown } from './perfFly';
 
@@ -491,6 +492,10 @@ async function canaries(lab: Lab): Promise<boolean[]> {
   } finally {
     G.arena.obstacles.splice(G.arena.obstacles.indexOf(block), 1);
   }
+  // (the loft thinned at once, as it was)
+  await viewAs(lab, 'top');
+  caught.push((await loftFade(lab, TABLE_GAP, SEAT, () => null, true)).problems.length > 0);
+  await viewAs(lab, 'third');
   caught.push(cameraWrong(new Vec3(0.6, 1.6, FRONT - 0.8), [], null, true) !== null);
   caught.push(cameraWrong(new Vec3(0.6, 4.9, FRONT - 0.8), [], null, true) !== null);
   caught.push(cameraWrong(new Vec3(0.6, 2.3, FRONT - 0.8), [], null, false) !== null);
@@ -513,6 +518,12 @@ export async function loft(lab: Lab, options: LoftOptions): Promise<Report> {
   await viewAs(lab, 'third');
   for (const w of WALKS) reads.push(await walked(lab, w, false));
   reads.push(await cameraRead(lab));
+  // (the loft thinning as he walks under it, from above, eased in and out)
+  await viewAs(lab, 'top');
+  const fade = await loftFade(lab, TABLE_GAP, SEAT, (at) => shot(at, 'loft: halfway thinned as he walks under it'));
+  reads.push(fade);
+  moments.push(...fade.moments);
+  await viewAs(lab, 'third');
   moments.push(...await inside(lab));
   const lines = reads.flatMap((read) => read.lines);
   const problems = reads.flatMap((read) => read.problems);

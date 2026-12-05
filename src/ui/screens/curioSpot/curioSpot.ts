@@ -25,7 +25,7 @@
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
-  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
+  curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
   type DecorId, type SpotId,
 } from '../../../data/decor';
 import { arrangementOf, keepArrangement, placed, shownCopies, slotCopies, type Arrangement } from '../../../loot/decor';
@@ -131,14 +131,16 @@ function showCard(here: SpotId, id: DecorId | null): void {
   }
   const pic = $('.cs-pic', box);
   pic.classList.toggle('bare', !id);
-  box.style.setProperty('--c', id ? rarityOf(DECOR[id].cost[1]).color : 'var(--ink-dim)');
+  box.style.setProperty('--c', id ? curioColour(id, (r) => rarityOf(r).color) : 'var(--ink-dim)');
+  box.classList.toggle('special', !!id && !!DECOR[id].special);
   if (id) picture(pic, id);
   else {
     pic.replaceChildren();
     pic.classList.remove('making');
   }
   $('.cs-name', box).textContent = id ? DECOR[id].name : 'Nothing here yet';
-  $('.cs-rarity', box).textContent = id ? `${rarityOf(DECOR[id].cost[1]).name} curio, on display` : 'An empty spot';
+  $('.cs-rarity', box).textContent = !id ? 'An empty spot'
+    : DECOR[id].special ? 'Hollis\u2019s gift, on display' : `${rarityOf(DECOR[id].cost[1]).name} curio, on display`;
   $('.cs-line', box).textContent = id ? DECOR[id].line : 'Choose one of your curios below to set it out here.';
 }
 
@@ -146,10 +148,10 @@ function showCard(here: SpotId, id: DecorId | null): void {
 function card(id: DecorId, here: SpotId, shown: Arrangement, copies: number): HTMLElement {
   const b = document.createElement('button');
   const on = shown.get(here) === id;
-  b.className = 'cs-item' + (id === chosen ? ' picked' : '') + (on ? ' here' : '');
+  b.className = 'cs-item' + (id === chosen ? ' picked' : '') + (on ? ' here' : '') + (DECOR[id].special ? ' special' : '');
   b.setAttribute('role', 'listitem');
   b.dataset.curio = id;
-  b.style.setProperty('--rc', rarityOf(DECOR[id].cost[1]).color);
+  b.style.setProperty('--rc', curioColour(id, (r) => rarityOf(r).color));
   b.innerHTML = '<span class="cs-ipic"></span><span class="cs-iname"></span><span class="cs-where"></span>';
   picture($('.cs-ipic', b), id);
   $('.cs-iname', b).textContent = DECOR[id].name;
@@ -172,21 +174,21 @@ function card(id: DecorId, here: SpotId, shown: Arrangement, copies: number): HT
  *  saying it's done. */
 function plan(here: SpotId, id: DecorId, shown: Arrangement): { word: string; line: string; done: string } {
   const there = shown.get(here) ?? null;
-  const name = DECOR[id].name;
+  const name = curioNamed(id), Name = curioNamed(id, true);
   const at = (slotCopies(G.profile).get(id) ?? 1) > shownCopies(shown, id) ? null : elsewhere(id, shown, here);
   if (!there && at) {
-    return { word: 'Place here', line: `The ${name} moves here from ${spotSaid(at)}.`, done: `The ${name} moved here.` };
+    return { word: 'Place here', line: `${Name} moves here from ${spotSaid(at)}.`, done: `${Name} moved here.` };
   }
   if (!there) {
-    return { word: 'Place here', line: `The ${name} comes out of storage to stand here.`, done: `The ${name} is set out here.` };
+    return { word: 'Place here', line: `${Name} comes out of storage to stand here.`, done: `${Name} is set out here.` };
   }
-  const other = DECOR[there].name;
+  const other = curioNamed(there);
   if (at) {
-    return { word: 'Swap', line: `The ${name} comes here from ${spotSaid(at)}, and the ${other} goes there.`,
-      done: `The ${name} and the ${other} swapped places.` };
+    return { word: 'Swap', line: `${Name} comes here from ${spotSaid(at)}, and ${other} goes there.`,
+      done: `${Name} and ${other} swapped places.` };
   }
-  return { word: 'Replace', line: `The ${name} comes out of storage, and the ${other} goes to storage.`,
-    done: `The ${name} stands here; the ${other} is in storage.` };
+  return { word: 'Replace', line: `${Name} comes out of storage, and ${other} goes to storage.`,
+    done: `${Name} stands here; ${other} is in storage.` };
 }
 
 /** The arrangement after curio `id` is put on `here`: a copy from storage while the slot has one there, else the one
@@ -309,7 +311,7 @@ function storeHere(): void {
   keep(placed(arrangementOf(G.profile), there, null, 1, spot)!);
   chosen = null;
   render(false);
-  $('#curio-spot .cs-said').textContent = `The ${DECOR[there].name} is in storage.`;
+  $('#curio-spot .cs-said').textContent = `${curioNamed(there, true)} is in storage.`;
 }
 
 /** Each spot's object named by what stands on the spot it shows as the arrangement is: a curio's name and Inspect
@@ -329,7 +331,7 @@ function nameSpots(): void {
     Object.defineProperty(o, 'verb', {
       get: () => {
         const id = standingOn(shownOf(at));
-        return id ? `Inspect the ${DECOR[id].name}` : 'Place a curio';
+        return id ? `Inspect ${curioNamed(id)}` : 'Place a curio';
       },
       configurable: true,
     });

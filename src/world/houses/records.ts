@@ -473,6 +473,10 @@ export function build(group: Node): Room {
   candle(g, M, cx, 1.2, cz, 0.16, CANDLE);
   obstacles.push({ x: cx, z: cz, r: 0.16, h: 1.3 });
   obstacles.push({ x: LEDGER.x, z: LEDGER.z, r: 0.42, h: 1.2 });
+  // (the camera kept off the lectern and its book as off a wall: let into it, the book's slab filled the frame over the
+  // back wall and read as cut through the trophy shield beyond, from Kenneth's review of #1076; arrows meet it too,
+  // bodies are kept off by its circle)
+  b.wall.add(lectern, false, 'beyond');
   // --- the west wall: bookcases round the board of bests; the Chronicle's lectern by the door ---
   const west = onWall(g, id, 'west');
   bookcase(west, M, -1.9, 1.5, 2.6, rng);
@@ -577,8 +581,16 @@ function drawCrest(cx: CanvasRenderingContext2D, w: number, h: number): void {
   for (let y = 0; y < h; y += 3) { cx.fillStyle = y % 6 ? 'rgba(0,0,0,0.08)' : 'rgba(255,200,160,0.05)'; cx.fillRect(0, y, w, 1); }
   cx.strokeStyle = '#c99a48'; cx.lineWidth = 10; cx.strokeRect(14, 14, w - 28, h - 60);
   cx.lineWidth = 3; cx.strokeRect(30, 30, w - 60, h - 92);
-  // (its shield sized to the hanging's height as well as its width: the hanging over the door is wider than tall)
-  const sw = Math.min(w * 0.3, h * 0.26), sx = w / 2, sy = h * 0.46 - sw * 0.2;
+  // (the name in a band under the inner border's top, its letters sized to the hanging's height as well as its width,
+  // and the shield in what's left under it, clear of the name and the border's foot: on the hanging over the inner
+  // door, wider than tall, the name sized by the width alone ran up into the border and the rod and down over the
+  // shield's crown, from Kenneth's review of #1076, "Issue with text, does not look right")
+  const inTop = 30, inFoot = h - 62, margin = 12;
+  const font = Math.round(Math.min(w * 0.075, (inFoot - inTop) * 0.13));
+  const nameY = inTop + margin + font / 2;
+  const shieldTop = nameY + font / 2 + margin, shieldFoot = inFoot - margin;
+  // (the shield from sw over its middle to 1.3 sw under it)
+  const sw = Math.min(w * 0.3, (shieldFoot - shieldTop) / 2.3), sx = w / 2, sy = shieldTop + sw;
   cx.beginPath();
   cx.moveTo(sx - sw, sy - sw); cx.lineTo(sx + sw, sy - sw); cx.lineTo(sx + sw, sy);
   cx.quadraticCurveTo(sx + sw, sy + sw * 0.9, sx, sy + sw * 1.3); cx.quadraticCurveTo(sx - sw, sy + sw * 0.9, sx - sw, sy);
@@ -593,9 +605,9 @@ function drawCrest(cx: CanvasRenderingContext2D, w: number, h: number): void {
   cx.fillRect(sx - 7, sy - sw * 0.1, 14, sw * 0.6);
   cx.beginPath(); cx.arc(sx, sy - sw * 0.25, sw * 0.42, 0, Math.PI * 2); cx.fill();
   cx.fillStyle = '#e8c870';
-  cx.font = `700 ${Math.round(w * 0.08)}px ${DISPLAY}`;
+  cx.font = `700 ${font}px ${DISPLAY}`;
   cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillText('WARDENHOLLOW', sx, h * 0.12, w - 80);
+  cx.fillText('WARDENHOLLOW', sx, nameY, w - inTop * 2 - margin * 2);
   // (the tassels along its foot)
   for (let x = 24; x < w - 20; x += 18) { cx.fillStyle = '#c99a48'; cx.fillRect(x, h - 46, 6, 40); }
 }

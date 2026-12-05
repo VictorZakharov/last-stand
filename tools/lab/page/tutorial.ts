@@ -13,6 +13,7 @@ import { G } from '../../../src/state';
 import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { setView } from '../../../src/core/renderer';
 import * as shaders from '../../../src/core/shaders';
+import { throughDoorway } from './housesDoorway';
 
 const { programsCompiledInGame } = shaders;
 import { setTraceConsent, traceConsent } from '../../../src/perf/consent';
@@ -332,12 +333,9 @@ export async function tutorial(lab: Lab, options: TutorialOptions): Promise<Repo
     check(objectNear() === door, `at the house's door the object near is ${objectNear()?.id ?? 'none'}`);
     enterRoom('records');
     await lab.until(() => G.arena.room === 'records', STEP_FRAMES, 'the house never opened');
-    const inner = villageObject('homeIn');
-    if (!inner) throw new Error('lab: tutorial: the records room has no door into the living room');
-    await stand(inner.stand);
-    check(objectNear() === inner, `at the living room's door the object near is ${objectNear()?.id ?? 'none'}`);
-    enterRoom('home');
-    await lab.until(() => G.arena.room === 'home', STEP_FRAMES, 'the living room never opened');
+    // (the living room through the records room's open doorway, walked through)
+    const walked = await throughDoorway(lab, 'records', 'home');
+    check(walked.problems.length === 0, walked.problems.join('; '));
     await use('chest');
   }
   if (await asked('wear')) {

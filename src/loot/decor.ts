@@ -20,7 +20,7 @@ import type { Item, Profile } from '../types';
 const known = (id: string): id is DecorId => (DECOR_IDS as readonly string[]).includes(id);
 
 /** The curios hero `p` bought, a copy an entry (a saved id no longer in the data left out). */
-export const decorOf = (p: Profile): DecorId[] => (p.decor ?? []).filter(known);
+export const decorOf = (p: Profile): DecorId[] => (p.decor ?? []).filter((id): id is DecorId => known(id) && !DECOR[id].special);
 
 /** Every hero of the save slot in play: `current` (the hero played, freshest) and every other one as stored. */
 function slotHeroes(current: Profile): Profile[] {
@@ -28,15 +28,23 @@ function slotHeroes(current: Profile): Profile[] {
   return [current, ...others.filter((p): p is Profile => !!p)];
 }
 
+/** Every copy of a curio the slot's heroes own: those bought, and Hollis's Circlet once any of them has done his hunt
+ *  (one, whoever did it: its pace is the hunt's, game/hollisQuest.ts `hollisMoveBonus`, wherever it stands). */
+function slotPieces(current: Profile): DecorId[] {
+  const heroes = slotHeroes(current);
+  const gifts: DecorId[] = heroes.some((p) => p.questHollis?.done) ? ['circlet'] : [];
+  return [...heroes.flatMap(decorOf), ...gifts];
+}
+
 /** Every curio the save slot in play owns. */
 export function slotDecor(current: Profile): Set<DecorId> {
-  return new Set(slotHeroes(current).flatMap(decorOf));
+  return new Set(slotPieces(current));
 }
 
 /** How many of each curio the save slot in play owns (every hero's copies counted). */
 export function slotCopies(current: Profile): Map<DecorId, number> {
   const copies = new Map<DecorId, number>();
-  for (const id of slotHeroes(current).flatMap(decorOf)) copies.set(id, (copies.get(id) ?? 0) + 1);
+  for (const id of slotPieces(current)) copies.set(id, (copies.get(id) ?? 0) + 1);
   return copies;
 }
 
@@ -79,7 +87,8 @@ export function arrangementOf(current: Profile): Arrangement {
   for (const id of DECOR_IDS) {
     // (the cap counted here, in the data's order: held to it by the spots' order instead, the first spots in the menu
     // filled and the table, the shelf and the stacks, last in it, stood bare with every piece owned)
-    if (!owned.has(id) || Object.keys(spots).length >= DISPLAY_MOST) continue;
+    // (a special piece stays where it was given till it's set out: the circlet on its cushion in the records' cabinet)
+    if (!owned.has(id) || DECOR[id].special || Object.keys(spots).length >= DISPLAY_MOST) continue;
     const spot = !spots[DECOR[id].spot] ? DECOR[id].spot : SPOT_IDS.find((free) => !spots[free]);
     if (spot) spots[spot] = id;
   }
@@ -193,6 +202,7 @@ export const worthOf = (items: readonly Item[]): number => items.reduce((sum, it
 /** Curio `id` bought by `p` with the inventory's pieces `ids`: they leave it for good, the curio is his; saved.
  *  False (nothing changed) when they aren't all in the inventory and his to give, or are worth less than he asks. */
 export function buyDecor(p: Profile, id: DecorId, ids: readonly string[]): boolean {
+  if (DECOR[id].special) return false;
   const unique = new Set(ids);
   const given = payableFor(p).filter((it) => unique.has(it.id));
   if (!unique.size || given.length !== unique.size || worthOf(given) < DECOR[id].price - 1e-6) return false;

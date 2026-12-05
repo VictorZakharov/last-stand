@@ -16,14 +16,14 @@
 // it, what of the loft stands between the eye and him thins, as the village's props do (`thinnedForHim`); over his
 // shoulder up there the camera stays under the ceiling's ridge beam, so no beam crosses between it and him (Victor's:
 // "no AI slop", the camera among the rafters cutting his head off). Nothing of it is a light: the room keeps its ten.
-import { DoubleSide, LitMaterial, Material, Mesh, Node, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
+import { DoubleSide, LitMaterial, Material, Mesh, Node, Outline, Vec2, Vec3, Vec4 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { HOUSES } from '../data/houses';
 import { HOME_LOFT } from '../data/decor';
 import { LOFT } from '../data/houses/home';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
-import { seeThrough } from '../core/seeThrough';
+import { seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
 import { showUpper, standAt, standsAloft, type Relief } from './ground';
 import { banner, box, drum, onWall, RIDGE_UNDER, rug, tankard, type Build, type Mats, type WallSide } from './rooms';
 import type { WallUse } from './wall';
@@ -530,17 +530,49 @@ function cutFromAbove(b: Build, loft: Node): void {
   });
 }
 
+/** how long the loft takes to thin as he walks under it, and to come back whole as he leaves (s): thinned at once it
+ *  read as a bug (from Victor's review of #1076: "not instantly, that looks like a bug") */
+export const LOFT_FADE = 0.4;
+/** the loft's own kind of see-through: what's built's (`built`), its hole's strength eased by `loftThinned` */
+let loftKind: SeeThrough | null = null;
+/** how far the loft is thinned for him (0..1, at an even pace over `LOFT_FADE`; drawn eased at its ends) */
+let loftShare = 0;
+/** For a harness (tools/lab): how far the loft is thinned for him now (0..1), and the kind it's thinned by. */
+export const loftThinned = (): { share: number; kind: SeeThrough | null } => ({ share: loftShare, kind: loftKind });
+/** For a harness (tools/lab): the loft thinned at once, as it was (its canary). */
+export const LOFT_FADE_HELD = { atOnce: false };
+
+/** The loft's kind's numbers for this frame: what's built's hole, its strength by how far he's under it, eased. */
+function easeLoft(dt: number): void {
+  if (!loftKind) return;
+  const toward = heroUnder() ? 1 : 0;
+  const step = LOFT_FADE_HELD.atOnce ? 1 : dt / LOFT_FADE;
+  loftShare += Math.max(-step, Math.min(step, toward - loftShare));
+  const eased = loftShare * loftShare * (3 - 2 * loftShare);
+  loftKind.k.value.copy(seeValue('built').k.value);
+  loftKind.k.value.z *= eased;
+}
+
 /** The loft's materials made its own, each thinned where it stands between the eye and the hero as the village's
  *  props are (core/seeThrough.ts, `prop`): cut away whole while he stood under it, the loft was gone with the camera
  *  pulled out a little, its posts and braces left floating ("Loft should not just disappear like that", from Kenneth's
- *  review of #1076). The room's own materials stay whole: a copy each, made once. */
-function thinnedForHim(loft: Node): void {
+ *  review of #1076). The room's own materials stay whole: a copy each, made once. They carry a kind of their own,
+ *  what's built's with its strength eased in and out as he goes under the loft and out (`easeLoft`): inside a room
+ *  what's built is always open round him, so the loft thinned the frame he stepped under it. */
+function thinnedForHim(loft: Node, b: Build): void {
+  loftKind = { ...seeValue('built'), k: { value: new Vec4() } };
+  loftShare = 0;
+  const kind = loftKind;
   const own = new Map<Material, Material>();
   const thinned = (m: Material): Material => {
     let copy = own.get(m);
-    if (!copy) own.set(m, copy = seeThrough(m.clone(), 'built'));
+    if (!copy) {
+      own.set(m, copy = seeThrough(m.clone(), 'built'));
+      Object.defineProperty(copy, 'seeThrough', { value: kind, configurable: true });
+    }
     return copy;
   };
+  b.updaters.push((dt) => easeLoft(dt));
   loft.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
@@ -656,7 +688,7 @@ export function buildLoft(b: Build, high: number): Relief {
   for (const side of ['back', 'front', 'west', 'east'] as const) framing(g, M, side, high);
   cameraCeiling(b, high);
   cutFromAbove(b, loft);
-  thinnedForHim(loft);
+  thinnedForHim(loft, b);
   // (the floor he stands on, as his feet are: on the loft's at the stair's middle or over)
   b.updaters.push(() => { if (G.player) standAt(G.player.obj.position.y); });
   return loftRelief();

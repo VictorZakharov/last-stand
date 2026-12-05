@@ -9,7 +9,7 @@
 // player's own.
 import { G } from '../state';
 import {
-  DECOR, DECOR_IDS, RESTOCK_EVERY, RESTOCK_WEIGHT, SHOP_SPOT_DEFS, SHOP_SPOTS, type DecorId,
+  DECOR, RESTOCK_EVERY, RESTOCK_WEIGHT, SHOP_SPOT_DEFS, SHOP_SPOTS, WARES, type DecorId,
 } from '../data/decor';
 import { villageObject } from './village';
 import { saveProfile } from '../loot/profile';
@@ -53,7 +53,7 @@ export function stockOf(day: number): DecorId[] {
   const draw = mulberry((day ^ DAY_SEED) >>> 0);
   const shown: DecorId[] = [];
   for (const spot of SHOP_SPOT_DEFS) {
-    const left = DECOR_IDS.filter((id) => !!DECOR[id].grand === !!spot.grand && !shown.includes(id));
+    const left = WARES.filter((id) => !!DECOR[id].grand === !!spot.grand && !shown.includes(id));
     const id = weighted(left, draw);
     if (id) shown.push(id);
   }

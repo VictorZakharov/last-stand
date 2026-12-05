@@ -6,12 +6,32 @@
 // no pipeline is new). game/rooms.ts shows the slot's arrangement as the hero comes in (`writeHome`). A
 // piece on a bookcase hangs in the west wall's group, so it goes with its bookcase as the camera cuts that wall away.
 // Decor alone: nothing reads them.
-import { Node, type Vec3 } from '../engine/api/index.ts';
-import { DECOR, DECOR_IDS, DISPLAY_SPOTS, GRAND_SCALE, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
+import { Mesh, Node, type Vec3 } from '../engine/api/index.ts';
+import * as shapes from '../engine/api/shapes/index.ts';
+import { additive } from '../core/materials';
+import { haloMap } from '../fx/effects';
+import { DECOR, DECOR_IDS, DISPLAY_SPOTS, GRAND_SCALE, SPECIAL_COLOUR, SPOT_IDS, type DecorId, type SpotId } from '../data/decor';
 import { buildPiece } from './decorPieces';
 import { shelfBooks } from './homeFurniture';
 import { curiosLectern, writeRegister } from './curiosLectern';
 import { keepApart, type Mats, type Room } from './rooms';
+import { circletOnShow } from './trophies/circlet';
+
+/** a special curio's glow (from Kenneth's review of #1076: "unique colour around it, so you know its special"): a halo
+ *  of its colour lying under it, its radius (m), its light and its lift off the spot */
+const GLOW = { radius: 0.24, light: 0.7, lift: 0.004 } as const;
+
+/** The glow under a special piece. */
+function glowUnder(piece: Node): void {
+  const mat = additive(SPECIAL_COLOUR, GLOW.light, 1);
+  mat.map = haloMap();
+  const glow = new Mesh(shapes.plane(2, 2).rotateX(-Math.PI / 2), mat);
+  glow.name = 'special glow';
+  glow.scale.setScalar(GLOW.radius);
+  glow.position.y = GLOW.lift;
+  glow.userData.noMerge = glow.userData.noBake = true;
+  piece.add(glow);
+}
 
 /** A piece as the room has it: its group (its foot on its spot's top), the spot it stands on (none: in storage, hidden),
  *  and whether it's shown. */
@@ -52,6 +72,7 @@ function standOn(p: HomePiece, spot: SpotId): void {
 function pieceOf(id: DecorId): HomePiece {
   const p: HomePiece = { id, piece: buildPiece(id, mats!), spot: null, shown: false };
   keepApart(p.piece, true);
+  if (DECOR[id].special) glowUnder(p.piece);
   // (kept out of the room's baked shadows, which take hidden meshes too: baked, a piece cast its shadow where it was
   // built for good, shown or not; it casts as it stands)
   p.piece.traverse((part) => { part.userData.noBake = true; });
@@ -85,6 +106,8 @@ export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>, register = tr
     p.piece.visible = p.shown;
   }
   if (register) writeRegister(shown);
+  // (Hollis's Circlet out on a spot leaves its cushion in the Hall of Records' cabinet bare)
+  circletOnShow([...shown.values()].includes('circlet'));
   // (the open shelf's books, and a bookcase's on a spot's part of its shelf, stand there till a piece takes it, when
   // they leave it)
   for (const spot of SPOT_IDS) {

@@ -109,6 +109,21 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.lineTo(0.2, -0.05);
     cx.lineTo(0.26, 0.12);
   },
+  // (Hollis's Circlet on its cushion: the cushion's soft square, the band's ellipse rising to its brow, its stone)
+  circlet: (cx) => {
+    cx.moveTo(-0.4, 0.38);
+    cx.quadraticCurveTo(0, 0.3, 0.4, 0.38);
+    cx.quadraticCurveTo(0.44, 0.22, 0.36, 0.14);
+    cx.quadraticCurveTo(0, 0.06, -0.36, 0.14);
+    cx.quadraticCurveTo(-0.44, 0.22, -0.4, 0.38);
+    oval(cx, 0, 0.08, 0.3, 0.1);
+    cx.moveTo(-0.3, 0.08);
+    cx.lineTo(-0.3, -0.02);
+    cx.quadraticCurveTo(-0.1, -0.06, 0, -0.24);
+    cx.quadraticCurveTo(0.1, -0.06, 0.3, -0.02);
+    cx.lineTo(0.3, 0.08);
+    stone(cx, 0, -0.14, 0.05);
+  },
   compass: (cx) => {
     cx.moveTo(-0.06, 0.38);
     cx.lineTo(-0.05, 0.08);

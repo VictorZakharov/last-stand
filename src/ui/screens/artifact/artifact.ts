@@ -22,7 +22,7 @@ export function openArtifact(): void {
   const card = box();
   if (!card) return;
   card.querySelector('.af-does')!.textContent = 'Kept on its cushion among the trophies in your homestead, its blessing on every hero who lives here: +2% movement speed, forever.';
-  card.querySelector('.af-where')!.textContent = 'Not for wearing: it is set with the trophies, and works from there.';
+  card.querySelector('.af-where')!.textContent = 'Not for wearing: it rests with the trophies, or set it out on any display spot in your house as a curio. It works wherever it stands.';
   card.classList.remove('hidden');
   parchmentSounds.taken();
 }

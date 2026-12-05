@@ -25,6 +25,8 @@ import { Vec3 } from '../../../src/engine/api/index.ts';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { cutIn, SCREENS } from './decorMenuText';
 import { closedRead, flightCanaries, flightRead, framedRead } from './decorSpotFlight';
+import { clickRead } from './decorSpotClick';
+import { circletRead } from './decorCirclet';
 
 /** the spot the dialog is read at, and the other spot a curio is set out on for the swap */
 const SPOT: SpotId = 'mantel-1';
@@ -399,6 +401,10 @@ export async function spotRead(lab: Lab, f: Findings, canary: boolean): Promise<
   await movesRead(lab, f, ids, canary);
   // (the camera on the spot and a stored curio shown there before it's placed: the first, put away by the replace)
   if (open()) await flightRead(lab, f, SPOT, ids[0], canary);
+  // (another spot picked by a click on the room, as the arrows would step there)
+  if (open()) await clickRead(lab, f, box(), canary);
+  // (Hollis's Circlet, the hunt done: in the list in its own colour, placed, glowing)
+  if (open()) await circletRead(lab, f, box(), canary);
   if (open()) await screensRead(lab, f, ids);
   await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(SETTLE);
@@ -416,6 +422,8 @@ export function spotCanaries(f: Findings): Record<string, boolean> {
   return {
     'a filled spot named as empty': f.problems.some((p) => p.includes('doesn\'t say Inspect')),
     'the main button sized to its word': f.problems.some((p) => p.includes('spot\'s dialog moved')),
+    'the hunt undone: no circlet': f.problems.some((p) => p.startsWith('circlet: the hunt done, its card')),
+    'a click wide of the spot': f.problems.some((p) => p.startsWith('click a spot: clicking')),
     ...flightCanaries(f),
   };
 }

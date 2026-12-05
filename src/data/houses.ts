@@ -91,25 +91,14 @@ export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
       reach: 2.0, stand: [s.x, s.z], label: 1.75, tall: 2.3, name: HOUSES[id].name, verb: 'Enter',
     };
   });
+  // (a room within another's opens into it through an open doorway, walked through with no object: game/rooms.ts)
   const way = (id: RoomId): VillageObject => {
-    const z = HOUSES[id].half[1], within = HOUSES[id].within;
-    const out = { id: `${id}Out`, room: id, at: [0, z - 0.2] as Spot, reach: 1.4, stand: [0, z - 1.0] as Spot, label: 2.25, tall: 2.2 };
-    // (a room within another's: its door leads back into that one, and says Enter as every door into a room does; Leave
-    // is for a door out of doors alone: from Victor's review of #1076, of "Go through", "should be enter/leave, our
-    // standard", "in this case both enter")
-    return within ? { ...out, use: 'enter', into: within, name: HOUSES[within].roomName ?? HOUSES[within].name, verb: 'Enter' }
-      : { ...out, use: 'leave', name: 'Door', verb: 'Leave' };
-  };
-  // (the door in a room's back wall into the room within it)
-  const inner = (id: RoomId): VillageObject => {
-    const into = roomBehind(id)!, z = -HOUSES[id].half[1];
-    return {
-      id: `${into}In`, use: 'enter', room: id, into, at: [0, z + 0.2], reach: 1.4, stand: [0, z + 1.0], label: 2.25,
-      tall: 2.2, name: HOUSES[into].roomName ?? HOUSES[into].name, verb: 'Enter',
-    };
+    const z = HOUSES[id].half[1];
+    return { id: `${id}Out`, room: id, at: [0, z - 0.2], reach: 1.4, stand: [0, z - 1.0], label: 2.25, tall: 2.2, use: 'leave',
+      name: 'Door', verb: 'Leave' };
   };
   const inside = ROOM_IDS.flatMap((id) => (HOUSES[id].objects?.(HOUSES[id].half) ?? []).map((o) => ({ ...o, room: id })));
-  return [...doors, ...ROOM_IDS.map(way), ...ROOM_IDS.filter((id) => roomBehind(id)).map(inner), ...inside];
+  return [...doors, ...ROOM_IDS.filter((id) => !HOUSES[id].within).map(way), ...inside];
 })();
 
 /**

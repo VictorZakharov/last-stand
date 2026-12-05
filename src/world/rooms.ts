@@ -375,6 +375,43 @@ interface Opening { x: number; half: number; low: number; high: number }
 /** the plaster's texture's tiles a metre of wall (`box`'s, as each piece had it) */
 const PLASTER_TILES = 0.5;
 
+/** what lies past an open doorway (m: how deep, the wall's thickness on; how wide inside its walls; the warm glow on
+ *  its end wall, as a lit room's beyond): the rooms are two scenes, one shown at a time, so the other room isn't
+ *  there to be seen through it, and a bare hole showed the dark round the room */
+const PASSAGE = { deep: 1.1, glow: 0x5a3a1c };
+/** The materials the passages' end walls glow in, a copy of the plaster with a warm glow (made once a room's materials) */
+const passageGlow = new WeakMap<Mats, LitMaterial>();
+
+/** A short passage past the open doorway in `side` (a wall's group, the room on its +z side, the wall `t` thick): its
+ *  floor, plastered sides, a lintel over it and an end wall in a warm glow, as the way into a lit room. */
+function passage(side: Node, M: Mats, t: number): void {
+  const deep = PASSAGE.deep, z = -t - deep / 2, high = DOOR.high + 0.3, wide = DOOR.half * 2;
+  let glow = passageGlow.get(M);
+  if (!glow) {
+    glow = M.plaster.clone();
+    glow.emissive.setHex(PASSAGE.glow);
+    passageGlow.set(M, glow);
+  }
+  box(side, wide + 0.2, 0.04, deep, 0, -0.04, z, M.floor, false);
+  for (const s of [-1, 1]) box(side, 0.1, high, deep, s * (DOOR.half + 0.05), 0, z, M.plaster, false);
+  box(side, wide + 0.2, 0.12, deep, 0, DOOR.high, z, M.timber, false);
+  box(side, wide + 0.2, high, 0.08, 0, 0, -t - deep, glow, false);
+}
+
+/** An unseen sheet across an open doorway in `side`, at the wall's inner face, which the camera stops at as at the
+ *  wall and bodies walk through (`beyond`): over his shoulder as he came through, the camera stood out in the passage
+ *  behind him, past the room's front (`lab houses`). */
+function doorwaySheet(side: Node): Mesh {
+  const sheet = new Mesh(shapes.box(DOOR.half * 2, DOOR.high, 0.02), new LitMaterial());
+  sheet.name = 'doorway sheet';
+  sheet.position.set(0, DOOR.high / 2, -0.01);
+  sheet.visible = false;
+  // (never merged into the wall's still mesh, where it would be drawn, nor baked into its shadows)
+  sheet.userData.noMerge = sheet.userData.noBake = true;
+  side.add(sheet);
+  return sheet;
+}
+
 /**
  * A piece of a wall's plaster: a box `w` x `h`, the wall's thickness deep, standing on (x, y) of the wall's frame
  * behind its inner face, its texture mapped from where it stands on the wall, `along` m on round the room from its
@@ -474,17 +511,23 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
     // shut, a door of the same make, the dark of that room past it; each glows as he comes near, in the rooms' shared
     // look, as one room shows at a time: world/doorGlow.ts)
     const mats = { frame: M.timber, leaf: M.doorLeaf, iron: M.doorIron };
-    if (w.door && i > 0) {
+    // (between a room and the room within it, an open doorway: its frame alone, a lit passage beyond it, walked through
+    // with no prompt, game/rooms.ts; from Kenneth's review of #1076, "remove door between main living space and first
+    // room, have door frame, no door")
+    const inner = w.door && (i === 0 || (i === 1 && !!HOUSES[id].within));
+    if (inner) {
+      side.add(buildDoor(mats, {
+        wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: 1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
+        open: true,
+      }, 7 + ROOM_IDS.indexOf(id)).group);
+      passage(side, M, t);
+      if (i === 1) door = { group: new Node(), top: DOOR.high + 0.18 };
+    } else if (w.door && i > 0) {
       door = buildDoor(mats, {
         wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: 1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
       }, 3 + ROOM_IDS.indexOf(id));
       side.add(door.group);
       glowingDoor(`${id}Out`, M.doorLeaf, M.doorIron);
-    } else if (w.door) {
-      side.add(buildDoor(mats, {
-        wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: -1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
-      }, 7 + ROOM_IDS.indexOf(id)).group);
-      glowingDoor(`${roomBehind(id)}In`, M.doorLeaf, M.doorIron);
     }
     for (const { x, low, high: head } of w.windows) {
       box(side, WINDOW.half * 2, head - low, 0.03, x, low, -t / 2, M.glass, false).castShadow = false;
@@ -496,6 +539,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
       box(side, WINDOW.half * 2 + 0.36, 0.06, 0.2, x, low - 0.07, 0.08, M.timber);
     }
     wall.add(side, false);
+    if (inner) wall.add(doorwaySheet(side), false, 'beyond');
     sides.push({ group: side, outside: w.outside });
   }
   if (!door) throw new Error(`room ${id} has no door`);

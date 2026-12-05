@@ -14,7 +14,7 @@ declare module './village' {
 
 /** The pieces, each a model of its own (world/decor/<id>.ts). */
 export const DECOR_IDS = [
-  'amulet', 'armillary', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'compass', 'crown', 'crystals', 'dagger',
+  'amulet', 'armillary', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'circlet', 'compass', 'crown', 'crystals', 'dagger',
   'fossil', 'gemDish', 'gemTray', 'globe', 'goblet', 'handMirror', 'helm', 'horn', 'hourglass', 'idol', 'inkwellSet',
   'meteorite', 'musicBox', 'owl', 'pearls', 'pocketWatch', 'reliquary', 'ring', 'runeTablet', 'sapphireRing', 'ship',
   'signetRing', 'snuffBox', 'spyglass', 'totem', 'urn', 'vial',
@@ -33,6 +33,10 @@ export type CurioRarity = Exclude<RarityId, 'common'>;
  */
 export interface DecorDef {
   name: string; line: string; cost: readonly [number, CurioRarity]; price: number; spot: SpotId; grand?: true;
+  /** a gift, not a ware (Hollis's Circlet, the hunt's reward): never in Odo's shop, never bought, sold or traded;
+   *  owned by the save slot once its hunt is done, and shown in `SPECIAL_COLOUR`, never a rarity's (its `cost` reads
+   *  nowhere) */
+  special?: true;
 }
 
 /** What a level-1 piece of each rarity pays toward a curio, in the cheapest common's (higher-level gear a tenth more a
@@ -66,6 +70,11 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     spot: 'mantel-1' },
   chessSet: { name: 'Carved Chess Set', line: 'A board of dark and pale squares, the pieces carved in ivory and ebony.',
     cost: [3, 'epic'], spot: 'bookcase-trophies-1' },
+  // (Hollis's gift for his hunt, game/hollisQuest.ts: its pace is the hunt's, wherever it stands or in storage; put
+  // away, it lies on its cushion in the Hall of Records' cabinet, world/trophies/circlet.ts. From Kenneth's review of
+  // #1076: "artifact that Hollis gives, could also be placed/arranged how you wish using the curio")
+  circlet: { name: 'Hollis\u2019s Circlet', line: 'Hollis\u2019s Circlet: +2% movement speed for every hero.',
+    cost: [1, 'ultimate'], spot: 'desk', special: true },
   compass: { name: 'Brass Binnacle', line: 'A ship\'s compass under a glass dome on its walnut post, an iron ball either side.',
     cost: [4, 'rare'], spot: 'shelf-3' },
   crown: { name: 'Gem-set Crown', line: 'A small gold crown set with rubies and sapphires, on its velvet cushion.',
@@ -135,6 +144,19 @@ export const DECOR = Object.fromEntries(DECOR_IDS.map((id) => {
   const [count, rarity] = DEFS[id].cost;
   return [id, { ...DEFS[id], price: count * CURIO_WORTH[rarity] }];
 })) as Record<DecorId, DecorDef>;
+
+/** a special curio's colour (its card's ring, the spot panel's border, its glow in the room): a soft teal no rarity
+ *  has (from Kenneth's review of #1076: "Should have unique colour around it, so you know its special") */
+export const SPECIAL_COLOUR = '#8ff0dc';
+/** The colour a curio is shown in: a special one's own, else its rarity's (`rarityColour`, the caller's). */
+export const curioColour = (id: DecorId, rarityColour: (r: CurioRarity) => string): string =>
+  DECOR[id].special ? SPECIAL_COLOUR : rarityColour(DECOR[id].cost[1]);
+/** Curio `id` named as a line says it, with its article ("the Brass Hand Bell"; `capital`, "The ..."), or bare
+ *  where its name is its own (Hollis's Circlet: "the Hollis's Circlet" read wrong). */
+export const curioNamed = (id: DecorId, capital = false): string =>
+  DECOR[id].special ? DECOR[id].name : `${capital ? 'The' : 'the'} ${DECOR[id].name}`;
+/** The curios Odo sells: every one but the special ones. */
+export const WARES: readonly DecorId[] = DECOR_IDS.filter((id) => !DEFS[id].special);
 
 /** A rarity's name as a tag says it, for `count` pieces: "1 ultimate", "4 rares", "2 legendaries". */
 export const rarityCount = (count: number, rarity: RarityId): string =>

@@ -48,6 +48,8 @@ export interface DoorHang {
   style?: DoorStyle;
   /** how thick the boards lining the hole through the wall are, and how deep the hole (m): none if 0 */
   lining?: number; deep?: number;
+  /** an open doorway: its frame alone, no leaf and no stop it would shut against */
+  open?: boolean;
 }
 
 /** the frame round the opening: its jambs' width, how far it stands out from the wall, its head's height and how far
@@ -111,11 +113,11 @@ export function buildDoor(M: DoorMats, hang: DoorHang, seed = 1): Door {
     // (the stop the leaf shuts against, behind its edges and head: with none, the light behind it showed through the
     // gap round the leaf as a thin bright line down its latch side)
     const stopZ = hang.leafZ - FRAME.stop.deep / 2 - 0.001;
-    for (const s of [-1, 1]) {
+    for (const s of hang.open ? [] : [-1, 1]) {
       frame.push(part(FRAME.stop.wide, inH - sill.high, FRAME.stop.deep, s * (inW / 2 - FRAME.stop.wide / 2 + 0.012),
         sill.high + (inH - sill.high) / 2, stopZ, rng(), rng()));
     }
-    frame.push(part(inW, FRAME.stop.wide, FRAME.stop.deep, 0, inH - FRAME.stop.wide / 2 + 0.012, stopZ, rng(), rng()));
+    if (!hang.open) frame.push(part(inW, FRAME.stop.wide, FRAME.stop.deep, 0, inH - FRAME.stop.wide / 2 + 0.012, stopZ, rng(), rng()));
     if (lining > 0) {
       // (each board a millimetre off the hole's faces, and stopped short of the frame: in one plane, they fought)
       const d = deep - FRAME.off * 2, zc = -deep / 2;
@@ -125,6 +127,7 @@ export function buildDoor(M: DoorMats, hang: DoorHang, seed = 1): Door {
     }
     group.add(merged(frame, M.frame, true));
   }
+  if (hang.open) return { group, top: inH + (hang.frame ? head : 0) };
   // the leaf, on its hinges' line at the hinge side's edge, standing on the threshold, its boards across from it
   const foot = hang.frame ? FRAME.sill.high : 0.004;
   const pivot = new Node();

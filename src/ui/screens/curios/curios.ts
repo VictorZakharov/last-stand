@@ -23,7 +23,7 @@
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
-  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId, type SpotOn,
+  curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId, type SpotOn,
 } from '../../../data/decor';
 import {
   arrangementOf, autoPlaced, keepArrangement, placed, shownCopies, slotCopies, slotDecor, type Arrangement,
@@ -125,7 +125,7 @@ function peekAt(by: DOMRect, w: number, h: number): { x: number; y: number } {
  *  none stands) and a line under them. */
 function showPeek(by: HTMLElement, head: string, id: DecorId | null, bare: string, where: string): void {
   const card = peek();
-  card.style.setProperty('--c', id ? rarityOf(DECOR[id].cost[1]).color : 'var(--ink-dim)');
+  card.style.setProperty('--c', id ? curioColour(id, (r) => rarityOf(r).color) : 'var(--ink-dim)');
   $('.cu-peek-head', card).textContent = head;
   card.classList.toggle('bare', !id);
   if (id) picture($('.cu-pic', card), id);
@@ -150,7 +150,7 @@ function showPicture(id: DecorId, by: HTMLElement): void {
 function showSpot(spot: SpotId, by: HTMLElement): void {
   peeked = { kind: 'spot', id: spot };
   const id = arrangementOf(G.profile).get(spot) ?? null;
-  const next = chosen && chosen !== id ? `Put the ${DECOR[chosen].name} here` : id ? 'Choose to pick it up' : '';
+  const next = chosen && chosen !== id ? `Put ${curioNamed(chosen)} here` : id ? 'Choose to pick it up' : '';
   showPeek(by, DISPLAY_SPOTS[spot].name, id, 'Empty', next);
 }
 
@@ -276,16 +276,16 @@ function spotPicked(spot: SpotId, shown: Arrangement): void {
   }
   const put = (): void => {
     keep(after);
-    const name = DECOR[id].name;
+    const name = curioNamed(id, true);
     $('#curios .cu-said').textContent = there && there !== id
-      ? `The ${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}; the ${DECOR[there].name} went to storage.`
-      : `The ${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}.`;
+      ? `${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}; ${curioNamed(there)} went to storage.`
+      : `${name} is on the ${DISPLAY_SPOTS[spot].name.toLowerCase()}.`;
     chosen = null;
     chosenFrom = null;
     render(false);
   };
   if (there && there !== id) {
-    confirmFirst(`Replace the ${DECOR[there].name} with the ${DECOR[id].name}? The ${DECOR[there].name} goes to storage.`,
+    confirmFirst(`Replace ${curioNamed(there)} with ${curioNamed(id)}? ${curioNamed(there, true)} goes to storage.`,
       'Replace', put);
     return;
   }
@@ -356,7 +356,7 @@ function showMarkers(shown: Arrangement): void {
     b.classList.toggle('filled', !!id);
     b.classList.toggle('picked', !!id && id === chosen);
     b.classList.toggle('target', !!chosen && id !== chosen);
-    b.style.setProperty('--c', id ? rarityOf(DECOR[id].cost[1]).color : '');
+    b.style.setProperty('--c', id ? curioColour(id, (r) => rarityOf(r).color) : '');
     if (id) picture(holder, id); else holder.replaceChildren();
     b.setAttribute('aria-label', `${DISPLAY_SPOTS[spot].name}: ${id ? DECOR[id].name : 'empty'}`);
   }
@@ -369,7 +369,7 @@ function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[],
   line.className = 'cu-line';
   line.dataset.curio = id;
   line.setAttribute('role', 'listitem');
-  line.style.setProperty('--c', rarityOf(DECOR[id].cost[1]).color);
+  line.style.setProperty('--c', curioColour(id, (r) => rarityOf(r).color));
   const b = document.createElement('button');
   b.className = 'cu-item' + (id === chosen ? ' picked' : '') + (spot ? '' : ' empty');
   b.innerHTML = '<span class="cu-pic"></span><span class="cu-where"></span><span class="cu-name"></span>';
@@ -408,7 +408,7 @@ function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[],
   const box = document.createElement('input');
   box.type = 'checkbox';
   box.checked = !unticked.has(id);
-  box.setAttribute('aria-label', `Auto-place may use the ${DECOR[id].name}`);
+  box.setAttribute('aria-label', `Auto-place may use ${curioNamed(id)}`);
   box.addEventListener('change', () => {
     sfx.click();
     if (box.checked) unticked.delete(id); else unticked.add(id);
@@ -444,7 +444,7 @@ function render(clear = true): void {
   // (the step to take now lit: the curios' till one is chosen, then the room's)
   for (const sel of ['.cu-col-pieces', '.cu-head-pieces']) $(`#curios ${sel}`).classList.toggle('now', !chosen);
   for (const sel of ['.cu-col-spots', '.cu-head-spots']) $(`#curios ${sel}`).classList.toggle('now', !!chosen);
-  $('#curios .cu-hint').textContent = chosen ? `Placing the ${DECOR[chosen].name}`
+  $('#curios .cu-hint').textContent = chosen ? `Placing ${curioNamed(chosen)}`
     : input.touchMode ? 'Choose a curio first' : 'Or drag a curio onto one';
   sayMoreBelow();
   const store = $<HTMLButtonElement>('#curios .cu-store');
@@ -497,7 +497,7 @@ function autoPlace(): void {
 function ghostOf(id: DecorId): HTMLElement {
   const ghost = document.createElement('div');
   ghost.className = 'cu-ghost';
-  ghost.style.setProperty('--c', rarityOf(DECOR[id].cost[1]).color);
+  ghost.style.setProperty('--c', curioColour(id, (r) => rarityOf(r).color));
   ghost.innerHTML = '<span class="cu-pic"></span>';
   picture($('.cu-pic', ghost), id);
   $('#curios').append(ghost);
@@ -570,12 +570,12 @@ screen({
     $('#curios .cu-store').onclick = () => {
       if (!chosen) return;
       sfx.click();
-      const name = DECOR[chosen].name;
+      const name = curioNamed(chosen, true);
       keep(placed(arrangementOf(G.profile), chosen, null, 1, chosenFrom)!);
       chosen = null;
       chosenFrom = null;
       render();
-      $('#curios .cu-said').textContent = `The ${name} is in storage.`;
+      $('#curios .cu-said').textContent = `${name} is in storage.`;
     };
     $('#curios .cu-auto').onclick = autoPlace;
     $<HTMLInputElement>('#curios .cu-all input').onchange = (e) => {

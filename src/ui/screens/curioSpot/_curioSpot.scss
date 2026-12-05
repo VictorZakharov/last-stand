@@ -73,6 +73,13 @@ body.touch .cs-step { width: calc(44px / var(--ui, 1)); height: calc(44px / var(
 .cs-item:disabled { cursor: $cursor; }
 // chosen: a gold edge whatever its rarity, as the buy card's pieces
 .cs-item.picked { border-color: #ffd27a; box-shadow: inset 0 0 0 2px #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); }
+// a special curio (Hollis's Circlet: data/decor.ts `special`): a ring of its own colour round its card and its
+// picture, and the panel's border in it while it's on the spot (from Kenneth's review of #1076: "unique colour around
+// it, so you know its special")
+.cs-item.special { border-color: var(--rc); }
+.cs-item.special .cs-ipic { box-shadow: 0 0 0 2px var(--rc), 0 0 8px color-mix(in srgb, var(--rc) 60%, transparent); }
+#curio-spot.special .cs-box { border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+#curio-spot.special .cs-pic { border-color: var(--c); }
 .cs-item.here { background: rgba(255, 231, 176, .06); }
 .cs-ipic { position: relative; grid-row: 1 / 3; width: 42px; height: 42px; border-radius: 3px;
   background: radial-gradient(circle at 50% 40%, #2a2018, #120d09); }

@@ -16,6 +16,8 @@ import { enterRoom } from '../../../src/game/rooms';
 import { toVillage } from './village';
 import { stand, useByE, viewAs } from './houses';
 import { holdThroughDoor } from './housesDoor';
+import { throughDoorway } from './housesDoorway';
+import { HOUSES } from '../../../src/data/houses';
 import { restLine, restOf, restProblems, surfacesOf } from './questRests';
 import { cardIndoors, cardOutOfRuns, circletOnItsCushion, handIn, notCompleteYet, type Found } from './questHandIn';
 import { cardLine, cardOnScreen, cardProblems } from './questCard';
@@ -161,6 +163,9 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
     if (spot.room) {
       if (G.arena.room !== spot.room) enterRoom(spot.room);
     } else if (G.arena.room) {
+      // (a room within another walks out through its open doorway first: it has no door of its own)
+      const within = HOUSES[G.arena.room].within;
+      if (within) problems.push(...(await throughDoorway(lab, G.arena.room, within)).problems);
       const out = villageObject(`${G.arena.room}Out`)!;
       await stand(lab, out.stand, 0);
       problems.push(...await holdThroughDoor(lab, out, moments, null));
