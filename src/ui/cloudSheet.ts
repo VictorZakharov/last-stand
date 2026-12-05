@@ -144,6 +144,8 @@ export const CLOUD_DIALOG: Sheet = [
   { at: '.cd-side', flex: true, box: () => ({ direction: 'column', grow: 1, basis: 0, minWidth: 0, border: 1,
     padding: CRAMPED() ? 8 : [10, 12] }), look: { fill: PANEL_RAISED, border: alpha(FRAME, 0.4) },
   text: { align: 'start' } },
+  // the side a Keep button previews outlined in the accent it is kept by (a class toggle re-matches the rules)
+  { at: '.cd-side.cd-lit', outline: { color: accent(), width: 1, offset: 2 } },
   { at: '.cd-side h3', box: { margin: [0, 0, 4, 0] }, text: { face: 'display', weight: 700, size: 18, color: INK } },
   { at: '.cd-side .cd-dev', text: { size: 13, color: INK_DIM } },
   // (a list's terms beside what each is: two columns, the terms' as wide as the widest)

@@ -112,6 +112,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   and the energy read 99 / 100 full on a most of 99.6. Unit-tested (`tools/lab/test/barReading.test.mjs`); `lab ui
   --states barsFull` reads both full on maxima that aren't whole.
 - `chat.ts`: Enter opens the box as the key goes down (a `keydown` listener, while the last frame allowed the chat), not at the next frame's read of the keys, which a slow game's steps between frames cleared; and the quiet that shuts the box never shuts it with a line typed in it (from play: "sometimes cannot send messages on enter in chat"; `lab coop --scenarios chat-keys`).
+- `cloudSaves.ts`: the cloud-save conflict dialog (`askConflicts`) previews each choice: hovering or focusing a Keep button lights the side it keeps (`.cd-side.cd-lit`, `data-keep`), and tapping a side lights it for touch, which has no hover. `lab cloud` hovers both buttons and taps a side in the conflict scenario.
 - `crestBlow.ts`: the crest's first blow's context is made at the boot's start beside the loading screen's
   (`prepareCrest`, `prepareCrestWind` in `logoWind.ts`), while the GPU's process is idle, and none where the level the
   boot starts at fades it (Low and Very low, as the loading screen's exit does). Made as the crest was found, half way

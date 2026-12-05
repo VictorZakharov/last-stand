@@ -130,6 +130,13 @@ async function shoot(run, device, label) {
   run.shots.push({ lines: [`  ${label} (${device.name}):`, ...shot.lines], problems: shot.problems });
 }
 
+/** The conflict dialog pictured with `text`'s Keep button held under the mouse: the side it keeps lit. */
+async function hoverShot(run, device, label, text) {
+  if (!run.pictures) return;
+  const shot = await device.picture(PICTURES, label, { selector: '#cloud-dialog .dc-buttons button', text });
+  run.shots.push({ lines: [`  ${label} (${device.name}):`, ...shot.lines], problems: shot.problems });
+}
+
 /** Opens the save slots screen from the lobby, as the player does: in the village from the chronicle's card. */
 async function openSaves(device) {
   await device.call('cloudAtChronicle');
@@ -250,6 +257,21 @@ async function conflictOn(run, { home, away, classId, tags, fate, label }) {
     `was asked which ${classId} to keep`);
   if (!fate.test(asked.dialog.text)) problems.push(`the dialog never says ${fate}: "${oneLine(asked.dialog.text)}"`);
   expect(problems, `${away.name}'s slots while it asks`, slotsText(await away.slots()), before);
+  // hovering a Keep button lights the side it keeps, and only it (#1175; this tree alone: the older side has no
+  // Keep buttons to read it off, so it keeps the plain shots)
+  const litNow = async () => (await away.state()).dialog.lit ?? [];
+  const hoverLit = (await away.state()).dialog.hoverLit === true;
+  if (hoverLit) {
+    // the dialog focuses its first button as it opens, previewing its side
+    expect(problems, 'this device side lit focused', JSON.stringify(await litNow()), '["here"]');
+    await away.hover('#cloud-dialog .dc-buttons button', 'Keep the cloud\'s');
+    await away.until((state) => (state.dialog.lit ?? []).join() === 'cloud', 'lit the cloud side hovering its Keep button');
+    await hoverShot(run, away, `${label}-hover`, 'Keep the cloud\'s');
+    await away.hover('#cloud-dialog .dc-buttons button', 'Keep this device\'s');
+    await away.until((state) => (state.dialog.lit ?? []).join() === 'here', 'lit this device\'s side hovering its Keep button');
+    await away.click('#cloud-dialog .cd-side[data-keep="here"]');
+    await away.until((state) => (state.dialog.lit ?? []).join() === 'here', 'lit this device\'s side tapped');
+  }
   await shoot(run, away, label);
   await away.click('#cloud-dialog .dc-buttons button', 'Keep the cloud\'s');
   await away.until((state) => !state.dialog.open && state.pending === 0 && state.status === 'synced',

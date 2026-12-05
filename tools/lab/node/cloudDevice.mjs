@@ -139,6 +139,13 @@ export class Device {
     await clickDrawn(this.page, selector, text);
   }
 
+  /** Holds the mouse over the element `selector` names (the first whose words are `text`, if given) where it's
+   *  drawn, as a hover would, leaving it there. */
+  async hover(selector, text) {
+    const middle = await middleDrawn(this.page, selector, text);
+    await this.page.mouse.move(middle.x, middle.y);
+  }
+
   /** Waits until `test` holds of the cloud's state; throws, saying what it waited for and what it saw, if it never
    *  does. */
   async until(test, what) {
@@ -185,14 +192,16 @@ export class Device {
 
   /**
    * This moment pictured on each of `SCREENS` into `folder` (`<label>-<screen>.png`), the bar and the dialog held to
-   * the window on each; returns the lines and problems found.
+   * the window on each; returns the lines and problems found. With `hover`, the mouse is held over its element on
+   * each screen before the capture.
    */
-  async picture(folder, label) {
+  async picture(folder, label, hover) {
     mkdirSync(folder, { recursive: true });
     const lines = [];
     const problems = [];
     for (const screen of SCREENS) {
       await this.showOn(screen);
+      if (hover) await this.hover(hover.selector, hover.text);
       const file = join(folder, `${label}-${screen.name}.png`);
       const { data } = await this.devtools.send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(file, Buffer.from(data, 'base64'));
