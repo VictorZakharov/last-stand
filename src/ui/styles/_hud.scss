@@ -6,10 +6,10 @@
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #hud button { pointer-events: auto; }
 /* the village: its minimap alone (the training under it, as a run's objectives lie), and in its practice the run's
-   skill bar; nothing else of a run's */
-#hud.lobby:not(.practice):not(.bag) > :not(#minimap-wrap) { display: none; }
+   skill bar; nothing else of a run's but the status row, which holds autopickup's mark there (ui/autoPickupMark.ts) */
+#hud.lobby:not(.practice):not(.bag) > :not(#minimap-wrap, #buffs) { display: none; }
 /* (the bag open on a desktop: the run's bottom bar is its skill bar, the village's minimap put away with the bag) */
-#hud.lobby.bag:not(.practice) > :not(#minimap-wrap, #bottombar) { display: none; }
+#hud.lobby.bag:not(.practice) > :not(#minimap-wrap, #bottombar, #buffs) { display: none; }
 #hud.lobby :is(#banner, #wavebadge, #decision, #party, #down-note, #spectate, #btn-revive, .objectives, #spoils, #duel-score, #duel-result) {
   display: none;
 }

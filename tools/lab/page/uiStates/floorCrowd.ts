@@ -6,12 +6,15 @@
 // overlap"); a click on it again closes it. A click (or a tap) on the plate's title shows every tag and hides it
 // ("When expanded, should hide the button"). An opened tag hovered shows its card beside the floor's names, over none.
 // Each is read in the top view near and far and over the shoulder; walked 6 m off, the pile folds back up. Five or
-// fewer drops show every tag and no plate; with the tags off in Settings none shows. Its canaries plant #1022's
-// earlier faults: an opened rarity's tags laid with no heed of the plate, and the folded pile's items hovered.
+// fewer drops show every tag and no plate; with the tags off in Settings none shows. The plate tells the time left of
+// the pile's next item to go, in its rarity's colour, and as that one goes the next one's ("I would also add a time
+// counter until first dropped item disappears.. then when it goes to 0, it would show next", Victor on #1022), the
+// plate keeping its width as the seconds go. Its canaries plant #1022's earlier faults: an opened rarity's tags laid
+// with no heed of the plate, and the folded pile's items hovered; and the plate's clock telling the item lost last.
 import { G } from '../../../../src/state';
 import { makeItem } from '../../../../src/loot/items';
 import {
-  clearGround, FLOOR_PLANTS, floorPlate, floorTagsShown, groundDrops, setFloorTags, throwItem,
+  clearGround, FLOOR_PLANTS, floorPlate, floorTagsShown, groundDrops, LASTS, setDropLeft, setFloorTags, throwItem,
 } from '../../../../src/game/groundItems';
 import { drawnLabels, ORDER, type Label } from '../../../../src/ui/overlay/layer';
 import { tooltipBox } from '../../../../src/ui/tooltip';
@@ -19,6 +22,7 @@ import { cameraZoom, setZoom, viewMode } from '../../../../src/core/renderer';
 import { CAMERA } from '../../../../src/data/balance';
 import { project } from '../../../../src/ui/floaters';
 import { groundHeight } from '../../../../src/world/ground';
+import { screenClear } from '../uiPerfAsk';
 import { asked, plantsCaught, type Found, type Steps } from '../uiKit';
 import type { Lab, Pictured } from '../lab';
 import type { RarityId, Slot } from '../../../../src/types';
@@ -29,6 +33,7 @@ const FEW = 3;
 /** the canaries' plants, each named in the problem it must cause */
 const PLANT_ON_PLATE = 'on the plate';
 const PLANT_HOVER = 'hovering the folded pile';
+const PLANT_LATEST = 'not the next to go';
 /** frames run after each click or move, for the labels to be laid out and drawn */
 const SETTLE = 3;
 /** frames for the camera to glide to another view or zoom */
@@ -37,6 +42,14 @@ const GLIDE = 90;
 const WALK_OFF = 6;
 /** how far round him the pile is thrown (m: within the 5 m it folds back up past) */
 const SPREAD = 2.5;
+/** the plate's clock: the time left given the next item to go and the one after it (s, of different rarities), the
+ *  rest given longer, and the frames a second the game runs at while the first one's time runs out */
+const NEXT_LEFT = 4.5;
+const AFTER_LEFT = 9.5;
+const REST_LEFT = 60;
+const CLOCK_FPS = 20;
+/** the next to go's time left as pictured (s) */
+const PICTURED_LEFT = 46.5;
 
 const SLOTS: Slot[] = ['weapon', 'offhand', 'head', 'chest', 'hands', 'amulet', 'ring'];
 const RARITIES: RarityId[] = ['common', 'magic', 'rare', 'epic', 'legendary', 'ascendant', 'ultimate'];
@@ -334,6 +347,52 @@ async function checkTagsOff(lab: Lab, tally: Tally): Promise<void> {
   await lab.step(SETTLE);
 }
 
+/** `seconds` of the game run at `CLOCK_FPS` frames a second. */
+async function runFor(lab: Lab, seconds: number): Promise<void> {
+  const clock = window.__labClock;
+  const frame = clock.frame;
+  clock.frame = 1000 / CLOCK_FPS;
+  try {
+    await lab.step(Math.round(seconds * CLOCK_FPS));
+  } finally {
+    clock.frame = frame;
+  }
+}
+
+/** The folded plate's clock: the next item to go told, in its rarity (its colour), its whole seconds left; the plate
+ *  the same width a second later; and as that item goes, the next one told in its own rarity. */
+async function checkNextToGo(lab: Lab, tally: Tally): Promise<void> {
+  const drops = groundDrops();
+  const first = drops[0];
+  const after = drops.find((d) => d.item.rarity !== first?.item.rarity);
+  if (!first || !after) { tally.problems.push('floorCrowd: no two drops of different rarities for the plate\'s clock'); return; }
+  for (const d of drops) setDropLeft(d.id, d === first ? NEXT_LEFT : d === after ? AFTER_LEFT : REST_LEFT);
+  await lab.step(SETTLE);
+  const said = (n: { id: string; rarity: RarityId; second: number } | null | undefined): string =>
+    n ? `${n.rarity} ${n.id} at ${n.second} s` : 'nothing';
+  const plate = floorPlate();
+  const left = groundDrops().find((d) => d.id === first.id)?.left ?? 0;
+  const ok = plate?.next?.id === first.id && plate.next.rarity === first.item.rarity;
+  tally.expect(ok, `the plate tells the next item to go, in its colour (${first.item.rarity})`,
+    `the plate tells ${said(plate?.next)}, ${PLANT_LATEST} (${first.item.rarity} ${first.id})`);
+  tally.expect(plate?.next?.second === Math.ceil(left), `its time left in whole seconds (${Math.ceil(left)})`,
+    `the plate tells ${plate?.next?.second} s for ${left.toFixed(2)} s left`);
+  const width = plate?.w ?? 0;
+  await runFor(lab, 1);
+  const later = floorPlate();
+  tally.expect(!!later && later.next?.second !== plate?.next?.second && later.w === width,
+    'a second later its time told anew, the plate the same width',
+    `a second later the plate tells ${said(later?.next)}, ${later?.w.toFixed(1)} px wide (was ${width.toFixed(1)})`);
+  await runFor(lab, NEXT_LEFT);
+  const gone = !groundDrops().some((d) => d.id === first.id);
+  const then = floorPlate();
+  tally.expect(gone && then?.next?.id === after.id && then.next.rarity === after.item.rarity,
+    `at 0 it's gone and the next one told, in its colour (${after.item.rarity})`,
+    `at 0 the plate tells ${said(then?.next)}${gone ? '' : ', the first still there'}, ${PLANT_LATEST} (${after.item.rarity} ${after.id})`);
+  for (const d of groundDrops()) setDropLeft(d.id, LASTS);
+  await lab.step(SETTLE);
+}
+
 /** Every check, in the order a player meets them. */
 async function checkAll(lab: Lab, tally: Tally): Promise<void> {
   const drops = groundDrops().length;
@@ -350,6 +409,7 @@ async function checkAll(lab: Lab, tally: Tally): Promise<void> {
   await checkExpanded(lab, tally, drops, 'touch');
   await checkWalkOff(lab, tally);
   await hoverAt(lab, 2, 2);
+  await checkNextToGo(lab, tally);
   await checkTagsOff(lab, tally);
   await checkFew(lab, tally);
   await throwPile(lab, THROWN);
@@ -360,12 +420,14 @@ const STATE: Steps = {
   async open(lab) {
     FLOOR_PLANTS.tagsOnPlate = asked.canary;
     FLOOR_PLANTS.hoverFolded = asked.canary;
+    FLOOR_PLANTS.plateLatest = asked.canary;
     setFloorTags(true, false);
     await throwPile(lab, THROWN);
   },
   close() {
     FLOOR_PLANTS.tagsOnPlate = false;
     FLOOR_PLANTS.hoverFolded = false;
+    FLOOR_PLANTS.plateLatest = false;
     setFloorTags(true, false);
     clearGround();
   },
@@ -377,33 +439,42 @@ const STATE: Steps = {
   canary: (found, state) => plantsCaught(found, state, [
     { name: PLANT_ON_PLATE, what: 'an opened rarity\'s tags laid on the plate' },
     { name: PLANT_HOVER, what: 'the folded pile\'s items hovered' },
+    { name: PLANT_LATEST, what: 'the plate\'s clock telling the item lost last' },
   ]),
-  /** each state the reviews name: folded (an item hovered), two rarities open (one's tag hovered, its card), the
-   *  same over the shoulder, and expanded whole */
+  /** each state the reviews name: folded, its next item to go a legendary 0:47 from it (its time in its colour), and
+   *  an item hovered; two rarities open (one's tag hovered, its card), the same over the shoulder, and expanded whole */
   async pictures(lab: Lab) {
     if (asked.canary) return [];
     const out: Pictured[] = [];
     const plate = floorPlate();
     if (!plate) return out;
+    const legendary = groundDrops().find((d) => d.item.rarity === 'legendary');
+    if (legendary) {
+      setDropLeft(legendary.id, PICTURED_LEFT);
+      await lab.step(SETTLE);
+      out.push(await screenClear(lab, 'floorCrowd folded, the next to go a legendary'));
+      setDropLeft(legendary.id, LASTS);
+      await lab.step(SETTLE);
+    }
     const at = dropOffPlate(plate);
     if (at) await hoverAt(lab, at.x, at.y);
-    out.push(await lab.screen('floorCrowd folded, an item hovered'));
+    out.push(await screenClear(lab, 'floorCrowd folded, an item hovered'));
     await hoverAt(lab, 2, 2);
     const spots = raritySpots();
     for (const spot of [spots[0], spots[spots.length - 1]]) await pressAt(lab, spot.x, spot.y, 'mouse');
-    out.push(await lab.screen('floorCrowd two rarities open'));
+    out.push(await screenClear(lab, 'floorCrowd two rarities open'));
     const tag = floorTags()[0];
     if (tag) {
       await hoverAt(lab, tag.x + tag.w / 2, tag.y + tag.h / 2);
-      out.push(await lab.screen('floorCrowd an opened tag hovered'));
+      out.push(await screenClear(lab, 'floorCrowd an opened tag hovered'));
       await hoverAt(lab, 2, 2);
     }
     await aimAt(lab, ANGLES[2]);
-    out.push(await lab.screen('floorCrowd two rarities open, over the shoulder'));
+    out.push(await screenClear(lab, 'floorCrowd two rarities open, over the shoulder'));
     await aimAt(lab, LOBBY_VIEW);
     const title = titleOf();
     if (title) await pressAt(lab, title.x, title.y, 'mouse');
-    out.push(await lab.screen('floorCrowd expanded'));
+    out.push(await screenClear(lab, 'floorCrowd expanded'));
     return out;
   },
 };
