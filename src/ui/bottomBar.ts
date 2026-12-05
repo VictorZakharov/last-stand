@@ -28,10 +28,13 @@ import { FRENZY_BLEED, frenzyKey, frenzyOf, frenzySize, paintFrenzy } from './fr
 import { shownOnPage } from './kit/shownOnPage';
 import { cachedId } from './domCache';
 import { ENERGY_ORB, LIFE_ORB, ORB, ORB_OVERLAP, WING, paintOrb, paintWing } from './barArt';
+import { PILL_RIM, paintGloss, paintPillRim } from './barFrames';
 
 const FRAME = '#a07c46';
 /** a bar's gold rim (the frame's gold, as the skill bar's tray) */
 const FRAME_DARK = '#a57a3c';
+/** a desktop bar's dark lip inside its painted gold rim (`barFrames.ts`) */
+const LIP = '#1c1206';
 /** a bar's colours: its well, its fill's three stops, the damage taken still shown */
 const WELL: [string, string] = ['#0a0808', '#1a1414'];
 const LIFE = ['#ff6a52', '#c8161f', '#5a0307'];
@@ -213,8 +216,14 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     border: '#000', radius: outer.map((v) => (v ? v + 1 : 0)) as [number, number, number, number], shadow: DROP,
   });
   const bar = new Panel(ring, { position: 'relative', width: w, height: h, border, overflow: 'hidden' }, {
-    fill: WELL, border: FRAME_DARK, radius: outer as [number, number, number, number],
+    fill: WELL, border: touch ? FRAME_DARK : LIP, radius: outer as [number, number, number, number],
   });
+  // (on the desktop a bevelled gold rim round it, over the ring's edge)
+  if (!touch) {
+    const [rw, rh] = [w + PILL_RIM * 2, h + PILL_RIM * 2];
+    new Panel(ring, { position: 'absolute', inset: -PILL_RIM, width: rw, height: rh })
+      .picture(`pillRim${rw}x${rh}`, rw, rh, paintPillRim(rw, rh), true);
+  }
   const full = { position: 'absolute', width: inner.w, height: inner.h } as const;
   const edge: [Length, Length, Length, Length] = life ? [0, 0, 0, 'auto'] : [0, 'auto', 0, 0];
   const anchored = { inset: edge };
@@ -232,6 +241,9 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     paintFill(stops, inner.w, inner.h, 1));
   const glow = new Panel(fill, { position: 'absolute', inset: 0 }, { ...round, opacity: 0 }).picture('bright',
     inner.w, inner.h, paintFill(stops, inner.w, inner.h, 1.8));
+  // (glass over the fill and the well alike, catching the light along its top)
+  new Panel(bar, { ...full, inset: 0 }).picture(`gloss${inner.w}x${inner.h}`, inner.w, inner.h,
+    paintGloss(inner.w, inner.h), true);
   // (the number over its name, centred in what the orb leaves of the pill)
   const tucked = touch ? 0 : ORB_OVERLAP;
   const middle = new Panel(bar, {

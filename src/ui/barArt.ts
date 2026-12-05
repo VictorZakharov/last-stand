@@ -7,12 +7,12 @@
 type Paint = (c: CanvasRenderingContext2D, scale: number) => void;
 
 /** the orb's whole box (px of the HUD) and how far its pill tucks under it */
-export const ORB = 84;
-export const ORB_OVERLAP = 26;
+export const ORB = 104;
+export const ORB_OVERLAP = 36;
 /** a scroll beyond an orb: its box, and how far it reaches past the orb's outer edge */
-export const WING = { w: 30, h: 76, out: 14 };
+export const WING = { w: 36, h: 92, out: 20 };
 /** the crest over the skill bar and the jewel under it (their boxes, and how far each sits over the tray's edge) */
-export const CREST = { w: 150, h: 44, over: 14 };
+export const CREST = { w: 220, h: 58, over: 12 };
 export const KEEL = { w: 40, h: 16, over: 3 };
 /** a slot's bevel: its box round the slot (px), the gold band's width */
 export const BEVEL = 72;
@@ -20,7 +20,7 @@ const BAND = 4;
 
 /** the gold, lit from the top left: its light, its body and its shade */
 const GOLD = ['#fbe3a0', '#d0a055', '#6e4a1e'];
-const GOLD_LINE = '#2a1a0a';
+export const GOLD_LINE = '#2a1a0a';
 
 /** An orb's colours: its liquid's light, body and depth, its emblem's ink. */
 interface OrbHue { light: string; body: string; deep: string; ink: string }
@@ -28,7 +28,7 @@ export const LIFE_ORB: OrbHue = { light: '#ff9a7c', body: '#c4141c', deep: '#2c0
 export const ENERGY_ORB: OrbHue = { light: '#a6fff2', body: '#12a596', deep: '#022a28', ink: 'rgba(0, 40, 38, .55)' };
 
 /** A gold gradient across `x0,y0`..`x1,y1`. */
-function gold(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): CanvasGradient {
+export function gold(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): CanvasGradient {
   const g = c.createLinearGradient(x0, y0, x1, y1);
   g.addColorStop(0, GOLD[0]);
   g.addColorStop(0.45, GOLD[1]);
@@ -37,7 +37,7 @@ function gold(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y
 }
 
 /** A line drawn twice: dark under, gold over, so it reads against any ground. */
-function goldStroke(c: CanvasRenderingContext2D, path: () => void, width: number, x0: number, y0: number,
+export function goldStroke(c: CanvasRenderingContext2D, path: () => void, width: number, x0: number, y0: number,
   x1: number, y1: number): void {
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -52,7 +52,7 @@ function goldStroke(c: CanvasRenderingContext2D, path: () => void, width: number
 }
 
 /** A small diamond stud at `x`, `y`, `r` from its middle to a point. */
-function stud(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+export function stud(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   c.beginPath();
   c.moveTo(x, y - r);
   c.lineTo(x + r * 0.75, y);
@@ -117,13 +117,55 @@ function energyEmblem(c: CanvasRenderingContext2D, x: number, y: number, s: numb
   c.stroke();
 }
 
-/** An orb, `ORB` square: an iron ring with a gold bevel either side and four studs, round a glassy sphere of `hue`
+/** how far the laurel round an orb reaches past its iron ring (px) */
+const LEAF_REACH = 9;
+
+/** One gold leaf, its stem at `x`, `y`, pointing at `angle`, `long` long. */
+function leaf(c: CanvasRenderingContext2D, x: number, y: number, angle: number, long: number): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.quadraticCurveTo(long * 0.5, -long * 0.32, long, 0);
+  c.quadraticCurveTo(long * 0.5, long * 0.32, 0, 0);
+  c.fillStyle = gold(c, 0, -long * 0.3, long, long * 0.3);
+  c.fill();
+  c.lineWidth = 0.7;
+  c.strokeStyle = GOLD_LINE;
+  c.stroke();
+  c.restore();
+}
+
+/** A laurel round an orb's iron ring of radius `ring` about `m`: two branches from its foot up either side, their
+ *  leaves leaning up along it, a knot where they meet. */
+function paintLaurel(c: CanvasRenderingContext2D, m: number, ring: number): void {
+  const branch = ring + 1.5;
+  const LEAVES = 7;
+  for (const side of [-1, 1]) {
+    goldStroke(c, () => {
+      c.beginPath();
+      c.arc(m, m, branch, Math.PI / 2 - side * 0.12, Math.PI / 2 - side * 2.2, side > 0);
+    }, 1.4, 0, 0, ORB, ORB);
+    for (let i = 0; i < LEAVES; i++) {
+      const a = Math.PI / 2 - side * (0.3 + i * 0.27);
+      const x = m + Math.cos(a) * branch;
+      const y = m + Math.sin(a) * branch;
+      // (each leaf leaning along the branch, up and out)
+      const along = a - side * Math.PI / 2;
+      leaf(c, x, y, along - side * 0.75, 12 - i * 0.7);
+    }
+  }
+  stud(c, m, m + branch + 1, 3);
+}
+
+/** An orb, `ORB` square: a gold laurel round an iron ring with a gold bevel either side and four studs, round a glassy sphere of `hue`
  *  holding its emblem, a light's gleam across its top left. */
 export function paintOrb(hue: OrbHue, life: boolean): Paint {
   return (c, scale) => {
     const m = ORB / 2;
-    const outer = m - 1.5;
-    const inner = m - 9;
+    const outer = m - LEAF_REACH;
+    const inner = outer - 9;
     // (its shadow on the plate)
     c.save();
     c.shadowColor = 'rgba(0,0,0,.8)';
@@ -149,6 +191,8 @@ export function paintOrb(hue: OrbHue, life: boolean): Paint {
       const r = (outer + inner) / 2 + 0.5;
       stud(c, m + Math.cos(a) * r, m + Math.sin(a) * r, 2.6);
     }
+    // (the laurel over the ring's outer edge, round its lower sides)
+    paintLaurel(c, m, outer);
     // (the sphere: lit off its middle to the top left, deep at its edge)
     const sphere = c.createRadialGradient(m - 8, m - 10, 2, m, m, inner);
     sphere.addColorStop(0, hue.light);
@@ -183,11 +227,13 @@ export function paintOrb(hue: OrbHue, life: boolean): Paint {
  *  (`mirror` for the right). */
 export function paintWing(mirror: boolean): Paint {
   return (c) => {
-    const { w, h } = WING;
     if (mirror) {
-      c.translate(w, 0);
+      c.translate(WING.w, 0);
       c.scale(-1, 1);
     }
+    // (drawn in a box 30 by 76, scaled to the wing's)
+    const [w, h] = [30, 76];
+    c.scale(WING.w / w, WING.h / h);
     const mid = h / 2;
     const curl = (dir: number): void => {
       c.beginPath();
@@ -267,36 +313,54 @@ export function paintCrest(): Paint {
     const { w, h } = CREST;
     const x = w / 2;
     const foot = h - 3;
-    // (the arch's dark plate under the scrolls, so the gem stands on metal, not on the world)
-    c.beginPath();
-    c.moveTo(x - 46, foot);
-    c.bezierCurveTo(x - 34, foot - 4, x - 24, 8, x, 5);
-    c.bezierCurveTo(x + 24, 8, x + 34, foot - 4, x + 46, foot);
+    const gemY = foot - 22;
+    // (a soft light round the gem, as if it glowed: still, painted once)
+    const halo = c.createRadialGradient(x, gemY, 2, x, gemY, 34);
+    halo.addColorStop(0, 'rgba(255, 214, 120, .55)');
+    halo.addColorStop(0.45, 'rgba(120, 210, 230, .22)');
+    halo.addColorStop(1, 'rgba(120, 210, 230, 0)');
+    c.fillStyle = halo;
+    c.fillRect(x - 40, 0, 80, h);
+    // (the arch: a dark plate in two gold lines, so the gem stands on metal, not on the world)
+    const arch = (spread: number, top: number): void => {
+      c.beginPath();
+      c.moveTo(x - spread, foot);
+      c.bezierCurveTo(x - spread * 0.72, foot - 5, x - spread * 0.5, top + 4, x, top);
+      c.bezierCurveTo(x + spread * 0.5, top + 4, x + spread * 0.72, foot - 5, x + spread, foot);
+    };
+    arch(54, 4);
     c.closePath();
     const plate = c.createLinearGradient(0, 0, 0, h);
-    plate.addColorStop(0, '#3a312a');
-    plate.addColorStop(1, '#100d0b');
+    plate.addColorStop(0, '#3e342c');
+    plate.addColorStop(1, '#0e0b09');
     c.fillStyle = plate;
     c.fill();
+    goldStroke(c, () => arch(54, 4), 2.6, 0, 0, w, h);
+    goldStroke(c, () => arch(44, 11), 1.1, 0, 0, w, h);
+    // (a spire over the gem, and two long scrolls either side curling out along the tray's top)
     goldStroke(c, () => {
       c.beginPath();
-      c.moveTo(x - 46, foot);
-      c.bezierCurveTo(x - 34, foot - 4, x - 24, 8, x, 5);
-      c.bezierCurveTo(x + 24, 8, x + 34, foot - 4, x + 46, foot);
-    }, 2.2, 0, 0, w, h);
-    // (a scroll either side, curling out and down along the tray)
+      c.moveTo(x, 5);
+      c.lineTo(x, 0.8);
+    }, 1.6, 0, 0, w, h);
     for (const dir of [-1, 1]) {
       goldStroke(c, () => {
         c.beginPath();
-        c.moveTo(x + dir * 30, foot - 10);
-        c.bezierCurveTo(x + dir * 46, foot - 22, x + dir * 62, foot - 16, x + dir * 66, foot - 8);
-        c.bezierCurveTo(x + dir * 68, foot - 2, x + dir * 60, foot - 1, x + dir * 59, foot - 6);
-        c.moveTo(x + dir * 44, foot - 15);
-        c.bezierCurveTo(x + dir * 52, foot - 24, x + dir * 64, foot - 28, x + dir * 73, foot - 20);
+        c.moveTo(x + dir * 40, foot - 9);
+        c.bezierCurveTo(x + dir * 58, foot - 24, x + dir * 78, foot - 20, x + dir * 84, foot - 10);
+        c.bezierCurveTo(x + dir * 87, foot - 3, x + dir * 77, foot - 1, x + dir * 76, foot - 7);
+        c.moveTo(x + dir * 56, foot - 18);
+        c.bezierCurveTo(x + dir * 70, foot - 32, x + dir * 92, foot - 30, x + dir * 104, foot - 14);
+        c.bezierCurveTo(x + dir * 107, foot - 9, x + dir * 104, foot - 5, x + dir * 100, foot - 7);
+        c.moveTo(x + dir * 84, foot - 26);
+        c.quadraticCurveTo(x + dir * 90, foot - 35, x + dir * 97, foot - 33);
       }, 1.8, 0, 0, w, h);
-      stud(c, x + dir * 22, foot - 18, 2.2);
+      for (const [along, up, r] of [[26, 22, 2.4], [62, 24, 1.8], [100, 7, 1.8]] as const) {
+        stud(c, x + dir * along, foot - up, r);
+      }
+      leaf(c, x + dir * 12, foot - 6, dir > 0 ? -0.35 : Math.PI + 0.35, 13);
     }
-    gem(c, x, foot - 17, 16, 24, scale);
+    gem(c, x, gemY, 20, 30, scale);
   };
 }
 
@@ -344,5 +408,9 @@ export function paintBevel(): Paint {
     c.lineWidth = 0.9;
     c.strokeStyle = 'rgba(255, 245, 210, .75)';
     c.stroke();
+    // (a stud at each corner, riveting it to the tray)
+    for (const [x, y] of [[3.5, 3.5], [s - 3.5, 3.5], [s - 3.5, s - 3.5], [3.5, s - 3.5]]) {
+      stud(c, x, y, 2.4);
+    }
   };
 }

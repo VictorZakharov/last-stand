@@ -14,21 +14,24 @@ import { uiScales } from './scale';
 import { skillArt } from './skillArt';
 import { FACE, artLoaded, faceKey, paintFace, type SlotFace } from './slotFace';
 import { BEVEL, CREST, KEEL, paintBevel, paintCrest, paintKeel } from './barArt';
+import { CORNER, paintCorner } from './barFrames';
+import type { Length } from '../engine/ui';
 
 /** the slot's side (its face and a 1 px black border), its gap after a separator (`.slot.sep`), the tray's gap and
  *  padding (top, sides, foot) */
 const SLOT = 62;
 const SEP = 10;
 const GAP = 4;
-const PAD: [number, number, number] = [8, 12, 4];
+const PAD: [number, number, number] = [8, 18, 4];
 /** the key's tab under a slot, over the bevel's foot by `over` (its letter stood in the slot's corner before) */
 const TAB = { h: 16, w: 22, over: 7 };
 const TAB_FILL: [string, string] = ['#2a221c', '#0d0a08'];
 const TAB_LINE = '#b8894a';
 /** the tray: a dark-metal plate in a gold border, a faint gold line inside it */
-const BORDER = 2;
+const BORDER = 3;
 const RADIUS = 8;
-const FRAME_DARK = '#a57a3c';
+const FRAME_DARK = '#c99a4e';
+const TRAY_LIP = '#2a1a0a';
 const TRAY: [string, string] = ['#2c2520', '#0c0a09'];
 const TRAY_LINE = 'rgba(250, 215, 140, .28)';
 const TRAY_SHADOW = { blur: 14, y: 6, color: 'rgba(0,0,0,.8)' };
@@ -84,7 +87,18 @@ export function makeHotbar(parent: Panel): Hotbar {
     position: 'relative', direction: 'row', alignItems: 'start', gap: GAP,
     padding: [PAD[0], PAD[1], PAD[2], PAD[1]], border: BORDER,
   }, { fill: TRAY, border: FRAME_DARK, radius: RADIUS });
-  new Panel(tray, { position: 'absolute', inset: 0, border: 1 }, { border: TRAY_LINE, radius: RADIUS - BORDER });
+  // (its gold border bevelled: a dark line inside it, then a faint gold one)
+  new Panel(tray, { position: 'absolute', inset: 0, border: 1 }, { border: TRAY_LIP, radius: RADIUS - BORDER });
+  new Panel(tray, { position: 'absolute', inset: 1, border: 1 }, { border: TRAY_LINE, radius: RADIUS - BORDER - 1 });
+  // (filigree at its four corners, over its border: `barFrames.ts`)
+  const out = -BORDER - CORNER.out;
+  const corners: [Length, Length, Length, Length][] = [
+    [out, 'auto', 'auto', out], [out, out, 'auto', 'auto'], ['auto', out, out, 'auto'], ['auto', 'auto', out, out],
+  ];
+  corners.forEach((inset, turns) => {
+    new Panel(tray, { position: 'absolute', inset, width: CORNER.size, height: CORNER.size })
+      .picture(`trayCorner${turns}`, CORNER.size, CORNER.size, paintCorner(turns), true);
+  });
   // (the crest over the tray's top and the jewel under its foot, centred, taking no room: `barArt.ts`)
   const crestAt = new Panel(tray, {
     position: 'absolute', inset: [-(CREST.h - CREST.over) - BORDER, 0, 'auto', 0], direction: 'row', justify: 'center',
