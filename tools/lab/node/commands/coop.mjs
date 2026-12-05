@@ -28,6 +28,7 @@ export default {
       usage: 'a,b',
       choices: [
         'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike', 'throws', 'wave', 'ping',
+        'down-touch',
         'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'ends', 'houses', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',
@@ -47,7 +48,9 @@ export default {
         'rootmother', 'rootcage', 'rootburrow', 'stag', 'tavern', 'tavern-recovery', 'hidden-host',
       ],
       help: 'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, '
-        + 'down, down-host (the host down, the guest raising it), blink (a mage), rush and strike (a warrior), throws, rootmother (her branches and vines at the '
+        + 'down, down-host (the host down, the guest raising it), '
+        + 'down-touch (the host raising the guest on a touch screen, a finger held on the drawn revive button; its '
+        + 'canary the button let go before every frame), blink (a mage), rush and strike (a warrior), throws, rootmother (her branches and vines at the '
         + 'guest), stag (the Stag of Ash\'s toss of the guest, its antlers shed as stakes and one worn on the '
         + 'host\'s game, the wood its breath sets alight: both screens alike; its canary the guest deaf to the '
         + 'stakes\' life), rootcage (her root cage at the guest, the host breaking a root of it), rootburrow (her burrow '
@@ -81,7 +84,8 @@ export default {
         + 'duel-spawns alone (--party 3): a duel\'s start read every frame (the arena hidden till the first round, no '
         + 'hero by the middle and the sides across the map through each count, the watcher never drawn), and back '
         + 'at the rack no one ready, the host\'s Begin dead till the fighter readies again; '
-        + 'helpers alone (--party 3): two partners raising a downed one twice as fast as one, and a hero '
+        + 'helpers alone (--party 3 or 4): two partners raising a downed one twice as fast as one (three, with '
+        + 'four, three times), and a hero '
         + 'raising the partner he pointed at as he pressed the revive key, his aim turned away as he holds it; '
         + 'hero-fire alone: a hit on a partner in a run, the room\'s share of it taken on his own game, both ways; '
         + 'swarm alone: a dense wave with host-only Bulwark physics, guest copies, hits, kills and loot; '

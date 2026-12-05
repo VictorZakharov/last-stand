@@ -358,19 +358,26 @@ function barFitHere(): BarFit {
 /** the screen the page was on before the bar was fitted on others, to put it back on */
 let ownScreen: Screen | null = null;
 
-/** The watching bar fitted on `BAR_SCREENS[index]`, the page put on it (`coopBarBack` puts it back), with `canary` its
- *  padding made a window tall, which must be found past the window. */
+/** a name the watching bar says on one line, wider than any window (the canary's) */
+const CANARY_NAME = 'Watching '.repeat(60);
+
+/**
+ * The watching bar fitted on `BAR_SCREENS[index]`, the page put on it (`coopBarBack` puts it back), with `canary` a
+ * name wider than the window, which must be found past it. The engine draws the bar (ui/downedPanels.ts
+ * `followWatch`) from the page's texts alone: a canary padding the page's bar, as it did before, was never drawn.
+ */
 export async function coopBarFit(lab: Lab, { index, canary = false }: { index: number; canary?: boolean }):
   Promise<BarFit> {
   ownScreen ??= { width: window.innerWidth, height: window.innerHeight, ratio: window.devicePixelRatio };
-  const bar = document.getElementById('spectate');
-  if (canary && bar) bar.style.paddingBottom = '100vh';
+  const name = document.querySelector('#spectate .sp-name');
+  const said = name?.textContent ?? '';
+  if (canary && name) name.textContent = CANARY_NAME;
   try {
     await lab.showOn(BAR_SCREENS[index]);
     await lab.step(2);
     return barFitHere();
   } finally {
-    if (bar) bar.style.paddingBottom = '';
+    if (name) name.textContent = said;
   }
 }
 

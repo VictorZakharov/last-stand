@@ -97,12 +97,16 @@ of the campfire's logs; the host, stood by it, points at it as a cursor over its
 for him while the guest's game reports him sat, a free log beside it must be, and once the guest is up his log must be
 again. `--canary` clears the host's copy of the guest's sit just before it points, which must read as the log free.
 
-`coop --scenarios helpers --party 3` runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`; #1033 and its review:
-"should only raise where you're pointing at... it should be possible to move view away from helped partner, while
-raise key is held"), at the choice after a wave, the host's game logging each downed partner's raise frame by frame.
+`coop --scenarios helpers --party 3` (or `--party 4`) runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`;
+#1033 and its review: "should only raise where you're pointing at... it should be possible to move view away from
+helped partner, while raise key is held"), at the choice after a wave, the host's game logging each downed partner's raise frame by frame.
 The guest falls; the third holds the revive key at him, then the host too: one helper must raise at the speed of
-`COOP.reviveTime` and two twice as fast, each within 10%. Then the guest and the third fall a few steps apart, both
-in the host's reach; the host turns his view to the guest, holds the key, and, holding it, turns his view to the
+`COOP.reviveTime` and two twice as fast, each within 10%; in a party of four the fourth presses with the host, and
+three must raise three times as fast (a raise's speed is its helpers' count, `game/run.ts`). A fall is waited for
+on every game, not the host's alone: told by the host, the fourth's game showed the guest down some 30 frames after
+the host's, and its key was held at a hero standing there. Its pages are told from their slots (`coopHelperSlot`):
+a party of four's third page joined in slot 3 and its fourth in slot 2. Then the guest and the third fall a few
+steps apart, both in the host's reach; the host turns his view to the guest, holds the key, and, holding it, turns his view to the
 third: he must raise the guest all along and the guest alone rise, the third never raised (not as the view turns,
 nor once the guest is up with the key still held), and let go and pressed again at the third, the third. Before the review one helper raised every
 partner in his reach at once. `--canary` takes the lock out (the host raises whoever he aims at, frame by frame), which
@@ -191,8 +195,12 @@ that chases the host; `evade`, played by a hero with a shot (a ranger or a mage)
 Witch and a Sporecaller in turn, which may blink or duck out of its shots as its own game judges them; `dodge`: the
 guest running from every other blow as it sees it coming; `down`: a foe bringing
 the guest down and the host raising it; `down-host`: the same the other way, the host brought down and the guest
-raising it, its revive key reaching the host's game as its state (#1140); `blink`, played only by a hero with a
-blink, `--class mage`: the guest blinking between two spots as foes close on it; `rush`, played only by a hero with
+raising it, its revive key reaching the host's game as its state (#1140); `down-touch` (`page/coopTouchRevive.ts`,
+`node/coopTouchRevive.mjs`): `down` on a touch screen, the host walking to the guest by the stick and holding a
+finger on the revive button the engine draws (`#btn-revive`, `followRevive`), never E: the button must show as he
+comes in reach, his finger on it and the game counting it held, the guest raised on both screens. Its canary lets
+the button go before every frame (`holdRevive(false)`), and the guest must stay down; `blink`, played only by a
+hero with a blink, `--class mage`: the guest blinking between two spots as foes close on it; `rush`, played only by a hero with
 Bull Rush, `--class warrior`: the guest charging through three dazed foes once; `strike`, the same but for a Power Strike charged first and the
 charge cast over it 0.35 s from its blow; `throws`: a Cinder Brute 15.5 m off and a Barkhide Hulk 11 m off
 throwing at the guest, which stands, walking only while a vine holds it, the host far off: the Brute's first chunk
@@ -215,6 +223,8 @@ the guest's joining bar (#561, `node/coopJoin.mjs`, `page/coopJoin.ts`) must sho
 the fight", filled as far as its warm-up, which the lab sets to half midway; the host's party frame of the guest must
 say `Readying 50%` from the guest's reports and its held countdown "Waiting for Guest…"; once the guest is in, its bar
 must have been drawn in the frame before its run began and be gone, the host's frame and line saying no more of it.
+"On top" is read where the engine draws the bar (`boxOf`, `onTopAt`): the page's element at the middle is the
+canvas since #973, and read on the page alone the bar was "under something" on every run.
 The second run's start, its fight warm, is held to the same (the bar drawn before the run, gone after). `--canary`
 also hides the guest's bar every frame, which must be found; and a
 game whose hero casts freely in the run the host starts is a problem (on main the guest's did, no costs or
@@ -280,7 +290,9 @@ cast (main played the guest's in 110 frames: four in a room stood among the hall
 over a plinth), and none of the floor (main showed the item's shard and name among the heroes); back in the lobby,
 a middle drag begun on the item's name must turn the camera (main's floor took the press: 0 rad). Over the whole
 command each game counts the heroes its camera shows in a room and those without their name tag drawn over them,
-its own among them (`watchTags`): any is a problem.
+its own among them (`watchTags`): any is a problem. A tag composed of shared glyph slots (`Label.composed`, since
+#1109) has no slot of its own and counts as drawn unless one of its slots was refused: read by its own slot alone,
+every hero counted as untagged on every run.
 
 Then a second run, watched (`watchedRun`): started from the lobby, the guest leaves it at once and closes its
 summary to watch the others. Its watching bar must show and no "You are down" (main told it it was bleeding out:
@@ -301,8 +313,9 @@ it watches (`out/coop/watching-guest.png`), the bar on each screen it's fitted o
 guest's lobby before and after its middle drag, its panels shown (`lobby-turn-guest-before.png`, `-after.png`: the
 proof asked for when the lobby's turn was reported again, 2026-11-15, the report #389's own).
 `--canary` (a pair's) also begins a cast on the banked guest (its sight drawn with it, a ranger's), shows its summary
-again over its lobby and pads the watching bar a window tall: each must be caught. Each lobby's middle drag says what
-lies over its canvas there (a middle press there turns nothing): a party of 4's lobby has what a pair's has.
+again over its lobby and gives the watching bar a name wider than the window: each must be caught. (It padded the
+page's bar a window tall before, which the engine, drawing the bar from the page's texts alone, never drew.) Each
+lobby's middle drag says what lies over its canvas there (a middle press there turns nothing): a party of 4's lobby has what a pair's has.
 
 `--scenarios banks` (alone, best with `--party 3`; `node/coopBanks.mjs`, `page/coopBanks.ts`): the choice after a
 wave as a whole party makes it, every player banking (from play, three at wave 38: "everyone pressed bank, it

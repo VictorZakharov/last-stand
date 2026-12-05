@@ -5,7 +5,7 @@
 // there says how far along it is (`Readying 50%`, from the guest's `rdy` reports). Read by node/coop.mjs.
 
 import { G } from '../../../src/state';
-import type { Lab } from './lab';
+import { boxOf, type Lab } from './lab';
 
 /** What a game shows of a guest joining a run, this frame. */
 export interface JoinState {
@@ -53,6 +53,23 @@ export function coopJoinAfresh(): void {
 
 export const coopJoinSeen = (): JoinSeen => ({ ...seen });
 
+/**
+ * Whether the joining bar `el` is what shows at the screen's middle (`middle`: the page's element there). The engine
+ * draws it since #973 (ui/readyingSheet.ts, the page's own out of sight), so the page's element there is the canvas:
+ * it's on top where it's drawn over the middle and no page element but the canvas, or one the engine draws in its
+ * place, lies over it. (Read on the page alone, it was "under something" on every run.)
+ */
+function onTopAt(el: HTMLElement, middle: Element | null): boolean {
+  if (!middle) return false;
+  if (el.contains(middle)) return true;
+  const box = boxOf(el);
+  const x = innerWidth / 2;
+  const y = innerHeight / 2;
+  const drawnThere = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  const pageOver = middle.tagName !== 'CANVAS' && !middle.closest('.kit-mirror');
+  return drawnThere && !pageOver;
+}
+
 export function joinNow(): JoinState {
   const el = bar();
   const shown = shownNow();
@@ -66,7 +83,7 @@ export function joinNow(): JoinState {
     shown,
     label: el?.querySelector('.rd-sub')?.textContent ?? '',
     share: Number(el?.style.getPropertyValue('--p') || 0),
-    onTop: shown && !!el && !!middle && el.contains(middle),
+    onTop: shown && !!el && onTopAt(el, middle),
     line: G.mode === 'run' ? document.querySelector('.obj-line .obj-text')?.textContent ?? '' : '',
     cards,
   };
