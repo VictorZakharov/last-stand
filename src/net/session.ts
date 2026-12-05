@@ -19,6 +19,7 @@ import { fight, fightHost, readying, role } from './role';
 import { fightPeer, fightServer, forgetFightServer, isServerHello, serverFightNow, serverFightOff, serverFightTold, type FightStart } from './fightServer';
 import { ownOffset, setHostOffset } from '../game/clock';
 import { clearPendingRoom, joinInRoom } from '../game/rooms';
+import { followedInto, inOwnHouse } from '../game/home';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
 import { Playout, Smoother, Timeline, Track, type Pose } from './timeline';
 import { portraitOf, receivePortrait } from './portraits';
@@ -680,7 +681,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
         const rm = typeof m.rm === 'number' && Number.isInteger(m.rm) ? m.rm : 0;
         const hostRoom: RoomId | null = rm > 0 && rm <= ROOM_IDS.length ? ROOM_IDS[rm - 1] : null;
         const joinedCode = session.code;
-        joinInRoom(hostRoom, G.player.slot, () => session.status === 'joined' && session.code === joinedCode);
+        joinInRoom(followedInto(hostRoom), G.player.slot, () => session.status === 'joined' && session.code === joinedCode);
         syncAway();
         // (the party in a run we're not in: said so, with the run to watch: net/watchJoin.ts, #956)
         if (m.inRun === true) hooks.inProgress(readWatch(m.rw));
@@ -1172,7 +1173,7 @@ export function partnersInHouses(): { player: Player; room: RoomId }[] {
   if (G.mode === 'run') return [];
   const inside: { player: Player; room: RoomId }[] = [];
   for (const peer of session.peers.values()) {
-    if (!peer.player || peer.inRun || !peer.room) continue;
+    if (!peer.player || peer.inRun || !peer.room || inOwnHouse(peer.room)) continue;
     const room = ROOM_IDS[peer.room - 1];
     if (room) inside.push({ player: peer.player, room });
   }
@@ -1196,8 +1197,10 @@ export function syncAway(): void {
   for (const peer of session.peers.values()) {
     const p = peer.player;
     if (!p) continue;
-    // (and in the lobby, one in another of the village's places: a house's room or the village outside it)
-    p.away = peer.inRun !== (G.mode === 'run') || (G.mode !== 'run' && peer.room !== roomIndex() && !placesIgnored);
+    // (and in the lobby, one in another of the village's places: a house's room or the village outside it; or in his
+    // own house, a copy of his own however alike: game/home.ts)
+    p.away = peer.inRun !== (G.mode === 'run')
+      || (G.mode !== 'run' && (peer.room !== roomIndex() || inOwnHouse(peer.room)) && !placesIgnored);
     p.show(!p.away && p.out !== 'banked' && p.out !== 'watching' && peer.placed && !heldHidden(p));
   }
 }

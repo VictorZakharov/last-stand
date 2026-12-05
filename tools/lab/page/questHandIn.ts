@@ -272,7 +272,7 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
   const cardText = card?.textContent ?? '';
   out.lines.push(`artifact card: ${drawn(card) ? 'shown' : 'NOT shown'}; done ${hq.questDone()}`);
   if (!drawn(card)) out.problems.push('quest: no artifact card as the circlet is taken');
-  for (const want of ['Hollis’s Circlet', '2%', 'every hero', 'house of records', 'not for wearing', 'Take it to the records', 'Quest complete']) {
+  for (const want of ['Hollis’s Circlet', '2%', 'every hero', 'homestead', 'not for wearing', 'Take it to the records', 'Quest complete']) {
     if (!cardText.toLowerCase().includes(want.toLowerCase())) out.problems.push(`quest: the artifact card never says "${want}"`);
   }
   if (!hq.questDone()) out.problems.push('quest: the circlet taken but the hunt not done');

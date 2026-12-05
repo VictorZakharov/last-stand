@@ -46,6 +46,7 @@ import { initHud, showHud, layOutHudAhead, slotsAhead, buildHotbar, banner, show
 import { cancelProfile, profiling } from './ui/profileTab';
 import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/index';
 import { portrait, stepPortraits } from './ui/guide/portraits';
+import { curiosWaiting } from './ui/curioPicture';
 import { initMenus, layOutMenuAhead, slideMenuAhead, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, lobbyViewShift, renderMenu, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, layOutHelpAhead, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
@@ -58,6 +59,7 @@ import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { standGhost, standGhostInSteps, updateGhost, ghostsWarmed, ghostBiome } from './game/ghost';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, seatEveryFolk, updateRooms, writeRecords } from './game/rooms';
+import { inOwnHouseRoom } from './game/home';
 import { initVillage, prepareLamps, updateVillage, closedFrom, inYard, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, holdUse, holdShare } from './game/village';
 import { seenShareAt } from './core/sight';
 import { initVillageMap, layOutMapAhead, setVillageMap, villageMapOpen, updateVillageMap } from './ui/villageMap';
@@ -1303,8 +1305,9 @@ function update(dt: number): void {
   if (revealed && villageActive()) prepareWalks(HERO_RADIUS);
   updateVillageMap(dt);
   const villageOut = villageActive() && !panelsOpen() && !villageCardOf() && !G.arena.room;
-  // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there)
-  updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && !G.arena.room, !!panelsOpen(), panelsOpen() === 'chest');
+  // (a tutorial's station shows with the bag or the stash open too: its steps about items are taken there; and in the
+  // player's house, both its rooms: the stash's chest stands in the living room, through the records room)
+  updateTrainingTracker(dt, villageOut, villageActive() && !villageCardOf() && (!G.arena.room || inOwnHouseRoom(G.arena.room)), !!panelsOpen(), panelsOpen() === 'chest');
   updateQuestTracker(villageOut);
   // (inside a house the minimap's column stands with its quest card alone: Hollis's hunt shows indoors too, #929)
   updateVillageMinimap(dt, villageOut, villageActive() && !panelsOpen() && !villageCardOf() && !!G.arena.room);
@@ -1506,7 +1509,7 @@ function frame(timestamp: number): void {
   // (the guide open: its pictures made first, whatever else is building or warming, ui/guide/portraits.ts)
   // (and a card's face while it waits for it, whatever holds the build behind the lobby: a room's warm-up)
   if (guideOpen()) stepPortraits();
-  else if (facesWaiting()) stepPortraits(false);
+  else if (facesWaiting() || curiosWaiting()) stepPortraits(false);
   // (the developer mode's free camera, flown by the browser's clock with the game frozen or not)
   if (dev && revealed) dev.frame(Math.min(rawDt, 0.1));
   // (photo mode's camera, flown by the browser's clock too: solo the game stands frozen meanwhile)

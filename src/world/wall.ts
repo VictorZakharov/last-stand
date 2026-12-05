@@ -16,6 +16,7 @@ import { faceAt, pastWall } from './edge';
 import { WALL_R } from './props';
 import { entersHull, hullOf } from './hull';
 import { entersOutline, outlineOf, pushOff, type Outline } from './outline';
+import { standsAloft } from './ground';
 import type { PlaceId } from '../data/biomes';
 
 /** the ring's slices (a quarter of a degree, 12 cm apart at the wall: at half a degree, the hero stood 8 cm into a
@@ -33,8 +34,10 @@ const PAST_BINS = 8;
 const GATE_PLANE = WALL_R + 0.7;
 
 /** What a part of the wall is to what moves: a surface both walk up to and fly into, what stands beyond the wall
- *  (flown into: the trees' trunks), or foliage (walked into, flown through: the thicket's leaves). */
-export type WallUse = 'wall' | 'beyond' | 'foliage';
+ *  (flown into: the trees' trunks), foliage (walked into, flown through: the thicket's leaves), or a line a body is
+ *  kept off alone, drawn nowhere, which nothing that flies meets and the camera passes (a loft's edge, a piece of
+ *  furniture's footprint: world/homeLoft.ts). */
+export type WallUse = 'wall' | 'beyond' | 'foliage' | 'keep';
 
 /** What a flight met: where, the face's normal there (turned to the flight), the share of the step it went before it
  *  met it, and whether it's stone (an arrow glances off) or not (it goes in). */
@@ -76,6 +79,12 @@ interface Part {
   hullGeometry?: Geometry;
   /** the last cast that looked at it (each part once a cast) */
   seen: number;
+  /** the floor of two a body is kept off it on (`Relief.upper`, world/ground.ts): true the upper, false the lower;
+   *  unset, both */
+  aloft?: boolean;
+  /** whether a cast passes it now (Homestead's loft's floor, while the hero stands under it: the camera rises through
+   *  it, the loft cut away over him, world/homeLoft.ts, where pressed under it the camera sat on his head) */
+  passes?: () => boolean;
 }
 
 /** A surface a ray met: how far along it, where, its face's normal there (in the world), and the part it's on. */
@@ -155,23 +164,25 @@ export class Wall {
 
   /** `geometry` placed by `matrix` (in the arena's frame) as a part of the wall (met by `hull`'s planes if given). */
   addGeometry(geometry: Geometry, matrix: Mat4, stone: boolean, use: WallUse = 'wall',
-    hull?: Float32Array, name = ''): void {
+    hull?: Float32Array, name = '', aloft?: boolean, passes?: () => boolean): void {
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
     if (!geometry.boundingBox) geometry.computeBoundingBox();
     const sphere = geometry.boundingSphere!.clone().applyMatrix4(matrix);
     const box = geometry.boundingBox!.clone().applyMatrix4(matrix);
     const inverse = hull && matrix.clone().invert();
     const hullGeometry = hull ? geometry : undefined;
-    this.parts.push({ geometry, matrix: matrix.clone(), sphere, box, stone, use, name, hull, inverse, hullGeometry, seen: -1 });
+    this.parts.push({ geometry, matrix: matrix.clone(), sphere, box, stone, use, name, hull, inverse, hullGeometry, seen: -1, aloft, passes });
   }
 
   /**
    * Every mesh drawing a surface in `object` as it stands now, each instance of an instanced one (before it's culled:
    * its culling moves them); `hulled`, each by its convex hull (a rock: round enough), or by the hulls of the pieces
    * it's made of, in its frame (a bush's lumps: one hull round all three spanned the hollows between them, and an
-   * arrow stood in the air 0.3 m over the leaves).
+   * arrow stood in the air 0.3 m over the leaves). `aloft`: a body is kept off it on that floor of two alone
+   * (`Part.aloft`); `passes`: a cast passes it while this says so (`Part.passes`).
    */
-  add(object: Node, stone: boolean, use: WallUse = 'wall', hulled: boolean | Geometry[] = false): void {
+  add(object: Node, stone: boolean, use: WallUse = 'wall', hulled: boolean | Geometry[] = false, aloft?: boolean,
+    passes?: () => boolean): void {
     object.updateWorldMatrix(true, true);
     object.traverse((o) => {
       const mesh = o as Mesh;
@@ -179,8 +190,8 @@ export class Wall {
       const instanced = mesh as InstancedMesh;
       const hulls = Array.isArray(hulled) ? hulled.map(hullOf) : hulled ? [hullOf(mesh.geometry)] : undefined;
       const place = (matrix: Mat4) => {
-        if (!hulls) this.addGeometry(mesh.geometry, matrix, stone, use, undefined, mesh.name);
-        else for (const hull of hulls) this.addGeometry(hull.geometry, matrix, stone, use, hull.planes, mesh.name);
+        if (!hulls) this.addGeometry(mesh.geometry, matrix, stone, use, undefined, mesh.name, aloft, passes);
+        else for (const hull of hulls) this.addGeometry(hull.geometry, matrix, stone, use, hull.planes, mesh.name, aloft, passes);
       };
       if (!instanced.isInstancedMesh) {
         place(mesh.matrixWorld);
@@ -332,6 +343,11 @@ export class Wall {
     return this.reach[(i + BINS) % BINS] * (1 - f) + this.reach[(i + 1) % BINS] * f;
   }
 
+  /** The parts named `name`, to have their use changed for a while (tools/lab: a canary's fault). */
+  named(name: string): { use: WallUse }[] {
+    return this.parts.filter((part) => part.name === name);
+  }
+
   /** What bounds the floor towards (x, z): the mesh, what it is to what moves, and the height it was met at (m); null
    *  where the wall's face or a gate's portal does. */
   boundAt(x: number, z: number): { name: string; use: WallUse; y: number } | null {
@@ -349,7 +365,7 @@ export class Wall {
   solidsOver(x0: number, z0: number, x1: number, z1: number,
     visit: (geometry: Geometry, matrix: Mat4) => void): void {
     for (const part of this.parts) {
-      if (part.use === 'foliage') continue;
+      if (part.use === 'foliage' || part.use === 'keep') continue;
       const { center, radius } = part.sphere;
       const dx = Math.max(x0 - center.x, 0, center.x - x1), dz = Math.max(z0 - center.z, 0, center.z - z1);
       if (dx * dx + dz * dz <= radius * radius) visit(part.geometry, part.matrix);
@@ -370,6 +386,7 @@ export class Wall {
     const r = Math.hypot(pos.x, pos.z);
     if (r + radius < this.least || r < 1e-6) return;
     const span = Math.ceil((Math.asin(Math.min(1, radius / Math.max(r, radius))) / TAU) * BINS) + 1;
+    const up = standsAloft();
     // (a few times over: in a notch, kept off one side onto the other once a frame, he crept into it for seconds)
     for (let pass = 0; pass < KEEP_PASSES; pass++) {
       const middle = binOf(Math.atan2(pos.z, pos.x));
@@ -380,6 +397,7 @@ export class Wall {
         for (const part of this.outlined[(middle + k + BINS) % BINS]) {
           if (part.seen === stamp) continue;
           part.seen = stamp;
+          if (part.aloft !== undefined && part.aloft !== up) continue;
           pushOff(part.outline!, pos, radius);
         }
       }
@@ -395,11 +413,12 @@ export class Wall {
     let room = this.limitAt(x, z) - radius - r;
     const span = Math.ceil((Math.asin(Math.min(1, radius / Math.max(r, radius))) / TAU) * BINS) + 1;
     const middle = binOf(Math.atan2(z, x));
-    const stamp = ++this.casts;
+    const stamp = ++this.casts, up = standsAloft();
     for (let k = -span; k <= span; k++) {
       for (const part of this.outlined[(middle + k + BINS) % BINS]) {
         if (part.seen === stamp) continue;
         part.seen = stamp;
+        if (part.aloft !== undefined && part.aloft !== up) continue;
         for (const side of [-1, 0, 1]) {
           const sx = x - uz * radius * side, sz = z + ux * radius * side;
           room = Math.min(room, entersOutline(part.outline!, sx, sz, ux, uz) - radius);
@@ -481,7 +500,8 @@ export class Wall {
   }
 
   /** The first surface of the wall or beyond it the step from `a` to `b` meets, into `hit`; false if none. `foliage`:
-   *  the thicket's leaves too (the camera keeps off them; an arrow flies through). */
+   *  the thicket's leaves too (the camera keeps off them; an arrow flies through). A part is passed while its own
+   *  `passes` says so. */
   cast(a: Vec3, b: Vec3, hit: WallHit, foliage = false): boolean {
     if (Math.max(Math.hypot(a.x, a.z), Math.hypot(b.x, b.z)) < this.inner) return false;
     const length = _d.subVectors(b, a).length();
@@ -489,7 +509,8 @@ export class Wall {
     ray.set(a, _d.divideScalar(length));
     ray.near = 0;
     ray.far = length;
-    if (!this.nearest(this.partsAlong(a, b), (part) => foliage || part.use !== 'foliage')) return false;
+    const meets = (part: Part): boolean => part.use !== 'keep' && (foliage || part.use !== 'foliage') && !part.passes?.();
+    if (!this.nearest(this.partsAlong(a, b), meets)) return false;
     hit.point.copy(met.point);
     hit.t = met.distance / length;
     hit.stone = met.part.stone;

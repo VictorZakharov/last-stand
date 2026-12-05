@@ -84,6 +84,9 @@ const DENIED_EVERY = 0.3;
 const ROUTE_PASSED = 0.6;
 /** (`HERO_RADIUS` is the balance's: the duel and a rival read it with nothing of the hero's to load) */
 export { HERO_RADIUS };
+/** how fast his height follows the floor under him (damp's rate), rising onto a step and settling down one */
+const RISE_RATE = 32;
+const SETTLE_RATE = 14;
 /** how fast the body turns at most onto the way it goes (rad/s): eased alone, it swung half round in four frames at a
  *  reversal, 38 degrees in the first, and the pelvis and legs snapped round with it */
 const TURN_MOST = 9;
@@ -285,7 +288,8 @@ export class Player {
   /** whether the hero may cast (in the village, in its training yard alone: game/village.ts) */
   armed = true;
   /** where he walks of himself, with no key or stick held (the village: an object clicked, walked to and used), or
-   *  null; a key or the stick takes him back */
+   *  null; a key or the stick takes him back. Its y is the height of the floor the spot is on (0 but where the place
+   *  has two floors: up in Homestead's loft) */
   walkTo: Vec3 | null = null;
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
@@ -1151,7 +1155,8 @@ export class Player {
   private routeStep(to: Vec3): [number, number] {
     if (this.routeFor !== to) {
       this.routeFor = to;
-      this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius);
+      // (`to.y`: the height of the floor it's on, where the place has two: up in the loft from the room under it)
+      this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius, to.y);
     }
     while (this.route.length > 1) {
       const [x, z] = this.route[0];
@@ -1659,7 +1664,10 @@ export class Player {
   }
 
   pose(dt: number, t: number, move: number, dir: number, lean: number, action: ActionState | null): void {
-    this.obj.position.set(this.pos.x, damp(this.obj.position.y, groundHeight(this.pos.x, this.pos.z), 14, dt), this.pos.z);
+    // (he rises to the floor faster than he settles onto it: Homestead's loft stair, 40 degrees, left him 0.41 m sunk
+    // into its treads at 14 as he climbed, world/homeLoft.ts)
+    const floor = groundHeight(this.pos.x, this.pos.z), y = this.obj.position.y;
+    this.obj.position.set(this.pos.x, damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt), this.pos.z);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
     this.model.root.rotation.set(0, this.facing, 0);
     if (action && this.style === 'bare') this.fistT = G.time;

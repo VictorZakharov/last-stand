@@ -15,7 +15,7 @@ import { SIGNPOSTS, type Signpost } from '../data/signposts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { boxWithUV } from './props';
 import { groundHeight } from './ground';
-import { PAINT, boardBand, boardGround, paintBoard, paintedFace } from './signPaint';
+import { PAINT, boardBand, boardGround, boardWideFor, paintBoard, paintedFace } from './signPaint';
 import type { Obstacle } from '../types';
 
 /** what a signpost is made of: its post's timber, its arms' planks, its foot's stone, and the material its arms'
@@ -46,9 +46,14 @@ const TIP = { into: 0.02, short: 0.035, half: FACE.high / 2 };
 /** the point's patch in the picture: its width (px), as long as the point's paint is, so its border keeps its width */
 const TIP_PX = Math.round((ARM.point - TIP.into - TIP.short) * FACE.px);
 
-/** How long an arm naming `name` is (m). */
-const armLong = (name: string): number =>
-  Math.max(ARM.least, ARM.back + FACE_FROM + name.length * ARM.perLetter + FACE_GAP + ARM.point);
+/** How long an arm naming `name` is (m): by its letters' count, or longer where its letters are wide, as its painted
+ *  name measures (`boardWideFor`). */
+const armLong = (name: string): number => {
+  const byCount = ARM.back + FACE_FROM + name.length * ARM.perLetter + FACE_GAP + ARM.point;
+  const face = boardWideFor(name, Math.round(FACE.high * FACE.px)) / FACE.px;
+  const byWidth = face + ARM.back + ARM.point - TIP.into + FACE_FROM;
+  return Math.max(ARM.least, byCount, byWidth);
+};
 
 /** A pointed board, `long` m from its back end at x = -ARM.back to its point, its faces ±z. */
 function boardGeometry(long: number): Geometry {

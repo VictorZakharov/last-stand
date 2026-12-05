@@ -6,7 +6,7 @@ import { keyDeliveryDelay } from './keyDelivery';
 import { G } from '../state';
 import { CAMERA } from '../data/balance';
 import { tunable } from './tuning';
-import { GROUND_LEVELS, groundHeight } from '../world/ground';
+import { GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
 import { queryFoeRay } from '../world/foeGrid';
 import { castSolid } from '../fx/stuckArrows';
 import { onHead } from '../combat/strikes';
@@ -23,6 +23,9 @@ export const input = {
   /** the close views aim at the screen centre (the crosshair), not the cursor */
   centerAim: false,
   ground: new Vec3(),   // cursor projected onto the arena floor (y 0, under the dais's top)
+  /** the height of the floor the cursor's point is on where the place has two and it met the upper (a loft's, seen
+   *  from above: walked to by the stair), else 0 */
+  groundFloor: 0,
   /** the foe whose body the aim is on, the eye's ray met it there (none on the floor or a prop, or aimed by touch) */
   foe: null as Enemy | null,
   /** touch is the active input: the browser's emulated mouse events are ignored */
@@ -120,6 +123,8 @@ const ray = new Raycaster();
 const plane = new Plane(new Vec3(0, 1, 0), 0);
 const ndc = new Vec2();
 const hit = new Vec3();
+/** the floor `floorHit` met last, where it was a loft's (`input.groundFloor`) */
+let hitFloor = 0;
 
 /**
  * Where a ray meets the floor as it's seen: the first of its levels, from the top, standing at least that high where the
@@ -127,6 +132,17 @@ const hit = new Vec3();
  * pointed 35 cm past what it showed: near the feet the hero turned away from it, and zoomed in, round the other way.
  */
 function floorHit(r: Ray, out: Vec3): boolean {
+  hitFloor = 0;
+  // (a loft's floor first, where it's drawn: met on the floor under it, a click on the bed walked him under the loft)
+  const storey = upperFloor();
+  if (storey && upperSeen()) {
+    plane.constant = -storey.top;
+    if (r.intersectPlane(plane, hit) && onStorey(true, () => groundHeight(hit.x, hit.z)) >= storey.top - 1e-3) {
+      out.set(hit.x, 0, hit.z);
+      hitFloor = storey.top;
+      return true;
+    }
+  }
   for (const y of GROUND_LEVELS) {
     plane.constant = -y;
     if (r.intersectPlane(plane, hit) && groundHeight(hit.x, hit.z) >= y) { out.set(hit.x, 0, hit.z); return true; }
@@ -212,9 +228,10 @@ const _rayFoes: Enemy[] = [];
 function aimAlong(far: number, offHero = false): void {
   const r = ray.ray;
   let best = far, what = 'none', floor = far;
+  input.groundFloor = 0;
   if (floorHit(r, hit)) {
-    const t = r.origin.distanceTo(hit.setY(groundHeight(hit.x, hit.z)));
-    if (t < best) { best = floor = t; _best.copy(hit); what = 'floor'; }
+    const t = r.origin.distanceTo(hit.setY(hitFloor || groundHeight(hit.x, hit.z)));
+    if (t < best) { best = floor = t; _best.copy(hit); what = 'floor'; input.groundFloor = hitFloor; }
   }
   // the foes and props whose cylinders the ray enters before that, nearest first, met as they're drawn
   const near: [number, () => void, Enemy | null][] = [];

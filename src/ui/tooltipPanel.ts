@@ -95,6 +95,9 @@ export const CARDS: Sheet = [
   { at: '.attr-src .item-icon', box: { width: 24, height: 24, shrink: 0 }, picture: [24, 24] },
   { at: '.attr-src.base', text: { color: INK_DIM } },
   { at: '.attr-empty', text: { size: 12, color: INK_DIM, italic: true } },
+  // a curio on display pointed at (`trophyCard.ts`): its name alone, small
+  { at: '.tt-card.curio-name', box: { width: 'auto', padding: [3, 8] }, ring: alpha(FRAME, 0.5),
+    text: { size: 12, color: '#ffe7b0', whole: true } },
 ];
 
 const TOOLTIP: Sheet = [

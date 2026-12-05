@@ -55,7 +55,7 @@ import { cullInCells, eachInstance, gridCell } from './culling';
 import { buildFountain, type FountainLight } from './fountain';
 import { fireSeat, lengthSeat, type Seat } from './seats';
 import {
-  COTTAGE, PODIUM, SQUARE_R, TOMB, builtAt, footpathOf, fromGap, inWay, insidePalisade, palisadeCurve, palisadePolygon, roadLines, solidAt,
+  COTTAGE, PODIUM, SQUARE_R, TOMB, builtAt, cottageHigh, footpathOf, fromGap, inWay, insidePalisade, palisadeCurve, palisadePolygon, roadLines, solidAt,
   withinVillage,
 } from './villagePlan';
 import { buildCryptWay, buildForestWay, groveTrees } from './villageWays';
@@ -787,8 +787,10 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     part.userData.mergeWithin = true;
   }
   yield;
-  const lid = buildChest(scene, M, obstacles);
-  // (drawn over the sun's kept map each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
+  // (the stash's chest, built with the village's materials but stood in the player's own house: world/houses/home.ts
+  // takes it, `takeStashChest`; from Victor's review of #1076, "the stash moves into the house")
+  const lid = buildChest(M);
+  // (drawn over the kept maps each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
   // ms of the page, and the first turn of the view by the chest fell to 70 a second)
   movesInShadows(lid);
   const pile = lid.parent!.getObjectByName('chest-hoard')!;
@@ -854,16 +856,22 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
 
   let lidOpen = 0, chestShown = false, chestNear = false, candleLit = 0, candleNear = false;
   let hoardWanted = 1, hoardFull = 1, hoardDrawn = { full: -1, open: -1 };
+  stashChest = {
+    node: lid.parent!,
+    // (run by the room it stands in, while that's shown)
+    update(dt) {
+      lidOpen += ((chestShown || chestNear ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
+      lid.rotation.x = -lidOpen * 1.4;
+      // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
+      hoardFull += (hoardWanted - hoardFull) * Math.min(1, dt * HOARD_EASE);
+      if (lidOpen < LID_STILL || Math.abs(hoardWanted - hoardFull) < HOARD_NEAR) hoardFull = hoardWanted;
+      if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
+        (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
+        hoardDrawn = { full: hoardFull, open: lidOpen };
+      }
+    },
+  };
   updaters.push((dt) => {
-    lidOpen += ((chestShown || chestNear ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
-    lid.rotation.x = -lidOpen * 1.4;
-    // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
-    hoardFull += (hoardWanted - hoardFull) * Math.min(1, dt * HOARD_EASE);
-    if (lidOpen < LID_STILL || Math.abs(hoardWanted - hoardFull) < HOARD_NEAR) hoardFull = hoardWanted;
-    if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
-      (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
-      hoardDrawn = { full: hoardFull, open: lidOpen };
-    }
     candleLit += ((candleNear ? 1 : 0) - candleLit) * Math.min(1, dt * 5);
     // (never quite out: a light at no strength stays a light, or every shader compiles again)
     candle.scale.setScalar(Math.max(0.001, candleLit));
@@ -2089,11 +2097,21 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
   };
 }
 
-/** The stash's chest right of the hall's door: an iron-bound box, its lid hinged at the back (returned, to swing). */
-function buildChest(scene: Node, M: Mats, obstacles: Obstacle[]): Node {
+/** The stash's chest as the village built it, for the room it stands in (world/houses/home.ts): its group (its foot at
+ *  its origin, its front +z), and its lid's swing and hoard, run by that room while it's shown. */
+export interface StashChest { node: Node; update(dt: number): void }
+let stashChest: StashChest | null = null;
+/** The stash's chest, once the village is built (the houses' rooms are built after it). */
+export function takeStashChest(): StashChest {
+  if (!stashChest) throw new Error('The stash chest is built with the village, before the houses');
+  return stashChest;
+}
+
+/** The stash's chest: an iron-bound box, its lid hinged at the back (returned, to swing), built standing at its own
+ *  origin and kept out of the village (the player's house stands it, `takeStashChest`). */
+function buildChest(M: Mats): Node {
   const g = new Node();
-  g.position.set(CHEST.x, TERRACE.high, CHEST.z);
-  g.rotation.y = CHEST.facing;
+  g.name = 'stash chest';
   const w = 1.15, d = 0.7, h = 0.55, side = 0.05, strap = 0.42, tile = 0.84;
   // (a board's grain along the box's faces: the tile's v along its length)
   const laid = (mesh: Mesh): Mesh => {
@@ -2163,6 +2181,15 @@ function buildChest(scene: Node, M: Mats, obstacles: Obstacle[]): Node {
     M.liningInside);
   lining.position.set(0, 0, d / 2);
   hinge.add(lining);
+  // (a board closing each end of the drum, a hair inside its cap: the cap faces out alone, and the open lid seen from
+  // the front showed through its ends into the room, hollow, from Kenneth's review of #1076)
+  for (const s of [-1, 1]) {
+    const end = new Mesh(
+      shapes.cylinder(d / 2 - 0.004, d / 2 - 0.004, side - 0.004, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2),
+      M.chestWood);
+    end.position.set(s * (w / 2 - side / 2 - 0.002), 0, d / 2);
+    hinge.add(end);
+  }
   for (const z of [side / 2, d - side / 2]) block(hinge, w, 0.012, side, 0, 0, z, M.timber).castShadow = false;
   for (const s of [-1, 1]) block(hinge, side, 0.012, d, s * (w - side) / 2, 0, d / 2, M.timber).castShadow = false;
   const lidRivets: Geometry[] = [];
@@ -2198,8 +2225,6 @@ function buildChest(scene: Node, M: Mats, obstacles: Obstacle[]): Node {
   mergeChildren(g);
   mergeChildren(hinge);
   g.traverse((o) => { o.userData.noBake = true; });
-  scene.add(g);
-  obstacles.push({ x: CHEST.x, z: CHEST.z, r: 0.7, h: h + 0.35 });
   return hinge;
 }
 
@@ -2460,7 +2485,9 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
-  const { w, d, h, rise, eave, slate } = COTTAGE;
+  const { w, d, eave, slate } = COTTAGE, { h, rise } = cottageHigh(c), loft = c.loft ?? 0;
+  // (a wing's face stands against the back of the house it's built onto: nothing in it would be seen)
+  const wing = c.wingOf !== undefined;
   // (the roof's slopes rise from their eaves, past the walls: where they cross the walls' faces, their slates' middle)
   const roofAtWall = rise * eave / (d / 2 + eave);
   block(g, w + 0.2, 0.5, d + 0.2, 0, 0, 0, M.ashlar);
@@ -2478,12 +2505,49 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
     for (const z of [-(d / 2 - 0.09), 0, d / 2 - 0.09]) block(g, 0.06, h - 0.51, 0.18, endX, 0.5, z, M.timber);
     for (const y of [0.5, h - 0.18]) block(g, 0.08, 0.16, d, endX, y, 0, M.timber);
   }
+  // (a loft's floor: a rail round the house at its height, the walls over it a storey's; and a window up in each
+  // gable end, toward the back where the loft is, lit within by night as the others are)
+  if (loft > 0) {
+    const floor = COTTAGE.h - 0.12;
+    for (const sz of [-1, 1]) block(g, w + 0.05, 0.14, 0.09, 0, floor, sz * (d / 2 + 0.025), M.timber);
+    for (const sx of [-1, 1]) {
+      const endX = sx * (w / 2 + 0.025), wz = -d / 4, wy = floor + 0.25;
+      // (a hair under the faces' rail, whose top it meets at the corners)
+      block(g, 0.09, 0.14, d + 0.05, endX, floor - 0.005, 0, M.timber);
+      solid(g, shapes.box(0.04, 0.62, 0.72), M.window).position.set(sx * (w / 2 + 0.05), wy + 0.36, wz);
+      for (const ez of [-1, 1]) block(g, 0.1, 0.78, 0.08, endX + sx * 0.03, wy - 0.03, wz + ez * 0.4, M.timber);
+      block(g, 0.12, 0.08, 0.92, endX + sx * 0.03, wy + 0.75, wz, M.timber);
+      block(g, 0.2, 0.07, 1.0, endX + sx * 0.07, wy - 0.07, wz, M.timber);
+    }
+    // (a small window over each of the face's and the back's below, at the loft's height, lit by night: with the gables'
+    // alone, its face was a blank wall over its windows from the road)
+    for (const sz of wing ? [-1] : [-1, 1]) {
+      for (const sx of [-1, 1]) {
+        const wx = sx * (w / 2 - 1.2), face = sz * (d / 2 + 0.05), wy = floor + 0.3;
+        solid(g, shapes.box(0.6, 0.5, 0.04), M.window).position.set(wx, wy + 0.25, face);
+        for (const ex of [-1, 1]) block(g, 0.08, 0.64, 0.1, wx + ex * 0.34, wy - 0.07, face + sz * 0.02, M.timber);
+        block(g, 0.76, 0.08, 0.12, wx, wy + 0.53, face + sz * 0.02, M.timber);
+        block(g, 0.84, 0.07, 0.18, wx, wy - 0.07, face + sz * 0.05, M.timber);
+      }
+    }
+  }
+  // (a wing's back windows below its loft, where its room has them in its back wall, `House.windows`: the
+  // Homestead's living room's two under its loft, from Kenneth's review of #1076; its x as the room's, to the wall's)
+  const wingRoom = wing ? ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && HOUSES[id].within) : undefined;
+  for (const pane of wingRoom ? HOUSES[wingRoom].windows ?? [] : []) {
+    if (pane.side !== 'back' || pane.high > COTTAGE.h - 0.5) continue;
+    const wx = (pane.x * (w / 2)) / HOUSES[wingRoom!].half[0], face = -(d / 2 + 0.05);
+    solid(g, shapes.box(0.8, 0.7, 0.04), M.window).position.set(wx, 1.7, face);
+    for (const ex of [-1, 1]) block(g, 0.08, 0.85, 0.1, wx + ex * 0.44, 1.27, face - 0.02, M.timber);
+    block(g, 0.96, 0.08, 0.12, wx, 2.05, face - 0.02, M.timber);
+    block(g, 1.04, 0.07, 0.2, wx, 1.29, face - 0.06, M.timber);
+  }
   // the door and two windows on its face (+z, as it's turned), lit within by night: each its panes set in a timber
   // casing, a sill under it; a house walked into has a door of its own, its name over it
-  const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c));
+  const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && !HOUSES[id].within);
   if (house) houseDoor(g, M, house, d / 2);
-  else block(g, 1.0, 1.9, 0.08, 0, 0.5, d / 2 + 0.04, M.planks);
-  for (const sx of [-1, 1]) {
+  else if (!wing) block(g, 1.0, 1.9, 0.08, 0, 0.5, d / 2 + 0.04, M.planks);
+  for (const sx of wing ? [] : [-1, 1]) {
     const wx = sx * (w / 2 - 1.2), face = d / 2 + 0.05;
     // (its own uvs: the panes' picture once across its face)
     solid(g, shapes.box(0.8, 0.7, 0.04), M.window).position.set(wx, 1.7, face);

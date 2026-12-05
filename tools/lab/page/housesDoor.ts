@@ -29,7 +29,11 @@ export async function holdThroughDoor(lab: Lab, o: VillageObject, moments: Pictu
   canary = false): Promise<string[]> {
   const problems: string[] = [];
   const near = objectNear();
-  if (near !== o) problems.push(`at ${o.id}'s stand the object near is ${near?.id ?? 'none'}`);
+  if (near !== o) {
+    const p = G.player.pos;
+    problems.push(`at ${o.id}'s stand the object near is ${near?.id ?? 'none'} (he's in ${G.arena.room ?? 'the village'} at `
+      + `${p.x.toFixed(2)}, ${p.z.toFixed(2)}, ${G.menuOpen ? 'a menu open' : 'no menu'}, mode ${G.mode})`);
+  }
   const from = G.arena.room;
   if (canary) setHoldToUse(0);
   try {
@@ -47,11 +51,15 @@ export async function holdThroughDoor(lab: Lab, o: VillageObject, moments: Pictu
   const said = labelSays(o);
   const share = holdShare();
   if (share < READ_AT * 0.8) problems.push(`${o.id}: E held ${READ_AT} of its time, the hold read ${share.toFixed(2)}`);
-  if (o.use === 'enter' && !said.says.includes(HOUSES[house].name)) {
+  // (a door between a house's rooms names the room it leads to)
+  const named = o.room ? HOUSES[house].roomName ?? HOUSES[house].name : HOUSES[house].name;
+  if (o.use === 'enter' && !said.says.includes(named)) {
     problems.push(`${o.id}'s prompt says "${said.says}", not its house's name`);
   }
   if (picture) moments.push(await lab.screen(picture, [`${o.id}: held ${share.toFixed(2)}`]));
-  await lab.until(() => G.arena.room !== from, framesFor(1) + HOLD_SPARE, `${o.id}: held, he never went through`,
+  // (what was near and wrong said with it: thrown, the problems before were lost)
+  const before = problems.length ? ` (${problems.join('; ')})` : '';
+  await lab.until(() => G.arena.room !== from, framesFor(1) + HOLD_SPARE, `${o.id}: held, he never went through${before}`,
     () => ({ keys: ['e'] }));
   await lab.step(1);
   return problems;

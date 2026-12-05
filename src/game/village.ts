@@ -15,8 +15,8 @@ import { VILLAGE_OBJECTS, YARD, inYard, worldToYard, type VillageObject } from '
 import { HOUSE_OBJECTS } from '../data/houses';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, wasPressed, cylinder } from '../core/input';
-import { setLens, viewMode } from '../core/renderer';
-import { groundHeight } from '../world/ground';
+import { cameraStaged, setLens, viewMode } from '../core/renderer';
+import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
@@ -89,7 +89,7 @@ const OBJECTS: readonly VillageObject[] = [...VILLAGE_OBJECTS, ...HOUSE_OBJECTS,
 /** the houses' doors, outside and in (lit and glowing as he comes near: game/doorGlow.ts) */
 const DOORS = HOUSE_OBJECTS.filter((o) => o.use === 'enter' || o.use === 'leave');
 /** Whether `o` stands where the hero is: in the room he's in, or in the village with him. */
-const here = (o: VillageObject): boolean => (o.room ?? null) === (G.arena?.room ?? null);
+const here = (o: VillageObject): boolean => (o.room ?? null) === (G.arena?.room ?? null) && !o.away?.();
 /** the object the hero is near (the one E uses), the pointer's (top view), the one he's walking to use, and the one
  *  whose panel or card is open */
 let near: VillageObject | null = null, pointed: VillageObject | null = null, going: VillageObject | null = null;
@@ -122,6 +122,15 @@ export const holdShare = (): number => (heldOn ? Math.min(1, held / Math.max(hol
 
 const ray = new Raycaster(), ndc = new Vec2();
 const _to = new Vec3();
+const _facing = new Vec3(), _lookTo = new Vec3();
+/** In the close views, the object within reach the view looks at is the one used, over a nearer one beside or behind
+ *  him (from Victor's review of #1076: "looking at one item but buying another", the camera on the Brass Armillary and
+ *  E naming the Dish of Loose Gems beside it): the one whose middle lies nearest the crosshair, within this cone (the
+ *  cosine of its half angle, 25 degrees); none within it, the nearest. From above the cursor picks as before. */
+const LOOKED_CONE = Math.cos(25 * Math.PI / 180);
+/** where an object's middle is read: this far under its name (m, which hangs just over the thing: a curio's over its
+ *  top), and never lower than `LOOKED_LOWEST` over its floor */
+const LOOKED_UNDER = 0.25, LOOKED_LOWEST = 0.3;
 
 /** the most light a highlight on a hero reflects here (`Player.shine`): a lamp over his steel, a glint on an axe's head
  *  and a shield's rim burned white and bloomed */
@@ -185,7 +194,7 @@ export function initVillage(h: VillageHooks): void {
 }
 
 /** the floor's height under an object */
-const floorAt = (o: VillageObject): number => groundHeight(o.at[0], o.at[1]);
+const floorAt = (o: VillageObject): number => o.floor ?? groundHeight(o.at[0], o.at[1]);
 
 /** Whether `o`'s name shows: the hero is near it or walking to it, or the pointer is on it. On touch the Use button
  *  names the one near, and its name over it stood under the button in the screen's corner. */
@@ -210,11 +219,12 @@ function distanceTo(o: VillageObject): number {
 /** Whether what `id` is stands awake as the hero comes and goes, from whether it was (`on`: he walks the village). */
 function awake(id: string, was: boolean, on: boolean): boolean {
   const o = villageObject(id);
-  const off = on && o ? distanceTo(o) : Infinity;
+  const off = on && o && here(o) ? distanceTo(o) : Infinity;
   return off < WAKES.near || (was && off <= WAKES.far);
 }
 
-/** The chest's lid opened and the chronicle's candle lit as the hero comes to them, shut and out as he leaves. */
+/** The chest's lid opened and the chronicle's candle lit as the hero comes to them (each where it stands: the chest in
+ *  his house, data/houses/home.ts), shut and out as he leaves. */
 function wakeByHero(on: boolean): void {
   chestOpen = awake('chest', chestOpen, on);
   candleLit = awake('chronicle', candleLit, on);
@@ -250,16 +260,30 @@ export function usedWhileSat(): boolean {
   return !!o && !usedByHolding(o);
 }
 
-/** The object the hero is near enough to use (the nearest), or null. */
+/** The object the hero is near enough to use (in the close views the one looked at, else the nearest), or null. */
 function nearest(): VillageObject | null {
   let best: VillageObject | null = null, bestD = Infinity;
+  let looked: VillageObject | null = null, lookedBy = LOOKED_CONE;
+  const close = viewMode() !== 'top';
+  if (close) G.camera.getWorldDirection(_facing);
   for (const o of OBJECTS) {
     if (!here(o)) continue;
     if (o.use === 'parchment' && !parchmentShown(o.id)) continue;
     const d = distanceTo(o);
-    if (d < o.reach && d < bestD) { best = o; bestD = d; }
+    if (d >= o.reach) continue;
+    if (d < bestD) { best = o; bestD = d; }
+    const by = close ? lookedAt(o) : -1;
+    if (by > lookedBy) { looked = o; lookedBy = by; }
   }
-  return best;
+  return looked ?? best;
+}
+
+/** How square the view looks at object `o` (the cosine of the angle between the camera's way and the way to its
+ *  middle, from the camera): the close views' crosshair is the screen's middle, so the one it rests nearest is the one
+ *  looked at (`_facing`, the camera's way, set by the caller). */
+function lookedAt(o: VillageObject): number {
+  _lookTo.set(o.at[0], floorAt(o) + Math.max(LOOKED_LOWEST, o.label - LOOKED_UNDER), o.at[1]).sub(G.camera.position).normalize();
+  return _lookTo.dot(_facing);
 }
 
 /** `o`'s pick column: round its middle, from its floor to over its top. */
@@ -299,7 +323,8 @@ export function goUse(o: VillageObject): void {
   if (distanceTo(o) < o.reach) { useNow(o); return; }
   going = o;
   const [x, z] = spotToUse(o);
-  G.player.walkTo = new Vec3(x, 0, z);
+  // (its floor's height with it: an object up in the loft is walked to by the stair, `walkPath`)
+  G.player.walkTo = new Vec3(x, floorAt(o), z);
 }
 
 /** the places round an object's reach looked at for the nearest to walk to, and how far in from its edge they are (m) */
@@ -310,15 +335,16 @@ const REACH_IN = 0.15;
  *  Walked to `stand`, a place on one side of it, he went round the campfire and its logs to get there, from play, "when I
  *  click on campfire, hero moves in from the left side, it should be the shortest path". */
 export function spotToUse(o: VillageObject): [number, number] {
-  const p = G.player;
+  const p = G.player, floor = floorAt(o), up = aloftAt(floor);
   let best: [number, number] = [o.stand[0], o.stand[1]];
-  let bestWay = walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius);
+  let bestWay = walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius, floor);
   for (let spot = 0; spot < REACH_SPOTS; spot++) {
     const round = (spot / REACH_SPOTS) * Math.PI * 2;
     const x = o.at[0] + Math.sin(round) * (o.reach - REACH_IN);
     const z = o.at[1] + Math.cos(round) * (o.reach - REACH_IN);
-    if (Math.abs(groundHeight(x, z) - floorAt(o)) > LEVEL || !stands(x, z, p.radius)) continue;
-    const way = walkLength(p.pos.x, p.pos.z, x, z, p.radius);
+    // (read on its floor where the place has two: under the loft, the floor up there isn't the room's)
+    if (Math.abs(onStorey(up, () => groundHeight(x, z)) - floor) > LEVEL || !stands(x, z, p.radius, up)) continue;
+    const way = walkLength(p.pos.x, p.pos.z, x, z, p.radius, floor);
     if (way < bestWay) {
       best = [x, z];
       bestWay = way;
@@ -327,10 +353,11 @@ export function spotToUse(o: VillageObject): [number, number] {
   return best;
 }
 
-/** The hero walked to (x, z), using nothing there (a place picked on the map: the training yard). */
-export function goTo(x: number, z: number): void {
+/** The hero walked to (x, z), using nothing there (a place picked on the map: the training yard), on a floor `floor`
+ *  high (where the place has two: the loft's, clicked from above). */
+export function goTo(x: number, z: number, floor = 0): void {
   going = null;
-  G.player.walkTo = new Vec3(x, 0, z);
+  G.player.walkTo = new Vec3(x, floor, z);
 }
 
 function useNow(o: VillageObject): void {
@@ -447,7 +474,7 @@ const steeredTo = new Vec3();
 
 /** The walk aimed where the pointer meets the ground now. */
 function walkToPointer(): void {
-  goTo(input.ground.x, input.ground.z);
+  goTo(input.ground.x, input.ground.z, input.groundFloor);
   steeredTo.set(input.ground.x, 0, input.ground.z);
   steeredAt = G.time;
 }
@@ -490,7 +517,7 @@ export function updateVillage(dt = 0): void {
   const on = hooks.active();
   const p = G.player;
   for (const hero of G.players) hero.shine = on ? VILLAGE_SHINE : 0;
-  wakeByHero(on && !G.arena.room);
+  wakeByHero(on);
   glowDoors(DOORS.filter(here), on, dt);
   p.armed = !on || armedAnywhere || inYard(p.pos.x, p.pos.z);
   // (outside the yard the right mouse button casts nothing: held, it zooms the close views' lens, #811)
@@ -511,7 +538,9 @@ export function updateVillage(dt = 0): void {
   if (!p.walkTo) going = null;
   // (none named or used while E is the sit's: sat on the campfire's logs, it offered Play together over him)
   // (nor while E is another's, the tavern's mug the pointer is on: `keyTaken`)
-  near = p.sitting.takesKey || keyTaken() ? null : nearest();
+  // (and the one in use kept while a staged shot has the camera, a display spot's: the close views pick by the camera's
+  // way, which looks at the spot from elsewhere then)
+  near = p.sitting.takesKey || keyTaken() ? null : cameraStaged() ? near : nearest();
   // (what it opened put away by its own button: E opens it again where he stands, as he hadn't walked off it, "when I
   // press got it, I cannot press E again until I move away")
   if (opened && !hooks.shows(opened)) opened = null;

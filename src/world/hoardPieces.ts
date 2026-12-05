@@ -374,7 +374,9 @@ export function quiltedLining(): Relief {
         g.fill();
       }
     }
-  }, ['#1c060a', '#5e1c26']);
+  // (a crimson the candles of the player's house still read as velvet: at #1c060a to #5e1c26, under its loft by one
+  // candle, the open lid was a black grid, "Stash chest is broken", from Kenneth's review of #1076)
+  }, ['#3a0e16', '#a03444']);
 }
 
 /** the gem's rings: its table, the crown's middle, its girdle (each radius and height, m), and its point below */

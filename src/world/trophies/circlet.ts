@@ -342,9 +342,18 @@ export function placeCirclet(frame: Node, x: number, y: number, z: number): void
   placed.visible = false;
 }
 
-/** show it only while `shows` (the hunt done: the game passes its own) */
+/** whether the slot has the circlet out on a display spot in the player's house (a curio there, data/decor.ts),
+ *  which leaves its cushion here bare */
+let onShow = false;
+
+/** The circlet as the slot's arrangement has it: out on a display spot or not (world/homeDecor.ts, game/rooms.ts). */
+export function circletOnShow(out: boolean): void {
+  onShow = out;
+}
+
+/** show it only while `shows` (the hunt done: the game passes its own) and it isn't out on a display spot */
 export function refreshCirclet(shows: boolean): void {
-  if (placed) placed.visible = shows;
+  if (placed) placed.visible = shows && !onShow;
 }
 
 /** shown for the room's warm-up's draw, so its pipelines are made with the room's (the next refresh hides it again) */

@@ -17,7 +17,7 @@ import { COTTAGES, HALL, TERRACE } from '../../../src/data/village';
 import { seenThroughFromAbove } from '../../../src/core/seeThrough';
 import { holdDoorLineAtOnce, villageReport } from '../../../src/game/village';
 import { aimSight } from '../../../src/core/sight';
-import { COTTAGE } from '../../../src/world/villagePlan';
+import { COTTAGE, cottageHigh } from '../../../src/world/villagePlan';
 import { hallSills } from '../../../src/world/village';
 import { drawFrame, type Canvas } from './light';
 import { MeshBoxes, rayChunks } from './rayChunks';
@@ -177,7 +177,7 @@ function buildings(): Building[] {
       back: cottage.z - reach,
       front: cottage.z + reach,
       floor: 0,
-      top: COTTAGE.h + COTTAGE.rise + 1.5,
+      top: cottageHigh(cottage).h + cottageHigh(cottage).rise + 1.5,
       bands: [],
     };
   });

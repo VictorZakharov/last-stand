@@ -7,13 +7,14 @@
 // together; the library's Codex opening the in-game guide, put away by Esc; its scholar talked to by E, the talk card
 // within the window, a reply's key leading on to his rumour, Esc ending it; and the door inside by E putting him back
 // before the cottage's door, the village shown again and the room hidden, the
-// yard's dummies still on their spots. Each in another of the views.
+// yard's dummies still on their spots. Each in another of the views. A room within another (the player's living room,
+// behind the records room) is walked into through the other, by the door in its back wall, and out the same way.
 import { boundsOf, Box3, Mesh, Node, Vec3 } from './sceneApi.ts';
 import { boxOf } from './lab';
 import { plantLayout } from './kitPlant';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { HOUSES, ROOM_IDS, insideOf, outsideOf, type RoomId } from '../../../src/data/houses';
+import { doorHouse, HOUSES, ROOM_IDS, insideOf, outsideOf, type RoomId } from '../../../src/data/houses';
 import { objectNear, villageObject } from '../../../src/game/village';
 import { chronicleOf } from '../../../src/game/chronicle';
 import { writeRecords } from '../../../src/game/rooms';
@@ -21,7 +22,9 @@ import { faceCamera, settleCamera, viewMode, type ViewMode } from '../../../src/
 import { groundHeight } from '../../../src/world/ground';
 import { toVillage } from './village';
 import { holdThroughDoor } from './housesDoor';
+import { throughDoorway } from './housesDoorway';
 import { doorFacesSteady } from './housesFaces';
+import { plasterSeams, wallPictures } from './housesPlaster';
 import { ownZoom, zoomGivenBack, zoomInRoom } from './housesZoom';
 import { YARD_DUMMIES, type VillageObject } from '../../../src/data/village';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -45,15 +48,21 @@ const WALK = 150;
 const PLACED_WITHIN = 0.3;
 /** how far inside its walls' inner faces the hero walked into the back wall must still stand (m) */
 const KEPT_IN = 0.1;
-/** where across each room (x, m) a walk from the door to the back wall meets nothing standing in it */
-const LANES: Record<RoomId, number> = { records: -1.6, tavern: 2.2, library: -1.45, merchant: -3.2 };
+/** where across each room (x, m) a walk from the door to the back wall meets nothing standing in it (Homestead's
+ *  between the round table and the stair, on under the loft's west end to the back wall; the records' far over to the
+ *  west: held into a wall a body slides along it toward its door, and from 1.6 m off the open doorway into the
+ *  Homestead he slid into it and through) */
+const LANES: Record<RoomId, number> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: -3.2 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
-const BACK_STOP: Record<RoomId, number> = { records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
+const BACK_STOP: Record<RoomId, number> = { home: 0.85, records: 0.85, tavern: 0.85, library: 1.45, merchant: 0.85 };
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
  *  kept in the room's walls as he stood inside, they were shoved into its corner by the fountain and left there */
 const DUMMY_KEPT = 0.05;
 /** each visit: the house and the view it's walked in */
 const VISITS: readonly { id: RoomId; view: ViewMode }[] = [
+  { id: 'home', view: 'top' },
+  // (over the shoulder too: its open doorway pictured from either side, the crest over it, the ledger by it)
+  { id: 'home', view: 'third' },
   { id: 'records', view: 'top' },
   { id: 'tavern', view: 'third' },
   { id: 'records', view: 'first' },
@@ -315,7 +324,9 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
   const lines: string[] = [];
   const problems: string[] = [];
   await viewAs(lab, view);
-  const door = villageObject(`${id}Door`)!;
+  // (a room within another: in at that one's door, then through the door in its back wall)
+  const within = HOUSES[id].within;
+  const door = villageObject(`${doorHouse(id)}Door`)!;
   const out = outsideOf(id);
   await stand(lab, door.stand, out.facing + Math.PI);
   // (from above, a zoom of his own outside, out past a room's: given back as he comes out)
@@ -326,14 +337,27 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
   const held = await holdThroughDoor(lab, door, moments, first ? `houses-${id}-hold-${view}` : null, canary);
   const tapCaught = held.some((p) => p.includes('a tap of E'));
   if (!canary) problems.push(...held);
+  if (within) {
+    await lab.until(() => G.arena.room === within, DOOR_FRAMES, `${within}'s door never took him in`);
+    await lab.step(SETTLE);
+    // (walked through its open doorway, no door to hold: pictured from before it first, the room beyond lit)
+    if (view !== 'top') {
+      await stand(lab, [0, -(HOUSES[within].half[1] - 1.9)], Math.PI);
+      moments.push(await lab.screen(`houses-${id}-doorway-from-${within}-${view}`));
+    }
+    const walked = await throughDoorway(lab, within, id);
+    lines.push(walked.line);
+    problems.push(...walked.problems);
+  }
   await lab.until(() => G.arena.room === id, DOOR_FRAMES, `${id}'s door never took him in`);
   await lab.step(SETTLE, () => {
     if (canary) keepDummiesInWorld();
     return {};
   });
-  const into = insideOf(id);
+  const into = insideOf(id, within);
   const placed = Math.hypot(G.player.pos.x - into.x, G.player.pos.z - into.z);
-  if (placed > PLACED_WITHIN) problems.push(`${id}: he came in ${placed.toFixed(2)} m from the door's inside`);
+  // (a room within another's is walked into through its open doorway, where he comes out by it: `throughDoorway`)
+  if (!within && placed > PLACED_WITHIN) problems.push(`${id}: he came in ${placed.toFixed(2)} m from the door's inside`);
   if (villageShown()) problems.push(`${id}: the village is drawn inside the room`);
   if (!roomShown(id)) problems.push(`${id}: the room isn't shown`);
   const seenFoes = G.enemies.filter((e) => e.model.kit.u.uDissolve.value < 1).length;
@@ -396,12 +420,27 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     problems.push(...talk.problems);
     talkCaught = talk.caught;
   }
-  // (out by its door inside, held as going in was: pictured mid-hold, its frame and leaf as he sees them)
-  const way = villageObject(`${id}Out`)!;
-  await stand(lab, way.stand, 0);
-  if (view !== 'top') moments.push(await lab.screen(`houses-${id}-door-inside-${view}`));
+  // (out by its door inside, held as going in was: pictured mid-hold, its frame and leaf as he sees them; a room within
+  // another's walked out of through its open doorway, with no door to hold)
   const leaving = programs();
-  problems.push(...await holdThroughDoor(lab, way, moments, first ? `houses-${id}-hold-out-${view}` : null));
+  if (!within) {
+    const way = villageObject(`${id}Out`)!;
+    await stand(lab, way.stand, 0);
+    if (view !== 'top') moments.push(await lab.screen(`houses-${id}-door-inside-${view}`));
+    problems.push(...await holdThroughDoor(lab, way, moments, first ? `houses-${id}-hold-out-${view}` : null));
+  } else {
+    if (view !== 'top') {
+      await stand(lab, [0, HOUSES[id].half[1] - 1.9], 0);
+      moments.push(await lab.screen(`houses-${id}-doorway-inside-${view}`));
+    }
+    const walked = await throughDoorway(lab, id, within);
+    lines.push(walked.line);
+    problems.push(...walked.problems);
+    await lab.step(SETTLE);
+    const outer = villageObject(`${within}Out`)!;
+    await stand(lab, outer.stand, 0);
+    problems.push(...await holdThroughDoor(lab, outer, moments, null));
+  }
   await lab.until(() => G.arena.room === null, DOOR_FRAMES, `${id}'s door inside never let him out`);
   if (canary) G.arena.rooms![id].group.visible = true;
   await lab.step(SETTLE);
@@ -517,17 +556,23 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
     const plantTalk = options.canary && id === 'library' && view === 'third';
     visits.push(await visit(lab, id, view, options.canary && i === 0, moments, plantTalk));
   }
+  // (every room's front wall over his shoulder, its plaster's seams as the owner saw them, whatever rooms are visited:
+  // a change to the shell shows in each; then every room's walls read)
+  await wallPictures(lab, ROOM_IDS, moments);
   moments.push(await yardPicture(lab));
   const fixtures = fixturesClear(options.canary);
-  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : ROOM_IDS.join(', ')}`, ...fixtures.lines, ...visits.flatMap((v) => v.lines)];
-  const problems = [...fixtures.problems, ...visits.flatMap((v) => v.problems)];
+  const plaster = plasterSeams(options.canary);
+  const lines = [`houses: ${options.rooms ? options.rooms.join(', ') : ROOM_IDS.join(', ')}`, ...fixtures.lines,
+    ...plaster.lines, ...visits.flatMap((v) => v.lines)];
+  const problems = [...fixtures.problems, ...plaster.problems, ...visits.flatMap((v) => v.problems)];
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const talked = visits.find((v, i) => VISITS[i].id === 'library' && VISITS[i].view === 'third');
-  const caught = visits[0].caught === true && talked?.caught === true && fixtures.caught;
+  const caught = visits[0].caught === true && talked?.caught === true && fixtures.caught && plaster.caught;
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the dummies kept in the room's `
     + 'walls, the room left drawn going out, a tap through a door made a press, a sheet in the door frame, the zoom '
     + `let go in a room: ${visits[0].caught ? 'found' : 'unseen'}; `
     + `the scholar's talk card wider than the window: ${talked?.caught ? 'found' : 'unseen'}; `
-    + `a chandelier lifted and the tavern sign returned into their beams: ${fixtures.caught ? 'found' : 'unseen'})`);
+    + `a chandelier lifted and the tavern sign returned into their beams: ${fixtures.caught ? 'found' : 'unseen'}; `
+    + `a plaster face slid along its wall and one tinted, in every room: ${plaster.caught ? 'found' : 'unseen'})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }

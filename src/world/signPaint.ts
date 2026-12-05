@@ -6,6 +6,7 @@
 // painted so: "labels on houses should be high contrast as well".
 import { LitMaterial, Material } from '../engine/api/index.ts';
 import { mulberry } from '../util';
+import { canvasOf, ctx2d } from '../core/textures';
 
 /** the paint: the board's ivory at its top and foot, its brush streaks, and the dark its border and letters are
  *  painted in */
@@ -27,6 +28,17 @@ const FACE_ROUGH = 0.92;
  *  grain with knots, the names cut in Cinzel's heaviest): "try a different texture or something, the text is not easy
  *  to read": the grain and the knots ran through the letters, and the serifs blurred at a distance. Without its `ends`,
  *  its border runs along its top and foot alone, open at either end (an arm's: its paint runs on over its point). */
+/** How wide a board `h` px tall must be (px) to bear `name` at its full size with the margins round it a short name
+ *  has: an arm sized by its letters' count alone crammed a name of wide capitals ("YOUR HOUSE") to its edges, from
+ *  Kenneth's review of #1076. */
+export function boardWideFor(name: string, h: number): number {
+  const c = ctx2d(canvasOf(8, 8));
+  const size = h * 0.6;
+  c.font = `700 ${size}px 'Alegreya Sans', 'Trebuchet MS', sans-serif`;
+  (c as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${(size * 0.06).toFixed(1)}px`;
+  return c.measureText(name.toUpperCase()).width + boardBand(h) * 12;
+}
+
 export function paintBoard(c: CanvasRenderingContext2D, w: number, h: number, name: string, ends = true): void {
   const rng = mulberry(name.length * 53 + name.charCodeAt(0));
   c.fillStyle = boardGround(c, h);

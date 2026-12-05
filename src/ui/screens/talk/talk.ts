@@ -23,6 +23,11 @@ import { openPanels } from '../../menus';
 import { FolkFace } from '../../folkFace';
 import { acceptQuest, claimReward, questAvailable, questCount, questDone, questFound, questNeed, questStarted } from '../../../game/hollisQuest';
 import { idOpen } from '../../domCache';
+import { curiosLeft, takeAsked } from '../../../game/decorShop';
+import { DECOR, rarityCount, type DecorId } from '../../../data/decor';
+import { odoTrades } from '../../../entities/models/merchant';
+import { showMerchant } from '../merchant/merchant';
+import { showCurioCard, showCurioList } from '../decor/decor';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -32,6 +37,8 @@ export const READ = { pause: 0.45, letter: 0.022, least: 0.9, most: 2.6 };
 const FIRST_LINE = 0.25;
 
 let speaker: Speaker | null = null;
+/** the curio of Odo's asked about as his talk opened (its spot and piece), or none */
+let curioAsked: { spot: number; id: DecorId } | null = null;
 let context: TalkContext | null = null;
 /** what this hero has heard of the speaker's talk, as kept in his profile */
 let memory: { visits: number; heard: string[] } | null = null;
@@ -85,7 +92,15 @@ export function openTalk(id: string): void {
     cls: G.player.cls, records: G.profile.records,
     questAvailable: questAvailable(), questStarted: questStarted(), questDone: questDone(), questFound: questFound(),
     questCount: questCount(), questNeed: questNeed(),
+    curio: null, curiosLeft: 0,
   };
+  // (Odo: the curio asked about at its stand, if one was, and how many of the day's still stand)
+  curioAsked = id === 'shopCounter' ? takeAsked() : null;
+  if (id === 'shopCounter') {
+    context.curiosLeft = curiosLeft();
+    const def = curioAsked ? DECOR[curioAsked.id] : null;
+    context.curio = def ? { name: def.name, line: def.line, price: rarityCount(def.cost[0], def.cost[1]) } : null;
+  }
   memory.visits++;
   saveProfile(G.profile);
   const card = $('#talk');
@@ -254,6 +269,10 @@ function acted(act: TalkAct): void {
   if (act === 'quest') acceptQuest();
   // (the circlet taken: the hunt done, and the artifact's card told by `questCompleted`, ui/screens/artifact)
   if (act === 'reward') claimReward();
+  // (Odo's: his trade, his curios of the day, or the one asked about to buy: ui/screens/merchant, ui/screens/decor)
+  if (act === 'trade') showMerchant(true);
+  if (act === 'curios') showCurioList();
+  if (act === 'buyCurio' && curioAsked) showCurioCard(curioAsked.spot);
 }
 
 /** A talk with `id` opened or ended: the one talked to holds the hero in his eye while it's on (the scholar looks up
@@ -261,6 +280,7 @@ function acted(act: TalkAct): void {
 function talkChanged(on: boolean, id: string): void {
   if (id === 'scholar') scholarTalk.talking = on;
   if (id === 'keeper') keeperTalk.talking = on;
+  if (id === 'shopCounter') odoTrades(on);
   if (!on) closedFrom(villageObject(id));
 }
 

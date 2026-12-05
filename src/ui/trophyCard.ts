@@ -6,16 +6,21 @@
 // its name and part (data/foes/<boss>.ts, its guide note's `role`), where it comes (the guide's own reading of the
 // battlegrounds, ui/guide/foes.ts `bossComesIn`), the first of its note's lines, and how often it fell. Nothing is
 // written twice; the profile keeps no date a boss first fell, so the card gives none.
+// A curio on display there (world/homeDecor.ts) pointed at, or tapped, the same way shows its name alone, small, in
+// the same tooltip (from play, Kenneth's: "hovering a curio on display shows its name only, small. Nothing else").
 import { Node, Raycaster, Vec2 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { FOE_NOTES } from '../data/guide';
 import { TROPHIES } from '../data/houses';
+import { DECOR, type DecorId } from '../data/decor';
+import { homeDecor } from '../world/homeDecor';
 import { cursorRay, input } from '../core/input';
 import { bossComesIn } from './guide/foes';
 import { css } from './guide/parts';
 import { altCursorOn, pointOf } from './altCursor';
 import { hideTooltip, moveTooltip, showTooltipAt, type TooltipContent } from './tooltip';
+import { inOwnHouseRoom } from '../game/home';
 
 /** A trophy shown on its place: its boss, the trophy as built, and how often its boss fell. */
 export interface TrophyShown { boss: EnemyId; trophy: Node; slain: number }
@@ -25,11 +30,16 @@ export interface TrophyShown { boss: EnemyId; trophy: Node; slain: number }
 const REACH = 60;
 /** the note's lines the card gives: its first, and the next while they come to fewer than this many letters */
 const LEAD_LETTERS = 110;
-/** the class every trophy card's box has, by which the tooltip is told to be this card's */
+/** the class every trophy card's box has, by which the tooltip is told to be this card's (a curio's name's too) */
 const CARD_CLASS = 'trophy-card';
 
-/** the boss whose card shows now, whether it's pinned (a tap's), and the trophies the room has shown */
-let showing: EnemyId | null = null;
+/** What's pointed at: a trophy shown, or a curio on display. */
+type Pointed = { trophy: TrophyShown } | { curio: DecorId };
+/** A name for what's pointed at, to tell one from the next: the boss's id, or `curio:` and the curio's. */
+const keyOf = (p: Pointed): string => ('trophy' in p ? p.trophy.boss : `curio:${p.curio}`);
+
+/** what the card shows now (`keyOf`), whether it's pinned (a tap's), and the trophies the room has shown */
+let showing: string | null = null;
 let pinned = false;
 let shownNow: () => TrophyShown[] = () => [];
 let bound = false;
@@ -68,17 +78,42 @@ export function trophyCardOf(boss: EnemyId, slain: number): TooltipContent {
   return { html, color: colour };
 }
 
-/** The trophy drawn under (`x`, `y`) on the page, of those shown, within `REACH` of the camera; null for none. */
-function trophyAt(x: number, y: number): TrophyShown | null {
+/** A curio's name alone, small (`.curio-name`). */
+export function curioNameOf(id: DecorId): TooltipContent {
+  return { html: `<div class="tt-card ${CARD_CLASS} curio-name" data-curio="${id}">${plain(DECOR[id].name)}</div>`, color: '' };
+}
+
+/** The card of what's pointed at. */
+const cardOf = (p: Pointed): TooltipContent => ('trophy' in p ? trophyCardOf(p.trophy.boss, p.trophy.slain) : curioNameOf(p.curio));
+
+/** Whether `o` is seen: it and every group it's in shown (a bookcase's curio goes with the west wall as the camera
+ *  cuts it away, and a ray meets what's hidden too). */
+function seen(o: Node): boolean {
+  for (let at: Node | null = o; at; at = at.parent) if (!at.visible) return false;
+  return true;
+}
+
+/** Whether the hero stands where things are pointed at: the house of records (its trophies) or his own house (its
+ *  curios, world/homeDecor.ts). */
+const pointedRoom = (): boolean => !!G.arena?.room && inOwnHouseRoom(G.arena.room);
+
+/** What's drawn under (`x`, `y`) on the page, a trophy of those shown or a curio on display, the nearer, within
+ *  `REACH` of the camera; null for none. */
+function pointedAt(x: number, y: number): Pointed | null {
   const shown = shownNow();
-  if (!shown.length) return null;
+  const curios = homeDecor().filter((p) => p.shown && seen(p.piece));
+  if (!shown.length && !curios.length) return null;
   ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   G.camera.updateMatrixWorld();
   ray.setFromCamera(ndc, G.camera);
   ray.far = REACH;
-  const hit = ray.intersectObjects(shown.map((s) => s.trophy), true)[0];
+  const hit = ray.intersectObjects([...shown.map((s) => s.trophy), ...curios.map((p) => p.piece)], true)
+    .find((h) => seen(h.object));
   if (!hit) return null;
-  return shown.find((s) => isWithin(hit.object, s.trophy)) ?? null;
+  const trophy = shown.find((s) => isWithin(hit.object, s.trophy));
+  if (trophy) return { trophy };
+  const curio = curios.find((p) => isWithin(hit.object, p.piece));
+  return curio ? { curio: curio.id } : null;
 }
 
 /** Whether `object` is `group` or within it. */
@@ -118,12 +153,12 @@ const TAP = { ms: 300, near: 12 };
 
 /** The card of the trophy at (`x`, `y`), pinned till the next tap, if a trophy is there. */
 function tapAt(x: number, y: number, on: string): boolean {
-  const found = trophyAt(x, y);
-  const met = found ? found.boss : `no trophy of ${shownNow().length} shown`;
+  const found = pointedAt(x, y);
+  const met = found ? keyOf(found) : `no trophy of ${shownNow().length} shown`;
   tapSaid = `a tap at ${Math.round(x)}, ${Math.round(y)} on ${on}: ${met}`;
   if (!found) return false;
-  showTooltipAt(trophyCardOf(found.boss, found.slain), { clientX: x, clientY: y }, true);
-  showing = found.boss;
+  showTooltipAt(cardOf(found), { clientX: x, clientY: y }, true);
+  showing = keyOf(found);
   pinned = true;
   return true;
 }
@@ -139,7 +174,7 @@ function bindTap(): void {
   let pressed: { id: number; x: number; y: number; t: number } | null = null;
   document.addEventListener('pointerdown', (e) => {
     pressed = null;
-    if (e.pointerType !== 'touch' || G.arena?.room !== 'records') return;
+    if (e.pointerType !== 'touch' || !pointedRoom()) return;
     if (pad && e.target === pad) {
       pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
       return;
@@ -156,7 +191,7 @@ function bindTap(): void {
   document.addEventListener('pointerup', (e) => {
     const was = pressed;
     pressed = null;
-    if (!was || was.id !== e.pointerId || G.arena?.room !== 'records') return;
+    if (!was || was.id !== e.pointerId || !pointedRoom()) return;
     if (e.timeStamp - was.t > TAP.ms || Math.hypot(e.clientX - was.x, e.clientY - was.y) > TAP.near) return;
     tapAt(was.x, was.y, 'the stick\'s pad');
   }, true);
@@ -164,8 +199,8 @@ function bindTap(): void {
 
 /** The card's frame: the trophy under the mouse or the crosshair found, its card shown, followed or put away. */
 function frame(): void {
-  if (G.arena?.room !== 'records' || G.mode !== 'menu') {
-    said = `not in the house of records (room ${G.arena?.room}, mode ${G.mode})`;
+  if (!pointedRoom() || G.mode !== 'menu') {
+    said = `not in his house (room ${G.arena?.room}, mode ${G.mode})`;
     if (showing) close();
     return;
   }
@@ -178,17 +213,17 @@ function frame(): void {
     return;
   }
   const at = pointerNow();
-  const found = at ? trophyAt(at.clientX, at.clientY) : null;
+  const found = at ? pointedAt(at.clientX, at.clientY) : null;
   said = !at ? `no pointer (touch ${input.touchMode}, over the page ${input.mouse.overUI}, aiming ${!!input.aim})`
-    : `${found ? `on ${found.boss}` : `on no trophy of ${shownNow().length} shown`} at ${Math.round(at.clientX)}, `
+    : `${found ? `on ${keyOf(found)}` : `on no trophy of ${shownNow().length} shown`} at ${Math.round(at.clientX)}, `
       + `${Math.round(at.clientY)}`;
   if (!found || !at) {
     if (showing) close();
     return;
   }
-  if (found.boss !== showing) {
-    showTooltipAt(trophyCardOf(found.boss, found.slain), at);
-    showing = found.boss;
+  if (keyOf(found) !== showing) {
+    showTooltipAt(cardOf(found), at);
+    showing = keyOf(found);
     G.renderer.domElement.style.cursor = 'var(--cursor-hand)';
   } else moveTooltip(at);
 }
@@ -203,7 +238,21 @@ export function watchTrophies(shown: () => TrophyShown[]): () => void {
   return frame;
 }
 
+/** The player's house's curios watched for their names (none of its own trophies): the room's updater. */
+export function watchCurios(): () => void {
+  if (!bound) {
+    bound = true;
+    bindTap();
+  }
+  return frame;
+}
+
 /** The boss whose trophy's card shows now, and whether a tap pinned it (tools/lab `trophies`). */
 export const trophyCardShown = (): { boss: EnemyId | null; pinned: boolean; said: string } => ({
-  boss: cardShown() ? showing : null, pinned, said: input.touchMode ? tapSaid : said,
+  boss: cardShown() && showing && !showing.startsWith('curio:') ? showing as EnemyId : null, pinned,
+  said: input.touchMode ? tapSaid : said,
 });
+
+/** The curio whose name shows now, pointed at or tapped (tools/lab `decor`). */
+export const curioNameShown = (): DecorId | null =>
+  (cardShown() && showing?.startsWith('curio:') ? showing.slice('curio:'.length) as DecorId : null);

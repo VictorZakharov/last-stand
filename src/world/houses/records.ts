@@ -6,11 +6,12 @@
 import { DoubleSide, Geometry, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKind, type TrophyPlace } from '../../data/houses';
-import { TROPHY_PLACES } from '../../data/houses/records';
+import { LEDGER, TROPHY_PLACES } from '../../data/houses/records';
 import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { watchTrophies } from '../../ui/trophyCard';
 import { buildRoomParchment } from '../parchments';
 import { placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
+import { COVER, openBook } from '../openBook';
 import type { EnemyId } from '../../data/enemies';
 import type { Updater } from '../props';
 import {
@@ -405,6 +406,10 @@ function plateOf(place: Place): Plate {
   return { title: place.def.plaque, line: `Slain ${place.slain} ${place.slain === 1 ? 'time' : 'times'}` };
 }
 
+/** the crest's hanging over the back door: its width and height (m, the picture's own shape) and its foot's height,
+ *  over the door frame's head (2.35 m, world/rooms.ts `DOOR` and world/door.ts `FRAME`) */
+const CREST = { wide: 0.76, high: 0.52, foot: 2.45 };
+
 /** The house of records: a records hall. Its trophies on carved shields along the back wall, banners at its ends, and in a
  *  cabinet against the east wall;
  *  the great ledger open on its lectern before them on a rug; tall bookcases down the west wall round the board of bests,
@@ -428,19 +433,21 @@ export function build(group: Node): Room {
   for (const sx of [-1, 1]) banner(back, M, sx * (hx - 0.55), high - 0.4, sx < 0 ? [0.42, 0.08, 0.06] : [0.08, 0.16, 0.36], rng, 0.72);
   // (on the posts between each side's two shields, lighting both)
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.25, 3.0, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 5 });
-  // (between them, a tapestry of the village's crest)
-  const tapestry = writing(M, 384, 448, 1.3, 1.52);
+  // (between them, the door into the living room behind (data/houses/home.ts), and over it a hanging of the village's
+  // crest, its fringe clear of the door frame's head: hung lower, the head cut across its foot and the fringe showed
+  // under it, from Kenneth's review of #1076)
+  const tapestry = writing(M, 384, 264, CREST.wide, CREST.high);
   (tapestry.mesh.material as LitMaterial).color.setHex(0xffffff);
-  tapestry.mesh.position.set(0, 1.95, 0.04);
+  tapestry.mesh.position.set(0, CREST.foot + CREST.high / 2, 0.04);
   back.add(tapestry.mesh);
-  const rod = new Mesh(shapes.cylinder(0.025, 0.025, 1.55, 8).rotateZ(Math.PI / 2), M.iron);
-  rod.position.set(0, 2.74, 0.06);
+  const rod = new Mesh(shapes.cylinder(0.02, 0.02, CREST.wide + 0.08, 8).rotateZ(Math.PI / 2), M.iron);
+  rod.position.set(0, CREST.foot + CREST.high + 0.03, 0.06);
   back.add(rod);
   tapestry.write((cx, w, h) => drawCrest(cx, w, h));
   // --- the great ledger on its lectern, on a rug ---
   rug(g, M, 0, -0.6, 3.2, 2.2, ['#5a1a16', '#c09a50', '#1e2a40'], 31);
   const lectern = new Node();
-  lectern.position.set(0, 0, -0.9);
+  lectern.position.set(LEDGER.x, 0, LEDGER.z);
   g.add(lectern);
   box(lectern, 0.5, 0.06, 0.4, 0, 0, 0, M.timber);
   drum(lectern, 0.06, 0.08, 1.0, 0, 0.06, 0, M.panel, 8);
@@ -451,19 +458,25 @@ export function build(group: Node): Room {
   box(desk, 0.8, 0.05, 0.55, 0, -0.03, 0, M.panel);
   box(desk, 0.8, 0.05, 0.03, 0, 0.02, 0.28, M.timber);
   box(desk, 0.76, 0.03, 0.5, 0, 0.01, 0, M.leather);
+  // (the library's open book, openBook.ts: its two pages full, spine to edge, drawn by `left` and `right`; the flat
+  // planes on a thick cover's slab it had were half under its top, from play: "can't see the pages, only half")
   const left = writing(M, 384, 512, 0.36, 0.46), right = writing(M, 384, 512, 0.36, 0.46);
-  for (const [page, x, tilt] of [[left, -0.185, 0.06], [right, 0.185, -0.06]] as const) {
-    page.mesh.rotation.set(-Math.PI / 2, tilt, 0);
-    page.mesh.position.set(x, 0.035, 0);
-    desk.add(page.mesh);
-  }
-  // (a brass candlestand beside it, its candle at the book's height)
-  drum(g, 0.12, 0.15, 0.04, 0.6, 0, -0.75, M.brass, 12);
-  drum(g, 0.018, 0.022, 1.12, 0.6, 0.04, -0.75, M.brass, 8);
-  drum(g, 0.06, 0.03, 0.04, 0.6, 1.16, -0.75, M.brass, 10);
-  candle(g, M, 0.6, 1.2, -0.75, 0.16, CANDLE);
-  obstacles.push({ x: 0.6, z: -0.75, r: 0.16, h: 1.3 });
-  obstacles.push({ x: 0, z: -0.9, r: 0.42, h: 1.2 });
+  openBook(desk, M, 0, 0.025 + COVER / 2, 0, 0, 0.72, 0, {
+    pages: [(left.mesh.material as LitMaterial).map!, (right.mesh.material as LitMaterial).map!],
+    cover: 0x5a1814, ribbon: true,
+  });
+  // (a brass candlestand beside it, its candle at the book's height, on its side away from the door's way)
+  const cx = LEDGER.x + 0.6, cz = LEDGER.z + 0.15;
+  drum(g, 0.12, 0.15, 0.04, cx, 0, cz, M.brass, 12);
+  drum(g, 0.018, 0.022, 1.12, cx, 0.04, cz, M.brass, 8);
+  drum(g, 0.06, 0.03, 0.04, cx, 1.16, cz, M.brass, 10);
+  candle(g, M, cx, 1.2, cz, 0.16, CANDLE);
+  obstacles.push({ x: cx, z: cz, r: 0.16, h: 1.3 });
+  obstacles.push({ x: LEDGER.x, z: LEDGER.z, r: 0.42, h: 1.2 });
+  // (the camera kept off the lectern and its book as off a wall: let into it, the book's slab filled the frame over the
+  // back wall and read as cut through the trophy shield beyond, from Kenneth's review of #1076; arrows meet it too,
+  // bodies are kept off by its circle)
+  b.wall.add(lectern, false, 'beyond');
   // --- the west wall: bookcases round the board of bests; the Chronicle's lectern by the door ---
   const west = onWall(g, id, 'west');
   bookcase(west, M, -1.9, 1.5, 2.6, rng);
@@ -568,7 +581,16 @@ function drawCrest(cx: CanvasRenderingContext2D, w: number, h: number): void {
   for (let y = 0; y < h; y += 3) { cx.fillStyle = y % 6 ? 'rgba(0,0,0,0.08)' : 'rgba(255,200,160,0.05)'; cx.fillRect(0, y, w, 1); }
   cx.strokeStyle = '#c99a48'; cx.lineWidth = 10; cx.strokeRect(14, 14, w - 28, h - 60);
   cx.lineWidth = 3; cx.strokeRect(30, 30, w - 60, h - 92);
-  const sx = w / 2, sy = h * 0.46, sw = w * 0.3;
+  // (the name in a band under the inner border's top, its letters sized to the hanging's height as well as its width,
+  // and the shield in what's left under it, clear of the name and the border's foot: on the hanging over the inner
+  // door, wider than tall, the name sized by the width alone ran up into the border and the rod and down over the
+  // shield's crown, from Kenneth's review of #1076, "Issue with text, does not look right")
+  const inTop = 30, inFoot = h - 62, margin = 12;
+  const font = Math.round(Math.min(w * 0.075, (inFoot - inTop) * 0.13));
+  const nameY = inTop + margin + font / 2;
+  const shieldTop = nameY + font / 2 + margin, shieldFoot = inFoot - margin;
+  // (the shield from sw over its middle to 1.3 sw under it)
+  const sw = Math.min(w * 0.3, (shieldFoot - shieldTop) / 2.3), sx = w / 2, sy = shieldTop + sw;
   cx.beginPath();
   cx.moveTo(sx - sw, sy - sw); cx.lineTo(sx + sw, sy - sw); cx.lineTo(sx + sw, sy);
   cx.quadraticCurveTo(sx + sw, sy + sw * 0.9, sx, sy + sw * 1.3); cx.quadraticCurveTo(sx - sw, sy + sw * 0.9, sx - sw, sy);
@@ -583,9 +605,9 @@ function drawCrest(cx: CanvasRenderingContext2D, w: number, h: number): void {
   cx.fillRect(sx - 7, sy - sw * 0.1, 14, sw * 0.6);
   cx.beginPath(); cx.arc(sx, sy - sw * 0.25, sw * 0.42, 0, Math.PI * 2); cx.fill();
   cx.fillStyle = '#e8c870';
-  cx.font = `700 ${Math.round(w * 0.08)}px ${DISPLAY}`;
+  cx.font = `700 ${font}px ${DISPLAY}`;
   cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillText('WARDENHOLLOW', sx, h * 0.12, w - 80);
+  cx.fillText('WARDENHOLLOW', sx, nameY, w - inTop * 2 - margin * 2);
   // (the tassels along its foot)
   for (let x = 24; x < w - 20; x += 18) { cx.fillStyle = '#c99a48'; cx.fillRect(x, h - 46, 6, 40); }
 }

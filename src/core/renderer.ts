@@ -663,6 +663,9 @@ export function stageCamera(shot: Shot | null, cut = false): void {
   stage.shot = shot;
 }
 
+/** Whether a staged shot has the camera (the village keeps the object in use meanwhile: game/village.ts). */
+export const cameraStaged = (): boolean => !!stage.shot;
+
 /** The camera on its staged shot, gliding there. */
 function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
   const k = 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);

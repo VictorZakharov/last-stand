@@ -360,6 +360,16 @@ export interface Profile {
   saved?: number;
   /** the village's merchant's stock for this hero (loot/merchant.ts), and the runs begun when he last restocked */
   merchant?: { stock: Item[]; restockedAt: number };
+  /** Odo's curios this hero bought, a copy an entry (data/decor.ts ids; loot/decor.ts): decor in the player's house, no
+   *  stat */
+  decor?: string[];
+  /** where the save slot's curios stand in the player's house (display spot id to curio id, loot/decor.ts), when it
+   *  was arranged (ms since the epoch: the slot's newest arrangement among its heroes is the one shown) and its version
+   *  (2: the house's; none, the house of records' from before, which stands every piece in storage) */
+  decorShown?: { spots: Record<string, string>; at: number; v?: number };
+  /** the spots of Odo's shop this hero bought from on a day (game/decorShop.ts: days since the epoch), bare for him
+   *  till the next */
+  odoSold?: { day: number; spots: number[] };
   /** his look and hair colour (data/heroLooks.ts; none kept: his first look, his own hair) */
   look?: HeroLook;
   /** its class's starter stash has been given to it (`ClassDef.starterStash`) */
@@ -790,4 +800,4 @@ export interface Effect {
 
 /** A prop's footprint on the floor (a circle), and `h`: the height of its top. Everything walks round
  *  it; only a shot below its top hits it (projectiles fly level, so they pass over low cover). */
-export interface Obstacle { x: number; z: number; r: number; h: number; /** what an arrow meets here where this isn't a breakable prop (the fountain's tiers and basin: `propSurface`) */ drawn?: readonly import('./engine/api/index.ts').Node[]; /** how far round and how tall it stands to the eye where that isn't what stops a body and a shot (a fountain's tiers over its basin: `core/heroHidden.ts`) */ sight?: { r: number; h: number }; /** set on a breakable prop's circles: the prop they belong to (`world/destructible.ts`) */ prop?: import('./world/destructible').Prop }
+export interface Obstacle { x: number; z: number; r: number; h: number; /** the floor it stands on where the place has two (`Relief.upper`, world/ground.ts): true its upper (a loft's), false its lower, a body on the other walking by it; unset, both (its `h` over whichever is under it) */ aloft?: boolean; /** what an arrow meets here where this isn't a breakable prop (the fountain's tiers and basin: `propSurface`) */ drawn?: readonly import('./engine/api/index.ts').Node[]; /** how far round and how tall it stands to the eye where that isn't what stops a body and a shot (a fountain's tiers over its basin: `core/heroHidden.ts`) */ sight?: { r: number; h: number }; /** set on a breakable prop's circles: the prop they belong to (`world/destructible.ts`) */ prop?: import('./world/destructible').Prop }

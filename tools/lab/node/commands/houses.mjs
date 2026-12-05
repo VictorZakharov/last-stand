@@ -11,9 +11,10 @@ export default {
     + 'a walk held in by its back wall, the trophies for the bosses beaten alone, the ledger\'s card within the '
     + 'window, the party table opening Play together, the library\'s Codex opening the guide, its scholar talked to '
     + 'and his card within the window, out before the cottage\'s door, the yard\'s dummies still on their spots, and '
-    + 'the square and yard pictured after); `--canary` keeps the dummies in the room\'s '
+    + 'the square and yard pictured after; every room\'s walls one plaster, its texture unbroken round the door and '
+    + 'windows, each front wall pictured over the shoulder); `--canary` keeps the dummies in the room\'s '
     + 'walls, leaves the room drawn going out, makes the hold a press, lays a sheet in the door frame, makes the talk '
-    + 'card wider than the window and lets the room\'s zoom go (from above in a room, the wheel out and in kept to '
+    + 'card wider than the window, slides a plaster face along its wall and tints another, and lets the room\'s zoom go (from above in a room, the wheel out and in kept to '
     + 'its range, his own zoom given back out of it). `coop --scenarios houses`: the guest goes into the tavern, the '
     + 'host\'s game shows his name over its door, a dot at it on the minimap and his name under it on the map, all '
     + 'gone as he comes out (`node/coopHouses.mjs`, `page/coopHouses.ts`; `--canary` takes the marker away).',
@@ -29,7 +30,7 @@ export default {
     rooms: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['records', 'tavern', 'library', 'merchant'],
+      choices: ['home', 'records', 'tavern', 'library', 'merchant'],
       help: 'visit these houses alone (every house by default): a change to one room is pictured in a quarter of '
         + 'the time',
     },

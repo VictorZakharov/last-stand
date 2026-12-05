@@ -35,6 +35,9 @@
 .tt-block { max-width: 300px; line-height: 1.35; }
 // a beaten boss's trophy pointed at in the house of records (ui/trophyCard.ts): its lines read as a paragraph
 .trophy-card .tt-desc { line-height: 1.35; margin: 6px 0 2px; }
+// a curio on display there pointed at (ui/trophyCard.ts `curioNameOf`): its name alone, small
+.tt-card.curio-name { width: auto; padding: 3px 8px; font-size: 12px; color: #ffe7b0; white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgba($frame, .5), 0 4px 12px rgba(0,0,0,.8); }
 .tt-footbar { margin-top: 4px; padding: 4px 10px; font-size: 12px; color: var(--ink-dim); background: rgba(8,7,8,.95); border: 1px solid rgba($frame, .4); display: inline-block; }
 .tt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
 .tt-icon { flex: 0 0 52px; height: 52px; padding: 3px; border: 1px solid color-mix(in srgb, var(--c) 60%, #000);

@@ -3,7 +3,7 @@
 // mask and the trees all read one plan: grass and trees go wherever nothing's built or trodden.
 import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
 import {
-  CAMPFIRE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
+  CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -11,6 +11,13 @@ import { BIOME_IDS, type BiomeId } from '../data/biomes';
 /** a cottage's size: its walls (across, deep, tall: to their plate), its roof's rise over them, its overhang and its
  *  slates' thickness */
 export const COTTAGE = { w: 6.2, d: 4.6, h: 2.9, rise: 2.1, eave: 0.45, slate: 0.14 };
+// (the data lays a wing onto a cottage's back by its depth: data/village.ts `wingBehind`)
+if (COTTAGE.d !== COTTAGE_DEEP) throw new Error(`a cottage's depth is ${COTTAGE.d} here, ${COTTAGE_DEEP} in data/village.ts`);
+/** a cottage with a loft (`Cottage.loft`): how much steeper its roof rises for each metre its walls are taller */
+export const LOFT_PITCH = 0.5;
+/** Cottage `c`'s walls' height to their plate and its roof's rise over them (m, before its size). */
+export const cottageHigh = (c: Cottage): { h: number; rise: number } =>
+  ({ h: COTTAGE.h + (c.loft ?? 0), rise: COTTAGE.rise + (c.loft ?? 0) * LOFT_PITCH });
 /** the square round the fountain: how far out its cobbles reach on average (m) */
 export const SQUARE_R = 7.4;
 /** where the square's edge is drawn and a footpath meets it (m from the middle) */
