@@ -78,12 +78,6 @@ function ghostCanaryCaught(): boolean {
 }
 
 /** The hero stood before the ghost and E pressed: its card, the training grounds', open. */
-/** A click where the kit draws the element (the fall's buttons are mirrored out of sight on the page). */
-async function clickShown(lab: Lab, selector: string): Promise<void> {
-  const element = document.querySelector<HTMLElement>(selector)!;
-  await lab.clickOn(element);
-}
-
 async function talkToGhost(lab: Lab): Promise<void> {
   const ghost = villageObject('ghost');
   if (!ghost) throw new Error('lab: training: the village has no ghost');
@@ -264,7 +258,8 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   element('#decision .cont').click();
   updateRun(0.1);
   check(run.wave === 4 && String(run.phase) === 'countdown', 'repeat advanced beyond the selected wave');
-  // (the fall's way back, no summary: rise whole where he fell, the wave again, or the next)
+  // (the fall's way back, no summary: rise whole where he fell, the wave again, or the next; a raise's guard
+  // would shrug a scripted blow off, so it is cleared before each fall)
   run.topts.harm = true;
   lab.player.guardUntil = 0;
   hurtPlayer(lab.player, 1e9);
@@ -273,14 +268,16 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   check(element('#summary .sm-title').textContent === 'You Have Fallen', 'the fall showed an ordinary summary');
   moments.push(await lab.screen('training-fall'));
   const beforeRevive = G.run;
-  await clickShown(lab, '#btn-fall-revive');
+  await lab.clickOn(element('#btn-fall-revive'));
   check(G.run === beforeRevive, 'revive began a new run instead of rising in this one');
   check(lab.player.alive && lab.player.life === lab.player.stats.maxLife, 'revive did not make the hero whole');
   check(!shown('#summary'), 'revive left the fall open');
+  // (a raise's guard would shrug the scripted blow off: cleared before each fall)
   lab.player.guardUntil = 0;
   hurtPlayer(lab.player, 1e9);
   const beforeRestart = G.run;
-  await clickShown(lab, '#btn-fall-restart');
+  check(!lab.player.alive, 'a lethal blow did not fell the training hero for a restart');
+  await lab.clickOn(element('#btn-fall-restart'));
   check(G.run !== beforeRestart, 'restart rose in place instead of beginning the wave again');
   const again = G.run!;
   check(again.wave === 4 && String(again.phase) === 'countdown', 'restart did not begin the wave again');
@@ -290,7 +287,7 @@ export async function training(lab: Lab, options: TrainingOptions): Promise<Repo
   check(!lab.player.alive, 'a lethal blow did not fell the training hero for the onward wave');
   check(element('#btn-fall-next').textContent === 'Continue to Wave 5', 'the fall offered no named next wave');
   const beforeNext = G.run;
-  await clickShown(lab, '#btn-fall-next');
+  await lab.clickOn(element('#btn-fall-next'));
   check(G.run !== beforeNext, 'continue ran no new wave at all');
   const onward = G.run!;
   check(onward.wave === 5 && String(onward.phase) === 'countdown', 'continue did not begin the next wave');
