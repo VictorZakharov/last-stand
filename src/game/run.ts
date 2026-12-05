@@ -31,7 +31,7 @@ import { clearFloaters, floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
 import { schedule, clearTimers } from '../core/timers';
 import { on, emit } from '../events';
-import { isCoop, fightGuest, fightHost, nearestPlayer, readying } from '../net/role';
+import { isCoop, isGuest, fightGuest, fightHost, nearestPlayer, readying } from '../net/role';
 import { raises } from './revive';
 import { creditRaise, resetMine } from './stats';
 import { duelFall, enterDuel, leaveDuel, newDuel, updateDuel, type DuelSetup, type DuelState } from './duel';
@@ -42,8 +42,10 @@ import type { Enemy } from '../entities/enemy';
 import { aleBoost, aleRunBegins, aleRunEnds } from './aleBoost';
 import { ALE_BOOST } from '../data/tavern';
 import type { Player } from '../entities/player';
-import type { EnemyDef, Item } from '../types';
+import type { EnemyDef, Item, TrainingOpts } from '../types';
+import { fairTrainingOpts } from '../types';
 import type { Portal } from '../world/props';
+import { onMessages } from '../net/messages';
 
 interface SpawnUnit { type: EnemyId; hero: boolean; guard?: boolean; at?: [number, number] }
 const pendingUnits = new Set<SpawnUnit>();
@@ -63,6 +65,11 @@ export type RunPhase = 'countdown' | 'fighting' | 'cleared' | 'over';
 export interface RunState {
   /** Rehearsal only: harmless foes, no rewards or saved records. */
   training: boolean;
+  /** the ghost's options for a training round (the host's in a party): whether the shades fight back, no
+   *  cooldowns, infinite energy */
+  topts: TrainingOpts;
+  /** the run held while the host picks the training dead's rise or restart: nobody bleeds out meanwhile */
+  trainingHold: boolean;
   /** a duel, hero against hero (game/duel.ts): no waves, no foes, nothing won or saved; its turns are its own */
   duel: DuelState | null;
   wave: number;
@@ -110,6 +117,8 @@ export interface RunState {
 
 export interface RunSummary {
   training?: boolean;
+  /** a training fall with a way back: Revive and Restart buttons instead of the summary's alone */
+  fall?: boolean;
   outcome: 'dead' | 'banked'; wave: number; score: number; kills: number; bag: Item[];
   /** banked: the items the inventory had no room for, in the stash, and those neither had room for, on the floor */
   toStash?: Item[]; over?: number; note?: string;
@@ -175,7 +184,7 @@ function cleanupWorld(): void {
 /** Start at `wave`: banked waves in the arena, reached waves in Training grounds.
  *  A co-op guest starts its side of the host's run the same way, and then follows it. */
 /** `watching`: a run joined under way, watched from its start (net/watchJoin.ts): no records, no ale, its hero out. */
-export function startRun(wave = 1, training = false, duel: DuelSetup | null = null, watching = false): void {
+export function startRun(wave = 1, training = false, duel: DuelSetup | null = null, watching = false, topts: TrainingOpts = fairTrainingOpts()): void {
   cleanupWorld();
   resetMine();
   if (duel) {
@@ -192,7 +201,7 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
     if (p.local) p.recomputeStats(G.profile.equipped);
     p.reset();
   }
-  G.run = blankRun(wave, training);
+  G.run = blankRun(wave, training, topts);
   bagAtWave = 0;
   // (a run begun on a boss wave: its boss readied over the countdown, its spawn held till then)
   void readyNextBoss(wave);
@@ -207,7 +216,7 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   G.arena.setCalm(0);
   const biome = BIOMES[G.arena.biome];
   ui.banner(`${training ? 'Training · ' : ''}Wave ${wave}`, training
-    ? 'Holographic enemies · No damage, loot or score'
+    ? trainingSub()
     : bossOfWave(G.arena.biome, wave)?.banner ?? `${biome.title} · Survive the onslaught`);
 }
 
@@ -222,9 +231,12 @@ function watchFromStart(r: RunState): void {
   ui.banner(`Spectating · Wave ${r.wave}`, `${BIOMES[G.arena.biome].title} · Your party fights on`);
 }
 
+/** A training wave's banner line: nothing at stake but the wave. */
+export const trainingSub = (): string => 'No loot or score';
+
 /** A run at its start. */
-const blankRun = (wave: number, training: boolean): RunState => ({
-  training, duel: null, wave, phase: 'countdown', timer: RUN.countdown, held: false, waveTime: 0,
+const blankRun = (wave: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()): RunState => ({
+  training, topts, trainingHold: false, duel: null, wave, phase: 'countdown', timer: RUN.countdown, held: false, waveTime: 0,
   bag: [], score: 0, multiplier: 1, multKills: 0, multTimer: 0, kills: 0,
   queue: [], nextGroupT: 0, packs: [], dealt: 0, boss: null, bossT: 0,
   pending: 0, remaining: 0, party: 1, votes: new Set(), sending: null, summarized: false, watched: false,
@@ -475,6 +487,14 @@ export function updateRun(dt: number): void {
 function updateDowned(dt: number): void {
   // (down between waves with no partner left standing to raise him, the wave won: he gets up, as at its end)
   const between = G.run!.phase === 'cleared' && !G.players.some((q) => q.active);
+  // (nobody left standing in training, the wave still on: the dead choose their rise or restart instead, and
+  // nobody bleeds out while the choice stands)
+  if (G.run!.training && G.run!.phase !== 'cleared' && !G.players.some((q) => q.active)
+    && G.players.some((q) => q.inRun)) {
+    holdTrainingFall();
+    return;
+  }
+  if (G.run!.trainingHold) return;
   for (const p of G.players) {
     if (!p.downed || !p.inRun) continue;
     if (p.bleed <= 0) { playerOut(p, 'dead'); continue; }
@@ -610,7 +630,7 @@ export function startNextWave(): void {
   void readyNextBoss(r.wave);
   const boss = bossOfWave(G.arena.biome, r.wave);
   ui.banner(`${r.training ? 'Training · ' : ''}Wave ${r.wave}`, r.training
-    ? 'Holographic enemies · No damage, loot or score'
+    ? trainingSub()
     : boss?.banner ?? 'Hold the line');
 }
 
@@ -637,9 +657,80 @@ function onPlayerDied(p: Player): void {
     runHooks.down(p);
     return;
   }
+  // training: a fall ends nothing while a teammate stands (raised as ever). Alone, or with nobody left
+  // standing, the dead choose instead: rise again, begin the wave again, or leave. The host holds the run
+  // (and the bleed-out clocks) while the choice stands.
+  if (r.training && !G.players.some((q) => q !== p && q.active)) {
+    holdTrainingFall();
+    return;
+  }
   // nobody left standing: the run is lost for everyone still in it
   for (const q of G.players) if (q.inRun) playerOut(q, 'dead');
 }
+
+/**
+ * The training dead's choice: the run held (nobody bleeds out meanwhile) and, on this game's host (solo
+ * counts), the fall's panel shown: rise again, begin the wave again, or leave. A guest bleeding out with
+ * its party fighting chooses on its own fall instead (`localOut`).
+ */
+function holdTrainingFall(): void {
+  const r = G.run;
+  if (!r || !r.training || r.phase === 'over' || r.trainingHold) return;
+  r.trainingHold = true;
+  runHooks.banner(`Training · Wave ${r.wave}`, 'The shades stand down · Rise, begin again, or leave');
+  if (!fightGuest()) {
+    ui.showSummary({
+      training: true, fall: true, outcome: 'dead', wave: r.wave, score: Math.round(r.score), kills: r.kills,
+      bag: [],
+    });
+  }
+}
+
+/** The training dead rise again, whole, where they fell: the choice they made on the fall's panel. */
+export function reviveTrainingFall(): void {
+  const r = G.run;
+  if (!r?.training) return;
+  r.trainingHold = false;
+  for (const p of G.players) {
+    if (p.inRun && !p.active) { p.raise(1); if (p.out) p.out = null; if (!p.local) runHooks.raised(p); }
+  }
+}
+
+/**
+ * A training wave begun from its countdown, on every game (the host's word carries it with the wave: `treset`,
+ * the protocol's `training-grounds-2`): the field cleared, every hero whole, the same options.
+ */
+function beginTrainingWave(wave: number): void {
+  const r = G.run;
+  if (!r?.training) return;
+  if (!fightGuest()) trainingNet?.reset(wave);
+  startRun(wave, true, null, false, r.topts);
+}
+
+/** The training dead's way back: the wave begun again from its countdown. */
+export function restartTrainingWave(): void {
+  const r = G.run;
+  if (r?.training) beginTrainingWave(r.wave);
+}
+
+/** The training dead's way on: the next wave from its countdown. */
+export function continueTrainingWave(): void {
+  const r = G.run;
+  if (r?.training) beginTrainingWave(r.wave + 1);
+}
+
+/** The link out, set by net/session (game code never imports the session: net/wardTouch.ts). */
+let trainingNet: { reset(wave: number): void; hostId(): string } | null = null;
+/** The host's training wave (re)start, told to every other game as `treset` with the wave. */
+export const setTrainingNet = (net: typeof trainingNet): void => { trainingNet = net; };
+
+onMessages(['treset'], (m, from) => {
+  // (the host's wave alone: a guest's own never leaves it, and it never re-broadcasts)
+  if (isGuest() && trainingNet && from === trainingNet.hostId() && G.run?.training) {
+    const w = m.w as number;
+    if (Number.isInteger(w) && w >= 1 && w <= 9999) startRun(w, true, null, false, G.run.topts);
+  }
+});
 
 /**
  * A player leaves the run for good: banked with their spoils, or dead and without them. The run is
@@ -702,7 +793,9 @@ function finishLocal(kind: 'banked' | 'dead', note?: string): void {
   const show = () => {
     r.summarized = true;
     r.watched = r.phase !== 'over' && G.players.some((p) => !p.local && p.inRun);
-    ui.showSummary({ training: r.training, outcome: kind, wave: r.wave, score: Math.round(r.score), kills: r.kills, bag: r.bag.slice(), ...extra, note, watch: r.watched });
+    // (a training fall with the wave still on: the dead choose their rise, restart or leave, not the summary)
+    const fall = r.training && kind === 'dead' && r.phase !== 'over';
+    ui.showSummary({ training: r.training, fall, outcome: kind, wave: r.wave, score: Math.round(r.score), kills: r.kills, bag: r.bag.slice(), ...extra, note, watch: r.watched });
   };
 
   // the fall plays out before the summary

@@ -6,7 +6,7 @@ import { G } from '../state';
 import { BIOMES, BIOME_IDS } from '../data/biomes';
 import { CLASSES } from '../data/classes/index';
 import { saveSlot } from '../loot/saveSlots';
-import { renderLobbyOptions } from './menus';
+import { renderLobbyOptions, selectedTrainingOpts } from './menus';
 import { isGuest } from '../net/role';
 import { sfx } from '../core/audio';
 import { on } from '../events';
@@ -48,7 +48,7 @@ export function showVillageCard(o: VillageObject | null): void {
   // (closed, the duel's menu gives back an ask's prompt it held to the screen's top)
   if (!o) { renderPvp(); return; }
   const page = o.use === 'portal' || o.use === 'training' ? 'portal' : o.use === 'pvp' ? 'pvp' : o.use === 'records' ? 'records' : 'chronicle';
-  $('.vc-grounds', card).classList.toggle('hidden', o.use !== 'training');
+  card.querySelectorAll<HTMLElement>('.vc-grounds').forEach((row) => row.classList.toggle('hidden', o.use !== 'training'));
   card.dataset.page = page;
   card.querySelectorAll<HTMLElement>('.vc-page').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== page));
   if (o.use === 'portal' && o.biome) {
@@ -57,8 +57,7 @@ export function showVillageCard(o: VillageObject | null): void {
     renderLobbyOptions();
   } else if (o.use === 'training') {
     $('.vc-title', card).textContent = 'Training Grounds';
-    $('.vc-sub', card).textContent =
-      'Any wave you have reached, its foes but shades: no harm, loot, score or progress.';
+    refreshTrainingSub();
     renderLobbyOptions();
   } else if (o.use === 'pvp') {
     $('.vc-title', card).textContent = 'A Duel';
@@ -80,6 +79,14 @@ function renderBook(book: HTMLElement): void {
   const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
   book.innerHTML = [shown.feats, shown.left, shown.right, shown.bests].map((b) => `<section><h3>${esc(b.title)}</h3><dl>${
     b.rows.map(([words, figure]) => `<dt>${esc(words)}</dt><dd>${esc(figure)}</dd>`).join('')}</dl></section>`).join('');
+}
+
+/** The training card's line kept to the ghost's appearance choice while it stays open. */
+export function refreshTrainingSub(): void {
+  if (shown?.use !== 'training') return;
+  $('#vcard .vc-sub').textContent = selectedTrainingOpts().ghosts
+    ? 'Any wave, its foes but shades: no loot, score or progress.'
+    : 'Any wave, its foes as they are: no loot, score or progress.';
 }
 
 /** The object whose card is shown, if any. */

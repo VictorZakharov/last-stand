@@ -183,11 +183,19 @@ function turnAtMost(from: number, to: number, most: number): number {
   return from + Math.max(-most, Math.min(most, off));
 }
 
+/** Whether a training foe shows as a shade (`Enemy.ghostly`): decided where the fight is simulated, read on
+ *  every game (a guest's copies read its own run's options, told with the start). */
+export const ghostlyTraining = (): boolean => !G.run?.training || (G.run.topts?.ghosts ?? true);
+
 export class Enemy {
   readonly type: EnemyId;
   readonly def: EnemyDef;
   readonly hero: boolean;
   readonly training: boolean;
+  /** shown as a shade: training foes are, unless the ghost's card says they fight in their own skins (to test high
+   *  waves as the player sees them, for performance); outside a training round always (the tutorial's sparring
+   *  shade, a developer's spawn) */
+  readonly ghostly: boolean;
   /** stands in for a hero in a duel (entities/rival.ts): no foe of the fight's, never reported as one */
   readonly standIn: boolean;
   readonly boss: boolean;
@@ -439,6 +447,7 @@ export class Enemy {
     this.def = def;
     this.hero = hero;
     this.training = training;
+    this.ghostly = training && ghostlyTraining();
     this.boss = !!def.boss;
     this.guard = guard && !!def.asGuard;
     const asGuard = this.guard ? def.asGuard! : { life: 1, damage: 1, size: 1 };
@@ -461,7 +470,7 @@ export class Enemy {
 
     // Unified presentation for all normal + elite wave foes: simulation data only; live rigs come from RigPool,
     // distant/crowd rendering comes from SwarmBank (headless server falls back cleanly when swarmReady is false).
-    const wantsPooled = !standIn && !this.boss && !this.guard && !def.dummy && !this.training;
+    const wantsPooled = !standIn && !this.boss && !this.guard && !def.dummy && !this.ghostly;
     const tpl = wantsPooled ? ensureKindTemplate(typeId, def.model) : null;
     if (tpl && tpl.swarmReady) {
       this.pooled = true;
@@ -496,7 +505,7 @@ export class Enemy {
     this.unitLegLen = legLength(model) * size;
     this.baseGait = gaitRate(this.speed, this.unitLegLen) * (def.gait ?? 2.3) / 2.3;
     // The rising branch skips updateLooks: set the projection before its first crowd row or draw.
-    if (this.training && !def.dummy) {
+    if (this.ghostly && !def.dummy) {
       this.applyProjection();
       model.kit.u.uFrozen.value = 0.35;
     }
@@ -1015,7 +1024,7 @@ export class Enemy {
       }
       return true;
     }
-    const projection = this.training && this.type !== 'dummy';
+    const projection = this.ghostly && this.type !== 'dummy';
     if (this.def.evade) this.model.kit.u.uDissolve.value = this.goneTo ? 1 : this.forming / BLINK_FORM;
     if (projection) this.applyProjection();
     this.model.kit.u.uFrozen.value = damp(this.model.kit.u.uFrozen.value, frozen ? 1 : projection ? 0.35 : this.chill > 0 ? 0.35 : 0, 10, dt);
@@ -1449,7 +1458,7 @@ export class Enemy {
   }
 
   /** whether its body casts a shadow (models/crowd.ts): not as it dissolves */
-  get castsShadow(): boolean { return !this.training && !this.corpse?.fading && !this.goneTo; }
+  get castsShadow(): boolean { return !this.ghostly && !this.corpse?.fading && !this.goneTo; }
 
   dispose(): void {
     releaseSwarmCoreSlot(this);

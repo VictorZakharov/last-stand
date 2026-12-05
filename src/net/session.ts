@@ -15,6 +15,8 @@ import { Player, setActionSink, type PlayerAction } from '../entities/player';
 import { openLink, RoomRefused, ServerDown, SERVER_DOWN, type Link, type RefusedWhy, type RoomCard } from './transport';
 import { netLog, serverPings } from './netlog';
 import { mine, freshNumbers, type RunNumbers } from '../game/stats';
+import { setTrainingNet } from '../game/run';
+import { fairTrainingOpts, readTrainingOpts, type TrainingOpts } from '../types';
 import { fight, fightHost, readying, role } from './role';
 import { fightPeer, fightServer, forgetFightServer, isServerHello, serverFightNow, serverFightOff, serverFightTold, type FightStart } from './fightServer';
 import { ownOffset, setHostOffset } from '../game/clock';
@@ -122,7 +124,7 @@ interface Peer {
 /** What the rest of the game does when the session changes (set by main). */
 export interface SessionHooks {
   /** the host started a run: a guest starts its side of it */
-  startRun(biome: BiomeId, wave: number, seed: number, training: boolean): void;
+  startRun(biome: BiomeId, wave: number, seed: number, training: boolean, topts: TrainingOpts): void;
   /** the host started a duel: a guest starts its side of it */
   startDuel(setup: DuelSetup, seed: number): void;
   /** joined a party in a run: its run to watch (none: a duel, or a run that can't be watched) */
@@ -159,6 +161,8 @@ export const session = {
   biome: null as BiomeId | null,
   wave: 1,
   training: false,
+  /** the host's training options, shown on a guest's ghost card (the host picks) */
+  topts: fairTrainingOpts(),
   peers: new Map<string, Peer>(),
 };
 
@@ -447,6 +451,7 @@ export function leaveRoom(): void {
   forgetFightServer();
   setPingNet(null);
   setWardTouchNet(null);
+  setTrainingNet(null);
   clearPings();
   // (back in the colour picked, or the hero's own)
   wearRoomColour(null);
@@ -506,6 +511,8 @@ function wire(l: Link): void {
   setPingNet((m) => send('ctl', { t: 'ping', ...m }));
   // a hero's wall broken in the village by touch: the toucher's game tells every other (net/wardTouch.ts)
   setWardTouchNet((x, z) => send('ctl', { t: 'wardTouch', x, z }));
+  // the host's training wave (re)start, told to every other game with the wave (game/run.ts)
+  setTrainingNet({ reset: (wave) => send('ctl', { t: 'treset', w: wave }), hostId: () => session.hostId });
   // chat has no gameplay effect: every game sends its own to every other (net/chat.ts)
   setChatNet((text) => send('ctl', { t: 'chat', text }));
   // a trade between two players in the lobby: straight between them, the host ruling it done or off (net/trade.ts)
@@ -589,7 +596,7 @@ function onHello(from: string, m: Record<string, unknown>): void {
     addPeer(from, slot, look, tag, colour);
     const welcome = {
       t: 'welcome', slot, col: colour, biome: G.arena.biome, wave: session.wave, training: session.training,
-      inRun: G.mode === 'run', tz: ownOffset(), rm: roomIndex(),
+      topts: session.topts, inRun: G.mode === 'run', tz: ownOffset(), rm: roomIndex(),
       kind: session.kind, name: session.roomName, max: session.max, fr: session.friends, ff: heroFire.share,
       fff: foeFire.share, rw: runToWatch(),
     };
@@ -663,6 +670,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       session.biome = m.biome as BiomeId;
       session.wave = m.wave as number;
       session.training = m.training === true;
+      session.topts = readTrainingOpts(m.topts);
       // (the room as its host opened it, for this player's friends: a room friends may not see stays unsaid)
       if (m.kind === 'public' || m.kind === 'private' || m.kind === 'password') session.kind = m.kind;
       if (typeof m.name === 'string') session.roomName = roomNameOf(m.name, '');
@@ -697,6 +705,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       session.biome = m.biome as BiomeId;
       session.wave = m.wave as number;
       session.training = m.training === true;
+      session.topts = readTrainingOpts(m.topts);
       if (G.mode === 'menu') G.arena.setBiome(session.biome);
       if (typeof m.tz === 'number') setHostOffset(m.tz);
       hooks.changed();
@@ -729,7 +738,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       serverFightTold(typeof m.fs === 'string' && link?.isServer(m.fs) ? m.fs : '');
       const host = session.peers.get(from);
       if (host) host.inRun = true;
-      hooks.startRun(m.biome as BiomeId, m.wave as number, m.seed as number, m.training === true);
+      hooks.startRun(m.biome as BiomeId, m.wave as number, m.seed as number, m.training === true, readTrainingOpts(m.topts));
     }
     return;
   }
@@ -1205,15 +1214,16 @@ export function syncAway(): void {
 /** The local player's class or gear changed: show the others. */
 export function sendLook(): void { send('look', myLook()); }
 
-/** The host's lobby choices (battleground, starting wave), shown to the guests. */
-export function sendLobby(biome: BiomeId, wave: number, training = false): void {
+/** The host's lobby choices (battleground, starting wave, the ghost's options), shown to the guests. */
+export function sendLobby(biome: BiomeId, wave: number, training = false, topts: TrainingOpts = fairTrainingOpts()): void {
   session.wave = wave;
   session.training = training;
-  if (role.current === 'host') send('ctl', { t: 'lobby', biome, wave, training, tz: ownOffset() });
+  session.topts = topts;
+  if (role.current === 'host') send('ctl', { t: 'lobby', biome, wave, training, topts, tz: ownOffset() });
 }
 
 /** The host starts a run: the guests in the lobby come along, its props shaped by the same `seed`. */
-export function sendStart(biome: BiomeId, wave: number, seed: number, training = false): void {
+export function sendStart(biome: BiomeId, wave: number, seed: number, training = false, topts: TrainingOpts = fairTrainingOpts()): void {
   if (role.current !== 'host') return;
   // (every trade in the room off first, so each guest hears that before the start: net/trade.ts)
   endRoomTrades();
@@ -1226,7 +1236,7 @@ export function sendStart(biome: BiomeId, wave: number, seed: number, training =
   }
   for (const peer of session.peers.values()) {
     if (peer.inRun) continue;
-    send('ctl', { t: 'start', biome, wave, seed, training, ...(fs ? { fs } : {}) }, peer.id);
+    send('ctl', { t: 'start', biome, wave, seed, training, topts, ...(fs ? { fs } : {}) }, peer.id);
     peer.readying = !fs;
     peer.readyShare = 0;
   }

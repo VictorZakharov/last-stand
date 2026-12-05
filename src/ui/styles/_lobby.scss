@@ -38,6 +38,9 @@
 .menu-crest.blown .logo-art { opacity: 0; }
 .biome-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .br-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-dim); }
+/* the training grounds' options, two by two to take less room */
+.tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+.tg-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 // (the pause menu's row of links, `.pb-links`: three equal columns, each link centred in its own)
 .menu-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 6px 6px; }
 // (on touch a finger's height, in real css px; a short screen's, `_responsive.scss`)

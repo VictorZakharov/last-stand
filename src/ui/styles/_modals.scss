@@ -27,6 +27,10 @@
 /* the rarest tier's count and name framed in its orange, told from the rest at a glance (#403) */
 .sm-items .chip[data-r="ascendant"], .dc-bag .chip[data-r="ascendant"] { border-color: rgba(255, 116, 23, .6); }
 .sm-items .chip[data-r="ultimate"], .dc-bag .chip[data-r="ultimate"] { border-color: rgba(255, 43, 69, .7); }
+/* the training fall's wave choices side by side, the rise above them and the leave below */
+#summary .sm-duo { display: flex; gap: 12px; }
+#summary .sm-duo .btn { flex: 1; min-width: 0; }
+#summary .sm-duo.hidden { display: none; }
 .controls-help { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; text-align: left; font-size: 14px; }
 .controls-help .k { font-family: var(--font-display); color: var(--accent); text-align: right; }
 .controls-help.diagrams { display: flex; flex-direction: column; align-items: center; gap: 14px; }

@@ -28,7 +28,7 @@ import { CanvasTexture, Geometry, Mesh, Node, SRGBColorSpace, Texture, Vec3 } fr
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { TWINS } from '../data/foes/twins';
-import { hurtPlayer } from '../combat/damage';
+import { hurtPlayer, trainingFoesLive } from '../combat/damage';
 import { addEffect, groundFlash } from '../fx/effects';
 import { burst, col, debris, particles, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
@@ -385,11 +385,12 @@ function bombBursts(thrown: SkullThrown, foe: Enemy | null, damage: number): voi
 const stunRest = new WeakMap<Player, number>();
 const bombHolds = new WeakMap<Player, number>();
 
-/** This game's hero `p` stunned by a bomb, unless one stunned him within its rest or the fight is a training one's;
+/** This game's hero `p` stunned by a bomb, unless one stunned him within its rest, or the shades are harmless;
  *  whether he was. */
 function stunBy(p: Player, foe: Enemy | null): boolean {
   const b = TWINS.bomb;
-  if (G.run?.training || foe?.training || G.time < (stunRest.get(p) ?? -1)) return false;
+  if ((G.run?.training || foe?.training) && !trainingFoesLive()) return false;
+  if (G.time < (stunRest.get(p) ?? -1)) return false;
   p.stun(b.stun);
   bombHolds.set(p, G.time + b.stun);
   stunRest.set(p, G.time + b.stun + b.rest);
