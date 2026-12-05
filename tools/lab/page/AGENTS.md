@@ -154,6 +154,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   leak keeps is named by `--snapshots`' way from the root to a sample of each kind: grouped by the first holder alone,
   a node's holders are its own children's `parent` edges and named nothing (`node/fightHeap.mjs`, `stepsFromRoot`).
 - `music.ts`: the village's lobby plays the hour's battleground's track (`biomeOfHour`): each round holds the hour to its battleground's (`HOUR_OF`), and the lab's own hour had the forest's lobby play the crypt's.
+- `odoGems.ts`: the bowl's gems are 5 px each from the game's own cameras over the shoulder or from above, the hero
+  or the hanging candles' ring before them, so the camera is aimed at the bowl itself (`aimAt`, `EYES`); and a frame
+  drawn again at the same moment differs in some 7000 px (the grain, the candle), so it's drawn twice and what differs
+  between the two is left out of what a gem changes (`steadyFrame`). Its pictures are read off the frame drawn from
+  that camera (`pictureBowl`): `lab.screen` steps frames first, and the game's camera went back behind the hero, every
+  picture the dark room.
 - `odoHands.ts`, `odoLedger.ts`: a hand's skin is posed as it's drawn, by dual quaternions (`dualSkinned`, `dqsBlend`'s
   sum): a `Vec4` sum must start at `(0, 0, 0, 0)`, as its constructor's w is 1, and with the dual part's w off by one
   every point read 1.6 m off its hand. Each point is checked to lie on its hand (`SKIN_REACH`), which caught it; with it

@@ -343,8 +343,12 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   // compiles nothing in the room's warm-up, and would at his first use of it) ---
   // (its faces along its own z: pinched by them, `placeCoin`)
   const coin = add(coinGeometry().rotateX(Math.PI / 2), gold, j.handR, 'coin', false);
-  // (the bowl's gem as he holds it in the coin's place: the bowl's own shrunk away meanwhile)
-  const heldGem = (shop.gem.obj as Mesh).clone();
+  // (a gem of his own as the bowl's, held in the coin's place, the bowl left full meanwhile: on a geometry of its own,
+  // as a guide's portrait of him disposes his geometries, and sharing the bowl's that disposed the bowl gem's mesh in
+  // the engine under it, whose draw still named it: Kenneth's lilac blob on the counter)
+  const bowlGem = shop.gem.obj as Mesh;
+  const heldGem = new Mesh(bowlGem.geometry.clone(), bowlGem.material);
+  heldGem.quaternion.copy(bowlGem.quaternion);
   heldGem.name = 'odo gem';
   heldGem.scale.setScalar(0.001);
   j.handR.add(heldGem);
@@ -667,7 +671,6 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     coin.scale.setScalar(d.coin ? 1 : 0.001);
     heldGem.scale.setScalar(d.gem ? 1 : 0.001);
     heldGem.position.copy(coin.position);
-    if (shop.gem.obj.parent === shopG) shop.gem.obj.scale.setScalar(d.gem ? 0.001 : 1);
     quill.scale.setScalar(d.quill ? 1 : 0.001);
   }
 
