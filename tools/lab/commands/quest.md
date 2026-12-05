@@ -39,7 +39,9 @@ import: on main's side of an `--ab` they are missing and it reports "not in this
   lab's set-up) and the training grounds entered by the ghost's card each hide it, and
   it's back in the village after (the run's HUD pictured without it).
 - all ten found: not done, the hunt waiting on its hand-in, the card counting 10 of 10 and
-  sending him back to Hollis, nothing "complete" on the page and no artifact card.
+  sending him back to Hollis, nothing "complete" on the page and no artifact card; a
+  gold "Hollis ▼" marker stands over the library's door out of doors, and a gold ring
+  and dot at its door on the minimap, till the hand-in.
 - the hand-in at Hollis's table (held there): the reply "I found all ten pages", marked;
   his arms out and the circlet lying on both his open palms (its lowest point on his
   hands, none of it more than 8 mm in), level, its front within 40° of the way to the
@@ -52,5 +54,6 @@ import: on main's side of an `--ab` they are missing and it reports "not in this
   answers otherwise and names it; the hero's pace is x1.02.
 - `--canary` unmarks the quest option, hides the drawn card taken up and out of doors, says a longer title on one
   line, has the arrow do nothing, hides the card indoors, forces
-  it on in the run and in the training grounds, lifts the first page 3 cm, writes "Quest complete." on the card before the hand-in and turns
+  it on in the run and in the training grounds, lifts the first page 3 cm, writes "Quest complete." on the card before the hand-in, takes the hand-in marker off the library's door
+  and turns
   the circlet on Hollis's palms half round and lifts it 4 cm off them, each found.

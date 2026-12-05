@@ -12,6 +12,7 @@ import { atlasReady, atlasSide } from './overlay/atlas';
 import { uiScales } from './scale';
 import { MINIMAP_METRES, VILLAGE_ARROW } from './minimapHooks';
 import { drawVillageOnMinimap, villageMinimapScale } from './villageMinimap';
+import { questFound } from '../game/hollisQuest';
 import { activeMapPings } from './ping';
 import { partnersByHouse } from './houseMarks';
 
@@ -425,6 +426,23 @@ export class MinimapGpu {
         const py = half + dy;
         this.placeMark(used++, px, py, outerR, 2 * toPanel, 'transparent', 'rgba(106,184,255,.9)', 1, false);
         this.placeMark(used++, px, py, Math.min(4 * toPanel, outerR), 1 * toPanel, '#6ab8ff', 'rgba(0,0,0,.85)', 1, false);
+      }
+    }
+
+    // The hand-in marker: a gold ring and dot at the library's door while the hunt waits on Hollis (#1186).
+    if (!inRun && questFound()) {
+      const door = houseDoor('library');
+      const mx = door.x * S;
+      const mz = door.z * S;
+      const dx = (mx * cos - mz * sin) * toPanel;
+      const dy = (mx * sin + mz * cos) * toPanel;
+      const dist = Math.hypot(dx, dy);
+      const outerR = Math.min(6.5 * toPanel, half - dist);
+      if (outerR > 2 * toPanel) {
+        const px = half + dx;
+        const py = half + dy;
+        this.placeMark(used++, px, py, outerR, 2 * toPanel, 'transparent', 'rgba(255,200,90,.9)', 1, false);
+        this.placeMark(used++, px, py, Math.min(4 * toPanel, outerR), 1 * toPanel, '#ffc85a', 'rgba(0,0,0,.85)', 1, false);
       }
     }
 
