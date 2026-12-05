@@ -66,8 +66,9 @@ const LABEL: TextStyle = {
   shadows: [{ x: 0, y: 1, blur: 2, color: '#000' }],
 };
 const DESKTOP: BarFit = { w: 300, h: 46, border: 2, radius: 23, text: { ...TEXT, size: 19 }, label: true };
-/** a bar's width with the bag open: its room's half less 300, at most 300 (`#hud.bag .bar`) */
-const BAG_BAR = { most: 300, less: 300 };
+/** a bar's width with the bag open: its room's half less 306 (half the keys, the chevron and the tray's rim) and its
+ *  orb's, at most 300 (`#hud.bag .bar`) */
+const BAG_BAR = { most: 300, less: 306 };
 /**
  * What a narrow window leaves a desktop bar (px of the HUD): each takes half the row the keys leave, its label
  * shown from `label` wide, its words from `words`, the bar itself from `bare` (below it the bars go and the keys
