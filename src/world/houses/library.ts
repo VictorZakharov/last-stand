@@ -19,9 +19,12 @@ import { scholarSteps, type Scholar } from '../../entities/models/scholar';
 import { blockGeometry, bookShape, printGeometry, type BookShape } from '../../entities/models/book';
 import { SCHOLAR_DESK, SCHOLAR_DOES } from '../../data/houses/library';
 import { HOUSE_OBJECTS } from '../../data/houses';
+import type { VillageObject } from '../../data/village';
 import { buildRoomParchment } from '../parchments';
 import { buildCirclet } from '../trophies/circlet';
 import { scholarRounds, type Rounds } from '../scholarRounds';
+import { buildStudy, study } from '../studyBooks';
+import { buildScrollShelf } from '../scrollShelf';
 import { chairSeat } from '../seats';
 import { joinParts, seatWoods } from '../stool';
 import {
@@ -240,8 +243,8 @@ function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, 
 }
 
 /** A rolling ladder leaning on a case (the case's frame), its foot `out` from the wall: two rails and rungs, a rail
- *  along the case's top it hangs from. Its footprint on the floor, from the case out to its foot and as wide as its rails
- *  with a hand either side, among the room's obstacles: the hero and Brother Hollis walk round it, and he takes no book
+ *  along the case's top it hangs from. Its footprint on the floor, from the case out to its foot, as wide as its rails,
+ *  is among the room's obstacles: the hero and Brother Hollis walk round it, and he takes no book
  *  from where it leans (from play: "should not go through the ladder when standing/walking": he stood reading in it).
  *  Returns where its foot stands (the room's frame). Its rails' and rungs' boxes are kept on the case's frame's parent
  *  (`userData.ladderParts`: each a box in its own frame, and that frame in the parent's), as the room's merge takes the
@@ -268,14 +271,22 @@ function ladder(frame: Node, M: Mats, x: number, high: number, out: number, obst
     parts.push({ matrix: frame.matrix.clone().multiply(l.matrix).multiply(m.matrix), box: m.geometry.boundingBox!.clone() });
   }
   frame.parent!.userData.ladderParts = parts;
-  for (let z = 0.5; z <= out + 0.01; z += (out - 0.5) / 3) {
+  // (its circles reach as far out as it stands at a hip's height, its foot under a passing body: reaching past the
+  // foot, they closed the way between it and Brother Hollis's table)
+  const reach = out - LADDER_IN - LADDER_R;
+  for (let z = 0.5; z <= reach + 0.01; z += (reach - 0.5) / 2) {
     const at = new Vec3(x, 0, z).applyMatrix4(frame.matrix);
     obstacles.push({ x: at.x, z: at.z, r: LADDER_R, h: high });
   }
   return new Vec3(x, 0, out).applyMatrix4(frame.matrix);
 }
-/** how wide each of the ladder's footprint's circles is (m: its rails are 0.44 apart) */
-const LADDER_R = 0.3;
+/** how wide each of the ladder's footprint's circles is (m: its rails are 0.44 apart, 0.49 over their sides), how far
+ *  its foot stands out from the case's wall (m), and how far in from its foot the footprint ends (m: the leaning
+ *  ladder stands 0.85 out at a hip's height, its foot at a shin's under a passing body's shoulders). With its foot at
+ *  1.15 and its footprint's last circle round the foot, 1.45 out, the way between it and Brother Hollis's chair was
+ *  0.73 m, where a hero needs 1.06 and a cell of the room's walk grid more (from Kenneth: "The hero can't walk between
+ *  Hollis's table and the ladder"); 1.31 now */
+const LADDER_R = 0.25, LADDER_OUT = 1.0, LADDER_IN = 0.15;
 /** a rail or rung of the ladder: its box in its own frame, and that frame in the room's */
 export interface LadderPart { matrix: Mat4; box: Box3 }
 /** how wide each circle along a case's front is (m; a harness tells the cases' from the room's other furniture by it:
@@ -433,22 +444,13 @@ function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furnitu
 const CHAIR_TURN = -Math.PI / 2 - 0.5;
 const CHAIR = { sit: -0.06, near: -0.04, reach: 0.8 };
 
-/** A cabinet of pigeonholes against a wall (its frame) at x, each holding a rolled scroll or two. */
-function scrollRack(frame: Node, M: Mats, x: number, rng: () => number): void {
-  const W = 1.0, H = 1.2, D = 0.36, cols = 5, rows = 5;
-  box(frame, W, H, 0.02, x, 0, 0.01, M.timber);
-  for (let c = 0; c <= cols; c++) box(frame, 0.025, H, D, x - W / 2 + (c * W) / cols, 0, D / 2, M.panel);
-  for (let r = 0; r <= rows; r++) box(frame, W, 0.025, D, x, (r * H) / rows - (r === rows ? 0.025 : 0), D / 2, M.panel);
-  for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) {
-      const n = rng() < 0.2 ? 0 : rng() < 0.6 ? 1 : 2;
-      for (let k = 0; k < n; k++) {
-        const rad = 0.03 + rng() * 0.015;
-        const scroll = new Mesh(shapes.cylinder(rad, rad, D - 0.02, 8).rotateX(Math.PI / 2), M.paper);
-        scroll.position.set(x - W / 2 + ((c + 0.5) * W) / cols + (k - (n - 1) / 2) * 0.07, (r * H) / rows + 0.025 + rad, D / 2 + 0.02);
-        frame.add(scroll);
-      }
-    }
+/** The draws from the room's stream the old scroll rack made (a scroll's count a cubby, each one's radius), drawn still
+ *  so everything built after it stands where it did: the study corner draws from a stream of its own
+ *  (world/scrollShelf.ts). */
+function oldRackDraws(rng: () => number): void {
+  for (let k = 0; k < 25; k++) {
+    const n = rng() < 0.2 ? 0 : rng() < 0.6 ? 1 : 2;
+    for (let j = 0; j < n; j++) rng();
   }
 }
 
@@ -673,8 +675,11 @@ export function build(group: Node): Room {
   bookcase(g, M, shelves.west, west, -1.4, 2.2, caseHigh, rng, b.obstacles);
   bookcase(g, M, shelves.west, west, 1.05, 2.2, caseHigh, rng, b.obstacles);
   bookcase(g, M, shelves.west, west, 3.2, 1.0, caseHigh, rng, b.obstacles);
-  const ladderFoot = ladder(west, M, -0.9, caseHigh, 1.15, b.obstacles);
-  scrollRack(west, M, -3.1, rng);
+  const ladderFoot = ladder(west, M, -0.9, caseHigh, LADDER_OUT, b.obstacles);
+  // (the study corner, #964: the scroll shelf a foe is studied from, dressed as the place for it: world/scrollShelf.ts)
+  oldRackDraws(rng);
+  buildScrollShelf(west, M, -3.1, mulberry(964), b.obstacles, (along, out) => [-hx + out, -along],
+    (top) => { openBook(top, M, 0, 0, 0, 0, 0.36, 7); });
   lantern(west, M, -(hz - 0.45), 2.4, 0, 0, 1, { ...LANTERN, intensity: 8, reach: 8 });
   // --- the east wall: the hearth between two cases, an armchair before it, a lantern by the front ---
   hearth(g, M, new Vec3(hx, 0, -0.6), -Math.PI / 2, high, b.updaters, b.obstacles);
@@ -821,6 +826,42 @@ export function build(group: Node): Room {
   gift.name = 'library circlet';
   gift.visible = false;
   g.add(gift);
+  // (the library's study, #964: its reading tables and the books a hero studies a foe from, lit one at a time, and
+  // the open ones in his hands: world/studyBooks.ts, game/study.ts; the room's own book models, so the shelves' programs)
+  const studyShown = buildStudy(g, M, b.obstacles, shelfMeshes, {
+    // (a shelf's book as a hero takes it: the shelves' own model, its spine's map and its colour set to the book's)
+    closed: () => {
+      const book = new Mesh(bookModel().whole, [heldMat.clone(), M.paper]);
+      book.castShadow = book.receiveShadow = true;
+      keepApart(book);
+      return book;
+    },
+    open: (seed) => {
+      const group = new Node(), made = openBook(group, M, 0, -0.02, 0, 0, OPEN_HELD, seed);
+      const cover = (group.children[0] as Node).children.find((m): m is Mesh => (m as Mesh).isMesh)!;
+      (cover.material as LitMaterial) = (cover.material as LitMaterial).clone();
+      keepApart(group);
+      // (opened as Hollis's opens: as wide across as twice its depth, as deep as it's tall, its cover its colour, its
+      // pages the very book's)
+      const openAs = (size: Vec3, colour: Color, n: number) => {
+        group.scale.set((size.z * 2) / OPEN_HELD, 1, size.y / made.shape.depth);
+        (cover.material as LitMaterial).color.copy(colour);
+        for (const print of made.prints) showPage((print.material as LitMaterial).map!, print.userData.initial, pageVariant(n));
+      };
+      openAs(new Vec3(0.05, 0.24, 0.17), new Color(0x5a1814), seed);
+      return { group, openAs };
+    },
+  });
+  // (a hero's studies take, read and put back their books on Brother Hollis's own beats, his rounds run on the hero:
+  // from Kenneth's play, "I want EXACT animation from Hollis, not similar". The room as his, without his table's things,
+  // and its obstacles without his body)
+  study.cases = b.obstacles.filter((o) => o.r === CASE_R);
+  study.reader = (actor, k, as) => scholarRounds(actor, {
+    g, desk: seat.desk, sat: seat.sat, half: [hx, hz], obstacles: b.obstacles.filter((o) => o !== rounds?.body),
+    cases: study.cases, shelves: shelfMeshes, stack: [], chair: new Node(),
+    held: study.closed[k], openHeld: study.open[k], talk: { at: [0, 0], stand: [0, 0] } as unknown as VillageObject,
+    cloth: new Node(), puff: () => undefined, globe: new Node(), openAs: study.openAs[k], ladder: ladderFoot,
+  }, as);
   const room = finish(id, b, {
     look: libraryLook(),
     *seatFolk() {
@@ -843,6 +884,7 @@ export function build(group: Node): Room {
     gift.visible = true;
     // (and what he holds and wears only while he's up: shown for the warm-up's draw, hidden again by his rounds)
     held.visible = openHeld.visible = cloth.visible = true;
+    studyShown();
     for (const m of scholar?.parts ?? []) if (/ standing$|^scholar robe/.test(m.name)) m.visible = true;
   };
   return room;

@@ -12,6 +12,7 @@ import type { Enemy } from '../entities/enemy';
 import type { HitResult, Player } from '../entities/player';
 import type { DamageType, DerivedStats, SkillDef, XZ } from '../types';
 import type { Blow, Fling } from './fling';
+import { insightShare, insightStruck } from '../game/insights';
 
 const ELEMENTAL = new Set(['cold', 'fire', 'lightning']);
 
@@ -140,7 +141,7 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   // entities/bossKit.ts)
   // (and a rooted one, `ROOTED.taken` more: as its dealer's game sees it, a guest's copy rooted by the host's reports)
   const amount = (enemy.marks.length ? rolled * (1 + Math.max(...enemy.marks)) : rolled) * damageTaken(enemy)
-    * spotTaken(enemy, opts.at) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1);
+    * spotTaken(enemy, opts.at) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1) * insightShare(by, enemy);
   // (a class whose blows knock back the small foes alone leaves the bigger standing: the warrior's, `knocksUpTo`)
   const knock = (enemy.def.heft ?? 1) > (by.cls.knocksUpTo ?? Infinity) ? undefined : opts.knock;
   const dealt = enemy.takeDamage(amount, { type, crit, knock, from: opts.from, flight: opts.flight, chill: opts.chill, freeze: opts.freeze, by, blow: opts.blow });
@@ -149,6 +150,8 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   if (!enemy.standIn) dealtSink?.(enemy, { amount: dealt, crit, type, knock, from: opts.from, chill: opts.chill, freeze: opts.freeze, fling });
   logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head: !!opts.head });
   if (!enemy.ally) countDealt(dealt, !enemy.alive);
+  // (what he dealt it uses up his Insight of it, and the foe is met: game/insights.ts)
+  if (dealt > 0) insightStruck(by, enemy, dealt);
   // everyone sees their own numbers (a rival's is the struck hero's own, as his game worked the hit out)
   if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, opts.head);
   // (a partner struck by friendly fire feeds none of it: game/friendlyFire.ts)

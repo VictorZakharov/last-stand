@@ -16,6 +16,7 @@ import { G } from '../../state';
 import type { EnemyDef } from '../../types';
 import { css, head, pic, metres, num, para, pct, points, secs, tile, tiles, whole } from './parts';
 import { bars, partyBars, summonTimeline } from './diagrams';
+import { insightPart } from './insights';
 
 /** the wave a foe's figures are shown at besides the first, to show how it grows */
 const LATER = 10;
@@ -361,5 +362,7 @@ export function foePage(foe: Foe): string {
   html += points('Weaknesses', note.weaknesses, 'good');
   html += points('How to beat it', note.beat);
   html += heroWays(note);
+  // (what the library's books told of it, once studied: ui/guide/insights.ts)
+  html += insightPart(foe.id);
   return html;
 }

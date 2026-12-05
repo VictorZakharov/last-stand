@@ -15,6 +15,7 @@ import { HOLLIS } from '../../data/talk';
 import { HOUSES } from '../../data/houses';
 import { CUT, RESTOCK_RUNS, STOCKED_FROM, TRADED } from '../../data/merchant';
 import { SCHOLAR_DOES } from '../../data/houses/library';
+import { INSIGHT_TIP } from './insights';
 
 export interface Tip { id: string; title: string; html: () => string }
 
@@ -188,6 +189,8 @@ export const TIPS_PAGES: Tip[] = [
         'Blocks, wards and dodges work as they do against foes: a raised shield still turns a blow from the front.',
       ], 'plain'),
   },
+  // (studying foes in the library: ui/guide/insights.ts)
+  INSIGHT_TIP,
   {
     id: 'folk', title: 'Folk of the village',
     html: () => para(`Some of the village's houses have someone in them. Walk up and press <b>E</b> (or tap Use, or click them); what they say comes a line at a time (a click, a tap, Space or Enter shows the rest at once), then pick what to say with a click, a tap, its number's key, or the arrows and Enter. Leave, or Esc, ends the talk. They remember you: a first meeting goes otherwise than a visit after, and what you've already asked is marked.`)

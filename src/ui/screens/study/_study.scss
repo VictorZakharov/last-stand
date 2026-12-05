@@ -1,0 +1,236 @@
+// The library's study (ui/screens/study/study.ts): the scroll shelf's menu, its Study and Insights tabs in one window,
+// both panels in one grid cell so it's the larger's size on either (nothing moves as they're switched); each a grid of
+// fixed columns so every row lines up and nothing moves as one is picked or a switch flipped (from Victor: rows and
+// columns aligned whatever the content); the tracker at the screen's top while a study runs, its fact's lines reserved
+// so it never grows or shrinks; and the leave prompt at the screen's foot in the drink buttons' look. A finger's
+// height on touch.
+@use 'theme' as *;
+
+/** a font size that reads on any screen: `$v` as the box is zoomed, but at least `$least` css px once zoomed (a phone's
+ *  --ui of 0.5 to 0.6 took the list's 13 px to 7: "small and dim", from Kenneth's play) */
+@function readable($v, $least) { @return max(#{$v}, calc(#{$least} / var(--ui, 1))); }
+
+/** the list's columns, its heads' and every row's: each may shrink (a column at its words' width, as `1fr` alone is,
+ *  pushed the box past the window's edge at Kenneth's UI scale: "Leave" and the books' column cut off) */
+$sd-cols: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.3fr);
+
+// (in the window's units over --ui: the box is zoomed by it, and its 94vw was 94% of the window times the UI's scale)
+.sd-box { width: min(760px, calc(94vw / var(--ui, 1))); max-height: calc(94vh / var(--ui, 1)); display: flex;
+  flex-direction: column; gap: 8px; text-align: left; }
+.sd-sub { margin: 0; font-size: readable(15px, 12px); color: var(--ink); font-style: italic; text-align: center; }
+.sd-note { margin: 0; font-size: readable(13px, 11px); color: var(--ink-dim); text-align: center; }
+// --- the tabs along the top, and the two panels laid in one cell: the one not shown hidden, not taken out, so the
+// window keeps the larger's height and width on either tab ---
+.sd-tabs { display: flex; justify-content: center; gap: 6px; border-bottom: 1px solid rgba($frame, .45); }
+.sd-tab { display: flex; align-items: center; gap: 8px; min-width: 150px; justify-content: center; padding: 6px 16px;
+  margin-bottom: -1px; font: 700 readable(16px, 13px) var(--font-display); letter-spacing: .04em; color: var(--ink-dim);
+  cursor: $cursor-hand; background: rgba(255, 255, 255, .03); border: 1px solid rgba($frame, .35);
+  border-radius: 4px 4px 0 0; }
+.sd-tab .k { min-width: 18px; padding: 0 4px; font-size: readable(11px, 10px); text-align: center; color: var(--accent);
+  border: 1px solid var(--frame); border-radius: 2px; }
+.sd-tab[aria-selected='true'] { color: #ffe7b0; background: $panel-raised; border-color: rgba($frame, .8);
+  border-bottom-color: $panel-raised; }
+.sd-tab:hover:not([aria-selected='true']), .sd-tab:focus-visible { color: #ffe7b0; border-color: var(--accent); }
+body.touch .sd-tab { min-height: 44px; }
+body.touch .sd-tab .k { display: none; }
+.sd-panels { display: grid; min-height: 0; }
+.sd-panel { grid-area: 1 / 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.sd-panel.off { visibility: hidden; }
+// (the scrollbar the game's other lists have: thin, in the frame's gold on the panel)
+.sd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; max-height: calc(52vh / var(--ui, 1)); overflow-y: auto;
+  padding-right: 4px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba($frame, .55) $panel; }
+// (the heads and each row the same columns: name, bonus, time, what's left)
+.sd-cols, .sd-foe { display: grid; grid-template-columns: $sd-cols; align-items: center; column-gap: 8px; }
+.sd-cols { padding: 0 17px 0 13px; font-size: readable(11px, 10px); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ink-dim); white-space: nowrap; }
+.sd-cols span:last-child { text-align: right; }
+.sd-foe {
+  min-height: 44px; padding: 5px 12px; text-align: left; color: var(--ink); background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba($frame, .35); border-radius: 3px; cursor: $cursor-hand; font-variant-numeric: lining-nums tabular-nums; }
+.sd-foe:hover:not(:disabled), .sd-foe:focus-visible { background: rgba(255, 231, 176, .08); }
+.sd-foe.picked { border-color: #ffd27a; box-shadow: inset 0 0 0 2px #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); }
+.sd-foe.locked { opacity: .62; cursor: default; }
+.sd-name { font: 700 readable(17px, 14px) var(--font-display); color: #ffe7b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-bonus { color: #8ae88e; font-size: readable(15px, 12.5px); font-weight: 700; }
+.sd-time, .sd-state { font-size: readable(15px, 12.5px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-state { display: flex; justify-content: flex-end; align-items: center; color: #e0c898; }
+// (the line over Study, its one line's room kept whether it says anything or not: "Select a foe to study" as it's
+// pressed with none picked, so nothing moves as it comes: one line exactly, its height its line's, empty or not; at
+// 1.2em under the page's taller line it grew 8 px as words came)
+.sd-said { height: 1.4em; margin: 0; line-height: 1.4; text-align: center; font-size: readable(15px, 12px); color: #ffb27a;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
+.sd-go { min-width: 220px; }
+body.touch .sd-foe { min-height: 44px; }
+
+// --- the tracker: its title and book on one line, the fact under it in two lines' room ---
+#study-track { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + #{ui(10px)}); z-index: 40;
+  width: min(#{ui(560px)}, 92vw); padding: ui(6px) ui(12px); transform: translateX(-50%); color: #ffe7b0;
+  background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .6); border-radius: 4px; }
+#study-track.hidden { display: none; }
+.st-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: ui(10px); }
+.st-title { font: 700 ui(15px) var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-book { font-size: ui(13px); color: var(--ink-dim); font-variant-numeric: lining-nums tabular-nums; }
+.st-stop { height: ui(24px); padding: 0 ui(10px); font: 700 ui(12px) var(--font-display); color: #ffe7b0; cursor: $cursor-hand;
+  background: rgba(40, 28, 16, .9); border: 1px solid rgba($frame, .7); border-radius: 3px; }
+body.touch .st-stop { height: max(36px, #{ui(24px)}); }
+.st-fact { margin: ui(4px) 0 0; min-height: 2.6em; font-size: ui(14px); line-height: 1.3; font-style: italic; color: var(--ink); }
+#study-track:not(.reading) .st-fact { color: #ffd166; font-style: normal; }
+
+// --- "Insight learnt", the last book read (learnt.ts): against the screen's right edge (from Kenneth: "right up against
+// the right edge"), slid down under the tracker and what stands in the top right corner, its time along its foot ---
+// (its top placed by its module in the window's px; its box takes the UI's scale, with a floor in css px so a phone's
+// small scale keeps it readable, and never wider than the window)
+#study-learnt { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: 0; z-index: 42;
+  transform: translateY(-30px); opacity: 0; will-change: transform, opacity;
+  transition: transform .35s cubic-bezier(.2, .9, .3, 1), opacity .35s ease-out; pointer-events: none; cursor: $cursor-hand; }
+#study-learnt.hidden { display: none; }
+#study-learnt.in { transform: none; opacity: 1; pointer-events: auto; }
+#study-learnt.leaving { transform: none; opacity: 0; transition: opacity .6s ease-in; pointer-events: none; }
+#study-learnt .sl-box { position: relative; display: flex; align-items: center; gap: max(#{ui(12px)}, 8px);
+  width: max-content; max-width: 94vw; padding: max(#{ui(10px)}, 7px) max(#{ui(16px)}, 10px) max(#{ui(12px)}, 9px);
+  box-sizing: border-box; overflow: hidden; background: linear-gradient(rgba(28, 20, 12, .97), rgba(12, 9, 7, .97));
+  border: 1px solid var(--accent); border-right: 0; border-radius: 4px 0 0 4px; box-shadow: 0 6px 24px rgba(0, 0, 0, .65); }
+#study-learnt .sl-pic { flex: none; width: max(#{ui(72px)}, 52px); height: max(#{ui(72px)}, 52px);
+  border: 1px solid rgba($frame, .6); border-radius: 3px; background: rgba(0, 0, 0, .35); }
+#study-learnt .sl-pic canvas { display: block; width: 100%; height: 100%; }
+#study-learnt .sl-pic.waiting canvas { opacity: 0; }
+#study-learnt .sl-text { min-width: 0; display: flex; flex-direction: column; gap: max(#{ui(2px)}, 1px); }
+#study-learnt .sl-head { font: 700 max(#{ui(12px)}, 11px) var(--font-display); letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--accent); }
+#study-learnt .sl-foe { font: 700 max(#{ui(20px)}, 15px) var(--font-display); color: #ffe7b0; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+#study-learnt .sl-terms { font-size: max(#{ui(14px)}, 12px); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+#study-learnt .sl-state { font-size: max(#{ui(13px)}, 11px); color: #8fd18a; }
+#study-learnt .sl-state.off { color: var(--ink-dim); }
+#study-learnt .sl-time { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, .08); }
+#study-learnt .sl-time i { display: block; height: 100%; background: var(--accent); transform-origin: left center; will-change: transform; }
+#study-learnt.in .sl-time i { animation: sl-time var(--sl-ms, 6s) linear forwards; }
+@keyframes sl-time { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  #study-learnt { transform: none; transition: opacity .35s; }
+  #study-learnt.in .sl-time i { animation: none; }
+}
+
+// --- the leave prompt, where the drink's buttons stand ---
+#study-leave { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + #{ui(120px)}); z-index: 41;
+  display: flex; align-items: center; justify-content: center; gap: ui(8px); width: ui(240px); height: ui(40px);
+  transform: translateX(-50%); font: 700 ui(16px) var(--font-display); letter-spacing: .5px; color: #ffe7b0; cursor: $cursor-hand;
+  background: rgba(18, 12, 8, .86); border: 1px solid rgba($frame, .7); border-radius: 3px; box-shadow: 0 0 10px rgba(0, 0, 0, .7); }
+#study-leave.hidden { display: none; }
+#study-leave:hover, #study-leave:focus-visible { border-color: var(--accent); background: rgba(40, 28, 16, .9); }
+#study-leave .k { min-width: ui(20px); padding: 0 ui(4px); font-size: ui(12px); text-align: center; border: 1px solid var(--frame);
+  border-radius: 2px; color: var(--accent); }
+body.touch #study-leave { height: max(44px, #{ui(40px)}); }
+body.touch #study-leave .k { display: none; }
+
+// --- the Insights tab (ui/screens/study/insightsTab.ts): one grid of fixed columns for the header and every row, so
+// the names, bonuses, bars and switches line up whatever their words, and each switch keeps its width whatever it
+// says (On, Off, Swap): nothing moves as one is flipped. The ask line keeps its room ---
+$in-cols: minmax(0, 1fr) ui(70px) readable(ui(96px), 72px) ui(112px);
+
+.in-sub { margin: 0; font-size: readable(14px, 12px); color: var(--ink); font-style: italic; text-align: center; }
+.in-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 2.6em; }
+.in-count { flex: none; font: 700 readable(16px, 13px) var(--font-display); color: #ffe7b0; font-variant-numeric: lining-nums tabular-nums; }
+.in-ask { font-size: readable(14px, 12px); color: #ffd166; text-align: right; }
+.in-cols, .in-foe { display: grid; grid-template-columns: $in-cols; align-items: center; column-gap: 10px; }
+.in-cols { padding: 0 10px; font-size: readable(11px, 10px); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.in-cols span:nth-child(n + 2) { text-align: center; }
+.in-list { display: grid; gap: 4px; max-height: calc(50vh / var(--ui, 1)); overflow-y: auto; padding-right: 4px;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba($frame, .55) $panel; }
+.in-foe { min-height: 40px; padding: 4px 10px; border: 1px solid rgba($frame, .35); border-radius: 3px; background: rgba(255, 255, 255, .03);
+  font-variant-numeric: lining-nums tabular-nums; }
+.in-foe.on { border-color: rgba(#7ad87e, .55); background: rgba(#7ad87e, .06); }
+.in-foe.out { opacity: .55; }
+.in-name { font: 700 readable(16px, 13.5px) var(--font-display); color: #ffe7b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.in-bonus { text-align: center; color: #8ae88e; font-size: readable(15px, 12.5px); font-weight: 700; }
+.in-left { display: flex; justify-content: center; font-size: readable(15px, 12.5px); color: var(--ink); }
+
+// --- an Insight's budget left (budgetBar.ts): one size whatever it holds, filled by its transform alone, no figure ---
+// (a phone's small UI scale keeps it a size a finger and an eye find: at ui() alone it was 52 by 6 px at 844x390, and a floor in px was zoomed under it: `readable`)
+.ib-bar { position: relative; display: block; flex: none; width: min(100%, readable(ui(96px), 72px));
+  height: readable(ui(10px), 10px);
+  overflow: hidden; border: 1px solid rgba($frame, .7); border-radius: 999px; background: rgba(0, 0, 0, .45);
+  cursor: $cursor-hand; }
+.ib-fill { position: absolute; inset: 0; transform-origin: left center; border-radius: inherit;
+  background: linear-gradient(90deg, #4f9a52, #8ae88e); }
+.ib-bar.low .ib-fill { background: linear-gradient(90deg, #a8632e, #ffb27a); }
+body.touch .ib-bar { height: readable(ui(12px), 12px); }
+// (an Insight's figure on a card of the menu's own over its bar, ui/screens/study/budgetBar.ts: the game's tooltip is
+// the engine's, drawn under the page; placed by its transform alone in css px, as the foe's card)
+#study-tip { position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; white-space: nowrap;
+  padding: max(#{ui(5px)}, 5px) max(#{ui(10px)}, 8px); font-size: max(#{ui(13px)}, 12px);
+  font-variant-numeric: lining-nums tabular-nums; color: var(--ink); background: rgba(8, 7, 8, .97);
+  border: 1px solid rgba($frame, .8); border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .8);
+  will-change: transform; }
+#study-tip.hidden { display: none; }
+#study-tip.bare { background: none; border-color: transparent; box-shadow: none; }
+.in-switch { display: flex; justify-content: center; font-size: 12px; color: var(--ink-dim); }
+.in-none { margin: 10px 0; text-align: center; font-size: 14px; color: var(--ink-dim); }
+// (a switch, one size whatever it says: off, its knob at the left of a dark track and its word on the right; on, the knob
+// slid to the right of a green track and its word on the left, where the knob left room; from Kenneth's play: "a real
+// switch". Flipped, the knob slides over from where it was, `.just`, as the row is drawn again)
+$knob: ui(20px);
+$knob-in: ui(3px);
+$switch-w: ui(84px);
+.in-toggle { position: relative; display: block; width: $switch-w; height: ui(28px); padding: 0; font: 700 13px var(--font-display);
+  color: var(--ink-dim); cursor: $cursor-hand; background: #2a2620; border: 1px solid rgba($frame, .55); border-radius: ui(14px); }
+.in-knob { position: absolute; top: 50%; left: $knob-in; width: $knob; height: $knob; margin-top: calc(#{$knob} / -2); border-radius: 50%;
+  background: #8a7a62; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.in-word { position: absolute; top: 50%; right: ui(10px); transform: translateY(-50%); }
+.in-toggle[aria-checked='true'] { color: #eaffea; border-color: #46a84a; background: #2f7a33; }
+.in-toggle[aria-checked='true'] .in-knob { left: calc(100% - #{$knob} - #{$knob-in}); background: #e8ffe8; }
+.in-toggle[aria-checked='true'] .in-word { right: auto; left: ui(10px); }
+.in-toggle.just .in-knob { animation: knob-on .18s ease-out; }
+.in-toggle.just[aria-checked='false'] .in-knob { animation-name: knob-off; }
+@keyframes knob-on { from { transform: translateX(calc(#{$knob} + 2 * #{$knob-in} - #{$switch-w} + 2px)); } to { transform: none; } }
+@keyframes knob-off { from { transform: translateX(calc(#{$switch-w} - #{$knob} - 2 * #{$knob-in} - 2px)); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .in-toggle.just .in-knob { animation: none; } }
+.in-toggle.swap { color: #ffd27a; border-color: #ffd27a; }
+.in-toggle:disabled { opacity: .35; cursor: $cursor; }
+.in-toggle:hover:not(:disabled), .in-toggle:focus-visible { border-color: var(--accent); }
+.in-row { display: flex; justify-content: center; align-items: center; gap: 16px; }
+.in-keep.hidden { display: none; }
+body.touch .in-foe { min-height: 48px; }
+body.touch .in-toggle { height: max(40px, #{ui(28px)}); }
+
+@media (max-height: 520px) {
+  .in-sub { display: none; }
+  .in-list { max-height: 46vh; }
+}
+@media (max-width: 480px) {
+  $narrow: minmax(0, 1fr) ui(54px) ui(64px) ui(100px);
+  .in-cols, .in-foe { grid-template-columns: $narrow; column-gap: 6px; }
+}
+
+// --- a short screen (a phone held sideways) ---
+@media (max-height: 520px) {
+  .sd-sub { display: none; }
+  .sd-list { max-height: 48vh; }
+  .sd-note { display: none; }
+  .sd-cols, .sd-foe { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+}
+// --- an upright narrow screen: the time and state under the name ---
+@media (max-width: 560px) {
+  .sd-foe { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto; row-gap: 2px; }
+  .sd-cols { display: none; }
+  .sd-time { grid-column: 1; grid-row: 2; }
+  .sd-state { grid-column: 2 / 4; grid-row: 2; }
+}
+
+// --- a foe's card beside the list while a row is hovered, focused or held (ui/screens/study/foeCard.ts): one size
+// whatever it says, placed by its transform alone, taking no pointer ---
+#study-card { position: fixed; left: 0; top: 0; z-index: 60; display: grid; grid-template-columns: ui(96px) minmax(0, 1fr);
+  gap: ui(10px); width: min(#{ui(330px)}, calc(100vw - 20px)); height: ui(168px); padding: ui(10px); overflow: hidden;
+  pointer-events: none; color: var(--ink); background: $panel-raised; border: 1px solid rgba($frame, .7); border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .7); will-change: transform; }
+#study-card.hidden { display: none; }
+.sc-pic { width: ui(96px); height: ui(96px); border: 1px solid rgba($frame, .5); border-radius: 3px; background: rgba(0, 0, 0, .35); }
+.sc-pic canvas { display: block; width: 100%; height: 100%; }
+.sc-pic.waiting canvas { opacity: 0; }
+.sc-text { min-width: 0; display: flex; flex-direction: column; gap: ui(3px); }
+.sc-name { font: 700 max(#{ui(16px)}, 13px) var(--font-display); color: #ffe7b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-where { font-size: max(#{ui(12px)}, 11px); color: var(--ink-dim); font-style: italic; }
+.sc-facts { margin: ui(2px) 0 0; padding-left: ui(14px); font-size: max(#{ui(12.5px)}, 11px); line-height: 1.25; }
+.sc-facts li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sc-terms { margin-top: auto; font-size: max(#{ui(12.5px)}, 11px); font-weight: 700; color: #8ae88e; }

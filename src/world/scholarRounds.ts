@@ -16,6 +16,8 @@ import type { VillageObject } from '../data/village';
 import { WALK, type HandAim, type Pinch, type Scholar, type ScholarAct } from '../entities/models/scholar';
 import { clamp, lerp, mulberry, smooth } from '../util';
 import { SCHOLAR_DOES } from '../data/houses/library';
+import { OPEN_SIZE, OPEN_UNDER, PALM_UNDER, newBookHand, openBookHands } from '../entities/models/bookHold';
+import { claimPlant, heroNear, shelfClaims, shelfSlots, showSlot as showShelfSlot, type ShelfSlot } from './shelfSlots';
 
 /** The room as his rounds need it, every place in the room's frame (`g`'s). */
 export interface RoundsRoom {
@@ -69,6 +71,9 @@ export const roundsPlant = {
   /** a harness's sweep: the book a browse takes (the spot's, at its lowest or highest), and the browse cut short to
    *  the take, a look and the shelving */
   takeAt: null as { spot: number; high: boolean } | null, quick: false,
+  /** a film's: the way he turns from the case with his book (1 or -1), so Hollis and a hero reading turn alike side by
+   *  side (`lab insights --film`); its random number still drawn, so the rest of his rounds are as they were */
+  turnSide: null as 1 | -1 | null,
 };
 
 /** what he does when he gets up from his table */
@@ -102,6 +107,17 @@ export interface Rounds {
   /** where he stands at the cases (the room's frame): each spot, whether a clear way from his table reaches it, and how
    *  often he's gone to it this visit (a harness's) */
   readonly spots: readonly SpotSeen[];
+  /** the books he takes (on a shelf at a hand's height, with room before their case), and where he is (the room's
+   *  frame: his place and the way he faces) */
+  readonly slots: readonly ShelfSlot[];
+  readonly at: { readonly p: Vec2; readonly yaw: number };
+  /** a reader's (`RoundsAs.reader`): the book in `slot` taken, read `reading` s and put back, Hollis's beats, from
+   *  facing `yaw` (the room's frame); and the shut book kept in his hand, once his pose is made */
+  readBook(slot: ShelfSlot, reading: number, yaw: number): void;
+  /** a reader's read cut short (he puts the book back now), and his book put back and his hands let go at once */
+  endRead(): void;
+  stand(): void;
+  held(): void;
 }
 /** a spot at the cases as a harness sees it: where he stands, the way he faces there, whether he can walk to it, how
  *  often he's gone to it */
@@ -118,9 +134,6 @@ const HOLD = { ahead: 0.3, high: 1.24, tilt: 0.55 };
 /** how far back from upright the open book is held to read (rad from horizontal of its pages' facing: 55 degrees,
  *  the book 35 from upright) */
 const READ_TILT = 0.96;
-/** how far under the open book's origin its cover's underside is (m: library.ts builds it 2 cm down), and how far under
- *  that his palm's aim is (m: half his palm's thickness, and a hair) */
-const OPEN_UNDER = 0.02, PALM_UNDER = 0.027;
 /** as he opens a book: how far through his hands' going round behind it his right hand has slid off its spine (a share),
  *  and how far (m: past a thumb's length) */
 const OPEN_OFF = 0.45, OPEN_SLIDE = 0.08;
@@ -218,7 +231,7 @@ const STACK = { most: 8, fewest: 1, stands: [new Vec3(1.02, 0, 0.72), new Vec3(0
 
 /** A book on a shelf he can take: its spine's mesh and instance, where it stands, how it's turned, its size, the way
  *  its spine faces (out of the case) and where he stands for it. */
-interface Slot { shelf: number; index: number; at: Vec3; turn: Quat; size: Vec3; out: Vec3; stand: Vec2 }
+type Slot = ShelfSlot;
 /** a stretch of a case's front he stands at: its first book's stand, the way out of the case, its books, whether a clear
  *  way from his table reaches it, how often he's gone to it */
 interface Spot { stand: Vec2; out: Vec3; slots: Slot[]; reachable: boolean; used: number }
@@ -227,7 +240,7 @@ interface Spot { stand: Vec2; out: Vec3; slots: Slot[]; reachable: boolean; used
 const SPOT = { wide: 0.7, facing: 0.9 };
 /** how near a case's front he stands at it (m past its circle: his body's front, a forearm off its shelves), and how far
  *  off the walls (m): kept a body's width off the cases as his ways are, he stood at 4 stretches of the room's 33 */
-const AT_CASE = { near: 0.25, walls: 0.3 };
+export const AT_CASE = { near: 0.25, walls: 0.3 };
 
 /** a hand's aim as a turn: its fingers +y, its palm +z (made square to the fingers), and back */
 function aimTurn(fingers: Vec3, palm: Vec3): Quat {
@@ -241,7 +254,24 @@ export function mixAim(a: HandAim, b: HandAim, t: number): HandAim {
   return { at: a.at.clone().lerp(b.at, t), fingers: new Vec3(0, 1, 0).applyQuaternion(q), palm: new Vec3(0, 0, 1).applyQuaternion(q) };
 }
 
-export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
+/** what his rounds drive: Hollis's model, or a hero's stand-in in the library's study (`as.reader`) */
+export type RoundsActor = Pick<Scholar, 'act' | 'root' | 'update' | 'calm'>;
+/** A hero reading in the library's study, on Hollis's own beats (from Kenneth's play: "I want EXACT animation from
+ *  Hollis, not similar"): how tall he is against Hollis (his holds' heights are Hollis's times it) and his hand's
+ *  length (m: `bookHold.ts`). His rounds have no day at a table, no body of their own among the room's obstacles and
+ *  no talk; `readBook` runs a book's beats (the turn to its case, the look along it, the take, the turn to the room,
+ *  the look over and the read, the turn back and the put-back) and `held` keeps the book in his hand once his pose
+ *  is made. `read` moves the open book further out and up as he reads it than Hollis holds his (m, out from him and
+ *  up), so his neck bends less (from Kenneth's play: he looked down too far while reading). */
+export interface RoundsAs {
+  reader?: { tall: number; hand: number; handR(): Node; read?: { out: number; up: number } };
+}
+
+export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {}): Rounds {
+  /** how tall he is against Hollis: his holds' heights are Hollis's times it (Hollis's own 1) */
+  const tall = as.reader?.tall ?? 1;
+  /** how much further out and up than Hollis's the open book is held to read (m: none for Hollis himself) */
+  const readOff = as.reader?.read ?? { out: 0, up: 0 };
   const { g, desk, act } = { ...room, act: s.act };
   // (each visit its own: seeded the same every visit, he went to the same cases in the same order, from play: "add more
   // spots for him to stand/pick books, not just two". A harness's runs fix the page's randomness, so its are the same)
@@ -286,8 +316,9 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     act.reachR = k; act.reachL = 0;
     act.grip = 0.7;
   };
-  const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8 };
-  room.obstacles.push(body);
+  const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8, moves: true };
+  // (a reader's body is the hero's own, kept off the room by his game)
+  if (!as.reader) room.obstacles.push(body);
   const talkAt: [number, number] = [room.talk.at[0], room.talk.at[1]], talkStand: [number, number] = [room.talk.stand[0], room.talk.stand[1]];
 
   // --- the floor's grid: each cell free of the walls and of what stands in the room, as far as his body keeps ---
@@ -386,15 +417,11 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   const slots: Slot[] = [], everySlot: Slot[] = [];
   /** the ladder's foot (the room's frame, on the floor) */
   const foot = new Vec2(room.ladder.x, room.ladder.z);
-  room.shelves.forEach(({ matrices }, shelf) => matrices.forEach((m, index) => {
-    const at = new Vec3(), turn = new Quat(), size = new Vec3();
-    m.decompose(at, turn, size);
-    const up = new Vec3(0, 1, 0).applyQuaternion(turn), out = new Vec3(0, 0, 1).applyQuaternion(turn).setY(0).normalize();
-    if (up.y < 0.95 || at.y < SHELF.low || at.y > SHELF.high) return;
-    const stand = new Vec2(at.x + out.x * (SHELF.stand + size.z / 2), at.z + out.z * (SHELF.stand + size.z / 2));
-    everySlot.push({ shelf, index, at, turn, size, out, stand });
-    if (standFree(stand)) slots.push(everySlot[everySlot.length - 1]);
-  }));
+  // (the shelves' books as a hero's studies read them too: world/shelfSlots.ts)
+  for (const slot of shelfSlots(room.shelves, SHELF.low, SHELF.high, SHELF.stand)) {
+    everySlot.push(slot);
+    if (standFree(slot.stand)) slots.push(slot);
+  }
   // (the stretches of the cases' fronts he stands at, from the room's own books: those he can walk to from his table)
   const spots: Spot[] = [];
   for (const slot of slots) {
@@ -411,27 +438,25 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   /** A book's slot to go to (`can` it be one), at the spot he's gone to least this visit he can walk to: round the cases,
    *  not the same two again and again. */
   const pickSlot = (can: (slot: Slot) => boolean = () => true): Slot | undefined => {
-    const open = spots.filter((sp) => sp.reachable && sp.slots.some((sl) => !gaps.includes(sl) && can(sl)));
+    // (never where a hero is at the shelves taking or reading a book: `shelfClaims`, from Kenneth's play)
+    const open = spots.filter((sp) => sp.reachable && (claimPlant.hollisHeedless || !heroNear(sp.stand)) && sp.slots.some((sl) => !gaps.includes(sl) && can(sl)));
     if (!open.length) return undefined;
     const least = Math.min(...open.map((sp) => sp.used)), fewest = open.filter((sp) => sp.used === least);
     const spot = fewest[(rng() * fewest.length) | 0];
     spot.used++;
+    shelfClaims.hollis = spot.stand.clone();
     const books = spot.slots.filter((sl) => !gaps.includes(sl) && can(sl));
     return books[(rng() * books.length) | 0];
   };
-  const hidden = new Mat4().makeScale(0, 0, 0);
-  const showSlot = (slot: Slot, on: boolean) => {
-    const { mesh, pages, offset, matrices } = room.shelves[slot.shelf];
-    mesh.setMatrixAt(slot.index, on ? matrices[slot.index] : hidden);
-    pages.setMatrixAt(offset + slot.index, on ? matrices[slot.index] : hidden);
-    mesh.instanceMatrix.needsUpdate = pages.instanceMatrix.needsUpdate = true;
-  };
+  const showSlot = (slot: Slot, on: boolean) => showShelfSlot(room.shelves, slot, on);
 
   // --- where he is: his place and the way he faces (yaw, the room's frame) ---
   const me = { p: new Vec2(seat.x, seat.z), yaw: deskYaw };
   const fwd = () => new Vec3(Math.sin(me.yaw), 0, Math.cos(me.yaw));
   /** his right hand, and where his cloth is in it (its frame: down his fingers to his palm's middle, out from his palm) */
-  const handR = s.root.getObjectByName('scholar handR')!;
+  const hisHand = s.root.getObjectByName('scholar handR');
+  /** (a reader's: the hero's own right hand, as his model has it now) */
+  const handRof = (): Node => as.reader?.handR() ?? hisHand!;
   /** a stack's book (lying: its long side x, its thickness y) turned to stand as a shelf's does, and back */
   const STOOD = new Quat().setFromEuler(new Euler(0, 0, Math.PI / 2)), STOOD_BACK = STOOD.clone().invert();
   /** his left (his model's +x) */
@@ -481,7 +506,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   /** where a book is held before him to look it over: its cover to him, its top tilted from him */
   const holdPose = (out: typeof pose, wobble = 0) => {
     const f = fwd();
-    out.at.set(me.p.x, HOLD.high, me.p.y).addScaledVector(f, HOLD.ahead);
+    out.at.set(me.p.x, HOLD.high * tall, me.p.y).addScaledVector(f, HOLD.ahead);
     const y = new Vec3(0, Math.cos(HOLD.tilt), 0).addScaledVector(f, Math.sin(HOLD.tilt)).applyAxisAngle(f, wobble).normalize();
     // (its spine to his right, as he carries it (`cradlePose`), his right hand on it from the shelf on and his left on
     // its fore-edge: turned the other way, his right hand went from its spine to its fore-edge's bottom corner as he
@@ -498,7 +523,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
    *  play: "Fix upside down book") */
   const readPose = (out: typeof pose) => {
     const f = fwd(), l = left();
-    out.at.set(me.p.x, HOLD.high + 0.03, me.p.y).addScaledVector(f, HOLD.ahead - 0.04);
+    out.at.set(me.p.x, (HOLD.high + 0.03 + readOff.up) * tall, me.p.y).addScaledVector(f, HOLD.ahead - 0.04 + readOff.out);
     const y = f.clone().negate().multiplyScalar(Math.cos(READ_TILT)).add(new Vec3(0, Math.sin(READ_TILT), 0)).normalize();
     const x = l.clone().negate();
     const z = new Vec3().crossVectors(x, y);
@@ -560,21 +585,21 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   const bookInHand = () => {
     const holding = !!carried && carried === room.held && shown.held && !!act.pinchR && !!act.handR && act.reachR > 0.99;
     if (!holding) { inHand = null; settled = 0; gripped = false; return; }
-    handR.updateWorldMatrix(true, false);
+    handRof().updateWorldMatrix(true, false);
     carried!.updateWorldMatrix(true, false);
     if (!gripped) {
       // (his pinch closed once his wrist has stayed on its aim: taken as it came, the book sat askew in his hand)
       // (and once his aim's blend over from the last is done: the blend's own aim was where his wrist already was, and
       // his hold was taken as his hand changed holds, the book far off his fingers)
-      settled = aims.R.t >= 1 && handR.getWorldPosition(new Vec3()).distanceTo(act.handR!.at) < IN_HAND.near ? settled + 1 : 0;
+      settled = aims.R.t >= 1 && handRof().getWorldPosition(new Vec3()).distanceTo(act.handR!.at) < IN_HAND.near ? settled + 1 : 0;
       if (settled < IN_HAND.settle) return;
       gripped = true;
-      inHand = handR.matrixWorld.clone().invert().multiply(carried!.matrixWorld);
+      inHand = handRof().matrixWorld.clone().invert().multiply(carried!.matrixWorld);
     }
     // (the canary's: the book left on its own path, his pinch closed on it all the same)
     if (roundsPlant.ownPath || !inHand) return;
     g.updateWorldMatrix(true, false);
-    g.matrixWorld.clone().invert().multiply(handR.matrixWorld).multiply(inHand).decompose(carried!.position, carried!.quaternion, carried!.scale);
+    g.matrixWorld.clone().invert().multiply(handRof().matrixWorld).multiply(inHand).decompose(carried!.position, carried!.quaternion, carried!.scale);
   };
 
   // --- his rounds, a beat at a time: each step a generator run a frame a `next` ---
@@ -596,7 +621,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     const from = me.yaw, by = angleTo(from, yaw);
     if (Math.abs(by) < 0.02) return;
     // (his head leading the turn, to where he turns to, unless what he holds has his eyes)
-    const to = new Vec3(me.p.x + Math.sin(yaw) * LOOK_AHEAD.far, LOOK_AHEAD.high, me.p.y + Math.cos(yaw) * LOOK_AHEAD.far);
+    const to = new Vec3(me.p.x + Math.sin(yaw) * LOOK_AHEAD.far, LOOK_AHEAD.high * tall, me.p.y + Math.cos(yaw) * LOOK_AHEAD.far);
     yield* over(TURN.least + Math.abs(by) / TURN.rate, (k) => {
       me.yaw = from + by * smooth(k);
       look(to);
@@ -779,7 +804,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     const along = new Vec3().crossVectors(new Vec3(0, 1, 0), slot.out).normalize();
     yield* over(seconds, (k) => {
       const row = Math.floor(k * 3), u = (k * 3) % 1;
-      look(slot.at.clone().addScaledVector(along, lerp(-0.6, 0.6, row % 2 ? 1 - u : u)).setY(lerp(1.55, 1.0, row / 2)));
+      look(slot.at.clone().addScaledVector(along, lerp(-0.6, 0.6, row % 2 ? 1 - u : u)).setY(lerp(1.55, 1.0, row / 2) * tall));
     });
   }
 
@@ -900,7 +925,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
    *  up). Held out before him flat in both hands as he walked, it looked carried on a tray, from play. */
   const cradlePose = (out: typeof pose, size: Vec3, turned = false) => {
     const f = fwd(), l = left();
-    out.at.set(me.p.x, 1.0 + size.y / 2, me.p.y).addScaledVector(f, 0.16 + size.x / 2).addScaledVector(l, -0.03);
+    out.at.set(me.p.x, 1.0 * tall + size.y / 2, me.p.y).addScaledVector(f, 0.16 + size.x / 2).addScaledVector(l, -0.03);
     const y = new Vec3(0, 1, 0).addScaledVector(f, -0.22).normalize();
     const x = f.clone().addScaledVector(y, -f.dot(y)).normalize();
     out.turn.setFromRotationMatrix(new Mat4().makeBasis(x, y, new Vec3().crossVectors(x, y)));
@@ -952,7 +977,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
   }
 
   /** The book in his hands looked over (turned this way and that), then opened and read a while, and closed. */
-  function* inspectAndRead(slot: Slot): Generator<void, void, void> {
+  function* inspectAndRead(slot: Slot, reading?: number): Generator<void, void, void> {
     doing = 'looking a book over';
     const p = { at: new Vec3(), turn: new Quat() };
     yield* over(BEAT.inspect, (k) => {
@@ -972,23 +997,22 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     const r = { at: new Vec3(), turn: new Quat() };
     // (the open book the very book he took, opened, and his hands on it as it's sized)
     room.openAs(slot.size, room.shelves[slot.shelf].colours[slot.index], room.shelves[slot.shelf].offset + slot.index);
-    const open = new Vec3(0.26, 0.04, 0.2).multiply(room.openHeld.scale);
+    const open = OPEN_SIZE.clone().multiply(room.openHeld.scale);
+    const bookHands = { L: newBookHand(), R: newBookHand() };
     /** his hands under the open book at `r`: his left palm behind its spine low down, his right behind its right
      *  board, his fingers flat up the boards (curled, they came through its pages, from play), `behind` the book's
      *  origin (m: its cover's underside is `OPEN_UNDER` under it; aimed 1.7 cm behind, his palms were in its cover and
      *  pages, his fingers up through them by the gutter and his forearm's linen lying along it, from play: "fingers go
      *  through the book") */
     const readHands = (q: typeof r, behind: number) => {
-      // (`x` to his left: the book's -x, its lines running to his right)
-      const y = new Vec3(0, 1, 0).applyQuaternion(q.turn), x = new Vec3(-1, 0, 0).applyQuaternion(q.turn);
-      const upPage = new Vec3(0, 1, 0).addScaledVector(y, -y.y).normalize();
+      const y = new Vec3(0, 1, 0).applyQuaternion(q.turn);
       // (each hand square to the board, its fingers each laid along its back (`layFlat`): a hand at rest curls a
       // little, and its fingers rose 2 cm over their length into the pages; tipped back off the board by one rest curl
-      // for all, their tips went up to 9 mm into its cover and stood 4.7 cm off it)
-      act.handL = aim(q.at.clone().addScaledVector(x, open.x * 0.05).addScaledVector(upPage, -open.z * 0.42).addScaledVector(y, -behind),
-        y, upPage.clone().addScaledVector(x, 0.08));
-      act.handR = aim(q.at.clone().addScaledVector(x, -open.x * 0.3).addScaledVector(upPage, -open.z * 0.38).addScaledVector(y, -behind),
-        y, upPage.clone().addScaledVector(x, -0.15));
+      // for all, their tips went up to 9 mm into its cover and stood 4.7 cm off it. The hold is a hero's too, in the
+      // library's study: models/bookHold.ts)
+      openBookHands(q.at, q.turn, open, behind, bookHands, as.reader?.hand ?? 0);
+      act.handL = aim(bookHands.L.wrist, bookHands.L.palm, bookHands.L.fingers);
+      act.handR = aim(bookHands.R.wrist, bookHands.R.palm, bookHands.R.fingers);
       act.reachL = act.reachR = 1;
       act.grip = 0;
       // (the cover's underside, its face toward his hands)
@@ -1051,13 +1075,17 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
       look(r.at);
     });
     doing = 'reading a book standing';
-    yield* over(lerp(BEAT.read[0], BEAT.read[1], rng()), () => {
+    // (a reader's read may be cut short: a partner's copy reads till his game says he's done, `endRead`)
+    readCut = false;
+    const readFor = reading ?? lerp(BEAT.read[0], BEAT.read[1], rng());
+    for (let t = 0; t < readFor && !readCut; t += dt) {
       readPose(r);
       room.openHeld.position.copy(r.at);
       room.openHeld.quaternion.copy(r.turn);
       readHands(r, OPEN_UNDER + PALM_UNDER);
       look(r.at);
-    });
+      yield;
+    }
     shown.openHeld = false;
     shown.held = true;
     act.grip = GRIP_SHUT;
@@ -1291,7 +1319,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     yield* take(slot);
     // (turned half round to the room to look it over and read it, as a man steps back from a case with a book; and back
     // to the case to put it away)
-    const atCase = me.yaw, side = rng() < 0.5 ? 1 : -1;
+    const atCase = me.yaw, drawn = rng() < 0.5 ? 1 : -1, side = roundsPlant.turnSide ?? drawn;
     yield* turnHolding(slot, atCase + side * 1.9);
     if (!roundsPlant.quick) yield* inspectAndRead(slot);
     if (kept && stack.length < STACK.most) yield* keep(slot);
@@ -1491,8 +1519,28 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
       b.shown = now;
     }
   }
-  let rounds = day();
-  let started = false;
+  /** A reader's book (`readBook`): Hollis's browse from his turn to its case to its put-back, the read `reading` s
+   *  long; then he stands. */
+  function* readsBook(slot: Slot, reading: number): Generator<void, void, void> {
+    yield* turnTo(Math.atan2(-slot.out.x, -slot.out.z));
+    yield* scan(slot, lerp(BEAT.scan[0], BEAT.scan[1], rng()));
+    yield* take(slot);
+    const atCase = me.yaw, drawn = rng() < 0.5 ? 1 : -1, side = roundsPlant.turnSide ?? drawn;
+    yield* turnHolding(slot, atCase + side * 1.9);
+    yield* inspectAndRead(slot, reading);
+    yield* turnHolding(slot, atCase);
+    yield* putBack(slot);
+    yield* standing();
+  }
+  /** a reader with no book: standing, his hands at his sides */
+  function* standing(): Generator<void, void, void> {
+    doing = 'standing';
+    act.handL = act.handR = null;
+    act.reachL = act.reachR = 0;
+    for (;;) yield;
+  }
+  let rounds = as.reader ? standing() : day();
+  let started = false, readCut = false;
 
   // --- his circlet held out to the hero as he gives it (the hunt's hand-in, issue #929) ---
   /** how far out his arm is (0 to 1), and his right hand's hold as it was before (put back as he stops) */
@@ -1545,6 +1593,7 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     if (!gift) return;
     gift.visible = offerK >= OFFER.shows;
     if (!gift.visible) return;
+    const handR = hisHand!;
     handR.updateWorldMatrix(true, false);
     handL.updateWorldMatrix(true, false);
     const onR = handR.localToWorld(GIFT_ON_PALM.clone()), onL = handL.localToWorld(GIFT_ON_PALM.clone());
@@ -1566,6 +1615,33 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     get out() { return out; },
     get gripped() { return gripped; },
     get spots() { return spots; },
+    get slots() { return slots; },
+    get at() { return me; },
+    readBook(slot, reading, yaw) {
+      me.yaw = yaw;
+      // (his beat said afresh: his turn to the case says none, and the last book's "reading a book standing" read on
+      // to a hero's study as this book's read, its next beat as his putting it back)
+      doing = 'turning to the case';
+      rounds = readsBook(slot, reading);
+    },
+    endRead() {
+      readCut = true;
+    },
+    stand() {
+      // (a book still out put back on its shelf, and his hands let go: the study left mid-beat)
+      for (const slot of gaps.splice(0)) showSlot(slot, true);
+      out = null; carried = null; shown.held = shown.openHeld = false; act.grip = 0;
+      act.pinchL = act.pinchR = null; act.flatL = act.flatR = null;
+      // (let go here, not at `standing`'s first step: a book begun before it was stepped (the lab's takes at every
+      // place, one after another) was looked for with the last one's cradle still in his hands, his right wrist 15 cm
+      // across his chest)
+      act.handL = act.handR = null; act.reachL = act.reachR = 0;
+      room.held.visible = room.openHeld.visible = false;
+      rounds = standing();
+    },
+    held() {
+      bookInHand();
+    },
     begin(task) {
       if (act.sit < 1 || carried) return;
       // (a task switched off, asked for anyway, isn't done)
@@ -1579,7 +1655,12 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
     get offered() { return offerK; },
     update(frameDt, hero, talking, said, offer = false) {
       dt = frameDt;
-      heroAt = hero ? g.worldToLocal(hero.clone()) : null;
+      // (a reader stands where the hero is: his place his own game's, his way the beats')
+      if (as.reader && hero) {
+        const at = g.worldToLocal(hero.clone());
+        me.p.set(at.x, at.z);
+      }
+      heroAt = hero && !as.reader ? g.worldToLocal(hero.clone()) : null;
       if (!started) { started = true; place(); }
       // (held at his table: a harness's)
       if (rounds$.hold && act.sit >= 1 && !carried) {
@@ -1621,25 +1702,28 @@ export function scholarRounds(s: Scholar, room: RoundsRoom): Rounds {
       // (the globe turning on, slowing)
       if (spin > 0.01) { room.globe.rotateY(spin * frameDt); spin *= Math.exp(-SPIN.slows * frameDt); }
       // (his body among the room's obstacles while he's up, and where he's talked to)
-      const up = act.sit < 0.5;
+      const up = act.sit < 0.5 && !as.reader;
       body.x = me.p.x; body.z = me.p.y; body.r = up ? BODY : 0;
       const f = fwd();
       if (up) {
         room.talk.at[0] = me.p.x; room.talk.at[1] = me.p.y;
         room.talk.stand[0] = me.p.x + f.x * 1.2; room.talk.stand[1] = me.p.y + f.z * 1.2;
-      } else {
+      } else if (!as.reader) {
         room.talk.at[0] = talkAt[0]; room.talk.at[1] = talkAt[1];
         room.talk.stand[0] = talkStand[0]; room.talk.stand[1] = talkStand[1];
       }
       s.update(frameDt, hero, talking, said);
-      bookInHand();
-      giftInHand();
+      // (a reader's book in his hand once his pose is made, later in his frame: `held`; the circlet Hollis's alone)
+      if (!as.reader) {
+        bookInHand();
+        giftInHand();
+      }
       // (his cloth in his right hand as his pose has it, under his palm: put where his hand was aimed, it stayed by the
       // spines as his arm fell short of them and as his pose followed, 11 cm off his palm)
       if (shown.cloth) {
-        handR.updateWorldMatrix(true, false);
-        room.cloth.position.copy(g.worldToLocal(handR.localToWorld(CLOTH_IN_HAND.clone())));
-        room.cloth.quaternion.copy(g.getWorldQuaternion(new Quat()).invert().multiply(handR.getWorldQuaternion(new Quat())));
+        handRof().updateWorldMatrix(true, false);
+        room.cloth.position.copy(g.worldToLocal(handRof().localToWorld(CLOTH_IN_HAND.clone())));
+        room.cloth.quaternion.copy(g.getWorldQuaternion(new Quat()).invert().multiply(handRof().getWorldQuaternion(new Quat())));
       }
     },
   };

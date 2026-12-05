@@ -6,6 +6,7 @@
 // whatever the link's jitter. The host hands out the party slots (0 is the host) and starts the
 // runs. Built for up to COOP.maxPlayers.
 import { awayToSay, heardFrom } from './afk';
+import { readingHeard, readingSaid } from './reading';
 import { ROOM_IDS, type RoomId } from '../data/houses';
 import { G } from '../state';
 import { COOP } from '../data/balance';
@@ -943,6 +944,8 @@ interface StateMsg {
   fz?: number;
   /** 1 while the player is away from the game (net/afk.ts): its page hidden or no input for a minute */
   afk?: 1;
+  /** the library's table he reads at and his beat there (net/reading.ts); none: he isn't reading */
+  rd?: number;
   /** how high he's held up or thrown over the ground (m, `Player.lift`: the Stag of Ash's toss, the Bell-Warden's
    *  ghosts), so his partners' copies of him are up there too; none: on the ground */
   hl?: number;
@@ -962,6 +965,7 @@ function onState(from: string, m: StateMsg, at: number): void {
   }
   peer.clock.heard(m.t, at);
   heardFrom(peer.player, m.afk === 1);
+  readingHeard(peer.player, m.rd);
   // (gone into a house or out of one: its place in the other frame, never a slide across from the last)
   const room = m.rm ?? 0;
   if (room !== peer.room) {
@@ -1344,6 +1348,7 @@ export function updateSession(dt: number, raising: number): void {
       sw: r2(sat?.w ?? 0), sh: r2(sat?.hip ?? 0), sf: r2(sat?.foot ?? 0), sb: r2(sat?.before ?? 0), sa: r2(sat?.after ?? 0),
       ...(p.frenzy ? { fz: p.frenzy } : {}),
       ...(awayToSay() ? { afk: 1 as const } : {}),
+      ...readingSaid(),
       ...(p.lift > 0.01 ? { hl: r2(p.lift) } : {}),
       ...(watchingRun() ? { wt: 1 as const } : {}),
     } satisfies StateMsg);

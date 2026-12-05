@@ -22,6 +22,10 @@ export interface GameEvents {
   biomeChanged: [biome: BiomeId];
   /** the hall of heroes' room shown in the place's stead */
   hallShown: [];
+  /** the local hero's study in the library moved on: begun, a book taken or read, left or done (`game/study.ts`) */
+  studyChanged: [];
+  /** the local hero's Insights changed: one learnt, switched or run out (`game/insights.ts`) */
+  insightsChanged: [];
   /** a house's room shown in the village's stead, or the village back (null: `Arena.showRoom`) */
   roomShown: [room: import('./data/houses').RoomId | null];
   /** a training dummy struck (its meter heard the hit) */

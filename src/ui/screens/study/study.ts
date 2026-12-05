@@ -1,0 +1,217 @@
+// The library's study (#964; game/study.ts): the scroll shelf's menu, two tabs in one window (from Kenneth's play: the
+// list and the Insights "combined into one menu"): Study, opened first (`#sd-study`: every foe with an Insight in one
+// grid, those not yet met or beaten greyed with why, each with its bonus, how long it lasts and how long its study
+// takes; Study begins it), and Insights (`#sd-insights`, `insightsTab.ts`: what's learnt and its switches). Both
+// panels stand in one grid cell, the one not shown hidden but laid out, so the window is the larger's size on either
+// tab and nothing moves as they're switched. The tabs by a click, a tap, the arrow keys on them, or 1 and 2. Also the
+// tracker while a study is under way (`#study-track`: the foe, the book he's on, what the book he reads tells, and
+// Stop), and the leave prompt at the screen's foot while he reads (`#study-leave`: shown by any input, gone with none
+// for a moment; F or a click or a tap leaves). Every row is the same height and its columns line up, whatever the
+// foe's name or the numbers (from Victor: no layout shift).
+import { closedFrom, villageObject } from '../../../game/village';
+import { screen } from '../../screenKit';
+import { sfx } from '../../../core/audio';
+import { wasPressed } from '../../../core/input';
+import { dialog } from '../../dialogs';
+import { villageUse } from '../../../game/villageUses';
+import { showVillageCard } from '../../villageCard';
+import { openPanels } from '../../menus';
+import { on } from '../../../events';
+import { ENEMIES, type EnemyId } from '../../../data/enemies';
+import { INSIGHT_DEFS } from '../../../data/insights';
+import { insightLasts, known, markShelfSeen, studiedBefore, studyLength, studyList } from '../../../game/insights';
+import { budgetBar, hideBudgetTip } from './budgetBar';
+import { beginStudy, leaveStudy, studyFact, studyFrame, studyNews, studyPrompt, studying } from '../../../game/study';
+import { cardOnRow, hideFoeCard } from './foeCard';
+import { foeName } from './foeNames';
+import { askRoomFor, keepItOff, renderInsights } from './insightsTab';
+import { initLearnt, learntFrame } from './learnt';
+import { placeTrack, unplaceTrack } from './trackPlace';
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
+
+/** the menu's two tabs, in their order along the top */
+export const STUDY_TABS = ['study', 'insights'] as const;
+/** one of the menu's tabs */
+export type StudyTab = (typeof STUDY_TABS)[number];
+
+/** a harness's planted faults (`lab insights --canary`): the menu opened on its Insights tab, and the tab not shown
+ *  taken out of the layout (the window its own tab's size, moving as they're switched) */
+export const tabPlant = { opensOnInsights: false, sizeFollows: false };
+
+/** what Study pressed with no foe picked says, in the line over it */
+export const NONE_PICKED = 'Select a foe to study';
+
+/** the foe picked in the list */
+let picked: EnemyId | null = null;
+/** the tab shown */
+let tab: StudyTab = 'study';
+
+/** Whether the menu is up. */
+export const studyOpen = (): boolean => !$('#study').classList.contains('hidden');
+/** The tab shown. */
+export const studyTab = (): StudyTab => tab;
+
+/** The menu shown (`on`) on the tab `open` (Study unless asked), asking room for `ask` on the Insights tab; or put
+ *  away. */
+export function showStudy(on: boolean, open: StudyTab = 'study', ask: EnemyId | null = null): void {
+  $('#study').classList.toggle('hidden', !on);
+  if (!on) { hideFoeCard(); hideBudgetTip(); askRoomFor(null); return; }
+  picked = null;
+  $('#study .sd-said').textContent = '';
+  askRoomFor(ask);
+  render();
+  renderInsights();
+  showTab(tabPlant.opensOnInsights ? 'insights' : open);
+}
+
+/** `to` shown, the other tab hidden but laid out (it keeps the window its size); `focus` moves the focus to its tab. */
+export function showTab(to: StudyTab, focus = false): void {
+  tab = to;
+  for (const name of STUDY_TABS) {
+    const button = $<HTMLButtonElement>(`#sd-tab-${name}`), panel = $(`#sd-${name}`), shown = name === to;
+    button.setAttribute('aria-selected', String(shown));
+    button.tabIndex = shown ? 0 : -1;
+    panel.classList.toggle('off', !shown);
+    panel.style.display = tabPlant.sizeFollows && !shown ? 'none' : '';
+    panel.setAttribute('aria-hidden', String(!shown));
+    if (shown && focus) button.focus();
+  }
+  if (to !== 'study') hideFoeCard();
+  hideBudgetTip();
+}
+
+const pct = (share: number): string => `+${Math.round(share * 100)}%`;
+
+/** Why `id` can't be studied yet. */
+const lockedWhy = (id: EnemyId): string => (ENEMIES[id].boss ? 'Beat it first' : 'Meet it in a run first');
+
+/** The Study tab's list drawn. */
+function render(): void {
+  const list = $('#study .sd-list');
+  list.replaceChildren(...studyList().map(({ id, open }) => {
+    const def = INSIGHT_DEFS[id]!, k = known(id), { read, books } = studyLength(id);
+    const b = document.createElement('button');
+    b.className = 'sd-foe' + (open ? '' : ' locked') + (id === picked ? ' picked' : '');
+    b.disabled = !open;
+    b.setAttribute('role', 'listitem');
+    b.dataset.id = id;
+    b.innerHTML = '<span class="sd-name"></span><span class="sd-bonus"></span>'
+      + '<span class="sd-time"></span><span class="sd-state"></span>';
+    $('.sd-name', b).textContent = foeName(id);
+    $('.sd-bonus', b).textContent = `${pct(def.bonus)} damage`;
+    // (why it's shut where its time would be)
+    $('.sd-time', b).textContent = open ? `${books} books, ~${Math.round(read)} s` : lockedWhy(id);
+    // (yours: what's left of it as a bar, its figure on hover or a tap; run out, said so)
+    const state = $('.sd-state', b);
+    if (open && k && insightLasts(id)) state.append(budgetBar(id));
+    else state.textContent = open && studiedBefore(id) ? 'Run out' : '';
+    b.addEventListener('click', () => {
+      sfx.click();
+      picked = picked === id ? null : id;
+      if (picked) $('#study .sd-said').textContent = '';
+      render();
+    });
+    cardOnRow(b, id, foeName(id));
+    return b;
+  }));
+  const go = $<HTMLButtonElement>('#study .sd-go');
+  // (never disabled: pressed with no foe picked it says so in the line over it, whose room is kept; from Kenneth,
+  // of a press that did nothing: "It should tell the player, for example 'Select a foe to study'")
+  go.setAttribute('aria-disabled', String(!picked));
+  go.textContent = picked ? `Study ${foeName(picked)}` : 'Study';
+}
+
+/** The tab row's keys on a focused tab: the arrows to the next or the one before (round the end), Home and End. */
+function tabKeys(e: KeyboardEvent): void {
+  const at = STUDY_TABS.indexOf(tab), last = STUDY_TABS.length - 1;
+  const to = e.key === 'ArrowRight' ? (at + 1) % STUDY_TABS.length : e.key === 'ArrowLeft' ? (at + last) % STUDY_TABS.length
+    : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+  if (to < 0) return;
+  e.preventDefault();
+  sfx.click();
+  showTab(STUDY_TABS[to], true);
+}
+
+/** the tracker's words as last drawn, so it's written only as they change */
+let tracked: string | null = null, promptShown = false;
+
+function frame(): void {
+  studyFrame();
+  learntFrame();
+  const s = studying();
+  const track = $('#study-track');
+  const said = s ? `${s.foe}|${s.done}|${s.phase === 'walk' ? 'w' : 'r'}` : '';
+  if (said !== tracked) {
+    tracked = said;
+    track.classList.toggle('hidden', !s);
+    if (s) {
+      $('.st-title', track).textContent = `Studying ${foeName(s.foe)}`;
+      $('.st-book', track).textContent = `Book ${Math.min(s.done + 1, s.books)} of ${s.books}`;
+      const fact = studyFact();
+      $('.st-fact', track).textContent = fact ?? 'Walk to the outlined book.';
+      track.classList.toggle('reading', !!fact);
+    }
+  }
+  // (kept clear of the corners' controls and the minimap: trackPlace.ts)
+  if (s) placeTrack(track);
+  else unplaceTrack(track);
+  const up = studyPrompt();
+  if (up !== promptShown) {
+    promptShown = up;
+    $('#study-leave').classList.toggle('hidden', !up);
+  }
+}
+
+// (the scroll shelf used: the menu on its Study tab; Leave or walking off puts it away)
+villageUse('study', {
+  use() { showVillageCard(null); openPanels(null); showStudy(true); markShelfSeen(); },
+  leave() { showStudy(false); },
+  shows: () => studyOpen(),
+});
+dialog({
+  open: () => studyOpen(),
+  close: () => showStudy(false),
+  // (1 and 2 pick a tab, as its number on it says)
+  keys() {
+    STUDY_TABS.forEach((name, i) => { if (wasPressed(String(i + 1)) && tab !== name) { sfx.click(); showTab(name); } });
+  },
+});
+on('studyChanged', () => {
+  tracked = null;
+  // (a study ended with five on: the menu on its Insights tab, asking which to switch off for it)
+  if (studyNews.askOff) { const ask = studyNews.askOff; studyNews.askOff = null; showStudy(true, 'insights', ask); }
+});
+on('insightsChanged', () => { if (studyOpen()) renderInsights(); });
+
+screen({
+  init() {
+    const closed = () => closedFrom(villageObject('studyShelf'));
+    $('#study .sd-close').onclick = () => { sfx.click(); showStudy(false); closed(); };
+    $('#study .sd-go').onclick = () => {
+      if (!picked) {
+        sfx.click();
+        $('#study .sd-said').textContent = NONE_PICKED;
+        return;
+      }
+      if (!beginStudy(picked)) { $('#study .sd-said').textContent = 'You can study here only in the library, one foe at a time.'; return; }
+      sfx.click();
+      showStudy(false);
+      closed();
+    };
+    for (const name of STUDY_TABS) {
+      const button = $<HTMLButtonElement>(`#sd-tab-${name}`);
+      button.onclick = () => { if (tab !== name) sfx.click(); showTab(name); };
+      button.addEventListener('keydown', tabKeys);
+    }
+    initLearnt();
+    $('#study .in-keep').onclick = () => { sfx.click(); keepItOff(); };
+    $('#study-track .st-stop').onclick = () => { sfx.click(); leaveStudy(); };
+    const leave = $('#study-leave');
+    leave.onclick = (e) => { e.stopPropagation(); sfx.click(); leaveStudy(); };
+    // (a press on it is its own, never the game's beneath it: the game would read it as more input)
+    leave.addEventListener('pointerdown', (e) => e.stopPropagation());
+    for (const b of [$('#study-track .st-stop')]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+  },
+  frame,
+});

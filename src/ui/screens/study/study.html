@@ -1,0 +1,39 @@
+  <div id="study" class="modal hidden"><div class="modal-box sd-box" role="dialog" aria-label="Scrolls of foes">
+    <div class="sm-title">Scrolls of foes</div>
+    <div class="sd-tabs" role="tablist" aria-label="Scrolls of foes">
+      <button class="sd-tab" type="button" role="tab" id="sd-tab-study" data-tab="study" aria-controls="sd-study" aria-selected="true"><span class="k">1</span>Study</button>
+      <button class="sd-tab" type="button" role="tab" id="sd-tab-insights" data-tab="insights" aria-controls="sd-insights" aria-selected="false" tabindex="-1"><span class="k">2</span>Insights</button>
+    </div>
+    <div class="sd-panels">
+      <div class="sd-panel" id="sd-study" role="tabpanel" aria-labelledby="sd-tab-study">
+        <p class="sd-sub">Pick a foe you have met to study. Read its books about the library, and you strike it harder for a while.</p>
+        <p class="sd-note">An Insight wears off as you strike that foe: the bar shows how much is left.</p>
+        <div class="sd-cols" aria-hidden="true"><span>Foe</span><span>Bonus</span><span>Study</span><span>Yours</span></div>
+        <div class="sd-list" role="list"></div>
+        <p class="sd-said" role="status"></p>
+        <div class="sd-row"><button class="btn primary sd-go" aria-disabled="true">Study</button></div>
+      </div>
+      <div class="sd-panel off" id="sd-insights" role="tabpanel" aria-labelledby="sd-tab-insights" aria-hidden="true">
+        <p class="in-sub">What you have learnt here. An Insight on deals its bonus to that foe, and wears off as you strike it: the bar shows how much is left. Off, it keeps what's left.</p>
+        <div class="in-head"><span class="in-count"></span><span class="in-ask" role="status"></span></div>
+        <div class="in-cols" aria-hidden="true"><span>Foe</span><span>Bonus</span><span>Left</span><span>On</span></div>
+        <div class="in-list" role="list"></div>
+        <div class="sd-row"><button class="btn in-keep hidden">Keep it off</button></div>
+      </div>
+    </div>
+    <div class="sd-row"><button class="link sd-close">Leave</button></div>
+  </div>
+  <div id="study-card" class="hidden" aria-hidden="true"><span class="sc-pic waiting"><canvas width="320" height="320"></canvas></span>
+    <div class="sc-text"><div class="sc-name"></div><div class="sc-where"></div><ul class="sc-facts"></ul><div class="sc-terms"></div></div></div>
+  <div id="study-tip" class="hidden" role="tooltip"></div>
+  </div>
+  <div id="study-track" class="hidden" role="status">
+    <div class="st-head"><span class="st-title"></span><span class="st-book"></span><button class="st-stop" type="button">Stop</button></div>
+    <p class="st-fact"></p>
+  </div>
+  <div id="study-learnt" class="hidden" role="status" aria-live="polite"><div class="sl-box">
+    <span class="sl-pic waiting"><canvas width="320" height="320"></canvas></span>
+    <div class="sl-text"><div class="sl-head">Insight learnt</div><div class="sl-foe"></div><div class="sl-terms"></div><div class="sl-state"></div></div>
+    <div class="sl-time" aria-hidden="true"><i></i></div>
+  </div></div>
+  <button id="study-leave" class="hidden" type="button"><span class="k">F</span>Leave your studies?</button>

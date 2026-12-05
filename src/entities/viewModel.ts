@@ -5,7 +5,7 @@
 // frame's pose, so skills cast in between leave from the weapon in view (`Player.castPoint`).
 import { Camera, Mat4, Mesh, Node, PerspectiveCamera, Quat, Vec3 } from '../engine/api/index.ts';
 import type { Model } from '../types';
-import { drawArms } from '../core/renderer';
+import { drawArms, eyesHeld } from '../core/renderer';
 import { ARMS_LAYER, HIDDEN_LAYER, WORLD_LAYER } from '../core/layers';
 
 /** Where the camera sits against the neck, in the hero's space (x left, y up, z forward): just above
@@ -221,8 +221,9 @@ export function hideBodyNearCamera(on: boolean): void { nearAnyView = on; }
 export const isViewModelActive = (m: Model): boolean => shown.has(m) || bodyHidden.has(m);
 
 /** Show `m` through the camera's eyes (`on`), or as a whole body; `gliding`: the camera is gliding into the eyes or
- *  out of them. Call after the camera has moved. */
-export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on): void {
+ *  out of them; `inPlace`: the arms left where his pose put them, the camera at his own eyes (a hero at a book: what
+ *  his hands hold is in the world, and placed under the camera they left it behind). Call after the camera has moved. */
+export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPlace = eyesHeld() > 0): void {
   // (a model that has its arms drawn by their own camera has them on its layer, `armsFov`)
   const ownCamera = on && !!m.armsFov;
   // Hide the body before the gliding camera enters the head, at any simulation speed. Only on its way to or from the
@@ -247,7 +248,7 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on): void
   const root = m.root, parent = root.parent;
   let p = placed.get(m);
   if (p && p.ourPos.equals(root.position) && p.ourQuat.equals(root.quaternion)) { root.position.copy(p.pos); root.quaternion.copy(p.quat); }
-  if (!on || !parent) return;
+  if (!on || !parent || inPlace) return;
   if (!p) placed.set(m, p = { pos: new Vec3(), quat: new Quat(), ourPos: new Vec3(), ourQuat: new Quat() });
   p.pos.copy(root.position); p.quat.copy(root.quaternion);
   root.updateWorldMatrix(true, false);
