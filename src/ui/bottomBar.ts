@@ -29,7 +29,8 @@ import { shownOnPage } from './kit/shownOnPage';
 import { cachedId } from './domCache';
 import { ENERGY_ORB, LIFE_ORB, ORB, ORB_FOOT, ORB_OVERLAP, ORB_SPHERE, WING, paintOrb, paintWing,
   type OrbLayer } from './barArt';
-import { PILL_RIM, paintGloss, paintPillRim } from './barFrames';
+import { paintGloss, type FlatEnd } from './barFrames';
+import { HOUSING, METAL, paintHousingEdge } from './barMetal';
 
 const FRAME = '#a07c46';
 /** a bar's gold rim (the frame's gold, as the skill bar's tray) */
@@ -38,14 +39,15 @@ const FRAME_DARK = '#a57a3c';
 const LIP = '#1c1206';
 /** a bar's colours: its well, its fill's three stops, the damage taken still shown */
 const WELL: [string, string] = ['#0a0808', '#1a1414'];
+/** the desktop's wells, each a dark glass of its own hue: an emptied bar still reads as the health's or the energy's */
+const LIFE_WELL: [string, string] = ['#0e0405', '#261012'];
+const ENERGY_WELL: [string, string] = ['#030c0c', '#0c2422'];
 const LIFE = ['#ff6a52', '#c8161f', '#5a0307'];
 const ENERGY = ['#86f6ec', '#14a39a', '#053c3a'];
 /** the row's foot over the window's (px of the HUD): the jewel under the keys reaches 13 px below it */
 const BAR_FOOT = 15;
 /** the room an orb and its scroll take beside a desktop bar (px of the HUD: the orb less the pill under it) */
 const ORB_ROOM = ORB - ORB_OVERLAP + WING.out;
-/** the dark plate behind the bars and the orbs, from orb's middle to orb's middle: its height, its rim */
-const PLATE = { h: 64, fill: ['#272019', '#090807'] as [string, string], rim: '#8a6634', line: 'rgba(250,215,140,.16)' };
 const LAG = 'rgba(255,210,140,.45)';
 /** the bottom bar's drop shadow (`filter: drop-shadow(0 6px 14px rgba(0,0,0,.85))`) */
 const DROP = { blur: 14, y: 6, color: 'rgba(0,0,0,.85)' };
@@ -82,11 +84,11 @@ const BAG_BAR = { most: 300, less: 318 };
  * if some parts cannot be fit... they need to go, but other parts need to remain visible and functional").
  */
 const NARROW = { pill: 220, bare: 48, edge: 8 };
-/** the chevron beside the keys with the bag open (`#hud.bag #bb-toggle`): its width, its margin, its corners; its
+/** the chevron beside the keys with the bag open (`#hud.bag #bb-toggle`): a length of the energy's housing between the keys and it (as tall, a gold band over and under it): its width; its
  *  arrow (px of the art, its path drawn in a box 20 by 12), its slow beckon while the book is shut (its glow's opacity
  *  from 0.1 to 1 and back, 1.8 s a way; still at 0.7 with reduced motion) */
 const TOGGLE = {
-  width: 30, margin: [4, 0, 4, -3] as [number, number, number, number], radius: [0, 4, 4, 0], rim: '#c99a4e',
+  width: 30, margin: [0, 0, 0, 0] as [number, number, number, number], radius: [0, 0, 0, 0], rim: '#cf9d4f', band: 5,
 };
 const CHEVRON = { w: 16, h: 10, line: 2.6 };
 const BECKON = { period: 1.8, least: 0.1, still: 0.7 };
@@ -132,8 +134,6 @@ interface DrawnBar {
 interface Drawn {
   touch: boolean;
   root: Panel;
-  /** the dark plate behind the bars and the orbs (none on touch) */
-  plate: Panel | null;
   life: DrawnBar;
   energy: DrawnBar;
   hotbar: Hotbar | null;
@@ -212,12 +212,34 @@ function paintWell(w: number, h: number, radii: number[]) {
   };
 }
 
+/** A bar's housing made in its `side`, behind its pill: dark metal from its orb's middle to the skill bar's frame,
+ *  a gold band along its top and its foot (`barMetal.ts`), a sprig on each over the middle of what shows of a pill
+ *  `w` wide (0: an orb alone, a short neck to the frame). Absolute: it takes no room of the row's. */
+function makeHousing(side: Panel, life: boolean, w: number): void {
+  const from = WING.out + ORB / 2;
+  const length = (w ? ORB_ROOM + w : ORB + WING.out) - from;
+  const top = (ORB - HOUSING.tall) / 2;
+  const at = (y: number): [Length, Length, Length, Length] => (life ? [y, 'auto', 'auto', from] : [y, from, 'auto', 'auto']);
+  new Panel(side, { position: 'absolute', inset: at(top), width: length, height: HOUSING.tall }, {
+    fill: METAL, shadow: DROP,
+  });
+  const sprigAt = w ? ORB_ROOM - from + (ORB_OVERLAP + w) / 2 : -1;
+  const edges: [boolean, number][] = [[true, top - HOUSING.rise], [false, top + HOUSING.tall + HOUSING.rise - HOUSING.strip]];
+  for (const [upper, y] of edges) {
+    new Panel(side, { position: 'absolute', inset: at(y), width: length, height: HOUSING.strip }).picture(
+      `housing${upper ? 'T' : 'B'}${life ? 'L' : 'R'}${length}|${sprigAt}`, length, HOUSING.strip,
+      paintHousingEdge(length, upper, sprigAt, !life), true);
+  }
+}
+
 /** A bar made in `parent`: the health (`life`) or the energy, at `fit`. */
 function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): DrawnBar {
   const { w, h, border: b, radius: r } = fit;
-  // (a pill, its ends round; on the desktop its outer end tucked under its orb)
-  const outer = [r, r, r, r];
-  const border: [number, number, number, number] = [b, b, b, b];
+  // (a pill, its ends round; on the desktop its outer end tucked under its orb and its inner end flat, run into the
+  // skill bar's frame with no edge of its own there)
+  const flat: FlatEnd = touch ? null : life ? 'right' : 'left';
+  const outer = flat === 'right' ? [r, 0, 0, r] : flat === 'left' ? [0, r, r, 0] : [r, r, r, r];
+  const border: [number, number, number, number] = [b, flat === 'right' ? 0 : b, b, flat === 'left' ? 0 : b];
   const inner = { w: w - border[1] - border[3], h: h - border[0] - border[2] };
   const radii = outer.map((v) => Math.max(0, v - b));
   // (on the desktop a row: the orb's room on the outer side (the orb over the pill's end), the pill)
@@ -226,20 +248,16 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
   const orbRoom = (): void => {
     if (!touch) new Panel(side, { width: orbsOnly ? ORB + WING.out : ORB_ROOM, height: ORB, shrink: 0 });
   };
+  if (!touch) makeHousing(side, life, orbsOnly ? 0 : w);
   if (life) orbRoom();
   // (its black ring and the bar's drop shadow, laid out as if they weren't there)
   const ring = new Panel(side, { border: 1, margin: -1 }, {
     border: '#000', radius: outer.map((v) => (v ? v + 1 : 0)) as [number, number, number, number], shadow: DROP,
   });
   const bar = new Panel(ring, { position: 'relative', width: w, height: h, border, overflow: 'hidden' }, {
-    fill: WELL, border: touch ? FRAME_DARK : LIP, radius: outer as [number, number, number, number],
+    fill: touch ? WELL : life ? LIFE_WELL : ENERGY_WELL, border: touch ? FRAME_DARK : LIP,
+    radius: outer as [number, number, number, number],
   });
-  // (on the desktop a bevelled gold rim round it, over the ring's edge)
-  if (!touch) {
-    const [rw, rh] = [w + PILL_RIM * 2, h + PILL_RIM * 2];
-    new Panel(ring, { position: 'absolute', inset: -PILL_RIM, width: rw, height: rh })
-      .picture(`pillRim${rw}x${rh}`, rw, rh, paintPillRim(rw, rh), true);
-  }
   const full = { position: 'absolute', width: inner.w, height: inner.h } as const;
   // (the health filled from the left, the energy from the right, so it drains left to right (from the owner: "lets
   // make energy drain to right, left to right"): each from its orb on the desktop, the orb draining with it)
@@ -267,8 +285,8 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     });
   }
   // (glass over the fill and the well alike, catching the light along its top)
-  new Panel(bar, { ...full, inset: 0 }).picture(`gloss${inner.w}x${inner.h}`, inner.w, inner.h,
-    paintGloss(inner.w, inner.h), true);
+  new Panel(bar, { ...full, inset: 0 }).picture(`gloss${flat}${inner.w}x${inner.h}`, inner.w, inner.h,
+    paintGloss(inner.w, inner.h, flat), true);
   // (the number over its name, centred in what the orb leaves of the pill)
   const tucked = touch ? 0 : ORB_OVERLAP;
   let level: Panel | null = null;
@@ -343,9 +361,9 @@ function paintChevron(color: string, down: boolean) {
 function makeToggle(row: Panel): Drawn['toggle'] {
   const page = document.getElementById('bb-toggle');
   const panel = new Panel(row, {
-    position: 'relative', width: TOGGLE.width, shrink: 0, margin: TOGGLE.margin, alignSelf: 'stretch',
-    alignItems: 'center',
-    justify: 'center', border: 2,
+    position: 'relative', width: TOGGLE.width, height: HOUSING.tall, shrink: 0, margin: TOGGLE.margin,
+    alignSelf: 'center', alignItems: 'center', justify: 'center', padding: [0, 0, 0, 8],
+    border: [TOGGLE.band, 0, TOGGLE.band, 0],
   }, { fill: TRAY_FILL, border: TOGGLE.rim, radius: TOGGLE.radius as [number, number, number, number] });
   const glow = new Panel(panel, { position: 'absolute', inset: 0 }, {
     radius: TOGGLE.radius as [number, number, number, number], border: alpha(HIGHLIGHT, 0.5),
@@ -375,8 +393,6 @@ function make(touch: boolean, w = DESKTOP.w): Drawn {
     ? { position: 'absolute', direction: 'column', alignItems: 'stretch', gap: 4 }
     : { position: 'absolute', inset: ['auto', 0, BAR_FOOT, 0], direction: 'row', justify: 'center' }, {}, scaled);
   const row = touch ? root : new Panel(root, { position: 'relative', direction: 'row', alignItems: 'center' });
-  // (the plate behind it all, from the health's orb's middle to the energy's, drawn first: under the bars and keys)
-  const plate = touch ? null : makePlate(row);
   const life = makeBar(row, true, fit, touch);
   // (the skill bar's room in the row, as tall as it: it's laid over the row, drawn after both bars as the page's
   // z-index drew it over them)
@@ -407,20 +423,7 @@ function make(touch: boolean, w = DESKTOP.w): Drawn {
   if (pips) standIn(pips, frenzy);
   const chevron = document.getElementById('bb-toggle');
   if (chevron && toggle) standIn(chevron, toggle.panel);
-  return { touch, root, plate, life, energy, hotbar, spacer, toggle, row, frenzyAt, frenzy, frenzyArt, over };
-}
-
-/** The dark plate behind the desktop's row, in `row`: a band of dark metal in a gold rim, a faint line inside it,
- *  its ends under the orbs' middles, `PLATE.h` tall round the row's middle. */
-function makePlate(row: Panel): Panel {
-  const tall = Math.max(HOTBAR_HEIGHT, ORB);
-  const y = (tall - PLATE.h) / 2;
-  const x = WING.out + ORB / 2;
-  const plate = new Panel(row, { position: 'absolute', inset: [y, x, y, x], border: 2 }, {
-    fill: PLATE.fill, border: PLATE.rim, radius: PLATE.h / 2, shadow: DROP,
-  });
-  new Panel(plate, { position: 'absolute', inset: 2, border: 1 }, { border: PLATE.line, radius: PLATE.h / 2 - 4 });
-  return plate;
+  return { touch, root, life, energy, hotbar, spacer, toggle, row, frenzyAt, frenzy, frenzyArt, over };
 }
 
 /** Whether the bottom bar is the bag's key bar now (`#hud.bag`: the bag open on a desktop). */
@@ -597,7 +600,6 @@ function follow(): void {
   followBar(d.energy);
   d.life.side.show(!bare);
   d.energy.side.show(!bare);
-  d.plate?.show(!bare);
   const bar = cachedId('hotbar');
   if (d.hotbar && d.spacer && bar) {
     followHotbar(d.hotbar, bar);

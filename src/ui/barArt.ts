@@ -9,13 +9,13 @@ type Paint = (c: CanvasRenderingContext2D, scale: number) => void;
 /** the orb's whole box (px of the HUD) and how far its pill tucks under it */
 export const ORB = 104;
 export const ORB_OVERLAP = 36;
-/** a scroll beyond an orb: its box, and how far it reaches past the orb's outer edge */
-export const WING = { w: 36, h: 92, out: 20 };
+/** a wing beyond an orb: its box, and how far it reaches past the orb's box */
+export const WING = { w: 54, h: 100, out: 26 };
 /** the jewel under the skill bar (its box, and how far it sits over the tray's edge) */
 export const KEEL = { w: 40, h: 16, over: 3 };
 /** a slot's bevel: its box round the slot (px), the gold band's width */
-export const BEVEL = 72;
-const BAND = 4;
+export const BEVEL = 76;
+const BAND = 5;
 
 /** the gold, lit from the top left: its light, its body and its shade */
 const GOLD = ['#fbe3a0', '#d0a055', '#6e4a1e'];
@@ -192,8 +192,33 @@ export function paintOrb(hue: OrbHue, life: boolean, layer: OrbLayer): Paint {
       c.arc(m, m, ORB_SPHERE, 0, Math.PI * 2);
       c.fillStyle = sphere;
       c.fill();
+      if (full) paintSwirl(c, hue);
     }
   };
+}
+
+/** The liquid's swirl in an orb's sphere: soft lights and depths turning round its middle, so it isn't a flat
+ *  ball of colour. */
+function paintSwirl(c: CanvasRenderingContext2D, hue: OrbHue): void {
+  const m = ORB / 2;
+  c.save();
+  c.beginPath();
+  c.arc(m, m, ORB_SPHERE, 0, Math.PI * 2);
+  c.clip();
+  const blots: [number, number, number, string][] = [
+    [0.5, 0.42, 0.5, hue.light], [3.6, 0.5, 0.62, hue.deep], [2.2, 0.55, 0.42, hue.light], [5.3, 0.3, 0.4, hue.deep],
+  ];
+  for (const [angle, out, size, color] of blots) {
+    const x = m + Math.cos(angle) * ORB_SPHERE * out;
+    const y = m + Math.sin(angle) * ORB_SPHERE * out;
+    const blot = c.createRadialGradient(x, y, 0, x, y, ORB_SPHERE * size);
+    blot.addColorStop(0, color);
+    blot.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = 0.3;
+    c.fillStyle = blot;
+    c.fillRect(0, 0, ORB, ORB);
+  }
+  c.restore();
 }
 
 /** An orb's ring, its shadow on the plate under it and its laurel over its outer edge. */
@@ -228,7 +253,7 @@ function paintOrbRing(c: CanvasRenderingContext2D, scale: number): void {
   paintLaurel(c, m, outer);
 }
 
-/** The glass over an orb's sphere: its emblem in gold, embossed (a dark edge below it, a light one above), the rim's
+/** The glass over an orb's sphere: its emblem in the liquid's hue, embossed, the rim's
  *  shade and the gleam. */
 function paintOrbGlass(c: CanvasRenderingContext2D, life: boolean, withEmblem: boolean): void {
   const m = ORB / 2;
@@ -242,9 +267,15 @@ function paintOrbGlass(c: CanvasRenderingContext2D, life: boolean, withEmblem: b
     else energyEmblem(c, m + dx, m + dy, inner * 0.6, ink, edge);
   };
   if (withEmblem) {
-    emblem(0, 1.4, 'rgba(0,0,0,.6)', null);
-    emblem(0, -0.8, 'rgba(255,245,215,.5)', null);
-    emblem(0, 0, gold(c, m - inner * 0.6, m - inner * 0.6, m + inner * 0.6, m + inner * 0.6), GOLD_LINE);
+    // (in the liquid's own hue: the health's cut into it, dark with a lit lower edge; the energy's raised, light
+    // with a shade under it)
+    if (life) {
+      emblem(0.7, 1.2, 'rgba(255,196,176,.42)', null);
+      emblem(0, 0, 'rgba(74,0,8,.78)', 'rgba(26,0,2,.7)');
+    } else {
+      emblem(0, 1.4, 'rgba(0,30,28,.65)', null);
+      emblem(0, 0, 'rgba(208,255,248,.8)', 'rgba(0,58,54,.75)');
+    }
   }
   const rim = c.createRadialGradient(m, m, inner * 0.7, m, m, inner);
   rim.addColorStop(0, 'rgba(0,0,0,0)');
@@ -261,39 +292,51 @@ function paintOrbGlass(c: CanvasRenderingContext2D, life: boolean, withEmblem: b
   c.restore();
 }
 
-/** A scroll beyond an orb, `WING` in size: a gold curl up and one down from a leaf at its middle, the left one
- *  (`mirror` for the right). */
+/** A blade of a wing: from its root (hidden under the orb's ring) at `x0`, `y0` out to its point at `x1`, `y1`,
+ *  `wide` across its belly, bowed by `bow` (px, toward the top for less than 0), in gold with a lit vein. */
+function blade(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, wide: number,
+  bow: number): void {
+  const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2 + bow];
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const [nx, ny] = [-(y1 - y0) / length, (x1 - x0) / length];
+  c.beginPath();
+  c.moveTo(x0 + nx * wide * 0.5, y0 + ny * wide * 0.5);
+  c.quadraticCurveTo(mx + nx * wide, my + ny * wide, x1, y1);
+  c.quadraticCurveTo(mx - nx * wide, my - ny * wide, x0 - nx * wide * 0.5, y0 - ny * wide * 0.5);
+  c.closePath();
+  c.fillStyle = gold(c, 0, Math.min(y0, y1) - wide, 0, Math.max(y0, y1) + wide);
+  c.fill();
+  c.lineWidth = 1;
+  c.strokeStyle = GOLD_LINE;
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x0, y0);
+  c.quadraticCurveTo(mx, my, x1, y1);
+  c.lineWidth = 0.8;
+  c.strokeStyle = 'rgba(255, 246, 214, .7)';
+  c.stroke();
+}
+
+/** A wing beyond an orb, `WING` in size, the left one (`mirror` for the right): gold leaves fanned out from under
+ *  the orb's ring: a long one straight out, a broad one swept up and one down, a small one between each pair. */
 export function paintWing(mirror: boolean): Paint {
-  return (c) => {
+  return (c, scale) => {
     if (mirror) {
       c.translate(WING.w, 0);
       c.scale(-1, 1);
     }
-    // (drawn in a box 30 by 76, scaled to the wing's)
-    const [w, h] = [30, 76];
-    c.scale(WING.w / w, WING.h / h);
-    const mid = h / 2;
-    const curl = (dir: number): void => {
-      c.beginPath();
-      c.moveTo(w - 2, mid + dir * 8);
-      c.bezierCurveTo(w * 0.35, mid + dir * 6, 4, mid + dir * 18, 6, mid + dir * 28);
-      c.bezierCurveTo(7, mid + dir * 34, 14, mid + dir * 35, 15, mid + dir * 29);
-      c.bezierCurveTo(16, mid + dir * 25, 11, mid + dir * 24, 10.5, mid + dir * 27);
-    };
-    goldStroke(c, () => curl(-1), 2.4, 0, 0, w, h);
-    goldStroke(c, () => curl(1), 2.4, 0, 0, w, h);
-    // (the leaf pointing out, and a bead at each curl's eye)
-    c.beginPath();
-    c.moveTo(w - 4, mid);
-    c.quadraticCurveTo(w * 0.45, mid - 7, 2, mid);
-    c.quadraticCurveTo(w * 0.45, mid + 7, w - 4, mid);
-    c.fillStyle = gold(c, 0, mid - 7, w, mid + 7);
-    c.fill();
-    c.lineWidth = 0.9;
-    c.strokeStyle = GOLD_LINE;
-    c.stroke();
-    stud(c, 12.5, mid - 28, 2);
-    stud(c, 12.5, mid + 28, 2);
+    const mid = WING.h / 2;
+    const root = WING.w - 6;
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.75)';
+    c.shadowBlur = 5 * scale;
+    c.shadowOffsetY = 2 * scale;
+    blade(c, root, mid - 8, 20, mid - 19, 5, 3);
+    blade(c, root, mid + 8, 20, mid + 19, 5, -3);
+    blade(c, root, mid - 22, 12, mid - 46, 9.5, 10);
+    blade(c, root, mid + 22, 12, mid + 46, 9.5, -10);
+    blade(c, root, mid, 1, mid, 10, 0);
+    c.restore();
   };
 }
 
@@ -365,32 +408,49 @@ export function paintKeel(): Paint {
   };
 }
 
-/** A slot's bevel, `BEVEL` square: a band of gold round the slot's hole, lit from the top left, a dark line either
- *  side of it (the slot's own face is drawn over its middle). */
+/** A slot's bevel, `BEVEL` square: a band of gold round the slot's hole cut as four faces (its top lit, its sides
+ *  between, its foot shaded: a frame's mitred bevel), a dark line either side of it, a stud at each corner (the
+ *  slot's own face is drawn over its middle). */
 export function paintBevel(): Paint {
   return (c) => {
     const s = BEVEL;
+    const [a, b] = [1.2, 1.2 + BAND];
     c.beginPath();
-    c.roundRect(0.5, 0.5, s - 1, s - 1, 5);
+    c.roundRect(0, 0, s, s, 4);
     c.fillStyle = GOLD_LINE;
     c.fill();
-    c.beginPath();
-    c.roundRect(1.5, 1.5, s - 3, s - 3, 4.5);
-    c.roundRect(1.5 + BAND, 1.5 + BAND, s - 3 - BAND * 2, s - 3 - BAND * 2, 3);
-    c.fillStyle = gold(c, 0, 0, s, s);
-    c.fill('evenodd');
-    // (a bright edge along its top and left, as a bevel catches the light)
-    c.beginPath();
-    c.moveTo(3, s - 6);
-    c.lineTo(3, 4);
-    c.quadraticCurveTo(3, 3, 4, 3);
-    c.lineTo(s - 6, 3);
-    c.lineWidth = 0.9;
-    c.strokeStyle = 'rgba(255, 245, 210, .75)';
-    c.stroke();
-    // (a stud at each corner, riveting it to the tray)
-    for (const [x, y] of [[3.5, 3.5], [s - 3.5, 3.5], [s - 3.5, s - 3.5], [3.5, s - 3.5]]) {
-      stud(c, x, y, 2.4);
+    // (each face: its corners, its gradient's line from the frame's edge to the hole's, its light and its shade)
+    const faces: [number[], number[], string, string][] = [
+      [[a, a, s - a, a, s - b, b, b, b], [0, a, 0, b], '#fff0b8', '#dcae5c'],
+      [[a, a, b, b, b, s - b, a, s - a], [a, 0, b, 0], '#e8c074', '#b98a40'],
+      [[s - a, a, s - a, s - a, s - b, s - b, s - b, b], [s - a, 0, s - b, 0], '#a87a38', '#7a5424'],
+      [[a, s - a, b, s - b, s - b, s - b, s - a, s - a], [0, s - a, 0, s - b], '#8a6028', '#553714'],
+    ];
+    for (const [p, line, light, shade] of faces) {
+      const face = c.createLinearGradient(line[0], line[1], line[2], line[3]);
+      face.addColorStop(0, light);
+      face.addColorStop(1, shade);
+      c.beginPath();
+      c.moveTo(p[0], p[1]);
+      c.lineTo(p[2], p[3]);
+      c.lineTo(p[4], p[5]);
+      c.lineTo(p[6], p[7]);
+      c.closePath();
+      c.fillStyle = face;
+      c.fill();
     }
+    // (the mitres' lines at the corners, and the dark lip round the hole)
+    c.beginPath();
+    for (const [x, y, dx, dy] of [[a, a, 1, 1], [s - a, a, -1, 1], [s - a, s - a, -1, -1], [a, s - a, 1, -1]]) {
+      c.moveTo(x, y);
+      c.lineTo(x + dx * BAND, y + dy * BAND);
+    }
+    c.lineWidth = 0.6;
+    c.strokeStyle = 'rgba(40, 20, 2, .55)';
+    c.stroke();
+    c.lineWidth = 1;
+    c.strokeStyle = '#120b04';
+    c.strokeRect(b - 0.5, b - 0.5, s - b * 2 + 1, s - b * 2 + 1);
+    for (const [x, y] of [[3.6, 3.6], [s - 3.6, 3.6], [s - 3.6, s - 3.6], [3.6, s - 3.6]]) stud(c, x, y, 2.2);
   };
 }

@@ -14,8 +14,7 @@ import { uiScales } from './scale';
 import { skillArt } from './skillArt';
 import { FACE, artLoaded, faceKey, paintFace, type SlotFace } from './slotFace';
 import { BEVEL, KEEL, paintBevel, paintKeel } from './barArt';
-import { CORNER, paintCorner } from './barFrames';
-import type { Length } from '../engine/ui';
+import { FRAME, frameStrips, paintSlotShade } from './barMetal';
 
 /** the slot's side (its face and a 1 px black border), its gap after a separator (`.slot.sep`), the tray's gap and
  *  padding (top, sides, foot) */
@@ -27,13 +26,10 @@ const PAD: [number, number, number] = [8, 18, 4];
 const TAB = { h: 16, w: 22, over: 7 };
 const TAB_FILL: [string, string] = ['#2a221c', '#0d0a08'];
 const TAB_LINE = '#b8894a';
-/** the tray: a dark-metal plate in a gold border, a faint gold line inside it */
+/** the tray: a dark-metal plate inside the painted frame (`barMetal.ts`), whose band takes its border's room */
 const BORDER = 3;
-const RADIUS = 8;
-const FRAME_DARK = '#c99a4e';
-const TRAY_LIP = '#2a1a0a';
+const RADIUS = 6;
 const TRAY: [string, string] = ['#2c2520', '#0c0a09'];
-const TRAY_LINE = 'rgba(250, 215, 140, .28)';
 const TRAY_SHADOW = { blur: 14, y: 6, color: 'rgba(0,0,0,.8)' };
 /** a cast's glow round its slot (`.slot.active`'s `0 0 12px rgba($highlight, .6)`) */
 const CAST_GLOW = { blur: 12, color: 'rgba(240,200,96,.6)' };
@@ -77,28 +73,23 @@ export interface Hotbar {
   root: Panel;
   tray: Panel;
   slots: DrawnSlot[];
+  /** the frame's strips round the tray (its top, its foot, its sides), and the tray's width they were painted for */
+  frame: Panel[];
+  framed: number;
 }
 
 /** The skill bar made in `parent`, standing for the page's `#hotbar`. */
 export function makeHotbar(parent: Panel): Hotbar {
   // (its black ring and its shadow, laid out as if they weren't there, as CSS's box-shadow is)
-  const root = new Panel(parent, { border: 1, margin: -1 }, { border: '#000', radius: RADIUS + 1, shadow: TRAY_SHADOW });
+  const root = new Panel(parent, { border: 1, margin: -1 }, { radius: RADIUS + 1, shadow: TRAY_SHADOW });
   const tray = new Panel(root, {
     position: 'relative', direction: 'row', alignItems: 'start', gap: GAP,
     padding: [PAD[0], PAD[1], PAD[2], PAD[1]], border: BORDER,
-  }, { fill: TRAY, border: FRAME_DARK, radius: RADIUS });
-  // (its gold border bevelled: a dark line inside it, then a faint gold one)
-  new Panel(tray, { position: 'absolute', inset: 0, border: 1 }, { border: TRAY_LIP, radius: RADIUS - BORDER });
-  new Panel(tray, { position: 'absolute', inset: 1, border: 1 }, { border: TRAY_LINE, radius: RADIUS - BORDER - 1 });
-  // (filigree at its four corners, over its border: `barFrames.ts`)
-  const out = -BORDER - CORNER.out;
-  const corners: [Length, Length, Length, Length][] = [
-    [out, 'auto', 'auto', out], [out, out, 'auto', 'auto'], ['auto', out, out, 'auto'], ['auto', 'auto', out, out],
-  ];
-  corners.forEach((inset, turns) => {
-    new Panel(tray, { position: 'absolute', inset, width: CORNER.size, height: CORNER.size })
-      .picture(`trayCorner${turns}`, CORNER.size, CORNER.size, paintCorner(turns), true);
   });
+  // (its plate, inside the frame's cut corners, then the frame's four strips over its edges and under its slots:
+  // painted as the slots are known, `followFrame`)
+  new Panel(tray, { position: 'absolute', inset: 0 }, { fill: TRAY, radius: RADIUS });
+  const frame = [0, 1, 2, 3].map(() => new Panel(tray, { position: 'absolute' }));
   // (the jewel under the tray's foot, centred, taking no room: `barArt.ts`)
   const keelAt = new Panel(tray, {
     position: 'absolute', inset: ['auto', 0, -(KEEL.h - KEEL.over) - BORDER, 0], direction: 'row', justify: 'center',
@@ -106,7 +97,7 @@ export function makeHotbar(parent: Panel): Hotbar {
   new Panel(keelAt, { width: KEEL.w, height: KEEL.h }).picture('barKeel', KEEL.w, KEEL.h, paintKeel(), true);
   const page = document.getElementById('hotbar');
   if (page) standIn(page, tray);
-  return { root, tray, slots: [] };
+  return { root, tray, slots: [], frame, framed: 0 };
 }
 
 /** A slot made at the tray's end for the page's slot `page`. */
@@ -120,6 +111,8 @@ function makeSlot(tray: Panel, page: HTMLElement): DrawnSlot {
   const root = new Panel(bevel, { width: SLOT, height: SLOT, border: 1, overflow: 'hidden' }, { border: '#000', radius: 3 });
   const inner = { position: 'absolute', inset: 0 } as const;
   const face = new Panel(root, { ...inner, width: FACE, height: FACE }, { radius: 2 });
+  // (the bevel's shadow on the face, so it sits in its frame)
+  new Panel(root, { ...inner, width: FACE, height: FACE }).picture('slotShade', FACE, FACE, paintSlotShade(FACE), true);
   const cooldown = new Panel(root, inner, { fill: COOLDOWN, radius: 2, sweep: 0 });
   const middle = new Panel(root, { ...inner, alignItems: 'center', justify: 'center' });
   const seconds = new Panel(middle, {});
@@ -285,7 +278,21 @@ export function followHotbar(bar: Hotbar, page: HTMLElement): void {
     bar.slots = next;
   }
   for (const slot of bar.slots) followSlot(slot);
+  followFrame(bar);
   warmOneSkillFace();
+}
+
+/** The frame's strips painted for the tray's width now (again only as its slots change), each laid where it lies
+ *  round the tray: from the frame's own corner, `FRAME.reach` out from the tray's box. */
+function followFrame(bar: Hotbar): void {
+  const width = hotbarWidth(bar);
+  if (bar.framed === width) return;
+  bar.framed = width;
+  const out = -BORDER - FRAME.reach;
+  frameStrips(width, HOTBAR_HEIGHT).forEach((strip, i) => {
+    bar.frame[i].style({ inset: [out + strip.y, 'auto', 'auto', out + strip.x], width: strip.w, height: strip.h });
+    bar.frame[i].picture(strip.key, strip.w, strip.h, strip.paint, true);
+  });
 }
 
 /** The tray's height (px), as the page lays it out: the bottom bar's row is as tall. */
