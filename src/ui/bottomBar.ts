@@ -260,6 +260,12 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     paintFill(stops, inner.w, inner.h, 1));
   const glow = new Panel(fill, { position: 'absolute', inset: 0 }, { ...round, opacity: 0 }).picture('bright',
     inner.w, inner.h, paintFill(stops, inner.w, inner.h, 1.8));
+  // (the fill's open end lit, a meniscus of light where it stops, not a hard cut: on the desktop)
+  if (!touch) {
+    new Panel(fillClip, { position: 'absolute', inset: fromLeft ? [0, 0, 0, 'auto'] : [0, 'auto', 0, 0], width: 2 }, {
+      fill: alpha('#fff2dc', 0.75), shadow: { blur: 6, color: alpha(stops[0], 0.9) },
+    });
+  }
   // (glass over the fill and the well alike, catching the light along its top)
   new Panel(bar, { ...full, inset: 0 }).picture(`gloss${inner.w}x${inner.h}`, inner.w, inner.h,
     paintGloss(inner.w, inner.h), true);
@@ -293,7 +299,7 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     // (the liquid in a panel standing on the orb's foot, as tall as the value leaves it: `followBar`)
     level = new Panel(orb, { position: 'absolute', inset: ['auto', 0, 0, 0], height: ORB, overflow: 'hidden' });
     layer(new Panel(level, { position: 'absolute', inset: ['auto', 0, 0, 0], height: ORB }), 'liquid');
-    layer(whole(), 'glass');
+    layer(whole(), orbsOnly ? 'clear' : 'glass');
     if (orbsOnly) {
       const centred = new Panel(orb, { position: 'absolute', inset: 0, alignItems: 'center', justify: 'center' });
       value = new Panel(centred, {});

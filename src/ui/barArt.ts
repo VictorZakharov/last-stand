@@ -171,15 +171,16 @@ export const ORB_FOOT = ORB / 2 - ORB_SPHERE;
 
 /** An orb's layers, drawn in this order: its ring (a gold laurel round an iron ring with a gold bevel either side
  *  and four studs), its sphere empty (dark glass), its liquid (lit, cut to the value's level by a panel round it)
- *  and the glass over both (the emblem in gold, the rim's shade, a gleam across its top left). */
-export type OrbLayer = 'ring' | 'empty' | 'liquid' | 'glass';
+ *  and the glass over both (the emblem in gold, the rim's shade, a gleam across its top left; `clear` without the
+ *  emblem, for an orb with its value in it). */
+export type OrbLayer = 'ring' | 'empty' | 'liquid' | 'glass' | 'clear';
 
 /** A layer of an orb, `ORB` square, in `hue` (the health's emblem for `life`, the energy's else). */
 export function paintOrb(hue: OrbHue, life: boolean, layer: OrbLayer): Paint {
   return (c, scale) => {
     const m = ORB / 2;
     if (layer === 'ring') paintOrbRing(c, scale);
-    else if (layer === 'glass') paintOrbGlass(c, life);
+    else if (layer === 'glass' || layer === 'clear') paintOrbGlass(c, life, layer === 'glass');
     else {
       // (lit off its middle to the top left, deep at its edge; the empty sphere a dark glass of the same hue)
       const sphere = c.createRadialGradient(m - 8, m - 10, 2, m, m, ORB_SPHERE);
@@ -229,7 +230,7 @@ function paintOrbRing(c: CanvasRenderingContext2D, scale: number): void {
 
 /** The glass over an orb's sphere: its emblem in gold, embossed (a dark edge below it, a light one above), the rim's
  *  shade and the gleam. */
-function paintOrbGlass(c: CanvasRenderingContext2D, life: boolean): void {
+function paintOrbGlass(c: CanvasRenderingContext2D, life: boolean, withEmblem: boolean): void {
   const m = ORB / 2;
   const inner = ORB_SPHERE;
   c.save();
@@ -240,9 +241,11 @@ function paintOrbGlass(c: CanvasRenderingContext2D, life: boolean): void {
     if (life) lifeEmblem(c, m + dx, m + 1 + dy, inner * 0.56, ink, edge);
     else energyEmblem(c, m + dx, m + dy, inner * 0.6, ink, edge);
   };
-  emblem(0, 1.4, 'rgba(0,0,0,.6)', null);
-  emblem(0, -0.8, 'rgba(255,245,215,.5)', null);
-  emblem(0, 0, gold(c, m - inner * 0.6, m - inner * 0.6, m + inner * 0.6, m + inner * 0.6), GOLD_LINE);
+  if (withEmblem) {
+    emblem(0, 1.4, 'rgba(0,0,0,.6)', null);
+    emblem(0, -0.8, 'rgba(255,245,215,.5)', null);
+    emblem(0, 0, gold(c, m - inner * 0.6, m - inner * 0.6, m + inner * 0.6, m + inner * 0.6), GOLD_LINE);
+  }
   const rim = c.createRadialGradient(m, m, inner * 0.7, m, m, inner);
   rim.addColorStop(0, 'rgba(0,0,0,0)');
   rim.addColorStop(1, 'rgba(0,0,0,.55)');
