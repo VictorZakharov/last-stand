@@ -21,17 +21,33 @@ import { uiScales } from './scale';
 import { ease, easeOut, keyframed, now } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
 import { holdLayout, type Length } from '../engine/ui';
-import { HOTBAR_HEIGHT, followHotbar, hotbarWidth, makeHotbar, pageHotbarWidth, type Hotbar } from './hotbarPanel';
+import {
+  HOTBAR_HEIGHT, followHotbar, hotbarWidth, makeHotbar, pageHotbarWidth, type Hotbar,
+} from './hotbarPanel';
 import { FRENZY_BLEED, frenzyKey, frenzyOf, frenzySize, paintFrenzy } from './frenzyPips';
 import { shownOnPage } from './kit/shownOnPage';
 import { cachedId } from './domCache';
+import { ENERGY_ORB, LIFE_ORB, ORB, ORB_FOOT, ORB_OVERLAP, ORB_SPHERE, WING, paintOrb, paintWing,
+  type OrbLayer } from './barArt';
+import { paintGloss, type FlatEnd } from './barFrames';
+import { HOUSING, METAL, paintHousingEdge } from './barMetal';
 
 const FRAME = '#a07c46';
-const FRAME_DARK = '#4a3620';
+/** a bar's gold rim (the frame's gold, as the skill bar's tray) */
+const FRAME_DARK = '#a57a3c';
+/** a desktop bar's dark lip inside its painted gold rim (`barFrames.ts`) */
+const LIP = '#1c1206';
 /** a bar's colours: its well, its fill's three stops, the damage taken still shown */
 const WELL: [string, string] = ['#0a0808', '#1a1414'];
-const LIFE = ['#ff5a4a', '#c4141c', '#6a0408'];
-const ENERGY = ['#7affd8', '#1fae8a', '#0a4a3c'];
+/** the desktop's wells, each a dark glass of its own hue: an emptied bar still reads as the health's or the energy's */
+const LIFE_WELL: [string, string] = ['#0e0405', '#261012'];
+const ENERGY_WELL: [string, string] = ['#030c0c', '#0c2422'];
+const LIFE = ['#ff6a52', '#c8161f', '#5a0307'];
+const ENERGY = ['#86f6ec', '#14a39a', '#053c3a'];
+/** the row's foot over the window's (px of the HUD): the jewel under the keys reaches 13 px below it */
+const BAR_FOOT = 15;
+/** the room an orb and its scroll take beside a desktop bar (px of the HUD: the orb less the pill under it) */
+const ORB_ROOM = ORB - ORB_OVERLAP + WING.out;
 const LAG = 'rgba(255,210,140,.45)';
 /** the bottom bar's drop shadow (`filter: drop-shadow(0 6px 14px rgba(0,0,0,.85))`) */
 const DROP = { blur: 14, y: 6, color: 'rgba(0,0,0,.85)' };
@@ -48,25 +64,32 @@ const TEXT: TextStyle = {
   face: 'display', size: 17, weight: 700, color: '#fff',
   shadows: [{ x: 0, y: 1, blur: 2, color: '#000' }, { x: 0, y: 0, blur: 4, color: '#000' }],
 };
+/** the value in an orb with no pill beside it (`NARROW.pill`) */
+const ORB_VALUE: TextStyle = { ...TEXT, size: 20 };
 const LABEL: TextStyle = {
-  face: 'body', size: 10, spacing: 2, upper: true, color: 'rgba(255,255,255,.55)',
+  face: 'body', size: 10, spacing: 3, upper: true, color: 'rgba(255,240,222,.8)',
   shadows: [{ x: 0, y: 1, blur: 2, color: '#000' }],
 };
-const DESKTOP: BarFit = { w: 300, h: 46, border: 2, radius: 23, text: TEXT, label: true };
-/** a bar's width with the bag open: its room's half less 300, at most 300 (`#hud.bag .bar`) */
-const BAG_BAR = { most: 300, less: 300 };
+const DESKTOP: BarFit = { w: 300, h: 46, border: 2, radius: 23, text: { ...TEXT, size: 19 }, label: true };
+/** a bar's width with the bag open: its room's half less 318 (half the keys, the chevron and the tray's rim, the
+ *  scroll's reach past its orb: at 306 the health's scroll ran 10 px off the window's left edge) and its
+ *  orb's, at most 300 (`#hud.bag .bar`) */
+const BAG_BAR = { most: 300, less: 318 };
 /**
  * What a narrow window leaves a desktop bar (px of the HUD): each takes half the row the keys leave, its label
- * shown from `label` wide, its words from `words`, the bar itself from `bare` (below it the bars go and the keys
- * stay), `edge` kept clear at each side of the window. At 300 each whatever the window, a window 628 css px wide
+ * drawn as its pill and its orb from `pill` wide, as its orb alone under it (the value alone in it: from the
+ * owner, "on small screens lets collapse to just orbs, no bars, and current value inside orb, no max"; at 628 css px
+ * the pills' words ran under the keys), from `bare` (below it the orbs go too and the keys stay), `edge` kept clear at each side of the window. At 300 each whatever the window, a window 628 css px wide
  * cut the health's and the energy's words off at its edges (from play on #975's preview: "all UI should be visible,
  * if some parts cannot be fit... they need to go, but other parts need to remain visible and functional").
  */
-const NARROW = { label: 220, words: 110, bare: 48, edge: 8 };
-/** the chevron beside the keys with the bag open (`#hud.bag #bb-toggle`): its width, its margin, its corners; its
+const NARROW = { pill: 220, bare: 48, edge: 8 };
+/** the chevron beside the keys with the bag open (`#hud.bag #bb-toggle`): a length of the energy's housing between the keys and it (as tall, a gold band over and under it): its width; its
  *  arrow (px of the art, its path drawn in a box 20 by 12), its slow beckon while the book is shut (its glow's opacity
  *  from 0.1 to 1 and back, 1.8 s a way; still at 0.7 with reduced motion) */
-const TOGGLE = { width: 30, margin: [4, 0, 4, -3] as [number, number, number, number], radius: [0, 4, 4, 0] };
+const TOGGLE = {
+  width: 30, margin: [0, 0, 0, 0] as [number, number, number, number], radius: [0, 0, 0, 0], rim: '#cf9d4f', band: 5,
+};
 const CHEVRON = { w: 16, h: 10, line: 2.6 };
 const BECKON = { period: 1.8, least: 0.1, still: 0.7 };
 /** a slot of the key bar as the book binds it: picked, dragged over, or a drag under way (`#hud.bag #hotbar .slot`) */
@@ -81,6 +104,8 @@ interface Eased { from: number; to: number; at: number; time: number; curve: (t:
 interface DrawnBar {
   life: boolean;
   inner: { w: number; h: number };
+  /** the bar with its orb and scroll on the desktop (the ring alone on touch): what a narrow window leaves out */
+  side: Panel;
   ring: Panel;
   /** the well inside its border, as wide as a full fill */
   well: Panel;
@@ -88,6 +113,13 @@ interface DrawnBar {
   fill: Panel;
   glow: Panel;
   lagClip: Panel | null;
+  /** drawn as its orb alone, the value in it (a narrow window's: `NARROW.pill`), and the value's panel there */
+  orbsOnly: boolean;
+  value: Panel | null;
+  /** how much of the well its orb hides (px: none on touch), where an empty fill starts */
+  tucked: number;
+  /** the orb's liquid, cut to the value's level (none on touch) */
+  level: Panel | null;
   text: Panel;
   fit: BarFit;
   filled: Eased;
@@ -180,22 +212,57 @@ function paintWell(w: number, h: number, radii: number[]) {
   };
 }
 
+/** A bar's housing made in its `side`, behind its pill: dark metal from its orb's middle to the skill bar's frame,
+ *  a gold band along its top and its foot (`barMetal.ts`), a sprig on each over the middle of what shows of a pill
+ *  `w` wide (0: an orb alone, a short neck to the frame). Absolute: it takes no room of the row's. */
+function makeHousing(side: Panel, life: boolean, w: number): void {
+  const from = WING.out + ORB / 2;
+  const length = (w ? ORB_ROOM + w : ORB + WING.out) - from;
+  const top = (ORB - HOUSING.tall) / 2;
+  const at = (y: number): [Length, Length, Length, Length] => (life ? [y, 'auto', 'auto', from] : [y, from, 'auto', 'auto']);
+  new Panel(side, { position: 'absolute', inset: at(top), width: length, height: HOUSING.tall }, {
+    fill: METAL, shadow: DROP,
+  });
+  const sprigAt = w ? ORB_ROOM - from + (ORB_OVERLAP + w) / 2 : -1;
+  const edges: [boolean, number][] = [[true, top - HOUSING.rise], [false, top + HOUSING.tall + HOUSING.rise - HOUSING.strip]];
+  for (const [upper, y] of edges) {
+    new Panel(side, { position: 'absolute', inset: at(y), width: length, height: HOUSING.strip }).picture(
+      `housing${upper ? 'T' : 'B'}${life ? 'L' : 'R'}${length}|${sprigAt}`, length, HOUSING.strip,
+      paintHousingEdge(length, upper, sprigAt, !life), true);
+  }
+}
+
 /** A bar made in `parent`: the health (`life`) or the energy, at `fit`. */
 function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): DrawnBar {
   const { w, h, border: b, radius: r } = fit;
-  const outer = touch ? [r, r, r, r] : life ? [r, 0, 0, r] : [0, r, r, 0];
-  const border: [number, number, number, number] = touch ? [b, b, b, b] : life ? [b, 0, b, b] : [b, b, b, 0];
+  // (a pill, its ends round; on the desktop its outer end tucked under its orb and its inner end flat, run into the
+  // skill bar's frame with no edge of its own there)
+  const flat: FlatEnd = touch ? null : life ? 'right' : 'left';
+  const outer = flat === 'right' ? [r, 0, 0, r] : flat === 'left' ? [0, r, r, 0] : [r, r, r, r];
+  const border: [number, number, number, number] = [b, flat === 'right' ? 0 : b, b, flat === 'left' ? 0 : b];
   const inner = { w: w - border[1] - border[3], h: h - border[0] - border[2] };
   const radii = outer.map((v) => Math.max(0, v - b));
+  // (on the desktop a row: the orb's room on the outer side (the orb over the pill's end), the pill)
+  const side = touch ? parent : new Panel(parent, { position: 'relative', direction: 'row', alignItems: 'center', shrink: 0 });
+  const orbsOnly = !touch && w < NARROW.pill;
+  const orbRoom = (): void => {
+    if (!touch) new Panel(side, { width: orbsOnly ? ORB + WING.out : ORB_ROOM, height: ORB, shrink: 0 });
+  };
+  if (!touch) makeHousing(side, life, orbsOnly ? 0 : w);
+  if (life) orbRoom();
   // (its black ring and the bar's drop shadow, laid out as if they weren't there)
-  const ring = new Panel(parent, { border: 1, margin: -1 }, {
+  const ring = new Panel(side, { border: 1, margin: -1 }, {
     border: '#000', radius: outer.map((v) => (v ? v + 1 : 0)) as [number, number, number, number], shadow: DROP,
   });
   const bar = new Panel(ring, { position: 'relative', width: w, height: h, border, overflow: 'hidden' }, {
-    fill: WELL, border: FRAME_DARK, radius: outer as [number, number, number, number],
+    fill: touch ? WELL : life ? LIFE_WELL : ENERGY_WELL, border: touch ? FRAME_DARK : LIP,
+    radius: outer as [number, number, number, number],
   });
   const full = { position: 'absolute', width: inner.w, height: inner.h } as const;
-  const edge: [Length, Length, Length, Length] = life ? [0, 0, 0, 'auto'] : [0, 'auto', 0, 0];
+  // (the health filled from the left, the energy from the right, so it drains left to right (from the owner: "lets
+  // make energy drain to right, left to right"): each from its orb on the desktop, the orb draining with it)
+  const fromLeft = life;
+  const edge: [Length, Length, Length, Length] = fromLeft ? [0, 'auto', 0, 0] : [0, 0, 0, 'auto'];
   const anchored = { inset: edge };
   const round = { radius: radii as [number, number, number, number] };
   const well = new Panel(bar, { ...full, inset: 0 }, round).picture(`well${inner.w}x${inner.h}`, inner.w, inner.h,
@@ -211,16 +278,55 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     paintFill(stops, inner.w, inner.h, 1));
   const glow = new Panel(fill, { position: 'absolute', inset: 0 }, { ...round, opacity: 0 }).picture('bright',
     inner.w, inner.h, paintFill(stops, inner.w, inner.h, 1.8));
-  const middle = new Panel(bar, { position: 'absolute', inset: 0, alignItems: 'center', justify: 'center' });
+  // (the fill's open end lit, a meniscus of light where it stops, not a hard cut: on the desktop)
+  if (!touch) {
+    new Panel(fillClip, { position: 'absolute', inset: fromLeft ? [0, 0, 0, 'auto'] : [0, 'auto', 0, 0], width: 2 }, {
+      fill: alpha('#fff2dc', 0.75), shadow: { blur: 6, color: alpha(stops[0], 0.9) },
+    });
+  }
+  // (glass over the fill and the well alike, catching the light along its top)
+  new Panel(bar, { ...full, inset: 0 }).picture(`gloss${flat}${inner.w}x${inner.h}`, inner.w, inner.h,
+    paintGloss(inner.w, inner.h, flat), true);
+  // (the number over its name, centred in what the orb leaves of the pill)
+  const tucked = touch ? 0 : ORB_OVERLAP;
+  let level: Panel | null = null;
+  let value: Panel | null = null;
+  if (orbsOnly) ring.show(false);
+  const middle = new Panel(bar, {
+    position: 'absolute', inset: 0, direction: 'column', alignItems: 'center', justify: 'center',
+    padding: life ? [0, 0, 0, tucked] : [0, tucked, 0, 0],
+  });
   const text = new Panel(middle, {});
-  if (fit.label && (touch || w >= NARROW.label)) {
-    const label = new Panel(bar, { position: 'absolute', inset: life ? [3, 'auto', 'auto', 22] : [3, 22, 'auto', 'auto'] });
-    label.say(life ? 'Health' : 'Energy', LABEL);
+  if (fit.label) {
+    new Panel(middle, { margin: [-3, 0, 0, 0] }).say(life ? 'Health' : 'Energy', LABEL);
+  }
+  if (!touch) {
+    if (!life) orbRoom();
+    // (the scroll at the far end, then the orb over the pill's end: both taking no room of the row's)
+    const out = life ? 'left' : 'right';
+    const at = (left: number, top: number): [Length, Length, Length, Length] =>
+      out === 'left' ? [top, 'auto', 'auto', left] : [top, left, 'auto', 'auto'];
+    new Panel(side, { position: 'absolute', inset: at(0, (ORB - WING.h) / 2), width: WING.w, height: WING.h })
+      .picture(`barWing${life ? 'L' : 'R'}`, WING.w, WING.h, paintWing(!life), true);
+    const orb = new Panel(side, { position: 'absolute', inset: at(WING.out, 0), width: ORB, height: ORB });
+    const layer = (panel: Panel, name: OrbLayer): Panel => panel.picture(`barOrb${life ? 'L' : 'R'}-${name}`, ORB,
+      ORB, paintOrb(life ? LIFE_ORB : ENERGY_ORB, life, name), true);
+    const whole = (): Panel => new Panel(orb, { position: 'absolute', inset: 0 });
+    layer(orb, 'ring');
+    layer(whole(), 'empty');
+    // (the liquid in a panel standing on the orb's foot, as tall as the value leaves it: `followBar`)
+    level = new Panel(orb, { position: 'absolute', inset: ['auto', 0, 0, 0], height: ORB, overflow: 'hidden' });
+    layer(new Panel(level, { position: 'absolute', inset: ['auto', 0, 0, 0], height: ORB }), 'liquid');
+    layer(whole(), orbsOnly ? 'clear' : 'glass');
+    if (orbsOnly) {
+      const centred = new Panel(orb, { position: 'absolute', inset: 0, alignItems: 'center', justify: 'center' });
+      value = new Panel(centred, {});
+    }
   }
   const eased = (time: number, curve: (t: number) => number): Eased => ({ from: 1, to: 1, at: 0, time, curve });
   const pageEl = document.querySelector(`#bottombar .bar.${life ? 'life' : 'energy'}`);
   return {
-    life, inner, ring, well, fillClip, fill, glow, lagClip, text, fit,
+    life, inner, side: touch ? ring : side, ring, well, fillClip, fill, glow, lagClip, orbsOnly, value, tucked, level, text, fit,
     filled: eased(FILL_TIME, (t) => t), lag: eased(LAG_TIME, easeOut),
     pageEl,
     fillEl: pageEl?.querySelector<HTMLElement>('.fill') ?? null,
@@ -255,10 +361,10 @@ function paintChevron(color: string, down: boolean) {
 function makeToggle(row: Panel): Drawn['toggle'] {
   const page = document.getElementById('bb-toggle');
   const panel = new Panel(row, {
-    position: 'relative', width: TOGGLE.width, shrink: 0, margin: TOGGLE.margin, alignSelf: 'stretch',
-    alignItems: 'center',
-    justify: 'center', border: 1,
-  }, { fill: TRAY_FILL, border: alpha(FRAME, 0.6), radius: TOGGLE.radius as [number, number, number, number] });
+    position: 'relative', width: TOGGLE.width, height: HOUSING.tall, shrink: 0, margin: TOGGLE.margin,
+    alignSelf: 'center', alignItems: 'center', justify: 'center', padding: [0, 0, 0, 8],
+    border: [TOGGLE.band, 0, TOGGLE.band, 0],
+  }, { fill: TRAY_FILL, border: TOGGLE.rim, radius: TOGGLE.radius as [number, number, number, number] });
   const glow = new Panel(panel, { position: 'absolute', inset: 0 }, {
     radius: TOGGLE.radius as [number, number, number, number], border: alpha(HIGHLIGHT, 0.5),
     shadow: { blur: 12, color: alpha(HIGHLIGHT, 0.75) }, opacity: 0,
@@ -285,7 +391,7 @@ function make(touch: boolean, w = DESKTOP.w): Drawn {
   const fit = touch ? { ...TOUCH, w: touchBarWidth() } : { ...DESKTOP, w };
   const root = new Panel(null, touch
     ? { position: 'absolute', direction: 'column', alignItems: 'stretch', gap: 4 }
-    : { position: 'absolute', inset: ['auto', 0, 12, 0], direction: 'row', justify: 'center' }, {}, scaled);
+    : { position: 'absolute', inset: ['auto', 0, BAR_FOOT, 0], direction: 'row', justify: 'center' }, {}, scaled);
   const row = touch ? root : new Panel(root, { position: 'relative', direction: 'row', alignItems: 'center' });
   const life = makeBar(row, true, fit, touch);
   // (the skill bar's room in the row, as tall as it: it's laid over the row, drawn after both bars as the page's
@@ -327,13 +433,13 @@ const inBag = (): boolean => !!document.getElementById('hud')?.classList.contain
  *  bag open its room's half less 300. Under `NARROW.bare` the bars aren't drawn (`follow`). */
 function barWidth(bag: boolean, room: number): number {
   const scale = uiScales.hud || 1;
-  if (bag) return Math.round(Math.min(BAG_BAR.most, room / scale / 2 - BAG_BAR.less));
+  if (bag) return Math.round(Math.min(BAG_BAR.most, room / scale / 2 - BAG_BAR.less - ORB_ROOM));
   // (the page's keys as they stand now: read off the drawn tray, a change of the keys (the yard's practice) remade the
   // bars once as the tray followed and again the frame after, 10 ms each with the CPU 4 times slower)
   const page = document.getElementById('hotbar');
   const keys = page ? pageHotbarWidth(page) : 2 * BAG_BAR.less;
   const avail = (innerWidth - 2 * NARROW.edge) / scale;
-  return Math.floor(Math.min(DESKTOP.w, (avail - keys) / 2));
+  return Math.floor(Math.min(DESKTOP.w, (avail - keys) / 2 - ORB_ROOM));
 }
 
 /** The chevron brought up to the page's: shown with the bag open, its arrow down with the book open, its glow
@@ -404,19 +510,28 @@ function shareOf(element: HTMLElement | null): number {
   return Number.isFinite(share) ? Math.max(0, Math.min(1, share / 100)) : 1;
 }
 
+/** A fill's width for a `share` of the bar (px, to the half): of what its orb leaves of the well, from the orb's
+ *  edge (none at all when empty), so a little health still shows past the orb. */
+function drawnWidth(bar: DrawnBar, share: number): number {
+  const shown = share > 0 ? bar.tucked + (bar.inner.w - bar.tucked) * share : 0;
+  return Math.round(shown * 2) * 0.5;
+}
+
 /** A bar brought up to the page's: its fill's and its damage's widths, its words, low health's pulse. */
 function followBar(bar: DrawnBar): void {
   const page = bar.pageEl;
   if (!page) return;
   easeTo(bar.filled, shareOf(bar.fillEl));
-  bar.fillClip.style({ width: Math.round(bar.inner.w * easedNow(bar.filled) * 2) * 0.5 });
+  const filled = easedNow(bar.filled);
+  bar.fillClip.style({ width: drawnWidth(bar, filled) });
+  bar.level?.style({ height: Math.round((ORB_FOOT + ORB_SPHERE * 2 * filled) * 2) * 0.5 });
   if (bar.lagClip) {
     easeTo(bar.lag, shareOf(bar.lagEl), LAG_WAIT);
-    bar.lagClip.style({ width: Math.round(bar.inner.w * easedNow(bar.lag) * 2) * 0.5 });
+    bar.lagClip.style({ width: drawnWidth(bar, easedNow(bar.lag)) });
   }
-  // (none where the bar's too narrow for them: `NARROW.words`)
-  const words = bar.fit.label && bar.fit.w < NARROW.words ? '' : bar.txtEl?.textContent ?? '';
-  bar.text.say(words, bar.fit.text);
+  const words = bar.txtEl?.textContent ?? '';
+  if (bar.value) bar.value.say(words.split('/')[0].trim(), ORB_VALUE);
+  else bar.text.say(words, bar.fit.text);
   // (`lowpulse`: its brightness to 1.8 and back, each way eased, as the page's alternating animation)
   const low = page.classList.contains('low');
   if (low) {
@@ -479,12 +594,12 @@ function follow(): void {
   } else {
     // (with the bag open, in the middle of the room its panel leaves at the window's left)
     const right = bag ? (innerWidth - room) / (uiScales.hud || 1) : 0;
-    d.root.style({ inset: ['auto', right, 12, 0] });
+    d.root.style({ inset: ['auto', right, BAR_FOOT, 0] });
   }
   followBar(d.life);
   followBar(d.energy);
-  d.life.ring.show(!bare);
-  d.energy.ring.show(!bare);
+  d.life.side.show(!bare);
+  d.energy.side.show(!bare);
   const bar = cachedId('hotbar');
   if (d.hotbar && d.spacer && bar) {
     followHotbar(d.hotbar, bar);
@@ -506,9 +621,20 @@ function follow(): void {
 export function drawnShares(): { life: number; energy: number } | null {
   if (!drawn?.root.seen) return null;
   const share = (bar: DrawnBar): number => {
+    // (an orb alone: how high its liquid stands in its sphere)
+    if (bar.orbsOnly) {
+      const level = bar.level?.rect();
+      const orb = bar.level?.parent?.rect();
+      if (!level || !orb) return 0;
+      const scale = orb.w / ORB;
+      return Math.max(0, (level.h / scale - ORB_FOOT) / (ORB_SPHERE * 2));
+    }
     const fill = bar.fillClip.rect();
     const whole = bar.well.rect();
-    return fill && whole ? fill.w / whole.w : 0;
+    if (!fill || !whole) return 0;
+    // (of what the orb leaves: `drawnWidth`)
+    const tucked = bar.tucked * (whole.w / bar.inner.w);
+    return fill.w > 0 ? (fill.w - tucked) / (whole.w - tucked) : 0;
   };
   return { life: share(drawn.life), energy: share(drawn.energy) };
 }
