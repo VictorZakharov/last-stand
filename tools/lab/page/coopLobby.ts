@@ -191,7 +191,9 @@ export function watchTags(): void {
   for (const player of G.players.filter(inView)) {
     tagsSeen.heroes++;
     const tag = labels.find((entry) => entry.player === player)?.label;
-    if (tag?.shown && tag.slot) continue;
+    // (a tag composed of shared glyph slots has no slot of its own since #1109: drawn unless one was refused)
+    const drawn = tag?.composed ? !tag.refused : Boolean(tag?.slot);
+    if (tag?.shown && drawn) continue;
     tagsSeen.untagged++;
     if (player.local) tagsSeen.ownUntagged++;
     const why = !tag ? 'no tag' : !tag.shown ? 'its tag hidden' : 'its tag with no slot in the atlas';

@@ -235,7 +235,7 @@ async function warmJoin(pair, call, lines, guestTag) {
 /**
  * The guest's watching bar fitted on a desktop's, phones' and tablets' screens (page/coopEnd.ts `BAR_SCREENS`), in
  * touch mode as its bar's buttons were tapped: within the window, its buttons a finger's size, over no other part of
- * the HUD. With `canary`, a bar a window tall, whose run past the window must be found.
+ * the HUD. With `canary`, a name wider than the window, whose run past it must be found.
  */
 async function barFits(guest, call, lines, { canary, pictures }) {
   const problems = [];
@@ -249,8 +249,8 @@ async function barFits(guest, call, lines, { canary, pictures }) {
   await call(guest, 'coopBarBack');
   if (!canary) return problems;
   const caught = problems.some((problem) => problem.includes('runs past the window'));
-  lines.push(`canary: a watching bar a window tall ${caught ? 'caught' : 'missed'}`);
-  return caught ? [] : ['canary: a watching bar a window tall was never found past the window'];
+  lines.push(`canary: a watching bar wider than the window ${caught ? 'caught' : 'missed'}`);
+  return caught ? [] : ['canary: a watching bar wider than the window was never found past it'];
 }
 
 /** The guest's screen as its watching bar is fitted on screen `index` (`--pictures`). */

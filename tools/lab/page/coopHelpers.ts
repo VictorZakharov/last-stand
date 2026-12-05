@@ -77,6 +77,16 @@ export function coopHelperCloseIn(): void {
   settleCamera(G.player.pos);
 }
 
+/** This game's hero's slot in the party (a party of four's pages joined in no order of their slots). */
+export function coopHelperSlot(): number {
+  return G.player.slot;
+}
+
+/** Whether this game shows every hero of `slots` down. */
+export function coopHelperShowsDown(_lab: Lab, { slots }: { slots: number[] }): boolean {
+  return slots.every((slot) => G.players.some((hero) => hero.slot === slot && hero.downed));
+}
+
 /** Where this game's hero stands (x, z). */
 export function coopHelperAt(): [number, number] {
   return [G.player.pos.x, G.player.pos.z];

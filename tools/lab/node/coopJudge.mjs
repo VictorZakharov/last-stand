@@ -9,6 +9,7 @@ import { describePings } from './coopPings.mjs';
 import { describeChat } from './coopChat.mjs';
 import { describeAfk } from './coopAfk.mjs';
 import { describeStag } from './coopStag.mjs';
+import { describeTouchRevive } from './coopTouchRevive.mjs';
 import { describeHitches } from './coopHitches.mjs';
 import { describeSlow } from './coopSlow.mjs';
 
@@ -1232,6 +1233,8 @@ export function judgeScenario({ name, about, host, guest, frameMs }) {
   if (name === 'stag') add(describeStag(host, guest));
   if (name === 'dodge') add(describeBlows(guest, frameMs));
   if (name === 'down') add(describeDown(host, guest, frameMs));
+  if (name === 'down-touch') add(describeDown(host, guest, frameMs));
+  if (name === 'down-touch') add(describeTouchRevive(host, frameMs));
   if (name === 'down-host') add(describeDown(guest, host, frameMs, { raiser: 'guest', downed: 'host' }));
   if (name === 'blink') add(describeBlinks(host, guest, frameMs));
   if (name === 'staffs') add(describeStaffs(host, guest));

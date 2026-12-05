@@ -63,6 +63,7 @@ export {
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
 export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp } from './coopSeats';
 import { wallTouchInput } from './coopWallTouch';
+import { touchReviveEnd, touchReviveNow, touchReviveSetUp, touchReviveTurn } from './coopTouchRevive';
 import { HITCH_FRAMES, inHitch } from './coopHitches';
 export { coopWallTouchKey, coopWallTouchSeen, coopWallTouchStand, coopWallTouchWalk } from './coopWallTouch';
 export { coopHeroFireAttack, coopHeroFireStyles, coopHeroFireWhole } from './coopHeroFireAttacks';
@@ -88,8 +89,8 @@ export {
   coopInspectSeen, coopInspectSpots, coopInspectStand, coopInspectSteady, coopInspectView,
 } from './coopInspect';
 export {
-  coopForgetRaised, coopHelperAim, coopHelperAt, coopHelperCloseIn, coopHelperHold, coopHelperStand, coopOutlinedDown,
-  coopRaiseLog, coopRaiseWatch,
+  coopForgetRaised, coopHelperAim, coopHelperAt, coopHelperCloseIn, coopHelperHold, coopHelperShowsDown, coopHelperSlot,
+  coopHelperStand, coopOutlinedDown, coopRaiseLog, coopRaiseWatch,
 } from './coopHelpers';
 export { coopRaisedSeen, coopStandByPartner, coopVoteForDowned } from './coopRaised';
 export { coopRestoreSeen, coopWound } from './coopRestore';
@@ -234,6 +235,8 @@ export interface Sample {
   planned?: typeof PINGS;
   /** in `wall`: the guest's Hedgeward as this game shows it (page/coopWall.ts), none while none stands */
   wall?: import('./coopWall').WallSample | null;
+  /** in `down-touch`, on the raiser's game: its revive button, held or not (page/coopTouchRevive.ts) */
+  touchRevive?: import('./coopTouchRevive').TouchReviveSample;
   /** in `belt`: the Twins' belt skulls as this game shows them (page/coopBelt.ts) */
   belt?: import('./coopBelt').BeltSample;
   /** in `rootcage`: the Rootmother's root cage as this game shows it (page/coopRootCage.ts) */
@@ -333,6 +336,9 @@ interface Scenario {
   guestLife?: number;
   /** the host's life as it starts (unhurt by default) */
   hostLife?: number;
+  /** the page that raises its partner by holding the drawn revive button with a finger, never E
+   *  (page/coopTouchRevive.ts) */
+  touchRaiser?: Role;
   /** a wave the host lets come for real (its foes thinking and fighting) as the scenario starts, instead of the
    *  foes standing where it puts them */
   wave?: number;
@@ -476,6 +482,13 @@ function raiseInput(): Frame {
   }
   stickToward(0, 0);
   return { keys: ['e'] };
+}
+
+/** The raiser in `down-touch`: he goes to his downed partner by the move stick as `raiseInput` does, and holds no
+ *  key: his finger on the revive button raises him (page/coopTouchRevive.ts). */
+function touchRaiseInput(): Frame {
+  const keyed = raiseInput();
+  return keyed.keys ? {} : keyed;
 }
 
 function stateOf(player: Player): HeroState {
@@ -729,6 +742,19 @@ const SCENARIOS: Record<string, Scenario> = {
     hostLife: 1,
     hostInput: () => ({}),
     guestInput: raiseInput,
+  },
+  'down-touch': {
+    about: 'a foe brings the guest down across the arena, and the host, on a touch screen, walks to it by the stick '
+      + 'and holds the revive button the engine draws with a finger, never E',
+    frames: 900,
+    host: [-10, -12],
+    guest: [12, 22],
+    foes: [{ type: 'mossback', at: [12, 20.4] }],
+    guestLife: 1,
+    touchRaiser: 'host',
+    pictures: [460],
+    hostInput: touchRaiseInput,
+    guestInput: () => ({}),
   },
   evade: {
     about: 'the guest shoots at a Rift Witch and a Sporecaller in turn, each of which may blink or duck out of the way',
@@ -1496,6 +1522,9 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   stagUndo = null;
   stagPlay = name === 'stag' ? await import('./coopStag') : null;
   if (stagPlay && canary && play.role === 'guest') stagUndo = stagPlay.deafToStakes();
+  await touchReviveEnd(lab);
+  const touchRaiser = scenario.touchRaiser === play.role && play.extra === null;
+  await touchReviveSetUp(lab, { raiser: touchRaiser, canary: Boolean(canary) });
   play.scenario = name;
   play.frame = 0;
   play.samples = [];
@@ -1536,6 +1565,9 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
   // (in a party of more, each sender's come in its order, the senders' between each other by when they arrive)
   wire.inbox.sort((a, b) => a.due - b.due);
   const scenario = turn.scenario ? SCENARIOS[turn.scenario] : null;
+  // (a finger on the drawn revive button as it shows, in `down-touch`; lifted once the scenario is over)
+  if (scenario) await touchReviveTurn(lab);
+  else await touchReviveEnd(lab);
   const inputOf = (frame: number): Frame => {
     const end = endInput();
     if (end) return end;
@@ -1618,6 +1650,8 @@ function sampleNow(): Sample {
   }
   if (play.scenario === 'wall' && wallNow) sample.wall = wallNow();
   if (play.scenario === 'belt' && belt) sample.belt = belt.beltNow();
+  const touchRevive = touchReviveNow();
+  if (touchRevive) sample.touchRevive = touchRevive;
   if (play.scenario === 'rootcage' && rootCage) sample.cage = rootCage.cageNow();
   if (play.scenario === 'rootburrow' && rootBurrow) sample.burrow = rootBurrow.burrowNow();
   if (play.scenario === 'afk') {
