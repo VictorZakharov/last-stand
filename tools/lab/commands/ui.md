@@ -28,6 +28,8 @@ label shows through, which must be caught.
 `floorDespawn` (`uiStates/floorDespawn.ts`, #736): an item thrown on the lobby's floor, pictured with its name and time left (2:00), then the game's minutes run at 20 frames a second: about 59 s left after one, gone after two (its canary holds the floor's clock, the drop still there).
 `waveAfterDuel` (`uiStates/waveAfterDuel.ts`, #855: "players sometimes see the wrong wave number (often wave 1)"): the run's wave set to 7, the badge written over with "1" as a duel writes its round there (`ui/duelHud.ts`), and two frames later it must show 7 again (main's HUD skipped the write, as what it last wrote was 7, and showed 1). Its canary writes the round over it again after those frames.
 
+`skillBar` (`page/uiStates/skillBar.ts`): the run's bottom bar in close-up, for judging its look (the skill bar redesign: its orbs, rims, corners and jewel, which the whole screen's picture shrinks): the band along the screen's foot whole, then its left end, middle and right end at twice their pixels. Pictures alone, no checks: its fit is `run`'s, `status`'s and `bagBar`'s.
+
 `barsBusy`, `barsBusyTouch`: the run's bottom bar as a fight leaves it (`page/uiBars.ts`): the health at a quarter
 and pulsing low, the energy short of every skill, a skill cooling down, the warrior's Frenzy part lit where his bar
 has it. Its lines are the page's (each fill's share, the countdown, the slots short of energy) and compare with

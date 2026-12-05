@@ -13,7 +13,7 @@ import type { TextStyle } from './overlay/paint';
 import { uiScales } from './scale';
 import { skillArt } from './skillArt';
 import { FACE, artLoaded, faceKey, paintFace, type SlotFace } from './slotFace';
-import { BEVEL, CREST, KEEL, paintBevel, paintCrest, paintKeel } from './barArt';
+import { BEVEL, KEEL, paintBevel, paintKeel } from './barArt';
 import { CORNER, paintCorner } from './barFrames';
 import type { Length } from '../engine/ui';
 
@@ -42,7 +42,7 @@ const SECONDS: TextStyle = {
   face: 'display', size: 20, weight: 700, color: '#fff', shadows: [{ x: 0, y: 0, blur: 4, color: '#000' }],
 };
 const KEY: TextStyle = {
-  face: 'body', size: 12, weight: 700, color: '#f6e4b4',
+  face: 'body', size: 13, weight: 700, color: '#f6e4b4',
   shadows: [{ x: 0, y: 0, blur: 3, color: '#000' }, { x: 0, y: 0, blur: 3, color: '#000' }],
 };
 
@@ -99,11 +99,7 @@ export function makeHotbar(parent: Panel): Hotbar {
     new Panel(tray, { position: 'absolute', inset, width: CORNER.size, height: CORNER.size })
       .picture(`trayCorner${turns}`, CORNER.size, CORNER.size, paintCorner(turns), true);
   });
-  // (the crest over the tray's top and the jewel under its foot, centred, taking no room: `barArt.ts`)
-  const crestAt = new Panel(tray, {
-    position: 'absolute', inset: [-(CREST.h - CREST.over) - BORDER, 0, 'auto', 0], direction: 'row', justify: 'center',
-  });
-  new Panel(crestAt, { width: CREST.w, height: CREST.h }).picture('barCrest', CREST.w, CREST.h, paintCrest(), true);
+  // (the jewel under the tray's foot, centred, taking no room: `barArt.ts`)
   const keelAt = new Panel(tray, {
     position: 'absolute', inset: ['auto', 0, -(KEEL.h - KEEL.over) - BORDER, 0], direction: 'row', justify: 'center',
   });
@@ -295,8 +291,6 @@ export function followHotbar(bar: Hotbar, page: HTMLElement): void {
 /** The tray's height (px), as the page lays it out: the bottom bar's row is as tall. */
 export const HOTBAR_HEIGHT = BEVEL + TAB.h - TAB.over + PAD[0] + PAD[2] + BORDER * 2;
 
-/** how far the crest rises over the tray's top (px): what stands over the bar stands clear of it */
-export const CREST_RISE = CREST.h - CREST.over;
 
 /** The tray's width with `bar`'s slots (px), as the page lays it out: its ring's room in the bottom bar. */
 export const hotbarWidth = (bar: Hotbar): number => trayWidth(bar.slots.map((slot) => slot.page));

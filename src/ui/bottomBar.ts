@@ -22,12 +22,13 @@ import { ease, easeOut, keyframed, now } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
 import { holdLayout, type Length } from '../engine/ui';
 import {
-  CREST_RISE, HOTBAR_HEIGHT, followHotbar, hotbarWidth, makeHotbar, pageHotbarWidth, type Hotbar,
+  HOTBAR_HEIGHT, followHotbar, hotbarWidth, makeHotbar, pageHotbarWidth, type Hotbar,
 } from './hotbarPanel';
 import { FRENZY_BLEED, frenzyKey, frenzyOf, frenzySize, paintFrenzy } from './frenzyPips';
 import { shownOnPage } from './kit/shownOnPage';
 import { cachedId } from './domCache';
-import { ENERGY_ORB, LIFE_ORB, ORB, ORB_OVERLAP, WING, paintOrb, paintWing } from './barArt';
+import { ENERGY_ORB, LIFE_ORB, ORB, ORB_FOOT, ORB_OVERLAP, ORB_SPHERE, WING, paintOrb, paintWing,
+  type OrbLayer } from './barArt';
 import { PILL_RIM, paintGloss, paintPillRim } from './barFrames';
 
 const FRAME = '#a07c46';
@@ -61,26 +62,32 @@ const TEXT: TextStyle = {
   face: 'display', size: 17, weight: 700, color: '#fff',
   shadows: [{ x: 0, y: 1, blur: 2, color: '#000' }, { x: 0, y: 0, blur: 4, color: '#000' }],
 };
+/** the value in an orb with no pill beside it (`NARROW.pill`) */
+const ORB_VALUE: TextStyle = { ...TEXT, size: 20 };
 const LABEL: TextStyle = {
   face: 'body', size: 10, spacing: 3, upper: true, color: 'rgba(255,240,222,.8)',
   shadows: [{ x: 0, y: 1, blur: 2, color: '#000' }],
 };
 const DESKTOP: BarFit = { w: 300, h: 46, border: 2, radius: 23, text: { ...TEXT, size: 19 }, label: true };
-/** a bar's width with the bag open: its room's half less 306 (half the keys, the chevron and the tray's rim) and its
+/** a bar's width with the bag open: its room's half less 318 (half the keys, the chevron and the tray's rim, the
+ *  scroll's reach past its orb: at 306 the health's scroll ran 10 px off the window's left edge) and its
  *  orb's, at most 300 (`#hud.bag .bar`) */
-const BAG_BAR = { most: 300, less: 306 };
+const BAG_BAR = { most: 300, less: 318 };
 /**
  * What a narrow window leaves a desktop bar (px of the HUD): each takes half the row the keys leave, its label
- * shown from `label` wide, its words from `words`, the bar itself from `bare` (below it the bars go and the keys
- * stay), `edge` kept clear at each side of the window. At 300 each whatever the window, a window 628 css px wide
+ * drawn as its pill and its orb from `pill` wide, as its orb alone under it (the value alone in it: from the
+ * owner, "on small screens lets collapse to just orbs, no bars, and current value inside orb, no max"; at 628 css px
+ * the pills' words ran under the keys), from `bare` (below it the orbs go too and the keys stay), `edge` kept clear at each side of the window. At 300 each whatever the window, a window 628 css px wide
  * cut the health's and the energy's words off at its edges (from play on #975's preview: "all UI should be visible,
  * if some parts cannot be fit... they need to go, but other parts need to remain visible and functional").
  */
-const NARROW = { label: 220, words: 110, bare: 48, edge: 8 };
+const NARROW = { pill: 220, bare: 48, edge: 8 };
 /** the chevron beside the keys with the bag open (`#hud.bag #bb-toggle`): its width, its margin, its corners; its
  *  arrow (px of the art, its path drawn in a box 20 by 12), its slow beckon while the book is shut (its glow's opacity
  *  from 0.1 to 1 and back, 1.8 s a way; still at 0.7 with reduced motion) */
-const TOGGLE = { width: 30, margin: [4, 0, 4, -3] as [number, number, number, number], radius: [0, 4, 4, 0] };
+const TOGGLE = {
+  width: 30, margin: [4, 0, 4, -3] as [number, number, number, number], radius: [0, 4, 4, 0], rim: '#c99a4e',
+};
 const CHEVRON = { w: 16, h: 10, line: 2.6 };
 const BECKON = { period: 1.8, least: 0.1, still: 0.7 };
 /** a slot of the key bar as the book binds it: picked, dragged over, or a drag under way (`#hud.bag #hotbar .slot`) */
@@ -104,6 +111,13 @@ interface DrawnBar {
   fill: Panel;
   glow: Panel;
   lagClip: Panel | null;
+  /** drawn as its orb alone, the value in it (a narrow window's: `NARROW.pill`), and the value's panel there */
+  orbsOnly: boolean;
+  value: Panel | null;
+  /** how much of the well its orb hides (px: none on touch), where an empty fill starts */
+  tucked: number;
+  /** the orb's liquid, cut to the value's level (none on touch) */
+  level: Panel | null;
   text: Panel;
   fit: BarFit;
   filled: Eased;
@@ -208,8 +222,9 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
   const radii = outer.map((v) => Math.max(0, v - b));
   // (on the desktop a row: the orb's room on the outer side (the orb over the pill's end), the pill)
   const side = touch ? parent : new Panel(parent, { position: 'relative', direction: 'row', alignItems: 'center', shrink: 0 });
+  const orbsOnly = !touch && w < NARROW.pill;
   const orbRoom = (): void => {
-    if (!touch) new Panel(side, { width: ORB_ROOM, height: ORB, shrink: 0 });
+    if (!touch) new Panel(side, { width: orbsOnly ? ORB + WING.out : ORB_ROOM, height: ORB, shrink: 0 });
   };
   if (life) orbRoom();
   // (its black ring and the bar's drop shadow, laid out as if they weren't there)
@@ -226,7 +241,10 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
       .picture(`pillRim${rw}x${rh}`, rw, rh, paintPillRim(rw, rh), true);
   }
   const full = { position: 'absolute', width: inner.w, height: inner.h } as const;
-  const edge: [Length, Length, Length, Length] = life ? [0, 0, 0, 'auto'] : [0, 'auto', 0, 0];
+  // (the health filled from the left, the energy from the right, so it drains left to right (from the owner: "lets
+  // make energy drain to right, left to right"): each from its orb on the desktop, the orb draining with it)
+  const fromLeft = life;
+  const edge: [Length, Length, Length, Length] = fromLeft ? [0, 'auto', 0, 0] : [0, 0, 0, 'auto'];
   const anchored = { inset: edge };
   const round = { radius: radii as [number, number, number, number] };
   const well = new Panel(bar, { ...full, inset: 0 }, round).picture(`well${inner.w}x${inner.h}`, inner.w, inner.h,
@@ -247,12 +265,15 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
     paintGloss(inner.w, inner.h), true);
   // (the number over its name, centred in what the orb leaves of the pill)
   const tucked = touch ? 0 : ORB_OVERLAP;
+  let level: Panel | null = null;
+  let value: Panel | null = null;
+  if (orbsOnly) ring.show(false);
   const middle = new Panel(bar, {
     position: 'absolute', inset: 0, direction: 'column', alignItems: 'center', justify: 'center',
     padding: life ? [0, 0, 0, tucked] : [0, tucked, 0, 0],
   });
   const text = new Panel(middle, {});
-  if (fit.label && (touch || w >= NARROW.label)) {
+  if (fit.label) {
     new Panel(middle, { margin: [-3, 0, 0, 0] }).say(life ? 'Health' : 'Energy', LABEL);
   }
   if (!touch) {
@@ -263,13 +284,25 @@ function makeBar(parent: Panel, life: boolean, fit: BarFit, touch: boolean): Dra
       out === 'left' ? [top, 'auto', 'auto', left] : [top, left, 'auto', 'auto'];
     new Panel(side, { position: 'absolute', inset: at(0, (ORB - WING.h) / 2), width: WING.w, height: WING.h })
       .picture(`barWing${life ? 'L' : 'R'}`, WING.w, WING.h, paintWing(!life), true);
-    new Panel(side, { position: 'absolute', inset: at(WING.out, 0), width: ORB, height: ORB })
-      .picture(`barOrb${life ? 'L' : 'R'}`, ORB, ORB, paintOrb(life ? LIFE_ORB : ENERGY_ORB, life), true);
+    const orb = new Panel(side, { position: 'absolute', inset: at(WING.out, 0), width: ORB, height: ORB });
+    const layer = (panel: Panel, name: OrbLayer): Panel => panel.picture(`barOrb${life ? 'L' : 'R'}-${name}`, ORB,
+      ORB, paintOrb(life ? LIFE_ORB : ENERGY_ORB, life, name), true);
+    const whole = (): Panel => new Panel(orb, { position: 'absolute', inset: 0 });
+    layer(orb, 'ring');
+    layer(whole(), 'empty');
+    // (the liquid in a panel standing on the orb's foot, as tall as the value leaves it: `followBar`)
+    level = new Panel(orb, { position: 'absolute', inset: ['auto', 0, 0, 0], height: ORB, overflow: 'hidden' });
+    layer(new Panel(level, { position: 'absolute', inset: ['auto', 0, 0, 0], height: ORB }), 'liquid');
+    layer(whole(), 'glass');
+    if (orbsOnly) {
+      const centred = new Panel(orb, { position: 'absolute', inset: 0, alignItems: 'center', justify: 'center' });
+      value = new Panel(centred, {});
+    }
   }
   const eased = (time: number, curve: (t: number) => number): Eased => ({ from: 1, to: 1, at: 0, time, curve });
   const pageEl = document.querySelector(`#bottombar .bar.${life ? 'life' : 'energy'}`);
   return {
-    life, inner, side: touch ? ring : side, ring, well, fillClip, fill, glow, lagClip, text, fit,
+    life, inner, side: touch ? ring : side, ring, well, fillClip, fill, glow, lagClip, orbsOnly, value, tucked, level, text, fit,
     filled: eased(FILL_TIME, (t) => t), lag: eased(LAG_TIME, easeOut),
     pageEl,
     fillEl: pageEl?.querySelector<HTMLElement>('.fill') ?? null,
@@ -306,8 +339,8 @@ function makeToggle(row: Panel): Drawn['toggle'] {
   const panel = new Panel(row, {
     position: 'relative', width: TOGGLE.width, shrink: 0, margin: TOGGLE.margin, alignSelf: 'stretch',
     alignItems: 'center',
-    justify: 'center', border: 1,
-  }, { fill: TRAY_FILL, border: alpha(FRAME, 0.6), radius: TOGGLE.radius as [number, number, number, number] });
+    justify: 'center', border: 2,
+  }, { fill: TRAY_FILL, border: TOGGLE.rim, radius: TOGGLE.radius as [number, number, number, number] });
   const glow = new Panel(panel, { position: 'absolute', inset: 0 }, {
     radius: TOGGLE.radius as [number, number, number, number], border: alpha(HIGHLIGHT, 0.5),
     shadow: { blur: 12, color: alpha(HIGHLIGHT, 0.75) }, opacity: 0,
@@ -468,19 +501,28 @@ function shareOf(element: HTMLElement | null): number {
   return Number.isFinite(share) ? Math.max(0, Math.min(1, share / 100)) : 1;
 }
 
+/** A fill's width for a `share` of the bar (px, to the half): of what its orb leaves of the well, from the orb's
+ *  edge (none at all when empty), so a little health still shows past the orb. */
+function drawnWidth(bar: DrawnBar, share: number): number {
+  const shown = share > 0 ? bar.tucked + (bar.inner.w - bar.tucked) * share : 0;
+  return Math.round(shown * 2) * 0.5;
+}
+
 /** A bar brought up to the page's: its fill's and its damage's widths, its words, low health's pulse. */
 function followBar(bar: DrawnBar): void {
   const page = bar.pageEl;
   if (!page) return;
   easeTo(bar.filled, shareOf(bar.fillEl));
-  bar.fillClip.style({ width: Math.round(bar.inner.w * easedNow(bar.filled) * 2) * 0.5 });
+  const filled = easedNow(bar.filled);
+  bar.fillClip.style({ width: drawnWidth(bar, filled) });
+  bar.level?.style({ height: Math.round((ORB_FOOT + ORB_SPHERE * 2 * filled) * 2) * 0.5 });
   if (bar.lagClip) {
     easeTo(bar.lag, shareOf(bar.lagEl), LAG_WAIT);
-    bar.lagClip.style({ width: Math.round(bar.inner.w * easedNow(bar.lag) * 2) * 0.5 });
+    bar.lagClip.style({ width: drawnWidth(bar, easedNow(bar.lag)) });
   }
-  // (none where the bar's too narrow for them: `NARROW.words`)
-  const words = bar.fit.label && bar.fit.w < NARROW.words ? '' : bar.txtEl?.textContent ?? '';
-  bar.text.say(words, bar.fit.text);
+  const words = bar.txtEl?.textContent ?? '';
+  if (bar.value) bar.value.say(words.split('/')[0].trim(), ORB_VALUE);
+  else bar.text.say(words, bar.fit.text);
   // (`lowpulse`: its brightness to 1.8 and back, each way eased, as the page's alternating animation)
   const low = page.classList.contains('low');
   if (low) {
@@ -560,11 +602,10 @@ function follow(): void {
   // (the keys centred over their own room: the chevron after them takes its width less its overlap from the row)
   d.over?.style({ inset: [0, bag ? TOGGLE.width + TOGGLE.margin[3] : 0, 0, 0] });
   const rowY = d.touch ? null : holdLayout(() => d.row.rect()?.y ?? null);
-  // (the book over the bar stands over the crest that rises over the keys, as the pips do)
-  barTopIs(rowY === null ? null : rowY - CREST_RISE * (uiScales.hud || 1));
+  barTopIs(rowY);
   // (over the book with it open over the bar: main's `.bb-above` stacks the pips over it)
   const book = bag ? holdLayout(bagBookHeight) : 0;
-  if (!d.touch) d.frenzyAt.style({ margin: [0, 0, 6 + CREST_RISE + (book > 0 ? book + 6 : 0), 0] });
+  if (!d.touch) d.frenzyAt.style({ margin: [0, 0, 6 + (book > 0 ? book + 6 : 0), 0] });
   followFrenzy(d.frenzy, d.frenzyArt, cachedId('frenzy'));
 }
 
@@ -572,9 +613,20 @@ function follow(): void {
 export function drawnShares(): { life: number; energy: number } | null {
   if (!drawn?.root.seen) return null;
   const share = (bar: DrawnBar): number => {
+    // (an orb alone: how high its liquid stands in its sphere)
+    if (bar.orbsOnly) {
+      const level = bar.level?.rect();
+      const orb = bar.level?.parent?.rect();
+      if (!level || !orb) return 0;
+      const scale = orb.w / ORB;
+      return Math.max(0, (level.h / scale - ORB_FOOT) / (ORB_SPHERE * 2));
+    }
     const fill = bar.fillClip.rect();
     const whole = bar.well.rect();
-    return fill && whole ? fill.w / whole.w : 0;
+    if (!fill || !whole) return 0;
+    // (of what the orb leaves: `drawnWidth`)
+    const tucked = bar.tucked * (whole.w / bar.inner.w);
+    return fill.w > 0 ? (fill.w - tucked) / (whole.w - tucked) : 0;
   };
   return { life: share(drawn.life), energy: share(drawn.energy) };
 }
