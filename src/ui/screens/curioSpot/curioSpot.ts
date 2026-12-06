@@ -41,7 +41,7 @@ import { picture, pictureOf } from '../../curioPicture';
 import { showHomeDecor } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
 import { spotShot, type Covered } from './spotShot';
-import { markSpots, pickSpots } from './spotMarks';
+import { markSpots, marksUp, pickSpots } from './spotMarks';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
@@ -416,4 +416,6 @@ screen({
       closedFrom(o ?? undefined);
     };
   },
+  // (the marks put away with the menu however it closed: a close past showSpot leaves them standing in the room)
+  frame() { if (!curioSpotOpen() && marksUp()) markSpots(null); },
 });

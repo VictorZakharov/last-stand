@@ -24,6 +24,8 @@ const POINTED = 0xffffff;
 
 /** the halos, one for each spot, made at the first show */
 let halos: Map<SpotId, { m: Mesh; mat: ReturnType<typeof additive> }> | null = null;
+/** whether any mark is in the scene now (set as they're drawn, cleared as they're taken away) */
+let up = false;
 /** where the pointer is (css px), or null off the room */
 let pointer: { x: number; y: number } | null = null;
 /** what's outlined now, kept so the outline isn't made again every frame */
@@ -50,13 +52,19 @@ function pieceOn(s: SpotId | null): Mesh[] {
   return piece ? [piece as Mesh] : [];
 }
 
+/** Whether any mark is still in the scene (the spot dialog's frame hook puts them away however it closed). */
+export const marksUp = (): boolean => up;
+
 /** The marks set for this frame: `shown` the dialog's spot, or null as it closes (everything taken away). */
 export function markSpots(shown: SpotId | null): void {
   if (!shown) {
+    // (nothing to take away: the dialog's frame hook asks every frame it stays shut)
+    if (!up) return;
     if (halos) for (const { m } of halos.values()) m.removeFromParent();
     if (lit.what) outline(null);
     lit = { key: '', what: null };
     pointer = null;
+    up = false;
     return;
   }
   if (!halos) {
@@ -85,6 +93,7 @@ export function markSpots(shown: SpotId | null): void {
     lit = { key, what: what.length ? what : null };
     outline(lit.what, POINTED, 1);
   }
+  up = true;
 }
 
 /** Presses on the room picked up while `open()` (`pick` the spot pressed, if any): every press on the canvas taken
