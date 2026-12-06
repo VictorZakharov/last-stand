@@ -184,7 +184,7 @@ export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
 export interface Cottage { x: number; z: number; facing: number; size: number; path?: readonly Spot[] }
 export const COTTAGES: readonly Cottage[] = [
   { x: -14.2, z: -3.4, facing: 0.22, size: 1, path: [[-13.4, 0.2], [-12.8, 1.8], [-12.6, 3.0]] },
-  { x: -21.6, z: -6.2, facing: 0.62, size: 0.85, path: [[-19.4, -3.4], [-18.2, 1.0], [-17.8, 5.6]] },
+  { x: -22.5, z: -8.5, facing: 0.62, size: 0.85, path: [[-19.4, -3.4], [-18.2, 1.0], [-17.8, 5.6]] },
   { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
   { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
   { x: -3.8, z: 17.2, facing: Math.PI + 0.42, size: 1, path: [[-2.6, 14.6], [-0.4, 11.0], [2.2, 7.4]] },
