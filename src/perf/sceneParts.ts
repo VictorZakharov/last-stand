@@ -94,7 +94,7 @@ function pixelsPart(): ScenePart {
 type EngineSwitch = 'points' | 'ownPoints' | 'nearLamps' | 'lampShadows' | 'bloom' | 'shadows' | 'see' | 'debug' | 'nearFirst' | 'shine' | 'solidSee' | 'shadowTurns' | 'lowRes'
   | 'depthFirst' | 'scene' | 'fieldsFirst' | 'fieldsPlaced' | 'grassShaded' | 'sightFog' | 'overCleared'
   | 'plainShader' | 'houseSmooth' | 'openingSky' | 'bareLit' | 'plainMaps' | 'barePattern' | 'bareGround'
-  | 'depthKept' | 'overDrawn';
+  | 'depthKept' | 'overDrawn' | 'solidsUncut' | 'looksApart';
 
 /** A part of the Rust engine's frame, switched by one of its tuned numbers (`TUNE` in engine/globals.ts), and put
  *  back to the number it found: a part whose "with" is the old way (`fieldsPlaced`, `overCleared`) left the game
@@ -118,6 +118,18 @@ function tunedTogether(name: string, switches: [EngineSwitch, number][]): SceneP
   return {
     name,
     change: (on) => put(on ? found : switches.map(([, off]) => off)),
+    restore: () => put(found),
+  };
+}
+
+/** Several of the engine's tuned numbers set together for the part's "without", each put back to the number it
+ *  found: a way of drawing the game doesn't draw yet, so the line is what it would save. */
+function tunedInstead(name: string, switches: [EngineSwitch, number][]): ScenePart {
+  const found = switches.map(([key]) => RUST.tune[key]);
+  const put = (values: number[]): void => switches.forEach(([key], at) => { RUST.tune[key] = values[at]; });
+  return {
+    name,
+    change: (on) => put(on ? found : switches.map(([, instead]) => instead)),
     restore: () => put(found),
   };
 }
@@ -179,6 +191,21 @@ function engineParts(): ScenePart[] {
     tunedPart('the sun\'s shadow kept on the frames between its turns', 'shadowTurns', 0),
     tunedPart('the flames at a quarter of the scene\'s pixels', 'lowRes', 0),
     tunedPart('the scene\'s depth drawn first, what\'s opaque shaded once a pixel', 'depthFirst', 0),
+    // (a tiled GPU tests the depth after the shading for any pipeline that may cut, and every lit one may: the
+    // S25's depth drawn first was 2.6 ms of its 19.7 ms frame, and taking it out saved 0.3, B1MY-40R5. Each
+    // "without" is a way the game doesn't draw yet: what it would save)
+    tunedInstead('what never cuts drawn by pipelines that may, as it is (without: by pipelines that never cut)',
+      [['solidsUncut', 1]]),
+    tunedInstead('the depth drawn first, and what never cuts by pipelines that may (without: no depth drawn first, '
+      + 'what never cuts by pipelines that never cut)', [['solidsUncut', 1], ['depthFirst', 0]]),
+    // (the S25's world's looks, joined, were 10.2 ms of its 19.7 ms frame, B1MY-40R5)
+    tunedInstead('the world\'s looks by one pipeline of them all, as it is (without: each look\'s own)',
+      [['looksApart', 1]]),
+    // (together: a joined pipeline holds every look's code, a cutting one's among it, so what never cuts is drawn
+    // with no cut at all only by its look's own pipeline)
+    tunedInstead('the depth drawn first, the looks joined, what never cuts by pipelines that may (without: none '
+      + 'drawn first, each look\'s own pipeline, what never cuts by pipelines that never cut)',
+    [['solidsUncut', 1], ['looksApart', 1], ['depthFirst', 0]]),
     tunedPart('the normal, roughness and glow maps read', 'debug', 4, 0),
     // (what the GPU's clock may not see, a pass's end and the passes after the scene's: the frame as the browser
     // shows it is read with each too, `shownLadder.ts`)

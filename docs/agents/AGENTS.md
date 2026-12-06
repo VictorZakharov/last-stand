@@ -2,7 +2,7 @@
 
 Notes on areas too long for their directory's AGENTS.md, each read before changing what it covers; the AGENTS.md it came from says in a line when:
 
-- `src/engine/AGENTS.md`'s: `air.md` (the light in the air: volumetric light and fog), `marks.md` (marks on the ground: decals).
+- `src/engine/AGENTS.md`'s: `air.md` (the light in the air: volumetric light and fog), `marks.md` (marks on the ground: decals), `tiled-gpu.md` (a phone's GPU: straight onto an HDR display's screen, pipelines that never cut, each look's own pipeline).
 - `src/entities/models/AGENTS.md`'s: `heads.md`, `heroes.md`, `ranger-bow.md`, `legs.md`, `hero-cost.md` (what a hero costs to draw), `folk.md` (the village's folk and the scarecrow), `twins.md` (the Ossuary Twins' bones, faces, gear and belts).
 - `src/core/AGENTS.md`'s: `sight.md` (what hides the hero, what he sees, what thins), `quality.md` (the quality levels and Auto), `webgpu.md`, `audio.md` (the sounds and the music's playing), `shaders.md` (compiling programs), `views.md` (the views and the aim).
 - `src/world/AGENTS.md`'s: `curios.md` (Odo's curios: the pieces' models, their rooms, the register's sketches), `village.md`, `village-grass.md`, `village-rooms.md`, `fire.md`, `simple-trees.md`.

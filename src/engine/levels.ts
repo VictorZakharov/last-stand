@@ -4,6 +4,7 @@
 // setting, none a number of the frame's globals.
 import { PIPELINES, pipelinesOf } from './pipelinesAside';
 import type { Core } from './core';
+import { directWhy } from './directWhy';
 import { TUNE, type Grade } from './globals';
 import { PlainSet, type Making } from './plainSet';
 import { SightFog } from './sightFog';
@@ -26,6 +27,8 @@ export class Levels {
   private plainMaps = false;
   /** whether the scene's size the frame asks for is the screen's, which drawing straight onto the screen needs */
   private screenSized = false;
+  /** what the frame's settings last asked that drawing straight onto the screen reads (`directWhy`) */
+  private told = { bare: false, air: false, samples: 4 };
   /** whether the game left the sun's shadow out of the frame last drawn (a harness reads it) */
   shadowHeld = false;
 
@@ -43,6 +46,14 @@ export class Levels {
 
   /** Whether the scene is drawn straight onto the screen now (the barest level's making, `plainSet.ts`). */
   get direct(): boolean { return this.core.engine.draws_direct(); }
+
+  /** What keeps the scene from being drawn straight onto the screen now, the page's side and the engine's (none: it
+   *  is), and whether the canvas is shown in extended range: a profile says them (`directWhy.ts`). */
+  directSaid(): { why: string[]; hdrCanvas: boolean } {
+    const told = { ...this.told, screenSized: this.screenSized, tuned: TUNE.direct > 0, switching: this.plain.switching };
+    const engine = this.core.engine;
+    return { why: directWhy(told, engine.direct_blocks(), this.direct), hdrCanvas: engine.screen_hdr() };
+  }
 
   /** Whether the making the scene would be drawn with after `change` (the lit shaders the other way, or the frame
    *  of light in place of the screen) has drawn a frame in this visit: its pipelines are made. A profile's part that
@@ -186,6 +197,8 @@ export class Levels {
     this.shadowHeld = !!grade.shadowHeld;
     engine.hold_shadow(this.shadowHeld && TUNE.shadowTurns > 0);
     engine.set_depth_first(TUNE.depthFirst > 0 && !PIPELINES.depthRefused);
+    engine.set_solids_uncut(TUNE.solidsUncut > 0);
+    engine.set_looks_apart(TUNE.looksApart > 0);
     engine.set_depth_kept(TUNE.depthKept > 0);
     engine.set_over_drawn(TUNE.overDrawn > 0);
     engine.set_fields_first(TUNE.fieldsFirst > 0);
@@ -193,7 +206,9 @@ export class Levels {
     // (the making switched once the samples are: made aside at the samples before, its pipelines were made twice)
     // (straight onto the screen only with no light in the air, which is laid over a frame of light: chosen on at the
     // barest level, Advanced graphics, it draws into one, that making made aside as any)
-    const direct = this.directAsked(!!grade.bare && !((grade.airCells ?? 0) > 0), grade.samples ?? 4);
+    const air = (grade.airCells ?? 0) > 0;
+    this.told = { bare: !!grade.bare, air, samples: grade.samples ?? 4 };
+    const direct = this.directAsked(!!grade.bare && !air, grade.samples ?? 4);
     const making = makingWanted(!!grade.lite, direct);
     if (!this.samplesPending) this.plain.tell(making);
     // (the barest level's maps read plainly: a material has both bind groups, so the switch makes nothing)

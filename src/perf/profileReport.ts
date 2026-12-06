@@ -56,7 +56,7 @@ export function profileLines(found: Profile): string[] {
     + `profiled in ${found.seconds.toFixed(1)} s, ${made}`
     + (found.idle === undefined ? '' : `, the GPU kept drawing in ${((1 - found.idle) * 100).toFixed(0)}% of the frames between`)
     + (found.ahead === undefined ? '' : ` (at most ${found.ahead} of its frames still to finish)`);
-  const lines = [frame];
+  const lines = [frame, ...directLines(found.direct)];
   if (found.clockStopped && found.clockLost) lines.push(`the GPU's clock stopped ${found.clockLost.last}`);
   lines.push(...(found.failed ?? []).map((failed) => `${failed.section}: not measured (${failed.why})`));
   if (found.byParts) lines.push(...gpuPartsLines(found.byParts, found.frame));
@@ -66,6 +66,15 @@ export function profileLines(found: Profile): string[] {
   lines.push(...shownLines(found.shown));
   if (found.ladder) lines.push(...ladderLines(found.ladder));
   return lines;
+}
+
+/** Whether the engine drew the scene straight onto the screen, and what kept it from that (none before the engine
+ *  said: a report from an older build). */
+function directLines(direct: Profile['direct']): string[] {
+  if (!direct) return [];
+  const canvas = direct.hdrCanvas ? ', the canvas in extended range (HDR)' : '';
+  if (!direct.why.length) return [`the scene drawn straight onto the screen${canvas}`];
+  return [`the scene graded through a frame of light: ${direct.why.join('; ')}${canvas}`];
 }
 
 /** The frame as the browser shows it and the page's parts in it, as lines (none where it wasn't timed). */

@@ -61,6 +61,15 @@ export const TUNE = tunable('rust', {
   lowRes: 1,
   /** the scene's depth drawn ahead of its shading: what's opaque shaded once a pixel (0: in one pass) */
   depthFirst: 1,
+  /** what never leaves a pixel out drawn by pipelines that never cut (Bulwark's `set_solids_uncut`: no
+   *  `sample_mask`, no `discard`; its depth drawn first with no fragment stage), so a GPU that draws by tiles
+   *  keeps its depth test ahead of the shading (Adreno's LRZ); 0: by those that may, as all were. A profile's part
+   *  until a phone has timed it */
+  solidsUncut: 0,
+  /** each of the world's looks drawn by a pipeline of its own code alone (Bulwark's `set_looks_apart`: the joined
+   *  module compiled with the look a constant), where one pipeline of all of them sets aside the registers of the
+   *  heaviest at every pixel; 0: the joined pipelines. A profile's part until a phone has timed it */
+  looksApart: 0,
   /** the scene's depth stored as its pass ends even where nothing reads it after, a frame drawn straight onto the
    *  screen (0: let go there, as the game draws: a GPU that draws by tiles writes none back to memory, 0.7 ms of
    *  the S25's 11.5 ms frame at Very low, S293-17EC; 1: a profile's part) */

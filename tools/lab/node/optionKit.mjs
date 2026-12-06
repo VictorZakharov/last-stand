@@ -95,6 +95,11 @@ export const COMMON_OPTIONS = {
       + 'it) and opens on the hero selection screen, cold as --cold leaves it (programs --first: what its first '
       + 'frames compile at a draw)',
   },
+  hdr: {
+    kind: 'switch',
+    help: 'the page booted on a display played in HDR mode (`?hdr=1`, the S25 Edge\'s): the engine\'s canvas made '
+      + 'able to show HDR, in extended range only while a level shows it (docs/agents/tiled-gpu.md)',
+  },
   screen: {
     kind: 'screen',
     usage: 'WxH[@ratio]',
