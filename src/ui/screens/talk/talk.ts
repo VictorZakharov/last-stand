@@ -18,6 +18,7 @@ import { closedFrom, villageObject } from '../../../game/village';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
 import { villageUse } from '../../../game/villageUses';
+import { talkAt } from '../../../game/talkCam';
 import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
 import { FolkFace } from '../../folkFace';
@@ -109,6 +110,7 @@ export function openTalk(id: string): void {
   face().show(speaker.portrait ?? null);
   card.classList.remove('hidden');
   go(speaker.start(context));
+  talkAt(villageObject(speaker.id) ?? null);
   changed(true, speaker.id);
 }
 
@@ -124,6 +126,7 @@ export function closeTalk(): void {
   speaker = null;
   scholarTalk.offer = false;
   face().show(null);
+  talkAt(null);
   context = null;
   memory = null;
   changed(false, id);

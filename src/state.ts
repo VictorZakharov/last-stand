@@ -16,6 +16,8 @@ export interface GameState {
   paused: boolean;
   /** the pause menu is open: solo it stops the game, in co-op the game carries on behind it */
   menuOpen: boolean;
+  /** a talk with one of the village's folk is up: his face's place in the world (m), or none (game/talkCam.ts) */
+  talkFace: { x: number; y: number; z: number } | null;
   mode: 'menu' | 'run';
 
   // three.js core (set by core/renderer)
@@ -47,6 +49,7 @@ export const G = {
   menuOpen: false,
 
   mode: 'menu',
+  talkFace: null,
   enemies: [],
   players: [],
   projectiles: [],

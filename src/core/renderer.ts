@@ -612,6 +612,8 @@ export const viewSettled = (): boolean => rig.blend >= 1;
 export const eyesInGlide = (): boolean => rig.blend < 1 && (rig.view === 'first' || rig.fromView === 'first');
 /** Camera yaw in radians: screen-up is world (-sin, -cos) on XZ. */
 export const cameraYaw = (): number => rig.yaw;
+/** Close views: how far below the horizon the camera looks (the talk's camera eases it onto a face). */
+export const viewPitch = (): number => rig.look;
 /** the top-down view's zoom as drawn (1 the game's own, under it nearer) */
 export const cameraZoom = (): number => rig.zoom;
 /** The camera turned at once to look the way `facing` goes (a hero's heading), in every view: back from a run, out of

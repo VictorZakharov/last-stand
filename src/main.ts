@@ -66,6 +66,7 @@ import { initVillage, prepareLamps, updateVillage, closedFrom, inYard, villageOb
 import { seenShareAt } from './core/sight';
 import { initVillageMap, layOutMapAhead, setVillageMap, villageMapOpen, updateVillageMap } from './ui/villageMap';
 import { initTraining, completeStep, restartTraining } from './game/training';
+import { talkCamera } from './game/talkCam';
 import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { initQuestTracker, updateQuestTracker } from './ui/questTracker';
 import { initCrestBlow, prepareCrest, updateCrestBlow } from './ui/crestBlow';
@@ -1397,6 +1398,8 @@ function update(dt: number): void {
   const vs = heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 };
   setViewShift(vs.x, vs.y);
   const focus = cameraFocus(dt);
+  // (talking to one of the village's folk: the camera looks round with him while the card is up, game/talkCam.ts)
+  if (!photoOn()) talkCamera(dt);
   // (on the floor he stands on: the village's terrace, a stair; a free camera on the ground under it)
   updateCamera(dt, focus.pos, focus.player ? focus.player.framedHeight() : focus.height, focusFloor(focus));
   updateLowLife(dt);

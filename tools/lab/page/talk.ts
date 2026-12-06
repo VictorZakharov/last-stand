@@ -15,6 +15,7 @@ import { plantLayout } from './kitPlant';
 import { boxOf, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
 import { SCHOLAR_DESK } from '../../../src/data/houses/library';
 import { G } from '../../../src/state';
+import { cameraYaw, faceCamera } from '../../../src/core/renderer';
 import { villageObject } from '../../../src/game/village';
 import { scholarTalk } from '../../../src/world/houses/library';
 import { READ, readTime, talkAnswerable, talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
@@ -48,6 +49,65 @@ const HONEST = { ...READ };
 /** The frames line `text` is due to be given, by the game's own reading times (`readTime` with `HONEST`). */
 const dueFrames = (text: string): number =>
   Math.round(Math.min(HONEST.most, Math.max(HONEST.least, HONEST.pause + text.length * HONEST.letter)) * 60);
+
+/** his face's place while a talk is up (game/talkCam.ts sets it where the game has it, `G.talkFace`):
+ *  null on main's side of an A/B, whose measure stays green reporting "not in this tree". */
+const talkFace = (): { x: number; y: number; z: number } | null =>
+  (G as unknown as { talkFace?: { x: number; y: number; z: number } | null }).talkFace ?? null;
+
+/** how far the camera's yaw is off his face (rad), or null with no talk up */
+function faceYawErr(): number | null {
+  const f = talkFace();
+  if (!f) return null;
+  const e = G.camera.position;
+  return wrapPi(Math.atan2(-(f.x - e.x), -(f.z - e.z)) - cameraYaw());
+}
+const wrapPi = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** a point of the talk's backdrop to press and drag on: the card takes a press, never the world (its backdrop
+ *  takes every other one: the page's `#talk` over the engine's canvas, and the engine's own modal backdrop) */
+async function worldPoint(lab: Lab): Promise<PagePoint> {
+  for (const [fx, fy] of [[0.32, 0.3], [0.62, 0.3], [0.5, 0.42], [0.3, 0.52], [0.5, 0.2], [0.2, 0.4]]) {
+    const at = { x: Math.round(innerWidth * fx), y: Math.round(innerHeight * fy) };
+    await lab.mouseTo(at);
+    const el = elementUnder(at.x, at.y);
+    if (el && (el.id === 'talk' || el.tagName === 'CANVAS') && !el.closest('#talk .tk-box')) return at;
+  }
+  throw new Error('talk: no open world found to drag over');
+}
+
+/** a drag right by `px` over the world, and how the camera's yaw moved each step of it (rad) */
+async function dragYaw(lab: Lab, px: number): Promise<number[]> {
+  const at = await worldPoint(lab);
+  await lab.mouseDown(at);
+  await lab.step(2);
+  const yaw = [cameraYaw()];
+  const steps = 6;
+  for (let i = 1; i <= steps; i++) {
+    await lab.mouseTo({ x: at.x + Math.round((px * i) / steps), y: at.y });
+    await lab.step(2);
+    yaw.push(cameraYaw());
+  }
+  await lab.mouseUp({ x: at.x + px, y: at.y });
+  await lab.step(5);
+  yaw.push(cameraYaw());
+  return yaw;
+}
+
+/** walking's pace holding W: the fastest the hero goes (m/s), no walking needed */
+async function walkPace(lab: Lab): Promise<number> {
+  lab.keysHeld.add('w');
+  try {
+    let top = 0;
+    for (let i = 0; i < 40; i++) {
+      await lab.step(1);
+      top = Math.max(top, Math.hypot(G.player.vel.x, G.player.vel.z));
+    }
+    return top;
+  } finally {
+    lab.keysHeld.delete('w');
+  }
+}
 
 /** What a node's showing did: how many lines, the frames between them, the nods, and how far off the hero his face. */
 interface Revealed { node: string; lines: number; gaps: number[]; nods: number; frames: number; facing: number }
@@ -186,6 +246,19 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const programs = G.renderer.info.programs!.length;
     const closed = await frameCost(lab);
 
+    // --- looking round needs a talk up, and walking with one up is half pace ---
+    // (a drag over the world with no talk up turns nothing: the drag-look is the talk's own)
+    const shutYaw = await dragYaw(lab, 120);
+    const shutTurned = shutYaw[shutYaw.length - 1] - shutYaw[0];
+    lines.push(`no talk up: a drag over the world turned the camera ${shutTurned.toFixed(3)} rad`);
+    if (talkOpen()) problems.push('talk: a drag with no talk up opened a talk');
+    if (Math.abs(shutTurned) > 0.05) problems.push(`talk: a drag with no talk up turned the camera ${shutTurned.toFixed(3)} rad`);
+    await stand(lab, SEEN_FROM, Math.PI);
+    // (held W, no talk: the pace a talk halves)
+    const shutPace = await walkPace(lab);
+    lines.push(`no talk up: walking holds ${shutPace.toFixed(2)} m/s`);
+    await stand(lab, SEEN_FROM, Math.PI);
+
     // --- a first meeting ---
     await useByE(lab, him, problems);
     if (!talkOpen()) return { text: 'E at his table opened no talk', problems: [...problems, 'talk: E at his table opened no talk'] };
@@ -213,6 +286,55 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       problems.push(...layoutProblems('canary'));
       await unplant?.();
       unplant = null;
+    }
+
+    // --- looking round while talking: the third person turns on a drag, the first steers onto his face ---
+    if (!talkFace()) lines.push('talk look: not in this tree (no talk face)');
+    else {
+      const yawWas = cameraYaw();
+      // (third person: a drag over the world turns the camera round him, the card staying up)
+      const turned = await dragYaw(lab, 120);
+      const turnedBy = turned[turned.length - 1] - turned[0];
+      const most = Math.max(...turned.map((y, i) => Math.abs(y - turned[0])));
+      lines.push(`third person, talk up: a drag turned the camera ${turnedBy.toFixed(3)} rad (${most.toFixed(3)} most along it)`);
+      if (!talkOpen()) problems.push('talk: a drag over the world closed the talk');
+      if (turnedBy > -0.15) problems.push(`talk: a drag over the world turned the camera ${turnedBy.toFixed(3)} rad, not round him`);
+      moments.push(await lab.screen('talk-third-drag', ['third person: dragged round while talking']));
+      // (first person: faced away first, so the ease onto his face has somewhere to go from)
+      await viewAs(lab, 'first');
+      faceCamera(yawWas + 2.0);
+      await lab.step(2);
+      const err0 = faceYawErr()!;
+      await lab.step(150);
+      const err1 = faceYawErr()!;
+      lines.push(`first person, talk up: his face ${err0.toFixed(2)} rad off the view, ${err1.toFixed(2)} after it eased`);
+      moments.push(await lab.screen('talk-first-look', ['first person: the look eased onto his face while talking']));
+      if (!(err0 > 0.35)) problems.push(`talk: first person, facing away left his face ${err0.toFixed(2)} rad off (must start over 0.35)`);
+      if (!(err1 < 0.25)) problems.push(`talk: first person, his face ${err1.toFixed(2)} rad off after it eased (must settle under 0.25)`);
+      // (a drag far off him is held within a look of him, and letting go settles back onto him)
+      await lab.mouseDown(await worldPoint(lab));
+      await lab.step(2);
+      await lab.mouseTo({ x: innerWidth - 1, y: Math.round(innerHeight / 2) });
+      let widest = 0;
+      for (let i = 0; i < 30; i++) { await lab.step(1); widest = Math.max(widest, Math.abs(faceYawErr()!)); }
+      await lab.mouseUp({ x: innerWidth - 1, y: Math.round(innerHeight / 2) });
+      lines.push(`first person, talk up: dragged far, the look wandered ${widest.toFixed(2)} rad off him at most`);
+      if (widest > 1.0) problems.push(`talk: first person, a drag wandered ${widest.toFixed(2)} rad off his face (at most 1.0)`);
+      await lab.step(90);
+      const err2 = faceYawErr()!;
+      lines.push(`first person, talk up: let go, his face ${err2.toFixed(2)} rad off the view`);
+      if (err2 > 0.25) problems.push(`talk: first person, let go it never settled back onto his face (${err2.toFixed(2)} rad)`);
+      await viewAs(lab, 'third');
+      await stand(lab, SEEN_FROM, Math.PI);
+      faceCamera(yawWas - Math.PI);
+      await lab.step(5);
+      // (walking with the talk up holds half the pace it holds shut)
+      const openPace = await walkPace(lab);
+      lines.push(`talk up: walking holds ${openPace.toFixed(2)} m/s (shut: ${shutPace.toFixed(2)})`);
+      if (!talkOpen()) problems.push('talk: walking with the talk up closed it');
+      const ratio = openPace / Math.max(1e-6, shutPace);
+      if (!(ratio > 0.42 && ratio < 0.58)) problems.push(`talk: walking with the talk up holds ${openPace.toFixed(2)} m/s, ${ratio.toFixed(2)}x the shut pace (about half)`);
+      moments.push(await lab.screen('talk-slow-walk', ['walking with the talk up, at half pace']));
     }
 
     // --- himself: by the number's key; then the arrows and Enter ---
