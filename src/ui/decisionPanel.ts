@@ -13,6 +13,7 @@ import { Panel, onFrame } from './kit/panel';
 import { pressable, standIn, type PressState } from './kit/press';
 import { along, bezier, ease, easeInOut, easeOut, keyframed, now, reducedMotion, spinTurn } from './kit/motion';
 import { uiScales } from './scale';
+import { choiceAside } from './decisionAside';
 import type { PanelLook } from '../engine/ui';
 import { measure, type TextStyle } from './overlay/paint';
 
@@ -371,9 +372,11 @@ function paddingSet(mirror: HTMLElement): [number, number] | null {
  *  canary narrows it so). */
 function followFit(c: Choice, mirror: HTMLElement, f: Fit, compact: boolean): void {
   const place = f.touch ? touchPlace() : { top: TOP, most: Infinity };
-  c.wrap.style({ inset: [place.top, 0, 'auto', 0] });
+  // (beside the bag's panel with the inventory open between waves, a desktop's: `decisionAside.ts`)
+  const aside = f.touch ? { right: 0, most: Infinity } : choiceAside();
+  c.wrap.style({ inset: [place.top, aside.right, 'auto', 0] });
   const set = parseFloat(mirror.style.width);
-  const width = Number.isFinite(set) ? set : Math.min(f.touch && f.short ? 500 : WIDTH, place.most);
+  const width = Number.isFinite(set) ? set : Math.min(f.touch && f.short ? 500 : WIDTH, place.most, aside.most);
   const pad: [number, number] = paddingSet(mirror) ?? (f.short ? [8, 14] : [compact ? 10 : 18, 22]);
   c.box.style({ width, padding: [pad[0], pad[1], pad[0], pad[1]] });
   c.inner.style(f.short

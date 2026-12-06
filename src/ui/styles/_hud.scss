@@ -86,8 +86,10 @@
    In the middle of the room the bag's panel leaves at its left (`--bag-room`, ui/hud.ts `fitBagBar`), its bars
    narrowed to leave the keys room there; the chevron at the keys' right opens the skill book over them, under the
    Frenzy's pips. */
-#hud.bag #bottombar { left: calc(var(--bag-room, 100vw) / 2); }
-#hud.bag .bar { width: clamp(110px, calc(var(--bag-room, 100vw) / var(--hud, 1) / 2 - 300px), 300px); }
+#hud:is(.bag, .bag-beside) #bottombar { left: calc(var(--bag-room, 100vw) / 2); }
+#hud:is(.bag, .bag-beside) .bar { width: clamp(110px, calc(var(--bag-room, 100vw) / var(--hud, 1) / 2 - 300px), 300px); }
+/* (`.bag-beside`: a run's own bar in that room with the inventory open between waves, game/gearBetweenWaves.ts:
+   its keys as they are, no chevron and no book) */
 #bb-toggle { display: none; }
 #hud.bag #bb-toggle { position: relative; display: flex; align-self: stretch; align-items: center; width: 30px; margin: 4px 0 4px -3px;
   padding: 0; z-index: 2; color: var(--accent); cursor: $cursor-hand; background: $tray; border: none; border-radius: 0 4px 4px 0;

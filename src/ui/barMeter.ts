@@ -60,12 +60,14 @@ export const DESKTOP: BarFit = { w: 300, h: BAR_TALL, border: 0, radius: 0, text
  * What a narrow window leaves a desktop bar (px of the HUD): each takes half the row the keys leave, its label
  * drawn as its pill and its orb from `pill` wide, as its orb alone under it (the value alone in it: from the
  * owner, "on small screens lets collapse to just orbs, no bars, and current value inside orb, no max"; at 628 css px
- * the pills' words ran under the keys), from `bare` (below it the orbs go too and the keys stay), `edge` kept clear
- * at each side of the window. At 300 each whatever the window, a window 628 css px wide cut the health's and the
+ * the pills' words ran under the keys), from `bare` (below it the orbs go too and the keys stay: the least a row of
+ * the keys and the two orbs alone fits in, each orb's piece `NECK_PIECE.w` wide; at 48 the orbs went 17 px of the
+ * HUD a side before they had to, from the owner: "we cannot just hide them, they are important game elements"),
+ * `edge` kept clear at each side of the window. At 300 each whatever the window, a window 628 css px wide cut the health's and the
  * energy's words off at its edges (from play on #975's preview: "all UI should be visible,
  * if some parts cannot be fit... they need to go, but other parts need to remain visible and functional").
  */
-export const NARROW = { pill: 220, bare: 48, edge: 8 };
+export const NARROW = { pill: 220, bare: Math.ceil(NECK_PIECE.w - ORB_ROOM), edge: 8 };
 /** How far the keys' first and last frames lie over the bars' ends (px): a bar's glass and rails run under the
  *  frame's side, which has no end piece of its own to meet them. */
 export const KEYS_OVER = 3;

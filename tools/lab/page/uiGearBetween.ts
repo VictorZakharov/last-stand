@@ -4,9 +4,14 @@
 // The run is held at its choice after a wave (`Lab.holdChoice`) with a bag of finds, then I (or the touch Bag
 // button) opens it: pictured with the choice beside it at every screen, and read:
 // - the panels open, and no item of the run's bag among them (loot stays hidden until banked);
+// - on a desktop the run's bottom bar whole beside the bag's panel, none of it under it, its orbs drawn
+//   (`gearBarClear.ts`), and the choice in the middle of that room, glided there (`gearChoiceClear.ts`);
+// - the village's crest not shown over the run (it lay on the choice's title);
 // - the panels put away as the next wave's countdown begins.
 // A swap, a throw and where a thrown item goes after are `lab gearbetween`'s.
-// A canary: one of the bag's finds put in his inventory before it opens, which must be found shown.
+// Canaries: one of the bag's finds put in his inventory before it opens, which must be found shown; and on a
+// desktop the bar and the choice left in the window's middle, the bar's orbs left out, and the choice placed with
+// no glide; the crest shown again.
 import { G } from '../../../src/state';
 import { showDecision } from '../../../src/ui/hud';
 import { makeItem } from '../../../src/loot/items';
@@ -16,6 +21,8 @@ import type { Lab } from './lab';
 import { closeDecision, unfolded } from './uiDecision';
 import { touchMode } from './uiTouch';
 import type { Found } from './uiKit';
+import { barClearOfBag } from './gearBarClear';
+import { choiceGlides } from './gearChoiceClear';
 
 /** the run's bag as the choice holds it: finds that must never show */
 const BAG: RarityId[] = ['legendary', 'rare', 'common'];
@@ -23,6 +30,8 @@ const BAG: RarityId[] = ['legendary', 'rare', 'common'];
 const SETTLE_FRAMES = 4;
 /** the problem the canary must raise */
 export const GEAR_CANARY = { name: 'run\'s bag shown', what: 'a find of the run put in his inventory' };
+/** the crest's canary: the village's name shown over the run again */
+export const CREST_CANARY = { name: 'crest shown in the run', what: 'the village\'s crest shown over the run' };
 
 /** What the state set and must put back. */
 interface Held {
@@ -83,6 +92,20 @@ function bagHidden(lines: string[], problems: string[]): void {
   if (seen.length) problems.push(`gearBetween: the run's bag shown (${seen.map((item) => item.rarity).join(', ')})`);
 }
 
+/** The village's crest, which the lobby's panels bring with them, not shown over the run; with the canary, again
+ *  with it shown as the lobby shows it. */
+function crestHidden(canary: boolean, lines: string[], problems: string[]): void {
+  const crest = document.querySelector<HTMLElement>('.menu-crest');
+  if (!crest) return;
+  const shows = (): boolean => crest.checkVisibility();
+  lines.push(`  the village's crest: ${shows() ? 'shown' : 'not shown'}`);
+  if (shows()) problems.push('gearBetween: the village\'s crest shown in the run, over the choice');
+  if (!canary) return;
+  crest.style.display = 'flex';
+  if (shows()) problems.push(`gearBetween: the village's ${CREST_CANARY.name} (planted)`);
+  crest.style.display = '';
+}
+
 /** The next wave's countdown begun: the panels put away. */
 async function goneAtCountdown(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   lab.holdChoice(false);
@@ -100,8 +123,9 @@ function whyClosed(): string {
     + `in the run ${p.inRun}, alive ${p.alive}, downed ${!!p.downed})`;
 }
 
-/** What the state reads (the module's header); with the canary, a find planted in his inventory first. */
-export async function gearBetweenShown(lab: Lab, canary: boolean): Promise<Found> {
+/** What the state reads (the module's header), the bar against the bag's panel where `desktop`; with the canary,
+ *  a find planted in his inventory first. */
+export async function gearBetweenShown(lab: Lab, canary: boolean, desktop = false): Promise<Found> {
   const lines: string[] = [];
   const problems: string[] = [];
   if (canary && held && G.run?.bag[0]) {
@@ -120,6 +144,9 @@ export async function gearBetweenShown(lab: Lab, canary: boolean): Promise<Found
     return { lines, problems };
   }
   bagHidden(lines, problems);
+  crestHidden(canary, lines, problems);
+  if (desktop) await barClearOfBag(lab, canary, lines, problems);
+  if (desktop) await choiceGlides(lab, canary, lines, problems);
   await goneAtCountdown(lab, lines, problems);
   return { lines, problems };
 }

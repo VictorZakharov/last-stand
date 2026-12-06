@@ -34,7 +34,7 @@ import {
   type Centred, type DrawnBar,
 } from './barMeter';
 import { followToggle, makeToggle, type Toggle } from './barToggle';
-import { barWidth, inBag, roomNow, touchBarWidth } from './barRoom';
+import { BAR_ASIDE, barWidth, besideBag, inBag, roomNow, touchBarWidth } from './barRoom';
 import { statusRowOver } from './statusRowAt';
 import { BAR_ORNAMENTS } from './barPlants';
 
@@ -298,14 +298,17 @@ function follow(): void {
   piecesAhead(touch);
   const shows = pageShows(page);
   const bag = !touch && inBag();
+  // (beside the bag's panel: as its key bar, or a run's own bar with the inventory open between waves, which lay
+  // under the panel, its energy's orb and half its bar hidden)
+  const aside = !touch && besideBag();
   // (boxes read as last laid out, like `minimapColumn.ts`: calling `rect()` / `bagRoom()` without `holdLayout` after
   // `Sheet(menu)` mutated panels triggered a full synchronous Rust Taffy layout in the middle of `beginFrame()`)
-  const room = touch ? 0 : roomNow(bag);
+  const room = touch ? 0 : roomNow(aside);
   const plain = touch ? touchBarWidth() : barWidth(false, 0);
-  const beside = !touch && (bag || room > 0) ? barWidth(true, room) : null;
-  const wanted = bag && beside !== null ? beside : plain;
+  const beside = !touch && (aside || room > 0) ? barWidth(true, room) : null;
+  const wanted = aside && beside !== null ? beside : plain;
   // (a bar too narrow to draw is made at the least and left out of the row: the keys keep the middle)
-  const bare = !touch && wanted < NARROW.bare;
+  const bare = !touch && (wanted < NARROW.bare || BAR_ASIDE.orbsOff);
   const least = (w: number): number => (touch ? w : Math.max(w, NARROW.bare));
   const width = least(wanted);
   const late = BAR_ORNAMENTS.late;
@@ -317,7 +320,7 @@ function follow(): void {
   drawn ??= make(touch, width, !shows);
   const d = drawn;
   if (!touch) {
-    const other = bag ? least(plain) : beside === null ? 0 : least(beside);
+    const other = aside ? least(plain) : beside === null ? 0 : least(beside);
     keepPairs(d, widthsKept(d, width, late ? 0 : other));
     showPair(d, d.pairs.get(width)!);
   }
@@ -341,7 +344,7 @@ function follow(): void {
     d.root.style({ inset: [12 / k, 'auto', 'auto', 10 / k + 54] });
   } else {
     // (with the bag open, in the middle of the room its panel leaves at the window's left)
-    const right = bag ? (innerWidth - room) / (uiScales.hud || 1) : 0;
+    const right = aside ? (innerWidth - room) / (uiScales.hud || 1) : 0;
     d.root.style({ inset: ['auto', right, BAR_FOOT, 0] });
     d.lifeAt.show(!bare);
     d.energyAt.show(!bare);
