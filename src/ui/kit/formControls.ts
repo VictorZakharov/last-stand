@@ -1,38 +1,30 @@
-// A form's ticked boxes and sliders on the kit (#973: the pause menu's settings, the bug report's, photo mode's), drawn
-// as Chrome draws its own in the page's light scheme with an `accent-color`: a box white and grey-edged, filled with
-// the accent and ticked once checked; a slider's track grey (dark beside a light accent, as Chrome's), filled with the accent to its value, a round thumb of the
-// accent there. The page's input stays on the page out of sight (`.kit-mirror`), its value and checked state what's
+// A form's ticked boxes and sliders in the game's gold and dark (the pause menu's settings, the bug report's, the
+// co-op fire's and the colour picker's): a box white and grey-edged, filled with the accent and ticked once checked;
+// a slider's dark well of a track, filled with the gold to its value, a gold thumb with a dark rim and a glow over
+// it. The page's input stays on the page out of sight (`.kit-mirror`), its value and checked state what's
+// drawn; a click forwarded to it ticks it (`forward.ts`), a press dragged along a slider moves it (`altForms.ts`).
+// the accent and ticked once checked; a slider's dark well of a track, filled with the gold to its value, a gold thumb of
+// a glow over it. The page's input stays on the page out of sight (`.kit-mirror`), its value and checked state what's
 // drawn; a click forwarded to it ticks it (`forward.ts`), a press dragged along a slider moves it (`altForms.ts`).
 import { Panel } from './panel';
 import { accent } from '../diagFrame';
 import type { TextStyle } from '../overlay/paint';
 import { BODY } from './sheetRules';
+import { TOUCH } from '../controlsSheet';
+import { draggedSlider } from '../altForms';
+import { FRAME, HIGHLIGHT, WELL, alpha } from './theme';
 
 /** a box's border and fill unticked (Chrome's light scheme), and its tick's colour on a light accent */
 const UNTICKED = { fill: '#ffffff', border: '#767676' };
 const TICK = '#101010';
-/** a slider's track (its height, px) and thumb (its side, px), the track's unfilled colour */
-const TRACK = 4;
+/** a slider's track (its height, px) and thumb (its side, px) */
+const TRACK = 8;
 const THUMB = 16;
-const TRACK_FILL = '#efefef';
-const TRACK_EDGE = '#b2b2b2';
-/** The track Chrome draws beside a light accent (its contrast with white under 3): its dark scheme's, twice as tall
- *  (read off main's Play together, the game's gold accent: 10 device px at the UI's 1.28, a 1 px edge). */
-const DARK_TRACK = { height: 8, fill: '#3b3b3b', edge: '#7c7c7c' };
-/** Under this contrast with white an accent counts as light (Chromium's `accent-color` choice of scheme). */
-const LIGHT_CONTRAST = 3;
-
-/** `colour`'s (`#rrggbb`) contrast with white, as WCAG reckons it. */
-function contrastWithWhite(colour: string): number {
-  const hex = /^#([0-9a-f]{6})$/i.exec(colour)?.[1];
-  if (!hex) return 21;
-  const channel = (at: number): number => {
-    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
-  return 1.05 / (luminance + 0.05);
-}
+/** a finger's thumb (its side, px) and core (its side, px) on touch */
+const TOUCH_THUMB = 20;
+const TOUCH_CORE = 8;
+/** the thumb's gold core (its side, px) */
+const CORE = 6;
 
 /** A control drawn for an input: what it shows followed each frame. */
 export interface Control {
@@ -75,39 +67,52 @@ function shareOf(input: HTMLInputElement): number {
   return max > min ? Math.min(1, Math.max(0, (Number(input.value) - min) / (max - min))) : 0;
 }
 
-/** `input`'s slider drawn across `panel`: its track, filled to its value, and its thumb there. */
+/** `input`'s slider drawn across `panel`: a dark railed track, the gold fill to its value, and a dark thumb
+ *  with a gold rim and core over it, unmistakable at rest; the thumb glows only while the pointer hovers it or drags
+ *  it (`hovered`, or `altForms.ts`'s drag). The kit forwards the pointer's enter and leave to the page's input as it
+ *  moves over what's drawn for it (`kit/forward.ts`), which these listeners hear. */
 export function slider(panel: Panel, input: HTMLInputElement): Control {
-  // (the track across the whole slider, as Chrome's; the thumb's travel the track less its side, its middle at
+  // (the track across the whole slider; the thumb's travel the track less its side, its middle at
   // either end half a thumb in, and the fill reaching its middle: a half thumb's cap, then a share of the travel)
   const across = new Panel(panel, { position: 'absolute', inset: 0, direction: 'column', justify: 'center' });
   const track = new Panel(across, { height: TRACK, border: 1, direction: 'row' },
-    { fill: TRACK_FILL, border: TRACK_EDGE, radius: TRACK / 2 });
+    { fill: WELL, border: alpha(FRAME, 0.65), radius: TRACK / 2 });
   // (the cap a px longer, under the share's start: edge to edge, a seam showed between them)
   const cap = new Panel(track, { position: 'absolute', inset: [0, 'auto', 0, 0], width: THUMB / 2 + 1 });
   const reach = new Panel(track, { grow: 1, height: '100%', margin: [0, THUMB / 2, 0, THUMB / 2] });
   const filled = new Panel(reach, { height: '100%' });
   const travel = new Panel(panel, { position: 'absolute', inset: [0, THUMB / 2, 0, THUMB / 2] });
-  const thumb = new Panel(travel, { position: 'absolute', width: THUMB, height: THUMB },
-    { radius: THUMB / 2 });
+  const thumb = new Panel(travel, { position: 'absolute', width: THUMB, height: THUMB, border: 2 });
+  const core = new Panel(thumb, { position: 'absolute', width: CORE, height: CORE });
   let shown = '';
+  let hovered = false;
+  input.addEventListener('pointerenter', () => { hovered = true; });
+  input.addEventListener('pointerleave', () => { hovered = false; });
   return {
     follow(): void {
       const colour = accent();
+      const side = TOUCH() ? TOUCH_THUMB : THUMB;
+      const dot = TOUCH() ? TOUCH_CORE : CORE;
+      const lit = hovered || draggedSlider() === input;
       const share = shareOf(input);
-      const key = `${share} ${colour}`;
+      const key = `${share} ${colour} ${side} ${lit}`;
       if (key === shown) return;
       shown = key;
       const at = `${Number((share * 100).toFixed(3))}%` as const;
-      const dark = contrastWithWhite(colour) < LIGHT_CONTRAST;
-      const tall = dark ? DARK_TRACK.height : TRACK;
-      track.style({ height: tall });
-      track.look({ fill: dark ? DARK_TRACK.fill : TRACK_FILL, border: dark ? DARK_TRACK.edge : TRACK_EDGE,
-        radius: tall / 2 });
-      cap.look({ fill: colour, radius: [tall / 2, 0, 0, tall / 2] });
+      track.look({ fill: WELL, border: alpha(FRAME, 0.65), radius: TRACK / 2 });
+      cap.look({ fill: colour, radius: [TRACK / 2, 0, 0, TRACK / 2] });
       filled.style({ width: at });
-      filled.look({ fill: colour });
-      thumb.style({ inset: ['50%', 'auto', 'auto', at], margin: [-THUMB / 2, 0, 0, -THUMB / 2] });
-      thumb.look({ fill: colour, radius: THUMB / 2 });
+      filled.look({ fill: [HIGHLIGHT, colour] });
+      travel.style({ inset: [0, side / 2, 0, side / 2] });
+      reach.style({ margin: [0, side / 2, 0, side / 2] });
+      cap.style({ width: side / 2 + 1 });
+      thumb.style({ width: side, height: side, inset: ['50%', 'auto', 'auto', at],
+        margin: [-side / 2, 0, 0, -side / 2] });
+      thumb.look({ fill: WELL[1], border: colour, radius: side / 2,
+        shadow: lit ? { blur: 8, color: 'rgba(240,200,96,.55)' } : { blur: 0, color: 'rgba(0,0,0,0)' } });
+      core.style({ width: dot, height: dot, inset: ['50%', 'auto', 'auto', '50%'],
+        margin: [-dot / 2, 0, 0, -dot / 2] });
+      core.look({ fill: colour, radius: dot / 2 });
     },
   };
 }

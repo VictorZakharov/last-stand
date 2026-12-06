@@ -35,6 +35,9 @@ export function dragAltRange(at: Point): void {
   if (field.value !== before) field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/** The range slider being dragged now, if any (the kit's thumb glows for it while a hover alone glows too). */
+export const draggedSlider = (): HTMLInputElement | null => range?.input ?? null;
+
 export function endAltRange(): boolean {
   if (!range) return false;
   const { input, initial } = range;

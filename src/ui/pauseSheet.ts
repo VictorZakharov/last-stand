@@ -5,7 +5,7 @@
 // listened to by `menus.ts` and the tabs' modules as before; How to play (`#help`) shares the controls' help, and the
 // install dialog opens over it. Sizes are px of the lobby's scale. Not drawn: the box's red glow is a single fill
 // round its top's middle (CSS's ellipse over its gradient), a lit tab's line along its top.
-import { drawModal, windowShare } from './modalSheet';
+import { drawModal, finger, windowShare } from './modalSheet';
 import { mediaQuery, SHORT, TOUCH } from './controlsSheet';
 import { CONTROLS_HELP } from './controlsHelpSheet';
 import { COLOUR_PICKER } from './colourPickerSheet';
@@ -230,7 +230,8 @@ const SHEET: Sheet = [
   { at: '.opt-level', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 8 },
     text: { size: 13, color: INK_DIM } },
   { at: '.opt-level > span', box: { width: 76, shrink: 0 } },
-  { at: '.opt-row .opt-level input', box: { grow: 1, width: 'auto', minWidth: 0, height: 16, margin: 2 } },
+  { at: '.opt-row .opt-level input', box: () => ({ grow: 1, width: 'auto', minWidth: 0,
+    height: TOUCH() ? finger(28) : 20, margin: 2 }) },
   { at: '.opt-level output', box: { width: 40, shrink: 0 }, text: { color: INK, align: 'end' } },
   { at: '.hour-row .opt-level', box: { width: '100%' } },
   { at: '.hour-row .opt-level output', box: { width: 72 } },

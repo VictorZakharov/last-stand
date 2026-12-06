@@ -1482,6 +1482,13 @@ const HDR_NOTES: Record<HdrStatus, string> = {
   on: '(on)', off: '', 'sdr-display': '(no HDR display)', unsupported: '(not in this browser)', starting: '(starting)',
   reload: '(reload to switch)', quality: '(off below High)',
 };
+/** The gold fill of a themed slider's track (`styles/_modals.scss`): the share of its range up to its value. */
+function paintRange(input: HTMLInputElement): void {
+  const min = Number(input.min || '0'), max = Number(input.max || '100');
+  const share = max > min ? (Number(input.value) - min) / (max - min) : 0;
+  input.style.setProperty('--fill', `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%`);
+}
+
 function renderHdrOptions(): void {
   const s = hdrSettings(), status = hdrStatus();
   document.querySelectorAll<HTMLElement>('#opt-hdr button').forEach((b) => b.classList.toggle('active', b.dataset.hdr === s.mode));
@@ -1490,6 +1497,8 @@ function renderHdrOptions(): void {
   $('.hdr-levels').classList.toggle('hidden', status !== 'on');
   $<HTMLInputElement>('#opt-hdr-paper').value = String(s.paper);
   $<HTMLInputElement>('#opt-hdr-peak').value = String(s.peak);
+  paintRange($<HTMLInputElement>('#opt-hdr-paper'));
+  paintRange($<HTMLInputElement>('#opt-hdr-peak'));
   $('#opt-hdr-paper-value').textContent = `${Math.round(s.paper * 100)}%`;
   $('#opt-hdr-peak-value').textContent = `${Math.max(s.peak, s.paper).toFixed(1)}×`;
 }
@@ -1515,6 +1524,7 @@ function renderVolumeOptions(): void {
     const share = volumes[input.dataset.volume as keyof Volumes];
     input.value = String(share);
     input.nextElementSibling!.textContent = `${Math.round(share * 100)}%`;
+    paintRange(input);
   });
 }
 
@@ -1567,6 +1577,7 @@ function renderHourOption(): void {
   const h = held ?? hourNow();
   const clock = `${Math.floor(h)}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
   $<HTMLInputElement>('#opt-hour').value = String(held ?? -0.5);
+  paintRange($<HTMLInputElement>('#opt-hour'));
   $('#opt-hour-value').textContent = held === null ? `Auto ${clock}` : clock;
 }
 

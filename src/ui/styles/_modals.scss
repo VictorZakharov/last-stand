@@ -167,7 +167,48 @@ body.touch .recording-controls .btn { min-height: calc(36px / var(--ui, 1)); }
 .profile-parts li { margin: 1px 0; }
 .opt-level { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); cursor: $cursor-hand; }
 .opt-level > span { width: 76px; }
-.opt-row .opt-level input { flex: 1; width: auto; min-width: 0; height: 16px; }
+/* a themed slider: a dark railed track, the gold fill to its value (`--fill`, painted by ui/menus.ts),
+   and a dark thumb with a gold rim and core over it, unmistakable at rest; the thumb glows only under the
+   pointer or while dragged (styled for WebKit's and Firefox's sliders alike) */
+.opt-row .opt-level input[type='range'] { flex: 1; width: auto; min-width: 0; height: 20px; margin: 0; padding: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: $cursor-hand; --fill: 50%; }
+.opt-row .opt-level input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;
+  background: linear-gradient(var(--highlight), var(--accent)) 0 / var(--fill) 100% no-repeat, $well;
+  box-shadow: inset 0 0 0 1px rgba($frame, .65), inset 0 1px 2px rgba(0, 0, 0, .8); }
+.opt-row .opt-level input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; appearance: none;
+  box-sizing: border-box; width: 16px; height: 16px; margin-top: -4px; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 30%, #0a0909 34%);
+  border: 2px solid var(--accent);
+  cursor: $cursor-hand; }
+.opt-row .opt-level input[type='range']::-moz-range-track { height: 8px; border-radius: 4px; background: #0a0909;
+  box-shadow: inset 0 0 0 1px rgba($frame, .65), inset 0 1px 2px rgba(0, 0, 0, .8); }
+.opt-row .opt-level input[type='range']::-moz-range-progress { height: 8px; border-radius: 4px;
+  background: linear-gradient(var(--highlight), var(--accent)); }
+.opt-row .opt-level input[type='range']::-moz-range-thumb { box-sizing: border-box; width: 12px; height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 30%, #0a0909 34%);
+  border: 2px solid var(--accent);
+  cursor: $cursor-hand; }
+/* the glow comes out under the pointer and while dragged alone: never at rest */
+.opt-row .opt-level input[type='range']:hover::-webkit-slider-thumb,
+.opt-row .opt-level input[type='range']:active::-webkit-slider-thumb {
+  box-shadow: 0 0 12px rgba(240, 200, 96, .8); }
+.opt-row .opt-level input[type='range']:hover::-moz-range-thumb,
+.opt-row .opt-level input[type='range']:active::-moz-range-thumb {
+  box-shadow: 0 0 12px rgba(240, 200, 96, .8); }
+.opt-row .opt-level input[type='range']:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.opt-row .opt-level input[type='range']:disabled { cursor: $cursor; opacity: .45; }
+/* its glow eases in for motion alone; reduced motion gets the state change at once */
+@media (prefers-reduced-motion: no-preference) {
+  .opt-row .opt-level input[type='range']::-webkit-slider-thumb { transition: box-shadow .15s ease; }
+  .opt-row .opt-level input[type='range']::-moz-range-thumb { transition: box-shadow .15s ease; }
+}
+/* a finger's height whatever the UI's scale (the box is zoomed: at a small scale they were 20 css px) */
+body.touch .opt-row .opt-level input[type='range'] { height: calc(28px / var(--ui, 1)); }
+body.touch .opt-row .opt-level input[type='range']::-webkit-slider-thumb { width: calc(20px / var(--ui, 1));
+  height: calc(20px / var(--ui, 1)); margin-top: calc(-6px / var(--ui, 1)); }
+body.touch .opt-row .opt-level input[type='range']::-moz-range-thumb { width: calc(16px / var(--ui, 1));
+  height: calc(16px / var(--ui, 1)); }
 .opt-level output { width: 40px; text-align: right; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
 .hour-row .opt-level { width: 100%; }
 .hour-row .opt-level output { width: 72px; }
