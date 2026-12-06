@@ -151,6 +151,12 @@ export class Engine {
      */
     crowd_shape(body: number, numbers: Float64Array | number[]): void;
     /**
+     * What keeps the scene from being drawn straight onto the screen now, a bit each: 1 the screen has no sRGB
+     * view, 2 more than one sample a pixel, 4 the scene isn't the screen's size, 8 a photo's look, 16 the grade
+     * draws HDR, 32 the game didn't ask for it (none: it is, or will be once its making's pipelines are made).
+     */
+    direct_blocks(): number;
+    /**
      * A record drawn on a node every frame it's seen: `record` as the page writes one, its matrix the node's after
      * `offset` (16 floats) where `placed`, else `offset` alone; on `skin`'s bones (`u32::MAX`: none); culled by a
      * sphere `reach` round the node (0: not here).
@@ -189,8 +195,9 @@ export class Engine {
      */
     globals(): number;
     /**
-     * Whether the canvas was made in extended range: a float16 canvas whose values past 1 show brighter than the
-     * screen's white on a display in HDR mode. The grade's HDR numbers (`Pass.hdr`) say what it draws there.
+     * Whether the canvas can be drawn in extended range: a float16 canvas whose values past 1 show brighter than the
+     * screen's white on a display in HDR mode. The grade's HDR numbers (`Pass.hdr`) say what it draws there. It's
+     * configured SDR while the scene is drawn straight onto it (`screen_hdr` says how it is now).
      */
     hdr(): boolean;
     /**
@@ -386,6 +393,10 @@ export class Engine {
      */
     resize_scene(width: number, height: number): void;
     /**
+     * Whether the canvas is configured in extended range now (a harness's, and a profile's note).
+     */
+    screen_hdr(): boolean;
+    /**
      * The light in the air, as a game states it (`Gpu::set_air`: `AIR_FLOATS` numbers).
      */
     set_air(numbers: Float32Array | number[]): void;
@@ -455,6 +466,11 @@ export class Engine {
      */
     set_look(numbers: Float32Array | number[]): void;
     /**
+     * Each look of a joined shader drawn by pipelines of its own, or all by the joined ones
+     * (`Gpu::set_looks_apart`).
+     */
+    set_looks_apart(on: boolean): void;
+    /**
      * The marks laid on the world's surfaces (`Engine::set_marks`: `count` of `marks::FLOATS` numbers each).
      */
     set_marks(numbers: Float32Array | number[], count: number): void;
@@ -484,6 +500,11 @@ export class Engine {
      */
     set_over_drawn(on: boolean): void;
     /**
+     * The particles drawn at a quarter of the scene's pixels where it's drawn straight onto the screen
+     * (`Gpu::set_particles_quarter`).
+     */
+    set_particles_quarter(on: boolean): void;
+    /**
      * The scene's maps read plainly, or as they are (`Gpu::set_plain_maps`).
      */
     set_plain_maps(on: boolean): void;
@@ -507,6 +528,10 @@ export class Engine {
      * A skinned mesh in the depth drawn first too, or not (`Gpu::set_skinned_first`).
      */
     set_skinned_first(on: boolean): void;
+    /**
+     * What never cuts drawn by pipelines that never cut, or by those that may (`Gpu::set_solids_uncut`).
+     */
+    set_solids_uncut(on: boolean): void;
     /**
      * The frame's particles, 8 floats each (where it is, how wide, its colour): those blended by their alpha,
      * and those added. Kept until set again.
@@ -923,6 +948,7 @@ export interface InitOutput {
     readonly engine_crowd_program: (a: number, b: number, c: number, d: number) => void;
     readonly engine_crowd_set_off: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly engine_crowd_shape: (a: number, b: number, c: number, d: number) => void;
+    readonly engine_direct_blocks: (a: number) => number;
     readonly engine_draw_on_node: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly engine_draws_direct: (a: number) => number;
     readonly engine_drop_instances: (a: number, b: number) => void;
@@ -979,6 +1005,7 @@ export interface InitOutput {
     readonly engine_resize: (a: number, b: number, c: number) => void;
     readonly engine_resize_both: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_resize_scene: (a: number, b: number, c: number) => void;
+    readonly engine_screen_hdr: (a: number) => number;
     readonly engine_set_air: (a: number, b: number, c: number) => void;
     readonly engine_set_bloom: (a: number, b: number) => void;
     readonly engine_set_bloom_share: (a: number, b: number) => void;
@@ -995,6 +1022,7 @@ export interface InitOutput {
     readonly engine_set_lights_apart: (a: number, b: number, c: number) => void;
     readonly engine_set_lit_mode: (a: number, b: number, c: number) => void;
     readonly engine_set_look: (a: number, b: number, c: number) => void;
+    readonly engine_set_looks_apart: (a: number, b: number) => void;
     readonly engine_set_marks: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_custom: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_params: (a: number, b: number, c: number, d: number) => void;
@@ -1003,12 +1031,14 @@ export interface InitOutput {
     readonly engine_set_node_parent: (a: number, b: number, c: number) => void;
     readonly engine_set_outline: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
     readonly engine_set_over_drawn: (a: number, b: number) => void;
+    readonly engine_set_particles_quarter: (a: number, b: number) => void;
     readonly engine_set_plain_maps: (a: number, b: number) => void;
     readonly engine_set_plain_only: (a: number, b: number) => void;
     readonly engine_set_quality: (a: number, b: number, c: number) => void;
     readonly engine_set_sight: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_sight_roofs: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_skinned_first: (a: number, b: number) => void;
+    readonly engine_set_solids_uncut: (a: number, b: number) => void;
     readonly engine_set_sprites: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_volume: (a: number, b: number, c: number, d: number) => void;
     readonly engine_show_kept: (a: number, b: number, c: number, d: number) => void;
@@ -1156,12 +1186,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1280: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1280_272: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1280_273: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2435: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2460: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1285: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1298: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1298_277: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1298_278: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2453: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2478: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1303: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

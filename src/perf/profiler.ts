@@ -96,6 +96,9 @@ export interface Profile {
   ladder?: ShownLadder;
   /** on the Rust engine: the frame's time by its parts, each timed within the one frame (`gpuParts.ts`) */
   byParts?: GpuParts;
+  /** on the Rust engine: whether the scene is drawn straight onto the screen, and what keeps it from that
+   *  (`Levels.directSaid`), with whether the canvas was made in extended range */
+  direct?: { why: string[]; hdrCanvas: boolean };
 }
 
 /** the turns of a page's part: its frames' intervals step by the display's refresh, so more of them, and averaged */
@@ -596,6 +599,8 @@ export async function profile(options: ProfileOptions = {}): Promise<Profile> {
     if (!twice) return undefined;
     return waitForGpu().then(once);
   };
+  // (said as the profile starts: its parts switch what decides it)
+  const direct = RUST.bridge?.levels.directSaid();
   const all = options.parts ?? frameParts();
   const parts = all.filter((part) => !part.untimed);
   const untimed = all.filter((part) => part.untimed).map((part) => ({ name: part.name, why: part.untimed! }));
@@ -693,7 +698,7 @@ export async function profile(options: ProfileOptions = {}): Promise<Profile> {
     const clockLost = ENGINE_FRAMES.lost ? { frames: ENGINE_FRAMES.lost, last: ENGINE_FRAMES.lastLost } : undefined;
     const gpuTimed = engineTimed && !clockStopped && !clockLost;
     const sections = failed.length ? failed : undefined;
-    return { ...found, gpuTimed, clockStopped, clockLost, idle, ahead, byParts, failed: sections };
+    return { ...found, gpuTimed, clockStopped, clockLost, idle, ahead, byParts, direct, failed: sections };
   } finally {
     keepAwake('profile', false);
     drawEveryFrame(false);

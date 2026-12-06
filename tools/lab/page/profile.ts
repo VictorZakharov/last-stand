@@ -101,11 +101,17 @@ function compiledByFrameParts(found: Profile): number {
  *  thing whole, and the grass in it draws its blades into the depth, and the engine makes each pipeline only as a
  *  place is first asked for (Bulwark c9e506c: 15 and 12 in the lab's village, over the 24 the rest may make); at Low
  *  and Very low the lit shader's part draws with the shader made for the plain levels, a pipeline of its own for
- *  each of the scene's (#824: 72 in the forest over the shoulder, which failed every profile at Very low) */
+ *  each of the scene's (#824: 72 in the forest over the shoulder, which failed every profile at Very low); and a
+ *  tiled GPU's switches, each "without" a making of the lit pipelines the game doesn't draw with (pipelines that
+ *  never cut, each look's own: 27 in the crypt at Very low, which failed the profile there) */
 const OWN_PIPELINES = [
   'the scene\'s depth drawn first',
   'the grass left out of the depth drawn first',
   'the lit shader whole',
+  'what never cuts drawn by pipelines that may',
+  'the depth drawn first, and what never cuts',
+  'the world\'s looks by one pipeline',
+  'the depth drawn first, the looks joined',
 ];
 
 /** Whether a part's pipelines are its own, meant (the lit shading's own parts, the depth drawn first's). */
