@@ -537,9 +537,11 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): { sides: { group: Node
 }
 
 /** A hearth in the middle of a wall (the wall's frame: `side`, 0 its middle, facing +z): a stone chimney breast, its
- *  opening, logs on firedogs, its fire, a mantel; the fire's light (casting). Its circle into `obstacles`. */
+ *  opening, logs on firedogs, its fire, a mantel; the fire's light (casting). Its circle into `obstacles`. `fire`
+ *  overrides the fire's build where one hearth must burn livelier without the others changing (the house of records':
+ *  read from grazing angles, its small fire hid behind the breast's pillars as no fire at all). */
 export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, updaters: Updater[],
-  obstacles: Obstacle[]): void {
+  obstacles: Obstacle[], fire?: { radius?: number; height?: number; glow?: number; embers?: number }): void {
   const h = new Node();
   h.position.copy(at);
   h.rotation.y = turn;
@@ -576,8 +578,8 @@ export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, u
   staticShadow(light);
   g.add(light);
   buildFire(g, {
-    at: world(0, 0.06, 0.42), radius: 0.42, height: 0.85, dish: 0, light, intensity: HEARTH.intensity,
-    smoke: 0, smokeColour: 0x2a2826, embers: 4, logs, glow: 0.7,
+    at: world(0, 0.06, 0.42), radius: fire?.radius ?? 0.42, height: fire?.height ?? 0.85, dish: 0, light,
+    intensity: HEARTH.intensity, smoke: 0, smokeColour: 0x2a2826, embers: fire?.embers ?? 4, logs, glow: fire?.glow ?? 0.7,
   }, updaters);
   const o = world(0, 0, D / 2);
   obstacles.push({ x: o.x, z: o.z, r: 0.75, h: high });
