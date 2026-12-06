@@ -223,7 +223,9 @@ const RECORDS_COTTAGE: Cottage = { x: -14.2, z: -3.4, facing: 0.22, size: 1, pat
 const LIVING_WING = { size: 0.9, loft: 1.2 };
 export const COTTAGES: readonly Cottage[] = [
   RECORDS_COTTAGE,
-  { x: -21.6, z: -6.2, facing: 0.62, size: 0.85, path: [[-19.4, -3.4], [-18.2, 1.0], [-17.8, 5.6]] },
+  // (moved south-west off the house of records and its wing, till the top-down view reads two houses apart, not one
+  // double house: its footpath's start moved with its door, joining its old way to the road as before)
+  { x: -25.0, z: -12.0, facing: 0.62, size: 0.85, path: [[-22.9, -8.3], [-21.0, -5.2], [-19.4, -3.4], [-18.2, 1.0], [-17.8, 5.6]] },
   { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
   { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
   // (this one and the next but one moved aside for the training yard grown half again, its sides near them)
