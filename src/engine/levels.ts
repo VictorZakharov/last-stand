@@ -200,6 +200,7 @@ export class Levels {
     engine.set_solids_uncut(TUNE.solidsUncut > 0);
     engine.set_looks_apart(TUNE.looksApart > 0);
     engine.set_depth_kept(TUNE.depthKept > 0);
+    engine.set_particles_quarter(TUNE.particlesQuarter > 0);
     engine.set_over_drawn(TUNE.overDrawn > 0);
     engine.set_fields_first(TUNE.fieldsFirst > 0);
     engine.set_skinned_first(TUNE.skinnedFirst > 0);

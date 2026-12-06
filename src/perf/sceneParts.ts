@@ -94,7 +94,7 @@ function pixelsPart(): ScenePart {
 type EngineSwitch = 'points' | 'ownPoints' | 'nearLamps' | 'lampShadows' | 'bloom' | 'shadows' | 'see' | 'debug' | 'nearFirst' | 'shine' | 'solidSee' | 'shadowTurns' | 'lowRes'
   | 'depthFirst' | 'scene' | 'fieldsFirst' | 'fieldsPlaced' | 'grassShaded' | 'sightFog' | 'overCleared'
   | 'plainShader' | 'houseSmooth' | 'openingSky' | 'bareLit' | 'plainMaps' | 'barePattern' | 'bareGround'
-  | 'depthKept' | 'overDrawn' | 'solidsUncut' | 'looksApart';
+  | 'depthKept' | 'overDrawn' | 'particlesQuarter' | 'solidsUncut' | 'looksApart';
 
 /** A part of the Rust engine's frame, switched by one of its tuned numbers (`TUNE` in engine/globals.ts), and put
  *  back to the number it found: a part whose "with" is the old way (`fieldsPlaced`, `overCleared`) left the game
@@ -212,6 +212,9 @@ function engineParts(): ScenePart[] {
     tunedPart('the scene\'s depth stored as its pass ends, as it was (without: let go where nothing reads it '
       + 'after, as the game draws)', 'depthKept', 0, 1),
     tunedPart('what\'s over the scene: the labels, the outline, the panels, the edges', 'overDrawn', 0),
+    // (where the scene is drawn straight onto the screen, on frames with a particle)
+    tunedPart('the particles drawn with the scene, as they were (without: at a quarter of the screen\'s pixels, '
+      + 'laid onto it, as the game draws)', 'particlesQuarter', 1, 0),
     // (at Low and Very low alone, where the two shaders draw one frame: what the whole shader's untaken
     // branches cost a pixel. An Adreno 810's lit shading was 11.9 ms of its 38.5 ms frame at Very low, 4YT2-QTZW)
     // (not timed where the other shaders' making never drew a frame in this visit, a boot at a plain level: its

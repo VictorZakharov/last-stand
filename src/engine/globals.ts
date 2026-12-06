@@ -74,6 +74,11 @@ export const TUNE = tunable('rust', {
    *  screen (0: let go there, as the game draws: a GPU that draws by tiles writes none back to memory, 0.7 ms of
    *  the S25's 11.5 ms frame at Very low, S293-17EC; 1: a profile's part) */
   depthKept: 0,
+  /** the particles drawn at a quarter of the screen's pixels where the scene is drawn straight onto it (Very low),
+   *  against its depth brought down and laid onto it once (Bulwark's `set_particles_quarter`): a cast's blended
+   *  particles covered the screen once over and more, and the S25 paid 4 ms for a third of it; 0: with the scene,
+   *  as they were (a profile's part) */
+  particlesQuarter: 1,
   /** what's over the scene drawn: the edges, the outline, the labels, the panels (0: none, a profile's: each is
    *  a pass on the screen the GPU's clock doesn't see where the scene's pass ends the frame) */
   overDrawn: 1,
