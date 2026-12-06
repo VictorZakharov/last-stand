@@ -21,6 +21,11 @@ const FRAME = { out: 1.45, grand: 0.45, up: 0.55, lowest: 1.0, aim: 0.14, grandA
  *  the height, from the foot. */
 export interface Covered { side: number; foot: number }
 
+/** The loft's bedside stand is looked at along the loft, not through its railing: its piece faces the room over the
+ *  rail, and the shot from there looks through it. Its shot stands west of the spot along the loft instead, inside
+ *  the railing, looking east at it. */
+const LOFT_STAND_TURN = -Math.PI / 2;
+
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
 /** The shot of `spot` with `id` standing on it (or none), framed in what `covered` leaves of a screen `aspect` wide. */
@@ -30,10 +35,12 @@ export function spotShot(spot: SpotId, id: DecorId | null, aspect: number, cover
   const [hx, hz] = HOUSES.home.half;
   const floor = at.on === 'loft' ? HOME_LOFT.top : 0;
   const out = FRAME.out + (grand ? FRAME.grand : 0);
+  // (the loft's bedside stand faces the room over its railing: stand along the loft instead, inside the railing)
+  const turn = spot === 'loft-stand' ? LOFT_STAND_TURN : at.turn;
   const pos = new Vec3(
-    clampTo(at.at[0] + Math.sin(at.turn) * out, hx - FRAME.inside),
+    clampTo(at.at[0] + Math.sin(turn) * out, hx - FRAME.inside),
     Math.max(at.at[1] + FRAME.up, floor + FRAME.lowest),
-    clampTo(at.at[2] + Math.cos(at.turn) * out, hz - FRAME.inside),
+    clampTo(at.at[2] + Math.cos(turn) * out, hz - FRAME.inside),
   );
   const aim = new Vec3(at.at[0], at.at[1] + (grand ? FRAME.grandAim : FRAME.aim), at.at[2]);
   // (the look turned off the spot so it stands in the middle of what the dialog leaves: right of it for a side panel,
