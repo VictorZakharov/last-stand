@@ -1,1 +1,0 @@
-import{v as e}from"./pose-BWs-BrIM.js";import{G as t}from"./index-CnVt9z-w.js";e({colossus:()=>t(`colossus`)});
