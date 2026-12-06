@@ -498,7 +498,11 @@ export function build(group: Node): Room {
   // --- the east wall: the hearth, the board of feats, a reading desk with scrolls ---
   // (the hearth along the wall from the trophy cabinet, the desk after it: with the hearth's breast between the room
   // and a cabinet in the corner, the cabinet was hidden from most of the room)
-  hearth(g, M, new Vec3(hx, 0, 0.25), -Math.PI / 2, high, b.updaters, obstacles);
+  // (a taller, brighter fire than the other hearths': read from grazing angles the small one hid behind the
+  // breast's pillars as no fire at all; its narrower bed keeps the flames' box out of the east wall, whose cut away
+  // face showed slivers of them through it from outside)
+  hearth(g, M, new Vec3(hx, 0, 0.25), -Math.PI / 2, high, b.updaters, obstacles,
+    { radius: 0.32, height: 1.05, glow: 1.0, embers: 8 });
   for (const dz of [-0.6, 0, 0.6]) obstacles.push({ x: hx - 0.35, z: CABINET.x + dz, r: 0.33, h: CABINET.high });
   const DESK = 2.2;
   const feats = writing(M, 512, 640, 1.0, 1.25);
