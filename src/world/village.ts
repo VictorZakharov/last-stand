@@ -170,8 +170,9 @@ const LID_STILL = 0.002;
 /** the chest's floor, inside it (m), and the highest what's in it may stand under the shut lid (m) */
 const CHEST_FLOOR = 0.06;
 const UNDER_LID = 0.69;
-/** the top of the goblet in a full chest (m over the box's foot) */
-const HOARD_TOP = 1.02;
+/** the top of the hoard in a full chest (m over the box's foot), measured: the goblet's stones reach 1.12
+ *  over the heap, and the shut lid squashes to it, so the hoard stands under the shut lid's drum */
+const HOARD_TOP = 1.13;
 /** how little of a coin's size counts as nothing (a hidden mesh compiles nothing: all of it stays drawn) */
 const NOTHING = 1e-4;
 /** the coins' metals (each by a shade of its own), and where stacks of them stand and how tall (x, z, coins) */
@@ -382,9 +383,10 @@ function unrepeated<M extends LitMaterial>(m: M): M {
 function makeMats(): Mats {
   // (the biomes' own recipes, at the same arguments: their maps and their programs are theirs, nothing made afresh)
   const stoneMaps = ashlar(21, 6, 3), flagMaps = flagstone(47, 5), panes = windowPanes();
-  // (the lid's lining is a half cylinder, a tile round it whole: its picture repeated to the box's diamonds)
+  // (the lid's lining is a half cylinder, a tile round it whole: its picture repeated to the box's diamonds,
+  // three round its arc and a little over two along it, as its arc is a little over a metre and it is deeper)
   const lining = quiltedLining(), liningLid = quiltedLining();
-  for (const t of [liningLid.map, liningLid.bumpMap]) t.repeat.set(3, 2);
+  for (const t of [liningLid.map, liningLid.bumpMap]) t.repeat.set(3, 2.4);
   const ashlarStone = new LitMaterial({ ...pbrMaterialMaps(stoneMaps, 1, 1.2), color: 0xd0c4b0 });
   const copingStone = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), color: 0x9c968c });
   const mats: Mats = {
@@ -2189,8 +2191,10 @@ function buildChest(M: Mats): Node {
   lid.position.set(0, 0, d / 2);
   lid.castShadow = true;
   hinge.add(lid);
+  // (its lining reaches the drum's shell and ends: short of the rim it left the lid's wood ends and the rim's faces
+  // standing over it in one plane, flickering as the view moved)
   const lining = new Mesh(
-    shapes.cylinder(d / 2 - side, d / 2 - side, w - side * 2, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2),
+    shapes.cylinder(d / 2 - 0.01, d / 2 - 0.01, w - 0.03, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2),
     M.liningInside);
   lining.position.set(0, 0, d / 2);
   hinge.add(lining);
@@ -2225,7 +2229,7 @@ function buildChest(M: Mats): Node {
   const studs: Geometry[] = [];
   for (const a of [0.5, 1.05, 1.6, 2.15, 2.65]) {
     for (let k = -4; k <= 4; k++) {
-      const r = d / 2 - side - 0.004;
+      const r = d / 2 - 0.014;
       studs.push(shapes.sphere(0.006, 6, 4).translate(k * 0.115, Math.sin(a) * r, d / 2 + Math.cos(a) * r));
     }
   }
