@@ -122,18 +122,6 @@ function tunedTogether(name: string, switches: [EngineSwitch, number][]): SceneP
   };
 }
 
-/** Several of the engine's tuned numbers set together for the part's "without", each put back to the number it
- *  found: a way of drawing the game doesn't draw yet, so the line is what it would save. */
-function tunedInstead(name: string, switches: [EngineSwitch, number][]): ScenePart {
-  const found = switches.map(([key]) => RUST.tune[key]);
-  const put = (values: number[]): void => switches.forEach(([key], at) => { RUST.tune[key] = values[at]; });
-  return {
-    name,
-    change: (on) => put(on ? found : switches.map(([, instead]) => instead)),
-    restore: () => put(found),
-  };
-}
-
 /**
  * The Rust engine's own parts (src/engine): three's lights, shadow maps and materials are none of its frame, and
  * switched as three's they changed nothing, every part read 0.0 ms (a phone's profile, report H37Q-PEYK). Each is
@@ -191,21 +179,14 @@ function engineParts(): ScenePart[] {
     tunedPart('the sun\'s shadow kept on the frames between its turns', 'shadowTurns', 0),
     tunedPart('the flames at a quarter of the scene\'s pixels', 'lowRes', 0),
     tunedPart('the scene\'s depth drawn first, what\'s opaque shaded once a pixel', 'depthFirst', 0),
-    // (a tiled GPU tests the depth after the shading for any pipeline that may cut, and every lit one may: the
-    // S25's depth drawn first was 2.6 ms of its 19.7 ms frame, and taking it out saved 0.3, B1MY-40R5. Each
-    // "without" is a way the game doesn't draw yet: what it would save)
-    tunedInstead('what never cuts drawn by pipelines that may, as it is (without: by pipelines that never cut)',
-      [['solidsUncut', 1]]),
-    tunedInstead('the depth drawn first, and what never cuts by pipelines that may (without: no depth drawn first, '
-      + 'what never cuts by pipelines that never cut)', [['solidsUncut', 1], ['depthFirst', 0]]),
-    // (the S25's world's looks, joined, were 10.2 ms of its 19.7 ms frame, B1MY-40R5)
-    tunedInstead('the world\'s looks by one pipeline of them all, as it is (without: each look\'s own)',
-      [['looksApart', 1]]),
-    // (together: a joined pipeline holds every look's code, a cutting one's among it, so what never cuts is drawn
-    // with no cut at all only by its look's own pipeline)
-    tunedInstead('the depth drawn first, the looks joined, what never cuts by pipelines that may (without: none '
-      + 'drawn first, each look\'s own pipeline, what never cuts by pipelines that never cut)',
-    [['solidsUncut', 1], ['looksApart', 1], ['depthFirst', 0]]),
+    // (a tiled GPU tests the depth after the shading for any pipeline that may cut, and every lit one did; the
+    // world's looks were one pipeline of them all, the registers of the heaviest set aside at every pixel. Both
+    // are drawn the new way now, timed on the S25 at Very low: 0.3 and 2.0 ms of its crypt's 14.2 ms frame, 0.4
+    // and 1.4 of its village's 17.8, SVJP-A5M9, 89AA-BPST; each "with" is the old way, so a line is what it saves)
+    tunedPart('what never cuts drawn by pipelines that may, as it was (without: by pipelines that never cut, as '
+      + 'the game draws)', 'solidsUncut', 1, 0),
+    tunedPart('the world\'s looks by one pipeline of them all, as it was (without: each look\'s own, as the game '
+      + 'draws)', 'looksApart', 1, 0),
     tunedPart('the normal, roughness and glow maps read', 'debug', 4, 0),
     // (what the GPU's clock may not see, a pass's end and the passes after the scene's: the frame as the browser
     // shows it is read with each too, `shownLadder.ts`)

@@ -40,8 +40,12 @@ export class Levels {
   constructor(private readonly core: Core) {
     this.sight = new SightFog(core);
     this.plain = new PlainSet(core);
-    // (ahead of the warm-ups: a material readied then is given the pipelines of the frame's two passes)
+    // (ahead of the warm-ups: a material readied then is given the pipelines of the frame's two passes, keyed as
+    // the frames draw it; told at the first frame alone, the boot made 30 pipelines nothing drew and its last
+    // step waited on 15 more, `lab pipelines --boot verylow`)
     core.engine.set_depth_first(TUNE.depthFirst > 0 && !PIPELINES.depthRefused);
+    core.engine.set_solids_uncut(TUNE.solidsUncut > 0);
+    core.engine.set_looks_apart(TUNE.looksApart > 0);
   }
 
   /** Whether the scene is drawn straight onto the screen now (the barest level's making, `plainSet.ts`). */
