@@ -43,9 +43,10 @@ export interface OdoShop {
   pan: Vec3; ledger: Vec3; book: Ledger;
   /** the scale's parts (his hand keeps clear of them: the lab reads them) */
   scale: ScaleParts;
-  /** the gem he takes from the bowl to look over (`obj` lying at `at`), and the bowl (its sphere's middle and radius) */
+  /** the gem he takes from the tray to look over (`obj` lying at `at`), and the tray (its foot's middle on the
+   *  counter, its rim's radius and its velvet's top over its foot) */
   gem: { obj: Node; at: Vec3 };
-  bowl: { at: Vec3; r: number };
+  bowl: { at: Vec3; r: number; floor: number };
   /** the jars on the crate, the shelf's places they go to, and where he stands between them */
   stock: { stand: Spot; jars: Thing[]; slots: Vec3[]; hold: JarHold };
   /** the line along the middle of the way behind the counter (z) he walks along, clear of the counter and the shelves */

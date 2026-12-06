@@ -24,6 +24,8 @@ import { particles, col } from '../../fx/particles';
 import { mulberry, rand } from '../../util';
 import { lathe } from '../../entities/models/shapes';
 import { pbrMaterialMaps, wood } from '../../core/textures';
+import { GemMaterials, gemGeometry, type GemCut } from '../cutGems';
+import { gemTray, TRAY_FLOOR, TRAY_R } from '../gemTray';
 import { dressWares } from '../merchantWares';
 import { dressJar, jarGeo, waresShelf } from '../shopShelves';
 import {
@@ -35,11 +37,13 @@ import { dressShopDecor } from '../shopDecor';
 /** how much of the lowest left shelf is left bare for Odo to stock (m) */
 const STOCK_GAP = 0.4;
 
-/** The counter's and the display table's tops: oiled, planed oak, a dark stain with a sheen, its grain finer and laid
- *  along the boards, against the floor's worn, matt, paler planks (from play: "different texture for table vs floor"):
- *  the oak's maps and program, another colour, repeat and finish. */
+/** The counter's and the display table's tops: oiled, planed oak, a dark stain worn matt, its grain finer and laid
+ *  along the boards, against the floor's paler planks (from play: "different texture for table vs floor"): the oak's
+ *  maps and program, another colour and repeat. At 0.32 rough (its map's own 0.8 on it: some 0.26) it was near a
+ *  mirror, and each ridge of the grain's normal map caught a light as a long streak along the planks, magenta and gold
+ *  round Odo's gems and the crown's stand (from Kenneth's play). */
 const oiledWood = (): LitMaterial =>
-  new LitMaterial({ ...pbrMaterialMaps(wood(), [2.4, 1], 0.45), color: 0x4a2612, roughness: 0.32, envMapIntensity: 1.3 });
+  new LitMaterial({ ...pbrMaterialMaps(wood(), [2.4, 1], 0.45), color: 0x4a2612, roughness: 0.85, envMapIntensity: 1 });
 
 /** bright steel for what's for sale (the rooms' iron is dark, for brackets and hoops) */
 const steelMat = (): LitMaterial => new LitMaterial({ color: 0xb8bcc4, metalness: 0.85, roughness: 0.35 });
@@ -207,22 +211,27 @@ function chainLinks(from: Vec3, to: Vec3): Geometry[] {
  *  round it; merchant.ts seats the jar where they wrap). At the handles' gap, 1.1 cm, his palm's heel went 2 cm into
  *  the jar (the lab). */
 const JAR_HOLD = { belly: 0.06, cy: -0.06, gap: 0.032 };
-/** A cut gem `r` across its girdle (its table up): a brilliant's crown of facets over a deeper pavilion to a point,
- *  each facet its own face. (Plain octahedra read as flat-shaded dice, from play.) */
-function gemGeometry(r: number): Geometry {
-  const g = shapes.lathe([[0, -r * 0.86], [r, -0.02 * r], [r, 0.02 * r], [r * 0.62, r * 0.36], [0, r * 0.36]]
-    .map(([x, y]) => new Vec2(x, y)), 8);
-  return g.toNonIndexed();
-}
-
-/** a gem's stone: its colour deep in it, a glint off its facets, a little of its own glow so it reads in the shadow */
-function gemMaterial(colour: number): LitMaterial {
-  const deep = new Color(colour);
-  return new LitMaterial({
-    color: deep, roughness: 0.04, metalness: 0.25, flatShading: true,
-    emissive: deep.clone().multiplyScalar(0.28), envMapIntensity: 2.2,
-  });
-}
+/** the shop's stones' colours, deep and saturated as cut stones are (bright and pale, they read as sweets) */
+const GEM = { amethyst: 0x6a1fc8, sapphire: 0x1840c8, emerald: 0x0c8a3c, topaz: 0xe09a12, ruby: 0xb0102c,
+  diamond: 0xdce6f0 };
+/** The tray's stones, each its cut, colour, size (its girdle's radius, m), its place on the velvet (its angle round
+ *  the tray from the counter's front, toward the hero, at 0, and its distance from the middle, m) and its turn about the
+ *  vertical: laid out as a merchant shows them, one in the middle and six round it, their tables up, each its own size
+ *  (at half these sizes, heaped in a bowl, from play: "they are a little small"). The first is the one Odo takes up to
+ *  weigh, at the ring's front: taken from his side, his hand hid it from the hero's. */
+const TRAY_STONES: [GemCut, number, number, number, number, number][] = [
+  ['brilliant', GEM.amethyst, 0.015, 0, 0.052, 0.3],
+  ['emerald', GEM.emerald, 0.02, 0, 0, 0.4],
+  ['emerald', GEM.sapphire, 0.016, (2 * Math.PI) / 3, 0.052, -0.5],
+  ['cabochon', GEM.topaz, 0.015, Math.PI / 3, 0.052, 0.9],
+  ['oval', GEM.ruby, 0.014, Math.PI, 0.052, 1.57],
+  ['brilliant', GEM.diamond, 0.012, -Math.PI / 3, 0.052, 0.2],
+  ['brilliant', GEM.sapphire, 0.013, (-2 * Math.PI) / 3, 0.052, -0.3],
+];
+/** how far below its girdle a cut's lowest point lies, a share of its radius (`cutGems.ts`'s culet and keel), and how
+ *  far a pointed stone sinks into the velvet's pile (m) */
+const UNDER_GIRDLE: Record<GemCut, number> = { brilliant: 0.86, oval: 0.86, emerald: 0.58, cabochon: 0 };
+const INTO_PILE = 0.003;
 
 /** A crate of slats on four corner posts at (x, y, z), `w` by `h` by `d`, turned `turn`: three slats a side with gaps
  *  between them, its lid of boards. */
@@ -566,7 +575,7 @@ function displayTable(g: Node, M: Mats, tx: number, tz: number): void {
 export function build(group: Node): Room {
   const id: RoomId = 'merchant', b: Build = begin(id, group, 1618), { g, M } = b;
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
-  const steel = steelMat(), A = armsMats(M, steel);
+  const steel = steelMat(), A = armsMats(M, steel), gemMats = new GemMaterials();
   // (what the room's walls are drawn in: lab shop reads a hung thing against the first of them behind it)
   g.userData.shell = [M.plaster, M.panel, M.timber];
   // --- the back wall: his shelves of wares under his sign, lanterns over them ---
@@ -590,7 +599,7 @@ export function build(group: Node): Room {
   // (each wall lantern on a scrolled bracket, its roof and ring: shopArms.ts)
   const onBracket = bracketLantern(M);
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.6, 2.6, 0, 0, 1, { ...LANTERN, intensity: 6 }, onBracket);
-  // --- the counter across the back, Odo behind it: his scale, his ledger, a candle, a bowl of gems ---
+  // --- the counter across the back, Odo behind it: his scale, his ledger, a candle, a tray of stones ---
   const cz = -hz + 1.55, cw = 4.2;
   box(g, cw, 1.0, 0.6, 0, 0, cz, M.panel);
   box(g, cw + 0.1, 0.06, 0.7, 0, 1.0, cz, oiledWood());
@@ -609,20 +618,26 @@ export function build(group: Node): Room {
   const ledger = ledgerBook(g, M, ox + 0.3, 1.06, cz - 0.2, Math.PI - 0.15, 0.4);
   drum(g, 0.06, 0.07, 0.02, 1.5, 1.06, cz - 0.1, M.brass, 10);
   candle(g, M, 1.5, 1.08, cz - 0.1, 0.18, CANDLE);
-  // (the bowl of gems beyond the scale's far pan: behind its near pan, his hand reaching into it went under the pan)
+  // (the tray of stones beyond the scale's far pan, on the counter's top: behind its near pan, his hand reaching to it
+  // went under the pan. A wooden bowl sunk in the counter hid them over its lip from the hero at the counter)
   const [bx, bz] = [ox - 1.05, cz - 0.05];
-  const bowl = new Mesh(shapes.sphere(0.1, 14, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), M.oak);
-  bowl.position.set(bx, 1.13, bz);
-  g.add(bowl);
-  // (the first gem the one he takes up to look over: kept apart, as it leaves the bowl while he holds it)
-  const gems = [0xb070ff, 0x3f9fff, 0x46de5c, 0xf2da55].map((c, i) => {
-    const gem = new Mesh(gemGeometry(0.018), gemMaterial(c));
-    gem.position.set(bx + (i - 1.5) * 0.034, 1.085 + (i % 2) * 0.006, bz + (i % 2) * 0.03 - 0.012);
-    gem.rotation.set(0.5 + i * 0.4, i * 1.3, 0.3 - i * 0.2);
+  const tray = gemTray();
+  tray.position.set(bx, 1.06, bz);
+  g.add(tray);
+  // (the first gem the one he takes up to look over: he holds a copy of his own, so it stays on the tray; shrunk as
+  // he held it, on a geometry his clone shared, its draw was left naming a mesh a portrait of him disposed. Each kept
+  // apart, a draw as each was: the lab hides them one by one, and his reach is the first's place)
+  const gems = TRAY_STONES.map(([cut, colour, size, angle, out, turn], i) => {
+    const gem = new Mesh(gemGeometry(cut, size, colour, 40 + i), gemMats.of(colour));
+    // (its table up, its point sunk a little into the velvet's pile, a cabochon's flat back on it)
+    const sink = UNDER_GIRDLE[cut] > 0 ? INTO_PILE : 0;
+    const x = Math.sin(angle) * out, z = Math.cos(angle) * out;
+    gem.position.set(bx + x, 1.06 + TRAY_FLOOR + UNDER_GIRDLE[cut] * size - sink, bz + z);
+    gem.rotation.set(0, turn, 0);
+    keepApart(gem);
     g.add(gem);
     return gem;
   });
-  keepApart(gems[0]);
   // --- what Odo handles behind his counter (entities/models/odoLife.ts): jars on a crate to stock the shelf with, a
   // feather duster in a pot at the counter's end, a dagger on the counter to look over ---
   const top = 1.06, near = cz - 0.35;
@@ -665,7 +680,7 @@ export function build(group: Node): Room {
     pan: weighing.coin,
     scale: weighing.parts,
     gem: { obj: gems[0], at: gems[0].position.clone() },
-    bowl: { at: bowl.position.clone(), r: 0.1 },
+    bowl: { at: tray.position.clone(), r: TRAY_R, floor: TRAY_FLOOR },
     ledger: ledger.page,
     book: ledger.book,
     // (where he stocks from, beside the crate: he steps up to each jar from there)

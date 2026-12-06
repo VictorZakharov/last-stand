@@ -107,12 +107,13 @@ const HELD_STEADY = 20;
 /** what his hands and the duster are read against */
 type Touched = 'jar' | 'scale' | 'bowl' | 'stick';
 const TOUCHED: Record<Touched, string> = {
-  jar: 'his hand into a jar', scale: 'his hand into the scale', bowl: 'his hand into the gems\' bowl',
+  jar: 'his hand into a jar', scale: 'his hand into the scale', bowl: 'his hand into the gems\' tray',
   stick: 'the duster\'s stick into a shelf',
 };
-/** the canary's plant: the jars, the scale and the bowl read this much wider (m), the shelves 5 cm out past their
- *  edges (the stick's top stands 3 cm short of them) */
-const TOUCH_CANARY: Record<Touched, number> = { jar: 0.015, scale: 0.015, bowl: 0.015, stick: 0.05 };
+/** the canary's plant: the jars and the scale read this much wider (m), the gems' tray's velvet this much higher (his
+ *  hand comes no lower over it than 3.4 cm, taking a stone by its top: 1.5 and 3 cm higher reached nothing), the
+ *  shelves 5 cm out past their edges (the stick's top stands 3 cm short of them) */
+const TOUCH_CANARY: Record<Touched, number> = { jar: 0.015, scale: 0.015, bowl: 0.05, stick: 0.05 };
 /** how near a hand's wrist must be to a thing for its skin to be read against it (m) */
 const TOUCH_NEAR = 0.4;
 
@@ -240,8 +241,7 @@ function touch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
       }
     }
     if (near(hand, shop.scale.drums[0].at)) read('scale', intoScale(shop.scale, skinOf(hand), wide('scale')));
-    const rimY = shop.bowl.at.y - BOWL_RIM_UNDER;
-    if (near(hand, shop.bowl.at)) read('bowl', intoBowl(shop.bowl, rimY, skinOf(hand), wide('bowl')));
+    if (near(hand, shop.bowl.at)) read('bowl', intoBowl(shop.bowl, skinOf(hand), wide('bowl')));
   }
   const duster = shop.dust.duster;
   if (!duster.held) return;
@@ -274,10 +274,6 @@ function headAndPads(odo: Odo, seen: Watch, canary: boolean): void {
   }
 }
 let heldFor = 0;
-
-/** how far under the gems' bowl's middle its rim is (m: world/houses/merchant.ts, a sphere's cap from 0.55 of a half
- *  turn) */
-const BOWL_RIM_UNDER = 0.1 * Math.cos(Math.PI * 0.45);
 
 /** The canary's fault: his feet that stand on the floor kept under his moving body, which is what sliding is. */
 function dragFeet(odo: Odo): void {
