@@ -61,9 +61,20 @@ export class Levels {
   /** Whether the making the scene would be drawn with after `change` (the lit shaders the other way, or the frame
    *  of light in place of the screen) has drawn a frame in this visit: its pipelines are made. A profile's part that
    *  switches to one never drawn has every pipeline compiled aside, its draws left out meanwhile. */
-  otherMakingDrawn(change: { plain?: boolean; direct?: boolean }): boolean {
-    const now = this.plain.now;
-    return this.plain.wasDrawn({ plain: change.plain ?? now.plain, direct: change.direct ?? now.direct });
+  otherMakingDrawn(change: Partial<Making>): boolean {
+    const now = { ...this.plain.now, ...change };
+    return this.plain.wasDrawn({ ...now, bare: now.bare && now.plain });
+  }
+
+  /** Whether the scene is drawn by the pipelines made for the barest level alone now (`Making.bare`). */
+  get bareNow(): boolean { return this.plain.now.bare; }
+
+  /** The making the scene is drawn by now, in words: a harness's line. */
+  get makingNow(): string {
+    const { plain, direct, bare } = this.plain.now;
+    const shaders = !plain ? 'the whole lit shaders' : bare ? 'the lit shaders made for the barest level alone'
+      : 'the lit shaders made for the plain levels';
+    return `${shaders}, ${direct ? 'straight onto the screen' : 'into a frame of light, graded after'}`;
   }
 
   /** Whether the scene is to be drawn straight onto the screen: at the barest level, where the frame will fit it
@@ -165,7 +176,7 @@ export class Levels {
   /** The making of the scene's pipelines told ahead of the frame that would say so (`rustPlain`): the plain levels'
    *  lit shaders or the whole ones, and at the barest level straight onto the screen. */
   plainAhead(lite: boolean, bare: boolean): void {
-    this.plain.ahead(makingWanted(lite, this.directAsked(bare, this.samples)));
+    this.plain.ahead(makingWanted(lite, this.directAsked(bare, this.samples), bare));
   }
 
   /** The scene's size to tell the engine this frame: `want`, or `held` (its size now) while it's drawn straight
@@ -205,6 +216,7 @@ export class Levels {
     engine.set_depth_kept(TUNE.depthKept > 0);
     engine.set_first_in_scene(TUNE.firstInScene > 0);
     engine.set_particles_quarter(TUNE.particlesQuarter > 0);
+    engine.set_low_cells(TUNE.lowCells > 0);
     engine.set_effects_quarter(TUNE.effectsQuarter > 0);
     engine.set_over_drawn(TUNE.overDrawn > 0);
     engine.set_fields_first(TUNE.fieldsFirst > 0);
@@ -215,7 +227,7 @@ export class Levels {
     const air = (grade.airCells ?? 0) > 0;
     this.told = { bare: !!grade.bare, air, samples: grade.samples ?? 4 };
     const direct = this.directAsked(!!grade.bare && !air, grade.samples ?? 4);
-    const making = makingWanted(!!grade.lite, direct);
+    const making = makingWanted(!!grade.lite, direct, !!grade.bare);
     if (!this.samplesPending) this.plain.tell(making);
     // (the barest level's maps read plainly: a material has both bind groups, so the switch makes nothing)
     const plainMaps = !!grade.bare && TUNE.plainMaps > 0;
@@ -235,8 +247,15 @@ export class Levels {
  *  level, the canary of `lab rustcheck`'s check of them) */
 const plainWanted = (lite: boolean): boolean => TUNE.plainShader > 1 || (lite && TUNE.plainShader > 0);
 
-/** The making of the scene's pipelines at a level `lite` or not, and drawn straight onto the screen or not
- *  (`direct`: the barest level's where the frame fits it, `Levels.directAsked`; `rust.direct` 0 never). */
-const makingWanted = (lite: boolean, direct: boolean): Making => ({
-  plain: plainWanted(lite), direct: direct && TUNE.direct > 0,
+/** whether the plain levels' pipelines are those made for the barest level alone, at a level `bare` or not: only
+ *  where its shading is the bare one (`rust.bareLit`), which is the frame they draw at any level (2: at every plain
+ *  level, the canary of `lab rustcheck`'s check of them) */
+const bareWanted = (lite: boolean, bare: boolean): boolean =>
+  plainWanted(lite) && (TUNE.bareShader > 1 || (bare && TUNE.bareLit > 0 && TUNE.bareShader > 0));
+
+/** The making of the scene's pipelines at a level `lite` or not and `bare` or not, and drawn straight onto the
+ *  screen or not (`direct`: the barest level's where the frame fits it, `Levels.directAsked`; `rust.direct` 0
+ *  never). */
+const makingWanted = (lite: boolean, direct: boolean, bare: boolean): Making => ({
+  plain: plainWanted(lite), direct: direct && TUNE.direct > 0, bare: bareWanted(lite, bare),
 });

@@ -10,6 +10,7 @@ import { goneWholeLeftOut } from './rustGone';
 import { houseRuleHolds } from './rustHouseRule';
 import { doorwaysLeaveTheFrame, stillSameFrame } from './rustStill';
 import { brokenDownSameFrame } from './rustPartsCheck';
+import { bareShaderSameFrame } from './rustBare';
 import { levelSwitchLeavesNothingOut, plainShaderSameFrame } from './rustPlain';
 import { revealDrawnWhole, sceneWaitsItsPipelines } from './rustReveal';
 import { overCanvasCleared } from './rustOver';
@@ -340,6 +341,7 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
       checks.push(await mapPaintedLate(lab, bridge));
       checks.push(await levelSwitchLeavesNothingOut(lab));
       checks.push(await plainShaderSameFrame(lab));
+      checks.push(await bareShaderSameFrame(lab));
       checks.push(await sceneWaitsItsPipelines(lab));
       checks.push(await revealDrawnWhole(lab));
       checks.push(await stillSameFrame(lab));

@@ -87,6 +87,11 @@ export const TUNE = tunable('rust', {
    *  particles covered the screen once over and more, and the S25 paid 4 ms for a third of it; 0: with the scene,
    *  as they were (a profile's part) */
   particlesQuarter: 1,
+  /** what's drawn at a quarter of the screen's pixels there laid over the cells of the screen it's drawn in alone
+   *  (Bulwark's `set_low_cells`: a grid of 32 by 18, the particles marking theirs on the GPU as they're moved): laid
+   *  over all of it, a fire's sparks were a read and a blend at every pixel of the screen, 1.25 ms of the S25's 11.8 ms
+   *  frame in the crypt (6WCT-FND1); 0: over the whole screen, as it was (a profile's part) */
+  lowCells: 1,
   /** the effects (a skill's glows, rings and bursts: `isEffect` in quarter.ts) drawn with them at the barest level,
    *  in the same pass at a quarter of the screen's pixels (Bulwark's `set_effects_quarter`): the S25 paid 4.3 ms
    *  for what blends standing still in the crypt, the effects' looks 2.75 of it; 0: with the scene, whole, as they
@@ -139,6 +144,12 @@ export const TUNE = tunable('rust', {
    *  black by day until the barest level took its metals as none; the square by day and the hall by night are
    *  within a hair of the plain level's now (`lab rust --village --boot verylow`, with `--tune rust.bareLit=0`) */
   bareLit: 1,
+  /** at the barest level the plain levels' pipelines made for it alone (Bulwark's `set_lit_mode`'s `bare`, its
+   *  `BARE` a constant of theirs): the same frame, what the plain level shades with past the barest (the roughness
+   *  map's read, the surroundings mirrored, what the movers' shadows take of the lamps) compiled out where each
+   *  pixel branched round it, as `plainShader` does for the levels above. 0: the plain levels' own, a profile's
+   *  part; 2: at every plain level, a check's canary. A set of pipelines of its own, kept through a switch of the level as the others are */
+  bareShader: 1,
   /** at the barest level the scene drawn straight onto the screen (Bulwark's `set_lit_mode`, its direct.wgsl):
    *  the scene's pass into the canvas's sRGB view, each pixel tone mapped as it's shaded, with no frame of light
    *  kept and no grade's pass after it (0: into the frame of light, graded after, as the other levels).

@@ -1,7 +1,7 @@
 // Which making of the scene's pipelines the scene is drawn with (Bulwark's `set_lit_mode`): by the plain levels' own
-// lit shaders or the whole ones, and straight onto the screen or into a frame of light the grade maps after;
-// switched without a draw left out. The engine makes every pipeline it has met again for the other making as it's
-// switched, each compiled aside with its draws left out until it's ready: a level change from Medium to Low made 72
+// lit shaders or the whole ones, those made for the barest level alone or not, and straight onto the screen or into
+// a frame of light the grade maps after; switched without a draw left out. The engine makes every pipeline it has
+// met again for the other making as it's switched, each compiled aside with its draws left out until it's ready: a level change from Medium to Low made 72
 // at once, which a phone takes seconds over, the village's ground and walls missing meanwhile. Under the loading
 // screens the switch is made at once (they wait for what it makes); in play the other making's pipelines are first
 // made aside, the engine switched there and straight back in one go, the scene drawn on by the making in use until
@@ -10,15 +10,19 @@ import { PIPELINES, pipelinesOf } from './pipelinesAside';
 import type { Core } from './core';
 
 /** A making of the scene's pipelines: `plain`, by the lit shaders made for the plain levels alone; `direct`, drawn
- *  straight onto the screen, each pixel tone mapped as it's shaded (the barest level's: no frame of light, no grade). */
-export interface Making { plain: boolean; direct: boolean }
+ *  straight onto the screen, each pixel tone mapped as it's shaded (the barest level's: no frame of light, no grade);
+ *  `bare`, the plain ones' pipelines made for the barest level alone, what the plain level shades with past it
+ *  compiled out (Bulwark's `BARE`). */
+export interface Making { plain: boolean; direct: boolean; bare: boolean }
 
-const same = (one: Making, other: Making): boolean => one.plain === other.plain && one.direct === other.direct;
-const keyOf = (making: Making): string => `${making.plain ? 'plain' : 'whole'} ${making.direct ? 'direct' : 'graded'}`;
+const same = (one: Making, other: Making): boolean =>
+  one.plain === other.plain && one.direct === other.direct && one.bare === other.bare;
+const shadersOf = (making: Making): string => (!making.plain ? 'whole' : making.bare ? 'bare' : 'plain');
+const keyOf = (making: Making): string => `${shadersOf(making)} ${making.direct ? 'direct' : 'graded'}`;
 
 export class PlainSet {
   /** the making the scene is drawn with */
-  private drawn: Making = { plain: false, direct: false };
+  private drawn: Making = { plain: false, direct: false, bare: false };
   /** the making wanted while the other is drawn, and whether its pipelines are all made */
   private pending: { want: Making; ready: () => boolean } | null = null;
 
@@ -61,13 +65,13 @@ export class PlainSet {
   private makeAside(want: Making): () => boolean {
     const engine = this.core.engine;
     return pipelinesOf(() => {
-      engine.set_lit_mode(want.plain, want.direct);
-      engine.set_lit_mode(this.drawn.plain, this.drawn.direct);
+      engine.set_lit_mode(want.plain, want.direct, want.bare);
+      engine.set_lit_mode(this.drawn.plain, this.drawn.direct, this.drawn.bare);
     });
   }
 
   private switchTo(want: Making): void {
-    this.core.engine.set_lit_mode(want.plain, want.direct);
+    this.core.engine.set_lit_mode(want.plain, want.direct, want.bare);
     this.drawn = { ...want };
     this.pending = null;
   }

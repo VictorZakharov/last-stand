@@ -29,11 +29,12 @@ const CANARY_SHARE = 0.01;
  *  making's are made aside first, and switched to by the frame after they're all made) */
 const waiting = (): boolean => PIPELINES.compiling > 0 || rustSwitching();
 
-/** `rust.plainShader` set to `value`, the frames after it drawn with the game held still, and the browser waited on
- *  for the pipelines it asked, the switch made: how many were asked for. */
-async function switched(lab: Lab, value: number): Promise<number> {
+/** `rust.plainShader` (or `key`, another switch of the making) set to `value`, the frames after it drawn with the
+ *  game held still, and the browser waited on for the pipelines it asked, the switch made: how many were asked for. */
+export async function switched(lab: Lab, value: number,
+  key: 'plainShader' | 'bareShader' = 'plainShader'): Promise<number> {
   const before = PIPELINES.made;
-  RUST.tune.plainShader = value;
+  RUST.tune[key] = value;
   await lab.step(SETTLE_FRAMES);
   const began = window.__labClock.realNow();
   while (waiting() && window.__labClock.realNow() - began < COMPILE_MS) {

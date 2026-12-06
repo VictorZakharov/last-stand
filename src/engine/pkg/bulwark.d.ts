@@ -295,6 +295,11 @@ export class Engine {
      */
     kept(): number;
     /**
+     * How many of the screen's cells the particles drawn marked a frame or two ago, then how many there are
+     * (`Gpu::low_cells_marked`).
+     */
+    low_cells_marked(): Uint32Array;
+    /**
      * No outline from the next frame on.
      */
     no_outline(): void;
@@ -550,7 +555,7 @@ export class Engine {
      * The making of the scene's pipelines a game asks for (`Gpu::set_lit_mode`): by the lit shaders made for
      * the plain levels alone, and straight onto the screen.
      */
-    set_lit_mode(plain: boolean, direct: boolean): void;
+    set_lit_mode(plain: boolean, direct: boolean, bare: boolean): void;
     /**
      * The grade's look, a game's own over the frame (`Gpu::set_look`).
      */
@@ -560,6 +565,11 @@ export class Engine {
      * (`Gpu::set_looks_apart`).
      */
     set_looks_apart(on: boolean): void;
+    /**
+     * What's drawn at a quarter of the screen's pixels laid over the cells it's drawn in alone, or over all of the
+     * screen (`Gpu::set_low_cells`).
+     */
+    set_low_cells(on: boolean): void;
     /**
      * The marks laid on the world's surfaces (`Engine::set_marks`: `count` of `marks::FLOATS` numbers each).
      */
@@ -1076,6 +1086,7 @@ export interface InitOutput {
     readonly engine_keep: (a: number, b: number, c: number) => number;
     readonly engine_keep_over: (a: number, b: number) => void;
     readonly engine_kept: (a: number) => number;
+    readonly engine_low_cells_marked: (a: number, b: number) => void;
     readonly engine_no_outline: (a: number) => void;
     readonly engine_node_drawn_glows: (a: number) => number;
     readonly engine_node_locals: (a: number) => number;
@@ -1133,9 +1144,10 @@ export interface InitOutput {
     readonly engine_set_light_of_its_own: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly engine_set_light_strength: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_lights_apart: (a: number, b: number, c: number) => void;
-    readonly engine_set_lit_mode: (a: number, b: number, c: number) => void;
+    readonly engine_set_lit_mode: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_look: (a: number, b: number, c: number) => void;
     readonly engine_set_looks_apart: (a: number, b: number) => void;
+    readonly engine_set_low_cells: (a: number, b: number) => void;
     readonly engine_set_marks: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_custom: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_params: (a: number, b: number, c: number, d: number) => void;
@@ -1300,12 +1312,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1343: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1343_297: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1343_298: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2498: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2523: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1348: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1345: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1345_299: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1345_300: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2500: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2525: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1350: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

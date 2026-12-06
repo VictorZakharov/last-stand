@@ -36,7 +36,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let shaded = stone.rgb * m.base.rgb * in.color.rgb * mix(0.72, 1.18, broad);
   (*s).base = vec4f(mix(shaded, shaded * vec3f(0.78, 0.74, 0.66), stained * 0.6), (*s).base.a);
   // (the plain levels read no surface map, as the engine's own reads: Low and Very low)
-  if (g.shelter_lit.z > 1.5) { return true; }
+  if (PLAIN_ONLY || g.shelter_lit.z > 1.5) { return true; }
   if (m.flags.w % 2.0 > 0.5) {
     let rough = mix(textureSampleGrad(t_orm, samp, in.uv + a, dx, dy), textureSampleGrad(t_orm, samp, in.uv + b, dx, dy), between);
     (*s).roughness = m.params.x * rough.g;

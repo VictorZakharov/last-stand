@@ -48,7 +48,8 @@ fn relief_at(s: ptr<function, Surface>, in: VertexOut, relief: vec4f) -> vec2f {
   let dx = dpdx(in.uv);
   let dy = dpdy(in.uv);
   // (the plain levels read no maps: no relief either)
-  if (relief.w <= 0.0 || g.shelter_lit.z > 1.5) { return in.uv; }
+  // (a constant in the shaders made for the plain levels alone, PLAIN_ONLY: the march after it compiled out)
+  if (relief.w <= 0.0 || PLAIN_ONLY || g.shelter_lit.z > 1.5) { return in.uv; }
   let at = relief_uv(in.uv, dx, dy, in.world, relief);
   (*s).base = m.base * in.color * textureSampleGrad(t_base, samp, at, dx, dy);
   let orm = textureSampleGrad(t_orm, samp, at, dx, dy);

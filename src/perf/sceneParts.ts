@@ -93,8 +93,9 @@ function pixelsPart(): ScenePart {
 /** the engine's tuned numbers a profile switches */
 type EngineSwitch = 'points' | 'ownPoints' | 'nearLamps' | 'lampShadows' | 'bloom' | 'shadows' | 'see' | 'debug' | 'nearFirst' | 'shine' | 'solidSee' | 'shadowTurns' | 'lowRes'
   | 'depthFirst' | 'scene' | 'fieldsFirst' | 'fieldsLit' | 'fieldsPlaced' | 'grassShaded' | 'sightFog' | 'overCleared'
-  | 'plainShader' | 'houseSmooth' | 'openingSky' | 'bareLit' | 'plainMaps' | 'barePattern' | 'bareGround'
-  | 'depthKept' | 'firstInScene' | 'overDrawn' | 'particlesQuarter' | 'effectsQuarter' | 'solidsUncut' | 'looksApart';
+  | 'plainShader' | 'bareShader' | 'houseSmooth' | 'openingSky' | 'bareLit' | 'plainMaps' | 'barePattern' | 'bareGround'
+  | 'depthKept' | 'firstInScene' | 'overDrawn' | 'particlesQuarter' | 'effectsQuarter' | 'solidsUncut' | 'looksApart'
+  | 'lowCells';
 
 /** A part of the Rust engine's frame, switched by one of its tuned numbers (`TUNE` in engine/globals.ts), and put
  *  back to the number it found: a part whose "with" is the old way (`fieldsPlaced`, `overCleared`) left the game
@@ -160,8 +161,16 @@ function engineParts(): ScenePart[] {
       [['debug', 10], ['depthFirst', 0]]),
     // (the barest level's cuts, Very low's: each "with" is the level above's way, so each line is what its cut
     // saves here; nothing at another level)
-    tunedPart('the lit shading as it is (without: bare: no roughness map, nothing mirrored, the sun\'s light '
-      + 'plain, no metals)', 'bareLit', 1, 0),
+    // (the barest level's shading is its own pipelines' now, `rust.bareShader`: the level above's way is the plain
+    // levels' making, so it's timed only where that one drew a frame in this visit, as the makings' parts below;
+    // switched to unmade, the lab's profile made 47 pipelines in this part)
+    {
+      ...tunedPart('the lit shading as it is (without: bare: no roughness map, nothing mirrored, the sun\'s light '
+        + 'plain, no metals)', 'bareLit', 1, 0),
+      untimed: RUST.bridge?.levels.bareNow && !RUST.bridge.levels.otherMakingDrawn({ bare: false })
+        ? 'not timed: the other shaders drew no frame in this visit (set Low, then Very low, and profile again)'
+        : undefined,
+    },
     tunedPart('the ground\'s looks whole: the meadow\'s ragged edge, the paving\'s shade and stains (without: '
       + 'bare, as this level draws them)', 'bareGround', 1, 0),
     tunedPart('the maps read between two of their levels and along a slant (without: plainly, as this level reads '
@@ -170,6 +179,10 @@ function engineParts(): ScenePart[] {
       'barePattern', 1, 0),
     tunedPart('the sun\'s shadow: its map drawn and read', 'shadows', 0),
     tunedPart('the lit shading, against a plain colour', 'debug', 3, 0),
+    // (what every pixel shown straight on the screen pays after it's lit, which no part above takes out: the flat
+    // grey's frame pays both)
+    tunedPart('a pixel shown straight on the screen: the eye\'s adaptation to the areas round it', 'debug', 11, 0),
+    tunedPart('a pixel shown straight on the screen: its tone mapping, vignette and tint', 'debug', 12, 0),
     tunedPart('what hides the hero seen through', 'see', 0),
     // (its sight drives the house rule and the layers too: the S25's 12.3 ms in the hall was read as the fog's,
     // ZAKX-J0VE; its darkening alone is the lit shading's part below)
@@ -210,6 +223,8 @@ function engineParts(): ScenePart[] {
     // (where the scene is drawn straight onto the screen, on frames with a particle)
     tunedPart('the particles drawn with the scene, as they were (without: at a quarter of the screen\'s pixels, '
       + 'laid onto it, as the game draws)', 'particlesQuarter', 1, 0),
+    tunedPart('what\'s drawn at a quarter of the pixels laid over the whole screen, as it was (without: over the '
+      + 'cells of the screen it\'s drawn in alone, as the game draws)', 'lowCells', 1, 0),
     // (and the effects, at the barest level: engine/quarter.ts)
     tunedPart('the effects drawn with the scene, as they were (without: at a quarter of the screen\'s pixels, '
       + 'with the particles, as the game draws)', 'effectsQuarter', 1, 0),
@@ -223,6 +238,15 @@ function engineParts(): ScenePart[] {
         'plainShader', 1, 0),
       untimed: RUST.bridge && !RUST.bridge.levels.otherMakingDrawn({ plain: !RUST.bridge.levels.plainNow })
         ? 'not timed: the other shaders drew no frame in this visit, their pipelines never made' : undefined,
+    },
+    // (at the barest level alone, where the two draw one frame: what the plain level's untaken branches cost a
+    // pixel there. Timed where both makings drew a frame in this visit, as the part above: Low, then Very low)
+    {
+      ...tunedPart('the lit shader as the plain levels share it (without: the one made for the barest level alone, '
+        + 'as it draws)', 'bareShader', 1, 0),
+      untimed: RUST.bridge && !RUST.bridge.levels.otherMakingDrawn({ bare: !RUST.bridge.levels.bareNow })
+        ? 'not timed: the other shaders drew no frame in this visit (set Low, then Very low, and profile again)'
+        : undefined,
     },
     // (the lit shading's own parts, each a look of the engine that leaves one out: Bulwark, lit.wgsl `look`. The
     // S25's lit shading was 7.1 ms of a 13.8 ms frame at Low in the square, 3.4 of it the lights', the sun's shadow

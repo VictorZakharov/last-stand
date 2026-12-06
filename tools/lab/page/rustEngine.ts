@@ -280,6 +280,9 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   const canvas = document.getElementById('rust-canvas') as HTMLCanvasElement;
   const { boot, bridge: { held } } = { boot: RUST.boot, bridge };
   const leftOut = Math.max(...read.get('lightsLeftOut')!);
+  // (read where the commit's engine has them: an A/B's other side runs this module on main's engine)
+  const cells = 'low_cells_marked' in bridge.handle ? [...bridge.handle.low_cells_marked()] : null;
+  const making = 'makingNow' in bridge.levels ? bridge.levels.makingNow : null;
   const lines = [
     `${where} ${command.view}, ${canvas.width}x${canvas.height} drawn, medians of ${command.frames} frames`,
     `  the render: ${median(renders).toFixed(2)} ms on the CPU (its matrices ${of('placeMs').toFixed(2)}, the scene walked ${of('walkMs').toFixed(2)}, `
@@ -289,6 +292,9 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     `  ${of('records')} records, ${of('culled')} things out of view, ${of('objects')} objects drawn `
       + `in ${of('draws')} draw calls (+${of('shadowDraws')} for the sun's shadow), ${of('triangles')} triangles (+${of('shadowTriangles')})`,
     `  ${of('lowDraws')} draws at a quarter of the scene's pixels, laid over it`,
+    ...(making ? [`  drawn by ${making}`] : []),
+    ...(cells ? [`  the particles drawn cover ${cells[0]} of the screen's ${cells[1]} cells (what's drawn at a `
+      + 'quarter of the pixels straight onto the screen is laid over the cells it is drawn in alone)'] : []),
     `  fields placed ahead of their draws: ${of('fieldKept')} instances kept of ${of('fieldCounted')} counted `
       + '(none: placed at every vertex)',
     `  the sun's shadow drawn in ${shadowFrames(read.get('shadowsKept')!)} frames timed, kept as it was in the rest`,
