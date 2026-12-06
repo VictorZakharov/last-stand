@@ -12,10 +12,10 @@ import {
 import { G } from '../state';
 import { RUN } from '../data/balance';
 import { VILLAGE_OBJECTS, YARD, inYard, worldToYard, type VillageObject } from '../data/village';
-import { HOUSE_OBJECTS, sameScene } from '../data/houses';
+import { HOUSE_OBJECTS, sameScene, type RoomId } from '../data/houses';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, wasPressed, cylinder } from '../core/input';
-import { cameraStaged, setLens, viewMode } from '../core/renderer';
+import { cameraStaged, setLens, updateCamera, viewMode } from '../core/renderer';
 import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
@@ -501,6 +501,27 @@ function steerByClick(): void {
   walkToPointer();
 }
 
+/** the room the hero stood in the last frame (`settleRoomCamera`): entering or leaving one places him and settles the
+ *  camera's rig ahead of the frame, but the camera object itself only moves in the frame's camera update, after the
+ *  rooms' cutaway has culled by it (`updateRooms` in game/rooms.ts): on the spawn frame it culled by the pre-entry
+ *  camera, hiding the wrong walls (the back wall and ceiling from above, the front and the west from a door), and the
+ *  frame drew the settled view with them missing. Snapped here, ahead of it, the frame culls by where the camera
+ *  stands. */
+let lastRoom: RoomId | null = null;
+/** The camera where its rig has it, ahead of the frame's camera update, once per room change (a spawn in or out of a
+ *  house's room, by the door, a click, or a co-op join). The frame's own update recomputes it identically (its rig
+ *  already settled), so nothing settled changes; with a view still gliding it computes the glide's own place, as that
+ *  update would before advancing it. */
+function settleRoomCamera(): void {
+  const room = G.arena.room;
+  if (room === lastRoom) return;
+  lastRoom = room;
+  // (in a run the fight sets its own camera, and the hall of heroes' screen its staged shot: neither is the rig's)
+  if (G.mode !== 'menu' || G.arena.hallShown) return;
+  const p = G.player;
+  updateCamera(0, p.pos, p.framedHeight(), p.obj.position.y);
+}
+
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
@@ -526,6 +547,9 @@ export function updateVillage(dt = 0): void {
   // (the touch skills shown where he can cast alone: on the square they showed and did nothing, from play)
   document.body.classList.toggle('unarmed', !p.armed);
   if (on && inYard(p.pos.x, p.pos.z)) completeStep('yard');
+  // (a spawn in or out of a house's room this frame or the last: the camera where its rig has it, ahead of the
+  // rooms' cutaway, `settleRoomCamera`)
+  settleRoomCamera();
   if (!on) {
     near = null;
     heldOn = null;
@@ -580,6 +604,8 @@ export function updateVillage(dt = 0): void {
     // visit nothing did, and the hall's plinths stood empty, from play "forgot to render other heroes in hall")
     want('heroes');
   }
+  // (a door used this frame took him into its room above: the camera where its rig has it, `settleRoomCamera`)
+  settleRoomCamera();
   syncLabels();
 }
 
