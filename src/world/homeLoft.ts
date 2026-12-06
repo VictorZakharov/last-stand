@@ -701,7 +701,10 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
   rug(loftFloor, M, (HOME_LOFT.bed.x0 + HOME_LOFT.bed.x1) / 2 - 0.1, HOME_LOFT.bed.z1 + 0.32, 1.7, 0.6,
     ['#3a2a40', '#c09858', '#6a2a1a'], 91);
   const { bed: bd0, chest, stand } = HOME_LOFT;
-  keepBox(b, bd0.x0 - 0.02, -hz, bd0.x1 + 0.02, bd0.z1 + 0.06, true);
+  // (the bed's keep meets its frame's front rail, not the blanket's hem hanging past it to near the floor: the hem
+  // is soft cloth, and the hem's edge pinched the walkway past the bed to 8 cm against the front keep, wedging
+  // bodies at the chest's corner on the way to the bed)
+  keepBox(b, bd0.x0 - 0.02, -hz, bd0.x1 + 0.02, bd0.z1 - 0.04, true);
   keepBox(b, chest.x - chest.w / 2 - 0.03, chest.z - chest.d / 2 - 0.02, chest.x + chest.w / 2 + 0.02, chest.z + chest.d / 2 + 0.02, true);
   keepBox(b, stand.x - stand.side / 2, stand.z - stand.side / 2, stand.x + stand.side / 2, stand.z + stand.side / 2, true);
   clothesPress(b, loft);
