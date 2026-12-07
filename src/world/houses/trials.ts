@@ -360,5 +360,9 @@ export function build(group: Node): Room {
     cutAway(eye) { for (const s of sides) s.group.visible = !s.outside(eye); },
     showAll() { for (const s of sides) s.group.visible = true; },
     cutNow: () => sides.filter((s) => !s.group.visible).map((s) => s.name),
+    // (the cavern is never half shown, and joins no house's scene: its rock is cut away or drawn, nothing a ghost)
+    ghostNow: () => [],
+    showSide() {},
+    ghostSide() {},
   };
 }
