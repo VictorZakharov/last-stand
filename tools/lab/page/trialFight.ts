@@ -162,6 +162,10 @@ async function wardenClose(lab: Lab, seen: Seen, warden: Enemy): Promise<void> {
   warden.cd = 99;
   await lab.step(SETTLE, holding(warden));
   await shot(lab, seen, 'trial-warden-close', 'the Lantern Warden close up');
+  // (and face on through his eyes, nothing of him between: its whole height in the view from 8 m)
+  await standBefore(lab, HELD_AT, 8, 'first', 0);
+  await lab.step(SETTLE, holding(warden));
+  await shot(lab, seen, 'trial-warden-front', 'the Lantern Warden face on, through his eyes');
 }
 
 /** Each frame the Warden held where its attacks are pictured, facing the hero, and the hero whole. */

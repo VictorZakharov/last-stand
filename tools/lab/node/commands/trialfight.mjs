@@ -7,8 +7,8 @@ export default {
   summary: 'the Trial\'s fight in the stone chamber, begun by the stone\'s Begin as a player presses it: the four '
     + 'Stone Sentinels standing as statues and waking one by one, the Lantern Warden striding in once two have '
     + 'fallen, each of its attacks pictured mid-warning and landing (shard fan, slit beam, rune stamp, swipe), it '
-    + 'close up before and with its plates cracked off, its beam stopped by a column between it and the hero (no '
-    + 'hurt taken), a win finishing the quest and a fall raising him with the guardians gone; `--canary` clears '
+    + 'close up, face on through his eyes and with its plates cracked off, its beam stopped by a column between it '
+    + 'and the hero (no hurt taken), a win finishing the quest and a fall raising him with the guardians gone; `--canary` clears '
     + 'what stands on the beam\'s line (the column, the drum behind it), and the beam must reach him',
   help: 'the Trial\'s fight: the sentinels, the Warden, its attacks, a column against its beam, a win and a fall',
   options: {
