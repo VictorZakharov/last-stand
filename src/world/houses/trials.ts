@@ -34,6 +34,7 @@ import { buildTunnel, inTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
+import { buildRuins } from '../trials/ruins';
 import { frontOf, guardReach, islandReach, keptClear, ROOF, tunnelWalk } from '../trials/shape';
 
 /** A stalagmite to set down: its seed, foot (m), height (m), turn about y (rad) and where it stands. */
@@ -368,6 +369,8 @@ export function build(group: Node): Room {
   const bend = new PointLight(0xffa850, TUNNEL_LANTERN.strength, TUNNEL_LANTERN.reach, 2);
   bend.position.copy(tunnel.lanternAt);
   group.add(bend);
+  // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
+  buildRuins(group, { loose: M.loose, stones: M.stones, iron: M.iron }, obstacles);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---
   const stone = buildStone(group, updaters, M.loose);
   obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: STONE.high });

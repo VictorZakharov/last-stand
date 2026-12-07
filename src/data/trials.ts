@@ -3,8 +3,7 @@
 // once a hero has reached wave 15 on a battleground, Brother Hollis asks him to find what lies under them
 // (game/trialsQuest.ts), and only then is the fallen stone choking the stair cleared, into the stone chamber: a great
 // cavern under the village, an island over a deep drop with a magic stone at its middle (world/houses/trials.ts).
-// Using the stone shows the trial of the class played; the fight itself comes later (part 2), so its Begin says it
-// isn't open yet.
+// Using the stone shows the trial of the class played, and its Begin wakes the guardians (part 2, game/trialFight.ts).
 // x is east, z south, as data/village.ts has it; this file imports nothing, so the village's places and its houses
 // both read it without a loop.
 
@@ -66,8 +65,8 @@ export const TRIALS_QUEST = {
   /** the step, while it's to do and once it's done */
   step: 'Go down the sunken stair in the ruins behind the hall of heroes',
   stepDone: 'You found the Stone Chamber',
-  /** what's next once the chamber is found (part 2 brings the fight) */
-  next: 'Touch the stone in the chamber: its trial is not yet open',
+  /** what's next once the chamber is found: the trial's fight */
+  next: 'Touch the stone in the chamber and outlast its guardians',
 } as const;
 
 /** The stone chamber: its name, the light of its stone and what its stone says when used. */
@@ -108,3 +107,15 @@ export const TRIAL_ANY: TrialOf = {
   guardian: 'the Lantern Warden and its sentinels',
   says: 'The stone waits. Whoever outlasts its guardians earns a power of their own.',
 };
+
+/** Where the Trial is fought on the chamber's island, as angles round the Waking Stone (rad: 0 toward the way in, +z)
+ *  and reaches from it (m): the broken columns (the beam's cover), the sentinels' plinths, and where the Lantern
+ *  Warden comes in, behind the stone from the way in (world/trials/ruins.ts, game/trialFight.ts). */
+export const TRIAL_ARENA = {
+  columns: [0.7, -0.7, 1.75, -1.75, 2.65, -2.65],
+  columnReach: 6.6,
+  sentinels: [1.2, -1.2, 2.2, -2.2],
+  sentinelReach: 9.6,
+  warden: Math.PI,
+  wardenReach: 9,
+} as const;

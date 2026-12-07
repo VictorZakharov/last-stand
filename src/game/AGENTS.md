@@ -137,6 +137,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   drag over the world turns it round the hero, from above nothing changes; walking holds half pace with a talk up,
   hero or walk-to. `npm run lab -- talk` holds each (a drag with no talk up turns nothing; the first-person look
   onto his face and back; the walk about twice as fast shut; `lab ui --states talk,talkTouch` holds the card).
+- `trialFight.ts`: the Trial's fight in the Stone Chamber (part 2), begun by the stone's Begin (`beginTrial`): the
+  Warden and its sentinels readied under a bar (`warmFoes`), four Stone Sentinels stood dormant on their plinths as
+  statues, struck-proof, waking one every `wakeEvery` s; the Lantern Warden comes once two are down or after
+  `comesAfter` s, struck-proof through its entrance. Its foes are marked `brain.trial` (`game/trialState.ts`), which
+  keeps them out of the room's rules (`showFoes`, `keepInWorld`, `separateEnemies`, `world/collision.ts`), and
+  `TRIAL.on` arms him there and lets the yard's bounds go (`inYard`, `yardBinds`). A lobby's foes are each game's
+  own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it,
+  the foes cleared, and raises him after `liesFor` s; leaving the room ends it. `npm run lab -- trialfight`.
 - `useAim.ts`: what E is aimed at among the things in reach, a village object and a partner (from the owner's review of #1127: "In top down, mouse pointer wins. In 3rd or 1st person - either the direction of looking, or mouse again, if ALT is held"): from above the mouse, in the close views the crosshair or Alt's cursor (`altCursorAt`), on touch the way the hero faces (a tap on either uses it, as before). Each is an upright column scored alike (`aimScore`): one the aim's ray meets by the way along it, so a partner standing before the chest's wide pick column takes the pointer on him; one it misses past `MISSED` by its middle's distance from the aim on the screen. A score must be better by `STICK` to take E from what holds it (`aimTakes`), else with the look turned to where both score alike E traded every frame (`lab coop --scenarios inspect --canary`, `holdLooseAim`). The village says its object's score through `objectsAimedBy` (`game/keyTakers.ts`), the inspect screen weighs its partner's against it (`ui/screens/inspect`).
 - `village.ts`: a fire's floor with an object used at it is never sat on: it is left to that object at any
   distance (`fireLeftToItsObject`, told to the sit by `leaveSeatsTo` in `entities/sitting.ts`). Over the shoulder

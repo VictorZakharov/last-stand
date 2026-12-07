@@ -1,6 +1,7 @@
 // The Trials' card (`#trials`), opened by the Waking Stone in the stone chamber under the ruins (game/trialsQuest.ts,
 // its `trialStone` village use): the trial of the class being played, its name, what wakes to meet it and what it
-// earns, and a Begin button. The fight is part 2's: for now Begin says the trial isn't open yet and the card stays.
+// earns, and a Begin button, which puts the card away and begins the trial's fight (game/trialFight.ts); while one is
+// under way Begin says so and the card stays.
 // Enter or Space begins, Escape or Leave puts it away; it's a dialog as the talk is (ui/dialogs.ts), so mouse look
 // lets go while it's up.
 import { sfx } from '../../../core/audio';
@@ -9,6 +10,7 @@ import { CLASSES } from '../../../data/classes/index';
 import { TRIAL_ANY, TRIALS } from '../../../data/trials';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
+import { beginTrial, trialUnderway } from '../../../game/trialFight';
 
 const box = (): HTMLElement | null => document.getElementById('trials');
 
@@ -31,12 +33,17 @@ export function openTrials(classId: string): void {
   sfx.click();
 }
 
-/** Begin pressed: the trial isn't open yet (part 2 brings its fight). */
+/** Begin pressed: the card put away and the trial begun, or, with one under way, the card saying so. */
 function begin(): void {
   const card = box();
   if (!card) return;
-  card.querySelector('.tr-shut')!.classList.remove('hidden');
-  sfx.click();
+  if (trialUnderway()) {
+    card.querySelector('.tr-shut')!.classList.remove('hidden');
+    sfx.click();
+    return;
+  }
+  closeTrials();
+  void beginTrial();
 }
 
 /** The card put away. */

@@ -34,6 +34,7 @@ import { painted } from '../world/arena';
 import { PIPELINES, AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import type { Board, RecordsShown } from '../world/rooms';
 import type { Profile } from '../types';
+import { trialFoe } from './trialState';
 
 /** a room's bus line: the hero came into room `id` (game/trialsQuest.ts: the stone chamber found) */
 declare module '../events' {
@@ -321,6 +322,8 @@ function showFoes(on: boolean): void {
   // (by its dissolve: a foe drawn in its kind's crowd is drawn whatever its own meshes' visibility, and a dissolved
   // one casts no shadow)
   for (const e of G.enemies) {
+    // (the trial's foes stand in the chamber itself: game/trialFight.ts)
+    if (trialFoe(e)) continue;
     e.obj.visible = on;
     e.model.kit.u.uDissolve.value = on ? 0 : 1;
   }

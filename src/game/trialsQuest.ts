@@ -80,6 +80,14 @@ export function acceptTrials(): void {
 /** The crack open: the quest begun, or PR 1130's preview (its seed: the chamber gone down to without the quest). */
 const crackOpen = (): boolean => trialsStarted() || pr1130WayOpen(); // PR 1130's test progress
 
+/** The trial won (game/trialFight.ts): the quest done. */
+export function wonTrial(): void {
+  const q = trialsOf();
+  if (q.done) return;
+  q.done = true;
+  save();
+}
+
 // (the crack shut till the quest has begun; the lock is asked only as the stair is used, so a use while it's shut
 // shoves the fallen stone, heard: round 15, "Rocks when you come up to them and interact should make a satisfying
 // sound")

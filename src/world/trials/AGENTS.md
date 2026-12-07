@@ -98,6 +98,10 @@ very tall, its edge guarded but the drop plain).
   even and light. Round 5
   (k11): ragged, bevelled edges, a worn paler middle, dirt, grit in the gaps, and a carved ring of curved slabs in
   two bands round the altar with a groove between (`RING`), the floor's slabs clipped off it.
+- `ruins.ts`: the battle's remains on the island (part 2): six broken fluted columns round the stone at
+  `TRIAL_ARENA.columnReach` (jagged tops, each an obstacle a hero hides behind from the Warden's beam, which
+  `propTopAt` stops), a fallen drum by each (an obstacle too), rubble of `weatheredBoulder`, the sentinels'
+  plinths, old blades and shields; three merged meshes, so a few draws.
 - `stone.ts`: the Waking Stone floating over its altar (bobbing `BODY.bob` over `BODY.bobFor` s), jagged
   veined granite whose veins' glow and the weave over it breathe at `CHAMBER.pulse` (0.22 a second), two slow rings
   of light with a bead each, nine shards, a rune swirl on the pedestal (`runeCircle` at 512: at 1024 it was 5.3 MB

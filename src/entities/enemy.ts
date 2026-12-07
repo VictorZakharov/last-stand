@@ -114,6 +114,7 @@ import {
   setSwarmCoreFrameActive, stepAndPackSwarmCore,
 } from './swarmCoreBridge';
 import { bossFrame, bossLook, checkPhase, shareHit, telegraphShare, weakLooks } from './bossKit';
+import { trialFoe } from '../game/trialState';
 
 /** a co-op guest's copy's own evade and the host's word of it, coming back, come within this (s) */
 const OWN_EVADE_ECHO = 1.5;
@@ -804,7 +805,8 @@ export class Enemy {
    *  they are then while the lobby's foes stand in the village's frame (kept in them, the yard's dummies were shoved
    *  into the room's corner, by the fountain, and left there: `lab houses`). */
   private keepInWorld(): void {
-    if (G.arena.room) return;
+    // (but the trial's foes, which stand in the stone chamber's own walls: game/trialFight.ts)
+    if (G.arena.room && !trialFoe(this)) return;
     // (a big one breaks the breakable props it walks into, before it's kept off them: from the owner, "Big enemies
     // should break it by simply walking over it")
     trampleProps(this.pos.x, this.pos.z, this.radius);

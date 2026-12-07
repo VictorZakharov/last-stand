@@ -11,6 +11,7 @@ import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import type { Wall } from './wall';
 import type { Relaxed } from './seats';
+import { TRIAL, trialFoe } from '../game/trialState';
 
 export function resolveWorld(pos: { x: number; z: number }, radius: number): void {
   resolveProps(pos, radius);
@@ -249,8 +250,8 @@ export function separateEnemies(ownOnly = false): void {
   if (ownOnly || hasCarried || !wasmSeparatedThisTick()) {
     separateFoeGrid(list, FOE_SPACE.passes, ownOnly, placedHere, stands);
   }
-  // (in a house's room the lobby's foes stand in the village's frame, unseen: none meets the hero there)
-  if (G.arena.room) return;
+  // (in a house's room the lobby's foes stand in the village's frame, unseen: none but a trial's meets the hero there)
+  if (G.arena.room && !TRIAL.on) return;
   // Single unified spatial-box path for 1 foe or 4,000 (carried foes already stay within reach of their carrier).
   const reachPad = Math.max(3.5, foeGridMaxRadius() + 1.5);
   for (const p of G.players) {
@@ -262,6 +263,8 @@ export function separateEnemies(ownOnly = false): void {
       // (a foe thrown through the air flies over the others and the players; one under the floor meets none of them)
       // (a hero's stand-in is placed where his hero is, pushed by nothing: entities/rival.ts)
       if (!a.alive || a.spawning || a.tossed || a.buried || a.standIn) continue;
+      // (in a house's room the lobby's foes stand in the village's frame, unseen: none meets the hero there)
+      if (G.arena.room && !trialFoe(a)) continue;
       if (a.boss && !a.carried) {
         holdOffBoss(a, p);
         continue;

@@ -1,8 +1,8 @@
 // `lab trials`' stone chamber (`src/world/houses/trials.ts`, its stone's card `src/ui/screens/trials/`): the Waking
 // Stone's light read off the engine's frame as it comes and goes (brighter than the cavern round it, its glow rising
 // and falling over its slow pulse, never faster than the 1.5 flashes a second the root's rules allow), the frame's cost
-// as he stands in the chamber, and the stone's card opened by E: within the window, its Begin saying the trial isn't
-// open yet, Escape putting it away. Its canaries: the stone's group hidden (no light of its own left to read) and the
+// as he stands in the chamber, and the stone's card opened by E: within the window, Escape putting it away (its Begin
+// begins the trial's fight: `lab trialfight` presses it). Its canaries: the stone's group hidden (no light of its own left to read) and the
 // card made wider than the window.
 import { Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
@@ -182,17 +182,12 @@ async function cardProblems(lab: Lab, moments: Pictured[], plant: boolean): Prom
   const name = document.querySelector('#trials .tr-name')?.textContent ?? '';
   if (!name) problems.push('the stone\'s card names no trial');
   moments.push(await lab.screen('trials-card', [`the stone's card: ${name}`]));
-  await lab.clickOn(document.querySelector('#trials .tr-begin')!);
-  await lab.step(CARD_FRAMES);
-  const shut = !document.querySelector('#trials .tr-shut')!.classList.contains('hidden');
-  if (!shut) problems.push('the stone\'s card: Begin said nothing of the trial not being open');
-  moments.push(await lab.screen('trials-card-begun', ['Begin pressed: the trial is not yet open']));
   const r = box.getBoundingClientRect();
   await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(CARD_FRAMES);
   if (trialsOpen()) problems.push('the stone\'s card: Escape left it open');
   lines.push(`the stone's card: "${name}", ${Math.round(r.width)}x${Math.round(r.height)} css px in a `
-    + `${innerWidth}x${innerHeight} window, Begin ${shut ? 'says it isn\'t open' : 'silent'}, closed by Escape`);
+    + `${innerWidth}x${innerHeight} window, closed by Escape`);
   return { lines, problems, caught };
 }
 

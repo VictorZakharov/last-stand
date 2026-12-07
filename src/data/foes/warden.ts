@@ -1,0 +1,72 @@
+// The Lantern Warden: the guardian of the stone chamber under the ruins, the boss of the Trial (game/trialFight.ts).
+// A tall armoured keeper of slate plate carved in swirls and trimmed in gold, a horned and crested helm with a burning
+// slit for a face, and a lantern of cold light shut in its chest behind plates that crack off as it's hurt. Its stats
+// at wave 1 (`EnemyDef`; the trial spawns it at `TRIAL_WAVE`), how to fight it (the guide's words) and its numbers
+// (`WARDEN`): read by data/enemies.ts with every other foe's file in this folder.
+import type { FoeFile } from '../enemies';
+
+declare module '../enemies' { interface EnemyIds { warden: true } }
+
+/** its light: the lantern in its chest, its helm's slit and its beam */
+export const WARDEN_LIGHT = 0x5fe8ff;
+/** the gold its carvings are traced in before its great attacks */
+export const WARDEN_GOLD = 0xffc24a;
+/** the two crystals of the cave its shard fan raises, lane by lane */
+export const SHARD_COLOURS = [0xff5ad8, 0x5aa8ff] as const;
+
+/** The Warden's attacks' numbers (its warnings' times are its `bossKit`'s). */
+export const WARDEN = {
+  /** its plain blow up close: how far it reaches (m) and how wide either side of its facing (rad) */
+  swipe: { reach: 3.8, arc: 1.0, hurt: 1 },
+  /** its slam's fan of crystal lanes: how many and how far apart (rad), how long and wide each runs (m), how fast the
+   *  crystals erupt along it (m/s), how far apart they rise (m), and the share of its damage each lane deals */
+  shards: { lanes: 5, spread: 0.24, length: 13, width: 1.3, speed: 16, step: 1.7, hurt: 0.9 },
+  /** its beam from the helm's slit: how far it reaches (m), how wide it burns (m), how long it lasts (s), a tick of
+   *  its hurt every `every` s, the share of its damage a tick deals, and how long before it fires its aim is locked
+   *  (s) */
+  beam: { reach: 24, width: 1.1, life: 1.3, every: 0.25, hurt: 0.32, lock: 0.45 },
+  /** its stamp's ring of runes: how fast it rolls out (m/s), how far (m), the share of its damage, and in its last
+   *  phase a second ring after `again` s */
+  quake: { speed: 9, reach: 15, hurt: 0.85, again: 0.7 },
+  /** a weak-spot window after each of its great attacks from its second phase on, and after its beam in the first (s) */
+  opens: { after: 3, beam: 2.2 },
+  /** how long it waits between its attacks (s), by phase */
+  rest: [1.6, 1.25, 0.9],
+} as const;
+
+export const FOES: FoeFile = {
+  warden: {
+    def: {
+      name: 'The Lantern Warden', model: 'warden', ai: 'warden',
+      life: 2600, damage: 46, damageType: 'arcane', speed: 2.3, radius: 1.15,
+      range: 3.4, windup: 0.8, recover: 0.8, cooldown: 1.6,
+      cost: 0, score: 0, knockbackResist: 1, freezeResist: 0.8, heft: 6, boss: true, accent: WARDEN_LIGHT,
+      bossKit: {
+        phases: [
+          { below: 1 },
+          { below: 0.66, banner: 'Its plates crack: the lantern shows through' },
+          { below: 0.33, banner: 'The lantern blazes' },
+        ],
+        attacks: {
+          swipe: { warn: 0.75, recover: 0.65 },
+          shards: { warn: 1.45, recover: 1.0 },
+          beam: { warn: 1.9, recover: 1.9 },
+          quake: { warn: 1.6, recover: 1.1 },
+        },
+        weak: { taken: 1.75, edge: WARDEN_LIGHT, spot: { y: 2.7, wide: 0.7, high: 0.7, taken: 1.5 } },
+      },
+    },
+    note: {
+      role: 'Guardian of the Stone Chamber',
+      does: 'An ancient keeper of the cave under the ruins, carved in slate and trimmed in gold, with a lantern of cold light shut in its chest. It comes down once its sentinels are falling. Up close it strikes with its gauntlet; further off it slams the floor and sends a fan of crystals erupting along the ground, burns a beam from the slit of its helm, and stamps out a ring of runes.',
+      strengths: ['Its gold carvings light up before every great attack, and each of them covers a lot of ground.', 'Its beam reaches across the whole island.', 'Cannot be knocked back and shakes off freezes quickly.', 'In its last phase it attacks faster and its stamp rings out twice.'],
+      weaknesses: ['Every attack is warned: lanes on the floor for the crystals, an aim line for the beam, runes for the stamp.', 'Its beam stops at the ruined pillars: step behind one.', 'Its chest plates crack off as it is hurt, and after a great attack its lantern lies open to heavier blows.'],
+      beat: ['Watch the carvings: when they glow gold, get ready to move.', 'Step between the crystal lanes, not along them.', 'When the aim line locks, put a pillar between you and the helm.', 'Jump or dash through the stamp\'s ring, or be far away when it reaches you.', 'Spend your strongest blows while the lantern is open.'],
+      vs: {
+        warrior: 'Raise your shield toward it for its gauntlet, and charge in while its lantern is open.',
+        mage: 'Keep at range between the crystal lanes and burn it down while it recovers from its beam.',
+        ranger: 'Aim for the lantern in its chest while it is open: struck there your arrows hit harder.',
+      },
+    },
+  },
+};

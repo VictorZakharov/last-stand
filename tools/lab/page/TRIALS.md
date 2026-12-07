@@ -3,6 +3,12 @@
 Notes on the modules of `lab trials` and `lab trialscost` (the Trials' way in and the Stone Chamber), a bullet a
 module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it passed 60k characters.
 
+- `trialFight.ts`: `lab trialfight` presses the stone's Begin as a player does and steps the browser too till
+  the fight's foes are readied (their warm-up runs on its time). Its pictures are `lab.screen`, the camera placed
+  behind him (`faceCamera`, `settleCamera`): `lab.picture`'s crops round the hero showed only him. The Warden is
+  held at one spot by a frame callback and its attacks brought on by its bag's turn (`brain.turn`); the stamp
+  needs its second phase (`fx('bossPhase')` first). The canary clears every circle on the beam's line: with the
+  columns alone taken out, the fallen drum behind one still stopped it 0.2 m short of him.
 - `trials.ts`: the shut stair held at must be heard (`shutCrack`: round 15's "satisfying sound", its fallen stone shoved, `rubbleSounds.shut` counted as the hold tries it; the lock is the game's own `trialsLock`, put back so after the canary lets it go). What it sounds like and how loud is `lab sound rubble.shut,rubble.down` (-37.5 dB over its loudest half second).
 - `trials.ts`, `trialsCavern.ts`, `trialsStone.ts`, `trialsTunnel.ts`: the tunnel and the chamber's pieces (`trialsTunnel.ts`): pictured over his shoulder as he arrives and goes down, and from the free camera; the stairs walked with W held, his body's height (`obj.position.y`, never `pos.y`, the floor's plane) held to `groundHeight` within 0.25 m (the game damps it, so it trails a ramp by 0.21); every point of the room as drawn within 120 m (a merged mesh hides a stray part's group, so it reads the room's meshes as merged); the walls from 192 eyes, a slice cut more than π/16 off the eye's way a problem, its canary the slice across cut. Round 6 pictures the crack looked up from the tunnel (its daylight over the
   rockfall), a boulder up close, the rim's stones, and the towers from back on the island, 10 m up (round 7: from a
