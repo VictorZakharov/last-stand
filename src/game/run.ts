@@ -620,7 +620,8 @@ export function startNextWave(): void {
   if (p.active) {
     p.heal(p.stats.maxLife * RUN.healOnContinue);
     p.energy = Math.min(p.stats.maxEnergy, p.energy + p.stats.maxEnergy * RUN.energyOnContinue);
-    p.cooldowns.clear();   // every skill's, a draught's and gear's too
+    // every skill's, a draught's and gear's too, but one that runs on across waves (`SkillDef.keepsCooldown`)
+    for (const id of [...p.cooldowns.keys()]) if (!p.cls.skills.some((s) => s.impl === id && s.keepsCooldown)) p.cooldowns.delete(id);
     p.costRuns.clear();    // and Bloodrush's cost back to its own
   }
   r.votes.clear();

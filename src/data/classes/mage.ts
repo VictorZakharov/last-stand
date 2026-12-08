@@ -103,6 +103,16 @@ const mage: ClassDef = {
       icon: { glyph: '❄', color: '#8fd8ff' },
     },
     {
+      // (listed before Maelstrom, which stays a new bar's 3: `defaultLoadout` takes the last skill a key lists)
+      key: '3', impl: 'hollowStar', name: 'Hollow Star',
+      desc: 'Hurl a collapsing star at a spot, where it tears open a black hole for 3.5 seconds. It drags in every foe within 9 metres, stretching and swallowing whole the nearest (12 weight: a foe 1, a large one 3, an elite 4) and tearing at the rest. Swallowed foes are slain and count as kills. Bosses are never moved or taken, but suffer twice the harm. Its cooldown runs on between waves.',
+      tags: ['arcane'], cost: 120, cooldown: 60, keepsCooldown: true, castTime: 0.6, aimed: true,
+      // (damage a second to what it doesn't swallow; radius its pull's reach, duration its time open)
+      damage: 220, radius: 9, duration: 3.5, pull: 6,
+      swallow: { most: 12, large: 3, elite: 4, boss: 2 },
+      icon: { glyph: '◉', color: '#b48cff' },
+    },
+    {
       key: '3', impl: 'maelstrom', name: 'Maelstrom',
       desc: 'Conjure a firestorm that rolls slowly towards your aim for 4.5 seconds, dragging foes into it and lashing them with lightning.',
       tags: ['lightning', 'fire'], cost: 60, cooldown: 5, castTime: 0.75,

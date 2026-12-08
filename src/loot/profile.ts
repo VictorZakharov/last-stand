@@ -18,6 +18,7 @@ import { otherStore, placeBanked, splitOldStore, type StoreId } from './stores';
 import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove, unbind these lines only
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
 import { seedPr1302Gear } from './pr1302Gear'; // PR 1302's test gear: to remove, unbind these lines only
+import { seedPrHollowStar } from './prHollowStar'; // Hollow Star's preview seed: to remove, unbind these lines only
 import type { Item, Profile, Slot } from '../types';
 import { emit } from '../events';
 import { forgetSaves, keptSave } from './savesKept';
@@ -55,6 +56,7 @@ function fresh(classId: string): Profile {
   seedPr1025Gear(p, true); // PR 1025's test gear
   seedPr1304Trophies(p); // PR 1304's test trophies
   seedPr1302Gear(p, true); // PR 1302's test gear
+  seedPrHollowStar(p, true); // Hollow Star's preview seed
   return p;
 }
 
@@ -122,6 +124,7 @@ export function loadProfile(classId: string): Profile {
       if (seedPr1025Gear(loaded, false)) saveProfile(loaded); // PR 1025's test gear
       if (seedPr1304Trophies(loaded)) saveProfile(loaded); // PR 1304's test trophies
       if (seedPr1302Gear(loaded, false)) saveProfile(loaded); // PR 1302's test gear
+      seedPrHollowStar(loaded, false); // Hollow Star's preview seed
       return loaded;
     }
     if (classId === 'mage' && saveSlot() === 1) {
