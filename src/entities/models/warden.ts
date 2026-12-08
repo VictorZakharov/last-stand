@@ -1,143 +1,261 @@
 // The stone chamber's guardians (data/foes/warden.ts, data/foes/sentinel.ts): the Lantern Warden and its Stone
-// Sentinels, one build at two sizes, after Kenneth's reference (a massive armoured knight). Its armour is turned
-// shells (`shell`), each a lathe's section moved by a rule of its own, so the gold along a plate's edge (`edge`) is
-// cut from the same rule and lies on its rim, never a ring floating by it. A broad sculpted cuirass over a narrow waist
-// in two lames, a belt with a medallion and a long tabard hanging from it; big rounded pauldrons with raised rims;
-// thick vambraces flaring at the cuff over heavy clenched gauntlets; plated thighs, knee cops, greaves and sabatons.
-// Mid grey-blue slate, its swirls carved in relief in the slate itself (a normal map, `swirlRelief`), a cool rim of
-// light at glancing angles so the chamber's dark walls don't swallow it, and the same swirls traced in gold before a
-// great attack (`traced`). Its helm is crested, its mask a shield of plate with a ridge and two narrow eye openings of
-// cold light; the Warden's crest bears two curled gold horns. Its chest holds a lantern of the same light behind two
-// plates on joints of their own, each cracked off as its phases come (shrunk to nothing on its joint: a crowd draws a
-// hidden mesh), its light brightening as they go. A Sentinel is the plainer guard: no horns, a low crest, one lame to
-// a pauldron, a short tabard, gold on its belt and rims alone, standing as a statue till it wakes (`dormant`, `wake`)
-// and walking stiffly, its legs' pose snapped from beat to beat as a machine's.
+// Sentinels, one build at two sizes, after Kenneth's reference (a massive armoured knight of carved slate edged in
+// gold). Its armour is turned shells (`shell`), each a lathe's section moved by a rule of its own, with hard creases
+// where a plate turns (a profile point doubled: its two rings take their normals from their own faces alone), so a
+// plate's edge reads sharp and bevelled, never a rounded lump; the gold along an edge (`edge`) is cut from the same
+// rule and lies on its rim. Its limbs are banded in overlapping lames, each lipped over the next (`lames`), the
+// lower ones darker than the plate over them so the forms part in the cave's light; flat plates (the tabards, the
+// knee and elbow wings, the collar's and pauldrons' flanges, the crest) are bevelled outlines (`slab`) with pointed
+// tips. The swirls are carved large in the slate, big enough to read from the fight's camera: one height drawn
+// once (`carving`), made a normal map and baked into the slate's colour map as a carving lit from above, its grooves
+// dark and its ridges pale, over a mottle of lighter and darker stone (`slateMaps`); the same swirls are traced in
+// gold before a great attack (`traced`). Every shell's texture is laid by its own size (`layUV`), so a swirl is the
+// same size on a pauldron as on a greave. Its helm is crested, its mask a long shield of plate with a ridge running
+// up into the crest, a heavy brow and two narrow eyes of cold light; the Warden's crown curls into two horns. Pink
+// and blue crystals grow out of its back and its pauldrons (the shard fan's colours). Its chest holds a lantern of
+// the eyes' light behind two plates on joints of their own, each cracked off as its phases come (shrunk to nothing on
+// its joint: a crowd draws a hidden mesh), its light brightening as they go. A Sentinel is the plainer guard: no
+// horns, a low crest, a single lame to a pauldron, a short tabard, gold on its belt and main rims alone and one small
+// cluster of crystals, standing as a statue till it wakes (`dormant`, `wake`) and walking stiffly, its legs' pose
+// snapped from beat to beat as a machine's.
 import { CanvasTexture, Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vec2, Vec3 } from '../../engine/api/index.ts';
-import type { Geometry, Node } from '../../engine/api/index.ts';
+import type { Geometry, Material, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { canvasOf, ctx2d, grunge, pbrMaterialMaps, readCtx2d } from '../../core/textures';
 import { buildHumanoid, joint, resetPose, walkCycle, idle, deathFall, ramp } from './rig';
 import { LegIK } from './ik';
-import { Sculpt, horn, lathe, limb, organic, skipping, stripRig, taperTube } from './shapes';
+import { Sculpt, limb, organic, skipping, stripRig, taperTube } from './shapes';
 import type { AnimState, Model } from '../../types';
 import { mulberry } from '../../util';
-import { WARDEN_GOLD, WARDEN_LIGHT } from '../../data/foes/warden';
+import { SHARD_COLOURS, WARDEN_GOLD, WARDEN_LIGHT } from '../../data/foes/warden';
 
 type Guardian = 'warden' | 'sentinel';
-/** each guardian's size (its rig's scale) and its slate's colour */
-const GUARDIANS: Record<Guardian, { scale: number; slate: number }> = {
-  warden: { scale: 2.25, slate: 0x7b8ea3 },
-  sentinel: { scale: 1.3, slate: 0x86939f },
+/** each guardian's size (its rig's scale) and its slate's colour, light and dark */
+const GUARDIANS: Record<Guardian, { scale: number; slate: number; dark: number }> = {
+  warden: { scale: 2.25, slate: 0x9fadbb, dark: 0x515c69 },
+  sentinel: { scale: 1.3, slate: 0x9aa3ac, dark: 0x626c76 },
 };
 /** the cool light its slate catches at glancing angles, and how strongly */
-const RIM = { color: 0x8fc4e8, strength: 0.55 };
+const RIM = { color: 0x8fc4e8, strength: 0.5 };
 /** how small a plate cracked off is drawn (never 0: a zero scale's inverse is NaN, black lines on screen) */
 const GONE = 1e-3;
+/** the size of one tile of the carving on the armour (rig units: 0.72 m on the Warden) */
+const TILE = 0.5;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** A point of a shell moved by its rule (in place). */
 type Rule = (p: Vec3) => void;
+/** A shell's profile point: radius, height, and `1` where the plate turns at a hard crease. */
+type Point = [number, number] | [number, number, 1];
 
-/** the swirls' size on the canvas, and the canvas */
-const SWIRL = 256;
-/** The swirls, white on black, tiling: spirals unwinding into long curls, each drawn at every tile offset so the
- *  map wraps without seams; `width` scales their lines. */
-function drawSwirls(width: number): HTMLCanvasElement {
-  const c = canvasOf(SWIRL), g = ctx2d(c), r = mulberry(4471);
+// ---------------------------------------------------------------- the carving
+
+/** the carving's canvas size; the glow map's is half */
+const CARVE = 512;
+/** the swirls, as centres, turns, reaches and ways (seeded: every map draws the same) */
+interface Swirl { x: number; y: number; turns: number; reach: number; spin: number; a0: number }
+let swirlSet: Swirl[] | null = null;
+function swirlsOf(): Swirl[] {
+  if (swirlSet) return swirlSet;
+  const r = mulberry(4471), out: Swirl[] = [];
+  // (three great scrolls across the tile, each its tail sweeping on towards the next)
+  for (const [gx, gy, k] of [[0.26, 0.24, 1], [0.78, 0.18, 0.6], [0.72, 0.64, 1], [0.2, 0.74, 0.8], [0.48, 0.46, 0.5]]) {
+    out.push({
+      x: gx + (r() - 0.5) * 0.04, y: gy + (r() - 0.5) * 0.04, turns: 1.25 + r() * 0.35,
+      reach: (0.13 + r() * 0.03) * k, spin: r() < 0.5 ? 1 : -1, a0: r() * Math.PI * 2,
+    });
+  }
+  return (swirlSet = out);
+}
+
+/** A swirl's line, as points with a width each (a share of the line's widest): a spiral unwinding from its eye, then
+ *  a long tail sweeping off and curling back into a small counter-curl at its end, thin at the eye and the tip. */
+function swirlLine(s: Swirl): [number, number, number][] {
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i <= 90; i++) {
+    const t = i / 90, a = s.a0 + s.spin * t * s.turns * Math.PI * 2, rr = s.reach * (0.06 + 0.94 * t ** 0.9);
+    pts.push([s.x + Math.cos(a) * rr, s.y + Math.sin(a) * rr, 0.35 + 0.65 * t]);
+  }
+  // (the tail: on along the spiral's last heading, turning the other way, into its counter-curl)
+  let [x, y] = pts[pts.length - 1];
+  let heading = s.a0 + s.spin * (s.turns * Math.PI * 2 + Math.PI / 2);
+  for (let i = 1; i <= 70; i++) {
+    const t = i / 70, step = s.reach * 0.05 * (1 - 0.55 * t);
+    heading -= s.spin * (0.012 + 0.11 * t ** 2.2);
+    x += Math.cos(heading) * step;
+    y += Math.sin(heading) * step;
+    pts.push([x, y, 1 - 0.75 * t]);
+  }
+  return pts;
+}
+
+/** The swirls drawn white on black at `size` px, tiling (each drawn at every tile offset); `width` their widest
+ *  line (a share of the tile), tapering along each. */
+function drawSwirls(size: number, width: number): HTMLCanvasElement {
+  const c = canvasOf(size), g = ctx2d(c);
   g.fillStyle = '#000';
-  g.fillRect(0, 0, SWIRL, SWIRL);
+  g.fillRect(0, 0, size, size);
   g.strokeStyle = '#fff';
   g.lineCap = 'round';
-  for (let n = 0; n < 9; n++) {
-    const cx = r() * SWIRL, cy = r() * SWIRL, turns = 1.6 + r() * 1.4, reach = 22 + r() * 26, spin = r() < 0.5 ? 1 : -1;
-    const a0 = r() * Math.PI * 2;
-    g.lineWidth = (2.2 + r() * 1.6) * width;
-    for (const ox of [-SWIRL, 0, SWIRL]) for (const oy of [-SWIRL, 0, SWIRL]) {
-      g.beginPath();
-      for (let i = 0; i <= 90; i++) {
-        const t = i / 90, a = a0 + spin * t * turns * Math.PI * 2, rr = 3 + t * reach;
-        const x = cx + ox + Math.cos(a) * rr, y = cy + oy + Math.sin(a) * rr;
-        if (i === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
+  for (const s of swirlsOf()) {
+    const line = swirlLine(s);
+    for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) {
+      for (let i = 1; i < line.length; i++) {
+        const [x0, y0] = line[i - 1], [x1, y1, w] = line[i];
+        g.lineWidth = width * size * w;
+        g.beginPath();
+        g.moveTo((x0 + ox) * size, (y0 + oy) * size);
+        g.lineTo((x1 + ox) * size, (y1 + oy) * size);
+        g.stroke();
       }
-      // (and its tail curling off along the way it left)
-      const a1 = a0 + spin * turns * Math.PI * 2;
-      g.quadraticCurveTo(cx + ox + Math.cos(a1) * (reach + 30), cy + oy + Math.sin(a1) * (reach + 30),
-        cx + ox + Math.cos(a1 + spin) * (reach + 46), cy + oy + Math.sin(a1 + spin) * (reach + 46));
-      g.stroke();
     }
   }
   return c;
 }
 
-/** the swirls' glow map (traced in gold before a great attack) */
+/** The carving's height (0 the slate's face, 1 a ridge's top), CARVE² floats, tiling: the swirls' ridges, softened. */
+let carved: Float32Array | null = null;
+function carving(): Float32Array {
+  if (carved) return carved;
+  const lines = drawSwirls(CARVE, 0.045), soft = canvasOf(CARVE), sg = readCtx2d(soft);
+  sg.filter = 'blur(5px)';
+  for (const ox of [-CARVE, 0, CARVE]) for (const oy of [-CARVE, 0, CARVE]) sg.drawImage(lines, ox, oy);
+  const h = sg.getImageData(0, 0, CARVE, CARVE).data, out = new Float32Array(CARVE * CARVE);
+  // (a ridge with a rounded top and steep sides: the soft line pushed up its curve)
+  for (let i = 0; i < out.length; i++) out[i] = Math.min(1, (h[i * 4] / 255) * 1.6) ** 0.7;
+  return (carved = out);
+}
+
+/** A tiling value noise of `cells` cells across, at CARVE², 0..1 (the stone's mottle). */
+function mottle(cells: number, seed: number): Float32Array {
+  const r = mulberry(seed), grid = new Float32Array(cells * cells).map(() => r()), out = new Float32Array(CARVE * CARVE);
+  const at = (x: number, y: number) => grid[((y + cells) % cells) * cells + ((x + cells) % cells)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  for (let y = 0; y < CARVE; y++) for (let x = 0; x < CARVE; x++) {
+    const fx = (x / CARVE) * cells, fy = (y / CARVE) * cells, ix = Math.floor(fx), iy = Math.floor(fy);
+    const u = ease(fx - ix), v = ease(fy - iy);
+    const top = at(ix, iy) * (1 - u) + at(ix + 1, iy) * u, low = at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u;
+    out[y * CARVE + x] = top * (1 - v) + low * v;
+  }
+  return out;
+}
+
+/** the slate's maps: its colour (the carving lit from above, grooves dark, over a mottle of lighter and darker stone)
+ *  and its normals (the carving and a little grain) */
+let maps: { color: CanvasTexture; normal: CanvasTexture } | null = null;
+function slateMaps(): { color: CanvasTexture; normal: CanvasTexture } {
+  if (maps) return maps;
+  const h = carving(), big = mottle(5, 31), small = mottle(23, 77), grain = mulberry(907);
+  const at = (x: number, y: number): number => h[((y + CARVE) % CARVE) * CARVE + ((x + CARVE) % CARVE)];
+  const colour = canvasOf(CARVE), cg = ctx2d(colour), cimg = cg.createImageData(CARVE, CARVE);
+  const normal = canvasOf(CARVE), ng = ctx2d(normal), nimg = ng.createImageData(CARVE, CARVE);
+  const steep = 5, light = new Vec3(-0.45, -0.6, 0.66).normalize();
+  for (let y = 0; y < CARVE; y++) for (let x = 0; x < CARVE; x++) {
+    const i = y * CARVE + x, o = i * 4;
+    const dx = (at(x + 1, y) - at(x - 1, y)) * steep, dy = (at(x, y + 1) - at(x, y - 1)) * steep;
+    const len = Math.hypot(dx, dy, 1), nx = -dx / len, ny = -dy / len, nz = 1 / len;
+    nimg.data[o] = (nx * 0.5 + 0.5) * 255;
+    nimg.data[o + 1] = (-ny * 0.5 + 0.5) * 255;
+    nimg.data[o + 2] = (nz * 0.5 + 0.5) * 255;
+    nimg.data[o + 3] = 255;
+    // (lit from above-left: a ridge's upper flank pale, its lower dark; the groove round a ridge's foot darker still)
+    const lit = nx * light.x + ny * light.y + nz * light.z, foot = Math.max(0, 0.35 - h[i]) * (1 - h[i]);
+    const stone = 0.78 + (big[i] - 0.5) * 0.34 + (small[i] - 0.5) * 0.12 + (grain() - 0.5) * 0.05;
+    const v = Math.max(0, Math.min(1, stone * (0.72 + 0.4 * lit) * (1 - foot * 0.5) + h[i] * 0.06));
+    cimg.data[o] = cimg.data[o + 1] = cimg.data[o + 2] = v * 255;
+    cimg.data[o + 3] = 255;
+  }
+  cg.putImageData(cimg, 0, 0);
+  ng.putImageData(nimg, 0, 0);
+  const tex = (c: HTMLCanvasElement, space: typeof SRGBColorSpace | typeof NoColorSpace) => {
+    const t = new CanvasTexture(c);
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.colorSpace = space;
+    t.needsUpdate = true;
+    return t;
+  };
+  return (maps = { color: tex(colour, SRGBColorSpace), normal: tex(normal, NoColorSpace) });
+}
+
+/** the swirls' glow map (traced in gold before a great attack), drawn where the carving's ridges are */
 let swirlGlow: CanvasTexture | null = null;
 function swirls(): CanvasTexture {
   if (swirlGlow) return swirlGlow;
-  const t = new CanvasTexture(drawSwirls(1));
+  const t = new CanvasTexture(drawSwirls(CARVE / 2, 0.02));
   t.wrapS = t.wrapT = RepeatWrapping;
-  t.repeat.set(2, 2);
   t.colorSpace = SRGBColorSpace;
   t.needsUpdate = true;
   return (swirlGlow = t);
 }
 
-/** the swirls carved in relief: a normal map of the swirls raised as soft ridges out of the slate, with a little
- *  grain over it, tiling as the glow map does */
-let swirlNormals: CanvasTexture | null = null;
-function swirlRelief(): CanvasTexture {
-  if (swirlNormals) return swirlNormals;
-  // (the height: the swirls drawn wider and softened, read back once)
-  const lines = drawSwirls(1.8), soft = canvasOf(SWIRL), sg = readCtx2d(soft);
-  sg.filter = 'blur(2.5px)';
-  for (const ox of [-SWIRL, 0, SWIRL]) for (const oy of [-SWIRL, 0, SWIRL]) sg.drawImage(lines, ox, oy);
-  const h = sg.getImageData(0, 0, SWIRL, SWIRL).data, grain = mulberry(907);
-  const height = new Float32Array(SWIRL * SWIRL);
-  for (let i = 0; i < height.length; i++) height[i] = h[i * 4] / 255 + (grain() - 0.5) * 0.04;
-  const at = (x: number, y: number): number => height[((y + SWIRL) % SWIRL) * SWIRL + ((x + SWIRL) % SWIRL)];
-  const out = canvasOf(SWIRL), og = ctx2d(out), img = og.createImageData(SWIRL, SWIRL), steep = 3.2;
-  for (let y = 0; y < SWIRL; y++) for (let x = 0; x < SWIRL; x++) {
-    const dx = (at(x + 1, y) - at(x - 1, y)) * steep, dy = (at(x, y + 1) - at(x, y - 1)) * steep;
-    const len = Math.hypot(dx, dy, 1), i = (y * SWIRL + x) * 4;
-    img.data[i] = (-dx / len * 0.5 + 0.5) * 255;
-    img.data[i + 1] = (dy / len * 0.5 + 0.5) * 255;
-    img.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
-    img.data[i + 3] = 255;
+// ---------------------------------------------------------------- the pieces
+
+/** a seeded run of offsets, each shell's carving moved by its own (reset each build, so a replay agrees) */
+let offsets = mulberry(1);
+
+/** Its uvs laid by its size: `u` round it at whole tiles of TILE (so the seam meets), `v` along its profile by the
+ *  length walked. `rows` points a column; `cols` columns (a full turn's last meets its first). */
+function layUV(geo: Geometry, rows: number, cols: number): void {
+  const p = geo.attributes.position, uv = geo.attributes.uv, a = new Vec3(), b = new Vec3();
+  let round = 0;
+  for (let j = 0; j < rows; j++) {
+    let len = 0;
+    for (let i = 1; i < cols; i++) len += a.fromBufferAttribute(p, i * rows + j).distanceTo(b.fromBufferAttribute(p, (i - 1) * rows + j));
+    round = Math.max(round, len);
   }
-  og.putImageData(img, 0, 0);
-  const t = new CanvasTexture(out);
-  t.wrapS = t.wrapT = RepeatWrapping;
-  t.repeat.set(2, 2);
-  t.colorSpace = NoColorSpace;
-  t.needsUpdate = true;
-  return (swirlNormals = t);
+  const across = Math.max(1, Math.round(round / TILE)), shift = [offsets(), offsets()];
+  for (let i = 0; i < cols; i++) {
+    let walked = 0;
+    for (let j = 0; j < rows; j++) {
+      if (j > 0) walked += a.fromBufferAttribute(p, i * rows + j).distanceTo(b.fromBufferAttribute(p, i * rows + j - 1));
+      uv.setXY(i * rows + j, (i / (cols - 1)) * across + shift[0], walked / TILE + shift[1]);
+    }
+  }
 }
 
-/** A turned shell: `profile` (radius, height) bottom to top, turned round y, each point then moved by `rule`. */
-function shell(profile: [number, number][], rule: Rule, segs = 28): Geometry {
-  const geo = lathe(profile, segs);
+/** A turned shell: `profile` (radius, height) bottom to top, turned round y, each point moved by `rule`; a point
+ *  marked `1` is a hard crease. The seam's normals are joined, and its uvs laid by its size. `sweep` turns only part
+ *  way (from `from`), a plate round part of a limb. */
+function shell(profile: Point[], rule: Rule, segs = 24, sweep = Math.PI * 2, from = 0): Geometry {
+  const pts: Vec2[] = [];
+  // (a crease at either end would leave a ring touching only the empty band between its copies: a zero normal)
+  profile.forEach(([r, y, crease], i) => {
+    pts.push(new Vec2(Math.max(1e-4, r), y));
+    if (crease && i > 0 && i < profile.length - 1) pts.push(new Vec2(Math.max(1e-4, r), y));
+  });
+  const geo = skipping() ? shapes.lathe(pts.slice(0, 2), 3) : shapes.lathe(pts, segs, from, sweep);
   if (skipping()) return geo;
-  const p = geo.attributes.position, v = new Vec3();
+  const p = geo.attributes.position, v = new Vec3(), rows = pts.length, cols = segs + 1;
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i));
     rule(v);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
+  if (sweep >= Math.PI * 2 - 1e-6) {
+    const n = geo.attributes.normal, s = new Vec3();
+    for (let j = 0; j < rows; j++) {
+      const a = j, b = segs * rows + j;
+      s.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
+      n.setXYZ(a, s.x, s.y, s.z);
+      n.setXYZ(b, s.x, s.y, s.z);
+    }
+  }
+  layUV(geo, rows, cols);
   return geo;
 }
 
 /** A gold edge round a shell's section at radius `r` and height `y` (its profile's numbers), moved by the shell's own
- *  rule so it lies on that rim; `thick` its radius (m). */
-function edge(r: number, y: number, rule: Rule, thick: number, n = 36): Geometry {
+ *  rule so it lies on that rim; `thick` its radius (rig units); `sweep` and `from` as the shell's. */
+function edge(r: number, y: number, rule: Rule, thick: number, n = 28, sweep = Math.PI * 2, from = 0): Geometry {
   const pts: Vec3[] = [];
   for (let i = 0; i <= n; i++) {
-    const a = (i / n) * Math.PI * 2, v = V(Math.sin(a) * r, y, Math.cos(a) * r);
+    const a = from + (i / n) * sweep, v = V(Math.sin(a) * r, y, Math.cos(a) * r);
     rule(v);
     pts.push(v);
   }
-  return taperTube(pts, () => thick, n, 6);
+  return taperTube(pts, () => thick, n, 5);
 }
 
 /** A rule scaling a shell to `w` wide and `d` deep (`back` deep behind), then turned about z by `tilt` and moved to
@@ -151,6 +269,102 @@ function oval(w: number, d: number, back = d, more?: Rule, tilt = 0, at: [number
     const x = p.x * c - p.y * s, y = p.x * s + p.y * c;
     p.set(x + at[0], y + at[1], p.z + at[2]);
   };
+}
+
+/** One lame's profile from `low` up to `high` (heights; radii a share of its rule's): tucked in at its top under the
+ *  lame above, swelling down its face to a lip that juts out and turns under at hard creases. */
+function lameProfile(low: number, high: number, flare = 1.05): Point[] {
+  const span = high - low;
+  return [
+    [0.86, low + span * 0.06], [flare, low, 1], [flare - 0.02, low + span * 0.1, 1], [1, low + span * 0.45],
+    [0.97, high - span * 0.12], [0.9, high],
+  ];
+}
+
+/** A run of lames down a limb (or a waist) between heights `top` and `bottom`, `n` of them, each lipped over the next;
+ *  every other one dark. Returns the lips' heights (for their gold). */
+function lames(S: Sculpt, rule: (k: number) => Rule, top: number, bottom: number, n: number, parent: Node,
+  light: Material, dark: Material, pair?: Node): { y: number; k: number }[] {
+  const step = (top - bottom) / n, lips: { y: number; k: number }[] = [];
+  for (let k = 0; k < n; k++) {
+    const high = top - k * step + step * 0.12, low = top - (k + 1) * step;
+    const geo = shell(lameProfile(low, high), rule(k), 22);
+    const mat = k % 2 ? dark : light;
+    if (pair) S.pair(geo, mat, parent, pair);
+    else S.add(geo, mat, parent);
+    lips.push({ y: low, k });
+  }
+  return lips;
+}
+
+/** A flat plate: `outline` (x, y) bevelled to `thick` (rig units) with hard chamfers, its face at z 0 looking +z;
+ *  `bend` curves it round a column of that radius about y (0: flat), `cup` round a row about x. */
+function slab(outline: [number, number][], thick: number, bend = 0, cup = 0): Geometry {
+  const shape = new shapes.Outline().setFromPoints(outline.map(([x, y]) => new Vec2(x, y)));
+  const bevel = thick * 0.45;
+  const geo = shapes.extrude(skipping() ? new shapes.Outline().setFromPoints([new Vec2(0, 0), new Vec2(0.01, 0), new Vec2(0, 0.01)]) : shape, {
+    depth: Math.max(1e-3, thick - bevel * 2), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8,
+    bevelSegments: 1, curveSegments: 1,
+  });
+  if (skipping()) return geo;
+  // (one material: its caps and sides kept as groups would draw the sides with a material it hasn't got)
+  geo.clearGroups();
+  geo.translate(0, 0, -thick + bevel);
+  const p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (bend) {
+      const a = x / bend, r = bend + z;
+      x = Math.sin(a) * r;
+      z = Math.cos(a) * r - bend;
+    }
+    if (cup) {
+      const a = y / cup, r = cup + z;
+      y = Math.sin(a) * r;
+      z = Math.cos(a) * r - cup;
+    }
+    p.setXYZ(i, x, y, z);
+    uv.setXY(i, uv.getX(i) / TILE, uv.getY(i) / TILE);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** A gold edge along part of an outline (its points, in order), bent as `slab` bends it, standing proud of its face
+ *  by `lift`. */
+function outlineEdge(points: [number, number][], thick: number, bend = 0, cup = 0, lift = 0.004): Geometry {
+  const pts = points.map(([x, y]) => {
+    let px = x, py = y, pz = lift;
+    if (bend) {
+      const a = px / bend, r = bend + pz;
+      px = Math.sin(a) * r;
+      pz = Math.cos(a) * r - bend;
+    }
+    if (cup) {
+      const a = py / cup, r = cup + pz;
+      py = Math.sin(a) * r;
+      pz = Math.cos(a) * r - cup;
+    }
+    return V(px, py, pz);
+  });
+  return taperTube(pts, () => thick, Math.max(4, pts.length * 3), 5);
+}
+
+/** A crystal: a six-sided prism with a pointed tip, `long` from its foot along +y and `wide` across, faceted. */
+function crystal(long: number, wide: number): Geometry {
+  const profile = [[0.001, -0.05], [0.8, 0], [1, 0.12], [0.9, 0.68], [0.001, 1]].map(([r, y]) => new Vec2(r * wide, y * long));
+  const geo = shapes.lathe(profile, 6).toNonIndexed();
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** A profile's radius at height `y` (between its points, in a straight line). */
+function radiusAt(profile: Point[], y: number): number {
+  for (let i = 1; i < profile.length; i++) {
+    const [r0, y0] = profile[i - 1], [r1, y1] = profile[i];
+    if (y <= y1 && y1 > y0) return r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0));
+  }
+  return profile[profile.length - 1][0];
 }
 
 /** How strongly its carvings are traced in gold through an action (0 at rest): rising over a great attack's warning to
@@ -167,126 +381,175 @@ export const buildSentinel = (): Model => buildGuardian('sentinel');
 function buildGuardian(kind: Guardian): Model {
   const C = GUARDIANS[kind], warden = kind === 'warden';
   const kit = createKit(WARDEN_LIGHT);
+  offsets = mulberry(kind === 'warden' ? 11 : 12);
   const grime = pbrMaterialMaps(grunge(), 2, 1);
-  const slate = kit.rim({
-    color: C.slate, roughness: 0.48, metalness: 0.3, map: grime.map,
-    normalMap: swirlRelief(), normalScale: new Vec2(1.25, 1.25),
+  const carvedMaps = slateMaps();
+  const stone = (color: number) => kit.rim({
+    color, roughness: 0.36, metalness: 0.5, map: carvedMaps.color,
+    normalMap: carvedMaps.normal, normalScale: new Vec2(1.5, 1.5),
     emissive: new Color(WARDEN_GOLD), emissiveMap: swirls(), emissiveIntensity: 0,
   }, RIM.color, RIM.strength);
-  const gold = kit.std({ color: 0xd4a24a, metalness: 1, roughness: 0.3 });
-  const under = kit.rim({ color: 0x3a4652, roughness: 0.75, normalMap: grime.normalMap }, RIM.color, RIM.strength * 0.6);
+  const slate = stone(C.slate), dark = stone(C.dark);
+  // (a glint of its own, so its edges still read as gold where the cave gives a metal little to reflect)
+  const gold = kit.std({ color: 0xe0ad52, metalness: 0.85, roughness: 0.3, emissive: new Color(WARDEN_GOLD), emissiveIntensity: 0.22 });
+  const under = kit.rim({ color: 0x343f4b, roughness: 0.75, normalMap: grime.normalMap }, RIM.color, RIM.strength * 0.6);
   const slit = kit.glow(WARDEN_LIGHT, 4);
   const core = kit.glow(WARDEN_LIGHT, 3);
+  // (lit, so their facets show, and glowing from within)
+  const gem = (c: number) => kit.std({
+    color: new Color(c).multiplyScalar(0.6), emissive: new Color(c), emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.2,
+  });
+  const pink = gem(SHARD_COLOURS[0]), blue = gem(SHARD_COLOURS[1]);
 
   const j = buildHumanoid({ skin: under }, {
-    hipY: 0.9, hipW: 0.2, torsoL: 0.6, chestW: 0.3, chestD: 0.24, waistW: 0.18, shoulderW: 0.36,
+    hipY: 0.9, hipW: 0.2, torsoL: 0.6, chestW: 0.3, chestD: 0.24, waistW: 0.18, shoulderW: 0.38,
     upperL: 0.34, foreL: 0.34, neckL: 0.05, headR: 0.1,
   });
   stripRig(j.root);
   const P = j.P, S = new Sculpt(`guardian-${kind}`).glow(slit).glow(core);
   const lim = (len: number, r0: number, r1: number) => organic(limb(len, r0, r1, 0.15, 0.3, 12), r0 * 0.05, 6, len * 10);
-  /** a gold edge of `thick` where this guardian has one (the Sentinel: only where `plain` says so) */
-  const trim = (geo: () => Geometry, parent: Node, plain = false) => {
-    if (warden || plain) S.add(geo(), gold, parent);
+  /** a gold piece where this guardian has one (the Sentinel: only where `plain` says so) */
+  const trim = (geo: () => Geometry, parent: Node, plain = false, pos?: [number, number, number], rot?: [number, number, number]) => {
+    if (warden || plain) S.add(geo(), gold, parent, pos, rot);
   };
-  const trimPair = (geo: () => Geometry, l: Node, r: Node, plain = false) => {
-    if (warden || plain) S.pair(geo(), gold, l, r);
+  const trimPair = (geo: () => Geometry, l: Node, r: Node, plain = false, pos?: [number, number, number], rot?: [number, number, number]) => {
+    if (warden || plain) S.pair(geo(), gold, l, r, pos, rot);
+  };
+  /** a slab and the gold round its outline (the Sentinel's gold only where `plain`), on a joint or a pair */
+  const plate = (outline: [number, number][], thick: number, mat: Material, l: Node, r: Node | null,
+    pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], bend = 0, cup = 0, plain = false) => {
+    if (r) S.pair(slab(outline, thick, bend, cup), mat, l, r, pos, rot);
+    else S.add(slab(outline, thick, bend, cup), mat, l, pos, rot);
+    if (warden || plain) {
+      const ring: [number, number][] = [...outline, outline[0]];
+      if (r) S.pair(outlineEdge(ring, 0.0085, bend, cup), gold, l, r, pos, rot);
+      else S.add(outlineEdge(ring, 0.0085, bend, cup), gold, l, pos, rot);
+    }
   };
 
-  // --- legs: plated thighs, knee cops, thick greaves, broad sabatons
+  // --- legs: banded thighs, a pointed knee, banded greaves with a shin ridge, pointed sabatons
   S.skinPair(lim(P.thighL + 0.06, 0.1, 0.085), under, j.thighL, j.kneeL, j.thighR, j.kneeR, P.thighL - 0.12, P.thighL);
-  const cuisse = oval(0.15, 0.16, 0.14, undefined, 0, [0.005, 0, 0.01]);
-  const cuisseP: [number, number][] = [
-    [0.62, -0.43], [0.8, -0.425], [0.84, -0.4], [0.92, -0.32], [1, -0.16], [0.98, -0.04], [0.9, 0.02],
-  ];
-  S.pair(shell(cuisseP, cuisse), slate, j.thighL, j.thighR);
-  trimPair(() => edge(0.82, -0.415, cuisse, 0.011), j.thighL, j.thighR);
+  const thighRule = (k: number) => oval(0.16 - k * 0.008, 0.17 - k * 0.008, 0.15 - k * 0.008, undefined, 0, [0.006, 0, 0.012]);
+  const thighLips = lames(S, thighRule, -0.03, -0.4, 3, j.thighL, slate, dark, j.thighR);
+  void thighLips;
+  // (the knee: a dome under a pointed diamond with wings either side)
   const cop = (p: Vec3) => {
-    p.multiplyScalar(0.095);
+    p.multiplyScalar(0.1);
     const y = p.y, z = p.z;
-    p.set(p.x, -z, y + 0.045);
+    p.set(p.x, -z, y + 0.04);
   };
-  const copP: [number, number][] = [[1.05, -0.02], [1, 0.12], [0.78, 0.5], [0.42, 0.78], [0.02, 0.86]];
-  S.pair(shell(copP, cop, 20), slate, j.kneeL, j.kneeR);
-  trimPair(() => edge(1.05, -0.02, cop, 0.01, 24), j.kneeL, j.kneeR, true);
-  const greave = oval(0.13, 0.145, 0.13);
-  const greaveP: [number, number][] = [
-    [0.6, -0.44], [0.84, -0.435], [0.88, -0.41], [0.96, -0.34], [1.05, -0.2], [1, -0.08], [0.9, -0.02],
+  S.pair(shell([[1.05, -0.02, 1], [1, 0.12], [0.78, 0.5], [0.42, 0.78], [0.02, 0.86]], cop, 16), dark, j.kneeL, j.kneeR);
+  const diamond: [number, number][] = [[0, 0.17], [0.075, 0.03], [0.05, -0.05], [0, -0.16], [-0.05, -0.05], [-0.075, 0.03]];
+  plate(diamond, 0.035, slate, j.kneeL, j.kneeR, [0, 0.0, 0.135], [0.05, 0, 0], 0.12, 0, true);
+  const wing: [number, number][] = [[0, 0.06], [0.1, 0.03], [0.14, -0.06], [0.06, -0.02], [0, -0.05]];
+  plate(wing, 0.025, slate, j.kneeL, j.kneeR, [0.07, 0.0, 0.07], [0, 0.9, 0], 0.1);
+  // (the greave: three lames and a ridge down the shin)
+  const shinRidge: Rule = (p) => { if (p.z > 0) p.z += 0.025 * Math.exp(-(p.x * p.x) / 0.0012); };
+  const greaveRule = (k: number) => oval(0.135 - k * 0.006, 0.15 - k * 0.006, 0.13 - k * 0.006, shinRidge);
+  const greaveLips = lames(S, greaveRule, -0.06, -0.42, 3, j.kneeL, slate, dark, j.kneeR);
+  void greaveLips;
+  // (the sabaton: from its side, a heel, an instep and a long toe drawn to a point, its lames' gold across it)
+  const footSide: [number, number][] = [
+    [-0.11, 0], [0.24, 0], [0.31, 0.015], [0.2, 0.05], [0.1, 0.1], [0.0, 0.13], [-0.08, 0.13], [-0.12, 0.08],
   ];
-  S.pair(shell(greaveP, greave), slate, j.kneeL, j.kneeR);
-  trimPair(() => edge(0.86, -0.425, greave, 0.011), j.kneeL, j.kneeR);
-  S.pair(organic(shapes.box(0.18, 0.1, 0.32, 3, 2, 4), 0.01, 8, 5), slate, j.ankleL, j.ankleR, [0, -0.04, 0.07]);
-  trimPair(() => shapes.box(0.17, 0.02, 0.03), j.ankleL, j.ankleR);
-
-  // --- waist and hips: two lames under the cuirass, a belt with a medallion, short faulds, and the tabard
-  const lame = oval(0.24, 0.19, 0.17);
-  S.add(shell([[0.62, -0.05], [0.66, 0.0], [0.62, 0.04]], lame), slate, j.spine);
-  S.add(shell([[0.62, 0.02], [0.68, 0.07], [0.64, 0.12]], lame), slate, j.spine);
-  const belt = oval(0.28, 0.22, 0.2);
-  const beltP: [number, number][] = [[0.7, -0.04], [0.76, 0.02], [0.7, 0.09]];
-  S.add(shell(beltP, belt), slate, j.hips);
-  S.add(edge(0.71, -0.035, belt, 0.012), gold, j.hips);
-  S.add(edge(0.71, 0.085, belt, 0.012), gold, j.hips);
-  S.add(shapes.cylinder(0.065, 0.065, 0.03, 18).rotateX(Math.PI / 2), gold, j.hips, [0, 0.025, 0.165]);
-  S.add(shapes.sphere(0.042, 12, 8), slate, j.hips, [0, 0.025, 0.18], [0, 0, 0], [1, 1, 0.6]);
-  const fauld = oval(0.29, 0.24, 0.22);
-  const fauldP: [number, number][] = [[0.88, -0.13], [0.8, -0.07], [0.72, -0.02]];
-  S.add(shell(fauldP, fauld), slate, j.hips);
-  trim(() => edge(0.88, -0.13, fauld, 0.01), j.hips);
-  const tabardF = joint(j.hips, 0, -0.03, 0.22), tabardB = joint(j.hips, 0, -0.03, -0.2);
-  const long = warden ? 0.8 : 0.42, wide = 0.28;
-  /** the tabard's half-width down it (`t` 0 at the belt, 1 at its foot): narrowing to a blunt point */
-  const halfAt = (t: number) => (wide / 2) * (1 - 0.5 * t);
-  const tabard = (): Geometry => {
-    const geo = shapes.box(wide, long, 0.028, 4, 12, 1).translate(0, -long / 2, 0);
+  const foot = (): Geometry => {
+    const geo = slab(footSide, 0.17);
+    if (skipping()) return geo;
+    // (turned to lie along the foot, narrowed to its toe)
+    geo.translate(0, 0, 0.085).rotateY(-Math.PI / 2);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const t = -p.getY(i) / long, x = p.getX(i) / (wide / 2);
-      p.setX(i, x * halfAt(t));
-      p.setY(i, p.getY(i) - 0.07 * (1 - Math.abs(x)) * t ** 6);
-      p.setZ(i, p.getZ(i) + 0.02 * (1 - x * x));
+      const z = p.getZ(i), t = Math.max(0, z / 0.31);
+      p.setX(i, p.getX(i) * (1 - 0.75 * t ** 1.5) * (1 - 0.25 * Math.max(0, p.getY(i) - 0.05) / 0.08));
     }
     geo.computeVertexNormals();
     return geo;
   };
-  /** a gold edge down the tabard's side `s` (+1, -1), on its face */
-  const tabardSide = (s: number): Geometry => {
-    const pts: Vec3[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
-      pts.push(V(s * (halfAt(t) - 0.008), -t * long, 0.016));
-    }
-    for (let i = 1; i <= 4; i++) {
-      const x = s * (halfAt(1) - 0.008) * (1 - i / 4);
-      pts.push(V(x, -long - 0.07 * (i / 4) ** 1 + 0.002, 0.016));
-    }
-    return taperTube(pts, () => 0.01, 18, 6);
-  };
-  for (const [tab, turn] of [[tabardF, 0], [tabardB, Math.PI]] as const) {
-    S.add(tabard(), slate, tab, [0, 0, 0], [0, turn, 0]);
-    for (const s of [1, -1]) S.add(tabardSide(s), gold, tab, [0, 0, 0], [0, turn, 0]);
-  }
+  S.pair(foot(), slate, j.ankleL, j.ankleR, [0, -0.1, -0.02]);
+  for (const z of [0.06, 0.15]) trimPair(() => taperTube([V(-0.075, 0, 0), V(0, 0.03, 0), V(0.075, 0, 0)], () => 0.008, 8, 5),
+    j.ankleL, j.ankleR, false, [0, z > 0.1 ? -0.04 : 0.0, z]);
 
-  // --- torso: a broad sculpted cuirass over the waist, a gorget, the lantern's window in the chest
-  const chestRule = oval(0.34, 0.27, 0.21, (p) => {
+  // --- waist and hips: banded lames under the cuirass, a belt with two medallions, tassets, the tabards
+  const waistRule = (k: number) => oval(0.25 + k * 0.012, 0.2 + k * 0.01, 0.18 + k * 0.01);
+  const waistLips = lames(S, waistRule, 0.16, -0.03, 2, j.spine, dark, slate);
+  void waistLips;
+  const belt = oval(0.285, 0.225, 0.2);
+  S.add(shell([[0.95, -0.05, 1], [1, -0.04, 1], [1, 0.07, 1], [0.95, 0.08]], belt, 26), slate, j.hips);
+  trim(() => edge(1, -0.045, belt, 0.012), j.hips, true);
+  trim(() => edge(1, 0.072, belt, 0.012), j.hips, true);
+  for (const s of [1, -1]) {
+    // (a medallion: a gold-rimmed disc, a boss of slate in it)
+    S.add(shapes.torus(0.052, 0.011, 6, 20), gold, j.hips, [s * 0.075, 0.012, 0.245]);
+    S.add(shapes.sphere(0.05, 14, 8), dark, j.hips, [s * 0.075, 0.012, 0.236], [0, 0, 0], [1, 1, 0.55]);
+  }
+  // (the tassets: two overlapping plates over each thigh, hung on a joint each that the thigh swings)
+  const tassetL = joint(j.hips, 0.13, -0.04, 0.02), tassetR = joint(j.hips, -0.13, -0.04, 0.02);
+  const tassetRule = (k: number): Rule => (p) => {
+    // (round the thigh's front and side, its foot drawn to a point at its middle)
+    const a = Math.atan2(p.x, p.z), point = Math.max(0, 1 - Math.abs(a - 0.65) / 1.0);
+    if (p.y < -0.05) p.y -= 0.05 * point * ((-p.y - 0.05) / 0.1);
+    p.x *= 0.2 + k * 0.012;
+    p.z *= 0.215 + k * 0.012;
+    p.y -= k * 0.075;
+  };
+  /** the tassets' arc round the thigh, from just inside its front round its outer side */
+  const TASSET = 2.0;
+  for (let k = 0; k < 2; k++) {
+    const prof: Point[] = [[1.1, -0.15, 1], [1.05, -0.135, 1], [1, -0.06], [0.95, 0.02]];
+    S.pair(shell(prof, tassetRule(k), 12, TASSET, -0.35), k ? slate : dark, tassetL, tassetR);
+    trimPair(() => edge(1.1, -0.15, tassetRule(k), 0.008, 12, TASSET, -0.35), tassetL, tassetR, k === 1);
+  }
+  // (the tabards: a long pointed one before, a shorter behind, a narrow strip laid down the front's middle)
+  const tabardF = joint(j.hips, 0, -0.04, 0.215), tabardB = joint(j.hips, 0, -0.04, -0.2);
+  const long = warden ? 0.82 : 0.44, wide = 0.27;
+  const tabard = (len: number, w: number): [number, number][] => [
+    [-w / 2, 0], [w / 2, 0], [w * 0.42, -len * 0.55], [w * 0.22, -len * 0.9], [0, -len], [-w * 0.22, -len * 0.9],
+    [-w * 0.42, -len * 0.55],
+  ];
+  plate(tabard(long, wide), 0.03, slate, tabardF, null, [0, 0, 0], [0, 0, 0], 0, 0, true);
+  plate(tabard(long * 0.72, wide * 0.42), 0.02, dark, tabardF, null, [0, -0.04, 0.02], [0, 0, 0], 0, 0, false);
+  plate(tabard(long * 0.8, wide * 1.05), 0.03, dark, tabardB, null, [0, 0, 0], [0, Math.PI, 0], 0, 0, true);
+
+  // --- torso: a broad sculpted cuirass over the waist, a raised breastbone, a high collar, the lantern
+  const chestRule = oval(0.35, 0.28, 0.22, (p) => {
     if (p.z <= 0) return;
-    // (the chest's two swells either side of a sunk breastbone, and the ribs' lower plates rounding off under them)
-    for (const s of [1, -1]) p.z += 0.045 * Math.exp(-(((p.x - s * 0.15) ** 2) + (p.y - 0.12) ** 2) / 0.01);
-    p.z -= 0.014 * Math.exp(-(p.x ** 2) / 0.0012) * (p.y > -0.12 ? 1 : 0.4);
+    // (the chest's two great swells either side of a raised breastbone, the ribs' plates rounding off under them)
+    for (const s of [1, -1]) p.z += 0.06 * Math.exp(-(((p.x - s * 0.15) ** 2) / 0.012 + (p.y - 0.13) ** 2 / 0.008));
+    p.z += 0.012 * Math.exp(-(p.x ** 2) / 0.0006) * (p.y > -0.14 ? 1 : 0.3);
   });
-  const chestP: [number, number][] = [
-    [0.52, -0.2], [0.6, -0.12], [0.78, 0.0], [0.94, 0.12], [1, 0.2], [0.95, 0.27], [0.7, 0.31], [0.36, 0.335],
+  const chestP: Point[] = [
+    [0.5, -0.215, 1], [0.56, -0.2, 1], [0.62, -0.13], [0.78, -0.02], [0.94, 0.11], [1, 0.2], [0.96, 0.27, 1],
+    [0.74, 0.31], [0.4, 0.335],
   ];
   S.add(shell(chestP, chestRule, 32), slate, j.chest);
-  S.add(edge(0.52, -0.2, chestRule, 0.013, 40), gold, j.chest);
-  trim(() => edge(0.36, 0.335, chestRule, 0.011), j.chest);
-  const gorget = oval(0.13, 0.12, 0.11);
-  S.add(shell([[0.95, -0.03], [0.85, 0.04], [0.8, 0.08]], gorget, 20), slate, j.neck);
+  S.add(edge(0.53, -0.208, chestRule, 0.013, 36), gold, j.chest);
+  trim(() => edge(0.4, 0.335, chestRule, 0.011), j.chest, true);
+  // (the breastbone's gold line from the collar down to the lantern, and from it to the cuirass's foot)
+  for (const [a, b] of [[0.31, 0.24], [0.04, -0.2]]) {
+    trim(() => {
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 6; i++) {
+        const y = a + (b - a) * (i / 6), q = V(0, 0, 0);
+        q.set(0, y, radiusAt(chestP, y));
+        chestRule(q);
+        q.z += 0.006;
+        pts.push(q);
+      }
+      return taperTube(pts, () => 0.0085, 10, 5);
+    }, j.chest);
+  }
+  // (the collar: a gorget, and a pointed flange standing up either side of the neck)
+  const gorget = oval(0.14, 0.13, 0.12);
+  S.add(shell([[0.95, -0.03, 1], [0.86, 0.04], [0.8, 0.09]], gorget, 18), dark, j.neck);
+  const collar: [number, number][] = [[-0.09, 0], [0.09, 0], [0.11, 0.08], [0.06, 0.16], [0.03, 0.09], [-0.07, 0.06]];
+  plate(collar, 0.025, slate, j.chest, null, [0.13, 0.3, 0.02], [0, 1.25, -0.15], 0.15, 0, true);
+  plate(collar.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.025, slate, j.chest, null,
+    [-0.13, 0.3, 0.02], [0, -1.25, 0.15], 0.15, 0, true);
   // (the lantern: its light in a round window of gold, behind two plates on joints of their own)
-  const front = 0.29;
+  const front = 0.3;
   S.add(shapes.sphere(0.085, 16, 12), core, j.chest, [0, 0.14, front - 0.05]);
-  S.add(shapes.torus(0.094, 0.02, 8, 24), gold, j.chest, [0, 0.14, front + 0.004]);
-  S.add(shapes.cylinder(0.11, 0.1, 0.06, 24).rotateX(Math.PI / 2), slate, j.chest, [0, 0.14, front - 0.035]);
+  S.add(shapes.torus(0.096, 0.018, 8, 24), gold, j.chest, [0, 0.14, front + 0.006]);
+  S.add(shapes.cylinder(0.115, 0.105, 0.065, 24).rotateX(Math.PI / 2), dark, j.chest, [0, 0.14, front - 0.035]);
   const plateL = joint(j.chest, 0.004, 0.14, front), plateR = joint(j.chest, -0.004, 0.14, front);
   /** half the shutter: a low dome over the window, its side `s` (+1 its left) */
   const shutter = (s: number): Geometry => {
@@ -298,71 +561,151 @@ function buildGuardian(kind: Guardian): Model {
     trim(() => shapes.box(0.008, 0.19, 0.012).translate(0, 0, 0.044), p);
   }
 
-  // --- shoulders: big rounded pauldrons, a raised rim round each, the Warden's with a second lame below
-  const pauldron = oval(1, 1, 1, (p) => p.multiplyScalar(0.2), -0.42, [0.03, -0.02, 0]);
-  const pauldronP: [number, number][] = [
-    [1.04, -0.08], [1.06, -0.02], [1.01, 0.01], [1.02, 0.2], [0.94, 0.48], [0.72, 0.78], [0.38, 0.95], [0.02, 1],
+  // --- shoulders: huge pauldrons with a hard rim, lames under them, a pointed flange standing up at the front
+  const big = 0.235;
+  const pauldron = oval(1, 1, 1, (p) => p.multiplyScalar(big), -0.42, [0.035, -0.02, 0]);
+  const pauldronP: Point[] = [
+    [1.0, -0.09], [1.08, -0.06, 1], [1.06, -0.03, 1], [1.02, 0.18], [0.94, 0.46], [0.72, 0.76], [0.38, 0.94], [0.02, 1],
   ];
-  S.pair(shell(pauldronP, pauldron), slate, j.shoulderL, j.shoulderR);
-  trimPair(() => edge(1.06, -0.05, pauldron, 0.013), j.shoulderL, j.shoulderR, true);
-  const lower = oval(1, 1, 1, (p) => p.multiplyScalar(0.2), -0.42, [0.03, -0.02, 0]);
-  S.pair(shell([[0.84, -0.4], [1, -0.38], [1.06, -0.26], [1.04, -0.14], [1, -0.07]], lower), slate, j.shoulderL, j.shoulderR);
-  trimPair(() => edge(0.98, -0.38, lower, 0.011), j.shoulderL, j.shoulderR);
+  S.pair(shell(pauldronP, pauldron, 26), slate, j.shoulderL, j.shoulderR);
+  trimPair(() => edge(1.08, -0.06, pauldron, 0.014), j.shoulderL, j.shoulderR, true);
+  const pauldronLames = warden ? 2 : 1;
+  /** the lames' arc round the arm's front, outer side and back */
+  const ARC = Math.PI * 1.1, ARC_FROM = Math.PI / 2 - ARC / 2;
+  for (let k = 0; k < pauldronLames; k++) {
+    const r0 = 1.02 - k * 0.04, low = -0.42 - k * 0.24, high = low + 0.32;
+    const rule = oval(1, 0.62, 0.62, (p) => p.multiplyScalar(big * 0.98), -0.42, [0.035, -0.02, 0]);
+    const prof: Point[] = [[r0 * 0.86, low + 0.02], [r0 * 1.06, low, 1], [r0 * 1.04, low + 0.04, 1], [r0, low + 0.18], [r0 * 0.96, high]];
+    S.pair(shell(prof, rule, 16, ARC, ARC_FROM), k % 2 ? slate : dark, j.shoulderL, j.shoulderR);
+  }
+  // (the flange: a tall plate standing up along the pauldron's front, drawn to a point over the shoulder)
+  const flange: [number, number][] = [[-0.13, 0], [0.12, 0], [0.12, 0.06], [0.04, 0.13], [0.0, 0.23], [-0.06, 0.11], [-0.13, 0.05]];
+  plate(flange, 0.03, slate, j.shoulderL, j.shoulderR, [0.02, 0.12, 0.13], [0.15, 0.1, -0.35], 0.3, 0, true);
 
-  // --- arms: plated upper arms, couters, thick vambraces flaring at the cuff, heavy clenched gauntlets
+  // --- arms: banded upper arms, couters with a pointed wing, huge vambraces with a pointed cuff, heavy gauntlets
   S.skinPair(lim(P.upperL + 0.06, 0.1, 0.09), under, j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, P.upperL - 0.12, P.upperL);
-  const rere = oval(0.115, 0.11);
-  S.pair(shell([[0.92, -0.31], [1, -0.2], [0.96, -0.08]], rere), slate, j.shoulderL, j.shoulderR);
-  S.pair(shapes.sphere(0.1, 14, 10), slate, j.elbowL, j.elbowR, [0, 0, -0.015]);
-  const vamb = oval(0.115, 0.11);
-  const vambP: [number, number][] = [
-    [0.62, -0.335], [1.08, -0.325], [1.16, -0.305], [1.14, -0.26], [1.06, -0.16], [0.96, -0.08], [0.86, -0.03],
+  const upperRule = (k: number) => oval(0.12 - k * 0.005, 0.115 - k * 0.005);
+  const upperLips = lames(S, upperRule, -0.1, -0.33, 3, j.shoulderL, dark, slate, j.shoulderR);
+  void upperLips;
+  S.pair(shell([[1.0, -0.02, 1], [1, 0.12], [0.78, 0.5], [0.42, 0.78], [0.02, 0.86]], (p) => {
+    p.multiplyScalar(0.105);
+    const y = p.y, z = p.z;
+    p.set(p.x, -z, -y - 0.01);
+  }, 16), slate, j.elbowL, j.elbowR);
+  const couterWing: [number, number][] = [[0, 0.07], [0.06, 0.02], [0.16, 0.0], [0.06, -0.04], [0, -0.07], [-0.03, 0]];
+  plate(couterWing, 0.025, dark, j.elbowL, j.elbowR, [0.05, 0, -0.07], [0, -0.4, 0.35], 0.12, 0, true);
+  const vamb = oval(0.13, 0.125, 0.12, (p) => {
+    // (its cuff drawn to a point over the back of the hand: the outer side's foot reaching down)
+    const a = Math.atan2(p.x, p.z), point = Math.max(0, 1 - Math.abs(a - Math.PI / 2) / 1.1);
+    if (p.y < -0.28) p.y -= 0.07 * point * ((-p.y - 0.28) / 0.04);
+  });
+  const vambP: Point[] = [
+    [0.7, -0.33], [1.1, -0.32, 1], [1.12, -0.295, 1], [1.08, -0.24], [1.02, -0.14], [0.94, -0.06], [0.86, -0.02],
   ];
-  S.pair(shell(vambP, vamb), slate, j.elbowL, j.elbowR);
-  trimPair(() => edge(1.15, -0.312, vamb, 0.012), j.elbowL, j.elbowR, true);
-  // (the fist: the back of the hand, the curled fingers' block, its knuckles' ridge and the thumb across them)
+  S.pair(shell(vambP, vamb, 26), slate, j.elbowL, j.elbowR);
+  trimPair(() => edge(1.1, -0.32, vamb, 0.012), j.elbowL, j.elbowR, true);
+  // (the fist: the back of the hand under a lame, the curled fingers' block in two knuckle rows, the thumb across)
   const ball = (x: number, y: number, z: number, seed: number) =>
-    organic(shapes.sphere(1, 16, 12).scale(x, y, z), 0.006, 9, seed);
-  S.pair(ball(0.09, 0.095, 0.085, 7), slate, j.handL, j.handR, [0, -0.08, 0.0]);
-  S.pair(ball(0.088, 0.065, 0.075, 8), slate, j.handL, j.handR, [0, -0.16, 0.035]);
-  S.pair(shapes.capsule(0.028, 0.12, 4, 10).rotateZ(Math.PI / 2), slate, j.handL, j.handR, [0, -0.125, 0.085]);
-  S.pair(ball(0.03, 0.06, 0.03, 9), slate, j.handL, j.handR, [-0.075, -0.13, 0.06], [0, 0, 0.5]);
+    organic(shapes.sphere(1, 16, 12).scale(x, y, z), 0.005, 9, seed);
+  S.pair(ball(0.095, 0.1, 0.09, 7), slate, j.handL, j.handR, [0, -0.08, 0.0]);
+  S.pair(ball(0.092, 0.07, 0.08, 8), dark, j.handL, j.handR, [0, -0.165, 0.035]);
+  for (const [y, z] of [[-0.125, 0.09], [-0.19, 0.085]]) {
+    S.pair(shapes.capsule(0.03, 0.12, 4, 10).rotateZ(Math.PI / 2), slate, j.handL, j.handR, [0, y, z]);
+  }
+  S.pair(ball(0.032, 0.065, 0.032, 9), slate, j.handL, j.handR, [-0.08, -0.13, 0.06], [0, 0, 0.5]);
+  trimPair(() => taperTube([V(-0.07, 0, 0), V(0, 0.012, 0.012), V(0.07, 0, 0)], () => 0.007, 8, 5),
+    j.handL, j.handR, false, [0, -0.105, 0.115]);
 
-  // --- head: a crested helm, its mask a shield of plate with a ridge and two narrow eyes of light
-  const skull = oval(0.125, 0.135, 0.13, (p) => { p.y *= 0.8; }, 0, [0, 0, -0.005]);
-  const skullP: [number, number][] = [[0.88, -0.03], [0.96, 0.06], [1, 0.14], [0.93, 0.22], [0.7, 0.29], [0.36, 0.33], [0.02, 0.345]];
-  S.add(shell(skullP, skull, 28), slate, j.head);
-  trim(() => edge(0.88, -0.03, skull, 0.01), j.head, true);
+  // --- head: a crested helm, a long mask with a ridge running up into the crest, a heavy brow, two narrow eyes
+  const skull = oval(0.13, 0.14, 0.135, (p) => { p.y *= 0.85; }, 0, [0, 0, -0.01]);
+  const skullP: Point[] = [[0.9, -0.03, 1], [0.96, 0.06], [1, 0.15], [0.94, 0.23], [0.72, 0.3], [0.38, 0.34], [0.02, 0.355]];
+  S.add(shell(skullP, skull, 24), dark, j.head);
+  trim(() => edge(0.9, -0.03, skull, 0.01), j.head, true);
+  // (the mask: a long shield narrowing to a point at the chin, swept back at its sides, a ridge down its middle)
   const mask = (): Geometry => {
-    const w = 0.2, h = 0.25, geo = shapes.box(w, h, 0.03, 8, 12, 1);
+    const w = 0.185, h = 0.3, geo = shapes.box(w, h, 0.03, 10, 14, 1);
+    if (skipping()) return geo;
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const t = (p.getY(i) + h / 2) / h, x = p.getX(i) * (0.3 + 0.7 * Math.sqrt(t));
+      // (t clamped: a hair under 0 at its foot, its root was NaN, and the face drew black)
+      const t = Math.max(0, Math.min(1, (p.getY(i) + h / 2) / h)), x = p.getX(i) * (0.12 + 0.88 * Math.min(1, Math.sqrt(t) * 1.15));
       const k = x / (w / 2);
       p.setX(i, x);
-      p.setY(i, p.getY(i) - 0.03 * (1 - Math.abs(k)) * (1 - t));
-      p.setZ(i, p.getZ(i) + 0.05 * (1 - k * k) + 0.016 * Math.exp(-(x * x) / 0.0004));
+      p.setY(i, p.getY(i) - 0.035 * (1 - Math.abs(k)) * (1 - t) ** 2);
+      // (swept back at its sides, the ridge standing out down its middle)
+      p.setZ(i, p.getZ(i) - 0.07 * k * k + 0.024 * Math.max(0, 1 - Math.abs(x) / 0.018));
     }
     geo.computeVertexNormals();
     return geo;
   };
-  S.add(mask(), slate, j.head, [0, 0.1, 0.105]);
-  // (the eyes: narrow openings slanting down to the ridge, lit from inside)
-  for (const s of [1, -1]) S.add(shapes.box(0.046, 0.008, 0.02), slit, j.head, [s * 0.04, 0.135, 0.158], [0, s * 0.3, s * 0.3]);
-  // (the crest: a fin from the brow over the crown to the nape, its top edged in gold)
-  const crestArc = (lift: number): Vec3[] => {
-    const pts: Vec3[] = [], high = warden ? 0.08 : 0.04;
-    for (let i = 0; i <= 8; i++) {
-      const a = (i / 8) * Math.PI * 0.9 + 0.05 * Math.PI;
-      pts.push(V(0, 0.12 + Math.sin(a) * (0.16 + high * Math.sin(a)) + lift, Math.cos(a) * 0.15));
-    }
-    return pts;
-  };
-  S.add(taperTube(crestArc(0), (t) => 0.034 * (0.6 + 0.4 * Math.sin(t * Math.PI)), 16, 8).scale(0.45, 1, 1), slate, j.head);
-  trim(() => taperTube(crestArc(0.03), () => 0.009, 16, 6), j.head);
-  if (warden) {
-    S.pair(horn(0.36, 0.036, 3.6, V(0, 0, -1), V(0.7, 1, 0.1), 4), gold, j.head, null, [0.05, 0.24, 0.04]);
+  S.add(mask(), slate, j.head, [0, 0.09, 0.16]);
+  trim(() => taperTube([V(0, -0.055, 0.2), V(0, 0.05, 0.2), V(0, 0.16, 0.19), V(0, 0.27, 0.12)], () => 0.0075, 12, 5), j.head, true);
+  // (the brow: a heavy plate jutting over the eyes in a V, its edge gold)
+  const brow: [number, number][] = [[-0.11, 0.035], [0.11, 0.035], [0.1, 0.0], [0.0, -0.035], [-0.1, 0.0]];
+  plate(brow, 0.03, slate, j.head, null, [0, 0.178, 0.185], [-0.35, 0, 0], 0.13, 0, true);
+  // (the eyes: narrow openings under the brow, slanting down to the ridge, lit from inside)
+  for (const s of [1, -1]) S.add(shapes.box(0.058, 0.014, 0.02), slit, j.head, [s * 0.042, 0.146, 0.18], [0, s * 0.35, s * 0.28]);
+  // (cheek plates flaring out at the sides, pointed at their feet)
+  const cheek: [number, number][] = [[0, 0.07], [0.06, 0.06], [0.07, -0.04], [0.02, -0.11], [0, -0.03]];
+  plate(cheek, 0.022, dark, j.head, null, [0.09, 0.07, 0.11], [0, 0.75, 0], 0.15);
+  plate(cheek.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.022, dark, j.head, null,
+    [-0.09, 0.07, 0.11], [0, -0.75, 0], 0.15);
+  // (the crest: a fin from the brow over the crown to the nape, swept to a point before)
+  const high = warden ? 0.11 : 0.05;
+  const crest: [number, number][] = [];
+  for (let i = 0; i <= 10; i++) {
+    const a = (0.22 + (i / 10) * 0.73) * Math.PI;
+    crest.push([Math.cos(a) * 0.17, 0.12 + Math.sin(a) * (0.2 + high * Math.sin(a))]);
   }
+  for (let i = 10; i >= 0; i--) {
+    const a = (0.22 + (i / 10) * 0.73) * Math.PI;
+    crest.push([Math.cos(a) * 0.13, 0.12 + Math.sin(a) * 0.19]);
+  }
+  S.add(slab(crest, 0.03), slate, j.head, [0.015, 0, 0], [0, -Math.PI / 2, 0]);
+  trim(() => outlineEdge(crest.slice(0, 11), 0.009, 0, 0, -0.015), j.head, true, [0, 0, 0], [0, -Math.PI / 2, 0]);
+  if (warden) {
+    // (the crown: its sides curling out and down into two horns, their tips swept up, edged in gold)
+    const curl = (s: number, k: number): Vec3[] => {
+      const pts: Vec3[] = [];
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10, a = t * Math.PI * 1.55;
+        const r = 0.085 * (1 - 0.45 * t);
+        pts.push(V(s * (0.1 + Math.sin(a) * r + t * 0.06), 0.27 + (Math.cos(a) - 1) * r * 0.9 + k, 0.02 - t * 0.02));
+      }
+      return pts;
+    };
+    for (const s of [1, -1]) {
+      S.add(taperTube(curl(s, 0), (t) => 0.045 * (1 - 0.7 * t), 16, 8), dark, j.head);
+      S.add(taperTube(curl(s, 0.0), (t) => 0.01 * (1 - 0.5 * t), 16, 5).translate(0, 0.03, 0.03), gold, j.head);
+    }
+  }
+
+  // --- crystals: pink and blue shards grown out of its back and its pauldrons
+  const shards: [Node, [number, number, number], [number, number, number], number, number, Material][] = warden ? [
+    // (a fan out of its back, standing over its shoulders either side of the helm)
+    [j.chest, [0.12, 0.28, -0.19], [-0.35, 0, -0.5], 0.5, 0.06, blue],
+    [j.chest, [-0.1, 0.27, -0.2], [-0.4, 0, 0.55], 0.44, 0.055, pink],
+    [j.chest, [0.02, 0.24, -0.23], [-0.75, 0, 0.1], 0.3, 0.045, blue],
+    [j.chest, [0.2, 0.2, -0.18], [-0.45, 0, -0.95], 0.32, 0.045, pink],
+    [j.chest, [-0.2, 0.19, -0.18], [-0.45, 0, 0.95], 0.34, 0.048, blue],
+    // (a cluster breaking out of each pauldron's crown)
+    [j.shoulderL, [0.08, 0.19, -0.03], [-0.25, 0, -0.55], 0.3, 0.045, pink],
+    [j.shoulderL, [0.13, 0.15, 0.03], [0.1, 0, -0.95], 0.22, 0.038, blue],
+    [j.shoulderL, [0.03, 0.2, -0.07], [-0.55, 0, -0.25], 0.2, 0.035, blue],
+    [j.shoulderR, [-0.08, 0.19, -0.03], [-0.25, 0, 0.55], 0.3, 0.045, blue],
+    [j.shoulderR, [-0.13, 0.15, 0.03], [0.1, 0, 0.95], 0.22, 0.038, pink],
+    [j.shoulderR, [-0.03, 0.2, -0.07], [-0.55, 0, 0.25], 0.2, 0.035, pink],
+    // (and out of each vambrace's outer side)
+    [j.elbowL, [0.12, -0.15, -0.02], [0, 0, -1.35], 0.16, 0.032, blue],
+    [j.elbowL, [0.12, -0.21, 0.02], [0.3, 0, -1.6], 0.12, 0.026, pink],
+    [j.elbowR, [-0.12, -0.15, -0.02], [0, 0, 1.35], 0.16, 0.032, pink],
+    [j.elbowR, [-0.12, -0.21, 0.02], [0.3, 0, 1.6], 0.12, 0.026, blue],
+  ] : [
+    [j.chest, [0.06, 0.28, -0.2], [-0.45, 0, -0.4], 0.28, 0.045, blue],
+    [j.chest, [-0.06, 0.25, -0.21], [-0.55, 0, 0.5], 0.22, 0.04, pink],
+    [j.shoulderL, [0.08, 0.18, -0.03], [-0.25, 0, -0.6], 0.16, 0.032, blue],
+  ];
+  for (const [parent, at, turn, long, wide, mat] of shards) S.add(crystal(long, wide), mat, parent, at, turn);
   S.build();
 
   const root = j.root;
@@ -377,9 +720,9 @@ function buildGuardian(kind: Guardian): Model {
     // (a sentinel's legs snapped from beat to beat as a machine's; the Warden's walk heavy and planted)
     const phase = warden ? st.phase : Math.round(st.phase / (Math.PI / 3)) * (Math.PI / 3);
     walkCycle(j, phase, st.move, { stride: 0.42, knee: 0.7, arm: warden ? 0.25 : 0.12, bob: 0.06 });
-    // (its arms held out off the cuirass, the fists a little forward)
-    j.shoulderL.rotation.z += 0.22;
-    j.shoulderR.rotation.z += -0.22;
+    // (its arms held out off the cuirass and the pauldrons, the fists a little forward)
+    j.shoulderL.rotation.z += 0.26;
+    j.shoulderR.rotation.z += -0.26;
     j.elbowL.rotation.x += -0.25;
     j.elbowR.rotation.x += -0.25;
     let lifted = false, glowSlit = 1;
@@ -390,8 +733,8 @@ function buildGuardian(kind: Guardian): Model {
         j.neck.rotation.x += 0.45 * w;
         j.shoulderL.rotation.x += -0.55 * w;
         j.shoulderR.rotation.x += -0.55 * w;
-        j.shoulderL.rotation.z += -0.3 * w;
-        j.shoulderR.rotation.z += 0.3 * w;
+        j.shoulderL.rotation.z += -0.32 * w;
+        j.shoulderR.rotation.z += 0.32 * w;
         j.elbowL.rotation.x += -1.5 * w;
         j.elbowR.rotation.x += -1.5 * w;
         glowSlit = a.name === 'dormant' ? 0 : ramp(k, 0, 0.6);
@@ -441,9 +784,11 @@ function buildGuardian(kind: Guardian): Model {
       }
     }
     if (st.hit > 0) j.spine.rotation.x += -0.12 * st.hit;
-    // (the tabard's halves kept off the thighs as they swing)
+    // (the tabards and tassets kept off the thighs as they swing)
     tabardF.rotation.x = -Math.max(0, -j.thighL.rotation.x, -j.thighR.rotation.x) * 0.85;
     tabardB.rotation.x = Math.max(0, j.thighL.rotation.x, j.thighR.rotation.x) * 0.85;
+    tassetL.rotation.x = Math.min(0, j.thighL.rotation.x) * 0.8;
+    tassetR.rotation.x = Math.min(0, j.thighR.rotation.x) * 0.8;
     if (st.dead >= 0) {
       deathFall(j, st.dead, 1);
       legs?.reset();
@@ -455,9 +800,11 @@ function buildGuardian(kind: Guardian): Model {
     const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.7);
     core.emissiveIntensity = (warden ? 3 + phaseNow * 2.2 : 1.5) + (open ? 4 + 2 * pulse : 0);
     slit.emissiveIntensity = 4 * glowSlit * (1 + phaseNow * 0.25);
-    slate.emissiveIntensity = 2.2 * traced(a);
+    const gleam = 2.2 * traced(a);
+    slate.emissiveIntensity = gleam;
+    dark.emissiveIntensity = gleam;
   }
 
-  const height = warden ? 4.3 : 2.5;
+  const height = warden ? 4.4 : 2.55;
   return { root, kit, joints: j, animate, height, dispose() { kit.dispose(); } };
 }

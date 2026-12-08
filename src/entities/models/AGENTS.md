@@ -135,14 +135,26 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `sheetHold.ts`: a hand holding a sheet of paper by its edge (the village's map, `entities/heldMap.ts`), its thumb flat on the paper's face: [`docs/agents/village-map.md`](../../../docs/agents/village-map.md). `sheetHeld` is that hold as a pose, among those the fighter's wrap is laid over. `pinch` is a book's hold, and bowed the thumb's knuckle 6 cm off a sheet.
 - `stillAsOne.ts`: a hero standing still (the hall of heroes' dais heroes, held still from outside it: `holdStill` in `game/hall.ts`) drawn as a few meshes, his alike parts merged where they stand, posed on the CPU, with no upkeep (unlike `drawAsOne.ts`'s port, above): from the square the two were 135 draws, now 85, the frame's pixels the same (`lab village --only heroesStillAsOne`). Read `docs/agents/hero-cost.md` before changing it.
 - `warden.ts`: the Lantern Warden and its Sentinels, after Kenneth's reference picture (a massive armoured
-  knight; the manager's round 12: its first model read as "stacked tubes with loose hoops floating round it",
-  its swirls as painted spots, nearly black against the cave). Its armour is turned shells (`shell`: a lathe's
-  section moved by a rule, `oval`), and each gold edge is cut from its shell's own rule (`edge`), so it lies on
-  the rim; an open tube's end is closed in under a lip for the edge to sit on, or it read as a hoop. The swirls
-  are carved in the slate (a normal map of them, `swirlRelief`) and glow gold only before a great attack
-  (`traced`); the slate is a mid grey-blue with a cool rim of light (`kit.rim`), no light added. Look at it with
-  `lab live` (a foe spawned and held: `lab.spawnFoe`, its `speed` 0) and in the chamber with `lab trialfight`
-  (`trial-warden-front`, face on through his eyes).
+  knight of carved slate edged in gold). Round 12 read as "stacked tubes with loose hoops floating round it",
+  round 13 (from Kenneth: "need a better model") as smooth, rounded and plain. Its armour is turned shells
+  (`shell`: a lathe's section moved by a rule, `oval`) with hard creases where a plate turns (a profile point
+  marked `1` is doubled; never at either end, where the doubled ring touches only the empty band and its normal is
+  zero, drawn black), each gold edge cut from its shell's own rule (`edge`) so it lies on the rim. Limbs are
+  banded in lames lipped over the next (`lames`), light and dark in turn so the forms part in the cave's light,
+  with no gold round them: a gold ring on every lame read as hoops again. A plate round part of a limb (a
+  pauldron's lames, the tassets) turns only part way and hugs it; turned whole round the shoulder, its front
+  floated over the chest as a gold bar. Flat plates with pointed tips (the tabards, the knee diamond, the
+  flanges, the brow, the crest) are bevelled outlines (`slab`), their extrusion's groups cleared (one material).
+  The swirls are one height drawn once (`carving`: five scrolls a tile, each a spiral with a tail curling off),
+  made a normal map and baked into the colour map as a carving lit from above over a mottle of stone
+  (`slateMaps`, 512² each: 1 MB apiece on the GPU, the glow map 256²); every shell's uvs are laid by its size
+  (`layUV`, `TILE`) with an offset of its own, so a swirl is one size everywhere and no two plates are stamped
+  alike. A square root of a share a hair under 0 made the mask's normals NaN, a black face under any light:
+  clamp it. Pink and blue crystals (the shard fan's colours) grow out of its back, pauldrons and vambraces, lit
+  so their facets show. The Warden is 28.3k triangles in 72 meshes, a Sentinel 24.5k (`lab live eval`, by
+  geometry). The sculpt's cache is the page's: `lab live` keeps its first build through a change, so stop and
+  start it to see one. The crypt's moon lights the Warden from behind in `lab live` (its face black there,
+  lit in the chamber): judge it in the chamber with `lab trialfight` (`trial-warden-front`, `trial-warden-close`).
 - `warriorFists.ts`: where #693 and after left the bare fists' poses (the guard from outside, a punch as a drawn skill, the held punch's chamber and what its reviews still fail, the hanging hand, the rooted feet) is [`docs/agents/fists.md`](../../../docs/agents/fists.md): read it before changing one. Do not report a pose as better while its review fails: say FAIL first.
 - `wrapUnder.ts`: the fighter's forearm under his wrap (`fighterWrap`'s `underSkin`), on the strip's own joints, with lips closing the strip's edges down onto it over the hand and its first turn (`WRAP_LIP` in `shapes.ts`), and the strip's inside drawn there (seen end on through his eyes, the loop round his hand showed the world through it, drawn from outside alone): with nothing under it, the world was seen between the strip and his palm as he held the village's map. Why, and its measure: [`docs/agents/village-map.md`](../../../docs/agents/village-map.md).
 - `wrist.ts`: a bare forearm (the mage's) takes the hand's turn as a forearm does, its roll along it and its bend
