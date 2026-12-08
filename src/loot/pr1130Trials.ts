@@ -10,14 +10,15 @@ import { TRIALS_WAVE } from '../data/trials';
 import { saveKey } from './saveSlots';
 import type { Profile } from '../types';
 
-const HOST = 'pr-1130.ls.wellscoped.dev';
+/** part 1's preview, and part 2's (PR 1286: the fight in the chamber), seeded alike */
+const HOSTS = ['pr-1130.ls.wellscoped.dev', 'pr-1286.ls.wellscoped.dev'];
 /** the battleground the wave is counted reached in */
 const BIOME = 'crypt';
 
 /** Whether this page is PR 1130's preview (or a dev build asked to act as it). */
 function onPr1130(): boolean {
   if (typeof location === 'undefined') return false;
-  if (location.hostname === HOST) return true;
+  if (HOSTS.includes(location.hostname)) return true;
   return import.meta.env.DEV && new URLSearchParams(location.search).has('pr1130Trials');
 }
 
