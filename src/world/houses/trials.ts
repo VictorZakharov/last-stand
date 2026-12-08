@@ -3,7 +3,7 @@
 // cliffs, the cavern's walls far off and broken, its roof lost high in the dark and hung with stalactites and crystal
 // (world/trials/cavern.ts, its shape world/trials/shape.ts); its floor old flagstones, broken (world/trials/flags.ts);
 // at its middle the Waking Stone floating over its carved altar in a shaft of light (world/trials/stone.ts); he comes in
-// down a narrow twisting tunnel from the blocked crack he fell through (world/trials/tunnel.ts). A body is kept
+// down a narrow twisting tunnel from the old stair he came down (world/trials/tunnel.ts). A body is kept
 // inside a guard short of the rim, never shown, low broken stones along the rim itself, so the drop stays plain beside
 // him and he can't step off it. Lit as every room is, as a biome: 10 point lights, two casting the still shadows (the
 // shaft's from high over the stone, and the way up's); the crystals among the rocks, a lantern on the rim, the lantern
