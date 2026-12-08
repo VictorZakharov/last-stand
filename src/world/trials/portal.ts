@@ -1,8 +1,8 @@
 // The portal at the tunnel's mouth: where the tunnel comes out into the chamber, the old builders framed it in dressed
 // stone (Kenneth's round 15, his screenshot 328 of the mouth's flared rock, "fix the arch/canopy round the tunnel
 // mouth"): an arch of voussoirs on two jambs, a keystone standing proud, the courses beside and over it up to a cornice
-// of long blocks, one broken and fallen at its foot; glyphs up its jambs and round its ring, glowing cold as the
-// chamber's stone; big boulders of the cavern's rock heaped against either side, so it reads as built into the cliff.
+// of long blocks, one broken and fallen at its foot; a rune carved in each quoin of its jambs and each stone of its
+// ring, a thread of the chamber's cold light along each cut (`runes.ts`); big boulders of the cavern's rock heaped against either side, so it reads as built into the cliff.
 // Every stone is `dressed.ts`'s or `boulders.ts`'s, merged into one mesh in the chamber's `stones`; the glyphs one
 // mesh of their own, additive. In the chamber's frame (+z toward the tunnel), its face toward the chamber.
 import { AdditiveBlending, Color, Mesh, Node, UnlitMaterial, type Geometry, type LitMaterial } from '../../engine/api/index.ts';
@@ -13,7 +13,7 @@ import { nearGlow } from '../../core/materials';
 import { mulberry } from '../../util';
 import { rockPiece } from './boulders';
 import { dressedBlock } from './dressed';
-import { glyph } from './stair';
+import { carvedRune } from './runes';
 
 /** its face (z, m) and depth back into the tunnel; the opening's half width (the tunnel keeps a body to 1.4) */
 const FACE = { z: 15.85, deep: 1.0, open: 1.75 } as const;
@@ -26,8 +26,9 @@ const COURSES = [3.15, 3.7, 4.25, 4.8, 5.35, 5.8] as const;
 const CORNICE = { high: 0.36, proud: 0.22, half: 3.6 } as const;
 /** a mortar joint (m) */
 const JOINT = 0.02;
-/** a glyph's cell on the jambs (m) */
-const CELL = 0.3;
+/** a rune's height on a quoin and on a voussoir, the keystone's (m), and how far proud of the face its cut stands
+ *  (m: over the stone's grain, 4 mm at the most) */
+const RUNE = { quoin: 0.3, voussoir: 0.2, key: 0.34, proud: 0.005 } as const;
 
 const RISE = JAMB.spring + JAMB.impost, INNER = FACE.open, OUTER = FACE.open + RING.deep;
 const MID_Z = FACE.z + FACE.deep / 2;
@@ -38,7 +39,13 @@ export interface Portal { stones: Mesh; glyphs: Mesh }
 /** The portal's stones and glyphs, built into `room`, its stones in `stone`. */
 export function buildPortal(room: Node, stone: LitMaterial): Portal {
   const rng = mulberry(4417), parts: Geometry[] = [], marks: Geometry[] = [];
-  let seed = 5300;
+  let seed = 5300, runes = 0;
+  // (a rune cut into a stone's face at (x, y), `z` its face, its glow's thread laid along its floor)
+  const rune = (size: number, x: number, y: number, z: number, turn = 0): void => {
+    const { cut, glow } = carvedRune(runes++ * 7 + 3, size, x, y, z - RUNE.proud, turn);
+    parts.push(cut);
+    marks.push(glow);
+  };
   const block = (w: number, h: number, d: number, x: number, y: number, z: number, wear = 0.5, tint = 1): void => {
     parts.push(dressedBlock(seed++, w - JOINT, h - JOINT, d, wear, tint * (0.86 + rng() * 0.24)).translate(x, y, z));
   };
@@ -50,13 +57,14 @@ export function buildPortal(room: Node, stone: LitMaterial): Portal {
     for (let k = 0; k + 1 < rows.length; k++) {
       const y0 = rows[k], y1 = rows[k + 1], quoin = k % 2 ? 0.95 : 1.3;
       block(quoin, y1 - y0, FACE.deep, side * (INNER + quoin / 2), (y0 + y1) / 2, MID_Z, 0.55);
+      // (a rune in the middle of each quoin's face, the jamb's stones read as one carved column)
+      rune(RUNE.quoin, side * (INNER + quoin / 2), (y0 + y1) / 2, FACE.z);
       block(JAMB.out - INNER - quoin, y1 - y0, FACE.deep * 0.9, side * (INNER + quoin + (JAMB.out - INNER - quoin) / 2),
         (y0 + y1) / 2, MID_Z + 0.05, 0.6, 0.94);
     }
     // (the impost the arch springs from, standing out a little on the face and into the opening)
     block(JAMB.out - INNER + 0.12, JAMB.impost, FACE.deep + 0.12, side * (INNER - 0.06 + (JAMB.out - INNER + 0.12) / 2),
       JAMB.spring + JAMB.impost / 2, MID_Z - 0.06, 0.45, 1.06);
-    glyphColumn(marks, rng, side * (INNER + 0.47), JAMB.plinth + 0.35, FACE.z - 0.012, 5);
   }
   // --- the ring: voussoirs tapered to the arch's middle, the keystone deeper, wider at its head and standing proud ---
   const step = Math.PI / RING.stones;
@@ -70,10 +78,10 @@ export function buildPortal(room: Node, stone: LitMaterial): Portal {
         const t = a - (v.x * flare) / rMid;
         v.set(Math.cos(t) * r, RISE + Math.sin(t) * r, MID_Z + v.z - (key ? RING.keyProud / 2 : 0));
       }));
-    // (a glyph on each voussoir's face, a ring of them; the keystone's larger)
-    const r = INNER + deep * 0.5, size = key ? 0.34 : 0.2;
-    glyphAt(marks, rng, Math.cos(a) * r, RISE + Math.sin(a) * r, FACE.z - (key ? RING.keyProud : 0) - 0.012,
-      a - Math.PI / 2, size);
+    // (a rune on each voussoir's face, upright along its radius, a ring of them; the keystone's larger)
+    const r = INNER + deep * 0.5;
+    rune(key ? RUNE.key : RUNE.voussoir, Math.cos(a) * r, RISE + Math.sin(a) * r,
+      FACE.z - (key ? RING.keyProud : 0), a - Math.PI / 2);
   }
   // --- the courses beside and over the ring, each stone's inner face cut to the ring's back, up to the cornice ---
   const keyHalf = (y: number): number =>
@@ -136,22 +144,7 @@ export function buildPortal(room: Node, stone: LitMaterial): Portal {
   return { stones, glyphs };
 }
 
-/** A glyph's strokes, `size` m, on the portal's face (facing −z) at (x, y, z), turned `turn` in the face. */
-function glyphAt(out: Geometry[], rng: () => number, x: number, y: number, z: number, turn: number, size: number): void {
-  const bar = size * 0.12;
-  for (const [across, up, angle, long] of glyph(rng, size * 0.8, size * 0.8)) {
-    const c = Math.cos(turn), s = Math.sin(turn);
-    out.push(shapes.box(bar, long, 0.02).rotateZ(angle + turn)
-      .translate(x + c * across - s * up, y + s * across + c * up, z));
-  }
-}
-
-/** A column of `n` glyphs up the face from `y0`, at x. */
-function glyphColumn(out: Geometry[], rng: () => number, x: number, y0: number, z: number, n: number): void {
-  for (let k = 0; k < n; k++) glyphAt(out, rng, x, y0 + (k + 0.5) * CELL, z, 0, CELL * 0.6);
-}
-
-/** The portal's glyphs' glow: cold as the chamber's stone, additive, faint. */
+/** The runes' thread of light: cold as the chamber's stone, additive, along their cuts' floors. */
 function portalGlyphs(): UnlitMaterial {
   return nearGlow(new UnlitMaterial({
     color: new Color(CHAMBER.vein), transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false,

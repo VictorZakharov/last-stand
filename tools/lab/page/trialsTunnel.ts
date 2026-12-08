@@ -19,6 +19,7 @@ import { insideOf } from '../../../src/data/houses';
 import { CLIMB, STONE } from '../../../src/data/houses/trials';
 import { guardReach, TUNNEL, UP_STAIR } from '../../../src/world/trials/shape';
 import { villageObject } from '../../../src/game/village';
+import { PORTAL } from '../../../src/world/trials/portal';
 
 /** the frames a stand or a view settles for */
 const SETTLE = 20;
@@ -197,6 +198,12 @@ async function piecesPictured(lab: Lab, moments: Pictured[]): Promise<void> {
   const lamp = new Vec3(Math.sin(lampWay) * lampR, 2.2, Math.cos(lampWay) * lampR);
   const lampEye = lamp.clone().multiplyScalar(0.7).setY(2.0);
   moments.push(await freeShot(lab, 'trials-lantern', lampEye, lamp, 'a lantern hung on its post at the rim'));
+  // (the portal's runes, carved into its stones: its face whole, and its west jamb close up as Kenneth saw it)
+  const face = PORTAL.z;
+  const portalEye = new Vec3(0, 2.4, face - 6.5), portalAt = new Vec3(0, 2.6, face);
+  moments.push(await freeShot(lab, 'trials-portal', portalEye, portalAt, 'the portal: a rune carved in each stone'));
+  const jambEye = new Vec3(-1.2, 1.7, face - 1.6), jambAt = new Vec3(-2.4, 1.6, face);
+  moments.push(await freeShot(lab, 'trials-portal-jamb', jambEye, jambAt, 'its west jamb close up: the runes cut in'));
   const altarEye = new Vec3(STONE.x + 3.4, 1.4, STONE.z + 3.4);
   const altarAt = new Vec3(STONE.x, 0.5, STONE.z);
   moments.push(await freeShot(lab, 'trials-altar', altarEye, altarAt, 'the altar: its tiers, band, cracks and rubble'));

@@ -95,16 +95,6 @@ function shaded(g: Geometry, share: (x: number, y: number, z: number) => number)
   return g;
 }
 
-/** A glyph's strokes in a cell `w` by `h` (seeded), each its middle (across, up), its turn in the face (rad: 0
- *  upright) and its length: an upright stem and two or three bars across it, slanting, as a carver's. */
-export function glyph(rng: () => number, w: number, h: number): [number, number, number, number][] {
-  const strokes: [number, number, number, number][] = [[(rng() - 0.5) * w * 0.4, 0, 0, h * (0.8 + rng() * 0.2)]];
-  for (let s = 0; s < 2 + Math.floor(rng() * 2); s++) {
-    strokes.push([(rng() - 0.5) * w * 0.3, (rng() - 0.5) * h * 0.7, Math.PI / 2 + (rng() - 0.5), w * (0.5 + rng() * 0.4)]);
-  }
-  return strokes;
-}
-
 /** the runes' picture: cells across and down, each cell's pixels, a stroke's width (px) */
 const RUNES = { cells: 4, px: 128, stroke: 9 } as const;
 

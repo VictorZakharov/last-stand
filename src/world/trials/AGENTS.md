@@ -55,9 +55,14 @@ very tall, its edge guarded but the drop plain).
 - `portal.ts`: the tunnel's mouth framed in dressed stone (round 15, Kenneth's 328: "fix the arch/canopy round the
   tunnel mouth"; it was the cavern's flared rock): plinths, jambs of quoins long and short in turn, imposts, an arch of
   13 voussoirs and a deeper keystone standing proud, coursed spandrels cut to the ring's back up to a cornice of long
-  blocks, one broken and its piece fallen at the foot, glyphs up the jambs and round the ring (a mesh of their own,
-  additive, faint at 0.3: brighter, the jambs read as a sign), and the cliff's boulders heaped either side so it reads
-  built into the rock. Slabs floated over the heaps once and were taken out. Merged into one mesh, in the chamber's
+  blocks, one broken and its piece fallen at the foot, a rune carved in each quoin of the jambs and each stone of the
+  ring, and the cliff's boulders heaped either side so it reads built into the rock. **Round 17** (Kenneth: "Fix
+  simbols, look unfinished (around tunnel entry)"): the glyphs were random bars of light 1.2 cm off the face, on a
+  grid that crossed the joints; now ten runes drawn as a carver cuts them (`runes.ts`, `RUNE_SHAPES`: a stem with
+  branches, a diamond, a fork, an eye...), one centred on each stone, each stroke a V whose two walls are shaded as a
+  groove's (their normals tilted into the cut, the upper wall darker), merged into the stones' mesh, with a thread of
+  the chamber's cold light along its floor (the glow's mesh, additive at 0.3: brighter, the jambs read as a sign).
+  `lab trials` pictures the face whole and a jamb close up. Slabs floated over the heaps once and were taken out. Merged into one mesh, in the chamber's
   stone.
 - `stair.ts`: the way down from the village since round 14 (Kenneth: "move entry, redo it, make entry wiser"): a stair 3.6 m wide sunk into the ground, 13 steps of split coping down to a flagged landing and an arched door into the hill (voussoirs, a keystone, jambs carved with glyphs, a dark passage beyond), coursed side walls under a ragged parapet, two gate pillars at its head (the west whole with a capital and an arch's springing, the east broken, its stones fallen on the court), each with glyphs up its face and a lantern on the stair's side. Fallen stone chokes its landing while the way is shut (`rubble`); the glyphs and the light up from the door (`breath`) wake as it opens and by night (their opacities, set by `places/ruins.ts`). Built in its own frame (x across, -z down), placed at `CRACK` turned by its facing. **Round 16:** its blocks are `wornBox`es (`worn.ts`), the glyphs up the pillars runes drawn on a canvas atlas (`RUNES`: stems, branches, bowls, dots; the boxes read as unfinished letters) in one merged mesh, and a dark box (`hill`, back faces) closes the ground behind the back wall, where white slivers of the sky showed between the voussoirs.
 - `crack.ts`: the ruins' stones now (`outcropStone`, `weathered`, `brokenShaft`); round 13's split boulder (below) is gone with the crack. Round 13's crack was an outcrop about a head and a half high (`FACE.tall` 2.7 m): one weathered boulder split
