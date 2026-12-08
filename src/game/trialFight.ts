@@ -28,6 +28,7 @@ import { TRIAL } from './trialState';
 import { wonTrial } from './trialsQuest';
 import { backFrom } from './rooms';
 import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './trialRise';
+import { hushWarden } from '../core/sounds/warden';
 
 /** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Warden comes (two
  *  sentinels down, or this long after Begin), how long its entrance holds it, and how long a fallen hero lies before
@@ -114,6 +115,7 @@ function clearFoes(f: Fight): void {
     e.dispose();
   }
   f.foes.length = 0;
+  hushWarden();
   TRIAL.on = false;
 }
 
@@ -130,7 +132,12 @@ export function endTrial(): void {
  *  once the chamber was lit, they stood in it a frame or more). */
 async function comeBack(f: Fight): Promise<void> {
   f.stage = 'back';
-  await backToChamber(() => clearFoes(f));
+  // (a fallen hero stays down till it's dark, raised under it: raised as the way back began, he stood up in the Deep
+  // before the veil came, Kenneth's round 17: "When you die you must stay down")
+  await backToChamber(() => {
+    clearFoes(f);
+    if (!G.player.alive) G.player.raise(1);
+  });
   if (fight !== f) return;
   fight = null;
 }
@@ -158,7 +165,6 @@ export function updateTrial(dt: number): void {
   }
   if (f.stage === 'over') {
     if (G.time - f.fell < TRIAL_FIGHT.liesFor) return;
-    if (!G.player.alive) G.player.raise(1);
     void comeBack(f);
     return;
   }

@@ -145,8 +145,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `comesAfter` s, struck-proof through its entrance. Its foes are marked `brain.trial` (`game/trialState.ts`), which
   keeps them out of the room's rules (`showFoes`, `keepInWorld`, `separateEnemies`, `world/collision.ts`), and
   `TRIAL.on` arms him there and lets the yard's bounds go (`inYard`, `yardBinds`). A lobby's foes are each game's
-  own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it and
-  raises him after `liesFor` s; either way, and by the Deep's way back (`backFrom`: a room reached from another,
+  own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it, he
+  lies `liesFor` s and is raised only under the dark of the way back (round 17, Kenneth: "When you die you must stay down": raised as it began, he stood up in the Deep before the veil came); the Warden's gathering is hushed with its foes (`hushWarden`, `core/sounds/warden.ts`: the Void Lance's charge it borrowed was never stopped, a static hiss sounding on, `lab sound wardenBeam,wardenCut,wardenLeft`); either way, and by the Deep's way back (`backFrom`: a room reached from another,
   `House.from`, leaves into it, never into the village), he's put back before the stone in the chamber
   (`comeBack`), the foes cleared under the dark (`backToChamber`'s `onDark`, called as the screen is black: cleared
   once the chamber was lit, they stood in it a frame or more, Kenneth's round 16). Out of the Deep any other way (a run, a hero changed) ends it at

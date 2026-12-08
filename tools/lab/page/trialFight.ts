@@ -21,6 +21,7 @@ import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, trialUnderway } from '../../../src/game/trialFight';
 import { DRAWN, RISE, wayStep } from '../../../src/game/trialRise';
 import { TRIAL } from '../../../src/game/trialState';
+import { wardenSounding, wardenSounds } from '../../../src/core/sounds/warden';
 import { CRACK, TRIAL_ARENA, TRIALS_WAVE } from '../../../src/data/trials';
 import { STONE } from '../../../src/data/houses/trials';
 import { WARDEN } from '../../../src/data/foes/warden';
@@ -184,7 +185,11 @@ async function backInChamber(lab: Lab, seen: Seen, after: string): Promise<void>
   const wrong = uiBack();
   if (wrong) seen.problems.push(`${after}: back in the chamber, the UI not back (${wrong})`);
   if (trialUnderway()) seen.problems.push(`${after}: back in the chamber, the trial still under way`);
-  seen.lines.push(`${after}: back before the stone in the chamber, the UI ${wrong ? 'not back' : 'back'}`);
+  // (the Warden's gathering hushed with its foes: the Void Lance's charge it took sounded on for good, round 17)
+  const sounding = wardenSounding();
+  if (sounding) seen.problems.push(`${after}: back in the chamber, ${sounding} of the Warden's gatherings still sounding`);
+  seen.lines.push(`${after}: back before the stone in the chamber, the UI ${wrong ? 'not back' : 'back'}, `
+    + `${sounding} of the Warden's gatherings sounding`);
 }
 
 /** The rise pictured as a strip at its shares, as the player sees it, and what it was seen to do. */
@@ -456,15 +461,36 @@ async function behindColumn(lab: Lab, warden: Enemy, taken: boolean): Promise<{ 
   }
 }
 
-/** A fall: the guardians go still and he's raised with them gone, the trial over. */
+/** how long the gathering begun as he falls would sound (s): past the way back, so only a hush ends it in time */
+const FALL_GATHERS = 30;
+
+/** A fall: the guardians go still, he stays down while he's in the Deep (round 17, Kenneth: "When you die you must
+ *  stay down": he was raised as the way back began, and stood up there before the veil came) and is raised under its
+ *  dark with them gone, the trial over. */
 async function fall(lab: Lab, seen: Seen): Promise<void> {
+  // (a gathering begun as he falls, long enough to outlast the way back: the foes' clearing must hush it)
+  wardenSounds.charge(FALL_GATHERS);
+  const gathering = wardenSounding();
   G.player.die();
-  await lab.step(Math.round((TRIAL_FIGHT.liesFor + 0.5) * FPS));
+  let upInDeep = 0;
+  const watch = (): void => {
+    if (G.player.alive && G.arena.room !== 'trials') upInDeep++;
+  };
+  await lab.step(Math.round((TRIAL_FIGHT.liesFor + 0.5) * FPS), kept, watch);
+  const downAfterLying = !G.player.alive;
+  await lab.until(() => {
+    watch();
+    return G.arena.room === 'trials';
+  }, BACK_FRAMES, 'a fall: he never came back to the chamber', kept);
   const raised = G.player.alive;
   await backInChamber(lab, seen, 'a fall');
   const left = G.enemies.filter((e) => e.brain.trial === 1).length;
+  if (upInDeep) seen.problems.push(`a fall: he stood up in the Deep for ${upInDeep} frames before it went dark`);
   if (!raised || left) seen.problems.push(`a fall: raised ${raised}, ${left} guardians left`);
-  seen.lines.push(`a fall: he rose again, ${left} guardians left`);
+  seen.lines.push(`a fall: down ${downAfterLying ? 'still' : 'no longer'} after lying ${TRIAL_FIGHT.liesFor} s, `
+    + `up in the Deep ${upInDeep} frames, raised in the chamber ${raised}, ${left} guardians left, `
+    + `${gathering} of the Warden's gatherings sounding as he fell`);
+  if (!gathering) seen.problems.push('a fall: none of the Warden\'s gatherings sounding as he fell (no audio here?)');
 }
 
 /** A win: every guardian down, the quest done, the trial over a moment after. */

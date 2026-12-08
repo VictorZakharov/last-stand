@@ -43,6 +43,7 @@ import { burst, col, debris, particles, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
 import { addShake } from '../core/renderer';
 import { sfx } from '../core/audio';
+import { wardenSounds } from '../core/sounds/warden';
 import { guardianSounds } from '../core/sounds/guardian';
 import { propTopAt } from '../world/collision';
 import { rand } from '../util';
@@ -418,7 +419,8 @@ const ballShape = () => (ballGeo ??= shapes.sphere(0.5, 18, 12));
 export function beamAimAt(id: number, warn: number): void {
   const foe = foeById(id);
   if (!foe) return;
-  sfx.lanceCharge(warn);
+  // (its own gathering, stopped as the warning ends or is cut off: the Void Lance's charge it took was never stopped)
+  const hush = wardenSounds.charge(warn);
   const mat = additive(WARDEN_LIGHT, 1.4, 0.5);
   const line = new Mesh(beamShape(), mat);
   line.name = 'warden aim';
@@ -460,6 +462,7 @@ export function beamAimAt(id: number, warn: number): void {
       return t < warn;
     },
     dispose() {
+      hush?.();
       G.scene.remove(line, orb, core);
       mat.dispose();
       orbMat.dispose();
@@ -628,7 +631,7 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
     const at = warn + i * L.gap;
     return { ...ahead(at), at, marked: false, struck: false };
   });
-  sfx.lanceCharge(warn);
+  const hush = wardenSounds.charge(warn);
   let t = 0;
   addEffect({
     update(dt: number) {
@@ -655,9 +658,10 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
           hurtPlayer(p, damage * L.hurt, 'arcane', at, { foe, attack: 'lights' });
         }
       }
+      if (t >= warn) hush?.();
       return spots.some((s) => !s.struck);
     },
-    dispose() {},
+    dispose() { hush?.(); },
   });
 }
 
