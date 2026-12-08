@@ -21,7 +21,10 @@ export function blank(width, height, colour) {
 }
 
 /**
- * A picture file as RGB (its alpha dropped, as Pillow's `convert('RGB')` does).
+ * A picture file as RGB, laid over black as an icon sits: an opaque one as it is (as Pillow's `convert('RGB')` read
+ * it), one with see-through parts by its alpha. With its alpha dropped as Pillow drops it, an original painted on a
+ * transparent ground (Hollow Star's, shown on white wherever it was opened) read its hidden colours: black, and specks
+ * of pure blue in the gaps between its wisps.
  * @param {string} path
  * @returns {Promise<Pixels>}
  */
@@ -29,6 +32,8 @@ export async function readRgb(path) {
   const picture = await loadImage(await readFile(path));
   const canvas = createCanvas(picture.width, picture.height);
   const context = canvas.getContext('2d');
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, picture.width, picture.height);
   context.drawImage(picture, 0, 0);
   return fromImageData(context.getImageData(0, 0, picture.width, picture.height));
 }

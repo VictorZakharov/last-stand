@@ -19,14 +19,24 @@ const KEYS = join(ROOT, 'docs', 'screenshots');
 const NAME_WIDTH = 18;
 
 const USAGE = `usage: npm run icons -- <command>
-  sheet [--try impl=picture]... [--classes a,b] [--out file]
+  sheet [--try impl=picture]... [--zoom z] [--classes a,b] [--out file]
         each class's icons side by side, at a slot's size too (default: ${relative(ROOT, SHEET)})
   check [--classes a,b]
         how each icon fits the round touch buttons; exits with 1 when one doesn't, or a skill has none
-  add <impl> <picture> [--out file]
-        a painted original made into the skill's icon (default: src/ui/skillArt/<impl>.webp)
+  add <impl> <picture> [--zoom z] [--out file]
+        a painted original made into the skill's icon (default: src/ui/skillArt/<impl>.webp);
+        --zoom enlarges its middle z times, faded out to the round button's edge
   keys [--classes a,b] [--out folder]
         each class's default keys as a diagram for the README (default: ${relative(ROOT, KEYS)})`;
+
+/** The `--zoom` asked for, 1 without one (an original's middle enlarged: export.mjs `zoomed`). */
+function zoomOf(options) {
+  const zoom = options.zoom === undefined ? 1 : Number(options.zoom);
+  if (!(zoom >= 1 && zoom <= 2)) {
+    refuse(`--zoom wants a number from 1 to 2: ${options.zoom}`);
+  }
+  return zoom;
+}
 
 /** Stops with `message` and the usage. */
 function refuse(message) {
@@ -80,7 +90,7 @@ function chosenClasses(names) {
 async function runSheet(options) {
   const out = options.out ? resolve(options.out) : SHEET;
   mkdirSync(dirname(out), { recursive: true });
-  const canvas = await sheet(chosenClasses(options.classes), parseTries(options.try ?? []));
+  const canvas = await sheet(chosenClasses(options.classes), parseTries(options.try ?? []), zoomOf(options));
   writeFileSync(out, await canvas.encode('png'));
   console.log(`sheet: ${out}`);
   return 0;
@@ -125,8 +135,9 @@ async function runAdd(positionals, options) {
   }
   const out = options.out ? resolve(options.out) : artOf(skill);
   mkdirSync(dirname(out), { recursive: true });
+  const zoom = zoomOf(options);
   const before = measure(squared(await readRgb(picture)));
-  const icon = await exportIcon(picture, out);
+  const icon = await exportIcon(picture, out, zoom);
   const after = measure(icon);
   const size = statSync(out).size;
   console.log(`${skill.name}: ${shown(out)} (${Math.round(size / 1024)} KB)`);
@@ -151,6 +162,7 @@ const OPTIONS = {
   try: { type: 'string', multiple: true },
   classes: { type: 'string' },
   out: { type: 'string' },
+  zoom: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 };
 

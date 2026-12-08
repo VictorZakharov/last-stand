@@ -5,6 +5,7 @@ The skill icons' tool (`README.md`): `sheet` shows every class's icons at a slot
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
 - Judge a candidate in its place before adding it: `sheet --try <impl>=<picture>`.
+- **An original may be transparent, though it looks white**: Kenneth's Hollow Star (`.tmp/icon-art/hollowStar-original.webp`, kept: it can't be made again) was taken for a picture on white, as every viewer showed it, and is 95% see-through. With its alpha dropped as Pillow drops it, its hidden colours came through (black, and specks of pure blue between its wisps), so `readRgb` lays a picture over black first: read its alpha before treating a ground as white. Every committed icon is opaque and reads as before.
 - `add` pads a picture exactly on a black background; an original with anything round its subject needs painting again, not cropping.
 - **Node since #975** (it was Python with Pillow and numpy), ported line by line. Pillow's LANCZOS is `resample.mjs`,
   its C ported (22-bit fixed-point weights, rows then columns, a byte after each pass): the key diagrams' icons, shrunk
