@@ -149,6 +149,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Raise your shield against a big hit you see coming, not all the time: it drains Energy and slows you.',
       'Iron Bellow is both an escape (it hurls foes back) and a second Health bar. Use it before a boss slam, not after.',
       'Elites and bosses are not carried by Bull Rush, only driven back.',
+      'Reaver\'s Return has a long cooldown that carries over between waves: save it for a boss or a big pack.',
       'With empty hands, never stop hitting: Frenzy drains once you go two seconds without landing a blow or taking one. Hits from Bloodrush do not count.',
     ],
     skills: {
@@ -159,6 +160,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       tempest: 'Walk into a pack while spinning. Stop before your Energy runs dry.',
       bullRush: 'A gap closer, an escape and a crowd-gatherer: everything swept up is thrown together where you stop.',
       powerStrike: 'Start it before the foe arrives: the blow lands after the wind-up.',
+      reaversReturn: 'Throw it across a pack or a boss: every foe it passes is cut on the way out and again on the way back, so aim for the long side of a crowd. It comes back to your hand wherever you go, but until you catch it your weapon skills wait: keep your shield, Bull Rush and Iron Bellow for those seconds.',
       ironBellow: 'Use it when surrounded, or just before a hit you cannot avoid.',
       potion: 'You can move while drinking. Drink early rather than late.',
       savageFists: 'Click for short punches, or hold to charge one for up to 2 s and let go: a full charge hits four times as hard and stuns for half a second. Short reach: step right up to the foe, a punch landing hardest at full stretch. Walk into the foe as you punch and it lands harder; swing your aim across with the punching hand (right to left for the right hand, left to right for the left) and it lands harder still. While you are turning, a clicked punch is thrown with the hand that turn is behind, so the same hand may strike again and again; a charged punch keeps the hand it started with. A punch at arm\'s length, a step in and a swing each add to its chance of a critical hit too, and a punch that lands on a foe\'s head is always a critical hit. Each punch refills Energy and builds Frenzy.',
@@ -177,6 +179,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     ],
     combos: [
       { name: 'Rush and crush', steps: ['powerStrike', 'bullRush'], how: 'Start Power Strike, then Bull Rush while it winds up: you charge in carrying the pack, and the blow lands on them as the charge ends.' },
+      { name: 'Return to sender', steps: ['reaversReturn', 'bullRush'], how: 'Throw your weapon past the pack, then Bull Rush into it: you carry them back along its way, and it cuts them again on its way home to your hand.' },
       { name: 'Spinning charge', steps: ['tempest', 'bullRush'], how: 'Hold Steel Tempest, then Bull Rush: you charge through the pack still spinning.' },
       { name: 'Gather and sweep', steps: ['bullRush', 'cleave'], how: 'Bull Rush throws everything it swept up together where you stop: turn and Cleave the whole heap, refilling your Energy.' },
       { name: 'Breathing room', steps: ['ironBellow', 'potion'], how: 'Surrounded and low: Iron Bellow hurls them back and wards you, then drink while they come back.' },

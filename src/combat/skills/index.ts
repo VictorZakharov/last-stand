@@ -9,6 +9,7 @@ import starfall from './starfall';
 import voidLance from './voidLance';
 import glacialNova from './glacialNova';
 import maelstrom from './maelstrom';
+import reaversReturn from './reaversReturn';
 import hollowStar from './hollowStar';
 import blink from './blink';
 import cinderburst from './cinderburst';
@@ -40,8 +41,7 @@ import snarebloom from './snarebloom';
 import type { SkillImpl } from './types';
 
 export const SKILL_IMPLS: Record<string, SkillImpl> = {
-  splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, hollowStar, blink, potion, ale, bitter: ale, cider: ale,
-  cleave, crescent, raiseShield, tempest, bullRush, powerStrike, ironBellow, twinFangs,
+  splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, hollowStar, blink, potion, ale, bitter: ale, cider: ale, cleave, crescent, raiseShield, tempest, bullRush, powerStrike, reaversReturn, ironBellow, twinFangs,
   savageFists, pounce, rampage, bloodrush, wrath, unchained,
   nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, quarryMark, strawman, hedgeward, snarebloom,
 };

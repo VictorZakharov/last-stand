@@ -102,7 +102,8 @@ const inFrame = (place: Place & { ahead: boolean }) =>
 function drawnUnder(root: Node, besides: Node[] = []): Mesh[] {
   const meshes: Mesh[] = [];
   const walk = (object: Node): void => {
-    if (besides.includes(object)) return;
+    // (a hidden part draws nothing under it: the warrior's weapon thrown, Reaver's Return, its group hidden in the hand)
+    if (besides.includes(object) || !object.visible) return;
     const mesh = object as Mesh;
     if (mesh.isMesh && mesh.layers.test(armsLens().layers) && drawnSolid(mesh)) meshes.push(mesh);
     for (const child of object.children) walk(child);

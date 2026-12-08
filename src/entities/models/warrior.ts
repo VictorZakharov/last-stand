@@ -3,6 +3,7 @@
 // strapped boots. Carries the equipped weapon and shield, and wears only the armour
 // equipped: without a chest item the quilted gambeson, trousers and boots under it, without a hands item
 // bare hands below the gambeson's sleeves. Fully procedural.
+import { WORLD_LAYER } from '../../core/layers';
 import { Box3, Euler, Geometry, Mat4, Maths, Mesh, Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -133,7 +134,7 @@ const _lifted: number[] = [], _resting: number[] = [];
 const ZERO = new Vec3(), _v = new Vec3();
 /** the actions that strike with the weapons (Rending Cleave, Power Strike, Thunder Crescent, Steel Tempest, Twin Fangs):
  *  their weapons leave a trail as they swing (`swung`); Bull Rush strikes with the body */
-const STRIKES = new Set(['swing', 'chop', 'smite', 'spin', 'flurry']);
+const STRIKES = new Set(['swing', 'chop', 'smite', 'spin', 'flurry', 'hurl']);
 /** a held weapon: its tip along the grip, and where the left hand holds it (two-handers) */
 /** his trousers' cut (models/trousers.ts): a fighter's hips and thighs under the hide, tucked into the boots under their fur */
 const TROUSERS: TrouserCut = {
@@ -442,6 +443,14 @@ function joltOf(blockHit: number, fp: boolean): number {
   return smooth(ramp(u, 0, JOLT_IN)) * (1 - smooth(ramp(u, JOLT_IN, 1))) * (fp ? FP_JOLT : 1);
 }
 const WIDE_FEET = [0.2, 0.08, 0.35, -0.2, -0.06, -0.45];
+/** Reaver's Return's throw (`hurl`), each pair its coil's and its fling's (rad, and m for the weight): the chest's and
+ *  the spine's turn (to his left), the right arm out from the side, round about the shoulder (forward), raised, its
+ *  elbow, and the body's weight forward; `catch`: the shoulder raised and out, the elbow and the chest's turn as the
+ *  free hand reaches for it coming back */
+export const HURL = tunable('warriorHurl', {
+  chest: [-0.5, 0.45], spine: [-0.25, 0.25], out: [-0.95, -0.3], round: [-0.7, 0.15], raise: [-0.3, -1.35],
+  elbow: [-1.1, -0.15], weight: [-0.05, 0.06], catch: [-1.1, -0.25, -0.35, 0.15],
+});
 const CHOP_FEET = [0.12, 0.36, 0.1, -0.15, -0.2, -0.6], GUARD_FEET = [0.13, 0.26, 0.3, -0.13, -0.2, -0.7];
 const SW_TIP: Keys = [[0, -1.3], [0.3, -1.25], [0.5, -1.35], [0.55, -1], [0.85, 1], [0.95, 1.3], [1, 1.35]];
 /** the upper arm's pitch: raised as it winds, level through the blow, dropping as it carries on */
@@ -1091,6 +1100,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   // where the left hand holds a two-handed weapon
   const offGrip = joint(grip, 0, -0.24, 0);
   let held: Weapon | null = null;
+  // (the main hand's weapon thrown, Reaver's Return: kept aside and hidden while it flies, the hand free; and each
+  // weapon's copy that flies, made once a weapon: `throwHeld`)
+  let stowed: Weapon | null = null, away = false;
+  const flying = new Map<string, Node>();
 
   yield;
   // dual-wielding: a one-hander in the left fist too, the mirror image of the right grip (the
@@ -1319,6 +1332,31 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (held) { bladeR.from.position.y = held.edge[0]; bladeR.to.position.y = held.edge[1]; }
     if (offHeld) { bladeL.from.position.y = offHeld.edge[0]; bladeL.to.position.y = offHeld.edge[1]; }
     glows.set(gear);
+    // (gear changed while his weapon flies: the new one waits aside for the catch too)
+    if (away) { stowed = held; if (held) held.group.visible = false; held = null; tipOn(false); }
+  }
+
+  /** The copy of weapon `w` that flies (its geometry and materials shared: nothing new to compile), made once. */
+  function flyingOf(w: Weapon): Node {
+    let copy = flying.get(w.group.name);
+    if (!copy) { copy = w.group.clone(); flying.set(w.group.name, copy); }
+    copy.visible = true; copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0);
+    // (cloned from a piece merged into the hero, or drawn by the arms' camera through the eyes: back in the world)
+    copy.traverse((o) => { o.layers.set(WORLD_LAYER); o.visible = true; });
+    return copy;
+  }
+
+  /** The main hand's weapon thrown (hidden, the hand free, its flying copy given) or caught again (`Model.throwHeld`). */
+  function throwHeld(on: boolean): Node | null {
+    if (on && away) return stowed ? flyingOf(stowed) : null;
+    if (on) {
+      if (!held) return null;
+      away = true; stowed = held; held.group.visible = false; held = null; tipOn(false);
+      return flyingOf(stowed);
+    }
+    away = false;
+    if (stowed) { held = stowed; stowed = null; held.group.visible = true; seat(handR, grip, held.r); tipOn(false); }
+    return null;
   }
 
   /** Where a blow coming down at (`x`, `z`) lands: the top of the foe it strikes (`AnimState.strike`) within its body,
@@ -2727,7 +2765,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const dir = st.moveDir ?? 1;
     const two = held?.off != null;
     // (both hands empty: no weapon, no shield; he fights with his fists, models/warriorFists.ts)
-    const bare = !held && !offHeld && !shield.visible;
+    // (his weapon thrown and away, `stowed`, isn't empty hands: his sword arm hangs free till he catches it. Posed in
+    // the fists' guard, a thrower with nothing in his other hand turned his forearm 136 degrees, 46 past its range)
+    const bare = !held && !stowed && !offHeld && !shield.visible;
     // (and the sword hand empty, whatever the other holds: with a shield alone, his right arm hangs and swings free
     // and punches. Posed as a sword arm, its forearm stood out before him at the waist and its wrist was cocked,
     // gripping nothing: from play, "the hand looks weird with no sword ... wrist up and zombie like walking")
@@ -3422,6 +3462,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // Wrath: a hook under 5 Frenzy, a two-fisted slam from 5, a quake from 10 (`form`)
         aw = 1;
         if (fistWrath(j, k, a.form ?? 0, t, fp) > 0) feet = WIDE_FEET;
+      } else if (a.name === 'hurl') {
+        // Reaver's Return: a flat sidearm throw, as a blade is thrown to spin level. The chest coils away and the arm
+        // is drawn out and back level with the shoulder, the elbow bent; then the hips and chest unwind and the arm
+        // whips round flat through the front, letting go as it points ahead (the skill's `fireAt`), and follows
+        // through across the body
+        const coil = ramp(k, 0, 0.4) * (1 - ramp(k, 0.42, 0.55)), fling = ramp(k, 0.42, 0.55) * (1 - ramp(k, 0.7, 1));
+        aw = Math.max(ramp(k, 0, 0.2), 1 - ramp(k, 0.85, 1));
+        j.chest.rotation.y += HURL.chest[0] * coil + HURL.chest[1] * fling;
+        j.spine.rotation.y += HURL.spine[0] * coil + HURL.spine[1] * fling;
+        R.z += HURL.out[0] * coil + HURL.out[1] * fling;
+        R.y += HURL.round[0] * coil + HURL.round[1] * fling;
+        R.x += HURL.raise[0] * coil + HURL.raise[1] * fling;
+        j.elbowR.rotation.x += HURL.elbow[0] * coil + HURL.elbow[1] * fling;
+        j.body.position.z += HURL.weight[0] * coil + HURL.weight[1] * fling;
+        if (!fp) feet = WIDE_FEET;
       } else if (a.name === 'cast') {
         const w = pulse(k, 0, 1);
         aw = w;
@@ -3431,6 +3486,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (a skill cast as the charge runs: the charge's legs under its arms, as they are under the charge's own, both
     // legs its own; posed by the skill alone, the legs stepped at a walk's pace as the body sped off at 26 m/s)
     if (a?.under?.name === 'charge') { legOwn = Math.max(legOwn, chargeLegs(a.under.t)); ownL = ownR = 0; }
+    // (his thrown weapon coming back: the free hand reaches out ahead for it, and draws it in as it's caught)
+    const reach = !a ? st.catching ?? 0 : 0;
+    if (reach > 0) {
+      j.shoulderR.rotation.x += HURL.catch[0] * reach; j.shoulderR.rotation.z += HURL.catch[1] * reach;
+      j.elbowR.rotation.x += HURL.catch[2] * reach; j.chest.rotation.y += HURL.catch[3] * reach;
+    }
     // both hands empty: the fists up in their guard for a while after a move (standing or walking: at a run the arms
     // pump), let down to hang once the fight has left him
     // (and up while the player says so: foes on him, or hurt a moment ago, `Player.guarding`. Standing idle with foes
@@ -4328,6 +4389,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view
     // (bare, the arms are drawn at the world's own lens, as large as he is: `bareEyes`)
     armsFov: () => (bareEyes ? null : EYES.fov),
+    throwHeld,
     firstPerson: (on) => { fp = on; for (const f of elbowFur) f.visible = !on && gloved; },
     dispose() {
       kit.dispose();

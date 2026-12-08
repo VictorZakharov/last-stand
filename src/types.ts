@@ -68,7 +68,7 @@ export type SkillKey = 'mouse0' | 'mouse2' | '1' | '2' | '3' | '4' | 'q';
 /** pose a model plays while the skill casts; a class's model interprets each name in its own way */
 /** `point`: a shot from the staff or weapon, held level at the target while shots follow each other. `bow`: an
  *  arrow drawn to the face and loosed (`ActionState.draw`, `loosed`, `pitch`). */
-export type CastAnim = 'cast' | 'summon' | 'drink' | 'point' | 'bow' | 'slam' | 'buff' | 'channel' | 'swing' | 'charge' | 'chop' | 'smite' | 'spin' | 'block' | 'stagger' | 'flurry' | 'punch' | 'pounce' | 'rampage' | 'bloodrush' | 'wrath' | null;
+export type CastAnim = 'cast' | 'summon' | 'drink' | 'point' | 'bow' | 'slam' | 'buff' | 'channel' | 'swing' | 'charge' | 'chop' | 'smite' | 'spin' | 'block' | 'stagger' | 'flurry' | 'punch' | 'pounce' | 'rampage' | 'bloodrush' | 'wrath' | 'hurl' | null;
 
 /** Skill tuning data. Behavior-specific numbers are optional fields. */
 export interface SkillDef {
@@ -88,6 +88,9 @@ export interface SkillDef {
   /** its cooldown runs on across waves: Continue's restore (`startNextWave`) ends every other's (Hollow Star's
    *  minute, which would be had at every wave) */
   keepsCooldown?: boolean;
+  /** swung with the weapon in the main hand: refused while that weapon is thrown and not yet caught (the warrior's
+   *  Reaver's Return, `Player.bladeOut`) */
+  blade?: boolean;
   /** a channel held from a full bar lasts this long at the most (s), whatever the hero's Energy: it drains at least
    *  his most Energy over it a second (Steel Tempest: a deep pool kept it spinning two minutes) */
   lasts?: number;
@@ -263,7 +266,7 @@ export interface HallDef {
 }
 
 /** What a weapon style may change of a skill. */
-export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy'>>;
+export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'width' | 'duration'>>;
 
 export interface ClassDef {
   id: string;
@@ -646,6 +649,8 @@ export interface AnimState {
   /** a boss with a fight in phases (`EnemyDef.bossKit`): what its model shows of it */
   boss?: BossLook;
   charge?: number;
+  /** a thrown weapon coming back to the hand: how far the arm reaches out to catch it (0..1, `Player.bladeReach`) */
+  catching?: number;
   /** a bow's hero: how many arrows are on the string (`Player.nocked`) */
   nocked?: number;
   /** what an overhead blow comes down on: the nearest foe on the line straight ahead (its middle, how wide it is and
@@ -744,6 +749,10 @@ export interface Model {
   reset?(): void;
   /** show the equipped weapon / shield */
   setGear?(gear: Gear): void;
+  /** the main hand's weapon thrown (`away`): hidden in the hand, the hand left free, and a copy of it given to fly
+   *  (the same geometry and materials, so nothing new is compiled); caught again (`away` false): shown in the hand.
+   *  Null with no weapon in the main hand */
+  throwHeld?(away: boolean): Node | null;
   /** direction of the current melee swing: +1 sweeps right to left, -1 left to right */
   readonly swing?: number;
   /** the weapons a strike is swinging this frame (none between strikes): what the swing's trail follows

@@ -121,7 +121,7 @@ const warrior: ClassDef = {
       desc: 'A wide sweep of the weapon that strikes every foe in front of you. Each hit restores Energy. A two-handed weapon swings slower and hits harder, a blade in each hand quicker and lighter.',
       tags: ['physical'], cost: 0, cooldown: 0, castTime: 0.42,
       damage: 62, range: 3.3, arc: 2.2, knock: 2.2, gain: 4,
-      needs: 'weapon', fallback: { bare: 'savageFists' },
+      needs: 'weapon', fallback: { bare: 'savageFists' }, blade: true,
       // (each about as much damage and energy a second: a great weapon's weight in each blow, two blades' pace)
       styles: { twoHanded: { castTime: 0.6, damage: 92, gain: 6 }, dual: { castTime: 0.3, damage: 45, gain: 3 } },
       color: 0xffd9a0,
@@ -132,7 +132,7 @@ const warrior: ClassDef = {
       desc: 'Drive your weapon into the ground and loose a crescent of lightning along it, tearing through every foe in its path.',
       tags: ['lightning'], cost: 24, cooldown: 4, castTime: 0.6, fireAt: 0.55,
       damage: 280, speed: 17, range: 15, width: 2.1,
-      needs: 'twoHanded',   // a swing of a great weapon
+      needs: 'twoHanded', blade: true,   // a swing of a great weapon
       color: 0x5a8cff,   // a deep blue: pale colours bloom to white
       icon: { glyph: '☾', color: '#9fc8ff' },
     },
@@ -141,7 +141,7 @@ const warrior: ClassDef = {
       desc: 'Lunge towards your aim and strike with both blades in quick succession, right then left. Instant.',
       tags: ['physical'], cost: 24, cooldown: 3, castTime: 0,
       damage: 150, range: 3.2, arc: 1.3,
-      needs: 'dual',
+      needs: 'dual', blade: true,
       color: 0xbfe0ff,
       icon: { glyph: '✕', color: '#bfe0ff' },
     },
@@ -159,7 +159,7 @@ const warrior: ClassDef = {
       tags: ['physical'], cost: 30, cooldown: 0, castTime: 0, channel: true,
       // (from play: "can spin for like 2min at higher levels": a full bar spins 15 s at the most, whatever its size)
       damage: 150, radius: 2.9, moveMult: 0.8, spin: 15, lasts: 15,
-      needs: 'armed', fallback: { bare: 'pounce' },
+      needs: 'armed', fallback: { bare: 'pounce' }, blade: true,
       // (as Rending Cleave's swings: a great weapon's weight slows it as much, the same damage a second)
       styles: { twoHanded: { spin: 10.5 } },
       icon: { glyph: '✺', color: '#e8eef8' },
@@ -189,11 +189,24 @@ const warrior: ClassDef = {
       icon: { glyph: '➹', color: '#ffb46a' },
     },
     {
+      // (listed before Power Strike, which stays a new bar's 3: `defaultLoadout` takes the last skill a key lists)
+      key: '3', impl: 'reaversReturn', name: 'Reaver\'s Return',
+      desc: 'Hurl the weapon in your hand spinning in a wide curve: it cuts every foe on its way out, swings round and cuts them all again on its way back to your hand, bosses too. Until you catch it your hand is empty and the skills that swing it wait; Bull Rush, Iron Bellow, your shield and the draught still work. A two-handed weapon flies a little slower and wider and strikes harder. Its cooldown runs on between waves.',
+      tags: ['physical'], cost: 40, cooldown: 60, keepsCooldown: true, castTime: 0.55, fireAt: 0.55,
+      // (damage each foe takes each way; range how far out it flies, width how far either side of its way it cuts,
+      // duration its whole flight out and home)
+      damage: 750, range: 14, width: 1.3, duration: 1.7,
+      needs: 'weapon', fallback: { bare: 'wrath' }, blade: true,
+      styles: { twoHanded: { damage: 900, width: 1.7, duration: 2, styleNote: '+20% with a two-handed weapon' } },
+      color: 0xffd9a0,
+      icon: { glyph: '↺', color: '#ffb060' },
+    },
+    {
       key: '3', impl: 'powerStrike', name: 'Power Strike',
       desc: 'Gather your strength for a moment and a half, then bring your weapon down in a crushing overhead blow.',
       tags: ['physical'], cost: 35, cooldown: 5, castTime: 1.5, fireAt: 0.9,
       damage: 520, range: 3.9, arc: 1.2, knock: 9,
-      needs: 'armed', fallback: { bare: 'wrath' },
+      needs: 'armed', fallback: { bare: 'wrath' }, blade: true,
       color: 0xffc070,
       icon: { glyph: '⚒', color: '#ffc070' },
     },

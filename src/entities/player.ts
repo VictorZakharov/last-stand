@@ -395,6 +395,12 @@ export class Player {
   /** why the last cast tried was refused, as a press hears it (`denied`): cooling, short of energy, nothing to cast
    *  at; null when it cast, or was only held up by another action */
   refused: Denial | null = null;
+  /** his main hand's weapon thrown and not yet caught (Reaver's Return, combat/skills/reaversReturn.ts): the skills
+   *  swung with it (`SkillDef.blade`) are refused meanwhile; `bladeThrow` counts his throws (a flight whose count
+   *  is no longer his last ends: a reset caught it already), `bladeReach` how far his hand reaches out for it */
+  bladeOut = false;
+  bladeThrow = 0;
+  bladeReach = 0;
   /** the game time the last denied sound played (the lab's `denied` canary sets it back to break the throttle) */
   deniedAt = -99;
   /** the warrior's Frenzy with both hands empty (combat/frenzy.ts): its stacks, when a hit of his last landed and the
@@ -682,6 +688,7 @@ export class Player {
     this.lastLowEnergy = 0;
     this.cooldowns.clear();
     this.costRuns.clear();
+    this.catchBlade();
     this.downed = false;
     this.bleed = this.revive = this.rising = 0;
     this.out = null;
@@ -699,6 +706,15 @@ export class Player {
     this.model.kit.u.uDissolve.value = 0;
     this.show(!this.away);
     this.model.reset?.();
+  }
+
+  /** His thrown weapon back in his hand at once, wherever it flies (a reset; Reaver's Return's own catch). */
+  catchBlade(): void {
+    this.bladeReach = 0;
+    if (!this.bladeOut) return;
+    this.bladeOut = false;
+    this.model.throwHeld?.(false);
+    this.heroAsOne.invalidate();
   }
 
   /** Show or hide the character. */
@@ -966,6 +982,8 @@ export class Player {
     this.refused = null;
     if (this.staggered || !this.alive) return false;
     if (!this.noCooldowns && this.cooldownLeft(s.def.impl) > 0) { this.refused = 'cooldown'; return false; }
+    // (nothing swung with his weapon while it flies: "not yet", as a cooldown)
+    if (this.bladeOut && s.def.blade) { this.refused = 'cooldown'; return false; }
     // (over a cast or a channel only a skill cast over one, which leaves it going: Bull Rush as Steel Tempest spins; in
     // a dash only as an open one lets, and no charge or blink)
     if ((this.casting || (this.channel && !this.channel.skill.def.block)) && !s.def.overCast) return false;
@@ -1015,6 +1033,7 @@ export class Player {
   heldUp(s: KnownSkill): boolean {
     const under = this.casting?.skill;
     if (under === s || this.channel?.skill === s) return false;
+    if (this.bladeOut && s.def.blade) return true;
     if (under?.def.freeMove) return true;
     return s.def.tags.includes('consumable') && G.time - this.busyAt < BUSY_HOLD;
   }
@@ -1731,6 +1750,7 @@ export class Player {
         guard: this.guarding,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
         nocked: this.nocked,
+        catching: this.bladeReach,
         strike: action?.name === 'chop' ? this.struckAhead() : null,
         look: (weight) => this.lookAtFoe(owed, dead, this.standsIdle(move, action), weight),
         sit: this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null,

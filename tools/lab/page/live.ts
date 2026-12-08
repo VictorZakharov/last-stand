@@ -89,8 +89,10 @@ export async function picture(lab: Lab, options: LivePicture): Promise<LivePictu
     return `${tile.view}: ${describeParts(tile.parts!, PARTS_LISTED)}`;
   });
   // (through the eyes, the weapon as they frame it: where it comes in, its tip and head, what it and the arm cover)
-  const seen = renderer.viewMode() === 'first' ? await framed(lab) : null;
-  if (seen) notes.unshift(describeFramed(seen));
+  // (a reading that saw nothing is said beside the pictures, not in their place: they're what was asked for)
+  const seen = renderer.viewMode() === 'first' ? await framed(lab).catch((error: Error) => error) : null;
+  if (seen instanceof Error) notes.unshift(`eyes: ${seen.message}`);
+  else if (seen) notes.unshift(describeFramed(seen));
   const finished: Tile[] = [];
   for (const tile of tiles) finished.push(await finish(tile, options));
   const problems = options.canary ? partsCanary(lab, views, options.focus) : [];
