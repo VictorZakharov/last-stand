@@ -39,8 +39,9 @@ const TICK = 0.25;
 const CATCH = 0.62, CATCH_EVERY = 0.12, CATCH_FROM = 0.35, CATCH_UNTIL = 1.5;
 /** its light: its peak (eased in and out, never a flicker), and its collapse's one flash */
 const LIGHT = 10, BANG = 26;
-/** the fallen round it: whirled in to this ring (m) at the core's height, this fast round (m/s), held this hard (/s) */
-const RING = 1.4, WHIRL = 7, GRIP = 3;
+/** the fallen round it: drawn in towards this ring (m) no faster than `IN` (m/s), this fast round (m/s), held this
+ *  hard (/s), and floated up at most `RISE` (m/s) */
+const RING = 1.4, IN = 3.5, WHIRL = 4, GRIP = 3, RISE = 0.7;
 
 const _foes: Enemy[] = [];
 
@@ -51,18 +52,23 @@ const takeable = (e: Enemy): boolean =>
 /** what `e` weighs against its weight (`SkillDef.swallow`) */
 const weightOf = (e: Enemy, def: Def): number => e.hero ? def.swallow.elite : (e.def.heft ?? 1) > 1 ? def.swallow.large : 1;
 
-/** The fallen drawn round the core as it holds, by `strength` (its open share). */
+/** The fallen drawn round the core as it holds, by `strength` (its open share). Each joint of a body is driven nearly
+ *  alike (the inward pull capped, no height to reach), so a body drifts in and up keeping its shape: each joint lifted
+ *  to the core's height and pulled in by its own distance, a ragdoll lay long and flat in the air metres from the hole
+ *  (from Kenneth: "mobs stretching while still far from it look flat and odd"). */
 function drawIn(cx: number, cy: number, cz: number, reach: number, strength: () => number): Field {
   return {
     accel(p, v, out) {
       const k = strength(), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       if (k <= 0.01 || d > reach) return false;
       const ox = d > 1e-3 ? dx / d : 1, oz = d > 1e-3 ? dz / d : 0;
-      const inward = (d - RING) * 3;
-      const wantX = oz * WHIRL - ox * inward, wantZ = -ox * WHIRL - oz * inward;
+      const inward = Math.min(IN, Math.max(-IN, (d - RING) * 1.5)), round = WHIRL * Math.min(1, d / RING);
+      const wantX = oz * round - ox * inward, wantZ = -ox * round - oz * inward;
       out.x += (wantX - v.x) * GRIP * k;
       out.z += (wantZ - v.z) * GRIP * k;
-      out.y += (GRAVITY * 0.95 + ((cy - 0.4 - p.y) * 2.5 - v.y) * GRIP) * k;
+      // (floated up no higher than the core's foot, a whole body alike)
+      const rise = p.y < cy - 0.6 ? RISE * (1 - d / reach) : 0;
+      out.y += (GRAVITY * 0.95 + (rise - v.y) * GRIP) * k;
       return true;
     },
   };
