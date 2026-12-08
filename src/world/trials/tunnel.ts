@@ -45,17 +45,10 @@ const MIST = { veils: 7, first: UP.from - 2.1, apart: 0.46, near: 0.16, far: 0.9
 /** samples along the way (m apart) and round the arch (round 15: at 0.22 and 18, its facets read as big flat planes
  *  in the lantern's light, Kenneth's 330 "walls in tunnel need work") */
 const ALONG = 0.15, ROUND = 30;
-/** the rock over the passage: how far out from its walls it reaches (m) */
-const CAP = { wide: 9, steps: 6 } as const;
-/** the dark past it, shown while he's in the tunnel: how far out it reaches (m), how far under the cap it lies (m), and
- *  the nearest it comes to the chamber (z: never out over the island) */
-const SHROUD = { wide: 48, steps: 2, under: 0.03, from: TUNNEL.mouth - 0.2 } as const;
 /** where the walls' faces meeting at a point are creased rather than smoothed (rad) */
 const WALL_CREASE = 0.5;
 /** the passage's strata: beds a metre (up), how far each bed's lip stands out (m) */
 const STRATA = { beds: 1.7, lip: 0.07 } as const;
-/** the dark round the tunnel seen from over it: the chamber's background (sRGB) */
-const SHROUD_DARK = 0x050a10;
 /** the dressed stone's grey and the raw rock's (linear) */
 const STEP_GREY = 0.22, ROCK = 0.27;
 
@@ -118,7 +111,7 @@ function rockShade(p: Vec3, pushed: number, out: number[]): void {
 
 /** The walls and roof: an arch swept along the way, pushed out by the rock's noise, split into its foot (`low`, kept
  *  from every view) and the rest (`high`, cut away as the eye looks down from over it). */
-function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry; shroud: Geometry } {
+function arches(way: WayPoint[]): { low: Geometry; high: Geometry } {
   const ring = ROUND + 3;
   const pos: number[][] = way.map(() => []), colour: number[][] = way.map(() => []), uv: number[][] = way.map(() => []);
   const p = new Vec3();
@@ -186,62 +179,7 @@ function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry
   };
   const split = 4;
   const low = mergeGeometries([sheet(0, split), sheet(ring - 1 - split, ring - 1)]);
-  const edges: [number, number] = [split, ring - 1 - split];
-  return {
-    low, high: sheet(split, ring - 1 - split), cap: cap(way, pos, edges),
-    shroud: cap(way, pos, edges, { wide: SHROUD.wide, steps: SHROUD.steps, lift: -SHROUD.under, from: SHROUD.from }),
-  };
-}
-
-/** The rock over the walls' foot, out either side from its top edge (the ring's points at `edges`), and past the
- *  passage's end: dark, level but for the rock's lumps, each stretch a hair over the one before it so where the bend's
- *  stretches lie over each other they never fight. Drawn always: inside, the roof hides it; from over the passage, its
- *  roof cut away, the passage is a cut in solid rock (Kenneth's round 15, 331: zoomed out in the tunnel, its walls
- *  stood as thin shells over the dark, the chamber's floor beyond them). */
-function cap(way: WayPoint[], pos: number[][], edges: [number, number],
-  reach: { wide: number; steps: number; lift: number; from: number } = { ...CAP, lift: 0, from: -Infinity }): Geometry {
-  const P: number[] = [], C: number[] = [], U: number[] = [];
-  const put = (x: number, y: number, z: number): void => {
-    // (never out over the chamber: the shroud stops at the front's rock)
-    z = Math.max(z, reach.from);
-    P.push(x, y, z);
-    const k = ROCK * 0.22 * (0.6 + 0.8 * valueNoise3(x * 0.6, 0.5, z * 0.6, 471));
-    C.push(k * 0.9, k * 0.93, k);
-    U.push(x / 4, z / 4);
-  };
-  // (a quad, wound to face up)
-  const quad = (a: number[], b: number[], c: number[], d: number[]): void => {
-    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
-    for (const q of up > 0 ? [a, b, c, c, b, d] : [a, c, b, b, c, d]) put(q[0], q[1], q[2]);
-  };
-  const out = (i: number, j: number, side: number, long: number, lift: number): number[] => {
-    const w = way[i], x = pos[i][j * 3], y = pos[i][j * 3 + 1] + lift, z = pos[i][j * 3 + 2];
-    const lump = long ? Math.min(1, long) * 0.9 * (valueNoise3(x * 0.45, 0.2, z * 0.45, 472) - 0.3) : 0;
-    return [x - w.tz * side * long, y + lump + reach.lift, z + w.tx * side * long];
-  };
-  for (let i = 0; i + 1 < way.length; i++) {
-    for (const [n, j] of edges.entries()) {
-      // (each stretch a hair over the one before it: where the bend's stretches sweep over each other, round its
-      // inner side, they never fight; short there, the bend's other side was left open over the dark, round 16)
-      const side = n === 0 ? 1 : -1, lift = 0.004 * i, long = reach.wide;
-      // (out in steps, each a little lumpier: one quad its whole width read as a lit flat floor from over it)
-      for (let n = 0; n < reach.steps; n++) {
-        const d0 = (long * n) / reach.steps, d1 = (long * (n + 1)) / reach.steps;
-        quad(out(i, j, side, d0, lift), out(i + 1, j, side, d0, lift), out(i, j, side, d1, lift),
-          out(i + 1, j, side, d1, lift));
-      }
-    }
-  }
-  // (past the passage's end, over the heap's back and on into the rock)
-  const last = way.length - 1, y = pos[last][edges[0] * 3 + 1] + 0.004 * last + reach.lift, x0 = way[last].x;
-  quad([x0, y, WEST_Z - reach.wide], [x0, y, WEST_Z + reach.wide], [x0 - reach.wide, y, WEST_Z - reach.wide],
-    [x0 - reach.wide, y, WEST_Z + reach.wide]);
-  const g = new Geometry();
-  g.setAttribute('position', floats(new Float32Array(P), 3));
-  g.setAttribute('color', floats(new Float32Array(C), 3));
-  g.setAttribute('uv', floats(new Float32Array(U), 2));
-  g.computeVertexNormals();
-  return g;
+  return { low, high: sheet(split, ring - 1 - split) };
 }
 
 /** Scree along the walls' foot where the rock has shed it, in the stone the steps are: none over the steps, and none
@@ -460,15 +398,18 @@ function mist(): Geometry {
 /** Whether (x, z) is in the tunnel, past its mouth (the room holds the zoom close there). */
 export const inTunnel = (x: number, z: number): boolean => z > TUNNEL.mouth + 0.3 && x > CRACK_TO - 1 && x < TUNNEL.half + 1;
 
-/** how far inside the arch as drawn the eye is kept (m: off its walls and roof, off its floor) and the step it's walked
- *  back toward him by (m) */
-const EYE_KEEP = { wall: 0.3, floor: 0.35, step: 0.05 } as const;
-/** the way's points, made once for the eye's keep */
+/** the way's points, made once for the eye's test */
 let eyeWay: WayPoint[] | null = null;
 
-/** Whether `p` is inside the tunnel's arch (`EYE_KEEP` in from it): the arch at the way's point nearest, before the
- *  rock's push (which only pushes out), from its mouth's flare to its end in the mist. */
-function eyeInside(p: Vec3): boolean {
+/**
+ * Whether the eye at `p` is inside the tunnel's passage: within the arch at the way's point nearest, before the rock's
+ * push (which only pushes out), from the mouth to its end in the mist, over its floor. Outside it, while he's in the
+ * tunnel, the room shows the tunnel alone, all round it the dark (from Kenneth: "just remove this roof thing around,
+ * it does not work. What should be around if if you can acombish it, is just darkness around it, no matter where you
+ * look outside the tunnel"; the rock over it, 9 m out from its walls, and a black shroud past it, round 16, stood over
+ * him from above as a striped dark shell and cut across him).
+ */
+export function eyeInTunnel(p: Vec3): boolean {
   const way = (eyeWay ??= wayPoints());
   let best = 0, bestD = Infinity;
   for (let i = 0; i < way.length; i++) {
@@ -478,55 +419,10 @@ function eyeInside(p: Vec3): boolean {
   const w = way[best], dx = p.x - w.x, dz = p.z - w.z;
   const along = dx * w.tx + dz * w.tz, across = Math.abs(-dx * w.tz + dz * w.tx);
   if ((best === 0 && along < 0) || (best === way.length - 1 && along > 0)) return false;
-  // (the passage's own arch, never the mouth's flare: kept in the flare, the eye stood behind the portal's jambs)
-  const [flared, flaredHigh] = archAt(w), half = Math.min(flared, ARCH.half), high = Math.min(flaredHigh, ARCH.high);
-  const base = roofBase(w.z, w.x), side = across / (half - EYE_KEEP.wall);
+  const [half, high] = archAt(w), base = roofBase(w.z, w.x), side = across / half;
   if (side >= 1) return false;
-  const c = side ** (1 / 0.42), roof = base + high * Math.sqrt(1 - c * c) ** 0.62 - EYE_KEEP.wall;
-  return p.y < roof && p.y > base + EYE_KEEP.floor;
-}
-
-/** the rises (a share of the way along) of the flatter lines tried from above, the view's own line first */
-const FLATTER = [0.45, 0.25] as const;
-
-const _eyeAt = new Vec3(), _eyeTo = new Vec3(), _flat = new Vec3();
-/** How far out along the line from `from` to `to` (a share of it) the eye stays inside the tunnel. */
-function keptAlong(from: Vec3, to: Vec3): number {
-  const n = Math.ceil(to.distanceTo(from) / EYE_KEEP.step);
-  let kept = 0;
-  for (let k = 1; k <= n; k++) {
-    if (!eyeInside(_eyeAt.lerpVectors(from, to, k / n))) break;
-    kept = k / n;
-  }
-  return kept;
-}
-
-/**
- * The camera's eye brought back toward `from` (his chest) till it's inside the tunnel: walked out from him along the
- * line to it, it stops at the last point inside. Whatever the view, the zoom, the turn or the pitch, it never stands
- * outside the passage (from Kenneth: "the view in the tunnel, I can still see under it... just dont let the cam go out
- * of the tunnel... cant zoom out of it, only for tunnel"; the zoom held close and the dark round it, round 16, still
- * let him look in from beside it and under its floor). From above (`flatter`) the view's own line is steep and met
- * the roof right over his head, the eye looking straight down on him: lines at the same turn rising less are tried
- * too, as long, and the one reaching furthest from him is taken. Whether it moved it.
- */
-export function keepEyeInTunnel(eye: Vec3, from: Vec3, flatter = false): boolean {
-  if (eyeInside(eye) || !eyeInside(from)) return false;
-  const long = eye.distanceTo(from);
-  let best = keptAlong(from, eye) * long;
-  _eyeTo.copy(eye);
-  const across = Math.hypot(eye.x - from.x, eye.z - from.z);
-  for (const rise of flatter && across > 0 ? FLATTER : []) {
-    const out = long * Math.sqrt(1 - rise * rise) / across;
-    const to = _flat.set(from.x + (eye.x - from.x) * out, from.y + long * rise, from.z + (eye.z - from.z) * out);
-    const reach = keptAlong(from, to) * long;
-    if (reach > best) {
-      best = reach;
-      _eyeTo.copy(to);
-    }
-  }
-  eye.copy(from).addScaledVector(_eyeTo.sub(from).normalize(), best);
-  return true;
+  const c = side ** (1 / 0.42), roof = base + high * Math.sqrt(1 - c * c) ** 0.62;
+  return p.y < roof && p.y > base - 0.3;
 }
 
 /** What the tunnel gives the room. */
@@ -541,8 +437,6 @@ export interface Tunnel {
   lanternAt: Vec3;
   /** how high its roof stands over the floor at the most (m): an eye over that is looking down on it */
   top: number;
-  /** the dark round it, shown while he's in it */
-  shroud: Mesh;
 }
 
 /** The tunnel, built into `room` (`M`: the cavern's rock, the dressed stone of the steps, the lantern's iron and its
@@ -555,9 +449,9 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   const roofNode = new Node();
   roofNode.name = 'tunnel roof';
   room.add(roofNode);
-  const { low, high, cap: over, shroud: dark } = arches(way);
+  const { low, high } = arches(way);
   const end = crackEnd(way);
-  const walls = new Mesh(mergeGeometries([low, end, over]), M.rock);
+  const walls = new Mesh(mergeGeometries([low, end]), M.rock);
   walls.receiveShadow = true;
   walls.name = 'tunnel walls';
   group.add(walls);
@@ -565,15 +459,6 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   roof.receiveShadow = true;
   roof.name = 'tunnel roof';
   roofNode.add(roof);
-  // (the dark past the rock over it, as the cavern's own: zoomed out from over the tunnel he saw down past the cap's
-  // edge into the chamber and its drop, Kenneth's round 16, "have just darkness around it when you are zoomed out,
-  // cant see through nothin"; shown by the room while he's in the tunnel alone, so it never stands in the chamber)
-  const shroud = new Mesh(dark, new UnlitMaterial({ color: new Color(SHROUD_DARK) }));
-  shroud.name = 'tunnel shroud';
-  shroud.visible = false;
-  shroud.userData.noBake = true;
-  shroud.userData.noMerge = true;
-  group.add(shroud);
   const floor = new Mesh(rockFloor(way), M.rock);
   floor.receiveShadow = true;
   floor.name = 'tunnel floor';
@@ -610,7 +495,7 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   holder.add(hung);
   hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
   const lanternAt = new Vec3(wx + (BEND.x - wx) / wallR * 0.41, hy - 0.4, wz + (BEND.z - wz) / wallR * 0.41);
-  return { group, roof: roofNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8, shroud };
+  return { group, roof: roofNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8 };
 }
 
 /** The tunnel's bounds: its boxes of rock from the floor up past the roof, the box turned square to its bend, and its

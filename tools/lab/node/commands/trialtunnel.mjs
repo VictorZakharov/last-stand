@@ -4,14 +4,15 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab trialtunnel`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the camera kept inside the Trials\' tunnel while he\'s in it: at six stands along it, the camera '
-    + 'turned 16 ways round in each view (from above zoomed out, over the shoulder with the boom out pitched lowest '
-    + 'and highest, through the eyes), every eye read against the tunnel\'s rock, floor, roof and mouth; the boom in '
-    + 'the chamber before the mouth left long; the worst views pictured; `--canary` takes the room\'s keep away, '
-    + 'which must leave eyes outside (pictured as the before)',
-  help: 'the camera kept inside the Trials\' tunnel, every view, turn, pitch and zoom',
+  summary: 'the dark round the Trials\' tunnel while he\'s in it: at six stands along it, the camera turned 16 ways '
+    + 'round in each view (from above zoomed out, over the shoulder with the boom out pitched lowest and highest, '
+    + 'through the eyes), and at every eye outside the passage (in its rock, under its floor, over its roof) the frame '
+    + 'drawn with him and the tunnel hidden must be dark and the frame as played must show him; the boom in the '
+    + 'chamber before the mouth left long; the views Kenneth pictured pictured; `--canary` shows the room round the '
+    + 'tunnel again, which must be caught',
+  help: 'the dark round the Trials\' tunnel, every view, turn, pitch and zoom',
   options: {
-    canary: { kind: 'switch', help: 'take the room\'s keep away: eyes must be found outside the tunnel' },
+    canary: { kind: 'switch', help: 'show the room round the tunnel again: eyes must read it lit' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

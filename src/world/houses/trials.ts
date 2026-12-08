@@ -30,12 +30,12 @@ import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from 
 import { bracket, lantern } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
 import { buildPortal } from '../trials/portal';
-import { buildTunnel, inTunnel, keepEyeInTunnel } from '../trials/tunnel';
+import { buildTunnel, eyeInTunnel, inTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
 import { buildRuins } from '../trials/ruins';
-import { frontOf, guardReach, islandReach, keptClear, ROOF, tunnelWalk } from '../trials/shape';
+import { frontOf, guardReach, islandReach, keptClear, MOUTH, ROOF, TUNNEL, tunnelWalk } from '../trials/shape';
 
 /** A stalagmite to set down: its seed, foot (m), height (m), turn about y (rad) and where it stands. */
 interface Spire { seed: number; thick: number; high: number; turn: number; x: number; z: number }
@@ -468,7 +468,6 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     if (t - lastAt > 0.5) tunnelHeld = false;
     lastAt = t;
     const p = G.player?.pos, held = !!p && G.arena.room === id && inTunnel(p.x, p.z);
-    tunnel.shroud.visible = held;
     if (held === tunnelHeld) return;
     tunnelHeld = held;
     holdZoom(held ? TUNNEL_ZOOM : HOUSES[id].zoom ?? null);
@@ -482,7 +481,31 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: { y: number }) => e.y > tunnel.top }] : [])];
   for (const s of sides) keepApart(s.group, true);
   keepApart(stone.group);
+  if (tunnel) keepApart(tunnel.group, true);
   mergeRoom(group);
+  // --- the dark round the tunnel: while he's in it and the eye stands outside its passage (zoomed out, over his
+  // shoulder past its wall, under its floor), every part of the room but the tunnel is hidden, its lights kept, so
+  // all round the passage is the room's black background and its walls, seen from outside, hide nothing of him
+  // (Kenneth: "just darkness around it, no matter where you look outside the tunnel"). Out of its mouth at a man's
+  // height the eye is in the chamber, which shows. ---
+  // (the room's parts as they stand as the dark falls: its still parts are merged into it after it's built)
+  const outsideParts = (): Node[] =>
+    group.children.filter((c) => c !== tunnel?.group && c !== tunnel?.roof && !(c as PointLight).isLight);
+  const wasShown = new Map<Node, boolean>();
+  const darkAround = (dark: boolean): void => {
+    if (dark === wasShown.size > 0) return;
+    if (dark) {
+      for (const part of outsideParts()) {
+        wasShown.set(part, part.visible);
+        part.visible = false;
+      }
+      return;
+    }
+    for (const [part, shown] of wasShown) part.visible = shown;
+    wasShown.clear();
+  };
+  const eyeOutside = (eye: Vec3): boolean =>
+    !eyeInTunnel(eye) && !(eye.z < TUNNEL.mouth - 0.4 && eye.y < MOUTH.high + 2);
   return {
     id, group, wall, obstacles, seats: [],
     look: {
@@ -491,10 +514,15 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     },
     relief: tunnel ? tunnelRelief() : flatRelief(),
     update(dt, t) { for (const u of updaters) u(dt, t); },
-    // (the camera kept inside the tunnel while he's in it, in every view: Kenneth's "dont let the cam go out of the tunnel")
-    keepEye: (eye, from, flatter) => tunnelHeld && keepEyeInTunnel(eye, from, flatter),
-    cutAway(eye) { for (const s of sides) s.group.visible = !s.outside(eye); },
-    showAll() { for (const s of sides) s.group.visible = true; },
+    cutAway(eye) {
+      const dark = tunnelHeld && eyeOutside(eye);
+      darkAround(dark);
+      for (const s of sides) s.group.visible = !s.outside(eye) && (!dark || s.group === tunnel?.roof);
+    },
+    showAll() {
+      for (const s of sides) s.group.visible = true;
+      darkAround(false);
+    },
     cutNow: () => sides.filter((s) => !s.group.visible).map((s) => s.name),
     // (the cavern is never half shown, and joins no house's scene: its rock is cut away or drawn, nothing a ghost)
     ghostNow: () => [],
