@@ -46,6 +46,13 @@ very tall, its edge guarded but the drop plain).
   lamps as emissive boxes (no light: the pool is spent), the water a dark emissive plane with three sets of soft
   glints (soft slivers: hard points read as confetti) and two layers of haze down the drop. Colour is the vertices'
   (strata, recesses), over the `rock` map's relief alone.
+- `portal.ts`: the tunnel's mouth framed in dressed stone (round 15, Kenneth's 328: "fix the arch/canopy round the
+  tunnel mouth"; it was the cavern's flared rock): plinths, jambs of quoins long and short in turn, imposts, an arch of
+  13 voussoirs and a deeper keystone standing proud, coursed spandrels cut to the ring's back up to a cornice of long
+  blocks, one broken and its piece fallen at the foot, glyphs up the jambs and round the ring (a mesh of their own,
+  additive, faint at 0.3: brighter, the jambs read as a sign), and the cliff's boulders heaped either side so it reads
+  built into the rock. Slabs floated over the heaps once and were taken out. Merged into one mesh, in the chamber's
+  stone.
 - `stair.ts`: the way down from the village since round 14 (Kenneth: "move entry, redo it, make entry wiser"): a stair 3.6 m wide sunk into the ground, 13 steps of split coping down to a flagged landing and an arched door into the hill (voussoirs, a keystone, jambs carved with glyphs, a dark passage beyond), coursed side walls under a ragged parapet, two gate pillars at its head (the west whole with a capital and an arch's springing, the east broken, its stones fallen on the court), each with glyphs up its face and a lantern on the stair's side. Fallen stone chokes its landing while the way is shut (`rubble`); the glyphs and the light up from the door (`breath`) wake as it opens and by night (their opacities, set by `places/ruins.ts`). Built in its own frame (x across, -z down), placed at `CRACK` turned by its facing.
 - `crack.ts`: the ruins' stones now (`outcropStone`, `weathered`, `brokenShaft`); round 13's split boulder (below) is gone with the crack. Round 13's crack was an outcrop about a head and a half high (`FACE.tall` 2.7 m): one weathered boulder split
   top to bottom (`splitHalf`: both halves from one seed, its points past the zigzag laid onto it, the halves drawn
@@ -81,6 +88,11 @@ very tall, its edge guarded but the drop plain).
   pebbles cast no shadow (`chips`). The island's, the rim's (they were 78 meshes of their own in the
   loose grey) and 14 round the altar merge into one mesh, the tunnel's rockfall into another, in `M.stones`.
   `weatheredBoulder`'s size is a piece's reach from its middle, as the chamber's always were.
+- `dressed.ts`: a dressed stone block (`dressedBlock`, round 15), what the old builders cut: a box in rows every
+  11 cm, its edges rounded, worn and chipped by noise, painted in its vertices (a paler worn face, dark in its joints,
+  `GREY` 0.26: at 0.33 the portal read as plaster), creased and box-mapped. Its `lay` places each point in the world
+  after it's worn (an arch's voussoir laid round its ring as a wedge, a course's end cut along the ring's back), so one
+  block makes every cut stone.
 - `flags.ts`: the island's floor, broken flagstones on a jittered grid (Voronoi slabs, dark gaps, some gone, cracked
   or chipped, tilted a little), each slab's grey and tint its own; the floor read as pale tiles when the slabs were
   even and light. Round 5
@@ -103,8 +115,21 @@ very tall, its edge guarded but the drop plain).
   in the dark its weathered pieces read as soft grey lumps, Kenneth's "the boulders there need work"; their pale
   broken faces against their dark skins show each piece's edges by the lantern's light, which reaches it now, 20
   strong over 12 m, `TUNNEL_LANTERN`); scree and gravel spilled forward, banks of dust at its
-  foot; a ragged sliver of daylight up the crack's last 3.4 m over it (`SLIVER`: a short one alone was the "small
-  white mark" over the old stack). The way stays shut by the tunnel's bounds. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
+  foot. **Round 15** (Kenneth's 329: "better rocks at entry, with an actual hole that you came from"): the crack past
+  the heap is a dead end (`CRACK_FROM`, `CRACK_TO`, its end bulged back with noise and buried in the heap), and the
+  hole he came down is a shaft up through the roof over the heap (`SHAFT`: a ragged funnel 26 rows high, leaning,
+  its foot bitten into the roof, its rock catching the sky cold up its last metres; roots hanging from its rim; a sky
+  disc at its top and three crossed planes of daylight fading to their edges, all in the roof's node, so from above,
+  the roof cut away, no beam stands over the passage: a cone of light read as a door), 22 fresh pieces heaped under it,
+  three wedges caught on ledges up it (a slab chockstone read as a lid), broken treads among them. The sliver of
+  daylight up the crack went with it. The way stays shut by the tunnel's bounds. **The walls** (round 15, 330): strata
+  lips and dark seams (`STRATA`), scree at their foot (`wallFoot`), their sheets an indexed grid creased at
+  `WALL_CREASE` (flat-shaded, the finer walls read as a checker of light and dark triangles). **Seen from above**
+  (331: "Should not be able to zoom out of tunnel and see all around it"): dark rock reaches out 9 m from the walls'
+  top edge and past the end (`cap`, merged into the walls, stepped a hair a stretch so the bend's overlaps never
+  fight), so with the roof cut away the passage is a cut in solid rock; and in the tunnel (`inTunnel`) the room holds
+  the top view's zoom close (`TUNNEL_ZOOM` in houses/trials.ts, `holdZoom`), giving the chamber's own back past
+  its mouth. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
   middles) into the chamber. Its floor is walked as a ramp through the treads' middles (`tunnelWalk` in
   `shape.ts`, the room's relief): read as steps, his feet stood 0.25 m off them, the body's height trailing the
   ground by its damping (0.21 m still, `lab trials`' limit 0.25). Its arches pushed a ring's points out by a way
@@ -121,17 +146,21 @@ very tall, its edge guarded but the drop plain).
   stone's spill lit them, with a cold rim where they turn away (`litFromIsland`), and their material is the rock's
   cloned with a faint glow (`glow`, a hint: at round 6's strength it drowned their paint and they read as flat pale
   sheets once clear of the wall). Crystal clusters grow out of their faces toward the island (`towerCrystals`, a
-  stream of their own), and 3 or 4 veins of crystal wander up each face toward the island (`towerVeins`,
-  `TOWER_VEIN`: ribbons a forearm to an arm wide, 5 cm off the rock, round 8), in the crystals' own material and
-  emission map (`veinRibbon` in crystals.ts), so they glow as the crystals do: no light reaches the towers (the
-  pool is spent), and by their paint alone under the cavern's ambient they still read "very dark" from the island.
+  stream of their own), and since round 15 (332: "Crystal towers need work") a crown of crystal on each top
+  (`TOWER_CROWN`, no rock lump under it: one read as a mushroom's cap) and 3 or 4 large clusters on its face; round
+  8's veins of crystal ribbon up the faces (`towerVeins`) read as flat stripes and went. The crystals glow as their
+  material does: no light reaches the towers (the pool is spent).
   `trials-towers` pictures two bunches from back on the island, up 10 m (from 2 m past the rim the nearest filled
   the frame like the wall), and `trials-towers-eye` the same from the rim at a man's eyes.
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
   the tunnel's bend lantern (orange, 20 strong over 12 m, reaching the rockfall). The far lamps are emissive alone.
-- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 54 draws,
-  330k triangles; over his shoulder at the rim 69 draws, 464k triangles (round 8: the towers' veins and the
+- **The kerb** (round 15, 11: "more obvious where you can and where you cant go"): a ring of low dressed blocks
+  (`KERB` in houses/trials.ts, `dressedBlock`) along the guard, 0.3 m outside it, gaps at the crevices and a share
+  missing, so the line he stops at is drawn on the floor.
+- **Costs** (`lab trials`' cost lines, the engine's frame at 1920 by 1080): through his eyes at the way in 56 draws,
+  426k triangles; over his shoulder at the rim 69 draws, 555k triangles (round 15: the portal, the shaft, the kerb
+  and the towers' crowns, about 95k at each; round 8, 54 and 330k, 69 and 464k: the towers' veins and the
   rockfall's fracture planes, 6k; round 7, 324k and 458k: a row off the large pieces,
   `rowsFor`, the rockfall's buried pieces two rows coarser, the tunnel's stone casting no shadow, the rim's chips and
   pebbles receiving alone: the stones' mesh 101k where round 6's was 115k, the shadow casters 53k where they were 122k;
@@ -139,7 +168,7 @@ very tall, its edge guarded but the drop plain).
   77 and 124k, 59 and 244k; round 2's dome: 79 and 106k, 60 and 221k). Nothing compiles going in (0 pipelines made).
   **On the phone** (`lab trialscost --device phone`, the best quarter of 48 frames, the engine's GPU clock): rounds 5,
   6 and 7 all read 9 to 11 ms a frame at both stands (round 5 10.4 and 9.2, round 6 10.4 and 9.7, round 7 10.4 to
-  10.9 and 9.6 to 10.0, round 8 10.4 and 9.6), the same tree moving 0.5 ms from run to run, and 23 to 27 ms with
+  10.9 and 9.6 to 10.0, round 8 10.4 and 9.6, round 15 8.5 and 7.6 on a quiet GPU), the same tree moving 0.5 ms from run to run, and 23 to 27 ms with
   another's work on the GPU (both sides alike; a side kept by the A/B's cache keeps such a reading, so judge a cost by
   runs taken when the GPU is quiet): drawn at the phone's load (its screen at six
   times the pixels) the frame is filled pixels, not triangles, and the chamber is well inside the phone's frame.
