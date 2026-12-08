@@ -152,6 +152,8 @@ export function setVolumes(change: Partial<Volumes>): void {
 
 /** The shared context (null before boot or where WebAudio is missing), for the music (`core/music.ts`). */
 export const audioContext = (): AudioContext | null => live;
+/** How many live voices are held with no end set now (tools/lab `hushed`). */
+export const heldVoices = (): number => budget.held();
 
 /** Where the music plays into: its own volume, then the master's (null before boot or where WebAudio is missing). */
 export const musicOutput = (): AudioNode | null => mix?.music ?? null;

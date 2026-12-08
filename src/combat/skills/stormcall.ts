@@ -61,9 +61,11 @@ const skill: InstantSkill = {
     const cast = player.casting;
     if (cast && !charged.has(cast) && !player.quiet) {
       charged.add(cast);
-      // (its gathering heard until it's let go or cut short: watched, as nothing says a cast ended)
+      // (its gathering heard until it's let go or cut short: watched, as nothing says a cast ended; and hushed as the
+      // effects are cleared, a room walked into, a fight begun, the hall: its dispose did nothing, and the charge's
+      // loops played on for good, Kenneth's round 15 "sound from wizard ability is not stopping", `lab hushed`)
       const hush = sfx.stormCharge(def.draw);
-      if (hush) addEffect({ update: () => { if (!cast.fired && player.casting === cast) return true; hush(); return false; }, dispose() {} });
+      if (hush) addEffect({ update: () => { if (!cast.fired && player.casting === cast) return true; hush(); return false; }, dispose: hush });
     }
     // sparks drawn in round the orb, more the fuller the charge
     const tip = player.castPoint, want = (6 + 30 * k) * dt;
