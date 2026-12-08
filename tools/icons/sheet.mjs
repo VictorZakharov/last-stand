@@ -49,13 +49,13 @@ export function roundMask(side) {
 
 /**
  * The skill's icon at the game's size: a tried picture's, else its painted one's, else none (it shows its glyph).
- * @param {Skill} skill @param {Map<string, string>} tries
+ * @param {Skill} skill @param {Map<string, string>} tries @param {number} zoom
  * @returns {Promise<Pixels | null>}
  */
-async function iconOf(skill, tries) {
+async function iconOf(skill, tries, zoom) {
   const tried = tries.get(skill.impl);
   if (tried) {
-    return iconFrom(tried);
+    return iconFrom(tried, zoom);
   }
   if (!existsSync(artOf(skill))) {
     return null;
@@ -95,9 +95,9 @@ function drawCell(context, at, skill, icon, isNew) {
 
 /**
  * The sheet of every class's icons (`tries`: pictures to show in some skills' places, by impl), as a canvas.
- * @param {Map<string, Skill[]>} classes @param {Map<string, string>} tries
+ * @param {Map<string, Skill[]>} classes @param {Map<string, string>} tries @param {number} [zoom] a tried picture's
  */
-export async function sheet(classes, tries) {
+export async function sheet(classes, tries, zoom = 1) {
   const [width, height] = cellSize();
   const most = Math.max(...[...classes.values()].map((skills) => skills.length));
   const pageWidth = GAP + most * (width + GAP);
@@ -109,7 +109,7 @@ export async function sheet(classes, tries) {
     top += HEADING;
     for (const [index, skill] of skills.entries()) {
       const left = GAP + index * (width + GAP);
-      drawCell(context, [left, top], skill, await iconOf(skill, tries), tries.has(skill.impl));
+      drawCell(context, [left, top], skill, await iconOf(skill, tries, zoom), tries.has(skill.impl));
     }
     top += height + GAP;
   }

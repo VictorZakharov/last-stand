@@ -11,6 +11,7 @@ npm run icons -- sheet                                   # every class's icons: 
 npm run icons -- sheet --try blink=.tmp/art/blink.png    # a picture tried in a skill's place, as `add` makes it
 npm run icons -- check                                   # how each icon fits the round buttons
 npm run icons -- add blink .tmp/art/blink.png            # the original made into src/ui/skillArt/blink.webp
+npm run icons -- add hollowStar art.webp --zoom 1.3     # its middle enlarged to fill the button, faded to its edge
 npm run icons -- keys                                    # each class's keys drawn: docs/screenshots/keys-<class>.png
 ```
 
@@ -27,7 +28,11 @@ npm run icons -- keys                                    # each class's keys dra
 - **`add impl picture`** squares the original, shrinks it onto a larger black square about its middle until it fits
   (exact on a black background, and the art is left as it was; one that fits already is kept as it is), and writes
   it as a 384 px square WebP at quality 88, with the original's fit and the icon's. `--out <file>` writes it there
-  instead of into the game (an icon made again, to compare with the one the game has).
+  instead of into the game (an icon made again, to compare with the one the game has). `--zoom z` (1 to 2, `sheet
+  --try` takes it too) keeps the original's middle `1 / z` of its side and fades its light out to black from 0.78 to
+  0.97 of the circle (`zoomed` in `export.mjs`), for a subject painted small with soft wisps round it: Hollow Star's
+  hole filled 0.83 of the button as painted, 0.89 at 1.3. An original with see-through parts is read laid over
+  black (`readRgb`), an opaque one as it is.
 - **`keys`** draws each class's default keys as a diagram for the README (`docs/screenshots/keys-<class>.png`): the
   mouse with what each button casts beside it (every school's spell for the mage's left click, what the warrior's
   right click casts with each way of holding weapons), and the keys 1 to 4 and Q in a row, each skill by its icon,
