@@ -141,8 +141,16 @@ very tall, its edge guarded but the drop plain).
   wall of glow, each thickest low over the steps and fading to the walls and roof, additive in its vertices' colours,
   in the roof's node so from above they're cut away with it; its first veil 2.1 m up the stair from its foot (at 1.1
   the arrival's camera stood behind it and the lower screen washed pale). The steps paler and colder the higher up
-  they stand (`misted`: the mist's glow in their colours, no light of its own; the room's 10 are spent). A body is
-  kept off it at its foot by the tunnel's bounds (`TUNNEL.end`). **The walls** (round 15, 330): strata
+  they stand (`misted`: the mist's glow in their colours, no light of its own; the room's 10 are spent). **Round 17** (Kenneth: "Allow to go up stairs a bit more, also stair have too big gaps, and need a bit more detail"): a
+  body climbs 4 of its steps (`UP_STAIR.climbed` in `shape.ts`: the walk a slope through its treads' middles,
+  `upWalk`; its walls bounds of their own; the mist's box a body's radius past the last, `BODY_SHORT`), and Climb out
+  stands up the stair (`CLIMB.at`), in reach from its foot to its top. Two things stopped him 3 steps up, x -7.6,
+  before the mist's box: the guard round the island's edge was opened over the tunnel only to -0.345 rad (`OPEN`, now
+  -0.39), and the camera's roof bounds stood at one height (now a piece a tread, rising). Its joints were 2 cm with
+  up to 6 cm of worn edge either side, read as gaps a hand wide: now 6 mm and edges worn 0.42, two or three stones
+  a step, some cracked through into two halves a hair apart, their tops worn hollow where feet went and their noses
+  chipped (`stepStones`, `treadStone`); the walls' joints 6 mm too. `lab trials` climbs it with W held: 4.5 steps,
+  feet within 0.07 m, Climb out never out of reach. **The walls** (round 15, 330): strata
   lips and dark seams (`STRATA`), scree at their foot (`wallFoot`), their sheets an indexed grid creased at
   `WALL_CREASE` (flat-shaded, the finer walls read as a checker of light and dark triangles). **Seen from above**
   (331: "Should not be able to zoom out of tunnel and see all around it"): in the tunnel (`inTunnel`) the room holds

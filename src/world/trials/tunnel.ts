@@ -22,14 +22,14 @@ import { mulberry, TAU } from '../../util';
 import { boxUVs } from '../props';
 import { creased, rockPiece, type RockKind } from './boulders';
 import { dressedBlock } from './dressed';
-import { ease, MOUTH, TUNNEL, TUNNEL_BOUNDS, tunnelFloor } from './shape';
+import { ease, MOUTH, TUNNEL, TUNNEL_BOUNDS, tunnelFloor, UP_STAIR } from './shape';
 import { bracket, lantern } from './lantern';
 
 /** the bend's middle and radius (m): the north leg's middle line turns west round it into the west leg's */
 const BEND = { x: -2, z: TUNNEL.stairs[1], r: 2 };
 /** the stair up at the west leg's end: where its first riser stands (x), how many steps, each one's rise and tread,
  *  its half width between its walls, its walls' height over each tread and thickness (m) */
-const UP = { from: TUNNEL.end - 0.05, steps: 11, rise: 0.19, tread: 0.4, half: 1.2, cheek: 0.5, thick: 0.4 } as const;
+const UP = { ...UP_STAIR, cheek: 0.5, thick: 0.4 } as const;
 /** how far the stair runs and how high it climbs (m) */
 const UP_RUN = UP.steps * UP.tread, UP_RISE = UP.steps * UP.rise;
 /** the west leg's middle (z), where it begins to narrow toward its end (x) and where it ends, past the stair's head
@@ -304,10 +304,68 @@ function crackHalf(x: number): number {
  *  far it overhangs the wall's faces (m) */
 const UP_WALL = { course: 0.38, block: 0.8, coping: 0.17, over: 0.05 } as const;
 
+/** the stair up's treads: the joint between two stones (m), how worn their edges are, how deep feet have worn their
+ *  middles (m) and how wide that saddle is either way from the stair's middle (m), how much a stone's top may stand
+ *  off its neighbour's (m), the share of steps laid in three stones and of stones cracked through, the crack's gap (m)
+ *  and how far its far half is turned and sunk (rad, m) (Kenneth: "stair have too big gaps, and need a bit more
+ *  detail": the joints were 2 cm with 6 cm of worn edge either side, read as gaps a hand wide) */
+const TREAD = {
+  joint: 0.006, wear: 0.42, saddle: 0.024, wide: 0.5, off: 0.006, three: 0.35, cracked: 0.28,
+  gap: 0.007, askew: 0.012, sunk: 0.004,
+  /** the nose's chips: how far in from its edge they reach and how deep they go (m); the top's undulation (m) */
+  chip: 0.05, chipDeep: 0.03, rough: 0.004,
+} as const;
+/** the stair's walls: the joint between their blocks (m) and how worn their edges are */
+const UP_JOINT = { joint: 0.006, wear: 0.38 } as const;
+
+/** A tread's stone `w` along the stair by `h` by `d` across, its middle at (x, y, z): its top worn down in a saddle
+ *  where feet went, deepest toward its nose (the side toward the stair's foot), turned `turn` about its upright. */
+function treadStone(seed: number, w: number, h: number, d: number, at: Vec3, turn: number, tint: number): Geometry {
+  const c = Math.cos(turn), s = Math.sin(turn);
+  return dressedBlock(seed, w, h, d, TREAD.wear, tint, (v) => {
+    const wz = at.z + v.z - WEST_Z, nose = Math.max(0, Math.min(1, v.x / w + 0.5));
+    const top = Math.max(0, 1 - (h / 2 - v.y) / 0.06);
+    const dip = TREAD.saddle * Math.exp(-((wz / TREAD.wide) ** 2)) * (0.35 + 0.65 * nose) * top;
+    // (its nose chipped where boots knocked it, its top undulating a little: smooth, the treads read as plaster)
+    const edge = top * Math.max(0, 1 - (w / 2 - v.x) / TREAD.chip);
+    const knock = Math.max(0, valueNoise3(at.x * 3 + v.z * 9, 0.4, at.z + v.z * 9, seed) - 0.5) * 2;
+    const rough = TREAD.rough * (valueNoise3(v.x * 8 + at.x, 0.7, (at.z + v.z) * 8, seed + 3) - 0.5) * top;
+    v.y -= edge * edge * knock * TREAD.chipDeep + rough;
+    const x = v.x * c - v.z * s, z = v.x * s + v.z * c;
+    v.set(at.x + x, at.y + v.y - dip, at.z + z);
+  });
+}
+
+/** One step's stones across the stair, `x` its middle along it, `top` its tread's height: two or three, the joints
+ *  wandering, some cracked through into two halves a hair apart, the far one turned and sunk a little. */
+function stepStones(rng: () => number, seed: number, x: number, top: number, floor: number): Geometry[] {
+  const parts: Geometry[] = [];
+  const count = rng() < TREAD.three ? 3 : 2, cuts = [-UP.half];
+  for (let k = 1; k < count; k++) cuts.push(-UP.half + (2 * UP.half * k) / count + (rng() - 0.5) * UP.half * 0.5);
+  cuts.push(UP.half);
+  const deep = 0.35, w = UP.tread + 0.03;
+  for (let k = 0; k < count; k++) {
+    const z0 = cuts[k], z1 = cuts[k + 1], tint = 0.76 + rng() * 0.34;
+    const stoneTop = top + (rng() - 0.5) * 2 * TREAD.off, h = stoneTop - floor + deep;
+    const pieces: [number, number][] = [[z0, z1]];
+    if (rng() < TREAD.cracked && z1 - z0 > 0.5) {
+      const at = z0 + (z1 - z0) * (0.35 + rng() * 0.3);
+      pieces.splice(0, 1, [z0, at - TREAD.gap / 2], [at + TREAD.gap / 2, z1]);
+    }
+    for (const [n, [a, b]] of pieces.entries()) {
+      const middle = new Vec3(x, stoneTop - h / 2 - (n ? TREAD.sunk : 0), WEST_Z + (a + b) / 2);
+      const turn = n ? (rng() - 0.5) * 2 * TREAD.askew : 0;
+      parts.push(treadStone(seed + k * 7 + n, w, h, b - a - TREAD.joint, middle, turn, tint));
+    }
+  }
+  return parts;
+}
+
 /**
  * The old stair up at the west leg's end, the way he came down (round 15: the rockfall and the shaft over it read as
- * a cave-in, not as the way from the ruins): blocks of the builders' dressed stone, two across each step at a joint
- * set off from the last, solid down into the floor; either side a wall of blocks laid in courses, joint over joint,
+ * a cave-in, not as the way from the ruins): blocks of the builders' dressed stone, two or three across each step at
+ * joints set off from the last, tight, solid down into the floor, worn hollow where feet went and some cracked through
+ * (`stepStones`); either side a wall of blocks laid in courses, joint over joint,
  * its top cut along the stair's slope under one coping running up it (Kenneth's round 16: a block and a coping stone a
  * step read as stacked plates); each face lit colder and paler the higher up it stands, the mist's glow on it. A body
  * is kept off it at its foot by the tunnel's bounds (`TUNNEL.end`).
@@ -317,14 +375,9 @@ function upStair(rng: () => number): Geometry {
   const floor = TUNNEL.rise;
   let seed = 1801;
   for (let k = 0; k < UP.steps; k++) {
-    const x = UP.from - UP.tread * (k + 0.5), top = floor + UP.rise * (k + 1), deep = 0.35, h = top - floor + deep;
-    // (two blocks across, the joint wandering step to step)
-    const joint = (rng() - 0.5) * UP.half * 0.9;
-    for (const [z0, z1] of [[-UP.half, joint], [joint, UP.half]]) {
-      const tint = 0.9 + rng() * 0.18;
-      parts.push(dressedBlock(seed++, UP.tread + 0.03, h, z1 - z0 - 0.02, 0.8, tint)
-        .translate(x, top - h / 2, WEST_Z + (z0 + z1) / 2));
-    }
+    const x = UP.from - UP.tread * (k + 0.5), top = floor + UP.rise * (k + 1);
+    parts.push(...stepStones(rng, seed, x, top, floor));
+    seed += 24;
   }
   // (the walls' top along the slope: over the stair's noses by the wall's height)
   const line = (x: number): number => floor + UP.cheek + UP.rise * (1 + (UP.from - x) / UP.tread);
@@ -338,9 +391,10 @@ function upStair(rng: () => number): Geometry {
       for (let xb = low + (c % 2 ? UP_WALL.block / 2 : 0); xb > head + 0.05; xb -= UP_WALL.block) {
         const hi = Math.min(xb, low), lo = Math.max(head, xb - UP_WALL.block * (0.85 + rng() * 0.3));
         if (hi - lo < 0.15) continue;
-        const mx = (hi + lo) / 2, my = (y0 + y1) / 2, w = hi - lo - 0.02, tall = UP_WALL.course - 0.02;
+        const mx = (hi + lo) / 2, my = (y0 + y1) / 2, w = hi - lo - UP_JOINT.joint;
+        const tall = UP_WALL.course - UP_JOINT.joint;
         // (laid in place, its top cut down to the slope where the slope comes under it)
-        parts.push(dressedBlock(seed++, w, tall, UP.thick, 0.6, 0.85 + rng() * 0.12, (v) => {
+        parts.push(dressedBlock(seed++, w, tall, UP.thick, UP_JOINT.wear, 0.82 + rng() * 0.18, (v) => {
           const wx = mx + v.x;
           v.set(wx, Math.min(my + v.y, line(wx) - 0.01), z + v.z);
         }));
@@ -349,8 +403,9 @@ function upStair(rng: () => number): Geometry {
     // (the coping, in long stones laid up the slope, each a hair over the wall's cut top)
     const pieces = 3, along = (foot - head) / pieces, tilt = Math.atan(slope);
     for (let p = 0; p < pieces; p++) {
-      const x1 = foot - p * along, x0 = x1 - along, mx = (x0 + x1) / 2, long = along / Math.cos(tilt) - 0.02;
-      parts.push(dressedBlock(seed++, long, UP_WALL.coping, UP.thick + UP_WALL.over * 2, 0.5, 1.05)
+      const x1 = foot - p * along, x0 = x1 - along, mx = (x0 + x1) / 2;
+      const long = along / Math.cos(tilt) - UP_JOINT.joint;
+      parts.push(dressedBlock(seed++, long, UP_WALL.coping, UP.thick + UP_WALL.over * 2, UP_JOINT.wear, 1.05)
         .rotateZ(-tilt).translate(mx, line(mx) + UP_WALL.coping / 2 / Math.cos(tilt) - 0.02, z));
     }
   }
@@ -515,9 +570,13 @@ function tunnelBounds(): Node {
   const r = TUNNEL_BOUNDS.inner, post = new Mesh(shapes.cylinder(r.r, r.r, 10, 24), look);
   post.position.set(r.x, 4, r.z);
   node.add(post);
-  // (its roof, a band at a time, under the roof as drawn)
+  // (its roof, a band at a time, under the roof as drawn; over the stair up a piece a tread, rising with it as its
+  // roof does, now that he climbs it)
   for (let z = TUNNEL.mouth - 0.2; z < TUNNEL.north[1] + 0.5; z += 0.5) {
-    box(-9, z, 3, z + 0.5, roofBase(z) + TUNNEL.high - 0.25, 12);
+    box(UP.from + 0.4, z, 3, z + 0.5, roofBase(z) + TUNNEL.high - 0.25, 12);
+    for (let x = UP.from + 0.4; x > -11; x -= UP.tread) {
+      box(x - UP.tread, z, x, z + 0.5, Math.min(roofBase(z, x), roofBase(z, x - UP.tread)) + TUNNEL.high - 0.25, 12);
+    }
   }
   return node;
 }

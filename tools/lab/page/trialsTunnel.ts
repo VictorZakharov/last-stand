@@ -17,7 +17,8 @@ import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { groundHeight } from '../../../src/world/ground';
 import { insideOf } from '../../../src/data/houses';
 import { CLIMB, STONE } from '../../../src/data/houses/trials';
-import { guardReach, TUNNEL } from '../../../src/world/trials/shape';
+import { guardReach, TUNNEL, UP_STAIR } from '../../../src/world/trials/shape';
+import { villageObject } from '../../../src/game/village';
 
 /** the frames a stand or a view settles for */
 const SETTLE = 20;
@@ -35,6 +36,13 @@ const STAIRS_FRAMES = 300;
  *  height at 14 a second (`Player`), so running down their slope it trails it by his fall a second over 14, some
  *  0.2 m (the stairs read stepped trailed 0.25, a step behind) */
 const FEET_OFF = 0.25;
+
+/** the stair up's climb: the frames W is held up it at most, and how far either side of the last step he may climb
+ *  his body may stop (m) */
+const CLIMB_FRAMES = 240;
+const CLIMB_SHORT = 0.25;
+/** the way he faces climbing the stair up (rad about y: π/2 faces +x) */
+const WEST = -Math.PI / 2;
 
 /** the way round (rad) the rim's stones are pictured at, and the way a bunch of towers stands (the cavern's second
  *  bunch, `TOWER_BUNCHES` in cavern.ts, give or take its jitter) */
@@ -134,6 +142,49 @@ async function stairsWalked(lab: Lab): Promise<{ off: number; endZ: number; endY
   }
   await lab.step(SETTLE);
   return { off, endZ: G.player.pos.z, endY: G.player.obj.position.y };
+}
+
+/** What climbing the stair up found: how high he climbed and how far west, his feet off its slope at the worst, and
+ *  the frames Climb out was out of his reach. */
+interface Climbed { up: number; x: number; off: number; outOfReach: number }
+
+/** W held up the stair up from the way up's stand, Climb out's reach read every frame; pictured from its top, over
+ *  his shoulder up it and back down it (Kenneth's round 17: "Allow to go up stairs a bit more"). */
+async function stairUpClimbed(lab: Lab, moments: Pictured[]): Promise<Climbed> {
+  const out = villageObject('trialsOut');
+  if (!out) throw new Error('lab: trials: the chamber has no way up');
+  await stand(lab, CLIMB.stand, WEST);
+  faceCamera(WEST);
+  settleCamera(G.player.pos);
+  let off = 0, outOfReach = 0, up = 0;
+  for (let frame = 0; frame < CLIMB_FRAMES; frame++) {
+    await lab.step(1, () => ({ keys: ['w'] }));
+    const { x, z } = G.player.pos, y = G.player.obj.position.y;
+    off = Math.max(off, Math.abs(y - groundHeight(x, z)));
+    up = Math.max(up, y - TUNNEL.rise);
+    if (Math.hypot(x - out.at[0], z - out.at[1]) > out.reach) outOfReach++;
+  }
+  await lab.step(SETTLE);
+  const x = G.player.pos.x;
+  moments.push(await shotAt(lab, 'trials-stair-up-climbed', [x, CREVICE_Z], WEST, 'up the stair up, as far as he climbs'));
+  const close = new Vec3(UP_STAIR.from + 1.6, TUNNEL.rise + 1.0, CREVICE_Z - 0.7);
+  const closeAt = new Vec3(UP_STAIR.from - 1.2, TUNNEL.rise + 0.3, CREVICE_Z + 0.1);
+  moments.push(await freeShot(lab, 'trials-stair-up-treads', close, closeAt, 'the stair up\'s treads close up'));
+  return { up, x, off, outOfReach };
+}
+
+/** The stair up's climb in lines and problems. */
+function climbJudged(climbed: Climbed, lines: string[], problems: string[]): void {
+  const most = UP_STAIR.from - UP_STAIR.tread * UP_STAIR.climbed;
+  const steps = climbed.up / UP_STAIR.rise;
+  lines.push(`up the stair up: ${steps.toFixed(1)} steps climbed, to x ${climbed.x.toFixed(2)} (its foot `
+    + `${UP_STAIR.from}, the mist's edge ${most.toFixed(2)}), his feet at most ${climbed.off.toFixed(3)} m off it, `
+    + `Climb out out of reach ${climbed.outOfReach} frames`);
+  if (climbed.x > most + CLIMB_SHORT) problems.push(`up the stair up he stopped at x ${climbed.x.toFixed(2)}`);
+  if (climbed.x < most - CLIMB_SHORT) problems.push(`up the stair up he went past the mist's edge, to x ${climbed.x.toFixed(2)}`);
+  if (steps < UP_STAIR.climbed - 1.5) problems.push(`up the stair up he climbed ${steps.toFixed(1)} steps`);
+  if (climbed.off > FEET_OFF) problems.push(`up the stair up his feet stood ${climbed.off.toFixed(3)} m off it`);
+  if (climbed.outOfReach) problems.push(`up the stair up Climb out was out of reach ${climbed.outOfReach} frames`);
 }
 
 /** The chamber's new pieces pictured close up. */
@@ -247,6 +298,7 @@ export async function tunnelChecked(lab: Lab, moments: Pictured[], canary: boole
     + ` (${down ? 'on the chamber\'s floor' : 'short of it'})`);
   if (!down) problems.push(`walked down the stairs he ended at z ${walk.endZ.toFixed(2)}, ${walk.endY.toFixed(2)} m up`);
   if (walk.off > FEET_OFF) problems.push(`walking the stairs his feet stood ${walk.off.toFixed(3)} m off the floor`);
+  climbJudged(await stairUpClimbed(lab, moments), lines, problems);
   await piecesPictured(lab, moments);
   const walls = wallsCutWrong(false);
   lines.push(`the walls: read from ${walls.eyes} eyes round the chamber, ${walls.wrong.length} slices cut beside him`);

@@ -37,9 +37,18 @@ export const TUNNEL = {
   half: 1.4, high: 3.5, mouth: 16.2, north: [20.6, 23.4] as const, end: -6.6, rise: 1.6,
   stairs: [16.6, 20.0] as const, steps: 8,
 };
+/** the old stair up at the west leg's end: where its first riser stands (x), its steps, each one's rise and tread,
+ *  its half width between its walls (m), and how many of its steps a body climbs before the mist (Kenneth: "Allow to
+ *  go up stairs a bit more"; the body stopped at its foot) */
+export const UP_STAIR = { from: TUNNEL.end - 0.05, steps: 11, rise: 0.19, tread: 0.4, half: 1.2, climbed: 4 } as const;
+/** the west leg's middle (z): the bend's middle and radius out from the stairs' head */
+const WEST_Z = TUNNEL.stairs[1] + 2;
+/** how far a body's middle stops short of the bounds (m: its radius; read climbing the stair up in `lab trials`) */
+export const BODY_SHORT = 0.45;
 /** the angles round the middle the tunnel's legs lie in (rad): the guard's band opened over them, the tunnel's own
- *  walls (`tunnelBounds`) keeping a body in it */
-const OPEN = { from: -0.345, to: 0.1, reach: 27 };
+ *  walls (`tunnelBounds`) keeping a body in it, out to the stair up's steps he climbs (at -0.345 the band met him 3
+ *  steps up, x -7.6: Kenneth's round 17, "Allow to go up stairs a bit more") */
+const OPEN = { from: -0.39, to: 0.1, reach: 27 };
 /** the crevices cut into the island's edge: each its way (rad), its half width there (rad) and how far in it cuts (m) */
 let CREVICES: readonly (readonly [number, number, number])[] = [
   [1.95, 0.075, 4.6], [-2.35, 0.09, 5.2], [3.02, 0.06, 3.6], [-1.25, 0.05, 2.8], [1.05, 0.045, 2.4],
@@ -144,9 +153,16 @@ export function tunnelFloor(x: number, z: number): number {
  *  the floor as drawn elsewhere (`tunnelFloor`). */
 export function tunnelWalk(x: number, z: number): number {
   const [from, to] = TUNNEL.stairs, drawn = tunnelFloor(x, z);
+  if (z >= to && drawn > 0 && x < UP_STAIR.from + UP_STAIR.tread / 2) return upWalk(x);
   if (z < from || z >= to || drawn === 0) return drawn;
   const half = TUNNEL.rise / TUNNEL.steps / 2;
   return Math.min(TUNNEL.rise, half + (TUNNEL.rise * (z - from)) / (to - from));
+}
+
+/** The height a body walks at up the stair up (m): a slope through its treads' middles from its foot. */
+function upWalk(x: number): number {
+  const up = (UP_STAIR.from + UP_STAIR.tread / 2 - x) / UP_STAIR.tread;
+  return TUNNEL.rise + UP_STAIR.rise * Math.max(0, Math.min(UP_STAIR.steps, up));
 }
 
 /** the bend's inner corner: the middle the passage turns round (m), and how far from it a body may come (the walk's
@@ -160,7 +176,12 @@ const INNER = { x: -2, z: TUNNEL.stairs[1], r: 2 - TUNNEL.half };
 export const TUNNEL_BOUNDS = {
   boxes: [
     [-11, 14.5, -TUNNEL.half, INNER.z], [-11, 14.5, INNER.x, TUNNEL.north[0]], [TUNNEL.half, 14.5, 9, 26],
-    [-11, TUNNEL.north[1], 9, 27], [-11, 19, TUNNEL.end, 27],
+    [-11, TUNNEL.north[1], 9, 27],
+    // (the stair up's walls, either side of its treads)
+    [-11, 19, UP_STAIR.from, WEST_Z - UP_STAIR.half],
+    [-11, WEST_Z + UP_STAIR.half, UP_STAIR.from, 27],
+    // (the mist past the steps he climbs: the last box, which the lab's checks read as the passage's end, not rock)
+    [-11, 19, UP_STAIR.from - UP_STAIR.tread * UP_STAIR.climbed - BODY_SHORT, 27],
   ] as const,
   corner: { x: TUNNEL.half, z: TUNNEL.north[1], half: 1.2 },
   inner: INNER,
