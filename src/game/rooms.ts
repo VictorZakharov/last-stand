@@ -32,7 +32,7 @@ import { readyingWhile, whenWarm, type Progress } from './warm';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
 import { PIPELINES, AHEAD, pipelinesReady } from '../engine/pipelinesAside';
-import type { Board, RecordsShown } from '../world/rooms';
+import type { Board, RecordsShown, Room } from '../world/rooms';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -46,6 +46,12 @@ const locks: Partial<Record<RoomId, () => string | null>> = {};
 /** Room `id`'s way in shut while `why` says a line (the stone chamber's crack, until Hollis's quest has begun:
  *  game/trialsQuest.ts). A co-op guest joined to a host inside is let in all the same (`joinInRoom`). */
 export function lockRoom(id: RoomId, why: () => string | null): void { locks[id] = why; }
+
+/** what a room reached from another does as its way out is used, by its owner (`backFrom`) */
+const backs: Partial<Record<RoomId, () => void>> = {};
+/** Room `id`'s way out (one reached from another room, `House.from`: the Warden's Deep) done by `back` (the trial
+ *  called off and the hero put back before the stone: game/trialRise.ts), not by going out into the village. */
+export function backFrom(id: RoomId, back: () => void): void { backs[id] = back; }
 
 /** what's told as the hero goes in or out (main.ts: the panels put away, co-op told) */
 let told: (room: RoomId | null) => void = () => undefined;
@@ -123,8 +129,9 @@ const seating = new Map<RoomId, Promise<void>>();
  * one walk in two, the room's warm-up having shown the page only where he was seated before it).
  */
 function folkComing(id: RoomId, bar = true): Promise<void> | null {
-  const room = G.arena.rooms[id];
-  if (!room.seatFolk || seated.has(id)) return null;
+  // (a room built only as it's first needed may not be yet: it has no folk)
+  const room = G.arena.rooms[id] as Room | undefined;
+  if (!room?.seatFolk || seated.has(id)) return null;
   let coming = seating.get(id);
   if (!coming) {
     const build = async (progress: Progress): Promise<void> => {
@@ -175,7 +182,8 @@ export function seatEveryFolk(): Promise<void> {
 }
 
 /** Whether every house's folk are seated (the lab's boot waits for it with every need). */
-export const everyFolkSeated = (): boolean => ROOM_IDS.every((id) => !G.arena.rooms[id].seatFolk || seated.has(id));
+export const everyFolkSeated = (): boolean =>
+  ROOM_IDS.every((id) => !(G.arena.rooms[id] as Room | undefined)?.seatFolk || seated.has(id));
 
 /** Put the hero inside room `id` immediately (`rooms` must already be warm), in by its door from the village (a room
  *  within another's, by the doorway from that one: a partner joining him there, a harness). `slot`: party slot (0 for
@@ -216,6 +224,13 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   if (!HOUSES[id].within) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
   told(roomHere());
   emit('roomEntered', id);
+}
+
+/** The hero put in room `id` now, where a hero coming in stands (`insideOf`), from the village or another room: no
+ *  lock asked and no warm-up waited for (the Trial's way between the stone chamber and the Warden's Deep, whose
+ *  readying is its own: game/trialRise.ts). */
+export function intoRoomNow(id: RoomId): void {
+  goIntoRoom(id);
 }
 
 /** whether a harness keeps what the village has going as a room is shown, as it was */
@@ -304,6 +319,9 @@ export function enterPendingRoom(): void {
 export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   const id = roomHere();
   if (!id) return;
+  // (a room reached from another goes back into it by its way out, as its owner has it: never out to the village)
+  const back = HOUSES[id].from ? backs[id] : undefined;
+  if (back && !quiet) { back(); return; }
   G.arena.showRoom(null);
   showFoes(true);
   // (his own zoom given back as it was, but as a run takes him out: it sets its own)

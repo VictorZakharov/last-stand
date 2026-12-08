@@ -50,11 +50,9 @@ export const TRIALS_ROCK: { geometry: Geometry | null; pieces: { spire: boolean;
 
 /** the top view's zoom held in the tunnel: close, the passage filling the view */
 const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
-/** the kerb round the floor's edge: how far out past the guard (m), a block's length, height and depth (m), the share
- *  missing, and the reach it's laid at (m: its blocks a length apart there) */
-/** how far round the stone the Trial is fought (m): no loose rock lies on it, only its ruins (`trials/ruins.ts`) */
-const FIGHT_FLOOR = 11.2;
-const KERB = { out: 0.3, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1, at: 13 } as const;
+/** the kerb round the floor's edge: how far out past the guard (m), a block's length, height and depth (m), and the
+ *  share missing (the reach it's laid at is the island's, `IslandOpts.kerbAt`) */
+const KERB = { out: 0.3, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1 } as const;
 /** the tunnel's bend lantern's light: its strength and reach (m) */
 const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
 
@@ -165,12 +163,12 @@ const LOOK: BiomeLook = {
   envIntensity: 0.14,
 };
 
-/** the eye's height past which the roof is cut away (m): never, short of a free camera */
-const CEILING_EYE = ROOF - 8;
+/** how far under the roof the eye must rise for it to be cut away (m): never, short of a free camera */
+const CEILING_UNDER = 8;
 /** the floor's relief: the tunnel's stairs and the floor past them, on a grid of `RELIEF.cell` m out to `RELIEF.half` */
 const RELIEF = { half: 26, cell: 0.2 };
-/** the stones along the rim: the least reach and how much more (m), and how many blocks lie back from it */
-const RIM_STONES = { least: 0.3, more: 0.45, blocks: 18 };
+/** the stones along the rim: the least reach and how much more (m) (how many, the island's: `IslandOpts`) */
+const RIM_STONES = { least: 0.3, more: 0.45 };
 
 /** The relief of the tunnel's floor, its stairs and the landing over them, as a body walks it (`tunnelWalk`). */
 function tunnelRelief(): Relief {
@@ -179,9 +177,39 @@ function tunnelRelief(): Relief {
   return { half, cell, n, heights, dais: false };
 }
 
+/** A flat floor, for an island with no stairs: no relief past its own (the Trial's battleground). */
+function flatRelief(): Relief {
+  return { half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false };
+}
+
+/**What an island built by `buildIsland` has of its own, the chamber's (`CHAMBER_ISLAND`) or the Trial's battleground's
+ *(world/houses/trialsDeep.ts, its shape `shapedAs` in trials/shape.ts): its room's id; the tunnel he comes down and its
+ *portal (the chamber's alone), or the Trial's ruins and the floor kept clear of loose rock round the stone they stand
+ *on (`fightFloor`, m: 0 for none); how many tries at a rock on the island, how many stones and blocks along its rim and
+ *the reach the kerb is laid at (m: more of each for a larger island); the fog's far end (m); the cold light over the
+ *way in (`above`: its z, NaN for the cavern's front over the tunnel's mouth, its height, reach and strength); and the
+ *stream its rocks are drawn from.
+ */
+export interface IslandOpts {
+  id: RoomId; tunnel: boolean; ruins: boolean; fightFloor: number; rocks: number; rim: number; rimBlocks: number;
+  kerbAt: number; fog: number; above: { z: number; high: number; reach: number; strength: number }; seed: number;
+}
+/** the chamber's island */
+const CHAMBER_ISLAND: IslandOpts = {
+  id: 'trials', tunnel: true, ruins: false, fightFloor: 0, rocks: 40, rim: 120, rimBlocks: 18, kerbAt: 13, fog: 160,
+  above: { z: NaN, high: 6, reach: 16, strength: 70 }, seed: 9161,
+};
+
 /** The chamber. */
 export function build(group: Node): Room {
-  const id: RoomId = 'trials', rng = mulberry(9161);
+  return buildIsland(group, CHAMBER_ISLAND);
+}
+
+/** An island in its cavern, as `o` says (the shape's as it stands: `shapedAs`). */
+export function buildIsland(group: Node, o: IslandOpts): Room {
+  const id = o.id, rng = mulberry(o.seed);
+  // (read as it's built: the shape is put back once the room is)
+  const ceilingEye = ROOF - CEILING_UNDER;
   const wall = new Wall('village'), obstacles: Obstacle[] = [], updaters: Updater[] = [];
   const M = {
     // (its colour its vertices': the strata, the recesses, the cliffs going dark; the rock's relief its own)
@@ -197,9 +225,9 @@ export function build(group: Node): Room {
   // --- the cavern, the island and the drop ---
   const cavern = buildCavern(group, updaters, M);
   // --- the tunnel he comes in by: down from the blocked crack, round its bend, down its stairs to the chamber ---
-  const tunnel = buildTunnel(group, { rock: M.rock, stone: M.stones, iron: M.iron, panes: M.panes });
+  const tunnel = o.tunnel ? buildTunnel(group, { rock: M.rock, stone: M.stones, iron: M.iron, panes: M.panes }) : null;
   // (its mouth framed in dressed stone, an arch on jambs into the cliff: round 15's 328, the flared rock read unmade)
-  buildPortal(group, M.stones);
+  if (o.tunnel) buildPortal(group, M.stones);
   const flags = new Mesh(brokenFlags(), M.flags);
   flags.receiveShadow = true;
   flags.name = 'flagstones';
@@ -217,8 +245,8 @@ export function build(group: Node): Room {
     obstacles.push({ x, z, r: r + 0.05, h });
   };
   const spires: Spire[] = [];
-  for (let k = 0; k < 120; k++) {
-    const a = (k / 120) * TAU + (rng() - 0.5) * 0.03;
+  for (let k = 0; k < o.rim; k++) {
+    const a = (k / o.rim) * TAU + (rng() - 0.5) * 0.03;
     if (frontOf(a) > 0.3 || rng() < 0.35) continue;
     // (round 7, "few stones at the rim": half again as large, from a shin's height to a knee's)
     const r = islandReach(a) - 0.4 - rng() * 0.2, size = RIM_STONES.least + rng() * RIM_STONES.more;
@@ -230,8 +258,8 @@ export function build(group: Node): Room {
   // lip of pebbles; out on the edge past the guard, so he still comes up to it between them; a stream of their own,
   // so nothing placed after them moves, and each kept off)
   const rimRng = mulberry(5507);
-  for (let k = 0; k < RIM_STONES.blocks; k++) {
-    const a = (k / RIM_STONES.blocks) * TAU + (rimRng() - 0.5) * 0.35, size = 0.45 + rimRng() * 0.35;
+  for (let k = 0; k < o.rimBlocks; k++) {
+    const a = (k / o.rimBlocks) * TAU + (rimRng() - 0.5) * 0.35, size = 0.45 + rimRng() * 0.35;
     const r = islandReach(a) - size * 0.8 - rimRng() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (frontOf(a) > 0.3 || keptClear(x, z, size + 0.6)) continue;
     const block = weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z);
@@ -248,7 +276,7 @@ export function build(group: Node): Room {
   // so where he can walk reads at a glance (Kenneth's round 15: "should be more obvious where you can and where you
   // cant go"); a block missing here and there, some tipped or broken short, none over a crevice; a stream of its own ---
   const kerbRng = mulberry(5711);
-  for (let a = 0; a < TAU; a += KERB.long / KERB.at) {
+  for (let a = 0; a < TAU; a += KERB.long / o.kerbAt) {
     const r = guardReach(a) + KERB.out, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (frontOf(a) > 0.3 || islandReach(a) < r + KERB.deep || kerbRng() < KERB.missing) continue;
     const broken = kerbRng() < 0.2, long = (KERB.long - 0.03) * (broken ? 0.45 + kerbRng() * 0.3 : 1);
@@ -257,14 +285,14 @@ export function build(group: Node): Room {
       .rotateZ(tip).rotateY(a + Math.PI / 2).translate(x, high / 2 - 0.06, z));
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in, and of the Trial's
-  // floor (`FIGHT_FLOOR`: among its columns, drums and shrines, a rock left pockets narrower than a guardian, which
+  // floor (`fightFloor`: among its columns, drums and shrines, a rock left pockets narrower than a guardian, which
   // walked into one and stood there, from round 15's walk measure); each still draws all it did, so nothing placed
   // after it moves ---
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < o.rocks; k++) {
     const a = rng() * TAU, f = WAYS.from + rng() * (WAYS.to - WAYS.from), r = (guardReach(a) - 1.2) * f;
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
-    const laid = Math.hypot(x - STONE.x, z - STONE.z) >= FIGHT_FLOOR;
+    const laid = Math.hypot(x - STONE.x, z - STONE.z) >= o.fightFloor;
     if (rng() < 0.45) {
       const high = 1 + rng() * rng() * 4, thick = 0.3 + high * 0.12;
       // (in the fallen rock's detail and merged with it: round 6's were black pyramids, round 5's spires; set
@@ -315,7 +343,9 @@ export function build(group: Node): Room {
   boulders.name = 'boulders';
   // (dev builds: which of its points are a spire's and which a rock's, so `lab trials` can test the spires against
   // the rock as drawn)
-  if (import.meta.env.DEV) Object.assign(TRIALS_ROCK, { geometry: boulders.geometry, pieces: piecesOf(fallen, rocks) });
+  if (import.meta.env.DEV && o.tunnel) {
+    Object.assign(TRIALS_ROCK, { geometry: boulders.geometry, pieces: piecesOf(fallen, rocks) });
+  }
   group.add(boulders);
   // --- clusters of crystal among the rocks near the rim, each a light of its own, glowing slowly out of time ---
   // (each a heart and lesser shafts out of a rocky foot, small ones round it: Kenneth's round 5, "crystals need work")
@@ -368,7 +398,8 @@ export function build(group: Node): Room {
     stand.add(hung);
     hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
     obstacles.push({ x, z, r: 0.3, h: 2.7 });
-    if (n === 0) {
+    // (both lit where there's no tunnel's lantern: every room has its 10 lights)
+    if (n === 0 || !tunnel) {
       const l = new PointLight(0xffa850, 16, 11, 2);
       l.position.set(x - Math.sin(a) * 0.57, 2.05, z - Math.cos(a) * 0.57);
       group.add(l);
@@ -376,11 +407,13 @@ export function build(group: Node): Room {
   }
   // (the tunnel's lantern, lit: the way in warm against the cold rock)
   // (round 8: reaching the rockfall 5 m past it, so the heap's broken faces catch it: at 9 m it was spent short of it)
-  const bend = new PointLight(0xffa850, TUNNEL_LANTERN.strength, TUNNEL_LANTERN.reach, 2);
-  bend.position.copy(tunnel.lanternAt);
-  group.add(bend);
+  if (tunnel) {
+    const bend = new PointLight(0xffa850, TUNNEL_LANTERN.strength, TUNNEL_LANTERN.reach, 2);
+    bend.position.copy(tunnel.lanternAt);
+    group.add(bend);
+  }
   // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
-  buildRuins(group, { loose: M.loose, stones: M.stones, iron: M.iron }, obstacles);
+  if (o.ruins) buildRuins(group, { loose: M.loose, stones: M.stones, iron: M.iron }, obstacles);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---
   const stone = buildStone(group, updaters, M.loose);
   obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: STONE.high });
@@ -395,8 +428,8 @@ export function build(group: Node): Room {
   glow.position.set(STONE.x, PEDESTAL.high + 0.45, STONE.z);
   const foot = new PointLight(CHAMBER.core, 14, 5, 2);
   foot.position.set(STONE.x, PEDESTAL.high + 0.5, STONE.z);
-  const above = new PointLight(0x9fb8e0, 70, 16, 1.2);
-  above.position.set(0, 6, cavern.front - 3);
+  const above = new PointLight(0x9fb8e0, o.above.strength, o.above.reach, 1.2);
+  above.position.set(0, o.above.high, Number.isNaN(o.above.z) ? cavern.front - 3 : o.above.z);
   staticShadow(above);
   for (const l of [shaft, glow, foot, above]) group.add(l);
   // --- slowly: the stone's lights with its veins, the crystals out of time with it; motes rise off it, drift down the
@@ -424,7 +457,7 @@ export function build(group: Node): Room {
   // chamber's own again past its mouth ---
   // (begun afresh each time the room is shown: its updaters stand still while it's away)
   let tunnelHeld = false, lastAt = -1;
-  updaters.push((_dt, t) => {
+  if (tunnel) updaters.push((_dt, t) => {
     if (t - lastAt > 0.5) tunnelHeld = false;
     lastAt = t;
     const p = G.player?.pos, held = !!p && G.arena.room === id && inTunnel(p.x, p.z);
@@ -435,16 +468,17 @@ export function build(group: Node): Room {
   });
   // --- the guard: what the wall keeps a body inside of (never shown, never in the scene) ---
   wall.add(cavern.guard, true);
-  wall.add(tunnel.bounds, true, 'wall', true);
+  if (tunnel) wall.add(tunnel.bounds, true, 'wall', true);
   wall.seal();
-  const sides = [...cavern.slices, { group: cavern.ceiling, name: 'ceiling', outside: (e: { y: number }) => e.y > CEILING_EYE },
-    { group: tunnel.roof, name: 'tunnel roof', outside: (e: { y: number }) => e.y > tunnel.top }];
+  const sides = [...cavern.slices,
+    { group: cavern.ceiling, name: 'ceiling', outside: (e: { y: number }) => e.y > ceilingEye },
+    ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: { y: number }) => e.y > tunnel.top }] : [])];
   for (const s of sides) keepApart(s.group, true);
   keepApart(stone.group);
   mergeRoom(group);
   return {
-    id, group, look: LOOK, wall, obstacles, seats: [],
-    relief: tunnelRelief(),
+    id, group, look: { ...LOOK, fog: { ...LOOK.fog!, far: o.fog } }, wall, obstacles, seats: [],
+    relief: tunnel ? tunnelRelief() : flatRelief(),
     update(dt, t) { for (const u of updaters) u(dt, t); },
     cutAway(eye) { for (const s of sides) s.group.visible = !s.outside(eye); },
     showAll() { for (const s of sides) s.group.visible = true; },

@@ -236,6 +236,9 @@ export function heroLights(): { staff: PointLight; hand: PointLight } {
  *  from a cottage's plaster burned a white disc on it, "too bright, right?" */
 const HELD_SOFT = 0.15;
 
+/** how high his hips stand, which he's lain back about (`tilt`, m) */
+const TILT_ABOUT = 1;
+
 export class Player {
   readonly cls: ClassDef;
   readonly model: Model;
@@ -381,6 +384,8 @@ export class Player {
    *  `held`, a rival's freeze or daze) */
   seizedUntil = -1;
   lift = 0;
+  /** how far he's lain back in the air, his chest up (rad, about his hips: the Trial's rise, game/trialRise.ts) */
+  tilt = 0;
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -702,6 +707,7 @@ export class Player {
     this.stunnedUntil = this.stunGraceUntil = -1;
     this.seizedUntil = -1;
     this.lift = 0;
+    this.tilt = 0;
     this.lastLowEnergy = 0;
     this.cooldowns.clear();
     this.costRuns.clear();
@@ -1788,12 +1794,20 @@ export class Player {
     const floor = groundHeight(this.pos.x, this.pos.z), y = this.obj.position.y;
     this.obj.position.set(this.pos.x, damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt), this.pos.z);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
-    this.model.root.rotation.set(0, this.facing, 0);
+    this.model.root.rotation.set(-this.tilt, this.facing, 0);
+    // (lain back about his own hips, his facing turned first: the chest leads up)
+    this.model.root.rotation.order = this.tilt ? 'YXZ' : 'XYZ';
     if (action && this.style === 'bare') this.fistT = G.time;
     // a jumping dash lifts the model along a parabola
     const d = this.dash, k = d ? Math.min(1, d.t / d.dur) : 0;
     // (and something holding him up lifts him: `seize`)
     this.model.root.position.set(0, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift, 0);
+    if (this.tilt) {
+      const hips = TILT_ABOUT * Math.sin(this.tilt);
+      this.model.root.position.x += Math.sin(this.facing) * hips;
+      this.model.root.position.z += Math.cos(this.facing) * hips;
+      this.model.root.position.y += TILT_ABOUT * (1 - Math.cos(this.tilt));
+    }
     // a raised player gets up the way it went down, in reverse
     const dead = this.deadT >= 0 ? Math.min(1, this.deadT / 1.0) : this.rising > 0 ? this.rising / RISE : -1;
     // (the legs told where the body is going, as the game eases it there: a stop's last stride lands where it rests)

@@ -1,11 +1,14 @@
-// `lab trialfight`: the Trial's fight in the stone chamber (`src/game/trialFight.ts`, its foes
+// `lab trialfight`: the Trial's fight in the Warden's Deep (`src/game/trialFight.ts`, its foes
 // `src/entities/warden.ts`, `src/data/foes/warden.ts`, `sentinel.ts`), played through the stone's card: Begin pressed
-// as a player presses it, the four Stone Sentinels standing as statues and waking one by one, the Lantern Warden coming
-// once two have fallen, each of its attacks mid-warning and as it lands (shard fan, slit beam, rune stamp, swipe), its
+// as a player presses it, the rise out of the chamber pictured as a strip (the page's UI gone, the hero lifted chest
+// first, the stone's shards round him, the screen going dark: `src/game/trialRise.ts`) and the Deep from above as he
+// comes down in it, the four Stone Sentinels standing as statues and waking one by one, the Lantern Warden coming once
+// two have fallen, each of its attacks mid-warning and as it lands (shard fan, slit beam, rune stamp, swipe), its
 // plates cracked off in its last phase, the beam stopped by a column between it and the hero (he takes no hurt there),
-// a fall that raises him with the guardians gone, and a win that finishes the quest. The hero is kept whole while the
-// moments are pictured. A Sentinel's wake is pictured as a strip, and its walk and the Warden's read for a sliding or
-// jumping foot (`trialWalk.ts`). Its canary clears the beam's way (it must then reach him) and snaps the guardians'
+// a fall that raises him with the guardians gone, and a win that finishes the quest; after each, and after the Deep's
+// way back used as a player uses it, he must stand in the chamber again with the UI back. The hero is kept whole while
+// the moments are pictured. A Sentinel's wake is pictured as a strip, and its walk and the Warden's read for a sliding
+// or jumping foot (`trialWalk.ts`). Its canary clears the beam's way (it must then reach him) and snaps the guardians'
 // walk as it was (`GUARDIAN_WALK`: its cycle snapped, no leg IK; the walk must then read as glitching).
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3, type Node } from './sceneApi.ts';
@@ -16,6 +19,7 @@ import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
 import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, trialUnderway } from '../../../src/game/trialFight';
+import { RISE, wayStep } from '../../../src/game/trialRise';
 import { TRIAL } from '../../../src/game/trialState';
 import { CRACK, TRIAL_ARENA, TRIALS_WAVE } from '../../../src/data/trials';
 import { STONE } from '../../../src/data/houses/trials';
@@ -29,6 +33,7 @@ import type { Obstacle } from '../../../src/types';
 import { GUARDIAN_WALK } from '../../../src/entities/models/warden';
 import { SENTINEL } from '../../../src/data/foes/sentinel';
 import { readWalk, walkLine } from './trialWalk';
+import { costLine, fromFreeCamera } from './trialsCavern';
 
 /** `lab trialfight`'s options. */
 export interface TrialFightOptions { canary: boolean }
@@ -44,8 +49,24 @@ interface Seen { lines: string[]; problems: string[]; moments: Pictured[] }
 const FPS = 60;
 /** frames for a card or a banner to settle */
 const SETTLE = 20;
-/** the most frames the trial may take to ready its foes (their files load and warm on the browser's time) */
-const READY_FRAMES = 900;
+/** the most frames the trial may take to ready its foes and the Deep (their files load, the Deep is built and its
+ *  pipelines made, on the browser's time) and to rise and come down in the Deep */
+const READY_FRAMES = 2400;
+/** the shares of the rise its strip is pictured at (lifting, chest leading, shards round him, high and darkening) */
+const RISE_STRIP = [0.15, 0.4, 0.7, 0.95];
+/** the most frames the way back may take: dark, held, lit again */
+const BACK_FRAMES = 4 * 60;
+/** the Deep seen wide from the free camera: from over its way back, high (m), and from off its side over the drop */
+const DEEP_WIDE = [
+  {
+    label: 'trial-deep-wide', from: new Vec3(0, 26, 44), to: new Vec3(0, 0, -6),
+    note: 'the Deep from over the way back',
+  },
+  {
+    label: 'trial-deep-side', from: new Vec3(-46, 14, 10), to: new Vec3(0, 2, -4),
+    note: 'the Deep from over the drop',
+  },
+];
 /** where the Warden is held for its attacks, and where the hero stands before it for each (m from the Warden) */
 const HELD_AT = new Vec3(0, 0, -10.5);
 /** the wake strip's close-ups: the hero this far behind the sentinel (m), its frame's middle this high (m) and the
@@ -62,7 +83,7 @@ const WARDEN_SHOT = { up: 3, distance: 19, stand: 22, aside: 0.9 };
  *  hero across the stone the Warden found no path and pressed into the altar's boulders, and the canary's sentinel,
  *  walking back from where the first walk left it, stood wedged: the battleground's room is phase B's; this reads the
  *  gait. */
-const WALK_LANE = { from: new Vec3(-7.5, 0, 9), to: new Vec3(6.5, 0, 9) };
+const WALK_LANE = { from: new Vec3(-8, 0, 13), to: new Vec3(8, 0, 13) };
 
 /** `foe` set at the lane's start, for its walk to be read along it. */
 function atLane(foe: Enemy): Vec3 {
@@ -138,8 +159,56 @@ async function intoChamber(lab: Lab): Promise<void> {
   await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the crack never took him down');
 }
 
-/** The stone's card opened by E and its Begin pressed, as a player does; then the frames till the trial is on. */
-async function begun(lab: Lab, seen: Seen): Promise<boolean> {
+/** The page's own panels hidden now (by their style's visibility). */
+const hiddenNow = (): HTMLElement[] =>
+  (Array.from(document.body.children) as HTMLElement[]).filter((el) => el.style.visibility === 'hidden');
+/** the panels hidden as Begin was pressed, before the way hid any */
+let hiddenAtBegin: HTMLElement[] = [];
+
+/** Whether the page's UI is back as it was at Begin: nothing the way hid still hidden, the veil gone. */
+function uiBack(): string | null {
+  const veil = document.getElementById('trial-veil');
+  if (veil && Number(veil.style.opacity) > 0.01) return `the veil at ${veil.style.opacity}`;
+  const left = hiddenNow().filter((el) => !hiddenAtBegin.includes(el));
+  if (left.length) return `${left.map((el) => el.id || el.tagName).join(', ')} left hidden`;
+  return null;
+}
+
+/** After a win, a fall or the way back: he must stand in the chamber again, lit, with the page's UI back. */
+async function backInChamber(lab: Lab, seen: Seen, after: string): Promise<void> {
+  await lab.until(() => G.arena.room === 'trials' && !wayStep(), BACK_FRAMES,
+    `${after}: he never came back to the chamber (in ${G.arena.room})`, kept);
+  const wrong = uiBack();
+  if (wrong) seen.problems.push(`${after}: back in the chamber, the UI not back (${wrong})`);
+  if (trialUnderway()) seen.problems.push(`${after}: back in the chamber, the trial still under way`);
+  seen.lines.push(`${after}: back before the stone in the chamber, the UI ${wrong ? 'not back' : 'back'}`);
+}
+
+/** The rise pictured as a strip at its shares, as the player sees it, and what it was seen to do. */
+async function riseStrip(lab: Lab, seen: Seen): Promise<void> {
+  const ground = G.player.pos.y;
+  let hiddenUi = false, mostLift = 0, mostTilt = 0;
+  for (const [n, share] of RISE_STRIP.entries()) {
+    await lab.until(() => {
+      const step = wayStep();
+      return !step || step.kind !== 'rising' || step.since >= share * RISE.for;
+    }, Math.round(RISE.for * FPS) + 30, 'the rise never reached its share', kept);
+    if (wayStep()?.kind !== 'rising') break;
+    hiddenUi ||= hiddenNow().length > hiddenAtBegin.length;
+    mostLift = Math.max(mostLift, G.player.lift);
+    mostTilt = Math.max(mostTilt, G.player.tilt);
+    seen.moments.push(await lab.screen(`trial-rise-${n + 1}`, [`the rise, ${Math.round(share * 100)}% of it`]));
+  }
+  if (!hiddenUi) seen.problems.push('the rise: the page\'s panels still shown');
+  if (mostLift < RISE.high * 0.5) seen.problems.push(`the rise: he was lifted ${mostLift.toFixed(2)} m`);
+  if (mostTilt < RISE.tilt * 0.5) seen.problems.push(`the rise: he was laid back ${mostTilt.toFixed(2)} rad`);
+  seen.lines.push(`the rise: the UI hidden ${hiddenUi}, lifted ${mostLift.toFixed(1)} m from ${ground.toFixed(1)}, `
+    + `laid back ${mostTilt.toFixed(2)} rad`);
+}
+
+/** The stone's card opened by E and its Begin pressed, as a player does; then the rise (`strip`: pictured) and the
+ *  frames till he's in the Deep with the trial on. */
+async function begun(lab: Lab, seen: Seen, strip = false): Promise<boolean> {
   const stone = villageObject('trialStone');
   if (!stone) throw new Error('lab: trialfight: the chamber has no stone');
   await stand(lab, stone.stand, Math.PI);
@@ -149,17 +218,48 @@ async function begun(lab: Lab, seen: Seen): Promise<boolean> {
     seen.problems.push('E at the stone opened no card');
     return false;
   }
-  await lab.clickOn(document.querySelector('#trials .tr-begin')!);
-  for (let frame = 0; frame < READY_FRAMES && !TRIAL.on; frame++) {
+  hiddenAtBegin = hiddenNow();
+  // (the lab's page asks for reduced motion: the strip's rise is played with motion, the others as reduced motion
+  // has it, the screen going dark and lighting again)
+  if (strip) await lab.reduceMotion(false);
+  try {
+    await lab.clickOn(document.querySelector('#trials .tr-begin')!);
+    await readiedAndRisen(lab, seen, strip);
+  } finally {
+    if (strip) await lab.reduceMotion(true);
+  }
+  if (!TRIAL.on) {
+    seen.problems.push(`Begin: the trial wasn't on ${READY_FRAMES} frames later (in ${G.arena.room})`);
+    return false;
+  }
+  if (G.arena.room !== 'trialsDeep') seen.problems.push(`Begin: the trial on in ${G.arena.room}, not the Deep`);
+  const wrong = uiBack();
+  if (wrong) seen.problems.push(`Begin: in the Deep, the UI not back (${wrong})`);
+  return true;
+}
+
+/** Begin's readying, the rise (`strip`: pictured) and the frames till the trial's on in the Deep. */
+async function readiedAndRisen(lab: Lab, seen: Seen, strip: boolean): Promise<void> {
+  // (readied on the browser's time, the Deep built the first time; then the rise)
+  for (let frame = 0; frame < READY_FRAMES && !wayStep() && !TRIAL.on; frame++) {
     await lab.step(1, kept);
     await new Promise((resolve) => setTimeout(resolve));
   }
   if (trialsOpen()) seen.problems.push('Begin left the stone\'s card up');
-  if (!TRIAL.on) {
-    seen.problems.push(`Begin: the trial wasn't on ${READY_FRAMES} frames later (its foes never readied)`);
-    return false;
+  if (strip && wayStep()) await riseStrip(lab, seen);
+  await lab.until(() => TRIAL.on, READY_FRAMES, 'the trial never came on', kept).catch(() => undefined);
+}
+
+/** The Deep's way back used as a player uses it, mid-fight: the trial called off, he's put back in the chamber. */
+async function leftByTheWayBack(lab: Lab, seen: Seen): Promise<void> {
+  const out = villageObject('trialsDeepOut');
+  if (!out) {
+    seen.problems.push('the Deep has no way back');
+    return;
   }
-  return true;
+  await stand(lab, out.stand, 0);
+  seen.problems.push(...await holdThroughDoor(lab, out, seen.moments, null));
+  await backInChamber(lab, seen, 'the way back');
 }
 
 /** The sentinels: standing as statues, the first waking, then each struck down as it wakes till the Warden comes. */
@@ -331,12 +431,11 @@ async function behindColumn(lab: Lab, warden: Enemy, taken: boolean): Promise<{ 
 async function fall(lab: Lab, seen: Seen): Promise<void> {
   G.player.die();
   await lab.step(Math.round((TRIAL_FIGHT.liesFor + 0.5) * FPS));
-  const left = G.enemies.filter((e) => e.brain.trial === 1).length;
   const raised = G.player.alive;
-  if (!raised || left || trialUnderway()) {
-    seen.problems.push(`a fall: raised ${raised}, ${left} guardians left, trial under way ${trialUnderway()}`);
-  }
-  seen.lines.push(`a fall: he rose again, ${left} guardians left, the trial ${trialUnderway() ? 'on' : 'over'}`);
+  await backInChamber(lab, seen, 'a fall');
+  const left = G.enemies.filter((e) => e.brain.trial === 1).length;
+  if (!raised || left) seen.problems.push(`a fall: raised ${raised}, ${left} guardians left`);
+  seen.lines.push(`a fall: he rose again, ${left} guardians left`);
 }
 
 /** A win: every guardian down, the quest done, the trial over a moment after. */
@@ -346,8 +445,8 @@ async function win(lab: Lab, seen: Seen): Promise<void> {
   const done = trialsOf().done;
   await lab.step(Math.round((TRIAL_FIGHT.liesFor + 0.5) * FPS), kept);
   if (!done) seen.problems.push('every guardian down, and the quest not done');
-  if (trialUnderway()) seen.problems.push('the trial still on after it was won');
-  seen.lines.push(`a win: the quest ${done ? 'done' : 'not done'}, the trial ${trialUnderway() ? 'on' : 'over'}`);
+  seen.lines.push(`a win: the quest ${done ? 'done' : 'not done'}`);
+  await backInChamber(lab, seen, 'a win');
 }
 
 export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<Report> {
@@ -356,7 +455,19 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
   lab.drawing = true;
   const seen: Seen = { lines: [], problems: [], moments: [] };
   await intoChamber(lab);
-  if (!await begun(lab, seen)) return { text: seen.lines.join('\n'), problems: seen.problems, moments: seen.moments };
+  if (!await begun(lab, seen, true)) {
+    return { text: seen.lines.join('\n'), problems: seen.problems, moments: seen.moments };
+  }
+  // (the Deep as he comes down in it, from above and over his shoulder)
+  await viewAs(lab, 'top');
+  await lab.step(SETTLE, kept);
+  await shot(lab, seen, 'trial-deep-arrived', 'come down in the Warden\'s Deep');
+  seen.lines.push(costLine(lab, 'in the Deep from above'));
+  await viewAs(lab, 'third');
+  await lab.step(SETTLE, kept);
+  await shot(lab, seen, 'trial-deep-over-shoulder', 'the Deep over his shoulder, the stone ahead');
+  seen.lines.push(costLine(lab, 'in the Deep over his shoulder'));
+  for (const view of DEEP_WIDE) seen.moments.push(await fromFreeCamera(lab, view.label, view.from, view.to, view.note));
   const warden = await sentinels(lab, seen, options.canary);
   if (warden) {
     await wardenClose(lab, seen, warden);
@@ -378,7 +489,8 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
     }
     await win(lab, seen);
   }
-  // (and again, to fall in it)
+  // (and again, to fall in it; and again, to leave it by the way back)
   if (await begun(lab, seen)) await fall(lab, seen);
+  if (await begun(lab, seen)) await leftByTheWayBack(lab, seen);
   return { text: seen.lines.join('\n'), problems: seen.problems, moments: seen.moments };
 }

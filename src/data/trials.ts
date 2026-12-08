@@ -108,14 +108,15 @@ export const TRIAL_ANY: TrialOf = {
   says: 'The stone waits. Whoever outlasts its guardians earns a power of their own.',
 };
 
-/** Where the Trial is fought on the chamber's island, as angles round the Waking Stone (rad: 0 toward the way in, +z)
- *  and reaches from it (m): the broken columns (the beam's cover), the sentinels' plinths, and where the Lantern
- *  Warden comes in, behind the stone from the way in (world/trials/ruins.ts, game/trialFight.ts). */
+/** Where the Trial is fought on the Warden's Deep's island (data/houses/trialsDeep.ts), as angles round the Waking
+ * Stone (rad: 0 toward the way in, +z) and reaches from it (m): the broken columns (the beam's cover), the sentinels'
+ * plinths, and where the Lantern Warden comes in, behind the stone from the way in (world/trials/ruins.ts,
+ * game/trialFight.ts). */
 export const TRIAL_ARENA = {
   columns: [0.7, -0.7, 1.75, -1.75, 2.65, -2.65],
-  columnReach: 6.6,
+  columnReach: 11,
   sentinels: [1.2, -1.2, 2.2, -2.2],
-  sentinelReach: 9.6,
+  sentinelReach: 15.5,
   warden: Math.PI,
-  wardenReach: 9,
+  wardenReach: 15,
 } as const;

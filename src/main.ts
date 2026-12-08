@@ -1425,7 +1425,7 @@ function update(dt: number): void {
   // (the village: what the hero is near and walks to, and whether he may cast there)
   updateVillage(dt);
   updateRooms();
-  updateTrial();
+  updateTrial(dt);
   updateGhost(G.time, dt);
   // (the village's ground a hero can stand on, for his walks to a spot, made behind it once it shows: game/village.ts
   // goTo; in the boot's task it was 120 to 176 ms of a return's loading)

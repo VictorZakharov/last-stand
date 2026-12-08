@@ -47,6 +47,11 @@ export interface House {
   within?: RoomId;
   /** what its room is called within its house, where the house has more than one ("Stash, in the Living Room") */
   roomName?: string;
+  /** the room it's reached from, never from the village: it has no door, and its way out is back into that room (the
+   *  Warden's Deep, from the stone chamber: game/trialRise.ts) */
+  from?: RoomId;
+  /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Warden's Deep) */
+  later?: true;
 }
 
 const HOUSE_FILES = import.meta.glob<House>('./houses/*.ts', { eager: true, import: 'HOUSE' });
@@ -119,6 +124,9 @@ export function sceneBounds(id: RoomId): { x0: number; x1: number; z0: number; z
 export function houseDoor(id: RoomId): { x: number; z: number; facing: number } {
   const way = HOUSES[id].way;
   if (way) return { ...way };
+  // (a room reached from another's, never from the village: that one's)
+  const from = HOUSES[id].from;
+  if (from) return houseDoor(from);
   const c = COTTAGES[HOUSES[doorHouse(id)].cottage ?? 0];
   // (as `doorOf` in world/villagePlan.ts: the cottage's door, its face 0.15 m out from the plaster)
   const out = (4.6 / 2 + 0.15) * c.size;
@@ -141,7 +149,8 @@ export function insideOf(id: RoomId): { x: number; z: number; facing: number } {
 /** The objects to use outside the houses (their doors) and in their rooms (`room`: used only in it). */
 export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
   // (a room under no cottage has its way in among the places: data/places/)
-  const doors = ROOM_IDS.filter((id) => !HOUSES[id].within && !HOUSES[id].way).map((id): VillageObject => {
+  const outside = (id: RoomId): boolean => !HOUSES[id].within && !HOUSES[id].way && !HOUSES[id].from;
+  const doors = ROOM_IDS.filter(outside).map((id): VillageObject => {
     const d = houseDoor(id), s = outsideOf(id);
     // (its name over the door's lintel, a hair out from it)
     return {

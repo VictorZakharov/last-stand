@@ -6,7 +6,7 @@
 // 15 to 25 s, and nothing flashes. What moves is kept out of the room's merge and casts no shadow (the still shadows are
 // drawn once).
 import {
-  AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, UnlitMaterial,
+  AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { STONE } from '../../data/houses/trials';
@@ -37,6 +37,20 @@ export function wakeStone(): void {
   wakeAsked = true;
   stoneSounds.wake();
 }
+/** what draws its shards off it (Kenneth's round 15: "the rocks that float around the big rock go around you and lift
+ *  you up"): the place they circle instead (his chest, in the world), and how far they've gone to it (0 to 1) */
+const PULL = { to: new Vec3(), share: 0 };
+/** How the stone's shards circle round the hero as he rises: each its reach from his middle (m), how high up and down
+ *  him it goes (m), how much faster it goes round, and how much larger it grows as it comes (its size times
+ *  1 + this) */
+const ROUND_HIM = { reach: [1.1, 1.9] as const, high: 1.3, faster: 3.2, grow: 0.35 };
+/** The stone's shards drawn off it to circle `at` (his chest, in the world), `share` of the way there (0: round the
+ *  stone, as ever; game/trialRise.ts eases it). */
+export function pullShards(at: Vec3 | null, share: number): void {
+  if (at) PULL.to.copy(at);
+  PULL.share = share;
+}
+
 /** the stone's size (its half widths, m), how far it rises and falls (m) and in how long (s) */
 const BODY = { x: 1.1, y: 1.55, z: 0.95, bob: 0.12, bobFor: 7.5 };
 /** its rings: each its radius (m), its tilt (rad about x and z), how long it takes round (s, + one way, - the other) */
@@ -185,7 +199,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
     piece.scale.set(s, s * (1.6 + rng()), s * 0.9);
     stone.add(piece);
     return {
-      piece, r: 1.8 + rng() * 1.2, y: STONE.float - 1.0 + rng() * 2.6, at: rng() * TAU,
+      piece, size: piece.scale.clone(), r: 1.8 + rng() * 1.2, y: STONE.float - 1.0 + rng() * 2.6, at: rng() * TAU,
       speed: (0.08 + rng() * 0.1) * (k % 3 ? 1 : -1), spin: (rng() - 0.5) * 0.6, phase: rng() * TAU,
     };
   });
@@ -225,12 +239,27 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
     ringTurn += dt * (1 + 1.2 * stirred + 2 * swell);
     shardTurn += dt * (1 + 0.8 * stirred + 1.5 * swell);
     for (const ring of rings) ring.turn.rotation.y = ringTurn * TAU / ring.round;
-    for (const s of shards) {
+    const pulled = PULL.share, eased = pulled * pulled * (3 - 2 * pulled);
+    shards.forEach((s, k) => {
       const a = s.at + shardTurn * s.speed;
       const out = 1 + 0.12 * stirred + 0.3 * swell;
       s.piece.position.set(Math.sin(a) * s.r * out, s.y + 0.18 * Math.sin(t * 0.5 + s.phase) + STIR.lift * stirred, Math.cos(a) * s.r * out);
       s.piece.rotation.set(t * s.spin, t * s.spin * 0.7 + s.phase, 0.3);
-    }
+      if (!eased) {
+        s.piece.scale.copy(s.size);
+        return;
+      }
+      // (round him instead, each on its own ring about his middle, faster: in the stone's frame, as they're its)
+      const b = s.at + shardTurn * s.speed * ROUND_HIM.faster, k01 = k / (shards.length - 1);
+      const r = ROUND_HIM.reach[0] + (ROUND_HIM.reach[1] - ROUND_HIM.reach[0]) * ((k * 0.37) % 1);
+      const hx = PULL.to.x - STONE.x + Math.sin(b) * r, hz = PULL.to.z - STONE.z + Math.cos(b) * r;
+      const hy = PULL.to.y + (k01 - 0.5) * 2 * ROUND_HIM.high * Math.sin(t * 0.7 + s.phase);
+      const p = s.piece.position;
+      p.set(p.x + (hx - p.x) * eased, p.y + (hy - p.y) * eased, p.z + (hz - p.z) * eased);
+      // (grown as they come to him: at the stone's size they were specks round a man)
+      s.piece.scale.copy(s.size).multiplyScalar(1 + ROUND_HIM.grow * eased);
+      s.piece.rotation.y += eased * t * 1.5;
+    });
     shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05));
   });
   return { group: stone, pulse: () => glow };

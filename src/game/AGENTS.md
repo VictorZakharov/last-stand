@@ -137,14 +137,30 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   drag over the world turns it round the hero, from above nothing changes; walking holds half pace with a talk up,
   hero or walk-to. `npm run lab -- talk` holds each (a drag with no talk up turns nothing; the first-person look
   onto his face and back; the walk about twice as fast shut; `lab ui --states talk,talkTouch` holds the card).
-- `trialFight.ts`: the Trial's fight in the Stone Chamber (part 2), begun by the stone's Begin (`beginTrial`): the
-  Warden and its sentinels readied under a bar (`warmFoes`), four Stone Sentinels stood dormant on their plinths as
+- `trialFight.ts`: the Trial's fight in the Warden's Deep (part 2, `data/houses/trialsDeep.ts`), begun by the
+  chamber's stone's Begin (`beginTrial`): the Deep built the first time and its pipelines waited for (`Arena.buildRoom`,
+  `pipelinesReady`), the Warden and its sentinels readied under the same bar (`warmFoes`), the hero lifted there
+  (`trialRise.ts`), and the fight begun once he's down in it: four Stone Sentinels stood dormant on their plinths as
   statues, struck-proof, waking one every `wakeEvery` s; the Lantern Warden comes once two are down or after
   `comesAfter` s, struck-proof through its entrance. Its foes are marked `brain.trial` (`game/trialState.ts`), which
   keeps them out of the room's rules (`showFoes`, `keepInWorld`, `separateEnemies`, `world/collision.ts`), and
   `TRIAL.on` arms him there and lets the yard's bounds go (`inYard`, `yardBinds`). A lobby's foes are each game's
-  own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it,
-  the foes cleared, and raises him after `liesFor` s; leaving the room ends it. `npm run lab -- trialfight`.
+  own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it and
+  raises him after `liesFor` s; either way, and by the Deep's way back (`backFrom`: a room reached from another,
+  `House.from`, leaves into it, never into the village), he's put back before the stone in the chamber
+  (`comeBack`), the foes cleared under the dark. Out of the Deep any other way (a run, a hero changed) ends it at
+  once (`endTrial`, `cutShort`). `npm run lab -- trialfight`.
+- `trialRise.ts`: the way to the Trial and back (Kenneth's round 15: the UI gone, the stone's floating rocks circling
+  him and lifting him chest first, weightless, then dark, then the battleground). The page's panels, the engine's
+  labels and panels are hidden (`showUi`: a panel hidden by the page before is left as it was) and a black veil of
+  its own goes over the game (`#trial-veil`, its opacity alone), once dark over `VEIL.dark` and lit over
+  `VEIL.light`, nothing flashing. The rise (`RISE`) holds him (`Player.seize`), lifts him (`Player.lift`) and lays
+  him back about his hips (`Player.tilt`, turned in YXZ order so his facing stays his), a pooled light held on him
+  (`RISE_LIGHT`: up in the cavern's dark he was a black shape), the shards drawn round him (`pullShards` in
+  `world/trials/stone.ts`) and the camera on a shot of its own (`stageCamera`, `RISE_SHOT`): from the top view
+  he was a speck behind the stone. With reduced motion he isn't lifted: dark and lit again alone (the lab's pages ask
+  for it, so `lab trialfight` plays its first rise with motion and the rest without, both checked). Each step is the
+  game's clock's, run from `updateTrial`; `wayStep` says where it is (for the lab's strip).
 - `useAim.ts`: what E is aimed at among the things in reach, a village object and a partner (from the owner's review of #1127: "In top down, mouse pointer wins. In 3rd or 1st person - either the direction of looking, or mouse again, if ALT is held"): from above the mouse, in the close views the crosshair or Alt's cursor (`altCursorAt`), on touch the way the hero faces (a tap on either uses it, as before). Each is an upright column scored alike (`aimScore`): one the aim's ray meets by the way along it, so a partner standing before the chest's wide pick column takes the pointer on him; one it misses past `MISSED` by its middle's distance from the aim on the screen. A score must be better by `STICK` to take E from what holds it (`aimTakes`), else with the look turned to where both score alike E traded every frame (`lab coop --scenarios inspect --canary`, `holdLooseAim`). The village says its object's score through `objectsAimedBy` (`game/keyTakers.ts`), the inspect screen weighs its partner's against it (`ui/screens/inspect`).
 - `village.ts`: a fire's floor with an object used at it is never sat on: it is left to that object at any
   distance (`fireLeftToItsObject`, told to the sit by `leaveSeatsTo` in `entities/sitting.ts`). Over the shoulder

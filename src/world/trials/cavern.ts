@@ -62,12 +62,15 @@ interface RockPoint { p: Vec3; pushed: number }
 /** How near the tunnel's mouth the way `a` and height `y` are (0 to 1): the front's rock round it held to its face,
  *  so the tunnel's own walls meet it where its hole is cut (`inMouth`). */
 function mouthNear(a: number, y: number): number {
+  // (an island with no way up cut into its front has none: the Trial's battleground)
+  if (!MOUTH.open) return 0;
   return (1 - ease(0.15, 0.34, Math.abs(wrap(a)))) * (1 - ease(MOUTH.high + 1, MOUTH.high + 5, y));
 }
 
 /** Whether a face of the front's rock with its middle at (x, y, z) is in the tunnel's mouth: cut away, a ragged hole
  *  the tunnel's walls stand in. */
 function inMouth(x: number, y: number, z: number): boolean {
+  if (!MOUTH.open) return false;
   const ragged = valueNoise3(x * 1.3, y * 1.3, 0.5, 188) - 0.5;
   return z > CAVERN.front - 3 && y > -0.4 && Math.abs(x) < MOUTH.half + 0.35 * ragged && y < MOUTH.high + 0.4 * ragged;
 }

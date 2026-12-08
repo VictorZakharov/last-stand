@@ -84,7 +84,7 @@ function letWallGo(): () => void {
 }
 
 /** A picture from the free camera at `from`, looking at `to`. */
-async function fromFreeCamera(lab: Lab, label: string, from: Vec3, to: Vec3, note: string): Promise<Pictured> {
+export async function fromFreeCamera(lab: Lab, label: string, from: Vec3, to: Vec3, note: string): Promise<Pictured> {
   setFreeCam(true);
   if (!freeCamOn()) throw new Error('lab: trials: the free camera never came on (a dev build has it)');
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
@@ -97,7 +97,7 @@ async function fromFreeCamera(lab: Lab, label: string, from: Vec3, to: Vec3, not
 }
 
 /** What the engine draws as he stands now, in a line led by `where`. */
-function costLine(lab: Lab, where: string): string {
+export function costLine(lab: Lab, where: string): string {
   const frame = countedFrame(lab);
   return `cost ${where}: ${frame.draws} draws, ${Math.round(frame.triangles / 1000)}k triangles`;
 }

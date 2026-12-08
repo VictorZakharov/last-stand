@@ -9,6 +9,12 @@ ish thing, around it are crevices/cliff off into some water wayyyy down, and cei
 with tall ceilings, not like an egg shell". Part 2's battleground keeps the same rules (an island over a deep drop,
 very tall, its edge guarded but the drop plain).
 
+- **Two islands, one builder** (`buildIsland` in houses/trials.ts, `IslandOpts`): the chamber's and the Warden's
+  Deep's (`houses/trialsDeep.ts`, part 2's battleground), the Deep's built under a shape of its own (`shapedAs` in
+  `shape.ts`: the shape's values are `let`s and objects every piece reads as it builds, swapped in for the build and
+  the chamber's put back after, whatever it throws). What's read at run time after the build (the roof's cut's eye,
+  `ceilingEye`) is taken while the shape stands. The Deep's mouth is closed (`MOUTH.open`: `mouthNear` and
+  `inMouth` read nothing). The chamber builds no ruins now (the fight left it): its floor is clear round the stone.
 - **One shape, read by all** (`shape.ts`): the island's reach round its middle (`islandReach`: lumps, chips and five
   crevices cut into its edge; at its front, where the way up comes down, it runs under the cavern's rock), the
   cavern's foot (`cavernReach`), the drop (`DROP`, 58 m to the water), the roof (`ROOF`, 46 m over the middle), and
@@ -106,9 +112,10 @@ very tall, its edge guarded but the drop plain).
   `WARDEN_SHRINE` times a Sentinel's, at `TRIAL_ARENA.warden`): an octagon of worn coping round four flags, a
   carved ring glowing on its floor, a stele with a pointed head and a ring on its face toward the stone behind it,
   a broken post either side, the shorter's top fallen at its foot. Its dressed stone is `dressedBlock`, merged with
-  the rubble; the glyphs one mesh. The island's rocks keep off the fight's floor (`FIGHT_FLOOR` in
-  houses/trials.ts, every rng draw still drawn). The ruins leave no way 2 m wide between the shrines and the stone,
-  where the Sentinels' 1.4 m pass: the Warden's way round it is phase B's battleground.
+  the rubble; the glyphs one mesh. Built in the Warden's Deep alone (`IslandOpts.ruins`). The island's rocks keep
+  off the fight's floor (`fightFloor`, 20 m in the Deep, every rng draw still drawn). In the chamber the ruins left
+  no way 2 m wide between the shrines and the stone, and the Warden pressed into the altar's boulders; in the Deep the
+  columns stand at 11 m and the shrines at 15 to 15.5 (`TRIAL_ARENA`), and both walks read clean.
 - `stone.ts`: the Waking Stone floating over its altar (bobbing `BODY.bob` over `BODY.bobFor` s), jagged
   veined granite whose veins' glow and the weave over it breathe at `CHAMBER.pulse` (0.22 a second), two slow rings
   of light with a bead each, nine shards, a rune swirl on the pedestal (`runeCircle` at 512: at 1024 it was 5.3 MB

@@ -9,13 +9,14 @@ import { HOUSES } from '../../data/houses';
 import { STONE } from '../../data/houses/trials';
 
 /** the island's half reach along z (its front, the way up's foot, at +z) */
-export const FRONT_Z = HOUSES.trials.half[1];
+export let FRONT_Z = HOUSES.trials.half[1];
 /** how far the island reaches round its back and sides (m), and at its front where it runs under the cavern's rock;
  *  how far round the front the rock meets it (rad either side of +z) and over how much more it eases out */
 export const ISLAND = { far: 14.6, front: 17.6, frontHalf: 0.55, ease: 0.32 };
 /** how far down the water lies (m under the floor), how high the roof stands over the middle (m), and how far up the
  *  cavern's walls rise before they lean in to it */
-export const DROP = 58, ROOF = 46, WALLS_TO = 31;
+export const DROP = 58;
+export let ROOF = 46, WALLS_TO = 31;
 /** the cleft in the roof over the stone that the shaft of light comes down through: how far round it opens (m) and
  *  how far up into the rock it runs over the roof (m), the light's crack at its head */
 export const OPENING = { round: 3.4, rise: 12 };
@@ -23,7 +24,7 @@ export const OPENING = { round: 3.4, rise: 12 };
 export const CAVERN = { front: 16.7, far: 47 };
 /** the way up's mouth in the front's rock: the hole cut through the rock for the tunnel (its half width across x and its
  *  height, m), the tunnel's own walls standing in it */
-export const MOUTH = { half: 2.3, high: 4.3 };
+export const MOUTH = { half: 2.3, high: 4.3, open: true };
 /**
  * The tunnel the crack brings him down into (Kenneth's round 5: "Should spawn you in the tunnel, that kinda twists out,
  * so you don't see everything at the moment you teleport"): from the mouth it runs straight back into the rock (+z),
@@ -40,13 +41,51 @@ export const TUNNEL = {
  *  walls (`tunnelBounds`) keeping a body in it */
 const OPEN = { from: -0.345, to: 0.1, reach: 27 };
 /** the crevices cut into the island's edge: each its way (rad), its half width there (rad) and how far in it cuts (m) */
-const CREVICES: readonly (readonly [number, number, number])[] = [
+let CREVICES: readonly (readonly [number, number, number])[] = [
   [1.95, 0.075, 4.6], [-2.35, 0.09, 5.2], [3.02, 0.06, 3.6], [-1.25, 0.05, 2.8], [1.05, 0.045, 2.4],
 ];
 /** how far in from the edge a body is kept (m): the drop stays plain beside him and he can't step off it */
 export const GUARD_IN = 0.8;
 /** the nearest the front's guard lets him come to the way up's face (m short of `FRONT_Z`) */
 const FRONT_KEEP = 0.35;
+
+/**
+ * An island as built: the chamber's, or the Trial's battleground's (world/houses/trialsDeep.ts: Kenneth's round 15,
+ * "should be happning somehwere else, but similar spot with island, but much larger"). The pieces read the numbers
+ * above as they're built, so a room built under `shapedAs` gets its own island from the same code: the chamber's are
+ * the numbers as they stand.
+ */
+export interface IslandShape {
+  frontZ: number; island: typeof ISLAND; crevices: readonly (readonly [number, number, number])[];
+  roof: number; wallsTo: number; cavern: typeof CAVERN; mouth: typeof MOUTH; open: typeof OPEN;
+}
+/** the chamber's island, as the numbers above have it */
+const CHAMBER_SHAPE: IslandShape = {
+  frontZ: FRONT_Z, island: { ...ISLAND }, crevices: CREVICES, roof: ROOF, wallsTo: WALLS_TO, cavern: { ...CAVERN },
+  mouth: { ...MOUTH }, open: { ...OPEN },
+};
+
+/** The numbers above set to `shape`'s. */
+function useShape(shape: IslandShape): void {
+  FRONT_Z = shape.frontZ;
+  CREVICES = shape.crevices;
+  ROOF = shape.roof;
+  WALLS_TO = shape.wallsTo;
+  Object.assign(ISLAND, shape.island);
+  Object.assign(CAVERN, shape.cavern);
+  Object.assign(MOUTH, shape.mouth);
+  Object.assign(OPEN, shape.open);
+}
+
+/** `build` run with the island shaped as `shape` says, the chamber's put back after (whatever it threw). */
+export function shapedAs<T>(shape: IslandShape, build: () => T): T {
+  useShape(shape);
+  try {
+    return build();
+  } finally {
+    useShape(CHAMBER_SHAPE);
+  }
+}
 
 /** `a` brought into (-π, π] */
 export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
