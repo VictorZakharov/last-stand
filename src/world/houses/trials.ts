@@ -52,6 +52,8 @@ export const TRIALS_ROCK: { geometry: Geometry | null; pieces: { spire: boolean;
 const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
 /** the kerb round the floor's edge: how far out past the guard (m), a block's length, height and depth (m), the share
  *  missing, and the reach it's laid at (m: its blocks a length apart there) */
+/** how far round the stone the Trial is fought (m): no loose rock lies on it, only its ruins (`trials/ruins.ts`) */
+const FIGHT_FLOOR = 11.2;
 const KERB = { out: 0.3, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1, at: 13 } as const;
 /** the tunnel's bend lantern's light: its strength and reach (m) */
 const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
@@ -254,26 +256,34 @@ export function build(group: Node): Room {
     fallen.push(dressedBlock(5720 + Math.round(a * 100), long, high, KERB.deep, 0.85, 0.8 + kerbRng() * 0.2)
       .rotateZ(tip).rotateY(a + Math.PI / 2).translate(x, high / 2 - 0.06, z));
   }
-  // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in ---
+  // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in, and of the Trial's
+  // floor (`FIGHT_FLOOR`: among its columns, drums and shrines, a rock left pockets narrower than a guardian, which
+  // walked into one and stood there, from round 15's walk measure); each still draws all it did, so nothing placed
+  // after it moves ---
   for (let k = 0; k < 40; k++) {
     const a = rng() * TAU, f = WAYS.from + rng() * (WAYS.to - WAYS.from), r = (guardReach(a) - 1.2) * f;
     const x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
+    const laid = Math.hypot(x - STONE.x, z - STONE.z) >= FIGHT_FLOOR;
     if (rng() < 0.45) {
       const high = 1 + rng() * rng() * 4, thick = 0.3 + high * 0.12;
       // (in the fallen rock's detail and merged with it: round 6's were black pyramids, round 5's spires; set
       // down once every boulder is laid, off them all: round 7's stood up through a boulder, `spiresClear`)
-      spires.push({ seed: 700 + k, thick, high, turn: rng() * TAU, x, z });
+      const turn = rng() * TAU;
+      if (laid) spires.push({ seed: 700 + k, thick, high, turn, x, z });
     } else {
-      const size = boulderSize(rng, 0.3, 1.5), rock = weatheredBoulder(500 + k, size, anyTurn(rng), k).translate(x, 0, z);
-      const reach = footOf(rock, x, z, FOOT_HIGH);
-      if (narrows(kept, x, z, reach)) continue;
-      fallen.push(rock);
-      keep(x, z, reach, size * 1.1);
+      const size = boulderSize(rng, 0.3, 1.5), turn = anyTurn(rng);
+      if (laid) {
+        const rock = weatheredBoulder(500 + k, size, turn, k).translate(x, 0, z), reach = footOf(rock, x, z, FOOT_HIGH);
+        if (narrows(kept, x, z, reach)) continue;
+        fallen.push(rock);
+        keep(x, z, reach, size * 1.1);
+      }
       // (smaller pieces broken off it, lying by it)
       for (let n = Math.floor(rng() * 3); n > 0; n--) {
-        const a2 = rng() * TAU, d = size * (1.2 + rng() * 0.6), bit = 0.1 + rng() * size * 0.3;
-        chips.push(weatheredBoulder(560 + k * 3 + n, bit, anyTurn(rng), k + n).translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
+        const a2 = rng() * TAU, d = size * (1.2 + rng() * 0.6), bit = 0.1 + rng() * size * 0.3, bitTurn = anyTurn(rng);
+        if (!laid) continue;
+        chips.push(weatheredBoulder(560 + k * 3 + n, bit, bitTurn, k + n).translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
       }
     }
   }

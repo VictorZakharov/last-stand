@@ -4,7 +4,9 @@
 // once two have fallen, each of its attacks mid-warning and as it lands (shard fan, slit beam, rune stamp, swipe), its
 // plates cracked off in its last phase, the beam stopped by a column between it and the hero (he takes no hurt there),
 // a fall that raises him with the guardians gone, and a win that finishes the quest. The hero is kept whole while the
-// moments are pictured. Its canary clears the beam's way: it must then reach him.
+// moments are pictured. A Sentinel's wake is pictured as a strip, and its walk and the Warden's read for a sliding or
+// jumping foot (`trialWalk.ts`). Its canary clears the beam's way (it must then reach him) and snaps the guardians'
+// walk as it was (`GUARDIAN_WALK`: its cycle snapped, no leg IK; the walk must then read as glitching).
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3, type Node } from './sceneApi.ts';
 import { stand, useByE, viewAs, DOOR_FRAMES } from './houses';
@@ -24,9 +26,16 @@ import { trialsOpen } from '../../../src/ui/screens/trials/trials';
 import { faceCamera, settleCamera, type ViewMode } from '../../../src/core/renderer';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Obstacle } from '../../../src/types';
+import { GUARDIAN_WALK } from '../../../src/entities/models/warden';
+import { SENTINEL } from '../../../src/data/foes/sentinel';
+import { readWalk, walkLine } from './trialWalk';
 
 /** `lab trialfight`'s options. */
 export interface TrialFightOptions { canary: boolean }
+/** the shares of a Sentinel's wake its strip is pictured at (its helm lifting, the shudder, rising, stood) */
+const WAKE_STRIP = [0.15, 0.5, 0.7, 0.95];
+/** the cycle snapped to sixths, as the old walk had it: the canary's */
+const SNAPPED = 6;
 
 /** What the fight was seen to do: its lines, its problems, and its pictures. */
 interface Seen { lines: string[]; problems: string[]; moments: Pictured[] }
@@ -39,13 +48,46 @@ const SETTLE = 20;
 const READY_FRAMES = 900;
 /** where the Warden is held for its attacks, and where the hero stands before it for each (m from the Warden) */
 const HELD_AT = new Vec3(0, 0, -10.5);
+/** the wake strip's close-ups: the hero this far behind the sentinel (m), its frame's middle this high (m) and the
+ *  camera this far off it (m) */
+const WAKE_SHOT = { behind: 9, up: 1.5, distance: 7.5 };
+
+/** the Warden's whole body pictured: its frame's middle this high (m), the camera this far off it, short of where the
+ *  hero stands before it (m), and how far aside of the way in he stands (rad: straight in, the camera stood in the
+ *  Waking Stone) */
+const WARDEN_SHOT = { up: 3, distance: 19, stand: 22, aside: 0.9 };
+
+/** where a walk is read: the guardian set at `from` walks at the hero at `to`, across the island's open south floor.
+ *  Between the shrines and the stone the island's ruins leave no way 2 m wide (the sentinels' gaps), so walked at a
+ *  hero across the stone the Warden found no path and pressed into the altar's boulders, and the canary's sentinel,
+ *  walking back from where the first walk left it, stood wedged: the battleground's room is phase B's; this reads the
+ *  gait. */
+const WALK_LANE = { from: new Vec3(-7.5, 0, 9), to: new Vec3(6.5, 0, 9) };
+
+/** `foe` set at the lane's start, for its walk to be read along it. */
+function atLane(foe: Enemy): Vec3 {
+  foe.pos.copy(WALK_LANE.from);
+  foe.obj.position.copy(WALK_LANE.from);
+  return WALK_LANE.to;
+}
+
+/** The hero stood at a spot for `foe`'s walk to head for, facing it, seen from above: the camera keeps the walk in
+ *  view, as its leg IK is off out of view (behind him over the shoulder, the read saw half of it). */
+const standFor = (lab: Lab, foe: Enemy) => async (at: [number, number]): Promise<void> => {
+  const facing = facingTo(at[0], at[1], foe.pos);
+  await stand(lab, at, facing);
+  await viewAs(lab, 'top');
+  faceCamera(facing);
+  settleCamera(G.player.pos);
+};
 const FACING_IT = 5.5;
 /** the attacks pictured: each one's name, the turn that brings it in the Warden's bag (`wardenAI`: the bag's next is
  *  `turn + 1`), its warning (s), when after its warning it's pictured landing (s), the view it's seen in (from above
- *  for what lies on the floor), and how far from it the hero stands (m) */
+ *  for what lies on the floor, and the beam: over his shoulder it's seen down its length, a white blot over him), and
+ *  how far from it the hero stands (m) */
 const ATTACKS: readonly { name: string; turn: number; warn: number; hit: number; view: ViewMode; far: number }[] = [
   { name: 'shards', turn: -1, warn: warnOf('shards'), hit: 0.3, view: 'top', far: 6.5 },
-  { name: 'beam', turn: 0, warn: warnOf('beam'), hit: 0.35, view: 'third', far: 8 },
+  { name: 'beam', turn: 0, warn: warnOf('beam'), hit: 0.35, view: 'top', far: 8 },
   { name: 'quake', turn: 1, warn: warnOf('quake'), hit: 0.35, view: 'top', far: 7 },
   { name: 'swipe', turn: 0, warn: warnOf('swipe'), hit: 0.1, view: 'third', far: 2.4 },
 ];
@@ -121,7 +163,7 @@ async function begun(lab: Lab, seen: Seen): Promise<boolean> {
 }
 
 /** The sentinels: standing as statues, the first waking, then each struck down as it wakes till the Warden comes. */
-async function sentinels(lab: Lab, seen: Seen): Promise<Enemy | null> {
+async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy | null> {
   const all = foesOf('sentinel');
   if (all.length !== TRIAL_ARENA.sentinels.length) seen.problems.push(`${all.length} sentinels stood, not 4`);
   const statues = all.filter((e) => e.brain.dormant === 1 && e.invulnerable).length;
@@ -132,11 +174,36 @@ async function sentinels(lab: Lab, seen: Seen): Promise<Enemy | null> {
   await viewAs(lab, 'top');
   await lab.step(SETTLE, kept);
   await shot(lab, seen, 'trial-statues', 'the sentinels standing as statues, the columns round the stone');
-  await standBefore(lab, first.pos, 4.2, 'third', Math.atan2(STONE.x - first.pos.x, STONE.z - first.pos.z));
+  // (the hero behind it, facing its way: a close-up's front is his facing's, so the strip looks it in the face, and
+  // over his shoulder a column or he himself hid it)
+  const behind = WAKE_SHOT.behind;
+  await stand(lab, [first.pos.x - Math.sin(first.facing) * behind, first.pos.z - Math.cos(first.facing) * behind],
+    first.facing);
   const wakeAt = first.brain.wakeAt ?? G.time;
-  await lab.step(Math.max(1, Math.round((wakeAt - G.time + 0.9) * FPS)), kept);
+  await lab.step(Math.max(1, Math.round((wakeAt - G.time) * FPS)), kept);
+  // (its wake as a strip: kneeling, its helm lifting, the shudder, rising off its knee, stood)
+  let at = 0;
+  for (const [n, share] of WAKE_STRIP.entries()) {
+    await lab.step(Math.max(1, Math.round((share - at) * SENTINEL.wake * FPS)), kept);
+    at = share;
+    G.player.life = G.player.stats.maxLife;
+    const centre = first.pos.clone().setY(WAKE_SHOT.up);
+    seen.moments.push(lab.picture(`trial-sentinel-wakes-${n + 1}`, ['front', 'leftHigh'],
+      [`a sentinel waking, ${Math.round(share * 100)}% of its rise`], { at: centre, distance: WAKE_SHOT.distance }));
+  }
   if (first.brain.dormant === 1) seen.problems.push('the first sentinel hadn\'t woken after its time');
-  await shot(lab, seen, 'trial-sentinel-wakes', 'the first sentinel waking, its slit kindling');
+  await lab.until(() => first.action?.name !== 'wake', 3 * FPS, 'the sentinel never finished waking', kept);
+  seen.lines.push(walkLine('a Sentinel', await readWalk(lab, first, atLane(first), standFor(lab, first)),
+    seen.problems));
+  if (canary) {
+    Object.assign(GUARDIAN_WALK, { snap: SNAPPED, ik: 0 });
+    try {
+      seen.lines.push(walkLine('a Sentinel (snapped)', await readWalk(lab, first, atLane(first),
+        standFor(lab, first)), seen.problems, true));
+    } finally {
+      Object.assign(GUARDIAN_WALK, { snap: 0, ik: 1 });
+    }
+  }
   // (each struck down once it's awake; the Warden comes at the second)
   let warden: Enemy | null = null;
   for (let frame = 0; frame < 12 * FPS && !warden; frame++) {
@@ -158,6 +225,9 @@ async function wardenClose(lab: Lab, seen: Seen, warden: Enemy): Promise<void> {
   await lab.step(Math.round(TRIAL_FIGHT.enters * FPS), kept);
   if (warden.invulnerable) seen.problems.push('the Warden was still struck-proof after its entrance');
   for (const e of foesOf('sentinel')) if (e.alive) e.takeDamage(e.maxLife * 4);
+  // (its walk, its attacks held off)
+  const walk = await readWalk(lab, warden, atLane(warden), standFor(lab, warden), () => { warden.cd = 99; });
+  seen.lines.push(walkLine('the Warden', walk, seen.problems));
   await standBefore(lab, HELD_AT, 5.5, 'third', 0.4);
   warden.cd = 99;
   await lab.step(SETTLE, holding(warden));
@@ -166,6 +236,12 @@ async function wardenClose(lab: Lab, seen: Seen, warden: Enemy): Promise<void> {
   await standBefore(lab, HELD_AT, 8, 'first', 0);
   await lab.step(SETTLE, holding(warden));
   await shot(lab, seen, 'trial-warden-front', 'the Lantern Warden face on, through his eyes');
+  // (and its whole body framed on itself, from its side and above, he stood off past the camera: the over-the-shoulder
+  // shot shows its back over his, and from before it the camera stood in the Waking Stone's lightning)
+  await standBefore(lab, HELD_AT, WARDEN_SHOT.stand, 'third', WARDEN_SHOT.aside);
+  await lab.step(SETTLE, holding(warden));
+  seen.moments.push(lab.picture('trial-warden-whole', ['left', 'leftHigh'], ['the Lantern Warden, its whole body'],
+    { at: warden.pos.clone().setY(WARDEN_SHOT.up), distance: WARDEN_SHOT.distance }));
 }
 
 /** Each frame the Warden held where its attacks are pictured, facing the hero, and the hero whole. */
@@ -281,7 +357,7 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
   const seen: Seen = { lines: [], problems: [], moments: [] };
   await intoChamber(lab);
   if (!await begun(lab, seen)) return { text: seen.lines.join('\n'), problems: seen.problems, moments: seen.moments };
-  const warden = await sentinels(lab, seen);
+  const warden = await sentinels(lab, seen, options.canary);
   if (warden) {
     await wardenClose(lab, seen, warden);
     for (const which of ATTACKS) await attack(lab, seen, warden, which);

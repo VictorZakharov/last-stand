@@ -100,8 +100,15 @@ very tall, its edge guarded but the drop plain).
   two bands round the altar with a groove between (`RING`), the floor's slabs clipped off it.
 - `ruins.ts`: the battle's remains on the island (part 2): six broken fluted columns round the stone at
   `TRIAL_ARENA.columnReach` (jagged tops, each an obstacle a hero hides behind from the Warden's beam, which
-  `propTopAt` stops), a fallen drum by each (an obstacle too), rubble of `weatheredBoulder`, the sentinels'
-  plinths, old blades and shields; three merged meshes, so a few draws.
+  `propTopAt` stops), a fallen drum by each laid along the ring against its column (an obstacle too: lying out
+  across the ring, a drum and a boulder made pockets a Sentinel wedged in), rubble of `weatheredBoulder` (casting
+  shadows), old blades and shields; each guardian kneels in a shrine (`shrine`, `SHRINE`; the Warden's
+  `WARDEN_SHRINE` times a Sentinel's, at `TRIAL_ARENA.warden`): an octagon of worn coping round four flags, a
+  carved ring glowing on its floor, a stele with a pointed head and a ring on its face toward the stone behind it,
+  a broken post either side, the shorter's top fallen at its foot. Its dressed stone is `dressedBlock`, merged with
+  the rubble; the glyphs one mesh. The island's rocks keep off the fight's floor (`FIGHT_FLOOR` in
+  houses/trials.ts, every rng draw still drawn). The ruins leave no way 2 m wide between the shrines and the stone,
+  where the Sentinels' 1.4 m pass: the Warden's way round it is phase B's battleground.
 - `stone.ts`: the Waking Stone floating over its altar (bobbing `BODY.bob` over `BODY.bobFor` s), jagged
   veined granite whose veins' glow and the weave over it breathe at `CHAMBER.pulse` (0.22 a second), two slow rings
   of light with a bead each, nine shards, a rune swirl on the pedestal (`runeCircle` at 512: at 1024 it was 5.3 MB

@@ -3,46 +3,67 @@
 // (entities/bossKit.ts), each warned and each judged by every game for its own hero as its own screen shows it
 // (enemyAI's `fx`, which co-op guests replay):
 //
-// - **Swipe**: up close, its gauntlet swept through a wide arc before it.
+// - **Swipe**: up close, its gauntlet swept through a wide arc before it, a blade of cold light trailing it.
 // - **Shard fan**: its carvings traced in gold as both fists rise, five lanes burning onto the floor before it in the
-//   cave's two crystals' colours, then the fists driven down and crystals erupting along each lane from it outward;
-//   a hero in a lane as the eruption passes is struck. Step between the lanes.
-// - **Slit beam**: its helm's slit kindling, an aim line from it following the hero until it locks `WARDEN.beam.lock`
-//   s before it fires, then a beam from the slit down through where he stood, burning for `life` s. It stops at what
-//   stands in its way (the ruined pillars), so a pillar between him and the helm keeps him out of it.
+//   cave's two crystals' colours, then the fists driven down (the floor cracking under them) and crystals erupting
+//   along each lane from it outward, sparks and stone thrown up, a pillar of light at each lane's end; a hero in a
+//   lane as the eruption passes is struck. Step between the lanes.
+// - **Lantern beam**: light drawn in from all round into the lantern in its chest, which swells, an aim line following
+//   the hero until it locks `WARDEN.beam.lock` s before it fires, then a beam from the lantern down through where he
+//   stood, burning for `life` s: a white core in a cold glow and a haze, two ribbons of light spiralling round it,
+//   rings running down it, a flare at the lantern and the floor bursting where it lands. It stops at what stands in
+//   its way (the ruined pillars), so a pillar between him and it keeps him out of it.
 // - **Rune stamp** (from its second phase): runes ringing its feet as its foot rises, then a ring rolling out over the
-//   floor as it stamps; a hero it reaches is struck, unless he's in the air or dashing. In its last phase, a second
-//   ring after the first.
+//   floor as it stamps, throwing up stone as it goes; a hero it reaches is struck, unless he's in the air or dashing.
+//   In its last phase, a second ring after the first.
 // - **Its plates**: cracked off its chest as its phases come (its model, by `AnimState.boss.phase`), its lantern lit
 //   brighter; from its second phase each great attack leaves the lantern open (`openWeak`), and its beam does in the
 //   first.
 //
-// A Sentinel stands as a statue (`dormant`, invulnerable) until the trial wakes it (`brain.wakeAt`), kindles over
-// `SENTINEL.wake` s, then walks at the hero in lurching steps and slams as a brute does (enemyAI's `slam`).
-import { Mesh, Vec3 } from '../engine/api/index.ts';
+// A guardian kneels asleep (`dormant`, invulnerable) until it wakes (a Sentinel at its `brain.wakeAt`, the Warden as
+// the trial calls it): its slit kindling, the stone shuddering and dust falling off it, then rising off its knee and
+// planting its feet with a stamp (`guardianWakeAt`, timed with the model's `WAKE`). From then on it has an aura, on
+// every game: cold motes rising off it and a soft glow round its feet, its footfalls thudding (`auraOf`). A Sentinel
+// then walks at the hero and slams as a brute does (enemyAI's `slam`).
+import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { SENTINEL } from '../data/foes/sentinel';
 import { SHARD_COLOURS, WARDEN, WARDEN_GOLD, WARDEN_LIGHT } from '../data/foes/warden';
 import { hurtPlayer } from '../combat/damage';
 import { additive } from '../core/materials';
-import { addEffect, crystalBurst, glyphMarker, groundFlash, laneMark, shockwave, soundRing } from '../fx/effects';
-import { smokePuff } from '../fx/particles';
+import {
+  addEffect, crackDecal, crystalBurst, driftGlow, glyphMarker, groundFlash, laneMark, lightPillar, shockwave, soundRing,
+} from '../fx/effects';
+import { burst, col, debris, particles, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
 import { addShake } from '../core/renderer';
 import { sfx } from '../core/audio';
+import { guardianSounds } from '../core/sounds/guardian';
 import { propTopAt } from '../world/collision';
 import { rand } from '../util';
 import { openWeak, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { bossHooks } from './bossHooks';
-import { AI, fx, seek } from './enemyAI';
+import { AI, chase, fx } from './enemyAI';
+import { taperTube } from './models/shapes';
 import type { Enemy } from './enemy';
 
 const W = WARDEN;
 const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const foeById = (id: number): Enemy | null => G.enemies.find((e) => e.id === id) ?? null;
-/** how high its helm's slit is (m over its feet), its beam leaving from there */
-const slitY = (e: Enemy | null): number => (e ? e.height * 0.9 : 3.9);
+/** where its lantern is: a share of its height, and how far before its middle (m) */
+const LANTERN = { up: 0.66, ahead: 0.95 };
+/** the wake's beats, as shares of it (the model's `WAKE`: its helm lifting, the shudder, up off its knee) */
+const WAKE_BEATS = { lift: 0.3, shudder: 0.45, rise: 0.82 };
+/** its aura: how many motes rise off it a second, the Warden's and a Sentinel's, and the glow round its feet */
+const AURA = { motes: [34, 10], glow: [2.8, 1.25], strength: 0.5 };
+const STONE_DUST = 0x5a6070;
+
+/** Its lantern's place in the world, facing `facing`. */
+function lanternOf(e: Enemy | null, x: number, z: number, facing: number): Vec3 {
+  const h = e ? e.height : 5.87;
+  return new Vec3(x + Math.sin(facing) * LANTERN.ahead, h * LANTERN.up, z + Math.cos(facing) * LANTERN.ahead);
+}
 
 // --- where the fight is simulated ---------------------------------------------------------------
 
@@ -55,7 +76,8 @@ export function wardenAI(e: Enemy): void {
   const { dx, dz, dist } = e.toPlayer(), b = e.brain;
   e.faceTo(p.pos.x, p.pos.z);
   if (e.cd > 0) {
-    if (dist > W.swipe.reach * 0.75) seek(e, dx, dz, dist, 0.75);
+    // (round what stands between by the foes' paths: steered straight at him it wedged between the altar's boulders)
+    if (dist > W.swipe.reach * 0.75) chase(e, 0.75);
     return;
   }
   const phase = Math.min(2, e.bossPhase), rest = W.rest[phase] * rand(0.9, 1.1);
@@ -122,8 +144,9 @@ function quake(e: Enemy): void {
   });
 }
 
-/** A Sentinel's AI: a statue till its time to wake comes, kindling as it wakes, then a brute's slams on a lurching
- *  walk (its speed rising and falling with each step: a machine's). */
+/** A Sentinel's AI: kneeling asleep till its time to wake comes, rising as it wakes, then a brute's slams on a heavy,
+ *  steady walk (its feet planted by the leg IK: a pace that rose and fell with each step slid them, which read as a
+ *  glitch). */
 export function sentinelAI(e: Enemy, dt: number): void {
   const b = e.brain;
   if (b.dormant === 1) {
@@ -132,24 +155,166 @@ export function sentinelAI(e: Enemy, dt: number): void {
     if (G.time < (b.wakeAt ?? Infinity)) return;
     b.dormant = 0;
     e.cancelAction();
-    e.startAction('wake', SENTINEL.wake, [[0.2, () => fx('sentinelWake', e.id, e.pos.x, e.pos.z)]], () => { e.invulnerable = false; });
+    e.startAction('wake', SENTINEL.wake, [], () => { e.invulnerable = false; });
+    fx('guardianWake', e.id, e.pos.x, e.pos.z);
     return;
   }
   if (e.action?.name === 'wake') return;
   e.invulnerable = false;
-  const step = 0.5 + 0.5 * Math.sin(G.time * Math.PI * 2 * SENTINEL.beat + e.id);
   AI.slam(e, dt);
-  e.desired.multiplyScalar(SENTINEL.least + (1 - SENTINEL.least) * step * step);
 }
 
 // --- what every game plays (enemyAI's fx) -----------------------------------------------------------
 
-/** Its swipe from (x, z) facing `facing`: this game's hero struck within its reach and arc. */
+/** A glow mote rising off a guardian: born in its body's column, drifting up and fading. */
+function mote(x: number, z: number, reach: number, high: number, big: boolean): void {
+  const a = Math.random() * Math.PI * 2, r = reach * Math.sqrt(Math.random());
+  particles.glow.spawn({
+    x: x + Math.cos(a) * r, y: 0.2 + Math.random() * high, z: z + Math.sin(a) * r,
+    vx: Math.cos(a) * 0.15, vy: 0.5 + Math.random() * 0.7, vz: Math.sin(a) * 0.15,
+    life: 1.4 + Math.random() * 0.8, size: big ? 0.14 : 0.08, sizeEnd: 0.01,
+    color: col(WARDEN_LIGHT, 2.4), colorEnd: col(0x2a6cff, 0.6), gravity: -0.35, drag: 0.6,
+  });
+}
+
+/** A guardian's aura, every game's, from its wake till it falls or goes: cold motes rising off it, a soft glow round
+ *  its feet that breathes slowly, and its footfalls heard and seen (dust where each foot lands; the Warden's shake
+ *  the ground near it). */
+function auraOf(id: number): void {
+  const foe = foeById(id);
+  if (!foe) return;
+  const big = foe.type === 'warden', k = big ? 0 : 1;
+  const gone = () => !foe.alive || !G.enemies.includes(foe);
+  driftGlow((_t, out) => {
+    if (gone()) return false;
+    out.set(foe.pos.x, foe.pos.y, foe.pos.z);
+    return true;
+  }, AURA.glow[k], 3600, { color: WARDEN_LIGHT, intensity: AURA.strength });
+  let owed = 0, side = Math.sign(Math.sin(foe.phase));
+  addEffect({
+    update(dt: number) {
+      if (gone()) return false;
+      owed += dt * AURA.motes[k];
+      for (; owed >= 1; owed--) mote(foe.pos.x, foe.pos.z, foe.radius * 0.9, foe.height * 0.85, big);
+      // (a footfall where the walk's cycle crosses a stride's end, while it walks)
+      const now = Math.sign(Math.sin(foe.phase)), moving = foe.vel.x * foe.vel.x + foe.vel.z * foe.vel.z > 0.2;
+      if (now !== side && moving && !foe.action) {
+        const out = foe.facing + Math.PI / 2, wide = foe.radius * 0.45 * now;
+        const at = { x: foe.pos.x + Math.sin(out) * wide, y: 0.05, z: foe.pos.z + Math.cos(out) * wide };
+        smokePuff(at, { count: big ? 4 : 2, color: STONE_DUST, alpha: 0.28, size: big ? 0.7 : 0.35, sizeEnd: big ? 1.8 : 0.9, speed: 1.2, life: 0.9 });
+        if (big) {
+          debris(at, { count: 3, color: 0x3a3f46, speed: 2.5, size: 0.08, life: 0.7 });
+          const d = Math.hypot(G.player.pos.x - foe.pos.x, G.player.pos.z - foe.pos.z);
+          if (d < 14) addShake(0.12 * (1 - d / 14));
+        }
+        guardianSounds.step(big ? 1 : 0);
+      }
+      side = now;
+      return true;
+    },
+    dispose() {},
+  });
+}
+
+/**
+ * A guardian waking at (x, z), over its wake action (the model's `WAKE`): its slit kindling and a ring of runes at its
+ * knee, then dust trickling off it as its helm lifts, the stone shuddering and cracking with sparks of its light, and
+ * as it stands a stamp: a ring of light, a burst of dust and stone, a flare. Its aura starts as its helm lifts.
+ */
+export function guardianWakeAt(id: number, x: number, z: number): void {
+  const foe = foeById(id);
+  const big = foe?.type === 'warden', dur = foe?.action?.dur ?? SENTINEL.wake, h = foe?.height ?? 2.85;
+  const size = big ? 2 : 1;
+  glyphMarker({ x, z }, { radius: 1.7 * size, color: WARDEN_GOLD, intensity: 1.3, life: dur });
+  groundFlash({ x, z }, { color: WARDEN_LIGHT, intensity: 1.1, radius: 1.8 * size, life: 0.8 });
+  flash({ color: WARDEN_LIGHT, intensity: 8 * size, distance: 6 * size, life: 1, pos: { x, y: h * 0.75, z } });
+  guardianSounds.rise(big ? 1 : 0);
+  const beats = [
+    // (its helm lifting: dust trickling off its shoulders, its aura kindling)
+    [WAKE_BEATS.lift, () => {
+      smokePuff({ x, y: h * 0.6, z }, { count: 4 * size, color: STONE_DUST, alpha: 0.3, size: 0.3 * size, sizeEnd: 1 * size, speed: 0.4, rise: -0.3, life: 1.4 });
+      auraOf(id);
+    }],
+    // (the shudder: its stone skin cracking, chips and sparks of its light thrown off)
+    [WAKE_BEATS.shudder, () => {
+      debris({ x, y: h * 0.45, z }, { count: 8 * size, color: 0x4a5058, speed: 3 * size, size: 0.1 * size, life: 1 });
+      burst({ x, y: h * 0.55, z }, { count: 14 * size, color: WARDEN_LIGHT, intensity: 3, speed: 3 * size, up: 2, life: 0.7, size: 0.1 * size, gravity: 3 });
+      crackDecal({ x, z }, { size: 2.2 * size, color: WARDEN_LIGHT, intensity: 1.6, life: 3.5 });
+      sfx.crumble();
+      addShake(0.15 * size);
+    }],
+    // (stood: its feet planted with a stamp)
+    [WAKE_BEATS.rise, () => {
+      shockwave({ x, z }, { color: WARDEN_LIGHT, intensity: 2.2, from: 0.4, to: 3.5 * size, life: 0.6 });
+      groundFlash({ x, z }, { color: WARDEN_LIGHT, intensity: 1.6, radius: 2.4 * size, life: 0.5 });
+      smokePuff({ x, y: 0.1, z }, { count: 8 * size, color: STONE_DUST, alpha: 0.35, size: 0.6 * size, sizeEnd: 2 * size, speed: 2.5 * size, life: 1.2 });
+      flash({ color: WARDEN_LIGHT, intensity: 14 * size, distance: 8 * size, life: 0.8, pos: { x, y: h * 0.7, z } });
+      addShake(0.25 * size);
+      if (big) sfx.slam();
+    }],
+  ] as const;
+  let t = 0, next = 0;
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      while (next < beats.length && t >= beats[next][0] * dur) beats[next++][1]();
+      return next < beats.length;
+    },
+    dispose() {},
+  });
+}
+
+/** its swipe's blade of light: eight slices of a flat ring round it, lit one after another through the swing */
+const SWIPE_SLICES = 8;
+let swipeSlices: ReturnType<typeof shapes.ring>[] | null = null;
+function swipeShape(): ReturnType<typeof shapes.ring>[] {
+  if (swipeSlices) return swipeSlices;
+  const arc = W.swipe.arc * 2, each = arc / SWIPE_SLICES, out = [];
+  for (let i = 0; i < SWIPE_SLICES; i++) {
+    const from = Math.PI / 2 + W.swipe.arc - (i + 1) * each;
+    out.push(shapes.ring(0.45, 1, 6, 1, from, each * 1.05).rotateX(-Math.PI / 2));
+  }
+  return (swipeSlices = out);
+}
+
+/** Its swipe from (x, z) facing `facing`: a blade of cold light sweeping round before it from its right to its left at
+ *  its gauntlet's height, sparks along its edge, this game's hero struck within its reach and arc. */
 export function swipeAt(id: number, x: number, z: number, facing: number, damage: number): void {
   const foe = foeById(id), p = G.player, s = W.swipe;
   sfx.swing();
   groundFlash({ x: x + Math.sin(facing) * s.reach * 0.55, z: z + Math.cos(facing) * s.reach * 0.55 },
     { color: WARDEN_LIGHT, intensity: 1.2, radius: s.reach * 0.7, life: 0.3 });
+  const holder = new Node();
+  holder.name = 'warden swipe';
+  holder.position.set(x, (foe?.height ?? 5.87) * 0.32, z);
+  holder.rotation.set(0.12, facing, 0);
+  holder.scale.setScalar(s.reach);
+  const mats = swipeShape().map(() => additive(WARDEN_LIGHT, 2.2, 0));
+  swipeShape().forEach((g, i) => holder.add(new Mesh(g, mats[i])));
+  G.scene.add(holder);
+  const sweep = 0.16, fade = 0.3;
+  let t = 0, sparked = 0;
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      mats.forEach((m, i) => {
+        const lit = (i + 1) / SWIPE_SLICES * sweep;
+        m.opacity = t < lit ? 0 : Math.max(0, 1 - (t - lit) / fade) * 0.85;
+      });
+      // (sparks thrown off the blade's edge as it passes)
+      const reached = Math.min(SWIPE_SLICES, Math.floor((t / sweep) * SWIPE_SLICES));
+      for (; sparked < reached; sparked++) {
+        const a = facing - s.arc + ((sparked + 0.5) / SWIPE_SLICES) * s.arc * 2;
+        burst({ x: x + Math.sin(a) * s.reach, y: holder.position.y, z: z + Math.cos(a) * s.reach },
+          { count: 4, color: 0xd8fbff, intensity: 3, speed: 3, up: 1.5, life: 0.4, size: 0.09 });
+      }
+      return t < sweep + fade;
+    },
+    dispose() {
+      G.scene.remove(holder);
+      for (const m of mats) m.dispose();
+    },
+  });
   if (!p.active) return;
   const dx = p.pos.x - x, dz = p.pos.z - z;
   if (Math.hypot(dx, dz) > s.reach + p.radius || angleOff(Math.atan2(dx, dz), facing) > s.arc) return;
@@ -168,27 +333,41 @@ export function shardWarnAt(_id: number, x: number, z: number, facing: number, w
 }
 
 /**
- * Its shard fan from (x, z) facing `facing`: crystals erupting along each lane from it outward at `speed`, a burst
- * every `step` m, and this game's hero struck once if a lane's eruption passes where he stands.
+ * Its shard fan from (x, z) facing `facing`: the floor cracking where its fists land, crystals erupting along each
+ * lane from it outward at `speed` with sparks and stone thrown up, a burst every `step` m and a pillar of light at
+ * each lane's end, and this game's hero struck once if a lane's eruption passes where he stands.
  */
 export function shardFanAt(id: number, x: number, z: number, facing: number, damage: number): void {
   const s = W.shards, foe = foeById(id), ways = laneWays(facing);
+  const fists = { x: x + Math.sin(facing) * 2.2, y: 0.1, z: z + Math.cos(facing) * 2.2 };
   sfx.slam();
-  addShake(0.45);
-  groundFlash({ x, z }, { color: WARDEN_GOLD, intensity: 1.6, radius: 3.2, life: 0.45 });
-  flash({ color: SHARD_COLOURS[0], intensity: 16, distance: 12, life: 0.6, pos: { x, y: 1.5, z } });
-  let t = 0, done = 0, struck = false;
+  addShake(0.55);
+  groundFlash(fists, { color: WARDEN_GOLD, intensity: 1.8, radius: 3.6, life: 0.5 });
+  shockwave(fists, { color: WARDEN_GOLD, intensity: 2.4, from: 0.5, to: 4.5, life: 0.5 });
+  crackDecal(fists, { size: 4.5, color: WARDEN_GOLD, intensity: 2.2, life: 3 });
+  debris(fists, { count: 14, color: 0x3a3f46, speed: 6, size: 0.14, life: 1.2 });
+  smokePuff(fists, { count: 8, color: STONE_DUST, alpha: 0.35, size: 1, sizeEnd: 3, speed: 3, life: 1.3 });
+  flash({ color: SHARD_COLOURS[0], intensity: 18, distance: 14, life: 0.7, pos: { x: fists.x, y: 1.5, z: fists.z } });
+  let t = 0, done = 0, struck = false, ended = false;
   addEffect({
     update(dt: number) {
       t += dt;
       const reach = Math.min(s.length + 1.2, 1.2 + t * s.speed);
       while (done * s.step + 1.6 <= reach) {
         const d = done * s.step + 1.6;
-        ways.forEach((a, i) => crystalBurst({ x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }, {
-          count: 4, radius: s.width * 0.45, color: SHARD_COLOURS[i % 2], life: 0.9, scale: 1.1 + d * 0.03,
-        }));
+        ways.forEach((a, i) => {
+          const at = { x: x + Math.sin(a) * d, y: 0.1, z: z + Math.cos(a) * d }, c = SHARD_COLOURS[i % 2];
+          crystalBurst(at, { count: 5, radius: s.width * 0.5, color: c, life: 1.1, scale: 1.3 + d * 0.04 });
+          burst(at, { count: 5, color: c, intensity: 3, speed: 2.5, up: 4, life: 0.6, size: 0.1, gravity: 5 });
+          if (done % 2 === 0) debris(at, { count: 2, color: 0x3a3f46, speed: 2.5, size: 0.1, life: 0.8 });
+        });
         if (done % 2 === 0) sfx.shatter();
         done++;
+      }
+      if (!ended && reach >= s.length + 1.2) {
+        ended = true;
+        ways.forEach((a, i) => lightPillar({ x: x + Math.sin(a) * (s.length + 1.2), z: z + Math.cos(a) * (s.length + 1.2) },
+          { color: SHARD_COLOURS[i % 2], intensity: 2.4, radius: 0.7, height: 6, life: 0.6 }));
       }
       const p = G.player;
       if (!struck && p.active && !p.airborne) {
@@ -202,7 +381,7 @@ export function shardFanAt(id: number, x: number, z: number, facing: number, dam
           break;
         }
       }
-      return reach < s.length + 1.2;
+      return !ended;
     },
     dispose() {},
   });
@@ -210,10 +389,14 @@ export function shardFanAt(id: number, x: number, z: number, facing: number, dam
 
 /** its beam's round, a metre long along +z: stretched to the beam's length and width */
 let beamGeo: ReturnType<typeof shapes.cylinder> | null = null;
-const beamShape = () => (beamGeo ??= shapes.cylinder(0.5, 0.5, 1, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5));
+const beamShape = () => (beamGeo ??= shapes.cylinder(0.5, 0.5, 1, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5));
+let ringGeo: ReturnType<typeof shapes.torus> | null = null;
+const ringShape = () => (ringGeo ??= shapes.torus(0.5, 0.06, 6, 28));
+let ballGeo: ReturnType<typeof shapes.sphere> | null = null;
+const ballShape = () => (ballGeo ??= shapes.sphere(0.5, 18, 12));
 
-/** Its aim line through the beam's warning (`warn` s): a thin line from it along its facing over the floor, faint
- *  while it follows the hero, bright and steady once it locks. */
+/** Its beam's warning (`warn` s): light drawn in from all round into its lantern, which swells and brightens, and an
+ *  aim line from it along its facing over the floor, faint while it follows the hero, bright and steady once it locks. */
 export function beamAimAt(id: number, warn: number): void {
   const foe = foeById(id);
   if (!foe) return;
@@ -221,22 +404,49 @@ export function beamAimAt(id: number, warn: number): void {
   const mat = additive(WARDEN_LIGHT, 1.4, 0.5);
   const line = new Mesh(beamShape(), mat);
   line.name = 'warden aim';
-  G.scene.add(line);
-  let t = 0;
+  const orbMat = additive(WARDEN_LIGHT, 2.6, 0), coreMat = additive(0xffffff, 3, 0);
+  const orb = new Mesh(ballShape(), orbMat), core = new Mesh(ballShape(), coreMat);
+  orb.name = 'warden charge';
+  core.name = 'warden charge';
+  G.scene.add(line, orb, core);
+  let t = 0, owed = 0;
   addEffect({
     update(dt: number) {
       t += dt;
       if (!foe.alive || foe.action?.name !== 'beam') return false;
-      const locked = t > warn - W.beam.lock;
+      const locked = t > warn - W.beam.lock, k = Math.min(1, t / warn);
       const y = 0.15, len = W.beam.reach;
-      line.position.set(foe.pos.x + Math.sin(foe.facing) * 1.2, y, foe.pos.z + Math.cos(foe.facing) * 1.2);
+      line.position.set(foe.pos.x + Math.sin(foe.facing) * 1.6, y, foe.pos.z + Math.cos(foe.facing) * 1.6);
       line.rotation.set(0, foe.facing, 0);
-      line.scale.set(locked ? 0.16 : 0.07, 0.03, len);
+      line.scale.set(locked ? 0.2 : 0.08, 0.03, len);
       // (a slow swell as it follows, steady once locked: nothing large flashes)
       mat.opacity = locked ? 0.95 : 0.35 + 0.2 * Math.sin(t * 5);
+      // (the lantern swelling as the light gathers into it)
+      const at = lanternOf(foe, foe.pos.x, foe.pos.z, foe.facing);
+      orb.position.copy(at);
+      core.position.copy(at);
+      orb.scale.setScalar(0.4 + 1.3 * k ** 1.5);
+      core.scale.setScalar(0.2 + 0.55 * k ** 1.5);
+      orbMat.opacity = 0.25 + 0.45 * k;
+      coreMat.opacity = 0.4 + 0.6 * k;
+      // (motes drawn in towards it from all round, quicker as it fills)
+      owed += dt * (20 + 70 * k);
+      for (; owed >= 1; owed--) {
+        const a = Math.random() * Math.PI * 2, up = (Math.random() - 0.3) * 2.2, r = 3 + Math.random() * 2.5, life = 0.45;
+        const from = { x: at.x + Math.cos(a) * r, y: at.y + up, z: at.z + Math.sin(a) * r };
+        particles.glow.spawn({
+          ...from, vx: (at.x - from.x) / life, vy: (at.y - from.y) / life, vz: (at.z - from.z) / life, life,
+          size: 0.05, sizeEnd: 0.16, color: col(0x9ff4ff, 1.6), colorEnd: col(0xffffff, 3), gravity: 0, drag: 0,
+        });
+      }
       return t < warn;
     },
-    dispose() { G.scene.remove(line); mat.dispose(); },
+    dispose() {
+      G.scene.remove(line, orb, core);
+      mat.dispose();
+      orbMat.dispose();
+      coreMat.dispose();
+    },
   });
 }
 
@@ -252,38 +462,89 @@ function beamLength(from: Vec3, way: Vec3): number {
   return W.beam.reach;
 }
 
+/** A ribbon of light spiralling round a beam `len` m long along +z, `turns` turns a metre, at `round` m off its middle
+ *  starting at angle `a0`. */
+function helix(len: number, round: number, a0: number): ReturnType<typeof taperTube> {
+  const pts: Vec3[] = [], n = Math.max(12, Math.round(len * 5));
+  for (let i = 0; i <= n; i++) {
+    const z = (i / n) * len, a = a0 + z * 2.4;
+    pts.push(new Vec3(Math.cos(a) * round, Math.sin(a) * round, z));
+  }
+  return taperTube(pts, (t) => 0.06 * Math.min(1, t * 8, (1 - t) * 8), n * 2, 5);
+}
+
 /**
- * Its beam from its helm at (x, z) through where the hero stood at its lock (ax, az): burning `life` s, stopped by what
- * stands in its way, this game's hero struck every `every` s he's in it.
+ * Its beam from its lantern, from (x, z) through where the hero stood at its lock (ax, az): burning `life` s, stopped by
+ * what stands in its way, this game's hero struck every `every` s he's in it. Drawn as a white core in a cold glow and
+ * a wider haze, two ribbons of light spiralling round it, rings running down it from the lantern, a flare at the
+ * lantern and, where it lands, the floor cracked and bursting with sparks and smoke under a pillar of light.
  */
 export function beamAt(id: number, x: number, z: number, ax: number, az: number, damage: number): void {
   const foe = foeById(id), b = W.beam;
-  const from = new Vec3(x, slitY(foe), z), to = new Vec3(ax, 1.0, az);
+  const facing = Math.atan2(ax - x, az - z);
+  const from = lanternOf(foe, x, z, facing), to = new Vec3(ax, 1.0, az);
   const way = to.clone().sub(from).normalize();
-  from.addScaledVector(way, 0.8);
   const len = beamLength(from, way), end = from.clone().addScaledVector(way, len);
   sfx.starfallImpact();
   sfx.nova();
-  addShake(0.3);
-  const core = additive(0xffffff, 3, 1), glow = additive(WARDEN_LIGHT, 2.2, 0.7);
-  const parts = [new Mesh(beamShape(), core), new Mesh(beamShape(), glow)];
-  for (const m of parts) {
-    m.name = 'warden beam';
-    m.position.copy(from);
-    m.lookAt(end);
-    G.scene.add(m);
-  }
-  const light = flash({ color: WARDEN_LIGHT, intensity: 26, distance: 12, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
-  let t = 0, tick = 0;
+  addShake(0.4);
+  // (its layers kept faint: looked down from over his shoulder they lie over each other the beam's whole length, and
+  // brighter they blew him out white where it struck)
+  const core = additive(0xffffff, 2.4, 1), glow = additive(WARDEN_LIGHT, 1.5, 0.4), haze = additive(WARDEN_LIGHT, 1, 0.08);
+  // (the core alone is named the beam: what the lab measures its length by)
+  const coreMesh = new Mesh(beamShape(), core);
+  coreMesh.name = 'warden beam';
+  coreMesh.position.copy(from);
+  coreMesh.lookAt(end);
+  G.scene.add(coreMesh);
+  const holder = new Node();
+  holder.name = 'warden beam parts';
+  holder.position.copy(from);
+  holder.lookAt(end);
+  const glowMesh = new Mesh(beamShape(), glow), hazeMesh = new Mesh(beamShape(), haze);
+  const spin = new Node(), ribbon = additive(0xc8fbff, 2, 0.7);
+  const helices = [helix(len, b.width * 0.55, 0), helix(len, b.width * 0.55, Math.PI)];
+  for (const g of helices) spin.add(new Mesh(g, ribbon));
+  const ringMat = additive(0xe0fdff, 2.4, 0.8);
+  const rings = [0, 1, 2, 3].map(() => new Mesh(ringShape(), ringMat));
+  const flareMat = additive(WARDEN_LIGHT, 3, 0.9), flare = new Mesh(ballShape(), flareMat);
+  holder.add(glowMesh, hazeMesh, spin, flare, ...rings);
+  G.scene.add(holder);
+  const parts = [glowMesh, hazeMesh, spin, flare, ...rings];
+  for (const m of parts) m.name = 'warden beam glow';
+  // (where it lands: the floor cracked, a pillar of light, a light of its own)
+  crackDecal(end, { size: 3.2, color: WARDEN_LIGHT, intensity: 2.4, life: 3 });
+  lightPillar(end, { color: 0xd8fbff, intensity: 1.6, radius: 1.3, height: 5, life: 0.5 });
+  const light = flash({ color: WARDEN_LIGHT, intensity: 18, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
+  let t = 0, tick = 0, spark = 0;
   const p = G.player, chest = new Vec3();
   addEffect({
     update(dt: number) {
       t += dt;
       const k = t / b.life, swell = Math.min(1, t / 0.08) * (1 - Math.max(0, (k - 0.8) / 0.2));
-      parts[0].scale.set(b.width * 0.35 * swell, b.width * 0.35 * swell, len);
-      parts[1].scale.set(b.width * swell, b.width * swell, len);
-      if (Math.random() < 0.5) groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.4, radius: 1.4, life: 0.2 });
-      if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.5, sizeEnd: 1.4, speed: 1.2, life: 0.7 });
+      // (its haze breathes slowly, under a beat a second: nothing large flashes)
+      const breathe = 1 + 0.08 * Math.sin(t * Math.PI * 2 * 0.9);
+      coreMesh.scale.set(b.width * 0.32 * swell, b.width * 0.32 * swell, len);
+      glowMesh.scale.set(b.width * swell, b.width * swell, len);
+      hazeMesh.scale.set(b.width * 1.45 * swell * breathe, b.width * 1.45 * swell * breathe, len);
+      spin.rotation.z = t * 7;
+      spin.scale.set(swell, swell, 1);
+      flare.scale.setScalar((1.2 + 0.15 * Math.sin(t * 5)) * swell);
+      rings.forEach((r, i) => {
+        const along = ((t * 1.6 + i / rings.length) % 1);
+        r.position.set(0, 0, along * len);
+        r.scale.setScalar(b.width * (0.85 + 0.3 * along) * swell);
+      });
+      ringMat.opacity = 0.6 * swell * (1 - 0.6 * Math.max(0, 1 - len / 6));
+      ribbon.opacity = 0.7 * swell;
+      spark -= dt;
+      if (spark <= 0) {
+        spark = 0.07;
+        burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 8, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 5, up: 5, life: 0.5, size: 0.1, gravity: 9 });
+        if (Math.random() < 0.5) debris(end, { count: 1, color: 0x3a3f46, speed: 3, size: 0.09, life: 0.7 });
+        groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.5, radius: 1.8, life: 0.2 });
+      }
+      if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.6, sizeEnd: 1.8, speed: 1.4, life: 0.8 });
       tick -= dt;
       if (tick <= 0 && p.active) {
         chest.set(p.pos.x, 1.0, p.pos.z).sub(from);
@@ -296,36 +557,68 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       return k < 1;
     },
     dispose() {
-      for (const m of parts) G.scene.remove(m);
-      core.dispose();
-      glow.dispose();
+      G.scene.remove(coreMesh, holder);
+      for (const g of helices) g.dispose();
+      for (const m of [core, glow, haze, ribbon, ringMat, flareMat]) m.dispose();
       light.life = 0;
     },
   });
 }
 
-/** Its stamp's runes ringing its feet at (x, z) over its `warn` s. */
+/** Its stamp's runes ringing its feet at (x, z) over its `warn` s, grit rising off the floor round it. */
 export function quakeWarnAt(_id: number, x: number, z: number, warn: number): void {
-  glyphMarker({ x, z }, { radius: 4.2, color: WARDEN_GOLD, intensity: 1.6, life: warn });
-  glyphMarker({ x, z }, { radius: 2.4, color: WARDEN_LIGHT, intensity: 1.2, life: warn });
+  glyphMarker({ x, z }, { radius: 4.6, color: WARDEN_GOLD, intensity: 1.6, life: warn });
+  glyphMarker({ x, z }, { radius: 2.6, color: WARDEN_LIGHT, intensity: 1.2, life: warn });
+  let t = 0, owed = 0;
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      owed += dt * 24 * Math.min(1, t / warn + 0.3);
+      for (; owed >= 1; owed--) {
+        const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3;
+        particles.glow.spawn({
+          x: x + Math.cos(a) * r, y: 0.05, z: z + Math.sin(a) * r, vx: 0, vy: 0.8 + Math.random() * 0.8, vz: 0,
+          life: 0.8, size: 0.07, sizeEnd: 0.02, color: col(WARDEN_GOLD, 2), colorEnd: col(WARDEN_GOLD, 0.4), gravity: 0.5, drag: 0.4,
+        });
+      }
+      return t < warn;
+    },
+    dispose() {},
+  });
 }
 
 /**
- * Its stamp at (x, z): a ring of runes rolling out over the floor, this game's hero struck as it reaches him unless
- * he's in the air or dashing; `twice`, a second ring after `again` s.
+ * Its stamp at (x, z): the floor cracking round its foot, a pillar of gold, then a ring of runes rolling out over the
+ * floor throwing up stone as it goes; this game's hero struck as it reaches him unless he's in the air or dashing;
+ * `twice`, a second ring after `again` s.
  */
 export function quakeAt(id: number, x: number, z: number, damage: number, twice: number): void {
   const foe = foeById(id), q = W.quake;
   sfx.slam();
-  addShake(0.55);
-  flash({ color: WARDEN_GOLD, intensity: 18, distance: 14, life: 0.8, pos: { x, y: 1, z } });
-  shockwave({ x, z }, { color: WARDEN_GOLD, intensity: 2.2, from: 0.5, to: 4, life: 0.5 });
-  smokePuff({ x, y: 0, z }, { count: 8, color: 0x3a3a44, alpha: 0.35, size: 1.2, sizeEnd: 3.5, speed: 3, life: 1.2 });
+  addShake(0.65);
+  flash({ color: WARDEN_GOLD, intensity: 20, distance: 15, life: 0.8, pos: { x, y: 1, z } });
+  shockwave({ x, z }, { color: WARDEN_GOLD, intensity: 2.4, from: 0.5, to: 4.5, life: 0.5 });
+  lightPillar({ x, z }, { color: WARDEN_GOLD, intensity: 2.2, radius: 1.6, height: 7, life: 0.55 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + Math.random();
+    crackDecal({ x: x + Math.cos(a) * 1.8, z: z + Math.sin(a) * 1.8 }, { size: 3.4, color: WARDEN_GOLD, intensity: 2, life: 3 });
+  }
+  smokePuff({ x, y: 0, z }, { count: 10, color: 0x3a3a44, alpha: 0.35, size: 1.2, sizeEnd: 3.5, speed: 3, life: 1.2 });
   const ring = (delay: number): void => {
-    let judged = false;
+    let judged = false, thrown = 1.5;
     soundRing({ x, z }, {
-      color: WARDEN_GOLD, intensity: 1.2, speed: q.speed, from: 1.5, reach: q.reach, delay,
+      color: WARDEN_GOLD, intensity: 1.3, speed: q.speed, from: 1.5, reach: q.reach, delay,
       onStep: (r0, r1) => {
+        // (stone thrown up along the ring's front as it rolls, a ring of it every 1.2 m)
+        for (; thrown < r1; thrown += 1.2) {
+          const n = Math.round(thrown * 1.1);
+          for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const at = { x: x + Math.cos(a) * thrown, y: 0.05, z: z + Math.sin(a) * thrown };
+            debris(at, { count: 1, color: 0x3a3f46, speed: 1.5, size: 0.12, life: 0.8 });
+            if (i % 3 === 0) smokePuff(at, { count: 1, color: STONE_DUST, alpha: 0.25, size: 0.5, sizeEnd: 1.3, speed: 0.6, life: 0.7 });
+          }
+        }
         const p = G.player;
         if (judged || !p.active) return;
         const d = Math.hypot(p.pos.x - x, p.pos.z - z);
@@ -340,24 +633,16 @@ export function quakeAt(id: number, x: number, z: number, damage: number, twice:
   if (twice) ring(q.again);
 }
 
-/** A Sentinel waking at (x, z): a breath of cold light at its feet as its slit kindles. */
-export function sentinelWakeAt(_id: number, x: number, z: number): void {
-  groundFlash({ x, z }, { color: WARDEN_LIGHT, intensity: 1.3, radius: 1.8, life: 0.8 });
-  flash({ color: WARDEN_LIGHT, intensity: 10, distance: 7, life: 1.2, pos: { x, y: 2, z } });
-  smokePuff({ x, y: 0.2, z }, { count: 5, color: 0x5a6070, alpha: 0.3, size: 0.4, sizeEnd: 1.2, speed: 1, life: 1 });
-  sfx.crumble();
-}
-
 // (every game, as its phases come: a chest plate cracking off, its lantern flaring)
 bossHooks('warden', {
   cue(e, phase) {
-    const y = e.height * 0.62;
-    const at = { x: e.pos.x + Math.sin(e.facing) * 0.6, y, z: e.pos.z + Math.cos(e.facing) * 0.6 };
+    const at = lanternOf(e, e.pos.x, e.pos.z, e.facing);
     sfx.crumble();
     sfx.shatter();
     addShake(0.5);
     flash({ color: WARDEN_LIGHT, intensity: 24, distance: 12, life: 1.2, pos: at });
     smokePuff(at, { count: 10, color: 0x2a3039, alpha: 0.5, size: 0.4, sizeEnd: 1.6, speed: 3.5, life: 1.1 });
+    debris(at, { count: 10, color: 0x4a5058, speed: 5, size: 0.14, life: 1.2 });
     crystalBurst({ x: at.x, z: at.z }, { count: 6, radius: 1.4, color: WARDEN_LIGHT, life: 0.8, scale: 0.8 });
     if (phase >= 2) shockwave({ x: e.pos.x, z: e.pos.z }, { color: WARDEN_LIGHT, intensity: 2, from: 1, to: 6, life: 0.7 });
   },

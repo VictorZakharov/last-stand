@@ -1,0 +1,31 @@
+# The Lantern Warden's model and its Sentinels'
+
+`src/entities/models/warden.ts`, moved out of `src/entities/models/AGENTS.md` as that passed 60k characters. The
+Warden's behaviour is `src/entities/warden.ts` (`src/entities/AGENTS.md`), its fight `src/game/trialFight.ts`, and
+`npm run lab -- trialfight` pictures and measures it (`tools/lab/page/TRIALS.md`).
+
+The Lantern Warden and its Sentinels, after Kenneth's reference picture (a massive armoured
+knight of carved slate edged in gold). Round 12 read as "stacked tubes with loose hoops floating round it",
+round 13 (from Kenneth: "need a better model") as smooth, rounded and plain. Its armour is turned shells
+(`shell`: a lathe's section moved by a rule, `oval`) with hard creases where a plate turns (a profile point
+marked `1` is doubled; never at either end, where the doubled ring touches only the empty band and its normal is
+zero, drawn black), each gold edge cut from its shell's own rule (`edge`) so it lies on the rim. Limbs are
+banded in lames lipped over the next (`lames`), light and dark in turn so the forms part in the cave's light,
+with no gold round them: a gold ring on every lame read as hoops again. A plate round part of a limb (a
+pauldron's lames, the tassets) turns only part way and hugs it; turned whole round the shoulder, its front
+floated over the chest as a gold bar. Flat plates with pointed tips (the tabards, the knee diamond, the
+flanges, the brow, the crest) are bevelled outlines (`slab`), their extrusion's groups cleared (one material).
+The swirls are one height drawn once (`carving`: five scrolls a tile, each a spiral with a tail curling off),
+made a normal map and baked into the colour map as a carving lit from above over a mottle of stone
+(`slateMaps`, 512² each: 1 MB apiece on the GPU, the glow map 256²); every shell's uvs are laid by its size
+(`layUV`, `TILE`) with an offset of its own, so a swirl is one size everywhere and no two plates are stamped
+alike. A square root of a share a hair under 0 made the mask's normals NaN, a black face under any light:
+clamp it. Pink and blue crystals (the shard fan's colours) grow out of its back, pauldrons and vambraces, lit
+so their facets show. The Warden is 28.3k triangles in 72 meshes, a Sentinel 24.5k (`lab live eval`, by
+geometry). The sculpt's cache is the page's: `lab live` keeps its first build through a change, so stop and
+start it to see one. The crypt's moon lights the Warden from behind in `lab live` (its face black there,
+lit in the chamber): judge it in the chamber with `lab trialfight` (`trial-warden-whole`, `trial-warden-close`).
+Both kneel asleep (`kneel`: down on one knee, bowed over the other) and wake on `WAKE`'s beats (the helm
+lifting and the slit kindling, a shudder, rising off the knee, settled), their legs planted by the leg IK from
+the rise on (`legW`). `GUARDIAN_WALK` brings the old walk back for the lab's canary (its cycle snapped, `ik` 0
+the feet left to the cycle): `lab trialfight`'s walk reads both guardians' ankles (`trial-sentinel-wakes-N`).

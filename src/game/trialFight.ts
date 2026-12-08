@@ -15,11 +15,7 @@ import { TRIAL_ARENA, TRIALS_WAVE } from '../data/trials';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { spawnEnemy } from '../entities/spawner';
 import type { Enemy } from '../entities/enemy';
-import { flash } from '../fx/lights';
-import { glyphMarker, groundFlash, shockwave } from '../fx/effects';
-import { smokePuff } from '../fx/particles';
-import { addShake } from '../core/renderer';
-import { sfx } from '../core/audio';
+import { fx } from '../entities/enemyAI';
 import { banner } from '../ui/hud';
 import { READYING } from '../ui/readying';
 import { readyingWhile } from './warm';
@@ -33,7 +29,6 @@ import { wonTrial } from './trialsQuest';
 export const TRIAL_FIGHT = { firstWake: 1.5, wakeEvery: 3.5, comesAt: 2, comesAfter: 32, enters: 2.6, liesFor: 2.4 };
 /** the Warden's line as it comes */
 const COMES = 'The lantern wakes. The Warden takes its post';
-const WARDEN_LIGHT = 0x5fe8ff;
 
 /** Where the trial stands: readying its foes, the sentinels up, the Warden come, won or lost. */
 type Stage = 'readying' | 'sentinels' | 'warden' | 'over';
@@ -75,7 +70,7 @@ export async function beginTrial(): Promise<void> {
   banner('The Trial', 'The guardians stir');
 }
 
-/** The Warden striding in from behind the stone: a flare of its light, runes and dust where it lands. */
+/** The Warden rising off its knee behind the stone: its wake's effects (`guardianWakeAt`) and its banner. */
 function wardenComes(f: Fight): void {
   const at = round(TRIAL_ARENA.warden, TRIAL_ARENA.wardenReach);
   const e = trialFoe('warden', at);
@@ -84,13 +79,7 @@ function wardenComes(f: Fight): void {
   f.warden = e;
   f.foes.push(e);
   f.stage = 'warden';
-  glyphMarker(at, { radius: 3.2, color: 0xffc24a, intensity: 1.4, life: TRIAL_FIGHT.enters });
-  shockwave(at, { color: WARDEN_LIGHT, intensity: 3, from: 0.5, to: 7, life: 0.9 });
-  groundFlash(at, { color: WARDEN_LIGHT, intensity: 2, radius: 4, life: 0.8 });
-  flash({ color: WARDEN_LIGHT, intensity: 40, distance: 14, life: 1.2, pos: { x: at.x, y: 3, z: at.z } });
-  for (let i = 0; i < 10; i++) smokePuff(new Vec3(at.x + (Math.random() - 0.5) * 3, 0.3, at.z + (Math.random() - 0.5) * 3));
-  addShake(0.5);
-  sfx.slam();
+  fx('guardianWake', e.id, at.x, at.z);
   emit('bossCall', e, COMES);
 }
 

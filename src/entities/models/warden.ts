@@ -16,8 +16,12 @@
 // the eyes' light behind two plates on joints of their own, each cracked off as its phases come (shrunk to nothing on
 // its joint: a crowd draws a hidden mesh), its light brightening as they go. A Sentinel is the plainer guard: no
 // horns, a low crest, a single lame to a pauldron, a short tabard, gold on its belt and main rims alone and one small
-// cluster of crystals, standing as a statue till it wakes (`dormant`, `wake`) and walking stiffly, its legs' pose
-// snapped from beat to beat as a machine's.
+// cluster of crystals. Both kneel asleep till they wake (`dormant`: down on one knee, bowed over the other, `kneel`),
+// rising through `wake` (the helm lifting, a shudder as the stone stirs, then up off the knee to a planted stance),
+// and walk heavily on planted feet (the leg IK), the body sinking onto each and the chest rolling against the hips.
+// Swirls stand in relief on the pauldrons, the chest, the vambraces, the greaves and the tabard (`relief`,
+// `flatSwirl`), rivets round the great rims (`rivets`), and its carvings breathe a faint light while it's awake (its
+// aura's part on the body; the motes and the glow round its feet are entities/warden.ts's).
 import { CanvasTexture, Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vec2, Vec3 } from '../../engine/api/index.ts';
 import type { Geometry, Material, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -28,21 +32,30 @@ import { LegIK } from './ik';
 import { Sculpt, limb, organic, skipping, stripRig, taperTube } from './shapes';
 import type { AnimState, Model } from '../../types';
 import { mulberry } from '../../util';
+import { mergeGeometries } from '../../engine/api/geometry/index.ts';
+import { tunable } from '../../core/tuning';
 import { SHARD_COLOURS, WARDEN_GOLD, WARDEN_LIGHT } from '../../data/foes/warden';
 
 type Guardian = 'warden' | 'sentinel';
 /** each guardian's size (its rig's scale) and its slate's colour, light and dark */
 const GUARDIANS: Record<Guardian, { scale: number; slate: number; dark: number }> = {
-  warden: { scale: 2.25, slate: 0x9fadbb, dark: 0x515c69 },
-  sentinel: { scale: 1.3, slate: 0x9aa3ac, dark: 0x626c76 },
+  warden: { scale: 3.0, slate: 0x7c858e, dark: 0x41484f },
+  sentinel: { scale: 1.45, slate: 0x80878e, dark: 0x4a5158 },
 };
 /** the cool light its slate catches at glancing angles, and how strongly */
-const RIM = { color: 0x8fc4e8, strength: 0.5 };
+const RIM = { color: 0xa8c4d8, strength: 0.22 };
 /** how small a plate cracked off is drawn (never 0: a zero scale's inverse is NaN, black lines on screen) */
 const GONE = 1e-3;
 /** the size of one tile of the carving on the armour (rig units: 0.72 m on the Warden) */
 const TILE = 0.5;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+/** how it walks: `snap` 0 a smooth cycle, else snapped to steps of that many a cycle, and `ik` 1 its feet planted
+ *  by the leg IK, 0 left to the cycle: the Sentinel's old walk was both, the glitch Kenneth saw (`lab trialfight`'s
+ *  walk canary sets it back) */
+export const GUARDIAN_WALK = tunable('guardianWalk', { snap: 0, ik: 1 });
+/** how long a guardian lies a kneeling statue's pose into its wake (shares of the wake): its helm lifting, the stone
+ *  shuddering, rising off its knee, settled */
+const WAKE = { lift: 0.3, shudder: 0.45, rise: 0.82, settle: 1 };
 
 /** A point of a shell moved by its rule (in place). */
 type Rule = (p: Vec3) => void;
@@ -161,8 +174,9 @@ function slateMaps(): { color: CanvasTexture; normal: CanvasTexture } {
     nimg.data[o + 3] = 255;
     // (lit from above-left: a ridge's upper flank pale, its lower dark; the groove round a ridge's foot darker still)
     const lit = nx * light.x + ny * light.y + nz * light.z, foot = Math.max(0, 0.35 - h[i]) * (1 - h[i]);
-    const stone = 0.78 + (big[i] - 0.5) * 0.34 + (small[i] - 0.5) * 0.12 + (grain() - 0.5) * 0.05;
-    const v = Math.max(0, Math.min(1, stone * (0.72 + 0.4 * lit) * (1 - foot * 0.5) + h[i] * 0.06));
+    const pit = grain() < 0.006 ? 0.55 : 1, worn = Math.max(0, h[i] - 0.72) * 0.55;
+    const stone = 0.78 + (big[i] - 0.5) * 0.4 + (small[i] - 0.5) * 0.22 + (grain() - 0.5) * 0.12;
+    const v = Math.max(0, Math.min(1, stone * pit * (0.6 + 0.58 * lit) * Math.max(0.2, 1 - foot * 1.5) + worn));
     cimg.data[o] = cimg.data[o + 1] = cimg.data[o + 2] = v * 255;
     cimg.data[o + 3] = 255;
   }
@@ -367,6 +381,98 @@ function radiusAt(profile: Point[], y: number): number {
   return profile[profile.length - 1][0];
 }
 
+/** A swirl raised in relief on a shell (its `profile` and `rule`): a spiral unwinding from its eye at angle `a0`
+ *  round the shell and height `y0` up its profile, reaching `spanA` (rad) round and `spanY` up, curling the way
+ *  `spin` says, then its tail sweeping off and curling back; lying `lift` (a share of the radius) out on the face,
+ *  `thick` its widest (rig units), thin at its eye and its tip. */
+function relief(profile: Point[], rule: Rule, a0: number, y0: number, spanA: number, spanY: number, spin: number,
+  thick: number, lift = 1.02): Geometry {
+  const at = (a: number, y: number): Vec3 => {
+    const r = radiusAt(profile, y) * lift, v = V(Math.sin(a) * r, y, Math.cos(a) * r);
+    rule(v);
+    return v;
+  };
+  const coil = 30, tail = 12, turns = 1.35, pts: Vec3[] = [];
+  let a = a0, y = y0, heading = 0;
+  for (let i = 0; i <= coil; i++) {
+    const t = i / coil, ang = spin * t * turns * Math.PI * 2, rr = 0.12 + 0.88 * t;
+    a = a0 + Math.cos(ang) * rr * spanA;
+    y = y0 + Math.sin(ang) * rr * spanY;
+    pts.push(at(a, y));
+    heading = ang + spin * Math.PI / 2;
+  }
+  for (let i = 1; i <= tail; i++) {
+    const t = i / tail;
+    heading -= spin * (0.06 + 0.22 * t);
+    a += Math.cos(heading) * spanA * 0.1 * (1 - 0.4 * t);
+    y += Math.sin(heading) * spanY * 0.1 * (1 - 0.4 * t);
+    pts.push(at(a, y));
+  }
+  const coilShare = coil / (coil + tail);
+  const width = (t: number) => thick * Math.min(1, 0.3 + t * 2.4) * (t > coilShare ? 1 - 0.75 * (t - coilShare) / (1 - coilShare) : 1);
+  return taperTube(pts, width, 64, 6);
+}
+
+/** A swirl in relief on a flat plate's face (`slab`'s, looking +z): its eye at (x, y), `reach` its widest (rig
+ *  units), `spin` its way round, standing `lift` proud. */
+function flatSwirl(x: number, y: number, reach: number, spin: number, thick: number, lift = 0.006): Geometry {
+  const pts: Vec3[] = [];
+  const coil = 26;
+  let px = x, py = y, heading = 0;
+  for (let i = 0; i <= coil; i++) {
+    const t = i / coil, ang = spin * t * 1.3 * Math.PI * 2, rr = reach * (0.12 + 0.88 * t);
+    px = x + Math.cos(ang) * rr;
+    py = y + Math.sin(ang) * rr;
+    pts.push(V(px, py, lift));
+    heading = ang + spin * Math.PI / 2;
+  }
+  for (let i = 1; i <= 10; i++) {
+    heading -= spin * (0.06 + 0.024 * i);
+    px += Math.cos(heading) * reach * 0.1;
+    py += Math.sin(heading) * reach * 0.1;
+    pts.push(V(px, py, lift));
+  }
+  return taperTube(pts, (t) => thick * Math.min(1, 0.3 + t * 2.4) * (t > 0.72 ? 1 - 2.5 * (t - 0.72) : 1), 56, 6);
+}
+
+/** `n` rivets round a shell's section at radius `r` and height `y` (its profile's numbers), moved by its rule onto
+ *  that rim, between `from` and `from + sweep` round it; `size` their radius (rig units). */
+function rivets(r: number, y: number, rule: Rule, size: number, n: number, sweep = Math.PI * 2, from = 0): Geometry {
+  const parts: Geometry[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = from + ((i + 0.5) / n) * sweep, v = V(Math.sin(a) * r, y, Math.cos(a) * r);
+    rule(v);
+    parts.push(shapes.sphere(size, 8, 6).translate(v.x, v.y, v.z));
+  }
+  return mergeGeometries(parts)!;
+}
+
+/** Kneeling asleep, by `w` (1 whole, 0 stood): down on its right knee, its left foot planted before it, its trunk bowed
+ *  over its left knee with that forearm laid across it, its right fist down by its side, its helm hung. */
+function kneel(j: ReturnType<typeof buildHumanoid>, w: number): void {
+  if (w <= 0) return;
+  j.body.position.y += -0.44 * w;
+  j.thighR.rotation.x += 0.12 * w;
+  j.kneeR.rotation.x += 1.62 * w;
+  j.ankleR.rotation.x += -0.55 * w;
+  j.thighL.rotation.x += -1.42 * w;
+  j.thighL.rotation.z += 0.1 * w;
+  j.kneeL.rotation.x += 1.45 * w;
+  j.ankleL.rotation.x += -0.05 * w;
+  j.spine.rotation.x += 0.32 * w;
+  j.chest.rotation.x += 0.12 * w;
+  j.neck.rotation.x += 0.5 * w;
+  j.shoulderL.rotation.x += -0.85 * w;
+  j.shoulderL.rotation.z += -0.12 * w;
+  j.elbowL.rotation.x += -1.0 * w;
+  j.shoulderR.rotation.x += -0.35 * w;
+  j.shoulderR.rotation.z += 0.05 * w;
+  j.elbowR.rotation.x += -0.35 * w;
+}
+
+/** an ease in and out over 0..1 */
+const smooth = (x: number): number => x * x * (3 - 2 * x);
+
 /** How strongly its carvings are traced in gold through an action (0 at rest): rising over a great attack's warning to
  *  its hit, fading after. */
 function traced(a: AnimState['action']): number {
@@ -385,8 +491,8 @@ function buildGuardian(kind: Guardian): Model {
   const grime = pbrMaterialMaps(grunge(), 2, 1);
   const carvedMaps = slateMaps();
   const stone = (color: number) => kit.rim({
-    color, roughness: 0.36, metalness: 0.5, map: carvedMaps.color,
-    normalMap: carvedMaps.normal, normalScale: new Vec2(1.5, 1.5),
+    color, roughness: 0.62, metalness: 0.18, map: carvedMaps.color,
+    normalMap: carvedMaps.normal, normalScale: new Vec2(2.6, 2.6),
     emissive: new Color(WARDEN_GOLD), emissiveMap: swirls(), emissiveIntensity: 0,
   }, RIM.color, RIM.strength);
   const slate = stone(C.slate), dark = stone(C.dark);
@@ -448,6 +554,8 @@ function buildGuardian(kind: Guardian): Model {
   const greaveRule = (k: number) => oval(0.135 - k * 0.006, 0.15 - k * 0.006, 0.13 - k * 0.006, shinRidge);
   const greaveLips = lames(S, greaveRule, -0.06, -0.42, 3, j.kneeL, slate, dark, j.kneeR);
   void greaveLips;
+  S.pair(relief(lameProfile(-0.3, -0.1656), greaveRule(1), 0.75, -0.232, 0.55, 0.04, 1, 0.008, 1.05), dark,
+    j.kneeL, j.kneeR);
   // (the sabaton: from its side, a heel, an instep and a long toe drawn to a point, its lames' gold across it)
   const footSide: [number, number][] = [
     [-0.11, 0], [0.24, 0], [0.31, 0.015], [0.2, 0.05], [0.1, 0.1], [0.0, 0.13], [-0.08, 0.13], [-0.12, 0.08],
@@ -477,11 +585,11 @@ function buildGuardian(kind: Guardian): Model {
   S.add(shell([[0.95, -0.05, 1], [1, -0.04, 1], [1, 0.07, 1], [0.95, 0.08]], belt, 26), slate, j.hips);
   trim(() => edge(1, -0.045, belt, 0.012), j.hips, true);
   trim(() => edge(1, 0.072, belt, 0.012), j.hips, true);
-  for (const s of [1, -1]) {
-    // (a medallion: a gold-rimmed disc, a boss of slate in it)
-    S.add(shapes.torus(0.052, 0.011, 6, 20), gold, j.hips, [s * 0.075, 0.012, 0.245]);
-    S.add(shapes.sphere(0.05, 14, 8), dark, j.hips, [s * 0.075, 0.012, 0.236], [0, 0, 0], [1, 1, 0.55]);
-  }
+  // (its buckle: one great boss of slate at the belt's middle, rimmed in gold, a swirl carved on it, rivets round the belt)
+  S.add(shapes.torus(0.07, 0.013, 8, 26), gold, j.hips, [0, 0.012, 0.25]);
+  S.add(shapes.sphere(0.066, 16, 10), dark, j.hips, [0, 0.012, 0.238], [0, 0, 0], [1, 1, 0.5]);
+  trim(() => flatSwirl(0, 0, 0.042, 1, 0.006, 0.0), j.hips, true, [0, 0.012, 0.272]);
+  S.add(rivets(1.0, 0.012, belt, 0.011, 10, Math.PI * 1.5, Math.PI * 0.25), warden ? gold : dark, j.hips);
   // (the tassets: two overlapping plates over each thigh, hung on a joint each that the thigh swings)
   const tassetL = joint(j.hips, 0.13, -0.04, 0.02), tassetR = joint(j.hips, -0.13, -0.04, 0.02);
   const tassetRule = (k: number): Rule => (p) => {
@@ -509,6 +617,9 @@ function buildGuardian(kind: Guardian): Model {
   plate(tabard(long, wide), 0.03, slate, tabardF, null, [0, 0, 0], [0, 0, 0], 0, 0, true);
   plate(tabard(long * 0.72, wide * 0.42), 0.02, dark, tabardF, null, [0, -0.04, 0.02], [0, 0, 0], 0, 0, false);
   plate(tabard(long * 0.8, wide * 1.05), 0.03, dark, tabardB, null, [0, 0, 0], [0, Math.PI, 0], 0, 0, true);
+  for (const [y, k] of warden ? [[-0.2, 1], [-0.46, 0.75]] : [[-0.16, 0.85]]) {
+    S.pair(flatSwirl(0.088 * k, y, 0.042 * k, 1, 0.008), slate, tabardF, null, [0, 0, 0.004]);
+  }
 
   // --- torso: a broad sculpted cuirass over the waist, a raised breastbone, a high collar, the lantern
   const chestRule = oval(0.35, 0.28, 0.22, (p) => {
@@ -523,6 +634,8 @@ function buildGuardian(kind: Guardian): Model {
   ];
   S.add(shell(chestP, chestRule, 32), slate, j.chest);
   S.add(edge(0.53, -0.208, chestRule, 0.013, 36), gold, j.chest);
+  S.pair(relief(chestP, chestRule, 0.72, 0.1, 0.3, 0.075, 1, 0.011, 1.0), slate, j.chest, null);
+  S.add(rivets(0.6, -0.17, chestRule, 0.011, 12, Math.PI * 1.6, -Math.PI * 0.8), warden ? gold : dark, j.chest);
   trim(() => edge(0.4, 0.335, chestRule, 0.011), j.chest, true);
   // (the breastbone's gold line from the collar down to the lantern, and from it to the cuirass's foot)
   for (const [a, b] of [[0.31, 0.24], [0.04, -0.2]]) {
@@ -569,6 +682,10 @@ function buildGuardian(kind: Guardian): Model {
   ];
   S.pair(shell(pauldronP, pauldron, 26), slate, j.shoulderL, j.shoulderR);
   trimPair(() => edge(1.08, -0.06, pauldron, 0.014), j.shoulderL, j.shoulderR, true);
+  S.pair(relief(pauldronP, pauldron, Math.PI / 2 - 0.15, 0.4, 0.62, 0.5, 1, 0.013), slate, j.shoulderL, j.shoulderR);
+  S.pair(relief(pauldronP, pauldron, 0.35, 0.62, 0.32, 0.26, -1, 0.009), slate, j.shoulderL, j.shoulderR);
+  S.pair(rivets(1.05, 0.02, pauldron, 0.012, 9, Math.PI * 1.5, -Math.PI * 0.25), warden ? gold : dark,
+    j.shoulderL, j.shoulderR);
   const pauldronLames = warden ? 2 : 1;
   /** the lames' arc round the arm's front, outer side and back */
   const ARC = Math.PI * 1.1, ARC_FROM = Math.PI / 2 - ARC / 2;
@@ -604,6 +721,8 @@ function buildGuardian(kind: Guardian): Model {
   ];
   S.pair(shell(vambP, vamb, 26), slate, j.elbowL, j.elbowR);
   trimPair(() => edge(1.1, -0.32, vamb, 0.012), j.elbowL, j.elbowR, true);
+  S.pair(relief(vambP, vamb, Math.PI / 2, -0.17, 0.75, 0.07, 1, 0.009), slate, j.elbowL, j.elbowR);
+  S.pair(rivets(1.1, -0.28, vamb, 0.01, 7, Math.PI * 1.2, Math.PI * 0.4), warden ? gold : dark, j.elbowL, j.elbowR);
   // (the fist: the back of the hand under a lame, the curled fingers' block in two knuckle rows, the thumb across)
   const ball = (x: number, y: number, z: number, seed: number) =>
     organic(shapes.sphere(1, 16, 12).scale(x, y, z), 0.005, 9, seed);
@@ -710,34 +829,53 @@ function buildGuardian(kind: Guardian): Model {
 
   const root = j.root;
   root.scale.setScalar(C.scale);
-  const legs = warden ? new LegIK(j) : null;
+  const legs = new LegIK(j);
   const plates = [plateL, plateR];
 
   function animate(st: AnimState): void {
     const { t } = st, a = st.action, k = a?.t ?? 0, h = a?.hit ?? 0.5;
     resetPose(j);
     idle(j, t * 0.5, 1 - st.move);
-    // (a sentinel's legs snapped from beat to beat as a machine's; the Warden's walk heavy and planted)
-    const phase = warden ? st.phase : Math.round(st.phase / (Math.PI / 3)) * (Math.PI / 3);
-    walkCycle(j, phase, st.move, { stride: 0.42, knee: 0.7, arm: warden ? 0.25 : 0.12, bob: 0.06 });
+    // (heavy and planted, both: the leg IK holds each foot where it lands; snapped from beat to beat, the Sentinel's
+    // legs jumped a sixth of a stride a frame, which read as glitching)
+    const steps = GUARDIAN_WALK.snap, cycle = steps > 0 ? Math.round(st.phase / (Math.PI * 2 / steps)) * (Math.PI * 2 / steps) : st.phase;
+    walkCycle(j, cycle, st.move, { stride: warden ? 0.34 : 0.38, knee: 0.75, arm: warden ? 0.2 : 0.16, bob: warden ? 0.09 : 0.07 });
+    // (its weight: the body sinking onto each foot as it lands and rolling over it, the chest turning against the
+    // hips, leaning into the walk)
+    const roll = Math.sin(cycle), m = st.move;
+    j.body.position.y += -0.025 * Math.abs(Math.cos(cycle)) * m;
+    j.hips.rotation.z += 0.06 * roll * m;
+    j.chest.rotation.z += -0.045 * roll * m;
+    j.chest.rotation.y += 0.07 * roll * m;
+    j.spine.rotation.x += 0.08 * m;
     // (its arms held out off the cuirass and the pauldrons, the fists a little forward)
     j.shoulderL.rotation.z += 0.26;
     j.shoulderR.rotation.z += -0.26;
     j.elbowL.rotation.x += -0.25;
     j.elbowR.rotation.x += -0.25;
-    let lifted = false, glowSlit = 1;
+    let lifted = false, glowSlit = 1, legW = 1, awake = 1;
     if (a) {
       if (a.name === 'dormant' || a.name === 'wake') {
-        // a statue: head bowed, fists crossed at its chest; waking, it comes out of it in jerks
-        const w = a.name === 'dormant' ? 1 : 1 - Math.floor(ramp(k, 0.35, 1) * 5) / 5;
-        j.neck.rotation.x += 0.45 * w;
-        j.shoulderL.rotation.x += -0.55 * w;
-        j.shoulderR.rotation.x += -0.55 * w;
-        j.shoulderL.rotation.z += -0.32 * w;
-        j.shoulderR.rotation.z += 0.32 * w;
-        j.elbowL.rotation.x += -1.5 * w;
-        j.elbowR.rotation.x += -1.5 * w;
-        glowSlit = a.name === 'dormant' ? 0 : ramp(k, 0, 0.6);
+        // asleep on one knee; waking, its helm lifts and its slit kindles, the stone shudders, then it rises off the
+        // knee and plants its feet, fists swung out as it settles
+        const asleep = a.name === 'dormant';
+        const w = asleep ? 1 : 1 - smooth(ramp(k, WAKE.shudder, WAKE.rise));
+        kneel(j, w);
+        const bowed = asleep ? 1 : 1 - smooth(ramp(k, 0, WAKE.lift));
+        j.neck.rotation.x += -0.35 * (1 - bowed) * w;
+        if (!asleep && k > WAKE.lift && k < WAKE.shudder + 0.08) {
+          const s = Math.sin((k - WAKE.lift) * 140) * 0.022 * (1 - ramp(k, WAKE.shudder - 0.04, WAKE.shudder + 0.08));
+          j.chest.rotation.z += s;
+          j.spine.rotation.y += s * 0.6;
+        }
+        const out = asleep ? 0 : ramp(k, WAKE.rise - 0.1, WAKE.rise + 0.06) * (1 - smooth(ramp(k, WAKE.rise + 0.06, WAKE.settle)));
+        j.shoulderL.rotation.z += 0.45 * out;
+        j.shoulderR.rotation.z += -0.45 * out;
+        j.spine.rotation.x += -0.12 * out;
+        j.body.position.y += -0.05 * out;
+        glowSlit = asleep ? 0 : smooth(ramp(k, 0.05, WAKE.lift));
+        legW = asleep ? 0 : ramp(k, WAKE.rise - 0.05, WAKE.settle);
+        awake = asleep ? 0 : smooth(ramp(k, WAKE.lift, WAKE.settle));
       } else if (a.name === 'swipe') {
         // its right gauntlet drawn back across its body, then swept out through the hit
         const up = ramp(k, 0, h) * (1 - ramp(k, h, h + 0.12)), out = ramp(k, h - 0.06, h + 0.06) * (1 - ramp(k, h + 0.2, 1));
@@ -791,20 +929,23 @@ function buildGuardian(kind: Guardian): Model {
     tassetR.rotation.x = Math.min(0, j.thighR.rotation.x) * 0.8;
     if (st.dead >= 0) {
       deathFall(j, st.dead, 1);
-      legs?.reset();
-    } else if (legs && !lifted) legs.update(st.dt, st.phase, st.dead);
-    else legs?.reset();
+      legs.reset();
+    } else if (legW <= 0 || lifted || !GUARDIAN_WALK.ik) legs.reset();
+    else legs.update(st.dt, st.phase, st.dead, legW);
     // its plates cracked off by its phases; the lantern brighter as they go, and pulsing slowly while open
     const phaseNow = st.boss?.phase ?? 0, open = (st.boss?.weak ?? 0) > 0;
     plates.forEach((p, i) => p.scale.setScalar(warden && phaseNow > i ? GONE : 1));
     const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.7);
     core.emissiveIntensity = (warden ? 3 + phaseNow * 2.2 : 1.5) + (open ? 4 + 2 * pulse : 0);
     slit.emissiveIntensity = 4 * glowSlit * (1 + phaseNow * 0.25);
-    const gleam = 2.2 * traced(a);
+    // (its aura's part on the body: the carvings breathing a faint light while it's awake, slowly, under a beat in
+    // four seconds; traced bright through a great attack)
+    const breath = awake * (0.22 + 0.12 * Math.sin(t * 1.4));
+    const gleam = 2.2 * traced(a) + breath;
     slate.emissiveIntensity = gleam;
-    dark.emissiveIntensity = gleam;
+    dark.emissiveIntensity = gleam * 0.7;
   }
 
-  const height = warden ? 4.4 : 2.55;
+  const height = warden ? 5.87 : 2.85;
   return { root, kit, joints: j, animate, height, dispose() { kit.dispose(); } };
 }

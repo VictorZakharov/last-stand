@@ -3,9 +3,26 @@
 Notes on the modules of `lab trials` and `lab trialscost` (the Trials' way in and the Stone Chamber), a bullet a
 module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it passed 60k characters.
 
+- `trialWalk.ts`: `lab trialfight`'s walk measure: a guardian set on a lane over the island's open south floor
+  (`WALK_LANE` in trialFight.ts) walks at the hero, stood at its far end and seen from above, and its ankles are read
+  as its model poses them for 180 frames after 60 to settle. A planted foot (its ankle within 1.5 cm of its lowest)
+  may slide 1.5 cm a frame, an ankle may move 3.5 times the body's and 1 cm more. Left out of the read: a frame the
+  body was pushed (a prop, a foe), one its leg IK was off (`Enemy.seenNear`: out of the camera's view the IK lets go
+  and plants the feet afresh as it comes back, a 60 cm jump), one in an action (a slam as it reaches him); the walk
+  must be seen half the read. What went wrong first: walked at a hero across the stone, the Warden found no path 2 m
+  wide through the ruins and pressed into the altar's boulders (the battleground's room is phase B's), the canary's
+  walk wedged where the first left it, over the shoulder the camera behind him lost the foe half the read, at 4 cm an
+  ankle rolling round its heel read as a 2 cm slide (`lab feet` reads a sole for that), and read 30 frames after
+  it's set on the lane the IK's fresh plant read as both ankles jumping 26 and 40 cm. Its canary brings the
+  Sentinels' old walk back (`GUARDIAN_WALK`: its cycle snapped to sixths, no leg IK): snapped alone, the IK kept the
+  feet planted and the canary passed clean.
 - `trialFight.ts`: `lab trialfight` presses the stone's Begin as a player does and steps the browser too till
   the fight's foes are readied (their warm-up runs on its time). Its pictures are `lab.screen`, the camera placed
-  behind him (`faceCamera`, `settleCamera`): `lab.picture`'s crops round the hero showed only him. The Warden is
+  behind him (`faceCamera`, `settleCamera`): `lab.picture`'s crops round the hero showed only him. But a
+  Sentinel's wake and the Warden's whole body are `lab.picture` framed on the foe itself (`at`), the hero stood
+  behind it and the close-up's front his facing's: over his shoulder a column or he himself hid the wake, and
+  framed from before the Warden the camera stood in the Waking Stone's lightning (it's pictured from its side). The
+  beam is pictured from above: over his shoulder it's seen down its length, a white blot over him. The Warden is
   held at one spot by a frame callback and its attacks brought on by its bag's turn (`brain.turn`); the stamp
   needs its second phase (`fx('bossPhase')` first). The canary clears every circle on the beam's line: with the
   columns alone taken out, the fallen drum behind one still stopped it 0.2 m short of him.

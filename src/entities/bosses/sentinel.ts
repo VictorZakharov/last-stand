@@ -3,16 +3,17 @@
 // begins (game/trialFight.ts), as no battleground's wave sends it.
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildSentinel } from '../models/warden';
-import { sentinelAI, sentinelWakeAt } from '../warden';
+import { guardianWakeAt, sentinelAI } from '../warden';
 
 declare module '../foeKit' {
   interface FoeFx {
-    /** the Sentinel `id` waking at (x, z): its slit kindling, a breath of light at its feet */
-    sentinelWake(id: number, x: number, z: number): void;
+    /** a guardian `id` (a Sentinel or the Warden) waking at (x, z) over its wake action: its slit kindling, the stone
+     *  shuddering, rising off its knee with a stamp, its aura from then on */
+    guardianWake(id: number, x: number, z: number): void;
   }
 }
 declare module '../../types' { interface EnemyAIKinds { sentinel: true } }
 
 foeModels({ sentinel: buildSentinel });
 foeAI({ sentinel: (e, dt) => sentinelAI(e, dt) });
-foeFx({ sentinelWake: (id, x, z) => sentinelWakeAt(id, x, z) });
+foeFx({ guardianWake: (id, x, z) => guardianWakeAt(id, x, z) });

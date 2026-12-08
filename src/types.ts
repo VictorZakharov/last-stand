@@ -512,6 +512,9 @@ export interface EnemyDef {
   boss?: boolean;
   /** training dummy: never dies, meters the damage it takes instead */
   dummy?: boolean;
+  /** posed by a model of its own as a boss is, never drawn from the wave foes' pool and its baked poses: a foe whose
+   *  poses the pool hasn't (the Stone Sentinel's kneel and wake) */
+  ownsBody?: boolean;
   /** the weight it puts up as a hero's charge rams it (`RamDef`): 1 by default, a slammer and a boss more */
   heft?: number;
   /** how it gets out of an attack it sees coming */

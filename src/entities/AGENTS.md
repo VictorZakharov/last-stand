@@ -98,5 +98,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   until `beam.lock` s before it fires and stopped by what stands in its way (`beamLength`, `propTopAt`: a column
   shields a hero), from its second phase a stamp of gold runes rolling out (jumped or dashed), and a swipe up
   close; gold runes under it before each great attack, its plates cracking off phase by phase, the lantern its
-  weak spot (`openWeak`). `sentinel.ts` its statues. `npm run lab -- trialfight` (`--canary` clears the beam's
-  line, which must then reach him).
+  weak spot (`openWeak`). `sentinel.ts` its statues, kneeling asleep (invulnerable, a `dormant` action) till
+  their `wakeAt`; a wake and the Warden's coming are one `guardianWake` fx (`guardianWakeAt`: a glyph, its helm
+  lifting, the stone shuddering and cracking, rising in a shockwave), and each wears an aura (`auraOf`: a drifting
+  glow, motes, a footfall's dust and `guardianSounds.step` each step). Its attacks: the swipe a sweep of eight ring
+  slices lit in turn; the shard fan its fists slamming and a pillar at each lane's end; the beam gathered in the
+  lantern, then a core, glow, haze, two helices and travelling rings from it (faint: looked down from over the
+  shoulder they lie over each other, and brighter they blew him out white), a pillar and cracks where it strikes;
+  the stamp rings throwing up stone. It walks by the foes' paths (`chase`): steered straight at him it wedged
+  between the altar's boulders. The Sentinels draw their own bodies (`EnemyDef.ownsBody`): pooled, the swarm's
+  baked poses had no kneel or wake and the rig swapped under it, its ankles jumping 15 m. `npm run lab --
+  trialfight` (`--canary` clears the beam's line, which must then reach him, and brings back the old walk).

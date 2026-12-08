@@ -5,14 +5,16 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 /** `lab trialfight`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the Trial\'s fight in the stone chamber, begun by the stone\'s Begin as a player presses it: the four '
-    + 'Stone Sentinels standing as statues and waking one by one, the Lantern Warden striding in once two have '
+    + 'Stone Sentinels kneeling asleep and waking one by one (the wake pictured as a strip), a Sentinel\'s and the '
+    + 'Warden\'s walk read for a foot sliding or jumping, the Lantern Warden striding in once two have '
     + 'fallen, each of its attacks pictured mid-warning and landing (shard fan, slit beam, rune stamp, swipe), it '
     + 'close up, face on through his eyes and with its plates cracked off, its beam stopped by a column between it '
     + 'and the hero (no hurt taken), a win finishing the quest and a fall raising him with the guardians gone; `--canary` clears '
-    + 'what stands on the beam\'s line (the column, the drum behind it), and the beam must reach him',
+    + 'what stands on the beam\'s line (the column, the drum behind it), and the beam must reach him, and brings back '
+    + 'the Sentinels\' old walk (its cycle snapped, no leg IK), which must read as sliding or jumping',
   help: 'the Trial\'s fight: the sentinels, the Warden, its attacks, a column against its beam, a win and a fall',
   options: {
-    canary: { kind: 'switch', help: 'the beam\'s line cleared of what stands on it: it must reach the hero' },
+    canary: { kind: 'switch', help: 'the beam\'s line cleared (it must reach him) and the old walk back (it must fail)' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
