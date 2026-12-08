@@ -91,6 +91,10 @@ export interface Room {
   /** the camera's own wall, where it has one: none in a room, which the camera passes, but for the ceilings it
    *  stays under (the Homestead's loft, world/homeLoft.ts) */
   camera?: Wall;
+  /** the camera's eye brought back toward `from` (his chest) where the room keeps it inside a space of its own (the
+   *  Trials' tunnel: world/trials/tunnel.ts), after every view's own placing, `flatter` where it may drop to a flatter
+   *  line at the same turn (from above); whether it moved it */
+  keepEye?(eye: Vec3, from: Vec3, flatter: boolean): boolean;
   /** every part shown, the cut away walls and the trophies not yet won among them (a warm-up's draw: a hidden mesh
    *  compiles nothing) */
   showAll(): void;

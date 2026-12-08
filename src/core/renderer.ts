@@ -795,6 +795,10 @@ function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
 
 const _boomAt = new Vec3();
 const _boomFrom = new Vec3();
+/** the near plane where a room keeps the eye inside it (m): under the 0.3 m it's kept off the walls */
+const EYE_KEPT_NEAR = 0.1;
+/** the share of his height a kept eye looks at from above: his chest */
+const KEPT_LOOK = 0.65;
 const _boomHit = { point: new Vec3(), normal: new Vec3(), t: 0, stone: false, name: '' };
 /** how far the camera's boom is, clear of what's built (m), that far when it comes off a wall, how far it stands off a wall
  *  (m), how close it comes to the shoulder (m), and how fast it goes out again */
@@ -1158,6 +1162,15 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     cam.quaternion.slerp(_quat, rig.view === 'first' ? ease(clamp((e - 0.3) / 0.65, 0, 1)) : ease(clamp((rig.blend - 0.6) / 0.4, 0, 1)));
     fov = rig.fromFov + (fov - rig.fromFov) * e;
     near = 0.5 + (near - 0.5) * e;
+  }
+  // (a room that keeps the eye inside a space of its own has it last, whatever the view and the glide did: the Trials'
+  // tunnel, where from above or beside it he saw under its floor; aimed at his chest again from above (at the top view's
+  // own point, his waist, his head was cut off brought in close), and the near plane brought in so the walls it's kept
+  // off aren't cut through)
+  const keeper = G.arena?.room ? G.arena.rooms[G.arena.room] : null;
+  if (keeper?.keepEye?.(cam.position, _boomFrom.set(focus.x, floor + height * 0.7, focus.z), rig.view === 'top')) {
+    near = Math.min(near, EYE_KEPT_NEAR);
+    if (rig.view === 'top' && rig.blend >= 1) cam.lookAt(_look.set(focus.x, floor + height * KEPT_LOOK, focus.z));
   }
   // props dissolve where they hide the character, from above and over the shoulder (through the eyes nothing is
   // between), fading in and out with the glide to and from the eyes. Over his head nothing stands between either, and the

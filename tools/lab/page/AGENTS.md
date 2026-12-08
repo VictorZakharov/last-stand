@@ -389,6 +389,10 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   passes alone, and the trail was read with its glow.
 - `trials*.ts`: `lab trials`' and `lab trialscost`'s checks' notes, a bullet a module, are [`TRIALS.md`](TRIALS.md),
   moved out of this file as it passed 60k characters: read it before changing one of those checks.
+- `trialTunnel.ts`: `lab trialtunnel` reads each eye against the tunnel's rock as a body meets it (`TUNNEL_BOUNDS`'
+  boxes, a little inside the rock as drawn), its floor, its roof's top and its mouth, never against the keep's own
+  arch, so a keep that drifts from the rock is caught. The bounds' last box is the rubble a body stops at by the stair
+  up, not rock: read as rock, eyes up the stair in the mist, inside the passage, read as in the rock.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
   a flat-shaded Phong of its own made no pipeline under the engine, and went uncaught.
 - `twinsBelt.ts`: the Twins' belt skulls (`lab twins --parts belt,bomb,poison,inherit,cost,beltPictures`). A throw's record is held by itself, never by its index in `SKULLS_THROWN`: the log keeps the last 16, and `compiles` waited 300 frames for a bomb whose index had run past its end. A cloud judged through a stun is thrown to land before the blast (`CLOUD_BEFORE`): landed after it, its ticks proved nothing. The floor's pictures in each view set the view up through `lab.setup` (`setView` alone came out top-down), and found a real leak: a bomb's skull and glow stayed lying for good where a set-up cleared the effects on its fuse.

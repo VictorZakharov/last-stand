@@ -30,7 +30,7 @@ import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from 
 import { bracket, lantern } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
 import { buildPortal } from '../trials/portal';
-import { buildTunnel, inTunnel } from '../trials/tunnel';
+import { buildTunnel, inTunnel, keepEyeInTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
@@ -491,6 +491,8 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     },
     relief: tunnel ? tunnelRelief() : flatRelief(),
     update(dt, t) { for (const u of updaters) u(dt, t); },
+    // (the camera kept inside the tunnel while he's in it, in every view: Kenneth's "dont let the cam go out of the tunnel")
+    keepEye: (eye, from, flatter) => tunnelHeld && keepEyeInTunnel(eye, from, flatter),
     cutAway(eye) { for (const s of sides) s.group.visible = !s.outside(eye); },
     showAll() { for (const s of sides) s.group.visible = true; },
     cutNow: () => sides.filter((s) => !s.group.visible).map((s) => s.name),

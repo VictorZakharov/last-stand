@@ -460,6 +460,75 @@ function mist(): Geometry {
 /** Whether (x, z) is in the tunnel, past its mouth (the room holds the zoom close there). */
 export const inTunnel = (x: number, z: number): boolean => z > TUNNEL.mouth + 0.3 && x > CRACK_TO - 1 && x < TUNNEL.half + 1;
 
+/** how far inside the arch as drawn the eye is kept (m: off its walls and roof, off its floor) and the step it's walked
+ *  back toward him by (m) */
+const EYE_KEEP = { wall: 0.3, floor: 0.35, step: 0.05 } as const;
+/** the way's points, made once for the eye's keep */
+let eyeWay: WayPoint[] | null = null;
+
+/** Whether `p` is inside the tunnel's arch (`EYE_KEEP` in from it): the arch at the way's point nearest, before the
+ *  rock's push (which only pushes out), from its mouth's flare to its end in the mist. */
+function eyeInside(p: Vec3): boolean {
+  const way = (eyeWay ??= wayPoints());
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < way.length; i++) {
+    const d = (p.x - way[i].x) ** 2 + (p.z - way[i].z) ** 2;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  const w = way[best], dx = p.x - w.x, dz = p.z - w.z;
+  const along = dx * w.tx + dz * w.tz, across = Math.abs(-dx * w.tz + dz * w.tx);
+  if ((best === 0 && along < 0) || (best === way.length - 1 && along > 0)) return false;
+  // (the passage's own arch, never the mouth's flare: kept in the flare, the eye stood behind the portal's jambs)
+  const [flared, flaredHigh] = archAt(w), half = Math.min(flared, ARCH.half), high = Math.min(flaredHigh, ARCH.high);
+  const base = roofBase(w.z, w.x), side = across / (half - EYE_KEEP.wall);
+  if (side >= 1) return false;
+  const c = side ** (1 / 0.42), roof = base + high * Math.sqrt(1 - c * c) ** 0.62 - EYE_KEEP.wall;
+  return p.y < roof && p.y > base + EYE_KEEP.floor;
+}
+
+/** the rises (a share of the way along) of the flatter lines tried from above, the view's own line first */
+const FLATTER = [0.45, 0.25] as const;
+
+const _eyeAt = new Vec3(), _eyeTo = new Vec3(), _flat = new Vec3();
+/** How far out along the line from `from` to `to` (a share of it) the eye stays inside the tunnel. */
+function keptAlong(from: Vec3, to: Vec3): number {
+  const n = Math.ceil(to.distanceTo(from) / EYE_KEEP.step);
+  let kept = 0;
+  for (let k = 1; k <= n; k++) {
+    if (!eyeInside(_eyeAt.lerpVectors(from, to, k / n))) break;
+    kept = k / n;
+  }
+  return kept;
+}
+
+/**
+ * The camera's eye brought back toward `from` (his chest) till it's inside the tunnel: walked out from him along the
+ * line to it, it stops at the last point inside. Whatever the view, the zoom, the turn or the pitch, it never stands
+ * outside the passage (from Kenneth: "the view in the tunnel, I can still see under it... just dont let the cam go out
+ * of the tunnel... cant zoom out of it, only for tunnel"; the zoom held close and the dark round it, round 16, still
+ * let him look in from beside it and under its floor). From above (`flatter`) the view's own line is steep and met
+ * the roof right over his head, the eye looking straight down on him: lines at the same turn rising less are tried
+ * too, as long, and the one reaching furthest from him is taken. Whether it moved it.
+ */
+export function keepEyeInTunnel(eye: Vec3, from: Vec3, flatter = false): boolean {
+  if (eyeInside(eye) || !eyeInside(from)) return false;
+  const long = eye.distanceTo(from);
+  let best = keptAlong(from, eye) * long;
+  _eyeTo.copy(eye);
+  const across = Math.hypot(eye.x - from.x, eye.z - from.z);
+  for (const rise of flatter && across > 0 ? FLATTER : []) {
+    const out = long * Math.sqrt(1 - rise * rise) / across;
+    const to = _flat.set(from.x + (eye.x - from.x) * out, from.y + long * rise, from.z + (eye.z - from.z) * out);
+    const reach = keptAlong(from, to) * long;
+    if (reach > best) {
+      best = reach;
+      _eyeTo.copy(to);
+    }
+  }
+  eye.copy(from).addScaledVector(_eyeTo.sub(from).normalize(), best);
+  return true;
+}
+
 /** What the tunnel gives the room. */
 export interface Tunnel {
   /** its walls' foot, floor, steps and the stair up at its end, always drawn */
