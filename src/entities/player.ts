@@ -36,6 +36,7 @@ import { resolveProps } from '../world/collision';
 import { cursorRay, input, isDown, wasPressed } from '../core/input';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { floatText } from '../ui/floaters';
+import { floatLimbs, LetGo } from './floatPose';
 import { dazedStars } from '../fx/dazed';
 import { particles, col } from '../fx/particles';
 import { sfx, type Denial } from '../core/audio';
@@ -64,6 +65,8 @@ const STUN = { grace: 1.5 };
 const WALK_PACE = typeof location === 'undefined' ? 1
   : Math.min(8, Math.max(1, Number(/[?&]walkPace=([\d.]+)/.exec(location.search)?.[1] ?? 1)));
 
+/** his chest as he floats (world) */
+const _floatChest = new Vec3();
 const _lookFrom = new Vec3(), _lookAt = new Vec3(), _neck = new Vec3(), _aura = new Vec3();
 /** an overhead blow comes down on a foe whose near side is within this ahead (m: a two-hander's reach past the hands
  *  held before him), on the share of its height its top is taken at (the shoulders and the head) */
@@ -390,6 +393,10 @@ export class Player {
    *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
   shrink = 0;
   readonly drift = { x: 0, z: 0 };
+  /** how far he floats weightless (0 to 1: the Trial's rise; entities/floatPose.ts): his limbs hanging loose and
+   *  swaying, what he holds let go to drift beside him */
+  float = 0;
+  private readonly heldLetGo = new LetGo();
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -714,6 +721,7 @@ export class Player {
     this.tilt = 0;
     this.shrink = 0;
     this.drift.x = this.drift.z = 0;
+    this.float = 0;
     this.lastLowEnergy = 0;
     this.cooldowns.clear();
     this.costRuns.clear();
@@ -1827,6 +1835,7 @@ export class Player {
     if (!(every > 1 && G.players.includes(this) && ++this.poseTurn % every)) {
       const owed = this.poseOwed;
       this.poseOwed = 0;
+      this.heldLetGo.putBack();
       this.model.animate({
         t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
@@ -1840,6 +1849,12 @@ export class Player {
       });
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
+      // (floating: his limbs hung loose over the pose, what he held let go beside his chest)
+      if (this.float > 0 && this.model.joints) {
+        floatLimbs(this.model.joints, this.float, t);
+        this.model.joints.chest.getWorldPosition(_floatChest);
+        this.heldLetGo.drift(this.model.held ?? [], this.float, _floatChest, this.facing, t, owed);
+      }
     }
     // (dev builds: a joint taken past a body's range is reported; through the eyes the arms keep hand-placed poses)
     if (import.meta.env.DEV && this.local && dead < 0 && !this.eyes && this.model.joints) watchBody(this.model.joints, action?.name ?? (move > 0.05 ? 'moving' : 'standing'));

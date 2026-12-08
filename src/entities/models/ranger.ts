@@ -1378,7 +1378,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     sets.bend();
   }
   return {
-    root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
+    root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2, held: [bow.group],
     // (the coat, its hem and the hat's felt: his green)
     dye: new Dye('green').cloth(coat, coatHem, felt),
     setHair: head.setHair,

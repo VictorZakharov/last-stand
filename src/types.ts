@@ -723,6 +723,8 @@ export interface Model {
   arrowHead?: Node;
   /** skeleton, for humanoid models */
   joints?: Joints;
+  /** what its hands hold (a hero's weapons' roots), let go to drift as he floats (entities/floatPose.ts) */
+  readonly held?: readonly Node[];
   /** the nodes its pose moves beyond its `joints`, by name (the witch's skirt, ribbons, orb...), as `lab posetape`
    *  writes its rig */
   poseParts?: Readonly<Record<string, Node | readonly Node[]>>;

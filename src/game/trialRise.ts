@@ -33,7 +33,7 @@ import { intoRoomNow } from './rooms';
 /** The rise: how long he's lifted (s), how far over the stone's middle his chest comes (m), how far he's lain back
  *  (rad) and how soon that's done (a share of the rise: his chest leads), how far round he turns as he goes (rad), and
  *  his chest over his feet (m: what the shards circle). */
-export const RISE = { for: 2.8, over: 0.7, tilt: 1.15, tiltBy: 0.45, turn: 0.9, chest: 1.25 };
+export const RISE = { for: 2.8, over: 0.7, tilt: 1.15, tiltBy: 0.45, turn: 0.9, chest: 1.25, floats: 0.5 };
 /** Drawn into the stone: how long (s), how soon its black hole is open (a share of it), how fast he spins at the end
  *  (rad/s), how small he's gone by then (a share of his size), and the light spiralling in (motes a second). */
 export const DRAWN = { for: 1.6, opens: 0.4, spin: 9, shrink: 0.985, motes: 70 };
@@ -130,6 +130,7 @@ function letDown(): void {
   const p = G.player;
   p.lift = 0;
   p.tilt = 0;
+  p.float = 0;
   p.shrink = 0;
   p.drift.x = p.drift.z = 0;
   p.seizedUntil = -1;
@@ -263,6 +264,8 @@ function rising(w: Way, u: number, dt: number): void {
   const p = G.player, lift = liftFor(STONE.float + RISE.over, 0) * smooth(u) ** 1.4;
   p.lift = lift;
   p.tilt = RISE.tilt * smooth(u / RISE.tiltBy);
+  // (weightless: his limbs let go loose and what he holds drifts off, over the first half)
+  p.float = smooth(u / RISE.floats);
   p.facing += dt * RISE.turn / RISE.for * (0.4 + 0.6 * smooth(u));
   aimShot(w, lift, null);
   const chest = chestNow();
@@ -301,6 +304,7 @@ function thrownOut(u: number): void {
   p.drift.z = (at.z - p.pos.z) * k;
   p.lift = Math.max(0, liftFor(at.y, DRAWN.shrink) * k + THROWN.arc * Math.sin(Math.PI * e));
   p.tilt = RISE.tilt * 0.6 * k;
+  p.float = k;
   openMaw(1 - smooth((u - (1 - THROWN.shuts)) / THROWN.shuts));
 }
 
