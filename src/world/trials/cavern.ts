@@ -20,8 +20,10 @@ import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import {
   bandReach, CAVERN, cavernReach, DROP, ease, frontOf, islandReach, MOUTH, OPENING, ROOF, WALLS_TO, wrap,
 } from './shape';
-import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from './crystals';
+import { crystalCluster, crystalMaterial, growingFrom, growsOn, CRYSTALS_GROWN, type CrystalParts, type Ground }
+  from './crystals';
 import { STONE } from '../../data/houses/trials';
+import { gridGround } from './gridGround';
 
 /** the cavern's slices round the middle, its columns and rows (the walls up to `WALLS_TO`, the roof over them) */
 const SLICES = 16, AROUND = 160, WALL_ROWS = 80, ROOF_ROWS = 32;
@@ -38,7 +40,7 @@ const TOWER_DETAIL = { sides: 16, row: 1.5, spill: 1.7, rim: 1.1, glow: 0x0c1622
 /** a tower's crystals (round 15, 332 "crystal towers need work": its veins were flat glowing strips, its rock pale
  *  blue plastic): the crown grown out of its broken top (its size, m, least and more), and the clusters up its face
  *  toward the island (how many, their size, how far up it from and to, a share of its height) */
-const TOWER_CROWN = { size: [3.2, 2.6], face: [3, 2], faceSize: [1.6, 1.6], up: [0.3, 0.88] } as const;
+const TOWER_CROWN = { size: [3.2, 2.6], face: [3, 2], faceSize: [1.6, 1.6], up: [0.3, 0.88], faceSpread: 0.5 } as const;
 /** the roof's layers: how tall each band of rock is (m), the share of a band its step takes, and how far a band's
  *  underside overhangs the one over it (m) */
 const LAYER = { tall: 3.4, step: 0.3, overhang: 2.2 };
@@ -371,8 +373,7 @@ function tower(seed: number, thick: number, long: number): Geometry {
   for (let j = 0; j <= rows; j++) {
     const t = j / rows;
     for (let i = 0; i <= sides; i++) {
-      const a = (i % sides) / sides * TAU, top = j === rows ? brokenAt[i % sides] : 1;
-      const y = t * long * (j === rows ? top : 1);
+      const a = (i % sides) / sides * TAU, y = brokenHeight(t, long, brokenAt[i % sides]);
       const r = towerRadius(seed, thick, t, a, y);
       points.push(Math.cos(a) * r, y, Math.sin(a) * r);
     }
@@ -398,6 +399,19 @@ function tower(seed: number, thick: number, long: number): Geometry {
   return byFacing(hungRock(flat, seed));
 }
 
+/** how steeply a tower's break is eased in toward its top (a power of the way up: under 7, the rows only ever rise) */
+const BREAK_EASE = 6;
+
+/**
+ * The height of a tower's row `t` of the way up (m), `long` m tall, its side broken off at `top` of that: eased in
+ * over its top rows. Its rim alone stood at the break, below the row under it (0.88 to 1 of the way up, where that row
+ * was at 0.98), so its skin folded back on itself round its top: a crystal grown out of it read as out of the rock and
+ * inside the fold at once (Kenneth's round 17, "Some crystals appear to be floating still").
+ */
+function brokenHeight(t: number, long: number, top: number): number {
+  return t * long * (1 - (1 - top) * t ** BREAK_EASE);
+}
+
 /** A tower's radius (m) at angle `a` (rad, local: its points at (cos a, sin a)) and height `y`, `t` of the way up. */
 function towerRadius(seed: number, thick: number, t: number, a: number, y: number): number {
   const flute = valueNoise3(Math.cos(a) * 2.2, y * 0.04, Math.sin(a) * 2.2, seed) - 0.5;
@@ -407,6 +421,51 @@ function towerRadius(seed: number, thick: number, t: number, a: number, y: numbe
   const grain = valueNoise3(Math.cos(a) * 14, y * 1.6, Math.sin(a) * 14, seed + 4) - 0.5;
   return thick / 2 * (1 - 0.4 * t) * (1 + 0.5 * flute + 0.35 * lump + 0.12 * chip + 0.05 * grain)
     + 0.25 * strata * thick * 0.2;
+}
+
+/** How far inside a tower a point is (m), the tower as `tower(seed, thick, long)` draws it (its facets between its
+ *  nodes: `gridGround`) and the room lays it: turned `spin` about its axis, tilted `tilt` about z at its foot, stood
+ *  at (x, -FOOT, z). What its crystals are rooted in (`Ground`). */
+function towerGround(seed: number, thick: number, long: number, spin: number, tilt: number, x: number, z: number): Ground {
+  const cs = Math.cos(spin), ss = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const sides = TOWER_DETAIL.sides, rows = Math.max(12, Math.round(long / TOWER_DETAIL.row));
+  // (its broken top's heights and its peak, drawn from its stream as `tower` draws them)
+  const rng = mulberry(seed), brokenAt = Array.from({ length: sides }, () => 1 - rng() * 0.12);
+  const peak = long * (0.94 + rng() * 0.05);
+  const rimAt = (i: number): Vec3 => {
+    const a = ((i % sides) / sides) * TAU, y = long * brokenAt[i % sides], r = towerRadius(seed, thick, 1, a, y);
+    return new Vec3(r, y, 0);
+  };
+  const rim = Array.from({ length: sides + 1 }, (_, i) => rimAt(i));
+  // (its top: a fan from its rim's points to its peak over its middle, read straight down)
+  const rimOver = (q: Vec3): { r: number; y: number } => {
+    const f = ((((Math.atan2(q.z, q.x) + TAU) % TAU) / TAU) * sides), i = Math.floor(f) % sides, w = f - Math.floor(f);
+    return { r: rim[i].x * (1 - w) + rim[i + 1].x * w, y: rim[i].y * (1 - w) + rim[i + 1].y * w };
+  };
+  const cap = (q: Vec3): number => {
+    const over = rimOver(q);
+    return peak + (over.y - peak) * Math.min(1, Math.hypot(q.x, q.z) / over.r) - q.y;
+  };
+  const skin = gridGround({
+    cols: sides, rows, wraps: true,
+    node: (i, j, out) => {
+      const a = (i / sides) * TAU, t = j / rows, y = brokenHeight(t, long, brokenAt[i]);
+      const r = towerRadius(seed, thick, t, a, y);
+      out.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    },
+    cellOf: (q) => [(((Math.atan2(q.z, q.x) + TAU) % TAU) / TAU) * sides, (q.y / long) * rows],
+    into: (q, out) => out.set(-q.x, 0, -q.z).normalize(),
+  }, (q) => (q.y > 0 && Math.hypot(q.x, q.z) < rimOver(q).r ? cap(q) : -1));
+  const local = new Vec3();
+  return (p) => {
+    const qx = p.x - x, qy = p.y + FOOT, qz = p.z - z;
+    // (its tilt about z undone, then its spin about y: in its own frame, its points at (cos a, sin a) times its radius)
+    const tx = qx * ct + qy * st;
+    local.set(tx * cs - qz * ss, -qx * st + qy * ct, tx * ss + qz * cs);
+    if (local.y < 0) return -1;
+    const top = cap(local);
+    return Math.hypot(local.x, local.z) < 1e-4 ? top : Math.min(skin(local), top);
+  };
 }
 
 /** the heights a wall's face is read at for its nearest, from the water up past the towers' tops (m) */
@@ -499,6 +558,7 @@ function lightCrack(rng: () => number): Geometry {
 /** The cavern, built into `group` (its moving glints into `updaters`). */
 export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMaterial; loose: LitMaterial }): Cavern {
   const rng = mulberry(9157);
+  if (import.meta.env.DEV) CRYSTALS_GROWN.length = 0;
   // --- the island: its floor's skin out to the rim, the rim's lip, the cliffs under it to the water ---
   const islandUV = (u: number, p: Vec3): [number, number] => p.y > -0.4 ? [p.x / 4, p.z / 4] : [u * TAU * 14 / 4, p.y / 4];
   const top = new Mesh(grid(AROUND, TOP_RINGS, (u, v, at) => islandPoint(u * TAU, v - 1, at), islandShade, islandUV),
@@ -512,7 +572,7 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
   cliffs.name = 'cliffs';
   group.add(cliffs);
   // --- the cavern's walls: its slices round the middle ---
-  const slices: Cavern['slices'] = [], at: RockPoint = { p: new Vec3(), pushed: 0 };
+  const slices: Cavern['slices'] = [], sliceRock: Geometry[] = [], at: RockPoint = { p: new Vec3(), pushed: 0 };
   const cavernUV = (a: number) => (u: number, p: Vec3): [number, number] => [(a + u * TAU / SLICES) * 40 / 4, p.y / 4];
   const turnOf = (e: Vec3): number => Math.atan2(e.x, e.z);
   const wallShare = 0.72;
@@ -531,6 +591,7 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
     const mesh = new Mesh(g, M.rock);
     mesh.receiveShadow = true;
     slice.add(mesh);
+    sliceRock.push(g);
     // (cut away only while the eye stands within its own way round and out past its own nearest rock where a body is:
     // cut whenever the eye stood past the rock at the eye's own way, within 60° of it, every slice near the front went
     // as he stood by it, the far walls 30 m off among them, and the screen beside him went black: Kenneth's round 5)
@@ -606,13 +667,24 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
     slab.rotation.set((rng() - 0.5) * 0.3, rng() * TAU, (rng() - 0.5) * 0.3);
     ceiling.add(slab);
   }
-  // (clusters of crystal glowing up in the dark between them)
+  // (clusters of crystal glowing up in the dark between them, each shaft rooted in the roof as drawn: how far over its
+  // rock a point is)
+  const roofGround = gridGround({
+    cols: AROUND, rows: ROOF_ROWS, wraps: true,
+    node: (i, j, out) => out.copy(cavernAt((i / AROUND) * TAU - Math.PI, wallShare + (j / ROOF_ROWS) * (1 - wallShare), at).p),
+    cellOf: (p) => {
+      const a = Math.atan2(p.x, p.z), f = Math.min(1, Math.hypot(p.x, p.z) / (cavernReach(a) * 0.92));
+      return [((a + Math.PI) / TAU) * AROUND, (Math.acos(f) / (Math.PI / 2)) * ROOF_ROWS];
+    },
+    into: (_, out) => out.set(0, 1, 0),
+  }, (p) => p.y - roofOver(p.x, p.z));
+  growsOn('roof crystals', { geometries: [roof.geometry], shell: true });
   for (let k = 0; k < ROOF_CRYSTALS; k++) {
     const [x, z] = roofSpot(0.2, 0.8);
     // (growing down out of the roof, their rock sunk up into it)
     const down = new Vec3((rng() - 0.5) * 0.5, -1, (rng() - 0.5) * 0.5).normalize();
     const lay = growingFrom(new Vec3(x, roofOver(x, z) + 0.7, z), down, rng() * TAU);
-    crystalCluster(2100 + k, 1.6 + rng() * 0.8, rng, roofCrystals, lay);
+    crystalCluster(2100 + k, 1.6 + rng() * 0.8, rng, roofCrystals, lay, true, 1, roofGround);
   }
   addCrystals(ceiling, roofCrystals, glass, M.rock, 'roof crystals');
   // (the crack at the cleft's head the shaft comes down through: jagged slivers of pale light, joined at a hole)
@@ -652,12 +724,13 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       // (the tower leans by its tilt about its foot, its top up to 2 m off its foot's line: the crown and the face's
       // clusters laid where it stands as drawn, sunk into its rock and spreading no wider than it, or they hung in the
       // air beside it, Kenneth's round 16 "some crystals are floating as well (the large ones)")
-      const seed = 1300 + k * 7 + n, axis = (up: number): Vec3 => new Vec3(x - long * up * Math.sin(tilt),
+      growsOn('tower crystals', { geometries: [g], shell: false });
+      const seed = 1300 + k * 7 + n, ground = towerGround(seed, thick, long, spin, tilt, x, z), axis = (up: number): Vec3 => new Vec3(x - long * up * Math.sin(tilt),
         -FOOT + long * up * Math.cos(tilt), z);
       const crown = TOWER_CROWN.size[0] + towerRng() * TOWER_CROWN.size[1], topR = towerRadius(seed, thick, 0.9, 0, long * 0.9);
       crystalCluster(3100 + k * 9 + n, crown, towerRng, towerCrystals, growingFrom(axis(0.9),
         new Vec3(-Math.sin(turn) * 0.25, 1, -Math.cos(turn) * 0.25).normalize(), towerRng() * TAU), false,
-        Math.min(1, (topR * 0.8) / (crown * 0.55)));
+        Math.min(1, (topR * 0.8) / (crown * 0.55)), ground);
       // (crystals grown out of its face toward the island, glowing: what catches the eye across the water, Kenneth's
       // round 6 "invisible in every picture"; a stream of their own, so nothing placed after moves)
       for (let c = TOWER_CROWN.face[0] + Math.floor(towerRng() * TOWER_CROWN.face[1]); c > 0; c--) {
@@ -670,9 +743,12 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
         for (const d of [-0.2, -0.1, 0, 0.1, 0.2]) reach = Math.min(reach, towerRadius(seed, thick, up, local + d, long * up));
         const at = axis(up), face = reach * 0.9;
         const out = new Vec3(-Math.sin(toward), 0.45, -Math.cos(toward)).normalize();
-        crystalCluster(2600 + k * 9 + n * 3 + c, TOWER_CROWN.faceSize[0] + towerRng() * TOWER_CROWN.faceSize[1], towerRng,
-          towerCrystals, growingFrom(new Vec3(at.x - Math.sin(toward) * face, at.y, at.z - Math.cos(toward) * face), out,
-            towerRng() * TAU));
+        // (spread no wider than the face it grows from: across a tower's curve its lesser shafts stood off the face, or
+        // leant back into it, and were left out)
+        const size = TOWER_CROWN.faceSize[0] + towerRng() * TOWER_CROWN.faceSize[1];
+        crystalCluster(2600 + k * 9 + n * 3 + c, size, towerRng, towerCrystals,
+          growingFrom(new Vec3(at.x - Math.sin(toward) * face, at.y, at.z - Math.cos(toward) * face), out, towerRng() * TAU),
+          true, Math.min(1, (reach * TOWER_CROWN.faceSpread) / (size * 0.55)), ground);
       }
     }
   }
@@ -685,14 +761,40 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
   towerMesh.name = 'towers';
   group.add(towerMesh);
   // --- crystals: clusters growing out of the cliffs under the rim, glowing in the dark (no light of their own) ---
+  growsOn('cliff crystals', { geometries: [top.geometry, cliffs.geometry], shell: false });
+  // (each shaft rooted in the cliffs as drawn: their grid's points pushed straight out from the middle)
+  const cliffPoint = new Vec3();
+  const cliffGround = gridGround({
+    cols: CLIFF_AROUND, rows: CLIFF_ROWS, wraps: true,
+    node: (i, j, out) => {
+      islandPoint((i / CLIFF_AROUND) * TAU, j / CLIFF_ROWS, cliffPoint);
+      out.copy(cliffPoint);
+    },
+    cellOf: (p) => [(((Math.atan2(p.x, p.z) + TAU) % TAU) / TAU) * CLIFF_AROUND, (-(p.y + 0.2) / (DROP + 2)) * CLIFF_ROWS],
+    into: (p, out) => out.set(-p.x, 0, -p.z).normalize(),
+  });
   for (let k = 0; k < 16; k++) {
     const a = rng() * TAU;
     if (frontOf(a) > 0.2) continue;
-    const y = -3 - rng() * (DROP - 10), r = islandReach(a) * (1 - 0.1 * ease(0, 24, -y)) - 0.6;
+    // (its foot a little inside the cliff as drawn there, crags, ledges and all: set by the cliff's lean alone, most
+    // stood metres inside its crags or out from its cracks, and their shafts were left out)
+    const y = -3 - rng() * (DROP - 10);
+    islandPoint(a, -y / (DROP + 2), cliffPoint);
+    const r = Math.hypot(cliffPoint.x, cliffPoint.z) - 0.4;
     const out = new Vec3(Math.sin(a) * 0.8, 0.5, Math.cos(a) * 0.8).normalize();
-    crystalCluster(2200 + k, 0.9 + rng() * 0.8, rng, cliffCrystals, growingFrom(new Vec3(Math.sin(a) * r, y, Math.cos(a) * r), out, rng() * TAU));
+    crystalCluster(2200 + k, 0.9 + rng() * 0.8, rng, cliffCrystals,
+      growingFrom(new Vec3(Math.sin(a) * r, y, Math.cos(a) * r), out, rng() * TAU), true, 1, cliffGround);
   }
   addCrystals(group, cliffCrystals, glass, M.rock, 'cliff crystals');
+  // (how far past the walls' face a point is, as drawn: what their crystals are rooted in)
+  const faceAt: RockPoint = { p: new Vec3(), pushed: 0 };
+  const wallGround = gridGround({
+    cols: WALL_AROUND, rows: WALL_ROWS, wraps: true,
+    node: (i, j, out) => out.copy(cavernAt((i / WALL_AROUND) * TAU - Math.PI / SLICES, (j / WALL_ROWS) * wallShare, faceAt).p),
+    cellOf: (p) => [((Math.atan2(p.x, p.z) + Math.PI / SLICES) / TAU) * WALL_AROUND,
+      ((p.y + FOOT) / (WALLS_TO + FOOT)) * WALL_ROWS],
+    into: (p, out) => out.set(p.x, 0, p.z).normalize(),
+  }, roofGround);
   // --- clusters of crystal growing out of the walls, their rock sunk into it, a few together where a vein comes out
   // (they were lines of small shards held off the rock, which read as floating: Kenneth's round 5) ---
   for (let k = 0; k < VEINS; k++) {
@@ -705,7 +807,9 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       // (sunk a little into the rock behind where its face is)
       const p = at.p.clone().addScaledVector(inward, -0.7);
       const slice = ((Math.round(turn / (TAU / SLICES)) % SLICES) + SLICES) % SLICES;
-      crystalCluster(2300 + k * 3 + n, 1.4 + rng() * 1.2, rng, wallCrystals[slice], growingFrom(p, inward, rng() * TAU));
+      growsOn('wall crystals', { geometries: [...sliceRock, roof.geometry], shell: true });
+      crystalCluster(2300 + k * 3 + n, 1.4 + rng() * 1.2, rng, wallCrystals[slice], growingFrom(p, inward, rng() * TAU),
+        true, 1, wallGround);
     }
   }
   for (const [n, parts] of wallCrystals.entries()) {

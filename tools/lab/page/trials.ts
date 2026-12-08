@@ -15,6 +15,7 @@ import { stoneChecked } from './trialsStone';
 import { cavernChecked } from './trialsCavern';
 import { tunnelChecked } from './trialsTunnel';
 import { spiresChecked } from './trialsSpires';
+import { crystalsChecked } from './trialsCrystals';
 import { trackerChecked } from './trialsTracker';
 import { chamberUnarmed, yardArmed } from './trialsUnarmed';
 import { G } from '../../../src/state';
@@ -278,6 +279,8 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   found.push(tunnel);
   const spires = spiresChecked(options.canary);
   found.push(spires);
+  const crystals = crystalsChecked(options.canary);
+  found.push(crystals);
   const stone = await stoneChecked(lab, moments, options.canary);
   found.push(stone);
   found.push(await leaveChamber(lab, moments));
@@ -288,7 +291,7 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   const problems = found.flatMap((f) => f.problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caught = (canaryShut?.caught ?? false) && ways.caught && stone.caught && cavern.caught && tracker.caught
-    && tunnel.caught && spires.caught && (yard?.caught ?? false);
+    && tunnel.caught && spires.caught && crystals.caught && (yard?.caught ?? false);
   const lockSeen = canaryShut?.caught ? 'found' : 'unseen';
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the crack's lock let go: ${lockSeen}`
     + `; the way round the hall's west side blocked: ${ways.caught ? 'found' : 'unseen'}`
@@ -297,6 +300,7 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
     + `; the card's title on one line: ${tracker.caught ? 'found' : 'unseen'}`
     + `; a slice across from the eye cut: ${tunnel.caught ? 'found' : 'unseen'}`
     + `; a rock moved onto a spire: ${spires.caught ? 'found' : 'unseen'}`
+    + `; a tower's shaft lifted off its rock: ${crystals.caught ? 'found' : 'unseen'}`
     + `; armed and the dummies named in the yard itself: ${yard?.caught ? 'found' : 'unseen'})`);
   const missed = caught ? [] : ['canary: a planted fault went unseen'];
   return { text: lines.join('\n'), problems: [...problems, ...missed], moments };

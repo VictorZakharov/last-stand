@@ -26,7 +26,7 @@ import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
 import { keepApart, mergeRoom, type Room } from '../rooms';
 import { buildCavern } from '../trials/cavern';
-import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from '../trials/crystals';
+import { crystalCluster, crystalMaterial, growingFrom, growsOn, type CrystalParts } from '../trials/crystals';
 import { bracket, lantern } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
 import { buildPortal } from '../trials/portal';
@@ -358,6 +358,9 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // (each a heart and lesser shafts out of a rocky foot, small ones round it: Kenneth's round 5, "crystals need work")
   const crystal = crystalMaterial(1);
   const lights: PointLight[] = [], grown: CrystalParts = { shafts: [], rock: [] };
+  // (the island as drawn under them, its floor's skin and its cliffs: dev builds record it for `lab trials`)
+  const island = ['island', 'cliffs'].map((name) => (group.getObjectByName(name) as Mesh).geometry);
+  growsOn('floor crystals', { geometries: island, shell: false });
   for (const a of [-1.62, -0.92, 1.4, 2.45]) {
     const r = guardReach(a) - 0.7, x = Math.sin(a) * r, z = Math.cos(a) * r;
     crystalCluster(2600 + Math.round(a * 10), 1.1 + rng() * 0.4, rng, grown, growingFrom(new Vec3(x, -0.1, z),

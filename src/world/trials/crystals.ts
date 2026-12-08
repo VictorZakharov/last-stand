@@ -140,19 +140,99 @@ function base(seed: number, size: number): Geometry {
 /** What a cluster is made of, in its own frame or laid where it grows: its shafts and its rock. */
 export interface CrystalParts { shafts: Geometry[]; rock: Geometry[] }
 
+/** How far inside the rock it grows from a point is (m; out of it, less than 0), as drawn: what roots a shaft. */
+export type Ground = (p: Vec3) => number;
+
+/** where a shaft's foot starts in its cluster's frame (a share of the cluster's size under 0: in its rock's heart,
+ *  never at its skin); how deep in its ground each corner of a shaft's foot is sunk (m: the ground is read off the
+ *  drawn facets, `gridGround`, so a hair past them; 25 cm, as the smooth shape needed, buried most small shafts and
+ *  they were left out); the furthest a shaft is pushed back to reach it, as a share of its length; the least of it
+ *  left out of the rock; the points read along it; how near the rock a point along it may come once out (m) */
+const ROOT = { foot: 0.12, sunk: 0.1, push: 0.6, shown: 0.35, along: 24, clear: 0.04 } as const;
+
+/** The points of one shaft (`shaft`: six sides of nine, a side's first point a corner of its foot, its last the
+ *  tip): where to read its foot and tip in a laid geometry. */
+const SHAFT_POINTS = { side: 9, tip: 8 } as const;
+
+/**
+ * Shaft `g`, as laid, pushed back along itself until every corner of its foot is `ROOT.sunk` m inside `ground`, or
+ * null where it can't be (pushed further than `ROOT.push` of it, or less than `ROOT.shown` of it left out) or where
+ * past where it comes out it runs into rock again (a shaft leaning across a tower's curve stabbed into it). From
+ * Kenneth's round 17, "Some crystals appear to be floating still": a tower's face clusters' shafts stood on a plane
+ * square to their way out, tilted up off the face and flat across its curve, their feet in the air before it.
+ */
+function rooted(g: Geometry, ground: Ground): Geometry | null {
+  const p = g.attributes.position;
+  const corners = Array.from({ length: 6 }, (_, k) => new Vec3().fromBufferAttribute(p, k * SHAFT_POINTS.side));
+  const tip = new Vec3().fromBufferAttribute(p, SHAFT_POINTS.tip);
+  const foot = corners.reduce((sum, c) => sum.add(c), new Vec3()).multiplyScalar(1 / 6);
+  const long = tip.distanceTo(foot), way = tip.clone().sub(foot).normalize();
+  // (how far back it goes: the least that sinks its shallowest corner)
+  let back = 0;
+  for (const corner of corners) {
+    let step = 0;
+    // (stepped by how far short it is, the ground read as a distance: never less than 2 cm)
+    for (let short = ROOT.sunk - ground(corner); short > 0 && step <= long * ROOT.push;) {
+      step += Math.max(0.02, short * 0.7);
+      short = ROOT.sunk - ground(corner.clone().addScaledVector(way, -step));
+    }
+    back = Math.max(back, step);
+  }
+  if (back > long * ROOT.push) return null;
+  // (every corner sunk as far back as the deepest needs: a shaft leaning out near a tower's narrow top, pushed back
+  // for one corner, took another out of its side)
+  if (corners.some((corner) => ground(corner.clone().addScaledVector(way, -back)) < ROOT.sunk)) return null;
+  // (along it from its foot, as pushed: out of the rock once, and never in again)
+  let out = -1;
+  for (let k = 1; k <= ROOT.along; k++) {
+    const f = k / ROOT.along, inside = ground(foot.clone().addScaledVector(way, f * long - back)) > -ROOT.clear;
+    if (out < 0 && !inside) out = f;
+    if (out >= 0 && inside) return null;
+  }
+  if (out < 0 || 1 - out < ROOT.shown) return null;
+  return back ? g.translate(-way.x * back, -way.y * back, -way.z * back) : g;
+}
+
+/** The rock a cluster grows out of as drawn: its meshes' geometries in the room's frame, and whether they're a solid's
+ *  skin (a tower, the island: the rock inside them) or a shell round the air (the cavern's walls and roof). */
+export interface DrawnGround { geometries: Geometry[]; shell: boolean }
+
+/** A cluster as grown: its kind, its shafts and its rock as laid, and the rock it grows out of as drawn. */
+export interface Grown {
+  kind: string;
+  shafts: Geometry[];
+  rock: Geometry | null;
+  ground: DrawnGround | null;
+  /** what its shafts were rooted by, if anything (a check names where it and the drawn rock disagree) */
+  rootedBy: Ground | null;
+}
+
+/** Every cluster grown since the room was last built (dev builds alone): `lab trials` tests each shaft's foot against
+ *  its own rock and the rock it grows out of as drawn, not as `Ground` reads it. */
+export const CRYSTALS_GROWN: Grown[] = [];
+
+/** what the clusters grown next are of, for `CRYSTALS_GROWN` */
+let growing: { kind: string; ground: DrawnGround | null } = { kind: 'crystals', ground: null };
+
+/** The clusters grown next are of `kind`, out of `ground` as drawn (dev builds record them: `CRYSTALS_GROWN`). */
+export function growsOn(kind: string, ground: DrawnGround | null): void {
+  growing = { kind, ground };
+}
+
 /** A cluster `size` m across, its rock at its foot sunk below 0 and its shafts growing up (+y) out of it, the largest
  *  leaning least; `rock` false leaves its rock off (one grown out of a cliff's own rock); `spread` how far round its
  *  heart its lesser shafts stand (a share of its own: a tower's crown spreads no wider than the tower's top). Into
- *  `into`, laid by `at`. */
+ *  `into`, laid by `at`; `ground` the rock it grows out of, if it's read (`rooted`): each shaft is sunk into it, or
+ *  left out. */
 export function crystalCluster(seed: number, size: number, rng: () => number, into: CrystalParts, at: Mat4,
-  rock = true, spread = 1): void {
+  rock = true, spread = 1, ground?: Ground): void {
   const tint = Math.floor(rng() * TINTS.length);
   const glass = [0.05 + rng() * 0.04, 0.12 + rng() * 0.06, 0.16 + rng() * 0.06];
   const parts: Geometry[] = [];
   const grow = (thick: number, long: number, x: number, z: number, lean: number, own: number): void => {
     const g = shaft(thick, long, own, glass, rng);
     const turn = new Quat().setFromAxisAngle(new Vec3(Math.cos(Math.atan2(x, z)), 0, -Math.sin(Math.atan2(x, z))), lean);
-    g.applyMatrix4(new Mat4().compose(new Vec3(x, size * 0.06, z), turn, new Vec3(1, 1, 1)));
+    g.applyMatrix4(new Mat4().compose(new Vec3(x, -size * ROOT.foot, z), turn, new Vec3(1, 1, 1)));
     g.rotateY(rng() * 0.3);
     parts.push(g);
   };
@@ -171,8 +251,15 @@ export function crystalCluster(seed: number, size: number, rng: () => number, in
     grow(size * (0.03 + rng() * 0.04), size * (0.14 + rng() * 0.3), Math.sin(a) * r, Math.cos(a) * r,
       0.4 + rng() * 0.6, rng() < 0.6 ? tint : Math.floor(rng() * TINTS.length));
   }
-  for (const g of parts) into.shafts.push(g.applyMatrix4(at));
-  if (rock) into.rock.push(base(seed, size).applyMatrix4(at));
+  const shafts: Geometry[] = [];
+  for (const g of parts) {
+    const laid = g.applyMatrix4(at), kept = ground ? rooted(laid, ground) : laid;
+    if (kept) shafts.push(kept);
+  }
+  into.shafts.push(...shafts);
+  const lump = rock ? base(seed, size).applyMatrix4(at) : null;
+  if (lump) into.rock.push(lump);
+  if (import.meta.env.DEV) CRYSTALS_GROWN.push({ ...growing, shafts, rock: lump, rootedBy: ground ?? null });
 }
 
 /** The matrix laying a cluster at `p` growing out along `out` (one long), turned `spin` about it. */
