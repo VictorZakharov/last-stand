@@ -182,22 +182,25 @@ function flatRelief(): Relief {
   return { half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false };
 }
 
-/**What an island built by `buildIsland` has of its own, the chamber's (`CHAMBER_ISLAND`) or the Trial's battleground's
- *(world/houses/trialsDeep.ts, its shape `shapedAs` in trials/shape.ts): its room's id; the tunnel he comes down and its
- *portal (the chamber's alone), or the Trial's ruins and the floor kept clear of loose rock round the stone they stand
- *on (`fightFloor`, m: 0 for none); how many tries at a rock on the island, how many stones and blocks along its rim and
- *the reach the kerb is laid at (m: more of each for a larger island); the fog's far end (m); the cold light over the
- *way in (`above`: its z, NaN for the cavern's front over the tunnel's mouth, its height, reach and strength); and the
- *stream its rocks are drawn from.
+/**
+ * What an island built by `buildIsland` has of its own, the chamber's (`CHAMBER_ISLAND`) or the Trial's battleground's
+ * (world/houses/trialsDeep.ts, its shape `shapedAs` in trials/shape.ts): its room's id; the tunnel he comes down and
+ * its portal (the chamber's alone), or the Trial's ruins and the floor kept clear of loose rock round the stone they
+ * stand on (`fightFloor`, m: 0 for none); how many tries at a rock on the island, how many stones and blocks along its
+ * rim and the reach the kerb is laid at (m: more of each for a larger island); the fog's far end (m); the cold light
+ * over the way in (`above`: its z, NaN for the cavern's front over the tunnel's mouth, its height, reach and
+ * strength); how much more of the sky's and the ground's light it has than the chamber's (`lit`, times: a larger
+ * island's floor stands further from its lights); and the stream its rocks are drawn from.
  */
 export interface IslandOpts {
   id: RoomId; tunnel: boolean; ruins: boolean; fightFloor: number; rocks: number; rim: number; rimBlocks: number;
-  kerbAt: number; fog: number; above: { z: number; high: number; reach: number; strength: number }; seed: number;
+  kerbAt: number; fog: number; above: { z: number; high: number; reach: number; strength: number }; lit: number;
+  seed: number;
 }
 /** the chamber's island */
 const CHAMBER_ISLAND: IslandOpts = {
   id: 'trials', tunnel: true, ruins: false, fightFloor: 0, rocks: 40, rim: 120, rimBlocks: 18, kerbAt: 13, fog: 160,
-  above: { z: NaN, high: 6, reach: 16, strength: 70 }, seed: 9161,
+  above: { z: NaN, high: 6, reach: 16, strength: 70 }, lit: 1, seed: 9161,
 };
 
 /** The chamber. */
@@ -220,6 +223,9 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     // (the fallen boulders and the tunnel's steps and rockfall: the granite's grain, their colour their vertices')
     stones: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.8, 1.5), map: null, vertexColors: true, roughness: 0.9 }),
     iron: new LitMaterial({ color: 0x2b2826, roughness: 0.78, metalness: 0.45 }),
+    // (the Trial's broken columns: the granite's relief alone, its colour a pale worn grey: in the Waking Stone's own
+    // dark picture they stood as black cut-outs against the shaft, whatever their colour)
+    ruin: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.7, 1.6), map: null, color: 0x8c949c, roughness: 0.9 }),
     panes: nearGlow(new UnlitMaterial({ color: new Color(0xffb35a).multiplyScalar(2.2) })),
   };
   // --- the cavern, the island and the drop ---
@@ -413,7 +419,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     group.add(bend);
   }
   // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
-  if (o.ruins) buildRuins(group, { loose: M.loose, stones: M.stones, iron: M.iron }, obstacles);
+  if (o.ruins) buildRuins(group, { loose: M.ruin, stones: M.stones, iron: M.iron }, obstacles);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---
   const stone = buildStone(group, updaters, M.loose);
   obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: STONE.high });
@@ -477,7 +483,11 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   keepApart(stone.group);
   mergeRoom(group);
   return {
-    id, group, look: { ...LOOK, fog: { ...LOOK.fog!, far: o.fog } }, wall, obstacles, seats: [],
+    id, group, wall, obstacles, seats: [],
+    look: {
+      ...LOOK, fog: { ...LOOK.fog!, far: o.fog }, envIntensity: LOOK.envIntensity! * o.lit,
+      hemi: { ...LOOK.hemi!, intensity: LOOK.hemi!.intensity * o.lit },
+    },
     relief: tunnel ? tunnelRelief() : flatRelief(),
     update(dt, t) { for (const u of updaters) u(dt, t); },
     cutAway(eye) { for (const s of sides) s.group.visible = !s.outside(eye); },

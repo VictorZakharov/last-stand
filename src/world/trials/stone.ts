@@ -41,9 +41,10 @@ export function wakeStone(): void {
  *  you up"): the place they circle instead (his chest, in the world), and how far they've gone to it (0 to 1) */
 const PULL = { to: new Vec3(), share: 0 };
 /** How the stone's shards circle round the hero as he rises: each its reach from his middle (m), how high up and down
- *  him it goes (m), how much faster it goes round, and how much larger it grows as it comes (its size times
- *  1 + this) */
-const ROUND_HIM = { reach: [1.1, 1.9] as const, high: 1.3, faster: 3.2, grow: 0.35 };
+ *  him it goes (m), how much faster it goes round, and how much it grows as it comes (its size times
+ *  1 + this: less than 1, it shrinks) */
+// (wide of him and smaller as they come: round 15's first, close and grown, hid him from the camera)
+const ROUND_HIM = { reach: [2.4, 3.3] as const, high: 1.1, faster: 2.4, grow: -0.4 };
 /** The stone's shards drawn off it to circle `at` (his chest, in the world), `share` of the way there (0: round the
  *  stone, as ever; game/trialRise.ts eases it). */
 export function pullShards(at: Vec3 | null, share: number): void {
