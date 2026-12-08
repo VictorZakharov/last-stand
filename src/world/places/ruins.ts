@@ -18,8 +18,9 @@ import { G } from '../../state';
 import { pr1130WayOpen } from '../../loot/pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
 import { boxWithUV } from '../props';
 import { brokenShaft, outcropStone } from '../trials/crack';
-import { buildStair, lantern, STAIR_BACK } from '../trials/stair';
-import { STAIR } from '../../data/trials';
+import { buildStair, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
+import { CHAMBER, STAIR } from '../../data/trials';
+import { flashFree, type LightSlot } from '../../fx/lights';
 import { mulberry, TAU } from '../../util';
 import type { PlaceKit } from '../placeKit';
 
@@ -45,6 +46,11 @@ const POSTS: readonly (readonly [number, number, number])[] = [
 ];
 /** a lantern post: its side and height (m) */
 const POST = { side: 0.32, tall: 2.3 };
+/** the cold light coming up the stair from the depths (a pooled light): where it stands, up from the landing's floor
+ *  and toward the court from the door (m), its strength by night and once the way is open (candela), its reach (m),
+ *  how near the hero must be for it to be held (m), and how long it outlasts the last frame that held it (s: the
+ *  village's updaters stop as a run, a room or the hall is shown, and it goes out of itself then) */
+const DEPTHS = { up: 2.4, out: 2.6, night: 13, open: 8, reach: 15, near: 30, outlasts: 0.2 };
 
 /** The ruins and the stair. */
 export function build(kit: PlaceKit): void {
@@ -95,6 +101,9 @@ export function build(kit: PlaceKit): void {
   // (shut till the quest is begun: fallen stone at its foot; open, the glyphs and the light up it wake, brighter
   // by night)
   let open = 0;
+  const [dx, dz] = fromStair(0, STAIR_BACK + DEPTHS.out);
+  const depthsAt = { x: dx, y: STAIR_FOOT + DEPTHS.up, z: dz };
+  let depths: LightSlot | null = null, depthsBorn = -1;
   kit.updaters.push((dt, t) => {
     const started = (G.profile as { questTrials?: { started?: boolean } }).questTrials?.started;
     const begun = started || pr1130WayOpen() ? 1 : 0; // PR 1130's test progress
@@ -104,6 +113,20 @@ export function build(kit: PlaceKit): void {
     stair.glyphs.opacity = (0.18 + 0.42 * night + 0.4 * open) * breathe;
     stair.breath.opacity = (0.12 + 0.28 * night + 0.45 * open) * breathe;
     stair.rubble.visible = open < 0.5;
+    // (by night the stair stood near black under the hall's shadow, its stone lit by nothing: the light up it from
+    // the depths lights its walls, steps and court, held only while he's near, so the pool's lights stay free)
+    const p = G.player?.pos;
+    const near = p ? Math.hypot(p.x - depthsAt.x, p.z - depthsAt.z) < DEPTHS.near : false;
+    const strength = (DEPTHS.night * night + DEPTHS.open * open) * breathe;
+    if (!near || strength < 0.3) return;
+    if (!depths || depths.born !== depthsBorn) {
+      depths = flashFree({ color: CHAMBER.vein, intensity: strength, distance: DEPTHS.reach, life: DEPTHS.outlasts,
+        hold: DEPTHS.outlasts, pos: depthsAt });
+      depthsBorn = depths?.born ?? -1;
+      return;
+    }
+    depths.peak = strength;
+    depths.hold = DEPTHS.outlasts;
   });
   // --- the court of old paving before it: slabs a little off each other, some gone, some cracked across ---
   for (let up = 0.35; up < COURT.up; up += COURT.slab) {

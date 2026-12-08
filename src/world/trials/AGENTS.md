@@ -106,23 +106,20 @@ very tall, its edge guarded but the drop plain).
   the hero stood at it is lit, not glared (round 5, k9). It stirs as he comes within `STIR.near` (6.5 m: its
   swell, twist, rings and shards quicken, it lifts a little, `stoneSounds.stir`) and settles past `STIR.far`;
   touched (`wakeStone`, from the quest's use) it twists and rises for `WAKE.for` s with `stoneSounds.wake`.
-- `tunnel.ts`: where he arrives (round 5, k1 to k3): a twisting tunnel from the crevice he came down, blocked
-  behind him by fallen rock (`rockfall`; round 6, k12: round 5's was "a neat vertical stack of identical faceted
-  balls in a slot"): a heap of 64 slabs, wedges and blocks dropped across the passage's mouth where its slope
-  stands, larger low, tilted every way, its top 2.3 m up (`JAM.heap`, under the roof: filled to it, no light
-  showed); three slabs leaning across its foot; chockstones wedged higher in the crack where it's narrow (placed
-  where it was still wide, they came out 3 to 4 m across), every piece of it fresh-broken (`RUBBLE_FRESH`: round 8,
-  in the dark its weathered pieces read as soft grey lumps, Kenneth's "the boulders there need work"; their pale
-  broken faces against their dark skins show each piece's edges by the lantern's light, which reaches it now, 20
-  strong over 12 m, `TUNNEL_LANTERN`); scree and gravel spilled forward, banks of dust at its
-  foot. **Round 15** (Kenneth's 329: "better rocks at entry, with an actual hole that you came from"): the crack past
-  the heap is a dead end (`CRACK_FROM`, `CRACK_TO`, its end bulged back with noise and buried in the heap), and the
-  hole he came down is a shaft up through the roof over the heap (`SHAFT`: a ragged funnel 26 rows high, leaning,
-  its foot bitten into the roof, its rock catching the sky cold up its last metres; roots hanging from its rim; a sky
-  disc at its top and three crossed planes of daylight fading to their edges, all in the roof's node, so from above,
-  the roof cut away, no beam stands over the passage: a cone of light read as a door), 22 fresh pieces heaped under it,
-  three wedges caught on ledges up it (a slab chockstone read as a lid), broken treads among them. The sliver of
-  daylight up the crack went with it. The way stays shut by the tunnel's bounds. **The walls** (round 15, 330): strata
+- `tunnel.ts`: where he arrives (round 5, k1 to k3): a twisting tunnel from the way he came down. Its end behind
+  him was a rockfall (rounds 6 to 8: 64 fresh-broken slabs, wedges and blocks heaped across the passage) and in
+  round 15 a shaft up through the roof over it, roots and a sky at its head, daylight down it; from the manager's
+  round 15 ("tunnel end as a stone staircase fading into glowing mist") both went, as they read as a cave-in rather
+  than the way from the ruins. Now the old stair goes up there (`upStair`, `UP`): 11 steps of the builders' dressed
+  stone (`dressedBlock`), two blocks across each at a wandering joint, solid down into the floor, low walls of
+  blocks either side rising with it under a coping stone, as the sunken stair outside; the roof rises over it
+  (`roofBase` by x too) and the passage runs on 1.2 m past its head to a ragged end (`crackEnd`, reaching the risen
+  roof). It goes up into mist (`mist`, `MIST`): 7 veils across the passage, each thicker up the stair, the last a
+  wall of glow, each thickest low over the steps and fading to the walls and roof, additive in its vertices' colours,
+  in the roof's node so from above they're cut away with it; its first veil 2.1 m up the stair from its foot (at 1.1
+  the arrival's camera stood behind it and the lower screen washed pale). The steps paler and colder the higher up
+  they stand (`misted`: the mist's glow in their colours, no light of its own; the room's 10 are spent). A body is
+  kept off it at its foot by the tunnel's bounds (`TUNNEL.end`). **The walls** (round 15, 330): strata
   lips and dark seams (`STRATA`), scree at their foot (`wallFoot`), their sheets an indexed grid creased at
   `WALL_CREASE` (flat-shaded, the finer walls read as a checker of light and dark triangles). **Seen from above**
   (331: "Should not be able to zoom out of tunnel and see all around it"): dark rock reaches out 9 m from the walls'
@@ -154,7 +151,7 @@ very tall, its edge guarded but the drop plain).
   the frame like the wall), and `trials-towers-eye` the same from the rim at a man's eyes.
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
   glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
-  the tunnel's bend lantern (orange, 20 strong over 12 m, reaching the rockfall). The far lamps are emissive alone.
+  the tunnel's bend lantern (orange, 20 strong over 12 m, reaching the stair up at its end). The far lamps are emissive alone.
 - **The kerb** (round 15, 11: "more obvious where you can and where you cant go"): a ring of low dressed blocks
   (`KERB` in houses/trials.ts, `dressedBlock`) along the guard, 0.3 m outside it, gaps at the crevices and a share
   missing, so the line he stops at is drawn on the floor.

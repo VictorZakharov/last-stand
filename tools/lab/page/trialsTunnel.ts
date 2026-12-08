@@ -101,12 +101,12 @@ async function wayInPictured(lab: Lab, moments: Pictured[]): Promise<void> {
   const enter = insideOf('trials');
   const arrive: readonly [number, number] = [enter.x, enter.z];
   moments.push(await shotAt(lab, 'trials-tunnel-arrive', arrive, enter.facing, 'where he arrives, the tunnel ahead'));
-  const crevice = 'behind him where he arrives: the crack he came down, blocked by fallen rock';
+  const crevice = 'behind him where he arrives: the old stair he came down, going up into the glowing mist';
   moments.push(await shotAt(lab, 'trials-tunnel-crevice', [CLIMB.stand[0] + 1.6, CLIMB.stand[1]], -Math.PI / 2, crevice));
-  // (looking up the crack over the fallen rock, at the daylight's sliver high up where he came down)
+  // (looking up the stair from below, its head lost in the mist where he came down)
   const upEye = new Vec3(TUNNEL.end + 3.4, TUNNEL.rise + 1.1, CREVICE_Z + 0.9);
   const upAt = new Vec3(TUNNEL.end - 2.4, TUNNEL.rise + 4.6, CREVICE_Z);
-  moments.push(await freeShot(lab, 'trials-tunnel-crevice-up', upEye, upAt, 'up the crack: the rockfall, the daylight'));
+  moments.push(await freeShot(lab, 'trials-tunnel-crevice-up', upEye, upAt, 'up the stair: its head lost in the mist'));
   const bend = 'round the bend, the lantern on its bracket, the stairs going down';
   moments.push(await shotAt(lab, 'trials-tunnel-bend', [-1.6, 22], Math.PI * 0.75, bend));
   moments.push(await shotAt(lab, 'trials-tunnel-stairs', STAIRS_FROM, Math.PI, 'at the stairs\' head, looking down'));
