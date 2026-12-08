@@ -1,7 +1,7 @@
 # `src/world/trials`
 
 The Trials' places as built: the Stone Chamber under the ruins (`houses/trials.ts` puts these pieces together) and
-the split rock of the crack in the ruins behind the hall (`places/ruins.ts`). The rules across the game are the
+the sunken stair down to it in the ruins behind the hall (`places/ruins.ts`). The rules across the game are the
 [root AGENTS.md](../../../AGENTS.md); the world's are [`src/world/AGENTS.md`](../AGENTS.md).
 
 The chamber as Kenneth asked for it in his review of #1130: "cave wayyyy too small, and it should be like an island
@@ -46,7 +46,8 @@ very tall, its edge guarded but the drop plain).
   lamps as emissive boxes (no light: the pool is spent), the water a dark emissive plane with three sets of soft
   glints (soft slivers: hard points read as confetti) and two layers of haze down the drop. Colour is the vertices'
   (strata, recesses), over the `rock` map's relief alone.
-- `crack.ts`: the crack, an outcrop about a head and a half high (`FACE.tall` 2.7 m): one weathered boulder split
+- `stair.ts`: the way down from the village since round 14 (Kenneth: "move entry, redo it, make entry wiser"): a stair 3.6 m wide sunk into the ground, 13 steps of split coping down to a flagged landing and an arched door into the hill (voussoirs, a keystone, jambs carved with glyphs, a dark passage beyond), coursed side walls under a ragged parapet, two gate pillars at its head (the west whole with a capital and an arch's springing, the east broken, its stones fallen on the court), each with glyphs up its face and a lantern on the stair's side. Fallen stone chokes its landing while the way is shut (`rubble`); the glyphs and the light up from the door (`breath`) wake as it opens and by night (their opacities, set by `places/ruins.ts`). Built in its own frame (x across, -z down), placed at `CRACK` turned by its facing.
+- `crack.ts`: the ruins' stones now (`outcropStone`, `weathered`, `brokenShaft`); round 13's split boulder (below) is gone with the crack. Round 13's crack was an outcrop about a head and a half high (`FACE.tall` 2.7 m): one weathered boulder split
   top to bottom (`splitHalf`: both halves from one seed, its points past the zigzag laid onto it, the halves drawn
   apart by the split's width, a finger's at its head and a hand's at its foot, leaning off it a little), boulders
   stacked round it (`STONES` in ruins.ts), in the village's field stones' material (`M.fireStones`) and colours

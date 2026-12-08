@@ -1,7 +1,7 @@
 // Hollis's second quest, the way into the Trials (from Kenneth's design; data/trials.ts): once this hero has reached
 // wave 15 on a battleground, Brother Hollis asks him to find what lies under the ruins behind the hall of heroes. Till
-// he takes it up the crack between the ruins doesn't open (`lockRoom`: its hold says the rocks don't budge); taken up,
-// the crack takes him down into the stone chamber, and walking into it is the quest's step done. The stone at its
+// he takes it up the sunken stair in the ruins stays shut (`lockRoom`: its hold says fallen stone blocks it); taken up,
+// the stair takes him down into the stone chamber, and walking into it is the quest's step done. The stone at its
 // middle shows his class's trial (ui/screens/trials), whose fight is part 2's.
 // Each hero takes it up for himself (classes share no progress), kept in his profile. Co-op: each game sees its own
 // hero's quest alone and nothing is sent; a guest joined to a host already in the chamber is put there with him.

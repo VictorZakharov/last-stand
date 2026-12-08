@@ -1,58 +1,52 @@
-// The old ruins behind the hall of heroes (data/trials.ts `RUINS`, `CRACK`; its object data/places/ruins.ts): what's
-// left of a building older than the village, near the hall's foundation: stubs of its walls in courses of worn
-// ashlar broken off at ragged heights, a column's stump and its drums fallen in the grass, blocks lying where they
-// fell; and between them an outcrop of the hill's rock, a boulder split by a dark crack, the way down into the chamber
-// (game/trialsQuest.ts keeps it shut until Hollis's quest is begun). Always there, for every hero. In the village's own
-// materials, so it's lit and thinned as what stands free round it is; its circles into the obstacles, never the wall
-// (the wall bounds the village from its middle out). Built with the village's other places by world/places.ts.
-import {
-  AdditiveBlending, Color, floats, Mesh, Node, UnlitMaterial, type Geometry, type Material,
-} from '../../engine/api/index.ts';
+// The old ruins behind the hall of heroes (data/trials.ts `RUINS`, `CRACK`, `STAIR`; its object data/places/ruins.ts):
+// what's left of a building older than the village, over the whole ground between the hall's back wall and the
+// palisade, reached round either side of the hall (Kenneth's round 14: "More decor in the back, more ruins, more
+// detail, make sure accesible from both sides, move entry, redo it, make entry wiser as well"). On the hall's middle
+// line the sunken stair goes down into the hill (world/trials/stair.ts), a court of old paving before it; to the west
+// an old shrine's corner, its walls in courses broken off at ragged heights, a fallen column and a statue's plinth
+// with only its feet left; to the east a colonnade, two columns still carrying their architrave, one broken, one a
+// stump, its drums fallen in the grass; behind the stair the hill's boulders heaped against the palisade; blocks and
+// rubble lying where they fell; and old flagstones along the ways round the hall to it. In the village's own
+// materials, so it's lit and thinned as what stands free round it is; its circles into the obstacles, never the wall,
+// each way round the hall left clear (`lab trials` walks both). The way down is shut till Hollis's quest is begun
+// (game/trialsQuest.ts): fallen stone chokes its foot till then, and its glyphs and the light up it wake as it opens.
+// Built with the village's other places by world/places.ts.
+import { Mesh, Node, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { CHAMBER, CRACK, RUINS } from '../../data/trials';
-import { nearGlow } from '../../core/materials';
+import { alongPath, BACK_PATHS, CRACK, RUINS_BARE } from '../../data/trials';
 import { G } from '../../state';
-import { boulderGeo, boxWithUV } from '../props';
-import { brokenShaft, FACE, outcropStone, splitHalf, splitOutline } from '../trials/crack';
+import { pr1130WayOpen } from '../../loot/pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
+import { boxWithUV } from '../props';
+import { brokenShaft, outcropStone } from '../trials/crack';
+import { buildStair, lantern, STAIR_BACK } from '../trials/stair';
+import { STAIR } from '../../data/trials';
 import { mulberry, TAU } from '../../util';
 import type { PlaceKit } from '../placeKit';
 
-/** how far into the split its dark back stands (m from the mouth), and the split boulder's seed */
-const SPLIT_BACK = FACE.back + 0.2, SPLIT_SEED = 47;
-/** the outcrop's loose boulders: each across and out from the crack's mouth (m), how high its middle stands (m), how
- *  round it is (m) and a seed; the first two its shoulders, one wedged up behind, the rest lying at its foot */
-const STONES: readonly (readonly [number, number, number, number, number])[] = [
-  [-1.95, -0.85, 0.2, 0.95, 51], [1.85, -0.6, 0.15, 0.78, 52], [0.55, -1.55, 1.75, 0.62, 53],
-  [-1.35, 0.35, 0.05, 0.36, 54], [1.3, 0.45, 0.04, 0.3, 55], [-2.7, 0.1, 0.03, 0.42, 56],
+/** the court of old paving before the stair: how far it reaches either side of the stair's middle and up toward the
+ *  hall from its top step (m), a slab's size, and the share of its slabs gone */
+const COURT = { half: 4.6, up: 3.3, slab: 0.72, gone: 0.12 };
+/** an ashlar course's height, a block's length and a wall's thickness (m: the village's free stone) */
+const COURSE = 0.42, BLOCK = 0.78, THICK = 0.6;
+/** the colonnade east of the stair: where its columns stand (x, the line's z), their radius, and each one's height (a
+ *  whole column carries its capital, the first two the architrave across them) */
+const COLONNADE = { xs: [3.9, 5.8, 7.6, 9.2], z: -41.4, round: 0.3, tall: [3.0, 3.0, 1.45, 0.45] };
+/** the hill's boulders heaped behind the stair against the palisade: each (x, z, round, seed) */
+const HILL: readonly (readonly [number, number, number, number])[] = [
+  [-4.6, -44.9, 0.95, 71], [-3.4, -45.4, 0.8, 72], [-2.2, -45.6, 0.7, 73], [-0.9, -45.6, 0.75, 74],
+  [0.4, -45.3, 0.85, 75], [1.6, -44.8, 0.9, 76], [-4.0, -43.6, 0.55, 77], [1.2, -43.8, 0.5, 78],
+  [2.8, -44.2, 0.6, 79], [-5.6, -44.0, 0.6, 80],
 ];
-/** the columns framing the crack: each where it stands (across and out from the crack's mouth, m), its height, how
- *  far its break falls across it (m) and a seed for its chips */
-const COLUMNS: readonly (readonly [number, number, number, number, number])[] = [[-2.85, 0.45, 2.6, 0.8, 3], [2.75, 0.3, 1.25, 0.45, 5]];
 
-/** `points` as an outline to fill */
-function outlineOf(points: [number, number][]): InstanceType<typeof shapes.Outline> {
-  const o = new shapes.Outline();
-  o.moveTo(points[0][0], points[0][1]);
-  for (const [x, y] of points.slice(1)) o.lineTo(x, y);
-  o.lineTo(points[0][0], points[0][1]);
-  return o;
-}
+/** the lanterns on posts along the ways round the hall to the stair: each post's (x, z) and the way its arm turns
+ *  (rad about y, its arm out along +z at 0), set beside the way, never on it */
+const POSTS: readonly (readonly [number, number, number])[] = [
+  [-12.2, -26.8, Math.PI / 2], [-11.7, -33.4, Math.PI / 2], [10.9, -26.8, -Math.PI / 2], [9.2, -33.4, -Math.PI / 2],
+];
+/** a lantern post: its side and height (m) */
+const POST = { side: 0.32, tall: 2.3 };
 
-/** a field stone's colours (its vertices': the campfire's stones are coloured the same way) */
-const GREYS = [[0.62, 0.62, 0.64], [0.55, 0.56, 0.6], [0.68, 0.65, 0.6]] as const;
-
-/** `g` coloured one grey of `GREYS`, a little darker toward its foot (as `fireStones` wants its vertices' colours) */
-function greyed(g: Geometry, pick: number): Geometry {
-  const p = g.attributes.position, colour = new Float32Array(p.count * 3), [r, gr, b] = GREYS[pick % GREYS.length];
-  for (let i = 0; i < p.count; i++) {
-    const k = 0.75 + 0.25 * Math.min(1, Math.max(0, p.getY(i) + 0.4));
-    colour.set([r * k, gr * k, b * k], i * 3);
-  }
-  g.setAttribute('color', floats(colour, 3));
-  return g;
-}
-
-/** The ruins and the crack. */
+/** The ruins and the stair. */
 export function build(kit: PlaceKit): void {
   const { scene, M, obstacles } = kit, rng = mulberry(4403);
   const ruins = new Node();
@@ -66,88 +60,80 @@ export function build(kit: PlaceKit): void {
     ruins.add(mesh);
     return mesh;
   };
-  /** a point `side` m across and `out` m out from the crack's mouth, in the world */
-  const fromCrack = (side: number, out: number): [number, number] => {
+  /** a point `across` m across the stair and `up` m up from its top step's edge toward the hall, in the world */
+  const fromStair = (across: number, up: number): [number, number] => {
     const s = Math.sin(CRACK.facing), c = Math.cos(CRACK.facing);
-    return [CRACK.x + c * side + s * out, CRACK.z - s * side + c * out];
+    return [CRACK.x + c * across + s * up, CRACK.z - s * across + c * up];
   };
-  // --- the outcrop: a boulder of the hill's rock split top to bottom, boulders stacked round it ---
-  const face = new Node();
-  face.name = 'crack face';
-  face.position.set(CRACK.x, 0, CRACK.z);
-  face.rotation.y = CRACK.facing;
-  ruins.add(face);
-  for (const side of [-1, 1] as const) {
-    const half = new Mesh(splitHalf(side, SPLIT_SEED), M.fireStones);
-    // (each half leaning a little off the split, as a split stone settles)
-    half.rotation.z = -side * 0.035;
-    half.castShadow = half.receiveShadow = true;
-    face.add(half);
-    const [x, z] = fromCrack(side * 0.85, -FACE.back);
-    obstacles.push({ x, z, r: 1.0, h: FACE.tall });
+  // --- the sunken stair, its walls, pillars, lanterns and glyphs ---
+  const stair = buildStair({ ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern,
+    iron: M.lanternIron });
+  stair.node.position.set(CRACK.x, 0, CRACK.z);
+  stair.node.rotation.y = CRACK.facing;
+  ruins.add(stair.node);
+  // (kept out of the stair's hole: its steps go down where he'd walk on air; his stand before its top step left free)
+  for (const across of [-1.15, 1.15]) {
+    for (let down = 1.1; down < -STAIR_BACK + 0.2; down += 1.3) {
+      const [x, z] = fromStair(across, -down);
+      obstacles.push({ x, z, r: 1.1, h: 0.4 });
+    }
   }
-  for (const [across, out, up, round, seed] of STONES) {
-    const stone = new Mesh(outcropStone(seed, round, seed), M.fireStones);
-    stone.position.set(across, up, out);
-    stone.rotation.set((seed % 3) * 0.2, seed * 1.7, (seed % 2) * 0.15);
-    stone.castShadow = stone.receiveShadow = true;
-    face.add(stone);
-    if (up > 1) continue;
-    const [x, z] = fromCrack(across, out);
-    obstacles.push({ x, z, r: round * 0.9, h: round * 1.3 });
+  for (const side of [-1, 1]) {
+    for (let down = 0.2; down < -STAIR_BACK + STAIR.wall; down += 0.8) {
+      const [x, z] = fromStair(side * (STAIR.half + STAIR.wall / 2), -down);
+      obstacles.push({ x, z, r: 0.45, h: 0.8 });
+    }
   }
-  // (the split dark going in: its back, and its floor running in under the rock)
-  const dark = new UnlitMaterial({ color: 0x020203 });
-  const back = new Mesh(shapes.flat(outlineOf(splitOutline(FACE.tall * 0.9, -0.03))), dark);
-  back.position.z = -SPLIT_BACK;
-  back.name = 'crack';
-  face.add(back);
-  const floor = new Mesh(shapes.plane(FACE.footGap * 3, SPLIT_BACK).rotateX(-Math.PI / 2), dark);
-  floor.position.set(0, 0.012, -SPLIT_BACK / 2 + 0.3);
-  face.add(floor);
-  {
-    // (a faint cold glow deep in it, waking as Hollis's quest is begun: shut, the crack is dark)
-    const glow = nearGlow(new UnlitMaterial({
-      color: new Color(CHAMBER.vein), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false,
-    }));
-    const sliver = new Mesh(shapes.flat(outlineOf(splitOutline(FACE.tall * 0.55, 0.03))), glow);
-    sliver.position.set(0, 0.05, -SPLIT_BACK + 0.02);
-    sliver.userData.noBake = true;
-    face.add(sliver);
-    let shown = 0;
-    kit.updaters.push((dt, t) => {
-      const open = (G.profile as { questTrials?: { started?: boolean } }).questTrials?.started ? 1 : 0;
-      shown += (open - shown) * Math.min(1, dt * 2);
-      // (breathing as the stone below does, at its slow pulse)
-      glow.opacity = shown * (0.4 + 0.2 * Math.sin(t * Math.PI * 2 * CHAMBER.pulse));
-      sliver.visible = shown > 0.01;
-    });
+  for (let across = -STAIR.half; across <= STAIR.half + 0.01; across += 0.9) {
+    const [x, z] = fromStair(across, STAIR_BACK - STAIR.wall / 2);
+    obstacles.push({ x, z, r: 0.5, h: 1.0 });
   }
-  // --- broken columns framing it, a fallen drum and a lintel lying before it ---
-  for (const [side, out, tall, fall, seed] of COLUMNS) {
-    const [x, z] = fromCrack(side, out);
-    add(boxWithUV(0.95, 0.24, 0.95, 0.5), M.freeAshlar, x, 0.12, z, CRACK.facing + 0.1);
-    const shaft = add(brokenShaft(0.34, tall, fall, seed), M.freeCoping, x, 0.24, z, CRACK.facing + seed);
-    shaft.rotation.z = side * 0.03;
-    obstacles.push({ x, z, r: 0.55, h: tall + 0.24 });
+  for (const [px, pz] of stair.pillars) {
+    const [x, z] = fromStair(px, pz);
+    obstacles.push({ x, z, r: 0.62, h: 3 });
   }
-  {
-    const [x, z] = fromCrack(-1.9, 1.9);
-    const drum = add(shapes.cylinder(0.34, 0.34, 0.7, 14), M.freeCoping, x, 0.34, z, CRACK.facing + 0.9);
-    drum.rotation.z = Math.PI / 2;
-    obstacles.push({ x, z, r: 0.42, h: 0.7 });
-    const [lx, lz] = fromCrack(1.7, 1.5);
-    const lintel = add(boxWithUV(1.7, 0.42, 0.55, 0.5), M.freeAshlar, lx, 0.2, lz, CRACK.facing - 0.35);
-    lintel.rotation.x = 0.08;
-    obstacles.push({ x: lx, z: lz, r: 0.6, h: 0.42 });
+  // (shut till the quest is begun: fallen stone at its foot; open, the glyphs and the light up it wake, brighter
+  // by night)
+  let open = 0;
+  kit.updaters.push((dt, t) => {
+    const started = (G.profile as { questTrials?: { started?: boolean } }).questTrials?.started;
+    const begun = started || pr1130WayOpen() ? 1 : 0; // PR 1130's test progress
+    open += (begun - open) * Math.min(1, dt * 2);
+    const night = G.arena?.village?.night ?? 0;
+    const breathe = 0.85 + 0.15 * Math.sin(t * Math.PI * 2 * 0.22);
+    stair.glyphs.opacity = (0.18 + 0.42 * night + 0.4 * open) * breathe;
+    stair.breath.opacity = (0.12 + 0.28 * night + 0.45 * open) * breathe;
+    stair.rubble.visible = open < 0.5;
+  });
+  // --- the court of old paving before it: slabs a little off each other, some gone, some cracked across ---
+  for (let up = 0.35; up < COURT.up; up += COURT.slab) {
+    const row = Math.round(up / COURT.slab);
+    for (let across = -COURT.half + (row % 2 ? COURT.slab / 2 : 0); across < COURT.half; across += COURT.slab) {
+      if (rng() < COURT.gone) continue;
+      // (thinning out toward its sides and the hall, as paving is lost at a court's edge)
+      if (Math.abs(across) > COURT.half - 1.2 && rng() < 0.35) continue;
+      const w = COURT.slab * (0.8 + rng() * 0.35), d = COURT.slab * (0.85 + rng() * 0.2);
+      const [x, z] = fromStair(across + (rng() - 0.5) * 0.08, up + (rng() - 0.5) * 0.06);
+      const pale = rng() < 0.75 ? M.freeCoping : M.freeAshlar;
+      const turn = CRACK.facing + (rng() - 0.5) * 0.08;
+      if (rng() < 0.15) {
+        // (cracked across: two halves drawn a finger apart)
+        for (const half of [-1, 1]) add(boxWithUV(w / 2 - 0.02, 0.06, d, 0.5), pale, x + half * w / 4, 0, z, turn);
+      } else {
+        const slab = add(boxWithUV(w - 0.04, 0.06, d - 0.04, 0.5), pale, x, 0, z, turn);
+        slab.rotation.x = (rng() - 0.5) * 0.04;
+      }
+    }
   }
-  // (rubble fallen before it, kept off its middle)
-  for (let k = 0; k < 6; k++) {
-    const side = (k % 2 ? 1 : -1) * (0.6 + rng() * 0.6), [x, z] = fromCrack(side, 0.2 + rng() * 0.6), r = 0.12 + rng() * 0.12;
-    add(greyed(boulderGeo(60 + k, r, 1), k), M.fireStones, x, r * 0.25, z, rng() * TAU);
+  // --- old flagstones along the ways round either side of the hall, the grass trodden over them ---
+  for (const way of BACK_PATHS) {
+    for (const [px, pz] of alongPath(way, 0.85)) {
+      const x = px + (rng() - 0.5) * 0.3, z = pz + (rng() - 0.5) * 0.3;
+      const w = 0.5 + rng() * 0.25, d = 0.45 + rng() * 0.2;
+      add(boxWithUV(w, 0.05, d, 0.5), M.freeCoping, x, 0, z, rng() * TAU);
+    }
   }
   // --- the walls' stubs: courses of ashlar, each block a little off its neighbours, broken off at ragged heights ---
-  const COURSE = 0.42, BLOCK = 0.78, THICK = 0.6;
   const stub = (x: number, z: number, turn: number, blocks: number, tallest: number): void => {
     const s = Math.sin(turn), c = Math.cos(turn);
     for (let b = 0; b < blocks; b++) {
@@ -156,7 +142,8 @@ export function build(kit: PlaceKit): void {
       for (let k = 0; k < courses; k++) {
         const along = (b - (blocks - 1) / 2) * BLOCK + (k % 2 ? BLOCK / 2 : 0) * (b < blocks - 1 ? 1 : 0);
         const w = BLOCK - 0.03 - rng() * 0.05, h = COURSE - 0.02, d = THICK - rng() * 0.06;
-        add(boxWithUV(w, h, d, 0.5), M.freeAshlar, x + c * along, k * COURSE + h / 2, z - s * along, turn + (rng() - 0.5) * 0.06);
+        add(boxWithUV(w, h, d, 0.5), M.freeAshlar, x + c * along, k * COURSE + h / 2, z - s * along,
+          turn + (rng() - 0.5) * 0.06);
       }
     }
     for (let b = 0; b < blocks; b += 1.5) {
@@ -164,24 +151,113 @@ export function build(kit: PlaceKit): void {
       obstacles.push({ x: x + c * along, z: z - s * along, r: 0.55, h: tallest * COURSE });
     }
   };
-  stub(RUINS.x + 3.2, RUINS.z + 0.6, 0, 4, 5);
-  stub(RUINS.x - 4.5, RUINS.z - 0.1, 0.35, 3, 3);
-  stub(RUINS.x - 8.0, RUINS.z + 0.8, -0.2, 2, 2);
-  // --- a column's stump, two of its drums fallen beside it, a block or two lying in the grass ---
+  // (the old shrine's corner west of the stair: its back wall and its side, the corner tallest, a window's jambs)
+  stub(-8.6, -42.8, 0, 7, 6);
+  stub(-11.6, -40.9, Math.PI / 2, 4, 5);
+  stub(-6.0, -42.8, 0, 1, 7);
+  // --- a fallen column by the shrine: its base and stump, its drums lying in a line where it fell ---
   {
-    const x = RUINS.x + 5.5, z = RUINS.z - 0.5;
-    add(boxWithUV(1.0, 0.25, 1.0, 0.5), M.freeAshlar, x, 0.125, z, 0.3);
-    add(shapes.cylinder(0.36, 0.38, 1.3, 14), M.freeCoping, x, 0.25 + 0.65, z);
-    obstacles.push({ x, z, r: 0.6, h: 1.55 });
-    for (const [dx, dz, turn] of [[1.3, 0.6, 0.4], [1.0, -0.7, 1.3]] as const) {
-      const drum = add(shapes.cylinder(0.36, 0.36, 0.7, 14), M.freeCoping, x + dx, 0.36, z + dz, turn);
+    const [bx, bz] = [-9.6, -38.8];
+    add(boxWithUV(0.95, 0.26, 0.95, 0.5), M.freeAshlar, bx, 0.13, bz, 0.2);
+    add(brokenShaft(0.32, 0.9, 0.5, 11), M.freeCoping, bx, 0.26, bz, 0.7);
+    obstacles.push({ x: bx, z: bz, r: 0.6, h: 1.2 });
+    for (let k = 0; k < 4; k++) {
+      const x = bx + 1.0 + k * 0.78, z = bz - 0.45 - k * 0.28;
+      const drum = add(shapes.cylinder(0.32, 0.32, 0.7, 14), M.freeCoping, x, 0.31, z, -0.34 + (rng() - 0.5) * 0.2);
       drum.rotation.z = Math.PI / 2;
-      obstacles.push({ x: x + dx, z: z + dz, r: 0.45, h: 0.72 });
+      obstacles.push({ x, z, r: 0.42, h: 0.64 });
     }
+    // (its capital fallen past them, on its side)
+    const cap = add(boxWithUV(0.85, 0.3, 0.85, 0.5), M.freeAshlar, bx + 4.1, 0.38, bz - 1.5, 0.6);
+    cap.rotation.x = 1.2;
+    obstacles.push({ x: bx + 4.1, z: bz - 1.5, r: 0.5, h: 0.8 });
   }
-  for (const [dx, dz] of [[-6.5, 1.0], [-2.2, -1.6], [2.6, -1.3]] as const) {
+  // --- a statue's plinth in the shrine, only its feet left on it, its body lying broken by it ---
+  {
+    const [x, z] = [-8.4, -41.2];
+    add(boxWithUV(1.3, 0.35, 1.3, 0.5), M.freeAshlar, x, 0.175, z, 0.15);
+    add(boxWithUV(1.0, 0.5, 1.0, 0.5), M.freeCoping, x, 0.6, z, 0.15);
+    for (const side of [-1, 1]) {
+      const foot = add(shapes.cylinder(0.11, 0.14, 0.5, 10), M.freeCoping, x + side * 0.17, 1.1, z + 0.05);
+      foot.rotation.z = side * 0.06;
+      add(boxWithUV(0.2, 0.1, 0.34, 0.5), M.freeCoping, x + side * 0.17, 0.9, z + 0.12, 0.15);
+    }
+    obstacles.push({ x, z, r: 0.85, h: 1.4 });
+    // (its body broken off at the shins, lying in the grass: a draped trunk, its head by it)
+    const trunk = add(shapes.cylinder(0.24, 0.3, 1.3, 12), M.freeCoping, x + 1.5, 0.28, z + 1.0, 0.9);
+    trunk.rotation.z = Math.PI / 2;
+    add(shapes.sphere(0.2, 12, 8), M.freeCoping, x + 2.55, 0.18, z + 1.55);
+    obstacles.push({ x: x + 1.6, z: z + 1.05, r: 0.55, h: 0.6 });
+  }
+  // --- the colonnade east of the stair ---
+  {
+    const { xs, z, round, tall } = COLONNADE;
+    xs.forEach((x, i) => {
+      add(boxWithUV(round * 3, 0.28, round * 3, 0.5), M.freeAshlar, x, 0.14, z, 0.05);
+      if (tall[i] > 2) {
+        add(shapes.cylinder(round * 0.9, round, tall[i], 16), M.freeCoping, x, 0.28 + tall[i] / 2, z);
+        add(boxWithUV(round * 2.8, 0.26, round * 2.8, 0.5), M.freeAshlar, x, 0.28 + tall[i] + 0.13, z);
+      } else {
+        add(brokenShaft(round, tall[i], 0.4 + i * 0.1, 7 + i), M.freeCoping, x, 0.28, z, i);
+      }
+      obstacles.push({ x, z, r: 0.55, h: tall[i] + 0.5 });
+    });
+    // (the architrave across the two whole ones, a crack across it, its far end broken off)
+    const top = 0.28 + tall[0] + 0.26 + 0.22;
+    const span = xs[1] - xs[0] + 0.9;
+    add(boxWithUV(span * 0.55, 0.44, 0.62, 0.5), M.freeAshlar, xs[0] + span * 0.27 - 0.45, top, z);
+    add(boxWithUV(span * 0.43, 0.44, 0.62, 0.5), M.freeAshlar, xs[1] - span * 0.2 + 0.45, top, z, 0.02);
+    // (its drums and its fallen architrave's piece in the grass before it)
+    for (const [dx, dz, turn] of [[-0.3, 1.6, 0.4], [0.6, 2.3, 1.4], [1.4, 1.2, 0.2]] as const) {
+      const drum = add(shapes.cylinder(round, round, 0.66, 14), M.freeCoping, xs[2] + dx, round, z + dz, turn);
+      drum.rotation.z = Math.PI / 2;
+      obstacles.push({ x: xs[2] + dx, z: z + dz, r: 0.42, h: 0.6 });
+    }
+    const piece = add(boxWithUV(1.6, 0.44, 0.6, 0.5), M.freeAshlar, xs[3] - 0.3, 0.2, z + 1.4, -0.4);
+    piece.rotation.x = 0.1;
+    obstacles.push({ x: xs[3] - 0.3, z: z + 1.4, r: 0.75, h: 0.44 });
+  }
+  // (a wall's stub behind the colonnade, the building it fronted)
+  stub(6.3, -43.4, 0.05, 5, 4);
+  // --- the hill's boulders heaped behind the stair against the palisade ---
+  for (const [x, z, round, seed] of HILL) {
+    const stone = new Mesh(outcropStone(seed, round, seed), M.fireStones);
+    stone.position.set(x, round * 0.35, z);
+    stone.rotation.set((seed % 3) * 0.2, seed * 1.7, (seed % 2) * 0.15);
+    stone.castShadow = stone.receiveShadow = true;
+    ruins.add(stone);
+    obstacles.push({ x, z, r: round * 0.9, h: round * 1.3 });
+  }
+  // --- lanterns: on posts along the ways in, on the shrine's corner and on the colonnade's column (lit by night) ---
+  const stone = { ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern, iron: M.lanternIron };
+  for (const [x, z, turn] of POSTS) {
+    add(boxWithUV(POST.side, POST.tall, POST.side, 0.5), M.freeAshlar, x, POST.tall / 2, z);
+    add(boxWithUV(POST.side + 0.12, 0.14, POST.side + 0.12, 0.5), M.freeCoping, x, POST.tall + 0.07, z);
+    const s = Math.sin(turn), c = Math.cos(turn);
+    lantern(ruins, stone, x + s * POST.side / 2, POST.tall - 0.15, z + c * POST.side / 2, turn);
+    obstacles.push({ x, z, r: 0.3, h: POST.tall });
+  }
+  lantern(ruins, stone, -6.0, 2.2, -42.8 + THICK / 2, 0);
+  lantern(ruins, stone, COLONNADE.xs[0], 2.3, COLONNADE.z + COLONNADE.round, 0);
+  // --- blocks lying in the grass where they fell, and rubble ---
+  const BLOCKS: readonly (readonly [number, number])[] = [
+    [-11.4, -43.6], [-7.2, -39.4], [-5.2, -40.6], [-10.3, -44.2], [2.8, -39.0], [4.6, -38.7], [9.4, -39.4],
+    [3.6, -43.3], [8.8, -42.9], [-4.6, -38.9],
+  ];
+  for (const [x, z] of BLOCKS) {
     const w = 0.6 + rng() * 0.3;
-    add(boxWithUV(w, COURSE, THICK, 0.5), M.freeAshlar, RUINS.x + dx, COURSE / 2 - 0.05, RUINS.z + dz, rng() * TAU).rotation.x = (rng() - 0.5) * 0.15;
-    obstacles.push({ x: RUINS.x + dx, z: RUINS.z + dz, r: 0.45, h: COURSE });
+    add(boxWithUV(w, COURSE, THICK, 0.5), rng() < 0.5 ? M.freeAshlar : M.freeCoping, x, COURSE / 2 - 0.05, z,
+      rng() * TAU);
+    obstacles.push({ x, z, r: 0.45, h: COURSE });
+  }
+  for (let k = 0; k < 26; k++) {
+    // (rubble over the ruins' ground, kept off the court and the ways round)
+    const [x0, z0, x1, z1] = RUINS_BARE[1];
+    const x = x0 + rng() * (x1 - x0), z = z0 + rng() * (z1 - z0), r = 0.08 + rng() * 0.12;
+    if (Math.abs(x - CRACK.x) < STAIR.half + STAIR.wall + 0.8) continue;
+    const stone = new Mesh(outcropStone(120 + k, r, k), M.fireStones);
+    stone.position.set(x, r * 0.3, z);
+    stone.rotation.y = rng() * TAU;
+    ruins.add(stone);
   }
 }

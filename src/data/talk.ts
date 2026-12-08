@@ -251,9 +251,9 @@ export const HOLLIS: Speaker = {
     // --- the way under the ruins (the Trials' quest, from Kenneth's design) ---
     trials: {
       says: [`You have stood ${TRIALS_WAVE} waves deep. Then you are the one I have been waiting for, and did not dare ask.`,
-        'Behind the great hall, where it backs onto the hill, there are old ruins, and between them a crack in the rock. The masons call it nothing. The charters call it the way down to the Waking Stone.',
+        'Behind the great hall, where it backs onto the hill, there are old ruins, and among them a stair going down into the hill. The masons call it a cellar. The charters call it the way down to the Waking Stone.',
         'Something sleeps under the village. The Wardens set guardians over it, and they say the guardians test whoever comes, and give the worthy something of their own.',
-        `Quest: ${TRIALS_QUEST.title}. Objective: go down through the crack in the ruins behind the hall of heroes, and find the chamber below.`],
+        `Quest: ${TRIALS_QUEST.title}. Objective: go down the sunken stair in the ruins behind the hall of heroes, and find the chamber below.`],
       replies: [{ text: 'I’ll go down and see.', to: 'trialsTake', act: 'trials', quest: true }, MORE, BYE],
     },
     trialsTake: {
@@ -263,7 +263,7 @@ export const HOLLIS: Speaker = {
     trialsOn: {
       says: [(c) => (c.trialsFound
         ? 'You found it! The chamber, the stone, all of it, under our feet the whole time. Did it wake? Did anything wake?'
-        : 'The crack between the ruins, behind the great hall: through it, and down. Tell me everything you see.'),
+        : 'The old stair among the ruins, behind the great hall: down it, all the way. Tell me everything you see.'),
       (c) => (c.trialsFound
         ? 'The charters say its guardians stir only when the stone is ready. Touch it, and listen; and come back to me when it answers.'
         : 'And mind the dark. The Wardens did not build that place to be comfortable.')],
