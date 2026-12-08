@@ -141,9 +141,11 @@ function base(seed: number, size: number): Geometry {
 export interface CrystalParts { shafts: Geometry[]; rock: Geometry[] }
 
 /** A cluster `size` m across, its rock at its foot sunk below 0 and its shafts growing up (+y) out of it, the largest
- *  leaning least; `rock` false leaves its rock off (one grown out of a cliff's own rock). Into `into`, laid by `at`. */
+ *  leaning least; `rock` false leaves its rock off (one grown out of a cliff's own rock); `spread` how far round its
+ *  heart its lesser shafts stand (a share of its own: a tower's crown spreads no wider than the tower's top). Into
+ *  `into`, laid by `at`. */
 export function crystalCluster(seed: number, size: number, rng: () => number, into: CrystalParts, at: Mat4,
-  rock = true): void {
+  rock = true, spread = 1): void {
   const tint = Math.floor(rng() * TINTS.length);
   const glass = [0.05 + rng() * 0.04, 0.12 + rng() * 0.06, 0.16 + rng() * 0.06];
   const parts: Geometry[] = [];
@@ -159,13 +161,13 @@ export function crystalCluster(seed: number, size: number, rng: () => number, in
   grow(size * (0.2 + rng() * 0.08), size * (1.3 + rng() * 0.7), 0, 0, (rng() - 0.5) * 0.3, tint);
   const lesser = 3 + Math.floor(rng() * 3);
   for (let k = 0; k < lesser; k++) {
-    const a = (k / lesser) * TAU + rng() * 0.8, r = size * (0.14 + rng() * 0.2);
+    const a = (k / lesser) * TAU + rng() * 0.8, r = size * (0.14 + rng() * 0.2) * spread;
     grow(size * (0.08 + rng() * 0.1), size * (0.5 + rng() * 0.8), Math.sin(a) * r, Math.cos(a) * r,
       0.25 + rng() * 0.45, rng() < 0.75 ? tint : Math.floor(rng() * TINTS.length));
   }
   const small = 4 + Math.floor(rng() * 5);
   for (let k = 0; k < small; k++) {
-    const a = rng() * TAU, r = size * (0.25 + rng() * 0.3);
+    const a = rng() * TAU, r = size * (0.25 + rng() * 0.3) * spread;
     grow(size * (0.03 + rng() * 0.04), size * (0.14 + rng() * 0.3), Math.sin(a) * r, Math.cos(a) * r,
       0.4 + rng() * 0.6, rng() < 0.6 ? tint : Math.floor(rng() * TINTS.length));
   }

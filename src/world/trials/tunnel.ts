@@ -47,10 +47,15 @@ const MIST = { veils: 7, first: UP.from - 2.1, apart: 0.46, near: 0.16, far: 0.9
 const ALONG = 0.15, ROUND = 30;
 /** the rock over the passage: how far out from its walls it reaches (m) */
 const CAP = { wide: 9, steps: 6 } as const;
+/** the dark past it, shown while he's in the tunnel: how far out it reaches (m), how far under the cap it lies (m), and
+ *  the nearest it comes to the chamber (z: never out over the island) */
+const SHROUD = { wide: 48, steps: 2, under: 0.03, from: TUNNEL.mouth - 0.2 } as const;
 /** where the walls' faces meeting at a point are creased rather than smoothed (rad) */
 const WALL_CREASE = 0.5;
 /** the passage's strata: beds a metre (up), how far each bed's lip stands out (m) */
 const STRATA = { beds: 1.7, lip: 0.07 } as const;
+/** the dark round the tunnel seen from over it: the chamber's background (sRGB) */
+const SHROUD_DARK = 0x050a10;
 /** the dressed stone's grey and the raw rock's (linear) */
 const STEP_GREY = 0.22, ROCK = 0.27;
 
@@ -113,7 +118,7 @@ function rockShade(p: Vec3, pushed: number, out: number[]): void {
 
 /** The walls and roof: an arch swept along the way, pushed out by the rock's noise, split into its foot (`low`, kept
  *  from every view) and the rest (`high`, cut away as the eye looks down from over it). */
-function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry } {
+function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry; shroud: Geometry } {
   const ring = ROUND + 3;
   const pos: number[][] = way.map(() => []), colour: number[][] = way.map(() => []), uv: number[][] = way.map(() => []);
   const p = new Vec3();
@@ -133,11 +138,15 @@ function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry
       p.set(w.x + ax * side * half, up, w.z + az * side * half);
       // (pushed out from the arch's middle, never in: ledges, lumps and chips of the raw rock)
       const lump = valueNoise3(p.x * 0.55, p.y * 0.5, p.z * 0.55, 431);
-      const ledge = Math.round(valueNoise3(p.x * 0.3, p.y * 0.9, p.z * 0.3, 432) * 3) / 3;
+      // (ledges eased from one to the next over half a band: rounded, each was a jump of 7 cm between two rows of
+      // points, a thin face standing on the wall that read as a dark slit, Kenneth's round 16, "loose geometry on the
+      // tunnel walls")
+      const q = valueNoise3(p.x * 0.3, p.y * 0.9, p.z * 0.3, 432) * 3, ledge = (Math.floor(q) + ease(0.5, 1, q % 1)) / 3;
       const chip = valueNoise3(p.x * 2.4, p.y * 2.4, p.z * 2.4, 433);
       // (in beds: each bed's lip standing out over the seam under it, the beds wavering along the rock)
       const bed = p.y * STRATA.beds + 1.4 * valueNoise3(p.x * 0.3, 0.5, p.z * 0.3, 434), inBed = bed - Math.floor(bed);
-      const lip = STRATA.lip * ease(0.55, 0.92, inBed), seam = 1 - ease(0.0, 0.12, inBed);
+      // (each bed swelling out and back in, never a lip dropping at once to the seam: the same slits)
+      const lip = STRATA.lip * (0.5 - 0.5 * Math.cos(inBed * TAU)), seam = 1 - ease(0.0, 0.12, inBed);
       const pushed = j === 0 || j === ring - 1 ? 0.15 : 0.08 + 0.32 * lump + 0.22 * ledge + 0.1 * chip + lip;
       // (out across by `side` along (ax, az), one long, and up by `oy`: read across by x alone, the west leg's
       // across is (0, az), and at the arch's foot `oy` near 0 the push was over a length of 1e-30, its points thrown
@@ -177,7 +186,11 @@ function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry
   };
   const split = 4;
   const low = mergeGeometries([sheet(0, split), sheet(ring - 1 - split, ring - 1)]);
-  return { low, high: sheet(split, ring - 1 - split), cap: cap(way, pos, [split, ring - 1 - split]) };
+  const edges: [number, number] = [split, ring - 1 - split];
+  return {
+    low, high: sheet(split, ring - 1 - split), cap: cap(way, pos, edges),
+    shroud: cap(way, pos, edges, { wide: SHROUD.wide, steps: SHROUD.steps, lift: -SHROUD.under, from: SHROUD.from }),
+  };
 }
 
 /** The rock over the walls' foot, out either side from its top edge (the ring's points at `edges`), and past the
@@ -185,9 +198,12 @@ function arches(way: WayPoint[]): { low: Geometry; high: Geometry; cap: Geometry
  *  stretches lie over each other they never fight. Drawn always: inside, the roof hides it; from over the passage, its
  *  roof cut away, the passage is a cut in solid rock (Kenneth's round 15, 331: zoomed out in the tunnel, its walls
  *  stood as thin shells over the dark, the chamber's floor beyond them). */
-function cap(way: WayPoint[], pos: number[][], edges: [number, number]): Geometry {
+function cap(way: WayPoint[], pos: number[][], edges: [number, number],
+  reach: { wide: number; steps: number; lift: number; from: number } = { ...CAP, lift: 0, from: -Infinity }): Geometry {
   const P: number[] = [], C: number[] = [], U: number[] = [];
   const put = (x: number, y: number, z: number): void => {
+    // (never out over the chamber: the shroud stops at the front's rock)
+    z = Math.max(z, reach.from);
     P.push(x, y, z);
     const k = ROCK * 0.22 * (0.6 + 0.8 * valueNoise3(x * 0.6, 0.5, z * 0.6, 471));
     C.push(k * 0.9, k * 0.93, k);
@@ -201,26 +217,25 @@ function cap(way: WayPoint[], pos: number[][], edges: [number, number]): Geometr
   const out = (i: number, j: number, side: number, long: number, lift: number): number[] => {
     const w = way[i], x = pos[i][j * 3], y = pos[i][j * 3 + 1] + lift, z = pos[i][j * 3 + 2];
     const lump = long ? Math.min(1, long) * 0.9 * (valueNoise3(x * 0.45, 0.2, z * 0.45, 472) - 0.3) : 0;
-    return [x - w.tz * side * long, y + lump, z + w.tx * side * long];
+    return [x - w.tz * side * long, y + lump + reach.lift, z + w.tx * side * long];
   };
   for (let i = 0; i + 1 < way.length; i++) {
     for (const [n, j] of edges.entries()) {
-      const side = n === 0 ? 1 : -1, lift = 0.004 * i;
-      // (where the bend turns about this side, a short stretch: long ones would sweep over each other)
-      const inner = way[i].x !== 0 && way[i].z < WEST_Z - 0.01 && side === -1;
-      const long = inner ? 0.5 : CAP.wide;
+      // (each stretch a hair over the one before it: where the bend's stretches sweep over each other, round its
+      // inner side, they never fight; short there, the bend's other side was left open over the dark, round 16)
+      const side = n === 0 ? 1 : -1, lift = 0.004 * i, long = reach.wide;
       // (out in steps, each a little lumpier: one quad its whole width read as a lit flat floor from over it)
-      for (let n = 0; n < CAP.steps; n++) {
-        const d0 = (long * n) / CAP.steps, d1 = (long * (n + 1)) / CAP.steps;
+      for (let n = 0; n < reach.steps; n++) {
+        const d0 = (long * n) / reach.steps, d1 = (long * (n + 1)) / reach.steps;
         quad(out(i, j, side, d0, lift), out(i + 1, j, side, d0, lift), out(i, j, side, d1, lift),
           out(i + 1, j, side, d1, lift));
       }
     }
   }
   // (past the passage's end, over the heap's back and on into the rock)
-  const last = way.length - 1, y = pos[last][edges[0] * 3 + 1] + 0.004 * last, x0 = way[last].x;
-  quad([x0, y, WEST_Z - CAP.wide], [x0, y, WEST_Z + CAP.wide], [x0 - CAP.wide, y, WEST_Z - CAP.wide],
-    [x0 - CAP.wide, y, WEST_Z + CAP.wide]);
+  const last = way.length - 1, y = pos[last][edges[0] * 3 + 1] + 0.004 * last + reach.lift, x0 = way[last].x;
+  quad([x0, y, WEST_Z - reach.wide], [x0, y, WEST_Z + reach.wide], [x0 - reach.wide, y, WEST_Z - reach.wide],
+    [x0 - reach.wide, y, WEST_Z + reach.wide]);
   const g = new Geometry();
   g.setAttribute('position', floats(new Float32Array(P), 3));
   g.setAttribute('color', floats(new Float32Array(C), 3));
@@ -304,57 +319,24 @@ function rockFloor(way: WayPoint[]): Geometry {
   return g;
 }
 
-/** The steps: blocks of dressed stone, each tread worn hollow at its middle and rounded at its nose, chipped along it,
- *  its riser under it, their ends running into the walls; grit gathered in the corners. */
+/** The steps down to the chamber: each laid of two or three blocks of the builders' dressed stone across, the joints
+ *  wandering step to step, each block solid down into the rock and worn at its nose where feet came down (Kenneth's
+ *  round 16, "need better stairs": they were one smooth sheet with grooves); grit gathered in the corners. */
 function steps(rng: () => number): Geometry {
   const [from, to] = TUNNEL.stairs, n = TUNNEL.steps, tread = (to - from) / n, rise = TUNNEL.rise / n;
-  const across = 14, wide = ARCH.half + 0.35;
-  const pos: number[] = [], colour: number[] = [], uv: number[] = [];
-  const put = (x: number, y: number, z: number, k: number, u: number, v: number): void => {
-    pos.push(x, y, z);
-    colour.push(k * 0.95, k * 0.95, k * 0.9);
-    uv.push(u, v);
-  };
+  const wide = ARCH.half + 0.35, parts: Geometry[] = [];
+  let seed = 1601;
   for (let k = 0; k < n; k++) {
-    const z0 = from + tread * k, z1 = z0 + tread + 0.05, top = rise * (k + 1), under = rise * k - 0.04;
-    // (each step's own wear: the hollow trodden into its middle, the nose rounded off, chips along it)
-    const chips = Array.from({ length: across + 1 }, () => (rng() < 0.22 ? 0.02 + rng() * 0.04 : 0));
-    const lean = (rng() - 0.5) * 0.012;
-    const xAt = (j: number): number => -wide + (2 * wide * j) / across;
-    // (the tread: three rows back from its nose; its height over the floor's for that step never above it, so his
-    // feet stand on it as on the relief)
-    const rows = [0, 0.05, 0.16, 1];
-    const tread3 = (j: number, r: number): [number, number, number] => {
-      const x = xAt(j), back = rows[r], z = z0 + 0.02 + back * (z1 - z0 - 0.02);
-      const hollow = 0.022 * Math.exp(-((x / 0.75) ** 2)) * Math.sin(Math.PI * Math.min(1, back * 1.4));
-      const nose = r === 0 ? 0.035 + chips[j] : r === 1 ? 0.01 + chips[j] * 0.4 : 0;
-      const grain = valueNoise3(x * 3, k, z * 3, 461) * 0.008;
-      return [x, top - hollow - nose - grain + lean * x, z];
-    };
-    for (let j = 0; j < across; j++) {
-      for (let r = 0; r + 1 < rows.length; r++) {
-        const a = tread3(j, r), b = tread3(j + 1, r), c = tread3(j, r + 1), d = tread3(j + 1, r + 1);
-        const worn = (x: number): number => STEP_GREY * (0.82 + 0.3 * Math.exp(-((x / 0.8) ** 2))) * (r === 0 ? 0.9 : 1);
-        for (const q of [a, c, b, b, c, d]) put(q[0], q[1], q[2], worn(q[0]), q[0], q[2]);
-      }
-    }
-    // (the riser under its nose, a little uneven, darker, dirt along its foot)
-    for (let j = 0; j < across; j++) {
-      const ta = tread3(j, 0), tb = tread3(j + 1, 0);
-      const za = z0 + valueNoise3(xAt(j) * 3, k, 0.2, 462) * 0.012, zb = z0 + valueNoise3(xAt(j + 1) * 3, k, 0.2, 462) * 0.012;
-      const dark = STEP_GREY * 0.62, dirt = STEP_GREY * 0.45;
-      const quad: [number, number, number, number][] = [
-        [ta[0], ta[1], za, dark], [tb[0], tb[1], zb, dark], [ta[0], under, za, dirt],
-        [tb[0], tb[1], zb, dark], [tb[0], under, zb, dirt], [ta[0], under, za, dirt],
-      ];
-      for (const [x, y, z, shade] of quad) put(x, y, z, shade, x, y);
+    const z0 = from + tread * k, top = rise * (k + 1) - 0.004, h = top + 0.4;
+    // (two or three across, never a joint where the last step had one)
+    const cuts = rng() < 0.5 ? [-0.3 - rng() * 0.4, 0.3 + rng() * 0.4] : [(rng() - 0.5) * 0.8];
+    const edges = [-wide, ...cuts, wide];
+    for (let e = 0; e + 1 < edges.length; e++) {
+      const x0 = edges[e], x1 = edges[e + 1], tint = 0.82 + rng() * 0.2;
+      parts.push(dressedBlock(seed++, x1 - x0 - 0.02, h, tread + 0.06, 0.95, tint * STEP_GREY / 0.26)
+        .rotateX((rng() - 0.5) * 0.008).translate((x0 + x1) / 2, top - h / 2, z0 + tread / 2 + 0.03));
     }
   }
-  const g = new Geometry();
-  g.setAttribute('position', floats(new Float32Array(pos), 3));
-  g.setAttribute('color', floats(new Float32Array(colour), 3));
-  g.setAttribute('uv', floats(new Float32Array(uv), 2));
-  g.computeVertexNormals();
   // (grit and chips gathered in the steps' back corners and at the walls)
   const grit: Geometry[] = [];
   for (let k = 0; k < n; k++) {
@@ -371,7 +353,7 @@ function steps(rng: () => number): Geometry {
   boxUVs(gritGeo);
   gritGeo.setAttribute('color', floats(new Float32Array(gritGeo.attributes.position.count * 3).fill(0.12), 3));
   gritGeo.computeVertexNormals();
-  return mergeGeometries([g, gritGeo]);
+  return mergeGeometries([...parts, gritGeo]);
 }
 
 /** The crack's half width at x along the west leg (m): the passage's, drawn in to the crack's as it closes. */
@@ -380,12 +362,17 @@ function crackHalf(x: number): number {
   return ARCH.half + (CRACK.half - ARCH.half) * crack;
 }
 
+/** the walls either side of the stair up: a course's height and a block's length (m), the coping's thickness and how
+ *  far it overhangs the wall's faces (m) */
+const UP_WALL = { course: 0.38, block: 0.8, coping: 0.17, over: 0.05 } as const;
+
 /**
  * The old stair up at the west leg's end, the way he came down (round 15: the rockfall and the shaft over it read as
  * a cave-in, not as the way from the ruins): blocks of the builders' dressed stone, two across each step at a joint
- * set off from the last, solid down into the floor; low walls of coursed blocks either side of it rising with it, a
- * coping stone along each, as the sunken stair's outside; each face lit colder and paler the higher up it stands, the
- * mist's glow on it. A body is kept off it at its foot by the tunnel's bounds (`TUNNEL.end`).
+ * set off from the last, solid down into the floor; either side a wall of blocks laid in courses, joint over joint,
+ * its top cut along the stair's slope under one coping running up it (Kenneth's round 16: a block and a coping stone a
+ * step read as stacked plates); each face lit colder and paler the higher up it stands, the mist's glow on it. A body
+ * is kept off it at its foot by the tunnel's bounds (`TUNNEL.end`).
  */
 function upStair(rng: () => number): Geometry {
   const parts: Geometry[] = [];
@@ -400,13 +387,33 @@ function upStair(rng: () => number): Geometry {
       parts.push(dressedBlock(seed++, UP.tread + 0.03, h, z1 - z0 - 0.02, 0.8, tint)
         .translate(x, top - h / 2, WEST_Z + (z0 + z1) / 2));
     }
-    // (its walls: a block either side, its top over the tread by the wall's height, a coping stone on it)
-    for (const side of [-1, 1]) {
-      const wallH = top - floor + UP.cheek + deep, z = WEST_Z + side * (UP.half + UP.thick / 2);
-      parts.push(dressedBlock(seed++, UP.tread - 0.02, wallH, UP.thick, 0.6, 0.85 + rng() * 0.12)
-        .translate(x, top + UP.cheek - wallH / 2, z));
-      parts.push(dressedBlock(seed++, UP.tread + 0.02, 0.12, UP.thick + 0.1, 0.4, 1.05)
-        .translate(x, top + UP.cheek + 0.06, z));
+  }
+  // (the walls' top along the slope: over the stair's noses by the wall's height)
+  const line = (x: number): number => floor + UP.cheek + UP.rise * (1 + (UP.from - x) / UP.tread);
+  const head = UP.from - UP_RUN, foot = UP.from + 0.02, slope = UP.rise / UP.tread;
+  for (const side of [-1, 1]) {
+    const z = WEST_Z + side * (UP.half + UP.thick / 2);
+    for (let c = 0, y0 = floor - 0.3; y0 < line(head); c++, y0 += UP_WALL.course) {
+      const y1 = y0 + UP_WALL.course;
+      // (where this course runs: from the stair's head down to where the slope comes down to its foot)
+      const low = Math.min(foot, UP.from - ((y0 + 0.08 - floor - UP.cheek) / UP.rise - 1) * UP.tread);
+      for (let xb = low + (c % 2 ? UP_WALL.block / 2 : 0); xb > head + 0.05; xb -= UP_WALL.block) {
+        const hi = Math.min(xb, low), lo = Math.max(head, xb - UP_WALL.block * (0.85 + rng() * 0.3));
+        if (hi - lo < 0.15) continue;
+        const mx = (hi + lo) / 2, my = (y0 + y1) / 2, w = hi - lo - 0.02, tall = UP_WALL.course - 0.02;
+        // (laid in place, its top cut down to the slope where the slope comes under it)
+        parts.push(dressedBlock(seed++, w, tall, UP.thick, 0.6, 0.85 + rng() * 0.12, (v) => {
+          const wx = mx + v.x;
+          v.set(wx, Math.min(my + v.y, line(wx) - 0.01), z + v.z);
+        }));
+      }
+    }
+    // (the coping, in long stones laid up the slope, each a hair over the wall's cut top)
+    const pieces = 3, along = (foot - head) / pieces, tilt = Math.atan(slope);
+    for (let p = 0; p < pieces; p++) {
+      const x1 = foot - p * along, x0 = x1 - along, mx = (x0 + x1) / 2, long = along / Math.cos(tilt) - 0.02;
+      parts.push(dressedBlock(seed++, long, UP_WALL.coping, UP.thick + UP_WALL.over * 2, 0.5, 1.05)
+        .rotateZ(-tilt).translate(mx, line(mx) + UP_WALL.coping / 2 / Math.cos(tilt) - 0.02, z));
     }
   }
   return misted(mergeGeometries(parts));
@@ -465,6 +472,8 @@ export interface Tunnel {
   lanternAt: Vec3;
   /** how high its roof stands over the floor at the most (m): an eye over that is looking down on it */
   top: number;
+  /** the dark round it, shown while he's in it */
+  shroud: Mesh;
 }
 
 /** The tunnel, built into `room` (`M`: the cavern's rock, the dressed stone of the steps, the lantern's iron and its
@@ -477,7 +486,7 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   const roofNode = new Node();
   roofNode.name = 'tunnel roof';
   room.add(roofNode);
-  const { low, high, cap: over } = arches(way);
+  const { low, high, cap: over, shroud: dark } = arches(way);
   const end = crackEnd(way);
   const walls = new Mesh(mergeGeometries([low, end, over]), M.rock);
   walls.receiveShadow = true;
@@ -487,6 +496,15 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   roof.receiveShadow = true;
   roof.name = 'tunnel roof';
   roofNode.add(roof);
+  // (the dark past the rock over it, as the cavern's own: zoomed out from over the tunnel he saw down past the cap's
+  // edge into the chamber and its drop, Kenneth's round 16, "have just darkness around it when you are zoomed out,
+  // cant see through nothin"; shown by the room while he's in the tunnel alone, so it never stands in the chamber)
+  const shroud = new Mesh(dark, new UnlitMaterial({ color: new Color(SHROUD_DARK) }));
+  shroud.name = 'tunnel shroud';
+  shroud.visible = false;
+  shroud.userData.noBake = true;
+  shroud.userData.noMerge = true;
+  group.add(shroud);
   const floor = new Mesh(rockFloor(way), M.rock);
   floor.receiveShadow = true;
   floor.name = 'tunnel floor';
@@ -523,7 +541,7 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   holder.add(hung);
   hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
   const lanternAt = new Vec3(wx + (BEND.x - wx) / wallR * 0.41, hy - 0.4, wz + (BEND.z - wz) / wallR * 0.41);
-  return { group, roof: roofNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8 };
+  return { group, roof: roofNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8, shroud };
 }
 
 /** The tunnel's bounds: its boxes of rock from the floor up past the roof, the box turned square to its bend, and its
@@ -539,6 +557,10 @@ function tunnelBounds(): Node {
   for (const [x0, z0, x1, z1] of TUNNEL_BOUNDS.boxes) box(x0, z0, x1, z1, -1, 9);
   const c = TUNNEL_BOUNDS.corner;
   box(c.x - c.half, c.z - c.half, c.x + c.half, c.z + c.half, -1, 9, Math.PI / 4);
+  // (the bend's inner corner, round as its wall is drawn)
+  const r = TUNNEL_BOUNDS.inner, post = new Mesh(shapes.cylinder(r.r, r.r, 10, 24), look);
+  post.position.set(r.x, 4, r.z);
+  node.add(post);
   // (its roof, a band at a time, under the roof as drawn)
   for (let z = TUNNEL.mouth - 0.2; z < TUNNEL.north[1] + 0.5; z += 0.5) {
     box(-9, z, 3, z + 0.5, roofBase(z) + TUNNEL.high - 0.25, 12);
