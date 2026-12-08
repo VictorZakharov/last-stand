@@ -27,6 +27,11 @@ export class AudioBudget {
     return this.sources < SOURCE_LIMIT[priority];
   }
 
+  /** How many voices are held with no end set (a channel's hum, a charge's gathering), for a harness. */
+  held(): number {
+    return this.playing.filter((voice) => voice.until === Infinity).length;
+  }
+
   /** Admit complete effects. One layered effect can take the mix past its admission threshold. */
   add(sources: number, until: number): Playing {
     const voice = { sources, until };
