@@ -7,8 +7,8 @@ import { readCookie, writeCookie } from '../core/cookies';
 import { saveKey } from './saveSlots';
 import type { HeldStyle, Profile } from '../types';
 
-/** the PR's number, set as it's opened (none yet: only a dev build's `?prHollowStar` seeds it) */
-const PR: number = 0;
+/** the PR whose preview seeds it */
+const PR: number = 1307;
 const CLASS = 'mage', KEY = '3', SKILL = 'hollowStar';
 /** every bar the mage keeps: a staff of each school's, and no staff's */
 const STYLES: HeldStyle[] = ['arcane', 'fire', 'lightning', 'healing', 'bare'];
