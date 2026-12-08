@@ -19,6 +19,7 @@ import { trackerChecked } from './trialsTracker';
 import { chamberUnarmed, yardArmed } from './trialsUnarmed';
 import { G } from '../../../src/state';
 import { labelSays, villageObject, HOLD_TO_USE } from '../../../src/game/village';
+import { waysChecked } from './trialsWays';
 import { holdHour } from '../../../src/game/clock';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { lockRoom } from '../../../src/game/rooms';
@@ -249,7 +250,9 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   const found: Found[] = [];
   heroAt(TRIALS_WAVE - 1);
   await ruinsPictured(lab, moments);
-  await crackFace(lab, moments, 'trials-crack-face', 'the crack in the rock face among the ruins, shut');
+  await crackFace(lab, moments, 'trials-crack-face', 'the sunken stair among the ruins, shut');
+  const ways = await waysChecked(lab, options.canary);
+  found.push(ways);
   const shut = await shutCrack(lab, moments, false);
   found.push(shut);
   const canaryShut = options.canary ? await shutCrack(lab, moments, true) : null;
@@ -273,10 +276,11 @@ export async function trials(lab: Lab, options: TrialsOptions): Promise<Report> 
   const lines = found.flatMap((f) => f.lines);
   const problems = found.flatMap((f) => f.problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  const caught = (canaryShut?.caught ?? false) && stone.caught && cavern.caught && tracker.caught
+  const caught = (canaryShut?.caught ?? false) && ways.caught && stone.caught && cavern.caught && tracker.caught
     && tunnel.caught && spires.caught && (yard?.caught ?? false);
   const lockSeen = canaryShut?.caught ? 'found' : 'unseen';
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the crack's lock let go: ${lockSeen}`
+    + `; the way round the hall's west side blocked: ${ways.caught ? 'found' : 'unseen'}`
     + `; the stone hidden and its card too wide: ${stone.caught ? 'found' : 'unseen'}`
     + `; the wall let go at the rim: ${cavern.caught ? 'found' : 'unseen'}`
     + `; the card's title on one line: ${tracker.caught ? 'found' : 'unseen'}`

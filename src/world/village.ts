@@ -64,7 +64,8 @@ import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlaces } from './places';
 import { buildVillageParchments } from './parchments';
 import { PARCHMENTS } from '../data/quests/hollis';
-import { CRACK, RUINS } from '../data/trials';
+import { alongPath, BACK_PATHS, RUINS_BARE, stairHole } from '../data/trials';
+import { groundDisk } from './groundDisk';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
@@ -1083,7 +1084,8 @@ const lerpRGB = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a
  *  fountain, its edge wandering, and the cobbled roads winding from it. */
 function buildGround(scene: Node, M: Mats, mask: MaskUniforms): void {
   const earth = meadowGround(new LitMaterial({ ...pbrMaterialMaps(soil(), 90, 1.1), color: 0xe0c8a4 }), mask);
-  const ground = new Mesh(shapes.circle(220, 96).rotateX(-Math.PI / 2), earth);
+  // (cut where the ruins' sunken stair goes down: world/places/ruins.ts builds it in the hole)
+  const ground = new Mesh(groundDisk(220, 96, [stairHole()]), earth);
   ground.receiveShadow = true;
   scene.add(ground);
   // (the square and the roads cobbled alike, a tile a metre and a half in the world's frame: where they overlap, they
@@ -1354,10 +1356,12 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE);
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.6, 0.45);
   mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
-  // (the ruins' stones and the rock's foot, the ground before the crack trodden: world/places/ruins.ts)
-  mask.clearRect(RUINS.x - 10, RUINS.z - 2, RUINS.x + 7.5, RUINS.z + 1.4, 0.55, 0);
-  mask.clearCircle(CRACK.x, CRACK.z, 2.4, 0.55);
-  mask.clearCircle(CRACK.x + Math.sin(CRACK.facing) * 1.2, CRACK.z + Math.cos(CRACK.facing) * 1.2, 1.2, 0.2);
+  // (the ruins' paved court before the sunken stair and the stair itself bare, the ruins' ground thinned, the ways
+  // to them round either side of the hall trodden: world/places/ruins.ts)
+  for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
+  for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
+  const [hx0, hz0, hx1, hz1] = stairHole();
+  mask.clearRect(hx0 - 0.3, hz0 - 0.3, hx1 + 0.3, hz1 + 0.2, 0, 0);
   // (the bare ground behind the board where one of Hollis's lost pages lies, issue #929: no blade through it)
   for (const spot of PARCHMENTS.filter((s) => s.bare)) mask.clearCircle(spot.at[0], spot.at[1], 0.4, 0);
   // (the rack's foot, and the ground before it trodden by who comes to it)

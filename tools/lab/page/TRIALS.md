@@ -21,3 +21,8 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
 - `trialsUnarmed.ts`: a room is shown in the village's place, and the chamber's cavern spreads over the training
   yard's ground: there the yard's test armed him and the yard's dummies' names showed on the cave wall (Kenneth's
   round 9). He's stood over the yard's middle in the chamber: unarmed, no name shown; its canary in the yard itself.
+- `trialsWays.ts`: `lab trials` walks the hero from the grass beside each of the hall's wings to the sunken stair's
+  stand of himself (`walkTo`, the walk's planner, as a click on it sends him), and fails a way he doesn't come by or
+  that crosses the hall's middle line before its back (Kenneth's round 14: "make sure accesible from both sides").
+  Its canary lays a row of stones across the west way, put into the place's own obstacles and taken out again (the
+  planner's grid is made afresh when what stands changes, `standingOf` in src/world/walkPath.ts).

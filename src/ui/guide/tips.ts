@@ -222,10 +222,10 @@ export const TIPS_PAGES: Tip[] = [
     },
     {
     id: 'trials', title: 'The ruins and the Stone Chamber',
-    html: () => para(`Behind the hall of heroes, between its back wall and the palisade, stand the ruins of a building older than the village: stubs of wall, broken columns, and a mossy boulder split top to bottom by a dark crack. Press <b>E</b> there (or tap Use) and at first the rocks don't budge.`)
+    html: () => para(`Behind the hall of heroes, between its back wall and the palisade, stand the ruins of a building older than the village, reached round either side of the hall: stubs of wall, a colonnade, fallen columns, and in the middle a wide stair sunk into the ground between two gate pillars, going down into the hill. Press <b>E</b> at its top (or tap Use) and at first fallen stone blocks the way.`)
       + points('', [
         `Once your hero has reached wave ${whole(TRIALS_WAVE)} in the Crypt or the Thornwood, <b class="gold">${HOLLIS.name}</b> in the library has something to ask: talk to him and take up his quest, <b class="gold">${TRIALS_QUEST.title}</b>. It shows in the quest panel under the minimap.`,
-        `With the quest begun, hold <b>E</b> at the crack (on touch, hold Use) to climb down into <b class="gold">${CHAMBER.name}</b>, an island of rock in a vast cavern under the village, its edges falling sheer to dark water far below (you can't fall). Walking in completes the quest's step. The way back up is the rough stair behind you as you come in: hold <b>E</b> there.`,
+        `With the quest begun, hold <b>E</b> at the sunken stair (on touch, hold Use) to climb down into <b class="gold">${CHAMBER.name}</b>, an island of rock in a vast cavern under the village, its edges falling sheer to dark water far below (you can't fall). Walking in completes the quest's step. The way back up is the rough stair behind you as you come in: hold <b>E</b> there.`,
         `The chamber is safe: no foes come there. At its middle stands the <b class="gold">${CHAMBER.stoneName}</b>, floating over its broken pedestal, its veins of light slowly brightening and fading. Press <b>E</b>, tap it or click it to see your class's trial: the guardians waiting below and the power it earns, one for that hero alone.`,
         'The trials themselves are not open yet: Begin says so for now. They come in a later update.',
         'In co-op each player goes down on their own, as into a house; the others outside see who is in there.',

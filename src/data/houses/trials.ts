@@ -1,6 +1,6 @@
 // The stone chamber under the ruins behind the hall of heroes (its cavern built by world/houses/trials.ts, the way down
-// the crack between the ruins, data/places/ruins.ts): a room as a house's is, under no cottage, so its way in is the
-// crack's (`way`) and its way out the tunnel back up. What stands in it to use: the Waking Stone at its middle, which
+// the sunken stair in the ruins, data/places/ruins.ts): a room as a house's is, under no cottage, so its way in is the
+// stair's (`way`) and its way out the tunnel back up. What stands in it to use: the Waking Stone at its middle, which
 // shows the class's trial (game/trialsQuest.ts, ui/screens/trials). Read by data/houses.ts with every other house's
 // file in this folder.
 import type { House } from '../houses';

@@ -1,20 +1,58 @@
 // The Trials (from Kenneth's design, .tmp/trials-plan.md): pure data, no behaviour. Old broken ruins stand in the
-// strip of ground behind the hall of heroes, by its footing, from the first visit, with a natural crack in
-// the rock between them; once a hero has reached wave 15 on a battleground, Brother Hollis asks him to find what lies
-// under them (game/trialsQuest.ts), and only then does the crack let him through, into the stone chamber: a great
+// ground behind the hall of heroes, from the first visit, a broad stair sunk among them going down into the hill;
+// once a hero has reached wave 15 on a battleground, Brother Hollis asks him to find what lies under them
+// (game/trialsQuest.ts), and only then is the fallen stone choking the stair cleared, into the stone chamber: a great
 // cavern under the village, an island over a deep drop with a magic stone at its middle (world/houses/trials.ts).
 // Using the stone shows the trial of the class played; the fight itself comes later (part 2), so its Begin says it
 // isn't open yet.
 // x is east, z south, as data/village.ts has it; this file imports nothing, so the village's places and its houses
 // both read it without a loop.
 
-/** The ruins behind the hall (the middle of what stands, x and z: in the strip of ground between its back wall and the
- *  palisade), and the crack in the rock between them, against the palisade: where its mouth is (x, z on the ground) and
- *  the way it opens (rad about y: 0 faces +z), toward the hall's back wall. */
-export const RUINS = { x: -1.0, z: -36.3 };
-export const CRACK = { x: -1.2, z: -37.0, facing: 0.15 };
-/** how far out of the crack's mouth a hero stands to use it, and comes out of the cave (m) */
-export const CRACK_OUT = 1.5;
+/** The ruins behind the hall (the middle of the ground they stand on, x and z: between its back wall and the palisade,
+ *  reached round either side of the hall), and the way down among them, the sunken stair (`CRACK`, its old name
+ *  kept: the crack in a boulder it was, from Kenneth, "redo it, make entry wider"): the middle of its top step's edge
+ *  (x, z on the ground, on the hall's middle line, clear of its back wall) and the way it opens (rad about y: 0
+ *  faces +z), toward the hall, its steps going down away from it, into the hill under the palisade. */
+export const RUINS = { x: -1.5, z: -39.5 };
+export const CRACK = { x: -1.5, z: -37.6, facing: 0 };
+/** how far out of the stair's top a hero stands to use it, and comes out of the cave (m) */
+export const CRACK_OUT = 1.3;
+/** The sunken stair: the half width of its steps (m: 3.6 m wide, from Kenneth, "make entry wider"), how thick its
+ *  walls are, how many steps, each one's rise and tread, and the landing at its foot before the door into the hill. */
+export const STAIR = { half: 1.8, wall: 0.5, steps: 13, rise: 0.24, tread: 0.36, landing: 1.3 } as const;
+/** The ground cut out for the stair (x0, z0, x1, z1: the village's ground has a hole there, world/groundDisk.ts). */
+export function stairHole(): [number, number, number, number] {
+  // (cut a little inside the walls' outer faces, so the ground meets their tops with no seam of the sky between)
+  const run = STAIR.steps * STAIR.tread + STAIR.landing + STAIR.wall - 0.12, side = STAIR.half + STAIR.wall - 0.12;
+  return [CRACK.x - side, CRACK.z - run, CRACK.x + side, CRACK.z];
+}
+/** The ground behind the hall the ruins take (x0, z0, x1, z1), and the ways round either side of it: no tree grows
+ *  there and nothing stands across them (`builtAt`, world/villagePlan.ts). From Kenneth: "make sure accessible from
+ *  both sides". */
+export const BACK_GROUND = { x0: -14.5, z0: -48, x1: 12.5, z1: -33.5 } as const;
+export const BACK_WAYS = { west: [-13, -9.4], east: [6.4, 11.5], z0: -37, z1: -24 } as const;
+/** The old paths round either side of the hall to the stair (x, z corners, from the grass beside the terrace to the
+ *  court before the stair): flagstones laid along them (world/places/ruins.ts), the grass trodden over them. */
+export const BACK_PATHS: readonly (readonly (readonly [number, number])[])[] = [
+  [[-12.8, -24], [-10.9, -28], [-10.7, -34], [-9.2, -36.1], [-6.4, -36.5]],
+  [[9.8, -24], [8.3, -28], [8.1, -34], [6.6, -36.1], [3.4, -36.5]],
+];
+/** The ground the ruins leave bare or thin (x0, z0, x1, z1, the share of its grass left): the paved court before the
+ *  stair, and the ruins' ground, trodden. */
+export const RUINS_BARE: readonly (readonly [number, number, number, number, number])[] = [
+  [-6.6, -37.9, 3.6, -34.1, 0.12], [-13, -45.5, 11, -37.9, 0.6],
+];
+/** Points every `step` m along `line` (its corners joined straight), its first corner the first. */
+export function alongPath(line: readonly (readonly [number, number])[], step: number): [number, number][] {
+  const points: [number, number][] = [];
+  let carried = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], long = Math.hypot(bx - ax, bz - az);
+    for (let d = carried; d < long; d += step) points.push([ax + ((bx - ax) * d) / long, az + ((bz - az) * d) / long]);
+    carried = (((carried - long) % step) + step) % step;
+  }
+  return points;
+}
 
 /** The wave a hero must have reached on a battleground (the crypt or the Thornwood) before Hollis asks. */
 export const TRIALS_WAVE = 15;
@@ -26,7 +64,7 @@ export const TRIALS_QUEST = {
   giver: 'Brother Hollis',
   blurb: 'Something sleeps under the old ruins behind the hall of heroes. Find a way down and see it.',
   /** the step, while it's to do and once it's done */
-  step: 'Go through the crack in the ruins behind the hall of heroes',
+  step: 'Go down the sunken stair in the ruins behind the hall of heroes',
   stepDone: 'You found the Stone Chamber',
   /** what's next once the chamber is found (part 2 brings the fight) */
   next: 'Touch the stone in the chamber: its trial is not yet open',
@@ -37,8 +75,8 @@ export const CHAMBER = {
   name: 'The Stone Chamber',
   stoneName: 'Waking Stone',
   stoneVerb: 'Touch the stone',
-  /** the line a used crack says while the quest hasn't begun */
-  locked: 'The rocks don’t budge',
+  /** the line the stair says while the quest hasn't begun (fallen stone chokes its foot till then) */
+  locked: 'Fallen stone blocks the way down',
   /** the stone's veins of light (hex) and how fast their glow comes and goes (cycles a second: under 1.5) */
   vein: 0x6fd8ff,
   core: 0x9fffe8,

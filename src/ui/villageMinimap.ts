@@ -30,6 +30,7 @@ import { DETAIL_FROM, fountainDetail, mottleGround, paveInStones, roofCourses } 
 import { drawHallColumnsByNight, drawHallInside } from './villageMinimapHall';
 import { dimForNight, lightTheNight, minimapNight } from './villageMinimapNight';
 import { drawStreetLamps, lampsKey } from './villageMinimapLamps';
+import { drawRuins } from './villageMinimapRuins';
 import { mulberry } from '../util';
 import { G } from '../state';
 import { CLASS_IDS } from '../data/classes';
@@ -452,6 +453,7 @@ function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing): void {
   c.setLineDash([]);
   drawYard(c, s);
   drawCampfire(c, s);
+  drawRuins(c, s);
   drawTrees(c, drawing);
   drawBuilt(c, s, detail);
   drawStreetLamps(c, s);

@@ -108,7 +108,7 @@ export const HOLLIS: Speaker = {
     },
     // --- the way under the ruins (the Trials' quest) ---
     trials: {
-      says: [`Quest: ${TRIALS_QUEST.title}. You stood ${TRIALS_WAVE} waves deep: go down the crack in the ruins behind the hall of heroes.`,
+      says: [`Quest: ${TRIALS_QUEST.title}. You stood ${TRIALS_WAVE} waves deep: go down the sunken stair in the ruins behind the hall of heroes.`,
         'The charters call it the way down to the Waking Stone. Its guardians test whoever comes.'],
       replies: HOLLIS_REPLIES,
     },
@@ -119,7 +119,7 @@ export const HOLLIS: Speaker = {
     trialsOn: {
       says: [(c) => (c.trialsFound
         ? 'You found the chamber! Touch the stone, and listen: its guardians stir only when it is ready.'
-        : 'The crack between the ruins, behind the great hall: through it, and down. Mind the dark.')],
+        : 'The old stair among the ruins, behind the great hall: down it, all the way. Mind the dark.')],
       replies: HOLLIS_REPLIES,
     },
     ...answers(HOLLIS_REPLIES, {
