@@ -81,6 +81,13 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   (from play: "you hover over campfire and it says sit instead of being able to interact with play together"). Its
   logs still seat him, and the fire's floor from beyond the campfire's reach, or from above, where the cursor is his
   to move off the fire. `lab village --only campfireUsedUpClose` (`--canary` leaves the fire's floor a seat there).
+- `village.ts`: spawning in or out of a house's room settles the camera object ahead of the rooms' cutaway
+  (`settleRoomCamera`, once per room change): entering places the hero and settles the camera's rig, but the camera
+  object itself only moves in the frame's camera update, after `updateRooms` has culled by it, so the spawn frame
+  hid the wrong walls by the stale pre-entry camera (the back wall and ceiling from above, the front and the west
+  from a door) and drew the settled view with them missing. The frame's own update recomputes it identically (its
+  rig already settled), so nothing settled changes; with a view still gliding it computes the glide's own place.
+  Read off the entry frame's cutAway eye (a lab live session), `lab houses` unchanged.
 - `warm.ts`, `warmup.ts`: the other heroes are approached as he nears the village's hall (`approach`, from
   `game/village.ts`, within 22 m of its door), not wanted: their warm-up begins there behind the lobby, a hero
   a step a frame, and is given up at a frame held past `WARM_BEHIND.heldMost` (or one given up before) until
