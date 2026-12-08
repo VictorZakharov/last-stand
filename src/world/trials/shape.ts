@@ -110,15 +110,21 @@ export function tunnelWalk(x: number, z: number): number {
   return Math.min(TUNNEL.rise, half + (TUNNEL.rise * (z - from)) / (to - from));
 }
 
+/** the bend's inner corner: the middle the passage turns round (m), and how far from it a body may come (the walk's
+ *  half width in from the bend's radius of 2) */
+const INNER = { x: -2, z: TUNNEL.stairs[1], r: 2 - TUNNEL.half };
 /** The boxes that bound the tunnel's floor (x0, z0, x1, z1, m), each its walls' rock as a body meets it: the rock
  *  beside its legs, behind its bend (one turned square to the bend, its middle and half side), and the rubble in the
- *  crack at its end. */
+ *  crack at its end; and the bend's inner corner, a post as round as its wall is drawn (`inner`), so a body cuts the
+ *  corner close along the wall (Kenneth's round 16: "unable to cut corner in tunnel... allow player to go right up to
+ *  wall"; the boxes met there in a square corner 0.45 m off the rock as drawn). */
 export const TUNNEL_BOUNDS = {
   boxes: [
-    [-11, 14.5, -TUNNEL.half, TUNNEL.north[0]], [TUNNEL.half, 14.5, 9, 26], [-11, TUNNEL.north[1], 9, 27],
-    [-11, 19, TUNNEL.end, 27],
+    [-11, 14.5, -TUNNEL.half, INNER.z], [-11, 14.5, INNER.x, TUNNEL.north[0]], [TUNNEL.half, 14.5, 9, 26],
+    [-11, TUNNEL.north[1], 9, 27], [-11, 19, TUNNEL.end, 27],
   ] as const,
   corner: { x: TUNNEL.half, z: TUNNEL.north[1], half: 1.2 },
+  inner: INNER,
 };
 
 /** How far the cavern's rock stands the way `a` at its foot (m), before its lumps. */

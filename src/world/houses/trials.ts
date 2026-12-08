@@ -57,6 +57,26 @@ const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
 
 /** the least gap between a stalagmite's foot and any rock laid before it (m) */
 const SPIRE_GAP = 0.08;
+/** the ways between the island's rocks (Kenneth's round 16: "make sure you can go around the rocks, and there are more
+ *  obvious ways to get around, currently its like it seems like you got through there, but the rocks block it,
+ *  shuffle them a bit, more around the edges"): two rocks a body is kept off stand either heaped against each other
+ *  or a clear way apart (m, between their footprints), and the rocks out on the island stand from `from` to `to` of the
+ *  way out to the guard */
+const WAYS = { clear: 1.5, heaped: 0.05, from: 0.6, to: 0.95 } as const;
+/** a rock's footprint as drawn: its points under this height (m) */
+const FOOT_HIGH = 0.45;
+
+/** A rock a body is kept off: its middle and its footprint's reach (m). */
+interface Kept { x: number; z: number; r: number }
+
+/** Whether a rock reaching `r` at (x, z) leaves a narrow way beside any kept: closer than `WAYS.clear` and not heaped
+ *  against it. */
+function narrows(kept: Kept[], x: number, z: number, r: number): boolean {
+  return kept.some((k) => {
+    const gap = Math.hypot(k.x - x, k.z - z) - k.r - r;
+    return gap > WAYS.heaped && gap < WAYS.clear;
+  });
+}
 /** the spots a stalagmite tries in turn, off where it was drawn (m, rad about y): its own, then round the compass */
 const SPIRE_STEPS: readonly [number, number][] = [[0, 0], ...[1.2, 2.4].flatMap((step) =>
   Array.from({ length: 8 }, (_, k): [number, number] => [step, (k / 8) * TAU]))];
@@ -74,8 +94,8 @@ function footOf(g: Geometry, x: number, z: number, below: number): number {
 /** The stalagmites that stand clear of every rock in `rocks` and of each other, each set down: a spire is built,
  *  and left out where its foot's reach comes within `SPIRE_GAP` of a rock's points at its height. Round 7's were
  *  placed among the boulders by their middles alone, and one stood up through a boulder's back (Kenneth). */
-function spiresClear(spires: Spire[], rocks: Geometry[]): SpireSet[] {
-  const kept: SpireSet[] = [];
+function spiresClear(spires: Spire[], rocks: Geometry[], kept: Kept[]): SpireSet[] {
+  const set: SpireSet[] = [];
   const boxes = rocks.map((g) => {
     g.computeBoundingBox();
     return g.boundingBox!;
@@ -90,7 +110,8 @@ function spiresClear(spires: Spire[], rocks: Geometry[]): SpireSet[] {
       if (!near((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, room)) return false;
       return pointsWithin(rocks[i], x, z, reach + SPIRE_GAP, high);
     });
-    return hits || kept.some((o) => near(o.x, o.z, o.reach + SPIRE_GAP));
+    return hits || set.some((o) => near(o.x, o.z, o.reach + SPIRE_GAP + WAYS.clear))
+      || kept.some((k) => Math.hypot(k.x - x, k.z - z) - k.r - reach < WAYS.clear);
   };
   for (const spire of spires) {
     const shape = rockSpire(spire.seed, spire.thick, spire.high).rotateY(spire.turn);
@@ -101,9 +122,9 @@ function spiresClear(spires: Spire[], rocks: Geometry[]): SpireSet[] {
       .find(([x, z]) => !blocked(x, z, reach, spire.high));
     if (!spot) continue;
     const [x, z] = spot;
-    kept.push({ ...spire, x, z, geometry: shape.translate(x, -0.05, z), reach });
+    set.push({ ...spire, x, z, geometry: shape.translate(x, -0.05, z), reach });
   }
-  return kept;
+  return set;
 }
 
 /** Whether any of `g`'s points under `below` (m) lies within `reach` of (x, z) across the floor. */
@@ -185,6 +206,13 @@ export function build(group: Node): Room {
   // (the small pieces in a mesh of their own that casts no shadow: under a knee's height their shadows go unseen,
   // and cast, every chip was drawn again in each casting light's map, round 7)
   const fallen: ReturnType<typeof weatheredBoulder>[] = [], chips: ReturnType<typeof weatheredBoulder>[] = [];
+  // (each rock a body is kept off, by its footprint as drawn: kept off by its size and a tenth, a body stopped short of
+  // it in the air, and two with a gap between them as drawn were joined)
+  const kept: Kept[] = [];
+  const keep = (x: number, z: number, r: number, h: number): void => {
+    kept.push({ x, z, r });
+    obstacles.push({ x, z, r: r + 0.05, h });
+  };
   const spires: Spire[] = [];
   for (let k = 0; k < 120; k++) {
     const a = (k / 120) * TAU + (rng() - 0.5) * 0.03;
@@ -203,8 +231,10 @@ export function build(group: Node): Room {
     const a = (k / RIM_STONES.blocks) * TAU + (rimRng() - 0.5) * 0.35, size = 0.45 + rimRng() * 0.35;
     const r = islandReach(a) - size * 0.8 - rimRng() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (frontOf(a) > 0.3 || keptClear(x, z, size + 0.6)) continue;
-    fallen.push(weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z));
-    obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
+    const block = weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z);
+    fallen.push(block);
+    // (past the guard, where no body goes: kept off, but no way round it to keep clear)
+    obstacles.push({ x, z, r: footOf(block, x, z, FOOT_HIGH) + 0.05, h: size * 1.1 });
     for (let n = 1 + Math.floor(rimRng() * 2); n > 0; n--) {
       const b = a + (rimRng() - 0.5) * 0.12, rr = r + (rimRng() - 0.3) * size * 1.6, bit = 0.12 + rimRng() * 0.2;
       chips.push(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 2)
@@ -225,7 +255,8 @@ export function build(group: Node): Room {
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in ---
   for (let k = 0; k < 40; k++) {
-    const a = rng() * TAU, f = 0.45 + rng() * 0.45, r = (guardReach(a) - 1.2) * f, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    const a = rng() * TAU, f = WAYS.from + rng() * (WAYS.to - WAYS.from), r = (guardReach(a) - 1.2) * f;
+    const x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (keptClear(x, z, 1.2) || frontOf(a) > 0.5) continue;
     if (rng() < 0.45) {
       const high = 1 + rng() * rng() * 4, thick = 0.3 + high * 0.12;
@@ -233,9 +264,11 @@ export function build(group: Node): Room {
       // down once every boulder is laid, off them all: round 7's stood up through a boulder, `spiresClear`)
       spires.push({ seed: 700 + k, thick, high, turn: rng() * TAU, x, z });
     } else {
-      const size = boulderSize(rng, 0.3, 1.5);
-      fallen.push(weatheredBoulder(500 + k, size, anyTurn(rng), k).translate(x, 0, z));
-      obstacles.push({ x, z, r: size * 1.1, h: size * 1.1 });
+      const size = boulderSize(rng, 0.3, 1.5), rock = weatheredBoulder(500 + k, size, anyTurn(rng), k).translate(x, 0, z);
+      const reach = footOf(rock, x, z, FOOT_HIGH);
+      if (narrows(kept, x, z, reach)) continue;
+      fallen.push(rock);
+      keep(x, z, reach, size * 1.1);
       // (smaller pieces broken off it, lying by it)
       for (let n = Math.floor(rng() * 3); n > 0; n--) {
         const a2 = rng() * TAU, d = size * (1.2 + rng() * 0.6), bit = 0.1 + rng() * size * 0.3;
@@ -245,17 +278,23 @@ export function build(group: Node): Room {
   }
   // --- boulders fallen round the altar, from a fist to a man's height, a few heaped together ---
   for (let k = 0; k < 14; k++) {
-    const a = (k / 14) * TAU + (rng() - 0.5) * 0.35, size = boulderSize(rng, 0.18, 1.1);
+    const a = (k / 14) * TAU + (rng() - 0.5) * 0.35, size = boulderSize(rng, 0.18, 0.8);
     const r = PEDESTAL.round + 1.0 + size * 0.6 + rng() * 1.6, x = STONE.x + Math.sin(a) * r, z = STONE.z + Math.cos(a) * r;
     // (none on the way up to it, where he stands to touch it)
     if (Math.abs(x - STONE.x) < 1.6 && z > STONE.z) continue;
-    fallen.push(weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z));
-    if (size > 0.35) obstacles.push({ x, z, r: size * 1.05, h: size * 1.1 });
+    const rock = weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z);
+    // (a small one is stepped over, kept off by nothing; a large one keeps the ways round it clear)
+    if (size > 0.35) {
+      const reach = footOf(rock, x, z, FOOT_HIGH);
+      if (narrows(kept, x, z, reach)) continue;
+      keep(x, z, reach, size * 1.1);
+    }
+    fallen.push(rock);
   }
-  const kept = spiresClear(spires, [...fallen, ...chips]);
-  for (const s of kept) obstacles.push({ x: s.x, z: s.z, r: s.reach + 0.15, h: s.high });
+  const standing = spiresClear(spires, [...fallen, ...chips], kept);
+  for (const s of standing) obstacles.push({ x: s.x, z: s.z, r: s.reach + 0.15, h: s.high });
   const rocks = fallen.length;
-  fallen.push(...kept.map((s) => s.geometry));
+  fallen.push(...standing.map((s) => s.geometry));
   const pebbles = new Mesh(mergeGeometries(chips), M.stones);
   pebbles.receiveShadow = true;
   pebbles.name = 'chips of rock';
@@ -376,6 +415,7 @@ export function build(group: Node): Room {
     if (t - lastAt > 0.5) tunnelHeld = false;
     lastAt = t;
     const p = G.player?.pos, held = !!p && G.arena.room === id && inTunnel(p.x, p.z);
+    tunnel.shroud.visible = held;
     if (held === tunnelHeld) return;
     tunnelHeld = held;
     holdZoom(held ? TUNNEL_ZOOM : HOUSES[id].zoom ?? null);

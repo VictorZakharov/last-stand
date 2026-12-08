@@ -9,13 +9,16 @@
 // that light coming up the stair, and fallen stone choking its foot until Hollis's quest is begun.
 // Built in the stair's own frame: x across it, y up from the ground, -z down the stair from its top step's edge.
 import {
-  AdditiveBlending, Color, floats, Mesh, Node, UnlitMaterial, type Geometry, type Material,
+  AdditiveBlending, BackSide, Color, floats, Mesh, Node, UnlitMaterial, type Geometry, type Material,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { nearGlow } from '../../core/materials';
+import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { boxWithUV } from '../props';
 import { outcropStone } from './crack';
+import { wornBox } from './worn';
 import { mulberry, TAU } from '../../util';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
@@ -47,10 +50,13 @@ export interface Stair {
 /** The stone a stair is built of: the village's ashlar and coping, its field stones. */
 export interface StairStone { ashlar: Material; coping: Material; field: Material; lantern: Material; iron: Material }
 
-/** A block `w` by `h` by `d` in `m` at (x, y, z), turned `turn` about y, casting and taking shadow, into `parent`. */
+/** each block's own seed, in the order they're laid (worn.ts) */
+let blockSeed = 1;
+/** A block `w` by `h` by `d` in `m` at (x, y, z), turned `turn` about y, casting and taking shadow, into `parent`:
+ *  old stone, worn, chipped and dented (`wornBox`), but the thinnest, which stay plain. */
 function block(parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number,
   turn = 0): Mesh {
-  const mesh = new Mesh(boxWithUV(w, h, d, 0.5), m);
+  const mesh = new Mesh(Math.min(w, h, d) >= 0.1 ? wornBox(w, h, d, blockSeed++) : boxWithUV(w, h, d, 0.5), m);
   mesh.position.set(x, y, z);
   mesh.rotation.y = turn;
   mesh.castShadow = mesh.receiveShadow = true;
@@ -99,20 +105,84 @@ export function glyph(rng: () => number, w: number, h: number): [number, number,
   return strokes;
 }
 
-/** A column of glyphs `n` high from `y0`, on a face at (x, z) facing `turn` (rad about y: 0 faces +z), into `parent`. */
-function glyphColumn(parent: Node, m: Material, rng: () => number, x: number, y0: number, z: number, turn: number,
-  n: number): void {
-  const cell = 0.24, bar = 0.03, c = Math.cos(turn), s = Math.sin(turn);
-  for (let k = 0; k < n; k++) {
-    for (const [across, up, angle, long] of glyph(rng, cell * 0.8, cell * 0.8)) {
-      const mesh = new Mesh(shapes.box(bar, long, 0.02), m);
-      // (turned in the face first, then the face about y: the Euler order's)
-      mesh.rotation.set(0, turn, angle);
-      mesh.position.set(x + c * across, y0 + (k + 0.5) * cell + up, z - s * across);
-      mesh.userData.noBake = mesh.userData.noMerge = true;
-      parent.add(mesh);
+/** the runes' picture: cells across and down, each cell's pixels, a stroke's width (px) */
+const RUNES = { cells: 4, px: 128, stroke: 9 } as const;
+
+/** The runes' picture: sixteen runes as a carver cuts them, each a stem with branches, a ring or a bowl, bars and a
+ *  dot or two, white on black (laid on additively), each cell edged either side by a fine line, so a column of them
+ *  reads as one carved band (Kenneth's round 16: "letters on collumn dont look finished"; they were loose bars). */
+function runePicture(): ReturnType<typeof textureFromCanvas> {
+  const { cells, px, stroke } = RUNES, c = canvasOf(cells * px), cx = ctx2d(c), rng = mulberry(2207);
+  cx.fillStyle = '#000';
+  cx.fillRect(0, 0, cells * px, cells * px);
+  cx.strokeStyle = cx.fillStyle = '#fff';
+  cx.lineCap = cx.lineJoin = 'round';
+  for (let k = 0; k < cells * cells; k++) {
+    const ox = (k % cells) * px, oy = Math.floor(k / cells) * px, at = (u: number, v: number): [number, number] =>
+      [ox + px * u, oy + px * v];
+    const line = (u0: number, v0: number, u1: number, v1: number, wide: number = stroke): void => {
+      cx.lineWidth = wide;
+      cx.beginPath();
+      cx.moveTo(...at(u0, v0));
+      cx.lineTo(...at(u1, v1));
+      cx.stroke();
+    };
+    // (the band's edges, fine and faint)
+    cx.globalAlpha = 0.45;
+    line(0.06, 0, 0.06, 1, 3);
+    line(0.94, 0, 0.94, 1, 3);
+    cx.globalAlpha = 1;
+    // (the stem, off its middle a little, and its branches up or down off it)
+    const stem = 0.42 + rng() * 0.16;
+    line(stem, 0.16, stem, 0.84);
+    for (let b = 1 + Math.floor(rng() * 2); b > 0; b--) {
+      const from = 0.22 + rng() * 0.5, side = rng() < 0.5 ? -1 : 1, up = rng() < 0.5 ? -1 : 1;
+      line(stem, from, stem + side * (0.18 + rng() * 0.12), from + up * (0.14 + rng() * 0.12));
+    }
+    // (a ring, a bowl or a bar across)
+    const mark = rng();
+    cx.lineWidth = stroke;
+    if (mark < 0.35) {
+      cx.beginPath();
+      cx.arc(...at(stem + (rng() < 0.5 ? -0.17 : 0.17), 0.3 + rng() * 0.4), px * 0.1, 0, Math.PI * 2);
+      cx.stroke();
+    } else if (mark < 0.7) {
+      const turn = rng() * Math.PI * 2;
+      cx.beginPath();
+      cx.arc(...at(stem, 0.35 + rng() * 0.3), px * (0.16 + rng() * 0.06), turn, turn + Math.PI * (0.9 + rng() * 0.5));
+      cx.stroke();
+    } else {
+      const v = 0.3 + rng() * 0.4;
+      line(stem - 0.2, v, stem + 0.2, v);
+    }
+    // (a dot or two beside it)
+    for (let d = Math.floor(rng() * 3); d > 0; d--) {
+      cx.beginPath();
+      cx.arc(...at(rng() < 0.5 ? 0.2 : 0.8, 0.2 + rng() * 0.6), stroke * 0.7, 0, Math.PI * 2);
+      cx.fill();
     }
   }
+  return textureFromCanvas(c);
+}
+
+/** A column of runes `n` high from `y0`, on a face at (x, z) facing `turn` (rad about y: 0 faces +z), into
+ *  `parent`: one mesh of `n` cells, each a rune of the picture's, a hair off the face. */
+function glyphColumn(parent: Node, m: Material, rng: () => number, x: number, y0: number, z: number, turn: number,
+  n: number): void {
+  const cell = 0.24, wide = 0.2, cells: Geometry[] = [];
+  for (let k = 0; k < n; k++) {
+    const g = shapes.plane(wide, cell).translate(0, y0 + (k + 0.5) * cell, 0);
+    const pick = Math.floor(rng() * RUNES.cells * RUNES.cells), cu = (pick % RUNES.cells) / RUNES.cells;
+    const cv = Math.floor(pick / RUNES.cells) / RUNES.cells, uv = g.attributes.uv;
+    // (the plane's corners onto its cell: v down the picture as the canvas is drawn)
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, cu + uv.getX(i) / RUNES.cells, 1 - cv - (1 - uv.getY(i)) / RUNES.cells);
+    cells.push(g);
+  }
+  const mesh = new Mesh(mergeGeometries(cells), m);
+  mesh.rotation.y = turn;
+  mesh.position.set(x, 0, z);
+  mesh.userData.noBake = mesh.userData.noMerge = true;
+  parent.add(mesh);
 }
 
 /** A lantern hung on an iron bracket from a pillar's face at (x, y, z), the bracket reaching out along `turn`. */
@@ -180,7 +250,8 @@ export function buildStair(stone: StairStone): Stair {
   const voussoirs = 9;
   for (let v = 0; v < voussoirs; v++) {
     const a = (v + 0.5) / voussoirs * Math.PI, r = DOOR.half + DOOR.ring / 2;
-    const mesh = block(node, stone.coping, 0.33, DOOR.ring - 0.03, wall + 0.04, Math.cos(a) * r,
+    // (each as wide as its share of the ring at its middle: at 0.33 the gaps between them let the light through)
+    const mesh = block(node, stone.coping, (Math.PI * r) / voussoirs - 0.012, DOOR.ring - 0.03, wall + 0.04, Math.cos(a) * r,
       STAIR_FOOT + DOOR.jamb + Math.sin(a) * r, STAIR_BACK - wall / 2);
     mesh.rotation.z = a - Math.PI / 2;
     if (v === (voussoirs - 1) / 2) mesh.scale.set(1.25, 1.2, 1.1);
@@ -208,6 +279,14 @@ export function buildStair(stone: StairStone): Stair {
   const passage = new Mesh(shapes.box(DOOR.half * 2, 0.1, 1.5), dark);
   passage.position.set(0, STAIR_FOOT - 0.05, STAIR_BACK - wall - 0.7);
   node.add(passage);
+  // (the hill behind the back wall, dark inside: its faces seen from within alone, so whatever shows between the
+  // wall's stones, round the arch and under the door's sill is its dark, never the sky under the village's ground
+  // (Kenneth's round 16, 17: white slivers round the door))
+  const hillDeep = 3.2, hillHigh = -0.04 - (DEEP - 0.5), hillWide = (half + wall) * 2 + 0.8;
+  const hill = new Mesh(shapes.box(hillWide, hillHigh, hillDeep), new UnlitMaterial({ color: 0x030405, side: BackSide }));
+  hill.position.set(0, DEEP - 0.5 + hillHigh / 2, STAIR_BACK + 0.02 - hillDeep / 2);
+  hill.userData.noBake = true;
+  node.add(hill);
   // --- the parapet round its top: courses broken off at ragged heights, gaps where its stones fell ---
   const parapet = (from: number, to: number, at: number, alongZ: boolean, tallest: number): void => {
     for (let u = from; u < to - 0.1; u += BLOCK) {
@@ -308,7 +387,8 @@ export function buildStair(stone: StairStone): Stair {
 let glyphGlow: UnlitMaterial | null = null;
 function glyphsMaterial(): UnlitMaterial {
   glyphGlow ??= nearGlow(new UnlitMaterial({
-    color: new Color(CHAMBER.vein), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false,
+    map: runePicture(), color: new Color(CHAMBER.vein), transparent: true, opacity: 0.5, blending: AdditiveBlending,
+    depthWrite: false,
   }));
   return glyphGlow;
 }

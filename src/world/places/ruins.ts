@@ -17,6 +17,7 @@ import { alongPath, BACK_PATHS, CRACK, RUINS_BARE } from '../../data/trials';
 import { G } from '../../state';
 import { pr1130WayOpen } from '../../loot/pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
 import { boxWithUV } from '../props';
+import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
 import { buildStair, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
 import { CHAMBER, STAIR } from '../../data/trials';
@@ -66,6 +67,10 @@ export function build(kit: PlaceKit): void {
     ruins.add(mesh);
     return mesh;
   };
+  // (old stone: every block a hand's height or more worn, chipped, dented, a long one cracked now and then; Kenneth's
+  // round 16, "look like perfect bricks"; the paving, 5 or 6 cm thick, stays plain slabs)
+  let seed = 4400;
+  const worn = (w: number, h: number, d: number): Geometry => wornBox(w, h, d, seed++);
   /** a point `across` m across the stair and `up` m up from its top step's edge toward the hall, in the world */
   const fromStair = (across: number, up: number): [number, number] => {
     const s = Math.sin(CRACK.facing), c = Math.cos(CRACK.facing);
@@ -165,7 +170,7 @@ export function build(kit: PlaceKit): void {
       for (let k = 0; k < courses; k++) {
         const along = (b - (blocks - 1) / 2) * BLOCK + (k % 2 ? BLOCK / 2 : 0) * (b < blocks - 1 ? 1 : 0);
         const w = BLOCK - 0.03 - rng() * 0.05, h = COURSE - 0.02, d = THICK - rng() * 0.06;
-        add(boxWithUV(w, h, d, 0.5), M.freeAshlar, x + c * along, k * COURSE + h / 2, z - s * along,
+        add(worn(w, h, d), M.freeAshlar, x + c * along, k * COURSE + h / 2, z - s * along,
           turn + (rng() - 0.5) * 0.06);
       }
     }
@@ -181,7 +186,7 @@ export function build(kit: PlaceKit): void {
   // --- a fallen column by the shrine: its base and stump, its drums lying in a line where it fell ---
   {
     const [bx, bz] = [-9.6, -38.8];
-    add(boxWithUV(0.95, 0.26, 0.95, 0.5), M.freeAshlar, bx, 0.13, bz, 0.2);
+    add(worn(0.95, 0.26, 0.95), M.freeAshlar, bx, 0.13, bz, 0.2);
     add(brokenShaft(0.32, 0.9, 0.5, 11), M.freeCoping, bx, 0.26, bz, 0.7);
     obstacles.push({ x: bx, z: bz, r: 0.6, h: 1.2 });
     for (let k = 0; k < 4; k++) {
@@ -191,19 +196,19 @@ export function build(kit: PlaceKit): void {
       obstacles.push({ x, z, r: 0.42, h: 0.64 });
     }
     // (its capital fallen past them, on its side)
-    const cap = add(boxWithUV(0.85, 0.3, 0.85, 0.5), M.freeAshlar, bx + 4.1, 0.38, bz - 1.5, 0.6);
+    const cap = add(worn(0.85, 0.3, 0.85), M.freeAshlar, bx + 4.1, 0.38, bz - 1.5, 0.6);
     cap.rotation.x = 1.2;
     obstacles.push({ x: bx + 4.1, z: bz - 1.5, r: 0.5, h: 0.8 });
   }
   // --- a statue's plinth in the shrine, only its feet left on it, its body lying broken by it ---
   {
     const [x, z] = [-8.4, -41.2];
-    add(boxWithUV(1.3, 0.35, 1.3, 0.5), M.freeAshlar, x, 0.175, z, 0.15);
-    add(boxWithUV(1.0, 0.5, 1.0, 0.5), M.freeCoping, x, 0.6, z, 0.15);
+    add(worn(1.3, 0.35, 1.3), M.freeAshlar, x, 0.175, z, 0.15);
+    add(worn(1.0, 0.5, 1.0), M.freeCoping, x, 0.6, z, 0.15);
     for (const side of [-1, 1]) {
       const foot = add(shapes.cylinder(0.11, 0.14, 0.5, 10), M.freeCoping, x + side * 0.17, 1.1, z + 0.05);
       foot.rotation.z = side * 0.06;
-      add(boxWithUV(0.2, 0.1, 0.34, 0.5), M.freeCoping, x + side * 0.17, 0.9, z + 0.12, 0.15);
+      add(worn(0.2, 0.1, 0.34), M.freeCoping, x + side * 0.17, 0.9, z + 0.12, 0.15);
     }
     obstacles.push({ x, z, r: 0.85, h: 1.4 });
     // (its body broken off at the shins, lying in the grass: a draped trunk, its head by it)
@@ -216,10 +221,10 @@ export function build(kit: PlaceKit): void {
   {
     const { xs, z, round, tall } = COLONNADE;
     xs.forEach((x, i) => {
-      add(boxWithUV(round * 3, 0.28, round * 3, 0.5), M.freeAshlar, x, 0.14, z, 0.05);
+      add(worn(round * 3, 0.28, round * 3), M.freeAshlar, x, 0.14, z, 0.05);
       if (tall[i] > 2) {
         add(shapes.cylinder(round * 0.9, round, tall[i], 16), M.freeCoping, x, 0.28 + tall[i] / 2, z);
-        add(boxWithUV(round * 2.8, 0.26, round * 2.8, 0.5), M.freeAshlar, x, 0.28 + tall[i] + 0.13, z);
+        add(worn(round * 2.8, 0.26, round * 2.8), M.freeAshlar, x, 0.28 + tall[i] + 0.13, z);
       } else {
         add(brokenShaft(round, tall[i], 0.4 + i * 0.1, 7 + i), M.freeCoping, x, 0.28, z, i);
       }
@@ -228,15 +233,15 @@ export function build(kit: PlaceKit): void {
     // (the architrave across the two whole ones, a crack across it, its far end broken off)
     const top = 0.28 + tall[0] + 0.26 + 0.22;
     const span = xs[1] - xs[0] + 0.9;
-    add(boxWithUV(span * 0.55, 0.44, 0.62, 0.5), M.freeAshlar, xs[0] + span * 0.27 - 0.45, top, z);
-    add(boxWithUV(span * 0.43, 0.44, 0.62, 0.5), M.freeAshlar, xs[1] - span * 0.2 + 0.45, top, z, 0.02);
+    add(worn(span * 0.55, 0.44, 0.62), M.freeAshlar, xs[0] + span * 0.27 - 0.45, top, z);
+    add(worn(span * 0.43, 0.44, 0.62), M.freeAshlar, xs[1] - span * 0.2 + 0.45, top, z, 0.02);
     // (its drums and its fallen architrave's piece in the grass before it)
     for (const [dx, dz, turn] of [[-0.3, 1.6, 0.4], [0.6, 2.3, 1.4], [1.4, 1.2, 0.2]] as const) {
       const drum = add(shapes.cylinder(round, round, 0.66, 14), M.freeCoping, xs[2] + dx, round, z + dz, turn);
       drum.rotation.z = Math.PI / 2;
       obstacles.push({ x: xs[2] + dx, z: z + dz, r: 0.42, h: 0.6 });
     }
-    const piece = add(boxWithUV(1.6, 0.44, 0.6, 0.5), M.freeAshlar, xs[3] - 0.3, 0.2, z + 1.4, -0.4);
+    const piece = add(worn(1.6, 0.44, 0.6), M.freeAshlar, xs[3] - 0.3, 0.2, z + 1.4, -0.4);
     piece.rotation.x = 0.1;
     obstacles.push({ x: xs[3] - 0.3, z: z + 1.4, r: 0.75, h: 0.44 });
   }
@@ -254,8 +259,8 @@ export function build(kit: PlaceKit): void {
   // --- lanterns: on posts along the ways in, on the shrine's corner and on the colonnade's column (lit by night) ---
   const stone = { ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern, iron: M.lanternIron };
   for (const [x, z, turn] of POSTS) {
-    add(boxWithUV(POST.side, POST.tall, POST.side, 0.5), M.freeAshlar, x, POST.tall / 2, z);
-    add(boxWithUV(POST.side + 0.12, 0.14, POST.side + 0.12, 0.5), M.freeCoping, x, POST.tall + 0.07, z);
+    add(worn(POST.side, POST.tall, POST.side), M.freeAshlar, x, POST.tall / 2, z);
+    add(worn(POST.side + 0.12, 0.14, POST.side + 0.12), M.freeCoping, x, POST.tall + 0.07, z);
     const s = Math.sin(turn), c = Math.cos(turn);
     lantern(ruins, stone, x + s * POST.side / 2, POST.tall - 0.15, z + c * POST.side / 2, turn);
     obstacles.push({ x, z, r: 0.3, h: POST.tall });
@@ -269,7 +274,7 @@ export function build(kit: PlaceKit): void {
   ];
   for (const [x, z] of BLOCKS) {
     const w = 0.6 + rng() * 0.3;
-    add(boxWithUV(w, COURSE, THICK, 0.5), rng() < 0.5 ? M.freeAshlar : M.freeCoping, x, COURSE / 2 - 0.05, z,
+    add(worn(w, COURSE, THICK), rng() < 0.5 ? M.freeAshlar : M.freeCoping, x, COURSE / 2 - 0.05, z,
       rng() * TAU);
     obstacles.push({ x, z, r: 0.45, h: COURSE });
   }

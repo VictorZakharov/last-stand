@@ -163,7 +163,8 @@ function cavernAt(a: number, v: number, out: RockPoint): RockPoint {
  *  darker in its recesses and down toward the water, paler on what stands out. */
 function cavernShade(p: Vec3, pushed: number, out: Float32Array, i: number): void {
   // (the roof keeps its paler grey and broad strata, which Kenneth liked; the walls darker, in finer layers)
-  const up = ease(WALLS_TO - 6, WALLS_TO + 2, p.y);
+  // (eased over 18 m: over 8, the walls' dark fine strata met the roof's pale broad ones in a band)
+  const up = ease(WALLS_TO - 14, WALLS_TO + 4, p.y);
   const fine = 0.8 + 0.2 * Math.sin(p.y * 2.3 + valueNoise3(p.x * 0.06, p.y * 0.05, p.z * 0.06, 175) * 12);
   const broad = 0.68 + 0.32 * Math.sin(p.y * 0.9 + valueNoise3(p.x * 0.05, p.y * 0.04, p.z * 0.05, 175) * 9);
   const strata = fine * (1 - up) + broad * up;
@@ -181,11 +182,13 @@ function cavernShade(p: Vec3, pushed: number, out: Float32Array, i: number): voi
 const ROCK_GREY = 0.36, ROOF_GREY = 0.5;
 
 /** `g` (flat-shaded) shaded by which way each face looks: a ledge's top paler (dust, light from above), an
- *  overhang's underside darker, so its layers read even in the dark. */
-export function byFacing(g: Geometry): Geometry {
-  const n = g.attributes.normal, colour = g.attributes.color;
+ *  overhang's underside darker, so its layers read even in the dark; `keep(y)` how much of it at each height (the
+ *  walls' let go toward the roof, which has none). */
+export function byFacing(g: Geometry, keep: (y: number) => number = () => 1): Geometry {
+  const n = g.attributes.normal, colour = g.attributes.color, p = g.attributes.position;
   for (let i = 0; i < n.count; i++) {
-    const up = n.getY(i), k = up > 0 ? 1 + 0.6 * ease(0.35, 0.9, up) : 1 - 0.45 * ease(0.2, 0.8, -up);
+    const up = n.getY(i), facing = up > 0 ? 0.6 * ease(0.35, 0.9, up) : -0.45 * ease(0.2, 0.8, -up);
+    const k = 1 + facing * keep(p.getY(i));
     colour.setXYZ(i, colour.getX(i) * k, colour.getY(i) * k, colour.getZ(i) * k);
   }
   return g;
@@ -515,11 +518,13 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
     const slice = new Node();
     slice.name = `rock ${s}`;
     group.add(slice);
+    // (their facing let go over their top 12 m, as the roof has none: Kenneth's round 16, "texture transition from
+    // ceiling to wall is too sudden")
     const g = holed(byFacing(faceted(grid(WALL_AROUND / SLICES, WALL_ROWS, (u, v, p) => {
       cavernAt(a0 + u * TAU / SLICES, v * wallShare, at);
       p.copy(at.p);
       return at.pushed;
-    }, cavernShade, cavernUV(a0)))));
+    }, cavernShade, cavernUV(a0))), (y) => 1 - ease(WALLS_TO - 12, WALLS_TO, y)));
     const mesh = new Mesh(g, M.rock);
     mesh.receiveShadow = true;
     slice.add(mesh);
@@ -641,19 +646,30 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       // (its crown: a great cluster of crystal grown out of its broken top (its own rock, no lump of its own: one read
       // as a mushroom cap over the tower), leaning a little toward the island, so the
       // tower reads as rock carrying crystal as quartz grows; round 15, its veins were glowing strips laid on it)
-      const crown = TOWER_CROWN.size[0] + towerRng() * TOWER_CROWN.size[1], topY = -FOOT + long * 0.93;
-      crystalCluster(3100 + k * 9 + n, crown, towerRng, towerCrystals, growingFrom(new Vec3(x, topY, z),
-        new Vec3(-Math.sin(turn) * 0.25, 1, -Math.cos(turn) * 0.25).normalize(), towerRng() * TAU), false);
+      // (the tower leans by its tilt about its foot, its top up to 2 m off its foot's line: the crown and the face's
+      // clusters laid where it stands as drawn, sunk into its rock and spreading no wider than it, or they hung in the
+      // air beside it, Kenneth's round 16 "some crystals are floating as well (the large ones)")
+      const seed = 1300 + k * 7 + n, axis = (up: number): Vec3 => new Vec3(x - long * up * Math.sin(tilt),
+        -FOOT + long * up * Math.cos(tilt), z);
+      const crown = TOWER_CROWN.size[0] + towerRng() * TOWER_CROWN.size[1], topR = towerRadius(seed, thick, 0.9, 0, long * 0.9);
+      crystalCluster(3100 + k * 9 + n, crown, towerRng, towerCrystals, growingFrom(axis(0.9),
+        new Vec3(-Math.sin(turn) * 0.25, 1, -Math.cos(turn) * 0.25).normalize(), towerRng() * TAU), false,
+        Math.min(1, (topR * 0.8) / (crown * 0.55)));
       // (crystals grown out of its face toward the island, glowing: what catches the eye across the water, Kenneth's
       // round 6 "invisible in every picture"; a stream of their own, so nothing placed after moves)
       for (let c = TOWER_CROWN.face[0] + Math.floor(towerRng() * TOWER_CROWN.face[1]); c > 0; c--) {
         const up = TOWER_CROWN.up[0] + towerRng() * (TOWER_CROWN.up[1] - TOWER_CROWN.up[0]);
-        const y = -FOOT + long * up, toward = turn + (towerRng() - 0.5) * 1.1;
-        const reach = thick * 0.42 * (1 - 0.4 * up);
-        const cx = Math.sin(turn) * r - Math.sin(toward) * reach, cz = Math.cos(turn) * r - Math.cos(toward) * reach;
+        const toward = turn + (towerRng() - 0.5) * 1.1;
+        // (its face that way as drawn: the tower's own angle there, its points at (cos a, sin a) turned by its spin,
+        // the least of its radius about it, so the cluster's rock sits into the flutes, never over a hollow)
+        const local = spin + Math.atan2(-Math.cos(toward), -Math.sin(toward));
+        let reach = Infinity;
+        for (const d of [-0.2, -0.1, 0, 0.1, 0.2]) reach = Math.min(reach, towerRadius(seed, thick, up, local + d, long * up));
+        const at = axis(up), face = reach * 0.9;
         const out = new Vec3(-Math.sin(toward), 0.45, -Math.cos(toward)).normalize();
         crystalCluster(2600 + k * 9 + n * 3 + c, TOWER_CROWN.faceSize[0] + towerRng() * TOWER_CROWN.faceSize[1], towerRng,
-          towerCrystals, growingFrom(new Vec3(cx, y, cz), out, towerRng() * TAU));
+          towerCrystals, growingFrom(new Vec3(at.x - Math.sin(toward) * face, at.y, at.z - Math.cos(toward) * face), out,
+            towerRng() * TAU));
       }
     }
   }
