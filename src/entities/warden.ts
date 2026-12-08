@@ -58,6 +58,8 @@ const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(
 const foeById = (id: number): Enemy | null => G.enemies.find((e) => e.id === id) ?? null;
 /** where its lantern is: a share of its height, and how far before its middle (m) */
 const LANTERN = { up: 0.66, ahead: 0.95 };
+/** the share of its beam's life it fades over (the core first, then its glow) */
+const BEAM_FADE = 0.3;
 /** the wake's beats, as shares of it (the model's `WAKE`: its helm lifting, the shudder, up off its knee) */
 const WAKE_BEATS = { lift: 0.3, shudder: 0.45, rise: 0.82 };
 /** its aura: how many motes rise off it a second, the Warden's and a Sentinel's, and the glow round its feet */
@@ -424,21 +426,32 @@ export function beamAimAt(id: number, warn: number): void {
   const mat = additive(WARDEN_LIGHT, 1.4, 0.5);
   const line = new Mesh(beamShape(), mat);
   line.name = 'warden aim';
+  // (where it will land: a small glow on the floor at the path's end)
+  const markMat = additive(WARDEN_LIGHT, 2, 0.6), mark = new Mesh(ringShape(), markMat);
+  mark.name = 'warden aim';
+  const path = beamPath();
   const orbMat = additive(WARDEN_LIGHT, 2.6, 0), coreMat = additive(0xffffff, 3, 0);
   const orb = new Mesh(ballShape(), orbMat), core = new Mesh(ballShape(), coreMat);
   orb.name = 'warden charge';
   core.name = 'warden charge';
-  G.scene.add(line, orb, core);
+  G.scene.add(line, orb, core, mark);
   let t = 0, owed = 0;
   addEffect({
     update(dt: number) {
       t += dt;
       if (!foe.alive || foe.action?.name !== 'beam') return false;
       const locked = t > warn - W.beam.lock, k = Math.min(1, t / warn);
-      const y = 0.15, len = W.beam.reach;
-      line.position.set(foe.pos.x + Math.sin(foe.facing) * 1.6, y, foe.pos.z + Math.cos(foe.facing) * 1.6);
-      line.rotation.set(0, foe.facing, 0);
-      line.scale.set(locked ? 0.2 : 0.08, 0.03, len);
+      // (laid as its beam will be: from its lantern through where it aims, as long as the beam will burn)
+      const aimX = foe.brain.aimX ?? foe.pos.x + Math.sin(foe.facing), aimZ = foe.brain.aimZ ?? foe.pos.z + Math.cos(foe.facing);
+      beamPathOf(path, foe, foe.pos.x, foe.pos.z, foe.facing, Math.hypot(aimX - foe.pos.x, aimZ - foe.pos.z));
+      line.position.copy(path.from);
+      line.lookAt(path.end);
+      const thick = locked ? 0.12 : 0.05;
+      line.scale.set(thick, thick, path.len);
+      mark.position.set(path.end.x, path.end.y + 0.05, path.end.z);
+      mark.rotation.set(Math.PI / 2, 0, 0);
+      mark.scale.setScalar(locked ? 1.3 : 0.8);
+      markMat.opacity = locked ? 0.9 : 0.4;
       // (a slow swell as it follows, steady once locked: nothing large flashes)
       mat.opacity = locked ? 0.95 : 0.35 + 0.2 * Math.sin(t * 5);
       // (the lantern swelling as the light gathers into it)
@@ -463,12 +476,36 @@ export function beamAimAt(id: number, warn: number): void {
     },
     dispose() {
       hush?.();
-      G.scene.remove(line, orb, core);
+      G.scene.remove(line, orb, core, mark);
       mat.dispose();
+      markMat.dispose();
       orbMat.dispose();
       coreMat.dispose();
     },
   });
+}
+
+/** how high over the floor its beam passes where it aims (m: through a hero's chest), and the least way out it aims
+ *  (m: a hero under its lantern isn't aimed at its own feet) */
+const BEAM_AIM = { high: 1.0, nearest: 3 };
+
+/** Where its beam goes, its warning's and its burn's alike: from its lantern at its turn `facing` stood at (x, z),
+ *  through `off` m out at a chest's height, and on till it meets the floor, a pillar or its reach. */
+interface BeamPath { from: Vec3; way: Vec3; end: Vec3; len: number }
+
+/** A path to fill (`beamPathOf`). */
+const beamPath = (): BeamPath => ({ from: new Vec3(), way: new Vec3(), end: new Vec3(), len: 0 });
+
+/** `path` filled for its beam from (x, z) at `facing`, aimed `off` m out (the one way its warning and its burn are
+ *  laid, and what hurts: drawn apart, the warning's line lay flat on the floor its whole reach from its feet while
+ *  the beam dived from the lantern into the floor a step past him, round 17). */
+function beamPathOf(path: BeamPath, foe: Enemy | null, x: number, z: number, facing: number, off: number): BeamPath {
+  const out = Math.max(BEAM_AIM.nearest, off);
+  path.from.copy(lanternOf(foe, x, z, facing));
+  path.way.set(x + Math.sin(facing) * out, BEAM_AIM.high, z + Math.cos(facing) * out).sub(path.from).normalize();
+  path.len = beamLength(path.from, path.way);
+  path.end.copy(path.from).addScaledVector(path.way, path.len);
+  return path;
 }
 
 /** How far its beam goes from `from` along `way` (unit, 3D) before it meets the floor, what stands on it (a pillar),
@@ -504,20 +541,21 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   const foe = foeById(id), b = W.beam;
   // (where it aims: its turn and how far off, swung after this game's hero as it burns)
   let facing = Math.atan2(ax - x, az - z), off = Math.hypot(ax - x, az - z);
-  const from = new Vec3(), to = new Vec3(), way = new Vec3(), end = new Vec3();
+  const path = beamPath(), { from, way, end } = path;
   let len = 0;
   const aim = (): void => {
     const fx0 = foe?.alive ? foe.pos.x : x, fz0 = foe?.alive ? foe.pos.z : z;
-    from.copy(lanternOf(foe, fx0, fz0, facing));
-    to.set(fx0 + Math.sin(facing) * off, 1.0, fz0 + Math.cos(facing) * off);
-    way.copy(to).sub(from).normalize();
-    len = beamLength(from, way);
-    end.copy(from).addScaledVector(way, len);
+    len = beamPathOf(path, foe, fx0, fz0, facing, off).len;
   };
   aim();
   sfx.starfallImpact();
   sfx.nova();
   addShake(0.4);
+  // (as it fires: a flash out of the lantern, a ring thrown out where it lands and the floor burst up there)
+  burst(from, { count: 26, color: 0xffffff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 7, up: 1, life: 0.35, size: 0.12, gravity: 0 });
+  shockwave(end, { color: WARDEN_LIGHT, intensity: 2.6, from: 0.4, to: 5, life: 0.55 });
+  burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 30, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 8, up: 7, life: 0.7, size: 0.13, gravity: 9 });
+  debris(end, { count: 8, color: 0x3a3f46, speed: 5, size: 0.12, life: 0.9 });
   // (its layers kept faint: looked down from over his shoulder they lie over each other the beam's whole length, and
   // brighter they blew him out white where it struck)
   const core = additive(0xffffff, 2.4, 1), glow = additive(WARDEN_LIGHT, 1.5, 0.4), haze = additive(WARDEN_LIGHT, 1, 0.08);
@@ -570,8 +608,13 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       if (cracked.distanceTo(end) > 1.4) {
         cracked.copy(end);
         crackDecal(end, { size: 2.2, color: WARDEN_LIGHT, intensity: 2, life: 2.2 });
+        // (the floor scorched where it burned: dark smoke left rising off the line)
+        smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 2, color: 0x23272d, alpha: 0.45, size: 0.7, sizeEnd: 2.2, speed: 0.8, life: 1.6 });
       }
-      const k = t / b.life, swell = Math.min(1, t / 0.08) * (1 - Math.max(0, (k - 0.8) / 0.2));
+      // (its fade over its last `BEAM_FADE` of its life: the core thins first, the glow after it)
+      const k = t / b.life, gone = Math.max(0, (k - (1 - BEAM_FADE)) / BEAM_FADE);
+      const swell = Math.min(1, t / 0.08) * (1 - gone);
+      core.opacity = 1 - Math.min(1, gone * 1.6);
       // (its haze breathes slowly, under a beat a second: nothing large flashes)
       const breathe = 1 + 0.08 * Math.sin(t * Math.PI * 2 * 0.9);
       coreMesh.scale.set(b.width * 0.32 * swell, b.width * 0.32 * swell, len);
@@ -607,6 +650,9 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       return k < 1;
     },
     dispose() {
+      // (what it leaves: the last of its light on the floor, smoke rising off it)
+      groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.2, radius: 2.2, life: 0.8 });
+      smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 4, color: 0x23272d, alpha: 0.4, size: 0.8, sizeEnd: 2.6, speed: 1, life: 2 });
       G.scene.remove(coreMesh, holder);
       for (const g of helices) g.dispose();
       for (const m of [core, glow, haze, ribbon, ringMat, flareMat]) m.dispose();

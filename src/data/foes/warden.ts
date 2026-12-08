@@ -25,8 +25,9 @@ export const WARDEN = {
    *  its hurt every `every` s, the share of its damage a tick deals, how long before it fires its aim is locked (s),
    *  and how fast it swings after the hero as it burns (rad/s: Kenneth's round 16, "laser eye should follow charecter
    *  around if he moves"; slower than a hero running across it at its middle distance, so running outpaces it and
-   *  standing still is caught) */
-  beam: { reach: 26, width: 1.3, life: 2.6, every: 0.25, hurt: 0.3, lock: 0.45, turn: 0.42 },
+   *  standing still is caught); its reach 44 m since round 17 (Kenneth: "longer range"; 26 before, short of the
+   *  Deep's island, 30 m round its middle), its warning's aim line exactly as long */
+  beam: { reach: 44, width: 1.3, life: 2.6, every: 0.25, hurt: 0.3, lock: 0.45, turn: 0.42 },
   /** its lantern's lights (Kenneth's round 16, "something longer range"): `strikes` bolts of light struck down one
    *  after another, `gap` s apart (under the flash rule's 1.5 a second), each where the hero will be as it lands:
    *  his place and `lead` of his way at his pace by then, at most `most` m ahead; each warned by runes on the floor
@@ -67,7 +68,7 @@ export const FOES: FoeFile = {
     note: {
       role: 'Guardian of the Stone Chamber',
       does: 'An ancient keeper of the cave under the ruins, nearly six metres of carved slate trimmed in gold, with a lantern of cold light shut in its chest. It rises from its knee once its sentinels are falling. Up close it sweeps its gauntlet through a wide arc; further off it slams the floor and sends a fan of crystals erupting along the ground, gathers light into its lantern and burns a spiralling beam from it that swings after you as it burns, raises its gauntlet to strike bolts of light down where you are running to, and stamps out a ring of runes that throws up the floor as it rolls.',
-      strengths: ['Its gold carvings light up before every great attack, and each of them covers a lot of ground.', 'Its beam reaches across the whole island and follows you while it burns.', 'Far off, it strikes bolts of light ahead of where you are running.', 'Cannot be knocked back and shakes off freezes quickly.', 'In its last phase it attacks faster and its stamp rings out twice.'],
+      strengths: ['Its gold carvings light up before every great attack, and each of them covers a lot of ground.', 'Its beam reaches 44 metres, across the whole island, lands where its warning line ends, and follows you while it burns.', 'Far off, it strikes bolts of light ahead of where you are running.', 'Cannot be knocked back and shakes off freezes quickly.', 'In its last phase it attacks faster and its stamp rings out twice.'],
       weaknesses: ['Every attack is warned: lanes on the floor for the crystals, an aim line for the beam, runes for the stamp and the bolts.', 'Its beam turns slower than you run: keep moving across it. Stop or turn as its bolts are warned and they miss.', 'Its beam stops at the ruined pillars: step behind one.', 'Its chest plates crack off as it is hurt, and after a great attack its lantern lies open to heavier blows.'],
       beat: ['Watch the carvings: when they glow gold, get ready to move.', 'Step between the crystal lanes, not along them.', 'When the aim line locks and the lantern blazes, put a pillar between you and it.', 'Jump or dash through the stamp\'s ring, or be far away when it reaches you.', 'Spend your strongest blows while the lantern is open.'],
       vs: {
