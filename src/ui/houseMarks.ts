@@ -58,7 +58,7 @@ let handInSaid = '';
 function handInAt(): { x: number; y: number; z: number } | null {
   if (!questFound() || !outside()) return null;
   const door = houseDoor('library');
-  return { x: door.x, y: groundHeight(door.x, door.z) + MARK_HIGH * COTTAGES[HOUSES.library.cottage!].size, z: door.z };
+  return { x: door.x, y: groundHeight(door.x, door.z) + MARK_HIGH * (COTTAGES[HOUSES.library.cottage ?? -1]?.size ?? 1), z: door.z };
 }
 
 /** The hand-in marker as drawn, and what it says (`lab quest` holds it shown with all ten found). */
