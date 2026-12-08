@@ -14,6 +14,7 @@ import { villageUse } from './villageUses';
 import { lockRoom } from './rooms';
 import { openTrials, trialsOpen, closeTrials } from '../ui/screens/trials/trials';
 import { wakeStone } from '../world/trials/stone';
+import { rubbleSounds } from '../core/sounds/rubble';
 import { pr1130WayOpen } from '../loot/pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
 
 declare module '../data/village' {
@@ -79,12 +80,21 @@ export function acceptTrials(): void {
 /** The crack open: the quest begun, or PR 1130's preview (its seed: the chamber gone down to without the quest). */
 const crackOpen = (): boolean => trialsStarted() || pr1130WayOpen(); // PR 1130's test progress
 
-// (the crack shut till the quest has begun)
-lockRoom('trials', () => (crackOpen() ? null : CHAMBER.locked));
+// (the crack shut till the quest has begun; the lock is asked only as the stair is used, so a use while it's shut
+// shoves the fallen stone, heard: round 15, "Rocks when you come up to them and interact should make a satisfying
+// sound")
+export function trialsLock(): string | null {
+  if (crackOpen()) return null;
+  rubbleSounds.shut();
+  return CHAMBER.locked;
+}
+lockRoom('trials', trialsLock);
 
 // (the chamber walked into: the quest's step done)
 on('roomEntered', (id) => {
   if (id !== 'trials') return;
+  // (gone down: the heap's stones moving aside behind him)
+  rubbleSounds.down();
   const q = trialsOf();
   if (!q.started || q.found) return;
   q.found = true;

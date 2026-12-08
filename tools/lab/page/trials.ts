@@ -23,7 +23,8 @@ import { waysChecked } from './trialsWays';
 import { holdHour } from '../../../src/game/clock';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { lockRoom } from '../../../src/game/rooms';
-import { trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
+import { trialsLock, trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
+import { rubbleSounds } from '../../../src/core/sounds/rubble';
 import { CHAMBER, CRACK, CRACK_OUT, RUINS, TRIALS_WAVE } from '../../../src/data/trials';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
@@ -110,17 +111,27 @@ async function shutCrack(lab: Lab, moments: Pictured[], unlocked: boolean): Prom
   if (unlocked) lockRoom('trials', () => null);
   const quest = (G as unknown as { trialsQuest?: TrialsQuestApi }).trialsQuest;
   const line = quest?.lockedLine() ?? null;
+  // (the fallen stone heard as the hold tries it: round 15's "satisfying sound", asked of its sounds' module)
+  const shove = rubbleSounds.shut;
+  let shoved = 0;
+  rubbleSounds.shut = () => {
+    shoved++;
+    shove();
+  };
   await lab.step(SHUT_HOLD, () => ({ keys: ['e'] }));
+  rubbleSounds.shut = shove;
   await lab.step(SETTLE);
   const wentDown = G.arena.room === 'trials';
   moments.push(await lab.screen('trials-crack-locked', [`E held at the crack before the quest: "${line ?? 'none'}"`]));
   lines.push(`the crack before the quest: held ${(SHUT_HOLD / FRAMES_A_SECOND).toFixed(1)} s, `
-    + `${wentDown ? 'took him down' : 'he stays in the village'}, its line "${line ?? 'none'}"`);
+    + `${wentDown ? 'took him down' : 'he stays in the village'}, its line "${line ?? 'none'}", `
+    + `the fallen stone heard ${shoved} time(s)`);
+  if (!unlocked && shoved < 1) problems.push('the shut crack was tried and its fallen stone made no sound');
   if (!unlocked && wentDown) problems.push('the crack took him down before Hollis\'s quest was begun');
   if (!unlocked && line !== CHAMBER.locked) problems.push(`the shut crack says "${line}", not "${CHAMBER.locked}"`);
   if (unlocked) {
     // (put back as the game has it, and him back out)
-    lockRoom('trials', () => (trialsOf().started ? null : CHAMBER.locked));
+    lockRoom('trials', trialsLock);
     if (wentDown) await leaveChamber(lab, moments, false);
   }
   return { lines, problems, caught: wentDown };
