@@ -124,6 +124,11 @@ very tall, its edge guarded but the drop plain).
   the hero stood at it is lit, not glared (round 5, k9). It stirs as he comes within `STIR.near` (6.5 m: its
   swell, twist, rings and shards quicken, it lifts a little, `stoneSounds.stir`) and settles past `STIR.far`;
   touched (`wakeStone`, from the quest's use) it twists and rises for `WAKE.for` s with `stoneSounds.wake`.
+  It opens into a black hole as the hero is drawn in and thrown out (`openMaw`, `MAW`: a black sphere swallowing
+  it, a disc of arcs spun round it and a rim of light turned to the eye, its veins let go; Kenneth's round 16): all
+  built tiny inside the stone, so their pipelines are the room's from the start. Without its rim the hole read as a
+  flat black ball. The Warden's Deep builds the altar alone (`buildStone`'s `afloat` false, `IslandOpts.stone`):
+  "for the battleground where the fight happens, there should not be a rock there".
 - `tunnel.ts`: where he arrives (round 5, k1 to k3): a twisting tunnel from the way he came down. Its end behind
   him was a rockfall (rounds 6 to 8: 64 fresh-broken slabs, wedges and blocks heaped across the passage) and in
   round 15 a shaft up through the roof over it, roots and a sky at its head, daylight down it; from the manager's

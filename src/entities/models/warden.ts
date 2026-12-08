@@ -56,6 +56,11 @@ export const GUARDIAN_WALK = tunable('guardianWalk', { snap: 0, ik: 1 });
 /** how long a guardian lies a kneeling statue's pose into its wake (shares of the wake): its helm lifting, the stone
  *  shuddering, rising off its knee, settled */
 const WAKE = { lift: 0.3, shudder: 0.45, rise: 0.82, settle: 1 };
+/** how far its hips stand over the rig's own (rig units): the rig's hips are its legs' length over the floor, and its
+ *  sabatons lift its ankles some 0.16 off it, so stood there it walked in a crouch, its knees bent 55 degrees on a
+ *  planted foot and its thighs swung 65 to 73 forward (Kenneth's round 16: "knees are going up to high"); kneeling
+ *  takes it back off */
+const STAND_UP = 0.13;
 
 /** A point of a shell moved by its rule (in place). */
 type Rule = (p: Vec3) => void;
@@ -228,9 +233,14 @@ function layUV(geo: Geometry, rows: number, cols: number): void {
   }
 }
 
+/** how thick a shell's wall is, a share of its radius: seen from below or behind, a shell of one surface showed its
+ *  inside (culled, or black where drawn), and its gold rim floated round the limb as a hoop (Kenneth's round 16) */
+const WALL = 0.07;
+
 /** A turned shell: `profile` (radius, height) bottom to top, turned round y, each point moved by `rule`; a point
- *  marked `1` is a hard crease. The seam's normals are joined, and its uvs laid by its size. `sweep` turns only part
- *  way (from `from`), a plate round part of a limb. */
+ *  marked `1` is a hard crease. Its wall is `WALL` thick: the profile runs back down inside it and closes across its
+ *  foot, so from any side it's a solid plate. The seam's normals are joined, and its uvs laid by its size. `sweep`
+ *  turns only part way (from `from`), a plate round part of a limb. */
 function shell(profile: Point[], rule: Rule, segs = 24, sweep = Math.PI * 2, from = 0): Geometry {
   const pts: Vec2[] = [];
   // (a crease at either end would leave a ring touching only the empty band between its copies: a zero normal)
@@ -238,6 +248,12 @@ function shell(profile: Point[], rule: Rule, segs = 24, sweep = Math.PI * 2, fro
     pts.push(new Vec2(Math.max(1e-4, r), y));
     if (crease && i > 0 && i < profile.length - 1) pts.push(new Vec2(Math.max(1e-4, r), y));
   });
+  // (its inside: down from its top a share in, each point doubled where the wall turns, then across its foot; a dome
+  // closed at the top, under 3% of its radius there, turns back at once)
+  const [r0, y0] = profile[0], top = profile[profile.length - 1];
+  if (top[0] > 0.03) pts.push(new Vec2(top[0], top[1]), new Vec2(top[0] * (1 - WALL), top[1]));
+  for (let i = profile.length - 1; i >= 0; i--) pts.push(new Vec2(Math.max(1e-4, profile[i][0] * (1 - WALL)), profile[i][1]));
+  pts.push(new Vec2(Math.max(1e-4, r0 * (1 - WALL)), y0), new Vec2(r0, y0), new Vec2(r0, y0));
   const geo = skipping() ? shapes.lathe(pts.slice(0, 2), 3) : shapes.lathe(pts, segs, from, sweep);
   if (skipping()) return geo;
   const p = geo.attributes.position, v = new Vec3(), rows = pts.length, cols = segs + 1;
@@ -387,10 +403,14 @@ function radiusAt(profile: Point[], y: number): number {
  *  `thick` its widest (rig units), thin at its eye and its tip. */
 function relief(profile: Point[], rule: Rule, a0: number, y0: number, spanA: number, spanY: number, spin: number,
   thick: number, lift = 1.02): Geometry {
+  void lift;
+  // (on the face, sunk `SUNK` of its width into it along the face's normal: lifted off the face by a share of the
+  // radius, the swirls stood off the plate as loose tubes, Kenneth's round 16 from behind)
   const at = (a: number, y: number): Vec3 => {
-    const r = radiusAt(profile, y) * lift, v = V(Math.sin(a) * r, y, Math.cos(a) * r);
+    const r = radiusAt(profile, y), v = V(Math.sin(a) * r, y, Math.cos(a) * r), out = V(Math.sin(a) * r * 1.01, y, Math.cos(a) * r * 1.01);
     rule(v);
-    return v;
+    rule(out);
+    return v.addScaledVector(out.sub(v).normalize(), -thick * SUNK);
   };
   const coil = 30, tail = 12, turns = 1.35, pts: Vec3[] = [];
   let a = a0, y = y0, heading = 0;
@@ -412,6 +432,9 @@ function relief(profile: Point[], rule: Rule, a0: number, y0: number, spanA: num
   const width = (t: number) => thick * Math.min(1, 0.3 + t * 2.4) * (t > coilShare ? 1 - 0.75 * (t - coilShare) / (1 - coilShare) : 1);
   return taperTube(pts, width, 64, 6);
 }
+
+/** how far a relief swirl is sunk into its plate's face, a share of its width */
+const SUNK = 0.45;
 
 /** A swirl in relief on a flat plate's face (`slab`'s, looking +z): its eye at (x, y), `reach` its widest (rig
  *  units), `spin` its way round, standing `lift` proud. */
@@ -451,7 +474,7 @@ function rivets(r: number, y: number, rule: Rule, size: number, n: number, sweep
  *  over its left knee with that forearm laid across it, its right fist down by its side, its helm hung. */
 function kneel(j: ReturnType<typeof buildHumanoid>, w: number): void {
   if (w <= 0) return;
-  j.body.position.y += -0.44 * w;
+  j.body.position.y += -(0.44 + STAND_UP) * w;
   j.thighR.rotation.x += 0.12 * w;
   j.kneeR.rotation.x += 1.62 * w;
   j.ankleR.rotation.x += -0.55 * w;
@@ -476,7 +499,7 @@ const smooth = (x: number): number => x * x * (3 - 2 * x);
 /** How strongly its carvings are traced in gold through an action (0 at rest): rising over a great attack's warning to
  *  its hit, fading after. */
 function traced(a: AnimState['action']): number {
-  if (!a || (a.name !== 'shards' && a.name !== 'beam' && a.name !== 'quake')) return 0;
+  if (!a || (a.name !== 'shards' && a.name !== 'beam' && a.name !== 'lights' && a.name !== 'quake')) return 0;
   const h = a.hit ?? 0.5;
   return a.t < h ? ramp(a.t, 0, h) ** 1.5 : 1 - ramp(a.t, h, Math.min(1, h + 0.35));
 }
@@ -556,9 +579,11 @@ function buildGuardian(kind: Guardian): Model {
   void greaveLips;
   S.pair(relief(lameProfile(-0.3, -0.1656), greaveRule(1), 0.75, -0.232, 0.55, 0.04, 1, 0.008, 1.05), dark,
     j.kneeL, j.kneeR);
-  // (the sabaton: from its side, a heel, an instep and a long toe drawn to a point, its lames' gold across it)
+  // (the sabaton: from its side, a heel, an instep and a broad toe rounded off, its lames' gold across it: drawn to
+  // a point, Kenneth's round 16 found its toes "very pointy")
   const footSide: [number, number][] = [
-    [-0.11, 0], [0.24, 0], [0.31, 0.015], [0.2, 0.05], [0.1, 0.1], [0.0, 0.13], [-0.08, 0.13], [-0.12, 0.08],
+    [-0.11, 0], [0.2, 0], [0.25, 0.012], [0.275, 0.04], [0.27, 0.068], [0.22, 0.092], [0.12, 0.112], [0.0, 0.13],
+    [-0.08, 0.13], [-0.12, 0.08],
   ];
   const foot = (): Geometry => {
     const geo = slab(footSide, 0.17);
@@ -567,8 +592,9 @@ function buildGuardian(kind: Guardian): Model {
     geo.translate(0, 0, 0.085).rotateY(-Math.PI / 2);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const z = p.getZ(i), t = Math.max(0, z / 0.31);
-      p.setX(i, p.getX(i) * (1 - 0.75 * t ** 1.5) * (1 - 0.25 * Math.max(0, p.getY(i) - 0.05) / 0.08));
+      // (narrowed a little to its toe, which stays broad and round)
+      const z = p.getZ(i), t = Math.max(0, z / 0.275);
+      p.setX(i, p.getX(i) * (1 - 0.3 * t ** 2) * (1 - 0.25 * Math.max(0, p.getY(i) - 0.05) / 0.08));
     }
     geo.computeVertexNormals();
     return geo;
@@ -836,14 +862,15 @@ function buildGuardian(kind: Guardian): Model {
     const { t } = st, a = st.action, k = a?.t ?? 0, h = a?.hit ?? 0.5;
     resetPose(j);
     idle(j, t * 0.5, 1 - st.move);
+    j.body.position.y += STAND_UP;
     // (heavy and planted, both: the leg IK holds each foot where it lands; snapped from beat to beat, the Sentinel's
     // legs jumped a sixth of a stride a frame, which read as glitching)
     const steps = GUARDIAN_WALK.snap, cycle = steps > 0 ? Math.round(st.phase / (Math.PI * 2 / steps)) * (Math.PI * 2 / steps) : st.phase;
-    walkCycle(j, cycle, st.move, { stride: warden ? 0.34 : 0.38, knee: 0.75, arm: warden ? 0.2 : 0.16, bob: warden ? 0.09 : 0.07 });
+    walkCycle(j, cycle, st.move, { stride: warden ? 0.34 : 0.38, knee: 0.45, arm: warden ? 0.2 : 0.16, bob: warden ? 0.03 : 0.025 });
     // (its weight: the body sinking onto each foot as it lands and rolling over it, the chest turning against the
     // hips, leaning into the walk)
     const roll = Math.sin(cycle), m = st.move;
-    j.body.position.y += -0.025 * Math.abs(Math.cos(cycle)) * m;
+    j.body.position.y += -0.008 * Math.abs(Math.cos(cycle)) * m;
     j.hips.rotation.z += 0.06 * roll * m;
     j.chest.rotation.z += -0.045 * roll * m;
     j.chest.rotation.y += 0.07 * roll * m;
@@ -907,6 +934,17 @@ function buildGuardian(kind: Guardian): Model {
         j.spine.rotation.x += -0.22 * w;
         j.neck.rotation.x += 0.28 * w;
         glowSlit = 1 + 3 * ramp(k, 0, h) + 2 * (k >= h ? 1 - ramp(k, 0.85, 1) : 0);
+      } else if (a.name === 'lights') {
+        // its right gauntlet raised to the roof through the warning, the helm lifted after it, brought down at the hit
+        // as the first bolt falls, then lowered
+        const up = ramp(k, 0, h * 0.8) * (1 - ramp(k, h, Math.min(1, h + 0.12)));
+        const down = ramp(k, h, Math.min(1, h + 0.12)) * (1 - ramp(k, 0.7, 1));
+        j.shoulderR.rotation.x += -2.6 * up - 0.9 * down;
+        j.shoulderR.rotation.z += -0.25 * up;
+        j.elbowR.rotation.x += -0.3 * up - 0.4 * down;
+        j.neck.rotation.x += -0.3 * up;
+        j.spine.rotation.x += -0.12 * up + 0.12 * down;
+        glowSlit = 1 + 2.5 * ramp(k, 0, h);
       } else if (a.name === 'quake') {
         // its right foot raised high through the warning, then stamped down on the hit, arms flung out
         const up = ramp(k, 0, h - 0.05) * (1 - ramp(k, h - 0.05, h)), out = ramp(k, h - 0.05, h) * (1 - ramp(k, h + 0.25, 1));

@@ -31,6 +31,9 @@ const SETTLE_FRAMES = 60;
 const READ_FRAMES = 180;
 /** the least share of the read the leg IK must be on for (the foe in view) */
 const SEEN_MOST = 0.5;
+/** the most a thigh may swing forward of straight down over the walk (degrees): stood in a crouch, the guardians'
+ *  swung 68 to 73 (Kenneth's round 16, "knees are going up to high slightly"); stood up, 46 to 56 */
+const KNEE_MOST = 58;
 /** the lab's frame (s) */
 const FRAME = 1 / 60;
 
@@ -41,6 +44,8 @@ export interface WalkRead {
   jump: number;
   body: number;
   planted: number;
+  /** the furthest forward a thigh swung (degrees from straight down) */
+  knee: number;
   pushed: number;
   /** frames it was in an action (a slam as it reached him), left out: what's read is its walk */
   acting: number;
@@ -53,7 +58,7 @@ export interface WalkRead {
 }
 
 /** Where a joint of the foe's model stands in the world this frame. */
-function worldOf(foe: Enemy, joint: 'ankleL' | 'ankleR'): Vec3 {
+function worldOf(foe: Enemy, joint: 'ankleL' | 'ankleR' | 'thighL' | 'thighR' | 'kneeL' | 'kneeR'): Vec3 {
   const node = foe.model.joints?.[joint];
   if (!node) throw new Error(`lab: trialWalk: the ${foe.type} has no ${joint}`);
   return node.getWorldPosition(new Vec3());
@@ -86,6 +91,7 @@ export async function readWalk(lab: Lab, foe: Enemy, goal: Vec3, stand: (at: [nu
   const began = Math.hypot(G.player.pos.x - foe.pos.x, G.player.pos.z - foe.pos.z);
   const seen: boolean[] = [];
   const walking: boolean[] = [];
+  const knees: number[] = [];
   for (let frame = 0; frame < READ_FRAMES; frame++) {
     await lab.step(1, step);
     foe.model.root.updateMatrixWorld(true);
@@ -95,13 +101,23 @@ export async function readWalk(lab: Lab, foe: Enemy, goal: Vec3, stand: (at: [nu
     seen.push(legsOn(foe));
     walking.push(!foe.action);
     doing.add(foe.action?.name ?? 'walking');
+    if (!foe.action && legsOn(foe)) knees.push(Math.max(thighForward(foe, 'L'), thighForward(foe, 'R')));
   }
+  const knee = Math.max(0, ...knees);
   const left = Math.hypot(G.player.pos.x - foe.pos.x, G.player.pos.z - foe.pos.z);
-  return { ...judgedWalk(ankles, bodies, seen, walking), doing: [...doing].join(', '), began, left };
+  return { ...judgedWalk(ankles, bodies, seen, walking), knee, doing: [...doing].join(', '), began, left };
+}
+
+/** How far forward of straight down a thigh points, along the foe's facing (degrees). */
+function thighForward(foe: Enemy, side: 'L' | 'R'): number {
+  const hip = worldOf(foe, side === 'L' ? 'thighL' : 'thighR');
+  const knee = worldOf(foe, side === 'L' ? 'kneeL' : 'kneeR');
+  const ahead = (knee.x - hip.x) * Math.sin(foe.facing) + (knee.z - hip.z) * Math.cos(foe.facing);
+  return Math.atan2(ahead, hip.y - knee.y) * 180 / Math.PI;
 }
 
 /** A walk's numbers from its ankles and its body, frame by frame. */
-function judgedWalk(ankles: Vec3[][], bodies: Vec3[], seen: boolean[], walking: boolean[]): Omit<WalkRead, 'doing' | 'began' | 'left'> {
+function judgedWalk(ankles: Vec3[][], bodies: Vec3[], seen: boolean[], walking: boolean[]): Omit<WalkRead, 'knee' | 'doing' | 'began' | 'left'> {
   const moves = bodies.slice(1).map((b, i) => Math.hypot(b.x - bodies[i].x, b.z - bodies[i].z));
   const middle = [...moves].sort((a, b) => a - b)[Math.floor(moves.length / 2)];
   const pushedAt = (i: number): boolean => moves[i - 1] > middle * PUSHED_PAST;
@@ -144,9 +160,10 @@ export function walkLine(who: string, read: WalkRead, problems: string[], expect
   if (read.jump > JUMP_SLACK) faults.push(`an ankle jumped ${cm(read.jump)} cm past ${JUMP_TIMES} times the body's move`);
   if (read.seen < SEEN_MOST) faults.push(`its legs were seen ${(read.seen * 100).toFixed(0)}% of the read`);
   if (read.pace < WALKS_AT) faults.push(`it hardly walked (${read.pace.toFixed(2)} m/s)`);
+  if (!expectFault && read.knee > KNEE_MOST) faults.push(`a thigh swung ${read.knee.toFixed(0)} degrees forward`);
   const line = `${who} walking at ${read.pace.toFixed(2)} m/s: planted ${(read.planted * 100).toFixed(0)}% of `
     + `the frames, a planted foot slid ${cm(read.slide)} cm a frame at most, an ankle moved ${cm(read.jump)} cm past `
-    + `${JUMP_TIMES} times the body's ${cm(read.body)} cm (${read.pushed} frames pushed and ${read.acting} acting, left out; seen ${(read.seen * 100).toFixed(0)}%; ${read.doing}, `
+    + `${JUMP_TIMES} times the body's ${cm(read.body)} cm, a thigh ${read.knee.toFixed(0)} degrees forward at most (${read.pushed} frames pushed and ${read.acting} acting, left out; seen ${(read.seen * 100).toFixed(0)}%; ${read.doing}, `
     + `${read.began.toFixed(1)} m from him at its start, ${read.left.toFixed(1)} at its end)`;
   if (expectFault) {
     if (faults.length) return `${line}: canary caught (${faults.join('; ')})`;

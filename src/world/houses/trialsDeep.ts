@@ -44,7 +44,7 @@ const WAY_BACK = { round: 1.15, opacity: 0.55 };
 export function build(group: Node): Room {
   const room = shapedAs(DEEP_SHAPE, () => buildIsland(group, {
     id: 'trialsDeep', tunnel: false, ruins: true, fightFloor: FIGHT_FLOOR, rocks: 120, rim: 260, rimBlocks: 38,
-    kerbAt: DEEP.reach - 2, fog: 280, seed: 9177, lit: 2.4,
+    kerbAt: DEEP.reach - 2, fog: 280, seed: 9177, lit: 2.4, stone: false,
     above: { z: DEEP.arrive.z - 8, high: 16, reach: 36, strength: 150 },
   }));
   // --- the way back: a ring of glyphs on the floor behind where he's set down, motes rising off it ---

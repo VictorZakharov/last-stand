@@ -3,7 +3,7 @@
 // its way of fighting and the attacks the battle log names. Loaded as its trial begins (game/trialFight.ts).
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildWarden } from '../models/warden';
-import { beamAimAt, beamAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, swipeAt, wardenAI } from '../warden';
+import { beamAimAt, beamAt, lightsAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, swipeAt, wardenAI } from '../warden';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -15,8 +15,12 @@ declare module '../foeKit' {
     shardFan(id: number, x: number, z: number, facing: number, damage: number): void;
     /** its beam's aim line following its facing over `warn` s */
     beamAim(id: number, warn: number): void;
-    /** its beam from its helm at (x, z) through (ax, az), each game's hero burnt while in it */
+    /** its beam from its lantern at (x, z) through (ax, az), swinging after this game's hero as it burns, each game's
+     *  hero burnt while in it */
     beam(id: number, x: number, z: number, ax: number, az: number, damage: number): void;
+    /** its lantern's lights struck ahead of a hero at (px, pz) running at (vx, vz) m/s, the first after `warn` s, each
+     *  game's hero hurt where one lands by him */
+    wardenLights(id: number, px: number, pz: number, vx: number, vz: number, warn: number, damage: number): void;
     /** its stamp's runes round (x, z) over `warn` s */
     quakeWarn(id: number, x: number, z: number, warn: number): void;
     /** its stamp's ring from (x, z), twice in its last phase, each game's hero judged as it reaches him */
@@ -24,7 +28,7 @@ declare module '../foeKit' {
   }
 }
 declare module '../../types' { interface EnemyAIKinds { warden: true } }
-declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; shards: true; beam: true; quake: true } }
+declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; shards: true; beam: true; lights: true; quake: true } }
 
 foeModels({ warden: buildWarden });
 foeAI({ warden: (e) => wardenAI(e) });
@@ -34,6 +38,7 @@ foeFx({
   shardFan: (id, x, z, facing, damage) => shardFanAt(id, x, z, facing, damage),
   beamAim: (id, warn) => beamAimAt(id, warn),
   beam: (id, x, z, ax, az, damage) => beamAt(id, x, z, ax, az, damage),
+  wardenLights: (id, px, pz, vx, vz, warn, damage) => lightsAt(id, px, pz, vx, vz, warn, damage),
   quakeWarn: (id, x, z, warn) => quakeWarnAt(id, x, z, warn),
   quake: (id, x, z, damage, twice) => quakeAt(id, x, z, damage, twice),
 });

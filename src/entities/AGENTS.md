@@ -104,7 +104,13 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   glow, motes, a footfall's dust and `guardianSounds.step` each step). Its attacks: the swipe a sweep of eight ring
   slices lit in turn; the shard fan its fists slamming and a pillar at each lane's end; the beam gathered in the
   lantern, then a core, glow, haze, two helices and travelling rings from it (faint: looked down from over the
-  shoulder they lie over each other, and brighter they blew him out white), a pillar and cracks where it strikes;
+  shoulder they lie over each other, and brighter they blew him out white), a pillar and cracks where it strikes,
+  and it swings after this game's hero as it burns (`beam.turn`, 0.42 rad/s, for `beam.life` 2.6 s, the Warden turned
+  with it, `brain.burning` holding its AI off meanwhile; its ribbons made at its whole reach and squeezed to its
+  length: from Kenneth's round 16, "laser eye should follow charecter around", "attacks are very easy to dodge");
+  its lantern's lights far off (`lights`, past `lights.far`: three bolts struck down 0.7 s apart where he's running
+  to, his pace led by `lead` and at most `most` m, each warned by runes `mark` s before; a stop or a turn slips them,
+  "something longer range");
   the stamp rings throwing up stone. It walks by the foes' paths (`chase`): steered straight at him it wedged
   between the altar's boulders. The Sentinels draw their own bodies (`EnemyDef.ownsBody`): pooled, the swarm's
   baked poses had no kneel or wake and the rig swapped under it, its ankles jumping 15 m. `npm run lab --

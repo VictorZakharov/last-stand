@@ -45,6 +45,18 @@ const PULL = { to: new Vec3(), share: 0 };
  *  1 + this: less than 1, it shrinks) */
 // (wide of him and smaller as they come: round 15's first, close and grown, hid him from the camera)
 const ROUND_HIM = { reach: [2.4, 3.3] as const, high: 1.1, faster: 2.4, grow: -0.4 };
+/** The black hole the stone opens (Kenneth's round 16: "when you are a bit higher or level with rock, you get sucked
+ *  into it, should be like a cool black hole effect... you get sucked out of the rock"): a sphere of black swallowing
+ *  the stone, its reach (m), a disc of light spun round it, its arcs' reaches (m) and its tilt (rad), and how fast it
+ *  turns at its fullest (rad/s); its veins' glow let go as it opens. */
+const MAW = { round: 1.9, disc: [2.15, 2.6, 3.2] as const, tilt: 0.42, spin: 7 };
+/** how far open the black hole is (0 shut, 1 open: game/trialRise.ts eases it) */
+let mawOpen = 0;
+/** The stone opened into its black hole `share` of the way (0: shut, the stone as ever). */
+export function openMaw(share: number): void {
+  mawOpen = Math.min(1, Math.max(0, share));
+}
+
 /** The stone's shards drawn off it to circle `at` (his chest, in the world), `share` of the way there (0: round the
  *  stone, as ever; game/trialRise.ts eases it). */
 export function pullShards(at: Vec3 | null, share: number): void {
@@ -131,8 +143,10 @@ export interface WakingStone {
   pulse(): number;
 }
 
-/** The Waking Stone, its pedestal, rings, shards, runes and shaft, built into `group` (their motion into `updaters`). */
-export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial): WakingStone {
+/** The Waking Stone, its pedestal, rings, shards, runes and shaft, built into `group` (their motion into `updaters`);
+ *  `floating` false builds the altar, its runes and the shaft alone (the Warden's Deep: Kenneth's round 16, "for the
+ *  battleground where the fight happens, there should not be a rock there"). */
+export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial, afloat = true): WakingStone {
   const rng = mulberry(8123);
   const stone = new Node();
   stone.name = 'waking stone';
@@ -173,6 +187,30 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
   shell.scale.copy(monolith.scale).multiplyScalar(1.02);
   shell.rotation.copy(monolith.rotation);
   floating.add(shell);
+  // --- its black hole: a black sphere and a disc of light spun round it, inside the stone while it's shut (drawn
+  // there, out of sight, so its programs are the room's from the start) ---
+  const hole = new Mesh(shapes.sphere(1, 32, 20), new UnlitMaterial({ color: 0x000000 }));
+  hole.name = 'black hole';
+  floating.add(hole);
+  const discLook = nearGlow(new UnlitMaterial({
+    map: fadePicture(false), color: new Color(CHAMBER.core).multiplyScalar(3), transparent: true,
+    blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+  }));
+  const disc = new Node();
+  disc.rotation.set(MAW.tilt, 0, -MAW.tilt * 0.5);
+  floating.add(disc);
+  const whirl = new Node();
+  disc.add(whirl);
+  // (its rim: a ring of light hugging the black, always turned to the eye, as light bent round it)
+  const rim = new Node();
+  floating.add(rim);
+  rim.add(new Mesh(arc(1.04, 0.1, TAU, 96).rotateX(Math.PI / 2), discLook));
+  rim.add(new Mesh(arc(1.12, 0.05, TAU * 0.7, 72).rotateX(Math.PI / 2).rotateZ(1.3), discLook));
+  MAW.disc.forEach((radius, k) => {
+    const arm = new Mesh(arc(radius, 0.16 + k * 0.08, TAU * (0.62 + 0.12 * k), 72), discLook);
+    arm.rotation.y = k * 2.1;
+    whirl.add(arm);
+  });
   // --- the rings of light orbiting it: a fading arc each, a bright bead at its head ---
   const ringLook = nearGlow(new UnlitMaterial({
     map: fadePicture(false), color: new Color(CHAMBER.core).multiplyScalar(2.2), transparent: true,
@@ -204,6 +242,11 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
       speed: (0.08 + rng() * 0.1) * (k % 3 ? 1 : -1), spin: (rng() - 0.5) * 0.6, phase: rng() * TAU,
     };
   });
+  if (!afloat) {
+    floating.visible = false;
+    for (const ring of rings) ring.turn.parent!.visible = false;
+    for (const s of shards) s.piece.visible = false;
+  }
   // --- the shaft of pale light falling onto it from the roof ---
   const shaftLook = nearGlow(new UnlitMaterial({
     map: fadePicture(true), color: new Color(0xb8dcff), transparent: true, opacity: SHAFT.opacity,
@@ -230,7 +273,16 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial)
       else { swell = Math.sin(Math.PI * w); twist = WAKE.twist * w * w * (3 - 2 * w); }
     }
     glow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse);
-    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell);
+    // (its black hole: grown out of it as it opens, the disc spun faster the wider it is, its veins let go)
+    const open = mawOpen * mawOpen * (3 - 2 * mawOpen);
+    hole.scale.setScalar(Math.max(0.02, MAW.round * open));
+    disc.scale.setScalar(Math.max(0.02, open));
+    rim.scale.setScalar(Math.max(0.02, MAW.round * open));
+    if (G.camera) rim.lookAt(G.camera.position);
+    rim.rotation.z += dt * 2;
+    whirl.rotation.y -= dt * MAW.spin * (0.3 + 0.7 * open);
+    discLook.opacity = Math.max(0.01, open);
+    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell) * (1 - 0.9 * open);
     weave.opacity = (0.3 + 0.55 * (1 - glow)) * (1 + 0.3 * stirred);
     floating.position.y = STONE.float + BODY.bob * Math.sin(t * TAU / BODY.bobFor) + STIR.lift * stirred + WAKE.rise * swell;
     turned += dt * (0.09 + STIR.spin * stirred);

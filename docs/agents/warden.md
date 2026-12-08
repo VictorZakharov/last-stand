@@ -29,3 +29,12 @@ Both kneel asleep (`kneel`: down on one knee, bowed over the other) and wake on 
 lifting and the slit kindling, a shudder, rising off the knee, settled), their legs planted by the leg IK from
 the rise on (`legW`). `GUARDIAN_WALK` brings the old walk back for the lab's canary (its cycle snapped, `ik` 0
 the feet left to the cycle): `lab trialfight`'s walk reads both guardians' ankles (`trial-sentinel-wakes-N`).
+
+Round 16 (Kenneth's pictures from behind and below): a shell of one surface showed its inside from there, culled or
+drawn black, so the gold rims floated round the limbs as hoops and the part-turned lames read as black flaps. Every
+shell has a wall now (`WALL`, 7% of its radius: its profile runs back down inside and closes across its foot), the
+the Deep over his shoulder, its four Sentinels in view, 734k triangles to 791k (`lab trialfight`). The relief swirls lie half sunk in the plate along its normal (`SUNK`): lifted
+2% of the radius off it, they stood off as loose tubes. The sabatons' toes are rounded and broad ("very pointy
+toes"). The guardians stood in a crouch: the rig's hips are its legs' length over the floor, and the sabatons lift
+the ankles some 0.16 (rig units) off it, so the IK bent the knees 55 degrees on a planted foot; the hips stand
+`STAND_UP` (0.13) higher, which `kneel` takes back off (the IK caps how high they go: 0.17 read the same).

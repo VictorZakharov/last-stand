@@ -148,7 +148,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it and
   raises him after `liesFor` s; either way, and by the Deep's way back (`backFrom`: a room reached from another,
   `House.from`, leaves into it, never into the village), he's put back before the stone in the chamber
-  (`comeBack`), the foes cleared under the dark. Out of the Deep any other way (a run, a hero changed) ends it at
+  (`comeBack`), the foes cleared under the dark (`backToChamber`'s `onDark`, called as the screen is black: cleared
+  once the chamber was lit, they stood in it a frame or more, Kenneth's round 16). Out of the Deep any other way (a run, a hero changed) ends it at
   once (`endTrial`, `cutShort`). `npm run lab -- trialfight`.
 - `trialRise.ts`: the way to the Trial and back (Kenneth's round 15: the UI gone, the stone's floating rocks circling
   him and lifting him chest first, weightless, then dark, then the battleground). The page's panels, the engine's
@@ -160,7 +161,13 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `world/trials/stone.ts`) and the camera on a shot of its own (`stageCamera`, `RISE_SHOT`): from the top view
   he was a speck behind the stone. With reduced motion he isn't lifted: dark and lit again alone (the lab's pages ask
   for it, so `lab trialfight` plays its first rise with motion and the rest without, both checked). Each step is the
-  game's clock's, run from `updateTrial`; `wayStep` says where it is (for the lab's strip).
+  game's clock's, run from `updateTrial`; `wayStep` says where it is (for the lab's strip). Round 16 (from Kenneth:
+  "float a bit, not much higher then the large floating rock... you get sucked into it, should be like a cool black
+  hole effect... you get sucked out of the rock"): he rises chest out till it's a little over the stone's middle
+  (`RISE.over`, `RISE.chest`), is drawn into the stone's black hole (`DRAWN`: `openMaw` in `world/trials/stone.ts`,
+  shrunk to his feet's point by `Player.shrink` and carried to it by `Player.drift`, motes swirled in), then dark,
+  and the way back is the same played out: the stone woken (twisting as when he touches it), the hole opened, and
+  he thrown out of it on an arc to his feet before it (`THROWN`), the hole shutting after.
 - `useAim.ts`: what E is aimed at among the things in reach, a village object and a partner (from the owner's review of #1127: "In top down, mouse pointer wins. In 3rd or 1st person - either the direction of looking, or mouse again, if ALT is held"): from above the mouse, in the close views the crosshair or Alt's cursor (`altCursorAt`), on touch the way the hero faces (a tap on either uses it, as before). Each is an upright column scored alike (`aimScore`): one the aim's ray meets by the way along it, so a partner standing before the chest's wide pick column takes the pointer on him; one it misses past `MISSED` by its middle's distance from the aim on the screen. A score must be better by `STICK` to take E from what holds it (`aimTakes`), else with the look turned to where both score alike E traded every frame (`lab coop --scenarios inspect --canary`, `holdLooseAim`). The village says its object's score through `objectsAimedBy` (`game/keyTakers.ts`), the inspect screen weighs its partner's against it (`ui/screens/inspect`).
 - `village.ts`: a fire's floor with an object used at it is never sat on: it is left to that object at any
   distance (`fireLeftToItsObject`, told to the sit by `leaveSeatsTo` in `entities/sitting.ts`). Over the shoulder

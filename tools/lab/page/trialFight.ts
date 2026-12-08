@@ -19,7 +19,7 @@ import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
 import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, trialUnderway } from '../../../src/game/trialFight';
-import { RISE, wayStep } from '../../../src/game/trialRise';
+import { DRAWN, RISE, wayStep } from '../../../src/game/trialRise';
 import { TRIAL } from '../../../src/game/trialState';
 import { CRACK, TRIAL_ARENA, TRIALS_WAVE } from '../../../src/data/trials';
 import { STONE } from '../../../src/data/houses/trials';
@@ -109,7 +109,10 @@ const FACING_IT = 5.5;
 const ATTACKS: readonly { name: string; turn: number; warn: number; hit: number; view: ViewMode; far: number }[] = [
   { name: 'shards', turn: -1, warn: warnOf('shards'), hit: 0.3, view: 'top', far: 6.5 },
   { name: 'beam', turn: 0, warn: warnOf('beam'), hit: 0.35, view: 'top', far: 8 },
-  { name: 'quake', turn: 1, warn: warnOf('quake'), hit: 0.35, view: 'top', far: 7 },
+  // (its lights far off, where a fan or a stamp wouldn't reach: the bag's third in every phase)
+  { name: 'lights', turn: 1, warn: warnOf('lights'), hit: 0.35, view: 'top', far: 13 },
+  // (the stamp's the bag's fourth, from its second phase)
+  { name: 'quake', turn: 2, warn: warnOf('quake'), hit: 0.35, view: 'top', far: 7 },
   { name: 'swipe', turn: 0, warn: warnOf('swipe'), hit: 0.1, view: 'third', far: 2.4 },
 ];
 
@@ -200,10 +203,32 @@ async function riseStrip(lab: Lab, seen: Seen): Promise<void> {
     seen.moments.push(await lab.screen(`trial-rise-${n + 1}`, [`the rise, ${Math.round(share * 100)}% of it`]));
   }
   if (!hiddenUi) seen.problems.push('the rise: the page\'s panels still shown');
-  if (mostLift < RISE.high * 0.5) seen.problems.push(`the rise: he was lifted ${mostLift.toFixed(2)} m`);
+  // (up till his chest is a little over the stone's middle: Kenneth's round 16, "not much higher then the large
+  // floating rock")
+  const lifted = STONE.float + RISE.over - RISE.chest;
+  if (mostLift < lifted * 0.5) seen.problems.push(`the rise: he was lifted ${mostLift.toFixed(2)} m`);
+  if (mostLift > lifted * 1.15) seen.problems.push(`the rise: lifted ${mostLift.toFixed(2)} m, past the stone`);
+  await drawnIn(lab, seen);
   if (mostTilt < RISE.tilt * 0.5) seen.problems.push(`the rise: he was laid back ${mostTilt.toFixed(2)} rad`);
   seen.lines.push(`the rise: the UI hidden ${hiddenUi}, lifted ${mostLift.toFixed(1)} m from ${ground.toFixed(1)}, `
     + `laid back ${mostTilt.toFixed(2)} rad`);
+}
+
+/** Drawn into the stone's black hole, pictured halfway and near its end: he must shrink as he goes. */
+async function drawnIn(lab: Lab, seen: Seen): Promise<void> {
+  let leastSize = 1;
+  for (const share of [0.5, 0.85]) {
+    await lab.until(() => {
+      const step = wayStep();
+      return !step || (step.kind === 'drawn' && step.since >= share * DRAWN.for) || step.kind === 'held';
+    }, Math.round((RISE.for + DRAWN.for) * FPS) + 30, 'he was never drawn into the stone', kept);
+    if (wayStep()?.kind !== 'drawn') break;
+    leastSize = Math.min(leastSize, 1 - G.player.shrink);
+    seen.moments.push(await lab.screen(`trial-drawn-${Math.round(share * 100)}`,
+      [`drawn into the stone, ${Math.round(share * 100)}% of it`]));
+  }
+  if (leastSize > 0.6) seen.problems.push(`drawn into the stone: he stayed ${leastSize.toFixed(2)} of his size`);
+  seen.lines.push(`drawn into the stone: down to ${leastSize.toFixed(2)} of his size`);
 }
 
 /** The stone's card opened by E and its Begin pressed, as a player does; then the rise (`strip`: pictured) and the
@@ -342,6 +367,10 @@ async function wardenClose(lab: Lab, seen: Seen, warden: Enemy): Promise<void> {
   await lab.step(SETTLE, holding(warden));
   seen.moments.push(lab.picture('trial-warden-whole', ['left', 'leftHigh'], ['the Lantern Warden, its whole body'],
     { at: warden.pos.clone().setY(WARDEN_SHOT.up), distance: WARDEN_SHOT.distance }));
+  // (and from behind and before, close, where its plates' insides showed: Kenneth's round 16 saw its gold rims float
+  // round its limbs as hoops and its lames as black flaps from there)
+  seen.moments.push(lab.picture('trial-warden-back', ['back', 'front'], ['the Lantern Warden from behind and before'],
+    { at: warden.pos.clone().setY(WARDEN_SHOT.up), distance: WARDEN_SHOT.distance * 0.75 }));
 }
 
 /** Each frame the Warden held where its attacks are pictured, facing the hero, and the hero whole. */

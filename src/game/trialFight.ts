@@ -125,12 +125,13 @@ export function endTrial(): void {
   cutShort();
 }
 
-/** The trial over or left: he's put back before the stone in the chamber, the foes cleared once it's dark. */
+/** The trial over or left: he's put back before the stone in the chamber, the foes cleared while it's dark (Kenneth's
+ *  round 16: "when I died, and I teleported back to lobby, enemies were still visible for a split second": cleared
+ *  once the chamber was lit, they stood in it a frame or more). */
 async function comeBack(f: Fight): Promise<void> {
   f.stage = 'back';
-  await backToChamber();
+  await backToChamber(() => clearFoes(f));
   if (fight !== f) return;
-  clearFoes(f);
   fight = null;
 }
 

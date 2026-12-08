@@ -386,6 +386,10 @@ export class Player {
   lift = 0;
   /** how far he's lain back in the air, his chest up (rad, about his hips: the Trial's rise, game/trialRise.ts) */
   tilt = 0;
+  /** how far his body is shrunk (0 whole, 1 gone, about his feet) and carried off his place (m in x and z): drawn
+   *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
+  shrink = 0;
+  readonly drift = { x: 0, z: 0 };
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -708,6 +712,8 @@ export class Player {
     this.seizedUntil = -1;
     this.lift = 0;
     this.tilt = 0;
+    this.shrink = 0;
+    this.drift.x = this.drift.z = 0;
     this.lastLowEnergy = 0;
     this.cooldowns.clear();
     this.costRuns.clear();
@@ -1801,7 +1807,8 @@ export class Player {
     // a jumping dash lifts the model along a parabola
     const d = this.dash, k = d ? Math.min(1, d.t / d.dur) : 0;
     // (and something holding him up lifts him: `seize`)
-    this.model.root.position.set(0, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift, 0);
+    this.model.root.position.set(this.drift.x, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift, this.drift.z);
+    this.model.root.scale.setScalar(Math.max(0.001, 1 - this.shrink));
     if (this.tilt) {
       const hips = TILT_ABOUT * Math.sin(this.tilt);
       this.model.root.position.x += Math.sin(this.facing) * hips;

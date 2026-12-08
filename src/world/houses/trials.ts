@@ -190,17 +190,18 @@ function flatRelief(): Relief {
  * rim and the reach the kerb is laid at (m: more of each for a larger island); the fog's far end (m); the cold light
  * over the way in (`above`: its z, NaN for the cavern's front over the tunnel's mouth, its height, reach and
  * strength); how much more of the sky's and the ground's light it has than the chamber's (`lit`, times: a larger
- * island's floor stands further from its lights); and the stream its rocks are drawn from.
+ * island's floor stands further from its lights); the stream its rocks are drawn from; and whether the Waking Stone
+ * floats over its altar (`stone`: not in the Deep, Kenneth's round 16).
  */
 export interface IslandOpts {
   id: RoomId; tunnel: boolean; ruins: boolean; fightFloor: number; rocks: number; rim: number; rimBlocks: number;
   kerbAt: number; fog: number; above: { z: number; high: number; reach: number; strength: number }; lit: number;
-  seed: number;
+  seed: number; stone: boolean;
 }
 /** the chamber's island */
 const CHAMBER_ISLAND: IslandOpts = {
   id: 'trials', tunnel: true, ruins: false, fightFloor: 0, rocks: 40, rim: 120, rimBlocks: 18, kerbAt: 13, fog: 160,
-  above: { z: NaN, high: 6, reach: 16, strength: 70 }, lit: 1, seed: 9161,
+  above: { z: NaN, high: 6, reach: 16, strength: 70 }, lit: 1, seed: 9161, stone: true,
 };
 
 /** The chamber. */
@@ -421,8 +422,8 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
   if (o.ruins) buildRuins(group, { loose: M.ruin, stones: M.stones, iron: M.iron }, obstacles);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---
-  const stone = buildStone(group, updaters, M.loose);
-  obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: STONE.high });
+  const stone = buildStone(group, updaters, M.loose, o.stone);
+  obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: o.stone ? STONE.high : PEDESTAL.high });
   // --- its lights: the shaft's from high over it (casting), its own glow and the runes' at its foot, the way up's cold
   // light from above it (casting): with the crystals' four, the rim's lantern and the tunnel's, 10 ---
   const shaft = new PointLight(0xb8dcff, 700, 50, 1.3);

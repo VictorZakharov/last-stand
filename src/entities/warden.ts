@@ -12,7 +12,11 @@
 //   the hero until it locks `WARDEN.beam.lock` s before it fires, then a beam from the lantern down through where he
 //   stood, burning for `life` s: a white core in a cold glow and a haze, two ribbons of light spiralling round it,
 //   rings running down it, a flare at the lantern and the floor bursting where it lands. It stops at what stands in
-//   its way (the ruined pillars), so a pillar between him and it keeps him out of it.
+//   its way (the ruined pillars), so a pillar between him and it keeps him out of it. As it burns it swings after him
+//   at `turn` rad/s, the Warden turned with it: slower than he runs across it, so moving gets him out.
+// - **Lantern lights** (past `lights.far` m): its gauntlet raised to the roof, then bolts of light struck down one
+//   after another where he's running to, each warned by runes on the floor; a stop or a turn as they're warned slips
+//   them.
 // - **Rune stamp** (from its second phase): runes ringing its feet as its foot rises, then a ring rolling out over the
 //   floor as it stamps, throwing up stone as it goes; a hero it reaches is struck, unless he's in the air or dashing.
 //   In its last phase, a second ring after the first.
@@ -71,6 +75,8 @@ function lanternOf(e: Enemy | null, x: number, z: number, facing: number): Vec3 
 export function wardenAI(e: Enemy): void {
   if (e.action?.name === 'beam') { aimBeam(e); return; }
   if (e.action) return;
+  // (held turned along its beam as it burns: the beam turns it, `beamAt`)
+  if (G.time < (e.brain.burning ?? 0)) return;
   const p = e.target;
   if (!p) return;
   const { dx, dz, dist } = e.toPlayer(), b = e.brain;
@@ -89,11 +95,14 @@ export function wardenAI(e: Enemy): void {
     return;
   }
   b.close = 0;
-  const bag = phase >= 1 ? ['shards', 'beam', 'quake'] : ['shards', 'beam'];
+  const bag = phase >= 1 ? ['shards', 'beam', 'lights', 'quake'] : ['shards', 'beam', 'lights'];
   b.turn = (b.turn ?? -1) + 1;
-  const name = bag[b.turn % bag.length];
+  let name = bag[b.turn % bag.length];
+  // (far off, its lights rather than a fan or a stamp that wouldn't reach him)
+  if (dist > W.lights.far && (name === 'shards' || name === 'quake')) name = 'lights';
   if (name === 'shards') shards(e);
   else if (name === 'beam') beam(e);
+  else if (name === 'lights') lights(e);
   else quake(e);
   e.cd = telegraphTime(e, name) + rest;
 }
@@ -121,6 +130,7 @@ function beam(e: Enemy): void {
   fx('beamAim', e.id, warn);
   telegraphed(e, 'beam', () => {
     fx('beam', e.id, e.pos.x, e.pos.z, e.brain.aimX, e.brain.aimZ, e.damage);
+    e.brain.burning = G.time + W.beam.life;
     openWeak(e, e.bossPhase >= 2 ? W.opens.after : W.opens.beam);
   });
 }
@@ -133,6 +143,14 @@ function aimBeam(e: Enemy): void {
   e.faceTo(p.pos.x, p.pos.z);
   e.brain.aimX = p.pos.x;
   e.brain.aimZ = p.pos.z;
+}
+
+/** Its lantern's lights: its gauntlet raised through the warning, the bolts struck ahead of the hero as he runs now. */
+function lights(e: Enemy): void {
+  const p = e.target!;
+  fx('wardenLights', e.id, p.pos.x, p.pos.z, p.vel.x, p.vel.z, telegraphTime(e, 'lights') * telegraphShare(e, 'lights')!,
+    e.damage);
+  telegraphed(e, 'lights', () => {});
 }
 
 function quake(e: Enemy): void {
@@ -481,10 +499,19 @@ function helix(len: number, round: number, a0: number): ReturnType<typeof taperT
  */
 export function beamAt(id: number, x: number, z: number, ax: number, az: number, damage: number): void {
   const foe = foeById(id), b = W.beam;
-  const facing = Math.atan2(ax - x, az - z);
-  const from = lanternOf(foe, x, z, facing), to = new Vec3(ax, 1.0, az);
-  const way = to.clone().sub(from).normalize();
-  const len = beamLength(from, way), end = from.clone().addScaledVector(way, len);
+  // (where it aims: its turn and how far off, swung after this game's hero as it burns)
+  let facing = Math.atan2(ax - x, az - z), off = Math.hypot(ax - x, az - z);
+  const from = new Vec3(), to = new Vec3(), way = new Vec3(), end = new Vec3();
+  let len = 0;
+  const aim = (): void => {
+    const fx0 = foe?.alive ? foe.pos.x : x, fz0 = foe?.alive ? foe.pos.z : z;
+    from.copy(lanternOf(foe, fx0, fz0, facing));
+    to.set(fx0 + Math.sin(facing) * off, 1.0, fz0 + Math.cos(facing) * off);
+    way.copy(to).sub(from).normalize();
+    len = beamLength(from, way);
+    end.copy(from).addScaledVector(way, len);
+  };
+  aim();
   sfx.starfallImpact();
   sfx.nova();
   addShake(0.4);
@@ -503,7 +530,8 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   holder.lookAt(end);
   const glowMesh = new Mesh(beamShape(), glow), hazeMesh = new Mesh(beamShape(), haze);
   const spin = new Node(), ribbon = additive(0xc8fbff, 2, 0.7);
-  const helices = [helix(len, b.width * 0.55, 0), helix(len, b.width * 0.55, Math.PI)];
+  // (its ribbons made at its whole reach and squeezed to its length each frame)
+  const helices = [helix(b.reach, b.width * 0.55, 0), helix(b.reach, b.width * 0.55, Math.PI)];
   for (const g of helices) spin.add(new Mesh(g, ribbon));
   const ringMat = additive(0xe0fdff, 2.4, 0.8);
   const rings = [0, 1, 2, 3].map(() => new Mesh(ringShape(), ringMat));
@@ -517,10 +545,29 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   lightPillar(end, { color: 0xd8fbff, intensity: 1.6, radius: 1.3, height: 5, life: 0.5 });
   const light = flash({ color: WARDEN_LIGHT, intensity: 18, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
   let t = 0, tick = 0, spark = 0;
-  const p = G.player, chest = new Vec3();
+  const p = G.player, chest = new Vec3(), cracked = end.clone();
   addEffect({
     update(dt: number) {
       t += dt;
+      // (swung after this game's hero, no faster than its turn, the Warden turned along it)
+      if (p.active && foe?.alive) {
+        const want = Math.atan2(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z);
+        const d = Math.atan2(Math.sin(want - facing), Math.cos(want - facing));
+        facing += Math.sign(d) * Math.min(Math.abs(d), b.turn * dt);
+        off += (Math.hypot(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z) - off) * Math.min(1, dt * 2);
+        foe.facing = facing;
+      }
+      aim();
+      coreMesh.position.copy(from);
+      coreMesh.lookAt(end);
+      holder.position.copy(from);
+      holder.lookAt(end);
+      light.light.position.set(end.x, end.y + 0.6, end.z);
+      // (the floor cracked along the way it burns)
+      if (cracked.distanceTo(end) > 1.4) {
+        cracked.copy(end);
+        crackDecal(end, { size: 2.2, color: WARDEN_LIGHT, intensity: 2, life: 2.2 });
+      }
       const k = t / b.life, swell = Math.min(1, t / 0.08) * (1 - Math.max(0, (k - 0.8) / 0.2));
       // (its haze breathes slowly, under a beat a second: nothing large flashes)
       const breathe = 1 + 0.08 * Math.sin(t * Math.PI * 2 * 0.9);
@@ -528,7 +575,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       glowMesh.scale.set(b.width * swell, b.width * swell, len);
       hazeMesh.scale.set(b.width * 1.45 * swell * breathe, b.width * 1.45 * swell * breathe, len);
       spin.rotation.z = t * 7;
-      spin.scale.set(swell, swell, 1);
+      spin.scale.set(swell, swell, len / b.reach);
       flare.scale.setScalar((1.2 + 0.15 * Math.sin(t * 5)) * swell);
       rings.forEach((r, i) => {
         const along = ((t * 1.6 + i / rings.length) % 1);
@@ -562,6 +609,55 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       for (const m of [core, glow, haze, ribbon, ringMat, flareMat]) m.dispose();
       light.life = 0;
     },
+  });
+}
+
+/**
+ * Its lantern's lights: `strikes` bolts struck down one after another, the first `warn` s on, each where the hero at
+ * (px, pz) running at (vx, vz) m/s will be as it lands (`lead` of his way, at most `most` m ahead): runes on the floor
+ * `mark` s before, then a pillar of light falling, the floor cracked and bursting; this game's hero hurt within
+ * `radius` m of one as it lands.
+ */
+export function lightsAt(id: number, px: number, pz: number, vx: number, vz: number, warn: number, damage: number): void {
+  const foe = foeById(id), L = W.lights, p = G.player;
+  const ahead = (s: number): { x: number; z: number } => {
+    const k = Math.min(1, L.most / Math.max(1e-3, Math.hypot(vx, vz) * s * L.lead));
+    return { x: px + vx * s * L.lead * k, z: pz + vz * s * L.lead * k };
+  };
+  const spots = Array.from({ length: L.strikes }, (_, i) => {
+    const at = warn + i * L.gap;
+    return { ...ahead(at), at, marked: false, struck: false };
+  });
+  sfx.lanceCharge(warn);
+  let t = 0;
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      for (const s of spots) {
+        if (!s.marked && t >= s.at - L.mark) {
+          s.marked = true;
+          glyphMarker(s, { radius: L.radius, color: WARDEN_LIGHT, intensity: 1.4, life: L.mark });
+          glyphMarker(s, { radius: L.radius * 0.55, color: WARDEN_GOLD, intensity: 1.1, life: L.mark });
+        }
+        if (s.struck || t < s.at) continue;
+        s.struck = true;
+        const at = new Vec3(s.x, 0, s.z);
+        lightPillar(at, { color: 0xd8fbff, intensity: 2.2, radius: 0.9, height: 14, life: 0.45 });
+        groundFlash(at, { color: WARDEN_LIGHT, intensity: 1.8, radius: L.radius * 1.1, life: 0.35 });
+        crackDecal(at, { size: L.radius * 1.5, color: WARDEN_LIGHT, intensity: 2.2, life: 2.5 });
+        burst({ x: s.x, y: 0.2, z: s.z }, { count: 22, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 6, up: 6, life: 0.6, size: 0.1, gravity: 9 });
+        debris(at, { count: 6, color: 0x3a3f46, speed: 4, size: 0.12, life: 0.9 });
+        smokePuff({ x: s.x, y: 0.1, z: s.z }, { count: 3, color: 0x9adfff, alpha: 0.25, size: 0.8, sizeEnd: 2.2, speed: 1.6, life: 0.9 });
+        flash({ color: WARDEN_LIGHT, intensity: 14, distance: 9, life: 0.35, pos: { x: s.x, y: 1.2, z: s.z } });
+        sfx.starfallImpact();
+        addShake(0.25);
+        if (p.active && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < L.radius + p.radius) {
+          hurtPlayer(p, damage * L.hurt, 'arcane', at, { foe, attack: 'lights' });
+        }
+      }
+      return spots.some((s) => !s.struck);
+    },
+    dispose() {},
   });
 }
 

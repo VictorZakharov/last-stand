@@ -15,7 +15,12 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   ankle rolling round its heel read as a 2 cm slide (`lab feet` reads a sole for that), and read 30 frames after
   it's set on the lane the IK's fresh plant read as both ankles jumping 26 and 40 cm. Its canary brings the
   Sentinels' old walk back (`GUARDIAN_WALK`: its cycle snapped to sixths, no leg IK): snapped alone, the IK kept the
-  feet planted and the canary passed clean.
+  feet planted and the canary passed clean. It reads how far forward a thigh swings too (`thighForward`, from the
+  hip's joint to the knee's along its facing, at most `KNEE_MOST`): Kenneth's round 16 found the knees "going up to
+  high", and the read showed the guardians walking in a crouch, their hips their legs' length over the floor with the
+  sabatons lifting the ankles 0.16 off it, the knees bent 55 degrees on a planted foot and the thighs swung 65 to 73
+  degrees (`STAND_UP` in models/warden.ts: 46 to 56 now, their middle 39 to 41 from 52 to 54). Quicker, shorter steps
+  (`EnemyDef.gait`) and a smaller bob and knee in the cycle moved it a degree or two: the leg IK takes them over.
 - `trialFight.ts`: `lab trialfight` presses the stone's Begin as a player does and steps the browser too till
   the fight's foes are readied (their warm-up runs on its time). Its pictures are `lab.screen`, the camera placed
   behind him (`faceCamera`, `settleCamera`): `lab.picture`'s crops round the hero showed only him. But a
@@ -24,8 +29,11 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   framed from before the Warden the camera stood in the Waking Stone's lightning (it's pictured from its side). The
   beam is pictured from above: over his shoulder it's seen down its length, a white blot over him. The Warden is
   held at one spot by a frame callback and its attacks brought on by its bag's turn (`brain.turn`); the stamp
-  needs its second phase (`fx('bossPhase')` first). The canary clears every circle on the beam's line: with the
-  columns alone taken out, the fallen drum behind one still stopped it 0.2 m short of him.
+  needs its second phase (`fx('bossPhase')` first), and its lights its bag's third (`turn` 1), pictured from 13 m.
+  The canary clears every circle on the beam's line: with the columns alone taken out, the fallen drum behind one
+  still stopped it 0.2 m short of him. The rise's strip checks he's lifted to the stone's middle and no further, and
+  pictures him drawn into its black hole (`drawnIn`: halfway and near its end, his size under 0.6 of his own). The
+  Warden is pictured close from behind and before too (`trial-warden-back`), where its plates' insides showed.
 - `trials.ts`: the shut stair held at must be heard (`shutCrack`: round 15's "satisfying sound", its fallen stone shoved, `rubbleSounds.shut` counted as the hold tries it; the lock is the game's own `trialsLock`, put back so after the canary lets it go). What it sounds like and how loud is `lab sound rubble.shut,rubble.down` (-37.5 dB over its loudest half second).
 - `trials.ts`, `trialsCavern.ts`, `trialsStone.ts`, `trialsTunnel.ts`: the tunnel and the chamber's pieces (`trialsTunnel.ts`): pictured over his shoulder as he arrives and goes down, and from the free camera; the stairs walked with W held, his body's height (`obj.position.y`, never `pos.y`, the floor's plane) held to `groundHeight` within 0.25 m (the game damps it, so it trails a ramp by 0.21); every point of the room as drawn within 120 m (a merged mesh hides a stray part's group, so it reads the room's meshes as merged); the walls from 192 eyes, a slice cut more than π/16 off the eye's way a problem, its canary the slice across cut. Round 6 pictures the crack looked up from the tunnel (its daylight over the
   rockfall), a boulder up close, the rim's stones, and the towers from back on the island, 10 m up (round 7: from a
