@@ -25,20 +25,28 @@
 // camera flies to the spot as it opens, as the arrows step and back to the hero's view as it closes (a cut with reduced
 // motion), the hero out of the shot meanwhile; a curio chosen stands on the spot in the room at once, the rest as they
 // would be, and only Place here keeps it (from Victor's review: "show dialog on side, and have camera animate/fly to
-// that location", "item should be visible in real room"; the shot: ./spotShot.ts).
+// that location", "item should be visible in real room"; the shot: ./spotShot.ts). Turn (R), left of the X, turns
+// the curio on the spot a quarter, round the ways that keep it inside its spot's share (world/homeDecor.ts
+// `turnsThatFit`), kept at once with the arrangement; a curio put on the spot in its place starts its own way (from
+// play, Kenneth's: "allow to rotate item around, (for curios) like just 90 degrees, all 4 direction... If new item
+// is swapped for old one, rotation resets to default"). It's held off while a curio chosen is shown in the room, and
+// where nothing stands or no other way fits, so the band never changes.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
   curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
-  type DecorId, type SpotId,
+  type DecorId, type Quarter, type SpotId,
 } from '../../../data/decor';
-import { arrangementOf, keepArrangement, placed, shownCopies, slotCopies, type Arrangement } from '../../../loot/decor';
+import {
+  arrangementOf, carriedTurns, facingOf, keepArrangement, placed, shownCopies, slotCopies, turnedTo, turnOn, turnsOf,
+  type Arrangement, type Turns,
+} from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { wasPressed } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
-import { showHomeDecor } from '../../../world/homeDecor';
+import { showHomeDecor, turnsThatFit } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
 import { spotShot, type Covered } from './spotShot';
 import { markSpots, pickSpots } from './spotMarks';
@@ -115,11 +123,15 @@ const standingOn = (at: SpotId): DecorId | null => arrangementOf(G.profile).get(
 /** The spot an object at `at` shows: the highest of its stack with a curio on it, else the highest. */
 const shownOf = (at: SpotId): SpotId => spotStack(at).find((other) => standingOn(other)) ?? spotStack(at)[0];
 
-/** `after` kept as the slot's arrangement and shown in the room. */
-function keep(after: Arrangement): void {
-  keepArrangement(G.profile, after);
-  showHomeDecor(after);
+/** `after` kept as the slot's arrangement and shown in the room (`turns`: how its curios are turned; none given,
+ *  each spot keeps its turn while its curio stays). */
+function keep(after: Arrangement, turns?: Turns): void {
+  keepArrangement(G.profile, after, turns);
+  showHomeDecor(after, true, turnsOf(G.profile));
 }
+
+/** Which way a turn leaves a curio facing, as seen from in front of its spot: its quarters from facing the room. */
+const FACES: Record<Quarter, string> = { 0: 'faces the room', 1: 'faces right', 2: 'faces away', 3: 'faces left' };
 
 /** Where a spot is, lower case, as said in a line ("the mantel, far left"). */
 const spotSaid = (at: SpotId): string => `the ${DISPLAY_SPOTS[at].name.toLowerCase()}`;
@@ -256,11 +268,18 @@ function render(clear = true): void {
     if (clear) said.textContent = owned.length ? (there ? 'Choose a curio to stand here instead.' : 'Choose a curio to stand here.') : '';
   }
   place.disabled = !chosen;
+  // (Turn: there whatever the spot holds, held off with nothing here, a curio chosen shown, or no other way that fits)
+  const turn = $<HTMLButtonElement>('#curio-spot .cs-turn');
+  const ways = there ? turnsThatFit(there, here) : [];
+  turn.disabled = !there || !!chosen || ways.length < 2;
+  turn.title = !there ? 'Nothing here to turn' : chosen ? 'Place the curio chosen first'
+    : ways.length < 2 ? 'It fits here only its own way' : 'Turn a quarter (R)';
   $<HTMLButtonElement>('#curio-spot .cs-store').disabled = !there;
   $('#curio-spot .cs-store').classList.toggle('bare', !there);
   // (the curio chosen shown standing here in the room, the rest as they'd be once placed; nothing kept till Place here)
   const preview = chosen ? arranged(here, chosen, shown) : null;
-  showHomeDecor(preview ?? shown, !preview);
+  const turns = turnsOf(G.profile);
+  showHomeDecor(preview ?? shown, !preview, preview ? carriedTurns(turns, shown, preview) : turns);
   frame(preview ? chosen : there);
 }
 
@@ -279,7 +298,7 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
     markSpots(null);
     // (back to the hero's view, the room as kept, the hero shown and let walk as he was)
     stageCamera(null, reduced());
-    showHomeDecor(arrangementOf(G.profile));
+    showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
     G.player.show(heroShown);
     G.player.idle = heroIdle;
     return;
@@ -340,6 +359,29 @@ function placeByKey(key: string): void {
   placeChosen();
 }
 
+/** The curio on the spot turned a quarter, to the next way round that fits it there (said where none other does). */
+function turnHere(): void {
+  if (!spot || chosen) return;
+  const here = spot;
+  const there = standingOn(here);
+  if (!there) return;
+  const ways = turnsThatFit(there, here);
+  const said = $('#curio-spot .cs-said');
+  if (ways.length < 2) {
+    said.textContent = `${curioNamed(there, true)} fits here only its own way: turned, it would reach past its spot.`;
+    return;
+  }
+  sfx.click();
+  const shown = arrangementOf(G.profile);
+  const now = turnOn(turnsOf(G.profile), here, there);
+  const next = ways[(ways.indexOf(now) + 1) % ways.length];
+  keep(shown, turnedTo(turnsOf(G.profile), here, there, next));
+  render(false);
+  const own = next === facingOf(there) ? ', its own way' : '';
+  const skipped = ways.length < 4 ? ` (${4 - ways.length === 1 ? 'one way' : 'two ways'} would reach past its spot)` : '';
+  said.textContent = `${curioNamed(there, true)} ${FACES[next]}${own}.${skipped}`;
+}
+
 /** The curio on the spot put away in storage. */
 function storeHere(): void {
   if (!spot) return;
@@ -385,6 +427,7 @@ dialog({
     markSpots(spot);
     if (wasPressed('a') || wasPressed('arrowleft')) step(-1);
     else if (wasPressed('d') || wasPressed('arrowright')) step(1);
+    if (wasPressed('r')) turnHere();
     const key = NUMBER_KEYS.find((k) => wasPressed(k));
     if (key) placeByKey(key);
   },
@@ -407,6 +450,7 @@ screen({
     drawCurioSpot();
     $('#curio-spot .cs-place').onclick = placeChosen;
     $('#curio-spot .cs-store').onclick = storeHere;
+    $('#curio-spot .cs-turn').onclick = turnHere;
     $('#curio-spot .cs-x').onclick = () => $<HTMLButtonElement>('#curio-spot .cs-close').click();
     $('#curio-spot .cs-prev').onclick = () => step(-1);
     $('#curio-spot .cs-next').onclick = () => step(1);

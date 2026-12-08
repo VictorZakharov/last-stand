@@ -25,7 +25,7 @@ import { clearProjectiles } from '../combat/projectiles';
 import { clearFloaters } from '../ui/floaters';
 import { rand } from '../util';
 import { chronicleOf, favouriteSkill } from './chronicle';
-import { arrangementOf } from '../loot/decor';
+import { arrangementOf, turnsOf } from '../loot/decor';
 import { showHomeDecor } from '../world/homeDecor';
 import { readyingWhile, whenWarm, type Progress } from './warm';
 import { builtInSlices } from '../entities/models/steps';
@@ -408,5 +408,5 @@ export function writeRecords(): void {
 
 /** The player's house shown as the save slot has it: its curios as arranged (world/homeDecor.ts). */
 export function writeHome(): void {
-  showHomeDecor(arrangementOf(G.profile));
+  showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
 }

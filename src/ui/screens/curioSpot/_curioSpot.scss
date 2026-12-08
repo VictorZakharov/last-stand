@@ -29,6 +29,16 @@
 .cs-x:hover, .cs-x:focus-visible { background: #c02c22; color: #fff; }
 body.touch .cs-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: 4px; }
 body.touch .cs-box { padding-top: calc(50px / var(--ui, 1)); }
+// (Turn left of the X, in its band: the curio on the spot a quarter turn a press, R; there whatever the spot holds,
+// held off where nothing stands or nothing else fits, so nothing moves; from play, Kenneth's: "allow to rotate item
+// around... maybe up top near the X")
+.cs-turn { position: absolute; top: 6px; right: 48px; height: 34px; padding: 0 10px; display: inline-flex;
+  align-items: center; gap: 6px; font-size: 13px; line-height: 1; color: #ffe7b0; background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba($frame, .5); border-radius: 6px; cursor: $cursor-hand; z-index: 1; }
+.cs-turn:hover:not(:disabled), .cs-turn:focus-visible { background: rgba(255, 231, 176, .12); border-color: #ffd27a; }
+.cs-turn:disabled { opacity: .4; cursor: $cursor; }
+.cs-turn-icon { font-size: 18px; }
+body.touch .cs-turn { height: calc(44px / var(--ui, 1)); top: 2px; right: calc(54px / var(--ui, 1)); }
 // (on touch, held sideways, the panel under the top row of touch buttons, pause and full screen, which stand over the
 // right side; the row's Use, Bag and Map out of sight while it shows, `spot-shown`)
 @media (orientation: landscape) {
@@ -115,7 +125,7 @@ body.touch .cs-row .btn, body.touch .cs-row .link, body.touch .cs-item { min-hei
 
 // --- a short screen (a phone held sideways): the panel's parts smaller, the story left out ---
 @media (max-height: 520px) {
-  .cs-box { gap: 4px; padding: 26px 12px 8px; max-height: calc(100vh / var(--ui, 1) - 12px); margin: 6px;
+  .cs-box { gap: 4px; padding: 44px 12px 8px; max-height: calc(100vh / var(--ui, 1) - 12px); margin: 6px;
     width: min(400px, calc(46vw / var(--ui, 1))); }
   .cs-top { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
   .cs-pic { width: 56px; height: 56px; }
@@ -133,7 +143,7 @@ body.touch .cs-row .btn, body.touch .cs-row .link, body.touch .cs-item { min-hei
 }
 // (on a phone the parts smaller and the cards one a row)
 @media (orientation: portrait) and (max-width: 600px) {
-  .cs-box { max-height: calc(56vh / var(--ui, 1)); gap: 5px; padding: 26px 12px 8px; }
+  .cs-box { max-height: calc(56vh / var(--ui, 1)); gap: 5px; padding: 44px 12px 8px; }
   .cs-top { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
   .cs-pic { width: 56px; height: 56px; }
   .cs-box .cs-name { font-size: 17px; }

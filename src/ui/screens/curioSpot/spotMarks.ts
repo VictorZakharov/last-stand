@@ -14,6 +14,7 @@ import { haloMap } from '../../../fx/effects';
 import { homeDecor, homeToWorld } from '../../../world/homeDecor';
 import { outline } from '../../overlay/outline';
 import { G } from '../../../state';
+import { overPanels } from '../../../core/input';
 
 /** how near a press or the pointer must come to a spot on the screen to pick it (css px) */
 const PICK_REACH = 44;
@@ -88,9 +89,11 @@ export function markSpots(shown: SpotId | null): void {
 }
 
 /** Presses on the room picked up while `open()` (`pick` the spot pressed, if any): every press on the canvas taken
- *  before the game's own listeners see it. */
+ *  before the game's own listeners see it, but on a panel the engine draws there (the card's own buttons: a spot
+ *  within reach behind one was picked as the button was pressed). */
 export function pickSpots(open: () => boolean, pick: (s: SpotId) => void): void {
-  const onRoom = (e: MouseEvent): boolean => open() && e.target instanceof HTMLCanvasElement;
+  const onRoom = (e: MouseEvent): boolean =>
+    open() && e.target instanceof HTMLCanvasElement && !overPanels.at(e.clientX, e.clientY);
   const press = (e: MouseEvent): void => {
     if (!onRoom(e)) return;
     e.stopPropagation();

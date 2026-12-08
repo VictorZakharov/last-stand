@@ -37,7 +37,16 @@ export interface DecorDef {
    *  owned by the save slot once its hunt is done, and shown in `SPECIAL_COLOUR`, never a rarity's (its `cost` reads
    *  nowhere) */
   special?: true;
+  /** the way it faces on a display spot unless the player turns it, in quarter turns from facing the room as the
+   *  spot does (`Quarter`; none: 0, its front to the room) */
+  facing?: Quarter;
 }
+
+/** A curio's turn on its spot, in quarter turns about its upright, each a quarter to the left as seen from above
+ *  (from play, Kenneth's: "allow to rotate item around... just 90 degrees, all 4 direction"). */
+export type Quarter = 0 | 1 | 2 | 3;
+/** A quarter turn (rad). */
+export const QUARTER = Math.PI / 2;
 
 /** What a level-1 piece of each rarity pays toward a curio, in the cheapest common's (higher-level gear a tenth more a
  *  level, as in his trade): his trade's worth up to epic, and above it each rung a few of the one under, as they drop

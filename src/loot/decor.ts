@@ -9,7 +9,8 @@
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
 import {
-  AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId, type SpotOn,
+  AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type Quarter, type SpotId,
+  type SpotOn,
 } from '../data/decor';
 import { VALUE_PER_LEVEL } from '../data/merchant';
 import { peekProfile, saveProfile } from './profile';
@@ -81,8 +82,7 @@ const HOUSE_ARRANGED = 2;
  */
 export function arrangementOf(current: Profile): Arrangement {
   const owned = slotCopies(current);
-  const newest = slotHeroes(current).map((p) => p.decorShown).filter((d) => !!d)
-    .sort((a, b) => b!.at - a!.at)[0];
+  const newest = newestKept(current);
   if (newest) return newest.v === HOUSE_ARRANGED ? heldTo(newest.spots, owned) : new Map();
   const spots: Record<string, string> = {};
   for (const id of DECOR_IDS) {
@@ -96,9 +96,59 @@ export function arrangementOf(current: Profile): Arrangement {
   return heldTo(spots, owned);
 }
 
-/** `shown` kept as the slot's arrangement, in `p`'s profile (the hero played), stamped now; saved. */
-export function keepArrangement(p: Profile, shown: Arrangement): void {
+/** How the curios on display are turned where the player turned them: a spot's quarter turns (1 to 3, as the spot
+ *  faces the room), a spot not in it its curio's own way (`DecorDef.facing`). */
+export type Turns = Map<SpotId, Quarter>;
+
+/** The slot's newest arrangement as kept (`Profile.decorShown`), or none. */
+function newestKept(current: Profile): Profile['decorShown'] {
+  return slotHeroes(current).map((p) => p.decorShown).filter((d) => !!d).sort((a, b) => b!.at - a!.at)[0];
+}
+
+/** Whether `n` is a quarter turn count. */
+const isQuarter = (n: unknown): n is Quarter => n === 0 || n === 1 || n === 2 || n === 3;
+
+/** How the slot's curios on display are turned (`Turns`): its newest arrangement's, held to the spots a curio
+ *  stands on and to their own way left out (a save from before turns: every piece its own way). */
+export function turnsOf(current: Profile): Turns {
+  const shown = arrangementOf(current);
+  const turns: Turns = new Map();
+  for (const [spot, q] of Object.entries(newestKept(current)?.turns ?? {})) {
+    const id = shown.get(spot as SpotId);
+    if (id && isQuarter(q) && q !== facingOf(id)) turns.set(spot as SpotId, q);
+  }
+  return turns;
+}
+
+/** Curio `id`'s own way on a spot (`DecorDef.facing`), in quarter turns. */
+export const facingOf = (id: DecorId): Quarter => DECOR[id].facing ?? 0;
+
+/** How curio `id` on `spot` is turned by `turns` (its own way where the player left it). */
+export const turnOn = (turns: ReadonlyMap<SpotId, Quarter>, spot: SpotId, id: DecorId): Quarter =>
+  turns.get(spot) ?? facingOf(id);
+
+/** `turns` as they stand after the arrangement `before` becomes `after`: a spot keeps its turn while the same curio
+ *  stands on it, and any other going there starts its own way (from play, Kenneth's: "If new item is swapped for
+ *  old one, rotation resets to defult"). Pure. */
+export function carriedTurns(turns: ReadonlyMap<SpotId, Quarter>, before: Arrangement, after: Arrangement): Turns {
+  return new Map([...turns].filter(([spot]) => !!after.get(spot) && after.get(spot) === before.get(spot)));
+}
+
+/** `turns` with curio `id` on `spot` turned to `q`: its own way kept as no turn at all. Pure. */
+export function turnedTo(turns: ReadonlyMap<SpotId, Quarter>, spot: SpotId, id: DecorId, q: Quarter): Turns {
+  const after: Turns = new Map(turns);
+  if (q === facingOf(id)) after.delete(spot);
+  else after.set(spot, q);
+  return after;
+}
+
+/** `shown` kept as the slot's arrangement, in `p`'s profile (the hero played), stamped now; saved. `turns`: how its
+ *  curios are turned (none given: each spot keeps its turn while the same curio stands on it, `carriedTurns`). */
+export function keepArrangement(p: Profile, shown: Arrangement, turns?: ReadonlyMap<SpotId, Quarter>): void {
+  const kept = turns ?? carriedTurns(turnsOf(p), arrangementOf(p), shown);
+  const held = [...kept].filter(([spot, q]) => shown.has(spot) && q !== facingOf(shown.get(spot)!));
   p.decorShown = { spots: Object.fromEntries(shown), at: Date.now(), v: HOUSE_ARRANGED };
+  if (held.length) p.decorShown.turns = Object.fromEntries(held);
   saveProfile(p);
 }
 

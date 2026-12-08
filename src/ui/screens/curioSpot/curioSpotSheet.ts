@@ -44,15 +44,22 @@ function cardWidth(list: Panel | null): number {
 function panelBox(): PanelStyle {
   const k = uiScales.ui;
   const [w, h] = [innerWidth / k, innerHeight / k];
-  if (PHONE()) return { width: Math.min(560, w - 16), maxHeight: h * 0.56, margin: 8, gap: 5, padding: [26, 12, 8, 12] };
+  // (the top band 44 px at every layout, a finger's 50 on touch, for the X and Turn: 26 on a short screen and an
+  // upright phone, the X lay over the next spot's arrow, on main too)
+  if (PHONE()) return { width: Math.min(560, w - 16), maxHeight: h * 0.56, margin: 8, gap: 5, padding: [44, 12, 8, 12] };
   if (UPRIGHT()) return { width: Math.min(560, w - 16), maxHeight: h * 0.5, margin: 8, gap: 8, padding: [44, 20, 16, 20] };
   const top = underButtons() ? TOUCH_TOP / k : 0;
   if (SHORT()) {
     return { width: Math.min(400, w * 0.46), maxHeight: h - top - (top ? 16 : 12), margin: 6, gap: 4,
-      padding: [26, 12, 8, 12] };
+      padding: [44, 12, 8, 12] };
   }
   return { width: Math.min(400, w * 0.4), maxHeight: h - top - (top ? 16 : 24), margin: 12, gap: 8,
     padding: [44, 20, 16, 20] };
+}
+
+/** The panel's padding on touch: its top band a finger's height and a margin (`body.touch .cs-box`). */
+function touchPadding(): [number, number, number, number] {
+  return SHORT() || PHONE() ? [finger(50), 12, 8, 12] : [finger(50), 20, 16, 20];
 }
 
 /** The panel down the right side (a sheet at an upright screen's foot), nothing dimmed, and its X. */
@@ -62,7 +69,7 @@ const PANEL: Sheet = [
     ...(UPRIGHT() ? { justify: 'end', alignItems: 'center' } : { justify: 'center', alignItems: 'end' }),
     padding: [underButtons() ? TOUCH_TOP / uiScales.ui : 0, 0, 0, 0] }) },
   { at: '.cs-box', hits: true, scrolls: false, box: () => ({ ...panelBox(), overflow: 'hidden',
-    ...(TOUCH() && !SHORT() && !PHONE() ? { padding: [finger(50), 20, 16, 20] } : {}) }),
+    ...(TOUCH() ? { padding: touchPadding() } : {}) }),
     text: { align: 'start' } },
   { at: '#curio-spot.special .cs-box', look: (element) => ({ border: spotColour(element) }) },
   {
@@ -78,6 +85,20 @@ const PANEL: Sheet = [
     text: { size: 26, weight: 700, line: 1, color: '#fbf1d6', align: 'center' },
     hover: { look: { fill: '#c02c22' }, text: { color: '#fff' } },
   },
+  // (Turn, left of the X in its band)
+  {
+    at: '.cs-turn',
+    flex: true,
+    hits: true,
+    box: () => ({ position: 'absolute', direction: 'row', alignItems: 'center', gap: 6, padding: [0, 10], border: 1,
+      minWidth: 0, height: TOUCH() ? finger(44) : 34,
+      inset: TOUCH() ? [2, 4 + finger(44) + 6, 'auto', 'auto'] : [6, 48, 'auto', 'auto'] }),
+    look: { fill: 'rgba(255,255,255,.06)', border: alpha(FRAME, 0.5), radius: 6 },
+    text: { size: 13, line: 1, color: PALE, upper: false, spacing: 0, whole: true },
+    hover: { look: { fill: 'rgba(255,231,176,.12)', border: GOLD } },
+  },
+  { at: '.cs-turn:disabled', look: { opacity: 0.4 } },
+  { at: '.cs-turn-icon', text: { size: 18, line: 1, color: PALE, whole: true } },
 ];
 
 /** The spot's name between its arrows, each with its key's cap (none on touch). */
