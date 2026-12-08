@@ -195,6 +195,19 @@ async function wheelRead(lab: Lab, say: Say): Promise<void> {
   // (the camera eases to its zoom: let it come back, or the world behind the map's corner differs)
   await lab.step(SETTLE);
   if (elsewhere === 0) say.problem('the wheel away from the minimap never reached the camera');
+  // (Ctrl held, the wheel there is the minimap's: a step in and back out)
+  const held = ZOOM.MINIMAP_VIEW.zoom;
+  await lab.keyDown('ControlLeft');
+  await lab.wheel(away, -100);
+  const camera = input.wheel;
+  await lab.step(SETTLE);
+  const closer = ZOOM.MINIMAP_VIEW.zoom;
+  await lab.wheel(away, 100);
+  await lab.keyUp('ControlLeft');
+  await lab.step(SETTLE);
+  say.line(`Ctrl and the wheel away from the minimap: ${held.toFixed(3)} to ${closer.toFixed(3)}, camera's ${camera}`);
+  if (!near(closer, held * STEP)) say.problem(`Ctrl and the wheel, ${ZOOM_DEAD_CANARY.name}`);
+  if (camera !== 0) say.problem('Ctrl and the wheel reached the camera');
 }
 
 /** The corner of the map's box past the bezel, at the top left, if the minimap is drawn. */

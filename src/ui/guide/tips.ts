@@ -220,7 +220,7 @@ export const TIPS_PAGES: Tip[] = [
     id: 'controls', title: 'Controls',
     html: () => points('', [
       'Move with WASD; aim with the mouse. Left and right click and keys 1 to 4 are your skills; Q is the draught.',
-      'V changes the view: top-down, over the shoulder, through the eyes. The wheel zooms; hold the middle button and drag to turn the camera.',
+      'V changes the view: top-down, over the shoulder, through the eyes. The wheel zooms; hold the middle button and drag to turn the camera. Over the minimap, or with Ctrl held, the wheel zooms the minimap.',
       'Coming into a house brings the camera in close, so it stays inside the room. The wheel pulls it back out, and your own zoom returns as you leave.',
       'In the village: E uses what you are near, I opens the inventory, M the map. G opens this guide anywhere; Esc pauses.',
       'Outside the training yard your skills rest: there, over the shoulder or through the eyes, hold the right button to look closer.',

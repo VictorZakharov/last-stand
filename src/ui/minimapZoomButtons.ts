@@ -136,11 +136,17 @@ export function followZoomButtons(zoom: ZoomButtons, at: ZoomShown): void {
   }
 }
 
-/** The wheel over the round (`over`, the page's css px) zooms the minimap, not the camera: taken on the window as it
- *  captures, before the canvas's own listener (`core/input.ts`) hears it. */
+/** The wheel over the round (`over`, the page's css px), or anywhere with Ctrl held (from Kenneth: "should be able to
+ *  zoom in and out of it, holding cntl and scrooling"), zooms the minimap, not the camera nor the page: taken on the
+ *  window as it captures, before the canvas's own listener (`core/input.ts`) hears it. */
 export function listenZoomWheel(over: (x: number, y: number) => boolean): void {
+  // (the key itself, not the wheel's `ctrlKey`: a trackpad's pinch says that with no key down, and stays the camera's)
+  let ctrl = false;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Control') ctrl = true; }, true);
+  window.addEventListener('keyup', (e) => { if (e.key === 'Control') ctrl = false; }, true);
+  window.addEventListener('blur', () => { ctrl = false; });
   window.addEventListener('wheel', (e) => {
-    if (MINIMAP_VIEW.whole <= 0 || e.deltaY === 0 || !over(e.clientX, e.clientY)) return;
+    if (MINIMAP_VIEW.whole <= 0 || e.deltaY === 0 || !(ctrl || over(e.clientX, e.clientY))) return;
     e.preventDefault();
     e.stopPropagation();
     zoomStep(e.deltaY < 0 ? 1 : -1);

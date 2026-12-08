@@ -215,8 +215,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   16 m across (`CLOSEST`, steps of 1.25; from the owner: "max zoom out should be map size"), kept between places
   and visits (cookie `last-stand-minimap-zoom`), by the - and + sculpted on the bezel's moulding (`BEZEL_FORM.zoom`:
   "plus and minus keys need to be part of the minimap visuals, not an after thought"; discs where it has no bezel),
-  shaded where they can't zoom and both in a house's rooms, and by the wheel over the round, which the camera never
-  hears. Zoomed in, the map follows the hero, painted a margin larger and slid (`minimapGpu.ts`); the arrows grow to
+  shaded where they can't zoom and both in a house's rooms, and by the wheel over the round, or anywhere with Ctrl
+  held (the key itself: a trackpad's pinch says `ctrlKey` with none down, and stays the camera's), which the camera
+  never hears. Zoomed in, the map follows the hero, painted a margin larger and slid (`minimapGpu.ts`); the arrows grow to
   2.6 m of ground (`ARROW_GROUND`, "player arrow need to be larger"); the village is drawn as a close-up round him,
   redrawn after half a view's walk, with stones, grass, roofs' courses and the fountain's rim ("we def need more
   detail here"). It opens at 24 m across (`ACROSS`, "make this the default zoom level"; the whole place is kept as
