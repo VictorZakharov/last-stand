@@ -136,7 +136,7 @@ export function rockPiece(seed: number, size: number, turn: number, kind: RockKi
  *  and creased where they meet at more: a fracture's sharp edge kept sharp, a weathered face round (smooth across
  *  every face, round 6's first pieces read as soap; flat, round 5's as crumpled paper). The faces round each point
  *  are read off the index (by their places, keyed as strings, the chamber's pieces held its build up). */
-function creased(g: Geometry, angle: number): Geometry {
+export function creased(g: Geometry, angle: number): Geometry {
   const p = g.attributes.position, index = g.index!.array, faces = index.length / 3;
   const fx = new Float32Array(faces), fy = new Float32Array(faces), fz = new Float32Array(faces);
   const a = new Vec3(), b = new Vec3(), c = new Vec3();

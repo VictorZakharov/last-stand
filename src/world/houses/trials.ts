@@ -18,6 +18,9 @@ import { granite, pbrMaterialMaps, rock } from '../../core/textures';
 import { nearGlow } from '../../core/materials';
 import { particles, col } from '../../fx/particles';
 import { mulberry, rand, TAU } from '../../util';
+import { G } from '../../state';
+import { holdZoom } from '../../core/renderer';
+import { HOUSES } from '../../data/houses';
 import { staticShadow, type BiomeLook, type Updater } from '../props';
 import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
@@ -25,7 +28,9 @@ import { keepApart, mergeRoom, type Room } from '../rooms';
 import { buildCavern } from '../trials/cavern';
 import { crystalCluster, crystalMaterial, growingFrom, type CrystalParts } from '../trials/crystals';
 import { bracket, lantern } from '../trials/lantern';
-import { buildTunnel } from '../trials/tunnel';
+import { dressedBlock } from '../trials/dressed';
+import { buildPortal } from '../trials/portal';
+import { buildTunnel, inTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
@@ -42,6 +47,11 @@ export const TRIALS_ROCK: { geometry: Geometry | null; pieces: { spire: boolean;
   pieces: [],
 };
 
+/** the top view's zoom held in the tunnel: close, the passage filling the view */
+const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
+/** the kerb round the floor's edge: how far out past the guard (m), a block's length, height and depth (m), the share
+ *  missing, and the reach it's laid at (m: its blocks a length apart there) */
+const KERB = { out: 0.3, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1, at: 13 } as const;
 /** the tunnel's bend lantern's light: its strength and reach (m) */
 const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
 
@@ -164,6 +174,8 @@ export function build(group: Node): Room {
   const cavern = buildCavern(group, updaters, M);
   // --- the tunnel he comes in by: down from the blocked crack, round its bend, down its stairs to the chamber ---
   const tunnel = buildTunnel(group, { rock: M.rock, stone: M.stones, iron: M.iron, panes: M.panes });
+  // (its mouth framed in dressed stone, an arch on jambs into the cliff: round 15's 328, the flared rock read unmade)
+  buildPortal(group, M.stones);
   const flags = new Mesh(brokenFlags(), M.flags);
   flags.receiveShadow = true;
   flags.name = 'flagstones';
@@ -198,6 +210,18 @@ export function build(group: Node): Room {
       chips.push(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 2)
         .translate(Math.sin(b) * rr, 0, Math.cos(b) * rr));
     }
+  }
+  // --- an old kerb of dressed stone just past where he's stopped, all round but the way in: the floor's edge built,
+  // so where he can walk reads at a glance (Kenneth's round 15: "should be more obvious where you can and where you
+  // cant go"); a block missing here and there, some tipped or broken short, none over a crevice; a stream of its own ---
+  const kerbRng = mulberry(5711);
+  for (let a = 0; a < TAU; a += KERB.long / KERB.at) {
+    const r = guardReach(a) + KERB.out, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (frontOf(a) > 0.3 || islandReach(a) < r + KERB.deep || kerbRng() < KERB.missing) continue;
+    const broken = kerbRng() < 0.2, long = (KERB.long - 0.03) * (broken ? 0.45 + kerbRng() * 0.3 : 1);
+    const high = KERB.high * (0.85 + kerbRng() * 0.3), tip = broken ? (kerbRng() - 0.5) * 0.3 : (kerbRng() - 0.5) * 0.04;
+    fallen.push(dressedBlock(5720 + Math.round(a * 100), long, high, KERB.deep, 0.85, 0.8 + kerbRng() * 0.2)
+      .rotateZ(tip).rotateY(a + Math.PI / 2).translate(x, high / 2 - 0.06, z));
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in ---
   for (let k = 0; k < 40; k++) {
@@ -343,6 +367,18 @@ export function build(group: Node): Room {
         color: col(CHAMBER.core, 0.7), colorEnd: col(CHAMBER.vein, 0.05), gravity: 0, drag: 0.1,
       });
     }
+  });
+  // --- the zoom held close in the tunnel (round 15, 331: zoomed out there, he saw round the outside of it), the
+  // chamber's own again past its mouth ---
+  // (begun afresh each time the room is shown: its updaters stand still while it's away)
+  let tunnelHeld = false, lastAt = -1;
+  updaters.push((_dt, t) => {
+    if (t - lastAt > 0.5) tunnelHeld = false;
+    lastAt = t;
+    const p = G.player?.pos, held = !!p && G.arena.room === id && inTunnel(p.x, p.z);
+    if (held === tunnelHeld) return;
+    tunnelHeld = held;
+    holdZoom(held ? TUNNEL_ZOOM : HOUSES[id].zoom ?? null);
   });
   // --- the guard: what the wall keeps a body inside of (never shown, never in the scene) ---
   wall.add(cavern.guard, true);
