@@ -77,6 +77,7 @@ import { initTraining, completeStep, restartTraining } from './game/training';
 import { talkCamera } from './game/talkCam';
 import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { updateTrial } from './game/trialFight';
+import { stepPr1286Go } from './game/pr1286Go'; // PR 1286's test shortcut: to remove, unbind these lines only
 import { initQuestTracker, updateQuestTracker } from './ui/questTracker';
 import { initCrestBlow, prepareCrest, updateCrestBlow } from './ui/crestBlow';
 import { hourNow, holdHour } from './game/clock';
@@ -1427,6 +1428,7 @@ function update(dt: number): void {
   updateVillage(dt);
   updateRooms();
   updateTrial(dt);
+  stepPr1286Go(dt); // PR 1286's test shortcut
   updateGhost(G.time, dt);
   // (the village's ground a hero can stand on, for his walks to a spot, made behind it once it shows: game/village.ts
   // goTo; in the boot's task it was 120 to 176 ms of a return's loading)
