@@ -7,6 +7,7 @@ import { readCookie, writeCookie, removeCookie } from '../core/cookies';
 import { CLASS_IDS } from '../data/classes/index';
 import { saveKey, saveSlot } from './saveSlots';
 import { cloudTouched } from './cloud';
+import { seedPr1322Loadout } from './pr1322Loadout'; // PR 1322's test loadout: to remove, unbind these lines only
 import { SKILL_KEYS, defaultLoadout, fit, keepAttack, weaponStyle, type Loadout } from './loadoutFit';
 import type { ClassDef, Gear, HeldStyle, SkillKey, WeaponStyle } from '../types';
 
@@ -54,6 +55,7 @@ export function loadLoadout(cls: ClassDef, gear: Gear, slot?: number): Loadout {
   const loadout = defaultLoadout(cls);
   const saved = (name: string) => read(name, loadout, known, cls.replaced);
   if (!saved(COOKIE(cls.id, style, slot)) && style) saved(COOKIE(cls.id, null, slot));
+  if (seedPr1322Loadout(cls.id, style, loadout, slot)) writeCookie(COOKIE(cls.id, style, slot), JSON.stringify(loadout)); // PR 1322
   return keepAttack(cls, fit(cls, loadout, gear), gear);
 }
 
