@@ -387,6 +387,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   Homestead's room from above", one picture written over the other, and `--only "Records"` found none (#1274).
 - `trail.ts`: the trail is read with the engine's bloom out (`TUNE.bloom` 0): the game's `holdBloom` holds three's
   passes alone, and the trail was read with its glow.
+- `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.
 - `trials*.ts`, `runesOnStone.ts`: `lab trials`', `lab trialscost`'s and `lab runes`' checks' notes, a bullet a
   module, are [`TRIALS.md`](TRIALS.md),
   moved out of this file as it passed 60k characters: read it before changing one of those checks.

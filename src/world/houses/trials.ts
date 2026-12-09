@@ -33,6 +33,7 @@ import { buildPortal } from '../trials/portal';
 import { buildTunnel, eyeInTunnel, inTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
+import { floorOf, setDown } from '../trials/floorUnder';
 import { buildStone, PEDESTAL } from '../trials/stone';
 import { buildRuins, shrineFloors } from '../trials/ruins';
 import { ease, frontOf, guardReach, islandReach, keptClear, MOUTH, ROOF, TUNNEL, tunnelWalk } from '../trials/shape';
@@ -47,6 +48,10 @@ export const TRIALS_ROCK: { geometry: Geometry | null; pieces: { spire: boolean;
   geometry: null,
   pieces: [],
 };
+
+/** Each island's loose rock as laid, before it's merged (dev builds alone): `lab trialrocks` reads each piece's foot
+ *  against the floor as drawn. In the island's room's space. */
+export const ROCKS_LAID: Partial<Record<RoomId, { rocks: Geometry[]; chips: Geometry[] }>> = {};
 
 /** the top view's zoom held in the tunnel: close, the passage filling the view */
 const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
@@ -287,6 +292,11 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   flags.receiveShadow = true;
   flags.name = 'flagstones';
   group.add(flags);
+  // (the floor as drawn under every loose piece, each set down onto it where its foot is, a piece standing out over
+  // the drop or a crevice left out: laid at the floor's flat height, 6 and 38 stood in the air and 16 and 33 hung
+  // over the drop in the chamber and the Deep, round 19: "properly placed, on the floor"; `lab trialrocks`)
+  const floor = floorOf(['island', 'flagstones'].map((name) => group.getObjectByName(name) as Mesh));
+  const onFloor = (g: Geometry, keepIt = false): Geometry | null => setDown(floor, g, keepIt);
   // --- low broken stones along the rim, gaps between them, the drop beyond plain through them (merged with the
   // fallen rock below, in its detail: Kenneth's round 6, "too low poly, everywhere") ---
   // (the small pieces in a mesh of their own that casts no shadow: under a knee's height their shadows go unseen,
@@ -306,8 +316,9 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     // (round 7, "few stones at the rim": half again as large, from a shin's height to a knee's)
     const r = islandReach(a) - 0.4 - rng() * 0.2, size = RIM_STONES.least + rng() * RIM_STONES.more;
     const turn = rng() * TAU;
-    const lip = weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.5 ? 4 : 3);
-    (size > 0.45 ? fallen : chips).push(lip.translate(Math.sin(a) * r, 0, Math.cos(a) * r));
+    const lip = onFloor(weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.5 ? 4 : 3)
+      .translate(Math.sin(a) * r, 0, Math.cos(a) * r));
+    if (lip) (size > 0.45 ? fallen : chips).push(lip);
   }
   // (and blocks broken off the edge lying on it, a waist high, each with a piece or two by it: the rim read as a
   // lip of pebbles; out on the edge past the guard, so he still comes up to it between them; a stream of their own,
@@ -317,14 +328,17 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     const a = (k / o.rimBlocks) * TAU + (rimRng() - 0.5) * 0.35, size = 0.45 + rimRng() * 0.35;
     const r = islandReach(a) - size * 0.8 - rimRng() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (frontOf(a) > 0.3 || keptClear(x, z, size + 0.6)) continue;
-    const block = weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z);
-    fallen.push(block);
-    // (past the guard, where no body goes: kept off, but no way round it to keep clear)
-    obstacles.push({ x, z, r: footOf(block, x, z, FOOT_HIGH) + 0.05, h: size * 1.1 });
+    const block = onFloor(weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z));
+    if (block) {
+      fallen.push(block);
+      // (past the guard, where no body goes: kept off, but no way round it to keep clear)
+      obstacles.push({ x, z, r: footOf(block, x, z, FOOT_HIGH) + 0.05, h: size * 1.1 });
+    }
     for (let n = 1 + Math.floor(rimRng() * 2); n > 0; n--) {
       const b = a + (rimRng() - 0.5) * 0.12, rr = r + (rimRng() - 0.3) * size * 1.6, bit = 0.12 + rimRng() * 0.2;
-      chips.push(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 2)
+      const chip = onFloor(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 2)
         .translate(Math.sin(b) * rr, 0, Math.cos(b) * rr));
+      if (block && chip) chips.push(chip);
     }
   }
   // --- an old kerb of dressed stone just past where he's stopped, all round but the way in: the floor's edge built,
@@ -336,8 +350,8 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     if (frontOf(a) > 0.3 || islandReach(a) < r + KERB.deep || kerbRng() < KERB.missing) continue;
     const broken = kerbRng() < 0.2, long = (KERB.long - 0.03) * (broken ? 0.45 + kerbRng() * 0.3 : 1);
     const high = KERB.high * (0.85 + kerbRng() * 0.3), tip = broken ? (kerbRng() - 0.5) * 0.3 : (kerbRng() - 0.5) * 0.04;
-    fallen.push(dressedBlock(5720 + Math.round(a * 100), long, high, KERB.deep, 0.85, 0.8 + kerbRng() * 0.2)
-      .rotateZ(tip).rotateY(a + Math.PI / 2).translate(x, high / 2 - 0.06, z));
+    fallen.push(onFloor(dressedBlock(5720 + Math.round(a * 100), long, high, KERB.deep, 0.85, 0.8 + kerbRng() * 0.2)
+      .rotateZ(tip).rotateY(a + Math.PI / 2).translate(x, high / 2, z), true) as Geometry);
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in, and of the Trial's
   // floor (`fightFloor`: among its columns, drums and shrines, a rock left pockets narrower than a guardian, which
@@ -357,7 +371,8 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     } else {
       const size = boulderSize(rng, 0.3, 1.5), turn = anyTurn(rng);
       if (laid) {
-        const rock = weatheredBoulder(500 + k, size, turn, k).translate(x, 0, z), reach = footOf(rock, x, z, FOOT_HIGH);
+        const rock = onFloor(weatheredBoulder(500 + k, size, turn, k).translate(x, 0, z), true) as Geometry;
+        const reach = footOf(rock, x, z, FOOT_HIGH);
         if (narrows(kept, x, z, reach)) continue;
         fallen.push(rock);
         keep(x, z, reach, size * 1.1);
@@ -366,7 +381,9 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
       for (let n = Math.floor(rng() * 3); n > 0; n--) {
         const a2 = rng() * TAU, d = size * (1.2 + rng() * 0.6), bit = 0.1 + rng() * size * 0.3, bitTurn = anyTurn(rng);
         if (!laid) continue;
-        chips.push(weatheredBoulder(560 + k * 3 + n, bit, bitTurn, k + n).translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
+        const chip = onFloor(weatheredBoulder(560 + k * 3 + n, bit, bitTurn, k + n)
+          .translate(x + Math.sin(a2) * d, 0, z + Math.cos(a2) * d));
+        if (chip) chips.push(chip);
       }
     }
   }
@@ -376,7 +393,8 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     const r = PEDESTAL.round + 1.0 + size * 0.6 + rng() * 1.6, x = STONE.x + Math.sin(a) * r, z = STONE.z + Math.cos(a) * r;
     // (none on the way up to it, where he stands to touch it)
     if (Math.abs(x - STONE.x) < 1.6 && z > STONE.z) continue;
-    const rock = weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z);
+    const rock = onFloor(weatheredBoulder(1700 + k, size, anyTurn(rng), k).translate(x, 0, z), size > 0.35);
+    if (!rock) continue;
     // (a small one is stepped over, kept off by nothing; a large one keeps the ways round it clear)
     if (size > 0.35) {
       const reach = footOf(rock, x, z, FOOT_HIGH);
@@ -388,7 +406,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   const standing = spiresClear(spires, [...fallen, ...chips], kept);
   for (const s of standing) obstacles.push({ x: s.x, z: s.z, r: s.reach + 0.15, h: s.high });
   const rocks = fallen.length;
-  fallen.push(...standing.map((s) => s.geometry));
+  fallen.push(...standing.map((s) => onFloor(s.geometry, true) as Geometry));
   const pebbles = new Mesh(mergeGeometries(chips), M.stones);
   pebbles.receiveShadow = true;
   pebbles.name = 'chips of rock';
@@ -398,6 +416,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   boulders.name = 'boulders';
   // (dev builds: which of its points are a spire's and which a rock's, so `lab trials` can test the spires against
   // the rock as drawn)
+  if (import.meta.env.DEV) ROCKS_LAID[id] = { rocks: [...fallen], chips: [...chips] };
   if (import.meta.env.DEV && o.tunnel) {
     Object.assign(TRIALS_ROCK, { geometry: boulders.geometry, pieces: piecesOf(fallen, rocks) });
   }

@@ -113,6 +113,7 @@ very tall, its edge guarded but the drop plain).
   even and light. Round 5
   (k11): ragged, bevelled edges, a worn paler middle, dirt, grit in the gaps, and a carved ring of curved slabs in
   two bands round the altar with a groove between (`RING`), the floor's slabs clipped off it.
+- `floorUnder.ts`: the island's floor as drawn (its skin and the flagstones, their triangles on a 0.5 m grid), and every loose piece set down onto it as it's laid (`setDown`, round 19, Kenneth: rocks "properly placed, on the floor or fused into the wall"): raised or lowered till no point of its foot stands over the floor, sunk 2 cm where it stood highest, and left out where a fifth of its foot stands over the drop or a crevice or the floor would swallow it; a piece a body is kept off (a boulder, the altar's large ones, the spires, the kerb) is kept whatever and set down alone. Laid at the floor's flat height, the rim's lip and the island's crevices left 6 pieces in the air and 16 out over the drop in the chamber, 38 and 33 in the Deep, up to 15.8 cm under a foot; now none (`lab trialrocks`, its canary a rock lifted 0.3 m and one pushed past the rim). No random number is drawn, so nothing placed after a piece moves.
 - `ruins.ts`: the battle's remains on the island (part 2): six broken fluted columns round the stone at
   `TRIAL_ARENA.columnReach` (jagged tops, each an obstacle a hero hides behind from the Warden's beam, which
   `propTopAt` stops), a fallen drum by each laid along the ring against its column (an obstacle too: lying out
