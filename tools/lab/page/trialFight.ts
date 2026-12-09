@@ -7,7 +7,8 @@
 // plates cracked off in its last phase, the beam stopped by a column between it and the hero (he takes no hurt there),
 // a fall that raises him with the guardians gone, and a win that finishes the quest; after each, and after the Deep's
 // way back used as a player uses it, he must stand in the chamber again with the UI back. The hero is kept whole while
-// the moments are pictured. A Sentinel's wake is pictured as a strip, and its walk and the Warden's read for a sliding
+// the moments are pictured. The cave's music is read too (`trialMusic.ts`): unfetched in the village, the chamber's
+// track heard there and the Deep's in the Deep. A Sentinel's wake is pictured as a strip, and its walk and the Warden's read for a sliding
 // or jumping foot (`trialWalk.ts`). Its canary clears the beam's way (it must then reach him) and snaps the guardians'
 // walk as it was (`GUARDIAN_WALK`: its cycle snapped, no leg IK; the walk must then read as glitching).
 import type { Lab, Pictured, Report } from './lab';
@@ -35,6 +36,8 @@ import { GUARDIAN_WALK } from '../../../src/entities/models/warden';
 import { SENTINEL } from '../../../src/data/foes/sentinel';
 import { readWalk, walkLine } from './trialWalk';
 import { costLine, fromFreeCamera } from './trialsCavern';
+import { heardIn, musicCanaryLine, musicLine, villageMusicLine } from './trialMusic';
+import { CAVE } from '../../../src/data/music';
 
 /** `lab trialfight`'s options. */
 export interface TrialFightOptions { canary: boolean }
@@ -509,10 +512,16 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
   if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
   lab.drawing = true;
   const seen: Seen = { lines: [], problems: [], moments: [] };
+  seen.lines.push(villageMusicLine(seen.problems));
   await intoChamber(lab);
+  await heardIn(lab, CAVE.chamber);
+  seen.lines.push(musicLine('in the chamber', CAVE.chamber, seen.problems));
+  if (options.canary) seen.lines.push(musicCanaryLine(seen.problems));
   if (!await begun(lab, seen, true)) {
     return { text: seen.lines.join('\n'), problems: seen.problems, moments: seen.moments };
   }
+  await heardIn(lab, CAVE.deep);
+  seen.lines.push(musicLine('in the Deep', CAVE.deep, seen.problems));
   // (the Deep as he comes down in it, from above and over his shoulder)
   await viewAs(lab, 'top');
   await lab.step(SETTLE, kept);

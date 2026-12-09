@@ -1,0 +1,18 @@
+// The Trials' music (data/music.ts's `CAVE`): the stone chamber's track while the hero is in it, the Deep's through
+// the fight there, both kept decoded while he's below (the chamber or the Deep) and let go once he's back up, so
+// neither is fetched before his first way down (nor precached: scripts/pwa.ts).
+import { G } from '../state';
+import { CAVE, FADES } from '../data/music';
+import type { MusicWanted } from '../core/music';
+
+/** the rooms below the village where the cave's music plays */
+const BELOW = ['trials', 'trialsDeep'];
+
+/** The music the cave wants now, or null where the hero isn't below (the village's or a run's music then). */
+export function caveMusic(): MusicWanted | null {
+  const room = G.arena?.room ?? null;
+  if (G.mode !== 'menu' || room === null || !BELOW.includes(room)) return null;
+  const ready = [CAVE.chamber, CAVE.deep];
+  if (room === 'trialsDeep') return { track: CAVE.deep, fade: FADES.battle, ready };
+  return { track: CAVE.chamber, fade: FADES.lobby, ready };
+}

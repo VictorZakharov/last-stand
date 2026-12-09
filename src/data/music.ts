@@ -2,7 +2,8 @@
 // music fades where it plays. Which track plays where is each biome's (`BiomeDef.music`): one in its lobby and
 // between its runs' waves, and one through each wave's fight.
 
-export type TrackId = 'quiet-beginnings' | 'shadowed-dusk' | 'sunlit-battle' | 'crypt-motif';
+export type TrackId = 'quiet-beginnings' | 'shadowed-dusk' | 'sunlit-battle' | 'crypt-motif'
+  | 'cave-shaft-of-light' | 'cave-deep-stone-pulse';
 
 export interface TrackDef {
   /** where it loops (s): from just past the crossfade into the loop to as far past where the music comes back
@@ -20,7 +21,15 @@ export const TRACKS: Record<TrackId, TrackDef> = {
   'sunlit-battle': { loop: [11.9592, 79.8399] },
   // (nothing in it comes back: looped whole, from its last downbeat before its fade to its first)
   'crypt-motif': { loop: [2.7119, 106.6937] },
+  // (The Shaft of Light: its harmony comes back 57.5 s on from 52 s; the piece's end cut)
+  'cave-shaft-of-light': { loop: [54.504, 112.0169] },
+  // (Deep Stone Pulse: it comes back to sound as it did at 60.2 s, 64 beats on; the piece's end cut)
+  'cave-deep-stone-pulse': { loop: [62.6803, 98.2359] },
 };
+
+/** The Trials' tracks (game/caveMusic.ts): the stone chamber's, and the Warden's Deep's through its fight. Their files
+ *  are named `cave-` so the worker leaves them out of the install and keeps each once fetched (scripts/pwa.ts). */
+export const CAVE = { chamber: 'cave-shaft-of-light', deep: 'cave-deep-stone-pulse' } satisfies Record<string, TrackId>;
 
 /** how the music fades where it plays (s): in from silence, and out to it */
 export interface Fade {

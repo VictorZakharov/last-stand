@@ -74,6 +74,12 @@ backticks (`` `merchant.ts`: ... ``), in its alphabetical place, never at the en
 end touch the same lines and conflict (`npm run check:sorted` holds the order; the root's Workflow).
 
 <!-- sorted -->
+- `caveMusic.ts`: the Trials' music (`CAVE` in `data/music.ts`, from Kenneth's two pieces): The Shaft of Light in
+  the stone chamber, Deep Stone Pulse in the Warden's Deep (faded as a fight's), both kept decoded while he's below
+  and let go once he's back up, so neither is fetched before his first way down; their files are left out of the
+  worker's install (`OPTIONAL` in `scripts/pwa.ts`) and kept once fetched. `musicWanted` in `main.ts` asks it first.
+  `lab trialfight` reads them unfetched in the village and each heard where it plays (`--canary`: the chamber read
+  for the Deep's track).
 - `decorShop.ts`: what Odo's four curio spots show (`world/shopDecor.ts`; from Victor's review of #1076: "fewer at a time... like 3-4", "maybe once every 24 hours"): a day's stock (`stockOf(day)`, pure and the same in every game: a piece a spot drawn weighted by its rarity, none twice, a grand spot a grand piece), the day the real clock's (`RESTOCK_EVERY`, 24 hours), or the host's in co-op as a guest heard it (`heardHostDay`), so a party sees one shop. A piece owned may show again (copies are kept). A spot bought from is bare for that hero till the next day (`soldFrom`, `Profile.odoSold`), each buying hero his own. A stand's curio is asked of Odo, never bought from the stand: `askAbout` notes the spot as the hero is walked to the counter, and his talk takes it (`takeAsked`) to open on the piece and its price; `curiosLeft` lets his talk offer the list. `lab decor` reads the day by a held clock (`holdShopClock`).
 - `duel.ts`: every hero stands where the first round has him from the duel's first frame (`enterDuel`, `standAll`):
   each fighter at his side's gate, the watchers out of the arena, and a dark "Waiting for players" screen over it
