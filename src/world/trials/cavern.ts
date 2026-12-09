@@ -20,6 +20,7 @@ import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import {
   bandReach, CAVERN, cavernReach, DROP, ease, frontOf, islandReach, MOUTH, OPENING, ROOF, WALLS_TO, wrap,
 } from './shape';
+import { buildWalls, carved, SEAM, seamCluster, sliceOf, wetAt } from './walls';
 import { crystalCluster, crystalMaterial, growingFrom, growsOn, CRYSTALS_GROWN, type CrystalParts, type Ground }
   from './crystals';
 import { STONE } from '../../data/houses/trials';
@@ -158,6 +159,11 @@ function cavernAt(a: number, v: number, out: RockPoint): RockPoint {
   push *= (1 - 0.75 * front * Math.max(nearBody, roof * 0.5)) * (1 - 0.85 * mouthNear(a, y));
   // (the front's rock stands back from the island where a body is: pushed out only)
   if (front > 0.01) push = push * (1 - front * nearFloor) + Math.max(0, push) * front * nearFloor;
+  // (the Wardens' niches and the fall's chute cut into it, `walls.ts`)
+  if (v <= wallShare) {
+    const cut = carved(a, y);
+    if (cut) push += (cut.to - r - push) * cut.share;
+  }
   out.pushed = push;
   const s = Math.sin(a), c = Math.cos(a);
   out.p.set(x + s * nx * push, y + ny * push, z + c * nx * push);
@@ -175,13 +181,25 @@ function cavernShade(p: Vec3, pushed: number, out: Float32Array, i: number): voi
   const strata = fine * (1 - up) + broad * up;
   const stands = Math.min(1.5, Math.max(0.25, 1.05 - pushed * 0.07));
   const deep = 0.35 + 0.65 * ease(-DROP, 4, p.y);
-  // (water seeping down it in dark streaks)
-  const wet = ease(0.6, 0.74, valueNoise3(p.x * 0.6, p.y * 0.015, p.z * 0.6, 186)) * (1 - ease(WALLS_TO - 4, WALLS_TO, p.y));
+  // (water seeping down it in dark streaks, and round the fall's chute: `walls.ts`)
+  const seep = ease(0.6, 0.74, valueNoise3(p.x * 0.6, p.y * 0.015, p.z * 0.6, 186)) * (1 - ease(WALLS_TO - 4, WALLS_TO, p.y));
+  const wet = Math.max(seep, 0.9 * wetAt(Math.atan2(p.x, p.z), p.y));
+  // (its strata told apart by their own colours, some warm ochre, some a cold grey, a pale seam of quartz between two:
+  // round 18, Kenneth's 367 "the walls around the cave look quite boring"; all one cold grey they read as one mass)
+  const layer = p.y / BANDS.tall + valueNoise3(p.x * 0.02, 0.3, p.z * 0.02, 187) * 2.5;
+  const warm = ease(0.45, 0.75, valueNoise3(Math.floor(layer) * 1.7, 0.4, 0.9, 188)) * (1 - up);
+  const seam = (1 - ease(0, BANDS.seam, layer - Math.floor(layer))) * (1 - up) * (1 - wet);
   // (the front's rock darker: it stands nearest the stone's lights, and lit as the rest it read as pale plaster)
   const front = frontOf(Math.atan2(p.x, p.z)) * (1 - up);
-  const k = (ROCK_GREY * (1 - up) + ROOF_GREY * up) * strata * stands * deep * (1 - 0.5 * wet) * (1 - 0.5 * front);
-  out.set([k * 0.84, k * (0.92 + 0.04 * wet), k * (1 + 0.1 * wet)], i * 3);
+  const k = (ROCK_GREY * (1 - up) + ROOF_GREY * up) * strata * stands * deep * (1 - 0.5 * wet) * (1 - 0.5 * front)
+    * (1 + BANDS.seamPale * seam);
+  const tint = [0.84 + 0.3 * warm, 0.92 + 0.04 * wet - 0.02 * warm, 1 + 0.1 * wet - 0.28 * warm];
+  out.set([k * tint[0], k * tint[1], k * tint[2]], i * 3);
 }
+
+/** the walls' bands of colour: how tall each (m), the share of one its pale seam takes at its foot, and how much
+ *  paler the seam is */
+const BANDS = { tall: 5.5, seam: 0.07, seamPale: 0.9 };
 
 /** the cavern's rock's grey (linear, before its strata and recesses): dark, so its light catches its edges alone */
 const ROCK_GREY = 0.36, ROOF_GREY = 0.5;
@@ -556,7 +574,8 @@ function lightCrack(rng: () => number): Geometry {
 }
 
 /** The cavern, built into `group` (its moving glints into `updaters`). */
-export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMaterial; loose: LitMaterial }): Cavern {
+export function buildCavern(group: Node, updaters: Updater[],
+  M: { rock: LitMaterial; loose: LitMaterial; stones: LitMaterial }): Cavern {
   const rng = mulberry(9157);
   if (import.meta.env.DEV) CRYSTALS_GROWN.length = 0;
   // --- the island: its floor's skin out to the rim, the rim's lip, the cliffs under it to the water ---
@@ -603,6 +622,10 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       },
     });
   }
+  // --- what makes each wall its own: the Wardens in their niches, the fall, the columns, the seam (`walls.ts`) ---
+  const wallFace = (a: number, y: number): Vec3 =>
+    cavernAt(a, ((y + FOOT) / (WALLS_TO + FOOT)) * wallShare, { p: new Vec3(), pushed: 0 }).p;
+  buildWalls(slices.map((slice) => slice.group), wallFace, { stones: M.stones, rock: M.rock, updaters });
   const front = cavernReach(0);
   // --- the roof: rough rock in layers and recesses, hung with stalactites, rock masses and crystals ---
   const ceiling = new Node();
@@ -811,6 +834,17 @@ export function buildCavern(group: Node, updaters: Updater[], M: { rock: LitMate
       crystalCluster(2300 + k * 3 + n, 1.4 + rng() * 1.2, rng, wallCrystals[slice], growingFrom(p, inward, rng() * TAU),
         true, 1, wallGround);
     }
+  }
+  // (and along the west wall's seam, out of it: a stream of their own, so nothing placed after moves)
+  const seamRng = mulberry(7601);
+  for (let k = 0; k < SEAM.clusters; k++) {
+    const [turn, y] = seamCluster(k);
+    cavernAt(turn, ((y + FOOT) / (WALLS_TO + FOOT)) * wallShare, at);
+    const inward = new Vec3(-Math.sin(turn), 0.3 + seamRng() * 0.3, -Math.cos(turn)).normalize();
+    const p = at.p.clone().addScaledVector(inward, -0.7);
+    growsOn('seam crystals', { geometries: [...sliceRock], shell: true });
+    crystalCluster(7610 + k, 1.6 + seamRng() * 1.4, seamRng, wallCrystals[sliceOf(turn)], growingFrom(p, inward,
+      seamRng() * TAU), true, 1, wallGround);
   }
   for (const [n, parts] of wallCrystals.entries()) {
     if (parts.shafts.length) addCrystals(slices[n].group, parts, glass, M.rock, `wall crystals ${n}`);
