@@ -41,7 +41,8 @@ import snarebloom from './snarebloom';
 import type { SkillImpl } from './types';
 
 export const SKILL_IMPLS: Record<string, SkillImpl> = {
-  splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, hollowStar, blink, potion, ale, bitter: ale, cider: ale, cleave, crescent, raiseShield, tempest, bullRush, powerStrike, reaversReturn, ironBellow, twinFangs,
+  splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, hollowStar, blink, potion, ale, bitter: ale, cider: ale,
+  cleave, crescent, raiseShield, tempest, bullRush, powerStrike, reaversReturn, ironBellow, twinFangs,
   savageFists, pounce, rampage, bloodrush, wrath, unchained,
   nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, quarryMark, strawman, hedgeward, snarebloom,
 };
