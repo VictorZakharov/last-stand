@@ -6,7 +6,12 @@
 //   stands in the Deep with the screen lit again and the way done, none of the fight: no foe, no flag, no music; and
 //   no guardian awake before `TRIAL_FIGHT.firstWake` after that;
 // - left by the Deep's way back and begun again: the guardians back on their plinths, all four asleep, no Warden.
-// Its canary lets the fight start as he's put down under the dark (`TRIAL_HOLD.untilLit` off), which must be caught.
+// - the way's order (round 19: "Begin, levitate, full animation, sucked into the stone, dark screen with the Deep
+//   loading under it, fade up into the Deep"): the rise, the drawing in, the dark, then the Deep; nothing readied
+//   (the fight's loading, `isReadying`) but under the full dark, the Deep never shown till it's readied, and the
+//   longest frame and long task by the browser's clock, while the screen is seen and under the dark (`SEEN_MOST`).
+// Its canary lets the fight start as he's put down under the dark (`TRIAL_HOLD.untilLit` off) and readies the Deep
+// before the rise (`readyFirst`), over the chamber: both must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { stand, useByE, DOOR_FRAMES } from './houses';
 import { holdThroughDoor } from './housesDoor';
@@ -23,6 +28,7 @@ import { CAVE } from '../../../src/data/music';
 import { ENEMIES } from '../../../src/data/enemies';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { frameDarkened } from '../../../src/core/renderer';
+import { isReadying } from '../../../src/game/warm';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
 
 /** What `lab trialbegin` is asked. */
@@ -34,6 +40,10 @@ const FPS = 60;
 const WATCH = 240;
 /** the most frames from Begin to the fight on (the Deep readied on the browser's time, the whole way with motion) */
 const MOST_FRAMES = 3000;
+/** the longest a frame may take while the screen is seen on the way (ms, by the browser's clock: a hitch) */
+const SEEN_MOST = 120;
+/** how dark the screen must be for a frame to count as unseen */
+const UNSEEN = 0.99;
 /** where the fight is fought */
 const DEEP = 'trialsDeep';
 
@@ -50,8 +60,43 @@ function fightNow(): FightNow {
 }
 
 /** A Begin's frames: the one he arrived in lit, the one the fight first came in, the first a guardian woke in (-1:
- *  none). */
-interface BeginRead { arrivedAt: number; cameAt: number; wokeAt: number }
+ *  none), and how the way went. */
+interface BeginRead { arrivedAt: number; cameAt: number; wokeAt: number; way: WayRead }
+
+/** How Begin's way went: its steps in order, the frames readied while seen, the Deep shown before it was readied, and
+ *  the longest frame and long task seen and unseen (ms). */
+interface WayRead {
+  steps: string[]; readiedSeen: number; deepEarly: number; seenMs: number; darkMs: number; seenTask: number;
+  darkTask: number; frames: Window[];
+}
+/** a frame's window by the browser's clock, and whether it was seen */
+interface Window { from: number; to: number; seen: boolean }
+
+/** The browser's own clock (the page's `performance.now` is the lab's). */
+const realNow = (): number => window.__labClock.realNow();
+
+/** A way read afresh. */
+const freshWay = (): WayRead => ({
+  steps: [], readiedSeen: 0, deepEarly: 0, seenMs: 0, darkMs: 0, seenTask: 0, darkTask: 0, frames: [],
+});
+
+/** One frame of the way: its step, what was readied and shown, its time (from `from` on the browser's clock). */
+function readWayFrame(way: WayRead, from: number): void {
+  const to = realNow(), seen = frameDarkened() < UNSEEN, step = wayStep()?.kind;
+  way.frames.push({ from, to, seen });
+  if (step && way.steps[way.steps.length - 1] !== step) way.steps.push(step);
+  if (isReadying() && seen) way.readiedSeen++;
+  if (G.arena.room === DEEP && isReadying()) way.deepEarly++;
+  if (seen) way.seenMs = Math.max(way.seenMs, to - from);
+  else way.darkMs = Math.max(way.darkMs, to - from);
+}
+
+/** The long tasks of the way, each counted seen or unseen by the frame it fell in. */
+function taskSeen(way: WayRead, start: number, ms: number): void {
+  const frame = way.frames.find((w) => start >= w.from && start < w.to);
+  if (!frame || frame.seen) way.seenTask = Math.max(way.seenTask, ms);
+  else way.darkTask = Math.max(way.darkTask, ms);
+}
 
 /** Whether any of the fight is in the game. */
 const anyFight = (now: FightNow): boolean => now.foes > 0 || now.on || now.music;
@@ -111,10 +156,17 @@ async function begunAndWatched(lab: Lab, label: string, problems: string[], mome
   if (!trialsOpen()) throw new Error('lab: trialbegin: E at the stone opened no card');
   await lab.clickOn(document.querySelector('#trials .tr-begin')!);
   let arrivedAt = -1, cameAt = -1, wokeAt = -1, early = '';
+  const way = freshWay(), tasks: { start: number; ms: number }[] = [];
+  const observer = new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) tasks.push({ start: e.startTime, ms: e.duration });
+  });
+  observer.observe({ type: 'longtask', buffered: false });
   for (let frame = 0; frame < MOST_FRAMES; frame++) {
+    const from = realNow();
     await lab.step(1);
     // (the Deep readied on the browser's time)
     await new Promise((resolve) => setTimeout(resolve));
+    if (arrivedAt < 0) readWayFrame(way, from);
     const now = fightNow(), here = arrived();
     if (here && arrivedAt < 0) arrivedAt = frame;
     if (anyFight(now) && cameAt < 0) {
@@ -125,6 +177,9 @@ async function begunAndWatched(lab: Lab, label: string, problems: string[], mome
     if (now.awake && wokeAt < 0) wokeAt = frame;
     if (cameAt >= 0 && frame - cameAt > WATCH && wokeAt >= 0) break;
   }
+  observer.disconnect();
+  for (const task of tasks) taskSeen(way, task.start, task.ms);
+  judgeWay(label, way, problems);
   if (arrivedAt < 0) problems.push(`${label}: he never arrived in the Deep lit`);
   if (cameAt < 0) problems.push(`${label}: the fight never came on`);
   if (early) problems.push(`${label}: the fight came before he had arrived: ${early}`);
@@ -133,8 +188,26 @@ async function begunAndWatched(lab: Lab, label: string, problems: string[], mome
     problems.push(`${label}: a guardian woke ${wokeAt - arrivedAt} frames after he arrived (at least ${leastWake})`);
   }
   moments.push(await lab.screen(`${label}-arrived`, [`${label}: in the Deep, the fight on`]));
-  return { arrivedAt, cameAt, wokeAt };
+  return { arrivedAt, cameAt, wokeAt, way };
 }
+
+/** the way's steps as they must come, with motion (the Deep readied under 'held') */
+const WAY_ORDER = 'rising, drawn, held, light';
+
+/** The way's rules: its order, nothing readied while seen, the Deep never shown unreadied, no hitch seen. */
+function judgeWay(label: string, way: WayRead, problems: string[]): void {
+  const order = way.steps.join(', ');
+  if (order !== WAY_ORDER) problems.push(`${label}: the way went ${order}, not ${WAY_ORDER}`);
+  if (way.readiedSeen) problems.push(`${label}: the Deep readied over ${way.readiedSeen} frames seen`);
+  if (way.deepEarly) problems.push(`${label}: the Deep shown ${way.deepEarly} frames before it was readied`);
+  if (way.seenMs > SEEN_MOST) problems.push(`${label}: a frame seen took ${way.seenMs.toFixed(0)} ms`);
+  if (way.seenTask > SEEN_MOST) problems.push(`${label}: a long task seen took ${way.seenTask.toFixed(0)} ms`);
+}
+
+/** The way in a line. */
+const wayLine = (way: WayRead): string => `the way ${way.steps.join(' > ')}, readied while seen over `
+  + `${way.readiedSeen} frames; the longest frame ${way.seenMs.toFixed(0)} ms seen, ${way.darkMs.toFixed(0)} ms under `
+  + `the dark; the longest long task ${way.seenTask.toFixed(0)} ms seen, ${way.darkTask.toFixed(0)} ms under the dark`;
 
 /** The Deep's way back used as a player uses it: he's back in the chamber, the fight gone. */
 async function leftByWayBack(lab: Lab, problems: string[]): Promise<string> {
@@ -154,7 +227,8 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   await intoChamber(lab);
   lines.push(await watchedQuiet(lab, 60, 'in the chamber', problems));
-  lines.push(await deepWithoutBegin(lab, problems));
+  // (the first Begin builds the Deep under its dark where the boot hasn't: the Deep walked into without Begin after)
+  lines.push(`the Deep ${G.arena.roomIsBuilt(DEEP) ? 'built' : 'not built'} as Begin is first pressed`);
   await lab.reduceMotion(false);
   try {
     const round = async (label: string): Promise<void> => {
@@ -162,14 +236,18 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
       const now = fightNow();
       lines.push(`${label}: he arrived lit at frame ${at.arrivedAt}, the fight came at frame ${at.cameAt}, `
         + `the first guardian woke at frame ${at.wokeAt}; now ${said(now)}`);
+      lines.push(`${label}: ${wayLine(at.way)}`);
     };
     TRIAL_HOLD.untilLit = !options.canary;
+    TRIAL_HOLD.readyFirst = options.canary;
     try {
       await round('begun');
     } finally {
       TRIAL_HOLD.untilLit = true;
+      TRIAL_HOLD.readyFirst = false;
     }
     lines.push(await leftByWayBack(lab, problems));
+    lines.push(await deepWithoutBegin(lab, problems));
     await round('begun again');
     const again = G.enemies.filter((e) => trialFoe(e) && e.alive);
     lines.push(`begun again: ${again.length} guardians, ${again.filter((e) => e.def === ENEMIES.warden).length} Wardens`);
@@ -179,8 +257,11 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   // (the canary's fight began under the dark: its round must have said so, and that alone is its problem)
   const caught = problems.some((p) => p.startsWith('begun: the fight came before he had arrived'));
+  const readied = problems.some((p) => p.startsWith('begun: the Deep readied over'));
   const rest = problems.filter((p) => !p.startsWith('begun: '));
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (the fight begun as he was put down, under the dark)`);
+  lines.push(`canary: ${readied ? 'caught' : 'missed'} (the Deep readied before the rise, seen)`);
   if (!caught) rest.push('canary missed: the fight begun under the dark went unseen');
+  if (!readied) rest.push('canary missed: the Deep readied before the rise went unseen');
   return { text: lines.join('\n'), problems: rest, moments };
 }

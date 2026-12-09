@@ -1,7 +1,8 @@
 // The Trial's fight (the Trials, part 2), in the Warden's Deep (data/houses/trialsDeep.ts): Begin on the Waking Stone's
-// card readies the Lantern Warden and its Stone Sentinels under the fight's loading bar (their files load and warm as a
-// boss's does at its wave, and the Deep is built the first time: `Arena.buildRoom`), then lifts the hero out of the
-// chamber and puts him down in the Deep (game/trialRise.ts), and wakes the four sentinels on their plinths one by one
+// card lifts the hero out of the chamber at once, and readies the Lantern Warden and its Stone Sentinels under the
+// dark as he's swallowed (their files load and warm as a boss's does at its wave, and the Deep is built the first time:
+// `Arena.buildRoom`; round 19: "Begin, levitate, full animation, sucked into the stone, dark screen with the Deep
+// loading under it, fade up into the Deep"), puts him down in the Deep once it's ready (game/trialRise.ts), and wakes the four sentinels on their plinths one by one
 // (`TRIAL_FIGHT.wakeEvery`); once two have fallen, or `comesAfter` s have gone by, the Warden strides in from behind
 // the stone (its banner by `bossCall`). The hero wins when every guardian is down (the quest done, `wonTrial`); falls,
 // and the guardians go still and he's raised where he lay; either way he's put back before the Waking Stone in the
@@ -37,8 +38,9 @@ export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, comesAt: 2, comesAf
 /** Whether the fight waits for him to have arrived (round 19, Kenneth: "Fight scene should not begin until you
  *  actually begin trial"): its guardians, its music and its clock start once he stands in the Deep and the screen is
  *  lit again, never under the dark or as the Deep is loaded or entered. `lab trialbegin --canary` lets it start as
- *  he's put down, under the dark, which must be caught. */
-export const TRIAL_HOLD = { untilLit: true };
+ *  he's put down, under the dark, which must be caught; `readyFirst` readies the Deep before the rise, as before round
+ *  19, under the loading bar over the chamber (`lab trialbegin --canary`). */
+export const TRIAL_HOLD = { untilLit: true, readyFirst: false };
 /** where it's fought */
 const DEEP = 'trialsDeep';
 /** the longest the bar waits for the Deep's pipelines (ms), as a warm-up's wait */
@@ -72,7 +74,7 @@ export async function beginTrial(): Promise<void> {
   if (fight || G.arena.room !== 'trials' || !G.player.alive) return;
   const started: Fight = { stage: 'readying', began: G.time, foes: [], warden: null, fell: -1, stirred: false };
   fight = started;
-  await readyingWhile(READYING.boss(ENEMIES.warden.name), async (progress) => {
+  const ready = (): Promise<void> => readyingWhile(READYING.boss(ENEMIES.warden.name), async (progress) => {
     // (the Deep built the first time, a share of the bar; its pipelines handed over and waited for, as a house's folk)
     if (!G.arena.roomIsBuilt(DEEP)) {
       await G.arena.buildRoom(DEEP);
@@ -82,10 +84,14 @@ export async function beginTrial(): Promise<void> {
     progress(0.4);
     await warmFoes(['warden', 'sentinel'], (share) => progress(0.4 + 0.6 * share));
   });
-  // (called off while it readied: he left the chamber)
-  if (fight !== started || G.arena.room !== 'trials') { if (fight === started) fight = null; return; }
+  if (TRIAL_HOLD.readyFirst) {
+    await ready();
+    // (called off while it readied: he left the chamber)
+    if (fight !== started || G.arena.room !== 'trials') { if (fight === started) fight = null; return; }
+  }
   started.stage = 'going';
-  await riseToDeep(TRIAL_HOLD.untilLit ? null : () => fightOn(started));
+  // (readied under the dark: the rise and his being swallowed play on what's built, and nothing builds while seen)
+  await riseToDeep(TRIAL_HOLD.untilLit ? null : () => fightOn(started), TRIAL_HOLD.readyFirst ? null : ready);
   if (fight !== started || (G.arena.room as RoomId | null) !== DEEP) { if (fight === started) endTrial(); return; }
   if (started.stage === 'going') fightOn(started);
 }

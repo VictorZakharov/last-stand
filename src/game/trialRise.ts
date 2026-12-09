@@ -113,6 +113,9 @@ interface Way {
   onDown?: (() => void) | null;
   /** where he was as he began to be drawn in (his lift, m) */
   from: { lift: number };
+  /** what's readied under the dark before he's put down (the Deep built and its foes warmed), begun as the dark holds,
+   *  and whether it's done */
+  ready?: (() => Promise<void>) | null; readying?: Promise<void> | null; readied?: boolean;
 }
 let way: Way | null = null;
 /** the light held on him while he rises, and where it stands */
@@ -193,8 +196,9 @@ function riseSide(): number {
 
 /** Begin's way to the Trial: risen from the chamber, drawn into the stone and put down in the Warden's Deep. Resolves
  *  once he's there and the screen is lit again (or the way was cut short: `cutShort`); `onDown`, if given, as he's
- *  put down there under the dark (the fight's canary alone: `TRIAL_HOLD`). */
-export function riseToDeep(onDown: (() => void) | null = null): Promise<void> {
+ *  put down there under the dark (the fight's canary alone: `TRIAL_HOLD`); `ready`, if given, begun as the dark holds
+ *  and waited for there, the screen held dark, before he's put down: the Deep is never shown before it's built. */
+export function riseToDeep(onDown: (() => void) | null = null, ready: (() => Promise<void>) | null = null): Promise<void> {
   return new Promise((done) => {
     const lifted = !still();
     if (lifted) {
@@ -204,7 +208,7 @@ export function riseToDeep(onDown: (() => void) | null = null): Promise<void> {
     const shot = lifted ? { pos: new Vec3(), look: new Vec3(), fov: RISE_SHOT.fov, glide: RISE_SHOT.glide } : null;
     // (the first frame of the shot cut to: the rise's begins wide on the two of them)
     begin({ step: { kind: lifted ? 'rising' : 'dark', at: G.time }, to: 'trialsDeep', stand: null, done, shot,
-      thrown: false, onDark: null, onDown });
+      thrown: false, onDark: null, onDown, ready });
     if (shot && way) {
       aimShot(way, 0);
       stageCamera(shot, true);
@@ -527,6 +531,14 @@ export function updateRise(dt: number): void {
       break;
     case 'held':
       veil(1);
+      if (w.ready && !w.readied) {
+        // (readied under the dark, held dark till it's done; his hold kept on him meanwhile, and the hold's time from
+        // its end)
+        w.readying ??= w.ready().finally(() => { w.readied = true; });
+        G.player.seize(1);
+        w.step.at = G.time;
+        break;
+      }
       if (G.arena.room !== w.to) {
         w.onDark?.();
         w.onDark = null;

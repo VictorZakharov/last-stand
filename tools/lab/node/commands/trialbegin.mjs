@@ -8,7 +8,9 @@ export default {
     + 'awake, its flag, the Deep\'s music wanted): in the chamber, with the Deep built and walked into without Begin, '
     + 'through Begin\'s whole way with motion till he stands in the Deep lit (and no guardian awake for its first '
     + 'wake\'s time after), and begun again after the way back (four guardians asleep, no Warden); `--canary` starts '
-    + 'the fight as he\'s put down under the dark, which must be caught',
+    + 'the fight as he\'s put down under the dark, which must be caught. The way\'s order too (rise, drawn in, '
+    + 'dark, the Deep readied under the dark alone, then lit) and its longest frame and long task seen and unseen; '
+    + 'the canary readies the Deep before the rise, which must read as readied while seen',
   help: 'the Trial\'s fight held till Begin and his arrival in the Deep',
   options: {
     canary: { kind: 'switch', help: 'the fight started as he is put down under the dark: it must be caught' },
