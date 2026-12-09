@@ -8,7 +8,7 @@
 import { closedFrom, villageObject } from '../../../game/village';
 import { screen } from '../../screenKit';
 import { G } from '../../../state';
-import { fewestFor, offer, price, runsToRestock, stockOf, takes, trade, worth } from '../../../loot/merchant';
+import { fewestFor, fillReason, offer, price, runsToRestock, stockOf, takes, trade, worth } from '../../../loot/merchant';
 import { rarityIndex, rarityOf } from '../../../loot/items';
 import { RUN } from '../../../data/balance';
 import { sfx } from '../../../core/audio';
@@ -32,6 +32,8 @@ let wanted: string | null = null;
 const given = new Set<string>();
 /** told as the screen is put away by its own button (the village forgets what it opened) */
 let closed: () => void = () => undefined;
+/** why Auto-fill cheapest couldn't fill, said under the bar until the ware or the offer changes (issue #934) */
+let fillNote: string | null = null;
 
 /** A value as shown: to a tenth under a hundred (rounded to whole numbers, his 37.5 read as 38 beside "1.5 more value
  *  needed" under 36), whole past it. */
@@ -42,9 +44,11 @@ function initMerchant(onClose: () => void): void {
   closed = onClose;
   $('#merchant .mc-close').onclick = () => { sfx.click(); showMerchant(false); closed(); };
   $('#merchant .mc-fill-best').onclick = () => {
-    const piece = stockOf(G.profile).find((it) => it.id === wanted);
-    if (!piece) return;
+    const piece = stockOf(G.profile).find((it) => it.id === wanted) ?? null;
     sfx.click();
+    fillNote = fillReason(G.profile, piece);
+    $('#merchant .mc-said').textContent = ''; // (the last trade's line is old news beside a reason)
+    if (!piece) { render(); return; }
     given.clear();
     for (const id of fewestFor(G.profile, piece)) given.add(id);
     render();
@@ -107,6 +111,7 @@ export function showMerchant(on: boolean, tab: MerchantTab = 'gear'): void {
   hideTooltip();
   if (!on) return;
   wanted = null;
+  fillNote = null;
   given.clear();
   $('#merchant .mc-said').textContent = '';
   render();
@@ -147,6 +152,7 @@ function render(): void {
   const wares = $('#merchant .mc-wares');
   wares.replaceChildren(...stock.map((it) => tile(it, 'Price', price(it), it.id === wanted, () => {
     wanted = wanted === it.id ? null : it.id;
+    fillNote = null;
     render();
   })));
   if (!stock.length) wares.textContent = 'Sold out: he restocks after your next runs.';
@@ -157,6 +163,7 @@ function render(): void {
   const tradeable = p.inventory.filter(takes).sort((a, b) => worth(b) - worth(a));
   stash.replaceChildren(...tradeable.map((it) => tile(it, 'Value', worth(it), given.has(it.id), () => {
     if (given.has(it.id)) given.delete(it.id); else given.add(it.id);
+    fillNote = null;
     render();
   })));
   if (!tradeable.length) stash.innerHTML = EMPTY_INVENTORY;
@@ -173,7 +180,7 @@ function render(): void {
   const says = $('#merchant .mc-sum');
   const need = $('#merchant .mc-need');
   const go = $<HTMLButtonElement>('#merchant .mc-trade');
-  $<HTMLButtonElement>('#merchant .mc-fill-best').disabled = !piece || !tradeable.length;
+  $<HTMLButtonElement>('#merchant .mc-fill-best').disabled = false; // (never held off: pressed with nothing to fill, it says why)
   $('#merchant .mc-given').textContent = given.size ? `(${given.size} ${given.size === 1 ? 'piece' : 'pieces'})` : '';
   const o = piece ? offer(p, piece, [...given]) : null;
   // (the step to do next, lit; the ones before it done)
@@ -187,7 +194,7 @@ function render(): void {
     bar.classList.remove('enough');
     need.classList.remove('ok');
     says.textContent = 'Value 0 of his price';
-    need.textContent = 'Choose one of his wares first.';
+    need.textContent = fillNote ?? 'Choose one of his wares first.';
     go.disabled = true;
     go.title = 'Choose one of his wares first';
     return;
@@ -197,7 +204,7 @@ function render(): void {
   says.textContent = `Value ${shown(o.worth)} of ${shown(o.price)}`;
   const extra = o.worth - o.price;
   need.classList.toggle('ok', o.enough);
-  need.textContent = !given.size ? 'Offer gear from your inventory, or press Auto-fill cheapest.'
+  need.textContent = fillNote && !o.enough ? fillNote : !given.size ? 'Offer gear from your inventory, or press Auto-fill cheapest.'
     : !o.enough ? `${shown(o.price - o.worth)} more value needed.`
       : extra >= 0.5 ? `Enough. He keeps the ${shown(extra)} over.` : 'Enough: ready to trade.';
   go.disabled = !o.enough;
