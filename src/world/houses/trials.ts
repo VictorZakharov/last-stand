@@ -34,7 +34,7 @@ import { buildTunnel, eyeInTunnel, inTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
-import { buildRuins } from '../trials/ruins';
+import { buildRuins, shrineFloors } from '../trials/ruins';
 import { frontOf, guardReach, islandReach, keptClear, MOUTH, ROOF, TUNNEL, tunnelWalk } from '../trials/shape';
 
 /** A stalagmite to set down: its seed, foot (m), height (m), turn about y (rad) and where it stands. */
@@ -235,7 +235,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   const tunnel = o.tunnel ? buildTunnel(group, { rock: M.rock, stone: M.stones, iron: M.iron, panes: M.panes }) : null;
   // (its mouth framed in dressed stone, an arch on jambs into the cliff: round 15's 328, the flared rock read unmade)
   if (o.tunnel) buildPortal(group, M.stones);
-  const flags = new Mesh(brokenFlags(), M.flags);
+  const flags = new Mesh(brokenFlags(o.ruins ? shrineFloors() : []), M.flags);
   flags.receiveShadow = true;
   flags.name = 'flagstones';
   group.add(flags);

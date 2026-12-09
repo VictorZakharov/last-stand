@@ -28,6 +28,11 @@ const CLEAR = RING.outer[1] + GAP;
 
 type Point = [number, number];
 
+/** A round of the floor the flagstones keep off (x, z and its reach, m): a shrine's floor in the Warden's Deep, laid
+ *  there whole (`shrineFloors` in ruins.ts). Laid under it, the slabs stood up to 4.5 cm through its floor and its
+ *  carved rings (`lab runes`, Kenneth's round 17). */
+export interface KeptOff { x: number; z: number; r: number }
+
 /** `poly` cut by the line through `at` across `normal`: the side `normal` points away from kept. */
 function clip(poly: Point[], at: Point, normal: Point): Point[] {
   const side = (p: Point): number => (p[0] - at[0]) * normal[0] + (p[1] - at[1]) * normal[1];
@@ -83,7 +88,7 @@ function wound(poly: Point[]): Point[] {
 }
 
 /** The broken flagstones over the island and the carved ring round the altar, one geometry. */
-export function brokenFlags(): Geometry {
+export function brokenFlags(keptOff: readonly KeptOff[] = []): Geometry {
   const rng = mulberry(4471);
   const sites: { x: number; z: number; laid: boolean }[] = [];
   const span = Math.ceil(20 / STEP);
@@ -142,7 +147,7 @@ export function brokenFlags(): Geometry {
     }
   };
   for (const site of sites) {
-    if (!site.laid) continue;
+    if (!site.laid || keptOff.some((off) => Math.hypot(site.x - off.x, site.z - off.z) < off.r)) continue;
     let poly: Point[] = [[site.x - STEP * 1.6, site.z - STEP * 1.6], [site.x + STEP * 1.6, site.z - STEP * 1.6],
       [site.x + STEP * 1.6, site.z + STEP * 1.6], [site.x - STEP * 1.6, site.z + STEP * 1.6]];
     for (const other of sites) {
@@ -152,6 +157,11 @@ export function brokenFlags(): Geometry {
     // (kept off the ring: cut square to the way out from the stone)
     const ox = site.x - STONE.x, oz = site.z - STONE.z, od = Math.hypot(ox, oz) || 1;
     poly = clip(poly, [STONE.x + (ox / od) * CLEAR, STONE.z + (oz / od) * CLEAR], [-ox / od, -oz / od]);
+    // (kept off each round kept off: cut square to the way out from its middle)
+    for (const off of keptOff) {
+      const sx = site.x - off.x, sz = site.z - off.z, sd = Math.hypot(sx, sz) || 1;
+      if (sd < off.r + STEP * 2) poly = clip(poly, [off.x + (sx / sd) * off.r, off.z + (sz / sd) * off.r], [-sx / sd, -sz / sd]);
+    }
     // (kept inside the guard: past it the island's own broken rock is the floor)
     poly = poly.filter(([x, z]) => Math.hypot(x, z) < guardReach(Math.atan2(x, z)) + 0.5);
     if (rng() < CHIPPED && poly.length > 3) {

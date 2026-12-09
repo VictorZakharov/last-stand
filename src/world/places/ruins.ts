@@ -19,7 +19,7 @@ import { pr1130WayOpen } from '../../loot/pr1130Trials'; // PR 1130's test progr
 import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
-import { buildStair, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
+import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { flashFree, type LightSlot } from '../../fx/lights';
 import { mulberry, TAU } from '../../util';
@@ -118,6 +118,7 @@ export function build(kit: PlaceKit): void {
     stair.glyphs.opacity = (0.18 + 0.42 * night + 0.4 * open) * breathe;
     stair.breath.opacity = (0.12 + 0.28 * night + 0.45 * open) * breathe;
     stair.rubble.visible = open < 0.5;
+    driftMist(stair.mist, t);
     // (by night the stair stood near black under the hall's shadow, its stone lit by nothing: the light up it from
     // the depths lights its walls, steps and court, held only while he's near, so the pool's lights stay free)
     const p = G.player?.pos;

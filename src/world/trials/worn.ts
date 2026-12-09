@@ -24,15 +24,28 @@ const BROKEN = { share: 0.45, most: 0.14 };
 /** a long block cracked through: how often, the least length that cracks (m), the gap (m) and how askew (rad) */
 const CRACKED = { share: 0.3, from: 0.6, gap: 0.018, askew: 0.03 };
 
+/** A face dressed flat for an inscription (a rune): its rectangle on the +z face, about the face's middle (m), kept
+ *  flat out to `PANEL.flat` past it and eased into the worn face over `PANEL.ease`; a block with one is cut finer
+ *  (`PANEL.row`), is never cracked through and breaks no corner of that face. */
+export interface WornOptions {
+  /** the dressed panel's width and height on the +z face */
+  panel?: { w: number; h: number };
+  /** each point placed after it's worn, before it's creased (a voussoir tapered round its ring) */
+  lay?: (v: Vec3) => void;
+}
+/** a dressed panel's flat margin past its rectangle, the ease into the worn face, and the finer rows (m: a triangle
+ *  of the face must lie flat whole under the rune, so the flat margin is wider than a row) */
+const PANEL = { flat: 0.1, ease: 0.06, row: 0.07, most: 10 };
+
 /** How near a point is to a face, by how far in from it (1 on it, 0 past `EDGE.reach`). */
 const nearFace = (half: number, at: number): number => 1 - Math.min(1, (half - Math.abs(at)) / EDGE.reach);
 
 /** An old block `w` by `h` by `d` (m) about its middle, from `seed`, its UVs `texel` a metre (as `boxWithUV`'s),
  *  unindexed, creased where its faces meet; one long enough cracked through now and then. */
-export function wornBox(w: number, h: number, d: number, seed: number, texel = 0.5): Geometry {
+export function wornBox(w: number, h: number, d: number, seed: number, texel = 0.5, opts: WornOptions = {}): Geometry {
   const rng = mulberry(seed * 7919 + 13);
   const long = Math.max(w, d);
-  if (long >= CRACKED.from && Math.min(w, d) > 0.2 && h > 0.15 && rng() < CRACKED.share) {
+  if (!opts.panel && !opts.lay && long >= CRACKED.from && Math.min(w, d) > 0.2 && h > 0.15 && rng() < CRACKED.share) {
     // (cracked across its length, the crack wandering a little from its middle, its halves drawn apart)
     const alongX = w >= d, cut = long * (0.35 + rng() * 0.3), gap = CRACKED.gap;
     const a = cut - gap / 2, b = long - cut - gap / 2;
@@ -48,13 +61,23 @@ export function wornBox(w: number, h: number, d: number, seed: number, texel = 0
     }
     return mergeGeometries([one, two]);
   }
-  return block(w, h, d, seed, texel);
+  return block(w, h, d, seed, texel, opts);
+}
+
+/** How much of a worn face's wear is kept at (x, y) on a +z face dressed with `panel` (0 on the panel and its flat
+ *  margin, eased up to 1 past it). */
+function wearKept(panel: { w: number; h: number }, x: number, y: number): number {
+  const out = Math.max(Math.abs(x) - panel.w / 2, Math.abs(y) - panel.h / 2, 0) - PANEL.flat;
+  const t = Math.max(0, Math.min(1, out / PANEL.ease));
+  return t * t * (3 - 2 * t);
 }
 
 /** One block, whole: rounded, worn, chipped, dented and maybe a corner broken off. */
-function block(w: number, h: number, d: number, seed: number, texel: number): Geometry {
+function block(w: number, h: number, d: number, seed: number, texel: number, opts: WornOptions = {}): Geometry {
   const rng = mulberry(seed * 104729 + 7);
-  const rows = (size: number): number => Math.max(ROW.least, Math.min(ROW.most, Math.round(size / ROW.every)));
+  const panel = opts.panel;
+  const every = panel ? PANEL.row : ROW.every, most = panel ? PANEL.most : ROW.most;
+  const rows = (size: number): number => Math.max(ROW.least, Math.min(most, Math.round(size / every)));
   let g = shapes.box(w, h, d, rows(w), rows(h), rows(d));
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
@@ -72,6 +95,8 @@ function block(w: number, h: number, d: number, seed: number, texel: number): Ge
   }
   // (a corner broken off: the plane cutting it, by its normal out through the corner and how far in it stands)
   const corner = rng() < BROKEN.share ? new Vec3(rng() < 0.5 ? -1 : 1, rng() < 0.6 ? 1 : -1, rng() < 0.5 ? -1 : 1) : null;
+  // (a dressed face breaks none of its corners: the corner off its back instead)
+  if (corner && panel) corner.z = -1;
   const into = BROKEN.most * (0.4 + rng() * 0.6);
   const cornerAt = corner ? corner.clone().multiply(new Vec3(half[0], half[1], half[2])) : null;
   const cutN = corner ? corner.clone().multiply(new Vec3(1 + rng() * 0.6, 1 + rng() * 0.6, 1 + rng() * 0.6)).normalize() : null;
@@ -95,6 +120,8 @@ function block(w: number, h: number, d: number, seed: number, texel: number): Ge
       const off = Math.hypot(v.x - dent.at.x, v.y - dent.at.y, v.z - dent.at.z) / dent.reach;
       if (off < 1) push += dent.deep * (1 - off * off) ** 2 * (Math.sign(v.getComponent(dent.axis)) === dent.sign ? 1 : 0);
     }
+    // (a dressed face kept flat under its panel: its wear eased out of it)
+    if (panel && v.z > half[2] - 1e-4) push *= wearKept(panel, v.x, v.y);
     out.set(Math.sign(v.x) * fx, Math.sign(v.y) * fy, Math.sign(v.z) * fz);
     if (out.lengthSq() < 1e-6) out.set(Math.sign(v.x) * 0.3, Math.sign(v.y), Math.sign(v.z) * 0.3);
     v.addScaledVector(out.normalize(), -push);
@@ -103,6 +130,7 @@ function block(w: number, h: number, d: number, seed: number, texel: number): Ge
       const past = out.subVectors(v, cornerAt).dot(cutN) + into;
       if (past > 0) v.addScaledVector(cutN, -past + 0.008 * (valueNoise3(v.x * 9, v.y * 9, v.z * 9, seed + 5) - 0.5));
     }
+    opts.lay?.(v);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   const flat = creased(g, EDGE.crease);

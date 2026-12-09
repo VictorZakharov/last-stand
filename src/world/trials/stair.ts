@@ -5,20 +5,22 @@
 // (world/groundDisk.ts), to a landing before an arched door into the hill, dark beyond; a broken parapet round its
 // top, two gate pillars at its head, the one whole carrying the springing of a fallen arch, a lantern on each (the
 // village's own lantern glass, which glows by night: no light of its own, the frame's 32 are the lamps'), carved
-// glyphs round the door and up the pillars glowing faintly by night (cold, as the chamber's stone below), a breath of
-// that light coming up the stair, and fallen stone choking its foot until Hollis's quest is begun.
+// runes round the door and up the pillars glowing faintly by night (cold, as the chamber's stone below), one on each
+// stone's face dressed flat for it, a mist of that light drifting in the door's dark and rimming its stones, and
+// fallen stone choking its foot until Hollis's quest is begun.
 // Built in the stair's own frame: x across it, y up from the ground, -z down the stair from its top step's edge.
 import {
-  AdditiveBlending, BackSide, Color, floats, Mesh, Node, UnlitMaterial, type Geometry, type Material,
+  AdditiveBlending, BackSide, Color, floats, Geometry, Mesh, Node, UnlitMaterial, type Material,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { nearGlow } from '../../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
+import { valueNoise3 } from '../../core/patterns';
 import { boxWithUV } from '../props';
 import { outcropStone } from './crack';
-import { wornBox } from './worn';
+import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
@@ -43,6 +45,8 @@ export interface Stair {
   /** the glyphs' glow and the light up the stair (their opacity a share of their own most) */
   glyphs: UnlitMaterial;
   breath: UnlitMaterial;
+  /** the mist's veils in the door's dark, drifting (`driftMist`) */
+  mist: Node[];
   /** where each lantern hangs (the stair's frame), for its circles */
   pillars: readonly (readonly [number, number])[];
 }
@@ -55,8 +59,8 @@ let blockSeed = 1;
 /** A block `w` by `h` by `d` in `m` at (x, y, z), turned `turn` about y, casting and taking shadow, into `parent`:
  *  old stone, worn, chipped and dented (`wornBox`), but the thinnest, which stay plain. */
 function block(parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number,
-  turn = 0): Mesh {
-  const mesh = new Mesh(Math.min(w, h, d) >= 0.1 ? wornBox(w, h, d, blockSeed++) : boxWithUV(w, h, d, 0.5), m);
+  turn = 0, worn: WornOptions = {}): Mesh {
+  const mesh = new Mesh(Math.min(w, h, d) >= 0.1 ? wornBox(w, h, d, blockSeed++, 0.5, worn) : boxWithUV(w, h, d, 0.5), m);
   mesh.position.set(x, y, z);
   mesh.rotation.y = turn;
   mesh.castShadow = mesh.receiveShadow = true;
@@ -99,8 +103,9 @@ function shaded(g: Geometry, share: (x: number, y: number, z: number) => number)
 const RUNES = { cells: 4, px: 128, stroke: 9 } as const;
 
 /** The runes' picture: sixteen runes as a carver cuts them, each a stem with branches, a ring or a bowl, bars and a
- *  dot or two, white on black (laid on additively), each cell edged either side by a fine line, so a column of them
- *  reads as one carved band (Kenneth's round 16: "letters on collumn dont look finished"; they were loose bars). */
+ *  dot or two, white on black (laid on additively; Kenneth's round 16: "letters on collumn dont look finished", they
+ *  were loose bars). Round 17 ("Some simbols are floating thought the crack"): each is one stone's alone, so the fine
+ *  lines that edged each cell into one band up a column, which ran across the joints, are gone. */
 function runePicture(): ReturnType<typeof textureFromCanvas> {
   const { cells, px, stroke } = RUNES, c = canvasOf(cells * px), cx = ctx2d(c), rng = mulberry(2207);
   cx.fillStyle = '#000';
@@ -117,11 +122,6 @@ function runePicture(): ReturnType<typeof textureFromCanvas> {
       cx.lineTo(...at(u1, v1));
       cx.stroke();
     };
-    // (the band's edges, fine and faint)
-    cx.globalAlpha = 0.45;
-    line(0.06, 0, 0.06, 1, 3);
-    line(0.94, 0, 0.94, 1, 3);
-    cx.globalAlpha = 1;
     // (the stem, off its middle a little, and its branches up or down off it)
     const stem = 0.42 + rng() * 0.16;
     line(stem, 0.16, stem, 0.84);
@@ -155,25 +155,111 @@ function runePicture(): ReturnType<typeof textureFromCanvas> {
   return textureFromCanvas(c);
 }
 
-/** A column of runes `n` high from `y0`, on a face at (x, z) facing `turn` (rad about y: 0 faces +z), into
- *  `parent`: one mesh of `n` cells, each a rune of the picture's, a hair off the face. */
-function glyphColumn(parent: Node, m: Material, rng: () => number, x: number, y0: number, z: number, turn: number,
-  n: number): void {
-  const cell = 0.24, wide = 0.2, cells: Geometry[] = [];
-  for (let k = 0; k < n; k++) {
-    const g = shapes.plane(wide, cell).translate(0, y0 + (k + 0.5) * cell, 0);
-    const pick = Math.floor(rng() * RUNES.cells * RUNES.cells), cu = (pick % RUNES.cells) / RUNES.cells;
-    const cv = Math.floor(pick / RUNES.cells) / RUNES.cells, uv = g.attributes.uv;
-    // (the plane's corners onto its cell: v down the picture as the canvas is drawn)
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, cu + uv.getX(i) / RUNES.cells, 1 - cv - (1 - uv.getY(i)) / RUNES.cells);
-    cells.push(g);
+/** a rune's size on each stone that carries one (m, tall; a cell of the picture is as wide as tall, the rune drawn
+ *  narrower in it) and how far proud of its dressed face it lies */
+const RUNE_ON = { drum: 0.27, jamb: 0.2, key: 0.2, proud: 0.002 } as const;
+
+/** The dressed panel a rune `tall` needs on a block's +z face (`WornOptions.panel`). */
+const panelFor = (tall: number): WornOptions => ({ panel: { w: tall * 0.86, h: tall } });
+
+/** A rune `tall` m centred on `stone`'s +z face (its dressed panel, `panelFor`) `deep` m from its middle, laid in
+ *  the stone's own frame and placed as it stands in its parent: a cell of the picture chosen by `rng`. */
+function runeOn(stone: Mesh, deep: number, tall: number, rng: () => number): Geometry {
+  const g = shapes.plane(tall * 0.86, tall).translate(0, 0, deep / 2 + RUNE_ON.proud);
+  const pick = Math.floor(rng() * RUNES.cells * RUNES.cells), cu = (pick % RUNES.cells) / RUNES.cells;
+  const cv = Math.floor(pick / RUNES.cells) / RUNES.cells, uv = g.attributes.uv;
+  // (the plane's corners onto its cell, its sides in a little as the rune is narrower than its cell: v down the
+  // picture as the canvas is drawn)
+  for (let i = 0; i < uv.count; i++) {
+    const u = 0.07 + uv.getX(i) * 0.86;
+    uv.setXY(i, cu + u / RUNES.cells, 1 - cv - (1 - uv.getY(i)) / RUNES.cells);
   }
-  const mesh = new Mesh(mergeGeometries(cells), m);
-  mesh.rotation.y = turn;
-  mesh.position.set(x, 0, z);
-  mesh.userData.noBake = mesh.userData.noMerge = true;
-  parent.add(mesh);
+  stone.updateMatrix();
+  return g.applyMatrix4(stone.matrix);
 }
+
+/** the mist in the door's dark: its veils, the first's depth behind the back wall and the step between them (m), each
+ *  one's share of the light (dimmest at the threshold, falling away into the dark at the back), how far its sides,
+ *  foot and head fade (m), and its drift (m, s; none with reduced motion) */
+const MIST = {
+  veils: [0.34, 0.5, 0.62, 0.5, 0.3], first: 0.12, step: 0.26, side: 0.5, foot: 0.32, head: [0.9, 1.25, 1.6, 2.0, 2.4],
+  drift: { across: 0.07, up: 0.03, every: [9, 13] as const },
+} as const;
+/** the rim's glow along the door's inner stones: how far off them (m), its share of the light at the back of the
+ *  passage and how far its front fades (m) */
+const RIM = { off: 0.006, most: 0.55, front: 0.42 } as const;
+
+/** One veil of mist across the door's dark, `wide` by `high`, its light `share`, reaching `head` m up: wisps
+ *  drawn out sideways, thickest low, fading to none at its sides, its foot and its head, so no edge of it shows from
+ *  anywhere (the veils in front hug the floor, those behind stand taller: layered, the dark between them). */
+function mistVeil(wide: number, high: number, share: number, head: number, seed: number): Geometry {
+  const ease = (t: number): number => {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  };
+  return shaded(shapes.plane(wide, high, 24, 20).translate(0, high / 2, 0), (x, y) => {
+    const side = ease((wide / 2 - Math.abs(x)) / MIST.side), foot = ease(y / MIST.foot);
+    const top = Math.max(0, 1 - y / head) ** 1.5;
+    // (wisps: noise stretched sideways, its thin parts let go, a softer lump under it)
+    const wisp = ease((valueNoise3(x * 1.1 + seed, y * 4.2, seed * 0.37, seed) - 0.35) / 0.4);
+    const lump = 0.5 + 0.5 * valueNoise3(x * 2.4 - seed, y * 2.0, seed * 0.61, seed + 9);
+    return share * side * foot * top * (0.2 + 0.8 * wisp) * lump;
+  });
+}
+
+/** The glow along the door's inner stones (its jambs' inner faces and its arch's underside), a strip of the passage's
+ *  depth facing the opening: bright at the back where the light comes up, none at its front edge or its feet. */
+function rimGlow(front: number, back: number, jambHigh: number, halfWide: number, arch: number): Geometry {
+  // (the strip's line round the opening: up the west jamb, over the arch, down the east, with its height along it)
+  const line: [number, number][] = [[-halfWide, 0], [-halfWide, jambHigh]];
+  for (let k = 1; k < 16; k++) {
+    const a = Math.PI - (k / 16) * Math.PI;
+    line.push([Math.cos(a) * arch, jambHigh + Math.sin(a) * arch]);
+  }
+  line.push([halfWide, jambHigh], [halfWide, 0]);
+  const pos: number[] = [], colour: number[] = [], depths = 6;
+  const shareAt = (y: number, z: number): number => {
+    const deep = Math.max(0, Math.min(1, (front - z) / RIM.front));
+    const feet = Math.min(1, y / 0.12);
+    return RIM.most * deep * deep * feet * (0.55 + 0.45 * Math.max(0, 1 - y / 2.6));
+  };
+  const at = (k: number, j: number): number[] => {
+    const [x, y] = line[k], z = front + (back - front) * (j / depths);
+    // (off the stone toward the opening's middle)
+    const n = Math.hypot(x, y - jambHigh) > 0 && y > jambHigh ? [x, y - jambHigh] : [x, 0];
+    const len = Math.hypot(n[0], n[1]) || 1;
+    return [x - (n[0] / len) * RIM.off, y - (n[1] / len) * RIM.off, z];
+  };
+  for (let k = 0; k + 1 < line.length; k++) {
+    for (let j = 0; j < depths; j++) {
+      const a = at(k, j), b = at(k + 1, j), c = at(k + 1, j + 1), d = at(k, j + 1);
+      // (both windings: the glow is seen from the opening, and its back lies against the stone)
+      for (const p of [a, b, c, a, c, d, a, c, b, a, d, c]) {
+        pos.push(p[0], p[1], p[2]);
+        const share = shareAt(p[1], p[2]);
+        colour.push(share, share, share);
+      }
+    }
+  }
+  const g = new Geometry();
+  g.setAttribute('position', floats(new Float32Array(pos), 3));
+  g.setAttribute('color', floats(new Float32Array(colour), 3));
+  return g;
+}
+
+/** The mist's veils drifting at `t` (s), each on its own slow round; still with reduced motion. */
+export function driftMist(mist: readonly Node[], t: number): void {
+  if (reducedMotion()) return;
+  mist.forEach((veil, k) => {
+    const every = MIST.drift.every[0] + (MIST.drift.every[1] - MIST.drift.every[0]) * (k / Math.max(1, mist.length - 1));
+    const phase = k * 1.9;
+    veil.position.x = Math.sin((t / every) * Math.PI * 2 + phase) * MIST.drift.across;
+    veil.position.y = veil.userData.footY + Math.sin((t / (every * 1.4)) * Math.PI * 2 + phase * 0.7) * MIST.drift.up;
+  });
+}
+
+/** Whether the player asked for less motion (the mist then stands still). */
+const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A lantern hung on an iron bracket from a pillar's face at (x, y, z), the bracket reaching out along `turn`. */
 /** A lantern on its iron arm, hung at (x, y, z) in `parent`, its arm out along +z turned by `turn`. */
@@ -236,22 +322,38 @@ export function buildStair(stone: StairStone): Stair {
     return over > -0.05 && Math.hypot(u, Math.max(0, over)) < DOOR.half + DOOR.ring + 0.1;
   };
   coursed(node, stone.ashlar, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch);
-  // (the door's arch: its stones round it, a keystone at its head)
-  const voussoirs = 9;
+  // (the door's arch: its stones round it, a keystone at its head, a rune on the keystone and on each jamb stone)
+  const runes: Geometry[] = [], runeRng = mulberry(2311);
+  const voussoirs = 9, r = DOOR.half + DOOR.ring / 2, springing = STAIR_FOOT + DOOR.jamb, archZ = STAIR_BACK - wall / 2;
   for (let v = 0; v < voussoirs; v++) {
-    const a = (v + 0.5) / voussoirs * Math.PI, r = DOOR.half + DOOR.ring / 2;
-    // (each as wide as its share of the ring at its middle: at 0.33 the gaps between them let the light through)
-    const mesh = block(node, stone.coping, (Math.PI * r) / voussoirs - 0.012, DOOR.ring - 0.03, wall + 0.04, Math.cos(a) * r,
-      STAIR_FOOT + DOOR.jamb + Math.sin(a) * r, STAIR_BACK - wall / 2);
+    const a = (v + 0.5) / voussoirs * Math.PI, key = v === (voussoirs - 1) / 2;
+    // (each a wedge, as wide as its share of the ring at every radius less a tight joint: as boxes, the wedges of
+    // open joint between them showed the dark through, Kenneth's round 17)
+    const taper: WornOptions = { lay: (p) => p.setX(p.x * (r + p.y) / r), ...(key ? panelFor(RUNE_ON.key) : {}) };
+    const mesh = block(node, stone.coping, (Math.PI * r) / voussoirs - 0.004, DOOR.ring - 0.03, wall + 0.04,
+      Math.cos(a) * r, springing + Math.sin(a) * r, archZ, 0, taper);
     mesh.rotation.z = a - Math.PI / 2;
-    if (v === (voussoirs - 1) / 2) mesh.scale.set(1.25, 1.2, 1.1);
+    if (key) {
+      mesh.scale.set(1.25, 1.2, 1.1);
+      runes.push(runeOn(mesh, wall + 0.04, RUNE_ON.key, runeRng));
+    }
   }
-  // (the jambs, coping stones laid up either side of it)
+  // (mortar in the arch's joints and over the jambs, set back from the face: what shows between two worn edges is
+  // the joint's mortar, never the dark behind the wall)
+  for (let j = 1; j < voussoirs; j++) {
+    const a = (j / voussoirs) * Math.PI;
+    block(node, stone.ashlar, 0.05, DOOR.ring - 0.08, wall * 0.7, Math.cos(a) * r, springing + Math.sin(a) * r, archZ)
+      .rotation.z = a - Math.PI / 2;
+  }
+  // (the jambs, coping stones laid up either side of it, each with its rune, and mortar behind their joints)
   for (const side of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
-      block(node, stone.coping, 0.3, DOOR.jamb / 4 - 0.02, wall + 0.04, side * (DOOR.half + 0.15),
-        STAIR_FOOT + (k + 0.5) * (DOOR.jamb / 4), STAIR_BACK - wall / 2);
+      const stoneMesh = block(node, stone.coping, 0.3, DOOR.jamb / 4 - 0.02, wall + 0.04, side * (DOOR.half + 0.15),
+        STAIR_FOOT + (k + 0.5) * (DOOR.jamb / 4), archZ, 0, panelFor(RUNE_ON.jamb));
+      runes.push(runeOn(stoneMesh, wall + 0.04, RUNE_ON.jamb, runeRng));
     }
+    block(node, stone.ashlar, 0.24, DOOR.jamb + 0.04, wall * 0.7, side * (DOOR.half + 0.15), STAIR_FOOT + DOOR.jamb / 2,
+      archZ);
   }
   // (the dark beyond the door: a passage going on under the hill)
   const dark = new UnlitMaterial({ color: 0x030405 });
@@ -277,6 +379,28 @@ export function buildStair(stone: StairStone): Stair {
   hill.position.set(0, DEEP - 0.5 + hillHigh / 2, STAIR_BACK + 0.02 - hillDeep / 2);
   hill.userData.noBake = true;
   node.add(hill);
+  // (and the same dark behind each side wall, from the stair's head back to the hill: under the village's ground there
+  // is nothing, and the sky showed white through the side walls' joints and chipped corners, round 17)
+  const sideOut = 0.5, sideLong = -STAIR_BACK + 0.2;
+  for (const side of [-1, 1]) {
+    const earth = new Mesh(shapes.box(sideOut, hillHigh, sideLong), hill.material);
+    earth.position.set(side * (half + wall - 0.02 + sideOut / 2), hill.position.y, 0.1 - sideLong / 2);
+    earth.userData.noBake = true;
+    node.add(earth);
+  }
+  // (and before its head, under the court: a look down between the top step and the ground's edge went on under the
+  // court to the sky, a white line across the stair's head from above)
+  const headDeep = 1.6;
+  const head = new Mesh(shapes.box((half + wall + sideOut) * 2, hillHigh, headDeep), hill.material);
+  head.position.set(0, hill.position.y, -0.02 + headDeep / 2);
+  head.userData.noBake = true;
+  node.add(head);
+  // (and under the whole of it, so a look down past a step's end, between it and the wall, meets the dark too)
+  const underWide = (half + wall + sideOut) * 2;
+  const under = new Mesh(shapes.box(underWide, 0.1, sideLong).translate(0, -0.05, 0), dark);
+  under.position.set(0, DEEP - 0.5, 0.1 - sideLong / 2);
+  under.userData.noBake = true;
+  node.add(under);
   // --- the parapet round its top: courses broken off at ragged heights, gaps where its stones fell ---
   const parapet = (from: number, to: number, at: number, alongZ: boolean, tallest: number): void => {
     for (let u = from; u < to - 0.1; u += BLOCK) {
@@ -302,9 +426,11 @@ export function buildStair(stone: StairStone): Stair {
     block(node, stone.ashlar, PILLAR.side + 0.28, 0.32, PILLAR.side + 0.28, x, 0.16, z);
     const drums = Math.round(tall / 0.62);
     for (let k = 0; k < drums; k++) {
-      const h = tall / drums;
-      block(node, stone.coping, PILLAR.side - rng() * 0.03, h - 0.02, PILLAR.side - rng() * 0.03, x, 0.32 + (k + 0.5) * h, z,
-        (rng() - 0.5) * 0.05);
+      // (each drum with a rune centred on its face toward the court, dressed flat for it)
+      const h = tall / drums, wide = PILLAR.side - rng() * 0.03, deep = PILLAR.side - rng() * 0.03;
+      const drum = block(node, stone.coping, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * 0.05,
+        panelFor(RUNE_ON.drum));
+      runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
     if (i === 0) {
       block(node, stone.ashlar, PILLAR.side + 0.22, 0.24, PILLAR.side + 0.22, x, 0.32 + tall + 0.12, z);
@@ -318,8 +444,7 @@ export function buildStair(stone: StairStone): Stair {
         mesh.rotation.z = a - Math.PI / 2;
       }
     }
-    // (glyphs up its face toward the court, and its lantern on the side toward the stair)
-    glyphColumn(node, glyphsMaterial(), rng, x, 0.55, z + PILLAR.side / 2 + 0.012, 0, i === 0 ? 7 : 4);
+    // (its lantern on the side toward the stair)
     lantern(node, stone, x - side * PILLAR.side / 2, Math.min(tall + 0.1, 2.2), z, -side * Math.PI / 2);
   }
   // (the east pillar's fallen stones on the court beside it, the arch's in the grass by the west)
@@ -327,21 +452,33 @@ export function buildStair(stone: StairStone): Stair {
     [-0.6, 2.6, 0.9, 0.15]] as const) {
     block(node, stone.coping, PILLAR.side - 0.04, 0.55, PILLAR.side - 0.04, x, 0.26, z, turn).rotation.z = tilt;
   }
-  // (glyphs round the door: up each jamb's face and over its keystone)
-  for (const side of [-1, 1]) {
-    glyphColumn(node, glyphsMaterial(), rng, side * (DOOR.half + 0.15), STAIR_FOOT + 0.1, STAIR_BACK + 0.03, 0, 6);
-  }
+  // (the runes, one mesh: each on its own stone's dressed face, following the stone's turn and depth)
+  const glyphs = new Mesh(mergeGeometries(runes), glyphsMaterial());
+  glyphs.name = 'stair glyphs';
+  glyphs.userData.noBake = glyphs.userData.noMerge = true;
+  glyphs.userData.runesOnStone = true;
+  node.add(glyphs);
   // --- the light coming up from the depths: on the door's dark, and a pool on the landing ---
   const breath = nearGlow(new UnlitMaterial({
     color: new Color(CHAMBER.vein), vertexColors: true, transparent: true, opacity: 0.5, blending: AdditiveBlending,
     depthWrite: false,
   }));
-  const doorHigh = DOOR.jamb + DOOR.half;
-  const veil = new Mesh(shaded(shapes.plane(DOOR.half * 2, doorHigh, 1, 8).translate(0, doorHigh / 2, 0),
-    (_x, y) => 1 - y / doorHigh), breath);
-  veil.position.set(0, STAIR_FOOT, STAIR_BACK - wall - 0.3);
-  veil.userData.noBake = true;
-  node.add(veil);
+  // (veils of mist in the door's dark one behind another, low, lumpy and drifting, no edge of them seen; a glow along
+  // the door's inner stones. The flat glowing plane they replace stood in the door with a hard line at its foot,
+  // Kenneth's round 17: "Need better effect for entry")
+  const mist: Node[] = [];
+  MIST.veils.forEach((share, k) => {
+    const veil = new Mesh(mistVeil(DOOR.half * 2, DOOR.jamb + DOOR.half + 0.1, share, MIST.head[k], 31 + k * 7), breath);
+    veil.position.set(0, STAIR_FOOT, STAIR_BACK - wall - MIST.first - k * MIST.step);
+    veil.userData.noBake = veil.userData.noMerge = true;
+    veil.userData.footY = STAIR_FOOT;
+    node.add(veil);
+    mist.push(veil);
+  });
+  const rim = new Mesh(rimGlow(STAIR_BACK + 0.02, STAIR_BACK - wall - 0.02, DOOR.jamb, DOOR.half, DOOR.half + 0.005), breath);
+  rim.position.y = STAIR_FOOT;
+  rim.userData.noBake = rim.userData.noMerge = true;
+  node.add(rim);
   const pool = new Mesh(shaded(shapes.circle(1.6, 24).rotateX(-Math.PI / 2), (x, _y, z) => 1 - Math.hypot(x, z) / 1.6),
     breath);
   pool.scale.set(1, 1, 1.4);
@@ -370,7 +507,7 @@ export function buildStair(stone: StairStone): Stair {
     slab.userData.noBake = slab.userData.noMerge = true;
   }
   node.add(rubble);
-  return { node, rubble, glyphs: glyphsMaterial(), breath, pillars };
+  return { node, rubble, glyphs: glyphsMaterial(), breath, mist, pillars };
 }
 
 /** The glyphs' one glow (cold, as the chamber's stone), made once. */

@@ -27,8 +27,10 @@ const CORNICE = { high: 0.36, proud: 0.22, half: 3.6 } as const;
 /** a mortar joint (m) */
 const JOINT = 0.02;
 /** a rune's height on a quoin and on a voussoir, the keystone's (m), and how far proud of the face its cut stands
- *  (m: over the stone's grain, 4 mm at the most) */
-const RUNE = { quoin: 0.3, voussoir: 0.2, key: 0.34, proud: 0.005 } as const;
+ *  (m: over the stone's grain, 4 mm at the most). A quoin's is held clear of its worn edges (`dressed.ts`' wear
+ *  reaches 0.14 m in): at 0.3 its strokes' ends came within 0.1 m of the joints and stood up to 22 mm off the stone
+ *  worn back there (`lab runes`, Kenneth's round 17). */
+const RUNE = { quoin: 0.22, voussoir: 0.2, key: 0.34, proud: 0.005 } as const;
 
 const RISE = JAMB.spring + JAMB.impost, INNER = FACE.open, OUTER = FACE.open + RING.deep;
 const MID_Z = FACE.z + FACE.deep / 2;
@@ -139,7 +141,8 @@ export function buildPortal(room: Node, stone: LitMaterial): Portal {
   room.add(stones);
   const glyphs = new Mesh(mergeGeometries(marks), portalGlyphs());
   glyphs.name = 'tunnel portal glyphs';
-  glyphs.userData.noBake = true;
+  // (kept a mesh of its own, for `lab runes` to read each against the stone under it)
+  glyphs.userData.noBake = glyphs.userData.noMerge = glyphs.userData.runesOnStone = true;
   room.add(glyphs);
   return { stones, glyphs };
 }

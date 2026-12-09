@@ -88,8 +88,9 @@ export async function picture(lab: Lab, options: LivePicture): Promise<LivePictu
   const notes = tiles.filter((tile) => tile.parts).map((tile) => {
     return `${tile.view}: ${describeParts(tile.parts!, PARTS_LISTED)}`;
   });
-  // (through the eyes, the weapon as they frame it: where it comes in, its tip and head, what it and the arm cover)
-  const seen = renderer.viewMode() === 'first' ? await framed(lab) : null;
+  // (through the eyes, the weapon as they frame it: where it comes in, its tip and head, what it and the arm cover;
+  // not for the screen alone, a picture of the place, where the weapon may be hidden behind what he faces)
+  const seen = renderer.viewMode() === 'first' && views.length ? await framed(lab) : null;
   if (seen) notes.unshift(describeFramed(seen));
   const finished: Tile[] = [];
   for (const tile of tiles) finished.push(await finish(tile, options));

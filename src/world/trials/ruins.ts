@@ -10,6 +10,7 @@ import { type Geometry, Mesh, type Material, type Node } from '../../engine/api/
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { STONE } from '../../data/houses/trials';
+import type { KeptOff } from './flags';
 import { TRIAL_ARENA } from '../../data/trials';
 import { mulberry, TAU } from '../../util';
 import { additive } from '../../core/materials';
@@ -119,7 +120,19 @@ export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[])
   }
   const carved = new Mesh(mergeGeometries(glyphs), additive(SHRINE_GLOW, 0.9, 0.3));
   carved.name = 'trial shrine glyphs';
+  // (kept a mesh of its own, for `lab runes` to read each against the stone under it)
+  carved.userData.noMerge = carved.userData.runesOnStone = true;
   group.add(carved);
+}
+
+/** Where each shrine's floor lies, for the island's flags to keep off it (`brokenFlags`). */
+export function shrineFloors(): KeptOff[] {
+  const floor = (a: number, reach: number, k: number): KeptOff => ({
+    x: STONE.x + Math.sin(a) * reach, z: STONE.z + Math.cos(a) * reach,
+    r: (SHRINE.ring / Math.cos(Math.PI / 8) + SHRINE.curbDeep * 0.5) * k,
+  });
+  return [...TRIAL_ARENA.sentinels.map((a) => floor(a, TRIAL_ARENA.sentinelReach, 1)),
+    floor(TRIAL_ARENA.warden, TRIAL_ARENA.wardenReach, WARDEN_SHRINE)];
 }
 
 /**
@@ -133,21 +146,22 @@ function shrine(a: number, reach: number, k: number, seed: number, out: Geometry
   const cx = STONE.x + ox * reach, cz = STONE.z + oz * reach;
   /** a point `side` m aside and `away` m out from its middle */
   const at = (side: number, away: number): [number, number] => [cx + sx * side + ox * away, cz + sz * side + oz * away];
-  // (the coping: eight blocks round its floor, one in four worn lower or a little out of line)
+  // (the coping: eight blocks round its floor, one in four worn lower or a little out of line; each laid along its
+  // side of the octagon: turned a quarter more, they lay out along their radii like spokes, across the floor and its
+  // carved ring, `lab runes`)
   const ring = S.ring * k, long = 2 * ring * Math.tan(Math.PI / 8) + S.curbDeep * k * 0.8;
   for (let n = 0; n < 8; n++) {
     const b = a + (n / 8) * TAU, sunk = rng() < 0.25 ? 0.5 + rng() * 0.3 : 1, high = S.curb * k * sunk;
     out.push(dressedBlock(seed + n, long, high, S.curbDeep * k, 0.8, 0.85 + rng() * 0.2)
-      .rotateY(b + Math.PI / 2 + (rng() - 0.5) * 0.04)
+      .rotateY(b + (rng() - 0.5) * 0.04)
       .translate(cx + Math.sin(b) * ring, high / 2 - 0.02, cz + Math.cos(b) * ring));
   }
-  // (its floor: four flags, their top a hair over the island's)
+  // (its floor: one slab, its top a hair over the island's, the carved rings whole on it: on four flags the rings ran
+  // across their joints, Kenneth's round 17, `lab runes`)
   const flag = (ring - S.curbDeep * k * 0.5) * 0.98;
-  for (let n = 0; n < 4; n++) {
-    const [fx, fz] = at((n % 2 ? 0.5 : -0.5) * flag, (n < 2 ? 0.5 : -0.5) * flag);
-    out.push(dressedBlock(seed + 10 + n, flag - 0.03, 0.08, flag - 0.03, 0.6, 0.8 + rng() * 0.15)
-      .rotateY(a).translate(fx, S.flags - 0.04, fz));
-  }
+  for (let n = 0; n < 4; n++) rng();
+  out.push(dressedBlock(seed + 10, flag * 2 - 0.03, 0.08, flag * 2 - 0.03, 0.6, 0.85)
+    .rotateY(a).translate(cx, S.flags - 0.04, cz));
   glyphs.push(shapes.ring(S.glyph.floor * k - 0.035, S.glyph.floor * k, 48).rotateX(-Math.PI / 2)
     .translate(cx, S.flags + 0.004, cz));
   glyphs.push(shapes.ring(S.glyph.floor * k * 0.62 - 0.02, S.glyph.floor * k * 0.62, 48).rotateX(-Math.PI / 2)
@@ -158,7 +172,7 @@ function shrine(a: number, reach: number, k: number, seed: number, out: Geometry
   const head = st.wide * k * 0.71;
   out.push(dressedBlock(seed + 21, head, head, st.deep * k * 0.96, 0.55, 0.95)
     .rotateZ(Math.PI / 4).rotateY(a).translate(tx, high - 0.05, tz));
-  const face = st.out * k - st.deep * k / 2 - 0.006;
+  const face = st.out * k - st.deep * k / 2 - 0.001;
   glyphs.push(shapes.ring(S.glyph.face * k - 0.025 * k, S.glyph.face * k, 40).rotateY(a + Math.PI)
     .translate(...withY(at(0, face), high * 0.68)));
   glyphs.push(shapes.ring(0, S.glyph.face * k * 0.3, 20).rotateY(a + Math.PI).translate(...withY(at(0, face), high * 0.68)));

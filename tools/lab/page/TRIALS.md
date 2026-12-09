@@ -1,8 +1,16 @@
-# `lab trials`' checks
+# `lab trials`' checks, and `lab runes`
 
 Notes on the modules of `lab trials` and `lab trialscost` (the Trials' way in and the Stone Chamber), a bullet a
 module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it passed 60k characters.
 
+- `runesOnStone.ts`: `lab runes` reads every mesh marked `runesOnStone` (the sunken stair's runes, the tunnel
+  portal's threads, the Deep's shrines' rings; the Deep is built for it) against the place's opaque stone, cut into
+  chunks: points every centimetre along each triangle's edges, half a millimetre in from them, and its middle, cast
+  along its face's normal from 5 cm either side, each within 6 mm off and 3 mm into what it meets. A point read on
+  the edge itself passed between the thread's triangle and its neighbour and read the stone behind. Triangles within
+  4 cm of each other are one rune, and a fault names the mesh met (a chunk carries its mesh's name, `rayChunks.ts`):
+  named, the shrines' "rings under stone" were their coping laid across them. Its canary lays a copy of a stair rune
+  0.2 m along its face (across a joint) and one 3 cm off it.
 - `trialWalk.ts`: `lab trialfight`'s walk measure: a guardian set on a lane over the island's open south floor
   (`WALK_LANE` in trialFight.ts) walks at the hero, stood at its far end and seen from above, and its ankles are read
   as its model poses them for 180 frames after 60 to settle. A planted foot (its ankle within 1.5 cm of its lowest)
