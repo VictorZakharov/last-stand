@@ -18,7 +18,10 @@
 // clock. Round 18 (Kenneth: "Its too zommed in, cant quite see the full pictue, its like a cutseen right of sorts"):
 // both ways are shots of a short cutscene, wide on him and the stone together and turning slowly round them
 // (`RISE_SHOT`, `THROWN_SHOT`), the way back's eased into his own view at its end, never cut; Space, Enter or a click
-// skips either (`SKIP_KEYS`). The camera is this game's own: in co-op each player's is his.
+// skips either (`SKIP_KEYS`). The camera is this game's own: in co-op each player's is his. Round 19 (the return as a
+// cinematic): lit on the stone whole, its cracks spread glowing over it as it shudders and the light at it swells
+// (`EMERGE`, `crackStone`), then it bursts, shards and dust thrown out of it, and he's thrown out to land on a knee
+// and a fist (`Player.land`, entities/landPose.ts), dust round him, and rises; one swell of light, never a flash.
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import type { RoomId } from '../data/houses';
@@ -30,7 +33,7 @@ import { stoneSounds } from '../core/sounds/stone';
 import { particles, col } from '../fx/particles';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { groundHeight } from '../world/ground';
-import { openMaw, pullShards, wakeStone } from '../world/trials/stone';
+import { crackStone, openMaw, pullShards, wakeStone } from '../world/trials/stone';
 import { rand, TAU } from '../util';
 import { intoRoomNow } from './rooms';
 
@@ -44,6 +47,17 @@ export const DRAWN = { for: 1.6, opens: 0.4, spin: 9, shrink: 0.985, motes: 70 }
 /** Thrown out of it coming back: how long (s), how high over his line he arcs (m), and how soon its black hole shuts
  *  (a share of it, from its end back). */
 export const THROWN = { for: 1.5, arc: 0.9, shuts: 0.55 };
+/** The way back's burst (round 19): how long the stone cracks before it bursts (s), how much more its light swells
+ *  at the burst (times its strength) and how long that dies away (s), its shards and dust (how many), when in his throw
+ *  he gathers for the landing (a share of it), how long he holds the landing (s) and how long he takes to rise (s), and how far the burst
+ *  opens its black hole (a share: the stone stays seen round the rent). */
+export const EMERGE = { cracks: 1.4, swell: 1.4, fades: 0.9, shards: 34, dust: 46, gathers: 0.72, hold: 0.55, rise: 0.6, maw: 0.45 };
+/** The burst left out, a harness's canary (`lab trialshots --canary`): lit on the black hole, thrown out at once and
+ *  standing as he lands, as before round 19. What the burst did, for the harness: how many bursts, and the light's
+ *  strength held on him now (its swell). */
+export const EMERGE_HOLD = { plain: false, bursts: 0 };
+/** The light held on him now (its strength, 0 with none held): `lab trialshots` reads its swell. */
+export const heldLight = (): number => (riseLight && riseLight.life > 0 ? riseLight.light.intensity : 0);
 /** The veil: how long it takes to go dark and to light again (s), and how long it holds dark between (s). */
 export const VEIL = { dark: 0.8, light: 1.0, hold: 0.4 };
 /** The rise's shot, whatever the view: a wide one on him and the stone side by side, from square to the line between
@@ -59,7 +73,7 @@ export const RISE_SHOT = {
 /** The way back's shot: the stone revealed wide as the screen lights (rad round from the line from the stone to where
  *  he lands, from that side, m from the stone and over the floor), drawn in onto him as he lands (m from between them,
  *  over the floor), turning as it goes (rad), and the views given back with a glide at the end (s: `back`). */
-export const THROWN_SHOT = { back: 1.8, round: 0.75, far: [11, 7.5] as readonly [number, number], high: [4.2, 2.4] as const, turn: 0.35, fov: 50, glide: 1.6 };
+export const THROWN_SHOT = { back: 1.8, round: 0.75, far: [11, 8.2] as readonly [number, number], high: [4.2, 2.4] as const, turn: 0.35, fov: 50, glide: 1.6 };
 /** the shots as they were before round 18, a harness's canary (`holdOldShots`): close beside him, and the views cut
  *  back to at the end */
 let oldShots = false;
@@ -86,7 +100,7 @@ const BEFORE_STONE = 4.2;
 
 /** where the way is: rising, drawn into the stone, going dark, held dark, lighting again, thrown out of the stone
  *  (each its start on the game's clock) */
-interface Step { kind: 'rising' | 'drawn' | 'dark' | 'held' | 'light' | 'thrown'; at: number }
+interface Step { kind: 'rising' | 'drawn' | 'dark' | 'held' | 'light' | 'cracking' | 'thrown' | 'landed'; at: number }
 interface Way {
   step: Step; to: RoomId; stand: { x: number; z: number; facing: number } | null; done: () => void;
   /** the rise's staged shot (its pos and look moved each frame) and the way he faced as it began */
@@ -151,11 +165,13 @@ function letDown(glide = false): void {
   p.lift = 0;
   p.tilt = 0;
   p.float = 0;
+  p.land = 0;
   p.shrink = 0;
   p.drift.x = p.drift.z = 0;
   p.seizedUntil = -1;
   pullShards(null, 0);
   openMaw(0);
+  crackStone(0);
   stageCamera(null, !glide, THROWN_SHOT.back);
   release(riseLight);
   riseLight = null;
@@ -369,9 +385,62 @@ function thrownOut(w: Way, u: number): void {
   p.lift = Math.max(0, liftFor(at.y, DRAWN.shrink) * k + THROWN.arc * Math.sin(Math.PI * e));
   p.tilt = RISE.tilt * 0.6 * k;
   p.float = k;
-  openMaw(1 - smooth((u - (1 - THROWN.shuts)) / THROWN.shuts));
+  // (gathered for the landing as he comes down: his knee and fist ready before his feet touch)
+  p.land = EMERGE_HOLD.plain ? 0 : smooth((u - EMERGE.gathers) / (1 - EMERGE.gathers));
+  // (the burst tears it open at once, a rent in the stone and not the black hole whole, and it shuts behind him)
+  openMaw((EMERGE_HOLD.plain ? 1 : EMERGE.maw * smooth(u / 0.1)) * (1 - smooth((u - (1 - THROWN.shuts)) / THROWN.shuts)));
   aimBack(w, u);
   lightBefore(w);
+  swellLight(1 - smooth((u * THROWN.for) / EMERGE.fades));
+}
+
+/** The light held on him at `share` of the burst's swell over its own strength (0 to 1, eased by its callers: one
+ *  swell up and down, never faster than the flash rule's). */
+function swellLight(share: number): void {
+  if (riseLight) riseLight.peak = RISE_LIGHT.strength * (1 + EMERGE.swell * share);
+}
+
+/** The stone cracking at `u` of it (0 to 1): its cracks spreading, the light at it swelling, the shot on it. */
+function cracking(w: Way, u: number): void {
+  crackStone(u);
+  aimBack(w, 0);
+  const at = stoneMiddle(), toCamera = w.shot ? w.shot.pos.clone().sub(at).setY(0).normalize() : new Vec3();
+  lightAt.copy(at).addScaledVector(toCamera, RISE_LIGHT.before + 1);
+  swellLight(smooth(u));
+}
+
+/** The stone bursting: shards of it and dust thrown out of it, bright chips among them, and its cracks gone with it. */
+function burst(): void {
+  const at = stoneMiddle();
+  crackStone(0);
+  EMERGE_HOLD.bursts++;
+  for (let k = 0; k < EMERGE.shards; k++) {
+    const a = rand(0, TAU), up = rand(-0.3, 0.9), speed = rand(4, 9);
+    // (from its skin out: from its middle they'd show only past the rent's black)
+    particles.smoke.spawn({
+      x: at.x + Math.sin(a) * 1.3, y: at.y + up, z: at.z + Math.cos(a) * 1.3,
+      vx: Math.sin(a) * speed, vy: up * speed * 0.6 + rand(1, 3), vz: Math.cos(a) * speed, life: rand(1.1, 1.7),
+      size: rand(0.14, 0.28), sizeEnd: 0.1, color: col(0x4a5462, 1), colorEnd: col(0x3a414c, 0), gravity: 9, drag: 0.6,
+    });
+    particles.glow.spawn({
+      x: at.x + Math.sin(a) * 1.3, y: at.y + up * 0.5, z: at.z + Math.cos(a) * 1.3, vx: Math.sin(a) * speed * 0.8, vy: up * speed * 0.5 + rand(0.5, 2),
+      vz: Math.cos(a) * speed * 0.8, life: rand(0.6, 1.1), size: rand(0.06, 0.12), sizeEnd: 0.01,
+      color: col(CHAMBER.core, 0.9), colorEnd: col(CHAMBER.vein, 0), gravity: 4, drag: 0.8,
+    });
+  }
+  dustRing(at.x, at.y - 0.6, at.z, EMERGE.dust, 3.5);
+}
+
+/** Dust thrown out round `x, y, z` along the floor (`count` puffs, `speed` m/s at most). */
+function dustRing(x: number, y: number, z: number, count: number, speed: number): void {
+  for (let k = 0; k < count; k++) {
+    const a = rand(0, TAU), v = rand(0.4, 1) * speed;
+    particles.smoke.spawn({
+      x: x + Math.sin(a) * 0.3, y: y + rand(0, 0.3), z: z + Math.cos(a) * 0.3,
+      vx: Math.sin(a) * v, vy: rand(0.2, 0.9), vz: Math.cos(a) * v, life: rand(1.2, 2.2), size: rand(0.35, 0.7),
+      sizeEnd: 1.2, color: col(0x9aa6b2, 0.18), colorEnd: col(0x7c8792, 0), gravity: 0, drag: 1.6,
+    });
+  }
 }
 
 /** Put down in room `to` (where a hero coming in stands, or `stand`), the camera there at once. */
@@ -389,12 +458,15 @@ function putDown(to: RoomId, stand: Way['stand']): void {
 /** He's put in the stone's black hole, about to be thrown out of it (the way back, the screen still dark). */
 function inTheStone(w: Way): void {
   const p = G.player;
-  p.seize(VEIL.light + THROWN.for + 1);
-  openMaw(1);
+  p.seize(VEIL.light + EMERGE.cracks + THROWN.for + EMERGE.hold + EMERGE.rise + 1);
+  // (the stone whole as the screen lights, he unseen in it: it cracks and bursts before it throws him)
+  openMaw(0);
+  crackStone(0);
   // (the reveal: the shot cut to under the dark, wide on the stone, and eased onto him as he's thrown, his light held
   // on him: in the chamber's dark he landed a black shape)
   w.shot = { pos: new Vec3(), look: new Vec3(), fov: THROWN_SHOT.fov, glide: THROWN_SHOT.glide };
   thrownOut(w, 0);
+  openMaw(0);
   stageCamera(w.shot, true);
   holdLight();
 }
@@ -402,6 +474,8 @@ function inTheStone(w: Way): void {
 /** The way done: the veil gone, the panels back. */
 function finish(w: Way): void {
   veil(0);
+  G.player.land = 0;
+  crackStone(0);
   // (coming back, the views take the camera back from the shot by a glide: from his own view he'd jump)
   letDown(w.thrown && !oldShots);
   showUi(true);
@@ -413,9 +487,10 @@ function finish(w: Way): void {
  *  dark, the throw back to his own view. The press is spent, so it casts or uses nothing. */
 function skipped(w: Way): boolean {
   const key = SKIP_KEYS.find((k) => wasPressed(k));
-  if (!key || (w.step.kind !== 'rising' && w.step.kind !== 'drawn' && w.step.kind !== 'thrown')) return false;
+  const back = w.step.kind === 'cracking' || w.step.kind === 'thrown' || w.step.kind === 'landed';
+  if (!key || (w.step.kind !== 'rising' && w.step.kind !== 'drawn' && !back)) return false;
   spendPress(key);
-  if (w.step.kind === 'thrown') {
+  if (back) {
     thrownOut(w, 1);
     finish(w);
     return true;
@@ -472,13 +547,40 @@ export function updateRise(dt: number): void {
         finish(w);
         break;
       }
-      // (lit on the black hole: it throws him out, the stone spinning hard as it shuts)
-      w.step = { kind: 'thrown', at: G.time };
+      // (lit on the stone whole: it cracks, then bursts and throws him out)
+      if (EMERGE_HOLD.plain) {
+        w.step = { kind: 'thrown', at: G.time };
+        wakeStone();
+        break;
+      }
+      w.step = { kind: 'cracking', at: G.time };
+      stoneSounds.wake();
+      break;
+    case 'cracking':
+      cracking(w, Math.min(1, since / EMERGE.cracks));
+      if (since < EMERGE.cracks) break;
+      burst();
       wakeStone();
+      w.step = { kind: 'thrown', at: G.time };
+      thrownOut(w, 0);
       break;
     case 'thrown':
       thrownOut(w, Math.min(1, since / THROWN.for));
-      if (since >= THROWN.for) finish(w);
+      if (since < THROWN.for) break;
+      if (EMERGE_HOLD.plain) {
+        finish(w);
+        break;
+      }
+      // (down hard on a knee and a fist: the dust thrown out round him)
+      dustRing(G.player.pos.x, groundHeight(G.player.pos.x, G.player.pos.z), G.player.pos.z, EMERGE.dust * 0.6, 2.4);
+      w.step = { kind: 'landed', at: G.time };
+      break;
+    case 'landed':
+      // (held, then risen out of it, the shot easing on to his own view)
+      G.player.land = 1 - smooth((since - EMERGE.hold) / EMERGE.rise);
+      aimBack(w, 1);
+      lightBefore(w);
+      if (since >= EMERGE.hold + EMERGE.rise) finish(w);
       break;
   }
 }

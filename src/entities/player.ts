@@ -38,6 +38,7 @@ import { cursorRay, input, isDown, wasPressed } from '../core/input';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway } from './floatPose';
+import { LAND, landLimbs } from './landPose';
 import { dazedStars } from '../fx/dazed';
 import { particles, col } from '../fx/particles';
 import { sfx, type Denial } from '../core/audio';
@@ -388,6 +389,8 @@ export class Player {
   lift = 0;
   /** how far he's lain back in the air, his chest up (rad, about his hips: the Trial's rise, game/trialRise.ts) */
   tilt = 0;
+  /** how far he's in his landing out of the Waking Stone (0 to 1: entities/landPose.ts), his hips dropped with it */
+  land = 0;
   /** how far his body is shrunk (0 whole, 1 gone, about his feet) and carried off his place (m in x and z): drawn
    *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
   shrink = 0;
@@ -735,6 +738,7 @@ export class Player {
     this.seizedUntil = -1;
     this.lift = 0;
     this.tilt = 0;
+    this.land = 0;
     this.shrink = 0;
     this.drift.x = this.drift.z = 0;
     this.float = 0;
@@ -1832,7 +1836,8 @@ export class Player {
     // a jumping dash lifts the model along a parabola
     const d = this.dash, k = d ? Math.min(1, d.t / d.dur) : 0;
     // (and something holding him up lifts him: `seize`)
-    this.model.root.position.set(this.drift.x, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift, this.drift.z);
+    this.model.root.position.set(this.drift.x, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift - LAND.drop * this.land,
+      this.drift.z);
     this.model.root.scale.setScalar(Math.max(0.001, 1 - this.shrink));
     if (this.tilt) {
       const hips = TILT_ABOUT * Math.sin(this.tilt);
@@ -1868,6 +1873,8 @@ export class Player {
       heroReading.pose(this, owed);
       // (floating: his limbs hung loose over the pose, what he carries put away, his hands open)
       if (this.float > 0 && this.model.joints) floatLimbs(this.model.joints, this.float, t);
+      // (landing out of the stone: crouched on a knee and a fist, over the pose and the float)
+      if (this.land > 0 && this.model.joints) landLimbs(this.model.joints, this.land);
       if (this.float > 0) {
         this.putAway.hide(this.model.carried ?? [], this.float);
         openHands(this.model.hands, this.float, t);

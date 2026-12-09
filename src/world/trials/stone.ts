@@ -57,6 +57,19 @@ export function openMaw(share: number): void {
   mawOpen = Math.min(1, Math.max(0, share));
 }
 
+/** How the stone cracks before it bursts to throw him back out (round 19's way back, game/trialRise.ts): its cracks'
+ *  glow over its veins at their fullest (the crack shell's opacity), how far its body glows more, and its shudder:
+ *  how far it shakes (m) and how fast (rad/s, slow enough that nothing flickers). */
+const CRACK = { glow: 0.95, body: 0.8, shake: 0.035, rate: 23 };
+/** how far it has cracked (0 whole, 1 about to burst: game/trialRise.ts eases it) */
+let cracked = 0;
+/** How far it has cracked now (0 to 1: `lab trialshots` reads it). */
+export const crackedNow = (): number => cracked;
+/** The stone cracked `share` of the way to bursting (0: whole, as ever). */
+export function crackStone(share: number): void {
+  cracked = Math.min(1, Math.max(0, share));
+}
+
 /** The stone's shards drawn off it to circle `at` (his chest, in the world), `share` of the way there (0: round the
  *  stone, as ever; game/trialRise.ts eases it). */
 export function pullShards(at: Vec3 | null, share: number): void {
@@ -187,6 +200,17 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
   shell.scale.copy(monolith.scale).multiplyScalar(1.02);
   shell.rotation.copy(monolith.rotation);
   floating.add(shell);
+  // (its cracks, as it's about to burst: a second shell of light over the weave, in the weave's own look so it's no
+  // pipeline of its own, held at a hundredth till it cracks so it's drawn and readied with the room)
+  const crackLook = nearGlow(new UnlitMaterial({
+    map: veins(19, 16), color: new Color(CHAMBER.core).multiplyScalar(4), transparent: true, opacity: 0.01,
+    blending: AdditiveBlending, depthWrite: false,
+  }));
+  const crackShell = new Mesh(shape, crackLook);
+  crackShell.name = 'cracks';
+  crackShell.scale.copy(monolith.scale).multiplyScalar(1.03);
+  crackShell.rotation.copy(monolith.rotation);
+  floating.add(crackShell);
   // --- its black hole: a black sphere and a disc of light spun round it, inside the stone while it's shut (drawn
   // there, out of sight, so its programs are the room's from the start) ---
   const hole = new Mesh(shapes.sphere(1, 32, 20), new UnlitMaterial({ color: 0x000000 }));
@@ -282,12 +306,19 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     rim.rotation.z += dt * 2;
     whirl.rotation.y -= dt * MAW.spin * (0.3 + 0.7 * open);
     discLook.opacity = Math.max(0.01, open);
-    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell) * (1 - 0.9 * open);
+    const crack = cracked * cracked * (3 - 2 * cracked);
+    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell + CRACK.body * crack) * (1 - 0.9 * open);
+    crackLook.opacity = Math.max(0.01, CRACK.glow * crack * (1 - open));
     weave.opacity = (0.3 + 0.55 * (1 - glow)) * (1 + 0.3 * stirred);
     floating.position.y = STONE.float + BODY.bob * Math.sin(t * TAU / BODY.bobFor) + STIR.lift * stirred + WAKE.rise * swell;
     turned += dt * (0.09 + STIR.spin * stirred);
     floating.rotation.y = turned + twist;
     floating.rotation.z = 0.08 * swell * Math.sin(t * 1.3);
+    // (cracking, it shudders: more as it nears bursting)
+    if (crack > 0) {
+      floating.position.x = CRACK.shake * crack * Math.sin(t * CRACK.rate);
+      floating.position.z = CRACK.shake * crack * Math.sin(t * CRACK.rate * 1.31 + 1.7);
+    } else floating.position.x = floating.position.z = 0;
     swirl.rotation.y = -t * 0.12 - turned * 0.4;
     ringTurn += dt * (1 + 1.2 * stirred + 2 * swell);
     shardTurn += dt * (1 + 0.8 * stirred + 1.5 * swell);

@@ -9,7 +9,11 @@
 // glide into his own view, never jump (`JUMP` a frame). Then both again, skipped by Space part way: the rise goes
 // straight to the dark, the throw straight to his own view, gliding. Run it for each hero (`--class`) and both
 // screens (`--screens 1920x1080@1,844x390@3`). Its canary puts the old shots back (close beside him, cut back to the
-// views at the end), and the camera must be read too close and the end a jump.
+// views at the end), and the camera must be read too close and the end a jump. Round 19's return: lit on the stone
+// whole, it must crack (`crackedNow` to its full), burst once (`EMERGE_HOLD.bursts`), he must land on a knee and a
+// fist (`Player.land` to 1, held on the floor) and stand again by the end, and the light held on him must swell up
+// and down once (`heldLight`: no more than two turns, never a flash), pictured cracking, bursting and landed; its
+// canary leaves the burst out (`EMERGE_HOLD.plain`), which must read no crack, no burst and no landing.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { stand, useByE } from './houses';
@@ -20,7 +24,8 @@ import { intoChamber } from './trialTunnel';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
 import * as rise from '../../../src/game/trialRise';
-import { DRAWN, RISE, THROWN, wayStep } from '../../../src/game/trialRise';
+import { DRAWN, EMERGE, RISE, THROWN, wayStep } from '../../../src/game/trialRise';
+import { crackedNow } from '../../../src/world/trials/stone';
 import { STONE } from '../../../src/data/houses/trials';
 import { groundHeight } from '../../../src/world/ground';
 import { TRIAL } from '../../../src/game/trialState';
@@ -68,6 +73,13 @@ const WAY_FRAMES = 12 * 60;
 const THERE_AT = [0.3, 1.4, 2.6, RISE.for + DRAWN.for * 0.5];
 /** the moments of the way back pictured (shares of his throw: before the first he's in the stone's black hole) */
 const BACK_AT = [0.5, 0.75, 0.95];
+/** the return's moments pictured: the stone cracking (a share of it), bursting (a share of his throw), him landed (s
+ *  into his landing) */
+const EMERGE_AT = { cracking: 0.85, burst: 0.06, landed: 0.3 };
+/** how far the stone must have cracked before it bursts (its last frame's share of it) */
+const CRACKED = 0.95;
+/** the most turns the light held on him may take over the return (up, then down: one swell) */
+const LIGHT_TURNS = 2;
 /** where in a shot the skip is pressed (a share of the rise, of the throw) */
 const SKIP_AT = 0.3;
 
@@ -130,7 +142,7 @@ const fresh = (): Read => ({
 /** One frame of a way read: on a shot, his chest and the stone in the frame and the camera wide of him. */
 function readFrame(read: Read): void {
   const step = wayStep();
-  if (!step || !cameraStaged() || !['rising', 'drawn', 'thrown'].includes(step.kind)) {
+  if (!step || !cameraStaged() || !['rising', 'drawn', 'cracking', 'thrown', 'landed'].includes(step.kind)) {
     movedSinceShot(read);
     return;
   }
@@ -146,7 +158,7 @@ function readFrame(read: Read): void {
     }
   }
   // (drawn in, he's carried into the stone: how far the camera stands from it then)
-  if (step.kind !== 'drawn') read.nearest = Math.min(read.nearest, G.camera.position.distanceTo(chest));
+  if (step.kind !== 'drawn' && step.kind !== 'cracking') read.nearest = Math.min(read.nearest, G.camera.position.distanceTo(chest));
 }
 
 /** The frames till `done`, each read; at each moment `at` says is due, the frame pictured and his share read. */
@@ -159,8 +171,9 @@ async function readWay(lab: Lab, seen: Seen, read: Read, done: () => boolean, la
     readFrame(read);
     const moment = due?.();
     if (moment) {
-      read.shares.push(heroShare(lab));
-      seen.moments.push(await lab.screen(`${label}-${read.shares.length}`, [moment]));
+      // (in the stone as it cracks and bursts he's unseen, as he should be: the stone's moments read no share)
+      if (!moment.includes('the stone')) read.shares.push(heroShare(lab));
+      seen.moments.push(await lab.screen(`${label}-${seen.moments.length + 1}`, [moment]));
     }
   }
   return frames;
@@ -249,17 +262,81 @@ async function there(lab: Lab, seen: Seen, canary: boolean): Promise<void> {
   judge(seen, 'the way there', read, canary, false);
 }
 
-/** The way back, whole: its moments pictured, the views' glide in read. */
+/** What the return out of the stone was seen to do: its crack at the most, its bursts, his landing at the most and
+ *  as it ended, how high over the floor his feet were landed, and the turns of the light held on him. */
+interface Emerge { crack: number; bursts: number; land: number; landEnd: number; landedHigh: number; turns: number;
+  light: number; rising: boolean | null; peak: number }
+
+/** The return's frame read. */
+function readEmerge(e: Emerge): void {
+  const step = wayStep(), p = G.player;
+  e.crack = Math.max(e.crack, crackedNow());
+  e.land = Math.max(e.land, p.land);
+  if (step) e.landEnd = p.land;
+  if (step?.kind === 'landed' && p.land > 0.99) e.landedHigh = Math.max(e.landedHigh, Math.abs(p.lift));
+  const light = rise.heldLight?.() ?? 0;
+  if (step && light > 0) {
+    const up = light > e.light + 0.05 ? true : light < e.light - 0.05 ? false : e.rising;
+    if (up !== null && e.rising !== null && up !== e.rising) e.turns++;
+    if (up !== null) e.rising = up;
+    e.peak = Math.max(e.peak, light);
+  }
+  if (light > 0) e.light = light;
+}
+
+/** The way back, whole: its moments pictured, the views' glide in read, and the return out of the stone read. */
 async function back(lab: Lab, seen: Seen, canary: boolean): Promise<void> {
-  const read = fresh(), shares = [...BACK_AT];
+  const read = fresh(), shares = [...BACK_AT], hold = rise.EMERGE_HOLD;
+  const e: Emerge = { crack: 0, bursts: hold?.bursts ?? 0, land: 0, landEnd: 0, landedHigh: 0, turns: 0, light: 0,
+    rising: null, peak: 0 };
+  const moments = { cracking: true, burst: true, landed: true };
   const due = (): string | null => {
+    readEmerge(e);
     const step = wayStep();
+    if (step?.kind === 'cracking' && moments.cracking && step.since >= EMERGE_AT.cracking * EMERGE.cracks) {
+      moments.cracking = false;
+      return `the way back: the stone cracking, ${Math.round(EMERGE_AT.cracking * 100)}% of it`;
+    }
+    if (step?.kind === 'thrown' && moments.burst && step.since >= EMERGE_AT.burst * THROWN.for && hold && !hold.plain) {
+      moments.burst = false;
+      return 'the way back: the stone bursting, him thrown out';
+    }
+    if (step?.kind === 'landed' && moments.landed && step.since >= EMERGE_AT.landed) {
+      moments.landed = false;
+      return 'the way back: landed on a knee and a fist';
+    }
     if (step?.kind !== 'thrown' || !shares.length || step.since < shares[0] * THROWN.for) return null;
     return `the way back, ${Math.round(shares.shift()! * 100)}% of his throw`;
   };
   await readWay(lab, seen, read, () => !wayStep(), 'shots-back', due, null);
   await glideBack(lab, read);
   judge(seen, 'the way back', read, canary, true);
+  judgeEmerge(seen, e, canary);
+}
+
+/** The return out of the stone in a line, and its rules. */
+function judgeEmerge(seen: Seen, e: Emerge, canary: boolean): void {
+  const hold = rise.EMERGE_HOLD;
+  if (!hold) {
+    seen.lines.push('the return: no burst in this tree');
+    return;
+  }
+  const bursts = hold.bursts - e.bursts, standing = G.player.land;
+  seen.lines.push(`the return: cracked to ${e.crack.toFixed(2)}, ${bursts} burst, landed to ${e.land.toFixed(2)} `
+    + `(feet ${(e.landedHigh * 100).toFixed(1)} cm off the floor held), ${standing.toFixed(2)} after; the light held on `
+    + `him to ${e.peak.toFixed(1)}, ${e.turns} turns`);
+  const plain = e.crack < CRACKED && bursts === 0 && e.land < 0.99;
+  if (canary) {
+    if (plain) seen.lines.push('canary caught (the return): no crack, no burst, no landing');
+    else seen.problems.push('canary missed (the return): the burst read with it left out');
+    return;
+  }
+  if (e.crack < CRACKED) seen.problems.push(`the return: the stone cracked to ${e.crack.toFixed(2)}, not whole`);
+  if (bursts !== 1) seen.problems.push(`the return: ${bursts} bursts, not one`);
+  if (e.land < 0.99) seen.problems.push(`the return: landed to ${e.land.toFixed(2)}, not a full landing`);
+  if (e.landedHigh > 0.02) seen.problems.push(`the return: landed ${(e.landedHigh * 100).toFixed(1)} cm off the floor`);
+  if (standing > 0) seen.problems.push(`the return: still ${standing.toFixed(2)} in his landing after it`);
+  if (e.turns > LIGHT_TURNS) seen.problems.push(`the return: the light on him turned ${e.turns} times, a flicker`);
 }
 
 /** Both ways again, each skipped by Space part way: the rise must go straight on to the dark, the throw to his own
@@ -281,14 +358,16 @@ async function skipped(lab: Lab, seen: Seen): Promise<void> {
   pressed = false;
   const skipThrow = (): boolean => {
     const step = wayStep();
-    if (pressed || step?.kind !== 'thrown' || step.since < SKIP_AT * THROWN.for) return false;
+    if (pressed || step?.kind !== 'cracking' || step.since < SKIP_AT * EMERGE.cracks) return false;
     return (pressed = true);
   };
   const backRead = fresh();
   await readWay(lab, seen, backRead, () => pressed && !wayStep(), 'skip-back', null, skipThrow);
   if (wayStep()) seen.problems.push(`the throw skipped by Space: still ${wayStep()!.kind}`);
+  if (G.player.land > 0 || crackedNow() > 0) seen.problems.push(`the return skipped: left landed ${G.player.land.toFixed(2)}, `
+    + `cracked ${crackedNow().toFixed(2)}`);
   await glideBack(lab, backRead);
-  seen.lines.push(`the throw skipped by Space: done, the camera given back moving ${backRead.jump.toFixed(2)} m a frame `
+  seen.lines.push(`the return skipped by Space as the stone cracked: done, the camera given back moving ${backRead.jump.toFixed(2)} m a frame `
     + 'at the most');
   if (backRead.jump > JUMP) seen.problems.push(`the throw skipped: the camera moved ${backRead.jump.toFixed(2)} m in a frame`);
 }
@@ -301,6 +380,7 @@ export async function trialShots(lab: Lab, options: TrialShotsOptions): Promise<
   const seen: Seen = { lines: [], problems: [], moments: [] };
   await lab.reduceMotion(false);
   holdOldShots(options.canary);
+  if (rise.EMERGE_HOLD) rise.EMERGE_HOLD.plain = options.canary;
   try {
     await intoChamber(lab);
     if (await begin(lab, seen)) {
@@ -310,6 +390,7 @@ export async function trialShots(lab: Lab, options: TrialShotsOptions): Promise<
     if (!options.canary) await skipped(lab, seen);
   } finally {
     holdOldShots(false);
+    if (rise.EMERGE_HOLD) rise.EMERGE_HOLD.plain = false;
     await lab.reduceMotion(true);
     await toVillage(lab);
   }

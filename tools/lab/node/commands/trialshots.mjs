@@ -10,7 +10,9 @@ export default {
     + 'its edges and the camera wide of him, at its moments pictured and him shown (nothing between), and given back '
     + 'the camera gliding, never jumping; then both skipped by Space part way. Run it for each hero (`--class`) and on '
     + 'both screens (`--screens 1920x1080@1,844x390@3`); `--canary` puts the old shots back (close beside him, cut '
-    + 'back to the views), which must read too close and a jump',
+    + 'back to the views), which must read too close and a jump. The return (round 19): the stone must crack whole, '
+    + 'burst once, he must land on a knee and a fist and rise, the light on him swelling once; the canary leaves the '
+    + 'burst out',
   help: 'the way to the Trial and back as shots: framed, wide, shown, glided back, skippable',
   options: {
     canary: { kind: 'switch', help: 'the old shots back (close, cut back): they must read too close and a jump' },
