@@ -49,9 +49,11 @@ export function wakeStone(): void {
  */
 export const STONE_WAKE: {
   veins: number; afloat: number; shards: number | readonly number[]; rings: number; beam: number; shock: number;
-} = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0 };
+  /** its shards' dance (s since it began; -1: none), game/chamberWake.ts's after the beam (`DANCE`) */
+  dance: number;
+} = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0, dance: -1 };
 /** the stone as built, awake: what the Deep's reads */
-const WOKEN: typeof STONE_WAKE = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0 };
+const WOKEN: typeof STONE_WAKE = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0, dance: -1 };
 /** how many shards float round it (`lab chamberwake` reads them by name, `shard k`) */
 export const SHARDS = 9;
 /** how it rests asleep: its height over the altar's top (m) and how far it leans (rad about z) */
@@ -62,11 +64,33 @@ const SHOCK = { reach: 9, wide: 0.5 };
 /**
  * Its tricks once awake (round 21: "the stone does tricks now and then; one in answer to use, and one when he comes
  * near"): its shards wound into a rising spiral round it (touched), drawn toward him and back (as he comes near), or
- * laid out in a flat ring that turns (now and then, every `every` s or so). Each is `for` s, eased in and out, as
- * slow as its veins' breath: nothing flashes.
+ * now and then (every `every` s or so) one of the idle ones: laid out in a flat ring that turns, spun up into a
+ * vortex over it, flung out in a burst and drawn back, or sent to circle him (round 22, Kenneth: "spinning around the
+ * character, orbits, spirals, bursts... different tricks that look cool"). Each is `for` s, eased in and out; the
+ * shards spin fast, but nothing large flashes.
  */
-export type Trick = 'spiral' | 'greet' | 'ring';
+export type Trick = 'spiral' | 'greet' | 'ring' | 'vortex' | 'burst' | 'orbit';
 const TRICK = { for: 4.2, every: [22, 36] as const, ring: 2.0, spiral: { reach: 1.5, rise: 2.4, turns: 1.5 } };
+/** the tricks it plays of itself now and then, one at random */
+const IDLE_TRICKS: readonly Trick[] = ['ring', 'vortex', 'burst', 'orbit'];
+/**
+ * Its shards' dance as the beam wakes it (round 22, Kenneth: "not rock by rock: all together, much faster... spinning
+ * in different ways, spinning around the character, orbits, spirals, bursts"): all off their heap at once, then each
+ * phase from `at` s, blended in from the one before over `blend` s: tumbling round it on tilted rings like a
+ * gyroscope's, spun up into a vortex over it, flown to him to circle him in a helix, burst out from him, and spiralled
+ * home to their orbits, let go into them by `home` s.
+ */
+const DANCE = {
+  phases: [
+    { at: 0, blend: 0, what: 'gyro' }, { at: 2.5, blend: 0.7, what: 'vortex' }, { at: 5.4, blend: 1.1, what: 'helix' },
+    { at: 9.7, blend: 0.25, what: 'burst' }, { at: 10.5, blend: 1.0, what: 'home' },
+  ] as const,
+  gyro: { reach: 1.8, speed: 5.2 }, vortex: { low: 0.7, wide: 1.9, rise: 3.4, speed: 6.5 },
+  helix: { reach: 1.7, low: 0.3, rise: 2.0, speed: 3.6 }, burst: { far: 3.4 }, home: 13.7, lets: 2.2,
+} as const;
+type DancePhase = (typeof DANCE.phases)[number]['what'];
+/** the middle of its shards as last drawn (the world: what the hero looks at as they dance, game/chamberWake.ts) */
+export const SHARD_MIDDLE = new Vec3(STONE.x, 2.4, STONE.z);
 /** the trick asked for, played from its next frame (none while it's asleep) */
 let trickAsked: Trick | null = null;
 /** The stone asked to play `trick` (`lab chamberwake` asks for each). */
@@ -185,9 +209,16 @@ function shaftGeometry(): Geometry {
   return g;
 }
 
-/** Where shard `k` stands in `trick` at `t`, `share` of the way through it (the stone's frame), into `into`. */
-function trickSpot(trick: Trick, k: number, t: number, share: number, toward: Vec3, into: Vec3): Vec3 {
+/** Where shard `k` stands in `trick` at `t`, `share` of the way through it (the stone's frame; `him` his chest in
+ *  it), into `into`. */
+function trickSpot(trick: Trick, k: number, t: number, share: number, him: Vec3, into: Vec3): Vec3 {
   const u = k / SHARDS;
+  if (trick === 'vortex') return danceAt('vortex', k, t, him, into);
+  if (trick === 'orbit') return danceAt('helix', k, t, him, into);
+  if (trick === 'burst') {
+    const a = u * TAU + t * 1.4, r = TRICK.ring + DANCE.burst.far * Math.sin(Math.PI * Math.min(1, share * 1.6));
+    return into.set(Math.sin(a) * r, STONE.float + 0.4 * Math.sin(a * 2 + t), Math.cos(a) * r);
+  }
   if (trick === 'spiral') {
     const a = (u * TRICK.spiral.turns + share) * TAU, r = TRICK.spiral.reach * (1.2 - u * 0.5);
     return into.set(Math.sin(a) * r, STONE.float - 1.2 + u * TRICK.spiral.rise, Math.cos(a) * r);
@@ -197,8 +228,64 @@ function trickSpot(trick: Trick, k: number, t: number, share: number, toward: Ve
     return into.set(Math.sin(a) * TRICK.ring, STONE.float + 0.2, Math.cos(a) * TRICK.ring);
   }
   // (greet: gathered in a fan on his side of it, at his chest's height, bobbing)
-  const fan = (u - 0.5) * 1.6, side = Math.atan2(toward.x, toward.z) + fan;
+  const fan = (u - 0.5) * 1.6, side = Math.atan2(him.x, him.z) + fan;
   return into.set(Math.sin(side) * 2.3, 1.5 + 0.25 * Math.sin(t * 1.2 + k), Math.cos(side) * 2.3);
+}
+
+const _gyro = new Vec3();
+/** Where shard `k` stands in a dance's phase at `d` s (the stone's frame; `him` his chest in it), into `into`. */
+function danceAt(what: DancePhase, k: number, d: number, him: Vec3, into: Vec3): Vec3 {
+  const u = k / SHARDS, way = k % 2 ? 1 : -1;
+  switch (what) {
+    case 'gyro': {
+      // (each on a ring of its own tilt, the rings themselves turning: a gyroscope's)
+      const g = DANCE.gyro, a = u * TAU + d * g.speed * way, tilt = 0.35 + (k % 3) * 0.6, turn = k * 0.7 + d * 0.9;
+      _gyro.set(Math.cos(a) * g.reach, 0, Math.sin(a) * g.reach);
+      const y = _gyro.z * Math.sin(tilt), z = _gyro.z * Math.cos(tilt), x = _gyro.x;
+      return into.set(x * Math.cos(turn) + z * Math.sin(turn), STONE.float + y, z * Math.cos(turn) - x * Math.sin(turn));
+    }
+    case 'vortex': {
+      // (a funnel over it: narrow at its foot and wide at its top, all going round one way, fast)
+      const v = DANCE.vortex, a = u * TAU * 2 + d * v.speed, r = v.low + (v.wide - v.low) * u;
+      return into.set(Math.sin(a) * r, STONE.float - 1.0 + u * v.rise, Math.cos(a) * r);
+    }
+    case 'helix': {
+      // (round him, each a turn up the one before: a helix turning about him)
+      const h = DANCE.helix, a = u * TAU * 1.5 + d * h.speed;
+      return into.set(him.x + Math.sin(a) * h.reach, h.low + u * h.rise, him.z + Math.cos(a) * h.reach);
+    }
+    case 'burst': {
+      // (flung out from him, still turning)
+      const h = DANCE.helix, a = u * TAU * 1.5 + d * h.speed * 0.6;
+      const k01 = Math.min(1, Math.max(0, (d - DANCE.phases[3].at) / 0.8)), out = 1 - (1 - k01) ** 3;
+      const r = h.reach + DANCE.burst.far * out;
+      return into.set(him.x + Math.sin(a) * r, h.low + u * h.rise + out * 1.2, him.z + Math.cos(a) * r);
+    }
+    case 'home': {
+      // (spiralled in to the stone from far out, the reach drawn in as it goes)
+      const span = DANCE.home - DANCE.phases[4].at, k01 = Math.min(1, Math.max(0, (d - DANCE.phases[4].at) / span));
+      const a = u * TAU + d * 3.2 * (1 - k01 * 0.6), r = 5.2 - 3.0 * k01 * k01 * (3 - 2 * k01);
+      return into.set(Math.sin(a) * r, STONE.float - 0.6 + u * 1.4, Math.cos(a) * r);
+    }
+  }
+}
+
+const _was = new Vec3();
+/** Where shard `k` dances at `d` s (the stone's frame), each phase blended in from the one before, into `into`;
+ *  its weight over its orbit (0 to 1: in at once, let go into its orbit by `DANCE.home`). */
+function danceSpot(k: number, d: number, him: Vec3, into: Vec3): number {
+  const phases = DANCE.phases;
+  let i = 0;
+  while (i + 1 < phases.length && phases[i + 1].at <= d) i++;
+  danceAt(phases[i].what, k, d, him, into);
+  const blend = phases[i].blend, since = d - phases[i].at;
+  if (i > 0 && since < blend) {
+    const m = since / blend, eased = m * m * (3 - 2 * m);
+    danceAt(phases[i - 1].what, k, d, him, _was);
+    into.lerp(_was, 1 - eased);
+  }
+  const lets = Math.max(0, Math.min(1, (DANCE.home - d) / DANCE.lets));
+  return lets * lets * (3 - 2 * lets);
 }
 
 /** A mote of light left behind a shard in flight, at `at` (the stone's frame). */
@@ -384,7 +471,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     if (!awake) trickAsked = null;
     else {
       nextTrick -= dt;
-      if (!trickAsked && !trick && nextTrick <= 0) trickAsked = 'ring';
+      if (!trickAsked && !trick && nextTrick <= 0) trickAsked = IDLE_TRICKS[Math.floor(rand(0, IDLE_TRICKS.length))];
       if (trickAsked && !trick) trick = { trick: trickAsked, at: t };
       trickAsked = null;
     }
@@ -395,7 +482,9 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     }
     trickNow = trick && { trick: trick.trick, share: playing };
     const trickWeight = trick ? Math.sin(Math.PI * playing) ** 2 : 0;
-    if (p && trick?.trick === 'greet') towardHim.set(p.x - STONE.x, 0, p.z - STONE.z).normalize();
+    // (his chest, in the stone's frame: what greets him and what circles him reach for)
+    if (p) towardHim.set(p.x - STONE.x, 1.3, p.z - STONE.z);
+    const dancing = wake.dance >= 0 && wake.dance < DANCE.home;
     const veins = wake.veins, lifted = wake.afloat, risen = lifted * lifted * (3 - 2 * lifted);
     // (its black hole: grown out of it as it opens, the disc spun faster the wider it is, its veins let go)
     const open = mawOpen * mawOpen * (3 - 2 * mawOpen);
@@ -438,6 +527,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     shock.scale.setScalar(0.3 + SHOCK.reach * spread);
     shockLook.opacity = spread > 0 && spread < 1 ? Math.max(0.01, 0.9 * (1 - spread) ** 1.5) : 0.01;
     const pulled = PULL.share, eased = pulled * pulled * (3 - 2 * pulled);
+    SHARD_MIDDLE.set(0, 0, 0);
     shards.forEach((s, k) => {
       const a = s.at + shardTurn * s.speed;
       const out = 1 + 0.12 * stirred + 0.3 * swell;
@@ -447,6 +537,15 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       if (trick && trickWeight > 0) {
         trickSpot(trick.trick, k, t, playing, towardHim, spot);
         s.piece.position.lerp(spot, trickWeight);
+        if (trick.trick !== 'ring' && trick.trick !== 'greet') s.piece.rotation.x += trickWeight * t * 3;
+      }
+      // (the waking's dance: drawn into it at once, let go into its orbit at its end, spinning fast, a trail behind)
+      if (dancing) {
+        const weight = danceSpot(k, wake.dance, towardHim, spot);
+        s.piece.position.lerp(spot, weight);
+        const fast = 3 + (k % 3) * 2.2;
+        s.piece.rotation.set(t * fast, t * fast * 0.7 * (k % 2 ? 1 : -1) + s.phase, t * fast * 0.4);
+        if (weight > 0.1 && Math.random() < dt * 24) trail(s.piece.position);
       }
       // (asleep, on its heap; woken, up off it on an arc to its orbit, a trail of light behind it as it flies)
       const share = typeof wake.shards === 'number' ? wake.shards : wake.shards[k] ?? 1;
@@ -462,6 +561,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
         );
         if (share > 0.02 && Math.random() < dt * 30) trail(spot);
       }
+      SHARD_MIDDLE.add(s.piece.position);
       if (!eased) {
         s.piece.scale.copy(s.size);
         return;
@@ -477,6 +577,9 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       s.piece.scale.copy(s.size).multiplyScalar(1 + ROUND_HIM.grow * eased);
       s.piece.rotation.y += eased * t * 1.5;
     });
+    SHARD_MIDDLE.multiplyScalar(1 / shards.length);
+    SHARD_MIDDLE.x += STONE.x;
+    SHARD_MIDDLE.z += STONE.z;
     shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05)) * wake.beam;
   });
   return { group: stone, pulse: () => glow };

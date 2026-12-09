@@ -9,8 +9,12 @@
 //   the shot list says, none longer than 5 s, the hero posed through it, played with motion (the lab's pages ask
 //   for less, under which it plays its four still shots: each read too); then E held at the stair for real, which
 //   must begin it and leave him held, and Space, which must skip it and give him back with the ruins open;
-// - alive: every rune lit, the depths' light held, the lanterns lit, the door open, the portal turning.
-// Its canary: the ruins read as dormant drawn awake, and the stair's lock let go: both must be caught.
+// - alive: every rune lit, the depths' light held, the lanterns lit, the door open, the portal turning;
+// - round 22: a flying stone's steps smooth on a song clock stepped as the browser's (`sceneMotion.ts`), his head
+//   within `LOOK_MOST` of what each shot looks at, and no music after it while he waits by the ruins, the village's
+//   back once he walks away.
+// Its canaries (`--canary dormant|smooth|look|hush`): the ruins read as dormant drawn awake and the stair's lock let
+// go; the clock read raw off the song; his head left as his own pose has it; the hush let go: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
@@ -19,14 +23,28 @@ import { villageObject } from '../../../src/game/village';
 import { lockRoom } from '../../../src/game/rooms';
 import { holdHour } from '../../../src/game/clock';
 import { trialsLock, type TrialsQuestApi } from '../../../src/game/trialsQuest';
-import { holdWake, SHOTS, STILL_SHOTS, WAKE, wakeShown, wakingNow } from '../../../src/game/ruinsWake';
+import {
+  dropHush, feedWake, holdWake, SHOTS, STILL_SHOTS, WAKE, wakeHushed, wakeMusic, wakeShown, wakingNow,
+} from '../../../src/game/ruinsWake';
+import { SCENE_CLOCK } from '../../../src/game/sceneClock';
+import { SCENE_LOOK } from '../../../src/entities/scenePose';
+import {
+  chunkedSong, JUDDER_MOST, LOOK_MOST, lookOff, smoothnessOf, smoothSaid, type Smoothness,
+} from './sceneMotion';
 import { pooledLights } from '../../../src/fx/lights';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { stand } from './houses';
 
+/** Which canary `lab ruinswake` plays, if one. */
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush';
 /** What `lab ruinswake` is asked. */
-export interface RuinsWakeOptions { canary: boolean }
+export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
+
+/** when the smoothness is read from (s on the song: the first lost stone lifting and flying home) */
+const SMOOTH_FROM = 16.2;
+/** how far from the stair's head he's walked to let the hush go (m, past `HUSH.leave`) */
+const WALKED_OFF = 40;
 
 /** frames to let a state settle, frames E is held at the stair, frames given the cutscene to begin and to skip */
 const SETTLE = 30, HOLD_E = 75, BEGIN = 40;
@@ -161,6 +179,86 @@ async function atStair(lab: Lab): Promise<void> {
   await stand(lab, crack.stand, CRACK.facing + Math.PI);
 }
 
+/** The first lost stone read flying home, the cutscene on its own clock fed a song clock stepped as the browser's. */
+async function smoothnessNow(lab: Lab): Promise<Smoothness> {
+  const stone = RUINS_WAKE.stair?.wake.lost[0]?.mesh;
+  if (!stone) throw new Error('lab: ruinswake: the stair has no lost stones');
+  holdWake(SMOOTH_FROM);
+  await lab.step(4);
+  feedWake(chunkedSong(SMOOTH_FROM));
+  const read = await smoothnessOf(lab, () => stone);
+  holdWake(null);
+  await lab.step(4);
+  return read;
+}
+
+/** A flying stone's steps smooth on the browser's song clock. */
+async function smoothCheck(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  const read = await smoothnessNow(lab);
+  lines.push(`a stone flying home, the song's clock in ${10} ms chunks: ${smoothSaid(read)}`);
+  if (read.mean < 0.002) problems.push('the stone read for its smoothness never moved');
+  if (read.judder > JUDDER_MOST) problems.push(`the stone flies in judders (${(read.judder * 100).toFixed(0)}%)`);
+}
+
+/** No music after the cutscene while he waits by the ruins, the village's once he walks away. */
+async function hushCheck(lab: Lab, lines: string[], problems: string[]): Promise<boolean> {
+  const quiet = wakeHushed() && wakeMusic()?.track === null;
+  lines.push(`after it, by the stair: ${quiet ? 'no music' : `music: ${wakeMusic()?.track ?? 'the village\'s'}`}`);
+  if (!quiet) problems.push('the music came back as the cutscene ended, by the ruins');
+  const head = world([0, 0, 0]), way = Math.atan2(-head.x, -head.z);
+  G.player.pos.x = head.x + Math.sin(way) * WALKED_OFF;
+  G.player.pos.z = head.z + Math.cos(way) * WALKED_OFF;
+  await lab.step(SETTLE);
+  const back = !wakeHushed() && wakeMusic() === null;
+  lines.push(`walked ${WALKED_OFF} m off: ${back ? 'the village\'s music back' : 'still hushed'}`);
+  if (!back) problems.push('the hush held after he walked away');
+  await atStair(lab);
+  return quiet;
+}
+
+/** A canary of the round's motion: the clock read raw, his head left alone, or the hush let go. */
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush'): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  quest().setRuins('key');
+  await atStair(lab);
+  await lab.reduceMotion(false);
+  await lab.step(SETTLE);
+  if (canary === 'smooth') {
+    SCENE_CLOCK.raw = true;
+    const read = await smoothnessNow(lab).finally(() => { SCENE_CLOCK.raw = false; });
+    const caught = read.judder > JUDDER_MOST;
+    lines.push(`canary: the clock read raw off the song: ${smoothSaid(read)}, ${caught ? 'caught' : 'missed'}`);
+    if (!caught) problems.push('canary: a stone flying on the raw song clock read smooth');
+  } else if (canary === 'look') {
+    SCENE_LOOK.off = true;
+    let away = 0;
+    try {
+      for (const [k, shot] of SHOTS.entries()) {
+        holdWake((shot.at + (SHOTS[k + 1]?.at ?? WAKE.for)) / 2);
+        await lab.step(20);
+        const off = lookOff(wakeShown()?.lookAt ?? null);
+        if (off === null || off > LOOK_MOST) away++;
+      }
+    } finally {
+      SCENE_LOOK.off = false;
+      holdWake(null);
+    }
+    lines.push(`canary: his head left alone: ${away} shot(s) looking away, ${away ? 'caught' : 'missed'}`);
+    if (!away) problems.push('canary: a head that never turned read as looking at what happens');
+  } else {
+    holdWake(2);
+    await lab.step(4);
+    holdWake(null);
+    dropHush();
+    await lab.step(4);
+    const quiet = wakeHushed() && wakeMusic()?.track === null;
+    lines.push(`canary: the hush let go: ${quiet ? 'missed' : 'caught, the music back by the stair'}`);
+    if (quiet) problems.push('canary: the hush let go read as silence');
+  }
+  await lab.reduceMotion(true);
+  return { text: lines.join('\n'), problems, moments: [] };
+}
+
 /** `lab ruinswake`: the ruins dormant, the key's prompt, the cutscene's every shot, the ruins alive. */
 export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
@@ -170,8 +268,11 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   holdHour(22);
   // --- dormant ---
   api.setRuins('dormant');
-  const isOpen = RUINS_WAKE.isOpen;
-  if (options.canary) RUINS_WAKE.isOpen = () => true;
+  const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
+  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'hush') {
+    return motionCanary(lab, options.canary);
+  }
+  if (dormantCanary) RUINS_WAKE.isOpen = () => true;
   await atStair(lab);
   await lab.step(SETTLE);
   const dormant = shownNow();
@@ -187,7 +288,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   if (dormant.portal > 0) dead.push('the portal shown');
   if (!dormant.rubble) dead.push('no fallen stone at its foot');
   if (dormant.stonesHome > 0) dead.push(`${dormant.stonesHome} of the gate's stones home`);
-  if (options.canary) {
+  if (dormantCanary) {
     const caught = dead.length ? `caught (${dead.join(', ')})` : 'missed';
     lines.push(`canary: the ruins drawn awake while dormant: ${caught}`);
     if (!dead.length) problems.push('canary: dormant ruins drawn awake went unseen');
@@ -197,7 +298,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
     moments.push(...await pictured(lab, 'dormant'));
   }
   // --- E at the stair, dormant: refused, sent to Hollis ---
-  if (options.canary) lockRoom('trials', () => null);
+  if (dormantCanary) lockRoom('trials', () => null);
   await atStair(lab);
   const line = api.lockedLine();
   await lab.step(HOLD_E, () => ({ keys: ['e'] }));
@@ -205,7 +306,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   const wentDown = G.arena.room === 'trials';
   const where = wentDown ? 'took him down' : 'he stays in the village';
   lines.push(`E held at the dormant stair: ${where}, "${line ?? 'none'}"`);
-  if (options.canary) {
+  if (dormantCanary) {
     lines.push(`canary: the stair's lock let go: ${wentDown ? 'caught, it took him down' : 'missed'}`);
     if (!wentDown) problems.push('canary: the stair let go of its lock took nobody down');
     lockRoom('trials', trialsLock);
@@ -238,6 +339,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   if (SHOTS.length < 10) problems.push(`only ${SHOTS.length} shots`);
   await lab.reduceMotion(false);
   await keySeen(lab, lines, problems);
+  await smoothCheck(lab, lines, problems);
   for (const [k, shot] of SHOTS.entries()) {
     const end = SHOTS[k + 1]?.at ?? WAKE.for, mid = (shot.at + end) / 2;
     holdWake(mid);
@@ -248,6 +350,9 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
       problems.push(`at ${mid.toFixed(1)} s the cutscene shows shot ${(now?.shot ?? -2) + 1}, not ${k + 1}`);
     }
     if (!G.player.scenePose) problems.push(`shot ${k + 1}: the hero holds no pose`);
+    const off = lookOff(now?.lookAt ?? null);
+    lines.push(`  shot ${k + 1}: his head ${off === null ? 'looks at nothing' : `${off.toFixed(0)} deg off what it shows`}`);
+    if (off === null || off > LOOK_MOST) problems.push(`shot ${k + 1}: his head looks away from what happens`);
     moments.push(await lab.screen(`ruinswake-shot-${String(k + 1).padStart(2, '0')}`,
       [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]));
   }
@@ -274,6 +379,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
     + `${api.open() ? 'open' : 'shut'} for good`);
   if (!skipped || !freed) problems.push('Space never skipped the cutscene or let him go');
   if (!api.open()) problems.push('the cutscene left the door shut');
+  await hushCheck(lab, lines, problems);
   // --- alive ---
   await lab.step(SETTLE * 2);
   const alive = shownNow();

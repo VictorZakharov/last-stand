@@ -1244,13 +1244,34 @@ let darkened = 0;
 export function darkenFrame(share: number): void { darkened = Math.min(1, Math.max(0, share)); }
 /** How far the frame is darkened to black now (a harness reads it). */
 export const frameDarkened = (): number => darkened;
+/** A place's light as its mood asks (round 22, Kenneth: the ruins and the chamber "DARKER while dormant ... then
+ *  BRIGHTER as things come alive"): the exposure a place asks for this frame (`liftScene`), eased toward at
+ *  `LIFT.rate` a second so it never pops, and back to 1 once nothing asks (`LIFT.lets` s after the last ask). */
+const LIFT = { rate: 0.9, lets: 0.2, least: 0.4, most: 1.4 } as const;
+const lift = { now: 1, wanted: 1, askedAt: -Infinity, time: 0 };
+/** The frame's exposure asked to be `k` (1 as ever, under it darker): asked each frame it's wanted. */
+export function liftScene(k: number): void {
+  lift.wanted = Math.min(LIFT.most, Math.max(LIFT.least, k));
+  lift.askedAt = G.time;
+}
+/** The frame's exposure as a place's mood has it now (a harness reads it). */
+export const sceneLift = (): number => lift.now;
+/** The lift eased one frame on (by the game's clock, so a held frame holds it). */
+function stepLift(): number {
+  const dt = Math.min(0.1, Math.max(0, G.time - lift.time));
+  lift.time = G.time;
+  const wanted = G.time - lift.askedAt > LIFT.lets ? 1 : lift.wanted;
+  const step = LIFT.rate * dt;
+  lift.now += Math.max(-step, Math.min(step, wanted - lift.now));
+  return lift.now;
+}
 /** The grade's look as handed to the engine: photo mode's, or a neutral one darkened by `darkened`, or none. */
 function lookNow(u: typeof grade.uniforms, bloom: number): FrameLook {
-  const photo = u.uPhoto.value > 0.5;
-  if (!photo && darkened <= 0) return { ...NEUTRAL_LOOK, bloom };
-  if (!photo) return { ...NEUTRAL_LOOK, on: true, exposure: 1 - darkened, bloom };
+  const photo = u.uPhoto.value > 0.5, lifted = stepLift();
+  if (!photo && darkened <= 0 && Math.abs(lifted - 1) < 1e-4) return { ...NEUTRAL_LOOK, bloom };
+  if (!photo) return { ...NEUTRAL_LOOK, on: true, exposure: lifted * (1 - darkened), bloom };
   return {
-    on: true, exposure: u.uExposure.value * (1 - darkened), contrast: u.uContrast.value,
+    on: true, exposure: u.uExposure.value * lifted * (1 - darkened), contrast: u.uContrast.value,
     saturation: u.uSaturation.value, filterLo: u.uFilterLo.value, filterHi: u.uFilterHi.value,
     filterMix: u.uFilterMix.value, blur: u.uBlur.value, focusY: u.uFocusY.value, focusBand: u.uFocusBand.value,
     bloom,

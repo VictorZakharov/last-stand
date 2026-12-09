@@ -2,8 +2,10 @@
 // glowing, entry closed, and blocked off... small cutscene of the ruins starting to form, symbols appear, entry opens
 // up, blue effect appears, everything starts to work"; game/ruinsWake.ts plays it, world/places/ruins.ts holds it):
 // - the gate's lost stones: the east pillar's two top drums and its cap, and the arch's ring from the west pillar's
-//   springing over to the east, lying fallen in the court and the grass while the ruins sleep, lifted and laid home
-//   one by one as they wake (`homeStone`), each with a cold glow on it as it flies;
+//   springing over to the east, lying fallen in the court and the grass while the ruins sleep, each lifted off the
+//   ground, hovering a moment turning, flown home on an arc a little past its place and settled down into it
+//   (`flight`: round 22, Kenneth, "eased arcs, a proper floating motion, overlap and settle"), a cold glow on it
+//   while it flies;
 // - the sunken door: two stone leaves shut in the doorway behind the arch, a seal of light where they meet (its rune
 //   lit as the key turns), drawn apart into the walls as it opens;
 // - the portal: a swirl of the chamber's cold light in the doorway, blooming as the door opens, turning slowly after;
@@ -62,8 +64,11 @@ export interface WakeLook {
   life: number;
   /** the share of the stair's runes lit, one by one in their order (world/trials/stair.ts's `runes`) */
   runes: number;
-  /** the fallen stone choking the stair's foot cleared (0: it lies there) */
+  /** the fallen stone choking the stair's foot lifted off and gone (0: it lies there; by 0.6 it hovers, shaking, and
+   *  past `RUBBLE.gone` it's burst to dust and gone) */
   rubble: number;
+  /** the share of the ruins' lanterns lit, one by one from the stair outward (places/ruins.ts) */
+  lanterns: number;
   /** how far each lost stone is on its way home, by its place in `StairWake.lost` (one number: every stone so) */
   stones: number | readonly number[];
   /** the seal's rune lit as the key turns */
@@ -82,6 +87,12 @@ export interface WakeLook {
  *  as the west pillar's springing stones are laid: world/trials/stair.ts), how far the arch's stones lie from the gate
  *  fallen (m), and how high a stone flies over its way home (m) */
 const LOST = { drum: 0.62, step: 0.22, firstArch: 3, lastArch: 13, spread: 3.2, arc: 1.6 } as const;
+/** A lost stone's flight home, as shares of its own time (0 to 1): lifted off the ground `lift` m by `lifted`,
+ *  hovering and turning till `leaves`, flown home by `lands` to `over` m above its place, and settled down into it
+ *  by its end; its hover's sway (rad) and how many whole turns it takes about its upright as it flies. */
+export const FLIGHT = { lift: 0.55, lifted: 0.22, leaves: 0.3, lands: 0.86, over: 0.1, sway: 0.18, turns: 1 } as const;
+/** the rubble: how high it lifts (m), how hard it shakes (m) and when it's burst away (its share) */
+export const RUBBLE = { lift: 0.45, shake: 0.03, gone: 0.72 } as const;
 /** the door's leaves: how thick (m), how far behind the back wall's inner face they stand (m: in the doorway, the
  *  wall's thickness round them, before the mist's first veil), how far each is drawn into its wall as the door opens
  *  (a share of the door's half width) */
@@ -322,6 +333,34 @@ const smooth = (t: number): number => {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
 };
+/** Eased in and out more softly at both ends (0 to 1): a body's start and stop. */
+const softer = (t: number): number => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * c * (c * (c * 6 - 15) + 10);
+};
+/** `t`'s share of the way from `a` to `b` (0 before, 1 after). */
+const within = (t: number, a: number, b: number): number => Math.max(0, Math.min(1, (t - a) / (b - a)));
+
+const _from = new Vec3(), _to = new Vec3();
+/** Where lost stone `s` is, `k` of the way through its flight (`FLIGHT`), into its mesh's place and turn. */
+function flight(s: LostStone, k: number, seed: number): void {
+  const lifted = softer(within(k, 0, FLIGHT.lifted)), along = softer(within(k, FLIGHT.leaves, FLIGHT.lands));
+  const settled = softer(within(k, FLIGHT.lands, 1));
+  // (from over where it lay, lifted, to a little over its home, then down into it)
+  _from.copy(s.fallen.at).setY(s.fallen.at.y + FLIGHT.lift * lifted);
+  _to.copy(s.home.at).setY(s.home.at.y + FLIGHT.over * (1 - settled));
+  const at = s.mesh.position.copy(_from).lerp(_to, along);
+  at.y += Math.sin(Math.PI * along) * LOST.arc;
+  // (hovering it sways, turning a little as if found by the light; flying it turns over to how it's laid home)
+  const hover = Math.sin(Math.PI * within(k, FLIGHT.lifted * 0.5, FLIGHT.leaves + 0.1));
+  const sway = FLIGHT.sway * hover * Math.sin(k * 9 + seed);
+  const turnBy = (from: number, to: number): number => from + (to - from) * along;
+  s.mesh.rotation.set(
+    turnBy(s.fallen.turn.x, s.home.turn.x) + sway,
+    turnBy(s.fallen.turn.y, s.home.turn.y) + FLIGHT.turns * TAU * along * (seed % 2 ? 1 : -1),
+    turnBy(s.fallen.turn.z, s.home.turn.z) + sway * 0.6,
+  );
+}
 
 /** A moving part's matrix made from its place, turn and size: the village freezes all it builds (`standStill` in
  *  world/props.ts), the stair with it, and a part placed without it stands where it was built. */
@@ -332,16 +371,11 @@ const placed = (part: Node): void => part.updateMatrix();
 export function lookWake(w: StairWake, look: WakeLook, t: number, eye: Vec3 | null): void {
   // (the lost stones, each on an arc from where it fell to its home, turning as it flies; its glow while it does)
   w.lost.forEach((s, i) => {
-    const k = smooth(stoneShare(look.stones, i));
-    const at = s.mesh.position.copy(s.fallen.at).lerp(s.home.at, k);
-    at.y += Math.sin(Math.PI * k) * LOST.arc;
-    s.mesh.rotation.set(
-      s.fallen.turn.x + (s.home.turn.x - s.fallen.turn.x) * k,
-      s.fallen.turn.y + (s.home.turn.y - s.fallen.turn.y) * k,
-      s.fallen.turn.z + (s.home.turn.z - s.fallen.turn.z) * k,
-    );
+    const k = stoneShare(look.stones, i);
+    flight(s, k, i);
+    const at = s.mesh.position;
     placed(s.mesh);
-    const flying = k > 0.001 && k < 0.999;
+    const flying = k > 0.001 && k < 0.97;
     s.glow.visible = flying;
     if (flying) {
       s.glow.position.copy(at);
@@ -393,7 +427,7 @@ export function lookWake(w: StairWake, look: WakeLook, t: number, eye: Vec3 | nu
 /** The wake all asleep (the ruins dormant) or all awake. */
 export const wakeAll = (awake: boolean): WakeLook => {
   const k = awake ? 1 : 0;
-  return { life: k, runes: k, rubble: k, stones: k, seal: 0, open: k, portal: k, storm: 0, key: null };
+  return { life: k, runes: k, rubble: k, lanterns: k, stones: k, seal: 0, open: k, portal: k, storm: 0, key: null };
 };
 
 /** The ruins' wake as the game has it, read each frame by the ruins' updater (world/places/ruins.ts): the cutscene's
@@ -407,4 +441,6 @@ export const RUINS_WAKE: {
   fallen: Vec3[] | null;
   /** the stair as built (for a harness: `lab ruinswake` reads its glows, lanterns and wake) */
   stair: Stair | null;
-} = { look: null, isOpen: () => false, eye: null, tick: null, fallen: null, stair: null };
+  /** the ruins' lanterns' glass in the order they light, nearest the stair first (places/ruins.ts) */
+  lamps: Mesh[] | null;
+} = { look: null, isOpen: () => false, eye: null, tick: null, fallen: null, stair: null, lamps: null };

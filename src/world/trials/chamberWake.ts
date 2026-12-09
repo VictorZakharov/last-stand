@@ -1,7 +1,9 @@
 // The Stone Chamber asleep and waking (round 21, Kenneth: the chamber dormant till he first comes down, then
 // assembling to its song): asleep, the Wardens are sunk under the floor, the towers of rock under the water, the fall
-// dry, the seam dark, the cleft in the roof shut, the kerb and the flagstones lying low and loose, and the Waking
-// Stone resting on its altar, its shards heaped round it, no beam on it (world/trials/stone.ts `STONE_WAKE`). Each is
+// dry, the seam dark, the cleft in the roof shut, the crystals and the rim's lantern out, and the Waking Stone
+// resting on its altar, its shards heaped round it, no beam on it (world/trials/stone.ts `STONE_WAKE`). Round 22
+// (Kenneth: "cut the small stones moving an inch, show bigger things"): the kerb's and the flagstones' 3.5 cm settle
+// is gone, the crystals and the lantern lighting in its place (their lights' share, houses/trials.ts). Each is
 // woken by a share (0 asleep, 1 awake as built) set from one `ChamberLook`: game/chamberWake.ts's cutscene eases them
 // in time with the song; outside it the chamber is as its hero's save says. What moves is found by name in the built
 // room, kept out of its merge (`moving`) and its matrix made as it's placed (the room freezes what it builds:
@@ -11,31 +13,34 @@ import { STONE_WAKE } from './stone';
 import { DROP } from './shape';
 
 /** How far each part of the chamber is woken (0 asleep, 1 awake): the Wardens risen, the towers risen out of the
- *  water, the kerb and the flagstones settled, the fall running, the seam lit, the roof's cleft open, and the stone's
- *  (`STONE_WAKE`: its veins, its rise, its shards one by one, its rings, the beam, the shockwave). */
+ *  water, the crystals among the rocks lit (their glow and lights, houses/trials.ts), the rim's lantern lit, the fall
+ *  running, the seam lit, the roof's cleft open, and the stone's (`STONE_WAKE`: its veins, its rise, its shards, its
+ *  rings, the beam, the shockwave, and its shards' dance, s since it began, -1 none). */
 export interface ChamberLook {
-  statues: number; towers: number; settle: number; fall: number; seam: number; crack: number;
-  stone: { veins: number; afloat: number; shards: number | readonly number[]; rings: number; beam: number; shock: number };
+  statues: number; towers: number; crystals: number; lantern: number; fall: number; seam: number; crack: number;
+  stone: {
+    veins: number; afloat: number; shards: number | readonly number[]; rings: number; beam: number; shock: number;
+    dance: number;
+  };
 }
 
 /** The chamber all asleep, or all awake. */
 export const chamberAll = (awake: boolean): ChamberLook => {
   const k = awake ? 1 : 0;
   return {
-    statues: k, towers: k, settle: k, fall: k, seam: k, crack: k,
-    stone: { veins: k, afloat: k, shards: k, rings: k, beam: k, shock: 0 },
+    statues: k, towers: k, crystals: k, lantern: k, fall: k, seam: k, crack: k,
+    stone: { veins: k, afloat: k, shards: k, rings: k, beam: k, shock: 0, dance: -1 },
   };
 };
 
 /** how far under the water the Wardens' heads and the towers' tops are sunk asleep (m: the water is opaque, and
- *  sunk under the floor alone a Warden 34 m tall still stood across the drop), and how low the kerb and the
- *  flagstones lie (m) */
-const SUNK = { statues: 2, towers: 2, kerb: 0.22, flags: 0.035 };
+ *  sunk under the floor alone a Warden 34 m tall still stood across the drop) */
+const SUNK = { statues: 2, towers: 2 };
 
 /** What the room's waking moves, as found in it once it's built. */
 interface WakeParts {
   /** each part raised from asleep to its place: its node and how far it's sunk asleep (m) */
-  risers: { node: Node; sunk: number; kind: 'statues' | 'towers' | 'settle' }[];
+  risers: { node: Node; sunk: number; kind: 'statues' | 'towers' }[];
   /** each part faded in: its material and its opacity awake, and which share fades it */
   faders: { material: Material; full: number; kind: 'fall' | 'seam' }[];
   /** the roof's cleft (opened by its scale) */
@@ -70,8 +75,6 @@ export function readyWake(group: Node): void {
   for (const mesh of named(group, ['towers', 'tower crystals'])) {
     risers.push({ node: mesh, sunk: topOver(mesh, -DROP) + SUNK.towers, kind: 'towers' });
   }
-  for (const mesh of named(group, ['kerb'])) risers.push({ node: mesh, sunk: SUNK.kerb, kind: 'settle' });
-  for (const mesh of named(group, ['flagstones'])) risers.push({ node: mesh, sunk: SUNK.flags, kind: 'settle' });
   const faders: WakeParts['faders'] = [];
   for (const mesh of [...named(group, ['fall ']), ...named(group, ['crystal seam'])]) {
     const material = mesh.material as UnlitMaterial;
@@ -90,6 +93,9 @@ const smooth = (t: number): number => {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
 };
+
+/** The chamber as it's drawn now: the cutscene's look, else as the save says. */
+export const chamberNow = (): ChamberLook => CHAMBER_WAKE.look ?? chamberAll(CHAMBER_WAKE.isAwake());
 
 /** The chamber drawn as `look` says. */
 export function lookChamber(look: ChamberLook): void {

@@ -13,7 +13,7 @@
 // its foot, its glyphs, lanterns and the light up it are dark, its door sealed and the gate's stones lie fallen; as
 // the key turns they wake, as the cutscene has them (`RUINS_WAKE`), and stay awake after.
 // Built with the village's other places by world/places.ts.
-import { Mesh, Node, type Geometry, type Material } from '../../engine/api/index.ts';
+import { Mesh, Node, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE } from '../../data/trials';
 import { G } from '../../state';
@@ -21,7 +21,8 @@ import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
 import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
-import { lookWake, RUINS_WAKE, wakeAll } from '../trials/stairWake';
+import { lookWake, RUBBLE, RUINS_WAKE, wakeAll } from '../trials/stairWake';
+import { liftScene } from '../../core/renderer';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { flashFree, type LightSlot } from '../../fx/lights';
 import { AHEAD } from '../../engine/pipelinesAside';
@@ -55,6 +56,9 @@ const POST = { side: 0.32, tall: 2.3 };
  *  how near the hero must be for it to be held (m), and how long it outlasts the last frame that held it (s: the
  *  village's updaters stop as a run, a room or the hall is shown, and it goes out of itself then) */
 const DEPTHS = { up: 2.4, out: 2.6, night: 13, open: 8, reach: 15, near: 30, outlasts: 0.2 };
+/** the dormant ruins' gloom (round 22, Kenneth: "the cave should look DARKER while dormant"): the frame's exposure at
+ *  the stair's head while they sleep, eased back to the village's own by `far` m from it */
+const GLOOM = { at: 0.82, near: 8, far: 24 };
 
 /** The ruins and the stair. */
 export function build(kit: PlaceKit): void {
@@ -109,6 +113,13 @@ export function build(kit: PlaceKit): void {
   // (dead till the key turns: fallen stone at its foot, no glyph lit, no light, its lanterns dark, its door sealed;
   // woken, the glyphs and the light up it glow, brighter by night)
   const asleep = wakeAll(false), awake = wakeAll(true);
+  // (the ruins' lanterns, the stair's pillars' first, the posts' and the shrine's and colonnade's after: built below,
+  // ordered by their distance from the stair's head as the updater first runs, so they light from the stair outward)
+  const lamps: Mesh[] = [];
+  let lampOrder: Mesh[] | null = null;
+  const [headX, headZ] = fromStair(0, 0);
+  const rubbleY = stair.rubble.position.y;
+  const _lamp = new Vec3();
   // (what wakes is hidden till the key turns, and a hidden mesh compiles nothing: handed to the engine as it's built,
   // so its pipelines are made under the loading screen, never as the cutscene first shows the key)
   let handed = false;
@@ -137,9 +148,33 @@ export function build(kit: PlaceKit): void {
     stair.runes.mesh.geometry.setDrawRange(0, Math.round(look.runes * stair.runes.count) * stair.runes.per);
     stair.runes.mesh.visible = look.runes > 0;
     stair.breath.opacity = (0.57 + 0.28 * night) * breathe * life;
-    const lit = life > 0.5 ? M.lantern : M.lanternIron;
-    for (const glass of stair.glass) if (glass.material !== lit) glass.material = lit;
-    stair.rubble.visible = look.rubble < 0.5;
+    if (!lampOrder) {
+      const far = (glass: Mesh): number => {
+        glass.getWorldPosition(_lamp);
+        return Math.hypot(_lamp.x - headX, _lamp.z - headZ);
+      };
+      lampOrder = [...stair.glass, ...lamps].sort((a, b) => far(a) - far(b));
+      RUINS_WAKE.lamps = lampOrder;
+    }
+    const litCount = Math.round(look.lanterns * lampOrder.length);
+    lampOrder.forEach((glass, i) => {
+      const lit = i < litCount ? M.lantern : M.lanternIron;
+      if (glass.material !== lit) glass.material = lit;
+    });
+    // (the rubble lifted off the landing, shaking as it hangs, then burst to dust and gone: game/ruinsWake.ts's
+    // moment bursts it)
+    const lifted = Math.min(1, look.rubble / 0.6), hangs = look.rubble > 0 && look.rubble < RUBBLE.gone;
+    stair.rubble.visible = look.rubble < RUBBLE.gone;
+    stair.rubble.position.y = rubbleY + RUBBLE.lift * lifted * lifted * (3 - 2 * lifted);
+    stair.rubble.position.x = hangs ? RUBBLE.shake * Math.sin(t * 31) * lifted : 0;
+    stair.rubble.updateMatrix();
+    // (asleep, the ruins stand in a gloom as he nears them: the frame's light eased down, back as they wake)
+    const him = G.player?.pos;
+    if (him && !RUINS_WAKE.look && life < 0.5) {
+      const d = Math.hypot(him.x - headX, him.z - headZ);
+      const k = Math.max(0, Math.min(1, (GLOOM.far - d) / (GLOOM.far - GLOOM.near)));
+      if (k > 0) liftScene(1 - (1 - GLOOM.at) * k);
+    }
     lookWake(stair.wake, look, t, RUINS_WAKE.eye);
     driftMist(stair.mist, t);
     // (by night the stair stood near black under the hall's shadow, its stone lit by nothing: the light up it from
@@ -287,11 +322,13 @@ export function build(kit: PlaceKit): void {
     add(worn(POST.side, POST.tall, POST.side), M.freeAshlar, x, POST.tall / 2, z);
     add(worn(POST.side + 0.12, 0.14, POST.side + 0.12), M.freeCoping, x, POST.tall + 0.07, z);
     const s = Math.sin(turn), c = Math.cos(turn);
-    lantern(ruins, stone, x + s * POST.side / 2, POST.tall - 0.15, z + c * POST.side / 2, turn);
+    lamps.push(lantern(ruins, stone, x + s * POST.side / 2, POST.tall - 0.15, z + c * POST.side / 2, turn));
     obstacles.push({ x, z, r: 0.3, h: POST.tall });
   }
-  lantern(ruins, stone, -6.0, 2.2, -42.8 + THICK / 2, 0);
-  lantern(ruins, stone, COLONNADE.xs[0], 2.3, COLONNADE.z + COLONNADE.round, 0);
+  lamps.push(lantern(ruins, stone, -6.0, 2.2, -42.8 + THICK / 2, 0));
+  lamps.push(lantern(ruins, stone, COLONNADE.xs[0], 2.3, COLONNADE.z + COLONNADE.round, 0));
+  // (each lantern's glass lit as the ruins wake, one by one: kept out of the village's merge)
+  for (const glass of lamps) glass.userData.noMerge = glass.userData.noBake = true;
   // --- blocks lying in the grass where they fell, and rubble ---
   const BLOCKS: readonly (readonly [number, number])[] = [
     [-11.4, -43.6], [-7.2, -39.4], [-5.2, -40.6], [-10.3, -44.2], [2.8, -39.0], [4.6, -38.7], [9.4, -39.4],

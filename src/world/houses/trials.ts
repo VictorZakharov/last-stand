@@ -18,7 +18,8 @@ import { granite, pbrMaterialMaps, rock } from '../../core/textures';
 import { nearGlow } from '../../core/materials';
 import { particles, col } from '../../fx/particles';
 import { mulberry, rand, TAU } from '../../util';
-import { chamberAll, CHAMBER_WAKE, lookChamber, readyWake } from '../trials/chamberWake';
+import { chamberNow, CHAMBER_WAKE, lookChamber, readyWake } from '../trials/chamberWake';
+import { liftScene } from '../../core/renderer';
 import { STONE_WAKE } from '../trials/stone';
 import { G } from '../../state';
 import { holdZoom } from '../../core/renderer';
@@ -60,6 +61,8 @@ const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
 /** the kerb round the floor's edge: how far out past the guard (m), a block's length, height and depth (m), and the
  *  share missing (the reach it's laid at is the island's, `IslandOpts.kerbAt`) */
 const KERB = { out: 0.3, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1 } as const;
+/** the frame's light while the chamber sleeps and no cutscene plays (`liftScene`: round 22, "darker while dormant") */
+const DORMANT_LIGHT = 0.7;
 /** the tunnel's bend lantern's light: its strength and reach (m) */
 const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
 /** the chamber as the eye over the tunnel sees it (`TUNNEL_SPACES`): opened out from where the mouth first lies before
@@ -466,6 +469,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // bracket on a squared post, one lit (the pool's other warm light is the tunnel's lantern) ---
   const timber = new LitMaterial({ color: 0x4a3626, roughness: 0.85 });
   const lamp = lantern();
+  let rimLamp: PointLight | null = null;
   for (const [n, a] of [Math.PI - 0.55, Math.PI + 0.62].entries()) {
     const r = guardReach(a) - 0.35, x = Math.sin(a) * r, z = Math.cos(a) * r;
     const stand = new Node();
@@ -490,6 +494,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
       const l = new PointLight(0xffa850, 16, 11, 2);
       l.position.set(x - Math.sin(a) * 0.57, 2.05, z - Math.cos(a) * 0.57);
       group.add(l);
+      if (n === 0) rimLamp = l;
     }
   }
   // (the tunnel's lantern, lit: the way in warm against the cold rock)
@@ -510,7 +515,9 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   if (sleeps) {
     updaters.push((dt) => {
       CHAMBER_WAKE.tick?.(dt);
-      lookChamber(CHAMBER_WAKE.look ?? chamberAll(CHAMBER_WAKE.isAwake()));
+      lookChamber(chamberNow());
+      // (asleep, the chamber stands in a deeper dark: the frame's light let down, lifted as it wakes; round 22)
+      if (!CHAMBER_WAKE.look && !CHAMBER_WAKE.isAwake()) liftScene(DORMANT_LIGHT);
     });
   }
   const stone = buildStone(group, updaters, M.loose, o.stone);
@@ -541,8 +548,11 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     foot.intensity = (9 + 10 * pulse) * veins;
     shaft.intensity = SHAFT_LIGHT * beam;
     const slow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse * 0.6 + 2);
-    crystal.emissiveIntensity = 0.6 + 0.6 * slow;
-    lights.forEach((l, i) => { l.intensity = 10 + 6 * (i % 2 ? 1 - slow : slow); });
+    // (the crystals and the rim's lantern lit as the chamber wakes: round 22, in place of the kerb's settle)
+    const woken = sleeps ? chamberNow() : null, lit = woken ? 0.08 + 0.92 * woken.crystals : 1;
+    crystal.emissiveIntensity = (0.6 + 0.6 * slow) * lit;
+    lights.forEach((l, i) => { l.intensity = (10 + 6 * (i % 2 ? 1 - slow : slow)) * lit; });
+    if (rimLamp && woken) rimLamp.intensity *= woken.lantern;
     due += dt * 9;
     for (; due >= 1; due--) {
       const inShaft = due % 2 < 1, a = rand(0, TAU), r = inShaft ? rand(0, 1.6) : rand(0.6, 1.6);

@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['asleep', 'beam'];
+const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance'];
 
 /** `lab chamberwake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -12,8 +12,10 @@ export default {
     + 'frame within one frame of the song\'s hit (34.011 s, stepped a frame at a time); every shot held at its middle '
     + 'and pictured, its shot the one the list says, none past 5 s, the hero posed; the still cut; walked to the '
     + 'tunnel\'s mouth for real, which begins it, and Space skipping it; then awake, and each of the stone\'s tricks. '
-    + '`--canary asleep` draws the asleep chamber awake, `--canary beam` moves the beam a quarter second: each must be '
-    + 'caught',
+    + 'Round 22: a rising tower smooth on a song clock stepped as the browser\'s, his head within 40 degrees of what '
+    + 'each shot shows, every shard off its heap together and all circling him in the dance. `--canary asleep` draws '
+    + 'the asleep chamber awake, `beam` moves the beam a quarter second, `smooth` reads the clock raw, `look` leaves '
+    + 'his head alone, `dance` wakes the shards one by one: each must be caught',
   help: 'the chamber asleep, the beam on the song\'s hit, its waking shot by shot, the chamber awake and its tricks',
   options: {
     canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },
