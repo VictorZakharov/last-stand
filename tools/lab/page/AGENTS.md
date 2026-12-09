@@ -158,6 +158,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `wire` look draws the parts filled) and nothing with its colour write off, so the world doesn't hide the
   hero in a look. `haze --class warrior` reads the axe hazing 0.9% of the frame at 270 degrees in the forest, on main
   too, where its missing surface had every case fail on a halo instead: not looked into.
+- `masonryLaid.ts`: `lab masonry` reads the stairs' treads too, each step a wall seen from above, and pictures both stairs from their feet and the place most open past its mortar close up (where the rays fell through a stone's worn edge, round 19). An open place says how deep it was met.
 - `memoryWaves.ts`: memory is read after a garbage collection the browser makes (`Lab.memory`, the DevTools
   protocol's `HeapProfiler.collectGarbage`: the page has no `gc`), and its heap is the JavaScript heap alone: a typed
   array's bytes are outside it, so a canary of a 2 MB `Uint8Array` a wave went unseen (it leaks plain objects). What a

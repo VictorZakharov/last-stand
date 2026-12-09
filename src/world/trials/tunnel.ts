@@ -262,20 +262,30 @@ function rockFloor(way: WayPoint[]): Geometry {
 /** The steps down to the chamber: each laid of two or three blocks of the builders' dressed stone across, the joints
  *  wandering step to step, each block solid down into the rock and worn at its nose where feet came down (Kenneth's
  *  round 16, "need better stairs": they were one smooth sheet with grooves); grit gathered in the corners. */
-function steps(rng: () => number): Geometry {
+function steps(rng: () => number): { geometry: Geometry; walls: LaidWall[] } {
   const [from, to] = TUNNEL.stairs, n = TUNNEL.steps, tread = (to - from) / n, rise = TUNNEL.rise / n;
-  const wide = ARCH.half + 0.35, parts: Geometry[] = [];
+  const wide = ARCH.half + 0.35, parts: Geometry[] = [], walls: LaidWall[] = [], half = STEP_LAID.joint / 2;
   let seed = 1601;
   for (let k = 0; k < n; k++) {
     const z0 = from + tread * k, top = rise * (k + 1) - 0.004, h = top + 0.4;
     // (two or three across, never a joint where the last step had one)
     const cuts = rng() < 0.5 ? [-0.3 - rng() * 0.4, 0.3 + rng() * 0.4] : [(rng() - 0.5) * 0.8];
-    const edges = [-wide, ...cuts, wide];
+    const edges = [-wide, ...cuts, wide], blocks: LaidBlock[] = [];
     for (let e = 0; e + 1 < edges.length; e++) {
       const x0 = edges[e], x1 = edges[e + 1], tint = 0.82 + rng() * 0.2;
-      parts.push(dressedBlock(seed++, x1 - x0 - 0.02, h, tread + 0.06, 0.95, tint * STEP_GREY / 0.26)
-        .rotateX((rng() - 0.5) * 0.008).translate((x0 + x1) / 2, top - h / 2, z0 + tread / 2 + 0.03));
+      const head = Math.min(h, TREAD_HEAD), across = x1 - x0 - STEP_LAID.joint, middle = z0 + tread / 2 + 0.03;
+      parts.push(dressedBlock(seed++, across, head, tread + 0.06, STEP_LAID.wear, tint * STEP_GREY / 0.26, undefined, TREAD_ROUND)
+        .rotateX((rng() - 0.5) * 0.008).translate((x0 + x1) / 2, top - head / 2, middle));
+      if (h > head) parts.push(footing(across, tread + 0.06, top - h, top - head, (x0 + x1) / 2, middle));
+      blocks.push({ outline: boxOutline(x0 + half, z0, x1 - half, z0 + tread), proud: 0, name: `step ${k} stone ${e}` });
     }
+    for (const cut of cuts) parts.push(mortarStrip(cut, top, z0 + tread / 2, 0.03, tread + 0.06, 'z'));
+    walls.push({
+      name: `tunnel steps down, step ${k}`, origin: [0, top, 0], across: [1, 0, 0], up: [0, 0, 1], out: [0, 1, 0],
+      joint: STEP_LAID.joint, mortarBack: TREAD_MORTAR.back, blocks,
+      // (its tread between the walls, its nose and its back left out: worn round as feet wore them)
+      covers: (x, y) => Math.abs(x) < ARCH.half - 0.25 && y > z0 + TREAD_EDGE.back && y < z0 + tread - TREAD_EDGE.nose,
+    });
   }
   // (grit and chips gathered in the steps' back corners and at the walls)
   const grit: Geometry[] = [];
@@ -293,7 +303,49 @@ function steps(rng: () => number): Geometry {
   boxUVs(gritGeo);
   gritGeo.setAttribute('color', floats(new Float32Array(gritGeo.attributes.position.count * 3).fill(0.12), 3));
   gritGeo.computeVertexNormals();
-  return mergeGeometries([...parts, gritGeo]);
+  return { geometry: mergeGeometries([...parts, gritGeo]), walls };
+}
+
+/** the steps down's stones as laid (round 19, `lab masonry` over the rest of the tunnel): their joint (m) and wear (they
+ *  were laid 2 cm apart and worn 0.95, their joints dark gaps a hand wide as the stair up's were before round 17) */
+const STEP_LAID = { joint: 0.008, wear: 0.25 } as const;
+/** the mortar under the treads' joints: how far under the tread its top stands (m) */
+const TREAD_MORTAR = { back: 0.03, grey: 0.13 } as const;
+/** a tread's edges `lab masonry` leaves out, worn round where feet came down: its nose's and its back's (m) */
+const TREAD_EDGE = { nose: 0.07, back: 0.04 } as const;
+
+/** how deep a step's stone is dressed (m): below it a plain footing, hidden, down into the rock. Dressed whole down to
+ *  the rock, a tall step's sides had a row every 20 cm, and its worn edge sloped from its top down to the first: a joint
+ *  read in `lab masonry` as a groove 5 to 23 cm deep, and looked a hand wide */
+const TREAD_HEAD = 0.45;
+/** how round a step's stone is at its edges (m): at the dressed stone's own 4.5 cm, with a row of points every 11 cm,
+ *  its edge was cut back as a slope from its top's last row to its side's first, and its joints read as grooves 5 to 23
+ *  cm deep and 3 cm wide where they were laid 8 mm apart (`lab masonry`, round 19) */
+const TREAD_ROUND = 0.012;
+
+/** A step's plain footing under its dressed head, `wide` along x by `long` along z, from `bottom` up to `top`, drawn in
+ *  a centimetre either side so it never shows past the head, its middle at (x, z). */
+function footing(wide: number, long: number, bottom: number, top: number, x: number, z: number): Geometry {
+  const g = shapes.box(wide - 0.02, top - bottom + 0.01, long - 0.02).translate(x, (top + bottom) / 2, z).toNonIndexed();
+  g.setAttribute('color', floats(new Float32Array(g.attributes.position.count * 3).fill(0.1), 3));
+  g.setAttribute('uv', floats(new Float32Array(g.attributes.position.count * 2), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A box's outline on a face, from (x0, y0) to (x1, y1). */
+const boxOutline = (x0: number, y0: number, x1: number, y1: number): FacePoint[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
+/** Mortar under a tread's joint at `at` across it (x, or z where `along` is 'x'), its top `TREAD_MORTAR.back` under the
+ *  tread at `top`, `wide` across and `long` along it, its middle along it at `middle`. */
+function mortarStrip(at: number, top: number, middle: number, wide: number, long: number, along: 'x' | 'z'): Geometry {
+  const high = 0.04, y = top - TREAD_MORTAR.back - high / 2;
+  const g = (along === 'z' ? shapes.box(wide, high, long).translate(at, y, middle)
+    : shapes.box(long, high, wide).translate(middle, y, at)).toNonIndexed();
+  g.setAttribute('color', floats(new Float32Array(g.attributes.position.count * 3).fill(TREAD_MORTAR.grey), 3));
+  g.setAttribute('uv', floats(new Float32Array(g.attributes.position.count * 2), 2));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** The crack's half width at x along the west leg (m): the passage's, drawn in to the crack's as it closes. */
@@ -312,7 +364,7 @@ const UP_WALL = { course: 0.38, block: 0.8, coping: 0.17, over: 0.05 } as const;
  *  and how far its far half is turned and sunk (rad, m) (Kenneth: "stair have too big gaps, and need a bit more
  *  detail": the joints were 2 cm with 6 cm of worn edge either side, read as gaps a hand wide) */
 const TREAD = {
-  joint: 0.006, wear: 0.42, saddle: 0.024, wide: 0.5, off: 0.006, three: 0.35, cracked: 0.28,
+  joint: 0.006, wear: 0.2, saddle: 0.024, wide: 0.5, off: 0.006, three: 0.35, cracked: 0.28,
   gap: 0.007, askew: 0.012, sunk: 0.004,
   /** the nose's chips: how far in from its edge they reach and how deep they go (m); the top's undulation (m) */
   chip: 0.05, chipDeep: 0.03, rough: 0.004,
@@ -338,13 +390,13 @@ function treadStone(seed: number, w: number, h: number, d: number, at: Vec3, tur
     v.y -= edge * edge * knock * TREAD.chipDeep + rough;
     const x = v.x * c - v.z * s, z = v.x * s + v.z * c;
     v.set(at.x + x, at.y + v.y - dip, at.z + z);
-  });
+  }, TREAD_ROUND);
 }
 
 /** One step's stones across the stair, `x` its middle along it, `top` its tread's height: two or three, the joints
  *  wandering, some cracked through into two halves a hair apart, the far one turned and sunk a little. */
-function stepStones(rng: () => number, seed: number, x: number, top: number, floor: number): Geometry[] {
-  const parts: Geometry[] = [];
+function stepStones(rng: () => number, seed: number, x: number, top: number, floor: number, laid: LaidBlock[]): Geometry[] {
+  const parts: Geometry[] = [], back = x + UP.tread / 2, nose = x - UP.tread / 2;
   const count = rng() < TREAD.three ? 3 : 2, cuts = [-UP.half];
   for (let k = 1; k < count; k++) cuts.push(-UP.half + (2 * UP.half * k) / count + (rng() - 0.5) * UP.half * 0.5);
   cuts.push(UP.half);
@@ -356,11 +408,18 @@ function stepStones(rng: () => number, seed: number, x: number, top: number, flo
     if (rng() < TREAD.cracked && z1 - z0 > 0.5) {
       const at = z0 + (z1 - z0) * (0.35 + rng() * 0.3);
       pieces.splice(0, 1, [z0, at - TREAD.gap / 2], [at + TREAD.gap / 2, z1]);
+      parts.push(mortarStrip(WEST_Z + at, top, x, 0.03, w, 'x'));
     }
+    if (k) parts.push(mortarStrip(WEST_Z + z0, top, x, 0.03, w, 'x'));
     for (const [n, [a, b]] of pieces.entries()) {
-      const middle = new Vec3(x, stoneTop - h / 2 - (n ? TREAD.sunk : 0), WEST_Z + (a + b) / 2);
+      const head = Math.min(h, TREAD_HEAD), sunk = n ? TREAD.sunk : 0, long = b - a - TREAD.joint;
+      const middle = new Vec3(x, stoneTop - head / 2 - sunk, WEST_Z + (a + b) / 2);
       const turn = n ? (rng() - 0.5) * 2 * TREAD.askew : 0;
-      parts.push(treadStone(seed + k * 7 + n, w, h, b - a - TREAD.joint, middle, turn, tint));
+      parts.push(treadStone(seed + k * 7 + n, w, head, long, middle, turn, tint));
+      if (h > head) parts.push(footing(w, long, stoneTop - h, stoneTop - head - sunk, x, middle.z));
+      const half = TREAD.joint / 2;
+      laid.push({ outline: boxOutline(WEST_Z + a + half, nose, WEST_Z + b - half, back), proud: middle.y + head / 2 - top,
+        name: `stone ${k}${pieces.length > 1 ? (n ? 'b' : 'a') : ''}` });
     }
   }
   return parts;
@@ -376,18 +435,25 @@ function stepStones(rng: () => number, seed: number, x: number, top: number, flo
  * is kept off it at its foot by the tunnel's bounds (`TUNNEL.end`).
  */
 function upStair(rng: () => number): { geometry: Geometry; walls: LaidWall[] } {
-  const parts: Geometry[] = [];
+  const parts: Geometry[] = [], treads: LaidWall[] = [];
   const floor = TUNNEL.rise;
   let seed = 1801;
   for (let k = 0; k < UP.steps; k++) {
-    const x = UP.from - UP.tread * (k + 0.5), top = floor + UP.rise * (k + 1);
-    parts.push(...stepStones(rng, seed, x, top, floor));
+    const x = UP.from - UP.tread * (k + 0.5), top = floor + UP.rise * (k + 1), blocks: LaidBlock[] = [];
+    parts.push(...stepStones(rng, seed, x, top, floor, blocks));
     seed += 24;
+    // (its tread as laid, seen from above: across the stair its z, along it its x; its nose toward the stair's foot)
+    treads.push({
+      name: `tunnel stair up, step ${k}`, origin: [0, top, 0], across: [0, 0, 1], up: [1, 0, 0], out: [0, 1, 0],
+      joint: TREAD.joint + TREAD.gap, mortarBack: TREAD_MORTAR.back, blocks,
+      covers: (z, along) => Math.abs(z - WEST_Z) < UP.half - 0.06
+        && along > x - UP.tread / 2 + TREAD_EDGE.back && along < x + UP.tread / 2 - TREAD_EDGE.nose,
+    });
   }
   // (the walls' top along the slope: over the stair's noses by the wall's height)
   const line = (x: number): number => floor + UP.cheek + UP.rise * (1 + (UP.from - x) / UP.tread);
   const head = UP.from - UP_RUN, foot = UP.from + 0.02, slope = UP.rise / UP.tread;
-  const walls: LaidWall[] = [];
+  const walls: LaidWall[] = [...treads];
   // (the step's tread under a point of the wall: the wall shows above it)
   const treadAt = (x: number): number => x > UP.from ? floor
     : floor + UP.rise * Math.min(UP.steps, Math.floor((UP.from - x) / UP.tread) + 1);
@@ -653,7 +719,8 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   floor.receiveShadow = true;
   floor.name = 'tunnel floor';
   group.add(floor);
-  const stairs = new Mesh(steps(rng), M.stone);
+  const down = steps(rng);
+  const stairs = new Mesh(down.geometry, M.stone);
   // (the tunnel's stone casts no shadow: the two lights that cast, the shaft's and the stone's, never reach into it,
   // and cast, its steps and the rockfall that once ended it were half of the chamber's casters' triangles, round 7)
   stairs.receiveShadow = true;
@@ -662,7 +729,7 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   const up = upStair(rng);
   const old = new Mesh(mergeGeometries([up.geometry, wallFoot(way, rng)]), M.stone);
   // (on the group, which keeps what's laid as its meshes merge within it: `lab masonry` reads it)
-  group.userData.masonry = up.walls;
+  group.userData.masonry = [...up.walls, ...down.walls];
   old.receiveShadow = true;
   old.name = 'tunnel stair up';
   group.add(old);

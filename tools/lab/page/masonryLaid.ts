@@ -46,7 +46,10 @@ const THROUGH = 40;
  *  and the rock heaped against it read so at their rims: a stone set out or back reads so over most of its face) */
 const STONE_SHARE = 0.2;
 /** the walls every place must have, as named where they're built */
-const EXPECTED = ['tunnel portal', 'tunnel stair, south wall', 'tunnel stair, north wall'] as const;
+const EXPECTED = [
+  'tunnel portal', 'tunnel stair, south wall', 'tunnel stair, north wall',
+  'tunnel stair up, step 0', 'tunnel steps down, step 0',
+] as const;
 
 /** A wall's face as drawn: cm² read flush, open (deeper than its mortar or nothing met), standing out of place, sunk
  *  behind its stone's face, and hidden by rock in front; where the worst of each lies. */
@@ -58,6 +61,8 @@ interface FaceRead {
   sunk: number;
   hidden: number;
   openAt: string;
+  /** where the first open ray met the face, in the world (to picture it) */
+  openPoint: Vec3 | null;
   outAt: string;
   sunkAt: string;
   /** cm² where another thing (the cavern's rock) breaks through the face, met before the stone, and by which */
@@ -124,7 +129,7 @@ function readFace(wall: Masonry.LaidWall, holder: Node): FaceRead {
   const frame = placed(wall, holder), stone = new MeshBoxes(rayChunks(meshesUnder(holder))), caster = new Raycaster();
   const into = frame.out.clone().negate();
   const read: FaceRead = {
-    rays: 0, flush: 0, open: 0, out: 0, sunk: 0, hidden: 0, openAt: '', outAt: '', sunkAt: '',
+    rays: 0, flush: 0, open: 0, out: 0, sunk: 0, hidden: 0, openAt: '', openPoint: null, outAt: '', sunkAt: '',
     worstOut: ['', 0], worstSunk: ['', 0], through: 0, throughBy: '',
   };
   const others = new MeshBoxes(rayChunks(othersShown(holder))), throughBy = new Map<string, number>();
@@ -170,7 +175,7 @@ function readFace(wall: Masonry.LaidWall, holder: Node): FaceRead {
         if (depth > wall.mortarBack + 0.012) {
           read.open += cm2;
           tally(openBy, `joint at y ${y.toFixed(2)}`);
-          read.openAt ||= `${where} in a joint`;
+          read.openAt ||= `${where} in a joint, ${(depth * 100).toFixed(1)} cm deep`;
         } else read.flush += cm2;
       } else if (depth < -block.proud - FLUSH.out) {
         read.out += cm2;
@@ -181,7 +186,8 @@ function readFace(wall: Masonry.LaidWall, holder: Node): FaceRead {
         if (open) {
           read.open += cm2;
           tally(openBy, block.name);
-          read.openAt ||= `${where} on ${block.name}`;
+          read.openAt ||= `${where} on ${block.name}, ${(depth * 100).toFixed(1)} cm deep`;
+          read.openPoint ??= onFace.clone();
         } else {
           read.sunk += cm2;
           tally(sunkBy, block.name);
@@ -227,6 +233,40 @@ async function shot(lab: Lab, label: string, from: Vec3, to: Vec3, note: string)
   return pictured;
 }
 
+/** The tunnel's two stairs as a player comes to them, each from before its foot and over its treads: their treads are
+ *  laid walls of their own (a step a wall, read from above), so a joint opened by a stone's worn edge shows here. */
+async function stairShots(lab: Lab, walls: { mesh: Node; wall: Masonry.LaidWall }[]): Promise<Pictured[]> {
+  const pictured: Pictured[] = [];
+  const stairs = [
+    { first: 'tunnel steps down, step 0', last: 'tunnel steps down, step 6', label: 'masonry-steps-down' },
+    { first: 'tunnel stair up, step 0', last: 'tunnel stair up, step 10', label: 'masonry-stair-up' },
+  ];
+  for (const stair of stairs) {
+    const first = walls.find(({ wall }) => wall.name === stair.first);
+    const last = walls.find(({ wall }) => wall.name === stair.last);
+    if (!first || !last) continue;
+    const foot = treadMiddle(first.wall, first.mesh), head = treadMiddle(last.wall, last.mesh);
+    const back = foot.clone().sub(head).setY(0).normalize();
+    const from = foot.clone().addScaledVector(back, 1.6).add(new Vec3(0, 1.5, 0));
+    pictured.push(await shot(lab, stair.label, from, head, `${stair.first.split(',')[0]} from its foot`));
+  }
+  return pictured;
+}
+
+/** The middle of a step's tread, as laid, in the world. */
+function treadMiddle(wall: Masonry.LaidWall, mesh: Node): Vec3 {
+  const frame = placed(wall, mesh);
+  let x = 0, y = 0, count = 0;
+  for (const block of wall.blocks) {
+    for (const [px, py] of block.outline) {
+      x += px;
+      y += py;
+      count++;
+    }
+  }
+  return frame.origin.clone().addScaledVector(frame.across, x / count).addScaledVector(frame.up, y / count);
+}
+
 /** The laid walls of the places built, by their meshes. */
 function laidWalls(): { mesh: Node; wall: Masonry.LaidWall }[] {
   const found: { mesh: Node; wall: Masonry.LaidWall }[] = [];
@@ -238,7 +278,7 @@ function laidWalls(): { mesh: Node; wall: Masonry.LaidWall }[] {
 }
 
 /** A wall's two reads as lines, and its faults. */
-function wallRead(wall: Masonry.LaidWall, mesh: Node): { lines: string[]; faults: string[] } {
+function wallRead(wall: Masonry.LaidWall, mesh: Node): { lines: string[]; faults: string[]; face: FaceRead } {
   const layout = masonry.readLayout(wall), face = readFace(wall, mesh), faults: string[] = [];
   const cm = (v: number): string => v.toFixed(0);
   const lines = [
@@ -258,7 +298,7 @@ function wallRead(wall: Masonry.LaidWall, mesh: Node): { lines: string[]; faults
   lines.push(`  the most of a stone out of its place: ${share(face.worstOut)}; back of it: ${share(face.worstSunk)}`);
   if (face.worstOut[1] > STONE_SHARE) faults.push(`as drawn ${share(face.worstOut)} stands out of its place`);
   if (face.worstSunk[1] > STONE_SHARE) faults.push(`as drawn ${share(face.worstSunk)} lies back of its place`);
-  return { lines, faults };
+  return { lines, faults, face };
 }
 
 /** The portal laid again beside the chamber's with the canary's faults, read, and taken away. */
@@ -299,9 +339,13 @@ export async function masonryLaid(lab: Lab, options: MasonryOptions): Promise<Re
   for (const name of kit ? EXPECTED : []) {
     if (!walls.some(({ wall }) => wall.name === name)) problems.push(`masonry: no wall "${name}" laid`);
   }
+  let openest: { name: string; open: number; at: Vec3; out: Vec3 } | null = null;
   for (const { mesh, wall } of walls) {
-    const { lines: read, faults } = wallRead(wall, mesh);
+    const { lines: read, faults, face } = wallRead(wall, mesh);
     lines.push(...read);
+    if (face.openPoint && face.open > (openest?.open ?? 0)) {
+      openest = { name: wall.name, open: face.open, at: face.openPoint, out: placed(wall, mesh).out };
+    }
     problems.push(...faults.map((fault) => `masonry: ${wall.name}: ${fault}`));
   }
   if (options.canary && kit) {
@@ -319,5 +363,11 @@ export async function masonryLaid(lab: Lab, options: MasonryOptions): Promise<Re
     'the arch close up, from where Kenneth stood'));
   moments.push(await shot(lab, 'masonry-portal-side', new Vec3(3.6, 1.6, face - 2.4), new Vec3(1.8, 3.4, face),
     'the east jamb and spandrels from the side'));
+  moments.push(...await stairShots(lab, walls));
+  // (where a wall is open past its mortar, the worst of them close up, to see what the rays met)
+  if (openest) {
+    const from = openest.at.clone().addScaledVector(openest.out, 0.9).add(new Vec3(0.35, 0, 0.35));
+    moments.push(await shot(lab, 'masonry-open', from, openest.at, `${openest.name}, where it's open past its mortar`));
+  }
   return { text: lines.join('\n'), problems, moments };
 }
