@@ -118,6 +118,13 @@ function paintInset(c: CanvasRenderingContext2D, face: SlotFace, scale: number, 
   c.drawImage(cachedInset(scale, face.nomana, round, radius), 0, 0, size, size);
 }
 
+/** `color` at a quarter's strength: a skill's own hex, or the `rgb()` the page hands back for it (`hotbarPanel.ts`
+ *  reads the icon's style), which an alpha written after it makes no colour at all (the loading failed on it). */
+function quarter(color = '#ffffff'): string {
+  const rgb = /^rgb\(([^)]+)\)$/.exec(color);
+  return rgb ? `rgba(${rgb[1]}, 0.25)` : `${color}40`;
+}
+
 /** The glyph's slot: a shade of its colour round a point 40% down (`radial-gradient(circle at 50% 40%, c40,
  *  #0b0a0c 75%)`), the glyph glowing over it. */
 function paintGlyph(c: CanvasRenderingContext2D, face: SlotFace, scale: number, radius: number, round = false): void {
@@ -126,7 +133,7 @@ function paintGlyph(c: CanvasRenderingContext2D, face: SlotFace, scale: number, 
   const y = size * 0.4;
   const farthest = Math.hypot(size / 2, size * 0.6);
   const shade = c.createRadialGradient(x, y, 0, x, y, farthest * 0.75);
-  shade.addColorStop(0, `${face.color}40`);
+  shade.addColorStop(0, quarter(face.color));
   shade.addColorStop(1, '#0b0a0c');
   c.fillStyle = shade;
   c.fillRect(0, 0, size, size);
