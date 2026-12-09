@@ -192,12 +192,12 @@ const warrior: ClassDef = {
       // (listed before Power Strike, which stays a new bar's 3: `defaultLoadout` takes the last skill a key lists)
       key: '3', impl: 'reaversReturn', name: 'Reaver\'s Return',
       desc: 'Hurl the weapon in your hand spinning in a wide curve: it cuts every foe on its way out, swings round and cuts them all again on its way back to your hand, bosses too. Until you catch it your hand is empty and the skills that swing it wait; Bull Rush, Iron Bellow, your shield and the draught still work. A two-handed weapon flies a little slower and wider and strikes harder. Its cooldown runs on between waves.',
-      tags: ['physical'], cost: 40, cooldown: 60, keepsCooldown: true, castTime: 0.55, fireAt: 0.55,
+      tags: ['physical'], cost: 40, cooldown: 20, keepsCooldown: true, castTime: 0.55, fireAt: 0.55,
       // (damage each foe takes each way; range how far out it flies, width how far either side of its way it cuts,
       // duration its whole flight out and home)
-      damage: 750, range: 14, width: 1.3, duration: 1.7,
+      damage: 500, range: 14, width: 1.3, duration: 1.7,
       needs: 'weapon', fallback: { bare: 'wrath' }, blade: true,
-      styles: { twoHanded: { damage: 900, width: 1.7, duration: 2, styleNote: '+20% with a two-handed weapon' } },
+      styles: { twoHanded: { damage: 600, width: 1.7, duration: 2, styleNote: '+20% with a two-handed weapon' } },
       color: 0xffd9a0,
       icon: { glyph: '↺', color: '#ffb060' },
     },
