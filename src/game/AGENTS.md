@@ -178,7 +178,21 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `entities/floatPose.ts`), his limbs hang loose and what he carries (`Model.carried`: the staff and the grimoire,
   the bow, the arrow in hand and the quiver, the warrior's weapons and shield) is put away and his hands opened, from
   a quarter of the float (from Kenneth: "When floating, remove staff/equipement"; it drifted beside him
-  before): back before every pose and as a float ends however it ends (`letDown`, `Player.reset`).
+  before): back before every pose and as a float ends however it ends (`letDown`, `Player.reset`). **Round 18**
+  (Kenneth: "Its too zommed in, cant quite see the full pictue, its like a cutseen right of sorts"): both ways are
+  shots of a short cutscene. The rise's (`RISE_SHOT`) is cut to as it begins, wide on him and the stone side by side
+  from square to the line between them, on the side away from the tunnel's mouth, 11 m off and drawing in to 8.5,
+  rising from 3.6 to 5 m and turning 0.45 rad round them through the rise and the drawing in; the way back's
+  (`THROWN_SHOT`) is cut to under the dark, wide on the stone as the screen lights (the reveal), and drawn in onto him
+  as he lands, his light held on him through it (in the chamber's dark he landed a black shape). Every shot is kept
+  within 13 m of the island's middle (`keepOverIsland`: the cavern's walls stand 47 m out). At its end the views
+  take the camera back over `THROWN_SHOT.back` (1.8 s, `stageCamera`'s `backFor`): a view switch's 0.45 s moved
+  it 1.07 m in a frame from a shot 8 m off, the old way's cut a jump of metres. Space, Enter or a click skips either
+  (`skipped`, the press spent): the rise straight to the dark, the throw to his own view by the same glide. The camera
+  is this game's own, so in co-op each player watches his. `npm run lab -- trialshots` (each `--class`, `--screens
+  1920x1080@1,844x390@3`): every frame of a shot frames his chest and the stone clear of the edges, the camera wide of
+  him, him shown at the moments, the glide back under a metre a frame, both skips; `--canary` puts the old shots
+  back (`holdOldShots`: 5 m off, cut back), read too close and a jump.
 - `useAim.ts`: what E is aimed at among the things in reach, a village object and a partner (from the owner's review of #1127: "In top down, mouse pointer wins. In 3rd or 1st person - either the direction of looking, or mouse again, if ALT is held"): from above the mouse, in the close views the crosshair or Alt's cursor (`altCursorAt`), on touch the way the hero faces (a tap on either uses it, as before). Each is an upright column scored alike (`aimScore`): one the aim's ray meets by the way along it, so a partner standing before the chest's wide pick column takes the pointer on him; one it misses past `MISSED` by its middle's distance from the aim on the screen. A score must be better by `STICK` to take E from what holds it (`aimTakes`), else with the look turned to where both score alike E traded every frame (`lab coop --scenarios inspect --canary`, `holdLooseAim`). The village says its object's score through `objectsAimedBy` (`game/keyTakers.ts`), the inspect screen weighs its partner's against it (`ui/screens/inspect`).
 - `village.ts`: a fire's floor with an object used at it is never sat on: it is left to that object at any
   distance (`fireLeftToItsObject`, told to the sit by `leaveSeatsTo` in `entities/sitting.ts`). Over the shoulder

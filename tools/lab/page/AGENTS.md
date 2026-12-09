@@ -390,6 +390,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `trials*.ts`, `runesOnStone.ts`: `lab trials`', `lab trialscost`'s and `lab runes`' checks' notes, a bullet a
   module, are [`TRIALS.md`](TRIALS.md),
   moved out of this file as it passed 60k characters: read it before changing one of those checks.
+- `trialShots.ts`: `lab trialshots` reads the way to the Trial and back with motion (the lab's page asks for less),
+  frame by frame: his chest read off him as `trialRise.ts` lifts, carries and shrinks him and the stone's middle
+  from its data, so an A/B's commit before reads them alike (its canary reached through the module's namespace,
+  absent there). Drawn into the stone and for half his throw out of it he's inside its black hole, so the moments he
+  must show at are the rise's and the throw's last half (at 10% of the throw he read 0.00%, rightly). The skip's
+  Space is pressed between frames (`lab.press`), as a player's comes.
 - `trialTunnel.ts`: `lab trialtunnel` finds the eyes outside the tunnel's passage by its rock as a body meets it
   (`TUNNEL_BOUNDS`' boxes, 0.2 m in from the walls as drawn, and the mouth's flare), its floor and its roof's top,
   never by the game's own test; at each the frame as played, him hidden, is held to the frame with the tunnel alone

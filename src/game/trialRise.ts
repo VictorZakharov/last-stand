@@ -15,13 +15,17 @@
 // which throws him out to land before it, the stone spinning hard as it shuts (`THROWN`, `wakeStone`). No flashing:
 // the veil comes and goes once, over most of a second. With reduced motion asked for, he isn't lifted, drawn or thrown:
 // the screen goes dark and lights again. Each step is a frame's (`updateRise`, from the fight's update), on the game's
-// clock.
+// clock. Round 18 (Kenneth: "Its too zommed in, cant quite see the full pictue, its like a cutseen right of sorts"):
+// both ways are shots of a short cutscene, wide on him and the stone together and turning slowly round them
+// (`RISE_SHOT`, `THROWN_SHOT`), the way back's eased into his own view at its end, never cut; Space, Enter or a click
+// skips either (`SKIP_KEYS`). The camera is this game's own: in co-op each player's is his.
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import type { RoomId } from '../data/houses';
 import { STONE } from '../data/houses/trials';
 import { CHAMBER } from '../data/trials';
 import { darkenFrame, faceCamera, settleCamera, showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
+import { spendPress, wasPressed } from '../core/input';
 import { stoneSounds } from '../core/sounds/stone';
 import { particles, col } from '../fx/particles';
 import { flash, release, type LightSlot } from '../fx/lights';
@@ -42,10 +46,36 @@ export const DRAWN = { for: 1.6, opens: 0.4, spin: 9, shrink: 0.985, motes: 70 }
 export const THROWN = { for: 1.5, arc: 0.9, shuts: 0.55 };
 /** The veil: how long it takes to go dark and to light again (s), and how long it holds dark between (s). */
 export const VEIL = { dark: 0.8, light: 1.0, hold: 0.4 };
-/** The rise's shot, whatever the view: the camera beside him and a little ahead (rad round from his facing as he
- *  rose), this far off (m), this high over the floor at the start and how much of his lift it follows, and how much
- *  higher than his chest it looks as he rises (a share of the lift: looking up after him); how fast it glides on. */
-const RISE_SHOT = { round: 2.1, far: 6.5, high: 1.1, follows: 0.6, ahead: 0.25, fov: 50, glide: 1.8 };
+/** The rise's shot, whatever the view: a wide one on him and the stone side by side, from square to the line between
+ *  them, on the side away from the tunnel's mouth (rad round), turning slowly round them as he rises and is drawn in
+ *  (rad over the whole way). How far from between them it stands (m: at the start, wide, and as he reaches the stone),
+ *  how high over the floor (m, at the start and at the end), what it looks at (a share of the way from his chest to
+ *  the stone), its lens and how fast it glides on. Within 13 m of the island's middle at its farthest, out over the
+ *  drop and clear of the island's rocks by its height: the cavern's walls stand 47 m out. */
+export const RISE_SHOT = {
+  round: Math.PI / 2, turn: 0.45, far: [11, 8.5] as readonly [number, number], high: [3.6, 5] as const, toStone: 0.3, fov: 50,
+  glide: 1.4, reach: 13,
+};
+/** The way back's shot: the stone revealed wide as the screen lights (rad round from the line from the stone to where
+ *  he lands, from that side, m from the stone and over the floor), drawn in onto him as he lands (m from between them,
+ *  over the floor), turning as it goes (rad), and the views given back with a glide at the end (s: `back`). */
+export const THROWN_SHOT = { back: 1.8, round: 0.75, far: [11, 7.5] as readonly [number, number], high: [4.2, 2.4] as const, turn: 0.35, fov: 50, glide: 1.6 };
+/** the shots as they were before round 18, a harness's canary (`holdOldShots`): close beside him, and the views cut
+ *  back to at the end */
+let oldShots = false;
+/** the shots' reaches as they are, put back after the canary */
+const SHOT_REACH = { rise: RISE_SHOT.far, back: THROWN_SHOT.far };
+
+/** The shots as they were before round 18 (`on`), or as they are: for `lab trialshots --canary`. */
+export function holdOldShots(on: boolean): void {
+  oldShots = on;
+  RISE_SHOT.far = on ? [OLD_SHOT_FAR, OLD_SHOT_FAR] : SHOT_REACH.rise;
+  THROWN_SHOT.far = on ? [OLD_SHOT_FAR, OLD_SHOT_FAR] : SHOT_REACH.back;
+}
+/** how far off him the old shot stood (m) */
+const OLD_SHOT_FAR = 5;
+/** what skips the way's shots: straight to the dark, or (coming back) to his own view */
+const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 /** The light held on him as he rises (a pooled one, its slot held till he's let down): its strength and reach (m),
  *  and how far before his chest it stands, toward the camera (m): up in the cavern's dark he was a black shape. */
 const RISE_LIGHT = { strength: 16, reach: 6, before: 1.4 };
@@ -61,6 +91,8 @@ interface Way {
   step: Step; to: RoomId; stand: { x: number; z: number; facing: number } | null; done: () => void;
   /** the rise's staged shot (its pos and look moved each frame) and the way he faced as it began */
   shot: Shot | null; facing: number;
+  /** the rise's shot's way round its two (rad, set as it begins) */
+  side: number;
   /** thrown out of the stone at the end (the way back, with motion), and what's done once it's dark */
   thrown: boolean; onDark: (() => void) | null;
   /** where he was as he began to be drawn in (his lift, m) */
@@ -112,7 +144,7 @@ const smooth = (u: number): number => {
 
 /** The hero let down where he is (nothing lifting, laying back, shrinking or holding him), the stone's shards and its
  *  black hole its own again. */
-function letDown(): void {
+function letDown(glide = false): void {
   const p = G.player;
   p.lift = 0;
   p.tilt = 0;
@@ -122,15 +154,23 @@ function letDown(): void {
   p.seizedUntil = -1;
   pullShards(null, 0);
   openMaw(0);
-  stageCamera(null, true);
+  stageCamera(null, !glide, THROWN_SHOT.back);
   release(riseLight);
   riseLight = null;
 }
 
 /** A way begun: the panels gone, `way` set. */
-function begin(w: Omit<Way, 'from' | 'facing'>): void {
+function begin(w: Omit<Way, 'from' | 'facing' | 'side'>): void {
   showUi(false);
-  way = { ...w, facing: G.player.facing, from: { lift: 0 } };
+  way = { ...w, facing: G.player.facing, from: { lift: 0 }, side: riseSide() };
+}
+
+/** The rise's shot's way round (rad, as `atan2(x, z)` reads it from between him and the stone): square to the line
+ *  between them, on the side whose camera stands furthest from the tunnel's mouth (+z). */
+function riseSide(): number {
+  const p = G.player, line = Math.atan2(STONE.x - p.pos.x, STONE.z - p.pos.z);
+  const a = line + RISE_SHOT.round, b = line - RISE_SHOT.round;
+  return Math.cos(a) < Math.cos(b) ? a : b;
 }
 
 /** Begin's way to the Trial: risen from the chamber, drawn into the stone and put down in the Warden's Deep. Resolves
@@ -143,15 +183,13 @@ export function riseToDeep(): Promise<void> {
       stoneSounds.wake();
     }
     const shot = lifted ? { pos: new Vec3(), look: new Vec3(), fov: RISE_SHOT.fov, glide: RISE_SHOT.glide } : null;
+    // (the first frame of the shot cut to: the rise's begins wide on the two of them)
     begin({ step: { kind: lifted ? 'rising' : 'dark', at: G.time }, to: 'trialsDeep', stand: null, done, shot,
       thrown: false, onDark: null });
     if (shot && way) {
-      aimShot(way, 0, null);
-      stageCamera(shot);
-      riseLight = flash({
-        color: CHAMBER.core, intensity: RISE_LIGHT.strength, distance: RISE_LIGHT.reach, life: 0.6, hold: Infinity,
-        follow: () => lightAt,
-      });
+      aimShot(way, 0);
+      stageCamera(shot, true);
+      holdLight();
     }
   });
 }
@@ -177,18 +215,57 @@ export function cutShort(): void {
   done();
 }
 
-/** The stone's middle as it floats (m, in the world). */
-const stoneMiddle = (): Vec3 => new Vec3(STONE.x, STONE.float, STONE.z);
+/** The light held on him while a shot has him (let go as he's let down). */
+function holdLight(): void {
+  release(riseLight);
+  riseLight = flash({
+    color: CHAMBER.core, intensity: RISE_LIGHT.strength, distance: RISE_LIGHT.reach, life: 0.6, hold: Infinity,
+    follow: () => lightAt,
+  });
+}
 
-/** The rise's shot aimed at him as he is, lifted `lift` m: from low beside him, looking up after his chest, or at
- *  `at` (the stone, as he's drawn into it). */
-function aimShot(w: Way, lift: number, at: Vec3 | null): void {
+/** His light set before his chest, toward the camera. */
+function lightBefore(w: Way): void {
+  const chest = chestNow();
+  const toCamera = w.shot ? w.shot.pos.clone().sub(chest).setY(0).normalize() : new Vec3();
+  lightAt.copy(chest).addScaledVector(toCamera, RISE_LIGHT.before);
+}
+
+/** The stone's middle as it floats (m, in the world). */
+export const stoneMiddle = (): Vec3 => new Vec3(STONE.x, STONE.float, STONE.z);
+
+/** The rise's shot at `u` of the whole way (0 to 1, rising then drawn in): wide on him and the stone, turning round
+ *  them and drawing in as he nears it, looking between his chest and the stone. */
+function aimShot(w: Way, u: number): void {
   if (!w.shot) return;
-  const p = G.player, floor = groundHeight(p.pos.x, p.pos.z), a = w.facing + RISE_SHOT.round;
-  w.shot.pos.set(p.pos.x + Math.sin(a) * RISE_SHOT.far, floor + RISE_SHOT.high + lift * RISE_SHOT.follows,
-    p.pos.z + Math.cos(a) * RISE_SHOT.far);
-  w.shot.look.set(p.pos.x, floor + RISE.chest + lift * (1 + RISE_SHOT.ahead), p.pos.z);
-  if (at) w.shot.look.copy(at);
+  const k = smooth(u), at = stoneMiddle(), chest = chestNow();
+  const mid = chest.clone().lerp(at, 0.5), floor = groundHeight(mid.x, mid.z);
+  const a = w.side + RISE_SHOT.turn * (u - 0.5), far = RISE_SHOT.far[0] + (RISE_SHOT.far[1] - RISE_SHOT.far[0]) * k;
+  w.shot.pos.set(mid.x + Math.sin(a) * far, floor + RISE_SHOT.high[0] + (RISE_SHOT.high[1] - RISE_SHOT.high[0]) * k,
+    mid.z + Math.cos(a) * far);
+  keepOverIsland(w.shot.pos, RISE_SHOT.reach);
+  w.shot.look.copy(chest).lerp(at, RISE_SHOT.toStone);
+}
+
+/** `pos` drawn in toward the island's middle till it's within `reach` m of it (over the floor or the drop by it). */
+function keepOverIsland(pos: Vec3, reach: number): void {
+  const out = Math.hypot(pos.x, pos.z);
+  if (out > reach) { pos.x *= reach / out; pos.z *= reach / out; }
+}
+
+/** The way back's shot at `u` of his throw (0 to 1): the stone wide as the screen lights, drawn in onto him as he
+ *  lands, turning a little. */
+function aimBack(w: Way, u: number): void {
+  if (!w.shot || !w.stand) return;
+  const k = smooth(u), at = stoneMiddle(), line = Math.atan2(w.stand.x - STONE.x, w.stand.z - STONE.z);
+  const a = line + THROWN_SHOT.round + THROWN_SHOT.turn * k;
+  const centre = at.clone().lerp(new Vec3(w.stand.x, at.y, w.stand.z), 0.25 + 0.5 * k);
+  const far = THROWN_SHOT.far[0] + (THROWN_SHOT.far[1] - THROWN_SHOT.far[0]) * k;
+  const floor = groundHeight(centre.x, centre.z);
+  w.shot.pos.set(centre.x + Math.sin(a) * far, floor + THROWN_SHOT.high[0] + (THROWN_SHOT.high[1] - THROWN_SHOT.high[0]) * k,
+    centre.z + Math.cos(a) * far);
+  keepOverIsland(w.shot.pos, RISE_SHOT.reach);
+  w.shot.look.copy(at).lerp(chestNow(), k);
 }
 
 /** How high he's lifted for his chest to stand at `y` (m in the world), shrunk by `shrink`. */
@@ -198,7 +275,7 @@ function liftFor(y: number, shrink: number): number {
 }
 
 /** His chest now (m, in the world). */
-function chestNow(): Vec3 {
+export function chestNow(): Vec3 {
   const p = G.player;
   return new Vec3(p.pos.x + p.drift.x, groundHeight(p.pos.x, p.pos.z) + p.lift + RISE.chest * (1 - p.shrink),
     p.pos.z + p.drift.z);
@@ -253,11 +330,9 @@ function rising(w: Way, u: number, dt: number): void {
   // (weightless: his limbs let go loose and what he holds drifts off, over the first half)
   p.float = smooth(u / RISE.floats);
   p.facing += dt * RISE.turn / RISE.for * (0.4 + 0.6 * smooth(u));
-  aimShot(w, lift, null);
+  aimShot(w, (u * RISE.for) / (RISE.for + DRAWN.for));
   const chest = chestNow();
-  // (his light before his chest, toward the camera)
-  const toCamera = w.shot ? w.shot.pos.clone().sub(chest).setY(0).normalize() : new Vec3();
-  lightAt.copy(chest).addScaledVector(toCamera, RISE_LIGHT.before);
+  lightBefore(w);
   // (the shards come to him over the first half, and stay)
   pullShards(chest, smooth(u * 2));
   motesRound(chest, dt, 1);
@@ -273,7 +348,7 @@ function drawn(w: Way, u: number, dt: number): void {
   p.drift.z = (at.z - p.pos.z) * e;
   p.lift = w.from.lift + (liftFor(at.y, p.shrink) - w.from.lift) * e;
   p.facing += dt * DRAWN.spin * e;
-  aimShot(w, w.from.lift, new Vec3().copy(chestNow()).lerp(at, smooth(u * 1.5)));
+  aimShot(w, (RISE.for + u * DRAWN.for) / (RISE.for + DRAWN.for));
   const chest = chestNow();
   lightAt.copy(chest);
   pullShards(chest, 1 - e);
@@ -283,7 +358,7 @@ function drawn(w: Way, u: number, dt: number): void {
 
 /** Thrown out of the stone coming back: from its middle, growing, on an arc down to where he stands, the black hole
  *  shutting behind him. */
-function thrownOut(u: number): void {
+function thrownOut(w: Way, u: number): void {
   const p = G.player, e = smooth(u), at = stoneMiddle(), k = 1 - e;
   p.shrink = DRAWN.shrink * k * k;
   p.drift.x = (at.x - p.pos.x) * k;
@@ -292,6 +367,8 @@ function thrownOut(u: number): void {
   p.tilt = RISE.tilt * 0.6 * k;
   p.float = k;
   openMaw(1 - smooth((u - (1 - THROWN.shuts)) / THROWN.shuts));
+  aimBack(w, u);
+  lightBefore(w);
 }
 
 /** Put down in room `to` (where a hero coming in stands, or `stand`), the camera there at once. */
@@ -307,26 +384,48 @@ function putDown(to: RoomId, stand: Way['stand']): void {
 }
 
 /** He's put in the stone's black hole, about to be thrown out of it (the way back, the screen still dark). */
-function inTheStone(): void {
+function inTheStone(w: Way): void {
   const p = G.player;
   p.seize(VEIL.light + THROWN.for + 1);
   openMaw(1);
-  thrownOut(0);
+  // (the reveal: the shot cut to under the dark, wide on the stone, and eased onto him as he's thrown, his light held
+  // on him: in the chamber's dark he landed a black shape)
+  w.shot = { pos: new Vec3(), look: new Vec3(), fov: THROWN_SHOT.fov, glide: THROWN_SHOT.glide };
+  thrownOut(w, 0);
+  stageCamera(w.shot, true);
+  holdLight();
 }
 
 /** The way done: the veil gone, the panels back. */
 function finish(w: Way): void {
   veil(0);
-  letDown();
+  // (coming back, the views take the camera back from the shot by a glide: from his own view he'd jump)
+  letDown(w.thrown && !oldShots);
   showUi(true);
   way = null;
   w.done();
+}
+
+/** Whether a skip was pressed on a shot (Space, Enter, a click), the way taken past it: the rise straight on to the
+ *  dark, the throw back to his own view. The press is spent, so it casts or uses nothing. */
+function skipped(w: Way): boolean {
+  const key = SKIP_KEYS.find((k) => wasPressed(k));
+  if (!key || (w.step.kind !== 'rising' && w.step.kind !== 'drawn' && w.step.kind !== 'thrown')) return false;
+  spendPress(key);
+  if (w.step.kind === 'thrown') {
+    thrownOut(w, 1);
+    finish(w);
+    return true;
+  }
+  w.step = { kind: 'dark', at: G.time };
+  return true;
 }
 
 /** Each frame while the way is under way (from the fight's update): its step taken on the game's clock. */
 export function updateRise(dt: number): void {
   const w = way;
   if (!w) return;
+  if (skipped(w)) return;
   const since = G.time - w.step.at;
   switch (w.step.kind) {
     case 'rising':
@@ -354,7 +453,7 @@ export function updateRise(dt: number): void {
         w.onDark?.();
         w.onDark = null;
         putDown(w.to, w.stand);
-        if (w.thrown) inTheStone();
+        if (w.thrown) inTheStone(w);
       }
       if (since >= VEIL.hold) {
         w.step = { kind: 'light', at: G.time };
@@ -374,7 +473,7 @@ export function updateRise(dt: number): void {
       wakeStone();
       break;
     case 'thrown':
-      thrownOut(Math.min(1, since / THROWN.for));
+      thrownOut(w, Math.min(1, since / THROWN.for));
       if (since >= THROWN.for) finish(w);
       break;
   }

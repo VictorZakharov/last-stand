@@ -137,6 +137,8 @@ export function passTriangle(): Geometry {
 export const passCamera = new OrthoCamera(-1, 1, 1, -1, 0, 1);
 
 const rig = {
+  /** how long the glide into the view under way takes (s): a switch's, or longer back from a staged shot */
+  glideFor: CAMERA.switchTime,
   /** the floor the view from above looks at, eased as he climbs */
   floor: 0,
   zoom: 1,
@@ -616,6 +618,7 @@ export function setView(v: ViewMode): void {
   const cam = G.camera;
   rig.fromPos.copy(cam.position); rig.fromQuat.copy(cam.quaternion); rig.fromFov = cam.fov;
   rig.blend = 0;
+  rig.glideFor = CAMERA.switchTime;
   if (v !== 'top') rig.look = CAMERA[v].pitch;
   // leaving top-down keeps its yaw; coming back swings to it the short way round, not the way mouse look left it
   if (rig.view === 'top') rig.topYaw = rig.targetYaw;
@@ -760,9 +763,10 @@ const STAGE_GLIDE = 2.6;
 
 /**
  * The camera on a staged shot, gliding to it from where it is (`cut`: there at once), or given back to the views
- * (null), which glide in from it as a view switch does.
+ * (null), which glide in from it as a view switch does, or over `backFor` s (a cutscene's end: from a shot metres
+ * off, a switch's glide moved the camera a metre a frame).
  */
-export function stageCamera(shot: Shot | null, cut = false): void {
+export function stageCamera(shot: Shot | null, cut = false, backFor = CAMERA.switchTime): void {
   const cam = G.camera;
   if (shot && (!stage.shot || cut)) {
     stage.pos.copy(cut ? shot.pos : cam.position);
@@ -772,6 +776,7 @@ export function stageCamera(shot: Shot | null, cut = false): void {
   if (!shot && stage.shot && !cut) {
     rig.fromPos.copy(cam.position); rig.fromQuat.copy(cam.quaternion); rig.fromFov = cam.fov;
     rig.blend = 0;
+    rig.glideFor = backFor;
     rig.fromView = rig.view;
   }
   stage.shot = shot;
@@ -1145,7 +1150,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     cam.lookAt(_look.copy(cam.position).add(_fwd));
   }
   if (rig.blend < 1) {
-    rig.blend = Math.min(1, rig.blend + dt / CAMERA.switchTime);
+    rig.blend = Math.min(1, rig.blend + dt / rig.glideFor);
     const e = ease(rig.blend);
     cam.position.lerpVectors(rig.fromPos, cam.position, e);
     // aim at the character all the way (turning to it early), and settle into the new view's own

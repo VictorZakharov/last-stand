@@ -317,7 +317,7 @@ function hideAround(room: Room, tunnel: Node[]): () => void {
 }
 
 /** Down the crack into the chamber, the quest taken up for it. */
-async function intoChamber(lab: Lab): Promise<void> {
+export async function intoChamber(lab: Lab): Promise<void> {
   G.profile.records.bestWave = TRIALS_WAVE;
   Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false });
   acceptTrials();
