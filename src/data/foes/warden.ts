@@ -26,8 +26,10 @@ export const WARDEN = {
    *  and how fast it swings after the hero as it burns (rad/s: Kenneth's round 16, "laser eye should follow charecter
    *  around if he moves"; slower than a hero running across it at its middle distance, so running outpaces it and
    *  standing still is caught); its reach 44 m since round 17 (Kenneth: "longer range"; 26 before, short of the
-   *  Deep's island, 30 m round its middle), its warning's aim line exactly as long */
-  beam: { reach: 44, width: 1.3, life: 2.6, every: 0.25, hurt: 0.3, lock: 0.45, turn: 0.42 },
+   *  Deep's island, 30 m round its middle), its warning's aim line exactly as long; its width 0.8 since round 18
+   *  (Kenneth, of 366.png: the lasers narrower and dimmer, the warning as wide as the hit; 1.3 before, its haze and
+   *  ribbons drawn out to twice that), its warning's lane and its glow drawn exactly that wide */
+  beam: { reach: 44, width: 0.8, life: 2.6, every: 0.25, hurt: 0.3, lock: 0.45, turn: 0.42 },
   /** its lantern's lights (Kenneth's round 16, "something longer range"): `strikes` bolts of light struck down one
    *  after another, `gap` s apart (under the flash rule's 1.5 a second), each where the hero will be as it lands:
    *  his place and `lead` of his way at his pace by then, at most `most` m ahead; each warned by runes on the floor

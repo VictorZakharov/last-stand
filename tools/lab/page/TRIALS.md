@@ -67,3 +67,9 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   that crosses the hall's middle line before its back (Kenneth's round 14: "make sure accesible from both sides").
   Its canary lays a row of stones across the west way, put into the place's own obstacles and taken out again (the
   planner's grid is made afresh when what stands changes, `standingOf` in src/world/walkPath.ts).
+- `wardenBeamWidth.ts`: `lab trialfight` holds the Warden's beam to the width it hurts (round 18, Kenneth of
+  366.png: narrower, dimmer, its warning as wide as its hit): its warning's lane once locked and its glow as it
+  burns each within 5% of `WARDEN.beam.width` (0.8 m, from 1.3), its haze within 1.2 of it breathing (it reached
+  1.57) and its core inside the glow, read off the meshes the engine is handed. The warning was a thin line 0.12 m
+  wide round a hit 1.3 m wide, and its haze 2 m. Its canary draws the beam as it was (`holdOldBeam`). A commit
+  before round 18 names no width mesh: its glow is read as its narrowest stretched glow there.

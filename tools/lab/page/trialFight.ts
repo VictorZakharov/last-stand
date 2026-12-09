@@ -32,6 +32,7 @@ import { trialsOpen } from '../../../src/ui/screens/trials/trials';
 import { faceCamera, frameDarkened, settleCamera, type ViewMode } from '../../../src/core/renderer';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Obstacle } from '../../../src/types';
+import { beamWidths } from './wardenBeamWidth';
 import { GUARDIAN_WALK } from '../../../src/entities/models/warden';
 import { SENTINEL } from '../../../src/data/foes/sentinel';
 import { readWalk, walkLine } from './trialWalk';
@@ -539,6 +540,17 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
     const held = await behindColumn(lab, warden, false);
     seen.lines.push(held.line);
     if (!held.stopped) seen.problems.push(`a column didn't keep the beam off him: ${held.line}`);
+    // (its beam as wide as it hurts, the warning's lane too; the canary draws it as before round 18)
+    await standBefore(lab, HELD_AT, 8, 'top', 0.2);
+    const widths = await beamWidths(lab, warden, holding(warden), false);
+    seen.lines.push(widths.line);
+    seen.problems.push(...widths.problems);
+    if (options.canary) {
+      const old = await beamWidths(lab, warden, holding(warden), true);
+      seen.lines.push(`the old beam: ${old.line}`);
+      if (old.problems.length) seen.lines.push(`canary caught: ${old.problems.join('; ')}`);
+      else seen.problems.push('canary missed: the old beam read as wide as it hurts');
+    }
     // (its last phase: the plates cracked off, the lantern blazing)
     fx('bossPhase', warden.id, 1);
     fx('bossPhase', warden.id, 2);

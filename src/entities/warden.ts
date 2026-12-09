@@ -416,8 +416,30 @@ const ringShape = () => (ringGeo ??= shapes.torus(0.5, 0.06, 6, 28));
 let ballGeo: ReturnType<typeof shapes.sphere> | null = null;
 const ballShape = () => (ballGeo ??= shapes.sphere(0.5, 18, 12));
 
-/** Its beam's warning (`warn` s): light drawn in from all round into its lantern, which swells and brightens, and an
- *  aim line from it along its facing over the floor, faint while it follows the hero, bright and steady once it locks. */
+/**
+ * How its beam is drawn, as shares of its width (`WARDEN.beam.width`, the width it hurts): its glow and its warning's
+ * lane exactly that wide, its core and haze inside and just past it, its ribbons round its edge; and how bright each
+ * layer burns (round 18, Kenneth: narrower and dimmer, the warning as wide as the hit). `old` draws it as it was (the
+ * lab's canary, `holdOldBeam`): the warning a thin line, the haze half as wide again as the hit.
+ */
+export const BEAM_LOOK = {
+  core: 0.3, glow: 1, haze: 1.08, ribbon: 0.5, rings: [0.8, 1] as const,
+  bright: { core: 1.5, glow: 0.9, haze: 0.6, ribbon: 1.2, rings: 1.4, flare: 1.8, light: 9 },
+  /** where it lands as it fires: the ring thrown out (m, and its brightness) and the cracked floor's size (m): the ring
+   *  ran 5 m out at 2.6, over the whole of the view from above */
+  lands: { ring: 2.6, ringBright: 1.6, crack: 2.2, crackBright: 1.6, pillar: 0.8, pillarBright: 1.1 },
+  lane: { following: 0.08, locked: 0.22 },
+  old: false,
+};
+
+/** The beam drawn as before round 18 (the lab's canary), or as it is. */
+export function holdOldBeam(on: boolean): void {
+  BEAM_LOOK.old = on;
+}
+
+/** Its beam's warning (`warn` s): light drawn in from all round into its lantern, which swells and brightens, an
+ *  aim line from it along its facing over the floor, faint while it follows the hero, bright and steady once it locks,
+ *  and round it a lane of faint light as wide as the beam will hurt. */
 export function beamAimAt(id: number, warn: number): void {
   const foe = foeById(id);
   if (!foe) return;
@@ -426,6 +448,9 @@ export function beamAimAt(id: number, warn: number): void {
   const mat = additive(WARDEN_LIGHT, 1.4, 0.5);
   const line = new Mesh(beamShape(), mat);
   line.name = 'warden aim';
+  // (the lane its beam will burn along, exactly as wide as it hurts: the thin line alone read narrower than the hit)
+  const laneMat = additive(WARDEN_LIGHT, 0.8, 0), lane = new Mesh(beamShape(), laneMat);
+  lane.name = 'warden aim lane';
   // (where it will land: a small glow on the floor at the path's end)
   const markMat = additive(WARDEN_LIGHT, 2, 0.6), mark = new Mesh(ringShape(), markMat);
   mark.name = 'warden aim';
@@ -434,7 +459,7 @@ export function beamAimAt(id: number, warn: number): void {
   const orb = new Mesh(ballShape(), orbMat), core = new Mesh(ballShape(), coreMat);
   orb.name = 'warden charge';
   core.name = 'warden charge';
-  G.scene.add(line, orb, core, mark);
+  G.scene.add(line, lane, orb, core, mark);
   let t = 0, owed = 0;
   addEffect({
     update(dt: number) {
@@ -448,9 +473,15 @@ export function beamAimAt(id: number, warn: number): void {
       line.lookAt(path.end);
       const thick = locked ? 0.12 : 0.05;
       line.scale.set(thick, thick, path.len);
+      const wide = BEAM_LOOK.old ? thick : W.beam.width;
+      lane.position.copy(path.from);
+      lane.lookAt(path.end);
+      lane.scale.set(wide, wide, path.len);
+      laneMat.opacity = BEAM_LOOK.old ? 0 : locked ? BEAM_LOOK.lane.locked : BEAM_LOOK.lane.following;
       mark.position.set(path.end.x, path.end.y + 0.05, path.end.z);
       mark.rotation.set(Math.PI / 2, 0, 0);
-      mark.scale.setScalar(locked ? 1.3 : 0.8);
+      // (its ring as wide as the beam where it lands)
+      mark.scale.setScalar(BEAM_LOOK.old ? (locked ? 1.3 : 0.8) : W.beam.width * (locked ? 1 : 0.7));
       markMat.opacity = locked ? 0.9 : 0.4;
       // (a slow swell as it follows, steady once locked: nothing large flashes)
       mat.opacity = locked ? 0.95 : 0.35 + 0.2 * Math.sin(t * 5);
@@ -476,8 +507,9 @@ export function beamAimAt(id: number, warn: number): void {
     },
     dispose() {
       hush?.();
-      G.scene.remove(line, orb, core, mark);
+      G.scene.remove(line, lane, orb, core, mark);
       mat.dispose();
+      laneMat.dispose();
       markMat.dispose();
       orbMat.dispose();
       coreMat.dispose();
@@ -553,12 +585,18 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   addShake(0.4);
   // (as it fires: a flash out of the lantern, a ring thrown out where it lands and the floor burst up there)
   burst(from, { count: 26, color: 0xffffff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 7, up: 1, life: 0.35, size: 0.12, gravity: 0 });
-  shockwave(end, { color: WARDEN_LIGHT, intensity: 2.6, from: 0.4, to: 5, life: 0.55 });
+  const lands = BEAM_LOOK.old ? { ring: 5, ringBright: 2.6, crack: 3.2, crackBright: 2.4, pillar: 1.3, pillarBright: 1.6 }
+    : BEAM_LOOK.lands;
+  shockwave(end, { color: WARDEN_LIGHT, intensity: lands.ringBright, from: 0.4, to: lands.ring, life: 0.55 });
   burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 30, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 8, up: 7, life: 0.7, size: 0.13, gravity: 9 });
   debris(end, { count: 8, color: 0x3a3f46, speed: 5, size: 0.12, life: 0.9 });
   // (its layers kept faint: looked down from over his shoulder they lie over each other the beam's whole length, and
   // brighter they blew him out white where it struck)
-  const core = additive(0xffffff, 2.4, 1), glow = additive(WARDEN_LIGHT, 1.5, 0.4), haze = additive(WARDEN_LIGHT, 1, 0.08);
+  const L = BEAM_LOOK, lit = L.old ? { core: 2.4, glow: 1.5, haze: 1, ribbon: 2, rings: 2.4, flare: 3, light: 18 } : L.bright;
+  const core = additive(0xffffff, lit.core, 1), glow = additive(WARDEN_LIGHT, lit.glow, 0.4);
+  const haze = additive(WARDEN_LIGHT, lit.haze, 0.08);
+  const share = L.old ? { core: 0.32, glow: 1, haze: 1.45, ribbon: 0.55, rings: [0.85, 1.15] } : L;
+  const width = L.old ? 1.3 : b.width;
   // (the core alone is named the beam: what the lab measures its length by)
   const coreMesh = new Mesh(beamShape(), core);
   coreMesh.name = 'warden beam';
@@ -570,21 +608,22 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   holder.position.copy(from);
   holder.lookAt(end);
   const glowMesh = new Mesh(beamShape(), glow), hazeMesh = new Mesh(beamShape(), haze);
-  const spin = new Node(), ribbon = additive(0xc8fbff, 2, 0.7);
+  // (the glow alone is named its width: what the lab holds to the width it hurts)
+  glowMesh.name = 'warden beam width';
+  const spin = new Node(), ribbon = additive(0xc8fbff, lit.ribbon, 0.7);
   // (its ribbons made at its whole reach and squeezed to its length each frame)
-  const helices = [helix(b.reach, b.width * 0.55, 0), helix(b.reach, b.width * 0.55, Math.PI)];
+  const helices = [helix(b.reach, width * share.ribbon, 0), helix(b.reach, width * share.ribbon, Math.PI)];
   for (const g of helices) spin.add(new Mesh(g, ribbon));
-  const ringMat = additive(0xe0fdff, 2.4, 0.8);
+  const ringMat = additive(0xe0fdff, lit.rings, 0.8);
   const rings = [0, 1, 2, 3].map(() => new Mesh(ringShape(), ringMat));
-  const flareMat = additive(WARDEN_LIGHT, 3, 0.9), flare = new Mesh(ballShape(), flareMat);
+  const flareMat = additive(WARDEN_LIGHT, lit.flare, 0.9), flare = new Mesh(ballShape(), flareMat);
   holder.add(glowMesh, hazeMesh, spin, flare, ...rings);
   G.scene.add(holder);
-  const parts = [glowMesh, hazeMesh, spin, flare, ...rings];
-  for (const m of parts) m.name = 'warden beam glow';
+  for (const m of [hazeMesh, spin, flare, ...rings]) m.name = 'warden beam glow';
   // (where it lands: the floor cracked, a pillar of light, a light of its own)
-  crackDecal(end, { size: 3.2, color: WARDEN_LIGHT, intensity: 2.4, life: 3 });
-  lightPillar(end, { color: 0xd8fbff, intensity: 1.6, radius: 1.3, height: 5, life: 0.5 });
-  const light = flash({ color: WARDEN_LIGHT, intensity: 18, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
+  crackDecal(end, { size: lands.crack, color: WARDEN_LIGHT, intensity: lands.crackBright, life: 3 });
+  lightPillar(end, { color: 0xd8fbff, intensity: lands.pillarBright, radius: lands.pillar, height: 5, life: 0.5 });
+  const light = flash({ color: WARDEN_LIGHT, intensity: lit.light, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
   let t = 0, tick = 0, spark = 0;
   const p = G.player, chest = new Vec3(), cracked = end.clone();
   addEffect({
@@ -607,7 +646,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       // (the floor cracked along the way it burns)
       if (cracked.distanceTo(end) > 1.4) {
         cracked.copy(end);
-        crackDecal(end, { size: 2.2, color: WARDEN_LIGHT, intensity: 2, life: 2.2 });
+        crackDecal(end, { size: lands.crack * 0.7, color: WARDEN_LIGHT, intensity: lands.crackBright * 0.8, life: 2.2 });
         // (the floor scorched where it burned: dark smoke left rising off the line)
         smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 2, color: 0x23272d, alpha: 0.45, size: 0.7, sizeEnd: 2.2, speed: 0.8, life: 1.6 });
       }
@@ -617,16 +656,16 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       core.opacity = 1 - Math.min(1, gone * 1.6);
       // (its haze breathes slowly, under a beat a second: nothing large flashes)
       const breathe = 1 + 0.08 * Math.sin(t * Math.PI * 2 * 0.9);
-      coreMesh.scale.set(b.width * 0.32 * swell, b.width * 0.32 * swell, len);
-      glowMesh.scale.set(b.width * swell, b.width * swell, len);
-      hazeMesh.scale.set(b.width * 1.45 * swell * breathe, b.width * 1.45 * swell * breathe, len);
+      coreMesh.scale.set(width * share.core * swell, width * share.core * swell, len);
+      glowMesh.scale.set(width * share.glow * swell, width * share.glow * swell, len);
+      hazeMesh.scale.set(width * share.haze * swell * breathe, width * share.haze * swell * breathe, len);
       spin.rotation.z = t * 7;
       spin.scale.set(swell, swell, len / b.reach);
       flare.scale.setScalar((1.2 + 0.15 * Math.sin(t * 5)) * swell);
       rings.forEach((r, i) => {
         const along = ((t * 1.6 + i / rings.length) % 1);
         r.position.set(0, 0, along * len);
-        r.scale.setScalar(b.width * (0.85 + 0.3 * along) * swell);
+        r.scale.setScalar(width * (share.rings[0] + (share.rings[1] - share.rings[0]) * along) * swell);
       });
       ringMat.opacity = 0.6 * swell * (1 - 0.6 * Math.max(0, 1 - len / 6));
       ribbon.opacity = 0.7 * swell;
@@ -635,7 +674,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
         spark = 0.07;
         burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 8, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 5, up: 5, life: 0.5, size: 0.1, gravity: 9 });
         if (Math.random() < 0.5) debris(end, { count: 1, color: 0x3a3f46, speed: 3, size: 0.09, life: 0.7 });
-        groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.5, radius: 1.8, life: 0.2 });
+        groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.1, radius: lands.crack * 0.6, life: 0.2 });
       }
       if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.6, sizeEnd: 1.8, speed: 1.4, life: 0.8 });
       tick -= dt;
