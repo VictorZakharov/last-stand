@@ -40,6 +40,7 @@ import { costLine, fromFreeCamera } from './trialsCavern';
 import { heardIn, musicCanaryLine, musicLine, villageMusicLine } from './trialMusic';
 import { CAVE } from '../../../src/data/music';
 import { sentinelBlows, deepstoneSmite } from './trialBlows';
+import { untilOnBrowserTime } from './browserTurns';
 
 /** `lab trialfight`'s options. */
 export interface TrialFightOptions { canary: boolean }
@@ -285,7 +286,9 @@ async function readiedAndRisen(lab: Lab, seen: Seen, strip: boolean): Promise<vo
   }
   if (trialsOpen()) seen.problems.push('Begin left the stone\'s card up');
   if (strip && wayStep()) await riseStrip(lab, seen);
-  await lab.until(() => TRIAL.on, READY_FRAMES, 'the trial never came on', kept).catch(() => undefined);
+  // (the Deep readied under the dark, on the browser's time)
+  await untilOnBrowserTime(lab, () => TRIAL.on, READY_FRAMES, 'the trial never came on', kept)
+    .catch(() => undefined);
 }
 
 /** The Deep's way back used as a player uses it, mid-fight: the trial called off, he's put back in the chamber. */

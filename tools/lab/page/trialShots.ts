@@ -15,6 +15,7 @@
 // and down once (`heldLight`: no more than two turns, never a flash), pictured cracking, bursting and landed; its
 // canary leaves the burst out (`EMERGE_HOLD.plain`), which must read no crack, no burst and no landing.
 import type { Lab, Pictured, Report } from './lab';
+import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
 import { Vec3 } from './sceneApi.ts';
 import { stand, useByE } from './houses';
 import { holdThroughDoor } from './housesDoor';
@@ -168,6 +169,8 @@ async function readWay(lab: Lab, seen: Seen, read: Read, done: () => boolean, la
   for (; frames < WAY_FRAMES && !done(); frames++) {
     if (skip?.()) await lab.press('Space');
     await lab.step(1, kept);
+    // (the Deep readied under the dark, on the browser's time: the way holds dark till it's done)
+    await letBrowserGo();
     readFrame(read);
     const moment = due?.();
     if (moment) {
@@ -217,7 +220,8 @@ async function begin(lab: Lab, seen: Seen): Promise<boolean> {
 
 /** The Deep's way back used, as a player uses it: held till its room is left (the way under way). */
 async function leave(lab: Lab, seen: Seen): Promise<boolean> {
-  await lab.until(() => TRIAL.on && !wayStep(), READY_FRAMES, 'the trial never came on in the Deep', kept);
+  await untilOnBrowserTime(lab, () => TRIAL.on && !wayStep(), READY_FRAMES, 'the trial never came on in the Deep',
+    kept);
   const out = villageObject('trialsDeepOut');
   if (!out) {
     seen.problems.push('the Deep has no way back');
