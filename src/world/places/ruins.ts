@@ -8,20 +8,23 @@
 // stump, its drums fallen in the grass; behind the stair the hill's boulders heaped against the palisade; blocks and
 // rubble lying where they fell; and old flagstones along the ways round the hall to it. In the village's own
 // materials, so it's lit and thinned as what stands free round it is; its circles into the obstacles, never the wall,
-// each way round the hall left clear (`lab trials` walks both). The way down is shut till Hollis's quest is begun
-// (game/trialsQuest.ts): fallen stone chokes its foot till then, and its glyphs and the light up it wake as it opens.
+// each way round the hall left clear (`lab trials` walks both). The way down is shut and the ruins dead till the
+// Sunken Key Hollis gives turns in its door (round 20, game/trialsQuest.ts, game/ruinsWake.ts): fallen stone chokes
+// its foot, its glyphs, lanterns and the light up it are dark, its door sealed and the gate's stones lie fallen; as
+// the key turns they wake, as the cutscene has them (`RUINS_WAKE`), and stay awake after.
 // Built with the village's other places by world/places.ts.
 import { Mesh, Node, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE } from '../../data/trials';
 import { G } from '../../state';
-import { pr1130WayOpen } from '../../loot/pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
 import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
 import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
+import { lookWake, RUINS_WAKE, wakeAll } from '../trials/stairWake';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { flashFree, type LightSlot } from '../../fx/lights';
+import { AHEAD } from '../../engine/pipelinesAside';
 import { mulberry, TAU } from '../../util';
 import type { PlaceKit } from '../placeKit';
 
@@ -103,29 +106,50 @@ export function build(kit: PlaceKit): void {
     const [x, z] = fromStair(px, pz);
     obstacles.push({ x, z, r: 0.62, h: 3 });
   }
-  // (shut till the quest is begun: fallen stone at its foot; open, the glyphs and the light up it wake, brighter
-  // by night)
-  let open = 0;
+  // (dead till the key turns: fallen stone at its foot, no glyph lit, no light, its lanterns dark, its door sealed;
+  // woken, the glyphs and the light up it glow, brighter by night)
+  const asleep = wakeAll(false), awake = wakeAll(true);
+  // (what wakes is hidden till the key turns, and a hidden mesh compiles nothing: handed to the engine as it's built,
+  // so its pipelines are made under the loading screen, never as the cutscene first shows the key)
+  let handed = false;
+  const handOver = (): void => {
+    if (handed || !AHEAD.prepare) return;
+    handed = true;
+    // (the stair whole, its hidden parts with it: what's met already costs the engine a lookup)
+    AHEAD.prepare([stair.node]);
+  };
+  handOver();
+  RUINS_WAKE.stair = stair;
+  RUINS_WAKE.fallen = stair.wake.lost.map((stone) => {
+    const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
+    return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
+  });
   const [dx, dz] = fromStair(0, STAIR_BACK + DEPTHS.out);
   const depthsAt = { x: dx, y: STAIR_FOOT + DEPTHS.up, z: dz };
   let depths: LightSlot | null = null, depthsBorn = -1;
   kit.updaters.push((dt, t) => {
-    const started = (G.profile as { questTrials?: { started?: boolean } }).questTrials?.started;
-    const begun = started || pr1130WayOpen() ? 1 : 0; // PR 1130's test progress
-    open += (begun - open) * Math.min(1, dt * 2);
+    handOver();
+    RUINS_WAKE.tick?.(dt);
+    const look = RUINS_WAKE.look ?? (RUINS_WAKE.isOpen() ? awake : asleep), life = look.life;
     const night = G.arena?.village?.night ?? 0;
     const breathe = 0.85 + 0.15 * Math.sin(t * Math.PI * 2 * 0.22);
-    stair.glyphs.opacity = (0.18 + 0.42 * night + 0.4 * open) * breathe;
-    stair.breath.opacity = (0.12 + 0.28 * night + 0.45 * open) * breathe;
-    stair.rubble.visible = open < 0.5;
+    stair.glyphs.opacity = (0.6 + 0.4 * night) * breathe * Math.min(1, look.runes * 4);
+    stair.runes.mesh.geometry.setDrawRange(0, Math.round(look.runes * stair.runes.count) * stair.runes.per);
+    stair.runes.mesh.visible = look.runes > 0;
+    stair.breath.opacity = (0.57 + 0.28 * night) * breathe * life;
+    const lit = life > 0.5 ? M.lantern : M.lanternIron;
+    for (const glass of stair.glass) if (glass.material !== lit) glass.material = lit;
+    stair.rubble.visible = look.rubble < 0.5;
+    lookWake(stair.wake, look, t, RUINS_WAKE.eye);
     driftMist(stair.mist, t);
     // (by night the stair stood near black under the hall's shadow, its stone lit by nothing: the light up it from
     // the depths lights its walls, steps and court, held only while he's near, so the pool's lights stay free)
     const p = G.player?.pos;
     const near = p ? Math.hypot(p.x - depthsAt.x, p.z - depthsAt.z) < DEPTHS.near : false;
-    const strength = (DEPTHS.night * night + DEPTHS.open * open) * breathe;
+    const strength = (DEPTHS.night * night + DEPTHS.open) * breathe * life;
     if (!near || strength < 0.3) return;
-    if (!depths || depths.born !== depthsBorn) {
+    // (a slot gone out while the ruins slept or he was away is taken afresh: held again, its life stayed none)
+    if (!depths || depths.born !== depthsBorn || depths.life <= 0) {
       depths = flashFree({ color: CHAMBER.vein, intensity: strength, distance: DEPTHS.reach, life: DEPTHS.outlasts,
         hold: DEPTHS.outlasts, pos: depthsAt });
       depthsBorn = depths?.born ?? -1;

@@ -44,6 +44,17 @@ export function pr1130WayOpen(): boolean {
   return onPr1130();
 }
 
+/** the ruins' states a preview may ask for (PR 1286, round 20: the ruins dormant till the key turns): `?ruins=dormant`
+ *  (the quest not begun), `?ruins=key` (begun, the key in hand, the door shut: its cutscene to try), `?ruins=open` */
+const RUINS_STATES = ['dormant', 'key', 'open'] as const;
+
+/** The ruins' state the page asks this hero's be put in (once a page), on PR 1286's preview or a dev build alone. */
+export function pr1286RuinsAsked(): (typeof RUINS_STATES)[number] | null {
+  if (!onPr1130() && !(import.meta.env.DEV && typeof location !== 'undefined')) return null;
+  const asked = new URLSearchParams(location.search).get('ruins');
+  return RUINS_STATES.find((state) => state === asked) ?? null;
+}
+
 /** Give a profile wave 15 reached and banked in the Crypt: a new one always (it isn't stored yet), a stored one
  *  once. True when it did. */
 export function seedPr1130Trials(p: Profile, isNew: boolean): boolean {

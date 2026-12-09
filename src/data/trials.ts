@@ -62,6 +62,9 @@ export const TRIALS_QUEST = {
   title: 'What Lies Beneath',
   giver: 'Brother Hollis',
   blurb: 'Something sleeps under the old ruins behind the hall of heroes. Find a way down and see it.',
+  /** the first step, while the sealed door is still to be opened by the key Hollis gives (round 20) */
+  unlock: 'Unlock the Sunken Door with the Sunken Key',
+  unlockHint: 'The door at the foot of the sunken stair, in the ruins behind the hall of heroes',
   /** the step, while it's to do and once it's done */
   step: 'Go down the sunken stair in the ruins behind the hall of heroes',
   stepDone: 'You found the Stone Chamber',
@@ -69,13 +72,29 @@ export const TRIALS_QUEST = {
   next: 'Touch the stone in the chamber and outlast its guardians',
 } as const;
 
+/** The key Hollis gives with his quest (round 20, Kenneth: "when you go to Hollis and you use the key, small cutscene
+ *  of the ruins starting to form"): its name, what it says, and what the sealed door says to a hero who has it. Kept
+ *  once the door is open, a keepsake: the door stays open for that hero for good, so nothing is left to spend it on, and
+ *  a key turned once and kept is the story's (the guide names it). */
+export const RUINS_KEY = {
+  name: 'Sunken Key',
+  line: 'An old key of dark bronze, cold in the hand. Its bit is cut in the shape of a rune that glows when it nears the sunken door.',
+  /** the door's prompt to a hero with the key (held, as a door's is) */
+  verb: 'Unlock with the Sunken Key',
+  /** the door's prompt to a hero without it */
+  tryIt: 'Try',
+  door: 'Sunken Door',
+  /** the door's line to a hero without it (the quest not begun) */
+  sealed: 'The Sunken Door is sealed. Speak to Brother Hollis in the library',
+} as const;
+
 /** The stone chamber: its name, the light of its stone and what its stone says when used. */
 export const CHAMBER = {
   name: 'The Stone Chamber',
   stoneName: 'Waking Stone',
   stoneVerb: 'Touch the stone',
-  /** the line the stair says while the quest hasn't begun (fallen stone chokes its foot till then) */
-  locked: 'Fallen stone blocks the way down',
+  /** the line the stair says while the quest hasn't begun (its door sealed and fallen stone at its foot till then) */
+  locked: RUINS_KEY.sealed,
   /** the stone's veins of light (hex) and how fast their glow comes and goes (cycles a second: under 1.5) */
   vein: 0x6fd8ff,
   core: 0x9fffe8,

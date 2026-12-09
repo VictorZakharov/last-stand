@@ -9,7 +9,7 @@
 // (`Profile.talk`).
 import type { FolkId } from '../ui/guide/folkPortraits';
 import { ALE_BOOST, BREW_IDS, BREWS, KEEPER, type BrewId } from './tavern';
-import { TRIALS_QUEST, TRIALS_WAVE } from './trials';
+import { RUINS_KEY, TRIALS_QUEST, TRIALS_WAVE } from './trials';
 
 /** What a talk knows as it's had: whether this is the first meeting, and whether a node was heard (in an earlier talk
  *  or this one). */
@@ -32,6 +32,8 @@ export interface TalkContext {
   trialsAvailable: boolean;
   trialsStarted: boolean;
   trialsFound: boolean;
+  /** the sunken door opened by the key (round 20): the stair goes down */
+  ruinsOpen: boolean;
 }
 /** A line, as it is or as the talk's context has it. */
 export type Said = string | ((c: TalkContext) => string);
@@ -113,13 +115,15 @@ export const HOLLIS: Speaker = {
       replies: HOLLIS_REPLIES,
     },
     trialsTake: {
-      says: [`Hold fast to the rock as you go: it gives way only to the willing. Taken up: ${TRIALS_QUEST.title}.`],
+      says: [`Take this: the ${RUINS_KEY.name}. The door at the stair's foot has been sealed since before the village. Turn it there, and stand back. Taken up: ${TRIALS_QUEST.title}.`],
       replies: HOLLIS_REPLIES,
     },
     trialsOn: {
       says: [(c) => (c.trialsFound
         ? 'You found the chamber! Touch the stone, and listen: its guardians stir only when it is ready.'
-        : 'The old stair among the ruins, behind the great hall: down it, all the way. Mind the dark.')],
+        : c.ruinsOpen
+          ? 'The old stair among the ruins, behind the great hall: down it, all the way. Mind the dark.'
+          : `The door at the foot of the old stair, behind the great hall: the ${RUINS_KEY.name} opens it. Then stand back.`)],
       replies: HOLLIS_REPLIES,
     },
     ...answers(HOLLIS_REPLIES, {

@@ -46,6 +46,9 @@ const locks: Partial<Record<RoomId, () => string | null>> = {};
 /** Room `id`'s way in shut while `why` says a line (the stone chamber's crack, until Hollis's quest has begun:
  *  game/trialsQuest.ts). A co-op guest joined to a host inside is let in all the same (`joinInRoom`). */
 export function lockRoom(id: RoomId, why: () => string | null): void { locks[id] = why; }
+/** what a lock says when it shut the way and did its own thing with the use (the sunken door's key turned, a
+ *  cutscene begun: game/ruinsWake.ts), so nothing is floated over him */
+export const LOCK_HANDLED = '\u0000handled';
 
 /** what a room reached from another does as its way out is used, by its owner (`backFrom`) */
 const backs: Partial<Record<RoomId, () => void>> = {};
@@ -266,7 +269,7 @@ const enterWarm = whenWarm(['rooms'], (id: RoomId): void => {
 export function enterRoom(id: RoomId): void {
   const shut = locks[id]?.();
   if (shut) {
-    floatText(G.player.pos.x, 2.6, G.player.pos.z, shut, 'info', '#e8c27a');
+    if (shut !== LOCK_HANDLED) floatText(G.player.pos.x, 2.6, G.player.pos.z, shut, 'info', '#e8c27a');
     return;
   }
   enterWarm(id);

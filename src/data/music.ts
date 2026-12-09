@@ -3,13 +3,16 @@
 // between its runs' waves, and one through each wave's fight.
 
 export type TrackId = 'quiet-beginnings' | 'shadowed-dusk' | 'sunlit-battle' | 'crypt-motif'
-  | 'cave-shaft-of-light' | 'cave-deep-stone-pulse';
+  | 'cave-shaft-of-light' | 'cave-deep-stone-pulse' | 'ruins-awakening' | 'chamber-awakening';
 
 export interface TrackDef {
   /** where it loops (s): from just past the crossfade into the loop to as far past where the music comes back
    *  (`npm run music -- make` says both), so both sides of the seam are the same samples of the piece, whatever
    *  delay a browser's decoder leaves at the file's start (up to half a second) */
   loop: [number, number];
+  /** played once from its top, never looped (a cutscene's: its loop is the whole piece), and from its top again each
+   *  time it's cued (`cueMusic`) */
+  once?: true;
 }
 
 export const TRACKS: Record<TrackId, TrackDef> = {
@@ -25,11 +28,18 @@ export const TRACKS: Record<TrackId, TrackDef> = {
   'cave-shaft-of-light': { loop: [54.504, 112.0169] },
   // (Deep Stone Pulse: it comes back to sound as it did at 60.2 s, 64 beats on; the piece's end cut)
   'cave-deep-stone-pulse': { loop: [62.6803, 98.2359] },
+  // (The First Light Below: the ruins' waking, a cutscene cut to it, played once: game/ruinsWake.ts)
+  'ruins-awakening': { loop: [0, 39.85], once: true },
+  // (Awakening of the Stone: the stone chamber's waking, a cutscene cut to it, played once)
+  'chamber-awakening': { loop: [0, 55.49], once: true },
 };
 
 /** The Trials' tracks (game/caveMusic.ts): the stone chamber's, and the Guardian's Deep's through its fight. Their files
  *  are named `cave-` so the worker leaves them out of the install and keeps each once fetched (scripts/pwa.ts). */
 export const CAVE = { chamber: 'cave-shaft-of-light', deep: 'cave-deep-stone-pulse' } satisfies Record<string, TrackId>;
+/** The cutscenes' tracks (round 20, 21): the ruins' waking and the chamber's. Named `ruins-` and `chamber-` so the
+ *  worker leaves them out of the install and keeps each once fetched, as the cave's (scripts/pwa.ts). */
+export const WAKE_MUSIC = { ruins: 'ruins-awakening', chamber: 'chamber-awakening' } satisfies Record<string, TrackId>;
 
 /** how the music fades where it plays (s): in from silence, and out to it */
 export interface Fade {

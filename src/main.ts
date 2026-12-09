@@ -18,6 +18,7 @@ import { InputDelivery } from './core/inputDelivery';
 import { keyDeliveryDelay } from './core/keyDelivery';
 import { updateMusic, type MusicWanted } from './core/music';
 import { caveMusic } from './game/caveMusic';
+import { wakeMusic, wakeReady } from './game/ruinsWake';
 import { FADES } from './data/music';
 import { schedule, updateTimers } from './core/timers';
 import { updateSpectate } from './game/spectate';
@@ -1585,12 +1586,14 @@ setInterval(() => { if (!ticksHeld()) stepBetweenFrames(); }, TICK_LOOK_MS);
 function musicWanted(): MusicWanted {
   const music = BIOMES[G.arena.biome].music;
   if (!revealed) return { track: null, fade: FADES.lobby, ready: [] };
+  const wake = wakeMusic();
+  if (wake) return wake;
   const cave = caveMusic();
   if (cave) return cave;
   if (G.mode === 'menu') {
     // (the day's, the Thornwood's lobby track, or the dusk's, the crypt's: `biomeOfHour`)
     const track = BIOMES[biomeOfHour(hourNow())].music.lobby;
-    return { track, fade: FADES.lobby, ready: [track] };
+    return { track, fade: FADES.lobby, ready: [track, ...wakeReady()] };
   }
   const ready = [music.lobby, music.battle];
   if (G.run?.phase === 'fighting') return { track: music.battle, fade: FADES.battle, ready };

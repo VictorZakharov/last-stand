@@ -31,7 +31,7 @@ import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
 import { faceCamera, holdAdaptation, lookBy, settleCamera, zoomBy, type ViewMode } from '../../../src/core/renderer';
 import { groundHeight } from '../../../src/world/ground';
-import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
+import { acceptTrials, openRuins, trialsOf } from '../../../src/game/trialsQuest';
 import { insideOf } from '../../../src/data/houses';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { TUNNEL, TUNNEL_BOUNDS } from '../../../src/world/trials/shape';
@@ -319,8 +319,10 @@ function hideAround(room: Room, tunnel: Node[]): () => void {
 /** Down the crack into the chamber, the quest taken up for it. */
 export async function intoChamber(lab: Lab): Promise<void> {
   G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false });
+  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
   acceptTrials();
+  // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
+  openRuins();
   const crack = villageObject('crack');
   if (!crack) throw new Error('lab: trialtunnel: the village has no crack');
   await stand(lab, crack.stand, CRACK.facing + Math.PI);

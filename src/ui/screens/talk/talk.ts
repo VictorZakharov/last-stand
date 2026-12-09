@@ -22,7 +22,7 @@ import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
 import { FolkFace } from '../../folkFace';
 import { acceptQuest, claimReward, questAvailable, questCount, questDone, questFound, questNeed, questStarted } from '../../../game/hollisQuest';
-import { acceptTrials, trialsAvailable, trialsFound, trialsStarted } from '../../../game/trialsQuest';
+import { acceptTrials, ruinsOpen, trialsAvailable, trialsFound, trialsStarted } from '../../../game/trialsQuest';
 import { idOpen } from '../../domCache';
 import { curiosLeft, takeAsked } from '../../../game/decorShop';
 import { DECOR, rarityCount, type DecorId } from '../../../data/decor';
@@ -83,6 +83,7 @@ export function openTalk(id: string): void {
     questCount: questCount(), questNeed: questNeed(),
     curio: null, curiosLeft: 0,
     trialsAvailable: trialsAvailable(), trialsStarted: trialsStarted(), trialsFound: trialsFound(),
+    ruinsOpen: ruinsOpen(),
   };
   // (Odo: the curio asked about at its stand, if one was, and how many of the day's still stand)
   curioAsked = id === 'shopCounter' ? takeAsked() : null;

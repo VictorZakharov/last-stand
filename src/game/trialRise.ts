@@ -139,8 +139,9 @@ const veil = (share: number): void => darkenFrame(share);
 
 /** the page's panels hidden as the way began, and how each stood (to put back) */
 const hidden = new Map<HTMLElement, string>();
-/** The page's panels, the world's labels and the engine's panels gone (`on` false) or back. */
-function showUi(on: boolean): void {
+/** The page's panels, the world's labels and the engine's panels gone (`on` false) or back (every cutscene's:
+ *  game/ruinsWake.ts's too). */
+export function showUi(on: boolean): void {
   showOverlays(on);
   showPanels(on);
   if (!on) {

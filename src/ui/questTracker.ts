@@ -15,7 +15,7 @@ import { refreshParchments } from '../world/parchments';
 import { refreshCirclet } from '../world/trophies/circlet';
 import { HOLLIS_QUEST } from '../data/quests/hollis';
 import { TRIALS_QUEST } from '../data/trials';
-import { trialsFound, trialsOf, trialsStarted } from '../game/trialsQuest';
+import { ruinsOpen, trialsFound, trialsOf, trialsStarted } from '../game/trialsQuest';
 import { G } from '../state';
 import { initQuestPanel } from './questPanel';
 import { readCookie, writeCookie } from '../core/cookies';
@@ -65,12 +65,13 @@ function render(): void {
   root.classList.remove('done');
 }
 
-/** the Trials' quest on the card: its step (done once the chamber is found) and what's next */
+/** the Trials' quest on the card: its step (the door to unlock while it's shut, then the stair; done once the chamber
+ *  is found) and what's next */
 function renderTrials(): void {
-  const found = trialsFound();
+  const found = trialsFound(), shut = !found && !ruinsOpen();
   title.textContent = `Quest: ${TRIALS_QUEST.title}`;
-  count.textContent = found ? TRIALS_QUEST.stepDone : TRIALS_QUEST.step;
-  hint.textContent = found ? '' : TRIALS_QUEST.blurb;
+  count.textContent = found ? TRIALS_QUEST.stepDone : shut ? TRIALS_QUEST.unlock : TRIALS_QUEST.step;
+  hint.textContent = found ? '' : shut ? TRIALS_QUEST.unlockHint : TRIALS_QUEST.blurb;
   next.textContent = found ? TRIALS_QUEST.next : '';
   doneLine.textContent = '';
   root.classList.toggle('found', found);

@@ -22,6 +22,7 @@ import { boxWithUV } from '../props';
 import { outcropStone } from './crack';
 import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
+import { buildWake, type StairWake } from './stairWake';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
  *  wall's inner face stands (z) and how deep the walls go under the landing */
@@ -49,6 +50,13 @@ export interface Stair {
   mist: Node[];
   /** where each lantern hangs (the stair's frame), for its circles */
   pillars: readonly (readonly [number, number])[];
+  /** the pillars' lanterns' glass, dark while the ruins sleep (round 20) */
+  glass: Mesh[];
+  /** the runes as one mesh, merged in the order they light as the ruins wake (its draw range the share lit), and how
+   *  many indices each rune is */
+  runes: { mesh: Mesh; per: number; count: number };
+  /** what wakes as the Sunken Key turns: the gate's lost stones, the door, the portal, the storm, the key */
+  wake: StairWake;
 }
 
 /** The stone a stair is built of: the village's ashlar and coping, its field stones. */
@@ -263,7 +271,7 @@ const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMe
 
 /** A lantern hung on an iron bracket from a pillar's face at (x, y, z), the bracket reaching out along `turn`. */
 /** A lantern on its iron arm, hung at (x, y, z) in `parent`, its arm out along +z turned by `turn`. */
-export function lantern(parent: Node, stone: StairStone, x: number, y: number, z: number, turn: number): void {
+export function lantern(parent: Node, stone: StairStone, x: number, y: number, z: number, turn: number): Mesh {
   const hang = new Node();
   hang.position.set(x, y, z);
   hang.rotation.y = turn;
@@ -287,6 +295,7 @@ export function lantern(parent: Node, stone: StairStone, x: number, y: number, z
   hang.add(glass);
   for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) iron(0.025, 0.26, 0.025, px * 0.09, -0.38, 0.4 + pz * 0.09);
   iron(0.21, 0.03, 0.21, 0, -0.515, 0.4);
+  return glass;
 }
 
 /** The sunken stair, built in its own frame. */
@@ -323,7 +332,7 @@ export function buildStair(stone: StairStone): Stair {
   };
   coursed(node, stone.ashlar, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch);
   // (the door's arch: its stones round it, a keystone at its head, a rune on the keystone and on each jamb stone)
-  const runes: Geometry[] = [], runeRng = mulberry(2311);
+  const runes: Geometry[] = [], order: number[] = [], runeRng = mulberry(2311);
   const voussoirs = 9, r = DOOR.half + DOOR.ring / 2, springing = STAIR_FOOT + DOOR.jamb, archZ = STAIR_BACK - wall / 2;
   for (let v = 0; v < voussoirs; v++) {
     const a = (v + 0.5) / voussoirs * Math.PI, key = v === (voussoirs - 1) / 2;
@@ -335,6 +344,7 @@ export function buildStair(stone: StairStone): Stair {
     mesh.rotation.z = a - Math.PI / 2;
     if (key) {
       mesh.scale.set(1.25, 1.2, 1.1);
+      order.push(8);
       runes.push(runeOn(mesh, wall + 0.04, RUNE_ON.key, runeRng));
     }
   }
@@ -350,6 +360,7 @@ export function buildStair(stone: StairStone): Stair {
     for (let k = 0; k < 4; k++) {
       const stoneMesh = block(node, stone.coping, 0.3, DOOR.jamb / 4 - 0.02, wall + 0.04, side * (DOOR.half + 0.15),
         STAIR_FOOT + (k + 0.5) * (DOOR.jamb / 4), archZ, 0, panelFor(RUNE_ON.jamb));
+      order.push(k * 2 + (side > 0 ? 1 : 0));
       runes.push(runeOn(stoneMesh, wall + 0.04, RUNE_ON.jamb, runeRng));
     }
     block(node, stone.ashlar, 0.24, DOOR.jamb + 0.04, wall * 0.7, side * (DOOR.half + 0.15), STAIR_FOOT + DOOR.jamb / 2,
@@ -419,7 +430,9 @@ export function buildStair(stone: StairStone): Stair {
   // (the threshold at its head, one long worn stone across it)
   block(node, stone.coping, half * 2 + wall * 2, 0.08, 0.32, 0, 0.0, 0.15);
   // --- the gate pillars at its head: the west whole, carrying a fallen arch's springing; the east broken off ---
-  const pillars: [number, number][] = [];
+  // (each rune's place in `order`, the order the runes light as the ruins wake: the jambs from their foot up, side
+  // by side, the keystone, then the pillars' drums from their foot up, side by side)
+  const pillars: [number, number][] = [], glass: Mesh[] = [];
   for (const [i, side] of [[0, -1], [1, 1]] as const) {
     const x = side * PILLAR.out, z = PILLAR.up, tall = PILLAR.tall[i];
     pillars.push([x, z]);
@@ -430,6 +443,7 @@ export function buildStair(stone: StairStone): Stair {
       const h = tall / drums, wide = PILLAR.side - rng() * 0.03, deep = PILLAR.side - rng() * 0.03;
       const drum = block(node, stone.coping, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * 0.05,
         panelFor(RUNE_ON.drum));
+      order.push(10 + k * 2 + i);
       runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
     if (i === 0) {
@@ -445,15 +459,19 @@ export function buildStair(stone: StairStone): Stair {
       }
     }
     // (its lantern on the side toward the stair)
-    lantern(node, stone, x - side * PILLAR.side / 2, Math.min(tall + 0.1, 2.2), z, -side * Math.PI / 2);
+    // (its glass swapped dark while the ruins sleep, so kept out of the village's merge)
+    const lit = lantern(node, stone, x - side * PILLAR.side / 2, Math.min(tall + 0.1, 2.2), z, -side * Math.PI / 2);
+    lit.userData.noBake = lit.userData.noMerge = true;
+    // (its lit glass named for a harness: `lab ruinswake` reads which glass shows)
+    lit.userData.lit = lit.material;
+    glass.push(lit);
   }
-  // (the east pillar's fallen stones on the court beside it, the arch's in the grass by the west)
-  for (const [x, z, turn, tilt] of [[PILLAR.out + 1.0, 1.4, 0.5, 0.2], [PILLAR.out + 0.5, 2.2, 1.9, -0.1],
-    [-0.6, 2.6, 0.9, 0.15]] as const) {
-    block(node, stone.coping, PILLAR.side - 0.04, 0.55, PILLAR.side - 0.04, x, 0.26, z, turn).rotation.z = tilt;
-  }
-  // (the runes, one mesh: each on its own stone's dressed face, following the stone's turn and depth)
-  const glyphs = new Mesh(mergeGeometries(runes), glyphsMaterial());
+  // (the east pillar's fallen stones and the arch's lie in the court and the grass as `buildWake` lays them, lifted
+  // home as the ruins wake)
+  // (the runes, one mesh: each on its own stone's dressed face, following the stone's turn and depth, in the order
+  // they light)
+  const ranked = runes.map((g, k) => [g, order[k]] as const).sort((a, b) => a[1] - b[1]).map(([g]) => g);
+  const glyphs = new Mesh(mergeGeometries(ranked), glyphsMaterial());
   glyphs.name = 'stair glyphs';
   glyphs.userData.noBake = glyphs.userData.noMerge = true;
   glyphs.userData.runesOnStone = true;
@@ -507,7 +525,15 @@ export function buildStair(stone: StairStone): Stair {
     slab.userData.noBake = slab.userData.noMerge = true;
   }
   node.add(rubble);
-  return { node, rubble, glyphs: glyphsMaterial(), breath, mist, pillars };
+  const wake = buildWake(node, {
+    coping: stone.coping, ashlar: stone.ashlar,
+    block: (parent, m, w, h, d, x, y, z) => block(parent, m, w, h, d, x, y, z),
+  }, { door: DOOR, pillar: PILLAR, foot: STAIR_FOOT, back: STAIR_BACK });
+  const per = (glyphs.geometry.index?.count ?? glyphs.geometry.attributes.position.count) / ranked.length;
+  return {
+    node, rubble, glyphs: glyphsMaterial(), breath, mist, pillars, glass, runes: { mesh: glyphs, per, count: ranked.length },
+    wake,
+  };
 }
 
 /** The glyphs' one glow (cold, as the chamber's stone), made once. */

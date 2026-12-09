@@ -24,7 +24,7 @@ import { waysChecked } from './trialsWays';
 import { holdHour } from '../../../src/game/clock';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { lockRoom } from '../../../src/game/rooms';
-import { trialsLock, trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
+import { openRuins, trialsLock, trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import { rubbleSounds } from '../../../src/core/sounds/rubble';
 import { CHAMBER, CRACK, CRACK_OUT, RUINS, TRIALS_WAVE } from '../../../src/data/trials';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -60,7 +60,7 @@ interface Found { lines: string[]; problems: string[] }
 /** This hero's quest made fresh, and his best waves set to `wave` everywhere. */
 function heroAt(wave: number): void {
   const quest = trialsOf();
-  Object.assign(quest, { started: false, found: false, touched: false, done: false });
+  Object.assign(quest, { started: false, found: false, touched: false, done: false, key: false, open: false });
   const records = G.profile.records;
   records.bestWave = wave;
   records.bestReached = {};
@@ -209,6 +209,8 @@ async function intoChamber(lab: Lab, moments: Pictured[]): Promise<Found> {
   const lines: string[] = [];
   const problems: string[] = [];
   const crack = villageObject('crack')!;
+  // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
+  openRuins();
   await crackFace(lab, moments, 'trials-crack-face-open', 'the crack with the quest begun: its light deep in it');
   await stand(lab, crack.stand, CRACK.facing + Math.PI);
   turnTo(CRACK.facing + Math.PI);

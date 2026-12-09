@@ -20,7 +20,7 @@ const SHARE = 'share.jpg';
 // what a player may never need, left out of the install and kept once asked for (file()): the optional party portraits,
 // the WebGL2 fallback's bundle (only a device without WebGPU asks for it), and the Trials' music, fetched on the first
 // way down to the stone chamber (game/caveMusic.ts)
-const OPTIONAL = ['assets/portrait-', 'assets/bulwark-webgl', 'assets/cave-'];
+const OPTIONAL = ['assets/portrait-', 'assets/bulwark-webgl', 'assets/cave-', 'assets/ruins-', 'assets/chamber-'];
 const ICONS: [file: string, size: number][] = [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]];
 
 export function pwa(): Plugin {
