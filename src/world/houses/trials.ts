@@ -8,7 +8,7 @@
 // him and he can't step off it. Lit as every room is, as a biome: 10 point lights, two casting the still shadows (the
 // shaft's from high over the stone, and the way up's); the crystals among the rocks, a lantern on the rim, the lantern
 // at the tunnel's bend and the stone's own glow are the rest. Found by world/houses.ts with every other house's room in this folder.
-import { type Geometry, LitMaterial, Mesh, Node, PointLight, UnlitMaterial, Color, Vec3 } from '../../engine/api/index.ts';
+import { type Geometry, DoubleSide, LitMaterial, Mesh, Node, PointLight, UnlitMaterial, Color, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { type RoomId } from '../../data/houses';
@@ -35,7 +35,7 @@ import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/bou
 import { brokenFlags } from '../trials/flags';
 import { buildStone, PEDESTAL } from '../trials/stone';
 import { buildRuins, shrineFloors } from '../trials/ruins';
-import { frontOf, guardReach, islandReach, keptClear, MOUTH, ROOF, TUNNEL, tunnelWalk } from '../trials/shape';
+import { ease, frontOf, guardReach, islandReach, keptClear, MOUTH, ROOF, TUNNEL, tunnelWalk } from '../trials/shape';
 
 /** A stalagmite to set down: its seed, foot (m), height (m), turn about y (rad) and where it stands. */
 interface Spire { seed: number; thick: number; high: number; turn: number; x: number; z: number }
@@ -55,6 +55,54 @@ const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
 const KERB = { out: 0.3, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1 } as const;
 /** the tunnel's bend lantern's light: its strength and reach (m) */
 const TUNNEL_LANTERN = { strength: 20, reach: 12 } as const;
+/** the chamber as the eye over the tunnel sees it (`TUNNEL_SPACES`): opened out from where the mouth first lies before
+ *  him down the steps (z, their head) to past their middle, eased to what's wanted at this share a second */
+const REVEAL = { from: TUNNEL.stairs[1] - 0.1, to: TUNNEL.stairs[0] + 1.4, rate: 1.6 } as const;
+/** the veil over the chamber while it's dark from above: its lid's height (m: over all of the island's that stands
+ *  near the mouth), how far out it reaches round (m), and its front's line (z: the mouth's, the tunnel's steps behind
+ *  it) */
+const VEIL = { high: 9, far: 70, front: TUNNEL.mouth - 0.1 } as const;
+/** how far up the tunnel from its mouth the eye over it must stand to see the portal (m): beside it, its jambs hide him */
+const PORTAL_BEHIND = 2.5;
+/** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
+ *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
+const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
+
+/**
+ * What each place along the way in sees, from above (the eye over the tunnel, its roof cut away): the system Kenneth
+ * asked for ("Everything should become visible, for what you are meant to see of course... Figure a system to make it
+ * all work, seamlessly"). Over the shoulder and through the eyes the camera is kept in the passage (the room's camera
+ * wall, the tunnel's bounds) and the rock hides what it hides; from above every place but the tunnel's own is dark, and
+ * what a place opens onto is shown: the chamber from the steps and the mouth, as he comes down to it.
+ */
+export const TUNNEL_SPACES = [
+  { name: 'the stair up', opens: 'the mist up the stair, the west leg' },
+  { name: 'the west leg', opens: 'the stair up, the bend' },
+  { name: 'the bend', opens: 'the west leg, the steps' },
+  { name: 'the steps', opens: 'the bend, the mouth, the chamber (from their head, eased in down them)' },
+  { name: 'the mouth', opens: 'the steps, the chamber' },
+] as const;
+
+/** How much of the chamber the hero at (x, z) in the tunnel sees through its mouth, 0 to 1: none round the bend and
+ *  beyond, all of it past the steps' middle. */
+export function chamberSeenFrom(x: number, z: number): number {
+  if (x < -TUNNEL.half - 0.5) return 0;
+  return 1 - ease(REVEAL.to, REVEAL.from, z);
+}
+
+/** The veil over the chamber, from above (its lid) and from the tunnel's side (its front), in the room's black. */
+function chamberVeil(): Mesh {
+  const lid = shapes.plane(VEIL.far * 2, VEIL.far, 1, 1).rotateX(-Math.PI / 2)
+    .translate(0, VEIL.high, VEIL.front - VEIL.far / 2);
+  const front = shapes.plane(VEIL.far * 2, VEIL.high + 70, 1, 1).translate(0, (VEIL.high - 70) / 2, VEIL.front);
+  const veil = new Mesh(mergeGeometries([lid, front]), new UnlitMaterial({
+    color: new Color(LOOK.background as number), transparent: true, opacity: 1, depthWrite: false, side: DoubleSide,
+  }));
+  veil.name = 'chamber veil';
+  veil.userData.noBake = true;
+  veil.userData.noMerge = true;
+  return veil;
+}
 
 /** the least gap between a stalagmite's foot and any rock laid before it (m) */
 const SPIRE_GAP = 0.08;
@@ -234,7 +282,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // --- the tunnel he comes in by: down from the blocked crack, round its bend, down its stairs to the chamber ---
   const tunnel = o.tunnel ? buildTunnel(group, { rock: M.rock, stone: M.stones, iron: M.iron, panes: M.panes }) : null;
   // (its mouth framed in dressed stone, an arch on jambs into the cliff: round 15's 328, the flared rock read unmade)
-  if (o.tunnel) buildPortal(group, M.stones);
+  const portal = o.tunnel ? buildPortal(group, M.stones) : null;
   const flags = new Mesh(brokenFlags(o.ruins ? shrineFloors() : []), M.flags);
   flags.receiveShadow = true;
   flags.name = 'flagstones';
@@ -417,10 +465,12 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   }
   // (the tunnel's lantern, lit: the way in warm against the cold rock)
   // (round 8: reaching the rockfall 5 m past it, so the heap's broken faces catch it: at 9 m it was spent short of it)
+  let tunnelLamp: PointLight | null = null;
   if (tunnel) {
-    const bend = new PointLight(0xffa850, TUNNEL_LANTERN.strength, TUNNEL_LANTERN.reach, 2);
-    bend.position.copy(tunnel.lanternAt);
-    group.add(bend);
+    tunnelLamp = new PointLight(0xffa850, TUNNEL_LANTERN.strength, TUNNEL_LANTERN.reach, 2);
+    tunnelLamp.name = 'tunnel lantern light';
+    tunnelLamp.position.copy(tunnel.lanternAt);
+    group.add(tunnelLamp);
   }
   // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
   if (o.ruins) buildRuins(group, { loose: M.ruin, stones: M.stones, iron: M.iron }, obstacles);
@@ -485,30 +535,46 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   for (const s of sides) keepApart(s.group, true);
   keepApart(stone.group);
   if (tunnel) keepApart(tunnel.group, true);
+  if (tunnel) keepApart(tunnel.caps, true);
+  if (portal) for (const part of [portal.stones, portal.glyphs]) keepApart(part);
   mergeRoom(group);
-  // --- the dark round the tunnel: while he's in it and the eye stands outside its passage (zoomed out, over his
-  // shoulder past its wall, under its floor), every part of the room but the tunnel is hidden, its lights kept, so
-  // all round the passage is the room's black background and its walls, seen from outside, hide nothing of him
-  // (Kenneth: "just darkness around it, no matter where you look outside the tunnel"). Out of its mouth at a man's
-  // height the eye is in the chamber, which shows. ---
+  // --- what's seen round the tunnel (`TUNNEL_SPACES`): while he's in it and the eye stands outside its passage (from
+  // above, the camera kept in it otherwise), every part of the room but the tunnel is dark, its walls capped where the
+  // roof is cut, and the chamber shown only as he comes down the steps to its mouth, eased in under a veil of the
+  // room's black (Kenneth: "just darkness around it, no matter where you look outside the tunnel"; then "You should be
+  // able to see things if you are standing in front of them... Figure a system to make it all work, seamlessly").
+  // Out of its mouth at a man's height the eye is in the chamber, which shows. ---
+  const veil = tunnel ? chamberVeil() : null;
+  if (veil) group.add(veil);
   // (the room's parts as they stand as the dark falls: its still parts are merged into it after it's built)
+  const ownParts = new Set<Node | null>([tunnel?.group ?? null, tunnel?.roof ?? null, tunnel?.caps ?? null, veil]);
   const outsideParts = (): Node[] =>
-    group.children.filter((c) => c !== tunnel?.group && c !== tunnel?.roof && !(c as PointLight).isLight);
-  const wasShown = new Map<Node, boolean>();
-  const darkAround = (dark: boolean): void => {
-    if (dark === wasShown.size > 0) return;
-    if (dark) {
-      for (const part of outsideParts()) {
-        wasShown.set(part, part.visible);
-        part.visible = false;
-      }
+    group.children.filter((c) => !ownParts.has(c) && !(c as PointLight).isLight);
+  const shownBefore = new Map<Node, boolean>();
+  const darkAround = (dark: boolean, chamber: boolean): void => {
+    if (!dark) {
+      for (const [part, shown] of shownBefore) part.visible = shown;
+      shownBefore.clear();
       return;
     }
-    for (const [part, shown] of wasShown) part.visible = shown;
-    wasShown.clear();
+    if (!shownBefore.size) for (const part of outsideParts()) shownBefore.set(part, part.visible);
+    for (const [part, shown] of shownBefore) part.visible = chamber && shown;
   };
   const eyeOutside = (eye: Vec3): boolean =>
     !eyeInTunnel(eye) && !(eye.z < TUNNEL.mouth - 0.4 && eye.y < MOUTH.high + 2);
+  // (the chamber's share seen, eased; its lights go with it, as their glow in the air stood as blobs of light in the
+  // dark round the tunnel, Kenneth's 363: "remove some myserious lights in the darkness". The tunnel's lantern stays.)
+  let seen = 1, seenWanted = 1;
+  const chamberLights = group.children.filter((c): c is PointLight => !!(c as PointLight).isLight && c !== tunnelLamp);
+  const lightBase = new Map(chamberLights.map((l) => [l, l.intensity] as const));
+  // --- the camera's own wall: the tunnel's bounds, which keep the camera over his shoulder in the passage while he's
+  // in it (the room's camera passed everything, and from the rock beside it the walls, facing in, hid nothing) ---
+  let camera: Wall | undefined;
+  if (tunnel) {
+    camera = new Wall('village');
+    camera.add(tunnel.bounds, true, 'wall', true, undefined, () => !tunnelHeld);
+    camera.seal();
+  }
   return {
     id, group, wall, obstacles, seats: [],
     look: {
@@ -516,15 +582,46 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
       hemi: { ...LOOK.hemi!, intensity: LOOK.hemi!.intensity * o.lit },
     },
     relief: tunnel ? tunnelRelief() : flatRelief(),
-    update(dt, t) { for (const u of updaters) u(dt, t); },
+    camera,
+    update(dt, t) {
+      for (const [light, base] of lightBase) light.intensity = base;
+      for (const u of updaters) u(dt, t);
+      seen += Math.max(-REVEAL.rate * dt, Math.min(REVEAL.rate * dt, seenWanted - seen));
+      for (const light of chamberLights) light.intensity *= seen;
+    },
     cutAway(eye) {
       const dark = tunnelHeld && eyeOutside(eye);
-      darkAround(dark);
-      for (const s of sides) s.group.visible = !s.outside(eye) && (!dark || s.group === tunnel?.roof);
+      const p = G.player?.pos;
+      // (what the hero's place opens onto, wherever the eye over it stands)
+      seenWanted = !dark ? 1 : p ? chamberSeenFrom(p.x, p.z) : 0;
+      if (!dark) seen = 1;
+      const chamber = seen > 0.001;
+      darkAround(dark, chamber);
+      // (the portal is the tunnel's front: from above beside the mouth its jambs stood between the eye and him in it,
+      // so it shows only to an eye behind it, up the tunnel, where he stands before it)
+      if (portal && chamber) {
+        const behind = !dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND;
+        portal.stones.visible = behind;
+        portal.glyphs.visible = behind;
+      }
+      for (const s of sides) {
+        s.group.visible = !s.outside(eye)
+          && (!dark || s.group === tunnel?.roof || (chamber && !OVER_TUNNEL.includes(s.name)));
+      }
+      const over = !!tunnel && dark && eye.y > tunnel.top;
+      if (tunnel) tunnel.caps.visible = over;
+      if (veil) {
+        // (only as the chamber comes or goes: hidden whole, it needs none. Over the chamber the eye looks at the
+        // tunnel across it, and the veil stood between them: the chamber comes in there at once)
+        veil.visible = dark && seen > 0.001 && seen < 0.999 && eye.z > VEIL.front;
+        (veil.material as UnlitMaterial).opacity = 1 - seen;
+      }
     },
     showAll() {
       for (const s of sides) s.group.visible = true;
-      darkAround(false);
+      darkAround(false, true);
+      if (tunnel) tunnel.caps.visible = true;
+      if (veil) veil.visible = true;
     },
     cutNow: () => sides.filter((s) => !s.group.visible).map((s) => s.name),
     // (the cavern is never half shown, and joins no house's scene: its rock is cut away or drawn, nothing a ghost)

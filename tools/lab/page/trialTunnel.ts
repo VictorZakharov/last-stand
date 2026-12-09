@@ -11,8 +11,16 @@
 // show him (nothing between the eye and him). (The body's bounds stand 0.2 m inside the walls as drawn and the mouth
 // flares, so an eye "in the rock" there may still be inside the passage: its walls hide all round it, and it reads
 // dark the same.) Out of the mouth, in the chamber, the camera is as it was: the boom left at its longest there reaches out.
-// The worst views are pictured. Its canary shows the room's every part again for the second frame, as the room stood
-// before the dark: it must be caught, pictured so as the before.
+// The worst views are pictured.
+//
+// What each place opens onto (`TUNNEL_SPACES`, Kenneth: "You should be able to see things if you are standing in front
+// of them... Figure a system to make it all work, seamlessly"): at a stand from which the chamber is seen through the
+// mouth (`chamberSeenFrom`), the eye over it must see the chamber, as much of the frame lit past the tunnel alone as
+// `SEEN_SHARE`; at every other stand, nothing. From above, the walls' caps must stand over the cut walls, and the
+// chamber's lights must be out wherever the chamber isn't seen (their glow in the air stood as blobs of light in the
+// dark, Kenneth's 363). Its canaries, each of which must be caught (`--canary room|chamber|caps|lights`): the room's
+// every part shown again round the tunnel, as it stood before the dark; the chamber kept hidden from the stands that
+// open onto it; the caps hidden; the chamber's lights left lit.
 import type { Lab, Pictured, Report } from './lab';
 import { Node, Vec3 } from './sceneApi.ts';
 import { stand, viewAs, DOOR_FRAMES } from './houses';
@@ -27,13 +35,20 @@ import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
 import { insideOf } from '../../../src/data/houses';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { TUNNEL, TUNNEL_BOUNDS } from '../../../src/world/trials/shape';
+import { chamberSeenFrom } from '../../../src/world/houses/trials';
 import type { Room } from '../../../src/world/rooms';
+import type { PointLight } from '../../../src/engine/api/index.ts';
 
-/** `lab trialtunnel`'s options: `--canary` shows the room round the tunnel again. */
-export interface TrialTunnelOptions { canary: boolean }
+/** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
+ *  caps hidden, the chamber's lights left lit. */
+export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights';
 
-/** A stand along the tunnel: its name, where he stands (x, z) and the way along it he faces. */
-interface Stand { name: string; at: readonly [number, number]; facing: number }
+/** `lab trialtunnel`'s options: the canary planted, if any. */
+export interface TrialTunnelOptions { canary: TunnelCanary | null }
+
+/** A stand along the tunnel: its name, where he stands (x, z), the way along it he faces, and how much of the
+ *  chamber it opens onto (0 to 1: the room's `chamberSeenFrom`). */
+interface Stand { name: string; at: readonly [number, number]; facing: number; opens: number }
 
 /** A way the camera is tried: its view, the pitch asked of it (`lookBy`'s y, past either end), and its name. */
 interface Try { view: ViewMode; pitch: number; name: string }
@@ -51,6 +66,12 @@ interface Eye {
   hero: number;
   /** the room's meshes shown round the tunnel, by name */
   shown: string[];
+  /** how much of the chamber its stand opens onto */
+  opens: number;
+  /** whether the caps over the cut walls were shown (from above) */
+  capped: boolean;
+  /** the chamber's lights' strength summed, the tunnel's lantern left out */
+  lights: number;
 }
 
 /** the frames a turn settles for (the boom springs out over about a second) */
@@ -75,7 +96,7 @@ const MOUTH_FLARE = { long: 1.8, half: 2.65 };
 /** past the passage's end in the mist over the stair up (x) */
 const PASSAGE_END = -12.5;
 /** a stand in the chamber, before the mouth, facing into it: the boom there reaches out as the chamber's own */
-const CHAMBER_STAND: Stand = { name: 'in the chamber before the mouth', at: [0, TUNNEL.mouth - 3], facing: 0 };
+const CHAMBER_STAND: Stand = { name: 'in the chamber before the mouth', at: [0, TUNNEL.mouth - 3], facing: 0, opens: 1 };
 /** how long the boom must be there at the least (m) */
 const CHAMBER_BOOM = 3;
 /** a pixel's light (linear) past which it's lit: the room's background, 0x050a10, is some 0.003 */
@@ -87,8 +108,21 @@ const SAMPLE = 3;
 /** the least share of the frame (sampled) his showing must change, where his body is drawn (not through the eyes):
  *  from above zoomed out he is some 0.1% of it */
 const HERO_SHARE = 0.0004;
-/** how much a pixel's light must change for him to count as shown there */
-const HERO_CHANGE = 0.01;
+/** how much a pixel's light must change for him to count as shown there: lit by the tunnel's lantern alone (the
+ *  chamber's lights out), his robe is some 0.01 to 0.05 against the dark's 0.003, and counted from 0.01 the west leg
+ *  read him 0.01% of the frame from above, plainly shown */
+const HERO_CHANGE = 0.003;
+/** how much brighter than the tunnel alone a pixel must be to count as lit round him */
+const LIT_CHANGE = 0.01;
+/** the least share of the frame lit past the tunnel alone, from above, at a stand that opens onto the chamber: its
+ *  floor and crystals fill a third of the frame or more */
+const SEEN_SHARE = 0.03;
+/** the share of the chamber a stand opens onto past which it must be seen (the steps' middle eases it in) */
+const OPENS_SEEN = 0.5;
+/** the frames the chamber's showing eases over at the most (it comes in at `REVEAL.rate`, 1.6 a second) */
+const REVEAL_FRAMES = 60;
+/** the chamber's lights' summed strength that counts as lit (they're scaled by its share seen, out at 0) */
+const LIGHTS_OUT = 0.001;
 /** a frame read only to be drawn: the engine shows a mesh's `visible` a frame late */
 const UNREAD: CanvasBox = { left: 0, bottom: 0, width: 1, height: 1 };
 
@@ -96,14 +130,15 @@ const UNREAD: CanvasBox = { left: 0, bottom: 0, width: 1, height: 1 };
  *  mouth: each faced both ways along the tunnel by the turns. */
 function stands(): Stand[] {
   const enter = insideOf('trials');
-  return [
+  const placed: Omit<Stand, 'opens'>[] = [
     { name: 'where he arrives', at: [enter.x, enter.z], facing: enter.facing },
     { name: 'the west leg', at: [-3.4, TUNNEL.stairs[1] + 2], facing: Math.PI / 2 },
     { name: 'round the bend', at: [-1.2, 21.4], facing: Math.PI * 0.75 },
     { name: 'the steps\' head', at: [0, TUNNEL.stairs[1] + 0.3], facing: Math.PI },
-    { name: 'half down the steps', at: [0.4, (TUNNEL.stairs[0] + TUNNEL.stairs[1]) / 2], facing: Math.PI },
+    { name: 'down the steps', at: [0.4, TUNNEL.stairs[0] + 0.6], facing: Math.PI },
     { name: 'at the mouth', at: [0, TUNNEL.mouth + 0.5], facing: Math.PI },
   ];
+  return placed.map((at) => ({ ...at, opens: chamberSeenFrom(at.at[0], at.at[1]) }));
 }
 
 /** The ways tried: from above, zoomed out; over the shoulder pitched to its lowest and its highest; through the eyes. */
@@ -154,7 +189,7 @@ function litShare(canvas: Canvas, alone: Canvas): number {
       read++;
       const at = (y * canvas.width + x) * 4;
       const light = pixelLight(canvas, at);
-      if (light > LIT && light - pixelLight(alone, at) > HERO_CHANGE) lit++;
+      if (light > LIT && light - pixelLight(alone, at) > LIT_CHANGE) lit++;
     }
   }
   return lit / read;
@@ -191,12 +226,34 @@ function changedShare(one: Canvas, other: Canvas): number {
   return changed / read;
 }
 
-/** The tunnel's own parts in the room: its passage and its roof (tunnel.ts names them). */
+/** The tunnel's own parts in the room, by name (tunnel.ts' and the room's): its passage, its roof, its walls' caps and
+ *  the veil over the chamber. */
+const TUNNEL_PARTS = ['tunnel', 'tunnel roof', 'tunnel caps', 'chamber veil'];
+
+/** The tunnel's own parts in the room. */
 function tunnelParts(room: Room): Node[] {
-  const parts = room.group.children.filter((part) => part.name === 'tunnel' || part.name === 'tunnel roof');
-  if (parts.length !== 2) throw new Error(`lab: trialtunnel: found ${parts.length} of the tunnel's 2 parts`);
+  const parts = room.group.children.filter((part) => TUNNEL_PARTS.includes(part.name));
+  if (parts.length !== TUNNEL_PARTS.length) {
+    throw new Error(`lab: trialtunnel: found ${parts.length} of the tunnel's ${TUNNEL_PARTS.length} parts`);
+  }
   return parts;
 }
+
+/** The walls' caps (from above, over the cut walls). */
+function capsOf(room: Room): Node {
+  const caps = room.group.children.find((part) => part.name === 'tunnel caps');
+  if (!caps) throw new Error("lab: trialtunnel: the tunnel has no caps");
+  return caps;
+}
+
+/** The chamber's lights: the room's, all but the tunnel's lantern's (the room names it). */
+function chamberLights(room: Room): PointLight[] {
+  const lights = room.group.children.filter(isLight) as PointLight[];
+  return lights.filter((light) => light.name !== 'tunnel lantern light');
+}
+
+/** The chamber's lights' summed strength. */
+const lightsSum = (room: Room): number => chamberLights(room).reduce((sum, light) => sum + light.intensity, 0);
 
 /** The room's parts round the tunnel shown, as the room stood before the dark (the canary), or as they were. */
 function showAround(room: Room, tunnel: Node[]): () => void {
@@ -212,10 +269,19 @@ const isLight = (part: Node): boolean => Boolean((part as { isLight?: boolean })
 
 /** The frames at an eye outside the passage: how much more the frame as played, him hidden, shows than the frame with
  *  the tunnel alone shown (its lights kept), and how much his showing changes. */
-function framesAt(lab: Lab, room: Room, canary: boolean): { lit: number; hero: number; shown: string[] } {
+function framesAt(lab: Lab, room: Room, canary: TunnelCanary | null, opens: number): Framed {
   const tunnel = tunnelParts(room);
   const hero = G.player.model.root;
-  const putBack = canary ? showAround(room, tunnel) : null;
+  const putBack = canary === 'room' ? showAround(room, tunnel)
+    : canary === 'chamber' && opens > 0 ? hideAround(room, tunnel)
+      : null;
+  const caps = capsOf(room);
+  const capsShown = caps.visible;
+  if (canary === 'caps') caps.visible = false;
+  const capped = caps.visible;
+  const lightsWere = chamberLights(room).map((light) => [light, light.intensity] as const);
+  if (canary === 'lights') for (const [light] of lightsWere) light.intensity = Math.max(light.intensity, 1);
+  const lights = lightsSum(room);
   const kept = room.group.children.map((part) => [part, part.visible] as const);
   // (the eye's adaptation held, so the three frames differ by what's shown alone)
   holdAdaptation(true);
@@ -226,13 +292,28 @@ function framesAt(lab: Lab, room: Room, canary: boolean): { lit: number; hero: n
     const shown = shownAround(room, tunnel);
     for (const part of room.group.children) if (!tunnel.includes(part) && !isLight(part)) part.visible = false;
     const alone = settledFrame(lab);
-    return { lit: litShare(played, alone), hero: changedShare(withHim, played), shown };
+    return { lit: litShare(played, alone), hero: changedShare(withHim, played), shown, capped, lights };
   } finally {
     holdAdaptation(false);
     for (const [part, shown] of kept) part.visible = shown;
     putBack?.();
+    caps.visible = capsShown;
+    for (const [light, was] of lightsWere) light.intensity = was;
     hero.visible = true;
   }
+}
+
+/** What an eye's frames read: see `Eye`. */
+interface Framed { lit: number; hero: number; shown: string[]; capped: boolean; lights: number }
+
+/** The room's parts round the tunnel hidden, the chamber kept from a stand that opens onto it (a canary), or as they
+ *  were. */
+function hideAround(room: Room, tunnel: Node[]): () => void {
+  const was = room.group.children.map((part) => [part, part.visible] as const);
+  for (const part of room.group.children) if (!tunnel.includes(part) && !isLight(part)) part.visible = false;
+  return () => {
+    for (const [part, shown] of was) part.visible = shown;
+  };
 }
 
 /** Down the crack into the chamber, the quest taken up for it. */
@@ -261,21 +342,23 @@ async function triedAt(lab: Lab, tried: Try, yaw: number): Promise<Vec3> {
 interface Along { outside: Eye[]; read: number }
 
 /** Every stand tried every way, each eye outside the passage read by its frames. */
-async function eyesAlong(lab: Lab, room: Room, canary: boolean): Promise<Along> {
+async function eyesAlong(lab: Lab, room: Room, canary: TunnelCanary | null): Promise<Along> {
   const outside: Eye[] = [];
   let read = 0;
   for (const tried of TRIES) {
     await viewAs(lab, tried.view);
     for (const at of stands()) {
       await stand(lab, at.at, at.facing);
+      // (the chamber eases in or out as he comes to a stand)
+      await lab.step(REVEAL_FRAMES);
       for (let k = 0; k < YAWS; k++) {
         const yaw = at.facing + (k / YAWS) * Math.PI * 2;
         const eye = await triedAt(lab, tried, yaw);
         read++;
         const why = outsideOf(eye);
         if (!why) continue;
-        const { lit, hero, shown } = framesAt(lab, room, canary);
-        outside.push({ stand: at.name, tried: tried.name, yaw, at: eye, outside: why, lit, hero, shown });
+        const framed = framesAt(lab, room, canary, at.opens);
+        outside.push({ stand: at.name, tried: tried.name, yaw, at: eye, outside: why, opens: at.opens, ...framed });
       }
     }
   }
@@ -284,8 +367,18 @@ async function eyesAlong(lab: Lab, room: Room, canary: boolean): Promise<Along> 
 
 /** Whether an eye's view shows his body (through the eyes it's hidden by the game). */
 const bodyShown = (eye: Eye): boolean => !eye.tried.startsWith('through the eyes');
-/** An eye outside the passage that sees more than the dark round the tunnel. */
-const notDark = (eye: Eye): boolean => eye.lit > LIT_SHARE;
+/** An eye from above (the roof cut away over it). */
+const fromAbove = (eye: Eye): boolean => eye.tried.startsWith('from above');
+/** An eye outside the passage at a stand that opens onto none of the chamber. */
+const shut = (eye: Eye): boolean => eye.opens <= 0;
+/** An eye outside the passage at a stand shut off from the chamber that sees more than the dark round the tunnel. */
+const notDark = (eye: Eye): boolean => shut(eye) && eye.lit > LIT_SHARE;
+/** An eye from above at a stand that opens onto the chamber that doesn't see it. */
+const chamberUnseen = (eye: Eye): boolean => fromAbove(eye) && eye.opens > OPENS_SEEN && eye.lit < SEEN_SHARE;
+/** An eye from above with the walls' caps not shown. */
+const uncapped = (eye: Eye): boolean => fromAbove(eye) && !eye.capped;
+/** An eye at a stand shut off from the chamber with its lights lit. */
+const lightsOn = (eye: Eye): boolean => shut(eye) && eye.lights > LIGHTS_OUT;
 /** An eye outside the passage from which he's hidden. */
 const heroHidden = (eye: Eye): boolean => bodyShown(eye) && eye.hero < HERO_SHARE;
 
@@ -303,7 +396,7 @@ async function chamberBoom(lab: Lab): Promise<number> {
  *  at the steps and the bend; and from above zoomed out, across the steps and along them behind him. */
 async function pictured(lab: Lab): Promise<Pictured[]> {
   const shots: Pictured[] = [];
-  const bend = stands()[2], steps = stands()[4], mouth = stands()[5];
+  const [, , bend, , steps, mouth] = stands();
   for (const [view, pitch, at, turn, name] of [
     ['third', -PITCH, steps, Math.PI / 2, 'over the shoulder, pitched lowest, across the steps'],
     ['third', -PITCH, bend, Math.PI / 2, 'over the shoulder, pitched lowest, at the bend'],
@@ -330,24 +423,43 @@ function eyeLine(eye: Eye): string {
   return `${eye.stand}, ${eye.tried}, turned ${turned} degrees: ${at} ${eye.outside}: ${read}${shown}`;
 }
 
+/** A rule every eye outside the passage is held to: its name, the eyes that break it, and the canary that must. */
+interface Rule { name: string; broken: (eye: Eye) => boolean; canary: TunnelCanary }
+
+/** The rules: the dark round the tunnel, him shown, the chamber seen where it's opened onto, the caps, the lights. */
+const RULES: readonly Rule[] = [
+  { name: 'saw more than the dark', broken: notDark, canary: 'room' },
+  { name: 'had him hidden', broken: heroHidden, canary: 'room' },
+  { name: 'saw none of the chamber its stand opens onto', broken: chamberUnseen, canary: 'chamber' },
+  { name: 'had the walls uncapped from above', broken: uncapped, canary: 'caps' },
+  { name: 'had the chamber\'s lights lit, shut off from it', broken: lightsOn, canary: 'lights' },
+];
+
 /** What the eyes outside the passage read, in lines and problems. */
-function judged(along: Along, canary: boolean, lines: string[], problems: string[]): void {
+function judged(along: Along, canary: TunnelCanary | null, lines: string[], problems: string[]): void {
   const { outside, read } = along;
   lines.push(`${read} eyes read along the tunnel (${stands().length} stands, ${YAWS} turns, ${TRIES.length} ways)`);
   lines.push(`${outside.length} outside its passage, each read by its frames`);
-  const lit = outside.filter(notDark), hidden = outside.filter(heroHidden);
-  const worst = Math.max(0, ...outside.map((eye) => eye.lit));
-  lines.push(`the most lit round him: ${(worst * 100).toFixed(2)}% of the frame (at most ${LIT_SHARE * 100}%)`);
-  lines.push(`${lit.length} not dark round him, ${hidden.length} with him hidden`);
-  for (const eye of [...lit, ...hidden].slice(0, 12)) lines.push(`  ${eyeLine(eye)}`);
+  for (const at of stands()) lines.push(`  ${at.name}: opens onto ${(at.opens * 100).toFixed(0)}% of the chamber`);
+  const worst = Math.max(0, ...outside.filter(shut).map((eye) => eye.lit));
+  lines.push(`the most lit round him, shut off from the chamber: ${(worst * 100).toFixed(2)}% (at most ${LIT_SHARE * 100}%)`);
+  const seen = outside.filter((eye) => fromAbove(eye) && eye.opens > OPENS_SEEN);
+  const least = seen.length ? Math.min(...seen.map((eye) => eye.lit)) : 0;
+  lines.push(`the least of the chamber seen from above where it's opened onto: ${(least * 100).toFixed(2)}%`
+    + ` (at least ${SEEN_SHARE * 100}%, ${seen.length} eyes)`);
   if (!outside.length) problems.push('no eye stood outside the passage: nothing was read');
-  if (canary) {
-    if (!lit.length) problems.push('canary: with the room shown round the tunnel, every eye read dark');
-    else lines.push('canary caught: with the room shown round the tunnel, eyes read it lit');
-    return;
+  if (!seen.length) problems.push('no eye from above stood over a stand that opens onto the chamber');
+  for (const rule of RULES) {
+    const broken = outside.filter(rule.broken);
+    lines.push(`${broken.length} ${rule.name}`);
+    for (const eye of broken.slice(0, 6)) lines.push(`  ${eyeLine(eye)}`);
+    if (canary === null) {
+      if (broken.length) problems.push(`${broken.length} of ${outside.length} eyes outside the passage ${rule.name}`);
+    } else if (canary === rule.canary) {
+      if (broken.length) lines.push(`canary ${canary} caught: eyes ${rule.name}`);
+      else problems.push(`canary ${canary}: no eye ${rule.name}`);
+    }
   }
-  if (lit.length) problems.push(`${lit.length} of ${outside.length} eyes outside the passage saw more than the dark`);
-  if (hidden.length) problems.push(`${hidden.length} of ${outside.length} eyes outside the passage had him hidden`);
 }
 
 /** The dark round the tunnel read from every way along it; the chamber's boom past the mouth. */
@@ -364,7 +476,7 @@ export async function trialTunnel(lab: Lab, options: TrialTunnelOptions): Promis
     const boom = await chamberBoom(lab);
     lines.push(`in the chamber before the mouth the boom reaches ${boom.toFixed(2)} m (the chamber's own)`);
     if (boom < CHAMBER_BOOM) problems.push(`in the chamber the boom reached ${boom.toFixed(2)} m, under ${CHAMBER_BOOM}`);
-    if (!options.canary) moments.push(...(await pictured(lab)));
+    if (options.canary === null) moments.push(...(await pictured(lab)));
   } finally {
     await toVillage(lab);
   }

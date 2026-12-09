@@ -111,7 +111,7 @@ function rockShade(p: Vec3, pushed: number, out: number[]): void {
 
 /** The walls and roof: an arch swept along the way, pushed out by the rock's noise, split into its foot (`low`, kept
  *  from every view) and the rest (`high`, cut away as the eye looks down from over it). */
-function arches(way: WayPoint[]): { low: Geometry; high: Geometry } {
+function arches(way: WayPoint[]): { low: Geometry; high: Geometry; tops: WallTops } {
   const ring = ROUND + 3;
   const pos: number[][] = way.map(() => []), colour: number[][] = way.map(() => []), uv: number[][] = way.map(() => []);
   const p = new Vec3();
@@ -179,7 +179,8 @@ function arches(way: WayPoint[]): { low: Geometry; high: Geometry } {
   };
   const split = 4;
   const low = mergeGeometries([sheet(0, split), sheet(ring - 1 - split, ring - 1)]);
-  return { low, high: sheet(split, ring - 1 - split) };
+  const top = (j: number) => pos.map((row) => new Vec3(row[j * 3], row[j * 3 + 1], row[j * 3 + 2]));
+  return { low, high: sheet(split, ring - 1 - split), tops: { right: top(split), left: top(ring - 1 - split) } };
 }
 
 /** Scree along the walls' foot where the rock has shed it, in the stone the steps are: none over the steps, and none
@@ -450,6 +451,112 @@ function mist(): Geometry {
   return mergeGeometries(parts);
 }
 
+/** The walls' cut tops along the way, each way point's on its right and its left (as `arches` runs across). */
+interface WallTops { right: Vec3[]; left: Vec3[] }
+
+/** the caps over the walls' cut tops, seen from above with the roof cut away: how far out from a wall's top they're the
+ *  rock's own (m), its columns, how far out they're its shade before fading to the room's black (m), how far they
+ *  reach in that black (m: over all that stands round the tunnel lower than them, the island's floor run in under the
+ *  cavern's front, its cliffs and crystals, which showed round it as he came down to the chamber) and in how many more
+ *  columns, how rough their top is (m), and how near the passage they may come (m, past its walls' half width) */
+const CAP = { out: 3.4, columns: 8, shaded: 0.9, far: 30, farColumns: 5, rough: 0.14, clear: 0.02 } as const;
+
+/** How far out from its wall the cap's column `k` lies (m): even over the rock's own, spreading out over the black. */
+function capAt(k: number): number {
+  if (k <= CAP.columns) return (CAP.out * k) / CAP.columns;
+  return CAP.out + (CAP.far - CAP.out) * ((k - CAP.columns) / CAP.farColumns) ** 1.5;
+}
+
+/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage (m): the north leg's west
+ *  caps and the west leg's south ones meet beside the bend, and one laid there whole hung over the other's passage. */
+function capReach(way: WayPoint[], top: Vec3, dx: number, dz: number): number {
+  for (let k = 1; k <= CAP.columns + CAP.farColumns; k++) {
+    const t = capAt(k), x = top.x + dx * t, z = top.z + dz * t;
+    for (const w of way) {
+      const near = archAt(w)[0] + CAP.clear;
+      if ((x - w.x) ** 2 + (z - w.z) ** 2 < near * near) return capAt(k - 1);
+    }
+  }
+  return CAP.far;
+}
+
+/**
+ * The caps over the walls' cut (Kenneth's 364: from above, "the walls end as paper-thin sheets sticking up"): from each
+ * wall's top as cut, rock laid level out over the dark round the passage, so a wall seen from above is the face of rock
+ * cut through, its top the rock's own, fading to the room's black. Shown only as the roof is cut away (the eye over
+ * it, everything round it dark), as a cutaway: the passage carved out of a slab of rock.
+ */
+function caps(way: WayPoint[], tops: WallTops): Geometry {
+  const parts: Geometry[] = [];
+  for (const [side, row] of [[1, tops.right], [-1, tops.left]] as const) {
+    const columns = CAP.columns + CAP.farColumns;
+    const P: number[] = [], C: number[] = [], U: number[] = [], index: number[] = [], wide = columns + 1;
+    for (const [i, w] of way.entries()) {
+      // (out from the wall: to the way's right as `arches` lays it, or its left)
+      const dx = -w.tz * side, dz = w.tx * side, top = row[i];
+      const reach = capReach(way, top, dx, dz);
+      for (let k = 0; k <= columns; k++) {
+        const t = Math.min(reach, capAt(k)), x = top.x + dx * t, z = top.z + dz * t;
+        const lump = k ? CAP.rough * (valueNoise3(x * 0.9, 0.3, z * 0.9, 451) - 0.35) : 0;
+        P.push(x, top.y + lump, z);
+        U.push(x / 4, z / 4);
+        // (the rock's grey at the wall's lip, darker out over the slab, the room's black at its edge)
+        const k2 = ROCK * 0.55 * (1 - ease(CAP.shaded, CAP.out, t)) * (0.8 + 0.4 * valueNoise3(x, 0.7, z, 452));
+        C.push(k2 * 0.86, k2 * 0.92, k2);
+      }
+    }
+    for (let i = 0; i + 1 < way.length; i++) {
+      for (let k = 0; k < columns; k++) {
+        const a = i * wide + k, b = a + 1, c = a + wide, d = c + 1;
+        // (wound to face up: out to the right runs the other way round to out to the left)
+        if (side > 0) index.push(a, b, c, b, d, c);
+        else index.push(a, c, b, b, c, d);
+      }
+    }
+    const g = new Geometry();
+    g.setAttribute('position', floats(new Float32Array(P), 3));
+    g.setAttribute('color', floats(new Float32Array(C), 3));
+    g.setAttribute('uv', floats(new Float32Array(U), 2));
+    g.setIndex(index);
+    parts.push(creased(g, WALL_CREASE));
+  }
+  return mergeGeometries(parts);
+}
+
+/** the mist over the stair up as seen from above: how many layers, the first's height over the steps and how far apart
+ *  (m), where along the stair it begins (x) and its strength there and at the passage's end */
+const MIST_ABOVE = { layers: 3, low: 0.25, apart: 0.55, from: UP.from - 1.2, near: 0.05, far: 0.75 } as const;
+
+/**
+ * The mist the stair goes up into, as the eye over it sees it (Kenneth's 364: from above "all ahead of the hero is
+ * solid black though he stands right there"; the veils across the passage go with the roof, and edge on they stood as
+ * hard white strips, 362): layers lying over the steps, thicker up the stair to a glow at the passage's end, wisps by
+ * noise, nothing at any edge.
+ */
+function mistAbove(): Geometry {
+  const parts: Geometry[] = [];
+  const long = MIST_ABOVE.from - CRACK_TO, half = CRACK.half + 0.1;
+  for (let k = 0; k < MIST_ABOVE.layers; k++) {
+    const g = shapes.plane(long, half * 2, 24, 8).rotateX(-Math.PI / 2);
+    const pos = g.attributes.position, colour = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const x = MIST_ABOVE.from - long / 2 + pos.getX(i), z = WEST_Z + pos.getZ(i);
+      const along = ease(MIST_ABOVE.from, CRACK_TO, x);
+      const stepTop = TUNNEL.rise + UP_RISE * ease(UP.from, UP.from - UP_RUN, x);
+      pos.setXYZ(i, x, stepTop + MIST_ABOVE.low + k * MIST_ABOVE.apart, z);
+      const across = Math.max(0, 1 - (pos.getZ(i) / half) ** 2);
+      const wisp = 0.55 + 0.45 * valueNoise3(x * 0.8, k * 3.1, z * 0.8, 455);
+      const edge = ease(0, 0.15, along) * ease(0, 0.1, 1 - along);
+      const k2 = (MIST_ABOVE.near + (MIST_ABOVE.far - MIST_ABOVE.near) * along ** 1.4) * across * wisp * edge
+        * (1 - k * 0.22);
+      colour.set([k2, k2, k2], i * 3);
+    }
+    g.setAttribute('color', floats(colour, 3));
+    parts.push(g);
+  }
+  return mergeGeometries(parts);
+}
+
 /** Whether (x, z) is in the tunnel, past its mouth (the room holds the zoom close there). */
 export const inTunnel = (x: number, z: number): boolean => z > TUNNEL.mouth + 0.3 && x > CRACK_TO - 1 && x < TUNNEL.half + 1;
 
@@ -486,6 +593,9 @@ export interface Tunnel {
   group: Node;
   /** its walls' upper part and roof, cut away as the eye looks down from over it */
   roof: Node;
+  /** what the eye over it sees in their place, shown alone as they're cut away: the caps over its walls' cut tops and
+   *  the mist lying over the stair up */
+  caps: Node;
   /** its bounds, never shown: boxes of the wall's a body is kept out of, and the camera kept under its roof by */
   bounds: Node;
   /** where the lantern at the bend hangs, for its light */
@@ -504,13 +614,13 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   const roofNode = new Node();
   roofNode.name = 'tunnel roof';
   room.add(roofNode);
-  const { low, high } = arches(way);
-  const end = crackEnd(way);
-  const walls = new Mesh(mergeGeometries([low, end]), M.rock);
+  const { low, high, tops } = arches(way);
+  const walls = new Mesh(low, M.rock);
   walls.receiveShadow = true;
   walls.name = 'tunnel walls';
   group.add(walls);
-  const roof = new Mesh(high, M.rock);
+  // (the ragged end with the roof: whole, it stood up out of the cut as a thin sheet either side of the stair up, 364)
+  const roof = new Mesh(mergeGeometries([high, crackEnd(way)]), M.rock);
   roof.receiveShadow = true;
   roof.name = 'tunnel roof';
   roofNode.add(roof);
@@ -536,6 +646,17 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   veils.name = 'tunnel mist';
   veils.userData.noBake = true;
   roofNode.add(veils);
+  // (what the eye over it sees in their place: never merged, shown and hidden as the roof is cut)
+  const capNode = new Node();
+  capNode.name = 'tunnel caps';
+  room.add(capNode);
+  const capped = new Mesh(caps(way, tops), M.rock);
+  capped.receiveShadow = true;
+  capped.name = 'tunnel caps';
+  const lying = new Mesh(mistAbove(), veils.material);
+  lying.name = 'tunnel mist from above';
+  lying.userData.noBake = true;
+  capNode.add(capped, lying);
   // (the lantern at the bend, hung from a bracket in its outer wall, facing the bend's middle)
   const lamp = lantern();
   const out = Math.PI / 4, wallR = BEND.r + ARCH.half + 0.12;
@@ -550,7 +671,7 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   holder.add(hung);
   hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
   const lanternAt = new Vec3(wx + (BEND.x - wx) / wallR * 0.41, hy - 0.4, wz + (BEND.z - wz) / wallR * 0.41);
-  return { group, roof: roofNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8 };
+  return { group, roof: roofNode, caps: capNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8 };
 }
 
 /** The tunnel's bounds: its boxes of rock from the floor up past the roof, the box turned square to its bend, and its

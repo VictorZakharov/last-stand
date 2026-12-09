@@ -8,15 +8,22 @@ export default {
     + 'round in each view (from above zoomed out, over the shoulder with the boom out pitched lowest and highest, '
     + 'through the eyes), and at every eye outside the passage (in its rock, under its floor, over its roof) the frame '
     + 'drawn with him and the tunnel hidden must be dark and the frame as played must show him; the boom in the '
-    + 'chamber before the mouth left long; the views Kenneth pictured pictured; `--canary` shows the room round the '
-    + 'tunnel again, which must be caught',
+    + 'chamber before the mouth left long; from above, the chamber seen from the stands that open onto it (the '
+    + 'steps, the mouth) and from no other, the cut walls capped and the chamber\'s lights out where it\'s unseen; the '
+    + 'views Kenneth pictured pictured; `--canary room|chamber|caps|lights` plants a fault each rule must catch',
   help: 'the dark round the Trials\' tunnel, every view, turn, pitch and zoom',
   options: {
-    canary: { kind: 'switch', help: 'show the room round the tunnel again: eyes must read it lit' },
+    canary: {
+      kind: 'choice',
+      usage: 'room|chamber|caps|lights',
+      choices: ['room', 'chamber', 'caps', 'lights'],
+      help: 'plant a fault: the room shown round the tunnel, the chamber hidden where it\'s opened onto, the caps '
+        + 'hidden, the chamber\'s lights left lit; its rule must catch it',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('trialTunnel', { canary: Boolean(options.canary) });
+    return side.command('trialTunnel', { canary: options.canary ?? null });
   },
   finish(results, options, session) {
     return textWithMoments(results, session.outFor('trialtunnel'), session.browser);

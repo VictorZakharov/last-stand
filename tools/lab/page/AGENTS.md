@@ -396,7 +396,10 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   shown (its lights kept, the eye's adaptation held): read as lit pixels alone, the HUD, which the engine draws on its
   canvas, read 3% lit at every eye, and read against the bounds alone, eyes inside the drawn walls by the mouth looked
   out of it into the chamber and failed. The bounds' last box is the rubble a body stops at by the stair up, not rock.
-  Him shown is his showing changing 0.04% of the frame: from above zoomed out he is some 0.1% of it.
+  Him shown is his showing changing 0.04% of the frame by 0.003 or more: from above zoomed out he is some 0.1% of it,
+  and counted from 0.01 he read hidden in the west leg, lit by the lantern alone. Each rule (the dark, him shown, the
+  chamber seen from the stands that open onto it, the caps from above, the chamber's lights out) has its canary
+  (`--canary room|chamber|caps|lights`); the chamber eases in, so each stand waits 60 frames before its turns.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
   a flat-shaded Phong of its own made no pipeline under the engine, and went uncaught.
 - `twinsBelt.ts`: the Twins' belt skulls (`lab twins --parts belt,bomb,poison,inherit,cost,beltPictures`). A throw's record is held by itself, never by its index in `SKULLS_THROWN`: the log keeps the last 16, and `compiles` waited 300 frames for a bomb whose index had run past its end. A cloud judged through a stun is thrown to land before the blast (`CLOUD_BEFORE`): landed after it, its ticks proved nothing. The floor's pictures in each view set the view up through `lab.setup` (`setView` alone came out top-down), and found a real leak: a bomb's skull and glow stayed lying for good where a set-up cleared the effects on its fuse.
