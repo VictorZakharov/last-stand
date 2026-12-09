@@ -38,6 +38,8 @@ export const AI_NOTES: Record<string, string> = {
   rootmother: 'Rooted in the middle of the arena: sends creeping vines, hurls branches where you are running (in pairs, and a rain of four later), flings seed pods, raises thorns round her trunk, and burrows under the floor to rise near a hero far off.',
   seedpod: 'Lies where it lands and hatches into Thornlings unless popped.',
   bigpod: 'Lies where it lands and hatches into a Mossback unless popped: it takes several hits.',
+  sentinel: 'Sleeps as a statue till its turn, then walks at you: up close it slams or sweeps an arc burnt onto the floor first; further off it throws a stone at where you stand, its landing ringed.',
+  warden: 'Shards in lanes, a beam from its eyes that follows you, lights struck where you run and a stamp of runes; up close a sweep, and now and then a smite of both fists before it, warned by gold runes, that throws you back.',
 };
 
 /** A weapon way of holding the warrior's gear (or any class whose skills follow its gear): its name, how it plays,

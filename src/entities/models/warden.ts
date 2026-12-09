@@ -35,6 +35,7 @@ import { mulberry } from '../../util';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { tunable } from '../../core/tuning';
 import { SHARD_COLOURS, WARDEN_GOLD, WARDEN_LIGHT } from '../../data/foes/warden';
+import { SENTINEL } from '../../data/foes/sentinel';
 
 type Guardian = 'warden' | 'sentinel';
 /** each guardian's size (its rig's scale) and its slate's colour, light and dark */
@@ -49,6 +50,9 @@ const GONE = 1e-3;
 /** the size of one tile of the carving on the armour (rig units: 0.72 m on the Warden) */
 const TILE = 0.5;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+/** where the Warden's belt lanterns hang from (rig units, its left; mirrored for its right): outside its tassets'
+ *  backs, inside its arms' swing, and how far they swing with its walk (rad) */
+const LANTERN_HANG = { x: 0.355, y: -0.02, z: -0.11, swing: 0.22, size: 1.35 };
 /** how far before and behind the hips its tabards hang (rig units) */
 const TABARD_OFF = { front: 0.255, back: 0.235 };
 /** how it walks: `snap` 0 a smooth cycle, else snapped to steps of that many a cycle, and `ik` 1 its feet planted
@@ -99,6 +103,8 @@ const FRONT_WIDE = 0.15;
 const BACK_LONG = 0.5;
 /** how far a tasset follows its thigh forward: at 0.8 a raised thigh came 3 to 4 cm through its rim (round 18) */
 const TASSET_FOLLOWS = 1;
+/** and back: left still, a thigh swung back met its side's rim, 1.5 cm in a walk's frame */
+const TASSET_BACK = 0.35;
 const _r = new Vec3(), _k = new Vec3();
 
 /** The legs' plates' points before (or behind) them, in the hips' space, posed as they stand now. */
@@ -157,6 +163,25 @@ function rideOut(points: readonly Vec3[], rest: Vec3, half: number, front: boole
   }
   return Math.min(SKIRT_CLEAR.ride, ride) * (front ? 1 : -1);
 }
+
+/**
+ * A rune of its light cut into a plate: three or four straight strokes at right angles or on the diagonal within
+ * `size` of its middle (rig units), facing +z, the same rune for the same `seed` (round 18, Kenneth: "a more detailed
+ * model": its plates carved and its light showing through them, as the lantern's does).
+ */
+function runeShape(seed: number, size: number): Geometry {
+  const rng = mulberry(seed), strokes: Geometry[] = [];
+  const n = 3 + Math.floor(rng() * 2);
+  for (let i = 0; i < n; i++) {
+    const len = size * (0.55 + 0.5 * rng()), turn = Math.round(rng() * 4) / 4 * Math.PI;
+    const x = (rng() - 0.5) * size * 0.7, y = (rng() - 0.5) * size;
+    strokes.push(shapes.box(len, RUNE.stroke, RUNE.deep).rotateZ(turn).translate(x, y, 0));
+  }
+  return mergeGeometries(strokes);
+}
+
+/** a rune's strokes: how wide and how deep (rig units) */
+const RUNE = { stroke: 0.0075, deep: 0.006 };
 
 /** A point of a shell moved by its rule (in place). */
 type Rule = (p: Vec3) => void;
@@ -592,10 +617,21 @@ function kneel(j: ReturnType<typeof buildHumanoid>, w: number): void {
 /** an ease in and out over 0..1 */
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 
+/** the attacks its carvings are traced in gold through */
+const GREAT = new Set(['shards', 'beam', 'lights', 'quake', 'smite']);
+/** a held stone at no size (never 0: a zero scale's inverse is NaN) */
+const NO_SIZE = 1e-4;
+/** a Sentinel's own blows' hits, as shares of their actions (`sentinelAI`'s `slash` and `hurl` in entities/warden.ts:
+ *  not telegraphed through the boss kit, so the model reads them off the data) */
+const SENTINEL_HITS: Record<string, number> = {
+  slash: SENTINEL.slash.warn / (SENTINEL.slash.warn + SENTINEL.slash.recover),
+  hurl: SENTINEL.hurl.windup / (SENTINEL.hurl.windup + SENTINEL.hurl.recover),
+};
+
 /** How strongly its carvings are traced in gold through an action (0 at rest): rising over a great attack's warning to
  *  its hit, fading after. */
 function traced(a: AnimState['action']): number {
-  if (!a || (a.name !== 'shards' && a.name !== 'beam' && a.name !== 'lights' && a.name !== 'quake')) return 0;
+  if (!a || !GREAT.has(a.name)) return 0;
   const h = a.hit ?? 0.5;
   return a.t < h ? ramp(a.t, 0, h) ** 1.5 : 1 - ramp(a.t, h, Math.min(1, h + 0.35));
 }
@@ -928,6 +964,63 @@ function buildGuardian(kind: Guardian): Model {
     }
   }
 
+  // --- its detail (round 18, Kenneth: "a more detailed model"): runes of its light cut into its plates, its
+  // gauntlets' fingers plated and its knuckles spiked, a ring of runes on its back, and on the Warden two lanterns
+  // hung from its belt on chains. No material of their own: its light, its gold and its slate (nothing to compile).
+  const runeOn = (seed: number, size: number, l: Node, r: Node | null, at: [number, number, number],
+    rot: [number, number, number]) => {
+    if (r) S.pair(runeShape(seed, size), slit, l, r, at, rot);
+    else S.add(runeShape(seed, size), slit, l, at, rot);
+  };
+  // (down each vambrace's outer side, and on each greave's front either side of its ridge)
+  runeOn(21, 0.05, j.elbowL, j.elbowR, [0.138, -0.13, 0.0], [0, Math.PI / 2, 0]);
+  runeOn(22, 0.045, j.elbowL, j.elbowR, [0.142, -0.215, 0.0], [0, Math.PI / 2, 0]);
+  if (warden) runeOn(23, 0.04, j.elbowL, j.elbowR, [0.09, -0.17, 0.1], [0, 0.75, 0]);
+  runeOn(24, 0.045, j.kneeL, j.kneeR, [0.06, -0.15, 0.142], [0, 0.4, 0]);
+  if (warden) runeOn(25, 0.04, j.kneeL, j.kneeR, [0.06, -0.3, 0.128], [0, 0.4, 0]);
+  // (on the back of each gauntlet)
+  runeOn(26, 0.035, j.handL, j.handR, [0.0, -0.075, -0.093], [0, Math.PI, 0]);
+  // (the fingers: a plate over each finger's two segments, the knuckles' row spiked in gold on the Warden)
+  for (let f = 0; f < 4; f++) {
+    const x = (f - 1.5) * 0.03;
+    S.pair(shapes.box(0.026, 0.04, 0.016), dark, j.handL, j.handR, [x, -0.125, 0.122], [0.1, 0, 0]);
+    S.pair(shapes.box(0.024, 0.036, 0.014), dark, j.handL, j.handR, [x, -0.19, 0.115], [-0.25, 0, 0]);
+    trimPair(() => shapes.cone(0.011, 0.04, 6).rotateX(Math.PI / 2), j.handL, j.handR, false, [x, -0.112, 0.138]);
+  }
+  // (a ring of runes on its back between its shoulder blades, its gold rim round it)
+  S.add(shapes.torus(0.085, 0.009, 8, 32), gold, j.chest, [0, 0.03, -0.198], [0, Math.PI, 0]);
+  S.add(shapes.torus(0.05, 0.005, 6, 24), gold, j.chest, [0, 0.03, -0.198], [0, Math.PI, 0]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    runeOn(40 + i, 0.022, j.chest, null, [Math.cos(a) * 0.068, 0.03 + Math.sin(a) * 0.068, -0.2], [0, Math.PI, a]);
+  }
+  S.add(shapes.sphere(0.02, 10, 8), slit, j.chest, [0, 0.03, -0.192]);
+  // (a spine of short ridged plates down its back from the ring to its belt)
+  for (let i = 0; i < 3; i++) {
+    const y = -0.08 - i * 0.05;
+    S.add(shapes.box(0.05 - i * 0.008, 0.035, 0.025), dark, j.chest, [0, y, -0.19 + i * 0.006], [0.15, 0, 0]);
+  }
+  // (two lanterns of its light hung on short chains from its belt, outside the tassets' backs: swung by its walk)
+  const lanterns: Node[] = [];
+  if (warden) {
+    for (const side of [1, -1]) {
+      const hang = joint(j.hips, side * LANTERN_HANG.x, LANTERN_HANG.y, LANTERN_HANG.z);
+      // (a third larger than drawn: at the size first drawn they read as specks beside its hips)
+      hang.scale.setScalar(LANTERN_HANG.size);
+      lanterns.push(hang);
+      for (let k = 0; k < 3; k++) {
+        S.add(shapes.torus(0.011, 0.0035, 5, 10), gold, hang, [0, -0.012 - k * 0.019, 0], [0, k % 2 ? Math.PI / 2 : 0, 0]);
+      }
+      S.add(shapes.cone(0.036, 0.03, 8), gold, hang, [0, -0.083, 0]);
+      for (let b = 0; b < 4; b++) {
+        const a = (b / 4) * Math.PI * 2 + Math.PI / 4;
+        S.add(shapes.box(0.006, 0.075, 0.006), gold, hang, [Math.cos(a) * 0.03, -0.135, Math.sin(a) * 0.03]);
+      }
+      S.add(shapes.sphere(0.022, 10, 8), core, hang, [0, -0.135, 0]);
+      S.add(shapes.cylinder(0.036, 0.028, 0.014, 8), dark, hang, [0, -0.178, 0]);
+    }
+  }
+
   // --- crystals: pink and blue shards grown out of its back and its pauldrons
   const shards: [Node, [number, number, number], [number, number, number], number, number, Material][] = warden ? [
     // (a fan out of its back, standing over its shoulders either side of the helm)
@@ -954,10 +1047,23 @@ function buildGuardian(kind: Guardian): Model {
     [j.shoulderL, [0.08, 0.18, -0.03], [-0.25, 0, -0.6], 0.16, 0.032, blue],
   ];
   for (const [parent, at, turn, long, wide, mat] of shards) S.add(crystal(long, wide), mat, parent, at, turn);
+  // (a Sentinel's stone to hurl, torn from the floor: a slab of its slate with its light glowing out of its cracks,
+  // held in its right fist at no size but while it throws; what flies is drawn from it, entities/warden.ts `stoneAt`)
+  let held: Node | null = null;
+  if (!warden) {
+    held = joint(j.handR, 0, -0.17, 0.05);
+    S.add(shapes.dodecahedron(0.15, 0).scale(1, 0.8, 1.1), slate, held);
+    // (its light through three cracks across it, thin slabs standing just out of its faces: a glow inside it was hidden)
+    for (const [turnX, turnY] of [[0.3, 0.2], [1.2, 1.4], [-0.6, 2.4]]) {
+      S.add(shapes.box(0.27, 0.014, 0.2), slit, held, [0, 0, 0], [turnX, turnY, 0.5]);
+    }
+    held.scale.setScalar(NO_SIZE);
+  }
   S.build();
 
   const root = j.root;
   root.scale.setScalar(C.scale);
+  if (held) root.userData.stone = held;
   const legs = new LegIK(j);
   const _ahead: Vec3[] = [], _behind: Vec3[] = [];
   const _frontRest = tabardF.position.clone(), _backRest = tabardB.position.clone();
@@ -1063,8 +1169,62 @@ function buildGuardian(kind: Guardian): Model {
         j.shoulderL.rotation.z += 0.8 * up + 1.1 * out;
         j.shoulderR.rotation.z += -0.8 * up - 1.1 * out;
         j.spine.rotation.x += -0.2 * up + 0.3 * out;
+      } else if (a.name === 'slash') {
+        // a Sentinel's sweep: its right gauntlet drawn far back across its body and up as the arc burns in, its
+        // shoulders wound against its hips, then swept out round through the arc on the hit, its weight going after it
+        const hs = SENTINEL_HITS.slash, wind = smooth(ramp(k, 0, hs * 0.85)) * (1 - ramp(k, hs - 0.04, hs + 0.04));
+        const out = ramp(k, hs - 0.05, hs + 0.05) * (1 - smooth(ramp(k, hs + 0.15, 1)));
+        j.shoulderR.rotation.x += -1.3 * wind - 1.1 * out;
+        j.shoulderR.rotation.z += 1.0 * wind - 1.15 * out;
+        j.elbowR.rotation.x += -1.1 * wind - 0.1 * out;
+        j.spine.rotation.y += 0.65 * wind - 0.75 * out;
+        j.chest.rotation.y += 0.2 * wind - 0.25 * out;
+        j.spine.rotation.x += 0.1 * wind + 0.15 * out;
+        j.shoulderL.rotation.z += 0.35 * wind;
+        j.body.position.y += -0.05 * (wind + out);
+      } else if (a.name === 'hurl') {
+        // a Sentinel's throw: bent down to tear a stone from the floor at its right foot, risen with it drawn back
+        // over its shoulder, its left arm out at what it aims at, then flung over on the hit
+        const hh = SENTINEL_HITS.hurl, tear = ramp(k, 0, hh * 0.3) * (1 - ramp(k, hh * 0.3, hh * 0.55));
+        const back = ramp(k, hh * 0.35, hh * 0.85) * (1 - ramp(k, hh - 0.03, hh + 0.03));
+        const over = ramp(k, hh - 0.05, hh + 0.04) * (1 - smooth(ramp(k, hh + 0.15, 1)));
+        j.spine.rotation.x += 0.75 * tear - 0.25 * back + 0.45 * over;
+        j.body.position.y += -0.12 * tear;
+        j.kneeL.rotation.x += 0.5 * tear;
+        j.kneeR.rotation.x += 0.6 * tear;
+        j.thighL.rotation.x += -0.35 * tear;
+        j.shoulderR.rotation.x += -0.6 * tear - 2.7 * back - 1.4 * over;
+        j.shoulderR.rotation.z += -0.2 * back;
+        j.elbowR.rotation.x += -1.4 * back - 0.1 * over;
+        j.spine.rotation.y += 0.5 * back - 0.4 * over;
+        j.shoulderL.rotation.x += -1.1 * back + 0.3 * over;
+        j.shoulderL.rotation.z += 0.3 * back;
+        if (held) held.scale.setScalar(k > hh * 0.2 && k < hh ? 1 : NO_SIZE);
+      } else if (a.name === 'smite') {
+        // the Warden's smite: both fists locked together and raised high over its helm through the long warning, the
+        // helm thrown back and its whole body drawn up and back, a tremor through it at the top as its carvings blaze,
+        // then hammered down before it on the hit, dropped into a lunge, its fists in the floor a moment
+        const up = smooth(ramp(k, 0, h * 0.7)) * (1 - ramp(k, h - 0.06, h));
+        const down = ramp(k, h - 0.06, h) * (1 - smooth(ramp(k, h + 0.3, 1)));
+        const quiver = ramp(k, h * 0.55, h * 0.75) * (1 - ramp(k, h - 0.06, h)) * Math.sin(k * 160) * 0.02;
+        j.shoulderL.rotation.x += -3.0 * up - 1.4 * down;
+        j.shoulderR.rotation.x += -3.0 * up - 1.4 * down;
+        j.shoulderL.rotation.z += -0.35 * up - 0.2 * down;
+        j.shoulderR.rotation.z += 0.35 * up + 0.2 * down;
+        j.elbowL.rotation.x += -0.45 * up;
+        j.elbowR.rotation.x += -0.45 * up;
+        j.spine.rotation.x += -0.32 * up + 0.95 * down + quiver;
+        j.chest.rotation.z += quiver;
+        j.neck.rotation.x += -0.3 * up + 0.25 * down;
+        j.body.position.y += 0.04 * up - 0.28 * down;
+        j.thighL.rotation.x += -0.7 * down;
+        j.kneeL.rotation.x += 0.95 * down;
+        j.thighR.rotation.x += 0.25 * down;
+        j.kneeR.rotation.x += 0.7 * down;
+        glowSlit = 1 + 3 * ramp(k, 0, h) * (1 - ramp(k, h, Math.min(1, h + 0.3)));
       }
     }
+    if (held && a?.name !== 'hurl') held.scale.setScalar(NO_SIZE);
     if (st.hit > 0) j.spine.rotation.x += -0.12 * st.hit;
     if (st.dead >= 0) {
       deathFall(j, st.dead, 1);
@@ -1081,13 +1241,19 @@ function buildGuardian(kind: Guardian): Model {
     tabardB.position.z = -TABARD_OFF.back + (skirts ? rideOut(behind, _backRest, wide * 0.525, false, 0.03) : 0);
     tabardF.rotation.x = -(skirts ? clearSwing(ahead, tabardF.position, long, FRONT_WIDE / 2, true, -0.03, fore) : 0);
     tabardB.rotation.x = skirts ? clearSwing(behind, tabardB.position, long * BACK_LONG, wide * 0.525, false, 0.03, aft) : 0;
-    tassetL.rotation.x = Math.min(0, swingL) * TASSET_FOLLOWS * skirts;
-    tassetR.rotation.x = Math.min(0, swingR) * TASSET_FOLLOWS * skirts;
+    tassetL.rotation.x = (Math.min(0, swingL) * TASSET_FOLLOWS + Math.max(0, swingL) * TASSET_BACK) * skirts;
+    tassetR.rotation.x = (Math.min(0, swingR) * TASSET_FOLLOWS + Math.max(0, swingR) * TASSET_BACK) * skirts;
+    // (its lanterns swung by its stride, against its step, and a little out as it turns)
+    for (const [i, hang] of lanterns.entries()) {
+      hang.rotation.x = LANTERN_HANG.swing * m * Math.sin(cycle + (i ? Math.PI : 0) + 0.6);
+      hang.rotation.z = (i ? -1 : 1) * 0.06 * m;
+    }
     // its plates cracked off by its phases; the lantern brighter as they go, and pulsing slowly while open
     const phaseNow = st.boss?.phase ?? 0, open = (st.boss?.weak ?? 0) > 0;
     plates.forEach((p, i) => p.scale.setScalar(warden && phaseNow > i ? GONE : 1));
     const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.7);
-    core.emissiveIntensity = (warden ? 3 + phaseNow * 2.2 : 1.5) + (open ? 4 + 2 * pulse : 0);
+    const blaze = a?.name === 'smite' ? 5 * traced(a) : 0;
+    core.emissiveIntensity = (warden ? 3 + phaseNow * 2.2 : 1.5) + (open ? 4 + 2 * pulse : 0) + blaze;
     slit.emissiveIntensity = 4 * glowSlit * (1 + phaseNow * 0.25);
     // (its aura's part on the body: the carvings breathing a faint light while it's awake, slowly, under a beat in
     // four seconds; traced bright through a great attack)

@@ -11,6 +11,17 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   4 cm of each other are one rune, and a fault names the mesh met (a chunk carries its mesh's name, `rayChunks.ts`):
   named, the shrines' "rings under stone" were their coping laid across them. Its canary lays a copy of a stair rune
   0.2 m along its face (across a joint) and one 3 cm off it.
+- `trialBlows.ts`: `lab trialfight`'s guardians' blows of round 18 (Kenneth: the Sentinels "a ranged throw and a
+  sweeping slash", the Warden "an impressive close attack with wind-up and impact"): a Sentinel's slash and thrown
+  stone and the Warden's smite, each brought on by its own AI, pictured as a strip of four moments from above and
+  close up (`trial-slash-N`, `trial-stone-N`, `trial-smite-N`, each with `-pose-N`), then held to its warning: the
+  hero left where it's aimed must be met, stepped 0.6 m past its warning's edge 12 frames after it shows he must not
+  be. What met him is the game's own count (`GUARDIAN_HITS.met` in src/entities/warden.ts), read through the module's
+  namespace so an A/B's older commit says it has none. Read by his life, a second Sentinel woken during the walks'
+  reads walked up and slashed him where he'd stepped out (the other awake ones are put back to sleep meanwhile, the
+  sleeping ones' wakes and the Warden's `comesAfter` put off: its 32 s ran out in the stone's frames). The slash's
+  arc was first swung along the Sentinel's facing as it struck, which had turned after the hero: it's swung along the
+  way it was warned. Its canary strikes 1.5 times wider than warned (`GUARDIAN_HITS.wider`): each step out is met.
 - `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
   (round 18, Kenneth: no leg clipping through the tabard or plates): each tabard by its plate's outline and faces
   in its joint's space, each tasset by the least radius of its shell in bins of angle and height, against the

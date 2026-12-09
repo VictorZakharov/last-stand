@@ -30,6 +30,20 @@ lifting and the slit kindling, a shudder, rising off the knee, settled), their l
 the rise on (`legW`). `GUARDIAN_WALK` brings the old walk back for the lab's canary (its cycle snapped, `ik` 0
 the feet left to the cycle): `lab trialfight`'s walk reads both guardians' ankles (`trial-sentinel-wakes-N`).
 
+Round 18 (Kenneth: "a more detailed model"): runes of its light cut into the plates (`runeShape`: three or four
+straight strokes a rune, seeded, in `slit`) down the vambraces, the greaves and the gauntlets' backs, each finger's
+two segments plated with a gold spike on each knuckle, a ring of runes in gold rims between the shoulder blades with
+a spine of ridged plates below it, and on the Warden two lanterns of its light hung on short chains from its belt
+behind the tassets (`LANTERN_HANG`, a third larger than first drawn, swung by its stride). No material of their own
+(nothing to compile). A Sentinel holds a stone in its right fist at no size but through its throw (`held`,
+`userData.stone`: a slab of its slate crossed by three thin slabs of its light standing out of its faces; a glow
+inside it was hidden), and what flies is drawn from its meshes. Its poses: `slash` (the gauntlet wound back and
+across, swept out through the arc), `hurl` (bent to tear the stone up, drawn back over the shoulder, flung over),
+and the Warden's `smite` (fists locked over the helm, a tremor at the top, hammered down into a lunge; its carvings
+traced and its lantern blazing, `GREAT`, `blaze`). The Sentinel's hits are read off `SENTINEL`
+(`SENTINEL_HITS`): its own blows aren't the boss kit's. A tasset follows a thigh swung back by `TASSET_BACK`: held
+still, it met the thigh by 1.5 cm in a walk's frame.
+
 Round 16 (Kenneth's pictures from behind and below): a shell of one surface showed its inside from there, culled or
 drawn black, so the gold rims floated round the limbs as hoops and the part-turned lames read as black flaps. Every
 shell has a wall now (`WALL`, 7% of its radius: its profile runs back down inside and closes across its foot), the

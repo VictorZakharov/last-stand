@@ -111,7 +111,16 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   its lantern's lights far off (`lights`, past `lights.far`: three bolts struck down 0.7 s apart where he's running
   to, his pace led by `lead` and at most `most` m, each warned by runes `mark` s before; a stop or a turn slips them,
   "something longer range");
-  the stamp rings throwing up stone. It walks by the foes' paths (`chase`): steered straight at him it wedged
+  the stamp rings throwing up stone; up close every third blow its smite (`smite`, `WARDEN.smite`, round 18: both
+  fists locked over its helm through a 1.35 s warning of gold runes and rising motes, its carvings and lantern
+  blazing, then hammered down 3.1 m before it, the floor cracked in gold, crystals up round the crater, a hero within
+  3.4 m struck for 1.5 of its damage and thrown off it, `p.knock`). The Sentinels besides their slam sweep an arc
+  every other blow up close (`slash`: warned by the arc burning onto the floor, `slashWarnAt`, and struck along the
+  way it was warned, not its facing as it strikes, which follows the hero) and throw a stone from 6.5 to 18 m at most
+  every 5 s (`hurl`, `stoneAt`: the stone in its fist, `userData.stone`, drawn from as it flies on the Brute's arc
+  to where the hero stood, its landing ringed). The swipe's blade was drawn behind the Warden from the first (its
+  ring slices laid round +y, which lies behind once laid flat), its sparks and hit before it: both arcs are laid round
+  -y now. It walks by the foes' paths (`chase`): steered straight at him it wedged
   between the altar's boulders. The Sentinels draw their own bodies (`EnemyDef.ownsBody`): pooled, the swarm's
   baked poses had no kneel or wake and the rig swapped under it, its ankles jumping 15 m. `npm run lab --
   trialfight` (`--canary` clears the beam's line, which must then reach him, and brings back the old walk).

@@ -39,6 +39,7 @@ import { readWalk, walkLine } from './trialWalk';
 import { costLine, fromFreeCamera } from './trialsCavern';
 import { heardIn, musicCanaryLine, musicLine, villageMusicLine } from './trialMusic';
 import { CAVE } from '../../../src/data/music';
+import { sentinelBlows, wardenSmite } from './trialBlows';
 
 /** `lab trialfight`'s options. */
 export interface TrialFightOptions { canary: boolean }
@@ -327,6 +328,8 @@ async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy |
   }
   if (first.brain.dormant === 1) seen.problems.push('the first sentinel hadn\'t woken after its time');
   await lab.until(() => first.action?.name !== 'wake', 3 * FPS, 'the sentinel never finished waking', kept);
+  // (its throw held off while its walk is read: walking at him from the lane's far end, it stopped to throw)
+  first.brain.hurlAt = Infinity;
   seen.lines.push(walkLine('a Sentinel', await readWalk(lab, first, atLane(first), standFor(lab, first)),
     seen.problems));
   if (canary) {
@@ -338,6 +341,8 @@ async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy |
       Object.assign(GUARDIAN_WALK, { snap: 0, ik: 1 });
     }
   }
+  // (its slash and its stone, each pictured and its warning held true: trialBlows.ts)
+  await sentinelBlows(lab, first, seen, canary);
   // (each struck down once it's awake; the Warden comes at the second)
   let warden: Enemy | null = null;
   for (let frame = 0; frame < 12 * FPS && !warden; frame++) {
@@ -551,6 +556,7 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
   if (warden) {
     await wardenClose(lab, seen, warden, options.canary);
     for (const which of ATTACKS) await attack(lab, seen, warden, which);
+    await wardenSmite(lab, warden, HELD_AT, seen, options.canary);
     const held = await behindColumn(lab, warden, false);
     seen.lines.push(held.line);
     if (!held.stopped) seen.problems.push(`a column didn't keep the beam off him: ${held.line}`);

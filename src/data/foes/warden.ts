@@ -18,6 +18,12 @@ export const SHARD_COLOURS = [0xff5ad8, 0x5aa8ff] as const;
 export const WARDEN = {
   /** its plain blow up close: how far it reaches (m) and how wide either side of its facing (rad) */
   swipe: { reach: 4.9, arc: 1.0, hurt: 1 },
+  /** its smite up close (round 18, Kenneth: "an impressive close attack with wind-up and impact"): both fists locked
+   *  together and raised over its helm as its carvings burn gold and its lantern blazes, then hammered down `ahead` m
+   *  before it: a hero within `radius` m of where they land is struck for `hurt` of its damage and thrown `throw` m/s
+   *  off it, the floor cracking open and crystals bursting up in a ring round it. Every third blow up close, its
+   *  warning long (its `bossKit`'s) so a step back or aside clears it. */
+  smite: { ahead: 3.1, radius: 3.4, hurt: 1.5, throw: 9, every: 3 },
   /** its slam's fan of crystal lanes: how many and how far apart (rad), how long and wide each runs (m), how fast the
    *  crystals erupt along it (m/s), how far apart they rise (m), and the share of its damage each lane deals */
   shards: { lanes: 5, spread: 0.24, length: 13, width: 1.3, speed: 16, step: 1.7, hurt: 0.9 },
@@ -59,6 +65,7 @@ export const FOES: FoeFile = {
         ],
         attacks: {
           swipe: { warn: 0.75, recover: 0.65 },
+          smite: { warn: 1.35, recover: 1.1 },
           shards: { warn: 1.45, recover: 1.0 },
           beam: { warn: 1.9, recover: 1.9 },
           lights: { warn: 1.0, recover: 1.6 },
@@ -69,9 +76,9 @@ export const FOES: FoeFile = {
     },
     note: {
       role: 'Guardian of the Stone Chamber',
-      does: 'An ancient keeper of the cave under the ruins, nearly six metres of carved slate trimmed in gold, with a lantern of cold light shut in its chest. It rises from its knee once its sentinels are falling. Up close it sweeps its gauntlet through a wide arc; further off it slams the floor and sends a fan of crystals erupting along the ground, gathers light into its lantern and burns a spiralling beam from it that swings after you as it burns, raises its gauntlet to strike bolts of light down where you are running to, and stamps out a ring of runes that throws up the floor as it rolls.',
-      strengths: ['Its gold carvings light up before every great attack, and each of them covers a lot of ground.', 'Its beam reaches 44 metres, across the whole island, lands where its warning line ends, and follows you while it burns.', 'Far off, it strikes bolts of light ahead of where you are running.', 'Cannot be knocked back and shakes off freezes quickly.', 'In its last phase it attacks faster and its stamp rings out twice.'],
-      weaknesses: ['Every attack is warned: lanes on the floor for the crystals, an aim line for the beam, runes for the stamp and the bolts.', 'Its beam turns slower than you run: keep moving across it. Stop or turn as its bolts are warned and they miss.', 'Its beam stops at the ruined pillars: step behind one.', 'Its chest plates crack off as it is hurt, and after a great attack its lantern lies open to heavier blows.'],
+      does: 'An ancient keeper of the cave under the ruins, nearly six metres of carved slate trimmed in gold, runes of cold light cut into its plates and a lantern of it shut in its chest. It rises from its knee once its sentinels are falling. Up close it sweeps its gauntlet through a wide arc, and now and then locks its fists over its helm and smites the floor before it, throwing you back; further off it slams the floor and sends a fan of crystals erupting along the ground, gathers light into its lantern and burns a spiralling beam from it that swings after you as it burns, raises its gauntlet to strike bolts of light down where you are running to, and stamps out a ring of runes that throws up the floor as it rolls.',
+      strengths: ['Its gold carvings light up before every great attack, and each of them covers a lot of ground.', 'Its beam reaches 44 metres, across the whole island, lands where its warning line ends, and follows you while it burns.', 'Far off, it strikes bolts of light ahead of where you are running.', 'Its smite up close hits harder than anything else it does, and throws you off your feet.', 'Cannot be knocked back and shakes off freezes quickly.', 'In its last phase it attacks faster and its stamp rings out twice.'],
+      weaknesses: ['Every attack is warned: lanes on the floor for the crystals, an aim line for the beam, runes for the stamp and the bolts.', 'Its smite is the slowest of its blows: when its fists lock over its helm, get out of the ring before it.', 'Its beam turns slower than you run: keep moving across it. Stop or turn as its bolts are warned and they miss.', 'Its beam stops at the ruined pillars: step behind one.', 'Its chest plates crack off as it is hurt, and after a great attack its lantern lies open to heavier blows.'],
       beat: ['Watch the carvings: when they glow gold, get ready to move.', 'Step between the crystal lanes, not along them.', 'When the aim line locks and the lantern blazes, put a pillar between you and it.', 'Jump or dash through the stamp\'s ring, or be far away when it reaches you.', 'Spend your strongest blows while the lantern is open.'],
       vs: {
         warrior: 'Raise your shield toward it for its gauntlet, and charge in while its lantern is open.',

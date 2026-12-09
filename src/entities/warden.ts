@@ -4,6 +4,9 @@
 // (enemyAI's `fx`, which co-op guests replay):
 //
 // - **Swipe**: up close, its gauntlet swept through a wide arc before it, a blade of cold light trailing it.
+// - **Smite**: up close every `smite.every`th blow, both fists locked over its helm as its carvings burn gold and its
+//   lantern blazes, runes ringing the floor before it, then hammered down: the floor cracking open, crystals bursting
+//   up in a ring, a hero in the ring struck hard and thrown off it. Its warning is its longest up close.
 // - **Shard fan**: its carvings traced in gold as both fists rise, five lanes burning onto the floor before it in the
 //   cave's two crystals' colours, then the fists driven down (the floor cracking under them) and crystals erupting
 //   along each lane from it outward, sparks and stone thrown up, a pillar of light at each lane's end; a hero in a
@@ -28,7 +31,9 @@
 // the trial calls it): its slit kindling, the stone shuddering and dust falling off it, then rising off its knee and
 // planting its feet with a stamp (`guardianWakeAt`, timed with the model's `WAKE`). From then on it has an aura, on
 // every game: cold motes rising off it and a soft glow round its feet, its footfalls thudding (`auraOf`). A Sentinel
-// then walks at the hero and slams as a brute does (enemyAI's `slam`).
+// then walks at the hero: up close it slams as a brute does (enemyAI's `slam`) and every other blow sweeps its
+// gauntlet through an arc warned on the floor (`slash`); further off it tears a stone from the floor and throws it at
+// where he stands, its landing ringed while it flies (`hurl`).
 import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
@@ -37,7 +42,7 @@ import { SHARD_COLOURS, WARDEN, WARDEN_GOLD, WARDEN_LIGHT } from '../data/foes/w
 import { hurtPlayer } from '../combat/damage';
 import { additive } from '../core/materials';
 import {
-  addEffect, crackDecal, crystalBurst, driftGlow, glyphMarker, groundFlash, laneMark, lightPillar, shockwave, soundRing,
+  addEffect, telegraph, crackDecal, crystalBurst, driftGlow, glyphMarker, groundFlash, laneMark, lightPillar, shockwave, soundRing,
 } from '../fx/effects';
 import { burst, col, debris, particles, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
@@ -50,6 +55,8 @@ import { rand } from '../util';
 import { openWeak, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { bossHooks } from './bossHooks';
 import { AI, chase, fx } from './enemyAI';
+import { releaseFrom } from './throws';
+import { groundHeight } from '../world/ground';
 import { taperTube } from './models/shapes';
 import type { Enemy } from './enemy';
 
@@ -65,6 +72,12 @@ const WAKE_BEATS = { lift: 0.3, shudder: 0.45, rise: 0.82 };
 /** its aura: how many motes rise off it a second, the Warden's and a Sentinel's, and the glow round its feet */
 const AURA = { motes: [34, 10], glow: [2.8, 1.25], strength: 0.5 };
 const STONE_DUST = 0x5a6070;
+/** how much wider than warned the guardians' new blows strike (the slash, the stone, the smite): 1, as warned; the
+ *  lab's canary (`lab trialfight --canary`) widens them, and a hero stood just outside a warning must then be hurt;
+ *  `met` counts this game's hero met by each, which the lab reads (a counter, nothing kept) */
+export const GUARDIAN_HITS = { wider: 1, met: { slash: 0, stone: 0, smite: 0 } };
+/** a thrown stone's fall (m/s²): heavier than the world's, as the Cinder Brute's chunk's, so its arc reads as a throw */
+const STONE_FALL = 22;
 
 /** Its lantern's place in the world, facing `facing`. */
 function lanternOf(e: Enemy | null, x: number, z: number, facing: number): Vec3 {
@@ -93,8 +106,12 @@ export function wardenAI(e: Enemy): void {
   // (up close it swipes, but never more than twice running: then a great attack, so standing at its feet isn't safe)
   if (dist < W.swipe.reach + p.radius - 0.4 && (b.close ?? 0) < 2) {
     b.close = (b.close ?? 0) + 1;
-    swipe(e);
-    e.cd = telegraphTime(e, 'swipe') + rest * 0.6;
+    // (every `smite.every`th blow up close its smite, the others its swipe)
+    b.blows = (b.blows ?? 0) + 1;
+    const name = b.blows % W.smite.every === 0 ? 'smite' : 'swipe';
+    if (name === 'smite') smite(e);
+    else swipe(e);
+    e.cd = telegraphTime(e, name) + rest * 0.6;
     return;
   }
   b.close = 0;
@@ -114,6 +131,16 @@ function swipe(e: Enemy): void {
   const f = e.facing, at = W.swipe.reach * 0.55;
   telegraphed(e, 'swipe', () => fx('wardenSwipe', e.id, e.pos.x, e.pos.z, e.facing, e.damage),
     { x: e.pos.x + Math.sin(f) * at, z: e.pos.z + Math.cos(f) * at, radius: W.swipe.reach * 0.6, color: WARDEN_LIGHT });
+}
+
+/** Its smite: the spot `smite.ahead` m before it, warned by runes and a ring there, its fists brought down on it. */
+function smite(e: Enemy): void {
+  const f = e.facing, x = e.pos.x + Math.sin(f) * W.smite.ahead, z = e.pos.z + Math.cos(f) * W.smite.ahead;
+  fx('smiteWarn', e.id, x, z, telegraphTime(e, 'smite') * telegraphShare(e, 'smite')!);
+  telegraphed(e, 'smite', () => {
+    fx('smite', e.id, x, z, e.damage);
+    if (e.bossPhase >= 1) openWeak(e, W.opens.after * 0.6);
+  }, { x, z, radius: W.smite.radius, color: WARDEN_GOLD });
 }
 
 function shards(e: Enemy): void {
@@ -182,8 +209,52 @@ export function sentinelAI(e: Enemy, dt: number): void {
   }
   if (e.action?.name === 'wake') return;
   e.invulnerable = false;
+  const p = e.target;
+  if (!e.action && p && e.cd <= 0) {
+    const { dist } = e.toPlayer(), S = SENTINEL;
+    // (up close, every other blow its slash; the slam's the brute's, counted as it begins)
+    if (dist < S.slash.reach + p.radius - 0.5 && (b.blows ?? 0) % 2 === 1) {
+      b.blows = (b.blows ?? 0) + 1;
+      e.faceTo(p.pos.x, p.pos.z);
+      slash(e);
+      return;
+    }
+    if (dist > S.hurl.from && dist < S.hurl.reach && G.time >= (b.hurlAt ?? 0)) {
+      e.faceTo(p.pos.x, p.pos.z);
+      hurl(e);
+      return;
+    }
+  }
+  const before = e.action;
   AI.slam(e, dt);
+  if (!before && e.action?.name === 'slam') b.blows = (b.blows ?? 0) + 1;
 }
+
+/** A Sentinel's slash: its arc burnt onto the floor before it through the warning, its gauntlet swept as it ends,
+ *  along the way it was warned (its body turns after the hero meanwhile: swept along that, a hero who stepped out of
+ *  the arc was met), so a hero who steps out of the arc is clear. */
+function slash(e: Enemy): void {
+  const S = SENTINEL.slash, whole = S.warn + S.recover, way = e.facing, x = e.pos.x, z = e.pos.z;
+  e.cd = whole + e.def.cooldown * 0.5;
+  fx('sentinelSlashWarn', e.id, x, z, way, S.warn);
+  e.startAction('slash', whole, [[S.warn / whole, () => fx('sentinelSlash', e.id, x, z, way, e.damage)]]);
+}
+
+/** A Sentinel's hurl: a stone torn from the floor and drawn back over its shoulder through its windup, thrown at where
+ *  the hero stands as it leaves its hand, its flight by its distance. */
+function hurl(e: Enemy): void {
+  const H = SENTINEL.hurl, whole = H.windup + H.recover;
+  e.cd = whole + 0.5;
+  e.brain.hurlAt = G.time + H.every * rand(0.85, 1.15);
+  e.startAction('hurl', whole, [[H.windup / whole, () => {
+    const p = e.target;
+    if (!p) return;
+    const from = releaseFrom(e, _from), far = Math.hypot(p.pos.x - from.x, p.pos.z - from.z);
+    const flight = H.flight[0] + H.flight[1] * far;
+    fx('sentinelHurl', e.id, from.x, from.y, from.z, p.pos.x, p.pos.z, flight, e.damage);
+  }]]);
+}
+const _from = new Vec3();
 
 // --- what every game plays (enemyAI's fx) -----------------------------------------------------------
 
@@ -292,7 +363,9 @@ function swipeShape(): ReturnType<typeof shapes.ring>[] {
   if (swipeSlices) return swipeSlices;
   const arc = W.swipe.arc * 2, each = arc / SWIPE_SLICES, out = [];
   for (let i = 0; i < SWIPE_SLICES; i++) {
-    const from = Math.PI / 2 + W.swipe.arc - (i + 1) * each;
+    // (round -y, which laid flat is +z, the way it faces, from its right: round +y the blade was drawn behind it,
+    // its sparks and its hit before it, round 18)
+    const from = -Math.PI / 2 - W.swipe.arc + i * each;
     out.push(shapes.ring(0.45, 1, 6, 1, from, each * 1.05).rotateX(-Math.PI / 2));
   }
   return (swipeSlices = out);
@@ -302,12 +375,23 @@ function swipeShape(): ReturnType<typeof shapes.ring>[] {
  *  its gauntlet's height, sparks along its edge, this game's hero struck within its reach and arc. */
 export function swipeAt(id: number, x: number, z: number, facing: number, damage: number): void {
   const foe = foeById(id), p = G.player, s = W.swipe;
+  bladeAt(x, z, facing, s.reach, (foe?.height ?? 5.87) * 0.32, 'warden swipe');
+  if (!p.active) return;
+  const dx = p.pos.x - x, dz = p.pos.z - z;
+  if (Math.hypot(dx, dz) > s.reach + p.radius || angleOff(Math.atan2(dx, dz), facing) > s.arc) return;
+  hurtPlayer(p, damage * s.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'swipe' });
+}
+
+/** A blade of cold light swept round before (x, z) along `facing` from its right to its left, `reach` m out at
+ *  `high` m, sparks along its edge: the Warden's swipe and a Sentinel's slash draw it alike (its arc the swipe's). */
+function bladeAt(x: number, z: number, facing: number, reach: number, high: number, name: string): void {
+  const s = { reach, arc: W.swipe.arc };
   sfx.swing();
   groundFlash({ x: x + Math.sin(facing) * s.reach * 0.55, z: z + Math.cos(facing) * s.reach * 0.55 },
     { color: WARDEN_LIGHT, intensity: 1.2, radius: s.reach * 0.7, life: 0.3 });
   const holder = new Node();
-  holder.name = 'warden swipe';
-  holder.position.set(x, (foe?.height ?? 5.87) * 0.32, z);
+  holder.name = name;
+  holder.position.set(x, high, z);
   holder.rotation.set(0.12, facing, 0);
   holder.scale.setScalar(s.reach);
   const mats = swipeShape().map(() => additive(WARDEN_LIGHT, 2.2, 0));
@@ -336,10 +420,194 @@ export function swipeAt(id: number, x: number, z: number, facing: number, damage
       for (const m of mats) m.dispose();
     },
   });
+}
+
+/** an arc's warning on the floor: a fan of the swipe's arc, `ARC_SEGS` steps round, and its rim */
+const ARC_SEGS = 24;
+let arcGeo: { fill: ReturnType<typeof shapes.ring>; rim: ReturnType<typeof shapes.ring> } | null = null;
+function arcShape(): NonNullable<typeof arcGeo> {
+  // (round -y, which laid flat is +z, the way it faces: round +y it lay behind it)
+  const from = -Math.PI / 2 - W.swipe.arc, wide = W.swipe.arc * 2;
+  return (arcGeo ??= {
+    fill: shapes.ring(0.12, 1, ARC_SEGS, 1, from, wide).rotateX(-Math.PI / 2),
+    rim: shapes.ring(0.95, 1, ARC_SEGS, 1, from, wide).rotateX(-Math.PI / 2),
+  });
+}
+
+/** A Sentinel's slash warned from (x, z) along `facing` over `warn` s: its arc burning onto the floor, its fill
+ *  growing out from its feet to its rim as the blow comes, the rim steady and pulsing slowly (well under the flash
+ *  rule), exactly as far and as wide as it strikes. */
+export function slashWarnAt(id: number, x: number, z: number, facing: number, warn: number): void {
+  const foe = foeById(id), S = SENTINEL.slash, shape = arcShape();
+  const fillMat = additive(WARDEN_LIGHT, 0.7, 0.3), rimMat = additive(WARDEN_LIGHT, 1.6, 0.9);
+  const fill = new Mesh(shape.fill, fillMat), rim = new Mesh(shape.rim, rimMat);
+  fill.name = 'guardian slash warning';
+  rim.name = 'guardian slash warning';
+  const y = groundHeight(x, z) + 0.07;
+  for (const m of [fill, rim]) {
+    m.position.set(x, y, z);
+    m.rotation.y = facing;
+  }
+  rim.scale.setScalar(S.reach);
+  G.scene.add(fill, rim);
+  let t = 0;
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      if (foe && (!foe.alive || foe.action?.name !== 'slash')) return false;
+      const k = Math.min(1, t / warn);
+      fill.scale.setScalar(S.reach * (0.25 + 0.75 * k));
+      rimMat.opacity = 0.75 + 0.2 * Math.sin(t * 8);
+      return t < warn;
+    },
+    dispose() {
+      G.scene.remove(fill, rim);
+      fillMat.dispose();
+      rimMat.dispose();
+    },
+  });
+}
+
+/** A Sentinel's slash from (x, z) along `facing`: the swipe's blade at its reach, this game's hero struck within its
+ *  reach and arc. */
+export function slashAt(id: number, x: number, z: number, facing: number, damage: number): void {
+  const foe = foeById(id), p = G.player, S = SENTINEL.slash, wider = GUARDIAN_HITS.wider;
+  bladeAt(x, z, facing, S.reach, (foe?.height ?? 2.85) * 0.4, 'guardian slash');
   if (!p.active) return;
   const dx = p.pos.x - x, dz = p.pos.z - z;
-  if (Math.hypot(dx, dz) > s.reach + p.radius || angleOff(Math.atan2(dx, dz), facing) > s.arc) return;
-  hurtPlayer(p, damage * s.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'swipe' });
+  if (Math.hypot(dx, dz) > S.reach * wider + p.radius) return;
+  if (angleOff(Math.atan2(dx, dz), facing) > S.arc * wider + p.radius / Math.max(1, Math.hypot(dx, dz))) return;
+  GUARDIAN_HITS.met.slash++;
+  hurtPlayer(p, damage * S.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'slash' });
+}
+
+/**
+ * A Sentinel's stone from its hand at (ox, oy, oz) to land at (tx, tz) after `flight` s: the stone it held, tumbling
+ * on a high arc with dust shed off it, its landing ringed on the floor all the while; bursting there in stone and its
+ * light, this game's hero struck within `hurl.radius`.
+ */
+export function stoneAt(id: number, ox: number, oy: number, oz: number, tx: number, tz: number, flight: number,
+  damage: number): void {
+  const foe = foeById(id), H = SENTINEL.hurl, ty = groundHeight(tx, tz);
+  const vel = new Vec3((tx - ox) / flight, (ty - oy + 0.5 * STONE_FALL * flight * flight) / flight, (tz - oz) / flight);
+  const stone = thrownStone(foe);
+  stone.position.set(ox, oy, oz);
+  G.scene.add(stone);
+  const ring = telegraph({ x: tx, z: tz }, H.radius, flight, WARDEN_LIGHT);
+  ring.group.name = 'guardian stone warning';
+  sfx.swing();
+  let t = 0, shed = 0;
+  addEffect({
+    update(dt: number) {
+      t = Math.min(flight, t + dt);
+      stone.position.set(ox + vel.x * t, oy + vel.y * t - 0.5 * STONE_FALL * t * t, oz + vel.z * t);
+      stone.rotation.set(t * 7, t * 4, t * 2);
+      shed += dt;
+      if (shed > 0.05) {
+        shed = 0;
+        smokePuff(stone.position, { count: 1, color: STONE_DUST, alpha: 0.25, size: 0.2, sizeEnd: 0.6, speed: 0.3, life: 0.5 });
+      }
+      if (t < flight) return true;
+      stoneLands(foe, tx, ty, tz, damage);
+      return false;
+    },
+    dispose() {
+      ring.cancel();
+      G.scene.remove(stone);
+    },
+  });
+}
+
+/** What flies: the stone its model held (its own meshes, the model's materials: nothing to compile), or, its model
+ *  gone, a ball of its light. */
+function thrownStone(foe: Enemy | null): Node {
+  const out = new Node();
+  out.name = 'guardian stone';
+  const held = foe?.model.root.userData.stone as Node | undefined;
+  for (const child of held?.children ?? []) {
+    if (child instanceof Mesh) out.add(new Mesh(child.geometry, child.material));
+  }
+  if (out.children.length) out.scale.setScalar(foe!.model.root.scale.x);
+  else {
+    const ball = new Mesh(ballShape(), additive(WARDEN_LIGHT, 2, 0.9));
+    ball.scale.setScalar(0.4);
+    out.add(ball);
+  }
+  return out;
+}
+
+/** The stone bursting at (x, y, z): shards of slate and its light thrown up, the floor cracked, and this game's hero
+ *  struck within the burst. */
+function stoneLands(foe: Enemy | null, x: number, y: number, z: number, damage: number): void {
+  const H = SENTINEL.hurl, at = { x, y, z }, p = G.player;
+  shockwave(at, { color: WARDEN_LIGHT, intensity: 2, from: 0.3, to: H.radius * 1.1, life: 0.4 });
+  crackDecal(at, { size: H.radius * 1.4, color: WARDEN_LIGHT, intensity: 1.8, life: 2.5 });
+  debris(at, { count: 14, color: 0x4a5058, speed: 5, size: 0.12, life: 1 });
+  burst({ x, y: y + 0.2, z }, { count: 16, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 5, up: 4, life: 0.5, size: 0.09, gravity: 9 });
+  smokePuff(at, { count: 5, color: STONE_DUST, alpha: 0.35, size: 0.6, sizeEnd: 1.8, speed: 2, life: 1 });
+  flash({ color: WARDEN_LIGHT, intensity: 10, distance: 7, life: 0.3, pos: { x, y: y + 1, z } });
+  addShake(0.2);
+  sfx.crumble();
+  if (!p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > H.radius * GUARDIAN_HITS.wider + p.radius) return;
+  GUARDIAN_HITS.met.stone++;
+  hurtPlayer(p, damage * H.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'stone' });
+}
+
+/** Its smite's warning at (x, z) over `warn` s: gold runes ringing the spot its fists will land on, grit and gold
+ *  motes rising off the floor there faster as it comes, its lantern's charge heard. */
+export function smiteWarnAt(_id: number, x: number, z: number, warn: number): void {
+  const R = W.smite.radius;
+  glyphMarker({ x, z }, { radius: R, color: WARDEN_GOLD, intensity: 1.5, life: warn });
+  glyphMarker({ x, z }, { radius: R * 0.5, color: WARDEN_LIGHT, intensity: 1.2, life: warn });
+  const hush = wardenSounds.charge(warn);
+  let t = 0, owed = 0;
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      owed += dt * 40 * Math.min(1, t / warn + 0.2);
+      for (; owed >= 1; owed--) {
+        const a = Math.random() * Math.PI * 2, d = R * Math.sqrt(Math.random());
+        particles.glow.spawn({
+          x: x + Math.cos(a) * d, y: 0.05, z: z + Math.sin(a) * d, vx: 0, vy: 1 + Math.random() * 1.2, vz: 0,
+          life: 0.7, size: 0.08, sizeEnd: 0.02, color: col(WARDEN_GOLD, 2.2), colorEnd: col(WARDEN_LIGHT, 0.5), gravity: 0.4, drag: 0.4,
+        });
+      }
+      return t < warn;
+    },
+    dispose() { hush?.(); },
+  });
+}
+
+/**
+ * Its smite landing at (x, z): the floor cracking open in a crater round it, a pillar of gold, two rings thrown out,
+ * crystals bursting up round the crater's rim, stone and dust flung up, the cave shaking; this game's hero within
+ * `smite.radius` struck hard and thrown off it.
+ */
+export function smiteAt(id: number, x: number, z: number, damage: number): void {
+  const foe = foeById(id), M = W.smite, p = G.player, at = { x, y: groundHeight(x, z), z };
+  sfx.slam();
+  sfx.starfallImpact();
+  addShake(0.85);
+  flash({ color: WARDEN_GOLD, intensity: 26, distance: 16, life: 0.7, pos: { x, y: at.y + 1.5, z } });
+  shockwave(at, { color: WARDEN_GOLD, intensity: 2.6, from: 0.5, to: M.radius * 1.3, life: 0.45 });
+  shockwave(at, { color: WARDEN_LIGHT, intensity: 1.8, from: 1, to: M.radius * 2.2, life: 0.75 });
+  lightPillar(at, { color: WARDEN_GOLD, intensity: 2, radius: 1.1, height: 6, life: 0.4 });
+  crackDecal(at, { size: M.radius * 1.9, color: WARDEN_GOLD, intensity: 2.4, life: 3.5 });
+  debris(at, { count: 22, color: 0x3a3f46, speed: 8, size: 0.15, life: 1.3 });
+  smokePuff(at, { count: 10, color: STONE_DUST, alpha: 0.4, size: 1.2, sizeEnd: 3.6, speed: 3.5, life: 1.4 });
+  burst({ x, y: at.y + 0.2, z }, { count: 30, color: 0xffe2a0, colorEnd: WARDEN_GOLD, intensity: 3, speed: 9, up: 7, life: 0.6, size: 0.12, gravity: 9 });
+  // (crystals up round the crater's rim, in the cave's two colours)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, d = M.radius * 0.8;
+    crystalBurst({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d },
+      { count: 3, radius: 0.5, color: SHARD_COLOURS[i % 2], life: 1, scale: 1.1 });
+  }
+  if (!p.active) return;
+  const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
+  if (d > M.radius * GUARDIAN_HITS.wider + p.radius) return;
+  GUARDIAN_HITS.met.smite++;
+  const taken = hurtPlayer(p, damage * M.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'smite' });
+  if (taken > 0) p.knock.set((dx / Math.max(0.3, d)) * M.throw, 0, (dz / Math.max(0.3, d)) * M.throw);
 }
 
 /** the lanes' ways out of a fan from `facing` */

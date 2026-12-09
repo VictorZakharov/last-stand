@@ -3,7 +3,9 @@
 // its way of fighting and the attacks the battle log names. Loaded as its trial begins (game/trialFight.ts).
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildWarden } from '../models/warden';
-import { beamAimAt, beamAt, lightsAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, swipeAt, wardenAI } from '../warden';
+import {
+  beamAimAt, beamAt, lightsAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, smiteAt, smiteWarnAt, swipeAt, wardenAI,
+} from '../warden';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -25,10 +27,14 @@ declare module '../foeKit' {
     quakeWarn(id: number, x: number, z: number, warn: number): void;
     /** its stamp's ring from (x, z), twice in its last phase, each game's hero judged as it reaches him */
     quake(id: number, x: number, z: number, damage: number, twice: number): void;
+    /** its smite's warning at (x, z) over `warn` s: gold runes round where its fists will land */
+    smiteWarn(id: number, x: number, z: number, warn: number): void;
+    /** its smite landing at (x, z): the floor cracked open, each game's hero within its ring struck and thrown */
+    smite(id: number, x: number, z: number, damage: number): void;
   }
 }
 declare module '../../types' { interface EnemyAIKinds { warden: true } }
-declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; shards: true; beam: true; lights: true; quake: true } }
+declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; shards: true; beam: true; lights: true; quake: true; smite: true } }
 
 foeModels({ warden: buildWarden });
 foeAI({ warden: (e) => wardenAI(e) });
@@ -41,4 +47,6 @@ foeFx({
   wardenLights: (id, px, pz, vx, vz, warn, damage) => lightsAt(id, px, pz, vx, vz, warn, damage),
   quakeWarn: (id, x, z, warn) => quakeWarnAt(id, x, z, warn),
   quake: (id, x, z, damage, twice) => quakeAt(id, x, z, damage, twice),
+  smiteWarn: (id, x, z, warn) => smiteWarnAt(id, x, z, warn),
+  smite: (id, x, z, damage) => smiteAt(id, x, z, damage),
 });
