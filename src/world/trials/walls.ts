@@ -5,7 +5,7 @@
 // wall; and a seam of glowing crystal running up the west wall, its clusters grown out of it (`cavern.ts`, by
 // `SEAM`). The niches and the chute are cut into the walls' own rock (`carved`, read by `cavernAt`); what stands in
 // them is built here, each into the slice of the walls it stands in, so it's cut away with them. No light of its own:
-// the eyes, the water and the seam glow by themselves. Sized by the cavern's reach, so the Warden's Deep, built again
+// the eyes, the water and the seam glow by themselves. Sized by the cavern's reach, so the Guardian's Deep, built again
 // larger, has them larger.
 import {
   AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, RepeatWrapping, UnlitMaterial, Vec3,

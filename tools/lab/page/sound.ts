@@ -44,8 +44,8 @@ const BOLT_FLIGHT = 0.3;
 const SPLIT_FLIGHT = 0.25;
 /** Void Lance's portal (s, `opening`) and how long the scene holds the beam out */
 const LANCE_OPENS = 0.75;
-/** the Lantern Warden's beam's warning (s: its `telegraphs.beam.warn` in src/data/foes/warden.ts) */
-const WARDEN_WARN = 1.9;
+/** the Deepstone Guardian's beam's warning (s: its `telegraphs.beam.warn` in src/data/foes/deepstone.ts) */
+const DEEPSTONE_WARN = 1.9;
 const LANCE_HELD = 4;
 /** Cinderburst's cast pace (s, `castTime`) and its orb's flight to a foe */
 const CINDER_PACE = 1.02;
@@ -399,27 +399,27 @@ const SCENES: Record<string, Scene> = {
     ],
     held: [LANCE_OPENS + 1, LANCE_OPENS + LANCE_HELD],
   },
-  wardenBeam: {
-    what: `the Lantern Warden's beam: its light gathered ${WARDEN_WARN} s, let go as it fires`,
+  deepstoneBeam: {
+    what: `the Deepstone Guardian's beam: its light gathered ${DEEPSTONE_WARN} s, let go as it fires`,
     cues: [
-      { at: 0, sound: ['warden.charge'], args: [WARDEN_WARN], keep: 'charge' },
-      { at: WARDEN_WARN, stop: 'charge' },
-      { at: WARDEN_WARN, sound: ['starfallImpact'] },
-      { at: WARDEN_WARN, sound: ['nova'] },
+      { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
+      { at: DEEPSTONE_WARN, stop: 'charge' },
+      { at: DEEPSTONE_WARN, sound: ['starfallImpact'] },
+      { at: DEEPSTONE_WARN, sound: ['nova'] },
     ],
   },
-  wardenCut: {
-    what: 'the Lantern Warden\'s gathering cut off halfway (it fell, or the trial was left)',
+  deepstoneCut: {
+    what: 'the Deepstone Guardian\'s gathering cut off halfway (it fell, or the trial was left)',
     cues: [
-      { at: 0, sound: ['warden.charge'], args: [WARDEN_WARN], keep: 'charge' },
-      { at: WARDEN_WARN / 2, stop: 'charge' },
+      { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
+      { at: DEEPSTONE_WARN / 2, stop: 'charge' },
     ],
   },
-  wardenLeft: {
-    what: 'the Lantern Warden\'s gathering never stopped: it must end by itself (the Void Lance\'s it took never did)',
+  deepstoneLeft: {
+    what: 'the Deepstone Guardian\'s gathering never stopped: it must end by itself (the Void Lance\'s it took never did)',
     cues: [
-      { at: 0, sound: ['warden.charge'], args: [WARDEN_WARN], keep: 'charge' },
-      { at: WARDEN_WARN, stop: 'never kept', optional: true },
+      { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
+      { at: DEEPSTONE_WARN, stop: 'never kept', optional: true },
     ],
   },
   cinder: {

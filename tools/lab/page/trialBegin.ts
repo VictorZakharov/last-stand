@@ -5,7 +5,7 @@
 // - Begin pressed on the stone's card, with motion: the rise, the stone's black hole, the dark, the Deep lit. Till he
 //   stands in the Deep with the screen lit again and the way done, none of the fight: no foe, no flag, no music; and
 //   no guardian awake before `TRIAL_FIGHT.firstWake` after that;
-// - left by the Deep's way back and begun again: the guardians back on their plinths, all four asleep, no Warden.
+// - left by the Deep's way back and begun again: the guardians back on their plinths, all four asleep, no Guardian.
 // - the way's order (round 19: "Begin, levitate, full animation, sucked into the stone, dark screen with the Deep
 //   loading under it, fade up into the Deep"): the rise, the drawing in, the dark, then the Deep; nothing readied
 //   (the fight's loading, `isReadying`) but under the full dark, the Deep never shown till it's readied, and the
@@ -250,7 +250,7 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
     lines.push(await deepWithoutBegin(lab, problems));
     await round('begun again');
     const again = G.enemies.filter((e) => trialFoe(e) && e.alive);
-    lines.push(`begun again: ${again.length} guardians, ${again.filter((e) => e.def === ENEMIES.warden).length} Wardens`);
+    lines.push(`begun again: ${again.length} guardians, ${again.filter((e) => e.def === ENEMIES.deepstone).length} Deepstone Guardians`);
   } finally {
     await lab.reduceMotion(true);
   }

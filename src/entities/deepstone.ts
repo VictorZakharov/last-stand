@@ -1,5 +1,5 @@
-// The Lantern Warden's fight and its Stone Sentinels' (data/foes/warden.ts, data/foes/sentinel.ts; the trial that
-// sends them, game/trialFight.ts; their model, models/warden.ts). Its attacks are the boss toolkit's telegraphed ones
+// The Deepstone Guardian's fight and its Stone Sentinels' (data/foes/deepstone.ts, data/foes/sentinel.ts; the trial that
+// sends them, game/trialFight.ts; their model, models/deepstone.ts). Its attacks are the boss toolkit's telegraphed ones
 // (entities/bossKit.ts), each warned and each judged by every game for its own hero as its own screen shows it
 // (enemyAI's `fx`, which co-op guests replay):
 //
@@ -12,11 +12,11 @@
 //   along each lane from it outward, sparks and stone thrown up, a pillar of light at each lane's end; a hero in a
 //   lane as the eruption passes is struck. Step between the lanes.
 // - **Lantern beam**: light drawn in from all round into the lantern in its chest, which swells, an aim line following
-//   the hero until it locks `WARDEN.beam.lock` s before it fires, then a beam from the lantern down through where he
+//   the hero until it locks `DEEPSTONE.beam.lock` s before it fires, then a beam from the lantern down through where he
 //   stood, burning for `life` s: a white core in a cold glow and a haze, two ribbons of light spiralling round it,
 //   rings running down it, a flare at the lantern and the floor bursting where it lands. It stops at what stands in
 //   its way (the ruined pillars), so a pillar between him and it keeps him out of it. As it burns it swings after him
-//   at `turn` rad/s, the Warden turned with it: slower than he runs across it, so moving gets him out.
+//   at `turn` rad/s, the Guardian turned with it: slower than he runs across it, so moving gets him out.
 // - **Lantern lights** (past `lights.far` m): its gauntlet raised to the roof, then bolts of light struck down one
 //   after another where he's running to, each warned by runes on the floor; a stop or a turn as they're warned slips
 //   them.
@@ -27,7 +27,7 @@
 //   brighter; from its second phase each great attack leaves the lantern open (`openWeak`), and its beam does in the
 //   first.
 //
-// A guardian kneels asleep (`dormant`, invulnerable) until it wakes (a Sentinel at its `brain.wakeAt`, the Warden as
+// A guardian kneels asleep (`dormant`, invulnerable) until it wakes (a Sentinel at its `brain.wakeAt`, the Guardian as
 // the trial calls it): its slit kindling, the stone shuddering and dust falling off it, then rising off its knee and
 // planting its feet with a stamp (`guardianWakeAt`, timed with the model's `WAKE`). From then on it has an aura, on
 // every game: cold motes rising off it and a soft glow round its feet, its footfalls thudding (`auraOf`). A Sentinel
@@ -38,7 +38,7 @@ import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { SENTINEL } from '../data/foes/sentinel';
-import { SHARD_COLOURS, WARDEN, WARDEN_GOLD, WARDEN_LIGHT } from '../data/foes/warden';
+import { SHARD_COLOURS, DEEPSTONE, DEEPSTONE_GOLD, DEEPSTONE_LIGHT } from '../data/foes/deepstone';
 import { hurtPlayer } from '../combat/damage';
 import { additive } from '../core/materials';
 import {
@@ -48,7 +48,7 @@ import { burst, col, debris, particles, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
 import { addShake } from '../core/renderer';
 import { sfx } from '../core/audio';
-import { wardenSounds } from '../core/sounds/warden';
+import { deepstoneSounds } from '../core/sounds/deepstone';
 import { guardianSounds } from '../core/sounds/guardian';
 import { propTopAt } from '../world/collision';
 import { rand } from '../util';
@@ -60,7 +60,7 @@ import { groundHeight } from '../world/ground';
 import { taperTube } from './models/shapes';
 import type { Enemy } from './enemy';
 
-const W = WARDEN;
+const W = DEEPSTONE;
 const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const foeById = (id: number): Enemy | null => G.enemies.find((e) => e.id === id) ?? null;
 /** where its lantern is: a share of its height, and how far before its middle (m) */
@@ -69,7 +69,7 @@ const LANTERN = { up: 0.66, ahead: 0.95 };
 const BEAM_FADE = 0.3;
 /** the wake's beats, as shares of it (the model's `WAKE`: its helm lifting, the shudder, up off its knee) */
 const WAKE_BEATS = { lift: 0.3, shudder: 0.45, rise: 0.82 };
-/** its aura: how many motes rise off it a second, the Warden's and a Sentinel's, and the glow round its feet */
+/** its aura: how many motes rise off it a second, the Guardian's and a Sentinel's, and the glow round its feet */
 const AURA = { motes: [34, 10], glow: [2.8, 1.25], strength: 0.5 };
 const STONE_DUST = 0x5a6070;
 /** how much wider than warned the guardians' new blows strike (the slash, the stone, the smite): 1, as warned; the
@@ -87,8 +87,8 @@ function lanternOf(e: Enemy | null, x: number, z: number, facing: number): Vec3 
 
 // --- where the fight is simulated ---------------------------------------------------------------
 
-/** The Warden's AI: up close its swipe, further off its great attacks in turn, walking at the hero between. */
-export function wardenAI(e: Enemy): void {
+/** The Guardian's AI: up close its swipe, further off its great attacks in turn, walking at the hero between. */
+export function deepstoneAI(e: Enemy): void {
   if (e.action?.name === 'beam') { aimBeam(e); return; }
   if (e.action) return;
   // (held turned along its beam as it burns: the beam turns it, `beamAt`)
@@ -129,8 +129,8 @@ export function wardenAI(e: Enemy): void {
 
 function swipe(e: Enemy): void {
   const f = e.facing, at = W.swipe.reach * 0.55;
-  telegraphed(e, 'swipe', () => fx('wardenSwipe', e.id, e.pos.x, e.pos.z, e.facing, e.damage),
-    { x: e.pos.x + Math.sin(f) * at, z: e.pos.z + Math.cos(f) * at, radius: W.swipe.reach * 0.6, color: WARDEN_LIGHT });
+  telegraphed(e, 'swipe', () => fx('deepstoneSwipe', e.id, e.pos.x, e.pos.z, e.facing, e.damage),
+    { x: e.pos.x + Math.sin(f) * at, z: e.pos.z + Math.cos(f) * at, radius: W.swipe.reach * 0.6, color: DEEPSTONE_LIGHT });
 }
 
 /** Its smite: the spot `smite.ahead` m before it, warned by runes and a ring there, its fists brought down on it. */
@@ -140,7 +140,7 @@ function smite(e: Enemy): void {
   telegraphed(e, 'smite', () => {
     fx('smite', e.id, x, z, e.damage);
     if (e.bossPhase >= 1) openWeak(e, W.opens.after * 0.6);
-  }, { x, z, radius: W.smite.radius, color: WARDEN_GOLD });
+  }, { x, z, radius: W.smite.radius, color: DEEPSTONE_GOLD });
 }
 
 function shards(e: Enemy): void {
@@ -178,7 +178,7 @@ function aimBeam(e: Enemy): void {
 /** Its lantern's lights: its gauntlet raised through the warning, the bolts struck ahead of the hero as he runs now. */
 function lights(e: Enemy): void {
   const p = e.target!;
-  fx('wardenLights', e.id, p.pos.x, p.pos.z, p.vel.x, p.vel.z, telegraphTime(e, 'lights') * telegraphShare(e, 'lights')!,
+  fx('deepstoneLights', e.id, p.pos.x, p.pos.z, p.vel.x, p.vel.z, telegraphTime(e, 'lights') * telegraphShare(e, 'lights')!,
     e.damage);
   telegraphed(e, 'lights', () => {});
 }
@@ -265,23 +265,23 @@ function mote(x: number, z: number, reach: number, high: number, big: boolean): 
     x: x + Math.cos(a) * r, y: 0.2 + Math.random() * high, z: z + Math.sin(a) * r,
     vx: Math.cos(a) * 0.15, vy: 0.5 + Math.random() * 0.7, vz: Math.sin(a) * 0.15,
     life: 1.4 + Math.random() * 0.8, size: big ? 0.14 : 0.08, sizeEnd: 0.01,
-    color: col(WARDEN_LIGHT, 2.4), colorEnd: col(0x2a6cff, 0.6), gravity: -0.35, drag: 0.6,
+    color: col(DEEPSTONE_LIGHT, 2.4), colorEnd: col(0x2a6cff, 0.6), gravity: -0.35, drag: 0.6,
   });
 }
 
 /** A guardian's aura, every game's, from its wake till it falls or goes: cold motes rising off it, a soft glow round
- *  its feet that breathes slowly, and its footfalls heard and seen (dust where each foot lands; the Warden's shake
+ *  its feet that breathes slowly, and its footfalls heard and seen (dust where each foot lands; the Guardian's shake
  *  the ground near it). */
 function auraOf(id: number): void {
   const foe = foeById(id);
   if (!foe) return;
-  const big = foe.type === 'warden', k = big ? 0 : 1;
+  const big = foe.type === 'deepstone', k = big ? 0 : 1;
   const gone = () => !foe.alive || !G.enemies.includes(foe);
   driftGlow((_t, out) => {
     if (gone()) return false;
     out.set(foe.pos.x, foe.pos.y, foe.pos.z);
     return true;
-  }, AURA.glow[k], 3600, { color: WARDEN_LIGHT, intensity: AURA.strength });
+  }, AURA.glow[k], 3600, { color: DEEPSTONE_LIGHT, intensity: AURA.strength });
   let owed = 0, side = Math.sign(Math.sin(foe.phase));
   addEffect({
     update(dt: number) {
@@ -315,11 +315,11 @@ function auraOf(id: number): void {
  */
 export function guardianWakeAt(id: number, x: number, z: number): void {
   const foe = foeById(id);
-  const big = foe?.type === 'warden', dur = foe?.action?.dur ?? SENTINEL.wake, h = foe?.height ?? 2.85;
+  const big = foe?.type === 'deepstone', dur = foe?.action?.dur ?? SENTINEL.wake, h = foe?.height ?? 2.85;
   const size = big ? 2 : 1;
-  glyphMarker({ x, z }, { radius: 1.7 * size, color: WARDEN_GOLD, intensity: 1.3, life: dur });
-  groundFlash({ x, z }, { color: WARDEN_LIGHT, intensity: 1.1, radius: 1.8 * size, life: 0.8 });
-  flash({ color: WARDEN_LIGHT, intensity: 8 * size, distance: 6 * size, life: 1, pos: { x, y: h * 0.75, z } });
+  glyphMarker({ x, z }, { radius: 1.7 * size, color: DEEPSTONE_GOLD, intensity: 1.3, life: dur });
+  groundFlash({ x, z }, { color: DEEPSTONE_LIGHT, intensity: 1.1, radius: 1.8 * size, life: 0.8 });
+  flash({ color: DEEPSTONE_LIGHT, intensity: 8 * size, distance: 6 * size, life: 1, pos: { x, y: h * 0.75, z } });
   guardianSounds.rise(big ? 1 : 0);
   const beats = [
     // (its helm lifting: dust trickling off its shoulders, its aura kindling)
@@ -330,17 +330,17 @@ export function guardianWakeAt(id: number, x: number, z: number): void {
     // (the shudder: its stone skin cracking, chips and sparks of its light thrown off)
     [WAKE_BEATS.shudder, () => {
       debris({ x, y: h * 0.45, z }, { count: 8 * size, color: 0x4a5058, speed: 3 * size, size: 0.1 * size, life: 1 });
-      burst({ x, y: h * 0.55, z }, { count: 14 * size, color: WARDEN_LIGHT, intensity: 3, speed: 3 * size, up: 2, life: 0.7, size: 0.1 * size, gravity: 3 });
-      crackDecal({ x, z }, { size: 2.2 * size, color: WARDEN_LIGHT, intensity: 1.6, life: 3.5 });
+      burst({ x, y: h * 0.55, z }, { count: 14 * size, color: DEEPSTONE_LIGHT, intensity: 3, speed: 3 * size, up: 2, life: 0.7, size: 0.1 * size, gravity: 3 });
+      crackDecal({ x, z }, { size: 2.2 * size, color: DEEPSTONE_LIGHT, intensity: 1.6, life: 3.5 });
       sfx.crumble();
       addShake(0.15 * size);
     }],
     // (stood: its feet planted with a stamp)
     [WAKE_BEATS.rise, () => {
-      shockwave({ x, z }, { color: WARDEN_LIGHT, intensity: 2.2, from: 0.4, to: 3.5 * size, life: 0.6 });
-      groundFlash({ x, z }, { color: WARDEN_LIGHT, intensity: 1.6, radius: 2.4 * size, life: 0.5 });
+      shockwave({ x, z }, { color: DEEPSTONE_LIGHT, intensity: 2.2, from: 0.4, to: 3.5 * size, life: 0.6 });
+      groundFlash({ x, z }, { color: DEEPSTONE_LIGHT, intensity: 1.6, radius: 2.4 * size, life: 0.5 });
       smokePuff({ x, y: 0.1, z }, { count: 8 * size, color: STONE_DUST, alpha: 0.35, size: 0.6 * size, sizeEnd: 2 * size, speed: 2.5 * size, life: 1.2 });
-      flash({ color: WARDEN_LIGHT, intensity: 14 * size, distance: 8 * size, life: 0.8, pos: { x, y: h * 0.7, z } });
+      flash({ color: DEEPSTONE_LIGHT, intensity: 14 * size, distance: 8 * size, life: 0.8, pos: { x, y: h * 0.7, z } });
       addShake(0.25 * size);
       if (big) sfx.slam();
     }],
@@ -375,7 +375,7 @@ function swipeShape(): ReturnType<typeof shapes.ring>[] {
  *  its gauntlet's height, sparks along its edge, this game's hero struck within its reach and arc. */
 export function swipeAt(id: number, x: number, z: number, facing: number, damage: number): void {
   const foe = foeById(id), p = G.player, s = W.swipe;
-  bladeAt(x, z, facing, s.reach, (foe?.height ?? 5.87) * 0.32, 'warden swipe');
+  bladeAt(x, z, facing, s.reach, (foe?.height ?? 5.87) * 0.32, 'deepstone swipe');
   if (!p.active) return;
   const dx = p.pos.x - x, dz = p.pos.z - z;
   if (Math.hypot(dx, dz) > s.reach + p.radius || angleOff(Math.atan2(dx, dz), facing) > s.arc) return;
@@ -383,18 +383,18 @@ export function swipeAt(id: number, x: number, z: number, facing: number, damage
 }
 
 /** A blade of cold light swept round before (x, z) along `facing` from its right to its left, `reach` m out at
- *  `high` m, sparks along its edge: the Warden's swipe and a Sentinel's slash draw it alike (its arc the swipe's). */
+ *  `high` m, sparks along its edge: the Guardian's swipe and a Sentinel's slash draw it alike (its arc the swipe's). */
 function bladeAt(x: number, z: number, facing: number, reach: number, high: number, name: string): void {
   const s = { reach, arc: W.swipe.arc };
   sfx.swing();
   groundFlash({ x: x + Math.sin(facing) * s.reach * 0.55, z: z + Math.cos(facing) * s.reach * 0.55 },
-    { color: WARDEN_LIGHT, intensity: 1.2, radius: s.reach * 0.7, life: 0.3 });
+    { color: DEEPSTONE_LIGHT, intensity: 1.2, radius: s.reach * 0.7, life: 0.3 });
   const holder = new Node();
   holder.name = name;
   holder.position.set(x, high, z);
   holder.rotation.set(0.12, facing, 0);
   holder.scale.setScalar(s.reach);
-  const mats = swipeShape().map(() => additive(WARDEN_LIGHT, 2.2, 0));
+  const mats = swipeShape().map(() => additive(DEEPSTONE_LIGHT, 2.2, 0));
   swipeShape().forEach((g, i) => holder.add(new Mesh(g, mats[i])));
   G.scene.add(holder);
   const sweep = 0.16, fade = 0.3;
@@ -439,7 +439,7 @@ function arcShape(): NonNullable<typeof arcGeo> {
  *  rule), exactly as far and as wide as it strikes. */
 export function slashWarnAt(id: number, x: number, z: number, facing: number, warn: number): void {
   const foe = foeById(id), S = SENTINEL.slash, shape = arcShape();
-  const fillMat = additive(WARDEN_LIGHT, 0.7, 0.3), rimMat = additive(WARDEN_LIGHT, 1.6, 0.9);
+  const fillMat = additive(DEEPSTONE_LIGHT, 0.7, 0.3), rimMat = additive(DEEPSTONE_LIGHT, 1.6, 0.9);
   const fill = new Mesh(shape.fill, fillMat), rim = new Mesh(shape.rim, rimMat);
   fill.name = 'guardian slash warning';
   rim.name = 'guardian slash warning';
@@ -493,7 +493,7 @@ export function stoneAt(id: number, ox: number, oy: number, oz: number, tx: numb
   const stone = thrownStone(foe);
   stone.position.set(ox, oy, oz);
   G.scene.add(stone);
-  const ring = telegraph({ x: tx, z: tz }, H.radius, flight, WARDEN_LIGHT);
+  const ring = telegraph({ x: tx, z: tz }, H.radius, flight, DEEPSTONE_LIGHT);
   ring.group.name = 'guardian stone warning';
   sfx.swing();
   let t = 0, shed = 0;
@@ -529,7 +529,7 @@ function thrownStone(foe: Enemy | null): Node {
   }
   if (out.children.length) out.scale.setScalar(foe!.model.root.scale.x);
   else {
-    const ball = new Mesh(ballShape(), additive(WARDEN_LIGHT, 2, 0.9));
+    const ball = new Mesh(ballShape(), additive(DEEPSTONE_LIGHT, 2, 0.9));
     ball.scale.setScalar(0.4);
     out.add(ball);
   }
@@ -540,12 +540,12 @@ function thrownStone(foe: Enemy | null): Node {
  *  struck within the burst. */
 function stoneLands(foe: Enemy | null, x: number, y: number, z: number, damage: number): void {
   const H = SENTINEL.hurl, at = { x, y, z }, p = G.player;
-  shockwave(at, { color: WARDEN_LIGHT, intensity: 2, from: 0.3, to: H.radius * 1.1, life: 0.4 });
-  crackDecal(at, { size: H.radius * 1.4, color: WARDEN_LIGHT, intensity: 1.8, life: 2.5 });
+  shockwave(at, { color: DEEPSTONE_LIGHT, intensity: 2, from: 0.3, to: H.radius * 1.1, life: 0.4 });
+  crackDecal(at, { size: H.radius * 1.4, color: DEEPSTONE_LIGHT, intensity: 1.8, life: 2.5 });
   debris(at, { count: 14, color: 0x4a5058, speed: 5, size: 0.12, life: 1 });
-  burst({ x, y: y + 0.2, z }, { count: 16, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 5, up: 4, life: 0.5, size: 0.09, gravity: 9 });
+  burst({ x, y: y + 0.2, z }, { count: 16, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 5, up: 4, life: 0.5, size: 0.09, gravity: 9 });
   smokePuff(at, { count: 5, color: STONE_DUST, alpha: 0.35, size: 0.6, sizeEnd: 1.8, speed: 2, life: 1 });
-  flash({ color: WARDEN_LIGHT, intensity: 10, distance: 7, life: 0.3, pos: { x, y: y + 1, z } });
+  flash({ color: DEEPSTONE_LIGHT, intensity: 10, distance: 7, life: 0.3, pos: { x, y: y + 1, z } });
   addShake(0.2);
   sfx.crumble();
   if (!p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > H.radius * GUARDIAN_HITS.wider + p.radius) return;
@@ -557,9 +557,9 @@ function stoneLands(foe: Enemy | null, x: number, y: number, z: number, damage: 
  *  motes rising off the floor there faster as it comes, its lantern's charge heard. */
 export function smiteWarnAt(_id: number, x: number, z: number, warn: number): void {
   const R = W.smite.radius;
-  glyphMarker({ x, z }, { radius: R, color: WARDEN_GOLD, intensity: 1.5, life: warn });
-  glyphMarker({ x, z }, { radius: R * 0.5, color: WARDEN_LIGHT, intensity: 1.2, life: warn });
-  const hush = wardenSounds.charge(warn);
+  glyphMarker({ x, z }, { radius: R, color: DEEPSTONE_GOLD, intensity: 1.5, life: warn });
+  glyphMarker({ x, z }, { radius: R * 0.5, color: DEEPSTONE_LIGHT, intensity: 1.2, life: warn });
+  const hush = deepstoneSounds.charge(warn);
   let t = 0, owed = 0;
   addEffect({
     update(dt: number) {
@@ -569,7 +569,7 @@ export function smiteWarnAt(_id: number, x: number, z: number, warn: number): vo
         const a = Math.random() * Math.PI * 2, d = R * Math.sqrt(Math.random());
         particles.glow.spawn({
           x: x + Math.cos(a) * d, y: 0.05, z: z + Math.sin(a) * d, vx: 0, vy: 1 + Math.random() * 1.2, vz: 0,
-          life: 0.7, size: 0.08, sizeEnd: 0.02, color: col(WARDEN_GOLD, 2.2), colorEnd: col(WARDEN_LIGHT, 0.5), gravity: 0.4, drag: 0.4,
+          life: 0.7, size: 0.08, sizeEnd: 0.02, color: col(DEEPSTONE_GOLD, 2.2), colorEnd: col(DEEPSTONE_LIGHT, 0.5), gravity: 0.4, drag: 0.4,
         });
       }
       return t < warn;
@@ -588,14 +588,14 @@ export function smiteAt(id: number, x: number, z: number, damage: number): void 
   sfx.slam();
   sfx.starfallImpact();
   addShake(0.85);
-  flash({ color: WARDEN_GOLD, intensity: 26, distance: 16, life: 0.7, pos: { x, y: at.y + 1.5, z } });
-  shockwave(at, { color: WARDEN_GOLD, intensity: 2.6, from: 0.5, to: M.radius * 1.3, life: 0.45 });
-  shockwave(at, { color: WARDEN_LIGHT, intensity: 1.8, from: 1, to: M.radius * 2.2, life: 0.75 });
-  lightPillar(at, { color: WARDEN_GOLD, intensity: 2, radius: 1.1, height: 6, life: 0.4 });
-  crackDecal(at, { size: M.radius * 1.9, color: WARDEN_GOLD, intensity: 2.4, life: 3.5 });
+  flash({ color: DEEPSTONE_GOLD, intensity: 26, distance: 16, life: 0.7, pos: { x, y: at.y + 1.5, z } });
+  shockwave(at, { color: DEEPSTONE_GOLD, intensity: 2.6, from: 0.5, to: M.radius * 1.3, life: 0.45 });
+  shockwave(at, { color: DEEPSTONE_LIGHT, intensity: 1.8, from: 1, to: M.radius * 2.2, life: 0.75 });
+  lightPillar(at, { color: DEEPSTONE_GOLD, intensity: 2, radius: 1.1, height: 6, life: 0.4 });
+  crackDecal(at, { size: M.radius * 1.9, color: DEEPSTONE_GOLD, intensity: 2.4, life: 3.5 });
   debris(at, { count: 22, color: 0x3a3f46, speed: 8, size: 0.15, life: 1.3 });
   smokePuff(at, { count: 10, color: STONE_DUST, alpha: 0.4, size: 1.2, sizeEnd: 3.6, speed: 3.5, life: 1.4 });
-  burst({ x, y: at.y + 0.2, z }, { count: 30, color: 0xffe2a0, colorEnd: WARDEN_GOLD, intensity: 3, speed: 9, up: 7, life: 0.6, size: 0.12, gravity: 9 });
+  burst({ x, y: at.y + 0.2, z }, { count: 30, color: 0xffe2a0, colorEnd: DEEPSTONE_GOLD, intensity: 3, speed: 9, up: 7, life: 0.6, size: 0.12, gravity: 9 });
   // (crystals up round the crater's rim, in the cave's two colours)
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2, d = M.radius * 0.8;
@@ -631,9 +631,9 @@ export function shardFanAt(id: number, x: number, z: number, facing: number, dam
   const fists = { x: x + Math.sin(facing) * 2.2, y: 0.1, z: z + Math.cos(facing) * 2.2 };
   sfx.slam();
   addShake(0.55);
-  groundFlash(fists, { color: WARDEN_GOLD, intensity: 1.8, radius: 3.6, life: 0.5 });
-  shockwave(fists, { color: WARDEN_GOLD, intensity: 2.4, from: 0.5, to: 4.5, life: 0.5 });
-  crackDecal(fists, { size: 4.5, color: WARDEN_GOLD, intensity: 2.2, life: 3 });
+  groundFlash(fists, { color: DEEPSTONE_GOLD, intensity: 1.8, radius: 3.6, life: 0.5 });
+  shockwave(fists, { color: DEEPSTONE_GOLD, intensity: 2.4, from: 0.5, to: 4.5, life: 0.5 });
+  crackDecal(fists, { size: 4.5, color: DEEPSTONE_GOLD, intensity: 2.2, life: 3 });
   debris(fists, { count: 14, color: 0x3a3f46, speed: 6, size: 0.14, life: 1.2 });
   smokePuff(fists, { count: 8, color: STONE_DUST, alpha: 0.35, size: 1, sizeEnd: 3, speed: 3, life: 1.3 });
   flash({ color: SHARD_COLOURS[0], intensity: 18, distance: 14, life: 0.7, pos: { x: fists.x, y: 1.5, z: fists.z } });
@@ -685,7 +685,7 @@ let ballGeo: ReturnType<typeof shapes.sphere> | null = null;
 const ballShape = () => (ballGeo ??= shapes.sphere(0.5, 18, 12));
 
 /**
- * How its beam is drawn, as shares of its width (`WARDEN.beam.width`, the width it hurts): its glow and its warning's
+ * How its beam is drawn, as shares of its width (`DEEPSTONE.beam.width`, the width it hurts): its glow and its warning's
  * lane exactly that wide, its core and haze inside and just past it, its ribbons round its edge; and how bright each
  * layer burns (round 18, Kenneth: narrower and dimmer, the warning as wide as the hit). `old` draws it as it was (the
  * lab's canary, `holdOldBeam`): the warning a thin line, the haze half as wide again as the hit.
@@ -712,21 +712,21 @@ export function beamAimAt(id: number, warn: number): void {
   const foe = foeById(id);
   if (!foe) return;
   // (its own gathering, stopped as the warning ends or is cut off: the Void Lance's charge it took was never stopped)
-  const hush = wardenSounds.charge(warn);
-  const mat = additive(WARDEN_LIGHT, 1.4, 0.5);
+  const hush = deepstoneSounds.charge(warn);
+  const mat = additive(DEEPSTONE_LIGHT, 1.4, 0.5);
   const line = new Mesh(beamShape(), mat);
-  line.name = 'warden aim';
+  line.name = 'deepstone aim';
   // (the lane its beam will burn along, exactly as wide as it hurts: the thin line alone read narrower than the hit)
-  const laneMat = additive(WARDEN_LIGHT, 0.8, 0), lane = new Mesh(beamShape(), laneMat);
-  lane.name = 'warden aim lane';
+  const laneMat = additive(DEEPSTONE_LIGHT, 0.8, 0), lane = new Mesh(beamShape(), laneMat);
+  lane.name = 'deepstone aim lane';
   // (where it will land: a small glow on the floor at the path's end)
-  const markMat = additive(WARDEN_LIGHT, 2, 0.6), mark = new Mesh(ringShape(), markMat);
-  mark.name = 'warden aim';
+  const markMat = additive(DEEPSTONE_LIGHT, 2, 0.6), mark = new Mesh(ringShape(), markMat);
+  mark.name = 'deepstone aim';
   const path = beamPath();
-  const orbMat = additive(WARDEN_LIGHT, 2.6, 0), coreMat = additive(0xffffff, 3, 0);
+  const orbMat = additive(DEEPSTONE_LIGHT, 2.6, 0), coreMat = additive(0xffffff, 3, 0);
   const orb = new Mesh(ballShape(), orbMat), core = new Mesh(ballShape(), coreMat);
-  orb.name = 'warden charge';
-  core.name = 'warden charge';
+  orb.name = 'deepstone charge';
+  core.name = 'deepstone charge';
   G.scene.add(line, lane, orb, core, mark);
   let t = 0, owed = 0;
   addEffect({
@@ -852,52 +852,52 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   sfx.nova();
   addShake(0.4);
   // (as it fires: a flash out of the lantern, a ring thrown out where it lands and the floor burst up there)
-  burst(from, { count: 26, color: 0xffffff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 7, up: 1, life: 0.35, size: 0.12, gravity: 0 });
+  burst(from, { count: 26, color: 0xffffff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 7, up: 1, life: 0.35, size: 0.12, gravity: 0 });
   const lands = BEAM_LOOK.old ? { ring: 5, ringBright: 2.6, crack: 3.2, crackBright: 2.4, pillar: 1.3, pillarBright: 1.6 }
     : BEAM_LOOK.lands;
-  shockwave(end, { color: WARDEN_LIGHT, intensity: lands.ringBright, from: 0.4, to: lands.ring, life: 0.55 });
-  burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 30, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 8, up: 7, life: 0.7, size: 0.13, gravity: 9 });
+  shockwave(end, { color: DEEPSTONE_LIGHT, intensity: lands.ringBright, from: 0.4, to: lands.ring, life: 0.55 });
+  burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 30, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 8, up: 7, life: 0.7, size: 0.13, gravity: 9 });
   debris(end, { count: 8, color: 0x3a3f46, speed: 5, size: 0.12, life: 0.9 });
   // (its layers kept faint: looked down from over his shoulder they lie over each other the beam's whole length, and
   // brighter they blew him out white where it struck)
   const L = BEAM_LOOK, lit = L.old ? { core: 2.4, glow: 1.5, haze: 1, ribbon: 2, rings: 2.4, flare: 3, light: 18 } : L.bright;
-  const core = additive(0xffffff, lit.core, 1), glow = additive(WARDEN_LIGHT, lit.glow, 0.4);
-  const haze = additive(WARDEN_LIGHT, lit.haze, 0.08);
+  const core = additive(0xffffff, lit.core, 1), glow = additive(DEEPSTONE_LIGHT, lit.glow, 0.4);
+  const haze = additive(DEEPSTONE_LIGHT, lit.haze, 0.08);
   const share = L.old ? { core: 0.32, glow: 1, haze: 1.45, ribbon: 0.55, rings: [0.85, 1.15] } : L;
   const width = L.old ? 1.3 : b.width;
   // (the core alone is named the beam: what the lab measures its length by)
   const coreMesh = new Mesh(beamShape(), core);
-  coreMesh.name = 'warden beam';
+  coreMesh.name = 'deepstone beam';
   coreMesh.position.copy(from);
   coreMesh.lookAt(end);
   G.scene.add(coreMesh);
   const holder = new Node();
-  holder.name = 'warden beam parts';
+  holder.name = 'deepstone beam parts';
   holder.position.copy(from);
   holder.lookAt(end);
   const glowMesh = new Mesh(beamShape(), glow), hazeMesh = new Mesh(beamShape(), haze);
   // (the glow alone is named its width: what the lab holds to the width it hurts)
-  glowMesh.name = 'warden beam width';
+  glowMesh.name = 'deepstone beam width';
   const spin = new Node(), ribbon = additive(0xc8fbff, lit.ribbon, 0.7);
   // (its ribbons made at its whole reach and squeezed to its length each frame)
   const helices = [helix(b.reach, width * share.ribbon, 0), helix(b.reach, width * share.ribbon, Math.PI)];
   for (const g of helices) spin.add(new Mesh(g, ribbon));
   const ringMat = additive(0xe0fdff, lit.rings, 0.8);
   const rings = [0, 1, 2, 3].map(() => new Mesh(ringShape(), ringMat));
-  const flareMat = additive(WARDEN_LIGHT, lit.flare, 0.9), flare = new Mesh(ballShape(), flareMat);
+  const flareMat = additive(DEEPSTONE_LIGHT, lit.flare, 0.9), flare = new Mesh(ballShape(), flareMat);
   holder.add(glowMesh, hazeMesh, spin, flare, ...rings);
   G.scene.add(holder);
-  for (const m of [hazeMesh, spin, flare, ...rings]) m.name = 'warden beam glow';
+  for (const m of [hazeMesh, spin, flare, ...rings]) m.name = 'deepstone beam glow';
   // (where it lands: the floor cracked, a pillar of light, a light of its own)
-  crackDecal(end, { size: lands.crack, color: WARDEN_LIGHT, intensity: lands.crackBright, life: 3 });
+  crackDecal(end, { size: lands.crack, color: DEEPSTONE_LIGHT, intensity: lands.crackBright, life: 3 });
   lightPillar(end, { color: 0xd8fbff, intensity: lands.pillarBright, radius: lands.pillar, height: 5, life: 0.5 });
-  const light = flash({ color: WARDEN_LIGHT, intensity: lit.light, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
+  const light = flash({ color: DEEPSTONE_LIGHT, intensity: lit.light, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
   let t = 0, tick = 0, spark = 0;
   const p = G.player, chest = new Vec3(), cracked = end.clone();
   addEffect({
     update(dt: number) {
       t += dt;
-      // (swung after this game's hero, no faster than its turn, the Warden turned along it)
+      // (swung after this game's hero, no faster than its turn, the Guardian turned along it)
       if (p.active && foe?.alive) {
         const want = Math.atan2(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z);
         const d = Math.atan2(Math.sin(want - facing), Math.cos(want - facing));
@@ -914,7 +914,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       // (the floor cracked along the way it burns)
       if (cracked.distanceTo(end) > 1.4) {
         cracked.copy(end);
-        crackDecal(end, { size: lands.crack * 0.7, color: WARDEN_LIGHT, intensity: lands.crackBright * 0.8, life: 2.2 });
+        crackDecal(end, { size: lands.crack * 0.7, color: DEEPSTONE_LIGHT, intensity: lands.crackBright * 0.8, life: 2.2 });
         // (the floor scorched where it burned: dark smoke left rising off the line)
         smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 2, color: 0x23272d, alpha: 0.45, size: 0.7, sizeEnd: 2.2, speed: 0.8, life: 1.6 });
       }
@@ -940,9 +940,9 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       spark -= dt;
       if (spark <= 0) {
         spark = 0.07;
-        burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 8, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 5, up: 5, life: 0.5, size: 0.1, gravity: 9 });
+        burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 8, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 5, up: 5, life: 0.5, size: 0.1, gravity: 9 });
         if (Math.random() < 0.5) debris(end, { count: 1, color: 0x3a3f46, speed: 3, size: 0.09, life: 0.7 });
-        groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.1, radius: lands.crack * 0.6, life: 0.2 });
+        groundFlash(end, { color: DEEPSTONE_LIGHT, intensity: 1.1, radius: lands.crack * 0.6, life: 0.2 });
       }
       if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.6, sizeEnd: 1.8, speed: 1.4, life: 0.8 });
       tick -= dt;
@@ -958,7 +958,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
     },
     dispose() {
       // (what it leaves: the last of its light on the floor, smoke rising off it)
-      groundFlash(end, { color: WARDEN_LIGHT, intensity: 1.2, radius: 2.2, life: 0.8 });
+      groundFlash(end, { color: DEEPSTONE_LIGHT, intensity: 1.2, radius: 2.2, life: 0.8 });
       smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 4, color: 0x23272d, alpha: 0.4, size: 0.8, sizeEnd: 2.6, speed: 1, life: 2 });
       G.scene.remove(coreMesh, holder);
       for (const g of helices) g.dispose();
@@ -984,7 +984,7 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
     const at = warn + i * L.gap;
     return { ...ahead(at), at, marked: false, struck: false };
   });
-  const hush = wardenSounds.charge(warn);
+  const hush = deepstoneSounds.charge(warn);
   let t = 0;
   addEffect({
     update(dt: number) {
@@ -992,19 +992,19 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
       for (const s of spots) {
         if (!s.marked && t >= s.at - L.mark) {
           s.marked = true;
-          glyphMarker(s, { radius: L.radius, color: WARDEN_LIGHT, intensity: 1.4, life: L.mark });
-          glyphMarker(s, { radius: L.radius * 0.55, color: WARDEN_GOLD, intensity: 1.1, life: L.mark });
+          glyphMarker(s, { radius: L.radius, color: DEEPSTONE_LIGHT, intensity: 1.4, life: L.mark });
+          glyphMarker(s, { radius: L.radius * 0.55, color: DEEPSTONE_GOLD, intensity: 1.1, life: L.mark });
         }
         if (s.struck || t < s.at) continue;
         s.struck = true;
         const at = new Vec3(s.x, 0, s.z);
         lightPillar(at, { color: 0xd8fbff, intensity: 2.2, radius: 0.9, height: 14, life: 0.45 });
-        groundFlash(at, { color: WARDEN_LIGHT, intensity: 1.8, radius: L.radius * 1.1, life: 0.35 });
-        crackDecal(at, { size: L.radius * 1.5, color: WARDEN_LIGHT, intensity: 2.2, life: 2.5 });
-        burst({ x: s.x, y: 0.2, z: s.z }, { count: 22, color: 0xd8fbff, colorEnd: WARDEN_LIGHT, intensity: 3, speed: 6, up: 6, life: 0.6, size: 0.1, gravity: 9 });
+        groundFlash(at, { color: DEEPSTONE_LIGHT, intensity: 1.8, radius: L.radius * 1.1, life: 0.35 });
+        crackDecal(at, { size: L.radius * 1.5, color: DEEPSTONE_LIGHT, intensity: 2.2, life: 2.5 });
+        burst({ x: s.x, y: 0.2, z: s.z }, { count: 22, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 6, up: 6, life: 0.6, size: 0.1, gravity: 9 });
         debris(at, { count: 6, color: 0x3a3f46, speed: 4, size: 0.12, life: 0.9 });
         smokePuff({ x: s.x, y: 0.1, z: s.z }, { count: 3, color: 0x9adfff, alpha: 0.25, size: 0.8, sizeEnd: 2.2, speed: 1.6, life: 0.9 });
-        flash({ color: WARDEN_LIGHT, intensity: 14, distance: 9, life: 0.35, pos: { x: s.x, y: 1.2, z: s.z } });
+        flash({ color: DEEPSTONE_LIGHT, intensity: 14, distance: 9, life: 0.35, pos: { x: s.x, y: 1.2, z: s.z } });
         sfx.starfallImpact();
         addShake(0.25);
         if (p.active && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < L.radius + p.radius) {
@@ -1020,8 +1020,8 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
 
 /** Its stamp's runes ringing its feet at (x, z) over its `warn` s, grit rising off the floor round it. */
 export function quakeWarnAt(_id: number, x: number, z: number, warn: number): void {
-  glyphMarker({ x, z }, { radius: 4.6, color: WARDEN_GOLD, intensity: 1.6, life: warn });
-  glyphMarker({ x, z }, { radius: 2.6, color: WARDEN_LIGHT, intensity: 1.2, life: warn });
+  glyphMarker({ x, z }, { radius: 4.6, color: DEEPSTONE_GOLD, intensity: 1.6, life: warn });
+  glyphMarker({ x, z }, { radius: 2.6, color: DEEPSTONE_LIGHT, intensity: 1.2, life: warn });
   let t = 0, owed = 0;
   addEffect({
     update(dt: number) {
@@ -1031,7 +1031,7 @@ export function quakeWarnAt(_id: number, x: number, z: number, warn: number): vo
         const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 3;
         particles.glow.spawn({
           x: x + Math.cos(a) * r, y: 0.05, z: z + Math.sin(a) * r, vx: 0, vy: 0.8 + Math.random() * 0.8, vz: 0,
-          life: 0.8, size: 0.07, sizeEnd: 0.02, color: col(WARDEN_GOLD, 2), colorEnd: col(WARDEN_GOLD, 0.4), gravity: 0.5, drag: 0.4,
+          life: 0.8, size: 0.07, sizeEnd: 0.02, color: col(DEEPSTONE_GOLD, 2), colorEnd: col(DEEPSTONE_GOLD, 0.4), gravity: 0.5, drag: 0.4,
         });
       }
       return t < warn;
@@ -1049,18 +1049,18 @@ export function quakeAt(id: number, x: number, z: number, damage: number, twice:
   const foe = foeById(id), q = W.quake;
   sfx.slam();
   addShake(0.65);
-  flash({ color: WARDEN_GOLD, intensity: 20, distance: 15, life: 0.8, pos: { x, y: 1, z } });
-  shockwave({ x, z }, { color: WARDEN_GOLD, intensity: 2.4, from: 0.5, to: 4.5, life: 0.5 });
-  lightPillar({ x, z }, { color: WARDEN_GOLD, intensity: 2.2, radius: 1.6, height: 7, life: 0.55 });
+  flash({ color: DEEPSTONE_GOLD, intensity: 20, distance: 15, life: 0.8, pos: { x, y: 1, z } });
+  shockwave({ x, z }, { color: DEEPSTONE_GOLD, intensity: 2.4, from: 0.5, to: 4.5, life: 0.5 });
+  lightPillar({ x, z }, { color: DEEPSTONE_GOLD, intensity: 2.2, radius: 1.6, height: 7, life: 0.55 });
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.random();
-    crackDecal({ x: x + Math.cos(a) * 1.8, z: z + Math.sin(a) * 1.8 }, { size: 3.4, color: WARDEN_GOLD, intensity: 2, life: 3 });
+    crackDecal({ x: x + Math.cos(a) * 1.8, z: z + Math.sin(a) * 1.8 }, { size: 3.4, color: DEEPSTONE_GOLD, intensity: 2, life: 3 });
   }
   smokePuff({ x, y: 0, z }, { count: 10, color: 0x3a3a44, alpha: 0.35, size: 1.2, sizeEnd: 3.5, speed: 3, life: 1.2 });
   const ring = (delay: number): void => {
     let judged = false, thrown = 1.5;
     soundRing({ x, z }, {
-      color: WARDEN_GOLD, intensity: 1.3, speed: q.speed, from: 1.5, reach: q.reach, delay,
+      color: DEEPSTONE_GOLD, intensity: 1.3, speed: q.speed, from: 1.5, reach: q.reach, delay,
       onStep: (r0, r1) => {
         // (stone thrown up along the ring's front as it rolls, a ring of it every 1.2 m)
         for (; thrown < r1; thrown += 1.2) {
@@ -1087,16 +1087,16 @@ export function quakeAt(id: number, x: number, z: number, damage: number, twice:
 }
 
 // (every game, as its phases come: a chest plate cracking off, its lantern flaring)
-bossHooks('warden', {
+bossHooks('deepstone', {
   cue(e, phase) {
     const at = lanternOf(e, e.pos.x, e.pos.z, e.facing);
     sfx.crumble();
     sfx.shatter();
     addShake(0.5);
-    flash({ color: WARDEN_LIGHT, intensity: 24, distance: 12, life: 1.2, pos: at });
+    flash({ color: DEEPSTONE_LIGHT, intensity: 24, distance: 12, life: 1.2, pos: at });
     smokePuff(at, { count: 10, color: 0x2a3039, alpha: 0.5, size: 0.4, sizeEnd: 1.6, speed: 3.5, life: 1.1 });
     debris(at, { count: 10, color: 0x4a5058, speed: 5, size: 0.14, life: 1.2 });
-    crystalBurst({ x: at.x, z: at.z }, { count: 6, radius: 1.4, color: WARDEN_LIGHT, life: 0.8, scale: 0.8 });
-    if (phase >= 2) shockwave({ x: e.pos.x, z: e.pos.z }, { color: WARDEN_LIGHT, intensity: 2, from: 1, to: 6, life: 0.7 });
+    crystalBurst({ x: at.x, z: at.z }, { count: 6, radius: 1.4, color: DEEPSTONE_LIGHT, life: 0.8, scale: 0.8 });
+    if (phase >= 2) shockwave({ x: e.pos.x, z: e.pos.z }, { color: DEEPSTONE_LIGHT, intensity: 2, from: 1, to: 6, life: 0.7 });
   },
 });

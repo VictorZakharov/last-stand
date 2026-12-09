@@ -40,7 +40,7 @@ const PARTS = [
   'tavern-talk-1: a guest\'s talk with the keeper opened, tv? a talk, which calls him to the bar (world/tavernKeeper.ts)',
   'training-grounds-2: the ghost\'s options ride the lobby, the start and the welcome (session training, wave and opts) and the host\'s wave (re)starts with the wave, ctl treset (game/run.ts)',
   'trials-1: the stone chamber under the ruins, a house of ROOM_IDS, so StateMsg rm counts it (data/houses/trials.ts)',
-  'trials-deep-1: the Warden\'s Deep where the Trial is fought, a house of ROOM_IDS after the chamber (data/houses/trialsDeep.ts)',
+  'trials-deep-1: the Guardian\'s Deep where the Trial is fought, a house of ROOM_IDS after the chamber (data/houses/trialsDeep.ts)',
   'ward-1: the Hedgeward rising, struck and breaking, the enemy fx `ward` (combat/skills/hedgeward.ts)',
   'ward-touch-1: a hero\'s wall broken in the village by a partner\'s touch, ctl wardTouch (net/wardTouch.ts)',
   'watch-joined-1: the welcome says the run under way to a joiner, rw, and a player watching it says so, StateMsg wt (net/watchJoin.ts)',

@@ -7,7 +7,7 @@ export default {
   summary: 'nothing of the Trial\'s fight before Begin and his arrival, read frame by frame (its foes in the world, '
     + 'awake, its flag, the Deep\'s music wanted): in the chamber, with the Deep built and walked into without Begin, '
     + 'through Begin\'s whole way with motion till he stands in the Deep lit (and no guardian awake for its first '
-    + 'wake\'s time after), and begun again after the way back (four guardians asleep, no Warden); `--canary` starts '
+    + 'wake\'s time after), and begun again after the way back (four guardians asleep, no Guardian); `--canary` starts '
     + 'the fight as he\'s put down under the dark, which must be caught. The way\'s order too (rise, drawn in, '
     + 'dark, the Deep readied under the dark alone, then lit) and its longest frame and long task seen and unseen; '
     + 'the canary readies the Deep before the rise, which must read as readied while seen',

@@ -1,10 +1,10 @@
-// The Lantern Warden's own sounds (entities/warden.ts plays them): the light gathering into its lantern before its
+// The Deepstone Guardian's own sounds (entities/deepstone.ts plays them): the light gathering into its lantern before its
 // beam and its falling lights. Made of core/audio.ts's voices, noise alone: a rush of air drawn in and the stone of
 // its chest groaning under it, never a note and never a crackle (round 17, Kenneth: the Void Lance's charge it borrowed
 // was a static hiss that went on past the attack, as nothing ever stopped it).
 import { guard, voice } from '../audio';
 
-/** how loud it is against the rest (`lab sound wardenBeam,wardenCut,wardenLeft`) */
+/** how loud it is against the rest (`lab sound deepstoneBeam,deepstoneCut,deepstoneLeft`) */
 const LEVEL = 0.9;
 /** how long past its warning it may sound at the most (s): whatever happens to the attack, it ends by itself */
 const OUTLIVES = 0.6;
@@ -68,16 +68,16 @@ function charge(dur: number): () => void {
   return stop;
 }
 
-/** what the Warden sounds; `charge` returns nothing where the sound is held back (no audio, over its budget) */
-export const wardenSounds = {
+/** what the Guardian sounds; `charge` returns nothing where the sound is held back (no audio, over its budget) */
+export const deepstoneSounds = {
   charge: guard((dur: number) => charge(dur), 'cue'),
 };
 
 /** Every gathering still sounding wound down (the foes taken away: a fall, a win, the trial called off or left). Kept
- *  out of `wardenSounds`, whose every function `lab sound` reads as a sound. */
-export function hushWarden(): void {
+ *  out of `deepstoneSounds`, whose every function `lab sound` reads as a sound. */
+export function hushDeepstone(): void {
   for (const stop of [...sounding]) stop();
 }
 
 /** For a harness (tools/lab): how many gatherings are sounding. */
-export const wardenSounding = (): number => sounding.size;
+export const deepstoneSounding = (): number => sounding.size;

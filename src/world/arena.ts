@@ -238,7 +238,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     r.group.updateMatrixWorld(true);
     scene.add(r.group);
   }
-  /** A room built only as it's first needed (`House.later`: the Warden's Deep, as a trial begins), its group made
+  /** A room built only as it's first needed (`House.later`: the Guardian's Deep, as a trial begins), its group made
    *  ready as the boot's rooms are and its lights kept, as a fight's biome's are (`buildBiome`). */
   async function buildRoom(id: RoomId): Promise<void> {
     if (rooms[id]) return;

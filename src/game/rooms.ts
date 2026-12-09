@@ -49,7 +49,7 @@ export function lockRoom(id: RoomId, why: () => string | null): void { locks[id]
 
 /** what a room reached from another does as its way out is used, by its owner (`backFrom`) */
 const backs: Partial<Record<RoomId, () => void>> = {};
-/** Room `id`'s way out (one reached from another room, `House.from`: the Warden's Deep) done by `back` (the trial
+/** Room `id`'s way out (one reached from another room, `House.from`: the Guardian's Deep) done by `back` (the trial
  *  called off and the hero put back before the stone: game/trialRise.ts), not by going out into the village. */
 export function backFrom(id: RoomId, back: () => void): void { backs[id] = back; }
 
@@ -227,7 +227,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
 }
 
 /** The hero put in room `id` now, where a hero coming in stands (`insideOf`), from the village or another room: no
- *  lock asked and no warm-up waited for (the Trial's way between the stone chamber and the Warden's Deep, whose
+ *  lock asked and no warm-up waited for (the Trial's way between the stone chamber and the Guardian's Deep, whose
  *  readying is its own: game/trialRise.ts). */
 export function intoRoomNow(id: RoomId): void {
   goIntoRoom(id);

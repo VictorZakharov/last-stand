@@ -1,9 +1,9 @@
-// The Trial's fight (the Trials, part 2), in the Warden's Deep (data/houses/trialsDeep.ts): Begin on the Waking Stone's
-// card lifts the hero out of the chamber at once, and readies the Lantern Warden and its Stone Sentinels under the
+// The Trial's fight (the Trials, part 2), in the Guardian's Deep (data/houses/trialsDeep.ts): Begin on the Waking Stone's
+// card lifts the hero out of the chamber at once, and readies the Deepstone Guardian and its Stone Sentinels under the
 // dark as he's swallowed (their files load and warm as a boss's does at its wave, and the Deep is built the first time:
 // `Arena.buildRoom`; round 19: "Begin, levitate, full animation, sucked into the stone, dark screen with the Deep
 // loading under it, fade up into the Deep"), puts him down in the Deep once it's ready (game/trialRise.ts), and wakes the four sentinels on their plinths one by one
-// (`TRIAL_FIGHT.wakeEvery`); once two have fallen, or `comesAfter` s have gone by, the Warden strides in from behind
+// (`TRIAL_FIGHT.wakeEvery`); once two have fallen, or `comesAfter` s have gone by, the Guardian strides in from behind
 // the stone (its banner by `bossCall`). The hero wins when every guardian is down (the quest done, `wonTrial`); falls,
 // and the guardians go still and he's raised where he lay; either way he's put back before the Waking Stone in the
 // chamber, to try again. The way back in the Deep calls it off the same way. It's fought outside a run, in the lobby's
@@ -29,9 +29,9 @@ import { TRIAL } from './trialState';
 import { wonTrial } from './trialsQuest';
 import { backFrom } from './rooms';
 import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './trialRise';
-import { hushWarden } from '../core/sounds/warden';
+import { hushDeepstone } from '../core/sounds/deepstone';
 
-/** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Warden comes (two
+/** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Guardian comes (two
  *  sentinels down, or this long after Begin), how long its entrance holds it, and how long a fallen hero lies before
  *  he's raised (s). */
 export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, comesAt: 2, comesAfter: 32, enters: 2.6, liesFor: 2.4 };
@@ -45,13 +45,13 @@ export const TRIAL_HOLD = { untilLit: true, readyFirst: false };
 const DEEP = 'trialsDeep';
 /** the longest the bar waits for the Deep's pipelines (ms), as a warm-up's wait */
 const PIPELINES_MOST = 15000;
-/** the Warden's line as it comes */
-const COMES = 'The lantern wakes. The Warden takes its post';
+/** the Guardian's line as it comes */
+const COMES = 'The lantern wakes. The Deepstone Guardian takes its post';
 
-/** Where the trial stands: readying its foes, on its way to the Deep, the sentinels up, the Warden come, won or lost,
+/** Where the trial stands: readying its foes, on its way to the Deep, the sentinels up, the Guardian come, won or lost,
  *  on its way back. */
-type Stage = 'readying' | 'going' | 'sentinels' | 'warden' | 'over' | 'back';
-interface Fight { stage: Stage; began: number; foes: Enemy[]; warden: Enemy | null; fell: number; stirred: boolean }
+type Stage = 'readying' | 'going' | 'sentinels' | 'deepstone' | 'over' | 'back';
+interface Fight { stage: Stage; began: number; foes: Enemy[]; deepstone: Enemy | null; fell: number; stirred: boolean }
 let fight: Fight | null = null;
 
 /** Whether a trial is under way (from Begin till it's won, lost and settled, or called off). */
@@ -72,9 +72,9 @@ function trialFoe(id: EnemyId, at: Vec3): Enemy {
 /** Begin pressed on the stone's card: the trial readied and begun (once at a time, in the chamber alone). */
 export async function beginTrial(): Promise<void> {
   if (fight || G.arena.room !== 'trials' || !G.player.alive) return;
-  const started: Fight = { stage: 'readying', began: G.time, foes: [], warden: null, fell: -1, stirred: false };
+  const started: Fight = { stage: 'readying', began: G.time, foes: [], deepstone: null, fell: -1, stirred: false };
   fight = started;
-  const ready = (): Promise<void> => readyingWhile(READYING.boss(ENEMIES.warden.name), async (progress) => {
+  const ready = (): Promise<void> => readyingWhile(READYING.boss(ENEMIES.deepstone.name), async (progress) => {
     // (the Deep built the first time, a share of the bar; its pipelines handed over and waited for, as a house's folk)
     if (!G.arena.roomIsBuilt(DEEP)) {
       await G.arena.buildRoom(DEEP);
@@ -82,7 +82,7 @@ export async function beginTrial(): Promise<void> {
       await pipelinesReady(PIPELINES_MOST);
     }
     progress(0.4);
-    await warmFoes(['warden', 'sentinel'], (share) => progress(0.4 + 0.6 * share));
+    await warmFoes(['deepstone', 'sentinel'], (share) => progress(0.4 + 0.6 * share));
   });
   if (TRIAL_HOLD.readyFirst) {
     await ready();
@@ -110,15 +110,15 @@ function fightOn(started: Fight): void {
   });
 }
 
-/** The Warden rising off its knee behind the stone: its wake's effects (`guardianWakeAt`) and its banner. */
-function wardenComes(f: Fight): void {
-  const at = round(TRIAL_ARENA.warden, TRIAL_ARENA.wardenReach);
-  const e = trialFoe('warden', at);
+/** The Guardian rising off its knee behind the stone: its wake's effects (`guardianWakeAt`) and its banner. */
+function deepstoneComes(f: Fight): void {
+  const at = round(TRIAL_ARENA.deepstone, TRIAL_ARENA.deepstoneReach);
+  const e = trialFoe('deepstone', at);
   e.invulnerable = true;
   e.startAction('wake', TRIAL_FIGHT.enters, [], () => { e.invulnerable = false; });
-  f.warden = e;
+  f.deepstone = e;
   f.foes.push(e);
-  f.stage = 'warden';
+  f.stage = 'deepstone';
   fx('guardianWake', e.id, at.x, at.z);
   emit('bossCall', e, COMES);
 }
@@ -131,7 +131,7 @@ function clearFoes(f: Fight): void {
     e.dispose();
   }
   f.foes.length = 0;
-  hushWarden();
+  hushDeepstone();
   TRIAL.on = false;
 }
 
@@ -168,7 +168,7 @@ backFrom(DEEP, () => {
  *  (game/pr1286Go.ts), so the reward can be tried without the fight. Whether there was a fight to win. */
 export function winTrialNow(): boolean {
   const f = fight;
-  if (!f || (f.stage !== 'sentinels' && f.stage !== 'warden')) return false;
+  if (!f || (f.stage !== 'sentinels' && f.stage !== 'deepstone')) return false;
   f.stage = 'over';
   f.fell = G.time;
   wonTrial();
@@ -176,7 +176,7 @@ export function winTrialNow(): boolean {
   return true;
 }
 
-/** Each frame: the Warden's coming, a win, a fall. */
+/** Each frame: the Guardian's coming, a win, a fall. */
 export function updateTrial(dt: number): void {
   if (onTheWay()) updateRise(dt);
   const f = fight;
@@ -209,9 +209,9 @@ export function updateTrial(dt: number): void {
   }
   const down = f.foes.filter((e) => !e.alive).length;
   if (f.stage === 'sentinels' && (down >= TRIAL_FIGHT.comesAt || G.time - f.began >= TRIAL_FIGHT.comesAfter)) {
-    wardenComes(f);
+    deepstoneComes(f);
   }
-  if (f.stage === 'warden' && down === f.foes.length) {
+  if (f.stage === 'deepstone' && down === f.foes.length) {
     f.stage = 'over';
     f.fell = G.time;
     wonTrial();

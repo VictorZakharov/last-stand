@@ -1,6 +1,6 @@
 // `lab trialfight`'s walk: how far a guardian's legs pass through what hangs over them as it walks (round 18, Kenneth
 // of 366.png: "no leg clipping through the tabard or plates"). Each frame its thighs' and knees' plates (the meshes on
-// those joints, as posed) are read against its tabards and its tassets (the meshes on the joints `models/warden.ts`
+// those joints, as posed) are read against its tabards and its tassets (the meshes on the joints `models/deepstone.ts`
 // names `tabardFront`, `tabardBack`, `tassetL`, `tassetR`), each in that joint's own space:
 // - a tabard is a flat plate: a leg's point inside its outline (its vertices' hull, seen face on) and past its face on
 //   the body's side is through it, by how far past;
@@ -91,7 +91,7 @@ function named(root: Node, name: string): Node | null {
   return found;
 }
 
-/** the joints what hangs over the legs hangs on, as `models/warden.ts` names them */
+/** the joints what hangs over the legs hangs on, as `models/deepstone.ts` names them */
 const SKIRT_JOINTS = ['tabardFront', 'tabardBack', 'tassetL', 'tassetR'];
 
 /** What hangs over the foe's legs, read off its model as it stands now; null where its model names no such joints

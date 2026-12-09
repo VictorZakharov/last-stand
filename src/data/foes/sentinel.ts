@@ -1,4 +1,4 @@
-// The Stone Sentinel: the Lantern Warden's lesser guardians in the stone chamber (game/trialFight.ts), kneeling asleep
+// The Stone Sentinel: the Deepstone Guardian's lesser guardians in the stone chamber (game/trialFight.ts), kneeling asleep
 // at their shrines round the island's rim until they wake one by one, their slits kindling first, the stone shuddering
 // as they rise, then walking heavily at the hero. Its stats at wave 1 (`EnemyDef`), how to fight it (the guide's words) and its numbers
 // (`SENTINEL`): read by data/enemies.ts with every other foe's file in this folder.
@@ -10,7 +10,7 @@ declare module '../enemies' { interface EnemyIds { sentinel: true } }
  * The Sentinel's numbers: how long it takes to wake and rise off its knee (s), and its two attacks besides its slam
  * (round 18, Kenneth: the guardians "a ranged throw and a sweeping slash", telegraphed and dodgeable):
  * - `slash`: up close, every other blow, its right gauntlet swept through an arc before it, warned by the arc burning
- *   onto the floor: how far it reaches from its middle (m), how wide either side of its facing (rad: the Warden's
+ *   onto the floor: how far it reaches from its middle (m), how wide either side of its facing (rad: the Guardian's
  *   swipe's, whose blade it draws), its warning and its recover (s), and the share of its damage;
  * - `hurl`: a stone torn from the floor and thrown at where the hero stands as it leaves its hand, its landing ringed
  *   on the floor while it flies, from `from` to `reach` m off, at most every `every` s: its windup and recover

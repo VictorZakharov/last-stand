@@ -1,4 +1,4 @@
-// `lab trialrocks`: the loose rock of the stone chamber and the Warden's Deep laid as rock lies (round 19: rocks
+// `lab trialrocks`: the loose rock of the stone chamber and the Guardian's Deep laid as rock lies (round 19: rocks
 // "properly placed, on the floor or fused into the wall"). Every piece the island lays (its boulders, the stones along
 // its rim, the stalagmites, the chips by them: `ROCKS_LAID` in src/world/houses/trials.ts, dev builds) is read against
 // the floor as drawn (the island's floor and the flagstones over it, their triangles looked up under each point): its

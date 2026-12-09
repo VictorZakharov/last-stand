@@ -1,7 +1,7 @@
 // The ruins on the stone chamber's island, where the Trial is fought (game/trialFight.ts): a ring of broken columns
-// round the Waking Stone, each tall enough to stand behind as the Lantern Warden's beam sweeps (entities/warden.ts
+// round the Waking Stone, each tall enough to stand behind as the Deepstone Guardian's beam sweeps (entities/deepstone.ts
 // stops it at the first thing taller than the beam, `propTopAt`), drums of the fallen ones lying by them, the four
-// shrines the guardians kneel asleep in till they wake (the four Sentinels' and the Warden's, larger), and what's left
+// shrines the guardians kneel asleep in till they wake (the four Sentinels' and the Guardian's, larger), and what's left
 // of those who came before: broken blades and split shields among the rubble. The columns are the chamber's loose grey
 // stone; the shrines its dressed stone (`dressedBlock`), the rubble its boulders', both merged in the boulders'
 // material; the old iron its lanterns'; each shrine's carved rings a faint cold glow. What a body meets is returned as
@@ -20,7 +20,7 @@ import type { Obstacle } from '../../types';
 
 /** a column: its radius, its height standing whole (m), and how much its broken top falls short at most */
 const COLUMN = { round: 0.42, high: 3.6, broken: 1.1, sides: 14 };
-/** a guardian's shrine at a Sentinel's size (the Warden's `WARDEN_SHRINE` times it): the octagon of coping round the
+/** a guardian's shrine at a Sentinel's size (the Guardian's `DEEPSTONE_SHRINE` times it): the octagon of coping round the
  *  floor it kneels on (its reach to a side's middle, its blocks' height and depth), the flags of that floor (their top
  *  over the island's, a hair: the guardian kneels on them), the stele behind it (how far out, wide, tall, deep), the
  *  broken posts either side (how far aside and out, their heights) and the carved ring on the floor and the stele */
@@ -30,7 +30,7 @@ const SHRINE = {
   posts: { aside: 1.55, out: 0.55, high: [1.25, 0.75] },
   glyph: { floor: 0.78, face: 0.24 },
 } as const;
-const WARDEN_SHRINE = 1.8;
+const DEEPSTONE_SHRINE = 1.8;
 /** the carved rings' cold glow (the guardians' light, faint: they're carvings, not lamps) */
 const SHRINE_GLOW = 0x5fe8ff;
 
@@ -83,7 +83,7 @@ export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[])
     obstacles.push({ x, z, r: COLUMN.round + 0.12, h: high - 0.3 });
     // (a drum of it fallen against its foot along the ring, toppled away from it, and chips of its break by it: lying
     // a stride off outward, a drum left a gap between it and its column a guardian walked into and stuck in, and
-    // narrowed the way round outside the columns, which the Warden walks)
+    // narrowed the way round outside the columns, which the Guardian walks)
     const out = a + (rng() < 0.5 ? 1 : -1) * Math.PI / 2 * (0.32 / TRIAL_ARENA.columnReach * 6), d = 0.95 + rng() * 0.2;
     const along = Math.atan2(Math.sin(out) * TRIAL_ARENA.columnReach - Math.sin(a) * TRIAL_ARENA.columnReach,
       Math.cos(out) * TRIAL_ARENA.columnReach - Math.cos(a) * TRIAL_ARENA.columnReach);
@@ -96,10 +96,10 @@ export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[])
         .translate(x + Math.sin(b) * r, 0.04, z + Math.cos(b) * r));
     }
   }
-  // (the shrines the guardians kneel in, facing the stone: the Sentinels' and the Warden's behind the stone)
+  // (the shrines the guardians kneel in, facing the stone: the Sentinels' and the Guardian's behind the stone)
   const dressed: Geometry[] = [], glyphs: Geometry[] = [];
   TRIAL_ARENA.sentinels.forEach((a, i) => shrine(a, TRIAL_ARENA.sentinelReach, 1, 8100 + i * 40, dressed, glyphs, obstacles, rng));
-  shrine(TRIAL_ARENA.warden, TRIAL_ARENA.wardenReach, WARDEN_SHRINE, 8300, dressed, glyphs, obstacles, rng);
+  shrine(TRIAL_ARENA.deepstone, TRIAL_ARENA.deepstoneReach, DEEPSTONE_SHRINE, 8300, dressed, glyphs, obstacles, rng);
   rubble.push(...dressed);
   // (old arms of those who came before, among the columns)
   for (const a of TRIAL_ARENA.columns) {
@@ -132,7 +132,7 @@ export function shrineFloors(): KeptOff[] {
     r: (SHRINE.ring / Math.cos(Math.PI / 8) + SHRINE.curbDeep * 0.5) * k,
   });
   return [...TRIAL_ARENA.sentinels.map((a) => floor(a, TRIAL_ARENA.sentinelReach, 1)),
-    floor(TRIAL_ARENA.warden, TRIAL_ARENA.wardenReach, WARDEN_SHRINE)];
+    floor(TRIAL_ARENA.deepstone, TRIAL_ARENA.deepstoneReach, DEEPSTONE_SHRINE)];
 }
 
 /**

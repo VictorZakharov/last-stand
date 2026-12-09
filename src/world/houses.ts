@@ -37,7 +37,7 @@ export async function buildRooms(pause: () => Promise<void>, sliceMs: number): P
 }
 
 /** House `id`'s room built alone into a group of its own (hidden till shown): one built only as it's first needed
- *  (`House.later`, the Warden's Deep: `Arena.buildRoom`), a house of one room. */
+ *  (`House.later`, the Guardian's Deep: `Arena.buildRoom`), a house of one room. */
 export function roomBuilt(id: RoomId): Room {
   const group = new Node();
   group.name = `room ${id}`;

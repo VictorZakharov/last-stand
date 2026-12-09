@@ -75,7 +75,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 
 <!-- sorted -->
 - `caveMusic.ts`: the Trials' music (`CAVE` in `data/music.ts`, from Kenneth's two pieces): The Shaft of Light in
-  the stone chamber, Deep Stone Pulse in the Warden's Deep (faded as a fight's), both kept decoded while he's below
+  the stone chamber, Deep Stone Pulse in the Guardian's Deep (faded as a fight's), both kept decoded while he's below
   and let go once he's back up, so neither is fetched before his first way down; their files are left out of the
   worker's install (`OPTIONAL` in `scripts/pwa.ts`) and kept once fetched. `musicWanted` in `main.ts` asks it first.
   `lab trialfight` reads them unfetched in the village and each heard where it plays (`--canary`: the chamber read
@@ -143,16 +143,16 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   drag over the world turns it round the hero, from above nothing changes; walking holds half pace with a talk up,
   hero or walk-to. `npm run lab -- talk` holds each (a drag with no talk up turns nothing; the first-person look
   onto his face and back; the walk about twice as fast shut; `lab ui --states talk,talkTouch` holds the card).
-- `trialFight.ts`: the Trial's fight in the Warden's Deep (part 2, `data/houses/trialsDeep.ts`), begun by the
+- `trialFight.ts`: the Trial's fight in the Guardian's Deep (part 2, `data/houses/trialsDeep.ts`), begun by the
   chamber's stone's Begin (`beginTrial`): the Deep built the first time and its pipelines waited for (`Arena.buildRoom`,
-  `pipelinesReady`), the Warden and its sentinels readied under the same bar (`warmFoes`), the hero lifted there
+  `pipelinesReady`), the Guardian and its sentinels readied under the same bar (`warmFoes`), the hero lifted there
   (`trialRise.ts`), and the fight begun once he's down in it: four Stone Sentinels stood dormant on their plinths as
-  statues, struck-proof, waking one every `wakeEvery` s; the Lantern Warden comes once two are down or after
+  statues, struck-proof, waking one every `wakeEvery` s; the Deepstone Guardian comes once two are down or after
   `comesAfter` s, struck-proof through its entrance. Its foes are marked `brain.trial` (`game/trialState.ts`), which
   keeps them out of the room's rules (`showFoes`, `keepInWorld`, `separateEnemies`, `world/collision.ts`), and
   `TRIAL.on` arms him there and lets the yard's bounds go (`inYard`, `yardBinds`). A lobby's foes are each game's
   own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it, he
-  lies `liesFor` s and is raised only under the dark of the way back (round 17, Kenneth: "When you die you must stay down": raised as it began, he stood up in the Deep before the veil came); the Warden's gathering is hushed with its foes (`hushWarden`, `core/sounds/warden.ts`: the Void Lance's charge it borrowed was never stopped, a static hiss sounding on, `lab sound wardenBeam,wardenCut,wardenLeft`); either way, and by the Deep's way back (`backFrom`: a room reached from another,
+  lies `liesFor` s and is raised only under the dark of the way back (round 17, Kenneth: "When you die you must stay down": raised as it began, he stood up in the Deep before the veil came); the Guardian's gathering is hushed with its foes (`hushDeepstone`, `core/sounds/deepstone.ts`: the Void Lance's charge it borrowed was never stopped, a static hiss sounding on, `lab sound deepstoneBeam,deepstoneCut,deepstoneLeft`); either way, and by the Deep's way back (`backFrom`: a room reached from another,
   `House.from`, leaves into it, never into the village), he's put back before the stone in the chamber
   (`comeBack`), the foes cleared under the dark (`backToChamber`'s `onDark`, called as the screen is black: cleared
   once the chamber was lit, they stood in it a frame or more, Kenneth's round 16). Out of the Deep any other way (a run, a hero changed) ends it at

@@ -4,7 +4,7 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab runes`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'every rune laid on a stone (the sunken stair\'s, the tunnel portal\'s, the Warden\'s Deep\'s shrines\': '
+  summary: 'every rune laid on a stone (the sunken stair\'s, the tunnel portal\'s, the Guardian\'s Deep\'s shrines\': '
     + 'meshes marked `runesOnStone`) read against the stone under it as drawn: points every centimetre along each '
     + 'mark\'s edges cast at the place\'s opaque stone along its face, each within 6 mm off and 3 mm into it, so no '
     + 'rune runs across a joint, a gap or a worn edge, or hovers; `--canary` lays a rune across a joint and one 3 cm '

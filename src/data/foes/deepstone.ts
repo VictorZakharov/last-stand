@@ -1,21 +1,21 @@
-// The Lantern Warden: the guardian of the stone chamber under the ruins, the boss of the Trial (game/trialFight.ts).
+// The Deepstone Guardian: the guardian of the stone chamber under the ruins, the boss of the Trial (game/trialFight.ts).
 // A towering armoured keeper (near six metres) of slate plate carved in swirls and trimmed in gold, a horned and crested helm with a burning
 // slit for a face, and a lantern of cold light shut in its chest behind plates that crack off as it's hurt. Its stats
 // at wave 1 (`EnemyDef`; the trial spawns it at `TRIAL_WAVE`), how to fight it (the guide's words) and its numbers
-// (`WARDEN`): read by data/enemies.ts with every other foe's file in this folder.
+// (`DEEPSTONE`): read by data/enemies.ts with every other foe's file in this folder.
 import type { FoeFile } from '../enemies';
 
-declare module '../enemies' { interface EnemyIds { warden: true } }
+declare module '../enemies' { interface EnemyIds { deepstone: true } }
 
 /** its light: the lantern in its chest, its helm's slit and its beam */
-export const WARDEN_LIGHT = 0x5fe8ff;
+export const DEEPSTONE_LIGHT = 0x5fe8ff;
 /** the gold its carvings are traced in before its great attacks */
-export const WARDEN_GOLD = 0xffc24a;
+export const DEEPSTONE_GOLD = 0xffc24a;
 /** the two crystals of the cave its shard fan raises, lane by lane */
 export const SHARD_COLOURS = [0xff5ad8, 0x5aa8ff] as const;
 
-/** The Warden's attacks' numbers (its warnings' times are its `bossKit`'s). */
-export const WARDEN = {
+/** The Guardian's attacks' numbers (its warnings' times are its `bossKit`'s). */
+export const DEEPSTONE = {
   /** its plain blow up close: how far it reaches (m) and how wide either side of its facing (rad) */
   swipe: { reach: 4.9, arc: 1.0, hurt: 1 },
   /** its smite up close (round 18, Kenneth: "an impressive close attack with wind-up and impact"): both fists locked
@@ -51,12 +51,12 @@ export const WARDEN = {
 } as const;
 
 export const FOES: FoeFile = {
-  warden: {
+  deepstone: {
     def: {
-      name: 'The Lantern Warden', model: 'warden', ai: 'warden',
+      name: 'The Deepstone Guardian', model: 'deepstone', ai: 'deepstone',
       life: 2600, damage: 46, damageType: 'arcane', speed: 2.3, radius: 1.05,
       range: 4.4, windup: 0.8, recover: 0.8, cooldown: 1.6,
-      cost: 0, score: 0, knockbackResist: 1, freezeResist: 0.8, heft: 6, boss: true, accent: WARDEN_LIGHT,
+      cost: 0, score: 0, knockbackResist: 1, freezeResist: 0.8, heft: 6, boss: true, accent: DEEPSTONE_LIGHT,
       bossKit: {
         phases: [
           { below: 1 },
@@ -71,7 +71,7 @@ export const FOES: FoeFile = {
           lights: { warn: 1.0, recover: 1.6 },
           quake: { warn: 1.6, recover: 1.1 },
         },
-        weak: { taken: 1.75, edge: WARDEN_LIGHT, spot: { y: 3.6, wide: 0.9, high: 0.9, taken: 1.5 } },
+        weak: { taken: 1.75, edge: DEEPSTONE_LIGHT, spot: { y: 3.6, wide: 0.9, high: 0.9, taken: 1.5 } },
       },
     },
     note: {

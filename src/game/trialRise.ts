@@ -10,7 +10,7 @@
 // light round him, the camera on a shot of its own from low beside him looking up after him (`RISE_SHOT`, whatever the
 // view), up till his chest is a little over the stone's middle; then the stone opens into a black hole (`openMaw`) and
 // draws him in, shrinking and spinning, light spiralling into it (`DRAWN`); the screen goes dark (`VEIL`), he's put
-// down in the Warden's Deep (data/houses/trialsDeep.ts) and it lights again, the panels back. The way back (won,
+// down in the Guardian's Deep (data/houses/trialsDeep.ts) and it lights again, the panels back. The way back (won,
 // fallen, left) goes dark, the trial's foes cleared under it (`onDark`), and lights again on the stone's black hole,
 // which throws him out to land before it, the stone spinning hard as it shuts (`THROWN`, `wakeStone`). No flashing:
 // the veil comes and goes once, over most of a second. With reduced motion asked for, he isn't lifted, drawn or thrown:
@@ -194,7 +194,7 @@ function riseSide(): number {
   return Math.cos(a) < Math.cos(b) ? a : b;
 }
 
-/** Begin's way to the Trial: risen from the chamber, drawn into the stone and put down in the Warden's Deep. Resolves
+/** Begin's way to the Trial: risen from the chamber, drawn into the stone and put down in the Guardian's Deep. Resolves
  *  once he's there and the screen is lit again (or the way was cut short: `cutShort`); `onDown`, if given, as he's
  *  put down there under the dark (the fight's canary alone: `TRIAL_HOLD`); `ready`, if given, begun as the dark holds
  *  and waited for there, the screen held dark, before he's put down: the Deep is never shown before it's built. */

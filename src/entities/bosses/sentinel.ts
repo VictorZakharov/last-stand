@@ -1,13 +1,13 @@
-// The Stone Sentinel in the game, the Lantern Warden's lesser guardian (its data: data/foes/sentinel.ts; its fight:
-// entities/warden.ts): its model, its waking's effect and its way of fighting. Loaded with the Warden as its trial
+// The Stone Sentinel in the game, the Deepstone Guardian's lesser guardian (its data: data/foes/sentinel.ts; its fight:
+// entities/deepstone.ts): its model, its waking's effect and its way of fighting. Loaded with the Guardian as its trial
 // begins (game/trialFight.ts), as no battleground's wave sends it.
 import { foeAI, foeFx, foeModels } from '../foeKit';
-import { buildSentinel } from '../models/warden';
-import { guardianWakeAt, sentinelAI, slashAt, slashWarnAt, stoneAt } from '../warden';
+import { buildSentinel } from '../models/deepstone';
+import { guardianWakeAt, sentinelAI, slashAt, slashWarnAt, stoneAt } from '../deepstone';
 
 declare module '../foeKit' {
   interface FoeFx {
-    /** a guardian `id` (a Sentinel or the Warden) waking at (x, z) over its wake action: its slit kindling, the stone
+    /** a guardian `id` (a Sentinel or the Guardian) waking at (x, z) over its wake action: its slit kindling, the stone
      *  shuddering, rising off its knee with a stamp, its aura from then on */
     guardianWake(id: number, x: number, z: number): void;
     /** a Sentinel's slash warned from (x, z) along `facing` over `warn` s: its arc burning onto the floor */

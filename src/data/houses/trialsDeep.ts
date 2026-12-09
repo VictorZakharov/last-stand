@@ -1,4 +1,4 @@
-// The Warden's Deep, where the Trial is fought (the Trials, part 2; its island built by world/houses/trialsDeep.ts): a
+// The Guardian's Deep, where the Trial is fought (the Trials, part 2; its island built by world/houses/trialsDeep.ts): a
 // room as a house's is, but walked into from no door of the village. The Waking Stone's Begin lifts the hero out of the
 // stone chamber and sets him down here (game/trialRise.ts), and the trial won, lost or left puts him back before the
 // stone (`from`). An island of rock in a far greater cavern than the chamber's (Kenneth's round 15: "boss fight should
@@ -13,7 +13,7 @@ declare module '../houses' {
 
 /** the Deep's island: how far it reaches round its middle (m, before its lumps and crevices), and where he's set down
  *  (in its frame: x across, z toward its front) and faces, the stone before him */
-export const DEEP = { name: 'The Warden\'s Deep', reach: 30, arrive: { x: 0, z: 21, facing: Math.PI } };
+export const DEEP = { name: 'The Guardian\'s Deep', reach: 30, arrive: { x: 0, z: 21, facing: Math.PI } };
 
 export const HOUSE: House = {
   id: 'trialsDeep', name: DEEP.name, half: [DEEP.reach + 1, DEEP.reach + 1], high: 66,

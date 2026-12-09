@@ -1,4 +1,4 @@
-// The Warden's Deep (data/houses/trialsDeep.ts: its size, where he's set down, the way back): where the Trial is
+// The Guardian's Deep (data/houses/trialsDeep.ts: its size, where he's set down, the way back): where the Trial is
 // fought.
 // The chamber's island, built by the chamber's own builder (`buildIsland` in houses/trials.ts) under a larger shape
 // (`shapedAs`, trials/shape.ts): twice the island's reach, the cavern's walls twice as far and its roof 20 m higher,
@@ -40,7 +40,7 @@ const DEEP_SHAPE: IslandShape = {
 /** the way back: its ring's reach and how bright (an added glow, faint: it marks a place, it lights nothing) */
 const WAY_BACK = { round: 1.15, opacity: 0.55 };
 
-/** The Warden's Deep. */
+/** The Guardian's Deep. */
 export function build(group: Node): Room {
   const room = shapedAs(DEEP_SHAPE, () => buildIsland(group, {
     id: 'trialsDeep', tunnel: false, ruins: true, fightFloor: FIGHT_FLOOR, rocks: 120, rim: 260, rimBlocks: 38,

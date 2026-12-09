@@ -28,7 +28,7 @@ const CLEAR = RING.outer[1] + GAP;
 
 type Point = [number, number];
 
-/** A round of the floor the flagstones keep off (x, z and its reach, m): a shrine's floor in the Warden's Deep, laid
+/** A round of the floor the flagstones keep off (x, z and its reach, m): a shrine's floor in the Guardian's Deep, laid
  *  there whole (`shrineFloors` in ruins.ts). Laid under it, the slabs stood up to 4.5 cm through its floor and its
  *  carved rings (`lab runes`, Kenneth's round 17). */
 export interface KeptOff { x: number; z: number; r: number }

@@ -1,11 +1,11 @@
-// The stone guardians' own sounds (entities/warden.ts plays them): a footfall of a carved slate giant, and the stone
+// The stone guardians' own sounds (entities/deepstone.ts plays them): a footfall of a carved slate giant, and the stone
 // grinding as one rises off its knee. Made of core/audio.ts's voices, noise alone: stone, never a note.
 import { glide, grit, guard, rumble, swellAt, throttle, thump, voice, whump } from '../audio';
 
 /** how loud each is against the rest (`lab sound guardian.step,guardian.rise`) */
 const LEVEL = 0.3;
 
-/** A footfall: a low thud of stone on stone, a little grit kicked up; `heavy` the Warden's (0..1). */
+/** A footfall: a low thud of stone on stone, a little grit kicked up; `heavy` the Guardian's (0..1). */
 function step(heavy: number): void {
   const v = voice(0.002, 0.25);
   thump(v, 0, 900 - 300 * heavy, 70, (0.3 + 0.4 * heavy) * LEVEL, 0.25 + 0.2 * heavy);

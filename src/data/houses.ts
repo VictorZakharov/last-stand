@@ -48,9 +48,9 @@ export interface House {
   /** what its room is called within its house, where the house has more than one ("Stash, in the Living Room") */
   roomName?: string;
   /** the room it's reached from, never from the village: it has no door, and its way out is back into that room (the
-   *  Warden's Deep, from the stone chamber: game/trialRise.ts) */
+   *  Guardian's Deep, from the stone chamber: game/trialRise.ts) */
   from?: RoomId;
-  /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Warden's Deep) */
+  /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
   later?: true;
 }
 

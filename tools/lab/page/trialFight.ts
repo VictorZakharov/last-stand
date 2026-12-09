@@ -1,14 +1,14 @@
-// `lab trialfight`: the Trial's fight in the Warden's Deep (`src/game/trialFight.ts`, its foes
-// `src/entities/warden.ts`, `src/data/foes/warden.ts`, `sentinel.ts`), played through the stone's card: Begin pressed
+// `lab trialfight`: the Trial's fight in the Guardian's Deep (`src/game/trialFight.ts`, its foes
+// `src/entities/deepstone.ts`, `src/data/foes/deepstone.ts`, `sentinel.ts`), played through the stone's card: Begin pressed
 // as a player presses it, the rise out of the chamber pictured as a strip (the page's UI gone, the hero lifted chest
 // first, the stone's shards round him, the screen going dark: `src/game/trialRise.ts`) and the Deep from above as he
-// comes down in it, the four Stone Sentinels standing as statues and waking one by one, the Lantern Warden coming once
+// comes down in it, the four Stone Sentinels standing as statues and waking one by one, the Deepstone Guardian coming once
 // two have fallen, each of its attacks mid-warning and as it lands (shard fan, slit beam, rune stamp, swipe), its
 // plates cracked off in its last phase, the beam stopped by a column between it and the hero (he takes no hurt there),
 // a fall that raises him with the guardians gone, and a win that finishes the quest; after each, and after the Deep's
 // way back used as a player uses it, he must stand in the chamber again with the UI back. The hero is kept whole while
 // the moments are pictured. The cave's music is read too (`trialMusic.ts`): unfetched in the village, the chamber's
-// track heard there and the Deep's in the Deep. A Sentinel's wake is pictured as a strip, and its walk and the Warden's read for a sliding
+// track heard there and the Deep's in the Deep. A Sentinel's wake is pictured as a strip, and its walk and the Guardian's read for a sliding
 // or jumping foot (`trialWalk.ts`). Its canary clears the beam's way (it must then reach him) and snaps the guardians'
 // walk as it was (`GUARDIAN_WALK`: its cycle snapped, no leg IK; the walk must then read as glitching).
 import type { Lab, Pictured, Report } from './lab';
@@ -22,24 +22,24 @@ import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, trialUnderway } from '../../../src/game/trialFight';
 import { DRAWN, RISE, wayStep } from '../../../src/game/trialRise';
 import { TRIAL } from '../../../src/game/trialState';
-import { wardenSounding, wardenSounds } from '../../../src/core/sounds/warden';
+import { deepstoneSounding, deepstoneSounds } from '../../../src/core/sounds/deepstone';
 import { CRACK, TRIAL_ARENA, TRIALS_WAVE } from '../../../src/data/trials';
 import { STONE } from '../../../src/data/houses/trials';
-import { WARDEN } from '../../../src/data/foes/warden';
+import { DEEPSTONE } from '../../../src/data/foes/deepstone';
 import { ENEMIES } from '../../../src/data/enemies';
 import { fx } from '../../../src/entities/enemyAI';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
 import { faceCamera, frameDarkened, settleCamera, type ViewMode } from '../../../src/core/renderer';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Obstacle } from '../../../src/types';
-import { beamWidths } from './wardenBeamWidth';
-import { GUARDIAN_WALK } from '../../../src/entities/models/warden';
+import { beamWidths } from './deepstoneBeamWidth';
+import { GUARDIAN_WALK } from '../../../src/entities/models/deepstone';
 import { SENTINEL } from '../../../src/data/foes/sentinel';
 import { readWalk, walkLine } from './trialWalk';
 import { costLine, fromFreeCamera } from './trialsCavern';
 import { heardIn, musicCanaryLine, musicLine, villageMusicLine } from './trialMusic';
 import { CAVE } from '../../../src/data/music';
-import { sentinelBlows, wardenSmite } from './trialBlows';
+import { sentinelBlows, deepstoneSmite } from './trialBlows';
 
 /** `lab trialfight`'s options. */
 export interface TrialFightOptions { canary: boolean }
@@ -73,20 +73,20 @@ const DEEP_WIDE = [
     note: 'the Deep from over the drop',
   },
 ];
-/** where the Warden is held for its attacks, and where the hero stands before it for each (m from the Warden) */
+/** where the Guardian is held for its attacks, and where the hero stands before it for each (m from the Guardian) */
 const HELD_AT = new Vec3(0, 0, -10.5);
 /** the wake strip's close-ups: the hero this far behind the sentinel (m), its frame's middle this high (m) and the
  *  camera this far off it (m) */
 const WAKE_SHOT = { behind: 9, up: 1.5, distance: 7.5 };
 
-/** the Warden's whole body pictured: its frame's middle this high (m), the camera this far off it, short of where the
+/** the Guardian's whole body pictured: its frame's middle this high (m), the camera this far off it, short of where the
  *  hero stands before it (m), and how far aside of the way in he stands (rad: straight in, the camera stood in the
  *  Waking Stone) */
-const WARDEN_SHOT = { up: 3, distance: 19, stand: 22, aside: 0.9 };
+const DEEPSTONE_SHOT = { up: 3, distance: 19, stand: 22, aside: 0.9 };
 
 /** where a walk is read: the guardian set at `from` walks at the hero at `to`, across the island's open south floor.
  *  Between the shrines and the stone the island's ruins leave no way 2 m wide (the sentinels' gaps), so walked at a
- *  hero across the stone the Warden found no path and pressed into the altar's boulders, and the canary's sentinel,
+ *  hero across the stone the Guardian found no path and pressed into the altar's boulders, and the canary's sentinel,
  *  walking back from where the first walk left it, stood wedged: the battleground's room is phase B's; this reads the
  *  gait. */
 const WALK_LANE = { from: new Vec3(-8, 0, 13), to: new Vec3(8, 0, 13) };
@@ -108,7 +108,7 @@ const standFor = (lab: Lab, foe: Enemy) => async (at: [number, number]): Promise
   settleCamera(G.player.pos);
 };
 const FACING_IT = 5.5;
-/** the attacks pictured: each one's name, the turn that brings it in the Warden's bag (`wardenAI`: the bag's next is
+/** the attacks pictured: each one's name, the turn that brings it in the Guardian's bag (`deepstoneAI`: the bag's next is
  *  `turn + 1`), its warning (s), when after its warning it's pictured landing (s), the view it's seen in (from above
  *  for what lies on the floor, and the beam: over his shoulder it's seen down its length, a white blot over him), and
  *  how far from it the hero stands (m) */
@@ -122,9 +122,9 @@ const ATTACKS: readonly { name: string; turn: number; warn: number; hit: number;
   { name: 'swipe', turn: 0, warn: warnOf('swipe'), hit: 0.1, view: 'third', far: 2.4 },
 ];
 
-/** An attack's warning (s), from the Warden's boss kit. */
+/** An attack's warning (s), from the Guardian's boss kit. */
 function warnOf(name: string): number {
-  return ENEMIES.warden.bossKit?.attacks?.[name]?.warn ?? 1;
+  return ENEMIES.deepstone.bossKit?.attacks?.[name]?.warn ?? 1;
 }
 
 /** The trial's foes of a kind, in the order they came. */
@@ -190,11 +190,11 @@ async function backInChamber(lab: Lab, seen: Seen, after: string): Promise<void>
   const wrong = uiBack();
   if (wrong) seen.problems.push(`${after}: back in the chamber, the UI not back (${wrong})`);
   if (trialUnderway()) seen.problems.push(`${after}: back in the chamber, the trial still under way`);
-  // (the Warden's gathering hushed with its foes: the Void Lance's charge it took sounded on for good, round 17)
-  const sounding = wardenSounding();
-  if (sounding) seen.problems.push(`${after}: back in the chamber, ${sounding} of the Warden's gatherings still sounding`);
+  // (the Guardian's gathering hushed with its foes: the Void Lance's charge it took sounded on for good, round 17)
+  const sounding = deepstoneSounding();
+  if (sounding) seen.problems.push(`${after}: back in the chamber, ${sounding} of the Guardian's gatherings still sounding`);
   seen.lines.push(`${after}: back before the stone in the chamber, the UI ${wrong ? 'not back' : 'back'}, `
-    + `${sounding} of the Warden's gatherings sounding`);
+    + `${sounding} of the Guardian's gatherings sounding`);
 }
 
 /** The rise pictured as a strip at its shares, as the player sees it, and what it was seen to do. */
@@ -297,7 +297,7 @@ async function leftByTheWayBack(lab: Lab, seen: Seen): Promise<void> {
   await backInChamber(lab, seen, 'the way back');
 }
 
-/** The sentinels: standing as statues, the first waking, then each struck down as it wakes till the Warden comes. */
+/** The sentinels: standing as statues, the first waking, then each struck down as it wakes till the Guardian comes. */
 async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy | null> {
   const all = foesOf('sentinel');
   if (all.length !== TRIAL_ARENA.sentinels.length) seen.problems.push(`${all.length} sentinels stood, not 4`);
@@ -343,38 +343,38 @@ async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy |
   }
   // (its slash and its stone, each pictured and its warning held true: trialBlows.ts)
   await sentinelBlows(lab, first, seen, canary);
-  // (each struck down once it's awake; the Warden comes at the second)
-  let warden: Enemy | null = null;
-  for (let frame = 0; frame < 12 * FPS && !warden; frame++) {
+  // (each struck down once it's awake; the Guardian comes at the second)
+  let deepstone: Enemy | null = null;
+  for (let frame = 0; frame < 12 * FPS && !deepstone; frame++) {
     for (const e of all) if (e.alive && e.brain.dormant !== 1 && !e.action) e.takeDamage(e.maxLife * 4);
     await lab.step(1, kept);
-    warden = foesOf('warden')[0] ?? null;
+    deepstone = foesOf('deepstone')[0] ?? null;
   }
   const down = all.filter((e) => !e.alive).length;
-  if (!warden) seen.problems.push(`the Warden never came (${down} sentinels down)`);
-  else seen.lines.push(`the Warden came with ${down} sentinels down, entering ${warden.action?.name === 'wake'}`);
-  return warden;
+  if (!deepstone) seen.problems.push(`the Guardian never came (${down} sentinels down)`);
+  else seen.lines.push(`the Guardian came with ${down} sentinels down, entering ${deepstone.action?.name === 'wake'}`);
+  return deepstone;
 }
 
-/** The Warden's entrance and it close up. */
-async function wardenClose(lab: Lab, seen: Seen, warden: Enemy, canary: boolean): Promise<void> {
-  await standBefore(lab, warden.pos, 9, 'third');
+/** The Guardian's entrance and it close up. */
+async function deepstoneClose(lab: Lab, seen: Seen, deepstone: Enemy, canary: boolean): Promise<void> {
+  await standBefore(lab, deepstone.pos, 9, 'third');
   await lab.step(Math.round(TRIAL_FIGHT.enters * 0.3 * FPS), kept);
-  await shot(lab, seen, 'trial-warden-comes', 'the Warden striding in, its runes round it');
+  await shot(lab, seen, 'trial-deepstone-comes', 'the Guardian striding in, its runes round it');
   await lab.step(Math.round(TRIAL_FIGHT.enters * FPS), kept);
-  if (warden.invulnerable) seen.problems.push('the Warden was still struck-proof after its entrance');
+  if (deepstone.invulnerable) seen.problems.push('the Guardian was still struck-proof after its entrance');
   for (const e of foesOf('sentinel')) if (e.alive) e.takeDamage(e.maxLife * 4);
   // (its walk, its attacks held off)
-  const walk = await readWalk(lab, warden, atLane(warden), standFor(lab, warden), () => { warden.cd = 99; },
-    'trial-warden-walk-legs');
-  seen.lines.push(walkLine('the Warden', walk, seen.problems));
+  const walk = await readWalk(lab, deepstone, atLane(deepstone), standFor(lab, deepstone), () => { deepstone.cd = 99; },
+    'trial-deepstone-walk-legs');
+  seen.lines.push(walkLine('the Guardian', walk, seen.problems));
   if (walk.pictured) seen.moments.push(walk.pictured);
   // (its canary: the tabards and tassets held still, which the thighs must then read through)
   if (canary) {
     Object.assign(GUARDIAN_WALK, { skirts: 0 });
     try {
-      const still = await readWalk(lab, warden, atLane(warden), standFor(lab, warden), () => { warden.cd = 99; });
-      const line = walkLine('the Warden (skirts still)', still, []);
+      const still = await readWalk(lab, deepstone, atLane(deepstone), standFor(lab, deepstone), () => { deepstone.cd = 99; });
+      const line = walkLine('the Guardian (skirts still)', still, []);
       if (still.clip.frames) seen.lines.push(`${line}: canary caught`);
       else seen.problems.push(`canary missed: its legs never read through its still tabards and tassets (${line})`);
     } finally {
@@ -382,55 +382,55 @@ async function wardenClose(lab: Lab, seen: Seen, warden: Enemy, canary: boolean)
     }
   }
   await standBefore(lab, HELD_AT, 5.5, 'third', 0.4);
-  warden.cd = 99;
-  await lab.step(SETTLE, holding(warden));
-  await shot(lab, seen, 'trial-warden-close', 'the Lantern Warden close up');
+  deepstone.cd = 99;
+  await lab.step(SETTLE, holding(deepstone));
+  await shot(lab, seen, 'trial-deepstone-close', 'the Deepstone Guardian close up');
   // (and face on through his eyes, nothing of him between: its whole height in the view from 8 m)
   await standBefore(lab, HELD_AT, 8, 'first', 0);
-  await lab.step(SETTLE, holding(warden));
-  await shot(lab, seen, 'trial-warden-front', 'the Lantern Warden face on, through his eyes');
+  await lab.step(SETTLE, holding(deepstone));
+  await shot(lab, seen, 'trial-deepstone-front', 'the Deepstone Guardian face on, through his eyes');
   // (and its whole body framed on itself, from its side and above, he stood off past the camera: the over-the-shoulder
   // shot shows its back over his, and from before it the camera stood in the Waking Stone's lightning)
-  await standBefore(lab, HELD_AT, WARDEN_SHOT.stand, 'third', WARDEN_SHOT.aside);
-  await lab.step(SETTLE, holding(warden));
-  seen.moments.push(lab.picture('trial-warden-whole', ['left', 'leftHigh'], ['the Lantern Warden, its whole body'],
-    { at: warden.pos.clone().setY(WARDEN_SHOT.up), distance: WARDEN_SHOT.distance }));
+  await standBefore(lab, HELD_AT, DEEPSTONE_SHOT.stand, 'third', DEEPSTONE_SHOT.aside);
+  await lab.step(SETTLE, holding(deepstone));
+  seen.moments.push(lab.picture('trial-deepstone-whole', ['left', 'leftHigh'], ['the Deepstone Guardian, its whole body'],
+    { at: deepstone.pos.clone().setY(DEEPSTONE_SHOT.up), distance: DEEPSTONE_SHOT.distance }));
   // (and from behind and before, close, where its plates' insides showed: Kenneth's round 16 saw its gold rims float
   // round its limbs as hoops and its lames as black flaps from there)
-  seen.moments.push(lab.picture('trial-warden-back', ['back', 'front'], ['the Lantern Warden from behind and before'],
-    { at: warden.pos.clone().setY(WARDEN_SHOT.up), distance: WARDEN_SHOT.distance * 0.75 }));
+  seen.moments.push(lab.picture('trial-deepstone-back', ['back', 'front'], ['the Deepstone Guardian from behind and before'],
+    { at: deepstone.pos.clone().setY(DEEPSTONE_SHOT.up), distance: DEEPSTONE_SHOT.distance * 0.75 }));
 }
 
-/** Each frame the Warden held where its attacks are pictured, facing the hero, and the hero whole. */
-const holding = (warden: Enemy) => () => {
-  warden.pos.x = HELD_AT.x;
-  warden.pos.z = HELD_AT.z;
+/** Each frame the Guardian held where its attacks are pictured, facing the hero, and the hero whole. */
+const holding = (deepstone: Enemy) => () => {
+  deepstone.pos.x = HELD_AT.x;
+  deepstone.pos.z = HELD_AT.z;
   return kept();
 };
 
 /** One attack brought on: pictured mid-warning and as it lands. */
-async function attack(lab: Lab, seen: Seen, warden: Enemy, which: (typeof ATTACKS)[number]): Promise<void> {
+async function attack(lab: Lab, seen: Seen, deepstone: Enemy, which: (typeof ATTACKS)[number]): Promise<void> {
   await standBefore(lab, HELD_AT, which.far, which.view, which.view === 'top' ? 0.2 : 0.35);
   // (the stamp comes from its second phase on: its first plate cracked off)
-  if (which.name === 'quake' && warden.bossPhase < 1) fx('bossPhase', warden.id, 1);
-  warden.cancelAction();
-  Object.assign(warden.brain, { turn: which.turn, close: which.name === 'swipe' ? 0 : 2 });
-  warden.cd = 0;
-  await lab.until(() => warden.action?.name === which.name, 3 * FPS, `the Warden never began its ${which.name}`,
-    holding(warden));
-  await lab.step(Math.round(which.warn * 0.6 * FPS), holding(warden));
+  if (which.name === 'quake' && deepstone.bossPhase < 1) fx('bossPhase', deepstone.id, 1);
+  deepstone.cancelAction();
+  Object.assign(deepstone.brain, { turn: which.turn, close: which.name === 'swipe' ? 0 : 2 });
+  deepstone.cd = 0;
+  await lab.until(() => deepstone.action?.name === which.name, 3 * FPS, `the Guardian never began its ${which.name}`,
+    holding(deepstone));
+  await lab.step(Math.round(which.warn * 0.6 * FPS), holding(deepstone));
   await shot(lab, seen, `trial-${which.name}-warning`, `its ${which.name}, mid-warning`);
   // (what the picture stepped is taken off the wait to its landing)
-  const left = warden.action ? which.warn - warden.action.t : 0;
-  await lab.step(Math.max(1, Math.round((left + which.hit) * FPS)), holding(warden));
+  const left = deepstone.action ? which.warn - deepstone.action.t : 0;
+  await lab.step(Math.max(1, Math.round((left + which.hit) * FPS)), holding(deepstone));
   await shot(lab, seen, `trial-${which.name}-lands`, `its ${which.name}, landing`);
   seen.lines.push(`its ${which.name}: warned ${which.warn.toFixed(2)} s, pictured warning and landing`);
-  warden.cd = 99;
-  await lab.step(FPS, holding(warden));
+  deepstone.cd = 99;
+  await lab.step(FPS, holding(deepstone));
 }
 
 /** The beam's meshes as drawn, if one burns. */
-const beamMeshes = (): Node[] => G.scene.children.filter((n) => n.name === 'warden beam');
+const beamMeshes = (): Node[] => G.scene.children.filter((n) => n.name === 'deepstone beam');
 
 /** The circles standing on the line from `from` to `to` (the column, and the fallen drum lying behind it). */
 function circlesBetween(from: Vec3, to: Vec3): Obstacle[] {
@@ -446,8 +446,8 @@ function circlesBetween(from: Vec3, to: Vec3): Obstacle[] {
 
 /** The beam fired at a hero behind a column: it must stop short of him and hurt him not at all (`taken`, every
  *  circle on its line out, for the canary: it must reach him). */
-async function behindColumn(lab: Lab, warden: Enemy, taken: boolean): Promise<{ line: string; stopped: boolean }> {
-  // (the column on the Warden's right as it faces the way in, and the hero 1.6 m behind it from the Warden)
+async function behindColumn(lab: Lab, deepstone: Enemy, taken: boolean): Promise<{ line: string; stopped: boolean }> {
+  // (the column on the Guardian's right as it faces the way in, and the hero 1.6 m behind it from the Guardian)
   const a = TRIAL_ARENA.columns[4];
   const col = new Vec3(STONE.x + Math.sin(a) * TRIAL_ARENA.columnReach, 0, STONE.z + Math.cos(a) * TRIAL_ARENA.columnReach);
   const away = col.clone().sub(HELD_AT).normalize();
@@ -457,16 +457,16 @@ async function behindColumn(lab: Lab, warden: Enemy, taken: boolean): Promise<{ 
   if (taken) for (const o of circles) obstacles.splice(obstacles.indexOf(o), 1);
   try {
     await stand(lab, [at.x, at.z], Math.atan2(-away.x, -away.z));
-    warden.cancelAction();
-    Object.assign(warden.brain, { turn: 0, close: 2 });
-    warden.cd = 0;
-    await lab.until(() => warden.action?.name === 'beam', 3 * FPS, 'the Warden never began its beam', holding(warden));
+    deepstone.cancelAction();
+    Object.assign(deepstone.brain, { turn: 0, close: 2 });
+    deepstone.cd = 0;
+    await lab.until(() => deepstone.action?.name === 'beam', 3 * FPS, 'the Guardian never began its beam', holding(deepstone));
     const life = G.player.stats.maxLife;
     let least = life, length = 0;
     const toHim = Math.hypot(at.x - HELD_AT.x, at.z - HELD_AT.z);
-    await lab.step(Math.round((warnOf('beam') + WARDEN.beam.life * 0.6) * FPS), () => {
-      warden.pos.x = HELD_AT.x;
-      warden.pos.z = HELD_AT.z;
+    await lab.step(Math.round((warnOf('beam') + DEEPSTONE.beam.life * 0.6) * FPS), () => {
+      deepstone.pos.x = HELD_AT.x;
+      deepstone.pos.z = HELD_AT.z;
       least = Math.min(least, G.player.life);
       const beam = beamMeshes()[0];
       if (beam) length = Math.max(length, beam.scale.z);
@@ -492,8 +492,8 @@ const FALL_GATHERS = 30;
  *  dark with them gone, the trial over. */
 async function fall(lab: Lab, seen: Seen): Promise<void> {
   // (a gathering begun as he falls, long enough to outlast the way back: the foes' clearing must hush it)
-  wardenSounds.charge(FALL_GATHERS);
-  const gathering = wardenSounding();
+  deepstoneSounds.charge(FALL_GATHERS);
+  const gathering = deepstoneSounding();
   G.player.die();
   let upInDeep = 0;
   const watch = (): void => {
@@ -512,8 +512,8 @@ async function fall(lab: Lab, seen: Seen): Promise<void> {
   if (!raised || left) seen.problems.push(`a fall: raised ${raised}, ${left} guardians left`);
   seen.lines.push(`a fall: down ${downAfterLying ? 'still' : 'no longer'} after lying ${TRIAL_FIGHT.liesFor} s, `
     + `up in the Deep ${upInDeep} frames, raised in the chamber ${raised}, ${left} guardians left, `
-    + `${gathering} of the Warden's gatherings sounding as he fell`);
-  if (!gathering) seen.problems.push('a fall: none of the Warden\'s gatherings sounding as he fell (no audio here?)');
+    + `${gathering} of the Guardian's gatherings sounding as he fell`);
+  if (!gathering) seen.problems.push('a fall: none of the Guardian\'s gatherings sounding as he fell (no audio here?)');
 }
 
 /** A win: every guardian down, the quest done, the trial over a moment after. */
@@ -545,40 +545,40 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
   // (the Deep as he comes down in it, from above and over his shoulder)
   await viewAs(lab, 'top');
   await lab.step(SETTLE, kept);
-  await shot(lab, seen, 'trial-deep-arrived', 'come down in the Warden\'s Deep');
+  await shot(lab, seen, 'trial-deep-arrived', 'come down in the Guardian\'s Deep');
   seen.lines.push(costLine(lab, 'in the Deep from above'));
   await viewAs(lab, 'third');
   await lab.step(SETTLE, kept);
   await shot(lab, seen, 'trial-deep-over-shoulder', 'the Deep over his shoulder, the stone ahead');
   seen.lines.push(costLine(lab, 'in the Deep over his shoulder'));
   for (const view of DEEP_WIDE) seen.moments.push(await fromFreeCamera(lab, view.label, view.from, view.to, view.note));
-  const warden = await sentinels(lab, seen, options.canary);
-  if (warden) {
-    await wardenClose(lab, seen, warden, options.canary);
-    for (const which of ATTACKS) await attack(lab, seen, warden, which);
-    await wardenSmite(lab, warden, HELD_AT, seen, options.canary);
-    const held = await behindColumn(lab, warden, false);
+  const deepstone = await sentinels(lab, seen, options.canary);
+  if (deepstone) {
+    await deepstoneClose(lab, seen, deepstone, options.canary);
+    for (const which of ATTACKS) await attack(lab, seen, deepstone, which);
+    await deepstoneSmite(lab, deepstone, HELD_AT, seen, options.canary);
+    const held = await behindColumn(lab, deepstone, false);
     seen.lines.push(held.line);
     if (!held.stopped) seen.problems.push(`a column didn't keep the beam off him: ${held.line}`);
     // (its beam as wide as it hurts, the warning's lane too; the canary draws it as before round 18)
     await standBefore(lab, HELD_AT, 8, 'top', 0.2);
-    const widths = await beamWidths(lab, warden, holding(warden), false);
+    const widths = await beamWidths(lab, deepstone, holding(deepstone), false);
     seen.lines.push(widths.line);
     seen.problems.push(...widths.problems);
     if (options.canary) {
-      const old = await beamWidths(lab, warden, holding(warden), true);
+      const old = await beamWidths(lab, deepstone, holding(deepstone), true);
       seen.lines.push(`the old beam: ${old.line}`);
       if (old.problems.length) seen.lines.push(`canary caught: ${old.problems.join('; ')}`);
       else seen.problems.push('canary missed: the old beam read as wide as it hurts');
     }
     // (its last phase: the plates cracked off, the lantern blazing)
-    fx('bossPhase', warden.id, 1);
-    fx('bossPhase', warden.id, 2);
+    fx('bossPhase', deepstone.id, 1);
+    fx('bossPhase', deepstone.id, 2);
     await standBefore(lab, HELD_AT, 5.5, 'third', 0.4);
-    await lab.step(SETTLE, holding(warden));
-    await shot(lab, seen, 'trial-warden-cracked', 'its plates cracked off, the lantern bare');
+    await lab.step(SETTLE, holding(deepstone));
+    await shot(lab, seen, 'trial-deepstone-cracked', 'its plates cracked off, the lantern bare');
     if (options.canary) {
-      const bare = await behindColumn(lab, warden, true);
+      const bare = await behindColumn(lab, deepstone, true);
       seen.lines.push(bare.line);
       if (bare.stopped) seen.problems.push('canary missed: with its way cleared the beam still stopped short');
       else seen.lines.push('canary caught: with its way cleared the beam reached him');

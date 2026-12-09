@@ -27,7 +27,7 @@ export const TRACKS: Record<TrackId, TrackDef> = {
   'cave-deep-stone-pulse': { loop: [62.6803, 98.2359] },
 };
 
-/** The Trials' tracks (game/caveMusic.ts): the stone chamber's, and the Warden's Deep's through its fight. Their files
+/** The Trials' tracks (game/caveMusic.ts): the stone chamber's, and the Guardian's Deep's through its fight. Their files
  *  are named `cave-` so the worker leaves them out of the install and keeps each once fetched (scripts/pwa.ts). */
 export const CAVE = { chamber: 'cave-shaft-of-light', deep: 'cave-deep-stone-pulse' } satisfies Record<string, TrackId>;
 

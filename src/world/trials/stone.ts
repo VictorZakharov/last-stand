@@ -157,7 +157,7 @@ export interface WakingStone {
 }
 
 /** The Waking Stone, its pedestal, rings, shards, runes and shaft, built into `group` (their motion into `updaters`);
- *  `floating` false builds the altar, its runes and the shaft alone (the Warden's Deep: Kenneth's round 16, "for the
+ *  `floating` false builds the altar, its runes and the shaft alone (the Guardian's Deep: Kenneth's round 16, "for the
  *  battleground where the fight happens, there should not be a rock there"). */
 export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial, afloat = true): WakingStone {
   const rng = mulberry(8123);

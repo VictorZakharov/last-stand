@@ -12,33 +12,33 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   named, the shrines' "rings under stone" were their coping laid across them. Its canary lays a copy of a stair rune
   0.2 m along its face (across a joint) and one 3 cm off it.
 - `trialBlows.ts`: `lab trialfight`'s guardians' blows of round 18 (Kenneth: the Sentinels "a ranged throw and a
-  sweeping slash", the Warden "an impressive close attack with wind-up and impact"): a Sentinel's slash and thrown
-  stone and the Warden's smite, each brought on by its own AI, pictured as a strip of four moments from above and
+  sweeping slash", the Guardian "an impressive close attack with wind-up and impact"): a Sentinel's slash and thrown
+  stone and the Guardian's smite, each brought on by its own AI, pictured as a strip of four moments from above and
   close up (`trial-slash-N`, `trial-stone-N`, `trial-smite-N`, each with `-pose-N`), then held to its warning: the
   hero left where it's aimed must be met, stepped 0.6 m past its warning's edge 12 frames after it shows he must not
-  be. What met him is the game's own count (`GUARDIAN_HITS.met` in src/entities/warden.ts), read through the module's
+  be. What met him is the game's own count (`GUARDIAN_HITS.met` in src/entities/deepstone.ts), read through the module's
   namespace so an A/B's older commit says it has none. Read by his life, a second Sentinel woken during the walks'
   reads walked up and slashed him where he'd stepped out (the other awake ones are put back to sleep meanwhile, the
-  sleeping ones' wakes and the Warden's `comesAfter` put off: its 32 s ran out in the stone's frames). The slash's
+  sleeping ones' wakes and the Guardian's `comesAfter` put off: its 32 s ran out in the stone's frames). The slash's
   arc was first swung along the Sentinel's facing as it struck, which had turned after the hero: it's swung along the
   way it was warned. Its canary strikes 1.5 times wider than warned (`GUARDIAN_HITS.wider`): each step out is met.
 - `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
   (round 18, Kenneth: no leg clipping through the tabard or plates): each tabard by its plate's outline and faces
   in its joint's space, each tasset by the least radius of its shell in bins of angle and height, against the
   thighs' and knees' vertices, every frame it isn't acting; past 1 cm is a fault, and its deepest frame is pictured
-  from either side (`trial-warden-walk-legs`). The tabards swung by the thigh's Euler before the leg IK read 55 to
+  from either side (`trial-deepstone-walk-legs`). The tabards swung by the thigh's Euler before the leg IK read 55 to
   106 cm: what hangs is posed after the IK, from the thighs' quaternions. Swung by the thighs alone a bent knee and
   its calf still came 20 to 49 cm through: the tabards now swing the least that clears the legs' plates
-  (`clearSwing` in models/warden.ts) and ride out off the belt where a raised thigh's top meets them (`rideOut`),
+  (`clearSwing` in models/deepstone.ts) and ride out off the belt where a raised thigh's top meets them (`rideOut`),
   the front one narrowed to hang between the thighs. A commit whose joints are unnamed reads nothing and says so.
-  Its canary (`--canary`) walks the Warden with what hangs held still (`GUARDIAN_WALK.skirts` 0): 118 cm.
+  Its canary (`--canary`) walks the Guardian with what hangs held still (`GUARDIAN_WALK.skirts` 0): 118 cm.
 - `trialWalk.ts`: `lab trialfight`'s walk measure: a guardian set on a lane over the island's open south floor
   (`WALK_LANE` in trialFight.ts) walks at the hero, stood at its far end and seen from above, and its ankles are read
   as its model poses them for 180 frames after 60 to settle. A planted foot (its ankle within 1.5 cm of its lowest)
   may slide 1.5 cm a frame, an ankle may move 3.5 times the body's and 1 cm more. Left out of the read: a frame the
   body was pushed (a prop, a foe), one its leg IK was off (`Enemy.seenNear`: out of the camera's view the IK lets go
   and plants the feet afresh as it comes back, a 60 cm jump), one in an action (a slam as it reaches him); the walk
-  must be seen half the read. What went wrong first: walked at a hero across the stone, the Warden found no path 2 m
+  must be seen half the read. What went wrong first: walked at a hero across the stone, the Guardian found no path 2 m
   wide through the ruins and pressed into the altar's boulders (the battleground's room is phase B's), the canary's
   walk wedged where the first left it, over the shoulder the camera behind him lost the foe half the read, at 4 cm an
   ankle rolling round its heel read as a 2 cm slide (`lab feet` reads a sole for that), and read 30 frames after
@@ -48,21 +48,21 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   hip's joint to the knee's along its facing, at most `KNEE_MOST`): Kenneth's round 16 found the knees "going up to
   high", and the read showed the guardians walking in a crouch, their hips their legs' length over the floor with the
   sabatons lifting the ankles 0.16 off it, the knees bent 55 degrees on a planted foot and the thighs swung 65 to 73
-  degrees (`STAND_UP` in models/warden.ts: 46 to 56 now, their middle 39 to 41 from 52 to 54). Quicker, shorter steps
+  degrees (`STAND_UP` in models/deepstone.ts: 46 to 56 now, their middle 39 to 41 from 52 to 54). Quicker, shorter steps
   (`EnemyDef.gait`) and a smaller bob and knee in the cycle moved it a degree or two: the leg IK takes them over.
 - `trialFight.ts`: `lab trialfight` presses the stone's Begin as a player does and steps the browser too till
   the fight's foes are readied (their warm-up runs on its time). Its pictures are `lab.screen`, the camera placed
   behind him (`faceCamera`, `settleCamera`): `lab.picture`'s crops round the hero showed only him. But a
-  Sentinel's wake and the Warden's whole body are `lab.picture` framed on the foe itself (`at`), the hero stood
+  Sentinel's wake and the Guardian's whole body are `lab.picture` framed on the foe itself (`at`), the hero stood
   behind it and the close-up's front his facing's: over his shoulder a column or he himself hid the wake, and
-  framed from before the Warden the camera stood in the Waking Stone's lightning (it's pictured from its side). The
-  beam is pictured from above: over his shoulder it's seen down its length, a white blot over him. The Warden is
+  framed from before the Guardian the camera stood in the Waking Stone's lightning (it's pictured from its side). The
+  beam is pictured from above: over his shoulder it's seen down its length, a white blot over him. The Guardian is
   held at one spot by a frame callback and its attacks brought on by its bag's turn (`brain.turn`); the stamp
   needs its second phase (`fx('bossPhase')` first), and its lights its bag's third (`turn` 1), pictured from 13 m.
   The canary clears every circle on the beam's line: with the columns alone taken out, the fallen drum behind one
   still stopped it 0.2 m short of him. The rise's strip checks he's lifted to the stone's middle and no further, and
   pictures him drawn into its black hole (`drawnIn`: halfway and near its end, his size under 0.6 of his own). The
-  Warden is pictured close from behind and before too (`trial-warden-back`), where its plates' insides showed.
+  Guardian is pictured close from behind and before too (`trial-deepstone-back`), where its plates' insides showed.
 - `trials.ts`: the shut stair held at must be heard (`shutCrack`: round 15's "satisfying sound", its fallen stone shoved, `rubbleSounds.shut` counted as the hold tries it; the lock is the game's own `trialsLock`, put back so after the canary lets it go). What it sounds like and how loud is `lab sound rubble.shut,rubble.down` (-37.5 dB over its loudest half second).
 - `trials.ts`, `trialsCavern.ts`, `trialsStone.ts`, `trialsTunnel.ts`: the tunnel and the chamber's pieces (`trialsTunnel.ts`): pictured over his shoulder as he arrives and goes down, and from the free camera; the stair up climbed with W held from the way up's stand (`stairUpClimbed`: how far, his feet on its slope, Climb out's reach every frame; it found the guard round the island's edge stopping him short of the mist's box), the stairs walked with W held, his body's height (`obj.position.y`, never `pos.y`, the floor's plane) held to `groundHeight` within 0.25 m (the game damps it, so it trails a ramp by 0.21); every point of the room as drawn within 120 m (a merged mesh hides a stray part's group, so it reads the room's meshes as merged); the walls from 192 eyes, a slice cut more than π/16 off the eye's way a problem, its canary the slice across cut. Round 6 pictures the crack looked up from the tunnel (its daylight over the
   rockfall), a boulder up close, the rim's stones, and the towers from back on the island, 10 m up (round 7: from a
@@ -88,9 +88,9 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   that crosses the hall's middle line before its back (Kenneth's round 14: "make sure accesible from both sides").
   Its canary lays a row of stones across the west way, put into the place's own obstacles and taken out again (the
   planner's grid is made afresh when what stands changes, `standingOf` in src/world/walkPath.ts).
-- `wardenBeamWidth.ts`: `lab trialfight` holds the Warden's beam to the width it hurts (round 18, Kenneth of
+- `deepstoneBeamWidth.ts`: `lab trialfight` holds the Guardian's beam to the width it hurts (round 18, Kenneth of
   366.png: narrower, dimmer, its warning as wide as its hit): its warning's lane once locked and its glow as it
-  burns each within 5% of `WARDEN.beam.width` (0.8 m, from 1.3), its haze within 1.2 of it breathing (it reached
+  burns each within 5% of `DEEPSTONE.beam.width` (0.8 m, from 1.3), its haze within 1.2 of it breathing (it reached
   1.57) and its core inside the glow, read off the meshes the engine is handed. The warning was a thin line 0.12 m
   wide round a hit 1.3 m wide, and its haze 2 m. Its canary draws the beam as it was (`holdOldBeam`). A commit
   before round 18 names no width mesh: its glow is read as its narrowest stretched glow there.

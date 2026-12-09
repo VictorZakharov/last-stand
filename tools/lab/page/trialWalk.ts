@@ -1,5 +1,5 @@
-// `lab trialfight`'s walk measure: a guardian (a Stone Sentinel, the Lantern Warden) walking at a hero standing far
-// across the island (kept there: moved each frame, the world pushed him back and the foe reached him and stood), its ankles read frame by frame as its model poses them (`models/warden.ts`, the leg IK planting its feet). Two
+// `lab trialfight`'s walk measure: a guardian (a Stone Sentinel, the Deepstone Guardian) walking at a hero standing far
+// across the island (kept there: moved each frame, the world pushed him back and the foe reached him and stood), its ankles read frame by frame as its model poses them (`models/deepstone.ts`, the leg IK planting its feet). Two
 // numbers judge it: how far a planted foot slides in a frame (a foot that skates), and an ankle's largest move in a
 // frame against the body's (a foot that jumps: the old walk snapped its cycle to sixths and lurched its pace, from
 // play "glitching"). Its canary brings the snapping back (`GUARDIAN_WALK.snap`), which must be caught. A frame its
@@ -82,7 +82,7 @@ function legsOn(foe: Enemy): boolean {
   return legs.active;
 }
 
-/** Each frame the hero kept whole, and `hold` asked of the foe (the Warden's attacks held off). */
+/** Each frame the hero kept whole, and `hold` asked of the foe (the Guardian's attacks held off). */
 const keptWhole = (hold?: () => void) => () => {
   G.player.life = G.player.stats.maxLife;
   hold?.();

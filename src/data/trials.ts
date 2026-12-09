@@ -87,36 +87,36 @@ export interface TrialOf { title: string; guardian: string; says: string }
 export const TRIALS: Record<string, TrialOf> = {
   mage: {
     title: 'The Trial of the Kindled Mind',
-    guardian: 'the Lantern Warden and its sentinels',
+    guardian: 'the Deepstone Guardian and its sentinels',
     says: 'The stone hums with the arcane. A mage who outlasts its guardians will carry out a working none of the schools teach.',
   },
   ranger: {
     title: 'The Trial of the Patient Eye',
-    guardian: 'the Lantern Warden and its sentinels',
+    guardian: 'the Deepstone Guardian and its sentinels',
     says: 'The stone is cold and still as a held breath. A ranger who brings its guardians down will learn a shot no bowyer can teach.',
   },
   warrior: {
     title: 'The Trial of the Unbroken Line',
-    guardian: 'the Lantern Warden and its sentinels',
+    guardian: 'the Deepstone Guardian and its sentinels',
     says: 'The stone rings like struck iron. A warrior who stands against its guardians to the last will take up a feat of arms all his own.',
   },
 };
 /** a class with no trial of its own written yet */
 export const TRIAL_ANY: TrialOf = {
   title: 'The Trial of the Stone',
-  guardian: 'the Lantern Warden and its sentinels',
+  guardian: 'the Deepstone Guardian and its sentinels',
   says: 'The stone waits. Whoever outlasts its guardians earns a power of their own.',
 };
 
-/** Where the Trial is fought on the Warden's Deep's island (data/houses/trialsDeep.ts), as angles round the Waking
+/** Where the Trial is fought on the Guardian's Deep's island (data/houses/trialsDeep.ts), as angles round the Waking
  * Stone (rad: 0 toward the way in, +z) and reaches from it (m): the broken columns (the beam's cover), the sentinels'
- * plinths, and where the Lantern Warden comes in, behind the stone from the way in (world/trials/ruins.ts,
+ * plinths, and where the Deepstone Guardian comes in, behind the stone from the way in (world/trials/ruins.ts,
  * game/trialFight.ts). */
 export const TRIAL_ARENA = {
   columns: [0.7, -0.7, 1.75, -1.75, 2.65, -2.65],
   columnReach: 11,
   sentinels: [1.2, -1.2, 2.2, -2.2],
   sentinelReach: 15.5,
-  warden: Math.PI,
-  wardenReach: 15,
+  deepstone: Math.PI,
+  deepstoneReach: 15,
 } as const;

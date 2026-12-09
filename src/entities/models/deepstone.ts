@@ -1,4 +1,4 @@
-// The stone chamber's guardians (data/foes/warden.ts, data/foes/sentinel.ts): the Lantern Warden and its Stone
+// The stone chamber's guardians (data/foes/deepstone.ts, data/foes/sentinel.ts): the Deepstone Guardian and its Stone
 // Sentinels, one build at two sizes, after Kenneth's reference (a massive armoured knight of carved slate edged in
 // gold). Its armour is turned shells (`shell`), each a lathe's section moved by a rule of its own, with hard creases
 // where a plate turns (a profile point doubled: its two rings take their normals from their own faces alone), so a
@@ -11,7 +11,7 @@
 // dark and its ridges pale, over a mottle of lighter and darker stone (`slateMaps`); the same swirls are traced in
 // gold before a great attack (`traced`). Every shell's texture is laid by its own size (`layUV`), so a swirl is the
 // same size on a pauldron as on a greave. Its helm is crested, its mask a long shield of plate with a ridge running
-// up into the crest, a heavy brow and two narrow eyes of cold light; the Warden's crown curls into two horns. Pink
+// up into the crest, a heavy brow and two narrow eyes of cold light; the Guardian's crown curls into two horns. Pink
 // and blue crystals grow out of its back and its pauldrons (the shard fan's colours). Its chest holds a lantern of
 // the eyes' light behind two plates on joints of their own, each cracked off as its phases come (shrunk to nothing on
 // its joint: a crowd draws a hidden mesh), its light brightening as they go. A Sentinel is the plainer guard: no
@@ -21,7 +21,7 @@
 // and walk heavily on planted feet (the leg IK), the body sinking onto each and the chest rolling against the hips.
 // Swirls stand in relief on the pauldrons, the chest, the vambraces, the greaves and the tabard (`relief`,
 // `flatSwirl`), rivets round the great rims (`rivets`), and its carvings breathe a faint light while it's awake (its
-// aura's part on the body; the motes and the glow round its feet are entities/warden.ts's).
+// aura's part on the body; the motes and the glow round its feet are entities/deepstone.ts's).
 import { CanvasTexture, Color, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vec2, Vec3 } from '../../engine/api/index.ts';
 import type { Geometry, Material, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -34,23 +34,23 @@ import type { AnimState, Model } from '../../types';
 import { mulberry } from '../../util';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { tunable } from '../../core/tuning';
-import { SHARD_COLOURS, WARDEN_GOLD, WARDEN_LIGHT } from '../../data/foes/warden';
+import { SHARD_COLOURS, DEEPSTONE_GOLD, DEEPSTONE_LIGHT } from '../../data/foes/deepstone';
 import { SENTINEL } from '../../data/foes/sentinel';
 
-type Guardian = 'warden' | 'sentinel';
+type Guardian = 'deepstone' | 'sentinel';
 /** each guardian's size (its rig's scale) and its slate's colour, light and dark */
 const GUARDIANS: Record<Guardian, { scale: number; slate: number; dark: number }> = {
-  warden: { scale: 3.0, slate: 0x7c858e, dark: 0x41484f },
+  deepstone: { scale: 3.0, slate: 0x7c858e, dark: 0x41484f },
   sentinel: { scale: 1.45, slate: 0x80878e, dark: 0x4a5158 },
 };
 /** the cool light its slate catches at glancing angles, and how strongly */
 const RIM = { color: 0xa8c4d8, strength: 0.22 };
 /** how small a plate cracked off is drawn (never 0: a zero scale's inverse is NaN, black lines on screen) */
 const GONE = 1e-3;
-/** the size of one tile of the carving on the armour (rig units: 0.72 m on the Warden) */
+/** the size of one tile of the carving on the armour (rig units: 0.72 m on the Guardian) */
 const TILE = 0.5;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
-/** where the Warden's belt lanterns hang from (rig units, its left; mirrored for its right): outside its tassets'
+/** where the Guardian's belt lanterns hang from (rig units, its left; mirrored for its right): outside its tassets'
  *  backs, inside its arms' swing, and how far they swing with its walk (rad) */
 const LANTERN_HANG = { x: 0.355, y: -0.02, z: -0.11, swing: 0.22, size: 1.35 };
 /** how far before and behind the hips its tabards hang (rig units) */
@@ -79,7 +79,7 @@ function swingOf(thigh: Node): number {
 
 /** A grid of points over a leg's plates' face before (`side` 1) or behind (-1) them (rig units, in a thigh's or a
  *  knee's space, `x` toward the body's middle, `legPoints` mirroring it for each leg): its thigh lames, its kneecap and its greave, each
- *  an oval round its bone as `models/warden.ts` lays them; a tabard is swung clear of these (`clearSwing`). */
+ *  an oval round its bone as `models/deepstone.ts` lays them; a tabard is swung clear of these (`clearSwing`). */
 function legFace(side: 1 | -1): { thigh: number[][]; knee: number[][] } {
   const oval = (x: number, wide: number, deep: number): number => deep * Math.sqrt(Math.max(0, 1 - (x / wide) ** 2));
   const across = [0, 0.04, 0.08, 0.12];
@@ -621,7 +621,7 @@ const smooth = (x: number): number => x * x * (3 - 2 * x);
 const GREAT = new Set(['shards', 'beam', 'lights', 'quake', 'smite']);
 /** a held stone at no size (never 0: a zero scale's inverse is NaN) */
 const NO_SIZE = 1e-4;
-/** a Sentinel's own blows' hits, as shares of their actions (`sentinelAI`'s `slash` and `hurl` in entities/warden.ts:
+/** a Sentinel's own blows' hits, as shares of their actions (`sentinelAI`'s `slash` and `hurl` in entities/deepstone.ts:
  *  not telegraphed through the boss kit, so the model reads them off the data) */
 const SENTINEL_HITS: Record<string, number> = {
   slash: SENTINEL.slash.warn / (SENTINEL.slash.warn + SENTINEL.slash.recover),
@@ -636,26 +636,26 @@ function traced(a: AnimState['action']): number {
   return a.t < h ? ramp(a.t, 0, h) ** 1.5 : 1 - ramp(a.t, h, Math.min(1, h + 0.35));
 }
 
-export const buildWarden = (): Model => buildGuardian('warden');
+export const buildDeepstone = (): Model => buildGuardian('deepstone');
 export const buildSentinel = (): Model => buildGuardian('sentinel');
 
 function buildGuardian(kind: Guardian): Model {
-  const C = GUARDIANS[kind], warden = kind === 'warden';
-  const kit = createKit(WARDEN_LIGHT);
-  offsets = mulberry(kind === 'warden' ? 11 : 12);
+  const C = GUARDIANS[kind], deepstone = kind === 'deepstone';
+  const kit = createKit(DEEPSTONE_LIGHT);
+  offsets = mulberry(kind === 'deepstone' ? 11 : 12);
   const grime = pbrMaterialMaps(grunge(), 2, 1);
   const carvedMaps = slateMaps();
   const stone = (color: number) => kit.rim({
     color, roughness: 0.62, metalness: 0.18, map: carvedMaps.color,
     normalMap: carvedMaps.normal, normalScale: new Vec2(2.6, 2.6),
-    emissive: new Color(WARDEN_GOLD), emissiveMap: swirls(), emissiveIntensity: 0,
+    emissive: new Color(DEEPSTONE_GOLD), emissiveMap: swirls(), emissiveIntensity: 0,
   }, RIM.color, RIM.strength);
   const slate = stone(C.slate), dark = stone(C.dark);
   // (a glint of its own, so its edges still read as gold where the cave gives a metal little to reflect)
-  const gold = kit.std({ color: 0xe0ad52, metalness: 0.85, roughness: 0.3, emissive: new Color(WARDEN_GOLD), emissiveIntensity: 0.22 });
+  const gold = kit.std({ color: 0xe0ad52, metalness: 0.85, roughness: 0.3, emissive: new Color(DEEPSTONE_GOLD), emissiveIntensity: 0.22 });
   const under = kit.rim({ color: 0x343f4b, roughness: 0.75, normalMap: grime.normalMap }, RIM.color, RIM.strength * 0.6);
-  const slit = kit.glow(WARDEN_LIGHT, 4);
-  const core = kit.glow(WARDEN_LIGHT, 3);
+  const slit = kit.glow(DEEPSTONE_LIGHT, 4);
+  const core = kit.glow(DEEPSTONE_LIGHT, 3);
   // (lit, so their facets show, and glowing from within)
   const gem = (c: number) => kit.std({
     color: new Color(c).multiplyScalar(0.6), emissive: new Color(c), emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.2,
@@ -671,17 +671,17 @@ function buildGuardian(kind: Guardian): Model {
   const lim = (len: number, r0: number, r1: number) => organic(limb(len, r0, r1, 0.15, 0.3, 12), r0 * 0.05, 6, len * 10);
   /** a gold piece where this guardian has one (the Sentinel: only where `plain` says so) */
   const trim = (geo: () => Geometry, parent: Node, plain = false, pos?: [number, number, number], rot?: [number, number, number]) => {
-    if (warden || plain) S.add(geo(), gold, parent, pos, rot);
+    if (deepstone || plain) S.add(geo(), gold, parent, pos, rot);
   };
   const trimPair = (geo: () => Geometry, l: Node, r: Node, plain = false, pos?: [number, number, number], rot?: [number, number, number]) => {
-    if (warden || plain) S.pair(geo(), gold, l, r, pos, rot);
+    if (deepstone || plain) S.pair(geo(), gold, l, r, pos, rot);
   };
   /** a slab and the gold round its outline (the Sentinel's gold only where `plain`), on a joint or a pair */
   const plate = (outline: [number, number][], thick: number, mat: Material, l: Node, r: Node | null,
     pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], bend = 0, cup = 0, plain = false) => {
     if (r) S.pair(slab(outline, thick, bend, cup), mat, l, r, pos, rot);
     else S.add(slab(outline, thick, bend, cup), mat, l, pos, rot);
-    if (warden || plain) {
+    if (deepstone || plain) {
       const ring: [number, number][] = [...outline, outline[0]];
       if (r) S.pair(outlineEdge(ring, 0.0085, bend, cup), gold, l, r, pos, rot);
       else S.add(outlineEdge(ring, 0.0085, bend, cup), gold, l, pos, rot);
@@ -747,7 +747,7 @@ function buildGuardian(kind: Guardian): Model {
   S.add(shapes.torus(0.07, 0.013, 8, 26), gold, j.hips, [0, 0.012, 0.25]);
   S.add(shapes.sphere(0.066, 16, 10), dark, j.hips, [0, 0.012, 0.238], [0, 0, 0], [1, 1, 0.5]);
   trim(() => flatSwirl(0, 0, 0.042, 1, 0.006, 0.0), j.hips, true, [0, 0.012, 0.272]);
-  S.add(rivets(1.0, 0.012, belt, 0.011, 10, Math.PI * 1.5, Math.PI * 0.25), warden ? gold : dark, j.hips);
+  S.add(rivets(1.0, 0.012, belt, 0.011, 10, Math.PI * 1.5, Math.PI * 0.25), deepstone ? gold : dark, j.hips);
   // (the tassets: two overlapping plates over each thigh, hung on a joint each that the thigh swings)
   const tassetL = joint(j.hips, 0.13, -0.04, 0.02), tassetR = joint(j.hips, -0.13, -0.04, 0.02);
   // (named for the lab, which reads the legs through them: `trialWalkClip.ts`)
@@ -774,7 +774,7 @@ function buildGuardian(kind: Guardian): Model {
   const tabardF = joint(j.hips, 0, -0.04, TABARD_OFF.front), tabardB = joint(j.hips, 0, -0.04, -TABARD_OFF.back);
   tabardF.name = 'tabardFront';
   tabardB.name = 'tabardBack';
-  const long = warden ? 0.82 : 0.44, wide = 0.27;
+  const long = deepstone ? 0.82 : 0.44, wide = 0.27;
   const tabard = (len: number, w: number): [number, number][] => [
     [-w / 2, 0], [w / 2, 0], [w * 0.42, -len * 0.55], [w * 0.22, -len * 0.9], [0, -len], [-w * 0.22, -len * 0.9],
     [-w * 0.42, -len * 0.55],
@@ -782,7 +782,7 @@ function buildGuardian(kind: Guardian): Model {
   plate(tabard(long, FRONT_WIDE), 0.03, slate, tabardF, null, [0, 0, 0], [0, 0, 0], 0, 0, true);
   plate(tabard(long * 0.72, FRONT_WIDE * 0.42), 0.02, dark, tabardF, null, [0, -0.04, 0.02], [0, 0, 0], 0, 0, false);
   plate(tabard(long * BACK_LONG, wide * 1.05), 0.03, dark, tabardB, null, [0, 0, 0], [0, Math.PI, 0], 0, 0, true);
-  for (const [y, k] of warden ? [[-0.2, 1], [-0.46, 0.75]] : [[-0.16, 0.85]]) {
+  for (const [y, k] of deepstone ? [[-0.2, 1], [-0.46, 0.75]] : [[-0.16, 0.85]]) {
     S.pair(flatSwirl(0.045 * k, y, 0.025 * k, 1, 0.006), slate, tabardF, null, [0, 0, 0.004]);
   }
 
@@ -800,7 +800,7 @@ function buildGuardian(kind: Guardian): Model {
   S.add(shell(chestP, chestRule, 32), slate, j.chest);
   S.add(edge(0.53, -0.208, chestRule, 0.013, 36), gold, j.chest);
   S.pair(relief(chestP, chestRule, 0.72, 0.1, 0.3, 0.075, 1, 0.011, 1.0), slate, j.chest, null);
-  S.add(rivets(0.6, -0.17, chestRule, 0.011, 12, Math.PI * 1.6, -Math.PI * 0.8), warden ? gold : dark, j.chest);
+  S.add(rivets(0.6, -0.17, chestRule, 0.011, 12, Math.PI * 1.6, -Math.PI * 0.8), deepstone ? gold : dark, j.chest);
   trim(() => edge(0.4, 0.335, chestRule, 0.011), j.chest, true);
   // (the breastbone's gold line from the collar down to the lantern, and from it to the cuirass's foot)
   for (const [a, b] of [[0.31, 0.24], [0.04, -0.2]]) {
@@ -849,9 +849,9 @@ function buildGuardian(kind: Guardian): Model {
   trimPair(() => edge(1.08, -0.06, pauldron, 0.014), j.shoulderL, j.shoulderR, true);
   S.pair(relief(pauldronP, pauldron, Math.PI / 2 - 0.15, 0.4, 0.62, 0.5, 1, 0.013), slate, j.shoulderL, j.shoulderR);
   S.pair(relief(pauldronP, pauldron, 0.35, 0.62, 0.32, 0.26, -1, 0.009), slate, j.shoulderL, j.shoulderR);
-  S.pair(rivets(1.05, 0.02, pauldron, 0.012, 9, Math.PI * 1.5, -Math.PI * 0.25), warden ? gold : dark,
+  S.pair(rivets(1.05, 0.02, pauldron, 0.012, 9, Math.PI * 1.5, -Math.PI * 0.25), deepstone ? gold : dark,
     j.shoulderL, j.shoulderR);
-  const pauldronLames = warden ? 2 : 1;
+  const pauldronLames = deepstone ? 2 : 1;
   /** the lames' arc round the arm's front, outer side and back */
   const ARC = Math.PI * 1.1, ARC_FROM = Math.PI / 2 - ARC / 2;
   for (let k = 0; k < pauldronLames; k++) {
@@ -887,7 +887,7 @@ function buildGuardian(kind: Guardian): Model {
   S.pair(shell(vambP, vamb, 26), slate, j.elbowL, j.elbowR);
   trimPair(() => edge(1.1, -0.32, vamb, 0.012), j.elbowL, j.elbowR, true);
   S.pair(relief(vambP, vamb, Math.PI / 2, -0.17, 0.75, 0.07, 1, 0.009), slate, j.elbowL, j.elbowR);
-  S.pair(rivets(1.1, -0.28, vamb, 0.01, 7, Math.PI * 1.2, Math.PI * 0.4), warden ? gold : dark, j.elbowL, j.elbowR);
+  S.pair(rivets(1.1, -0.28, vamb, 0.01, 7, Math.PI * 1.2, Math.PI * 0.4), deepstone ? gold : dark, j.elbowL, j.elbowR);
   // (the fist: the back of the hand under a lame, the curled fingers' block in two knuckle rows, the thumb across)
   const ball = (x: number, y: number, z: number, seed: number) =>
     organic(shapes.sphere(1, 16, 12).scale(x, y, z), 0.005, 9, seed);
@@ -935,7 +935,7 @@ function buildGuardian(kind: Guardian): Model {
   plate(cheek.map(([x, y]) => [-x, y] as [number, number]).reverse(), 0.022, dark, j.head, null,
     [-0.09, 0.07, 0.11], [0, -0.75, 0], 0.15);
   // (the crest: a fin from the brow over the crown to the nape, swept to a point before)
-  const high = warden ? 0.11 : 0.05;
+  const high = deepstone ? 0.11 : 0.05;
   const crest: [number, number][] = [];
   for (let i = 0; i <= 10; i++) {
     const a = (0.22 + (i / 10) * 0.73) * Math.PI;
@@ -947,7 +947,7 @@ function buildGuardian(kind: Guardian): Model {
   }
   S.add(slab(crest, 0.03), slate, j.head, [0.015, 0, 0], [0, -Math.PI / 2, 0]);
   trim(() => outlineEdge(crest.slice(0, 11), 0.009, 0, 0, -0.015), j.head, true, [0, 0, 0], [0, -Math.PI / 2, 0]);
-  if (warden) {
+  if (deepstone) {
     // (the crown: its sides curling out and down into two horns, their tips swept up, edged in gold)
     const curl = (s: number, k: number): Vec3[] => {
       const pts: Vec3[] = [];
@@ -965,7 +965,7 @@ function buildGuardian(kind: Guardian): Model {
   }
 
   // --- its detail (round 18, Kenneth: "a more detailed model"): runes of its light cut into its plates, its
-  // gauntlets' fingers plated and its knuckles spiked, a ring of runes on its back, and on the Warden two lanterns
+  // gauntlets' fingers plated and its knuckles spiked, a ring of runes on its back, and on the Guardian two lanterns
   // hung from its belt on chains. No material of their own: its light, its gold and its slate (nothing to compile).
   const runeOn = (seed: number, size: number, l: Node, r: Node | null, at: [number, number, number],
     rot: [number, number, number]) => {
@@ -975,12 +975,12 @@ function buildGuardian(kind: Guardian): Model {
   // (down each vambrace's outer side, and on each greave's front either side of its ridge)
   runeOn(21, 0.05, j.elbowL, j.elbowR, [0.138, -0.13, 0.0], [0, Math.PI / 2, 0]);
   runeOn(22, 0.045, j.elbowL, j.elbowR, [0.142, -0.215, 0.0], [0, Math.PI / 2, 0]);
-  if (warden) runeOn(23, 0.04, j.elbowL, j.elbowR, [0.09, -0.17, 0.1], [0, 0.75, 0]);
+  if (deepstone) runeOn(23, 0.04, j.elbowL, j.elbowR, [0.09, -0.17, 0.1], [0, 0.75, 0]);
   runeOn(24, 0.045, j.kneeL, j.kneeR, [0.06, -0.15, 0.142], [0, 0.4, 0]);
-  if (warden) runeOn(25, 0.04, j.kneeL, j.kneeR, [0.06, -0.3, 0.128], [0, 0.4, 0]);
+  if (deepstone) runeOn(25, 0.04, j.kneeL, j.kneeR, [0.06, -0.3, 0.128], [0, 0.4, 0]);
   // (on the back of each gauntlet)
   runeOn(26, 0.035, j.handL, j.handR, [0.0, -0.075, -0.093], [0, Math.PI, 0]);
-  // (the fingers: a plate over each finger's two segments, the knuckles' row spiked in gold on the Warden)
+  // (the fingers: a plate over each finger's two segments, the knuckles' row spiked in gold on the Guardian)
   for (let f = 0; f < 4; f++) {
     const x = (f - 1.5) * 0.03;
     S.pair(shapes.box(0.026, 0.04, 0.016), dark, j.handL, j.handR, [x, -0.125, 0.122], [0.1, 0, 0]);
@@ -1002,7 +1002,7 @@ function buildGuardian(kind: Guardian): Model {
   }
   // (two lanterns of its light hung on short chains from its belt, outside the tassets' backs: swung by its walk)
   const lanterns: Node[] = [];
-  if (warden) {
+  if (deepstone) {
     for (const side of [1, -1]) {
       const hang = joint(j.hips, side * LANTERN_HANG.x, LANTERN_HANG.y, LANTERN_HANG.z);
       // (a third larger than drawn: at the size first drawn they read as specks beside its hips)
@@ -1022,7 +1022,7 @@ function buildGuardian(kind: Guardian): Model {
   }
 
   // --- crystals: pink and blue shards grown out of its back and its pauldrons
-  const shards: [Node, [number, number, number], [number, number, number], number, number, Material][] = warden ? [
+  const shards: [Node, [number, number, number], [number, number, number], number, number, Material][] = deepstone ? [
     // (a fan out of its back, standing over its shoulders either side of the helm)
     [j.chest, [0.12, 0.28, -0.19], [-0.35, 0, -0.5], 0.5, 0.06, blue],
     [j.chest, [-0.1, 0.27, -0.2], [-0.4, 0, 0.55], 0.44, 0.055, pink],
@@ -1048,9 +1048,9 @@ function buildGuardian(kind: Guardian): Model {
   ];
   for (const [parent, at, turn, long, wide, mat] of shards) S.add(crystal(long, wide), mat, parent, at, turn);
   // (a Sentinel's stone to hurl, torn from the floor: a slab of its slate with its light glowing out of its cracks,
-  // held in its right fist at no size but while it throws; what flies is drawn from it, entities/warden.ts `stoneAt`)
+  // held in its right fist at no size but while it throws; what flies is drawn from it, entities/deepstone.ts `stoneAt`)
   let held: Node | null = null;
-  if (!warden) {
+  if (!deepstone) {
     held = joint(j.handR, 0, -0.17, 0.05);
     S.add(shapes.dodecahedron(0.15, 0).scale(1, 0.8, 1.1), slate, held);
     // (its light through three cracks across it, thin slabs standing just out of its faces: a glow inside it was hidden)
@@ -1078,7 +1078,7 @@ function buildGuardian(kind: Guardian): Model {
     // legs jumped a sixth of a stride a frame, which read as glitching)
     const steps = GUARDIAN_WALK.snap, cycle = steps > 0 ? Math.round(st.phase / (Math.PI * 2 / steps)) * (Math.PI * 2 / steps) : st.phase;
     // (a heavy stride, round 18: shorter, its thighs swung less far)
-    walkCycle(j, cycle, st.move, { stride: warden ? 0.3 : 0.33, knee: 0.45, arm: warden ? 0.2 : 0.16, bob: warden ? 0.03 : 0.025 });
+    walkCycle(j, cycle, st.move, { stride: deepstone ? 0.3 : 0.33, knee: 0.45, arm: deepstone ? 0.2 : 0.16, bob: deepstone ? 0.03 : 0.025 });
     // (its weight: the body sinking onto each foot as it lands and rolling over it, the chest turning against the
     // hips, leaning into the walk)
     const roll = Math.sin(cycle), m = st.move;
@@ -1201,7 +1201,7 @@ function buildGuardian(kind: Guardian): Model {
         j.shoulderL.rotation.z += 0.3 * back;
         if (held) held.scale.setScalar(k > hh * 0.2 && k < hh ? 1 : NO_SIZE);
       } else if (a.name === 'smite') {
-        // the Warden's smite: both fists locked together and raised high over its helm through the long warning, the
+        // the Guardian's smite: both fists locked together and raised high over its helm through the long warning, the
         // helm thrown back and its whole body drawn up and back, a tremor through it at the top as its carvings blaze,
         // then hammered down before it on the hit, dropped into a lunge, its fists in the floor a moment
         const up = smooth(ramp(k, 0, h * 0.7)) * (1 - ramp(k, h - 0.06, h));
@@ -1250,10 +1250,10 @@ function buildGuardian(kind: Guardian): Model {
     }
     // its plates cracked off by its phases; the lantern brighter as they go, and pulsing slowly while open
     const phaseNow = st.boss?.phase ?? 0, open = (st.boss?.weak ?? 0) > 0;
-    plates.forEach((p, i) => p.scale.setScalar(warden && phaseNow > i ? GONE : 1));
+    plates.forEach((p, i) => p.scale.setScalar(deepstone && phaseNow > i ? GONE : 1));
     const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 0.7);
     const blaze = a?.name === 'smite' ? 5 * traced(a) : 0;
-    core.emissiveIntensity = (warden ? 3 + phaseNow * 2.2 : 1.5) + (open ? 4 + 2 * pulse : 0) + blaze;
+    core.emissiveIntensity = (deepstone ? 3 + phaseNow * 2.2 : 1.5) + (open ? 4 + 2 * pulse : 0) + blaze;
     slit.emissiveIntensity = 4 * glowSlit * (1 + phaseNow * 0.25);
     // (its aura's part on the body: the carvings breathing a faint light while it's awake, slowly, under a beat in
     // four seconds; traced bright through a great attack)
@@ -1263,6 +1263,6 @@ function buildGuardian(kind: Guardian): Model {
     dark.emissiveIntensity = gleam * 0.7;
   }
 
-  const height = warden ? 5.87 : 2.85;
+  const height = deepstone ? 5.87 : 2.85;
   return { root, kit, joints: j, animate, height, dispose() { kit.dispose(); } };
 }

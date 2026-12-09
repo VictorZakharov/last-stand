@@ -1,9 +1,9 @@
 // `lab trialfight`'s guardians' new blows (round 18, Kenneth: the Sentinels "a ranged throw and a sweeping slash",
-// the Warden "an impressive close attack with wind-up and impact"): a Sentinel's slash and its thrown stone, and the
-// Warden's smite, each brought on by its own AI, pictured as a strip of a few frames from its wind-up to after it
+// the Guardian "an impressive close attack with wind-up and impact"): a Sentinel's slash and its thrown stone, and the
+// Guardian's smite, each brought on by its own AI, pictured as a strip of a few frames from its wind-up to after it
 // lands, then twice more for its warning's truth: the hero left standing where it's aimed must be met, and the hero
 // stepped just outside its warning once it shows must not be. What meets him is read off the game's own count of each
-// blow that met this game's hero (`GUARDIAN_HITS.met` in src/entities/warden.ts), not his life, which another
+// blow that met this game's hero (`GUARDIAN_HITS.met` in src/entities/deepstone.ts), not his life, which another
 // guardian's slam would move. Its canary strikes wider than warned (`GUARDIAN_HITS.wider`): the step out must then be
 // met. An A/B's commit from before the blows has no count (read through the module's namespace, as a named import
 // of an export that tree hasn't got stops the lab's page loading there): it says so and reads none.
@@ -11,9 +11,9 @@ import type { Lab, Pictured } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { stand, viewAs } from './houses';
 import { G } from '../../../src/state';
-import * as fight from '../../../src/entities/warden';
+import * as fight from '../../../src/entities/deepstone';
 import { SENTINEL } from '../../../src/data/foes/sentinel';
-import { WARDEN } from '../../../src/data/foes/warden';
+import { DEEPSTONE } from '../../../src/data/foes/deepstone';
 import { ENEMIES } from '../../../src/data/enemies';
 import type { Enemy } from '../../../src/entities/enemy';
 import { TRIAL_FIGHT } from '../../../src/game/trialFight';
@@ -29,11 +29,11 @@ const CANARY_WIDER = 1.5;
 /** frames after a blow's warning shows that the hero steps out of it: a player's reaction */
 const STEP_AFTER = 12;
 /** a strip's close-up of the guardian: the view, the camera this far off it (m), and its frame's middle at this share
- *  of its height (the Warden from its left and further: from its right a column hid it and its raised fists left the
+ *  of its height (the Guardian from its left and further: from its right a column hid it and its raised fists left the
  *  frame) */
 const POSE_SHOT = {
   sentinel: { view: 'right', distance: 7, up: 0.55 },
-  warden: { view: 'left', distance: 22, up: 0.55 },
+  deepstone: { view: 'left', distance: 22, up: 0.55 },
 } as const;
 
 /** the game's count of the blows that met the hero, and how much wider than warned they strike, where the tree has
@@ -122,21 +122,21 @@ function stoneOf(foe: Enemy): Blow {
   };
 }
 
-/** The Warden's smite: the hero 2.4 m before it, its next blow up close its smite. */
-function smiteOf(warden: Enemy, holdAt: Vec3): Blow {
-  const kit = ENEMIES.warden.bossKit?.attacks?.smite ?? { warn: 1, recover: 1 };
-  const M = WARDEN.smite;
+/** The Guardian's smite: the hero 2.4 m before it, its next blow up close its smite. */
+function smiteOf(deepstone: Enemy, holdAt: Vec3): Blow {
+  const kit = ENEMIES.deepstone.bossKit?.attacks?.smite ?? { warn: 1, recover: 1 };
+  const M = DEEPSTONE.smite;
   return {
-    met: 'smite', action: 'smite', said: 'the Warden\'s smite', foe: warden, holdAt,
+    met: 'smite', action: 'smite', said: 'the Guardian\'s smite', foe: deepstone, holdAt,
     hit: kit.warn / (kit.warn + kit.recover),
     ready() {
-      Object.assign(warden.brain, { close: 0, blows: M.every - 1 });
-      const at = along(holdAt, warden.facing, 2.4);
+      Object.assign(deepstone.brain, { close: 0, blows: M.every - 1 });
+      const at = along(holdAt, deepstone.facing, 2.4);
       return [at.x, at.z];
     },
     zone() {
-      const middle = along(holdAt, warden.facing, M.ahead);
-      return { middle, radius: M.radius, out: along(new Vec3(), warden.facing + Math.PI / 2, 1) };
+      const middle = along(holdAt, deepstone.facing, M.ahead);
+      return { middle, radius: M.radius, out: along(new Vec3(), deepstone.facing + Math.PI / 2, 1) };
     },
     shows: 2, landed: Math.round((kit.warn + 0.4) * FPS),
     strip: [kit.warn * 0.4, kit.warn * 0.85, kit.warn + 0.04, kit.warn + 0.35],
@@ -161,7 +161,7 @@ async function strip(lab: Lab, blow: Blow, seen: BlowsSeen): Promise<void> {
   const hold = holdingAt(blow.foe, blow.holdAt);
   await begin(lab, blow);
   const whole = blow.foe.action?.dur ?? 1, name = blow.met;
-  const kind = blow.foe.type === 'warden' ? 'warden' : 'sentinel';
+  const kind = blow.foe.type === 'deepstone' ? 'deepstone' : 'sentinel';
   let done = 0;
   const shot = POSE_SHOT[kind];
   for (const [n, at] of blow.strip.entries()) {
@@ -260,7 +260,7 @@ export async function sentinelBlows(lab: Lab, foe: Enemy, seen: BlowsSeen, canar
   const from = G.time, comesAfter = TRIAL_FIGHT.comesAfter;
   const others = othersAsleep(foe);
   wakesLater(120);
-  // (the Warden's coming put off meanwhile: it comes `comesAfter` s after Begin, and came in the stone's frames)
+  // (the Guardian's coming put off meanwhile: it comes `comesAfter` s after Begin, and came in the stone's frames)
   TRIAL_FIGHT.comesAfter = Infinity;
   seen.lines.push(`the Sentinels' blows read with ${others.length} other Sentinels awake, put to sleep meanwhile`);
   try {
@@ -273,14 +273,14 @@ export async function sentinelBlows(lab: Lab, foe: Enemy, seen: BlowsSeen, canar
   }
 }
 
-/** The Warden's smite, held at `holdAt`, pictured and its warning held true. */
-export async function wardenSmite(lab: Lab, warden: Enemy, holdAt: Vec3, seen: BlowsSeen,
+/** The Guardian's smite, held at `holdAt`, pictured and its warning held true. */
+export async function deepstoneSmite(lab: Lab, deepstone: Enemy, holdAt: Vec3, seen: BlowsSeen,
   canary: boolean): Promise<void> {
   if (!GUARDIAN_HITS) {
-    seen.lines.push('no Warden\'s smite in this tree');
+    seen.lines.push('no Guardian\'s smite in this tree');
     return;
   }
-  await lab.step(SETTLE, holdingAt(warden, holdAt));
-  await measured(lab, GUARDIAN_HITS, smiteOf(warden, holdAt), seen, canary);
-  warden.cd = 99;
+  await lab.step(SETTLE, holdingAt(deepstone, holdAt));
+  await measured(lab, GUARDIAN_HITS, smiteOf(deepstone, holdAt), seen, canary);
+  deepstone.cd = 99;
 }
