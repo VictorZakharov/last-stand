@@ -33,7 +33,12 @@ import { hushWarden } from '../core/sounds/warden';
 /** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Warden comes (two
  *  sentinels down, or this long after Begin), how long its entrance holds it, and how long a fallen hero lies before
  *  he's raised (s). */
-export const TRIAL_FIGHT = { firstWake: 1.5, wakeEvery: 3.5, comesAt: 2, comesAfter: 32, enters: 2.6, liesFor: 2.4 };
+export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, comesAt: 2, comesAfter: 32, enters: 2.6, liesFor: 2.4 };
+/** Whether the fight waits for him to have arrived (round 19, Kenneth: "Fight scene should not begin until you
+ *  actually begin trial"): its guardians, its music and its clock start once he stands in the Deep and the screen is
+ *  lit again, never under the dark or as the Deep is loaded or entered. `lab trialbegin --canary` lets it start as
+ *  he's put down, under the dark, which must be caught. */
+export const TRIAL_HOLD = { untilLit: true };
 /** where it's fought */
 const DEEP = 'trialsDeep';
 /** the longest the bar waits for the Deep's pipelines (ms), as a warm-up's wait */
@@ -44,7 +49,7 @@ const COMES = 'The lantern wakes. The Warden takes its post';
 /** Where the trial stands: readying its foes, on its way to the Deep, the sentinels up, the Warden come, won or lost,
  *  on its way back. */
 type Stage = 'readying' | 'going' | 'sentinels' | 'warden' | 'over' | 'back';
-interface Fight { stage: Stage; began: number; foes: Enemy[]; warden: Enemy | null; fell: number }
+interface Fight { stage: Stage; began: number; foes: Enemy[]; warden: Enemy | null; fell: number; stirred: boolean }
 let fight: Fight | null = null;
 
 /** Whether a trial is under way (from Begin till it's won, lost and settled, or called off). */
@@ -65,7 +70,7 @@ function trialFoe(id: EnemyId, at: Vec3): Enemy {
 /** Begin pressed on the stone's card: the trial readied and begun (once at a time, in the chamber alone). */
 export async function beginTrial(): Promise<void> {
   if (fight || G.arena.room !== 'trials' || !G.player.alive) return;
-  const started: Fight = { stage: 'readying', began: G.time, foes: [], warden: null, fell: -1 };
+  const started: Fight = { stage: 'readying', began: G.time, foes: [], warden: null, fell: -1, stirred: false };
   fight = started;
   await readyingWhile(READYING.boss(ENEMIES.warden.name), async (progress) => {
     // (the Deep built the first time, a share of the bar; its pipelines handed over and waited for, as a house's folk)
@@ -80,8 +85,14 @@ export async function beginTrial(): Promise<void> {
   // (called off while it readied: he left the chamber)
   if (fight !== started || G.arena.room !== 'trials') { if (fight === started) fight = null; return; }
   started.stage = 'going';
-  await riseToDeep();
+  await riseToDeep(TRIAL_HOLD.untilLit ? null : () => fightOn(started));
   if (fight !== started || (G.arena.room as RoomId | null) !== DEEP) { if (fight === started) endTrial(); return; }
+  if (started.stage === 'going') fightOn(started);
+}
+
+/** The fight begun in the Deep, once he's there and lit: the four sentinels kneeling on their plinths, each waking in
+ *  its turn from now, its music and its clock from now (`TRIAL.on`). */
+function fightOn(started: Fight): void {
   started.began = G.time;
   started.stage = 'sentinels';
   TRIAL.on = true;
@@ -91,7 +102,6 @@ export async function beginTrial(): Promise<void> {
     e.brain.wakeAt = G.time + TRIAL_FIGHT.firstWake + i * TRIAL_FIGHT.wakeEvery;
     started.foes.push(e);
   });
-  banner('The Trial', 'The guardians stir');
 }
 
 /** The Warden rising off its knee behind the stone: its wake's effects (`guardianWakeAt`) and its banner. */
@@ -173,6 +183,11 @@ export function updateTrial(dt: number): void {
     f.fell = G.time;
     banner('The Trial', 'The guardians fall still. The stone waits for you to try again');
     return;
+  }
+  // (its banner as the first guardian stirs, not as he lands)
+  if (!f.stirred && G.time - f.began >= TRIAL_FIGHT.firstWake) {
+    f.stirred = true;
+    banner('The Trial', 'The guardians stir');
   }
   const down = f.foes.filter((e) => !e.alive).length;
   if (f.stage === 'sentinels' && (down >= TRIAL_FIGHT.comesAt || G.time - f.began >= TRIAL_FIGHT.comesAfter)) {

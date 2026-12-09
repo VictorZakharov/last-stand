@@ -95,6 +95,8 @@ interface Way {
   side: number;
   /** thrown out of the stone at the end (the way back, with motion), and what's done once it's dark */
   thrown: boolean; onDark: (() => void) | null;
+  /** what's done as he's put down at its end, under the dark (the fight's canary alone) */
+  onDown?: (() => void) | null;
   /** where he was as he began to be drawn in (his lift, m) */
   from: { lift: number };
 }
@@ -174,8 +176,9 @@ function riseSide(): number {
 }
 
 /** Begin's way to the Trial: risen from the chamber, drawn into the stone and put down in the Warden's Deep. Resolves
- *  once he's there and the screen is lit again (or the way was cut short: `cutShort`). */
-export function riseToDeep(): Promise<void> {
+ *  once he's there and the screen is lit again (or the way was cut short: `cutShort`); `onDown`, if given, as he's
+ *  put down there under the dark (the fight's canary alone: `TRIAL_HOLD`). */
+export function riseToDeep(onDown: (() => void) | null = null): Promise<void> {
   return new Promise((done) => {
     const lifted = !still();
     if (lifted) {
@@ -185,7 +188,7 @@ export function riseToDeep(): Promise<void> {
     const shot = lifted ? { pos: new Vec3(), look: new Vec3(), fov: RISE_SHOT.fov, glide: RISE_SHOT.glide } : null;
     // (the first frame of the shot cut to: the rise's begins wide on the two of them)
     begin({ step: { kind: lifted ? 'rising' : 'dark', at: G.time }, to: 'trialsDeep', stand: null, done, shot,
-      thrown: false, onDark: null });
+      thrown: false, onDark: null, onDown });
     if (shot && way) {
       aimShot(way, 0);
       stageCamera(shot, true);
@@ -453,6 +456,7 @@ export function updateRise(dt: number): void {
         w.onDark?.();
         w.onDark = null;
         putDown(w.to, w.stand);
+        w.onDown?.();
         if (w.thrown) inTheStone(w);
       }
       if (since >= VEIL.hold) {

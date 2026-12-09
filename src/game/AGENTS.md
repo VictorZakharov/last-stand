@@ -156,7 +156,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `House.from`, leaves into it, never into the village), he's put back before the stone in the chamber
   (`comeBack`), the foes cleared under the dark (`backToChamber`'s `onDark`, called as the screen is black: cleared
   once the chamber was lit, they stood in it a frame or more, Kenneth's round 16). Out of the Deep any other way (a run, a hero changed) ends it at
-  once (`endTrial`, `cutShort`). `npm run lab -- trialfight`.
+  once (`endTrial`, `cutShort`). `npm run lab -- trialfight`. Round 19 ("Fight scene should not begin until you
+  actually begin trial"): nothing of it, its foes, `TRIAL.on`, its clock or the Deep's music (`caveMusic.ts`, which
+  wanted it the moment the Deep was the room, under the dark or without Begin), before he stands in the Deep lit
+  (`fightOn` after `riseToDeep` resolves, `TRIAL_HOLD`); its banner comes with the first wake, `firstWake` 2.5 s later.
+  `lab trialbegin` reads it frame by frame, the Deep entered without Begin too; its canary starts it under the dark.
 - `trialRise.ts`: the way to the Trial and back (Kenneth's round 15: the UI gone, the stone's floating rocks circling
   him and lifting him chest first, weightless, then dark, then the battleground). The page's panels, the engine's
   labels and panels are hidden (`showUi`: a panel hidden by the page before is left as it was) and the frame is
