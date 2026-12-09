@@ -398,6 +398,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   absent there). Drawn into the stone and for half his throw out of it he's inside its black hole, so the moments he
   must show at are the rise's and the throw's last half (at 10% of the throw he read 0.00%, rightly). The skip's
   Space is pressed between frames (`lab.press`), as a player's comes.
+- `trialStatues.ts`: `lab trialstatues` reads the Wardens' parts as the builder records them (`WARDEN_PARTS`, dev builds) and builds one again through the game's own builder for its canary (`wardenStatue`'s `skip`): the room is built at boot, so a canary planted in the room's build would need the room built again. Pictured from the rim, the statues were specks too dark to judge; they're pictured from before them over the drop, whole and close.
 - `trialTunnel.ts`: `lab trialtunnel` finds the eyes outside the tunnel's passage by its rock as a body meets it
   (`TUNNEL_BOUNDS`' boxes, 0.2 m in from the walls as drawn, and the mouth's flare), its floor and its roof's top,
   never by the game's own test; at each the frame as played, him hidden, is held to the frame with the tunnel alone

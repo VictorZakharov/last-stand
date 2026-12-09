@@ -10,7 +10,6 @@
 import {
   AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, RepeatWrapping, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { nearGlow } from '../../core/materials';
@@ -18,6 +17,7 @@ import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { TAU } from '../../util';
 import type { Updater } from '../props';
 import { cavernReach, DROP, ease, WALLS_TO, wrap } from './shape';
+import { foldShade, trianglesOfParts, WARDEN_POSES, wardenParts } from './wardenStatue';
 
 /** the chamber's reach to its far wall (m), which the walls' features are sized by: the Deep's is larger */
 const BASE_REACH = 47;
@@ -148,83 +148,41 @@ function worn(g: Geometry, seed: number, by: number): Geometry {
   return flat;
 }
 
-/** how far before a Warden's middle his hood's opening stands (m, at his own size) */
-const HOOD_FRONT = 2.05;
+/** the parts carved deep, worn by age as much as the stone's surface (m at the most); the rest, small, worn less */
+const WORN = { deep: 0.22, fine: 0.05, deepParts: ['plinth', 'robe', 'cloak', 'mantle', 'hood', 'shoulders'] };
 
-/** A turned shape from its outline (radius, height pairs, from its foot up), `sides` round, its depth `deep` of its
- *  width. */
-function turned(outline: readonly (readonly [number, number])[], sides: number, deep: number): Geometry {
-  return shapes.lathe(outline.map(([r, y]) => ({ x: r, y }) as never), sides).scale(1, 1, deep);
-}
-
-/** The body of a cylinder from `a` to `b`, `r` round. */
-function limb(a: Vec3, b: Vec3, r: number, r2 = r): Geometry {
-  const long = a.distanceTo(b), g = shapes.cylinder(r2, r, long, 10, 3).translate(0, long / 2, 0);
-  const way = b.clone().sub(a).normalize();
-  const tilt = Math.acos(Math.max(-1, Math.min(1, way.y))), turn = Math.atan2(way.x, way.z);
-  return g.rotateX(tilt).rotateY(turn).translate(a.x, a.y, a.z);
-}
+/** Each Warden's triangles by part, as built (dev builds alone): `lab trialstatues` holds each part present. */
+export const WARDEN_PARTS: Record<string, number>[] = [];
+export { WARDEN_POSES };
 
 /**
- * A Warden: a hooded figure in a long robe carved out of the rock, standing on its plinth, his hands crossed on his
- * sword's pommel, its blade point down before him; `broken` his blade snapped off at its middle. Built about his foot
- * facing +z, `tall` m with his plinth; his eyes apart (they glow).
+ * Warden `k` (round 19's statue, `wardenStatue.ts`): his parts worn and painted as weathered carved stone, the dark
+ * under his hood painted near black (without it the hood read as a helmet), his plinth's runes their own grooves'
+ * shading; `skip` leaves a part out (the lab's canary). Built about his foot facing +z; his eyes apart (they glow).
  */
-function warden(seed: number, broken: boolean): { body: Geometry; eyes: Geometry } {
-  const parts: Geometry[] = [];
-  // (his plinth: two steps of cut stone)
-  parts.push(shapes.box(12, 2.2, 8.5, 6, 2, 4).translate(0, 1.1, 0.3));
-  parts.push(shapes.box(10, 1.8, 7, 5, 2, 4).translate(0, 3.1, 0.3));
-  // (his robe: falling from his shoulders in folds, its hem spread on the plinth)
-  const robe = turned([[0, 4], [4.3, 4], [4.4, 4.8], [3.9, 9], [3.4, 15], [3.1, 19.5], [3.5, 24], [3.9, 26.3],
-    [3.2, 27.4], [1.5, 28.1], [0, 28.2]], 28, 0.62);
-  const p = robe.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z);
-    const fold = 0.28 * Math.sin(a * 9 + valueNoise3(0, y * 0.12, 0, seed) * 2) * ease(26, 6, y);
-    const r = Math.hypot(x, z), k = r > 1e-4 ? (r + fold) / r : 1;
-    p.setXYZ(i, x * k, y, z * k);
+export function wardenStatue(seed: number, k: number, skip?: string): { body: Geometry; eyes: Geometry; parts: Record<string, number> } {
+  const pose = WARDEN_POSES[k % WARDEN_POSES.length];
+  const { parts, dark, eyes } = wardenParts(seed, pose, k === 1, skip);
+  const flat = (g: Geometry): Geometry => (g.index ? g.toNonIndexed() : g);
+  const carved: Geometry[] = [], runes = (parts['plinth runes'] ?? []).map(flat);
+  for (const [name, list] of Object.entries(parts)) {
+    if (name === 'plinth runes') continue;
+    const by = WORN.deepParts.includes(name) ? WORN.deep : WORN.fine;
+    const part = weathered(worn(mergeGeometries(list.map(flat)), seed + name.length, by), seed, 0.5,
+      new Vec3(0, 0.35, 1).normalize());
+    const p = part.attributes.position, colour = part.attributes.color;
+    for (let i = 0; i < p.count; i++) {
+      const shade = foldShade(name, seed, p.getX(i), p.getY(i), p.getZ(i));
+      colour.setXYZ(i, colour.getX(i) * shade, colour.getY(i) * shade, colour.getZ(i) * shade);
+    }
+    carved.push(part);
   }
-  parts.push(robe);
-  // (his shoulders under the robe's mantle)
-  for (const side of [-1, 1]) parts.push(shapes.sphere(1.9, 12, 8).scale(1, 0.75, 0.8).translate(side * 3, 26.2, 0));
-  // (his hood, deep over his face, and the face's dark under it: a darker hollow set in)
-  parts.push(turned([[0, 27.6], [1.9, 27.8], [2.3, 29.2], [2.2, 31], [1.5, 32.7], [0.3, 33.6], [0, 33.7]], 20, 0.95)
-    .translate(0, 0, -0.15));
-  // (his arms down from his shoulders, his forearms forward to his hands on the pommel)
-  for (const side of [-1, 1]) {
-    const shoulder = new Vec3(side * 3.3, 25.6, 0.3), elbow = new Vec3(side * 3.4, 21.2, 1.3);
-    const wrist = new Vec3(side * 0.9, 19.6, 2.9);
-    parts.push(limb(shoulder, elbow, 1.2, 1.05));
-    parts.push(limb(elbow, wrist, 1.05, 0.8));
-    parts.push(shapes.box(1.5, 1.4, 1.5, 2, 2, 2).rotateZ(side * 0.4).translate(side * 0.7, 19.3, 3.1));
-  }
-  // (his sword: pommel, grip, guard, and its blade down to the plinth, or broken off at its middle)
-  parts.push(shapes.sphere(0.55, 10, 8).translate(0, 20.4, 3.1));
-  parts.push(shapes.cylinder(0.32, 0.32, 2.2, 8).translate(0, 18.9, 3.1));
-  parts.push(shapes.box(5, 0.65, 0.8, 6, 1, 1).translate(0, 17.6, 3.1));
-  const bladeLow = broken ? 10.5 : 4;
-  const blade = shapes.box(1.4, 17.3 - bladeLow, 0.38, 2, 10, 1).translate(0, (17.3 + bladeLow) / 2, 3.1);
-  const b = blade.attributes.position;
-  for (let i = 0; i < b.count; i++) {
-    // (tapering to its point, or ragged where it broke)
-    const t = (17.3 - b.getY(i)) / (17.3 - 4);
-    const narrow = broken ? 1 - 0.25 * t : 1 - 0.7 * t * t;
-    b.setX(i, b.getX(i) * narrow);
-  }
-  parts.push(blade);
-  if (broken) parts.push(shapes.box(1.1, 0.4, 5.5, 2, 1, 4).rotateY(0.5).rotateZ(0.08).translate(2.8, 4.2, 2.6));
-  const stone = weathered(worn(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), seed, 0.22), seed,
-    0.5, new Vec3(0, 0.35, 1).normalize());
-  // (the dark under his hood where his face would be: without it the hood read as a helmet)
-  const face = shapes.sphere(1.3, 14, 10).scale(1, 1.2, 0.5).translate(0, 30.1, HOOD_FRONT - 0.45).toNonIndexed();
-  face.computeVertexNormals();
-  face.setAttribute('color', floats(new Float32Array(face.attributes.position.count * 3).fill(0.012), 3));
-  const body = mergeGeometries([stone, face]);
-  // (his eyes, two points of cold light in that dark)
-  const eyes = mergeGeometries([-1, 1].map((side) => shapes.octahedron(0.22, 0).scale(1.6, 0.7, 0.5)
-    .translate(side * 0.5, 30.4, HOOD_FRONT + 0.2)));
-  return { body, eyes };
+  const stone = mergeGeometries(carved);
+  const hollow = flat(dark);
+  hollow.computeVertexNormals();
+  hollow.setAttribute('color', floats(new Float32Array(hollow.attributes.position.count * 3).fill(0.012), 3));
+  const body = mergeGeometries([stone, hollow, ...runes]);
+  return { body, eyes, parts: trianglesOfParts(parts) };
 }
 
 /** The fall's water: streaks running down, soft at their sides, a little broken. */
@@ -348,7 +306,8 @@ export function buildWalls(slices: readonly Node[], faceAt: FaceAt, kit: WallsKi
   // --- the Wardens, either side of the far wall, facing the middle ---
   for (const [k, at] of WARDENS.at.entries()) {
     const s = scaleAt(at), r = cavernReach(at) + WARDENS.niche.back * s - 4.6 * s;
-    const { body, eyes } = warden(7301 + k * 11, k === 1);
+    const { body, eyes, parts } = wardenStatue(7301 + k * 11, k);
+    if (import.meta.env.DEV) WARDEN_PARTS[k] = parts;
     const place = (g: Geometry): Geometry => g.scale(s, s, s).rotateY(at + Math.PI)
       .translate(Math.sin(at) * r, WARDENS.foot * s, Math.cos(at) * r);
     const statue = new Mesh(place(body), carvedStone);
