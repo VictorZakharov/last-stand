@@ -42,8 +42,8 @@ export interface DecorDef {
   facing?: Quarter;
 }
 
-/** A curio's turn on its spot, in quarter turns about its upright, each a quarter to the left as seen from above
- *  (from play, Kenneth's: "allow to rotate item around... just 90 degrees, all 4 direction"). */
+/** A curio's own way on its spot, in quarter turns about its upright, each a quarter to the left as seen from above
+ *  (the player turns it to any angle from there: loot/decor.ts `Turns`). */
 export type Quarter = 0 | 1 | 2 | 3;
 /** A quarter turn (rad). */
 export const QUARTER = Math.PI / 2;

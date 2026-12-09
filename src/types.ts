@@ -370,9 +370,13 @@ export interface Profile {
   /** where the save slot's curios stand in the player's house (display spot id to curio id, loot/decor.ts), when it
    *  was arranged (ms since the epoch: the slot's newest arrangement among its heroes is the one shown) and its version
    *  (2: the house's; none, the house of records' from before, which stands every piece in storage), and how each
-   *  spot's curio is turned where the player turned it (spot id to quarter turns, 1 to 3: none, its own way,
-   *  `DecorDef.facing`; a save from before turns has none, every piece its own way) */
-  decorShown?: { spots: Record<string, string>; at: number; v?: number; turns?: Record<string, number> };
+   *  spot's curio is turned where the player turned it (`angles`: spot id to degrees, to the left as seen from above;
+   *  none, its own way, `DecorDef.facing`; a save from before turns has none, every piece its own way). `turns` is
+   *  a save's from before free turns, quarter turns 1 to 3, read as right angles (loot/decor.ts `turnsOf`) and
+   *  never written again */
+  decorShown?: {
+    spots: Record<string, string>; at: number; v?: number; angles?: Record<string, number>; turns?: Record<string, number>;
+  };
   /** the spots of Odo's shop this hero bought from on a day (game/decorShop.ts: days since the epoch), bare for him
    *  till the next */
   odoSold?: { day: number; spots: number[] };

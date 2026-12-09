@@ -42,7 +42,10 @@ export function splitPanes(handle: HTMLElement, first: HTMLElement, second: HTML
     onShare?.(kept);
   };
   onAfterAtlas(() => {
-    const [grip, one, two] = [drawnFor(handle), drawnFor(first), drawnFor(second)];
+    const [drawn, one, two] = [drawnFor(handle), drawnFor(first), drawnFor(second)];
+    // (a handle out of sight splits nothing: the engine still took a press on the stash's hidden title where it last
+    // stood, and the curio spot's Place, drawn over it with the menu stowed, did nothing: `lab decor --turn`)
+    const grip = drawn?.seen ? drawn : null;
     if (made !== null && made !== grip?.id) uiUnsplit(made);
     made = grip && one && two ? grip.id : null;
     if (!grip || !one || !two) return;

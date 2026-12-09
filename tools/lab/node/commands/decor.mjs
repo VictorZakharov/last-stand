@@ -25,11 +25,13 @@ export default {
     + 'a stored curio chosen saying Replace and what goes where before anything moves, one from another spot Swap, Put away '
     + 'leaving the spot saying Place a curio, the box kept in place through it all, and fitting eight screens by '
     + "touch and mouse (`--spot` that alone; `--canary` names a filled spot as empty and sizes the main button to its word); "
-    + 'with `--turn` alone, a curio turned on its spot: every curio on a spot of each kind at each quarter turn, a turn said to fit inside the '
-    + "spot's share of its top as drawn and one refused past it, Turn and R round the ways that fit, the turn saved, "
-    + 'another curio put there starting its own way, Turn held off with a curio chosen and on an empty spot, a save '
-    + 'from before turns its own way, Turn clear of the X and the arrows at eight screens, pictured at each turn '
-    + "(`--canary` stands a piece past its fit, drops a turn from the save, keeps one through a swap).",
+    + 'with `--turn` alone, a curio turned on its spot to any angle: every curio on a spot of each kind every 15 '
+    + "degrees against its spot's share, a drag past what fits stopped at its edge, the prompt over the piece, a "
+    + 'drag by the mouse and by a finger turning it live, the camera still and nothing saved till it is let go, a '
+    + 'turn let go near a right angle resting on it, R and Shift R, nothing turned with another curio chosen, Place '
+    + 'pressed by the mouse putting another there its own way, a save of quarter turns read as angles, the prompt '
+    + 'inside the window at eight screens (`--canary` stands a piece past its fit, turns nothing by a drag, drops '
+    + 'a turn from the save, keeps one through a swap).',
   help: "Odo's curios bought with gear, his restock after its time and not before, the curios on the house of records' "
     + 'own furniture and the placement menu, each piece resting on its spot; pictured in both rooms',
   options: {
@@ -65,8 +67,8 @@ export default {
     },
     turn: {
       kind: 'switch',
-      help: 'only a curio turned on its spot: every turn of every curio on a spot of each kind against its share, and the '
-        + "spot dialog's Turn (R), saved, reset by a swap, at eight screens",
+      help: 'only a curio turned on its spot to any angle: every 15 degrees of every curio on a spot of each kind '
+        + 'against its share, and its drag by the mouse and a finger (and R), saved, reset by a swap, at eight screens',
     },
     faces: {
       kind: 'switch',

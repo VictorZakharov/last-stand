@@ -29,16 +29,6 @@
 .cs-x:hover, .cs-x:focus-visible { background: #c02c22; color: #fff; }
 body.touch .cs-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: 4px; }
 body.touch .cs-box { padding-top: calc(50px / var(--ui, 1)); }
-// (Turn left of the X, in its band: the curio on the spot a quarter turn a press, R; there whatever the spot holds,
-// held off where nothing stands or nothing else fits, so nothing moves; from play, Kenneth's: "allow to rotate item
-// around... maybe up top near the X")
-.cs-turn { position: absolute; top: 6px; right: 48px; height: 34px; padding: 0 10px; display: inline-flex;
-  align-items: center; gap: 6px; font-size: 13px; line-height: 1; color: #ffe7b0; background: rgba(255, 255, 255, .06);
-  border: 1px solid rgba($frame, .5); border-radius: 6px; cursor: $cursor-hand; z-index: 1; }
-.cs-turn:hover:not(:disabled), .cs-turn:focus-visible { background: rgba(255, 231, 176, .12); border-color: #ffd27a; }
-.cs-turn:disabled { opacity: .4; cursor: $cursor; }
-.cs-turn-icon { font-size: 18px; }
-body.touch .cs-turn { height: calc(44px / var(--ui, 1)); top: 2px; right: calc(54px / var(--ui, 1)); }
 // (on touch, held sideways, the panel under the top row of touch buttons, pause and full screen, which stand over the
 // right side; the row's Use, Bag and Map out of sight while it shows, `spot-shown`)
 @media (orientation: landscape) {

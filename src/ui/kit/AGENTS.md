@@ -182,7 +182,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   the handle (`press.ts`); the module names the three elements, moves the share by the arrow keys while the handle is
   focused, marks the handle `.dragging` and holds the tooltips off through a drag, and keeps the share in the cookie
   as it ends (read once and kept by the module: read each frame the panes were drawn, `document.cookie` was a
-  quarter of a millisecond of every such frame, `lab bagopen`). A second split is that one call (`storeSplit.ts` is the first). `SPLITS.rowKept` is `lab ui --states
+  quarter of a millisecond of every such frame, `lab bagopen`). A second split is that one call (`storeSplit.ts` is the first). **A handle out of sight splits nothing** (`seen`): the engine took a press on the stash's hidden title where it last stood, and the curio spot's Place, drawn over it with the menu stowed, did nothing once the inventory had been opened (`lab decor --turn`). `SPLITS.rowKept` is `lab ui --states
   storesSplit`'s canary.
 - **A text field** (`textField(panel, input, style, placeholder)`, `field.ts`): the page's input stays on the page
   out of sight (`.kit-mirror`), holding the focus, the keys, a phone's keyboard and its name for a screen reader; a

@@ -25,20 +25,20 @@
 // camera flies to the spot as it opens, as the arrows step and back to the hero's view as it closes (a cut with reduced
 // motion), the hero out of the shot meanwhile; a curio chosen stands on the spot in the room at once, the rest as they
 // would be, and only Place here keeps it (from Victor's review: "show dialog on side, and have camera animate/fly to
-// that location", "item should be visible in real room"; the shot: ./spotShot.ts). Turn (R), left of the X, turns
-// the curio on the spot a quarter, round the ways that keep it inside its spot's share (world/homeDecor.ts
-// `turnsThatFit`), kept at once with the arrangement; a curio put on the spot in its place starts its own way (from
-// play, Kenneth's: "allow to rotate item around, (for curios) like just 90 degrees, all 4 direction... If new item
-// is swapped for old one, rotation resets to default"). It's held off while a curio chosen is shown in the room, and
-// where nothing stands or no other way fits, so the band never changes.
+// that location", "item should be visible in real room"; the shot: ./spotShot.ts). The curio on the spot is turned
+// to any angle by dragging it in the room, held R too (./spotTurn.ts; from Victor's review of #1321: "Awkward
+// controls. Can we make it a smooth turn using a mouse hold and drag?"), as far as it fits its spot's share, kept with
+// the arrangement as it's let go; a curio put on the spot in its place starts its own way (from play, Kenneth's: "If
+// new item is swapped for old one, rotation resets to default"). Nothing turns while a curio chosen is shown there.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
   curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
-  type DecorId, type Quarter, type SpotId,
+  type DecorId, type SpotId,
 } from '../../../data/decor';
 import {
-  arrangementOf, carriedTurns, facingOf, keepArrangement, placed, shownCopies, slotCopies, turnedTo, turnOn, turnsOf,
+  angleApart, arrangementOf, carriedTurns, facingOf, keepArrangement, placed, shownCopies, slotCopies, turnedTo, turnOn,
+  turnsOf,
   type Arrangement, type Turns,
 } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
@@ -46,10 +46,11 @@ import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { wasPressed } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
-import { showHomeDecor, turnsThatFit } from '../../../world/homeDecor';
+import { showHomeDecor } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
 import { spotShot, type Covered } from './spotShot';
 import { markSpots, pickSpots } from './spotMarks';
+import { turnSpots, updateSpotTurn } from './spotTurn';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
@@ -130,8 +131,15 @@ function keep(after: Arrangement, turns?: Turns): void {
   showHomeDecor(after, true, turnsOf(G.profile));
 }
 
-/** Which way a turn leaves a curio facing, as seen from in front of its spot: its quarters from facing the room. */
-const FACES: Record<Quarter, string> = { 0: 'faces the room', 1: 'faces right', 2: 'faces away', 3: 'faces left' };
+/** Which way a turn (degrees) leaves a curio facing, as seen from in front of its spot: a drag to the right swings its
+ *  front to the right. */
+function facesSaid(angle: number): string {
+  const off = Math.round(angleApart(angle, 0));
+  if (off === 0) return 'faces the room';
+  if (Math.abs(off) === 180) return 'faces away';
+  const side = off > 0 ? 'right' : 'left';
+  return Math.abs(off) === 90 ? `faces ${side}` : `faces ${Math.abs(off)}\u00b0 to the ${side}`;
+}
 
 /** Where a spot is, lower case, as said in a line ("the mantel, far left"). */
 const spotSaid = (at: SpotId): string => `the ${DISPLAY_SPOTS[at].name.toLowerCase()}`;
@@ -265,15 +273,11 @@ function render(clear = true): void {
     said.textContent = next.line;
   } else {
     place.textContent = there ? 'Swap' : 'Place here';
-    if (clear) said.textContent = owned.length ? (there ? 'Choose a curio to stand here instead.' : 'Choose a curio to stand here.') : '';
+    const another = there ? 'Drag the curio to turn it, or choose another to stand here.'
+      : 'Choose a curio to stand here.';
+    if (clear) said.textContent = owned.length ? another : there ? 'Drag the curio to turn it.' : '';
   }
   place.disabled = !chosen;
-  // (Turn: there whatever the spot holds, held off with nothing here, a curio chosen shown, or no other way that fits)
-  const turn = $<HTMLButtonElement>('#curio-spot .cs-turn');
-  const ways = there ? turnsThatFit(there, here) : [];
-  turn.disabled = !there || !!chosen || ways.length < 2;
-  turn.title = !there ? 'Nothing here to turn' : chosen ? 'Place the curio chosen first'
-    : ways.length < 2 ? 'It fits here only its own way' : 'Turn a quarter (R)';
   $<HTMLButtonElement>('#curio-spot .cs-store').disabled = !there;
   $('#curio-spot .cs-store').classList.toggle('bare', !there);
   // (the curio chosen shown standing here in the room, the rest as they'd be once placed; nothing kept till Place here)
@@ -359,27 +363,23 @@ function placeByKey(key: string): void {
   placeChosen();
 }
 
-/** The curio on the spot turned a quarter, to the next way round that fits it there (said where none other does). */
-function turnHere(): void {
-  if (!spot || chosen) return;
-  const here = spot;
-  const there = standingOn(here);
-  if (!there) return;
-  const ways = turnsThatFit(there, here);
-  const said = $('#curio-spot .cs-said');
-  if (ways.length < 2) {
-    said.textContent = `${curioNamed(there, true)} fits here only its own way: turned, it would reach past its spot.`;
-    return;
-  }
+/** The curio that may be turned: on the spot shown, as kept, while no curio chosen is shown there in its place. */
+function turnable(): { spot: SpotId; id: DecorId; angle: number } | null {
+  if (!spot || chosen || !curioSpotOpen()) return null;
+  const id = standingOn(spot);
+  return id ? { spot, id, angle: turnOn(turnsOf(G.profile), spot, id) } : null;
+}
+
+/** Curio `id` on `here` kept turned `angle` (degrees), as a drag or R let it go, and said (`stopped`: it was turned on
+ *  past what fits its spot). */
+function keepTurn(here: SpotId, id: DecorId, angle: number, stopped: boolean): void {
+  if (standingOn(here) !== id) return;
   sfx.click();
-  const shown = arrangementOf(G.profile);
-  const now = turnOn(turnsOf(G.profile), here, there);
-  const next = ways[(ways.indexOf(now) + 1) % ways.length];
-  keep(shown, turnedTo(turnsOf(G.profile), here, there, next));
+  keep(arrangementOf(G.profile), turnedTo(turnsOf(G.profile), here, id, angle));
   render(false);
-  const own = next === facingOf(there) ? ', its own way' : '';
-  const skipped = ways.length < 4 ? ` (${4 - ways.length === 1 ? 'one way' : 'two ways'} would reach past its spot)` : '';
-  said.textContent = `${curioNamed(there, true)} ${FACES[next]}${own}.${skipped}`;
+  const own = Math.abs(angleApart(angle, facingOf(id))) < 0.05 ? ', its own way' : '';
+  const edge = stopped ? ' Turned further, it would reach past its spot.' : '';
+  $('#curio-spot .cs-said').textContent = `${curioNamed(id, true)} ${facesSaid(angle)}${own}.${edge}`;
 }
 
 /** The curio on the spot put away in storage. */
@@ -427,7 +427,7 @@ dialog({
     markSpots(spot);
     if (wasPressed('a') || wasPressed('arrowleft')) step(-1);
     else if (wasPressed('d') || wasPressed('arrowright')) step(1);
-    if (wasPressed('r')) turnHere();
+    updateSpotTurn();
     const key = NUMBER_KEYS.find((k) => wasPressed(k));
     if (key) placeByKey(key);
   },
@@ -450,10 +450,11 @@ screen({
     drawCurioSpot();
     $('#curio-spot .cs-place').onclick = placeChosen;
     $('#curio-spot .cs-store').onclick = storeHere;
-    $('#curio-spot .cs-turn').onclick = turnHere;
     $('#curio-spot .cs-x').onclick = () => $<HTMLButtonElement>('#curio-spot .cs-close').click();
     $('#curio-spot .cs-prev').onclick = () => step(-1);
     $('#curio-spot .cs-next').onclick = () => step(1);
+    // (the drag's press first: on the piece it's the turn's, never a pick of the spot beside it)
+    turnSpots({ turnable, keep: keepTurn });
     pickSpots(curioSpotOpen, showSpotAt);
     // (the spot framed again in what the panel leaves as the window changes its size or turns)
     addEventListener('resize', () => { if (spot) render(false); });
