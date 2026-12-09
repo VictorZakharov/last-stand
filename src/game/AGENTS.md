@@ -153,10 +153,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   once (`endTrial`, `cutShort`). `npm run lab -- trialfight`.
 - `trialRise.ts`: the way to the Trial and back (Kenneth's round 15: the UI gone, the stone's floating rocks circling
   him and lifting him chest first, weightless, then dark, then the battleground). The page's panels, the engine's
-  labels and panels are hidden (`showUi`: a panel hidden by the page before is left as it was) and a black veil of
-  its own goes over the game (`#trial-veil`, its opacity alone), once dark over `VEIL.dark` and lit over
-  `VEIL.light`, nothing flashing. The rise (`RISE`) holds him (`Player.seize`), lifts him (`Player.lift`) and lays
-  him back about his hips (`Player.tilt`, turned in YXZ order so his facing stays his), a pooled light held on him
+  labels and panels are hidden (`showUi`: a panel hidden by the page before is left as it was) and the frame is
+  darkened to black by the engine's grade (`darkenFrame` in `core/renderer.ts`: a page element over the canvas was
+  UI the kit never drew, `check:kit`), once dark over `VEIL.dark` and lit over `VEIL.light`, nothing flashing.
+  The rise (`RISE`) holds him (`Player.seize`), lifts him (`Player.lift`) and lays him back
+  about his hips (`Player.tilt`, turned in YXZ order so his facing stays his), a pooled light held on him
   (`RISE_LIGHT`: up in the cavern's dark he was a black shape), the shards drawn round him (`pullShards` in
   `world/trials/stone.ts`) and the camera on a shot of its own (`stageCamera`, `RISE_SHOT`): from the top view
   he was a speck behind the stone. With reduced motion he isn't lifted: dark and lit again alone (the lab's pages ask

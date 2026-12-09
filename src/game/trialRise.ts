@@ -21,7 +21,7 @@ import { G } from '../state';
 import type { RoomId } from '../data/houses';
 import { STONE } from '../data/houses/trials';
 import { CHAMBER } from '../data/trials';
-import { faceCamera, settleCamera, showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
+import { darkenFrame, faceCamera, settleCamera, showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
 import { stoneSounds } from '../core/sounds/stone';
 import { particles, col } from '../fx/particles';
 import { flash, release, type LightSlot } from '../fx/lights';
@@ -83,22 +83,8 @@ export const wayStep = (): { kind: Step['kind']; since: number } | null =>
 const still = (): boolean =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The page's black veil over the game (made once), as dark as `share` (0 to 1). */
-function veil(share: number): void {
-  let el = document.getElementById('trial-veil');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'trial-veil';
-    el.setAttribute('aria-hidden', 'true');
-    // (over everything, taking no pointer; only its opacity changes, which the compositor draws alone)
-    Object.assign(el.style, {
-      position: 'fixed', inset: '0', background: '#000', pointerEvents: 'none', zIndex: '2147483000', opacity: '0',
-      willChange: 'opacity',
-    });
-    document.body.appendChild(el);
-  }
-  el.style.opacity = String(Math.min(1, Math.max(0, share)));
-}
+/** The veil: the frame drawn `share` of the way to black (0 to 1) by the engine's grade (`darkenFrame`). */
+const veil = (share: number): void => darkenFrame(share);
 
 /** the page's panels hidden as the way began, and how each stood (to put back) */
 const hidden = new Map<HTMLElement, string>();
@@ -108,7 +94,7 @@ function showUi(on: boolean): void {
   showPanels(on);
   if (!on) {
     for (const el of Array.from(document.body.children) as HTMLElement[]) {
-      if (el.id === 'game' || el.id === 'trial-veil' || el.tagName === 'SCRIPT' || hidden.has(el)) continue;
+      if (el.id === 'game' || el.tagName === 'SCRIPT' || hidden.has(el)) continue;
       hidden.set(el, el.style.visibility);
       el.style.visibility = 'hidden';
     }

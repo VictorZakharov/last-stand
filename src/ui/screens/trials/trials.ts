@@ -9,6 +9,7 @@ import { wasPressed } from '../../../core/input';
 import { CLASSES } from '../../../data/classes/index';
 import { TRIAL_ANY, TRIALS } from '../../../data/trials';
 import { screen } from '../../screenKit';
+import { drawTrials } from './trialsSheet';
 import { dialog } from '../../dialogs';
 import { beginTrial, trialUnderway } from '../../../game/trialFight';
 
@@ -58,6 +59,7 @@ screen({
   init() {
     const card = box();
     if (!card) return;
+    drawTrials();
     card.querySelector<HTMLButtonElement>('.tr-begin')!.addEventListener('click', (e) => {
       e.stopPropagation();
       begin();

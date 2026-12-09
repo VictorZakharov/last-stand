@@ -28,7 +28,7 @@ import { WARDEN } from '../../../src/data/foes/warden';
 import { ENEMIES } from '../../../src/data/enemies';
 import { fx } from '../../../src/entities/enemyAI';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
-import { faceCamera, settleCamera, type ViewMode } from '../../../src/core/renderer';
+import { faceCamera, frameDarkened, settleCamera, type ViewMode } from '../../../src/core/renderer';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Obstacle } from '../../../src/types';
 import { GUARDIAN_WALK } from '../../../src/entities/models/warden';
@@ -171,8 +171,8 @@ let hiddenAtBegin: HTMLElement[] = [];
 
 /** Whether the page's UI is back as it was at Begin: nothing the way hid still hidden, the veil gone. */
 function uiBack(): string | null {
-  const veil = document.getElementById('trial-veil');
-  if (veil && Number(veil.style.opacity) > 0.01) return `the veil at ${veil.style.opacity}`;
+  const veil = frameDarkened();
+  if (veil > 0.01) return `the frame still ${veil.toFixed(2)} of the way to black`;
   const left = hiddenNow().filter((el) => !hiddenAtBegin.includes(el));
   if (left.length) return `${left.map((el) => el.id || el.tagName).join(', ')} left hidden`;
   return null;

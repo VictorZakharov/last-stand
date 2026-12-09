@@ -12,6 +12,7 @@ import { bootRust, drawRust, drawRustOver, fitRustTargets, rustFrame, rustFrameS
 import { perfClock } from './perfClock';
 import { sunShadowStill } from '../world/props';
 import type { Wall, WallHit } from '../world/wall';
+import type { Grade } from '../engine/globals';
 import { moonShadowKept } from '../world/moonShadow';
 import { groundHeight } from '../world/ground';
 import { keepOffPosts, postsReach } from './nearPosts';
@@ -1224,6 +1225,32 @@ let panelsShown = true;
 /** The UI's panels drawn over the frame by the engine, or left out (a lab measure of the world alone: the HUD on
  *  the engine's canvas fell into `lab fire`'s close-ups, and its skill bar mirrored read as the fire turning). */
 export function showPanels(on: boolean): void { panelsShown = on; }
+/** the grade's look over the frame as the engine takes it (photo mode's, a veil's) */
+type FrameLook = NonNullable<Grade['look']>;
+/** a look that changes nothing (photo mode's values at rest): what a veil darkens with photo mode off */
+const NEUTRAL_LOOK: FrameLook = {
+  on: false, exposure: 1, contrast: 1, saturation: 1, filterLo: new Mat3(), filterHi: new Mat3(), filterMix: 0,
+  blur: 0, focusY: 0.5, focusBand: 0.1, bloom: 1,
+};
+/** how far the frame is darkened to black (0 to 1: the Trial's way, game/trialRise.ts), by the grade's exposure */
+let darkened = 0;
+/** The frame drawn `share` of the way to black (0 to 1) by the engine's grade: the Trial's veil, drawn as the frame
+ *  is (a page element over the canvas was UI the kit never drew: `npm run check:kit`). */
+export function darkenFrame(share: number): void { darkened = Math.min(1, Math.max(0, share)); }
+/** How far the frame is darkened to black now (a harness reads it). */
+export const frameDarkened = (): number => darkened;
+/** The grade's look as handed to the engine: photo mode's, or a neutral one darkened by `darkened`, or none. */
+function lookNow(u: typeof grade.uniforms, bloom: number): FrameLook {
+  const photo = u.uPhoto.value > 0.5;
+  if (!photo && darkened <= 0) return { ...NEUTRAL_LOOK, bloom };
+  if (!photo) return { ...NEUTRAL_LOOK, on: true, exposure: 1 - darkened, bloom };
+  return {
+    on: true, exposure: u.uExposure.value * (1 - darkened), contrast: u.uContrast.value,
+    saturation: u.uSaturation.value, filterLo: u.uFilterLo.value, filterHi: u.uFilterHi.value,
+    filterMix: u.uFilterMix.value, blur: u.uBlur.value, focusY: u.uFocusY.value, focusBand: u.uFocusBand.value,
+    bloom,
+  };
+}
 /**
  * What takes the next frame as it's drawn (photo mode's picture, ui/photo.ts): called once with the canvas in the
  * frame's own task, right after the post chain drew it and before anything is drawn over it, so the canvas still holds
@@ -1394,12 +1421,7 @@ export function render(): void {
     airCells,
     bloomShare,
     shadowHeld: !shadowDrawnLast,
-    look: {
-      on: u.uPhoto.value > 0.5, exposure: u.uExposure.value, contrast: u.uContrast.value,
-      saturation: u.uSaturation.value, filterLo: u.uFilterLo.value, filterHi: u.uFilterHi.value,
-      filterMix: u.uFilterMix.value, blur: u.uBlur.value, focusY: u.uFocusY.value, focusBand: u.uFocusBand.value,
-      bloom: bloomStrengthNow / BLOOM_STRENGTH,
-    },
+    look: lookNow(u, bloomStrengthNow / BLOOM_STRENGTH),
     edges: { mask: u.tBlood.value, reach: (u.uLow.value as number) * (1 + 0.06 * (u.uBeat.value as number)) },
     hdr: u.uHdr.value > 0.5 ? { paper: u.uPaper.value, peak: u.uPeak.value, knee: HDR_KNEE } : null,
   };
