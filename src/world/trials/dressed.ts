@@ -25,15 +25,16 @@ const nearFace = (half: number, at: number): number => 1 - Math.min(1, (half - M
 export type Lay = (v: Vec3) => void;
 
 /** A dressed block `w` by `h` by `d` (m) about its middle, worn by `wear` (0 fresh from the mason, 1 old and knocked
- *  about), coloured by `tint` (times its grey), from `seed`, laid by `lay` (none: about its middle): unindexed,
- *  creased where its faces meet. */
-export function dressedBlock(seed: number, w: number, h: number, d: number, wear = 0.5, tint = 1, lay?: Lay): Geometry {
+ *  about), coloured by `tint` (times its grey), from `seed`, laid by `lay` (none: about its middle), its edges
+ *  rounded by `edge` m at the most (`EDGE.round`): unindexed, creased where its faces meet. */
+export function dressedBlock(seed: number, w: number, h: number, d: number, wear = 0.5, tint = 1, lay?: Lay,
+  edge: number = EDGE.round): Geometry {
   const rows = (long: number): number => Math.max(ROW.least, Math.min(ROW.most, Math.round(long / ROW.every)));
   let g = shapes.box(w, h, d, rows(w), rows(h), rows(d));
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
-  const half = [w / 2, h / 2, d / 2], round = Math.min(EDGE.round, w * 0.12, h * 0.12, d * 0.12);
+  const half = [w / 2, h / 2, d / 2], round = Math.min(edge, w * 0.12, h * 0.12, d * 0.12);
   const inner = half.map((v) => v - round);
   const p = g.attributes.position, v = new Vec3(), out = new Vec3(), s = seed * 0.53;
   const edgeOf = new Float32Array(p.count), up = new Float32Array(p.count);

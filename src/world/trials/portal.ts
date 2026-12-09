@@ -1,126 +1,179 @@
 // The portal at the tunnel's mouth: where the tunnel comes out into the chamber, the old builders framed it in dressed
 // stone (Kenneth's round 15, his screenshot 328 of the mouth's flared rock, "fix the arch/canopy round the tunnel
 // mouth"): an arch of voussoirs on two jambs, a keystone standing proud, the courses beside and over it up to a cornice
-// of long blocks, one broken and fallen at its foot; a rune carved in each quoin of its jambs and each stone of its
-// ring, a thread of the chamber's cold light along each cut (`runes.ts`); big boulders of the cavern's rock heaped against either side, so it reads as built into the cliff.
+// of long blocks; a rune carved in each quoin of its jambs and each stone of its ring, a thread of the chamber's cold
+// light along each cut (`runes.ts`); big boulders of the cavern's rock heaped against either side, so it reads as built
+// into the cliff.
+// Round 19 (Kenneth's picture 372, "Fix blocks here"): laid out as masonry first (`masonry.ts`): every stone a cell of
+// the face's layout, the cells meeting edge to edge (the ring's voussoirs between two circles on radial joints, the
+// keystone's head level with a course, each course level across and cut to the ring's back exactly), each stone its
+// cell drawn in by half a joint and worn a little, mortar behind every joint. Its voussoirs had leaned off their ring,
+// the courses beside it ran crooked where their ends were cut to a guess of the keystone, and worn 7 cm back at their
+// edges the joints read as dark wedges, the blocks as floating; the cornice's broken stone read as one fallen out.
 // Every stone is `dressed.ts`'s or `boulders.ts`'s, merged into one mesh in the chamber's `stones`; the glyphs one
 // mesh of their own, additive. In the chamber's frame (+z toward the tunnel), its face toward the chamber.
-import { AdditiveBlending, Color, Mesh, Node, UnlitMaterial, type Geometry, type LitMaterial } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
+import {
+  AdditiveBlending, Color, Geometry, Mesh, Node, UnlitMaterial, type LitMaterial,
+} from '../../engine/api/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { CHAMBER } from '../../data/trials';
 import { nearGlow } from '../../core/materials';
 import { mulberry } from '../../util';
 import { rockPiece } from './boulders';
-import { dressedBlock } from './dressed';
+import {
+  boxSides, laidStone, MASONRY_CANARY, mortarSheet, outlineOf, type FacePoint, type LaidBlock, type LaidWall, type Sides,
+} from './masonry';
 import { carvedRune } from './runes';
 
 /** its face (z, m) and depth back into the tunnel; the opening's half width (the tunnel keeps a body to 1.4) */
 const FACE = { z: 15.85, deep: 1.0, open: 1.75 } as const;
-/** the jambs: their plinth's height and how far it stands out past the face, where the arch springs, its impost */
-const JAMB = { plinth: 0.45, proud: 0.08, spring: 2.6, impost: 0.2, out: 3.3 } as const;
-/** the arch's ring: its voussoirs (the keystone the middle one), their depth radially, the keystone's more and proud */
-const RING = { stones: 13, deep: 0.75, key: 1.05, keyProud: 0.12, keyWide: 1.35 } as const;
-/** the courses over it: their tops (m), the cornice's height and how far it stands out */
-const COURSES = [3.15, 3.7, 4.25, 4.8, 5.35, 5.8] as const;
-const CORNICE = { high: 0.36, proud: 0.22, half: 3.6 } as const;
-/** a mortar joint (m) */
+/** the jambs: their plinth's height and how far it stands out past the face, where the arch springs, its impost (its
+ *  height and how far proud), and how far out either side the masonry runs */
+const JAMB = { plinth: 0.45, proud: 0.08, spring: 2.6, impost: 0.2, impostProud: 0.06, out: 3.3 } as const;
+/** the jambs' courses' tops over the plinth, up to the springing (m) */
+const JAMB_ROWS = [JAMB.plinth, 1.0, 1.55, 2.1, JAMB.spring] as const;
+/** the arch's ring: its voussoirs (the keystone the middle one), their depth radially, how far the keystone stands
+ *  proud, and its head's height (m: a course's top, so the course over it runs level across) */
+const RING = { stones: 13, deep: 0.75, keyProud: 0.1, keyTop: 5.6 } as const;
+/** the courses beside and over the ring: their tops (m), the last the keystone's head */
+const COURSES = [3.35, 3.9, 4.45, 5.0, RING.keyTop] as const;
+/** the cornice: its height, how far it stands out, its half span, where its stones meet (m) */
+const CORNICE = { high: 0.36, proud: 0.22, half: 3.6, joints: [-1.2, 1.2] } as const;
+/** a mortar joint (m), how far back from the face the mortar in it stands, its grey */
 const JOINT = 0.02;
+const MORTAR = { joint: JOINT, back: 0.04, grey: 0.17 } as const;
+/** the stones' wear (a dressed face, a little worn: at 0.5 to 0.75 their edges went 7 cm back) and their edge's rounding */
+const LOOK = { wear: 0.2, keyWear: 0.15, plinthWear: 0.3, round: 0.018 } as const;
 /** a rune's height on a quoin and on a voussoir, the keystone's (m), and how far proud of the face its cut stands
- *  (m: over the stone's grain, 4 mm at the most). A quoin's is held clear of its worn edges (`dressed.ts`' wear
- *  reaches 0.14 m in): at 0.3 its strokes' ends came within 0.1 m of the joints and stood up to 22 mm off the stone
- *  worn back there (`lab runes`, Kenneth's round 17). */
+ *  (m: over the stone's grain, 4 mm at the most). A quoin's is held clear of its worn edges (`lab runes`, round 17). */
 const RUNE = { quoin: 0.22, voussoir: 0.2, key: 0.34, proud: 0.005 } as const;
+/** points along a curved edge of a stone */
+const ALONG = 10;
 
 const RISE = JAMB.spring + JAMB.impost, INNER = FACE.open, OUTER = FACE.open + RING.deep;
-const MID_Z = FACE.z + FACE.deep / 2;
+const STEP = Math.PI / RING.stones, HALF = JOINT / 2;
 
 /** The portal's built parts, in the room's group: its stones' mesh and its glyphs'. */
 export interface Portal { stones: Mesh; glyphs: Mesh }
 
+/** How far out from the middle the ring's cells reach at height `y` (m, 0 above it): the outer circle, and the
+ *  keystone's radial sides up to its head. */
+function ringReach(y: number): number {
+  const dy = y - RISE;
+  if (dy < 0) return 0;
+  const circle = dy < OUTER ? Math.sqrt(OUTER * OUTER - dy * dy) : 0;
+  const key = y <= RING.keyTop ? dy * Math.tan(STEP / 2) : 0;
+  return Math.max(circle, key);
+}
+
+/** The heights a course's end along the ring is laid at: evenly, and where the circle meets the keystone's side. */
+function heightsAlong(y0: number, y1: number): number[] {
+  const ys = Array.from({ length: ALONG }, (_, i) => y0 + ((y1 - y0) * i) / (ALONG - 1));
+  const kink = RISE + OUTER * Math.cos(STEP / 2);
+  if (kink > y0 && kink < y1) ys.push(kink);
+  return ys.sort((a, b) => a - b);
+}
+
+/** A voussoir's sides: its intrados (on the opening, no joint) and its extrados, from angle `a0` round to `a1`; the
+ *  keystone's extrados is its level head. */
+function voussoirSides(a0: number, a1: number, key: boolean): Sides {
+  const inner: FacePoint[] = [], outer: FacePoint[] = [];
+  for (let i = 0; i < ALONG; i++) {
+    const t = i / (ALONG - 1);
+    const at = (r: number): number => a0 + HALF / r + (a1 - a0 - (2 * HALF) / r) * t;
+    const ai = at(INNER);
+    inner.push([Math.cos(ai) * INNER, RISE + Math.sin(ai) * INNER]);
+    // (the extrados: the outer circle drawn in by half a joint; the keystone's head a level line half a joint under
+    // its course's top, met along its radial sides)
+    const ro = key ? (RING.keyTop - HALF - RISE) / Math.sin(at(OUTER)) : OUTER - HALF;
+    const ao = at(ro);
+    outer.push([Math.cos(ao) * ro, RISE + Math.sin(ao) * ro]);
+  }
+  return { a: inner, b: outer };
+}
+
+/** A course's stone beside the ring from its back to `x1` (one side's, `side` -1 or 1), y0 to y1: its inner end cut
+ *  along the ring's cells half a joint off, its outer end straight. */
+function courseSides(side: number, y0: number, y1: number, x1: number): Sides {
+  const ys = heightsAlong(y0 + HALF, y1 - HALF);
+  const inner: FacePoint[] = ys.map((y) => [side * (ringReach(y) + HALF), y]);
+  const outer: FacePoint[] = ys.map((y) => [side * (x1 - HALF), y]);
+  return side > 0 ? { a: inner, b: outer } : { a: outer, b: inner };
+}
+
+/** A cell's stone drawn in by half a joint (straight-sided): (x0, y0) to (x1, y1). */
+const cellSides = (x0: number, y0: number, x1: number, y1: number): Sides =>
+  boxSides(Math.min(x0, x1), y0, Math.max(x0, x1), y1, HALF);
+
+/** The portal's face as laid: where it covers (the jambs and courses round the opening, under the cornice). */
+function covered(x: number, y: number): boolean {
+  if (Math.abs(x) > JAMB.out || y < 0 || y > RING.keyTop + CORNICE.high) return false;
+  if (y <= RISE) return Math.abs(x) >= INNER;
+  return x * x + (y - RISE) * (y - RISE) >= INNER * INNER;
+}
+
 /** The portal's stones and glyphs, built into `room`, its stones in `stone`. */
 export function buildPortal(room: Node, stone: LitMaterial): Portal {
-  const rng = mulberry(4417), parts: Geometry[] = [], marks: Geometry[] = [];
+  const rng = mulberry(4417), parts: Geometry[] = [], marks: Geometry[] = [], blocks: LaidBlock[] = [];
   let seed = 5300, runes = 0;
-  // (a rune cut into a stone's face at (x, y), `z` its face, its glow's thread laid along its floor)
-  const rune = (size: number, x: number, y: number, z: number, turn = 0): void => {
-    const { cut, glow } = carvedRune(runes++ * 7 + 3, size, x, y, z - RUNE.proud, turn);
+  // (a rune cut into a stone's face at (x, y), `proud` its face's stand before the wall's, its glow's thread along
+  // its floor)
+  const rune = (size: number, x: number, y: number, proud: number, turn = 0): void => {
+    const { cut, glow } = carvedRune(runes++ * 7 + 3, size, x, y, FACE.z - proud - RUNE.proud, turn);
     parts.push(cut);
     marks.push(glow);
   };
-  const block = (w: number, h: number, d: number, x: number, y: number, z: number, wear = 0.5, tint = 1): void => {
-    parts.push(dressedBlock(seed++, w - JOINT, h - JOINT, d, wear, tint * (0.86 + rng() * 0.24)).translate(x, y, z));
+  // (a stone laid on its sides: drawn, its mortar behind it, and its outline kept for `lab masonry`)
+  const lay = (name: string, sides: Sides, proud = 0, wear: number = LOOK.wear, tint = 1): void => {
+    const slid = name === 'voussoir 4' && MASONRY_CANARY.slide ? slide(sides, MASONRY_CANARY.slide) : sides;
+    // (the canary's stone left out is left out as drawn alone, its cell still laid: as a build that lost it)
+    const look = { seed: seed++, deep: FACE.deep, proud, wear, tint: tint * (0.9 + rng() * 0.16), round: LOOK.round };
+    if (!(MASONRY_CANARY.leaveOut && name === MASONRY_CANARY.leftOut)) parts.push(laidStone(slid, look, FACE.z, 1));
+    blocks.push({ outline: outlineOf(slid), proud, name });
+    parts.push(mortarSheet(sides, FACE.z, 1, MORTAR));
   };
   // --- the jambs: a plinth each, courses up to the impost, quoins long and short in turn, the rest filled out ---
   for (const side of [-1, 1]) {
-    block(JAMB.out - INNER + 0.25, JAMB.plinth, FACE.deep + JAMB.proud * 2,
-      side * (INNER - 0.1 + (JAMB.out - INNER + 0.25) / 2), JAMB.plinth / 2, MID_Z - JAMB.proud, 0.75, 0.9);
-    const rows = [JAMB.plinth, 1.0, 1.55, 2.1, JAMB.spring];
-    for (let k = 0; k + 1 < rows.length; k++) {
-      const y0 = rows[k], y1 = rows[k + 1], quoin = k % 2 ? 0.95 : 1.3;
-      block(quoin, y1 - y0, FACE.deep, side * (INNER + quoin / 2), (y0 + y1) / 2, MID_Z, 0.55);
+    const which = side < 0 ? 'west' : 'east';
+    lay(`${which} plinth`, cellSides(side * INNER, 0, side * JAMB.out, JAMB.plinth), JAMB.proud, LOOK.plinthWear, 0.9);
+    for (let k = 0; k + 1 < JAMB_ROWS.length; k++) {
+      const y0 = JAMB_ROWS[k], y1 = JAMB_ROWS[k + 1], quoin = k % 2 ? 0.95 : 1.3;
+      lay(`${which} quoin ${k}`, cellSides(side * INNER, y0, side * (INNER + quoin), y1));
       // (a rune in the middle of each quoin's face, the jamb's stones read as one carved column)
-      rune(RUNE.quoin, side * (INNER + quoin / 2), (y0 + y1) / 2, FACE.z);
-      block(JAMB.out - INNER - quoin, y1 - y0, FACE.deep * 0.9, side * (INNER + quoin + (JAMB.out - INNER - quoin) / 2),
-        (y0 + y1) / 2, MID_Z + 0.05, 0.6, 0.94);
+      rune(RUNE.quoin, side * (INNER + quoin / 2), (y0 + y1) / 2, 0);
+      lay(`${which} jamb ${k}`, cellSides(side * (INNER + quoin), y0, side * JAMB.out, y1), 0, LOOK.wear, 0.94);
     }
-    // (the impost the arch springs from, standing out a little on the face and into the opening)
-    block(JAMB.out - INNER + 0.12, JAMB.impost, FACE.deep + 0.12, side * (INNER - 0.06 + (JAMB.out - INNER + 0.12) / 2),
-      JAMB.spring + JAMB.impost / 2, MID_Z - 0.06, 0.45, 1.06);
+    // (the impost the arch springs from, standing out a little on the face)
+    lay(`${which} impost`, cellSides(side * INNER, JAMB.spring, side * JAMB.out, RISE), JAMB.impostProud,
+      LOOK.wear, 1.06);
   }
-  // --- the ring: voussoirs tapered to the arch's middle, the keystone deeper, wider at its head and standing proud ---
-  const step = Math.PI / RING.stones;
+  // --- the ring: voussoirs on radial joints between two circles, the keystone up to its course's top, proud ---
   for (let k = 0; k < RING.stones; k++) {
-    const key = k === (RING.stones - 1) / 2, a = Math.PI - (k + 0.5) * step, deep = key ? RING.key : RING.deep;
-    const rMid = INNER + deep / 2, along = rMid * step - JOINT;
-    parts.push(dressedBlock(seed++, along, deep, FACE.deep + (key ? RING.keyProud : 0), key ? 0.25 : 0.5, key ? 1.1 : 1,
-      (v) => {
-        // (its points as cut, across the ring and out along its radius, laid round the arch: wider out as a wedge)
-        const r = rMid + v.y, flare = key ? 1 + (RING.keyWide - 1) * Math.max(0, v.y / deep + 0.5) : 1;
-        const t = a - (v.x * flare) / rMid;
-        v.set(Math.cos(t) * r, RISE + Math.sin(t) * r, MID_Z + v.z - (key ? RING.keyProud / 2 : 0));
-      }));
-    // (a rune on each voussoir's face, upright along its radius, a ring of them; the keystone's larger)
-    const r = INNER + deep * 0.5;
-    rune(key ? RUNE.key : RUNE.voussoir, Math.cos(a) * r, RISE + Math.sin(a) * r,
-      FACE.z - (key ? RING.keyProud : 0), a - Math.PI / 2);
+    const key = k === (RING.stones - 1) / 2, a0 = k * STEP, a1 = (k + 1) * STEP, a = (a0 + a1) / 2;
+    lay(key ? 'keystone' : `voussoir ${k}`, voussoirSides(a0, a1, key), key ? RING.keyProud : 0,
+      key ? LOOK.keyWear : LOOK.wear, key ? 1.1 : 1);
+    // (a rune on each voussoir's face, upright along its radius, a ring of them; the keystone's larger, on its face's
+    // middle between the opening and its head)
+    const r = key ? (INNER + RING.keyTop - RISE) / 2 : INNER + RING.deep * 0.5;
+    rune(key ? RUNE.key : RUNE.voussoir, Math.cos(a) * r, RISE + Math.sin(a) * r, key ? RING.keyProud : 0,
+      a - Math.PI / 2);
   }
-  // --- the courses beside and over the ring, each stone's inner face cut to the ring's back, up to the cornice ---
-  const keyHalf = (y: number): number =>
-    (INNER + RING.key) * step * RING.keyWide * 0.5 * Math.min(1, Math.max(0, y - RISE) / 2.5);
-  const ringBack = (y: number): number => {
-    const dy = y - RISE;
-    return Math.max(keyHalf(y), dy < OUTER ? Math.sqrt(OUTER * OUTER - dy * dy) : 0) + JOINT;
-  };
+  // --- the courses beside and over the ring, level, each stone's end cut to the ring's cells, split where long ---
   let y0 = RISE;
   for (const [k, y1] of COURSES.entries()) {
-    const h = y1 - y0, mid = (y0 + y1) / 2;
     for (const side of [-1, 1]) {
-      // (split once where it's long, the split staggered course to course)
-      const from = ringBack(y0), long = JAMB.out - from;
+      const which = side < 0 ? 'west' : 'east', from = ringReach(y0), long = JAMB.out - from;
       const cut = long > 1.5 ? from + long * (k % 2 ? 0.42 : 0.6) : JAMB.out;
-      const width = cut - from;
-      parts.push(dressedBlock(seed++, width - JOINT, h - JOINT, FACE.deep * 0.95, 0.55, 0.96 + rng() * 0.08, (v) => {
-        // (its inner end cut along the ring's back, its outer end straight)
-        const t = (v.x + width / 2) / width, y = mid + v.y, inner = ringBack(y);
-        v.set(side * (inner + (cut - inner) * t), y, MID_Z + 0.025 + v.z);
-      }));
-      if (cut < JAMB.out) {
-        block(JAMB.out - cut, h, FACE.deep * 0.9, side * (cut + (JAMB.out - cut) / 2), mid, MID_Z + 0.05, 0.6);
-      }
+      lay(`${which} spandrel ${k}`, courseSides(side, y0, y1, cut), 0, LOOK.wear, 0.96);
+      if (cut < JAMB.out) lay(`${which} course ${k}`, cellSides(side * cut, y0, side * JAMB.out, y1), 0, LOOK.wear, 0.94);
     }
     y0 = y1;
   }
-  // --- the cornice: long blocks across, standing out, the third broken off and its piece fallen at the foot ---
-  const top = COURSES[COURSES.length - 1], spans = [-CORNICE.half, -1.5, 0.2, 1.7, CORNICE.half];
+  // --- the cornice: long blocks across, standing out ---
+  const spans = [-CORNICE.half, ...CORNICE.joints, CORNICE.half], top = RING.keyTop;
   for (let k = 0; k + 1 < spans.length; k++) {
-    const x0 = spans[k], x1 = k === 2 ? spans[k + 1] - 0.55 : spans[k + 1], w = x1 - x0;
-    block(w, CORNICE.high, FACE.deep + CORNICE.proud, (x0 + x1) / 2, top + CORNICE.high / 2, MID_Z - CORNICE.proud / 2,
-      0.7);
+    lay(`cornice ${k}`, cellSides(spans[k], top, spans[k + 1], top + CORNICE.high), CORNICE.proud, 0.3);
   }
-  // (the broken piece, lying tipped on the floor at the portal's foot beside the east jamb, and its chips)
-  parts.push(dressedBlock(seed++, 0.62, CORNICE.high, 0.9, 1, 0.95)
-    .rotateZ(0.32).rotateY(0.5).translate(2.75, 0.2, FACE.z - 0.75));
   // --- rubble at its foot, and the cliff's own boulders heaped against either side, burying its outer edges ---
   for (let n = 0; n < 9; n++) {
     const side = n % 2 ? 1 : -1, x = side * (JAMB.out - 0.5 + rng() * 0.9), z = FACE.z - 0.25 - rng() * 0.7;
@@ -138,6 +191,11 @@ export function buildPortal(room: Node, stone: LitMaterial): Portal {
   const stones = new Mesh(mergeGeometries(parts), stone);
   stones.name = 'tunnel portal';
   stones.castShadow = stones.receiveShadow = true;
+  const wall: LaidWall = {
+    name: 'tunnel portal', origin: [0, 0, FACE.z], across: [1, 0, 0], up: [0, 1, 0], out: [0, 0, -1],
+    joint: JOINT, mortarBack: MORTAR.back, blocks, covers: covered,
+  };
+  stones.userData.masonry = [wall];
   room.add(stones);
   const glyphs = new Mesh(mergeGeometries(marks), portalGlyphs());
   glyphs.name = 'tunnel portal glyphs';
@@ -147,6 +205,11 @@ export function buildPortal(room: Node, stone: LitMaterial): Portal {
   return { stones, glyphs };
 }
 
+/** A stone's sides slid across the face by `by` m (the canary's). */
+const slide = (sides: Sides, by: number): Sides => ({
+  a: sides.a.map(([x, y]) => [x + by, y] as FacePoint), b: sides.b.map(([x, y]) => [x + by, y] as FacePoint),
+});
+
 /** The runes' thread of light: cold as the chamber's stone, additive, along their cuts' floors. */
 function portalGlyphs(): UnlitMaterial {
   return nearGlow(new UnlitMaterial({
@@ -154,4 +217,4 @@ function portalGlyphs(): UnlitMaterial {
   }));
 }
 
-export const PORTAL = { ...FACE, top: COURSES[COURSES.length - 1] + CORNICE.high, out: JAMB.out } as const;
+export const PORTAL = { ...FACE, top: RING.keyTop + CORNICE.high, out: JAMB.out } as const;

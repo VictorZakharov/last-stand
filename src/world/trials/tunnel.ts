@@ -22,6 +22,7 @@ import { mulberry, TAU } from '../../util';
 import { boxUVs } from '../props';
 import { creased, rockPiece, type RockKind } from './boulders';
 import { dressedBlock } from './dressed';
+import { laidStone, mortarSheet, outlineOf, type FacePoint, type LaidBlock, type LaidWall, type Sides } from './masonry';
 import { ease, MOUTH, TUNNEL, TUNNEL_BOUNDS, tunnelFloor, UP_STAIR } from './shape';
 import { bracket, lantern } from './lantern';
 
@@ -318,6 +319,9 @@ const TREAD = {
 } as const;
 /** the stair's walls: the joint between their blocks (m) and how worn their edges are */
 const UP_JOINT = { joint: 0.006, wear: 0.38 } as const;
+/** the walls' blocks as laid (round 19, `lab masonry`): their joint (m), wear and edge's rounding, and their mortar */
+const UP_LAID = { joint: 0.012, wear: 0.2, round: 0.015 } as const;
+const UP_MORTAR = { joint: UP_LAID.joint, back: 0.03, grey: 0.15 } as const;
 
 /** A tread's stone `w` along the stair by `h` by `d` across, its middle at (x, y, z): its top worn down in a saddle
  *  where feet went, deepest toward its nose (the side toward the stair's foot), turned `turn` about its upright. */
@@ -371,7 +375,7 @@ function stepStones(rng: () => number, seed: number, x: number, top: number, flo
  * step read as stacked plates); each face lit colder and paler the higher up it stands, the mist's glow on it. A body
  * is kept off it at its foot by the tunnel's bounds (`TUNNEL.end`).
  */
-function upStair(rng: () => number): Geometry {
+function upStair(rng: () => number): { geometry: Geometry; walls: LaidWall[] } {
   const parts: Geometry[] = [];
   const floor = TUNNEL.rise;
   let seed = 1801;
@@ -383,24 +387,45 @@ function upStair(rng: () => number): Geometry {
   // (the walls' top along the slope: over the stair's noses by the wall's height)
   const line = (x: number): number => floor + UP.cheek + UP.rise * (1 + (UP.from - x) / UP.tread);
   const head = UP.from - UP_RUN, foot = UP.from + 0.02, slope = UP.rise / UP.tread;
+  const walls: LaidWall[] = [];
+  // (the step's tread under a point of the wall: the wall shows above it)
+  const treadAt = (x: number): number => x > UP.from ? floor
+    : floor + UP.rise * Math.min(UP.steps, Math.floor((UP.from - x) / UP.tread) + 1);
   for (const side of [-1, 1]) {
     const z = WEST_Z + side * (UP.half + UP.thick / 2);
+    // (each block laid as masonry, `masonry.ts`: its cell drawn in by half a joint, its top cut to the slope where
+    // the slope comes under it, mortar behind its joints, flush with its neighbours' faces; laid 6 mm apart and worn
+    // 0.38 its joints read as dark gaps)
+    const face = WEST_Z + side * UP.half, back = side as 1 | -1, half = UP_LAID.joint / 2, blocks: LaidBlock[] = [];
+    const topAt = (x: number, y1: number): number => Math.min(y1 - half, line(x) - 0.01);
     for (let c = 0, y0 = floor - 0.3; y0 < line(head); c++, y0 += UP_WALL.course) {
       const y1 = y0 + UP_WALL.course;
-      // (where this course runs: from the stair's head down to where the slope comes down to its foot)
-      const low = Math.min(foot, UP.from - ((y0 + 0.08 - floor - UP.cheek) / UP.rise - 1) * UP.tread);
-      for (let xb = low + (c % 2 ? UP_WALL.block / 2 : 0); xb > head + 0.05; xb -= UP_WALL.block) {
-        const hi = Math.min(xb, low), lo = Math.max(head, xb - UP_WALL.block * (0.85 + rng() * 0.3));
-        if (hi - lo < 0.15) continue;
-        const mx = (hi + lo) / 2, my = (y0 + y1) / 2, w = hi - lo - UP_JOINT.joint;
-        const tall = UP_WALL.course - UP_JOINT.joint;
-        // (laid in place, its top cut down to the slope where the slope comes under it)
-        parts.push(dressedBlock(seed++, w, tall, UP.thick, UP_JOINT.wear, 0.82 + rng() * 0.18, (v) => {
-          const wx = mx + v.x;
-          v.set(wx, Math.min(my + v.y, line(wx) - 0.01), z + v.z);
-        }));
+      // (its joints from its foot end up, each block's length its own, the last met at the stair's head; the course
+      // run to the stair's foot, its blocks cut to the slope, none left under 3 cm tall)
+      const joints = [foot];
+      for (let x = foot - (c % 2 ? UP_WALL.block / 2 : UP_WALL.block * (0.85 + rng() * 0.3)); x > head + 0.2;
+        x -= UP_WALL.block * (0.85 + rng() * 0.3)) joints.push(x);
+      joints.push(head);
+      for (let j = 0; j + 1 < joints.length; j++) {
+        const hi = joints[j], lo = joints[j + 1];
+        // (its top and foot along it, 8 points: the slope's cut may meet the course's top part way)
+        const xs = Array.from({ length: 8 }, (_, i) => lo + half + ((hi - lo - 2 * half) * i) / 7);
+        const top: FacePoint[] = xs.map((x) => [x, topAt(x, y1)]), foot2: FacePoint[] = xs.map((x) => [x, y0 + half]);
+        if (top.every(([, y]) => y < y0 + half + 0.03)) continue;
+        const sides: Sides = { a: top.map(([x, y]) => [x, Math.max(y, y0 + half + 0.005)]), b: foot2 };
+        parts.push(laidStone(sides, { seed: seed++, deep: UP.thick, wear: UP_LAID.wear, tint: 0.82 + rng() * 0.18,
+          round: UP_LAID.round }, face, back));
+        parts.push(mortarSheet(sides, face, back, UP_MORTAR));
+        blocks.push({ outline: outlineOf(sides), proud: 0, name: `course ${c} at x ${lo.toFixed(2)}` });
       }
     }
+    walls.push({
+      name: `tunnel stair, ${side < 0 ? 'south' : 'north'} wall`, origin: [0, 0, face], across: [1, 0, 0], up: [0, 1, 0],
+      out: [0, 0, -side], joint: UP_LAID.joint, mortarBack: UP_MORTAR.back, blocks,
+      // (its face between the treads and the coping's overhang, over the stair's run)
+      covers: (x, y) => x > head + 0.05 && x < Math.min(foot, UP.from) - 0.02 && y > treadAt(x) + 0.03
+        && y < line(x) - 0.04,
+    });
     // (the coping, in long stones laid up the slope, each a hair over the wall's cut top)
     const pieces = 3, along = (foot - head) / pieces, tilt = Math.atan(slope);
     for (let p = 0; p < pieces; p++) {
@@ -410,7 +435,7 @@ function upStair(rng: () => number): Geometry {
         .rotateZ(-tilt).translate(mx, line(mx) + UP_WALL.coping / 2 / Math.cos(tilt) - 0.02, z));
     }
   }
-  return misted(mergeGeometries(parts));
+  return { geometry: misted(mergeGeometries(parts)), walls };
 }
 
 /** The stair's faces lit by the mist it goes up into: paler and colder the higher up it they stand, as a glow in
@@ -634,7 +659,10 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   stairs.receiveShadow = true;
   stairs.name = 'tunnel steps';
   group.add(stairs);
-  const old = new Mesh(mergeGeometries([upStair(rng), wallFoot(way, rng)]), M.stone);
+  const up = upStair(rng);
+  const old = new Mesh(mergeGeometries([up.geometry, wallFoot(way, rng)]), M.stone);
+  // (on the group, which keeps what's laid as its meshes merge within it: `lab masonry` reads it)
+  group.userData.masonry = up.walls;
   old.receiveShadow = true;
   old.name = 'tunnel stair up';
   group.add(old);
