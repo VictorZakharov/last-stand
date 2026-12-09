@@ -30,6 +30,7 @@ import { cooldownFor, cooldownLeftFor, costFor, frenzyFull, regenAt } from '../c
 import { ALE_DRINK, BREWS, type BrewId } from '../data/tavern';
 import { recorder } from '../perf/recorder';
 import { SCHOOLS } from '../data/schools';
+import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
 import { resolveProps } from '../world/collision';
@@ -613,10 +614,27 @@ export class Player {
     // were 18 and a wave compiled 14 programs late)
   }
 
+  /** Whether a skill his class earns is still to be earned by this hero (data/trialRewards.ts): out of his book and
+   *  off his keys till then. A partner's copy has every skill (it casts what its own game sends). */
+  locked(impl: string): boolean { return this.local && skillLocked(this.cls.id, impl); }
+
+  /** A loadout with each key bound to a skill still to be earned given the key's own skill before it (the last of
+   *  the class's other skills on that key, fitted to the gear held), or nothing: a class's Trial skill is listed
+   *  last on its key, so its default loadout had it there and a hero who hadn't won it found the key empty. */
+  private unlocked(loadout: Loadout): Loadout {
+    for (const key of SKILL_KEYS) {
+      const id = loadout[key];
+      if (!id || !this.locked(id)) continue;
+      const own = this.cls.skills.filter((s) => s.key === key && !this.locked(s.impl)).pop();
+      loadout[key] = own ? resolveFor(own, this.gear, this.cls) : null;
+    }
+    return loadout;
+  }
+
   /** Bind a skill (or nothing) to a key and persist the loadout (of the weapon style held). */
   bind(key: SkillKey, skillId: string | null): void {
     const s = skillId !== null ? this.known.get(skillId) : null;
-    if (skillId !== null && (!s || !this.usable(s.def))) return;   // not with the gear held
+    if (skillId !== null && (!s || !this.usable(s.def) || this.locked(skillId))) return;   // not with the gear held
     if (this.channel?.key === key) this.stopChannel();
     this.loadout[key] = skillId;
     saveLoadout(this.cls, this.gear, this.loadout);
@@ -626,7 +644,7 @@ export class Player {
   /** Back to the class's default bindings for the weapon style held. */
   resetLoadout(): void {
     if (this.channel) this.stopChannel();
-    this.loadout = defaultLoadout(this.cls, this.gear);
+    this.loadout = this.unlocked(defaultLoadout(this.cls, this.gear));
     saveLoadout(this.cls, this.gear, this.loadout);
   }
 
@@ -639,7 +657,7 @@ export class Player {
   /** The skill a key fires. A skill the gear doesn't allow gives way to its fallback for the gear held. */
   skillAt(key: SkillKey): KnownSkill | null {
     const id = this.loadout[key];
-    const s = id ? this.known.get(id) ?? null : null;
+    const s = id && !this.locked(id) ? this.known.get(id) ?? null : null;
     if (!s || this.usable(s.def)) return s;
     const alt = resolveFor(s.def, this.gear, this.cls);
     return alt ? this.known.get(alt) ?? null : null;
@@ -678,7 +696,7 @@ export class Player {
     this.style = style;
     this.frenzy = 0;
     this.unchainedUntil = -1;
-    this.loadout = loadLoadout(this.cls, this.gear);
+    this.loadout = this.unlocked(loadLoadout(this.cls, this.gear));
     for (const def of this.cls.skills) {
       const known = this.known.get(def.impl);
       if (known) known.def = forStyle(def, style);

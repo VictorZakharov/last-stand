@@ -161,6 +161,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   wanted it the moment the Deep was the room, under the dark or without Begin), before he stands in the Deep lit
   (`fightOn` after `riseToDeep` resolves, `TRIAL_HOLD`); its banner comes with the first wake, `firstWake` 2.5 s later.
   `lab trialbegin` reads it frame by frame, the Deep entered without Begin too; its canary starts it under the dark.
+- `trialReward.ts`: the Trial's reward (round 19): the first win with a hero earns his class's skill named in
+  `data/trialRewards.ts`, kept in his profile (`trialSkills`, `loot/earnedSkills.ts`), once. Till then it's locked
+  (`Player.locked`): out of his book, off its key, refused by a binding; a class's Trial skill is listed last on its
+  key, so its default loadout put it there and the key read empty (`Player.unlocked` gives the key its own skill
+  before it). Earned, it goes onto its key (`SkillDef.key`) in place of what was there, which stays in his book
+  (`skillEarned` says what it displaced). The three named (`hollowStar`, `moonleap`, `reaversReturn`) are each on a
+  PR of its own, so none is wired in this tree: a class without its skill earns nothing. `npm run lab --
+  trialreward` (a stand-in for the class's skill, `--canary`: the earning forgotten, earned twice).
 - `trialRise.ts`: the way to the Trial and back (Kenneth's round 15: the UI gone, the stone's floating rocks circling
   him and lifting him chest first, weightless, then dark, then the battleground). The page's panels, the engine's
   labels and panels are hidden (`showUi`: a panel hidden by the page before is left as it was) and the frame is

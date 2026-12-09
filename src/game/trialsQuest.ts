@@ -11,6 +11,7 @@ import { BIOME_IDS } from '../data/biomes';
 import { CHAMBER, TRIALS_WAVE } from '../data/trials';
 import { saveProfile } from '../loot/profile';
 import { villageUse } from './villageUses';
+import { earnTrialSkill } from './trialReward';
 import { lockRoom } from './rooms';
 import { openTrials, trialsOpen, closeTrials } from '../ui/screens/trials/trials';
 import { wakeStone } from '../world/trials/stone';
@@ -82,6 +83,8 @@ const crackOpen = (): boolean => trialsStarted() || pr1130WayOpen(); // PR 1130'
 
 /** The trial won (game/trialFight.ts): the quest done. */
 export function wonTrial(): void {
+  // (his class's Trial skill, earned on the first win with this hero, whatever the quest: game/trialReward.ts)
+  earnTrialSkill();
   const q = trialsOf();
   if (q.done) return;
   q.done = true;
