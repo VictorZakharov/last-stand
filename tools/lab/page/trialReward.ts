@@ -6,6 +6,7 @@
 //   no binding takes it;
 // - the win (`wonTrial`) earns it: in his profile as saved, on its key in his bar and his saved loadout, the skill
 //   it displaced (bound there for the check) still his, in his book;
+// - its card shows by itself after the win, on its first step naming the skill, Next to the second, Got it away;
 // - a second win earns nothing.
 // Its canary forgets the earning (`REWARD_HOLD.forget`), so the second win earns it again: that must be caught.
 import type { Lab, Report } from './lab';
@@ -19,6 +20,10 @@ import { loadLoadout } from '../../../src/loot/loadout';
 import { wonTrial } from '../../../src/game/trialsQuest';
 import { REWARD_HOLD, type Earned } from '../../../src/game/trialReward';
 import { on } from '../../../src/events';
+import { nextSkillEarned, skillEarnedStep } from '../../../src/ui/screens/skillEarned/skillEarned';
+
+/** frames the card may take to show after a win where he stands (its wait, `SHOW_AFTER`, is 1.2 s) */
+const CARD_FRAMES = 150;
 
 /** What `lab trialreward` is asked. */
 export interface TrialRewardOptions { canary: boolean }
@@ -77,6 +82,21 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
     if (cookie !== standIn.impl) problems.push(`the saved loadout has ${cookie} on ${key}`);
     if (!saved.trialSkills?.includes(standIn.impl)) problems.push('the saved profile has not earned it');
     if (!displacedKept) problems.push(`${other.impl}, displaced, is no longer his`);
+    // its card, by itself
+    let shownAt = -1;
+    for (let frame = 0; frame < CARD_FRAMES && shownAt < 0; frame++) {
+      await lab.step(1);
+      if (skillEarnedStep() === 1) shownAt = frame;
+    }
+    const named = document.querySelector('#skill-earned .se-name')?.textContent ?? '';
+    lines.push(`its card: shown ${shownAt < 0 ? 'never' : `after ${shownAt} frames`}, naming "${named}"`);
+    if (shownAt < 0) problems.push('the card never showed after the win');
+    else if (named !== standIn.name) problems.push(`the card named "${named}", not "${standIn.name}"`);
+    nextSkillEarned();
+    const second = skillEarnedStep();
+    nextSkillEarned();
+    lines.push(`Next: step ${second}; Got it: ${skillEarnedStep() === 0 ? 'put away' : 'still up'}`);
+    if (shownAt >= 0 && (second !== 2 || skillEarnedStep() !== 0)) problems.push('its steps went wrong: Next or Got it');
     // a second win
     wonTrial();
     await lab.step(2);

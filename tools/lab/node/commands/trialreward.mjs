@@ -7,7 +7,7 @@ export default {
   summary: 'the Trial\'s reward: each class\'s skill named in `TRIAL_REWARDS` said wired or missing in this tree, '
     + 'then held with a stand-in on the hero in play (`--class`): locked before a win (out of his book, off its key, '
     + 'no binding takes it), earned by the win onto its key (his bar, his saved loadout and profile), the skill it '
-    + 'displaced still his, and a second win earning nothing; `--canary` forgets the earning, which must be caught',
+    + 'displaced still his, its card shown by itself after the win and stepped through, and a second win earning nothing; `--canary` forgets the earning, which must be caught',
   help: 'the Trial\'s skill earned once, on its key, the displaced skill kept',
   options: {
     canary: { kind: 'switch', help: 'the earning forgotten, so a second win earns it again: it must be caught' },

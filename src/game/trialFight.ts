@@ -158,6 +158,18 @@ backFrom(DEEP, () => {
   else if (!fight) void backToChamber();
 });
 
+/** The fight under way won at once, its guardians left to go under the way back's dark: PR 1286's `?go=win`
+ *  (game/pr1286Go.ts), so the reward can be tried without the fight. Whether there was a fight to win. */
+export function winTrialNow(): boolean {
+  const f = fight;
+  if (!f || (f.stage !== 'sentinels' && f.stage !== 'warden')) return false;
+  f.stage = 'over';
+  f.fell = G.time;
+  wonTrial();
+  banner('The Trial won', 'The lantern dims. The stone is yours to wake');
+  return true;
+}
+
 /** Each frame: the Warden's coming, a win, a fall. */
 export function updateTrial(dt: number): void {
   if (onTheWay()) updateRise(dt);

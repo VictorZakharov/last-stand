@@ -1,0 +1,20 @@
+// A Trial skill earned (ui/screens/skillEarned): a card in the middle over the room, in the modals' frame, gold for a
+// reward, as the artifact's. Drawn by the engine (`skillEarnedSheet.ts`); these rules are its page copy's.
+@use 'theme' as *;
+
+.se-box { width: 440px; border-color: rgba(255, 200, 90, .9); }
+.se-step { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.se-kicker { font: 700 13px/1.2 $font-display; letter-spacing: .16em; text-transform: uppercase; color: #ffc85a; }
+.se-icon { width: 88px; height: 88px; border-radius: 50%; }
+.se-icon i { display: block; width: 100%; height: 100%; background-size: cover; border-radius: 50%; }
+.se-name { font: 900 24px/1.15 $font-display; color: var(--accent); }
+.se-desc { font-size: 14px; line-height: 1.4; color: var(--ink); }
+.se-bar { font-size: 14px; line-height: 1.4; color: #ffe6b0; }
+.se-kept, .se-how2 { font-size: 13px; line-height: 1.4; font-style: italic; color: var(--ink-dim); }
+.se-how { font-size: 15px; line-height: 1.45; color: var(--ink); }
+.se-next, .se-ok { margin-top: 6px; min-width: 160px; }
+body.touch :is(.se-next, .se-ok) { min-height: calc(44px / var(--ui, 1)); }
+@media (max-height: 520px) {
+  .se-step { gap: 4px; }
+  .se-icon { width: 56px; height: 56px; }
+}
