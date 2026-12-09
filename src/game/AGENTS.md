@@ -167,7 +167,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   (`RISE.over`, `RISE.chest`), is drawn into the stone's black hole (`DRAWN`: `openMaw` in `world/trials/stone.ts`,
   shrunk to his feet's point by `Player.shrink` and carried to it by `Player.drift`, motes swirled in), then dark,
   and the way back is the same played out: the stone woken (twisting as when he touches it), the hole opened, and
-  he thrown out of it on an arc to his feet before it (`THROWN`), the hole shutting after.
+  he thrown out of it on an arc to his feet before it (`THROWN`), the hole shutting after. Floating (`Player.float`,
+  `entities/floatPose.ts`), his limbs hang loose and what he carries (`Model.carried`: the staff and the grimoire,
+  the bow, the arrow in hand and the quiver, the warrior's weapons and shield) is put away and his hands opened, from
+  a quarter of the float (from Kenneth: "When floating, remove staff/equipement"; it drifted beside him
+  before): back before every pose and as a float ends however it ends (`letDown`, `Player.reset`).
 - `useAim.ts`: what E is aimed at among the things in reach, a village object and a partner (from the owner's review of #1127: "In top down, mouse pointer wins. In 3rd or 1st person - either the direction of looking, or mouse again, if ALT is held"): from above the mouse, in the close views the crosshair or Alt's cursor (`altCursorAt`), on touch the way the hero faces (a tap on either uses it, as before). Each is an upright column scored alike (`aimScore`): one the aim's ray meets by the way along it, so a partner standing before the chest's wide pick column takes the pointer on him; one it misses past `MISSED` by its middle's distance from the aim on the screen. A score must be better by `STICK` to take E from what holds it (`aimTakes`), else with the look turned to where both score alike E traded every frame (`lab coop --scenarios inspect --canary`, `holdLooseAim`). The village says its object's score through `objectsAimedBy` (`game/keyTakers.ts`), the inspect screen weighs its partner's against it (`ui/screens/inspect`).
 - `village.ts`: a fire's floor with an object used at it is never sat on: it is left to that object at any
   distance (`fireLeftToItsObject`, told to the sit by `leaveSeatsTo` in `entities/sitting.ts`). Over the shoulder

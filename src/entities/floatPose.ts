@@ -1,9 +1,9 @@
 // A hero floating weightless (the Trial's rise, game/trialRise.ts; Kenneth's round 17, from his references: "a slow
 // drift with lag in the limbs"): laid over whatever the model posed this frame, the back arched, the head thrown back,
 // the arms hanging loose toward the ground and the legs trailing bent, each swaying slowly, the further from the body
-// the later (the lag); what he held let go to drift beside him, tumbling slowly, put back in his hand as he comes down.
+// the later (the lag); what he carries (his weapons, a shield, a quiver) put away while he floats, back as he lands.
 
-import { Mat4, Quat, Vec3 } from '../engine/api';
+import { poseHand, type Hand } from './models/hands';
 import type { Joints } from './models/rig';
 import type { Node } from '../engine/api';
 
@@ -48,54 +48,38 @@ export function floatLimbs(j: Joints, weight: number, t: number): void {
   }
 }
 
-/** where what he held drifts, from his chest (m: out to his right, up) and how fast it follows him there (1/s: it
- *  trails his drift) and turns (rad/s) */
-const LET_GO = { out: 0.55, up: 0.35, bob: 0.08, follow: 1.6, tumble: 0.35 };
+/** how far he floats (0 to 1) before what he carries is put away, and after which it's back as he comes down */
+const PUT_AWAY = 0.25;
 
-const _parent = new Mat4(), _world = new Mat4(), _pos = new Vec3(), _quat = new Quat(), _size = new Vec3();
-const _goal = new Vec3(), _spin = new Quat(), _axis = new Vec3(0.3, 0.2, 1).normalize();
+/** his hands floating, open and loose (`poseHand`'s curl and spread), each its curl swaying a little */
+const OPEN_HANDS = { curl: 0.45, spread: 0.12, sway: 0.05 };
 
-/** What a floating hero held, let go to drift beside him: each weapon's place in his hand kept as the model posed it,
- *  put back before the model poses it again. */
-export class LetGo {
-  private readonly kept = new Map<Node, { pos: Vec3; quat: Quat }>();
-  private readonly at = new Vec3();
-  private placed = false;
+/** Opens `hands` loose once what they held is put away (`weight` past `PUT_AWAY`): the warrior's stayed closed round
+ *  his hidden sword and shield, a fist round nothing. */
+export function openHands(hands: { L: Hand; R: Hand } | undefined, weight: number, t: number): void {
+  if (!hands || weight < PUT_AWAY) return;
+  poseHand(hands.L, OPEN_HANDS.curl + Math.sin(t * SWAY.rate) * OPEN_HANDS.sway, OPEN_HANDS.spread);
+  poseHand(hands.R, OPEN_HANDS.curl + Math.sin(t * SWAY.rate + 1.7) * OPEN_HANDS.sway, OPEN_HANDS.spread);
+}
 
-  /** Puts each weapon back where the model last posed it in his hand (before the model poses again). */
-  putBack(): void {
-    for (const [node, k] of this.kept) {
-      node.position.copy(k.pos);
-      node.quaternion.copy(k.quat);
-    }
-    this.kept.clear();
+/** What a floating hero carries (his weapons, a shield, a quiver: `Model.carried`), put away while he floats (from
+ *  Kenneth: "When floating, remove staff/equipement"), each brought back as it was before the model poses again. */
+export class PutAway {
+  private readonly hidden: Node[] = [];
+
+  /** Brings back each thing put away (before the model poses again, and as a float ends however it ends). */
+  bringBack(): void {
+    for (const node of this.hidden) node.visible = true;
+    this.hidden.length = 0;
   }
 
-  /** Lets `held` go at `weight` (0 in his hand, 1 drifting free) beside `chest` (world), right of `facing`. */
-  drift(held: readonly Node[], weight: number, chest: Vec3, facing: number, t: number, dt: number): void {
-    if (weight <= 0 || !held.length) {
-      this.placed = false;
-      return;
-    }
-    _goal.set(chest.x - Math.cos(facing) * LET_GO.out, chest.y + LET_GO.up + Math.sin(t * 0.7) * LET_GO.bob,
-      chest.z + Math.sin(facing) * LET_GO.out);
-    if (!this.placed) this.at.copy(_goal);
-    this.at.lerp(_goal, 1 - Math.exp(-LET_GO.follow * dt));
-    this.placed = true;
-    _spin.setFromAxisAngle(_axis, Math.sin(t * LET_GO.tumble) * 0.7);
-    for (const node of held) {
-      const parent = node.parent;
-      if (!parent || !node.visible) continue;
-      this.kept.set(node, { pos: node.position.clone(), quat: node.quaternion.clone() });
-      parent.updateWorldMatrix(true, false);
-      node.updateWorldMatrix(false, false);
-      // (held: where the hand has it; free: drifted off, turning slowly about its own middle)
-      node.matrixWorld.decompose(_pos, _quat, _size);
-      _pos.lerp(this.at, weight);
-      _quat.slerp(_spin.clone().multiply(_quat), weight);
-      _world.compose(_pos, _quat, _size);
-      _parent.copy(parent.matrixWorld).invert().multiply(_world);
-      _parent.decompose(node.position, node.quaternion, _size);
+  /** Puts away what of `carried` is shown, while he floats past `PUT_AWAY` (`weight`). */
+  hide(carried: readonly Node[], weight: number): void {
+    if (weight < PUT_AWAY) return;
+    for (const node of carried) {
+      if (!node.visible) continue;
+      node.visible = false;
+      this.hidden.push(node);
     }
   }
 }

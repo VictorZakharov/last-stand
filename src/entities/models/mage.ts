@@ -1600,7 +1600,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
 
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, palm, height: 2.0,
-    cloths, held: [staff],
+    cloths, carried: [staff, book],
     // (the longcoat, the shirt's red at the throat and the linings: his oxblood)
     dye: new Dye('red').cloth(coat, coatD, shirt, lining, hoodLining),
     setHair: head.setHair,
