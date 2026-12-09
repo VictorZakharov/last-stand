@@ -11,6 +11,16 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   4 cm of each other are one rune, and a fault names the mesh met (a chunk carries its mesh's name, `rayChunks.ts`):
   named, the shrines' "rings under stone" were their coping laid across them. Its canary lays a copy of a stair rune
   0.2 m along its face (across a joint) and one 3 cm off it.
+- `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
+  (round 18, Kenneth: no leg clipping through the tabard or plates): each tabard by its plate's outline and faces
+  in its joint's space, each tasset by the least radius of its shell in bins of angle and height, against the
+  thighs' and knees' vertices, every frame it isn't acting; past 1 cm is a fault, and its deepest frame is pictured
+  from either side (`trial-warden-walk-legs`). The tabards swung by the thigh's Euler before the leg IK read 55 to
+  106 cm: what hangs is posed after the IK, from the thighs' quaternions. Swung by the thighs alone a bent knee and
+  its calf still came 20 to 49 cm through: the tabards now swing the least that clears the legs' plates
+  (`clearSwing` in models/warden.ts) and ride out off the belt where a raised thigh's top meets them (`rideOut`),
+  the front one narrowed to hang between the thighs. A commit whose joints are unnamed reads nothing and says so.
+  Its canary (`--canary`) walks the Warden with what hangs held still (`GUARDIAN_WALK.skirts` 0): 118 cm.
 - `trialWalk.ts`: `lab trialfight`'s walk measure: a guardian set on a lane over the island's open south floor
   (`WALK_LANE` in trialFight.ts) walks at the hero, stood at its far end and seen from above, and its ankles are read
   as its model poses them for 180 frames after 60 to settle. A planted foot (its ankle within 1.5 cm of its lowest)

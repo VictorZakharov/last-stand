@@ -49,10 +49,13 @@ const GONE = 1e-3;
 /** the size of one tile of the carving on the armour (rig units: 0.72 m on the Warden) */
 const TILE = 0.5;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+/** how far before and behind the hips its tabards hang (rig units) */
+const TABARD_OFF = { front: 0.255, back: 0.235 };
 /** how it walks: `snap` 0 a smooth cycle, else snapped to steps of that many a cycle, and `ik` 1 its feet planted
  *  by the leg IK, 0 left to the cycle: the Sentinel's old walk was both, the glitch Kenneth saw (`lab trialfight`'s
- *  walk canary sets it back) */
-export const GUARDIAN_WALK = tunable('guardianWalk', { snap: 0, ik: 1 });
+ *  walk canary sets it back); `skirts` 1 its tabards and tassets swung off its thighs, 0 held still (the canary of
+ *  `lab trialfight`'s clipping read) */
+export const GUARDIAN_WALK = tunable('guardianWalk', { snap: 0, ik: 1, skirts: 1 });
 /** how long a guardian lies a kneeling statue's pose into its wake (shares of the wake): its helm lifting, the stone
  *  shuddering, rising off its knee, settled */
 const WAKE = { lift: 0.3, shudder: 0.45, rise: 0.82, settle: 1 };
@@ -61,6 +64,99 @@ const WAKE = { lift: 0.3, shudder: 0.45, rise: 0.82, settle: 1 };
  *  planted foot and its thighs swung 65 to 73 forward (Kenneth's round 16: "knees are going up to high"); kneeling
  *  takes it back off */
 const STAND_UP = 0.13;
+
+const _down = new Vec3();
+/** How far a thigh swings about the hips' x axis (rad, forward negative, as its `rotation.x`), read off its turn as
+ *  posed: the leg IK turns it by its quaternion after the cycle's Euler. */
+function swingOf(thigh: Node): number {
+  _down.set(0, -1, 0).applyQuaternion(thigh.quaternion);
+  return -Math.atan2(_down.z, -_down.y);
+}
+
+/** A grid of points over a leg's plates' face before (`side` 1) or behind (-1) them (rig units, in a thigh's or a
+ *  knee's space, `x` toward the body's middle, `legPoints` mirroring it for each leg): its thigh lames, its kneecap and its greave, each
+ *  an oval round its bone as `models/warden.ts` lays them; a tabard is swung clear of these (`clearSwing`). */
+function legFace(side: 1 | -1): { thigh: number[][]; knee: number[][] } {
+  const oval = (x: number, wide: number, deep: number): number => deep * Math.sqrt(Math.max(0, 1 - (x / wide) ** 2));
+  const across = [0, 0.04, 0.08, 0.12];
+  const thigh = [-0.1, -0.25, -0.4].flatMap((y) => across.map((x) => [x, y, side * (oval(x, 0.17, side > 0 ? 0.175 : 0.155) + 0.012)]));
+  const knee = [0.1, 0, -0.15, -0.3, -0.45].flatMap((y) => across.map((x) => {
+    const ridge = side > 0 ? 0.025 * Math.exp(-(x * x) / 0.0012) : 0;
+    const out = y >= 0 ? (side > 0 ? 0.18 : 0.15) : oval(x, 0.14, 0.15) + ridge + 0.01;
+    return [x, y, side * out];
+  }));
+  return { thigh, knee };
+}
+const LEG_FRONT = legFace(1), LEG_BACK = legFace(-1);
+/** how far a tabard is kept off the leg's plates (rig units), and the most it swings (rad): swung to clear the thighs'
+ *  tops by its hinge, the front one stood out level (round 18), so a point within `hinge` down it is left to the belt */
+const SKIRT_CLEAR = { gap: 0.02, most: 1.4, step: 0.01, hinge: 0.06, ride: 0.16 };
+/** how wide the front tabard is (rig units): between the thighs, whose plates' fronts stand 0.12 out at its middle;
+ *  at 0.27 it lay over both thighs, and a raised thigh came through it */
+const FRONT_WIDE = 0.15;
+/** how long the back tabard is, a share of the front's: at 0.8 a knee bent back to lift its foot came through its
+ *  foot (round 18) */
+const BACK_LONG = 0.5;
+/** how far a tasset follows its thigh forward: at 0.8 a raised thigh came 3 to 4 cm through its rim (round 18) */
+const TASSET_FOLLOWS = 1;
+const _r = new Vec3(), _k = new Vec3();
+
+/** The legs' plates' points before (or behind) them, in the hips' space, posed as they stand now. */
+function legPoints(legs: readonly { thigh: Node; knee: Node }[], front: boolean, out: Vec3[]): Vec3[] {
+  const at = front ? LEG_FRONT : LEG_BACK;
+  out.length = 0;
+  for (const { thigh, knee } of legs) {
+    // (the points' x toward the body's middle: given for a leg on +x, the left)
+    const inward = thigh.position.x > 0 ? -1 : 1;
+    for (const p of at.thigh) {
+      out.push(new Vec3(p[0] * inward, p[1], p[2]).applyQuaternion(thigh.quaternion).add(thigh.position));
+    }
+    for (const p of at.knee) {
+      _k.set(p[0] * inward, p[1], p[2]).applyQuaternion(knee.quaternion).add(knee.position).applyQuaternion(thigh.quaternion);
+      out.push(_k.clone().add(thigh.position));
+    }
+  }
+  return out;
+}
+
+/**
+ * The least swing (rad, from `from`) of a tabard hung at `pivot` (the hips' space) that keeps every point clear of
+ * its plate, `long` down it: before (`front`) each point must stand behind the plate's back face (`face`, its back
+ * from the joint), behind each before its face. Swung by the thighs alone, the knees and the calves came through it
+ * as the knees bent (round 18, Kenneth: "no leg clipping through the tabard"; `lab trialfight`).
+ */
+function clearSwing(points: readonly Vec3[], pivot: Vec3, long: number, half: number, front: boolean, face: number,
+  from: number): number {
+  for (let swing = from; swing < SKIRT_CLEAR.most; swing += SKIRT_CLEAR.step) {
+    // (its axes as swung: down it, and out of it on the body's side)
+    const down = front ? [Math.cos(swing), -Math.sin(swing)] : [Math.cos(swing), Math.sin(swing)];
+    const clear = points.every((q) => {
+      _r.copy(q).sub(pivot);
+      const along = -(_r.y * down[0] + _r.z * down[1]);
+      if (along < SKIRT_CLEAR.hinge || along > long || Math.abs(_r.x) > half + SKIRT_CLEAR.gap) return true;
+      const out = front ? _r.y * Math.sin(swing) + _r.z * Math.cos(swing) : -_r.y * Math.sin(swing) + _r.z * Math.cos(swing);
+      return front ? out <= face - SKIRT_CLEAR.gap : out >= face + SKIRT_CLEAR.gap;
+    });
+    if (clear) return swing;
+  }
+  return SKIRT_CLEAR.most;
+}
+
+/**
+ * How far a tabard hung at `rest` (the hips' space) rides out off the belt (rig units, along z: before + or behind -)
+ * to keep clear the points within `SKIRT_CLEAR.hinge` of its top, which no swing clears: a raised thigh's top lames
+ * come up there (round 18), so it's pushed out by them as a plate would be. At most `SKIRT_CLEAR.ride`.
+ */
+function rideOut(points: readonly Vec3[], rest: Vec3, half: number, front: boolean, face: number): number {
+  let ride = 0;
+  for (const q of points) {
+    _r.copy(q).sub(rest);
+    const below = -_r.y;
+    if (below < -SKIRT_CLEAR.gap * 2 || below > SKIRT_CLEAR.hinge * 2 || Math.abs(_r.x) > half + SKIRT_CLEAR.gap) continue;
+    ride = Math.max(ride, front ? _r.z - (face - SKIRT_CLEAR.gap) : face + SKIRT_CLEAR.gap - _r.z);
+  }
+  return Math.min(SKIRT_CLEAR.ride, ride) * (front ? 1 : -1);
+}
 
 /** A point of a shell moved by its rule (in place). */
 type Rule = (p: Vec3) => void;
@@ -618,6 +714,9 @@ function buildGuardian(kind: Guardian): Model {
   S.add(rivets(1.0, 0.012, belt, 0.011, 10, Math.PI * 1.5, Math.PI * 0.25), warden ? gold : dark, j.hips);
   // (the tassets: two overlapping plates over each thigh, hung on a joint each that the thigh swings)
   const tassetL = joint(j.hips, 0.13, -0.04, 0.02), tassetR = joint(j.hips, -0.13, -0.04, 0.02);
+  // (named for the lab, which reads the legs through them: `trialWalkClip.ts`)
+  tassetL.name = 'tassetL';
+  tassetR.name = 'tassetR';
   const tassetRule = (k: number): Rule => (p) => {
     // (round the thigh's front and side, its foot drawn to a point at its middle)
     const a = Math.atan2(p.x, p.z), point = Math.max(0, 1 - Math.abs(a - 0.65) / 1.0);
@@ -634,17 +733,21 @@ function buildGuardian(kind: Guardian): Model {
     trimPair(() => edge(1.1, -0.15, tassetRule(k), 0.008, 12, TASSET, -0.35), tassetL, tassetR, k === 1);
   }
   // (the tabards: a long pointed one before, a shorter behind, a narrow strip laid down the front's middle)
-  const tabardF = joint(j.hips, 0, -0.04, 0.215), tabardB = joint(j.hips, 0, -0.04, -0.2);
+  // (hung off the belt's face, clear of the thighs' plates: at 0.215 the front one lay on them stood still, 0.187 out,
+  // and a raised thigh came through its top, round 18)
+  const tabardF = joint(j.hips, 0, -0.04, TABARD_OFF.front), tabardB = joint(j.hips, 0, -0.04, -TABARD_OFF.back);
+  tabardF.name = 'tabardFront';
+  tabardB.name = 'tabardBack';
   const long = warden ? 0.82 : 0.44, wide = 0.27;
   const tabard = (len: number, w: number): [number, number][] => [
     [-w / 2, 0], [w / 2, 0], [w * 0.42, -len * 0.55], [w * 0.22, -len * 0.9], [0, -len], [-w * 0.22, -len * 0.9],
     [-w * 0.42, -len * 0.55],
   ];
-  plate(tabard(long, wide), 0.03, slate, tabardF, null, [0, 0, 0], [0, 0, 0], 0, 0, true);
-  plate(tabard(long * 0.72, wide * 0.42), 0.02, dark, tabardF, null, [0, -0.04, 0.02], [0, 0, 0], 0, 0, false);
-  plate(tabard(long * 0.8, wide * 1.05), 0.03, dark, tabardB, null, [0, 0, 0], [0, Math.PI, 0], 0, 0, true);
+  plate(tabard(long, FRONT_WIDE), 0.03, slate, tabardF, null, [0, 0, 0], [0, 0, 0], 0, 0, true);
+  plate(tabard(long * 0.72, FRONT_WIDE * 0.42), 0.02, dark, tabardF, null, [0, -0.04, 0.02], [0, 0, 0], 0, 0, false);
+  plate(tabard(long * BACK_LONG, wide * 1.05), 0.03, dark, tabardB, null, [0, 0, 0], [0, Math.PI, 0], 0, 0, true);
   for (const [y, k] of warden ? [[-0.2, 1], [-0.46, 0.75]] : [[-0.16, 0.85]]) {
-    S.pair(flatSwirl(0.088 * k, y, 0.042 * k, 1, 0.008), slate, tabardF, null, [0, 0, 0.004]);
+    S.pair(flatSwirl(0.045 * k, y, 0.025 * k, 1, 0.006), slate, tabardF, null, [0, 0, 0.004]);
   }
 
   // --- torso: a broad sculpted cuirass over the waist, a raised breastbone, a high collar, the lantern
@@ -856,6 +959,8 @@ function buildGuardian(kind: Guardian): Model {
   const root = j.root;
   root.scale.setScalar(C.scale);
   const legs = new LegIK(j);
+  const _ahead: Vec3[] = [], _behind: Vec3[] = [];
+  const _frontRest = tabardF.position.clone(), _backRest = tabardB.position.clone();
   const plates = [plateL, plateR];
 
   function animate(st: AnimState): void {
@@ -866,7 +971,8 @@ function buildGuardian(kind: Guardian): Model {
     // (heavy and planted, both: the leg IK holds each foot where it lands; snapped from beat to beat, the Sentinel's
     // legs jumped a sixth of a stride a frame, which read as glitching)
     const steps = GUARDIAN_WALK.snap, cycle = steps > 0 ? Math.round(st.phase / (Math.PI * 2 / steps)) * (Math.PI * 2 / steps) : st.phase;
-    walkCycle(j, cycle, st.move, { stride: warden ? 0.34 : 0.38, knee: 0.45, arm: warden ? 0.2 : 0.16, bob: warden ? 0.03 : 0.025 });
+    // (a heavy stride, round 18: shorter, its thighs swung less far)
+    walkCycle(j, cycle, st.move, { stride: warden ? 0.3 : 0.33, knee: 0.45, arm: warden ? 0.2 : 0.16, bob: warden ? 0.03 : 0.025 });
     // (its weight: the body sinking onto each foot as it lands and rolling over it, the chest turning against the
     // hips, leaning into the walk)
     const roll = Math.sin(cycle), m = st.move;
@@ -960,16 +1066,23 @@ function buildGuardian(kind: Guardian): Model {
       }
     }
     if (st.hit > 0) j.spine.rotation.x += -0.12 * st.hit;
-    // (the tabards and tassets kept off the thighs as they swing)
-    tabardF.rotation.x = -Math.max(0, -j.thighL.rotation.x, -j.thighR.rotation.x) * 0.85;
-    tabardB.rotation.x = Math.max(0, j.thighL.rotation.x, j.thighR.rotation.x) * 0.85;
-    tassetL.rotation.x = Math.min(0, j.thighL.rotation.x) * 0.8;
-    tassetR.rotation.x = Math.min(0, j.thighR.rotation.x) * 0.8;
     if (st.dead >= 0) {
       deathFall(j, st.dead, 1);
       legs.reset();
     } else if (legW <= 0 || lifted || !GUARDIAN_WALK.ik) legs.reset();
     else legs.update(st.dt, st.phase, st.dead, legW);
+    // (the tabards and tassets kept off the thighs as they swing: after the leg IK, which turns the thighs again to
+    // plant the feet; turned by the cycle's thighs before it, the knees came through them, round 18)
+    const skirts = GUARDIAN_WALK.skirts, swingL = swingOf(j.thighL), swingR = swingOf(j.thighR);
+    const legsNow = [{ thigh: j.thighL, knee: j.kneeL }, { thigh: j.thighR, knee: j.kneeR }];
+    const fore = Math.max(0, -swingL, -swingR) * 0.85, aft = Math.max(0, swingL, swingR) * 0.85;
+    const ahead = legPoints(legsNow, true, _ahead), behind = legPoints(legsNow, false, _behind);
+    tabardF.position.z = TABARD_OFF.front + (skirts ? rideOut(ahead, _frontRest, FRONT_WIDE / 2, true, -0.03) : 0);
+    tabardB.position.z = -TABARD_OFF.back + (skirts ? rideOut(behind, _backRest, wide * 0.525, false, 0.03) : 0);
+    tabardF.rotation.x = -(skirts ? clearSwing(ahead, tabardF.position, long, FRONT_WIDE / 2, true, -0.03, fore) : 0);
+    tabardB.rotation.x = skirts ? clearSwing(behind, tabardB.position, long * BACK_LONG, wide * 0.525, false, 0.03, aft) : 0;
+    tassetL.rotation.x = Math.min(0, swingL) * TASSET_FOLLOWS * skirts;
+    tassetR.rotation.x = Math.min(0, swingR) * TASSET_FOLLOWS * skirts;
     // its plates cracked off by its phases; the lantern brighter as they go, and pulsing slowly while open
     const phaseNow = st.boss?.phase ?? 0, open = (st.boss?.weak ?? 0) > 0;
     plates.forEach((p, i) => p.scale.setScalar(warden && phaseNow > i ? GONE : 1));

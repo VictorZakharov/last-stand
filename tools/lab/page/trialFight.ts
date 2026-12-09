@@ -352,7 +352,7 @@ async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy |
 }
 
 /** The Warden's entrance and it close up. */
-async function wardenClose(lab: Lab, seen: Seen, warden: Enemy): Promise<void> {
+async function wardenClose(lab: Lab, seen: Seen, warden: Enemy, canary: boolean): Promise<void> {
   await standBefore(lab, warden.pos, 9, 'third');
   await lab.step(Math.round(TRIAL_FIGHT.enters * 0.3 * FPS), kept);
   await shot(lab, seen, 'trial-warden-comes', 'the Warden striding in, its runes round it');
@@ -360,8 +360,22 @@ async function wardenClose(lab: Lab, seen: Seen, warden: Enemy): Promise<void> {
   if (warden.invulnerable) seen.problems.push('the Warden was still struck-proof after its entrance');
   for (const e of foesOf('sentinel')) if (e.alive) e.takeDamage(e.maxLife * 4);
   // (its walk, its attacks held off)
-  const walk = await readWalk(lab, warden, atLane(warden), standFor(lab, warden), () => { warden.cd = 99; });
+  const walk = await readWalk(lab, warden, atLane(warden), standFor(lab, warden), () => { warden.cd = 99; },
+    'trial-warden-walk-legs');
   seen.lines.push(walkLine('the Warden', walk, seen.problems));
+  if (walk.pictured) seen.moments.push(walk.pictured);
+  // (its canary: the tabards and tassets held still, which the thighs must then read through)
+  if (canary) {
+    Object.assign(GUARDIAN_WALK, { skirts: 0 });
+    try {
+      const still = await readWalk(lab, warden, atLane(warden), standFor(lab, warden), () => { warden.cd = 99; });
+      const line = walkLine('the Warden (skirts still)', still, []);
+      if (still.clip.frames) seen.lines.push(`${line}: canary caught`);
+      else seen.problems.push(`canary missed: its legs never read through its still tabards and tassets (${line})`);
+    } finally {
+      Object.assign(GUARDIAN_WALK, { skirts: 1 });
+    }
+  }
   await standBefore(lab, HELD_AT, 5.5, 'third', 0.4);
   warden.cd = 99;
   await lab.step(SETTLE, holding(warden));
@@ -535,7 +549,7 @@ export async function trialFight(lab: Lab, options: TrialFightOptions): Promise<
   for (const view of DEEP_WIDE) seen.moments.push(await fromFreeCamera(lab, view.label, view.from, view.to, view.note));
   const warden = await sentinels(lab, seen, options.canary);
   if (warden) {
-    await wardenClose(lab, seen, warden);
+    await wardenClose(lab, seen, warden, options.canary);
     for (const which of ATTACKS) await attack(lab, seen, warden, which);
     const held = await behindColumn(lab, warden, false);
     seen.lines.push(held.line);
