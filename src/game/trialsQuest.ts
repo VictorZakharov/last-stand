@@ -34,9 +34,10 @@ declare module '../events' {
 
 /** The quest as a hero keeps it: taken up, the chamber found (its step done), the stone touched (its card seen: the
  *  tracker lets the quest go till part 2 opens the trial) and the trial won (part 2); the Sunken Key given with it and
- *  the sunken door opened by it (round 20: a quest taken up before the key was read as given it, its door still shut). */
+ *  the sunken door opened by it (round 20: a quest taken up before the key was read as given it, its door still shut);
+ *  the Stone Chamber woken by his first way down into it (round 21: `woke`, its cutscene game/chamberWake.ts's). */
 export interface TrialsQuestState {
-  started: boolean; found: boolean; touched?: boolean; done: boolean; key?: boolean; open?: boolean;
+  started: boolean; found: boolean; touched?: boolean; done: boolean; key?: boolean; open?: boolean; woke?: boolean;
 }
 
 /** the quest's API where the lab reads it (`G.trialsQuest`: missing on a tree without it, read as "not in this tree") */
@@ -54,8 +55,8 @@ export interface TrialsQuestApi {
 }
 
 /** where a hero's ruins stand: the quest not begun (dormant, sealed), begun with the key in hand (still dormant, the
- *  door to unlock), or the door opened (alive) */
-export type RuinsState = 'dormant' | 'key' | 'open';
+ *  door to unlock), the door opened (alive, the chamber below still asleep), or the chamber woken too (awake) */
+export type RuinsState = 'dormant' | 'key' | 'open' | 'awake';
 
 const fresh = (): TrialsQuestState => ({ started: false, found: false, done: false });
 
@@ -81,8 +82,9 @@ export function trialsOf(): TrialsQuestState {
 function putRuins(q: TrialsQuestState, state: RuinsState): void {
   q.started = state !== 'dormant';
   q.key = state !== 'dormant';
-  q.open = state === 'open';
-  if (state !== 'open') q.found = q.touched = false;
+  q.open = state === 'open' || state === 'awake';
+  q.woke = state === 'awake';
+  if (!q.open) q.found = q.touched = false;
 }
 
 /** wave 15 reached on a battleground by this hero: banked, reached or his best anywhere (training never counts) */
@@ -116,6 +118,23 @@ export function openRuins(): void {
   const q = trialsOf();
   if (q.open) return;
   q.open = true;
+  save();
+}
+
+/** the chamber woken for this page alone, by PR 1286's `?go=` (its cutscene skipped with the walk) */
+let pageWoke = false;
+/** For PR 1286's `?go=` and the lab's pages that go down: the chamber taken as awake for this page. */
+export function wakeChamberForPage(): void { pageWoke = true; }
+
+/** The Stone Chamber awake: woken by his first way down (for good, saved), or for the page. */
+export const chamberAwake = (): boolean => trialsOf().woke === true || pageWoke;
+
+/** The chamber woken for good (game/chamberWake.ts, as its cutscene begins: a cutscene cut short or a page closed
+ *  leaves it awake). */
+export function wakeChamber(): void {
+  const q = trialsOf();
+  if (q.woke) return;
+  q.woke = true;
   save();
 }
 

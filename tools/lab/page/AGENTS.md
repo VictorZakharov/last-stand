@@ -60,6 +60,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
+- `chamberWake.ts` (`lab chamberwake`): the chamber asleep read as drawn (shards by name off the altar or not, the
+  risers' tops against the water, the faders' opacity, the shaft's, the cleft's scale), the beam's first frame
+  found by holding the cutscene's clock at every half frame over the hit (`SONG_HIT`, the music tool's onset, not
+  `BEAM.at`, which the canary moves), every shot held at its middle, the still cut, a real walk to the mouth by
+  `walkTo` (W held is screen-relative, and walked nowhere near it), Space, then awake and each trick asked for.
+  Other pages that go down call `wakeChamber()` so the waking never seizes them. Canaries: `asleep`, `beam`.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw
   at its first draw; a canary of a three material of its own (sheen, iridescence) makes no pipeline of its own there,

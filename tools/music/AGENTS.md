@@ -6,6 +6,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
 - **The pieces are never committed**: they are the owner's WAVs, and what the tool writes stays in its own `out/`.
 - **A track made again prints its loop**, which goes in `TRACKS` (`src/data/music.ts`); then run `npm run lab -- music` to hear it played as the game plays it.
+- `onsets` (`onsets.ts`) lists the strongest onsets near a time (a spectral flux at hop 256, each with its rise in
+  dB): the chamber's beam strikes on the one it found at 34.011 s in "chamber-awakening" (round 21). `--canary`
+  shifts the piece 250 ms and must find the onset moved with it.
 - `seam --canary` must catch a seam put 37 ms off: a check that hears nothing there measured nothing.
 - **No Python** (#975): the tool was Python on librosa, scipy and soundfile until then, and `dsp/` ports what it took
   from them line by line, librosa 0.11's defaults and quirks with it, since they place the beats and the loops:

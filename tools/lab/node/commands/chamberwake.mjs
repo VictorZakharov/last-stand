@@ -1,0 +1,31 @@
+// `npm run lab -- chamberwake`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
+import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { COMMON_OPTIONS } from '../optionKit.mjs';
+
+/** the canaries it plays */
+const CANARIES = ['asleep', 'beam'];
+
+/** `lab chamberwake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
+export default {
+  summary: 'the Stone Chamber asleep till his first way down, then woken to its song (round 21): asleep, the shards '
+    + 'lying on the altar, the Wardens and towers under the water, no fall, seam, beam or cleft; the beam\'s first '
+    + 'frame within one frame of the song\'s hit (34.011 s, stepped a frame at a time); every shot held at its middle '
+    + 'and pictured, its shot the one the list says, none past 5 s, the hero posed; the still cut; walked to the '
+    + 'tunnel\'s mouth for real, which begins it, and Space skipping it; then awake, and each of the stone\'s tricks. '
+    + '`--canary asleep` draws the asleep chamber awake, `--canary beam` moves the beam a quarter second: each must be '
+    + 'caught',
+  help: 'the chamber asleep, the beam on the song\'s hit, its waking shot by shot, the chamber awake and its tricks',
+  options: {
+    canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },
+    ...COMMON_OPTIONS,
+  },
+  each(side, options) {
+    const canary = options.canary ?? null;
+    return side.command('chamberWake', { canary });
+  },
+  finish(results, options, session) {
+    return textWithMoments(results, session.outFor('chamberwake'), session.browser);
+  },
+  textOf: asText,
+  problemsOf: problemsIn,
+};

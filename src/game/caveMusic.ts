@@ -5,6 +5,7 @@ import { G } from '../state';
 import { CAVE, FADES } from '../data/music';
 import type { MusicWanted } from '../core/music';
 import { TRIAL } from './trialState';
+import { chamberWakeMusic, chamberWakeReady } from './chamberWake';
 
 /** the rooms below the village where the cave's music plays */
 const BELOW = ['trials', 'trialsDeep'];
@@ -13,7 +14,10 @@ const BELOW = ['trials', 'trialsDeep'];
 export function caveMusic(): MusicWanted | null {
   const room = G.arena?.room ?? null;
   if (G.mode !== 'menu' || room === null || !BELOW.includes(room)) return null;
-  const ready = [CAVE.chamber, CAVE.deep];
+  // (the chamber's waking plays its own song; kept decoded below while the chamber sleeps, game/chamberWake.ts)
+  const waking = chamberWakeMusic();
+  if (waking) return waking;
+  const ready = [CAVE.chamber, CAVE.deep, ...chamberWakeReady()];
   // (the Deep's fight music once the fight is on, never as he's put down or the Deep is loaded: round 19)
   if (room === 'trialsDeep' && TRIAL.on) return { track: CAVE.deep, fade: FADES.battle, ready };
   return { track: CAVE.chamber, fade: FADES.lobby, ready };

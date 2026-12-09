@@ -14,6 +14,7 @@ npm run music -- map piece.wav                                    # its self-sim
 npm run music -- make piece.wav src/audio/music/x.mp3 --from 9.46 --to 77.34   # the track, its seam checked
 npm run music -- seam src/audio/music/x.mp3 --start 11.9592 --end 79.8399 --canary
 npm run music -- levels src/audio/music/*.mp3                     # how loud each is
+npm run music -- onsets src/audio/music/x.mp3 --near 34 --canary # its strongest onsets round 34 s
 ```
 
 ## How a track is made

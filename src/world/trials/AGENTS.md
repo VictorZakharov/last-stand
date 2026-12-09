@@ -103,6 +103,18 @@ very tall, its edge guarded but the drop plain).
   pebbles cast no shadow (`chips`). The island's, the rim's (they were 78 meshes of their own in the
   loose grey) and 14 round the altar merge into one mesh, the tunnel's rockfall into another, in `M.stones`.
   `weatheredBoulder`'s size is a piece's reach from its middle, as the chamber's always were.
+- `chamberWake.ts`: the chamber asleep and waking (round 21): one `ChamberLook` (0 asleep to 1 awake: the
+  Wardens, the towers, the kerb and flagstones settled, the fall, the seam, the roof's cleft, and the stone's
+  `STONE_WAKE` in `stone.ts`) sets every part, found by name in the built room before its merge (`readyWake`, each
+  kept out of it, `moving`). **Nothing asleep is hidden**: a hidden mesh compiles nothing, and its pipeline was
+  first asked for mid-cutscene. The Wardens and the towers are sunk 2 m under the water (opaque), not under the floor
+  alone (a Warden 34 m tall still stood across the drop), the fall and the seam faded to none, the cleft scaled to
+  a thousandth, the shockwave held at a hundredth. Each part's matrix is made as it's placed (the room freezes
+  what it builds). The room steps the waking and draws its look in an updater pushed before the stone's
+  (`houses/trials.ts`): after it, the stone read the frame before's look and the beam struck a frame late
+  (`lab chamberwake`'s sync read 16.7 ms off the hit, 8.3 now). The Deep's stone is awake as built (`WOKEN`).
+  Awake, the stone plays tricks (`askTrick`, `TRICK`): its shards toward him as he comes near, a spiral when
+  touched, a slow ring every 22 to 36 s, each eased in and out over 4.2 s.
 - `crystals.ts`, `gridGround.ts`: every shaft of a cluster grown out of rock is rooted in it as drawn (round 17, Kenneth: "Some crystals appear to be floating still", a tower's face cluster seen from below, its shafts' open feet before the face and one stabbing in through it). A cluster's shafts stood on a plane square to its way out: on a tower's face, tilted up off it and flat across its curve, the lower and outer feet in the air. Now each shaft starts in its rock's heart (`ROOT.foot`) and is pushed back along itself till every corner of its foot is `ROOT.sunk` inside its ground (`rooted`), and is left out where it can't be, where too little of it would show, or where past coming out it runs into the rock again (a shaft leaning across a tower's curve). The ground is read off the drawn facets (`gridGround`: the triangles between the grid's nodes along the way into the rock, the towers', walls', roof's and cliffs'), never the smooth shape their nodes come from: a wall's facets are metres across and cut far inside its bumps, and 25 cm of sinking buried most small shafts. A line through a tower's axis met its far side under its broken top: a hit counts only among the cells round the point. A tower's top rim stood below the row under it, its skin folded back on itself; its break is eased in over its top rows now (`brokenHeight`), the rim at the same heights. The tower faces' clusters spread no wider than the face (`TOWER_CROWN.faceSpread`) and the cliffs' sit on the cliff as drawn. Some 950 of the 1,600 shafts are left, most of those left out buried before. Rooting costs some 140 ms of the room's build (about 2 s in a dev page, the same before within its noise). Dev builds record each cluster and the rock it grows out of as drawn (`growsOn`, `CRYSTALS_GROWN`) for `lab trials` to check.
 - `dressed.ts`: a dressed stone block (`dressedBlock`, round 15), what the old builders cut: a box in rows every
   11 cm, its edges rounded, worn and chipped by noise, painted in its vertices (a paler worn face, dark in its joints,

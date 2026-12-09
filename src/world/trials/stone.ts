@@ -13,9 +13,10 @@ import { STONE } from '../../data/houses/trials';
 import { CHAMBER } from '../../data/trials';
 import { canvasOf, ctx2d, granite, pbrMaterialMaps, runeCircle, textureFromCanvas, veins } from '../../core/textures';
 import { nearGlow } from '../../core/materials';
-import { mulberry, TAU } from '../../util';
+import { mulberry, rand, TAU } from '../../util';
 import { boulderGeo, type Updater } from '../props';
 import { G } from '../../state';
+import { col, particles } from '../../fx/particles';
 import { stoneSounds } from '../../core/sounds/stone';
 import { altar, ALTAR_ROUND, SUNK } from './altar';
 import { keepApart } from '../rooms';
@@ -36,7 +37,42 @@ let touchedAt = -Infinity, wakeAsked = false;
 export function wakeStone(): void {
   wakeAsked = true;
   stoneSounds.wake();
+  askTrick('spiral');
 }
+
+/**
+ * How far the stone is woken (round 21, Kenneth: the chamber asleep till he first comes down, then waking to the
+ * song; game/chamberWake.ts eases each; 1 is awake, as it was built): its veins' and its runes' glow, how far it has
+ * risen off the altar it rests on, each shard's share of the way from its heap on the altar up into its orbit (one
+ * number for all, or one a shard), its rings', the shaft of light's, and the shockwave's spread as the shards take
+ * flight (0 none, rising to 1 as it spreads and fades).
+ */
+export const STONE_WAKE: {
+  veins: number; afloat: number; shards: number | readonly number[]; rings: number; beam: number; shock: number;
+} = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0 };
+/** the stone as built, awake: what the Deep's reads */
+const WOKEN: typeof STONE_WAKE = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0 };
+/** how many shards float round it (`lab chamberwake` reads them by name, `shard k`) */
+export const SHARDS = 9;
+/** how it rests asleep: its height over the altar's top (m) and how far it leans (rad about z) */
+const REST = { over: 0.95, lean: 1.2 };
+/** the shockwave: its reach at its widest (m) and its ring's width (m) */
+const SHOCK = { reach: 9, wide: 0.5 };
+
+/**
+ * Its tricks once awake (round 21: "the stone does tricks now and then; one in answer to use, and one when he comes
+ * near"): its shards wound into a rising spiral round it (touched), drawn toward him and back (as he comes near), or
+ * laid out in a flat ring that turns (now and then, every `every` s or so). Each is `for` s, eased in and out, as
+ * slow as its veins' breath: nothing flashes.
+ */
+export type Trick = 'spiral' | 'greet' | 'ring';
+const TRICK = { for: 4.2, every: [22, 36] as const, ring: 2.0, spiral: { reach: 1.5, rise: 2.4, turns: 1.5 } };
+/** the trick asked for, played from its next frame (none while it's asleep) */
+let trickAsked: Trick | null = null;
+/** The stone asked to play `trick` (`lab chamberwake` asks for each). */
+export function askTrick(trick: Trick): void { trickAsked = trick; }
+/** the trick it plays now and how far through it is (0 to 1), or null: for a harness */
+export let trickNow: { trick: Trick; share: number } | null = null;
 /** what draws its shards off it (Kenneth's round 15: "the rocks that float around the big rock go around you and lift
  *  you up"): the place they circle instead (his chest, in the world), and how far they've gone to it (0 to 1) */
 const PULL = { to: new Vec3(), share: 0 };
@@ -149,6 +185,31 @@ function shaftGeometry(): Geometry {
   return g;
 }
 
+/** Where shard `k` stands in `trick` at `t`, `share` of the way through it (the stone's frame), into `into`. */
+function trickSpot(trick: Trick, k: number, t: number, share: number, toward: Vec3, into: Vec3): Vec3 {
+  const u = k / SHARDS;
+  if (trick === 'spiral') {
+    const a = (u * TRICK.spiral.turns + share) * TAU, r = TRICK.spiral.reach * (1.2 - u * 0.5);
+    return into.set(Math.sin(a) * r, STONE.float - 1.2 + u * TRICK.spiral.rise, Math.cos(a) * r);
+  }
+  if (trick === 'ring') {
+    const a = u * TAU + t * 0.6;
+    return into.set(Math.sin(a) * TRICK.ring, STONE.float + 0.2, Math.cos(a) * TRICK.ring);
+  }
+  // (greet: gathered in a fan on his side of it, at his chest's height, bobbing)
+  const fan = (u - 0.5) * 1.6, side = Math.atan2(toward.x, toward.z) + fan;
+  return into.set(Math.sin(side) * 2.3, 1.5 + 0.25 * Math.sin(t * 1.2 + k), Math.cos(side) * 2.3);
+}
+
+/** A mote of light left behind a shard in flight, at `at` (the stone's frame). */
+function trail(at: Vec3): void {
+  particles.glow.spawn({
+    x: STONE.x + at.x, y: at.y, z: STONE.z + at.z, vx: rand(-0.05, 0.05), vy: rand(-0.05, 0.08), vz: rand(-0.05, 0.05),
+    life: rand(0.6, 1.1), size: rand(0.05, 0.08), sizeEnd: 0.01,
+    color: col(CHAMBER.core, 0.8), colorEnd: col(CHAMBER.vein, 0.05), gravity: 0, drag: 0.4,
+  });
+}
+
 /** What the stone gives the room: its group (by name `waking stone`) and what its lights follow. */
 export interface WakingStone {
   group: Node;
@@ -255,17 +316,34 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     turn.add(head);
     return { turn, round };
   });
-  // --- shards of its rock floating round it, each on its own slow orbit ---
-  const shards = Array.from({ length: 9 }, (_, k) => {
+  // --- shards of its rock floating round it, each on its own slow orbit; asleep, heaped on the altar round it ---
+  const heapRng = mulberry(8161);
+  const shards = Array.from({ length: SHARDS }, (_, k) => {
     const piece = new Mesh(boulderGeo(900 + k, 1, 1), body);
+    piece.name = `shard ${k}`;
     const s = 0.1 + rng() * 0.14;
     piece.scale.set(s, s * (1.6 + rng()), s * 0.9);
     stone.add(piece);
+    // (where it lies asleep: round the stone's foot on the altar's top, a few on others, tipped over)
+    const lie = (k / SHARDS) * TAU + heapRng() * 0.5, lieR = 0.85 + heapRng() * 0.3;
+    const heap = new Vec3(Math.sin(lie) * lieR, PEDESTAL.high + s * 0.55 + (k % 4 === 3 ? s * 1.1 : 0), Math.cos(lie) * lieR);
     return {
       piece, size: piece.scale.clone(), r: 1.8 + rng() * 1.2, y: STONE.float - 1.0 + rng() * 2.6, at: rng() * TAU,
       speed: (0.08 + rng() * 0.1) * (k % 3 ? 1 : -1), spin: (rng() - 0.5) * 0.6, phase: rng() * TAU,
+      heap, lying: new Vec3(1.4 + heapRng(), heapRng() * TAU, 0.3 + heapRng()),
     };
   });
+  // (the shockwave as its shards take flight: a flat ring of light spreading over the altar, in the rings' own look so
+  // it's no pipeline of its own, held at a hundredth till it's wanted so it's drawn and readied with the room)
+  const shockLook = nearGlow(new UnlitMaterial({
+    map: fadePicture(false), color: new Color(CHAMBER.core).multiplyScalar(2.2), transparent: true, opacity: 0.01,
+    blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+  }));
+  const shock = new Mesh(arc(1, SHOCK.wide, TAU, 96), shockLook);
+  shock.name = 'shockwave';
+  shock.position.y = PEDESTAL.high + 0.05;
+  shock.scale.setScalar(0.3);
+  stone.add(shock);
   if (!afloat) {
     floating.visible = false;
     for (const ring of rings) ring.turn.parent!.visible = false;
@@ -281,11 +359,15 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
   stone.add(shaft);
   keepApart(stone);
   let glow = 0, stirred = 0, turned = 0, ringTurn = 0, shardTurn = 0, near = false;
+  let trick: { trick: Trick; at: number } | null = null, nextTrick = rand(...TRICK.every);
   touchedAt = -Infinity;
+  const towardHim = new Vec3(), spot = new Vec3();
   updaters.push((dt, t) => {
+    // (the Deep's altar and shaft are awake as built: the chamber's waking is the chamber's own)
+    const wake = afloat ? STONE_WAKE : WOKEN;
     // (how near he is: woken to him within STIR.near, let go past STIR.far, eased either way)
     const p = G.player?.pos, d = p ? Math.hypot(p.x - STONE.x, p.z - STONE.z) : Infinity;
-    if (!near && d < STIR.near) { near = true; stoneSounds.stir(); }
+    if (!near && d < STIR.near) { near = true; stoneSounds.stir(); askTrick('greet'); }
     else if (near && d > STIR.far) near = false;
     stirred += ((near ? 1 : 0) - stirred) * Math.min(1, dt / STIR.ease);
     if (wakeAsked) { wakeAsked = false; touchedAt = t; }
@@ -297,6 +379,24 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       else { swell = Math.sin(Math.PI * w); twist = WAKE.twist * w * w * (3 - 2 * w); }
     }
     glow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse);
+    // (asleep: no tricks; awake: the one asked for, else one now and then)
+    const awake = wake.veins > 0.99 && wake.afloat > 0.99;
+    if (!awake) trickAsked = null;
+    else {
+      nextTrick -= dt;
+      if (!trickAsked && !trick && nextTrick <= 0) trickAsked = 'ring';
+      if (trickAsked && !trick) trick = { trick: trickAsked, at: t };
+      trickAsked = null;
+    }
+    const playing = trick ? Math.min(1, (t - trick.at) / TRICK.for) : 0;
+    if (trick && playing >= 1) {
+      trick = null;
+      nextTrick = rand(...TRICK.every);
+    }
+    trickNow = trick && { trick: trick.trick, share: playing };
+    const trickWeight = trick ? Math.sin(Math.PI * playing) ** 2 : 0;
+    if (p && trick?.trick === 'greet') towardHim.set(p.x - STONE.x, 0, p.z - STONE.z).normalize();
+    const veins = wake.veins, lifted = wake.afloat, risen = lifted * lifted * (3 - 2 * lifted);
     // (its black hole: grown out of it as it opens, the disc spun faster the wider it is, its veins let go)
     const open = mawOpen * mawOpen * (3 - 2 * mawOpen);
     hole.scale.setScalar(Math.max(0.02, MAW.round * open));
@@ -307,13 +407,17 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     whirl.rotation.y -= dt * MAW.spin * (0.3 + 0.7 * open);
     discLook.opacity = Math.max(0.01, open);
     const crack = cracked * cracked * (3 - 2 * cracked);
-    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell + CRACK.body * crack) * (1 - 0.9 * open);
+    body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell + CRACK.body * crack) * (1 - 0.9 * open)
+      * (0.02 + 0.98 * veins);
     crackLook.opacity = Math.max(0.01, CRACK.glow * crack * (1 - open));
-    weave.opacity = (0.3 + 0.55 * (1 - glow)) * (1 + 0.3 * stirred);
-    floating.position.y = STONE.float + BODY.bob * Math.sin(t * TAU / BODY.bobFor) + STIR.lift * stirred + WAKE.rise * swell;
-    turned += dt * (0.09 + STIR.spin * stirred);
+    weave.opacity = (0.3 + 0.55 * (1 - glow)) * (1 + 0.3 * stirred) * veins;
+    runes.opacity = veins;
+    // (asleep it rests leaning on the altar; woken, it rises to float, its bob and stir with it)
+    const aloft = STONE.float + BODY.bob * Math.sin(t * TAU / BODY.bobFor) + STIR.lift * stirred + WAKE.rise * swell;
+    floating.position.y = PEDESTAL.high + REST.over + (aloft - PEDESTAL.high - REST.over) * risen;
+    turned += dt * (0.09 + STIR.spin * stirred) * risen;
     floating.rotation.y = turned + twist;
-    floating.rotation.z = 0.08 * swell * Math.sin(t * 1.3);
+    floating.rotation.z = 0.08 * swell * Math.sin(t * 1.3) + REST.lean * (1 - risen);
     // (cracking, it shudders: more as it nears bursting)
     if (crack > 0) {
       floating.position.x = CRACK.shake * crack * Math.sin(t * CRACK.rate);
@@ -322,13 +426,42 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     swirl.rotation.y = -t * 0.12 - turned * 0.4;
     ringTurn += dt * (1 + 1.2 * stirred + 2 * swell);
     shardTurn += dt * (1 + 0.8 * stirred + 1.5 * swell);
-    for (const ring of rings) ring.turn.rotation.y = ringTurn * TAU / ring.round;
+    const ringsUp = wake.rings * wake.rings * (3 - 2 * wake.rings);
+    for (const ring of rings) {
+      ring.turn.rotation.y = ringTurn * TAU / ring.round;
+      ring.turn.scale.setScalar(Math.max(0.01, ringsUp));
+      // (shrunk asleep, never hidden: a hidden mesh compiles nothing)
+      ring.turn.parent!.visible = afloat;
+    }
+    // (the shockwave spreading as its shards take flight, fading as it goes)
+    const spread = wake.shock;
+    shock.scale.setScalar(0.3 + SHOCK.reach * spread);
+    shockLook.opacity = spread > 0 && spread < 1 ? Math.max(0.01, 0.9 * (1 - spread) ** 1.5) : 0.01;
     const pulled = PULL.share, eased = pulled * pulled * (3 - 2 * pulled);
     shards.forEach((s, k) => {
       const a = s.at + shardTurn * s.speed;
       const out = 1 + 0.12 * stirred + 0.3 * swell;
       s.piece.position.set(Math.sin(a) * s.r * out, s.y + 0.18 * Math.sin(t * 0.5 + s.phase) + STIR.lift * stirred, Math.cos(a) * s.r * out);
       s.piece.rotation.set(t * s.spin, t * s.spin * 0.7 + s.phase, 0.3);
+      // (a trick: each shard drawn to its place in it and back, `trickWeight` of the way)
+      if (trick && trickWeight > 0) {
+        trickSpot(trick.trick, k, t, playing, towardHim, spot);
+        s.piece.position.lerp(spot, trickWeight);
+      }
+      // (asleep, on its heap; woken, up off it on an arc to its orbit, a trail of light behind it as it flies)
+      const share = typeof wake.shards === 'number' ? wake.shards : wake.shards[k] ?? 1;
+      if (share < 1) {
+        const up = share * share * (3 - 2 * share);
+        spot.copy(s.heap).lerp(s.piece.position, up);
+        spot.y += Math.sin(Math.PI * up) * 0.8;
+        s.piece.position.copy(spot);
+        s.piece.rotation.set(
+          s.lying.x + (s.piece.rotation.x - s.lying.x) * up,
+          s.lying.y + (s.piece.rotation.y - s.lying.y) * up,
+          s.lying.z + (s.piece.rotation.z - s.lying.z) * up,
+        );
+        if (share > 0.02 && Math.random() < dt * 30) trail(spot);
+      }
       if (!eased) {
         s.piece.scale.copy(s.size);
         return;
@@ -344,7 +477,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       s.piece.scale.copy(s.size).multiplyScalar(1 + ROUND_HIM.grow * eased);
       s.piece.rotation.y += eased * t * 1.5;
     });
-    shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05));
+    shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05)) * wake.beam;
   });
   return { group: stone, pulse: () => glow };
 }

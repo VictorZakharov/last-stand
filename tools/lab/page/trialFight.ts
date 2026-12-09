@@ -18,7 +18,7 @@ import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
-import { acceptTrials, openRuins, trialsOf } from '../../../src/game/trialsQuest';
+import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, trialUnderway } from '../../../src/game/trialFight';
 import { DRAWN, RISE, wayStep } from '../../../src/game/trialRise';
 import { TRIAL } from '../../../src/game/trialState';
@@ -163,6 +163,7 @@ async function intoChamber(lab: Lab): Promise<void> {
   acceptTrials();
   // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
   openRuins();
+  wakeChamber(); // (the chamber awake: its waking is `lab chamberwake`'s)
   const crack = villageObject('crack');
   if (!crack) throw new Error('lab: trialfight: the village has no crack');
   await stand(lab, crack.stand, CRACK.facing + Math.PI);

@@ -18,6 +18,8 @@ import { granite, pbrMaterialMaps, rock } from '../../core/textures';
 import { nearGlow } from '../../core/materials';
 import { particles, col } from '../../fx/particles';
 import { mulberry, rand, TAU } from '../../util';
+import { chamberAll, CHAMBER_WAKE, lookChamber, readyWake } from '../trials/chamberWake';
+import { STONE_WAKE } from '../trials/stone';
 import { G } from '../../state';
 import { holdZoom } from '../../core/renderer';
 import { HOUSES } from '../../data/houses';
@@ -251,6 +253,8 @@ export interface IslandOpts {
   kerbAt: number; fog: number; above: { z: number; high: number; reach: number; strength: number }; lit: number;
   seed: number; stone: boolean;
 }
+/** the shaft's light's strength, from high over the stone (its beam's: none while the chamber sleeps) */
+const SHAFT_LIGHT = 700;
 /** the chamber's island */
 const CHAMBER_ISLAND: IslandOpts = {
   id: 'trials', tunnel: true, ruins: false, fightFloor: 0, rocks: 40, rim: 120, rimBlocks: 18, kerbAt: 13, fog: 160,
@@ -345,12 +349,14 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // so where he can walk reads at a glance (Kenneth's round 15: "should be more obvious where you can and where you
   // cant go"); a block missing here and there, some tipped or broken short, none over a crevice; a stream of its own ---
   const kerbRng = mulberry(5711);
+  // (a mesh of its own, the boulders' material: it settles as the chamber wakes, round 21)
+  const kerbs: Geometry[] = [];
   for (let a = 0; a < TAU; a += KERB.long / o.kerbAt) {
     const r = guardReach(a) + KERB.out, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (frontOf(a) > 0.3 || islandReach(a) < r + KERB.deep || kerbRng() < KERB.missing) continue;
     const broken = kerbRng() < 0.2, long = (KERB.long - 0.03) * (broken ? 0.45 + kerbRng() * 0.3 : 1);
     const high = KERB.high * (0.85 + kerbRng() * 0.3), tip = broken ? (kerbRng() - 0.5) * 0.3 : (kerbRng() - 0.5) * 0.04;
-    fallen.push(onFloor(dressedBlock(5720 + Math.round(a * 100), long, high, KERB.deep, 0.85, 0.8 + kerbRng() * 0.2)
+    kerbs.push(onFloor(dressedBlock(5720 + Math.round(a * 100), long, high, KERB.deep, 0.85, 0.8 + kerbRng() * 0.2)
       .rotateZ(tip).rotateY(a + Math.PI / 2).translate(x, high / 2, z), true) as Geometry);
   }
   // --- rock on the island: stalagmites and fallen boulders, clear of the stone and the way in, and of the Trial's
@@ -416,11 +422,15 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   boulders.name = 'boulders';
   // (dev builds: which of its points are a spire's and which a rock's, so `lab trials` can test the spires against
   // the rock as drawn)
-  if (import.meta.env.DEV) ROCKS_LAID[id] = { rocks: [...fallen], chips: [...chips] };
+  if (import.meta.env.DEV) ROCKS_LAID[id] = { rocks: [...fallen, ...kerbs], chips: [...chips] };
   if (import.meta.env.DEV && o.tunnel) {
     Object.assign(TRIALS_ROCK, { geometry: boulders.geometry, pieces: piecesOf(fallen, rocks) });
   }
   group.add(boulders);
+  const kerb = new Mesh(mergeGeometries(kerbs), M.stones);
+  kerb.castShadow = kerb.receiveShadow = true;
+  kerb.name = 'kerb';
+  group.add(kerb);
   // --- clusters of crystal among the rocks near the rim, each a light of its own, glowing slowly out of time ---
   // (each a heart and lesser shafts out of a rocky foot, small ones round it: Kenneth's round 5, "crystals need work")
   const crystal = crystalMaterial(1);
@@ -494,11 +504,20 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
   if (o.ruins) buildRuins(group, { loose: M.ruin, stones: M.stones, iron: M.iron }, obstacles);
   // --- the Waking Stone, floating over its pedestal in its shaft of light ---
+  // (the chamber asleep or waking, round 21: stepped and drawn before the stone's own updater reads it, so the beam
+  // strikes in the frame its time comes, never the frame after; the Deep's stone is awake as built)
+  const sleeps = o.stone;
+  if (sleeps) {
+    updaters.push((dt) => {
+      CHAMBER_WAKE.tick?.(dt);
+      lookChamber(CHAMBER_WAKE.look ?? chamberAll(CHAMBER_WAKE.isAwake()));
+    });
+  }
   const stone = buildStone(group, updaters, M.loose, o.stone);
   obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: o.stone ? STONE.high : PEDESTAL.high });
   // --- its lights: the shaft's from high over it (casting), its own glow and the runes' at its foot, the way up's cold
   // light from above it (casting): with the crystals' four, the rim's lantern and the tunnel's, 10 ---
-  const shaft = new PointLight(0xb8dcff, 700, 50, 1.3);
+  const shaft = new PointLight(0xb8dcff, SHAFT_LIGHT, 50, 1.3);
   shaft.position.set(STONE.x, 26, STONE.z + 0.6);
   staticShadow(shaft);
   // (low, in the gap between the altar and the stone floating over it: lit from in front, 0.5 m from where he stands to
@@ -514,10 +533,13 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // --- slowly: the stone's lights with its veins, the crystals out of time with it; motes rise off it, drift down the
   // shaft ---
   let due = 0;
+  // (the stone's own lights with its veins, the shaft's with its beam, as the waking has them: round 21)
   updaters.push((dt, t) => {
+    const veins = sleeps ? 0.04 + 0.96 * STONE_WAKE.veins : 1, beam = sleeps ? STONE_WAKE.beam : 1;
     const pulse = stone.pulse();
-    glow.intensity = 22 + 20 * pulse;
-    foot.intensity = 9 + 10 * pulse;
+    glow.intensity = (22 + 20 * pulse) * veins;
+    foot.intensity = (9 + 10 * pulse) * veins;
+    shaft.intensity = SHAFT_LIGHT * beam;
     const slow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse * 0.6 + 2);
     crystal.emissiveIntensity = 0.6 + 0.6 * slow;
     lights.forEach((l, i) => { l.intensity = 10 + 6 * (i % 2 ? 1 - slow : slow); });
@@ -556,6 +578,8 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   if (tunnel) keepApart(tunnel.group, true);
   if (tunnel) keepApart(tunnel.caps, true);
   if (portal) for (const part of [portal.stones, portal.glyphs]) keepApart(part);
+  // (what the chamber's waking moves, kept out of the merge: round 21)
+  if (o.stone) readyWake(group);
   mergeRoom(group);
   // --- what's seen round the tunnel (`TUNNEL_SPACES`): while he's in it and the eye stands outside its passage (from
   // above, the camera kept in it otherwise), every part of the room but the tunnel is dark, its walls capped where the

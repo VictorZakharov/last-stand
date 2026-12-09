@@ -81,6 +81,16 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   worker's install (`OPTIONAL` in `scripts/pwa.ts`) and kept once fetched. `musicWanted` in `main.ts` asks it first.
   `lab trialfight` reads them unfetched in the village and each heard where it plays (`--canary`: the chamber read
   for the Deep's track).
+- `chamberWake.ts`: the Stone Chamber's waking (round 21), on his first way down as he comes to the tunnel's
+  mouth (not each visit: every trial brings him back before the stone, and the scene would stand between him and
+  it), the chamber saved awake as it begins. Cut to `WAKE_MUSIC.chamber` (55.49 s) by the music's clock while it
+  plays: 16 shots of 2 to 4 s (`SHOTS`, each on a section of the song; `STILL_SHOTS` under reduced motion), the
+  hero peeking from the mouth, walked out on his own legs (`Player.sceneStep`, which the seized branch honours and
+  which lets him walk, not stagger), then posed (`scenePose.ts`'s `peek`, `shield` and the ruins'). The beam
+  strikes on the song's hit (`BEAM.at`, 34.011 s, measured by `npm run music -- onsets`). A seized hero faces as
+  the cutscene says: over the shoulder his facing followed the staged camera's look (`lookFacing`), and he stood
+  with his back to the stone. `caveMusic.ts` plays its song while it runs and keeps it decoded while the chamber
+  sleeps. `lab chamberwake` holds each shot at its middle and the beam to the frame.
 - `decorShop.ts`: what Odo's four curio spots show (`world/shopDecor.ts`; from Victor's review of #1076: "fewer at a time... like 3-4", "maybe once every 24 hours"): a day's stock (`stockOf(day)`, pure and the same in every game: a piece a spot drawn weighted by its rarity, none twice, a grand spot a grand piece), the day the real clock's (`RESTOCK_EVERY`, 24 hours), or the host's in co-op as a guest heard it (`heardHostDay`), so a party sees one shop. A piece owned may show again (copies are kept). A spot bought from is bare for that hero till the next day (`soldFrom`, `Profile.odoSold`), each buying hero his own. A stand's curio is asked of Odo, never bought from the stand: `askAbout` notes the spot as the hero is walked to the counter, and his talk takes it (`takeAsked`) to open on the piece and its price; `curiosLeft` lets his talk offer the list. `lab decor` reads the day by a held clock (`holdShopClock`).
 - `duel.ts`: every hero stands where the first round has him from the duel's first frame (`enterDuel`, `standAll`):
   each fighter at his side's gate, the watchers out of the arena, and a dark "Waiting for players" screen over it

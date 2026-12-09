@@ -10,7 +10,7 @@ import { G } from '../state';
 import { pr1130WayOpen } from '../loot/pr1130Trials';
 import { isReadying } from './warm';
 import { enterRoom } from './rooms';
-import { openRuinsForPage } from './trialsQuest';
+import { openRuinsForPage, wakeChamberForPage } from './trialsQuest';
 import { beginTrial, winTrialNow } from './trialFight';
 import { TRIAL } from './trialState';
 import { TRIAL_REWARDS } from '../data/trialRewards';
@@ -51,6 +51,8 @@ export function stepPr1286Go(dt: number): void {
     stage = fights ? 'chamber' : 'done';
     // (the sunken door taken as open for this page: `?go=` skips its key and its cutscene as it skips the walk)
     openRuinsForPage();
+    // (and the chamber taken as awake: its waking's cutscene skipped with the rest)
+    wakeChamberForPage();
     if (!inChamber) enterRoom('trials');
     return;
   }

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { decode, encodeMp3, readWav } from './audio.ts';
 import { findLoops, likenessAlong, type Loop, loopFrom, loopSeconds, SHORTEST, WINDOW } from './loops.ts';
+import { ONSET_HOP, onsetsNear, padded } from './onsets.ts';
 import { findPeriods } from './period.ts';
 import { clean, even, fadeLevel, levelDb, seams } from './seam.ts';
 import { drawMap } from './similarity.ts';
@@ -18,6 +19,9 @@ const QUALITY = 5;
 const RATE = 44100;
 /** how far off its loop's end the canary puts the seam (s) */
 const CANARY_OFF = 0.037;
+/** how far the onsets' canary shifts the piece (s), and how far round `--near` onsets are looked for by default */
+const ONSET_SHIFT = 0.25;
+const ONSET_WITHIN = 1.0;
 
 const USAGE = `usage: npm run music -- <command>
   period <wav>                                     where a piece repeats itself
@@ -25,6 +29,7 @@ const USAGE = `usage: npm run music -- <command>
   map <wav>                                        the piece's self-similarity pictured: tools/music/out
   make <wav> <mp3> --from s --to s [--crossfade s] a loop made into an MP3 track, its seam checked
   levels <mp3>...                                  how loud each track is, and the gain matching the first
+  onsets <mp3> --near s [--within s] [--canary]    the strongest onsets round a moment (a cutscene's hit)
   seam <mp3> --start s --end s [--canary]          an MP3's loop seam as a browser decodes and loops it`;
 
 /** The piece's likeliest periods. */
@@ -109,6 +114,26 @@ function seamCheck(path: string, loopStart: number, loopEnd: number, canary: boo
   if (!every) process.exitCode = 1;
 }
 
+/** The strongest onsets within `within` s of `near` s (with `canary`, the piece shifted by `ONSET_SHIFT` too, and
+ *  the strongest checked to move by it, to a frame). */
+function showOnsets(path: string, near: number, within: number, canary: boolean): void {
+  const audio = decode(path, RATE);
+  const mono = audio.mono();
+  const found = onsetsNear(mono, RATE, near, within);
+  console.log(`${basename(path)}: the strongest onsets within ${within.toFixed(2)} s of ${near.toFixed(3)} s`);
+  for (const onset of found) {
+    console.log(`  ${onset.at.toFixed(3)} s: strength ${onset.strength.toFixed(2)}, the quarter second after it ` +
+      `${onset.riseDb >= 0 ? '+' : ''}${onset.riseDb.toFixed(1)} dB on the one before`);
+  }
+  if (!canary || found.length === 0) return;
+  const moved = onsetsNear(padded(mono, RATE, ONSET_SHIFT), RATE, near + ONSET_SHIFT, within)[0];
+  const off = moved ? moved.at - ONSET_SHIFT - found[0].at : Infinity;
+  const caught = Math.abs(off) <= ONSET_HOP / RATE;
+  console.log(`  canary, the piece ${(ONSET_SHIFT * 1000).toFixed(0)} ms later: its strongest onset moved by ` +
+    `${((off + ONSET_SHIFT) * 1000).toFixed(1)} ms: ${caught ? 'caught' : 'MISSED'}`);
+  if (!caught) process.exitCode = 1;
+}
+
 /** Each track's loudness (its RMS, dB) and the gain that plays it as loud as the first. */
 function showLevels(paths: string[]): void {
   const levels = paths.map((path) => levelDb(decode(path, RATE).mono()));
@@ -148,6 +173,8 @@ function readCommandLine(args: string[]): CommandLine {
         crossfade: { type: 'string' },
         start: { type: 'string' },
         end: { type: 'string' },
+        near: { type: 'string' },
+        within: { type: 'string' },
         canary: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -203,6 +230,9 @@ export function main(args: string[]): void {
   else if (line.command === 'make') {
     const [wav, mp3] = pathsOf(line, 2);
     make(wav, mp3, seconds(line, 'from'), seconds(line, 'to'), seconds(line, 'crossfade', 2.0));
+  } else if (line.command === 'onsets') {
+    showOnsets(pathsOf(line, 1)[0], seconds(line, 'near'), seconds(line, 'within', ONSET_WITHIN),
+      line.options.canary === true);
   } else if (line.command === 'seam') {
     seamCheck(pathsOf(line, 1)[0], seconds(line, 'start'), seconds(line, 'end'), line.options.canary === true);
   } else {

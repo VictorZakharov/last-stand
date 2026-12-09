@@ -24,7 +24,7 @@ import { waysChecked } from './trialsWays';
 import { holdHour } from '../../../src/game/clock';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { lockRoom } from '../../../src/game/rooms';
-import { openRuins, trialsLock, trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
+import { openRuins, trialsLock, trialsOf, type TrialsQuestApi, wakeChamber } from '../../../src/game/trialsQuest';
 import { rubbleSounds } from '../../../src/core/sounds/rubble';
 import { CHAMBER, CRACK, CRACK_OUT, RUINS, TRIALS_WAVE } from '../../../src/data/trials';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -211,6 +211,7 @@ async function intoChamber(lab: Lab, moments: Pictured[]): Promise<Found> {
   const crack = villageObject('crack')!;
   // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
   openRuins();
+  wakeChamber(); // (the chamber awake: its waking is `lab chamberwake`'s)
   await crackFace(lab, moments, 'trials-crack-face-open', 'the crack with the quest begun: its light deep in it');
   await stand(lab, crack.stand, CRACK.facing + Math.PI);
   turnTo(CRACK.facing + Math.PI);

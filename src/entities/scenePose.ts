@@ -15,7 +15,8 @@ export interface ScenePose {
 
 /** the poses: his right hand out, palm up, the key on it; held out toward the door as the key floats off it; braced
  *  against the seal's breaking, a forearm up; stepping back from it, leaning away; looking up in awe; a lowered
- *  stance, ready, as the portal blooms */
+ *  stance, ready, as the portal blooms; leaning out round a tunnel's mouth, a hand on its jamb, peeking (the chamber's
+ *  waking, game/chamberWake.ts); an arm thrown up against the beam's light */
 export const POSES = {
   reach: {
     drop: 0,
@@ -65,6 +66,24 @@ export const POSES = {
       shoulderL: { x: 0.45, z: 0.32 }, elbowL: { x: -0.65 }, shoulderR: { x: 0.45, z: -0.32 }, elbowR: { x: -0.65 },
       thighL: { x: -0.65 }, kneeL: { x: 0.95 }, ankleL: { x: -0.3 }, thighR: { x: -0.25 }, kneeR: { x: 0.85 },
       ankleR: { x: -0.45 },
+    },
+  },
+  peek: {
+    drop: 0.08,
+    joints: {
+      spine: { x: 0.18, z: 0.16 }, chest: { x: 0.08, z: 0.1 }, neck: { x: 0.12, y: 0.1 }, head: { x: 0.1, y: 0.15 },
+      shoulderR: { x: 0.75, z: -0.55 }, elbowR: { x: -1.1 }, handR: { x: 0.3 },
+      shoulderL: { x: 0.2, z: 0.12 }, elbowL: { x: -0.5 },
+      thighL: { x: -0.3 }, kneeL: { x: 0.4 }, thighR: { x: 0.15 }, kneeR: { x: 0.25 },
+    },
+  },
+  shield: {
+    drop: 0.1,
+    joints: {
+      spine: { x: 0.12 }, chest: { x: 0.06 }, neck: { x: 0.12 }, head: { x: 0.18, y: -0.2 },
+      shoulderR: { x: 1.55, z: 0.2 }, elbowR: { x: -1.65 }, handR: { x: 0.35 },
+      shoulderL: { x: 0.3, z: 0.35 }, elbowL: { x: -0.5 },
+      thighL: { x: -0.35 }, kneeL: { x: 0.45 }, thighR: { x: 0.25 }, kneeR: { x: 0.35 },
     },
   },
 } as const satisfies Record<string, ScenePose>;

@@ -45,8 +45,9 @@ export function pr1130WayOpen(): boolean {
 }
 
 /** the ruins' states a preview may ask for (PR 1286, round 20: the ruins dormant till the key turns): `?ruins=dormant`
- *  (the quest not begun), `?ruins=key` (begun, the key in hand, the door shut: its cutscene to try), `?ruins=open` */
-const RUINS_STATES = ['dormant', 'key', 'open'] as const;
+ *  (the quest not begun), `?ruins=key` (begun, the key in hand, the door shut: its cutscene to try), `?ruins=open`
+ *  (the door open, the chamber below asleep: its waking to try on the way down), `?ruins=awake` (round 21) */
+const RUINS_STATES = ['dormant', 'key', 'open', 'awake'] as const;
 
 /** The ruins' state the page asks this hero's be put in (once a page), on PR 1286's preview or a dev build alone. */
 export function pr1286RuinsAsked(): (typeof RUINS_STATES)[number] | null {

@@ -1,0 +1,332 @@
+// The Stone Chamber's waking (round 21, Kenneth: an arrival cutscene, the hero peeking out of the tunnel then walking
+// out, and the chamber assembling to its song): it plays once, on his first way down, as he comes to the tunnel's
+// mouth (not on every visit: each trial brings him back before the stone, and a scene of the way in at every entry
+// would stand between him and the trial he came for; the chamber is woken for good as it begins, saved, so a
+// cutscene cut short or a page closed leaves it awake). Cut to "chamber-awakening" (data/music.ts
+// `WAKE_MUSIC.chamber`, 55.49 s) and timed by the music's own clock while it plays (`musicClock`), else the game's:
+// sixteen shots, none longer than 4 s, the hero posed through all of it (entities/scenePose.ts) but for his walk
+// out, walked by his own legs (`Player.sceneStep`). The chamber assembles as `LOOK` says (world/trials/chamberWake.ts):
+// the towers and the Wardens rise out of the water, the kerb and the flagstones settle, the fall runs, the seam
+// lights, the roof cracks; at the song's hit (`BEAM`, its onset measured at 34.011 s: `npm run music -- onsets
+// src/audio/music/chamber-awakening.mp3 --near 34`) the beam strikes the stone, which rises off its altar, its
+// shards waking one by one into their orbit with trails, its rings forming, a shockwave spreading over the altar;
+// then all settles with the song's end. Space, Enter or a click skips it; with less motion asked for, four still
+// shots, no shockwave. The page's panels and the world's labels go as it begins and come back as control returns.
+import { Vec3 } from '../engine/api/index.ts';
+import { G } from '../state';
+import { STONE } from '../data/houses/trials';
+import { CAVE, WAKE_MUSIC, type TrackId } from '../data/music';
+import { stageCamera, type Shot } from '../core/renderer';
+import { spendPress, wasPressed } from '../core/input';
+import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
+import { stoneSounds } from '../core/sounds/stone';
+import { debris, smokePuff } from '../fx/particles';
+import { flash, release, type LightSlot } from '../fx/lights';
+import type { PoseName } from '../entities/scenePose';
+import { CHAMBER_WAKE, type ChamberLook } from '../world/trials/chamberWake';
+import { SHARDS } from '../world/trials/stone';
+import { guardReach, TUNNEL } from '../world/trials/shape';
+import { showUi } from './trialRise';
+import { chamberAwake, wakeChamber } from './trialsQuest';
+
+/** the cutscene's length (s: the song's) and how long the views take to glide back at its end (s) */
+export const CHAMBER_WAKING = { for: 55.49, back: 1.8 } as const;
+/** the beam's strike on the song (s: its onset there, measured) and how long it takes to reach its full (s); a
+ *  harness's canary moves it (`lab chamberwake --canary beam`) */
+export const BEAM = { at: 34.011, rise: 0.35 };
+/** keys that skip it */
+const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
+/** where it begins: within `near` m of the tunnel's mouth up its steps, and across it within `across` m */
+const AT_MOUTH = { near: 1.2, across: 3 } as const;
+/** where he peeks from (just inside the mouth), where he walks out to, when, and facing (rad: π faces the stone) */
+const WALK = { from: TUNNEL.mouth + 0.3, to: 9.5, at: 6.2, end: 9.6, facing: Math.PI } as const;
+/** where the kerb's shot looks along the rim (rad round the island, the west) */
+const KERB_AT = 0.9;
+/** A point on the island's way `a` round (rad), `over` m past its guard, `y` m up. */
+const rimPoint = (a: number, over: number, y: number): [number, number, number] => {
+  const r = guardReach(a) + over;
+  return [Math.sin(a) * r, y, Math.cos(a) * r];
+};
+
+/** One shot: when it starts on the song (s), where the camera stands and what it looks at as it starts and as it ends
+ *  (the chamber's frame, the stone at (0, 0, -2) and the tunnel's mouth at z 16.2; a dolly between, eased), its lens,
+ *  and what the song does there. */
+interface ShotDef {
+  at: number;
+  from: readonly [number, number, number]; to: readonly [number, number, number];
+  look: readonly [number, number, number]; lookTo?: readonly [number, number, number];
+  fov: number; song: string; what: string;
+}
+
+/** the shots (round 21: many angles, none over about 5 s), each on its section of the song */
+export const SHOTS: readonly ShotDef[] = [
+  { at: 0, from: [0.7, 2.3, 19.6], to: [0.5, 2.1, 18.8], look: [0, 1.3, 12], fov: 50,
+    song: 'the dark opening', what: 'behind him in the tunnel: the mouth ahead, the chamber dark beyond' },
+  { at: 3.5, from: [2.6, 1.5, 11.6], to: [2.1, 1.45, 12.4], look: [0, 1.5, 16.4], fov: 42,
+    song: 'the dark opening', what: 'from the island: him peeking out round the mouth' },
+  { at: 7, from: [1.6, 3.4, 19.2], to: [1.2, 3.1, 16.8], look: [0, 1, 0], fov: 52,
+    song: 'the first swell', what: 'behind him as he walks out, the sleeping chamber before him' },
+  { at: 10.5, from: rimPoint(-1.13, -1.5, 5), to: rimPoint(-1.1, -0.8, 5.5), look: [-34, -12, 16], lookTo: [-34, 3, 16], fov: 52,
+    song: 'the first swell', what: 'out over the drop: the towers rising out of the water' },
+  { at: 14.5, from: [4, 5, -8], to: [4.6, 5.4, -9], look: [15, 4, -42], lookTo: [15, 14, -42], fov: 50,
+    song: 'the build', what: 'from the rim: a Warden rising out of the water, his hood first' },
+  { at: 18.5, from: rimPoint(KERB_AT, -6, 3), to: rimPoint(KERB_AT - 0.06, -5.6, 2.6),
+    look: rimPoint(KERB_AT + 0.25, 0.3, 0.1), fov: 50,
+    song: 'the build', what: 'low by the rim: the kerb and the flagstones settling into place, dust off them' },
+  { at: 22, from: [-9, 3, -4], to: [-10, 4, -5], look: [-38, 6, -24], lookTo: [-38, 2, -24], fov: 45,
+    song: 'the build', what: 'the fall beginning down its chute in the west wall' },
+  { at: 25.5, from: [-8, 2, 4], to: [-8, 5, 3], look: [-44, 2, 3], lookTo: [-44, 10, 3], fov: 50,
+    song: 'the climb', what: 'the seam lighting up the west wall, a crystal at a time' },
+  { at: 29, from: [1.4, 1.0, 11.6], to: [1.2, 1.0, 11.2], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 72,
+    song: 'the climb (its hit at 29.8 s)', what: 'low past him, braced: the roof cracking open high over the stone' },
+  { at: 32, from: [0, 6, 4], to: [0, 8, 3], look: [0, 48, -2], fov: 50,
+    song: 'the held breath', what: 'up the shaft: the crack wide at the roof, light gathering' },
+  { at: BEAM.at, from: [9, 5, 9], to: [8, 4.6, 8], look: [0, 3, -2], fov: 55,
+    song: 'the hit (34.011 s)', what: 'wide: the beam striking the stone, the shockwave over the altar' },
+  { at: 37.5, from: [2.2, 2.2, 1.6], to: [1.8, 2.0, 1.0], look: [0, 1.6, -2], fov: 45,
+    song: 'the release', what: 'close on the altar: the stone risen, its first shards lifting off their heap' },
+  { at: 41.5, from: [0.8, 1.9, 12.4], to: [0.7, 2.0, 11.9], look: [0, 2.4, -2], fov: 55,
+    song: 'the release', what: 'over his shoulder: shard after shard flying into its orbit, trails behind' },
+  { at: 45, from: [-4, 2.2, -1], to: [-3, 3, 1.2], look: [0, 3, -2], fov: 55,
+    song: 'the release', what: 'round the stone: the last shards in, its rings forming' },
+  { at: 49, from: [0.6, 1.8, 7.4], to: [0.5, 1.75, 7.7], look: [0, 1.6, 9.5], fov: 40,
+    song: 'the settling', what: 'his face, the stone\'s light on it' },
+  { at: 52, from: [10, 14, 16], to: [12, 16, 20], look: [0, 2, -2], fov: 55,
+    song: 'the fade to silence', what: 'final wide: the chamber awake; the views glide back to him' },
+];
+/** the shots kept with less motion asked for: fewer cuts, each held still */
+export const STILL_SHOTS = [2, 7, 10, 15] as const;
+
+/** the hero's poses through it: each from when (s), eased in over `POSE_EASE` from the one before */
+const POSE_KEYS: readonly (readonly [number, PoseName])[] = [
+  [0, 'peek'], [9.7, 'awe'], [26, 'brace'], [33.6, 'shield'], [37.5, 'awe'], [44, 'back'], [49, 'awe'],
+];
+const POSE_EASE = 0.6;
+
+/** When each part wakes (s, from and to): the towers, the Wardens, the kerb and flagstones, the fall, the seam, the
+ *  roof's crack; the stone's veins and rise after the beam, each shard's flight (the first at `shards`, one every
+ *  `every` s, each `flies` s), its rings, and the shockwave's spread. */
+const WHEN = {
+  towers: [7, 13.5], statues: [10, 17], settle: [18, 22], fall: [21, 25], seam: [24, 29], crack: [29.82, 33.4],
+  veins: [BEAM.at, 36], afloat: [34.3, 38], shards: 35, every: 1.4, flies: 1.6, rings: [44, 48], shock: [34.4, 36.4],
+} as const;
+
+const ease = (t: number, a: number, b: number): number => {
+  const u = Math.max(0, Math.min(1, (t - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+/** A share rising linearly from `a` to `b` (0 before, 1 after). */
+const along = (t: number, a: number, b: number): number => Math.max(0, Math.min(1, (t - a) / (b - a)));
+
+/** a waking under way: when it began, whether the music carries its clock, its shot, its one-off moments and lights,
+ *  the lab's held clock */
+interface Waking {
+  began: number; music: boolean; still: boolean; shot: number; staged: Shot;
+  done: Set<string>; lights: LightSlot[]; held: number | null;
+}
+let waking: Waking | null = null;
+
+/** Whether the waking plays now. */
+export const chamberWakingNow = (): boolean => waking !== null;
+
+/** Whether the player asked for less motion. */
+const lessMotion = (): boolean =>
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The cutscene's clock now (s): the music's while it carries it, else the game's since it began (or the lab's). */
+function clockOf(w: Waking): number {
+  if (w.held !== null) return w.held;
+  const music = w.music ? musicClock(WAKE_MUSIC.chamber) : null;
+  return music ?? G.time - w.began;
+}
+
+/** The waking begun: the chamber woken for good (saved), the hero seized at the tunnel's mouth, the music cued. */
+function begin(saved: boolean): void {
+  if (waking) return;
+  if (saved) wakeChamber();
+  const still = lessMotion(), music = musicReady(WAKE_MUSIC.chamber);
+  if (music) cueMusic(WAKE_MUSIC.chamber);
+  G.player.seize(CHAMBER_WAKING.for + 2);
+  G.player.pos.x = 0;
+  G.player.pos.z = WALK.from;
+  G.player.facing = WALK.facing;
+  waking = {
+    began: G.time, music, still, shot: -1, staged: { pos: new Vec3(), look: new Vec3(), fov: 50, glide: 6 },
+    done: new Set(), lights: [], held: null,
+  };
+  showUi(false);
+}
+
+/** The waking ended: the views given back with a glide, the hero let go where he stands, the panels back. */
+function finish(): void {
+  const w = waking;
+  if (!w) return;
+  waking = null;
+  CHAMBER_WAKE.look = null;
+  G.player.scenePose = null;
+  G.player.sceneStep = null;
+  G.player.seizedUntil = -1;
+  for (const light of w.lights) release(light);
+  stageCamera(null, false, CHAMBER_WAKING.back);
+  showUi(true);
+}
+
+/** The shot order played (still: the few kept). */
+const orderOf = (still: boolean): number[] => (still ? [...STILL_SHOTS] : SHOTS.map((_s, k) => k));
+
+/** The shot playing at `t` (its index in `SHOTS`). */
+function shotAt(t: number, still: boolean): number {
+  const order = orderOf(still);
+  let at = order[0];
+  for (const k of order) if (SHOTS[k].at <= t) at = k;
+  return at;
+}
+
+/** Where the shot after `k` starts (the song's end after the last). */
+export function shotEnd(k: number, still: boolean): number {
+  const order = orderOf(still);
+  const next = order[order.indexOf(k) + 1];
+  return next === undefined ? CHAMBER_WAKING.for : SHOTS[next].at;
+}
+
+const _a = new Vec3(), _b = new Vec3();
+/** The camera on shot `k` at `t`: dollied from its start to its end over its span (still: held at its start). */
+function stage(w: Waking, k: number, t: number): void {
+  const s = SHOTS[k], end = shotEnd(k, w.still);
+  const u = w.still ? 0 : Math.min(1, ease(t, s.at, end) * 0.85 + ((t - s.at) / (end - s.at)) * 0.15);
+  w.staged.pos.copy(_a.set(...s.from)).lerp(_b.set(...s.to), u);
+  w.staged.look.copy(_a.set(...s.look)).lerp(_b.set(...(s.lookTo ?? s.look)), u);
+  w.staged.fov = s.fov;
+  if (w.shot !== k) {
+    w.shot = k;
+    stageCamera(w.staged, true);
+  }
+}
+
+/** The pose he holds at `t`: none while he walks out on his own legs, eased off at the end. */
+function poseAt(t: number): { from: PoseName; to: PoseName; mix: number; weight: number } {
+  let k = 0;
+  while (k + 1 < POSE_KEYS.length && POSE_KEYS[k + 1][0] <= t) k++;
+  const [at, to] = POSE_KEYS[k], from = k > 0 ? POSE_KEYS[k - 1][1] : to;
+  const walking = Math.min(ease(t, WALK.at - 0.4, WALK.at), 1 - ease(t, WALK.end, WALK.end + 0.5));
+  const weight = Math.min(ease(t, 0, 0.8), 1 - walking, 1 - ease(t, CHAMBER_WAKING.for - 1.2, CHAMBER_WAKING.for));
+  return { from, to, mix: ease(t, at, at + POSE_EASE), weight };
+}
+
+/** Each shard's share of its flight at `t` (0 on its heap, 1 in its orbit), one after another. */
+function shardsAt(t: number): number[] {
+  return Array.from({ length: SHARDS }, (_v, k) => {
+    const from = WHEN.shards + k * WHEN.every;
+    return along(t, from, from + WHEN.flies);
+  });
+}
+
+/** What wakes at `t` (`still`: no shockwave). */
+export function lookAt(t: number, still: boolean): ChamberLook {
+  const span = (w: readonly [number, number]): number => along(t, w[0], w[1]);
+  return {
+    towers: span(WHEN.towers), statues: span(WHEN.statues), settle: span(WHEN.settle), fall: span(WHEN.fall),
+    seam: span(WHEN.seam), crack: span(WHEN.crack),
+    stone: {
+      // (the beam none before its strike, to the frame: `lab chamberwake` holds its first frame to the song's hit)
+      beam: t < BEAM.at ? 0 : Math.max(0.02, along(t, BEAM.at, BEAM.at + BEAM.rise)),
+      veins: span(WHEN.veins), afloat: span(WHEN.afloat), shards: shardsAt(t), rings: span(WHEN.rings),
+      shock: still ? 0 : t < WHEN.shock[0] ? 0 : span(WHEN.shock),
+    },
+  };
+}
+
+/** Its one-off moments, each once as its time is passed: dust off the settling kerb, grit off the cracking roof, the
+ *  strike's light swelling on the stone (pooled, a single rise and fall: nothing flashes), the stone's grind. */
+function moments(w: Waking, t: number): void {
+  const once = (name: string, at: number, run: () => void): void => {
+    if (t >= at && !w.done.has(name)) {
+      w.done.add(name);
+      run();
+    }
+  };
+  once('settle', WHEN.settle[0] + 0.6, () => {
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2, r = 13.4;
+      smokePuff({ x: Math.sin(a) * r, y: 0.2, z: Math.cos(a) * r }, { color: 0x8a8580, alpha: 0.35, count: 6 });
+    }
+  });
+  once('roof', WHEN.crack[0], () => debris({ x: STONE.x, y: 30, z: STONE.z }, { color: 0x6e6a66, count: 18 }));
+  once('strike', BEAM.at, () => {
+    // (one swell and fall over 3 s: nothing flashes)
+    w.lights.push(flash({ color: 0xb8dcff, intensity: 40, distance: 16, life: 3, hold: 0.4,
+      pos: { x: STONE.x, y: 3, z: STONE.z } }));
+    stoneSounds.wake();
+  });
+  once('rise', WHEN.afloat[0], () => stoneSounds.stir());
+}
+
+/** Each frame the chamber's room is drawn (its updater, `CHAMBER_WAKE.tick`): begun at the mouth while it sleeps, and
+ *  stepped on its clock. */
+function tick(dt: number): void {
+  void dt;
+  const p = G.player;
+  if (!waking && !chamberAwake() && G.arena?.room === 'trials' && !p.seized) {
+    if (p.pos.z < TUNNEL.mouth + AT_MOUTH.near && p.pos.z > TUNNEL.mouth - 1 && Math.abs(p.pos.x) < AT_MOUTH.across) {
+      begin(true);
+    }
+  }
+  const w = waking;
+  if (!w) return;
+  if (G.arena?.room !== 'trials') {
+    finish();
+    return;
+  }
+  const key = SKIP_KEYS.find((k) => wasPressed(k));
+  if (key && w.held === null) {
+    spendPress(key);
+    finish();
+    return;
+  }
+  const t = clockOf(w);
+  if (t >= CHAMBER_WAKING.for && w.held === null) {
+    finish();
+    return;
+  }
+  stage(w, shotAt(t, w.still), t);
+  CHAMBER_WAKE.look = lookAt(t, w.still);
+  p.scenePose = poseAt(t);
+  // (held at the mouth peeking, walked out on his own legs, then held where he stopped, facing the stone)
+  const out = t >= WALK.at && t < WALK.end + 0.6 && p.pos.z > WALK.to;
+  p.sceneStep = out ? _walk.set(0, 0, -(WALK.from - WALK.to) / (WALK.end - WALK.at)) : null;
+  if (t < WALK.at) p.pos.z = WALK.from;
+  if (w.held !== null) p.pos.z = t < WALK.at ? WALK.from : t >= WALK.end ? WALK.to : p.pos.z;
+  p.pos.x = 0;
+  p.facing = WALK.facing;
+  moments(w, t);
+}
+const _walk = new Vec3();
+CHAMBER_WAKE.tick = tick;
+CHAMBER_WAKE.isAwake = chamberAwake;
+
+/** The music while the waking plays (its song, played once from its top), else none of its own. */
+export function chamberWakeMusic(): MusicWanted | null {
+  if (!waking || !waking.music) return null;
+  return { track: WAKE_MUSIC.chamber, fade: { in: 0.05, out: 1.2 }, ready: [WAKE_MUSIC.chamber, CAVE.chamber] };
+}
+
+/** The tracks to keep decoded below: the waking's song while the chamber sleeps, so it starts with the cutscene. */
+export function chamberWakeReady(): TrackId[] {
+  return chamberAwake() ? [] : [WAKE_MUSIC.chamber];
+}
+
+/** For a harness (`lab chamberwake`): the waking begun with its clock held at `t` (s), or moved on to `t`; null ends
+ *  it. Nothing is saved (the chamber's state is the harness's to set). */
+export function holdChamberWake(t: number | null): void {
+  if (t === null) {
+    finish();
+    return;
+  }
+  if (!waking) begin(false);
+  if (waking) waking.held = t;
+}
+
+/** For a harness: the shot the waking shows now (its index), its clock, whether the music carries it, and what wakes. */
+export function chamberWakeShown(): { shot: number; t: number; music: boolean; look: ChamberLook | null } | null {
+  return waking && { shot: waking.shot, t: clockOf(waking), music: waking.music, look: CHAMBER_WAKE.look };
+}

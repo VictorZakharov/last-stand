@@ -394,6 +394,9 @@ export class Player {
   land = 0;
   /** a cutscene's pose laid over his own (entities/scenePose.ts: the ruins' waking, game/ruinsWake.ts), none: his own */
   scenePose: PoseNow | null = null;
+  /** a cutscene walking him while he's seized (m/s, the world's: game/chamberWake.ts walks him out of the tunnel on
+   *  his own legs), none: he stands */
+  sceneStep: Vec3 | null = null;
   /** how far his body is shrunk (0 whole, 1 gone, about his feet) and carried off his place (m in x and z): drawn
    *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
   shrink = 0;
@@ -743,6 +746,7 @@ export class Player {
     this.tilt = 0;
     this.land = 0;
     this.scenePose = null;
+    this.sceneStep = null;
     this.shrink = 0;
     this.drift.x = this.drift.z = 0;
     this.float = 0;
@@ -846,8 +850,9 @@ export class Player {
     if (this.local) this.sitting.point(this, pointing ? cursorRay() : null, dt, peace);
     if (this.idle || this.out || this.held || this.seized || heroReading.holds(this)) {
       // the co-op pause menu, out of the run (banked, he's still standing, unseen), or held by a rival's skill in a
-      // duel: stand still and let go of any channel
-      this.goal.set(0, 0, 0);
+      // duel: stand still and let go of any channel (walked by a cutscene's step while it's seized him)
+      if (this.seized && this.sceneStep) this.goal.copy(this.sceneStep);
+      else this.goal.set(0, 0, 0);
       stepVelocity(this.vel, this.goal, dt);
       this.steered = true;
       if (this.channel) this.stopChannel();
@@ -1592,8 +1597,8 @@ export class Player {
     // (sat, or going down or up: the sit turns him)
     if (this.sitting.placed) this.aimHold = 0;
     // (reading, the reading's pose faces him: turned by the view, he was turned by the mouse a frame at a time and his
-    // legs stepped under the pose, #964)
-    else if (look !== null && !d) { if (!heroReading.keepsFacing(this)) this.facing = look; }
+    // legs stepped under the pose, #964; held by a cutscene, he faces as it says)
+    else if (look !== null && !d && !this.seized) { if (!heroReading.keepsFacing(this)) this.facing = look; }
     else if (!fighting && this.aimHold > 0) this.faceTowards(this.aim);
     // (the tavern's ale too, walked as he drinks: held to his aim, he walked sideways with the mug at his lips, his hip
     // 36 degrees out past its range, Kenneth's round 6)
@@ -1716,8 +1721,9 @@ export class Player {
     this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     let action: ActionState | null = null;
     const d = this.dash, dashed = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
-    if (this.seized) action = { name: 'stagger', t: 0.35 };
-    else if (this.staggered) action = { name: 'stagger', t: this.staggerShare() };
+    // (a cutscene walking him walks him: game/chamberWake.ts)
+    if (this.seized && !this.sceneStep) action = { name: 'stagger', t: 0.35 };
+    else if (this.staggered && !this.sceneStep) action = { name: 'stagger', t: this.staggerShare() };
     // (an open dash shows a skill cast as it runs, its own legs under it, and the action of a dash riding on it)
     else if (dashed && !(d?.open && (this.casting || this.channel || d.ride))) action = dashed;
     else if (d?.ride) action = { name: d.ride.anim ?? 'charge', t: Math.min(1, d.ride.t / d.ride.dur) };
