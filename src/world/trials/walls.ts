@@ -40,6 +40,13 @@ const SPILL = { dark: 0.4, lit: 1.1 };
 const GLOW = { stone: 0x0c121a, column: 0x101c28 };
 /** how far out of the rock's face the seam lies (m) */
 const SEAM_OUT = 0.12;
+/** the seam's look (round 19, "toned down": it was one flat 1.4 times its colour at 0.85, every pixel it covered
+ *  0.62 of white over the rock, `lab trialglow`): its colour's strength, its core's width (a share of the ribbon), how
+ *  bright its glow round the core */
+const SEAM_LOOK = { strength: 0.75, opacity: 0.8, core: 0.13, halo: 0.22 };
+/** the fall's look (round 19, "toned down"): its colour's strength and its first layer's opacity, each layer under it
+ *  `fade` fainter (it was 1.5 at 0.55, 0.12 fainter a layer) */
+const FALL_LOOK = { strength: 1.05, opacity: 0.42, fade: 0.11 };
 /** the cavern's slices round the middle (`cavern.ts`' 16) */
 const SLICES = 16;
 
@@ -242,6 +249,31 @@ function fallPicture(): ReturnType<typeof textureFromCanvas> {
   return t;
 }
 
+/** The seam's picture (round 19, Kenneth: it read as a strip of neon, one flat colour edge to edge): a thin bright
+ *  core of crystal wandering down its middle, a soft glow round it fading to nothing at its edges, and the core broken
+ *  along its length into lit facets and dark gaps, tiling down it. */
+function seamPicture(): ReturnType<typeof textureFromCanvas> {
+  const w = 64, h = 256, c = canvasOf(w, h), cx = ctx2d(c), image = cx.createImageData(w, h);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const u = (i + 0.5) / w, v = (j + 0.5) / h;
+      const cv = Math.cos(v * TAU), sv = Math.sin(v * TAU);
+      // (its core wandering a little across the ribbon, and lit in facets along it)
+      const middle = 0.5 + 0.12 * (valueNoise3(cv * 2, sv * 2, 0.5, 621) - 0.5);
+      const core = Math.exp(-(((u - middle) / SEAM_LOOK.core) ** 2));
+      const facets = 0.35 + Math.max(0, valueNoise3(cv * 3 + 2, sv * 3, u * 2, 622) - 0.35) * 1.6;
+      const halo = SEAM_LOOK.halo * Math.sin(Math.PI * u) ** 2 * (0.6 + 0.4 * valueNoise3(cv * 3, sv * 3, u, 623));
+      const a = Math.min(1, core * facets + halo), k = (j * w + i) * 4;
+      image.data[k] = image.data[k + 1] = image.data[k + 2] = Math.round(255 * a);
+      image.data[k + 3] = 255;
+    }
+  }
+  cx.putImageData(image, 0, 0);
+  const t = textureFromCanvas(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+}
+
 /** A ribbon down `path` (its points, top first), `wide(t)` m across at each, lying on the plane facing the middle:
  *  its v the metres down it (`perMetre` of its picture a metre). */
 function ribbon(path: readonly Vec3[], wide: (t: number) => number, perMetre: number): Geometry {
@@ -341,7 +373,8 @@ export function buildWalls(slices: readonly Node[], faceAt: FaceAt, kit: WallsKi
   const layers: UnlitMaterial[] = [];
   for (let n = 0; n < FALL.layers; n++) {
     const look = nearGlow(new UnlitMaterial({
-      map: water, color: new Color(0xb4e2ff).multiplyScalar(1.5), transparent: true, opacity: 0.55 - n * 0.12, blending: AdditiveBlending,
+      map: water, color: new Color(0xb4e2ff).multiplyScalar(FALL_LOOK.strength), transparent: true,
+      opacity: FALL_LOOK.opacity - n * FALL_LOOK.fade, blending: AdditiveBlending,
       depthWrite: false, side: DoubleSide,
     }));
     layers.push(look);
@@ -378,9 +411,10 @@ export function buildWalls(slices: readonly Node[], faceAt: FaceAt, kit: WallsKi
     seam.push(new Vec3(Math.sin(a) * out, y, Math.cos(a) * out));
   }
   const vein = ribbon(seam, (t) => SEAM.wide * scaleAt(SEAM.from[0]) * (0.35 + 0.65 * valueNoise3(t * 14, 0.4, 0, 7502))
-    * Math.sin(Math.PI * Math.min(1, t * 1.2 + 0.05)), 0.2);
+    * Math.sin(Math.PI * Math.min(1, t * 1.2 + 0.05)), 0.12);
   const seamLook = nearGlow(new UnlitMaterial({
-    color: new Color(0x7fe6d6).multiplyScalar(1.4), transparent: true, opacity: 0.85, blending: AdditiveBlending,
+    map: seamPicture(), color: new Color(0x7fe6d6).multiplyScalar(SEAM_LOOK.strength), transparent: true,
+    opacity: SEAM_LOOK.opacity, blending: AdditiveBlending,
     depthWrite: false, side: DoubleSide,
   }));
   const veinMesh = new Mesh(vein, seamLook);
