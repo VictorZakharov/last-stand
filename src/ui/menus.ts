@@ -35,6 +35,7 @@ import { rarityChips } from './hud';
 import { bankGroups, grouped, groupTooltip, groupWords } from './bankGroups';
 import { photoAllowed } from './photo';
 import { coverTables, dialogOpen } from './dialogs';
+import { tourAllowed } from '../game/tour';
 import { skillArt, skillIconHTML } from './skillArt';
 import { renderLoadoutEditor, openBook } from './loadoutEditor';
 import { itemIconSVG, slotPlaceholderSVG } from './itemIcons';
@@ -116,6 +117,8 @@ export interface MenuHooks {
   guide(section?: GuideSection): void;
   /** the pause menu's Photo mode (ui/photo.ts) */
   photo(): void;
+  /** the pause menu's Tour the village (game/tour.ts) */
+  tour(): void;
 }
 
 /** What the lobby's panels show: the inventory (equipment, attributes, skills and what he carries), the stash's chest
@@ -415,6 +418,7 @@ export function initMenus(h: MenuHooks): void {
   document.addEventListener('fullscreenchange', syncFs);
   syncFs();
   $('#btn-photo').onclick = () => { sfx.click(); hooks.photo(); };
+  $('#btn-village-tour').onclick = () => { sfx.click(); hooks.tour(); };
   $('#btn-help-close').onclick = () => $('#help').classList.add('hidden');
   // (the guide's doors: How to play's and the pause menu's Guide tab; G anywhere, main.ts)
   $('#btn-help-guide').onclick = () => { sfx.click(); hideHelp(); hooks.guide(); };
@@ -2073,6 +2077,10 @@ export function showPause(v: boolean): void {
     photo.disabled = !allowed;
     photo.title = dialogOpen() ? 'Close the current activity to take a photo' :
       allowed ? 'Hide the UI, set up a shot and save it (P)' : 'Not during a fight: in the village or between waves';
+    // (the tour is the village's alone, out of doors)
+    const tour = $<HTMLButtonElement>('#btn-village-tour'), outdoors = tourAllowed();
+    tour.disabled = !outdoors;
+    tour.title = outdoors ? 'A guided flight round the village, with a narrator' : 'In the village, out of doors';
     showBuildStatus($('#pause .build-status'));
     refreshColourPickers();
     pauseTab(keptPauseTab());
