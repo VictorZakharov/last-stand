@@ -4,6 +4,7 @@
 // ground under it, whatever the terrace or a stair makes of it.
 import voice from '../audio/tour/tour-voice.json';
 import { TOUR_SCRIPT, type TourStopId } from './tourScript';
+import { sceneBounds, type RoomId } from './houses';
 import { CAMPFIRE, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GHOST, NOTICE, TERRACE, VILLAGE_OBJECTS, YARD_DUMMIES,
   YARD, portalPlace, type Spot } from './village';
 
@@ -12,14 +13,16 @@ export const TOUR = {
   cookie: 'last-stand-tour',
   /** the music's level against the voice's (a gain: 0.24 is 10 dB under it, the files' loudness measured) and its fades (s) */
   musicGain: 0.24, musicIn: 2, musicOut: 2,
+  /** the tour is longer than the music: a second playing of it comes in over the first, this long (s), so its ending lands on the close */
+  musicCross: 6,
   /** the voice's level (before the master's) */
   voiceGain: 1,
   /** how long the audio fades out as the tour is skipped (s) */
   skipFade: 0.5,
   /** how long the closing picture holds after the last word (s) */
-  endHold: 1.3,
+  endHold: 4,
   /** how long after the closing clip begins the title card comes in (s), and how long it takes to */
-  titleAfter: 1.1, titleIn: 1.6,
+  titleAfter: 0.8, titleIn: 2.2,
   /** the lens (vertical degrees) */
   fov: 50,
   /** how far a view's own drift is cut with reduced motion (a share) */
@@ -33,13 +36,16 @@ export const TOUR = {
   /** the least width of the view (deg) the lens is widened to on an upright window, and the tallest it may then be */
   widest: 55,
   uprightFov: 78,
+  /** a cut into or out of a room: the screen goes dark this long before it (s) and comes back this long after */
+  fadeBefore: 0.4, fadeAfter: 0.2,
 };
 
 /** The stops' clips, each from the file's own places: where it begins and how long it runs (s). */
-export const CLIPS: readonly { id: TourStopId; start: number; length: number; text: string; needs?: 'ruins' }[] =
+export const CLIPS: readonly { id: TourStopId; start: number; length: number; text: string; needs?: 'ruins';
+  /** where each sentence is said within the clip (s), when the file has them */ parts?: { start: number; length: number }[] }[] =
   TOUR_SCRIPT.map((line) => {
     const clip = voice.clips.find((c) => c.id === line.id)!;
-    return { ...line, start: clip.start, length: clip.length };
+    return { ...line, start: clip.start, length: clip.length, parts: (clip as { parts?: { start: number; length: number }[] }).parts };
   });
 
 /** The tour's whole length with the voice (s). */
@@ -99,9 +105,10 @@ export const SHOTS: readonly StopShot[] = [
     { u: 0, v: view(hall, 3.2, 0.3, 21, 6) },
     { u: 0.8, v: view(hall, 3.4, -0.1, 13, 4) },
   ] },
-  { id: 'library', views: house(4, 13, 0.3) },
-  { id: 'tavern', views: house(5, 13, 0.3) },
-  { id: 'shop', views: house(3, 12, 0.3) },
+  // (the three houses are shown from outside as the clip begins, then from inside: `INTERIORS`)
+  { id: 'library', settle: 0.3, views: house(4, 13, 0.3) },
+  { id: 'tavern', settle: 0.3, views: house(5, 13, 0.3) },
+  { id: 'shop', settle: 0.3, views: house(3, 12, 0.3) },
   { id: 'stash', settle: 0.8, views: [
     { u: 0, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.2, COTTAGES[0].facing - 0.25, 13, 4) },
     { u: 0.38, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing + 0.2, 10, 3) },
@@ -131,3 +138,31 @@ export const SHOTS: readonly StopShot[] = [
   ] },
   { id: 'close', views: [] },
 ];
+
+/** A view inside a room: where the camera stands and what it looks at, each as shares of the room's floor and its
+ *  height (x and z across the floor, the door on the +z side; the camera's height a share of the ceiling's, what it looks
+ *  at a height in m). */
+export interface InteriorView { u: number; at: [number, number, number]; look: [number, number, number] }
+
+/** The cuts into a room: a stop's clip from `from` to `to` (shares of it) is shown inside `room`, the camera crossing it
+ *  corner to corner under the ceiling, looking at the far side. */
+export const INTERIORS: readonly { id: TourStopId; room: RoomId; from: number; to: number; views: InteriorView[] }[] = [
+  { id: 'library', room: 'library', from: 0.4, to: 0.96, views: [
+    { u: 0.4, at: [0.1, 0.72, 0.9], look: [0.72, 1.3, 0.15] },
+    { u: 0.96, at: [0.9, 0.7, 0.88], look: [0.25, 1.3, 0.2] },
+  ] },
+  { id: 'tavern', room: 'tavern', from: 0.4, to: 0.96, views: [
+    { u: 0.4, at: [0.9, 0.72, 0.9], look: [0.28, 1.2, 0.15] },
+    { u: 0.96, at: [0.1, 0.7, 0.88], look: [0.75, 1.2, 0.2] },
+  ] },
+  { id: 'shop', room: 'merchant', from: 0.35, to: 0.94, views: [
+    { u: 0.35, at: [0.1, 0.72, 0.9], look: [0.7, 1.2, 0.15] },
+    { u: 0.94, at: [0.9, 0.7, 0.88], look: [0.3, 1.2, 0.2] },
+  ] },
+];
+
+/** A room view as a place in the room's frame (m), the floor at 0. */
+export function roomPoint(room: RoomId, [fx, fy, fz]: [number, number, number], high: boolean): [number, number, number] {
+  const b = sceneBounds(room);
+  return [b.x0 + (b.x1 - b.x0) * fx, high ? b.high * fy : fy, b.z0 + (b.z1 - b.z0) * fz];
+}

@@ -27,12 +27,43 @@ const TOUR: Sheet = [
     look: { fill: 'rgba(8,6,4,.55)', radius: 4 },
     text: () => ({ face: 'display', weight: 600, size: SHORT() ? 15 : 20, line: 1.4, color: INK, align: 'center' }),
   },
+  // (the dark a cut into a room is made under)
+  {
+    at: '#tour .tour-fade',
+    box: { position: 'absolute', inset: 0 },
+    look: (element) => ({ fill: '#000', opacity: element.classList.contains('on') ? 1 : 0 }),
+    ease: 0.3,
+  },
+  // (the title card: a band over the picture, the place's name over the title, a rule under it)
+  {
+    at: '#tour .tour-veil',
+    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.17 : 0.2)) / (uiScales.ui || 1), 0, 'auto', 0],
+      height: (innerHeight * (SHORT() ? 0.42 : 0.38)) / (uiScales.ui || 1) }),
+    look: (element) => ({ fill: 'rgba(0,0,0,.5)', opacity: element.classList.contains('on') ? 1 : 0 }),
+    ease: 2.2,
+  },
+  {
+    at: '#tour .tour-place',
+    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.2 : 0.24)) / (uiScales.ui || 1), 0, 'auto', 0] }),
+    look: (element) => ({ opacity: element.classList.contains('on') ? 1 : 0 }),
+    ease: 2.2,
+    text: () => ({ face: 'display', weight: 600, size: SHORT() ? 14 : 22, spacing: SHORT() ? 7 : 11, color: INK, align: 'center' }),
+  },
   {
     at: '#tour .tour-title',
-    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.24 : 0.3)) / (uiScales.ui || 1), 0, 'auto', 0] }),
+    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.26 : 0.3)) / (uiScales.ui || 1), 0, 'auto', 0] }),
     look: (element) => ({ opacity: element.classList.contains('on') ? 1 : 0 }),
-    ease: 1.6,
-    text: () => ({ face: 'display', weight: 700, size: SHORT() ? 44 : 72, spacing: 13, color: ACCENT, align: 'center' }),
+    ease: 2.2,
+    text: () => ({ face: 'display', weight: 700, size: SHORT() ? 56 : 104, spacing: SHORT() ? 10 : 20, color: ACCENT, align: 'center' }),
+  },
+  {
+    at: '#tour .tour-rule',
+    box: () => {
+      const k = uiScales.ui || 1;
+      return { position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.54 : 0.53)) / k, innerWidth / k * 0.3, 'auto', innerWidth / k * 0.3], height: 2 };
+    },
+    look: (element) => ({ fill: ACCENT, opacity: element.classList.contains('on') ? 1 : 0 }),
+    ease: 2.2,
   },
   {
     at: '#tour .tour-skip',
