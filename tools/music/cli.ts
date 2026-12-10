@@ -15,6 +15,7 @@ import { clean, even, fadeLevel, levelDb, seams } from './seam.ts';
 import { cutClip, loopClip, readClip, type Reading } from './sfx.ts';
 import { drawMap } from './similarity.ts';
 import { makeTrack } from './track.ts';
+import { tourVoiceCommand } from './tourVoice.ts';
 
 /** where the pictures go */
 const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out');
@@ -42,6 +43,7 @@ const USAGE = `usage: npm run music -- <command>
   joins <mp3> [--canary]                           the joins of a track's chunks (in the folder named for it)
   levels <mp3>...                                  how loud each track is, and the gain matching the first
   onsets <mp3> --near s [--within s] [--canary]    the strongest onsets round a moment (a cutscene's hit)
+  tour-voice <take.mp3> <out.mp3> [--tempo 0.95]   the village tour's narrator cut into clips, packed
   seam <mp3> --start s --end s [--canary]          an MP3's loop seam as a browser decodes and loops it
   sfx <clip> [--from s --to s --fade s --gain dB --out mp3]
                                                    a sound effect's onset, end and level; cut mono into --out
@@ -340,6 +342,7 @@ function pathsOf(line: CommandLine, count: number): string[] {
 
 /** Runs the command `args` (the command line after `npm run music --`) asks for. */
 export function main(args: string[]): void {
+  if (args[0] === 'tour-voice') { tourVoiceCommand(args.slice(1)); return; }
   const line = readCommandLine(args);
   if (line.command === 'levels') {
     if (line.paths.length === 0) usage(2);
