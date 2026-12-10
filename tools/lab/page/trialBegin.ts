@@ -54,7 +54,8 @@ interface FightNow { foes: number; awake: number; on: boolean; music: boolean }
 function fightNow(): FightNow {
   const foes = G.enemies.filter((e) => trialFoe(e) && e.alive);
   return {
-    foes: foes.length, awake: foes.filter((e) => !e.brain.dormant).length, on: TRIAL.on,
+    // (the Guardian kneels from the intro on, `dormant` its action, not its brain's: game/trialIntro.ts)
+    foes: foes.length, awake: foes.filter((e) => !e.brain.dormant && e.action?.name !== 'dormant').length, on: TRIAL.on,
     music: caveMusic()?.track === CAVE.deep,
   };
 }

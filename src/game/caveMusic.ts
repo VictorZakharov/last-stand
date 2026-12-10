@@ -23,6 +23,7 @@ export function caveMusic(): MusicWanted | null {
   if (waking) return waking;
   const ready = [CAVE.chamber, CAVE.deep, ...chamberWakeReady()];
   // (the Deep's fight music once the fight is on, never as he's put down or the Deep is loaded: round 19)
-  if (room === 'trialsDeep' && TRIAL.on) return { track: CAVE.deep, fade: FADES.battle, ready };
+  // (and through the intro before it: game/trialIntro.ts)
+  if (room === 'trialsDeep' && (TRIAL.on || TRIAL.intro)) return { track: CAVE.deep, fade: FADES.battle, ready };
   return { track: CAVE.chamber, fade: CAVE_FADE, ready };
 }

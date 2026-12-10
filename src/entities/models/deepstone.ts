@@ -1064,6 +1064,8 @@ function buildGuardian(kind: Guardian): Model {
   const root = j.root;
   root.scale.setScalar(C.scale);
   if (held) root.userData.stone = held;
+  // (its eyes' and runes' glow, read by `lab trialintro` as it kindles)
+  root.userData.slit = slit;
   const legs = new LegIK(j);
   const _ahead: Vec3[] = [], _behind: Vec3[] = [];
   const _frontRest = tabardF.position.clone(), _backRest = tabardB.position.clone();
@@ -1112,7 +1114,9 @@ function buildGuardian(kind: Guardian): Model {
         j.shoulderR.rotation.z += -0.45 * out;
         j.spine.rotation.x += -0.12 * out;
         j.body.position.y += -0.05 * out;
-        glowSlit = asleep ? 0 : smooth(ramp(k, 0.05, WAKE.lift));
+        // (kindled while it kneels, by the Deep's intro: its eyes and runes stay lit as it wakes)
+        const kindled = st.kindle ?? 0;
+        glowSlit = Math.max(kindled, asleep ? 0 : smooth(ramp(k, 0.05, WAKE.lift)));
         legW = asleep ? 0 : ramp(k, WAKE.rise - 0.05, WAKE.settle);
         awake = asleep ? 0 : smooth(ramp(k, WAKE.lift, WAKE.settle));
       } else if (a.name === 'swipe') {

@@ -1191,6 +1191,7 @@ export class Enemy {
       // (from the data, so a co-op guest's copy has it too)
       action: this.action ? { name: this.action.name, t: Math.min(1, this.action.t / this.action.dur), hit: this.hitShare(this.action.name) } : null,
       hit: this.hitT, dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
+      kindle: this.brain.kindle,
     };
     const body = this.crowdBody();
     if (body) {

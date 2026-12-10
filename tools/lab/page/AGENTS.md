@@ -98,6 +98,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   pass's crits held off) is [`DEATH.md`](DEATH.md), moved out of this file as it passed 60k characters again: read
   it before changing it.
 - `decor.ts`, `decorAuto.ts`, `decorCaseShelves.ts`, `decorCirclet.ts`, `decorFurniture.ts`, `decorHome.ts`, `decorLecterns.ts`, `decorLineup.ts`, `decorMenuRoom.ts`, `decorMenuText.ts`, `decorOrbit.ts`, `decorPictures.ts`, `decorPieceViews.ts`, `decorPool.ts`, `decorRecords.ts`, `decorReplace.ts`, `decorShots.ts`, `decorSpot.ts`, `decorSpotClick.ts`, `decorSpotFlight.ts`, `decorStand.ts`, `decorTone.ts`, `decorWalk.ts`, `odoTalk.ts`: `lab decor`'s measures (Odo's curios and his talk, the player's house and its spots, the replace warning, the bookcases' shelves, the curios menu and its room, the display spots' dialog, each curio turned round for its flicker, Auto-place, the marble's tone, every curio side by side), each in [`commands/decor.md`](../commands/decor.md): read it before changing one.
+- `deepIntro.ts`: `lab trialintro`, the Deep's boss intro read frame by frame from Begin pressed at the stone: its
+  length, every guardian asleep (a Sentinel's `brain.dormant`, the Guardian's `dormant` action: its brain has no
+  flag, and `lab trialbegin` counted it awake from the intro's first frame till it read the action too), unmoved
+  and the fight off through it, each one's eyes lit as drawn (its slit material's glow, `userData.slit`), each
+  shot's guardians in frame and seen in it (`shotFrames.ts`), the camera slow and clear; with less motion, and
+  skipped. Its first shots looked out from inside the columns' ring at a man's height and a column stood in each.
 - `digits.ts`: the old style's canary takes the lining faces away and puts them back as it ends (`plantOldStyle`):
   deleted for good, every state after it in a run read its digits old style, the choice's chips among them. Text
   in a `.kit-mirror` isn't the page's to show (the kit draws its words): read there, the dev panel's page copy

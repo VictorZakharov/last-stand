@@ -658,6 +658,8 @@ export interface AnimState {
   dead: number;
   /** a boss with a fight in phases (`EnemyDef.bossKit`): what its model shows of it */
   boss?: BossLook;
+  /** a kneeling guardian's eyes and runes lit before it wakes (0 to 1: the Deep's intro, game/trialIntro.ts) */
+  kindle?: number;
   charge?: number;
   /** a bow's hero: how many arrows are on the string (`Player.nocked`) */
   nocked?: number;

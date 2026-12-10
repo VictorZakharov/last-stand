@@ -4,7 +4,7 @@
 import type { Enemy } from '../entities/enemy';
 
 /** the fight under way: the hero armed in the chamber, its foes shown and met there */
-export const TRIAL = { on: false };
+export const TRIAL = { on: false, intro: false };
 
 /** Whether `e` is one of the trial's foes (`Enemy.brain.trial`, set as the fight spawns it): it stands in the
  *  chamber, so it's shown there and kept in its walls, where the lobby's foes are hidden and let be. */

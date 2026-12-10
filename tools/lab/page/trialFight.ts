@@ -354,7 +354,9 @@ async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy |
   for (let frame = 0; frame < 12 * FPS && !deepstone; frame++) {
     for (const e of all) if (e.alive && e.brain.dormant !== 1 && !e.action) e.takeDamage(e.maxLife * 4);
     await lab.step(1, kept);
-    deepstone = foesOf('deepstone')[0] ?? null;
+    // (kneeling behind the stone since the intro: come once it's off its knee)
+    const kneeling = foesOf('deepstone')[0];
+    deepstone = kneeling && kneeling.action?.name !== 'dormant' ? kneeling : null;
   }
   const down = all.filter((e) => !e.alive).length;
   if (!deepstone) seen.problems.push(`the Guardian never came (${down} sentinels down)`);

@@ -1,0 +1,251 @@
+// `lab trialintro`: the Deep's boss intro (round 23; game/trialIntro.ts), Begin pressed at the chamber's stone as a
+// player presses it and the intro read frame by frame once he's down in the Deep:
+// - how long it plays (6 to 8 s), every guardian asleep through it (no Sentinel woken, the Guardian kneeling, every one
+//   struck-proof and unmoved), the fight not on (`TRIAL.on`), him held and unhurt;
+// - each guardian's eyes and runes kindled as drawn (its model's slit material's glow) by its end, and none woken
+//   till after it, the first a while after;
+// - its camera: each shot's guardians in frame and the eye well off them and over the floor, moving no more than
+//   `SLOW` m a frame within a shot, its frame never near black and each guardian it's on seen in it (`shotFrames.ts`:
+//   the frame drawn with it shown against hidden), a picture at each shot's middle;
+// - then again with less motion, its shots still; and again skipped by Space part way: over at once, every guardian
+//   lit and the fight on.
+// Its canary starts the fight's clock with the intro (`INTRO_HOLD.oldClock`), so the first Sentinel wakes through it,
+// which must be caught.
+import type { Lab, Pictured, Report } from './lab';
+import { Vec3 } from './sceneApi.ts';
+import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
+import { begin, kept, leave, type Seen } from './trialShots';
+import { intoChamber } from './trialTunnel';
+import { toVillage } from './village';
+import { shotFrame, shotFrameWrong } from './shotFrames';
+import { G } from '../../../src/state';
+import type { Enemy } from '../../../src/entities/enemy';
+import { TRIAL } from '../../../src/game/trialState';
+import { INTRO, introAt, introOn, SHOTS } from '../../../src/game/trialIntro';
+import { INTRO_HOLD, TRIAL_FIGHT } from '../../../src/game/trialFight';
+import { wayStep } from '../../../src/game/trialRise';
+
+/** What `lab trialintro` is asked. */
+export interface DeepIntroOptions { canary: boolean }
+
+/** how long it may play (s) */
+const SHORTEST = 6;
+const LONGEST = 8;
+/** the most the camera may move in a frame within a shot (m), and the least it stands off a guardian and the floor */
+const SLOW = 0.1;
+const CLEAR_OF = 3;
+const OVER_FLOOR = 0.4;
+/** how far in from the frame's edge a shot's guardians must stand (1 the edge) */
+const EDGE = 0.95;
+/** the least share of the frame a guardian a shot is on must change (shown against hidden) */
+const SEEN_LEAST = 0.004;
+/** the most frames waited for the intro to begin, and the share of the slit's full glow counted as lit */
+const WAIT_FRAMES = 2400;
+const LIT = 0.95;
+/** the slit's glow at full on a sleeping guardian (entities/models/deepstone.ts: 4 times its share) */
+const SLIT_FULL = 4;
+/** frames into the intro the skip is pressed */
+const SKIP_AT = 120;
+
+/** What one run of the intro read. */
+interface Read {
+  frames: number; seconds: number; woke: string[]; moved: number; hurt: boolean; armed: boolean;
+  litByEnd: number[]; fastest: number; nearest: number; lowest: number; outOfFrame: string[]; darkest: number;
+  pictures: Pictured[]; firstWakeAfter: number | null; seen: number; unseen: string[];
+}
+
+/** The trial's guardians now: the Sentinels then the Guardian. */
+function guardians(): Enemy[] {
+  const all = G.enemies.filter((e) => e.brain.trial === 1);
+  return [...all.filter((e) => e.type !== 'deepstone'), ...all.filter((e) => e.type === 'deepstone')];
+}
+
+/** How lit a guardian's eyes and runes are as drawn (its slit material's glow, a share of its full). */
+function litOf(e: Enemy): number {
+  const slit = e.model.root.userData.slit as { emissiveIntensity: number } | undefined;
+  return slit ? slit.emissiveIntensity / SLIT_FULL : 0;
+}
+
+/** Whether a guardian is awake or waking (a Sentinel's `dormant` let go, the Guardian off its kneel). */
+function awake(e: Enemy): boolean {
+  if (e.type === 'deepstone') return e.action?.name !== 'dormant';
+  return e.brain.dormant !== 1;
+}
+
+/** A point on the screen: how far out toward its edge (1 the edge, past it off; behind the camera Infinity). */
+function edgeOf(at: Vec3): number {
+  const p = at.clone().project(G.camera);
+  if (p.z > 1) return Infinity;
+  return Math.max(Math.abs(p.x), Math.abs(p.y));
+}
+
+/** The guardians a shot is on (its index): the near pair, the far pair, the Guardian. */
+function subjectsOf(shot: number, all: Enemy[]): Enemy[] {
+  if (shot === 0) return [all[0], all[2]];
+  if (shot === 1) return [all[1], all[3]];
+  return [all[4]];
+}
+
+/** The shot playing at `t` (its index). */
+function shotAt(t: number): number {
+  let k = SHOTS.length - 1;
+  while (k > 0 && t < SHOTS[k].at) k--;
+  return k;
+}
+
+/** Begin pressed and the way down waited for, till the intro begins. */
+async function toIntro(lab: Lab, seen: Seen): Promise<boolean> {
+  if (!await begin(lab, seen)) return false;
+  await untilOnBrowserTime(lab, () => introOn() || (!wayStep() && TRIAL.on), WAIT_FRAMES, 'the intro never began', kept);
+  return introOn();
+}
+
+/** One run of the intro read frame by frame (`skipAt`: Space pressed that many frames in). */
+async function readIntro(lab: Lab, label: string, skipAt: number | null, moments: Pictured[]): Promise<Read> {
+  const all = guardians();
+  const places = all.map((e) => e.pos.clone());
+  const life = G.player.life;
+  const read: Read = {
+    frames: 0, seconds: 0, woke: [], moved: 0, hurt: false, armed: false, litByEnd: [], fastest: 0, nearest: Infinity,
+    lowest: Infinity, outOfFrame: [], darkest: Infinity, pictures: [], firstWakeAfter: null, seen: Infinity, unseen: [],
+  };
+  const began = G.time;
+  let shot = -1, last = G.camera.position.clone(), end = began;
+  const pictured = new Set<number>();
+  const woken = new Set<number>();
+  while (introOn() && read.frames < WAIT_FRAMES) {
+    if (skipAt !== null && read.frames === skipAt) await lab.press('Space');
+    await lab.step(1, kept);
+    await letBrowserGo();
+    read.frames++;
+    if (!introOn()) break;
+    end = G.time;
+    const t = introAt() ?? 0, k = shotAt(t), eye = G.camera.position;
+    if (k === shot) read.fastest = Math.max(read.fastest, eye.distanceTo(last));
+    shot = k;
+    last = eye.clone();
+    all.forEach((e, i) => {
+      if (awake(e) && !woken.has(i)) {
+        woken.add(i);
+        read.woke.push(`${e.type} ${i} at ${t.toFixed(2)} s`);
+      }
+      read.moved = Math.max(read.moved, e.pos.distanceTo(places[i]));
+      read.nearest = Math.min(read.nearest, eye.distanceTo(e.pos.clone().setY(e.height * 0.5)));
+    });
+    read.lowest = Math.min(read.lowest, eye.y);
+    read.hurt ||= G.player.life < life;
+    read.armed ||= TRIAL.on;
+    for (const e of subjectsOf(k, all)) {
+      const out = edgeOf(e.pos.clone().setY(e.height * 0.6));
+      if (out > EDGE && !read.outOfFrame.includes(`shot ${k}`)) read.outOfFrame.push(`shot ${k}`);
+    }
+    const middle = SHOTS[k].at + ((SHOTS[k + 1]?.at ?? INTRO.for) - SHOTS[k].at) / 2;
+    if (!pictured.has(k) && t >= middle) {
+      pictured.add(k);
+      for (const e of subjectsOf(k, all)) {
+        const frame = shotFrame(lab, { name: e.type, node: e.model.root, least: SEEN_LEAST });
+        read.darkest = Math.min(read.darkest, frame.light);
+        read.seen = Math.min(read.seen, frame.seen ?? 0);
+        read.unseen.push(...shotFrameWrong(k, frame, { name: e.type, node: e.model.root, least: SEEN_LEAST }));
+      }
+      read.pictures.push(await lab.screen(`${label}-shot-${k + 1}`, [`the intro's shot ${k + 1}, ${t.toFixed(1)} s in`]));
+    }
+    read.litByEnd = all.map(litOf);
+  }
+  read.seconds = end - began + 1 / 60;
+  moments.push(...read.pictures);
+  const after = await untilFirstWake(lab, all);
+  read.firstWakeAfter = after === null ? null : after - end;
+  return read;
+}
+
+/** Frames stepped after the intro till a Sentinel wakes: when (s on the game's clock), or null. */
+async function untilFirstWake(lab: Lab, all: Enemy[]): Promise<number | null> {
+  if (all.some(awake)) return G.time;
+  const most = Math.round((TRIAL_FIGHT.firstWake + 1) * 60);
+  for (let frame = 0; frame < most; frame++) {
+    await lab.step(1, kept);
+    if (all.some(awake)) return G.time;
+  }
+  return null;
+}
+
+/** A run's lines and its rules. */
+function judged(read: Read, name: string, still: boolean, lines: string[], problems: string[]): void {
+  const lit = read.litByEnd.map((share) => share.toFixed(2)).join(', ');
+  lines.push(`${name}: ${read.seconds.toFixed(2)} s, ${read.frames} frames; guardians lit by its end ${lit}; `
+    + `woken through it: ${read.woke.join(', ') || 'none'}; moved ${read.moved.toFixed(3)} m; fight on through it `
+    + `${read.armed}; hurt ${read.hurt}`);
+  lines.push(`${name}: the camera ${read.fastest.toFixed(3)} m a frame at most within a shot, ${read.nearest.toFixed(1)} m `
+    + `off a guardian at the nearest, ${read.lowest.toFixed(2)} m up at the lowest, the darkest shot `
+    + `${read.darkest.toFixed(3)}, the least seen of a guardian ${read.seen.toFixed(3)}, out of frame: ${read.outOfFrame.join(', ') || 'none'}; the first wake `
+    + `${read.firstWakeAfter === null ? 'never came' : `${read.firstWakeAfter.toFixed(2)} s after it`}`);
+  if (read.seconds < SHORTEST || read.seconds > LONGEST) problems.push(`${name}: played ${read.seconds.toFixed(2)} s`);
+  if (read.woke.length) problems.push(`${name}: woken through it: ${read.woke.join(', ')}`);
+  if (read.moved > 0.01) problems.push(`${name}: a guardian moved ${read.moved.toFixed(3)} m through it`);
+  if (read.armed) problems.push(`${name}: the fight on through it`);
+  if (read.hurt) problems.push(`${name}: he was hurt through it`);
+  if (read.litByEnd.length !== 5 || read.litByEnd.some((share) => share < LIT)) problems.push(`${name}: lit ${lit} by its end`);
+  if (read.fastest > (still ? 0.001 : SLOW)) problems.push(`${name}: the camera moved ${read.fastest.toFixed(3)} m in a frame`);
+  if (read.nearest < CLEAR_OF) problems.push(`${name}: the camera ${read.nearest.toFixed(1)} m off a guardian`);
+  if (read.lowest < OVER_FLOOR) problems.push(`${name}: the camera ${read.lowest.toFixed(2)} m over the floor`);
+  if (read.outOfFrame.length) problems.push(`${name}: guardians out of frame in ${read.outOfFrame.join(', ')}`);
+  problems.push(...read.unseen.map((wrong) => `${name}: ${wrong}`));
+  if (read.firstWakeAfter === null || read.firstWakeAfter < 1) problems.push(`${name}: the first wake came too soon`);
+}
+
+/** The way back taken and he's in the chamber again. */
+async function backUp(lab: Lab, seen: Seen): Promise<void> {
+  if (!await leave(lab, seen)) return;
+  await untilOnBrowserTime(lab, () => !wayStep() && G.arena.room === 'trials', WAIT_FRAMES, 'never back in the chamber',
+    kept);
+}
+
+/** Skipped part way: over at once, every guardian lit and the fight on. */
+async function skipRun(lab: Lab, seen: Seen, lines: string[], problems: string[]): Promise<void> {
+  if (!await toIntro(lab, seen)) {
+    problems.push('the skip: the intro never began');
+    return;
+  }
+  await readIntro(lab, 'trialintro-skip', SKIP_AT, seen.moments);
+  const lit = guardians().map(litOf);
+  const on = TRIAL.on, seconds = (SKIP_AT + 1) / 60;
+  lines.push(`skipped by Space ${seconds.toFixed(2)} s in: over ${!introOn()}, the fight on ${on}, lit `
+    + `${lit.map((share) => share.toFixed(2)).join(', ')}`);
+  if (introOn() || !on || lit.some((share) => share < LIT)) problems.push('the skip: not over, lit and on');
+}
+
+/** The intro read with motion, with less, and skipped; with `canary` the old clock, which must be caught. */
+export async function deepIntro(lab: Lab, options: DeepIntroOptions): Promise<Report> {
+  await toVillage(lab);
+  if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
+  lab.drawing = true;
+  const seen: Seen = { lines: [], problems: [], moments: [] };
+  const lines: string[] = [];
+  const problems: string[] = [];
+  INTRO_HOLD.oldClock = options.canary;
+  try {
+    await intoChamber(lab);
+    await lab.reduceMotion(false);
+    if (!await toIntro(lab, seen)) problems.push('the intro never began');
+    else judged(await readIntro(lab, 'trialintro', null, seen.moments), 'with motion', false, lines, problems);
+    if (!options.canary) {
+      await backUp(lab, seen);
+      await lab.reduceMotion(true);
+      if (!await toIntro(lab, seen)) problems.push('with less motion: the intro never began');
+      else judged(await readIntro(lab, 'trialintro-still', null, seen.moments), 'with less motion', true, lines, problems);
+      await backUp(lab, seen);
+      await skipRun(lab, seen, lines, problems);
+    }
+  } finally {
+    INTRO_HOLD.oldClock = false;
+    await lab.reduceMotion(true);
+    await toVillage(lab);
+  }
+  problems.push(...seen.problems);
+  const moments = seen.moments;
+  if (!options.canary) return { text: lines.join('\n'), problems, moments };
+  const caught = problems.some((problem) => problem.includes('woken through it'));
+  lines.push(`canary (the fight's clock from the intro's start): ${caught ? 'caught, a Sentinel woken through it' : 'missed'}`);
+  return { text: lines.join('\n'), problems: caught ? [] : ['canary: a Sentinel woken through the intro went unseen'] };
+}

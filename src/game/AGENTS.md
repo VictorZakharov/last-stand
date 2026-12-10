@@ -182,6 +182,17 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   wanted it the moment the Deep was the room, under the dark or without Begin), before he stands in the Deep lit
   (`fightOn` after `riseToDeep` resolves, `TRIAL_HOLD`); its banner comes with the first wake, `firstWake` 2.5 s later.
   `lab trialbegin` reads it frame by frame, the Deep entered without Begin too; its canary starts it under the dark.
+- `trialIntro.ts`: the Deep's boss intro (round 23, Kenneth: "6 to 8 s, skippable, reduced-motion safe... runes
+  igniting, eyes lighting, all finished before they wake; fight and AI held"), played by `fightOn` once he stands
+  in the Deep lit: the four Sentinels and the Guardian stood kneeling and struck-proof from its start (the Guardian
+  as a `dormant` action, its `deepstoneComes` waking the one there), three slow shots (`SHOTS`: high over each
+  side's pair, as from the ring's height every eye had a column in the way, then low under the Guardian), each
+  guardian's eyes and runes kindled in turn (`KINDLE`, `brain.kindle`, which its model's slit reads) and a soft
+  flash on it, then the fight's clock begun (`fightBegins`: the first wake `firstWake` after it). Space, Enter or a
+  click skips it, every guardian lit; with less motion its shots are still. The Deep's music plays through it
+  (`TRIAL.intro`). An action's cleanup runs only when it's cut short, so the Guardian's entrance lets it be struck
+  by an event at its end too: spawned at its coming, its spawn's end had done it. `lab trialintro` (`--canary`: the
+  fight's clock from the intro's start, `INTRO_HOLD.oldClock`).
 - `trialReward.ts`: the Trial's reward (round 19): the first win with a hero earns his class's skill named in
   `data/trialRewards.ts`, kept in his profile (`trialSkills`, `loot/earnedSkills.ts`), once. Till then it's locked
   (`Player.locked`): out of his book, off its key, refused by a binding; a class's Trial skill is listed last on its

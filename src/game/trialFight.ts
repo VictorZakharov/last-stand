@@ -29,6 +29,7 @@ import { TRIAL } from './trialState';
 import { wonTrial } from './trialsQuest';
 import { backFrom } from './rooms';
 import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './trialRise';
+import { endIntro, introOn, playIntro, updateIntro } from './trialIntro';
 import { hushDeepstone } from '../core/sounds/deepstone';
 import { readyWaySounds } from '../core/sounds/trialWay';
 import { hasRuinsKey, ruinsOpen } from './trialsQuest';
@@ -53,7 +54,7 @@ const COMES = 'The lantern wakes. The Deepstone Guardian takes its post';
 
 /** Where the trial stands: readying its foes, on its way to the Deep, the sentinels up, the Guardian come, won or lost,
  *  on its way back. */
-type Stage = 'readying' | 'going' | 'sentinels' | 'deepstone' | 'over' | 'back';
+type Stage = 'readying' | 'going' | 'intro' | 'sentinels' | 'deepstone' | 'over' | 'back';
 interface Fight { stage: Stage; began: number; foes: Enemy[]; deepstone: Enemy | null; fell: number; stirred: boolean }
 let fight: Fight | null = null;
 
@@ -99,28 +100,62 @@ export async function beginTrial(): Promise<void> {
   if (started.stage === 'going') fightOn(started);
 }
 
-/** The fight begun in the Deep, once he's there and lit: the four sentinels kneeling on their plinths, each waking in
- *  its turn from now, its music and its clock from now (`TRIAL.on`). */
+/** The fight's guardians stood in the Deep, once he's there and lit: the four sentinels kneeling on their plinths and
+ *  the Guardian behind the stone, all asleep, the intro played over them (round 23: game/trialIntro.ts), then the
+ *  fight begun (`fightBegins`). */
 function fightOn(started: Fight): void {
   started.began = G.time;
-  started.stage = 'sentinels';
-  TRIAL.on = true;
+  started.stage = 'intro';
   TRIAL_ARENA.sentinels.forEach((a, i) => {
     const e = trialFoe('sentinel', round(a, TRIAL_ARENA.sentinelReach));
     e.brain.dormant = 1;
-    e.brain.wakeAt = G.time + TRIAL_FIGHT.firstWake + i * TRIAL_FIGHT.wakeEvery;
+    // (asleep till the intro's over; the canary's old clock wakes them through it)
+    e.brain.wakeAt = INTRO_HOLD.oldClock ? G.time + TRIAL_FIGHT.firstWake + i * TRIAL_FIGHT.wakeEvery : Infinity;
     started.foes.push(e);
   });
+  // (the Guardian kneeling behind the stone from the start, struck-proof, till the trial calls it)
+  const at = round(TRIAL_ARENA.deepstone, TRIAL_ARENA.deepstoneReach);
+  const deepstone = trialFoe('deepstone', at);
+  deepstone.invulnerable = true;
+  deepstone.startAction('dormant', 3600);
+  started.deepstone = deepstone;
+  started.foes.push(deepstone);
+  playIntro(started.foes.slice(0, TRIAL_ARENA.sentinels.length), deepstone, () => fightBegins(started));
 }
+
+/** The fight begun once the intro's over: each sentinel waking in its turn from now, its clock from now (`TRIAL.on`). */
+function fightBegins(started: Fight): void {
+  if (fight !== started || started.stage !== 'intro') return;
+  if (INTRO_HOLD.oldClock) {
+    started.stage = 'sentinels';
+    TRIAL.on = true;
+    return;
+  }
+  started.began = G.time;
+  started.stage = 'sentinels';
+  TRIAL.on = true;
+  started.foes.slice(0, TRIAL_ARENA.sentinels.length).forEach((e, i) => {
+    e.brain.wakeAt = started.began + TRIAL_FIGHT.firstWake + i * TRIAL_FIGHT.wakeEvery;
+  });
+}
+
+/** For a harness (`lab trialintro --canary`): the fight's clock from the intro's start, as if it weren't there, so
+ *  the first Sentinel wakes through it. */
+export const INTRO_HOLD = { oldClock: false };
 
 /** The Guardian rising off its knee behind the stone: its wake's effects (`guardianWakeAt`) and its banner. */
 function deepstoneComes(f: Fight): void {
   const at = round(TRIAL_ARENA.deepstone, TRIAL_ARENA.deepstoneReach);
-  const e = trialFoe('deepstone', at);
+  // (the one kneeling there since the intro, or one stood afresh)
+  const e = f.deepstone ?? trialFoe('deepstone', at);
   e.invulnerable = true;
-  e.startAction('wake', TRIAL_FIGHT.enters, [], () => { e.invulnerable = false; });
+  e.cancelAction();
+  // (struck-proof till its entrance ends: an action's cleanup runs only if it's cut short, and a foe spawned here
+  // was let go by its spawn's end, which the one kneeling since the intro is long past)
+  const strikable = (): void => { e.invulnerable = false; };
+  e.startAction('wake', TRIAL_FIGHT.enters, [[1, strikable]], strikable);
   f.deepstone = e;
-  f.foes.push(e);
+  if (!f.foes.includes(e)) f.foes.push(e);
   f.stage = 'deepstone';
   fx('guardianWake', e.id, at.x, at.z);
   emit('bossCall', e, COMES);
@@ -135,6 +170,7 @@ function clearFoes(f: Fight): void {
   }
   f.foes.length = 0;
   hushDeepstone();
+  endIntro();
   TRIAL.on = false;
 }
 
@@ -185,6 +221,7 @@ export function updateTrial(dt: number): void {
   const below = G.arena.room === 'trials' || G.arena.room === DEEP;
   readyWaySounds(below || hasRuinsKey() || ruinsOpen() || pr1130WayOpen(), below);
   if (onTheWay()) updateRise(dt);
+  if (introOn()) updateIntro();
   const f = fight;
   if (!f) return;
   if (G.mode !== 'menu') {
@@ -192,6 +229,7 @@ export function updateTrial(dt: number): void {
     return;
   }
   if (f.stage === 'readying' || f.stage === 'going' || f.stage === 'back') return;
+  if (f.stage === 'intro' && G.arena.room === DEEP) return;
   // (out of the Deep by anything but its way back: called off)
   if (G.arena.room !== DEEP) {
     endTrial();
