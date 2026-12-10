@@ -1,0 +1,242 @@
+// The warrior's Colossus Form as the game plays it (combat/colossusState.ts, docs/agents/colossus-form.md): cast by
+// its key, he grows to his size over its time and no faster, blows hurt him less and nothing stuns him, his blows are
+// slams that reach further, each step he walks throws a foe at his feet off it (within its reach), and at its end
+// everything is as it was before it: his model's scale, his blows, the camera, what a blow takes, the stun. No
+// pipeline is first asked for in it. Every warrior skill there was before it is still his, on the keys it was.
+import { Vec3 } from './sceneApi.ts';
+import type { Lab, Pictured, Report } from './lab';
+import type { Fixture } from './lab';
+import { G } from '../../../src/state';
+import { COLOSSUS } from '../../../src/data/colossusForm';
+import { FORM } from '../../../src/combat/colossusState';
+import { boomScaleNow } from '../../../src/core/renderer';
+import { PIPELINES } from '../../../src/engine/pipelinesAside';
+import { defaultLoadout } from '../../../src/loot/loadout';
+import type { Player } from '../../../src/entities/player';
+import type { SkillKey } from '../../../src/types';
+
+/** `fixture`: the set-up's options from the command line; `pictures`: the moments pictured as the player sees them;
+ *  `canary`: his size left a tenth over his own at the end, which must be caught. */
+export interface ColossusFormOptions {
+  fixture: Fixture;
+  pictures: boolean;
+  canary: boolean;
+}
+
+type Check = (condition: boolean, message: string) => void;
+
+/** the key it's bound to (data/classes/warrior.ts) and the key whose blow is read as a slam (Rending Cleave) */
+const KEY: SkillKey = '4';
+const BLOW_KEY: SkillKey = 'mouse0';
+/** every warrior skill there was before it (main's, f69d11487): none may be taken away */
+const BEFORE = [
+  'cleave', 'raiseShield', 'crescent', 'twinFangs', 'tempest', 'bullRush', 'powerStrike', 'ironBellow', 'potion',
+  'savageFists', 'pounce', 'rampage', 'bloodrush', 'wrath', 'unchained',
+];
+/** each key's default before it, as the armed and bare-handed loadouts had them */
+const DEFAULTS: Partial<Record<SkillKey, string>> = { '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' };
+/** frames of the lab's clock a second */
+const FPS = 60;
+/** s walked each way, forward and back */
+const WALK_EACH_WAY = 1.25;
+/** frames the lab's reads' floating words (Stunned, Block) are left to fade before a picture */
+const FADE_FRAMES = 90;
+/** a blow read through the hero's own `takeDamage`, its share in the form against out of it */
+const BLOW = 200;
+
+/** What reaches him of a blow of `BLOW` now, compared with the same blow out of the form: taken, blocked and warded
+ *  together (a shield's block is a chance a hit, which would make two reads differ), struck from behind him (no
+ *  fists' guard). */
+function blowTaken(hero: Player): number {
+  hero.guardUntil = 0;
+  hero.life = hero.stats.maxLife;
+  const behind = hero.pos.clone().add(new Vec3(-Math.sin(hero.facing) * 2, 0, -Math.cos(hero.facing) * 2));
+  const hit = hero.takeDamage(BLOW, 'physical', behind);
+  hero.life = hero.stats.maxLife;
+  return hit ? hit.taken + hit.blocked + hit.absorbed : 0;
+}
+
+/** Whether a stun of a second takes now (cleared after). */
+function stuns(hero: Player): boolean {
+  hero.stun(1);
+  const stunned = hero.stunned;
+  hero.stunnedUntil = 0;
+  return stunned;
+}
+
+/** What's read of him out of the form, to hold its end to. */
+interface Plain { scale: number; range: number | undefined; damage: number | undefined; castTime: number; taken: number; boom: number }
+
+function readPlain(hero: Player): Plain {
+  const blow = hero.skillAt(BLOW_KEY)!;
+  return {
+    scale: hero.model.root.scale.x, range: blow.def.range, damage: blow.def.damage, castTime: blow.def.castTime,
+    taken: blowTaken(hero), boom: boomScaleNow(),
+  };
+}
+
+/** Every warrior skill there was is still his, and each key's default is as it was. */
+function checkSkillsKept(hero: Player, check: Check): string {
+  const impls = new Set(hero.cls.skills.map((s) => s.impl));
+  for (const impl of BEFORE) check(impls.has(impl), `the warrior lost ${impl}`);
+  check(impls.has('colossusForm'), 'the warrior has no Colossus Form');
+  const loadout = defaultLoadout(hero.cls);
+  for (const [key, impl] of Object.entries(DEFAULTS)) {
+    check(loadout[key as SkillKey] === impl, `key ${key}'s default is ${loadout[key as SkillKey]}, not ${impl}`);
+  }
+  return `${BEFORE.length} skills kept, defaults on 1 to 4 as they were`;
+}
+
+/** Binds it on its key and casts it (its cost and cooldown cleared first). */
+function cast(hero: Player, check: Check): void {
+  hero.loadout[KEY] = 'colossusForm';
+  hero.cooldowns.delete('colossusForm');
+  hero.energy = hero.stats.maxEnergy;
+  const form = hero.skillAt(KEY);
+  if (form?.def.impl !== 'colossusForm') throw new Error(`no Colossus Form on ${KEY}: ${form?.def.impl}`);
+  check(hero.tryCast(form, KEY, hero.pos.clone().add(new Vec3(0, 0, 3))), `Colossus Form refused (${hero.refused})`);
+}
+
+/** The foe a step throws: a husk at his feet, its place before the step and the most it moved after. */
+async function stepOnHusk(lab: Lab, hero: Player, check: Check): Promise<string> {
+  const at = hero.pos.clone().add(new Vec3(1.2, 0, 0.6));
+  const husk = lab.spawnFoe('husk', at);
+  await lab.until(() => !husk.spawning, 300, 'the husk never rose');
+  const life = husk.life;
+  const from = husk.pos.clone();
+  const f = hero.colossus!;
+  // (a step as his walk would take it: the stride walked, the last step long ago)
+  f.walked = FORM.stride;
+  f.stepAt = -Infinity;
+  let most = 0;
+  await lab.step(Math.round(0.5 * FPS), () => ({}), () => {
+    most = Math.max(most, Math.hypot(husk.pos.x - from.x, husk.pos.z - from.z));
+  });
+  const dealt = life - husk.life;
+  check(dealt > 0 || !husk.alive, 'a step struck nothing of a husk at his feet');
+  check(most > 0.2, `a step moved a husk at his feet ${most.toFixed(2)} m`);
+  // (thrown its knock and no more: a metre over it at most, for its own walk)
+  check(most < COLOSSUS.stepKnock + 1, `a step threw a husk ${most.toFixed(2)} m`);
+  return `a step: ${dealt.toFixed(0)} dealt to a husk at his feet, thrown ${most.toFixed(2)} m`;
+}
+
+/** Steps he walks: never two within `stepEvery`, and some as he walks. */
+async function walkSteps(lab: Lab, hero: Player, check: Check): Promise<string> {
+  const times: number[] = [];
+  let last = hero.colossus!.stepAt;
+  const noteStep = (): void => {
+    const at = hero.colossus?.stepAt ?? last;
+    if (at !== last) { times.push(at); last = at; }
+  };
+  // (there and back, so he ends where he stood, out in the open for the slam's picture)
+  await lab.step(Math.round(WALK_EACH_WAY * FPS), () => ({ keys: ['w'] }), noteStep);
+  await lab.step(Math.round(WALK_EACH_WAY * FPS), () => ({ keys: ['s'] }), noteStep);
+  check(times.length >= 1, `2.5 s walked in the form took ${times.length} steps`);
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  check(gaps.every((g) => g >= COLOSSUS.stepEvery - 1e-6), `steps came ${gaps.map((g) => g.toFixed(2)).join(', ')} s apart`);
+  return `walked 2.5 s: ${times.length} steps, ${gaps.length ? Math.min(...gaps).toFixed(2) : '-'} s apart at least`;
+}
+
+/** The moment pictured as the player sees it, when asked. */
+async function shoot(lab: Lab, options: ColossusFormOptions, moments: Pictured[], label: string, notes: string[] = []): Promise<void> {
+  if (options.pictures) moments.push(await lab.screen(label, notes));
+}
+
+/** In and out of the form in the third view: its growth, what it changes, its steps and slams, and its end. */
+async function checkForm(lab: Lab, options: ColossusFormOptions, check: Check, moments: Pictured[]): Promise<string[]> {
+  await lab.setup({ ...options.fixture, view: options.fixture.view ?? 'third' });
+  const hero = lab.player;
+  const plain = readPlain(hero);
+  check(stuns(hero), 'a stun out of the form never took');
+  await lab.step(FADE_FRAMES);
+  const late = PIPELINES.late;
+  cast(hero, check);
+  // (the cast's own time before the form: it starts as the cast fires)
+  await lab.until(() => !!hero.colossus, 120, 'the form never started');
+  const f = hero.colossus!;
+  if (options.canary) f.base *= 1.1;
+  const base = options.canary ? plain.scale : f.base;
+  // (its growth: never past its size, and there within its time and a frame)
+  const growth: number[] = [];
+  await lab.step(Math.round((COLOSSUS.grow + 0.1) * FPS), () => ({}), () => growth.push(hero.model.root.scale.x / base));
+  const grown = hero.model.root.scale.x / base;
+  check(Math.abs(grown - COLOSSUS.scale) < 1e-3, `grown ${grown.toFixed(3)} times his size, not ${COLOSSUS.scale}`);
+  const halfway = growth[Math.round(COLOSSUS.grow * FPS / 2) - 1];
+  check(halfway > 1.2 && halfway < COLOSSUS.scale - 0.2, `halfway through its growth he was ${halfway.toFixed(2)} times`);
+  check(growth.every((g, i) => i === 0 || g >= growth[i - 1] - 1e-9), 'his size fell as he grew');
+  // (the camera's boom eased out after him)
+  await lab.step(45);
+  await shoot(lab, options, moments, 'grown: third person', [`${grown.toFixed(2)} times his size`]);
+  // (what it changes)
+  const taken = blowTaken(hero);
+  check(Math.abs(taken / plain.taken - COLOSSUS.taken) < 0.02, `a blow took ${(taken / plain.taken).toFixed(2)} of it out of the form`);
+  check(!stuns(hero), 'a stun took in the form');
+  const blow = hero.skillAt(BLOW_KEY)!;
+  check(blow.def.range === (plain.range ?? 0) * COLOSSUS.slamReach || plain.range === undefined, `its blow reached ${blow.def.range}`);
+  check(blow.def.damage === (plain.damage ?? 0) * COLOSSUS.slamDamage || plain.damage === undefined, `its blow dealt ${blow.def.damage}`);
+  await lab.step(FADE_FRAMES);
+  check(boomScaleNow() > 1.5, `the camera's boom ${boomScaleNow().toFixed(2)} times its own in the form`);
+  const step = await stepOnHusk(lab, hero, check);
+  await shoot(lab, options, moments, 'a step: third person');
+  const walked = await walkSteps(lab, hero, check);
+  // (a slam: his blow cast at the ground ahead)
+  hero.energy = hero.stats.maxEnergy;
+  hero.tryCast(hero.skillAt(BLOW_KEY)!, BLOW_KEY, hero.pos.clone().add(new Vec3(0, 0, 2)));
+  await lab.until(() => !!hero.casting?.fired, 3 * FPS, 'the slam never landed');
+  await lab.step(6);
+  await shoot(lab, options, moments, 'a slam: third person');
+  // (its end: the shell falling, then nothing of it left)
+  const ends = f.until;
+  await lab.until(() => G.time >= ends + COLOSSUS.shrink * 0.4, 12 * FPS, 'the form never ended');
+  await shoot(lab, options, moments, 'its end: third person', ['the shell falling off him']);
+  await lab.until(() => !hero.colossus, 2 * FPS, 'the form never finished ending');
+  const lasted = G.time - f.from;
+  await lab.step(60);
+  const after = readPlain(hero);
+  check(after.scale === plain.scale, `his size after it ${after.scale} against ${plain.scale} before`);
+  check(after.range === plain.range && after.damage === plain.damage && after.castTime === plain.castTime,
+    `his blow after it ${after.range} m, ${after.damage}, ${after.castTime} s; before ${plain.range}, ${plain.damage}, ${plain.castTime}`);
+  check(after.taken === plain.taken, `a blow after it took ${after.taken}, before ${plain.taken}`);
+  check(after.boom === plain.boom, `the boom's scale after it ${after.boom}`);
+  check(stuns(hero), 'a stun after it never took');
+  const late2 = PIPELINES.late - late;
+  check(late2 === 0, `${late2} pipelines first asked for in the form`);
+  return [
+    `grown ${grown.toFixed(2)}x in ${COLOSSUS.grow} s (halfway ${halfway.toFixed(2)}x); a blow taken x${(taken / plain.taken).toFixed(2)}; `
+      + `no stun; its blow ${blow.def.range ?? '-'} m, ${blow.def.damage ?? '-'}`,
+    step, walked,
+    `lasted ${lasted.toFixed(2)} s to its last crumb; after it: size, blow, blow taken, camera and stun as before; late pipelines ${late2}`,
+  ];
+}
+
+/** Through his eyes: the view rises by its share alone, and comes back down. */
+async function checkEyes(lab: Lab, options: ColossusFormOptions, check: Check, moments: Pictured[]): Promise<string> {
+  await lab.setup({ ...options.fixture, view: 'first' });
+  const hero = lab.player;
+  const before = hero.model.root.scale.x;
+  cast(hero, check);
+  await lab.until(() => !!hero.colossus, 120, 'the form never started through his eyes');
+  await lab.step(Math.round((COLOSSUS.grow + 0.2) * FPS));
+  const k = hero.model.root.scale.x / before;
+  const wanted = 1 + (COLOSSUS.scale - 1) * COLOSSUS.eyes;
+  check(Math.abs(k - wanted) < 1e-3, `through his eyes grown ${k.toFixed(3)}, not ${wanted.toFixed(3)}`);
+  await shoot(lab, options, moments, 'grown: first person');
+  const ends = hero.colossus!.until;
+  await lab.until(() => G.time >= ends + COLOSSUS.shrink * 0.4, 12 * FPS, 'the form never ended');
+  await shoot(lab, options, moments, 'its end: first person');
+  await lab.until(() => !hero.colossus, 2 * FPS, 'the form never finished ending');
+  check(hero.model.root.scale.x === before, `through his eyes his size after it ${hero.model.root.scale.x} against ${before}`);
+  return `through his eyes ${k.toFixed(2)}x, back to his own`;
+}
+
+/** Colossus Form, cast and played out as the player does. */
+export async function colossusForm(lab: Lab, options: ColossusFormOptions): Promise<Report> {
+  if (lab.player.cls.id !== 'warrior') throw new Error('colossusForm needs --class warrior');
+  const problems: string[] = [];
+  const check: Check = (condition, message) => { if (!condition) problems.push(message); };
+  const moments: Pictured[] = [];
+  const kept = checkSkillsKept(lab.player, check);
+  const form = await checkForm(lab, options, check, moments);
+  const eyes = await checkEyes(lab, options, check, moments);
+  return { text: [kept, ...form, eyes].join('\n'), problems, moments };
+}
