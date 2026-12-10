@@ -32,6 +32,7 @@ import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './tri
 import { hushDeepstone } from '../core/sounds/deepstone';
 import { readyWaySounds } from '../core/sounds/trialWay';
 import { hasRuinsKey, ruinsOpen } from './trialsQuest';
+import { pr1130WayOpen } from '../loot/pr1130Trials'; // PR 1286's `?go=`: the teleport ready before it
 
 /** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Guardian comes (two
  *  sentinels down, or this long after Begin), how long its entrance holds it, and how long a fallen hero lies before
@@ -182,7 +183,7 @@ export function winTrialNow(): boolean {
 export function updateTrial(dt: number): void {
   // (the way's sounds decoded while they may be wanted soon: the stair's once it may open, the rest below)
   const below = G.arena.room === 'trials' || G.arena.room === DEEP;
-  readyWaySounds(below || hasRuinsKey() || ruinsOpen(), below);
+  readyWaySounds(below || hasRuinsKey() || ruinsOpen() || pr1130WayOpen(), below);
   if (onTheWay()) updateRise(dt);
   const f = fight;
   if (!f) return;
