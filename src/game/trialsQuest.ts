@@ -20,6 +20,7 @@ import { wakeStone } from '../world/trials/stone';
 import { rubbleSounds } from '../core/sounds/rubble';
 import { playWaySound } from '../core/sounds/trialWay';
 import { pr1286RuinsAsked } from '../loot/pr1130Trials'; // PR 1286's test states: to remove, unbind these lines only
+import { pr1286ResetAsked } from '../loot/pr1286Reset'; // PR 1286's reset: to remove, unbind these lines only
 import { LOCK_HANDLED } from './rooms';
 import { saySealed } from '../ui/sealedDoorMark';
 import { discover, discovered, forgetDiscovered, type Discovery } from './discovered';
@@ -67,6 +68,8 @@ export type RuinsState = 'dormant' | 'key' | 'open' | 'awake';
 
 const fresh = (): TrialsQuestState => ({ started: false, found: false, done: false });
 
+/** the ruins and the chamber forgotten by PR 1286's reset link, once a page */
+let discoveriesReset = false; // PR 1286's reset
 /** the profiles a preview's asked state was put on, once a page (PR 1286's) */
 const asked = new WeakSet<object>();
 
@@ -77,6 +80,10 @@ export function trialsOf(): TrialsQuestState {
   const q = kept.questTrials;
   // (taken up before the key was given with it: given it now)
   if (q.started && q.key === undefined) q.key = true;
+  if (pr1286ResetAsked() && !discoveriesReset) { // PR 1286's reset
+    discoveriesReset = true; // PR 1286's reset
+    forgetDiscovered(); // PR 1286's reset
+  } // PR 1286's reset
   const state = pr1286RuinsAsked(); // PR 1286's test states
   if (state && !asked.has(G.profile)) { // PR 1286's test states
     asked.add(G.profile); // PR 1286's test states
