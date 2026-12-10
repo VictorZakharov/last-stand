@@ -21,7 +21,7 @@ import {
   bandReach, CAVERN, cavernReach, DROP, ease, frontOf, islandReach, MOUTH, OPENING, ROOF, WALLS_TO, wrap,
 } from './shape';
 import { buildWalls, carved, SEAM, seamCluster, sliceOf, wetAt } from './walls';
-import { crystalCluster, crystalMaterial, growingFrom, growsOn, CRYSTALS_GROWN, type CrystalParts, type Ground }
+import { crystalCluster, crystalMaterial, crystalsAfresh, growingFrom, growsOn, CRYSTALS_GROWN, type CrystalParts, type Ground }
   from './crystals';
 import { STONE } from '../../data/houses/trials';
 import { gridGround } from './gridGround';
@@ -578,6 +578,7 @@ export function buildCavern(group: Node, updaters: Updater[],
   M: { rock: LitMaterial; loose: LitMaterial; stones: LitMaterial }): Cavern {
   const rng = mulberry(9157);
   if (import.meta.env.DEV) CRYSTALS_GROWN.length = 0;
+  crystalsAfresh();
   // --- the island: its floor's skin out to the rim, the rim's lip, the cliffs under it to the water ---
   const islandUV = (u: number, p: Vec3): [number, number] => p.y > -0.4 ? [p.x / 4, p.z / 4] : [u * TAU * 14 / 4, p.y / 4];
   const top = new Mesh(grid(AROUND, TOP_RINGS, (u, v, at) => islandPoint(u * TAU, v - 1, at), islandShade, islandUV),

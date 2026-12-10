@@ -36,7 +36,7 @@ const UPS: readonly Vec3[] = [new Vec3(0.97, 1, 0.26), new Vec3(-0.71, 1, 0.71),
 const UP_TO = 200;
 
 /** Triangles a ray is counted across: each one's three corners, and its box across (x, z). */
-class Faces {
+export class Faces {
   private readonly points: number[] = [];
   private readonly across: number[] = [];
 
@@ -125,16 +125,16 @@ function rockOf(grown: Grown): Rock {
 }
 
 /** A shaft as laid: its foot's six corners and its tip, in the room's frame. */
-interface Shaft { foot: Vec3[]; tip: Vec3 }
+export interface Shaft { foot: Vec3[]; tip: Vec3 }
 
 /** Shaft `g` as laid (`shaft`'s points). */
-function shaftOf(g: Geometry): Shaft {
+export function shaftOf(g: Geometry): Shaft {
   const p = g.attributes.position, at = (i: number): Vec3 => new Vec3(p.getX(i), p.getY(i), p.getZ(i));
   return { foot: [0, 1, 2, 3, 4, 5].map((k) => at(k * SHAFT.side + SHAFT.foot)), tip: at(SHAFT.tip) };
 }
 
 /** The middle of `shaft`'s foot. */
-function footOf(shaft: Shaft): Vec3 {
+export function footOf(shaft: Shaft): Vec3 {
   return shaft.foot.reduce((sum, c) => sum.add(c), new Vec3()).multiplyScalar(1 / shaft.foot.length);
 }
 

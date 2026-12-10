@@ -51,8 +51,21 @@ export function crystalMaterial(strength: number): LitMaterial {
   }));
 }
 
-/** One shaft: six uneven sides narrowing a little up to its shoulder, then its point; its foot at 0 and its tip
- *  `long` m up, `thick` m across its foot. `tint` picks its column of the glow, `shade` its glassy colour. */
+/** a shaft's cut (round 23, Kenneth: the crystals read as thin leaves splayed like a plant; "faceted clusters with
+ *  depth, bevels and inner glow"): its bevel round the shoulder, as a share of its length and of its width there;
+ *  each facet's shade, from `least` to `least + spread` of its glass, by its way round (no random draw: a draw more
+ *  moves every cluster placed after); its foot's shade (dark in its rock) and its tip's (catching the most light) */
+const CUT = { bevel: 0.07, inset: 0.86, least: 0.62, spread: 0.7, foot: 0.45, tip: 1.5 } as const;
+
+/** Facet `k`'s shade of its shaft (`CUT`), told apart from its neighbours' so the facets read as cut faces. */
+function facetShade(k: number, thick: number): number {
+  return CUT.least + CUT.spread * (0.5 + 0.5 * Math.sin(k * 2.39 + thick * 37));
+}
+
+/** One shaft: six uneven sides narrowing a little up to its shoulder, a bevel round it, then its point; its foot at 0
+ *  and its tip `long` m up, `thick` m across its foot. `tint` picks its column of the glow, `shade` its glassy
+ *  colour. Its first 54 points are its six sides, nine a side, a side's first point a corner of its foot and its last
+ *  the tip (`SHAFT_POINTS`: `rooted` and `lab trials` read them); the bevel's points follow them. */
 function shaft(thick: number, long: number, tint: number, shade: readonly number[], rng: () => number): Geometry {
   const corners = Array.from({ length: 6 }, (_, k) => {
     const a = (k / 6) * TAU + (rng() - 0.5) * 0.35, r = thick / 2 * (0.82 + rng() * 0.36);
@@ -60,6 +73,8 @@ function shaft(thick: number, long: number, tint: number, shade: readonly number
   });
   const shoulder = long * (0.66 + rng() * 0.16), narrow = 0.78 + rng() * 0.12;
   const tip = [(rng() - 0.5) * thick * 0.2, long, (rng() - 0.5) * thick * 0.2];
+  // (the side runs up to the bevel's foot; the point's facets start at its top, drawn in)
+  const bevelFoot = shoulder - long * CUT.bevel, inset = narrow * CUT.inset;
   const pos: number[] = [], uv: number[] = [], colour: number[] = [];
   const column = 1 / TINTS.length, u0 = tint * column;
   const put = (x: number, y: number, z: number, across: number, k: number): void => {
@@ -68,18 +83,28 @@ function shaft(thick: number, long: number, tint: number, shade: readonly number
     colour.push(shade[0] * k, shade[1] * k, shade[2] * k);
   };
   for (let k = 0; k < 6; k++) {
-    const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 6];
-    // (its side: foot to shoulder)
-    put(ax, 0, az, 0, 0.7);
-    put(bx, 0, bz, 1, 0.7);
-    put(bx * narrow, shoulder, bz * narrow, 1, 1);
-    put(ax, 0, az, 0, 0.7);
-    put(bx * narrow, shoulder, bz * narrow, 1, 1);
-    put(ax * narrow, shoulder, az * narrow, 0, 1);
-    // (its facet of the point)
-    put(ax * narrow, shoulder, az * narrow, 0, 1);
-    put(bx * narrow, shoulder, bz * narrow, 1, 1);
-    put(tip[0], tip[1], tip[2], 0.5, 1.25);
+    const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 6], lit = facetShade(k, thick);
+    // (its side: foot to the bevel)
+    put(ax, 0, az, 0, lit * CUT.foot);
+    put(bx, 0, bz, 1, lit * CUT.foot);
+    put(bx * narrow, bevelFoot, bz * narrow, 1, lit);
+    put(ax, 0, az, 0, lit * CUT.foot);
+    put(bx * narrow, bevelFoot, bz * narrow, 1, lit);
+    put(ax * narrow, bevelFoot, az * narrow, 0, lit);
+    // (its facet of the point, from the bevel's top)
+    put(ax * inset, shoulder, az * inset, 0, lit * 1.1);
+    put(bx * inset, shoulder, bz * inset, 1, lit * 1.1);
+    put(tip[0], tip[1], tip[2], 0.5, lit * CUT.tip);
+  }
+  // (the bevel round its shoulder: a narrow band of facets turned up, catching more light than the sides)
+  for (let k = 0; k < 6; k++) {
+    const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 6], lit = facetShade(k + 3, thick) * 1.2;
+    put(ax * narrow, bevelFoot, az * narrow, 0, lit);
+    put(bx * narrow, bevelFoot, bz * narrow, 1, lit);
+    put(bx * inset, shoulder, bz * inset, 1, lit);
+    put(ax * narrow, bevelFoot, az * narrow, 0, lit);
+    put(bx * inset, shoulder, bz * inset, 1, lit);
+    put(ax * inset, shoulder, az * inset, 0, lit);
   }
   const g = new Geometry();
   g.setAttribute('position', floats(new Float32Array(pos), 3));
@@ -135,6 +160,66 @@ function base(seed: number, size: number): Geometry {
   }
   g.setAttribute('color', floats(colour, 3));
   return g;
+}
+
+/** a shaft as the clusters laid after it keep off it (round 23, Kenneth: crystals must not "intersect other
+ *  props"; `lab trialcrystals`): a capsule along its middle from where it shows to near its tip (shares of its length),
+ *  its radius a share of its foot's mean reach; and the points read along it for what it runs into */
+const APART = { from: 0.35, to: 0.92, radius: 0.8, along: 8 } as const;
+
+/** A shaft laid, as the clusters after it keep off it: its middle's ends, its radius and its cluster. */
+interface Laid { from: Vec3; to: Vec3; radius: number; cluster: number }
+
+/** every shaft laid since the cavern was last built (`crystalsAfresh`), and the clusters grown */
+const LAID: Laid[] = [];
+let clusters = 0;
+
+/** A new cavern's crystals: none laid yet to keep off. */
+export function crystalsAfresh(): void {
+  LAID.length = 0;
+  clusters = 0;
+}
+
+/** Whether a point is inside something a shaft must keep out of (a rock laid on the island). */
+export type Blocked = (p: Vec3) => boolean;
+
+/** Shaft `g` as laid, as a capsule (`APART`), of cluster `cluster`. */
+function laidOf(g: Geometry, cluster: number): Laid {
+  const p = g.attributes.position;
+  const corners = Array.from({ length: 6 }, (_, k) => new Vec3().fromBufferAttribute(p, k * SHAFT_POINTS.side));
+  const foot = corners.reduce((sum, c) => sum.add(c), new Vec3()).multiplyScalar(1 / 6);
+  const way = new Vec3().fromBufferAttribute(p, SHAFT_POINTS.tip).sub(foot);
+  const reach = corners.reduce((sum, c) => sum + c.distanceTo(foot), 0) / 6;
+  return {
+    from: foot.clone().addScaledVector(way, APART.from),
+    to: foot.clone().addScaledVector(way, APART.to),
+    radius: reach * APART.radius,
+    cluster,
+  };
+}
+
+/** The least distance between the middles of `a` and `b` (m). */
+function middlesApart(a: Laid, b: Laid): number {
+  const d1 = a.to.clone().sub(a.from), d2 = b.to.clone().sub(b.from), r = a.from.clone().sub(b.from);
+  const aa = d1.dot(d1), ee = d2.dot(d2), f = d2.dot(r), c = d1.dot(r), bb = d1.dot(d2), denom = aa * ee - bb * bb;
+  let s = denom > 1e-12 ? Math.min(1, Math.max(0, (bb * f - c * ee) / denom)) : 0;
+  let t = (bb * s + f) / ee;
+  if (t < 0 || t > 1) {
+    t = Math.min(1, Math.max(0, t));
+    s = Math.min(1, Math.max(0, (bb * t - c) / aa));
+  }
+  return a.from.clone().addScaledVector(d1, s).distanceTo(b.from.clone().addScaledVector(d2, t));
+}
+
+/** Whether shaft `shaft` crosses a shaft of another cluster laid before it, or runs into what `blocked` says. */
+function inTheWay(shaft: Laid, blocked?: Blocked): boolean {
+  if (LAID.some((other) => other.cluster !== shaft.cluster
+    && middlesApart(shaft, other) < shaft.radius + other.radius)) return true;
+  if (!blocked) return false;
+  for (let k = 0; k <= APART.along; k++) {
+    if (blocked(shaft.from.clone().lerp(shaft.to, k / APART.along))) return true;
+  }
+  return false;
 }
 
 /** What a cluster is made of, in its own frame or laid where it grows: its shafts and its rock. */
@@ -223,9 +308,9 @@ export function growsOn(kind: string, ground: DrawnGround | null): void {
  *  leaning least; `rock` false leaves its rock off (one grown out of a cliff's own rock); `spread` how far round its
  *  heart its lesser shafts stand (a share of its own: a tower's crown spreads no wider than the tower's top). Into
  *  `into`, laid by `at`; `ground` the rock it grows out of, if it's read (`rooted`): each shaft is sunk into it, or
- *  left out. */
+ *  left out. A shaft crossing one another cluster laid, or running into what `blocked` says, is left out too. */
 export function crystalCluster(seed: number, size: number, rng: () => number, into: CrystalParts, at: Mat4,
-  rock = true, spread = 1, ground?: Ground): void {
+  rock = true, spread = 1, ground?: Ground, blocked?: Blocked): void {
   const tint = Math.floor(rng() * TINTS.length);
   const glass = [0.05 + rng() * 0.04, 0.12 + rng() * 0.06, 0.16 + rng() * 0.06];
   const parts: Geometry[] = [];
@@ -238,23 +323,27 @@ export function crystalCluster(seed: number, size: number, rng: () => number, in
   };
   // (its heart: one long, thick shaft, leaning a little; then a few lesser, leaning apart; then small ones at their feet,
   // some of another tint, as a cluster grows)
-  grow(size * (0.2 + rng() * 0.08), size * (1.3 + rng() * 0.7), 0, 0, (rng() - 0.5) * 0.3, tint);
+  grow(size * (0.3 + rng() * 0.1), size * (1.1 + rng() * 0.5), 0, 0, (rng() - 0.5) * 0.24, tint);
   const lesser = 3 + Math.floor(rng() * 3);
   for (let k = 0; k < lesser; k++) {
     const a = (k / lesser) * TAU + rng() * 0.8, r = size * (0.14 + rng() * 0.2) * spread;
-    grow(size * (0.08 + rng() * 0.1), size * (0.5 + rng() * 0.8), Math.sin(a) * r, Math.cos(a) * r,
-      0.25 + rng() * 0.45, rng() < 0.75 ? tint : Math.floor(rng() * TINTS.length));
+    grow(size * (0.15 + rng() * 0.1), size * (0.5 + rng() * 0.5), Math.sin(a) * r, Math.cos(a) * r,
+      0.18 + rng() * 0.32, rng() < 0.75 ? tint : Math.floor(rng() * TINTS.length));
   }
   const small = 4 + Math.floor(rng() * 5);
   for (let k = 0; k < small; k++) {
     const a = rng() * TAU, r = size * (0.25 + rng() * 0.3) * spread;
-    grow(size * (0.03 + rng() * 0.04), size * (0.14 + rng() * 0.3), Math.sin(a) * r, Math.cos(a) * r,
-      0.4 + rng() * 0.6, rng() < 0.6 ? tint : Math.floor(rng() * TINTS.length));
+    grow(size * (0.07 + rng() * 0.05), size * (0.16 + rng() * 0.22), Math.sin(a) * r, Math.cos(a) * r,
+      0.3 + rng() * 0.45, rng() < 0.6 ? tint : Math.floor(rng() * TINTS.length));
   }
-  const shafts: Geometry[] = [];
+  const shafts: Geometry[] = [], cluster = clusters++;
   for (const g of parts) {
     const laid = g.applyMatrix4(at), kept = ground ? rooted(laid, ground) : laid;
-    if (kept) shafts.push(kept);
+    if (!kept) continue;
+    const apart = laidOf(kept, cluster);
+    if (inTheWay(apart, blocked)) continue;
+    LAID.push(apart);
+    shafts.push(kept);
   }
   into.shafts.push(...shafts);
   const lump = rock ? base(seed, size).applyMatrix4(at) : null;

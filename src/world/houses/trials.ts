@@ -29,7 +29,8 @@ import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
 import { keepApart, mergeRoom, type Room } from '../rooms';
 import { buildCavern } from '../trials/cavern';
-import { crystalCluster, crystalMaterial, growingFrom, growsOn, type CrystalParts } from '../trials/crystals';
+import { crystalCluster, crystalMaterial, growingFrom, growsOn, type Blocked, type CrystalParts }
+  from '../trials/crystals';
 import { bracket, lantern } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
 import { buildPortal } from '../trials/portal';
@@ -269,6 +270,27 @@ export function build(group: Node): Room {
   return buildIsland(group, CHAMBER_ISLAND);
 }
 
+/** how far a crystal's shaft keeps off a rock laid on the island: the ellipsoid its box holds, swollen by this */
+const ROCK_KEEP = 1.15;
+
+/** Whether a point is in one of `rocks` (each read as the ellipsoid its box holds, `ROCK_KEEP`) or of `blocks` (the
+ *  kerb's dressed blocks, each its box swollen as much): what the crystals among them keep out of (round 23, Kenneth: crystals must not "intersect other props"; `lab trialcrystals`). */
+function rocksBlock(rocks: readonly Geometry[], blocks: readonly Geometry[]): Blocked {
+  const boxesOf = (pieces: readonly Geometry[]): { middle: Vec3; half: Vec3 }[] => pieces.map((g) => {
+    g.computeBoundingBox();
+    const box = g.boundingBox!;
+    return { middle: box.min.clone().lerp(box.max, 0.5), half: box.max.clone().sub(box.min).multiplyScalar(ROCK_KEEP / 2) };
+  });
+  const round = boxesOf(rocks), square = boxesOf(blocks);
+  // (a rock's foot is cut flat and sunk: under its middle it's read as upright, its outline the ellipse across it)
+  const across = (p: Vec3, middle: Vec3, half: Vec3): number => ((p.x - middle.x) / half.x) ** 2 + ((p.z - middle.z) / half.z) ** 2;
+  return (p) => round.some(({ middle, half }) => p.y < middle.y
+    ? p.y > middle.y - half.y && across(p, middle, half) < 1
+    : across(p, middle, half) + ((p.y - middle.y) / half.y) ** 2 < 1)
+    || square.some(({ middle, half }) => Math.abs(p.x - middle.x) < half.x && Math.abs(p.y - middle.y) < half.y
+      && Math.abs(p.z - middle.z) < half.z);
+}
+
 /** An island in its cavern, as `o` says (the shape's as it stands: `shapedAs`). */
 export function buildIsland(group: Node, o: IslandOpts): Room {
   const id = o.id, rng = mulberry(o.seed);
@@ -441,15 +463,18 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // (the island as drawn under them, its floor's skin and its cliffs: dev builds record it for `lab trials`)
   const island = ['island', 'cliffs'].map((name) => (group.getObjectByName(name) as Mesh).geometry);
   growsOn('floor crystals', { geometries: island, shell: false });
+  const amongRocks = rocksBlock(fallen, kerbs);
   for (const a of [-1.62, -0.92, 1.4, 2.45]) {
     const r = guardReach(a) - 0.7, x = Math.sin(a) * r, z = Math.cos(a) * r;
     crystalCluster(2600 + Math.round(a * 10), 1.1 + rng() * 0.4, rng, grown, growingFrom(new Vec3(x, -0.1, z),
-      new Vec3(-Math.sin(a) * 0.25, 1, -Math.cos(a) * 0.25).normalize(), rng() * TAU));
+      new Vec3(-Math.sin(a) * 0.25, 1, -Math.cos(a) * 0.25).normalize(), rng() * TAU), true, 1, undefined,
+    amongRocks);
     // (and two small ones a step off it)
     for (let n = 0; n < 2; n++) {
       const b = a + (rng() - 0.5) * 0.18, rr = r - 0.6 - rng() * 0.8;
       crystalCluster(2700 + Math.round(a * 10) * 3 + n, 0.35 + rng() * 0.3, rng, grown, growingFrom(
-        new Vec3(Math.sin(b) * rr, -0.05, Math.cos(b) * rr), new Vec3((rng() - 0.5) * 0.5, 1, (rng() - 0.5) * 0.5).normalize(), rng() * TAU));
+        new Vec3(Math.sin(b) * rr, -0.05, Math.cos(b) * rr), new Vec3((rng() - 0.5) * 0.5, 1, (rng() - 0.5) * 0.5).normalize(), rng() * TAU),
+        true, 1, undefined, amongRocks);
     }
     obstacles.push({ x, z, r: 0.8, h: 1.6 });
     const l = new PointLight(CHAMBER.vein, 14, 10, 2);
