@@ -141,9 +141,17 @@ function closeViews(): { u: number; v: View }[] {
   const at: [number, number] = [p.x + Math.sin(f) * 2.5, p.z + Math.cos(f) * 2.5];
   const clip = CLIPS[CLIPS.length - 1];
   const last = (clip.length + TOUR.endHold) / clip.length;
+  // (turned round the hero to the side that leaves the most room to a lamp post or a prop: a camera 7.5 m behind him once
+  // stood a hand from one)
+  const room = (yaw: number): number => [7.5, 11].reduce((least, dist) => {
+    const x = at[0] + Math.sin(yaw) * dist, z = at[1] + Math.cos(yaw) * dist;
+    return G.arena.obstacles.reduce((m, o) => (o.h > 2 ? Math.min(m, Math.hypot(x - o.x, z - o.z) - o.r) : m), least);
+  }, 99);
+  const yaw = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].map((turn) => f + Math.PI + turn)
+    .reduce((best, y) => (room(y) > room(best) + 0.5 ? y : best));
   return [
-    { u: 0, v: { at, look: 1.5, yaw: f + Math.PI, dist: 7.5, up: 2.4 } },
-    { u: last, v: { at, look: 1.9, yaw: f + Math.PI + 0.12, dist: 11, up: 3.6 } },
+    { u: 0, v: { at, look: 1.5, yaw, dist: 7.5, up: 2.4 } },
+    { u: last, v: { at, look: 1.9, yaw: yaw + 0.12, dist: 11, up: 3.6 } },
   ];
 }
 
@@ -159,8 +167,32 @@ function stopKeys(views: { u: number; v: View }[], clip: { start: number; length
       shown = { ...v, yaw: first.yaw + (v.yaw - first.yaw) * k, dist: first.dist + (v.dist - first.dist) * k,
         up: first.up + (v.up - first.up) * k };
     }
-    return keyOf(clip.start + u * settle * clip.length, shown);
+    return keyOf(clip.start + u * settle * clip.length, nudged(shown));
   });
+}
+
+/** The tall things a camera must not graze (lamp posts, trees, props), as circles. */
+const tall = (): { x: number; z: number; r: number }[] =>
+  (G.arena?.obstacles ?? []).filter((o) => o.h > 2).map((o) => ({ x: o.x, z: o.z, r: o.r }));
+
+/** A view moved the least (its yaw a little, its distance a little) that leaves its camera `TOUR.clear` m from every tall
+ *  thing, or as far as it can: a lamp post a hand from the lens read as a mistake whatever the shot was for. */
+function nudged(v: View): View {
+  const things = tall();
+  const at = (yaw: number, dist: number): number => {
+    const x = v.at[0] + Math.sin(yaw) * dist, z = v.at[1] + Math.cos(yaw) * dist;
+    return things.reduce((least, o) => Math.min(least, Math.hypot(x - o.x, z - o.z) - o.r), 99);
+  };
+  let best = v;
+  let bestCost = Math.max(0, TOUR.clear - at(v.yaw, v.dist)) * 10;
+  for (const dy of [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.45, -0.45]) {
+    for (const dd of [0, -1, 1, -2, 2]) {
+      const gap = at(v.yaw + dy, v.dist + dd);
+      const cost = Math.max(0, TOUR.clear - gap) * 10 + Math.abs(dy) * 2 + Math.abs(dd) * 0.4;
+      if (cost < bestCost) { bestCost = cost; best = { ...v, yaw: v.yaw + dy, dist: v.dist + dd }; }
+    }
+  }
+  return best;
 }
 
 /** The look of a key between two: the angles and the reach averaged, as the path turns them (a point halfway between two
@@ -191,18 +223,24 @@ export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: numb
     const views = clip.id === 'close' ? closeViews() : shot.views;
     const own = stopKeys(views, clip, clip.id === 'close' ? 1 : (shot.settle ?? TOUR.settle));
     const prev = keys[keys.length - 1];
-    if (prev && own.length) {
-      const next = own[0];
-      const far = Math.hypot(next.pos[0] - prev.pos[0], next.pos[2] - prev.pos[2]);
-      if (far > 12) {
-        keys.push({
-          t: (prev.t + next.t) / 2,
-          pos: [(prev.pos[0] + next.pos[0]) / 2, Math.max(prev.pos[1], next.pos[1]) + TOUR.rise, (prev.pos[2] + next.pos[2]) / 2],
-          look: midLook(prev, next),
-        });
+    // (a high pass between two views far apart, within a stop too: the portals' 54 m flew low among the lamps)
+    const passed: PathKey[] = [];
+    own.forEach((next, i) => {
+      const before = i === 0 ? prev : own[i - 1];
+      if (before) {
+        const far = Math.hypot(next.pos[0] - before.pos[0], next.pos[2] - before.pos[2]);
+        if (far > 12) {
+          const rise = Math.min(TOUR.riseMost, Math.max(TOUR.rise, far * TOUR.risePerMetre));
+          passed.push({
+            t: (before.t + next.t) / 2,
+            pos: [(before.pos[0] + next.pos[0]) / 2, Math.max(before.pos[1], next.pos[1]) + rise, (before.pos[2] + next.pos[2]) / 2],
+            look: midLook(before, next),
+          });
+        }
       }
-    }
-    keys.push(...own);
+      passed.push(next);
+    });
+    keys.push(...passed);
     const inside = INTERIORS.find((i) => i.id === clip.id);
     if (inside) {
       // (the outside flight goes on unseen while the camera is in the room)

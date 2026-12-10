@@ -1,195 +1,195 @@
 {
-  "tempo": 0.82,
-  "gap": 1.8,
+  "tempo": 0.92,
+  "gap": 2.4,
   "clips": [
     {
       "id": "open",
       "start": 0,
-      "length": 8.97,
+      "length": 8.38,
       "parts": [
         {
           "start": 0,
-          "length": 5.51
+          "length": 4.91
         },
         {
-          "start": 6.21,
-          "length": 2.75
+          "start": 5.91,
+          "length": 2.46
         }
       ]
     },
     {
       "id": "gate",
-      "start": 10.77,
-      "length": 11.78,
+      "start": 10.78,
+      "length": 10.88,
       "parts": [
         {
           "start": 0,
-          "length": 4.26
+          "length": 3.79
         },
         {
-          "start": 4.96,
-          "length": 6.81
+          "start": 4.79,
+          "length": 6.08
         }
       ]
     },
     {
       "id": "fountain",
-      "start": 24.35,
-      "length": 10.74,
+      "start": 24.06,
+      "length": 9.94,
       "parts": [
         {
           "start": 0,
-          "length": 5.65
+          "length": 5.03
         },
         {
-          "start": 6.35,
-          "length": 4.38
+          "start": 6.03,
+          "length": 3.9
         }
       ]
     },
     {
       "id": "hall",
-      "start": 36.89,
-      "length": 9.88,
+      "start": 36.4,
+      "length": 9.19,
       "parts": [
         {
           "start": 0,
-          "length": 4.07
+          "length": 3.63
         },
         {
-          "start": 4.77,
-          "length": 5.1
+          "start": 4.63,
+          "length": 4.55
         }
       ]
     },
     {
       "id": "library",
-      "start": 48.57,
-      "length": 10.55,
+      "start": 47.99,
+      "length": 9.78,
       "parts": [
         {
           "start": 0,
-          "length": 4.73
+          "length": 4.22
         },
         {
-          "start": 5.43,
-          "length": 5.11
+          "start": 5.22,
+          "length": 4.55
         }
       ]
     },
     {
       "id": "tavern",
-      "start": 60.92,
-      "length": 11.17,
+      "start": 60.17,
+      "length": 10.32,
       "parts": [
         {
           "start": 0,
-          "length": 5.57
+          "length": 4.96
         },
         {
-          "start": 6.27,
-          "length": 4.89
+          "start": 5.96,
+          "length": 4.35
         }
       ]
     },
     {
       "id": "shop",
-      "start": 73.89,
-      "length": 6.71,
+      "start": 72.89,
+      "length": 5.98,
       "parts": [
         {
           "start": 0,
-          "length": 6.71
+          "length": 5.98
         }
       ]
     },
     {
       "id": "stash",
-      "start": 82.4,
-      "length": 12.93,
+      "start": 81.27,
+      "length": 11.9,
       "parts": [
         {
           "start": 0,
-          "length": 8
+          "length": 7.13
         },
         {
-          "start": 8.7,
-          "length": 4.22
+          "start": 8.13,
+          "length": 3.76
         }
       ]
     },
     {
       "id": "campfire",
-      "start": 97.13,
-      "length": 9.69,
+      "start": 95.57,
+      "length": 9.02,
       "parts": [
         {
           "start": 0,
-          "length": 4.83
+          "length": 4.3
         },
         {
-          "start": 5.53,
-          "length": 4.15
+          "start": 5.3,
+          "length": 3.71
         }
       ]
     },
     {
       "id": "yard",
-      "start": 108.62,
-      "length": 7.56,
+      "start": 106.99,
+      "length": 7.12,
       "parts": [
         {
           "start": 0,
-          "length": 3.29
+          "length": 2.93
         },
         {
-          "start": 3.99,
-          "length": 3.56
+          "start": 3.93,
+          "length": 3.18
         }
       ]
     },
     {
       "id": "ruins",
-      "start": 117.98,
-      "length": 7.81,
+      "start": 116.51,
+      "length": 7.34,
       "parts": [
         {
           "start": 0,
-          "length": 4.7
+          "length": 4.19
         },
         {
-          "start": 5.4,
-          "length": 2.4
+          "start": 5.19,
+          "length": 2.14
         }
       ]
     },
     {
       "id": "portals",
-      "start": 127.59,
-      "length": 12.94,
+      "start": 126.25,
+      "length": 11.92,
       "parts": [
         {
           "start": 0,
-          "length": 5.54
+          "length": 4.94
         },
         {
-          "start": 6.24,
-          "length": 6.69
+          "start": 5.94,
+          "length": 5.97
         }
       ]
     },
     {
       "id": "close",
-      "start": 142.33,
-      "length": 6.4,
+      "start": 140.57,
+      "length": 6.09,
       "parts": [
         {
           "start": 0,
-          "length": 2.38
+          "length": 2.12
         },
         {
-          "start": 3.08,
-          "length": 3.31
+          "start": 3.12,
+          "length": 2.96
         }
       ]
     }
