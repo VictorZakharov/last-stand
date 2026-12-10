@@ -12,11 +12,11 @@ declare module '../houses' {
   interface RoomIds { home: true }
 }
 
-/** the stash's chest in the nook under the loft, at its front in the back wall's middle, facing the door (the room's
+/** the stash's chest in the nook under the loft, at its front, its west end 0.03 m off the loft's west front post (x -0.52, 0.14 wide: from Kenneth, of its end through it, "it goes through a wood beam on the left"), leaving 0.4 m to the east one (the gap the walk planner needs is the nook's front, between the east posts), facing the door (the room's
  *  frame; rad about y: 0 faces +z), and where its user stands, before it out in the room (its back 1.68 m off the
  *  wall, its front a little out past the loft's edge: a body walks behind it under the loft, the walk planner's margin
  *  with it and a cell of its grid to spare, wherever the grid's rows fall) */
-export const HOME_CHEST = { x: 0, z: -1.55, facing: 0, stand: [0, -0.6] as [number, number] };
+export const HOME_CHEST = { x: 0.18, z: -1.55, facing: 0, stand: [0.18, -0.6] as [number, number] };
 
 /**
  * The loft along the back wall (world/homeLoft.ts; from Kenneth: "looks like the interior of all the other village

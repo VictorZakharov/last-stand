@@ -95,8 +95,10 @@ export function build(group: Node): Room {
   // (its footprint on the floor under the loft, as the candlestand's and the drawers' are: walked by on the loft over
   // them, world/homeLoft.ts)
   keepBox(b, HOME_CHEST.x - 0.6, HOME_CHEST.z - 0.37, HOME_CHEST.x + 0.6, HOME_CHEST.z + 0.37, false);
-  // (a brass candlestand by the chest's right, its candle at a man's chest: the room's tenth light)
-  const stand = { x: HOME_CHEST.x + 0.92, z: HOME_CHEST.z + 0.1 };
+  // (a brass candlestand by the chest's right, tucked between its end and the loft's east post (0.04 m each side), its
+  // candle at a man's chest: the room's tenth light. It shuts that bay, as it did before the chest moved off the west
+  // post: a body goes under the loft by the nook's front, behind the chest, `lab loft`)
+  const stand = { x: HOME_CHEST.x + 0.8, z: HOME_CHEST.z + 0.1 };
   obstacles.push({ x: stand.x, z: stand.z, r: 0.16, h: 1.2, aloft: false });
   drum(g, 0.12, 0.15, 0.04, stand.x, 0, stand.z, M.brass, 12);
   drum(g, 0.018, 0.022, 1.12, stand.x, 0.04, stand.z, M.brass, 8);
