@@ -667,7 +667,10 @@ function tick(dt: number): void {
   moments(w, t, dt);
 }
 RUINS_WAKE.tick = tick;
-RUINS_WAKE.isOpen = ruinsOpen;
+/** The ruins shown awake: this hero's door opened, or the ruins discovered with any hero (round 25, Kenneth's
+ *  choice: "you only discover it once"); the way down is still this hero's own (`trialsLock`). */
+const ruinsShown = (): boolean => ruinsOpen() || discovered('ruins');
+RUINS_WAKE.isOpen = ruinsShown;
 
 /** the stair's object, its name and verb as data has them, put back once the key has turned */
 const crack = VILLAGE_OBJECTS.find((o) => o.id === 'crack');
@@ -676,9 +679,10 @@ const plain = crack && { name: crack.name, verb: crack.verb };
 function labelDoor(): void {
   if (!crack || !plain) return;
   // (sealed it's a door to try, not a stair to go down: its line then sends him to Hollis)
-  const shut = !ruinsOpen(), keyed = shut && hasRuinsKey();
-  crack.name = shut ? RUINS_KEY.door : plain.name;
-  crack.verb = keyed ? RUINS_KEY.verb : shut ? RUINS_KEY.tryIt : plain.verb;
+  // (shown awake, discovered with another hero, and shut to this one: the way down, its use saying why)
+  const shut = !ruinsOpen(), keyed = shut && hasRuinsKey(), seen = shut && !keyed && discovered('ruins');
+  crack.name = seen ? RUINS_KEY.way : shut ? RUINS_KEY.door : plain.name;
+  crack.verb = keyed ? RUINS_KEY.verb : shut && !seen ? RUINS_KEY.tryIt : plain.verb;
 }
 
 // (the key turned in the door by this game's hero: opened for good, the party told, the cutscene begun, once for the
@@ -719,7 +723,7 @@ function fromStair(): number | null {
 /** Whether the ruins' waiting song is wanted now (`RUINS_WAIT_AT`): taken up within `near`, let go past `leave`. */
 function waitingNow(): boolean {
   const away = fromStair();
-  if (RUINS_WAIT_AT.off || waking || !ruinsOpen() || away === null) return (waiting = false);
+  if (RUINS_WAIT_AT.off || waking || !ruinsShown() || away === null) return (waiting = false);
   if (away <= RUINS_WAIT_AT.near) waiting = true;
   else if (away > RUINS_WAIT_AT.leave) waiting = false;
   return waiting;
@@ -739,9 +743,9 @@ export const ruinsWaiting = (): boolean => waiting;
 /** The tracks to keep decoded in the village: the waking's song while the key's in his hand and the door shut, so it
  *  starts with the cutscene, and the waiting song with it, or near the ruins open. */
 export function wakeReady(): TrackId[] {
-  if (hasRuinsKey() && !ruinsOpen()) return [WAKE_MUSIC.ruins, RUINS_WAIT];
+  if (hasRuinsKey() && !ruinsOpen() && !discovered('ruins')) return [WAKE_MUSIC.ruins, RUINS_WAIT];
   const away = fromStair();
-  return ruinsOpen() && away !== null && away < RUINS_WAIT_AT.ready ? [RUINS_WAIT] : [];
+  return ruinsShown() && away !== null && away < RUINS_WAIT_AT.ready ? [RUINS_WAIT] : [];
 }
 
 /** For a harness (`lab ruinswake`): the waking begun round this game's hero with its clock held at `t` (s), or moved

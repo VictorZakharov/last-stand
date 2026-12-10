@@ -84,6 +84,10 @@ export const RUINS_KEY = {
   /** the door's prompt to a hero without it */
   tryIt: 'Try',
   door: 'Sunken Door',
+  /** the stair's name while the ruins show awake (discovered with another hero) and this hero's way is still shut */
+  way: 'The way down',
+  /** its say's title then: the door looks open, so it never says the door is sealed (round 25) */
+  sealedToYou: 'sealed to you',
   /** the door's line to a hero without it (the quest not begun) */
   sealed: 'The Sunken Door is sealed. Speak to Brother Hollis in the library',
   /** the door's say to a hero who has reached the wave and not taken the quest up (ui/sealedDoorMark.ts) */

@@ -8,6 +8,7 @@
 // the wave still to beat, from the quest's own data (`TRIALS_WAVE`). Either is shown `SEALED_SAY.held` s, then fades.
 import { G } from '../state';
 import { RUINS_KEY, TRIALS_WAVE } from '../data/trials';
+import { discovered } from '../game/discovered';
 import { labelPoint, villageObject } from '../game/village';
 import { anchorLabel, textArt } from './floaters';
 import { reducedMotion } from './kit/motion';
@@ -22,11 +23,12 @@ export const SEALED_SAY = { held: 5, fade: 1.2, over: 0.55 };
 /** which say: the wave reached (go to Hollis) or not yet */
 export type SealedSay = 'hollis' | 'wave';
 
-/** The say's two lines for `kind`: its title in the hand-in marker's gold, and what to do under it. */
+/** The say's two lines for `kind`: its title in the hand-in marker's gold, and what to do under it. Once the ruins
+ *  are discovered they show awake to every hero (round 25), so the title then names the way down as sealed to him,
+ *  never a door that stands open. */
 export function sealedLines(kind: SealedSay): { title: string; line: string } {
-  return kind === 'hollis'
-    ? { title: `${RUINS_KEY.door} · sealed`, line: RUINS_KEY.askHollis }
-    : { title: `${RUINS_KEY.door} · sealed`, line: RUINS_KEY.notYet(TRIALS_WAVE) };
+  const title = discovered('ruins') ? `${RUINS_KEY.way} · ${RUINS_KEY.sealedToYou}` : `${RUINS_KEY.door} · sealed`;
+  return { title, line: kind === 'hollis' ? RUINS_KEY.askHollis : RUINS_KEY.notYet(TRIALS_WAVE) };
 }
 
 /** what shows now, and since when (s, the game's clock) */

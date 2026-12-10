@@ -1,8 +1,10 @@
 // `lab discovery`: the Trials' discovery scenes played once for the player, not once a hero (round 25, Kenneth: "you
 // can only see it once, even if you switch characters"; src/game/discovered.ts). As a player meets them:
 // - the first hero holds E at the sunken door with the Sunken Key: the ruins' waking begins, and Space skips it;
-// - another hero picked on the hero selection screen, his own key in hand: E opens the door at once, no cutscene, and
-//   takes him down; his quest's door is his own (the first hero's stays as it was);
+// - another hero picked on the hero selection screen: without the quest he sees the ruins awake (lanterns lit, the
+//   door open: Kenneth's choice, round 25), the stair named the way down, and E says it's sealed to him, never that
+//   the door is sealed; with his own key in hand E opens the door at once, no cutscene, and takes him down; his
+//   quest's door is his own (the first hero's stays as it was);
 // - after a reload (what's kept in memory let go, read again from storage as a reload reads it): no cutscene again;
 // - the discovery forgotten (`G.trialsQuest.forgetDiscovered`, the owner's reset): it plays again;
 // - the chamber woken by one hero shows awake to the next, his own `woke` unset, so its cutscene never begins;
@@ -16,6 +18,9 @@ import { CRACK } from '../../../src/data/trials';
 import { villageObject } from '../../../src/game/village';
 import { leaveRoom } from '../../../src/game/rooms';
 import { holdWake, wakingNow } from '../../../src/game/ruinsWake';
+import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
+import { RUINS_KEY } from '../../../src/data/trials';
+import { sealedDoorSay } from '../../../src/ui/sealedDoorMark';
 import { chamberAwake, trialsOf, wakeChamber, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import {
   DISCOVERED_KEY, DISCOVERY_CANARY, discovered, forgetDiscovered, readDiscoveredAgain,
@@ -73,6 +78,24 @@ async function turnKey(lab: Lab): Promise<Turned> {
   return { began, open: quest().open(), down: G.arena.room === 'trials' };
 }
 
+/** What a hero without the quest meets at the stair once the ruins are discovered. */
+interface Unkeyed { lanternsLit: number; doorShut: boolean; name: string; says: string }
+
+/** The hero's quest not taken up, stood at the stair: the ruins as drawn, the stair's name and what E says. */
+async function withoutQuest(lab: Lab): Promise<Unkeyed> {
+  quest().setRuins('dormant');
+  const crack = villageObject('crack');
+  const stair = RUINS_WAKE.stair;
+  if (!crack || !stair) throw new Error('lab: discovery: the village has no stair');
+  await stand(lab, crack.stand, CRACK.facing + Math.PI);
+  await lab.step(SETTLE);
+  const lanternsLit = stair.glass.filter((glass) => glass.material === glass.userData.lit).length;
+  const doorShut = stair.wake.leaves.some((leaf) => leaf.visible);
+  await lab.step(HOLD_E, () => ({ keys: ['e'] }));
+  await lab.step(2);
+  return { lanternsLit, doorShut, name: crack.name, says: sealedDoorSay()?.says ?? 'nothing' };
+}
+
 /** A turn said in a line. */
 const turnSaid = (turned: Turned): string =>
   `the cutscene ${turned.began ? 'began' : 'never began'}, the door ${turned.open ? 'open' : 'shut'}, `
@@ -94,6 +117,16 @@ export async function discovery(lab: Lab, options: DiscoveryOptions): Promise<Re
   await pickHero(lab, second);
   const own = trialsOf();
   lines.push(`the ${second} picked: his door ${own.open ? 'open' : 'shut'} (his own quest)`);
+  const unkeyed = await withoutQuest(lab);
+  lines.push(`the ${second} without the quest: ${unkeyed.lanternsLit}/2 lanterns lit, the door `
+    + `${unkeyed.doorShut ? 'shut' : 'open'}, the stair "${unkeyed.name}", E says "${unkeyed.says.replace(/\n/g, ' / ')}"`);
+  if (!options.canary) {
+    if (unkeyed.lanternsLit < 2 || unkeyed.doorShut) problems.push(`the ruins show asleep to the ${second}`);
+    if (unkeyed.name !== RUINS_KEY.way) problems.push(`the open-looking stair is named "${unkeyed.name}"`);
+    if (!unkeyed.says.includes(RUINS_KEY.sealedToYou) || unkeyed.says.includes(RUINS_KEY.door)) {
+      problems.push(`E at the open-looking door says "${unkeyed.says}"`);
+    }
+  }
   const secondTurn = await turnKey(lab);
   lines.push(`the ${second}, his key turned: ${turnSaid(secondTurn)}`);
   if (options.canary) {

@@ -191,7 +191,8 @@ export function trialsLock(): string | null {
     // (opened at once, the ruins already discovered: he goes down as the key turns)
     return turnKey() ? null : LOCK_HANDLED;
   }
-  rubbleSounds.shut();
+  // (no fallen stone to shove once the ruins show awake, discovered with another hero: round 25)
+  if (!discovered('ruins')) rubbleSounds.shut();
   saySealed(trialsAvailable() ? 'hollis' : 'wave');
   return LOCK_HANDLED;
 }
