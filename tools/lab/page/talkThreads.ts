@@ -9,7 +9,7 @@
 // - each action (the hunt taken, the key taken, the circlet taken) does what it says once: clicked at the end of the
 //   path that reaches it, its state follows, and walked again afterwards nothing offers it.
 // Its canary plants a dead end and a duplicate in his nodes, which the walk must name.
-import type { Lab, Report } from './lab';
+import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { HOLLIS, type TalkAct, type TalkNode, type TalkReply } from '../../../src/data/talk';
 import { PARCHMENTS } from '../../../src/data/quests/hollis';
@@ -17,6 +17,7 @@ import { closeTalk, openTalk, talkNode, talkOffered, talkOpen } from '../../../s
 import { questDone, questOf, questStarted } from '../../../src/game/hollisQuest';
 import { trialsOf, trialsStarted, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import { discover, forgetDiscovered } from '../../../src/game/discovered';
+import { closeArtifact } from '../../../src/ui/screens/artifact/artifact';
 
 /** What `lab talkthreads` is asked. */
 export interface TalkThreadsOptions { canary: boolean }
@@ -44,6 +45,15 @@ const STATES: QuestState[] = [
   { name: 'the key taken', wave: 15, pages: 'done', trials: 'key', ruinsSeen: false },
   { name: 'the chamber found', wave: 15, pages: 'done', trials: 'found', ruinsSeen: true },
 ];
+
+/** the cards pictured, a thread's each, in the state named: where the talk has got to as the player sees it */
+const PICTURED: Record<string, string> = {
+  pages: 'the hunt offered',
+  below: 'the Trials offered',
+  key: 'the Trials offered, the ruins seen',
+};
+/** frames the card is given to draw (his portrait among it) before it's pictured */
+const DRAWN = 90;
 
 /** What an action does, read off the game once it's clicked. */
 const DONE_BY: Record<string, () => boolean> = {
@@ -138,6 +148,19 @@ function walk(): Walked {
   return walked;
 }
 
+/** The cards `PICTURED` names for `state`, each reached by its path in `walked` and pictured. */
+async function pictureCards(lab: Lab, state: QuestState, walked: Walked, moments: Pictured[]): Promise<void> {
+  for (const [node, inState] of Object.entries(PICTURED)) {
+    if (inState !== state.name) continue;
+    const reached = walked.offered.find((offered) => offered.reply.to === node && !offered.reply.act);
+    if (!reached) continue;
+    follow([...reached.path, reached.index]);
+    await lab.step(DRAWN);
+    moments.push(await lab.screen(`hollis-${node}`, [`${state.name}: Hollis's "${node}" card`]));
+    closeTalk();
+  }
+}
+
 /** Each action offered in `walked` clicked at the end of its path: what it says done, and offered no more. */
 function actionsOnce(state: QuestState, walked: Walked, lines: string[], problems: string[]): Walked {
   const after: Walked = { nodes: new Set(), offered: [], problems: [] };
@@ -152,6 +175,8 @@ function actionsOnce(state: QuestState, walked: Walked, lines: string[], problem
     const done = DONE_BY[act]?.() ?? false;
     if (talkOpen()) readCardAfter(talkNode(), after);
     closeTalk();
+    // (the circlet taken opens its artifact's card, which would stand over every card pictured after)
+    closeArtifact();
     const again = walk().offered.filter((other) => other.reply.act === act).length;
     lines.push(`  ${state.name}: "${offered.reply.text}" at "${offered.node}": ${done ? 'done' : 'NOT done'}, `
       + `offered ${again} time(s) after`);
@@ -214,11 +239,14 @@ export async function talkThreads(lab: Lab, options: TalkThreadsOptions): Promis
   const unplant = options.canary ? plantCanary() : () => undefined;
   const reached = new Set<string>();
   const offeredEver = new Set<TalkReply>();
+  const moments: Pictured[] = [];
   try {
     for (const state of STATES) {
       setState(state);
       await lab.step(1);
       const walked = walk();
+      await pictureCards(lab, state, walked, moments);
+      setState(state);
       const after = actionsOnce(state, walked, lines, problems);
       for (const node of [...walked.nodes, ...after.nodes]) reached.add(node);
       for (const offered of [...walked.offered, ...after.offered]) offeredEver.add(offered.reply);
@@ -244,5 +272,5 @@ export async function talkThreads(lab: Lab, options: TalkThreadsOptions): Promis
     const missed = caught ? [] : ['canary: the planted dead end or duplicate went unseen'];
     return { text: lines.join('\n'), problems: missed };
   }
-  return { text: lines.join('\n'), problems };
+  return { text: lines.join('\n'), problems, moments };
 }
