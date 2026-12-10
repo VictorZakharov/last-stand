@@ -4,7 +4,7 @@
 // ground under it, whatever the terrace or a stair makes of it.
 import voice from '../audio/tour/tour-voice.json';
 import { TOUR_SCRIPT, type TourStopId } from './tourScript';
-import { sceneBounds, type RoomId } from './houses';
+import { roomAt, sceneBounds, type RoomId } from './houses';
 import { CAMPFIRE, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GHOST, NOTICE, TERRACE, VILLAGE_OBJECTS, YARD_DUMMIES,
   YARD, portalPlace, type Spot } from './village';
 
@@ -111,11 +111,10 @@ export const SHOTS: readonly StopShot[] = [
   { id: 'library', settle: 0.3, views: house(4, 13, 0.3) },
   { id: 'tavern', settle: 0.3, views: house(5, 13, 0.3) },
   { id: 'shop', settle: 0.3, views: house(3, 12, 0.3) },
-  { id: 'stash', settle: 0.8, views: [
+  // (the stash is shown inside the Homestead, where it stands: the hall's porch has none now)
+  { id: 'stash', settle: 0.6, views: [
     { u: 0, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.2, COTTAGES[0].facing - 0.25, 13, 4) },
-    { u: 0.38, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing - 1.0, 10, 3.4) },
-    { u: 0.62, v: view([CHEST.x, CHEST.z], 1.1, 0.25, 8.5, 3) },
-    { u: 0.85, v: view([CHEST.x, CHEST.z], 1.0, -0.15, 6, 2.2) },
+    { u: 0.8, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing - 1.0, 10, 3.4) },
   ] },
   { id: 'campfire', settle: 0.85, views: [
     { u: 0, v: view(CAMPFIRE, 1.0, 2.2, 9, 3.2) },
@@ -144,7 +143,7 @@ export const SHOTS: readonly StopShot[] = [
 /** A view inside a room: where the camera stands and what it looks at, each as shares of the room's floor and its
  *  height (x and z across the floor, the door on the +z side; the camera's height a share of the ceiling's, what it looks
  *  at a height in m). */
-export interface InteriorView { u: number; at: [number, number, number]; look: [number, number, number] }
+export interface InteriorView { u: number; at: [number, number, number]; look: [number, number, number]; /** x and z are metres from the room's own middle, not shares of the scene's floor */ rel?: boolean }
 
 /** The cuts into a room: a stop's clip from `from` to `to` (shares of it) is shown inside `room`, the camera crossing it
  *  corner to corner under the ceiling, looking at the far side. */
@@ -157,6 +156,10 @@ export const INTERIORS: readonly { id: TourStopId; room: RoomId; from: number; t
     { u: 0.4, at: [0.9, 0.72, 0.9], look: [0.28, 1.2, 0.15] },
     { u: 0.96, at: [0.1, 0.7, 0.88], look: [0.75, 1.2, 0.2] },
   ] },
+  { id: 'stash', room: 'home', from: 0.74, to: 0.97, views: [
+    { u: 0.74, at: [2.6, 1.7, 1.4], look: [0, 0.7, -1.55], rel: true },
+    { u: 0.97, at: [1.4, 2.0, 2.5], look: [0, 0.8, -1.55], rel: true },
+  ] },
   { id: 'shop', room: 'merchant', from: 0.35, to: 0.94, views: [
     { u: 0.35, at: [0.1, 0.72, 0.9], look: [0.7, 1.2, 0.15] },
     { u: 0.94, at: [0.9, 0.7, 0.88], look: [0.3, 1.2, 0.2] },
@@ -164,7 +167,8 @@ export const INTERIORS: readonly { id: TourStopId; room: RoomId; from: number; t
 ];
 
 /** A room view as a place in the room's frame (m), the floor at 0. */
-export function roomPoint(room: RoomId, [fx, fy, fz]: [number, number, number], high: boolean): [number, number, number] {
+export function roomPoint(room: RoomId, [fx, fy, fz]: [number, number, number], high: boolean, rel = false): [number, number, number] {
+  if (rel) return [fx, high ? fy : fy, roomAt(room) + fz];
   const b = sceneBounds(room);
   return [b.x0 + (b.x1 - b.x0) * fx, high ? b.high * fy : fy, b.z0 + (b.z1 - b.z0) * fz];
 }
