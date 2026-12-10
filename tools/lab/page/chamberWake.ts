@@ -16,6 +16,7 @@
 //   shard off its heap together just after the beam and all round him in the dance's helix;
 // - round 23: his head's turn off his chest every frame, capped and calm, and turned toward what each shot looks at
 //   (`sceneHead.ts`); his hands close up at each pose (`sceneHands.ts`).
+// - round 24: how fast the shards spin and how far, through each trick and the waking's dance (`shardSpin.ts`).
 // Its canaries (`--canary asleep|beam|smooth|look|dance|head`): the chamber read as asleep drawn awake, the beam
 // moved off the hit by a quarter second, the clock read raw off the song, his head left alone, the shards woken one by
 // one with no dance, his head turned as round 22's: each must be caught.
@@ -26,7 +27,7 @@ import { STONE } from '../../../src/data/houses/trials';
 import { G } from '../../../src/state';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { villageObject } from '../../../src/game/village';
-import { acceptTrials, chamberAwake, trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
+import { acceptTrials, chamberAwake, trialsOf, wakeChamber, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import {
   ANSWER, BEAM, CHAMBER_WAKING, chamberWakeShown, chamberWakingNow, feedChamberWake, holdChamberWake, OLD_SHARDS, SHOTS,
   shotEnd, STILL_SHOTS,
@@ -39,8 +40,11 @@ import {
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 import { handsClose, type HandMoment } from './sceneHands';
 import { CHAMBER_WAKE } from '../../../src/world/trials/chamberWake';
-import { askTrick, DANCE_SPIN, PEDESTAL, SHARDS, trickNow, type Trick } from '../../../src/world/trials/stone';
+import {
+  askTrick, DANCE_SPIN, PEDESTAL, SHARD_SPIN, SHARDS, trickNow, type Trick,
+} from '../../../src/world/trials/stone';
 import { homeRead, homeSaid, homeWrong } from './shardsHome';
+import { danceSpin, spinSaid, spinWrong, tricksSpin } from './shardSpin';
 import { DROP, TUNNEL } from '../../../src/world/trials/shape';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { stand, DOOR_FRAMES } from './houses';
@@ -49,7 +53,8 @@ import { toVillage } from './village';
 import { heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotToRead } from './shotFrames';
 
 /** Which canary `lab chamberwake` plays, if one. */
-export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow' | 'home';
+export type ChamberWakeCanary =
+  'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow' | 'home' | 'spin';
 /** What `lab chamberwake` is asked. */
 export interface ChamberWakeOptions { canary: ChamberWakeCanary | null }
 
@@ -255,6 +260,24 @@ async function tricks(lab: Lab, lines: string[], problems: string[]): Promise<Pi
   return shots;
 }
 
+/** How fast and how far the shards spin through each trick and through the waking's dance, with motion. */
+async function spinCheck(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  await lab.reduceMotion(false);
+  try {
+    for (const read of await tricksSpin(lab, shardOf)) {
+      lines.push(`spin, ${spinSaid(read)}`);
+      const wrong = spinWrong(read, 'trick');
+      if (wrong) problems.push(wrong);
+    }
+    const dance = await danceSpin(lab, shardOf);
+    lines.push(`spin, ${spinSaid(dance)}`);
+    const wrong = spinWrong(dance, 'dance');
+    if (wrong) problems.push(wrong);
+  } finally {
+    await lab.reduceMotion(true);
+  }
+}
+
 /** A rising tower read frame after frame, the cutscene on its own clock fed a song clock stepped as the browser's. */
 async function smoothnessNow(lab: Lab): Promise<Smoothness> {
   const tower = CHAMBER_WAKE.parts?.risers.find((r) => r.kind === 'towers')?.node;
@@ -348,7 +371,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 }
 
 /** the canaries of the cutscene's motion, each played by `motionCanary` */
-const MOTION = ['smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home'] as const;
+const MOTION = ['smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home', 'spin'] as const;
 type MotionCanary = (typeof MOTION)[number];
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, the shards
@@ -356,7 +379,16 @@ type MotionCanary = (typeof MOTION)[number];
 async function motionCanary(lab: Lab, canary: MotionCanary): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   await lab.reduceMotion(false);
-  if (canary === 'home') {
+  if (canary === 'spin') {
+    wakeChamber();
+    await lab.step(SETTLE * 3);
+    SHARD_SPIN.old = true;
+    const reads = await tricksSpin(lab, shardOf).finally(() => { SHARD_SPIN.old = false; });
+    const wrong = reads.map((read) => spinWrong(read, 'trick')).filter((said) => said !== null);
+    lines.push(...reads.map((read) => `canary: ${spinSaid(read)}`));
+    lines.push(`canary: the tricks' spin by the game's clock: ${wrong.length ? 'caught' : 'missed'}`);
+    if (!wrong.length) problems.push('canary: shards spun by the game\'s clock read as turning gently');
+  } else if (canary === 'home') {
     DANCE_SPIN.snap = true;
     const read = await homeRead(lab, shardOf).finally(() => { DANCE_SPIN.snap = false; });
     const caught = homeWrong(read).length > 0;
@@ -535,6 +567,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   if (sleeping.length) problems.push(`the woken chamber: ${sleeping.join(', ')}`);
   moments.push(...await pictured(lab, 'awake'));
   moments.push(...await tricks(lab, lines, problems));
+  await spinCheck(lab, lines, problems);
   lines.push(`the waking: ${SHOTS.length} shots over ${CHAMBER_WAKING.for} s`);
   return { text: lines.join('\n'), problems, moments };
 }

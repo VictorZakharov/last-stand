@@ -316,6 +316,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   His hidden body must cast there too (`castsUnseen`, #893: from #270 it cast nothing by design, his arms' shadow
   alone); its canary leaves it uncast. Close up, fewer triangles differ in up to 3.5% of his shadow's pixels, held
   to a share of it there (`COARSE_SHARE_EYES`).
+- `shardSpin.ts`: `lab chamberwake` reads each shard's turn as the angle between its quaternions in two frames (every axis at once), through every trick from its first frame to its last and through the waking's dance on its own song clock, and says the fastest with its shard and frame: the frame named the dance's 39 rad a second as the shards' rise off their heap, a fault the tricks' fix had nothing to do with. Its canary `spin` spins the tricks by the game's clock as round 23 did: 14 rad a second at the first trick, 62 by the sixth.
 - `shimmer.ts`, `thinPixels.ts`: a part is read by the frame drawn with it against the frame drawn without it,
   and **the engine shows a mesh's `visible` a frame late**: hidden and drawn at once, a part is still drawn, and
   every part read the light of the part before it. Each read draws a frame first and reads the one after

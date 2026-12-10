@@ -6,7 +6,7 @@
 // 15 to 25 s, and nothing flashes. What moves is kept out of the room's merge and casts no shadow (the still shadows are
 // drawn once).
 import {
-  AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
+  AdditiveBlending, Color, DoubleSide, Euler, floats, Geometry, LitMaterial, Mesh, Node, Quat, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { STONE } from '../../data/houses/trials';
@@ -29,7 +29,8 @@ export const PEDESTAL = { high: 0.95, round: ALTAR_ROUND };
  *  twists a further `twist` rad and rises `rise` m over `for` s, its glow swelling once. Never faster than its veins'
  *  own slow breath, so nothing flashes. */
 const STIR = { near: 6.5, far: 8, ease: 1.6, spin: 0.32, lift: 0.18 };
-const WAKE = { twist: Math.PI * 0.75, rise: 0.4, for: 3.2 };
+// (round 24, Kenneth: "they spin way too much... a lot less please": its twist 0.75 of a half turn before)
+const WAKE = { twist: Math.PI * 0.2, rise: 0.4, for: 3.2 };
 
 /** the stone's touch, from its village use (game/trialsQuest.ts): the time it was touched on the game's clock */
 let touchedAt = -Infinity, wakeAsked = false;
@@ -86,7 +87,9 @@ const IDLE_TRICKS: readonly Trick[] = ['ring', 'vortex', 'burst', 'orbit'];
  * gyroscope's, spun up into a vortex over it, flown to him to circle him in a helix, burst out from him, and spiralled
  * home to their orbits, let go into them by `home` s. Round 23 (Kenneth: "slow the shards' flight a lot, about half
  * speed... show their journey"): every speed round and every spin half round 22's, and each let go into its orbit
- * over `lets` s, its spin eased down to its orbit's as its place is (`DANCE_SPIN`).
+ * over `lets` s, its spin eased down to its orbit's as its place is (`DANCE_SPIN`). Round 24 (Kenneth: "When you
+ * interact with the stones, they spin way too much... a lot less please"): each turns about its own upright alone, a
+ * slight tilt with it (`tilt`), at a quarter of round 23's rate, where it tumbled about all three.
  */
 const DANCE = {
   phases: [
@@ -95,12 +98,20 @@ const DANCE = {
   ] as const,
   gyro: { reach: 1.8, speed: 2.6 }, vortex: { low: 0.7, wide: 1.9, rise: 3.4, speed: 3.25 },
   helix: { reach: 1.7, low: 0.3, rise: 2.0, speed: 1.8 }, burst: { far: 3.4 }, home: 13.7, lets: 1.6,
-  /** how fast each spins as it dances (rad a second: the least, and more for every third) */
-  spin: 1.5, spinMore: 1.1,
+  /** how fast each spins as it dances (rad a second: the least, and more for every third), and its tilt's share */
+  spin: 0.4, spinMore: 0.25, tilt: 0.15,
 } as const;
 /** For a harness (`lab chamberwake --canary home`): `snap` sets each shard's spin as round 22 did, the dance's own
  *  rate from the clock till the cutscene ends, where it snapped to its orbit's. */
 export const DANCE_SPIN = { snap: false };
+/**
+ * How fast a shard spins past its orbit's own while the stone plays a trick (`trick`) and while it circles him as
+ * he rises (`roundHim`), rad a second at the full of either, added a frame at a time and kept after, so it never
+ * snaps back. Round 24 (Kenneth: "they spin way too much"): both were the game's clock times their weight, so the
+ * longer the game had run the faster they spun (a minute in, some 130 rad a second as a trick came in), and their
+ * rates 3 and 1.5. `old` puts that back, for a harness (`lab chamberwake --canary spin`).
+ */
+export const SHARD_SPIN = { trick: 0.75, roundHim: 0.4, old: false };
 type DancePhase = (typeof DANCE.phases)[number]['what'];
 /** how high a shard's arc off its heap rises over the straight way up (m: round 23's longer flight, 0.8 before) */
 const SHARD_ARC = 1.5;
@@ -287,6 +298,9 @@ function danceAt(what: DancePhase, k: number, d: number, him: Vec3, into: Vec3):
 }
 
 const _was = new Vec3();
+const _lying = new Euler();
+const _lyingTurn = new Quat();
+const _since = new Quat();
 /** Where shard `k` dances at `d` s (the stone's frame), each phase blended in from the one before, into `into`;
  *  its weight over its orbit (0 to 1: in at once, let go into its orbit by `DANCE.home`). */
 function danceSpot(k: number, d: number, him: Vec3, into: Vec3): number {
@@ -436,6 +450,8 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       heap, lying: new Vec3(1.4 + heapRng(), heapRng() * TAU, 0.3 + heapRng()),
       /** how far the dance has turned it past its orbit's own spin (rad, each axis): kept after, so it never snaps */
       turned: new Vec3(),
+      /** its orbit's turn as it began to rise off its heap (none while it lies there or once it's risen) */
+      roseFrom: null as Quat | null,
     };
   });
   // (the shockwave as its shards take flight: a flat ring of light spreading over the altar, in the rings' own look so
@@ -573,7 +589,10 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       if (trick && trickWeight > 0) {
         trickSpot(trick.trick, k, t, playing, towardHim, spot);
         s.piece.position.lerp(spot, trickWeight);
-        if (trick.trick !== 'ring' && trick.trick !== 'greet') s.piece.rotation.x += trickWeight * t * 3;
+        if (trick.trick !== 'ring' && trick.trick !== 'greet') {
+          if (SHARD_SPIN.old) s.piece.rotation.x += trickWeight * t * 3;
+          else s.turned.x += dt * SHARD_SPIN.trick * trickWeight;
+        }
       }
       // (the waking's dance: drawn into it at once, let go into its orbit at its end, spinning fast, a trail behind;
       // its spin past its orbit's grows by the dance's weight, so it eases down to its orbit's as its place does)
@@ -581,11 +600,10 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
         const weight = danceSpot(k, wake.dance, towardHim, spot);
         s.piece.position.lerp(spot, weight);
         const fast = DANCE.spin + (k % 3) * DANCE.spinMore, way = k % 2 ? 1 : -1;
-        if (DANCE_SPIN.snap) s.piece.rotation.set(t * fast, t * fast * 0.7 * way + s.phase, t * fast * 0.4);
+        if (DANCE_SPIN.snap) s.piece.rotation.set(t * fast * DANCE.tilt, t * fast * way + s.phase, 0.3);
         else {
-          s.turned.x += dt * (fast - s.spin) * weight;
-          s.turned.y += dt * (fast * way - s.spin) * 0.7 * weight;
-          s.turned.z += dt * fast * 0.4 * weight;
+          s.turned.x += dt * fast * DANCE.tilt * weight;
+          s.turned.y += dt * fast * way * weight;
         }
         if (weight > 0.1 && Math.random() < dt * 24) trail(s.piece.position);
       }
@@ -596,13 +614,21 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
         spot.copy(s.heap).lerp(s.piece.position, up);
         spot.y += Math.sin(Math.PI * up) * SHARD_ARC;
         s.piece.position.copy(spot);
-        s.piece.rotation.set(
-          s.lying.x + (s.piece.rotation.x - s.lying.x) * up,
-          s.lying.y + (s.piece.rotation.y - s.lying.y) * up,
-          s.lying.z + (s.piece.rotation.z - s.lying.z) * up,
-        );
+        // (turned from how it lies to its orbit's turn as it rose off the heap, the short way between those two, and
+        // its orbit's turn since laid on top: its angles eased one by one, an orbit's turn tens of radians a minute
+        // into a game spun it round many times as it rose, round 24's 39 rad a second; eased the short way to the
+        // orbit's turn as it moves, the way flipped sides as the two came half a turn apart)
+        _lyingTurn.setFromEuler(_lying.set(s.lying.x, s.lying.y, s.lying.z));
+        if (share <= 0) {
+          s.roseFrom = null;
+          s.piece.quaternion.copy(_lyingTurn);
+        } else {
+          s.roseFrom ??= s.piece.quaternion.clone();
+          _since.copy(s.roseFrom).invert().multiply(s.piece.quaternion);
+          s.piece.quaternion.copy(_lyingTurn.slerp(s.roseFrom, up).multiply(_since));
+        }
         if (share > 0.02 && Math.random() < dt * 30) trail(spot);
-      }
+      } else s.roseFrom = null;
       SHARD_MIDDLE.add(s.piece.position);
       if (!eased) {
         s.piece.scale.copy(s.size);
@@ -617,7 +643,8 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       p.set(p.x + (hx - p.x) * eased, p.y + (hy - p.y) * eased, p.z + (hz - p.z) * eased);
       // (grown as they come to him: at the stone's size they were specks round a man)
       s.piece.scale.copy(s.size).multiplyScalar(1 + ROUND_HIM.grow * eased);
-      s.piece.rotation.y += eased * t * 1.5;
+      if (SHARD_SPIN.old) s.piece.rotation.y += eased * t * 1.5;
+      else s.turned.y += dt * SHARD_SPIN.roundHim * eased;
     });
     SHARD_MIDDLE.multiplyScalar(1 / shards.length);
     SHARD_MIDDLE.x += STONE.x;
