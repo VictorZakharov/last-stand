@@ -8,6 +8,8 @@ import { HOUSES, ROOM_IDS, houseDoor, type RoomId } from '../data/houses';
 import { COTTAGES } from '../data/village';
 import { Vec3 } from '../engine/api/index.ts';
 import { questFound } from '../game/hollisQuest';
+import { trialsStarted } from '../game/trialsQuest';
+import { hollisAwaits, updateSealedDoorMark } from './sealedDoorMark';
 import { OUTLINE } from './overlay/paint';
 import { partnersInHouses } from '../net/session';
 import { isCoop } from '../net/role';
@@ -54,9 +56,13 @@ function markOf(id: RoomId): { label: Label; says: string } {
 let handIn: Label | null = null;
 let handInSaid = '';
 
+/** Whether Hollis is wanted now: the hunt's pages all found, or the sealed Sunken Door tried with the Trials' wave
+ *  reached and their quest not yet taken up (ui/sealedDoorMark.ts). */
+const hollisWanted = (): boolean => questFound() || hollisAwaits(trialsStarted());
+
 /** Where the hand-in marker stands: over the library's door, or nowhere (null hides it). */
 function handInAt(): { x: number; y: number; z: number } | null {
-  if (!questFound() || !outside()) return null;
+  if (!hollisWanted() || !outside()) return null;
   const door = houseDoor('library');
   return { x: door.x, y: groundHeight(door.x, door.z) + MARK_HIGH * (COTTAGES[HOUSES.library.cottage ?? -1]?.size ?? 1), z: door.z };
 }
@@ -76,7 +82,7 @@ const _talkAt = new Vec3();
 
 /** Where the indoor marker stands: over Hollis's head, or nowhere (null hides it). */
 function talkAt(): { x: number; y: number; z: number } | null {
-  if (!questFound() || G.arena.room !== 'library') return null;
+  if (!hollisWanted() || G.arena.room !== 'library') return null;
   const root = G.arena.rooms?.library?.folk?.()?.root ?? null;
   if (!root) return null;
   root.getWorldPosition(_talkAt);
@@ -104,14 +110,16 @@ export function updateHouseMarks(): void {
     m.says = says;
     if (says) m.label.show(textArt(says, { ...ALLY_NAME, size: 14, weight: 700 }));
   }
+  updateSealedDoorMark();
   handIn ??= anchorLabel(ORDER.marker, handInAt, true);
-  const found = questFound() && outside() ? 'Hollis · Collect reward ▼' : '';
+  const found = !outside() ? '' : questFound() ? 'Hollis · Collect reward ▼' : hollisWanted() ? 'Hollis · Ask about the ruins ▼' : '';
   if (found !== handInSaid) {
     handInSaid = found;
     if (found) handIn.show(textArt(found, { face: 'display', size: 22, weight: 700, spacing: 0.5, color: '#ffc85a', shadows: OUTLINE }));
   }
   talk ??= anchorLabel(ORDER.marker, talkAt, true);
-  const talked = questFound() && G.arena.room === 'library' ? 'Talk to Hollis · hand in the quest ▼' : '';
+  const talked = G.arena.room !== 'library' ? '' : questFound() ? 'Talk to Hollis · hand in the quest ▼'
+    : hollisWanted() ? 'Talk to Hollis · the ruins ▼' : '';
   if (talked !== talkSaid) {
     talkSaid = talked;
     if (talked) talk.show(textArt(talked, { face: 'display', size: 15, weight: 700, spacing: 0.5, color: '#ffc85a', shadows: OUTLINE }));

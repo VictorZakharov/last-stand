@@ -23,6 +23,8 @@ import { villageTrees } from '../world/villageTreesSeen';
 import { minimapNight } from './villageMinimapNight';
 import { lampsKey } from './villageMinimapLamps';
 import { questFound } from '../game/hollisQuest';
+import { trialsStarted } from '../game/trialsQuest';
+import { hollisAwaits } from './sealedDoorMark';
 import { activeMapPings } from './ping';
 import { partnersByHouse } from './houseMarks';
 
@@ -522,8 +524,9 @@ export class MinimapGpu {
       }
     }
 
-    // The hand-in marker: a gold ring and dot at the library's door while the hunt waits on Hollis (#1186).
-    if (!inRun && questFound()) {
+    // The hand-in marker: a gold ring and dot at the library's door while the hunt waits on Hollis (#1186), or the sealed
+    // Sunken Door has sent him there (ui/sealedDoorMark.ts).
+    if (!inRun && (questFound() || hollisAwaits(trialsStarted()))) {
       const door = houseDoor('library');
       const mx = (door.x - this.middleX) * S;
       const mz = (door.z - this.middleZ) * S;

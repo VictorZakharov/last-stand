@@ -21,6 +21,7 @@ import { rubbleSounds } from '../core/sounds/rubble';
 import { playWaySound } from '../core/sounds/trialWay';
 import { pr1286RuinsAsked } from '../loot/pr1130Trials'; // PR 1286's test states: to remove, unbind these lines only
 import { LOCK_HANDLED } from './rooms';
+import { saySealed } from '../ui/sealedDoorMark';
 
 declare module '../data/village' {
   interface VillageUses { trialStone: true }
@@ -170,7 +171,8 @@ export function wonTrial(): void {
 
 // (the door sealed till the key has turned in it; the lock is asked only as the stair is used. Without the quest a use
 // shoves the fallen stone, heard (round 15, "Rocks when you come up to them and interact should make a satisfying
-// sound"), and sends him to Hollis; with the key, the key is turned and the ruins wake: round 20)
+// sound"), and says over the door where to go: to Hollis with the wave reached, else the wave to beat, round 23's
+// ui/sealedDoorMark.ts; with the key, the key is turned and the ruins wake: round 20)
 export function trialsLock(): string | null {
   if (ruinsOpen()) return null;
   if (hasRuinsKey()) {
@@ -182,7 +184,8 @@ export function trialsLock(): string | null {
     return LOCK_HANDLED;
   }
   rubbleSounds.shut();
-  return CHAMBER.locked;
+  saySealed(trialsAvailable() ? 'hollis' : 'wave');
+  return LOCK_HANDLED;
 }
 lockRoom('trials', trialsLock);
 

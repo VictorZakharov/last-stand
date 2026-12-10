@@ -86,6 +86,10 @@ export const RUINS_KEY = {
   door: 'Sunken Door',
   /** the door's line to a hero without it (the quest not begun) */
   sealed: 'The Sunken Door is sealed. Speak to Brother Hollis in the library',
+  /** the door's say to a hero who has reached the wave and not taken the quest up (ui/sealedDoorMark.ts) */
+  askHollis: 'Speak to Brother Hollis in the library',
+  /** the door's say to a hero who hasn't reached the wave yet */
+  notYet: (wave: number): string => `First beat wave ${wave} on a battleground`,
 } as const;
 
 /** The stone chamber: its name, the light of its stone and what its stone says when used. */
