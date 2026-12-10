@@ -1,0 +1,33 @@
+// The village tour's captions, its title card and its Skip button (game/tour.ts plays it, tour.ts here shows them): a
+// layer over the world with every other panel of the page hidden (`body.tour`, as photo mode's). The caption stands at
+// the foot, centred, within the window's width; Skip in the top right corner, its key hidden on touch, a finger's
+// height there. Drawn by the engine (tourSheet.ts) rule for rule. Nothing moves every frame: the caption changes with
+// the voice's sentences and the title fades in by its opacity alone.
+@use 'theme' as *;
+
+body.tour > :not(#game, #tour, #rotate, #alt-cursor, script, svg),
+body.tour > :not(#game, #tour, #rotate, #alt-cursor, script, svg) * { visibility: hidden !important; }
+#tour { position: fixed; inset: 0; z-index: 48; pointer-events: none; }
+#tour.hidden { display: none; }
+#tour .tour-caption { position: absolute; left: 50%; bottom: 7%; translate: -50% 0; width: min(46em, 88vw); text-align: center;
+  font: 600 ui(20px) / 1.4 var(--font-display); color: var(--ink); text-shadow: 0 1px 6px #000, 0 0 14px #000;
+  padding: ui(8px) ui(16px); background: rgba(8, 6, 4, .55); border-radius: 4px; }
+#tour .tour-caption:empty { display: none; }
+#tour .tour-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .3s ease; }
+#tour .tour-fade.on { opacity: 1; }
+#tour .tour-veil { position: absolute; left: 0; right: 0; top: 20%; height: 38%; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity 2.2s ease; }
+#tour .tour-place { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font: 600 ui(22px) var(--font-display);
+  letter-spacing: .5em; color: var(--ink); text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity 2.2s ease; }
+#tour .tour-title { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 700 ui(104px) var(--font-display);
+  letter-spacing: .2em; color: var(--accent); text-shadow: 0 2px 18px #000, 0 0 40px #000; opacity: 0; transition: opacity 2.2s ease; }
+#tour .tour-rule { position: absolute; left: 30%; right: 30%; top: 53%; height: 2px; background: var(--accent); opacity: 0; transition: opacity 2.2s ease; }
+#tour .tour-veil.on, #tour .tour-place.on, #tour .tour-title.on, #tour .tour-rule.on { opacity: 1; }
+#tour .tour-skip { position: absolute; top: 14px; right: 14px; pointer-events: auto; display: flex; align-items: center; gap: 7px;
+  height: ui(32px); padding: 0 12px; white-space: nowrap; }
+#tour .tour-skip .k { min-width: ui(18px); padding: 0 ui(4px); font-size: ui(12px); text-align: center; border: 1px solid var(--frame);
+  border-radius: 2px; color: var(--accent); }
+body.touch #tour .tour-skip { height: max(44px, #{ui(32px)}); }
+body.touch #tour .tour-skip .k { display: none; }
+@media (max-height: 520px) { #tour .tour-caption { font-size: ui(15px); bottom: 5%; } #tour .tour-title { font-size: ui(56px); top: 26%; }
+  #tour .tour-place { font-size: ui(14px); top: 20%; } #tour .tour-rule { top: 54%; } }
+@media (prefers-reduced-motion: reduce) { #tour .tour-title, #tour .tour-veil, #tour .tour-place, #tour .tour-rule, #tour .tour-fade { transition: none; } }

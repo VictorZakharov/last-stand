@@ -1,0 +1,31 @@
+// `lab ui`'s `tour` state (`../uiKit.ts` `Steps`): the village tour's caption and Skip button over the flight
+// (src/ui/screens/tour). `lab villagetour` reads the tour itself; this is the screen as every `lab ui` size shows it.
+import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
+import { caught } from '../uiKit';
+import type { Steps } from '../uiKit';
+import { CLIPS } from '../../../../src/data/tour';
+import { skipTour, startTour, tourSeek } from '../../../../src/game/tour';
+
+const TOUR_SCREEN: ScreenShown = {
+  named: 'the village tour', root: '#tour', box: '#tour .tour-caption', controls: '#tour .tour-skip', least: 1,
+};
+/** frames the kit takes to lay the screen out */
+const SETTLE = 8;
+
+const STATE: Steps = {
+  order: 249,
+  async open(lab) {
+    startTour({ silent: true, manual: true });
+    // (a line of the gate's clip, the longest of the first: the caption at its widest)
+    const clip = CLIPS.find((c) => c.id === 'gate')!;
+    tourSeek(clip.start + clip.length * 0.1);
+    await lab.step(SETTLE);
+  },
+  async close(lab) {
+    skipTour();
+    await lab.step(SETTLE);
+  },
+  check: (canary, lab) => screenShown('tour', TOUR_SCREEN, canary, lab),
+  canary: caught(SCREEN_CANARY),
+};
+export default STATE;

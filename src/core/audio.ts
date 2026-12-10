@@ -156,6 +156,9 @@ export const audioContext = (): AudioContext | null => live;
 /** Where the music plays into: its own volume, then the master's (null before boot or where WebAudio is missing). */
 export const musicOutput = (): AudioNode | null => mix?.music ?? null;
 
+/** Where a voice plays into (the village tour's narrator): the master volume alone, past the music's and the effects'. */
+export const voiceOutput = (): AudioNode | null => mix?.out ?? null;
+
 /** The effects played into `c` until the returned function puts the game's own back: made there as the game makes
  *  them, through a master, a compressor and a hall of their own at the default level. The lab's `sound` renders them
  *  so into an `OfflineAudioContext`. */
