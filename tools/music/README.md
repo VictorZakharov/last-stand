@@ -79,3 +79,22 @@ TypeScript, run by Node itself. Each module has one job:
   its tuning estimate, resampling, onset strength and the beat tracker.
 
 Its tests: `node --test "tools/music/test/*.test.ts"` (a couple of seconds).
+
+## The village tour's voice
+
+The tour's narrator was recorded in one take (the owner's own, made with ElevenLabs; the tour's music too, from a music
+generator: a second exception to everything procedural, with the tracks). `npm run music -- tour-voice <take.mp3>
+src/audio/tour/tour-voice.mp3 [--tempo 0.95]` cuts it into one clip a stop of `src/data/tourScript.ts` and packs them
+into one mono MP3 (64 kbps) with the clips' places in `tour-voice.json`, every clip a WAV in `out/tour/` to listen to.
+
+- **Where a stop ends:** silence alone can't say (the gaps between stops and between sentences are both 0.3 to 0.6 s),
+  so `tourClips.ts` takes the silences `silencedetect` finds (-40 dB, 0.3 s) and picks the 12 whose stops all run at
+  the pace of the whole take (characters a second), by dynamic programming. On the owner's take it picks the same
+  12 a listener would: every stop between 11 and 17 characters a second. Not checked by ear or by speech recognition
+  (none runs here offline): a stop cut at the wrong gap would be a clip of a sentence too many or too few, which the
+  lab's `tour` command's clip lengths against their text catch.
+- **Each clip** keeps 80 ms of the silence round its speech, is faded 15 ms at both ends (no click), brought to a mean
+  of -21 dB (its peak held under -1.5 dB), and slowed with its pitch kept (`atempo`): the take ran quick, 0.95 reads
+  calm (104 s all told, the music's length).
+- **The music** is re-encoded as the tracks are (VBR quality 5, 44.1 kHz) 1.3 dB down, which puts it at -18.4 dB by
+  `levels`, within a dB of the other tracks.
