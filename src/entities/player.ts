@@ -1721,9 +1721,12 @@ export class Player {
     this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     let action: ActionState | null = null;
     const d = this.dash, dashed = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
-    // (a cutscene walking him walks him: game/chamberWake.ts)
-    if (this.seized && !this.sceneStep) action = { name: 'stagger', t: 0.35 };
-    else if (this.staggered && !this.sceneStep) action = { name: 'stagger', t: this.staggerShare() };
+    // (a cutscene walking him walks him: game/chamberWake.ts; one posing him (`scenePose`) holds him without a
+    // stagger: round 23, the seized hero stood in the stagger's pose under it, whole as each cutscene began, the pose
+    // coming in from none)
+    const held = !this.sceneStep && !this.scenePose;
+    if (this.seized && held) action = { name: 'stagger', t: 0.35 };
+    else if (this.staggered && held) action = { name: 'stagger', t: this.staggerShare() };
     // (an open dash shows a skill cast as it runs, its own legs under it, and the action of a dash riding on it)
     else if (dashed && !(d?.open && (this.casting || this.channel || d.ride))) action = dashed;
     else if (d?.ride) action = { name: d.ride.anim ?? 'charge', t: Math.min(1, d.ride.t / d.ride.dur) };
@@ -1793,10 +1796,10 @@ export class Player {
     look.update(dt, _lookFrom, this.facing, at, weight, idle && !this.sitting.staged);
   }
 
-  /** standing still with nothing cast, aimed or held on an aim: free to glance round (`move` the pose's share of his
-   *  speed) */
+  /** standing still with nothing cast, aimed or held on an aim, and no cutscene posing him: free to glance round
+   *  (`move` the pose's share of his speed; under a cutscene's pose a glance turned his head under its own, round 23) */
   private standsIdle(move: number, action: ActionState | null): boolean {
-    return this.glances && move < 0.05 && !action && !this.dash && !this.aiming && this.aimHold <= 0;
+    return this.glances && move < 0.05 && !action && !this.dash && !this.aiming && this.aimHold <= 0 && !this.scenePose;
   }
 
   /** Whether a partner is down within reach of his revive (E raises him then, and doesn't sit). */

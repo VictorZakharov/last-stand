@@ -39,10 +39,13 @@ import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { stand } from './houses';
 import { handsClose, type HandMoment } from './sceneHands';
 import { keyOnPalm } from './keyOnPalm';
+import {
+  heroSubject, LEAST_SEEN, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
+} from './shotFrames';
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
-export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush' | 'head';
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush' | 'head' | 'frame';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 
@@ -131,6 +134,14 @@ const LOCK: Point = [0, -3.12 + 0.96, -5.98 - 0.15];
 /** Where the key is drawn at its moments, held to where it should be. */
 /** The quest card's step as shown (ui/questTracker.ts). */
 const questStep = (): string => document.querySelector('#quest .q-count')?.textContent ?? '';
+
+/** What a shot is of, as `lab ruinswake` hides it to read it (none: the place). */
+function subjectOf(sees: 'hero' | 'key' | undefined): ShotSubject | null {
+  if (sees === 'hero') return heroSubject();
+  const key = RUINS_WAKE.stair?.wake.key.node;
+  if (sees === 'key' && key) return { name: 'the key', node: key, least: LEAST_SEEN.key };
+  return null;
+}
 
 async function keySeen(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   const key = RUINS_WAKE.stair?.wake.key.node;
@@ -241,7 +252,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, or the hush
  *  let go. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head' | 'frame'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   quest().setRuins('key');
   await atStair(lab);
@@ -269,6 +280,11 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head
     }
     lines.push(`canary: his head left alone: ${away} shot(s) looking away, ${away ? 'caught' : 'missed'}`);
     if (!away) problems.push('canary: a head that never turned read as looking at what happens');
+  } else if (canary === 'frame') {
+    const shots = SHOTS.map((shot, k): ShotToRead => ({
+      k, subject: subjectOf(shot.sees), hold: () => holdWake((shot.at + (SHOTS[k + 1]?.at ?? WAKE.for)) / 2),
+    }));
+    await shotFramesCanary(lab, shots, lines, problems).finally(() => holdWake(null));
   } else if (canary === 'head') {
     SCENE_LOOK.wide = true;
     const seen: string[] = [];
@@ -299,8 +315,9 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   // --- dormant ---
   api.setRuins('dormant');
   const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
-  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'hush' || options.canary === 'head') {
-    return motionCanary(lab, options.canary);
+  const motion = ['smooth', 'look', 'hush', 'head', 'frame'] as const;
+  if (motion.some((canary) => canary === options.canary)) {
+    return motionCanary(lab, options.canary as typeof motion[number]);
   }
   if (dormantCanary) RUINS_WAKE.isOpen = () => true;
   await atStair(lab);
@@ -385,6 +402,10 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
     const look = lookRead(now?.lookAt ?? null);
     lines.push(`  shot ${k + 1}: his head ${lookSaid(look)}`);
     if (look === null || !turnsToward(look)) problems.push(`shot ${k + 1}: his head looks away from what happens`);
+    const subject = subjectOf(shot.sees);
+    const frame = shotFrame(lab, subject);
+    lines.push(`  shot ${k + 1}: ${shotFrameSaid(frame, subject)}`);
+    problems.push(...shotFrameWrong(k, frame, subject));
     moments.push(await lab.screen(`ruinswake-shot-${String(k + 1).padStart(2, '0')}`,
       [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]));
   }

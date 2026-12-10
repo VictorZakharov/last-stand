@@ -472,8 +472,11 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     else {
       nextTrick -= dt;
       if (!trickAsked && !trick && nextTrick <= 0) trickAsked = IDLE_TRICKS[Math.floor(rand(0, IDLE_TRICKS.length))];
-      if (trickAsked && !trick) trick = { trick: trickAsked, at: t };
-      trickAsked = null;
+      // (one asked for while another plays waits for its end: dropped, the lab's ask came as an idle one played)
+      if (trickAsked && !trick) {
+        trick = { trick: trickAsked, at: t };
+        trickAsked = null;
+      }
     }
     const playing = trick ? Math.min(1, (t - trick.at) / TRICK.for) : 0;
     if (trick && playing >= 1) {

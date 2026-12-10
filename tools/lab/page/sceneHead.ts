@@ -60,9 +60,17 @@ export interface HeadTurns { most: number; mostAt: number; fastest: number; fast
 
 /** Every frame of a cutscene from `from` to `to` (s), its clock held a frame further each frame (`hold`), his head
  *  read against his chest. */
+/** frames a jump to the read's first moment is given to be posed */
+const JUMP_POSED = 2;
+
 export async function headTurns(lab: Lab, hold: (t: number) => void, from: number, to: number): Promise<HeadTurns> {
   const read: HeadTurns = { most: 0, mostAt: from, fastest: 0, fastestAt: from, frames: 0 };
   const step = 1 / 60;
+  // (a hold that jumps the cutscene's clock is posed by the moment before it for a frame, as the cutscene's tick runs
+  // after his pose: the chamber's first frame was the last check's look up the shaft, read as a whip of 1384 degrees a
+  // second, which play, never jumping, has not)
+  hold(from);
+  await lab.step(JUMP_POSED);
   let last: Vec3 | null = null;
   for (let t = from; t <= to; t += step) {
     hold(t);

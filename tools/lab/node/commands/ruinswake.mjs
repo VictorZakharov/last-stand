@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['dormant', 'smooth', 'look', 'hush', 'head'];
+const CANARIES = ['dormant', 'smooth', 'look', 'hush', 'head', 'frame'];
 
 /** `lab ruinswake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -13,9 +13,10 @@ export default {
     + 'the shot list says, none past 5 s, the hero posed; E held for real beginning it, Space skipping it with the '
     + 'door left open; then alive, every rune lit, the lanterns lit, the portal turning. Round 22: a flying stone\'s '
     + 'steps smooth on a song clock stepped as the browser\'s, his head within 40 degrees of what each shot shows, no '
-    + 'music after it by the ruins and the village\'s once he walks off. `--canary dormant` draws the dormant ruins '
-    + 'awake and lets go of the lock, `smooth` reads the clock raw, `look` leaves his head alone, `hush` lets the '
-    + 'silence go: each must be caught',
+    + 'music after it by the ruins and the village\'s once he walks off. Round 23: his head never past 28 degrees off his chest nor turning faster than 90 a second, frame by frame through it all, and every shot\'s frame not near black (its perceived lightness 0.05 or more) with what it shows (the hero, the key) in it. `--canary dormant` draws the '
+    + 'dormant ruins awake and lets go of the lock, `smooth` reads the clock raw, `look` leaves his head alone, '
+    + '`hush` lets the silence go, `head` turns his head as round 22 did, `frame` turns every camera away and '
+    + 'darkens the frame: each must be caught',
   help: 'the ruins dormant, the Sunken Key\'s prompt, the awakening shot by shot, the ruins woken',
   options: {
     canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },

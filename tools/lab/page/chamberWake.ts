@@ -43,9 +43,10 @@ import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { stand, DOOR_FRAMES } from './houses';
 import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
+import { heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotToRead } from './shotFrames';
 
 /** Which canary `lab chamberwake` plays, if one. */
-export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head';
+export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame';
 /** What `lab chamberwake` is asked. */
 export interface ChamberWakeOptions { canary: ChamberWakeCanary | null }
 
@@ -212,12 +213,19 @@ async function stillCut(lab: Lab, lines: string[], problems: string[]): Promise<
   return shots;
 }
 
+/** frames a trick asked for is given to come on (one playing ends first) */
+const TRICK_COMES = 900;
+/** frames into a trick it's read and pictured at */
+const TRICK_SEEN = 100;
+
 /** Each trick asked for once the chamber's awake, and seen played. */
 async function tricks(lab: Lab, lines: string[], problems: string[]): Promise<Pictured[]> {
   const shots: Pictured[] = [];
   for (const trick of ['spiral', 'greet', 'ring', 'vortex', 'burst', 'orbit'] as const satisfies readonly Trick[]) {
     askTrick(trick);
-    await lab.step(110);
+    await lab.step(1);
+    await lab.until(() => trickNow?.trick === trick, TRICK_COMES, `lab: the stone never played its ${trick}`);
+    await lab.step(TRICK_SEEN);
     const now = trickNow;
     lines.push(`the stone asked for its ${trick}: ${now ? `${now.trick} at ${(now.share * 100).toFixed(0)}%` : 'none'}`);
     if (now?.trick !== trick) problems.push(`the stone asked for its ${trick} played ${now?.trick ?? 'nothing'}`);
@@ -278,7 +286,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, the shards
  *  woken one by one. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'head'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'head' | 'frame'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   await lab.reduceMotion(false);
   if (canary === 'smooth') {
@@ -302,6 +310,11 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'hea
     }
     lines.push(`canary: his head left alone: ${away} shot(s) looking away, ${away ? 'caught' : 'missed'}`);
     if (!away) problems.push('canary: a head that never turned read as looking at what happens');
+  } else if (canary === 'frame') {
+    const shots = SHOTS.map((shot, k): ShotToRead => ({
+      k, subject: shot.sees === 'hero' ? heroSubject() : null, hold: () => holdChamberWake((shot.at + shotEnd(k, false)) / 2),
+    }));
+    await shotFramesCanary(lab, shots, lines, problems);
   } else if (canary === 'head') {
     SCENE_LOOK.wide = true;
     const seen: string[] = [];
@@ -327,8 +340,9 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
   await intoChamber(lab);
   await lab.step(SETTLE);
-  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'dance' || options.canary === 'head') {
-    return motionCanary(lab, options.canary);
+  const motion = ['smooth', 'look', 'dance', 'head', 'frame'] as const;
+  if (motion.some((canary) => canary === options.canary)) {
+    return motionCanary(lab, options.canary as typeof motion[number]);
   }
   // --- asleep ---
   const isAwake = CHAMBER_WAKE.isAwake;
@@ -389,6 +403,10 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
     if (!now || now.shot !== k) {
       problems.push(`at ${mid.toFixed(1)} s the cutscene shows shot ${(now?.shot ?? -2) + 1}, not ${k + 1}`);
     }
+    const subject = shot.sees === 'hero' ? heroSubject() : null;
+    const frame = shotFrame(lab, subject);
+    lines.push(`  shot ${k + 1}: ${shotFrameSaid(frame, subject)}`);
+    problems.push(...shotFrameWrong(k, frame, subject));
     const pose = G.player.scenePose;
     const posed = pose ? `${pose.to} at ${pose.weight.toFixed(2)}` : 'none';
     const walking = G.player.sceneStep !== null;

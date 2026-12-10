@@ -23,6 +23,7 @@ import { G } from '../state';
 import { STONE } from '../data/houses/trials';
 import { CAVE, WAKE_MUSIC, type TrackId } from '../data/music';
 import { liftScene, stageCamera, type Shot } from '../core/renderer';
+import { heldLook } from './shotsHeld';
 import { spendPress, wasPressed } from '../core/input';
 import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
 import { stoneSounds } from '../core/sounds/stone';
@@ -64,41 +65,43 @@ interface ShotDef {
   from: readonly [number, number, number]; to: readonly [number, number, number];
   look: readonly [number, number, number]; lookTo?: readonly [number, number, number];
   fov: number; song: string; what: string;
+  /** what the shot is of, which must show in it (`lab chamberwake`'s shot frames): him, or the place */
+  sees?: 'hero';
 }
 
 /** the shots (round 21: many angles, none over about 5 s), each on its section of the song */
 export const SHOTS: readonly ShotDef[] = [
   { at: 0, from: [0.7, 2.3, 19.6], to: [0.5, 2.1, 18.8], look: [0, 1.3, 12], fov: 50,
-    song: 'the dark opening', what: 'behind him in the tunnel: the mouth ahead, the chamber dark beyond' },
+    sees: 'hero', song: 'the dark opening', what: 'behind him in the tunnel: the mouth ahead, the chamber dark beyond' },
   { at: 3.5, from: [2.6, 1.5, 11.6], to: [2.1, 1.45, 12.4], look: [0, 1.5, 16.4], fov: 42,
-    song: 'the dark opening', what: 'from the island: him peeking out round the mouth' },
-  { at: 7, from: [1.6, 3.4, 19.2], to: [1.2, 3.1, 16.8], look: [0, 1, 0], fov: 52,
-    song: 'the first swell', what: 'behind him as he walks out, the sleeping chamber before him' },
-  { at: 10.5, from: rimPoint(-1.13, -1.5, 5), to: rimPoint(-1.1, -0.8, 5.5), look: [-34, -12, 16], lookTo: [-34, 3, 16], fov: 52,
-    song: 'the first swell', what: 'out over the drop: the towers rising out of the water' },
-  { at: 14.5, from: [4, 5, -8], to: [4.6, 5.4, -9], look: [15, 4, -42], lookTo: [15, 14, -42], fov: 50,
+    sees: 'hero', song: 'the dark opening', what: 'from the island: him peeking out round the mouth' },
+  { at: 7, from: [0.5, 2.4, 18.8], to: [0.4, 2.6, 14.6], look: [0, 0.8, 4], fov: 52,
+    sees: 'hero', song: 'the first swell', what: 'behind him as he walks out, the sleeping chamber before him' },
+  { at: 10.5, from: [3.6, 2.3, 9.2], to: [3.2, 2.4, 8.6], look: [-34, -6, 16], lookTo: [-34, 3, 16], fov: 52,
+    sees: 'hero', song: 'the first swell', what: 'over his shoulder out over the drop: the towers rising out of the water' },
+  { at: 14.5, from: [11, 3, -30], to: [11.4, 3.6, -31], look: [15, 5, -42], lookTo: [15, 13, -42], fov: 52,
     song: 'the build', what: 'from the rim: a Warden rising out of the water, his hood first' },
   { at: 18.5, from: rimPoint(KERB_AT, -6, 3), to: rimPoint(KERB_AT - 0.1, -5.2, 2.4),
     look: rimPoint(KERB_AT + 0.25, 0.3, 0.6), fov: 50,
     song: 'the build', what: 'low by the rim: the crystals catching light one cluster after another, the lantern lit' },
-  { at: 22, from: [-9, 3, -4], to: [-10, 4, -5], look: [-38, 6, -24], lookTo: [-38, 2, -24], fov: 45,
+  { at: 22, from: [-22, 3, -11], to: [-23.5, 4, -12], look: [-38, 6, -24], lookTo: [-38, 2, -24], fov: 48,
     song: 'the build', what: 'the fall beginning down its chute in the west wall' },
-  { at: 25.5, from: [-8, 2, 4], to: [-8, 5, 3], look: [-44, 2, 3], lookTo: [-44, 10, 3], fov: 50,
+  { at: 25.5, from: [-34, 2.5, 5], to: [-35, 5.5, 4.5], look: [-44, 3, 3], lookTo: [-44, 10, 3], fov: 52,
     song: 'the climb', what: 'the seam lighting up the west wall, a crystal at a time' },
-  { at: 29, from: [1.4, 1.0, 11.6], to: [1.2, 1.0, 11.2], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 72,
-    song: 'the climb (its hit at 29.8 s)', what: 'low past him, braced: the roof cracking open high over the stone' },
-  { at: 32, from: [0, 6, 4], to: [0, 8, 3], look: [0, 48, -2], fov: 50,
-    song: 'the held breath', what: 'up the shaft: the crack wide at the roof, light gathering' },
+  { at: 29, from: [0.9, 1.1, 10.9], to: [0.8, 1.1, 10.7], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 66,
+    sees: 'hero', song: 'the climb (its hit at 29.8 s)', what: 'low past him, braced: the roof cracking open high over the stone' },
+  { at: 32, from: [3.4, 1.2, 4.6], to: [3.0, 1.4, 4.0], look: [0, 3.6, -2], lookTo: [0, 6.5, -2], fov: 72,
+    song: 'the held breath', what: 'from the island up past the stone: the crack wide at the roof, light gathering' },
   { at: BEAM.at, from: [9, 5, 9], to: [8, 4.6, 8], look: [0, 3, -2], fov: 55,
     song: 'the hit (34.011 s)', what: 'wide: the beam striking, every shard bursting off its heap, gyroscope rings' },
   { at: 37.5, from: [3.2, 2.6, 2.4], to: [2.6, 3.4, 1.6], look: [0, 2.4, -2], lookTo: [0, 3.4, -2], fov: 52,
     song: 'the release', what: 'close on the stone: the shards spun up into a vortex over it, trails behind' },
   { at: 41.5, from: [3.6, 2.6, 13.6], to: [3.0, 2.8, 12.8], look: [0, 1.5, 9.5], fov: 55,
-    song: 'the release', what: 'beside him: the shards whirling round him in a helix, then bursting outward' },
+    sees: 'hero', song: 'the release', what: 'beside him: the shards whirling round him in a helix, then bursting outward' },
   { at: 45, from: [-6, 3, 4], to: [-4.5, 3.6, 2.6], look: [0, 2.6, -1], fov: 58,
     song: 'the release', what: 'round the stone: the shards spiralling home to their orbits, its rings forming' },
   { at: 49, from: [0.6, 1.8, 7.4], to: [0.5, 1.75, 7.7], look: [0, 1.6, 9.5], fov: 40,
-    song: 'the settling', what: 'his face, the stone\'s light on it' },
+    sees: 'hero', song: 'the settling', what: 'his face, the stone\'s light on it' },
   { at: 52, from: [10, 14, 16], to: [12, 16, 20], look: [0, 2, -2], fov: 55,
     song: 'the fade to silence', what: 'final wide: the chamber awake; the views glide back to him' },
 ];
@@ -121,7 +124,7 @@ const LOOK_EASE = 3.5;
 /** the chamber's light (the frame's exposure, `liftScene`) through it: each (s, k), eased between: its sleeping dark,
  *  lifting with the crystals and the seam, at its fullest after the beam, settling to its own */
 const LIGHT_ARC: readonly (readonly [number, number])[] = [
-  [0, 0.68], [10, 0.7], [18.5, 0.74], [22, 0.82], [29, 0.88], [34.0, 0.9], [35.4, 1.12], [40, 1.15], [48, 1.05],
+  [0, 0.86], [10, 0.9], [18.5, 0.95], [22, 1.0], [29, 1.07], [34.0, 1.1], [35.4, 1.2], [40, 1.2], [48, 1.08],
   [55.49, 1.0],
 ];
 
@@ -228,7 +231,7 @@ function stage(w: Waking, k: number, t: number): void {
   const s = SHOTS[k], end = shotEnd(k, w.still);
   const u = w.still ? 0 : Math.min(1, ease(t, s.at, end) * 0.85 + ((t - s.at) / (end - s.at)) * 0.15);
   w.staged.pos.copy(_a.set(...s.from)).lerp(_b.set(...s.to), u);
-  w.staged.look.copy(_a.set(...s.look)).lerp(_b.set(...(s.lookTo ?? s.look)), u);
+  heldLook(w.staged.pos, w.staged.look.copy(_a.set(...s.look)).lerp(_b.set(...(s.lookTo ?? s.look)), u));
   w.staged.fov = s.fov;
   if (w.shot !== k) {
     w.shot = k;
@@ -295,6 +298,27 @@ export function lookAt(t: number, still: boolean): ChamberLook {
 /** Its one-off moments, each once as its time is passed: motes off each crystal cluster as it lights, grit off the
  *  cracking roof, the strike's light swelling on the stone (pooled, a single rise and fall: nothing flashes), the
  *  shards' burst off the heap and their flinging out from round him, the stone's grind. */
+/** the cutscene's fill: how far from the camera toward what it looks at (a share, at most `most` m), how far over
+ *  that (m), its reach (m) and its strength */
+const FILL = { toward: 0.5, most: 9, over: 1.4, reach: 18, strength: 18 } as const;
+const _fill = new Vec3();
+/** The light gathering in the held breath: from `from` s it swells to `most` times the fill by the beam, and is let
+ *  go over `after` s once the beam has struck (its own light takes over). */
+const GATHER = { from: 31.5, most: 1.8, after: 1.5 } as const;
+/** How far the held breath's light has gathered at `t` (0 to 1). */
+const gathered = (t: number): number => t < BEAM.at ? ease(t, GATHER.from, BEAM.at) : 1 - ease(t, BEAM.at, BEAM.at + GATHER.after);
+/** The fill's strength at `t`, rising with the chamber's light and with the held breath's gathering. */
+const fillPeak = (t: number): number =>
+  FILL.strength * (0.6 + 0.4 * chamberLightAt(t)) * (1 + (GATHER.most - 1) * gathered(t));
+/** Where the fill stands: between the shot's camera and what it looks at (no further than `FILL.most`), raised. */
+function fillAt(w: Waking, into: Vec3): Vec3 {
+  into.copy(w.staged.look).sub(w.staged.pos);
+  const far = into.length();
+  into.multiplyScalar(far > 0 ? Math.min(far * FILL.toward, FILL.most) / far : 0).add(w.staged.pos);
+  into.y += FILL.over;
+  return into;
+}
+
 function moments(w: Waking, t: number): void {
   const once = (name: string, at: number, run: () => void): void => {
     if (t >= at && !w.done.has(name)) {
@@ -302,6 +326,14 @@ function moments(w: Waking, t: number): void {
       run();
     }
   };
+  // (round 23: a soft cold fill the whole way, between each shot's camera and what it looks at and raised (`FILL`),
+  // as a set's fill follows its shots: the sleeping chamber's shots out over the drop and on him stood near black)
+  once('fill', 0, () => {
+    w.lights.push(flash({ color: 0xa9c4e8, intensity: fillPeak(t), distance: FILL.reach, life: 1,
+      hold: CHAMBER_WAKING.for, follow: () => fillAt(w, _fill) }));
+  });
+  const fill = w.lights[0];
+  if (fill && fill.life > 0 && w.done.has('fill')) fill.peak = fillPeak(t);
   // (the crystals among the rocks catching, round the rim one after another: a soft burst of their light at each)
   for (let k = 0; k < 6; k++) {
     once(`crystal${k}`, WHEN.crystals[0] + k * 0.5, () => {
