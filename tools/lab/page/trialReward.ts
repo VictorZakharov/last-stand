@@ -1,7 +1,7 @@
 // `lab trialreward`: the Trial's reward (Kenneth's round 19: each class earns its Trial skill once, on its first win
-// with that hero). Each class's skill named in `TRIAL_REWARDS` is said wired (the class lists it) or missing (it came
-// on a PR of its own, not in this tree). The way it's earned is then held with a stand-in, the hero's own skill on the
-// reward's key named as his class's reward for the check:
+// with that hero). Each class's skill named in `TRIAL_REWARDS` is said wired (the class lists it) or missing, a
+// problem (each came on a PR of its own, brought onto the Trials'). The way it's earned is then held with the hero's
+// own class's skill (a stand-in, the last on its key, only where it's missing):
 // - before a win it's locked: out of his book, off its key (the key given its own skill before it, or nothing), and
 //   no binding takes it;
 // - the win (`wonTrial`) earns it: in his profile as saved, on its key in his bar and his saved loadout, the skill
@@ -28,24 +28,26 @@ const CARD_FRAMES = 150;
 /** What `lab trialreward` is asked. */
 export interface TrialRewardOptions { canary: boolean }
 
-/** Each class's reward, wired or missing in this tree. */
-function wiring(): string[] {
+/** Each class's reward, wired or missing in this tree (a missing one into `problems`). */
+function wiring(problems: string[]): string[] {
   return Object.entries(TRIAL_REWARDS).map(([id, impl]) => {
     const cls = CLASSES[id as keyof typeof CLASSES];
     const def = cls?.skills.find((s) => s.impl === impl);
+    if (!def) problems.push(`${id}'s Trial skill ${impl} is not among its skills`);
     return `${id}: ${impl} ${def ? `wired (${def.name}, key ${def.key})` : 'missing (not among its skills in this tree)'}`;
   });
 }
 
-/** The Trial's reward earned once, held with a stand-in on the hero in play. */
+/** The Trial's reward earned once, held on the hero in play. */
 export async function trialReward(lab: Lab, options: TrialRewardOptions): Promise<Report> {
   await toVillage(lab);
-  const lines = wiring(), problems: string[] = [];
+  const problems: string[] = [], lines = wiring(problems);
   const p = G.player, cls = p.cls, table = TRIAL_REWARDS as Record<string, string>;
   const real = table[cls.id];
-  // (the stand-in: the last skill listed on the real reward's key, or on 3)
-  const key = cls.skills.find((s) => s.impl === real)?.key ?? '3';
-  const standIn = cls.skills.filter((s) => s.key === key).pop();
+  // (his class's own skill; where it's missing, a stand-in: the last skill listed on key 3)
+  const own = cls.skills.find((s) => s.impl === real);
+  const key = own?.key ?? '3';
+  const standIn = own ?? cls.skills.filter((s) => s.key === key).pop();
   const other = cls.skills.find((s) => s.key !== key && s.key !== 'q' && p.usable(s));
   if (!standIn || !other) return { text: lines.join('\n'), problems: [`${cls.id}: no skill on key ${key} to stand in`] };
   const heard: Earned[] = [];
@@ -60,7 +62,7 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
     const onKey = p.skillAt(key)?.def.impl ?? null;
     p.bind(key, standIn.impl);
     const bound = p.skillAt(key)?.def.impl === standIn.impl;
-    lines.push(`${cls.id}, ${standIn.impl} standing in on ${key}: before a win in his book ${inBook}, on ${key} `
+    lines.push(`${cls.id}, ${standIn.impl} on ${key}: before a win in his book ${inBook}, on ${key} `
       + `${onKey ?? 'nothing'}, a binding took it ${bound}`);
     if (inBook || onKey === standIn.impl || bound) problems.push(`before a win ${standIn.impl} was his (book ${inBook}, key ${onKey}, bound ${bound})`);
     p.bind(key, other.impl);

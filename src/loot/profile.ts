@@ -16,6 +16,7 @@ import { seedPr487Staffs } from './pr487Staffs'; // PR 487's test staffs: to rem
 import { seedPr1073Insights } from './pr1073Insights'; // PR 1073's test Insights: to remove, unbind these lines only
 import { seedPr1194Quest } from './pr1194Quest'; // PR 1194's quest seed: to remove, unbind these lines only (pr1194Quest.ts says why)
 import { seedPr1130Trials } from './pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
+import { seedPr1286Skills } from './pr1286Skills'; // PR 1286's test skills: to remove, unbind these lines only
 import { otherStore, placeBanked, splitOldStore, type StoreId } from './stores';
 import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove, unbind these lines only
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
@@ -61,6 +62,7 @@ function fresh(classId: string): Profile {
   seedPr1302Gear(p, true); // PR 1302's test gear
   seedPr1349Stash(p, true); // PR 1349's test stash
   seedPr1130Trials(p, true); // PR 1130's test progress
+  seedPr1286Skills(p, true); // PR 1286's test skills
   return p;
 }
 
@@ -135,6 +137,7 @@ export function loadProfile(classId: string): Profile {
       if (seedPr1302Gear(loaded, false)) saveProfile(loaded); // PR 1302's test gear
       if (seedPr1349Stash(loaded, false)) saveProfile(loaded); // PR 1349's test stash
       if (seedPr1130Trials(loaded, false)) saveProfile(loaded); // PR 1130's test progress
+      if (seedPr1286Skills(loaded, false)) saveProfile(loaded); // PR 1286's test skills
       return loaded;
     }
     if (classId === 'mage' && saveSlot() === 1) {

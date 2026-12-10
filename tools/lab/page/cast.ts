@@ -111,8 +111,14 @@ export interface BoundSkill {
   def: SkillDef;
 }
 
-/** The hero's skill that `wanted` names: its key, its behaviour or its name (any case). */
+/** The hero's skill that `wanted` names: its key, its behaviour or its name (any case); one he knows but hasn't
+ *  bound (a Trial skill: `bindKnown`) is bound to its key first. */
 export function skillNamed(wanted: string): BoundSkill {
+  return boundNamed(wanted) ?? (bindKnown(wanted), boundNamed(wanted)) ?? notBound(wanted);
+}
+
+/** The hero's bound skill that `wanted` names, or null. */
+function boundNamed(wanted: string): BoundSkill | null {
   const name = wanted.toLowerCase();
   const bound: BoundSkill[] = [];
   for (const key of SKILL_KEYS) {
@@ -121,9 +127,14 @@ export function skillNamed(wanted: string): BoundSkill {
   }
   const names = (skill: BoundSkill) => [skill.key, skill.def.impl, skill.def.name].map((each) => each.toLowerCase());
   const named = (skill: BoundSkill) => names(skill).includes(name);
-  const found = bound.find(named);
-  if (found) return found;
-  const known = bound.map((skill) => `${skill.def.impl} (${skill.key})`).join(', ');
+  return bound.find(named) ?? null;
+}
+
+/** Throws that the hero has no skill `wanted` names, saying what's on his keys. */
+function notBound(wanted: string): never {
+  const known = SKILL_KEYS.map((key) => G.player.skillAt(key)?.def)
+    .flatMap((def, index) => (def ? [`${def.impl} (${SKILL_KEYS[index]})`] : []))
+    .join(', ');
   throw new Error(`lab: cast: the ${G.player.cls.id} has no skill ${wanted}: ${known}`);
 }
 
@@ -133,8 +144,20 @@ export function bindKnown(wanted: string): void {
   const name = wanted.toLowerCase();
   for (const [id, known] of hero.known) {
     const names = [known.def.impl, known.def.name].map((each) => each.toLowerCase());
-    if (names.includes(name) && hero.usable(known.def)) hero.bind(known.def.key, id);
+    if (!names.includes(name) || !hero.usable(known.def)) continue;
+    // (a Trial skill, locked till the Trial is won (data/trialRewards.ts): earned for this page, as a measure asks
+    // to cast it; `lab trialreward` reads the lock and the earning). Written to the profile's field itself, as an
+    // A/B's other commit may have no earnedSkills.ts, nor `locked`)
+    if (hero.locked?.(id)) earnTrialSkill(id);
+    hero.bind(known.def.key, id);
   }
+}
+
+/** `impl` kept as earned in the hero's profile (loot/earnedSkills.ts's `trialSkills`). */
+export function earnTrialSkill(impl: string): void {
+  const kept = G.profile as unknown as { trialSkills?: string[] };
+  kept.trialSkills ??= [];
+  kept.trialSkills.push(impl);
 }
 
 /** The frame's input holding `key` over `aim` (nothing held when `held` is false). */

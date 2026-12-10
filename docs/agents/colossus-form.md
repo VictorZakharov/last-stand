@@ -13,6 +13,9 @@ guide are read from them.
 - **Added, never in another's place.** Key 4, listed before Iron Bellow, so each key's default is unchanged (a key's
   default is the last skill listing it, `defaultLoadout`): it is chosen in the loadout editor, for any weapon style,
   bare hands too (no `needs`). Every existing warrior skill stays where it was.
+- **The warrior's Trial skill** (Kenneth: "we are doing the Colossus skill instead of the boomerang"): locked till his
+  hero wins the Trial (`src/data/trialRewards.ts`, `src/loot/earnedSkills.ts`), out of his book and off his keys till
+  then; the win puts it on key 4.
 - **Cost and cooldown:** 40 Energy, 50 s; a 0.5 s cast (his roar as the stone climbs him); 8 s.
 
 ## While it lasts
@@ -70,9 +73,8 @@ and deals nothing), the shell crumbling on both (`--canary`: the host's copy dea
 
 ## The preview's seed
 
-`loot/prColossus.ts` binds the form on key 4 of every warrior style once, behind the developer mode's two locks (a
-PR preview's build, `__DEV_TOOLS__`, on a `pr-N.ls.wellscoped.dev` host), so it needs no PR number. Its two lines
-marked "Colossus PR" in `profile.ts` go before the PR is merged: left, every other PR's preview would bind it once.
+Its own seed (`loot/prColossus.ts`) went with its PR: on the Trials' PR (#1286) the preview gives every hero his
+class's Trial skill earned (`src/loot/pr1286Skills.ts`; `?skills=locked` locks it again).
 
 ## Not settled
 

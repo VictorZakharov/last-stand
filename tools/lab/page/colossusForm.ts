@@ -16,6 +16,7 @@ import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { defaultLoadout } from '../../../src/loot/loadout';
 import type { Player } from '../../../src/entities/player';
 import type { SkillKey } from '../../../src/types';
+import { earnTrialSkill } from './cast';
 
 /** `fixture`: the set-up's options from the command line; `pictures`: the moments pictured as the player sees them;
  *  `canary`: `size`, his size left a tenth over his own at the end, or `bound`, his hits held to the slams' bound
@@ -101,8 +102,10 @@ function checkSkillsKept(hero: Player, check: Check): string {
   return `${BEFORE.length} skills kept, defaults on 1 to 4 as they were`;
 }
 
-/** Binds it on its key and casts it (its cost and cooldown cleared first). */
+/** Binds it on its key and casts it (its cost and cooldown cleared first): the warrior's Trial skill, earned for the
+ *  page first where it's locked (data/trialRewards.ts; `lab trialreward` reads the lock). */
 function cast(hero: Player, check: Check): void {
+  if (hero.locked('colossusForm')) earnTrialSkill('colossusForm');
   hero.loadout[KEY] = 'colossusForm';
   hero.cooldowns.delete('colossusForm');
   hero.energy = hero.stats.maxEnergy;
