@@ -160,7 +160,7 @@ const offered = (): string => replyButtons().map((b) => `${b.querySelector('.k')
 
 /** The reply whose text is `text`, or a problem. */
 function replyNamed(text: string, problems: string[]): HTMLButtonElement | null {
-  const b = replyButtons().find((r) => r.querySelector('.tx')?.textContent === text) ?? null;
+  const b = replyButtons().find((r) => (r.querySelector('.nm') ?? r.querySelector('.tx'))?.textContent === text) ?? null;
   if (!b) problems.push(`talk: no reply "${text}" offered at "${talkNode()}" (${offered()})`);
   return b;
 }
@@ -196,7 +196,7 @@ async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[
     await useByE(lab, odo, problems);
     await lab.step(10);
     problems.push(...layoutProblems(`Odo, by the ${way}`));
-    const want = way === 'mouse' ? { reply: 'Show me your gear.', screen: 'merchant' } : { reply: 'Show me your curios.', screen: 'decor-buy' };
+    const want = way === 'mouse' ? { reply: 'Swap gear', screen: 'merchant' } : { reply: 'Today’s curios', screen: 'decor-buy' };
     const button = replyNamed(want.reply, problems);
     if (!button) break;
     if (way === 'mouse') await lab.clickOn(button);

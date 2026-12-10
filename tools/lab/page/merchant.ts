@@ -371,13 +371,13 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   // there, the trade as the player meets it; taken at once they were of his empty desk)
   await lab.until(() => odoAtDesk(), 900, 'Odo never came to his desk for the hero at his counter');
   moments.push(...odoPictured(lab));
-  // (E at the counter opens his talk, and its Show me your gear his trade: data/talk.ts `ODO`)
+  // (E at the counter opens his talk, and its Swap gear his trade: data/talk.ts `ODO`)
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.step(SETTLE);
   if (!talkShown().open) problems.push('E at the counter opened no talk with Odo');
-  else if (!(await pickReply(lab, 'Show me your gear'))) problems.push("Odo's talk offered no Show me your gear");
+  else if (!(await pickReply(lab, 'Swap gear'))) problems.push("Odo's talk offered no Swap gear");
   await lab.step(SETTLE);
-  if (element('#merchant').classList.contains('hidden')) problems.push("Odo's Show me your gear opened no trade screen");
+  if (element('#merchant').classList.contains('hidden')) problems.push("Odo's Swap gear opened no trade screen");
   if (!withinWindow()) problems.push('the trade screen leaves the window');
   const stock = stockOf(p);
   const shownWares = document.querySelectorAll('#merchant .mc-wares .mc-item').length;

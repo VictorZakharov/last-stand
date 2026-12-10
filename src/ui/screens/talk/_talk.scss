@@ -29,7 +29,11 @@
 .tk-says p:last-child { margin-bottom: 0; }
 
 // --- the replies ---
-.tk-body { display: flex; flex-direction: column; gap: 6px; }
+.tk-body { display: flex; flex-direction: column; gap: 10px; }
+// (each group headed by a small caption: what he offers, then what can be asked about)
+.tk-group { display: flex; flex-direction: column; gap: 5px; }
+.tk-label { font: 700 11px/1 $font-display; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+.tk-label:empty { display: none; }
 // (as many to the row as there are, none half empty)
 .tk-replies { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
 .tk-chat { display: flex; gap: 6px; }
@@ -47,6 +51,9 @@
   outline: none; }
 .tk-reply.focus .k, .tk-reply:hover .k { background: var(--accent); color: #1a120c; }
 // (the quest's own option, issue #929: gold edge and a quest mark, never plain)
+.tk-reply.main { border-color: var(--accent); background: rgba(255, 231, 176, .09); }
+.tk-reply.main .k { background: var(--accent); color: #1a120c; }
+.tk-reply.leave { border-style: dashed; color: var(--ink-dim); background: transparent; }
 .tk-reply.quest { border-color: rgba(255, 200, 90, .85); background: rgba(255, 200, 90, .08); }
 .tk-reply.quest .k { background: #ffc85a; border-color: #ffc85a; color: #1a120c; }
 .tk-reply.quest::after { content: '◆'; flex: 0 0 auto; font-size: 13px; color: #ffc85a; }

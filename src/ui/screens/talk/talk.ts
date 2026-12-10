@@ -141,6 +141,8 @@ function go(to: string): void {
   const before = context.heard(to);
   const lines = (before && n.again ? n.again : n.says).map((s) => said(s, context!));
   replies = n.replies.filter((r) => !r.when || r.when(context!));
+  // (a way out always ends the list, in the row of what can be asked: the × and Esc were the only ones)
+  replies.push({ text: 'Leave', to: null, chat: true, leave: true });
   if (!before) {
     memory.heard.push(to);
     saveProfile(G.profile);
@@ -165,7 +167,10 @@ function offer(): void {
   const chat = $('#talk .tk-chat');
   list.innerHTML = '';
   chat.innerHTML = '';
-  list.classList.toggle('hidden', replies.every((r) => r.chat));
+  // (what to do and what can be asked, each under a heading of its own, a group with nothing in it gone)
+  const doing = replies.some((r) => !r.chat);
+  $('#talk .tk-do').classList.toggle('hidden', !doing);
+  $('#talk .tk-do .tk-label').textContent = speaker?.doLabel ?? '';
   list.classList.toggle('choices', replies.some((r) => r.note));
   const span = (name: string, words: string): HTMLSpanElement => {
     const e = document.createElement('span');
@@ -179,9 +184,11 @@ function offer(): void {
     b.dataset.reply = String(i);
     b.classList.toggle('quest', !!r.quest);
     b.classList.toggle('choice', !!r.note);
+    b.classList.toggle('main', !!r.main);
+    b.classList.toggle('leave', !!r.leave);
     b.classList.toggle('chat', !!r.chat);
     const text = span('tx', r.note ? '' : said(r.text, context!));
-    if (r.note) text.append(span('nm', said(r.text, context!)), span('note', r.note));
+    if (r.note) text.append(span('nm', said(r.text, context!)), span('note', said(r.note!, context!)));
     b.append(span('k', String(i + 1)), text);
     (r.chat ? chat : list).append(b);
   });
