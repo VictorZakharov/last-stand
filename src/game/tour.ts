@@ -17,7 +17,11 @@ import { showOverlays } from '../core/renderer';
 import { SIGHT, holdSightOff } from '../core/sight';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
-import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, hasRuins, type View } from '../data/tour';
+import { CLIPS, INTERIORS, SHOTS, TOUR, TOUR_LENGTH, hasRuins, roomPoint, type View } from '../data/tour';
+import type { RoomId } from '../data/houses';
+import { isCoop } from '../net/role';
+import { enterRoom, everyFolkSeated, leaveRoom } from './rooms';
+import { isWarm } from './warm';
 import { Path, type PathKey } from './tourPath';
 import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 import musicUrl from '../audio/tour/tour-music.mp3?url';
@@ -40,18 +44,35 @@ const state = {
   loadingFor: 0,
   voice: null as HTMLAudioElement | null,
   music: null as HTMLAudioElement | null,
+  /** the music's second playing, begun late enough to end with the tour */
+  music2: null as HTMLAudioElement | null,
+  music2Gain: null as GainNode | null,
+  music2Started: false,
   voiceGain: null as GainNode | null,
   musicGain: null as GainNode | null,
   nodes: [] as AudioNode[],
   onEnd: null as (() => void) | null,
+  /** the rooms the tour cuts into, the one it is in, how long it has waited for it, those that wouldn't open, and where
+   *  the hero stood (put back as it ends) */
+  scenes: [] as Scene[],
+  inScene: null as Scene | null,
+  waiting: 0,
+  failed: new Set<string>(),
+  hero: null as { x: number; z: number; facing: number } | null,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
 };
+
+/** A cut into a room: its clip's time span, and the camera's path inside it (in the room's own frame). */
+export interface Scene { id: string; room: RoomId; from: number; to: number; keys: PathKey[]; path?: Path }
 
 /** whether this build has the clip: the ruins' only where the ruins are */
 const present = (id: string): boolean => id !== 'ruins' || hasRuins();
 
 /** the tour's whole length with its closing hold (s) */
 export const tourLength = (): number => TOUR_LENGTH + TOUR.endHold;
+
+/** the music file's length (s): read from it as it loads, this where it hasn't yet */
+const MUSIC_LENGTH = 103;
 
 /** how long the sound may take to be ready before the tour goes on without it (s) */
 const LOAD_PATIENCE = 6;
@@ -159,8 +180,9 @@ function midLook(a: PathKey, b: PathKey): [number, number, number] {
 }
 
 /** Every stop's keys with a high pass between two stops far apart, and the stops' places (the lab reads them). */
-export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: number; end: number; at: [number, number, number] }[] } {
+export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: number; end: number; at: [number, number, number] }[]; interiors: Scene[] } {
   const keys: PathKey[] = [];
+  const interiors: Scene[] = [];
   const stops: { id: string; start: number; end: number; at: [number, number, number] }[] = [];
   for (const clip of CLIPS) {
     if (!present(clip.id)) continue;
@@ -180,10 +202,18 @@ export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: numb
       }
     }
     keys.push(...own);
+    const inside = INTERIORS.find((i) => i.id === clip.id);
+    if (inside) {
+      // (the outside flight goes on unseen while the camera is in the room)
+      const from = clip.start + inside.from * clip.length;
+      const to = clip.start + inside.to * clip.length;
+      interiors.push({ id: clip.id, room: inside.room, from, to, keys: inside.views.map((v) => ({
+        t: clip.start + v.u * clip.length, pos: roomPoint(inside.room, v.at, true), look: roomPoint(inside.room, v.look, false) })) });
+    }
     const at = own[0]?.look ?? [0, 0, 0];
     stops.push({ id: clip.id, start: clip.start, end: clip.start + clip.length, at: [at[0], at[1], at[2]] });
   }
-  return { keys, stops };
+  return { keys, stops, interiors };
 }
 
 /** The tour's captions: the sentence of the clip being said, split by the characters each takes of its clip. */
@@ -199,6 +229,12 @@ export function captionAt(t: number): Caption {
     const c = CLIPS[i];
     if (t < c.start || t >= c.start + c.length + 0.1 || !present(c.id)) continue;
     const parts = SENTENCES[i];
+    if (c.parts && c.parts.length === parts.length) {
+      // (each sentence shown from where it is said till the next begins: the narrator's pauses between hold the last)
+      let k = 0;
+      while (k + 1 < parts.length && t >= c.start + c.parts[k + 1].start) k++;
+      return { text: parts[k], title };
+    }
     const total = parts.reduce((a, s) => a + s.length, 0);
     let from = c.start;
     for (const s of parts) {
@@ -233,6 +269,7 @@ function readySound(): void {
   };
   state.voice = make(voiceUrl);
   state.music = make(musicUrl);
+  state.music2 = tourLength() > MUSIC_LENGTH ? make(musicUrl) : null;
   const vg = ctx.createGain();
   vg.gain.value = TOUR.voiceGain;
   const mg = ctx.createGain();
@@ -244,6 +281,14 @@ function readySound(): void {
   state.voiceGain = vg;
   state.musicGain = mg;
   state.nodes = [vs, ms, vg, mg];
+  if (state.music2) {
+    const g2 = ctx.createGain();
+    g2.gain.value = 0;
+    const s2 = ctx.createMediaElementSource(state.music2);
+    s2.connect(g2).connect(musicOut);
+    state.music2Gain = g2;
+    state.nodes.push(s2, g2);
+  }
 }
 
 /** Whether an element has enough to play through. */
@@ -264,8 +309,15 @@ function beginSound(): void {
   musicGain.gain.cancelScheduledValues(now);
   musicGain.gain.setValueAtTime(0, now);
   musicGain.gain.linearRampToValueAtTime(TOUR.musicGain, now + TOUR.musicIn);
-  musicGain.gain.setValueAtTime(TOUR.musicGain, now + Math.max(TOUR.musicIn, length - TOUR.musicOut));
-  musicGain.gain.linearRampToValueAtTime(0, now + length);
+  if (state.music2) {
+    // (the first playing goes out as the second comes in, which begins so as to end with the tour)
+    const handOver = tourLength() - length;
+    musicGain.gain.setValueAtTime(TOUR.musicGain, now + handOver);
+    musicGain.gain.linearRampToValueAtTime(0, now + handOver + TOUR.musicCross);
+  } else {
+    musicGain.gain.setValueAtTime(TOUR.musicGain, now + Math.max(TOUR.musicIn, length - TOUR.musicOut));
+    musicGain.gain.linearRampToValueAtTime(0, now + length);
+  }
   const muted = mutedWindow();
   if (muted) {
     voiceGain.gain.setValueAtTime(TOUR.voiceGain, now + muted[0] - 0.05);
@@ -278,24 +330,25 @@ function beginSound(): void {
 /** The sound let go (faded over `fade` s first, or at once). */
 function endSound(fade: number): void {
   const ctx = audioContext();
-  const { voice, music, voiceGain, musicGain, nodes } = state;
-  state.voice = state.music = state.voiceGain = state.musicGain = null;
+  const { voice, music, music2, voiceGain, musicGain, music2Gain, nodes } = state;
+  state.voice = state.music = state.music2 = state.voiceGain = state.musicGain = state.music2Gain = null;
+  state.music2Started = false;
   state.nodes = [];
   if (!ctx || !voice || !music) return;
   const now = ctx.currentTime;
-  for (const g of [voiceGain, musicGain]) {
+  for (const g of [voiceGain, musicGain, music2Gain]) {
     if (!g) continue;
     g.gain.cancelScheduledValues(now);
     g.gain.setValueAtTime(g.gain.value, now);
     g.gain.linearRampToValueAtTime(0, now + fade);
   }
   setTimeout(() => {
-    voice.pause();
-    music.pause();
-    voice.removeAttribute('src');
-    music.removeAttribute('src');
-    voice.load();
-    music.load();
+    for (const el of [voice, music, music2]) {
+      if (!el) continue;
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    }
     for (const n of nodes) n.disconnect();
   }, fade * 1000 + 60);
 }
@@ -316,8 +369,15 @@ export interface TourOptions {
 export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed()) return false;
   markSeen();
-  const { keys } = buildKeys();
+  const { keys, interiors } = buildKeys();
   state.path = new Path(keys);
+  // (the rooms are the player's own: in a party he is seen going in, so the tour stays out of doors there; and where
+  // the rooms aren't ready, or their folk not seated, it does too: nothing is made as it plays)
+  state.scenes = isCoop() ? [] : interiors.map((scene) => ({ ...scene, path: new Path(scene.keys) }));
+  state.inScene = null;
+  state.waiting = 0;
+  state.failed = new Set();
+  state.hero = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   state.phase = 'loading';
   state.t = 0;
   state.first = !!options.first;
@@ -345,6 +405,7 @@ export function startTour(options: TourOptions = {}): boolean {
 function end(fade: number): void {
   if (state.phase === 'off') return;
   const done = state.onEnd;
+  leaveScene();
   state.phase = 'off';
   endSound(fade);
   const kept = state.kept;
@@ -379,12 +440,32 @@ export function tourKeys(): void {
   input.pressed.clear();
 }
 
+/** When the music's second playing begins (s): so that it ends with the tour. */
+const handOverAt = (): number => tourLength() - (Number.isFinite(state.music?.duration) ? state.music!.duration : MUSIC_LENGTH);
+
+/** The music's second playing begun when its time comes, faded in as the first goes out and out as the tour ends. */
+function startSecondMusic(): void {
+  const { music2, music2Gain } = state;
+  const ctx = audioContext();
+  if (!ctx || !music2 || !music2Gain || state.music2Started || state.t < handOverAt()) return;
+  state.music2Started = true;
+  music2.currentTime = 0;
+  void music2.play().catch(() => undefined);
+  const now = ctx.currentTime;
+  const length = Number.isFinite(music2.duration) ? music2.duration : MUSIC_LENGTH;
+  music2Gain.gain.cancelScheduledValues(now);
+  music2Gain.gain.setValueAtTime(0, now);
+  music2Gain.gain.linearRampToValueAtTime(TOUR.musicGain, now + TOUR.musicCross);
+  music2Gain.gain.setValueAtTime(TOUR.musicGain, now + Math.max(TOUR.musicCross, length - TOUR.musicOut));
+  music2Gain.gain.linearRampToValueAtTime(0, now + length);
+}
+
 /** The time moved by `dt` s: by the voice's clock, eased, when it plays; by its own where it doesn't. */
 export function tourAdvance(dt: number): void {
   if (state.phase === 'off') return;
   if (state.phase === 'loading') {
     state.loadingFor += dt;
-    if ((ready(state.voice) && ready(state.music)) || state.loadingFor > LOAD_PATIENCE) {
+    if ((ready(state.voice) && ready(state.music) && ready(state.music2)) || state.loadingFor > LOAD_PATIENCE) {
       state.phase = 'flying';
       if (state.voice && state.voice.error) state.silent = true;
       if (!state.silent) beginSound();
@@ -398,8 +479,9 @@ export function tourAdvance(dt: number): void {
     if (Math.abs(err) > 0.25) state.t = voice.currentTime;
     else state.t += err * Math.min(1, dt * 2);
     const music = state.music;
-    if (music && !music.ended && Math.abs(music.currentTime - state.t) > 0.5) music.currentTime = state.t;
+    if (music && !music.paused && !music.ended && state.t < handOverAt() && Math.abs(music.currentTime - state.t) > 0.5) music.currentTime = state.t;
   }
+  if (!state.silent) startSecondMusic();
   if (state.t >= tourLength()) end(0.4);
 }
 
@@ -410,7 +492,7 @@ export function tourSeek(t: number): void {
 }
 
 /** Whether the tour still holds any sound (an element or a node of its own). */
-export const tourSoundHeld = (): boolean => !!(state.voice || state.music || state.nodes.length);
+export const tourSoundHeld = (): boolean => !!(state.voice || state.music || state.music2 || state.nodes.length);
 
 /** The lens for a window's shape: the tour's own on a wide one, wider on an upright one so a house still fits its width
  *  (a phone held upright is a third as wide as it is tall: the same lens showed a door and nothing round it). */
@@ -419,9 +501,53 @@ function fovFor(aspect: number): number {
   return Maths.clamp(wide, TOUR.fov, TOUR.uprightFov);
 }
 
+/** How dark the screen is meant to be (0 to 1): black either side of a cut into or out of a room. */
+export function tourFade(): number {
+  if (state.phase === 'off') return 0;
+  for (const scene of state.scenes) {
+    for (const at of [scene.from, scene.to]) {
+      if (state.t >= at - TOUR.fadeBefore && state.t < at + TOUR.fadeAfter) return 1;
+    }
+  }
+  return 0;
+}
+
+/** The cut the tour's time is in, if it can be shown. */
+const sceneAt = (t: number): Scene | null =>
+  state.scenes.find((scene) => t >= scene.from && t < scene.to && !state.failed.has(scene.room)) ?? null;
+
+/** The hero out of the room the tour is in (put where he stood), the village as it was. */
+function leaveScene(): void {
+  if (!state.inScene && !G.arena?.room) return;
+  state.inScene = null;
+  state.waiting = 0;
+  if (G.arena.room) leaveRoom(true, true);
+  const h = state.hero;
+  if (h) G.player.place(new Vec3(h.x, G.arena.groundHeight(h.x, h.z), h.z), h.facing);
+}
+
+/** The cuts followed: the hero taken into a room as its cut comes, out of it as it goes. */
+function updateScene(): void {
+  const want = sceneAt(state.t);
+  if (state.inScene && state.inScene !== want) leaveScene();
+  if (want && !state.inScene) {
+    if (!isWarm('rooms') || !everyFolkSeated()) { state.failed.add(want.room); return; }
+    state.inScene = want;
+    state.waiting = 0;
+    enterRoom(want.room);
+  }
+  if (state.inScene && G.arena.room !== state.inScene.room) {
+    // (the room not shown after three seconds of frames: given up, the outside view held)
+    if (++state.waiting > 180) { state.failed.add(state.inScene.room); leaveScene(); }
+  } else {
+    state.waiting = 0;
+  }
+}
+
 /** The game's camera put where the tour's path has it, after the game placed its own. */
 function placeCamera(): void {
-  const path = state.path;
+  const scene = state.inScene && G.arena.room === state.inScene.room ? state.inScene : null;
+  const path = scene?.path ?? state.path;
   if (!path) return;
   const at = path.at(state.t);
   const cam = G.camera;
@@ -447,9 +573,11 @@ function placeCamera(): void {
 export function tourFrame(dt: number): void {
   if (state.phase === 'off') return;
   // (a run begun by a party's host, or any way out of the village: the tour has no place there)
-  if (G.mode !== 'menu' || G.arena.place !== 'village' || G.arena.room) { end(0.3); return; }
+  if (G.mode !== 'menu' || G.arena.place !== 'village' || (G.arena.room && !state.inScene)) { end(0.3); return; }
   G.player.idle = true;
   if (!state.manual) tourAdvance(dt);
+  if ((state.phase as Phase) === 'off') return;
+  updateScene();
   placeCamera();
 }
 

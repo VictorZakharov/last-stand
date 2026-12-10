@@ -19,7 +19,7 @@ import { Path } from '../../../src/game/tourPath';
 import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, hasRuins } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { buildKeys, captionAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
-  tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
+  tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
 export interface VillageTourOptions {
@@ -33,8 +33,8 @@ interface Found { lines: string[]; problems: string[] }
 
 /** the hour the tour is pictured at (noon: an hour of the village's own light is the player's) */
 const HOUR = 15;
-/** how a clip's pace may run (characters of its text a second): the take read about 14 at 0.95 tempo */
-const PACE = { least: 8, most: 17 };
+/** how a clip's pace may run (characters of its text a second): the take read about 11 at 0.82 tempo, the close's long hold of the title lower */
+const PACE = { least: 7, most: 17 };
 /** how loud a cut may be (the peak of the samples within 3 ms of it), and how loud a gap's silence (dBFS) */
 const CUT_PEAK = 0.01;
 const GAP_RMS_DB = -50;
@@ -52,6 +52,8 @@ const FRAMES_SUBJECT = 0.85;
 /** a picture's mean light (0 to 255) under which it is near black, and the share of its pixels under 10 that is too many */
 const DARK_MEAN = 28;
 const BLACK_SHARE = 0.45;
+/** a room is lit by its candles and fire: darker than the village by day */
+const ROOM_DARK_MEAN = 20;
 /** the least time between two captions (s): none may flash faster than 1.5 times a second */
 const CAPTION_EVERY = 0.7;
 /** how long (frames) a key or a click takes to be read */
@@ -104,7 +106,7 @@ async function clipsRead(shift: number): Promise<Found> {
       + `${pace.toFixed(1)} chars/s, cuts ${startClick.toFixed(4)}/${endClick.toFixed(4)}`);
   });
   const last = CLIPS[CLIPS.length - 1];
-  if (Math.abs(audio.duration - (last.start + last.length)) > 0.5) problems.push(`the file is ${audio.duration.toFixed(2)} s, its last clip ends at ${(last.start + last.length).toFixed(2)}`);
+  if (Math.abs(audio.duration - (last.start + last.length)) > 2.5) problems.push(`the file is ${audio.duration.toFixed(2)} s, its last clip ends at ${(last.start + last.length).toFixed(2)}`);
   lines.push(`the file: ${audio.duration.toFixed(2)} s, tempo ${TOUR_LENGTH.toFixed(1)} s of tour`);
   return { lines, problems };
 }
@@ -291,12 +293,29 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     lines.push(`${stop.id.padEnd(9)} subject at ${seen ? `(${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind'}, light ${light.mean.toFixed(0)}`);
     moments.push(moment);
   }
+  // (each cut into a room: the hero is in that room at both ends of it, out of it before and after, nothing near black)
+  for (const scene of buildKeys().interiors) {
+    for (const [name, t] of [['start', scene.from + 0.5], ['end', scene.to - 0.5]] as const) {
+      await at(lab, t);
+      await lab.step(40);
+      if (G.arena.room !== scene.room) problems.push(`${scene.id}: not in the ${scene.room} room at the ${name} of its cut (in ${G.arena.room ?? 'the village'})`);
+      if (quick) continue;
+      const moment = await lab.screen(`inside-${scene.id}-${name}`, [`inside ${scene.room} at ${t.toFixed(1)} s`]);
+      const light = await lightOf(moment.tiles[0].png);
+      if (light.mean < ROOM_DARK_MEAN || light.black > BLACK_SHARE) problems.push(`inside ${scene.room} ${name}: near black (mean ${light.mean.toFixed(0)})`);
+      lines.push(`inside ${scene.room} ${name}: light ${light.mean.toFixed(0)}`);
+      moments.push(moment);
+    }
+    await at(lab, scene.to + 1);
+    await lab.step(40);
+    if (G.arena.room) problems.push(`${scene.id}: still in the ${G.arena.room} room after its cut`);
+  }
   if (!quick) {
     for (let t = 2; t < TOUR_LENGTH + TOUR.endHold; t += STRIP_EVERY) {
       await at(lab, t);
       const moment = await lab.screen(`strip-${String(Math.round(t)).padStart(3, '0')}`, [`the tour at ${t.toFixed(0)} s`]);
       const light = await lightOf(moment.tiles[0].png);
-      if (light.mean < DARK_MEAN || light.black > BLACK_SHARE) problems.push(`${t.toFixed(0)} s: near black (mean ${light.mean.toFixed(0)})`);
+      if ((light.mean < (G.arena.room ? ROOM_DARK_MEAN : DARK_MEAN) || light.black > BLACK_SHARE) && tourFade() === 0) problems.push(`${t.toFixed(0)} s: near black (mean ${light.mean.toFixed(0)})`);
       moments.push(moment);
     }
   }

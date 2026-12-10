@@ -1,6 +1,6 @@
 // The village tour's voice made from the narrator's one take (`npm run music -- tour-voice <take.mp3> <out.mp3>`):
 // the take is cut into one clip a stop (where `tourClips.ts` finds the stops change), each clip trimmed to its speech,
-// faded 15 ms at both ends (no click), brought to the same loudness, slowed with its pitch kept (`--tempo`, 0.95: the
+// faded 15 ms at both ends (no click), brought to the same loudness, slowed with its pitch kept (`--tempo`, 0.82: the
 // take ran quick) and packed one after another into a single mono MP3 with a gap of silence after each, so the game
 // fetches and decodes one file and plays each clip from its place in it. It writes the places (`tourVoice.json`) beside
 // the MP3, and every clip as a WAV in `out/tour/` for listening to.
@@ -17,7 +17,12 @@ const PAD = 0.08;
 /** a clip's fades at its ends (s) */
 const FADE = 0.015;
 /** the silence after each clip in the packed file (s) */
-const GAP = 0.15;
+const GAP = 1.8;
+/** the silence put after each sentence inside a clip (s), the narrator's own pause kept besides */
+const BREATH = 0.7;
+/** the shortest silence inside a clip that may be a sentence's end (s, at the noise floor `QUIET`) */
+const LEAST_PAUSE = 0.22;
+const QUIET = '-38dB';
 /** the loudness every clip is brought to (dB, mean volume), and the loudest a clip's peak may be left (dB) */
 const MEAN_DB = -21;
 const PEAK_DB = -1.5;
@@ -25,7 +30,7 @@ const RATE = 44100;
 const BITRATE = '64k';
 
 /** One clip's place in the packed file (s from its start) and the stop it says. */
-export interface ClipPlace { id: string; start: number; length: number }
+export interface ClipPlace { id: string; start: number; length: number; parts?: { start: number; length: number }[] }
 
 /** ffmpeg (on the path) run with `args`; what it printed on stderr. */
 function ffmpeg(args: string[]): string {
@@ -69,6 +74,21 @@ export function clipBounds(take: string, total: number): { from: number; to: num
   }));
 }
 
+/** Where a clip is cut into its sentences: the middles of its `count` longest silences (s in the clip), in order. */
+function pauseCuts(clip: string, count: number): number[] {
+  if (count < 1) return [];
+  const found = parseSilences(ffmpeg(['-i', clip, '-af', `silencedetect=noise=${QUIET}:d=${LEAST_PAUSE}`, '-f', 'null', '-']));
+  const inside = found.filter((silence) => silence.start > 0.3 && silence.end - silence.start >= LEAST_PAUSE);
+  const longest = [...inside].sort((x, y) => (y.end - y.start) - (x.end - x.start)).slice(0, count);
+  return longest.map((silence) => (silence.start + silence.end) / 2).sort((x, y) => x - y);
+}
+
+/** The spans between cuts over a clip of `total` s. */
+function cutSpans(cuts: number[], total: number): [number, number][] {
+  const edges = [0, ...cuts, total];
+  return edges.slice(1).map((edge, k): [number, number] => [edges[k], edge]);
+}
+
 /** The take cut, levelled, slowed and packed: the MP3 at `outPath`, and its places beside it. */
 export function makeVoice(take: string, outPath: string, tempo: number): ClipPlace[] {
   mkdirSync(OUT, { recursive: true });
@@ -81,15 +101,34 @@ export function makeVoice(take: string, outPath: string, tempo: number): ClipPla
     const id = TOUR_SCRIPT[i].id;
     const raw = join(OUT, `${String(i + 1).padStart(2, '0')}-${id}.raw.wav`);
     const wav = join(OUT, `${String(i + 1).padStart(2, '0')}-${id}.wav`);
-    const length = (b.to - b.from) / tempo;
-    const fades = `afade=t=in:d=${FADE},afade=t=out:st=${(length - FADE).toFixed(4)}:d=${FADE}`;
     ffmpeg(['-ss', b.from.toFixed(4), '-to', b.to.toFixed(4), '-i', take, '-ac', '1', '-ar', String(RATE),
       '-af', `atempo=${tempo}`, raw]);
     const level = volumeOf(raw);
     const gain = Math.min(MEAN_DB - level.mean, PEAK_DB - level.peak);
-    ffmpeg(['-i', raw, '-af', `volume=${gain.toFixed(2)}dB,${fades},apad=pad_dur=${GAP}`, wav]);
+    const sentences = TOUR_SCRIPT[i].text.split(/(?<=[.!?])\s+/).length;
+    const cuts = pauseCuts(raw, sentences - 1);
+    const spans = cutSpans(cuts, lengthOf(raw));
+    const pieces = spans.map((span, k) => {
+      const piece = join(OUT, `${String(i + 1).padStart(2, '0')}-${id}.${k}.wav`);
+      const last = k === spans.length - 1;
+      const length = span[1] - span[0];
+      const fades = `afade=t=in:d=${FADE},afade=t=out:st=${Math.max(0, length - FADE).toFixed(4)}:d=${FADE}`;
+      ffmpeg(['-ss', span[0].toFixed(4), '-to', span[1].toFixed(4), '-i', raw, '-af',
+        `volume=${gain.toFixed(2)}dB,${fades},apad=pad_dur=${last ? GAP : BREATH}`, piece]);
+      return { piece, length: lengthOf(piece) - (last ? GAP : BREATH) };
+    });
+    const clipList = join(OUT, `clip-${i + 1}.txt`);
+    writeFileSync(clipList, pieces.map((p) => `file '${p.piece.replace(/\\/g, '/')}'`).join('\n'));
+    ffmpeg(['-f', 'concat', '-safe', '0', '-i', clipList, '-ac', '1', '-ar', String(RATE), wav]);
     const seconds = lengthOf(wav);
-    places.push({ id, start: Number(at.toFixed(4)), length: Number((seconds - GAP).toFixed(4)) });
+    let within = 0;
+    const parts = pieces.map((p) => {
+      const part = { start: Number(within.toFixed(4)), length: Number(p.length.toFixed(4)) };
+      within += p.length + BREATH;
+      return part;
+    });
+    places.push({ id, start: Number(at.toFixed(4)), length: Number((seconds - GAP).toFixed(4)),
+      ...(parts.length === sentences ? { parts } : {}) });
     at += seconds;
     wavs.push(wav);
   });
@@ -101,13 +140,13 @@ export function makeVoice(take: string, outPath: string, tempo: number): ClipPla
   return places;
 }
 
-/** The command: `tour-voice <take.mp3> <out.mp3> [--tempo 0.95]`. */
+/** The command: `tour-voice <take.mp3> <out.mp3> [--tempo 0.82]`. */
 export function tourVoiceCommand(args: string[]): void {
   const [take, out] = args.filter((a) => !a.startsWith('--'));
   const at = args.indexOf('--tempo');
-  const tempo = at >= 0 ? Number(args[at + 1]) : 0.95;
+  const tempo = at >= 0 ? Number(args[at + 1]) : 0.82;
   if (!take || !out || !(tempo > 0.5 && tempo <= 1.5)) {
-    console.error('usage: npm run music -- tour-voice <take.mp3> <out.mp3> [--tempo 0.95]');
+    console.error('usage: npm run music -- tour-voice <take.mp3> <out.mp3> [--tempo 0.82]');
     process.exit(2);
   }
   const places = makeVoice(take, out, tempo);
