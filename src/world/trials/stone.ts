@@ -45,10 +45,12 @@ export function wakeStone(): void {
  * song; game/chamberWake.ts eases each; 1 is awake, as it was built): its veins' and its runes' glow, how far it has
  * risen off the altar it rests on, each shard's share of the way from its heap on the altar up into its orbit (one
  * number for all, or one a shard), its rings', the shaft of light's, and the shockwave's spread as the shards take
- * flight (0 none, rising to 1 as it spreads and fades).
+ * flight (0 none, rising to 1 as it spreads and fades), and the ripple of light run out over the island's floor at
+ * the waking's last swell (the same).
  */
 export const STONE_WAKE: {
   veins: number; afloat: number; shards: number | readonly number[]; rings: number; beam: number; shock: number;
+  ripple?: number;
   /** its shards' dance (s since it began; -1: none), game/chamberWake.ts's after the beam (`DANCE`) */
   dance: number;
 } = { veins: 1, afloat: 1, shards: 1, rings: 1, beam: 1, shock: 0, dance: -1 };
@@ -60,6 +62,10 @@ export const SHARDS = 9;
 const REST = { over: 0.95, lean: 1.2 };
 /** the shockwave: its reach at its widest (m) and its ring's width (m) */
 const SHOCK = { reach: 9, wide: 0.5 };
+/** the ripple over the floor (round 23, Kenneth: the high shot over the flagstones "needs an event synced to the
+ *  song"): where it starts and how far it runs (m from the stone, out to the island's rim), its ring's width as a
+ *  share of its reach, how high over the floor it's laid (m) and its brightest */
+const RIPPLE = { from: 1.6, reach: 14, wide: 0.07, over: 0.2, most: 0.85 };
 
 /**
  * Its tricks once awake (round 21: "the stone does tricks now and then; one in answer to use, and one when he comes
@@ -78,17 +84,26 @@ const IDLE_TRICKS: readonly Trick[] = ['ring', 'vortex', 'burst', 'orbit'];
  * in different ways, spinning around the character, orbits, spirals, bursts"): all off their heap at once, then each
  * phase from `at` s, blended in from the one before over `blend` s: tumbling round it on tilted rings like a
  * gyroscope's, spun up into a vortex over it, flown to him to circle him in a helix, burst out from him, and spiralled
- * home to their orbits, let go into them by `home` s.
+ * home to their orbits, let go into them by `home` s. Round 23 (Kenneth: "slow the shards' flight a lot, about half
+ * speed... show their journey"): every speed round and every spin half round 22's, and each let go into its orbit
+ * over `lets` s, its spin eased down to its orbit's as its place is (`DANCE_SPIN`).
  */
 const DANCE = {
   phases: [
     { at: 0, blend: 0, what: 'gyro' }, { at: 2.5, blend: 0.7, what: 'vortex' }, { at: 5.4, blend: 1.1, what: 'helix' },
     { at: 9.7, blend: 0.25, what: 'burst' }, { at: 10.5, blend: 1.0, what: 'home' },
   ] as const,
-  gyro: { reach: 1.8, speed: 5.2 }, vortex: { low: 0.7, wide: 1.9, rise: 3.4, speed: 6.5 },
-  helix: { reach: 1.7, low: 0.3, rise: 2.0, speed: 3.6 }, burst: { far: 3.4 }, home: 13.7, lets: 2.2,
+  gyro: { reach: 1.8, speed: 2.6 }, vortex: { low: 0.7, wide: 1.9, rise: 3.4, speed: 3.25 },
+  helix: { reach: 1.7, low: 0.3, rise: 2.0, speed: 1.8 }, burst: { far: 3.4 }, home: 13.7, lets: 1.6,
+  /** how fast each spins as it dances (rad a second: the least, and more for every third) */
+  spin: 1.5, spinMore: 1.1,
 } as const;
+/** For a harness (`lab chamberwake --canary home`): `snap` sets each shard's spin as round 22 did, the dance's own
+ *  rate from the clock till the cutscene ends, where it snapped to its orbit's. */
+export const DANCE_SPIN = { snap: false };
 type DancePhase = (typeof DANCE.phases)[number]['what'];
+/** how high a shard's arc off its heap rises over the straight way up (m: round 23's longer flight, 0.8 before) */
+const SHARD_ARC = 1.5;
 /** the middle of its shards as last drawn (the world: what the hero looks at as they dance, game/chamberWake.ts) */
 export const SHARD_MIDDLE = new Vec3(STONE.x, 2.4, STONE.z);
 /** the trick asked for, played from its next frame (none while it's asleep) */
@@ -174,13 +189,14 @@ function jagged(g: Geometry): Geometry {
   return g;
 }
 
-/** A flat arc in x and z of `radius`, `wide` m across, over `span` rad from angle 0; u runs along it (0 its tail). */
-function arc(radius: number, wide: number, span: number, segments: number): Geometry {
+/** A flat arc in x and z of `radius`, `wide` m across, over `span` rad from angle 0; u runs along it (0 its tail), or
+ *  stands at 1 all round it (`even`: a ring as bright all round). */
+function arc(radius: number, wide: number, span: number, segments: number, even = false): Geometry {
   const pos: number[] = [], uv: number[] = [], index: number[] = [];
   for (let k = 0; k <= segments; k++) {
     const t = k / segments, a = t * span, s = Math.sin(a), c = Math.cos(a);
     pos.push(s * (radius - wide / 2), 0, c * (radius - wide / 2), s * (radius + wide / 2), 0, c * (radius + wide / 2));
-    uv.push(t, 0, t, 1);
+    uv.push(even ? 1 : t, 0, even ? 1 : t, 1);
     if (k < segments) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
   }
   const g = new Geometry();
@@ -264,7 +280,7 @@ function danceAt(what: DancePhase, k: number, d: number, him: Vec3, into: Vec3):
     case 'home': {
       // (spiralled in to the stone from far out, the reach drawn in as it goes)
       const span = DANCE.home - DANCE.phases[4].at, k01 = Math.min(1, Math.max(0, (d - DANCE.phases[4].at) / span));
-      const a = u * TAU + d * 3.2 * (1 - k01 * 0.6), r = 5.2 - 3.0 * k01 * k01 * (3 - 2 * k01);
+      const a = u * TAU + d * 1.6 * (1 - k01 * 0.6), r = 5.2 - 3.0 * k01 * k01 * (3 - 2 * k01);
       return into.set(Math.sin(a) * r, STONE.float - 0.6 + u * 1.4, Math.cos(a) * r);
     }
   }
@@ -418,6 +434,8 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       piece, size: piece.scale.clone(), r: 1.8 + rng() * 1.2, y: STONE.float - 1.0 + rng() * 2.6, at: rng() * TAU,
       speed: (0.08 + rng() * 0.1) * (k % 3 ? 1 : -1), spin: (rng() - 0.5) * 0.6, phase: rng() * TAU,
       heap, lying: new Vec3(1.4 + heapRng(), heapRng() * TAU, 0.3 + heapRng()),
+      /** how far the dance has turned it past its orbit's own spin (rad, each axis): kept after, so it never snaps */
+      turned: new Vec3(),
     };
   });
   // (the shockwave as its shards take flight: a flat ring of light spreading over the altar, in the rings' own look so
@@ -431,6 +449,16 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
   shock.position.y = PEDESTAL.high + 0.05;
   shock.scale.setScalar(0.3);
   stone.add(shock);
+  // (the ripple over the floor: a thin ring of the same light, laid on the flagstones, in the shockwave's look)
+  const rippleLook = nearGlow(new UnlitMaterial({
+    map: fadePicture(false), color: new Color(CHAMBER.core).multiplyScalar(2.2), transparent: true, opacity: 0.01,
+    blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+  }));
+  const ripple = new Mesh(arc(1, RIPPLE.wide, TAU, 160, true), rippleLook);
+  ripple.name = 'floor ripple';
+  ripple.position.y = RIPPLE.over;
+  ripple.scale.setScalar(RIPPLE.from);
+  stone.add(ripple);
   if (!afloat) {
     floating.visible = false;
     for (const ring of rings) ring.turn.parent!.visible = false;
@@ -529,25 +557,36 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     const spread = wake.shock;
     shock.scale.setScalar(0.3 + SHOCK.reach * spread);
     shockLook.opacity = spread > 0 && spread < 1 ? Math.max(0.01, 0.9 * (1 - spread) ** 1.5) : 0.01;
+    // (the ripple running out over the floor, swelling in and fading as it nears the rim)
+    const run = wake.ripple ?? 0, out = 1 - (1 - run) ** 2;
+    ripple.scale.setScalar(RIPPLE.from + (RIPPLE.reach - RIPPLE.from) * out);
+    rippleLook.opacity = run > 0 && run < 1
+      ? Math.max(0.01, RIPPLE.most * Math.min(1, run / 0.12) * (1 - run) ** 1.2) : 0.01;
     const pulled = PULL.share, eased = pulled * pulled * (3 - 2 * pulled);
     SHARD_MIDDLE.set(0, 0, 0);
     shards.forEach((s, k) => {
       const a = s.at + shardTurn * s.speed;
       const out = 1 + 0.12 * stirred + 0.3 * swell;
       s.piece.position.set(Math.sin(a) * s.r * out, s.y + 0.18 * Math.sin(t * 0.5 + s.phase) + STIR.lift * stirred, Math.cos(a) * s.r * out);
-      s.piece.rotation.set(t * s.spin, t * s.spin * 0.7 + s.phase, 0.3);
+      s.piece.rotation.set(t * s.spin + s.turned.x, t * s.spin * 0.7 + s.phase + s.turned.y, 0.3 + s.turned.z);
       // (a trick: each shard drawn to its place in it and back, `trickWeight` of the way)
       if (trick && trickWeight > 0) {
         trickSpot(trick.trick, k, t, playing, towardHim, spot);
         s.piece.position.lerp(spot, trickWeight);
         if (trick.trick !== 'ring' && trick.trick !== 'greet') s.piece.rotation.x += trickWeight * t * 3;
       }
-      // (the waking's dance: drawn into it at once, let go into its orbit at its end, spinning fast, a trail behind)
+      // (the waking's dance: drawn into it at once, let go into its orbit at its end, spinning fast, a trail behind;
+      // its spin past its orbit's grows by the dance's weight, so it eases down to its orbit's as its place does)
       if (dancing) {
         const weight = danceSpot(k, wake.dance, towardHim, spot);
         s.piece.position.lerp(spot, weight);
-        const fast = 3 + (k % 3) * 2.2;
-        s.piece.rotation.set(t * fast, t * fast * 0.7 * (k % 2 ? 1 : -1) + s.phase, t * fast * 0.4);
+        const fast = DANCE.spin + (k % 3) * DANCE.spinMore, way = k % 2 ? 1 : -1;
+        if (DANCE_SPIN.snap) s.piece.rotation.set(t * fast, t * fast * 0.7 * way + s.phase, t * fast * 0.4);
+        else {
+          s.turned.x += dt * (fast - s.spin) * weight;
+          s.turned.y += dt * (fast * way - s.spin) * 0.7 * weight;
+          s.turned.z += dt * fast * 0.4 * weight;
+        }
         if (weight > 0.1 && Math.random() < dt * 24) trail(s.piece.position);
       }
       // (asleep, on its heap; woken, up off it on an arc to its orbit, a trail of light behind it as it flies)
@@ -555,7 +594,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       if (share < 1) {
         const up = share * share * (3 - 2 * share);
         spot.copy(s.heap).lerp(s.piece.position, up);
-        spot.y += Math.sin(Math.PI * up) * 0.8;
+        spot.y += Math.sin(Math.PI * up) * SHARD_ARC;
         s.piece.position.copy(spot);
         s.piece.rotation.set(
           s.lying.x + (s.piece.rotation.x - s.lying.x) * up,

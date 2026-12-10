@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance', 'head', 'frame', 'stow'];
+const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home'];
 
 /** `lab chamberwake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -16,10 +16,12 @@ export default {
     + 'each shot shows, every shard off its heap together and all circling him in the dance. Round 23: his head '
     + 'never past 28 degrees off his chest, turning faster than 90 a second or rolled past 6, and nothing he carries '
     + 'shown, frame by frame through it all; every shot\'s frame not near black (its perceived lightness 0.05 or '
-    + 'more) with the hero in it where it shows him. `--canary asleep` draws the asleep chamber awake, `beam` moves '
+    + 'more) with the hero in it where it shows him; the shards let go into their orbits with neither their place '
+    + 'nor their spin jumping, frame by frame. `--canary asleep` draws the asleep chamber awake, `beam` moves '
     + 'the beam a quarter second, `smooth` reads the clock raw, `look` leaves his head alone, `dance` wakes the shards '
     + 'one by one, `head` turns his head as round 22 did, `frame` turns every camera away and darkens the frame, '
-    + '`stow` puts his gear away by the pose\'s weight alone: each must be caught',
+    + '`stow` puts his gear away by the pose\'s weight alone, `home` snaps the shards\' spin to their orbits\' as '
+    + 'round 22 did: each must be caught',
   help: 'the chamber asleep, the beam on the song\'s hit, its waking shot by shot, the chamber awake and its tricks',
   options: {
     canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },

@@ -20,7 +20,7 @@ export interface ChamberLook {
   statues: number; towers: number; crystals: number; lantern: number; fall: number; seam: number; crack: number;
   stone: {
     veins: number; afloat: number; shards: number | readonly number[]; rings: number; beam: number; shock: number;
-    dance: number;
+    ripple?: number; dance: number;
   };
 }
 
@@ -29,7 +29,7 @@ export const chamberAll = (awake: boolean): ChamberLook => {
   const k = awake ? 1 : 0;
   return {
     statues: k, towers: k, crystals: k, lantern: k, fall: k, seam: k, crack: k,
-    stone: { veins: k, afloat: k, shards: k, rings: k, beam: k, shock: 0, dance: -1 },
+    stone: { veins: k, afloat: k, shards: k, rings: k, beam: k, shock: 0, ripple: 0, dance: -1 },
   };
 };
 

@@ -28,7 +28,7 @@ import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { villageObject } from '../../../src/game/village';
 import { acceptTrials, chamberAwake, trialsOf, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import {
-  BEAM, CHAMBER_WAKING, chamberWakeShown, chamberWakingNow, feedChamberWake, holdChamberWake, OLD_SHARDS, SHOTS,
+  ANSWER, BEAM, CHAMBER_WAKING, chamberWakeShown, chamberWakingNow, feedChamberWake, holdChamberWake, OLD_SHARDS, SHOTS,
   shotEnd, STILL_SHOTS,
 } from '../../../src/game/chamberWake';
 import { SCENE_CLOCK } from '../../../src/game/sceneClock';
@@ -39,7 +39,8 @@ import {
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 import { handsClose, type HandMoment } from './sceneHands';
 import { CHAMBER_WAKE } from '../../../src/world/trials/chamberWake';
-import { askTrick, PEDESTAL, SHARDS, trickNow, type Trick } from '../../../src/world/trials/stone';
+import { askTrick, DANCE_SPIN, PEDESTAL, SHARDS, trickNow, type Trick } from '../../../src/world/trials/stone';
+import { homeRead, homeSaid, homeWrong } from './shardsHome';
 import { DROP, TUNNEL } from '../../../src/world/trials/shape';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { stand, DOOR_FRAMES } from './houses';
@@ -48,7 +49,7 @@ import { toVillage } from './village';
 import { heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotToRead } from './shotFrames';
 
 /** Which canary `lab chamberwake` plays, if one. */
-export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow';
+export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow' | 'home';
 /** What `lab chamberwake` is asked. */
 export interface ChamberWakeOptions { canary: ChamberWakeCanary | null }
 
@@ -71,6 +72,23 @@ const BEAM_SHIFT = 0.25;
 const SMOOTH_FROM = 9;
 /** the dance's moments: every shard off its heap (s, at least this far from it, m), and all round him (s, within m) */
 const BURST = { at: 35.3, off: 1 }, ROUND_HIM = { at: 41.5, within: 3.2 };
+
+/** the floor's answer read (s past the song's last swell) and how far out its ripple must have run by then (m), how
+ *  bright at least (round 23) */
+const ANSWERED = { after: 0.7, out: 5, bright: 0.2 } as const;
+
+/** The floor answering the song's last swell: its ripple read out on the floor and lit, the high shot pictured. */
+async function answerSeen(lab: Lab, lines: string[], problems: string[]): Promise<Pictured> {
+  holdChamberWake(ANSWER + ANSWERED.after);
+  await lab.step(2);
+  const ripple = meshes('floor ripple')[0];
+  const out = ripple?.scale.x ?? 0, bright = (ripple?.material as { opacity?: number } | undefined)?.opacity ?? 0;
+  lines.push(`the floor's answer ${ANSWERED.after} s past the swell (${ANSWER} s): its ripple ${out.toFixed(1)} m out, `
+    + `at ${bright.toFixed(2)}`);
+  if (!ripple) problems.push('the floor has no ripple');
+  else if (out < ANSWERED.out || bright < ANSWERED.bright) problems.push('the floor never answered the swell');
+  return lab.screen('chamberwake-answer', [`${(ANSWER + ANSWERED.after).toFixed(2)} s: the floor answering the swell`]);
+}
 
 /** A still view: the eye and what it looks at, in the chamber's frame. */
 type Point = readonly [number, number, number];
@@ -251,6 +269,8 @@ async function smoothnessNow(lab: Lab): Promise<Smoothness> {
 }
 
 /** The shards' places as drawn (the world). */
+/** Shard `k` as drawn. */
+const shardOf = (k: number): Mesh => meshes(`shard ${k}`)[0]!;
 const shardsAt = (): Vec3[] => Array.from({ length: SHARDS }, (_v, k) => meshes(`shard ${k}`)[0]!.getWorldPosition(new Vec3()));
 
 /** How the dance reads at its two moments: how many shards are off their heap just after the beam, how many round him. */
@@ -327,12 +347,22 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
   return wrong.length > 0;
 }
 
+/** the canaries of the cutscene's motion, each played by `motionCanary` */
+const MOTION = ['smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home'] as const;
+type MotionCanary = (typeof MOTION)[number];
+
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, the shards
  *  woken one by one. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: MotionCanary): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   await lab.reduceMotion(false);
-  if (canary === 'smooth') {
+  if (canary === 'home') {
+    DANCE_SPIN.snap = true;
+    const read = await homeRead(lab, shardOf).finally(() => { DANCE_SPIN.snap = false; });
+    const caught = homeWrong(read).length > 0;
+    lines.push(`canary: the shards' spin snapped to their orbits': ${homeSaid(read)}, ${caught ? 'caught' : 'missed'}`);
+    if (!caught) problems.push('canary: shards whose spin snapped home read as smooth');
+  } else if (canary === 'smooth') {
     SCENE_CLOCK.raw = true;
     const read = await smoothnessNow(lab).finally(() => { SCENE_CLOCK.raw = false; });
     const caught = read.judder > JUDDER_MOST;
@@ -390,10 +420,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
   await intoChamber(lab);
   await lab.step(SETTLE);
-  const motion = ['smooth', 'look', 'dance', 'head', 'frame', 'stow'] as const;
-  if (motion.some((canary) => canary === options.canary)) {
-    return motionCanary(lab, options.canary as typeof motion[number]);
-  }
+  if (MOTION.some((canary) => canary === options.canary)) return motionCanary(lab, options.canary as MotionCanary);
   // --- asleep ---
   const isAwake = CHAMBER_WAKE.isAwake;
   if (options.canary === 'asleep') CHAMBER_WAKE.isAwake = () => true;
@@ -436,6 +463,9 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   lines.push(`the shards' dance: ${danceSaid(dance)}`);
   if (dance.off < SHARDS) problems.push(`only ${dance.off}/${SHARDS} shards left their heap together`);
   if (dance.round < SHARDS) problems.push(`only ${dance.round}/${SHARDS} shards circled him`);
+  const home = await homeRead(lab, shardOf);
+  lines.push(homeSaid(home));
+  problems.push(...homeWrong(home));
   await headCheck(lab, lines, problems);
   // --- the shots, each at its middle ---
   lines.push('the shots:');
@@ -469,6 +499,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
     moments.push(await lab.screen(`chamberwake-shot-${String(k + 1).padStart(2, '0')}`,
       [`${mid.toFixed(1)} s: ${shot.what} (${shot.song}); pose ${walking ? 'walking' : posed}`]));
   }
+  moments.push(await answerSeen(lab, lines, problems));
   await walkCheck(lab, lines, problems);
   moments.push(...await handsClose(lab, 'chamberwake', HAND_MOMENTS, holdChamberWake, lines, problems));
   const settled = shownNow();

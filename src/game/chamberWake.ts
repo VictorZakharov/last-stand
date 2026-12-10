@@ -85,6 +85,18 @@ const rimPoint = (a: number, over: number, y: number): [number, number, number] 
   return [Math.sin(a) * r, y, Math.cos(a) * r];
 };
 
+/** the song's last swell (s: its onset as `npm run music -- onsets` finds it), where the high shot over the floor
+ *  cuts in and the floor answers the stone (round 23, Kenneth: "needs an event synced to the song") */
+export const ANSWER = 51.072;
+/** the floor's answer: how long its ripple of light runs out (s), and the rim's lantern where it hangs (the way round
+ *  the island, rad: houses/trials.ts's lit one) */
+const FLOOR_ANSWER = { runs: 2.2, lamp: Math.PI - 0.55 } as const;
+
+/** the low shot on the water (round 23): when it cuts in (s, the song's onset), and the cold light on the water at the
+ *  camera's back for its length (there the island's lights reach nothing: held at its full, let go as it cuts away;
+ *  before it, its glow stood in the frame) */
+const LOW_ON_WATER = { at: 27.301, light: [-19, -47, 13], strength: 240, reach: 60, held: 1.4, goes: 0.5 } as const;
+
 /** One shot: when it starts on the song (s), where the camera stands and what it looks at as it starts and as it ends
  *  (the chamber's frame, the stone at (0, 0, -2) and the tunnel's mouth at z 16.2; a dolly between, eased), its lens,
  *  and what the song does there. */
@@ -95,6 +107,9 @@ interface ShotDef {
   fov: number; song: string; what: string;
   /** what the shot is of, which must show in it (`lab chamberwake`'s shot frames): him, or the place */
   sees?: 'hero';
+  /** how far its look is drawn toward the dancing shards' middle (a share; round 23, Kenneth: "the camera follows a
+   *  beat" of their journey) */
+  track?: number;
 }
 
 /** the shots (round 21: many angles, none over about 5 s), each on its section of the song */
@@ -116,25 +131,30 @@ export const SHOTS: readonly ShotDef[] = [
     song: 'the build', what: 'the fall beginning down its chute in the west wall' },
   { at: 25.5, from: [-34, 2.5, 5], to: [-35, 5.5, 4.5], look: [-44, 3, 3], lookTo: [-44, 10, 3], fov: 52,
     song: 'the climb', what: 'the seam lighting up the west wall, a crystal at a time' },
+  // (round 23, Kenneth: "a short low-angle shot looking UP from near the water: the cliffs, the waterfall, the towers,
+  // the light shaft, a bit of the water with its reflections", on the song's onset at 27.301 s)
+  { at: LOW_ON_WATER.at, from: [-21, -55.4, 9], to: [-21.8, -54.9, 8.2], look: [-38, -46, -24], lookTo: [-38, -40, -24],
+    fov: 66,
+    song: 'the climb (its onset at 27.3 s)', what: 'low on the water, looking up: the towers out of it, their crystals, the cliffs' },
   { at: 29, from: [0.9, 1.1, 13.9], to: [0.8, 1.1, 13.7], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 66,
     sees: 'hero', song: 'the climb (its hit at 29.8 s)', what: 'low past him, braced: the roof cracking open high over the stone' },
   { at: 32, from: [3.4, 1.2, 4.6], to: [3.0, 1.4, 4.0], look: [0, 3.6, -2], lookTo: [0, 6.5, -2], fov: 72,
     song: 'the held breath', what: 'from the island up past the stone: the crack wide at the roof, light gathering' },
   { at: BEAM.at, from: [9, 5, 9], to: [8, 4.6, 8], look: [0, 3, -2], fov: 55,
-    song: 'the hit (34.011 s)', what: 'wide: the beam striking, every shard bursting off its heap, gyroscope rings' },
+    track: 0.35, song: 'the hit (34.011 s)', what: 'wide: the beam striking, every shard lifting off its heap on its arc' },
   { at: 37.5, from: [3.2, 2.6, 2.4], to: [2.6, 3.4, 1.6], look: [0, 2.4, -2], lookTo: [0, 3.4, -2], fov: 52,
-    song: 'the release', what: 'close on the stone: the shards spun up into a vortex over it, trails behind' },
-  { at: 41.5, from: [3.4, 2.6, 15.4], to: [3.0, 2.8, 14.8], look: [0, 1.5, 12.5], fov: 58,
-    sees: 'hero', song: 'the release', what: 'beside him: the shards whirling round him in a helix, then bursting outward' },
+    track: 0.5, song: 'the release', what: 'close on the stone: the shards spun up into a vortex over it, trails behind' },
+  { at: 41.5, from: [3.4, 2.6, 15.4], to: [3.0, 2.8, 14.8], look: [0, 1.5, 12.5], fov: 58, track: 0.4,
+    sees: 'hero', song: 'the release', what: 'beside him: the shards flown to him, circling him in a helix, then out' },
   { at: 45, from: [-6, 3, 4], to: [-4.5, 3.6, 2.6], look: [0, 2.6, -1], fov: 58,
-    song: 'the release', what: 'round the stone: the shards spiralling home to their orbits, its rings forming' },
+    track: 0.5, song: 'the release', what: 'round the stone: the shards spiralling home to their orbits, its rings forming' },
   { at: 49, from: [0.6, 1.8, 10.4], to: [0.5, 1.75, 10.7], look: [0, 1.6, 12.5], fov: 40,
     sees: 'hero', song: 'the settling', what: 'his face, the stone\'s light on it' },
-  { at: 52, from: [10, 14, 16], to: [12, 16, 20], look: [0, 2, -2], fov: 55,
-    song: 'the fade to silence', what: 'final wide: the chamber awake; the views glide back to him' },
+  { at: ANSWER, from: [10, 14, 16], to: [12, 16, 20], look: [0, 2, -2], fov: 55, song: 'the fade to silence (its swell at '
+    + '51.072 s)', what: 'final wide: the floor answering, light running out over its flagstones; the views glide back' },
 ];
 /** the shots kept with less motion asked for: fewer cuts, each held still */
-export const STILL_SHOTS = [2, 7, 10, 15] as const;
+export const STILL_SHOTS = [2, 7, 11, 16] as const;
 
 /** the hero's poses through it, all but still (round 22): each from when (s), eased in over `POSE_EASE` */
 const POSE_KEYS: readonly (readonly [number, PoseName])[] = [
@@ -161,7 +181,7 @@ const LIGHT_ARC: readonly (readonly [number, number])[] = [
  *  heap at once (`shards`) and its dance (from `dance`, world/trials/stone.ts's `DANCE`), its rings, the shockwave. */
 const WHEN = {
   towers: [7, 13.5], statues: [10, 17], crystals: [18.6, 21.6], lantern: [20.4, 21.4], fall: [21, 25], seam: [24, 29],
-  crack: [29.82, 33.4], veins: [BEAM.at, 36], afloat: [34.3, 38], shards: [34.3, 35.0], dance: 34.3, rings: [44, 48],
+  crack: [29.82, 33.4], veins: [BEAM.at, 36], afloat: [34.3, 38], shards: [34.3, 36.0], dance: 34.3, rings: [44, 48],
   shock: [34.4, 36.4],
 } as const;
 /** For a harness (`lab chamberwake --canary dance`): the shards woken as round 21 woke them, one by one every 1.4 s
@@ -261,7 +281,9 @@ function stage(w: Waking, k: number, t: number): void {
   const s = SHOTS[k], end = shotEnd(k, w.still);
   const u = w.still ? 0 : Math.min(1, ease(t, s.at, end) * 0.85 + ((t - s.at) / (end - s.at)) * 0.15);
   w.staged.pos.copy(_a.set(...s.from)).lerp(_b.set(...s.to), u);
-  heldLook(w.staged.pos, w.staged.look.copy(_a.set(...s.look)).lerp(_b.set(...(s.lookTo ?? s.look)), u));
+  w.staged.look.copy(_a.set(...s.look)).lerp(_b.set(...(s.lookTo ?? s.look)), u);
+  if (s.track) w.staged.look.lerp(SHARD_MIDDLE, s.track);
+  heldLook(w.staged.pos, w.staged.look);
   w.staged.fov = s.fov;
   if (w.shot !== k) {
     w.shot = k;
@@ -320,6 +342,7 @@ export function lookAt(t: number, still: boolean): ChamberLook {
       veins: span(WHEN.veins), afloat: span(WHEN.afloat), rings: span(WHEN.rings),
       shards: OLD_SHARDS.on ? Array.from({ length: 9 }, (_v, k) => along(t, 35 + k * 1.4, 36.6 + k * 1.4)) : span(WHEN.shards),
       shock: still ? 0 : t < WHEN.shock[0] ? 0 : span(WHEN.shock),
+      ripple: t < ANSWER ? 0 : along(t, ANSWER, ANSWER + FLOOR_ANSWER.runs),
       dance: still || OLD_SHARDS.on || t < WHEN.dance ? -1 : t - WHEN.dance,
     },
   };
@@ -372,6 +395,11 @@ function moments(w: Waking, t: number): void {
         intensity: 2.5, speed: 1.6, up: 1.4, life: 1.1, size: 0.09, gravity: -0.4 });
     });
   }
+  once('water', LOW_ON_WATER.at, () => {
+    const [x, y, z] = LOW_ON_WATER.light;
+    w.lights.push(flash({ color: 0x9fcfff, intensity: LOW_ON_WATER.strength, distance: LOW_ON_WATER.reach,
+      life: LOW_ON_WATER.goes, hold: LOW_ON_WATER.held, pos: { x, y, z } }));
+  });
   once('roof', WHEN.crack[0], () => debris({ x: STONE.x, y: 30, z: STONE.z }, { color: 0x6e6a66, count: 18 }));
   once('strike', BEAM.at, () => {
     // (one swell and fall over 3 s: nothing flashes)
@@ -385,6 +413,23 @@ function moments(w: Waking, t: number): void {
     burst({ x: STONE.x, y: 1.4, z: STONE.z }, { count: 70, color: 0xdff6ff, colorEnd: CHAMBER.vein, intensity: 3,
       speed: 5, up: 2.4, life: 1.0, size: 0.11, gravity: 1.5 });
     debris({ x: STONE.x, y: 1.2, z: STONE.z }, { color: 0x6e6a66, count: 14, speed: 4 });
+  });
+  // (the floor answering at the song's last swell: motes rising off the flagstones in a ring round the stone, every
+  // rim crystal's cluster flaring, the lantern swelling once and settling: nothing flashes)
+  once('answer', ANSWER, () => {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, r = 4 + (k % 3) * 2.5;
+      burst({ x: Math.sin(a) * r, y: 0.15, z: STONE.z + Math.cos(a) * r }, { count: 10, color: CHAMBER.core,
+        colorEnd: CHAMBER.vein, intensity: 2, speed: 0.6, up: 1.6, life: 1.8, size: 0.07, gravity: -0.5 });
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = KERB_AT + 0.4 - k * 0.55, r = guardReach(a) - 1.2;
+      burst({ x: Math.sin(a) * r, y: 0.9, z: Math.cos(a) * r }, { count: 16, color: CHAMBER.core, colorEnd: CHAMBER.vein,
+        intensity: 2.5, speed: 1.2, up: 1.6, life: 1.4, size: 0.08, gravity: -0.4 });
+    }
+    const lamp = FLOOR_ANSWER.lamp, reach = guardReach(lamp) - 0.92;
+    w.lights.push(flash({ color: 0xffa850, intensity: 30, distance: 12, life: 2.4, hold: 0.3,
+      pos: { x: Math.sin(lamp) * reach, y: 2.05, z: Math.cos(lamp) * reach } }));
   });
   once('flung', FLUNG, () => {
     const p = G.player.pos;
