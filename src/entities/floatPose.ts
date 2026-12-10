@@ -55,11 +55,12 @@ const PUT_AWAY = 0.25;
 const OPEN_HANDS = { curl: 0.45, spread: 0.12, sway: 0.05 };
 
 /** Opens `hands` loose once what they held is put away (`weight` past `PUT_AWAY`): the warrior's stayed closed round
- *  his hidden sword and shield, a fist round nothing. */
-export function openHands(hands: { L: Hand; R: Hand } | undefined, weight: number, t: number): void {
+ *  his hidden sword and shield, a fist round nothing. The right's curl may be a cutscene pose's (`curlR`: flat under
+ *  a key held on the palm). */
+export function openHands(hands: { L: Hand; R: Hand } | undefined, weight: number, t: number, curlR = OPEN_HANDS.curl): void {
   if (!hands || weight < PUT_AWAY) return;
   poseHand(hands.L, OPEN_HANDS.curl + Math.sin(t * SWAY.rate) * OPEN_HANDS.sway, OPEN_HANDS.spread);
-  poseHand(hands.R, OPEN_HANDS.curl + Math.sin(t * SWAY.rate + 1.7) * OPEN_HANDS.sway, OPEN_HANDS.spread);
+  poseHand(hands.R, curlR + Math.sin(t * SWAY.rate + 1.7) * OPEN_HANDS.sway * (curlR / OPEN_HANDS.curl), OPEN_HANDS.spread);
 }
 
 /** What a floating hero carries (his weapons, a shield, a quiver: `Model.carried`), put away while he floats (from

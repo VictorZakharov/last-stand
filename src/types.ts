@@ -638,6 +638,9 @@ export interface ActionState {
 export interface AnimState {
   t: number;
   dt: number;
+  /** how far a cutscene holds him at rest, his weapon put away (0 to 1): what glows in his hands for a fight lets go
+   *  (the mage's arcana, round 23: Kenneth's "green outlined hand" in the ruins' waking) */
+  calm?: number;
   phase: number;
   move: number;
   moveDir?: number;

@@ -39,7 +39,7 @@ import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seen
 import { floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway } from './floatPose';
 import { LAND, landLimbs } from './landPose';
-import { poseDrop, poseLimbs, type PoseNow } from './scenePose';
+import { poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
 import { particles, col } from '../fx/particles';
 import { sfx, type Denial } from '../core/audio';
@@ -1870,7 +1870,7 @@ export class Player {
       this.poseOwed = 0;
       this.putAway.bringBack();
       this.model.animate({
-        t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action,
+        t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action, calm: this.scenePose?.weight ?? 0,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
         guard: this.guarding,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
@@ -1892,7 +1892,7 @@ export class Player {
       const stowed = Math.max(this.float, this.scenePose?.weight ?? 0);
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
-        openHands(this.model.hands, stowed, t);
+        openHands(this.model.hands, stowed, t, this.scenePose ? poseCurl(this.scenePose) : undefined);
       }
     }
     // (dev builds: a joint taken past a body's range is reported; through the eyes the arms keep hand-placed poses)

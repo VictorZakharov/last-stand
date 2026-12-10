@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['dormant', 'smooth', 'look', 'hush'];
+const CANARIES = ['dormant', 'smooth', 'look', 'hush', 'head'];
 
 /** `lab ruinswake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {

@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance'];
+const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance', 'head'];
 
 /** `lab chamberwake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {

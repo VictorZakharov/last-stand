@@ -10,11 +10,13 @@
 //   for less, under which it plays its four still shots: each read too); then E held at the stair for real, which
 //   must begin it and leave him held, and Space, which must skip it and give him back with the ruins open;
 // - alive: every rune lit, the depths' light held, the lanterns lit, the door open, the portal turning;
-// - round 22: a flying stone's steps smooth on a song clock stepped as the browser's (`sceneMotion.ts`), his head
-//   within `LOOK_MOST` of what each shot looks at, and no music after it while he waits by the ruins, the village's
-//   back once he walks away.
-// Its canaries (`--canary dormant|smooth|look|hush`): the ruins read as dormant drawn awake and the stair's lock let
-// go; the clock read raw off the song; his head left as his own pose has it; the hush let go: each must be caught.
+// - round 22: a flying stone's steps smooth on a song clock stepped as the browser's (`sceneMotion.ts`), and no
+//   music after it while he waits by the ruins, the village's back once he walks away;
+// - round 23: his head's turn off his chest every frame, capped and calm, and turned toward what each shot looks at
+//   (`sceneHead.ts`); his hands close up at each pose (`sceneHands.ts`).
+// Its canaries (`--canary dormant|smooth|look|hush|head`): the ruins read as dormant drawn awake and the stair's
+// lock let go; the clock read raw off the song; his head left as his own pose has it; the hush let go; his head
+// turned as round 22's, wide and at once: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
@@ -29,15 +31,17 @@ import {
 import { SCENE_CLOCK } from '../../../src/game/sceneClock';
 import { SCENE_LOOK } from '../../../src/entities/scenePose';
 import {
-  chunkedSong, JUDDER_MOST, LOOK_MOST, lookOff, smoothnessOf, smoothSaid, type Smoothness,
+  chunkedSong, JUDDER_MOST, smoothnessOf, smoothSaid, type Smoothness,
 } from './sceneMotion';
 import { pooledLights } from '../../../src/fx/lights';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { stand } from './houses';
+import { handsClose, type HandMoment } from './sceneHands';
+import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
-export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush';
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush' | 'head';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 
@@ -45,6 +49,13 @@ export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 const SMOOTH_FROM = 16.2;
 /** how far from the stair's head he's walked to let the hush go (m, past `HUSH.leave`) */
 const WALKED_OFF = 40;
+
+/** the moments his hands are pictured close (round 23): the key at his belt, on his palm, lifted off it, and his
+ *  hands at rest through the rest of it */
+const HAND_MOMENTS: readonly HandMoment[] = [
+  { at: 2.0, name: 'belt' }, { at: 3.3, name: 'present' }, { at: 4.8, name: 'lifted' }, { at: 8.0, name: 'stand' },
+  { at: 13.6, name: 'shift' }, { at: 29.0, name: 'brace' },
+];
 
 /** frames to let a state settle, frames E is held at the stair, frames given the cutscene to begin and to skip */
 const SETTLE = 30, HOLD_E = 75, BEGIN = 40;
@@ -216,8 +227,20 @@ async function hushCheck(lab: Lab, lines: string[], problems: string[]): Promise
   return quiet;
 }
 
-/** A canary of the round's motion: the clock read raw, his head left alone, or the hush let go. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush'): Promise<Report> {
+/** His head's turn every frame of the cutscene, against his chest (round 23: capped, eased). */
+async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise<boolean> {
+  const read = await headTurns(lab, holdWake, 0, WAKE.for);
+  holdWake(null);
+  await lab.step(4);
+  lines.push(`through it: ${turnsSaid(read)}`);
+  const wrong = turnsWrong(read);
+  problems.push(...wrong);
+  return wrong.length > 0;
+}
+
+/** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, or the hush
+ *  let go. */
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   quest().setRuins('key');
   await atStair(lab);
@@ -236,8 +259,8 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush'): Promi
       for (const [k, shot] of SHOTS.entries()) {
         holdWake((shot.at + (SHOTS[k + 1]?.at ?? WAKE.for)) / 2);
         await lab.step(20);
-        const off = lookOff(wakeShown()?.lookAt ?? null);
-        if (off === null || off > LOOK_MOST) away++;
+        const read = lookRead(wakeShown()?.lookAt ?? null);
+        if (read === null || !turnsToward(read)) away++;
       }
     } finally {
       SCENE_LOOK.off = false;
@@ -245,6 +268,12 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush'): Promi
     }
     lines.push(`canary: his head left alone: ${away} shot(s) looking away, ${away ? 'caught' : 'missed'}`);
     if (!away) problems.push('canary: a head that never turned read as looking at what happens');
+  } else if (canary === 'head') {
+    SCENE_LOOK.wide = true;
+    const seen: string[] = [];
+    const caught = await headCheck(lab, lines, seen).finally(() => { SCENE_LOOK.wide = false; });
+    lines.push(`canary: his head turned as round 22's: ${caught ? `caught (${seen.join(', ')})` : 'missed'}`);
+    if (!caught) problems.push('canary: a head turned 69 degrees at once read as calm');
   } else {
     holdWake(2);
     await lab.step(4);
@@ -269,7 +298,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   // --- dormant ---
   api.setRuins('dormant');
   const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
-  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'hush') {
+  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'hush' || options.canary === 'head') {
     return motionCanary(lab, options.canary);
   }
   if (dormantCanary) RUINS_WAKE.isOpen = () => true;
@@ -340,6 +369,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   await lab.reduceMotion(false);
   await keySeen(lab, lines, problems);
   await smoothCheck(lab, lines, problems);
+  await headCheck(lab, lines, problems);
   for (const [k, shot] of SHOTS.entries()) {
     const end = SHOTS[k + 1]?.at ?? WAKE.for, mid = (shot.at + end) / 2;
     holdWake(mid);
@@ -350,12 +380,13 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
       problems.push(`at ${mid.toFixed(1)} s the cutscene shows shot ${(now?.shot ?? -2) + 1}, not ${k + 1}`);
     }
     if (!G.player.scenePose) problems.push(`shot ${k + 1}: the hero holds no pose`);
-    const off = lookOff(now?.lookAt ?? null);
-    lines.push(`  shot ${k + 1}: his head ${off === null ? 'looks at nothing' : `${off.toFixed(0)} deg off what it shows`}`);
-    if (off === null || off > LOOK_MOST) problems.push(`shot ${k + 1}: his head looks away from what happens`);
+    const look = lookRead(now?.lookAt ?? null);
+    lines.push(`  shot ${k + 1}: his head ${lookSaid(look)}`);
+    if (look === null || !turnsToward(look)) problems.push(`shot ${k + 1}: his head looks away from what happens`);
     moments.push(await lab.screen(`ruinswake-shot-${String(k + 1).padStart(2, '0')}`,
       [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]));
   }
+  moments.push(...await handsClose(lab, 'ruinswake', HAND_MOMENTS, holdWake, lines, problems));
   holdWake(null);
   await lab.step(SETTLE);
   await lab.reduceMotion(true);

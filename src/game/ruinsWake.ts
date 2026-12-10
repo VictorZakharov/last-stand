@@ -37,7 +37,7 @@ import { onMessages } from '../net/messages';
 import { sendTavern } from '../net/session';
 import { isCoop } from '../net/role';
 import type { Player } from '../entities/player';
-import type { PoseName } from '../entities/scenePose';
+import type { PoseName, PoseNow } from '../entities/scenePose';
 import { FLIGHT, RUBBLE, RUINS_WAKE, STORM_AT, type WakeLook } from '../world/trials/stairWake';
 import { STAIR_BACK, STAIR_FOOT } from '../world/trials/stair';
 import { SceneClock } from './sceneClock';
@@ -266,12 +266,12 @@ function stage(w: Waking, k: number, t: number): void {
 }
 
 /** The pose he holds at `t`, his head turned to `look`. */
-function poseAt(t: number, look: Vec3 | null): { from: PoseName; to: PoseName; mix: number; weight: number; look: Vec3 | null } {
+function poseAt(t: number, look: Vec3 | null, dt: number): PoseNow {
   let k = 0;
   while (k + 1 < POSE_KEYS.length && POSE_KEYS[k + 1][0] <= t) k++;
   const [at, to, over] = POSE_KEYS[k], from = k > 0 ? POSE_KEYS[k - 1][1] : to;
   const weight = Math.min(ease(t, 0, 0.8), 1 - ease(t, WAKE.for - 1.2, WAKE.for));
-  return { from, to, mix: softly(t, at, at + over), weight, look };
+  return { from, to, mix: softly(t, at, at + over), weight, look, dt };
 }
 
 /** His right hand's place as last drawn (none: no hand). */
@@ -545,7 +545,7 @@ function tick(dt: number): void {
   }
   stage(w, shotAt(t, w.still), t);
   const look = RUINS_WAKE.look = lookAt(t, w.still, w);
-  w.hero.scenePose = poseAt(t, lookOn(w, t, dt, look));
+  w.hero.scenePose = poseAt(t, lookOn(w, t, dt, look), dt);
   liftScene(lightAt(t));
   if (w.own) {
     // (held where he stood, facing the door; a short step back from the seal as it breaks)

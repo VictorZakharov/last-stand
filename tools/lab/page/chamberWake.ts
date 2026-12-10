@@ -12,12 +12,13 @@
 //   with the chamber left awake;
 // - alive: the shards in their orbit, the beam on, the Wardens and towers up, the fall and the seam lit; each trick
 //   asked for and played.
-// - round 22: a rising tower's steps smooth on a song clock stepped as the browser's (`sceneMotion.ts`), his head
-//   within `LOOK_MOST` of what each shot looks at, every shard off its heap together just after the beam and all
-//   round him in the dance's helix.
-// Its canaries (`--canary asleep|beam|smooth|look|dance`): the chamber read as asleep drawn awake, the beam moved off
-// the hit by a quarter second, the clock read raw off the song, his head left alone, the shards woken one by one with
-// no dance: each must be caught.
+// - round 22: a rising tower's steps smooth on a song clock stepped as the browser's (`sceneMotion.ts`), every
+//   shard off its heap together just after the beam and all round him in the dance's helix;
+// - round 23: his head's turn off his chest every frame, capped and calm, and turned toward what each shot looks at
+//   (`sceneHead.ts`); his hands close up at each pose (`sceneHands.ts`).
+// Its canaries (`--canary asleep|beam|smooth|look|dance|head`): the chamber read as asleep drawn awake, the beam
+// moved off the hit by a quarter second, the clock read raw off the song, his head left alone, the shards woken one by
+// one with no dance, his head turned as round 22's: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3, type Mesh, type Node, type UnlitMaterial } from './sceneApi.ts';
 import { G } from '../../../src/state';
@@ -31,8 +32,10 @@ import {
 import { SCENE_CLOCK } from '../../../src/game/sceneClock';
 import { SCENE_LOOK } from '../../../src/entities/scenePose';
 import {
-  chunkedSong, JUDDER_MOST, LOOK_MOST, lookOff, smoothnessOf, smoothSaid, type Smoothness,
+  chunkedSong, JUDDER_MOST, smoothnessOf, smoothSaid, type Smoothness,
 } from './sceneMotion';
+import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
+import { handsClose, type HandMoment } from './sceneHands';
 import { CHAMBER_WAKE } from '../../../src/world/trials/chamberWake';
 import { askTrick, PEDESTAL, SHARDS, trickNow, type Trick } from '../../../src/world/trials/stone';
 import { DROP, TUNNEL } from '../../../src/world/trials/shape';
@@ -42,7 +45,7 @@ import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 
 /** Which canary `lab chamberwake` plays, if one. */
-export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance';
+export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head';
 /** What `lab chamberwake` is asked. */
 export interface ChamberWakeOptions { canary: ChamberWakeCanary | null }
 
@@ -257,8 +260,25 @@ async function danceRead(lab: Lab): Promise<{ off: number; round: number }> {
 const danceSaid = (d: { off: number; round: number }): string =>
   `${d.off}/${SHARDS} shards off their heap at ${BURST.at} s, ${d.round}/${SHARDS} round him at ${ROUND_HIM.at} s`;
 
-/** A canary of the round's motion: the clock read raw, his head left alone, the shards woken one by one. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance'): Promise<Report> {
+/** the moments his hands are pictured close (round 23): peering out of the tunnel, standing, braced, shifted */
+const HAND_MOMENTS: readonly HandMoment[] = [
+  { at: 4.0, name: 'peek' }, { at: 20.0, name: 'stand' }, { at: 32.0, name: 'brace' }, { at: 44.8, name: 'shift' },
+];
+
+/** His head's turn every frame of the cutscene, against his chest (round 23: capped, eased; none while he walks). */
+async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise<boolean> {
+  const read = await headTurns(lab, holdChamberWake, 0, CHAMBER_WAKING.for);
+  holdChamberWake(null);
+  await lab.step(4);
+  lines.push(`through it: ${turnsSaid(read)}`);
+  const wrong = turnsWrong(read);
+  problems.push(...wrong);
+  return wrong.length > 0;
+}
+
+/** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, the shards
+ *  woken one by one. */
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'head'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   await lab.reduceMotion(false);
   if (canary === 'smooth') {
@@ -274,14 +294,20 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance'): Prom
       for (const [k, shot] of SHOTS.entries()) {
         holdChamberWake((shot.at + shotEnd(k, false)) / 2);
         await lab.step(20);
-        const off = lookOff(chamberWakeShown()?.lookAt ?? null);
-        if (G.player.sceneStep === null && (off === null || off > LOOK_MOST)) away++;
+        const read = lookRead(chamberWakeShown()?.lookAt ?? null);
+        if (G.player.sceneStep === null && (read === null || !turnsToward(read))) away++;
       }
     } finally {
       SCENE_LOOK.off = false;
     }
     lines.push(`canary: his head left alone: ${away} shot(s) looking away, ${away ? 'caught' : 'missed'}`);
     if (!away) problems.push('canary: a head that never turned read as looking at what happens');
+  } else if (canary === 'head') {
+    SCENE_LOOK.wide = true;
+    const seen: string[] = [];
+    const caught = await headCheck(lab, lines, seen).finally(() => { SCENE_LOOK.wide = false; });
+    lines.push(`canary: his head turned as round 22's: ${caught ? `caught (${seen.join(', ')})` : 'missed'}`);
+    if (!caught) problems.push('canary: a head turned 69 degrees at once read as calm');
   } else {
     OLD_SHARDS.on = true;
     const read = await danceRead(lab).finally(() => { OLD_SHARDS.on = false; });
@@ -301,7 +327,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
   await intoChamber(lab);
   await lab.step(SETTLE);
-  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'dance') {
+  if (options.canary === 'smooth' || options.canary === 'look' || options.canary === 'dance' || options.canary === 'head') {
     return motionCanary(lab, options.canary);
   }
   // --- asleep ---
@@ -346,6 +372,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   lines.push(`the shards' dance: ${danceSaid(dance)}`);
   if (dance.off < SHARDS) problems.push(`only ${dance.off}/${SHARDS} shards left their heap together`);
   if (dance.round < SHARDS) problems.push(`only ${dance.round}/${SHARDS} shards circled him`);
+  await headCheck(lab, lines, problems);
   // --- the shots, each at its middle ---
   lines.push('the shots:');
   SHOTS.forEach((shot, k) => {
@@ -366,14 +393,15 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
     const posed = pose ? `${pose.to} at ${pose.weight.toFixed(2)}` : 'none';
     const walking = G.player.sceneStep !== null;
     if (!walking && (!pose || pose.weight < 0.5)) problems.push(`shot ${k + 1}: the hero holds no pose (${posed})`);
-    const lookOffBy = walking ? null : lookOff(now?.lookAt ?? null);
+    const look = walking ? null : lookRead(now?.lookAt ?? null);
     if (!walking) {
-      lines.push(`  shot ${k + 1}: his head ${lookOffBy === null ? 'looks at nothing' : `${lookOffBy.toFixed(0)} deg off`}`);
-      if (lookOffBy === null || lookOffBy > LOOK_MOST) problems.push(`shot ${k + 1}: his head looks away from what happens`);
+      lines.push(`  shot ${k + 1}: his head ${lookSaid(look)}`);
+      if (look === null || !turnsToward(look)) problems.push(`shot ${k + 1}: his head looks away from what happens`);
     }
     moments.push(await lab.screen(`chamberwake-shot-${String(k + 1).padStart(2, '0')}`,
       [`${mid.toFixed(1)} s: ${shot.what} (${shot.song}); pose ${walking ? 'walking' : posed}`]));
   }
+  moments.push(...await handsClose(lab, 'chamberwake', HAND_MOMENTS, holdChamberWake, lines, problems));
   const settled = shownNow();
   lines.push(`at the song's end: ${said(settled)}`);
   holdChamberWake(null);

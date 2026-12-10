@@ -28,7 +28,7 @@ import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/musi
 import { stoneSounds } from '../core/sounds/stone';
 import { burst, debris, smokePuff } from '../fx/particles';
 import { flash, release, type LightSlot } from '../fx/lights';
-import type { PoseName } from '../entities/scenePose';
+import type { PoseName, PoseNow } from '../entities/scenePose';
 import { CHAMBER_WAKE, type ChamberLook } from '../world/trials/chamberWake';
 import { SceneClock } from './sceneClock';
 import { SHARD_MIDDLE } from '../world/trials/stone';
@@ -238,13 +238,13 @@ function stage(w: Waking, k: number, t: number): void {
 
 /** The pose he holds at `t`, his head turned to `look`: none while he walks out on his own legs, eased off at the
  *  end. */
-function poseAt(t: number, look: Vec3 | null): { from: PoseName; to: PoseName; mix: number; weight: number; look: Vec3 | null } {
+function poseAt(t: number, look: Vec3 | null, dt: number): PoseNow {
   let k = 0;
   while (k + 1 < POSE_KEYS.length && POSE_KEYS[k + 1][0] <= t) k++;
   const [at, to] = POSE_KEYS[k], from = k > 0 ? POSE_KEYS[k - 1][1] : to;
   const walking = Math.min(ease(t, WALK.at - 0.4, WALK.at), 1 - ease(t, WALK.end, WALK.end + 0.5));
   const weight = Math.min(ease(t, 0, 0.8), 1 - walking, 1 - ease(t, CHAMBER_WAKING.for - 1.2, CHAMBER_WAKING.for));
-  return { from, to, mix: ease(t, at, at + POSE_EASE), weight, look };
+  return { from, to, mix: ease(t, at, at + POSE_EASE), weight, look, dt };
 }
 
 const _target = new Vec3();
@@ -360,7 +360,7 @@ function tick(dt: number): void {
   }
   stage(w, shotAt(t, w.still), t);
   CHAMBER_WAKE.look = lookAt(t, w.still);
-  p.scenePose = poseAt(t, lookOn(w, t, dt));
+  p.scenePose = poseAt(t, lookOn(w, t, dt), dt);
   liftScene(chamberLightAt(t));
   // (held at the mouth peeking, walked out on his own legs, then held where he stopped, facing the stone)
   const out = t >= WALK.at && t < WALK.end + 0.6 && p.pos.z > WALK.to;
