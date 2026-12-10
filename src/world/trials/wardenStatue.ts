@@ -236,8 +236,93 @@ function beltAndClasp(side: 1 | -1): { belt: Geometry[]; clasp: Geometry[] } {
   return { belt: [band, end], clasp };
 }
 
-/** His hood, its lip rolled round its opening and its point falling at his back; his face carved in its shadow (a
- *  brow, a nose, cheekbones, a beard), the dark round it apart (it's painted dark); his eyes apart (they glow). */
+/** his face as carved in his hood's opening (round 23, Kenneth: "a carved hooded face: brow, nose, cheekbones, mouth
+ *  and chin, recessed glowing eyes"; round 19's was a box for a brow and one for a nose, spheres for cheeks and a
+ *  beard): its half width, its chin's and its crown's heights, how far its surface stands in from the hood's front,
+ *  and its grid (columns, rows) */
+const FACE = { half: 1.15, chin: 28.75, crown: 31.35, back: 0.2, columns: 36, rows: 40 } as const;
+/** his eyes in their sockets: across from his middle (a share of the face's half width), up it (a share of its
+ *  height), how far they stand out of the socket's floor (m) and their size */
+const EYE = { across: 0.4, up: 0.65, out: 0.05, size: [0.16, 0.08, 0.08] } as const;
+
+/** A bump of height `high` at (`u`, `v`) on the face, `wide` across and `tall` up (shares of the face). */
+function bump(u: number, v: number, at: readonly [number, number], wide: number, tall: number, high: number): number {
+  return high * Math.exp(-(((u - at[0]) / wide) ** 2) - (((v - at[1]) / tall) ** 2));
+}
+
+/** How far his face's plain mask stands out at (`u`, `v`) (m): `u` across it (-1 his right to 1 his left), `v`
+ *  up it (0 his chin, 1 his crown). Rounded, narrowing to the jaw, its sides and crown falling back into the hood's
+ *  dark. */
+function faceMask(u: number, v: number): number {
+  const jaw = 0.72 + 0.28 * ease(0.05, 0.5, v), across = u / jaw;
+  const z = 0.42 * Math.sqrt(Math.max(0, 1 - Math.min(1, across * across))) - 0.16 * (v - 0.6) ** 2;
+  // (falling back round an oval, its outline the face's own: square, its corners read as a mask's)
+  const out = Math.hypot(across, (v - 0.5) / 0.56);
+  return z - 0.8 * ease(0.78, 1.04, out);
+}
+
+/** How far his face stands out at (`u`, `v`) (m): its mask (`faceMask`) and what's carved in it (`faceCarving`). */
+function faceRelief(u: number, v: number): number {
+  return faceMask(u, v) + faceCarving(u, v);
+}
+
+/** How far what's carved in his face stands out of its mask at (`u`, `v`) (m; under 0, sunk): a brow ridge over
+ *  sunk sockets, a nose from its bridge to a broad tip over its nostrils, cheekbones with hollows under them, a
+ *  mouth (two lips and the line between) and a chin. */
+function faceCarving(u: number, v: number): number {
+  let z = 0;
+  // (the brow ridge over both sockets, a furrow between them over the nose)
+  z += bump(Math.abs(u), v, [0.4, 0.75], 0.34, 0.05, 0.13) - bump(u, v, [0, 0.8], 0.1, 0.05, 0.03);
+  // (the sockets, sunk under the brow)
+  z -= bump(Math.abs(u), v, [EYE.across, EYE.up], 0.2, 0.075, 0.24);
+  // (the nose: a ridge from the bridge down, broadening and standing further out to its tip, cut under it)
+  const down = ease(0.36, 0.42, v) * (1 - ease(0.62, 0.72, v));
+  z += down * (0.1 + 0.22 * (1 - ease(0.4, 0.66, v))) * Math.exp(-((u / (0.09 + 0.07 * (1 - ease(0.4, 0.62, v)))) ** 2));
+  z += bump(Math.abs(u), v, [0.12, 0.38], 0.06, 0.03, 0.05) - bump(Math.abs(u), v, [0.1, 0.35], 0.05, 0.02, 0.04);
+  // (the cheekbones, and the hollows under them)
+  z += bump(Math.abs(u), v, [0.6, 0.54], 0.2, 0.08, 0.09) - bump(Math.abs(u), v, [0.52, 0.34], 0.16, 0.08, 0.07);
+  // (the mouth: the upper lip, the line, the lower lip, and the furrow over the lip under the nose)
+  const mouth = Math.exp(-((u / 0.3) ** 4));
+  z += mouth * (bump(0, v, [0, 0.27], 1, 0.025, 0.05) - bump(0, v, [0, 0.24], 1, 0.012, 0.06)
+    + bump(0, v, [0, 0.205], 1, 0.025, 0.055));
+  z -= bump(u, v, [0, 0.31], 0.05, 0.02, 0.02);
+  // (the chin, and the hollow over it)
+  return z + bump(u, v, [0, 0.09], 0.26, 0.06, 0.1) - bump(u, v, [0, 0.16], 0.22, 0.03, 0.03);
+}
+
+/** how much darker his face's carving is painted where it's sunk, and paler where it stands out (a share a metre),
+ *  and the least and most of it: lit by nothing but the stone's faint spill, its relief alone read flat */
+const CARVED_SHADE = { by: 3.2, least: 0.3, most: 1.5 } as const;
+
+/** The shade of a point of his face carved `depth` m out of its mask (`CARVED_SHADE`; the face's uv's u holds it). */
+export function carvedShade(depth: number): number {
+  return Math.min(CARVED_SHADE.most, Math.max(CARVED_SHADE.least, 1 + CARVED_SHADE.by * depth));
+}
+
+/** His face as carved: a sheet of `faceRelief` over the hood's opening, facing out (+z); each point's depth out of its
+ *  mask in its uv's u, for its paint (`carvedShade`). */
+function carvedFace(): Geometry {
+  const grid = Array.from({ length: FACE.rows + 1 }, (_, j) => Array.from({ length: FACE.columns + 1 }, (_, i) => {
+    const u = (i / FACE.columns) * 2 - 1, v = j / FACE.rows;
+    return new Vec3(u * FACE.half, FACE.chin + v * (FACE.crown - FACE.chin), HOOD_FRONT - FACE.back + faceRelief(u, v));
+  }));
+  const g = sheet(grid, () => new Vec3(0, 0, 1)), p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    uv.setXY(i, faceCarving(p.getX(i) / FACE.half, (p.getY(i) - FACE.chin) / (FACE.crown - FACE.chin)), 0);
+  }
+  return g;
+}
+
+/** His eyes, each set in its socket a little out of its floor. */
+function sunkEyes(): Geometry {
+  const eye = shapes.sphere(1, 10, 6).scale(EYE.size[0], EYE.size[1], EYE.size[2]);
+  const y = FACE.chin + EYE.up * (FACE.crown - FACE.chin);
+  return mergeAll([-1, 1].map((side) => eye.clone().translate(side * EYE.across * FACE.half, y,
+    HOOD_FRONT - FACE.back + faceRelief(side * EYE.across, EYE.up) + EYE.out)));
+}
+
+/** His hood, its lip rolled round its opening and its point falling at his back; his face carved in its shadow
+ *  (`carvedFace`), the dark round it apart (it's painted dark); his eyes apart (they glow), sunk in their sockets. */
 function hoodAndFace(): { hood: Geometry[]; face: Geometry[]; dark: Geometry; eyes: Geometry } {
   const hood = [
     turned([[0, 27.6], [1.9, 27.8], [2.35, 29.2], [2.25, 31], [1.6, 32.7], [0.5, 33.6], [0, 33.75]], 24, 0.95)
@@ -247,26 +332,10 @@ function hoodAndFace(): { hood: Geometry[]; face: Geometry[]; dark: Geometry; ey
     // (its point, fallen back over his shoulders)
     shapes.cone(0.75, 2.2, 8, 2).rotateX(-2.2).translate(0, 32.7, -1.6),
   ];
-  const nose = shapes.box(0.34, 0.95, 0.42, 1, 3, 1);
-  const n = nose.attributes.position;
-  for (let i = 0; i < n.count; i++) {
-    // (narrow at its bridge, broader at its tip)
-    const t = (n.getY(i) + 0.475) / 0.95;
-    n.setX(i, n.getX(i) * (1.25 - 0.55 * t));
-    n.setZ(i, n.getZ(i) * (1.1 - 0.4 * t) + 0.08 * (1 - t));
-  }
-  const face = [
-    shapes.box(1.75, 0.3, 0.42, 4, 1, 1).translate(0, 30.86, HOOD_FRONT + 0.06),
-    nose.translate(0, 30.18, HOOD_FRONT + 0.16),
-    ...[-1, 1].map((side) => shapes.sphere(0.34, 10, 8).scale(1, 0.8, 0.7).translate(side * 0.58, 29.95, HOOD_FRONT + 0.02)),
-    shapes.sphere(0.78, 14, 10).scale(1, 1.15, 0.55).translate(0, 29.1, HOOD_FRONT + 0.02),
-  ];
-  const dark = shapes.sphere(1.3, 14, 10).scale(1, 1.2, 0.5).translate(0, 30.1, HOOD_FRONT - 0.55);
-  const eyes = shapes.octahedron(0.22, 0).scale(1.6, 0.7, 0.5);
-  return {
-    hood, face, dark,
-    eyes: mergeAll([-1, 1].map((side) => eyes.clone().translate(side * 0.5, 30.45, HOOD_FRONT + 0.14))),
-  };
+  // (the dark round his face, laid thin over the hood's own front across its opening, which the hood's lathe closes:
+  // his face stands out of it, its mask's sides falling back into it; round 19's, 0.65 thick, stood before the carving)
+  const dark = shapes.sphere(1.3, 14, 10).scale(1, 1.2, 0.08).translate(0, 30.1, HOOD_FRONT - 0.08);
+  return { hood, face: [carvedFace()], dark, eyes: sunkEyes() };
 }
 
 /** His arms, from his shoulders under the cloak to his wrists, the forearms in wide sleeves belled at the wrist with a

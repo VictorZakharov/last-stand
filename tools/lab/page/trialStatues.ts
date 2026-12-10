@@ -7,6 +7,7 @@
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { intoChamber } from './trialTunnel';
+import { stand } from './houses';
 import { G } from '../../../src/state';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import * as walls from '../../../src/world/trials/walls';
@@ -15,12 +16,16 @@ import type { Mesh } from '../../../src/engine/api/index.ts';
 /** What `lab trialstatues` is asked. */
 export interface TrialStatuesOptions { canary: boolean }
 
+/** where he stands as the statues are pictured (x, z: on the island, out of the tunnel) */
+const ON_ISLAND = [0, 6] as const;
 /** the parts every Warden must have (round 19's list) */
 const NEEDED = ['plinth', 'plinth runes', 'robe', 'cloak', 'belt', 'clasp', 'sleeves', 'hands', 'hood', 'face', 'sword'];
 /** the shots of each statue, from before it over the drop (the free camera): how far out from it (a share of its
  *  height), and how high on it the eye stands and looks (shares of its height, from its foot) */
 const SHOTS = [
   { name: 'whole', out: 1.05, eye: 0.55, at: 0.5 },
+  // (round 23, Kenneth: the face carved in his hood, brow, nose, cheekbones, mouth and chin, its eyes sunk and lit)
+  { name: 'face', out: 0.3, eye: 0.87, at: 0.86 },
   { name: 'close', out: 0.4, eye: 0.82, at: 0.76 },
 ] as const;
 
@@ -69,6 +74,9 @@ async function pictured(lab: Lab, mesh: Mesh, k: number): Promise<Pictured[]> {
 /** `lab trialstatues`: the Wardens' detail, their parts and their poses. */
 export async function trialStatues(lab: Lab, options: TrialStatuesOptions): Promise<Report> {
   await intoChamber(lab);
+  // (stood out on the island: left in the tunnel, the room darkened all but the tunnel as the pictures went on, and the
+  // last was black)
+  await stand(lab, ON_ISLAND, Math.PI);
   const group = G.arena.rooms.trials?.group;
   if (!group) throw new Error('lab: trialstatues: the chamber was never built');
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
@@ -102,6 +110,8 @@ export async function trialStatues(lab: Lab, options: TrialStatuesOptions): Prom
   if (!freeCamOn()) throw new Error('lab: trialstatues: the free camera never came on (a dev build has it)');
   try {
     for (const [k, mesh] of statues.entries()) if (mesh && !options.canary) moments.push(...await pictured(lab, mesh, k));
+    // (the last picture is read as a frame after it is drawn: let go at once, it was the view behind him, black)
+    await lab.step(2);
   } finally {
     setFreeCam(false);
   }

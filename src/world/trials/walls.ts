@@ -17,7 +17,7 @@ import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { TAU } from '../../util';
 import type { Updater } from '../props';
 import { cavernReach, DROP, ease, WALLS_TO, wrap } from './shape';
-import { foldShade, trianglesOfParts, WARDEN_POSES, wardenParts } from './wardenStatue';
+import { carvedShade, foldShade, trianglesOfParts, WARDEN_POSES, wardenParts } from './wardenStatue';
 
 /** the chamber's reach to its far wall (m), which the walls' features are sized by: the Deep's is larger */
 const BASE_REACH = 47;
@@ -173,9 +173,11 @@ export function wardenStatue(seed: number, k: number, skip?: string): { body: Ge
     const by = WORN.deepParts.includes(name) ? WORN.deep : WORN.fine;
     const part = weathered(worn(mergeGeometries(list.map(flat)), seed + name.length, by), seed, 0.5,
       new Vec3(0, 0.35, 1).normalize());
-    const p = part.attributes.position, colour = part.attributes.color;
+    const p = part.attributes.position, colour = part.attributes.color, uv = part.attributes.uv;
     for (let i = 0; i < p.count; i++) {
-      const shade = foldShade(name, seed, p.getX(i), p.getY(i), p.getZ(i));
+      // (his face's carving painted by its depth, which its uv holds)
+      const carved = name === 'face' && uv ? carvedShade(uv.getX(i)) : 1;
+      const shade = foldShade(name, seed, p.getX(i), p.getY(i), p.getZ(i)) * carved;
       colour.setXYZ(i, colour.getX(i) * shade, colour.getY(i) * shade, colour.getZ(i) * shade);
     }
     carved.push(part);
