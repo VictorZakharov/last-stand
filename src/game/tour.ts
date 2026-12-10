@@ -15,6 +15,7 @@ import { input, wasPressed } from '../core/input';
 import { audioContext, musicOutput, voiceOutput } from '../core/audio';
 import { showOverlays } from '../core/renderer';
 import { SIGHT, holdSightOff } from '../core/sight';
+import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
 import { CLIPS, INTERIORS, SHOTS, TOUR, TOUR_LENGTH, hasRuins, roomPoint, type View } from '../data/tour';
@@ -393,6 +394,7 @@ export function startTour(options: TourOptions = {}): boolean {
   if (!far) { far = new PerspectiveCamera(); far.position.set(1e4, 1e4, 1e4); }
   viewArms(G.player.model, false, far);
   holdSightOff(true);
+  setWholeView(true);
   SIGHT.uSightOn.value = 0;
   showOverlays(false);
   document.body.classList.add('tour');
@@ -412,6 +414,7 @@ function end(fade: number): void {
   state.kept = null;
   state.path = null;
   holdSightOff(false);
+  setWholeView(false);
   if (kept) {
     SIGHT.uSightOn.value = kept.sight;
     G.menuOpen = kept.menuOpen;
