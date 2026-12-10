@@ -362,6 +362,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   was first asked for (`PipelineAsked.booting`) it passed the bug, the village's pipelines all asked in the boot and
   none waited for (`waitedFor` now). Read the trace's notes first: the 4 pipelines `--first` first named were the
   rooms' rounds, gated by `ROOMS`, and the trace's 16 left out were the plain levels' lit ones.
+- `skillsKept.ts`: `lab skillskept` holds every skill each class lists at another commit (`--against`, origin/main;
+  read by git from its class files, `node/mainSkills.mjs`) to this tree's, from Kenneth on Moonleap: "the ability
+  that it replaces does not get removed from the game". A skill retired on purpose names its successor in the
+  class's `replaced` (Hedgeward, Snarebloom Arrow's) and passes, said: held to the fork's older main it reads so.
+  Its canary takes the class's key 3 default out of its skills and his book.
 - `sparkle.ts`: a highlight is read as what a frame drawn as it is has over the same frame with the glossy materials
   made rough (their `roughness` set and put back, no pipeline made), the eye's adaptation held for both: summed as
   the brightest pixels in each bottle's box, the first readings were a candle's flame near the camera and the HUD's

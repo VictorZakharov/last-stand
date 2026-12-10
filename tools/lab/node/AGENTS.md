@@ -49,6 +49,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   listener, made as a measure runs, came after the game's, and a press the engine's scrollers take, which
   `kit/scroll.ts` stops (`stopImmediatePropagation`: a bar's, a split's handle's), hid every press on it ("the page
   never got its pointerdown").
+- `mainSkills.mjs`: each class's skills at a commit, read from its class files by `git show` (`key` and `impl` in
+  the order listed), never by loading that commit's modules; read from this repository whichever side runs, as an
+  A/B's other side is an exported tree with no git of its own.
 - `nagaCheck.mjs`: `naga`'s checker (`tools/lab/naga`, Rust) is built by cargo as the command runs, into
   `out/naga/target`: 36 s the first time, a cargo check of a few hundred ms after. A PC with no cargo is told so, never
   passed.
