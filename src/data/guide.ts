@@ -194,6 +194,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Void Lance pierces everything in its line: line foes up before you channel it.',
       'Maelstrom drags foes in as it rolls: cast it ahead of a pack, not on top of it.',
       'Bosses shake off freezes and are not dazed: save those for the pack around them.',
+      'Hollow Star swallows foes whole but has a minute\'s cooldown that carries on between waves: keep it for the wave that would overrun you.',
     ],
     skills: {
       splinterBolt: 'Bolts seek on their own: keep moving and keep firing.',
@@ -204,6 +205,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       voidLance: 'Slow to move while channelling: start it from a safe spot.',
       glacialNova: 'Cast it as they reach you, then walk away or hit them while frozen.',
       maelstrom: 'It pulls: cast it so it rolls through the pack.',
+      hollowStar: 'Throw it into the thick of a pack: it takes the nearest first, whatever still fits. Elites and big foes fill it fast. It never takes a boss, but tears at one twice as hard.',
       blink: 'Hold to pick the spot. Nothing hits you on the way, so blink through attacks.',
       potion: 'You can move while drinking.',
     },
@@ -215,6 +217,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     combos: [
       { name: 'Freeze and burn', steps: ['glacialNova', 'cinderburst'], how: 'Freeze the pack round you, step back, and burst them while they cannot move.' },
       { name: 'Into the storm', steps: ['maelstrom', 'starfall'], how: 'Maelstrom drags the pack together; drop Starfall on the knot it makes.' },
+      { name: 'Event horizon', steps: ['glacialNova', 'hollowStar'], how: 'Freeze the pack on you, step back, and open the hole on them: the frozen are drawn in and swallowed.' },
       { name: 'Out and through', steps: ['blink', 'voidLance'], how: 'Veilstep out of the pack, turn, and lance the line that follows you.' },
     ],
   },

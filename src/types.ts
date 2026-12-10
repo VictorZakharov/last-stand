@@ -85,6 +85,9 @@ export interface SkillDef {
   /** made to tear through a crowd (a charge, a blink, a leap over it): the foes in the hero's way don't slow him as
    *  it moves him, cast or held (`CROWD_DRAG`, entities/crowdDrag.ts), where every other skill's movement is slowed */
   ripsThrough?: boolean;
+  /** its cooldown runs on across waves: Continue's restore (`startNextWave`) ends every other's (Hollow Star's
+   *  minute, which would be had at every wave) */
+  keepsCooldown?: boolean;
   /** a channel held from a full bar lasts this long at the most (s), whatever the hero's Energy: it drains at least
    *  his most Energy over it a second (Steel Tempest: a deep pool kept it spinning two minutes) */
   lasts?: number;
@@ -156,6 +159,10 @@ export interface SkillDef {
   /** a shot that blooms into vines where it lands, rooting what stands within its `radius` (the ranger's
    *  Snarebloom Arrow): see `SnareDef` */
   snare?: SnareDef;
+  /** a well that swallows foes whole (the mage's Hollow Star, combat/skills/hollowStar.ts): `most` the weight it
+   *  takes, each foe weighing 1, a large one (`heft` over 1) `large`, an elite `elite`; a boss is never taken and is
+   *  struck `boss` times as hard by its ticks instead */
+  swallow?: { most: number; large: number; elite: number; boss: number };
   /** a mark: the extra share of damage its target takes from every player's hits */
   amp?: number;
   /** a wall raised across the aim (the ranger's Hedgeward, `world/wards.ts`): how wide and tall it stands (m) and its
