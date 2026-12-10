@@ -157,6 +157,9 @@ export const heldVoices = (): number => budget.held();
 
 /** Where the music plays into: its own volume, then the master's (null before boot or where WebAudio is missing). */
 export const musicOutput = (): AudioNode | null => mix?.music ?? null;
+/** Where the effects play into: their master, at its level and the Effects slider's (null before boot): the sounds
+ *  played from a file go through it too (`core/samples.ts`). */
+export const effectsOutput = (): GainNode | null => mix?.effects ?? null;
 
 /** The effects played into `c` until the returned function puts the game's own back: made there as the game makes
  *  them, through a master, a compressor and a hall of their own at the default level. The lab's `sound` renders them

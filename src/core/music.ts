@@ -17,7 +17,8 @@ import ruinsAwakening from '../audio/music/ruins-awakening.mp3?url';
 import chamberAwakening from '../audio/music/chamber-awakening.mp3?url';
 
 /** the music's level under the effects' */
-const LEVEL = 0.32;
+export const MUSIC_LEVEL = 0.32;
+const LEVEL = MUSIC_LEVEL;
 const URLS: Record<TrackId, string> = {
   'quiet-beginnings': quietBeginnings, 'shadowed-dusk': shadowedDusk, 'sunlit-battle': sunlitBattle,
   'crypt-motif': cryptMotif, 'cave-shaft-of-light': caveShaft, 'cave-deep-stone-pulse': cavePulse,

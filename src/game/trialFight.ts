@@ -30,6 +30,8 @@ import { wonTrial } from './trialsQuest';
 import { backFrom } from './rooms';
 import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './trialRise';
 import { hushDeepstone } from '../core/sounds/deepstone';
+import { readyWaySounds } from '../core/sounds/trialWay';
+import { hasRuinsKey, ruinsOpen } from './trialsQuest';
 
 /** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Guardian comes (two
  *  sentinels down, or this long after Begin), how long its entrance holds it, and how long a fallen hero lies before
@@ -178,6 +180,9 @@ export function winTrialNow(): boolean {
 
 /** Each frame: the Guardian's coming, a win, a fall. */
 export function updateTrial(dt: number): void {
+  // (the way's sounds decoded while they may be wanted soon: the stair's once it may open, the rest below)
+  const below = G.arena.room === 'trials' || G.arena.room === DEEP;
+  readyWaySounds(below || hasRuinsKey() || ruinsOpen(), below);
   if (onTheWay()) updateRise(dt);
   const f = fight;
   if (!f) return;

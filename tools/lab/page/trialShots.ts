@@ -85,7 +85,7 @@ const LIGHT_TURNS = 2;
 const SKIP_AT = 0.3;
 
 /** What the shots were seen to do. */
-interface Seen { lines: string[]; problems: string[]; moments: Pictured[] }
+export interface Seen { lines: string[]; problems: string[]; moments: Pictured[] }
 
 /** What a way's frames read: how many were of a shot, the worst framing, the nearest the camera came, how far it
  *  moved in a frame at most once given back, and the moments' hero shares. */
@@ -96,7 +96,7 @@ interface Read {
 }
 
 /** Each frame the hero is kept whole. */
-const kept = (): { keys: string[] } => {
+export const kept = (): { keys: string[] } => {
   G.player.life = G.player.stats.maxLife;
   return { keys: [] };
 };
@@ -199,7 +199,7 @@ async function glideBack(lab: Lab, read: Read): Promise<void> {
 }
 
 /** Begin pressed at the stone as a player presses it, and the frames till the way's begun. */
-async function begin(lab: Lab, seen: Seen): Promise<boolean> {
+export async function begin(lab: Lab, seen: Seen): Promise<boolean> {
   const stone = villageObject('trialStone');
   if (!stone) throw new Error('lab: trialshots: the chamber has no stone');
   await stand(lab, stone.stand, Math.PI);
@@ -219,7 +219,7 @@ async function begin(lab: Lab, seen: Seen): Promise<boolean> {
 }
 
 /** The Deep's way back used, as a player uses it: held till its room is left (the way under way). */
-async function leave(lab: Lab, seen: Seen): Promise<boolean> {
+export async function leave(lab: Lab, seen: Seen): Promise<boolean> {
   await untilOnBrowserTime(lab, () => TRIAL.on && !wayStep(), READY_FRAMES, 'the trial never came on in the Deep',
     kept);
   const out = villageObject('trialsDeepOut');

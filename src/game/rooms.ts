@@ -38,7 +38,12 @@ import { trialFoe } from './trialState';
 
 /** a room's bus line: the hero came into room `id` (game/trialsQuest.ts: the stone chamber found) */
 declare module '../events' {
-  interface GameEvents { roomEntered: [id: RoomId] }
+  interface GameEvents {
+    /** a room come into (`from`: the room he was in, null from the village) */
+    roomEntered: [id: RoomId, from: RoomId | null];
+    /** a room left for the village (`quiet`: a run's start or a party's spawn takes him out, not its way out) */
+    roomLeft: [id: RoomId, quiet: boolean];
+  }
 }
 
 /** what keeps a room's way in shut, by its owner (`lockRoom`): the line said as it's used, or null when it opens */
@@ -193,6 +198,7 @@ export const everyFolkSeated = (): boolean =>
  *  solo entry). */
 function goIntoRoom(id: RoomId, slot = 0): void {
   if (G.mode !== 'menu' || roomHere() === id) return;
+  const from = roomHere();
   const at = insideOf(id);
   // (already in its house: only stood in that room of it, as the scene stands)
   if (sameScene(roomHere(), id)) {
@@ -226,7 +232,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   const by = HOUSES[id].out?.at;
   if (!HOUSES[id].within) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
   told(roomHere());
-  emit('roomEntered', id);
+  emit('roomEntered', id, from);
 }
 
 /** The hero put in room `id` now, where a hero coming in stands (`insideOf`), from the village or another room: no
@@ -326,6 +332,7 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   const back = HOUSES[id].from ? backs[id] : undefined;
   if (back && !quiet) { back(); return; }
   G.arena.showRoom(null);
+  emit('roomLeft', id, quiet);
   showFoes(true);
   // (his own zoom given back as it was, but as a run takes him out: it sets its own)
   holdZoom(null, giveBackZoom);

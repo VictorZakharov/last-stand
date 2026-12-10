@@ -18,6 +18,7 @@ import { lockRoom } from './rooms';
 import { openTrials, trialsOpen, closeTrials } from '../ui/screens/trials/trials';
 import { wakeStone } from '../world/trials/stone';
 import { rubbleSounds } from '../core/sounds/rubble';
+import { playWaySound } from '../core/sounds/trialWay';
 import { pr1286RuinsAsked } from '../loot/pr1130Trials'; // PR 1286's test states: to remove, unbind these lines only
 import { LOCK_HANDLED } from './rooms';
 
@@ -186,10 +187,11 @@ export function trialsLock(): string | null {
 lockRoom('trials', trialsLock);
 
 // (the chamber walked into: the quest's step done)
-on('roomEntered', (id) => {
+on('roomEntered', (id, from) => {
   if (id !== 'trials') return;
-  // (gone down: the heap's stones moving aside behind him)
-  rubbleSounds.down();
+  // (come down from the village, by the stair or `?go=cave`: the teleport's onset on the cut; Kenneth's round 23, in
+  // place of the heap's stones moving aside)
+  if (from === null) playWaySound('teleport', 0);
   const q = trialsOf();
   if (!q.started || q.found) return;
   q.found = true;
@@ -223,3 +225,8 @@ villageUse('trialStone', {
     save();
   },
 };
+
+// (gone back up the stair: the teleport's onset on the cut, as coming down)
+on('roomLeft', (id, quiet) => {
+  if (id === 'trials' && !quiet) playWaySound('teleport', 0);
+});

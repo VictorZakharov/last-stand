@@ -30,6 +30,7 @@ import { CHAMBER } from '../data/trials';
 import { darkenFrame, faceCamera, settleCamera, showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
 import { spendPress, wasPressed } from '../core/input';
 import { stoneSounds } from '../core/sounds/stone';
+import { cutWaySounds, playWaySound } from '../core/sounds/trialWay';
 import { particles, col } from '../fx/particles';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { groundHeight } from '../world/ground';
@@ -212,6 +213,8 @@ export function riseToDeep(onDown: (() => void) | null = null, ready: (() => Pro
     // (the first frame of the shot cut to: the rise's begins wide on the two of them)
     begin({ step: { kind: lifted ? 'rising' : 'dark', at: G.time }, to: 'trialsDeep', stand: null, done, shot,
       thrown: false, onDark: null, onDown, ready });
+    // (with less motion the suck's climax on the frame gone dark; with motion as he's swallowed: `updateRise`)
+    if (!lifted) playWaySound('suckIn', VEIL.dark);
     if (shot && way) {
       aimShot(way, 0);
       stageCamera(shot, true);
@@ -234,6 +237,7 @@ export function cutShort(): void {
   if (!way) return;
   const { done, onDark } = way;
   way = null;
+  cutWaySounds();
   onDark?.();
   letDown();
   veil(0);
@@ -498,6 +502,8 @@ function skipped(w: Way): boolean {
   const back = w.step.kind === 'cracking' || w.step.kind === 'thrown' || w.step.kind === 'landed';
   if (!key || (w.step.kind !== 'rising' && w.step.kind !== 'drawn' && !back)) return false;
   spendPress(key);
+  // (its sound cut cleanly with it: the suck's climax or the burst would land on nothing)
+  cutWaySounds();
   if (back) {
     thrownOut(w, 1);
     finish(w);
@@ -519,6 +525,8 @@ export function updateRise(dt: number): void {
       if (since >= RISE.for) {
         w.from.lift = G.player.lift;
         w.step = { kind: 'drawn', at: G.time };
+        // (the suck's climax as he's gone into it, the frame half dark)
+        playWaySound('suckIn', DRAWN.for);
       }
       break;
     case 'drawn': {
@@ -552,6 +560,8 @@ export function updateRise(dt: number): void {
       }
       if (since >= VEIL.hold) {
         w.step = { kind: 'light', at: G.time };
+        // (back with less motion: the come-out's burst as the frame is lit on him before the stone)
+        if (w.to === 'trials' && !w.thrown) playWaySound('comeOut', VEIL.light);
         if (!w.thrown) showUi(true);
       }
       break;
@@ -566,11 +576,14 @@ export function updateRise(dt: number): void {
       // (lit on the stone whole: it cracks, then bursts and throws him out)
       if (EMERGE_HOLD.plain) {
         w.step = { kind: 'thrown', at: G.time };
+        playWaySound('comeOut', THROWN.for);
         wakeStone();
         break;
       }
       w.step = { kind: 'cracking', at: G.time };
       stoneSounds.wake();
+      // (the come-out's burst on the stone's)
+      playWaySound('comeOut', EMERGE.cracks);
       break;
     case 'cracking':
       cracking(w, Math.min(1, since / EMERGE.cracks));
