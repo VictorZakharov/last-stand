@@ -30,11 +30,13 @@ export const TOUR = {
   /** the camera's least height over the ground (m), and the highest speed a flight may have (m/s: the lab holds it) */
   lowest: 0.9, fastest: 22,
   /** how high a flight between two stops rises over the line between their views (m) */
-  rise: 4,
+  rise: 4, riseMost: 9, risePerMetre: 0.15,
   /** the share of its clip a stop's later views are spread over (the rest is the flight to the next stop) */
   settle: 0.6,
   /** the least width of the view (deg) the lens is widened to on an upright window, and the tallest it may then be */
   widest: 55,
+  /** how near a lamp post, a tree or a prop a view's camera may stand (m from its edge): a view is moved the least that gets it clear */
+  clear: 2,
   uprightFov: 78,
   /** a cut into or out of a room: the screen goes dark this long before it (s) and comes back this long after */
   fadeBefore: 0.4, fadeAfter: 0.2,
@@ -94,8 +96,8 @@ export const SHOTS: readonly StopShot[] = [
     { u: 0.85, v: view([-1.5, -4], 3, 0.55, 27, 9) },
   ] },
   { id: 'gate', views: [
-    { u: 0, v: gapView('forest', -0.5, 10, 3.2) },
-    { u: 0.8, v: gapView('forest', 0.35, 7, 4.6) },
+    { u: 0, v: gapView('forest', 0.7, 11, 3.6) },
+    { u: 0.8, v: gapView('forest', 0.15, 8, 4.6) },
   ] },
   { id: 'fountain', views: [
     { u: 0, v: view([0, 0], 1.3, -0.1, 13, 4.5) },
@@ -111,7 +113,7 @@ export const SHOTS: readonly StopShot[] = [
   { id: 'shop', settle: 0.3, views: house(3, 12, 0.3) },
   { id: 'stash', settle: 0.8, views: [
     { u: 0, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.2, COTTAGES[0].facing - 0.25, 13, 4) },
-    { u: 0.38, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing + 0.2, 10, 3) },
+    { u: 0.38, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing - 1.0, 10, 3.4) },
     { u: 0.62, v: view([CHEST.x, CHEST.z], 1.1, 0.25, 8.5, 3) },
     { u: 0.85, v: view([CHEST.x, CHEST.z], 1.0, -0.15, 6, 2.2) },
   ] },
@@ -134,7 +136,7 @@ export const SHOTS: readonly StopShot[] = [
     { u: 0, v: portalView('crypt', 0.3, 11, 3.8) },
     { u: 0.12, v: portalView('crypt', -0.2, 8, 3.0) },
     { u: 0.5, v: portalView('forest', 0.3, 10, 3.6) },
-    { u: 0.66, v: portalView('forest', -0.2, 8, 3.0) },
+    { u: 0.66, v: portalView('forest', 0.6, 8, 3.2) },
   ] },
   { id: 'close', views: [] },
 ];

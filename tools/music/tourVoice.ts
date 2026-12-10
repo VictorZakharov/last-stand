@@ -1,6 +1,6 @@
 // The village tour's voice made from the narrator's one take (`npm run music -- tour-voice <take.mp3> <out.mp3>`):
 // the take is cut into one clip a stop (where `tourClips.ts` finds the stops change), each clip trimmed to its speech,
-// faded 15 ms at both ends (no click), brought to the same loudness, slowed with its pitch kept (`--tempo`, 0.82: the
+// faded 15 ms at both ends (no click), brought to the same loudness, slowed with its pitch kept (`--tempo`, 0.92: the
 // take ran quick) and packed one after another into a single mono MP3 with a gap of silence after each, so the game
 // fetches and decodes one file and plays each clip from its place in it. It writes the places (`tourVoice.json`) beside
 // the MP3, and every clip as a WAV in `out/tour/` for listening to.
@@ -17,9 +17,9 @@ const PAD = 0.08;
 /** a clip's fades at its ends (s) */
 const FADE = 0.015;
 /** the silence after each clip in the packed file (s) */
-const GAP = 1.8;
+const GAP = 2.4;
 /** the silence put after each sentence inside a clip (s), the narrator's own pause kept besides */
-const BREATH = 0.7;
+const BREATH = 1.0;
 /** the shortest silence inside a clip that may be a sentence's end (s, at the noise floor `QUIET`) */
 const LEAST_PAUSE = 0.22;
 const QUIET = '-38dB';
@@ -140,13 +140,13 @@ export function makeVoice(take: string, outPath: string, tempo: number): ClipPla
   return places;
 }
 
-/** The command: `tour-voice <take.mp3> <out.mp3> [--tempo 0.82]`. */
+/** The command: `tour-voice <take.mp3> <out.mp3> [--tempo 0.92]`. */
 export function tourVoiceCommand(args: string[]): void {
   const [take, out] = args.filter((a) => !a.startsWith('--'));
   const at = args.indexOf('--tempo');
-  const tempo = at >= 0 ? Number(args[at + 1]) : 0.82;
+  const tempo = at >= 0 ? Number(args[at + 1]) : 0.92;
   if (!take || !out || !(tempo > 0.5 && tempo <= 1.5)) {
-    console.error('usage: npm run music -- tour-voice <take.mp3> <out.mp3> [--tempo 0.82]');
+    console.error('usage: npm run music -- tour-voice <take.mp3> <out.mp3> [--tempo 0.92]');
     process.exit(2);
   }
   const places = makeVoice(take, out, tempo);

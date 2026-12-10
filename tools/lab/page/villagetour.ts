@@ -16,6 +16,7 @@ import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
+import { COTTAGES } from '../../../src/data/village';
 import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, hasRuins } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { buildKeys, captionAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
@@ -41,6 +42,13 @@ const GAP_RMS_DB = -50;
 /** the camera's limits: its speed is `TOUR.fastest`; its acceleration (m/s^2), its look's turn (rad/s) and that turn's
  *  change (rad/s^2) */
 const MOST_ACCEL = 40;
+/** the nearest the camera may pass what stands in the village (m from its edge), and how far over its top it must be to
+ *  pass it nearer */
+const CLEARANCE = 1.0;
+/** a cottage's roof as a circle (m, at size 1): the eaves' reach and the ridge's height */
+const COTTAGE_ROOF_R = 4.2;
+const COTTAGE_ROOF_H = 5.6;
+const CLEAR_ABOVE = 0.8;
 const MOST_TURN = 1.4;
 const MOST_TURN_CHANGE = 8;
 /** the path sampled this often (s) */
@@ -117,6 +125,36 @@ function sampled(path: Path, t: number): { pos: Vec3; dir: Vec3 } {
   const pos = new Vec3(p.pos[0], p.pos[1], p.pos[2]);
   const dir = new Vec3(p.look[0] - p.pos[0], p.look[1] - p.pos[1], p.look[2] - p.pos[2]).normalize();
   return { pos, dir };
+}
+
+/** How near the flight outdoors passes what stands in the village: the horizontal gap from the camera to the edge of any
+ *  obstacle (a lamp post, a house's circles) it is not clear above, at the path's every 1/30 s outside the rooms.
+ *  Under `CLEARANCE` it feels like grazing it. */
+function roofsOf(): { x: number; z: number; r: number; h: number }[] {
+  // (a cottage's roof, its eaves and ridge, as one circle: the houses' walls are no obstacle of the world's)
+  return COTTAGES.filter((c) => !c.wingOf).map((c) => ({ x: c.x, z: c.z, r: COTTAGE_ROOF_R * c.size, h: COTTAGE_ROOF_H * c.size }));
+}
+
+function clearance(): Found {
+  const { keys, interiors } = buildKeys();
+  const path = new Path(keys);
+  const problems: string[] = [];
+  const worst = new Map<string, { gap: number; t: number; at: string }>();
+  for (let t = path.start; t <= path.end; t += SAMPLE) {
+    if (interiors.some((scene) => t >= scene.from - 0.5 && t <= scene.to + 0.5)) continue;
+    const at = sampled(path, t).pos;
+    for (const o of [...G.arena.obstacles, ...roofsOf()]) {
+      if (at.y > o.h + CLEAR_ABOVE) continue;
+      const gap = Math.hypot(at.x - o.x, at.z - o.z) - o.r;
+      const key = `(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) r${o.r.toFixed(1)} h${o.h.toFixed(1)}`;
+      const was = worst.get(key);
+      if (gap < CLEARANCE && (!was || gap < was.gap)) worst.set(key, { gap, t, at: `camera (${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)})` });
+    }
+  }
+  const lines = [...worst.entries()].sort((a, b) => a[1].gap - b[1].gap).map(([key, w]) =>
+    `near ${key}: ${w.gap.toFixed(2)} m at ${w.t.toFixed(1)} s, ${w.at}`);
+  for (const line of lines) problems.push(line);
+  return { lines: [lines.length ? 'clearance: ' + lines.length + ' things passed under ' + CLEARANCE + ' m' : 'clearance: nothing passed within ' + CLEARANCE + ' m'], problems };
 }
 
 /** The path read at 30 a second: its fastest speed, its sharpest acceleration, how fast its look turns and how fast
@@ -459,6 +497,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(await replay(lab));
   take(await clipsRead(0));
   take(smooth(false));
+  take(clearance());
   take(arrivals(0));
   take(captions());
   if (!startTour({ silent: true, manual: true })) problems.push('the tour would not begin in the village');
