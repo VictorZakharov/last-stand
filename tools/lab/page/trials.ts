@@ -51,6 +51,8 @@ const RUINS_HOURS: readonly { hour: number; name: string }[] = [{ hour: 12, name
 /** Hollis's reply that offers the quest, and his that takes it up (`data/talk.ts`) */
 const OFFER = 'The ruins behind the hall?';
 const TAKE = 'I’ll go down and see.';
+/** what's asked between the offer and the take, as his talk's thread runs (round 25: one conversation) */
+const THREAD = ['What is down there?', 'And the key?'];
 /** frames for his lines to show in full (a click on them shows the rest) */
 const TALK_FRAMES = 30;
 
@@ -183,8 +185,15 @@ async function hollisOffers(lab: Lab, moments: Pictured[]): Promise<Found> {
   if (offer) {
     await lab.clickOn(offer);
     await lab.step(TALK_FRAMES);
-    await lab.clickOn(document.querySelector('#talk .tk-says')!);
-    await lab.step(TALK_FRAMES);
+    for (const asked of THREAD) {
+      const next = reply(asked);
+      if (!next) {
+        problems.push(`Hollis's thread offers no "${asked}" at "${talkNode()}"`);
+        break;
+      }
+      await lab.clickOn(next);
+      await lab.step(TALK_FRAMES);
+    }
     const take = reply(TAKE);
     if (take) await lab.clickOn(take);
     else problems.push(`Hollis's quest offers no "${TAKE}" at "${talkNode()}"`);

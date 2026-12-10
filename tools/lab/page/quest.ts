@@ -103,8 +103,20 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
     await stand(lab, him.stand, 0);
     await useByE(lab, him, problems);
     if (!await finishReveal(lab)) problems.push('quest: the briefing never offered its replies');
-    // (his talk opens on the briefing itself, with the reply that takes the hunt up)
-    const says = saysText();
+    // (his talk opens on his hub; the briefing is the hunt's thread, asked into as a player asks: what the work is,
+    // then what it earns, whose card offers the reply that takes the hunt up: round 25, one conversation)
+    const heard: string[] = [];
+    for (const asked of ['What kind of work?', 'What do I get?']) {
+      const next = replyButtons().find((b) => b.querySelector('.tx')?.textContent === asked);
+      if (!next) {
+        problems.push(`quest: no "${asked}" in Hollis's talk`);
+        break;
+      }
+      next.click();
+      await lab.step(5);
+      heard.push(saysText());
+    }
+    const says = heard.join(' ');
     for (const want of ['Hollis’s Lost Parchments', '10', 'Hollis’s Circlet', '+2%']) {
       if (!says.includes(want)) problems.push(`quest: the briefing never says "${want}"`);
     }

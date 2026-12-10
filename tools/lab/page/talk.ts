@@ -416,6 +416,10 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     lines.push(`past wave 10: ${shownLine(brief)}`, `  says: ${saysText()}`, `  offered: ${offered()}`);
     problems.push(...shownProblems(brief), ...layoutProblems('the briefing'));
     moments.push(await lab.screen('talk-briefing', ['past wave 10: the briefing and its reply, no click between']));
+    // (the hunt's thread asked into first: his talk is one conversation, round 25)
+    const work = replyNamed('What kind of work?', problems);
+    if (work) await lab.tap(await drawnMiddle(lab, work));
+    await lab.step(5);
     const take = replyNamed('I’ll find them all.', problems);
     if (take) await lab.tap(await drawnMiddle(lab, take));
     await lab.step(5);

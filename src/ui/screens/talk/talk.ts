@@ -4,6 +4,7 @@
 // button: a click, a tap, its number's key, or the arrows and Enter; what's got first, then what can be asked about
 // (`.tk-chat`), under it. A reply leads on to what he says next, or ends the talk; the × and Escape (main.ts) end it too. What was heard, and how many times they've
 // talked, is kept in the hero's profile (`Profile.talk`).
+import { discovered } from '../../../game/discovered';
 import { scrollToTop } from '../../kit/drawn';
 import { said, SPEAKERS, type Speaker, type TalkAct, type TalkContext, type TalkReply } from '../../../data/talk';
 import { sfx } from '../../../core/audio';
@@ -67,6 +68,8 @@ function initTalk(onChange: (on: boolean, id: string) => void, onLine: () => voi
 export const talkOpen = (): boolean => idOpen('talk');
 /** Whether the talk can be answered: as soon as it's up (a harness reads it). */
 export const talkAnswerable = (): boolean => talkOpen();
+/** The replies the card offers now, in its buttons' order (a harness reads it: `lab talkthreads`). */
+export const talkOffered = (): readonly TalkReply[] => replies;
 /** The node the talk is at (a harness reads it). */
 export const talkNode = (): string => node;
 
@@ -83,7 +86,7 @@ export function openTalk(id: string): void {
     questCount: questCount(), questNeed: questNeed(),
     curio: null, curiosLeft: 0,
     trialsAvailable: trialsAvailable(), trialsStarted: trialsStarted(), trialsFound: trialsFound(),
-    ruinsOpen: ruinsOpen(),
+    ruinsOpen: ruinsOpen(), ruinsSeen: discovered('ruins'),
   };
   // (Odo: the curio asked about at its stand, if one was, and how many of the day's still stand)
   curioAsked = id === 'shopCounter' ? takeAsked() : null;

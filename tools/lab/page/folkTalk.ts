@@ -129,6 +129,16 @@ async function asked(lab: Lab, name: string, out: Report & { moments: Pictured[]
   const moved = Math.max(0, ...replies().map((b, i) => Math.abs(boxOf(b).top - (before.tops[i] ?? Infinity))));
   lines.push(`  asked "${words(chat[chat.length - 1])}": ${says().join(' ')} (replies moved ${moved.toFixed(0)} css px)`);
   if (says().join(' ') === before.says) out.problems.push(`folktalk: ${name} gave no answer`);
+  // (a threaded talk's answer offers what carries it on, and Something else back to where it was: round 25, Hollis)
+  const back = replies().find((b) => words(b) === 'Something else…');
+  if (back && offered() !== before.offered) {
+    back.click();
+    await lab.step(30);
+    const same = offered() === before.offered;
+    lines.push(`  a thread: back by "Something else…" to ${same ? 'the same replies' : offered()}`);
+    if (!same) out.problems.push(`folktalk: ${name}'s Something else led elsewhere (${offered()})`);
+    return;
+  }
   if (offered() !== before.offered) out.problems.push(`folktalk: ${name}'s replies changed after asking (${offered()})`);
   if (moved > 1) out.problems.push(`folktalk: ${name}'s replies moved ${moved.toFixed(0)} css px after asking`);
   for (const problem of blankProblems()) out.problems.push(`folktalk: ${name}'s ${problem}, asked`);
