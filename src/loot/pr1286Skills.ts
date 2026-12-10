@@ -1,6 +1,6 @@
 // PR 1286's test skills (the Trials, part 2), from Victor's reviews of #1307 and #1322 ("Because this is a trials
 // skill, lets keep it on trials PR. Seed test data with skills unlocked."): on that PR's preview every hero has his
-// class's Trial skill (data/trialRewards.ts: Hollow Star, Moonleap, Reaver's Return) already earned, once, so each
+// class's Trial skill (data/trialRewards.ts: Hollow Star, Moonleap, Colossus Form) already earned, once, so each
 // can be tried at once without winning the Trial first; everywhere else they stay locked till it's won
 // (loot/earnedSkills.ts). The earning stays testable: `?skills=locked` forgets it on every load that asks (the
 // skill out of his book and off his keys again), and `?go=win` (game/pr1286Go.ts) forgets it and wins the Trial.
