@@ -65,6 +65,13 @@ shown as long on each; the same stones at the same spots. Over a 300 ms link the
 radius over 983 frames, shown 16.38 s and 16.37 s, the six stones 5 mm apart at most. `--canary` has the guest's game
 raise each stone a metre off the spot it's told, which must read as the stones apart (1.001 m).
 
+`coop --scenarios colossus --class warrior` runs alone, on a pair (`node/coopColossus.mjs`, `page/coopColossus.ts`): the guest's
+Colossus Form on both screens (`docs/agents/colossus-form.md`). In the run's countdown the guest casts it; each game must show
+him grown to its size (the host's copy replays the cast; his own game by its share alone through his eyes), a step of his
+on a husk beside him must strike it once on the host (his own game judges and reports it, the host's copy steps too and
+deals nothing: `dealsDamage(by)`), and each game must show the shell crumbling and the form over. It read 2.00x on both
+games, struck once, crumbled on both. `--canary`: the host's copy deals its step itself, which must read as two strikes.
+
 `coop --scenarios marks` runs alone, on a pair (`node/coopMarks.mjs`, `page/coopMarks.ts`): a skill's mark on the
 ground on both screens (#1176, `docs/agents/marks.md`). The guest casts Glacial Nova (its key held two frames,
 `coopHold`), and each game must lay a frost mark within 0.5 m of where it shows the guest standing: the partner's

@@ -59,8 +59,20 @@ step, a heavier one each slam, stones crumbling at the end; quiet, under the mus
 
 The cast replays on every game as every skill does, so each shows the form; `StateMsg.cs` carries the seconds left so
 a game that missed the cast (a joiner mid-form) takes it up (`formOfPartner`). Its steps and slams go through
-`hitEnemy`, dealt only where `dealsDamage(by)`. The protocol's part `colossus-form-1`. A guest's slams are bounded by
-`hitMost` with `slamDamage` over the class's biggest base (`combat/hitMost.ts`).
+`hitEnemy`, dealt only where `dealsDamage(by)`. The protocol's part `colossus-form-1`. A guest's hits are held to
+`hitMost` with `slamDamage` over his class's biggest base only while his form is on as the host knows it
+(`Player.slamsUntil`, set as his copy steps the form, and `COLOSSUS.heardFor`, 1.5 s, after it: his reports come a
+little late), and on the fight server by his reports' `cs` (`HeroCopy.slamsUntil`, `headless/fightPeer.ts`). Raised
+for every warrior whatever he did, it loosened the cheat bound by 1.6 for all of them (the PC Manager's review);
+`lab colossus` holds the bound to his own before and after the form (`--canary=bound`). `lab coop --scenarios
+colossus --class warrior` reads both screens: 2.00x on each, a step struck once on the host (the host's copy steps
+and deals nothing), the shell crumbling on both (`--canary`: the host's copy deals its step itself, read as 2).
+
+## The preview's seed
+
+`loot/prColossus.ts` binds the form on key 4 of every warrior style once, behind the developer mode's two locks (a
+PR preview's build, `__DEV_TOOLS__`, on a `pr-N.ls.wellscoped.dev` host), so it needs no PR number. Its two lines
+marked "Colossus PR" in `profile.ts` go before the PR is merged: left, every other PR's preview would bind it once.
 
 ## Not settled
 
