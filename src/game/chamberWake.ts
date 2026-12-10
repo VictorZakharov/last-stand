@@ -97,6 +97,11 @@ const FLOOR_ANSWER = { runs: 2.2, lamp: Math.PI - 0.55 } as const;
  *  before it, its glow stood in the frame) */
 const LOW_ON_WATER = { at: 27.301, light: [-19, -47, 13], strength: 240, reach: 60, held: 1.4, goes: 0.5 } as const;
 
+/** the fall's shot (`SHOTS`' seventh): a cold light at the camera's shoulder on the chute and the wall round it for
+ *  its length, cut in with the shot and let go as it cuts away (the fill alone left the far west wall at 0.049 of
+ *  white on a phone, under `lab chamberwake`'s near black, the fall a thin line in the dark) */
+const FALL_LIT = { at: 22, light: [-26, 7, -14], strength: 60, reach: 34, held: 3, goes: 0.5 } as const;
+
 /** One shot: when it starts on the song (s), where the camera stands and what it looks at as it starts and as it ends
  *  (the chamber's frame, the stone at (0, 0, -2) and the tunnel's mouth at z 16.2; a dolly between, eased), its lens,
  *  and what the song does there. */
@@ -399,6 +404,11 @@ function moments(w: Waking, t: number): void {
     const [x, y, z] = LOW_ON_WATER.light;
     w.lights.push(flash({ color: 0x9fcfff, intensity: LOW_ON_WATER.strength, distance: LOW_ON_WATER.reach,
       life: LOW_ON_WATER.goes, hold: LOW_ON_WATER.held, pos: { x, y, z } }));
+  });
+  once('fallLit', FALL_LIT.at, () => {
+    const [x, y, z] = FALL_LIT.light;
+    w.lights.push(flash({ color: 0xa9c4e8, intensity: FALL_LIT.strength, distance: FALL_LIT.reach,
+      life: FALL_LIT.goes, hold: FALL_LIT.held, pos: { x, y, z } }));
   });
   once('roof', WHEN.crack[0], () => debris({ x: STONE.x, y: 30, z: STONE.z }, { color: 0x6e6a66, count: 18 }));
   once('strike', BEAM.at, () => {
