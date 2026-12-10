@@ -540,6 +540,9 @@ export interface Drawn {
   view: ViewName;
   canvas: HTMLCanvasElement;
   parts?: PartOnScreen[];
+  /** in the `parts` look, each of the hero's meshes' colours as the engine showed them (`meshesOf`'s order: what
+   *  `partAt` reads the picture by) */
+  shown?: number[][];
 }
 
 export interface CaptureOptions {
@@ -1492,12 +1495,12 @@ export class Lab {
     }
     const joints = jointsByObject(this.joints);
     const named = (mesh: Mesh) => partName(mesh, joints);
-    const { image, parts } = drawLook(look, this.model.root, area, named);
+    const { image, parts, shown } = drawLook(look, this.model.root, area, named);
     const canvas = document.createElement('canvas');
     canvas.width = image.width;
     canvas.height = image.height;
     canvas.getContext('2d')!.putImageData(image, 0, 0);
-    return { view, canvas, ...(look === 'parts' ? { parts } : {}) };
+    return { view, canvas, ...(look === 'parts' ? { parts, shown } : {}) };
   }
 
   /**
