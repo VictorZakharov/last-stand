@@ -63,6 +63,11 @@ export function openHands(hands: { L: Hand; R: Hand } | undefined, weight: numbe
   poseHand(hands.R, curlR + Math.sin(t * SWAY.rate + 1.7) * OPEN_HANDS.sway * (curlR / OPEN_HANDS.curl), OPEN_HANDS.spread);
 }
 
+/** Whether a cutscene puts what he carries away for its whole length (`Player.inScene`), as round 23 asks
+ *  (Kenneth: weapons kept stowed the whole scene, no flicker); off, it's put away by the pose's and the float's
+ *  weight alone, as before: the canary's, which showed his staff for the scene's first and last moments. */
+export const SCENE_STOW = { whole: true };
+
 /** What a floating hero carries (his weapons, a shield, a quiver: `Model.carried`), put away while he floats (from
  *  Kenneth: "When floating, remove staff/equipement"), each brought back as it was before the model poses again. */
 export class PutAway {

@@ -173,6 +173,7 @@ function letDown(glide = false): void {
   p.shrink = 0;
   p.drift.x = p.drift.z = 0;
   p.seizedUntil = -1;
+  p.inScene = false;
   pullShards(null, 0);
   openMaw(0);
   crackStone(0);
@@ -204,6 +205,7 @@ export function riseToDeep(onDown: (() => void) | null = null, ready: (() => Pro
     const lifted = !still();
     if (lifted) {
       G.player.seize(RISE.for + DRAWN.for + VEIL.dark + 1);
+      G.player.inScene = true;
       stoneSounds.wake();
     }
     const shot = lifted ? { pos: new Vec3(), look: new Vec3(), fov: RISE_SHOT.fov, glide: RISE_SHOT.glide } : null;
@@ -464,6 +466,7 @@ function putDown(to: RoomId, stand: Way['stand']): void {
 function inTheStone(w: Way): void {
   const p = G.player;
   p.seize(VEIL.light + EMERGE.cracks + THROWN.for + EMERGE.hold + EMERGE.rise + 1);
+  p.inScene = true;
   // (the stone whole as the screen lights, he unseen in it: it cracks and bursts before it throws him)
   openMaw(0);
   crackStone(0);

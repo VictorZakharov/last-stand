@@ -214,6 +214,7 @@ function begin(hero: Player, own: boolean): void {
   hushed = false;
   const at = world(0, 0, CRACK_OUT);
   G.player.seize(WAKE.for + 2);
+  G.player.inScene = true;
   if (own) {
     G.player.pos.x = at.x;
     G.player.pos.z = at.z;
@@ -236,6 +237,7 @@ function finish(): void {
   RUINS_WAKE.look = null;
   w.hero.scenePose = null;
   G.player.seizedUntil = -1;
+  G.player.inScene = false;
   for (const light of w.lights) release(light);
   stageCamera(null, false, WAKE.back);
   showUi(true);

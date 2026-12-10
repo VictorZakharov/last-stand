@@ -19,6 +19,7 @@
 // turned as round 22's, wide and at once: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
+import { SCENE_STOW } from '../../../src/entities/floatPose';
 import { G } from '../../../src/state';
 import { CRACK, RUINS_KEY, TRIALS_QUEST } from '../../../src/data/trials';
 import { villageObject } from '../../../src/game/village';
@@ -45,7 +46,7 @@ import {
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
-export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush' | 'head' | 'frame';
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush' | 'head' | 'frame' | 'stow';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 
@@ -252,7 +253,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, or the hush
  *  let go. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head' | 'frame'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head' | 'frame' | 'stow'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   quest().setRuins('key');
   await atStair(lab);
@@ -285,6 +286,13 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head
       k, subject: subjectOf(shot.sees), hold: () => holdWake((shot.at + (SHOTS[k + 1]?.at ?? WAKE.for)) / 2),
     }));
     await shotFramesCanary(lab, shots, lines, problems).finally(() => holdWake(null));
+  } else if (canary === 'stow') {
+    SCENE_STOW.whole = false;
+    const seen: string[] = [];
+    await headCheck(lab, lines, seen).finally(() => { SCENE_STOW.whole = true; });
+    const caught = seen.some((wrong) => wrong.startsWith('what he carries'));
+    lines.push(`canary: his gear put away by the pose's weight alone: ${caught ? 'caught' : 'missed'}`);
+    if (!caught) problems.push('canary: gear shown as the ruins waking began and ended read as put away');
   } else if (canary === 'head') {
     SCENE_LOOK.wide = true;
     const seen: string[] = [];
@@ -315,7 +323,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   // --- dormant ---
   api.setRuins('dormant');
   const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
-  const motion = ['smooth', 'look', 'hush', 'head', 'frame'] as const;
+  const motion = ['smooth', 'look', 'hush', 'head', 'frame', 'stow'] as const;
   if (motion.some((canary) => canary === options.canary)) {
     return motionCanary(lab, options.canary as typeof motion[number]);
   }

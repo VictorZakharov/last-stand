@@ -47,8 +47,36 @@ export const BEAM = { at: 34.011, rise: 0.35 };
 const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 /** where it begins: within `near` m of the tunnel's mouth up its steps, and across it within `across` m */
 const AT_MOUTH = { near: 1.2, across: 3 } as const;
-/** where he peeks from (just inside the mouth), where he walks out to, when, and facing (rad: π faces the stone) */
-const WALK = { from: TUNNEL.mouth + 0.3, to: 9.5, at: 6.2, end: 9.6, facing: Math.PI } as const;
+/** where he peeks from (just inside the mouth), facing (rad: π faces the stone), and his walk out in legs, each from
+ *  `at` to `end` (s) to `to` (z), a pause between: round 23 (Kenneth: "a few slow careful steps... not a stroll"),
+ *  1.6 m/s, a quarter of his pace, 4.4 m out where it was 7 at 2.1 m/s, 14.5 m short of the stone */
+const WALK = {
+  from: TUNNEL.mouth + 0.3,
+  facing: Math.PI,
+  legs: [{ at: 6.2, end: 7.6, to: 14.3 }, { at: 8.5, end: 9.6, to: 12.5 }],
+} as const;
+/** when his walk begins and ends (s), and where he stands at its end (z) */
+const WALKED = { at: WALK.legs[0].at, end: WALK.legs[WALK.legs.length - 1].end, to: WALK.legs[WALK.legs.length - 1].to };
+
+/** The leg of his walk he's on at `t` and where it set off from, or null between legs and outside the walk. */
+function legAt(t: number): { from: number; to: number; at: number; end: number } | null {
+  let from: number = WALK.from;
+  for (const leg of WALK.legs) {
+    if (t >= leg.at && t < leg.end) return { from, ...leg };
+    from = leg.to;
+  }
+  return null;
+}
+
+/** Where his walk has him at `t` (z), each leg eased along a straight line. */
+function walkedTo(t: number): number {
+  let z: number = WALK.from;
+  for (const leg of WALK.legs) {
+    if (t >= leg.end) z = leg.to;
+    else if (t > leg.at) return z + (leg.to - z) * ((t - leg.at) / (leg.end - leg.at));
+  }
+  return z;
+}
 /** where the crystals' shot looks along the rim (rad round the island, the west) */
 const KERB_AT = 0.9;
 /** A point on the island's way `a` round (rad), `over` m past its guard, `y` m up. */
@@ -77,7 +105,7 @@ export const SHOTS: readonly ShotDef[] = [
     sees: 'hero', song: 'the dark opening', what: 'from the island: him peeking out round the mouth' },
   { at: 7, from: [0.5, 2.4, 18.8], to: [0.4, 2.6, 14.6], look: [0, 0.8, 4], fov: 52,
     sees: 'hero', song: 'the first swell', what: 'behind him as he walks out, the sleeping chamber before him' },
-  { at: 10.5, from: [3.6, 2.3, 9.2], to: [3.2, 2.4, 8.6], look: [-34, -6, 16], lookTo: [-34, 3, 16], fov: 52,
+  { at: 10.5, from: [3.0, 2.3, 13.4], to: [2.6, 2.4, 13.0], look: [-34, -6, 4], lookTo: [-34, 3, 4], fov: 52,
     sees: 'hero', song: 'the first swell', what: 'over his shoulder out over the drop: the towers rising out of the water' },
   { at: 14.5, from: [11, 3, -30], to: [11.4, 3.6, -31], look: [15, 5, -42], lookTo: [15, 13, -42], fov: 52,
     song: 'the build', what: 'from the rim: a Warden rising out of the water, his hood first' },
@@ -88,7 +116,7 @@ export const SHOTS: readonly ShotDef[] = [
     song: 'the build', what: 'the fall beginning down its chute in the west wall' },
   { at: 25.5, from: [-34, 2.5, 5], to: [-35, 5.5, 4.5], look: [-44, 3, 3], lookTo: [-44, 10, 3], fov: 52,
     song: 'the climb', what: 'the seam lighting up the west wall, a crystal at a time' },
-  { at: 29, from: [0.9, 1.1, 10.9], to: [0.8, 1.1, 10.7], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 66,
+  { at: 29, from: [0.9, 1.1, 13.9], to: [0.8, 1.1, 13.7], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 66,
     sees: 'hero', song: 'the climb (its hit at 29.8 s)', what: 'low past him, braced: the roof cracking open high over the stone' },
   { at: 32, from: [3.4, 1.2, 4.6], to: [3.0, 1.4, 4.0], look: [0, 3.6, -2], lookTo: [0, 6.5, -2], fov: 72,
     song: 'the held breath', what: 'from the island up past the stone: the crack wide at the roof, light gathering' },
@@ -96,11 +124,11 @@ export const SHOTS: readonly ShotDef[] = [
     song: 'the hit (34.011 s)', what: 'wide: the beam striking, every shard bursting off its heap, gyroscope rings' },
   { at: 37.5, from: [3.2, 2.6, 2.4], to: [2.6, 3.4, 1.6], look: [0, 2.4, -2], lookTo: [0, 3.4, -2], fov: 52,
     song: 'the release', what: 'close on the stone: the shards spun up into a vortex over it, trails behind' },
-  { at: 41.5, from: [3.6, 2.6, 13.6], to: [3.0, 2.8, 12.8], look: [0, 1.5, 9.5], fov: 55,
+  { at: 41.5, from: [3.4, 2.6, 15.4], to: [3.0, 2.8, 14.8], look: [0, 1.5, 12.5], fov: 58,
     sees: 'hero', song: 'the release', what: 'beside him: the shards whirling round him in a helix, then bursting outward' },
   { at: 45, from: [-6, 3, 4], to: [-4.5, 3.6, 2.6], look: [0, 2.6, -1], fov: 58,
     song: 'the release', what: 'round the stone: the shards spiralling home to their orbits, its rings forming' },
-  { at: 49, from: [0.6, 1.8, 7.4], to: [0.5, 1.75, 7.7], look: [0, 1.6, 9.5], fov: 40,
+  { at: 49, from: [0.6, 1.8, 10.4], to: [0.5, 1.75, 10.7], look: [0, 1.6, 12.5], fov: 40,
     sees: 'hero', song: 'the settling', what: 'his face, the stone\'s light on it' },
   { at: 52, from: [10, 14, 16], to: [12, 16, 20], look: [0, 2, -2], fov: 55,
     song: 'the fade to silence', what: 'final wide: the chamber awake; the views glide back to him' },
@@ -183,6 +211,7 @@ function begin(saved: boolean): void {
   const still = lessMotion(), music = musicReady(WAKE_MUSIC.chamber);
   if (music) cueMusic(WAKE_MUSIC.chamber);
   G.player.seize(CHAMBER_WAKING.for + 2);
+  G.player.inScene = true;
   G.player.pos.x = 0;
   G.player.pos.z = WALK.from;
   G.player.facing = WALK.facing;
@@ -202,6 +231,7 @@ function finish(): void {
   G.player.scenePose = null;
   G.player.sceneStep = null;
   G.player.seizedUntil = -1;
+  G.player.inScene = false;
   for (const light of w.lights) release(light);
   stageCamera(null, false, CHAMBER_WAKING.back);
   showUi(true);
@@ -245,7 +275,7 @@ function poseAt(t: number, look: Vec3 | null, dt: number): PoseNow {
   let k = 0;
   while (k + 1 < POSE_KEYS.length && POSE_KEYS[k + 1][0] <= t) k++;
   const [at, to] = POSE_KEYS[k], from = k > 0 ? POSE_KEYS[k - 1][1] : to;
-  const walking = Math.min(ease(t, WALK.at - 0.4, WALK.at), 1 - ease(t, WALK.end, WALK.end + 0.5));
+  const walking = Math.min(ease(t, WALKED.at - 0.4, WALKED.at), 1 - ease(t, WALKED.end, WALKED.end + 0.5));
   const weight = Math.min(ease(t, 0, 0.8), 1 - walking, 1 - ease(t, CHAMBER_WAKING.for - 1.2, CHAMBER_WAKING.for));
   return { from, to, mix: ease(t, at, at + POSE_EASE), weight, look, dt };
 }
@@ -394,16 +424,20 @@ function tick(dt: number): void {
   CHAMBER_WAKE.look = lookAt(t, w.still);
   p.scenePose = poseAt(t, lookOn(w, t, dt), dt);
   liftScene(chamberLightAt(t));
-  // (held at the mouth peeking, walked out on his own legs, then held where he stopped, facing the stone)
-  const out = t >= WALK.at && t < WALK.end + 0.6 && p.pos.z > WALK.to;
-  p.sceneStep = out ? _walk.set(0, 0, -(WALK.from - WALK.to) / (WALK.end - WALK.at)) : null;
-  if (t < WALK.at) p.pos.z = WALK.from;
-  if (w.held !== null) p.pos.z = t < WALK.at ? WALK.from : t >= WALK.end ? WALK.to : p.pos.z;
+  // (held at the mouth peeking, walked out on his own legs a leg at a time, then held where he stopped, facing the
+  // stone; each leg's step aimed at where its line has him, so he ends each where it ends)
+  const leg = legAt(t);
+  const behind = walkedTo(t) - p.pos.z;
+  p.sceneStep = leg ? _walk.set(0, 0, (leg.to - leg.from) / (leg.end - leg.at) + behind * LEG_CATCH) : null;
+  // (off a leg, or held by the lab, he stands where the walk has him)
+  if (w.held !== null || !leg) p.pos.z = walkedTo(t);
   p.pos.x = 0;
   p.facing = WALK.facing;
   moments(w, t);
 }
 const _walk = new Vec3();
+/** how hard a leg's step pulls him back onto its line (1/s): his own steering lags the step a little */
+const LEG_CATCH = 2;
 CHAMBER_WAKE.tick = tick;
 CHAMBER_WAKE.isAwake = chamberAwake;
 

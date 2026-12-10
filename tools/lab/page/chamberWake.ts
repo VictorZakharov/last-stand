@@ -21,6 +21,8 @@
 // one with no dance, his head turned as round 22's: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3, type Mesh, type Node, type UnlitMaterial } from './sceneApi.ts';
+import { SCENE_STOW } from '../../../src/entities/floatPose';
+import { STONE } from '../../../src/data/houses/trials';
 import { G } from '../../../src/state';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { villageObject } from '../../../src/game/village';
@@ -46,7 +48,7 @@ import { toVillage } from './village';
 import { heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotToRead } from './shotFrames';
 
 /** Which canary `lab chamberwake` plays, if one. */
-export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame';
+export type ChamberWakeCanary = 'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow';
 /** What `lab chamberwake` is asked. */
 export interface ChamberWakeOptions { canary: ChamberWakeCanary | null }
 
@@ -273,6 +275,47 @@ const HAND_MOMENTS: readonly HandMoment[] = [
   { at: 4.0, name: 'peek' }, { at: 20.0, name: 'stand' }, { at: 32.0, name: 'brace' }, { at: 44.8, name: 'shift' },
 ];
 
+/** his walk out as round 23 asks it: no faster than `fastest` m/s (his pace is 6.4), a pause of at least `pause` s
+ *  between steps, at most `far` m out from the mouth and at least `short` m short of the stone */
+const WALK_ASKED = { from: 5.5, to: 11, fastest: 2.2, still: 0.05, pause: 0.5, far: 5.5, short: 10 } as const;
+
+/** His walk out read frame by frame (the cutscene's clock held a frame further each frame): his fastest pace, his
+ *  longest pause between steps, how far out he went and how far short of the stone he stopped. */
+async function walkRead(lab: Lab): Promise<{ fastest: number; pause: number; out: number; short: number }> {
+  const step = 1 / 60;
+  let fastest = 0, pause = 0, still = 0, moved = false, last: number | null = null, start = 0;
+  for (let t = WALK_ASKED.from; t <= WALK_ASKED.to; t += step) {
+    holdChamberWake(t);
+    await lab.step(1);
+    const z = G.player.pos.z;
+    if (last === null) start = z;
+    else {
+      const pace = Math.abs(z - last) / step;
+      fastest = Math.max(fastest, pace);
+      if (pace > WALK_ASKED.still) {
+        if (moved) pause = Math.max(pause, still);
+        moved = true;
+        still = 0;
+      } else if (moved) still += step;
+    }
+    last = z;
+  }
+  holdChamberWake(null);
+  const stone = Math.hypot(G.player.pos.x - STONE.x, (last ?? 0) - STONE.z);
+  return { fastest, pause, out: start - (last ?? start), short: stone };
+}
+
+/** His walk out against what round 23 asks of it. */
+async function walkCheck(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  const read = await walkRead(lab);
+  lines.push(`his walk out: at most ${read.fastest.toFixed(2)} m/s, a pause of ${read.pause.toFixed(2)} s between `
+    + `steps, ${read.out.toFixed(1)} m out, stopping ${read.short.toFixed(1)} m short of the stone`);
+  if (read.fastest > WALK_ASKED.fastest) problems.push(`his walk out goes ${read.fastest.toFixed(2)} m/s, a stroll`);
+  if (read.pause < WALK_ASKED.pause) problems.push(`his walk out pauses ${read.pause.toFixed(2)} s at most`);
+  if (read.out > WALK_ASKED.far) problems.push(`his walk out goes ${read.out.toFixed(1)} m`);
+  if (read.short < WALK_ASKED.short) problems.push(`his walk out stops ${read.short.toFixed(1)} m from the stone`);
+}
+
 /** His head's turn every frame of the cutscene, against his chest (round 23: capped, eased; none while he walks). */
 async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise<boolean> {
   const read = await headTurns(lab, holdChamberWake, 0, CHAMBER_WAKING.for);
@@ -286,7 +329,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, the shards
  *  woken one by one. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'head' | 'frame'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   await lab.reduceMotion(false);
   if (canary === 'smooth') {
@@ -315,6 +358,13 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'dance' | 'hea
       k, subject: shot.sees === 'hero' ? heroSubject() : null, hold: () => holdChamberWake((shot.at + shotEnd(k, false)) / 2),
     }));
     await shotFramesCanary(lab, shots, lines, problems);
+  } else if (canary === 'stow') {
+    SCENE_STOW.whole = false;
+    const seen: string[] = [];
+    await headCheck(lab, lines, seen).finally(() => { SCENE_STOW.whole = true; });
+    const caught = seen.some((wrong) => wrong.startsWith('what he carries'));
+    lines.push(`canary: his gear put away by the pose's weight alone: ${caught ? 'caught' : 'missed'}`);
+    if (!caught) problems.push('canary: gear shown as the chamber waking began and ended read as put away');
   } else if (canary === 'head') {
     SCENE_LOOK.wide = true;
     const seen: string[] = [];
@@ -340,7 +390,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
   await intoChamber(lab);
   await lab.step(SETTLE);
-  const motion = ['smooth', 'look', 'dance', 'head', 'frame'] as const;
+  const motion = ['smooth', 'look', 'dance', 'head', 'frame', 'stow'] as const;
   if (motion.some((canary) => canary === options.canary)) {
     return motionCanary(lab, options.canary as typeof motion[number]);
   }
@@ -419,6 +469,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
     moments.push(await lab.screen(`chamberwake-shot-${String(k + 1).padStart(2, '0')}`,
       [`${mid.toFixed(1)} s: ${shot.what} (${shot.song}); pose ${walking ? 'walking' : posed}`]));
   }
+  await walkCheck(lab, lines, problems);
   moments.push(...await handsClose(lab, 'chamberwake', HAND_MOMENTS, holdChamberWake, lines, problems));
   const settled = shownNow();
   lines.push(`at the song's end: ${said(settled)}`);

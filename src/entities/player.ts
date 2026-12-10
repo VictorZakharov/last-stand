@@ -37,7 +37,7 @@ import { resolveProps } from '../world/collision';
 import { cursorRay, input, isDown, wasPressed } from '../core/input';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { floatText } from '../ui/floaters';
-import { floatLimbs, openHands, PutAway } from './floatPose';
+import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
 import { LAND, landLimbs } from './landPose';
 import { poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
@@ -404,6 +404,9 @@ export class Player {
   /** how far he floats weightless (0 to 1: the Trial's rise; entities/floatPose.ts): his limbs hanging loose and
    *  swaying, what he carries put away and his hands open */
   float = 0;
+  /** a cutscene holds him (the wakings, the Trial's rise and its way back): what he carries stays put away and his
+   *  hands open for all of it, set as it seizes him and let go as it lets him go */
+  inScene = false;
   private readonly putAway = new PutAway();
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
@@ -750,6 +753,7 @@ export class Player {
     this.shrink = 0;
     this.drift.x = this.drift.z = 0;
     this.float = 0;
+    this.inScene = false;
     this.putAway.bringBack();
     this.lastLowEnergy = 0;
     this.cooldowns.clear();
@@ -1892,7 +1896,7 @@ export class Player {
       // (a cutscene's pose, over all of it)
       if (this.scenePose && this.model.joints) poseLimbs(this.model.joints, this.scenePose);
       // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
-      const stowed = Math.max(this.float, this.scenePose?.weight ?? 0);
+      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, this.scenePose?.weight ?? 0);
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
         openHands(this.model.hands, stowed, t, this.scenePose ? poseCurl(this.scenePose) : undefined);
