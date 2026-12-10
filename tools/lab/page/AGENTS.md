@@ -104,6 +104,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   and the fight off through it, each one's eyes lit as drawn (its slit material's glow, `userData.slit`), each
   shot's guardians in frame and seen in it (`shotFrames.ts`), the camera slow and clear; with less motion, and
   skipped. Its first shots looked out from inside the columns' ring at a man's height and a column stood in each.
+  Round 24: from the way down's black to the intro's first frame it counts every frame drawn lit (`frameDarkened`
+  under 0.99), with motion, with less and on the skip's: none, where the way lit his own view for 59 first.
 - `digits.ts`: the old style's canary takes the lining faces away and puts them back as it ends (`plantOldStyle`):
   deleted for good, every state after it in a run read its digits old style, the choice's chips among them. Text
   in a `.kit-mirror` isn't the page's to show (the kit draws its words): read there, the dev panel's page copy

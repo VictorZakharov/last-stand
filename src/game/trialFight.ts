@@ -95,7 +95,10 @@ export async function beginTrial(): Promise<void> {
   }
   started.stage = 'going';
   // (readied under the dark: the rise and his being swallowed play on what's built, and nothing builds while seen)
-  await riseToDeep(TRIAL_HOLD.untilLit ? null : () => fightOn(started), TRIAL_HOLD.readyFirst ? null : ready);
+  // (going down for the fight, the screen is left black for the intro to light on its first shot: lit by the way, his
+  // own view showed for a second before it, round 24; `INTRO_HOLD.lateCut`, `lab trialintro`'s canary, lights it so)
+  const keepDark = TRIAL_HOLD.untilLit && !INTRO_HOLD.lateCut;
+  await riseToDeep(TRIAL_HOLD.untilLit ? null : () => fightOn(started), TRIAL_HOLD.readyFirst ? null : ready, keepDark);
   if (fight !== started || (G.arena.room as RoomId | null) !== DEEP) { if (fight === started) endTrial(); return; }
   if (started.stage === 'going') fightOn(started);
 }
@@ -120,7 +123,8 @@ function fightOn(started: Fight): void {
   deepstone.startAction('dormant', 3600);
   started.deepstone = deepstone;
   started.foes.push(deepstone);
-  playIntro(started.foes.slice(0, TRIAL_ARENA.sentinels.length), deepstone, () => fightBegins(started));
+  const sentinels = started.foes.slice(0, TRIAL_ARENA.sentinels.length);
+  playIntro(sentinels, deepstone, () => fightBegins(started), TRIAL_HOLD.untilLit && !INTRO_HOLD.lateCut);
 }
 
 /** The fight begun once the intro's over: each sentinel waking in its turn from now, its clock from now (`TRIAL.on`). */
@@ -140,8 +144,9 @@ function fightBegins(started: Fight): void {
 }
 
 /** For a harness (`lab trialintro --canary`): the fight's clock from the intro's start, as if it weren't there, so
- *  the first Sentinel wakes through it. */
-export const INTRO_HOLD = { oldClock: false };
+ *  the first Sentinel wakes through it; and (`--canary cut`) the way down lit on his own view before the intro, as
+ *  before round 24. */
+export const INTRO_HOLD = { oldClock: false, lateCut: false };
 
 /** The Guardian rising off its knee behind the stone: its wake's effects (`guardianWakeAt`) and its banner. */
 function deepstoneComes(f: Fight): void {

@@ -118,6 +118,8 @@ interface Way {
   /** what's readied under the dark before he's put down (the Deep built and its foes warmed), begun as the dark holds,
    *  and whether it's done */
   ready?: (() => Promise<void>) | null; readying?: Promise<void> | null; readied?: boolean;
+  /** ended still dark, the screen left black for what follows to light (the Deep's intro, on its own first shot) */
+  keepDark?: boolean;
 }
 let way: Way | null = null;
 /** the light held on him while he rises, and where it stands */
@@ -201,8 +203,13 @@ function riseSide(): number {
 /** Begin's way to the Trial: risen from the chamber, drawn into the stone and put down in the Guardian's Deep. Resolves
  *  once he's there and the screen is lit again (or the way was cut short: `cutShort`); `onDown`, if given, as he's
  *  put down there under the dark (the fight's canary alone: `TRIAL_HOLD`); `ready`, if given, begun as the dark holds
- *  and waited for there, the screen held dark, before he's put down: the Deep is never shown before it's built. */
-export function riseToDeep(onDown: (() => void) | null = null, ready: (() => Promise<void>) | null = null): Promise<void> {
+ *  and waited for there, the screen held dark, before he's put down: the Deep is never shown before it's built. With
+ *  `keepDark` it resolves once the dark has held, the screen still black, for the intro to light on its first shot
+ *  (round 24, Kenneth: "it should not show the character view at all, it should go right to the cutscene"): lit by
+ *  the way, his own view showed through the veil's second before the intro took the camera. */
+export function riseToDeep(
+  onDown: (() => void) | null = null, ready: (() => Promise<void>) | null = null, keepDark = false,
+): Promise<void> {
   return new Promise((done) => {
     const lifted = !still();
     if (lifted) {
@@ -213,7 +220,7 @@ export function riseToDeep(onDown: (() => void) | null = null, ready: (() => Pro
     const shot = lifted ? { pos: new Vec3(), look: new Vec3(), fov: RISE_SHOT.fov, glide: RISE_SHOT.glide } : null;
     // (the first frame of the shot cut to: the rise's begins wide on the two of them)
     begin({ step: { kind: lifted ? 'rising' : 'dark', at: G.time }, to: 'trialsDeep', stand: null, done, shot,
-      thrown: false, onDark: null, onDown, ready });
+      thrown: false, onDark: null, onDown, ready, keepDark });
     // (with less motion the suck's climax on the frame gone dark; with motion as he's swallowed: `updateRise`)
     if (!lifted) playWaySound('suckIn', VEIL.dark);
     if (shot && way) {
@@ -504,6 +511,16 @@ function finish(w: Way): void {
   w.done();
 }
 
+/** The way ended still dark (`Way.keepDark`): let down as `finish` does, the camera cut to his own view under the
+ *  black, the screen and the panels left as they are for what follows to light and show. */
+function finishDark(w: Way): void {
+  G.player.land = 0;
+  crackStone(0);
+  letDown(false);
+  way = null;
+  w.done();
+}
+
 /** Whether a skip was pressed on a shot (Space, Enter, a click), the way taken past it: the rise straight on to the
  *  dark, the throw back to his own view. The press is spent, so it casts or uses nothing. */
 function skipped(w: Way): boolean {
@@ -566,6 +583,10 @@ export function updateRise(dt: number): void {
         putDown(w.to, w.stand);
         w.onDown?.();
         if (w.thrown) inTheStone(w);
+      }
+      if (since >= VEIL.hold && w.keepDark) {
+        finishDark(w);
+        break;
       }
       if (since >= VEIL.hold) {
         w.step = { kind: 'light', at: G.time };

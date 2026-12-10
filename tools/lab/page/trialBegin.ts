@@ -2,9 +2,9 @@
 // should not begin until you actually begin trial"). Read frame by frame, as the game sends it out:
 // - in the chamber, and with the Deep built and walked into without Begin (as `?go=boss` loads it, and the lab's
 //   own boots do): no trial foe in the world, the fight's flag off, the Deep's fight music not wanted;
-// - Begin pressed on the stone's card, with motion: the rise, the stone's black hole, the dark, the Deep lit. Till he
-//   stands in the Deep with the screen lit again and the way done, none of the fight: no foe, no flag, no music; and
-//   no guardian awake before `TRIAL_FIGHT.firstWake` after that;
+// - Begin pressed on the stone's card, with motion: the rise, the stone's black hole, the dark, the Deep lit by its
+//   intro (round 24). Till he stands in the Deep and the way is done, none of the fight: no foe, no flag, no music;
+//   and no guardian awake before `TRIAL_FIGHT.firstWake` after that;
 // - left by the Deep's way back and begun again: the guardians back on their plinths, all four asleep, no Guardian.
 // - the way's order (round 19: "Begin, levitate, full animation, sucked into the stone, dark screen with the Deep
 //   loading under it, fade up into the Deep"): the rise, the drawing in, the dark, then the Deep; nothing readied
@@ -117,8 +117,10 @@ const anyFight = (now: FightNow): boolean => now.foes > 0 || now.on || now.music
 const said = (now: FightNow): string =>
   `${now.foes} foes (${now.awake} awake), the fight ${now.on ? 'on' : 'off'}, the Deep's music ${now.music ? 'wanted' : 'not'}`;
 
-/** Whether he has arrived: in the Deep, the way done, the screen lit. */
-const arrived = (): boolean => G.arena.room === DEEP && !wayStep() && frameDarkened() < 0.01;
+/** Whether he has arrived: in the Deep and the way done. Since round 24 the way ends still black and the intro
+ *  lights the screen on its first shot (game/trialIntro.ts), so the guardians it shows stand as the black lifts: the
+ *  fight must not come before the way is done (its canary brings it as he's put down, the way still holding dark). */
+const arrived = (): boolean => G.arena.room === DEEP && !wayStep();
 
 /** Into the chamber by the sunken stair, as a player goes. */
 async function intoChamber(lab: Lab): Promise<void> {
@@ -195,7 +197,7 @@ async function begunAndWatched(lab: Lab, label: string, problems: string[], mome
   observer.disconnect();
   for (const task of tasks) taskSeen(way, task.start, task.ms);
   judgeWay(label, way, problems);
-  if (arrivedAt < 0) problems.push(`${label}: he never arrived in the Deep lit`);
+  if (arrivedAt < 0) problems.push(`${label}: he never arrived in the Deep`);
   if (cameAt < 0) problems.push(`${label}: the fight never came on`);
   if (early) problems.push(`${label}: the fight came before he had arrived: ${early}`);
   const leastWake = Math.round(TRIAL_FIGHT.firstWake * FPS * 0.9);
@@ -206,8 +208,8 @@ async function begunAndWatched(lab: Lab, label: string, problems: string[], mome
   return { arrivedAt, cameAt, wokeAt, way };
 }
 
-/** the way's steps as they must come, with motion (the Deep readied under 'held') */
-const WAY_ORDER = 'rising, drawn, held, light';
+/** the way's steps as they must come, with motion (the Deep readied under 'held', the intro lighting it after) */
+const WAY_ORDER = 'rising, drawn, held';
 
 /** The way's rules: its order, nothing readied while seen, the Deep never shown unreadied, no hitch seen. */
 function judgeWay(label: string, way: WayRead, problems: string[]): void {
@@ -249,7 +251,7 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
     const round = async (label: string): Promise<void> => {
       const at = await begunAndWatched(lab, label, problems, moments);
       const now = fightNow();
-      lines.push(`${label}: he arrived lit at frame ${at.arrivedAt}, the fight came at frame ${at.cameAt}, `
+      lines.push(`${label}: he arrived at frame ${at.arrivedAt}, the fight came at frame ${at.cameAt}, `
         + `the first guardian woke at frame ${at.wokeAt}; now ${said(now)}`);
       lines.push(`${label}: ${wayLine(at.way)}`);
     };

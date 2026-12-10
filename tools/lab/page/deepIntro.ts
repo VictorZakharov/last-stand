@@ -9,8 +9,11 @@
 //   the frame drawn with it shown against hidden), a picture at each shot's middle;
 // - then again with less motion, its shots still; and again skipped by Space part way: over at once, every guardian
 //   lit and the fight on.
+// - and from the moment the way down has gone black to the intro's first frame, no frame lit (round 24, Kenneth: "it
+//   should not show the character view at all, it should go right to the cutscene"): the way lit the screen on his
+//   own view for a second before the intro took the camera, so its first frame was his, not its first shot's.
 // Its canary starts the fight's clock with the intro (`INTRO_HOLD.oldClock`), so the first Sentinel wakes through it,
-// which must be caught.
+// and lights the way down before the intro as before round 24 (`INTRO_HOLD.lateCut`): both must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
@@ -24,6 +27,7 @@ import { TRIAL } from '../../../src/game/trialState';
 import { INTRO, introAt, introOn, SHOTS } from '../../../src/game/trialIntro';
 import { INTRO_HOLD, TRIAL_FIGHT } from '../../../src/game/trialFight';
 import { wayStep } from '../../../src/game/trialRise';
+import { frameDarkened } from '../../../src/core/renderer';
 
 /** What `lab trialintro` is asked. */
 export interface DeepIntroOptions { canary: boolean }
@@ -44,6 +48,8 @@ const WAIT_FRAMES = 2400;
 const LIT = 0.95;
 /** the slit's glow at full on a sleeping guardian (entities/models/deepstone.ts: 4 times its share) */
 const SLIT_FULL = 4;
+/** the darkening counted as black (the way's veil, `frameDarkened`): a frame under it is a frame shown */
+const BLACK = 0.99;
 /** frames into the intro the skip is pressed */
 const SKIP_AT = 120;
 
@@ -93,11 +99,40 @@ function shotAt(t: number): number {
   return k;
 }
 
-/** Begin pressed and the way down waited for, till the intro begins. */
+/** What the way down showed between its black and the intro: the frames drawn lit once the screen had gone black and
+ *  before the intro's first, and whether the intro's first frame was drawn on its own shot. */
+interface Cut { black: boolean; litBetween: number; firstOnShot: boolean }
+
+/** The last way down's cut to the intro, as `toIntro` read it. */
+let lastCut: Cut = { black: false, litBetween: 0, firstOnShot: false };
+
+/** Begin pressed and the way down waited for, till the intro begins: every frame from the black to it read
+ *  (`lastCut`). */
 async function toIntro(lab: Lab, seen: Seen): Promise<boolean> {
   if (!await begin(lab, seen)) return false;
-  await untilOnBrowserTime(lab, () => introOn() || (!wayStep() && TRIAL.on), WAIT_FRAMES, 'the intro never began', kept);
+  const cut: Cut = { black: false, litBetween: 0, firstOnShot: false };
+  lastCut = cut;
+  const watch = (): boolean => {
+    const dark = frameDarkened();
+    if (introOn()) {
+      cut.firstOnShot = cut.black && (introAt() ?? Infinity) < 0.5;
+      return true;
+    }
+    if (dark >= BLACK) cut.black = true;
+    else if (cut.black) cut.litBetween++;
+    return !wayStep() && TRIAL.on;
+  };
+  await untilOnBrowserTime(lab, watch, WAIT_FRAMES, 'the intro never began', kept);
   return introOn();
+}
+
+/** The cut from the way down's black to the intro: its line and its rule. */
+function judgedCut(name: string, cut: Cut, lines: string[], problems: string[]): void {
+  lines.push(`${name}: the way down black ${cut.black}, then ${cut.litBetween} frames lit before the intro, its first `
+    + `frame on its own shot ${cut.firstOnShot}`);
+  if (!cut.black) problems.push(`${name}: the way down never went black`);
+  if (cut.litBetween > 0) problems.push(`${name}: ${cut.litBetween} frames lit between the black and the intro`);
+  if (!cut.firstOnShot) problems.push(`${name}: the intro's first frame not on its first shot under the black`);
 }
 
 /** One run of the intro read frame by frame (`skipAt`: Space pressed that many frames in). */
@@ -207,6 +242,7 @@ async function skipRun(lab: Lab, seen: Seen, lines: string[], problems: string[]
     problems.push('the skip: the intro never began');
     return;
   }
+  judgedCut('the skip', lastCut, lines, problems);
   await readIntro(lab, 'trialintro-skip', SKIP_AT, seen.moments);
   const lit = guardians().map(litOf);
   const on = TRIAL.on, seconds = (SKIP_AT + 1) / 60;
@@ -224,21 +260,29 @@ export async function deepIntro(lab: Lab, options: DeepIntroOptions): Promise<Re
   const lines: string[] = [];
   const problems: string[] = [];
   INTRO_HOLD.oldClock = options.canary;
+  INTRO_HOLD.lateCut = options.canary;
   try {
     await intoChamber(lab);
     await lab.reduceMotion(false);
     if (!await toIntro(lab, seen)) problems.push('the intro never began');
-    else judged(await readIntro(lab, 'trialintro', null, seen.moments), 'with motion', false, lines, problems);
+    else {
+      judgedCut('with motion', lastCut, lines, problems);
+      judged(await readIntro(lab, 'trialintro', null, seen.moments), 'with motion', false, lines, problems);
+    }
     if (!options.canary) {
       await backUp(lab, seen);
       await lab.reduceMotion(true);
       if (!await toIntro(lab, seen)) problems.push('with less motion: the intro never began');
-      else judged(await readIntro(lab, 'trialintro-still', null, seen.moments), 'with less motion', true, lines, problems);
+      else {
+        judgedCut('with less motion', lastCut, lines, problems);
+        judged(await readIntro(lab, 'trialintro-still', null, seen.moments), 'with less motion', true, lines, problems);
+      }
       await backUp(lab, seen);
       await skipRun(lab, seen, lines, problems);
     }
   } finally {
     INTRO_HOLD.oldClock = false;
+    INTRO_HOLD.lateCut = false;
     await lab.reduceMotion(true);
     await toVillage(lab);
   }
@@ -246,6 +290,12 @@ export async function deepIntro(lab: Lab, options: DeepIntroOptions): Promise<Re
   const moments = seen.moments;
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caught = problems.some((problem) => problem.includes('woken through it'));
+  const cutCaught = problems.some((problem) => problem.includes('lit between the black and the intro'));
   lines.push(`canary (the fight's clock from the intro's start): ${caught ? 'caught, a Sentinel woken through it' : 'missed'}`);
-  return { text: lines.join('\n'), problems: caught ? [] : ['canary: a Sentinel woken through the intro went unseen'] };
+  lines.push(`canary (the way down lit on his view before the intro): ${cutCaught ? 'caught' : 'missed'}`);
+  const missed = [
+    ...(caught ? [] : ['canary: a Sentinel woken through the intro went unseen']),
+    ...(cutCaught ? [] : ['canary: his own view lit before the intro went unseen']),
+  ];
+  return { text: lines.join('\n'), problems: missed };
 }

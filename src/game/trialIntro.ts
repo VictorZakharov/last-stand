@@ -17,14 +17,14 @@ import { STONE } from '../data/houses/trials';
 import { TRIAL_ARENA } from '../data/trials';
 import { DEEPSTONE_LIGHT } from '../data/foes/deepstone';
 import type { Enemy } from '../entities/enemy';
-import { stageCamera, type Shot } from '../core/renderer';
+import { darkenFrame, stageCamera, type Shot } from '../core/renderer';
 import { spendPress, wasPressed } from '../core/input';
 import { flash } from '../fx/lights';
 import { TRIAL } from './trialState';
 import { showUi } from './trialRise';
 
 /** how long it plays (s), how long the views take the camera back (s), and the keys that skip it */
-export const INTRO = { for: 7.2, back: 1.6 };
+export const INTRO = { for: 7.2, back: 1.6, fadeIn: 1.0 };
 const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 
 /** A shot: when it starts (s), the eye moved from and to and what it looks at from and to, each as a place round the
@@ -60,6 +60,8 @@ export const KINDLE = { at: [0.6, 1.3, 3.0, 3.7, 5.4], over: 1.0 };
 interface Playing {
   sentinels: Enemy[]; deepstone: Enemy; began: number; shot: number; staged: Shot; done: () => void;
   lit: Set<number>; still: boolean;
+  /** lit from black over its first `INTRO.fadeIn` s (the way down left the screen dark for it) */
+  fades: boolean;
 }
 let playing: Playing | null = null;
 
@@ -87,10 +89,13 @@ function placeOf([angle, reach, up]: Round, into: Vec3): Vec3 {
 const guardiansOf = (p: Playing): Enemy[] => [...p.sentinels, p.deepstone];
 
 /** The intro begun over the guardians stood kneeling (`sentinels` in `TRIAL_ARENA.sentinels`' order); `done` once
- *  it's over or skipped. */
-export function playIntro(sentinels: Enemy[], deepstone: Enemy, done: () => void): void {
+ *  it's over or skipped; `fades`: the screen is black as it begins (the way down left it so), and lit on its first
+ *  shot, so no other view shows between the dark and the intro. */
+export function playIntro(sentinels: Enemy[], deepstone: Enemy, done: () => void, fades = false): void {
   const staged: Shot = { pos: new Vec3(), look: new Vec3(), fov: SHOTS[0].fov, glide: 30 };
-  playing = { sentinels, deepstone, began: G.time, shot: -1, staged, done, lit: new Set(), still: lessMotion() };
+  playing = {
+    sentinels, deepstone, began: G.time, shot: -1, staged, done, lit: new Set(), still: lessMotion(), fades,
+  };
   for (const e of guardiansOf(playing)) e.brain.kindle = 0;
   TRIAL.intro = true;
   G.player.seize(INTRO.for + 1);
@@ -112,6 +117,7 @@ export function updateIntro(): void {
   }
   stage(p, t);
   kindle(p, t);
+  if (p.fades) darkenFrame(1 - smooth(t / INTRO.fadeIn));
 }
 
 /** The shot at `t` staged: cut to as it starts, moved slowly along it (held still with less motion). */
@@ -147,6 +153,7 @@ function kindle(p: Playing, t: number): void {
 /** Its end (or a skip): every guardian lit, the views given back by a glide, the panels back, the fight begun. */
 function finish(p: Playing): void {
   playing = null;
+  if (p.fades) darkenFrame(0);
   for (const e of guardiansOf(p)) e.brain.kindle = 1;
   TRIAL.intro = false;
   G.player.seizedUntil = -1;
@@ -159,6 +166,7 @@ function finish(p: Playing): void {
 /** The intro let go as the trial ends under it (called off, a run begun): nothing of it done. */
 export function endIntro(): void {
   if (!playing) return;
+  if (playing.fades) darkenFrame(0);
   playing = null;
   TRIAL.intro = false;
   G.player.seizedUntil = -1;

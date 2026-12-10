@@ -192,7 +192,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   click skips it, every guardian lit; with less motion its shots are still. The Deep's music plays through it
   (`TRIAL.intro`). An action's cleanup runs only when it's cut short, so the Guardian's entrance lets it be struck
   by an event at its end too: spawned at its coming, its spawn's end had done it. `lab trialintro` (`--canary`: the
-  fight's clock from the intro's start, `INTRO_HOLD.oldClock`).
+  fight's clock from the intro's start, `INTRO_HOLD.oldClock`). Round 24 (Kenneth: "it should not show the character
+  view at all, it should go right to the cutscene"): the way down ends still black (`riseToDeep`'s `keepDark`,
+  `finishDark`) and the intro lights the screen over its first shot (`INTRO.fadeIn`, `darkenFrame`): lit by the way
+  first, his own view showed for 59 frames before the intro took the camera; `lab trialintro` counts the frames lit
+  between the black and the intro (0; its canary, `INTRO_HOLD.lateCut`, the old way). `lab trialbegin` now counts him
+  arrived as the way is done, under that black.
 - `trialReward.ts`: the Trial's reward (round 19): the first win with a hero earns his class's skill named in
   `data/trialRewards.ts`, kept in his profile (`trialSkills`, `loot/earnedSkills.ts`), once. Till then it's locked
   (`Player.locked`): out of his book, off its key, refused by a binding; a class's Trial skill is listed last on its
