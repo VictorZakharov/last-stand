@@ -22,6 +22,7 @@ import { playWaySound } from '../core/sounds/trialWay';
 import { pr1286RuinsAsked } from '../loot/pr1130Trials'; // PR 1286's test states: to remove, unbind these lines only
 import { LOCK_HANDLED } from './rooms';
 import { saySealed } from '../ui/sealedDoorMark';
+import { discover, discovered, forgetDiscovered, type Discovery } from './discovered';
 
 declare module '../data/village' {
   interface VillageUses { trialStone: true }
@@ -54,6 +55,10 @@ export interface TrialsQuestApi {
   open: () => boolean;
   /** for a harness: this hero's ruins put in a state (dormant: the quest not begun; key: begun, the door shut; open) */
   setRuins: (state: RuinsState) => void;
+  /** whether the player has seen a discovery's cutscene, with any hero (game/discovered.ts, round 25) */
+  discovered: (scene: Discovery) => boolean;
+  /** for a harness and the owner's tests: a discovery forgotten (all with none), so its cutscene plays again */
+  forgetDiscovered: (scene?: Discovery) => void;
 }
 
 /** where a hero's ruins stand: the quest not begun (dormant, sealed), begun with the key in hand (still dormant, the
@@ -128,22 +133,25 @@ let pageWoke = false;
 /** For PR 1286's `?go=` and the lab's pages that go down: the chamber taken as awake for this page. */
 export function wakeChamberForPage(): void { pageWoke = true; }
 
-/** The Stone Chamber awake: woken by his first way down (for good, saved), or for the page. */
-export const chamberAwake = (): boolean => trialsOf().woke === true || pageWoke;
+/** The Stone Chamber awake: woken by his first way down (for good, saved), or for the page, or by the player's first
+ *  way down with any hero (round 25: "you only discover it once", game/discovered.ts). */
+export const chamberAwake = (): boolean => trialsOf().woke === true || pageWoke || discovered('chamber');
 
 /** The chamber woken for good (game/chamberWake.ts, as its cutscene begins: a cutscene cut short or a page closed
  *  leaves it awake). */
 export function wakeChamber(): void {
+  discover('chamber');
   const q = trialsOf();
   if (q.woke) return;
   q.woke = true;
   save();
 }
 
-/** what turns the key in the door, the cutscene's (game/ruinsWake.ts registers it; none: opened at once) */
-let turnKey: (() => void) | null = null;
+/** what turns the key in the door, the cutscene's (game/ruinsWake.ts registers it; none: opened at once); it says
+ *  whether the door opened at once, with no cutscene (the player has seen it with another hero: round 25) */
+let turnKey: (() => boolean) | null = null;
 /** The key's turning in the sunken door, as game/ruinsWake.ts plays it. */
-export function onKeyTurned(turn: () => void): void { turnKey = turn; }
+export function onKeyTurned(turn: () => boolean): void { turnKey = turn; }
 
 function save(): void {
   saveProfile(G.profile);
@@ -180,8 +188,8 @@ export function trialsLock(): string | null {
       openRuins();
       return null;
     }
-    turnKey();
-    return LOCK_HANDLED;
+    // (opened at once, the ruins already discovered: he goes down as the key turns)
+    return turnKey() ? null : LOCK_HANDLED;
   }
   rubbleSounds.shut();
   saySealed(trialsAvailable() ? 'hollis' : 'wave');
@@ -227,6 +235,8 @@ villageUse('trialStone', {
     putRuins(trialsOf(), state);
     save();
   },
+  discovered,
+  forgetDiscovered,
 };
 
 // (gone back up the stair: the teleport's onset on the cut, as coming down)

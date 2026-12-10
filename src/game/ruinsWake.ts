@@ -47,6 +47,7 @@ import { STAIR_BACK, STAIR_FOOT } from '../world/trials/stair';
 import { SceneClock } from './sceneClock';
 import { showUi } from './trialRise';
 import { hasRuinsKey, onKeyTurned, openRuins, openRuinsForPage, ruinsOpen } from './trialsQuest';
+import { discover, discovered } from './discovered';
 
 /** the cutscene's length (s: the song's) and how long the views take to glide back at its end (s) */
 export const WAKE = { for: 39.85, back: 1.8 } as const;
@@ -680,12 +681,17 @@ function labelDoor(): void {
   crack.verb = keyed ? RUINS_KEY.verb : shut ? RUINS_KEY.tryIt : plain.verb;
 }
 
-// (the key turned in the door by this game's hero: opened for good, the party told, the cutscene begun)
+// (the key turned in the door by this game's hero: opened for good, the party told, the cutscene begun, once for the
+// player: seen with another hero, the door opens at once and he goes down, round 25's game/discovered.ts)
 onKeyTurned(() => {
-  if (waking) return;
+  if (waking) return false;
+  const seen = discovered('ruins');
   openRuins();
   if (isCoop()) sendTavern({ t: 'ruinsWoke' });
+  if (seen) return true;
+  discover('ruins');
   begin(G.player, true);
+  return false;
 });
 
 // (a partner's hero turned his key: played round him if this game's hero is near and free, the ruins woken here for
@@ -696,6 +702,9 @@ onMessages(['ruinsWoke'], (_m, _from, by) => {
   openRuinsForPage();
   const p = G.player, at = world(0, 0, 0);
   if (wasOpen || !by || waking || p.seized || Math.hypot(p.pos.x - at.x, p.pos.z - at.z) > PARTY_NEAR) return;
+  // (seen once by this player, as his own waking: never again for him)
+  if (discovered('ruins')) return;
+  discover('ruins');
   begin(by, false);
 });
 
