@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['dormant', 'smooth', 'look', 'hush', 'head', 'frame', 'stow'];
+const CANARIES = ['dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow'];
 
 /** `lab ruinswake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -17,7 +17,8 @@ export default {
     + 'off his chest, turning faster than 90 a second or rolled past 6, and nothing he carries shown, frame by frame '
     + 'through it all; every shot\'s frame not near black (its perceived lightness 0.05 or more) with what it shows '
     + '(the hero, the key) in it. `--canary dormant` draws the dormant ruins awake and lets go of the lock, `smooth` '
-    + 'reads the clock raw, `look` leaves his head alone, `hush` lets the silence go, `head` turns his head as round '
+    + 'reads the clock raw, `look` leaves his head alone, `wait` turns the ruins\' waiting song off, '
+    + '`head` turns his head as round '
     + '22 did, `frame` turns every camera away and darkens the frame, `stow` puts his gear away by the pose\'s weight '
     + 'alone: each must be caught',
   help: 'the ruins dormant, the Sunken Key\'s prompt, the awakening shot by shot, the ruins woken',

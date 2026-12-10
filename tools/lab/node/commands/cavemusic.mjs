@@ -4,13 +4,14 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab cavemusic`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the music round the way down (round 23): nothing heard by the stair after the ruins\' waking, nor once '
-    + 'the quest is put back; then the chamber\'s track in to 90% within 1.5 s of the game\'s time on every way '
-    + 'down (the first, the door already open, `?go=cave`), never another louder; `--canary` gives it the lobby\'s '
-    + '3 s fade, which every way must catch',
-  help: 'the music hushed after the ruins\' waking and the cave\'s track in short on every way down',
+  summary: 'the music round the way down (rounds 23, 24): the ruins\' waiting song alone by the stair after their '
+    + 'waking, in within 2.5 s and held as the quest moves on; then the chamber\'s track in to 90% within 1.5 s of '
+    + 'the game\'s time on every way down (the first, the door already open, `?go=cave`), never another louder, '
+    + 'the waiting song gone within 1.3 s and no village tune between; `--canary` gives the chamber\'s track the '
+    + 'lobby\'s 3 s fade, which every way must catch, and turns the waiting song off, which the stair must catch',
+  help: 'the ruins\' waiting song after their waking and the cave\'s track in short on every way down',
   options: {
-    canary: { kind: 'switch', help: 'the lobby\'s 3 s fade on the chamber\'s track: every way must catch it' },
+    canary: { kind: 'switch', help: 'the lobby\'s 3 s fade on the chamber\'s track and the waiting song off: each must be caught' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

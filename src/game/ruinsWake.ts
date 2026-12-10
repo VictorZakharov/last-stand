@@ -17,14 +17,15 @@
 // small turn of his forearm, then lifted off it in a ring of motes and carried to the lock as by a field (`KEY`);
 // each stone lifted, hovering, flown home and settled (`FLIGHT`); the lanterns lit one by one from the stair out; the
 // rubble lifted and burst away; the ruins' light rising from a gloom to past its own after the portal (`LIGHT_ARC`);
-// and no music after it until he goes down or walks away (`HUSH`: the village's tune back at once broke the spell).
+// and no village tune after it by the open ruins (round 22: back at once it broke the spell), their own waiting song
+// there instead (round 24, `RUINS_WAIT_AT`) until he goes down or walks away.
 // Co-op: the turn is judged by the turning hero's own game alone (its hero, `dealsDamage`'s rule: his key, his door);
 // a partner's game hears it and, its hero in the village near the ruins and free, plays the same cutscene round the
 // partner's hero, and wakes its ruins for the visit (`openRuinsForPage`: its own hero's quest is his own).
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CRACK, CRACK_OUT, RUINS_KEY } from '../data/trials';
-import { WAKE_MUSIC, type TrackId } from '../data/music';
+import { RUINS_WAIT, WAKE_MUSIC, type TrackId } from '../data/music';
 import { VILLAGE_OBJECTS } from '../data/village';
 import { CHAMBER } from '../data/trials';
 import { liftScene, stageCamera, type Shot } from '../core/renderer';
@@ -50,10 +51,15 @@ export const WAKE = { for: 39.85, back: 1.8 } as const;
 /** how near the ruins a partner's hero must stand for this game to play a partner's waking (m), and the fade of the
  *  music into the cutscene and out of it after (s) */
 const PARTY_NEAR = 40, FADE = { in: 0.05, out: 1.2 } as const;
-/** after it, no music (round 22, Kenneth: "do NOT go back to the village music, it ruins the vibe... until the hero
- *  enters the ruins"): held while he stays within \`leave\` m of the stair's head in the village; going down (the
- *  chamber's own music then), walking away, or a run ends it */
-const HUSH = { leave: 32, fade: { in: 0.05, out: 2.5 } } as const;
+/** by the open ruins, their waiting song (round 24, Glass-Bedded Ruins, data/music.ts `RUINS_WAIT`), where round 22
+ *  had silence (Kenneth: "do NOT go back to the village music, it ruins the vibe... until the hero enters the
+ *  ruins"): from the waking's end, and whenever he comes back to them open, within `near` m of the stair's head in
+ *  the village, let go past `leave` (the margin keeps a walk along the edge from swapping the tunes back and forth),
+ *  the village's tune silent while it plays. In over `fade.in` s, out over `fade.out` as he goes down (the cave's
+ *  track coming in over its own second meanwhile: game/caveMusic.ts) or walks off; held silent where it was while the
+ *  game is paused, and never cued, so nothing (a quest's state changed, the pause let go) starts it again from its
+ *  top. Kept decoded within `ready` m, and while the key's in his hand. `off` is a harness's (round 22's silence). */
+export const RUINS_WAIT_AT = { near: 28, leave: 32, ready: 64, fade: { in: 2, out: 1 }, off: false };
 /** keys that skip it */
 const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 
@@ -189,8 +195,8 @@ interface Waking {
   look: Vec3 | null;
 }
 let waking: Waking | null = null;
-/** whether the music is held off after it (`HUSH`) */
-let hushed = false;
+/** whether he's by the open ruins, their waiting song wanted (`RUINS_WAIT_AT`) */
+let waiting = false;
 
 /** Whether the waking plays now (for the lab and the village, which keep the object's use off meanwhile). */
 export const wakingNow = (): boolean => waking !== null;
@@ -212,7 +218,6 @@ function begin(hero: Player, own: boolean): void {
   if (waking) return;
   const still = lessMotion(), music = musicReady(WAKE_MUSIC.ruins);
   if (music) cueMusic(WAKE_MUSIC.ruins);
-  hushed = false;
   const at = world(0, 0, CRACK_OUT);
   G.player.seize(WAKE.for + 2);
   G.player.inScene = true;
@@ -242,7 +247,7 @@ function finish(): void {
   for (const light of w.lights) release(light);
   stageCamera(null, false, WAKE.back);
   showUi(true);
-  hushed = true;
+  waiting = true;
 }
 
 /** The shot playing at `t` (its index in `SHOTS`). */
@@ -679,34 +684,40 @@ onMessages(['ruinsWoke'], (_m, _from, by) => {
   begin(by, false);
 });
 
-/** Whether the music is held off after the waking now: let go as he goes down (a room), walks off past `HUSH.leave`,
- *  or a run begins. */
-function stillHushed(): boolean {
-  if (!hushed) return false;
-  const p = G.player?.pos, head = world(0, 0, 0, _a);
-  const away = !p || Math.hypot(p.x - head.x, p.z - head.z) > HUSH.leave;
-  if (G.mode !== 'menu' || G.arena?.room || away) hushed = false;
-  return hushed;
+/** How far his hero stands from the stair's head in the village (m), or null where he isn't in it (a room, a run). */
+function fromStair(): number | null {
+  const p = G.player?.pos;
+  if (!p || G.mode !== 'menu' || G.arena?.room) return null;
+  const head = world(0, 0, 0, _a);
+  return Math.hypot(p.x - head.x, p.z - head.z);
 }
 
-/** The music while the waking plays (its song, played once from its top), none after it while he waits by the ruins,
- *  else none of its own. */
+/** Whether the ruins' waiting song is wanted now (`RUINS_WAIT_AT`): taken up within `near`, let go past `leave`. */
+function waitingNow(): boolean {
+  const away = fromStair();
+  if (RUINS_WAIT_AT.off || waking || !ruinsOpen() || away === null) return (waiting = false);
+  if (away <= RUINS_WAIT_AT.near) waiting = true;
+  else if (away > RUINS_WAIT_AT.leave) waiting = false;
+  return waiting;
+}
+
+/** The music while the waking plays (its song, played once from its top), the ruins' waiting song by them open (none
+ *  while paused), else none of its own. */
 export function wakeMusic(): MusicWanted | null {
-  if (stillHushed()) return { track: null, fade: HUSH.fade, ready: [] };
+  if (waitingNow()) return { track: G.paused ? null : RUINS_WAIT, fade: RUINS_WAIT_AT.fade, ready: [RUINS_WAIT] };
   if (!waking || !waking.music) return null;
-  return { track: WAKE_MUSIC.ruins, fade: FADE, ready: [WAKE_MUSIC.ruins] };
+  return { track: WAKE_MUSIC.ruins, fade: FADE, ready: [WAKE_MUSIC.ruins, RUINS_WAIT] };
 }
 
-/** Whether the music is held off after the waking (for a harness: `lab ruinswake`'s hush). */
-export const wakeHushed = (): boolean => hushed;
-
-/** For a harness (`--canary hush`): the hush let go at once, as it was (the village's tune back after it). */
-export function dropHush(): void { hushed = false; }
+/** Whether the ruins' waiting song is wanted (for a harness: `lab ruinswake`, `lab cavemusic`). */
+export const ruinsWaiting = (): boolean => waiting;
 
 /** The tracks to keep decoded in the village: the waking's song while the key's in his hand and the door shut, so it
- *  starts with the cutscene. */
+ *  starts with the cutscene, and the waiting song with it, or near the ruins open. */
 export function wakeReady(): TrackId[] {
-  return hasRuinsKey() && !ruinsOpen() ? [WAKE_MUSIC.ruins] : [];
+  if (hasRuinsKey() && !ruinsOpen()) return [WAKE_MUSIC.ruins, RUINS_WAIT];
+  const away = fromStair();
+  return ruinsOpen() && away !== null && away < RUINS_WAIT_AT.ready ? [RUINS_WAIT] : [];
 }
 
 /** For a harness (`lab ruinswake`): the waking begun round this game's hero with its clock held at `t` (s), or moved

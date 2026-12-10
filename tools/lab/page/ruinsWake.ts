@@ -11,23 +11,26 @@
 //   must begin it and leave him held, and Space, which must skip it and give him back with the ruins open;
 // - alive: every rune lit, the depths' light held, the lanterns lit, the door open, the portal turning;
 // - round 22: a flying stone's steps smooth on a song clock stepped as the browser's (`sceneMotion.ts`), and no
-//   music after it while he waits by the ruins, the village's back once he walks away;
+//   village music after it while he waits by the ruins, their waiting song instead (round 24), silent through a
+//   pause, the village's back once he walks away and the waiting song again as he comes back;
 // - round 23: his head's turn off his chest every frame, capped and calm, and turned toward what each shot looks at
 //   (`sceneHead.ts`); his hands close up at each pose (`sceneHands.ts`).
-// Its canaries (`--canary dormant|smooth|look|hush|head`): the ruins read as dormant drawn awake and the stair's
-// lock let go; the clock read raw off the song; his head left as his own pose has it; the hush let go; his head
+// Its canaries (`--canary dormant|smooth|look|wait|head`): the ruins read as dormant drawn awake and the stair's
+// lock let go; the clock read raw off the song; his head left as his own pose has it; the waiting song off (the
+// village's tune by the ruins); his head
 // turned as round 22's, wide and at once: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { SCENE_STOW } from '../../../src/entities/floatPose';
 import { G } from '../../../src/state';
+import { RUINS_WAIT } from '../../../src/data/music';
 import { CRACK, RUINS_KEY, TRIALS_QUEST } from '../../../src/data/trials';
 import { villageObject } from '../../../src/game/village';
 import { lockRoom } from '../../../src/game/rooms';
 import { holdHour } from '../../../src/game/clock';
 import { trialsLock, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import {
-  dropHush, feedWake, holdWake, SHOTS, STILL_SHOTS, WAKE, wakeHushed, wakeMusic, wakeShown, wakingNow,
+  feedWake, holdWake, ruinsWaiting, RUINS_WAIT_AT, SHOTS, STILL_SHOTS, WAKE, wakeMusic, wakeShown, wakingNow,
 } from '../../../src/game/ruinsWake';
 import { SCENE_CLOCK } from '../../../src/game/sceneClock';
 import { SCENE_LOOK } from '../../../src/entities/scenePose';
@@ -46,13 +49,13 @@ import {
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
-export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'hush' | 'head' | 'frame' | 'stow';
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 
 /** when the smoothness is read from (s on the song: the first lost stone lifting and flying home) */
 const SMOOTH_FROM = 16.2;
-/** how far from the stair's head he's walked to let the hush go (m, past `HUSH.leave`) */
+/** how far from the stair's head he's walked to let the waiting song go (m, past `RUINS_WAIT_AT.leave`) */
 const WALKED_OFF = 40;
 
 /** the moments his hands are pictured close (round 23): the key at his belt, on his palm, lifted off it, and his
@@ -224,20 +227,37 @@ async function smoothCheck(lab: Lab, lines: string[], problems: string[]): Promi
   if (read.judder > JUDDER_MOST) problems.push(`the stone flies in judders (${(read.judder * 100).toFixed(0)}%)`);
 }
 
-/** No music after the cutscene while he waits by the ruins, the village's once he walks away. */
-async function hushCheck(lab: Lab, lines: string[], problems: string[]): Promise<boolean> {
-  const quiet = wakeHushed() && wakeMusic()?.track === null;
-  lines.push(`after it, by the stair: ${quiet ? 'no music' : `music: ${wakeMusic()?.track ?? 'the village\'s'}`}`);
-  if (!quiet) problems.push('the music came back as the cutscene ended, by the ruins');
+/** The music asked for now, as a line: a track, none, or the village's (`wakeMusic` asks nothing of its own). */
+function askedNow(): string {
+  const asked = wakeMusic();
+  if (!asked) return 'the village\'s';
+  return asked.track ?? 'none';
+}
+
+/** The ruins' waiting song after the cutscene while he waits by them (none while paused), the village's once he walks
+ *  away, and the waiting song again as he comes back (round 24). True where it played as the cutscene ended. */
+async function waitCheck(lab: Lab, lines: string[], problems: string[]): Promise<boolean> {
+  const playing = ruinsWaiting() && wakeMusic()?.track === RUINS_WAIT;
+  lines.push(`after it, by the stair: ${askedNow()}`);
+  if (!playing) problems.push('the ruins\' waiting song never came in as the cutscene ended');
+  G.paused = true;
+  const paused = askedNow();
+  G.paused = false;
+  lines.push(`paused there: ${paused}`);
+  if (paused !== 'none') problems.push(`music asked for through the pause: ${paused}`);
   const head = world([0, 0, 0]), way = Math.atan2(-head.x, -head.z);
   G.player.pos.x = head.x + Math.sin(way) * WALKED_OFF;
   G.player.pos.z = head.z + Math.cos(way) * WALKED_OFF;
   await lab.step(SETTLE);
-  const back = !wakeHushed() && wakeMusic() === null;
-  lines.push(`walked ${WALKED_OFF} m off: ${back ? 'the village\'s music back' : 'still hushed'}`);
-  if (!back) problems.push('the hush held after he walked away');
+  const back = !ruinsWaiting() && wakeMusic() === null;
+  lines.push(`walked ${WALKED_OFF} m off: ${askedNow()}`);
+  if (!back) problems.push('the waiting song held after he walked away');
   await atStair(lab);
-  return quiet;
+  await lab.step(SETTLE);
+  const again = wakeMusic()?.track === RUINS_WAIT;
+  lines.push(`back at the stair: ${askedNow()}`);
+  if (!again) problems.push('the waiting song never came back with him to the stair');
+  return playing;
 }
 
 /** His head's turn every frame of the cutscene, against his chest (round 23: capped, eased). */
@@ -253,7 +273,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, or the hush
  *  let go. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head' | 'frame' | 'stow'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow'): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   quest().setRuins('key');
   await atStair(lab);
@@ -303,11 +323,11 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'hush' | 'head
     holdWake(2);
     await lab.step(4);
     holdWake(null);
-    dropHush();
-    await lab.step(4);
-    const quiet = wakeHushed() && wakeMusic()?.track === null;
-    lines.push(`canary: the hush let go: ${quiet ? 'missed' : 'caught, the music back by the stair'}`);
-    if (quiet) problems.push('canary: the hush let go read as silence');
+    RUINS_WAIT_AT.off = true;
+    const seen: string[] = [];
+    const missed = await waitCheck(lab, lines, seen).finally(() => { RUINS_WAIT_AT.off = false; });
+    lines.push(`canary: the waiting song off: ${missed ? 'missed' : `caught (${seen[0]})`}`);
+    if (missed) problems.push('canary: the village\'s tune by the ruins read as their waiting song');
   }
   await lab.reduceMotion(true);
   return { text: lines.join('\n'), problems, moments: [] };
@@ -323,7 +343,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   // --- dormant ---
   api.setRuins('dormant');
   const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
-  const motion = ['smooth', 'look', 'hush', 'head', 'frame', 'stow'] as const;
+  const motion = ['smooth', 'look', 'wait', 'head', 'frame', 'stow'] as const;
   if (motion.some((canary) => canary === options.canary)) {
     return motionCanary(lab, options.canary as typeof motion[number]);
   }
@@ -441,7 +461,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
     + `${api.open() ? 'open' : 'shut'} for good`);
   if (!skipped || !freed) problems.push('Space never skipped the cutscene or let him go');
   if (!api.open()) problems.push('the cutscene left the door shut');
-  await hushCheck(lab, lines, problems);
+  await waitCheck(lab, lines, problems);
   // --- alive ---
   await lab.step(SETTLE * 2);
   const alive = shownNow();

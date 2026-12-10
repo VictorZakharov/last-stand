@@ -51,11 +51,13 @@ it unreliably.
 | `crypt-motif.mp3` | Crypt Motif | the crypt's fights | `--from 0 --to 104` | 2.7119 to 106.6937 |
 | `cave-shaft-of-light.mp3` | The Shaft of Light | the Trials' stone chamber | `--from 52.004 --to 109.5169` | 54.504 to 112.0169 |
 | `cave-deep-stone-pulse.mp3` | Deep Stone Pulse | the Trial's fight in the Deep | `--from 60.180 --to 95.7359` | 62.6803 to 98.2359 |
+| `ruins-waiting.mp3` | Glass-Bedded Ruins | by the open ruins, before he goes down | `--from 9.1 --to 23.6` | 11.4629 to 21.8393 |
 
 - **Quiet Beginnings:** its harmony repeats every 70.000 s. The track is one period, from the first beat, and the
   original's other 36 s played it again.
 - **Shadowed Forest Dusk:** an intro, then a section of 104 beats that comes back twice. The track plays the intro
   once, then loops the section.
+- **Glass-Bedded Ruins:** 30 s, the owner's own, given as an MP3 (decoded to a WAV, its first 2.9 s of silence cut, before `make`). Too short for `loops` (its pairs are 30 s apart), so the loop was chosen from its loudness second by second: its steady middle, 9.1 to 23.6 s, which `make` placed on its beats at 8.96 to 19.34 s (10.4 s), the seam 47 dB under the music. A longer loop from 6 s had its crossfade read uneven. Mastered 1.5 dB under the others, and played 5.2 dB under its own level (`gain` 0.55 in `TRACKS`), some 6.7 under theirs.
 - **Sunlit Forest Battle:** it comes back to sound as it did at 9.5 s, 67.9 s on. The track loops there, and the
   piece's ending is cut.
 - **Crypt Motif:** nothing in it comes back. Its best match held for about 4 s, so the track loops the whole piece,
