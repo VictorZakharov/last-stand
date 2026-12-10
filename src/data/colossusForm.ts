@@ -32,6 +32,9 @@ export const COLOSSUS = {
   /** through his own eyes, this share of his growth alone: the view rises with him a little and the arms in it are a
    *  little larger (never twice: the view leaping 2 m up and arms filling it would be sickening) */
   eyes: 0.4,
+  /** s a host and the fight server still take his hits as slams' after his form was last seen on (combat/hitMost.ts):
+   *  a hit reported from his own game arrives a little after his state did, and its last slam lands as it ends */
+  heardFor: 1.5,
 };
 
 /** The skills whose blows become slams under the form (each impl's): his weapon's and his fists' strikes. A channel

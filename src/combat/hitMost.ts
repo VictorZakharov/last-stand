@@ -6,6 +6,7 @@ import { CLASSES } from '../data/classes/index';
 import { COLOSSUS } from '../data/colossusForm';
 import { FRENZY, POUNCE } from '../data/balance';
 import { LEGAL } from '../data/legal';
+import { G } from '../state';
 import { DAMAGE_ROLL } from './damage';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
@@ -26,10 +27,16 @@ function baseMost(cls: ClassDef): number {
   let most = baseMosts.get(cls.id);
   if (most === undefined) {
     most = Math.max(0, ...cls.skills.map(skillMost));
-    if (cls.skills.some((s) => s.impl === 'colossusForm')) most *= COLOSSUS.slamDamage; // its slams (combat/colossusState.ts)
     baseMosts.set(cls.id, most);
   }
   return most;
+}
+
+/** Colossus Form's slams over his hits' base while his form is on, as this game knows it (`slamsUntil`: his copy
+ *  stepping it here, or the fight server told its seconds left), and his class has it; out of it, nothing more. */
+export function slamsShare(by: Player): number {
+  const on = (by.slamsUntil ?? 0) > G.time && by.cls.skills.some((s) => s.impl === 'colossusForm');
+  return on ? COLOSSUS.slamDamage : 1;
 }
 
 /** The most any mark puts on a foe's hits (every class's: a partner's mark counts on every hero's hits). */
@@ -50,5 +57,5 @@ export function hitMost(by: Player, e: Enemy): number {
   const scale = 1 + (s.damagePct + s.arcanePct + s.elementalPct) / 100;
   const crit = 1 + s.critDmg / 100;
   if (!Number.isFinite(scale) || !Number.isFinite(crit)) return Infinity;
-  return baseMost(by.cls) * scale * DAMAGE_ROLL.high * crit * (1 + markOf()) * takenMost(e) * LEGAL.hitHeadroom;
+  return baseMost(by.cls) * slamsShare(by) * scale * DAMAGE_ROLL.high * crit * (1 + markOf()) * takenMost(e) * LEGAL.hitHeadroom;
 }

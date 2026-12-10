@@ -461,6 +461,9 @@ export class Player {
   unchainedUntil = -1;
   /** Colossus Form while it lasts (combat/colossusState.ts): his size, his steps, his slams; null out of it */
   colossus: ColossusForm | null = null;
+  /** till when his hits are held to Colossus Form's slams' bound (combat/hitMost.ts): his form seen on, and a little
+   *  after (`COLOSSUS.heardFor`) */
+  slamsUntil = 0;
 
   // co-op
   /** at 0 health (alive false) but waiting for a teammate: seconds left before bleeding out */

@@ -168,6 +168,8 @@ export function startForm(p: Player, def: SkillDef, seconds: number): void {
         crumbleDust(p, shell);
         colossusSounds.crumble();
       }
+      // (his hits held to the slams' bound while it lasts, on a host and wherever his copy steps it: combat/hitMost.ts)
+      if (!f.ending) p.slamsUntil = t + COLOSSUS.heardFor;
       if (f.ending) f.crumbled = Math.min(1, f.crumbled + dt / FORM.shrink);
       else f.grown = Math.min(1, f.grown + dt / FORM.grow);
       const helm = !p.eyes;
