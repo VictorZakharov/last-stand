@@ -7,6 +7,10 @@ import type { MusicWanted } from '../core/music';
 import { TRIAL } from './trialState';
 import { chamberWakeMusic, chamberWakeReady } from './chamberWake';
 
+/** how the chamber's track fades (s): in short on every way down (round 23, Kenneth: the cave's music heard as he
+ *  comes down, by the stair, a door already open or `?go=cave`; the lobby's 3 s read as none for its first second) */
+export const CAVE_FADE = { in: 1, out: 1.2 };
+
 /** the rooms below the village where the cave's music plays */
 const BELOW = ['trials', 'trialsDeep'];
 
@@ -20,5 +24,5 @@ export function caveMusic(): MusicWanted | null {
   const ready = [CAVE.chamber, CAVE.deep, ...chamberWakeReady()];
   // (the Deep's fight music once the fight is on, never as he's put down or the Deep is loaded: round 19)
   if (room === 'trialsDeep' && TRIAL.on) return { track: CAVE.deep, fade: FADES.battle, ready };
-  return { track: CAVE.chamber, fade: FADES.lobby, ready };
+  return { track: CAVE.chamber, fade: CAVE_FADE, ready };
 }
