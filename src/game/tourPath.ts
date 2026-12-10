@@ -1,7 +1,7 @@
 // The tour's camera path (game/tour.ts flies it): keys in time, each a place for the camera and a point it looks at,
 // joined by a monotone cubic Hermite curve per axis (Fritsch-Carlson). It is smooth in position and speed, never
 // overshoots a key, and eases to a stop wherever the path turns back on itself, so a view held and then left starts
-// and ends gently. Pure maths over arrays: the lab reads its speed and acceleration without the game.
+// and ends gently; the look is angles, not a point. Pure maths over arrays: the lab reads its speed and acceleration without the game.
 
 /** A key: a time (s), where the camera stands and the point it looks at (m). */
 export interface PathKey { t: number; pos: [number, number, number]; look: [number, number, number] }
@@ -42,7 +42,9 @@ class Curve {
   }
 }
 
-/** A path through `keys` (in time order, strictly increasing). */
+/** A path through `keys` (in time order, strictly increasing). The camera's place is a curve per axis; where it looks is a
+ *  curve of angles (yaw, pitch) and distance from it, not of the point looked at: a point carried across a camera that
+ *  stands near both of two views passes beside it and the view whips round, where angles turn the way a head does. */
 export class Path {
   private readonly curves: Curve[];
   readonly start: number;
@@ -51,13 +53,31 @@ export class Path {
     const t = keys.map((k) => k.t);
     this.start = t[0];
     this.end = t[t.length - 1];
-    this.curves = [0, 1, 2, 3, 4, 5].map((axis) =>
-      new Curve(t, keys.map((k) => (axis < 3 ? k.pos[axis] : k.look[axis - 3]))));
+    const yaw: number[] = [];
+    const pitch: number[] = [];
+    const reach: number[] = [];
+    for (const k of keys) {
+      const dx = k.look[0] - k.pos[0];
+      const dy = k.look[1] - k.pos[1];
+      const dz = k.look[2] - k.pos[2];
+      let turn = Math.atan2(dx, dz);
+      // (unwrapped: each yaw the nearest to the one before, so a curve never takes the long way round)
+      if (yaw.length) turn += Math.round((yaw[yaw.length - 1] - turn) / (2 * Math.PI)) * 2 * Math.PI;
+      yaw.push(turn);
+      pitch.push(Math.atan2(dy, Math.hypot(dx, dz)));
+      reach.push(Math.hypot(dx, dy, dz));
+    }
+    const lists = [0, 1, 2].map((axis) => keys.map((k) => k.pos[axis]));
+    this.curves = [...lists, yaw, pitch, reach].map((values) => new Curve(t, values));
   }
 
   /** Where the camera stands and looks at `time`. */
   at(time: number): PathPoint {
     const c = this.curves.map((curve) => curve.at(time));
-    return { pos: [c[0], c[1], c[2]], look: [c[3], c[4], c[5]] };
+    const flat = Math.cos(c[4]) * c[5];
+    return {
+      pos: [c[0], c[1], c[2]],
+      look: [c[0] + Math.sin(c[3]) * flat, c[1] + Math.sin(c[4]) * c[5], c[2] + Math.cos(c[3]) * flat],
+    };
   }
 }

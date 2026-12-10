@@ -25,9 +25,14 @@ export const TOUR = {
   /** how far a view's own drift is cut with reduced motion (a share) */
   calmer: 0.4,
   /** the camera's least height over the ground (m), and the highest speed a flight may have (m/s: the lab holds it) */
-  lowest: 0.9, fastest: 26,
+  lowest: 0.9, fastest: 22,
   /** how high a flight between two stops rises over the line between their views (m) */
   rise: 4,
+  /** the share of its clip a stop's later views are spread over (the rest is the flight to the next stop) */
+  settle: 0.6,
+  /** the least width of the view (deg) the lens is widened to on an upright window, and the tallest it may then be */
+  widest: 55,
+  uprightFov: 78,
 };
 
 /** The stops' clips, each from the file's own places: where it begins and how long it runs (s). */
@@ -45,7 +50,7 @@ export const TOUR_LENGTH = (() => { const last = CLIPS[CLIPS.length - 1]; return
 export interface View { at: Spot; look: number; yaw: number; dist: number; up: number }
 
 /** A stop's views, each at a share `u` of its clip. The first is at 0 (the camera arrives as the clip begins). */
-export interface StopShot { id: TourStopId; views: { u: number; v: View }[] }
+export interface StopShot { id: TourStopId; views: { u: number; v: View }[]; settle?: number }
 
 const view = (at: Spot, look: number, yaw: number, dist: number, up: number): View => ({ at, look, yaw, dist, up });
 
@@ -97,18 +102,18 @@ export const SHOTS: readonly StopShot[] = [
   { id: 'library', views: house(4, 13, 0.3) },
   { id: 'tavern', views: house(5, 13, 0.3) },
   { id: 'shop', views: house(3, 12, 0.3) },
-  { id: 'stash', views: [
+  { id: 'stash', settle: 0.8, views: [
     { u: 0, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.2, COTTAGES[0].facing - 0.25, 13, 4) },
     { u: 0.38, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing + 0.2, 10, 3) },
     { u: 0.62, v: view([CHEST.x, CHEST.z], 1.1, 0.25, 8.5, 3) },
     { u: 0.85, v: view([CHEST.x, CHEST.z], 1.0, -0.15, 6, 2.2) },
   ] },
-  { id: 'campfire', views: [
+  { id: 'campfire', settle: 0.85, views: [
     { u: 0, v: view(CAMPFIRE, 1.0, 2.2, 9, 3.2) },
-    { u: 0.45, v: view(CAMPFIRE, 1.2, 2.9, 7, 2.4) },
-    { u: 0.78, v: view([CHRONICLE.x, CHRONICLE.z], 1.2, 0.3, 7, 2.6) },
+    { u: 0.25, v: view(CAMPFIRE, 1.2, 2.9, 7, 2.4) },
+    { u: 0.74, v: view([CHRONICLE.x, CHRONICLE.z], 1.2, 0.3, 7, 2.6) },
   ] },
-  { id: 'yard', views: [
+  { id: 'yard', settle: 0.85, views: [
     { u: 0, v: view(YARD_DUMMIES[1], 1.2, YARD.turn + 0.4, 12, 4.2) },
     { u: 0.45, v: view([GHOST.x, GHOST.z], 1.2, 0.9, 7, 2.6) },
     { u: 0.78, v: view([NOTICE.x, NOTICE.z], 1.5, NOTICE.facing + 0.2, 7, 2.6) },
@@ -117,11 +122,12 @@ export const SHOTS: readonly StopShot[] = [
     { u: 0, v: view(ruins.at, 2.2, 0.4, 16, 6.5) },
     { u: 0.8, v: view(ruins.at, 2.0, -0.2, 11, 4.5) },
   ] }] : []),
-  { id: 'portals', views: [
+  // (the portals stand 54 m apart: its views keep their own shares, the flight between them taking most of the clip)
+  { id: 'portals', settle: 1, views: [
     { u: 0, v: portalView('crypt', 0.3, 11, 3.8) },
-    { u: 0.22, v: portalView('crypt', -0.2, 8, 3.0) },
-    { u: 0.6, v: portalView('forest', 0.3, 10, 3.6) },
-    { u: 0.85, v: portalView('forest', -0.2, 8, 3.0) },
+    { u: 0.12, v: portalView('crypt', -0.2, 8, 3.0) },
+    { u: 0.5, v: portalView('forest', 0.3, 10, 3.6) },
+    { u: 0.66, v: portalView('forest', -0.2, 8, 3.0) },
   ] },
   { id: 'close', views: [] },
 ];

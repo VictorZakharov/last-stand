@@ -127,7 +127,7 @@ function closeViews(): { u: number; v: View }[] {
 
 /** A stop's keys: its views at their shares of its clip; a view of the same place as the first, drifting less if the
  *  player asked for less motion. */
-function stopKeys(views: { u: number; v: View }[], clip: { start: number; length: number }): PathKey[] {
+function stopKeys(views: { u: number; v: View }[], clip: { start: number; length: number }, settle: number): PathKey[] {
   const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const first = views[0]?.v;
   return views.map(({ u, v }, i) => {
@@ -137,8 +137,25 @@ function stopKeys(views: { u: number; v: View }[], clip: { start: number; length
       shown = { ...v, yaw: first.yaw + (v.yaw - first.yaw) * k, dist: first.dist + (v.dist - first.dist) * k,
         up: first.up + (v.up - first.up) * k };
     }
-    return keyOf(clip.start + u * clip.length, shown);
+    return keyOf(clip.start + u * settle * clip.length, shown);
   });
+}
+
+/** The look of a key between two: the angles and the reach averaged, as the path turns them (a point halfway between two
+ *  looks, seen from a camera standing near both, can lie any way). */
+function midLook(a: PathKey, b: PathKey): [number, number, number] {
+  const angles = (k: PathKey): number[] => {
+    const dx = k.look[0] - k.pos[0], dy = k.look[1] - k.pos[1], dz = k.look[2] - k.pos[2];
+    return [Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), Math.hypot(dx, dy, dz)];
+  };
+  const [ya, pa, ra] = angles(a);
+  const [yb, pb, rb] = angles(b);
+  const yaw = ya + Maths.euclideanModulo(yb - ya + Math.PI, 2 * Math.PI) / 2 - Math.PI / 2;
+  const pitch = (pa + pb) / 2;
+  const reach = (ra + rb) / 2;
+  const x = (a.pos[0] + b.pos[0]) / 2, y = Math.max(a.pos[1], b.pos[1]) + TOUR.rise, z = (a.pos[2] + b.pos[2]) / 2;
+  const flat = Math.cos(pitch) * reach;
+  return [x + Math.sin(yaw) * flat, y + Math.sin(pitch) * reach, z + Math.cos(yaw) * flat];
 }
 
 /** Every stop's keys with a high pass between two stops far apart, and the stops' places (the lab reads them). */
@@ -149,7 +166,7 @@ export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: numb
     if (!present(clip.id)) continue;
     const shot = SHOTS.find((s) => s.id === clip.id)!;
     const views = clip.id === 'close' ? closeViews() : shot.views;
-    const own = stopKeys(views, clip);
+    const own = stopKeys(views, clip, clip.id === 'close' ? 1 : (shot.settle ?? TOUR.settle));
     const prev = keys[keys.length - 1];
     if (prev && own.length) {
       const next = own[0];
@@ -158,7 +175,7 @@ export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: numb
         keys.push({
           t: (prev.t + next.t) / 2,
           pos: [(prev.pos[0] + next.pos[0]) / 2, Math.max(prev.pos[1], next.pos[1]) + TOUR.rise, (prev.pos[2] + next.pos[2]) / 2],
-          look: [(prev.look[0] + next.look[0]) / 2, (prev.look[1] + next.look[1]) / 2, (prev.look[2] + next.look[2]) / 2],
+          look: midLook(prev, next),
         });
       }
     }
@@ -180,7 +197,7 @@ export function captionAt(t: number): Caption {
   const title = Maths.clamp((t - close.start - TOUR.titleAfter) / TOUR.titleIn, 0, 1);
   for (let i = 0; i < CLIPS.length; i++) {
     const c = CLIPS[i];
-    if (t < c.start || t >= c.start + c.length + 0.3 || !present(c.id)) continue;
+    if (t < c.start || t >= c.start + c.length + 0.1 || !present(c.id)) continue;
     const parts = SENTENCES[i];
     const total = parts.reduce((a, s) => a + s.length, 0);
     let from = c.start;
@@ -386,6 +403,22 @@ export function tourAdvance(dt: number): void {
   if (state.t >= tourLength()) end(0.4);
 }
 
+/** The tour's time set to `t` (the lab's: a tour begun `manual` is moved by this and `tourAdvance` alone). */
+export function tourSeek(t: number): void {
+  if (state.phase === 'off') return;
+  state.t = t;
+}
+
+/** Whether the tour still holds any sound (an element or a node of its own). */
+export const tourSoundHeld = (): boolean => !!(state.voice || state.music || state.nodes.length);
+
+/** The lens for a window's shape: the tour's own on a wide one, wider on an upright one so a house still fits its width
+ *  (a phone held upright is a third as wide as it is tall: the same lens showed a door and nothing round it). */
+function fovFor(aspect: number): number {
+  const wide = 2 * Math.atan(Math.tan((TOUR.widest * Math.PI) / 360) / Math.max(0.2, aspect)) * (180 / Math.PI);
+  return Maths.clamp(wide, TOUR.fov, TOUR.uprightFov);
+}
+
 /** The game's camera put where the tour's path has it, after the game placed its own. */
 function placeCamera(): void {
   const path = state.path;
@@ -398,8 +431,9 @@ function placeCamera(): void {
   cam.position.y = Math.max(cam.position.y, ground + TOUR.lowest);
   cam.up.set(0, 1, 0);
   cam.lookAt(_look.set(at.look[0], at.look[1], at.look[2]));
-  if (cam.fov !== TOUR.fov || cam.near !== 0.1) {
-    cam.fov = TOUR.fov;
+  const fov = fovFor(cam.aspect);
+  if (cam.fov !== fov || cam.near !== 0.1) {
+    cam.fov = fov;
     cam.near = 0.1;
     cam.updateProjectionMatrix();
   }

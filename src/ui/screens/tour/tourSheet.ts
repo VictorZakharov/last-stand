@@ -39,7 +39,7 @@ const TOUR: Sheet = [
     flex: true,
     hits: true,
     box: () => ({ position: 'absolute', inset: [14, 14, 'auto', 'auto'], direction: 'row', alignItems: 'center', gap: 7,
-      padding: [0, 12], height: TOUCH() ? Math.max(finger(44), 32) : 32, border: 1 }),
+      padding: [0, 12], height: TOUCH() ? Math.max(finger(44), 32) : Math.max(32, 36 / (uiScales.ui || 1)), border: 1 }),
     look: { fill: 'rgba(18,12,8,.82)', border: FRAME, radius: 3, shadow: { blur: 10, color: 'rgba(0,0,0,.7)' } },
     text: { face: 'display', weight: 700, size: 14, spacing: 0.4, color: INK, whole: true },
     hover: { look: { fill: 'rgba(40,28,16,.9)', border: ACCENT } },
