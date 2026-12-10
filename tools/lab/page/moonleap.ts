@@ -7,13 +7,14 @@
 // takes her aloft state away each frame she floats, as a leap that forgot it would: the strike lands, no mark shows,
 // and her shots fly as plain arrows, each of which the checks must catch.
 import { Vec3 } from './sceneApi.ts';
-import type { Fixture, Frame, Lab, Pictured, Report } from './lab';
+import type { Clip, Fixture, Frame, Lab, Pictured, Report } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Projectile } from '../../../src/combat/projectiles';
 import { G } from '../../../src/state';
 import { hurtPlayer, setLogSink, type LoggedHit } from '../../../src/combat/damage';
 import { aloftOf, setAloft } from '../../../src/combat/aloft';
 import { inObstacle } from '../../../src/world/collision';
+import { buildHotbar } from '../../../src/ui/hud';
 import { bindKnown, pressing, skillNamed } from './cast';
 
 export interface MoonleapOptions {
@@ -135,6 +136,13 @@ function blowTaken(foe: Enemy, attack: 'strike' | 'bolt'): number {
 const plainArrows = (seen: Set<Projectile>): Projectile[] =>
   G.projectiles.filter((shot) => shot.alive && shot.by === G.player && !seen.has(shot));
 
+/** The bar's middle along the screen's foot, magnified: Moonleap's slot and its cooldown. */
+function barMiddle(): Clip {
+  const height = Math.round(innerHeight * 0.24);
+  const x = Math.round(innerWidth * 0.3);
+  return { x, y: innerHeight - height, width: Math.round(innerWidth * 0.7) - x, height, magnify: 2 };
+}
+
 /** One leap cast and followed, as the player casts it. */
 async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
   G.arena.restoreProps();
@@ -142,6 +150,8 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
   // (the set-up builds the hero afresh: the one before it is gone)
   const hero = G.player;
   bindKnown('moonleap');
+  // (the bar built again, as the loadout book's binding does: bound under it, key 3 still showed Snarebloom's face)
+  buildHotbar(G.player);
   const skill = skillNamed('moonleap');
   const pack = await standPack(lab);
   hero.energy = hero.stats.maxEnergy;
@@ -198,7 +208,10 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
         const at = strip.shift()!;
         result.moments.push(lab.picture(`leap at ${Math.round(at * 100)}%`, ['top', 'third']));
         // (the float's middle as the player sees it, in the run's view and the page's UI over it: the mark)
-        if (at === BLOWS_AT) result.moments.push(await lab.screen('the float on screen'));
+        if (at === BLOWS_AT) {
+          result.moments.push(await lab.screen('the float on screen'));
+          result.moments.push(await lab.screen('the skill bar in the float', [], barMiddle()));
+        }
       }
     }
     // (the landing's hold out, so where she stands is where she landed)
