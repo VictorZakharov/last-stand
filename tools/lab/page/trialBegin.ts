@@ -92,11 +92,22 @@ function readWayFrame(way: WayRead, from: number): void {
   else way.darkMs = Math.max(way.darkMs, to - from);
 }
 
-/** The long tasks of the way, each counted seen or unseen by the frame it fell in. */
+/** The long tasks of the way, each counted seen or unseen by the frame it fell in, or between frames by the last
+ *  frame drawn before it, which the screen shows while it runs (the Deep's walk grid, made as he's put down under the
+ *  dark in a promise's turn between two dark frames, read as seen in one run in three); before any frame, seen. */
 function taskSeen(way: WayRead, start: number, ms: number): void {
-  const frame = way.frames.find((w) => start >= w.from && start < w.to);
+  const frame = way.frames.find((w) => start >= w.from && start < w.to) ?? lastBefore(way.frames, start);
   if (!frame || frame.seen) way.seenTask = Math.max(way.seenTask, ms);
   else way.darkTask = Math.max(way.darkTask, ms);
+}
+
+/** The last of `frames` drawn before `start` (the browser's clock), or none. */
+function lastBefore(frames: readonly Window[], start: number): Window | undefined {
+  let last: Window | undefined;
+  for (const frame of frames) {
+    if (frame.to <= start) last = frame;
+  }
+  return last;
 }
 
 /** Whether any of the fight is in the game. */

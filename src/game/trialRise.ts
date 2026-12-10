@@ -37,6 +37,7 @@ import { groundHeight } from '../world/ground';
 import { crackStone, openMaw, pullShards, wakeStone } from '../world/trials/stone';
 import { rand, TAU } from '../util';
 import { intoRoomNow } from './rooms';
+import { walkLength } from '../world/walkPath';
 
 /** The rise: how long he's lifted (s), how far over the stone's middle his chest comes (m), how far he's lain back
  *  (rad) and how soon that's done (a share of the rise: his chest leads), how far round he turns as he goes (rad), and
@@ -454,12 +455,20 @@ function dustRing(x: number, y: number, z: number, count: number, speed: number)
   }
 }
 
-/** Put down in room `to` (where a hero coming in stands, or `stand`), the camera there at once. */
+/** Put down in room `to` (where a hero coming in stands, or `stand`), the camera there at once, and the ground he can
+ *  walk on there made now, under the dark: made behind a frame a slice of 1.5 ms (`prepareWalks`), the Deep's was
+ *  half made as he stood there lit, and the village's first ask of it (what's near him, `walkLength`) made the rest
+ *  in one task of some 210 ms on the 4070 Ti (`lab trialbegin`, since main's #1323-era `walkPath.ts`). */
 function putDown(to: RoomId, stand: Way['stand']): void {
   letDown();
   intoRoomNow(to);
-  if (!stand) return;
   const p = G.player;
+  if (stand) placeAt(p, stand);
+  walkLength(p.pos.x, p.pos.z, p.pos.x, p.pos.z, p.radius);
+}
+
+/** He's put at `stand`, the camera behind him at once. */
+function placeAt(p: typeof G.player, stand: NonNullable<Way['stand']>): void {
   p.walkTo = null;
   p.place(new Vec3(stand.x, groundHeight(stand.x, stand.z), stand.z), stand.facing);
   faceCamera(stand.facing);
