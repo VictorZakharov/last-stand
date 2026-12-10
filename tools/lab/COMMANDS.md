@@ -1552,7 +1552,10 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   `lancewood` and `lancewoodShort`; `hail`, Hailfletch held for three volleys of 24; `rangerMany`, the loudest a
   ranger gets (two in co-op, a volley landing as a fan and a full Lancewood Shot are loosed); `quarry`, the mark and
   its refresh; `strawman`, raised, struck and sinking; `glance`; `arrowLands`; a press that casts nothing (`DENIED`, #572): `deniedCooldown`, the knock, `deniedEnergy`, the fizzle,
-  `deniedMashed`, four knocks at the player's throttle. A cue marked `optional` is a sound an
+  `deniedMashed`, four knocks at the player's throttle; `guardianWalk`, the Deepstone Guardian's eight strides,
+  held under the boss music (its loudest half second at most -40 dB, a scene's `most`: round 23, Kenneth: his
+  footsteps "break the beat", -32.1 dB then, -46.3 now), and with `--canary` walked again with round 22's footfall,
+  which must read too loud. A cue marked `optional` is a sound an
   older game played nothing for (the bow's creak, an arrow into the ground), skipped quietly on the other side of
   an `--ab`. Any other name is a sound of `sfx` played once (`bow`, `swing`, `clang`), for a loudness to
   hold a spell against. Each scene renders until the hall's ring after its last cue has died (3.5 s), and says its

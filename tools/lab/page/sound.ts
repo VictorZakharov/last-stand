@@ -36,6 +36,8 @@ interface Scene {
   what: string;
   cues: Cue[];
   held?: [number, number];
+  /** the loudest its loudest half second may be (dB), where a sound must stay under the music */
+  most?: number;
 }
 
 /** Splintering Bolt's cast pace (s, `castTime`), and its bolt's flight to a foe a few metres off and its splits' */
@@ -380,7 +382,17 @@ const DENIED: Record<string, Scene> = {
   },
 };
 
+/** the Guardian's stride as he walks (s: a footfall every half of his walk's cycle) */
+const GUARDIAN_STRIDE = 0.55;
+/** The Guardian walking eight strides, every footfall as the game asks for it (round 23: under the boss music). */
+const GUARDIAN_WALK: Scene = {
+  what: 'the Deepstone Guardian walking, eight strides (round 23: a quarter the gain, eased in, one stride in two)',
+  cues: Array.from({ length: 8 }, (_v, k) => ({ at: k * GUARDIAN_STRIDE, sound: ['guardian.step'], args: [1] })),
+  most: -40,
+};
+
 const SCENES: Record<string, Scene> = {
+  guardianWalk: GUARDIAN_WALK,
   bolt: {
     what: 'Splintering Bolt held: four casts, each bursting on a foe and its two splits on two others',
     cues: [0, 1, 2, 3].flatMap((cast) => boltCues(cast * BOLT_PACE, true)),
@@ -635,8 +647,32 @@ async function measureScene(name: string, canary: boolean) {
     problems.push(`${name}: a note at ${Math.round(tonal.hz)} Hz stands ${tenth(tonal.over)} dB over its noise`);
   }
   if (tail > SILENT) problems.push(`${name}: still sounding at its end (${tenth(tail)} dB)`);
+  if (scene.most !== undefined && loudest > scene.most) {
+    problems.push(`${name}: too loud under the music (loudest ${tenth(loudest)} dB, at most ${scene.most})`);
+  }
   const wav = { name, base64: base64Of(wavBytes(channels, RATE)) };
   return { lines, problems, wav };
+}
+
+/** The Guardian's footfall's switch back to round 22's (where the tree has it: an A/B's other commit may not). */
+function guardianStep(): { old: boolean } | undefined {
+  const modules = import.meta.glob('../../../src/core/sounds/guardian.ts', { eager: true });
+  const module = Object.values(modules)[0] as { GUARDIAN_STEP?: { old: boolean } } | undefined;
+  return module?.GUARDIAN_STEP;
+}
+
+/** The Guardian walking with round 22's footfall, which must read too loud under the music. */
+async function oldStepCanary(lines: string[], problems: string[]): Promise<void> {
+  const step = guardianStep();
+  if (!step) {
+    problems.push('canary: this tree has no switch to the Guardian\'s old footfall');
+    return;
+  }
+  step.old = true;
+  const planted = await measureScene('guardianWalk', false).finally(() => { step.old = false; });
+  const caught = planted.problems.some((problem) => problem.includes('too loud under the music'));
+  lines.push(`canary (the Guardian's footfall as round 22's, ${planted.lines[1].trim()}): ${caught ? 'caught' : 'missed'}`);
+  if (!caught) problems.push('canary: the Guardian\'s old footfall read as quiet under the music');
 }
 
 /** `lab sound`: each scene rendered, measured and written as a WAV; with a canary, the first again with its faults. */
@@ -659,6 +695,7 @@ export async function sound(options: SoundOptions): Promise<Report & { wavs: { n
       + `the note ${heardNote ? 'caught' : 'missed'}, its sounding on ${heardOn ? 'caught' : 'missed'}`);
     if (!heardNote) problems.push(`canary: a held ${CANARY_HZ} Hz note under ${name} went unseen`);
     if (!heardOn) problems.push(`canary: a note never stopped under ${name} went unheard at its end`);
+    if (options.sounds.includes('guardianWalk')) await oldStepCanary(lines, problems);
   }
   return { text: lines.join('\n'), problems, wavs };
 }
