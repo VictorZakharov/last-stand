@@ -15,10 +15,12 @@
 //   pause, the village's back once he walks away and the waiting song again as he comes back;
 // - round 23: his head's turn off his chest every frame, capped and calm, and turned toward what each shot looks at
 //   (`sceneHead.ts`); his hands close up at each pose (`sceneHands.ts`).
-// Its canaries (`--canary dormant|smooth|look|wait|head`): the ruins read as dormant drawn awake and the stair's
-// lock let go; the clock read raw off the song; his head left as his own pose has it; the waiting song off (the
-// village's tune by the ruins); his head
-// turned as round 22's, wide and at once: each must be caught.
+// - round 25: the rubble floating aside to hang by the side walls, read frame by frame (`rubbleAside.ts`): never
+//   hidden on its way, turning under the stone's cap, smooth, and out of the way, the walls and the floor by its end.
+// Its canaries (`--canary dormant|smooth|look|wait|head|vanish`): the ruins read as dormant drawn awake and the
+// stair's lock let go; the clock read raw off the song; his head left as his own pose has it; the waiting song off
+// (the village's tune by the ruins); his head turned as round 22's, wide and at once; the rubble hidden as its span
+// begins, as it was: each must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { SCENE_STOW } from '../../../src/entities/floatPose';
@@ -30,7 +32,8 @@ import { lockRoom } from '../../../src/game/rooms';
 import { holdHour } from '../../../src/game/clock';
 import { trialsLock, type TrialsQuestApi } from '../../../src/game/trialsQuest';
 import {
-  feedWake, holdWake, ruinsWaiting, RUINS_WAIT_AT, SHOTS, STILL_SHOTS, WAKE, wakeMusic, wakeShown, wakingNow,
+  feedWake, holdWake, ruinsWaiting, RUBBLE_SPAN, RUINS_WAIT_AT, SHOTS, STILL_SHOTS, WAKE, wakeMusic, wakeShown,
+  wakingNow,
 } from '../../../src/game/ruinsWake';
 import { SCENE_CLOCK } from '../../../src/game/sceneClock';
 import { SCENE_LOOK } from '../../../src/entities/scenePose';
@@ -40,6 +43,7 @@ import {
 import { pooledLights } from '../../../src/fx/lights';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
+import { plantVanish, rubbleFlight, rubbleInWay } from './rubbleAside';
 import { stand } from './houses';
 import { handsClose, type HandMoment } from './sceneHands';
 import { keyOnPalm } from './keyOnPalm';
@@ -49,7 +53,7 @@ import {
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
-export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow';
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 
@@ -119,7 +123,7 @@ function shownNow(): Shown {
   return {
     runesLit, glow: stair.breath.opacity, depths, lanternsLit, doorShut: stair.wake.leaves.some((l) => l.visible),
     portal: stair.wake.portal.mesh.visible ? stair.wake.portal.material.opacity : 0, stonesHome: home,
-    rubble: stair.rubble.visible,
+    rubble: rubbleInWay(stair.rubble, stair.node),
   };
 }
 const said = (s: Shown, count: number): string => `${s.runesLit}/${count} runes lit, glow ${s.glow.toFixed(2)}, `
@@ -219,6 +223,20 @@ async function smoothnessNow(lab: Lab): Promise<Smoothness> {
   return read;
 }
 
+/** The rubble floating aside, read frame by frame and pictured at two moments of its ripple; whether a piece was
+ *  hidden on its way. */
+async function rubbleCheck(lab: Lab, lines: string[], problems: string[], moments: Pictured[]): Promise<boolean> {
+  const stair = RUINS_WAKE.stair;
+  if (!stair) throw new Error('lab: ruinswake: the ruins\' stair was never built');
+  const [from, to] = RUBBLE_SPAN, ripple = [from + (to - from) * 0.3, from + (to - from) * 0.6];
+  const read = await rubbleFlight(lab, holdWake, stair.rubble, stair.node, RUBBLE_SPAN, ripple, moments);
+  holdWake(null);
+  await lab.step(SETTLE);
+  lines.push(...read.lines);
+  problems.push(...read.faults.map((fault) => `the rubble: ${fault}`));
+  return read.hidden;
+}
+
 /** A flying stone's steps smooth on the browser's song clock. */
 async function smoothCheck(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   const read = await smoothnessNow(lab);
@@ -273,7 +291,8 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, or the hush
  *  let go. */
-async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow'): Promise<Report> {
+async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish',
+): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   quest().setRuins('key');
   await atStair(lab);
@@ -306,6 +325,13 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'wait' | 'head
       k, subject: subjectOf(shot.sees), hold: () => holdWake((shot.at + (SHOTS[k + 1]?.at ?? WAKE.for)) / 2),
     }));
     await shotFramesCanary(lab, shots, lines, problems).finally(() => holdWake(null));
+  } else if (canary === 'vanish') {
+    plantVanish(true);
+    const seen: string[] = [];
+    const hidden = await rubbleCheck(lab, seen, [], []).finally(() => plantVanish(false));
+    lines.push(...seen.map((line) => `canary: ${line}`));
+    lines.push(`canary: the rubble hidden as it was: ${hidden ? 'caught' : 'missed'}`);
+    if (!hidden) problems.push('canary: rubble that vanished read as floating aside');
   } else if (canary === 'stow') {
     SCENE_STOW.whole = false;
     const seen: string[] = [];
@@ -343,7 +369,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   // --- dormant ---
   api.setRuins('dormant');
   const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
-  const motion = ['smooth', 'look', 'wait', 'head', 'frame', 'stow'] as const;
+  const motion = ['smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish'] as const;
   if (motion.some((canary) => canary === options.canary)) {
     return motionCanary(lab, options.canary as typeof motion[number]);
   }
@@ -416,6 +442,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   await keySeen(lab, lines, problems);
   moments.push(...await keyOnPalm(lab, lines, problems));
   await smoothCheck(lab, lines, problems);
+  await rubbleCheck(lab, lines, problems, moments);
   await headCheck(lab, lines, problems);
   for (const [k, shot] of SHOTS.entries()) {
     const end = SHOTS[k + 1]?.at ?? WAKE.for, mid = (shot.at + end) / 2;

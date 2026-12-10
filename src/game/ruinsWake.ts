@@ -16,7 +16,8 @@
 // turned to what happens (`LOOK_AT`, entities/scenePose.ts); the key taken from his belt and shown on his palm by a
 // small turn of his forearm, then lifted off it in a ring of motes and carried to the lock as by a field (`KEY`);
 // each stone lifted, hovering, flown home and settled (`FLIGHT`); the lanterns lit one by one from the stair out; the
-// rubble lifted and burst away; the ruins' light rising from a gloom to past its own after the portal (`LIGHT_ARC`);
+// rubble floated aside to hang by the walls (round 25); the ruins' light rising from a gloom to past its own after
+// the portal (`LIGHT_ARC`);
 // and no village tune after it by the open ruins (round 22: back at once it broke the spell), their own waiting song
 // there instead (round 24, `RUINS_WAIT_AT`) until he goes down or walks away.
 // Co-op: the turn is judged by the turning hero's own game alone (its hero, `dealsDamage`'s rule: his key, his door);
@@ -40,7 +41,8 @@ import { sendTavern } from '../net/session';
 import { isCoop } from '../net/role';
 import type { Player } from '../entities/player';
 import type { PoseName, PoseNow } from '../entities/scenePose';
-import { FLIGHT, RUBBLE, RUINS_WAKE, STORM_AT, type WakeLook } from '../world/trials/stairWake';
+import { FLIGHT, RUINS_WAKE, STORM_AT, type WakeLook } from '../world/trials/stairWake';
+import { flightOf } from '../world/trials/stairRubble';
 import { STAIR_BACK, STAIR_FOOT } from '../world/trials/stair';
 import { SceneClock } from './sceneClock';
 import { showUi } from './trialRise';
@@ -112,9 +114,10 @@ export const SHOTS: readonly ShotDef[] = [
     song: 'sustained', what: 'off the east pillar: the fallen blocks lift, hover and fly home, the arch rebuilt' },
   { at: 19.5, from: [7.2, 7.8, 2.6], to: [-7.2, 7.8, 2.6], look: [0, -1.4, -3.0], fov: 50,
     song: 'sustained', what: 'high orbit: the last blocks landing in dust, the runes and the lanterns lighting outward' },
-  // (round 23, Kenneth: the rocks shaking at the entrance "too close/confusing": from up the stair, the door whole)
+  // (round 23, Kenneth: the rocks shaking at the entrance "too close/confusing": from up the stair, the door whole;
+  // round 25: the rubble's whole drift aside in this shot, no cut across it)
   { at: 23.5, from: [0.7, FOOT + 4.0, BACK + 4.8], to: [0.5, FOOT + 3.7, BACK + 4.3], look: [0, FOOT + 1.1, BACK - 0.2],
-    fov: 46, song: 'sustained to the dip', what: 'from up the stair: the rubble burst away from the door, grinding open' },
+    fov: 46, song: 'sustained to the dip', what: 'from up the stair: the rubble floating aside to the walls, the door grinding open' },
   { at: 27.3, from: [3.0, 1.1, 3.9], to: [2.4, 1.3, 3.2], look: [0, 1.6, -3.2], lookTo: [0, 2.2, -3.2], fov: 60,
     sees: 'hero', song: 'the build', what: 'low from the court: the storm gathering over the stair, turning, sparking' },
   { at: 30.5, from: [0.5, -0.4, -1.2], to: [0.3, -0.9, -2.1], look: [0, FOOT + 1.3, BACK - 0.3], fov: 50,
@@ -149,9 +152,11 @@ const FIELD = { ring: 0.16, spin: 1.3, motes: 26 } as const;
  *  the portal */
 const WHEN = {
   seal: [11.0, 12.0], breaks: 13.0, stones: { at: 15.4, step: 0.3, flies: 2.6 }, runes: [19.5, 23.0],
-  life: [19.5, 23.5], lanterns: [20.0, 23.4], rubble: [22.6, 24.4], open: [24.0, 27.0], storm: [27.3, 28.3, 33.0, 35.5],
+  life: [19.5, 23.5], lanterns: [20.0, 23.4], rubble: [23.7, 26.3], open: [24.0, 27.0], storm: [27.3, 28.3, 33.0, 35.5],
   portal: [30.6, 32.4],
 } as const;
+/** when the rubble floats aside (s on the song: `lab ruinswake` reads it frame by frame) */
+export const RUBBLE_SPAN = WHEN.rubble;
 /** the ruins' light through it (the frame's exposure, `liftScene`): each (s, k), eased between, from the dead ruins'
  *  gloom up as they wake to past their own at the portal, settling after */
 const LIGHT_ARC: readonly (readonly [number, number])[] = [
@@ -526,7 +531,7 @@ function field(w: Waking, t: number, dt: number, key: Vec3): void {
 }
 
 /** One-off moments, each once as the clock passes it: the key's light, the seal's break, each stone's lift and
- *  landing in dust and light, each lantern catching, the rubble burst away, the door's dust, the lights held at the
+ *  landing in dust and light, each lantern catching, the rubble floating aside, the door's dust, the lights held at the
  *  lock and the portal (pooled), the storm's sparks (none with less motion). */
 function moments(w: Waking, t: number, dt: number): void {
   const once = (name: string, at: number, act: () => void): void => {
@@ -592,13 +597,23 @@ function moments(w: Waking, t: number, dt: number): void {
         size: 0.08, gravity: 0 });
     });
   }
-  once('rubble', WHEN.rubble[0] + (WHEN.rubble[1] - WHEN.rubble[0]) * RUBBLE.gone, () => {
-    const p = world(0, FOOT + 0.6, BACK + 1.0);
-    smokePuff(p, { count: 14, color: 0x6a655c, alpha: 0.5, size: 1.2, sizeEnd: 2.8, life: 1.8 });
-    burst(p, { count: 40, color: 0xbfefff, intensity: 2.5, speed: 3.2, up: 1.2, life: 0.9, size: 0.1, gravity: 1 });
-    debris(p, { count: 12, color: 0x6c6a64, speed: 4 });
+  // (round 25: the rubble floats aside, the door's nearest first: a soft dust as it lifts, the stone's grind, and
+  // each piece trailing cold motes while it flies, `stairRubble.ts`; it burst to dust in a frame before)
+  once('rubble', WHEN.rubble[0], () => {
+    smokePuff(world(0, FOOT + 0.3, BACK + 0.9), { count: 8, color: 0x6a655c, alpha: 0.35, size: 0.9, sizeEnd: 2.2,
+      life: 2.2, speed: 0.5, rise: 0.4 });
     stoneSounds.wake();
   });
+  const pieces = RUINS_WAKE.stair?.rubbleAside ?? [];
+  const share = Math.max(0, Math.min(1, (t - WHEN.rubble[0]) / (WHEN.rubble[1] - WHEN.rubble[0])));
+  if (!w.still && share > 0 && share < 1) {
+    for (const piece of pieces) {
+      const k = flightOf(piece, share);
+      if (k <= 0 || k >= 1 || Math.random() > dt * 10) continue;
+      burst(piece.mesh.getWorldPosition(new Vec3()), { count: 2, color: 0xbfefff, colorEnd: 0x58c8ff, intensity: 1.6,
+        speed: 0.35, up: 0.25, life: 0.9, size: 0.05, gravity: -0.2, spread: 0.25 });
+    }
+  }
   once('door', WHEN.open[0], () => stoneSounds.wake());
   if (t > WHEN.open[0] && t < WHEN.open[1] && Math.random() < dt * 4) {
     smokePuff(world((Math.random() - 0.5) * 2, FOOT + 0.2, BACK + 0.15), { count: 2, color: 0x6a655c, alpha: 0.35, size: 0.5, sizeEnd: 1.2 });

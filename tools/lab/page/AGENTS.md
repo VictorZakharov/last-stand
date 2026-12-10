@@ -183,7 +183,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `wire` look draws the parts filled) and nothing with its colour write off, so the world doesn't hide the
   hero in a look. `haze --class warrior` reads the axe hazing 0.9% of the frame at 270 degrees in the forest, on main
   too, where its missing surface had every case fail on a halo instead: not looked into.
-- `masonryLaid.ts`: `lab masonry` reads the stairs' treads too, each step a wall seen from above, and pictures both stairs from their feet and the place most open past its mortar close up (where the rays fell through a stone's worn edge, round 19). An open place says how deep it was met.
+- `masonryLaid.ts`: `lab masonry` reads the sunken stair's door wall in the village first (round 25: its lines, faults and pictures from up the stair and at three quarters, the free camera let under the ground; its canary built again with a stone left out), then goes down by trialTunnel's `intoChamber` (its own predated the Sunken Key, and the crack held). It reads the stairs' treads too, each step a wall seen from above, and pictures both stairs from their feet and the place most open past its mortar close up (where the rays fell through a stone's worn edge, round 19). An open place says how deep it was met.
 - `memoryWaves.ts`: memory is read after a garbage collection the browser makes (`Lab.memory`, the DevTools
   protocol's `HeapProfiler.collectGarbage`: the page has no `gc`), and its heap is the JavaScript heap alone: a typed
   array's bytes are outside it, so a canary of a 2 MB `Uint8Array` a wave went unseen (it leaks plain objects). What a
@@ -300,6 +300,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   its draw is left out. Held without the box, nothing was left out: the lab's boot makes the room's pipelines ahead,
   so a picture drawn blank as a busy GPU compiles never showed here (`--cold`, `--boot verylow` and `low` too).
   Its canary plays both as they were (`ROOM_SHOT.atOnce`, `ROOM_SHOT.whole` false).
+- `rubbleAside.ts`: `lab ruinswake`'s rubble, followed frame by frame by its drawn matrices across its span (`RUBBLE_SPAN`) on the scene's clock: none hidden on the way, its turn under `STONE_TURN.most`, its steps' jolt (worst change of a step against its mean, at most 25%, said with its time), and by its end none in the way (`ASIDE.way` either side of the middle, under a man's height over the floor), into a wall or under the floor. The ruins alive read "rubble cleared" by the same test (`rubbleInWay`). Its canary `vanish` hides them as the old waking did.
 - `ruinsWake.ts` (`lab ruinswake`): the ruins dormant (no rune, light or lantern lit, door shut), E refused with
   Hollis's line, the key's prompt, every shot held at its middle (its index and his pose checked, then pictured, after
   `SHOT_SETTLE` frames so the last shot's particles are gone), the still cut, a real E-hold and skip, then the ruins

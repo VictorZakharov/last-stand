@@ -21,7 +21,8 @@ import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
 import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
-import { lookWake, RUBBLE, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
+import { lookWake, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
+import { moveAside } from '../trials/stairRubble';
 import { liftScene } from '../../core/renderer';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { flashFree, type LightSlot } from '../../fx/lights';
@@ -118,7 +119,6 @@ export function build(kit: PlaceKit): void {
   const lamps: Mesh[] = [];
   let lampOrder: Mesh[] | null = null;
   const [headX, headZ] = fromStair(0, 0);
-  const rubbleY = stair.rubble.position.y;
   const _lamp = new Vec3();
   // (what wakes is hidden till the key turns, and a hidden mesh compiles nothing: handed to the engine as it's built,
   // so its pipelines are made under the loading screen, never as the cutscene first shows the key)
@@ -157,13 +157,9 @@ export function build(kit: PlaceKit): void {
       const lit = i < litCount ? M.lantern : M.lanternIron;
       if (glass.material !== lit) glass.material = lit;
     });
-    // (the rubble lifted off the landing, shaking as it hangs, then burst to dust and gone: game/ruinsWake.ts's
-    // moment bursts it)
-    const lifted = Math.min(1, look.rubble / 0.6), hangs = look.rubble > 0 && look.rubble < RUBBLE.gone;
-    stair.rubble.visible = look.rubble < RUBBLE.gone;
-    stair.rubble.position.y = rubbleY + RUBBLE.lift * lifted * lifted * (3 - 2 * lifted);
-    stair.rubble.position.x = hangs ? RUBBLE.shake * Math.sin(t * 31) * lifted : 0;
-    stair.rubble.updateMatrix();
+    // (the rubble floated off the landing to hang by the side walls, the nearest the door first: round 25; its motes
+    // and dust are game/ruinsWake.ts's)
+    moveAside(stair.rubbleAside, look.rubble, t);
     // (asleep, the ruins stand in a gloom as he nears them: the frame's light eased down, back as they wake)
     const him = G.player?.pos;
     if (him && !RUINS_WAKE.look && life < 0.5) {

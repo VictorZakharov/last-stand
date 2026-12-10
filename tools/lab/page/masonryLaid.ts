@@ -8,24 +8,28 @@
 //   the stone is laid proud), give or take its wear; where it has a joint, no further back than the mortar. A ray met
 //   well before the face is a rock heaped in front (counted apart, not a fault).
 // Its canary lays the portal again with a voussoir slid 6 cm across its neighbour and a stone of the courses left
-// out, which both reads must catch. Pictures: the portal from the chamber, close up as Kenneth saw it, and the stair.
+// out, which both reads must catch, and the sunken stair's door wall again with the stone at the ring's foot left out
+// (round 25, Kenneth: "some spots around the arch where the portal is, on left and right, where some rocks are
+// missing"). Pictures: the stair's door from the landing and from three quarters, the portal from the chamber, close
+// up as Kenneth saw it, and the tunnel's stairs.
 import type { Lab, Pictured, Report } from './lab';
 import { Mesh, Raycaster, Vec3, Node, type LitMaterial } from './sceneApi.ts';
-import { stand, DOOR_FRAMES } from './houses';
-import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
-import { villageObject } from '../../../src/game/village';
-import { acceptTrials, trialsOf } from '../../../src/game/trialsQuest';
-import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import type * as Masonry from '../../../src/world/trials/masonry';
 import * as portalKit from '../../../src/world/trials/portal';
+import type * as StairDoor from '../../../src/world/trials/stairDoor';
 import { MeshBoxes, rayChunks } from './rayChunks';
+import { intoChamber } from './trialTunnel';
 
 /** the masonry kit, where the tree has it (an A/B's commit before it pictures the portal alone) */
 const KITS = import.meta.glob<typeof Masonry>('../../../src/world/trials/masonry.ts');
 let masonry: typeof Masonry;
+/** the sunken stair's door wall laid as masonry, where the tree has it (round 25) */
+const DOOR_KITS = import.meta.glob<typeof StairDoor>('../../../src/world/trials/stairDoor.ts');
+/** the door wall's stone the canary leaves out: the west one at the ring's foot, where the hole was */
+const DOOR_LEFT_OUT = 'door west course 3 stone 0';
 
 /** What `lab masonry` is asked. */
 export interface MasonryOptions { canary: boolean }
@@ -50,6 +54,8 @@ const EXPECTED = [
   'tunnel portal', 'tunnel stair, south wall', 'tunnel stair, north wall',
   'tunnel stair up, step 0', 'tunnel steps down, step 0',
 ] as const;
+/** the village's laid walls, read before he goes down (round 25) */
+const VILLAGE_WALLS = ['sunken stair door'] as const;
 
 /** A wall's face as drawn: cm² read flush, open (deeper than its mortar or nothing met), standing out of place, sunk
  *  behind its stone's face, and hidden by rock in front; where the worst of each lies. */
@@ -68,6 +74,8 @@ interface FaceRead {
   /** cm² where another thing (the cavern's rock) breaks through the face, met before the stone, and by which */
   through: number;
   throughBy: string;
+  /** where on the face the first ray met another thing before it */
+  throughAt: string;
   /** the stone with the largest share of its face out of its place, and the one back of it */
   worstOut: [string, number];
   worstSunk: [string, number];
@@ -130,7 +138,7 @@ function readFace(wall: Masonry.LaidWall, holder: Node): FaceRead {
   const into = frame.out.clone().negate();
   const read: FaceRead = {
     rays: 0, flush: 0, open: 0, out: 0, sunk: 0, hidden: 0, openAt: '', openPoint: null, outAt: '', sunkAt: '',
-    worstOut: ['', 0], worstSunk: ['', 0], through: 0, throughBy: '',
+    worstOut: ['', 0], worstSunk: ['', 0], through: 0, throughBy: '', throughAt: '',
   };
   const others = new MeshBoxes(rayChunks(othersShown(holder))), throughBy = new Map<string, number>();
   const raysOn = new Map<string, number>();
@@ -164,6 +172,8 @@ function readFace(wall: Masonry.LaidWall, holder: Node): FaceRead {
       if (otherDepth < depth - 0.003 && otherDepth > -IN_FRONT - (stoneAt(wall, x, y)?.proud ?? 0)) {
         read.through += cm2;
         tally(throughBy, other.object.name || 'unnamed');
+        const before = ((depth - otherDepth) * 100).toFixed(1);
+        read.throughAt ||= `(${x.toFixed(2)}, ${y.toFixed(2)}), ${before} cm before it`;
         continue;
       }
       const block = stoneAt(wall, x, y), where = `(${x.toFixed(2)}, ${y.toFixed(2)})`;
@@ -208,24 +218,13 @@ function readFace(wall: Masonry.LaidWall, holder: Node): FaceRead {
   return read;
 }
 
-/** Into the chamber by the sunken stair, as a player goes. */
-async function intoChamber(lab: Lab): Promise<void> {
-  G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false });
-  acceptTrials();
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: masonry: the village has no crack');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the crack never took him down');
-}
-
-/** A picture from the free camera at `from`, looking at `to`. */
-async function shot(lab: Lab, label: string, from: Vec3, to: Vec3, note: string): Promise<Pictured> {
+/** A picture from the free camera at `from`, looking at `to` (`underGround`: let below the ground's level). */
+async function shot(lab: Lab, label: string, from: Vec3, to: Vec3, note: string,
+  underGround = false): Promise<Pictured> {
   setFreeCam(true);
   if (!freeCamOn()) throw new Error('lab: masonry: the free camera never came on (a dev build has it)');
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
-  placeFreeCam(from, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
+  placeFreeCam(from, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), underGround);
   await lab.step(4);
   const pictured = await lab.screen(label, [note]);
   setFreeCam(false);
@@ -288,7 +287,8 @@ function wallRead(wall: Masonry.LaidWall, mesh: Node): { lines: string[]; faults
     `  as drawn, ${face.rays} rays: flush ${cm(face.flush)} cm², open ${cm(face.open)}`
       + `${face.openAt ? ` (${face.openAt})` : ''}, standing out ${cm(face.out)}${face.outAt ? ` (${face.outAt})` : ''}`
       + `, sunk ${cm(face.sunk)}${face.sunkAt ? ` (${face.sunkAt})` : ''}, behind rock heaped before it ${cm(face.hidden)}`,
-    `  broken through by other things: ${cm(face.through)} cm²${face.throughBy ? ` (${face.throughBy})` : ''}`,
+    `  broken through by other things: ${cm(face.through)} cm²`
+      + `${face.throughBy ? ` (${face.throughBy}; first at ${face.throughAt})` : ''}`,
   ];
   if (face.through > THROUGH) faults.push(`${cm(face.through)} cm² of its face is broken through (${face.throughBy})`);
   if (layout.overlap > 0) faults.push(`its stones overlap by ${cm(layout.overlap)} cm²`);
@@ -324,18 +324,81 @@ function canaryPortal(stone: LitMaterial): { lines: string[]; caught: boolean } 
   }
 }
 
+/** The stair's door wall laid again with its stone at the ring's foot left out, read, and taken away: the face as
+ *  drawn must find that stone back of its place. */
+async function canaryDoor(stone: Mesh): Promise<{ lines: string[]; caught: boolean }> {
+  const kit = Object.values(DOOR_KITS)[0];
+  if (!kit) return { lines: ['canary: no door wall laid in this tree'], caught: false };
+  const doorKit = await kit();
+  const holder = new Node();
+  G.scene.add(holder);
+  Object.assign(masonry.MASONRY_CANARY, { leaveOut: true, leftOut: DOOR_LEFT_OUT });
+  try {
+    const wall = (stone.userData.masonry as Masonry.LaidWall[])[0];
+    const ends = Math.max(...wall.blocks.flatMap((block) => block.outline.map((point) => Math.abs(point[0]))));
+    const at = { face: wall.origin[2], foot: footOf(wall), ends: ends + wall.joint / 2 };
+    const built = doorKit.buildDoorWall(stone.material as LitMaterial, at);
+    holder.add(built);
+    holder.updateMatrixWorld(true);
+    const laid = (built.userData.masonry as Masonry.LaidWall[])[0];
+    const face = readFace(laid, built);
+    built.geometry.dispose();
+    const missing = face.worstSunk[0] === DOOR_LEFT_OUT && face.worstSunk[1] > STONE_SHARE;
+    const share = Math.round(face.worstSunk[1] * 100);
+    return { lines: [`canary: the door wall's stone left out: ${missing ? 'found' : 'unseen'} `
+      + `(back of its place most: ${face.worstSunk[0] || 'none'}, ${share}% of its face)`], caught: missing };
+  } finally {
+    Object.assign(masonry.MASONRY_CANARY, { leaveOut: false, leftOut: 'west spandrel 2' });
+    holder.removeFromParent();
+  }
+}
+
+/** The landing's height a wall's courses stand on: its lowest stone's foot. */
+function footOf(wall: Masonry.LaidWall): number {
+  return Math.min(...wall.blocks.flatMap((block) => block.outline.map((point) => point[1])));
+}
+
+/** The stair's door as a player comes down to it: from up the stair, and from three quarters either side on the
+ *  landing. */
+async function doorShots(lab: Lab, door: { mesh: Node; wall: Masonry.LaidWall }): Promise<Pictured[]> {
+  const frame = placed(door.wall, door.mesh), foot = footOf(door.wall);
+  const at = (across: number, up: number, out: number): Vec3 => frame.origin.clone()
+    .addScaledVector(frame.across, across).addScaledVector(frame.up, foot + up).addScaledVector(frame.out, out);
+  return [
+    await shot(lab, 'masonry-stair-door', at(0, 1.7, 3.6), at(0, 1.3, 0), 'the stair\'s door from up the stair', true),
+    await shot(lab, 'masonry-stair-door-west', at(1.2, 1.5, 1.2), at(-1.2, 1.4, 0),
+      'its west side from three quarters on the landing, where the holes were', true),
+    await shot(lab, 'masonry-stair-door-east', at(-1.2, 1.5, 1.2), at(1.2, 1.4, 0), 'its east side', true),
+  ];
+}
+
 /** `lab masonry`: every laid wall of the Trials' places read as laid and as drawn. */
 export async function masonryLaid(lab: Lab, options: MasonryOptions): Promise<Report> {
   await toVillage(lab);
   const kit = Object.values(KITS)[0] as (() => Promise<typeof Masonry>) | undefined;
-  await intoChamber(lab);
-  lab.drawing = true;
-  await lab.step(4);
-  G.scene.updateMatrixWorld(true);
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   if (kit) masonry = await kit();
   else lines.push('no laid masonry in this tree: its portal pictured alone');
-  const walls = kit ? laidWalls() : [];
+  // (the village's laid walls first, read and pictured as he stands at the stair's head)
+  lab.drawing = true;
+  await lab.step(4);
+  G.scene.updateMatrixWorld(true);
+  const door = kit ? laidWalls().find(({ wall }) => wall.name === 'sunken stair door') : undefined;
+  if (door) {
+    const { lines: read, faults } = wallRead(door.wall, door.mesh);
+    lines.push(...read);
+    problems.push(...faults.map((fault) => `masonry: ${door.wall.name}: ${fault}`));
+    if (options.canary) {
+      const { lines: canary, caught } = await canaryDoor(door.mesh as Mesh);
+      lines.push(...canary);
+      if (!caught) problems.push('masonry: the canary\'s door stone left out wasn\'t caught');
+    }
+    moments.push(...await doorShots(lab, door));
+  } else if (kit && Object.keys(DOOR_KITS).length) problems.push(`masonry: no wall "${VILLAGE_WALLS[0]}" laid`);
+  await intoChamber(lab);
+  await lab.step(4);
+  G.scene.updateMatrixWorld(true);
+  const walls = kit ? laidWalls().filter(({ wall }) => !(VILLAGE_WALLS as readonly string[]).includes(wall.name)) : [];
   for (const name of kit ? EXPECTED : []) {
     if (!walls.some(({ wall }) => wall.name === name)) problems.push(`masonry: no wall "${name}" laid`);
   }

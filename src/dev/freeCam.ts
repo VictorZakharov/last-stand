@@ -22,6 +22,8 @@ const state = {
   pos: new Vec3(),
   yaw: 0,
   pitch: 0,
+  /** the lowest it flies (m): over the ground, or anywhere for a harness's shot below it (the sunken stair's) */
+  lowest: 0.05,
   speed: SPEED.start,
   /** the world's labels drawn while it flies */
   labels: false,
@@ -41,6 +43,7 @@ export function setFreeCam(on: boolean): void {
   if (on === state.on) return;
   state.on = on;
   state.held.clear();
+  state.lowest = 0.05;
   G.player.idle = on;
   // (the world whole from it: the game's views thin, fog and draw the grass for where their own camera stands)
   setWholeView(on);
@@ -98,8 +101,10 @@ export function freeCamToHero(): void {
   state.pitch = -Math.PI / 4;
 }
 
-/** Put at `pos` looking `yaw` round and `pitch` up (rad): a harness's flight (tools/lab's `perf --village --fly`). */
-export function placeFreeCam(pos: Vec3, yaw: number, pitch: number): void {
+/** Put at `pos` looking `yaw` round and `pitch` up (rad): a harness's flight (tools/lab's `perf --village --fly`);
+ *  `underGround` lets it below the ground's level till it's let go (`lab masonry`'s shots down the sunken stair). */
+export function placeFreeCam(pos: Vec3, yaw: number, pitch: number, underGround = false): void {
+  state.lowest = underGround ? -Infinity : 0.05;
   state.pos.copy(pos);
   state.yaw = yaw;
   state.pitch = Maths.clamp(pitch, -PITCH_MOST, PITCH_MOST);
@@ -122,7 +127,7 @@ export function applyFreeCam(dt: number): void {
   _move.y += up;
   if (_move.lengthSq() > 1) _move.normalize();
   state.pos.addScaledVector(_move, speed * dt);
-  state.pos.y = Math.max(0.05, state.pos.y);
+  state.pos.y = Math.max(state.lowest, state.pos.y);
 
   const cam = G.camera;
   if (cam.view) cam.clearViewOffset();

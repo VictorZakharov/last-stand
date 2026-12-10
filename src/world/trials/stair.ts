@@ -23,6 +23,8 @@ import { outcropStone } from './crack';
 import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
 import { buildWake, type StairWake } from './stairWake';
+import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
+import { layAside, type RubblePiece } from './stairRubble';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
  *  wall's inner face stands (z) and how deep the walls go under the landing */
@@ -30,8 +32,6 @@ export const STAIR_FOOT = -STAIR.steps * STAIR.rise;
 export const STAIR_RUN = STAIR.steps * STAIR.tread;
 export const STAIR_BACK = -(STAIR_RUN + STAIR.landing);
 const DEEP = STAIR_FOOT - 0.35;
-/** the door into the hill: its half width, how high its jambs stand over the landing, and its arch's ring (m) */
-const DOOR = { half: 0.95, jamb: 1.55, ring: 0.42 };
 /** an ashlar course's height and a block's length (m: as the village's free stone, world/places/ruins.ts) */
 const COURSE = 0.42, BLOCK = 0.8;
 /** the gate pillars: how far out from the stair's middle (m), how far up the court from its top step, their side,
@@ -41,8 +41,10 @@ const PILLAR = { out: STAIR.half + STAIR.wall + 0.42, up: 0.5, side: 0.7, tall: 
 /** What the stair's builder gives the place: its node, what it hides and shows as the quest is begun, its glows. */
 export interface Stair {
   node: Node;
-  /** the fallen stone choking its foot, shown while the way is shut */
+  /** the fallen stone choking its foot while the way is shut, and each piece of it with where it hangs aside once
+   *  the way opens (`stairRubble.ts`) */
   rubble: Node;
+  rubbleAside: RubblePiece[];
   /** the glyphs' glow and the light up the stair (their opacity a share of their own most) */
   glyphs: UnlitMaterial;
   breath: UnlitMaterial;
@@ -77,10 +79,12 @@ function block(parent: Node, m: Material, w: number, h: number, d: number, x: nu
 }
 
 /** A wall in courses of blocks from `x0` to `x1` along x (or z, `alongZ`), its face at `at`, from `y0` up to `y1`,
- *  `thick` deep; `skip(u, y)` leaves out a block whose middle is at (u along, y). Each block a little off its
+ *  `thick` deep; `skip(u, y)` leaves out a block whose middle is at (u along, y), and `laid(u, y)` one laid by other
+ *  masonry there, its numbers still drawn (so nothing built after it moves). Each block a little off its
  *  neighbours, the courses broken joint over joint. */
 function coursed(parent: Node, m: Material, rng: () => number, from: number, to: number, at: number, y0: number,
-  y1: number, thick: number, alongZ: boolean, skip: (u: number, y: number) => boolean = () => false): void {
+  y1: number, thick: number, alongZ: boolean, skip: (u: number, y: number) => boolean = () => false,
+  laid: (u: number, y: number) => boolean = () => false): void {
   const courses = Math.round((y1 - y0) / COURSE), high = (y1 - y0) / courses;
   for (let k = 0; k < courses; k++) {
     const y = y0 + (k + 0.5) * high;
@@ -91,6 +95,12 @@ function coursed(parent: Node, m: Material, rng: () => number, from: number, to:
       if (b - a < 0.12) continue;
       const mid = (a + b) / 2;
       if (skip(mid, y)) continue;
+      if (laid(mid, y)) {
+        rng();
+        rng();
+        blockSeed++;
+        continue;
+      }
       const w = b - a - 0.02, h = high - 0.02, d = thick - rng() * 0.05;
       const out = (rng() - 0.5) * 0.025;
       if (alongZ) block(parent, m, d, h, w, at + out, y, mid, (rng() - 0.5) * 0.02);
@@ -330,7 +340,13 @@ export function buildStair(stone: StairStone): Stair {
     if (Math.abs(u) < DOOR.half + 0.05 && y < STAIR_FOOT + DOOR.jamb) return true;
     return over > -0.05 && Math.hypot(u, Math.max(0, over)) < DOOR.half + DOOR.ring + 0.1;
   };
-  coursed(node, stone.ashlar, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch);
+  // (over the landing, the wall round the door is laid as masonry, `stairDoor.ts`: coursed
+  // so, whole blocks were left out wherever one's middle fell in the door's frame, and holes ran down beside the
+  // jambs and at the ring's foot, round 25; its courses here are the rest, under the landing)
+  const laidAsDoor = (_u: number, y: number): boolean => y > STAIR_FOOT;
+  coursed(node, stone.ashlar, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch,
+    laidAsDoor);
+  node.add(buildDoorWall(stone.ashlar, { face: STAIR_BACK, foot: STAIR_FOOT, ends: half + wall }));
   // (the door's arch: its stones round it, a keystone at its head, a rune on the keystone and on each jamb stone)
   const runes: Geometry[] = [], order: number[] = [], runeRng = mulberry(2311);
   const voussoirs = 9, r = DOOR.half + DOOR.ring / 2, springing = STAIR_FOOT + DOOR.jamb, archZ = STAIR_BACK - wall / 2;
@@ -358,7 +374,8 @@ export function buildStair(stone: StairStone): Stair {
   // (the jambs, coping stones laid up either side of it, each with its rune, and mortar behind their joints)
   for (const side of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
-      const stoneMesh = block(node, stone.coping, 0.3, DOOR.jamb / 4 - 0.02, wall + 0.04, side * (DOOR.half + 0.15),
+      const stoneMesh = block(node, stone.coping, JAMB_WIDE, DOOR.jamb / 4 - 0.02, wall + 0.04,
+        side * (DOOR.half + JAMB_WIDE / 2),
         STAIR_FOOT + (k + 0.5) * (DOOR.jamb / 4), archZ, 0, panelFor(RUNE_ON.jamb));
       order.push(k * 2 + (side > 0 ? 1 : 0));
       runes.push(runeOn(stoneMesh, wall + 0.04, RUNE_ON.jamb, runeRng));
@@ -532,7 +549,7 @@ export function buildStair(stone: StairStone): Stair {
   const per = (glyphs.geometry.index?.count ?? glyphs.geometry.attributes.position.count) / ranked.length;
   return {
     node, rubble, glyphs: glyphsMaterial(), breath, mist, pillars, glass, runes: { mesh: glyphs, per, count: ranked.length },
-    wake,
+    wake, rubbleAside: layAside(rubble, STAIR_BACK),
   };
 }
 

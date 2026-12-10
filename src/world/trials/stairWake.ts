@@ -71,8 +71,8 @@ export interface WakeLook {
   life: number;
   /** the share of the stair's runes lit, one by one in their order (world/trials/stair.ts's `runes`) */
   runes: number;
-  /** the fallen stone choking the stair's foot lifted off and gone (0: it lies there; by 0.6 it hovers, shaking, and
-   *  past `RUBBLE.gone` it's burst to dust and gone) */
+  /** the fallen stone choking the stair's foot floated aside (0: it lies there; 1: every piece hangs by the side
+   *  walls, `stairRubble.ts`) */
   rubble: number;
   /** the share of the ruins' lanterns lit, one by one from the stair outward (places/ruins.ts) */
   lanterns: number;
@@ -135,8 +135,6 @@ function settle(s: LostStone, where: { at: Vec3; turn: Vec3 }, place: Node, leav
  *  hovering and turning till `leaves`, flown home by `lands` to `over` m above its place, and settled down into it
  *  by its end; its hover's sway (rad) and how many whole turns it takes about its upright as it flies. */
 export const FLIGHT = { lift: 0.55, lifted: 0.22, leaves: 0.3, lands: 0.86, over: 0.1, sway: 0.18, turns: 1 } as const;
-/** the rubble: how high it lifts (m), how hard it shakes (m) and when it's burst away (its share) */
-export const RUBBLE = { lift: 0.45, shake: 0.03, gone: 0.72 } as const;
 /** the door's leaves: how thick (m), how far behind the back wall's inner face they stand (m: in the doorway, the
  *  wall's thickness round them, before the mist's first veil), how far each is drawn into its wall as the door opens
  *  (a share of the door's half width) */
