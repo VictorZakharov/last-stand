@@ -1,0 +1,127 @@
+// The village tour (game/tour.ts plays it; the words are data/tourScript.ts, the voice's places audio/tour/tour-voice.json):
+// a camera flight through authored views, a view or more at each stop, arriving as the stop's clip begins. Pure data
+// over the village's own places, so a house moved or a place added moves the shots with it. Every height is over the
+// ground under it, whatever the terrace or a stair makes of it.
+import voice from '../audio/tour/tour-voice.json';
+import { TOUR_SCRIPT, type TourStopId } from './tourScript';
+import { CAMPFIRE, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GHOST, NOTICE, TERRACE, VILLAGE_OBJECTS, YARD_DUMMIES,
+  YARD, portalPlace, type Spot } from './village';
+
+export const TOUR = {
+  /** the cookie that says the tour was seen (a first visit's: a player already seen never gets it unasked) */
+  cookie: 'last-stand-tour',
+  /** the music's level against the voice's (a gain: 0.24 is 10 dB under it, the files' loudness measured) and its fades (s) */
+  musicGain: 0.24, musicIn: 2, musicOut: 2,
+  /** the voice's level (before the master's) */
+  voiceGain: 1,
+  /** how long the audio fades out as the tour is skipped (s) */
+  skipFade: 0.5,
+  /** how long the closing picture holds after the last word (s) */
+  endHold: 1.3,
+  /** how long after the closing clip begins the title card comes in (s), and how long it takes to */
+  titleAfter: 1.1, titleIn: 1.6,
+  /** the lens (vertical degrees) */
+  fov: 50,
+  /** how far a view's own drift is cut with reduced motion (a share) */
+  calmer: 0.4,
+  /** the camera's least height over the ground (m), and the highest speed a flight may have (m/s: the lab holds it) */
+  lowest: 0.9, fastest: 26,
+  /** how high a flight between two stops rises over the line between their views (m) */
+  rise: 4,
+};
+
+/** The stops' clips, each from the file's own places: where it begins and how long it runs (s). */
+export const CLIPS: readonly { id: TourStopId; start: number; length: number; text: string; needs?: 'ruins' }[] =
+  TOUR_SCRIPT.map((line) => {
+    const clip = voice.clips.find((c) => c.id === line.id)!;
+    return { ...line, start: clip.start, length: clip.length };
+  });
+
+/** The tour's whole length with the voice (s). */
+export const TOUR_LENGTH = (() => { const last = CLIPS[CLIPS.length - 1]; return last.start + last.length; })();
+
+/** A view: the camera stands `dist` m from `at` on the side `yaw` (rad: 0 stands on the +z side), `up` m over the ground
+ *  there, looking at the point `look` m over the ground at `at`. */
+export interface View { at: Spot; look: number; yaw: number; dist: number; up: number }
+
+/** A stop's views, each at a share `u` of its clip. The first is at 0 (the camera arrives as the clip begins). */
+export interface StopShot { id: TourStopId; views: { u: number; v: View }[] }
+
+const view = (at: Spot, look: number, yaw: number, dist: number, up: number): View => ({ at, look, yaw, dist, up });
+
+/** The shots of a house's front: its door's side, from further out and higher then in nearer. */
+function house(cottage: number, dist: number, swing: number): StopShot['views'] {
+  const c = COTTAGES[cottage];
+  const at: Spot = [c.x, c.z];
+  return [
+    { u: 0, v: view(at, 2.4, c.facing - swing, dist, 4.2) },
+    { u: 0.8, v: view(at, 2.2, c.facing + swing, dist * 0.78, 3.0) },
+  ];
+}
+
+/** The way out `id`'s gap opens, seen from inside the village: a hero's view of its gap in the palisade. */
+const gapView = (id: 'crypt' | 'forest', swing: number, dist: number, up: number): View => {
+  const e = ENTRANCES[id];
+  return view(e.gap, 2.2, Math.atan2(-e.out[0], -e.out[1]) + swing, dist, up);
+};
+
+const portalView = (id: 'crypt' | 'forest', swing: number, dist: number, up: number): View => {
+  const p = portalPlace(id);
+  return view([p.x, p.z], 2.6, p.facing + swing, dist, up);
+};
+
+const hall: Spot = [TERRACE.x, -14.5];
+const ruins = VILLAGE_OBJECTS.find((o) => o.id === 'ruins');
+
+/** Whether this build has the old ruins behind the hall (the Trials' build does: a place `ruins` in data/places/). */
+export const hasRuins = (): boolean => !!ruins;
+
+/** The stops' shots, in the order of the script. A stop this build lacks (`needs`) has its clip left out. */
+export const SHOTS: readonly StopShot[] = [
+  { id: 'open', views: [
+    { u: 0, v: view([-1.5, -2], 3, 0.15, 40, 17) },
+    { u: 0.85, v: view([-1.5, -4], 3, 0.55, 27, 9) },
+  ] },
+  { id: 'gate', views: [
+    { u: 0, v: gapView('forest', -0.5, 10, 3.2) },
+    { u: 0.8, v: gapView('forest', 0.35, 7, 4.6) },
+  ] },
+  { id: 'fountain', views: [
+    { u: 0, v: view([0, 0], 1.3, -0.1, 13, 4.5) },
+    { u: 0.8, v: view([0, 0], 1.5, 0.85, 9, 3.4) },
+  ] },
+  { id: 'hall', views: [
+    { u: 0, v: view(hall, 3.2, 0.3, 21, 6) },
+    { u: 0.8, v: view(hall, 3.4, -0.1, 13, 4) },
+  ] },
+  { id: 'library', views: house(4, 13, 0.3) },
+  { id: 'tavern', views: house(5, 13, 0.3) },
+  { id: 'shop', views: house(3, 12, 0.3) },
+  { id: 'stash', views: [
+    { u: 0, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.2, COTTAGES[0].facing - 0.25, 13, 4) },
+    { u: 0.38, v: view([COTTAGES[0].x, COTTAGES[0].z], 2.1, COTTAGES[0].facing + 0.2, 10, 3) },
+    { u: 0.62, v: view([CHEST.x, CHEST.z], 1.1, 0.25, 8.5, 3) },
+    { u: 0.85, v: view([CHEST.x, CHEST.z], 1.0, -0.15, 6, 2.2) },
+  ] },
+  { id: 'campfire', views: [
+    { u: 0, v: view(CAMPFIRE, 1.0, 2.2, 9, 3.2) },
+    { u: 0.45, v: view(CAMPFIRE, 1.2, 2.9, 7, 2.4) },
+    { u: 0.78, v: view([CHRONICLE.x, CHRONICLE.z], 1.2, 0.3, 7, 2.6) },
+  ] },
+  { id: 'yard', views: [
+    { u: 0, v: view(YARD_DUMMIES[1], 1.2, YARD.turn + 0.4, 12, 4.2) },
+    { u: 0.45, v: view([GHOST.x, GHOST.z], 1.2, 0.9, 7, 2.6) },
+    { u: 0.78, v: view([NOTICE.x, NOTICE.z], 1.5, NOTICE.facing + 0.2, 7, 2.6) },
+  ] },
+  ...(ruins ? [{ id: 'ruins' as const, views: [
+    { u: 0, v: view(ruins.at, 2.2, 0.4, 16, 6.5) },
+    { u: 0.8, v: view(ruins.at, 2.0, -0.2, 11, 4.5) },
+  ] }] : []),
+  { id: 'portals', views: [
+    { u: 0, v: portalView('crypt', 0.3, 11, 3.8) },
+    { u: 0.22, v: portalView('crypt', -0.2, 8, 3.0) },
+    { u: 0.6, v: portalView('forest', 0.3, 10, 3.6) },
+    { u: 0.85, v: portalView('forest', -0.2, 8, 3.0) },
+  ] },
+  { id: 'close', views: [] },
+];

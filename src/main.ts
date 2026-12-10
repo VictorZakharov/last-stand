@@ -78,6 +78,7 @@ import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/s
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
 import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
+import { startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
@@ -322,7 +323,7 @@ async function boot() {
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
   initMenus({ start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
     abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide:
-    showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
+    showGuide, photo: openPhoto, tour: openTour, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
   initPhoto({ back: (toPause) => openPause(toPause) });
   // (the rehearsed panels given his gear while they lie over the loading screen: rendered first at the lobby's entry,
   // into panels stowed (unseen, drawn by nothing), his items were rastered at the chest's first opening, 0.4 to 1.9 s
@@ -407,6 +408,7 @@ async function boot() {
   // a first visit opens on the hero selection screen, no hero chosen yet: the logo's exit gathers into its logo
   const firstVisit = !hasSavedClass();
   initTraining(firstVisit);
+  tourOnFirstVisit(firstVisit);
   if (!firstVisit) lobbyLaidOut();
   // the lobby's shaders compiled before it shows with its own hero's alone, the fight's and the other heroes' behind it
   // (game/warmup.ts): a first visit opens on the hall of heroes, its room warmed with the lobby's and its other heroes
@@ -1079,6 +1081,15 @@ function heroSelectClosed() {
   spawnDummies();
   showMenu(true);
   enterPendingRoom();
+  // (a first visit's tour, once, after the hero is chosen and before the training: game/tour.ts)
+  tourIfPending(true);
+}
+
+/** The pause menu's Tour the village: the pause put away, the tour begun from where he stands (game/tour.ts). */
+function openTour(): void {
+  if (!tourAllowed() || heroSelectOpen() || savesOpen() || dialogOpen() || guideOpen()) return;
+  if (G.menuOpen) openPause(false);
+  startTour();
 }
 
 /** Lobby save slot pick (or the slot in play erased): the slot's last hero, or in an empty slot a
@@ -1267,6 +1278,7 @@ function handleGlobalKeys() {
   // the bug report's form takes the keys: Esc closes it, back to what it was opened over
   if (bugReportOpen()) { if (wasPressed('escape')) closeBugReport(); return; }
   // (photo mode takes every key while it's open: Esc leaves it)
+  if (tourOn()) { tourKeys(); return; }
   if (photoOn()) { photoKeys(); return; }
   // the save slots screen takes the keys: Esc goes back (out of its delete popup first); over the hero selection
   // screen too, which opens it
@@ -1468,7 +1480,7 @@ function update(dt: number): void {
   setViewShift(vs.x, vs.y);
   const focus = cameraFocus(dt);
   // (talking to one of the village's folk: the camera looks round with him while the card is up, game/talkCam.ts)
-  if (!photoOn()) talkCamera(dt);
+  if (!photoOn() && !tourOn()) talkCamera(dt);
   // (on the floor he stands on: the village's terrace, a stair; a free camera on the ground under it)
   updateCamera(dt, focus.pos, focus.player ? focus.player.framedHeight() : focus.height, focusFloor(focus));
   updateLowLife(dt);
@@ -1476,7 +1488,7 @@ function update(dt: number): void {
   // arms and what they hold show
   const eyes = focus.player === G.player && viewMode() === 'first' && viewSettled();
   // (photo mode shows him whole wherever its camera flies: near his head this would hide his body)
-  if (!photoOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide());
+  if (!photoOn() && !tourOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide());
   // (the weapons' trails in each hero's own space, the arms placed in the view first)
   updateSwingTrails();
 
@@ -1545,7 +1557,7 @@ setInterval(() => { if (!ticksHeld()) stepBetweenFrames(); }, TICK_LOOK_MS);
  *  kept decoded through a run; none behind the loading screen. */
 function musicWanted(): MusicWanted {
   const music = BIOMES[G.arena.biome].music;
-  if (!revealed) return { track: null, fade: FADES.lobby, ready: [] };
+  if (!revealed || tourOn()) return { track: null, fade: FADES.lobby, ready: [] };
   if (G.mode === 'menu') {
     // (the day's, the Thornwood's lobby track, or the dusk's, the crypt's: `biomeOfHour`)
     const track = BIOMES[biomeOfHour(hourNow())].music.lobby;
@@ -1619,6 +1631,8 @@ function frame(timestamp: number): void {
   if (dev && revealed) dev.frame(Math.min(rawDt, 0.1));
   // (photo mode's camera, flown by the browser's clock too: solo the game stands frozen meanwhile)
   if (revealed) photoFrame(Math.min(rawDt, 0.1));
+  // (the village tour's camera, flown by the browser's clock too; a tester's `?tour=1` starts it once the village is up)
+  if (revealed) { tourIfPending(false); tourFrame(Math.min(rawDt, 0.1)); }
   // (worn items' glow: its wisps' drift and breath, wherever a hero is drawn)
   tickItemGlow(G.time);
   drawBattleLog();

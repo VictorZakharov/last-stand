@@ -38,7 +38,7 @@ export function pwa(): Plugin {
         // WebGL2 fallback bundle `assets/bulwark-webgl*` stays out of install precaching and is cached on demand
         // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users)
         .filter((f) => !f.endsWith('.map') && f !== NOT_FOUND && f !== VERSION
-          && !f.startsWith('assets/portrait-') && !f.startsWith('assets/bulwark-webgl')).sort();
+          && !f.startsWith('assets/portrait-') && !f.startsWith('assets/tour-') && !f.startsWith('assets/bulwark-webgl')).sort();
       const html = bundle['index.html'];
       const version = createHash('sha256').update(files.join('\n')).update(html && 'source' in html ? html.source : '').digest('hex').slice(0, 12);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(version, files) });
