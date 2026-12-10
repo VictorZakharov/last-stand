@@ -130,6 +130,8 @@ function setOut(look: Look): { probe: HTMLElement; size: number } {
     const box = document.createElement('span');
     box.textContent = digit;
     box.style.marginRight = '0.3em';
+    // (each digit too: a stylesheet's `body.tour > * *` hides every descendant, which the probe's own rule doesn't reach)
+    box.style.setProperty('visibility', 'visible', 'important');
     probe.append(box);
   }
   document.body.append(probe);
