@@ -12,7 +12,7 @@ import {
 } from '../core/seeThrough';
 import { G } from '../state';
 import { RUN } from '../data/balance';
-import { VILLAGE_OBJECTS, YARD, inYard as inYardGround, worldToYard, type VillageObject } from '../data/village';
+import { VILLAGE_OBJECTS, YARD, worldToYard, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, sameScene } from '../data/houses';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
@@ -436,7 +436,7 @@ export { armedEverywhere } from './yardBounds';
  *  village's to load.) */
 export function inYard(x: number, z: number): boolean {
   // (and in the stone chamber while its trial is fought: game/trialFight.ts)
-  return TRIAL.on || (!G.arena.room && inYardGround(x, z));
+  return TRIAL.on || inVillageYard(x, z);
 }
 
 /** The pointer on the village's objects: over one, the hand cursor and its name; a click or a tap on one walks the hero
