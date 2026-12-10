@@ -41,10 +41,11 @@ import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } fro
 import { handsClose, type HandMoment } from './sceneHands';
 import { CHAMBER_WAKE } from '../../../src/world/trials/chamberWake';
 import {
-  askTrick, DANCE_SPIN, PEDESTAL, SHARD_SPIN, SHARDS, trickNow, type Trick,
+  askTrick, DANCE_SPIN, PEDESTAL, SHARD_SPIN, SHARDS, STONE_TURN, STONE_TURN_OLD, trickNow, type Trick,
 } from '../../../src/world/trials/stone';
 import { homeRead, homeSaid, homeWrong } from './shardsHome';
-import { danceSpin, spinSaid, spinWrong, tricksSpin } from './shardSpin';
+import { danceSpin, spinSaid, spinWrong, tricksSpin, type SpinRead } from './shardSpin';
+import { turnSaid, turnsWrong as aroundWrong } from './stoneTurns';
 import { DROP, TUNNEL } from '../../../src/world/trials/shape';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { stand, DOOR_FRAMES } from './houses';
@@ -54,7 +55,7 @@ import { heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong
 
 /** Which canary `lab chamberwake` plays, if one. */
 export type ChamberWakeCanary =
-  'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow' | 'home' | 'spin';
+  'asleep' | 'beam' | 'smooth' | 'look' | 'dance' | 'head' | 'frame' | 'stow' | 'home' | 'spin' | 'turns';
 /** What `lab chamberwake` is asked. */
 export interface ChamberWakeOptions { canary: ChamberWakeCanary | null }
 
@@ -260,6 +261,15 @@ async function tricks(lab: Lab, lines: string[], problems: string[]): Promise<Pi
   return shots;
 }
 
+/** How fast the stone's parts went round over a stretch (its shards' orbits, its black hole's whirl), held to the cap
+ *  on its turns and to an ease (round 24: `stoneTurns.ts`). */
+function aroundCheck(read: SpinRead, lines: string[], problems: string[]): void {
+  for (const turn of read.around.reads.values()) lines.push(turnSaid(read.what, turn));
+  // (a shard's own spin is held by `spinWrong`: the dance rights each off its heap at up to 3.2 rad a second, its
+  // turn from how it lay, no spin round)
+  problems.push(...aroundWrong(read.what, read.around, STONE_TURN.most, (what) => what !== 'a shard\'s spin'));
+}
+
 /** How fast and how far the shards spin through each trick and through the waking's dance, with motion. */
 async function spinCheck(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   await lab.reduceMotion(false);
@@ -268,11 +278,13 @@ async function spinCheck(lab: Lab, lines: string[], problems: string[]): Promise
       lines.push(`spin, ${spinSaid(read)}`);
       const wrong = spinWrong(read, 'trick');
       if (wrong) problems.push(wrong);
+      aroundCheck(read, lines, problems);
     }
     const dance = await danceSpin(lab, shardOf);
     lines.push(`spin, ${spinSaid(dance)}`);
     const wrong = spinWrong(dance, 'dance');
     if (wrong) problems.push(wrong);
+    aroundCheck(dance, lines, problems);
   } finally {
     await lab.reduceMotion(true);
   }
@@ -371,7 +383,7 @@ async function headCheck(lab: Lab, lines: string[], problems: string[]): Promise
 }
 
 /** the canaries of the cutscene's motion, each played by `motionCanary` */
-const MOTION = ['smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home', 'spin'] as const;
+const MOTION = ['smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home', 'spin', 'turns'] as const;
 type MotionCanary = (typeof MOTION)[number];
 
 /** A canary of the round's motion: the clock read raw, his head left alone or turned as round 22's, the shards
@@ -388,6 +400,15 @@ async function motionCanary(lab: Lab, canary: MotionCanary): Promise<Report> {
     lines.push(...reads.map((read) => `canary: ${spinSaid(read)}`));
     lines.push(`canary: the tricks' spin by the game's clock: ${wrong.length ? 'caught' : 'missed'}`);
     if (!wrong.length) problems.push('canary: shards spun by the game\'s clock read as turning gently');
+  } else if (canary === 'turns') {
+    wakeChamber();
+    await lab.step(SETTLE * 3);
+    STONE_TURN_OLD.on = true;
+    const reads = await tricksSpin(lab, shardOf).finally(() => { STONE_TURN_OLD.on = false; });
+    const wrong: string[] = [];
+    for (const read of reads) aroundCheck(read, lines, wrong);
+    lines.push(`canary: the stone's turns as before the cap: ${wrong.length ? 'caught' : 'missed'}`);
+    if (!wrong.length) problems.push('canary: the stone turning as fast as before the cap read as within it');
   } else if (canary === 'home') {
     DANCE_SPIN.snap = true;
     const read = await homeRead(lab, shardOf).finally(() => { DANCE_SPIN.snap = false; });

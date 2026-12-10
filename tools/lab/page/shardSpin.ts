@@ -10,6 +10,7 @@ import { Quat, type Node } from './sceneApi.ts';
 import { chunkedSong } from './sceneMotion';
 import { feedChamberWake, holdChamberWake } from '../../../src/game/chamberWake';
 import { askTrick, SHARDS, trickNow, type Trick } from '../../../src/world/trials/stone';
+import { readStoneTurns, stoneTurns, type StoneTurns } from './stoneTurns';
 
 /** the lab's frame (s) */
 const FRAME = 1 / 60;
@@ -35,6 +36,8 @@ export interface SpinRead {
   turns: number;
   shard: number;
   frames: number;
+  /** the stone's turns over the stretch (each shard's orbit round their middle, the black hole's): `stoneTurns.ts` */
+  around: StoneTurns;
 }
 
 /** A stretch's read as a line. */
@@ -60,9 +63,11 @@ async function spinWhile(lab: Lab, what: string, shard: (k: number) => Node, goi
   const was = Array.from({ length: SHARDS }, (_v, k) => shard(k).quaternion.clone() as Quat);
   const angle = new Array<number>(SHARDS).fill(0);
   let fastest = 0, worst = 0, at = 0, frames = 0;
+  const around = stoneTurns();
   while (going(frames)) {
     await lab.step(1);
     frames++;
+    readStoneTurns(around, `frame ${frames}`);
     for (let k = 0; k < SHARDS; k++) {
       const now = shard(k).quaternion.clone() as Quat, step = was[k].angleTo(now);
       angle[k] += step;
@@ -74,7 +79,7 @@ async function spinWhile(lab: Lab, what: string, shard: (k: number) => Node, goi
       }
     }
   }
-  return { what, fastest, at, turns: Math.max(...angle) / (Math.PI * 2), shard: worst, frames };
+  return { what, fastest, at, turns: Math.max(...angle) / (Math.PI * 2), shard: worst, frames, around };
 }
 
 /** Each trick asked for and read from its first frame to its last. */

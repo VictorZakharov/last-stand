@@ -21,6 +21,7 @@ import { stoneSounds } from '../../core/sounds/stone';
 import { altar, ALTAR_ROUND, SUNK } from './altar';
 import { keepApart } from '../rooms';
 import { OPENING, ROOF } from './shape';
+import { tunable } from '../../core/tuning';
 
 /** the altar's height (m) and how far round it reaches at its foot (world/trials/altar.ts) */
 export const PEDESTAL = { high: 0.95, round: ALTAR_ROUND };
@@ -96,7 +97,9 @@ const DANCE = {
     { at: 0, blend: 0, what: 'gyro' }, { at: 2.5, blend: 0.7, what: 'vortex' }, { at: 5.4, blend: 1.1, what: 'helix' },
     { at: 9.7, blend: 0.25, what: 'burst' }, { at: 10.5, blend: 1.0, what: 'home' },
   ] as const,
-  gyro: { reach: 1.8, speed: 2.6 }, vortex: { low: 0.7, wide: 1.9, rise: 3.4, speed: 3.25 },
+  // (round 24: the gyro's and the vortex's ways round under the cap on the stone's turns, `STONE_TURN`, 2.6 and 3.25
+  // before: held to it, their shards fell up to a turn behind and still caught up coming home)
+  gyro: { reach: 1.8, speed: 1.9 }, vortex: { low: 0.7, wide: 1.9, rise: 3.4, speed: 1.9 },
   helix: { reach: 1.7, low: 0.3, rise: 2.0, speed: 1.8 }, burst: { far: 3.4 }, home: 13.7, lets: 1.6,
   /** how fast each spins as it dances (rad a second: the least, and more for every third), and its tilt's share */
   spin: 0.4, spinMore: 0.25, tilt: 0.15,
@@ -112,10 +115,124 @@ export const DANCE_SPIN = { snap: false };
  * rates 3 and 1.5. `old` puts that back, for a harness (`lab chamberwake --canary spin`).
  */
 export const SHARD_SPIN = { trick: 0.75, roundHim: 0.4, old: false };
+/** The one cap on how fast anything of the stone's goes round (rad a second: a turn in 3 s), its shards' orbits and
+ *  spins and its black hole's disc and rim, as he's drawn in and thrown out and in its tricks (round 24, Kenneth: "When
+ *  you get in and out of the magical rock, the rocks around it start spinning wayy too quickly"). */
+// (they spun at up to 6.6 rad a second: drawn to circle him and back, each shard's place was eased between its orbit
+// round the stone and its circle round him, which stand at other angles, so it swept round to catch up as he went in,
+// a turn a second and up to speed in a frame; thrown out, the spiral the touch plays did the same; the black hole's
+// whirl turned at 7. `ease`: how fast a turn may come up to speed or slow (rad a second, a second), so nothing jumps
+// to speed as a scene begins or ends.)
+export const STONE_TURN = tunable('stoneTurn', { most: TAU / 3, ease: 5 });
+/** For a harness (`lab trialshots --turns --canary`): the stone's turns as they were before the cap. */
+export const STONE_TURN_OLD = { on: false };
+/** how much of its whole way round the black hole's whirl may take of the cap (the stone's own turn adds the rest) */
+const WHIRL_SHARE = 0.75;
+/** how sharply a shard makes up how far it's behind where it's sent (its lag's share a second) */
+const ROUND_FOLLOW = 6;
+/** How near where it's sent a shard behind it must come (rad) to be drawn there again, its step from there within
+ *  the cap (snapped onto it as it came near, the snap's hair of a turn read 2.18 rad a second), and how far the way
+ *  it's sent may go round in a frame before it's a leap, followed at once (m: 90 m a second, which no move of the
+ *  stone's asks, the dance's burst sweeping 0.6 m a frame at the most; the cutscene sought or skipped: `lab
+ *  chamberwake` seeks the dance's home, 3.3 m round for one shard, and chased, it was still catching up coming home, a
+ *  jump a frame). */
+const ROUND_CAUGHT = { lag: 0.002, leap: 1.5 };
+/** Within this reach of the middle (m) a shard is let go of the cap as it comes in, its pace's cap (and its ease's)
+ *  growing as its reach falls, the cap's at this reach times this reach over its own: passing close by the middle,
+ *  its angle round it swings through half a turn for a step of centimetres, which is no turn, and held to the cap
+ *  there a shard curved round the middle and fell behind its flight; let go at once, it caught up in a kick
+ *  (`lab chamberwake`'s shards coming home; `stoneTurns.ts` reads no orbit nearer than this). */
+const ROUND_NEAR = 1;
+
+/** How a shard goes round the shards' middle as drawn: its angle round it (rad, counted on past a turn), the angle it
+ *  was sent to last (counted on the same), its pace round it now (m a second along its way round: kept as an angle a
+ *  second, a shard come out from near the middle went on at the angle's speed it had there, 5.8 rad a second at 1 m),
+ *  and where it was drawn last (seen from above); none read yet. */
+interface Round { at: number | null; sent: number; pace: number; x: number; z: number }
+
+/** `speed` brought toward `wanted` by at most `ease` a second over `dt` s. */
+function easedSpeed(speed: number, wanted: number, ease: number, dt: number): number {
+  const most = ease * dt;
+  return speed + Math.min(most, Math.max(-most, wanted - speed));
+}
+
+/** The short way from angle `from` to angle `to` (rad, -PI to PI). */
+const angleTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/**
+ * The angle a shard is drawn at round its middle this frame, `reach` out from it, sent to `sentTo`, from `was`,
+ * where it stood last frame read round this frame's middle (a middle that moves turns nothing). Caught up with where
+ * it's sent, and that going round within the cap and its speed's ease, it's drawn there, as its moves put it; else it
+ * falls behind and follows no faster than the cap, its speed eased, the short way (never a turn behind), till it has
+ * caught up and goes as fast as its way again. Followed eased all the while, a slow shard's step moved by four tenths
+ * of itself a frame coming home, where the dance's own clock steps (`lab chamberwake`).
+ */
+function roundAtMost(round: Round, sentTo: number, was: number, reach: number, dt: number): number {
+  if (round.at === null) {
+    round.at = round.sent = sentTo;
+    round.pace = 0;
+    return sentTo;
+  }
+  // (its pace held to the cap's at its reach and eased the same way, let go nearer in than `ROUND_NEAR`)
+  const out = Math.max(reach, 0.01), held = out >= ROUND_NEAR ? out : (ROUND_NEAR * ROUND_NEAR) / out;
+  const most = STONE_TURN.most * held, ease = STONE_TURN.ease * held;
+  const rebased = angleTo(round.at, was);
+  const caught = Math.abs(round.sent - round.at) < ROUND_CAUGHT.lag;
+  round.at += rebased;
+  const step = angleTo(round.sent + rebased, sentTo);
+  const going = (step / dt) * reach;
+  round.sent = round.at + angleTo(round.at, sentTo);
+  if (Math.abs(step) * reach > ROUND_CAUGHT.leap) {
+    round.pace = 0;
+    round.at = round.sent;
+    return round.at;
+  }
+  // (judged by its step from where it's drawn, which may stand a hair from where it was sent)
+  const exact = (angleTo(round.at, sentTo) / dt) * reach;
+  if (caught && Math.abs(exact) <= most && Math.abs(exact - round.pace) <= ease * dt) {
+    round.pace = exact;
+    round.at = round.sent;
+    return round.at;
+  }
+  const lag = round.sent - round.at;
+  // (as fast as its way goes, and its lag made up no faster than it can slow from at the ease: followed by its lag
+  // alone, it came in too fast, went past and came back)
+  const makeUp = Math.sign(lag) * Math.min(Math.sqrt(2 * ease * Math.abs(lag) * out), Math.abs(lag) * ROUND_FOLLOW * out);
+  const toward = Math.min(most, Math.max(-most, going + makeUp));
+  // (and held to the cap at once as it comes in nearer the middle, so its angle's speed never passes it)
+  round.pace = Math.min(most, Math.max(-most, easedSpeed(round.pace, toward, ease, dt)));
+  round.at += (round.pace / out) * dt;
+  return round.at;
+}
+
+const _middle = new Vec3();
+/** Each shard's place, as its moves put it this frame, drawn round the shards' middle (where its moves put them)
+ *  no faster than the cap: its reach from the middle and its height as they are, its angle round it from where it was
+ *  drawn last frame, read round the middle as it stands now. One lying on its heap is drawn where it lies, and a frame
+ *  with no time moves none. The middle is returned (the stone's frame). */
+function capRounds(shards: readonly { piece: Mesh; round: Round }[], lying: (k: number) => boolean, dt: number): Vec3 {
+  _middle.set(0, 0, 0);
+  for (const s of shards) _middle.add(s.piece.position);
+  _middle.multiplyScalar(1 / shards.length);
+  shards.forEach((s, k) => {
+    const p = s.piece.position, x = p.x - _middle.x, z = p.z - _middle.z, reach = Math.hypot(x, z);
+    const wanted = Math.atan2(x, z);
+    if (lying(k)) s.round.at = null;
+    const was = Math.atan2(s.round.x - _middle.x, s.round.z - _middle.z);
+    const angle = dt > 0 ? roundAtMost(s.round, wanted, was, reach, dt) : s.round.at ?? wanted;
+    if (s.round.at === null) s.round.at = s.round.sent = wanted;
+    p.x = _middle.x + Math.sin(angle) * reach;
+    p.z = _middle.z + Math.cos(angle) * reach;
+    s.round.x = p.x;
+    s.round.z = p.z;
+  });
+  return _middle;
+}
 type DancePhase = (typeof DANCE.phases)[number]['what'];
 /** how high a shard's arc off its heap rises over the straight way up (m: round 23's longer flight, 0.8 before) */
 const SHARD_ARC = 1.5;
-/** the middle of its shards as last drawn (the world: what the hero looks at as they dance, game/chamberWake.ts) */
+/** the middle of its shards as their moves put them last, which they're drawn round (the world: what the hero looks
+ *  at as they dance, game/chamberWake.ts) */
 export const SHARD_MIDDLE = new Vec3(STONE.x, 2.4, STONE.z);
 /** the trick asked for, played from its next frame (none while it's asleep) */
 let trickAsked: Trick | null = null;
@@ -289,9 +406,12 @@ function danceAt(what: DancePhase, k: number, d: number, him: Vec3, into: Vec3):
       return into.set(him.x + Math.sin(a) * r, h.low + u * h.rise + out * 1.2, him.z + Math.cos(a) * r);
     }
     case 'home': {
-      // (spiralled in to the stone from far out, the reach drawn in as it goes)
-      const span = DANCE.home - DANCE.phases[4].at, k01 = Math.min(1, Math.max(0, (d - DANCE.phases[4].at) / span));
-      const a = u * TAU + d * 1.6 * (1 - k01 * 0.6), r = 5.2 - 3.0 * k01 * k01 * (3 - 2 * k01);
+      // (spiralled in to the stone from far out, the reach drawn in as it goes, its way round slowing from 1.6 rad a
+      // second to 0.64: the angle the sum of that speed, since `d` times a falling speed swept them round at 3 to 4
+      // rad a second, over the cap on the stone's turns, and held to it they fell half a turn behind coming home)
+      const from = DANCE.phases[4].at, span = DANCE.home - from, k01 = Math.min(1, Math.max(0, (d - from) / span));
+      const slowed = 0.6 * (k01 * k01 * span * 0.5 + Math.max(0, d - DANCE.home));
+      const a = u * TAU + 1.6 * (d - slowed), r = 5.2 - 3.0 * k01 * k01 * (3 - 2 * k01);
       return into.set(Math.sin(a) * r, STONE.float - 0.6 + u * 1.4, Math.cos(a) * r);
     }
   }
@@ -402,9 +522,11 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
   disc.rotation.set(MAW.tilt, 0, -MAW.tilt * 0.5);
   floating.add(disc);
   const whirl = new Node();
+  whirl.name = 'black hole whirl';
   disc.add(whirl);
   // (its rim: a ring of light hugging the black, always turned to the eye, as light bent round it)
   const rim = new Node();
+  rim.name = 'black hole rim';
   floating.add(rim);
   rim.add(new Mesh(arc(1.04, 0.1, TAU, 96).rotateX(Math.PI / 2), discLook));
   rim.add(new Mesh(arc(1.12, 0.05, TAU * 0.7, 72).rotateX(Math.PI / 2).rotateZ(1.3), discLook));
@@ -452,6 +574,8 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       turned: new Vec3(),
       /** its orbit's turn as it began to rise off its heap (none while it lies there or once it's risen) */
       roseFrom: null as Quat | null,
+      /** how it goes round the shards' middle as drawn (`capRounds`) */
+      round: { at: null, sent: 0, pace: 0, x: 0, z: 0 } as Round,
     };
   });
   // (the shockwave as its shards take flight: a flat ring of light spreading over the altar, in the rings' own look so
@@ -489,7 +613,7 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
   shaft.name = 'shaft';
   stone.add(shaft);
   keepApart(stone);
-  let glow = 0, stirred = 0, turned = 0, ringTurn = 0, shardTurn = 0, near = false;
+  let glow = 0, stirred = 0, turned = 0, ringTurn = 0, shardTurn = 0, whirlSpeed = 0, near = false;
   let trick: { trick: Trick; at: number } | null = null, nextTrick = rand(...TRICK.every);
   touchedAt = -Infinity;
   const towardHim = new Vec3(), spot = new Vec3();
@@ -540,7 +664,9 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
     rim.scale.setScalar(Math.max(0.02, MAW.round * open));
     if (G.camera) rim.lookAt(G.camera.position);
     rim.rotation.z += dt * 2;
-    whirl.rotation.y -= dt * MAW.spin * (0.3 + 0.7 * open);
+    const whirlWanted = (STONE_TURN_OLD.on ? MAW.spin : STONE_TURN.most * WHIRL_SHARE) * (0.3 + 0.7 * open);
+    whirlSpeed = STONE_TURN_OLD.on ? whirlWanted : easedSpeed(whirlSpeed, whirlWanted, STONE_TURN.ease, dt);
+    whirl.rotation.y -= dt * whirlSpeed;
     discLook.opacity = Math.max(0.01, open);
     const crack = cracked * cracked * (3 - 2 * cracked);
     body.emissiveIntensity = (2.6 + 2.4 * glow) * (1 + 0.25 * stirred + 0.5 * swell + CRACK.body * crack) * (1 - 0.9 * open)
@@ -646,7 +772,12 @@ export function buildStone(group: Node, updaters: Updater[], loose: LitMaterial,
       if (SHARD_SPIN.old) s.piece.rotation.y += eased * t * 1.5;
       else s.turned.y += dt * SHARD_SPIN.roundHim * eased;
     });
-    SHARD_MIDDLE.multiplyScalar(1 / shards.length);
+    // (their middle as their moves put them, what they're drawn round no faster than the cap: `lab trialshots` reads
+    // their way round it, and the waking's camera looks at it)
+    const lyingNow = (k: number): boolean =>
+      (typeof wake.shards === 'number' ? wake.shards : wake.shards[k] ?? 1) <= 0;
+    if (STONE_TURN_OLD.on) SHARD_MIDDLE.multiplyScalar(1 / shards.length);
+    else SHARD_MIDDLE.copy(capRounds(shards, lyingNow, dt));
     SHARD_MIDDLE.x += STONE.x;
     SHARD_MIDDLE.z += STONE.z;
     shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05)) * wake.beam;

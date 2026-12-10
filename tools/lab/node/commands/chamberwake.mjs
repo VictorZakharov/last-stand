@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home', 'spin'];
+const CANARIES = ['asleep', 'beam', 'smooth', 'look', 'dance', 'head', 'frame', 'stow', 'home', 'spin', 'turns'];
 
 /** `lab chamberwake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -19,12 +19,15 @@ export default {
     + 'more) with the hero in it where it shows him; the shards let go into their orbits with neither their place '
     + 'nor their spin jumping, frame by frame. Round 24: through each trick and the waking\'s dance no shard '
     + 'turning faster than 1.6 rad a second in a trick (3.5 in the dance, righted as it rises off its heap), nor more '
-    + 'than 0.75 turns a trick and 2.5 in the dance. '
+    + 'than 0.75 turns a trick and 2.5 in the dance. Round 25: through each trick and the dance no shard going round '
+    + 'the shards\' middle faster than the cap on the stone\'s turns (a turn in 3 s), nor the black hole\'s whirl, and '
+    + 'neither\'s speed changing by more than 0.35 rad a second in a frame. '
     + '`--canary asleep` draws the asleep chamber awake, `beam` moves '
     + 'the beam a quarter second, `smooth` reads the clock raw, `look` leaves his head alone, `dance` wakes the shards '
     + 'one by one, `head` turns his head as round 22 did, `frame` turns every camera away and darkens the frame, '
     + '`stow` puts his gear away by the pose\'s weight alone, `home` snaps the shards\' spin to their orbits\' as '
-    + 'round 22 did, `spin` spins the tricks\' shards by the game\'s clock as round 23 did: each must be caught',
+    + 'round 22 did, `spin` spins the tricks\' shards by the game\'s clock as round 23 did, `turns` turns the stone '
+    + 'as it did before the cap: each must be caught',
   help: 'the chamber asleep, the beam on the song\'s hit, its waking shot by shot, the chamber awake and its tricks',
   options: {
     canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },

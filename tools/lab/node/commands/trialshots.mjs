@@ -12,14 +12,18 @@ export default {
     + 'both screens (`--screens 1920x1080@1,844x390@3`); `--canary` puts the old shots back (close beside him, cut '
     + 'back to the views), which must read too close and a jump. The return (round 19): the stone must crack whole, '
     + 'burst once, he must land on a knee and a fist and rise, the light on him swelling once; the canary leaves the '
-    + 'burst out',
+    + 'burst out. Every frame of both ways, the stone\'s shards\' orbits and spins and its black hole\'s turns held to '
+    + 'the one cap on its turns (a turn in 3 s) and a smooth ease (round 24: "the rocks around it start spinning wayy '
+    + 'too quickly"); `--turns` reads that alone, `--turns --canary` plays the old turns, which must read over it',
   help: 'the way to the Trial and back as shots: framed, wide, shown, glided back, skippable',
   options: {
-    canary: { kind: 'switch', help: 'the old shots back (close, cut back): they must read too close and a jump' },
+    canary: { kind: 'switch', help: 'the old shots back (close, cut back): they must read too close and a jump; '
+      + 'with --turns, the stone\'s old turns, which must read over the cap' },
+    turns: { kind: 'switch', help: 'the stone\'s turns alone, read through both ways (no pictures, no skip)' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('trialShots', { canary: Boolean(options.canary) });
+    return side.command('trialShots', { canary: Boolean(options.canary), turns: Boolean(options.turns) });
   },
   finish(results, options, session) {
     return textWithMoments(results, session.outFor('trialshots'), session.browser);

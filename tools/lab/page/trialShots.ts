@@ -13,7 +13,11 @@
 // whole, it must crack (`crackedNow` to its full), burst once (`EMERGE_HOLD.bursts`), he must land on a knee and a
 // fist (`Player.land` to 1, held on the floor) and stand again by the end, and the light held on him must swell up
 // and down once (`heldLight`: no more than two turns, never a flash), pictured cracking, bursting and landed; its
-// canary leaves the burst out (`EMERGE_HOLD.plain`), which must read no crack, no burst and no landing.
+// canary leaves the burst out (`EMERGE_HOLD.plain`), which must read no crack, no burst and no landing. Round 24
+// (Kenneth: "When you get in and out of the magical rock, the rocks around it start spinning wayy too quickly"):
+// every frame of both ways, the stone's shards' orbits and spins and its black hole's turns are held to the one cap
+// on its turns and to a smooth ease (`stoneTurns.ts`); `--turns` reads that alone (no pictures, no skip), and
+// `--turns --canary` plays the turns as they were (`STONE_TURN_OLD`), which must read over the cap.
 import type { Lab, Pictured, Report } from './lab';
 import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
 import { Vec3 } from './sceneApi.ts';
@@ -32,6 +36,8 @@ import { groundHeight } from '../../../src/world/ground';
 import { TRIAL } from '../../../src/game/trialState';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
 import { cameraStaged } from '../../../src/core/renderer';
+import * as stone from '../../../src/world/trials/stone';
+import { readStoneTurns, stoneTurns, turnSaid, turnsLost, turnsWrong, type StoneTurns } from './stoneTurns';
 
 /** The old shots put back, or the shots as they are: where the tree has the canary (an A/B's commit before may not). */
 function holdOldShots(on: boolean): void {
@@ -51,7 +57,11 @@ function chestNow(): Vec3 {
 const stoneMiddle = (): Vec3 => new Vec3(STONE.x, STONE.float, STONE.z);
 
 /** `lab trialshots`' options. */
-export interface TrialShotsOptions { canary: boolean }
+export interface TrialShotsOptions {
+  canary: boolean;
+  /** the stone's turns alone read through both ways (no pictures, no skip); with `canary`, its old turns played */
+  turns: boolean;
+}
 
 /** how far in from the frame's edges his chest and the stone must stand (a share of the half frame: 1 the edge) */
 const EDGE = 0.9;
@@ -93,6 +103,8 @@ interface Read {
   shot: number; worst: number; worstAt: string; nearest: number; jump: number; shares: number[];
   /** where the camera stood on the last frame of a shot, and the frames read since (the views have it then) */
   lastShot: Vec3 | null; since: number;
+  /** the stone's turns over the way's frames */
+  turns: StoneTurns;
 }
 
 /** Each frame the hero is kept whole. */
@@ -138,7 +150,29 @@ function heroShare(lab: Lab): number {
 /** A new read. */
 const fresh = (): Read => ({
   shot: 0, worst: 0, worstAt: '', nearest: Infinity, jump: 0, shares: [], lastShot: null, since: 0,
+  turns: stoneTurns(),
 });
+
+/** the way's steps the stone turns in before him: rising and drawn in, cracking, throwing him out, and his landing */
+const STONE_STEPS = ['rising', 'drawn', 'cracking', 'thrown', 'landed'];
+
+/** The stone's turns this frame, on a step it turns in before him. */
+function readTurns(read: Read): void {
+  const step = wayStep();
+  if (step && STONE_STEPS.includes(step.kind)) readStoneTurns(read.turns, `${step.kind} ${step.since.toFixed(2)} s`);
+}
+
+/** The stone's turns over a way said, and held to its cap (or, the canary's, caught over it). */
+function judgeTurns(seen: Seen, way: string, read: Read, canary: boolean): void {
+  for (const turn of read.turns.reads.values()) seen.lines.push(turnSaid(way, turn));
+  const wrong = turnsWrong(way, read.turns, stone.STONE_TURN?.most ?? 0);
+  if (!canary) {
+    seen.problems.push(...wrong);
+    return;
+  }
+  if (wrong.length) seen.lines.push(`canary caught (${way}): the old turns read over the cap`);
+  else seen.problems.push(`canary missed (${way}): the old turns read within the cap`);
+}
 
 /** One frame of a way read: on a shot, his chest and the stone in the frame and the camera wide of him. */
 function readFrame(read: Read): void {
@@ -172,11 +206,13 @@ async function readWay(lab: Lab, seen: Seen, read: Read, done: () => boolean, la
     // (the Deep readied under the dark, on the browser's time: the way holds dark till it's done)
     await letBrowserGo();
     readFrame(read);
+    readTurns(read);
     const moment = due?.();
     if (moment) {
       // (in the stone as it cracks and bursts he's unseen, as he should be: the stone's moments read no share)
       if (!moment.includes('the stone')) read.shares.push(heroShare(lab));
       seen.moments.push(await lab.screen(`${label}-${seen.moments.length + 1}`, [moment]));
+      turnsLost(read.turns);
     }
   }
   return frames;
@@ -254,8 +290,8 @@ function judge(seen: Seen, name: string, read: Read, canary: boolean, back: bool
 }
 
 /** The way there, whole: its moments pictured. */
-async function there(lab: Lab, seen: Seen, canary: boolean): Promise<void> {
-  const read = fresh(), times = [...THERE_AT];
+async function there(lab: Lab, seen: Seen, canary: boolean, turnsAlone: boolean): Promise<void> {
+  const read = fresh(), times = turnsAlone ? [] : [...THERE_AT];
   const due = (): string | null => {
     const step = wayStep();
     const since = step && (step.kind === 'rising' ? step.since : step.kind === 'drawn' ? RISE.for + step.since : null);
@@ -263,7 +299,8 @@ async function there(lab: Lab, seen: Seen, canary: boolean): Promise<void> {
     return `the way there, ${times.shift()!.toFixed(1)} s in (${step!.kind})`;
   };
   await readWay(lab, seen, read, () => !wayStep() || wayStep()!.kind === 'held', 'shots-there', due, null);
-  judge(seen, 'the way there', read, canary, false);
+  judgeTurns(seen, 'the way there', read, turnsAlone && canary);
+  if (!turnsAlone) judge(seen, 'the way there', read, canary, false);
 }
 
 /** What the return out of the stone was seen to do: its crack at the most, its bursts, his landing at the most and
@@ -289,13 +326,14 @@ function readEmerge(e: Emerge): void {
 }
 
 /** The way back, whole: its moments pictured, the views' glide in read, and the return out of the stone read. */
-async function back(lab: Lab, seen: Seen, canary: boolean): Promise<void> {
-  const read = fresh(), shares = [...BACK_AT], hold = rise.EMERGE_HOLD;
+async function back(lab: Lab, seen: Seen, canary: boolean, turnsAlone: boolean): Promise<void> {
+  const read = fresh(), shares = turnsAlone ? [] : [...BACK_AT], hold = rise.EMERGE_HOLD;
   const e: Emerge = { crack: 0, bursts: hold?.bursts ?? 0, land: 0, landEnd: 0, landedHigh: 0, turns: 0, light: 0,
     rising: null, peak: 0 };
   const moments = { cracking: true, burst: true, landed: true };
   const due = (): string | null => {
     readEmerge(e);
+    if (turnsAlone) return null;
     const step = wayStep();
     if (step?.kind === 'cracking' && moments.cracking && step.since >= EMERGE_AT.cracking * EMERGE.cracks) {
       moments.cracking = false;
@@ -314,6 +352,8 @@ async function back(lab: Lab, seen: Seen, canary: boolean): Promise<void> {
   };
   await readWay(lab, seen, read, () => !wayStep(), 'shots-back', due, null);
   await glideBack(lab, read);
+  judgeTurns(seen, 'the way back', read, turnsAlone && canary);
+  if (turnsAlone) return;
   judge(seen, 'the way back', read, canary, true);
   judgeEmerge(seen, e, canary);
 }
@@ -383,18 +423,21 @@ export async function trialShots(lab: Lab, options: TrialShotsOptions): Promise<
   lab.drawing = true;
   const seen: Seen = { lines: [], problems: [], moments: [] };
   await lab.reduceMotion(false);
-  holdOldShots(options.canary);
-  if (rise.EMERGE_HOLD) rise.EMERGE_HOLD.plain = options.canary;
+  const shotsCanary = options.canary && !options.turns;
+  holdOldShots(shotsCanary);
+  if (rise.EMERGE_HOLD) rise.EMERGE_HOLD.plain = shotsCanary;
+  if (stone.STONE_TURN_OLD) stone.STONE_TURN_OLD.on = options.canary && options.turns;
   try {
     await intoChamber(lab);
     if (await begin(lab, seen)) {
-      await there(lab, seen, options.canary);
-      if (await leave(lab, seen)) await back(lab, seen, options.canary);
+      await there(lab, seen, options.canary, options.turns);
+      if (await leave(lab, seen)) await back(lab, seen, options.canary, options.turns);
     }
-    if (!options.canary) await skipped(lab, seen);
+    if (!options.canary && !options.turns) await skipped(lab, seen);
   } finally {
     holdOldShots(false);
     if (rise.EMERGE_HOLD) rise.EMERGE_HOLD.plain = false;
+    if (stone.STONE_TURN_OLD) stone.STONE_TURN_OLD.on = false;
     await lab.reduceMotion(true);
     await toVillage(lab);
   }
