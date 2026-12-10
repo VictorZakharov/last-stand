@@ -22,7 +22,7 @@ import { fight, fightHost, readying, role } from './role';
 import { fightPeer, fightServer, forgetFightServer, isServerHello, serverFightNow, serverFightOff, serverFightTold, type FightStart } from './fightServer';
 import { ownOffset, setHostOffset } from '../game/clock';
 import { clearPendingRoom, joinInRoom } from '../game/rooms';
-import { followedInto, inOwnHouse } from '../game/home';
+import { aloneIn, followedInto, inOwnHouse } from '../game/home';
 import { hostSync, stopSync, onWorld, onGuestControl, sendWorld, playWorld, onGuestHits, takeHits, foesAsked, foesTold, setToHost, type HitReport, type SpawnEvent, type WorldMessage } from './sync';
 import { Playout, Smoother, Timeline, Track, type Pose } from './timeline';
 import { portraitOf, receivePortrait } from './portraits';
@@ -1211,9 +1211,9 @@ export function syncAway(): void {
     const p = peer.player;
     if (!p) continue;
     // (and in the lobby, one in another of the village's places: a house's room or the village outside it; or in his
-    // own house, a copy of his own however alike: game/home.ts)
+    // own house or the Trials' cave, a copy of his own however alike: game/home.ts)
     p.away = peer.inRun !== (G.mode === 'run')
-      || (G.mode !== 'run' && (peer.room !== roomIndex() || inOwnHouse(peer.room)) && !placesIgnored);
+      || (G.mode !== 'run' && (peer.room !== roomIndex() || aloneIn(peer.room)) && !placesIgnored);
     p.show(!p.away && p.out !== 'banked' && p.out !== 'watching' && peer.placed && !heldHidden(p));
   }
 }

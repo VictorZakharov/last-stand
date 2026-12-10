@@ -70,6 +70,12 @@ export const pooledLights = (): readonly PointLight[] => lights.map((s) => s.lig
 
 export function release(slot: LightSlot | null | undefined): void { if (slot) slot.life = 0; }
 
+/** Every flash let go but those held for good (a place's own: its lamps, the door he nears): what was cast where
+ *  he no longer is (game/rooms.ts, a house's room shown in the village's stead). */
+export function releaseFlashes(): void {
+  for (const s of lights) if (s.hold !== Infinity) s.life = 0;
+}
+
 export function updateLights(dt: number): void {
   for (const s of lights) {
     if (s.life <= 0) { s.light.intensity = 0; continue; }

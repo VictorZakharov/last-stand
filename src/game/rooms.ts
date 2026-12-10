@@ -21,6 +21,7 @@ import { resolveWorld } from '../world/collision';
 import { groundHeight } from '../world/ground';
 import { particles, col } from '../fx/particles';
 import { clearEffects } from '../fx/effects';
+import { releaseFlashes } from '../fx/lights';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearFloaters, floatText } from '../ui/floaters';
 import { emit } from '../events';
@@ -261,6 +262,7 @@ function leaveTheVillageBehind(): void {
   for (const p of G.players) p.standDown();
   clearProjectiles();
   clearEffects();
+  releaseFlashes();
   particles.clear();
   clearFloaters();
 }
