@@ -169,6 +169,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       bloodrush: 'Dash through a line of foes, striking each one you pass through. It builds no Frenzy and its hits do not keep it from draining, but at full Frenzy it has no cooldown: dash again and again while it lasts, each dash before its 6 seconds have run costing twice the last (22, 44, 88, 176 Energy), back to 22 only once 6 seconds pass without one. Your other skills can be cast as it runs: end it with Wrath for a harder blow.',
       wrath: 'Spend your Frenzy: the more you have, the harder it hits, and it has no cooldown. From 5 it slams everything round you, at 10 it cracks the ground and throws them back. Cast it in the air just before a Pounce lands, or as a Bloodrush ends, and it hits up to half as hard again with that speed behind it.',
       unchained: 'Use it at full Frenzy: for 8 s it won\'t decay over time and can climb to 15 — casting Wrath still spends it as usual, so build past 10 before finishing with Wrath.',
+      colossusForm: 'Become a giant of stone and iron for a while: you take less damage, cannot be stunned, rooted or knocked back, and walk slower. Every step shakes the ground and throws small foes aside, and your weapon skills reach further and hit harder, each landing as a slam with a shockwave round it, but swing slower. Choose it on key 4 in the loadout. Save it for a big wave or a boss, and walk into the pack while it lasts.',
     },
     loadouts: [
       { name: 'The bulwark', keys: { mouse0: 'cleave', mouse2: 'raiseShield', '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' }, why: 'Sword and shield: block the big hits, spin through packs, and keep Iron Bellow for emergencies. The easiest way to survive deep waves.' },
@@ -183,6 +184,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       { name: 'Gather and sweep', steps: ['bullRush', 'cleave'], how: 'Bull Rush throws everything it swept up together where you stop: turn and Cleave the whole heap, refilling your Energy.' },
       { name: 'Breathing room', steps: ['ironBellow', 'potion'], how: 'Surrounded and low: Iron Bellow hurls them back and wards you, then drink while they come back.' },
       { name: 'Into the pack', steps: ['bloodrush', 'wrath'], how: 'Bare hands: at full Frenzy, Bloodrush through a line of foes again and again with no cooldown while your Energy lasts (each dash costs twice the last), then turn and spend it all with Wrath.' },
+      { name: 'Walking quake', steps: ['colossusForm', 'powerStrike'], how: 'Turn into the Colossus, walk into the pack as your steps scatter it, and bring Power Strike down as a slam with a far wider shockwave.' },
       { name: 'Unchained wrath', steps: ['unchained', 'rampage', 'wrath'], how: 'Bare hands: Unchained, then Rampage through the pack to climb past 10 Frenzy, and end it with the strongest Wrath there is.' },
     ],
   },

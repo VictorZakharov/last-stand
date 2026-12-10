@@ -1,6 +1,9 @@
 // Warrior: armoured blade and shield, fighting up close.
 // Same shape as mage.ts: base stats, a skill loadout, a model id and starter gear.
 import type { ClassDef } from '../../types';
+import { COLOSSUS as C } from '../colossusForm.ts';
+
+const pct = (k: number): number => Math.round(k * 100);
 
 const warrior: ClassDef = {
   id: 'warrior',
@@ -115,6 +118,17 @@ const warrior: ClassDef = {
       duration: 8,
       needs: 'bare',
       icon: { glyph: '⛓', color: '#5ab8ff' },
+    },
+    // (Colossus Form: an added skill, on 4 in the loadout editor beside Iron Bellow and Unchained, never in their place:
+    // listed before Iron Bellow, which stays the key's default. Any weapon style, empty hands too. Its numbers are
+    // Kenneth's to tune in play: data/colossusForm.ts, docs/agents/colossus-form.md)
+    {
+      key: '4', impl: 'colossusForm', name: 'Colossus Form',
+      desc: `Stone and iron climb over you and you become a towering giant, ${C.scale} times your size, for 8 seconds. You take ${pct(1 - C.taken)}% less damage, and nothing can stun, root, seize or knock you back. You walk at ${pct(C.pace)}% of your pace, and every step shakes the ground, striking the foes round your foot for ${C.stepDamage} and throwing them off it. Your blows become slams: they reach ${pct(C.slamReach - 1)}% further, hit ${pct(C.slamDamage - 1)}% harder and ${pct(C.slamTime - 1)}% slower, and each crashes into the ground where it lands, striking everything within ${C.slamRadius} metres for ${pct(C.slamShare)}% of the blow. When it ends the stone falls off you.`,
+      tags: ['buff'], cost: 40, cooldown: 50, castTime: 0.5, fireAt: 0.2,
+      duration: 8,
+      color: 0xff7a2a,
+      icon: { glyph: '⛰', color: '#ff9a4a' },
     },
     {
       key: 'mouse0', impl: 'cleave', name: 'Rending Cleave',

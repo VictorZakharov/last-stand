@@ -3,6 +3,7 @@
 // marked and open at its weak spot. A co-op host (or our fight server) deals a guest's reported hit up to it
 // (net/sync.ts `onGuestHits`): every game judges its own hero's hits, so a game patched to report more was believed.
 import { CLASSES } from '../data/classes/index';
+import { COLOSSUS } from '../data/colossusForm';
 import { FRENZY, POUNCE } from '../data/balance';
 import { LEGAL } from '../data/legal';
 import { DAMAGE_ROLL } from './damage';
@@ -25,6 +26,7 @@ function baseMost(cls: ClassDef): number {
   let most = baseMosts.get(cls.id);
   if (most === undefined) {
     most = Math.max(0, ...cls.skills.map(skillMost));
+    if (cls.skills.some((s) => s.impl === 'colossusForm')) most *= COLOSSUS.slamDamage; // its slams (combat/colossusState.ts)
     baseMosts.set(cls.id, most);
   }
   return most;

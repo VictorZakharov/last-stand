@@ -745,6 +745,13 @@ export function saveCamera(): () => void {
   return () => { Object.assign(rig, saved); rig.focus.copy(focus); rig.fromPos.copy(fromPos); rig.fromQuat.copy(fromQuat); };
 }
 
+/** The third view's boom times this, set each frame by a hero grown past his size (Colossus Form's pull-back,
+ *  combat/colossusState.ts): 1 at his own. The boom eases to it as it eases to the player's zoom. */
+let boomScale = 1;
+export function setBoomScale(k: number): void { boomScale = k; }
+/** The boom's scale now (1 out of the Colossus Form), for the lab. */
+export const boomScaleNow = (): number => boomScale;
+
 /** Screen px to move the view by, so the character stays in sight beside (x) or below (y) a lobby panel. */
 const shift = { x: 0, y: 0, tx: 0, ty: 0 };
 export function setViewShift(x: number, y: number): void { shift.tx = x; shift.ty = y; }
@@ -1122,7 +1129,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     _fwd.set(-sy * cp, -sp, -cy * cp);
     if (rig.view === 'third') {
       fov = CAMERA.third.fov;
-      rig.boom = damp(rig.boom, rig.targetBoom, 6, dt);
+      rig.boom = damp(rig.boom, rig.targetBoom * boomScale, 6, dt);
       // the shoulder the camera looks over, then back along the view. Props in the way dissolve (core/seeThrough.ts);
       // in the village it stands on his side of what's built behind him: dissolved, a palisade left him in a small window
       // of black, "being behind obstacle - this is not useful... I should see more"
