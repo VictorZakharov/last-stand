@@ -6,11 +6,11 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'how bright the stone chamber\'s crystal seam and fall stand against the cavern: each looked at from the '
     + 'rim by the free camera, the eye held, the frame with it shown held to the frame with it hidden (the light its '
-    + 'pixels add, the share of them blown, its brightest), each under its limit; `--canary` doubles their colour, '
-    + 'which must be caught',
+    + 'pixels add, the share of them blown, its brightest), each under its limit, and which way the fall\'s water '
+    + 'runs (down); `--canary` doubles their colour and turns the fall up, which must be caught',
   help: 'the chamber\'s seam and fall: the light each adds, none neon',
   options: {
-    canary: { kind: 'switch', help: 'the seam and the fall twice as bright: both must be caught' },
+    canary: { kind: 'switch', help: 'the seam and the fall twice as bright, the fall running up: all must be caught' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

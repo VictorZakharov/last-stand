@@ -27,6 +27,9 @@ const BASE_REACH = 47;
 const WARDENS = { at: [Math.PI - 0.36, Math.PI + 0.36], tall: 34, foot: -12, niche: { half: 8.5, back: 4, over: 5 } };
 /** the fall: its way round (rad, the back west wall), its width (m), its chute's half width and depth back into the
  *  rock (m), how far down from the walls' top it starts (m), and its water's scroll (its picture's lengths a second) */
+/** which way the fall's water runs: down, as water falls (round 23, Kenneth: "the waterfall flows UP"); `lab
+ *  trialglow`'s canary turns it back up */
+export const FALL_FLOW = { down: true };
 const FALL = { at: -2.13, wide: 3.6, chute: 3.4, back: 3.5, from: 4, scroll: 0.35, layers: 3 } as const;
 /** the columns: their ways round (rad, the east wall) and how far in from the wall's reach they stand (m), their
  *  girth at the foot, waist and head (m), and their division (sides round, rows) */
@@ -344,11 +347,13 @@ export function buildWalls(slices: readonly Node[], faceAt: FaceAt, kit: WallsKi
     slices[sliceOf(FALL.at)].add(sheet);
   }
   // (its water running down, each layer at its own pace by its picture's length on it: a flow, never a flicker; the
-  // picture's placement is read as its materials are sent, so they're sent again)
+  // picture's placement is read as its materials are sent, so they're sent again. Its v grows down the ribbon and a
+  // pixel shows the picture at its v plus the offset, so the offset falls for the picture to move down: rising, it
+  // ran up the chute)
   let flow = 0;
   kit.updaters.push((dt) => {
     flow = (flow + dt * FALL.scroll) % 1;
-    water.offset.y = flow;
+    water.offset.y = FALL_FLOW.down ? 1 - flow : flow;
     for (const look of layers) look.needsUpdate = true;
   });
   // --- the columns against the east wall, from the water into the roof ---

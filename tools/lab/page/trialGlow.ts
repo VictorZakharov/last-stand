@@ -13,6 +13,7 @@ import { G } from '../../../src/state';
 import { holdAdaptation } from '../../../src/core/renderer';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { islandReach } from '../../../src/world/trials/shape';
+import { FALL_FLOW } from '../../../src/world/trials/walls';
 import type { Mesh, Node, UnlitMaterial } from '../../../src/engine/api/index.ts';
 
 /** What `lab trialglow` is asked. */
@@ -34,6 +35,46 @@ const MOST_BLOWN = 0.05;
 const EYE = { up: 3, back: 1 };
 /** how much the canary brightens each feature's colour */
 const CANARY_BRIGHTER = 2;
+
+/** the least the fall's picture must move down it a second, in its lengths (its scroll is 0.35) */
+const LEAST_FLOW = 0.1;
+
+/** How fast the fall's water runs down its ribbon (its picture's lengths a second; less than 0 runs up), read as
+ *  drawn: its picture's offset over a frame, and which way its v runs on the ribbon (its top's against its foot's).
+ *  A pixel shows the picture at its v plus the offset, so a mark on the picture moves by the offset's fall. */
+async function fallFlow(lab: Lab, fall: Mesh): Promise<number> {
+  const look = fall.material as UnlitMaterial;
+  if (!look.map) throw new Error('lab: trialglow: the fall has no picture');
+  const before = look.map.offset.y;
+  await lab.step(1);
+  const moved = look.map.offset.y - before;
+  const step = moved - Math.round(moved);
+  const points = fall.geometry.attributes.position, uvs = fall.geometry.attributes.uv;
+  let top = 0, foot = 0;
+  for (let i = 1; i < points.count; i++) {
+    if (points.getY(i) > points.getY(top)) top = i;
+    if (points.getY(i) < points.getY(foot)) foot = i;
+  }
+  const downward = Math.sign(uvs.getY(foot) - uvs.getY(top));
+  return -step * downward * 60;
+}
+
+/** The fall's water against which way it must run: down, at `LEAST_FLOW` or more. */
+async function flowCheck(lab: Lab, group: Node, canary: boolean, lines: string[], problems: string[]): Promise<void> {
+  FALL_FLOW.down = !canary;
+  try {
+    await lab.step(1);
+    const flow = await fallFlow(lab, meshesOf(group, ['fall 0'])[0]);
+    const way = flow >= LEAST_FLOW ? 'down' : flow <= -LEAST_FLOW ? 'up' : 'barely';
+    lines.push(`the fall${canary ? ' (canary, turned up)' : ''}: its water runs ${way}, `
+      + `${Math.abs(flow).toFixed(2)} of its picture a second`);
+    const wrong = flow < LEAST_FLOW;
+    if (wrong && !canary) problems.push(`the fall's water runs ${way}`);
+    if (!wrong && canary) problems.push('the fall: canary missed (turned up, it read as running down)');
+  } finally {
+    FALL_FLOW.down = true;
+  }
+}
 
 /** What a feature was read to add to the frame. */
 interface Glow { pixels: number; added: number; blown: number; brightest: number }
@@ -115,6 +156,7 @@ export async function trialGlow(lab: Lab, options: TrialGlowOptions): Promise<Re
   holdAdaptation(true);
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   try {
+    await flowCheck(lab, group, options.canary, lines, problems);
     for (const feature of FEATURES) {
       const meshes = meshesOf(group, feature.meshes);
       await lookAt(lab, middleOf(meshes));
