@@ -24,6 +24,8 @@ import { nearGlow } from '../../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { mulberry, TAU } from '../../util';
 import type { Stair } from './stair';
+import { gapUnder, solidsIn } from './settle';
+import { boundsOf } from '../../engine/api/index.ts';
 
 /** the door into the hill and the gate pillars, as the stair has them (world/trials/stair.ts's `DOOR`, `PILLAR`) */
 export interface StairPlan {
@@ -42,8 +44,11 @@ export interface WakeStone {
   block: (parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number) => Mesh;
 }
 
-/** One of the gate's lost stones: its mesh, where it lies fallen and where it's laid home (place and turn). */
-interface LostStone { mesh: Mesh; glow: Mesh; fallen: { at: Vec3; turn: Vec3 }; home: { at: Vec3; turn: Vec3 } }
+/** One of the gate's lost stones: its mesh, where it lies fallen and where it's laid home (place and turn), and
+ *  whether home it rests on what's under it (the drums and the cap; the arch's stones are held in their ring). */
+interface LostStone {
+  mesh: Mesh; glow: Mesh; fallen: { at: Vec3; turn: Vec3 }; home: { at: Vec3; turn: Vec3 }; rests: boolean;
+}
 
 /** What wakes, as built. */
 export interface StairWake {
@@ -87,6 +92,40 @@ export interface WakeLook {
  *  as the west pillar's springing stones are laid: world/trials/stair.ts), how far the arch's stones lie from the gate
  *  fallen (m), and how high a stone flies over its way home (m) */
 const LOST = { drum: 0.62, step: 0.22, firstArch: 3, lastArch: 13, spread: 3.2, arc: 1.6 } as const;
+/** Each lost stone in `w` set down where it lies fallen onto what's under it in `place` (the court's paving, the
+ *  village's ground: built after the stair, so read once the ruins are built whole). Laid at half its smaller side
+ *  whatever way it was turned, a stone tipped onto its side hung 10 to 20 cm over the court (round 23, Kenneth: "some
+ *  rocks seem floaty"). The stair's node stands level, so a world gap is a gap in its frame. */
+export function settleFallen(w: StairWake, place: Node): void {
+  const all = new Set<Node>(w.lost.flatMap((s) => [s.mesh, s.glow]));
+  for (const s of w.lost) settle(s, s.fallen, place, all);
+  // (home, the drums and the cap each onto the pillar's top and the stone laid under it, in the order they're laid:
+  // each drum built 2 cm short of its course stood 1 to 2 cm over the one under it)
+  const laid = new Set<Node>(all);
+  for (const s of w.lost.filter((stone) => stone.rests)) {
+    settle(s, s.home, place, laid);
+    laid.delete(s.mesh);
+  }
+}
+
+/** Stone `s` laid at `where` (its fallen or home place and turn), then `where`'s height moved by its gap to what's
+ *  under it in `place`, `leave`'s left out. */
+function settle(s: LostStone, where: { at: Vec3; turn: Vec3 }, place: Node, leave: ReadonlySet<Node>): void {
+  s.mesh.position.copy(where.at);
+  s.mesh.rotation.set(where.turn.x, where.turn.y, where.turn.z);
+  s.mesh.updateMatrix();
+  s.mesh.updateWorldMatrix(true, false);
+  const box = boundsOf(s.mesh);
+  box.min.y -= 1;
+  const gap = gapUnder(s.mesh, solidsIn(place, box, leave));
+  if (gap === null) return;
+  where.at.y -= gap;
+  // (laid there, for the stone laid on it next)
+  s.mesh.position.y = where.at.y;
+  s.mesh.updateMatrix();
+  s.mesh.updateWorldMatrix(true, false);
+}
+
 /** A lost stone's flight home, as shares of its own time (0 to 1): lifted off the ground `lift` m by `lifted`,
  *  hovering and turning till `leaves`, flown home by `lands` to `over` m above its place, and settled down into it
  *  by its end; its hover's sway (rad) and how many whole turns it takes about its upright as it flies. */
@@ -207,7 +246,7 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
   const glowMaterial = coldGlow(haloPicture());
   // --- the gate's lost stones ---
   const lost: LostStone[] = [];
-  const lay = (mesh: Mesh, home: Vec3, homeTurn: Vec3, w: number, h: number): void => {
+  const lay = (mesh: Mesh, home: Vec3, homeTurn: Vec3, w: number, h: number, rests = true): void => {
     // (fallen: lying on its side in the court or the grass beside the gate, turned any way)
     const side = rng() < 0.62 ? 1 : -1;
     const fallen = new Vec3(side * (pillar.out + 0.4 + rng() * LOST.spread), Math.min(w, h) / 2 + 0.02,
@@ -218,7 +257,7 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
     glow.visible = false;
     node.add(glow);
     mesh.userData.noBake = mesh.userData.noMerge = true;
-    lost.push({ mesh, glow, fallen: { at: fallen, turn }, home: { at: home, turn: homeTurn } });
+    lost.push({ mesh, glow, fallen: { at: fallen, turn }, home: { at: home, turn: homeTurn }, rests });
   };
   // (the east pillar's two top drums and its cap: whole again it stands as tall as the west)
   const east = pillar.out, eastTop = 0.32 + pillar.tall[1];
@@ -236,7 +275,7 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
     const a = Math.PI - (v + 0.5) * LOST.step;
     const mesh = stone.block(node, stone.coping, 0.5, 0.42, pillar.side - 0.06, 0, 0, 0);
     lay(mesh, new Vec3(Math.cos(a) * pillar.out, spring + 0.21 + Math.sin(a) * pillar.out * 0.55, pillar.up),
-      new Vec3(0, 0, a - Math.PI / 2), 0.5, 0.42);
+      new Vec3(0, 0, a - Math.PI / 2), 0.5, 0.42, false);
   }
   // --- the sunken door: two leaves behind the arch, a seal where they meet ---
   const leafZ = plan.back - LEAF.behind, leafHigh = door.jamb + door.half + 0.25;

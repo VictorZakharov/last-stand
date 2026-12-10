@@ -5,9 +5,10 @@
 // foot (its points within `FOOT` of its lowest) must lie on the floor or in it, none of it standing in the air over
 // the floor by more than `GAP`, and over the drop past the rim by no more than `OVER_DROP` of it; and it must show over
 // the floor (`SHOWS`: a piece sunk whole is no rock). Its canary lifts one rock of each room `CANARY_LIFT` m off the
-// floor and pushes one out past the rim, which must both be found.
+// floor and pushes one out past the rim, which must both be found. The ruins' waking is read too (wakeRocks.ts).
 import type { Lab, Report } from './lab';
 import { toVillage } from './village';
+import { readWakeRocks } from './wakeRocks';
 import { G } from '../../../src/state';
 import type { RoomId } from '../../../src/data/houses';
 import { ROCKS_LAID } from '../../../src/world/houses/trials';
@@ -190,6 +191,7 @@ export async function trialRocks(lab: Lab, options: TrialRocksOptions): Promise<
     if (read.overDrop.length) problems.push(`${id}: ${read.overDrop.length} pieces over the drop: ${some(read.overDrop)}`);
     if (read.sunk.length) problems.push(`${id}: ${read.sunk.length} pieces sunk whole: ${some(read.sunk)}`);
   }
+  readWakeRocks(options.canary, lines, problems);
   await lab.step(1);
   return { text: lines.join('\n'), problems };
 }

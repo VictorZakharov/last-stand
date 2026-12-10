@@ -21,7 +21,7 @@ import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
 import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
-import { lookWake, RUBBLE, RUINS_WAKE, wakeAll } from '../trials/stairWake';
+import { lookWake, RUBBLE, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
 import { liftScene } from '../../core/renderer';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { flashFree, type LightSlot } from '../../fx/lights';
@@ -131,10 +131,6 @@ export function build(kit: PlaceKit): void {
   };
   handOver();
   RUINS_WAKE.stair = stair;
-  RUINS_WAKE.fallen = stair.wake.lost.map((stone) => {
-    const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
-    return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
-  });
   const [dx, dz] = fromStair(0, STAIR_BACK + DEPTHS.out);
   const depthsAt = { x: dx, y: STAIR_FOOT + DEPTHS.up, z: dz };
   let depths: LightSlot | null = null, depthsBorn = -1;
@@ -350,4 +346,10 @@ export function build(kit: PlaceKit): void {
     stone.rotation.y = rng() * TAU;
     ruins.add(stone);
   }
+  // (the gate's lost stones set down on the court and the ground as drawn, now both are built)
+  settleFallen(stair.wake, scene);
+  RUINS_WAKE.fallen = stair.wake.lost.map((stone) => {
+    const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
+    return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
+  });
 }
