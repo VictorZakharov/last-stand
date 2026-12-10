@@ -11,6 +11,7 @@
 // palms in): a pose that named none left the weapon's own carry showing through (the mage's staff arm, raised and
 // bent round a staff put away).
 import { Vec3 } from '../engine/api';
+import { tunable } from '../core/tuning';
 import type { Joints } from './models/rig';
 import type { Node } from '../engine/api';
 
@@ -25,51 +26,71 @@ export interface ScenePose {
   curl?: number;
 }
 
-/** his arms at ease, which every pose starts from: hanging a little out from his sides, the elbows a little bent,
- *  the palms turned in toward his thighs (a hand's `y` turns it about the forearm: 0 is the rig's palms back) */
-const EASY = {
-  shoulderR: { x: -0.04, z: -0.07 }, shoulderL: { x: -0.04, z: 0.07 },
-  elbowR: { x: -0.22 }, elbowL: { x: -0.22 },
-  handR: { x: 0.05, y: -0.95 }, handL: { x: 0.05, y: 0.95 },
-} as const satisfies ScenePose['joints'];
+/** his arms at ease, which every pose starts from where it names none of an arm's joints (`easyArm`): hanging out
+ *  from his sides by `out` (rad) and a little forward, the elbows bent by `elbow`, the palms turned in toward his
+ *  thighs by `palm` (a hand's `y` turns it about the forearm: 0 is the rig's palms back), and swung by `swing` of his
+ *  opposite thigh's turn as he walks. Round 24 (Kenneth: "when he just starts to walk (cave cutscene), his right hand
+ *  is inside the clothing"): at 0.07 out and 0.22 bent his hands hung 2 to 8 cm into his coat, belt and tunic's hem
+ *  (`lab walkhands`): now 0.2 out and 0.38 bent, a hero whose hem flares further out (`ClassDef.restArmsOut`). */
+export const EASY_ARMS = tunable('sceneArms', { out: 0.2, forward: -0.04, elbow: -0.38, wrist: 0.05, palm: 0.95, swing: 0.3 });
+
+/** the six joints of his arms, which a pose names or leaves to `EASY_ARMS` */
+const ARM_JOINTS = ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'] as const;
+type ArmJoint = (typeof ARM_JOINTS)[number];
+
+/** An arm's joint at ease (`EASY_ARMS`, read as it's asked, so a harness's tuning reaches it), hung `wider` (rad)
+ *  further out. */
+function easyArm(name: ArmJoint, wider: number): { x: number; y?: number; z?: number } {
+  const arms = EASY_ARMS, left = name.endsWith('L') ? 1 : -1;
+  if (name.startsWith('shoulder')) return { x: arms.forward, z: (arms.out + wider) * left };
+  if (name.startsWith('elbow')) return { x: arms.elbow };
+  return { x: arms.wrist, y: arms.palm * left };
+}
 
 /** the poses: standing easy; the key taken from his belt (his right hand down at his hip); held out on his open
  *  palm before his chest, palm up and flat, his forearm raised and his elbow in at his side, the wrist straight (round
  *  23: round 22's hand was turned palm down over the key); a weight shifted back as something breaks before him; a
  *  knee eased as he braces a little; leaning out round a tunnel's mouth, a little */
 export const POSES = {
-  stand: { drop: 0, joints: { ...EASY } },
+  stand: { drop: 0, joints: {} },
   belt: {
     drop: 0,
-    joints: { ...EASY, shoulderR: { x: 0.12, z: -0.1 }, elbowR: { x: -0.6 }, handR: { x: 0.2, y: -0.7 }, spine: { x: 0.03 } },
+    joints: { shoulderR: { x: 0.12, z: -0.1 }, elbowR: { x: -0.6 }, handR: { x: 0.2, y: -0.7 }, spine: { x: 0.03 } },
     curl: 0.75,
   },
   present: {
     drop: 0,
     joints: {
-      ...EASY, shoulderR: { x: -0.3, z: 0.14 }, elbowR: { x: -1.55 }, handR: { x: 0, y: -2.75 },
+      shoulderR: { x: -0.3, z: 0.14 }, elbowR: { x: -1.55 }, handR: { x: 0, y: -2.75 },
       spine: { x: 0.06 }, chest: { x: 0.03 },
     },
     curl: 0.14,
   },
   shift: {
     drop: 0.01,
-    joints: { ...EASY, spine: { x: -0.04 }, thighR: { x: 0.1 }, kneeR: { x: 0.08 }, thighL: { x: -0.04 }, kneeL: { x: 0.06 } },
+    joints: { spine: { x: -0.04 }, thighR: { x: 0.1 }, kneeR: { x: 0.08 }, thighL: { x: -0.04 }, kneeL: { x: 0.06 } },
   },
   brace: {
     drop: 0.03,
-    joints: { ...EASY, spine: { x: 0.05 }, thighL: { x: -0.1 }, kneeL: { x: 0.14 }, kneeR: { x: 0.1 } },
+    joints: { spine: { x: 0.05 }, thighL: { x: -0.1 }, kneeL: { x: 0.14 }, kneeR: { x: 0.1 } },
   },
   peek: {
     drop: 0.02,
-    joints: { ...EASY, spine: { x: 0.06, z: 0.07 }, chest: { x: 0, z: 0.04 }, thighL: { x: -0.08 }, kneeL: { x: 0.12 } },
+    joints: { spine: { x: 0.06, z: 0.07 }, chest: { x: 0, z: 0.04 }, thighL: { x: -0.08 }, kneeL: { x: 0.12 } },
   },
 } as const satisfies Record<string, ScenePose>;
 export type PoseName = keyof typeof POSES;
 
-/** What a cutscene asks of him now: a pose blended toward the next by `mix`, the whole laid over at `weight`, the
- *  point his head turns to (the world's; none: ahead), and the frame's step (s) his head's turn is eased by. */
-export interface PoseNow { from: PoseName; to: PoseName; mix: number; weight: number; look?: Vec3 | null; dt?: number }
+/** What a cutscene asks of him now: a pose blended toward the next by `mix`, the whole laid over at `weight`, his
+ *  arms held to it at `arms` where that's more (a walk the cutscene lets his own legs take: round 24, the walk's
+ *  weight 0 let the mage's staff arm and his arcana's green hand show through), the point his head turns to (the
+ *  world's; none: ahead), and the frame's step (s) his head's turn is eased by. */
+export interface PoseNow {
+  from: PoseName; to: PoseName; mix: number; weight: number; arms?: number; look?: Vec3 | null; dt?: number;
+}
+
+/** How far a cutscene holds him at rest (0 to 1): his arms' hold, or the whole pose's. */
+export const poseCalm = (now: PoseNow): number => Math.max(now.weight, now.arms ?? 0);
 
 /** For a harness: his head left as his own pose has it, whatever the cutscene looks at (`--canary look`), or turned
  *  as round 22 turned it, 69 degrees at the most and at once (`--canary head`). */
@@ -84,20 +105,33 @@ export function poseCurl(now: PoseNow): number | undefined {
 /** the open hang's curl (floatPose.ts's `OPEN_HANDS`), for a pose blended from one that names none */
 const OPEN_CURL = 0.45;
 
-/** Blends `j` toward the pose `now` asks (each joint between its two poses, the rest at rest in them). */
-export function poseLimbs(j: Joints, now: PoseNow): void {
+/** Blends `j` toward the pose `now` asks (each joint between its two poses, the rest at rest in them), his arms at
+ *  ease hung `wider` (rad) further out where his class says (`ClassDef.restArmsOut`). */
+export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
   const a = POSES[now.from].joints as ScenePose['joints'], b = POSES[now.to].joints as ScenePose['joints'];
-  const names = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof Joints)[]);
+  const names = new Set([...Object.keys(a), ...Object.keys(b), ...ARM_JOINTS] as (keyof Joints)[]);
+  // (his walk's swing, read off his thighs as his own gait turned them, before the pose lays his arms over it)
+  const swingL = (j.thighR?.rotation.x ?? 0) * EASY_ARMS.swing, swingR = (j.thighL?.rotation.x ?? 0) * EASY_ARMS.swing;
+  const arms = now.arms ?? 0;
   for (const name of names) {
     const r = (j[name] as Node | undefined)?.rotation;
     if (!r) continue;
-    const p = a[name], q = b[name], m = now.mix, w = now.weight;
+    const arm = (ARM_JOINTS as readonly string[]).includes(name);
+    const p = a[name] ?? (arm ? easyArm(name as ArmJoint, wider) : undefined);
+    const q = b[name] ?? (arm ? easyArm(name as ArmJoint, wider) : undefined);
+    const m = now.mix, w = arm ? Math.max(now.weight, arms) : now.weight;
     const x = (p?.x ?? 0) * (1 - m) + (q?.x ?? 0) * m;
     const y = (p?.y ?? 0) * (1 - m) + (q?.y ?? 0) * m;
     const z = (p?.z ?? 0) * (1 - m) + (q?.z ?? 0) * m;
     r.x += (x - r.x) * w;
     r.y += (y - r.y) * w;
     r.z += (z - r.z) * w;
+  }
+  // (held at ease where his legs are his own, his arms swing a little with them: opposite arm, opposite leg)
+  const swinging = Math.max(0, arms - now.weight);
+  if (swinging > 0) {
+    j.shoulderL.rotation.x += swingL * swinging;
+    j.shoulderR.rotation.x += swingR * swinging;
   }
   if (!SCENE_LOOK.off) lookHead(j, now.look ?? null, now.weight, now.dt ?? 1 / 60);
   // (the model made its world matrices as it posed: laid over after, the pose is drawn only once they're made again;

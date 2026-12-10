@@ -18,6 +18,8 @@ const ranger: ClassDef = {
   aura: { light: 0xc9d993, intensity: 0.45, drawn: true },
   // (an arrow nocked between shots, back in the quiver after 3 s without one; the next shot takes one out first)
   quiver: { fetch: 0.8, idle: 3 },
+  // (his tunic's hem flares with his stride: at ease in a cutscene his hands hang wider, or its edge met his knuckles)
+  restArmsOut: 0.14,
   base: { life: 1050, energy: 360, lifeRegen: 5, energyRegen: 20, moveSpeed: 7, crit: 8, critDmg: 60, armor: 6, resist: 0 },
   skills: [
     {

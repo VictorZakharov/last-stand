@@ -39,7 +39,7 @@ import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seen
 import { floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
 import { LAND, landLimbs } from './landPose';
-import { poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
+import { poseCalm, poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
 import { particles, col } from '../fx/particles';
 import { sfx, type Denial } from '../core/audio';
@@ -1877,7 +1877,7 @@ export class Player {
       this.poseOwed = 0;
       this.putAway.bringBack();
       this.model.animate({
-        t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action, calm: this.scenePose?.weight ?? 0,
+        t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action, calm: this.scenePose ? poseCalm(this.scenePose) : 0,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
         guard: this.guarding,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
@@ -1894,9 +1894,9 @@ export class Player {
       // (landing out of the stone: crouched on a knee and a fist, over the pose and the float)
       if (this.land > 0 && this.model.joints) landLimbs(this.model.joints, this.land);
       // (a cutscene's pose, over all of it)
-      if (this.scenePose && this.model.joints) poseLimbs(this.model.joints, this.scenePose);
+      if (this.scenePose && this.model.joints) poseLimbs(this.model.joints, this.scenePose, this.cls.restArmsOut);
       // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
-      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, this.scenePose?.weight ?? 0);
+      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, this.scenePose ? poseCalm(this.scenePose) : 0);
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
         openHands(this.model.hands, stowed, t, this.scenePose ? poseCurl(this.scenePose) : undefined);

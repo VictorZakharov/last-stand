@@ -302,6 +302,9 @@ export interface ClassDef {
   /** a bow's hero: the seconds to take an arrow from the quiver and nock it, before a shot with none on the string, and how
    *  long without a shot before the one on it goes back in the quiver */
   quiver?: { fetch: number; idle: number };
+  /** how much further out than `EASY_ARMS.out` his arms hang at ease in a cutscene (rad: entities/scenePose.ts), clear
+   *  of a hem that flares as he walks (the ranger's tunic: round 24, `lab walkhands`) */
+  restArmsOut?: number;
   /** its weapons are attuned to schools: those one rolls (the first is what a weapon saved before there were schools
    *  is, and the starter's), and the skill their spells' key casts with no weapon held */
   schools?: { roll: School[]; bare: string };

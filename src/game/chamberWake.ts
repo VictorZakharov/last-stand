@@ -303,8 +303,10 @@ function poseAt(t: number, look: Vec3 | null, dt: number): PoseNow {
   while (k + 1 < POSE_KEYS.length && POSE_KEYS[k + 1][0] <= t) k++;
   const [at, to] = POSE_KEYS[k], from = k > 0 ? POSE_KEYS[k - 1][1] : to;
   const walking = Math.min(ease(t, WALKED.at - 0.4, WALKED.at), 1 - ease(t, WALKED.end, WALKED.end + 0.5));
-  const weight = Math.min(ease(t, 0, 0.8), 1 - walking, 1 - ease(t, CHAMBER_WAKING.for - 1.2, CHAMBER_WAKING.for));
-  return { from, to, mix: ease(t, at, at + POSE_EASE), weight, look, dt };
+  const arms = Math.min(ease(t, 0, 0.8), 1 - ease(t, CHAMBER_WAKING.for - 1.2, CHAMBER_WAKING.for));
+  const weight = Math.min(arms, 1 - walking);
+  // (his legs his own through the walk, his arms still at ease: round 24, let go they took the weapon's carry)
+  return { from, to, mix: ease(t, at, at + POSE_EASE), weight, arms, look, dt };
 }
 
 const _target = new Vec3();
