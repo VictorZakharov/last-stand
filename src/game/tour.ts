@@ -138,7 +138,7 @@ function keyOf(t: number, v: View): PathKey {
 function closeViews(): { u: number; v: View }[] {
   const p = G.player.pos;
   const f = G.player.facing;
-  const at: [number, number] = [p.x + Math.sin(f) * 2.5, p.z + Math.cos(f) * 2.5];
+  const at: [number, number] = [p.x + Math.sin(f) * 1.0, p.z + Math.cos(f) * 1.0];
   const clip = CLIPS[CLIPS.length - 1];
   const last = (clip.length + TOUR.endHold) / clip.length;
   // (turned round the hero to the side that leaves the most room to a lamp post or a prop: a camera 7.5 m behind him once
@@ -247,7 +247,7 @@ export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: numb
       const from = clip.start + inside.from * clip.length;
       const to = clip.start + inside.to * clip.length;
       interiors.push({ id: clip.id, room: inside.room, from, to, keys: inside.views.map((v) => ({
-        t: clip.start + v.u * clip.length, pos: roomPoint(inside.room, v.at, true), look: roomPoint(inside.room, v.look, false) })) });
+        t: clip.start + v.u * clip.length, pos: roomPoint(inside.room, v.at, true, v.rel), look: roomPoint(inside.room, v.look, false, v.rel) })) });
     }
     const at = own[0]?.look ?? [0, 0, 0];
     stops.push({ id: clip.id, start: clip.start, end: clip.start + clip.length, at: [at[0], at[1], at[2]] });
@@ -412,7 +412,7 @@ export function startTour(options: TourOptions = {}): boolean {
   state.path = new Path(keys);
   // (the rooms are the player's own: in a party he is seen going in, so the tour stays out of doors there; and where
   // the rooms aren't ready, or their folk not seated, it does too: nothing is made as it plays)
-  state.scenes = isCoop() ? [] : interiors.map((scene) => ({ ...scene, path: new Path(scene.keys) }));
+  state.scenes = isCoop() || roomsHeldOut ? [] : interiors.map((scene) => ({ ...scene, path: new Path(scene.keys) }));
   state.inScene = null;
   state.waiting = 0;
   state.failed = new Set();
@@ -541,6 +541,10 @@ function fovFor(aspect: number): number {
   const wide = 2 * Math.atan(Math.tan((TOUR.widest * Math.PI) / 360) / Math.max(0.2, aspect)) * (180 / Math.PI);
   return Maths.clamp(wide, TOUR.fov, TOUR.uprightFov);
 }
+
+/** For a harness: the rooms left out of the tour (its canary: a tour that stays outside). */
+let roomsHeldOut = false;
+export function holdRoomsOut(on: boolean): void { roomsHeldOut = on; }
 
 /** How dark the screen is meant to be (0 to 1): black either side of a cut into or out of a room. */
 export function tourFade(): number {

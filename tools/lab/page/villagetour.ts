@@ -16,11 +16,12 @@ import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
+import { sceneBounds } from '../../../src/data/houses';
 import { COTTAGES } from '../../../src/data/village';
 import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, hasRuins } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { buildKeys, captionAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
-  tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
+  holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
 export interface VillageTourOptions {
@@ -62,6 +63,7 @@ const DARK_MEAN = 28;
 const BLACK_SHARE = 0.45;
 /** a room is lit by its candles and fire: darker than the village by day */
 const ROOM_DARK_MEAN = 20;
+const ROOM_BLACK_SHARE = 0.6;
 /** the least time between two captions (s): none may flash faster than 1.5 times a second */
 const CAPTION_EVERY = 0.7;
 /** how long (frames) a key or a click takes to be read */
@@ -331,23 +333,6 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     lines.push(`${stop.id.padEnd(9)} subject at ${seen ? `(${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind'}, light ${light.mean.toFixed(0)}`);
     moments.push(moment);
   }
-  // (each cut into a room: the hero is in that room at both ends of it, out of it before and after, nothing near black)
-  for (const scene of buildKeys().interiors) {
-    for (const [name, t] of [['start', scene.from + 0.5], ['end', scene.to - 0.5]] as const) {
-      await at(lab, t);
-      await lab.step(40);
-      if (G.arena.room !== scene.room) problems.push(`${scene.id}: not in the ${scene.room} room at the ${name} of its cut (in ${G.arena.room ?? 'the village'})`);
-      if (quick) continue;
-      const moment = await lab.screen(`inside-${scene.id}-${name}`, [`inside ${scene.room} at ${t.toFixed(1)} s`]);
-      const light = await lightOf(moment.tiles[0].png);
-      if (light.mean < ROOM_DARK_MEAN || light.black > BLACK_SHARE) problems.push(`inside ${scene.room} ${name}: near black (mean ${light.mean.toFixed(0)})`);
-      lines.push(`inside ${scene.room} ${name}: light ${light.mean.toFixed(0)}`);
-      moments.push(moment);
-    }
-    await at(lab, scene.to + 1);
-    await lab.step(40);
-    if (G.arena.room) problems.push(`${scene.id}: still in the ${G.arena.room} room after its cut`);
-  }
   if (!quick) {
     for (let t = 2; t < TOUR_LENGTH + TOUR.endHold; t += STRIP_EVERY) {
       await at(lab, t);
@@ -356,6 +341,44 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
       if ((light.mean < (G.arena.room ? ROOM_DARK_MEAN : DARK_MEAN) || light.black > BLACK_SHARE) && tourFade() === 0) problems.push(`${t.toFixed(0)} s: near black (mean ${light.mean.toFixed(0)})`);
       moments.push(moment);
     }
+  }
+  return { lines, problems, moments };
+}
+
+/** Each cut into a room (a tour begun): the hero is in that room at both ends of it and out of it after, the camera inside
+ *  the room's floor and its ceiling (the walls it would stand outside are cut away), the subject its key looks at in the
+ *  frame, nothing near black. */
+async function insideRooms(lab: Lab, quick: boolean): Promise<Found & { moments: Pictured[] }> {
+  const problems: string[] = [];
+  const lines: string[] = [];
+  const moments: Pictured[] = [];
+  for (const scene of buildKeys().interiors) {
+    const bounds = sceneBounds(scene.room);
+    for (const [name, t, key] of [['start', scene.from + 0.5, scene.keys[0]], ['end', scene.to - 0.5, scene.keys[scene.keys.length - 1]]] as const) {
+      await at(lab, t);
+      await lab.step(40);
+      const where = `${scene.id} ${name}`;
+      if (G.arena.room !== scene.room) {
+        problems.push(`${where}: not in the ${scene.room} room (in ${G.arena.room ?? 'the village'})`);
+        continue;
+      }
+      const eye = G.camera.position;
+      const out = Math.max(bounds.x0 - eye.x, eye.x - bounds.x1, eye.y - bounds.high, 0, bounds.z0 - eye.z, eye.z - bounds.z1);
+      if (out > 0) problems.push(`${where}: the camera stands ${out.toFixed(2)} m outside the room`);
+      const seen = onScreen(lab, key.look[0], key.look[1], key.look[2]);
+      if (!seen || Math.abs(seen.x) > FRAMES_SUBJECT || Math.abs(seen.y) > FRAMES_SUBJECT) {
+        problems.push(`${where}: its subject is not in the frame`);
+      }
+      if (quick) continue;
+      const moment = await lab.screen(`inside-${scene.id}-${name}`, [`inside ${scene.room} at ${t.toFixed(1)} s`]);
+      const light = await lightOf(moment.tiles[0].png);
+      if (light.mean < ROOM_DARK_MEAN || light.black > ROOM_BLACK_SHARE) problems.push(`${where}: near black (mean ${light.mean.toFixed(0)})`);
+      lines.push(`inside ${scene.room} ${name}: light ${light.mean.toFixed(0)}, subject at (${seen ? seen.x.toFixed(2) + ', ' + seen.y.toFixed(2) : 'behind'})`);
+      moments.push(moment);
+    }
+    await at(lab, scene.to + 1);
+    await lab.step(40);
+    if (G.arena.room) problems.push(`${scene.id}: still in the ${G.arena.room} room after its cut`);
   }
   return { lines, problems, moments };
 }
@@ -485,6 +508,15 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     { name: 'a whip in the path', ran: () => smooth(true) },
     { name: 'a clip two seconds behind its camera', ran: () => arrivals(2) },
     { name: 'a cut in speech', ran: () => clipsRead(0.21) },
+    { name: 'a tour that stays outside', ran: async () => {
+      holdRoomsOut(true);
+      startTour({ silent: true, manual: true });
+      const found = await insideRooms(lab, true);
+      skipTour();
+      holdRoomsOut(false);
+      await lab.step(READ_FRAMES);
+      return found;
+    } },
   ];
   if (options.canary) {
     for (const canary of canaries) {
@@ -505,6 +537,9 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     const shown = await pictures(lab, !!options.quick);
     take(shown);
     moments.push(...shown.moments);
+    const rooms = await insideRooms(lab, !!options.quick);
+    take(rooms);
+    moments.push(...rooms.moments);
     take(await fits(lab));
     skipTour();
     await lab.step(READ_FRAMES);
