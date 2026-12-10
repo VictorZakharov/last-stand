@@ -190,6 +190,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   leak keeps is named by `--snapshots`' way from the root to a sample of each kind: grouped by the first holder alone,
   a node's holders are its own children's `parent` edges and named nothing (`node/fightHeap.mjs`, `stepsFromRoot`).
 - `minimapPictures.ts`: `lab minimap`'s pictures: the village by day and at midnight, the crypt and the Thornwood with foes stood round the hero at the minimap's reach, the Homestead's two rooms. Each is checked drawn (its box found in the frame) and inside the window, then pictured close up round that box; `--canary` puts the minimap's column away, which every stand must catch.
+- `moonleap.ts`: `lab moonleap` taps Nockshots through the float with the aim on the nearest husk's drawn head, and counts headshots by the battle log's sink (`setLogSink`, set back to none as it ends), not by damage numbers. A plain arrow is told from a moon arrow by `G.projectiles`: a moon arrow is an effect, never a projectile. Its canary clears the aloft state every frame of the float.
 - `music.ts`: the village's lobby plays the hour's battleground's track (`biomeOfHour`): each round holds the hour to its battleground's (`HOUR_OF`), and the lab's own hour had the forest's lobby play the crypt's.
 - `navField.ts`: `lab navfield` makes the foes' flow fields through `flowFieldForWasm`, the one way in both sides of
   an A/B export, the player stood at each place and the game's time moved on 0.25 s a field (past a field's refresh,

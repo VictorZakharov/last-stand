@@ -230,6 +230,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Snarebloom Arrow roots every foe where it lands: they still strike what they can reach, but take a quarter more from every hit while held. In co-op its vines catch your partners too.',
       'Strawman pulls the common foes off you for a few seconds: shoot them while they gather round it.',
       'Hailfletch roots you while you shoot: use it from a safe spot or behind a Strawman.',
+      'Moonleap carries you slowly over the fight: while you float, aim at a foe and loose Nockshots, and each finds its head. Blows and slams miss you up there; bolts do not.',
       'Casters dodge or duck single arrows they see coming: hit them from the side or from above.',
     ],
     skills: {
@@ -237,6 +238,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       fanShot: 'Up close, every arrow of the fan can hit the same big foe.',
       piercingShot: 'Line foes up: it goes through all of them.',
       arrowRain: 'Arrows fall at random across the area: best on a packed group. It never comes down close by, so it is no help against the foes at your side: shoot those, or step away first.',
+      moonleap: 'A leap out of trouble and a volley of sure crits in one. Choose where to land first, then spend the float shooting: hover the aim over a foe until the moon mark shows over its head, and loose. Quick taps fire more arrows, full draws hit harder.',
       quarryMark: 'Mark the one you are about to kill to get your cooldowns back.',
       snarebloom: 'Loose it at the pack\'s feet, not just at a foe: it blooms wherever it lands. Drawn to full, the vines hold longest.',
       strawman: 'Place it between you and the pack. Elites and bosses ignore it.',
@@ -247,6 +249,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     ],
     combos: [
       { name: 'Lure and rain', steps: ['strawman', 'arrowRain'], how: 'Raise the Strawman, let the pack gather round it, and rain arrows on the knot.' },
+      { name: 'Moon over the knot', steps: ['snarebloom', 'moonleap'], how: 'Root the pack, then leap over it: the held foes stand still under you while every moon arrow finds a head.' },
       { name: 'Reset', steps: ['quarryMark', 'piercingShot'], how: 'Mark a wounded foe and finish it: every cooldown but the draught\'s comes back at once.' },
       { name: 'Hold and rain', steps: ['snarebloom', 'arrowRain'], how: 'Root the pack where it stands, step back past Hailfletch\'s least reach and rain on the held knot.' },
       { name: 'Root the line', steps: ['snarebloom', 'piercingShot'], how: 'Rooted foes stand still and take more: line them up and drive a Lancewood Shot through them all.' },

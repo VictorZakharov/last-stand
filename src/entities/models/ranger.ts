@@ -21,6 +21,8 @@ import { headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type Head, t
 import { EYE } from './face';
 import { buildHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
 import { LegIK } from './ik';
+import { moonLeapPose } from './rangerLeap';
+import { reducedMotion } from '../../ui/kit/motion';
 import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
 import { bodyShape, clampWrist, GRIPPED_FLEXION } from './anatomy';
 import { buildFlask, drink, holdFlask } from './flask';
@@ -1025,6 +1027,9 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // (the trunk a little forward over the stride, the head held up against it: at 0.1, with the whole body leant into the
     // speed by the leg IK, the trunk leant 16 degrees at a run, a runner's 12)
     j.spine.rotation.x += st.move * 0.06; j.neck.rotation.x -= st.move * 0.06;
+    // (Moonleap's body, under whatever her arms do: a shot loosed in the air is posed over it, models/rangerLeap.ts)
+    const leapT = a?.name === 'moonleap' ? a.t : a?.under?.name === 'moonleap' ? a.under.t : -1;
+    const leapOwn = leapT >= 0 ? moonLeapPose(j, leapT, st.t, reducedMotion()) : 0;
     // the other skills' gestures with the draw hand off the string, and the draught
     const gesture = a?.name === 'cast' || a?.name === 'buff' || a?.name === 'slam', drinking = a?.name === 'drink';
     if (gesture) {
@@ -1051,7 +1056,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       // (each foot on its own side of the pelvis's middle as the leg IK sees it: across it, it was moved back out and stepped again, over and over)
       if (aim > 0.4) { legs.stance(0, 0.07, 0.2, -1.1); legs.stance(1, -0.07, -0.22, -1.45); }
       else { legs.stance(0, 0.13, 0.06, 0.2); legs.stance(1, -0.13, -0.04, -0.3); }
-      legs.update(dt, st.phase, st.dead, legW, fp ? 0 : 1); groundFeet(j, 0.07);
+      legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1); groundFeet(j, 0.07);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
       if (!fp) legs.holdArms(1 - (drinking && a?.ale ? drinkOut : 0));

@@ -26,6 +26,7 @@ import { hollisMoveBonus } from '../game/hollisQuest';
 import { combatAllowedAt, yardBinds, yardDashLen } from '../game/yardBounds';
 import { BLOCK, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
 import { tickFrenzy, unchained } from '../combat/frenzy';
+import { aloftHaste, aloftSlow } from '../combat/aloft';
 import { cooldownFor, cooldownLeftFor, costFor, frenzyFull, regenAt } from '../combat/frenzyRules';
 import { ALE_DRINK, BREWS, type BrewId } from '../data/tavern';
 import { recorder } from '../perf/recorder';
@@ -836,7 +837,7 @@ export class Player {
   }
 
   /** How much quicker than their own time his casts and attacks go: his casting speed, and Frenzy's on it. */
-  get haste(): number { return 1 + (this.stats.castSpeed + this.frenzy * FRENZY.haste) / 100; }
+  get haste(): number { return (1 + (this.stats.castSpeed + this.frenzy * FRENZY.haste) / 100) * aloftHaste(this); }
 
   /** the cooldown a cast of `def` starts now: none for Bloodrush at a full Frenzy (combat/frenzyRules.ts) */
   cooldownOf(def: SkillDef): number { return cooldownFor(def, this.frenzy, this.stats.cdr); }
@@ -1877,7 +1878,7 @@ export class Player {
       this.poseOwed = 0;
       this.putAway.bringBack();
       this.model.animate({
-        t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action, calm: this.scenePose ? poseCalm(this.scenePose) : 0,
+        t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: this.scenePose ? poseCalm(this.scenePose) : 0,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
         guard: this.guarding,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,

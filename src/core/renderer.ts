@@ -150,6 +150,9 @@ const rig = {
   roll: 0, rollTo: 0,
   /** the eyes' lift (liftView, m) and the view's tip down (tipView, rad), and what each eases to this frame */
   lift: 0, liftTo: 0, tip: 0, tipTo: 0,
+  /** the camera carried up with a hero aloft (soarView, m) and pulled out from him (a share of its distance), and
+   *  what each eases to this frame */
+  soar: 0, soarTo: 0, pull: 0, pullTo: 0,
   focus: new Vec3(),
   hurt: 0,
   yaw: 0,          // rotation around the focus; 0 looks toward -Z
@@ -523,6 +526,10 @@ export function liftView(m: number): void { rig.liftTo = m; }
 /** Tip the view through the eyes down by `rad` while called each frame (a leap coming down onto what's under it): it
  *  eases in and back out, the aim going with it and back. */
 export function tipView(rad: number): void { rig.tipTo = rad; }
+/** Carry the camera up `m` with a hero high in the air and pull it out by `pull` of its distance from him (tipped down
+ *  with it a little over the shoulder, to show the ground under him), in every view, while called each frame (the
+ *  ranger's Moonleap): it eases in and back out. */
+export function soarView(m: number, pull: number): void { rig.soarTo = m; rig.pullTo = pull; }
 export function flashHurt(amount: number): void { rig.hurt = Math.min(1, rig.hurt + amount); }
 /** How near to nothing the local hero's Health is shown (0 not at all, 1 nothing left) and the heart's beat (core/lowLife.ts). */
 export function setLowLife(low: number, beat: number): void { grade.uniforms.uLow.value = low; grade.uniforms.uBeat.value = beat; }
@@ -750,6 +757,7 @@ export function settleCamera(focus: Vec3): void {
   rig.zoom = rig.targetZoom; rig.yaw = rig.targetYaw; rig.boom = boomNow = rig.targetBoom;
   rig.shake = rig.kick = rig.kickTo = rig.roll = rig.rollTo = rig.hurt = 0;
   rig.lift = rig.liftTo = rig.tip = rig.tipTo = 0;
+  rig.soar = rig.soarTo = rig.pull = rig.pullTo = 0;
   shift.x = shift.tx; shift.y = shift.ty;
 }
 
@@ -1193,6 +1201,17 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   rig.roll = damp(rig.roll, rig.rollTo, Math.abs(rig.rollTo) > Math.abs(rig.roll) ? 30 : 12, dt); rig.rollTo = 0;
   rig.lift = damp(rig.lift, rig.liftTo, rig.liftTo !== 0 ? 40 : 10, dt); rig.liftTo = 0;
   rig.tip = damp(rig.tip, rig.tipTo, rig.tipTo !== 0 ? 22 : 7, dt); rig.tipTo = 0;
+  // (carried up with him as he rises: the hero's height is followed closely, the pull out more slowly)
+  rig.soar = damp(rig.soar, rig.soarTo, 14, dt); rig.soarTo = 0;
+  rig.pull = damp(rig.pull, rig.pullTo, 3, dt); rig.pullTo = 0;
+  if (rig.blend >= 1 && (rig.soar > 1e-3 || rig.pull > 1e-3)) {
+    cam.position.y += rig.soar;
+    if (rig.view !== 'first' && rig.pull > 1e-3) {
+      const far = rig.view === 'top' ? CAMERA.distance * rig.zoom : rig.boom;
+      cam.position.addScaledVector(cam.getWorldDirection(_sortToward), -rig.pull * far);
+      if (rig.view === 'third') cam.rotateX(-SOAR_TIP * rig.pull);
+    }
+  }
   if (rig.view === 'first' && rig.blend >= 1) {
     if (Math.abs(rig.lift) > 1e-4) cam.position.y += rig.lift;
     if (Math.abs(rig.tip) > 1e-4) cam.rotateX(-rig.tip);
@@ -1205,6 +1224,8 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
+/** how far over the shoulder the view tips down at a whole pull out (`soarView`, rad) */
+const SOAR_TIP = 0.16;
 const _fwd = new Vec3(), _pivot = new Vec3(), _look = new Vec3(), _quat = new Quat(), _quat2 = new Quat();
 /** What is drawn over the finished frame: the world's labels and the outline (`labels`; ui/overlay) and the UI's
  *  panels (`panels`; ui/kit), handed to the engine for its frame, each frame before it's drawn, `shown` false for

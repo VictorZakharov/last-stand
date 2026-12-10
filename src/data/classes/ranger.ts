@@ -62,6 +62,17 @@ const ranger: ClassDef = {
       icon: { glyph: '⇊', color: '#6f9bff' },
     },
     {
+      key: '3', impl: 'moonleap', name: 'Moonleap',
+      desc: 'Hold to choose where to land, up to 22 metres away; let go to spring into a long, slow leap there, 4 seconds in the air as though the moon pulled at you. Only you are slowed: the fight goes on beneath you, and your bow draws twice as fast. Up to 6 Nockshots loosed at a foe while you float become moon arrows that seek its head: a headshot, always a critical hit (a boss takes a sharper chance of one instead). Foes\' blows and slams miss you up there, but bolts still reach you. You land only where you could stand.',
+      // (Kenneth's: "a very long superhero style jump in slow mo... in that time you have time to hit enemies, while the
+      // arrow helps aim on its own for headshots". Listed before Snarebloom, which stays key 3's default: a class's
+      // defaults take the last skill listed for a key. 6 arrows: a Nockshot drawn to full and reloaded twice as fast
+      // in its 4 s; a 30 s cooldown, as it's a leap away from danger and a volley of sure crits at once)
+      tags: ['movement', 'physical'], cost: 40, cooldown: 30, castTime: 0, aimed: true, ripsThrough: true,
+      range: 22, duration: 4, missiles: 6,
+      icon: { glyph: '☾', color: '#bcd7ff' },
+    },
+    {
       key: '3', impl: 'snarebloom', name: 'Snarebloom Arrow',
       desc: 'Hold to draw an arrow with a seed for a head, release to loose it. Where it ends, on a foe or on the ground, it bursts into vines that root every foe within 3.5 m: rooted, a foe cannot walk but still strikes what it can reach, and takes 25% more damage from every hit. Drawn to full, they hold 2.5 seconds, drawn short 1.5; elites and big foes half as long, bosses half a second. In co-op they catch partners too, for the share of friendly fire.', tags: ['physical'],
       // (#1056, chosen with the owner over Hedgeward's wall, which players found boring: an aimed root that sets up
