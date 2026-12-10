@@ -31,7 +31,10 @@ export default {
     + 'turn let go near a right angle resting on it, R and Shift R, nothing turned with another curio chosen, Place '
     + 'pressed by the mouse putting another there its own way, a save of quarter turns read as angles, the prompt '
     + 'inside the window at eight screens (`--canary` stands a piece past its fit, turns nothing by a drag, drops '
-    + 'a turn from the save, keeps one through a swap).',
+    + 'a turn from the save, keeps one through a swap); with `--ease` alone, the card stepped to the next spot and '
+    + 'closed by the keyboard and a finger with motion let run, the camera and a point ahead of it read every frame for '
+    + 'a jump or a lurch, the card fading out and the hero coming back in, and film strips of the step and the close '
+    + '(`--canary` makes every step and close a cut).',
   help: "Odo's curios bought with gear, his restock after its time and not before, the curios on the house of records' "
     + 'own furniture and the placement menu, each piece resting on its spot; pictured in both rooms',
   options: {
@@ -70,6 +73,11 @@ export default {
       help: 'only a curio turned on its spot to any angle: every 15 degrees of every curio on a spot of each kind '
         + 'against its share, and its drag by the mouse and a finger (and R), saved, reset by a swap, at eight screens',
     },
+    ease: {
+      kind: 'switch',
+      help: "only the spot's card stepped to the next spot and closed, by the keyboard and a finger: the camera's way "
+        + 'read every frame for a jump or a lurch, the card fading out and the hero coming back in; film strips of each',
+    },
     faces: {
       kind: 'switch',
       help: 'only the faces: every piece read for parts inside out and parts lying on each other (no checks else)',
@@ -81,7 +89,8 @@ export default {
     // (its tunes set on the page before its work: `--orbit --tune rust.bloom=0` reads the flicker without the bloom)
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     return side.command('decor', { canary: Boolean(options.canary), pieces: Boolean(options.pieces),
-      faces: Boolean(options.faces), lineup: Boolean(options.lineup), orbit: Boolean(options.orbit), spot: Boolean(options.spot), turn: Boolean(options.turn), only: options.only,
+      faces: Boolean(options.faces), lineup: Boolean(options.lineup), orbit: Boolean(options.orbit),
+      spot: Boolean(options.spot), turn: Boolean(options.turn), ease: Boolean(options.ease), only: options.only,
       tune });
   },
   // (its moments written: the shop, the card, the house of records each way, the menu, each piece close up)

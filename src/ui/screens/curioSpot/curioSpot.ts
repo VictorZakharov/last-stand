@@ -48,6 +48,7 @@ import { wasPressed } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
 import { showHomeDecor } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
+import { schedule } from '../../../core/timers';
 import { spotShot, type Covered } from './spotShot';
 import { markSpots, pickSpots } from './spotMarks';
 import { turnSpots, updateSpotTurn } from './spotTurn';
@@ -57,7 +58,7 @@ import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
 import { PLACE } from '../curios/curios';
 import { shownBox } from '../../kit/press';
-import { curioSpotBox, drawCurioSpot } from './curioSpotSheet';
+import { SPOT_EASE, curioSpotBox, drawCurioSpot } from './curioSpotSheet';
 import type { VillageObject } from '../../../data/village';
 
 declare module '../../../data/village' {
@@ -94,6 +95,8 @@ let heroIdle = false;
 const NUMBER_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as const;
 
 const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Whether the camera, the card and the hero go at once, not eased (reduced motion, or a harness's canary). */
+const snapped = (): boolean => reduced() || SPOT_EASE.snaps;
 
 /** Where the dialog covers the screen: an upright screen's sheet at the foot, else the panel down the right side (as
  *  the engine draws it, or as its sheet lays it out before its first frame). */
@@ -109,11 +112,47 @@ function covered(): Covered {
 /** The camera on the spot shown, `id` standing on it (`cut`: at once). */
 function frame(id: DecorId | null, cut = false): void {
   if (!spot) return;
-  stageCamera(spotShot(spot, id, G.camera.aspect, covered()), cut || reduced());
+  stageCamera({ ...spotShot(spot, id, G.camera.aspect, covered()), ease: SPOT_EASE.flight }, cut || snapped());
 }
 
 /** Whether the dialog is up. */
-export const curioSpotOpen = (): boolean => !$('#curio-spot').classList.contains('hidden');
+export const curioSpotOpen = (): boolean => {
+  const list = $('#curio-spot').classList;
+  return !list.contains('hidden') && !list.contains('leaving');
+};
+
+/** The card faded out as it closes (`.leaving`: drawn fading, taking no pointer), then hidden; opened again
+ *  meanwhile, it stays. At once under reduced motion. */
+function cardAway(): void {
+  const card = $('#curio-spot');
+  if (snapped()) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.add('leaving');
+  setTimeout(() => {
+    if (card.classList.contains('leaving')) card.classList.replace('leaving', 'hidden');
+  }, SPOT_EASE.cardOut * 1000);
+}
+
+/** The hero shown again as the camera glides back to him, coming in out of nothing (his dissolve run back to none)
+ *  rather than there at once in front of the camera; at once under reduced motion. */
+function heroBack(shown: boolean): void {
+  G.player.show(shown);
+  const dissolve = G.player.model.kit.u.uDissolve;
+  if (!shown || snapped()) {
+    dissolve.value = 0;
+    return;
+  }
+  const start = G.time;
+  const fade = (): void => {
+    if (curioSpotOpen()) return;
+    const along = Math.min(1, (G.time - start) / SPOT_EASE.heroIn);
+    dissolve.value = 1 - along * along * (3 - 2 * along);
+    if (along < 1) schedule(0, fade);
+  };
+  fade();
+}
 
 /** The spot the dialog shows, or null (tools/lab `decor`). */
 export const curioSpotShown = (): SpotId | null => (curioSpotOpen() ? spot : null);
@@ -293,7 +332,8 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
   spot = at;
   from = o;
   chosen = null;
-  $('#curio-spot').classList.toggle('hidden', !at);
+  if (at) $('#curio-spot').classList.remove('hidden', 'leaving');
+  else if (was) cardAway();
   // (the touch row's Use, Bag and Map out of sight meanwhile, as the backdrop covered them: Use named the curio on the
   // spot while another stood there in the preview)
   document.body.classList.toggle('spot-shown', !!at);
@@ -301,14 +341,15 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
     if (!was) return;
     markSpots(null);
     // (back to the hero's view, the room as kept, the hero shown and let walk as he was)
-    stageCamera(null, reduced());
+    stageCamera(null, snapped());
     showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
-    G.player.show(heroShown);
+    heroBack(heroShown);
     G.player.idle = heroIdle;
     return;
   }
   if (!was) {
     heroShown = G.player.obj.visible;
+    G.player.model.kit.u.uDissolve.value = 0;
     heroIdle = G.player.idle;
     G.player.show(false);
     G.player.idle = true;

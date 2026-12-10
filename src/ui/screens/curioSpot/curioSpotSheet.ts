@@ -15,6 +15,18 @@ import type { Panel } from '../../kit/panel';
 import type { Sheet } from '../../kit/sheet';
 import type { PanelStyle } from '../../../engine/ui';
 
+/** how long the camera flies from spot to spot (s, eased in and out: `Shot.ease`), how long the card fades out as
+ *  it closes (the kit's ease on it) and how long the hero takes to come back in as the camera glides back to him
+ *  (`curioSpot.ts`; Victor's review of #1321: "cancelling out of curio placement view is abrupt and not pleasant.
+ *  Same with moving between curios") */
+export const SPOT_EASE = {
+  flight: 0.5,
+  cardOut: 0.25,
+  heroIn: 0.45,
+  /** for a harness's canary (tools/lab `decor --ease`): every move and close at once, as reduced motion has them */
+  snaps: false,
+};
+
 /** an upright screen (`orientation: portrait`): a sheet at the foot */
 const UPRIGHT = mediaQuery('(orientation: portrait)');
 /** an upright phone (`(orientation: portrait) and (max-width: 600px)`): the parts smaller, the cards one a row */
@@ -70,7 +82,9 @@ const PANEL: Sheet = [
     padding: [underButtons() ? TOUCH_TOP / uiScales.ui : 0, 0, 0, 0] }) },
   { at: '.cs-box', hits: true, scrolls: false, box: () => ({ ...panelBox(), overflow: 'hidden',
     ...(TOUCH() ? { padding: touchPadding() } : {}) }),
-    text: { align: 'start' } },
+    text: { align: 'start' }, ease: SPOT_EASE.cardOut },
+  // (closing, it fades out and takes no pointer, the room's view gliding back behind it: `cardAway` in curioSpot.ts)
+  { at: '#curio-spot.leaving .cs-box', shut: true, look: { opacity: 0, keepsTexts: true } },
   { at: '#curio-spot.special .cs-box', look: (element) => ({ border: spotColour(element) }) },
   {
     at: '.cs-x',

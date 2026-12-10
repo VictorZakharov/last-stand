@@ -216,6 +216,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   changing it follows and sends them all. `shut` is asked where the pointer is (`hitIn`, `uiHit`: a hit inside a
   shut panel is none). A panel at opacity 0 takes nothing already (the engine pushes a hit only where something
   shows): `shut` is for the frames it fades in. `lab practice` clicks the stowed lobby's unseen button.
+- **An eased change sets off from where it rests** (`Rule.ease`, `step` in `sheetParts.ts`, `Moving.resting`): a
+  panel at rest isn't followed frame by frame, so its transition's clock stood at its last follow, and the first
+  step after a change was worked out from that time: the whole way at once. The curio spot's card, eased out as it
+  closes, went in one frame (`lab decor --ease` read its opacity 0 in the close's first frame); from rest a step now
+  sets off at the change, the move's first frame where it stood.
 - **A write that changes nothing drawn follows nothing** (`sheetDirty.ts`): an attribute written to the value it
   had is dropped (`attributeOldValue`), and a write of `aria-*` or `title` passes a tree by unless one of its
   selectors names the attribute (`attributesNamed`, `undrawn`): the stowed lobby's `aria-hidden` followed its

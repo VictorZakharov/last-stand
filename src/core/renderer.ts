@@ -4,6 +4,7 @@ import {
   Color, floats, Geometry, Light, Mat3, Maths, Node, OrthoCamera, PerspectiveCamera, Quat,
   Texture, Vec2, Vec3, World,
 } from '../engine/api/index.ts';
+import { Flight } from './flight';
 import { aimSight } from './sight';
 import { setWholeView, wholeView } from './wholeView';
 import { GameScreen } from './screen';
@@ -160,6 +161,8 @@ const rig = {
   targetBoom: CAMERA.third.boom,
   /** a view switch glides from the pose the camera had (blend 0) to the new view's (1) */
   blend: 1,
+  /** the glide back from a staged shot that flew, its time (s: `STAGE_LEAVE`), 0 for a view switch's own */
+  leave: 0,
   fromPos: new Vec3(),
   fromQuat: new Quat(),
   fromFov: CAMERA.fov,
@@ -615,6 +618,7 @@ export function setView(v: ViewMode): void {
   const cam = G.camera;
   rig.fromPos.copy(cam.position); rig.fromQuat.copy(cam.quaternion); rig.fromFov = cam.fov;
   rig.blend = 0;
+  rig.leave = 0;
   if (v !== 'top') rig.look = CAMERA[v].pitch;
   // leaving top-down keeps its yaw; coming back swings to it the short way round, not the way mouse look left it
   if (rig.view === 'top') rig.topYaw = rig.targetYaw;
@@ -750,12 +754,26 @@ export function settleCamera(focus: Vec3): void {
 }
 
 /** A staged shot (the hero selection screen, game/hall.ts): where the camera stands and what it looks at, and how
- *  fast it glides there (`damp`'s rate: `STAGE_GLIDE` if left out; a drag's, faster, to keep up with the finger). */
-export interface Shot { pos: Vec3; look: Vec3; fov: number; glide?: number }
+ *  fast it glides there (`damp`'s rate: `STAGE_GLIDE` if left out; a drag's, faster, to keep up with the finger), or
+ *  how long it flies there easing in and out (`ease`, s: the curio spots', `Flight`). */
+export interface Shot { pos: Vec3; look: Vec3; fov: number; glide?: number; ease?: number }
 /** the shot asked for (null: the views have the camera), and the camera's glide to it */
 const stage = { shot: null as Shot | null, pos: new Vec3(), look: new Vec3(), fov: CAMERA.fov };
 /** how fast the camera glides to a new shot (`damp`'s rate: most of the way in about a second) */
 const STAGE_GLIDE = 2.6;
+/** a shot's eased flight (`Shot.ease`): its place, the point it looks at and its view's width, seven numbers */
+const flight = new Flight(7);
+const _flown = new Float64Array(7);
+/** how long the camera glides back to the views from a staged shot that flew (s): the curio spot's close, slower than a
+ *  view switch's, turning the whole way as it goes (a view switch turns to the hero in its first 40%: from a spot, a
+ *  whip round in a fifth of a second, from Victor's review of #1321, "cancelling out ... is abrupt") */
+const STAGE_LEAVE = 0.55;
+
+/** The staged camera as `Flight`'s numbers. */
+function stageNumbers(out: Float64Array): Float64Array {
+  out.set([stage.pos.x, stage.pos.y, stage.pos.z, stage.look.x, stage.look.y, stage.look.z, stage.fov]);
+  return out;
+}
 
 /**
  * The camera on a staged shot, gliding to it from where it is (`cut`: there at once), or given back to the views
@@ -767,11 +785,13 @@ export function stageCamera(shot: Shot | null, cut = false): void {
     stage.pos.copy(cut ? shot.pos : cam.position);
     stage.look.copy(cut ? shot.look : _look.set(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(6).add(cam.position));
     stage.fov = cut ? shot.fov : cam.fov;
+    flight.rest(stageNumbers(_flown));
   }
   if (!shot && stage.shot && !cut) {
     rig.fromPos.copy(cam.position); rig.fromQuat.copy(cam.quaternion); rig.fromFov = cam.fov;
     rig.blend = 0;
     rig.fromView = rig.view;
+    rig.leave = stage.shot.ease ? STAGE_LEAVE : 0;
   }
   stage.shot = shot;
 }
@@ -781,16 +801,29 @@ export const cameraStaged = (): boolean => !!stage.shot;
 
 /** The camera on its staged shot, gliding there. */
 function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
-  const k = 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);
-  stage.pos.lerp(shot.pos, k);
-  stage.look.lerp(shot.look, k);
-  stage.fov += (shot.fov - stage.fov) * k;
+  if (shot.ease) flyTo(shot, shot.ease, dt);
+  else {
+    const k = 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);
+    stage.pos.lerp(shot.pos, k);
+    stage.look.lerp(shot.look, k);
+    stage.fov += (shot.fov - stage.fov) * k;
+  }
   cam.position.copy(stage.pos);
   cam.lookAt(stage.look);
   if (cam.fov !== stage.fov || cam.near !== 0.3) { cam.fov = stage.fov; cam.near = 0.3; cam.updateProjectionMatrix(); }
   // (nothing between the camera and the heroes to see through)
   updateSeeThrough(stage.look.x, stage.look.y, stage.look.z, 0, 0);
   cam.updateMatrixWorld();
+}
+
+/** The staged camera flown on toward `shot` (`Shot.ease`), a new flight begun where the shot is a new one. */
+function flyTo(shot: Shot, time: number, dt: number): void {
+  const to = [shot.pos.x, shot.pos.y, shot.pos.z, shot.look.x, shot.look.y, shot.look.z, shot.fov];
+  if (!flight.bound(to)) flight.aim(to, time);
+  flight.step(dt, _flown);
+  stage.pos.set(_flown[0]!, _flown[1]!, _flown[2]!);
+  stage.look.set(_flown[3]!, _flown[4]!, _flown[5]!);
+  stage.fov = _flown[6]!;
 }
 
 const _boomAt = new Vec3();
@@ -1144,9 +1177,18 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     cam.lookAt(_look.copy(cam.position).add(_fwd));
   }
   if (rig.blend < 1) {
-    rig.blend = Math.min(1, rig.blend + dt / CAMERA.switchTime);
+    rig.blend = Math.min(1, rig.blend + dt / (rig.leave || CAMERA.switchTime));
     const e = ease(rig.blend);
     cam.position.lerpVectors(rig.fromPos, cam.position, e);
+  }
+  if (rig.blend < 1 && rig.leave) {
+    // (back from a staged shot: turned from its look to the view's own the whole way, as it moves)
+    const e = ease(rig.blend);
+    cam.quaternion.slerpQuaternions(rig.fromQuat, _quat.copy(cam.quaternion), e);
+    fov = rig.fromFov + (fov - rig.fromFov) * e;
+    near = 0.5 + (near - 0.5) * e;
+  } else if (rig.blend < 1) {
+    const e = ease(rig.blend);
     // aim at the character all the way (turning to it early), and settle into the new view's own
     // framing (over the shoulder, through the eyes) only over the last stretch
     _quat.copy(cam.quaternion);
