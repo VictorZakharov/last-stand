@@ -11,7 +11,8 @@
 // - the portal: a swirl of the chamber's cold light in the doorway, blooming as the door opens, turning slowly after;
 // - the storm: three bands of wind and light turning over the stair's foot as it opens, at three speeds (its light
 //   steady: it turns, it never flickers);
-// - the key: a small key of dark bronze, glowing, floated from his hand down the stair to the lock and turned there.
+// - the key: an old ornate key of worn bronze (sunkenKey.ts), runes glowing in its bow, lifted off his palm, floated
+//   down the stair to the lock and turned there about its shaft.
 // Built in the stair's frame (world/trials/stair.ts: x across, y up from the ground, -z down the stair). Every glow is
 // the glyphs' kind of material (unlit, additive, near-dimmed), whose pipeline the village has made already.
 import {
@@ -25,7 +26,8 @@ import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { mulberry, TAU } from '../../util';
 import type { Stair } from './stair';
 import { gapUnder, solidsIn } from './settle';
-import { boundsOf } from '../../engine/api/index.ts';
+import { KEY_SIZE, keyGeometry, keyMetal, keyRunes } from './sunkenKey';
+import { boundsOf, type LitMaterial } from '../../engine/api/index.ts';
 
 /** the door into the hill and the gate pillars, as the stair has them (world/trials/stair.ts's `DOOR`, `PILLAR`) */
 export interface StairPlan {
@@ -57,7 +59,7 @@ export interface StairWake {
   seal: UnlitMaterial;
   portal: { mesh: Mesh; material: UnlitMaterial };
   storm: { node: Node; bands: Mesh[]; material: UnlitMaterial };
-  key: { node: Node; material: UnlitMaterial; halo: Mesh };
+  key: { node: Node; metal: LitMaterial; runes: UnlitMaterial; halo: Mesh };
   /** where the key goes into the lock (the stair's frame) */
   lock: Vec3;
   plan: StairPlan;
@@ -84,8 +86,11 @@ export interface WakeLook {
   portal: number;
   /** the storm turning over the stair's foot */
   storm: number;
-  /** the key: shown, where it is (the stair's frame) and how far it's turned (rad); none: put away */
-  key: { at: Vec3; turn: number; glow: number } | null;
+  /** the key: shown, where its middle is (the stair's frame), its shaft's way round the upright (`yaw`: 0 along the
+   *  stair's +x, a quarter turn its tip down the stair), how far it's rolled about its shaft (`roll`: 0 its bit
+   *  hanging, a quarter turn lying flat; in the lock, a quarter turn more turns it) and its runes' glow; none: put
+   *  away */
+  key: { at: Vec3; yaw: number; roll: number; glow: number } | null;
 }
 
 /** the gate's lost stones: the east pillar's drums (each this tall) and the arch's stones (its ring's step round, rad,
@@ -144,8 +149,6 @@ const STORM = { radius: [1.1, 1.6, 2.2], high: [1.4, 2.6, 3.8], spin: [0.9, -0.6
 export const STORM_AT = { up: -0.4, out: 2.6 } as const;
 /** the portal's swirl: how fast it turns (rad/s) and how far over the door's opening it reaches (a share) */
 const PORTAL = { spin: 0.35, reach: 0.96 } as const;
-/** the key's size (m: its length) */
-const KEY_LONG = 0.22;
 
 /** A glow in the chamber's cold light: unlit, additive, dimmed near the camera (the glyphs' kind). */
 function coldGlow(map?: ReturnType<typeof textureFromCanvas>, color: number = CHAMBER.vein): UnlitMaterial {
@@ -213,19 +216,6 @@ function streakPicture(seed: number): ReturnType<typeof textureFromCanvas> {
   cx.fillStyle = edge;
   cx.fillRect(0, 0, w, h);
   return textureFromCanvas(c);
-}
-
-/** The key: a bow (a ring), a shaft and a bit cut as a rune, along +x from its bow, in dark bronze lit cold. */
-function keyGeometry(): Geometry {
-  const bow = shapes.torus(KEY_LONG * 0.16, KEY_LONG * 0.035, 6, 16).toNonIndexed();
-  const shaft = shapes.box(KEY_LONG * 0.72, KEY_LONG * 0.05, KEY_LONG * 0.05).translate(KEY_LONG * 0.5, 0, 0).toNonIndexed();
-  const bitA = shapes.box(KEY_LONG * 0.06, KEY_LONG * 0.2, KEY_LONG * 0.04).translate(KEY_LONG * 0.78, -KEY_LONG * 0.1, 0)
-    .toNonIndexed();
-  const bitB = shapes.box(KEY_LONG * 0.06, KEY_LONG * 0.14, KEY_LONG * 0.04).translate(KEY_LONG * 0.66, -KEY_LONG * 0.07, 0)
-    .toNonIndexed();
-  const parts = [bow, shaft, bitA, bitB];
-  for (const part of parts) part.deleteAttribute('uv');
-  return mergeGeometries(parts);
 }
 
 /** A soft round glow's picture (white on black). */
@@ -312,22 +302,26 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
     return band;
   });
   node.add(storm);
-  // --- the key ---
-  const keyMaterial = coldGlow(undefined, 0xffe7b0);
+  // --- the key: its metal lit as metal, its runes glowing cold, about its middle ---
+  const keyMetalMaterial = keyMetal(), keyRunesMaterial = coldGlow(undefined, CHAMBER.vein);
   const keyNode = new Node();
   keyNode.name = 'sunken key';
-  const keyMesh = new Mesh(keyGeometry(), keyMaterial);
-  keyMesh.position.x = -KEY_LONG * 0.5;
-  keyMesh.userData.noBake = keyMesh.userData.noMerge = true;
-  keyNode.add(keyMesh);
-  const halo = new Mesh(shapes.plane(0.5, 0.5), glowMaterial);
+  keyNode.rotation.order = 'YXZ';
+  for (const part of [new Mesh(keyGeometry(), keyMetalMaterial), new Mesh(keyRunes(), keyRunesMaterial)]) {
+    part.position.x = -KEY_SIZE.long * 0.5;
+    part.castShadow = false;
+    part.userData.noBake = part.userData.noMerge = true;
+    part.updateMatrix();
+    keyNode.add(part);
+  }
+  const halo = new Mesh(shapes.plane(0.36, 0.36), glowMaterial);
   halo.userData.noBake = halo.userData.noMerge = true;
   keyNode.add(halo);
   keyNode.visible = false;
   node.add(keyNode);
   return {
     lost, leaves, seal, portal: { mesh: portal, material: portalMaterial }, storm: { node: storm, bands, material: stormMaterial },
-    key: { node: keyNode, material: keyMaterial, halo }, lock, plan,
+    key: { node: keyNode, metal: keyMetalMaterial, runes: keyRunesMaterial, halo }, lock, plan,
   };
 }
 
@@ -425,7 +419,7 @@ export function lookWake(w: StairWake, look: WakeLook, t: number, eye: Vec3 | nu
   // (the glows on the flying stones: the halo material's, bright while any flies)
   const flying = w.lost.some((s) => s.glow.visible);
   const halo = w.key.halo.material as UnlitMaterial;
-  halo.opacity = Math.max(flying ? 0.55 : 0, look.key ? 0.8 * look.key.glow : 0);
+  halo.opacity = Math.max(flying ? 0.55 : 0, look.key ? 0.3 * look.key.glow : 0);
   // (the door: its leaves drawn apart into the walls)
   const open = smooth(look.open);
   for (const leaf of w.leaves) {
@@ -455,8 +449,9 @@ export function lookWake(w: StairWake, look: WakeLook, t: number, eye: Vec3 | nu
   w.key.node.visible = look.key !== null;
   if (look.key) {
     w.key.node.position.copy(look.key.at);
-    w.key.node.rotation.set(0, Math.PI / 2, look.key.turn);
-    w.key.material.opacity = 0.6 + 0.4 * look.key.glow;
+    // (YXZ: round the upright, then about its shaft)
+    w.key.node.rotation.set(look.key.roll, look.key.yaw, 0, 'YXZ');
+    w.key.runes.opacity = 0.2 + 0.6 * look.key.glow;
     placed(w.key.node);
     if (eye) w.key.halo.lookAt(_toward.copy(eye));
     placed(w.key.halo);

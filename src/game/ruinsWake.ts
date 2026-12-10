@@ -76,8 +76,11 @@ interface ShotDef {
   look: readonly [number, number, number]; lookTo?: readonly [number, number, number];
   fov: number; song: string; what: string;
 }
-/** how far over his hand's joint the key rides on his palm (m) */
-const PALM_OVER = 0.06;
+/** the key on his palm (round 23, Kenneth: "the way he holds key is still wrong"): its middle laid this share of the
+ *  way from his wrist to his knuckles, this far off the palm's middle toward its face (m: half the palm's depth and
+ *  half the key's ring), lying flat (`flat`, a quarter turn about its shaft); round 22 set it 6 cm over his hand's
+ *  joint, standing on its edge in the air over the back of a hand turned down */
+const PALM = { along: 0.55, off: 0.022, flat: Math.PI / 2 } as const;
 /** the landing's floor and the back wall's face, the door's lock (the stair's frame), for the shots */
 const FOOT = STAIR_FOOT, BACK = STAIR_BACK;
 /** The shots, each on the song's sections as measured (ebur128 loudness: a quiet opening to 6.0 s, a swell to 7.0,
@@ -280,22 +283,71 @@ function handOf(hero: Player, into: Vec3): Vec3 | null {
   return hand ? hand.getWorldPosition(into) : null;
 }
 
-/** His palm's place: over his right hand as last drawn (a point before him if his model has none). */
+const _wrist = new Vec3(), _knuckles = new Vec3(), _joint = new Vec3(), _face = new Vec3(), _fingers = new Vec3();
+/** the way his fingers point from his wrist, as the stair's yaw (rad), as `palmOf` last read it */
+let palmYaw = Math.PI / 2;
+
+/** The yaw in the stair's frame of a way in the world (rad: 0 along the stair's +x, a quarter turn down it), as the
+ *  key's node turns. */
+function yawInStair(way: Vec3): number {
+  const s = Math.sin(CRACK.facing), c = Math.cos(CRACK.facing);
+  const x = c * way.x - s * way.z, z = s * way.x + c * way.z;
+  return Math.atan2(-z, x);
+}
+
+/** Where the key's middle lies on his right palm as last drawn (the world): between his wrist and his knuckles, off
+ *  the palm's face (a hand's +y runs down it to the fingers, its +z out of its back: models/hands.ts), the way his
+ *  fingers point kept in `palmYaw`; a point before him if his model has no hands. */
 function palmOf(hero: Player, into: Vec3): Vec3 {
-  if (handOf(hero, into)) return into.setY(into.y + PALM_OVER);
+  const hand = hero.model.hands?.R;
+  if (hand) {
+    hand.vis.updateWorldMatrix(true, false);
+    hand.vis.getWorldPosition(_wrist);
+    _knuckles.set(0, 0, 0);
+    for (const finger of hand.f) _knuckles.add(finger.j[0].getWorldPosition(_joint));
+    _knuckles.divideScalar(hand.f.length);
+    _face.set(0, 0, -1).transformDirection(hand.vis.matrixWorld);
+    palmYaw = yawInStair(_fingers.copy(_knuckles).sub(_wrist));
+    return into.copy(_wrist).lerp(_knuckles, PALM.along).addScaledVector(_face, PALM.off);
+  }
+  if (handOf(hero, into)) return into;
   const f = hero.facing, fx = Math.sin(f), fz = Math.cos(f);
   return into.set(hero.pos.x + fx * 0.4 - fz * 0.2, 1.15, hero.pos.z + fz * 0.4 + fx * 0.2);
+}
+
+/** `from` turned `share` of the shortest way to `to` (rad). */
+function turnToward(from: number, to: number, share: number): number {
+  const way = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + way * share;
 }
 
 /** the lock as the stair's wake has it, in the world */
 const lockAt = (into: Vec3): Vec3 => world(0, FOOT + 1.55 * 0.62, BACK - 0.25 + 0.08 + 0.02, into);
 
 const _palm = new Vec3(), _lock = new Vec3(), _mid = new Vec3(), _key = new Vec3(), _keyWorld = new Vec3();
-/** where the key hangs off his palm once lifted (the world), kept as he lowers his hand */
+/** where the key hangs off his palm once lifted (the world), kept as he lowers his hand, and its yaw there */
 const _hung = new Vec3();
+let hungYaw = Math.PI / 2;
+/** the key's yaw down the stair, its tip toward the lock */
+const INTO_LOCK = Math.PI / 2;
+/** how fast the lifted key turns round the upright (rad/s) */
+const KEY_SPIN = 0.9;
 /** The key placed in the stair's frame, where its node is (keyAt's `at` is a world point, kept for its light). */
 const _keyHere = new Vec3();
 const keyInStair = (key: WakeLook['key']): WakeLook['key'] => key && { ...key, at: inStair(key.at, _keyHere) };
+
+/** how far the key's light stands off it toward the camera (m) */
+const KEY_LIGHT_OFF = 0.6;
+const _toEye = new Vec3();
+/** Where the key's light stands: off the key toward the camera (at the key with no camera). */
+function keyLightAt(into: Vec3): Vec3 {
+  into.copy(_key);
+  const eye = G.camera?.position;
+  if (!eye) return into;
+  _toEye.copy(eye).sub(_key);
+  const far = _toEye.length();
+  return far > 1e-3 ? into.addScaledVector(_toEye, Math.min(KEY_LIGHT_OFF, far * 0.5) / far) : into;
+}
 
 /** The key at `t`, in the world (null: not taken out yet, or gone). */
 function keyAt(w: Waking, t: number): WakeLook['key'] {
@@ -305,7 +357,7 @@ function keyAt(w: Waking, t: number): WakeLook['key'] {
   // (in his hand as he brings it up from his belt, lying on his palm as he shows it)
   if (t < KEY.lift.at) {
     palmOf(w.hero, _palm);
-    return { at: _key.copy(_palm), turn: 0.15, glow };
+    return { at: _key.copy(_palm), yaw: palmYaw, roll: PALM.flat, glow };
   }
   // (lifted off his palm in its field, turning slowly, hung there over where his hand was as he lowers it)
   if (t < KEY.fly.at) {
@@ -315,17 +367,22 @@ function keyAt(w: Waking, t: number): WakeLook['key'] {
     if (t >= KEY.lift.until && !w.done.has('hung')) {
       w.done.add('hung');
       _hung.copy(_key);
+      hungYaw = palmYaw;
     }
     if (w.done.has('hung')) _key.copy(_hung).setY(_hung.y + Math.sin(t * 2.1) * 0.015);
-    return { at: _key, turn: (t - KEY.lift.at) * 0.9, glow };
+    // (lying flat in its field, it turns slowly round the upright like a needle finding its north)
+    const yaw = (w.done.has('hung') ? hungYaw : palmYaw) + (t - KEY.lift.at) * KEY_SPIN;
+    return { at: _key, yaw, roll: PALM.flat, glow };
   }
   // (carried to before the lock as by a field: a slow arc, eased at both ends, swaying a little in it)
   const front = _mid.copy(_lock).setZ(_lock.z).add(world(0, 0, KEY.fly.before, _b).sub(world(0, 0, 0, _a)));
   if (!w.done.has('hung')) {
     palmOf(w.hero, _hung);
     _hung.y += KEY.lift.rise;
+    hungYaw = palmYaw;
     w.done.add('hung');
   }
+  const spun = hungYaw + (KEY.fly.at - KEY.lift.at) * KEY_SPIN;
   if (t < KEY.fly.until) {
     const u = softly(t, KEY.fly.at, KEY.fly.until), from = _hung;
     const cx = (from.x + front.x) / 2, cy = Math.max(from.y, front.y) + KEY.fly.arc, cz = (from.z + front.z) / 2;
@@ -333,11 +390,12 @@ function keyAt(w: Waking, t: number): WakeLook['key'] {
     _key.set(a * from.x + b * cx + c * front.x, a * from.y + b * cy + c * front.y, a * from.z + b * cz + c * front.z);
     const sway = Math.sin(Math.PI * u);
     _key.y += Math.sin(t * 2.6) * 0.04 * sway;
-    return { at: _key, turn: (t - KEY.lift.at) * 0.9 * (1 - u), glow };
+    // (carried, it turns its tip to the lock and rights itself, its bit hanging, as it comes)
+    return { at: _key, yaw: turnToward(spun, INTO_LOCK, u), roll: PALM.flat * (1 - u), glow };
   }
   const into = softly(t, KEY.fly.until, KEY.inserted);
   _key.copy(front).lerp(_lock, into);
-  return { at: _key, turn: ease(t, KEY.inserted, KEY.turn.until) * KEY.turn.by, glow };
+  return { at: _key, yaw: INTO_LOCK, roll: ease(t, KEY.inserted, KEY.turn.until) * KEY.turn.by, glow };
 }
 
 /** Each lost stone's share of its flight at `t` (0 lying, 1 home), one after another, overlapping. */
@@ -456,10 +514,12 @@ function moments(w: Waking, t: number, dt: number): void {
   });
   const fill = w.lights[0];
   if (fill && fill.life > 0) fill.peak = (3 + 9 * (G.arena?.village?.night ?? 0)) * (0.45 + 0.55 * lightAt(t));
-  // (the key lit as it's shown and carried down to the lock: the landing is dark till the runes light)
+  // (the key lit as it's shown and carried down to the lock: the landing is dark till the runes light; the light stood
+  // `KEY_LIGHT_OFF` m off it toward the camera, so its metal is lit from where it's seen: at its middle it lit the
+  // key from inside, its faces to the eye dark)
   once('keyLight', KEY.shown, () => {
-    w.lights.push(flash({ color: 0xffd9a0, intensity: 3, distance: 4, life: 0.4, hold: KEY.gone.at - KEY.shown,
-      follow: () => _keyWorld.copy(_key) }));
+    w.lights.push(flash({ color: 0xffd9a0, intensity: 1.1, distance: 3, life: 0.4, hold: KEY.gone.at - KEY.shown,
+      follow: () => keyLightAt(_keyWorld) }));
   });
   once('lockLight', WHEN.seal[0], () => {
     w.lights.push(flash({ color: CHAMBER.vein, intensity: 9, distance: 6, life: 0.6, hold: WHEN.breaks + 0.6 - WHEN.seal[0],

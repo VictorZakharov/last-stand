@@ -38,6 +38,7 @@ import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { stand } from './houses';
 import { handsClose, type HandMoment } from './sceneHands';
+import { keyOnPalm } from './keyOnPalm';
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
@@ -368,6 +369,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   if (SHOTS.length < 10) problems.push(`only ${SHOTS.length} shots`);
   await lab.reduceMotion(false);
   await keySeen(lab, lines, problems);
+  moments.push(...await keyOnPalm(lab, lines, problems));
   await smoothCheck(lab, lines, problems);
   await headCheck(lab, lines, problems);
   for (const [k, shot] of SHOTS.entries()) {
