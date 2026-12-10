@@ -19,7 +19,7 @@ import { scorchMark } from '../../fx/marks';
 import { burst, col, debris, particles, smokePuff } from '../../fx/particles';
 import { additive, nearGlow } from '../../core/materials';
 import { addShake, kickFov, soarView } from '../../core/renderer';
-import { moonleapSounds } from '../../core/sounds/moonleap';
+import { moonleapSounds, MOON_CLIP_FAULTS, wantMoonClips } from '../../core/sounds/moonleap';
 import { sfx } from '../../core/audio';
 import { floorPatch, lay } from '../../fx/floorPatch';
 import { groundHeight } from '../../world/arena';
@@ -126,7 +126,7 @@ function markArt(): CanvasTexture {
 const planeGeo = shapes.plane(1, 1);
 const markMat = () => nearGlow(new UnlitMaterial({ map: markArt(), color: new Color(MOON).multiplyScalar(1.5), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }));
 
-interface Mark { mesh: Mesh; mat: UnlitMaterial; on: Enemy | null; fade: number; t: number }
+interface Mark { mesh: Mesh; mat: UnlitMaterial; on: Enemy | null; fade: number; t: number; heard: Enemy | null }
 let mark: Mark | null = null;
 const _head = new Vec3();
 
@@ -135,7 +135,7 @@ function markFor(): Mark {
   const mat = markMat(), mesh = new Mesh(planeGeo, mat);
   mesh.frustumCulled = false; mesh.name = 'moonleap-mark'; mesh.visible = false;
   G.scene.add(mesh);
-  mark = { mesh, mat, on: null, fade: 0, t: 0 };
+  mark = { mesh, mat, on: null, fade: 0, t: 0, heard: null };
   return mark;
 }
 
@@ -143,6 +143,9 @@ function markFor(): Mark {
 function showMark(player: Player, foe: Enemy | null, dt: number): void {
   const m = markFor();
   if (foe) m.on = foe;
+  // (heard once as it settles on a new head, not every frame it shows)
+  if (foe && (m.heard !== foe || MOON_CLIP_FAULTS.markEvery)) moonleapSounds.mark();
+  m.heard = foe;
   // (faded in and out, never a flash; on a new foe it moves there at once)
   m.fade = foe ? Math.min(1, m.fade + dt * 8) : Math.max(0, m.fade - dt * 5);
   m.t += dt;
@@ -161,7 +164,7 @@ function showMark(player: Player, foe: Enemy | null, dt: number): void {
 
 function hideMark(): void {
   if (!mark) return;
-  mark.on = null; mark.fade = 0; mark.mesh.visible = false;
+  mark.on = null; mark.heard = null; mark.fade = 0; mark.mesh.visible = false;
 }
 
 // ---- the moon arrow ----
@@ -223,7 +226,8 @@ function moonArrow(player: Player, def: BowDef, foe: Enemy, origin: Vec3, yaw: n
     });
     intoFoe(foe, pos, vel);
     burst(pos, { count: 10, color: MOON, colorEnd: DEEP, speed: 2.4, up: 0.6, life: 0.3, size: 0.08, gravity: 1 });
-    sfx.arrowHit(1.2);
+    // (the headshot's impact on the frame the hit is dealt; a boss's head takes no headshot, its hit a Nockshot's)
+    if (boss) sfx.arrowHit(1.2); else moonleapSounds.headshot();
   }
 }
 
@@ -238,8 +242,7 @@ takeShotsAloft((player: Player, rawDef: SkillDef, target: Vec3, power: number): 
   const def = rawDef as BowDef, from = loosing(player, def, target, power);
   const damage = def.damage * from.pull ** (def.drawCurve ?? 2), knock = (def.knock ?? 0) * from.pull;
   moonArrow(player, def, foe, from.origin, from.yaw, from.pitch, damage, knock);
-  sfx.bow(from.pull);
-  moonleapSounds.loose();
+  moonleapSounds.loose(from.pull);
   reloadSound(player, def.castTime);
   return true;
 });
@@ -319,7 +322,7 @@ const skill: InstantSkill = {
     new Mesh(planeGeo, markMat()), new Mesh(streakGeo, moonStreakMat),
     new Mesh(ringGeo(), additive(MOON, 1.5, 0.85)), new Mesh(discGeo(), additive(MOON, 0.9, 0.16)),
   ],
-  aim: (player, def, target, dt) => showLanding(player, def as Def, target, dt),
+  aim: (player, def, target, dt) => { wantMoonClips(); showLanding(player, def as Def, target, dt); },
   // (the yard's fence holds leaps: aimed outside it, nothing casts, red as any invalid aim)
   canCast: (_player, _def, target) => !yardAimBlocked(target.x, target.z),
   cast(player, rawDef, target) {
@@ -330,7 +333,8 @@ const skill: InstantSkill = {
     if (dist > 1e-3) dir.divideScalar(dist); else dir.set(Math.sin(player.facing), 0, Math.cos(player.facing));
     const dur = def.duration, calm = reducedMotion();
     springOff(from);
-    moonleapSounds.rise(dur);
+    wantMoonClips();
+    const stopFloat = moonleapSounds.rise(dur);
     const aloft = { until: G.time + dur, haste: MOONLEAP.haste, slow: MOONLEAP.slow, arrows: def.missiles };
     setAloft(player, aloft);
     let down = false;
@@ -357,6 +361,7 @@ const skill: InstantSkill = {
         setAloft(player, null);
         if (player.local) { hideMark(); addShake(calm ? 0.12 : 0.3); }
         comeDown(player.pos.clone());
+        stopFloat?.();
         moonleapSounds.land();
       },
     });
@@ -365,6 +370,7 @@ const skill: InstantSkill = {
     addEffect({
       update() { return player.dash === mine; },
       dispose() {
+        stopFloat?.();
         if (aloftOf(player) === aloft) setAloft(player, null);
         if (player.local) hideMark();
       },

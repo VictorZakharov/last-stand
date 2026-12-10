@@ -3,9 +3,11 @@
 // a player taps them, the aim on the nearest husk's head. It measures how long she is aloft and how high her body
 // goes, where she lands against where she aimed (inside the arena, on no prop), the headshot mark over a husk while
 // she floats, every shot loosed aloft becoming a moon arrow (no plain arrow in flight) and each arrow that struck a
-// head, and two blows tried halfway through the float: a husk's strike must miss her, a bolt must land. `--canary`
-// takes her aloft state away each frame she floats, as a leap that forgot it would: the strike lands, no mark shows,
-// and her shots fly as plain arrows, each of which the checks must catch.
+// head, and two blows tried halfway through the float: a husk's strike must miss her, a bolt must land; and the
+// owner's recorded sounds as WebAudio is asked to play them, each at its moment (`moonleapSounds.ts`). `--canary`
+// leaps twice: once taking her aloft state away each frame she floats, as a leap that forgot it would (the strike
+// lands, no mark shows, her shots fly as plain arrows), and once with the sounds' faults planted (the headshot late,
+// the float never stopped, the mark heard every frame), each of which the checks must catch.
 import { Vec3 } from './sceneApi.ts';
 import type { Clip, Fixture, Frame, Lab, Pictured, Report } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
@@ -16,12 +18,15 @@ import { aloftOf, setAloft } from '../../../src/combat/aloft';
 import { inObstacle } from '../../../src/world/collision';
 import { buildHotbar } from '../../../src/ui/hud';
 import { bindKnown, pressing, skillNamed } from './cast';
+import {
+  ClipTap, clipsIn, plantSoundFaults, soundProblems, soundsLine, SOUND_FAULTS, type LeapMoments,
+} from './moonleapSounds';
 
 export interface MoonleapOptions {
   fixture: Fixture;
   /** the leap pictured as the player sees it: a strip of its moments and the mark close up */
   pictures: boolean;
-  /** take her aloft state away each frame she floats: the checks must catch it */
+  /** leap with her aloft state taken away, then with the sounds' faults: the checks must catch each */
   canary: boolean;
 }
 
@@ -66,7 +71,14 @@ interface Leap {
   strike: number;
   bolt: number;
   moments: Pictured[];
+  /** the clips that never came, what WebAudio was asked to play, and the moments it's held to */
+  missing: string[];
+  tap: ClipTap;
+  times: LeapMoments;
 }
+
+/** A fault a leap is played with: her aloft state taken away, or the sounds' faults planted. */
+type Fault = 'aloft' | 'sounds' | null;
 
 /** The point `ahead` m before her and `across` m to her left. */
 function before(ahead: number, across = 0): Vec3 {
@@ -115,6 +127,27 @@ function markShown(): boolean {
   return !!mark && mark.visible && !!mark.userData.foe;
 }
 
+/** The mark as drawn, frame by frame: the times it settled on a head (came, came back as it faded, or moved to
+ *  another foe). */
+class MarkWatch {
+  settled = 0;
+  private foe: unknown = null;
+  private opacity = 0;
+  private fading = true;
+
+  read(): void {
+    const mark = G.scene.getObjectByName('moonleap-mark');
+    const drawn = mark as unknown as { material?: { opacity?: number } } | undefined;
+    const opacity = markShown() ? (drawn?.material?.opacity ?? 0) : 0;
+    const foe = opacity > 0 ? mark?.userData.foe : null;
+    const fading = opacity < this.opacity || opacity === 0;
+    if (foe && (foe !== this.foe || (this.fading && !fading))) this.settled++;
+    this.foe = foe ?? this.foe;
+    this.opacity = opacity;
+    this.fading = fading;
+  }
+}
+
 /** The frame's input through the float: a Nockshot tapped at the nearest husk's head, as a player taps it (in the
  *  close views the crosshair turned onto it too, as a player turns it: the mouse alone aims from above). */
 function shooting(frame: number, foe: Enemy, close: boolean): Frame {
@@ -144,7 +177,7 @@ function barMiddle(): Clip {
 }
 
 /** One leap cast and followed, as the player casts it. */
-async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
+async function leap(lab: Lab, options: MoonleapOptions, fault: Fault): Promise<Leap> {
   G.arena.restoreProps();
   await lab.setup({ ...options.fixture, at: SPOT, facing: FACING, nocked: true });
   // (the set-up builds the hero afresh: the one before it is gone)
@@ -153,7 +186,40 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
   // (the bar built again, as the loadout book's binding does: bound under it, key 3 still showed Snarebloom's face)
   buildHotbar(G.player);
   const skill = skillNamed('moonleap');
+  // (bound, the hero has the skill: its clips fetched, as the game fetches them, before she leaps)
+  const missing = await clipsIn();
   const pack = await standPack(lab);
+  plantSoundFaults(fault === 'sounds');
+  const tap = new ClipTap();
+  const times: LeapMoments = { cast: -1, landed: -1, loosed: 0, marks: 0, heads: [] };
+  const marks = new MarkWatch();
+  try {
+    return await followLeap(lab, options, fault, { hero, skill, pack, missing, tap, times, marks });
+  } finally {
+    tap.remove();
+    plantSoundFaults(false);
+  }
+}
+
+/** What a leap is followed with. */
+interface Following {
+  hero: typeof G.player;
+  skill: ReturnType<typeof skillNamed>;
+  pack: { foe: Enemy; spot: Vec3 }[];
+  missing: string[];
+  tap: ClipTap;
+  times: LeapMoments;
+  marks: MarkWatch;
+}
+
+/** The leap cast and followed to her landing. */
+async function followLeap(lab: Lab, options: MoonleapOptions, fault: Fault, following: Following): Promise<Leap> {
+  const { hero, skill, pack, missing, tap, times, marks } = following;
+  // (the moments by the game's clock: she's aloft from the cast's frame and down on the frame her aloft state goes)
+  const noteMoments = (): void => {
+    if (times.cast < 0 && aloftOf(hero)) times.cast = G.time;
+    else if (times.cast >= 0 && times.landed < 0 && !aloftOf(hero)) times.landed = G.time;
+  };
   hero.energy = hero.stats.maxEnergy;
   const aimed = before(LAND_AHEAD);
   await lab.step(AIM_FRAMES, () => pressing(skill.key, aimed, true), () => holdPack(pack));
@@ -162,17 +228,22 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
   for (let wait = 0; wait < 4 && !aloftOf(hero) && !hero.dash; wait++) {
     await lab.step(1, () => ({ aim: aimed }), () => holdPack(pack));
   }
-  if (!aloftOf(hero) && !options.canary) {
+  noteMoments();
+  if (!aloftOf(hero) && fault !== 'aloft') {
     const bound = hero.skillAt(skill.key)?.def.impl ?? 'nothing';
     throw new Error(`lab: moonleap: let go, she never left the ground (key ${skill.key}: ${bound}, energy `
       + `${hero.energy.toFixed(0)}, cooldown ${hero.cooldownLeft(skill.def.impl).toFixed(2)}, dash ${!!hero.dash}, `
       + `casting ${hero.casting?.skill.def.impl ?? 'nothing'})`);
   }
   const heads: LoggedHit[] = [];
-  setLogSink((hit) => { if (hit.dealt && hit.head) heads.push(hit); });
+  setLogSink((hit) => {
+    if (!hit.dealt || !hit.head) return;
+    heads.push(hit);
+    times.heads.push(G.time);
+  });
   const result: Leap = {
     airtime: 0, top: 0, landing: hero.pos.clone(), aimed, marked: 0, loosed: 0, plain: 0, heads: 0, hits: 0,
-    strike: -1, bolt: -1, moments: [],
+    strike: -1, bolt: -1, moments: [], missing, tap, times,
   };
   const duration = skill.def.duration ?? 4;
   const seen = new Set<Projectile>(G.projectiles);
@@ -182,9 +253,11 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
   let owed = missiles;
   try {
     for (let frame = 0; frame < FOLLOW_FRAMES; frame++) {
-      if (options.canary) setAloft(hero, null);
+      if (fault === 'aloft') setAloft(hero, null);
       const foe = nearestFoe(pack);
       await lab.step(1, () => shooting(frame, foe, close), () => holdPack(pack));
+      noteMoments();
+      marks.read();
       const airborne = !!hero.dash && result.airtime < duration;
       if (!airborne && frame > 2) break;
       result.airtime += frameTime();
@@ -204,7 +277,7 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
         result.strike = blowTaken(foe, 'strike');
         result.bolt = blowTaken(foe, 'bolt');
       }
-      if (options.pictures && strip.length && share >= strip[0]) {
+      if (options.pictures && !fault && strip.length && share >= strip[0]) {
         const at = strip.shift()!;
         result.moments.push(lab.picture(`leap at ${Math.round(at * 100)}%`, ['top', 'third']));
         // (the float's middle as the player sees it, in the run's view and the page's UI over it: the mark)
@@ -215,14 +288,19 @@ async function leap(lab: Lab, options: MoonleapOptions): Promise<Leap> {
       }
     }
     // (the landing's hold out, so where she stands is where she landed)
-    await lab.until(() => !hero.dash, 120, 'she never came out of the leap', () => ({ aim: aimed }));
+    await lab.until(() => {
+      noteMoments();
+      return !hero.dash;
+    }, 120, 'she never came out of the leap', () => ({ aim: aimed }));
   } finally {
     setLogSink(null);
   }
   result.landing = hero.pos.clone();
   result.heads = heads.length;
   result.hits = heads.filter((hit) => hit.dealt && hit.skill.impl === 'nockShot').length;
-  if (options.pictures) result.moments.push(lab.picture('landed', ['top', 'third']));
+  times.loosed = result.loosed;
+  times.marks = marks.settled;
+  if (options.pictures && !fault) result.moments.push(lab.picture('landed', ['top', 'third']));
   return result;
 }
 
@@ -244,12 +322,21 @@ function leapProblems(found: Leap, options: MoonleapOptions, range: number, dura
   if (found.heads === 0) problems.push('no moon arrow struck a head');
   if (found.strike !== 0) problems.push(`a husk's strike landed on her aloft (${found.strike.toFixed(0)})`);
   if (!(found.bolt > 0)) problems.push('a bolt missed her aloft: bolts must still reach her');
+  if (found.missing.length) problems.push(`the recorded sounds never came: ${found.missing.join(', ')}`);
+  else problems.push(...soundProblems(found.tap, found.times));
   return options.canary ? [] : problems;
+}
+
+/** The faults a canary leap plants, and whether the checks named each: its line and what it missed. */
+function caughtBy(missed: string[], wanted: string[], what: string): { line: string; problems: string[] } {
+  const caught = wanted.filter((fault) => missed.some((line) => line.includes(fault)));
+  const problems = wanted.filter((fault) => !caught.includes(fault)).map((fault) => `canary missed: ${fault}`);
+  return { line: `canary, ${what}: caught ${caught.length} of ${wanted.length} (${missed.join('; ')})`, problems };
 }
 
 /** `lab moonleap`: the leap cast, followed and judged (and with `--canary`, its fault caught). */
 export async function moonleap(lab: Lab, options: MoonleapOptions): Promise<Report> {
-  const found = await leap(lab, options);
+  const found = await leap(lab, options, null);
   const def = skillNamed('moonleap').def;
   const range = def.range ?? 0;
   const duration = def.duration ?? 0;
@@ -262,12 +349,13 @@ export async function moonleap(lab: Lab, options: MoonleapOptions): Promise<Repo
     `the mark over a husk ${found.marked} frames of the float`,
     `moon arrows loosed ${found.loosed}, plain arrows while moon arrows were owed ${found.plain}, headshots ${found.heads}`,
     `halfway: a husk's strike took ${found.strike.toFixed(0)}, a bolt ${found.bolt.toFixed(0)}`,
+    soundsLine(found.tap, found.times),
   ];
   if (!options.canary) return { text: text.join('\n'), problems: missed, moments: found.moments };
-  // (the canary: each fault it plants must be among what the checks name)
-  const wanted = ['strike landed', 'mark never showed', 'plain arrows'];
-  const caught = wanted.filter((fault) => missed.some((line) => line.includes(fault)));
-  const problems = wanted.filter((fault) => !caught.includes(fault)).map((fault) => `canary missed: ${fault}`);
-  text.push(`canary: caught ${caught.length} of ${wanted.length} (${missed.join('; ')})`);
-  return { text: text.join('\n'), problems, moments: found.moments };
+  // (the canaries: each fault a leap plants must be among what the checks name)
+  const judged = (leapt: Leap) => leapProblems(leapt, { ...options, canary: false }, range, duration);
+  const aloft = caughtBy(judged(await leap(lab, options, 'aloft')), ['strike landed', 'mark never showed', 'plain arrows'], 'her aloft state taken');
+  const sounds = caughtBy(judged(await leap(lab, options, 'sounds')), SOUND_FAULTS, 'the sounds\' faults');
+  text.push(aloft.line, sounds.line);
+  return { text: text.join('\n'), problems: [...aloft.problems, ...sounds.problems], moments: found.moments };
 }

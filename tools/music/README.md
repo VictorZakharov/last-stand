@@ -15,7 +15,21 @@ npm run music -- make piece.wav src/audio/music/x.mp3 --from 9.46 --to 77.34   #
 npm run music -- seam src/audio/music/x.mp3 --start 11.9592 --end 79.8399 --canary
 npm run music -- levels src/audio/music/*.mp3                     # how loud each is
 npm run music -- onsets src/audio/music/x.mp3 --near 34 --canary # its strongest onsets round 34 s
+npm run music -- sfx clip.mp3                                     # a sound effect's onset, end and level
+npm run music -- sfx clip.mp3 --from 0.24 --to 1.1 --fade 0.35 --out src/audio/sfx/sfx-x.mp3   # cut, mono
+npm run music -- sfxloop clip.mp3 --crossfade 0.4 --out src/audio/sfx/sfx-x.mp3   # a loop, its seam checked
 ```
+
+## Sound effects
+
+A skill's recorded sounds (`src/audio/sfx/`, which lists each one's cut) come as generated, longer than the sound.
+`sfx` reads a clip's level in 5 ms windows: its loudest, its onset (the first window within 12 dB of the loudest,
+walked back over the rise to it) and where its sound ended (its last window over 45 dB under the loudest, or -70
+dBFS). With `--out` it cuts it from `--from` (the onset by default) to `--to` (the end), a 2 ms fade in and
+`--fade` out (equal power), mono, as an MP3 of LAME's VBR quality 7, and reads the cut again as decoded. `sfxloop`
+makes one into a loop: its last `--crossfade` s faded into its first, the file the loop with half a second of its
+own end before it and of its start after, so a decoder's delay never reaches the seam, which it checks as `seam`
+does; it prints where to loop it.
 
 ## How a track is made
 
@@ -87,6 +101,7 @@ TypeScript, run by Node itself. Each module has one job:
 - `loops.ts`: finds the loops.
 - `track.ts`: makes the track.
 - `seam.ts`: checks the seam and the crossfade's level.
+- `sfx.ts`: reads, cuts and loops a sound effect.
 - `similarity.ts`: draws the map.
 - `cli.ts`: the command line, which `music.mjs` runs below normal priority.
 - `dsp/`: the analysis, as librosa computes it: the FFT, STFT, mel spectrogram and MFCCs, the constant-Q chroma with

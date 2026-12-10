@@ -9,6 +9,7 @@ import { findLoops, likenessAlong, type Loop, loopFrom, loopSeconds, SHORTEST, W
 import { ONSET_HOP, onsetsNear, padded } from './onsets.ts';
 import { findPeriods } from './period.ts';
 import { clean, even, fadeLevel, levelDb, seams } from './seam.ts';
+import { cutClip, loopClip, readClip, type Reading } from './sfx.ts';
 import { drawMap } from './similarity.ts';
 import { makeTrack } from './track.ts';
 
@@ -22,6 +23,9 @@ const CANARY_OFF = 0.037;
 /** how far the onsets' canary shifts the piece (s), and how far round `--near` onsets are looked for by default */
 const ONSET_SHIFT = 0.25;
 const ONSET_WITHIN = 1.0;
+/** a sound effect's MP3 quality (LAME's VBR: 7 is about 60 kbps mono), a clip's fade out by default (s) */
+const SFX_QUALITY = 7;
+const SFX_FADE = 0.1;
 
 const USAGE = `usage: npm run music -- <command>
   period <wav>                                     where a piece repeats itself
@@ -30,7 +34,11 @@ const USAGE = `usage: npm run music -- <command>
   make <wav> <mp3> --from s --to s [--crossfade s] a loop made into an MP3 track, its seam checked
   levels <mp3>...                                  how loud each track is, and the gain matching the first
   onsets <mp3> --near s [--within s] [--canary]    the strongest onsets round a moment (a cutscene's hit)
-  seam <mp3> --start s --end s [--canary]          an MP3's loop seam as a browser decodes and loops it`;
+  seam <mp3> --start s --end s [--canary]          an MP3's loop seam as a browser decodes and loops it
+  sfx <clip> [--from s --to s --fade s --gain dB --out mp3]
+                                                   a sound effect's onset, end and level; cut mono into --out
+  sfxloop <clip> --out mp3 [--from s --to s --crossfade s --gain dB]
+                                                   a sound effect made into a loop, its seam checked`;
 
 /** The piece's likeliest periods. */
 function showPeriods(path: string): void {
@@ -134,6 +142,50 @@ function showOnsets(path: string, near: number, within: number, canary: boolean)
   if (!caught) process.exitCode = 1;
 }
 
+/** A clip's reading as a line: its loudest, its peak, its onset and its end. */
+function readingLine(reading: Reading): string {
+  return `loudest ${reading.loudest.toFixed(1)} dB (5 ms), peak ${reading.peak.toFixed(1)} dB, its onset at ` +
+    `${reading.onset.toFixed(3)} s, its sound ended by ${reading.end.toFixed(3)} s`;
+}
+
+/** A sound effect read (its onset, its end, its level), and cut from `from` to `to` into `out` where given. */
+function sfx(path: string, line: CommandLine): void {
+  const audio = decode(path, RATE);
+  const reading = readClip(audio);
+  console.log(`${basename(path)}: ${audio.seconds.toFixed(3)} s, ${readingLine(reading)}`);
+  const out = line.options.out;
+  if (typeof out !== 'string') return;
+  const cut = {
+    from: seconds(line, 'from', reading.onset),
+    to: seconds(line, 'to', reading.end),
+    fadeOut: seconds(line, 'fade', SFX_FADE),
+    gainDb: seconds(line, 'gain', 0),
+  };
+  mkdirSync(dirname(out), { recursive: true });
+  encodeMp3(cutClip(audio, cut), out, SFX_QUALITY, RATE);
+  const made = decode(out, RATE);
+  console.log(`  cut ${cut.from.toFixed(3)} to ${cut.to.toFixed(3)} s (${(cut.to - cut.from).toFixed(3)} s), faded out ` +
+    `over ${cut.fadeOut} s, ${cut.gainDb} dB: ${out}, ${(statSync(out).size / 1024).toFixed(1)} KB`);
+  console.log(`  as decoded: ${made.seconds.toFixed(3)} s, ${readingLine(readClip(made))}`);
+}
+
+/** A sound effect made into a loop and written to `out`, its seam checked as a browser decodes it. */
+function sfxLoop(path: string, line: CommandLine): void {
+  const audio = decode(path, RATE);
+  const out = line.options.out;
+  if (typeof out !== 'string') return usage(2);
+  const from = seconds(line, 'from', 0);
+  const to = seconds(line, 'to', audio.seconds);
+  const loop = loopClip(audio, from, to, seconds(line, 'crossfade', 0.4), seconds(line, 'gain', 0));
+  mkdirSync(dirname(out), { recursive: true });
+  encodeMp3(loop.audio, out, SFX_QUALITY, RATE);
+  console.log(`${basename(path)}: ${from} to ${to} s made into a loop: ${out}, ${loop.audio.seconds.toFixed(3)} s, ` +
+    `${(statSync(out).size / 1024).toFixed(1)} KB; loop it from ${loop.loopStart.toFixed(4)} s to ` +
+    `${loop.loopEnd.toFixed(4)} s`);
+  console.log(`  as decoded: ${readingLine(readClip(decode(out, RATE)))}`);
+  if (!showSeams(out, loop.loopStart, loop.loopEnd)) process.exitCode = 1;
+}
+
 /** Each track's loudness (its RMS, dB) and the gain that plays it as loud as the first. */
 function showLevels(paths: string[]): void {
   const levels = paths.map((path) => levelDb(decode(path, RATE).mono()));
@@ -176,6 +228,9 @@ function readCommandLine(args: string[]): CommandLine {
         near: { type: 'string' },
         within: { type: 'string' },
         canary: { type: 'boolean' },
+        fade: { type: 'string' },
+        gain: { type: 'string' },
+        out: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -233,7 +288,9 @@ export function main(args: string[]): void {
   } else if (line.command === 'onsets') {
     showOnsets(pathsOf(line, 1)[0], seconds(line, 'near'), seconds(line, 'within', ONSET_WITHIN),
       line.options.canary === true);
-  } else if (line.command === 'seam') {
+  } else if (line.command === 'sfx') sfx(pathsOf(line, 1)[0], line);
+  else if (line.command === 'sfxloop') sfxLoop(pathsOf(line, 1)[0], line);
+  else if (line.command === 'seam') {
     seamCheck(pathsOf(line, 1)[0], seconds(line, 'start'), seconds(line, 'end'), line.options.canary === true);
   } else {
     console.error(`no such command: ${line.command}`);

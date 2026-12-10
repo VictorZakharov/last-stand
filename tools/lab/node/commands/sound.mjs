@@ -56,10 +56,16 @@ export default {
       kind: 'switch',
       help: 'plant a fault the measures must catch: the first scene again under a 440 Hz note never stopped',
     },
+    clips: {
+      kind: 'switch',
+      help: 'the owner\'s recorded clips fetched first, as a hero with their skill has them (=false: the procedural '
+        + 'sounds that stand in for them till they come)',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('sound', { sounds: soundsFrom(options), canary: Boolean(options.canary) });
+    const command = { sounds: soundsFrom(options), canary: Boolean(options.canary), clips: options.clips !== false };
+    return side.command('sound', command);
   },
   finish(results, options, session) {
     return textWithWavs(results, session.outFor('sound'));

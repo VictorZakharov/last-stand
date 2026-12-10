@@ -20,7 +20,8 @@ const SHARE = 'share.jpg';
 // what a player may never need, left out of the install and kept once asked for (file()): the optional party portraits,
 // the WebGL2 fallback's bundle (only a device without WebGPU asks for it), and the Trials' music, fetched on the first
 // way down to the stone chamber (game/caveMusic.ts)
-const OPTIONAL = ['assets/portrait-', 'assets/bulwark-webgl', 'assets/cave-', 'assets/ruins-', 'assets/chamber-'];
+const OPTIONAL = ['assets/portrait-', 'assets/bulwark-webgl', 'assets/cave-', 'assets/ruins-', 'assets/chamber-',
+  'assets/sfx-'];
 const ICONS: [file: string, size: number][] = [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]];
 
 export function pwa(): Plugin {
@@ -43,7 +44,8 @@ export function pwa(): Plugin {
         // chose, a page of an older build asked for its chunk where no cache held it and the host had it no more,
         // #856: "Failed to fetch dynamically imported module: .../assets/three-webgpu-Dq2KBQmG.js"; the optional
         // WebGL2 fallback bundle `assets/bulwark-webgl*` stays out of install precaching and is cached on demand
-        // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users)
+        // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users; and a skill's recorded
+        // sounds, `assets/sfx-`, fetched as a hero first has the skill: `src/core/clips.ts`)
         .filter((f) => !f.endsWith('.map') && f !== NOT_FOUND && f !== VERSION && f !== SHARE
           && !OPTIONAL.some((p) => f.startsWith(p))).sort();
       const html = bundle['index.html'];
@@ -124,7 +126,7 @@ async function file(req) {
   const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true });
   if (hit) return hit;
   const response = await fetch(req);
-  // Optional portraits, the WebGL2 fallback bundle and the cave's music stay out of install downloads,
+  // Optional portraits, the WebGL2 fallback bundle, the cave's music and a skill's recorded sounds stay out of install downloads,
   // but remain available offline once requested on a device that needs them.
   const pathname = new URL(req.url).pathname;
   if (response.ok && ${JSON.stringify(OPTIONAL.map((p) => `/${p}`))}.some((p) => pathname.includes(p))) {

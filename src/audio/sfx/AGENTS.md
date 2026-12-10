@@ -1,0 +1,33 @@
+# `src/audio/sfx`
+
+A skill's recorded sound effects, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
+effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
+time a hero has its skill (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps `assets/sfx-` out of the
+offline precache and caches each as it's fetched), and its skill's procedural sound plays till it's in.
+
+The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
+
+- **Never edit a clip by hand.** Each is cut from the owner's file by `npm run music -- sfx` (a loop by `sfxloop`,
+  which prints where it loops): the originals aren't committed (no binary asset is but what the game ships), and the
+  cuts below make each again. Name a new one `sfx-<skill>-<sound>.mp3`: the `sfx-` is what keeps it out of the
+  precache.
+- **Mono MP3s at 44.1 kHz, LAME's VBR quality 7** (about 60 kbps): Moonleap's six are 45 KB.
+- **Levelled in the game, not in the file** (`GAIN` in the skill's sounds module): each clip's loudest half second
+  within 1 dB of the game's own sound of its kind, read by `npm run lab -- sound <module>.<sound>` with the clips and
+  with `--clips=false` (their stand-ins).
+- **Moonleap's** (`core/sounds/moonleap.ts`, from the owner's 01 to 08 of 9, 04, 06 and 09 not given and left
+  procedural), each cut from its onset with a short fade at its end, its tail of near silence cut:
+
+  | Clip | From | Cut (s) | Length | Plays |
+  | --- | --- | --- | --- | --- |
+  | `sfx-moonleap-launch.mp3` | 01-launch, 4.0 s | 0.24 to 1.10, fade 0.35 | 0.86 s | as she springs |
+  | `sfx-moonleap-float.mp3` | 02-float, 4.0 s | `sfxloop` 0 to 4, crossfade 0.4; loop 0.5 to 4.1 | 4.6 s | looped while aloft |
+  | `sfx-moonleap-landing.mp3` | 03-landing, 4.0 s | 0.08 to 1.30, fade 0.4 | 1.22 s | as she lands |
+  | `sfx-moonleap-loose.mp3` | 05-loose, 2.0 s | 0.33 to 0.95, fade 0.2 | 0.62 s | each moon arrow, ±4% pitch |
+  | `sfx-moonleap-mark.mp3` | 07-mark, 1.0 s | 0.70 to 1.00, fade 0.06 | 0.30 s | the mark on a new head |
+  | `sfx-moonleap-headshot.mp3` | 08-headshot, 3.0 s | 2.039 to 2.64, fade 0.2 | 0.60 s | on the headshot's frame |
+
+  The headshot is cut at its impact (the original's 2.03 s of hiss and silence before it gone), so its first loud
+  sample is 2 ms in and it sounds on the frame the hit is dealt (`lab moonleap`, within a frame; its canary plays it
+  120 ms late). The float's recording holds a faint whistle at 4.4 kHz, 22 dB over its noise: `lab sound moonleap`
+  calls it a note in a spell. The landing is 98% under 150 Hz, which a phone's or a laptop's speaker hardly plays.

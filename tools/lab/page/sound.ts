@@ -7,6 +7,7 @@
 // tune: #413's "the background music gets duplicated"), the nodes it made and its silence once it's over.
 import type { Report } from './lab';
 import { playInto, sfx } from '../../../src/core/audio';
+import { Clip } from '../../../src/core/clips';
 import {
   centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
 } from './soundMeasure';
@@ -16,6 +17,8 @@ export interface SoundOptions {
   sounds: string[];
   /** plant faults the measures must catch: a note under the first scene, held and never stopped */
   canary: boolean;
+  /** the owner's recorded clips fetched first, as a hero with their skill has them (false: their stand-ins) */
+  clips: boolean;
 }
 
 /** A call at a moment of a scene: the first of `sound`'s names the game has (a sound renamed since), with `args`;
@@ -353,6 +356,15 @@ const RANGER: Record<string, Scene> = {
       { at: STRAW.stands, sound: ['strawSink'], args: [STRAW.sink], optional: true },
     ],
   },
+  moonleap: {
+    what: 'Moonleap\'s spring and float, stopped as she lands 4 s on, and the landing',
+    cues: [
+      { at: 0, sound: ['moonleap.rise'], args: [4], keep: 'float' },
+      { at: 4, stop: 'float' },
+      { at: 4, sound: ['moonleap.land'] },
+    ],
+    held: [1.5, 3.5],
+  },
   glance: {
     what: 'three arrows glancing off stone',
     cues: [0, 0.6, 1.2].map((at): Cue => ({ at, sound: ['ricochet'] })),
@@ -551,6 +563,19 @@ function moduleSounds(): Record<string, Play> {
   return found;
 }
 
+/** Every recorded clip the sound modules keep (each module's exported objects of `Clip`s), fetched and decoded. */
+async function clipsFetched(): Promise<void> {
+  const modules = import.meta.glob('../../../src/core/sounds/*.ts', { eager: true });
+  const clips: Clip[] = [];
+  for (const module of Object.values(modules)) {
+    for (const value of Object.values(module as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object') continue;
+      clips.push(...Object.values(value as Record<string, unknown>).filter((each): each is Clip => each instanceof Clip));
+    }
+  }
+  await Promise.all(clips.map((clip) => clip.want()));
+}
+
 /** A cue played: the first of its sounds the game has, called; or a kept stop called. Returns what it couldn't do. */
 function playCue(cue: Cue, kept: Map<string, Play>): string | null {
   if (cue.stop) {
@@ -680,6 +705,7 @@ export async function sound(options: SoundOptions): Promise<Report & { wavs: { n
   const lines: string[] = [];
   const problems: string[] = [];
   const wavs: { name: string; base64: string }[] = [];
+  if (options.clips !== false) await clipsFetched();
   for (const name of options.sounds) {
     const measured = await measureScene(name, false);
     lines.push(...measured.lines);
