@@ -325,16 +325,14 @@ async function caseOthers(lab: Lab): Promise<void> {
 /** A finger: two drops side by side (far zoom: shards about 20 px apart, as a fat finger's). */
 async function caseTouch(lab: Lab): Promise<void> {
   inventoryWithRoom(RUN.stores.inventory);
-  for (const view of [VIEWS[1], VIEWS[0]]) {
+  for (const [view, gap] of [[VIEWS[1], NEAREST], [VIEWS[0], NEAREST], [VIEWS[0], 1.6]] as const) {
     if (!(await aimAt(lab, view))) continue;
     await standAtSquare(lab);
     const items = [itemFor(0), itemFor(1)];
-    await throwColumn(lab, items, NEAREST);
-    const pad = document.getElementById("touch-pad")?.getBoundingClientRect();
-    say(`touch controls: the pad covers ${pad ? `${px(pad.left)},${px(pad.top)} to ${px(pad.right)},${px(pad.bottom)} of a ${px(innerWidth)} by ${px(innerHeight)} screen` : "nothing"}`);
+    await throwColumn(lab, items, gap);
     const [a, b] = groundDrops();
     const sa = shardOf(a.id), sb = shardOf(b.id);
-    say(`touch, ${view.name}: two drops, shards ${px(Math.hypot(sa.x - sb.x, sa.y - sb.y))} apart (covered by: ${coveredBy(a.id)}, ${coveredBy(b.id)})`);
+    say(`touch, ${view.name}, ${gap} m apart: two drops, shards ${px(Math.hypot(sa.x - sb.x, sa.y - sb.y))} apart (covered by: ${coveredBy(a.id)}, ${coveredBy(b.id)})`);
     const tap = async (x: number, y: number): Promise<string> => {
       const was = heard;
       const under = document.elementFromPoint(x, y);
