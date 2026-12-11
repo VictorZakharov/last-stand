@@ -176,8 +176,14 @@ function againstBudget(counts: Budget, budget: Budget | undefined): { over: stri
   return { over, under };
 }
 
+/** The counts of `counts` further from `was` than a reading may stand over its budget, either way. */
+function apartFrom(counts: Budget, was: Budget): string[] {
+  return counts.flatMap((count, k) =>
+    Math.abs(count - was[k]) > Math.max(was[k] * OVER[k], OVER_LEAST[k]) ? [`${COUNTS[k]} ${count} of ${was[k]}`] : []);
+}
+
 /** One reading: the frame culled and drawn whole (or, the canary, the budget read whole and the cull leaving out
- *  all it may), counted against its budget, and its frame by place where `--census` asks for it. */
+ *  all it may), counted against its budget. */
 interface Read {
   key: string;
   counts: Budget;
@@ -187,7 +193,6 @@ interface Read {
   engine: string;
   /** the frames drawn first while pipelines compiled (`compiledFirst`) */
   waited: number;
-  census?: string[];
 }
 
 /** One moment's frames: culled twice, then drawn whole. The second culled frame is the one counted: a moment's first
@@ -271,23 +276,17 @@ async function readStill(lab: Lab, key: string, canary: boolean): Promise<Read> 
 }
 
 /** Every stand read in `view` at each hour, at the level drawn now. */
-/** `census`: the stand (its place in `stands()`) whose frame is broken down by place (`byPlace` in rustCensus.ts)
- *  at the first hour, none if undefined: a reading over budget names its count alone, and the places it draws
- *  more of are what an A/B of it tells apart (`lab village --only sweepWithinBudgets --census n --ab`). */
-async function readView(lab: Lab, view: ViewMode, canary: boolean, census?: number): Promise<Read[]> {
+async function readView(lab: Lab, view: ViewMode, canary: boolean): Promise<Read[]> {
   const level = qualityLevel();
   await viewBy(lab, view);
   const reads: Read[] = [];
-  for (const [index, stand] of stands().entries()) {
+  for (const stand of stands()) {
     if (view === 'top' && !stand.above) continue;
     await standOn(lab, stand);
     for (const hour of HOURS) {
       holdHour(hour);
       await lab.step(SETTLE);
-      const read = await readHour(lab, `${level} ${view} ${stand.name} ${hour}:00`, canary);
-      const asked = view === 'third' && hour === HOURS[0] && index === census;
-      if (asked) read.census = byPlace(lab, G.scene);
-      reads.push(read);
+      reads.push(await readHour(lab, `${level} ${view} ${stand.name} ${hour}:00`, canary));
     }
   }
   return reads;
@@ -306,13 +305,53 @@ const byKey = (a: Read, b: Read): number => {
   return left < right ? -1 : left > right ? 1 : 0;
 };
 
-/** The village swept: every stand's counts held to its budget, and its culled frame to its frame drawn whole. */
+/**
+ * `census`: the stand (its place in `stands()`) whose frame is broken down by place (`byPlace` in rustCensus.ts), at
+ * the boot's level, over the shoulder, at the first hour: a reading over budget names its count alone, and the places
+ * it draws more of are what an A/B of it tells apart (`lab village --only sweepWithinBudgets --census n --ab`). Taken
+ * once every stand is read, the stand stood on again: its frames hide each place in turn with the game's frame-time
+ * code running, and taken at its stand mid-sweep, every High stand over the shoulder after it read 100 to 107
+ * thousand triangles more and failed its budget (#1316), where the sweep without it passed. The stand is read again
+ * after it and held to its reading before it, as a reading is held to its budget: what the census left would be read
+ * by whatever is measured after it on the page.
+ */
+async function censusLast(lab: Lab, census: number): Promise<{ lines: string[]; problems: string[] }> {
+  const stand = stands()[census];
+  if (!stand) throw new Error(`lab: village: sweep: --census ${census}: no such stand (0 to ${stands().length - 1})`);
+  await viewBy(lab, 'third');
+  const hour = HOURS[0];
+  const key = `${qualityLevel()} third ${stand.name} ${hour}:00`;
+  const read = async (): Promise<Read> => {
+    await standOn(lab, stand);
+    holdHour(hour);
+    await lab.step(SETTLE);
+    return readHour(lab, key, false);
+  };
+  const before = await read();
+  const places = byPlace(lab, G.scene);
+  const after = await read();
+  const moved = apartFrom(after.counts, before.counts);
+  const counts = (one: Read): string => `${one.counts.join(', ')} (draws, triangles, materials, programs)`;
+  const lines = [
+    `census of ${key}, its stand stood on again once the sweep was read: ${counts(before)}`,
+    ...places,
+    `  read again after the census: ${counts(after)}; ${after.engine}`,
+  ];
+  const problems = moved.length
+    ? [`sweep: the census left ${key} drawing otherwise, read again after it: ${moved.join(', ')} (${after.engine})`]
+    : [];
+  return { lines, problems };
+}
+
+/** The village swept: every stand's counts held to its budget, and its culled frame to its frame drawn whole; then
+ *  the frame at stand `census` by place, if asked (`censusLast`). */
 export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: number): Promise<LightsChecked> {
   const view = viewMode();
   const booted = qualityLevel();
   const bootDetail = heroDetail();
   const levels = booted === LOW_LEVEL ? [booted] : [booted, LOW_LEVEL];
   const reads: Read[] = [];
+  let taken: { lines: string[]; problems: string[] } = { lines: [], problems: [] };
   try {
     for (const level of levels) {
       useQuality(level);
@@ -320,9 +359,12 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: num
       // game builds their pieces in its worker, and the next check's hero built whole in the suite took a frame of
       // 189 to 683 ms against 75; what the village draws is what's read here)
       setHeroDetail(bootDetail);
-      for (const each of ['third', 'top'] as ViewMode[]) {
-        reads.push(...await readView(lab, each, canary, level === booted ? census : undefined));
-      }
+      for (const each of ['third', 'top'] as ViewMode[]) reads.push(...await readView(lab, each, canary));
+    }
+    if (census !== undefined) {
+      useQuality(booted);
+      setHeroDetail(bootDetail);
+      taken = await censusLast(lab, census);
     }
   } finally {
     await goInto(lab, undefined);
@@ -332,8 +374,8 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: num
     holdHour(null);
     await viewBy(lab, view);
   }
-  const lines = [`culls: ${cullNames().join(', ')}`, ...reads.flatMap((read) => [lineOf(read), ...read.census ?? []])];
-  const problems: string[] = [];
+  const lines = [`culls: ${cullNames().join(', ')}`, ...reads.map(lineOf), ...taken.lines];
+  const problems = [...taken.problems];
   const unbudgeted = reads.filter((read) => !BUDGETS[read.key]).map((read) => read.key);
   if (unbudgeted.length) problems.push(`sweep: ${unbudgeted.length} readings have no budget: ${unbudgeted[0]}...`);
   for (const read of reads) {
