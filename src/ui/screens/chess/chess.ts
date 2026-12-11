@@ -442,15 +442,18 @@ function promote(kind: Kind): void {
 // --- each frame ----------------------------------------------------------------------------------------
 
 /** The board in the room set out as the game stands (the start where none is on), again whenever the room is built
- *  anew or a move is made. */
+ *  anew or a move is made: a move on in the game the board shows played out on it (Kenneth: "have the chess pieces
+ *  actually move to the postion physically, not just teleporting"), anything else (a new game, a rejoin, the room
+ *  built anew) set out at once. */
 function keepBoard(): void {
   const table = chessTable();
   const m = chessMatch();
   const g = m && (m.phase === 'playing' || m.phase === 'over') ? m.game : null;
   const key = g ? `${m!.id}:${g.moves.length}` : 'start';
   if (table === boardFor.table && key === boardFor.key) return;
+  const glide = !!g && table === boardFor.table && boardFor.key === `${m!.id}:${g.moves.length - 1}`;
   boardFor = { table, key };
-  if (table) showPosition(g ? g.pos.board : START_BOARD);
+  if (table) showPosition(g ? g.pos.board : START_BOARD, glide);
 }
 
 /** The hero sat at his side of the board as a game begins, his sit kept going while the panel holds him still. */
