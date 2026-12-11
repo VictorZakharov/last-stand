@@ -13,7 +13,8 @@ export default {
     + 'toggling the pause menu once, in a run\'s views and the lobby\'s (`--parts esc`, #554); then in Odo\'s shop, '
     + 'Alt held over his counter naming it and lit, its click walking the hero there and opening the trade, and over '
     + 'the bare floor naming nothing, its click doing nothing (`--parts world`); then in the village, Alt held over '
-    + 'the performance report\'s prompt the engine draws, its Not now clicked putting it away (`--parts prompt`)',
+    + 'the performance report\'s prompt the engine draws, its Not now clicked putting it away (`--parts prompt`); then '
+    + 'W held, Cmd+S and Cmd let go as a Mac hands them over, nothing left held (`--parts keys`, #535)',
   help: 'the cursor drawn over mouse look while Alt is held: in each close view the pointer locked as the player\'s '
     + 'click takes it (the lab\'s browser plays the lock, every event of the mouse sent to the game\'s canvas while '
     + 'it\'s held), then Alt held: the mouse moved onto the battle log\'s Pause must leave the view still and draw '
@@ -33,10 +34,11 @@ export default {
     parts: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['alt', 'esc', 'world', 'prompt'],
-      default: 'alt,esc,world,prompt',
+      choices: ['alt', 'esc', 'world', 'prompt', 'keys'],
+      default: 'alt,esc,world,prompt,keys',
       help: 'the parts run: alt (the cursor over mouse look), esc (Esc and the pause menu), world (the cursor on the '
-        + 'village\'s objects, in Odo\'s shop), prompt (the cursor on the performance report\'s prompt)',
+        + 'village\'s objects, in Odo\'s shop), prompt (the cursor on the performance report\'s prompt), keys (Cmd '
+        + 'and the keys held with it, as a Mac\'s browser hands them over: none left held)',
     },
     views: {
       kind: 'list',
@@ -50,7 +52,8 @@ export default {
       help: 'hold Ctrl instead, a key that frees nothing: the checks must find the view turning with the mouse and '
         + 'the click on Pause landing on the world; and read Esc as before #554: a press must be found toggling the '
         + 'pause menu twice or not at all; and in Odo\'s shop, the counter must be found never named and its click '
-        + 'attacking; and the performance report\'s prompt must be found still asking after its Not now\'s click',
+        + 'attacking; and the performance report\'s prompt must be found still asking after its Not now\'s click; and '
+        + 'Cmd read as before #535: W and the S of Cmd+S must be found left held',
     },
     at: SETUP_OPTIONS.at,
     facing: SETUP_OPTIONS.facing,
