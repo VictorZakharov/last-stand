@@ -10,7 +10,7 @@
 import {
   AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, RepeatWrapping, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
-import { mergeGeometries } from '../../engine/api/geometry/index.ts';
+import { mergeGeometries, mergeVertices } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { nearGlow } from '../../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
@@ -151,8 +151,31 @@ function worn(g: Geometry, seed: number, by: number): Geometry {
   return flat;
 }
 
-/** the parts carved deep, worn by age as much as the stone's surface (m at the most); the rest, small, worn less */
-const WORN = { deep: 0.22, fine: 0.05, deepParts: ['plinth', 'robe', 'cloak', 'mantle', 'hood', 'shoulders'] };
+/** `g` welded at its shared points (its uv kept only with `keepUv`), worn along its smooth normals as `worn` does
+ *  and shaded smooth, laid out unindexed again with a uv: cloth, flesh and a hood carved smooth (statues round 2,
+ *  Kenneth: "smoother hood and face"; each face shaded flat, the folds and the face read as cut facets). */
+function wornSmooth(g: Geometry, seed: number, by: number, keepUv: boolean): Geometry {
+  const bare = new Geometry();
+  bare.setAttribute('position', g.attributes.position);
+  if (keepUv && g.attributes.uv) bare.setAttribute('uv', g.attributes.uv);
+  const welded = mergeVertices(bare, 1e-3);
+  welded.computeVertexNormals();
+  const p = welded.attributes.position, n = welded.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const push = (valueNoise3(x * 0.6, y * 0.6, z * 0.6, seed) - 0.5) * by;
+    p.setXYZ(i, x + n.getX(i) * push, y + n.getY(i) * push, z + n.getZ(i) * push);
+  }
+  welded.computeVertexNormals();
+  const out = welded.toNonIndexed();
+  if (!out.attributes.uv) out.setAttribute('uv', floats(new Float32Array(out.attributes.position.count * 2), 2));
+  return out;
+}
+
+/** the parts carved deep, worn by age as much as the stone's surface (m at the most); the rest, small, worn less;
+ *  those shaded smooth (`wornSmooth`), the rest (the plinth, the belt, the clasp, the sword) cut with flat faces */
+const WORN = { deep: 0.22, fine: 0.05, deepParts: ['plinth', 'robe', 'cloak', 'mantle', 'hood', 'shoulders'],
+  smooth: ['robe', 'cloak', 'mantle', 'hood', 'face', 'shoulders', 'arms', 'sleeves', 'hands'] };
 
 /** Each Warden's triangles by part, as built (dev builds alone): `lab trialstatues` holds each part present. */
 export const WARDEN_PARTS: Record<string, number>[] = [];
@@ -171,8 +194,11 @@ export function wardenStatue(seed: number, k: number, skip?: string): { body: Ge
   for (const [name, list] of Object.entries(parts)) {
     if (name === 'plinth runes') continue;
     const by = WORN.deepParts.includes(name) ? WORN.deep : WORN.fine;
-    const part = weathered(worn(mergeGeometries(list.map(flat)), seed + name.length, by), seed, 0.5,
-      new Vec3(0, 0.35, 1).normalize());
+    const merged = mergeGeometries(list.map(flat));
+    const shaped = WORN.smooth.includes(name)
+      ? wornSmooth(merged, seed + name.length, by, name === 'face')
+      : worn(merged, seed + name.length, by);
+    const part = weathered(shaped, seed, 0.5, new Vec3(0, 0.35, 1).normalize());
     const p = part.attributes.position, colour = part.attributes.color, uv = part.attributes.uv;
     for (let i = 0; i < p.count; i++) {
       // (his face's carving painted by its depth, which its uv holds)

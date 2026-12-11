@@ -34,7 +34,7 @@ const ROBE = [[0, 4], [4.3, 4], [4.4, 4.8], [3.9, 9], [3.4, 15], [3.05, 17.5], [
 const DEEP = { robe: 0.62, cloak: 0.66 };
 /** the cloak's outline (radius, height) from its hem to his shoulders, and its thickness */
 const CLOAK = { outline: [[5.1, 4.2], [4.7, 8], [4.3, 14], [4.05, 20], [4.15, 24], [4.0, 26], [3.3, 27.3]] as const,
-  thick: 0.24, rows: 22, round: 36 };
+  thick: 0.24, rows: 30, round: 72 };
 /** the belt: its band's foot and top, how far it stands out of the robe's cinch */
 const BELT = { foot: 17.5, top: 18.8, out: 0.42 };
 
@@ -140,7 +140,7 @@ const FOLD_SHADE = 0.5;
 
 /** His robe, cinched at his belt, falling in folds of two sizes to its hem spread on the plinth. */
 function robe(seed: number): Geometry {
-  const g = turned(ROBE, 32, DEEP.robe), p = g.attributes.position;
+  const g = turned(ROBE, 64, DEEP.robe), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z);
     const fold = robeFold(seed, a, y);
@@ -325,12 +325,12 @@ function sunkEyes(): Geometry {
  *  (`carvedFace`), the dark round it apart (it's painted dark); his eyes apart (they glow), sunk in their sockets. */
 function hoodAndFace(): { hood: Geometry[]; face: Geometry[]; dark: Geometry; eyes: Geometry } {
   const hood = [
-    turned([[0, 27.6], [1.9, 27.8], [2.35, 29.2], [2.25, 31], [1.6, 32.7], [0.5, 33.6], [0, 33.75]], 24, 0.95)
+    turned([[0, 27.6], [1.9, 27.8], [2.35, 29.2], [2.25, 31], [1.6, 32.7], [0.5, 33.6], [0, 33.75]], 44, 0.95)
       .translate(0, 0, -0.15),
     // (the lip rolled round its opening)
-    shapes.torus(1, 0.26, 6, 28).scale(1.42, 1.85, 1).translate(0, 30.35, HOOD_FRONT - 0.12),
+    shapes.torus(1, 0.26, 10, 44).scale(1.42, 1.85, 1).translate(0, 30.35, HOOD_FRONT - 0.12),
     // (its point, fallen back over his shoulders)
-    shapes.cone(0.75, 2.2, 8, 2).rotateX(-2.2).translate(0, 32.7, -1.6),
+    shapes.cone(0.75, 2.2, 14, 3).rotateX(-2.2).translate(0, 32.7, -1.6),
   ];
   // (the dark round his face, laid thin over the hood's own front across its opening, which the hood's lathe closes:
   // his face stands out of it, its mask's sides falling back into it; round 19's, 0.65 thick, stood before the carving)
@@ -347,24 +347,30 @@ function armsAndHands(tilted: (p: Vec3) => Vec3): { arms: Geometry[]; sleeves: G
   for (const side of [-1, 1] as const) {
     const shoulder = new Vec3(side * 3.3, 25.6, 0.3), elbow = new Vec3(side * 3.45, side > 0 ? 21.1 : 21.9, 1.25);
     const wrist = wrists[side];
-    arms.push(limb(shoulder, elbow, 1.2, 1.05));
-    sleeves.push(limb(elbow, wrist.clone().add(new Vec3(side * 0.15, 0, -0.1)), 1.15, 1.62, 14));
+    arms.push(limb(shoulder, elbow, 1.2, 1.05, 16));
+    sleeves.push(limb(elbow, wrist.clone().add(new Vec3(side * 0.15, 0, -0.1)), 1.15, 1.62, 22));
     // (the sleeve's cloth hanging under the wrist to a point)
-    sleeves.push(shapes.cone(0.95, 2.1, 10, 2).scale(1, 1, 0.5).rotateX(Math.PI).rotateZ(-side * 0.2)
+    sleeves.push(shapes.cone(0.95, 2.1, 16, 3).scale(1, 1, 0.5).rotateX(Math.PI).rotateZ(-side * 0.2)
       .translate(wrist.x + side * 0.35, wrist.y - 1.55, wrist.z - 0.45));
   }
   const at = (x: number, y: number, z: number): Vec3 => tilted(new Vec3(x, y, z));
   // (the right hand: its palm at the grip's side, four fingers wrapped round its front, the thumb behind)
-  hands.push(placed(shapes.box(0.85, 1.15, 1.15, 1, 2, 2), at(0.62, 19.3, 3.05)));
+  hands.push(placed(shapes.sphere(1, 14, 10).scale(0.5, 0.66, 0.62), at(0.62, 19.3, 3.05)));
   for (const [k, y] of [18.88, 19.18, 19.48, 19.78].entries()) {
-    hands.push(limb(at(0.55, y, 3.6), at(-0.42 + k * 0.03, y - 0.04, 3.48), 0.17, 0.15, 6));
+    hands.push(...finger(at(0.55, y, 3.6), at(-0.42 + k * 0.03, y - 0.04, 3.48), 0.17, 0.15));
   }
-  hands.push(limb(at(0.55, 19.95, 2.75), at(-0.2, 20.02, 2.72), 0.18, 0.15, 6));
+  hands.push(...finger(at(0.55, 19.95, 2.75), at(-0.2, 20.02, 2.72), 0.18, 0.15));
   // (the left hand laid over the pommel, its fingers draped down over the right's knuckles, its thumb before it)
-  hands.push(placed(shapes.box(1.35, 0.5, 1.45, 2, 1, 2).rotateZ(0.15), at(-0.18, 21.0, 3.12)));
-  for (const dz of [-0.45, -0.15, 0.15, 0.45]) hands.push(limb(at(0.3, 21.0, 3.12 + dz), at(0.8, 20.25, 3.12 + dz * 0.9), 0.16, 0.14, 6));
-  hands.push(limb(at(-0.5, 20.92, 3.72), at(0.1, 20.52, 3.9), 0.17, 0.14, 6));
+  hands.push(placed(shapes.sphere(1, 14, 10).scale(0.74, 0.3, 0.78).rotateZ(0.15), at(-0.18, 21.0, 3.12)));
+  for (const dz of [-0.45, -0.15, 0.15, 0.45]) hands.push(...finger(at(0.3, 21.0, 3.12 + dz), at(0.8, 20.25, 3.12 + dz * 0.9), 0.16, 0.14));
+  hands.push(...finger(at(-0.5, 20.92, 3.72), at(0.1, 20.52, 3.9), 0.17, 0.14));
   return { arms, sleeves, hands };
+}
+
+/** A finger from `a` to `b`, `r` round at its root and `r2` at its tip, its tip rounded and a knuckle at its
+ *  root (statues round 2: open cylinders read as sticks laid on the hilt). */
+function finger(a: Vec3, b: Vec3, r: number, r2: number): Geometry[] {
+  return [limb(a, b, r, r2, 10), placed(shapes.sphere(r2, 10, 6), b), placed(shapes.sphere(r * 1.08, 10, 6), a)];
 }
 
 /** `g` moved so its middle is at `to`. */
@@ -431,7 +437,7 @@ export function wardenParts(seed: number, pose: WardenPose, broken: boolean, ski
     cloak: cloak(seed + 5, pose.open),
     mantle: mantle(seed + 9),
     // (his shoulders under the mantle)
-    shoulders: [-1, 1].map((side) => shapes.sphere(1.9, 12, 8).scale(1, 0.75, 0.8).translate(side * 3, 26.2, 0)),
+    shoulders: [-1, 1].map((side) => shapes.sphere(1.9, 20, 14).scale(1, 0.75, 0.8).translate(side * 3, 26.2, 0)),
     belt, clasp, arms, sleeves,
     hands,
     hood: hood.map(head),
