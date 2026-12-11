@@ -8,6 +8,7 @@ import type { Lab, PagePoint, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { ENEMIES } from '../../../src/data/enemies';
 import { TROPHIES } from '../../../src/data/houses';
+import { FOE_NOTES } from '../../../src/data/guide';
 import type { TrophyPlaceShown } from '../../../src/world/rooms';
 
 /** the card's module where the tree has it (main before the cards has none: its measures are skipped there) */
@@ -328,6 +329,60 @@ export async function circletCardRead(lab: Lab, stand: () => Promise<void>,
   } finally {
     QUESTDATA.HOLLIS_QUEST.rewardItem = name;
     (G.profile as unknown as { questHollis?: HuntKept }).questHollis = wasQuest;
+  }
+  return { lines, problems };
+}
+
+/** The words of a card, by line: its name, its part, where it comes, its description and its foot. */
+function cardLines(html: string): { name: string; text: string; desc: string; foot: string; boss: string } {
+  const card = new DOMParser().parseFromString(html, 'text/html').querySelector('.tt-card');
+  const part = (selector: string): string => card?.querySelector(selector)?.textContent ?? '';
+  return {
+    name: part('.tt-name'), desc: part('.tt-desc'), foot: part('.tt-foot'), boss: card?.getAttribute('data-boss') ?? '',
+    text: [part('.tt-type'), part('.tt-stat'), part('.tt-desc')].join(' '),
+  };
+}
+
+/** What is wrong with `html` as boss `boss`'s trophy card: its title not its own (the pair's name for a pair), its
+ *  foot not its trophy's name, its words not naming the boss (each of a pair) or naming another trophy's boss. */
+function cardTextProblems(boss: string, html: string): string[] {
+  const def = ENEMIES[boss as keyof typeof ENEMIES];
+  const trophy = TROPHIES[boss as keyof typeof TROPHIES];
+  const card = cardLines(html);
+  const problems: string[] = [];
+  const own = [def.name, ...(def.shares ? [ENEMIES[def.shares as keyof typeof ENEMIES].name] : [])];
+  if (card.boss !== boss) problems.push(`${boss}'s card is marked for "${card.boss}"`);
+  if (card.name !== (def.pair ?? def.name)) problems.push(`${boss}'s card is titled "${card.name}"`);
+  if (!card.foot.includes(trophy?.name ?? '?')) problems.push(`${boss}'s card's foot doesn't name its trophy: "${card.foot}"`);
+  // (a pair's card names each of the pair: Slab's note alone is of Slab alone)
+  if (def.pair) {
+    for (const name of own) if (!card.text.includes(name)) problems.push(`${boss}'s card's words never name ${name}: "${card.text}"`);
+  }
+  // (its description is its own foe's words: its note's, or the trophy's own card's, never another's)
+  const note = FOE_NOTES[boss as keyof typeof FOE_NOTES];
+  const says = (trophy?.card?.does ?? note?.does ?? '').replace(/\s+/g, ' ');
+  if (!says.startsWith(card.desc.replace(/\s+/g, ' ').replace(/[.!?]+$/, '')) || !card.desc) {
+    problems.push(`${boss}'s card's description isn't its own foe's words: "${card.desc}"`);
+  }
+  return problems;
+}
+
+/** Every trophy's tooltip text against its own foe (data only: the card each trophy opens, read as the page builds it),
+ *  from `trophyCardOf`. Its canary reads the first trophy's card as the second's, which must be found. */
+export function cardTextsRead(canary: boolean): { lines: string[]; problems: string[] } {
+  if (!CARD) return { lines: ['no trophy cards in this tree'], problems: [] };
+  const bosses = Object.keys(TROPHIES);
+  const lines: string[] = [];
+  const problems: string[] = [];
+  for (const boss of bosses) {
+    const wrong = cardTextProblems(boss, CARD.trophyCardOf(boss as never, 1).html);
+    lines.push(`${boss}'s card text: ${wrong.length ? 'WRONG' : 'its own foe\'s'}`);
+    problems.push(...wrong);
+  }
+  if (canary) {
+    const found = cardTextProblems(bosses[1], CARD.trophyCardOf(bosses[0] as never, 1).html);
+    if (!found.length) problems.push('canary: the first trophy\'s card read as the second\'s was not found wrong');
+    else problems.push(...found.map((p) => `card text wrong: ${p}`));
   }
   return { lines, problems };
 }

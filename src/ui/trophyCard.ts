@@ -69,9 +69,9 @@ export function trophyCardOf(boss: EnemyId, slain: number): TooltipContent {
   const comes = bossComesIn(boss);
   const html = `<div class="tt-card ${CARD_CLASS}" style="--c:${colour}" data-boss="${boss}">`
     + `<div class="tt-name" style="color:${colour}">${plain(def.pair ?? def.name)}</div>`
-    + (note ? `<div class="tt-type">${plain(note.role)}</div>` : '')
+    + (note ? `<div class="tt-type">${plain(trophy?.card?.role ?? note.role)}</div>` : '')
     + (comes ? `<div class="tt-stat implicit">${plain(comes)}</div>` : '')
-    + (note ? `<div class="tt-desc">${plain(leadOf(note.does))}</div>` : '')
+    + (note ? `<div class="tt-desc">${plain(trophy?.card?.does ?? leadOf(note.does))}</div>` : '')
     + `<div class="tt-foot">${plain(trophy?.name ?? '')} · Slain ${slain} ${slain === 1 ? 'time' : 'times'}</div>`
     + '</div>';
   return { html, color: colour };

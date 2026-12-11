@@ -20,6 +20,8 @@ the boss under the card, which must be found on hover and on tap. Hollis's circl
 tapped the same way from the cabinet's stand: its card naming the circlet, its blessing as its stats. Run it at a phone's screen too
 (`--screen 844x390@3`).
 
+**Card texts** (`cardTextsRead` in `page/trophyLabels.ts`): every trophy's card, as `trophyCardOf` builds it, names its own foe: marked for its boss, titled by its name (a pair's: the pair's), its foot its trophy's, its description its own note's words (or the trophy's own `card`), and a pair's words naming both of the pair. The Ossuary Twins' card read Slab's note alone ("Slab, the broad one..."); its trophy now has a `card` of the pair's. Its canary reads the first trophy's card as the second's.
+
 **Live trophies** (`page/trophyLives.ts`): with every boss beaten, the Stag of Ash's flames' points must move over 90
 frames and embers, smoke or ash must be alive near it, and the Rootmother's heart must beat (its scale moving); each
 is pictured as a strip of four frames. The canary holds both trophies hidden through those frames, so their lives
