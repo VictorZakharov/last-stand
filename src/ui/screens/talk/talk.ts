@@ -12,6 +12,7 @@ import { BREW_IDS, type BrewId } from '../../../data/tavern';
 import { wasPressed } from '../../../core/input';
 import { G } from '../../../state';
 import { saveProfile } from '../../../loot/profile';
+import { keySceneWanted, playKeyScene } from '../../../game/keyScene';
 import { scholarTalk } from '../../../world/houses/library';
 import { keeperTalk } from '../../../world/tavernKeeper';
 import { closedFrom, villageObject } from '../../../game/village';
@@ -207,6 +208,13 @@ function pick(i: number): void {
   const r = replies[i];
   if (!r) return;
   sfx.click();
+  // (the key handed over: the card closed and the key's scene played, once for the player: game/keyScene.ts)
+  if (r.act === 'trials' && keySceneWanted()) {
+    closeTalk();
+    if (playKeyScene()) return;
+    acted(r.act);
+    return;
+  }
   if (!r.to) {
     closeTalk();
     if (r.act) acted(r.act);

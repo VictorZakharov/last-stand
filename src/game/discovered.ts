@@ -11,8 +11,9 @@ import { CLASS_IDS } from '../data/classes/index';
 import { SAVE_SLOTS } from '../loot/saveSlots';
 import { peekProfile } from '../loot/profile';
 
-/** A scene seen once by the player: the ruins' waking (game/ruinsWake.ts), the chamber's (game/chamberWake.ts). */
-export type Discovery = 'ruins' | 'chamber';
+/** A scene seen once by the player: the ruins' waking (game/ruinsWake.ts), the chamber's (game/chamberWake.ts), the
+ *  key handed over in the library (game/keyScene.ts). */
+export type Discovery = 'ruins' | 'chamber' | 'key';
 
 /** where what's been discovered is kept (a JSON list of `Discovery`) */
 export const DISCOVERED_KEY = 'last-stand.discovered';
@@ -24,8 +25,10 @@ export const DISCOVERY_CANARY = { perHero: false };
 let kept: Set<Discovery> | null = null;
 
 /** What a hero's kept quest says he has seen. */
-function seenBy(quest: { open?: boolean; woke?: boolean } | undefined): Discovery[] {
+function seenBy(quest: { open?: boolean; woke?: boolean; started?: boolean } | undefined): Discovery[] {
   const seen: Discovery[] = [];
+  // (a hero who took Hollis's quest was handed the key)
+  if (quest?.started) seen.push('key');
   if (quest?.open) seen.push('ruins');
   if (quest?.woke) seen.push('chamber');
   return seen;
@@ -34,10 +37,10 @@ function seenBy(quest: { open?: boolean; woke?: boolean } | undefined): Discover
 /** What every hero of every save slot has seen (the list made the first time, from saves before it). */
 function seenByAnyHero(): Set<Discovery> {
   const seen = new Set<Discovery>();
-  const quests = [(G.profile as { questTrials?: { open?: boolean; woke?: boolean } } | undefined)?.questTrials];
+  const quests = [(G.profile as { questTrials?: { open?: boolean; woke?: boolean; started?: boolean } } | undefined)?.questTrials];
   for (const slot of SAVE_SLOTS) {
     for (const id of CLASS_IDS) {
-      quests.push((peekProfile(id, slot) as { questTrials?: { open?: boolean; woke?: boolean } } | null)?.questTrials);
+      quests.push((peekProfile(id, slot) as { questTrials?: { open?: boolean; woke?: boolean; started?: boolean } } | null)?.questTrials);
     }
   }
   for (const quest of quests) for (const one of seenBy(quest)) seen.add(one);
@@ -50,7 +53,7 @@ function stored(): Discovery[] | null {
     const text = localStorage.getItem(DISCOVERED_KEY);
     if (text === null) return null;
     const list: unknown = JSON.parse(text);
-    return Array.isArray(list) ? list.filter((one): one is Discovery => one === 'ruins' || one === 'chamber') : [];
+    return Array.isArray(list) ? list.filter((one): one is Discovery => one === 'ruins' || one === 'chamber' || one === 'key') : [];
   } catch { return null; }
 }
 
@@ -73,7 +76,7 @@ function discoveries(): Set<Discovery> {
 /** Whether the player has seen `scene` (with any hero, in any slot). */
 export function discovered(scene: Discovery): boolean {
   if (DISCOVERY_CANARY.perHero) {
-    return seenBy((G.profile as { questTrials?: { open?: boolean; woke?: boolean } }).questTrials).includes(scene);
+    return seenBy((G.profile as { questTrials?: { open?: boolean; woke?: boolean; started?: boolean } }).questTrials).includes(scene);
   }
   return discoveries().has(scene);
 }

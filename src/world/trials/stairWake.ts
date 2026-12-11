@@ -149,7 +149,7 @@ export const STORM_AT = { up: -0.4, out: 2.6 } as const;
 const PORTAL = { spin: 0.35, reach: 0.96 } as const;
 
 /** A glow in the chamber's cold light: unlit, additive, dimmed near the camera (the glyphs' kind). */
-function coldGlow(map?: ReturnType<typeof textureFromCanvas>, color: number = CHAMBER.vein): UnlitMaterial {
+export function coldGlow(map?: ReturnType<typeof textureFromCanvas>, color: number = CHAMBER.vein): UnlitMaterial {
   return nearGlow(new UnlitMaterial({
     map, color: new Color(color), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false,
     side: DoubleSide,
@@ -217,7 +217,7 @@ function streakPicture(seed: number): ReturnType<typeof textureFromCanvas> {
 }
 
 /** A soft round glow's picture (white on black). */
-function haloPicture(): ReturnType<typeof textureFromCanvas> {
+export function haloPicture(): ReturnType<typeof textureFromCanvas> {
   const px = 64, c = canvasOf(px), cx = ctx2d(c);
   const g = cx.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2);
   g.addColorStop(0, 'rgb(255,255,255)');
