@@ -161,6 +161,8 @@ const TAB_SHEET: Sheet = [
     hover: { look: { opacity: 1 } },
   },
   { at: 'body.profiling #dev-tab', box: { display: 'none' } },
+  // (a harness's pictures of the game as players see it: the lab's `readme`)
+  { at: '#dev-tab.hidden', box: { display: 'none' } },
 ];
 
 const FLY_SHEET: Sheet = [

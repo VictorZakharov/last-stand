@@ -341,7 +341,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   (four heroes in the Crypt, each in a colour, class and gear of its own) and `down` (one of them down, the local
   hero holding E to raise him). `--shots a,b` takes some; `--class` is the local hero (the README's are the mage's,
   and `forest` the warrior's: `--class warrior --shots forest`); `--after n` pictures a fight n frames after its
-  skill is let go, to choose a moment. The dev build's tab and the close views' hint to click are
+  skill is let go, to choose a moment. `--jpeg` writes each as a JPEG too, at the quality the repo keeps (`public/share.jpg`, the link's card). The dev build's tab and the close views' hint to click are
   hidden. The partners are heroes built as a room builds them (`net/session.ts` `makePlayer`) and stood by their
   reported state, the game's role set to host: one page and no room, so it shows how a party is drawn and says
   nothing of the link (`coop` plays real rooms). A shot taken alone comes out a little otherwise than in the whole run (the same scene, its particles and the idle elsewhere: 5% of the crypt's pixels), as each follows on from those before it. It is for pictures, not a measure: its one problem is the partner

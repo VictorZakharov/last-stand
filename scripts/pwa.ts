@@ -14,6 +14,9 @@ import type { Plugin } from 'vite';
 const NOT_FOUND = '404.html';
 // the build the host serves now (vite.config.ts `buildVersion`): read past every cache, never precached
 const VERSION = 'version.json';
+// the picture a link to the game unfurls with (index.html's og:image): the sites' crawlers fetch it, the game never
+// does, so never precached (239 KB a player would download for nothing)
+const SHARE = 'share.jpg';
 const ICONS: [file: string, size: number][] = [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]];
 
 export function pwa(): Plugin {
@@ -37,7 +40,7 @@ export function pwa(): Plugin {
         // #856: "Failed to fetch dynamically imported module: .../assets/three-webgpu-Dq2KBQmG.js"; the optional
         // WebGL2 fallback bundle `assets/bulwark-webgl*` stays out of install precaching and is cached on demand
         // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users)
-        .filter((f) => !f.endsWith('.map') && f !== NOT_FOUND && f !== VERSION
+        .filter((f) => !f.endsWith('.map') && f !== NOT_FOUND && f !== VERSION && f !== SHARE
           && !f.startsWith('assets/portrait-') && !f.startsWith('assets/bulwark-webgl')).sort();
       const html = bundle['index.html'];
       const version = createHash('sha256').update(files.join('\n')).update(html && 'source' in html ? html.source : '').digest('hex').slice(0, 12);
