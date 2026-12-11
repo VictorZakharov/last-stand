@@ -27,6 +27,9 @@ let heldSince = 0;
 const pull = { x: 0, y: 0 };
 /** the slot picked now (its emote), and each slot's state as last shown, so a class changes only as it changes */
 let picked: EmoteId | null = null;
+/** whether the mouse has moved since the wheel opened (till it has, where it last stood picks nothing: a cursor not
+ *  yet moved in this page reads as the screen's corner) */
+let moved = false;
 const shown = new Map<HTMLElement, string>();
 
 /** Where the wheel may show: where emotes are played, the game not paused. */
@@ -39,6 +42,7 @@ function setOpen(on: boolean): void {
   opener?.classList.toggle('on', on);
   pull.x = pull.y = 0;
   picked = null;
+  moved = false;
   if (!on) heldSince = 0;
 }
 
@@ -88,6 +92,7 @@ screen({
     });
     opener?.addEventListener('pointerdown', (e) => e.stopPropagation());
     addEventListener('mousemove', (e) => {
+      if (open) moved = true;
       if (!open || !heldSince || Math.hypot(e.movementX, e.movementY) > WHEEL.jump) return;
       pull.x += e.movementX;
       pull.y += e.movementY;
@@ -122,7 +127,7 @@ screen({
         heldSince = 0;
       }
     } else if (!input.touchMode) {
-      picked = slotAt(mouse.x - innerWidth / 2, mouse.y - innerHeight / 2);
+      picked = moved ? slotAt(mouse.x - innerWidth / 2, mouse.y - innerHeight / 2) : null;
       // (a click in a slot's way plays it, on its button or not)
       if (picked && wasPressed('mouse0')) { play(picked); return; }
     }
