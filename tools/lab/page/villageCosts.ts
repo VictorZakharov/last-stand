@@ -10,6 +10,7 @@ export const VILLAGE_COSTS: Readonly<Record<string, number>> = {
   objectsUsable: 1,
   objectsUsedAgain: 4,
   chestOpensNear: 2,
+  hallChestOpensNear: 1,
   candleLightsNear: 1,
   castingInYard: 1,
   boundsClosed: 13,

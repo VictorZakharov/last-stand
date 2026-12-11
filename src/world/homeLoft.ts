@@ -44,6 +44,21 @@ const FLOOR = { boards: 0.05, beam: [0.18, 0.26], joist: [0.09, 0.18, 0.55], pos
  *  of its grid to spare (1.75 apart, its grid found the way some times and not others) */
 const POSTS = [LOFT.stair.x1 + 0.08, 1.25, 3.25, 4.48];
 const WEST_POST = LOFT.stair.x0 + 0.07;
+/** A solid of the loft's frame that stands in the room, a box in the room's frame (m): what `lab loft` holds the stash's
+ *  chest, lid open, off (`stashClear`). The posts under the front beam, the stair's east cheek and its rail. */
+export interface LoftSolid { name: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
+export function loftSolids(): LoftSolid[] {
+  const [bd, bh] = FLOOR.beam, postZ = LOFT.front - bd / 2 + 0.02, top = LOFT.top, beamFoot = top - 0.012 - bh;
+  const solids: LoftSolid[] = [...POSTS, WEST_POST].map((x, k) => ({
+    name: `post ${k}`, x0: x - FLOOR.post / 2, x1: x + FLOOR.post / 2, z0: postZ - FLOOR.post / 2, z1: postZ + FLOOR.post / 2,
+    y0: 0, y1: beamFoot,
+  }));
+  const x1 = LOFT.stair.x1;
+  solids.push({ name: 'stair east cheek', x0: x1 - 0.05, x1, z0: LOFT.front, z1: LOFT.stair.foot, y0: 0, y1: top + 0.08 });
+  solids.push({ name: 'stair east rail', x0: x1 - 0.025 - 0.05, x1: x1 - 0.025 + 0.05, z0: LOFT.front, z1: LOFT.stair.foot, y0: 0.85, y1: top + 0.9 });
+  return solids;
+}
+
 /** the railings: a post's side and how far apart they stand at most, the rails' and the balusters' sides (m) */
 const RAIL = { post: 0.08, apart: 1.25, rail: [0.07, 0.06], baluster: 0.032, gap: 0.13 };
 /** how high a keep-off stands (m): from the floor past the railing (a body's circle is kept off its outline at a knee,

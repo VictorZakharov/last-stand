@@ -16,7 +16,12 @@ declare module '../houses' {
  *  frame; rad about y: 0 faces +z), and where its user stands, before it out in the room (its back 1.68 m off the
  *  wall, its front a little out past the loft's edge: a body walks behind it under the loft, the walk planner's margin
  *  with it and a cell of its grid to spare, wherever the grid's rows fall) */
-export const HOME_CHEST = { x: 0.18, z: -1.55, facing: 0, stand: [0.18, -0.6] as [number, number] };
+export const HOME_CHEST = { x: 0.23, z: -1.55, facing: 0, stand: [0.23, -0.6] as [number, number] };
+/** the chest's size as it is built (world/village.ts `buildChest`: width, depth, height of its box, with its iron bands out
+ *  a hair past its sides) and how far its open lid reaches past them (m): back over its hinge and up, the lid swung 1.4 rad.
+ *  `lab loft` holds this whole box off every post and beam of the loft (`stashClear`: from Kenneth, twice, of its end through the
+ *  wood beam on its left, "Again FIX"). */
+export const HOME_CHEST_BOX = { w: 1.15 + 0.04, d: 0.7 + 0.04, h: 0.55, lidBack: 0.4, lidUp: 0.8 };
 
 /**
  * The loft along the back wall (world/homeLoft.ts; from Kenneth: "looks like the interior of all the other village

@@ -218,6 +218,8 @@ export interface Village extends Biome {
   setCandleNear(near: boolean): void;
   /** how full the stash is (of 1): the chest's hoard shows it */
   setChestFull(full: number): void;
+  /** the hall's own chest (the same stash) open as its panel shows, and whether the hero is by it */
+  setHallChest(open: boolean, near: boolean): void;
   /** its trees as they stand (the map draws them) */
   trees: readonly { x: number; z: number; height: number }[];
   /** what stops his sight from above (core/sight.ts), the walls and the hall, which may be shut to him */
@@ -831,7 +833,6 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   // (drawn over the kept maps each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
   // ms of the page, and the first turn of the view by the chest fell to 70 a second)
   movesInShadows(lid);
-  const pile = lid.parent!.getObjectByName('chest-hoard')!;
   stillBuilt(scene, () => buildLectern(scene, M, obstacles));
   yield;
   const candle = candleFlame(scene, torchLook(), lights);
@@ -894,23 +895,25 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   updaters.push(chimneySmoke());
   updaters.push(portalMotes());
 
-  let lidOpen = 0, chestShown = false, chestNear = false, candleLit = 0, candleNear = false;
-  let hoardWanted = 1, hoardFull = 1, hoardDrawn = { full: -1, open: -1 };
-  stashChest = {
-    node: lid.parent!,
-    // (run by the room it stands in, while that's shown)
-    update(dt) {
-      lidOpen += ((chestShown || chestNear ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
-      lid.rotation.x = -lidOpen * 1.4;
-      // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
-      hoardFull += (hoardWanted - hoardFull) * Math.min(1, dt * HOARD_EASE);
-      if (lidOpen < LID_STILL || Math.abs(hoardWanted - hoardFull) < HOARD_NEAR) hoardFull = hoardWanted;
-      if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
-        (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
-        hoardDrawn = { full: hoardFull, open: lidOpen };
-      }
-    },
-  };
+  let candleLit = 0, candleNear = false;
+  const homeRig = chestRig(lid);
+  stashChest = { node: lid.parent!, update: homeRig.update };
+  // (the second chest, on the hall's porch where the first stood before it moved into the house: the same stash, its lid
+  // and hoard its own, run with the village's updaters; kept out of the still merge, as its lid swings)
+  const hallLid = buildChest(M);
+  movesInShadows(hallLid);
+  const hallChest = hallLid.parent!;
+  hallChest.name = 'hall stash chest';
+  hallChest.position.set(CHEST.x, TERRACE.high, CHEST.z);
+  hallChest.rotation.y = CHEST.facing;
+  keepChestApart(hallChest);
+  scene.add(hallChest);
+  obstacles.push({ x: CHEST.x, z: CHEST.z, r: 0.7, h: 0.9 });
+  // (named apart: the house's chest and its lid keep their names, which the lab's checks find them by)
+  hallLid.name = 'hall-chest-lid';
+  hallChest.getObjectByName('chest-hoard')!.name = 'hall-chest-hoard';
+  const hallRig = chestRig(hallLid, 'hall-chest-hoard');
+  updaters.push(hallRig.update);
   updaters.push((dt) => {
     candleLit += ((candleNear ? 1 : 0) - candleLit) * Math.min(1, dt * 5);
     // (never quite out: a light at no strength stays a light, or every shader compiles again)
@@ -944,10 +947,11 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     get night() { return night; },
     setCalm() {},
     update(dt, t) { for (const u of updaters) u(dt, t); },
-    setChest(open) { chestShown = open; },
-    setChestNear(near) { chestNear = near; },
+    setChest(open) { homeRig.shown = open; },
+    setChestNear(near) { homeRig.near = near; },
+    setHallChest(open, near) { hallRig.shown = open; hallRig.near = near; },
     setCandleNear(near) { candleNear = near; },
-    setChestFull(full) { hoardWanted = full; },
+    setChestFull(full) { homeRig.full = full; hallRig.full = full; },
     daylight(hour, look) {
       Object.assign(look, lookAt(hour));
       sky.set(hour);
@@ -2137,6 +2141,35 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
     bars.position.y = onCoins(barsSkin, barsY);
     bars.scale.setScalar(full >= 0.6 ? 1 : NOTHING);
   };
+}
+
+/** A chest's lid and hoard as the village runs them: `shown` (its panel up) or `near` (the hero by it) opens the lid, and
+ *  `full` is how full the stash is (of 1); `update` swings the lid and heaps the hoard. Each chest has a rig of its own,
+ *  the stash the same. */
+interface ChestRig { shown: boolean; near: boolean; full: number; update(dt: number): void }
+function chestRig(lid: Node, hoard = 'chest-hoard'): ChestRig {
+  const pile = lid.parent!.getObjectByName(hoard)!;
+  let lidOpen = 0, hoardFull = 1, hoardDrawn = { full: -1, open: -1 };
+  const rig: ChestRig = {
+    shown: false, near: false, full: 1,
+    update(dt) {
+      lidOpen += ((rig.shown || rig.near ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
+      lid.rotation.x = -lidOpen * 1.4;
+      // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
+      hoardFull += (rig.full - hoardFull) * Math.min(1, dt * HOARD_EASE);
+      if (lidOpen < LID_STILL || Math.abs(rig.full - hoardFull) < HOARD_NEAR) hoardFull = rig.full;
+      if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
+        (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
+        hoardDrawn = { full: hoardFull, open: lidOpen };
+      }
+    },
+  };
+  return rig;
+}
+
+/** A chest kept out of the still merge (its lid swings, its hoard rises), as the house's is. */
+function keepChestApart(chest: Node): void {
+  chest.traverse((part) => { part.userData.noMerge = true; });
 }
 
 /** The stash's chest as the village built it, for the room it stands in (world/houses/home.ts): its group (its foot at

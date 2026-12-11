@@ -95,13 +95,14 @@ async function coinsDrawn(lab: Lab, chestAt: Spot, canary: boolean): Promise<{ d
   }
 }
 
-/** How far the lid stands turned (rad) with him stood at `spot` of the chest's room, on the floor he's on. */
-async function lidWith(lab: Lab, [x, z]: Spot): Promise<number> {
+/** How far the lid stands turned (rad) with him stood at `spot` of the chest's room, on the floor he's on (the lid
+ *  called `name`, facing `facing`). */
+async function lidWith(lab: Lab, [x, z]: Spot, name = 'chest-lid', facing = 0): Promise<number> {
   G.player.walkTo = null;
-  G.player.place(new Vec3(x, G.player.pos.y, z), 0);
+  G.player.place(new Vec3(x, G.player.pos.y, z), facing);
   await lab.step(SWING);
-  const lid = G.scene.getObjectByName('chest-lid');
-  if (!lid) throw new Error('lab: village: no chest-lid in the scene');
+  const lid = G.scene.getObjectByName(name);
+  if (!lid) throw new Error(`lab: village: no ${name} in the scene`);
   return Math.abs(lid.rotation.x);
 }
 
@@ -130,6 +131,30 @@ export async function candleLightsNear(lab: Lab, canary: boolean): Promise<Light
   if (after > FLAME_OUT) problems.push(`${line}: stays lit as he leaves`);
   if (canary) return { lines: [line], problems: [], caught: problems.length > 0, moments: [] };
   return { lines: [line], problems, caught: null, moments: [] };
+}
+
+/** The hall's own chest, on its porch (the same stash as the house's): its lid shut with him far off, open at its stand,
+ *  shut again once he's gone; pictured open from behind him as the player sees it. `canary` keeps him far off at the
+ *  reading where it should be open. */
+export async function hallChestOpensNear(lab: Lab, canary: boolean): Promise<LightsChecked> {
+  const chest = villageObject('hallchest');
+  const standBy = chest?.stand;
+  if (!chest || !standBy) throw new Error('lab: village: no hall chest to stand by');
+  if (chest.use !== 'stash') throw new Error(`lab: village: the hall's chest uses ${chest.use}, not the stash`);
+  const toChest = Math.atan2(chest.at[0] - standBy[0], chest.at[1] - standBy[1]);
+  const before = await lidWith(lab, FAR_OFF, 'hall-chest-lid');
+  const near = await lidWith(lab, canary ? FAR_OFF : standBy, 'hall-chest-lid', toChest);
+  faceCamera(toChest);
+  await lab.step(TURN);
+  const moments = canary ? [] : [await lab.screen('village: the hall chest, lid open, from behind him')];
+  const after = await lidWith(lab, FAR_OFF, 'hall-chest-lid');
+  const line = `the hall's chest's lid (rad): far off ${before.toFixed(2)}, at its stand ${near.toFixed(2)}, walked off ${after.toFixed(2)}`;
+  const problems: string[] = [];
+  if (before > SHUT_TO) problems.push(`${line}: open with him far off`);
+  if (near < OPEN_FROM) problems.push(`${line}: stays shut as he comes to it`);
+  if (after > SHUT_TO) problems.push(`${line}: stays open as he leaves`);
+  if (canary) return { lines: [line], problems: [], caught: problems.length > 0, moments };
+  return { lines: [line], problems, caught: null, moments };
 }
 
 /** The lid shut with him in at its room's door, open at the chest's stand, shut again as he goes back to the door. */
