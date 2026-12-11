@@ -1,0 +1,12 @@
+// The shared "Hold E to skip" of every cutscene (ui/skipHold.ts): small, soft over the scene, bottom right inside the
+// safe area, its key in a rounded box. Opacity and a transform alone change; reduced motion drops the fade.
+.skip-hold {
+  position: fixed; z-index: 60; pointer-events: none; opacity: 0; padding-bottom: 5px; white-space: nowrap;
+  right: max(16px, 2.5vw, env(safe-area-inset-right)); bottom: max(16px, 3vh, env(safe-area-inset-bottom));
+  font-size: clamp(11px, 1.7vmin, 15px); color: rgba(235, 228, 212, .85); text-shadow: 0 1px 4px rgba(0, 0, 0, .9);
+  transition: opacity .4s linear;
+  kbd { font: inherit; font-weight: 700; padding: 0 .4em; border: 1px solid rgba(235, 228, 212, .6); border-radius: 4px; background: rgba(0, 0, 0, .25); }
+  .sh-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(235, 228, 212, .9);
+    transform: scaleX(0); transform-origin: left; will-change: transform; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}

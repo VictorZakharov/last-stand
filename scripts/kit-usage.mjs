@@ -50,6 +50,7 @@ export const PUT_BY_CODE = new Map([
   ['src/ui/photo.ts', { why: 'a download link clicked and taken away' }],
   ['src/ui/pvpMenu.ts', { ids: ['duel-ask'] }],
   ['src/ui/scoreboard.ts', { ids: ['scoreboard'] }],
+  ['src/ui/skipHold.ts', { why: 'the shared cutscene skip label, shown for seconds, takes no input, moves by a transform and opacity alone' }],
   ['src/ui/training.ts', { ids: ['tut-ring'] }],
 ]);
 
