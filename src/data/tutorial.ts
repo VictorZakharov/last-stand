@@ -74,8 +74,8 @@ export const TUTORIAL: readonly Station[] = [
       },
       {
         id: 'stash', title: 'Open the stash', at: 'chest',
-        how: 'Go into your homestead by the notice board (hold E at its door), on through to the living room at its back, then click the chest under the loft, or walk to it and press E.',
-        touch: 'Go into your homestead by the notice board (hold Use at its door), on through to the living room at its back, then tap the chest under the loft, or walk to it and tap Use.',
+        how: 'Go into your homestead by the notice board (hold E at its door), on through to the living room at its back, then click the chest under the loft, or walk to it and press E. The same stash is in the chest on the porch of the hall of heroes.',
+        touch: 'Go into your homestead by the notice board (hold Use at its door), on through to the living room at its back, then tap the chest under the loft, or walk to it and tap Use. The same stash is in the chest on the porch of the hall of heroes.',
         why: 'The stash keeps what you don\'t carry. Right-click an item, or drag it, to move it between your inventory and the stash.',
       },
       {

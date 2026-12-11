@@ -62,6 +62,8 @@ import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { standGhost, standGhostInSteps, updateGhost, ghostsWarmed, ghostBiome } from './game/ghost';
 import { showMerchant } from './ui/screens/merchant/merchant';
+import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
+import { HOME_CHEST } from './data/houses/home';
 import { clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, roomHere, seatEveryFolk, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { inOwnHouseRoom } from './game/home';
 import { initVillage, prepareLamps, updateVillage, closedFrom, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, holdUse, holdShare } from './game/village';
@@ -451,6 +453,7 @@ async function boot() {
   // after it, a phone's lobby opened on a view the wait never drew, beige where its ground's pipelines were still
   // compiling, its houses coming in piece by piece, `REVEAL` in engine/pipelinesAside.ts)
   openAtOneOfTheStarts();
+  pr1349Opens(); // PR 1349's preview: opened at a stash chest
   updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
   // (one full frame compiles the post-processing passes (bloom, grade...); drawn again until none of the pipelines
   // it draws with is still compiling, so the lobby is never shown with its ground left out: `sceneReady`)
@@ -1151,6 +1154,33 @@ async function hallOverTheVillage(): Promise<void> {
   openHeroSelect(G.player.cls.id, true);
   showMenu(false);
   lobbyLaidOut();
+}
+
+/** PR 1349's preview opens at a stash chest (`loot/pr1349Stash.ts`): before the hall's on its porch, or in the Homestead at its
+ *  chest once the rooms are warm and the lobby is open (its lid up as he stands there). */
+function pr1349Opens(): void {
+  const at = pr1349Start();
+  if (!at) return;
+  if (at === 'hall') {
+    const chest = villageObject('hallchest');
+    if (!chest) return;
+    G.player.place(new Vec3(chest.stand[0], groundHeight(chest.stand[0], chest.stand[1]), chest.stand[1]), Math.PI);
+    faceCamera(Math.PI);
+    return;
+  }
+  const waited = window.setInterval(() => {
+    if (G.mode !== 'menu' || roomHere() === 'home') {
+      if (roomHere() === 'home') {
+        const [x, z] = HOME_CHEST.stand;
+        G.player.place(new Vec3(x, groundHeight(x, z), z), Math.PI);
+        faceCamera(Math.PI);
+        window.clearInterval(waited);
+      }
+      return;
+    }
+    enterRoom('home');
+  }, 500);
+  window.setTimeout(() => window.clearInterval(waited), 90000);
 }
 
 /** A game opens at one of the village's places, at random. */

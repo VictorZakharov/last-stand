@@ -210,7 +210,7 @@ const named = (o: VillageObject): boolean => {
 };
 
 /** whether the chest stands open and the chronicle's candle lit for the hero (`wakeByHero`) */
-let chestOpen = false, candleLit = false;
+let chestOpen = false, hallChestOpen = false, candleLit = false;
 
 /** How far the hero is from `o` (m, across the floor), or Infinity where he stands on another level. */
 function distanceTo(o: VillageObject): number {
@@ -230,8 +230,11 @@ function awake(id: string, was: boolean, on: boolean): boolean {
  *  his house, data/houses/home.ts), shut and out as he leaves. */
 function wakeByHero(on: boolean): void {
   chestOpen = awake('chest', chestOpen, on);
+  hallChestOpen = awake('hallchest', hallChestOpen, on);
   candleLit = awake('chronicle', candleLit, on);
   G.arena.village.setChestNear(chestOpen);
+  const hallChest = villageObject('hallchest');
+  G.arena.village.setHallChest(!!hallChest && opened === hallChest && hooks.shows(hallChest), hallChestOpen);
   G.arena.village.setCandleNear(candleLit);
   G.arena.village.setChestFull(Math.min(1, G.profile.stash.length / RUN.stores.stash));
 }
@@ -380,7 +383,10 @@ let stashSeenAt: [number, number] | null = null;
  *  hero across the village: "stash should autoclose when moving away from chest"): a use's own leave is kept only
  *  while it's `opened`, and the panels shown some other way were never put away. */
 function stashLeftBehind(): void {
-  const chest = villageObject('chest');
+  // (the chest he opened: the house's or the hall's; none opened, the nearer)
+  const chests = ['chest', 'hallchest'].map(villageObject).filter((o): o is VillageObject => !!o && here(o));
+  const chest = chests.find((o) => o === opened || o === going)
+    ?? chests.sort((a, b) => distanceTo(a) - distanceTo(b))[0];
   const shown = !!chest && hooks.shows(chest);
   const p = G.player.pos;
   if (!shown) stashSeenAt = null;

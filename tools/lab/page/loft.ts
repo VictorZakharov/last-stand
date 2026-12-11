@@ -22,7 +22,7 @@ import { holdHour } from '../../../src/game/clock';
 import { HOUSES } from '../../../src/data/houses';
 import { ownCutNow } from './roomFrame';
 import { DISPLAY_SPOTS, HOME_TABLE, SPOT_IDS } from '../../../src/data/decor';
-import { LOFT } from '../../../src/data/houses/home';
+import { HOME_CHEST, HOME_CHEST_BOX, LOFT } from '../../../src/data/houses/home';
 import { COTTAGES, type Cottage } from '../../../src/data/village';
 import { cottageHigh } from '../../../src/world/villagePlan';
 import { groundHeight, onStorey, reliefNow, setAloft, setRelief, standsAloft } from '../../../src/world/ground';
@@ -32,7 +32,7 @@ import type { Obstacle } from '../../../src/types';
 import { HERO_RADIUS } from '../../../src/data/balance';
 import { putAway } from '../../../src/perf/consent';
 import { cameraYaw, faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
-import { STAIR_SIDE } from '../../../src/world/homeLoft';
+import { loftSolids, STAIR_SIDE } from '../../../src/world/homeLoft';
 import { stand, viewAs } from './houses';
 import { loftFade } from './loftFade';
 import { toVillage } from './village';
@@ -428,6 +428,9 @@ async function inside(lab: Lab): Promise<Pictured[]> {
   moments.push(await shot(lab, 'loft: halfway up the stair'));
   await standSeen(lab, [TABLE_GAP[0], 0.9], Math.PI, LOOK_AT_BED);
   moments.push(await shot(lab, 'loft: between the round table and the stair, over his shoulder'));
+  // (at the stash's chest, its lid up beside the stair's rail and the posts, as Kenneth saw it: "it goes through a wood beam")
+  await standSeen(lab, HOME_CHEST.stand, Math.PI, LOOK_AT_BED);
+  moments.push(await shot(lab, 'loft: at the stash chest, lid open, over his shoulder'));
   await standSeen(lab, [-1.0, -2.45], -Math.PI / 2);
   moments.push(await shot(lab, 'loft: under the loft from the stash chest\'s side, over his shoulder'));
   await standSeen(lab, [SEAT[0], SEAT[1] + 0.2], -Math.PI * 0.8);
@@ -467,9 +470,37 @@ async function inside(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
+/** how far the stash's chest, lid open, must stand off every post, beam and the stair's cheek and rail (m): a hand's width
+ *  that shows as air from the camera, where 0.03 read as touching */
+const CHEST_AIR = 0.08;
+
+/** The stash's chest and what's round it: its whole box with the lid swung open (`HOME_CHEST_BOX`: the box, and the lid back
+ *  over its hinge and up) read against every post and the stair's cheek and rail of the loft (`loftSolids`): no solid's
+ *  box may meet it or come within `CHEST_AIR` of it (from Kenneth, twice: its end through the wood beam on its left).
+ *  `shift` moves the chest along x, the canary's fault (back where it was, through the stair's rail). */
+function stashClear(shift: number): Read {
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const { w, d, h, lidBack, lidUp } = HOME_CHEST_BOX;
+  const cx = HOME_CHEST.x + shift, cz = HOME_CHEST.z;
+  const box = { x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2 - lidBack, z1: cz + d / 2, y0: 0, y1: h + lidUp };
+  let least = Infinity;
+  for (const solid of loftSolids()) {
+    const overlapY = Math.min(box.y1, solid.y1) - Math.max(box.y0, solid.y0);
+    const overlapZ = Math.min(box.z1, solid.z1) - Math.max(box.z0, solid.z0);
+    if (overlapY <= 0 || overlapZ <= 0) continue;
+    // (the gap along x between the two boxes, negative where they meet)
+    const gap = Math.max(solid.x0 - box.x1, box.x0 - solid.x1);
+    least = Math.min(least, gap);
+    if (gap < CHEST_AIR) problems.push(`stash chest, lid open, ${gap < 0 ? 'in' : 'only ' + gap.toFixed(2) + ' m off'} the ${solid.name}`);
+  }
+  lines.push(`stash chest, lid open: ${least === Infinity ? 'clear of every post and the stair' : least.toFixed(2) + ' m off the nearest post, cheek or rail'}`);
+  return { lines, problems };
+}
+
 /** The canaries' faults, each of which must be found. */
 async function canaries(lab: Lab): Promise<boolean[]> {
-  const caught = [loftSpots(0.03).problems.length > 0];
+  const caught = [loftSpots(0.03).problems.length > 0, stashClear(-0.23).problems.length > 0];
   const was = reliefNow();
   setRelief(null);
   caught.push(floorRead().problems.length > 0);
@@ -514,7 +545,7 @@ export async function loft(lab: Lab, options: LoftOptions): Promise<Report> {
   await viewAs(lab, 'top');
   await standOn(lab, [0, HZ - 1.9], Math.PI);
   moments.push(await shot(lab, 'loft: inside from the door'));
-  reads.push(floorRead(), loftSpots(0), openRead());
+  reads.push(floorRead(), loftSpots(0), openRead(), stashClear(0));
   // (the walks over the shoulder, as a player walks)
   await viewAs(lab, 'third');
   for (const w of WALKS) reads.push(await walked(lab, w, false));
@@ -530,7 +561,7 @@ export async function loft(lab: Lab, options: LoftOptions): Promise<Report> {
   const problems = reads.flatMap((read) => read.problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caught = await canaries(lab);
-  lines.push(`canaries: ${caught.filter(Boolean).length} of ${caught.length} caught`);
+  lines.push(`canaries: ${caught.filter(Boolean).length} of ${caught.length} caught (${caught.map((c) => (c ? 'yes' : 'NO')).join(' ')})`);
   const missed = caught.includes(false) ? ['canary: a planted fault went unseen'] : [];
   return { text: lines.join('\n'), problems: missed, moments };
 }

@@ -76,7 +76,7 @@ import {
 import { hallEntrySteady } from './villageHallEntry';
 import { objectsUsedAgain } from './villageUseAgain';
 import { hallWallsHold } from './villageHallSide';
-import { candleLightsNear, chestOpensNear } from './villageChestLid';
+import { candleLightsNear, chestOpensNear, hallChestOpensNear } from './villageChestLid';
 import { wallingAligned } from './villageWalling';
 import { walkwaysWide } from './villageWalkways';
 import { pathsInside } from './villagePathsFenced';
@@ -202,6 +202,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     objectsUsable: () => objectsUsable(lab, options.canary),
     objectsUsedAgain: () => objectsUsedAgain(lab, options.canary),
     chestOpensNear: () => chestOpensNear(lab, options.canary),
+    hallChestOpensNear: () => hallChestOpensNear(lab, options.canary),
     candleLightsNear: () => candleLightsNear(lab, options.canary),
     castingInYard: () => castingInYard(lab, options.canary),
     castingOutsideYard: async () => (await import('./villageCombat')).castingOutsideYard(lab, options.canary),
