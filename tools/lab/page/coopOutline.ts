@@ -6,6 +6,7 @@ import { groundHeight } from '../../../src/world/ground';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
 import { PARTY_OUTLINE, partyOutlineLook, partyOutlined, setPartyOutline } from '../../../src/ui/overlay/partyOutline';
 import { outlineSent } from '../../../src/ui/overlay/outline';
+import { spawnEnemy } from '../../../src/entities/spawner';
 import type { Lab } from './lab';
 
 /** the prop the scene is staged round: a tall one with the most open ground round it (the village is crowded: a
@@ -77,4 +78,14 @@ export function coopOutlineCost(_lab: Lab, { calls }: { calls: number }): { ms: 
   const from = now();
   for (let i = 0; i < calls; i++) partyOutlineLook();
   return { ms: (now() - from) / calls, obstacles: G.arena.obstacles.length, foes: G.enemies.length };
+}
+
+/** A stand-still foe put on the watcher's line to the point `at`, 1.3 m from it toward the camera; none: the foes taken away. */
+export function coopOutlineFoe(_lab: Lab, { at }: { at: { x: number; z: number } | null }): void {
+  for (const e of G.enemies.splice(0)) e.obj.removeFromParent();
+  if (!at) return;
+  const eye = G.camera.position;
+  const dx = eye.x - at.x, dz = eye.z - at.z, len = Math.hypot(dx, dz) || 1;
+  const x = at.x + (dx / len) * 1.3, z = at.z + (dz / len) * 1.3;
+  spawnEnemy('dummy' as never, new Vec3(x, groundHeight(x, z), z), { training: true } as never);
 }

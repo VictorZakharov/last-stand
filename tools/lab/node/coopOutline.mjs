@@ -37,6 +37,19 @@ export async function partnerOutlined(pair, callPage, lines, { canary = false, p
   else if (top < 0.95) problems.push(`outline: the partner behind the prop is outlined at ${top.toFixed(2)}, not in full`);
   await picture('hidden');
 
+  // a foe between the camera and a partner in the open hides him as a prop does
+  await callPage(guest, 'coopOutlineStand', { who: 'seen', camera });
+  const spot = await callPage(guest, 'coopOutlineWhere');
+  const at = /this hero \((-?[\d.]+),(-?[\d.]+)\)/.exec(spot);
+  await callPage(host, 'coopOutlineFoe', { at: { x: Number(at[1]), z: Number(at[2]) } });
+  await pair.run(HEARD_FRAMES);
+  seen = await read();
+  lines.push(`partner behind a foe: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'} (points hidden ${seen.hiddenPoints.join(',')})`);
+  if (!seen.slots.length) problems.push('outline: a partner behind a foe is not outlined');
+  await picture('behind-foe');
+  await callPage(host, 'coopOutlineFoe', { at: null });
+  await callPage(guest, 'coopOutlineStand', { who: 'hidden', camera });
+  await pair.run(HEARD_FRAMES);
   const cost = await callPage(host, 'coopOutlineCost', { calls: 2000 });
   lines.push(`one frame's outline work: ${cost.ms.toFixed(4)} ms (${cost.obstacles} props, ${cost.foes} foes)`);
   await callPage(host, 'coopOutlineSetting', { on: false });

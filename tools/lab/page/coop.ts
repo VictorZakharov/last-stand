@@ -62,7 +62,7 @@ export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopKeepVillage, coopLeaveHouse,
   coopPartyHost, coopPartyJoin, coopPartyLeave, coopPlacesIgnored, coopVillageMap, coopYardSeen,
 } from './coopHouses';
-export { coopOutlineBlind, coopOutlineCost, coopOutlineSeen, coopOutlineSetting, coopOutlineStand, coopOutlineWhere } from './coopOutline';
+export { coopOutlineBlind, coopOutlineCost, coopOutlineFoe, coopOutlineSeen, coopOutlineSetting, coopOutlineStand, coopOutlineWhere } from './coopOutline';
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
 export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp } from './coopSeats';
 import { wallTouchInput } from './coopWallTouch';
