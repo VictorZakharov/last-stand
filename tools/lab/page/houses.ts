@@ -3,7 +3,7 @@
 // near and E taking him in; inside, the village hidden and the room shown, the yard's dummies gone from it, no program
 // compiled, the walls the camera stands outside of cut away from above and none through the close views (the camera
 // kept inside them), a walk at the back wall held in; the house of records' trophies shown for the bosses beaten
-// alone, its great ledger's card opened by E with its pages fitting the window; the tavern's party table opening Play
+// alone, its great ledger's card opened by E with its pages fitting the window; the tavern's party board opening Play
 // together; the library's Codex opening the in-game guide, put away by Esc; its scholar talked to by E, the talk card
 // within the window, Esc ending it; and the door inside by E putting him back
 // before the cottage's door, the village shown again and the room hidden, the
@@ -275,20 +275,20 @@ function relayAnswered(): () => void {
   };
 }
 
-/** The tavern's party table opened by E: the Play together dialog up, then put away by E again. */
-async function partyTableProblems(lab: Lab): Promise<string[]> {
-  const table = villageObject('partyTable')!;
-  await stand(lab, table.stand, Math.PI);
+/** The tavern's party board by the door opened by E: the Play together dialog up, then put away by E again. */
+async function partyBoardProblems(lab: Lab): Promise<string[]> {
+  const board = villageObject('partyBoard')!;
+  await stand(lab, board.stand, Math.atan2(board.at[0] - board.stand[0], board.at[1] - board.stand[1]));
   const problems: string[] = [];
   const undo = relayAnswered();
   try {
-    await useByE(lab, table, problems);
+    await useByE(lab, board, problems);
     await lab.step(5);
     const dialog = document.getElementById('coop')!;
-    if (dialog.classList.contains('hidden')) problems.push('the party table opened no Play together dialog');
+    if (dialog.classList.contains('hidden')) problems.push('the party board opened no Play together dialog');
     await lab.step(1, () => ({ keys: ['e'] }));
     await lab.step(5);
-    if (!dialog.classList.contains('hidden')) problems.push('E at the party table left Play together open');
+    if (!dialog.classList.contains('hidden')) problems.push('E at the party board left Play together open');
   } finally {
     undo();
   }
@@ -486,7 +486,7 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, canary: boolean, mome
     problems.push(...trophies.problems);
     if (view === 'top') problems.push(...await ledgerProblems(lab, moments));
   }
-  if (id === 'tavern' && view === 'third') problems.push(...await partyTableProblems(lab));
+  if (id === 'tavern' && view === 'third') problems.push(...await partyBoardProblems(lab));
   let talkCaught: boolean | undefined;
   if (id === 'library' && view === 'third') {
     problems.push(...await codexProblems(lab, moments));

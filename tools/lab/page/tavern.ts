@@ -21,7 +21,6 @@ import { ALE, ALE_BEATS, ALE_DRINK, BAR, BAR_STOOL_X, BAR_STOOLS, KEEPER_SPOT, M
 import { SIT } from '../../../src/entities/sitting';
 import { SIT_FREE } from '../../../src/entities/models/sit';
 import { satWhole } from './sit';
-import { usedWhileSat } from '../../../src/game/village';
 import { villageObject } from '../../../src/game/village';
 import { seatSpot } from '../../../src/world/seats';
 import { MUG } from '../../../src/entities/models/flask';
@@ -90,8 +89,6 @@ export interface TavernOptions {
 const WAITS_FOR = 120, CHOICE_IN = 90, HELD_FOR = 60, HELD_AT = 0.16;
 /** how long he's given to walk up to a bar stool and sit (frames) */
 const SIT_IN = 900;
-/** how long E sat by the party table is given to open Play together (frames) */
-const PARTY_IN = 60;
 /** the share of the drink sat at the bar at which it's pictured: past its last swallow read (`sips`) */
 const SAT_PICTURED_AT = 0.64;
 /** how far off facing the bar a hero sat on a bar stool may face (degrees) */
@@ -559,44 +556,6 @@ export async function tavern(lab: Lab, options: TavernOptions): Promise<Report> 
     await drinkSeated('first');
     await viewWatched('third');
   };
-  /** Sat on a stool by the party table (as `lab sit` lets him sit idle), E opens Play together and leaves him sat, a
-   *  mug's take never in the way (#889's `useWhileSatBy` and the tavern's mug sharing E: `game/keyTakers.ts`). */
-  const partyTableSat = async (): Promise<void> => {
-    const table = villageObject('partyTable');
-    const at = table ? room.group.worldToLocal(new Vec3(table.at[0], 0, table.at[1])) : null;
-    const seat = at && G.arena.rooms!.tavern.seats.filter((s) => Math.hypot(s.ax - at.x, s.az - at.z) < 1.3)
-      .sort((a, b) => Math.hypot(a.ax - at.x, a.az - at.z) - Math.hypot(b.ax - at.x, b.az - at.z))[0];
-    if (!seat || !at) {
-      problems.push('the party table has no stool to sit on');
-      return;
-    }
-    const before = SIT.auto;
-    G.player.walkTo = null;
-    G.player.place(room.group.localToWorld(new Vec3(seat.ax + (seat.ax - at.x), 0, seat.az + (seat.az - at.z))), 0);
-    SIT.auto = true;
-    G.player.sitting.only = seat;
-    G.player.sits = true;
-    try {
-      const sat = await frames(SIT_IN, () => satWhole(G.player.sitting.pose));
-      if (sat < 0) {
-        problems.push('he never sat by the party table');
-        return;
-      }
-      // (E left to the table, his sit's not his own, and no mug offered to take it: Play together itself isn't opened,
-      // which asks the live server for its rooms)
-      await frames(PARTY_IN);
-      const leftToIt = G.player.sitting.keyLeft && usedWhileSat(), mug = tv.doing().offered.startsWith('-1');
-      lines.push(`sat by the party table: E ${leftToIt ? 'left to the table' : 'NOT left to the table'}, ${mug ? 'no mug offered' : 'a MUG offered'}`);
-      if (!leftToIt) problems.push('sat by the party table, E wasn\'t left to it');
-      if (!mug) problems.push('sat by the party table, a mug took E from it');
-    } finally {
-      SIT.auto = before;
-      G.player.sits = false;
-      G.player.sitting.only = null;
-      G.player.sitting.clear();
-      await frames(30);
-    }
-  };
   const frames = async (most: number, done: () => boolean = () => false, input?: () => Frame): Promise<number> => {
     for (let f = 0; f < most; f++) {
       if (done()) return f;
@@ -993,9 +952,6 @@ export async function tavern(lab: Lab, options: TavernOptions): Promise<Report> 
     // (from above first: the eyes' case after holds the view's heading on the keeper alone, and come into the eyes from
     // above its pitch left the bar below the frame)
     await seatedCases();
-    // --- sat by the party table, E is its (#889's use while sat), not a mug's ---
-    await partyTableSat();
-
     // --- every mug out in heroes' hands: none served until one comes back ---
     // (his own hands empty first: a mug moved out of his hand as he carried it, he took it up again)
     await frames(CLEAR_IN, () => !tv.mugs.mugs.some((m) => m.place.at === 'keeper'));
