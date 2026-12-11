@@ -37,7 +37,7 @@ import {
   myStakeProblem, offerDraw, onChessMatch, onChessWon, partnerClass, partnerName, playAlone, readyMatch, resignMatch, stakeCurio,
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
-import { chessShot, VIEWS, type ChessView } from './chessShot';
+import { cameraGliding, cameraNow, chessShot, glideCamera, VIEWS, type ChessView } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { dialog, dialogOpen } from '../../dialogs';
@@ -90,6 +90,8 @@ const mySide = (m: Match | null): Colour => m?.me ?? 'w';
 
 /** Where the panel covers the screen: an upright screen's sheet at the foot, else the panel down the right side. */
 function covered(): Covered {
+  // (made small, the panel's a corner: the board framed in the whole screen)
+  if (panelSmall()) return { side: 0, foot: 0 };
   const drawn = shownBox($('#chess .ch-box'));
   const box = drawn.width ? drawn : chessBox();
   const sheet = matchMedia('(orientation: portrait)').matches;
@@ -98,14 +100,50 @@ function covered(): Covered {
     : { side: Math.min(0.8, (innerWidth - box.left) / innerWidth), foot: 0 };
 }
 
-/** The camera on the board as the view has it (`cut`: at once), the hero hidden in the seat's view. */
+/** how near a stool's middle a partner stands to be sat on it (m) */
+const ON_STOOL = 0.5;
+
+/** The side of the board the seat's view looks from: ours in a game, else a stool no one sits on, white's first (null:
+ *  both taken, by a game of others). Watching, it came in from white's stool with a player sat on it, "cam should
+ *  look from opp way ... make sure cam does not go through another charecter that is sitting in that spot", Kenneth's. */
+function viewSide(m: Match | null): Colour | null {
+  if (m?.me) return m.me;
+  const t = chessTable();
+  if (!t) return 'w';
+  const here = partnersInTavern();
+  const sat = (c: Colour): boolean => here.some(({ player }) =>
+    Math.hypot(player.obj.position.x - t.seats[c].ax, player.obj.position.z - t.seats[c].az) < ON_STOOL);
+  return !sat('w') ? 'w' : !sat('b') ? 'b' : null;
+}
+
+/** The camera on the board as the view has it (`cut`: at once), the hero hidden in the seat's view. It goes there round
+ *  the board in one eased move from where it is (./chessShot.ts `glideCamera`), the room's view given back to the
+ *  game's own camera. */
 function aim(cut = false): void {
   if (!chessOpen()) return;
-  stageCamera(chessShot(view, mySide(chessMatch()), G.camera.aspect, covered()), cut || reduced());
+  const shot = chessShot(view, viewSide(chessMatch()), G.camera.aspect, covered());
+  if (shot) {
+    glideCamera(shot, G.camera, performance.now(), cut || reduced());
+    stageCamera(cameraNow(performance.now()), cut || reduced());
+  } else stageCamera(null, cut || reduced());
   // (the hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
   // side he stood in the way, his staff's head over the board's corner from above and his shoulder half the side view)
   G.player.show(view === 'room');
   for (const b of document.querySelectorAll<HTMLElement>('#chess .ch-view')) b.classList.toggle('on', b.dataset.view === view);
+}
+
+/** Whether the panel is made small (`.ch-small`: its title, buttons and what stands). */
+const panelSmall = (): boolean => $('#chess .ch-box').classList.contains('ch-small');
+
+/** The panel made small, out of the way of the board, or whole again (its button: Kenneth, "you should be able to
+ *  minimzize it or something, too in your way"), the board framed again in what it leaves. */
+function makeSmall(on: boolean): void {
+  $('#chess .ch-box').classList.toggle('ch-small', on);
+  const b = $('#chess .ch-min');
+  b.textContent = on ? '+' : '\u2212';
+  b.title = on ? 'Show the whole panel' : 'Make the panel small, out of the way';
+  b.setAttribute('aria-label', on ? 'Show the whole panel' : 'Make the panel small');
+  aim();
 }
 
 /** View `v` shown. */
@@ -486,6 +524,8 @@ function pick(sq: number | null): void {
   if (sq !== null && chosen !== null && g.legal(chosen).some((mv) => mv.to === sq)) {
     if (promotes(g.pos, chosen, sq)) {
       promoting = { from: chosen, to: sq };
+      // (what it becomes asked on the whole panel)
+      if (panelSmall()) makeSmall(false);
       render();
       return;
     }
@@ -638,6 +678,7 @@ screen({
   init() {
     drawChess();
     $('#chess .ch-x').onclick = () => $<HTMLButtonElement>('#chess .ch-close').click();
+    $('#chess .ch-min').onclick = () => { sfx.click(); makeSmall(!panelSmall()); };
     $('#chess .ch-close').onclick = () => { sfx.click(); leave(); };
     for (const b of document.querySelectorAll<HTMLButtonElement>('#chess .ch-view')) {
       b.onclick = () => setView(b.dataset.view as ChessView);
@@ -656,6 +697,8 @@ screen({
     openOnNews(m);
     keepSat(m);
     if (chessOpen()) markSquares(marks, chosen);
+    // (the camera on its way round the board, a step a frame)
+    if (chessOpen() && view !== 'room' && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     nameUnderPointer();
   },
 });

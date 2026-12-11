@@ -461,6 +461,8 @@ export class Player {
   sits = Player.sitsAtFirst;
   /** his sit on a log or a stone */
   readonly sitting = new Sitting();
+  /** whether his weapons are put by as he sits (`putBy`) */
+  private weaponsBy = false;
   /** his neck over his feet as he last stood (m): `framedHeight` lowers his height with it as he sits */
   private standingNeck = 0;
   /** the most light a highlight on him reflects outside the eyes (`kit.u.uShine`; 0: as it is): the hall of heroes'
@@ -647,7 +649,7 @@ export class Player {
     }
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();
-    this.model.setGear?.(this.gear);
+    this.model.setGear?.(this.weaponsBy ? weaponless(this.gear) : this.gear);
     this.heroAsOne.invalidate();
     this.life = this.stats.maxLife * prevLifePct;
   }
@@ -727,6 +729,18 @@ export class Player {
   /** Show or hide the character. */
   show(v: boolean): void {
     this.obj.visible = v;
+  }
+
+  /** His weapons put by while he sits (a staff, a bow, a blade and its shield, gone from his hands once he's halfway
+   *  down and back as he's halfway up), on his own game and on his partners' alike, as each knows how far he's sat:
+   *  at the chess table he sat holding his staff over the board, "when sitting at the chair, remove the gear, you
+   *  should not be holding a staff, bow, or stword, anything", Kenneth's. */
+  private putBy(): void {
+    const sit = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
+    const by = (sit?.w ?? 0) > 0.5;
+    if (by === this.weaponsBy) return;
+    this.weaponsBy = by;
+    this.model.setGear?.(by ? weaponless(this.gear) : this.gear);
   }
 
   /** In the fight: standing, in the arena and still in the run (what enemies go for). */
@@ -1802,6 +1816,7 @@ export class Player {
     // (Very low: a co-op partner posed one frame in `poseEvery`, the time between given to that one; where he stands
     // and faces above every frame. The local hero and the hall's are posed every frame)
     const every = this.local ? 1 : QUALITY[qualityLevel()].poseEvery;
+    this.putBy();
     this.poseOwed += dt;
     if (!(every > 1 && G.players.includes(this) && ++this.poseTurn % every)) {
       const owed = this.poseOwed;
@@ -1850,7 +1865,7 @@ export class Player {
       // (hidden, as the hero selection screen hides him: it lights nothing)
       // (nor with his staff put away for the map in his hands: its light tinted one thumb purple)
       const shown = this.obj.visible && !(this.local && handsEmptied()) ? 1 : 0;
-      this.staffLight.intensity = shown * (this.gear.weapon ? 1 : 0) * glow * this.auraLit * (1 + (this.channel ? 0.5 : 0) + Math.sin(t * 6) * 0.13);
+      this.staffLight.intensity = shown * (this.gear.weapon && !this.weaponsBy ? 1 : 0) * glow * this.auraLit * (1 + (this.channel ? 0.5 : 0) + Math.sin(t * 6) * 0.13);
     }
     // (the glowing hand lights what's round it, breathing as its glow does; off through the eyes, where a light by the
     // camera floods the view; held off the palm, `HAND_LIGHT`)
@@ -2133,3 +2148,9 @@ export class Player {
 
 /** seconds to get back up after a revive */
 const RISE = 0.6;
+
+/** `gear` with nothing in his hands: no weapon, off-hand weapon or shield, nor their glow (`Player.putBy`). */
+function weaponless(gear: Gear): Gear {
+  const { weapon: _w, offhand: _o, ...rarity } = gear.rarity;
+  return { ...gear, weapon: null, offWeapon: null, shield: false, twoHanded: false, school: null, rarity };
+}
