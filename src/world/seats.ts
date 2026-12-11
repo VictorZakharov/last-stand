@@ -27,6 +27,9 @@ export interface Seat {
   reach?: number;
   /** a chair's: the one way a body sat on it faces (a unit vector on the floor), whichever side he comes from */
   faces?: { x: number; z: number };
+  /** how far out from its line his feet stand to sit (m: past its circles by `nearOf` unless given): a stool at a
+   *  table, the table one of its circles, sat on with his feet at the table's edge */
+  feet?: number;
 }
 
 /** How near a seat's circles a hero comes to sit (m). */
@@ -174,7 +177,7 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   }
   const top = seatTopAt(seat, x, z);
   if (top < SEAT.low || top > SEAT.high) return null;
-  const out = Math.max(...seat.circles.map((o) => o.r)) + nearOf(seat) + 0.02;
+  const out = seat.feet ?? Math.max(...seat.circles.map((o) => o.r)) + nearOf(seat) + 0.02;
   const fx = cx + nx * out, fz = cz + nz * out;
   if (!floorFree(seat, fx, fz, radius)) return null;
   return { seat, x, z, fx, fz, yaw: Math.atan2(nx, nz), hip: top + SEAT.hipOver, foot: out - seat.sit };

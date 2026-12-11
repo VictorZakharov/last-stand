@@ -86,6 +86,9 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
 const LONG = { least: 0.7, most: 1.1 } as const;
 /** how far into the move (0 to 1) the view starts to narrow or widen */
 const NARROW_FROM = 0.35;
+/** how far up (rad) a shot is taken as overhead, and how much of the move (0 to 1) tipping leads going round there */
+const HIGH = 1.3, LEAD = 0.3;
+const clamp01 = (t: number): number => Math.max(0, Math.min(1, t));
 
 interface Pose { look: Vec3; yaw: number; pitch: number; dist: number; fov: number }
 const poseFrom = (pos: Vec3, look: Vec3, fov: number): Pose => {
@@ -106,8 +109,13 @@ export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat;
   const fwd = new Vec3(0, 0, -1).applyQuaternion(cam.quaternion);
   const far = Math.max(0.3, cam.position.distanceTo(shot.look));
   const from = poseFrom(cam.position, cam.position.clone().addScaledVector(fwd, far), cam.fov);
-  // (straight down or up the way round is undefined: the one it's going to kept)
-  if (Math.abs(from.pitch) > 1.55) from.yaw = to.yaw;
+  // (near straight down its way round is read off which way the picture's top points, not off the few millimetres it
+  // stands off the middle: taken as the way it's going to, the picture turned a quarter round in one frame going from
+  // over the board to its side, "Going from Views 2 to 3 is laggy and janky", Kenneth's)
+  if (Math.abs(from.pitch) > HIGH) {
+    const up = new Vec3(0, 1, 0).applyQuaternion(cam.quaternion);
+    if (Math.hypot(up.x, up.z) > 1e-3) from.yaw = Math.atan2(-up.z * Math.sign(from.pitch), -up.x * Math.sign(from.pitch));
+  }
   const turn = Math.min(1, Math.abs(turnOf(from.yaw, to.yaw)) / Math.PI + Math.abs(to.pitch - from.pitch) / Math.PI);
   glideFrom = from;
   glideTo = to;
@@ -124,8 +132,13 @@ export function cameraNow(now: number): Shot | null {
   const t = glideLong > 0 ? Math.min(1, (now - glideAt) / (glideLong * 1000)) : 1;
   const k = smoother(t), z = smoother(Math.max(0, (t - NARROW_FROM) / (1 - NARROW_FROM)));
   const a = glideFrom, b = glideTo;
+  // (from overhead it tips down first and goes round after, and going overhead the other way: round while looking
+  // straight down is the picture spinning on the screen, which it did as the two went together)
+  const up = Math.abs(a.pitch) > HIGH, over = Math.abs(b.pitch) > HIGH;
+  const yawK = up && !over ? smoother(clamp01((t - LEAD) / (1 - LEAD))) : over && !up ? smoother(clamp01(t / (1 - LEAD))) : k;
+  const pitchK = up && !over ? smoother(clamp01(t / (1 - LEAD))) : over && !up ? smoother(clamp01((t - LEAD) / (1 - LEAD))) : k;
   const look = a.look.clone().lerp(b.look, k);
-  const yaw = a.yaw + turnOf(a.yaw, b.yaw) * k, pitch = a.pitch + (b.pitch - a.pitch) * k;
+  const yaw = a.yaw + turnOf(a.yaw, b.yaw) * yawK, pitch = a.pitch + (b.pitch - a.pitch) * pitchK;
   const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k);
   const pos = new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
     .multiplyScalar(dist).add(look);

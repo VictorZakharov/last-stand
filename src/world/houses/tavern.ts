@@ -62,7 +62,7 @@ const PARTY_CANDLE = [0.25, -0.5] as const;
  *  stood), how far off the table's middle its candle stands beside the board (m: the board 0.21 to its edge that way,
  *  the dish 0.066 across), how far a mug put down keeps off the board's middle (m: its corners 0.29 out), and off each
  *  place a piece taken may stand beside the board (m: a mug's body 4.5 cm round, a piece's base 1.3) */
-const CHESS_WHITE = 0.6, CHESS_CANDLE = 0.32, CHESS_BOARD_ROOM = 0.34, CHESS_TAKEN_ROOM = 0.07;
+const CHESS_WHITE = 0.6, CHESS_STOOL = 0.75, CHESS_CANDLE = 0.32, CHESS_BOARD_ROOM = 0.34, CHESS_TAKEN_ROOM = 0.07;
 /** the top of the hearth's mantel shelf (m: `hearth` in rooms.ts, its opening's 1.0 high, 0.35 over it, 0.1 thick) */
 const MANTEL_TOP = 1.45;
 
@@ -180,14 +180,18 @@ export function build(group: Node): Room {
   const smallTable = obstacles[obstacles.length - 1];
   // (white's stool, black's across the board from it, and one for whoever watches)
   const stools = [CHESS_WHITE, CHESS_WHITE + Math.PI, 2.2].map((a) => {
-    const [sx, sz] = [0.3 + Math.cos(a) * 0.75, -0.2 + Math.sin(a) * 0.75];
+    const [sx, sz] = [0.3 + Math.cos(a) * CHESS_STOOL, -0.2 + Math.sin(a) * CHESS_STOOL];
     // (sat on facing the board, whichever side he comes from: sat on as he came, he could sit with his back to it,
-    // "when sitting at stools, make sure you are facing the board", Kenneth's)
-    const seat = { ...stoolSeatOf(stool(g, T, sx, sz), sx, sz), faces: { x: -Math.cos(a), z: -Math.sin(a) } };
+    // "when sitting at stools, make sure you are facing the board", Kenneth's. The table one of its circles, his feet
+    // at its edge: past the stool's circle toward the board, his feet stood in the table's, and the stool was never
+    // sat on, "cant sit for some reason at the chairs, other chairs work though", his)
+    const base = stoolSeatOf(stool(g, T, sx, sz), sx, sz);
+    const seat = { ...base, circles: [...base.circles, smallTable], faces: { x: -Math.cos(a), z: -Math.sin(a) }, near: 0,
+      feet: CHESS_STOOL - smallTable.r - 0.01 };
     b.seats.push(seat);
     return seat;
   });
-  buildChessTable(g, 0.3, -0.2, TOP, CHESS_WHITE, { w: stools[0], b: stools[1] }, smallTable, b.updaters);
+  buildChessTable(g, 0.3, -0.2, TOP, CHESS_WHITE, { w: stools[0], b: stools[1] }, b.updaters);
   // (its candle off to the board's side, its loop along the table's edge: in the middle it stood on the board. By its
   // a-file, white's left: by the h-file it stood between the two places Kenneth circled for the pieces taken, "when you
   // eat a piece, have it placed on the side of the board, see orange circles", where each side's catch stands now)

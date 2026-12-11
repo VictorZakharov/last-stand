@@ -79,6 +79,17 @@ let marks = new Map<number, Mark>();
 let phaseSeen = '';
 /** the start's position, set out on the board where no game is on */
 const START_BOARD = fromFen(START_FEN).board;
+/** A game over, its last position kept on the board `HOLD` s, then its pieces put back to the start one after another
+ *  (world/chessTable.ts `showPosition`'s 'home'; Kenneth: "When starting new game, or resigning, just when game ends,
+ *  all pieces move back in orderely fasion smoothly, one by one, nothing longer then 5 seconds"): the game over and
+ *  when it was first seen so, and when the last piece is home (ms, `performance.now`'s), no game begun meanwhile. */
+const HOLD = 1.5;
+let overSince: { id: string; at: number } | null = null;
+let homeUntil = 0, homeShown = true;
+/** Whether the pieces are still being put back. */
+const goingHome = (): boolean => performance.now() < homeUntil;
+/** Whether the board shows the start for a game over (its pieces put back, or on their way). */
+const boardHome = (m: Match | null): boolean => m?.phase === 'over' && boardFor.key === 'start';
 
 const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -445,7 +456,7 @@ function render(said?: string): void {
     }
   } else {
     button(b1, null);
-    button(b2, 'New game', m.settled === null && !!m.with ? null : newGame, 'primary');
+    button(b2, 'New game', (m.settled === null && !!m.with) || goingHome() ? null : newGame, 'primary');
   }
   $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
@@ -475,7 +486,7 @@ function saidOf(m: Match | null): string {
 /** The squares lit: the piece chosen and where it can go, the last move, a king in check. */
 function marked(m: Match | null): Map<number, Mark> {
   const out = new Map<number, Mark>();
-  if (!m || (m.phase !== 'playing' && m.phase !== 'over')) return out;
+  if (!m || (m.phase !== 'playing' && m.phase !== 'over') || boardHome(m)) return out;
   const g = m.game;
   if (g.last) { out.set(g.last.from, 'last'); out.set(g.last.to, 'last'); }
   if (!g.ending && inCheck(g.pos, g.turn)) out.set(kingOf(g.pos, g.turn), 'check');
@@ -509,7 +520,7 @@ function newGame(): void {
 
 /** Whether it's for us to move now (alone: always, the side to move). */
 function ours(m: Match | null): m is Match {
-  return !!m && m.phase === 'playing' && !m.game.ending && (!m.me || m.game.turn === m.me) && !m.draw;
+  return !!m && m.phase === 'playing' && !m.game.ending && (!m.me || m.game.turn === m.me) && !m.draw && !goingHome();
 }
 
 /** A square pressed on the board (null: off it). */
@@ -566,15 +577,30 @@ function promote(kind: Kind): void {
 function keepBoard(): void {
   const table = chessTable();
   const m = chessMatch();
+  const now = performance.now();
   const g = m && (m.phase === 'playing' || m.phase === 'over') ? m.game : null;
-  const key = g ? `${m!.id}:${g.moves.length}` : 'start';
+  let key = g ? `${m!.id}:${g.moves.length}` : 'start';
+  // (a game over: its last position kept a moment, then the start; a game begun as they're put back waits for them)
+  if (m?.phase === 'over') {
+    if (overSince?.id !== m.id) overSince = { id: m.id, at: now };
+    if (now - overSince.at > HOLD * 1000) key = 'start';
+  }
+  if (g && !g.moves.length && goingHome()) key = 'start';
+  if (!homeShown && !goingHome()) { homeShown = true; render(); }
   if (table === boardFor.table && key === boardFor.key) return;
-  const glide = !!g && table === boardFor.table && boardFor.key === `${m!.id}:${g.moves.length - 1}`;
+  const same = table === boardFor.table && boardFor.key !== '';
+  const glide = !!g && same && boardFor.key === `${m!.id}:${g.moves.length - 1}`;
+  const home = key === 'start' && same;
   boardFor = { table, key };
   if (!table) return;
-  // (the piece heard sliding over the board for as long as it moves, its set-down heard as it lands: onPieceLanded)
-  const moving = showPosition(g ? g.pos.board : START_BOARD, glide);
-  if (moving > 0) sfx.chessSlide(moving);
+  const moving = showPosition(key === 'start' || !g ? START_BOARD : g.pos.board, home ? 'home' : glide);
+  if (home && moving > 0) {
+    // (each heard as it's set down; none slides, lifted over the others)
+    homeUntil = now + moving * 1000;
+    homeShown = false;
+    chosen = null;
+    render();
+  } else if (moving > 0) sfx.chessSlide(moving);
 }
 
 /** the piece named under the pointer now (its square, -1: none) and its name */
@@ -586,7 +612,7 @@ const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', 
  *  the pieces, over a panel, on touch (no hover there), and as the panel shuts. */
 function nameUnderPointer(): void {
   const m = chessMatch();
-  const board = m && (m.phase === 'playing' || m.phase === 'over') ? m.game.pos.board : START_BOARD;
+  const board = m && (m.phase === 'playing' || m.phase === 'over') && !boardHome(m) ? m.game.pos.board : START_BOARD;
   const { x, y } = input.mouse;
   const over = chessOpen() && !input.touchMode && !input.mouse.overUI && !document.pointerLockElement
     && !elementAt(x, y);
@@ -610,7 +636,7 @@ function nameUnderPointer(): void {
 
 /** A move's pieces heard as they're set down at the end of their glide (world/chessTable.ts), once a move however many
  *  land together: a piece taken, the take's heavier knock and the taken one set aside; any other move, a piece set
- *  down (Kenneth: "need sounds ... for selecting and placing"). */
+ *  down (Kenneth: "need sounds ... for selecting and placing"); put back at a game's end, each as it lands. */
 let landing: 'place' | 'take' | null = null;
 onPieceLanded((l) => {
   if (l.why === 'room') return;
