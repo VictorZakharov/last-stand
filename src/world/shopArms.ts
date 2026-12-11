@@ -893,20 +893,58 @@ export function armour(M: Mats, A: ArmsMats, mail?: Material): Node {
     }
   }
   if (mail) put(g, oval([[0.2, 0.42], [0.2, 0.5], [0.19, 0.7], [0.18, 0.72]], 0.76, 22), mail);
-  // (the gorget: two short lames round the neck)
-  for (let k = 0; k < 2; k++) put(g, oval([[0.11 - k * 0.012, 1.38 + k * 0.03], [0.1 - k * 0.012, 1.41 + k * 0.03]], 0.85, 18), plate);
+  // (the gorget: two short lames round the neck, inside the helm's foot: at 11 cm across the first came out through
+  // the helm's sides under its rim, #932)
+  for (let k = 0; k < 2; k++) put(g, oval([[0.104 - k * 0.012, 1.38 + k * 0.03], [0.098 - k * 0.012, 1.41 + k * 0.03]], 0.85, 18), plate);
   // (the pauldrons: three lames each, the largest on top, over the shoulder's end and down the arm, each a shell with
-  // its edge's thickness: a cap of one face showed only its rim from below)
+  // its edge's thickness: a cap of one face showed only its rim from below. Each is set down on the breastplate till
+  // its rim rests on it (`restsOn`), each lame out from under the one over it: set at heights of their own, they stood
+  // 3 to 15 cm over it, the bar and the wall seen through under them, "pieces floating apart from the body", #932)
   for (const side of [-1, 1]) {
     for (let k = 0; k < 3; k++) {
-      const size = 0.115 - k * 0.012;
-      put(g, shell(size, size * 0.6).scale(1, 1, 0.85), plate, V(side * (0.17 + k * 0.035), shoulders - 0.005 - k * 0.05, 0),
-        [0, 0, side * (-0.45 - k * 0.25)]);
+      const size = 0.115 - k * 0.012, out = 0.17 + k * 0.03, tilt = 0.55 + k * 0.25;
+      const y = restsOn(chest, 0.72, size, PAULDRON_DEEP, out, tilt);
+      put(g, shell(size, size * 0.6).scale(1, 1, PAULDRON_DEEP), plate, V(side * out, y, 0), [0, 0, -side * tilt]);
     }
   }
   helm(g, M, A, 1.5);
   if (mail) put(g, oval([[0.125, 1.38], [0.118, 1.41], [0.114, 1.43]], 0.95, 20), mail);
   return g;
+}
+
+/** a pauldron's lame's depth front to back, of its width; how far its rim is sunk into the breastplate it rests on (m:
+ *  a hair, so no line of light shows between them) */
+const PAULDRON_DEEP = 0.85, PAULDRON_SEAT = 0.003;
+
+/**
+ * How high a pauldron's lame stands for its rim to rest on a breastplate lathed of `profile` (radius, height), `deep`
+ * of its width front to back: the lame a `shell` `size` across, `lameDeep` of that front to back, its middle `out`
+ * from the body's middle, tilted `tilt` out from upright (rad). The lowest it can stand with no point of its rim under
+ * the plate's face, sunk `PAULDRON_SEAT` into it; what of its rim is out past the plate (over the arm) holds it up
+ * nowhere.
+ */
+function restsOn(profile: readonly [number, number][], deep: number, size: number, lameDeep: number, out: number,
+  tilt: number): number {
+  let y = -Infinity;
+  for (let k = 0; k < 64; k++) {
+    const a = (k / 64) * Math.PI * 2, along = size * Math.cos(a);
+    const x = out + along * Math.cos(tilt), z = size * lameDeep * Math.sin(a);
+    const face = faceAt(profile, Math.hypot(x, z / deep));
+    if (face !== null) y = Math.max(y, face + along * Math.sin(tilt) - PAULDRON_SEAT);
+  }
+  return y;
+}
+
+/** The height of a lathed profile's face where it's `r` round, from its top down (the first it meets coming down from
+ *  over it); its top's height within its top's round (an open neck), none past its widest. */
+function faceAt(profile: readonly [number, number][], r: number): number | null {
+  const [topR, topY] = profile[profile.length - 1];
+  if (r <= topR) return topY;
+  for (let i = profile.length - 1; i > 0; i--) {
+    const [r0, y0] = profile[i - 1], [r1, y1] = profile[i];
+    if (r0 !== r1 && (r - r0) * (r - r1) <= 0) return y0 + ((r - r0) * (y1 - y0)) / (r1 - r0);
+  }
+  return null;
 }
 
 /** how far the great helm's front ridge stands out of its round (m), and how wide it runs either side (rad) */
