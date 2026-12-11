@@ -140,7 +140,12 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   (`--device phone`: its screen at more pixels, its quality). The GPU is shared, and one tree's median read 122 ms
   in a run and 29 in the next: each stand is drawn whole first (`drawnWhole`), and the best quarter of 48 frames
   is said beside the median. Its canary is the frame drawn twice, read at 1.5 times once or more. The chamber is
-  reached through Hollis's quest and the crack (`intoChamber`), which `perf --device` never walks.
+  reached through Hollis's quest and the crack (`intoChamber`), which `perf --device` never walks. Then the
+  Guardian's Deep (`deepTimed`: the stone's Begin pressed, `begun`) over his shoulder and from above, with what its
+  build kept on the GPU (`TexturesMade`, the textures made less those let go: 13 maps, about 2.3 MB). Each stand
+  names the frame's five dearest parts (`gpuParts`): the way in read 34 ms in one run and 8.5 in the next, its draws
+  and triangles the same, and only the breakdown says whether a slow read is the scene's or the GPU's other users'.
+  `--device laptop` can't draw the chamber: 25 times its pixels is 16560 by 8407, past WebGPU's 16384.
 - `trialsCrystals.ts`: `lab trials` tests every crystal shaft against its own rock and the rock it grows out of as drawn (`CRYSTALS_GROWN`, dev builds: a room's merge joins every rock mesh into one), never against the shape the game roots it by: every corner of its foot 2 cm inside, and nothing of it in rock again past where it comes out (a pass through a dent of its own lumpy rock is counted apart, no fault). Inside is by the parity of the faces a ray crosses, three rays voting: winding is never read, as the towers' faces are wound facing in. Straight up, the rays ran along the towers' upright facets and their count flipped deep in the air; they climb at 45 degrees three ways round. A wall cluster is read against every slice and the roof (a ray from by a slice's edge crosses its neighbour). Before round 17's fix (read as a whole room's rock): 849 of 1,252 tower and cliff shafts with a foot in the air, 86 of the floor's 132, 101 of the walls' 360; now none. Its canary lifts a tower shaft out till its foot is 0.3 m out of the rock. Close-ups from under a cluster were tried and dropped: a free eye near a wall has its slice cut away (black), and under a tower its dark rock filled the frame; `trials-towers` and `trials-towers-eye` show the clusters as played.
 - `trialsSpires.ts`, `trialsInside.ts`: `lab trials` tests every stalagmite against the island's rock as built
   (`TRIALS_ROCK`, the merged rock's geometry and its pieces' runs of points, dev builds: a room's merge folds its

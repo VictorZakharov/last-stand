@@ -6,7 +6,9 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 /** `lab trialscost`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the Stone Chamber\'s frame timed on the GPU by the engine\'s clock where the player stands (through his '
-    + 'eyes at the way in, over his shoulder at the rim), with its draws and triangles; `--device phone` as a '
+    + 'eyes at the way in, over his shoulder at the rim) and the Guardian\'s Deep\'s (over his shoulder, from above), '
+    + 'each with its draws, triangles and dearest parts, and the textures the Deep\'s build keeps; '
+    + '`--device phone` as a '
     + 'device players play on draws it (its screen here at more pixels, its quality); `--ab=<commit>` against a '
     + 'round before; `--canary` draws the frame twice, which must read 1.5 times once or more',
   help: 'the Stone Chamber\'s frame timed on the GPU where the player stands, as a device would draw it',

@@ -18,6 +18,9 @@ import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/gam
 import { insideOf } from '../../../src/data/houses';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/trials';
 import { guardReach } from '../../../src/world/trials/shape';
+import { begun, kept, type Seen } from './trialFight';
+import { TexturesMade } from './texturesMade';
+import { gpuParts, gpuPartsLines } from '../../../src/perf/gpuParts';
 
 /** The device played, as the command line gives it (lab/node/devices.mjs). */
 export interface CostDevice {
@@ -81,6 +84,13 @@ const STANDS: readonly Stand[] = [
   },
 ];
 
+/** The stands timed in the Guardian's Deep, once Begin has taken him down: where he comes down, over his shoulder
+ *  and from above, the Sentinels kneeling as statues round the stone (the fight's ground before it begins). */
+const DEEP_STANDS: readonly Stand[] = [
+  { name: 'in the Deep over his shoulder', place: (lab) => viewAs(lab, 'third') },
+  { name: 'in the Deep from above', place: (lab) => viewAs(lab, 'top') },
+];
+
 /** Down the crack into the chamber, the quest taken up for it. */
 async function intoChamber(lab: Lab): Promise<void> {
   const records = G.profile.records;
@@ -109,6 +119,90 @@ function standLine(name: string, times: number[], device?: CostDevice): string {
   return `${name}: the GPU ${ms(best)} ms a frame (median ${ms(middle)})${as}`;
 }
 
+/** the frame's parts named under each stand's line, the dearest first: the breakdown says where a slow stand's time
+ *  went (a frame at the way in read 34 ms one run and 8.5 the next, its draws and triangles the same) */
+const PARTS_NAMED = 5;
+
+/** The browser's next frame, by its own clock (the lab's page clock stands still within a frame). */
+function browserFrame(): Promise<void> {
+  return window.__labClock.realFrame();
+}
+
+/** The frame where he stands broken down by its parts (`gpuParts`), its dearest rows as lines under its stand's. */
+async function partsLines(whole: number): Promise<string[]> {
+  const found = await gpuParts(render, browserFrame);
+  if (!found) return ['  the frame by its parts: not timed'];
+  const [head, ...rows] = gpuPartsLines(found, whole);
+  const dearest = [...rows].sort((a, b) => partMs(b) - partMs(a)).slice(0, PARTS_NAMED);
+  return [`  ${head.slice(0, head.indexOf(' (broken down'))}`, ...dearest.map((row) => `  ${row}`)];
+}
+
+/** A breakdown row's time (ms), read off its line (`  name: 1.23 ms, 15%`). */
+function partMs(row: string): number {
+  return Number(/: ([\d.]+) ms/.exec(row)?.[1] ?? 0);
+}
+
+/** Each stand of `stands` placed, settled and timed: its line, or its problem. */
+async function timeStands(lab: Lab, stands: readonly Stand[], options: TrialsCostOptions, lines: string[],
+  problems: string[]): Promise<void> {
+  for (const at of stands) {
+    await at.place(lab);
+    await lab.step(SETTLE, kept);
+    const frame = countedFrame(lab);
+    await drawnWhole(render);
+    const times = await timedRenders(render, FRAMES);
+    if (!times.length) {
+      problems.push(`${at.name}: nothing was timed (the engine's GPU clock gave no times)`);
+      continue;
+    }
+    const drawn = `${frame.draws} draws, ${Math.round(frame.triangles / 1000)}k triangles`;
+    lines.push(`${standLine(at.name, times, options.device)} (${drawn})`);
+    lines.push(...await partsLines(quantile([...times].sort((a, b) => a - b), 0.5)));
+    if (!options.canary) continue;
+    const cost = await costInTurns(() => {}, render, TURNS, (twice) => (twice ? 2 : 1));
+    if (!cost) {
+      problems.push(`canary at ${at.name}: nothing was timed`);
+      continue;
+    }
+    const over = cost.on / cost.off;
+    lines.push(`  canary: the frame drawn twice read ${over.toFixed(2)} times once`);
+    if (over < TWICE_LEAST) problems.push(`canary missed at ${at.name}: drawn twice read ${over.toFixed(2)} times`);
+  }
+}
+
+/** the bytes a texel holds on the GPU, a picture's 8-bit RGBA, and a full chain of smaller levels a third more */
+const TEXEL_BYTES = 4 * (4 / 3);
+/** the textures the Deep's build made named in its line, the most shared first */
+const TEXTURES_NAMED = 6;
+
+/** The textures made as the Deep was built and still held, in a line: their count, texels and bytes. */
+function texturesLine(made: TexturesMade): string {
+  const count = made.now();
+  const texels = count.texels - count.texelsDestroyed;
+  const megabytes = texels * TEXEL_BYTES / (1024 * 1024);
+  const held = made.stillHeld(TEXTURES_NAMED).join(', ');
+  return `the Deep built: ${count.textures - count.destroyed} textures kept on the GPU, `
+    + `${(texels / 1e6).toFixed(2)} M texels, about ${megabytes.toFixed(1)} MB (${held || 'none'})`;
+}
+
+/** The stone's Begin pressed as a player does (the textures its build makes counted), and the Deep's stands timed
+ *  once he's come down in it. */
+async function deepTimed(lab: Lab, options: TrialsCostOptions, lines: string[], problems: string[]): Promise<void> {
+  const seen: Seen = { lines: [], problems: [], moments: [] };
+  const made = new TexturesMade();
+  made.watch();
+  try {
+    if (!await begun(lab, seen)) {
+      problems.push(...seen.problems.map((problem) => `the Deep: ${problem}`));
+      return;
+    }
+    lines.push(texturesLine(made));
+  } finally {
+    made.stop();
+  }
+  await timeStands(lab, DEEP_STANDS, options, lines, problems);
+}
+
 export async function trialsCost(lab: Lab, options: TrialsCostOptions): Promise<Report> {
   await toVillage(lab);
   if (!G.arena.rooms?.trials) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
@@ -127,28 +221,8 @@ export async function trialsCost(lab: Lab, options: TrialsCostOptions): Promise<
   lines.push(`quality ${quality.qualityLevel()}`);
   try {
     await intoChamber(lab);
-    for (const at of STANDS) {
-      await at.place(lab);
-      await lab.step(SETTLE);
-      const frame = countedFrame(lab);
-      await drawnWhole(render);
-      const times = await timedRenders(render, FRAMES);
-      if (!times.length) {
-        problems.push(`${at.name}: nothing was timed (the engine's GPU clock gave no times)`);
-        continue;
-      }
-      const drawn = `${frame.draws} draws, ${Math.round(frame.triangles / 1000)}k triangles`;
-      lines.push(`${standLine(at.name, times, device)} (${drawn})`);
-      if (!options.canary) continue;
-      const cost = await costInTurns(() => {}, render, TURNS, (twice) => (twice ? 2 : 1));
-      if (!cost) {
-        problems.push(`canary at ${at.name}: nothing was timed`);
-        continue;
-      }
-      const over = cost.on / cost.off;
-      lines.push(`  canary: the frame drawn twice read ${over.toFixed(2)} times once`);
-      if (over < TWICE_LEAST) problems.push(`canary missed at ${at.name}: drawn twice read ${over.toFixed(2)} times`);
-    }
+    await timeStands(lab, STANDS, options, lines, problems);
+    await deepTimed(lab, options, lines, problems);
   } finally {
     lab.drawing = drawing;
     if (options.quality) quality.useQuality(level, budget);
