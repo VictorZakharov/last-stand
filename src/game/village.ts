@@ -119,16 +119,20 @@ let heldOn: VillageObject | null = null, held = 0, touchHeld = false;
 /** the door a click or a tap is held on (pressed on it and not let go yet), and that press's pointer: held within
  *  the door's reach, it's held as E is, and let go early, nothing (#924, from play: "to enter a house by click, should
  *  still need to hold the click, same like E"; a click went in at once, so a stray one near a door took him inside) */
-let clickedDoor: VillageObject | null = null, clickedPointer = -1;
+let clickedDoor: VillageObject | null = null, clickedPointer = -1, clickedFrom: [number, number] = [0, 0];
+/** how far (css px) a finger or the mouse may stray from where it pressed a door and still hold it: a finger wobbles, but
+ *  one dragged off is a gesture (the camera's look, a swipe), and lets the door go */
+const HOLD_SLOP = 28;
 /** The touch Use button pressed (`on`) or let go: held at a door, it's held as E is. */
 export function holdUse(on: boolean): void {
   touchHeld = on;
 }
 /** Door `o` pressed by the pointer `pointer` (a click or a tap on it): held from now until that pointer lets go, and
  *  walked to if he's out of its reach, where the hold begins as he comes in it. */
-function holdDoorByPointer(o: VillageObject, pointer: number): void {
+function holdDoorByPointer(o: VillageObject, pointer: number, px: number, py: number): void {
   clickedDoor = o;
   clickedPointer = pointer;
+  clickedFrom = [px, py];
   if (distanceTo(o) < o.reach) return;
   going = null;
   const [x, z] = spotToUse(o);
@@ -463,8 +467,11 @@ function bindPointer(): void {
     e.preventDefault();
     e.stopPropagation();
     // (a house's door is held, by a click or a tap as by E: `holdAt`)
-    if (usedByHolding(o)) holdDoorByPointer(o, e.pointerId);
+    if (usedByHolding(o)) holdDoorByPointer(o, e.pointerId, e.clientX, e.clientY);
     else goUse(o);
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (clickedDoor && e.pointerId === clickedPointer && Math.hypot(e.clientX - clickedFrom[0], e.clientY - clickedFrom[1]) > HOLD_SLOP) letGoOfDoor(e.pointerId);
   }, true);
   window.addEventListener('pointerup', (e) => letGoOfDoor(e.pointerId), true);
   window.addEventListener('pointercancel', (e) => letGoOfDoor(e.pointerId), true);
