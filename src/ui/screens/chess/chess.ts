@@ -534,8 +534,8 @@ function keepBoard(): void {
   if (table) showPosition(g ? g.pos.board : START_BOARD, glide);
 }
 
-/** the piece named under the pointer now (its square), -1: none */
-let named = -1;
+/** the piece named under the pointer now (its square, -1: none) and its name */
+let named = -1, namedAs = '';
 const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
 
 /** The piece the pointer is over named in a small card beside it, its side and kind ("White knight"), while the panel
@@ -555,11 +555,13 @@ function nameUnderPointer(): void {
     return;
   }
   const at = { clientX: x, clientY: y };
-  if (sq !== named) {
-    const p = board[sq]!;
-    const name = `${p.c === 'w' ? 'White' : 'Black'} ${KIND_NAMES[p.k].toLowerCase()}`;
+  const p = board[sq]!;
+  const name = `${p.c === 'w' ? 'White' : 'Black'} ${KIND_NAMES[p.k].toLowerCase()}`;
+  // (named again when the square's piece changes under a still pointer: a take left "Black pawn" on white's pawn)
+  if (sq !== named || name !== namedAs) {
     showTooltipAt({ html: `<div class="tt-card piece-name">${name}</div>`, color: '' }, at);
     named = sq;
+    namedAs = name;
   } else moveTooltip(at);
 }
 
