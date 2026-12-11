@@ -11,7 +11,7 @@ import {
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ARENA } from '../data/balance';
-import { cobblestone, soil, ashlar, granite, limestone, marble, slate, bark, bannerCloth, pbrMaterialMaps, runeCircle } from '../core/textures';
+import { cobblestone, soil, ashlar, granite, limestone, marble, slate, bark, bannerCloth, pbrMaterialMaps } from '../core/textures';
 import { particles, col } from '../fx/particles';
 import { damp, mulberry, rand, TAU } from '../util';
 import { viewMode } from '../core/renderer';
@@ -19,6 +19,7 @@ import { seeThrough, seeThroughFade, seeValue } from '../core/seeThrough';
 import { reliefContext } from '../core/parallax';
 import { buildSky, boxWithUV, buildGrassGeo, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, contactShadows, staticShadow, WALL_R, GATE_W, type Biome, type BiomeBuilder, type EnvColours, type GatePlace, type Portal, type Updater } from './props';
 import { built } from '../entities/models/steps';
+import { GROUND_LEVELS } from './ground';
 
 /** the crypt's environment's colours */
 export const CRYPT_ENV: EnvColours = { sky: [0.3, 0.36, 0.56], panel: [1.0, 1.05, 1.3] };
@@ -33,6 +34,7 @@ import { fireSeat, lengthSeat, whereSat, type Seat } from './seats';
 import { valueNoise3 } from '../core/patterns';
 import { growTree, type Grow, type TreeKind } from './ezTrees';
 import { restartsAt, runPhase } from './runPhase';
+import { buildCryptDais, obeliskGlyphs, SHAFT } from './cryptDais';
 
 /** where the wall's parts are made: in the arena's frame */
 const IDENTITY = new Mat4();
@@ -217,24 +219,8 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const upperM = new Mesh(upper, daisMat); upperM.position.y = 0.175;
   for (const m of [lowerM, upperM]) { m.receiveShadow = true; m.castShadow = true; scene.add(m); }
 
-  // rune circle in the center of the dais
-  const runeMat = new UnlitMaterial({
-    map: runeCircle(7), color: new Color(0x40d0ff).multiplyScalar(0.8),
-    transparent: true, blending: AdditiveBlending, depthWrite: false,
-  });
-  const rune = new Mesh(shapes.plane(8, 8).rotateX(-Math.PI / 2), runeMat);
-  rune.position.y = ARENA.daisHeight + 0.02;
-  scene.add(rune);
-  const eased = runPhase({ calm: 0 });
-  let calmTarget = 0;
-  updaters.push((dt: number, t: number) => {
-    eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
-    const calm = eased.calm;
-    const pulse = 0.55 + Math.sin(t * 1.6) * 0.15;
-    // calm (lobby / between waves) brightens the circle slightly; keep the peak modest for bloom
-    runeMat.color.setRGB(0.25, 0.8, 1.0).multiplyScalar(pulse * (0.6 + calm * 0.9));
-    rune.rotation.y = t * 0.03;
-  });
+  // its kerbs, its inlay and the circle cut in it (cryptDais.ts)
+  const setCalm = buildCryptDais(scene, graniteMat, updaters);
 
   // obelisks at the dais corners
   const obeliskGeo = buildObeliskGeo();
@@ -248,12 +234,10 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     ob.position.set(x, ARENA.daisHeight, z);
     ob.castShadow = ob.receiveShadow = true;
     g.add(ob);
-    // glowing glyph strips on the two outward faces
-    for (const [fx, fz] of [[sx, 0], [0, sz]]) {
-      const strip = new Mesh(shapes.box(fx ? 0.02 : 0.12, 1.6, fz ? 0.02 : 0.12), glyphMat);
-      strip.position.set(x + fx * 0.5, ARENA.daisHeight + 2.0, z + fz * 0.5);
-      g.add(strip);
-    }
+    // a column of glowing glyphs up each face, each obelisk's its own (cryptDais.ts)
+    const glyphs = new Mesh(obeliskGlyphs(40 + sx * 2 + sz), glyphMat);
+    glyphs.position.copy(ob.position);
+    g.add(glyphs);
     obstacles.push({ x, z, r: 0.95, h: 6, mark: { shape: 'obelisk' } });
     breakable.add(obstacles.length - 1, 60, 0x4a4a58, groupLook(g, updaters, updaters.length));
   }
@@ -551,7 +535,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     wall,
     props: breakable.list,
     portals,
-    setCalm(v: number) { calmTarget = v; },
+    setCalm,
     update(dt: number, t: number) { for (const u of updaters) u(dt, t); },
     roll(seed: number) { if (rolledSeed === seed) return; rolledSeed = seed; rollColumns(columns, seed); },
     rollAhead(seed: number) { return columnsAhead(columns, seed); },
@@ -637,12 +621,22 @@ export function bannerGeo(rng: () => number): Geometry {
   return g.rotateY(Math.PI);
 }
 
+/** An obelisk, its foot on the dais's top: a base reaching down to the step where it overhangs the top's edge (from it,
+ *  it hung 17 cm over the step), a lip, a plinth under a cornice, the tapering shaft (`SHAFT`, its faces carved:
+ *  `obeliskGlyphs`), a collar and its pyramidion, flat-shaded (shaded smooth, its four faces read as one round). */
 function buildObeliskGeo(): Geometry {
-  const base = boxWithUV(1.7, 0.5, 1.7, 0.6); base.translate(0, 0.25, 0);
-  const plinth = boxWithUV(1.3, 0.35, 1.3, 0.6); plinth.translate(0, 0.67, 0);
-  const shaft = shapes.cylinder(0.5, 0.72, 4.2, 4, 1).rotateY(Math.PI / 4); shaft.translate(0, 2.95, 0);
-  const cap = shapes.cone(0.55, 0.9, 4).rotateY(Math.PI / 4); cap.translate(0, 5.5, 0);
-  return mergeGeometries([base, plinth, shaft, cap].map((g) => g.toNonIndexed()));
+  const step = ARENA.daisHeight - GROUND_LEVELS[1];
+  const box = (w: number, from: number, to: number) => boxWithUV(w, to - from, w, 0.6).translate(0, (from + to) / 2, 0);
+  const square = (top: number, foot: number, from: number, to: number) =>
+    shapes.cylinder(top, foot, to - from, 4, 1).rotateY(Math.PI / 4).translate(0, (from + to) / 2, 0);
+  const parts = [
+    box(1.7, -step, 0.45), box(1.78, 0.45, 0.52), box(1.3, 0.52, 0.82), box(1.42, 0.82, 0.88),
+    square(SHAFT.head, SHAFT.foot, SHAFT.from, SHAFT.to), square(0.62, 0.62, SHAFT.to - 0.06, SHAFT.to + 0.08),
+    shapes.cone(0.56, 0.9, 4).rotateY(Math.PI / 4).translate(0, SHAFT.to + 0.08 + 0.45, 0),
+  ];
+  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** A column's base's mouldings over its plinth, from the plinth's top (m): a torus, a hollow under a fillet, and a
