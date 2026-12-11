@@ -141,6 +141,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   read off the page, the choice's buttons were 1 px boxes in the window's corner.
 - `lab.ts`: a key held through a picture is put in `lab.keysHeld` (the game's name, `altleft`): every frame then holds it, `screen`'s own too, which hold no keys otherwise. `cursor --parts world` pictured the Alt cursor with Alt let go, the cursor hidden, and held again it came back at the crosshair, so its click landed in the screen's middle.
 - `lab.ts`: the engine's own checks of its frame after the load are held (`holdFrameChecks` in `src/engine/said.ts`): each reads the frame back from the GPU, and on a page booted for a command they fell in its first measure, a frame of 33 ms on the lent 4080 laptop where its frames took 2 to 6, and `heroesStandInPieces` failed alone and on main. `lab rustcheck` checks frames itself.
+- `lab.ts`: each set-up rolls the run's props from one seed (`PROPS_SEED`, `G.arena.rollProps`), whatever seed the run started with: the run's own is drawn by `Math.random` as main.ts loads (`nextSeed`), and two boots of one tree broke the crypt's columns otherwise, a fight's picture there differing in some 2.8% of its pixels from the same commit's (#1249; the village's leaves and flames 0.03%). A command that wants the run's props as a player meets them rolls them itself after its set-up (`columns`, by its own seeds).
 - `levelCost.ts`, `levelDrawn.ts`, `levelSwitch.ts`, `lightReached.ts`: the notes of the measures that set a
   quality level in play (a level's cost against itself, a level waited for till it's drawn, a switch that leaves no
   draw out), a bullet a module, are [`LEVELS.md`](LEVELS.md), moved out of this file as it passed 60k characters
@@ -170,7 +171,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   so each is made again in the buffers it has, as in play); the time and where he stood are put back and the fields
   let go as it ends. The hashes are lines of their own and say nothing a run changes, so `--ab` names the fields a
   change moved; the times are lines apart, which differ from run to run. The run's props are rolled with a seed of
-  its own: each boot rolls its own, and the first A/B's Thornwood lines differed for two arenas, not for the change.
+  its own: each boot rolls its own, and the first A/B's Thornwood lines differed for two arenas, not for the change
+  (every set-up now rolls them with the same seed, `lab.ts`'s `PROPS_SEED`; this command's roll is kept for a tree
+  from before it).
   Its first use was the review of #1243 (the heap keyed by the cost pushed): on the lent 4080 laptop a field took
   1.05 to 3.5 ms on main, a big foe's three times a small one's, and 0.55 to 0.83 ms with it, every hash the same.
 - `odoGems.ts`: the bowl's gems are 5 px each from the game's own cameras over the shoulder or from above, the hero

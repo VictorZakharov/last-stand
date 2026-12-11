@@ -294,6 +294,9 @@ function runEveryFrame(): void {
 const SETUP_SEED = 0x2545f491;
 /** the seed each command starts them from */
 const COMMAND_SEED = 0x1b873593;
+/** the seed each set-up rolls the run's props with (the crypt's broken columns, the Thornwood's stumps): the one
+ *  `navfield` and `navgrid` roll them with */
+const PROPS_SEED = 1234;
 /** the game's clock at a set-up on a page booted for it, s (the idle's sway runs on it): past any moment the run's
  *  start reaches (at 5 s it never applied: the start had taken the clock past it, by as many frames as it took); a
  *  later set-up takes it on to the next whole multiple of it, so the idle is at the same moment whatever ran before
@@ -835,6 +838,11 @@ export class Lab {
     if (this.afresh && this.setUpBefore) await this.runAfresh();
     else await this.enterRun();
     this.setUpBefore = true;
+    // (the run's props rolled from one seed, whatever the run started with: a run's seed is drawn by `Math.random` as
+    // main.ts loads (`nextSeed`), after however many numbers the boot drew before it, so two boots of one tree broke
+    // the crypt's columns otherwise, and a picture of a fight there
+    // differed in some 2.8% of its pixels from the same commit's, #1249; a tree from before `rollProps` rolls none)
+    (G.arena as { rollProps?: (seed: number) => void }).rollProps?.(PROPS_SEED);
     this.foes.clear();
     this.lifeShare = 1;
     this.keepUp = [() => holdTheWave(this.foes), this.keepHeroUp];
