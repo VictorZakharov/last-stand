@@ -1,0 +1,197 @@
+// The war table's card (#995): the village's card (ui/villageCard.ts `#vcard`) on the portal's page, as the ghost's is,
+// the training grounds' field and rules on one side and the battle's host on the other: how many foes (a step of
+// `WAR_TABLE.foes`), how mighty (`might`: their life and their blows), how often a champion comes, the wave's boss or
+// none, and which of the battleground's foes come (each a chip, at least one). A line under both says what the battle
+// comes to, and Begin the Battle starts it (the training grounds' start, `#btn-start`, the knobs riding its options:
+// game/warTable.ts). The host sets it up; a co-op guest's card shows the host's, and picks nothing. From the issue:
+// "Add Custom Game Mode With Customizable Waves"; from play, "Make sure menus look amazing, and well thought out".
+import { G } from '../state';
+import { bossOfWave, type BiomeId } from '../data/biomes';
+import { ENEMIES, FOE_ENTRIES, type EnemyId } from '../data/enemies';
+import { customGroups, foesAbout, rosterOf, usualKnobs, waveTerms, WAR_TABLE, type KnobStep, type MightStep } from '../data/warTable';
+import { partyScale } from '../data/balance';
+import { chooseWarTable, setWarKnobs, warKnobs } from '../game/warTable';
+import { villageUse } from '../game/villageUses';
+import { isGuest } from '../net/role';
+import { session } from '../net/session';
+import { sfx } from '../core/audio';
+import { lobbyChoiceChanged, onLobbyRender, openPanels, selectedTrainingOpts, selectedWave, selectTraining } from './menus';
+import { showVillageCard, villageCardOf } from './villageCard';
+import type { WaveKnobs } from '../types';
+
+declare module '../data/village' {
+  interface VillageUses { warTable: true }
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
+
+// (used, the table's battle is the lobby's: the training grounds' run with the table's knobs, the host's told the room)
+villageUse('warTable', {
+  use(o) {
+    if (!isGuest()) {
+      chooseWarTable(true);
+      selectTraining(true);
+    }
+    openPanels(null);
+    showVillageCard(o);
+    if (!isGuest()) lobbyChoiceChanged();
+  },
+  shows: (o) => villageCardOf() === o,
+});
+
+/** Whether the war table's card is the one up. */
+const shown = (): boolean => villageCardOf()?.use === 'warTable';
+
+/** The knobs the card shows: the host's (a guest's, off the room), the wave as a run fights it where the host holds
+ *  no battle of the table's. */
+function knobsShown(): WaveKnobs {
+  if (!isGuest()) return warKnobs();
+  return (session.training ? selectedTrainingOpts().knobs : undefined) ?? usualKnobs();
+}
+
+/** The host changed a knob: kept, the lobby drawn and the room told. */
+function change(k: WaveKnobs): void {
+  if (isGuest()) return;
+  sfx.click();
+  setWarKnobs(k);
+  lobbyChoiceChanged();
+}
+
+/** Every control of the card wired once: the steppers, the champions' and the boss's rows. */
+function wire(): void {
+  for (const [id, key, list] of [['war-foes', 'foes', WAR_TABLE.foes], ['war-might', 'might', WAR_TABLE.might]] as const) {
+    $(`#${id}`).querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      b.onclick = () => {
+        const k = warKnobs();
+        const to = Math.min(Math.max(k[key] + Number(b.dataset.d), 0), list.length - 1);
+        if (to !== k[key]) change({ ...k, [key]: to });
+      };
+    });
+  }
+  $('#war-champions').querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    b.onclick = () => change({ ...warKnobs(), champions: Number(b.dataset.v) });
+  });
+  $('#war-boss').querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    b.onclick = () => change({ ...warKnobs(), boss: b.dataset.v === '1' });
+  });
+}
+
+/** A stepper's value: its step's name, and what it multiplies, small. */
+function drawStep(id: string, html: string, at: number, last: number): void {
+  const box = $(`#${id}`), val = $('.wv-val', box);
+  if (val.innerHTML !== html) val.innerHTML = html;
+  const guest = isGuest();
+  box.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    const dis = guest || (Number(b.dataset.d) < 0 ? at <= 0 : at >= last);
+    if (b.disabled !== dis) b.disabled = dis;
+  });
+}
+
+/** A segmented row's buttons marked: the chosen one lit, all of them dead for a guest. */
+function mark(row: HTMLElement, chosen: string): void {
+  row.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    const on = b.dataset.v === chosen;
+    if (b.classList.contains('active') !== on) b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+    if (b.disabled !== isGuest()) b.disabled = isGuest();
+  });
+}
+
+/** `n` as the card writes a multiplier: ×2, ×1.5. */
+const times = (n: number): string => `×${Number(n.toFixed(2))}`;
+
+/** the battleground whose foes the roster's chips are */
+let rosterFor: BiomeId | null = null;
+
+/** The roster's chips, one for each of the battleground's foes (its name over its part in a wave), lit while it comes:
+ *  made afresh for another battleground, marked otherwise. The last lit one can't be put out. */
+function drawRoster(biome: BiomeId, kinds: readonly EnemyId[] | null): void {
+  const box = $('#war-roster');
+  const roster = rosterOf(biome);
+  if (rosterFor !== biome) {
+    rosterFor = biome;
+    box.innerHTML = '';
+    for (const id of roster) {
+      const chip = document.createElement('button');
+      chip.className = 'war-kind';
+      chip.dataset.k = id;
+      const name = document.createElement('span');
+      name.className = 'wk-name';
+      name.textContent = ENEMIES[id].name;
+      const role = document.createElement('span');
+      role.className = 'wk-role';
+      role.textContent = FOE_ENTRIES[id].note?.role ?? '';
+      chip.append(name, role);
+      chip.onclick = () => {
+        const k = warKnobs(), all = rosterOf(G.arena.biome);
+        const now = k.kinds?.filter((x) => all.includes(x)) ?? all;
+        const next = now.includes(id) ? now.filter((x) => x !== id) : all.filter((x) => x === id || now.includes(x));
+        if (!next.length) return;
+        change({ ...k, kinds: next.length === all.length ? null : next });
+      };
+      box.append(chip);
+    }
+  }
+  const on = kinds?.filter((x) => roster.includes(x)) ?? roster;
+  const lit = on.length ? on : roster;
+  box.querySelectorAll<HTMLButtonElement>('.war-kind').forEach((chip) => {
+    const isOn = lit.includes(chip.dataset.k as EnemyId);
+    if (chip.classList.contains('on') !== isOn) chip.classList.toggle('on', isOn);
+    chip.setAttribute('aria-pressed', String(isOn));
+    chip.title = isOn ? (lit.length === 1 ? 'The last foe left: one kind must come' : 'Comes in this battle: click to leave it out')
+      : 'Left out: click to bring it';
+    const dis = isGuest() || (isOn && lit.length === 1);
+    if (chip.disabled !== dis) chip.disabled = dis;
+  });
+}
+
+/** The card's war table rows drawn as the lobby's choice stands (the host's, or the room's for a guest). */
+function renderWarTable(): void {
+  if (!shown()) return;
+  const guest = isGuest(), k = knobsShown(), t = waveTerms(k);
+  const biome = (guest ? session.biome : null) ?? G.arena.biome;
+  const wave = guest ? session.wave : selectedWave();
+  const foes: KnobStep = WAR_TABLE.foes[Math.min(k.foes, WAR_TABLE.foes.length - 1)];
+  const might: MightStep = WAR_TABLE.might[Math.min(k.might, WAR_TABLE.might.length - 1)];
+  drawStep('war-foes', `${foes.name} <small>${times(foes.mult)}</small>`, k.foes, WAR_TABLE.foes.length - 1);
+  drawStep('war-might', might.life === 1 ? might.name : `${might.name} <small>${times(might.life)}</small>`, k.might,
+    WAR_TABLE.might.length - 1);
+  mark($('#war-champions'), String(Math.min(k.champions, WAR_TABLE.champions.length - 1)));
+  // (a boss wave names its boss, to keep or send away; another wave has none to choose)
+  const boss = bossOfWave(biome, wave);
+  const bossRow = $('#war-boss');
+  bossRow.classList.toggle('hidden', !boss);
+  if (boss) {
+    const name = $<HTMLButtonElement>('button[data-v="1"]', bossRow);
+    if (name.textContent !== boss.short) name.textContent = boss.short;
+    mark(bossRow, k.boss ? '1' : '0');
+  }
+  const none = $('.war-noboss');
+  none.classList.toggle('hidden', !!boss);
+  const noneSays = `None on wave ${wave}`;
+  if (none.textContent !== noneSays) none.textContent = noneSays;
+  drawRoster(biome, t.kinds);
+  $('#war-sum').textContent = summary(biome, wave, k, !!boss && t.boss ? boss.short : null);
+}
+
+/** What the battle comes to, in a line: about how many foes, in how many groups, led by its boss; whether their
+ *  might's blows land; and what it stakes. A guest's while the host holds another choice says so. */
+function summary(biome: BiomeId, wave: number, k: WaveKnobs, boss: string | null): string {
+  if (isGuest() && !(session.training && selectedTrainingOpts().knobs)) return 'The host sets up the battle at the war table.';
+  const party = partyScale(Math.max(1, G.players.length)).foes;
+  const foes = Math.round(foesAbout(biome, wave, k) * party);
+  const groups = customGroups(wave, waveTerms(k).foes);
+  const led = boss ? `, led by ${boss}` : '';
+  const harmless = !selectedTrainingOpts().harm && k.might !== WAR_TABLE.usual.might ? ' Their blows land only with Foe damage on.' : '';
+  return `About ${foes} foes in ${groups} ${groups === 1 ? 'group' : 'groups'}${led}.${harmless} No loot, score or progress.`;
+}
+
+onLobbyRender(renderWarTable);
+
+let wired = false;
+/** The card shown for the war table (ui/villageCard.ts): its controls wired the first time, its rows drawn afresh. */
+export function showWarTable(): void {
+  if (!wired) { wired = true; wire(); }
+  rosterFor = null;
+  renderWarTable();
+}

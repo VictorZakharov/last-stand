@@ -832,7 +832,26 @@ export interface TrainingOpts {
   inf: boolean;
   /** ghostly shades (on): off fights in their own skins, to test high waves as the player sees them */
   ghosts: boolean;
+  /** a custom battle's wave (the war table's, data/warTable.ts; #995): unset, the wave as a run fights it */
+  knobs?: WaveKnobs;
 }
+
+/** A custom battle's wave as the war table sets it up (data/warTable.ts `WAR_TABLE`): how many foes (a step of
+ *  `foes`), how hard they are to fell and hit (`might`), how often a champion comes (`champions`), the wave's boss
+ *  or none, and which of the battleground's foes come (none set: all of them). */
+export interface WaveKnobs { foes: number; might: number; champions: number; boss: boolean; kinds: EnemyId[] | null }
+
+/** `m's` wave knobs as told over the link, cleaned (steps whole numbers, ids words; the run reads them against its
+ *  lists), or none. */
+const readKnobs = (m: unknown): WaveKnobs | undefined => {
+  if (!m || typeof m !== 'object') return undefined;
+  const k = m as Partial<Record<keyof WaveKnobs, unknown>>;
+  const step = (v: unknown, usual: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), 0), 9) : usual);
+  const kinds = Array.isArray(k.kinds)
+    ? (k.kinds.filter((id) => typeof id === 'string' && /^[a-z]{1,24}$/.test(id)).slice(0, 12) as EnemyId[]) : null;
+  return { foes: step(k.foes, 1), might: step(k.might, 1), champions: step(k.champions, 1), boss: k.boss !== false,
+    kinds: kinds?.length ? kinds : null };
+};
 
 /** Training as the ghost offers it: the shades fight back, no cheats. */
 export const fairTrainingOpts = (): TrainingOpts => ({ harm: true, noCd: false, inf: false, ghosts: true });
@@ -840,5 +859,6 @@ export const fairTrainingOpts = (): TrainingOpts => ({ harm: true, noCd: false, 
 /** `m's` training options as told over the link, cleaned: harm and ghosts stay on unless switched off. */
 export const readTrainingOpts = (m: unknown): TrainingOpts => {
   const o = (m ?? {}) as Partial<TrainingOpts>;
-  return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true, ghosts: o.ghosts !== false };
+  const knobs = readKnobs(o.knobs);
+  return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true, ghosts: o.ghosts !== false, ...(knobs ? { knobs } : {}) };
 };

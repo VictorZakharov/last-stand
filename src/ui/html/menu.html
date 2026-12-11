@@ -179,11 +179,14 @@
       </div>
     </div>
     <!-- the card a village object opens (ui/villageCard.ts): a portal's starting wave and its way in, the chronicle's
-         save slots -->
+         save slots; the war table's custom battle (ui/warTable.ts) on the portal's page, its knobs beside the field -->
     <div id="vcard" class="panel hidden" role="dialog" aria-labelledby="vc-title">
       <div class="vc-title" id="vc-title"></div>
       <div class="vc-sub"></div>
       <div class="vc-page" data-page="portal">
+        <div class="vc-body">
+        <div class="vc-field">
+        <div class="war-head vc-war hidden">The field</div>
         <div class="biome-row vc-grounds hidden"><span class="br-label">Battleground</span>
           <div class="seg" id="opt-biome"></div>
         </div>
@@ -192,6 +195,7 @@
             <button data-d="-1000" aria-label="First wave">&laquo;</button><button data-d="-1" aria-label="Earlier wave">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="Later wave">&rsaquo;</button><button data-d="1000" aria-label="Best wave">&raquo;</button>
           </div>
         </div>
+        <div class="war-head vc-war hidden">The rules</div>
         <div class="tg-grid vc-grounds hidden">
           <div class="tg-cell"><span class="br-label">Foe damage</span>
             <div class="seg" id="opt-harm"><button data-v="1">On</button><button data-v="0">Off</button></div>
@@ -206,6 +210,27 @@
             <div class="seg" id="opt-ghost"><button data-v="1">On</button><button data-v="0">Off</button></div>
           </div>
         </div>
+        </div>
+        <div class="war-host vc-war hidden">
+          <div class="war-head">The host</div>
+          <div class="biome-row"><span class="br-label">Foes</span>
+            <div class="seg war-step" id="war-foes"><button data-d="-1" aria-label="Fewer foes">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="More foes">&rsaquo;</button></div>
+          </div>
+          <div class="biome-row"><span class="br-label">Might</span>
+            <div class="seg war-step" id="war-might"><button data-d="-1" aria-label="Weaker foes">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="Stronger foes">&rsaquo;</button></div>
+          </div>
+          <div class="biome-row"><span class="br-label">Champions</span>
+            <div class="seg" id="war-champions"><button data-v="0">None</button><button data-v="1">Usual</button><button data-v="2">Many</button></div>
+          </div>
+          <div class="biome-row"><span class="br-label">Boss</span>
+            <div class="seg" id="war-boss"><button data-v="1"></button><button data-v="0">None</button></div>
+            <span class="war-noboss"></span>
+          </div>
+          <div class="war-head">The foes</div>
+          <div class="war-roster" id="war-roster"></div>
+        </div>
+        </div>
+        <p class="vc-war hidden" id="war-sum" role="status"></p>
         <button class="btn primary big" id="btn-start">Enter</button>
         <div class="vc-training hidden">
           <p>Your training isn't finished. Walk the village first: its tracker says what's left.</p>

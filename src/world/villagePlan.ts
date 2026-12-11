@@ -3,7 +3,8 @@
 // mask and the trees all read one plan: grass and trees go wherever nothing's built or trodden.
 import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
 import {
-  CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
+  CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, WAR_TABLE_SPOT,
+  YARD, worldToYard,
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -188,6 +189,7 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
+  if (Math.hypot(x - WAR_TABLE_SPOT.x, z - WAR_TABLE_SPOT.z) < 2.2 + pad) return true;
   if (roadLines.some((r) => toPolyline(x, z, r.line) < r.width / 2 + 0.8 + pad)) return true;
   return inWay(x, z, pad);
 }

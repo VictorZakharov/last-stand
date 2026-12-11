@@ -6,6 +6,7 @@ import { dialog } from './dialogs';
 import { G } from '../state';
 import { holdToConfirm, resetHold } from './holdButton';
 import { trainingPending } from '../game/training';
+import { warKnobs, warTableChosen } from '../game/warTable';
 import { restartTutorial, startStation, stationDone, stationSteps, tutorialStepDone } from '../game/tutorial';
 import { TUTORIAL } from '../data/tutorial';
 import { SLOTS, SLOT_INFO } from '../data/items';
@@ -724,7 +725,11 @@ export function markNew(items: Item[]): void { for (const it of items) newIds.ad
 
 /** The portal's card: its battleground's starting wave and its way in (a co-op guest sees the host's, and its way in
  *  waits for it). */
-export function renderLobbyOptions(): void { renderStart(); renderWaveOptions(); renderTrainingOpts(); }
+export function renderLobbyOptions(): void { renderStart(); renderWaveOptions(); renderTrainingOpts(); for (const f of lobbyRenders) f(); }
+/** what else draws the lobby's choice as it's drawn (the war table's card, ui/warTable.ts) */
+const lobbyRenders: (() => void)[] = [];
+/** `f` drawn with the lobby's choice from now on. */
+export const onLobbyRender = (f: () => void): void => { lobbyRenders.push(f); };
 
 /** Write `el.textContent` only when it differs (writing the same string still fires a MutationRecord). */
 const setText = (el: Element, text: string): void => { if (el.textContent !== text) el.textContent = text; };
@@ -754,8 +759,9 @@ function renderStart(): void {
   if (start.disabled !== disabled) start.disabled = disabled;
   const host = guest && session.biome ? ` (the host chose ${BIOMES[session.biome].title})` : '';
   setText(start, guest ? (partnerInRun() ? 'The host is in a run' : `The host starts the run${host}`)
-    : busy ? 'Your partner is still in a run' : grounds ? 'Enter the Training Grounds' : `Enter ${BIOMES[G.arena.biome].title}`);
-  const title = grounds ? 'Replay any wave. No loot, score or progress.' : '';
+    : busy ? 'Your partner is still in a run' : grounds && warTableChosen() ? 'Begin the Battle'
+      : grounds ? 'Enter the Training Grounds' : `Enter ${BIOMES[G.arena.biome].title}`);
+  const title = grounds ? `${warTableChosen() ? 'Your battle, as the table has it' : 'Replay any wave'}. No loot, score or progress.` : '';
   if (start.title !== title) start.title = title;
   // (the ghost's card picks the battleground; a portal's is its own)
   const biome = guest ? session.biome : G.arena.biome;
@@ -789,7 +795,12 @@ let groundsHarm = true, groundsNoCd = false, groundsInf = false, groundsGhosts =
 /** The training options in force: the host's (a guest reads them off the room), the ghost's own solo. */
 export const selectedTrainingOpts = (): TrainingOpts =>
   isGuest() ? readTrainingOpts(session.topts)
-    : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts };
+    : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts, ...(warTableChosen() ? { knobs: warKnobs() } : {}) };
+/** The lobby's choice changed off this module (the war table's knobs): the lobby and the guests shown. */
+export function lobbyChoiceChanged(): void {
+  renderLobbyOptions();
+  hooks.lobbyChanged();
+}
 /** The ghost's card picked an option: the lobby and the guests shown. */
 export function pickTrainingOpts(harm: boolean, noCd: boolean, inf: boolean, ghosts: boolean): void {
   if (isGuest() || (harm === groundsHarm && noCd === groundsNoCd && inf === groundsInf && ghosts === groundsGhosts)) return;
@@ -828,7 +839,7 @@ export function offerStartsUpTo(wave: number): void {
 function stepWave(d: number): void {
   if (isGuest()) return;   // the host picks
   const w = Math.min(Math.max(startWave + d, 1), maxWave);
-  if (w !== startWave) { startWave = w; renderWaveOptions(); hooks.lobbyChanged(); }
+  if (w !== startWave) { startWave = w; renderWaveOptions(); for (const f of lobbyRenders) f(); hooks.lobbyChanged(); }
 }
 
 let lastWaveHTML = '';

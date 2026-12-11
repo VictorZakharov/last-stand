@@ -13,6 +13,8 @@ import { RUN, COOP, partyScale } from '../data/balance';
 import { WAVES, LOOT } from '../data/waves';
 import { ENEMIES, HERO, SCALING } from '../data/enemies';
 import { BIOMES, bossOfWave, isBossWave } from '../data/biomes';
+import { customGroups, customPool, WAR_TABLE } from '../data/warTable';
+import { customSub, customTerms, trainingLabel } from './warTable';
 import { spawnEnemy } from '../entities/spawner';
 import { inObstacle, resolveWorld } from '../world/collision';
 import { clearEnemies, forgetFrustum, RISE_TIME } from '../entities/enemy';
@@ -217,7 +219,7 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   }
   G.arena.setCalm(0);
   const biome = BIOMES[G.arena.biome];
-  ui.banner(`${training ? 'Training · ' : ''}Wave ${wave}`, training
+  ui.banner(`${training ? `${trainingLabel()} · ` : ''}Wave ${wave}`, training
     ? trainingSub()
     : bossOfWave(G.arena.biome, wave)?.banner ?? `${biome.title} · Survive the onslaught`);
 }
@@ -233,8 +235,8 @@ function watchFromStart(r: RunState): void {
   ui.banner(`Spectating · Wave ${r.wave}`, `${BIOMES[G.arena.biome].title} · Your party fights on`);
 }
 
-/** A training wave's banner line: nothing at stake but the wave. */
-export const trainingSub = (): string => 'No loot or score';
+/** A training wave's banner line: nothing at stake but the wave (a custom battle's knobs before it). */
+export const trainingSub = (): string => customSub('No loot or score');
 
 /** A run at its start. */
 const blankRun = (wave: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()): RunState => ({
@@ -277,22 +279,25 @@ function rememberReached(): void {
 /** The players still in the run (standing or downed). */
 const inRun = (): Player[] => G.players.filter((p) => p.inRun);
 
-/** The wave's foes but its boss (`bossOf`), in groups. */
+/** The wave's foes but its boss (`bossOf`), in groups: a custom battle's (the war table's, game/warTable.ts) of the
+ *  kinds it chose, more or fewer of them in more or fewer groups, champions more or less often. */
 function buildWave(w: number): SpawnUnit[][] {
   const r = G.run!;
-  const pool = BIOMES[G.arena.biome].pool(w);
+  const custom = customTerms();
+  const pool = custom ? customPool(G.arena.biome, w, custom.kinds) : BIOMES[G.arena.biome].pool(w);
   // a party meets more foes (and more life on each: `spawnGroup`)
-  let budget = WAVES.budget(w) * partyScale(r.party).foes;
+  let budget = WAVES.budget(w) * partyScale(r.party).foes * (custom?.foes ?? 1);
+  const heroChance = Math.min(custom ? WAR_TABLE.championsMost : 1, WAVES.heroChance(w) * (custom?.champions ?? 1));
   const units: SpawnUnit[] = [];
-  if (isBossWave(w)) budget *= 0.55;
+  if (isBossWave(w) && custom?.boss !== false) budget *= 0.55;
   while (budget > 0) {
     const type = weighted(pool);
     budget -= ENEMIES[type].cost;
     // heavies (slammers) become heroes more often
-    units.push({ type, hero: Math.random() < WAVES.heroChance(w) * (ENEMIES[type].ai === 'slam' ? 0.5 : 0.25) });
+    units.push({ type, hero: Math.random() < heroChance * (ENEMIES[type].ai === 'slam' ? 0.5 : 0.25) });
   }
   // split into groups
-  const groups = WAVES.groups(w);
+  const groups = custom ? customGroups(w, custom.foes) : WAVES.groups(w);
   const out: SpawnUnit[][] = Array.from({ length: groups }, () => []);
   units.forEach((u, i) => out[i % groups].push(u));
   return out.filter((g) => g.length);
@@ -301,7 +306,7 @@ function buildWave(w: number): SpawnUnit[][] {
 /** The wave's boss, on a boss wave (data/biomes.ts `bossOfWave`): its twin where one rises with it, and its guards where
  *  it comes as an encounter. */
 function bossOf(w: number): SpawnUnit[] | null {
-  const boss = bossOfWave(G.arena.biome, w);
+  const boss = customTerms()?.boss === false ? null : bossOfWave(G.arena.biome, w);
   if (!boss) return null;
   const twin = boss.twin ? [{ type: boss.twin, hero: false }] : [];
   const guards = Array.from({ length: boss.guards?.count ?? 0 }, (_, i) => ({ type: boss.guards!.id, hero: false, guard: true, at: boss.guards!.at?.[i] }));
@@ -631,7 +636,7 @@ export function startNextWave(): void {
   // (a game whose player didn't vote, out of the run and watching, readies the boss now: game/bossReady.ts)
   void readyNextBoss(r.wave);
   const boss = bossOfWave(G.arena.biome, r.wave);
-  ui.banner(`${r.training ? 'Training · ' : ''}Wave ${r.wave}`, r.training
+  ui.banner(`${r.training ? `${trainingLabel()} · ` : ''}Wave ${r.wave}`, r.training
     ? trainingSub()
     : boss?.banner ?? 'Hold the line');
 }
@@ -679,7 +684,7 @@ function holdTrainingFall(): void {
   const r = G.run;
   if (!r || !r.training || r.phase === 'over' || r.trainingHold) return;
   r.trainingHold = true;
-  runHooks.banner(`Training · Wave ${r.wave}`, 'The shades stand down · Rise, begin again, or leave');
+  runHooks.banner(`${trainingLabel()} · Wave ${r.wave}`, 'The shades stand down · Rise, begin again, or leave');
   if (!fightGuest()) {
     ui.showSummary({
       training: true, fall: true, outcome: 'dead', wave: r.wave, score: Math.round(r.score), kills: r.kills,
