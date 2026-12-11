@@ -8,6 +8,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 ## At a glance
 
 <!-- made by `npm run lab -- docs` from each command's module: edit those, not this list -->
+- `aimline`: the ranger's aim line against the arrow it starts from (from the owner's screenshots of the line crossing his torso, off the arrow): each bow base drawn and the aim whipped across 120, -100 and 40 degrees; on every frame the line's first point must stand within 3 cm of the nocked arrow's middle as posed that frame, and once the pose has settled its direction within 1 degree of the arrow's (`--canary`: the line made before the pose, as it was, which must be caught)
 - `ales`: the three beers of the tavern (Oakheart Ale, Quickstep Cider, Bramblebite Bitter): each served and drunk by E, a new one taking the place of the last, then in a run the health, walk and hit of the hero under each against none (5% on its own figure alone), their mugs pictured side by side and the replies of Bertram within the window (`--canary`: each beer left out as it is measured)
 - `armik`: the engine's arm IK held to the script's: every solve done both ways as the hero stands, walks, attacks, casts each skill and sits, over the shoulder and through the eyes, every joint compared
 - `audio-load`: live Web Audio during a particle-heavy 20 FPS fight fixture. Counts overlapping sources, finished feedback loops, and whether music and important cues still play (in full: [`commands/audio-load.md`](commands/audio-load.md))

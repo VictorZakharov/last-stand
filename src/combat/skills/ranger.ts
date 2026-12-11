@@ -355,12 +355,16 @@ function swingPreviewCeiling(player: Player, origin: Vec3, target: Vec3): number
  *  (no weaker than the least draw, as it would leave), shown through `fx/aimLaser`. */
 function previewShot(player: Player, def: BowDef, k: number, radius: number, pierce: boolean): void {
   if (!player.local) return;
-  const target = player.shotAim, origin = loosedFrom(player, target).clone();
-  const v = arrowSpeed(def, Math.max(k, def.minDraw ?? 0));
-  const { yaw, pitch } = releaseAngles(origin, target, v);
-  const paths = [];
-  for (let i = 0; i < def.missiles; i++) paths.push(flightPath(origin, shotDir(yaw + (i - (def.missiles - 1) / 2) * def.spread, pitch), v, radius, pierce));
-  showLaser(paths, player.bowAimHandoff || player.bowAtContact, swingPreviewCeiling(player, origin, target));
+  // (shown once the pose is made this frame, `Player.afterPose`: from the arrow as the frame shows it, where it started
+  // from last frame's, a line off the arrow by as far as the arrow moved in a frame: 21 cm in a quick turn, `lab aimline`)
+  player.afterPose = () => {
+    const target = player.shotAim, origin = loosedFrom(player, target).clone();
+    const v = arrowSpeed(def, Math.max(k, def.minDraw ?? 0));
+    const { yaw, pitch } = releaseAngles(origin, target, v);
+    const paths = [];
+    for (let i = 0; i < def.missiles; i++) paths.push(flightPath(origin, shotDir(yaw + (i - (def.missiles - 1) / 2) * def.spread, pitch), v, radius, pierce));
+    showLaser(paths, player.bowAimHandoff || player.bowAtContact, swingPreviewCeiling(player, origin, target));
+  };
 }
 
 /** a piercing shot's tracer: its longest (m), and how long it fades once the arrow's gone (s) */

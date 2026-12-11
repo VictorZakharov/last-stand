@@ -271,6 +271,9 @@ export class Player {
   /** a remote player: its latest reported state */
   /** the time since he was last posed, and the frames counted to his next (a partner's at Very low: `poseEvery`) */
   private poseOwed = 0;
+  /** what a drawn shot shows once the pose is made this frame (its aim preview starts from the arrow as posed now,
+   *  not the frame before: `previewShot`, combat/skills/ranger.ts) */
+  afterPose: (() => void) | null = null;
   private poseTurn = 0;
   readonly remote: RemoteState = { x: 0, z: 3, vx: 0, vz: 0, f: Math.PI, ax: 0, az: 0, sit: { w: 0, hip: 0, foot: 0, before: 0, after: 0 } };
 
@@ -1817,6 +1820,9 @@ export class Player {
         sit: this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null,
         over: this.local && this.eyes ? mapPoseOf(this.model) : undefined,
       });
+      const shown = this.afterPose;
+      this.afterPose = null;
+      shown?.();
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
     }
