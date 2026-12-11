@@ -34,7 +34,9 @@ export const TOUR = {
   /** a cut into or out of a room: the screen goes dark this long before it (s) and comes back this long after */
   /** a cut into a room is judged this long (s) before its fade begins: ready then, or given up for the exterior held */
   judgeAhead: 0.6,
-  fadeIn: 0.22, fadeOut: 0.22, fadeHoldBefore: 0.06, fadeHoldAfter: 0.2,
+  /** a line's last word is clear of the screen going dark for this long (s) after it ends: the sound comes out of the device later than the element's clock says */
+  lineClear: 0.3,
+  fadeIn: 0.22, fadeOut: 0.22, fadeHoldBefore: 0.02, fadeHoldAfter: 0.2,
   /** the glide between the game's view and the tour's, in or out: it turns at most about this fast at its peak (deg/s), and lasts between these (s) */
   glideTurn: 32, glideSpeed: 10, glideLens: 14, glideLeast: 1.2, glideMost: 7,
 };

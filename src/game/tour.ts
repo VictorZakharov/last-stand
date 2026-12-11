@@ -60,6 +60,8 @@ const state = {
   /** the cuts into a room or the hall whose readiness was judged (once, before the fade to them begins) */
   judged: new Set<number>(),
   hero: null as { x: number; z: number; facing: number } | null,
+  /** whether the hero's model was shown as the tour began: it is hidden throughout, but on his plinth in the hall's cut */
+  heroShown: true,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
   /** the game's own camera as the tour began (where the glide in begins and the glide out ends) and the two glides' lengths (s) */
   view: null as { pos: [number, number, number]; yaw: number; pitch: number; fov: number } | null,
@@ -394,6 +396,7 @@ export function startTour(options: TourOptions = {}): boolean {
   state.inScene = null;
   state.waiting = 0;
   state.hero = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
+  state.heroShown = G.player.obj.visible;
   state.phase = 'loading';
   state.t = options.at ?? 0;
   state.first = !!options.first;
@@ -426,6 +429,7 @@ function end(fade: number): void {
   state.restoreCamera?.();
   state.restoreCamera = null;
   setGrassFarSeen(false);
+  G.player.show(state.heroShown);
   state.phase = 'off';
   endSound(fade);
   const kept = state.kept;
@@ -637,6 +641,8 @@ export function tourFrame(dt: number): void {
   if (!state.manual) tourAdvance(dt);
   if ((state.phase as Phase) === 'off') return;
   updateScene();
+  // (the hero's own model hidden, in the village and in a room, but on his plinth for the hall's cut: the tour shows the place from the air)
+  G.player.show(state.standing);
   placeCamera();
 }
 

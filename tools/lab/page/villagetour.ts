@@ -231,6 +231,27 @@ function arrivals(late: number): Found {
   return { lines: [lines.join('; ')], problems };
 }
 
+/** Each line is said over its own place: the cut a clip belongs to holds the screen until `TOUR.lineClear` after its last word
+ *  (the sound leaves the device later than the element's clock says: `late` more, the canary's), so the fade to the next place
+ *  never begins over a word, and the camera stands at that clip's own place through all of it. */
+function cues(late: number): Found {
+  const runs = buildCuts();
+  const problems: string[] = [];
+  const rows: string[] = [];
+  CLIPS.forEach((clip, i) => {
+    const end = clip.start + clip.length;
+    const next = runs.find((r) => r.from >= end - 1e-6 && r.id !== clip.id);
+    const own = runs.filter((r) => r.id === clip.id);
+    const dark = next ? next.from - TOUR.fadeIn - TOUR.fadeHoldBefore : Infinity;
+    const clear = dark - end;
+    const last = own[own.length - 1];
+    if (!last || last.to < end - 0.05) problems.push(`${clip.id}: its cut ends ${last ? last.to.toFixed(2) : '-'} s, before its last word at ${end.toFixed(2)} s`);
+    if (clear < TOUR.lineClear + late) problems.push(`${clip.id}: the screen goes dark ${clear.toFixed(2)} s after its last word (the sound needs ${(TOUR.lineClear + late).toFixed(2)} s)`);
+    rows.push(`${clip.id} ${clip.start.toFixed(1)}-${end.toFixed(1)} s, camera there ${own[0]?.from.toFixed(1)}-${last?.to.toFixed(1)} s, dark ${clear.toFixed(2)} s after`);
+  });
+  return { lines: ['cues: ' + rows.join('; ')], problems };
+}
+
 /** The captions: none changes faster than `CAPTION_EVERY`, each of a clip's sentences shows, and the words said are
  *  the script's. */
 function captions(): Found {
@@ -388,7 +409,7 @@ async function fits(lab: Lab): Promise<Found> {
 /** The tour played on the fixed clock a frame at a time (30 a second), the camera read at every one: from the game's own view
  *  before it begins, through every cut and the title's hold, to the game's view after it ends. Held to `FLIGHT_LIMITS` for
  *  each cut (a hard cut only under black). `plant` turns the view 25 degrees for one frame in the middle (the canary's snap). */
-async function flight(lab: Lab, plant: false | 'snap' | 'hitch'): Promise<Found & { moments: Pictured[] }> {
+async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promise<Found & { moments: Pictured[] }> {
   const samples: FlightSample[] = [];
   const moments: Pictured[] = [];
   // (a page booted cold has no room warm: the tour asks for them as it begins and plays on at the browser's own pace, as a
@@ -396,6 +417,9 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch'): Promise<Found 
   const cold = !(isWarm('rooms') && isWarm('heroes'));
   const framesMs = new Map<string, number>();
   const allFrames: number[] = [];
+  const heroSeen: string[] = [];
+  const heroWasShown = G.player.obj.visible;
+  const stopOf = (t: number): string => cutAt(t)?.id ?? 'the title';
   const coldProblems: string[] = [];
   const entered = new Set<string>();
   const dir = new Vec3();
@@ -445,6 +469,9 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch'): Promise<Found 
     if (!tourOn()) break;
     const t = tourTime();
     const here = cutAt(t);
+    // (the hero's own model hidden in every frame but the hall's cut, where he stands on his plinth; the canary shows him)
+    if (plant === 'seen') G.player.show(true);
+    if (G.player.obj.visible && !here?.stand) heroSeen.push(`${stopOf(t)} at ${t.toFixed(1)} s`);
     // (the hitch canary: a task of 150 ms in the first room cut's frames)
     if (plant === 'hitch' && roomCuts[0] && here?.from === roomCuts[0].from && t > roomCuts[0].from + 1) {
       plant = false;
@@ -486,6 +513,8 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch'): Promise<Found 
   }
   const problems = flightProblems(readings).concat(coldProblems);
   if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
+  if (heroSeen.length) problems.push(`the hero's own model was shown at ${heroSeen.length} frames (${heroSeen[0]})`);
+  if (!G.player.obj.visible && heroWasShown) problems.push('the hero was not shown again after the tour');
   // (a PC loaded by others slows every frame alike: a hitch is a frame over the limit and well over the run's usual)
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
   const slowest = Math.max(FRAME_MOST_MS, usual * 4);
@@ -604,6 +633,8 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   const canaries: { name: string; ran: () => Promise<Found> | Found }[] = [
     { name: 'a whip in the path', ran: () => smooth(true) },
     { name: 'a clip two seconds behind its camera', ran: () => arrivals(2) },
+    { name: 'a line cut off by the next fade', ran: () => cues(0.3) },
+    { name: 'the hero standing in the village in a cut', ran: async () => { const found = await flight(lab, 'seen'); await lab.step(READ_FRAMES); return found; } },
     { name: 'a cut in speech', ran: () => clipsRead(0.21) },
     { name: 'a snap in the view', ran: async () => { const found = await flight(lab, 'snap'); await lab.step(READ_FRAMES); return found; } },
     { name: 'a 150 ms task in a cut into a room', ran: async () => { const found = await flight(lab, 'hitch'); await lab.step(READ_FRAMES); return found; } },
@@ -635,6 +666,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(smooth(false));
   take(clearance());
   take(arrivals(0));
+  take(cues(0));
   take(captions());
   if (!startTour({ silent: true, manual: true })) problems.push('the tour would not begin in the village');
   else {
