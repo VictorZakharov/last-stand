@@ -15,7 +15,7 @@ import { SEAT, seatTopAt, type Seat, type SeatSpot } from './seats';
 import type { Colour, Kind, Piece } from '../chess/rules';
 
 /** a square's side (m), the frame's breadth round them, the board's thickness and its squares' over it (the pieces'
- *  bases, 2.5 to 3.1 cm across, fill about two thirds of a square: world/chessPieces.ts) */
+ *  bases, 2.1 to 2.5 cm across, fill a little over half a square: world/chessPieces.ts) */
 export const BOARD = { sq: 0.046, frame: 0.024, thick: 0.012, inlay: 0.002 } as const;
 /** how far a sat player's feet come in under the table from his stool (m), and how far over its middle his hips are */
 const SAT = { feet: 0.3, hips: 0.03 } as const;
@@ -93,6 +93,9 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
     squareLocal(sq, at);
     slab(board, BOARD.sq, BOARD.inlay, BOARD.sq, [at.x, BOARD.thick, at.z], (file + rank) % 2 === 0 ? F.walnut : F.sand);
   }
+  // (the board casts no shadow: a centimetre and its two-millimetre squares shadowing themselves striped its top as the
+  // light moved, the "z-fighting" of Victor's review; it lies flat on the table, its shadow nothing to miss)
+  board.traverse((part) => { (part as Mesh).castShadow = false; });
   pool = new Map();
   for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
     for (let i = 0; i < MADE[k]; i++) takePiece(board, { c, k }, true);

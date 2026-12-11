@@ -89,11 +89,14 @@ export function build(group: Node): Room {
   const rim = new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xa8461a });
   const worn = new LitMaterial({ ...pbrMaterialMaps(boards(), [1, 2], 0.5), color: 0xfff0d8, roughness: 0.6 });
   const T: Mats = { ...M, oak: rim, timber: legs };
+  // (the chess table's top a wood of its own, its grain and not the floor's boards: under the board the boards' plank
+  // ends and their edges' relief shimmered as the view moved, "textures z-fighting", Victor's review)
+  const chessTop = new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xffe2bc, roughness: 0.6 });
   /** a table in the tavern's wood: its top a hair over the rim, at the height the cups stand */
-  const inn = (x: number, z: number, w: number, d: number, round = false): void => {
+  const inn = (x: number, z: number, w: number, d: number, round = false, top = worn): void => {
     table(g, T, x, z, w, d, obstacles, TOP - WORN, round);
-    if (round) drum(g, w / 2 - 0.05, w / 2 - 0.05, WORN, x, TOP - WORN, z, worn, 24).castShadow = false;
-    else box(g, w - 0.08, WORN, d - 0.08, x, TOP - WORN, z, worn).castShadow = false;
+    if (round) drum(g, w / 2 - 0.05, w / 2 - 0.05, WORN, x, TOP - WORN, z, top, 24).castShadow = false;
+    else box(g, w - 0.08, WORN, d - 0.08, x, TOP - WORN, z, top).castShadow = false;
   };
   hearth(g, M, new Vec3(0.6, 0, -hz), 0, high, b.updaters, obstacles);
   // (tankards and a pot on the mantel)
@@ -171,12 +174,14 @@ export function build(group: Node): Room {
   for (const [dx, dz] of [[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]]) tankard(g, M, lx + dx, 0.76, lz + dz, dz < 0);
   TOP_THINGS.push({ x: lx, z: lz - 0.2, room: HELD_CANDLE_ROOM }, ...[[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]].map(([dx, dz]) => ({ x: lx + dx, z: lz + dz })));
   // --- a small table in the middle, a chessboard on it (world/chessTable.ts) ---
-  inn(0.3, -0.2, 0.9, 0.9, true);
+  inn(0.3, -0.2, 0.9, 0.9, true, chessTop);
   const smallTable = obstacles[obstacles.length - 1];
   // (white's stool, black's across the board from it, and one for whoever watches)
   const stools = [CHESS_WHITE, CHESS_WHITE + Math.PI, 2.2].map((a) => {
     const [sx, sz] = [0.3 + Math.cos(a) * 0.75, -0.2 + Math.sin(a) * 0.75];
-    const seat = stoolSeatOf(stool(g, T, sx, sz), sx, sz);
+    // (sat on facing the board, whichever side he comes from: sat on as he came, he could sit with his back to it,
+    // "when sitting at stools, make sure you are facing the board", Kenneth's)
+    const seat = { ...stoolSeatOf(stool(g, T, sx, sz), sx, sz), faces: { x: -Math.cos(a), z: -Math.sin(a) } };
     b.seats.push(seat);
     return seat;
   });
