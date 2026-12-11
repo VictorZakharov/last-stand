@@ -1,6 +1,6 @@
-// PR 1352's Homestead seed (the circlet shown as a blob on the round table, the Ossuary Twins' trophy card). On that
+// PR 1352's Homestead seed (the circlet shown as a blob on the reading desk, the Ossuary Twins' trophy card). On that
 // PR's preview every hero starts inside the Homestead with the hunt done (Hollis's Circlet given), the circlet set out
-// on the round table, every boss beaten once (the Ossuary Twins' skulls in the cabinet) and the game opening in the
+// on the reading desk, every boss beaten once (the Ossuary Twins' skulls in the cabinet) and the game opening in the
 // room, so both fixes can be looked at in one load. Only on that PR's host, or in a dev build with `?pr1352Homestead`.
 // Bound by the lines marked "PR 1352" in `profile.ts` and `main.ts`: to remove it, unbind those, as with PR 423's
 // (`pr423Gear.ts`); once the PR is merged this code is dormant everywhere.
@@ -10,8 +10,8 @@ import { saveKey } from './saveSlots';
 import type { ChronicleRecords, Profile } from '../types';
 
 const HOST = 'pr-1352.ls.wellscoped.dev';
-/** the display spot the circlet stands on: the round table, where it showed as a green blob */
-const SPOT = 'table-centre';
+/** the display spot the circlet stands on: the reading desk by the candle, where a player saw the green blob */
+const SPOT = 'desk';
 
 /** Whether this page is PR 1352's preview (or a dev build asked to act as it). */
 export function onPr1352(): boolean {
@@ -37,7 +37,7 @@ function noteGiven(classId: string): void {
   } catch { /* storage unavailable */ }
 }
 
-/** Give the profile the hunt done, every boss beaten once and the circlet out on the round table (once). True when it
+/** Give the profile the hunt done, every boss beaten once and the circlet out on the reading desk (once). True when it
  *  changed the profile. */
 export function seedPr1352Homestead(p: Profile): boolean {
   if (!onPr1352()) return false;
