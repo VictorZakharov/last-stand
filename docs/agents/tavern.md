@@ -88,6 +88,18 @@ Workflow).
   before it asks its first sweep. Canaries: `KEEPER_BAR_WIPE.nonstop`, `KEEPER_BROOM.lowerFloats`, `KEEPER_ROUTES.oneWay`,
   `KEEPER_TURNS`' `arcBack` and `shortTurn`, `KEEPER_PICKUP`'s `benchMiddles` and `braceFist`, and keeper.ts's
   `KEEPER_FIST_SEAT`. `lab tavern` (`page/barWipe.ts`, `page/keeperChoreHands.ts`, `page/keeperGait.ts`).
+- `tavernKeeper.ts`: tidying the bottles (#960, "the bartender's bottle-cleaning animation"), he wipes real ones: the
+  front row's on the bottom shelf within his reach before his right shoulder (`BOTTLE_REACH`, 6 cm to his left to 20
+  to his right of where he stands; there are two there, wiped in turn), his rag's place at the side of each towards
+  him, its widest radius and 2.3 cm out, up its body (`BOTTLE_RAG`: three fifths of its height, never under 17 cm over
+  the shelf, the bunch hanging 13 to 16 cm under his fist), his hand taken 4 cm off the shelf going from one to the
+  next. Where each bottle stands comes from the dressing as it places them (`bottles`' `standing` in
+  tavernDressing.ts, no number drawn for it, so the shelves stay as they were) through the tavern's build. Wiped at
+  set points along the shelf (where he stood plus 6, 14, -2 and 10 cm, 1.53 m up, 6 cm off the shelf's line of
+  bottles: the shelf taken for 1.42 where it's 1.35), stood just at his spot three came within a centimetre of a
+  bottle and one 3.3 cm off a bottle's edge, in the gap before the back row, a squat flask wiped at its stopper (its
+  top 1.54 m up), and a few centimetres off his spot each moved with him, not with the bottles. `lab tavern`'s quiet
+  tasks (`page/keeperQuietTasks.ts`) read his rag against them, not yet run.
 - `tavernNav.ts`: a straight stretch of his way keeps `PULLED_ROOM` (15 cm) from everything wherever the floor gives it,
   its ends left out (`ENDS_LEFT`), and the cells' path where it doesn't (a narrow way): pulled straight between cells
   that barely saw each other, his way grazed a stool, and his steering cut the corner into its keep-out, which shoved

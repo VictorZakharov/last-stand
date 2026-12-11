@@ -107,7 +107,9 @@ export function build(group: Node): Room {
   }
   // (every form of bottle, from a stream of their own: one shape in five tints, they read as one bottle copied)
   oldBottleDraws(rng);
-  bottles(east, [1.35, 1.85], -2.25, 0.25, 0.15);
+  // (where each stands in the room, for the keeper to wipe the real ones)
+  const shelved = bottles(east, [1.35, 1.85], -2.25, 0.25, 0.15).standing
+    .map((one) => ({ ...one, at: g.worldToLocal(east.localToWorld(one.at.clone())) }));
   // (kegs on a rack behind the bar, at its far end)
   // (a quarter metre further into the corner than first built: drawing in the mug at the back counter's end, the
   // keeper's hand went 14 cm into the nearer keg, Kenneth's round 8, `lab tavern`)
@@ -200,7 +202,7 @@ export function build(group: Node): Room {
   chandelier(g, M, -0.4, high - CHANDELIER_DROP, 0.05, high - RIDGE_UNDER);
   rug(g, M, 0.2, 2.2, 2.0, 1.4, ['#3a2414', '#a07030', '#5a1a14'], 77);
   // (its keeper behind the bar, his cask, his mugs and his ale: world/tavernKeeper.ts)
-  const keep = tavernKeeper(b, () => keeperTalk.talking);
+  const keep = tavernKeeper(b, () => keeperTalk.talking, shelved);
   // (one lost page behind the bar while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'tavern', 1.8, -1.4);
   return finish(id, b, {
