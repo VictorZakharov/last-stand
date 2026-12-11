@@ -13,6 +13,7 @@ import { HOUSES, type RoomId } from '../../data/houses';
 import { HOME_CHEST } from '../../data/houses/home';
 import { HOME_CASES, HOME_SHELF } from '../../data/decor';
 import { takeStashChest } from '../village';
+import { preloadBust } from '../decor/bust';
 import { dressHomeDecor } from '../homeDecor';
 import { dressDesk } from '../homeDesk';
 import { dressHomeFurniture } from '../homeFurniture';
@@ -73,7 +74,8 @@ function landscape(cx: CanvasRenderingContext2D, w: number, h: number, seed: num
 }
 
 /** The player's house's room. */
-export function build(group: Node): Room {
+export function* build(group: Node): Generator<void | Promise<void>, Room, undefined> {
+  const bust = preloadBust();
   const id: RoomId = 'home', b = begin(id, group, 431), { g, M, obstacles, rng } = b;
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
   // --- the back wall: the stash's chest in its middle at the nook's front, a candlestand beside it; up in the loft a
@@ -157,6 +159,8 @@ export function build(group: Node): Room {
   // (the loft, its stair and the nook under it; the room's floor its relief)
   const { relief, camera } = buildLoft(b, high);
   const room = finish(id, b, { relief, camera });
-  dressHomeDecor(room, M); // (the curios on the room's own furniture: world/homeDecor.ts)
+  yield;
+  yield bust;
+  yield* dressHomeDecor(room, M);
   return room;
 }

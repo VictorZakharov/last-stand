@@ -92,6 +92,13 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `lab odo` reads his hand against the velvet (it comes no lower over it than 3.4 cm, taking a stone by its top).
 - `ground.ts`, `walkPath.ts`, `wall.ts`, `collision.ts`: a place may have two floors (`Relief.upper`: the Homestead's loft, `docs/agents/village-rooms.md`). The floor the bodies stand on is a flag set by the hero's feet (`standAt`; the house is his alone), read by `groundHeight`, `reliefNow` (the engine's legs take the relief again as it changes), the walls' keep-ins (`Part.aloft`), the obstacles (`Obstacle.aloft`) and the walk planner (a grid for each floor, its way between them up the stair's points, `walkPath(..., toFloor)`); a read on the other floor goes through `onStorey`. A wall part used `'keep'` keeps bodies off alone (the camera and arrows pass it), and a part's `passes` lets a cast through while it says so (the loft's deck while the hero stands under it). The planner's grid is 0.25 m in a room (`SMALL`): at 0.5 m a gap a body walks with its margin to spare could fall between two rows.
 - `houses.ts`, `houses/`: each house's room built by its file (`build(group)`), found by the folder and matched to its data (`data/houses/<id>.ts`) by id; a house with data and no build fails as the village is built (`builderOf`). What every room has (walls, roof, door, sign, bookcase, chandelier) is the kit, `rooms.ts`.
+- `houses/home.ts`, `homeDecor.ts`, `decorCarve.ts`: a long room build can yield between pieces just as the village
+  does. Finish before joining the rooms so all the curios are there for the warm-up. The Marble Bust needs its
+  sculpt before the heroes' preload, so start the worker as the room begins (`preloadBust`). Paint indexed vertices
+  before expanding them for the merge. Where there are no normals, expand first for the flat faces. In Chrome
+  (`npm run stalls -- --scenario boot --js --seconds 1 --cold-return --listed 80`) the curios took 1540 ms on a
+  first visit and 2061 on a return in one task, then 667 and 642 across tasks. The players' loading stalls name
+  only the step and the timer callback (December 11, `Raising the walls`). Use the browser's profile for attribution.
 - `houses/merchant.ts`: the counter's and the display table's oiled oak (`oiledWood`) is matt, 0.85 rough: at 0.32,
   times its map's own 0.8, it was near a mirror, and each ridge of the grain's normal map caught a light as a long
   line along the planks (from Kenneth's play: magenta and gold streaks round the gems and the crown's stand; main's
@@ -104,6 +111,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `houseScene.ts`: a house of two rooms (the Homestead's Hall of Records and living room) joined into one scene, its walls, obstacles and seats in the inner room's frame, the walls between cut away together: [`docs/agents/village-rooms.md`](../../docs/agents/village-rooms.md)'s A house of two rooms. What a room builds that reads the world is told again once the room is moved: its fires by `firesMoved` (`fire.ts`), without which the Hall of Records' hearth stood dark from #1076, its flames' shader, its coals' glow and its sparks told a place 7.8 m back in the living room (`lab village --only firesWhereTheyStand`).
 - `knownLands.ts`: the chart of the Known Lands on the library's east wall, Kenneth's map (`pictures/`):
   [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's pictures. `lab knownlands`.
+- `meadow.ts`: both the hard mask and its blurred copy need `readCtx2d`. The engine reads the blurred one back
+  for `bakeSwardMap` and `maskWithSolids`. Waiting behind Chrome's GPU work there held the loading screen for
+  562 ms on one first visit and 16.7 s on another (`npm run stalls -- --scenario boot --js`).
 - `navigation.ts`: a field's heap holds each entry's cost as it was pushed (`heapCost`), and an entry whose cell has
   got cheaper since is passed over as it pops (#1243). Ordered by `cost[cell]`, which a later relaxation lowers in
   place, the heap's order broke: cells popped early, were expanded at a cost not yet final and expanded again, never

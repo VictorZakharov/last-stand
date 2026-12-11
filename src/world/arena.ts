@@ -225,7 +225,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   hallGroup.matrixAutoUpdate = false;
   scene.add(hallGroup);
   // (the village's houses walked into, each a room shown in its place: `showRoom`)
-  const rooms = await buildRooms(painted);
+  const rooms = await buildRooms(painted, VILLAGE_SLICE_MS);
   // (each house's scene once: a house of two rooms is one, both its rooms' ids)
   const scenes = scenesOf(rooms);
   for (const r of scenes) {

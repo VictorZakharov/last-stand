@@ -104,17 +104,19 @@ export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>, register = tr
 
 /** Every piece built into the player's house's room (after its build: world/houses/home.ts), each on its own spot
  *  and hidden till the slot shows it; shown by the room's warm-up with the rest. */
-export function dressHomeDecor(room: Room, M: Mats): void {
+export function* dressHomeDecor(room: Room, M: Mats): Generator<void, void, undefined> {
   mats = M;
   roomGroup = room.group;
   // (the lectern the curios are arranged at, by the mantel)
   curiosLectern(room, M);
   westWall = room.group.getObjectByName('against the west wall') ?? null;
-  pieces = DECOR_IDS.map((id) => {
+  pieces = [];
+  for (const id of DECOR_IDS) {
+    yield;
     const p = pieceOf(id);
     standOn(p, DECOR[id].spot);
-    return p;
-  });
+    pieces.push(p);
+  }
   // (every piece shown for the warm-up's draw, as the trophies are: a hidden mesh compiles nothing)
   const showAll = room.showAll;
   room.showAll = () => {

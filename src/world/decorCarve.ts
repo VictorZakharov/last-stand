@@ -39,15 +39,6 @@ export function fbm(x: number, y: number, z: number, octaves = 4): number {
 /** `t` clamped to [0, 1] and eased. */
 export const ramp = (a: number, b: number, t: number): number => smooth(Math.min(Math.max((t - a) / (b - a), 0), 1));
 
-/** `geo` made plain: no index, its position and normal alone (what a painted part needs, its corners each its own). */
-export function plain(geo: Geometry): Geometry {
-  const flat = geo.index ? geo.toNonIndexed() : geo.clone();
-  for (const name of Object.keys(flat.attributes)) {
-    if (name !== 'position' && name !== 'normal' && name !== 'uv') flat.deleteAttribute(name);
-  }
-  return flat;
-}
-
 /** `geo` with each corner moved to `to(its place)` (the vector is changed in place), its normals made again. */
 export function shaped(geo: Geometry, to: (at: Vec3) => void): Geometry {
   const position = geo.attributes.position;
@@ -64,11 +55,15 @@ export function shaped(geo: Geometry, to: (at: Vec3) => void): Geometry {
 /** A colour (linear, 0 to 1 each). */
 export type Rgb = readonly [number, number, number];
 
-/** `geo` (made `plain`) with each corner's colour `paint(its place, its normal)`, for a painted material. */
+/** Paint each vertex once, then expand the colours with the positions for the merge. Without normals each face
+ *  needs its own before painting, so split its corners first. */
 export function painted(geo: Geometry, paint: (at: Vec3, normal: Vec3) => Rgb): Geometry {
-  const flat = plain(geo);
-  if (!flat.attributes.normal) flat.computeVertexNormals();
-  const position = flat.attributes.position, normal = flat.attributes.normal;
+  const part = geo.index && !geo.attributes.normal ? geo.toNonIndexed() : geo.clone();
+  for (const name of Object.keys(part.attributes)) {
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') part.deleteAttribute(name);
+  }
+  if (!part.attributes.normal) part.computeVertexNormals();
+  const position = part.attributes.position, normal = part.attributes.normal;
   const colours = new Float32Array(position.count * 3);
   const at = new Vec3(), out = new Vec3();
   for (let i = 0; i < position.count; i++) {
@@ -79,8 +74,8 @@ export function painted(geo: Geometry, paint: (at: Vec3, normal: Vec3) => Rgb): 
     colours[i * 3 + 1] = g;
     colours[i * 3 + 2] = b;
   }
-  flat.setAttribute('color', new Attribute(colours, 3));
-  return flat;
+  part.setAttribute('color', new Attribute(colours, 3));
+  return part.index ? part.toNonIndexed() : part;
 }
 
 /** `geo` painted one colour `rgb` (a part of a painted piece that has one colour alone). */
