@@ -15,6 +15,16 @@ import type { Panel } from '../../kit/panel';
 import type { Sheet } from '../../kit/sheet';
 import type { PanelStyle } from '../../../engine/ui';
 
+/** how long the camera flies from spot to spot (s, eased in and out: `Shot.ease`) and how long the card fades out as
+ *  it closes (the kit's ease on it) (`curioSpot.ts`; Victor's review of #1321: "cancelling out of curio placement
+ *  view is abrupt and not pleasant. Same with moving between curios") */
+export const SPOT_EASE = {
+  flight: 0.5,
+  cardOut: 0.25,
+  /** for a harness's canary (tools/lab `decor --ease`): every move and close at once, as reduced motion has them */
+  snaps: false,
+};
+
 /** an upright screen (`orientation: portrait`): a sheet at the foot */
 const UPRIGHT = mediaQuery('(orientation: portrait)');
 /** an upright phone (`(orientation: portrait) and (max-width: 600px)`): the parts smaller, the cards one a row */
@@ -44,15 +54,22 @@ function cardWidth(list: Panel | null): number {
 function panelBox(): PanelStyle {
   const k = uiScales.ui;
   const [w, h] = [innerWidth / k, innerHeight / k];
-  if (PHONE()) return { width: Math.min(560, w - 16), maxHeight: h * 0.56, margin: 8, gap: 5, padding: [26, 12, 8, 12] };
+  // (the top band 44 px at every layout, a finger's 50 on touch, for the X: 26 on a short screen and an upright phone,
+  // the X lay over the next spot's arrow, on main too)
+  if (PHONE()) return { width: Math.min(560, w - 16), maxHeight: h * 0.56, margin: 8, gap: 5, padding: [44, 12, 8, 12] };
   if (UPRIGHT()) return { width: Math.min(560, w - 16), maxHeight: h * 0.5, margin: 8, gap: 8, padding: [44, 20, 16, 20] };
   const top = underButtons() ? TOUCH_TOP / k : 0;
   if (SHORT()) {
     return { width: Math.min(400, w * 0.46), maxHeight: h - top - (top ? 16 : 12), margin: 6, gap: 4,
-      padding: [26, 12, 8, 12] };
+      padding: [44, 12, 8, 12] };
   }
   return { width: Math.min(400, w * 0.4), maxHeight: h - top - (top ? 16 : 24), margin: 12, gap: 8,
     padding: [44, 20, 16, 20] };
+}
+
+/** The panel's padding on touch: its top band a finger's height and a margin (`body.touch .cs-box`). */
+function touchPadding(): [number, number, number, number] {
+  return SHORT() || PHONE() ? [finger(50), 12, 8, 12] : [finger(50), 20, 16, 20];
 }
 
 /** The panel down the right side (a sheet at an upright screen's foot), nothing dimmed, and its X. */
@@ -62,8 +79,10 @@ const PANEL: Sheet = [
     ...(UPRIGHT() ? { justify: 'end', alignItems: 'center' } : { justify: 'center', alignItems: 'end' }),
     padding: [underButtons() ? TOUCH_TOP / uiScales.ui : 0, 0, 0, 0] }) },
   { at: '.cs-box', hits: true, scrolls: false, box: () => ({ ...panelBox(), overflow: 'hidden',
-    ...(TOUCH() && !SHORT() && !PHONE() ? { padding: [finger(50), 20, 16, 20] } : {}) }),
-    text: { align: 'start' } },
+    ...(TOUCH() ? { padding: touchPadding() } : {}) }),
+    text: { align: 'start' }, ease: SPOT_EASE.cardOut },
+  // (closing, it fades out and takes no pointer, the room's view gliding back behind it: `cardAway` in curioSpot.ts)
+  { at: '#curio-spot.leaving .cs-box', shut: true, look: { opacity: 0, keepsTexts: true } },
   { at: '#curio-spot.special .cs-box', look: (element) => ({ border: spotColour(element) }) },
   {
     at: '.cs-x',

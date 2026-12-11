@@ -9,7 +9,8 @@
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
 import {
-  AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId, type SpotOn,
+  AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId,
+  type SpotOn,
 } from '../data/decor';
 import { VALUE_PER_LEVEL } from '../data/merchant';
 import { peekProfile, saveProfile } from './profile';
@@ -81,8 +82,7 @@ const HOUSE_ARRANGED = 2;
  */
 export function arrangementOf(current: Profile): Arrangement {
   const owned = slotCopies(current);
-  const newest = slotHeroes(current).map((p) => p.decorShown).filter((d) => !!d)
-    .sort((a, b) => b!.at - a!.at)[0];
+  const newest = newestKept(current);
   if (newest) return newest.v === HOUSE_ARRANGED ? heldTo(newest.spots, owned) : new Map();
   const spots: Record<string, string> = {};
   for (const id of DECOR_IDS) {
@@ -96,9 +96,81 @@ export function arrangementOf(current: Profile): Arrangement {
   return heldTo(spots, owned);
 }
 
-/** `shown` kept as the slot's arrangement, in `p`'s profile (the hero played), stamped now; saved. */
-export function keepArrangement(p: Profile, shown: Arrangement): void {
+/** How the curios on display are turned where the player turned them: a spot's turn in degrees, 0 up to 360, to the
+ *  left as seen from above from facing the room as the spot does (a drag of the piece to the right turns it so), a
+ *  spot not in it its curio's own way (`DecorDef.facing`). */
+export type Turns = Map<SpotId, number>;
+
+/** The slot's newest arrangement as kept (`Profile.decorShown`), or none. */
+function newestKept(current: Profile): Profile['decorShown'] {
+  return slotHeroes(current).map((p) => p.decorShown).filter((d) => !!d).sort((a, b) => b!.at - a!.at)[0];
+}
+
+/** the finest step a turn is kept to (degrees) */
+const ANGLE_STEP = 0.1;
+
+/** `degrees` as a turn is kept: 0 up to 360, to the tenth. */
+export function angleOf(degrees: number): number {
+  const kept = Math.round((((degrees % 360) + 360) % 360) / ANGLE_STEP) * ANGLE_STEP;
+  return kept >= 360 - ANGLE_STEP / 2 ? 0 : Number(kept.toFixed(1));
+}
+
+/** How far turn `a` stands from turn `b` the short way round (degrees, -180 up to 180). */
+export const angleApart = (a: number, b: number): number => ((((a - b) % 360) + 540) % 360) - 180;
+
+/** Whether turn `a` is curio `id`'s own way. */
+const isOwnWay = (a: number, id: DecorId): boolean => Math.abs(angleApart(a, facingOf(id))) < ANGLE_STEP / 2;
+
+/** A spot's turns as kept (`decorShown.angles`, degrees), or a save's from before free turns (`decorShown.turns`:
+ *  quarter turns, 1 to 3, each read as so many right angles). */
+function keptAngles(kept: Profile['decorShown']): [string, number][] {
+  if (kept?.angles) return Object.entries(kept.angles).filter(([, a]) => Number.isFinite(a));
+  const quarters = Object.entries(kept?.turns ?? {}).filter(([, q]) => q === 1 || q === 2 || q === 3);
+  return quarters.map(([spot, q]) => [spot, q * 90]);
+}
+
+/** How the slot's curios on display are turned (`Turns`): its newest arrangement's, held to the spots a curio
+ *  stands on and to their own way left out (a save from before turns: every piece its own way). */
+export function turnsOf(current: Profile): Turns {
+  const shown = arrangementOf(current);
+  const turns: Turns = new Map();
+  for (const [spot, a] of keptAngles(newestKept(current))) {
+    const id = shown.get(spot as SpotId);
+    if (id && !isOwnWay(a, id)) turns.set(spot as SpotId, angleOf(a));
+  }
+  return turns;
+}
+
+/** Curio `id`'s own way on a spot (`DecorDef.facing`), in degrees. */
+export const facingOf = (id: DecorId): number => (DECOR[id].facing ?? 0) * 90;
+
+/** How curio `id` on `spot` is turned by `turns` (its own way where the player left it). */
+export const turnOn = (turns: ReadonlyMap<SpotId, number>, spot: SpotId, id: DecorId): number =>
+  turns.get(spot) ?? facingOf(id);
+
+/** `turns` as they stand after the arrangement `before` becomes `after`: a spot keeps its turn while the same curio
+ *  stands on it, and any other going there starts its own way (from play, Kenneth's: "If new item is swapped for
+ *  old one, rotation resets to defult"). Pure. */
+export function carriedTurns(turns: ReadonlyMap<SpotId, number>, before: Arrangement, after: Arrangement): Turns {
+  return new Map([...turns].filter(([spot]) => !!after.get(spot) && after.get(spot) === before.get(spot)));
+}
+
+/** `turns` with curio `id` on `spot` turned to `degrees`: its own way kept as no turn at all. Pure. */
+export function turnedTo(turns: ReadonlyMap<SpotId, number>, spot: SpotId, id: DecorId, degrees: number): Turns {
+  const after: Turns = new Map(turns);
+  const a = angleOf(degrees);
+  if (isOwnWay(a, id)) after.delete(spot);
+  else after.set(spot, a);
+  return after;
+}
+
+/** `shown` kept as the slot's arrangement, in `p`'s profile (the hero played), stamped now; saved. `turns`: how its
+ *  curios are turned (none given: each spot keeps its turn while the same curio stands on it, `carriedTurns`). */
+export function keepArrangement(p: Profile, shown: Arrangement, turns?: ReadonlyMap<SpotId, number>): void {
+  const kept = turns ?? carriedTurns(turnsOf(p), arrangementOf(p), shown);
+  const held = [...kept].filter(([spot, a]) => shown.has(spot) && !isOwnWay(a, shown.get(spot)!));
   p.decorShown = { spots: Object.fromEntries(shown), at: Date.now(), v: HOUSE_ARRANGED };
+  if (held.length) p.decorShown.angles = Object.fromEntries(held.map(([spot, a]) => [spot, angleOf(a)]));
   saveProfile(p);
 }
 

@@ -25,14 +25,22 @@
 // camera flies to the spot as it opens, as the arrows step and back to the hero's view as it closes (a cut with reduced
 // motion), the hero out of the shot meanwhile; a curio chosen stands on the spot in the room at once, the rest as they
 // would be, and only Place here keeps it (from Victor's review: "show dialog on side, and have camera animate/fly to
-// that location", "item should be visible in real room"; the shot: ./spotShot.ts).
+// that location", "item should be visible in real room"; the shot: ./spotShot.ts). The curio on the spot is turned
+// to any angle by dragging it in the room, held R too (./spotTurn.ts; from Victor's review of #1321: "Awkward
+// controls. Can we make it a smooth turn using a mouse hold and drag?"), as far as it fits its spot's share, kept with
+// the arrangement as it's let go; a curio put on the spot in its place starts its own way (from play, Kenneth's: "If
+// new item is swapped for old one, rotation resets to default"). Nothing turns while a curio chosen is shown there.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import {
   curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
   type DecorId, type SpotId,
 } from '../../../data/decor';
-import { arrangementOf, keepArrangement, placed, shownCopies, slotCopies, type Arrangement } from '../../../loot/decor';
+import {
+  angleApart, arrangementOf, carriedTurns, facingOf, keepArrangement, placed, shownCopies, slotCopies, turnedTo, turnOn,
+  turnsOf,
+  type Arrangement, type Turns,
+} from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
@@ -42,13 +50,14 @@ import { showHomeDecor } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
 import { spotShot, type Covered } from './spotShot';
 import { markSpots, pickSpots } from './spotMarks';
+import { turnSpots, updateSpotTurn } from './spotTurn';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
 import { PLACE } from '../curios/curios';
 import { shownBox } from '../../kit/press';
-import { curioSpotBox, drawCurioSpot } from './curioSpotSheet';
+import { SPOT_EASE, curioSpotBox, drawCurioSpot } from './curioSpotSheet';
 import type { VillageObject } from '../../../data/village';
 
 declare module '../../../data/village' {
@@ -85,6 +94,8 @@ let heroIdle = false;
 const NUMBER_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'] as const;
 
 const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Whether the camera, the card and the hero go at once, not eased (reduced motion, or a harness's canary). */
+const snapped = (): boolean => reduced() || SPOT_EASE.snaps;
 
 /** Where the dialog covers the screen: an upright screen's sheet at the foot, else the panel down the right side (as
  *  the engine draws it, or as its sheet lays it out before its first frame). */
@@ -100,11 +111,28 @@ function covered(): Covered {
 /** The camera on the spot shown, `id` standing on it (`cut`: at once). */
 function frame(id: DecorId | null, cut = false): void {
   if (!spot) return;
-  stageCamera(spotShot(spot, id, G.camera.aspect, covered()), cut || reduced());
+  stageCamera({ ...spotShot(spot, id, G.camera.aspect, covered()), ease: SPOT_EASE.flight }, cut || snapped());
 }
 
 /** Whether the dialog is up. */
-export const curioSpotOpen = (): boolean => !$('#curio-spot').classList.contains('hidden');
+export const curioSpotOpen = (): boolean => {
+  const list = $('#curio-spot').classList;
+  return !list.contains('hidden') && !list.contains('leaving');
+};
+
+/** The card faded out as it closes (`.leaving`: drawn fading, taking no pointer), then hidden; opened again
+ *  meanwhile, it stays. At once under reduced motion. */
+function cardAway(): void {
+  const card = $('#curio-spot');
+  if (snapped()) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.add('leaving');
+  setTimeout(() => {
+    if (card.classList.contains('leaving')) card.classList.replace('leaving', 'hidden');
+  }, SPOT_EASE.cardOut * 1000);
+}
 
 /** The spot the dialog shows, or null (tools/lab `decor`). */
 export const curioSpotShown = (): SpotId | null => (curioSpotOpen() ? spot : null);
@@ -115,10 +143,21 @@ const standingOn = (at: SpotId): DecorId | null => arrangementOf(G.profile).get(
 /** The spot an object at `at` shows: the highest of its stack with a curio on it, else the highest. */
 const shownOf = (at: SpotId): SpotId => spotStack(at).find((other) => standingOn(other)) ?? spotStack(at)[0];
 
-/** `after` kept as the slot's arrangement and shown in the room. */
-function keep(after: Arrangement): void {
-  keepArrangement(G.profile, after);
-  showHomeDecor(after);
+/** `after` kept as the slot's arrangement and shown in the room (`turns`: how its curios are turned; none given,
+ *  each spot keeps its turn while its curio stays). */
+function keep(after: Arrangement, turns?: Turns): void {
+  keepArrangement(G.profile, after, turns);
+  showHomeDecor(after, true, turnsOf(G.profile));
+}
+
+/** Which way a turn (degrees) leaves a curio facing, as seen from in front of its spot: a drag to the right swings its
+ *  front to the right. */
+function facesSaid(angle: number): string {
+  const off = Math.round(angleApart(angle, 0));
+  if (off === 0) return 'faces the room';
+  if (Math.abs(off) === 180) return 'faces away';
+  const side = off > 0 ? 'right' : 'left';
+  return Math.abs(off) === 90 ? `faces ${side}` : `faces ${Math.abs(off)}\u00b0 to the ${side}`;
 }
 
 /** Where a spot is, lower case, as said in a line ("the mantel, far left"). */
@@ -253,14 +292,17 @@ function render(clear = true): void {
     said.textContent = next.line;
   } else {
     place.textContent = there ? 'Swap' : 'Place here';
-    if (clear) said.textContent = owned.length ? (there ? 'Choose a curio to stand here instead.' : 'Choose a curio to stand here.') : '';
+    const another = there ? 'Drag the curio to turn it, or choose another to stand here.'
+      : 'Choose a curio to stand here.';
+    if (clear) said.textContent = owned.length ? another : there ? 'Drag the curio to turn it.' : '';
   }
   place.disabled = !chosen;
   $<HTMLButtonElement>('#curio-spot .cs-store').disabled = !there;
   $('#curio-spot .cs-store').classList.toggle('bare', !there);
   // (the curio chosen shown standing here in the room, the rest as they'd be once placed; nothing kept till Place here)
   const preview = chosen ? arranged(here, chosen, shown) : null;
-  showHomeDecor(preview ?? shown, !preview);
+  const turns = turnsOf(G.profile);
+  showHomeDecor(preview ?? shown, !preview, preview ? carriedTurns(turns, shown, preview) : turns);
   frame(preview ? chosen : there);
 }
 
@@ -270,7 +312,8 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
   spot = at;
   from = o;
   chosen = null;
-  $('#curio-spot').classList.toggle('hidden', !at);
+  if (at) $('#curio-spot').classList.remove('hidden', 'leaving');
+  else if (was) cardAway();
   // (the touch row's Use, Bag and Map out of sight meanwhile, as the backdrop covered them: Use named the curio on the
   // spot while another stood there in the preview)
   document.body.classList.toggle('spot-shown', !!at);
@@ -278,8 +321,11 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
     if (!was) return;
     markSpots(null);
     // (back to the hero's view, the room as kept, the hero shown and let walk as he was)
-    stageCamera(null, reduced());
-    showHomeDecor(arrangementOf(G.profile));
+    stageCamera(null, snapped());
+    showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
+    // (shown as he is, where he stood, as the camera glides back to him: brought in by his dissolve, as a blink brings
+    // him, he read as teleported back in; from Victor's review of #1321, "Lets not teleport them. Just show them
+    // normally")
     G.player.show(heroShown);
     G.player.idle = heroIdle;
     return;
@@ -289,6 +335,10 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
     heroIdle = G.player.idle;
     G.player.show(false);
     G.player.idle = true;
+    // (stopped dead where he stands: a hidden hero isn't posed, and the last of his walk to the spot slid him on some
+    // 46 cm unseen, so shown again he leapt there in a frame; Victor's review of #1321, "character teleports back in")
+    G.player.vel.set(0, 0, 0);
+    G.player.walkTo = null;
   }
   render();
   // (the pictures of the curios owned made behind the lobby as it opens)
@@ -340,6 +390,25 @@ function placeByKey(key: string): void {
   placeChosen();
 }
 
+/** The curio that may be turned: on the spot shown, as kept, while no curio chosen is shown there in its place. */
+function turnable(): { spot: SpotId; id: DecorId; angle: number } | null {
+  if (!spot || chosen || !curioSpotOpen()) return null;
+  const id = standingOn(spot);
+  return id ? { spot, id, angle: turnOn(turnsOf(G.profile), spot, id) } : null;
+}
+
+/** Curio `id` on `here` kept turned `angle` (degrees), as a drag or R let it go, and said (`stopped`: it was turned on
+ *  past what fits its spot). */
+function keepTurn(here: SpotId, id: DecorId, angle: number, stopped: boolean): void {
+  if (standingOn(here) !== id) return;
+  sfx.click();
+  keep(arrangementOf(G.profile), turnedTo(turnsOf(G.profile), here, id, angle));
+  render(false);
+  const own = Math.abs(angleApart(angle, facingOf(id))) < 0.05 ? ', its own way' : '';
+  const edge = stopped ? ' Turned further, it would reach past its spot.' : '';
+  $('#curio-spot .cs-said').textContent = `${curioNamed(id, true)} ${facesSaid(angle)}${own}.${edge}`;
+}
+
 /** The curio on the spot put away in storage. */
 function storeHere(): void {
   if (!spot) return;
@@ -385,6 +454,7 @@ dialog({
     markSpots(spot);
     if (wasPressed('a') || wasPressed('arrowleft')) step(-1);
     else if (wasPressed('d') || wasPressed('arrowright')) step(1);
+    updateSpotTurn();
     const key = NUMBER_KEYS.find((k) => wasPressed(k));
     if (key) placeByKey(key);
   },
@@ -410,6 +480,8 @@ screen({
     $('#curio-spot .cs-x').onclick = () => $<HTMLButtonElement>('#curio-spot .cs-close').click();
     $('#curio-spot .cs-prev').onclick = () => step(-1);
     $('#curio-spot .cs-next').onclick = () => step(1);
+    // (the drag's press first: on the piece it's the turn's, never a pick of the spot beside it)
+    turnSpots({ turnable, keep: keepTurn });
     pickSpots(curioSpotOpen, showSpotAt);
     // (the spot framed again in what the panel leaves as the window changes its size or turns)
     addEventListener('resize', () => { if (spot) render(false); });

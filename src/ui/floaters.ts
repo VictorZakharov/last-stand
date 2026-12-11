@@ -128,8 +128,9 @@ function headshotArt(text: string, s: TextStyle): { w: number; h: number; paint(
   return { w, h, paint };
 }
 
-/** a prompt's plate (px): round its words, its key's square, and the room left round it for its drop shadow */
-const PROMPT = { side: 7, high: 3, key: 19, gap: 6, shade: 9, corner: 5, track: 4 };
+/** a prompt's plate (px): round its words, its key's square (a cap as wide as a word with `capSide` either side of
+ *  it: a curio's "LMB Rotate", ui/screens/curioSpot/spotTurn.ts), and the room left round it for its drop shadow */
+const PROMPT = { side: 7, high: 3, key: 19, capSide: 5, gap: 6, shade: 9, corner: 5, track: 4 };
 
 /**
  * Art for what using a thing takes: `key`'s square and `text` on a dark plate with a drop shadow, to read over whatever
@@ -139,9 +140,10 @@ export function promptArt(key: string, text: string, s: TextStyle, fill?: number
   const plain = { ...s, shadows: [] };
   const words = measure(text, plain), letter = measure(key, plain);
   const inside = Math.max(PROMPT.key, words.h);
+  const keyW = Math.max(PROMPT.key, Math.ceil(letter.w) + PROMPT.capSide * 2);
   // (room under its words for the hold's track)
   const under = fill === undefined ? 0 : PROMPT.track + 2;
-  const w = PROMPT.side * 2 + PROMPT.key + PROMPT.gap + words.w, h = inside + PROMPT.high * 2 + under;
+  const w = PROMPT.side * 2 + keyW + PROMPT.gap + words.w, h = inside + PROMPT.high * 2 + under;
   const paint = (c: CanvasRenderingContext2D, scale: number): void => {
     const x = PROMPT.shade, y = PROMPT.shade;
     roundRect(c, x, y, w, h, PROMPT.corner);
@@ -156,11 +158,11 @@ export function promptArt(key: string, text: string, s: TextStyle, fill?: number
     c.lineWidth = 1;
     c.stroke();
     const keyX = x + PROMPT.side, keyY = y + (h - under - PROMPT.key) / 2;
-    roundRect(c, keyX, keyY, PROMPT.key, PROMPT.key, 3);
+    roundRect(c, keyX, keyY, keyW, PROMPT.key, 3);
     c.fillStyle = '#e6c06a';
     c.fill();
-    drawText(c, letter, keyX + (PROMPT.key - letter.w) / 2, keyY + (PROMPT.key - letter.h) / 2, { ...plain, color: '#20140a' }, scale);
-    drawText(c, words, keyX + PROMPT.key + PROMPT.gap, y + (h - under - words.h) / 2, plain, scale);
+    drawText(c, letter, keyX + (keyW - letter.w) / 2, keyY + (PROMPT.key - letter.h) / 2, { ...plain, color: '#20140a' }, scale);
+    drawText(c, words, keyX + keyW + PROMPT.gap, y + (h - under - words.h) / 2, plain, scale);
     // (held to use, a door: a track along its foot, filling as the key is held)
     if (fill === undefined) return;
     const trackX = x + PROMPT.side, trackW = w - PROMPT.side * 2, trackY = y + h - PROMPT.track - 2;

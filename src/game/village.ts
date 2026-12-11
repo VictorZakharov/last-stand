@@ -451,6 +451,9 @@ function bindPointer(): void {
     // (in the close views, under the cursor Alt holds over the world, as the mouse from above: from play, "holding Alt
     // should work and possible to click on nearby items"; the cursor's own listener took the press first, cancelled so
     // the game never hears it, and over the page it's the page's)
+    // (with the camera staged on a screen of its own, the curio spot's card, a press on the room is that screen's: the
+    // spot under it used again opened its card afresh, the curio chosen there let go, and the lab's Place took nothing)
+    if (cameraStaged()) return;
     const alt = viewMode() !== 'top' && altCursorOn();
     if (e.button !== 0 || (e.defaultPrevented && !alt) || (alt && !altCursorAt())) return;
     // (a thrown item's name over an object is the floor's to take: both hear the press, and the object, used, opened

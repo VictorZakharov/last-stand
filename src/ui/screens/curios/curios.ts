@@ -26,7 +26,7 @@ import {
   curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId, type SpotOn,
 } from '../../../data/decor';
 import {
-  arrangementOf, autoPlaced, keepArrangement, placed, shownCopies, slotCopies, slotDecor, type Arrangement,
+  arrangementOf, autoPlaced, keepArrangement, placed, shownCopies, slotCopies, slotDecor, turnsOf, type Arrangement,
 } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { input } from '../../../core/input';
@@ -184,7 +184,7 @@ function peekAgain(): void {
 /** `after` kept as the slot's arrangement and shown in the room. */
 function keep(after: Arrangement): void {
   keepArrangement(G.profile, after);
-  showHomeDecor(after);
+  showHomeDecor(after, true, turnsOf(G.profile));
 }
 
 /** The step shown on a phone's layout: the curios' cards, or the room. */
