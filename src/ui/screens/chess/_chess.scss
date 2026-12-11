@@ -46,18 +46,31 @@ body.chess-shown #touch-village { display: none; }
 .ch-box .ch-title { flex: none; margin: 0 84px 0 0; font-size: 26px; line-height: 1.1; text-align: left; }
 .ch-status { flex: none; margin: 0; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: var(--ink); }
 
-// --- the views: four buttons in a row, the one shown lit ---
-.ch-views { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.ch-view { height: 30px; padding: 0 4px; display: inline-flex; justify-content: center; align-items: center; gap: 5px;
-  font-size: 13px; line-height: 1; color: #ffe7b0; background: rgba(255, 255, 255, .04);
-  border: 1px solid rgba($frame, .35); border-radius: 3px; cursor: $cursor-hand; }
-.ch-view:hover, .ch-view:focus-visible { background: rgba(255, 231, 176, .1); border-color: #ffd27a; }
-.ch-view.on { background: color-mix(in srgb, #ffd27a 14%, transparent); border-color: #ffd27a; box-shadow: inset 0 0 0 1px #ffd27a; }
+// --- the camera's bar: a small camera drawn and "Camera" beside four views in a row, the one shown lit gold ---
+.ch-cam { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px;
+  background: rgba(0, 0, 0, .28); border: 1px solid rgba($frame, .45); border-radius: 6px; }
+.ch-cam-label { flex: none; display: flex; align-items: center; gap: 6px; font: 700 11px var(--font-display);
+  letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
+.ch-cam-icon { flex: none; display: flex; flex-direction: column; align-items: flex-start; width: 18px; height: 14px; }
+.ch-cam-top { flex: none; width: 7px; height: 3px; margin-left: 3px; background: var(--ink-dim); border-radius: 1px; }
+.ch-cam-body { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 11px;
+  background: var(--ink-dim); border-radius: 2px; }
+.ch-cam-lens { flex: none; width: 7px; height: 7px; box-sizing: border-box; background: #1d1610; border: 2px solid #1d1610;
+  border-radius: 4px; }
+.ch-views { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; }
+.ch-view { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 4px; display: inline-flex; justify-content: center;
+  align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1; color: #ffe7b0;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba($frame, .4); border-radius: 4px; cursor: $cursor-hand; }
+.ch-view:hover, .ch-view:focus-visible { background: rgba(255, 231, 176, .12); border-color: #ffd27a; }
+.ch-view.on { color: #fff6dc; background: color-mix(in srgb, #ffd27a 30%, transparent); border-color: #ffd27a;
+  box-shadow: inset 0 0 0 1px #ffd27a; }
 .ch-key { display: inline-grid; place-items: center; min-width: 15px; height: 16px; padding: 0 3px; box-sizing: border-box;
   font: 600 10px/1 sans-serif; color: #ffe7b0; background: rgba(0, 0, 0, .45);
   border: 1px solid rgba($frame, .6); border-bottom-width: 2px; border-radius: 3px; }
+.ch-view.on .ch-key { background: rgba(0, 0, 0, .35); border-color: #ffd27a; }
 body.touch .ch-key { display: none; }
 body.touch .ch-view { height: calc(44px / var(--ui, 1)); }
+@media (max-height: 520px), (orientation: portrait) and (max-width: 600px) { .ch-cam-word { display: none; } .ch-cam { gap: 6px; padding-left: 6px; } }
 
 // --- the list before a game: who to play, the stakes; what the panel leaves, scrolled past that ---
 .ch-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
@@ -78,6 +91,19 @@ body.touch .ch-view { height: calc(44px / var(--ui, 1)); }
 .ch-name { font-size: 14px; line-height: 1.2; color: var(--rc, #ffe7b0); overflow-wrap: anywhere; }
 .ch-what { font-size: 12px; color: var(--ink-dim); }
 body.touch .ch-card { min-height: calc(44px / var(--ui, 1)); }
+// (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, the slider and Play)
+.ch-ghost { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; min-width: 0;
+  background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc, #b9a27a) 55%, transparent);
+  border-radius: 3px; }
+.ch-ghost-said { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+.ch-ghost-name { font: 700 16px/1.2 var(--font-display); color: var(--rc, #ffe7b0); }
+.ch-ghost-what { font-size: 12px; color: var(--ink); }
+.ch-ghost-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ch-level { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.ch-level input { flex: 1 1 auto; min-width: 0; height: 18px; }
+.ch-ghost-play { flex: none; padding: 6px 18px; font-size: 14px; }
+body.touch .ch-level input { height: calc(28px / var(--ui, 1)); }
+body.touch .ch-ghost-play { min-height: calc(44px / var(--ui, 1)); }
 
 // --- a side's bar: its colour's swatch, its name and its stake, and whose move it is ---
 .ch-side { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; min-width: 0;

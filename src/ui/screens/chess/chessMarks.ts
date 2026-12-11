@@ -1,8 +1,8 @@
 // The board's squares marked while the chess panel is up (ui/screens/chess/chess.ts), and picked there by a click or a
 // tap: the piece chosen outlined in gold, as a seat pointed at is outlined in white (entities/sitting.ts), with a gold
 // light under it; each square it can go to a bright dot, and a piece of the other side to be taken a red ring round it;
-// the last move's two squares a pale light, and a king in check a red one. A press on the room picks the square
-// nearest it on the screen, within about half a square, and no press on the room goes through to it while the panel
+// the last move's two squares a pale light, and a king in check a red one. A press on the room picks the piece or
+// the square under it (the pointer's ray tried against the pieces' bodies, then the board's top), and no press on the room goes through to it while the panel
 // shows (it would walk the hero up from his stool). Each light is the effects' own (an additive quad on the halo's map,
 // `groundFlash`'s program, as the display spots' marks, ui/screens/curioSpot/spotMarks.ts), so nothing compiles.
 import { Mesh, Vec3, type Texture } from '../../../engine/api/index.ts';
@@ -101,38 +101,88 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
   }
 }
 
-/** The square nearest (x, y) on the screen (css px) within about half a square there, or null; with `up` (m), the
- *  nearest of those `only` keeps by a point that far over its middle (a piece pointed at by its body, not its foot: from
- *  the seat a piece's head stands over the square behind its own). */
-export function squareNear(x: number, y: number, up = 0, only?: (sq: number) => boolean): number | null {
+/** How tall a piece standing on a square is (m), 0 for none: what a press is tried against before the board. */
+export type Standing = (sq: number) => number;
+
+/** a piece's body as a press finds it: an upright cylinder this far round its square's middle (m), a little wider than
+ *  its base (a base fills a little over half its square) so a press near its edge still takes it */
+const BODY_ROUND = BOARD.sq * 0.42;
+
+/**
+ * The square under (x, y) on the screen (css px), or null off the board: the pointer's ray through the camera tried
+ * against each piece standing (`standing`), the nearest one hit taken, and else against the board's top, the square it
+ * meets there. Kenneth: "issues with moving chess pieces in other views": the square nearest on the screen within half
+ * of a1 to b1 there was too small a reach from the side, where the files run away from the eye (a1 to b1 a few
+ * pixels), and a piece's head pointed at stood over the square behind its own.
+ */
+export function squareNear(x: number, y: number, standing?: Standing): number | null {
+  const nx = (x / innerWidth) * 2 - 1, ny = 1 - (y / innerHeight) * 2;
+  const from = new Vec3(nx, ny, -1).unproject(G.camera);
+  const dir = new Vec3(nx, ny, 1).unproject(G.camera).sub(from).normalize();
   const at = new Vec3();
-  // (half a square on the screen, as the board stands in the view now: a1 to b1)
-  const a = squareWorld(0, at).project(G.camera);
-  const b = squareWorld(1, new Vec3()).project(G.camera);
-  const reach = Math.max(8, 0.6 * Math.hypot((b.x - a.x) / 2 * innerWidth, (b.y - a.y) / 2 * innerHeight));
-  let best: number | null = null, bestD = reach;
-  for (let sq = 0; sq < 64; sq++) {
-    if (only && !only(sq)) continue;
-    squareWorld(sq, at).y += up;
-    const p = at.project(G.camera);
-    if (p.z > 1) continue;
-    const d = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y);
-    if (d < bestD) { bestD = d; best = sq; }
+  // (the pieces first: the hit nearest the eye along the ray)
+  if (standing) {
+    let best: number | null = null, bestT = Infinity;
+    for (let sq = 0; sq < 64; sq++) {
+      const high = standing(sq);
+      if (!high) continue;
+      const t = hitBody(from, dir, squareWorld(sq, at), high);
+      if (t !== null && t < bestT) { bestT = t; best = sq; }
+    }
+    if (best !== null) return best;
   }
-  return best;
+  // (else the board's top: the point the ray meets it, in the board's own frame by a1's, b1's and a2's middles)
+  const a1 = squareWorld(0, new Vec3());
+  if (Math.abs(dir.y) < 1e-6) return null;
+  const t = (a1.y - from.y) / dir.y;
+  if (t <= 0) return null;
+  const hit = from.clone().addScaledVector(dir, t).sub(a1);
+  const file = squareWorld(1, new Vec3()).sub(a1), rank = squareWorld(8, new Vec3()).sub(a1);
+  const f = Math.round(hit.dot(file) / file.lengthSq()), r = Math.round(hit.dot(rank) / rank.lengthSq());
+  return f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 8 + f : null;
+}
+
+/** Where along the ray (`from`, `dir` of length 1) it first meets a piece `high` tall standing at `foot`, or null. */
+function hitBody(from: Vec3, dir: Vec3, foot: Vec3, high: number): number | null {
+  const ox = from.x - foot.x, oz = from.z - foot.z;
+  const a = dir.x * dir.x + dir.z * dir.z;
+  let t0: number, t1: number;
+  if (a < 1e-9) {
+    // (straight down: the ray in the body or not, met at its top)
+    if (ox * ox + oz * oz > BODY_ROUND * BODY_ROUND) return null;
+    t0 = -Infinity;
+    t1 = Infinity;
+  } else {
+    const b = ox * dir.x + oz * dir.z, c = ox * ox + oz * oz - BODY_ROUND * BODY_ROUND;
+    const d = b * b - a * c;
+    if (d < 0) return null;
+    const s = Math.sqrt(d);
+    t0 = (-b - s) / a;
+    t1 = (-b + s) / a;
+  }
+  // (the stretch of the ray within the body's height, met where both hold)
+  const lo = foot.y, hi = foot.y + high;
+  let h0 = -Infinity, h1 = Infinity;
+  if (Math.abs(dir.y) > 1e-9) {
+    const ta = (lo - from.y) / dir.y, tb = (hi - from.y) / dir.y;
+    h0 = Math.min(ta, tb);
+    h1 = Math.max(ta, tb);
+  } else if (from.y < lo || from.y > hi) return null;
+  const enter = Math.max(t0, h0, 0), leave = Math.min(t1, h1);
+  return enter <= leave ? enter : null;
 }
 
 /** Presses on the room picked up while `open()` (`pick` the square pressed, if any, or null for a press off the
  *  board): every press on the canvas taken before the game's own listeners see it. A press on a panel the engine
  *  draws (the chess panel's buttons, the HUD) is the panel's alone: the kit draws the panels on the same canvas, so
  *  a press on Resign? was taken for a press off the board too, which put Resign back unasked before its click. */
-export function pickSquares(open: () => boolean, pick: (sq: number | null) => void): void {
+export function pickSquares(open: () => boolean, pick: (sq: number | null) => void, standing: Standing): void {
   const onRoom = (e: MouseEvent): boolean => open() && e.target instanceof HTMLCanvasElement;
   const press = (e: MouseEvent): void => {
     if (!onRoom(e)) return;
     e.stopPropagation();
     if (e.type !== 'pointerdown' || elementAt(e.clientX, e.clientY)) return;
-    pick(squareNear(e.clientX, e.clientY));
+    pick(squareNear(e.clientX, e.clientY, standing));
   };
   addEventListener('pointerdown', press, true);
   addEventListener('mousedown', press, true);
