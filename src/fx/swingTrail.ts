@@ -216,6 +216,8 @@ class Trail {
   }
 }
 
+const NOTHING_SWUNG: readonly Blade[] = [];
+
 /** every hero's model followed, and each of its weapons' trails */
 const followed = new Map<Model, Map<Blade, Trail>>();
 
@@ -229,8 +231,10 @@ export function updateSwingTrails(): void {
     followed.delete(model);
   }
   for (const model of models) {
-    const swung = model.swung;
-    if (!swung) continue;
+    // (a model with nothing swung now still lets its trails go: the ranger's `swung` is none between swipes, and a
+    // trail not updated is never hidden, so Staveswipe's streak stayed on screen until the next swipe)
+    const swung = model.swung ?? NOTHING_SWUNG;
+    if (!model.swung && !followed.has(model)) continue;
     let trails = followed.get(model);
     if (!trails) followed.set(model, trails = new Map());
     for (const blade of swung) if (!trails.has(blade)) trails.set(blade, new Trail());
