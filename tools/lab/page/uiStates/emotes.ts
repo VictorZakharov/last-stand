@@ -1,15 +1,15 @@
-// `lab ui`'s `emotes` state (`../uiKit.ts` `Steps`): the emotes' list X opens in the village (src/ui/screens/emotes/,
+// `lab ui`'s `emotes` state (`../uiKit.ts` `Steps`): the emotes' wheel X opens (tapped: it stays up) in the village (src/ui/screens/emotes/,
 // #993), held as `../uiScreens.ts` holds the screens: shown, its box within the window, each of its buttons within it
-// and the element at its own middle. Its canary stands the row a window's height down.
+// and the element at its own middle. Its canary stands the wheel a window's height down.
 import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
 import { caught } from '../uiKit';
 import { EMOTE, EMOTES } from '../../../../src/data/emotes';
 import type { Lab } from '../lab';
 import type { Steps } from '../uiKit';
 
-/** the list's row of buttons over the screen's foot */
+/** the wheel's slots round the middle of the screen */
 const LIST: ScreenShown = {
-  named: 'the emotes\' list', root: '#emotes', box: '#emotes', controls: '#emotes .em-btn', least: EMOTES.length,
+  named: 'the emotes\' wheel', root: '#emotes', box: '#emotes', controls: '#emotes .em-btn', least: EMOTES.length,
 };
 
 /** frames the kit takes to follow a change of the page's, and the most the list may take to show */

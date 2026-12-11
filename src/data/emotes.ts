@@ -1,5 +1,5 @@
 // The heroes' emotes (#993): a wave, a cheer, a clap, a dance and a sit on the ground, for roleplay in the village. X
-// (or the touch Emotes button) opens the list (ui/screens/emotes/), the hero plays the one picked (game/emotes.ts), his
+// (or the touch Emotes button) opens the wheel (ui/screens/emotes/), the hero plays the one picked (game/emotes.ts), his
 // arms posed over his own pose (entities/models/emotePose.ts), and moving or attacking ends it. In co-op the party sees
 // it. Each is shown by its name and a glyph.
 
@@ -16,7 +16,7 @@ export interface EmoteDef {
   lasts?: number;
 }
 
-/** every emote, in the list's order */
+/** every emote, round the wheel, the first at its top */
 export const EMOTES: readonly EmoteDef[] = [
   { id: 'wave', name: 'Wave', glyph: '👋', lasts: 2.6 },
   { id: 'cheer', name: 'Cheer', glyph: '🙌', lasts: 2.4 },
@@ -29,7 +29,7 @@ export const EMOTES: readonly EmoteDef[] = [
 export const emoteOf = (id: unknown): EmoteDef | undefined => EMOTES.find((e) => e.id === id);
 
 export const EMOTE = {
-  /** the key that opens the list (an unbound one: Z is autopickup's, beside it) */
+  /** the key that opens the wheel (held, let go on the one picked; an unbound one: Z is autopickup's, beside it) */
   key: 'x',
   /** how long his arms take to come into an emote and to go back out of it (s) */
   ease: 0.35,

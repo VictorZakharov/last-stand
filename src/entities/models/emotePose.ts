@@ -8,6 +8,7 @@
 // (`entities/sitting.ts`, `models/sit.ts`).
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { solveArm } from './armIK';
+import { bodyShape, type BodyShape } from './anatomy';
 import { poseHand, type Hand } from './hands';
 import type { Joints } from './rig';
 import type { EmoteId } from '../../data/emotes';
@@ -17,10 +18,10 @@ import { tunable } from '../../core/tuning';
 /** Where each emote puts his hands, in lengths of his arm from his shoulder (`side` out to his side, `up`, `ahead`),
  *  how fast it goes (Hz) and how far it moves; his fingers (`curl`, `spread`: `poseHand`'s). */
 export const EMOTE_POSE = tunable('emote', {
-  /** the right hand up beside his head, swung out and in (`swing`, at `rate`), the hand tipped with it (`tip`, rad) */
-  wave: [0.3, 0.6, 0.12], waveSwing: 0.1, waveRate: 1.7, waveTip: 0.3, waveHand: [0.12, 0.5],
-  /** both fists over his head, pumped down (`pump`, at `rate`); his back arched and his head up a little (rad) */
-  cheer: [0.28, 0.8, 0.1], cheerPump: 0.1, cheerRate: 2, cheerArch: 0.05, cheerLook: 0.1, cheerHand: [1.4, 0],
+  /** the right hand up beside and above his head (the upper arm raised past level, not square at the shoulder), swung out and in (`swing`, at `rate`), the hand tipped with it (`tip`, rad) */
+  wave: [0.36, 0.78, 0.16], waveSwing: 0.1, waveRate: 1.7, waveTip: 0.3, waveHand: [0.12, 0.5],
+  /** both fists over his head, the arms near straight (an arm's length up and a little out), pumped down (`pump`, at `rate`); his back arched and his head up a little (rad) */
+  cheer: [0.24, 0.93, 0.1], cheerPump: 0.08, cheerRate: 2, cheerArch: 0.05, cheerLook: 0.1, cheerHand: [1.4, 0],
   /** the hands before his chest (from between his shoulders), apart as far as `open` and together, `rate` claps a
    *  second; and how far each wrist stands from the middle as the palms meet (the rig's units: a hand's half depth,
    *  and a little air, so the palms meet and don't pass into each other) */
@@ -75,10 +76,19 @@ function handTurn(fingers: Vec3, palm: Vec3, out: Quat): Quat {
   return out.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
 }
 
-/** One arm to its wrist's place, its hand turned so, its elbow towards `pole`. */
+/** each hero's body (`bodyShape`: his head, neck and trunk, so his arms keep out of them), made once */
+const bodies = new WeakMap<Joints, BodyShape>();
+let body: BodyShape | undefined;
+
+/**
+ * One arm to its wrist's place, its hand turned so, its elbow towards `pole`: kept out of his head and trunk, and his
+ * shoulder girdle free to lift the shoulder as a raised arm's does (from review: the cheer and the wave "look like a
+ * dislocated shoulder", the arm pinned at the shoulder's resting place and bent square at the elbow).
+ */
 function reach(j: Joints, left: boolean, wrist: Vec3, fingers: Vec3, palm: Vec3, pole: Vec3): void {
   handTurn(fingers, palm, _hand);
-  solveArm(j, left, { wrist: _wrist.copy(wrist), hand: _hand, pole: _pole.copy(pole), keep: 20, remember: false });
+  solveArm(j, left, { wrist: _wrist.copy(wrist), hand: _hand, pole: _pole.copy(pole), keep: 20, remember: false,
+    body, girdle: true });
 }
 
 /** the nodes of a hand its fingers' pose turns (the hand as drawn and each finger's and the thumb's bones), made once */
@@ -130,6 +140,8 @@ export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id
     }
   }
   frame(j);
+  body = bodies.get(j);
+  if (!body) bodies.set(j, (body = bodyShape(j, hands && { L: hands.L.vis, R: hands.R.vis })));
   // --- his arms ---
   switch (id) {
     case 'wave': {
@@ -137,7 +149,7 @@ export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id
       const swing = Math.sin(2 * Math.PI * P.waveRate * t), [side, up, ahead] = P.wave;
       from(_h, _sR, -(side + P.waveSwing * swing), up, ahead);
       way(_fingers, -P.waveTip * Math.sin(2 * Math.PI * P.waveRate * t + 0.6), 1, 0);
-      reach(j, false, _h, _fingers, way(_palm, 0, 0, 1), way(_e, -1, -0.5, -0.3));
+      reach(j, false, _h, _fingers, way(_palm, 0, 0, 1), way(_e, -1, -0.15, -0.1));
       break;
     }
     case 'cheer': {
@@ -145,7 +157,7 @@ export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id
       const pump = P.cheerPump * (0.5 - 0.5 * Math.cos(2 * Math.PI * P.cheerRate * t)), [side, up, ahead] = P.cheer;
       for (const s of [1, -1]) {
         from(_h, s > 0 ? _sL : _sR, s * side, up - pump, ahead);
-        reach(j, s > 0, _h, way(_fingers, 0, 1, 0), way(_palm, -0.6 * s, 0, 0.6), way(_e, s, -0.2, -0.3));
+        reach(j, s > 0, _h, way(_fingers, 0, 1, 0), way(_palm, -0.6 * s, 0, 0.6), way(_e, s, 0.2, -0.1));
       }
       break;
     }

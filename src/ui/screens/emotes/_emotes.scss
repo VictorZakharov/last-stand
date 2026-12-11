@@ -1,22 +1,29 @@
-// The emotes (ui/screens/emotes/emotes.ts, #993): the list X opens, a row of buttons over the screen's foot (above the
-// ale's two, `_drink.scss`), each a glyph and a word in the village prompts' look; and on touch the round button that
-// opens it, in the corner's column down the left edge under the chat's (`_chat.scss`). Drawn by the engine
-// (`emotesSheet.ts`); the page's own stay out of sight.
+// The emotes (ui/screens/emotes/emotes.ts, #993): the wheel X opens in the middle of the screen, a dark disc ringed in
+// the frame's gold with each emote a round slot round it (`--x` and `--y`, its way from the middle, set by
+// `emotes.ts`), a glyph over its word, the picked one's name in the middle; and on touch the round button that opens
+// it, in the corner's column down the left edge under the chat's (`_chat.scss`). Drawn by the engine
+// (`emotesSheet.ts`, whose `WHEEL` these sizes follow); the page's own stay out of sight.
 @use 'theme' as *;
 
-#emotes { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + #{ui(172px)}); z-index: 40;
-  display: flex; gap: ui(8px); transform: translateX(-50%); }
+#emotes { position: fixed; left: 50%; top: 50%; z-index: 40; width: ui(330px); height: ui(330px);
+  transform: translate(-50%, -50%); }
 #emotes.hidden { display: none; }
-.em-btn { display: flex; align-items: center; justify-content: center; gap: ui(6px); width: ui(92px); height: ui(40px);
-  padding: 0 ui(8px); font: 700 ui(15px) var(--font-display); letter-spacing: .4px; color: #ffe7b0;
-  background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .7); border-radius: 3px; cursor: $cursor-hand;
-  box-shadow: 0 0 10px rgba(0, 0, 0, .7); }
-.em-btn:hover, .em-btn:focus-visible { border-color: var(--accent); background: rgba(40, 28, 16, .9); }
-.em-btn .em-glyph { font-size: ui(16px); }
-// (the one playing now, and one not to be played now: sat, he plays none but gets up first)
+.em-ring { position: absolute; inset: ui(46px); border-radius: 50%; background: rgba(14, 10, 7, .7);
+  border: 2px solid rgba($frame, .55); box-shadow: 0 0 18px rgba(0, 0, 0, .6); }
+.em-name { position: absolute; left: 0; right: 0; top: calc(50% - #{ui(14px)}); height: ui(28px); text-align: center;
+  font: 700 ui(17px) var(--font-display); letter-spacing: .6px; color: #ffe7b0; }
+.em-btn { position: absolute; left: calc(50% + var(--x) * #{ui(118px)}); top: calc(50% + var(--y) * #{ui(118px)});
+  transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: ui(2px); width: ui(78px); height: ui(78px); font: 700 ui(13px) var(--font-display); letter-spacing: .4px;
+  color: #ffe7b0; background: rgba(24, 16, 10, .92); border: 1px solid rgba($frame, .7); border-radius: 50%;
+  cursor: $cursor-hand; box-shadow: 0 0 8px rgba(0, 0, 0, .7); }
+.em-btn:hover, .em-btn:focus-visible { border-color: var(--accent); background: rgba(48, 32, 18, .95); }
+.em-btn .em-glyph { font-size: ui(24px); }
+// (the one picked, the one playing now, and one not to be played now: sat, he plays none but gets up first)
+.em-btn.sel { border-color: var(--accent); background: rgba(70, 46, 22, .97); }
 .em-btn.on { border-color: var(--accent); }
 .em-btn.off { opacity: .4; pointer-events: none; }
-body.touch .em-btn { height: max(44px, #{ui(40px)}); }
+body.touch .em-btn { width: ui(84px); height: ui(84px); }
 #emote-btn { position: fixed; top: 170px; left: 10px; z-index: 40; width: 44px; height: 44px; border-radius: 50%;
   font-size: 24px; color: var(--accent); background: rgba(10, 9, 11, .75); border: 1px solid rgba(160, 124, 70, .6); }
 #emote-btn.hidden { display: none; }
