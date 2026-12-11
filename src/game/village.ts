@@ -22,6 +22,7 @@ import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
+import { seenThrough } from '../ui/kit/forward';
 import { altCursorAt, altCursorOn, pointOf } from '../ui/altCursor';
 import { approach, want } from './warm';
 import { stands, walkLength } from '../world/walkPath';
@@ -443,7 +444,8 @@ function bindPointer(): void {
   // (a press on a panel the engine draws over the world is the panel's: the ale's Put down over Bertram opened his
   // talk as it put the mug down)
   const over = (e: MouseEvent): VillageObject | null =>
-    (e.target === canvas && !overPanels.at(e.clientX, e.clientY) ? objectAt(e.clientX, e.clientY) : null);
+    (e.target === canvas || (e.target instanceof Element && seenThrough(e.target))) && !overPanels.at(e.clientX, e.clientY)
+      ? objectAt(e.clientX, e.clientY) : null;
   window.addEventListener('mousemove', (e) => {
     if (input.touchMode) return;
     const o = over(e);
