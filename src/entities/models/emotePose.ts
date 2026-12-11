@@ -18,18 +18,18 @@ import { tunable } from '../../core/tuning';
 /** Where each emote puts his hands, in lengths of his arm from his shoulder (`side` out to his side, `up`, `ahead`),
  *  how fast it goes (Hz) and how far it moves; his fingers (`curl`, `spread`: `poseHand`'s). */
 export const EMOTE_POSE = tunable('emote', {
-  /** the right hand up beside and above his head (the upper arm raised past level, not square at the shoulder), swung out and in (`swing`, at `rate`), the hand tipped with it (`tip`, rad) */
-  wave: [0.36, 0.78, 0.16], waveSwing: 0.1, waveRate: 1.7, waveTip: 0.3, waveHand: [0.12, 0.5],
-  /** both fists over his head, the arms near straight (an arm's length up and a little out), pumped down (`pump`, at `rate`); his back arched and his head up a little (rad) */
-  cheer: [0.24, 0.93, 0.1], cheerPump: 0.08, cheerRate: 2, cheerArch: 0.05, cheerLook: 0.1, cheerHand: [1.4, 0],
+  /** the right hand up beside his head, swung out and in (`swing`, at `rate`), the hand tipped with it (`tip`, rad) */
+  wave: [0.42, 0.3, 0.2], wavePole: [-0.3, -1, 0.2], waveSwing: 0.1, waveRate: 1.7, waveTip: 0.3, waveHand: [0.12, 0.5],
+  /** both fists over his head, pumped down (`pump`, at `rate`); his back arched and his head up a little (rad) */
+  cheer: [0.34, 0.88, 0.1], cheerPole: [1, -0.1, -0.4], cheerPump: 0.12, cheerRate: 2, cheerArch: 0.05, cheerLook: 0.1, cheerHand: [1.4, 0],
   /** the hands before his chest (from between his shoulders), apart as far as `open` and together, `rate` claps a
    *  second; and how far each wrist stands from the middle as the palms meet (the rig's units: a hand's half depth,
    *  and a little air, so the palms meet and don't pass into each other) */
-  clap: [0, -0.22, 0.4], clapOpen: 0.17, clapRate: 2.3, clapShut: 0.02, clapHand: [0.1, 0.05],
+  clap: [0, -0.15, 0.46], clapOpen: 0.3, clapRate: 2.3, clapShut: 0.02, clapHand: [0.1, 0.05],
   /** a dance: beats a second, his back's sway side to side (rad: bent, twisted), his chest against it, his head's nod,
    *  his fists before him (from each shoulder), rolled up and down each in turn (`roll`) and swung with his back */
-  danceBeat: 2, danceBend: 0.09, danceTwist: 0.16, danceChest: 0.05, danceNod: 0.07,
-  dance: [0.06, -0.3, 0.42], danceRoll: 0.1, danceSwing: 0.1, danceHand: [0.9, 0.05],
+  danceBeat: 2, danceBend: 0.14, danceTwist: 0.22, danceChest: 0.05, danceNod: 0.07,
+  dance: [0.24, 0.02, 0.36], danceRoll: 0.3, danceSwing: 0.1, danceHand: [0.9, 0.05],
 });
 
 /** each joint the emote turns, and its turn as his model left it (to ease from) */
@@ -149,7 +149,7 @@ export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id
       const swing = Math.sin(2 * Math.PI * P.waveRate * t), [side, up, ahead] = P.wave;
       from(_h, _sR, -(side + P.waveSwing * swing), up, ahead);
       way(_fingers, -P.waveTip * Math.sin(2 * Math.PI * P.waveRate * t + 0.6), 1, 0);
-      reach(j, false, _h, _fingers, way(_palm, 0, 0, 1), way(_e, -1, -0.15, -0.1));
+      reach(j, false, _h, _fingers, way(_palm, 0, 0, 1), way(_e, ...(P.wavePole as [number, number, number])));
       break;
     }
     case 'cheer': {
@@ -157,7 +157,7 @@ export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id
       const pump = P.cheerPump * (0.5 - 0.5 * Math.cos(2 * Math.PI * P.cheerRate * t)), [side, up, ahead] = P.cheer;
       for (const s of [1, -1]) {
         from(_h, s > 0 ? _sL : _sR, s * side, up - pump, ahead);
-        reach(j, s > 0, _h, way(_fingers, 0, 1, 0), way(_palm, -0.6 * s, 0, 0.6), way(_e, s, 0.2, -0.1));
+        reach(j, s > 0, _h, way(_fingers, 0, 1, 0), way(_palm, -0.6 * s, 0, 0.6), way(_e, s * P.cheerPole[0], P.cheerPole[1], P.cheerPole[2]));
       }
       break;
     }
