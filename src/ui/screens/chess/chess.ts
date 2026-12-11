@@ -28,7 +28,7 @@ import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data
 import { decorOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
-import { fromFen, inCheck, kingOf, promotes, squareName, START_FEN, type Colour, type Kind } from '../../../chess/rules';
+import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
 import { chessSpot, chessTable, showPosition } from '../../../world/chessTable';
 import { partnersInTavern } from '../../../net/session';
@@ -41,6 +41,8 @@ import { chessShot, VIEWS, type ChessView } from './chessShot';
 import { markSquares, pickSquares, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { dialog, dialogOpen } from '../../dialogs';
+import { nameOf } from '../../coop';
+import { scrollToEnd } from '../../kit/drawn';
 import { markNew, openPanels, renderMenu } from '../../menus';
 import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
@@ -254,7 +256,7 @@ function stakeAll(id: string, k: number): void {
   for (let i = 0; i < k; i++) stakeCurio(id, false);
 }
 
-/** The moves made, a row each: its number, white's and black's, the last bright. */
+/** The moves made, a row each: its number in a column of its own, white's and black's, the last bright. */
 function movesList(m: Match): HTMLElement[] {
   const sans = m.game.sans;
   if (!sans.length) return [line('none', 'No moves yet.')];
@@ -275,16 +277,82 @@ function movesList(m: Match): HTMLElement[] {
   return out;
 }
 
-/** A button of the row: its words and what it does, or out of sight (`text` null). */
-function button(b: HTMLButtonElement, text: string | null, press: (() => void) | null = null, danger = false): void {
+/** the game and its count of moves the moves' frame was last made for (made again only as a move is made, so a
+ *  press on the board scrolls nothing back to the end) */
+let movesFor = '';
+
+/** The moves' frame shown for a game on or just over (null: out of sight), made again and scrolled to the newest
+ *  move as one is made. */
+function showMoves(m: Match | null): void {
+  $('#chess .ch-moves').classList.toggle('hidden', !m);
+  if (!m) return;
+  const key = `${m.id}:${m.game.sans.length}`;
+  if (key === movesFor) return;
+  movesFor = key;
+  const list = $('#chess .ch-move-list');
+  list.replaceChildren(...movesList(m));
+  // (the page's own scroll, and the kit's where it draws the list: the page's `scrollTop` never reaches its panel)
+  list.scrollTop = list.scrollHeight;
+  scrollToEnd(list);
+}
+
+/** A side's colour named. */
+const colourName = (c: Colour): string => (c === 'w' ? 'White' : 'Black');
+
+/** What a stake holds, in a few words ('No stake' for none). */
+function stakeLine(s: Stake): string {
+  const count = (n: number, what: string): string => (n ? `${n} ${what}${n > 1 ? 's' : ''}` : '');
+  const parts = [count(s.items.length, 'item'), count(s.curios.length, 'curio')].filter(Boolean);
+  return parts.length ? `Staked ${parts.join(', ')}` : 'No stake';
+}
+
+/** The tag at a side's bar's end, and its kind: whose move it is or a check, or how the game ended for that side
+ *  ('' none). */
+function sideTag(m: Match, c: Colour): { tag: string; kind: string } {
+  const g = m.game;
+  if (m.phase === 'over') {
+    if (!g.ending) return { tag: '', kind: '' };
+    if (!g.ending.winner) return { tag: 'Draw', kind: 'draw' };
+    return g.ending.winner === c ? { tag: 'Won', kind: 'won' } : { tag: 'Lost', kind: 'lost' };
+  }
+  if (g.ending || g.turn !== c) return { tag: '', kind: '' };
+  if (inCheck(g.pos, c)) return { tag: 'Check', kind: 'check' };
+  return { tag: m.with && c === m.me ? 'Your move' : 'To move', kind: '' };
+}
+
+/** A side's bar (`bar`) as side `c` of game `m` stands (null: out of sight): its colour's swatch, its name (ours
+ *  marked; both ours playing alone, each named by its colour), its colour and its stake, its tag, and edged in gold
+ *  while it's to move. */
+function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
+  bar.classList.toggle('hidden', !m);
+  if (!m) return;
+  const ours = !m.with || c === m.me;
+  $('.ch-swatch', bar).className = `ch-swatch ${c}`;
+  $('.ch-who-name', bar).textContent = !m.with ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
+    : partnerName(m.with);
+  $('.ch-who-stake', bar).textContent = !m.with ? 'No stake'
+    : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`;
+  const { tag, kind } = sideTag(m, c);
+  const turn = $('.ch-turn', bar);
+  turn.textContent = tag;
+  turn.className = `ch-turn${kind ? ` ${kind}` : ''}${tag ? '' : ' hidden'}`;
+  bar.classList.toggle('on', m.phase === 'playing' && !m.game.ending && m.game.turn === c);
+}
+
+/** A button of the row: its words, what it does and its kind (`primary` lit gold, `danger` red), or out of sight
+ *  (`text` null). */
+function button(b: HTMLButtonElement, text: string | null, press: (() => void) | null = null,
+  kind: '' | 'primary' | 'danger' = ''): void {
   b.classList.toggle('hidden', text === null);
-  b.classList.toggle('danger', danger);
+  b.classList.toggle('primary', kind === 'primary');
+  b.classList.toggle('danger', kind === 'danger');
   b.textContent = text ?? '';
   b.disabled = !press;
   b.onclick = press ? () => { sfx.click(); press(); } : null;
 }
 
-/** What stands, said: whose move it is and which side we play, or how it ended. */
+/** What stands, said, over the game: who's asked, the stakes, or how it ended; none while it's played, the sides'
+ *  bars saying whose move it is and which side we play. */
 function status(m: Match | null): string {
   if (!m) return 'A board and two stools at the round table. Play someone in the tavern, or both sides yourself.';
   const name = partnerName(m.with);
@@ -293,44 +361,51 @@ function status(m: Match | null): string {
   if (m.phase === 'stakes') {
     return 'Stake items or curios if you like, or nothing: the winner keeps both stakes. White is drawn at random once you’re both ready.';
   }
-  const g = m.game;
-  if (m.phase === 'over') return g.ending ? matchEndText(g.ending) + '.' : 'The game is over.';
-  const side = (c: Colour) => (c === 'w' ? 'White' : 'Black');
-  const check = inCheck(g.pos, g.turn) ? ' Check!' : '';
-  if (!m.with) return `${side(g.turn)} to move.${check}`;
-  return (g.turn === m.me ? `Your move: you play ${side(m.me!).toLowerCase()}.` : `${name} to move: you play ${side(m.me!).toLowerCase()}.`) + check;
+  if (m.phase === 'over') return m.game.ending ? matchEndText(m.game.ending) + '.' : 'The game is over.';
+  return '';
 }
 
-/** The panel drawn as the game stands (`said`: what to say, else what the game says). */
+/** The panel drawn as the game stands (`said`: what to say, else what the game says): before a game the list (who to
+ *  play, the stakes), in one the sides' bars round the moves, the panel then a set height (`ch-game`). */
 function render(said?: string): void {
   if (!chessOpen()) return;
   const m = chessMatch();
-  $('#chess .ch-status').textContent = status(m);
+  const game = m && (m.phase === 'playing' || m.phase === 'over') ? m : null;
+  $('#chess .ch-box').classList.toggle('ch-game', !!game);
+  const stands = status(m);
+  const st = $('#chess .ch-status');
+  st.textContent = stands;
+  st.classList.toggle('hidden', !stands);
   const list = $('#chess .ch-list');
-  const items = !m || m.phase === 'asking' || m.phase === 'asked' ? (m ? [] : whoList())
-    : m.phase === 'stakes' ? stakesList(m) : movesList(m);
+  const items = game ? [] : !m ? whoList() : m.phase === 'stakes' ? stakesList(m) : [];
   list.replaceChildren(...items);
-  if (m && (m.phase === 'playing' || m.phase === 'over')) list.scrollTop = list.scrollHeight;
+  list.classList.toggle('hidden', !items.length);
+  const mine = mySide(game);
+  showSide($('#chess .ch-them'), game, other(mine));
+  showMoves(game);
+  showSide($('#chess .ch-us'), game, mine);
   $('#chess .ch-promo').classList.toggle('hidden', !promoting);
   const b1 = $<HTMLButtonElement>('#chess .ch-b1'), b2 = $<HTMLButtonElement>('#chess .ch-b2');
   if (!m) { button(b1, null); button(b2, null); }
   else if (m.phase === 'asking') { button(b1, 'Call off', () => cancelMatch('they called it off')); button(b2, null); }
-  else if (m.phase === 'asked') { button(b1, 'Decline', () => answerMatch(false)); button(b2, 'Play', () => answerMatch(true)); }
-  else if (m.phase === 'stakes') {
+  else if (m.phase === 'asked') {
+    button(b1, 'Decline', () => answerMatch(false));
+    button(b2, 'Play', () => answerMatch(true), 'primary');
+  } else if (m.phase === 'stakes') {
     button(b1, 'Call off', () => cancelMatch('they called it off'));
     const problem = myStakeProblem();
-    button(b2, m.ready ? 'Not ready' : 'Ready', problem && !m.ready ? null : () => readyMatch(!m.ready));
+    button(b2, m.ready ? 'Not ready' : 'Ready', problem && !m.ready ? null : () => readyMatch(!m.ready), 'primary');
   } else if (m.phase === 'playing') {
     if (m.draw === 'theirs') {
       button(b1, 'Decline draw', () => answerDraw(false));
-      button(b2, 'Accept draw', () => answerDraw(true));
+      button(b2, 'Accept draw', () => answerDraw(true), 'primary');
     } else {
       button(b1, m.draw === 'mine' ? 'Draw offered' : m.with ? 'Offer draw' : 'Call it a draw', m.draw ? null : offerDraw);
-      button(b2, resignAsked ? 'Resign?' : 'Resign', pressResign, true);
+      button(b2, resignAsked ? 'Resign?' : 'Resign', pressResign, 'danger');
     }
   } else {
     button(b1, null);
-    button(b2, 'New game', m.settled === null && !!m.with ? null : newGame);
+    button(b2, 'New game', m.settled === null && !!m.with ? null : newGame, 'primary');
   }
   $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
