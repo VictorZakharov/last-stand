@@ -33,8 +33,9 @@ export interface CursorOptions {
 
 /** A part of `lab cursor`: the cursor over the page (`alt`), Esc and the pause menu (`esc`), the cursor on the
  *  village's objects in Odo's shop (`world`, `page/cursorWorld.ts`), the performance report's prompt the kit draws
- *  (`prompt`, `page/cursorPrompt.ts`). */
-export type CursorPart = 'alt' | 'esc' | 'world' | 'prompt';
+ *  (`prompt`, `page/cursorPrompt.ts`), Cmd and the keys held with it as a Mac's browser hands them over (`keys`,
+ *  `page/cursorKeys.ts`, #535). */
+export type CursorPart = 'alt' | 'esc' | 'world' | 'prompt' | 'keys';
 
 type BattleLog = NonNullable<Awaited<ReturnType<typeof battleLog>>>;
 
@@ -450,6 +451,16 @@ export async function cursor(lab: Lab, options: CursorOptions): Promise<Report> 
     moments.push(...(prompt.moments ?? []));
     if (options.canary && !prompt.problems.some((problem) => problem.includes(PROMPT_CANARY))) {
       missed.push("the canary's click on the prompt's Not now landing went unseen");
+    }
+  }
+  if (options.parts.includes('keys')) {
+    // (loaded as it runs: an A/B's older side may have no part of it)
+    const { keysPart, KEYS_CANARY } = await import('./cursorKeys');
+    const keys = keysPart(options.canary);
+    lines.push(keys.text);
+    problems.push(...keys.problems);
+    if (options.canary && !keys.problems.some((problem) => problem.includes(KEYS_CANARY))) {
+      missed.push("the canary's keys left held after Cmd went unseen");
     }
   }
   lines.push(...problems.map((problem) => `! ${problem}`));

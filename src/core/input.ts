@@ -74,6 +74,12 @@ let heldAsHeard = false;
  *  double toggle. */
 let escAsBefore = false;
 export function readEscAsBefore(on: boolean): void { escAsBefore = on; }
+/** For a harness (`lab cursor --parts keys`'s canary): Cmd read as before #535's fix, its shortcut's key walking him
+ *  and the keys it hid kept held */
+let metaAsBefore = false;
+export function readMetaAsBefore(on: boolean): void { metaAsBefore = on; }
+/** Cmd (the Mac's), or Windows' key: held, a Mac's browser hands the page no other key's keyup */
+const meta = (k: string): boolean => k === 'metaleft' || k === 'metaright';
 let onLockLost: () => void = () => {};
 export const pointerLocked = (): boolean => !!canvasEl && document.pointerLockElement === canvasEl;
 /** A move under the lock this large (css px) and this many times the one before it is the browser's own, not the hand's:
@@ -383,6 +389,9 @@ export function initInput(canvas: HTMLCanvasElement, keyboardTarget: (target: st
     keyboardTarget(editing ? `editing ${(e.target as HTMLElement).tagName.toLowerCase()}` : 'game', keyDeliveryDelay(e.timeStamp, performance.now()));
     if (editing) return;
     const k = keyName(e);
+    // (a key pressed with Cmd is a shortcut's, Cmd+S's S, never a step: held by the game it walked him back and, its
+    // keyup never heard, on and on, #535)
+    if (e.metaKey && !meta(k) && !metaAsBefore) return;
     // (a key held is pressed once: the keyboard's repeats aren't presses, though the first keydown never came, as a
     // browser keeps the Esc that let the lock go and hands the page its repeats, #554)
     if (!input.down.has(k) && (!e.repeat || escAsBefore)) input.pressed.add(k);
@@ -392,6 +401,10 @@ export function initInput(canvas: HTMLCanvasElement, keyboardTarget: (target: st
   window.addEventListener('keyup', (e) => {
     const k = keyName(e);
     input.down.delete(k);
+    // (Cmd let go, every key is let go: held with it, a Mac's browser hands the page no other key's keyup, and W let go
+    // while Cmd was down stayed held, from play: "Pressing Ctrl+S, Command+S, or Ctrl/Command with another key can
+    // sometimes leave movement stuck. The character keeps walking after all keys have been released", #535)
+    if (meta(k) && !metaAsBefore) input.down.clear();
     if (k === 'escape') { escapeLetGo = performance.now(); lostEscLetGo = true; }
     // (let go alone, Alt would take the keys to the browser's menu: typing in the chat too, where it shows the cursor)
     if (alt(k)) e.preventDefault();
