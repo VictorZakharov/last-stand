@@ -42,13 +42,17 @@ const TAKEN = { off: 0.016, pitch: 0.026, end: 0.198 } as const;
 /** the first place past the squares: places 0 to 63 are the squares, then each side's catch (`takenPlace`) */
 const OFF_BOARD = 64;
 
-/** How long a move takes to play out on the board (s): lifted, carried and set down, what it took carried off with it. */
-export const CHESS_GLIDE = 0.4;
-/** how high a piece is lifted as it's carried (m, its foot over where it'd stand): a move's (a straight line, the way
- *  clear); a knight's hop, over a bishop or a queen beside its way (5.1 and 5.7 cm tall); over everything, a piece
- *  taken carried across the board to its catch and a castling rook over its king as he moves (7.7 cm, lifted a
- *  move's); a catch's piece moved along its line to make room */
-const LIFT = { move: 0.018, hop: 0.06, over: 0.1, room: 0.008 } as const;
+/** How long a move takes to play out on the board (s): `least` and `aSquare` for each square the piece moved goes (its
+ *  straight way's length over a square's), at `most`; what it took carried off with it in the same time. A pawn's
+ *  step is 0.34 s, e2-e4 0.4 (all a move took before), a rook's file 0.7: the slide heard (`sfx.chessSlide`) lasts as
+ *  long as the piece is moving (Kenneth: "make sure somehow that it lasts the entire way when the piece is moved"). */
+const GLIDE = { least: 0.28, aSquare: 0.06, most: 0.75 } as const;
+/** how high a piece is lifted as it's carried (m, its foot over where it'd stand): a move's none, slid along the
+ *  board on its felt (a straight line, the way clear: "a friction sounding thing" as it goes, from Kenneth); a
+ *  knight's hop, over a bishop or a queen beside its way (5.1 and 5.7 cm tall); over everything, a piece taken
+ *  carried across the board to its catch and a castling rook over its king as he moves (7.7 cm, lifted a move's); a
+ *  catch's piece moved along its line to make room */
+const LIFT = { move: 0, hop: 0.06, over: 0.1, room: 0.008 } as const;
 
 /** A piece set down at the end of its glide (`onPieceLanded`). */
 export interface Landing {
@@ -88,7 +92,7 @@ let apart = -1;
 /** the pieces being carried now and how long they've been (s), whether a position is set out (a move can glide from
  *  it), and who's told as each lands */
 let glides: Glide[] = [];
-let glideFor = 0;
+let glideFor = 0, glideLong = 0;
 let setOut = false;
 const landed: ((l: Landing) => void)[] = [];
 
@@ -202,7 +206,7 @@ export function takenSpots(): { x: number; z: number }[] {
 }
 
 /** `tell` called as each piece carried is set down (one call a piece: a capture's mover and what it took land
- *  together, `CHESS_GLIDE` after the move is shown); none for a position set out at once. */
+ *  together, as long after the move is shown as `showPosition` answered); none for a position set out at once. */
 export function onPieceLanded(tell: (l: Landing) => void): void {
   landed.push(tell);
 }
@@ -278,7 +282,7 @@ function standAt(n: Node, place: number): void {
 /**
  * The pieces set out as `squares` has them, and each side's catch beside the board (none: every piece put away, the
  * board empty). `glide`: the position is the one set out last with one move more (the caller's word: the same game,
- * a move on), so the move is played out over `CHESS_GLIDE` (`onPieceLanded` told as each piece is set down) where the
+ * a move on), so the move is played out over a time its length sets (`GLIDE`; `onPieceLanded` told as each piece is set down) where the
  * room is shown; otherwise, and for a new game, a reload, a rejoin or the room built anew, all is set out at once.
  * Answers how long until the last piece is set down (s; 0: set out at once).
  */
@@ -290,7 +294,7 @@ export function showPosition(squares: readonly (Piece | null)[] | null, glide = 
   const carried = glide && setOut && shown(table.board) ? carry(want) : (setAll(want), 0);
   setOut = !!squares;
   drawSet();
-  return carried ? CHESS_GLIDE : 0;
+  return carried ? glideLong : 0;
 }
 
 /** Every piece put away, and `want` set out afresh at once. */
@@ -377,6 +381,10 @@ function carry(want: readonly Wanted[]): number {
     n.userData.place = -1;
   }
   glideFor = 0;
+  // (as long as the longest way a piece moved on the board goes: a piece taken, or a catch's, carried in that time too)
+  let far = 0;
+  for (const g of glides) if (g.landing.why === 'move') far = Math.max(far, g.from.distanceTo(g.to) / BOARD.sq);
+  glideLong = Math.min(GLIDE.most, GLIDE.least + GLIDE.aSquare * far);
   return glides.length;
 }
 
@@ -385,7 +393,7 @@ function carry(want: readonly Wanted[]): number {
 function stepGlides(dt: number): void {
   if (!glides.length) return;
   glideFor += dt;
-  const t = Math.min(1, glideFor / CHESS_GLIDE);
+  const t = Math.min(1, glideFor / glideLong);
   // (carried on an ease in and out, lifted ahead of it: a quarter of the way through it's two thirds up and has gone
   // a twentieth of the way over, so it rises off its square before it moves and comes down onto the other)
   const over = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, up = 1 - (2 * t - 1) ** 4;
@@ -431,7 +439,7 @@ function standsOn(n: Node, sq: number): boolean {
 /** The pieces at rest drawn as one mesh a wood (and a shape's kind of geometry), made again from where they stand, on
  *  the board and in the catches beside it: each piece itself hidden, but the one on `apart`'s square, shown on its own
  *  to be outlined, and those being carried, each drawn on its own till it's set down (a move is a piece or two, a
- *  capture three or four, drawn so for `CHESS_GLIDE`). */
+ *  capture three or four, drawn so while it moves). */
 function drawSet(): void {
   if (!table) return;
   const board = table.board;

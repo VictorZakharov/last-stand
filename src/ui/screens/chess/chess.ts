@@ -531,7 +531,10 @@ function keepBoard(): void {
   if (table === boardFor.table && key === boardFor.key) return;
   const glide = !!g && table === boardFor.table && boardFor.key === `${m!.id}:${g.moves.length - 1}`;
   boardFor = { table, key };
-  if (table) showPosition(g ? g.pos.board : START_BOARD, glide);
+  if (!table) return;
+  // (the piece heard sliding over the board for as long as it moves, its set-down heard as it lands: onPieceLanded)
+  const moving = showPosition(g ? g.pos.board : START_BOARD, glide);
+  if (moving > 0) sfx.chessSlide(moving);
 }
 
 /** the piece named under the pointer now (its square, -1: none) and its name */
