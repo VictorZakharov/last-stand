@@ -36,14 +36,17 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
   else if (view === 'top') pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.high, aim.z + s.z * SHOT.nudge);
   // (from the player's left hand: his own army on the screen's right, the other's on its left)
   else pos.set(aim.x - s.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + s.x * SHOT.out);
-  // (the look turned off the board so it stands in the middle of what the panel leaves: `spotShot`'s turn)
+  // (the board set in the middle of what the panel leaves: from the seat and the side the look turned off it,
+  // `spotShot`'s turn; from overhead the whole shot slid over instead, since a look turned that far off straight down
+  // would roll the picture round, the player's side no longer at its foot)
   const far = pos.distanceTo(aim);
   const half = Math.tan((SHOT.fov * Math.PI) / 360);
   _fwd.copy(aim).sub(pos).normalize();
   _right.crossVectors(_fwd, _up).normalize();
   _down.crossVectors(_right, _fwd).normalize().multiplyScalar(-1);
-  const look = aim.clone()
+  const shift = new Vec3()
     .addScaledVector(_right, far * half * aspect * covered.side)
     .addScaledVector(_down, far * half * covered.foot);
-  return { pos, look, fov: SHOT.fov };
+  if (view === 'top') pos.add(shift);
+  return { pos, look: aim.clone().add(shift), fov: SHOT.fov };
 }

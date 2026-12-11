@@ -57,7 +57,7 @@ const HORSE: readonly (readonly [number, number])[] = [
   [0.0094, 0],
 ];
 /** the head's thickness across (before its bevel) and its bevel */
-const HORSE_THICK = 0.0082, HORSE_BEVEL = 0.0016;
+const HORSE_THICK = 0.0104, HORSE_BEVEL = 0.0018;
 
 /** A piece of kind `k`, `white` or black, standing on its node's origin, a knight looking along +z. */
 export function chessPiece(k: Kind, white: boolean): Node {
