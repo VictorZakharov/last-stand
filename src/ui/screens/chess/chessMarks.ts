@@ -74,8 +74,10 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
   }
 }
 
-/** The square nearest (x, y) on the screen (css px) within about half a square there, or null. */
-export function squareNear(x: number, y: number): number | null {
+/** The square nearest (x, y) on the screen (css px) within about half a square there, or null; with `up` (m), the
+ *  nearest of those `only` keeps by a point that far over its middle (a piece pointed at by its body, not its foot: from
+ *  the seat a piece's head stands over the square behind its own). */
+export function squareNear(x: number, y: number, up = 0, only?: (sq: number) => boolean): number | null {
   const at = new Vec3();
   // (half a square on the screen, as the board stands in the view now: a1 to b1)
   const a = squareWorld(0, at).project(G.camera);
@@ -83,7 +85,9 @@ export function squareNear(x: number, y: number): number | null {
   const reach = Math.max(8, 0.6 * Math.hypot((b.x - a.x) / 2 * innerWidth, (b.y - a.y) / 2 * innerHeight));
   let best: number | null = null, bestD = reach;
   for (let sq = 0; sq < 64; sq++) {
-    const p = squareWorld(sq, at).project(G.camera);
+    if (only && !only(sq)) continue;
+    squareWorld(sq, at).y += up;
+    const p = at.project(G.camera);
     if (p.z > 1) continue;
     const d = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y);
     if (d < bestD) { bestD = d; best = sq; }
