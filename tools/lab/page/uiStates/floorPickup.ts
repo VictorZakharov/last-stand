@@ -12,11 +12,13 @@
 // to be shown somewhere, that its active, with tooltip on mouse hover"): with it on, its mark stands in the village's bottom
 // left corner, and in the yard's practice, which has a skill bar, where the status row stands by it, saying what it
 // does as the mouse rests on it and as a finger taps it, nothing else on the HUD moved; off, it's gone. Canary: the
-// mark never shown. (Among a fight's effects: `statusAuto`.)
+// mark never shown. One item thrown, a click on its shard, off its name, takes it (#908: "clicking on gear should
+// work even if did not click on the text"); canary: the shard clicked taking nothing. (Among a fight's effects:
+// `statusAuto`.)
 import { G } from '../../../../src/state';
 import { makeItem } from '../../../../src/loot/items';
 import { RUN } from '../../../../src/data/balance';
-import { clearGround, FLOOR_PLANTS, floorPlate, floorTagsShown, groundDrops, setFloorTags, throwItem } from '../../../../src/game/groundItems';
+import { clearGround, FLOOR_PLANTS, floorPlate, floorShards, floorTagsShown, groundDrops, setFloorTags, throwItem } from '../../../../src/game/groundItems';
 import { autoPickup, setAutoPickup } from '../../../../src/game/floorAuto';
 import { AUTO_MARK_PLANTS } from '../../../../src/ui/autoPickupMark';
 import { tooltipBox } from '../../../../src/ui/tooltip';
@@ -34,6 +36,7 @@ const PLANT_AUTO = 'with autopickup off';
 const PLANT_TITLE = 'the plate still folded';
 const PLANT_OPENS = 'opened by pick up all';
 const PLANT_MARK = 'with no mark on the HUD';
+const PLANT_SHARD = 'clicked on its shard';
 /** how far in from the plate's right edge the body is pressed (px of the plate's art): inside its padding, clear of
  *  its title and counts */
 const BODY_IN = 4;
@@ -162,6 +165,23 @@ async function checkTakeAll(lab: Lab, tally: Tally): Promise<void> {
   const left = groundDrops().length, took = G.profile.inventory.length;
   tally.expect(left === 0 && took === PILE, `pick up all took the whole pile (${took} of ${PILE})`,
     `pick up all took ${took} of ${PILE}, ${left} items ${PLANT_ONE}`);
+}
+
+/** One item thrown, its tag shown: a click on its shard, off its name, takes it, as a click on the name does (#908,
+ *  from play: "clicking on gear should work even if did not click on the text"). */
+async function checkShard(lab: Lab, tally: Tally): Promise<void> {
+  inventoryWithRoom(RUN.stores.inventory);
+  await throwPile(lab, 1);
+  const [shard] = floorShards();
+  const [tag] = floorTagsShown();
+  if (!shard || !tag) { tally.problems.push('floorPickup: no shard and tag shown for one item thrown'); return; }
+  const b = tag.box, onTag = shard.at.x >= b.x && shard.at.x <= b.x + b.w && shard.at.y >= b.y && shard.at.y <= b.y + b.h;
+  tally.expect(!onTag, 'one item thrown: its shard lies off its tag', 'one item thrown: its shard lies under its own tag');
+  await pressAt(lab, shard.at.x, shard.at.y, 'mouse');
+  await hoverAt(lab, 2, 2);
+  const left = groundDrops().length;
+  tally.expect(left === 0, 'a click on an item\'s shard, off its name, takes it',
+    `an item was left on the floor ${PLANT_SHARD}`);
 }
 
 /** With room for \`ROOM\`, pick up all takes that many, the best first, and leaves the rest on the floor. */
@@ -397,6 +417,7 @@ const STATE: Steps = {
     FLOOR_PLANTS.titleOnly = asked.canary;
     FLOOR_PLANTS.takeOpens = asked.canary;
     AUTO_MARK_PLANTS.hidden = asked.canary;
+    FLOOR_PLANTS.shardIgnored = asked.canary;
     setFloorTags(true, false);
     setAutoPickup(false, false);
   },
@@ -407,6 +428,7 @@ const STATE: Steps = {
     FLOOR_PLANTS.titleOnly = false;
     FLOOR_PLANTS.takeOpens = false;
     AUTO_MARK_PLANTS.hidden = false;
+    FLOOR_PLANTS.shardIgnored = false;
     setAutoPickup(false, false);
     clearGround();
     G.profile.inventory = kept;
@@ -414,6 +436,7 @@ const STATE: Steps = {
   async check(_canary, lab): Promise<Found> {
     const tally = new Tally();
     await checkTakeAll(lab, tally);
+    await checkShard(lab, tally);
     await checkFull(lab, tally);
     await checkTakeKeepsFolded(lab, tally);
     await checkBody(lab, tally);
@@ -429,6 +452,7 @@ const STATE: Steps = {
     { name: PLANT_TITLE, what: 'the plate opened by its title alone' },
     { name: PLANT_OPENS, what: 'pick up all opening the pile' },
     { name: PLANT_MARK, what: 'autopickup on with no mark' },
+    { name: PLANT_SHARD, what: 'a click on a shard taking nothing' },
   ]),
   /** the plate with its icon, a close-up of it, its pick up all hovered (what it does), its body hovered (lit), and
    *  autopickup turned on and off by Z */

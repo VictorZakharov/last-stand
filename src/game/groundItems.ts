@@ -109,10 +109,14 @@ let expanded: null | 'all' = null;
 const opened = new Set<RarityId>();
 /** how near the hero a drop is walked onto, for autopickup (m) */
 const AUTO_REACH = 1;
-/** how near the pointer a drop's spot counts as hovering it when its tag isn't drawn (css px) */
+/** how near the pointer a drop's spot counts as hovering it, off its tag (css px): its shard, just under the spot */
 const HOVER_PX = 30;
-/** each candidate's place on the screen as last laid out (css px), for hovering what isn't drawn */
+/** each candidate's place on the screen as last laid out (css px), for hovering what isn't drawn; and its shard's,
+ *  as it lies (`SHARD_UP` over the floor), for a click on the shard itself (#908) */
 const screenAt = new Map<string, { x: number; y: number }>();
+const shardAt = new Map<string, { x: number; y: number }>();
+/** how high a lying drop's shard floats over the floor (m, `pose`) */
+const SHARD_UP = 0.3;
 /** the pile's plate (`N items`, its rarities, its best power), and its last paint (repainted as they change) */
 let plateLabel: Label | null = null;
 let plateKey = '';
@@ -137,6 +141,8 @@ export const FLOOR_PLANTS = {
   takeOne: false, roomIgnored: false, autoAlways: false,
   /** the plate opened by its title alone, as before; pick up all opening the pile as well */
   titleOnly: false, takeOpens: false,
+  /** with the tags on, a click on a drop's shard taking nothing: its name alone picked, as before #908 */
+  shardIgnored: false,
 };
 
 interface Drop extends GroundDrop {
@@ -452,21 +458,24 @@ function cardOf(d: Drop): TooltipContent {
 /** Whether a drop's name is under a point of the page: a press there is the floor's (game/village.ts lets it by). */
 export const dropNameAt = (x: number, y: number): boolean => !!dropAt(x, y) || !!plateHit(x, y);
 
-/** The drop whose label is under a point of the page, in the lobby; else, with the tags off in Settings, the drop
- *  whose spot is nearest to it, so hovering a shard shows its name and card. A folded pile's items are hovered by
- *  none of it: the pile opens on a click alone, and a card that came up over it hid its plate (from review on
- *  #1022, "Should expand on click, not on hover"). */
+/** The drop whose label is under a point of the page, in the lobby; else the drop whose spot is nearest to it, so
+ *  hovering or clicking a shard is as hovering or clicking its name: with the tags off in Settings any drop, and with
+ *  them on one whose tag shows (#908, from play: "clicking on gear should work even if did not click on the text").
+ *  A folded pile's items are hovered by none of it: the pile opens on a click alone, and a card that came up over it
+ *  hid its plate (from review on #1022, "Should expand on click, not on hover"). */
 function dropAt(x: number, y: number): Drop | null {
   if (!floorShown()) return null;
   const l = labelAt(x, y);
   if (l) for (const d of drops.values()) if (d.label === l) return d;
-  if (tagsOn && !FLOOR_PLANTS.hoverFolded) return null;
+  // (with the tags on, a drop whose tag isn't drawn is in the folded pile: never hovered but by the canary's)
+  const tagless = tagsOn && !FLOOR_PLANTS.hoverFolded;
   let best: Drop | null = null, near = HOVER_PX * HOVER_PX;
   for (const [id, s] of screenAt) {
-    const dx = x - s.x, dy = y - s.y, q = dx * dx + dy * dy;
+    const shard = shardAt.get(id) ?? s;
+    const q = Math.min((x - s.x) ** 2 + (y - s.y) ** 2, (x - shard.x) ** 2 + (y - shard.y) ** 2);
     if (q > near) continue;
     const d = drops.get(id);
-    if (!d) continue;
+    if (!d || (tagless && (FLOOR_PLANTS.shardIgnored || !d.label.shown))) continue;
     best = d;
     near = q;
   }
@@ -681,7 +690,7 @@ function pose(d: Drop, i: number, m: Record<Part, InstancedMesh>): void {
   place(m.beam, i, 0.45, 2.2 * s, 1);
   at.set(d.x, y0 + 0.04, d.z);   // clear of the floor: level with it, the two flicker in and out
   place(m.glow, i, 0.9 * s, 0.9 * s, 0.9 * s);
-  at.set(d.x, y0 + 0.3 + Math.sin(t * 2.2) * 0.04, d.z);
+  at.set(d.x, y0 + SHARD_UP + Math.sin(t * 2.2) * 0.04, d.z);
   place(m.shard, i, 1, 1, 1, spin.set(0, t * 1.4, 0));
 }
 
@@ -936,6 +945,11 @@ export function plateHit(x: number, y: number): PlateHit | null {
   return 'toggle';
 }
 
+/** Where each drop's shard lies on the screen as last laid out (css px), for the lab (`floorPickup`'s click on it). */
+export function floorShards(): { id: string; at: { x: number; y: number } }[] {
+  return [...shardAt].map(([id, at]) => ({ id, at: { ...at } }));
+}
+
 /** Each tag drawn: its box and the place of its drop on the page (css px), for the lab. */
 export function floorTagsShown(): { box: Box; at: { x: number; y: number } }[] {
   const out: { box: Box; at: { x: number; y: number } }[] = [];
@@ -1093,13 +1107,18 @@ function movedUp(at: Box, placed: Box[], gap: number): Box {
  *  show until hovered. */
 function placeLabels(): void {
   screenAt.clear();
+  shardAt.clear();
   const candidates = [...drops.values()].filter((d) => {
     const on = d.t >= TOSS && floorShown();
     if (!on) d.label.shown = false;
     return on;
   }).map((d) => ({ d, s: project(d.x, groundHeight(d.x, d.z) + 0.5, d.z) })).filter(({ d, s }) => {
     if (s.behind) d.label.shown = false;
-    else screenAt.set(d.id, { x: s.x, y: s.y });
+    else {
+      screenAt.set(d.id, { x: s.x, y: s.y });
+      const shard = project(d.x, groundHeight(d.x, d.z) + SHARD_UP, d.z);
+      shardAt.set(d.id, { x: shard.x, y: shard.y });
+    }
     return !s.behind;
   });
   const ratio = iconRatio();
