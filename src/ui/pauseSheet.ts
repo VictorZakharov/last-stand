@@ -9,6 +9,7 @@ import { drawModal, finger, windowShare } from './modalSheet';
 import { mediaQuery, SHORT, TOUCH } from './controlsSheet';
 import { CONTROLS_HELP } from './controlsHelpSheet';
 import { COLOUR_PICKER } from './colourPickerSheet';
+import { WHATS_NEW_SHEET } from './whatsNewSheet';
 import { TABS } from './lobbySheet';
 import { accent } from './diagFrame';
 import { FRAME, HIGHLIGHT, INK, INK_DIM, WELL, WELL_LIT, alpha } from './kit/theme';
@@ -281,6 +282,7 @@ const SHEET: Sheet = [
     gap: [14, 0] } },
   { at: '.pb-build-line .link', box: { padding: [0, 4] }, text: { size: 13 } },
   { at: '.pb-build-line .link', when: TOUCH, box: () => ({ padding: [8 / uiScales.ui, 10 / uiScales.ui] }) },
+  ...WHATS_NEW_SHEET,
   ...DEVELOPER,
   // (a row made taller by its inline style: the lab's canary, a page too tall for the window)
   { at: '#pause [style*="min-height"]', box: (element) =>

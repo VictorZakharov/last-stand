@@ -1,0 +1,39 @@
+// The pause menu's What's new (#1053, `whatsNew.ts`) drawn by the engine: its tab's badge, a pill over the tab's
+// corner so the tabs keep their widths with it and without; the page laid over the pages' cell (so its list never
+// makes the box taller: the cell is as tall as the tallest of the other pages) with its list scrolling, by the wheel
+// and a finger's drag alike; each day's heading, and its lines, the ones new since the last look marked. Sizes are px
+// of the lobby's scale.
+import { SHORT, TOUCH, mediaQuery } from './controlsSheet';
+import { accent } from './diagFrame';
+import { FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from './kit/theme';
+import type { Sheet } from './kit/sheet';
+
+/** the pause menu's narrow window (`pauseSheet.ts`'s `NARROW`, asked here too: that module spreads this sheet) */
+const NARROW = mediaQuery('(max-width: 720px)');
+/** the badge's red */
+const BADGE = '#c8321e';
+
+export const WHATS_NEW_SHEET: Sheet = [
+  // (five tabs: wider than four's row, and closer where it's narrow, so Performance keeps its whole word)
+  { at: '.pb-tabs', box: { width: 640 } },
+  { at: '.pb-tabs .tab', when: NARROW, box: { padding: [8, 3] }, text: { spacing: 0 } },
+  { at: '.tab[data-pause-tab="news"]', flex: true, box: { position: 'relative', direction: 'row', alignItems: 'center',
+    justify: 'center' } },
+  { at: '.wn-badge', box: { position: 'absolute', inset: [-9, -5, 'auto', 'auto'], minWidth: 18, padding: [0, 5] },
+    look: { fill: BADGE, radius: 9, shadow: { blur: 6, color: 'rgba(0,0,0,.6)' } },
+    text: { face: 'body', weight: 700, size: 11, line: 18 / 11, spacing: 0, color: '#fff', align: 'center' } },
+  // the page over the cell, its list filling it and scrolling
+  { at: '.pb-pages', box: { position: 'relative' } },
+  { at: '.pb-page.pb-news', box: { position: 'absolute', inset: 0, margin: 0 } },
+  { at: '.wn-list', flex: true, scrolls: true, box: { direction: 'column', grow: 1, basis: 0, shrink: 1, minHeight: 0,
+    overflow: 'scroll', padding: [0, 6, 4, 0] } },
+  { at: '.wn-day', box: () => ({ margin: SHORT() ? [6, 0, 2, 0] : [10, 0, 4, 0], padding: [0, 0, 2, 0],
+    border: [0, 0, 1, 0] }), look: { border: alpha(FRAME, 0.3) },
+    text: () => ({ face: 'display', weight: 700, size: 14, color: accent() }) },
+  { at: '.wn-day:first-child', box: { margin: [0, 0, 4, 0] } },
+  { at: '.wn-entry', box: () => ({ padding: TOUCH() ? [3, 0, 3, 4] : [1, 0, 1, 4] }),
+    text: () => ({ size: SHORT() ? 13 : 14, line: 1.35, color: INK_DIM }),
+    before: { says: '•  ', text: { color: INK_DIM } } },
+  // (new since the last look: brighter, its dot lit)
+  { at: '.wn-entry.fresh', text: { color: INK }, before: { says: '•  ', text: { color: HIGHLIGHT } } },
+];

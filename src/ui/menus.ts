@@ -28,6 +28,7 @@ import { renderLoadoutEditor, openBook } from './loadoutEditor';
 import { itemIconSVG, slotPlaceholderSVG } from './itemIcons';
 import { renderAttributes } from './attributes';
 import { initStoreSplit } from './storeSplit';
+import { initWhatsNew, seeWhatsNew } from './whatsNew';
 import { lobbyStowed, watchLobbyStowed } from './lobbyStowed';
 import { initStashFilter, renderStashFilter, openStashFilter, sortStash, matchesFilter } from './stashFilter';
 import { setVolumes, sfx, volumeSettings, type Volumes } from '../core/audio';
@@ -266,6 +267,7 @@ export function initMenus(h: MenuHooks): void {
   initProfileTab();
   initRecordingTab();
   initRendererTab();
+  initWhatsNew();
   $('#hero-colour-settings').innerHTML = colourPickerHtml();
   bindColourPicker($('#hero-colour-settings'));
   const built = new Date(__BUILD__.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -1620,11 +1622,11 @@ function renderVolumeOptions(): void {
   });
 }
 
-/** the pause menu's pages: the controls, the settings, performance (the quality, the reports, the profiler) and
- *  the guide's doors (ui/guide/) */
-export type PauseTab = 'controls' | 'settings' | 'performance' | 'guide';
+/** the pause menu's pages: the controls, the settings, performance (the quality, the reports, the profiler), the
+ *  guide's doors (ui/guide/) and what's new (ui/whatsNew.ts) */
+export type PauseTab = 'controls' | 'settings' | 'performance' | 'guide' | 'news';
 /** every pause tab, in the menu's order */
-const PAUSE_TABS: PauseTab[] = ['controls', 'settings', 'performance', 'guide'];
+const PAUSE_TABS: PauseTab[] = ['controls', 'settings', 'performance', 'guide', 'news'];
 /** the tab the pause menu opens on: the one chosen last (from play: "default to tab in pause screen that was open
  *  before... not always controls... persists between reloads"), Controls until one is */
 export const PAUSE_TAB_COOKIE = 'last-stand-pause-tab';
@@ -1658,6 +1660,8 @@ export function pauseTab(tab: PauseTab): void {
   document.querySelectorAll<HTMLElement>('[data-pause-page]').forEach((page) => {
     page.classList.toggle('off', page.dataset.pausePage !== tab);
   });
+  // (what's new seen as its tab shows: chosen, or the tab the menu opens on)
+  if (tab === 'news') seeWhatsNew();
 }
 
 /** how long Abandon run is held before it abandons (ms) */
