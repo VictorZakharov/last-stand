@@ -48,7 +48,6 @@ import { wasPressed } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
 import { showHomeDecor } from '../../../world/homeDecor';
 import { stageCamera } from '../../../core/renderer';
-import { schedule } from '../../../core/timers';
 import { spotShot, type Covered } from './spotShot';
 import { markSpots, pickSpots } from './spotMarks';
 import { turnSpots, updateSpotTurn } from './spotTurn';
@@ -133,25 +132,6 @@ function cardAway(): void {
   setTimeout(() => {
     if (card.classList.contains('leaving')) card.classList.replace('leaving', 'hidden');
   }, SPOT_EASE.cardOut * 1000);
-}
-
-/** The hero shown again as the camera glides back to him, coming in out of nothing (his dissolve run back to none)
- *  rather than there at once in front of the camera; at once under reduced motion. */
-function heroBack(shown: boolean): void {
-  G.player.show(shown);
-  const dissolve = G.player.model.kit.u.uDissolve;
-  if (!shown || snapped()) {
-    dissolve.value = 0;
-    return;
-  }
-  const start = G.time;
-  const fade = (): void => {
-    if (curioSpotOpen()) return;
-    const along = Math.min(1, (G.time - start) / SPOT_EASE.heroIn);
-    dissolve.value = 1 - along * along * (3 - 2 * along);
-    if (along < 1) schedule(0, fade);
-  };
-  fade();
 }
 
 /** The spot the dialog shows, or null (tools/lab `decor`). */
@@ -343,16 +323,22 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
     // (back to the hero's view, the room as kept, the hero shown and let walk as he was)
     stageCamera(null, snapped());
     showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
-    heroBack(heroShown);
+    // (shown as he is, where he stood, as the camera glides back to him: brought in by his dissolve, as a blink brings
+    // him, he read as teleported back in; from Victor's review of #1321, "Lets not teleport them. Just show them
+    // normally")
+    G.player.show(heroShown);
     G.player.idle = heroIdle;
     return;
   }
   if (!was) {
     heroShown = G.player.obj.visible;
-    G.player.model.kit.u.uDissolve.value = 0;
     heroIdle = G.player.idle;
     G.player.show(false);
     G.player.idle = true;
+    // (stopped dead where he stands: a hidden hero isn't posed, and the last of his walk to the spot slid him on some
+    // 46 cm unseen, so shown again he leapt there in a frame; Victor's review of #1321, "character teleports back in")
+    G.player.vel.set(0, 0, 0);
+    G.player.walkTo = null;
   }
   render();
   // (the pictures of the curios owned made behind the lobby as it opens)

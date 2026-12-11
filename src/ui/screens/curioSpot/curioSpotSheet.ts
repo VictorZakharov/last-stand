@@ -15,14 +15,12 @@ import type { Panel } from '../../kit/panel';
 import type { Sheet } from '../../kit/sheet';
 import type { PanelStyle } from '../../../engine/ui';
 
-/** how long the camera flies from spot to spot (s, eased in and out: `Shot.ease`), how long the card fades out as
- *  it closes (the kit's ease on it) and how long the hero takes to come back in as the camera glides back to him
- *  (`curioSpot.ts`; Victor's review of #1321: "cancelling out of curio placement view is abrupt and not pleasant.
- *  Same with moving between curios") */
+/** how long the camera flies from spot to spot (s, eased in and out: `Shot.ease`) and how long the card fades out as
+ *  it closes (the kit's ease on it) (`curioSpot.ts`; Victor's review of #1321: "cancelling out of curio placement
+ *  view is abrupt and not pleasant. Same with moving between curios") */
 export const SPOT_EASE = {
   flight: 0.5,
   cardOut: 0.25,
-  heroIn: 0.45,
   /** for a harness's canary (tools/lab `decor --ease`): every move and close at once, as reduced motion has them */
   snaps: false,
 };

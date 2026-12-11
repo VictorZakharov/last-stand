@@ -2,10 +2,13 @@
 // #1321: "cancelling out of curio placement view is abrupt and not pleasant. Same with moving between curios"). With
 // motion let run (the lab's pages ask for reduced motion), the camera is read every frame through a step to the next
 // spot and through the card's close, by the keyboard (D, Escape) and by a finger (the ▶ and the × tapped): the camera
-// and a point ahead of it along its look must go the whole way without a jump or a lurch (`flightSmooth.ts`), the card
-// must fade out rather than go at once, and the hero must come back in rather than stand there at once; under reduced
-// motion the close is a cut, card and hero at once. Its canary
-// has every move and close a cut (`SPOT_EASE.snaps`: as reduced motion has them), which every reading must catch.
+// and a point ahead of it along its look must go the whole way without a jump or a lurch (`flightSmooth.ts`), and the
+// card must fade out rather than go at once. The hero is read in every frame of each: shown as he is, never brought in
+// by his dissolve (a blink's look: Victor's next review, "When moving away from curio placement, character teleports
+// back in. Lets not teleport them. Just show them normally"), shown from the close's first frame and never moved.
+// Under reduced motion the close is a cut, card and hero at once. Its canaries: every move and close a cut
+// (`SPOT_EASE.snaps`: as reduced motion has them), which the camera's and the card's readings must catch; and the
+// hero brought back in by his dissolve and stood off for a frame, which his reading must catch each of.
 // Then a film strip of each, a few frames apart, for the PR's before and after.
 import { boxOf, type Lab, type PagePoint, type Pictured } from './lab';
 import { G } from '../../../src/state';
@@ -32,16 +35,24 @@ const AHEAD = 2;
 const WAY_LEAST = 0.2;
 /** the card's opacity in the first frame of its close: at least this, or it went at once */
 const CARD_STAYS = 0.5;
-/** the hero's dissolve in the first frame of the close: at least this, or he stood there at once */
-const HERO_COMES = 0.5;
+/** the most the hero's body may step in a frame (m) while the card shows or closes: he stands still, so more is a
+ *  jump (his ground settling moves him under a millimetre) */
+const HERO_STEP_MOST = 0.02;
 /** the least share of its way a cut goes in its one frame (the views' own follow may move it on a little after) */
 const CUT_LEAST = 0.8;
+/** the canaries' plants: how far the hero is stood off for one frame (m), and over how many frames his dissolve is
+ *  run back from 1 to none (0.45 s: the fade-in this replaced) */
+const PLANT_OFF = 0.5;
+const PLANT_FADE_FRAMES = 27;
 /** frames apart in a film strip, and the frames pictured */
 const STRIP_EVERY = 5;
 const STRIP_FRAMES = 6;
 
-/** What the canary was caught by. */
-interface EaseCanaries { move: boolean; close: boolean; card: boolean; hero: boolean }
+/** What the canaries were caught by. */
+interface EaseCanaries { move: boolean; close: boolean; card: boolean; fade: boolean; jump: boolean }
+
+/** A plant of the hero's canary in a close: his dissolve run back in from 1, or his body stood off for a frame. */
+type HeroPlant = 'fade' | 'jump';
 
 const card = (): HTMLElement => document.querySelector<HTMLElement>('#curio-spot .cs-box')!;
 const centre = (element: Element): PagePoint => {
@@ -60,22 +71,34 @@ function cameraPoints(): [Point3, Point3] {
 /** The hero's dissolve now (1: none of him shown). */
 const dissolveOf = (): number => G.player.model.kit.u.uDissolve.value;
 
-/** One frame stepped and read: the camera's points, the card's opacity as drawn, the hero's dissolve and whether he
- *  shows. */
-interface FrameRead { camera: Point3; ahead: Point3; card: number; dissolve: number; hero: boolean }
+/** Where the hero's body stands as drawn. */
+function heroAt(): Point3 {
+  const at = G.player.obj.position;
+  return { x: at.x, y: at.y, z: at.z };
+}
+
+/** One frame stepped and read: the camera's points, the card's opacity as drawn, the hero's dissolve, whether he
+ *  shows and where his body stands. */
+interface FrameRead { camera: Point3; ahead: Point3; card: number; dissolve: number; shown: boolean; hero: Point3 }
+
+/** Done to the page before each frame read through an act (`frame` 0: the act's own), as a canary plants. */
+type BeforeFrame = (frame: number) => void;
 
 /** Frames read from now on, the first before `act` (at rest), `act` started on the next. */
-async function readThrough(lab: Lab, act: () => Promise<void> | void, keys: string[] = []): Promise<FrameRead[]> {
+async function readThrough(lab: Lab, act: () => Promise<void> | void, keys: string[] = [],
+  before: BeforeFrame = () => {}): Promise<FrameRead[]> {
   const read = (): FrameRead => {
     const [camera, ahead] = cameraPoints();
     const shown = drawnSeen(card()) ? drawnOpacity(card()) : 0;
-    return { camera, ahead, card: shown, dissolve: dissolveOf(), hero: G.player.obj.visible };
+    return { camera, ahead, card: shown, dissolve: dissolveOf(), shown: G.player.obj.visible, hero: heroAt() };
   };
   const frames = [read()];
   await act();
+  before(0);
   await lab.step(1, () => ({ keys }));
   frames.push(read());
   for (let i = 1; i < READ_FRAMES; i++) {
+    before(i);
     await lab.step(1);
     frames.push(read());
   }
@@ -94,6 +117,38 @@ function cameraRead(f: Findings, what: string, frames: FrameRead[]): string[] {
   return [...roughness(`${what}: the camera`, moved), ...roughness(`${what}: the point ahead`, turned)];
 }
 
+/** A move's x, y and z in centimetres, as a line says it. */
+const centimetres = (by: Point3): string => [by.x, by.y, by.z].map((v) => (v * 100).toFixed(1)).join(', ') + ' cm';
+
+/** The longest step the hero's body took from one frame to the next over `frames` (m), and the frame it ended on. */
+function longestHeroStep(frames: FrameRead[]): { step: number; at: number; by: Point3 } {
+  let longest = { step: 0, at: 0, by: { x: 0, y: 0, z: 0 } };
+  for (let i = 1; i < frames.length; i++) {
+    const [from, to] = [frames[i - 1]!.hero, frames[i]!.hero];
+    const step = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+    const by = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    if (step > longest.step) longest = { step, at: i, by };
+  }
+  return longest;
+}
+
+/** What's wrong with the hero over `frames` of `what` (`closing`: he must be shown from its first frame): brought in
+ *  by his dissolve in any frame, not shown again at once, or moved. */
+function heroRead(f: Findings, what: string, frames: FrameRead[], closing: boolean): string[] {
+  const problems: string[] = [];
+  const dissolved = frames.filter((frame) => frame.dissolve > 0).length;
+  const jump = longestHeroStep(frames);
+  const firstShown = frames.findIndex((frame, i) => i > 0 && frame.shown);
+  f.lines.push(`${what}: the hero dissolved in ${dissolved} frames, shown from frame ${firstShown}, his body's `
+    + `longest step ${(jump.step * 100).toFixed(1)} cm (frame ${jump.at}: ${centimetres(jump.by)})`);
+  if (dissolved > 0) problems.push(`${what}: the hero was brought in by his dissolve, as a blink brings him`);
+  if (closing && firstShown !== 1) problems.push(`${what}: the hero wasn't shown again at once`);
+  if (jump.step > HERO_STEP_MOST) {
+    problems.push(`${what}: the hero's body jumped ${(jump.step * 100).toFixed(0)} cm in frame ${jump.at}`);
+  }
+  return problems;
+}
+
 /** The card's spot opened by a use from the room's middle, the camera let come to its shot. */
 async function opened(lab: Lab): Promise<boolean> {
   await standAt(lab, 0, 1.2, Math.PI, 'top');
@@ -103,11 +158,27 @@ async function opened(lab: Lab): Promise<boolean> {
   return came;
 }
 
-/** A step to the next spot and the close read, by the keyboard or by a finger; the problems each found. */
-async function wayRead(lab: Lab, f: Findings, touch: boolean): Promise<{ move: string[]; close: string[];
-  card: string[]; hero: string[] }> {
+/** The canary's plant in a close's frames, put right after its last. */
+function planted(plant: HeroPlant | null): BeforeFrame {
+  const dissolve = G.player.model.kit.u.uDissolve;
+  if (plant === 'fade') return (frame) => {
+    dissolve.value = Math.max(0, 1 - frame / PLANT_FADE_FRAMES);
+  };
+  if (plant === 'jump') return (frame) => {
+    if (frame === 0) G.player.pos.x += PLANT_OFF;
+    if (frame === 1) G.player.pos.x -= PLANT_OFF;
+  };
+  return () => {};
+}
+
+/** What a step and a close by one way found, a list of problems each. */
+interface WayFound { move: string[]; close: string[]; card: string[]; hero: string[] }
+
+/** A step to the next spot and the close read, by the keyboard or by a finger (`plant`: the hero's canary's, in the
+ *  close); the problems each found. */
+async function wayRead(lab: Lab, f: Findings, touch: boolean, plant: HeroPlant | null = null): Promise<WayFound> {
   const by = touch ? 'by a finger' : 'by the keyboard';
-  const found = { move: [] as string[], close: [] as string[], card: [] as string[], hero: [] as string[] };
+  const found: WayFound = { move: [], close: [], card: [], hero: [] };
   if (!await opened(lab)) {
     found.move.push(`the spot's card never opened at ${SPOT} (${by})`);
     return found;
@@ -115,21 +186,19 @@ async function wayRead(lab: Lab, f: Findings, touch: boolean): Promise<{ move: s
   const next = card().querySelector('.cs-next')!;
   const moving = touch ? await readThrough(lab, () => lab.tap(centre(next))) : await readThrough(lab, () => {}, ['d']);
   found.move = cameraRead(f, `a step to the next spot ${by}`, moving);
+  found.hero.push(...heroRead(f, `a step to the next spot ${by}`, moving, false));
   await lab.step(SETTLED);
   const close = card().querySelector('.cs-x')!;
-  const closing = touch ? await readThrough(lab, () => lab.tap(centre(close)))
-    : await readThrough(lab, () => {}, ['escape']);
+  const before = planted(plant);
+  const closing = touch ? await readThrough(lab, () => lab.tap(centre(close)), [], before)
+    : await readThrough(lab, () => {}, ['escape'], before);
   found.close = cameraRead(f, `the card's close ${by}`, closing);
   const first = closing[1]!;
   const gone = closing.findIndex((frame, i) => i > 0 && frame.card <= 0);
-  f.lines.push(`the card's close ${by}: its opacity ${first.card.toFixed(2)} in the first frame, gone by frame `
-    + `${gone}; the hero shown ${first.hero}, his dissolve ${first.dissolve.toFixed(2)} in the first frame, `
-    + `${closing[closing.length - 1]!.dissolve.toFixed(2)} at the end`);
+  f.lines.push(`the card's close ${by}: its opacity ${first.card.toFixed(2)} in the first frame, gone by frame ${gone}`);
   if (first.card < CARD_STAYS) found.card.push(`the card's close ${by}: the card went at once`);
   if (gone < 0) found.card.push(`the card's close ${by}: the card never went`);
-  if (!first.hero) found.hero.push(`the card's close ${by}: the hero wasn't shown again`);
-  else if (first.dissolve < HERO_COMES) found.hero.push(`the card's close ${by}: the hero stood there at once`);
-  if (closing[closing.length - 1]!.dissolve > 0) found.hero.push(`the card's close ${by}: the hero never came back`);
+  found.hero.push(...heroRead(f, `the card's close ${by}`, closing, true));
   return found;
 }
 
@@ -156,28 +225,35 @@ async function reducedRead(lab: Lab, f: Findings): Promise<void> {
   const closing = await readThrough(lab, () => {}, ['escape']);
   const moved = smoothness(closing.map((frame) => frame.camera));
   const first = closing[1]!;
-  f.lines.push(`the card's close under reduced motion: the camera's longest frame ${(moved.longest * 100).toFixed(0)}% `
-    + `of its way, the card's opacity ${first.card.toFixed(2)} and the hero's dissolve ${first.dissolve.toFixed(2)} `
+  const longest = (moved.longest * 100).toFixed(0);
+  f.lines.push(`the card's close under reduced motion: the camera's longest frame ${longest}% of its way, `
+    + `the card's opacity ${first.card.toFixed(2)} and the hero's dissolve ${first.dissolve.toFixed(2)} `
     + 'in the first frame');
   if (moved.longest < CUT_LEAST) f.problems.push('the close under reduced motion glides: it should cut');
   if (first.card > 0 || first.dissolve > 0) f.problems.push('the close under reduced motion fades: it should cut');
+  f.problems.push(...heroRead(f, 'the card\'s close under reduced motion', closing, true));
 }
 
-/** The canary: every move and close a cut, read by the keyboard, each reading of it caught. */
+/** The canaries, read by the keyboard: every move and close a cut, then the hero's two plants, each caught. */
 async function canaryRead(lab: Lab, f: Findings, ease: typeof spotSheet.SPOT_EASE | undefined): Promise<void> {
   if (!ease) {
     f.problems.push('canary: this commit has no eased spots to plant a cut in');
     return;
   }
+  const quiet = (): Findings => ({ lines: [], problems: [], moments: [] });
   ease.snaps = true;
-  const found = await wayRead(lab, { lines: [], problems: [], moments: [] }, false);
+  const cut = await wayRead(lab, quiet(), false);
   ease.snaps = false;
-  const caught: EaseCanaries = { move: found.move.length > 0, close: found.close.length > 0,
-    card: found.card.length > 0, hero: found.hero.length > 0 };
+  const fade = await wayRead(lab, quiet(), false, 'fade');
+  G.player.model.kit.u.uDissolve.value = 0;
+  const jump = await wayRead(lab, quiet(), false, 'jump');
+  const caught: EaseCanaries = { move: cut.move.length > 0, close: cut.close.length > 0, card: cut.card.length > 0,
+    fade: fade.hero.length > 0, jump: jump.hero.length > 0 };
   const said = (hit: boolean): string => (hit ? 'caught' : 'missed');
   f.lines.push(`canary (every move and close a cut): the move ${said(caught.move)}, the close ${said(caught.close)}, `
-    + `the card ${said(caught.card)}, the hero ${said(caught.hero)}`);
-  if (!Object.values(caught).every(Boolean)) f.problems.push('canary: a planted cut went unseen');
+    + `the card ${said(caught.card)}; the hero brought in by his dissolve ${said(caught.fade)}, stood off a frame `
+    + said(caught.jump));
+  if (!Object.values(caught).every(Boolean)) f.problems.push('canary: a planted fault went unseen');
 }
 
 /** Film strips of a step to the next spot and of the close, by the keyboard. */
@@ -203,6 +279,7 @@ export async function easeRead(lab: Lab, f: Findings, canary: boolean): Promise<
     else await strips(lab, f);
   } finally {
     if (ease) ease.snaps = false;
+    G.player.model.kit.u.uDissolve.value = 0;
     await lab.reduceMotion(true);
     await lab.step(SETTLE);
   }
