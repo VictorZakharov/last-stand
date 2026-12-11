@@ -363,6 +363,16 @@ export function takenSpots(): { x: number; z: number }[] {
   return spots;
 }
 
+/** Whether any piece is being carried now. */
+export const piecesMoving = (): boolean => glides.length > 0;
+
+/** The piece standing on square `sq` (null: none), to follow as it's carried (the Ghost's hand, ui/screens/chess/
+ *  ghostHand.ts): its node's world position is where the piece is, at rest or on its way. */
+export function pieceOn(sq: number): Node | null {
+  for (const list of pool.values()) for (const n of list) if (standsOn(n, sq)) return n;
+  return null;
+}
+
 /** `tell` called as each piece carried is set down (one call a piece: a capture's mover and what it took land
  *  together, as long after the move is shown as `showPosition` answered); none for a position set out at once. */
 export function onPieceLanded(tell: (l: Landing) => void): void {
