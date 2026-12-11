@@ -179,21 +179,21 @@ async function tabbed(lab: Lab, f: Findings): Promise<void> {
   if (new Set(sizes).size !== 1) f.problems.push(`the window moves as its tabs turn: ${sizes.join(', ')}`);
 }
 
-/** His talk's Show me your curios: the list shows a card for each piece still on his spots, and a card clicked shows
+/** His talk's Today’s curios: the list shows a card for each piece still on his spots, and a card clicked shows
  *  that piece to buy. */
 async function listFromTalk(lab: Lab, f: Findings): Promise<void> {
   const counter = villageObject('shopCounter')!;
   await standAt(lab, counter.stand[0], counter.stand[1], Math.PI, 'third');
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.step(SETTLE);
-  if (!(await pickReply(lab, 'Show me your curios'))) {
-    f.problems.push('Odo\'s talk offered no Show me your curios');
+  if (!(await pickReply(lab, 'Today’s curios'))) {
+    f.problems.push('Odo\'s talk offered no Today’s curios');
     return;
   }
   await lab.step(SETTLE);
   const cards = [...card().querySelectorAll<HTMLElement>('.db-card')];
   const left = shopShows().filter(Boolean).length;
-  f.lines.push(`Show me your curios: ${cardShown() ? `${cards.length} cards for the ${left} pieces left` : 'nothing shown'}`);
+  f.lines.push(`Today’s curios: ${cardShown() ? `${cards.length} cards for the ${left} pieces left` : 'nothing shown'}`);
   if (!cardShown() || cards.length !== left) f.problems.push(`the curios' list shows ${cards.length} of ${left} pieces`);
   if (!cardWithinWindow()) f.problems.push('the curios\' list leaves the window');
   await lab.mouseTo({ x: 2, y: 2 });

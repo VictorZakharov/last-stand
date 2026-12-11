@@ -39,14 +39,20 @@ export type TalkAct = BrewId | 'buyCurio' | 'curios' | 'quest' | 'reward' | 'tra
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). One with a `note` is a thing to choose
  *  (a beer): its name over what it gives, three to a row. One that's `chat` is a thing to ask about, under the rest. */
 export interface TalkReply {
-  text: Said; to: string | null; note?: string; when?: (c: TalkContext) => boolean; act?: TalkAct; quest?: boolean;
+  text: Said; to: string | null; note?: Said; when?: (c: TalkContext) => boolean; act?: TalkAct; quest?: boolean;
   chat?: boolean;
+  /** the card's main thing to do (its edge in gold: buying the curio asked about) */
+  main?: boolean;
+  /** the way out, added to every card's list (ui/talk.ts), in the row of what can be asked */
+  leave?: boolean;
 }
 /** A node of a talk: what's said, a paragraph each (`again` instead when it was heard before), and the replies. */
 export interface TalkNode { says: Said[]; again?: Said[]; replies: TalkReply[] }
 /** Someone talked to: his name, what he is, the node his talk starts at, and his nodes. */
 export interface Speaker {
   id: string; name: string; title: string;
+  /** what the things to do are headed on his card (`Ask about` heads what can be asked) */
+  doLabel: string;
   /** his portrait's picture, made of his own model (ui/guide/portraits.ts) */
   portrait?: FolkId;
   start: (c: TalkContext) => string;
@@ -68,14 +74,15 @@ const HOLLIS_REPLIES: TalkReply[] = [
   { text: 'I’ll find them all.', to: null, act: 'quest', quest: true,
     when: (c) => c.questAvailable && !c.questStarted && !c.questFound && !c.questDone },
   { text: 'Take the circlet.', to: null, act: 'reward', quest: true, when: (c) => c.questFound && !c.questDone },
-  ask('Tell me about yourself.', 'self'),
-  ask('Tell me about the village.', 'village'),
-  ask('Heard anything strange?', 'rumour'),
+  ask('Yourself', 'self'),
+  ask('The village', 'village'),
+  ask('Anything strange?', 'rumour'),
 ];
 export const HOLLIS: Speaker = {
   id: 'scholar',
   name: 'Brother Hollis',
   title: 'Keeper of the Library',
+  doLabel: 'Quest',
   portrait: 'scholar',
   start: (c) => (c.questDone ? 'questDone' : c.questFound ? 'questHand' : c.questAvailable ? 'quest' : 'none'),
   nodes: {
@@ -108,14 +115,15 @@ export const HOLLIS: Speaker = {
 const BEERS: TalkReply[] = BREW_IDS.map((id) => ({ text: BREWS[id].def.name, note: BREWS[id].gives, to: null, act: id }));
 const TUNWELL_REPLIES: TalkReply[] = [
   ...BEERS,
-  ask('Tell me about yourself.', 'self'),
-  ask('Tell me about this place.', 'house'),
-  ask('Any advice?', 'advice'),
+  ask('Yourself', 'self'),
+  ask('This place', 'house'),
+  ask('Advice', 'advice'),
 ];
 export const TUNWELL: Speaker = {
   id: 'keeper',
   name: KEEPER.name,
   title: KEEPER.title,
+  doLabel: 'On the house',
   portrait: 'bertram',
   start: () => 'start',
   nodes: {
@@ -135,19 +143,21 @@ export const TUNWELL: Speaker = {
  *  Victor's review of #1076: a curio used walks the hero to the counter and he talks of it, then the buy; his talk has
  *  a Curios choice). His id is his counter's object's, which opens it (data/houses/merchant.ts). */
 const ODO_REPLIES: TalkReply[] = [
-  // (asked of a curio at its stand: the buy and the others first)
-  { text: 'I\'ll take it.', to: null, act: 'buyCurio', when: (c) => !!c.curio },
-  { text: 'Show me your other curios.', to: null, act: 'curios', when: (c) => !!c.curio },
-  { text: 'Show me your gear.', to: null, act: 'trade' },
-  { text: 'Show me your curios.', to: null, act: 'curios', when: (c) => !c.curio && c.curiosLeft > 0 },
-  ask('Tell me about yourself.', 'self'),
-  ask('Tell me about the village.', 'village'),
-  ask('How do curios work?', 'wares'),
+  // (asked of a curio at its stand: the buy first, then the rest of his stock)
+  { text: 'I’ll take it', note: (c) => `${c.curio?.name ?? 'The curio'} · ${c.curio?.price ?? 'gear'}`, to: null, act: 'buyCurio',
+    when: (c) => !!c.curio, main: true },
+  { text: 'Other curios', note: 'The rest of today’s stock', to: null, act: 'curios', when: (c) => !!c.curio },
+  { text: 'Today’s curios', note: 'What stands on his spots', to: null, act: 'curios', when: (c) => !c.curio && c.curiosLeft > 0 },
+  { text: 'Swap gear', note: 'Your gear for his', to: null, act: 'trade' },
+  ask('Yourself', 'self'),
+  ask('The village', 'village'),
+  ask('How curios work', 'wares'),
 ];
 export const ODO: Speaker = {
   id: 'shopCounter',
   name: 'Odo',
   title: 'Merchant of fine things',
+  doLabel: 'Shop',
   portrait: 'odo',
   start: (c) => (c.curio ? 'ask' : 'start'),
   nodes: {

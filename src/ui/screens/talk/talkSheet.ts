@@ -21,7 +21,8 @@ const KEY_LIT = '#1a120c';
 const SHADE_SIZE: [number, number] = [8, 64];
 
 /** How many to the reply's row: as many as its list has (three at most), none half empty; one on an upright phone. */
-const inRow = (reply: Element): number => (UPRIGHT_PHONE() ? 1 : Math.min(3, reply.parentElement!.children.length));
+const inRow = (reply: Element): number =>
+  UPRIGHT_PHONE() ? 1 : Math.min(reply.parentElement!.classList.contains('tk-chat') ? 4 : 3, reply.parentElement!.children.length);
 
 /** The shade over the room, clear to 40% of the way down, then darkening to the foot. */
 function shade(): Painted {
@@ -83,7 +84,9 @@ const CARD: Sheet = [
 
 /** The replies: framed rows, each its key; a thing to choose its name over what it gives. */
 const REPLIES: Sheet = [
-  { at: '.tk-body', flex: true, box: () => ({ direction: 'column', gap: gap(), shrink: 0 }) },
+  { at: '.tk-body', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 6 : 10, shrink: 0 }) },
+  { at: '.tk-group', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 3 : 5, shrink: 0 }) },
+  { at: '.tk-label', text: () => ({ face: 'display', weight: 700, size: SHORT() ? 10 : 11, line: 1, spacing: 1.5, color: INK_DIM }) },
   { at: '.tk-replies', flex: true, box: () => ({ direction: 'row', wrap: true, gap: gap(), shrink: 0 }) },
   { at: '.tk-chat', flex: true, box: () => ({ direction: 'row', wrap: true, gap: gap(), shrink: 0 }) },
   {
@@ -98,6 +101,8 @@ const REPLIES: Sheet = [
     hover: { look: { fill: 'rgba(255,231,176,.1)' } },
   },
   { at: '.tk-reply.chat', text: () => ({ weight: 500, size: SHORT() ? 14 : 16, line: 1.25, color: INK, align: 'start' }) },
+  { at: '.tk-reply.main', look: () => ({ fill: 'rgba(255,231,176,.09)', border: accent() }) },
+  { at: '.tk-reply.leave', look: { fill: 'rgba(0,0,0,0)' }, text: () => ({ weight: 500, size: SHORT() ? 14 : 16, line: 1.25, color: INK_DIM, align: 'start' }) },
   { at: '.tk-reply.focus', look: () => ({ fill: 'rgba(255,231,176,.1)', border: accent() }) },
   { at: '.tk-reply .tx', box: { grow: 1, basis: 0, minWidth: 0 } },
   { at: '.tk-reply.choice .tx', flex: true, box: { direction: 'column', gap: 2, grow: 1, basis: 0, minWidth: 0 } },
@@ -105,6 +110,7 @@ const REPLIES: Sheet = [
   { at: '.tk-reply .k', box: { shrink: 0, minWidth: 22, padding: [1, 5], border: 1 },
     look: { fill: 'rgba(0,0,0,.35)', border: FRAME, radius: 2 },
     text: () => ({ face: 'display', weight: 700, size: 12, color: accent(), align: 'center', whole: true }) },
+  { at: '.tk-reply.main .k', look: () => ({ fill: accent() }), text: { color: KEY_LIT } },
   { at: '.tk-reply.focus .k', look: () => ({ fill: accent() }), text: { color: KEY_LIT } },
 ];
 
