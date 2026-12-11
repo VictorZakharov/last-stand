@@ -117,19 +117,6 @@ const warrior: ClassDef = {
       icon: { glyph: '⛓', color: '#5ab8ff' },
     },
     {
-      // (#982, "Add Projectile Deflection Ability for Warrior to Punch Incoming Projectiles Back at Enemies (No
-      // weapons)... Also increase speed since not carrying heavy weapons". In the book, on no key of its own: the
-      // fists' six keys are the owner's, and `4` keeps Iron Bellow's place, Unchained with empty hands, until bound)
-      key: '4', impl: 'backhand', name: 'Backhand',
-      desc: 'A quick punch that raises your guard for 1.6 seconds: every bolt a foe looses that comes within reach of your fists is knocked back at whoever loosed it, striking the first foe in its way. With no weapon to carry you move 35% faster while your guard is up. Each bolt knocked back builds a stack of Frenzy. Spells that steer themselves can\'t be knocked back.',
-      tags: ['physical'], cost: 16, cooldown: 7, castTime: 0.25, fireAt: 0.4,
-      // (the guard's reach from his middle past his size, the bolt's speed back, and his pace's share added)
-      damage: 140, duration: 1.6, radius: 2.2, speed: 20, pace: 0.35, frenzy: 1,
-      needs: 'bare',
-      color: 0x9cf070,
-      icon: { glyph: '↩', color: '#8cf05a' },
-    },
-    {
       key: 'mouse0', impl: 'cleave', name: 'Rending Cleave',
       desc: 'A wide sweep of the weapon that strikes every foe in front of you. Each hit restores Energy. A two-handed weapon swings slower and hits harder, a blade in each hand quicker and lighter.',
       tags: ['physical'], cost: 0, cooldown: 0, castTime: 0.42,

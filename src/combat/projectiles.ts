@@ -504,7 +504,7 @@ export class Projectile {
   }
 
   /**
-   * A hostile shot turned back by hero `by` (the warrior's Backhand, skills/backhand.ts): from here it flies along
+   * A hostile shot turned back by hero `by` (the warrior's fists with empty hands, combat/boltSwat.ts): from here it flies along
    * `dir` at `speed` for `life` s as his own shot, striking the foes it meets (`onHit`, which deals as his hits do)
    * and no hero. Every game turns its own copy, as each flies the foes' bolts.
    */

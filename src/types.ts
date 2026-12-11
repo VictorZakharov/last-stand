@@ -124,8 +124,6 @@ export interface SkillDef {
   length?: number;
   width?: number;
   moveMult?: number;
-  /** a burst of pace while it lasts, a share added to the hero's (Backhand's, `Player.quickShare`) */
-  pace?: number;
   /** a cast that leaves the hero free to move (drinking a draught): full speed, facing the way they go, not the aim; it still blocks every other skill */
   freeMove?: boolean;
   /** a cast the hero stands still through, nothing cast over it (the tavern's ale, data/tavern.ts) */

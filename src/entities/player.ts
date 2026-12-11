@@ -26,6 +26,7 @@ import { hollisMoveBonus } from '../game/hollisQuest';
 import { combatAllowedAt, yardBinds, yardDashLen } from '../game/yardBounds';
 import { BLOCK, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
 import { tickFrenzy, unchained } from '../combat/frenzy';
+import { BOLT_SWAT, fistGuarded, tickFistGuard } from '../combat/boltSwat';
 import { cooldownFor, cooldownLeftFor, costFor, frenzyFull, regenAt } from '../combat/frenzyRules';
 import { ALE_DRINK, BREWS, type BrewId } from '../data/tavern';
 import { recorder } from '../perf/recorder';
@@ -430,9 +431,6 @@ export class Player {
   healsIn = new Map<Player, HealIn>();
   frenzyDecay = 0;
   unchainedUntil = -1;
-  /** a burst of pace: until this game time he walks `quickShare` faster (Backhand's, skills/backhand.ts) */
-  quickUntil = -1;
-  quickShare = 0;
 
   // co-op
   /** at 0 health (alive false) but waiting for a teammate: seconds left before bleeding out */
@@ -716,7 +714,7 @@ export class Player {
     this.chilledUntil = this.heldUntil = this.holdRest = this.rootedUntil = -1;
     this.frenzy = this.frenzyDecay = 0;
     this.frenzyAt = -Infinity;
-    this.unchainedUntil = this.quickUntil = -1;
+    this.unchainedUntil = -1;
     this.model.kit.u.uFrozen.value = 0;
     this.pos.copy(this.spawn);
     this.sitting.clear();
@@ -846,7 +844,8 @@ export class Player {
     if (this.channel) speed *= this.channel.skill.def.moveMult ?? 0.4;
     if (this.rooted || this.stunned) speed = 0;
     if (this.chilledUntil > G.time) speed *= PVP.chill;
-    if (this.quickUntil > G.time) speed *= 1 + this.quickShare;
+    // (the warrior with nothing to carry, his fists up: combat/boltSwat.ts)
+    if (fistGuarded(this)) speed *= 1 + BOLT_SWAT.pace;
     // (talking to one of the village's folk: ambling along at half his pace while the talk's card is up, whether he
     // walks himself or is walked to what he uses)
     if (this.local && G.talkFace) speed *= TALK_PACE;
@@ -1570,6 +1569,7 @@ export class Player {
     for (const [id, run] of this.costRuns) if ((run.left -= dt) <= 0) this.costRuns.delete(id);
     this.tickVitals(dt);
     tickFrenzy(this, dt);
+    tickFistGuard(this);
     this.animateBody(dt, t, speed);
   }
 
