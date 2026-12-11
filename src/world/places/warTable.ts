@@ -104,13 +104,13 @@ function buildField(table: Node, M: TableMats): void {
   bridge.rotation.y = 0.25;
   // (the keep: a square tower under a slate cap, a ring of stakes round it)
   const keep = { x: -0.78, z: 0.4 };
-  board(table, 0.13, 0.15, 0.13, keep.x, SAND + 0.075, keep.z, M.planks);
-  const cap = part(table, shapes.cone(0.11, 0.1, 4), M.roof, keep.x, SAND + 0.2, keep.z);
+  board(table, 0.17, 0.2, 0.17, keep.x, SAND + 0.1, keep.z, M.planks);
+  const cap = part(table, shapes.cone(0.14, 0.12, 4), M.roof, keep.x, SAND + 0.26, keep.z);
   cap.rotation.y = Math.PI / 4;
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
     if (Math.abs(a - Math.PI * 0.3) < 0.3) continue;   // (its gate, toward the river)
-    part(table, shapes.cylinder(0.008, 0.009, 0.06, 5), M.timber, keep.x + Math.cos(a) * 0.17, SAND + 0.03, keep.z - Math.sin(a) * 0.17);
+    part(table, shapes.cylinder(0.009, 0.01, 0.08, 5), M.timber, keep.x + Math.cos(a) * 0.2, SAND + 0.04, keep.z - Math.sin(a) * 0.2);
   }
 }
 
@@ -176,11 +176,13 @@ function buildWarTable(scene: Node, M: TableMats, obstacles: Obstacle[]): void {
 }
 
 /** The table's own colours, where the village has none of its own: the sand bed, its grassed hills, the river, the
- *  foes' pale pennants. Made with the table (a place is built once). */
-const ownMats = (): Pick<TableMats, 'sand' | 'hill' | 'water' | 'pale'> => ({
+ *  defenders' red (lacquered, to read from the camera) and the foes' pale pennants. Made with the table (a place is
+ *  built once). */
+const ownMats = (): Pick<TableMats, 'sand' | 'hill' | 'water' | 'ours' | 'pale'> => ({
   sand: new LitMaterial({ color: 0xc8a66c, roughness: 1 }),
   hill: new LitMaterial({ color: 0x7a8248, roughness: 1 }),
   water: new LitMaterial({ color: 0x2e5a78, roughness: 0.2, metalness: 0.1 }),
+  ours: new LitMaterial({ color: 0xa8262a, roughness: 0.55 }),
   pale: new LitMaterial({ color: 0xd8d0bc, roughness: 0.9 }),
 });
 
@@ -188,7 +190,7 @@ const ownMats = (): Pick<TableMats, 'sand' | 'hill' | 'water' | 'pale'> => ({
 export function build(kit: PlaceKit): void {
   const { M } = kit;
   buildWarTable(kit.scene, {
-    ...ownMats(), timber: M.rackTimber, planks: M.rackPlanks, ours: M.ribbon, theirs: M.iron,
+    ...ownMats(), timber: M.rackTimber, planks: M.rackPlanks, theirs: M.iron,
     brass: M.freeBrass, gilt: M.gilt, roof: M.roof, paper: M.paper, iron: M.iron, steel: M.steel, grip: M.binding,
   }, kit.obstacles);
 }
