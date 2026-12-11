@@ -529,10 +529,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     S.skinChain(forearmRolled(ovalTube(foreRings.map(([y, x, z]) => [y, x + 0.0006, z + 0.0006]), 18), j.P.foreL), ink, el, wrist.bare());
     yield;
     // the bracer: leather round the lower forearm, two brass-buckled straps
+    // (its sides, its rolled top's and the glove's cuff's fewer below Low's detail, as the gear's belts and plates are,
+    // `lod(n, n)`)
     const bracer: [number, number][] = [[0.04, -0.27], [0.045, -0.22], [0.051, -0.15], [0.053, -0.12]];
-    H.add(scaleUV(lathe(bracer, 16), 2, 1), leather, el);
+    H.add(scaleUV(lathe(bracer, lod(16, 16)), 2, 1), leather, el);
     // (its top rolled over, so it ends in an edge rather than a cut)
-    H.add(shapes.torus(0.0535, 0.0035, 5, 18).rotateX(Math.PI / 2), leather, el, [0, -0.122, 0]);
+    H.add(shapes.torus(0.0535, 0.0035, 5, lod(18, 18)).rotateX(Math.PI / 2), leather, el, [0, -0.122, 0]);
     // its straps drawn snug round it where they lie (sized as if it widened towards the wrist, the lower stood off it
     // as a loose ring)
     const bracerAt = (y: number) => {
@@ -551,7 +553,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // top under the bracer's end: the bracer is rigid on the forearm, and with the wrist bent (the village's map in his
     // hands) the inked skin between it and the glove showed through his eyes as a torn strip (from play: "mage hands are
     // the worst")
-    const cuff = wristBent(ovalTube([[-0.3, 0.039, 0.02], [-0.288, 0.039, 0.022], [-0.274, 0.037, 0.024], [-0.258, 0.036, 0.026], [-0.24, 0.036, 0.027]], 18), j.P.foreL);
+    const cuff = wristBent(ovalTube([[-0.3, 0.039, 0.02], [-0.288, 0.039, 0.022], [-0.274, 0.037, 0.024], [-0.258, 0.036, 0.026], [-0.24, 0.036, 0.027]], lod(18, 18)), j.P.foreL);
     H.skinChain(cuff, gloveLeather, el, wrist.chain);
     yield;
   }

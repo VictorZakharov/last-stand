@@ -15,7 +15,7 @@ import { tunable } from '../../core/tuning';
 import { buildHumanoid, joint, part, resetPose, walkCycle, idle, heroFall, groundFeet, disposeGeometries, ramp, updateJoints } from './rig';
 import { Sculpt, stripRig, limb, lathe } from './shapes';
 import { ovalTube, wristBent, wristOf } from './wrist';
-import { belt, buckle, strap, plate, edgeTube, taperTube, stitches, Skirt, SkirtLimbs, armOffThigh, lod, type JointPoint } from './armor';
+import { belt, buckle, strap, plate, edgeTube, taperTube, stitches, Skirt, SkirtLimbs, armOffThigh, finest, lod, type JointPoint } from './armor';
 import { onTunic, tunicFront, tunicBack, tunicCutSteps, armholeEdge, SetInShoulders, ARMHOLE, WAIST, type ArmBlend } from './tunic';
 import { headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type Head, type HeadSpec } from './head';
 import { EYE } from './face';
@@ -509,13 +509,16 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     S.add(lathe([[0.052, -0.12], [0.055, -0.04], [0.056, 0]], 14), coat, el);
     // (tapering down the forearm as one does, to the wrist's flattened oval: round and as wide at the wrist as below the
     // elbow, 30 cm round where a wrist is 17, it stood out from the hand as a pipe)
-    S.add(ovalTube([[-0.25, 0.04, 0.029], [-0.2, 0.043, 0.035], [-0.16, 0.048, 0.043], [-0.13, 0.055, 0.054], [-0.095, 0.058, 0.058]], 18), hide, el);
+    // (round it, the bracer's and the cuff's sides fewer below Low's detail, as the gear's belts and plates are, `lod(n,
+    // n)`: as many as each other, so the cuff's stay inside the bracer's)
+    const bracerSides = lod(18, 18);
+    S.add(ovalTube([[-0.25, 0.04, 0.029], [-0.2, 0.043, 0.035], [-0.16, 0.048, 0.043], [-0.13, 0.055, 0.054], [-0.095, 0.058, 0.058]], bracerSides), hide, el);
     // (and under its end a leather cuff over the wrist onto the heel of the hand, bending with it: the bracer a rigid tube to
     // the wrist and the palm a box from it, a bent wrist swung the palm out of the tube's end, and the hand looked broken
     // off; pinched in under the bracer's end, it read as a doll's joint)
     // (bent through joints turned a quarter, half and three quarters as far as the hand, `wrists`, over 6 cm: blended
     // straight from the forearm to the hand over 3.5, the cuff kinked at the wrist and its inside collapsed)
-    const cuff = wristBent(ovalTube([[-0.3, 0.04, 0.02], [-0.288, 0.04, 0.021], [-0.274, 0.038, 0.023], [-0.258, 0.038, 0.026], [-0.235, 0.039, 0.028]], 18), j.P.foreL);
+    const cuff = wristBent(ovalTube([[-0.3, 0.04, 0.02], [-0.288, 0.04, 0.021], [-0.274, 0.038, 0.023], [-0.258, 0.038, 0.026], [-0.235, 0.039, 0.028]], bracerSides), j.P.foreL);
     S.skinChain(cuff, hide, el, wrists[hand === j.handL ? 0 : 1].chain);
     S.add(belt(0.059, 0.059, -0.1, 0.012, 0.004), brass, el);
     yield;
@@ -553,9 +556,15 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const quiver = joint(j.chest, -0.13, 0.04, -0.19); quiver.rotation.z = 0.35; quiver.name = 'quiver';
   // (worn on its strap: it swings there as he sits, no hand moves it; tools/lab `sit` judges it by its jumps alone)
   quiver.userData.worn = true;
-  S.add(lathe([[0.02, -0.52], [0.05, -0.5], [0.052, 0.14], [0.057, 0.16]], 18), boot, quiver);
-  S.add(lathe([[0.045, -0.525], [0.055, -0.51], [0.056, -0.45]], 18), strapLeather, quiver);
-  for (const y of [-0.36, -0.08, 0.12]) { S.add(belt(0.056, 0.056, y, 0.02, 0.005), strapLeather, quiver); for (const a of [0.6, 1.8, 3, 4.2]) S.add(shapes.sphere(0.004, 6, 4), brass, quiver, [Math.sin(a) * 0.061, y, Math.cos(a) * 0.061]); }
+  // (its sides fewer below Low's detail, its cap's as many, and the bands' 4 mm studs left off there, as the stitches
+  // are: too small for the game's cameras)
+  const quiverSides = lod(18, 18);
+  S.add(lathe([[0.02, -0.52], [0.05, -0.5], [0.052, 0.14], [0.057, 0.16]], quiverSides), boot, quiver);
+  S.add(lathe([[0.045, -0.525], [0.055, -0.51], [0.056, -0.45]], quiverSides), strapLeather, quiver);
+  for (const y of [-0.36, -0.08, 0.12]) {
+    S.add(belt(0.056, 0.056, y, 0.02, 0.005), strapLeather, quiver);
+    if (finest()) for (const a of [0.6, 1.8, 3, 4.2]) S.add(shapes.sphere(0.004, 6, 4), brass, quiver, [Math.sin(a) * 0.061, y, Math.cos(a) * 0.061]);
+  }
   for (let i = 0; i < 6; i++) {
     const x = Math.sin(i * 2.4) * 0.042, z = Math.cos(i * 2.4) * 0.042;
     S.add(shapes.cylinder(0.004, 0.004, 0.5, 5), bowWood, quiver, [x, 0.19, z]);
