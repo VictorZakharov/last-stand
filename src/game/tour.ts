@@ -23,6 +23,7 @@ import type { RoomId } from '../data/houses';
 import { isCoop } from '../net/role';
 import { enterRoom, everyFolkSeated, leaveRoom } from './rooms';
 import { isWarm, want } from './warm';
+import { seededTour } from './pr1333Tour'; // PR 1333
 import { CLASS_IDS } from '../data/classes/index';
 import { HALL, TERRACE } from '../data/village';
 import { Path, type PathKey } from './tourPath';
@@ -93,6 +94,8 @@ export const tourAllowed = (): boolean =>
 let pending = false;
 /** whether the first visit's tour waits for the hero to be chosen (a tester's `?tour=1` doesn't) */
 let afterHero = false;
+/** the tour's time a tester's link begins at (PR 1333's seed: `?tour=hall`) */
+let startAt = 0;
 
 /** Called at boot: a first visit (no hero chosen yet) with no tour seen has it once the hero is chosen; a dev build's
  *  or a preview's `?tour=1` shows it to a tester once the village is up, whoever he is. */
@@ -101,6 +104,8 @@ export function tourOnFirstVisit(firstVisit: boolean): void {
   afterHero = pending;
   const asked = (import.meta.env.DEV || __DEV_TOOLS__) && new URLSearchParams(location.search).has('tour');
   if (asked) pending = true;
+  const seed = seededTour(); // PR 1333
+  if (seed) { pending = true; afterHero = false; startAt = seed.at; } // PR 1333
 }
 
 /** Whether the first visit's tour waits to be shown. */
@@ -110,7 +115,7 @@ export const tourPending = (): boolean => pending;
 export function tourIfPending(fromHero: boolean, onEnd?: () => void): boolean {
   if (!pending || (afterHero && !fromHero) || !tourAllowed()) return false;
   pending = false;
-  return startTour({ first: true, onEnd });
+  return startTour({ first: true, onEnd, at: startAt });
 }
 
 /** A view as a key: the camera's place and the point it looks at, over the ground there. */
@@ -263,7 +268,7 @@ function beginSound(): void {
   const { voice } = state;
   if (!ctx || !voice) return;
   void ctx.resume().catch(() => undefined);
-  voice.currentTime = 0;
+  voice.currentTime = state.t;
   void voice.play().catch(() => { state.silent = true; });
 }
 
@@ -296,6 +301,8 @@ export interface TourOptions {
   silent?: boolean;
   /** the tour's time moved by `tourAdvance` alone (the lab's) */
   manual?: boolean;
+  /** the tour's time to begin at (a tester's link: PR 1333's seed) */
+  at?: number;
   /** called when the tour has ended, however */
   onEnd?: () => void;
 }
@@ -316,7 +323,7 @@ export function startTour(options: TourOptions = {}): boolean {
   state.waiting = 0;
   state.hero = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   state.phase = 'loading';
-  state.t = 0;
+  state.t = options.at ?? 0;
   state.first = !!options.first;
   state.silent = !!options.silent;
   state.manual = !!options.manual;
