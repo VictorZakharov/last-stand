@@ -1,6 +1,7 @@
-// Ranger: physical bow shots, a hunter's tricks (an arrow that blooms into rooting vines, a scarecrow to draw foes off),
-// a separate gear pool. Quarry Mark (`combat/skills/quarryMark.ts`) and Hedgeward's wall (`hedgeward.ts`, its data in
-// `data/retired.ts`) are kept in the code, off his skills, for their future (#401, #564, #1056).
+// Ranger: physical bow shots, a hunter's tricks (an arrow that blooms into rooting vines, a scarecrow to draw foes off,
+// the bow itself swung at foes too close), a separate gear pool. Quarry Mark (`combat/skills/quarryMark.ts`) and
+// Hedgeward's wall (`hedgeward.ts`, its data in `data/retired.ts`) are kept in the code, off his skills, for their future
+// (#401, #564, #1056).
 import type { ClassDef } from '../../types';
 
 const ranger: ClassDef = {
@@ -69,6 +70,18 @@ const ranger: ClassDef = {
       snare: { least: 1.5, most: 2.5, heavy: 0.5, boss: 0.5 },
       // (Hedgeward's emerald, its key's colour before it: from the owner, "can you give it hedgeward dark green color ?")
       icon: { glyph: '❦', color: '#3fd17a' },
+    },
+    {
+      key: '4', impl: 'staveSwipe', name: 'Staveswipe',
+      desc: 'Swing the bow itself backhand across the foes close before you, no arrow: a quick, light blow that knocks each of them back a step, for when they get too close to draw on. Costs no Energy.', tags: ['physical'],
+      // (#904: "a low-damage close-range attack for the archer using a bow strike when enemies get too close... not
+      // using arrows, just slicing with bow". Listed before Strawman on its key, so Strawman keeps 4 by default and this
+      // is bound from the loadout. Its damage a second on one foe about a quarter of Nockshot's: a way out, not his
+      // attack. `range` from his middle to a foe's edge: his arm and the bow's upper limb, about 1.4 m from his shoulder)
+      cost: 0, cooldown: 1.2, castTime: 0.5, fireAt: 0.5,
+      damage: 70, range: 1.9, arc: 2.4, knock: 2,
+      color: 0xb98cff,
+      icon: { glyph: '☾', color: '#b98cff' },
     },
     {
       key: '4', impl: 'strawman', name: 'Strawman',

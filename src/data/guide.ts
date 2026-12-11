@@ -225,6 +225,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Snarebloom Arrow roots every foe where it lands: they still strike what they can reach, but take a quarter more from every hit while held. In co-op its vines catch your partners too.',
       'Strawman pulls the common foes off you for a few seconds: shoot them while they gather round it.',
       'Hailfletch roots you while you shoot: use it from a safe spot or behind a Strawman.',
+      'Staveswipe swings the bow itself at what is too close to shoot: no arrow, no Energy, a light blow that knocks the foes before you back a step.',
       'Casters dodge or duck single arrows they see coming: hit them from the side or from above.',
     ],
     skills: {
@@ -234,6 +235,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       arrowRain: 'Arrows fall at random across the area: best on a packed group. It never comes down close by, so it is no help against the foes at your side: shoot those, or step away first.',
       quarryMark: 'Mark the one you are about to kill to get your cooldowns back.',
       snarebloom: 'Loose it at the pack\'s feet, not just at a foe: it blooms wherever it lands. Drawn to full, the vines hold longest.',
+      staveSwipe: 'Not on your bar at first: bind it from your loadout. When a foe reaches you, swing the bow to knock it and its neighbours back a step, then draw on them before they close again. It hits lightly: it buys room, not kills.',
       strawman: 'Place it between you and the pack. Elites and bosses ignore it.',
       potion: 'You can move while drinking.',
     },
@@ -246,6 +248,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       { name: 'Hold and rain', steps: ['snarebloom', 'arrowRain'], how: 'Root the pack where it stands, step back past Hailfletch\'s least reach and rain on the held knot.' },
       { name: 'Root the line', steps: ['snarebloom', 'piercingShot'], how: 'Rooted foes stand still and take more: line them up and drive a Lancewood Shot through them all.' },
       { name: 'Skewer the line', steps: ['strawman', 'piercingShot'], how: 'Foes walking to the Strawman form a line: drive a Lancewood Shot down it.' },
+      { name: 'Room to draw', steps: ['staveSwipe', 'nockShot'], how: 'A foe at your side: knock it back with the bow, step away and loose a drawn arrow before it closes again.' },
     ],
   },
 };

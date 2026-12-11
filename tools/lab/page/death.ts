@@ -75,9 +75,11 @@ export const STANDS: Record<string, Stand> = {
   fanShot: { count: 3, ahead: 8, across: 1.4 },
   piercingShot: { count: 3, ahead: 6, along: 1.4 },
   arrowRain: { count: 4, ahead: 9, across: 1.1 },
+  // (the bow's limb reaches 1.9 m past a foe's edge from his middle)
+  staveSwipe: { count: 3, ahead: 1.4, across: 0.6 },
 };
 /** the skills whose kills go round the hero with the swing, which way it swings (+1 from his right to his left) */
-const SWINGS = new Set(['cleave', 'twinFangs', 'tempest']);
+const SWINGS = new Set(['cleave', 'twinFangs', 'tempest', 'staveSwipe']);
 /** the skills whose kills go round where they struck (a storm's), not away from the hero */
 const WHIRLS = new Set(['maelstrom']);
 /** the skills that strike from elsewhere (a shower bursting over its area, crystals landing), whose kills go the way
