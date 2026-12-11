@@ -20,9 +20,10 @@ const WIDE = 680;
 const WIDE_SHORT = 760;
 /** each side's least width (px): narrower than two of them, the card stacks them */
 const SIDE = 280;
-/** what the card holds over and under its middle (its title and line, the battle's line, Begin, Leave; px) */
-const AROUND = 210;
-const AROUND_SHORT = 150;
+/** what the card holds over and under its middle (its title and line, the modes' tiles, the battle's line, Begin,
+ *  Leave; px) */
+const AROUND = 300;
+const AROUND_SHORT = 215;
 
 /** the window's height in px of the lobby's scale */
 const tall = (): number => innerHeight / uiScales.ui;
@@ -57,7 +58,7 @@ export const WAR_TABLE_SHEET: Sheet = [
   { at: '.wm-best', text: () => ({ size: 13, color: accent() }) },
   // the challenges (#981's): a chip each, two to a row, its name over its line and the slot's best clear; the one held
   // lit, those cleared their best in the accent
-  { at: '.war-pick', flex: true, box: { direction: 'column', gap: 6 } },
+  { at: '.war-pick', flex: true, box: { direction: 'column', gap: 6, padding: [0, 0, 8, 0] } },
   { at: '#war-chals', flex: true, box: { direction: 'row', wrap: true, gap: 6 } },
   {
     at: '.war-chal',

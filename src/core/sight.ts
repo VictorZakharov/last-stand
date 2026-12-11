@@ -283,6 +283,8 @@ export function holdSightStep(metres: number | null): void {
 /** how far he sees in a run under the war table's Limited Vision (data/challenges.ts `sight`, m), or null: the
  *  village's fog laid round him there, every ray that far and no wall, door or building of the village's counted */
 let within: number | null = null;
+/** How far he sees under Limited Vision (m), or null where the fog is the village's. */
+export const seenWithin = (): number | null => within;
 /** The fog laid round him `metres` out wherever he is (a challenge's run), or as the village has it (null). */
 export function seeWithin(metres: number | null): void {
   if (metres === within) return;
