@@ -211,14 +211,21 @@ export function oldBottleDraws(rng: () => number): void {
   }
 }
 
+/** A bottle as it stands on its shelf: its foot's middle (in the frame it's put on: x along the shelf, y the shelf's
+ *  top, z out from the wall), its widest radius and its height (m), which of the shelves it's on (0 the first of
+ *  `shelves`), and whether it stands in the back row. */
+export interface ShelfBottle { at: Vec3; radius: number; high: number; shelf: number; back: boolean }
+
 /** The bottles on the bar's shelves (on the east wall's frame: along x from `from` to `to`, at each of `shelves`' tops,
- *  `out` from the wall): every form, spaced by its own width, a gap now and then, one mesh. */
+ *  `out` from the wall): every form, spaced by its own width, a gap now and then, one mesh; and where each stands (the
+ *  keeper wipes the real ones, `tavernKeeper.ts`). */
 export function bottles(frame: Node, shelves: readonly number[], from: number, to: number,
-  out: number): Mesh[] {
+  out: number): { meshes: Mesh[]; standing: ShelfBottle[] } {
   const rng = mulberry(7341), glassMade: Geometry[] = [], stonewareMade: Geometry[] = [];
   const labelsMade: Geometry[] = [], matteMade: Geometry[] = [];
   const clearMade: Geometry[] = [];
-  for (const top of shelves) {
+  const standing: ShelfBottle[] = [];
+  for (const [shelf, top] of shelves.entries()) {
     let x = from;
     let last: Form | null = null;
     let lastLabel = -1;
@@ -236,6 +243,11 @@ export function bottles(frame: Node, shelves: readonly number[], from: number, t
       const turn = (rng() - 0.5) * 1.2;
       const place = (geometry: Geometry): Geometry => geometry.scale(scale, scale, scale)
         .rotateY(turn).translate(x + room / 2, top, depth);
+      // (where it stands, drawing nothing from the stream: the shelves as they were)
+      standing.push({
+        at: new Vec3(x + room / 2, top, depth), radius: Math.max(...form.outline.map(([r]) => r)) * scale,
+        high: form.outline[form.outline.length - 1][1] * scale, shelf, back,
+      });
       const mould = rng(), moulding: Moulding = !form.body || form.sides === 4 || form.stoneware ? 'plain'
         : mould < 0.18 ? 'fluted' : mould < 0.3 ? 'quilted' : mould < 0.42 ? 'seal' : 'plain';
       // (pressed glass glossy, its pattern caught by the light: matte, a fluted bottle read as plain)
@@ -277,13 +289,16 @@ export function bottles(frame: Node, shelves: readonly number[], from: number, t
     [stonewareMade, CLAY, 'stoneware bottles'],
     [labelsMade, labelMaterial(), 'bottle labels'],
   ] as const;
-  return meshes.filter(([geometries]) => geometries.length).map(([geometries, material, name]) => {
-    const mesh = new Mesh(mergeGeometries([...geometries]), material);
-    mesh.name = name;
-    mesh.castShadow = material !== clear;
-    frame.add(mesh);
-    return mesh;
-  });
+  return {
+    meshes: meshes.filter(([geometries]) => geometries.length).map(([geometries, material, name]) => {
+      const mesh = new Mesh(mergeGeometries([...geometries]), material);
+      mesh.name = name;
+      mesh.castShadow = material !== clear;
+      frame.add(mesh);
+      return mesh;
+    }),
+    standing,
+  };
 }
 
 /** What stands on the mantel, along it from its west end (m from the hearth's middle): jugs as the shelves' are,

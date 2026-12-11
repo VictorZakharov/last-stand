@@ -48,6 +48,7 @@ import { drinkChoice, type DrinkPick } from '../game/drinkChoice';
 import { tunable } from '../core/tuning';
 import { box, drum, type Build } from './rooms';
 import { buildBroom } from './tavernBroom';
+import type { ShelfBottle } from './tavernDressing';
 import { TavernNav, type NavBox, type Point } from './tavernNav';
 import { edgeNear, edgesOf, keepOffTop, nearestTop, pastEdge, TABLE_TOPS, TOP_THINGS, type Edge, type TableTop } from './tavernTables';
 import { HOUSES } from '../data/houses';
@@ -549,9 +550,16 @@ const AT_TAP = 0.05;
 /** how far his flat palm's middle is from the rag's place, 2.6 cm over the top (m: on the towel's heap; at 1.2 cm over
  *  it his hand hung 5 cm over the towel, `lab tavern --looks --moments barWipe`'s strip) */
 const PALM_OVER = -0.02;
-/** the bottles he wipes in turn on the bottom shelf (m along it from where he stands: + his right), and how long each */
+/** tidying the bottles, the front row's on the bottom shelf he wipes: how far along it from where he stands they may
+ *  stand (m: + his right) and the middle of that, the most he wipes, and how long each */
 // (before his right shoulder: 26 cm out, his arm stood straight out to his side, `lab tavern --looks --moments quiet`)
-const BOTTLES_WIPED = [0.06, 0.14, -0.02, 0.1], BOTTLE_EACH = 1.5;
+// (each a bottle that stands there: wiped at set points along the shelf, 1.53 m up, they moved with where he stood, one
+// in the gap before the back row and one at a squat flask's stopper, #960)
+const BOTTLE_REACH = { from: -0.06, to: 0.2, middle: 0.06 }, BOTTLES_WIPED = 4, BOTTLE_EACH = 1.5;
+/** wiping a bottle, his rag's place in his fist: off its glass towards him (m: the fist round it against the glass),
+ *  how high up it (a share of its height, and the least over the shelf: the bunch hangs 13 to 16 cm under his fist),
+ *  how far his strokes go up and down it, and how far his hand comes off the shelf going from one to the next (m) */
+const BOTTLE_RAG = { off: 0.023, up: 0.6, least: 0.17, stroke: 0.04, lift: 0.04 };
 /** how long his eye rests on each mug he counts (s) */
 const COUNT_EACH = 0.55;
 /** how long a partner's talk with him calls him to the bar after it's told (s: it's told once, as it opens) */
@@ -667,16 +675,34 @@ export interface TavernKeeper {
   way(from: Point, to: Point, side?: number): Point[];
   /** the host's game tells its guests nothing more (the lab's canary: a guest's mug must then never reach it) */
   mute(): void;
+  /** the bottles on the shelves behind the bar, each its foot's middle in the world (the lab's rag against them) */
+  shelfBottles(): ShelfBottle[];
 }
 
-/** The keeper, his mugs, his tub, his broom and poker added to the tavern being built (`b`). */
-export function tavernKeeper(b: Build, talking: () => boolean): TavernKeeper {
+/** The keeper, his mugs, his tub, his broom and poker added to the tavern being built (`b`), and the bottles on its
+ *  shelves (`shelf`, room m: `bottles` in tavernDressing.ts), which he wipes. */
+export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly ShelfBottle[]): TavernKeeper {
   const { g, M } = b;
   const kit = createKit(0xffc27a);
   const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
   /** a point of the room (its own metres) in the world */
   const W = (x: number, y: number, z: number) => g.localToWorld(new Vec3(x, y, z));
   const room = (v: Vec3) => g.worldToLocal(v.clone());
+
+  // --- the bottles he wipes tidying them: the front row's on the bottom shelf within his reach, nearest first ---
+  const lowest = Math.min(...shelf.map((one) => one.at.y));
+  const front = shelf.filter((one) => !one.back && one.at.y < lowest + 0.01);
+  const shelfAlong = (one: ShelfBottle) => one.at.z - PLACES.bottles.z;
+  const inReach = front.filter((one) => shelfAlong(one) >= BOTTLE_REACH.from && shelfAlong(one) <= BOTTLE_REACH.to);
+  // (none there, the one nearest it alone)
+  const wiped = (inReach.length ? inReach : front)
+    .sort((a, b) => Math.abs(shelfAlong(a) - BOTTLE_REACH.middle) - Math.abs(shelfAlong(b) - BOTTLE_REACH.middle))
+    .slice(0, inReach.length ? BOTTLES_WIPED : 1);
+  /** from a bottle's axis towards where he stands to tidy them (room, level) */
+  const towardsHim = (one: ShelfBottle) => V(PLACES.bottles.x - one.at.x, 0, PLACES.bottles.z - one.at.z).normalize();
+  /** his rag's place wiping a bottle (room m): at its side towards him, up its body */
+  const ragOn = (one: ShelfBottle) => one.at.clone().addScaledVector(towardsHim(one), one.radius + BOTTLE_RAG.off)
+    .add(V(0, Math.max(BOTTLE_RAG.up * one.high, BOTTLE_RAG.least), 0));
 
   // --- the cask on the bar at his left as he stands at the tap: lying across the bar, iron-hooped, its brass tap at his end ---
   const near = BAR.x + BAR.half, tap = V(near - 0.12, BAR.top + 0.22, PLACES.tap.z + 0.34);
@@ -1519,17 +1545,20 @@ export function tavernKeeper(b: Build, talking: () => boolean): TavernKeeper {
         // his other hand at his side: both hands on one bottle, his forearms crossed before his face, and the rag
         // shaken 8 times a second, "not both hands... his hands are crossed, and they are doing some weird motions",
         // Kenneth's round 7)
-        const shelf = 1.42;
         if (KEEPER_FREE_HAND.bottlesBothHands) {
-          const along = 0.3 * Math.sin(t * 0.9), bottle = W(5.25, shelf + 0.1, me.z + along);
+          const along = 0.3 * Math.sin(t * 0.9), bottle = W(5.25, 1.52, me.z + along);
           return { bend: 0, look: bottle, left: { at: bottle.clone().add(V(-0.02, -0.04, 0.05)) }, right: ragHold(bottle.clone().add(V(-0.05, 0.02 * Math.sin(t * 8), -0.03))) };
         }
-        const which = Math.min(BOTTLES_WIPED.length - 1, Math.floor(t / BOTTLE_EACH));
-        const into = t - which * BOTTLE_EACH, moving = smooth(clamp(into / 0.5, 0, 1));
-        const z = lerp(BOTTLES_WIPED[Math.max(0, which - 1)], BOTTLES_WIPED[which], which ? moving : 1);
-        const bottle = W(5.22, shelf + 0.11, me.z + z);
-        const stroke = 0.045 * Math.sin(into * 2.4) * smooth(clamp((into - 0.4) / 0.4, 0, 1));
-        return { bend: 0.05, look: bottle, left: null, right: ragHold(bottle.clone().add(V(-0.06, stroke, 0))) };
+        if (!wiped.length) return { bend: 0.05, look: W(5.25, 1.52, me.z), left: null, right: null };
+        // (one real bottle after another, his rag at its side towards him, taken off the shelf a little between them)
+        const which = Math.min(BOTTLES_WIPED - 1, Math.floor(t / BOTTLE_EACH));
+        const into = t - which * BOTTLE_EACH, moving = which ? smooth(clamp(into / 0.5, 0, 1)) : 1;
+        const was = wiped[Math.max(0, which - 1) % wiped.length], now = wiped[which % wiped.length];
+        const at = ragOn(was).lerp(ragOn(now), moving);
+        if (was !== now) at.addScaledVector(towardsHim(now), BOTTLE_RAG.lift * Math.sin(Math.PI * moving));
+        const stroke = BOTTLE_RAG.stroke * Math.sin(into * 2.4) * smooth(clamp((into - 0.4) / 0.4, 0, 1));
+        const look = W(now.at.x, now.at.y + now.high / 2, now.at.z);
+        return { bend: 0.05, look, left: null, right: ragHold(W(at.x, at.y + stroke, at.z)) };
       },
     }],
     // (round 7's quiet tasks: "looking over the bottles behind him, counting something, checking whether anything is
@@ -3002,6 +3031,7 @@ export function tavernKeeper(b: Build, talking: () => boolean): TavernKeeper {
     mugAt: (id) => meshes[id].getWorldPosition(new Vec3()),
     mugMesh: (id) => meshes[id],
     mute() { muted = true; },
+    shelfBottles: () => shelf.map((one) => ({ ...one, at: W(one.at.x, one.at.y, one.at.z) })),
     setTask(name) { forced.push(name); plan = []; step = null; attendFor = 0; },
     served: () => [...served],
     hop(spot) {

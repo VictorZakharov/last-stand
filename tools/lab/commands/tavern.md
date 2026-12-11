@@ -193,7 +193,11 @@ before the bar first, and the dark water is judged against 2.5 times the wood (t
 to 1.9). `--looks --moments heroDrink` fails where E on a stool with a mug in hand leaves the mug other than held and undrunk.
 
 Round 7 (`page/keeperQuietTasks.ts`, `page/keeperBarCall.ts`): tidying the bottles, his hands at least 8 cm apart across him (crossed, his left
-was to the right of his right) and his free hand no higher over his hips than 15 cm; the bar's call once he's served
+was to the right of his right) and his free hand no higher over his hips than 15 cm, and his rag (the grip's place in his
+fist) at the side of a front-row bottle on the bottom shelf, as the dressing placed it, at least half those frames (2 cm
+into its glass to 5 cm off it, its fist between the bottle's foot and 6 cm over its top) and never more than 2 cm into
+any bottle (#960, not yet run: wiped at set points along the shelf, they moved with where he stood, not with the
+bottles); the bar's call once he's served
 the hero (`barCalls`): stood at the bar 6 s, he must not come to it, and with the talk opened he must come within
 8 s. `--canary` adds the bottles tidied with both hands crossed, and a served hero at the bar calling him.
 `--looks --moments quiet` pictures a strip of each quiet task (the bottles looked over, the mugs counted, the shelf under the
