@@ -32,7 +32,9 @@ export const TOUR = {
   clear: 2,
   uprightFov: 78,
   /** a cut into or out of a room: the screen goes dark this long before it (s) and comes back this long after */
-  fadeBefore: 0.25, fadeAfter: 0.15,
+  fadeIn: 0.22, fadeOut: 0.22, fadeHoldBefore: 0.04, fadeHoldAfter: 0.1,
+  /** the glide between the game's view and the tour's, in or out: it turns at most about this fast at its peak (deg/s), and lasts between these (s) */
+  glideTurn: 32, glideSpeed: 10, glideLens: 14, glideLeast: 1.2, glideMost: 7,
 };
 
 /** The stops' clips, each from the file's own places: where it begins and how long it runs (s). */
@@ -82,8 +84,8 @@ function drift(from: InteriorView, to: InteriorView, part: number): [InteriorVie
 /** The cuts, in order: each stop's, one after another as its clip is said. */
 export const CUTS: readonly Cut[] = [
   // "Welcome to Wardenhollow. It's peaceful here..."
-  { id: 'open', from: 0, to: 0.5, views: [view([-1.5, -2], 3, 0.15, 30, 14), view([-1.5, -3], 3, 0.5, 26, 11)] },
-  { id: 'open', from: 0.5, to: 1, views: [view([0, 0], 1.3, -0.1, 11, 3.5), view([0, 0], 1.5, 0.5, 9, 3)] },
+  // (one cut: the glide in from the player's view is its first seconds, then the camera settles toward the fountain)
+  { id: 'open', from: 0, to: 1, views: [view([-1.5, -2], 3, 0.15, 30, 14), view([-0.5, -1], 2.2, 0.4, 17, 6)] },
   // "This is your home. Keep your gear in the stash, and decorate it however you like."
   { id: 'home', from: 0, to: 0.3, views: house(0, 13, 0.4) },
   // (the chest, then the whole room: the curios, the bench, the hearth)
