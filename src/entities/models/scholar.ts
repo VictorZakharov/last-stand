@@ -14,7 +14,8 @@ import {
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { cloth as clothMaps, felt as feltMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
-import { buildHumanoid, reachArm, resetPose, walkCycle, type Joints } from './rig';
+import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
+import { FolkGait } from './folkGait';
 import { stripRig } from './shapes';
 import { buildNeck, hairCard, handSkin, headSteps, toGroup, HEAD_MM, HERO_HEADS, type Head } from './head';
 import { origin } from './face';
@@ -41,11 +42,14 @@ const GLANCE = { near: 3.6, hold: 2.6, rest: 30, close: 1.8, small: 0.4, walking
 /** his nod as he says a line while talked to: how long it takes (s), how far down his head goes at its deepest (rad),
  *  and the neck's share of it */
 const NOD = { time: 0.55, pitch: 0.14, neck: 0.35 };
-/** his walk: an old man's, slow and short-stepped: how far a step takes him (m), his walking speed (m/s, the walk
- *  cycle full there), and the cycle's stride, knee and bob */
-/** his walk (m a step, m/s, rad of each thigh's swing: a step's length is about twice his leg's 0.9 m swung through
- *  it, so his planted foot keeps its place; knee, bob, arm and hips' swing): from play, "walks a bit too slow" */
-export const WALK = { step: 0.44, speed: 0.68, stride: Math.asin(0.44 / 1.8), knee: 0.5, bob: 0.016, arm: 0.11, hips: 0.07 };
+/** his walk, on the heroes' gait as every folk figure's (folkGait.ts: its steps as long as his speed asks, his feet
+ *  planted by the leg IK): his pace (m/s, from play: "walks a bit too slow"), and how far each hand swings forward and
+ *  back at a full walk (m: he poses his arms himself; at his pace, about 10 cm as before). On a cycle of his own, his
+ *  legs swung by its clock alone, his feet slid under him (#933) */
+export const WALK = { speed: 0.68, arm: 0.16 };
+/** where in his rise his legs become the heroes' gait's (`act.sit`: his sat pose's wholly while it's over `from`, the
+ *  gait's wholly once it's under `to`), so he rises with his feet planted and sets off on them as he rises */
+const LEGS_UP = { from: 0.7, to: 0.1 };
 /** how much of the rise his sat pose still has a share in (`act.sit` from 1 down to this) */
 const SEAT_BLEND = 0.62;
 /** a harness's planted faults (`lab scholar --canary`): his pose jumped from sat to standing, and not followed; his
@@ -476,7 +480,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   function update(dt: number, heroAt: Vec3 | null, talking: boolean, said = 0): void {
     if (act.sit < 1) {
       standing(dt, heroAt, talking, said);
-      follow(dt, scholarPlant.noSeatBlend ? 0 : FOLLOW.up, 0, scholarPlant.noSeatBlend ? Infinity : FOLLOW.most);
+      follow(dt, scholarPlant.noSeatBlend ? 0 : FOLLOW.up, 0, scholarPlant.noSeatBlend ? Infinity : FOLLOW.most, true);
       holdAsDrawn(dt);
       robeFollow();
       cowlFollow();
@@ -538,13 +542,16 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   for (const hand of [j.handL, j.handR]) hand.traverse((o) => { if (!(o as Mesh).isMesh && !followed.includes(o)) followed.push(o); });
   for (const e of eyes) if (!followed.includes(e)) followed.push(e);
   const was = new Map<Node, Quat>(), bodyWas = new Vec3(), followTo = new Quat();
+  /** what the leg IK poses on his feet (`gait`): his body's place, his hips and his legs, drawn as it leaves them (eased
+   *  after it, his planted feet were carried off their places) */
+  const gaitOwns = new Set<Node>([j.body, j.hips, j.thighL, j.thighR, j.kneeL, j.kneeR, j.ankleL, j.ankleR]);
   let following = false;
   /** the pose this frame set, reached a share of the way from the last frame's (`rate` 1/s), and `then` of the rest
    *  (1: at once; let go of over a while, as stopped at once his hand caught up 24 degrees in a frame): no jump where
    *  one beat of his rounds hands on to the next */
   /** each followed joint's turning (rad/s, about an axis in its parent's frame), and what reads it */
   const spins = new Map<Node, Vec3>(), turnBy = new Quat(), wantSpin = new Vec3(), axis = new Vec3();
-  function follow(dt: number, rate: number, then = 0, most = Infinity): void {
+  function follow(dt: number, rate: number, then = 0, most = Infinity, onFeet = false): void {
     // (`rate` 0: at once, as a harness's planted jump has it)
     const k = following && dt > 0 && rate > 0 ? 1 - Math.exp(-rate * dt) * (1 - then) : 1;
     const held = following && dt > 0 && rate > 0 && most < Infinity;
@@ -552,6 +559,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       let q = was.get(o), spin = spins.get(o);
       if (!q) was.set(o, q = o.quaternion.clone());
       if (!spin) spins.set(o, spin = new Vec3());
+      if (onFeet && gaitOwns.has(o)) { q.copy(o.quaternion); spin.set(0, 0, 0); continue; }
       // (a share of the way there)
       followTo.copy(q).slerp(o.quaternion, k);
       if (!held) { q.copy(followTo); spin.set(0, 0, 0); o.quaternion.copy(q); continue; }
@@ -569,7 +577,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       if (by > 1e-9) q.multiply(turnBy.setFromAxisAngle(axis.copy(spin).divideScalar(spin.length()), by));
       o.quaternion.copy(q);
     }
-    j.body.position.copy(bodyWas.lerp(j.body.position, k));
+    if (onFeet) bodyWas.copy(j.body.position);
+    else j.body.position.copy(bodyWas.lerp(j.body.position, k));
     following = dt > 0;
   }
 
@@ -666,7 +675,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     gaze = damp(gaze, gazeWant, gazeWant > gaze ? 3.2 : walking ? 14 : 2.2, dt);
   };
 
-  let walkPhase = 0, grip = 0;
+  let grip = 0;
+  /** his legs: the heroes' walk, as every folk figure's (folkGait.ts) */
+  const gait = new FolkGait(j);
   const handAt = new Vec3(), lookAt = new Vec3(), hang = new Vec3();
   const aimFingers = new Vec3(), aimPalm = new Vec3();
   /**
@@ -714,19 +725,16 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     j.spine.rotation.x += 0.95 * bend;
     j.chest.rotation.x += 0.35 * bend;
     j.neck.rotation.x = 0.08;
-    // (the walk: short steps, an old man's)
-    let swing = 0;
-    if (act.walk > 0.01 && sit < 0.05) {
-      walkPhase += dt * act.walk / WALK.step * Math.PI;
-      const amt = clamp(act.walk / WALK.speed, 0, 1);
-      walkCycle(j, walkPhase, amt, { stride: WALK.stride, knee: WALK.knee, arm: 0, bob: WALK.bob });
-      swing = Math.sin(walkPhase) * amt;
-      // (his hips turning with each step and his chest against them, his weight going from foot to foot: walked with
-      // his body still, he moved as a puppet does)
-      j.hips.rotation.y += WALK.hips * swing;
-      j.chest.rotation.y -= WALK.hips * 0.7 * swing;
-      j.body.position.x += 0.012 * Math.cos(walkPhase) * amt;
-    }
+    // (the walk: the heroes', as every folk figure's, his hips turning with each step and his chest against them, his
+    // weight going from foot to foot; his feet planted by the leg IK from as he rises, and stood a hip's width apart
+    // when he stands or turns on the spot, stepped round as he turns. On a cycle of his own, his legs swung by its
+    // clock and his feet slid under him, #933)
+    const asked = sit < 0.05 ? act.walk : 0;
+    gait.advance(dt, asked);
+    gait.cycle();
+    const swing = gait.armSwing();
+    gait.standOrWalk(gait.stands(asked));
+    gait.plant(dt, null, 1 - smooth(clamp((sit - LEGS_UP.to) / (LEGS_UP.from - LEGS_UP.to), 0, 1)));
     j.root.updateMatrixWorld(true);
     // --- the head: to what he looks at, or up to the hero ---
     j.neck.getWorldPosition(headAt);

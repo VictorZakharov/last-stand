@@ -24,8 +24,8 @@ import { createKit } from '../../core/materials';
 import { cloth as clothMaps, oiled as oiledMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
 import { footShape } from './ik';
-import { walkCycle } from './rig';
-import { gaitRate, legLength, LegIK } from './ik';
+import { type LegIK } from './ik';
+import { FolkGait, FOLK_STANCE_HALF } from './folkGait';
 import { stripRig } from './shapes';
 import { buildNeck, handSkin, headSteps, type Head, type HeadSpec } from './head';
 import { built } from './steps';
@@ -103,10 +103,8 @@ const ARM_SPEED_CHANGE_MOST = 0.008;
 const ELBOW_MOVE_MOST = 0.03, ELBOW_BEND_MOST = 0.2;
 /** how fast an arm's elbow pole eases to a new one (1/s) */
 const POLE_EASE = 6;
-/** the speed his walk's cycle is at its fullest (m/s): he walks at about that pace (data/tavern.ts `WALK`) */
-const WALK_FULL = 1.1;
-/** how far each foot stands from his middle at rest (m: half his hips' width) */
-const STANCE_HALF = 0.11;
+/** how far each foot stands from his middle at rest (m: half his hips' width, as every folk figure's: folkGait.ts) */
+const STANCE_HALF = FOLK_STANCE_HALF;
 /** how far each foot stands from his middle at rest (m), for the brain's footwork (`KeeperPose.feet`) */
 export const KEEPER_STANCE_HALF = STANCE_HALF;
 /** how fast his hips come down for a crouch or a reach and back up (m/s) */
@@ -357,8 +355,8 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   // (his feet as his boots have them: the sole under the ankle, the toe ahead and the heel behind)
   j.root.updateMatrixWorld(true);
   const sole = footShape(j.ankleL, j.root);
-  const legs = new LegIK(j);
-  const legLong = legLength({ joints: j, root: j.root });
+  const gait = new FolkGait(j);
+  const legs = gait.legs;
   const legsOf = [
     { thigh: j.thighL, knee: j.kneeL, ankle: j.ankleL, s: 1 },
     { thigh: j.thighR, knee: j.kneeR, ankle: j.ankleR, s: -1 },
@@ -366,10 +364,9 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   let ragTucked = false;
 
   // --- his pose, a frame at a time ---
-  let gaze = 0, bend = 0, crouch = 0, placings = 0, replant = true, phase = 0, walkSpeed = 0, hipsDrop = 0;
+  let gaze = 0, bend = 0, crouch = 0, hipsDrop = 0;
   /** each arm's swing as last eased (`easeSwing`) */
   const swingWas = [0, 1].map(() => ({ qs: new Quat(), qe: new Quat(), seen: false }));
-  const movedFrom = new Vec3(), intendV = new Vec3(), intendQ = new Quat();
   const footAt = new Vec3(), legPole = new Vec3(), roomQ = new Quat();
   const footQ = new Quat(), kneeQ = new Quat(), X_AXIS = V(1, 0, 0);
   /** each hand's goal eased towards where it's sent (a step's goal changes at once: the hand doesn't), and how far
@@ -608,29 +605,12 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       seating.t += dt / SEAT_EASE;
       if (seating.t >= 1) seating = null;
     }
-    // --- his legs: the heroes' own walk (rig.ts `walkCycle` and ik.ts `LegIK`, as a hero's and every walking foe's),
-    // its cycle moved on by how fast the brain walks him; his feet set afresh where he's been put at once (this frame,
-    // not the frame he was moved: `placings` counts it here). From play: "reuse player characters for walking
-    // animations, just use that one": his own heel-to-toe walker (walker.ts, Odo's) read as a robot's walk ---
-    if (replant) {
-      legs.reset();
-      // (settled there at once in one long step, its weight full and his feet planted under him: the gait eases its
-      // weight in over a third of a second from a restart, a hero's from his first frame in the game, and his first
-      // steps as the tavern opened were the walk cycle's feet blended into the IK's, 27 cm a frame, `lab tavern`)
-      j.root.updateMatrixWorld(true);
-      legs.update(1, phase, -1);
-      replant = false;
-      placings++;
-      movedFrom.copy(j.root.position);
-    }
-    // (by how far his root moved this frame, as a foe's cycle is: eased into a task's place, a few cm a frame, the
-    // brain called him still, his cycle stood, his planted feet were left behind and the leg IK dropped his pelvis
-    // through the floor to reach them, `lab tavern`)
-    const moved = dt > 0 ? Math.hypot(j.root.position.x - movedFrom.x, j.root.position.z - movedFrom.z) / dt : 0;
-    movedFrom.copy(j.root.position);
-    walkSpeed = damp(walkSpeed, Math.max(moved, p.speed), 12, dt);
-    const speed = walkSpeed;
-    phase += dt * speed * gaitRate(Math.max(speed, 0.05), legLong) * legs.cadence;
+    // --- his legs: the heroes' own walk (folkGait.ts: rig.ts `walkCycle` and ik.ts `LegIK`, as a hero's and every
+    // walking foe's, and every folk figure's), its cycle moved on by how fast the brain walks him or his root really
+    // moved, the more; his feet set afresh where he's been put at once (`placed`, this frame and not the frame he was
+    // moved). From play: "reuse player characters for walking animations, just use that one": his own heel-to-toe
+    // walker (Odo's) read as a robot's walk ---
+    const speed = gait.advance(dt, p.speed);
     // (his lean and his crouch eased, never snapped: a step's end drops both at once)
     // (on a critically damped spring, their speed growing from rest: eased as a share a frame, their speed was its most
     // the frame a step began, his chest's turn jumped with it, and a hand reaching for a mug on the shelf, read in his
@@ -644,7 +624,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // (from their rest height each frame: the pose doesn't put the hips back, and lowered from where they were they
     // sank 14 m in a serve, `lab tavern`)
     j.hips.position.y = hipY;
-    walkCycle(j, phase, Math.min(1, speed / WALK_FULL), { stride: 0.5, knee: 1, arm: 0.25, bob: 0.05 });
+    gait.cycle();
     // (his arms' swing held out past his belly, which an arm blending to or from a goal starts from: from the heroes'
     // walk, his right forearm brushed it 2.1 cm as he came up to the broom, `lab tavern`; set on the free arm alone, it
     // still did, his hand reaching for the broom from that swing)
@@ -659,12 +639,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     const dropWanted = (crouch + knees) * 0.32;
     hipsDrop += clamp(dropWanted - hipsDrop, -HIPS_RATE * dt, HIPS_RATE * dt);
     j.hips.position.y -= hipsDrop;
-    j.root.updateMatrixWorld(true);
     // (the canary's: standing, his left foot planted where his right stands)
     // (standing, his feet given their places a hip's width either side of his middle, in his root's own frame as the
     // gait reads a stance, which it steps them to: turned on the spot, they were left 7.5 cm apart, `lab tavern`; the
     // canary's: his left foot's place across past his right's)
-    const standing = walkSpeed < 0.2 && Math.hypot(p.goal?.x ?? 0, p.goal?.z ?? 0) < 0.2;
+    const standing = speed < 0.2 && Math.hypot(p.goal?.x ?? 0, p.goal?.z ?? 0) < 0.2;
     if (KEEPER_GAIT.cross) {
       legs.stance(0, -STANCE_HALF - 0.14, 0.05, 0);
       legs.stance(1, -STANCE_HALF, 0, 0);
@@ -680,19 +659,10 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
         const dx = spot.x - j.root.position.x, dz = spot.z - j.root.position.z, f = j.root.rotation.y;
         legs.stance(i, dx * Math.cos(f) - dz * Math.sin(f), dx * Math.sin(f) + dz * Math.cos(f), spot.yaw - f);
       }
-    } else if (standing) {
-      legs.stance(0, STANCE_HALF, 0, 0);
-      legs.stance(1, -STANCE_HALF, 0, 0);
-    } else for (const i of [0, 1]) if (legs.feet[i].stand) legs.stance(i, null);
-    if (p.goal) {
-      const room = j.root.parent;
-      intendV.set(p.goal.x, 0, p.goal.z);
-      if (room) intendV.applyQuaternion(room.getWorldQuaternion(intendQ));
-      legs.intend(intendV, true);
-    }
-    legs.update(dt, phase, -1);
+    } else gait.standOrWalk(standing);
+    gait.plant(dt, p.goal ?? null);
     // (the canary's straight legs: his knees locked after the gait has placed them)
-    if (KEEPER_GAIT.flat && walkSpeed > 0.3) { j.kneeL.quaternion.identity(); j.kneeR.quaternion.identity(); }
+    if (KEEPER_GAIT.flat && speed > 0.3) { j.kneeL.quaternion.identity(); j.kneeR.quaternion.identity(); }
     j.root.updateMatrixWorld(true);
     if (!KEEPER_STEADY.apronStill) apronCloth.lay();
     // --- the body: leaning over his work, the head on what he looks at ---
@@ -971,8 +941,8 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       } else j.handR.add(rag);
     },
     get ragTucked() { return ragTucked; },
-    placed() { replant = true; easedSet[0] = easedSet[1] = false; weight[0] = weight[1] = blendOf[0] = blendOf[1] = 0; wristSet[0] = wristSet[1] = false; armWas[0].seen = armWas[1].seen = false; },
-    get placings() { return placings; },
+    placed() { gait.place(); easedSet[0] = easedSet[1] = false; weight[0] = weight[1] = blendOf[0] = blendOf[1] = 0; wristSet[0] = wristSet[1] = false; armWas[0].seen = armWas[1].seen = false; },
+    get placings() { return gait.placings; },
     handBones: [handL, handR],
     hands(out) {
       for (const [i, h] of [handL, handR].entries()) {
@@ -988,7 +958,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     feet(out) {
       j.ankleL.getWorldPosition(out[0]);
       j.ankleR.getWorldPosition(out[1]);
-      return [legs.feet[0].state === 'plant', legs.feet[1].state === 'plant'];
+      return gait.planted();
     },
     ankles: [j.ankleL, j.ankleR],
     joints: j,

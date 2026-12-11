@@ -7,8 +7,8 @@ export default {
   summary: "Odo's day in his shop (the hero walking in on him dusting: the duster set down, his desk reached and the "
     + 'hero greeted, looked at; back to work with the hero by the door; each task pictured at its heart, stocking, '
     + 'dusting, the dagger looked over, a coin weighed, the ledger; a glance; close-ups of his face and ears, his '
-    + 'elbow, each thing in his hand, the showpieces and the display table; his standing feet never sliding, each '
-    + "ankle where it's put, his arms off the counter and out of his body, the quill and the blade out of his hands, "
+    + 'elbow, each thing in his hand, the showpieces and the display table; his planted feet never sliding, his arms off '
+    + "the counter and out of his body, the quill and the blade out of his hands, "
     + 'his hands out of his ledger, the jars, the scale and the gems\' bowl, the duster\'s stick out of the '
     + 'shelves, his head square on his chest and his fingers wrapped on the jar he holds, no '
     + 'program compiled, the frame\'s draws and triangles; in full in `commands/odo.md`); `--ledger` his hands against '
@@ -16,8 +16,8 @@ export default {
     + 'into the ledger and reads the jars, the scale, the bowl and the shelves wider.',
   help: "Odo's day in his shop: the hero walks in on him dusting (the duster set down, his desk reached, the "
     + 'hero greeted and looked at), back to work with the hero by the door, each task pictured at its heart '
-    + '(stocking, dusting, the dagger looked over, a coin weighed, the ledger), a glance at the hero; his standing '
-    + 'feet never sliding, each ankle where it is put, his arms clear of the counter and himself, what he holds clear '
+    + '(stocking, dusting, the dagger looked over, a coin weighed, the ledger), a glance at the hero; his planted '
+    + 'feet never sliding, his arms clear of the counter and himself, what he holds clear '
     + 'of his hands, no program compiled, his update timed',
   options: {
     canary: {
