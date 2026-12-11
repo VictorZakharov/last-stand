@@ -17,7 +17,7 @@ import { lengthSeat } from '../seats';
 import { mulberry } from '../../util';
 import { keeperTalk, tavernKeeper } from '../tavernKeeper';
 import { TOP_THINGS } from '../tavernTables';
-import { buildChessTable } from '../chessTable';
+import { buildChessTable, takenSpots } from '../chessTable';
 import { BAR_STOOL_HIGH, BAR_STOOL_RUNG, BAR_STOOL_X, BAR_STOOLS } from '../../data/tavern';
 import { buildRoomParchment } from '../parchments';
 
@@ -60,8 +60,9 @@ const HELD_CANDLE_ROOM = 0.16;
 const PARTY_CANDLE = [0.25, -0.5] as const;
 /** the angle round the small table white's stool stands at (rad, from +x toward +z: where its first stool always
  *  stood), how far off the table's middle its candle stands beside the board (m: the board 0.21 to its edge that way,
- *  the dish 0.066 across), and how far a mug put down keeps off the board's middle (m: its corners 0.29 out) */
-const CHESS_WHITE = 0.6, CHESS_CANDLE = 0.32, CHESS_BOARD_ROOM = 0.34;
+ *  the dish 0.066 across), how far a mug put down keeps off the board's middle (m: its corners 0.29 out), and off each
+ *  place a piece taken may stand beside the board (m: a mug's body 4.5 cm round, a piece's base 1.3) */
+const CHESS_WHITE = 0.6, CHESS_CANDLE = 0.32, CHESS_BOARD_ROOM = 0.34, CHESS_TAKEN_ROOM = 0.07;
 /** the top of the hearth's mantel shelf (m: `hearth` in rooms.ts, its opening's 1.0 high, 0.35 over it, 0.1 thick) */
 const MANTEL_TOP = 1.45;
 
@@ -186,12 +187,15 @@ export function build(group: Node): Room {
     b.seats.push(seat);
     return seat;
   });
-  buildChessTable(g, 0.3, -0.2, TOP, CHESS_WHITE, { w: stools[0], b: stools[1] }, smallTable);
-  // (its candle off to the board's side, its loop along the table's edge: in the middle it stood on the board)
-  const candleAt = CHESS_WHITE - Math.PI / 2;
+  buildChessTable(g, 0.3, -0.2, TOP, CHESS_WHITE, { w: stools[0], b: stools[1] }, smallTable, b.updaters);
+  // (its candle off to the board's side, its loop along the table's edge: in the middle it stood on the board. By its
+  // a-file, white's left: by the h-file it stood between the two places Kenneth circled for the pieces taken, "when you
+  // eat a piece, have it placed on the side of the board, see orange circles", where each side's catch stands now)
+  const candleAt = CHESS_WHITE + Math.PI / 2;
   const [cx, cz] = [0.3 + Math.cos(candleAt) * CHESS_CANDLE, -0.2 + Math.sin(candleAt) * CHESS_CANDLE];
   heldCandle(g, M, cx, TOP, cz, 0.16, CANDLE, -CHESS_WHITE);
-  TOP_THINGS.push({ x: cx, z: cz, room: HELD_CANDLE_ROOM }, { x: 0.3, z: -0.2, room: CHESS_BOARD_ROOM });
+  TOP_THINGS.push({ x: cx, z: cz, room: HELD_CANDLE_ROOM }, { x: 0.3, z: -0.2, room: CHESS_BOARD_ROOM },
+    ...takenSpots().map((at) => ({ ...at, room: CHESS_TAKEN_ROOM })));
   // --- barrels by the door, the party board beside it ---
   barrel(g, M, -hx + 0.5, 0, hz - 0.5);
   barrel(g, M, -hx + 1.15, 0, hz - 0.45);
