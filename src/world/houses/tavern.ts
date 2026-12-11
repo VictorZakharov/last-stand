@@ -89,9 +89,10 @@ export function build(group: Node): Room {
   const rim = new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xa8461a });
   const worn = new LitMaterial({ ...pbrMaterialMaps(boards(), [1, 2], 0.5), color: 0xfff0d8, roughness: 0.6 });
   const T: Mats = { ...M, oak: rim, timber: legs };
-  // (the chess table's top a wood of its own, its grain and not the floor's boards: under the board the boards' plank
-  // ends and their edges' relief shimmered as the view moved, "textures z-fighting", Victor's review)
-  const chessTop = new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xffe2bc, roughness: 0.6 });
+  // (the chess table's top a wood of its own, a fine grain and a faint relief: in the boards' and the rim's, a texel a
+  // centimetre and more seen from a seat, its grain stood in steps that shimmered as the view moved, "textures
+  // z-fighting", Victor's review)
+  const chessTop = new LitMaterial({ ...pbrMaterialMaps(wood(), 3, 0.35), color: 0xffe2bc, roughness: 0.6 });
   /** a table in the tavern's wood: its top a hair over the rim, at the height the cups stand */
   const inn = (x: number, z: number, w: number, d: number, round = false, top = worn): void => {
     table(g, T, x, z, w, d, obstacles, TOP - WORN, round);

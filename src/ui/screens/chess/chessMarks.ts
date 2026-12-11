@@ -9,7 +9,7 @@ import { Mesh, Vec3 } from '../../../engine/api/index.ts';
 import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
-import { BOARD, pieceMeshesAt, squareWorld } from '../../../world/chessTable';
+import { BOARD, pieceApart, squareWorld } from '../../../world/chessTable';
 import { outline } from '../../overlay/outline';
 import { G } from '../../../state';
 
@@ -68,7 +68,7 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
   const want = chosen ?? -1;
   if (want !== lit) {
     lit = want;
-    const what = want >= 0 ? pieceMeshesAt(want) : [];
+    const what = pieceApart(want);
     outline(what.length ? what : null, GOLD, 1);
   }
 }

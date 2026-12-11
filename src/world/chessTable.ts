@@ -5,7 +5,7 @@
 // room is built, every kind of each side and a spare queen or two, hidden until a game shows them (built with the room,
 // the warm-up compiles them with it: nothing compiles mid-game), and set out from a position (`showPosition`).
 // The game itself is the chess screen's (ui/screens/chess), its rules src/chess/rules.ts.
-import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { Mat4, mergeGeometries, Mesh, Node, Vec3, type Geometry, type Material } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import { fineMats, slab } from './decorKit';
 import { chessPiece } from './chessPieces';
@@ -39,6 +39,11 @@ export interface ChessTable {
 let table: ChessTable | null = null;
 /** the pieces made, by side and kind, and which are shown now */
 let pool: Map<string, Node[]> = new Map();
+/** the pieces standing drawn as one a wood (`drawSet`), and the square of the one drawn on its own to be outlined (-1:
+ *  none). A piece a mesh, its parts a draw a wood, the 32 were 44 draws of the tavern's frame whenever it was seen,
+ *  "we also dont know the impact to the scene", Victor's review: as one they're two. */
+let set: Mesh[] = [];
+let apart = -1;
 
 /** The tavern's chess table, once its room is built. */
 export const chessTable = (): ChessTable | null => table;
@@ -97,6 +102,8 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   // light moved, the "z-fighting" of Victor's review; it lies flat on the table, its shadow nothing to miss)
   board.traverse((part) => { (part as Mesh).castShadow = false; });
   pool = new Map();
+  set = [];
+  apart = -1;
   for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
     for (let i = 0; i < MADE[k]; i++) takePiece(board, { c, k }, true);
   }
@@ -164,20 +171,68 @@ export function showPosition(squares: readonly (Piece | null)[] | null): void {
       n.rotation.y = p.k === 'n' ? (at.x < 0 ? Math.PI / 2 : -Math.PI / 2) : p.c === 'w' ? Math.PI : 0;
     }
   }
-  for (const list of pool.values()) for (const n of list) n.visible = !!n.userData.used;
-  table.board.updateMatrixWorld(true);
+  drawSet();
 }
 
-/** The meshes of the piece standing on `sq` now (to outline it), or none. */
-export function pieceMeshesAt(sq: number): Node[] {
-  if (!table) return [];
+/** Whether piece `n`, standing, stands on square `sq`. */
+function standsOn(n: Node, sq: number): boolean {
+  if (!n.userData.used || sq < 0) return false;
   const at = squareLocal(sq, new Vec3());
-  for (const list of pool.values()) for (const n of list) {
-    if (n.userData.used && Math.abs(n.position.x - at.x) < 1e-4 && Math.abs(n.position.z - at.z) < 1e-4) {
-      const meshes: Node[] = [];
-      n.traverse((m) => { if ((m as { isMesh?: boolean }).isMesh) meshes.push(m); });
-      return meshes;
-    }
+  return Math.abs(n.position.x - at.x) < 1e-4 && Math.abs(n.position.z - at.z) < 1e-4;
+}
+
+/** The pieces standing drawn as one mesh a wood (and a shape's kind of geometry), made again from where they stand:
+ *  each piece itself hidden, but the one on `apart`'s square, shown on its own to be outlined. */
+function drawSet(): void {
+  if (!table) return;
+  const board = table.board;
+  for (const m of set) {
+    m.removeFromParent();
+    m.geometry.dispose();
   }
-  return [];
+  set = [];
+  board.updateMatrixWorld(true);
+  const toBoard = board.matrixWorld.clone().invert(), placed = new Mat4();
+  const parts = new Map<string, { material: Material; geometries: Geometry[] }>();
+  for (const list of pool.values()) for (const n of list) {
+    const alone = standsOn(n, apart);
+    n.visible = alone;
+    if (!n.userData.used || alone) continue;
+    n.traverse((part) => {
+      const mesh = part as Mesh;
+      if (!mesh.isMesh) return;
+      const material = mesh.material as Material, geometry = mesh.geometry;
+      const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${geometry.index ? 'indexed' : 'flat'}`;
+      const group = parts.get(key) ?? { material, geometries: [] };
+      parts.set(key, group);
+      group.geometries.push(geometry.clone().applyMatrix4(placed.multiplyMatrices(toBoard, mesh.matrixWorld)));
+    });
+  }
+  for (const { material, geometries } of parts.values()) {
+    const merged = mergeGeometries(geometries);
+    for (const geometry of geometries) geometry.dispose();
+    if (!merged) continue;
+    const one = new Mesh(merged, material);
+    one.name = 'chess set';
+    one.castShadow = false;
+    keepApart(one);
+    board.add(one);
+    set.push(one);
+  }
+  board.updateMatrixWorld(true);
+}
+
+/** The piece standing on `sq` drawn on its own, its meshes given (to outline it), the rest drawn as one; -1: none apart,
+ *  every piece drawn as one. */
+export function pieceApart(sq: number): Node[] {
+  if (!table) return [];
+  if (sq !== apart) {
+    apart = sq;
+    drawSet();
+  }
+  const meshes: Node[] = [];
+  for (const list of pool.values()) for (const n of list) {
+    if (standsOn(n, sq)) n.traverse((m) => { if ((m as { isMesh?: boolean }).isMesh) meshes.push(m); });
+  }
+  return meshes;
 }
