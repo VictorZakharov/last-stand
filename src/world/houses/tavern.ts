@@ -7,7 +7,7 @@ import { HOUSES, type RoomId } from '../../data/houses';
 import { boards, pbrMaterialMaps, wood } from '../../core/textures';
 import {
   banner, barrel, begin, bench, BENCH_SAT, BODY, box, CANDLE, chandelier, CHANDELIER_DROP, DISPLAY, drum, finish,
-  framed, hearth, heldCandle, keepApart, lantern, type Mats, onWall, parchment, RIDGE_UNDER, type Room, rug, sign, stool, stoolSeatOf, table, tankard,
+  framed, hearth, heldCandle, keepApart, lantern, type Mats, onWall, parchment, RIDGE_UNDER, ROOM_LOOK, type Room, rug, sign, stool, stoolSeatOf, table, tankard,
   writing,
 } from '../rooms';
 import { keepPotteryApart, plateShelf, potteryOn } from '../potShelf';
@@ -59,6 +59,18 @@ const HELD_CANDLE_ROOM = 0.16;
 const PARTY_CANDLE = [0.25, -0.5] as const;
 /** the top of the hearth's mantel shelf (m: `hearth` in rooms.ts, its opening's 1.0 high, 0.35 over it, 0.1 thick) */
 const MANTEL_TOP = 1.45;
+
+/** the tavern's light: as every room's, its sky's share warmer and fuller, as the library's is (at the rooms' own, the
+ *  walls, the floor and the corners stood near black round the bar's lit shelves, from play, #958: "too dark and
+ *  difficult to see inside, especially on screens with lower brightness"). Strengths alone: nothing compiles. */
+const tavernLook = (): typeof ROOM_LOOK =>
+  ({ ...ROOM_LOOK, hemi: { sky: 0xa8845a, ground: 0x4a3220, intensity: 0.95 }, envIntensity: 0.18 });
+// (made as the room is built, never as this module loads: world/rooms.ts may not have made `ROOM_LOOK` yet then)
+/** the tavern's chandelier's strength, a fifth over the rooms' 30: the room's middle light, reaching its corners */
+const CHANDELIER_LIGHT = 36;
+/** where the two lanterns either side of the door hang on the front wall (m off its middle: outside its windows, at
+ *  2.97 ± 0.45), before the barrels by the door and the bar's end, which faced away from every light (#958, #1003) */
+const DOOR_LANTERNS = 3.8;
 
 /** The tavern: the hearth in the back wall, the bar down the east wall with its shelves of bottles and kegs, the party's
  *  round table by the hearth with its map, a long table and benches, barrels by the door, the party board beside it. */
@@ -194,16 +206,21 @@ export function build(group: Node): Room {
   // (five, the last 0.4 m short of the east wall's lantern: a sixth hung in its frame as the player saw it)
   herbs(g, barX - 0.75, high - 0.26, -2.2, 5);
   // (a pair of antlers over the west wall, and sacks of grain)
-  lantern(west, M, -(hz - 0.6), 2.3, 0, 0, 1);
-  lantern(east, M, hz - 0.4, 2.4, 0, 0, 1);
+  // (a lantern either side of the door, on the front wall: they hung on the side walls over the barrels by the door
+  // and the party board, their light a metre out from those walls, behind the barrels' faces to the room and the bar's
+  // end, which stood near black, #958 and #1003. Each light stays in the room as the front wall is cut away, moved onto
+  // the room's group as every wall lantern's is: `finish`)
+  const front = onWall(g, id, 'front');
+  for (const x of [-DOOR_LANTERNS, DOOR_LANTERNS]) lantern(front, M, x, 2.4, 0, 0, 1);
   // (under the ridge beam and hung from it, as the house of records' is: at 0.4 off it, the beam ran through its wheel)
-  chandelier(g, M, -0.4, high - CHANDELIER_DROP, 0.05, high - RIDGE_UNDER);
+  chandelier(g, M, -0.4, high - CHANDELIER_DROP, 0.05, high - RIDGE_UNDER).intensity = CHANDELIER_LIGHT;
   rug(g, M, 0.2, 2.2, 2.0, 1.4, ['#3a2414', '#a07030', '#5a1a14'], 77);
   // (its keeper behind the bar, his cask, his mugs and his ale: world/tavernKeeper.ts)
   const keep = tavernKeeper(b, () => keeperTalk.talking);
   // (one lost page behind the bar while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'tavern', 1.8, -1.4);
   return finish(id, b, {
+    look: tavernLook(),
     *seatFolk() { yield* keep.seatSteps(); },
     keeper: keep.keeper, serveAle: keep.serve, always: keep.always, tavern: () => keep,
   });

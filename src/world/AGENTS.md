@@ -96,6 +96,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   times its map's own 0.8, it was near a mirror, and each ridge of the grain's normal map caught a light as a long
   line along the planks (from Kenneth's play: magenta and gold streaks round the gems and the crown's stand; main's
   too). With no normal map it read as one soft highlight, which named the cause. `lab odogems` pictures both tops.
+- `houses/tavern.ts`: lit fuller than the rooms' own (#958, "too dark... on screens with lower brightness"): its own
+  look, the library's warmer, fuller sky (`tavernLook`: 0.95 to the rooms' 0.55), its chandelier 36 to their 30, and
+  the two lanterns by the door on the front wall either side of it (`DOOR_LANTERNS`), still its ten lights. A light
+  reaches only faces turned to it: on the side walls their lights stood a metre out, behind the barrels' faces to the
+  room and the bar's end, both near black (#1003). `lab houses --ab` pictures the room against main's.
 - `houseScene.ts`: a house of two rooms (the Homestead's Hall of Records and living room) joined into one scene, its walls, obstacles and seats in the inner room's frame, the walls between cut away together: [`docs/agents/village-rooms.md`](../../docs/agents/village-rooms.md)'s A house of two rooms. What a room builds that reads the world is told again once the room is moved: its fires by `firesMoved` (`fire.ts`), without which the Hall of Records' hearth stood dark from #1076, its flames' shader, its coals' glow and its sparks told a place 7.8 m back in the living room (`lab village --only firesWhereTheyStand`).
 - `knownLands.ts`: the chart of the Known Lands on the library's east wall, Kenneth's map (`pictures/`):
   [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's pictures. `lab knownlands`.
