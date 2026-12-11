@@ -107,6 +107,9 @@ function mossyGround<M extends Material>(m: M): M {
   return m;
 }
 
+/** how far each standing stone leans (rad about x and z), by its corner */
+const LEAN = [[0.012, -0.016], [-0.018, 0.007], [0.009, 0.014], [-0.013, -0.01]] as const;
+
 export const buildForest: BiomeBuilder = (scene) => {
   const rng = mulberry(4242);
   const r = (a: number, b: number) => a + rng() * (b - a);
@@ -194,6 +197,9 @@ export const buildForest: BiomeBuilder = (scene) => {
     mh.name = 'standing stone';
     mh.position.set(x, ARENA.daisHeight, z);
     mh.rotation.y = Math.atan2(sx, sz);
+    // (each stone leans a little its own way, as old stones settle: none stands true)
+    const lean = LEAN[(sx + 1) + (sz + 1) / 2];
+    mh.rotation.x = lean[0]; mh.rotation.z = lean[1];
     mh.updateMatrix();
     mh.castShadow = mh.receiveShadow = true;
     g.add(mh);

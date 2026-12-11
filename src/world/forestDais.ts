@@ -16,7 +16,7 @@ import { mulberry, rand, TAU } from '../util';
 import { runPhase } from './runPhase';
 import type { Updater } from './props';
 import {
-  circlePictures, courseOutlines, kerbOutlines, line, ribbon, ring, slabs, softDisc, type Draw,
+  addTinted, aged, circleAt, circlePictures, courseOutlines, kerbOutlines, line, pavingOutlines, ribbon, ring, slabsTinted, softDisc, weathered, type Draw,
 } from './daisKit';
 
 /** the dais's own stream of random numbers (the biome's is never drawn from: every prop placed after would move) */
@@ -29,6 +29,10 @@ const RISE = 0.004;
 /** the inlay's courses (few and broad, their stones long and even) and its stones' tops over the dais (give or take) */
 const INLAY = { radii: [1.0, 2.15, 3.25, 4.3], length: 1.6, vary: 0.35, joint: 0.028 };
 const INLAY_RISE = 0.006;
+/** the paving between the kerbs and the inlay's circle: loose slabs in rows (m across), laid under the inlay's edge */
+const PAVING = { rows: [0.55, 0.95] as const, length: 1.25, vary: 0.7, joint: 0.035, rise: 0.002 };
+/** its weather: the moss in blotches this wide, the slabs' own shades, the most moss */
+const WEATHER = { seed: 6151, half: ARENA.daisHalf, moss: 0.75, value: 0.13, blotch: 3.4 };
 /** the circle's picture (as the crypt's) */
 const SPAN = 8.7;
 const SIZE = 1024;
@@ -45,25 +49,44 @@ export function buildForestDais(scene: Node, updaters: Updater[]): (calm: number
 
   // the kerbs: weathered, mossier stones round the top tier's edge, and the step's treads
   const uneven = () => rng() * KERB.uneven;
-  const kerb = mergeGeometries([
-    slabs(kerbOutlines(h + PROUD, KERB.top, KERB.length, KERB.vary, KERB.joint, rng), () => top + RISE + uneven(), KERB.chamfer, top - step + RISE + 0.01, 1),
-    slabs(kerbOutlines(h + 0.7 + PROUD, KERB.step, KERB.length, KERB.vary, KERB.joint, rng), () => step + RISE + uneven(), KERB.chamfer, step + RISE + 0.02, 1),
-  ]);
-  const kerbs = new Mesh(kerb, new LitMaterial({ ...stoneMaps, color: 0x86927a, roughness: 0.95 }));
-  kerbs.name = 'forest dais kerbs';
-  kerbs.receiveShadow = true;
-  scene.add(kerbs);
+  // (each stone its own place on the rock's map, its own shade and moss, some chipped or cracked across: the map is
+  // a metre, and laid by the world's x and z it repeated every metre along the kerb)
+  const look = weathered(rng, WEATHER);
+  const topKerb = aged(kerbOutlines(h + PROUD, KERB.top, KERB.length, KERB.vary, KERB.joint, rng), rng, 0.3, 0.12);
+  const stepKerb = aged(kerbOutlines(h + 0.7 + PROUD, KERB.step, KERB.length, KERB.vary, KERB.joint, rng), rng, 0.3, 0.12);
+  const onTop = (k: number) => k < topKerb.length;
+  addTinted(
+    scene,
+    slabsTinted(
+      [...topKerb, ...stepKerb], (k) => (onTop(k) ? top + RISE : step + RISE) + uneven(), KERB.chamfer,
+      (k) => (onTop(k) ? top - step + RISE + 0.01 : step + RISE + 0.02), 0.8, look, 5,
+    ),
+    0x86927a, 'forest dais kerbs', (color) => new LitMaterial({ ...stoneMaps, color, roughness: 0.95 }),
+  );
 
   // the inlay: plain pale stone in broad courses (the limestone the crypt's inlay is cut from, its maps shared: the
   // rock's moss and lichen on it too speckled the whole dais, and the circle was lost in them)
   const inlayMaps = pbrMaterialMaps(limestone(11), 2, 1.6);
-  const inlay = new Mesh(slabs(courseOutlines(INLAY, rng), () => top + INLAY_RISE + rng() * 0.004, 0.02, 0.03, 1), new LitMaterial({ ...inlayMaps, color: 0x9a9e8e, roughness: 0.9 }));
-  inlay.name = 'forest dais inlay';
-  inlay.receiveShadow = true;
-  scene.add(inlay);
+  addTinted(
+    scene,
+    slabsTinted(
+      aged(courseOutlines(INLAY, rng), rng, 0.25, 0.1), () => top + INLAY_RISE + rng() * 0.004, 0.02, 0.03, 0.55,
+      weathered(rng, { ...WEATHER, seed: 6152, moss: 0.35, value: 0.1, blotch: 2.4 }), 3,
+    ),
+    0x9a9e8e, 'forest dais inlay', (color) => new LitMaterial({ ...inlayMaps, color, roughness: 0.9 }),
+  );
+  // the paving: loose flagstones of the rock, laid in rows round the inlay, no two the same
+  addTinted(
+    scene,
+    slabsTinted(
+      aged(pavingOutlines(h - KERB.top, INLAY.radii[3] + 0.05, PAVING.length, PAVING.vary, PAVING.joint, PAVING.rows, rng), rng, 0.3, 0.15),
+      () => top + PAVING.rise + rng() * 0.003, 0.02, 0.03, 0.7, weathered(rng, WEATHER), 6,
+    ),
+    0x848e78, 'forest dais paving', (color) => new LitMaterial({ ...stoneMaps, color, roughness: 0.95 }),
+  );
 
   // the circle: its channels darkening the stone, its lines glowing in them, the light spilled round it
-  const { glow, cut } = circlePictures(SPAN, SIZE, (d, w) => paintCircle(d, w));
+  const { glow, cut } = circlePictures(SPAN, SIZE, (d, w) => paintCircle(d, w), SEED);
   const plane = (span: number, y: number, mat: Material, order: number) => {
     const m = new Mesh(shapes.plane(span, span).rotateX(-Math.PI / 2), mat);
     m.position.y = top + y;
@@ -104,14 +127,13 @@ export function buildForestDais(scene: Node, updaters: Updater[]): (calm: number
 /** The Thornwood's circle (m about its middle): a double ring, a vine between it and a ring, three rings woven round the
  *  middle, and a triskele in a ring at its heart. */
 function paintCircle(d: Draw, w: (m: number) => number): void {
-  const { g, px, mid } = d;
   ring(d, 4.08, w(0.036));
   ring(d, 3.96, w(0.014));
   ring(d, 3.46, w(0.026));
   // the vine: a wave round the circle
   const waves = 14, vine: [number, number][] = [];
   for (let i = 0; i <= 420; i++) {
-    const a = (i / 420) * TAU, r = 3.12 + 0.13 * Math.sin(a * waves);
+    const a = (i / 420) * TAU, r = 3.12 + (0.12 + 0.03 * Math.sin(a * 3 + 0.7)) * Math.sin(a * waves + 0.35 * Math.sin(a * 5)) + 0.03 * Math.sin(a * 4 + 1.3);
     vine.push([Math.cos(a) * r, Math.sin(a) * r]);
   }
   line(d, vine, w(0.024));
@@ -119,15 +141,15 @@ function paintCircle(d: Draw, w: (m: number) => number): void {
   // three rings woven round the middle
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * TAU - Math.PI / 2;
-    g.lineWidth = w(0.03);
-    g.beginPath(); g.arc(mid + Math.cos(a) * 0.95 * px, mid + Math.sin(a) * 0.95 * px, 1.3 * px, 0, TAU); g.stroke();
+    circleAt(d, Math.cos(a) * (0.95 + (d.rng() - 0.5) * 0.06), Math.sin(a) * (0.95 + (d.rng() - 0.5) * 0.06), 1.3 + (d.rng() - 0.5) * 0.08, w(0.03));
   }
   ring(d, 0.8, w(0.022));
   // the triskele: three arms out of the middle, each curling into a spiral
   for (let k = 0; k < 3; k++) {
-    const phi = (k / 3) * TAU - Math.PI / 2, cx = Math.cos(phi) * 0.36, cz = Math.sin(phi) * 0.36, arm: [number, number][] = [];
+    const phi = (k / 3) * TAU - Math.PI / 2 + (d.rng() - 0.5) * 0.12, size = 0.36 * (0.94 + d.rng() * 0.12), curl = 3.2 + (d.rng() - 0.5) * 0.5;
+    const cx = Math.cos(phi) * size, cz = Math.sin(phi) * size, arm: [number, number][] = [];
     for (let i = 0; i <= 80; i++) {
-      const t = i / 80, r = 0.36 * (1 - t * 0.85), a = phi + Math.PI + t * 3.2 * Math.PI;
+      const t = i / 80, r = size * (1 - t * 0.85), a = phi + Math.PI + t * curl * Math.PI;
       arm.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
     }
     line(d, arm, w(0.026));

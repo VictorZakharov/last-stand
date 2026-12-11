@@ -14,7 +14,7 @@ import { particles, col } from '../fx/particles';
 import { mulberry, rand, TAU } from '../util';
 import { runPhase } from './runPhase';
 import {
-  band, circlePictures, courseOutlines, glyph, kerbOutlines, line, ribbon, ring, slabs, softDisc, strokesAt,
+  addTinted, aged, band, circleAt, circlePictures, courseOutlines, glyph, kerbOutlines, line, pavingOutlines, ribbon, ring, slabsTinted, softDisc, strokesAt, weathered,
   type Draw, type Stroke,
 } from './daisKit';
 import type { Updater } from './props';
@@ -30,6 +30,10 @@ const RISE = 0.004;
 /** the inlay's courses (the first radius the middle stone's), its top over the dais (m), its chamfer and its band */
 const INLAY = { radii: [0.75, 1.5, 2.25, 2.95, 3.6, 4.15], length: 0.95, vary: 0.5, joint: 0.022 };
 const INLAY_RISE = 0.006;
+/** the paving between the kerbs and the band: loose slabs of the inlay's limestone in rows (slate's strata read as planks), laid under the band's edge */
+const PAVING = { rows: [0.5, 0.85] as const, length: 1.1, vary: 0.7, joint: 0.03, rise: 0.002 };
+/** its weather: no moss in the crypt, the slabs' own shades and a slow grime in blotches this wide */
+const WEATHER = { seed: 9173, half: ARENA.daisHalf, moss: 0, value: 0.14, blotch: 3 };
 const BAND = { from: 4.15, to: 4.27, rise: 0.009 };
 /** the circle's picture: metres across, its glow's pixels (its channels' are half), and its lines' heights over the
  *  dais, the channels under the glow */
@@ -48,28 +52,53 @@ export function buildCryptDais(scene: Node, kerbMat: Material, updaters: Updater
   const h = ARENA.daisHalf, [top, step] = GROUND_LEVELS;
 
   // the kerbs: the top tier's band of granite round its edge, and the step's treads
-  const kerb = mergeGeometries([
-    slabs(kerbOutlines(h + PROUD, KERB.top, KERB.length, KERB.vary, KERB.joint, rng), () => top + RISE, KERB.chamfer, top - step + RISE, 0.5),
-    slabs(kerbOutlines(h + 0.7 + PROUD, KERB.step, KERB.length, KERB.vary, KERB.joint, rng), () => step + RISE, KERB.chamfer, step + RISE + 0.01, 0.5),
-  ]);
-  const kerbs = new Mesh(kerb, kerbMat);
-  kerbs.name = 'crypt dais kerbs';
-  kerbs.receiveShadow = true;
-  scene.add(kerbs);
+  // (each stone its own place on the granite's map and its own shade: laid by the world's x and z the map repeated
+  // every half metre, and a few stones are chipped or cracked)
+  const look = weathered(rng, WEATHER);
+  const topKerb = aged(kerbOutlines(h + PROUD, KERB.top, KERB.length, KERB.vary, KERB.joint, rng), rng, 0.2, 0.08);
+  const stepKerb = aged(kerbOutlines(h + 0.7 + PROUD, KERB.step, KERB.length, KERB.vary, KERB.joint, rng), rng, 0.2, 0.08);
+  const onTop = (k: number) => k < topKerb.length;
+  addTinted(
+    scene,
+    slabsTinted(
+      [...topKerb, ...stepKerb], (k) => (onTop(k) ? top : step) + RISE, KERB.chamfer,
+      (k) => (onTop(k) ? top - step + RISE : step + RISE + 0.01), 0.5, look, 4,
+    ),
+    0xffffff, 'crypt dais kerbs',
+    (tint) => {
+      // (a copy of the plinths' granite, its colour taken by the stones' tint)
+      const m = kerbMat.clone() as LitMaterial;
+      m.color.r *= tint.r; m.color.g *= tint.g; m.color.b *= tint.b;
+      return m;
+    },
+  );
 
   // the inlay: limestone in courses, a shade lighter than the slate, and its bronze band
-  const inlayMat = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.6), color: 0x62646e });
-  const inlay = new Mesh(slabs(courseOutlines(INLAY, rng), () => top + INLAY_RISE, 0.012, 0.03, 0.5), inlayMat);
-  inlay.name = 'crypt dais inlay';
-  inlay.receiveShadow = true;
-  scene.add(inlay);
+  const inlayMaps = pbrMaterialMaps(limestone(11), 2, 1.6);
+  addTinted(
+    scene,
+    slabsTinted(
+      aged(courseOutlines(INLAY, rng), rng, 0.2, 0.08), () => top + INLAY_RISE, 0.012, 0.03, 0.35,
+      weathered(rng, { ...WEATHER, seed: 9174, value: 0.1, blotch: 2.4 }), 3,
+    ),
+    0x62646e, 'crypt dais inlay', (color) => new LitMaterial({ ...inlayMaps, color }),
+  );
+  // the paving: loose slabs of the inlay's limestone in rows round it, no two the same
+  addTinted(
+    scene,
+    slabsTinted(
+      aged(pavingOutlines(h - KERB.top, INLAY.radii[5] + 0.1, PAVING.length, PAVING.vary, PAVING.joint, PAVING.rows, rng), rng, 0.25, 0.12),
+      () => top + PAVING.rise + rng() * 0.003, 0.014, 0.03, 0.55, weathered(rng, { ...WEATHER, value: 0.1 }), 5,
+    ),
+    0x52545e, 'crypt dais paving', (color) => new LitMaterial({ ...inlayMaps, color }),
+  );
   const bronze = new Mesh(band(BAND.from, BAND.to, top, BAND.rise, 0.02), new LitMaterial({ color: 0x5e5038, metalness: 0.85, roughness: 0.42 }));
   bronze.name = 'crypt dais band';
   bronze.receiveShadow = true;
   scene.add(bronze);
 
   // the circle: its channels darkening the stone, its lines glowing in them, the light spilled round it
-  const { glow, cut } = circlePictures(SPAN, SIZE, (d, w) => paintCircle(d, w, mulberry(SEED + 1)));
+  const { glow, cut } = circlePictures(SPAN, SIZE, (d, w) => paintCircle(d, w, mulberry(SEED + 1)), SEED);
   const plane = (span: number, y: number, mat: Material, order: number) => {
     const m = new Mesh(shapes.plane(span, span).rotateX(-Math.PI / 2), mat);
     m.position.y = top + y;
@@ -126,8 +155,7 @@ function paintCircle(d: Draw, w: (m: number) => number, rng: () => number): void
   line(d, Array.from({ length: 7 }, (_, k) => point(k * 2, STAR)), w(0.016), true);
   for (let k = 0; k < 7; k++) {
     const [x, z] = point(k, STAR);
-    g.lineWidth = w(0.02);
-    g.beginPath(); g.arc(mid + x * px, mid + z * px, 0.22 * px, 0, TAU); g.stroke();
+    circleAt(d, x, z, 0.22, w(0.02));
     strokesAt(d, glyph(rng), STAR, (k / 7) * TAU - Math.PI / 2, 0.14, 0.2, w(0.016));
   }
   ring(d, 2.25, w(0.016));

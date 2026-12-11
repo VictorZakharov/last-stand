@@ -2,10 +2,10 @@
 // with chamfered tops, laid as a kerb round its tiers' edges and in courses round its circle; strokes laid as glowing
 // ribbons on a stone's face; the stroke alphabet its circles and stones are carved in; and the circle's glow drawn as
 // two pictures, its lit lines and the channels they're cut in.
-import { CanvasTexture, floats, Geometry, mergeGeometries, Vec2, Vec3 } from '../engine/api/index.ts';
+import { CanvasTexture, Color, floats, Geometry, Material, mergeGeometries, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
-import { TAU } from '../util';
+import { mulberry, TAU } from '../util';
 
 /** A stroke of a glyph, from (u, v) to (u, v) in its cell: u across 0 to 1, v up 0 to 1. */
 export type Stroke = readonly [number, number, number, number];
@@ -53,18 +53,27 @@ function inset(outline: readonly Vec2[], by: number): Vec2[] {
  * top and chamfers are mapped in metres on x and z, its sides along their edge and down, `texel` a metre. Every face
  * is turned out: a triangle wound the other way is turned over, so the outline's winding never matters.
  */
-export function slab(outline: readonly Vec2[], top: number, chamfer: number, depth: number, texel: number): Geometry {
+export function slab(outline: readonly Vec2[], top: number, chamfer: number, depth: number, texel: number, look?: SlabLook): Geometry {
   const pos: number[] = [], uv: number[] = [];
   const mid = outline.reduce((s, p) => s.add(p), new Vec2()).multiplyScalar(1 / outline.length);
-  const put = (a: Vec3, b: Vec3, c: Vec3, out: Vec3, uvs: number[]) => {
-    const n = new Vec3().subVectors(b, a).cross(new Vec3().subVectors(c, a));
-    if (n.dot(out) < 0) {
-      pos.push(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z);
-      uv.push(uvs[0], uvs[1], uvs[4], uvs[5], uvs[2], uvs[3]);
-    } else {
-      pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-      uv.push(...uvs);
+  // (a slab's own turn, mirror and place on its map: no two slabs show the same bit of it)
+  const turn = look?.turn ?? 0, flip = look?.flip ? -1 : 1, [du, dv] = look?.offset ?? [0, 0];
+  const remap = (uvs: number[]): number[] => {
+    if (!look) return uvs;
+    const out: number[] = [];
+    for (let i = 0; i < 6; i += 2) {
+      const u = uvs[i] * flip, v = uvs[i + 1];
+      const [a, b] = turn === 0 ? [u, v] : turn === 1 ? [-v, u] : turn === 2 ? [-u, -v] : [v, -u];
+      out.push(a + du, b + dv);
     }
+    return out;
+  };
+  const put = (a: Vec3, b: Vec3, c: Vec3, out: Vec3, uvs0: number[]) => {
+    const n = new Vec3().subVectors(b, a).cross(new Vec3().subVectors(c, a));
+    const uvs = remap(uvs0);
+    const flipped = n.dot(out) < 0, [p, q, r] = flipped ? [a, c, b] : [a, b, c];
+    pos.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+    uv.push(...(flipped ? [uvs[0], uvs[1], uvs[4], uvs[5], uvs[2], uvs[3]] : uvs));
   };
   const onTop = (p: Vec3) => [p.x * texel, p.z * texel];
   const inner = inset(outline, chamfer);
@@ -159,9 +168,48 @@ export function kerbOutlines(half: number, width: number, length: number, vary: 
   return stones;
 }
 
+/** Slabs merged by their tint: `geometry` the stones whose tints (their middles', a colour to multiply the material's
+ *  by) fall near `tint`, their mean. Each is a mesh of a material of its own colour: the weather of the stone in a
+ *  few draws, and in the pipeline every stone of the biome has (a colour in the vertices would be another layout of
+ *  them, which no warm-up draws: its pipelines were first asked for as the game was played). */
+export interface Tinted { geometry: Geometry; tint: [number, number, number] }
+
+/** `outlines` cut as `slabs` cuts them, then sorted by the tint `looks` gives each at its middle (by how bright and how
+ *  green) and merged in `groups` of as many stones, a `Tinted` each. */
+export function slabsTinted(
+  outlines: readonly Vec2[][], top: (k: number) => number, chamfer: number, depth: number | ((k: number) => number), texel: number,
+  looks: (k: number) => SlabLook, groups: number,
+): Tinted[] {
+  const made = outlines.map((o, k) => {
+    const look = looks(k), mid = o.reduce((s, p) => s.add(p), new Vec2()).multiplyScalar(1 / o.length);
+    const tint = look.tint(mid.x, mid.y);
+    return { tint, key: tint[0] + tint[1] + tint[2] + 3 * (tint[1] - tint[0]), geometry: slab(o, top(k), chamfer, typeof depth === 'number' ? depth : depth(k), texel, look) };
+  }).sort((a, b) => a.key - b.key);
+  const out: Tinted[] = [];
+  for (let g = 0; g < groups; g++) {
+    const part = made.slice(Math.floor((g * made.length) / groups), Math.floor(((g + 1) * made.length) / groups));
+    if (!part.length) continue;
+    const mean = [0, 1, 2].map((c) => part.reduce((s, m) => s + m.tint[c], 0) / part.length) as [number, number, number];
+    out.push({ geometry: mergeGeometries(part.map((m) => m.geometry)), tint: mean });
+  }
+  return out;
+}
+
+/** `parts` added to `scene` as meshes called `name`, each in the material `make` gives for `base` (a colour) times its tint. */
+export function addTinted(scene: Node, parts: readonly Tinted[], base: number, name: string, make: (color: Color) => Material): void {
+  for (const { geometry, tint } of parts) {
+    const color = new Color(base);
+    color.r *= tint[0]; color.g *= tint[1]; color.b *= tint[2];
+    const mesh = new Mesh(geometry, make(color));
+    mesh.name = name;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+}
+
 /** The slabs of `outlines` cut and merged into one geometry. */
-export function slabs(outlines: readonly Vec2[][], top: (k: number) => number, chamfer: number, depth: number, texel: number): Geometry {
-  return mergeGeometries(outlines.map((o, k) => slab(o, top(k), chamfer, depth, texel)));
+export function slabs(outlines: readonly Vec2[][], top: (k: number) => number, chamfer: number, depth: number, texel: number, looks?: (k: number) => SlabLook): Geometry {
+  return mergeGeometries(outlines.map((o, k) => slab(o, top(k), chamfer, depth, texel, looks?.(k))));
 }
 
 /** A band round the circle (an inlaid strip of metal), from `r0` to `r1`, its top `rise` over `y` and rounded down at
@@ -173,6 +221,119 @@ export function band(r0: number, r1: number, y: number, rise: number, sink: numb
     new Vec2(r0 + e, y + rise), new Vec2(r0 + e * 0.4, y + rise * 0.85), new Vec2(r0, y + rise * 0.4), new Vec2(r0, y - sink),
   ];
   return shapes.lathe(profile, segments).toNonIndexed();
+}
+
+// ---- weathering: no two slabs alike --------------------------------------------------------------------------------
+
+/** How one slab lies on its map and takes its colour: turned by quarter turns, mirrored, moved over the map (so
+ *  neighbours show other bits of it, and a tile's blotches never repeat across a floor), and tinted at each corner
+ *  by `tint` (x, z, y of the corner: a colour to multiply the map by). */
+export interface SlabLook { turn: number; flip: boolean; offset: readonly [number, number]; tint: (x: number, z: number) => number[] }
+
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+function hash2(x: number, z: number, s: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(s | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** smooth value noise, 0..1 */
+export function vnoise(x: number, z: number, seed: number): number {
+  const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi;
+  const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  return lerp(lerp(hash2(xi, zi, seed), hash2(xi + 1, zi, seed), sx), lerp(hash2(xi, zi + 1, seed), hash2(xi + 1, zi + 1, seed), sx), sz);
+}
+/** three octaves of it, 0..1 */
+export const fbm2 = (x: number, z: number, seed: number) =>
+  vnoise(x, z, seed) * 0.55 + vnoise(x * 2.1, z * 2.1, seed + 1) * 0.3 + vnoise(x * 4.3, z * 4.3, seed + 2) * 0.15;
+
+/** What a dais's weather is: its seed, half its side, how green its moss may take it (0..1), how far each slab's own
+ *  shade strays (a share), the width (m) of the large blotches of moss, and `straight`: a map with a grain (slate's
+ *  strata) turned half turns only, never a quarter, or its grain runs every way. */
+export interface Weather { seed: number; half: number; moss: number; value: number; blotch: number; straight?: boolean }
+
+/**
+ * A slab's look for each stone (`k`), `rng`'s: its own turn and place on the map, its own shade, and moss laid by a
+ * large slow noise (the blotches `blotch` wide), thicker toward the edges and corners than in the middle where feet
+ * go, and a little thicker or thinner on each stone; finer speckle over it. The noise is of the world's x and z, so a
+ * blotch runs across the joints of stones, and none repeats.
+ */
+export function weathered(rng: () => number, w: Weather): (k: number) => SlabLook {
+  return () => {
+    const own = 1 + (rng() - 0.5) * 2 * w.value, warm = (rng() - 0.5) * 0.14, bias = (rng() - 0.5) * 0.4;
+    return {
+      turn: w.straight ? 2 * Math.floor(rng() * 2) : Math.floor(rng() * 4), flip: rng() < 0.5, offset: [rng() * 7, rng() * 7] as const,
+      tint: (x, z) => {
+        const n = fbm2(x / w.blotch, z / w.blotch, w.seed);
+        const edge = Math.min(1, Math.max(0, (Math.max(Math.abs(x), Math.abs(z)) - (w.half - 3.4)) / 3.4));
+        const corner = Math.min(1, Math.hypot(x, z) / (w.half * 1.45));
+        const m = smooth(0.4, 0.8, n * 0.8 + edge * 0.3 + corner * 0.2 + bias) * w.moss;
+        const fine = 0.94 + 0.12 * vnoise(x * 6, z * 6, w.seed + 9);
+        const k = own * fine;
+        return [k * (1 + warm) * lerp(1, 0.66, m), k * lerp(1, 1.02, m), k * (1 - warm) * lerp(1, 0.52, m)];
+      },
+    };
+  };
+}
+
+/** `outline` with one corner or edge point broken off: its two sides cut back by a few centimetres. */
+export function chipped(outline: readonly Vec2[], rng: () => number): Vec2[] {
+  const n = outline.length, i = Math.floor(rng() * n), p = outline[i], a = outline[(i + n - 1) % n], b = outline[(i + 1) % n];
+  const da = p.distanceTo(a), db = p.distanceTo(b), size = 0.04 + rng() * 0.1;
+  const toward = (q: Vec2, d: number, by: number) => new Vec2(p.x + ((q.x - p.x) / d) * by, p.y + ((q.y - p.y) / d) * by);
+  const out = [...outline];
+  out.splice(i, 1, toward(a, da, Math.min(size, da * 0.3)), toward(b, db, Math.min(size * (0.6 + rng() * 0.8), db * 0.3)));
+  return out;
+}
+
+/** A four-cornered stone broken in two across a crack, its pieces a hair apart. */
+export function cracked(outline: readonly Vec2[], rng: () => number, gap = 0.014): Vec2[][] {
+  const e = rng() < 0.5 ? 0 : 1, v = (i: number) => outline[(e + i) % 4];
+  const at = (p: Vec2, q: Vec2, t: number) => new Vec2(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t);
+  const dirA = new Vec2().subVectors(v(1), v(0)).normalize(), dirB = new Vec2().subVectors(v(3), v(2)).normalize();
+  const A = at(v(0), v(1), 0.25 + rng() * 0.5), B = at(v(2), v(3), 0.25 + rng() * 0.5);
+  const off = (p: Vec2, d: Vec2, s: number) => new Vec2(p.x + d.x * s * gap / 2, p.y + d.y * s * gap / 2);
+  return [
+    [v(1), v(2), off(B, dirB, -1), off(A, dirA, 1)],
+    [v(3), v(0), off(A, dirA, -1), off(B, dirB, 1)],
+  ];
+}
+
+/** `outlines` with some chipped and some cracked across (`chance` each, of the stones fit for it). */
+export function aged(outlines: readonly Vec2[][], rng: () => number, chip: number, crack: number): Vec2[][] {
+  const out: Vec2[][] = [];
+  for (const o of outlines) {
+    const size = o.length === 4 ? Math.min(o[0].distanceTo(o[1]), o[1].distanceTo(o[2])) : 0;
+    let pieces = [o];
+    if (o.length === 4 && size > 0.35 && rng() < crack) pieces = cracked(o, rng);
+    for (const q of pieces) out.push(rng() < chip ? chipped(q, rng) : q);
+  }
+  return out;
+}
+
+/** The loose slabs that pave a square (x, z about its middle, `inner` out to each side) in rows: rows `rows[0]` to
+ *  `rows[1]` m across, stones about `length` long give or take `vary` of it, the joints between each its own width
+ *  about `joint`; the stones wholly inside `hole`'s circle left out (the inlay lies there), and the rest run under it. */
+export function pavingOutlines(inner: number, hole: number, length: number, vary: number, joint: number, rows: readonly [number, number], rng: () => number): Vec2[][] {
+  const out: Vec2[][] = [];
+  for (let z = -inner; z < inner - 0.2;) {
+    const rh = Math.min(rows[0] + rng() * (rows[1] - rows[0]), inner - z);
+    const rowEnd = rh < 0.3 ? inner : z + rh;
+    for (let x = -inner; x < inner - 0.2;) {
+      const len = Math.min(length * (1 - vary / 2 + rng() * vary), inner - x);
+      const xEnd = inner - (x + len) < 0.35 ? inner : x + len;
+      const j = joint * (0.4 + rng() * 1.2) / 2;
+      const rect = [new Vec2(x + j, z + j), new Vec2(xEnd - j, z + j), new Vec2(xEnd - j, rowEnd - j), new Vec2(x + j, rowEnd - j)];
+      // (a corner inside the circle is drawn out to it: what lies under the inlay would show through its joints)
+      const clipped = rect.map((p) => { const r = Math.hypot(p.x, p.y); return r < hole ? new Vec2(p.x * hole / r, p.y * hole / r) : p; });
+      if (rect.some((p) => Math.hypot(p.x, p.y) > hole)) out.push(clipped);
+      x = xEnd;
+    }
+    z = rowEnd;
+  }
+  return out;
 }
 
 // ---- ribbons laid on a face ---------------------------------------------------------------------------------------
@@ -213,7 +374,7 @@ export function ribbon(points: readonly Vec3[], out: readonly Vec3[], width: num
 
 /** What the circle's two pictures are drawn with: a canvas, its context and a metre's size on it (px), its middle the
  *  circle's. */
-export interface Draw { g: CanvasRenderingContext2D; px: number; mid: number }
+export interface Draw { g: CanvasRenderingContext2D; px: number; mid: number; rng: () => number }
 
 /**
  * A circle's carving drawn twice by `paint` (its lines, `w` their width in metres): `glow`, the lit lines alone, thin
@@ -221,32 +382,97 @@ export interface Draw { g: CanvasRenderingContext2D; px: number; mid: number }
  * and darker at half the size (a darkening laid under the glow: the lines then read as cut into the stone round them,
  * not painted over it).
  */
-export function circlePictures(span: number, size: number, paint: (d: Draw, w: (m: number) => number) => void): { glow: CanvasTexture; cut: CanvasTexture } {
-  const picture = (px: number, widen: number, blur: number) => {
-    const c = canvasOf(px), g = ctx2d(c), d: Draw = { g, px: px / span, mid: px / 2 };
+export function circlePictures(span: number, size: number, paint: (d: Draw, w: (m: number) => number) => void, seed = 1): { glow: CanvasTexture; cut: CanvasTexture } {
+  // (each picture draws from a stream of the same seed, so the lines it paints wander the same way in both)
+  const picture = (px: number, widen: number, blur: number, glow: boolean) => {
+    const c = canvasOf(px), g = ctx2d(c), d: Draw = { g, px: px / span, mid: px / 2, rng: mulberry(seed) };
     g.strokeStyle = g.fillStyle = '#fff';
     g.lineCap = g.lineJoin = 'round';
     g.shadowColor = '#fff';
     g.shadowBlur = blur * d.px;
     paint(d, (m) => (m + widen) * d.px);
+    g.shadowBlur = 0;
+    g.globalAlpha = 1;
+    wear(d, span, glow, seed);
     return textureFromCanvas(c);
   };
-  return { glow: picture(size, 0, 0.035), cut: picture(size / 2, 0.05, 0.02) };
+  return { glow: picture(size, 0, 0.035, true), cut: picture(size / 2, 0.05, 0.02, false) };
+}
+
+/** A stroke of the circle drawn by hand: along `points` (px) in stretches, each its own width (±20%) and its own glow
+ *  (a stretch weaker than the last, as old carving is: a line never lit evenly all round). */
+function stroked(d: Draw, points: readonly (readonly [number, number])[], w: number, closed: boolean): void {
+  const { g, rng } = d, n = points.length, per = Math.max(6, Math.round(n / 14));
+  let alpha = 0.75 + rng() * 0.25;
+  for (let i = 0; i < n - (closed ? 0 : 1); i += per) {
+    alpha = Math.min(1, Math.max(0.45, alpha + (rng() - 0.5) * 0.4));
+    g.globalAlpha = alpha;
+    g.lineWidth = w * (0.82 + rng() * 0.36);
+    g.beginPath();
+    for (let k = 0; k <= per && i + k < n + (closed ? 1 : 0); k++) {
+      const [x, y] = points[(i + k) % n];
+      if (k) g.lineTo(x, y); else g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+/** A circle of radius `r` (m) about (cx, cz) (m, from the middle) drawn `w` (px) wide, its radius wandering a few
+ *  millimetres (two slow waves of their own) so no ring is a compass's. */
+export function circleAt(d: Draw, cx: number, cz: number, r: number, w: number): void {
+  const { px, mid, rng } = d, steps = Math.max(48, Math.round(r * 70));
+  const k1 = 2 + Math.floor(rng() * 3), k2 = 5 + Math.floor(rng() * 4), p1 = rng() * TAU, p2 = rng() * TAU;
+  const a1 = 0.006 + rng() * 0.006, a2 = 0.003 + rng() * 0.003;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * TAU, rr = r * (1 + a1 * Math.sin(k1 * a + p1) + a2 * Math.sin(k2 * a + p2));
+    pts.push([mid + (cx + Math.cos(a) * rr) * px, mid + (cz + Math.sin(a) * rr) * px]);
+  }
+  stroked(d, pts, w, true);
 }
 
 /** A ring of radius `r` (m) drawn `w` (px) wide. */
-export function ring({ g, px, mid }: Draw, r: number, w: number): void {
-  g.lineWidth = w;
-  g.beginPath(); g.arc(mid, mid, r * px, 0, TAU); g.stroke();
+export function ring(d: Draw, r: number, w: number): void { circleAt(d, 0, 0, r, w); }
+
+/** A closed or open line through points (m, about the middle) drawn `w` (px) wide, by hand as `circleAt`'s. */
+export function line(d: Draw, points: readonly [number, number][], w: number, closed = false): void {
+  const { px, mid } = d;
+  stroked(d, points.map(([x, z]) => [mid + x * px, mid + z * px] as const), w, closed);
 }
 
-/** A closed or open line through points (m, about the middle) drawn `w` (px) wide. */
-export function line({ g, px, mid }: Draw, points: readonly [number, number][], w: number, closed = false): void {
-  g.lineWidth = w;
-  g.beginPath();
-  points.forEach(([x, z], k) => (k ? g.lineTo(mid + x * px, mid + z * px) : g.moveTo(mid + x * px, mid + z * px)));
-  if (closed) g.closePath();
-  g.stroke();
+/** The carving's age, laid over both pictures: in the glow, soft patches where the light is weaker, a few spots worn
+ *  out and hairline cracks across (erased); in the cut, the same cracks, dark. `seed` its own. */
+function wear({ g, px, mid }: Draw, span: number, glow: boolean, seed: number): void {
+  const rng = mulberry(seed + 77), crackRng = mulberry(seed + 78), reach = span / 2 * 0.92;
+  const at = (r: () => number = rng): [number, number] => { const a = r() * TAU, d = Math.sqrt(r()) * reach; return [mid + Math.cos(a) * d * px, mid + Math.sin(a) * d * px]; };
+  const blots = (count: number, size: number, strength: number) => {
+    for (let k = 0; k < count; k++) {
+      const [x, y] = at(), r = (size * (0.4 + rng())) * px, grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, `rgba(0,0,0,${strength * (0.4 + rng() * 0.6)})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  };
+  g.save();
+  if (glow) {
+    g.globalCompositeOperation = 'destination-out';
+    blots(16, 1.1, 0.5);
+    blots(26, 0.16, 0.9);
+  }
+  // hairline cracks, wandering a little, short
+  g.globalCompositeOperation = glow ? 'destination-out' : 'source-over';
+  g.strokeStyle = '#fff';
+  g.lineWidth = Math.max(1, 0.012 * px);
+  g.lineCap = 'round';
+  for (let k = 0; k < 9; k++) {
+    let [x, y] = at(crackRng), a = crackRng() * TAU;
+    g.beginPath(); g.moveTo(x, y);
+    for (let i = 0; i < 6; i++) { a += (crackRng() - 0.5) * 1.2; x += Math.cos(a) * 0.12 * px; y += Math.sin(a) * 0.12 * px; g.lineTo(x, y); }
+    g.stroke();
+  }
+  g.restore();
 }
 
 /** `strokes` drawn in a cell `cell` metres wide and `tall` high, its middle at radius `r` and angle `a`, its up out from
@@ -254,6 +480,7 @@ export function line({ g, px, mid }: Draw, points: readonly [number, number][], 
 export function strokesAt(d: Draw, strokes: readonly Stroke[], r: number, a: number, cell: number, tall: number, w: number): void {
   const { g, px, mid } = d;
   g.save();
+  g.globalAlpha = 0.6 + d.rng() * 0.4;
   g.translate(mid + Math.cos(a) * r * px, mid + Math.sin(a) * r * px);
   g.rotate(a + Math.PI / 2);
   g.lineWidth = w;
