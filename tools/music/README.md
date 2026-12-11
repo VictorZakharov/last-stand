@@ -82,8 +82,7 @@ Its tests: `node --test "tools/music/test/*.test.ts"` (a couple of seconds).
 
 ## The village tour's voice
 
-The tour's narrator was recorded in one take (the owner's own, made with ElevenLabs; the tour's music too, from a music
-generator: a second exception to everything procedural, with the tracks). `npm run music -- tour-voice <take.mp3>
+The tour's narrator was recorded in one take (the owner's own, made with ElevenLabs: a second exception to everything procedural, with the tracks; the tour has no music of its own, the village's plays under it). `npm run music -- tour-voice <take.mp3>
 src/audio/tour/tour-voice.mp3 [--tempo 0.95]` cuts it into one clip a stop of `src/data/tourScript.ts` and packs them
 into one mono MP3 (64 kbps) with the clips' places in `tour-voice.json`, every clip a WAV in `out/tour/` to listen to.
 

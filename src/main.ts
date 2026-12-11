@@ -1557,7 +1557,7 @@ setInterval(() => { if (!ticksHeld()) stepBetweenFrames(); }, TICK_LOOK_MS);
  *  kept decoded through a run; none behind the loading screen. */
 function musicWanted(): MusicWanted {
   const music = BIOMES[G.arena.biome].music;
-  if (!revealed || tourOn()) return { track: null, fade: FADES.lobby, ready: [] };
+  if (!revealed) return { track: null, fade: FADES.lobby, ready: [] };
   if (G.mode === 'menu') {
     // (the day's, the Thornwood's lobby track, or the dusk's, the crypt's: `biomeOfHour`)
     const track = BIOMES[biomeOfHour(hourNow())].music.lobby;

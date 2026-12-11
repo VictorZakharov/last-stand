@@ -1,18 +1,18 @@
-// The village tour (from the owner: a first visit's guided camera flight round Wardenhollow, a narrator's voice and
-// music under it, skippable, and offered again from the pause menu). The camera is a path through authored views
+// The village tour (from the owner: a first visit's guided camera flight round Wardenhollow, a narrator's voice (the
+// village's own music under it), skippable, and offered again from the pause menu). The camera is a path through authored views
 // (data/tour.ts, game/tourPath.ts), a stop's views reached as its voice clip begins; the voice is one MP3 of the
-// clips packed (audio/tour/tour-voice.json says where each is) and the music another, both the owner's own and
+// clips packed (audio/tour/tour-voice.json says where each is) the owner's own,
 // fetched only when the tour plays, never precached (scripts/pwa.ts). The tour is the player's own: nothing of it is
 // sent, the others see him stand still, and it never runs in a run. The tour's time follows the voice's clock, eased
 // (an audio element's `currentTime` moves in coarse steps, and a camera on it would judder).
 //
 // A stop this build lacks (the ruins: only where the Trials are) has its clip muted and its place left to a longer
-// glide between its neighbours, so the music's swell still lands on the closing line.
+// glide between its neighbours.
 import { Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
-import { audioContext, musicOutput, voiceOutput } from '../core/audio';
+import { audioContext, voiceOutput } from '../core/audio';
 import { showOverlays } from '../core/renderer';
 import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
@@ -25,7 +25,6 @@ import { enterRoom, everyFolkSeated, leaveRoom } from './rooms';
 import { isWarm } from './warm';
 import { Path, type PathKey } from './tourPath';
 import voiceUrl from '../audio/tour/tour-voice.mp3?url';
-import musicUrl from '../audio/tour/tour-music.mp3?url';
 
 declare const __DEV_TOOLS__: boolean;
 
@@ -44,13 +43,7 @@ const state = {
   skipped: false,
   loadingFor: 0,
   voice: null as HTMLAudioElement | null,
-  music: null as HTMLAudioElement | null,
-  /** the music's second playing, begun late enough to end with the tour */
-  music2: null as HTMLAudioElement | null,
-  music2Gain: null as GainNode | null,
-  music2Started: false,
   voiceGain: null as GainNode | null,
-  musicGain: null as GainNode | null,
   nodes: [] as AudioNode[],
   onEnd: null as (() => void) | null,
   /** the rooms the tour cuts into, the one it is in, how long it has waited for it, those that wouldn't open, and where
@@ -71,9 +64,6 @@ const present = (id: string): boolean => id !== 'ruins' || hasRuins();
 
 /** the tour's whole length with its closing hold (s) */
 export const tourLength = (): number => TOUR_LENGTH + TOUR.endHold;
-
-/** the music file's length (s): read from it as it loads, this where it hasn't yet */
-const MUSIC_LENGTH = 103;
 
 /** how long the sound may take to be ready before the tour goes on without it (s) */
 const LOAD_PATIENCE = 6;
@@ -293,70 +283,36 @@ function mutedWindow(): [number, number] | null {
   return [c.start - 0.1, c.start + c.length + 0.1];
 }
 
-/** The sound readied: both files as elements through the game's mix (streamed, never decoded whole: the voice and
- *  the music are 18 MB and 36 MB as samples), the music faded in over the start and out over the end. */
+/** The narrator readied: the voice file as an element through the game's mix (streamed, never decoded whole: it is
+ *  18 MB as samples). The village's own music plays under it as it does in the village (`musicWanted` in main.ts). */
 function readySound(): void {
   const ctx = audioContext();
   const voiceOut = voiceOutput();
-  const musicOut = musicOutput();
-  if (!ctx || !voiceOut || !musicOut || state.silent) { state.silent = true; return; }
-  const make = (url: string): HTMLAudioElement => {
-    const el = new Audio();
-    el.preload = 'auto';
-    el.src = url;
-    return el;
-  };
-  state.voice = make(voiceUrl);
-  state.music = make(musicUrl);
-  state.music2 = tourLength() > MUSIC_LENGTH ? make(musicUrl) : null;
+  if (!ctx || !voiceOut || state.silent) { state.silent = true; return; }
+  const el = new Audio();
+  el.preload = 'auto';
+  el.src = voiceUrl;
+  state.voice = el;
   const vg = ctx.createGain();
   vg.gain.value = TOUR.voiceGain;
-  const mg = ctx.createGain();
-  mg.gain.value = 0;
-  const vs = ctx.createMediaElementSource(state.voice);
-  const ms = ctx.createMediaElementSource(state.music);
+  const vs = ctx.createMediaElementSource(el);
   vs.connect(vg).connect(voiceOut);
-  ms.connect(mg).connect(musicOut);
   state.voiceGain = vg;
-  state.musicGain = mg;
-  state.nodes = [vs, ms, vg, mg];
-  if (state.music2) {
-    const g2 = ctx.createGain();
-    g2.gain.value = 0;
-    const s2 = ctx.createMediaElementSource(state.music2);
-    s2.connect(g2).connect(musicOut);
-    state.music2Gain = g2;
-    state.nodes.push(s2, g2);
-  }
+  state.nodes = [vs, vg];
 }
 
 /** Whether an element has enough to play through. */
 const ready = (el: HTMLAudioElement | null): boolean => !el || el.readyState >= 3 || el.error !== null;
 
-/** The sound begun at the tour's time 0: the music's fades and the ruins' mute scheduled on the context's clock. */
+/** The narration begun at the tour's time 0: the ruins' mute scheduled on the context's clock. */
 function beginSound(): void {
   const ctx = audioContext();
-  const { voice, music, voiceGain, musicGain } = state;
-  if (!ctx || !voice || !music || !voiceGain || !musicGain) return;
+  const { voice, voiceGain } = state;
+  if (!ctx || !voice || !voiceGain) return;
   void ctx.resume().catch(() => undefined);
   voice.currentTime = 0;
-  music.currentTime = 0;
   void voice.play().catch(() => { state.silent = true; });
-  void music.play().catch(() => undefined);
   const now = ctx.currentTime;
-  const length = Number.isFinite(music.duration) ? music.duration : 103;
-  musicGain.gain.cancelScheduledValues(now);
-  musicGain.gain.setValueAtTime(0, now);
-  musicGain.gain.linearRampToValueAtTime(TOUR.musicGain, now + TOUR.musicIn);
-  if (state.music2) {
-    // (the first playing goes out as the second comes in, which begins so as to end with the tour)
-    const handOver = tourLength() - length;
-    musicGain.gain.setValueAtTime(TOUR.musicGain, now + handOver);
-    musicGain.gain.linearRampToValueAtTime(0, now + handOver + TOUR.musicCross);
-  } else {
-    musicGain.gain.setValueAtTime(TOUR.musicGain, now + Math.max(TOUR.musicIn, length - TOUR.musicOut));
-    musicGain.gain.linearRampToValueAtTime(0, now + length);
-  }
   const muted = mutedWindow();
   if (muted) {
     voiceGain.gain.setValueAtTime(TOUR.voiceGain, now + muted[0] - 0.05);
@@ -369,25 +325,20 @@ function beginSound(): void {
 /** The sound let go (faded over `fade` s first, or at once). */
 function endSound(fade: number): void {
   const ctx = audioContext();
-  const { voice, music, music2, voiceGain, musicGain, music2Gain, nodes } = state;
-  state.voice = state.music = state.music2 = state.voiceGain = state.musicGain = state.music2Gain = null;
-  state.music2Started = false;
+  const { voice, voiceGain, nodes } = state;
+  state.voice = state.voiceGain = null;
   state.nodes = [];
-  if (!ctx || !voice || !music) return;
+  if (!ctx || !voice) return;
   const now = ctx.currentTime;
-  for (const g of [voiceGain, musicGain, music2Gain]) {
-    if (!g) continue;
-    g.gain.cancelScheduledValues(now);
-    g.gain.setValueAtTime(g.gain.value, now);
-    g.gain.linearRampToValueAtTime(0, now + fade);
+  if (voiceGain) {
+    voiceGain.gain.cancelScheduledValues(now);
+    voiceGain.gain.setValueAtTime(voiceGain.gain.value, now);
+    voiceGain.gain.linearRampToValueAtTime(0, now + fade);
   }
   setTimeout(() => {
-    for (const el of [voice, music, music2]) {
-      if (!el) continue;
-      el.pause();
-      el.removeAttribute('src');
-      el.load();
-    }
+    voice.pause();
+    voice.removeAttribute('src');
+    voice.load();
     for (const n of nodes) n.disconnect();
   }, fade * 1000 + 60);
 }
@@ -481,32 +432,12 @@ export function tourKeys(): void {
   input.pressed.clear();
 }
 
-/** When the music's second playing begins (s): so that it ends with the tour. */
-const handOverAt = (): number => tourLength() - (Number.isFinite(state.music?.duration) ? state.music!.duration : MUSIC_LENGTH);
-
-/** The music's second playing begun when its time comes, faded in as the first goes out and out as the tour ends. */
-function startSecondMusic(): void {
-  const { music2, music2Gain } = state;
-  const ctx = audioContext();
-  if (!ctx || !music2 || !music2Gain || state.music2Started || state.t < handOverAt()) return;
-  state.music2Started = true;
-  music2.currentTime = 0;
-  void music2.play().catch(() => undefined);
-  const now = ctx.currentTime;
-  const length = Number.isFinite(music2.duration) ? music2.duration : MUSIC_LENGTH;
-  music2Gain.gain.cancelScheduledValues(now);
-  music2Gain.gain.setValueAtTime(0, now);
-  music2Gain.gain.linearRampToValueAtTime(TOUR.musicGain, now + TOUR.musicCross);
-  music2Gain.gain.setValueAtTime(TOUR.musicGain, now + Math.max(TOUR.musicCross, length - TOUR.musicOut));
-  music2Gain.gain.linearRampToValueAtTime(0, now + length);
-}
-
 /** The time moved by `dt` s: by the voice's clock, eased, when it plays; by its own where it doesn't. */
 export function tourAdvance(dt: number): void {
   if (state.phase === 'off') return;
   if (state.phase === 'loading') {
     state.loadingFor += dt;
-    if ((ready(state.voice) && ready(state.music) && ready(state.music2)) || state.loadingFor > LOAD_PATIENCE) {
+    if (ready(state.voice) || state.loadingFor > LOAD_PATIENCE) {
       state.phase = 'flying';
       if (state.voice && state.voice.error) state.silent = true;
       if (!state.silent) beginSound();
@@ -519,10 +450,7 @@ export function tourAdvance(dt: number): void {
     const err = voice.currentTime - state.t;
     if (Math.abs(err) > 0.25) state.t = voice.currentTime;
     else state.t += err * Math.min(1, dt * 2);
-    const music = state.music;
-    if (music && !music.paused && !music.ended && state.t < handOverAt() && Math.abs(music.currentTime - state.t) > 0.5) music.currentTime = state.t;
   }
-  if (!state.silent) startSecondMusic();
   if (state.t >= tourLength()) end(0.4);
 }
 
@@ -533,7 +461,7 @@ export function tourSeek(t: number): void {
 }
 
 /** Whether the tour still holds any sound (an element or a node of its own). */
-export const tourSoundHeld = (): boolean => !!(state.voice || state.music || state.music2 || state.nodes.length);
+export const tourSoundHeld = (): boolean => !!(state.voice || state.nodes.length);
 
 /** The lens for a window's shape: the tour's own on a wide one, wider on an upright one so a house still fits its width
  *  (a phone held upright is a third as wide as it is tall: the same lens showed a door and nothing round it). */
