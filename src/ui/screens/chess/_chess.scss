@@ -23,8 +23,18 @@
   display: grid; place-items: center; background: #a3241c; border: 2px solid #4a120d; border-radius: 6px;
   color: #fbf1d6; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); cursor: $cursor-hand; z-index: 1; }
 .ch-x:hover, .ch-x:focus-visible { background: #c02c22; color: #fff; }
+// (the button that makes the panel small, beside the X and as big, quieter; small, the panel keeps its title, its two
+// buttons and what stands, and the rest is put away: Kenneth, "you should be able to minimzize it or something")
+.ch-min { position: absolute; top: 6px; right: 48px; width: 34px; height: 34px; padding: 0 0 2px; font: 700 24px/1 sans-serif;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .06); border: 1px solid rgba($frame, .6);
+  border-radius: 6px; color: #ffe7b0; cursor: $cursor-hand; z-index: 1; }
+.ch-min:hover, .ch-min:focus-visible { background: rgba(#ffd27a, .14); border-color: #ffd27a; }
+.ch-box.ch-small { height: auto; width: 250px; }
+.ch-box.ch-small > :not(.ch-x, .ch-min, .ch-title, .ch-status) { display: none; }
+.ch-box.ch-small .ch-status { min-height: 0; }
 body.touch .ch-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: 4px; }
-body.touch .ch-box .ch-title { margin-right: calc(48px / var(--ui, 1)); }
+body.touch .ch-min { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: calc(4px + 50px / var(--ui, 1)); }
+body.touch .ch-box .ch-title { margin-right: calc(98px / var(--ui, 1)); }
 // (the title as tall as the X reaches down where the panel's top is narrow, so what's under it stands clear of the X)
 body.touch .ch-box { padding-top: calc(50px / var(--ui, 1)); }
 @media (orientation: landscape) {
@@ -33,7 +43,7 @@ body.touch .ch-box { padding-top: calc(50px / var(--ui, 1)); }
 }
 body.chess-shown #touch-village { display: none; }
 
-.ch-box .ch-title { flex: none; margin: 0 44px 0 0; font-size: 26px; line-height: 1.1; text-align: left; }
+.ch-box .ch-title { flex: none; margin: 0 84px 0 0; font-size: 26px; line-height: 1.1; text-align: left; }
 .ch-status { flex: none; margin: 0; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: var(--ink); }
 
 // --- the views: four buttons in a row, the one shown lit ---

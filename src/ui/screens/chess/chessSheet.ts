@@ -29,6 +29,8 @@ const PLAIN = '#b9a27a';
 const TOUCH_TOP = 58;
 /** the panel's height while a game is on or just over, where the screen has room (px: `.ch-box.ch-game`) */
 const GAME_HEIGHT = 620;
+/** the panel's width made small (px) */
+const SMALL_WIDTH = 250;
 /** the moves' columns: the number's width, and the gap between columns */
 const NUMBER_WIDTH = 34;
 const COLUMN_GAP = 6;
@@ -105,12 +107,31 @@ const PANEL: Sheet = [
     text: { size: 26, weight: 700, line: 1, color: '#fbf1d6', align: 'center' },
     hover: { look: { fill: '#c02c22' }, text: { color: '#fff' } },
   },
-  // (beside the X, clear of it, and as tall as it reaches down)
-  { at: '.ch-box .ch-title', box: () => ({ margin: [0, xSide() + (TOUCH() ? 4 : 10), 0, 0], minHeight: titleLeast(),
+  // (the button that makes the panel small, beside the X and as big, quieter: Kenneth, "you should be able to minimzize
+  // it or something, too in your way"; small, it's the one that makes it whole again)
+  {
+    at: '.ch-min',
+    flex: true,
+    hits: true,
+    box: () => {
+      const side = xSide();
+      return { position: 'absolute', inset: [xTop(), (TOUCH() ? 4 : 8) + side + 6, 'auto', 'auto'], width: side,
+        height: side, minWidth: 0, padding: [0, 0, 2, 0], border: 1, alignItems: 'center', justify: 'center' };
+    },
+    look: { fill: 'rgba(255,255,255,.06)', border: alpha(FRAME, 0.6), radius: 6 },
+    text: { size: 24, weight: 700, line: 1, color: PALE, align: 'center' },
+    hover: { look: { fill: alpha(GOLD, 0.14), border: GOLD } },
+  },
+  // (beside the X and the small button, clear of them, and as tall as the X reaches down)
+  { at: '.ch-box .ch-title', box: () => ({ margin: [0, xSide() * 2 + (TOUCH() ? 10 : 16), 0, 0], minHeight: titleLeast(),
     shrink: 0 }),
     text: () => ({ size: small() ? 18 : 26, line: 1.1, align: 'start' }) },
   { at: '.ch-status', box: () => ({ margin: 0, shrink: 0, minHeight: (small() ? 13 : 14) * 1.35 * 2 }),
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: INK, align: 'start' }) },
+  // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
+  { at: '.ch-box.ch-small', box: () => ({ height: 'auto', width: SMALL_WIDTH }) },
+  { at: '.ch-box.ch-small > :not(.ch-x, .ch-min, .ch-title, .ch-status)', box: { display: 'none' } },
+  { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
 ];
 
 /** The four views in a row, the one shown lit, each with its key's cap. */
@@ -235,6 +256,7 @@ export function drawChess(): void {
 /** The panel's box on the screen as the sheet lays it out (css px), drawn or not yet: the room it leaves the view. */
 export function chessBox(): { left: number; top: number } {
   const k = uiScales.ui;
+  if (document.querySelector('#chess .ch-box.ch-small')) return { left: innerWidth, top: innerHeight };
   const box = panelBox();
   const width = (box.width as number) * k;
   const margin = (box.margin as number) * k;

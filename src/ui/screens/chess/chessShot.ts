@@ -4,7 +4,7 @@
 // from the board's side, both armies seen side on; or the room as the game's own camera has it. The board is framed in
 // the part of the screen the panel leaves, as a display spot is (ui/screens/curioSpot/spotShot.ts), and
 // `core/renderer.ts`'s `stageCamera` glides the camera to it.
-import { Vec3 } from '../../../engine/api/index.ts';
+import { Quat, Vec3 } from '../../../engine/api/index.ts';
 import type { Shot } from '../../../core/renderer';
 import { boardWorld, sideOf } from '../../../world/chessTable';
 import type { Colour } from '../../../chess/rules';
@@ -30,12 +30,13 @@ const SHOT = { back: 0.66, over: 0.5, keep: 0.47, high: 1.9, nudge: 0.004, out: 
 
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
-/** The shot for `view` from `side`'s side of the board (null: the room's own camera), framed in what `covered`
- *  leaves of a screen `aspect` wide. */
-export function chessShot(view: ChessView, side: Colour, aspect: number, covered: Covered): Shot | null {
+/** The shot for `view` from `side`'s side of the board (null: the room's own camera; `side` null, both stools taken
+ *  by others, the seat's view is the side's), framed in what `covered` leaves of a screen `aspect` wide. */
+export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered): Shot | null {
   if (view === 'room') return null;
+  if (view === 'seat' && !side) view = 'side';
   const aim = boardWorld();
-  const s = sideOf(side);
+  const s = sideOf(side ?? 'w');
   const pos = aim.clone();
   let fov: number = SHOT.fov;
   if (view === 'seat') pos.set(aim.x + s.x * SHOT.back, aim.y + SHOT.over, aim.z + s.z * SHOT.back);
@@ -46,8 +47,13 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
     fov = (360 / Math.PI) * Math.atan(SHOT.keep / (2 * SHOT.high * free));
     pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.high, aim.z + s.z * SHOT.nudge);
   }
-  // (from the player's left hand: his own army on the screen's right, the other's on its left)
-  else pos.set(aim.x - s.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + s.x * SHOT.out);
+  // (from the board's h-file side whoever looks, black's left hand and white's right: the candle and the watcher's stool
+  // stand by its a-file, and from there the candle stood before the board, "Side view should be form other side where
+  // candle not blocking anything", Kenneth's; past the catches, the pieces taken seen beside the board)
+  else {
+    const b = sideOf('b');
+    pos.set(aim.x - b.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + b.x * SHOT.out);
+  }
   // (the board set in the middle of what the panel leaves: from the seat and the side the look turned off it,
   // `spotShot`'s turn; from overhead the whole shot slid over instead, since a look turned that far off straight down
   // would roll the picture round, the player's side no longer at its foot)
@@ -61,4 +67,67 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
     .addScaledVector(_down, far * half * covered.foot);
   if (view === 'top') pos.add(shift);
   return { pos, look: aim.clone().add(shift), fov };
+}
+
+// --- the camera's way from one shot to the next ------------------------------------------------------------------
+
+/**
+ * How the camera goes from where it is to a shot (Kenneth: "cam has trouble adjusting to the scene, zooms in too early,
+ * does too many turn, its nausiating", "stop rotating the board a bunch of times, especially when going in top down").
+ * The renderer's own glide eased where the camera stood and the point it looked at each toward the shot apart, most of
+ * the way in the first half second: it rushed in at once, and going over the board, straight down, the look's way
+ * round was settled by the few millimetres it stood off the middle, so the board spun as those passed through it.
+ * Now each shot is a place round the point looked at (its way round, how far up, how far off, the view's width), and
+ * the camera goes round that point from where it is to where it's going: the shorter way round, once, in one eased
+ * move (`smoother`), there in `LONG.least` s and up to `LONG.most` for half a turn, the view narrowing only as it
+ * arrives. Overhead its way round is the player's side, so the board comes down under it with his side at the foot,
+ * and doesn't turn.
+ */
+const LONG = { least: 0.7, most: 1.1 } as const;
+/** how far into the move (0 to 1) the view starts to narrow or widen */
+const NARROW_FROM = 0.35;
+
+interface Pose { look: Vec3; yaw: number; pitch: number; dist: number; fov: number }
+const poseFrom = (pos: Vec3, look: Vec3, fov: number): Pose => {
+  const off = pos.clone().sub(look), dist = Math.max(0.05, off.length());
+  return { look: look.clone(), yaw: Math.atan2(off.z, off.x), pitch: Math.asin(Math.max(-1, Math.min(1, off.y / dist))), dist, fov };
+};
+const smoother = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+/** an angle's change the shorter way round (rad) */
+const turnOf = (from: number, to: number): number => ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
+let glideFrom: Pose | null = null, glideTo: Pose | null = null, glideAt = 0, glideLong = 0;
+
+/** The camera set going to `shot` from where `cam` stands now (`cut`: there at once). */
+export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat; fov: number }, now: number, cut: boolean): void {
+  const to = poseFrom(shot.pos, shot.look, shot.fov);
+  if (cut) { glideFrom = glideTo = to; glideLong = 0; return; }
+  // (from where the camera is, mid-move too: what it looks at taken as far off as the board)
+  const fwd = new Vec3(0, 0, -1).applyQuaternion(cam.quaternion);
+  const far = Math.max(0.3, cam.position.distanceTo(shot.look));
+  const from = poseFrom(cam.position, cam.position.clone().addScaledVector(fwd, far), cam.fov);
+  // (straight down or up the way round is undefined: the one it's going to kept)
+  if (Math.abs(from.pitch) > 1.55) from.yaw = to.yaw;
+  const turn = Math.min(1, Math.abs(turnOf(from.yaw, to.yaw)) / Math.PI + Math.abs(to.pitch - from.pitch) / Math.PI);
+  glideFrom = from;
+  glideTo = to;
+  glideAt = now;
+  glideLong = LONG.least + (LONG.most - LONG.least) * turn;
+}
+
+/** Whether the camera is on its way to a shot. */
+export const cameraGliding = (now: number): boolean => !!glideTo && now - glideAt < glideLong * 1000;
+
+/** Where the camera is on its way, as a shot to stand on (followed at once: the way's own easing is the glide). */
+export function cameraNow(now: number): Shot | null {
+  if (!glideTo || !glideFrom) return null;
+  const t = glideLong > 0 ? Math.min(1, (now - glideAt) / (glideLong * 1000)) : 1;
+  const k = smoother(t), z = smoother(Math.max(0, (t - NARROW_FROM) / (1 - NARROW_FROM)));
+  const a = glideFrom, b = glideTo;
+  const look = a.look.clone().lerp(b.look, k);
+  const yaw = a.yaw + turnOf(a.yaw, b.yaw) * k, pitch = a.pitch + (b.pitch - a.pitch) * k;
+  const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k);
+  const pos = new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
+    .multiplyScalar(dist).add(look);
+  return { pos, look, fov: a.fov + (b.fov - a.fov) * z, glide: 1e4 };
 }
