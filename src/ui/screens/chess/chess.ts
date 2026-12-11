@@ -98,7 +98,9 @@ function covered(): Covered {
 function aim(cut = false): void {
   if (!chessOpen()) return;
   stageCamera(chessShot(view, mySide(chessMatch()), G.camera.aspect, covered()), cut || reduced());
-  G.player.show(view !== 'seat');
+  // (the hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
+  // side he stood in the way, his staff's head over the board's corner from above and his shoulder half the side view)
+  G.player.show(view === 'room');
   for (const b of document.querySelectorAll<HTMLElement>('#chess .ch-view')) b.classList.toggle('on', b.dataset.view === view);
 }
 
