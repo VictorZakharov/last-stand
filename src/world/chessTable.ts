@@ -1,6 +1,6 @@
 // The tavern's chess table (Kenneth: "a way to play a board game like chess ... at the tavern at a table, the round one"):
-// a board laid on the small round table in the middle of the room, its carved pieces the Carved Chess Set's own
-// (world/decor/chessSet.ts) a size up, and two of its stools set facing each other across it, white's and black's, the
+// a board laid on the small round table in the middle of the room, its pieces a Staunton set of their own
+// (world/chessPieces.ts), and two of its stools set facing each other across it, white's and black's, the
 // third left to whoever watches. The board's squares and frame stand still with the room; the pieces are made as the
 // room is built, every kind of each side and a spare queen or two, hidden until a game shows them (built with the room,
 // the warm-up compiles them with it: nothing compiles mid-game), and set out from a position (`showPosition`).
@@ -8,19 +8,19 @@
 import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import { fineMats, slab } from './decorKit';
-import { carvedPiece, type Kind as CarvedKind } from './decor/chessSet';
+import { chessPiece } from './chessPieces';
 import { keepApart } from './rooms';
 import { mergeChildren } from './props';
 import { SEAT, seatTopAt, type Seat, type SeatSpot } from './seats';
 import type { Colour, Kind, Piece } from '../chess/rules';
 
-/** a square's side (m), the frame's breadth round them and the board's thickness, and how much bigger the pieces are
- *  than the curio's (a king 13 cm tall, a pawn's foot 3.7 cm across a 4.6 cm square) */
-export const BOARD = { sq: 0.046, frame: 0.024, thick: 0.012, inlay: 0.002, scale: 1.6 } as const;
+/** a square's side (m), the frame's breadth round them, the board's thickness and its squares' over it (the pieces'
+ *  bases, 2.5 to 3.1 cm across, fill about two thirds of a square: world/chessPieces.ts) */
+export const BOARD = { sq: 0.046, frame: 0.024, thick: 0.012, inlay: 0.002 } as const;
 /** how far a sat player's feet come in under the table from his stool (m), and how far over its middle his hips are */
 const SAT = { feet: 0.3, hips: 0.03 } as const;
 
-const CARVED: Record<Kind, CarvedKind> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const NAMES: Record<Kind, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 /** how many of each kind each side has made with the room: a game's own and a queen or two more for promotions (any
  *  other promotion made as it comes: the same materials and shapes as these, nothing new to compile) */
 const MADE: Record<Kind, number> = { p: 8, n: 2, b: 2, r: 2, q: 3, k: 1 };
@@ -130,9 +130,8 @@ function takePiece(board: Node, p: Piece, fresh = false): Node {
     const free = list.find((n) => !n.userData.used);
     if (free) return free;
   }
-  const n = carvedPiece(CARVED[p.k], p.c === 'w' ? 1 : -1);
-  n.name = `chess ${p.c === 'w' ? 'white' : 'black'} ${CARVED[p.k]}`;
-  n.scale.setScalar(BOARD.scale);
+  const n = chessPiece(p.k, p.c === 'w');
+  n.name = `chess ${p.c === 'w' ? 'white' : 'black'} ${NAMES[p.k]}`;
   // (its parts drawn as one a material, a piece two or three draws; casting no shadow of its own, as small as it is:
   // each in a lamp's shadow maps was a draw a face of them, 32 of them; and it moves: out of the room's merge)
   mergeChildren(n);
