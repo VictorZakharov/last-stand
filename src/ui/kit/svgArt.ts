@@ -5,7 +5,7 @@
 import { followOnAll, readUnlaid } from './sheetDirty';
 import { countLayoutRead } from './kitCounts';
 import { kitFrame } from './kitCounts';
-import { fontsLoaded, withFonts } from './inlineFonts';
+import { fontsLoaded, fontsLoading, withFonts } from './inlineFonts';
 import { FRAME, alpha } from './theme';
 
 /** the paint an icon takes from the stylesheet, as written on its clone */
@@ -14,8 +14,8 @@ const PAINT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linej
 const TYPE = ['font-size', 'font-weight', 'font-family'] as const;
 
 const images = new Map<string, HTMLImageElement>();
-/** the pictures still loading */
-const loading = new Set<Promise<void>>();
+/** the pictures still loading, each with what it is (said when the lab's wait for them runs out: `stillLoading`) */
+const loading = new Map<Promise<void>, () => string>();
 const markups = new WeakMap<SVGSVGElement, { look: string; markup: string; inlined?: string }>();
 /** standalone markups for `.item-icon` SVGs (both full-colour icons and `.placeholder` silhouettes), keyed by raw SVG
  *  markup and placeholder opacity: their paint is inline attributes + shared `<defs>`, so they need no
@@ -158,7 +158,8 @@ export function svgArt(svg: SVGSVGElement): { key: string; image: HTMLImageEleme
       shown.addEventListener('load', () => resolve(), { once: true });
       shown.addEventListener('error', () => resolve(), { once: true });
     }).finally(() => loading.delete(loaded));
-    loading.add(loaded);
+    const owner = svg.closest('[id]')?.id;
+    loading.set(loaded, () => `a picture of the page's svg${owner ? ` in #${owner}` : ''} (${look})`);
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
     images.set(markup, image);
   }
@@ -174,10 +175,11 @@ function unready(): { key: string; image: null } {
 }
 
 /** `made` counts as a picture still loading until it settles: one made off the main thread (the bottom bar's
- *  sculpted pieces, in a worker), which comes on the browser's time as a loading one does. */
-export function waitsFor(made: Promise<void>): void {
+ *  sculpted pieces, in a worker), which comes on the browser's time as a loading one does. `what` says what it
+ *  waits for, as it stands when asked (`stillLoading`). */
+export function waitsFor(made: Promise<void>, what: () => string): void {
   const waited: Promise<void> = made.finally(() => loading.delete(waited));
-  loading.add(waited);
+  loading.set(waited, what);
 }
 
 /** Once every picture asked for has loaded (the lab's, before it pictures the screen: a picture loads on the
@@ -186,6 +188,13 @@ export async function picturesLoaded(): Promise<boolean> {
   // (a text's fonts first: its picture is asked for only the frame after they've come)
   const fonts = await fontsLoaded();
   if (!loading.size) return fonts;
-  while (loading.size) await Promise.all([...loading]);
+  while (loading.size) await Promise.all([...loading.keys()]);
   return true;
+}
+
+/** What `picturesLoaded` still waits for, a line each: the fonts still loading, the pictures, and what else asked
+ *  to be waited for (the lab names them when its wait runs out: one that never settled hung a command till its
+ *  time-out, naming nothing, VictorZakharov/last-stand#1268). */
+export function stillLoading(): string[] {
+  return [...fontsLoading().map((face) => `the font ${face}`), ...[...loading.values()].map((what) => what())];
 }

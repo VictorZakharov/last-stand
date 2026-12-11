@@ -213,6 +213,10 @@ const INPUT_WAIT_MS = 10000;
 const KIT_FRAMES = 3;
 /** rounds of waiting for the kit's pictures before a screen: a font, then the picture made with it */
 const PICTURE_ROUNDS = 4;
+/** the longest a round waits for the kit's pictures, ms of the browser's own clock: past it the screen fails, naming
+ *  what still loads (a wait that never ended hung the command till its time-out, naming nothing: on a dense screen
+ *  after a switch of level, VictorZakharov/last-stand#1268) */
+const PICTURES_MOST_MS = 30_000;
 /** the most frames waited for the kit to make what it shows (a hero's page of the guide takes some 8) */
 const MOST_MAKING_FRAMES = 60;
 
@@ -317,10 +321,27 @@ interface KitDrawn {
   elementUnder(x: number, y: number): Element | null;
   /** once the kit's pictures asked for have loaded; whether any was loading (a tree from before it has none) */
   picturesLoaded?(): Promise<boolean>;
+  /** what that wait still waits for, a line each (a tree from before #1268 has none) */
+  stillLoading?(): string[];
   /** whether it's still making what it shows a few frames' worth at a time (a tree from before it makes it whole) */
   stillMaking?(): boolean;
 }
 const KIT_DRAWN = Object.values(import.meta.glob<KitDrawn>('../../../src/ui/kit/drawn.ts', { eager: true }))[0];
+
+/** Once the kit's pictures asked for have loaded (`picturesLoaded` in src/ui/kit/svgArt.ts); whether any was
+ *  loading. Throws, naming what still loads, if they haven't in `PICTURES_MOST_MS` of the browser's own time. */
+async function picturesLoaded(): Promise<boolean> {
+  const loaded = KIT_DRAWN?.picturesLoaded?.();
+  if (!loaded) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((resolve) => (timer = setTimeout(() => resolve('late'), PICTURES_MOST_MS)));
+  const came = await Promise.race([loaded, late]).finally(() => clearTimeout(timer));
+  if (came !== 'late') return came;
+  const still = KIT_DRAWN?.stillLoading?.() ?? [];
+  const named = still.length ? still.join('; ') : 'what, this tree doesn\'t say';
+  throw new Error(`lab: screen: the kit's pictures still loading after ${PICTURES_MOST_MS / 1000} s: ${named}`);
+}
+
 const RUN_PHASES = Object.values(import.meta.glob<RunPhaseModule>('../../../src/world/runPhase.ts', { eager: true }));
 
 /**
@@ -1104,7 +1125,7 @@ export class Lab {
     const clip = around === undefined ? undefined : clipOf(around);
     // (the kit's pictures load on the browser's time: drawn once they have; a text's picture waits for its font
     // first, and is asked for in the frames after it came, so asked again)
-    for (let round = 0; round < PICTURE_ROUNDS && await KIT_DRAWN?.picturesLoaded?.(); round++) {
+    for (let round = 0; round < PICTURE_ROUNDS && await picturesLoaded(); round++) {
       await this.step(KIT_FRAMES);
     }
     await this.madeWhole();

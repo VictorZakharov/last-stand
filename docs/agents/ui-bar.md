@@ -103,7 +103,13 @@ Touch keeps main's two pills in the top left corner with a gloss (`barFrames.ts`
   and its pictures): `lab ui` hung for good after a narrow row and back. **While the window's size moves they're
   asked one at a time** (`ask(false)` from `take`, the scale drawn first; whole once it stands, by `want`'s timer):
   asked whole as each piece came, a drag queued a set for every scale it passed, and the worker takes its jobs in
-  order and can't cancel one, so the last size's came last (#1236, `docs/agents/ui-resize.md`).
+  order and can't cancel one, so the last size's came last (#1236, `docs/agents/ui-resize.md`). **One held back
+  so is asked for once the scale has stood its moment** (`askOnceStood`, `SETTLE_MS`): left to `want`'s timer
+  alone, a piece that came while the size moved, its scale wanted already, stranded the rest for good, none being
+  made and no wait set, and the lab's wait for every piece never ended. In the lab it was likelier: `sizeMoving`
+  reads the page's clock, which stands still between the lab's frames, so it said moving the whole of
+  `lab.screen`'s wait (VictorZakharov/last-stand#1268; `tools/lab/test/barPieceStore.test.mjs`). The wait says
+  what it still waits for (`piecesComing`: the pieces wanted and being made, a wait set or none, the size).
 - **The bag's room is held through a change of the window** (`roomNow` in `bottomBar.ts`): the bar with the bag
   open stands in the room the bag's panel leaves, read off the panel's box as last laid out, which for the frames
   after the window's size or the bag changes is the window before's. The bar was made for that room, drawn a

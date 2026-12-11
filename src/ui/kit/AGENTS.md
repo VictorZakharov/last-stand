@@ -320,7 +320,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   room takes none (its backdrop's beneath), so its link, arrows, names and Back each say so.
 - **A picture of the page's SVG loads on the browser's time** (`svgArt`): the trees follow again as it loads, and
   the lab waits for any still loading before picturing the screen (`picturesLoaded`, `lab.screen`): a tree at rest
-  never drew the hero's name or the arrows.
+  never drew the hero's name or the arrows. Each wait carries what it is (a font, an svg's picture and its element,
+  `waitsFor`'s own line), and `lab.screen` waits 30 s of the browser's time at the most, then fails naming what
+  still loads (`stillLoading`): one that never settled hung the command till its time-out, naming nothing (#1268).
 - **An element's coming in is its rule's `enters`** (CSS's `animation: name time curve` whose `from` sets an
   opacity or a `translate`: the modals' `pop`, the save slots' `sv-in`, the hero's card's `hs-in`, the loadout's
   book): played as the element takes the rule or shows again, on CSS's curves, the tree following on while it plays
