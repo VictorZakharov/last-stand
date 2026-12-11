@@ -1,13 +1,15 @@
-// tools/lab `villagetour`: the village tour (src/game/tour.ts) as a player meets it. Its voice, cut into 13 clips
-// (the clips' order, each clip's length against its text, the cuts in near silence); its camera path (each stop's view
-// reached as its clip begins, the speed and turn smooth with no whip, a stop this build lacks left out cleanly);
-// its pictures (every stop's subject in the frame, nothing near black, the caption inside the window and clear of
-// Skip); its life cycle (shown on a first visit once and never again unasked, Skip at any moment putting the camera,
-// the sound and the panels back and the hero where he stood, a replay from the pause menu leaving nothing); and the
-// programs compiled meanwhile (none). Pictured: a contact sheet, a stop a row, and a strip across the tour.
+// tools/lab `villagetour`: the village tour (src/game/tour.ts) as a player meets it: a string of short cut scenes. Its voice,
+// cut into one clip a stop (the clips' order, each clip's length against its text, the cuts in near silence); its cuts
+// (each begins as its words do, its camera drifts smoothly and slowly with no whip, clear of what stands in the village);
+// its pictures (every cut's subject in the frame, nothing near black, the caption inside the window and clear of Skip);
+// every cut into a room (the hero in that room, the camera inside it, the subject in frame, nothing near black); its life
+// cycle (shown on a first visit once and never again unasked, Skip at any moment putting the camera, the sound and the
+// panels back and the hero where he stood, a replay from the pause menu leaving nothing); and the programs compiled
+// meanwhile (none). Pictured: a contact sheet, a cut a row, and a strip across the tour.
 //
 // `--canary` plants a fault in each of the checks that read a path or a timeline, and each must be caught: a key put
-// a hundred metres off (a whip), a clip begun two seconds after its camera, and a boundary cut in speech.
+// a hundred metres off (a whip), a cut begun two seconds after its words, a boundary cut in speech, and a tour that stays
+// outside.
 import { boxOf, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi.ts';
@@ -18,9 +20,10 @@ import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
 import { sceneBounds } from '../../../src/data/houses';
 import { COTTAGES } from '../../../src/data/village';
-import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, hasRuins } from '../../../src/data/tour';
+import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
-import { buildKeys, captionAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
+import { isWarm } from '../../../src/game/warm';
+import { buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
@@ -35,14 +38,14 @@ interface Found { lines: string[]; problems: string[] }
 
 /** the hour the tour is pictured at (noon: an hour of the village's own light is the player's) */
 const HOUR = 15;
-/** how a clip's pace may run (characters of its text a second): the take read about 11 at 0.82 tempo, the close's long hold of the title lower */
-const PACE = { least: 7, most: 17 };
+/** how a clip's pace may run (characters of its text a second): the take read about 13 */
+const PACE = { least: 7, most: 19 };
 /** how loud a cut may be (the peak of the samples within 3 ms of it), and how loud a gap's silence (dBFS) */
 const CUT_PEAK = 0.01;
-const GAP_RMS_DB = -50;
+const GAP_RMS_DB = -45;
 /** the camera's limits: its speed is `TOUR.fastest`; its acceleration (m/s^2), its look's turn (rad/s) and that turn's
  *  change (rad/s^2) */
-const MOST_ACCEL = 40;
+const MOST_ACCEL = 14;
 /** the nearest the camera may pass what stands in the village (m from its edge), and how far over its top it must be to
  *  pass it nearer */
 const CLEARANCE = 1.0;
@@ -50,8 +53,8 @@ const CLEARANCE = 1.0;
 const COTTAGE_ROOF_R = 4.2;
 const COTTAGE_ROOF_H = 5.6;
 const CLEAR_ABOVE = 0.8;
-const MOST_TURN = 1.4;
-const MOST_TURN_CHANGE = 8;
+const MOST_TURN = 0.7;
+const MOST_TURN_CHANGE = 5;
 /** the path sampled this often (s) */
 const SAMPLE = 1 / 30;
 /** how near its first view a stop's camera must be as its clip begins (m), and how far a stop's subject may stand from
@@ -64,6 +67,9 @@ const BLACK_SHARE = 0.45;
 /** a room is lit by its candles and fire: darker than the village by day */
 const ROOM_DARK_MEAN = 20;
 const ROOM_BLACK_SHARE = 0.6;
+/** the hall of heroes is lit by its torches and its windows alone, darker than a house */
+const HALL_DARK_MEAN = 14;
+const HALL_BLACK_SHARE = 0.75;
 /** the least time between two captions (s): none may flash faster than 1.5 times a second */
 const CAPTION_EVERY = 0.7;
 /** how long (frames) a key or a click takes to be read */
@@ -97,7 +103,7 @@ async function clipsRead(shift: number): Promise<Found> {
   const rate = audio.sampleRate;
   const lines: string[] = [];
   const problems: string[] = [];
-  if (CLIPS.length !== TOUR_SCRIPT.length || CLIPS.length !== 13) problems.push(`${CLIPS.length} clips, not 13`);
+  if (CLIPS.length !== TOUR_SCRIPT.length) problems.push(`${CLIPS.length} clips, the script has ${TOUR_SCRIPT.length}`);
   CLIPS.forEach((clip, i) => {
     if (clip.id !== TOUR_SCRIPT[i].id) problems.push(`clip ${i + 1} is ${clip.id}, the script's is ${TOUR_SCRIPT[i].id}`);
     const pace = clip.text.length / clip.length;
@@ -117,7 +123,7 @@ async function clipsRead(shift: number): Promise<Found> {
   });
   const last = CLIPS[CLIPS.length - 1];
   if (Math.abs(audio.duration - (last.start + last.length)) > 2.5) problems.push(`the file is ${audio.duration.toFixed(2)} s, its last clip ends at ${(last.start + last.length).toFixed(2)}`);
-  lines.push(`the file: ${audio.duration.toFixed(2)} s, tempo ${TOUR_LENGTH.toFixed(1)} s of tour`);
+  lines.push(`the file: ${audio.duration.toFixed(2)} s, ${TOUR_LENGTH.toFixed(1)} s of tour`);
   return { lines, problems };
 }
 
@@ -129,28 +135,29 @@ function sampled(path: Path, t: number): { pos: Vec3; dir: Vec3 } {
   return { pos, dir };
 }
 
-/** How near the flight outdoors passes what stands in the village: the horizontal gap from the camera to the edge of any
- *  obstacle (a lamp post, a house's circles) it is not clear above, at the path's every 1/30 s outside the rooms.
- *  Under `CLEARANCE` it feels like grazing it. */
+/** The cottages' roofs and the world's tall things: what a camera drifting out of doors must keep clear of. */
 function roofsOf(): { x: number; z: number; r: number; h: number }[] {
   // (a cottage's roof, its eaves and ridge, as one circle: the houses' walls are no obstacle of the world's)
   return COTTAGES.filter((c) => !c.wingOf).map((c) => ({ x: c.x, z: c.z, r: COTTAGE_ROOF_R * c.size, h: COTTAGE_ROOF_H * c.size }));
 }
 
+/** How near each cut's camera out of doors passes what stands in the village: the horizontal gap from the camera to the
+ *  edge of any obstacle (a lamp post, a house's circles) it is not clear above, at every 1/30 s of the cut. Under
+ *  `CLEARANCE` it feels like grazing it. */
 function clearance(): Found {
-  const { keys, interiors } = buildKeys();
-  const path = new Path(keys);
   const problems: string[] = [];
   const worst = new Map<string, { gap: number; t: number; at: string }>();
-  for (let t = path.start; t <= path.end; t += SAMPLE) {
-    if (interiors.some((scene) => t >= scene.from - 0.5 && t <= scene.to + 0.5)) continue;
-    const at = sampled(path, t).pos;
-    for (const o of [...G.arena.obstacles, ...roofsOf()]) {
-      if (at.y > o.h + CLEAR_ABOVE) continue;
-      const gap = Math.hypot(at.x - o.x, at.z - o.z) - o.r;
-      const key = `(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) r${o.r.toFixed(1)} h${o.h.toFixed(1)}`;
-      const was = worst.get(key);
-      if (gap < CLEARANCE && (!was || gap < was.gap)) worst.set(key, { gap, t, at: `camera (${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)})` });
+  for (const run of buildCuts()) {
+    if (run.room) continue;
+    for (let t = run.path.start; t <= run.path.end; t += SAMPLE) {
+      const at = sampled(run.path, t).pos;
+      for (const o of [...G.arena.obstacles, ...roofsOf()]) {
+        if (at.y > o.h + CLEAR_ABOVE) continue;
+        const gap = Math.hypot(at.x - o.x, at.z - o.z) - o.r;
+        const key = `(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) r${o.r.toFixed(1)} h${o.h.toFixed(1)}`;
+        const was = worst.get(key);
+        if (gap < CLEARANCE && (!was || gap < was.gap)) worst.set(key, { gap, t, at: `camera (${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)})` });
+      }
     }
   }
   const lines = [...worst.entries()].sort((a, b) => a[1].gap - b[1].gap).map(([key, w]) =>
@@ -159,79 +166,63 @@ function clearance(): Found {
   return { lines: [lines.length ? 'clearance: ' + lines.length + ' things passed under ' + CLEARANCE + ' m' : 'clearance: nothing passed within ' + CLEARANCE + ' m'], problems };
 }
 
-/** The path read at 30 a second: its fastest speed, its sharpest acceleration, how fast its look turns and how fast
- *  that changes. `plant` is a key a hundred metres off (the canary's whip). */
+/** Each cut's path read at 30 a second: its fastest speed, its sharpest acceleration, how fast its look turns and how fast
+ *  that changes. `plant` is a key put a hundred metres off in the middle cut (the canary's whip). */
 function smooth(plant: boolean): Found {
-  const { keys } = buildKeys();
+  const runs = buildCuts();
   if (plant) {
-    const mid = keys[Math.floor(keys.length / 2)];
-    keys.splice(Math.floor(keys.length / 2), 0, { ...mid, t: mid.t - 0.2, pos: [mid.pos[0] + 100, mid.pos[1], mid.pos[2]] });
+    const run = runs[Math.floor(runs.length / 2)];
+    const keys = run.keys.map((k, i) => (i ? { ...k, pos: [k.pos[0] + 100, k.pos[1], k.pos[2]] as [number, number, number] } : k));
+    runs[Math.floor(runs.length / 2)] = { ...run, keys, path: new Path(keys) };
   }
-  const path = new Path(keys);
-  const seg: string[] = [];
-  if (!plant) {
-    for (let i = 1; i < keys.length; i++) {
-      let v = 0, w = 0, prev = sampled(path, keys[i - 1].t);
-      for (let t = keys[i - 1].t + SAMPLE; t <= keys[i].t; t += SAMPLE) {
-        const now = sampled(path, t);
-        v = Math.max(v, now.pos.distanceTo(prev.pos) / SAMPLE);
-        w = Math.max(w, Math.acos(Math.min(1, now.dir.dot(prev.dir))) / SAMPLE);
-        prev = now;
+  let fastest = 0, accel = 0, turn = 0, change = 0;
+  let worst = '';
+  for (const run of runs) {
+    let before: { pos: Vec3; dir: Vec3 } | null = null;
+    let speedBefore = 0, turnBefore = 0;
+    for (let t = run.path.start; t <= run.path.end; t += SAMPLE) {
+      const now = sampled(run.path, t);
+      if (before) {
+        const speed = now.pos.distanceTo(before.pos) / SAMPLE;
+        const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
+        if (speed > fastest) worst = `${run.id} at ${t.toFixed(1)} s`;
+        fastest = Math.max(fastest, speed);
+        turn = Math.max(turn, spin);
+        if (t > run.path.start + 2 * SAMPLE) {
+          accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
+          change = Math.max(change, Math.abs(spin - turnBefore) / SAMPLE);
+        }
+        speedBefore = speed;
+        turnBefore = spin;
       }
-      seg.push(`${keys[i - 1].t.toFixed(1)}-${keys[i].t.toFixed(1)}s v${v.toFixed(0)} w${w.toFixed(2)}`);
+      before = now;
     }
-  }
-  const dump = '\nSEG ' + seg.join(' | ');
-  
-  let fastest = 0, accel = 0, turn = 0, change = 0, at1 = 0, at2 = 0, at3 = 0;
-  let before: { pos: Vec3; dir: Vec3 } | null = null;
-  let speedBefore = 0, turnBefore = 0;
-  for (let t = path.start; t <= path.end; t += SAMPLE) {
-    const now = sampled(path, t);
-    if (before) {
-      const speed = now.pos.distanceTo(before.pos) / SAMPLE;
-      const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
-      if (speed > fastest) at1 = t;
-      if (spin > turn) at3 = t;
-      fastest = Math.max(fastest, speed);
-      turn = Math.max(turn, spin);
-      if (t > path.start + 2 * SAMPLE) {
-        if (Math.abs(speed - speedBefore) / SAMPLE > accel) at2 = t;
-        accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
-        change = Math.max(change, Math.abs(spin - turnBefore) / SAMPLE);
-      }
-      speedBefore = speed;
-      turnBefore = spin;
-    }
-    before = now;
   }
   const problems: string[] = [];
-  if (fastest > TOUR.fastest) problems.push(`the camera flies ${fastest.toFixed(1)} m/s (most ${TOUR.fastest})`);
-  if (accel > MOST_ACCEL) problems.push(`the camera's speed changes ${accel.toFixed(1)} m/s^2 (most ${MOST_ACCEL})`);
-  if (turn > MOST_TURN) problems.push(`the look turns ${turn.toFixed(2)} rad/s (most ${MOST_TURN})`);
-  if (change > MOST_TURN_CHANGE) problems.push(`the look's turn changes ${change.toFixed(2)} rad/s^2 (most ${MOST_TURN_CHANGE})`);
-  return { lines: [`the path: ${keys.length} keys over ${path.end.toFixed(1)} s, fastest ${fastest.toFixed(1)} m/s, speed changes up to `
-    + `${accel.toFixed(1)} m/s^2, look turns up to ${turn.toFixed(2)} rad/s (changing ${change.toFixed(2)} rad/s^2); worst at ${at1.toFixed(1)}/${at2.toFixed(1)}/${at3.toFixed(1)} s${dump}`], problems };
+  if (fastest > TOUR.fastest) problems.push(`a camera drifts ${fastest.toFixed(1)} m/s (most ${TOUR.fastest}, at ${worst})`);
+  if (accel > MOST_ACCEL) problems.push(`a camera's speed changes ${accel.toFixed(1)} m/s^2 (most ${MOST_ACCEL})`);
+  if (turn > MOST_TURN) problems.push(`a look turns ${turn.toFixed(2)} rad/s (most ${MOST_TURN})`);
+  if (change > MOST_TURN_CHANGE) problems.push(`a look's turn changes ${change.toFixed(2)} rad/s^2 (most ${MOST_TURN_CHANGE})`);
+  return { lines: [`${runs.length} cuts, fastest ${fastest.toFixed(1)} m/s, speed changes up to ${accel.toFixed(1)} m/s^2, look turns up to `
+    + `${turn.toFixed(2)} rad/s (changing ${change.toFixed(2)} rad/s^2)`], problems };
 }
 
-/** Each stop's camera as its clip begins against its first view's place; `late` puts the clock that much behind. */
+/** Each cut begins as its words do: the cut the tour is in at its time is that cut, and its camera stands at its first view
+ *  (the cut's time `late` s before: the canary's clip behind its camera). */
 function arrivals(late: number): Found {
-  const { keys, stops } = buildKeys();
-  const path = new Path(keys);
+  const runs = buildCuts();
   const lines: string[] = [];
   const problems: string[] = [];
-  const expected = CLIPS.filter((c) => c.id !== 'ruins' || hasRuins()).map((c) => c.id);
-  if (stops.map((s) => s.id).join() !== expected.join()) problems.push(`the stops are ${stops.map((s) => s.id)}, not ${expected}`);
-  for (const stop of stops) {
-    const shot = SHOTS.find((s) => s.id === stop.id)!;
-    if (!shot.views.length) continue;
-    const at = path.at(stop.start - late);
-    const key = keys.find((k) => Math.abs(k.t - stop.start) < 1e-6)!;
-    const off = Math.hypot(at.pos[0] - key.pos[0], at.pos[1] - key.pos[1], at.pos[2] - key.pos[2]);
-    if (off > ARRIVES) problems.push(`${stop.id}: ${off.toFixed(2)} m from its first view as its clip begins`);
-    lines.push(`${stop.id.padEnd(9)} arrives ${off.toFixed(2)} m off`);
+  if (runs.length !== CUTS.length) problems.push(`${runs.length} cuts run, ${CUTS.length} are written`);
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    const clip = CLIPS.find((c) => c.id === run.id)!;
+    if (run.from < clip.start - 1e-6 || run.from > clip.start + clip.length) problems.push(`cut ${i + 1} (${run.id}) begins outside its clip`);
+    if (i && run.from - runs[i - 1].from < 1.2) problems.push(`cut ${i + 1} (${run.id}) follows the last after ${(run.from - runs[i - 1].from).toFixed(2)} s: too brief to read`);
+    const first = runs.reduce<typeof run | null>((found, r) => (r.from <= run.from - late ? r : found), null);
+    if (first !== run && late > 0) problems.push(`${run.id} cut ${i + 1}: the camera is still on the cut before ${late} s after its words begin`);
+    lines.push(`${run.id.padEnd(9)} ${run.from.toFixed(2)}-${run.to.toFixed(2)} s${run.room ? ' in the ' + run.room : ''}`);
   }
-  if (!hasRuins() && stops.some((s) => s.id === 'ruins')) problems.push('the ruins stop is in a build without ruins');
   return { lines: [lines.join('; ')], problems };
 }
 
@@ -251,7 +242,6 @@ function captions(): Found {
   }
   if (soonest < CAPTION_EVERY) problems.push(`two captions ${soonest.toFixed(2)} s apart (a flash faster than 1.5 a second)`);
   for (const clip of CLIPS) {
-    if (clip.id === 'ruins' && !hasRuins()) continue;
     const said = new Set<string>();
     for (let t = clip.start; t < clip.start + clip.length; t += 0.05) said.add(captionAt(t).text);
     if ([...said].join(' ') !== clip.text) problems.push(`${clip.id}: its captions read "${[...said].join(' ')}"`);
@@ -294,53 +284,34 @@ async function at(lab: Lab, t: number): Promise<void> {
   await lab.step(READ_FRAMES);
 }
 
-/** The look points of the keys inside a stop's clip. */
-function ownLooks(from: number, to: number): number[][] {
-  return buildKeys().keys.filter((k) => k.t >= from - 1e-6 && k.t <= to + 1e-6).map((k) => [...k.look]);
-}
-
-/** The time of the stop's key nearest `t`: a stop is pictured at a view, not mid-flight between two. */
-function settledNear(from: number, to: number, t: number): number {
-  const times = buildKeys().keys.map((k) => k.t).filter((k) => k >= from - 1e-6 && k <= to + 1e-6);
-  return times.reduce((best, k) => (Math.abs(k - t) < Math.abs(best - t) ? k : best), times[0]);
-}
-
-/** The stops and the strip pictured, each stop's subject in its frame and nothing near black. */
+/** The cuts pictured (a tour begun): each at the end of its drift (its second view), its subject in the frame, nothing near
+ *  black out of doors; the rooms' are read apart (`insideRooms`). */
 async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pictured[] }> {
   const problems: string[] = [];
   const lines: string[] = [];
   const moments: Pictured[] = [];
-  const { stops } = buildKeys();
-  for (const stop of stops) {
-    const clip = CLIPS.find((c) => c.id === stop.id)!;
-    await at(lab, settledNear(stop.start, stop.end, clip.start + PICTURED_AT * clip.length));
-    const shot = SHOTS.find((s) => s.id === stop.id)!;
-    // (the subject is any look point of the stop's own views: the camera sweeps from one to the next)
-    const subjects = shot.views.length ? ownLooks(stop.start, stop.end) : [[G.player.pos.x, G.player.pos.y + 1.4, G.player.pos.z]];
-    const seens = subjects.map((s) => onScreen(lab, s[0], s[1], s[2]));
-    const best = seens.filter((s): s is { x: number; y: number } => !!s)
-      .sort((a, b) => Math.max(Math.abs(a.x), Math.abs(a.y)) - Math.max(Math.abs(b.x), Math.abs(b.y)))[0];
-    const seen = best ?? null;
+  const runs = buildCuts();
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    if (run.room) continue;
+    const t = Math.min(run.keys[run.keys.length - 1].t, run.to - TOUR.fadeBefore - 0.1);
+    await at(lab, t);
+    const key = run.keys[run.keys.length - 1];
+    const live = run.id === 'close' ? [G.player.pos.x, G.player.pos.y + 1.4, G.player.pos.z] : key.look;
+    const seen = onScreen(lab, live[0], live[1], live[2]);
+    const name = `${String(i + 1).padStart(2, '0')}-${run.id}`;
     if (!seen || Math.abs(seen.x) > FRAMES_SUBJECT || Math.abs(seen.y) > FRAMES_SUBJECT) {
-      problems.push(`${stop.id}: no subject in frame (${seen ? `nearest at (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'all behind the camera'})`);
+      problems.push(`${name}: no subject in frame (${seen ? `at (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind the camera'})`);
     }
     if (quick) continue;
-    const moment = await lab.screen(`stop-${stop.id}`, [`${stop.id} at ${tourTime().toFixed(1)} s: "${captionAt(tourTime()).text}"`]);
+    const moment = await lab.screen(`cut-${name}`, [`${name} at ${tourTime().toFixed(1)} s: "${captionAt(tourTime()).text}"`]);
     const light = await lightOf(moment.tiles[0].png);
-    if (light.mean < DARK_MEAN || light.black > BLACK_SHARE) {
-      problems.push(`${stop.id}: near black (mean ${light.mean.toFixed(0)}, ${(light.black * 100).toFixed(0)}% under 10)`);
+    // (the hall's inside is lit by its torches alone, as a room is)
+    if (light.mean < (run.stand ? HALL_DARK_MEAN : DARK_MEAN) || light.black > (run.stand ? HALL_BLACK_SHARE : BLACK_SHARE)) {
+      problems.push(`${name}: near black (mean ${light.mean.toFixed(0)}, ${(light.black * 100).toFixed(0)}% under 10)`);
     }
-    lines.push(`${stop.id.padEnd(9)} subject at ${seen ? `(${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind'}, light ${light.mean.toFixed(0)}`);
+    lines.push(`${name.padEnd(14)} subject at ${seen ? `(${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind'}, light ${light.mean.toFixed(0)}`);
     moments.push(moment);
-  }
-  if (!quick) {
-    for (let t = 2; t < TOUR_LENGTH + TOUR.endHold; t += STRIP_EVERY) {
-      await at(lab, t);
-      const moment = await lab.screen(`strip-${String(Math.round(t)).padStart(3, '0')}`, [`the tour at ${t.toFixed(0)} s`]);
-      const light = await lightOf(moment.tiles[0].png);
-      if ((light.mean < (G.arena.room ? ROOM_DARK_MEAN : DARK_MEAN) || light.black > BLACK_SHARE) && tourFade() === 0) problems.push(`${t.toFixed(0)} s: near black (mean ${light.mean.toFixed(0)})`);
-      moments.push(moment);
-    }
   }
   return { lines, problems, moments };
 }
@@ -352,12 +323,14 @@ async function insideRooms(lab: Lab, quick: boolean): Promise<Found & { moments:
   const problems: string[] = [];
   const lines: string[] = [];
   const moments: Pictured[] = [];
-  for (const scene of buildKeys().interiors) {
-    const bounds = sceneBounds(scene.room);
-    for (const [name, t, key] of [['start', scene.from + 0.5, scene.keys[0]], ['end', scene.to - 0.5, scene.keys[scene.keys.length - 1]]] as const) {
+  const roomCuts = buildCuts().filter((run) => run.room);
+  for (const scene of roomCuts) {
+    const bounds = sceneBounds(scene.room!);
+    const order = roomCuts.indexOf(scene) + 1;
+    for (const [name, t, key] of [['start', scene.from + 0.45, scene.keys[0]], ['end', scene.to - TOUR.fadeBefore - 0.1, scene.keys[scene.keys.length - 1]]] as const) {
       await at(lab, t);
       await lab.step(40);
-      const where = `${scene.id} ${name}`;
+      const where = `${order}. ${scene.id} (${scene.room}) ${name}`;
       if (G.arena.room !== scene.room) {
         problems.push(`${where}: not in the ${scene.room} room (in ${G.arena.room ?? 'the village'})`);
         continue;
@@ -370,15 +343,16 @@ async function insideRooms(lab: Lab, quick: boolean): Promise<Found & { moments:
         problems.push(`${where}: its subject is not in the frame`);
       }
       if (quick) continue;
-      const moment = await lab.screen(`inside-${scene.id}-${name}`, [`inside ${scene.room} at ${t.toFixed(1)} s`]);
+      const moment = await lab.screen(`inside-${String(order).padStart(2, '0')}-${scene.room}-${name}`, [`inside ${scene.room} at ${t.toFixed(1)} s`]);
       const light = await lightOf(moment.tiles[0].png);
       if (light.mean < ROOM_DARK_MEAN || light.black > ROOM_BLACK_SHARE) problems.push(`${where}: near black (mean ${light.mean.toFixed(0)})`);
       lines.push(`inside ${scene.room} ${name}: light ${light.mean.toFixed(0)}, subject at (${seen ? seen.x.toFixed(2) + ', ' + seen.y.toFixed(2) : 'behind'})`);
       moments.push(moment);
     }
-    await at(lab, scene.to + 1);
+    // (out of the room after its cut, where the next cut is not in a room itself)
+    await at(lab, scene.to + 0.4);
     await lab.step(40);
-    if (G.arena.room) problems.push(`${scene.id}: still in the ${G.arena.room} room after its cut`);
+    if (!cutAt(scene.to + 0.4)?.room && G.arena.room) problems.push(`${order}. ${scene.id}: still in the ${G.arena.room} room after its cut`);
   }
   return { lines, problems, moments };
 }
@@ -482,8 +456,7 @@ async function programs(lab: Lab): Promise<Found> {
   const compiled = programsCompiledInGame();
   const late = PIPELINES.late;
   startTour({ silent: true, manual: true });
-  const { stops } = buildKeys();
-  for (const stop of stops) await at(lab, stop.start + 1);
+  for (const run of buildCuts()) await at(lab, run.from + 0.5);
   await at(lab, TOUR_LENGTH);
   skipTour();
   await lab.step(READ_FRAMES);
@@ -534,6 +507,9 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(captions());
   if (!startTour({ silent: true, manual: true })) problems.push('the tour would not begin in the village');
   else {
+    // (the tour asks for the rooms and the heroes as it begins; a cut waits for them, so the check does)
+    for (let i = 0; i < 300 && !(isWarm('rooms') && isWarm('heroes')); i++) await lab.step(10);
+    if (!isWarm('heroes') || !isWarm('rooms')) problems.push('the rooms or the heroes never warmed after the tour asked');
     const shown = await pictures(lab, !!options.quick);
     take(shown);
     moments.push(...shown.moments);

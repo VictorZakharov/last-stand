@@ -1,195 +1,87 @@
 {
-  "tempo": 0.92,
-  "gap": 2.4,
+  "tempo": 1,
+  "gap": 0.9,
   "clips": [
     {
       "id": "open",
       "start": 0,
-      "length": 8.38,
-      "parts": [
-        {
-          "start": 0,
-          "length": 4.91
-        },
-        {
-          "start": 5.91,
-          "length": 2.46
-        }
-      ]
+      "length": 5.53
     },
     {
-      "id": "gate",
-      "start": 10.78,
-      "length": 10.88,
+      "id": "home",
+      "start": 6.43,
+      "length": 5.71,
       "parts": [
         {
           "start": 0,
-          "length": 3.79
+          "length": 1.73
         },
         {
-          "start": 4.79,
-          "length": 6.08
-        }
-      ]
-    },
-    {
-      "id": "fountain",
-      "start": 24.06,
-      "length": 9.94,
-      "parts": [
-        {
-          "start": 0,
-          "length": 5.03
-        },
-        {
-          "start": 6.03,
-          "length": 3.9
+          "start": 1.73,
+          "length": 3.97
         }
       ]
     },
     {
       "id": "hall",
-      "start": 36.4,
-      "length": 9.19,
+      "start": 13.04,
+      "length": 5.88,
       "parts": [
         {
           "start": 0,
-          "length": 3.63
+          "length": 3.86
         },
         {
-          "start": 4.63,
-          "length": 4.55
+          "start": 3.86,
+          "length": 2.01
         }
       ]
     },
     {
-      "id": "library",
-      "start": 47.99,
-      "length": 9.78,
+      "id": "villagers",
+      "start": 19.82,
+      "length": 7.47,
       "parts": [
         {
           "start": 0,
-          "length": 4.22
+          "length": 1.43
         },
         {
-          "start": 5.22,
-          "length": 4.55
-        }
-      ]
-    },
-    {
-      "id": "tavern",
-      "start": 60.17,
-      "length": 10.32,
-      "parts": [
-        {
-          "start": 0,
-          "length": 4.96
-        },
-        {
-          "start": 5.96,
-          "length": 4.35
-        }
-      ]
-    },
-    {
-      "id": "shop",
-      "start": 72.89,
-      "length": 5.98,
-      "parts": [
-        {
-          "start": 0,
-          "length": 5.98
-        }
-      ]
-    },
-    {
-      "id": "stash",
-      "start": 81.27,
-      "length": 11.9,
-      "parts": [
-        {
-          "start": 0,
-          "length": 7.13
-        },
-        {
-          "start": 8.13,
-          "length": 3.76
+          "start": 1.43,
+          "length": 6.03
         }
       ]
     },
     {
       "id": "campfire",
-      "start": 95.57,
-      "length": 9.02,
+      "start": 28.19,
+      "length": 2.15,
       "parts": [
         {
           "start": 0,
-          "length": 4.3
-        },
-        {
-          "start": 5.3,
-          "length": 3.71
+          "length": 2.15
         }
       ]
     },
     {
       "id": "yard",
-      "start": 106.99,
-      "length": 7.12,
+      "start": 31.24,
+      "length": 2.08,
       "parts": [
         {
           "start": 0,
-          "length": 2.93
-        },
-        {
-          "start": 3.93,
-          "length": 3.18
-        }
-      ]
-    },
-    {
-      "id": "ruins",
-      "start": 116.51,
-      "length": 7.34,
-      "parts": [
-        {
-          "start": 0,
-          "length": 4.19
-        },
-        {
-          "start": 5.19,
-          "length": 2.14
-        }
-      ]
-    },
-    {
-      "id": "portals",
-      "start": 126.25,
-      "length": 11.92,
-      "parts": [
-        {
-          "start": 0,
-          "length": 4.94
-        },
-        {
-          "start": 5.94,
-          "length": 5.97
+          "length": 2.08
         }
       ]
     },
     {
       "id": "close",
-      "start": 140.57,
-      "length": 6.09,
+      "start": 34.22,
+      "length": 2.47,
       "parts": [
         {
           "start": 0,
-          "length": 2.12
-        },
-        {
-          "start": 3.12,
-          "length": 2.96
+          "length": 2.47
         }
       ]
     }
