@@ -21,7 +21,7 @@ import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
-import { wasPressed } from '../../../core/input';
+import { input, wasPressed } from '../../../core/input';
 import { stageCamera } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
@@ -30,7 +30,7 @@ import { rarityOf } from '../../../loot/items';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
 import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
-import { chessSpot, chessTable, showPosition } from '../../../world/chessTable';
+import { chessSpot, chessTable, onPieceLanded, showPosition } from '../../../world/chessTable';
 import { partnersInTavern } from '../../../net/session';
 import {
   answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
@@ -38,7 +38,7 @@ import {
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
 import { chessShot, VIEWS, type ChessView } from './chessShot';
-import { markSquares, pickSquares, type Mark } from './chessMarks';
+import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { dialog, dialogOpen } from '../../dialogs';
 import { nameOf } from '../../coop';
@@ -47,6 +47,8 @@ import { markNew, openPanels, renderMenu } from '../../menus';
 import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
 import { shownBox } from '../../kit/press';
+import { elementAt } from '../../kit/forward';
+import { hideTooltip, moveTooltip, showTooltipAt } from '../../tooltip';
 import type { Covered } from '../curioSpot/spotShot';
 import type { Item } from '../../../types';
 import type { VillageObject } from '../../../data/village';
@@ -496,7 +498,8 @@ function pick(sq: number | null): void {
     render(`The piece on ${squareName(sq)} has no move.`);
     return;
   }
-  if (chosen !== null) sfx.click();
+  // (a piece picked up: Kenneth's, "need sounds ... for selecting and placing"; set down, it's heard as it lands)
+  if (chosen !== null) sfx.chessLift();
   render();
 }
 
@@ -504,7 +507,7 @@ function pick(sq: number | null): void {
 function play(a: number, b: number, promo?: Kind): void {
   chosen = null;
   promoting = null;
-  if (moveMatch(a, b, promo)) sfx.click();
+  moveMatch(a, b, promo);
   render();
 }
 
@@ -530,6 +533,50 @@ function keepBoard(): void {
   boardFor = { table, key };
   if (table) showPosition(g ? g.pos.board : START_BOARD, glide);
 }
+
+/** the piece named under the pointer now (its square), -1: none */
+let named = -1;
+const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+
+/** The piece the pointer is over named in a small card beside it, its side and kind ("White knight"), while the panel
+ *  is up (Kenneth: "When hovering over a chest pice, should have a small label saying which piece it is"); put away off
+ *  the pieces, over a panel, on touch (no hover there), and as the panel shuts. */
+function nameUnderPointer(): void {
+  const m = chessMatch();
+  const board = m && (m.phase === 'playing' || m.phase === 'over') ? m.game.pos.board : START_BOARD;
+  const { x, y } = input.mouse;
+  const over = chessOpen() && !input.touchMode && !input.mouse.overUI && !document.pointerLockElement
+    && !elementAt(x, y);
+  // (pointed at by its body, 2.5 cm up: about half a pawn's height, a third of the king's)
+  const sq = over ? squareNear(x, y, 0.025, (at) => !!board[at]) ?? -1 : -1;
+  if (sq < 0) {
+    if (named >= 0) hideTooltip();
+    named = -1;
+    return;
+  }
+  const at = { clientX: x, clientY: y };
+  if (sq !== named) {
+    const p = board[sq]!;
+    const name = `${p.c === 'w' ? 'White' : 'Black'} ${KIND_NAMES[p.k].toLowerCase()}`;
+    showTooltipAt({ html: `<div class="tt-card piece-name">${name}</div>`, color: '' }, at);
+    named = sq;
+  } else moveTooltip(at);
+}
+
+/** A move's pieces heard as they're set down at the end of their glide (world/chessTable.ts), once a move however many
+ *  land together: a piece taken, the take's heavier knock and the taken one set aside; any other move, a piece set
+ *  down (Kenneth: "need sounds ... for selecting and placing"). */
+let landing: 'place' | 'take' | null = null;
+onPieceLanded((l) => {
+  if (l.why === 'room') return;
+  if (!landing) queueMicrotask(() => {
+    if (landing === 'take') sfx.chessTake();
+    else if (landing) sfx.chessPlace();
+    landing = null;
+  });
+  if (l.why === 'taken') landing = 'take';
+  else if (!landing) landing = 'place';
+});
 
 /** The hero sat at his side of the board as a game begins, his sit kept going while the panel holds him still. */
 function keepSat(m: Match | null): void {
@@ -604,5 +651,6 @@ screen({
     openOnNews(m);
     keepSat(m);
     if (chessOpen()) markSquares(marks, chosen);
+    nameUnderPointer();
   },
 });

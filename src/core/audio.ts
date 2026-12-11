@@ -1558,6 +1558,42 @@ function mugSlide(long = 0.6): void {
   v.start(); v.stopAt(v.t + long + 0.4);
 }
 
+/** Chess at the tavern's table (ui/screens/chess; Kenneth: "need sounds. Give some soun prompt for selecting and
+ *  placing"): a piece picked up off the board, a little lift of boxwood off baize. A light, high tap of wood and
+ *  the softest brush under it, quiet enough to click about the board with. */
+function chessLift(): void {
+  const v = voice(0, 0.08);
+  const k = 0.94 + Math.random() * 0.12;
+  knock(v, 0, 1900 * k, 0.12, 0.03);
+  const brush = v.c.createBiquadFilter(); brush.type = 'bandpass'; brush.frequency.value = 3800 * k; brush.Q.value = 0.8;
+  v.loop(brush); brush.connect(blowAt(v, 0, 0.03, 0.05, v.out, 0.004));
+  v.start(); v.stopAt(v.t + 0.2);
+}
+
+/** A chess piece set down on its square: the weighted wood's knock on the board, its felted foot dulling it (a low
+ *  body and a bright tick an instant apart, each a little different every time, so a game's moves don't repeat). */
+function chessPlace(): void {
+  const v = voice(0, 0.1);
+  const k = 0.92 + Math.random() * 0.16;
+  knock(v, 0, 620 * k, 0.32, 0.07);
+  knock(v, 0.004, 1600 * k, 0.14, 0.025);
+  whump(v, 0, 0.1, 0.05);
+  v.start(); v.stopAt(v.t + 0.3);
+}
+
+/** A piece taken: the taker set down hard on its square, and the one taken set down beside the board an instant after
+ *  (its knock on the table's bare wood, lower and hollower than the board's). */
+function chessTake(): void {
+  const v = voice(0, 0.12);
+  const k = 0.92 + Math.random() * 0.16;
+  knock(v, 0, 560 * k, 0.42, 0.08);
+  knock(v, 0.004, 1500 * k, 0.18, 0.03);
+  whump(v, 0, 0.16, 0.06);
+  knock(v, 0.09, 380 * k, 0.24, 0.09);
+  knock(v, 0.094, 1100 * k, 0.08, 0.03);
+  v.start(); v.stopAt(v.t + 0.4);
+}
+
 /** A long swallow of ale from a mug: the liquid's hollow glug falling in the mug, and the throat's swallow under it. */
 function aleGulp(): void {
   const v = voice(0, 0.2);
@@ -2154,6 +2190,10 @@ export const sfx = {
   alePour: guard((long?: number) => { alePour(long); }),
   mugSlide: guard((long?: number) => { mugSlide(long); }),
   aleGulp: guard(() => { aleGulp(); }),
+  /** chess (ui/screens/chess): a piece picked up, a piece set down on its square, a piece taken and set aside */
+  chessLift: guard(() => { if (throttle('chessLift', 60)) return; chessLift(); }),
+  chessPlace: guard(() => { if (throttle('chessPlace', 60)) return; chessPlace(); }),
+  chessTake: guard(() => { if (throttle('chessPlace', 60)) return; chessTake(); }),
   aleSigh: guard(() => { aleSigh(); }),
   rush: guard(() => { noise({ dur: 0.45, freq: 220, sweep: 600, type: 'lowpass', gain: 0.45, attack: 0.04 }); tone({ freq: 70, to: 45, dur: 0.4, gain: 0.3 }); }),
   click: guard(() => tone({ freq: 700, dur: 0.05, gain: 0.04, type: 'triangle' })),
