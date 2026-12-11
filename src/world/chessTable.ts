@@ -155,8 +155,10 @@ export function showPosition(squares: readonly (Piece | null)[] | null): void {
       n.userData.used = true;
       squareLocal(sq, at);
       n.position.copy(at);
-      // (the knights looking across the board at the other side)
-      n.rotation.y = p.c === 'w' ? Math.PI : 0;
+      // (each piece's front, the bishop's slit, toward the other side; but the knights side on to both stools,
+      // looking along their rank to the board's middle, so from either seat the horse's head is seen in profile and
+      // not end on: Kenneth's, of the first set, "we need better models for the chess pieces")
+      n.rotation.y = p.k === 'n' ? (at.x < 0 ? Math.PI / 2 : -Math.PI / 2) : p.c === 'w' ? Math.PI : 0;
     }
   }
   for (const list of pool.values()) for (const n of list) n.visible = !!n.userData.used;
