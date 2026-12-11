@@ -62,4 +62,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   now (`pageStamp`, `isBooted`): it's copied into that tree as its page boots (`copyLabPage`), and a page `lab:serve`
   booted ahead before a measure was written ran it from the copy before (`lab seals --ab` threw on main's side
   alone). Its Vite server watches nothing (`watch: null`), so it's told to forget what it made of the old copy (`copyPageCode`, `moduleGraph.invalidateAll`): left, it served its first transform of a module copied over again, and main's side ran a measure as it was written edits before (`village --only blendedOrderSteady --ab` read 94 places there after a change to 112).
+- `side.mjs`: one call of a command may be given a limit shorter than every command's 20 minutes (`command`'s
+  `limit`, `commandLimitOf`: `ms`, `at` the part of the command it runs, `setBy`). One past its limit fails naming
+  that part and the last step its page said it started (`__labProgress`, `commandProgress`), its page closed: `ui`
+  holds each state to 4 minutes, where a state that never returned on a phone's screen held the server 8 to 14
+  minutes, naming none (#386).
 - `tracesService.mjs`: one service a process, shared by the commands that run beside each other (`lab check`'s sessions): `server/traces` keeps its settings, its token among them, in its module, so a second command's start took the token and the first's read back answered 401. It takes the lab's pages on any port, and closes once every holder has let it go.

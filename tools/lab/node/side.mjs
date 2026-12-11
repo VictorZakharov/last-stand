@@ -39,12 +39,30 @@ const EVALUATE_TIMEOUT_MS = 60_000;
  *  never ends, a test that grew with the scene) never returns: `houses` sat with nothing on screen until it was
  *  stopped, on main too, its rays sent at the rooms' merged meshes whole. */
 const COMMAND_TIMEOUT_MS = Number(process.env.LAB_COMMAND_TIMEOUT_MS) || 20 * 60_000;
+/** what a failure says sets the limit, where `COMMAND_TIMEOUT_MS` is the one that applies */
+const COMMAND_LIMIT_SET_BY = 'LAB_COMMAND_TIMEOUT_MS sets the limit';
 const SHOWN = 'shown';
 
-/** What a command that never returned is told. */
-function commandTimeoutText(fn) {
-  const seconds = Math.round(COMMAND_TIMEOUT_MS / 1000);
-  return `${fn}: its work on the page hadn't returned after ${seconds} s (LAB_COMMAND_TIMEOUT_MS sets the limit): `
+/**
+ * The limit that applies to one call's work on its page (`command`'s `limit`: `ms`, `at` the part of the command it
+ * runs, `setBy` what the failure says sets it): a shorter one than `COMMAND_TIMEOUT_MS` only, which applies otherwise
+ * with its own words. A call of `ui` is one state (#386): a hung state held the server for the whole 20 minutes.
+ */
+export function commandLimitOf(limit = {}) {
+  if (!(limit.ms < COMMAND_TIMEOUT_MS)) return { ms: COMMAND_TIMEOUT_MS, at: limit.at, setBy: COMMAND_LIMIT_SET_BY };
+  return { ms: limit.ms, at: limit.at, setBy: limit.setBy ?? 'the command sets this call\'s limit' };
+}
+
+/**
+ * What a command that never returned is told: where it ran (`limit.at`, as `commandLimitOf` gives it) and the last
+ * step its page said it took (`progress`, `Side.commandProgress`, or null).
+ */
+function commandTimeoutText(fn, limit, progress) {
+  const at = limit.at ? ` (${limit.at})` : '';
+  const seconds = Math.round(limit.ms / 100) / 10;
+  const ago = progress ? Math.round((Date.now() - progress.started) / 1000) : 0;
+  const step = progress ? `; its last step said: ${progress.message} (${ago} s before)` : '';
+  return `${fn}${at}: its work on the page hadn't returned after ${seconds} s (${limit.setBy})${step}: `
     + 'the page is likely held in one task; --profile on a shorter limit says where, or run its steps on lab live';
 }
 
@@ -885,15 +903,18 @@ export class Side {
   // three.js object drawing a random number for its id) runs, and a command readied before its imports started at
   // another point of the sequence one boot in four.
 
-  /** Calls the page function `fn` (page/commands/<fn>.ts) with the lab and `options`; returns its result. */
-  command(fn, options) {
-    this.commandProgress = null;
+  /**
+   * Calls the page function `fn` (page/commands/<fn>.ts) with the lab and `options`; returns its result, or fails once
+   * it has run past `limit` (`commandLimitOf`: a shorter one than every command's, and where it stopped).
+   */
+  command(fn, options, limit = {}) {
     const work = this.page.evaluate(async ([fn, options, afresh]) => {
       const command = await import(`/tools/lab/page/commands/${fn}.ts`);
       window.__lab.begin(afresh);
       return command[fn](window.__lab, options);
     }, [fn, options, this.afresh]);
-    return this.withinCommandLimit(fn, work.catch((error) => this.saidWhereItWent(error))).finally(() => {
+    const answered = work.catch((error) => this.saidWhereItWent(error));
+    return this.withinCommandLimit(fn, answered, limit).finally(() => {
       this.commandProgress = null;
     });
   }
@@ -912,14 +933,18 @@ export class Side {
   }
 
   /**
-   * `work`, command `fn`'s on the page, or a failure once it has taken `COMMAND_TIMEOUT_MS`: its page is closed then
-   * (one held in a task answers nothing more, and the next command boots its own).
+   * `work`, command `fn`'s on the page, or a failure once it has run past `limit` (`commandLimitOf`: at most
+   * `COMMAND_TIMEOUT_MS`), naming where it ran and the last step its page said: its page is closed then (one held in
+   * a task answers nothing more, and the next command boots its own).
    */
-  async withinCommandLimit(fn, work) {
+  async withinCommandLimit(fn, work, limit = {}) {
+    const applied = commandLimitOf(limit);
+    // (no step of this call's said yet: its work was only sent, and the page is heard only once this awaits)
+    this.commandProgress = null;
     let timer;
-    const late = labError(commandTimeoutText(fn));
+    const late = Symbol('late');
     const timedOut = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(late), COMMAND_TIMEOUT_MS);
+      timer = setTimeout(() => reject(late), applied.ms);
     });
     // (left unheard once the limit wins: the closed page rejects it)
     work.catch(() => {});
@@ -927,11 +952,12 @@ export class Side {
       return await Promise.race([work, timedOut]);
     } catch (error) {
       if (error !== late) throw error;
-      // (the page's last lines with it: a command that logs where it stands says where it held, which the time alone
-      // never did)
+      // (the page's last step and lines with it: a command that says where it stands says where it held, which the
+      // time alone never did)
+      const text = commandTimeoutText(fn, applied, this.commandProgress);
       const lines = (this.lastLines ?? []).join(' | ');
       await this.closePage();
-      throw labError(`${error.message}; its last lines: ${lines}`);
+      throw labError(`${text}; its last lines: ${lines}`);
     } finally {
       clearTimeout(timer);
     }

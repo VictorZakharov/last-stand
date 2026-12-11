@@ -172,6 +172,14 @@ function sharedCanaries(state: UiState, cursors: Found, digits: Found, painted: 
 }
 
 /**
+ * Says the step state `state` starts to the lab's Node side (`__labProgress`), so a state that never returns fails
+ * at its limit naming the step it held in (node/commands/ui.mjs, #386: a phone's screen hung somewhere in nine).
+ */
+function stepSaid(state: UiState, step: string): void {
+  void window.__labProgress?.(`${state}: ${step}`);
+}
+
+/**
  * `lab ui`, a state at a time, the lobby's before the run's (the session asks for each: a 4K screen's ten pictures
  * sent back at once were too much for the browser, which closed): `state` opened, pictured whole with its named
  * elements' and labels' boxes as shares of the window, and closed again.
@@ -179,16 +187,20 @@ function sharedCanaries(state: UiState, cursors: Found, digits: Found, painted: 
 export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   const { state } = options;
   const canary = !!options.canary;
+  stepSaid(state, 'loading its steps');
   const steps = await stepsOf(state);
   if (options.hdr) await (await hdrOutput())?.forceHdr(true);
   if (steps.inRun && !runSetUp.ready) {
+    stepSaid(state, 'setting the run up');
     await lab.setup({});
     await showLabels(lab);
     runSetUp.ready = true;
   }
   asked.canary = canary;
   asked.reports = options.reports;
+  stepSaid(state, 'opening');
   await steps.open(lab);
+  stepSaid(state, 'making the kit whole');
   // (the kit makes a big screen a few frames' worth at a time: its boxes read once it's whole)
   await lab.madeWhole();
   // (what a state holds stays down through every reading of it, its picture's frames too: held for its boxes' frame
@@ -196,19 +208,26 @@ export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   // panel the page still painted)
   const heldKeys = steps.held?.keys ?? [];
   for (const key of heldKeys) lab.keysHeld.add(key);
+  stepSaid(state, 'picturing');
   const pictured = await pictureState(lab, state, steps.held ?? {});
+  if (options.cost) stepSaid(state, 'timing its cost');
   // (timed as the state stands, before its check moves anything)
   const kit = options.cost ? kitCost(state, canary) : { lines: [], problems: [] };
   const frames = options.cost ? await wholeFrames(lab, state) : { lines: [], problems: [] };
   const cost = { lines: [...kit.lines, ...frames.lines], problems: [...kit.problems, ...frames.problems] };
+  stepSaid(state, 'checking');
   const checked = (await steps.check?.(canary, lab)) ?? { lines: [], problems: [] };
   const found = { lines: [...cost.lines, ...checked.lines], problems: [...cost.problems, ...checked.problems] };
+  stepSaid(state, 'taking its pictures');
   const extra = (await steps.pictures?.(lab)) ?? [];
+  stepSaid(state, 'reading its cursors, paints and digits');
   const cursors = cursorsShown(canary);
   const page = pagePaints(state, canary);
   const digits = await digitsShown(lab, canary);
   for (const key of heldKeys) lab.keysHeld.delete(key);
+  stepSaid(state, 'closing');
   await steps.close(lab);
+  stepSaid(state, 'giving the mouse back');
   // (the next state given the mouse, as a touch state leaves the page in touch mode)
   await mouseBack(lab);
   const after = steps.closed?.() ?? { lines: [], problems: [] };
