@@ -21,11 +21,11 @@ export type Mark = 'chosen' | 'to' | 'take' | 'last' | 'check';
 /** each mark's colour and light, the light's radius (squares), and its shape: the halo's soft ring, a dot with a hard
  *  edge, or a thin ring round the square's edge. Where a piece could go was a soft ring as dim as 0.6, and on the
  *  maple's orange the room's light left it a faint brown circle ("The circles for where you can place the pieces need
- *  to be more visible", Kenneth's): now a dot, pale blue against the woods' orange, bright on both, and a piece to
+ *  to be more visible", Kenneth's): now a dot, near white and bright on both woods (pale blue, it went a dull grey on the darker squares' orange), and a piece to
  *  take a red ring round its foot. */
 const LOOK: Record<Mark, { color: number; light: number; radius: number; shape: Shape }> = {
   chosen: { color: 0xffd27a, light: 1.3, radius: 0.62, shape: 'halo' },
-  to: { color: 0xc4ecff, light: 2.4, radius: 0.4, shape: 'dot' },
+  to: { color: 0xeef8ff, light: 3, radius: 0.4, shape: 'dot' },
   take: { color: 0xff5a3c, light: 2.6, radius: 0.52, shape: 'ring' },
   last: { color: 0xc8d8ff, light: 0.55, radius: 0.6, shape: 'halo' },
   check: { color: 0xff3a2a, light: 1.6, radius: 0.7, shape: 'halo' },
