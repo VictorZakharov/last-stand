@@ -9,7 +9,7 @@ import {
 import * as shapes from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
 import { ARENA } from '../data/balance';
-import { forestFloor, bark, flagstone, moss, rock, wood, pbrMaterialMaps, type Repeat } from '../core/textures';
+import { forestFloor, bark, moss, rock, wood, pbrMaterialMaps, type Repeat } from '../core/textures';
 import { particles, col } from '../fx/particles';
 import { makeFbm, mulberry, rand, TAU } from '../util';
 import { boulderGeo, boxUVs, buildDaySky, boxWithUV, buildGrassTuft, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, asLeaves, contactShadows, staticShadow, WALL_R, GATE_W, type BiomeBuilder, type EnvColours, type GatePlace, type Portal, type TuftColours, type Updater } from './props';
@@ -119,10 +119,12 @@ export const buildForest: BiomeBuilder = (scene) => {
 
   // --- Materials ------------------------------------------------------------
   const groundMat = mossyGround(new LitMaterial({ ...pbrMaterialMaps(forestFloor(), FLOOR_REPEAT, 1.2), color: 0xffffff }));
-  const daisMat = new LitMaterial({ ...pbrMaterialMaps(flagstone(47, 5), 1, 1.2), color: 0x94a488 });
   // weathered rock, a tile a metre on the rocks' box-mapped faces; its own moss and lichen, so the mossy stone is only
   // greener than the bare (its colours brighter than they were on grunge, whose mean was 0.78 to the rock's 0.58)
   const stoneMaps = pbrMaterialMaps(rock(17), 1, 1.6);
+  // the dais's bed, seen between its inlay and its kerbs: the rock's own maps (on the flagstone's, #1353, it drew near
+  // black here, all of its top on main; the hall's floor on the same maps draws as it should, why not yet known)
+  const daisMat = new LitMaterial({ ...stoneMaps, color: 0x7c8672, roughness: 0.95 });
   const stone = new LitMaterial({ ...stoneMaps, color: 0x989e90, roughness: 0.9 });
   const mossStone = new LitMaterial({ ...stoneMaps, color: 0x8a967a, roughness: 0.95 });
   /** bark repeated as a surface needs it (`BARK_REPEATS`, a tree kind's `bark`): copies of the one map */
@@ -171,7 +173,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // --- Central dais: old mossy flagstones, its kerbs, inlay and circle (forestDais.ts) ------------
+  // --- Central dais: old mossy stone, its kerbs, inlay and circle (forestDais.ts) ------------
   const lowerM = new Mesh(boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), 2.4), daisMat); lowerM.position.y = 0.09;
   const upperM = new Mesh(boxWithUV(2 * h, 0.35, 2 * h, 2), daisMat); upperM.position.y = 0.175;
   for (const m of [lowerM, upperM]) { m.receiveShadow = m.castShadow = true; scene.add(m); }
