@@ -21,7 +21,7 @@ export const EMOTE_POSE = tunable('emote', {
   /** the right hand up beside his head, swung out and in (`swing`, at `rate`), the hand tipped with it (`tip`, rad) */
   wave: [0.42, 0.3, 0.2], wavePole: [-0.3, -1, 0.2], waveSwing: 0.1, waveRate: 1.7, waveTip: 0.3, waveHand: [0.12, 0.5],
   /** both fists over his head, pumped down (`pump`, at `rate`); his back arched and his head up a little (rad) */
-  cheer: [0.34, 0.88, 0.1], cheerPole: [1, -0.1, -0.4], cheerPump: 0.12, cheerRate: 2, cheerArch: 0.05, cheerLook: 0.1, cheerHand: [1.4, 0],
+  cheer: [0.5, 0.62, 0.1], cheerPole: [1, -0.1, -0.4], cheerPump: 0.12, cheerRate: 2, cheerArch: 0.05, cheerLook: 0.1, cheerHand: [1.4, 0],
   /** the hands before his chest (from between his shoulders), apart as far as `open` and together, `rate` claps a
    *  second; and how far each wrist stands from the middle as the palms meet (the rig's units: a hand's half depth,
    *  and a little air, so the palms meet and don't pass into each other) */
