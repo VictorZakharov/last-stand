@@ -11,10 +11,6 @@ import { CAMPFIRE, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GHOST, NOTICE, TERRACE
 export const TOUR = {
   /** the cookie that says the tour was seen (a first visit's: a player already seen never gets it unasked) */
   cookie: 'last-stand-tour',
-  /** the music's level against the voice's (a gain: 0.24 is 10 dB under it, the files' loudness measured) and its fades (s) */
-  musicGain: 0.24, musicIn: 2, musicOut: 2,
-  /** the tour is longer than the music: a second playing of it comes in over the first, this long (s), so its ending lands on the close */
-  musicCross: 6,
   /** the voice's level (before the master's) */
   voiceGain: 1,
   /** how long the audio fades out as the tour is skipped (s) */
