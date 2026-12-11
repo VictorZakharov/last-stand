@@ -298,6 +298,16 @@ export function addToInventory(p: Profile, item: Item): boolean {
   return true;
 }
 
+/** An item picked up off the lobby floor: into the inventory, else (it being full) into the stash. Where it went,
+ *  or false when both are full. */
+export function addFromFloor(p: Profile, item: Item): 'inventory' | 'stash' | false {
+  if (addToInventory(p, item)) return 'inventory';
+  if (isFull(p, 'stash')) return false;
+  p.stash.unshift(item);
+  saveProfile(p);
+  return 'stash';
+}
+
 /** Keep the best gear that fits and report how many lower-ranked items were discarded. */
 export function bankItems(p: Profile, items: Item[]): { inventory: number; stash: number; discarded: number } {
   const placed = placeBanked(p, items, byValue, RUN.stores, tradeLocked);
