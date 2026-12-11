@@ -74,6 +74,7 @@ import { drawDecision } from './decisionPanel';
 import { drawBottomBar } from './bottomBar';
 import { barReading } from './barReading';
 import { markAutoPickup } from './autoPickupMark';
+import { trainingLabel } from '../game/warTable';
 export { MINIMAP_METRES } from './minimapHooks';
 
 /** querySelector that asserts the element exists (HUD markup is static). */
@@ -432,7 +433,7 @@ export function showDecision(): void {
     $('.dc-risk', box).innerHTML = `If you fall, <b>${r.bag.length} unbanked item${r.bag.length === 1 ? '' : 's'}</b> will be lost forever.`;
     $('.dc-risk', box).classList.toggle('hidden', !r.bag.length);
     $('.bank-label', box).textContent = r.training ? 'Leave training' : 'Bank spoils & leave';
-    if (r.training) bag.textContent = 'Training · No loot or score';
+    if (r.training) bag.textContent = `${trainingLabel()} · No loot or score`;
     const next = r.training ? r.wave : r.wave + 1;
     // co-op: the next wave waits for everyone staying
     const waiting = waitingForParty();
@@ -614,8 +615,8 @@ export function updateHud(): void {
   const ol = h('.obj-line');
   const txt = r.duel ? duelObjective(r.duel)
     : r.phase === 'countdown' && r.held ? waitingFor(readying.guests)
-    : r.phase === 'countdown' ? `${r.training ? 'Training · ' : ''}Wave ${r.wave} begins in ${Math.ceil(r.timer)}…`
-    : r.phase === 'fighting' ? `${r.training ? 'Training · ' : ''}Eliminate all enemies (${r.remaining})`
+    : r.phase === 'countdown' ? `${r.training ? `${trainingLabel()} · ` : ''}Wave ${r.wave} begins in ${Math.ceil(r.timer)}…`
+    : r.phase === 'fighting' ? `${r.training ? `${trainingLabel()} · ` : ''}Eliminate all enemies (${r.remaining})`
     : r.phase === 'cleared' ? (G.player.active ? (r.training ? 'Leave training or repeat this wave' : 'Bank your spoils or continue') : 'The others decide')
     : G.player.out === 'watching' ? 'Watching your party' : G.player.out === 'banked' ? (r.training ? 'Training complete' : 'Spoils banked') : G.player.out === 'dead' ? 'Fallen' : 'The run is over';
 
