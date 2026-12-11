@@ -7,9 +7,9 @@
 // player comes in he leaves those tasks and goes right to desk to help customer"); once nobody stands at the counter
 // for a while, and no trade is open, he goes back to work. Each task is a generator run a frame at a time, so it reads
 // as the steps a person takes, and dropping it mid-way is how he's interrupted.
-// His feet are planted and stepped (`Walker`): the body moves smoothly and each foot stays where it was set down until
-// it falls too far behind where it should stand, then steps there (so he never slides, and turns on the spot in small
-// steps). Every place is in the shop's frame (`S`: the room's group, his root's parent); what his hands do is in his
+// His body moves smoothly to where he goes (`Walker`), never faster than feet planted under it and stepped would keep
+// up (each foot stays where it was set down until it falls too far behind where it should stand, then steps there);
+// the legs merchant.ts draws are the heroes' gait's (folkGait.ts), which plants and steps them under that body. Every place is in the shop's frame (`S`: the room's group, his root's parent); what his hands do is in his
 // root's frame, worked out each frame from where he stands.
 import { Box3, Mat4, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { clamp, damp, mulberry, smooth } from '../../util';
@@ -233,6 +233,8 @@ interface Foot {
 export class Walker {
   x: number; z: number; yaw: number;
   vx = 0; vz = 0;
+  /** the velocity he's being taken to this frame (m/s, the shop's frame: his legs are told it, `LegIK.intend`) */
+  wantX = 0; wantZ = 0;
   goal: Spot;
   feet: [Foot, Foot];
   /** the hips' bob and sway this frame, from the steps */
@@ -253,7 +255,7 @@ export class Walker {
 
   /** stood at `at` at once, his feet under him */
   place(at: Spot): void {
-    this.x = at.x; this.z = at.z; this.yaw = at.yaw; this.vx = this.vz = 0;
+    this.x = at.x; this.z = at.z; this.yaw = at.yaw; this.vx = this.vz = this.wantX = this.wantZ = 0;
     this.goal = { ...at };
     this.feet.forEach((f, i) => {
       [f.x, f.z] = this.ideal(i === 0 ? 1 : -1, at.x, at.z, at.yaw, 0, 0);
@@ -290,7 +292,9 @@ export class Walker {
     const offWay = d > 0.3 ? Math.abs(wrap(Math.atan2(dx, dz) - this.yaw)) : 0;
     const keepUp = clamp(1 - (behind - 0.22) / 0.15, 0.15, 1) * clamp(1 - (offWay - 0.5) / 1.0, 0.15, 1);
     const want = d > 0.004 ? Math.min(GAIT.speed * keepUp, Math.sqrt(2 * GAIT.accel * 0.7 * d)) : 0;
-    let ax = (d > 0.004 ? (dx / d) * want : 0) - this.vx, az = (d > 0.004 ? (dz / d) * want : 0) - this.vz;
+    this.wantX = d > 0.004 ? (dx / d) * want : 0;
+    this.wantZ = d > 0.004 ? (dz / d) * want : 0;
+    let ax = this.wantX - this.vx, az = this.wantZ - this.vz;
     const a = Math.hypot(ax, az), most = GAIT.accel * dt;
     if (a > most) { ax *= most / a; az *= most / a; }
     this.vx += ax; this.vz += az;

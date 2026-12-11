@@ -5,9 +5,10 @@
 // coin purse and a ring of keys, a short tan apron, a broad teal hat with a yellow plume, and a dark beard. Built on the
 // heroes' own rig, head and hands (the ranger's bearded face), so he holds up as close as they do.
 // What he does is his day (`odoLife.ts`: his tasks round the shop behind his counter, his glances, serving whoever
-// comes in, his feet planted and stepped); here he's posed from it each frame: his hips over his feet, his legs reached
-// to them, his trunk bent and turned, his head on what he looks at, his arms from their rest (hanging, or on the
-// counter at his desk) to where his hands are wanted, and the things he handles moved into and out of his hands.
+// comes in, where he goes and stands); here he's posed from it each frame: walked on the heroes' gait as every folk
+// figure is (folkGait.ts: the walk cycle swings his body and the leg IK plants his feet), his trunk bent and turned,
+// his head on what he looks at, his arms from their rest (hanging, or on the counter at his desk) to where his hands
+// are wanted, and the things he handles moved into and out of his hands.
 // A trade made earns a nod (`odoNods`).
 import {
   CatmullRom3, Color, DoubleSide, Ellipse, floats, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Outline, Quat,
@@ -17,6 +18,8 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { cloth as clothMaps, felt as feltMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, updateJoints, type Joints } from './rig';
+import { FolkGait } from './folkGait';
+import type { LegIK } from './ik';
 import { stripRig } from './shapes';
 import { buildNeck, handSkin, headSteps, toGroup, HERO_HEADS, type Head } from './head';
 import { built } from './steps';
@@ -24,10 +27,8 @@ import { buildHand, bare, loosen, poseHand, roundSeat, wrapRound, type Digit, ty
 import { clamp, damp, lerp, mulberry, smooth } from '../../util';
 import { OdoLife, handTurn, ledgerFloor, ledgerHighest, type OdoScene, type OdoShop, type Thing } from './odoLife';
 
-/** how high his hips ride over the rig's (m: his legs nearly straight over feet on the floor), and his ankles over the
- *  floor (his boots' soles under them) */
+/** how high his hips ride over the rig's (m: his legs nearly straight over feet on the floor) */
 const BODY_Y = 0.03;
-const ANKLE_H = 0.086;
 /** how quickly his hands, his trunk and his gaze follow what his day asks of them (per s) */
 const FOLLOW = { hands: 16, trunk: 8, gaze: 6, things: 12 };
 /** how far apart the points of a hand's skin read against his ledger are kept, on each bone (m: `ledgerPoints`) */
@@ -68,6 +69,8 @@ export interface Odo {
    *  hold) */
   readonly joints: Joints;
   readonly hands: { L: Hand; R: Hand };
+  /** the heroes' leg IK that walks him (folkGait.ts: the lab reads his feet as `lab feet` reads a hero's) */
+  readonly legs: LegIK;
 }
 
 const UP_Y = new Vec3(0, 1, 0), FACE_Z = new Vec3(0, 0, 1);
@@ -442,16 +445,18 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     { s: 1, goal: life.doing.L, shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, fingers: handL, at: new Vec3(), turn: new Quat(), w: 0, fresh: true },
     { s: -1, goal: life.doing.R, shoulder: j.shoulderR, elbow: j.elbowR, hand: j.handR, fingers: handR, at: new Vec3(), turn: new Quat(), w: 0, fresh: true },
   ];
-  const legs = [
-    { thigh: j.thighL, knee: j.kneeL, ankle: j.ankleL, s: 1 },
-    { thigh: j.thighR, knee: j.kneeR, ankle: j.ankleR, s: -1 },
-  ];
+  /** his legs: the heroes' walk, as every folk figure's (folkGait.ts). On a heel-to-toe walker of his own (odoLife.ts's
+   *  `Walker`'s feet, his ankles reached to them), from play: "Use the Same Walking Animations as Player Characters for
+   *  All NPCs" (#933); his walker still moves his body, its feet only setting his pace */
+  const gait = new FolkGait(j);
+  const legsOf = [j.thighL, j.kneeL, j.ankleL, j.thighR, j.kneeR, j.ankleR];
+  const ankleL = new Vec3(), ankleR = new Vec3();
   const trunk = { bend: 0, crouch: 0, twist: 0 };
   let clock = 0, lookYaw = 0, lookPitch = 0, nod = 0, frame = 0, owed = 0;
   const lookAt = new Vec3(0, 1.4, 2), neckAt = new Vec3(), tmp = new Vec3(), target = new Vec3();
   const base = new Vec3(), baseTurn = new Quat(), pole = new Vec3(), poleHang = new Vec3();
-  const qa = new Quat(), qb = new Quat(), qp = new Quat(), shopQ = new Quat();
-  const UP = new Vec3(0, 1, 0), X = new Vec3(1, 0, 0);
+  const qa = new Quat(), qb = new Quat(), qp = new Quat();
+  const UP = new Vec3(0, 1, 0);
   const setHand = (hand: Node, turn: Quat) => {
     hand.parent!.getWorldQuaternion(qp);
     j.root.getWorldQuaternion(qa);
@@ -514,6 +519,9 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     const d = life.doing, w = life.walker, shopG = j.root.parent;
     j.root.position.set(w.x, 0, w.z);
     j.root.rotation.set(0, w.yaw, 0);
+    // (stood in his place as the shop is come into: his feet set under him there, never slid)
+    if (life.settled) gait.place();
+    gait.advance(dt, w.speed);
     const k = (rate: number) => 1 - Math.exp(-rate * dt);
     trunk.bend = damp(trunk.bend, d.bend, FOLLOW.trunk, dt);
     trunk.crouch = damp(trunk.crouch, d.crouch, FOLLOW.trunk, dt);
@@ -523,19 +531,21 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     const nodding = Math.max(d.nod, nod > 0 ? Math.sin(Math.PI * (1 - nod)) ** 2 : 0);
     const breath = Math.sin(clock * Math.PI * 2 / 4);
 
-    // --- the hips over his feet, the trunk bent and turned ---
-    for (const o of [j.hips, j.spine, j.chest, j.neck, j.head]) o.rotation.set(0, 0, 0);
-    // (his hips turned halfway to where his feet point, his chest kept to his facing)
-    const feetYaw = Math.atan2(Math.sin(w.feet[0].yaw) + Math.sin(w.feet[1].yaw), Math.cos(w.feet[0].yaw) + Math.cos(w.feet[1].yaw));
-    const hipYaw = Math.atan2(Math.sin(feetYaw - w.yaw), Math.cos(feetYaw - w.yaw)) * 0.5;
+    // --- the trunk bent and turned, swung by his walk; his legs under it ---
+    // (his body too: the leg IK leans it into his walk, from its rest each frame)
+    for (const o of [j.body, j.hips, j.spine, j.chest, j.neck, j.head, ...legsOf]) o.rotation.set(0, 0, 0);
     // (his hips a little lower as he walks: a stride's feet are further from them than his legs reach standing tall)
-    const striding = Math.min(1, w.speed / 0.5) * 0.04;
-    j.body.position.set(w.sway, BODY_Y + w.bob - trunk.crouch - striding, -trunk.crouch * CROUCH.back);
-    // (the hips dropping a little on the side of the swinging leg, the weight carried over the standing one; tipped
-    // forward as he goes down)
-    j.hips.rotation.set(trunk.crouch * CROUCH.hinge, hipYaw, w.sway * 1.6);
-    j.spine.rotation.set(0.04 + trunk.bend * 0.65 + breath * 0.006, trunk.twist * 0.4 - hipYaw, -w.sway * 1.6);
+    const striding = Math.min(1, gait.speed / 0.5) * 0.04;
+    j.body.position.set(0, BODY_Y - trunk.crouch - striding, -trunk.crouch * CROUCH.back);
+    // (tipped forward as he goes down)
+    j.hips.rotation.set(trunk.crouch * CROUCH.hinge, 0, 0);
+    j.spine.rotation.set(0.04 + trunk.bend * 0.65 + breath * 0.006, trunk.twist * 0.4, 0);
     j.chest.rotation.set(0.02 + trunk.bend * 0.35 - breath * 0.01, trunk.twist * 0.6, 0);
+    // (the walk: his hips turning with each step and his chest against them, his weight going from foot to foot, his
+    // feet planted by the leg IK, stood a hip's width apart as he stands and stepped round as he turns on the spot)
+    gait.cycle();
+    gait.standOrWalk(gait.stands(Math.hypot(w.wantX, w.wantZ)));
+    gait.plant(dt, { x: w.wantX, z: w.wantZ });
     updateJoints(j.root);
 
     // --- the head on what he looks at: his chest, neck and head share the turn ---
@@ -566,31 +576,15 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     for (const e of eyes) e.rotation.set(eyeX, 0, 0);
     updateJoints(j.root);
 
-    // --- the legs: each ankle reached to its foot, the foot laid at its heading and pitch ---
-    if (shopG) {
-      shopG.getWorldQuaternion(shopQ);
-      for (const [i, leg] of legs.entries()) {
-        const f = w.feet[i];
-        target.set(f.x, ANKLE_H + f.lift, f.z);
-        shopG.localToWorld(target);
-        leg.thigh.parent!.worldToLocal(target);
-        const heading = f.yaw - w.yaw - hipYaw;
-        pole.set(Math.sin(heading) + leg.s * 0.08, 0, Math.cos(heading));
-        reachArm(leg.thigh, leg.knee, P.thighL, P.shinL, target, pole, -1);
-        leg.knee.updateWorldMatrix(true, false);
-        leg.knee.getWorldQuaternion(qa);
-        qb.copy(shopQ).multiply(qp.setFromAxisAngle(UP, f.yaw));
-        qb.multiply(qp.setFromAxisAngle(X, f.pitch));
-        leg.ankle.quaternion.copy(qa.invert().multiply(qb));
-      }
-    }
-
     // --- the arms: from their rest to where his hands are wanted ---
     const front = life.toMe(tmp.set(w.x, 0, shop.counter.near + 0.12)).z;
+    // (where his ankles are, along him: each arm swings with the other side's leg)
+    j.root.worldToLocal(j.ankleL.getWorldPosition(ankleL));
+    j.root.worldToLocal(j.ankleR.getWorldPosition(ankleR));
     for (const side of sides) {
       const { s, goal } = side;
       // (each arm swings with the other side's leg, a little bent at the elbow)
-      const footAhead = (life.toMe(tmp.set(w.feet[1].x, 0, w.feet[1].z)).z - life.toMe(target.set(w.feet[0].x, 0, w.feet[0].z)).z) * 0.35 * s;
+      const footAhead = (ankleR.z - ankleL.z) * 0.35 * s;
       if (d.onCounter) {
         base.set(s * 0.19, shop.counter.top + 0.035 + breath * 0.002, front);
         handTurn(V(-0.3 * s, -0.05, 1), V(0, -1, 0.05), baseTurn);
@@ -688,7 +682,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   life.update(0, { customers: [], trading: false, t: 0 });
   pose(0);
 
-  return { root: j.root, update, life, parts, joints: j, hands: { L: handL, R: handR }, get posed() { return posed; } };
+  return { root: j.root, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, get posed() { return posed; } };
 }
 
 /** His clothes on the rig: a teal waistcoat over a stocky chest and belly, buttoned in brass, his saffron shirt's

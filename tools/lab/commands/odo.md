@@ -7,14 +7,16 @@ Odo's day in his shop as a player meets it (`page/odo.ts`; `src/entities/models/
 desk reached within 9 s, the hero greeted and his head within 25 degrees of him. With the hero by the door he must
 be back at work within 16 s; each task is then taken up (`OdoLife.force`) and pictured at its heart within 40 s (a
 jar lifted and the second set on the shelf, the shelves dusted, the dagger turned in his hands, the coin at his eye,
-the ledger written in), and a glance at the hero within 30 s at his ledger. Every frame he's posed, a foot standing
-on the floor must move under 4 mm and each ankle stand within 1 cm of where his day puts it; no program may be
+the ledger written in), and a glance at the hero within 30 s at his ledger. Every frame he's posed, a foot the heroes' gait
+has planted (he walks on it as every folk figure does, `src/entities/models/folkGait.ts`) must slip under 5.5 cm, as
+the heroes' own (`lab tavern` reads Bertram's alike; on his own heel-to-toe walker his ankles were held within 4 mm a
+frame and 1 cm of its feet); no program may be
 compiled in the shop; his update must cost under 0.5 ms a frame at its 90th percentile by the browser's clock (the
 figure in the glance's notes, so the report's lines are the same every run). Pictures are taken round him by
 turning the hero, whose facing the views follow: from his front three-quarters and side at the counter, over each
 shoulder at the shelves, from the room and along behind the counter (his legs, which the counter hides) as he
-walks; the room's walls aren't cut away for them, so a camera past a wall pictures the wall. `--canary` drags his
-standing feet along under him, which the slip must catch. Close-ups of what was asked after play: his walk in four
+walks; the room's walls aren't cut away for them, so a camera past a wall pictures the wall. `--canary` sets his
+feet afresh under him every frame, dragged along under his moving body, which the slip must catch. Close-ups of what was asked after play: his walk in four
 frames a fifth of a second apart along behind the counter (his breeches, boots and steps), waiting at his desk, the
 room round him, his bent elbow, and each thing he handles in his hand (the jar, the duster, the dagger, the coin,
 framed on the coin itself, and the pen); the coin read at its size within 4.5 cm of his fingertips' last joints

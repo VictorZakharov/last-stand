@@ -3,11 +3,11 @@
 // desk and greet the hero, looking at him, within `GREET_WITHIN`. The hero stays by the door; Odo goes back to work
 // within `BACK_WITHIN`, and each of his tasks is taken up in turn and pictured at its heart (a jar lifted and set on
 // the shelf, the shelves dusted, the dagger turned in his hands, the coin held up to his eye, a line written), with a
-// glance at the hero now and then. Throughout, a foot standing on the floor must stay where it stands (`SLIP`: he
-// never slides), each ankle where his day puts it (`REACH`: a leg too short leaves its foot behind), no program may be
-// compiled, and his update must cost no more than `COST` a frame by the browser's own clock (its figure is in the
-// glance's notes: a line of the report must read the same on every run). `--canary` drags his standing feet along
-// under him, which the slip must catch. At his desk, each way of waiting held and a line written, no point of his hands
+// glance at the hero now and then. Throughout, a foot the heroes' gait has planted (he walks on it as every folk figure
+// does, folkGait.ts) must stay where it stands (`SLIP`: he never slides), no program may be compiled, and his update
+// must cost no more than `COST` a frame by the browser's own clock (its figure is in the glance's notes: a line of the
+// report must read the same on every run). `--canary` sets his feet afresh under him every frame, dragged along under
+// his moving body, which the slip must catch. At his desk, each way of waiting held and a line written, no point of his hands
 // may go into his open ledger (`odoLedger.ts`, #1068); `--ledger` reads that alone, its canary his hands sunk into it.
 import { Maths, Mesh, Node, Quat, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
@@ -21,6 +21,9 @@ import type { OdoTask } from '../../../src/entities/models/odoLife';
 import { bodyShape, overlaps } from '../../../src/entities/models/anatomy';
 import { handCapsules, type Hand } from '../../../src/entities/models/hands';
 import { segmentDistance } from './geometry';
+import { slipOf } from './feet';
+import { solePoints } from './soles';
+import { footShape } from '../../../src/entities/models/ik';
 import { toVillage } from './village';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import type { Waiting } from '../../../src/entities/models/odoLife';
@@ -40,8 +43,11 @@ export interface OdoOptions {
 }
 
 /** the most a standing foot may move a frame, and an ankle stand off where it's put (m) */
-const SLIP = 0.004;
-const REACH = 0.01;
+// (no worse than the heroes' own gait's, as Bertram's in `lab tavern`: `lab feet --class ranger --scenarios level`
+// read 5.2 cm at its worst frame. On his own walker his ankles were reached to its feet, read by the ankle at 4 mm)
+const SLIP = 0.055;
+/** an ankle this near the floor is on it (m, as `lab tavern` reads Bertram's) */
+const PLANTED = 0.13;
 /** how soon he must greet the hero walking in, be back at work after, and come to each task's heart (s) */
 const GREET_WITHIN = 9;
 const BACK_WITHIN = 16;
@@ -52,9 +58,6 @@ const COST = 0.5;
 const FPS = 60;
 /** where the hero stands in the shop, by its door, out of reach of the counter (its frame) */
 const BY_DOOR = { x: 0.6, z: 2.9 };
-/** his ankle over the floor (merchant.ts `ANKLE_H`), and how far each foot stands from his middle (odoLife.ts) */
-const ANKLE_H = 0.086;
-const STANCE = 0.105;
 
 const programs = (): number => PIPELINES.made;
 const realNow = (): number => (window as unknown as { __labClock: { realNow: () => number } }).__labClock.realNow();
@@ -77,8 +80,6 @@ interface Deepest { depth: number; at: string }
 interface Watch {
   slip: number;
   slipAt: string;
-  reach: number;
-  reachAt: string;
   costs: number[];
   counter: Deepest;
   body: Deepest;
@@ -275,17 +276,10 @@ function headAndPads(odo: Odo, seen: Watch, canary: boolean): void {
 }
 let heldFor = 0;
 
-/** The canary's fault: his feet that stand on the floor kept under his moving body, which is what sliding is. */
+/** The canary's fault: his feet set afresh under his moving body every frame (the leg IK restarted from the pose),
+ *  which is what sliding is. */
 function dragFeet(odo: Odo): void {
-  const walker = odo.life.walker;
-  const across = Math.cos(walker.yaw);
-  const along = Math.sin(walker.yaw);
-  walker.feet.forEach((foot, i) => {
-    if (foot.step) return;
-    const side = (i === 0 ? 1 : -1) * STANCE;
-    foot.x = walker.x + side * across;
-    foot.z = walker.z - side * along;
-  });
+  odo.legs.reset();
 }
 
 /** His update wrapped: timed, and his feet read after it each frame he's posed (`canary`: his feet dragged first). */
@@ -294,10 +288,12 @@ function watch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
   const shape = bodyShape(odo.joints, { L: odo.hands.L.vis, R: odo.hands.R.vis });
   const life = odo.life;
   const ankles = [odo.root.getObjectByName('odo ankleL')!, odo.root.getObjectByName('odo ankleR')!];
-  const before = [new Vec3(), new Vec3()];
+  // (each sole's points this frame and the last: a slip is the least any point on the floor moved, `slipOf`, as `lab
+  // feet` reads the heroes': by the ankle, a foot turning on its ball read as a slide)
+  const shapes = ankles.map((ankle) => footShape(ankle, odo.root));
+  let soles: Vec3[][] = [[], []];
   const stood = [false, false];
   const now = new Vec3();
-  const want = new Vec3();
   odo.update = (dt, scene, far) => {
     if (canary) dragFeet(odo);
     const arrivals = life.arrivals;
@@ -320,19 +316,17 @@ function watch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
       seen.bodyAt = pictureOdo(lab, odo, 'odo-into-body', [FRONT, SIDE, BEHIND], notes, { distance: 2.2 });
     }
     if (into) deeper(seen.body, into.depth, `${life.now}, his ${into.limb} into his ${into.solid}${handsAimed(odo)}`);
-    life.walker.feet.forEach((foot, i) => {
+    const solesWas = soles;
+    soles = ankles.map((ankle, i) => solePoints(ankle, shapes[i]));
+    odo.legs.feet.forEach((foot, i) => {
       ankles[i].getWorldPosition(now);
-      const standing = !foot.step && foot.lift === 0;
-      const where = `${life.now}, his ${footName(i)} foot`;
+      // (planted by the leg IK both frames, near the floor: a foot swung low past it isn't one)
+      const standing = foot.state === 'plant' && now.y - groundHeight(now.x, now.z) < PLANTED;
       if (standing && stood[i]) {
-        const slip = Math.hypot(now.x - before[i].x, now.z - before[i].z);
-        if (slip > seen.slip) Object.assign(seen, { slip, slipAt: where });
+        const slip = slipOf(soles[i], solesWas[i]);
+        if (slip > seen.slip) Object.assign(seen, { slip, slipAt: `${life.now}, his ${footName(i)} foot` });
       }
       stood[i] = standing;
-      before[i].copy(now);
-      shop.localToWorld(want.set(foot.x, ANKLE_H + foot.lift, foot.z));
-      const off = now.distanceTo(want);
-      if (off > seen.reach) Object.assign(seen, { reach: off, reachAt: where });
     });
   };
 }
@@ -694,8 +688,7 @@ function judge(seen: Watch, compiled: number, lines: string[], problems: string[
   const sorted = [...seen.costs].sort((a, b) => a - b);
   const mean = sorted.reduce((sum, cost) => sum + cost, 0) / Math.max(1, sorted.length);
   const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
-  lines.push(`feet: a standing foot moved at most ${mm(seen.slip)} mm a frame (${seen.slipAt || 'none'}), `
-    + `an ankle stood off its place by ${mm(seen.reach)} mm (${seen.reachAt || 'none'})`);
+  lines.push(`feet: a planted foot moved at most ${mm(seen.slip)} mm a frame (${seen.slipAt || 'none'})`);
   lines.push(`programs compiled in the shop: ${compiled}`);
   const checks: [string, Deepest, number][] = [
     ['his arm into the counter', seen.counter, INTO.counter], ['his arm into his body', seen.body, INTO.body],
@@ -720,10 +713,7 @@ function judge(seen: Watch, compiled: number, lines: string[], problems: string[
     }
   }
   if (stocked) judgePosture(seen.posture, lines, problems);
-  if (seen.slip > SLIP) problems.push(`a standing foot slid ${mm(seen.slip)} mm in a frame (${seen.slipAt})`);
-  if (seen.reach > REACH) {
-    problems.push(`an ankle stood ${mm(seen.reach)} mm off where his day put it (${seen.reachAt})`);
-  }
+  if (seen.slip > SLIP) problems.push(`a planted foot slid ${mm(seen.slip)} mm in a frame (${seen.slipAt})`);
   if (compiled) problems.push(`${compiled} programs compiled in the shop`);
   if (p90 > COST) problems.push(`his update took ${p90.toFixed(3)} ms a frame at its 90th percentile, over ${COST}`);
   return `his update: ${mean.toFixed(3)} ms a frame on average, ${p90.toFixed(3)} at the 90th percentile`;
@@ -745,7 +735,7 @@ export async function odo(lab: Lab, options: OdoOptions): Promise<Report> {
   }
   const none = (): Deepest => ({ depth: 0, at: 'none' });
   const seen: Watch = {
-    slip: 0, slipAt: '', reach: 0, reachAt: '', costs: [], counter: none(), body: none(), quill: none(), blade: none(),
+    slip: 0, slipAt: '', costs: [], counter: none(), body: none(), quill: none(), blade: none(),
     touched: { jar: none(), scale: none(), bowl: none(), stick: none() },
     tilt: none(), pads: { ...none(), read: 0 }, posture: freshPosture(),
   };
