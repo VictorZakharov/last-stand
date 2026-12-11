@@ -37,6 +37,15 @@ export const emotesHere = (): boolean =>
  *  sooner than any key does, and the rest want him standing). */
 export const emoteFree = (_id: EmoteId): boolean => emotesHere() && !G.player.sitting.under;
 
+/** Hero `p's emote now (a partner's copy too), if one plays and isn't easing out. */
+export function emotePlayingOf(p: Player): EmoteId | null {
+  const e = playing.get(p);
+  return e && !e.ending ? e.id : null;
+}
+
+/** Hero `p's emote ended at once, nobody told (a harness's: a partner's copy let go as if its word never came). */
+export const dropEmoteOf = (p: Player): void => endEmote(p, false, true);
+
 /** The local hero's emote now, if one plays (not one easing out). */
 export function emotePlaying(): EmoteId | null {
   const e = G.player ? playing.get(G.player) : undefined;
