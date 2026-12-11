@@ -1,10 +1,10 @@
 // The village's war table (data/village.ts `WAR_TABLE_SPOT`, its object data/places/warTable.ts; built with the
 // village's other places by world/places.ts): a long trestle table before the training yard's fence, its top a sand
-// table, a battlefield in little. Low hills of sand, a river wound across it with a plank bridge, a little keep on
+// table, a battlefield in little. Low grassed hills, a river wound across it with a plank bridge, a little keep on
 // the near bank with the defenders' red pieces and pennants round it, and the foes' dark pieces massed on the far
 // bank under pale pennants, their crowned leader behind them; a rolled map, an inkpot and a dagger stuck in the sand
 // at its corners. Where a custom battle is set up (#995; from play, "Have a physical location for it").
-import { CatmullRom3, Geometry, Material, Mesh, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
+import { CatmullRom3, Geometry, LitMaterial, Material, Mesh, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { WAR_TABLE_SPOT } from '../../data/village';
 import { boxWithUV } from '../props';
@@ -13,7 +13,8 @@ import type { PlaceKit } from '../placeKit';
 
 /** The table's materials, the village's own: what stands free, thinned as one. */
 interface TableMats {
-  timber: Material; planks: Material; sand: Material; water: Material; ours: Material; theirs: Material;
+  timber: Material; planks: Material; sand: Material; hill: Material; water: Material; ours: Material; theirs: Material;
+  pale: Material;
   brass: Material; gilt: Material; roof: Material; paper: Material; iron: Material; steel: Material; grip: Material;
 }
 
@@ -41,6 +42,9 @@ const THEIRS: readonly [number, number][] = [
 ];
 /** the foes' leader, crowned, behind their lines */
 const LEADER: [number, number] = [0.86, -0.36];
+/** a pawn's size (its turning, 7 cm high, times this) and the foes' leader's: big enough to read from where the
+ *  camera looks on, a board game's pieces rather than a model maker's */
+const PIECE = { size: 1.5, leader: 2.3 };
 /** the pennants: where, and whose (true: the defenders') */
 const PENNANTS: readonly [number, number, boolean][] = [[-0.75, 0.42, true], [-0.2, 0.24, true], [-0.52, -0.42, false], [0.26, -0.44, false], [0.9, -0.5, false]];
 
@@ -64,7 +68,7 @@ const turned = (profile: [number, number][], around = 10): Geometry =>
 /** The table's frame: two splayed trestles on skids, a stretcher between them, the top and its rim. */
 function buildFrame(table: Node, M: TableMats): void {
   const { half, deep } = WAR_TABLE_SPOT;
-  const under = SAND - 0.05;
+  const under = SAND - 0.07;   // (the top boards under the sand bed, clear of it: no flicker between them)
   for (const side of [-1, 1]) {
     const x = side * TRESTLE.at;
     board(table, 0.12, 0.08, deep * 1.7, x, 0.04, 0, M.timber);
@@ -87,13 +91,13 @@ function buildFrame(table: Node, M: TableMats): void {
 /** The battlefield on the sand: its bed, its hills, its river and the bridge over it, the keep on the near bank. */
 function buildField(table: Node, M: TableMats): void {
   const { half, deep } = WAR_TABLE_SPOT;
-  board(table, half * 2 - RIM.thick, 0.04, deep * 2 - RIM.thick, 0, SAND - 0.02, 0, M.sand);
+  board(table, half * 2 - RIM.thick, 0.02, deep * 2 - RIM.thick, 0, SAND - 0.01, 0, M.sand);
   for (const h of HILLS) {
-    const hill = part(table, shapes.sphere(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.sand, h.x, SAND - 0.004, h.z);
+    const hill = part(table, shapes.sphere(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.hill, h.x, SAND - 0.004, h.z);
     hill.scale.set(h.r, h.high, h.deep);
   }
   const course = new CatmullRom3(RIVER.map(([x, z]) => new Vec3(x, 0, z)));
-  const river = part(table, shapes.tube(course, 48, 0.05, 8), M.water, 0, SAND + 0.001, 0);
+  const river = part(table, shapes.tube(course, 48, 0.065, 8), M.water, 0, SAND + 0.002, 0);
   river.scale.set(1, 0.1, 1);
   river.castShadow = false;
   const bridge = board(table, 0.09, 0.016, 0.2, -0.41, SAND + 0.012, 0.0, M.planks);
@@ -114,7 +118,7 @@ function buildField(table: Node, M: TableMats): void {
 function buildPieces(table: Node, M: TableMats): void {
   const pawn = turned([[0.026, 0], [0.026, 0.01], [0.014, 0.02], [0.01, 0.048], [0.018, 0.055], [0.001, 0.058]]);
   const head = shapes.sphere(0.014, 10, 8);
-  const piece = (x: number, z: number, material: Material, size = 1): void => {
+  const piece = (x: number, z: number, material: Material, size = PIECE.size): void => {
     const p = new Node();
     p.position.set(x, SAND, z);
     p.scale.set(size, size, size);
@@ -124,11 +128,12 @@ function buildPieces(table: Node, M: TableMats): void {
   };
   for (const [x, z] of OURS) piece(x, z, M.ours);
   for (const [x, z] of THEIRS) piece(x, z, M.theirs);
-  piece(LEADER[0], LEADER[1], M.theirs, 1.6);
-  part(table, shapes.torus(0.016, 0.004, 5, 12).rotateX(Math.PI / 2), M.gilt, LEADER[0], SAND + 0.098 * 1.6 - 0.01, LEADER[1]);
+  piece(LEADER[0], LEADER[1], M.theirs, PIECE.leader);
+  part(table, shapes.torus(0.012 * PIECE.leader, 0.003 * PIECE.leader, 5, 12).rotateX(Math.PI / 2), M.gilt,
+    LEADER[0], SAND + 0.077 * PIECE.leader, LEADER[1]);
   for (const [x, z, ours] of PENNANTS) {
     part(table, shapes.cylinder(0.003, 0.003, 0.16, 5), M.brass, x, SAND + 0.08, z);
-    const flag = board(table, 0.07, 0.04, 0.004, x + 0.035, SAND + 0.135, z, ours ? M.ours : M.steel);
+    const flag = board(table, 0.07, 0.04, 0.004, x + 0.035, SAND + 0.135, z, ours ? M.ours : M.pale);
     flag.rotation.y = ours ? 0.2 : -0.25;
   }
 }
@@ -170,11 +175,20 @@ function buildWarTable(scene: Node, M: TableMats, obstacles: Obstacle[]): void {
   for (const x of [-0.72, 0, 0.72]) obstacles.push({ x: at.x + x * cos, z: at.z - x * sin, r: 0.62, h: SAND + RIM.high });
 }
 
-/** The table built into the village, in the village's own materials. */
+/** The table's own colours, where the village has none of its own: the sand bed, its grassed hills, the river, the
+ *  foes' pale pennants. Made with the table (a place is built once). */
+const ownMats = (): Pick<TableMats, 'sand' | 'hill' | 'water' | 'pale'> => ({
+  sand: new LitMaterial({ color: 0xc8a66c, roughness: 1 }),
+  hill: new LitMaterial({ color: 0x7a8248, roughness: 1 }),
+  water: new LitMaterial({ color: 0x2e5a78, roughness: 0.2, metalness: 0.1 }),
+  pale: new LitMaterial({ color: 0xd8d0bc, roughness: 0.9 }),
+});
+
+/** The table built into the village, in the village's own materials and its few of its own. */
 export function build(kit: PlaceKit): void {
   const { M } = kit;
   buildWarTable(kit.scene, {
-    timber: M.rackTimber, planks: M.rackPlanks, sand: M.yardFloor, water: M.steel, ours: M.ribbon, theirs: M.iron,
+    ...ownMats(), timber: M.rackTimber, planks: M.rackPlanks, ours: M.ribbon, theirs: M.iron,
     brass: M.freeBrass, gilt: M.gilt, roof: M.roof, paper: M.paper, iron: M.iron, steel: M.steel, grip: M.binding,
   }, kit.obstacles);
 }
