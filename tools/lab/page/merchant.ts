@@ -477,6 +477,38 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   if (picked.length > RARES + 1) {
     problems.push(`Auto-fill cheapest gave ${picked.length} pieces with ${RARES} rares at hand`);
   }
+  // (Auto-fill cheapest that can't fill says why, one reason each: issue #934)
+  const fillSaid = (): string => element('#merchant .mc-need').textContent ?? '';
+  const mustSay = (label: string, re: RegExp): void => {
+    lines.push(`Auto-fill cheapest, ${label}: "${fillSaid()}"`);
+    if (!re.test(fillSaid())) problems.push(`Auto-fill cheapest, ${label}, says "${fillSaid()}"`);
+  };
+  const fillBtn = element('#merchant .mc-fill-best') as HTMLButtonElement;
+  if (fillBtn.disabled) problems.push('Auto-fill cheapest is held off, so it can say nothing');
+  await lab.clickOn(tileOf('.mc-wares', other.id)!); // (the ware let go)
+  await lab.clickOn(fillBtn);
+  await lab.step(2);
+  mustSay('no ware chosen', /Choose one of his wares/);
+  const kept = G.profile.inventory;
+  const cheapest = [...stockOf(G.profile)].sort((a, b) => rankOf(a) - rankOf(b))[0];
+  await lab.clickOn(tileOf('.mc-wares', cheapest.id)!);
+  G.profile.inventory = kept.filter((it) => rankOf(it) >= rankOf(cheapest));
+  await lab.clickOn(fillBtn);
+  await lab.step(2);
+  mustSay('nothing of a lower rarity', /no gear of a lower rarity/);
+  moments.push(await lab.screen('merchant-fill-none'));
+  await lab.clickOn(tileOf('.mc-wares', cheapest.id)!);
+  await lab.clickOn(tileOf('.mc-wares', other.id)!);
+  G.profile.inventory = kept.filter((it) => rankOf(it) < rankOf(other)).slice(0, 1);
+  await lab.clickOn(fillBtn);
+  await lab.step(2);
+  mustSay('too little lesser gear', /^Not enough: all your lesser gear is worth/);
+  moments.push(await lab.screen('merchant-fill-short'));
+  G.profile.inventory = [];
+  await lab.clickOn(fillBtn);
+  await lab.step(2);
+  mustSay('nothing he takes', /Nothing in your inventory he takes/);
+  G.profile.inventory = kept;
   // (a wave further on his stock holds a legendary, bought with epics: never the ascendant, never itself)
   G.profile.records.bestReached = { crypt: 8 };
   G.profile.inventory = [...geared('epic', 8, 8), ...geared('rare', 10, 8), ...geared('ascendant', 1, 8)];

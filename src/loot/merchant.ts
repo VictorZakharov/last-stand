@@ -133,3 +133,21 @@ export function fewestFor(p: Profile, wanted: Item): string[] {
   }
   return picked.map((it) => it.id);
 }
+
+/** Why Auto-fill cheapest can't pay for `wanted` (null: it can), in plain words, one for each real reason: no ware chosen,
+ *  nothing in the inventory he takes, nothing of a lower rarity than the ware (never the player's own epic for his), or all
+ *  of that lesser gear together worth less than his price. */
+export function fillReason(p: Profile, wanted: Item | null): string | null {
+  if (!wanted) return 'Choose one of his wares first: Auto-fill picks the gear to pay for it.';
+  const taken = p.inventory.filter(takes);
+  if (!taken.length) return 'Nothing in your inventory he takes: bank some gear first.';
+  const rank = (it: Item): number => TRADED.indexOf(it.rarity as TradedRarity);
+  const lesser = taken.filter((it) => rank(it) < rank(wanted));
+  if (!lesser.length) return `You have no gear of a lower rarity than ${wanted.name} for Auto-fill to offer: pick pieces by hand, or choose a cheaper ware.`;
+  const have = lesser.reduce((sum, it) => sum + worth(it), 0);
+  if (have < price(wanted) - 1e-6) {
+    const f = (v: number): string => (v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
+    return `Not enough: all your lesser gear is worth ${f(have)} of his ${f(price(wanted))}. It's all offered; add more by hand or choose a cheaper ware.`;
+  }
+  return null;
+}
