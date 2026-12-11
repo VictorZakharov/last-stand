@@ -593,6 +593,15 @@ export function focusOf(camera: Camera, out: Vec2): Vec2 {
   return out.set(p.x + _forward.x * along, p.z + _forward.z * along);
 }
 
+/** Whether the grass keeps High's reach whatever the level spreads it (the village tour's: its camera flies far from the hero
+ *  and the saving's few metres showed bare ground, `setGrassFarSeen`). */
+let farSeen = false;
+/** The grass kept as far as the level that doesn't spread it keeps it, for as long as `on` (the tour's flight, put back
+ *  as it ends): its blades and grid are the level's own, only the distance they are all kept within changes. */
+export function setGrassFarSeen(on: boolean): void { farSeen = on; }
+/** whether it is on, for a harness */
+export const grassFarSeen = (): boolean => farSeen;
+
 /** Ring `k`'s band on the ground round the camera's foot for the one grass (`oneBand`), the camera's place left
  *  in `_eye3` and what the look reads in `oneNow`. */
 function oneBandNow(camera: Camera, k: number): { from: number; to: number } {
@@ -602,7 +611,7 @@ function oneBandNow(camera: Camera, k: number): { from: number; to: number } {
   // (by the root of its spread: at the spread itself Very low kept all of it within 4 m alone and one blade in 64
   // far off, clumps on bare ground, from play "why I see different grass on very low? didn't we agree about same
   // grass but not so dense"; Very low thins as Low did, 8 m and one in 16, Low 11 m and one in 8)
-  const thinned = Math.sqrt(spread);
+  const thinned = farSeen ? 1 : Math.sqrt(spread);
   oneNow.reach = ONE_GRASS.reach / thinned;
   // (on WebGL2 there is no `cs_place` compute pass to cull blades before vertex shading: with `leastTufts` above 0.25,
   // `fromLevel(1)` returns Infinity and stretches Ring 1's 0.15 m grid all the way to 85 m — 260k raw instances /

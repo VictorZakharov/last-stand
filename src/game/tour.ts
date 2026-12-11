@@ -14,6 +14,7 @@ import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
 import { audioContext, voiceOutput } from '../core/audio';
 import { cameraSettled, saveCamera, showOverlays } from '../core/renderer';
+import { setGrassFarSeen } from '../world/meadow';
 import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
@@ -371,6 +372,7 @@ export function startTour(options: TourOptions = {}): boolean {
   G.camera.getWorldDirection(_dir);
   const mine = anglesOf(_dir.x, _dir.y, _dir.z);
   state.restoreCamera = saveCamera();
+  setGrassFarSeen(true);
   state.yawHome = null;
   state.view = { pos: [G.camera.position.x, G.camera.position.y, G.camera.position.z], ...mine, fov: G.camera.fov };
   // (long enough that its peak turn and its peak speed (1.875 times the mean, smootherstep) stay under their limits)
@@ -423,6 +425,7 @@ function end(fade: number): void {
   leaveScene();
   state.restoreCamera?.();
   state.restoreCamera = null;
+  setGrassFarSeen(false);
   state.phase = 'off';
   endSound(fade);
   const kept = state.kept;

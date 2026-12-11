@@ -24,6 +24,7 @@ import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
 import { cameraSettled } from '../../../src/core/renderer';
+import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
@@ -316,6 +317,10 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     }
     lines.push(`${name.padEnd(14)} subject at ${seen ? `(${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind'}, light ${light.mean.toFixed(0)}`);
     moments.push(moment);
+    // (the same frame with the grass kept as the level keeps it: what the flight showed before the tour lifted it)
+    setGrassFarSeen(false);
+    moments.push(await lab.screen(`saving-${name}`, [`${name}: the level\'s own grass reach, as it was`]));
+    setGrassFarSeen(true);
   }
   return { lines, problems, moments };
 }
@@ -480,6 +485,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch'): Promise<Found 
     lines.push(`  ${stop.padEnd(16)} ${r.turn.toFixed(1).padStart(6)} ${r.accel.toFixed(0).padStart(6)} ${r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
   }
   const problems = flightProblems(readings).concat(coldProblems);
+  if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
   // (a PC loaded by others slows every frame alike: a hitch is a frame over the limit and well over the run's usual)
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
   const slowest = Math.max(FRAME_MOST_MS, usual * 4);
@@ -496,19 +502,24 @@ function snapshot(): { hero: Vec3; camera: Vec3; menu: boolean } {
 
 /** The tour ended (skipped at `when`): the hero where he stood, the camera back where the game puts it, the page's
  *  panels back, the sound let go. */
-async function skipAt(lab: Lab, when: number, first: boolean): Promise<Found> {
+async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false): Promise<Found> {
   const before = snapshot();
   const problems: string[] = [];
   if (!startTour({ silent: false, manual: false, first })) return { lines: [], problems: [`skip at ${when}: the tour wouldn't begin`] };
   await lab.step(Math.round(when * 60) + 1);
   const held = tourSoundHeld();
+  // (the grass kept far for the flight, which its camera needs: on while the tour is, and put back by a skip)
+  const grassBefore = grassFarSeen();
   await lab.press('Escape');
   await lab.step(READ_FRAMES);
+  if (leaveGrass) setGrassFarSeen(true);
   const where = `skipped at ${when.toFixed(1)} s`;
   if (tourOn()) problems.push(`${where}: the tour goes on`);
   if (!tourSkipped()) problems.push(`${where}: not marked skipped`);
   if (tourSoundHeld()) problems.push(`${where}: the sound is still held`);
   if (document.body.classList.contains('tour')) problems.push(`${where}: the page is still hiding its panels`);
+  if (!grassBefore) problems.push(`${where}: the grass saving was not lifted for the flight`);
+  if (grassFarSeen()) problems.push(`${where}: the grass saving was left lifted after the tour`);
   if (G.menuOpen !== before.menu) problems.push(`${where}: the game's menu state changed`);
   if (G.player.pos.distanceTo(before.hero) > 0.01) problems.push(`${where}: the hero moved ${G.player.pos.distanceTo(before.hero).toFixed(2)} m`);
   await lab.step(30);
@@ -596,6 +607,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     { name: 'a cut in speech', ran: () => clipsRead(0.21) },
     { name: 'a snap in the view', ran: async () => { const found = await flight(lab, 'snap'); await lab.step(READ_FRAMES); return found; } },
     { name: 'a 150 ms task in a cut into a room', ran: async () => { const found = await flight(lab, 'hitch'); await lab.step(READ_FRAMES); return found; } },
+    { name: 'the grass saving left lifted after a skip', ran: () => skipAt(lab, 8, false, true) },
     { name: 'a tour that stays outside', ran: async () => {
       holdRoomsOut(true);
       startTour({ silent: true, manual: true });
