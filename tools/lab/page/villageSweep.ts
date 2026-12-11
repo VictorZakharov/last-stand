@@ -36,6 +36,7 @@ import { drawnWhole } from './gpuTurns';
 import { drawFrame } from './light';
 import { MUG_COUNT } from '../../../src/data/tavern';
 import { byPlace } from './rustCensus';
+import { drawnApart, drawnByMesh } from './drawnByMesh';
 
 /** the hours read, and the frames given to settle after a move, a turn of the hour or the culls let run again (the
  *  heroes held still are merged a slice a frame) */
@@ -313,7 +314,8 @@ const byKey = (a: Read, b: Read): number => {
  * code running, and taken at its stand mid-sweep, every High stand over the shoulder after it read 100 to 107
  * thousand triangles more and failed its budget (#1316), where the sweep without it passed. The stand is read again
  * after it and held to its reading before it, as a reading is held to its budget: what the census left would be read
- * by whatever is measured after it on the page.
+ * by whatever is measured after it on the page. Where it moved, the meshes the game holds to draw are read before and
+ * after (`drawnByMesh.ts`) and those that changed named, or none: the engine draws otherwise of the same meshes.
  */
 async function censusLast(lab: Lab, census: number): Promise<{ lines: string[]; problems: string[] }> {
   const stand = stands()[census];
@@ -328,9 +330,13 @@ async function censusLast(lab: Lab, census: number): Promise<{ lines: string[]; 
     return readHour(lab, key, false);
   };
   const before = await read();
+  const mask = G.camera.layers.mask;
+  const heldBefore = drawnByMesh(G.scene, mask);
   const places = byPlace(lab, G.scene);
   const after = await read();
   const moved = apartFrom(after.counts, before.counts);
+  // (what the game's side holds to draw that changed with it: none named, the change is the engine's own)
+  const apart = moved.length ? drawnApart(heldBefore, drawnByMesh(G.scene, mask)) : [];
   const counts = (one: Read): string => `${one.counts.join(', ')} (draws, triangles, materials, programs)`;
   const lines = [
     `census of ${key}, its stand stood on again once the sweep was read: ${counts(before)}`,
@@ -338,7 +344,9 @@ async function censusLast(lab: Lab, census: number): Promise<{ lines: string[]; 
     `  read again after the census: ${counts(after)}; ${after.engine}`,
   ];
   const problems = moved.length
-    ? [`sweep: the census left ${key} drawing otherwise, read again after it: ${moved.join(', ')} (${after.engine})`]
+    ? [`sweep: the census left ${key} drawing otherwise, read again after it: ${moved.join(', ')} (${after.engine}); `
+      + (apart.length ? `the meshes that changed with it:\n${apart.join('\n')}`
+        : 'no mesh the game holds to draw changed with it: the engine draws otherwise of the same meshes')]
     : [];
   return { lines, problems };
 }
