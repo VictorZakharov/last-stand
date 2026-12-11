@@ -1,14 +1,27 @@
 // The war table's choice (#995; data/warTable.ts its steps, ui/warTable.ts its card): whether the training grounds'
-// wave the lobby holds is a custom battle the war table set up, and its knobs. The host's (and a player's alone): a
+// run the lobby holds is the war table's, its mode (a timed one of data/trials.ts, or a custom battle) and a custom
+// battle's knobs. The host's (and a player's alone): a
 // co-op guest reads the host's off the room (`TrainingOpts.knobs`, told with the wave). The run reads them off its own
 // options (`customTerms`), so a wave begun again or continued keeps them.
 import { G } from '../state';
 import { ENEMIES } from '../data/enemies';
 import { usualKnobs, WAR_TABLE, waveTerms, type WaveTerms } from '../data/warTable';
+import { TRIALS, type TrialId } from '../data/trials';
 import type { WaveKnobs } from '../types';
 
 let chosen = false;
 let knobs: WaveKnobs = usualKnobs();
+
+/** What the war table offers: a timed mode (data/trials.ts) or a custom battle (its knobs). */
+export type WarMode = TrialId | 'custom';
+let mode: WarMode = 'survival';
+/** The mode the war table holds (the host's: a guest's card reads the room's). */
+export const warMode = (): WarMode => mode;
+/** The war table's mode picked (the host's). */
+export function setWarMode(m: WarMode): void { mode = m; }
+
+/** The timed mode the run is, if it is one (`TrainingOpts.trial`, the host's on every game). */
+export const trialOf = (): TrialId | null => (G.run?.training ? G.run.topts.trial ?? null : null);
 
 /** Whether the war table's battle is the one the lobby holds (its card opened last, not the ghost's or a portal's). */
 export const warTableChosen = (): boolean => chosen;
@@ -28,7 +41,10 @@ export const customTerms = (): WaveTerms | null => {
 };
 
 /** What a run's banner calls a training wave: a custom battle's, or the training grounds'. */
-export const trainingLabel = (): string => (G.run?.training && G.run.topts.knobs ? 'Custom Battle' : 'Training');
+export const trainingLabel = (): string => {
+  const trial = trialOf();
+  return trial ? TRIALS[trial].name : G.run?.training && G.run.topts.knobs ? 'Custom Battle' : 'Training';
+};
 
 /** A custom battle's banner line: its knobs that differ from the wave as a run fights it, before what's at stake. */
 export function customSub(stake: string): string {

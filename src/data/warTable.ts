@@ -1,7 +1,7 @@
-// The war table before the training yard's fence (#995; its spot data/village.ts `WAR_TABLE_SPOT`): a custom battle set
-// up on a sand table, the training grounds' wave with its foes chosen. Its object is data/places/warTable.ts, its
-// model world/places/warTable.ts, its card
-// ui/warTable.ts; the run reads the knobs it sets (`RunState.topts.knobs`, game/run.ts `buildWave`, entities/enemy.ts).
+// The war table's custom battles (#995): the training grounds' wave with its foes chosen, set up at the war table in
+// the Homestead's middle (its object data/houses/records.ts `warTable`, its model world/warTable.ts, its card
+// ui/warTable.ts; its timed trials data/trials.ts); the run reads the knobs it sets (`RunState.topts.knobs`,
+// game/run.ts `buildWave`, entities/enemy.ts).
 // From the issue: "Add Custom Game Mode With Customizable Waves"; from play, "Have a physical location for it".
 // A custom battle stakes nothing, as the training grounds don't: no loot, score, records or progress.
 import { BIOMES, type BiomeId } from './biomes';

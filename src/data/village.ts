@@ -146,14 +146,6 @@ export const RACK = (() => {
   return { x, z, facing: YARD.turn + Math.PI, half: 1.2 };
 })();
 
-/** The war table before the yard's fence, east of the rack, its long side along the fence and its near side toward
- *  the square (rad about y: 0 faces +z), its half length, half depth and its top's height (m): where a custom battle is
- *  set up (#995, data/warTable.ts; from play, "Have a physical location for it"). */
-export const WAR_TABLE_SPOT = (() => {
-  const [x, z] = yardToWorld(YARD.gateAt + 9.4, -YARD.halfZ - 1.5);
-  return { x, z, facing: YARD.turn + Math.PI, half: 1.15, deep: 0.68, top: 0.88 };
-})();
-
 /** where the yard's dummies stand */
 export const YARD_DUMMIES: readonly Spot[] = [yardToWorld(-4.5, 2.55), yardToWorld(0, 4.35), yardToWorld(4.5, 2.55)];
 /** the way they face (rad about y): square to the yard, toward its gate side, where a hero comes in and stands to

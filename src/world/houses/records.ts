@@ -6,11 +6,12 @@
 import { DoubleSide, Geometry, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKind, type TrophyPlace } from '../../data/houses';
-import { LEDGER, TROPHY_PLACES } from '../../data/houses/records';
+import { LEDGER, TROPHY_PLACES, WAR_TABLE_AT } from '../../data/houses/records';
 import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { trophyCardOf, watchTrophies } from '../../ui/trophyCard';
 import { artifactCardOf } from '../../ui/artifactCard';
 import { buildRoomParchment } from '../parchments';
+import { buildWarTable } from '../warTable';
 import { circletPlaced, placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
 import { COVER, openBook } from '../openBook';
 import { lieBook, shelveAsOne, shelvingOf } from '../books';
@@ -458,6 +459,9 @@ export function build(group: Node): Room {
   tapestry.write((cx, w, h) => drawCrest(cx, w, h));
   // --- the rug in the room's middle; the great ledger on its lectern against the west wall, under the board of bests ---
   rug(g, M, 0, -0.6, 3.2, 2.2, ['#5a1a16', '#c09a50', '#1e2a40'], 31);
+  // (the war table on it, in the room's middle: where the trials are begun and battles set up, #995; from Kenneth's
+  // review, "place war table at house -- Homestead, in middle somwhere")
+  buildWarTable(g, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, obstacles);
   // (its reader at +x, facing the wall: on the rug in the middle it stood in the way, from Kenneth's review of the one
   // room, "this should be stowed to the side, does not make sense to have in the middle")
   const lectern = new Node();

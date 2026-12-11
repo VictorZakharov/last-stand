@@ -53,6 +53,8 @@ export function showVillageCard(o: VillageObject | null): void {
   card.querySelectorAll<HTMLElement>('.vc-grounds').forEach((row) => row.classList.toggle('hidden', !grounds));
   // (the war table's: its headings and its host's knobs beside the field, ui/warTable.ts)
   card.querySelectorAll<HTMLElement>('.vc-war').forEach((row) => row.classList.toggle('hidden', o.use !== 'warTable'));
+  // (the starting wave, which a timed mode of the war table's hides: shown again for any card, the table's sets its own)
+  card.querySelectorAll<HTMLElement>('.vc-wave').forEach((row) => row.classList.remove('hidden'));
   card.dataset.war = o.use === 'warTable' ? 'on' : 'off';
   card.dataset.page = page;
   card.querySelectorAll<HTMLElement>('.vc-page').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== page));
@@ -66,7 +68,7 @@ export function showVillageCard(o: VillageObject | null): void {
     renderLobbyOptions();
   } else if (o.use === 'warTable') {
     $('.vc-title', card).textContent = 'War Table';
-    $('.vc-sub', card).textContent = 'Set up the battle you want: its foes, how many, how mighty.';
+    $('.vc-sub', card).textContent = 'Race the clock for a record, or set up a battle of your own.';
     showWarTable();
     renderLobbyOptions();
   } else if (o.use === 'pvp') {

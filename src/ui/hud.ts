@@ -74,7 +74,9 @@ import { drawDecision } from './decisionPanel';
 import { drawBottomBar } from './bottomBar';
 import { barReading } from './barReading';
 import { markAutoPickup } from './autoPickupMark';
-import { trainingLabel } from '../game/warTable';
+import { trainingLabel, trialOf } from '../game/warTable';
+import { trialClock } from '../data/trials';
+import { trialTitle } from '../game/run';
 export { MINIMAP_METRES } from './minimapHooks';
 
 /** querySelector that asserts the element exists (HUD markup is static). */
@@ -613,8 +615,14 @@ export function updateHud(): void {
   if (!r) return;
   // objectives
   const ol = h('.obj-line');
+  const trial = trialOf();
   const txt = r.duel ? duelObjective(r.duel)
+    // (a timed mode: where the party is and its clock, which is the point of it)
+    : trial && r.trialEnd ? `${trainingLabel()} over · ${trialClock(r.trialEnd.t)}`
     : r.phase === 'countdown' && r.held ? waitingFor(readying.guests)
+    : trial && r.phase === 'countdown' ? `${trialTitle()} begins in ${Math.ceil(r.timer)}…`
+    : trial && r.phase === 'fighting' ? `${trialTitle()} · ${trialClock(r.clock)}`
+    : trial && r.phase === 'cleared' ? `Wave ${r.wave + 1} comes next · ${trialClock(r.clock)}`
     : r.phase === 'countdown' ? `${r.training ? `${trainingLabel()} · ` : ''}Wave ${r.wave} begins in ${Math.ceil(r.timer)}…`
     : r.phase === 'fighting' ? `${r.training ? `${trainingLabel()} · ` : ''}Eliminate all enemies (${r.remaining})`
     : r.phase === 'cleared' ? (G.player.active ? (r.training ? 'Leave training or repeat this wave' : 'Bank your spoils or continue') : 'The others decide')

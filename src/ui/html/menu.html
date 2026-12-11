@@ -184,19 +184,24 @@
       <div class="vc-title" id="vc-title"></div>
       <div class="vc-sub"></div>
       <div class="vc-page" data-page="portal">
+        <div class="war-modes vc-war hidden" id="war-modes" role="radiogroup" aria-label="How to fight">
+          <button class="war-mode" data-m="survival" role="radio"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></button>
+          <button class="war-mode" data-m="gauntlet" role="radio"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></button>
+          <button class="war-mode" data-m="custom" role="radio"><span class="wm-name">Custom Battle</span><span class="wm-line">Your foes, your rules</span><span class="wm-best">No clock, no records</span></button>
+        </div>
         <div class="vc-body">
         <div class="vc-field">
         <div class="war-head vc-war hidden">The field</div>
         <div class="biome-row vc-grounds hidden"><span class="br-label">Battleground</span>
           <div class="seg" id="opt-biome"></div>
         </div>
-        <div class="biome-row"><span class="br-label">Starting wave</span>
+        <div class="biome-row vc-wave"><span class="br-label">Starting wave</span>
           <div class="seg" id="opt-wave">
             <button data-d="-1000" aria-label="First wave">&laquo;</button><button data-d="-1" aria-label="Earlier wave">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="Later wave">&rsaquo;</button><button data-d="1000" aria-label="Best wave">&raquo;</button>
           </div>
         </div>
-        <div class="war-head vc-war hidden">The rules</div>
-        <div class="tg-grid vc-grounds hidden">
+        <div class="war-head vc-war war-custom hidden">The rules</div>
+        <div class="tg-grid vc-grounds war-custom hidden">
           <div class="tg-cell"><span class="br-label">Foe damage</span>
             <div class="seg" id="opt-harm"><button data-v="1">On</button><button data-v="0">Off</button></div>
           </div>
@@ -210,8 +215,16 @@
             <div class="seg" id="opt-ghost"><button data-v="1">On</button><button data-v="0">Off</button></div>
           </div>
         </div>
+        <div class="war-how vc-war war-trial hidden">
+          <div class="war-head">How it goes</div>
+          <div class="war-lines" id="war-lines"></div>
         </div>
-        <div class="war-host vc-war hidden">
+        </div>
+        <div class="war-board vc-war war-trial hidden" id="war-board">
+          <div class="war-head" id="war-board-head">Best times</div>
+          <div class="war-rows" id="war-rows"></div>
+        </div>
+        <div class="war-host vc-war war-custom hidden">
           <div class="war-head">The host</div>
           <div class="biome-row"><span class="br-label">Foes</span>
             <div class="seg war-step" id="war-foes"><button data-d="-1" aria-label="Fewer foes">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="More foes">&rsaquo;</button></div>

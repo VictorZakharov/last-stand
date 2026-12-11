@@ -1,16 +1,22 @@
 // The war table's card (#995): the village's card (ui/villageCard.ts `#vcard`) on the portal's page, as the ghost's is,
-// the training grounds' field and rules on one side and the battle's host on the other: how many foes (a step of
+// a mode picked first along its top (from play: "lets steer towards different game modes, timed, where you can see
+// record, playing with friends of course"; the modes #981's, data/trials.ts): Survival and the Gauntlet, each its
+// tile with its best time, the battleground and how it goes on one side and the save slot's best times on the other,
+// a line saying who's on the clock; or a Custom Battle, the training grounds' field and rules on one side and the
+// battle's host on the other: how many foes (a step of
 // `WAR_TABLE.foes`), how mighty (`might`: their life and their blows), how often a champion comes, the wave's boss or
 // none, and which of the battleground's foes come (each a chip, at least one). A line under both says what the battle
 // comes to, and Begin the Battle starts it (the training grounds' start, `#btn-start`, the knobs riding its options:
 // game/warTable.ts). The host sets it up; a co-op guest's card shows the host's, and picks nothing. From the issue:
 // "Add Custom Game Mode With Customizable Waves"; from play, "Make sure menus look amazing, and well thought out".
 import { G } from '../state';
-import { bossOfWave, type BiomeId } from '../data/biomes';
+import { BIOMES, bossOfWave, type BiomeId } from '../data/biomes';
 import { ENEMIES, FOE_ENTRIES, type EnemyId } from '../data/enemies';
 import { customGroups, foesAbout, rosterOf, usualKnobs, waveTerms, WAR_TABLE, type KnobStep, type MightStep } from '../data/warTable';
 import { partyScale } from '../data/balance';
-import { chooseWarTable, setWarKnobs, warKnobs } from '../game/warTable';
+import { chooseWarTable, setWarKnobs, setWarMode, warKnobs, warMode, type WarMode } from '../game/warTable';
+import { boardOf } from '../game/trials';
+import { TRIAL, TRIALS, trialClock, type TrialId } from '../data/trials';
 import { villageUse } from '../game/villageUses';
 import { isGuest } from '../net/role';
 import { session } from '../net/session';
@@ -57,8 +63,25 @@ function change(k: WaveKnobs): void {
   lobbyChoiceChanged();
 }
 
-/** Every control of the card wired once: the steppers, the champions' and the boss's rows. */
+/** The mode the card shows: the host's (a guest's, off the room: a timed mode's, or a custom battle where the host
+ *  holds knobs). */
+function modeShown(): WarMode {
+  if (!isGuest()) return warMode();
+  const o = session.training ? selectedTrainingOpts() : null;
+  return o?.trial ?? (o?.knobs ? 'custom' : 'survival');
+}
+
+/** Every control of the card wired once: the modes, the steppers, the champions' and the boss's rows. */
 function wire(): void {
+  $('#war-modes').querySelectorAll<HTMLButtonElement>('.war-mode').forEach((b) => {
+    b.onclick = () => {
+      const m = b.dataset.m as WarMode;
+      if (isGuest() || m === warMode()) return;
+      sfx.click();
+      setWarMode(m);
+      lobbyChoiceChanged();
+    };
+  });
   for (const [id, key, list] of [['war-foes', 'foes', WAR_TABLE.foes], ['war-might', 'might', WAR_TABLE.might]] as const) {
     $(`#${id}`).querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.onclick = () => {
@@ -145,11 +168,81 @@ function drawRoster(biome: BiomeId, kinds: readonly EnemyId[] | null): void {
   });
 }
 
+/** `el`'s words set where they differ. */
+const say = (el: Element, words: string): void => { if (el.textContent !== words) el.textContent = words; };
+
+/** The mode tiles: each timed mode's name, line and the slot's best on the battleground, the one held lit. */
+function drawModes(mode: WarMode, biome: BiomeId): void {
+  $('#war-modes').querySelectorAll<HTMLButtonElement>('.war-mode').forEach((b) => {
+    const m = b.dataset.m as WarMode, on = m === mode;
+    if (m !== 'custom') {
+      const def = TRIALS[m], best = boardOf(m, biome)[0];
+      say($('.wm-name', b), def.name);
+      say($('.wm-line', b), def.line);
+      say($('.wm-best', b), best ? `Best ${trialClock(best.t)}` : 'No time yet');
+    }
+    if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+    if (b.disabled !== isGuest()) b.disabled = isGuest();
+  });
+}
+
+/** A timed mode's side: how it goes, a line each, and the save slot's best times on the battleground. */
+function drawTrial(mode: TrialId, biome: BiomeId): void {
+  const def = TRIALS[mode];
+  const lines = $('#war-lines');
+  const said = def.how.join('\n');
+  if (lines.dataset.said !== said) {
+    lines.dataset.said = said;
+    lines.replaceChildren(...def.how.map((line) => Object.assign(document.createElement('div'), { className: 'wh-line', textContent: line })));
+  }
+  say($('#war-board-head'), `${def.board} · ${BIOMES[biome].title}`);
+  const rows = boardOf(mode, biome);
+  const key = JSON.stringify(rows.map((r) => [r.t, r.at, r.hero]));
+  const box = $('#war-rows');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (!rows.length) {
+    box.replaceChildren(Object.assign(document.createElement('div'), { className: 'wb-none', textContent: 'No time on this board yet. Set the first.' }));
+    return;
+  }
+  box.replaceChildren(...rows.map((r, i) => {
+    const row = document.createElement('div');
+    row.className = i === 0 ? 'wb-row first' : 'wb-row';
+    const part = (cls: string, words: string): HTMLSpanElement => Object.assign(document.createElement('span'), { className: cls, textContent: words });
+    const reached = mode === 'survival' ? `level ${r.reached}` : `${TRIAL.gauntlet.waves} waves`;
+    const who = r.with.length ? `${r.hero} with ${r.with.join(' & ')}` : r.hero;
+    const when = r.at ? new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    row.append(part('wb-rank', String(i + 1)), part('wb-time', trialClock(r.t)),
+      part('wb-who', who), part('wb-when', [reached, when].filter(Boolean).join(' · ')));
+    return row;
+  }));
+}
+
+/** Who a timed mode puts on the clock: the hero alone, or his party together. */
+function partyLine(): string {
+  if (isGuest()) return 'The host picks the mode and begins it. Your time is kept too.';
+  const partners = G.players.filter((p) => !p.local).map((p) => p.tag || 'a partner');
+  if (!partners.length) return 'You alone on the clock. Bring friends through Co-op and race it together.';
+  return `You and ${partners.join(' & ')}, together on the clock. Every hero's time is kept.`;
+}
+
 /** The card's war table rows drawn as the lobby's choice stands (the host's, or the room's for a guest). */
 function renderWarTable(): void {
   if (!shown()) return;
   const guest = isGuest(), k = knobsShown(), t = waveTerms(k);
   const biome = (guest ? session.biome : null) ?? G.arena.biome;
+  const mode = modeShown(), trial = mode !== 'custom';
+  drawModes(mode, biome);
+  const card = $('#vcard');
+  card.querySelectorAll<HTMLElement>('.war-trial').forEach((e) => e.classList.toggle('hidden', !trial));
+  card.querySelectorAll<HTMLElement>('.war-custom, .vc-wave').forEach((e) => e.classList.toggle('hidden', trial));
+  card.dataset.mode = mode;
+  if (trial) {
+    drawTrial(mode, biome);
+    say($('#war-sum'), partyLine());
+    return;
+  }
   const wave = guest ? session.wave : selectedWave();
   const foes: KnobStep = WAR_TABLE.foes[Math.min(k.foes, WAR_TABLE.foes.length - 1)];
   const might: MightStep = WAR_TABLE.might[Math.min(k.might, WAR_TABLE.might.length - 1)];

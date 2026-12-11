@@ -29,6 +29,11 @@ export const TROPHY_PLACES = {
  *  one room); in the middle of the room before, it took the living room's door's prompt (his review of #1076) */
 export const LEDGER = { x: -4.05, z: 0.1, reach: 1.6, stand: [-2.8, 0.1] as const };
 
+/** where the war table stands (x, z), on the rug in the room's middle, its near side toward the door; where its user
+ *  stands, before its near side's ledge, and how far it's used from (#995: from Kenneth's review, "place war table at
+ *  house -- Homestead, in middle somwhere") */
+export const WAR_TABLE_AT = { x: 0, z: -0.6, reach: 1.9, stand: [0, 0.6] as const };
+
 export const HOUSE: House = {
   // (the cottage nearest the notice board, beside the Thornwood's road: from play, its pick)
   id: 'records', cottage: 0, name: 'Homestead', roomName: 'Hall of Records', half: [4.6, 3.6], high: 3.3,
@@ -41,5 +46,8 @@ export const HOUSE: House = {
     // (the Chronicle's own lectern, at home here: the save slots, as the one on the hall's porch)
     { id: 'roomChronicle', use: 'chronicle', at: [-rx + 0.9, rz - 1.6], reach: 1.7, stand: [-rx + 2.0, rz - 1.6],
       label: 1.5, tall: 1.6, name: 'Chronicle', verb: 'Save slots' },
+    // (the war table in the room's middle: the trials and the custom battles, game/warTable.ts)
+    { id: 'warTable', use: 'warTable', at: [WAR_TABLE_AT.x, WAR_TABLE_AT.z], reach: WAR_TABLE_AT.reach,
+      stand: [...WAR_TABLE_AT.stand], label: 1.25, tall: 1.1, name: 'War Table', verb: 'Plan a battle' },
   ],
 };

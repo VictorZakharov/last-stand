@@ -9,6 +9,7 @@ import type { Hand } from './entities/models/hands';
 import type { ArmBuild } from './entities/models/build';
 import type { BiomeId } from './data/biomes';
 import type { EnemyId } from './data/enemies';
+import { TRIAL_IDS, type TrialId, type TrialRecords } from './data/trials';
 
 // ---------------------------------------------------------------------------
 // Damage & stats
@@ -359,7 +360,9 @@ export interface Profile {
    *  (the lobby's starting-wave range); kills and time (seconds) over every run, counted since save slots came */
   records: { bestWave: number; bestBanked: Partial<Record<BiomeId, number>>; bestReached: Partial<Record<BiomeId, number>>; runs: number; banked: number; bestScore: number; kills?: number; time?: number;
     /** what the house of records shows besides (game/chronicle.ts), counted since it came */
-    chronicle?: ChronicleRecords };
+    chronicle?: ChronicleRecords;
+    /** the war table's timed modes' best times (data/trials.ts, game/trials.ts), by mode and battleground */
+    trials?: TrialRecords };
   /** when it was last saved (ms since the epoch): shown as "last played" on the save slots screen */
   saved?: number;
   /** the village's merchant's stock for this hero (loot/merchant.ts), and the runs begun when he last restocked */
@@ -834,6 +837,9 @@ export interface TrainingOpts {
   ghosts: boolean;
   /** a custom battle's wave (the war table's, data/warTable.ts; #995): unset, the wave as a run fights it */
   knobs?: WaveKnobs;
+  /** a timed mode of the war table's (data/trials.ts; #995 after #981): survival or the gauntlet, the clock on and its
+   *  record kept, the shades' blows landing and no cheats; unset, a wave as the training grounds or a custom battle has it */
+  trial?: TrialId;
 }
 
 /** A custom battle's wave as the war table sets it up (data/warTable.ts `WAR_TABLE`): how many foes (a step of
@@ -860,5 +866,7 @@ export const fairTrainingOpts = (): TrainingOpts => ({ harm: true, noCd: false, 
 export const readTrainingOpts = (m: unknown): TrainingOpts => {
   const o = (m ?? {}) as Partial<TrainingOpts>;
   const knobs = readKnobs(o.knobs);
+  // (a timed mode's rules are its own: the blows land, no cheats, foes in their own skins)
+  if (TRIAL_IDS.includes(o.trial as TrialId)) return { harm: true, noCd: false, inf: false, ghosts: false, trial: o.trial };
   return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true, ghosts: o.ghosts !== false, ...(knobs ? { knobs } : {}) };
 };
