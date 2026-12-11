@@ -9,11 +9,20 @@
 // it took carried off the board to its taker's catch, set out upright beside the board's h-file edge, each side's by
 // its own half ("when you eat a piece, have it placed on the side of the board, see orange circles"), read from the
 // position itself (src/chess/taken.ts), so a reload, a rejoin or a new game finds it as the game stands.
+// The board is an inlaid one, in wood (Kenneth, of the last, matte colours with no grain: "we need the materials the
+// board, pieces to look more like wood, its too shiny right now. We need the board to be more detailed as well I mean
+// look how boring that looks"; its squares read as orange and tan tiles and its frame as a pink-brown slab): its
+// squares maple and walnut veneers, the grain across each, turned on every other and cut from its own place in the
+// wood, so no two match; a walnut border and a maple stringing round them; a raised frame of dark walnut, bevelled to
+// the squares and rounded over at its edge, the files lettered and the ranks numbered on it (`boardOf`).
 // The game itself is the chess screen's (ui/screens/chess), its rules src/chess/rules.ts.
-import { Mat4, mergeGeometries, Mesh, Node, Vec3, type Geometry, type Material } from '../engine/api/index.ts';
+import { CanvasTexture, LitMaterial, Mat4, mergeGeometries, Mesh, Node, SRGBColorSpace, Vec3, type Geometry,
+  type Material } from '../engine/api/index.ts';
+import * as shapes from '../engine/api/shapes/index.ts';
 import type { Obstacle } from '../types';
-import { fineMats, slab } from './decorKit';
-import { chessPiece } from './chessPieces';
+import { canvasOf, ctx2d } from '../core/textures';
+import { part } from './decorKit';
+import { chessPiece, chessWood, Facets } from './chessPieces';
 import { keepApart } from './rooms';
 import { mergeChildren, type Updater } from './props';
 import { SEAT, seatTopAt, type Seat, type SeatSpot } from './seats';
@@ -23,6 +32,30 @@ import { takenBy } from '../chess/taken';
 /** a square's side (m), the frame's breadth round them, the board's thickness and its squares' over it (the pieces'
  *  bases, 2.1 to 2.5 cm across, fill a little over half a square: world/chessPieces.ts) */
 export const BOARD = { sq: 0.046, frame: 0.024, thick: 0.012, inlay: 0.002 } as const;
+/** the board's woods (tones of the table's grain, world/chessPieces.ts `chessWood`): the light squares' maple, a
+ *  little warmer than the white pieces' boxwood so they stand off it; the dark squares' walnut; the frame's darker
+ *  walnut, brown and not the old rosewood's pink */
+const WOODS = { maple: 0xf2c890, walnut: 0x915c36, frame: 0x633b2b } as const;
+/** how far a tile of the grain reaches across the board (m: a square shows a quarter of one, a dozen of its lines) */
+const VENEER = 0.2;
+/** round the squares, inside the frame: a walnut `border` and a maple `stringing` (m across), as high as the squares */
+const BANDS = { border: 0.002, stringing: 0.0012 } as const;
+/** how far the frame reaches past the bands round the squares, to its outer edge `BOARD.frame` past the squares
+ *  (where the catches go by: `TAKEN`) */
+const RAIL = BOARD.frame - BANDS.border - BANDS.stringing;
+/** The frame's moulding, (out past the bands, up) (m): its inner wall up from under the squares' top, a bevel up to
+ *  its flat top (2.8 mm over the squares, so a piece slid along the a or h file or the first or last rank keeps on
+ *  the board), the edge rounded over and down its outside to a chamfered foot on the table. `sharp`: a crease there,
+ *  not a round. */
+const MOULDING: readonly { out: number; up: number; sharp?: boolean }[] = [
+  { out: 0, up: 0.0125, sharp: true }, { out: 0, up: 0.0148, sharp: true }, { out: 0.0012, up: 0.0162 },
+  { out: 0.0022, up: 0.0168 }, { out: RAIL - 0.0042, up: 0.0168 }, { out: RAIL - 0.0022, up: 0.0163 },
+  { out: RAIL - 0.0008, up: 0.0152 }, { out: RAIL, up: 0.0136 }, { out: RAIL, up: 0.0034, sharp: true },
+  { out: RAIL - 0.0006, up: 0.0014, sharp: true }, { out: RAIL - 0.0006, up: 0, sharp: true },
+];
+/** the files' letters and the ranks' numbers on the frame's flat top: how big, how far over it (a hair, painted on
+ *  it as inlaid), their ink, and the atlas they're drawn in once (a cell a glyph, four by four) */
+const LETTERS = { size: 0.0085, over: 0.0004, ink: '#e2cfa2', cell: 64 } as const;
 /** how far a sat player's feet come in under the table from his stool (m), and how far over its middle his hips are */
 const SAT = { feet: 0.3, hips: 0.03 } as const;
 
@@ -150,25 +183,13 @@ export function sideOf(c: Colour): { x: number; z: number } {
  */
 export function buildChessTable(g: Node, x: number, z: number, top: number, white: number,
   stools: Record<Colour, Seat>, tableAt: Obstacle, updaters: Updater[]): void {
-  const F = fineMats();
   const board = new Node();
   board.name = 'chess board';
   board.position.set(x, top, z);
   // (its +z toward white: the angle round the table from +x, turned to the board's yaw)
   board.rotation.y = Math.PI / 2 - white;
   g.add(board);
-  const wide = BOARD.sq * 8 + BOARD.frame * 2;
-  // (a rosewood frame round walnut and sand squares: on walnut and sand the ivory and the ebony both stand out)
-  slab(board, wide, BOARD.thick, wide, [0, 0, 0], F.rosewood);
-  const at = new Vec3();
-  for (let sq = 0; sq < 64; sq++) {
-    const file = sq % 8, rank = Math.floor(sq / 8);
-    squareLocal(sq, at);
-    slab(board, BOARD.sq, BOARD.inlay, BOARD.sq, [at.x, BOARD.thick, at.z], (file + rank) % 2 === 0 ? F.walnut : F.sand);
-  }
-  // (the board casts no shadow: a centimetre and its two-millimetre squares shadowing themselves striped its top as the
-  // light moved, the "z-fighting" of Victor's review; it lies flat on the table, its shadow nothing to miss)
-  board.traverse((part) => { (part as Mesh).castShadow = false; });
+  boardOf(board);
   pool = new Map();
   set = [];
   apart = -1;
@@ -189,6 +210,143 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   // (a move played out while the room is shown, as its fires and the keeper are: from outside it the board is set out
   // as it stands, `showPosition`)
   updaters.push((dt) => stepGlides(dt));
+}
+
+/**
+ * The board laid in `board` (its own frame: +y up, its top's squares `BOARD.thick` to `+ BOARD.inlay` up): the squares,
+ * the bands round them, the frame and its letters, drawn as one a wood (four draws: the maple, the walnut, the frame
+ * and the letters; a mesh a square, they were 65). Its squares stand on nothing (nothing under them is ever seen: the
+ * frame closes them in down to the table), each a veneer as thick as `BOARD.inlay`, and side by side with the bands,
+ * so no two faces lie in one plane over each other (the squares were laid on the frame's own slab before, two
+ * millimetres over its top).
+ */
+function boardOf(board: Node): void {
+  const maple = chessWood(WOODS.maple), walnut = chessWood(WOODS.walnut), frame = chessWood(WOODS.frame);
+  const half = BOARD.sq * 4, at = new Vec3();
+  // (each square its own cut of the veneer, its grain along the files on the dark squares and along the ranks on the
+  // light: from the seat the board reads inlaid, square by square, not painted on one plank)
+  for (let sq = 0; sq < 64; sq++) {
+    const file = sq % 8, rank = Math.floor(sq / 8), dark = (file + rank) % 2 === 0;
+    squareLocal(sq, at);
+    veneer(board, BOARD.sq, BOARD.sq, [at.x, BOARD.thick, at.z], dark ? walnut : maple, !dark, sq);
+  }
+  // (the border's and the stringing's long sides along x run past their short ones, so no two meet over each other;
+  // the grain along each)
+  let inside = half;
+  for (const [band, wood] of [[BANDS.border, walnut], [BANDS.stringing, maple]] as const) {
+    const mid = inside + band / 2;
+    for (const s of [-1, 1]) {
+      veneer(board, (inside + band) * 2, band, [0, BOARD.thick, s * mid], wood, true, 70 + s + band * 1e4);
+      veneer(board, band, inside * 2, [s * mid, BOARD.thick, 0], wood, false, 80 + s + band * 1e4);
+    }
+    inside += band;
+  }
+  part(board, mouldingOf(inside), frame);
+  part(board, lettersOf(inside), lettersMaterial());
+  mergeChildren(board);
+  // (the board casts no shadow: a centimetre and its two-millimetre squares shadowing themselves striped its top as the
+  // light moved, the "z-fighting" of Victor's review; it lies flat on the table, its shadow nothing to miss)
+  board.traverse((one) => { (one as Mesh).castShadow = false; });
+}
+
+/** A veneer `wide` (along x) by `deep` (along z), `BOARD.inlay` thick, its middle's foot at `at`, its grain along z
+ *  (or along x, `across`), cut from the grain at a place of its own (`cut`, any number: it's hashed). */
+function veneer(board: Node, wide: number, deep: number, at: readonly [number, number, number], wood: Material,
+  across: boolean, cut: number): void {
+  const geo = shapes.box(wide, BOARD.inlay, deep);
+  const pos = geo.getAttribute('position'), normal = geo.getAttribute('normal'), uv = geo.getAttribute('uv');
+  const du = (cut * 0.618034 + 0.13) % 1, dv = (cut * 0.381966 + 0.71) % 1;
+  for (let i = 0; i < uv.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    // (each face's uv its own plane's, in metres: the top's x and z, a side's along it and up)
+    const [a, b] = Math.abs(normal.getY(i)) > 0.5 ? [x, z] : Math.abs(normal.getX(i)) > 0.5 ? [y, z] : [y, x];
+    const [u, v] = across ? [b, a] : [a, b];
+    uv.setXY(i, u / VENEER + du, v / VENEER + dv);
+  }
+  part(board, geo, wood, [at[0], at[1] + BOARD.inlay / 2, at[2]]);
+}
+
+/** The frame's moulding (`MOULDING`) round the board, its inner wall `inside` out from the middle: a rail a side,
+ *  mitred at the corners, each rail's grain along it. */
+function mouldingOf(inside: number): Geometry {
+  const F = new Facets();
+  const profile = MOULDING.map((p) => ({ ...p, out: inside + p.out }));
+  // (each stretch's normal out of the frame, and each point's: its stretches' between, or its own at a crease)
+  const facing = profile.slice(1).map((q, j) => {
+    const p = profile[j], du = q.out - p.out, dv = q.up - p.up, l = Math.hypot(du, dv);
+    return [-dv / l, du / l] as const;
+  });
+  const lengths = [0];
+  for (let j = 1; j < profile.length; j++) {
+    lengths.push(lengths[j - 1] + Math.hypot(profile[j].out - profile[j - 1].out, profile[j].up - profile[j - 1].up));
+  }
+  const sides = [
+    { out: [0, 1], along: [1, 0] }, { out: [0, -1], along: [1, 0] }, { out: [1, 0], along: [0, 1] },
+    { out: [-1, 0], along: [0, 1] },
+  ] as const;
+  sides.forEach(({ out, along }, k) => {
+    const du = k * 0.29 + 0.17, dv = k * 0.53 + 0.41;
+    for (let j = 0; j < facing.length; j++) {
+      const ends = [j, j + 1].map((i) => {
+        const own = facing[j], other = facing[i === j ? j - 1 : j + 1];
+        const [nd, ny] = profile[i].sharp || !other ? own : [own[0] + other[0], own[1] + other[1]];
+        const l = Math.hypot(nd, ny);
+        const n = [(out[0] * nd) / l, ny / l, (out[1] * nd) / l] as const;
+        return { d: profile[i].out, y: profile[i].up, n, s: lengths[i] };
+      });
+      const corner = (e: typeof ends[number], t: number) => F.corner(
+        [along[0] * t + out[0] * e.d, e.y, along[1] * t + out[1] * e.d], e.n, [e.s / VENEER + du, t / VENEER + dv]);
+      const [a, b] = ends;
+      const n = facing[j];
+      F.quad(corner(a, -a.d), corner(a, a.d), corner(b, b.d), corner(b, -b.d), [out[0] * n[0], n[1], out[1] * n[0]]);
+    }
+  });
+  return F.geometry();
+}
+
+/** The files' letters and the ranks' numbers on the frame's flat top (`LETTERS`), the frame's inner wall `inside` out:
+ *  each side's the right way up for the player it's nearer or on the left of (white reads a to h along the near edge
+ *  and 1 to 8 up the left, black the same from across the board), a glyph a quad of the atlas. */
+function lettersOf(inside: number): Geometry {
+  const F = new Facets(), flat = MOULDING.filter((p) => p.up === MOULDING[3].up);
+  const mid = inside + (flat[0].out + flat[flat.length - 1].out) / 2, y = flat[0].up + LETTERS.over;
+  const g = LETTERS.size / 2;
+  const glyph = (cell: number, x: number, z: number, white: boolean) => {
+    // (white's way up is toward black, -z, and its right +x; black's the other way round)
+    const s = white ? 1 : -1, col = cell % 4, row = Math.floor(cell / 4), inset = 0.02;
+    const u0 = (col + inset) / 4, u1 = (col + 1 - inset) / 4;
+    const v0 = 1 - (row + 1 - inset) / 4, v1 = 1 - (row + inset) / 4;
+    const at = (r: number, up: number, u: number, v: number) =>
+      F.corner([x + s * r * g, y, z - s * up * g], [0, 1, 0], [u, v]);
+    F.quad(at(-1, -1, u0, v0), at(1, -1, u1, v0), at(1, 1, u1, v1), at(-1, 1, u0, v1), [0, 1, 0]);
+  };
+  for (let i = 0; i < 8; i++) {
+    const along = (i - 3.5) * BOARD.sq;
+    glyph(i, along, mid, true);
+    glyph(i, along, -mid, false);
+    glyph(8 + i, -mid, -along, true);
+    glyph(8 + i, mid, -along, false);
+  }
+  return F.geometry();
+}
+
+/** the letters' material: their atlas painted once, a to h and 1 to 8, in a pale boxwood ink on nothing, what's not
+ *  ink cut away (`alphaTest`) so the frame's own grain shows round them */
+let letters: LitMaterial | null = null;
+function lettersMaterial(): LitMaterial {
+  if (letters) return letters;
+  const C = LETTERS.cell, canvas = canvasOf(C * 4), context = ctx2d(canvas);
+  context.fillStyle = LETTERS.ink;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.font = `bold ${Math.round(C * 0.72)}px Georgia, 'Times New Roman', serif`;
+  [...'abcdefgh12345678'].forEach((ch, k) =>
+    context.fillText(ch, (k % 4) * C + C / 2, Math.floor(k / 4) * C + C * 0.54));
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  letters = new LitMaterial({ map, alphaTest: 0.5, roughness: 0.7, envMapIntensity: 0.3 });
+  return letters;
 }
 
 /** Where each side's catch may stand, in the room (m, as the table's own middle is given): a mug put down on the
