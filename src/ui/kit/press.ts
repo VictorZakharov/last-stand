@@ -12,6 +12,7 @@ import { overPanels } from '../../core/input';
 import { panelsRemoved, type Panel } from './panel';
 import { pressDragged } from './scroll';
 import { seenThrough } from './forward';
+import { HeldPress } from './heldPress';
 
 /** How a pressable panel shows the pointer: not on it, over it, or pressing it. */
 export type PressState = 'none' | 'hover' | 'down';
@@ -34,7 +35,8 @@ export interface Pressable {
 
 const pressables = new Map<number, Pressable>();
 const shown = new Map<Pressable, PressState>();
-let down: Pressable | null = null;
+/** the press held now and the pointer holding it: another finger's lift lets go of none of it (`heldPress.ts`) */
+const down = new HeldPress<Pressable>();
 let listening = false;
 
 /** `p.panel` takes presses from now on, standing for `p.mirror`. */
@@ -50,9 +52,9 @@ export function unpressable(panel: Panel): void {
   if (!p) return;
   pressables.delete(panel.id);
   shown.delete(p);
-  if (down === p) {
+  if (down.on === p) {
     p.held?.(false);
-    down = null;
+    down.release();
   }
 }
 
@@ -90,7 +92,7 @@ const cursorOver = (over: Pressable | null): string =>
 /** Each pressable shown as the pointer stands now: over `over`, pressing `down`. */
 function showAll(over: Pressable | null): void {
   for (const p of pressables.values()) {
-    const state: PressState = p === over ? (down === p ? 'down' : 'hover') : 'none';
+    const state: PressState = p === over ? (down.on === p ? 'down' : 'hover') : 'none';
     if ((shown.get(p) ?? 'none') === state) continue;
     shown.set(p, state);
     p.shows?.(state);
@@ -116,14 +118,18 @@ function listen(): void {
   overPanels.at = (x, y) => uiHit(x, y) !== null;
   window.addEventListener('pointerdown', (e) => {
     if (!onCanvas(e) || e.button !== 0) return;
-    down = pressableAt(e.clientX, e.clientY);
-    if (down?.keepsFocus) e.preventDefault();
-    down?.held?.(true);
-    showAll(down);
+    const at = pressableAt(e.clientX, e.clientY);
+    // (a press held by another finger stays held as this one goes down on no panel: the move stick's thumb)
+    if (down.passes(e.pointerId, at)) return;
+    down.press(e.pointerId, at)?.held?.(false);
+    if (at?.keepsFocus) e.preventDefault();
+    at?.held?.(true);
+    showAll(at);
   }, true);
   window.addEventListener('pointerup', (e) => {
-    const pressed = down;
-    down = null;
+    // (another finger's lift: the press held is none of its)
+    if (down.passes(e.pointerId)) return;
+    const pressed = down.release();
     pressed?.held?.(false);
     const over = onCanvas(e) ? pressableAt(e.clientX, e.clientY) : null;
     showAll(e.pointerType === 'mouse' ? over : null);
@@ -136,9 +142,9 @@ function listen(): void {
     showAll(onCanvas(e) ? pressableAt(e.clientX, e.clientY) : null);
     tipUnder(e);
   }, true);
-  window.addEventListener('pointercancel', () => {
-    down?.held?.(false);
-    down = null;
+  window.addEventListener('pointercancel', (e) => {
+    if (down.passes(e.pointerId)) return;
+    down.release()?.held?.(false);
     showAll(null);
   }, true);
 }

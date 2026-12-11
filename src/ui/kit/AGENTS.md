@@ -63,7 +63,11 @@ screen with no state of `lab ui`.
 - **A press can leave the focus where it is** (`Pressable.keepsFocus`, `textField`'s last argument): the canvas
   takes every press, and its `mousedown` blurred the chat's field, whose blur shut the box under the press.
 - **A button held, not clicked, says so** (`Pressable.held`: told as a press on it begins and as it ends, wherever
-  it's let go): the touch revive. **A placement past the screen's safe area reads it** (`safeInsets`, `safeArea.ts`).
+  it's let go): the touch revive. **A press is its own pointer's** (`HeldPress`, `heldPress.ts`, unit-tested): only
+  the finger that made it lets it go, and another going down on no panel leaves it held. Any finger's lift ended it
+  before: the revive held under one thumb was let go as the other left the move stick or a skill, and the raise
+  stopped with the thumb still on it (#1140, "Revive in a party not working"). **A placement past the screen's safe
+  area reads it** (`safeInsets`, `safeArea.ts`).
 - **A gap of two values is `[across, down]`** (`gap: [8, 0]`), the reverse of CSS's `gap: row column`: Mini's
   `gap: 0 8px` written as `[0, 8]` gave its parts no room between them.
 - **A line of styled runs** (`RunLine`, `runsOf` in `runs.ts`: the page's inline `b`, `em`, `small` in a line of
