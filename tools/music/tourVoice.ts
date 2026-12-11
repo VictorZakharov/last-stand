@@ -16,8 +16,8 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out', 'tour');
 const PAD = 0.08;
 /** a clip's fades at its ends (s) */
 const FADE = 0.015;
-/** the silence after each clip in the packed file (s) */
-const GAP = 0.9;
+/** the silence after each clip in the packed file (s): 0.9 left the tour 1.0 s of dead air at each stop's end, with the fade over it */
+const GAP = 0.45;
 /** the silence put after each sentence inside a clip (s), the narrator's own pause kept besides */
 const BREATH = 0;
 /** the shortest silence inside a clip that may be a sentence's end (s, at the noise floor `QUIET`) */
