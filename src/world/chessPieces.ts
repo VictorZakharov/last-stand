@@ -1,16 +1,29 @@
 // The tavern chess table's pieces (world/chessTable.ts), a Staunton set made for its 4.6 cm squares. Each kind has its
 // own outline, so it can be read at a glance from the seat and from straight above (Kenneth, of the first set, the
-// Carved Chess Set's curio pieces scaled up: "we need better models for the chess pieces"). From above: the pawn a ball,
-// the rook a ring of battlements round a hollow top, the knight a horse's head pointing across the board, the bishop a
-// mitre with its slit, the queen a coronet of beads, the king a cross. From the side the heights step up, pawn to king,
-// and each base fills about two thirds of its square, so neighbours stand apart.
-import { Node, Outline, Vec2, type Material } from '../engine/api/index.ts';
+// Carved Chess Set's curio pieces scaled up: "we need better models for the chess pieces"; Victor, of the second:
+// "Chess pieces are lame, especially knights, too big. Too sparkling"). From above: the pawn a ball, the rook a ring of
+// battlements round a hollow top, the knight a horse's head, the bishop a mitre with its slit, the queen a coronet of
+// beads, the king a cross. From the side the heights step up, pawn to king, the king about 1.7 squares tall as a
+// tournament set's is, and each base fills a little over half its square, so neighbours stand well apart. Their woods
+// are their own, boxwood and ebony with a waxed and not a polished finish: in the room's candle and firelight the
+// curios' ivory went white and bloomed.
+import { LitMaterial, Node, Outline, Vec2, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { fineMats, part } from './decorKit';
+import { part } from './decorKit';
 import type { Kind } from '../chess/rules';
 
 /** sides a turned piece is made of round */
 const ROUND = 24;
+/** the whole set's size against the profiles below, drawn for a square 4.6 cm across: at 1 the king stood two squares
+ *  tall and the bases filled two thirds of theirs, "too big" (Victor's review) */
+export const PIECE_SIZE = 0.82;
+
+/** the set's two woods: a pale boxwood and an ebony, both waxed (rough enough that no candle's glint on them blooms) */
+let woods: { light: LitMaterial; dark: LitMaterial } | null = null;
+const chessWoods = () => (woods ??= {
+  light: new LitMaterial({ color: 0xcdb48a, roughness: 0.62, envMapIntensity: 0.45 }),
+  dark: new LitMaterial({ color: 0x2a1c14, roughness: 0.55, envMapIntensity: 0.5 }),
+});
 
 /** The turned body of each kind: (radius, height) from the middle of its foot up (m). */
 const BODY: Record<Kind, readonly (readonly [number, number])[]> = {
@@ -47,25 +60,34 @@ const CORONET = { n: 8, r: 0.0099, y: 0.0682, bead: 0.0024, top: 0.0042 } as con
 /** the king's cross: its upright's height, its arm's span, how thick, and where it stands */
 const CROSS = { high: 0.0165, span: 0.0118, thick: 0.0036, y: 0.0778 } as const;
 
-/** The knight's head and neck in profile, (forward, up) from its base's top, as it faces +z (m). */
+/** The knight's head and neck in profile, (forward, up) from its base's top, as it faces +z (m): the crest of the
+ *  neck arching up to the poll, an ear pricked, the brow and the long face down to the muzzle, the mouth, the jaw's
+ *  round and the throat back down to the chest. */
 const HORSE: readonly (readonly [number, number])[] = [
-  [-0.0095, 0], [-0.0098, 0.012], [-0.0088, 0.024], [-0.0062, 0.036], [-0.0034, 0.0425],
-  // (the ears, then the brow down to the long nose)
-  [-0.0028, 0.0478], [-0.0006, 0.0452], [0.0008, 0.0482], [0.0028, 0.0432], [0.0085, 0.036], [0.0136, 0.0285],
-  // (the muzzle's end, the mouth, under the jaw and the throat back to the chest)
-  [0.0148, 0.0245], [0.0128, 0.0212], [0.0082, 0.0208], [0.0042, 0.023], [0.0026, 0.0185], [0.0072, 0.009],
-  [0.0094, 0],
+  [-0.011, 0], [-0.0118, 0.008], [-0.0112, 0.018], [-0.0095, 0.028], [-0.0068, 0.037], [-0.0042, 0.0435],
+  // (the ear, then the forelock and the brow)
+  [-0.004, 0.0478], [-0.0022, 0.053], [-0.0004, 0.0468], [0.0016, 0.0452], [0.0052, 0.0418],
+  // (the face's line down to the nose, the muzzle's end, the chin and the mouth)
+  [0.0098, 0.0362], [0.0138, 0.0302], [0.016, 0.0262], [0.0166, 0.0232], [0.0156, 0.0206], [0.0128, 0.0204],
+  [0.0118, 0.0192],
+  // (under the jaw, its round back up to the throat, and the throat and the chest down to the base)
+  [0.009, 0.019], [0.006, 0.0205], [0.0042, 0.0232], [0.0034, 0.02], [0.0062, 0.012], [0.0088, 0.005], [0.01, 0],
 ];
-/** the head's thickness across (before its bevel) and its bevel */
-const HORSE_THICK = 0.0104, HORSE_BEVEL = 0.0018;
+/** the neck's thickness across at its foot (before its bevel) and the bevel; how much thinner it grows toward the
+ *  muzzle and up into the ear (as fractions of the foot's): cut out flat, as thick everywhere, the head read from the
+ *  seat as a board on edge */
+const HORSE_THICK = 0.0118, HORSE_BEVEL = 0.0018, HORSE_MUZZLE = 0.36, HORSE_EAR = 0.4;
+/** the eye: where on the profile (forward, up) and its size */
+const HORSE_EYE = { u: 0.0062, v: 0.0372, r: 0.0011 } as const;
 
 /** A piece of kind `k`, `white` or black, standing on its node's origin, a knight looking along +z. */
 export function chessPiece(k: Kind, white: boolean): Node {
-  const F = fineMats();
-  const mat = white ? F.ivory : F.ebony;
+  const W = chessWoods();
+  const mat = white ? W.light : W.dark;
   // (what's cut into it, the bishop's slit and the knight's eye: the other wood, read as the shadow of a cut)
-  const cut = white ? F.ebony : F.ivory;
+  const cut = white ? W.dark : W.light;
   const at = new Node();
+  at.scale.setScalar(PIECE_SIZE);
   part(at, shapes.lathe(BODY[k].map(([r, y]) => new Vec2(r, y)), ROUND), mat);
   if (k === 'p') part(at, shapes.sphere(HEAD.r, 16, 12), mat, [0, HEAD.y, 0]);
   else if (k === 'r') {
@@ -96,18 +118,34 @@ export function chessPiece(k: Kind, white: boolean): Node {
   return at;
 }
 
-/** The knight's head on its base: its profile cut out and bevelled round, an eye each side. */
+/** How thick across the knight's head is at (forward `u`, up `v`) on its profile, as a fraction of its neck's foot. */
+const horseThickness = (u: number, v: number): number => {
+  const clamp = (t: number) => Math.min(1, Math.max(0, t));
+  return 1 - HORSE_MUZZLE * clamp((u + 0.002) / 0.016) - HORSE_EAR * clamp((v - 0.043) / 0.009);
+};
+
+/** The knight's head on its base: its profile cut out, bevelled round and thinned toward the muzzle and the ear, an
+ *  eye each side. */
 function knightHead(at: Node, mat: Material, eye: Material): void {
   const outline = new Outline();
   HORSE.forEach(([u, v], i) => (i === 0 ? outline.moveTo(u, v) : outline.lineTo(u, v)));
   outline.closePath();
   const geo = shapes.extrude(outline, {
-    depth: HORSE_THICK, bevelEnabled: true, bevelThickness: HORSE_BEVEL, bevelSize: HORSE_BEVEL * 0.8, bevelSegments: 2,
+    depth: HORSE_THICK, bevelEnabled: true, bevelThickness: HORSE_BEVEL, bevelSize: HORSE_BEVEL * 0.8, bevelSegments: 3,
   });
-  // (its profile's forward along +z, its thickness across x, centred)
-  geo.translate(0, 0, -HORSE_THICK / 2).rotateY(-Math.PI / 2);
+  geo.translate(0, 0, -HORSE_THICK / 2);
+  // (each point drawn in toward the middle as the head thins there; (x, y) is still the profile's (forward, up))
+  const pos = geo.getAttribute('position');
+  const xyz = pos.array as Float32Array;
+  for (let i = 0; i < xyz.length; i += 3) xyz[i + 2] *= horseThickness(xyz[i], xyz[i + 1]);
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  // (its profile's forward along +z, its thickness across x)
+  geo.rotateY(-Math.PI / 2);
   const base = BODY.n[BODY.n.length - 1][1];
   part(at, geo, mat, [0, base - 0.0005, 0]);
-  const side = HORSE_THICK / 2 + HORSE_BEVEL * 0.9;
-  for (const s of [-1, 1]) part(at, shapes.sphere(0.0013, 8, 6), eye, [s * side, base + 0.0375, 0.0045]);
+  const side = (HORSE_THICK / 2) * horseThickness(HORSE_EYE.u, HORSE_EYE.v) + HORSE_BEVEL * 0.85;
+  for (const s of [-1, 1]) {
+    part(at, shapes.sphere(HORSE_EYE.r, 8, 6), eye, [s * side, base + HORSE_EYE.v, HORSE_EYE.u]);
+  }
 }

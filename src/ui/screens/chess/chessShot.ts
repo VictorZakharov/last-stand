@@ -18,10 +18,11 @@ export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top',
 
 /**
  * The shots' make (m, degrees): from the seat, how far back from the board's middle and how far over its top; from
- * over it, how high and how far toward the player's side (straight down, the camera's up would be undefined); from its
- * side, how far out and how high; the field of view.
+ * over it, how wide a square round the board's middle it keeps in what the panel leaves (the board 0.42 across, the
+ * rest a margin round it) and how far toward the player's side it stands (straight down, the camera's up would be
+ * undefined: this little tells it which way is up); from its side, how far out and how high; the field of view.
  */
-const SHOT = { back: 0.66, over: 0.5, high: 0.9, nudge: 0.03, out: 0.74, sideOver: 0.36, fov: 45 } as const;
+const SHOT = { back: 0.66, over: 0.5, keep: 0.47, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
 
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
@@ -33,7 +34,13 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
   const s = sideOf(side);
   const pos = aim.clone();
   if (view === 'seat') pos.set(aim.x + s.x * SHOT.back, aim.y + SHOT.over, aim.z + s.z * SHOT.back);
-  else if (view === 'top') pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.high, aim.z + s.z * SHOT.nudge);
+  else if (view === 'top') {
+    // (as high as keeps the board whole in the part of the screen the panel leaves, and no higher: from 0.9 m over
+    // it, the board filled a third of the screen, "need a better topdown view", Kenneth's)
+    const tall = 2 * Math.tan((SHOT.fov * Math.PI) / 360);
+    const free = Math.min(1 - covered.foot, aspect * (1 - covered.side));
+    pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.keep / (tall * free), aim.z + s.z * SHOT.nudge);
+  }
   // (from the player's left hand: his own army on the screen's right, the other's on its left)
   else pos.set(aim.x - s.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + s.x * SHOT.out);
   // (the board set in the middle of what the panel leaves: from the seat and the side the look turned off it,
