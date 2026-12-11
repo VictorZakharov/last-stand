@@ -246,6 +246,24 @@ export class Sitting {
     return true;
   }
 
+  /** Sat straight down on `spot` from where his feet are put for it (the tavern's chess table, ui/screens/chess: a
+   *  game begun, each player sat at his side of the board, his stool turned to it): the sit's own way down from there,
+   *  each frame's `update` taking him on as any sit's does. */
+  sitAt(me: Sitter, spot: SeatSpot): void {
+    this.clear();
+    this.spot = spot;
+    me.pos.x = spot.fx;
+    me.pos.z = spot.fz;
+    me.facing = spot.yaw;
+    this.from.copy(me.pos);
+    this.phase = 'down';
+  }
+
+  /** Whether he's sat down whole. */
+  get sat(): boolean {
+    return this.phase === 'sat';
+  }
+
   /** Given up at once, standing (a respawn, a teleport, the hero placed). */
   clear(): void {
     this.asked = 0;

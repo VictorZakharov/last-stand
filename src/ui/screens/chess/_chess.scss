@@ -1,0 +1,94 @@
+// The chess table used (ui/screens/chess/chess.ts), in the look of a display spot's card (ui/screens/curioSpot), as a
+// panel down the screen's right side with the board seen beside it: nothing dims the room, the panel alone takes the
+// pointer, and a press on the room picks a square. On an upright phone it's a sheet at the screen's foot, the board
+// seen above it. In it the game's title and what stands, the four views as a row of buttons each with its key, then
+// one list whatever the game needs (who to play, the stakes put up and what can be staked, the moves made), what's
+// said and the buttons. The panel is as tall as what it holds, the screen's height at most, the list scrolled past
+// that; the status, what's said and the buttons keep their heights whatever they hold.
+@use 'theme' as *;
+
+// --- the panel: down the right side, the room seen and nothing dimmed ---
+#chess { justify-content: flex-end; align-items: center; background: none; backdrop-filter: none; pointer-events: none; }
+.ch-box { position: relative; pointer-events: auto; box-sizing: border-box;
+  width: min(400px, calc(40vw / var(--ui, 1))); max-width: none;
+  max-height: calc(100vh / var(--ui, 1) - 24px); margin: 12px;
+  display: flex; flex-direction: column; gap: 8px; text-align: left; overflow: hidden; padding: 44px 20px 16px; }
+.ch-x { position: absolute; top: 6px; right: 8px; width: 34px; height: 34px; padding: 0 0 2px; font: 700 26px/1 sans-serif;
+  display: grid; place-items: center; background: #a3241c; border: 2px solid #4a120d; border-radius: 6px;
+  color: #fbf1d6; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); cursor: $cursor-hand; z-index: 1; }
+.ch-x:hover, .ch-x:focus-visible { background: #c02c22; color: #fff; }
+body.touch .ch-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: 4px; }
+body.touch .ch-box { padding-top: calc(50px / var(--ui, 1)); }
+@media (orientation: landscape) {
+  body.touch #chess { padding-top: 58px; }
+  body.touch .ch-box { max-height: calc((100vh - 58px) / var(--ui, 1) - 16px); }
+}
+body.chess-shown #touch-village { display: none; }
+
+.ch-box .ch-title { flex: none; margin: 0; font-size: 26px; line-height: 1.1; text-align: left; }
+.ch-status { flex: none; margin: 0; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: var(--ink); }
+
+// --- the views: four buttons in a row, the one shown lit ---
+.ch-views { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ch-view { height: 30px; padding: 0 4px; display: inline-flex; justify-content: center; align-items: center; gap: 5px;
+  font-size: 13px; line-height: 1; color: #ffe7b0; background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba($frame, .35); border-radius: 3px; cursor: $cursor-hand; }
+.ch-view:hover, .ch-view:focus-visible { background: rgba(255, 231, 176, .1); border-color: #ffd27a; }
+.ch-view.on { background: color-mix(in srgb, #ffd27a 14%, transparent); border-color: #ffd27a; box-shadow: inset 0 0 0 1px #ffd27a; }
+.ch-key { display: inline-grid; place-items: center; min-width: 15px; height: 16px; padding: 0 3px; box-sizing: border-box;
+  font: 600 10px/1 sans-serif; color: #ffe7b0; background: rgba(0, 0, 0, .45);
+  border: 1px solid rgba($frame, .6); border-bottom-width: 2px; border-radius: 3px; }
+body.touch .ch-key { display: none; }
+body.touch .ch-view { height: calc(44px / var(--ui, 1)); }
+
+// --- the list: who to play, the stakes, the moves; what the panel leaves, scrolled past that ---
+.ch-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+  overscroll-behavior: contain; padding: 1px; }
+.ch-sub { flex: none; margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.ch-none { flex: none; margin: 0; font-size: 13px; font-style: italic; color: var(--ink-dim); }
+// (a card: someone to play, an item or a curio to stake; its name in its rarity's colour, a line under it)
+.ch-card { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; min-width: 0; text-align: left;
+  color: var(--ink); background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc, #b9a27a) 50%, transparent);
+  border-radius: 3px; cursor: $cursor-hand; }
+.ch-card:hover:not(:disabled), .ch-card:focus-visible { background: rgba(255, 231, 176, .08); }
+.ch-card:disabled { cursor: $cursor; }
+.ch-card.on { border-color: #ffd27a; box-shadow: inset 0 0 0 2px #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); }
+.ch-card.theirs { cursor: $cursor; }
+.ch-name { font-size: 14px; line-height: 1.2; color: var(--rc, #ffe7b0); overflow-wrap: anywhere; }
+.ch-what { font-size: 12px; color: var(--ink-dim); }
+body.touch .ch-card { min-height: calc(44px / var(--ui, 1)); }
+// (the moves: a row each, its number, white's and black's, the last bright)
+.ch-move { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
+  font-size: 14px; line-height: 1.5; color: #ffe7b0; font-variant-numeric: tabular-nums; }
+.ch-n { color: var(--ink-dim); }
+.ch-last { color: #ffd27a; font-weight: 700; }
+
+// --- a pawn promoted: what it becomes ---
+.ch-promo { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.ch-promo-said { font-size: 13px; color: var(--ink-dim); }
+.ch-pick { min-width: 0; padding: 6px 10px; }
+
+.ch-said { flex: none; min-height: 2.7em; margin: 0; text-align: center; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
+.ch-row { flex: none; display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 40px; }
+.ch-b2 { min-width: 130px; }
+body.touch .ch-row .btn, body.touch .ch-row .link, body.touch .ch-pick { min-height: calc(44px / var(--ui, 1)); }
+
+// --- a short screen (a phone held sideways): the panel's parts smaller ---
+@media (max-height: 520px) {
+  .ch-box { gap: 4px; padding: 26px 12px 8px; max-height: calc(100vh / var(--ui, 1) - 12px); margin: 6px;
+    width: min(400px, calc(46vw / var(--ui, 1))); }
+  .ch-box .ch-title { font-size: 18px; }
+  .ch-status, .ch-said { min-height: 2.7em; font-size: 13px; }
+  .ch-row { gap: 10px; }
+}
+
+// --- an upright screen: a sheet at the foot, the board seen above it ---
+@media (orientation: portrait) {
+  #chess { justify-content: center; align-items: flex-end; }
+  .ch-box { width: min(560px, calc(100vw / var(--ui, 1) - 16px)); max-height: calc(50vh / var(--ui, 1)); margin: 8px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .ch-box { max-height: calc(56vh / var(--ui, 1)); gap: 5px; padding: 26px 12px 8px; }
+  .ch-box .ch-title { font-size: 18px; }
+  .ch-status, .ch-said { font-size: 13px; }
+}

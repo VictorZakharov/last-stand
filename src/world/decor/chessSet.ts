@@ -12,7 +12,7 @@ const SQ = 0.029, EDGE = 0.024, THICK = 0.016, FEET = 0.012;
 /** the inlaid squares' thickness over the board: the pieces stand on them (stood at the board's top, every piece's foot
  *  lay in its square's bottom face, from play: "flicker with overlap") */
 const INLAY = 0.0034;
-type Kind = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
+export type Kind = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';
 /** the position, (file 0-7, rank 0-7), the side (1 ivory), the piece, and which way a knight faces */
 const GAME: readonly (readonly [number, number, 1 | -1, Kind])[] = [
   [4, 3, 1, 'pawn'], [3, 3, -1, 'pawn'], [2, 2, 1, 'knight'], [5, 2, 1, 'knight'], [2, 3, 1, 'bishop'], [4, 0, 1, 'king'],
@@ -37,13 +37,19 @@ const TURNED: Record<Kind, readonly (readonly [number, number])[]> = {
 
 /** One piece on its square at (x, z), facing (turn about y) `facing`. */
 function piece(g: Node, kind: Kind, side: 1 | -1, x: number, z: number, facing: number): void {
+  const at = carvedPiece(kind, side);
+  at.position.set(x, THICK + FEET + INLAY, z);
+  at.rotation.y = facing;
+  g.add(at);
+}
+
+/** One carved piece standing at its node's origin, a knight facing +z (the tavern's chess table, world/chessTable.ts,
+ *  plays with these). */
+export function carvedPiece(kind: Kind, side: 1 | -1): Node {
   const F = fineMats();
   const mat = side > 0 ? F.ivory : F.ebony;
   const trim = side > 0 ? F.gold : F.brass;
   const at = new Node();
-  at.position.set(x, THICK + FEET + INLAY, z);
-  at.rotation.y = facing;
-  g.add(at);
   part(at, turned(TURNED[kind], 18), mat);
   if (kind === 'rook') {
     // (the battlements: four teeth on the top's rim)
@@ -77,6 +83,7 @@ function piece(g: Node, kind: Kind, side: 1 | -1, x: number, z: number, facing: 
   }
   // (its trim's foot half a mm over the piece's: level with it, the two bottoms flickered)
   part(at, shapes.cylinder(0.0155, 0.0155, 0.0014, 18), trim, [0, 0.0012, 0]);
+  return at;
 }
 
 export function model(g: Node, M: Mats): void {

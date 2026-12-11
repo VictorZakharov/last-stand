@@ -1,0 +1,63 @@
+// `lab ui`'s `chess` state (`../uiKit.ts` `Steps`): the chess panel at the tavern's round table (ui/screens/chess),
+// a game against no one under way (Play both sides), the hero sat at white's side and the board seen from his seat.
+import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
+import { goInto, goOut, SETTLE, standAt } from '../decorStand';
+import { caught } from '../uiKit';
+import { G } from '../../../../src/state';
+import { villageObject } from '../../../../src/game/village';
+import type { Lab } from '../lab';
+import type { Steps } from '../uiKit';
+
+/** the chess panel, a game on: its views and its row's buttons */
+const CHESS: ScreenShown = {
+  named: 'the chess panel', root: '#chess', box: '#chess .ch-box', controls: '#chess .ch-view, #chess .btn', least: 6,
+};
+/** frames the kit takes to follow a change of the page's, and the most the panel may take to show */
+const KIT_FRAMES = 4;
+const SHOWN_FRAMES = 60;
+
+/** where the hero stood in the village before the state took him into the tavern */
+let stoodAt: { x: number; z: number; facing: number } | null = null;
+
+/** A button of the panel pressed, and the frames for the kit to follow. */
+async function press(lab: Lab, selector: string): Promise<void> {
+  document.querySelector<HTMLElement>(selector)?.click();
+  await lab.step(KIT_FRAMES);
+}
+
+/** Into the tavern, E at the chess table, and a game against no one begun. */
+async function openChess(lab: Lab): Promise<void> {
+  stoodAt = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
+  await goInto(lab, 'tavern');
+  const table = villageObject('chessTable');
+  if (!table) throw new Error('lab: ui: no village object "chessTable"');
+  const [x, z] = table.stand;
+  await standAt(lab, x, z, Math.atan2(table.at[0] - x, table.at[1] - z));
+  await lab.step(1, () => ({ keys: ['e'] }));
+  const shown = (): boolean => !(document.querySelector('#chess')?.classList.contains('hidden') ?? true);
+  await lab.until(shown, SHOWN_FRAMES, 'the chess panel never showed');
+  await press(lab, '#chess .ch-card:last-of-type');
+  // (the hero's sit, and the camera's flight to his seat)
+  await lab.step(SETTLE * 6);
+}
+
+/** The game resigned and the panel put away, the hero back in the village where he stood. */
+async function closeChess(lab: Lab): Promise<void> {
+  await press(lab, '#chess .ch-b2');
+  await press(lab, '#chess .ch-b2');
+  await lab.step(1, () => ({ keys: ['escape'] }));
+  await lab.step(SETTLE);
+  G.player.sitting.clear();
+  await goOut(lab);
+  if (stoodAt) await standAt(lab, stoodAt.x, stoodAt.z, stoodAt.facing);
+  stoodAt = null;
+}
+
+const STATE: Steps = {
+  order: 249,
+  open: openChess,
+  close: closeChess,
+  check: (canary, lab) => screenShown('chess', CHESS, canary, lab),
+  canary: caught(SCREEN_CANARY),
+};
+export default STATE;

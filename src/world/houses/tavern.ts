@@ -17,6 +17,7 @@ import { lengthSeat } from '../seats';
 import { mulberry } from '../../util';
 import { keeperTalk, tavernKeeper } from '../tavernKeeper';
 import { TOP_THINGS } from '../tavernTables';
+import { buildChessTable } from '../chessTable';
 import { BAR_STOOL_HIGH, BAR_STOOL_RUNG, BAR_STOOL_X, BAR_STOOLS } from '../../data/tavern';
 import { buildRoomParchment } from '../parchments';
 
@@ -57,6 +58,10 @@ const TOP = 0.76, WORN = 0.012;
 const HELD_CANDLE_ROOM = 0.16;
 /** where the party table's candle stands from its middle (m) */
 const PARTY_CANDLE = [0.25, -0.5] as const;
+/** the angle round the small table white's stool stands at (rad, from +x toward +z: where its first stool always
+ *  stood), how far off the table's middle its candle stands beside the board (m: the board 0.21 to its edge that way,
+ *  the dish 0.066 across), and how far a mug put down keeps off the board's middle (m: its corners 0.29 out) */
+const CHESS_WHITE = 0.6, CHESS_CANDLE = 0.32, CHESS_BOARD_ROOM = 0.34;
 /** the top of the hearth's mantel shelf (m: `hearth` in rooms.ts, its opening's 1.0 high, 0.35 over it, 0.1 thick) */
 const MANTEL_TOP = 1.45;
 
@@ -165,14 +170,22 @@ export function build(group: Node): Room {
   heldCandle(g, M, lx, TOP, lz - 0.2, 0.2, CANDLE, -0.4);
   for (const [dx, dz] of [[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]]) tankard(g, M, lx + dx, 0.76, lz + dz, dz < 0);
   TOP_THINGS.push({ x: lx, z: lz - 0.2, room: HELD_CANDLE_ROOM }, ...[[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]].map(([dx, dz]) => ({ x: lx + dx, z: lz + dz })));
-  // --- a small table in the middle ---
+  // --- a small table in the middle, a chessboard on it (world/chessTable.ts) ---
   inn(0.3, -0.2, 0.9, 0.9, true);
-  for (const a of [0.6, 2.2, 3.9]) {
+  const smallTable = obstacles[obstacles.length - 1];
+  // (white's stool, black's across the board from it, and one for whoever watches)
+  const stools = [CHESS_WHITE, CHESS_WHITE + Math.PI, 2.2].map((a) => {
     const [sx, sz] = [0.3 + Math.cos(a) * 0.75, -0.2 + Math.sin(a) * 0.75];
-    b.seats.push(stoolSeatOf(stool(g, T, sx, sz), sx, sz));
-  }
-  heldCandle(g, M, 0.3, TOP, -0.2, 0.16, CANDLE, 1.1);
-  TOP_THINGS.push({ x: 0.3, z: -0.2, room: HELD_CANDLE_ROOM });
+    const seat = stoolSeatOf(stool(g, T, sx, sz), sx, sz);
+    b.seats.push(seat);
+    return seat;
+  });
+  buildChessTable(g, 0.3, -0.2, TOP, CHESS_WHITE, { w: stools[0], b: stools[1] }, smallTable);
+  // (its candle off to the board's side, its loop along the table's edge: in the middle it stood on the board)
+  const candleAt = CHESS_WHITE - Math.PI / 2;
+  const [cx, cz] = [0.3 + Math.cos(candleAt) * CHESS_CANDLE, -0.2 + Math.sin(candleAt) * CHESS_CANDLE];
+  heldCandle(g, M, cx, TOP, cz, 0.16, CANDLE, -CHESS_WHITE);
+  TOP_THINGS.push({ x: cx, z: cz, room: HELD_CANDLE_ROOM }, { x: 0.3, z: -0.2, room: CHESS_BOARD_ROOM });
   // --- barrels by the door, the party board beside it ---
   barrel(g, M, -hx + 0.5, 0, hz - 0.5);
   barrel(g, M, -hx + 1.15, 0, hz - 0.45);
