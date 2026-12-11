@@ -18,8 +18,10 @@ const LIMB = { rings: 3, round: 3 };
 /** a crown's lumps: how many, each ball's detail (an icosahedron's: 0 is 20 faces, 1 is 80) and how lumpy, the cards
  *  round each and their size against the lump's */
 const CROWN = { lumps: 8, detail: 0, lumpy: 0.12, cards: 5, card: 1.5 };
-/** a lump's size by its leaves' spread about its middle (their root mean square, across and up), and by a card's reach */
-const LUMP = { across: 1.3, up: 1.6, card: 0.3, flattest: 0.6 };
+/** a lump's size by its leaves' spread about its middle (their root mean square, across and up), and by a card's reach;
+ *  taller than the spread (`up`, `flattest`) so a crown's underside comes down as far as the grown cards hang: at 1.6 and
+ *  0.6 the lumps stopped short of them and sky showed under the crowns (#1156) */
+const LUMP = { across: 1.3, up: 2.3, card: 0.3, flattest: 0.9 };
 /** a lump's soft normals: out from its middle, steeper up and down (`up`), tipped up by `tip` of its width */
 const SOFT = { up: 1.3, tip: 0.15 };
 /** a crown's own shade, baked into its vertices' colour: the sky's light reaching a point through the lumps' leaves
@@ -180,6 +182,10 @@ const CAST = { round: 30, drop: 0.6, lobes: [5, 6], deep: 0.16, swells: [2, 3], 
  *  Its cost is in the cells and the sides: from four sides on 64 cells it was 6 ms a kind, of the 9 a simple crown
  *  took without it */
 const WEIGH = { cells: 48, slant: 0.57, leaf: 0.37, least: 0.5, most: 2, rounds: 7 };
+/** the skirts' reach over what `skirtReach` weighs on level ground: the grown crown also shades what stands above it
+ *  (a rock, a trunk, a wall) and the shade of the cards' real leaves reaches past the discs weighed; at 1.0 a sunlit patch
+ *  lay where High's trees shaded the Thornwood's floor (#1156). The check (`light --shade`) holds the result to 1.5 */
+const SHADOW_LEAN = 1.3;
 /** the two sides a crown's shade is cast from, square to each other */
 const SIDES = [[1, 0], [0, 1]];
 
@@ -260,7 +266,7 @@ function skirtReach(leaves: Geometry, lumps: Lump[]): number {
     const reach = (least + most) / 2;
     if (skirts.reduce((sum, shaded) => sum + shaded(reach), 0) < grown) least = reach; else most = reach;
   }
-  return (least + most) / 2;
+  return ((least + most) / 2) * SHADOW_LEAN;
 }
 
 /**
