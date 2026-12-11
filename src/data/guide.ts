@@ -166,6 +166,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       rampage: 'Hold it and walk into the pack, punching all the way (its blows are sharper at arm\'s length and as you walk in, as every punch is): each punch that lands on a foe makes the next hit harder and burn more Energy, up to twice both after 20. Only blows that land build Frenzy or keep it from draining.',
       bloodrush: 'Dash through a line of foes, striking each one you pass through. It builds no Frenzy and its hits do not keep it from draining, but at full Frenzy it has no cooldown: dash again and again while it lasts, each dash before its 6 seconds have run costing twice the last (22, 44, 88, 176 Energy), back to 22 only once 6 seconds pass without one. Your other skills can be cast as it runs: end it with Wrath for a harder blow.',
       wrath: 'Spend your Frenzy: the more you have, the harder it hits, and it has no cooldown. From 5 it slams everything round you, at 10 it cracks the ground and throws them back. Cast it in the air just before a Pounce lands, or as a Bloodrush ends, and it hits up to half as hard again with that speed behind it.',
+      backhand: 'Use it as a caster\'s bolt comes at you, not before: your guard is only up for a moment. Every bolt that comes within reach of your fists while it is up flies back at whoever loosed it and strikes the first foe in its way, so stand between the casters and the pack. Your pace quickens while your guard is up: use it to close on the caster.',
       unchained: 'Use it at full Frenzy: for 8 s it won\'t decay over time and can climb to 15 — casting Wrath still spends it as usual, so build past 10 before finishing with Wrath.',
     },
     loadouts: [
@@ -181,6 +182,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       { name: 'Gather and sweep', steps: ['bullRush', 'cleave'], how: 'Bull Rush throws everything it swept up together where you stop: turn and Cleave the whole heap, refilling your Energy.' },
       { name: 'Breathing room', steps: ['ironBellow', 'potion'], how: 'Surrounded and low: Iron Bellow hurls them back and wards you, then drink while they come back.' },
       { name: 'Into the pack', steps: ['bloodrush', 'wrath'], how: 'Bare hands: at full Frenzy, Bloodrush through a line of foes again and again with no cooldown while your Energy lasts (each dash costs twice the last), then turn and spend it all with Wrath.' },
+      { name: 'Return to sender', steps: ['backhand', 'pounce'], how: 'Bare hands: Backhand the casters\' bolts back at them, and while your pace is quick, Pounce onto the one still standing.' },
       { name: 'Unchained wrath', steps: ['unchained', 'rampage', 'wrath'], how: 'Bare hands: Unchained, then Rampage through the pack to climb past 10 Frenzy, and end it with the strongest Wrath there is.' },
     ],
   },

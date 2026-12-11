@@ -430,6 +430,9 @@ export class Player {
   healsIn = new Map<Player, HealIn>();
   frenzyDecay = 0;
   unchainedUntil = -1;
+  /** a burst of pace: until this game time he walks `quickShare` faster (Backhand's, skills/backhand.ts) */
+  quickUntil = -1;
+  quickShare = 0;
 
   // co-op
   /** at 0 health (alive false) but waiting for a teammate: seconds left before bleeding out */
@@ -713,7 +716,7 @@ export class Player {
     this.chilledUntil = this.heldUntil = this.holdRest = this.rootedUntil = -1;
     this.frenzy = this.frenzyDecay = 0;
     this.frenzyAt = -Infinity;
-    this.unchainedUntil = -1;
+    this.unchainedUntil = this.quickUntil = -1;
     this.model.kit.u.uFrozen.value = 0;
     this.pos.copy(this.spawn);
     this.sitting.clear();
@@ -843,6 +846,7 @@ export class Player {
     if (this.channel) speed *= this.channel.skill.def.moveMult ?? 0.4;
     if (this.rooted || this.stunned) speed = 0;
     if (this.chilledUntil > G.time) speed *= PVP.chill;
+    if (this.quickUntil > G.time) speed *= 1 + this.quickShare;
     // (talking to one of the village's folk: ambling along at half his pace while the talk's card is up, whether he
     // walks himself or is walked to what he uses)
     if (this.local && G.talkFace) speed *= TALK_PACE;
