@@ -23,11 +23,17 @@
 // smaller point budget, and a watchdog cuts the exit short (and remembers not to run it again on
 // this device) when it still can't keep up. loading.ts falls back to a plain fade then. It's drawn by the engine
 // (Bulwark's wind.rs) with its own device, on a canvas laid over the page: no context of its own, so it blows at
-// every quality level, Low and Very low with fewer points.
+// High, Medium and Low, Low with fewer points. Very low fades (`titleFade` in data/quality.ts, `fadesAt`: from play,
+// "Animation lags on lower end devices", #758).
 
 import { prepareWindOnEngine, windFieldOn } from '../engine';
 import { qualityLevel } from '../core/quality';
+import { QUALITY, type QualityLevel } from '../data/quality';
 import { fontRule } from './kit/inlineFonts';
+
+/** Whether the letters fade at `level` where they'd blow away as sand (`titleFade` in data/quality.ts: Very low's).
+ *  Read as each blow or exit is made, so a level switched shows at the next one, nothing compiled. */
+export const fadesAt = (level: QualityLevel): boolean => QUALITY[level].titleFade;
 
 const SWEEP = 1.1;                 // s for the wind front to cross the letters, right to left
 export const REVEAL_AT = 1.2;      // s: the loading backdrop starts fading to the lobby

@@ -1,11 +1,15 @@
 // The lobby's crest blown away (ui/logoWind.ts): the logo over the village stays a few seconds, then the wind takes
 // its letters as sand, its tagline fading with them, and leaves the town to look at. It comes back each time the lobby
-// does (from a run, the hero selection screen). With reduced motion or the wind switched off, it fades. Its canvas
-// is made ahead (at the boot, and as it's put back for the next time), drawn on by the engine. (On a WebGL2 context
-// of its own made as it blew, a first visit's blow came in the fight's warm-up after Start and its reads waited
-// behind its compiles, the page held 840 ms; and the low levels faded.)
+// does (from a run, the hero selection screen). With reduced motion, the wind switched off or at Very low
+// (`titleFade` in data/quality.ts, #758), it fades. Its canvas is made ahead (at the boot, and as it's put back for
+// the next time), drawn on by the engine. (On a WebGL2 context of its own made as it blew, a first visit's blow came
+// in the fight's warm-up after Start and its reads waited behind its compiles, the page held 840 ms; and the low
+// levels faded.)
+import { levelAtBoot, qualityLevel } from '../core/quality';
+import type { QualityLevel } from '../data/quality';
 import {
-  crestWindAhead, dropCrestWind, logoWindOff, prepareBlow, prepareCrestWind, windAhead, windLinked, type WindContext,
+  crestWindAhead, dropCrestWind, fadesAt, logoWindOff, prepareBlow, prepareCrestWind, windAhead, windLinked,
+  type WindContext,
 } from './logoWind';
 
 /** how long the crest stays over the village before the wind takes it (s) */
@@ -25,13 +29,15 @@ export const crestNow = () => ({
   state, went, waiting: wind !== null, fromBoot, linked: wind !== null && windLinked(wind), lost: false,
 });
 
-/** Whether the crest fades (reduced motion or the wind off), as the loading screen's exit does: at every quality
- *  level else, drawn by the engine (logoWind.ts). */
-const plainBlow = (): boolean => logoWindOff() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Whether the crest fades at `level` (reduced motion, the wind off, or a level whose letters fade: Very low's), as
+ *  the loading screen's exit does: at every other, drawn by the engine (logoWind.ts). */
+const plainBlow = (level: QualityLevel = qualityLevel()): boolean =>
+  logoWindOff() || fadesAt(level) || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The first blow's canvas made at the boot's start (`prepareCrestWind`), where the crest blows. */
+/** The first blow's canvas made at the boot's start (`prepareCrestWind`), where the crest blows at the level the boot
+ *  starts at (read from its cookies: the quality isn't set up yet). */
 export function prepareCrest(): void {
-  if (!plainBlow()) prepareCrestWind();
+  if (!plainBlow(levelAtBoot())) prepareCrestWind();
 }
 
 /** The next blow's context made, where it will blow (the boot's own first: `prepareCrest`). */

@@ -127,6 +127,10 @@ const SETTINGS = {
   /** whether the sun's shadow is of what stands still alone, drawn only when that changes (`setSunShadowStill` in
    *  world/props.ts): its pass drew the whole biome again each time; the heroes and foes cast none by it then */
   stillSunShadow: { high: false, medium: false, low: false, verylow: true },
+  /** whether the steel letters of the loading screen's logo and of the village's crest (WARDENHOLLOW) fade where
+   *  they blow away as sand (`fadesAt` in ui/logoWind.ts): the wind's field is 60k points or more drawn over the
+   *  frame, the fade the page's own opacity (#758, from play: "Animation lags on lower end devices") */
+  titleFade: { high: false, medium: false, low: false, verylow: true },
 };
 
 /** a level's settings, every one (each documented in `SETTINGS`) */
