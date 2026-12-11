@@ -84,10 +84,10 @@ const ranger: ClassDef = {
     },
   ],
   bases: {
-    weapon: ['Hunting Bow', 'Recurve Bow', 'Longbow'],
+    weapon: ['Hunting Bow', 'Recurve Bow', 'Longbow', 'Hornback Bow', 'Ironbound Flatbow', 'Thornglass Bow', 'Bronzerib Recurve', 'Gloamgold Bow'],
     offhand: ['Trail Charm'], head: ['Scout Cap'], chest: ['Trailcoat'], hands: ['Bowguards'],
   },
-  twoHanded: ['Hunting Bow', 'Recurve Bow', 'Longbow'],
+  twoHanded: ['Hunting Bow', 'Recurve Bow', 'Longbow', 'Hornback Bow', 'Ironbound Flatbow', 'Thornglass Bow', 'Bronzerib Recurve', 'Gloamgold Bow'],
   excludeStats: ['arcanePct', 'elementalPct', 'block', 'blockAmount'],
   excludeSlots: ['offhand'],
   implicits: { weapon: [['damagePct', 1]], offhand: [['crit', 1]], chest: [['life', 1], ['armor', 1]] },
