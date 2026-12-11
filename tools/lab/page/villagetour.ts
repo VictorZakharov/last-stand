@@ -23,7 +23,7 @@ import { COTTAGES } from '../../../src/data/village';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
-import { cameraSettled } from '../../../src/core/renderer';
+import { cameraSettled, viewMode } from '../../../src/core/renderer';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
@@ -252,6 +252,34 @@ function cues(late: number): Found {
   return { lines: ['cues: ' + rows.join('; ')], problems };
 }
 
+/** The tour begun through the eyes (V pressed till the view is first person): the hero's own model is hidden at every cut,
+ *  shown on his plinth for the hall's, and the view is first person again, the hero shown, once it ends. */
+async function throughTheEyes(lab: Lab): Promise<Found> {
+  const problems: string[] = [];
+  for (let press = 0; press < 6 && viewMode() !== 'first'; press++) {
+    await lab.step(1, () => ({ keys: ['v'] }));
+    await lab.step(40);
+  }
+  if (viewMode() !== 'first') return { lines: [], problems: ['through the eyes: the view would not turn first person'] };
+  const shownBefore = G.player.obj.visible;
+  if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['through the eyes: the tour would not begin'] };
+  for (const run of buildCuts()) {
+    if (run.room) continue;
+    await at(lab, run.from + 0.6);
+    if (G.player.obj.visible !== !!run.stand) problems.push(`through the eyes, ${run.id} at ${run.from.toFixed(1)} s: the hero is ${G.player.obj.visible ? 'shown' : 'hidden'}`);
+  }
+  skipTour();
+  await lab.step(READ_FRAMES);
+  if (viewMode() !== 'first') problems.push(`through the eyes: the view is ${viewMode()} after the tour`);
+  if (G.player.obj.visible !== shownBefore) problems.push('through the eyes: the hero is not as he was after the tour');
+  // (put back top down, as the run's set-up has it)
+  for (let press = 0; press < 6 && viewMode() !== 'top'; press++) {
+    await lab.step(1, () => ({ keys: ['v'] }));
+    await lab.step(40);
+  }
+  return { lines: ['through the eyes: the hero hidden at every cut but the hall\'s dais, and as he was after'], problems };
+}
+
 /** The captions: none changes faster than `CAPTION_EVERY`, each of a clip's sentences shows, and the words said are
  *  the script's. */
 function captions(): Found {
@@ -343,6 +371,20 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     moments.push(await lab.screen(`saving-${name}`, [`${name}: the level\'s own grass reach, as it was`]));
     setGrassFarSeen(true);
   }
+  if (!quick) {
+    // ("and the Mage", the hall clip's last words: said from 5.1 s into it, over the hall, and 0.3 s after, which the sound
+    // takes to leave the device, still over it)
+    const hall = CLIPS.find((c) => c.id === 'hall')!;
+    const end = hall.start + hall.length;
+    for (const [name, t] of [['mage-said', hall.start + 5.1], ['mage-end', end], ['mage-after', end + TOUR.lineClear]] as const) {
+      await at(lab, t);
+      const room = G.arena.room ?? 'none';
+      const moment = await lab.screen(name, [`${name} at ${t.toFixed(2)} s (cut ${cutAt(t)?.id}, fade ${tourFade().toFixed(2)}, room ${room}, hero shown ${G.player.obj.visible}): "${captionAt(t).text}"`]);
+      if (cutAt(t)?.id !== 'hall') problems.push(`${name}: the camera is on the ${cutAt(t)?.id} cut, not the hall's`);
+      if (tourFade() > 0.05) problems.push(`${name}: the screen is dark (${tourFade().toFixed(2)})`);
+      moments.push(moment);
+    }
+  }
   return { lines, problems, moments };
 }
 
@@ -416,6 +458,10 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   // preview's does, so the warm-ups run beside it and a cut into a room must wait for what it needs)
   const cold = !(isWarm('rooms') && isWarm('heroes'));
   const framesMs = new Map<string, number>();
+  const slowAt = new Map<string, string>();
+  let lastWords = '';
+  const captionFrames: number[] = [];
+  const otherFrames: number[] = [];
   const allFrames: number[] = [];
   const heroSeen: string[] = [];
   const heroWasShown = G.player.obj.visible;
@@ -481,7 +527,16 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     const now = window.__labClock.realNow();
     const stop = label(t);
     // (a frame under black is where a cut into a room is made, hidden: not counted)
-    if (tourFade() < 0.95) { framesMs.set(stop, Math.max(framesMs.get(stop) ?? 0, now - before)); allFrames.push(now - before); }
+    // (the frames a caption changed in, against the rest: a new line's text is laid out and drawn in its frame)
+    const words = captionAt(t).text;
+    const changed = words !== lastWords;
+    lastWords = words;
+    if (tourFade() < 0.95) {
+      if (changed) captionFrames.push(now - before); else otherFrames.push(now - before);
+      if (now - before > (framesMs.get(stop) ?? 0)) slowAt.set(stop, `at ${t.toFixed(2)} s, fade ${tourFade().toFixed(2)}, room ${G.arena.room ?? 'none'}`);
+      framesMs.set(stop, Math.max(framesMs.get(stop) ?? 0, now - before));
+      allFrames.push(now - before);
+    }
 
     before = now;
     if (G.arena.room) entered.add(G.arena.room);
@@ -505,6 +560,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   for (let i = 0; i < 6; i++) { await lab.step(1); take(TOUR_LENGTH + TOUR.endHold + i * SAMPLE, 'out'); }
   const readings = readFlight(samples, SAMPLE);
   const lines = [`booted ${cold ? 'cold, readied in ' + readyMs.toFixed(0) + ' ms of frames at most ' + readying.toFixed(0) + ' ms under the bar' : 'warm'}: rooms entered ${[...entered].join(', ') || 'none'} of ${roomCuts.map((r) => r.room).join(', ')}`,
+    `frames a caption changed in: ${captionFrames.length}, ${Math.max(0, ...captionFrames).toFixed(0)} ms at most (the others ${Math.max(0, ...otherFrames).toFixed(0)}, the usual ${median(otherFrames).toFixed(0)})`,
     'frames (worst of each cut, ms): ' + [...framesMs].sort().map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '),
     'flight (worst per cut: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
     + Object.values(FLIGHT_LIMITS).join('/') + ')'];
@@ -518,7 +574,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   // (a PC loaded by others slows every frame alike: a hitch is a frame over the limit and well over the run's usual)
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
   const slowest = Math.max(FRAME_MOST_MS, usual * 4);
-  for (const [stop, ms] of framesMs) if (ms > slowest) problems.push(`${stop}: a frame of ${ms.toFixed(0)} ms (most ${slowest.toFixed(0)}, the usual ${usual.toFixed(0)})`);
+  for (const [stop, ms] of framesMs) if (ms > slowest) problems.push(`${stop}: a frame of ${ms.toFixed(0)} ms ${slowAt.get(stop)} (most ${slowest.toFixed(0)}, the usual ${usual.toFixed(0)})`);
   // (a room cut that never showed its room, with the rooms warm, is a fault: cold it may be given up for the exterior held, said above)
   if (!cold) for (const run of roomCuts) if (!entered.has(run.room!)) problems.push(`the ${run.room} cut never showed its room`);
   return { lines, problems, moments };
@@ -667,6 +723,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(clearance());
   take(arrivals(0));
   take(cues(0));
+  take(await throughTheEyes(lab));
   take(captions());
   if (!startTour({ silent: true, manual: true })) problems.push('the tour would not begin in the village');
   else {
@@ -688,4 +745,9 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(await programs(lab));
   void tourAdvance;
   return { text: lines.join('\n'), problems, moments };
+}
+
+/** The middle of a list of numbers (0 for none). */
+function median(values: number[]): number {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 }
