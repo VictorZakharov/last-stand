@@ -26,6 +26,7 @@ import { G } from '../../../src/state';
 import type { Enemy } from '../../../src/entities/enemy';
 import { TRIAL } from '../../../src/game/trialState';
 import { INTRO, introAt, introOn, SHOTS } from '../../../src/game/trialIntro';
+import * as theIntro from '../../../src/game/trialIntro';
 import { INTRO_HOLD, TRIAL_FIGHT } from '../../../src/game/trialFight';
 import { wayStep } from '../../../src/game/trialRise';
 import { frameDarkened } from '../../../src/core/renderer';
@@ -104,6 +105,13 @@ function shotAt(t: number): number {
  *  before the intro's first, and whether the intro's first frame was drawn on its own shot. */
 interface Cut { black: boolean; litBetween: number; firstOnShot: boolean }
 
+/** The shot the camera shows (a cut through a dip shows the old one till its black: round 28), else the one due at
+ *  `t` (a commit before round 28, whose cuts are at once). */
+function showingAt(t: number): number {
+  const showing = (theIntro as { introShowing?: () => number | null }).introShowing?.();
+  return showing === undefined || showing === null || showing < 0 ? shotAt(t) : showing;
+}
+
 /** The last way down's cut to the intro, as `toIntro` read it. */
 let lastCut: Cut = { black: false, litBetween: 0, firstOnShot: false };
 
@@ -159,9 +167,9 @@ async function readIntro(lab: Lab, label: string, skipAt: number | null, moments
     read.frames++;
     if (!introOn()) break;
     end = G.time;
-    const t = introAt() ?? 0, k = shotAt(t), eye = G.camera.position;
-    if (k === shot) read.fastest = Math.max(read.fastest, eye.distanceTo(last));
-    shot = k;
+    const t = introAt() ?? 0, k = shotAt(t), shown = showingAt(t), eye = G.camera.position;
+    if (shown === shot) read.fastest = Math.max(read.fastest, eye.distanceTo(last));
+    shot = shown;
     last = eye.clone();
     all.forEach((e, i) => {
       if (awake(e) && !woken.has(i)) {
@@ -174,9 +182,9 @@ async function readIntro(lab: Lab, label: string, skipAt: number | null, moments
     read.lowest = Math.min(read.lowest, eye.y);
     read.hurt ||= G.player.life < life;
     read.armed ||= TRIAL.on;
-    for (const e of subjectsOf(k, all)) {
+    for (const e of subjectsOf(shown, all)) {
       const out = edgeOf(e.pos.clone().setY(e.height * 0.6));
-      if (out > EDGE && !read.outOfFrame.includes(`shot ${k}`)) read.outOfFrame.push(`shot ${k}`);
+      if (out > EDGE && !read.outOfFrame.includes(`shot ${shown}`)) read.outOfFrame.push(`shot ${shown}`);
     }
     const middle = SHOTS[k].at + ((SHOTS[k + 1]?.at ?? INTRO.for) - SHOTS[k].at) / 2;
     if (!pictured.has(k) && t >= middle) {

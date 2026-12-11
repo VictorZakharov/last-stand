@@ -52,7 +52,22 @@ import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { stand, DOOR_FRAMES } from './houses';
 import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
-import { heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotToRead } from './shotFrames';
+import {
+  heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
+} from './shotFrames';
+
+/** the least share of the frame the star in the roof must change in its shot (it's some 3 m across, 55 m up) */
+const STAR_SEEN = 0.001;
+
+/** What a shot must show (`ShotDef.sees`): the hero, the star in the roof (round 28: the crack the beam comes down
+ *  through, `light crack`), or nothing in particular. */
+function subjectOf(sees: string | undefined): ShotSubject | null {
+  if (sees === 'hero') return heroSubject();
+  const star = CHAMBER_WAKE.parts?.crack;
+  if (sees !== 'star') return null;
+  if (!star) throw new Error('the star shot found no light crack in the chamber');
+  return { name: 'the star', node: star, least: STAR_SEEN };
+}
 
 /** Which canary `lab chamberwake` plays, if one. */
 export type ChamberWakeCanary =
@@ -439,7 +454,7 @@ async function motionCanary(lab: Lab, canary: MotionCanary): Promise<Report> {
     if (!away) problems.push('canary: a head that never turned read as looking at what happens');
   } else if (canary === 'frame') {
     const shots = SHOTS.map((shot, k): ShotToRead => ({
-      k, subject: shot.sees === 'hero' ? heroSubject() : null, hold: () => holdChamberWake((shot.at + shotEnd(k, false)) / 2),
+      k, subject: subjectOf(shot.sees), hold: () => holdChamberWake((shot.at + shotEnd(k, false)) / 2),
     }));
     await shotFramesCanary(lab, shots, lines, problems);
   } else if (canary === 'stow') {
@@ -537,7 +552,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
     if (!now || now.shot !== k) {
       problems.push(`at ${mid.toFixed(1)} s the cutscene shows shot ${(now?.shot ?? -2) + 1}, not ${k + 1}`);
     }
-    const subject = shot.sees === 'hero' ? heroSubject() : null;
+    const subject = subjectOf(shot.sees);
     const frame = shotFrame(lab, subject);
     lines.push(`  shot ${k + 1}: ${shotFrameSaid(frame, subject)}`);
     problems.push(...shotFrameWrong(k, frame, subject));

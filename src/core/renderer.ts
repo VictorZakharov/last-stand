@@ -139,6 +139,11 @@ export const passCamera = new OrthoCamera(-1, 1, 1, -1, 0, 1);
 const rig = {
   /** how long the glide into the view under way takes (s): a switch's, or longer back from a staged shot */
   glideFor: CAMERA.switchTime,
+  /** the glide is back from a cutscene's shot (`stageCamera(null)`), and whether its length was set by how far it
+   *  goes (on its first frame, where the view it ends in is known) */
+  fromScene: false, sized: false,
+  /** the staged camera's move as the glide back began (m/s; its turn, rad/s about the axis), carried into its start */
+  fromSpeed: new Vec3(), fromSpin: new Vec3(),
   /** the floor the view from above looks at, eased as he climbs */
   floor: 0,
   zoom: 1,
@@ -626,6 +631,7 @@ export function setView(v: ViewMode): void {
   rig.fromPos.copy(cam.position); rig.fromQuat.copy(cam.quaternion); rig.fromFov = cam.fov;
   rig.blend = 0;
   rig.glideFor = CAMERA.switchTime;
+  rig.fromScene = false;
   if (v !== 'top') rig.look = CAMERA[v].pitch;
   // leaving top-down keeps its yaw; coming back swings to it the short way round, not the way mouse look left it
   if (rig.view === 'top') rig.topYaw = rig.targetYaw;
@@ -779,10 +785,17 @@ const STAGE_GLIDE = 2.6;
 /**
  * The camera on a staged shot, gliding to it from where it is (`cut`: there at once), or given back to the views
  * (null), which glide in from it as a view switch does, or over `backFor` s (a cutscene's end: from a shot metres
- * off, a switch's glide moved the camera a metre a frame).
+ * off, a switch's glide moved the camera a metre a frame). `scene`: a cutscene's end, glided back as long as its turn
+ * needs, or through a dip to black (`glideBack`, round 28).
  */
-export function stageCamera(shot: Shot | null, cut = false, backFor = CAMERA.switchTime): void {
+export function stageCamera(shot: Shot | null, cut = false, backFor = CAMERA.switchTime, scene = false): void {
   const cam = G.camera;
+  if (shot && rig.fromScene && rig.blend < 1 && dipBack) {
+    // (a shot taking the camera in the glide back's dip ends it, its dark let go: left, a held shot took 0.27 of it)
+    darkenFrame(0);
+    dipBack = false;
+    rig.blend = 1;
+  }
   if (shot && (!stage.shot || cut)) {
     stage.pos.copy(cut ? shot.pos : cam.position);
     stage.look.copy(cut ? shot.look : _look.set(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(6).add(cam.position));
@@ -793,6 +806,14 @@ export function stageCamera(shot: Shot | null, cut = false, backFor = CAMERA.swi
     rig.blend = 0;
     rig.glideFor = backFor;
     rig.fromView = rig.view;
+    rig.fromScene = scene;
+    rig.sized = false;
+    rig.fromSpeed.copy(staged.speed);
+    rig.fromSpin.copy(staged.spin);
+    staged.shown = false;
+    // (the view settled on him first: it followed him no further while the scene had the camera, and caught up from
+    // where he stood before at 12 m/s as the glide began)
+    if (scene) settleCamera(G.player.pos);
   }
   stage.shot = shot;
 }
@@ -803,6 +824,7 @@ export const cameraStaged = (): boolean => !!stage.shot;
 /** The camera on its staged shot, gliding there. */
 function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
   const k = 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);
+  stageMoved(cam, dt);
   stage.pos.lerp(shot.pos, k);
   stage.look.lerp(shot.look, k);
   stage.fov += (shot.fov - stage.fov) * k;
@@ -1164,7 +1186,12 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     }
     cam.lookAt(_look.copy(cam.position).add(_fwd));
   }
-  if (rig.blend < 1) {
+  if (rig.blend < 1 && rig.fromScene) {
+    glideBack(cam, dt);
+    const lens = dipBack ? (rig.blend * rig.glideFor < GLIDE_BACK.dip.down ? 0 : 1) : smoother(rig.blend);
+    fov = rig.fromFov + (fov - rig.fromFov) * lens;
+    near = 0.5 + (near - 0.5) * lens;
+  } else if (rig.blend < 1) {
     rig.blend = Math.min(1, rig.blend + dt / rig.glideFor);
     const e = ease(rig.blend);
     cam.position.lerpVectors(rig.fromPos, cam.position, e);
@@ -1231,6 +1258,73 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
 }
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
+
+/** how the staged camera moved over its last frame (m/s, and its turn as an axis whose length is rad/s), for the glide
+ *  back to start at (`glideBack`): a glide begun still, after a shot moving on, stopped it within a frame (round 28) */
+const staged = { at: new Vec3(), turn: new Quat(), speed: new Vec3(), spin: new Vec3(), shown: false };
+const _turnBy = new Quat();
+/** The staged camera's last frame's move read, before this frame's (from the pose the frame before left it in). */
+function stageMoved(cam: PerspectiveCamera, dt: number): void {
+  if (staged.shown && dt > 0) {
+    staged.speed.copy(cam.position).sub(staged.at).divideScalar(dt);
+    _turnBy.copy(cam.quaternion).multiply(_quat.copy(staged.turn).invert());
+    if (_turnBy.w < 0) _turnBy.set(-_turnBy.x, -_turnBy.y, -_turnBy.z, -_turnBy.w);
+    const half = Math.acos(Math.min(1, _turnBy.w)), sin = Math.sin(half);
+    staged.spin.set(_turnBy.x, _turnBy.y, _turnBy.z).multiplyScalar(sin > 1e-6 ? (2 * half) / (sin * dt) : 0);
+  }
+  staged.at.copy(cam.position);
+  staged.turn.copy(cam.quaternion);
+  staged.shown = true;
+}
+/** smoother 0 to 1 (its speed and its acceleration none at both ends) */
+const smoother = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+
+/** The glide back from a cutscene's shot, as long as it needs (round 28, Kenneth: "continuous, no pop"): its place
+ *  and its look each eased by one smoother curve from where the shot left them onto the view as it is this frame,
+ *  over at least `GLIDE_BACK.least` of the way's turn and its distance (s a radian, s a metre: the curve's top speed is
+ *  1.875 times its mean, so 2.7 s a radian is 40 degrees a second at most). The views' own glide turned to him over
+ *  its first 40% and to the view's framing over its last, some 200 degrees a second back from a shot behind him. */
+export const GLIDE_BACK = { perRad: 2.7, perMetre: 0.3, dipPast: 1.2, dipFarther: 14, dip: { down: 0.18, up: 0.4 } };
+/** whether the glide back under way goes through a dip to black (a turn past `GLIDE_BACK.dipPast` rad, or further
+ *  than `dipFarther` m: at 40 degrees a second a turn right round took 8.5 s, the fight waiting on the camera) */
+let dipBack = false;
+function glideBack(cam: PerspectiveCamera, dt: number): void {
+  if (!rig.sized) {
+    const turn = rig.fromQuat.angleTo(cam.quaternion), far = rig.fromPos.distanceTo(cam.position);
+    dipBack = turn > GLIDE_BACK.dipPast || far > GLIDE_BACK.dipFarther;
+    const glide = Math.max(rig.glideFor, turn * GLIDE_BACK.perRad, far * GLIDE_BACK.perMetre);
+    rig.glideFor = dipBack ? GLIDE_BACK.dip.down + GLIDE_BACK.dip.up : glide;
+    rig.sized = true;
+  }
+  rig.blend = Math.min(1, rig.blend + dt / rig.glideFor);
+  if (dipBack) {
+    // (held on the shot as it darkens, the view put on at the black and lit)
+    const t = rig.blend * rig.glideFor, { down, up } = GLIDE_BACK.dip;
+    if (t < down) {
+      // (its move eased out as it darkens, never stopped in a frame: u - u^3 + u^4 / 2 leaves at the shot's speed)
+      const u = t / down, eased = down * (u - u ** 3 + u ** 4 / 2);
+      cam.position.copy(rig.fromPos).addScaledVector(rig.fromSpeed, eased);
+      cam.quaternion.copy(rig.fromQuat);
+      const spin = rig.fromSpin.length();
+      if (spin > 1e-6) {
+        cam.quaternion.premultiply(_turnBy.setFromAxisAngle(_spinAxis.copy(rig.fromSpin).divideScalar(spin), spin * eased));
+      }
+    }
+    darkenFrame(t < down ? ease(t / down) : 1 - ease(Math.min(1, (t - down) / up)));
+    return;
+  }
+  const e = smoother(rig.blend);
+  cam.position.lerpVectors(rig.fromPos, cam.position, e);
+  cam.quaternion.slerpQuaternions(rig.fromQuat, _quat.copy(cam.quaternion), e);
+  // (the shot's own move carried on and let go: u (1 - u)^3 rises at the shot's speed and is none, still, at the end)
+  const carry = rig.glideFor * rig.blend * (1 - rig.blend) ** 3;
+  cam.position.addScaledVector(rig.fromSpeed, carry);
+  const spin = rig.fromSpin.length();
+  if (spin > 1e-6) {
+    cam.quaternion.premultiply(_turnBy.setFromAxisAngle(_spinAxis.copy(rig.fromSpin).divideScalar(spin), spin * carry));
+  }
+}
+const _spinAxis = new Vec3();
 /** how far over the shoulder the view tips down at a whole pull out (`soarView`, rad) */
 const SOAR_TIP = 0.16;
 const _fwd = new Vec3(), _pivot = new Vec3(), _look = new Vec3(), _quat = new Quat(), _quat2 = new Quat();

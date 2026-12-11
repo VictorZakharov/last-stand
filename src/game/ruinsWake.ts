@@ -29,8 +29,9 @@ import { CRACK, CRACK_OUT, RUINS_KEY } from '../data/trials';
 import { RUINS_WAIT, WAKE_MUSIC, type TrackId } from '../data/music';
 import { VILLAGE_OBJECTS } from '../data/village';
 import { CHAMBER } from '../data/trials';
-import { liftScene, stageCamera, type Shot } from '../core/renderer';
+import { liftScene, type Shot } from '../core/renderer';
 import { heldLook } from './shotsHeld';
+import { SceneCamera } from './sceneCamera';
 import { skipHeld, skipShown } from './sceneSkip';
 import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
 import { stoneSounds } from '../core/sounds/stone';
@@ -185,6 +186,8 @@ const softly = (t: number, a: number, b: number): number => {
  *  shot, where he stands, its one-off moments and lights, his head's look */
 interface Waking {
   hero: Player; clock: SceneClock; t: number; music: boolean; still: boolean; shot: number; staged: Shot;
+  /** the camera, following `staged` */
+  cam: SceneCamera;
   stand: { x: number; z: number }; facing: number;
   /** what's been done of its one-off moments (a burst, a light), by name */
   done: Set<string>; lights: LightSlot[];
@@ -232,9 +235,10 @@ function begin(hero: Player, own: boolean): void {
   }
   waking = {
     hero, clock: new SceneClock(), t: 0, music, still, shot: -1,
-    staged: { pos: new Vec3(), look: new Vec3(), fov: 50, glide: 6 }, stand: { x: at.x, z: at.z }, facing: hero.facing,
+    staged: { pos: new Vec3(), look: new Vec3(), fov: 50, glide: 6 }, cam: new SceneCamera(), stand: { x: at.x, z: at.z }, facing: hero.facing,
     done: new Set(), lights: [], held: null, fed: null, own, look: null,
   };
+  waking.cam.begin();
   showUi(false);
   skipShown(true);
 }
@@ -250,7 +254,7 @@ function finish(): void {
   G.player.seizedUntil = -1;
   G.player.inScene = false;
   for (const light of w.lights) release(light);
-  stageCamera(null, false, WAKE.back);
+  w.cam.end(WAKE.back);
   showUi(true);
   waiting = true;
 }
@@ -272,7 +276,7 @@ function shotEnd(k: number, still: boolean): number {
 
 const _a = new Vec3(), _b = new Vec3();
 /** The camera on shot `k` at `t`: dollied from its start to its end over its span (still: held at its start). */
-function stage(w: Waking, k: number, t: number): void {
+function stage(w: Waking, k: number, t: number, dt: number): void {
   const s = SHOTS[k], end = shotEnd(k, w.still), u = w.still ? 0 : ease(t, s.at, end) * 0.85 + (t - s.at) / (end - s.at) * 0.15;
   world(...s.from, _a);
   world(...s.to, _b);
@@ -284,10 +288,11 @@ function stage(w: Waking, k: number, t: number): void {
   if (s.track === 'key' && w.done.has('hung')) w.staged.look.copy(_key);
   heldLook(w.staged.pos, w.staged.look);
   w.staged.fov = s.fov;
-  if (w.shot !== k) {
-    w.shot = k;
-    stageCamera(w.staged, true);
-  }
+  // (the camera follows the shot on its springs, a far cut through a dip to black: sceneCamera.ts; a harness's held
+  // clock puts it on at once)
+  if (w.held !== null) w.cam.put(k, w.staged.pos, w.staged.look, w.staged.fov);
+  else w.cam.follow(k, w.staged.pos, w.staged.look, w.staged.fov, dt);
+  w.shot = k;
 }
 
 /** The pose he holds at `t`, his head turned to `look`. */
@@ -647,7 +652,7 @@ function tick(dt: number): void {
     finish();
     return;
   }
-  stage(w, shotAt(t, w.still), t);
+  stage(w, shotAt(t, w.still), t, dt);
   const look = RUINS_WAKE.look = lookAt(t, w.still, w);
   w.hero.scenePose = poseAt(t, lookOn(w, t, dt, look), dt);
   liftScene(lightAt(t));

@@ -18,6 +18,7 @@ import { TRIAL_ARENA } from '../data/trials';
 import { DEEPSTONE_LIGHT } from '../data/foes/deepstone';
 import type { Enemy } from '../entities/enemy';
 import { darkenFrame, stageCamera, type Shot } from '../core/renderer';
+import { SceneCamera } from './sceneCamera';
 import { skipHeld, skipShown } from './sceneSkip';
 import { flash } from '../fx/lights';
 import { TRIAL } from './trialState';
@@ -58,6 +59,8 @@ export const KINDLE = { at: [0.6, 1.3, 3.0, 3.7, 5.4], over: 1.0 };
 /** The intro under way: its guardians, its start, its shot and what's done when it ends. */
 interface Playing {
   sentinels: Enemy[]; deepstone: Enemy; began: number; shot: number; staged: Shot; done: () => void;
+  /** the camera, following `staged`; and the game's time at the last frame */
+  cam: SceneCamera; last: number;
   lit: Set<number>; still: boolean;
   /** lit from black over its first `INTRO.fadeIn` s (the way down left the screen dark for it) */
   fades: boolean;
@@ -94,7 +97,10 @@ export function playIntro(sentinels: Enemy[], deepstone: Enemy, done: () => void
   const staged: Shot = { pos: new Vec3(), look: new Vec3(), fov: SHOTS[0].fov, glide: 30 };
   playing = {
     sentinels, deepstone, began: G.time, shot: -1, staged, done, lit: new Set(), still: lessMotion(), fades,
+    cam: new SceneCamera(), last: G.time,
   };
+  // (lit from black, its first shot is put on in the dark; else glided onto from his view)
+  if (!fades) playing.cam.begin();
   for (const e of guardiansOf(playing)) e.brain.kindle = 0;
   TRIAL.intro = true;
   G.player.seize(INTRO.for + 1);
@@ -114,13 +120,15 @@ export function updateIntro(): void {
     finish(p);
     return;
   }
-  stage(p, t);
+  const dt = G.time - p.last;
+  p.last = G.time;
+  stage(p, t, dt, p.fades ? 1 - smooth(t / INTRO.fadeIn) : 0);
   kindle(p, t);
-  if (p.fades) darkenFrame(1 - smooth(t / INTRO.fadeIn));
 }
 
-/** The shot at `t` staged: cut to as it starts, moved slowly along it (held still with less motion). */
-function stage(p: Playing, t: number): void {
+/** The shot at `t` staged: the camera following it (`sceneCamera.ts`: a far cut through a dip), moved slowly along it
+ *  (held still with less motion), the frame `under` dark as the scene lights from black. */
+function stage(p: Playing, t: number, dt: number, under: number): void {
   let k = SHOTS.length - 1;
   while (k > 0 && t < SHOTS[k].at) k--;
   const shot = SHOTS[k], end = SHOTS[k + 1]?.at ?? INTRO.for;
@@ -130,7 +138,8 @@ function stage(p: Playing, t: number): void {
   p.staged.pos.copy(from).lerp(to, u);
   p.staged.look.copy(look).lerp(lookTo, u);
   p.staged.fov = shot.fov;
-  stageCamera(p.staged, k !== p.shot);
+  if (p.shot < 0 && p.fades) p.cam.put(k, p.staged.pos, p.staged.look, p.staged.fov);
+  p.cam.follow(k, p.staged.pos, p.staged.look, p.staged.fov, dt, under);
   p.shot = k;
 }
 
@@ -149,15 +158,18 @@ function kindle(p: Playing, t: number): void {
   });
 }
 
+/** The shot the intro's camera shows (a dip's old one till its black), or null with no intro on. */
+export const introShowing = (): number | null => playing?.cam.showing ?? null;
+
 /** Its end (or a skip): every guardian lit, the views given back by a glide, the panels back, the fight begun. */
 function finish(p: Playing): void {
   playing = null;
-  if (p.fades) darkenFrame(0);
   for (const e of guardiansOf(p)) e.brain.kindle = 1;
   TRIAL.intro = false;
   G.player.seizedUntil = -1;
   G.player.inScene = false;
-  stageCamera(null, false, INTRO.back);
+  p.cam.end(INTRO.back);
+  darkenFrame(0);
   showUi(true);
   p.done();
 }

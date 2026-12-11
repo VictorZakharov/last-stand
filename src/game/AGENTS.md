@@ -75,29 +75,10 @@ backticks (`` `merchant.ts`: ... ``), in its alphabetical place, never at the en
 end touch the same lines and conflict (`npm run check:sorted` holds the order; the root's Workflow).
 
 <!-- sorted -->
-- `caveMusic.ts`: the Trials' music (`CAVE` in `data/music.ts`, from Kenneth's two pieces): The Shaft of Light in
-  the stone chamber, Deep Stone Pulse in the Guardian's Deep (faded as a fight's), both kept decoded while he's below
-  and let go once he's back up, so neither is fetched before his first way down; their files are left out of the
-  worker's install (`OPTIONAL` in `scripts/pwa.ts`) and kept once fetched. `musicWanted` in `main.ts` asks it first.
-  `lab trialfight` reads them unfetched in the village and each heard where it plays (`--canary`: the chamber read
-  for the Deep's track).
-- `chamberWake.ts`: the Stone Chamber's waking (round 21), on his first way down as he comes to the tunnel's
-  mouth (not each visit: every trial brings him back before the stone, and the scene would stand between him and
-  it), the chamber saved awake as it begins. Cut to `WAKE_MUSIC.chamber` (55.49 s) by the music's clock while it
-  plays: 16 shots of 2 to 4 s (`SHOTS`, each on a section of the song; `STILL_SHOTS` under reduced motion), the
-  hero peeking from the mouth, walked out on his own legs (`Player.sceneStep`, which the seized branch honours and
-  which lets him walk, not stagger), then stood near still, his head on what wakes (`scenePose.ts`, `LOOK_AT`). The beam
-  strikes on the song's hit (`BEAM.at`, 34.011 s, measured by `npm run music -- onsets`). A seized hero faces as
-  the cutscene says: over the shoulder his facing followed the staged camera's look (`lookFacing`), and he stood
-  with his back to the stone. `caveMusic.ts` plays its song while it runs and keeps it decoded while the chamber
-  sleeps. `lab chamberwake` holds each shot at its middle and the beam to the frame. Round 22: the kerb's 3.5 cm
-  settle gone, the crystals and the rim's lantern lit in its place (`ChamberLook.crystals`, `lantern`); the shards
-  off their heap all at once and dancing (`STONE_WAKE.dance`, `DANCE` in `world/trials/stone.ts`: a gyroscope, a
-  vortex, a helix round him, a burst, home), the stone's idle tricks four now; the frame's light from the sleeping
-  dark (`DORMANT_LIGHT`, houses/trials.ts) to past its own after the beam (`LIGHT_ARC`). `OLD_SHARDS` is the dance's
-  canary.
+- `caveMusic.ts`, `chamberWake.ts`, `discovered.ts`, `sceneCamera.ts`, `sceneClock.ts`, `sceneSkip.ts`, `trialFight.ts`,
+  `trialIntro.ts`, `trialReward.ts`, `trialRise.ts`: the Trials' cutscenes, their fight and reward (Hollis's quest and the
+  ruins' waking stay above): read [`docs/agents/trials.md`](../../docs/agents/trials.md) before changing one.
 - `decorShop.ts`: what Odo's four curio spots show (`world/shopDecor.ts`; from Victor's review of #1076: "fewer at a time... like 3-4", "maybe once every 24 hours"): a day's stock (`stockOf(day)`, pure and the same in every game: a piece a spot drawn weighted by its rarity, none twice, a grand spot a grand piece), the day the real clock's (`RESTOCK_EVERY`, 24 hours), or the host's in co-op as a guest heard it (`heardHostDay`), so a party sees one shop. A piece owned may show again (copies are kept). A spot bought from is bare for that hero till the next day (`soldFrom`, `Profile.odoSold`), each buying hero his own. A stand's curio is asked of Odo, never bought from the stand: `askAbout` notes the spot as the hero is walked to the counter, and his talk takes it (`takeAsked`) to open on the piece and its price; `curiosLeft` lets his talk offer the list. `lab decor` reads the day by a held clock (`holdShopClock`).
-- `discovered.ts`: the Trials' discovery scenes seen once for the player, not once a hero (round 25, Kenneth: "you can only see it once, even if you switch characters... you only discover it once"): the ruins' waking and the Stone Chamber's, kept in local storage as a list (`last-stand.discovered`, `["ruins","chamber"]`), across save slots and heroes as the bank's lesson is. Missing, it's made once from every hero's quest in every slot (a door opened, a chamber woken); present, even `[]`, it's read as it is. Read once a page and again on another tab's write. The quest's progress stays each hero's: a second hero still takes Hollis's quest and turns his own key, which opens the door at once and takes him down (`onKeyTurned` returns true, `trialsLock` lets him through); a chamber woken by any hero is awake for all (`chamberAwake`). The way down, the Deep's intro and the victory stay each attempt's. Co-op: each game's own list; a partner's waking played round him counts as his discovering it, and is never played for one who has. The owner's reset: `G.trialsQuest.forgetDiscovered()` (or one scene: `'ruins'`, `'chamber'`). `lab discovery` (`--canary`: the flag a hero's own, `DISCOVERY_CANARY.perHero`). The ruins show awake to every hero once discovered (`ruinsShown` in `ruinsWake.ts`, round 25, Kenneth's choice: "you only discover it once"), while the way down stays each hero's own (`trialsLock` on `ruinsOpen`): a hero without the quest is told the way down is sealed to him (`RUINS_KEY.way`, `sealedToYou`), never that the door is, and no fallen stone is shoved.
 - `duel.ts`: every hero stands where the first round has him from the duel's first frame (`enterDuel`, `standAll`):
   each fighter at his side's gate, the watchers out of the arena, and a dark "Waiting for players" screen over it
   until the host calls the round (`DuelUI.waiting`, `showDuelWait` in `ui/readying.ts`, drawn by `readyingSheet.ts`).
@@ -145,7 +126,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   had his robe's lining's pipeline (lit, BackSide) first asked for in that frame, in play, before the heroes' warm-up
   behind the lobby reached him (`lab perf --village`'s walk failed on it in some runs, `page/shownMaterials.ts` naming
   him). His plinth stays empty those frames; within 22 m of the door the warm-up is wanted at once (`approach`).
-<- `hollisQuest.ts`: Hollis's lost-parchment hunt (#929), the village's first side quest: ten pages round the village and its houses' rooms (data/quests/hollis.ts, world/parchments.ts), taken by E as `parchment` village objects of their own, hidden until the hunt starts and once taken, each hero's own (per profile: an unfinished hunt saves, a party hunts alone, nothing on the wire). Offered past wave 10 anywhere (this hero's or any class's in the slot), the briefing naming title, objective and reward. A page taken plays a soft rustle of paper (`core/sounds/parchment.ts`, -53 dB over its loudest half second, as the denied knock: from play, the sounds were "too loud against the music"). **All ten found is not the end** (from play: a "Quest complete" card came up before anything was handed in, and nothing happened): the hunt waits on its hand-in (`questFound`), its card counting 10 of 10 and sending him back to Hollis, whose talk offers "I found all ten pages", marked; Hollis holds the circlet out on his fingers as he gives it (`scholarTalk.offer`, world/scholarRounds.ts), and its reply's `reward` act (`claimReward`) makes it done: `questCompleted` opens the artifact's card (ui/screens/artifact), saying what it does and where it now stands, the quest complete. All ten found, a gold marker stands over the library's door while the hero is outside in the village (ui/houseMarks.ts, #1186), with its ring and dot on the minimap. Done, Hollis's Circlet lies on its cushion in the house of records (world/trophies/circlet.ts) and every hero walks +2% faster (`hollisMoveBonus`, in the player's recompute). A save done at its tenth page before this reads done. Read where the hunt stands on `G.hollisQuest` (set where the game has it; the lab's `quest` reads it and reports "not in this tree" without it, never importing its modules).
+- `hollisQuest.ts`: Hollis's lost-parchment hunt (#929), the village's first side quest: ten pages round the village and its houses' rooms (data/quests/hollis.ts, world/parchments.ts), taken by E as `parchment` village objects of their own, hidden until the hunt starts and once taken, each hero's own (per profile: an unfinished hunt saves, a party hunts alone, nothing on the wire). Offered past wave 10 anywhere (this hero's or any class's in the slot), the briefing naming title, objective and reward. A page taken plays a soft rustle of paper (`core/sounds/parchment.ts`, -53 dB over its loudest half second, as the denied knock: from play, the sounds were "too loud against the music"). **All ten found is not the end** (from play: a "Quest complete" card came up before anything was handed in, and nothing happened): the hunt waits on its hand-in (`questFound`), its card counting 10 of 10 and sending him back to Hollis, whose talk offers "I found all ten pages", marked; Hollis holds the circlet out on his fingers as he gives it (`scholarTalk.offer`, world/scholarRounds.ts), and its reply's `reward` act (`claimReward`) makes it done: `questCompleted` opens the artifact's card (ui/screens/artifact), saying what it does and where it now stands, the quest complete. All ten found, a gold marker stands over the library's door while the hero is outside in the village (ui/houseMarks.ts, #1186), with its ring and dot on the minimap. Done, Hollis's Circlet lies on its cushion in the house of records (world/trophies/circlet.ts) and every hero walks +2% faster (`hollisMoveBonus`, in the player's recompute). A save done at its tenth page before this reads done. Read where the hunt stands on `G.hollisQuest` (set where the game has it; the lab's `quest` reads it and reports "not in this tree" without it, never importing its modules).
 - `home.ts`: the player's house (cottage 7, `data/houses/home.ts`), each player's own copy alone, co-op too: a guest joining while the host is in his never follows him in (`followedInto`), and a partner in his is away from every other game's scene and named over no door (`inOwnHouse`, read by `net/session.ts`). Its curios, its lectern and the stash's chest are the slot's, so nothing in it is sent. The Trials' stone chamber and the Deep are each player's alone the same way (`aloneIn`; round 23, Kenneth: "each party member has their own cave instance"): each game wakes its own stone and fights its own trial, so a partner down there is shown to no one and met by none of our guardians (an away hero is no foe's target), and a joiner never follows the host down; he's still named over the stair (`partnersInHouses` reads `inOwnHouse` alone). `lab coop --scenarios houses` stands both heroes in the chamber at once, neither seeing the other (`--canary`: partners in other places taken as here).
 - `insights.ts`, `study.ts`, `studyBooks.ts`, `studyEyes.ts`, `studyPartners.ts`: Insights, studying a foe in the library (#964; the table `data/insights.ts`): what a hero has learnt, its small bonus on that foe alone, lasting for an amount of damage his own hits deal that foe (`budget`, shown as a bar), at most five on; the study's lit books (the shelves' own at Hollis's heights, none a table's, taken, read and put back on Hollis's own beats by a copy of his rounds, `readerOf`, never where Hollis or a partner is), its reading and its leave prompt: [`docs/agents/insights.md`](../../docs/agents/insights.md), read before changing either. `npm run lab -- insights`.
 - `keyTakers.ts`: a key taker may also offer the touch Use button its verb (`offerUseWhen`, `useOffered`): while a partner stands within reach to inspect, the village row's Use says "Inspect <name>" and its tap opens the window, as E does (`ui/screens/inspect`).
@@ -154,17 +135,6 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `run.ts`: the choice after a wave waits for every hero still in the run (`Player.inRun`), a downed one too, until he's raised and chooses or bleeds out; raised, his own choice is shown him again (`refreshDecision`, from the `raise` event on a guest's game). Counted only standing, a partner down between waves was passed over and the host's C alone began the next wave (from play: "when player is res'ed between waves... next wave automatically starts, it should not"; `lab coop --scenarios raised`, `--canary` counts the downed vote). Continue says so to every game as its countdown begins (`waveContinued`), and the ranger's Hedgeward comes down there, not as the wave is cleared.
 - `run.ts`: Continue clears every cooldown but a skill's flagged `keepsCooldown` (Hollow Star's minute: reset each wave, its cooldown would have meant nothing past the first).
 - `run.ts`: a hero still down with time on his clock as the wave is won gets up by himself (`upAtWaveEnd` from `waveCleared`, the host's: `raise` at `COOP.reviveLife`, the `raise` event to every game before the `clear`, marked `end`), the choice his own, **but that wave gives him nothing** (from Victor's review: "Should not be awarded gear for this last wave where they fell"): the reward goes to those standing as it's won (`standing`, taken before the raise), and each game cuts its own hero's bag back to what it held as the wave began (`forfeitWave`, `bagAtWave` set by `startNextWave`), the finds before his fall dropped, the waves before kept; one whose clock ran out (`bleed` 0 at that frame) falls for good as before. Down between waves with no partner left standing (every other banked, left or fallen), he gets up too (`updateDowned`'s `between`): the old rule left him bleeding out alone and losing his bag. From play: "when wave completed, it should auto revive you if no one revived... if timer is left". `lab coop --scenarios wave-down` (`--canary` plays the old rule).
-- `sceneClock.ts`: a cutscene's clock (`SceneClock`), the frames' own steps pulled toward the song's (`PULL`, a
-  jump past `SNAP` taken whole): the AudioContext's clock moves in chunks of about 10 ms, so read raw it stepped 0,
-  10 or 20 ms a frame, and every flying stone juddered (round 22, Kenneth: "the stones are janky"; `lab ruinswake`
-  read 95% of a step in its worst second difference, 10% now, `lab chamberwake`'s rising tower 63%, 2% now).
-  `SCENE_CLOCK.raw` is the canary's.
-- `sceneSkip.ts`: every cutscene (the ruins' waking, the chamber's, the Deep's intro, the way to the Trial and
-  back) is skipped by E held `SKIP_HOLD` (0.9 s, the doors' hold) through, a finger held anywhere on touch (round
-  27, Kenneth: "hold E to skip, with a Skip prompt"): one press of Space, Enter or a click skipped each before, and a
-  press meant for something else lost a scene seen once. A hold begins only with a press within the scene (the
-  ruins' waking is begun by E held at the stair). Its prompt is `ui/sceneSkipPanel.ts`, shown from the scene's
-  start (`skipShown`) and put away by `showUi(true)`. `SCENE_SKIP.onPress` is `lab ruinswake --canary skip`'s.
 - `spectate.ts`: the free camera rises on Space and sinks on Ctrl (`RISE` 6 m/s, at most `HIGHEST` 30 m over where it starts, never under it), as a hero's keys would (from play: "spectator camera should be like normal movement, Ctrl down, space up... WSAD"). Ctrl+W, Ctrl+S and Ctrl+D while sinking are the browser's own shortcuts where it isn't full screen: not taken from it. `lab coop`'s watched run holds Space, then Ctrl.
 - `talkCam.ts`: the camera and the pace while a talk with one of the village's folk is up (`G.talkFace`, set
   from the talk's object by ui/screens/talk/talk.ts, read by `lab talk`): in first person the look eases onto his face
@@ -172,88 +142,6 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   drag over the world turns it round the hero, from above nothing changes; walking holds half pace with a talk up,
   hero or walk-to. `npm run lab -- talk` holds each (a drag with no talk up turns nothing; the first-person look
   onto his face and back; the walk about twice as fast shut; `lab ui --states talk,talkTouch` holds the card).
-- `trialFight.ts`: the Trial's fight in the Guardian's Deep (part 2, `data/houses/trialsDeep.ts`), begun by the
-  chamber's stone's Begin (`beginTrial`): the Deep built the first time and its pipelines waited for (`Arena.buildRoom`,
-  `pipelinesReady`), the Guardian and its sentinels readied under the same bar (`warmFoes`), the hero lifted there
-  (`trialRise.ts`), and the fight begun once he's down in it: four Stone Sentinels stood dormant on their plinths as
-  statues, struck-proof, waking one every `wakeEvery` s; the Deepstone Guardian comes once two are down or after
-  `comesAfter` s, struck-proof through its entrance. Its foes are marked `brain.trial` (`game/trialState.ts`), which
-  keeps them out of the room's rules (`showFoes`, `keepInWorld`, `separateEnemies`, `world/collision.ts`), and
-  `TRIAL.on` arms him there and lets the yard's bounds go (`inYard`, `yardBinds`). A lobby's foes are each game's
-  own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it, he
-  lies `liesFor` s and is raised only under the dark of the way back (round 17, Kenneth: "When you die you must stay down": raised as it began, he stood up in the Deep before the veil came); the Guardian's gathering is hushed with its foes (`hushDeepstone`, `core/sounds/deepstone.ts`: the Void Lance's charge it borrowed was never stopped, a static hiss sounding on, `lab sound deepstoneBeam,deepstoneCut,deepstoneLeft`); either way, and by the Deep's way back (`backFrom`: a room reached from another,
-  `House.from`, leaves into it, never into the village), he's put back before the stone in the chamber
-  (`comeBack`), the foes cleared under the dark (`backToChamber`'s `onDark`, called as the screen is black: cleared
-  once the chamber was lit, they stood in it a frame or more, Kenneth's round 16). Out of the Deep any other way (a run, a hero changed) ends it at
-  once (`endTrial`, `cutShort`). `npm run lab -- trialfight`. Round 19 ("Fight scene should not begin until you
-  actually begin trial"): nothing of it, its foes, `TRIAL.on`, its clock or the Deep's music (`caveMusic.ts`, which
-  wanted it the moment the Deep was the room, under the dark or without Begin), before he stands in the Deep lit
-  (`fightOn` after `riseToDeep` resolves, `TRIAL_HOLD`); its banner comes with the first wake, `firstWake` 2.5 s later.
-  `lab trialbegin` reads it frame by frame, the Deep entered without Begin too; its canary starts it under the dark.
-- `trialIntro.ts`: the Deep's boss intro (round 23, Kenneth: "6 to 8 s, skippable, reduced-motion safe... runes
-  igniting, eyes lighting, all finished before they wake; fight and AI held"), played by `fightOn` once he stands
-  in the Deep lit: the four Sentinels and the Guardian stood kneeling and struck-proof from its start (the Guardian
-  as a `dormant` action, its `deepstoneComes` waking the one there), three slow shots (`SHOTS`: high over each
-  side's pair, as from the ring's height every eye had a column in the way, then low under the Guardian), each
-  guardian's eyes and runes kindled in turn (`KINDLE`, `brain.kindle`, which its model's slit reads) and a soft
-  flash on it, then the fight's clock begun (`fightBegins`: the first wake `firstWake` after it). E held skips it
-  (`sceneSkip.ts`), every guardian lit; with less motion its shots are still. The Deep's music plays through it
-  (`TRIAL.intro`). An action's cleanup runs only when it's cut short, so the Guardian's entrance lets it be struck
-  by an event at its end too: spawned at its coming, its spawn's end had done it. `lab trialintro` (`--canary`: the
-  fight's clock from the intro's start, `INTRO_HOLD.oldClock`). Round 24 (Kenneth: "it should not show the character
-  view at all, it should go right to the cutscene"): the way down ends still black (`riseToDeep`'s `keepDark`,
-  `finishDark`) and the intro lights the screen over its first shot (`INTRO.fadeIn`, `darkenFrame`): lit by the way
-  first, his own view showed for 59 frames before the intro took the camera; `lab trialintro` counts the frames lit
-  between the black and the intro (0; its canary, `INTRO_HOLD.lateCut`, the old way). `lab trialbegin` now counts him
-  arrived as the way is done, under that black.
-- `trialReward.ts`: the Trial's reward (round 19): the first win with a hero earns his class's skill named in
-  `data/trialRewards.ts`, kept in his profile (`trialSkills`, `loot/earnedSkills.ts`), once. Till then it's locked
-  (`Player.locked`): out of his book, off its key, refused by a binding; a class's Trial skill is listed last on its
-  key, so its default loadout put it there and the key read empty (`Player.unlocked` gives the key its own skill
-  before it). Earned, it goes onto its key (`SkillDef.key`) in place of what was there, which stays in his book
-  (`skillEarned` says what it displaced). The three named (`hollowStar`, `moonleap`, `colossusForm`) came on branches of
-  their own (Hollow Star #1307, Moonleap, Colossus Form, which took Reaver's Return's place, #1322) and were brought
-  onto the Trials' (Victor: "Because this is a trials skill, lets keep it on trials PR"), each without its old preview
-  seed: PR 1286's preview gives every hero his earned once (`loot/pr1286Skills.ts`; `?skills=locked` forgets it,
-  `?go=win` forgets and wins it). A class's Trial skill sits on any key (Colossus Form on 4). `npm run lab --
-  trialreward --class <c>` (each class's own skill, a missing one a problem; `--canary`: the earning forgotten,
-  earned twice).
-- `trialRise.ts`: the way to the Trial and back (Kenneth's round 15: the UI gone, the stone's floating rocks circling
-  him and lifting him chest first, weightless, then dark, then the battleground). The page's panels, the engine's
-  labels and panels are hidden (`showUi`: a panel hidden by the page before is left as it was) and the frame is
-  darkened to black by the engine's grade (`darkenFrame` in `core/renderer.ts`: a page element over the canvas was
-  UI the kit never drew, `check:kit`), once dark over `VEIL.dark` and lit over `VEIL.light`, nothing flashing.
-  The rise (`RISE`) holds him (`Player.seize`), lifts him (`Player.lift`) and lays him back
-  about his hips (`Player.tilt`, turned in YXZ order so his facing stays his), a pooled light held on him
-  (`RISE_LIGHT`: up in the cavern's dark he was a black shape), the shards drawn round him (`pullShards` in
-  `world/trials/stone.ts`) and the camera on a shot of its own (`stageCamera`, `RISE_SHOT`): from the top view
-  he was a speck behind the stone. With reduced motion he isn't lifted: dark and lit again alone (the lab's pages ask
-  for it, so `lab trialfight` plays its first rise with motion and the rest without, both checked). Each step is the
-  game's clock's, run from `updateTrial`; `wayStep` says where it is (for the lab's strip). Round 16 (from Kenneth:
-  "float a bit, not much higher then the large floating rock... you get sucked into it, should be like a cool black
-  hole effect... you get sucked out of the rock"): he rises chest out till it's a little over the stone's middle
-  (`RISE.over`, `RISE.chest`), is drawn into the stone's black hole (`DRAWN`: `openMaw` in `world/trials/stone.ts`,
-  shrunk to his feet's point by `Player.shrink` and carried to it by `Player.drift`, motes swirled in), then dark,
-  and the way back is the same played out: the stone woken (twisting as when he touches it), the hole opened, and
-  he thrown out of it on an arc to his feet before it (`THROWN`), the hole shutting after. Floating (`Player.float`,
-  `entities/floatPose.ts`), his limbs hang loose and what he carries (`Model.carried`: the staff and the grimoire,
-  the bow, the arrow in hand and the quiver, the warrior's weapons and shield) is put away and his hands opened, from
-  a quarter of the float (from Kenneth: "When floating, remove staff/equipement"; it drifted beside him
-  before): back before every pose and as a float ends however it ends (`letDown`, `Player.reset`). **Round 18**
-  (Kenneth: "Its too zommed in, cant quite see the full pictue, its like a cutseen right of sorts"): both ways are
-  shots of a short cutscene. The rise's (`RISE_SHOT`) is cut to as it begins, wide on him and the stone side by side
-  from square to the line between them, on the side away from the tunnel's mouth, 11 m off and drawing in to 8.5,
-  rising from 3.6 to 5 m and turning 0.45 rad round them through the rise and the drawing in; the way back's
-  (`THROWN_SHOT`) is cut to under the dark, wide on the stone as the screen lights (the reveal), and drawn in onto him
-  as he lands, his light held on him through it (in the chamber's dark he landed a black shape). Every shot is kept
-  within 13 m of the island's middle (`keepOverIsland`: the cavern's walls stand 47 m out). At its end the views
-  take the camera back over `THROWN_SHOT.back` (1.8 s, `stageCamera`'s `backFor`): a view switch's 0.45 s moved
-  it 1.07 m in a frame from a shot 8 m off, the old way's cut a jump of metres. E held skips either
-  (`skipped`, `sceneSkip.ts`): the rise straight to the dark, the throw to his own view by the same glide. The camera
-  is this game's own, so in co-op each player watches his. `npm run lab -- trialshots` (each `--class`, `--screens
-  1920x1080@1,844x390@3`): every frame of a shot frames his chest and the stone clear of the edges, the camera wide of
-  him, him shown at the moments, the glide back under a metre a frame, both skips; `--canary` puts the old shots
-  back (`holdOldShots`: 5 m off, cut back), read too close and a jump. Put down under the dark, the ground he can walk on in the room is made there and then (`putDown` asks `walkLength`, 210 ms for the Deep on the 4070 Ti): since main made the walk grid behind the frames in 1.5 ms slices (`prepareWalks`), the Deep's was half made as he stood there lit, and the village's first ask of it made the rest in one task (`lab trialbegin`, after the rebase onto #1326).
 - `useAim.ts`: what E is aimed at among the things in reach, a village object and a partner (from the owner's review of #1127: "In top down, mouse pointer wins. In 3rd or 1st person - either the direction of looking, or mouse again, if ALT is held"): from above the mouse, in the close views the crosshair or Alt's cursor (`altCursorAt`), on touch the way the hero faces (a tap on either uses it, as before). Each is an upright column scored alike (`aimScore`): one the aim's ray meets by the way along it, so a partner standing before the chest's wide pick column takes the pointer on him; one it misses past `MISSED` by its middle's distance from the aim on the screen. A score must be better by `STICK` to take E from what holds it (`aimTakes`), else with the look turned to where both score alike E traded every frame (`lab coop --scenarios inspect --canary`, `holdLooseAim`). The village says its object's score through `objectsAimedBy` (`game/keyTakers.ts`), the inspect screen weighs its partner's against it (`ui/screens/inspect`).
 - `village.ts`: a fire's floor with an object used at it is never sat on: it is left to that object at any
   distance (`fireLeftToItsObject`, told to the sit by `leaveSeatsTo` in `entities/sitting.ts`). Over the shoulder

@@ -22,7 +22,8 @@ import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { STONE } from '../data/houses/trials';
 import { CAVE, WAKE_MUSIC, type TrackId } from '../data/music';
-import { liftScene, stageCamera, type Shot } from '../core/renderer';
+import { liftScene, type Shot } from '../core/renderer';
+import { SceneCamera } from './sceneCamera';
 import { heldLook } from './shotsHeld';
 import { skipHeld, skipShown } from './sceneSkip';
 import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
@@ -109,11 +110,15 @@ interface ShotDef {
   look: readonly [number, number, number]; lookTo?: readonly [number, number, number];
   fov: number; song: string; what: string;
   /** what the shot is of, which must show in it (`lab chamberwake`'s shot frames): him, or the place */
-  sees?: 'hero';
+  sees?: 'hero' | 'star';
   /** how far its look is drawn toward the dancing shards' middle (a share; round 23, Kenneth: "the camera follows a
    *  beat" of their journey) */
   track?: number;
 }
+
+/** what the star's shot looks at as it starts and as it ends: up the shaft toward the crack in the roof's cleft
+ *  (`lightCrack` in world/trials/cavern.ts, at most 58 m up over the stone) */
+const STAR_LOOK = { from: [0, 30, -2], to: [0, 52, -2] } as const;
 
 /** the shots (round 21: many angles, none over about 5 s), each on its section of the song */
 export const SHOTS: readonly ShotDef[] = [
@@ -141,8 +146,10 @@ export const SHOTS: readonly ShotDef[] = [
     song: 'the climb (its onset at 27.3 s)', what: 'low on the water, looking up: the towers out of it, their crystals, the cliffs' },
   { at: 29, from: [0.9, 1.1, 13.9], to: [0.8, 1.1, 13.7], look: [0, 7, -2], lookTo: [0, 9, -2], fov: 66,
     sees: 'hero', song: 'the climb (its hit at 29.8 s)', what: 'low past him, braced: the roof cracking open high over the stone' },
-  { at: 32, from: [3.4, 1.2, 4.6], to: [3.0, 1.4, 4.0], look: [0, 3.6, -2], lookTo: [0, 6.5, -2], fov: 72,
-    song: 'the held breath', what: 'from the island up past the stone: the crack wide at the roof, light gathering' },
+  // (round 28, Kenneth: the star at the top of the shaft shown before its light fires: looked at from the altar's
+  // foot nearly straight up the shaft, it opens over the shot, and the beam strikes on the wide shot after it)
+  { at: 32, from: [2.4, 1.0, 1.6], to: [2.0, 1.15, 1.0], look: STAR_LOOK.from, lookTo: STAR_LOOK.to, fov: 34,
+    sees: 'star', song: 'the held breath', what: 'up the shaft from the altar\'s foot: the star in the roof opening, light gathering' },
   { at: BEAM.at, from: [9, 5, 9], to: [8, 4.6, 8], look: [0, 3, -2], fov: 55,
     track: 0.35, song: 'the hit (34.011 s)', what: 'wide: the beam striking, every shard lifting off its heap on its arc' },
   { at: 37.5, from: [3.2, 2.6, 2.4], to: [2.6, 3.4, 1.6], look: [0, 2.4, -2], lookTo: [0, 3.4, -2], fov: 52,
@@ -204,6 +211,8 @@ const along = (t: number, a: number, b: number): number => Math.max(0, Math.min(
  *  the lab's held clock */
 interface Waking {
   clock: SceneClock; t: number; music: boolean; still: boolean; shot: number; staged: Shot;
+  /** the camera, following `staged` */
+  cam: SceneCamera;
   done: Set<string>; lights: LightSlot[]; held: number | null;
   /** the lab's stand-in for the song's clock (`lab chamberwake`'s smoothness), none: the song's */
   fed: (() => number) | null;
@@ -240,8 +249,11 @@ function begin(saved: boolean): void {
   G.player.facing = WALK.facing;
   waking = {
     clock: new SceneClock(), t: 0, music, still, shot: -1, staged: { pos: new Vec3(), look: new Vec3(), fov: 50, glide: 6 },
+    cam: new SceneCamera(),
     done: new Set(), lights: [], held: null, fed: null, look: null,
   };
+  waking.cam.begin();
+  _tracked.copy(SHARD_MIDDLE);
   showUi(false);
   skipShown(true);
 }
@@ -257,7 +269,7 @@ function finish(): void {
   G.player.seizedUntil = -1;
   G.player.inScene = false;
   for (const light of w.lights) release(light);
-  stageCamera(null, false, CHAMBER_WAKING.back);
+  w.cam.end(CHAMBER_WAKING.back);
   showUi(true);
 }
 
@@ -280,19 +292,37 @@ export function shotEnd(k: number, still: boolean): number {
 }
 
 const _a = new Vec3(), _b = new Vec3();
+/** the shards' middle as a shot that tracks it looks at, and how fast that follows it (1/s) */
+const _tracked = new Vec3(), TRACK = { rate: 0.8, most: 0.8 };
+const _toward = new Vec3();
+/** The tracked middle moved on toward the shards' (at once where the clock is held): eased, never faster than
+ *  `TRACK.most` m/s. */
+function trackShards(held: boolean, dt: number): void {
+  if (held) {
+    _tracked.copy(SHARD_MIDDLE);
+    return;
+  }
+  _toward.copy(SHARD_MIDDLE).sub(_tracked).multiplyScalar(1 - Math.exp(-TRACK.rate * dt));
+  const step = _toward.length(), most = TRACK.most * dt;
+  _tracked.add(step > most ? _toward.multiplyScalar(most / step) : _toward);
+}
 /** The camera on shot `k` at `t`: dollied from its start to its end over its span (still: held at its start). */
-function stage(w: Waking, k: number, t: number): void {
+function stage(w: Waking, k: number, t: number, dt: number): void {
   const s = SHOTS[k], end = shotEnd(k, w.still);
   const u = w.still ? 0 : Math.min(1, ease(t, s.at, end) * 0.85 + ((t - s.at) / (end - s.at)) * 0.15);
   w.staged.pos.copy(_a.set(...s.from)).lerp(_b.set(...s.to), u);
   w.staged.look.copy(_a.set(...s.look)).lerp(_b.set(...(s.lookTo ?? s.look)), u);
-  if (s.track) w.staged.look.lerp(SHARD_MIDDLE, s.track);
+  // (the shards' middle followed slowly: as they dance it swings round metres a second, and looked at up close the
+  // camera turned 141 degrees a second, round 28)
+  trackShards(w.held !== null, dt);
+  if (s.track) w.staged.look.lerp(_tracked, s.track);
   heldLook(w.staged.pos, w.staged.look);
   w.staged.fov = s.fov;
-  if (w.shot !== k) {
-    w.shot = k;
-    stageCamera(w.staged, true);
-  }
+  // (the camera follows the shot on its springs, a far cut through a dip to black: sceneCamera.ts; a harness's held
+  // clock puts it on at once)
+  if (w.held !== null) w.cam.put(k, w.staged.pos, w.staged.look, w.staged.fov);
+  else w.cam.follow(k, w.staged.pos, w.staged.look, w.staged.fov, dt);
+  w.shot = k;
 }
 
 /** The pose he holds at `t`, his head turned to `look`: none while he walks out on his own legs, eased off at the
@@ -474,7 +504,7 @@ function tick(dt: number): void {
     finish();
     return;
   }
-  stage(w, shotAt(t, w.still), t);
+  stage(w, shotAt(t, w.still), t, dt);
   CHAMBER_WAKE.look = lookAt(t, w.still);
   p.scenePose = poseAt(t, lookOn(w, t, dt), dt);
   liftScene(chamberLightAt(t));

@@ -7,7 +7,7 @@ Notes on areas too long for their directory's AGENTS.md, each read before changi
 - `src/combat/skills/AGENTS.md`'s: `colossus-form.md` (the warrior's Colossus Form: its numbers, its shell, its end).
 - `src/core/AGENTS.md`'s: `sight.md` (what hides the hero, what he sees, what thins), `quality.md` (the quality levels and Auto), `webgpu.md`, `audio.md` (the sounds and the music's playing), `shaders.md` (compiling programs), `views.md` (the views and the aim).
 - `src/world/AGENTS.md`'s: `curios.md` (Odo's curios: the pieces' models, their rooms, the register's sketches), `doors.md` (the houses' doors), `village.md`, `village-grass.md`, `village-rooms.md`, `fire.md`, `props.md` (the battlegrounds' props: breakable, rolled by a run, raised in a fight), `simple-trees.md`, `tavern.md` (the tavern's counter, bottles and keeper's work).
-- `src/game/AGENTS.md`'s: `insights.md` (studying foes in the library, the Insights), `warm-up.md` (the warm-up at boot and after it, the boot's pipelines).
+- `src/game/AGENTS.md`'s: `insights.md` (studying foes in the library, the Insights), `trials.md` (the Trials: their cutscenes, camera, fight and reward), `warm-up.md` (the warm-up at boot and after it, the boot's pipelines).
 - `src/ui/AGENTS.md`'s: `ui-bag-open.md` (the bag's opening frame's cost), `ui-bar.md` (the bottom bar's sculpted look), `ui-coop.md`, `ui-loading.md` (the loading screen, the hero selection screen), `ui-menus.md` (the pause menu, its overlays, cloud saves), `ui-resize.md` (a window resized: the scales' wait, the engine's targets), `village-map.md` (the village's map: its sheet, its fold, the hero's hold on it).
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).

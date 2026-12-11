@@ -36,7 +36,10 @@ import { STONE } from '../../../src/data/houses/trials';
 import { groundHeight } from '../../../src/world/ground';
 import { TRIAL } from '../../../src/game/trialState';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
-import { cameraStaged } from '../../../src/core/renderer';
+import { cameraStaged, frameDarkened } from '../../../src/core/renderer';
+
+/** a frame this dark is black: a cut under it is unseen (the glide back's dip, round 28) */
+const BLACK = 0.99;
 import * as stone from '../../../src/world/trials/stone';
 import { readStoneTurns, stoneTurns, turnSaid, turnsLost, turnsWrong, type StoneTurns } from './stoneTurns';
 
@@ -104,6 +107,8 @@ interface Read {
   shot: number; worst: number; worstAt: string; nearest: number; jump: number; shares: number[];
   /** where the camera stood on the last frame of a shot, and the frames read since (the views have it then) */
   lastShot: Vec3 | null; since: number;
+  /** whether the last frame read was black (a move into or out of a black frame is a cut under it, unseen) */
+  lastBlack: boolean;
   /** the stone's turns over the way's frames */
   turns: StoneTurns;
 }
@@ -150,7 +155,7 @@ function heroShare(lab: Lab): number {
 
 /** A new read. */
 const fresh = (): Read => ({
-  shot: 0, worst: 0, worstAt: '', nearest: Infinity, jump: 0, shares: [], lastShot: null, since: 0,
+  shot: 0, worst: 0, worstAt: '', nearest: Infinity, jump: 0, shares: [], lastShot: null, since: 0, lastBlack: false,
   turns: stoneTurns(),
 });
 
@@ -223,7 +228,9 @@ async function readWay(lab: Lab, seen: Seen, read: Read, done: () => boolean, la
 function movedSinceShot(read: Read): void {
   if (!read.lastShot || read.since >= GLIDE_FRAMES) return;
   read.since++;
-  read.jump = Math.max(read.jump, G.camera.position.distanceTo(read.lastShot));
+  const black = frameDarkened() >= BLACK;
+  if (!black && !read.lastBlack) read.jump = Math.max(read.jump, G.camera.position.distanceTo(read.lastShot));
+  read.lastBlack = black;
   read.lastShot = G.camera.position.clone();
 }
 

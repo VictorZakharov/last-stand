@@ -27,7 +27,10 @@ import { G } from '../state';
 import type { RoomId } from '../data/houses';
 import { STONE } from '../data/houses/trials';
 import { CHAMBER } from '../data/trials';
-import { darkenFrame, faceCamera, settleCamera, showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
+import {
+  darkenFrame, faceCamera, frameDarkened, settleCamera, showOverlays, showPanels, stageCamera, type Shot,
+} from '../core/renderer';
+import { SceneCamera } from './sceneCamera';
 import { skipHeld, skipShown } from './sceneSkip';
 import { showSkip } from '../ui/sceneSkipPanel';
 import { stoneSounds } from '../core/sounds/stone';
@@ -107,6 +110,8 @@ interface Way {
   step: Step; to: RoomId; stand: { x: number; z: number; facing: number } | null; done: () => void;
   /** the rise's staged shot (its pos and look moved each frame) and the way he faced as it began */
   shot: Shot | null; facing: number;
+  /** the camera following `shot` (`sceneCamera.ts`): glided onto from his own view, put on at once under the dark */
+  cam?: SceneCamera | null;
   /** the rise's shot's way round its two (rad, set as it begins) */
   side: number;
   /** thrown out of the stone at the end (the way back, with motion), and what's done once it's dark */
@@ -139,7 +144,12 @@ const still = (): boolean =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The veil: the frame drawn `share` of the way to black (0 to 1) by the engine's grade (`darkenFrame`). */
-const veil = (share: number): void => darkenFrame(share);
+const veil = (share: number): void => {
+  veiled = share;
+  darkenFrame(share);
+};
+/** how dark the way itself has the frame (its veil), which its camera keeps under any dip of its own */
+let veiled = 0;
 
 /** the page's panels hidden as the way began, and how each stood (to put back) */
 const hidden = new Map<HTMLElement, string>();
@@ -182,7 +192,7 @@ function letDown(glide = false): void {
   pullShards(null, 0);
   openMaw(0);
   crackStone(0);
-  stageCamera(null, !glide, THROWN_SHOT.back);
+  stageCamera(null, !glide, THROWN_SHOT.back, true);
   release(riseLight);
   riseLight = null;
 }
@@ -226,7 +236,8 @@ export function riseToDeep(
     if (!lifted) playWaySound('suckIn', VEIL.dark);
     if (shot && way) {
       aimShot(way, 0);
-      stageCamera(shot, true);
+      way.cam = new SceneCamera();
+      way.cam.begin(true);
       holdLight();
     }
   });
@@ -496,7 +507,8 @@ function inTheStone(w: Way): void {
   w.shot = { pos: new Vec3(), look: new Vec3(), fov: THROWN_SHOT.fov, glide: THROWN_SHOT.glide };
   thrownOut(w, 0);
   openMaw(0);
-  stageCamera(w.shot, true);
+  w.cam = new SceneCamera();
+  w.cam.put(0, w.shot.pos, w.shot.look, w.shot.fov, veiled);
   holdLight();
 }
 
@@ -645,4 +657,14 @@ export function updateRise(dt: number): void {
       if (since >= EMERGE.hold + EMERGE.rise) finish(w);
       break;
   }
+  follow(w, dt);
+}
+
+/** The camera on the way's shot this frame (round 28): followed on its springs, put on at once while it's black. */
+function follow(w: Way, dt: number): void {
+  if (way !== w || !w.shot || !w.cam) return;
+  // (the way's own veil, never the frame's: read off the frame, a dip of the camera's read as the way's black and
+  // held it there, the way there black throughout)
+  if (veiled >= 0.99) w.cam.put(0, w.shot.pos, w.shot.look, w.shot.fov, veiled);
+  else w.cam.follow(0, w.shot.pos, w.shot.look, w.shot.fov, dt, veiled);
 }

@@ -65,13 +65,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
-- `chamberBright.ts`: `lab trialglow`'s spots (round 27, Kenneth: the stone over its altar and the stair up out of the tunnel "too bright"): the frame as the player sees it over his shoulder at each, the eye let adapt 90 frames, read for the share blown by its brightest channel (0.55 of white, linear: by the light of the three channels together the stair's white hole read under 0.85, and the altar's cyan too), under 2% each. Round 26 read 3.06% and 2.90%; the stone's veins and rings, meant to burn, are some 1.6%. The stone's light is set every frame from `GLOW_LIGHT`, so its canary raises that (its light raised alone read the same). From the top view, the lab's default, the mist is cut away with the roof and nothing reads blown: it sets the view over his shoulder first (`viewAs`).
-- `chamberWake.ts` (`lab chamberwake`): the chamber asleep read as drawn (shards by name off the altar or not, the
-  risers' tops against the water, the faders' opacity, the shaft's, the cleft's scale), the beam's first frame
-  found by holding the cutscene's clock at every half frame over the hit (`SONG_HIT`, the music tool's onset, not
-  `BEAM.at`, which the canary moves), every shot held at its middle, the still cut, a real walk to the mouth by
-  `walkTo` (W held is screen-relative, and walked nowhere near it), E held, then awake and each trick asked for.
-  Other pages that go down call `wakeChamber()` so the waking never seizes them. Canaries: `asleep`, `beam`.
+- `chamberBright.ts`, `chamberWake.ts`, `deepIntro.ts`, `discovery.ts`, `masonryLaid.ts`, `rubbleAside.ts`,
+  `ruinsPieces.ts`, `ruinsWake.ts`, `sceneMotion.ts`, `sceneSkip.ts`, `sealedDoor.ts`, `shardSpin.ts`, `stoneTurns.ts`,
+  `trialBegin.ts`, `trialCamera.ts`, `trialGlow.ts`, `trialRocks.ts`, `trialShots.ts`, `trialStatues.ts`, `trialTunnel.ts`,
+  `walkHands.ts`: the Trials' cutscenes' and places' checks are [`TRIALS.md`](TRIALS.md), moved out of this file as it passed
+  60k characters again (round 28): read it before changing one.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw
   at its first draw; a canary of a three material of its own (sheen, iridescence) makes no pipeline of its own there,
@@ -90,6 +88,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   a card edge on to the sun as a line of cells. A place with no sun or no crown that casts from a shape of its own
   is a problem (nothing read), and the command refuses `--shade` where no scenario stands among trees.
 - `curioSaves.ts`: `lab curiosave` reads the slot's curios after each step three ways (`G.profile`, every save let go and read again as a reload reads it, the house walked into) against what the step kept. Another tab's write is played as the browser sends it, its `storage` event with its new and old value (`heardFromAnotherTab`): made with its key alone, a listener that reads `newValue` heard nothing, and the fix read as no fix. A slot's heroes are read and cleared by `peekProfile(id, slot)`: `loadProfile` reads the slot in play alone.
+- `cutsceneCamera.ts`: a cutscene's camera read frame by frame (`cameraFrames`, `cameraMotion`): its turn's speed,
+  acceleration and jerk (each rate a mean of three frames, as one frame's read is mostly the clock's rounding), its
+  move's speed and acceleration, the frames it jumps, and the hero's facing, held to `CAMERA_MOST` (45 degrees a
+  second, 120 a second squared, 1500 cubed; 9 m/s, 14 m/s squared). A step into or out of a frame dark past 0.92 is a
+  cut through black, counted and not judged; the hero's facing is not read while he shrinks into the stone (his
+  spin there is the black hole's). Written apart from `trialCamera.ts` so any scene's check can take it (the biome
+  intros' had none). Its fastest turns are named with their moments (`peaks`), which found the chamber's tracking
+  shot.
 - `darkSpecks.ts`, `upscaleSpecks.ts`: `lab upscale`'s dark specks, pixels with no light among lit ones over the
   frame's lower half. Its first ring, a mean of eight points, counted every dark line (a letter's outline, a gap
   between boards: 6,054 in a million with the fault fixed), so every point of the ring must be lit; and over the
@@ -99,21 +105,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   pass's crits held off) is [`DEATH.md`](DEATH.md), moved out of this file as it passed 60k characters again: read
   it before changing it.
 - `decor.ts`, `decorAuto.ts`, `decorCaseShelves.ts`, `decorCirclet.ts`, `decorFurniture.ts`, `decorHome.ts`, `decorLecterns.ts`, `decorLineup.ts`, `decorMenuRoom.ts`, `decorMenuText.ts`, `decorOrbit.ts`, `decorPictures.ts`, `decorPieceViews.ts`, `decorPool.ts`, `decorRecords.ts`, `decorReplace.ts`, `decorShots.ts`, `decorSpot.ts`, `decorSpotClick.ts`, `decorSpotFlight.ts`, `decorStand.ts`, `decorTone.ts`, `decorWalk.ts`, `odoTalk.ts`: `lab decor`'s measures (Odo's curios and his talk, the player's house and its spots, the replace warning, the bookcases' shelves, the curios menu and its room, the display spots' dialog, each curio turned round for its flicker, Auto-place, the marble's tone, every curio side by side), each in [`commands/decor.md`](../commands/decor.md): read it before changing one.
-- `deepIntro.ts`: `lab trialintro`, the Deep's boss intro read frame by frame from Begin pressed at the stone: its
-  length, every guardian asleep (a Sentinel's `brain.dormant`, the Guardian's `dormant` action: its brain has no
-  flag, and `lab trialbegin` counted it awake from the intro's first frame till it read the action too), unmoved
-  and the fight off through it, each one's eyes lit as drawn (its slit material's glow, `userData.slit`), each
-  shot's guardians in frame and seen in it (`shotFrames.ts`), the camera slow and clear; with less motion, and
-  skipped. Its first shots looked out from inside the columns' ring at a man's height and a column stood in each.
-  Round 24: from the way down's black to the intro's first frame it counts every frame drawn lit (`frameDarkened`
-  under 0.99), with motion, with less and on the skip's: none, where the way lit his own view for 59 first.
 - `digits.ts`: the old style's canary takes the lining faces away and puts them back as it ends (`plantOldStyle`):
   deleted for good, every state after it in a run read its digits old style, the choice's chips among them. Text
   in a `.kit-mirror` isn't the page's to show (the kit draws its words): read there, the dev panel's page copy
   failed `ui --states devPanel` on digits nobody sees. Its line and `pagePaints.ts`'s canary are shown whatever hides
   the body's other children (`visibility: visible !important`): the profiler's `body.profiling` hid them, and
   `ui --states profiling --canary` missed both.
-- `discovery.ts`: `lab discovery`, the discovery scenes once for the player: the first hero's E with the key at the stair (the waking begins, E held skips it), another hero picked on the hero selection screen (`closeHeroSelect`, as `curioSaves.ts` picks), who without the quest sees the ruins awake (lanterns and door read as drawn, Kenneth's choice) and is told the way down is sealed to him, and whose E with his key opens the door and takes him down with no cutscene, a reload played by letting the module's copy go (`readDiscoveredAgain`), the owner's reset, the chamber woken by one hero awake for the next, and the list made from the heroes' quests where none is kept. Its canary has to be read before the key opens the door: the game read the flag after `openRuins`, and a flag kept per hero read the door it had just opened as seen (the canary missed till the read came first).
 - `draws.ts`: the ghosts' count is a pass of its own (`ghosts`, its camera the scene's on `GHOST_COUNT_LAYER`): counted as the scene's, its 40 to 50 draws read as the scene's own. Its last list names the programs and looks drawn by more than one material (each a draw of its own however alike): what's left to merge, found by it (the village's ghost was 46 draws drawn mesh by mesh).
 - `foePlates*.ts`, `insights*.ts`, `knownLands.ts`, `libraryMaps.ts`: the notes of `lab insights`'s measures (the study walked, its books,
   the bonus and budget, the list and its bars, its canaries) and of the library's plate, chart and maps, a bullet each,
@@ -185,7 +182,6 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `wire` look draws the parts filled) and nothing with its colour write off, so the world doesn't hide the
   hero in a look. `haze --class warrior` reads the axe hazing 0.9% of the frame at 270 degrees in the forest, on main
   too, where its missing surface had every case fail on a halo instead: not looked into.
-- `masonryLaid.ts`: `lab masonry` reads the sunken stair's door wall in the village first (round 25: its lines, faults and pictures from up the stair and at three quarters, the free camera let under the ground; its canary built again with a stone left out), then goes down by trialTunnel's `intoChamber` (its own predated the Sunken Key, and the crack held). It reads the stairs' treads too, each step a wall seen from above, and pictures both stairs from their feet and the place most open past its mortar close up (where the rays fell through a stone's worn edge, round 19). An open place says how deep it was met.
 - `memoryWaves.ts`: memory is read after a garbage collection the browser makes (`Lab.memory`, the DevTools
   protocol's `HeapProfiler.collectGarbage`: the page has no `gc`), and its heap is the JavaScript heap alone: a typed
   array's bytes are outside it, so a canary of a 2 MB `Uint8Array` a wave went unseen (it leaks plain objects). What a
@@ -303,26 +299,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   its draw is left out. Held without the box, nothing was left out: the lab's boot makes the room's pipelines ahead,
   so a picture drawn blank as a busy GPU compiles never showed here (`--cold`, `--boot verylow` and `low` too).
   Its canary plays both as they were (`ROOM_SHOT.atOnce`, `ROOM_SHOT.whole` false).
-- `rubbleAside.ts`: `lab ruinswake`'s rubble, followed frame by frame by its drawn matrices across its span (`RUBBLE_SPAN`) on the scene's clock: none hidden on the way, its turn under `STONE_TURN.most`, its steps' jolt (at most 25%), none through the stair's side or back walls under their top on its way, and by its end none in the stair or its door (`STAIR_AREA`) and each resting on what's under it (`REST`, by the game's `gapUnder`). Run on round 25's commit it fails: 13 pieces rest in the air, 1.56 m into the stair. The ruins alive read "rubble cleared" by the same test (`rubbleInWay`), and are pictured at noon too, from the court, the door and above. Its canary `vanish` hides them as the old waking did.
-- `ruinsPieces.ts`: `lab trialrocks` reads every solid piece of the village's ruins as the build left it (`RUINS_LAID`, dev builds: each piece's geometry placed in the world before the village merges it), the lanterns' iron left out as hung: a foot within 4.5 cm of what's under it (a coursed block is laid 2 cm short and its underside chipped), the ground level at 0 and the stair's bed in its hole. A piece is under another only if it reaches lower than the other's middle: counted whatever, the canary's lifted block rested on the underside of the block laid on it, and a face-up test alone lost the stones cut along the door's arch. Its canary lifts the colonnade stub's lowest block 8 cm. Round 26 found the west pillar's springing stones, the door's leaves over no floor and the dormant rubble 24 cm up.
-- `ruinsWake.ts` (`lab ruinswake`): the ruins dormant (no rune, light or lantern lit, door shut), E refused with
-  Hollis's line, the key's prompt, every shot held at its middle (its index and his pose checked, then pictured, after
-  `SHOT_SETTLE` frames so the last shot's particles are gone), the still cut, a real E-hold and skip, then the ruins
-  alive. It reads the key and the stones by their world matrices (`drawnAt`): read by place, they passed while drawn
-  where they were built. Canaries: the ruins drawn awake while dormant, and the lock let go.
 - `rust*.ts`: the notes of `lab rustcheck`'s and `lab rust`'s checks, a bullet a module, are [`RUST.md`](RUST.md),
   moved out of this file as it passed 60k characters again: read it before changing one of them.
-- `sceneMotion.ts`: what `ruinswake` and `chamberwake` read of a cutscene's motion (round 22): its smoothness, the
-  cutscene run on its own clock fed a song clock stepped in 10 ms chunks as the browser's AudioContext steps
-  (`chunkedSong`), a moving thing's frame-to-frame steps' worst second difference against its mean step (at most 25%);
-  and his head's forward against the way to what the shot looks at (at most 40 degrees, read off his drawn head:
-  `getWorldDirection` makes the matrices it reads, so a pose never drawn reads right, as round 21's arm did).
-- `sceneSkip.ts`: a cutscene skipped as a player skips it (round 27): a press of Space alone, which must skip
-  nothing (`pressSkipsNothing`), then E held frame by frame (`holdToSkip`, the frame's own input laid under it),
-  the prompt read as drawn (`skipPrompt`: shown, its fill), held to the hold's length. `ruinswake`, `chamberwake`,
-  `trialintro`, `trialshots` and `discovery` skip through it; `ruinswake --canary skip` lets a press skip at once.
 - `screenCells.ts`, `trail.ts`, `fire.ts`: a frame is read off the engine's canvas in the task that drew it (`webGpuPixels`) and summed on the CPU. The sums were made on the GPU by a WebGL program of the lab's own (`gridSums.ts`, gone), and `cast`, `fire` and `trail` stopped at their first frame under the engine ("gl.readPixels is not a function"). What still meant three under the engine, and what reads the engine now: a wait for the GPU is the engine's device's queue (`gpuDone` in `core/webgpu.ts`, `engineWorkDone`: three's queue alone never waited for the engine's frame), the exposure a canary strobes is the engine's (`TUNE.exposure`: three's `toneMappingExposure` reached nothing, and `cast`'s strobe went unseen), a count of what compiled is the engine's pipelines (`PIPELINES.made`: three's `info.programs` is undefined on its WebGPU renderer, and sixteen checks read 0 whatever compiled), and a particle pool hidden by `visible` is hidden from the engine too (`engine/sprites.ts`). **The engine's first frame after the camera is aimed isn't its steady one**: `fire`'s fire put out read lit by the fire's bed (77 pixels 0.09 of white apart from the next frame), so a reading taken right after a camera cut draws a frame first and lets it go.
-- `sealedDoor.ts`: `lab sealeddoor` holds E at the stair a wave short and at the wave, the say read off its label (`sealedDoorSay`: its words, box, alpha and how long it has shown, which its fade is timed by: stepped by fixed frames after the hold, the read landed past its end). The short state is read with motion reduced, as the lab's pages ask, so its say is cut at 5 s; the reached one with motion let run (`lab.reduceMotion(false)`), so it fades. The library's marker is judged by what it says, not by being on screen: from the stair its door is behind the camera. In the library the camera is turned to Hollis for his marker's picture.
 - `shaderModules.ts`: `naga` reads the modules off the lab's page script's list (`__labShaderModules`), not the
   engine's census (`PIPELINES_ASKED`): the census holds the scene's pipelines alone, and a module never drawn with yet
   (an effect's, the post chain's) is still one Firefox must take. Modules of one code are checked once.
@@ -334,7 +313,6 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   His hidden body must cast there too (`castsUnseen`, #893: from #270 it cast nothing by design, his arms' shadow
   alone); its canary leaves it uncast. Close up, fewer triangles differ in up to 3.5% of his shadow's pixels, held
   to a share of it there (`COARSE_SHARE_EYES`).
-- `shardSpin.ts`: `lab chamberwake` reads each shard's turn as the angle between its quaternions in two frames (every axis at once), through every trick from its first frame to its last and through the waking's dance on its own song clock, and says the fastest with its shard and frame: the frame named the dance's 39 rad a second as the shards' rise off their heap, a fault the tricks' fix had nothing to do with. Its canary `spin` spins the tricks by the game's clock as round 23 did: 14 rad a second at the first trick, 62 by the sixth.
 - `shimmer.ts`, `thinPixels.ts`: a part is read by the frame drawn with it against the frame drawn without it,
   and **the engine shows a mesh's `visible` a frame late**: hidden and drawn at once, a part is still drawn, and
   every part read the light of the part before it. Each read draws a frame first and reads the one after
@@ -397,7 +375,6 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   ledger stack the room is read down from above, on a 2 cm grid over its ledgers (`spotGround.ts`): anything higher
   than the floor by 4 mm is a stack standing in it (Victor's review of #1309, the second's lower ledgers half sunk
   in the hearth's stone slab, 6 cm at most, which the shots' rays never met); its canary lays a slab under the first.
-- `stoneTurns.ts`: the Waking Stone's turns, read frame by frame for `lab trialshots --turns` (the way there and back) and `lab chamberwake` (every trick and the dance): each shard's way round the shards' middle (`SHARD_MIDDLE`, the game's own, both last frame's place and this one's read round where it stands now, or a middle that moves reads as a turn: the measure's own middle read 2.4 where the game held 2.09), its own spin, and the black hole's whirl, each the fastest with its frame and how much its speed changed in a frame, held to `STONE_TURN.most` and 0.35 rad a second a frame. No orbit is read within 1 m of the middle (a shard flying past it swings round half a turn in centimetres), nor a frame after one it didn't read (`turnsLost`: `lab.screen` steps a frame of its own, and the full `trialshots` read two frames' turn as one at each picture, 4.29 rad a second), nor the black hole's rim, which faces the eye and turns as the camera does (58 rad a second at a cut). `chamberwake` leaves a shard's own spin to `shardSpin.ts` (the dance rights each off its heap at up to 3.2 rad a second).
 - `storageReads.ts`: `perf` counts each frame's `localStorage.getItem` calls and their keys (the storage's prototype wrapped once), says them for each phase, and fails a phase that reads storage in more than 2 of its frames: counted, not timed, as the lab's small saves read in 1 ms what a player's took 150 (#1076's curio spots, some 860 reads a frame of three saves; c66d05a18 fails it in every frame of every village phase). Its canary reads a save in each frame's input. The fight and the village read none (the logo's wind once on a walk).
 - `studio.ts`, `looks.ts`: the studio draws by the engine (`drawRust` with a scene and a camera of its own), its
   tile read off the engine's canvas in the task that drew it; three's `readPixels` it used before has no drawing
@@ -443,29 +420,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   Homestead's room from above", one picture written over the other, and `--only "Records"` found none (#1274).
 - `trail.ts`: the trail is read with the engine's bloom out (`TUNE.bloom` 0): the game's `holdBloom` holds three's
   passes alone, and the trail was read with its glow.
-- `trialBegin.ts`: a long task that falls between two frames is judged by the last frame drawn before it, which the screen shows while it runs (`lastBefore`): counted seen whenever it fell in no frame, the Deep's walk grid, made in a promise's turn between two dark frames as he's put down, read as a 226 ms task seen in one run in three. A task before the way's first frame is still seen.
-- `trialGlow.ts`: `lab trialglow` reads what the chamber's seam and fall add to the frame from the rim (the frame drawn with them shown against hidden, each drawn twice as the engine shows `visible` a frame late, the eye's adaptation held): the pixels they change by 0.01 or more, their mean light added, the share blown and the brightest. Neither is blown even at its loudest (the grade compresses it), so the light added is what tells neon: each feature has a limit of its own (`FEATURES`), as the fall at its old brightness added less than the seam toned down.
-- `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.
 - `trials*.ts`, `runesOnStone.ts`: `lab trials`', `lab trialscost`'s and `lab runes`' checks' notes, a bullet a
   module, are [`TRIALS.md`](TRIALS.md),
   moved out of this file as it passed 60k characters: read it before changing one of those checks.
-- `trialShots.ts`: `lab trialshots` reads the way to the Trial and back with motion (the lab's page asks for less),
-  frame by frame: his chest read off him as `trialRise.ts` lifts, carries and shrinks him and the stone's middle
-  from its data, so an A/B's commit before reads them alike (its canary reached through the module's namespace,
-  absent there). Drawn into the stone and for half his throw out of it he's inside its black hole, so the moments he
-  must show at are the rise's and the throw's last half (at 10% of the throw he read 0.00%, rightly). The skip's
-  hold of E is stepped frame by frame (`holdToSkip`), as a player's comes.
-- `trialStatues.ts`: `lab trialstatues` reads the Wardens' parts as the builder records them (`WARDEN_PARTS`, dev builds) and builds one again through the game's own builder for its canary (`wardenStatue`'s `skip`): the room is built at boot, so a canary planted in the room's build would need the room built again. Pictured from the rim, the statues were specks too dark to judge; they're pictured from before them over the drop, whole and close.
-- `trialTunnel.ts`: `lab trialtunnel` finds the eyes outside the tunnel's passage by its rock as a body meets it
-  (`TUNNEL_BOUNDS`' boxes, 0.2 m in from the walls as drawn, and the mouth's flare), its floor and its roof's top,
-  never by the game's own test; at each the frame as played, him hidden, is held to the frame with the tunnel alone
-  shown (its lights kept, the eye's adaptation held): read as lit pixels alone, the HUD, which the engine draws on its
-  canvas, read 3% lit at every eye, and read against the bounds alone, eyes inside the drawn walls by the mouth looked
-  out of it into the chamber and failed. The bounds' last box is the rubble a body stops at by the stair up, not rock.
-  Him shown is his showing changing 0.04% of the frame by 0.003 or more: from above zoomed out he is some 0.1% of it,
-  and counted from 0.01 he read hidden in the west leg, lit by the lantern alone. Each rule (the dark, him shown, the
-  chamber seen from the stands that open onto it, the caps from above, the chamber's lights out) has its canary
-  (`--canary room|chamber|caps|lights`); the chamber eases in, so each stand waits 60 frames before its turns.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
   a flat-shaded Phong of its own made no pipeline under the engine, and went uncaught.
 - `twinsBelt.ts`: the Twins' belt skulls (`lab twins --parts belt,bomb,poison,inherit,cost,beltPictures`). A throw's record is held by itself, never by its index in `SKULLS_THROWN`: the log keeps the last 16, and `compiles` waited 300 frames for a bomb whose index had run past its end. A cloud judged through a stun is thrown to land before the blast (`CLOUD_BEFORE`): landed after it, its ticks proved nothing. The floor's pictures in each view set the view up through `lab.setup` (`setView` alone came out top-down), and found a real leak: a bomb's skull and glow stayed lying for good where a set-up cleared the effects on its fuse.
@@ -474,5 +431,4 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `upscale.ts`: `lab upscale` makes its pictures from the pixels it read and draws without stepping the game (`render`, the eye held): `lab.screen` steps a frame or more, and two layings were compared at two moments. Its notes are `commands/upscale.md`.
 - `village*.ts`: the village's checks' notes, a bullet a module, are [`VILLAGE.md`](VILLAGE.md), moved out
   of this file as it neared 60k characters: read it before changing one of those checks.
-- `walkHands.ts`: `lab walkhands` reads each hand's wrist, knuckles and last joints against every shown mesh of his body and clothes but his arms, placed as drawn, every frame of the chamber waking's walk. Inside only a closed mesh (an edge bounding one face alone makes it open, corners welded by place) and only where rays from the point cross it an odd count of times: by the nearest face's facing alone, a thin hem read his fingers 8 cm in and then 15 cm out a quarter second apart, and a hip pouch's edge read them 30 cm in, hanging beside it. The waking is held 20 frames at the read's start before it's read: its first frame is drawn before its pose is laid on.
 - `yard.ts`, `yardCast.ts`: `lab yard` casts each skill by its key pressed over an aim, from a stand chosen on a grid inside the fence at the skill's distance with no other dummy on the line to the aim: stood back from the aim towards the yard's far corner, Nockshot and Snarebloom at the near spot put their arrows into the left dummy, 1.7 m from the bow, before a frame could see them. A dummy's hits are counted by wrapping its meter's `record` for the cast: read by the meter's burst total, a burst that ended in the lull between casts started again at 0, and Iron Bellow, Bull Rush and Glacial Nova read as striking nothing. Bloodrush's doubling cost (`costRuns`) is cleared with the cooldowns: run up by the casts before, it was refused at the empty spots for want of Energy. A shot's landing is its first volley's middle (Briarflight's fan read by its first arrow was 1.3 to 2 m off the line).
