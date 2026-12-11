@@ -22,7 +22,7 @@ const WIDE_SHORT = 760;
 const SIDE = 280;
 /** what the card holds over and under its middle (its title and line, the modes' tiles, the battle's line, Begin,
  *  Leave; px) */
-const AROUND = 300;
+const AROUND = 350;
 const AROUND_SHORT = 215;
 
 /** the window's height in px of the lobby's scale */
