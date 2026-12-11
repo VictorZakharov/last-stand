@@ -139,11 +139,15 @@ function viewSide(m: Match | null): Colour | null {
   return !sat('w') ? 'w' : !sat('b') ? 'b' : null;
 }
 
+/** the side the camera was last aimed from (`viewSide`) */
+let aimedSide: Colour | null | undefined;
+
 /** The camera on the board as the view has it (`cut`: at once), the hero hidden but in the room's view. It goes there
  *  round the board in one eased move from where it is (./chessShot.ts `glideCamera`). */
 function aim(cut = false): void {
   if (!chessOpen()) return;
-  const shot = chessShot(view, viewSide(chessMatch()), G.camera.aspect, covered());
+  aimedSide = viewSide(chessMatch());
+  const shot = chessShot(view, aimedSide, G.camera.aspect, covered());
   glideCamera(shot, G.camera, performance.now(), cut || reduced());
   stageCamera(cameraNow(performance.now()), cut || reduced());
   // (the hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
@@ -744,6 +748,10 @@ screen({
     ghostAt = now;
     openOnNews(m);
     keepSat(m);
+    // (aimed again when the side it's taken from changes: a game begun as black, or the stools taken by others. The room's
+    // view stood on where it was aimed before the game, from across white's stool, and the hero sat down between it
+    // and the board on black's)
+    if (chessOpen() && viewSide(m) !== aimedSide) aim();
     if (chessOpen()) markSquares(marks, chosen);
     // (the camera on its way round the board, a step a frame)
     if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));

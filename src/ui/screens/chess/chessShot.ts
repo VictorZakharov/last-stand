@@ -28,9 +28,11 @@ export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top',
  */
 const SHOT = { back: 0.66, over: 0.5, keep: 0.47, high: 1.9, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
 
-/** The room's shot (m, rad, degrees): how far out from the board's middle, how high over it, how far round from straight
- *  across the table toward its h-file side, the field of view. */
-const ROOM = { out: 1.7, up: 1.25, turn: 0.6, fov: 50 } as const;
+/** The room's shot (m, rad, degrees): how far out from the board's middle, how high over the point looked at, which is
+ *  `lift` over the board (the player stood or sat behind it wholly in view: from 1.7 m off, looking at the board, a
+ *  hero stood by his stool had his head cut off), how far round from straight across the table toward its h-file side,
+ *  the field of view. */
+const ROOM = { out: 2.3, up: 1.2, lift: 0.3, turn: 0.55, fov: 52 } as const;
 
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
@@ -38,7 +40,8 @@ const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = n
  *  the side's), framed in what `covered` leaves of a screen `aspect` wide. */
 export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered): Shot {
   if (view === 'seat' && !side) view = 'side';
-  const aim = boardWorld();
+  const aim = boardWorld().clone();
+  if (view === 'room') aim.y += ROOM.lift;
   const s = sideOf(side ?? 'w');
   const pos = aim.clone();
   let fov: number = SHOT.fov;
