@@ -175,7 +175,7 @@ export async function intoChamber(lab: Lab): Promise<void> {
 }
 
 /** The page's own panels hidden now (by their style's visibility). */
-const hiddenNow = (): HTMLElement[] =>
+export const hiddenNow = (): HTMLElement[] =>
   (Array.from(document.body.children) as HTMLElement[]).filter((el) => el.style.visibility === 'hidden');
 /** the panels hidden as Begin was pressed, before the way hid any */
 let hiddenAtBegin: HTMLElement[] = [];
@@ -190,10 +190,12 @@ function uiBack(): string | null {
 }
 
 /** After a win, a fall or the way back: he must stand in the chamber again, lit, with the page's UI back. */
-async function backInChamber(lab: Lab, seen: Seen, after: string): Promise<void> {
+export async function backInChamber(lab: Lab, seen: Seen, after: string): Promise<void> {
   await lab.until(() => G.arena.room === 'trials' && !wayStep(), BACK_FRAMES,
     `${after}: he never came back to the chamber (in ${G.arena.room})`, kept);
-  const wrong = uiBack();
+  // (a veil's tail may still be fading as the way ends: given a few frames, a leftover stays and is read)
+  let wrong = uiBack();
+  for (let n = 0; wrong && n < 40; n++) { await lab.step(3, kept); wrong = uiBack(); }
   if (wrong) seen.problems.push(`${after}: back in the chamber, the UI not back (${wrong})`);
   if (trialUnderway()) seen.problems.push(`${after}: back in the chamber, the trial still under way`);
   // (the Guardian's gathering hushed with its foes: the Void Lance's charge it took sounded on for good, round 17)

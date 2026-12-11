@@ -23,11 +23,18 @@ declare module '../events' {
   }
 }
 
+/** What the last win's reward came to (`victoryScene.ts` says it in its caption). */
+export const REWARD: { last: RewardRead | null } = { last: null };
+
 /** `lab trialreward`'s canary: the earning forgotten as it's made, so a second win earns it again. */
 export const REWARD_HOLD = { forget: false };
 
 /** The hero in play's Trial skill earned, if it's his first win with it: saved, put on his bar, announced. */
 export function earnTrialSkill(): RewardRead {
+  return (REWARD.last = earn());
+}
+
+function earn(): RewardRead {
   const p = G.player, impl = TRIAL_REWARDS[p.cls.id];
   const def = impl ? p.cls.skills.find((s) => s.impl === impl) : undefined;
   if (!impl || !def) return { missing: impl ?? `${p.cls.id}: none named` };

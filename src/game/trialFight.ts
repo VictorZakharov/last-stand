@@ -27,6 +27,8 @@ import { readyingWhile } from './warm';
 import { warmFoes } from './warmup';
 import { TRIAL } from './trialState';
 import { wonTrial } from './trialsQuest';
+import { updateKeyScene } from './keyScene';
+import { playVictory, updateVictory, endVictory } from './victoryScene';
 import { backFrom } from './rooms';
 import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './trialRise';
 import { endIntro, introOn, playIntro, updateIntro } from './trialIntro';
@@ -38,7 +40,7 @@ import { pr1130WayOpen } from '../loot/pr1130Trials'; // PR 1286's `?go=`: the t
 /** The fight's pace: the first sentinel's wake after Begin and each next one's (s), how near the hero must come to the
  *  kneeling Guardian to wake it (m from its middle), how long its entrance holds it, and how long a fallen hero lies
  *  before he's raised (s). */
-export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, wakeNear: 8, enters: 2.6, liesFor: 2.4 };
+export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, wakeNear: 8, enters: 2.6, liesFor: 2.4, winPause: 1.6 };
 /** For a harness (`lab guardianwake --canary`): the Guardian's coming as before round 28, two Sentinels down or 32 s
  *  after the fight began, nearness and a blow waking nothing. */
 export const OLD_WAKE = { on: false };
@@ -62,7 +64,7 @@ const COMES = 'The lantern wakes. The Deepstone Guardian takes its post';
 /** Where the trial stands: readying its foes, on its way to the Deep, the sentinels up, the Guardian come, won or lost,
  *  on its way back. */
 type Stage = 'readying' | 'going' | 'intro' | 'sentinels' | 'deepstone' | 'over' | 'back';
-interface Fight { stage: Stage; began: number; foes: Enemy[]; deepstone: Enemy | null; fell: number; stirred: boolean }
+interface Fight { stage: Stage; began: number; foes: Enemy[]; deepstone: Enemy | null; fell: number; stirred: boolean; won?: boolean; scened?: boolean }
 let fight: Fight | null = null;
 
 /** Whether a trial is under way (from Begin till it's won, lost and settled, or called off). */
@@ -214,6 +216,7 @@ export function endTrial(): void {
   if (!fight) return;
   clearFoes(fight);
   fight = null;
+  endVictory();
   cutShort();
 }
 
@@ -245,6 +248,7 @@ export function winTrialNow(): boolean {
   if (!f || (f.stage !== 'sentinels' && f.stage !== 'deepstone')) return false;
   f.stage = 'over';
   f.fell = G.time;
+  f.won = true;
   wonTrial();
   banner('The Trial won', 'The lantern dims. The stone is yours to wake');
   return true;
@@ -257,6 +261,8 @@ export function updateTrial(dt: number): void {
   readyWaySounds(below || hasRuinsKey() || ruinsOpen() || pr1130WayOpen(), below);
   if (onTheWay()) updateRise(dt);
   if (introOn()) updateIntro();
+  updateKeyScene(dt);
+  updateVictory(dt);
   const f = fight;
   if (!f) return;
   if (G.mode !== 'menu') {
@@ -271,6 +277,14 @@ export function updateTrial(dt: number): void {
     return;
   }
   if (f.stage === 'over') {
+    // (a win plays the victory scene first, the way back after it; a fall lies as before)
+    if (f.won && !f.scened) {
+      if (G.time - f.fell < TRIAL_FIGHT.winPause) return;
+      f.scened = true;
+      playVictory(() => { if (fight === f) void comeBack(f); });
+      return;
+    }
+    if (f.won) return;
     if (G.time - f.fell < TRIAL_FIGHT.liesFor) return;
     void comeBack(f);
     return;
@@ -295,6 +309,7 @@ export function updateTrial(dt: number): void {
   if (f.stage === 'deepstone' && down === f.foes.length) {
     f.stage = 'over';
     f.fell = G.time;
+    f.won = true;
     wonTrial();
     banner('The Trial won', 'The lantern dims. The stone is yours to wake');
   }

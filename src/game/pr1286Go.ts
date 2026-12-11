@@ -1,6 +1,6 @@
 // PR 1286's test shortcut, from Kenneth (8 Dec): `?go=cave` takes the hero straight into the stone chamber once the
 // lobby is up (a first visit: once a hero is chosen), `?go=boss` begins the trial there too, so the cave and its
-// fight (and their music) can be tried without the walk; `?go=win` begins it and wins it once it's on (the
+// fight (and their music) can be tried without the walk; `?go=key` plays Hollis's key scene in the library as a first time, `?go=win` begins the trial and wins it once it's on (the
 // Trial's reward and its card, game/trialReward.ts, without the fight), every time: the hero's earning is
 // forgotten first (the preview gives every hero his skill earned, loot/pr1286Skills.ts). On that PR's preview, or a
 // dev build with `?pr1130Trials`
@@ -10,7 +10,9 @@ import { G } from '../state';
 import { pr1130WayOpen } from '../loot/pr1130Trials';
 import { isReadying } from './warm';
 import { enterRoom } from './rooms';
-import { openRuinsForPage, wakeChamberForPage } from './trialsQuest';
+import { openRuinsForPage, trialsOf, wakeChamberForPage } from './trialsQuest';
+import { forgetDiscovered } from './discovered';
+import { playKeyScene } from './keyScene';
 import { beginTrial, winTrialNow } from './trialFight';
 import { TRIAL } from './trialState';
 import { earnedSkills } from '../loot/earnedSkills';
@@ -19,7 +21,7 @@ const wanted = typeof location === 'undefined' ? null : new URLSearchParams(loca
 /** seconds the place must have stood ready before the next step, so each is seen arriving */
 const SETTLE = 1.5;
 const fights = wanted === 'boss' || wanted === 'win';
-let stage: 'lobby' | 'chamber' | 'fight' | 'done' = wanted === 'cave' || fights ? 'lobby' : 'done';
+let stage: 'lobby' | 'chamber' | 'fight' | 'library' | 'keyplay' | 'done' = wanted === 'cave' || fights ? 'lobby' : wanted === 'key' ? 'library' : 'done';
 let ready = 0;
 
 /** The hero's Trial skill to be earned again. */
@@ -30,6 +32,26 @@ function forgetReward(): void {
 
 export function stepPr1286Go(dt: number): void {
   if (stage === 'done' || !pr1130WayOpen()) return;
+  // (`key`: into the library with the Trials not yet taken up and the scene not yet seen, the scene played there: the
+  // player's first time at Hollis's reply)
+  if (stage === 'library') {
+    const waiting = G.mode !== 'menu' || G.arena.hallShown || isReadying();
+    ready = waiting ? 0 : ready + dt;
+    if (ready < SETTLE) return;
+    stage = 'keyplay';
+    ready = 0;
+    forgetDiscovered('key');
+    Object.assign(trialsOf(), { started: false, key: false });
+    enterRoom('library');
+    return;
+  }
+  if (stage === 'keyplay') {
+    ready = G.arena.room === 'library' && !isReadying() ? ready + dt : 0;
+    if (ready < SETTLE) return;
+    stage = 'done';
+    playKeyScene();
+    return;
+  }
   // (`win`: the fight won once it's on and he's stood in it a moment)
   if (stage === 'fight') {
     ready = TRIAL.on ? ready + dt : 0;
