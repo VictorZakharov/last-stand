@@ -32,6 +32,11 @@ place, never at the end.
   partner and holding E at him every frame), each game reading its own hero and its partner as up, down or dead
   (`ServerSeen.self`, `partner`). The server rules the raise (`src/headless/fightPeer.ts` takes the host's
   `raising`); it raised him on both games (#1140 not reproduced there).
+- `coopStruck.ts`: an arrow struck a foe on its game's screen when its flight dealt the foe a blow (`watchArrows`
+  in `coop.ts` marks the hero's own shot in its `update` and hears `Enemy.takeDamage` under it; a stand-in's own
+  `takeDamage` never reaches it), not where it ended: the body nearest an end within 0.8 m of its edge took a mage's
+  split bolt, which flies on through the foe it split off and can't strike it, and a bolt into the host's stand-in
+  beside the foe chasing him (`shoot --class mage` read 4 of 16 struck as never counted on the host, #302).
 - `coopTouchRevive.ts`: the touch revive's finger is put down and lifted between turns (`coopFrames` awaits
   `touchReviveTurn` before its frames: a frame's input is synchronous, a finger's events aren't), on the button
   where the engine draws it (`boxOf`), and the page is put back out of touch mode by two mouse moves once the
