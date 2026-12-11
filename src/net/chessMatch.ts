@@ -24,6 +24,7 @@ import { ilvlReached, legalFrom } from '../loot/legal';
 import { newItemId } from '../loot/items';
 import { netLog } from './netlog';
 import { onMessages } from './messages';
+import { isHost } from './role';
 import { hostOf, partnersInTavern, selfId, sendPeer, session } from './session';
 import type { Item, Profile } from '../types';
 
@@ -83,6 +84,9 @@ export const partnerClass = (id: string): string | null => session.peers.get(id)
 const meHere = (): boolean => G.mode !== 'run' && G.arena?.room === 'tavern';
 /** Whether partner `id` stands in the tavern. */
 const partnerHere = (id: string): boolean => partnersInTavern().some((p) => p.id === id);
+/** The room's host: this game's own id when it hosts (`hostOf` is the host a guest met, '' on the host itself; the
+ *  host's rulings never ran and its own game never heard them start a staked game). */
+const host = (): string => (isHost() ? selfId() : hostOf());
 
 /** A new game with partner `with` (or alone), in `phase`. */
 function fresh(id: string, withId: string, phase: MatchPhase): Match {
@@ -270,7 +274,7 @@ const RULED = new Set(['cgr', 'cgc', 'cgx']);
 
 onMessages(['cg?', 'cgy', 'cgs', 'cgr', 'cggo', 'cgm', 'cgd', 'cgq', 'cgc', 'cgdone', 'cgend', 'cgx'], (m, from) => {
   if (typeof m.id !== 'string') return;
-  if (RULED.has(m.t as string) && hostOf() === selfId()) rule(from, m);
+  if (RULED.has(m.t as string) && host() === selfId()) rule(from, m);
   heard(from, m);
 });
 
@@ -286,7 +290,7 @@ function heard(from: string, m: Record<string, unknown>): void {
     return;
   }
   // (what the host rules is heard from the host; what the partner says, from the partner)
-  const fromHost = from === hostOf();
+  const fromHost = from === host();
   if (!match || match.id !== id) return;
   if (m.t === 'cggo' && fromHost) go(m);
   else if (m.t === 'cgdone' && fromHost) done(m.winner);
@@ -423,8 +427,8 @@ const rulings = new Map<string, Ruling>();
  *  sent twice. */
 function toHost(m: Record<string, unknown>, toPartnerToo = false): void {
   if (!selfId()) return;
-  if (hostOf() === selfId()) rule(selfId(), m);
-  else if (!toPartnerToo || hostOf() !== match?.with) sendPeer(m, hostOf());
+  if (host() === selfId()) rule(selfId(), m);
+  else if (!toPartnerToo || host() !== match?.with) sendPeer(m, host());
 }
 
 /** A ruling's word to its players (this game's own heard here). */
@@ -502,7 +506,7 @@ export function updateChessMatch(): void {
     unlock();
     changed();
   }
-  if (hostOf() !== selfId() || !selfId()) { rulings.clear(); return; }
+  if (host() !== selfId() || !selfId()) { rulings.clear(); return; }
   for (const [id, r] of rulings) {
     if (r.state === 'done') continue;
     if ([...r.players].some((p) => !here(p))) decide(id, r, { t: 'cgend', id, why: 'a player left the tavern' });
