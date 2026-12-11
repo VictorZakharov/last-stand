@@ -263,6 +263,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   AAA game feeling"), what a new size costs kept small where it's paid (texts drawn stretched, the scene's targets
   held, what's unseen left unstyled till the size stands, `sizeMoving`): read
   [`docs/agents/ui-resize.md`](../../docs/agents/ui-resize.md) before changing what a resize does.
+- `sceneCaption.ts`: a cutscene's narration line (`game/sceneCaptions.ts` says what and when), drawn by the engine on the skip prompt's layer (190) at the screen's foot in the display face on a dark band, so `layerAlone` keeps it over a scene whose panels are hidden. Its words panel grows to the band (`grow: 1, minWidth: 0`): without it each letter wrapped onto a line of its own. `lab trialscenes` reads the captions and pictures them.
 - `sceneSkipPanel.ts`: a cutscene's skip prompt (`game/sceneSkip.ts`): E's key cap and "Hold to skip" (on touch
   "Hold the screen to skip", no cap) at the bottom right, a gold fill along its foot as it's held, in a layer of its
   own (190). A cutscene hides the panels (`showPanels(false)`), so the kit shows that layer alone meanwhile

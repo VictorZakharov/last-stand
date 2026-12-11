@@ -17,11 +17,24 @@ import { beginTrial, winTrialNow } from './trialFight';
 import { TRIAL } from './trialState';
 import { earnedSkills } from '../loot/earnedSkills';
 
-const wanted = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('go');
+let wanted = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('go');
 /** seconds the place must have stood ready before the next step, so each is seen arriving */
 const SETTLE = 1.5;
-const fights = wanted === 'boss' || wanted === 'win';
-let stage: 'lobby' | 'chamber' | 'fight' | 'library' | 'keyplay' | 'done' = wanted === 'cave' || fights ? 'lobby' : wanted === 'key' ? 'library' : 'done';
+let fights = wanted === 'boss' || wanted === 'win';
+let stage: 'lobby' | 'chamber' | 'fight' | 'library' | 'keyplay' | 'done' = firstStage();
+
+/** The stage a `?go=` starts at. */
+function firstStage(): typeof stage {
+  return wanted === 'cave' || fights ? 'lobby' : wanted === 'key' ? 'library' : 'done';
+}
+
+/** For a harness (`lab trialscenes`): the page taken as loaded with `?go=<go>`, its shortcut to run again from its start. */
+export function goAsLoadedWith(go: string | null): void {
+  wanted = go;
+  fights = wanted === 'boss' || wanted === 'win';
+  stage = firstStage();
+  ready = 0;
+}
 let ready = 0;
 
 /** The hero's Trial skill to be earned again. */
