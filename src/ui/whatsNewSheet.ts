@@ -1,8 +1,9 @@
-// The pause menu's What's new (#1053, `whatsNew.ts`) drawn by the engine: its tab's badge, a pill over the tab's
-// corner so the tabs keep their widths with it and without; the page laid over the pages' cell (so its list never
-// makes the box taller: the cell is as tall as the tallest of the other pages) with its list scrolling, by the wheel
-// and a finger's drag alike; each day's heading, and its lines, the ones new since the last look marked. Sizes are px
-// of the lobby's scale.
+// The pause menu's What's new (#1053, `whatsNew.ts`) drawn by the engine: its tab's badge, a pill inside the tab
+// after its words (from review: "Count badge will look better if its inside the button"; over the tab's corner it
+// stood out past the tab's frame), the tabs as wide with it and without (each takes an equal share of the row); the
+// page laid over the pages' cell (so its list never makes the box taller: the cell is as tall as the tallest of the
+// other pages) with its list scrolling, by the wheel and a finger's drag alike; each day's heading, and its lines, the
+// ones new since the last look marked. Sizes are px of the lobby's scale.
 import { SHORT, TOUCH, mediaQuery } from './controlsSheet';
 import { accent } from './diagFrame';
 import { FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from './kit/theme';
@@ -17,10 +18,9 @@ export const WHATS_NEW_SHEET: Sheet = [
   // (five tabs: wider than four's row, and closer where it's narrow, so Performance keeps its whole word)
   { at: '.pb-tabs', box: { width: 640 } },
   { at: '.pb-tabs .tab', when: NARROW, box: { padding: [8, 3] }, text: { spacing: 0 } },
-  { at: '.tab[data-pause-tab="news"]', flex: true, box: { position: 'relative', direction: 'row', alignItems: 'center',
-    justify: 'center' } },
-  { at: '.wn-badge', box: { position: 'absolute', inset: [-9, -5, 'auto', 'auto'], minWidth: 18, padding: [0, 5] },
-    look: { fill: BADGE, radius: 9, shadow: { blur: 6, color: 'rgba(0,0,0,.6)' } },
+  { at: '.tab[data-pause-tab="news"]', flex: true, box: { direction: 'row', alignItems: 'center', justify: 'center' } },
+  { at: '.wn-badge', box: { margin: [0, 0, 0, 6], minWidth: 18, padding: [0, 5], shrink: 0 },
+    look: { fill: BADGE, radius: 9 },
     text: { face: 'body', weight: 700, size: 11, line: 18 / 11, spacing: 0, color: '#fff', align: 'center' } },
   // the page over the cell, its list filling it and scrolling
   { at: '.pb-pages', box: { position: 'relative' } },
