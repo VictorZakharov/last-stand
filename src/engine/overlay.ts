@@ -12,10 +12,18 @@ export const OVERLAY_ROW = 9;
 /** The engine's handle, none before it has started. */
 const engine = () => RUST.bridge?.handle ?? null;
 
-/** The atlas `side` pixels square (made again, cleared, when that changes); false before the engine has started. */
+/** the engine's handle and the side its atlas was last made at (`overlayAtlas`, `overlayRepack`) */
+let atlasMade: { handle: ReturnType<typeof engine>; side: number } = { handle: null, side: 0 };
+
+/** The atlas `side` pixels square (made again, cleared, when that changes); false before the engine has started.
+ *  Asked for as it is, nothing changes: marked a change each time, a paused frame whose label asked for it (the
+ *  minimap's arrows, their sheet too tall for any slot, every frame) was drawn over the kept scene, never left as
+ *  drawn (#1229). */
 export function overlayAtlas(side: number): boolean {
   const handle = engine();
   if (!handle) return false;
+  if (atlasMade.handle === handle && atlasMade.side === side) return true;
+  atlasMade = { handle, side };
   overChanged('the atlas made');
   handle.overlay_atlas(side);
   return true;
@@ -33,8 +41,11 @@ export function overlayPaint(
 /** The atlas packed again on the GPU: made anew `side` pixels square, each of `moves` (from x, y, to x, y, width,
  *  height a picture) copied over from the old one; nothing else of it kept. */
 export function overlayRepack(side: number, moves: Uint32Array): void {
+  const handle = engine();
   overChanged('the atlas packed again');
-  engine()?.overlay_repack(side, moves);
+  if (!handle) return;
+  atlasMade = { handle, side };
+  handle.overlay_repack(side, moves);
 }
 
 /**

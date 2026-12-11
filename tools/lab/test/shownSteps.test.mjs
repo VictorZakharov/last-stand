@@ -168,6 +168,17 @@ test('a page slower to send than the GPU to draw: its clock\'s stand is its wait
   assert.match(ladderLines({ step: 16.7, rungs: [twice] }).at(-1), /isn't read \(the canvas whole\)/);
 });
 
+test('a frame\'s first drawing sent to a GPU still at the frame before\'s: the stand reads short by its wait', () => {
+  // (the ladder's canary, 20 ms of the page's work between its two: sent 21.8 ms apart, 7.2 each by the GPU's clock.
+  // The next frame's first, sent 23.4 ms on, began 5.6 late behind the frame before's second, and the stand read 9.0
+  // where the page's work less a drawing is 14.6, #1229; with the GPU waited out before each frame, it reads that)
+  const behind = stillBetween(drawnAgain({ shown: 10, draws: 2, step: 23.4, sent: 21.8, ms: 7.2, unseen: 0 }));
+  assert.ok(Math.abs(behind.between.still - 9) < 1e-6);
+  const drained = stillBetween(drawnAgain({ shown: 10, draws: 2, step: 33.3, sent: 21.8, ms: 7.2, unseen: 0 }));
+  assert.ok(Math.abs(drained.between.still - 14.6) < 1e-6);
+  assert.ok(Math.abs(drained.between.sent - 21.8) < 1e-6);
+});
+
 test('a rung drawn again has no say in the intervals\' bound, and one never read between says so', () => {
   const unread = { name: 'drawn twice', frame: 33.3, frames: 10, gpu: 11, steps: [[2, 1]],
     again: { draws: 2, of: WHOLE }, between: null, across: null };
