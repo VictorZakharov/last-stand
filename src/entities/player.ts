@@ -11,6 +11,7 @@ import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
 import { foeNear, Sitting } from './sitting';
+import { heroEmote } from './heroEmote';
 import { heroReading } from './heroReading';
 import { handsEmptied, mapPoseOf } from './heldMap';
 import { watchBody } from './models/anatomy';
@@ -1815,7 +1816,8 @@ export class Player {
         strike: action?.name === 'chop' ? this.struckAhead() : null,
         look: (weight) => this.lookAtFoe(owed, dead, this.standsIdle(move, action), weight),
         sit: this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null,
-        over: this.local && this.eyes ? mapPoseOf(this.model) : undefined,
+        // (and an emote's arms over his own: game/emotes.ts)
+        over: heroEmote.over(this, owed, this.local && this.eyes ? mapPoseOf(this.model) : undefined),
       });
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);

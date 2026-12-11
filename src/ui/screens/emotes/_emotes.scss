@@ -1,0 +1,23 @@
+// The emotes (ui/screens/emotes/emotes.ts, #993): the list X opens, a row of buttons over the screen's foot (above the
+// ale's two, `_drink.scss`), each a glyph and a word in the village prompts' look; and on touch the round button that
+// opens it, in the corner's column down the left edge under the chat's (`_chat.scss`). Drawn by the engine
+// (`emotesSheet.ts`); the page's own stay out of sight.
+@use 'theme' as *;
+
+#emotes { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + #{ui(172px)}); z-index: 40;
+  display: flex; gap: ui(8px); transform: translateX(-50%); }
+#emotes.hidden { display: none; }
+.em-btn { display: flex; align-items: center; justify-content: center; gap: ui(6px); width: ui(92px); height: ui(40px);
+  padding: 0 ui(8px); font: 700 ui(15px) var(--font-display); letter-spacing: .4px; color: #ffe7b0;
+  background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .7); border-radius: 3px; cursor: $cursor-hand;
+  box-shadow: 0 0 10px rgba(0, 0, 0, .7); }
+.em-btn:hover, .em-btn:focus-visible { border-color: var(--accent); background: rgba(40, 28, 16, .9); }
+.em-btn .em-glyph { font-size: ui(16px); }
+// (the one playing now, and one not to be played now: sat, he plays none but gets up first)
+.em-btn.on { border-color: var(--accent); }
+.em-btn.off { opacity: .4; pointer-events: none; }
+body.touch .em-btn { height: max(44px, #{ui(40px)}); }
+#emote-btn { position: fixed; top: 170px; left: 10px; z-index: 40; width: 44px; height: 44px; border-radius: 50%;
+  font-size: 24px; color: var(--accent); background: rgba(10, 9, 11, .75); border: 1px solid rgba(160, 124, 70, .6); }
+#emote-btn.hidden { display: none; }
+#emote-btn.on { border-color: var(--accent); }

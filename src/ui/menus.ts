@@ -45,6 +45,7 @@ import { gearGlow, setGearGlow } from '../core/materials';
 import { eyesPortal, setEyesPortal } from '../core/eyesEffects';
 import { floorTags, setFloorTags } from '../game/groundItems';
 import { AUTO_KEY, renderFloorAutoOptions, setAutoPickup } from '../game/floorAuto';
+import { EMOTE } from '../data/emotes';
 import { screenShakeOn, setScreenShake } from '../core/screenShake';
 import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type HdrStatus } from '../core/hdr';
 import { QUALITY, type QualitySetting } from '../data/quality';
@@ -185,6 +186,7 @@ function keyboardDiagram(): string {
       i: { icon: '⛉', cap: 'Inventory', tip: 'Inventory: equipment, attributes and skills' },
       m: { icon: '⌖', cap: 'Map', tip: "The village's map" },
       [AUTO_KEY]: { icon: '⤓', cap: 'Autopickup', tip: 'Autopickup on or off: walking over an item on the floor picks it up' },
+      [EMOTE.key]: { icon: '☺', cap: 'Emotes', tip: 'Emotes: wave, cheer, clap, dance or sit down where you stand (moving ends one)' },
     });
   }
   for (const k of SKILL_KEYS) {

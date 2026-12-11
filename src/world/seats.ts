@@ -229,7 +229,7 @@ export function seatTopAt(s: Seat, x: number, z: number): number {
 }
 
 /** Whether a hero of `radius` stands clear at (`x`, `z`) of every prop but the seat, and of the wall. */
-function floorFree(s: Seat, x: number, z: number, radius: number): boolean {
+export function floorFree(s: Seat, x: number, z: number, radius: number): boolean {
   if (G.arena.wall.roomOut(x, z, radius) <= 0) return false;
   return G.arena.obstacles.every((o) => s.circles.includes(o) || o.prop?.broken || Math.hypot(x - o.x, z - o.z) >= o.r + radius);
 }

@@ -18,6 +18,7 @@ How a wave comes in is `src/game/AGENTS.md`; the quality presets, `src/core/AGEN
 What's learned about one module here goes in this list, one bullet a note, led by the module's name in backticks,
 in its alphabetical place (the root's Workflow).
 
+- `emotes.ts`: the heroes' emotes (#993), each a word, a glyph for its button and how long it plays by itself (none: till he moves); `EMOTE.key` is X, the key beside autopickup's Z, unbound before.
 - `villageGrown.ts`: the village grown to room its houses (from the owner: "will need to make a village larger to
   fit the expanded homestead, and be able to walk around all those houses normally + some extra (not too thin
   walkways)"): what lay past 8 m from the fountain is pushed out by a quarter of the rest (`GROWN`), the square,

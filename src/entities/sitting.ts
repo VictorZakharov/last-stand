@@ -10,7 +10,7 @@ import { Ray, Vec3 } from '../engine/api/index.ts';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { angleDamp } from '../util';
-import { nearOf, SEAT, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
+import { floorFree, nearOf, SEAT, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
 import { navTarget, steerClear } from '../world/navigation';
 import type { Obstacle } from '../types';
@@ -243,6 +243,24 @@ export class Sitting {
     outline(null);
     this.lit = false;
     this.pointedFor = 0;
+    return true;
+  }
+
+  /** Sat down on the floor where he stands, as by a fire (the Sit emote, game/emotes.ts, #993): his feet left where
+   *  they are, his hips down behind them, facing the way he faces; any key gets him up as from any seat. Returns
+   *  whether he went down: not while a sit is under way, nor with no room behind him for his hips (a prop, a wall). */
+  sitHere(me: Sitter): boolean {
+    if (this.phase !== null) return false;
+    const back = SEAT.ground.foot, x = me.pos.x - Math.sin(me.facing) * back, z = me.pos.z - Math.cos(me.facing) * back;
+    const seat: Seat = { ax: x, az: z, bx: x, bz: z, sit: 0, circles: [], meshes: [], outline: [], ground: true };
+    if (!floorFree(seat, x, z, me.radius)) return false;
+    this.asked = 0;
+    if (this.lit) outline(null);
+    this.lit = false;
+    this.spot = { seat, x, z, fx: me.pos.x, fz: me.pos.z, yaw: me.facing, hip: SEAT.ground.hip, foot: back };
+    this.phase = 'down';
+    this.u = 0;
+    this.from.copy(me.pos);
     return true;
   }
 
