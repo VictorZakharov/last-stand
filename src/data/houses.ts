@@ -23,10 +23,21 @@ export type DoorStyle = 'grilled' | 'panelled' | 'strapped' | 'studded';
  *  Its door is the cottage's own, the middle of the room's front wall inside, dressed as `door` says; a room
  *  `within` another has none in the village: it's walked into from the other's back wall through an open doorway, the
  *  two rooms one scene (`roomAt`; the player's living room, behind the house of records: from Kenneth, "same building,
- *  expand it a bit", and from Victor, "combine the two rooms together into one scene, no transition"). */
+ *  expand it a bit", and from Victor, "combine the two rooms together into one scene, no transition").
+ *  A room under no cottage (the stone chamber under the ruins, data/houses/trials.ts) says where its way in is instead
+ *  (`way`: on the village's ground, facing out) and its object there is a place's own (data/places/), so no door is
+ *  made for it here (`door` unset); `out` names its way out. */
 export interface House {
-  id: RoomId; cottage: number; name: string; half: [number, number]; high: number;
-  door: DoorStyle;
+  id: RoomId; cottage?: number; name: string; half: [number, number]; high: number;
+  door?: DoorStyle;
+  way?: { x: number; z: number; facing: number };
+  /** its way out: its name and verb, and where it stands and is stood at to use (`at`, `stand`, the room's frame), at the
+   *  middle of its front wall unless given */
+  out?: { name: string; verb: string; at?: [number, number]; stand?: [number, number] };
+  /** where a hero coming in stands and faces (the room's frame), `ENTER_IN` in from its front wall unless given */
+  inside?: { x: number; z: number; facing: number };
+  /** the top view's zoom held inside it (game/rooms.ts' `ROOM_ZOOM` unless set: a cavern wants more of it seen) */
+  zoom?: { least: number; most: number };
   objects?: (half: [number, number]) => Omit<VillageObject, 'room'>[];
   /** windows of its own in its back and side walls (world/rooms.ts `shell`; the front's two are every room's): each
    *  its wall, its middle along it (the wall's frame, faced from inside: x to the right) and its sill's and head's
@@ -36,6 +47,11 @@ export interface House {
   within?: RoomId;
   /** what its room is called within its house, where the house has more than one ("Stash, in the Living Room") */
   roomName?: string;
+  /** the room it's reached from, never from the village: it has no door, and its way out is back into that room (the
+   *  Guardian's Deep, from the stone chamber: game/trialRise.ts) */
+  from?: RoomId;
+  /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
+  later?: true;
 }
 
 const HOUSE_FILES = import.meta.glob<House>('./houses/*.ts', { eager: true, import: 'HOUSE' });
@@ -106,7 +122,12 @@ export function sceneBounds(id: RoomId): { x0: number; x1: number; z0: number; z
 /** Where house `id`'s door is in the village (the middle of its face, on the ground), and the way out of it (rad about y:
  *  0 faces +z): a room within another's is that other's. */
 export function houseDoor(id: RoomId): { x: number; z: number; facing: number } {
-  const c = COTTAGES[HOUSES[doorHouse(id)].cottage];
+  const way = HOUSES[id].way;
+  if (way) return { ...way };
+  // (a room reached from another's, never from the village: that one's)
+  const from = HOUSES[id].from;
+  if (from) return houseDoor(from);
+  const c = COTTAGES[HOUSES[doorHouse(id)].cottage ?? 0];
   // (as `doorOf` in world/villagePlan.ts: the cottage's door, its face 0.15 m out from the plaster)
   const out = (4.6 / 2 + 0.15) * c.size;
   return { x: c.x + Math.sin(c.facing) * out, z: c.z + Math.cos(c.facing) * out, facing: c.facing };
@@ -121,12 +142,15 @@ export function outsideOf(id: RoomId): { x: number; z: number; facing: number } 
 /** Where a hero coming into room `id` stands in its house's scene, facing in (-z: rad about y, 0 faces +z): just
  *  inside its front wall, by its door from the village (a room within another's, by the open doorway from that one). */
 export function insideOf(id: RoomId): { x: number; z: number; facing: number } {
-  return { x: 0, z: roomAt(id) + HOUSES[id].half[1] - ENTER_IN, facing: Math.PI };
+  const given = HOUSES[id].inside;
+  return given ? { ...given } : { x: 0, z: roomAt(id) + HOUSES[id].half[1] - ENTER_IN, facing: Math.PI };
 }
 
 /** The objects to use outside the houses (their doors) and in their rooms (`room`: used only in it). */
 export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
-  const doors = ROOM_IDS.filter((id) => !HOUSES[id].within).map((id): VillageObject => {
+  // (a room under no cottage has its way in among the places: data/places/)
+  const outside = (id: RoomId): boolean => !HOUSES[id].within && !HOUSES[id].way && !HOUSES[id].from;
+  const doors = ROOM_IDS.filter(outside).map((id): VillageObject => {
     const d = houseDoor(id), s = outsideOf(id);
     // (its name over the door's lintel, a hair out from it)
     return {
@@ -137,9 +161,12 @@ export const HOUSE_OBJECTS: readonly VillageObject[] = (() => {
   });
   // (a room within another's opens into it through an open doorway, walked through with no object: one scene)
   const way = (id: RoomId): VillageObject => {
-    const z = HOUSES[id].half[1];
-    return { id: `${id}Out`, room: id, at: [0, z - 0.2], reach: 1.4, stand: [0, z - 1.0], label: 2.25, tall: 2.2, use: 'leave',
-      name: 'Door', verb: 'Leave' };
+    const z = HOUSES[id].half[1], out = HOUSES[id].out;
+    return {
+      id: `${id}Out`, use: 'leave', room: id, at: out?.at ?? [0, z - 0.2], reach: 1.4, stand: out?.stand ?? [0, z - 1.0],
+      label: 2.25, tall: 2.2,
+      name: HOUSES[id].out?.name ?? 'Door', verb: HOUSES[id].out?.verb ?? 'Leave',
+    };
   };
   const inside = ROOM_IDS.flatMap((id) => (HOUSES[id].objects?.(HOUSES[id].half) ?? []).map((o) => ({ ...o, room: id })));
   return [...doors, ...[...ROOM_IDS.filter((id) => !HOUSES[id].within).map(way), ...inside].map(placedInScene)];

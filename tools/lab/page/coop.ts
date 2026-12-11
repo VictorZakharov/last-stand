@@ -60,7 +60,8 @@ export {
   coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
 } from './coopLobby';
 export {
-  coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopKeepVillage, coopLeaveHouse,
+  coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,
+  coopLeaveHouse,
   coopPartyHost, coopPartyJoin, coopPartyLeave, coopPlacesIgnored, coopVillageMap, coopYardSeen,
 } from './coopHouses';
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
@@ -71,6 +72,9 @@ import { HITCH_FRAMES, inHitch } from './coopHitches';
 export { coopWallTouchKey, coopWallTouchSeen, coopWallTouchStand, coopWallTouchWalk } from './coopWallTouch';
 export { coopHeroFireAttack, coopHeroFireStyles, coopHeroFireWhole } from './coopHeroFireAttacks';
 export { coopHeroFireRooted, coopHeroFireSnare } from './coopHeroFireVines';
+export {
+  coopColossusHits, coopColossusHusk, coopColossusHuskHere, coopColossusReady, coopColossusSeen, coopColossusStep,
+} from './coopColossus';
 export { coopMarksReady, coopMarksSeen } from './coopMarks';
 export {
   coopHeroFireDeal, coopHeroFireFramed, coopHeroFireHead, coopHeroFireHold, coopHeroFireShare, coopHeroFireTaken,

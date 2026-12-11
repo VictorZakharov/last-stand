@@ -10,6 +10,7 @@ import {
 import { G } from '../../state';
 import { borrowProjectileMesh, spawnProjectile, type Projectile, type TrailOpts } from '../projectiles';
 import { hitEnemy } from '../damage';
+import { shotAloft } from '../aloft';
 import type { Blow } from '../fling';
 import { addEffect } from '../../fx/effects';
 import { nearGlow } from '../../core/materials';
@@ -478,6 +479,8 @@ export const bowShot: InstantSkill = {
   },
   charging(player, def, k) { chargingShot(player, def as BowDef, k); },
   cast(player, rawDef, target, power) {
+    // (aloft on Moonleap, a Nockshot at a foe is a moon arrow: combat/skills/moonleap.ts)
+    if (shotAloft(player, rawDef, target, power)) return;
     const def = rawDef as BowDef, from = loosing(player, def, target, power), pull = from.pull;
     // (the string gives the arrow the energy the bow stored, which goes with the square of the draw: that is its blow;
     // a skill may take it in step with the draw instead, `drawCurve`, so a quick shot is worth loosing)

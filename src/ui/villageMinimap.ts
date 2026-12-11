@@ -30,6 +30,7 @@ import { DETAIL_FROM, fountainDetail, mottleGround, paveInStones, roofCourses } 
 import { drawHallColumnsByNight, drawHallInside } from './villageMinimapHall';
 import { dimForNight, lightTheNight, minimapNight } from './villageMinimapNight';
 import { drawStreetLamps, lampsKey } from './villageMinimapLamps';
+import { drawRuins } from './villageMinimapRuins';
 import { mulberry } from '../util';
 import { G } from '../state';
 import { CLASS_IDS } from '../data/classes';
@@ -452,6 +453,7 @@ function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing): void {
   c.setLineDash([]);
   drawYard(c, s);
   drawCampfire(c, s);
+  drawRuins(c, s);
   drawTrees(c, drawing);
   drawBuilt(c, s, detail);
   drawStreetLamps(c, s);
@@ -565,6 +567,8 @@ function drawHouses(c: CanvasRenderingContext2D, s: number, zoom: number): void 
   const scale = Math.hypot(turned.a, turned.b) / zoom;
   // (a room within another's is drawn as that one's house)
   for (const id of ROOM_IDS.filter((room) => !HOUSES[room].within)) {
+    // (a room under no cottage, the stone chamber, has no house to mark)
+    if (HOUSES[id].cottage === undefined) continue;
     const cottage = COTTAGES[HOUSES[id].cottage];
     const at = turned.transformPoint({ x: cottage.x * s, y: cottage.z * s });
     c.setTransform(scale, 0, 0, scale, at.x, at.y);

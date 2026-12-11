@@ -26,8 +26,9 @@ import { isViewModelActive } from '../viewModel';
 /** Whether animated heroes merge rigid+skinned parts under Bulwark (`--tune heroAsOne.on=0` draws piece by piece;
  *  `colorMerge=0` merges only identical material instances without vertex-color/UV-repeat collapsing; `keep=0` merges
  *  every slot again at each rebuild; `stale=1`, `lab village --only heroKeptThroughSwap`'s canary, keeps a slot by its
- *  material alone, whatever its pieces now are). */
-export const HERO_AS_ONE = tunable('heroAsOne', { on: 1, colorMerge: 1, keep: 1, stale: 0 });
+ *  material alone, whatever its pieces now are; `colours=0`, `lab heroshade`'s canary, merges materials with vertex
+ *  colours and without into one slot again). */
+export const HERO_AS_ONE = tunable('heroAsOne', { on: 1, colorMerge: 1, keep: 1, stale: 0, colours: 1 });
 
 /** The slot's signature up to its pieces: what `stale` keeps a slot by. */
 const headOf = (signature: string): string => signature.slice(0, signature.indexOf('#'));
@@ -209,6 +210,9 @@ function slotKeyOf(mesh: Mesh, material: Material): SlotKeyResult {
     mesh.receiveShadow ? 1 : 0,
     material.side,
     material.flatShading ? 1 : 0,
+    // (a slot keeps its first material's vertex colours: the ears' plain skin has them and the neck's hasn't, and
+    // merged into one slot the neck's colours were left 0, drawn black under the jaw, round 24)
+    HERO_AS_ONE.colours && material.vertexColors ? 1 : 0,
     material.roughness.toFixed(4),
     material.metalness.toFixed(4),
     material.clearcoat.toFixed(4),

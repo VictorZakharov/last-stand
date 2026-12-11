@@ -2,6 +2,7 @@
 // flies across it fades within `YARD_FADE` past it and deals nothing out there. Only in the lobby's village; a run's
 // biomes keep their own arena bound.
 import { G } from '../state';
+import { TRIAL } from './trialState';
 import { YARD, YARD_FADE, inYard, yardClearance, worldToYard } from '../data/village';
 
 export { YARD_FADE, yardClearance };
@@ -21,9 +22,10 @@ export function armedEverywhere(on: boolean): void {
   practiceOutsideFence = on;
 }
 
-/** Combat is available in runs and in the village's outdoor training yard. */
+/** Combat is available in runs, in the village's outdoor training yard, and in the stone chamber while its trial is
+ *  fought (game/trialFight.ts). */
 export function combatAllowedAt(x: number, z: number): boolean {
-  return G.mode === 'run' || (practiceOutsideFence ? outdoorsInVillage() : inVillageYard(x, z));
+  return G.mode === 'run' || TRIAL.on || (practiceOutsideFence ? outdoorsInVillage() : inVillageYard(x, z));
 }
 
 /** The lab's canary holds the fence off: nothing contained, as before the fix. */
@@ -34,7 +36,7 @@ export function holdYardOff(off: boolean): void {
 }
 /** Whether the fence binds skills now: the lobby's village standing where the player is. */
 export function yardBinds(): boolean {
-  return !yardHeldOff && G.mode === 'menu' && G.arena?.place === 'village';
+  return !yardHeldOff && !TRIAL.on && G.mode === 'menu' && G.arena?.place === 'village';
 }
 /** Whether an aim at (x, z) is outside the yard and a placed cast there must be refused (red preview, no cast). */
 export function yardAimBlocked(x: number, z: number): boolean {

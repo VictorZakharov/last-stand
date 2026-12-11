@@ -12,7 +12,7 @@ import {
 } from '../core/seeThrough';
 import { G } from '../state';
 import { RUN } from '../data/balance';
-import { VILLAGE_OBJECTS, YARD, inYard, worldToYard, type VillageObject } from '../data/village';
+import { VILLAGE_OBJECTS, YARD, worldToYard, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, sameScene } from '../data/houses';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
@@ -43,6 +43,7 @@ import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
 import { bakeLampShadows } from '../world/lampAtlas';
+import { TRIAL } from './trialState';
 
 export interface VillageHooks {
   /** `object` used: its panel, its card or its screen opened */
@@ -429,8 +430,14 @@ export const villageObject = (id: string): VillageObject | undefined => OBJECTS.
 
 export { armedEverywhere } from './yardBounds';
 
-/** (`inYard` is the yard's data's: the foes ask it, with nothing of the village's to load) */
-export { inYard };
+/** Whether a point is in the training yard, and the hero out of doors: a room is shown in the village's place, and the
+ *  stone chamber's cavern spreads over the yard's ground, where its dummies' names showed and every skill could be
+ *  cast (Kenneth's round 9 of #1130). (The yard's own test is its data's: the foes ask it, with nothing of the
+ *  village's to load.) */
+export function inYard(x: number, z: number): boolean {
+  // (and in the stone chamber while its trial is fought: game/trialFight.ts)
+  return TRIAL.on || inVillageYard(x, z);
+}
 
 /** The pointer on the village's objects: over one, the hand cursor and its name; a click or a tap on one walks the hero
  *  to it and uses it (the press never reaches the game: no attack, no move stick). */
@@ -620,7 +627,9 @@ export function updateVillage(dt = 0): void {
 function holdAt(o: VillageObject, dt: number): void {
   const byPointer = clickedDoor === o;
   const down = isDown('e') || touchHeld || byPointer;
-  if (!down) {
+  // (no door is held through a cutscene, which holds him: E held to skip the ruins' waking went on as the stair's
+  // hold, and took him down the moment it ended, round 27)
+  if (!down || G.player.seized) {
     heldOn = null;
     held = 0;
     return;

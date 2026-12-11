@@ -7,6 +7,7 @@ import { floatText } from '../ui/floaters';
 import { dealsDamage } from '../net/role';
 import { countDealt } from '../game/stats';
 import { landed, struck } from './frenzy';
+import { missesAloft } from './aloft';
 import { rand } from '../util';
 import { yardBinds, yardHarmAt } from '../game/yardBounds';
 import type { Enemy } from '../entities/enemy';
@@ -206,6 +207,8 @@ export function hurtPlayer(
   if (!p.active || !p.local) return 0;
   // (thrown through the air: nothing lands on him till he's down, his landing hurt by what threw him once he is)
   if (p.flying) return 0;
+  // (aloft on a leap of his own, what is aimed at the ground he left misses him: combat/aloft.ts)
+  if (missesAloft(p, by?.attack)) return 0;
   // training shades are harmless unless the ghost's card says they fight back (on): a training attacker
   // outside a live round (the tutorial's sparring shade) never lands
   if ((G.run?.training || by?.foe?.training) && !trainingFoesLive()) {

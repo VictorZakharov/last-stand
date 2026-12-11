@@ -118,6 +118,23 @@ function paintInset(c: CanvasRenderingContext2D, face: SlotFace, scale: number, 
   c.drawImage(cachedInset(scale, face.nomana, round, radius), 0, 0, size, size);
 }
 
+/** the glyph's shade's strength at its middle (CSS's `c40`: 0x40 of 0xff) */
+const GLYPH_SHADE = 0x40 / 0xff;
+
+/** `colour` at `alpha`, whichever way it's written: a skill's `#rrggbb` or `#rgb`, or the page's `rgb(r, g, b)`, as
+ *  a slot's icon reads it back (`faceOf`). With `40` put after it, the page's form threw in `addColorStop`, and the
+ *  bar kept the face before (Moonleap's slot showed Snarebloom's, the first skill with no painted icon in a while). */
+export function faded(colour: string, alpha: number): string {
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(colour);
+  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour);
+  const listed = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(colour);
+  const channels = short ? short.slice(1).map((digit) => parseInt(digit + digit, 16))
+    : long ? long.slice(1).map((pair) => parseInt(pair, 16))
+    : listed ? listed.slice(1).map(Number)
+    : null;
+  return channels ? `rgba(${channels.join(', ')}, ${alpha.toFixed(3)})` : colour;
+}
+
 /** The glyph's slot: a shade of its colour round a point 40% down (`radial-gradient(circle at 50% 40%, c40,
  *  #0b0a0c 75%)`), the glyph glowing over it. */
 function paintGlyph(c: CanvasRenderingContext2D, face: SlotFace, scale: number, radius: number, round = false): void {
@@ -126,7 +143,7 @@ function paintGlyph(c: CanvasRenderingContext2D, face: SlotFace, scale: number, 
   const y = size * 0.4;
   const farthest = Math.hypot(size / 2, size * 0.6);
   const shade = c.createRadialGradient(x, y, 0, x, y, farthest * 0.75);
-  shade.addColorStop(0, `${face.color}40`);
+  shade.addColorStop(0, faded(face.color ?? '#fff', GLYPH_SHADE));
   shade.addColorStop(1, '#0b0a0c');
   c.fillStyle = shade;
   c.fillRect(0, 0, size, size);

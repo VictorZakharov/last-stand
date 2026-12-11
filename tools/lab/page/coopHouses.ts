@@ -5,6 +5,7 @@ import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { outsideOf, type RoomId } from '../../../src/data/houses';
 import { enterRoom, holdVillageKept, leaveRoom } from '../../../src/game/rooms';
+import { openRuinsForPage, wakeChamberForPage } from '../../../src/game/trialsQuest';
 import { YARD } from '../../../src/data/village';
 import { effectsGoing } from '../../../src/fx/effects';
 import { spentStats } from '../../../src/fx/stuckArrows';
@@ -23,6 +24,14 @@ import type { Lab } from './lab';
 const LOOK_FROM = 5;
 
 /** This game's hero into house `id` (as its door held through takes him: `lab houses` holds it). */
+/** Into the Trials' stone chamber, the way down taken as open and the chamber as awake for this page (as the lab's
+ *  other pages that go down: its waking would seize him). */
+export function coopIntoCave(): void {
+  openRuinsForPage();
+  wakeChamberForPage();
+  enterRoom('trials');
+}
+
 export function coopEnterHouse(_lab: Lab, { id }: { id: RoomId }): void {
   enterRoom(id);
 }
@@ -143,8 +152,10 @@ export function coopYardSeen(): YardSeen {
     projectiles: G.projectiles.filter((shot) => shot.alive).length,
     effects: effectsGoing(),
     particles: particlesByYard(particles.glow) + particlesByYard(particles.smoke),
-    // (every pooled light lit: the pool is the effects' alone, a room's own lights are its place's)
-    lights: pooledLights().filter((light) => light.intensity > 0).length,
+    // (the pooled lights lit by the yard: counted wherever they stood, the door he stands by in the house, which
+    // glows from the pool (game/doorGlow.ts), and a light of the room's own read as the yard's)
+    lights: pooledLights().filter((light) => light.intensity > 0 && byTheYard(light.position.x, light.position.z))
+      .length,
     numbers: floatersShown(),
     channels: G.players.filter((player) => player.channel || player.casting).length,
     spent: spentStats().all,

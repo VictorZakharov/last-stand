@@ -7,6 +7,7 @@
 // tune: #413's "the background music gets duplicated"), the nodes it made and its silence once it's over.
 import type { Report } from './lab';
 import { playInto, sfx } from '../../../src/core/audio';
+import { Clip } from '../../../src/core/clips';
 import {
   centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
 } from './soundMeasure';
@@ -16,6 +17,8 @@ export interface SoundOptions {
   sounds: string[];
   /** plant faults the measures must catch: a note under the first scene, held and never stopped */
   canary: boolean;
+  /** the owner's recorded clips fetched first, as a hero with their skill has them (false: their stand-ins) */
+  clips: boolean;
 }
 
 /** A call at a moment of a scene: the first of `sound`'s names the game has (a sound renamed since), with `args`;
@@ -36,6 +39,8 @@ interface Scene {
   what: string;
   cues: Cue[];
   held?: [number, number];
+  /** the loudest its loudest half second may be (dB), where a sound must stay under the music */
+  most?: number;
 }
 
 /** Splintering Bolt's cast pace (s, `castTime`), and its bolt's flight to a foe a few metres off and its splits' */
@@ -44,6 +49,8 @@ const BOLT_FLIGHT = 0.3;
 const SPLIT_FLIGHT = 0.25;
 /** Void Lance's portal (s, `opening`) and how long the scene holds the beam out */
 const LANCE_OPENS = 0.75;
+/** the Deepstone Guardian's beam's warning (s: its `telegraphs.beam.warn` in src/data/foes/deepstone.ts) */
+const DEEPSTONE_WARN = 1.9;
 const LANCE_HELD = 4;
 /** Cinderburst's cast pace (s, `castTime`) and its orb's flight to a foe */
 const CINDER_PACE = 1.02;
@@ -349,6 +356,15 @@ const RANGER: Record<string, Scene> = {
       { at: STRAW.stands, sound: ['strawSink'], args: [STRAW.sink], optional: true },
     ],
   },
+  moonleap: {
+    what: 'Moonleap\'s spring and float, stopped as she lands 4 s on, and the landing',
+    cues: [
+      { at: 0, sound: ['moonleap.rise'], args: [4], keep: 'float' },
+      { at: 4, stop: 'float' },
+      { at: 4, sound: ['moonleap.land'] },
+    ],
+    held: [1.5, 3.5],
+  },
   glance: {
     what: 'three arrows glancing off stone',
     cues: [0, 0.6, 1.2].map((at): Cue => ({ at, sound: ['ricochet'] })),
@@ -378,7 +394,17 @@ const DENIED: Record<string, Scene> = {
   },
 };
 
+/** the Guardian's stride as he walks (s: a footfall every half of his walk's cycle) */
+const GUARDIAN_STRIDE = 0.55;
+/** The Guardian walking eight strides, every footfall as the game asks for it (round 23: under the boss music). */
+const GUARDIAN_WALK: Scene = {
+  what: 'the Deepstone Guardian walking, eight strides (round 23: a quarter the gain, eased in, one stride in two)',
+  cues: Array.from({ length: 8 }, (_v, k) => ({ at: k * GUARDIAN_STRIDE, sound: ['guardian.step'], args: [1] })),
+  most: -40,
+};
+
 const SCENES: Record<string, Scene> = {
+  guardianWalk: GUARDIAN_WALK,
   bolt: {
     what: 'Splintering Bolt held: four casts, each bursting on a foe and its two splits on two others',
     cues: [0, 1, 2, 3].flatMap((cast) => boltCues(cast * BOLT_PACE, true)),
@@ -396,6 +422,29 @@ const SCENES: Record<string, Scene> = {
       { at: LANCE_OPENS + LANCE_HELD, stop: 'beam' },
     ],
     held: [LANCE_OPENS + 1, LANCE_OPENS + LANCE_HELD],
+  },
+  deepstoneBeam: {
+    what: `the Deepstone Guardian's beam: its light gathered ${DEEPSTONE_WARN} s, let go as it fires`,
+    cues: [
+      { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
+      { at: DEEPSTONE_WARN, stop: 'charge' },
+      { at: DEEPSTONE_WARN, sound: ['starfallImpact'] },
+      { at: DEEPSTONE_WARN, sound: ['nova'] },
+    ],
+  },
+  deepstoneCut: {
+    what: 'the Deepstone Guardian\'s gathering cut off halfway (it fell, or the trial was left)',
+    cues: [
+      { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
+      { at: DEEPSTONE_WARN / 2, stop: 'charge' },
+    ],
+  },
+  deepstoneLeft: {
+    what: 'the Deepstone Guardian\'s gathering never stopped: it must end by itself (the Void Lance\'s it took never did)',
+    cues: [
+      { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
+      { at: DEEPSTONE_WARN, stop: 'never kept', optional: true },
+    ],
   },
   cinder: {
     what: 'Cinderburst held: three orbs a second apart, each bursting on a foe',
@@ -514,6 +563,19 @@ function moduleSounds(): Record<string, Play> {
   return found;
 }
 
+/** Every recorded clip the sound modules keep (each module's exported objects of `Clip`s), fetched and decoded. */
+async function clipsFetched(): Promise<void> {
+  const modules = import.meta.glob('../../../src/core/sounds/*.ts', { eager: true });
+  const clips: Clip[] = [];
+  for (const module of Object.values(modules)) {
+    for (const value of Object.values(module as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object') continue;
+      clips.push(...Object.values(value as Record<string, unknown>).filter((each): each is Clip => each instanceof Clip));
+    }
+  }
+  await Promise.all(clips.map((clip) => clip.want()));
+}
+
 /** A cue played: the first of its sounds the game has, called; or a kept stop called. Returns what it couldn't do. */
 function playCue(cue: Cue, kept: Map<string, Play>): string | null {
   if (cue.stop) {
@@ -610,8 +672,32 @@ async function measureScene(name: string, canary: boolean) {
     problems.push(`${name}: a note at ${Math.round(tonal.hz)} Hz stands ${tenth(tonal.over)} dB over its noise`);
   }
   if (tail > SILENT) problems.push(`${name}: still sounding at its end (${tenth(tail)} dB)`);
+  if (scene.most !== undefined && loudest > scene.most) {
+    problems.push(`${name}: too loud under the music (loudest ${tenth(loudest)} dB, at most ${scene.most})`);
+  }
   const wav = { name, base64: base64Of(wavBytes(channels, RATE)) };
   return { lines, problems, wav };
+}
+
+/** The Guardian's footfall's switch back to round 22's (where the tree has it: an A/B's other commit may not). */
+function guardianStep(): { old: boolean } | undefined {
+  const modules = import.meta.glob('../../../src/core/sounds/guardian.ts', { eager: true });
+  const module = Object.values(modules)[0] as { GUARDIAN_STEP?: { old: boolean } } | undefined;
+  return module?.GUARDIAN_STEP;
+}
+
+/** The Guardian walking with round 22's footfall, which must read too loud under the music. */
+async function oldStepCanary(lines: string[], problems: string[]): Promise<void> {
+  const step = guardianStep();
+  if (!step) {
+    problems.push('canary: this tree has no switch to the Guardian\'s old footfall');
+    return;
+  }
+  step.old = true;
+  const planted = await measureScene('guardianWalk', false).finally(() => { step.old = false; });
+  const caught = planted.problems.some((problem) => problem.includes('too loud under the music'));
+  lines.push(`canary (the Guardian's footfall as round 22's, ${planted.lines[1].trim()}): ${caught ? 'caught' : 'missed'}`);
+  if (!caught) problems.push('canary: the Guardian\'s old footfall read as quiet under the music');
 }
 
 /** `lab sound`: each scene rendered, measured and written as a WAV; with a canary, the first again with its faults. */
@@ -619,6 +705,7 @@ export async function sound(options: SoundOptions): Promise<Report & { wavs: { n
   const lines: string[] = [];
   const problems: string[] = [];
   const wavs: { name: string; base64: string }[] = [];
+  if (options.clips !== false) await clipsFetched();
   for (const name of options.sounds) {
     const measured = await measureScene(name, false);
     lines.push(...measured.lines);
@@ -634,6 +721,7 @@ export async function sound(options: SoundOptions): Promise<Report & { wavs: { n
       + `the note ${heardNote ? 'caught' : 'missed'}, its sounding on ${heardOn ? 'caught' : 'missed'}`);
     if (!heardNote) problems.push(`canary: a held ${CANARY_HZ} Hz note under ${name} went unseen`);
     if (!heardOn) problems.push(`canary: a note never stopped under ${name} went unheard at its end`);
+    if (options.sounds.includes('guardianWalk')) await oldStepCanary(lines, problems);
   }
   return { text: lines.join('\n'), problems, wavs };
 }

@@ -18,6 +18,7 @@ How a wave comes in is `src/game/AGENTS.md`; the quality presets, `src/core/AGEN
 What's learned about one module here goes in this list, one bullet a note, led by the module's name in backticks,
 in its alphabetical place (the root's Workflow).
 
+- `talk.ts`: Brother Hollis's talk is one conversation (round 25, Kenneth: "an actual branching conversation... not 2 or 3 separate buttons that all relate to the same quest"): his hub (where his talk opens, and `hub`, which Something else leads back to) offers a way into each thread, the lost pages, the ruins, himself, the village, what's strange; each answer offers the follow-ups that carry on what he just said (by his quests' state, the ruins seen with any hero among it, `ruinsSeen`), the quest's action where the talk reaches it (the hunt taken after what it is, the key after "And the key?"), and Something else. No two replies on a card alike or to one node. A node's `label` heads its follow-ups' row, drawn once #1332's card is in. Odo's and Bertram's talks still answer with every choice up. `lab talkthreads` walks every thread (`lab folktalk` takes a threaded answer back by Something else); `lab quest` and `lab trials` walk theirs to the action.
 - `villageGrown.ts`: the village grown to room its houses (from the owner: "will need to make a village larger to
   fit the expanded homestead, and be able to walk around all those houses normally + some extra (not too thin
   walkways)"): what lay past 8 m from the fountain is pushed out by a quarter of the rest (`GROWN`), the square,

@@ -9,6 +9,7 @@ import starfall from './starfall';
 import voidLance from './voidLance';
 import glacialNova from './glacialNova';
 import maelstrom from './maelstrom';
+import hollowStar from './hollowStar';
 import blink from './blink';
 import cinderburst from './cinderburst';
 import stormcall from './stormcall';
@@ -29,8 +30,10 @@ import rampage from './rampage';
 import bloodrush from './bloodrush';
 import wrath from './wrath';
 import unchained from './unchained';
+import colossusForm from './colossusForm';
 import { bowShot, piercingShot } from './ranger';
 import arrowRain from './arrowRain';
+import moonleap from './moonleap';
 import quarryMark from './quarryMark';
 import strawman from './strawman';
 import hedgeward from './hedgeward';
@@ -39,8 +42,8 @@ import snarebloom from './snarebloom';
 import type { SkillImpl } from './types';
 
 export const SKILL_IMPLS: Record<string, SkillImpl> = {
-  splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, blink, potion, ale, bitter: ale, cider: ale,
+  splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, hollowStar, blink, potion, ale, bitter: ale, cider: ale,
   cleave, crescent, raiseShield, tempest, bullRush, powerStrike, ironBellow, twinFangs,
-  savageFists, pounce, rampage, bloodrush, wrath, unchained,
-  nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, quarryMark, strawman, hedgeward, snarebloom,
+  savageFists, pounce, rampage, bloodrush, wrath, unchained, colossusForm,
+  nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, moonleap, quarryMark, strawman, hedgeward, snarebloom,
 };

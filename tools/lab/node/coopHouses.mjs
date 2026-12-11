@@ -8,6 +8,8 @@
 
 /** the house the guest goes into and the host creates a party in */
 const HOUSE = 'tavern';
+/** the Trials' stone chamber, which each player is in alone */
+const CAVE = 'trials';
 /** frames for a move across the link to be heard and drawn, and for the map to unfold flat */
 const HEARD_FRAMES = 90;
 const MAP_FRAMES = 90;
@@ -58,6 +60,7 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
     ...await castWhileInside(pair, callPage, lines, { tags, canary, picture }),
     ...await yardUnseenInHouse(pair, callPage, lines, { tags, canary, picture }),
   ];
+  const cave = await caveAlone(pair, callPage, lines, { tags, canary });
 
   // --- #740: party created inside a building -> every joiner spawns inside that same building ---
   for (const page of pair.pages) await callPage(page, 'coopPartyLeave');
@@ -149,7 +152,8 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
     + `host sees ${hostOut.partnersVisible}, ${guestTag} sees ${guestOut.partnersVisible}`);
 
   if (!canary) {
-    return [...problems, ...found.map((p) => `houses: ${p}`), ...spawnFound.map((p) => `houses: ${p}`), ...quiet];
+    const said = [...found, ...spawnFound].map((p) => `houses: ${p}`);
+    return [...problems, ...said, ...quiet, ...cave];
   }
   const missed = quiet.filter((problem) => problem.startsWith('houses canary:'));
   const caughtYard = quiet.some((problem) => !problem.startsWith('houses canary:'));
@@ -161,6 +165,8 @@ export async function partnerInHouse(pair, callPage, lines, { tags, canary = fal
   lines.push(`canary: the marker taken away ${caughtMark ? 'caught' : 'went unseen'}; guest outside ${HOUSE} ${caughtSpawn ? 'caught' : 'went unseen'}`);
   if (!caughtMark) problems.push('houses: canary: the lost marker went unseen');
   if (!caughtSpawn) problems.push(`houses: canary: guest outside ${HOUSE} went unseen`);
+  lines.push(`canary: partners in their own caves shown ${cave.length ? 'caught' : 'went unseen'}`);
+  if (!cave.length) problems.push('houses: canary: partners in their own caves shown went unseen');
   return problems;
 }
 
@@ -171,6 +177,33 @@ const INSIDE_FRAMES = 360;
 const READ_EVERY = 30;
 /** what of the yard a game in a house is read for (`coopYardSeen` in page/coopHouses.ts) */
 const YARD_PARTS = ['projectiles', 'effects', 'particles', 'lights', 'numbers', 'channels', 'spent'];
+
+/**
+ * Both heroes in the Trials' stone chamber at once (round 23: each player's cave his own, `aloneIn` in
+ * game/home.ts): neither game shows the other, both partners away, where in the tavern both were shown. Its canary
+ * takes partners in other places as here (`coopPlacesIgnored`), which shows each to the other: caught.
+ */
+async function caveAlone(pair, callPage, lines, { tags, canary }) {
+  const problems = [];
+  if (canary) for (const page of pair.pages) await callPage(page, 'coopPlacesIgnored', { on: true });
+  for (const page of pair.pages) await callPage(page, 'coopIntoCave');
+  await pair.run(HEARD_FRAMES);
+  const states = [];
+  for (const page of pair.pages) states.push(await callPage(page, 'coopHousePartyState'));
+  states.forEach((state, i) => {
+    if (state.room !== CAVE) throw new Error(`lab: coop: houses: ${tags[i]} never went into the ${CAVE}`);
+    const others = pair.pages.length - 1;
+    lines.push(`${tags[i]} in the ${CAVE} with every partner there: sees ${state.partnersVisible} of ${others}, `
+      + `${state.partnersAway} away`);
+    if (state.partnersVisible > 0 || state.partnersAway < others) {
+      problems.push(`houses: ${tags[i]} in the ${CAVE} sees ${state.partnersVisible} partners in their own caves`);
+    }
+  });
+  if (canary) for (const page of pair.pages) await callPage(page, 'coopPlacesIgnored', { on: false });
+  for (const page of pair.pages) await callPage(page, 'coopLeaveHouse');
+  await pair.run(HEARD_FRAMES);
+  return problems;
+}
 
 /**
  * Nothing of the training yard shows in a house (from play: "make sure you cant see any casts while inside the village

@@ -31,7 +31,7 @@ import type { Obstacle } from '../types';
 import { sortColumnsAsOne, villageSteps, type Village } from './village';
 import { builtInSlices } from '../entities/models/steps';
 import { buildHeroHall } from './heroHall';
-import { buildRooms } from './houses';
+import { buildRooms, roomBuilt } from './houses';
 import { mergeRoom } from './rooms';
 import { scenesOf } from './houseScene';
 import { sceneOf } from '../data/houses';
@@ -237,6 +237,25 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     r.group.matrixAutoUpdate = false;
     r.group.updateMatrixWorld(true);
     scene.add(r.group);
+  }
+  /** A room built only as it's first needed (`House.later`: the Guardian's Deep, as a trial begins), its group made
+   *  ready as the boot's rooms are and its lights kept, as a fight's biome's are (`buildBiome`). */
+  async function buildRoom(id: RoomId): Promise<void> {
+    if (rooms[id]) return;
+    await painted();
+    const r = roomBuilt(id);
+    await painted();
+    bakeStaticShadows(r.group);
+    trimShadowCasters(r.group, shadowCameraFor(moon, r.look));
+    mergeRoom(r.group);
+    r.group.visible = false;
+    r.group.matrixAutoUpdate = false;
+    r.group.updateMatrixWorld(true);
+    scene.add(r.group);
+    rooms[id] = r;
+    scenes.push(r);
+    rigMorePointLights(r.group);
+    if (import.meta.env.DEV) checkLights([placeOf('village').group, r.group]);
   }
   const roomGroups = scenes.map((r) => r.group);
   // (on WebGPU their point lights are drawn by one rig: its lit pipelines are keyed by its lights' ids)
@@ -465,6 +484,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     },
     /** the houses' rooms as built */
     rooms,
+    /** whether house `id`'s room is built (one built only as it's first needed: `buildRoom`) */
+    roomIsBuilt(id: RoomId): boolean { return Boolean(rooms[id]); },
+    buildRoom,
     /** the village as built: its portals' ways out, its chest */
     village,
     /** The hour the village is lit for (0-24: the player's clock, or a co-op host's). */

@@ -7,6 +7,7 @@ import {
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
+import { BACK_GROUND, BACK_WAYS } from '../data/trials';
 
 /** a cottage's size: its walls (across, deep, tall: to their plate), its roof's rise over them, its overhang and its
  *  slates' thickness */
@@ -188,6 +189,11 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
+  // (the old ruins behind the hall, its sunken stair, and the ways round either side of the hall to them: from
+  // Kenneth, "make sure accesible from both sides", where three trees stood in the east way, data/trials.ts)
+  const ground = BACK_GROUND, ways = BACK_WAYS, within = (v: number, lo: number, hi: number) => v > lo - pad && v < hi + pad;
+  if (within(x, ground.x0, ground.x1) && within(z, ground.z0, ground.z1)) return true;
+  if (within(z, ways.z0, ways.z1) && (within(x, ways.west[0], ways.west[1]) || within(x, ways.east[0], ways.east[1]))) return true;
   if (roadLines.some((r) => toPolyline(x, z, r.line) < r.width / 2 + 0.8 + pad)) return true;
   return inWay(x, z, pad);
 }

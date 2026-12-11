@@ -1,0 +1,212 @@
+// A hero's poses through a cutscene: each a set of joint turns laid over whatever the model posed this frame, as the
+// landing is (landPose.ts), blended from one to the next as the cutscene says (`Player.scenePose`, game/ruinsWake.ts,
+// game/chamberWake.ts), and his head turned to what the cutscene looks at (`PoseNow.look`). Round 22 (Kenneth: the
+// poses "far too goofy. Keep the hero's body poses very minimal, mostly just the head, and even the head is too much
+// now... the head must look at what is happening, never away from it"; round 20's held his right arm out stiff beside
+// him): the body barely moves, a weight shifted or a knee eased, and his head and neck turn together toward a point
+// the cutscene follows (the key, the lock, the stones, the beam), within a man's reach of a turn. The rig is every
+// class's (models/rig.ts), so each pose fits every hero. Round 23 (Kenneth: "his head turns wayyy too much... his
+// right hand was not relaxed, like he was still holding the staff"): his head turns no more than 25 degrees off his
+// chest, eased and never faster than a calm turn (`HEAD`), and every pose names both arms (`EASY`, hanging loose,
+// palms in): a pose that named none left the weapon's own carry showing through (the mage's staff arm, raised and
+// bent round a staff put away).
+import { Vec3 } from '../engine/api';
+import { tunable } from '../core/tuning';
+import type { Joints } from './models/rig';
+import type { Node } from '../engine/api';
+
+/** A pose: each joint's turn (rad, from the rig at rest, as landPose.ts reads them: a thigh's `-x` takes it forward, a
+ *  knee's `+x` bends it, a shoulder's `-x` takes its arm forward (as the walk swings it, models/rig.ts: round 21's
+ *  poses read it the other way and sent his arm out behind him) and its `+z` the left arm out (the right's `-z`), an
+ *  elbow's `-x` bends it), and how far his hips drop (m). No pose turns his head: his look does. */
+export interface ScenePose {
+  joints: Partial<Record<keyof Joints, { x: number; y?: number; z?: number }>>;
+  drop: number;
+  /** his right hand's fingers' curl (rad a joint; none: the open hang's, floatPose.ts) */
+  curl?: number;
+}
+
+/** his arms at ease, which every pose starts from where it names none of an arm's joints (`easyArm`): hanging out
+ *  from his sides by `out` (rad) and a little forward, the elbows bent by `elbow`, the palms turned in toward his
+ *  thighs by `palm` (a hand's `y` turns it about the forearm: 0 is the rig's palms back), and swung by `swing` of his
+ *  opposite thigh's turn as he walks. Round 24 (Kenneth: "when he just starts to walk (cave cutscene), his right hand
+ *  is inside the clothing"): at 0.07 out and 0.22 bent his hands hung 2 to 8 cm into his coat, belt and tunic's hem
+ *  (`lab walkhands`): now 0.2 out and 0.38 bent, a hero whose hem flares further out (`ClassDef.restArmsOut`). */
+export const EASY_ARMS = tunable('sceneArms', { out: 0.2, forward: -0.04, elbow: -0.38, wrist: 0.05, palm: 0.95, swing: 0.3 });
+
+/** the six joints of his arms, which a pose names or leaves to `EASY_ARMS` */
+const ARM_JOINTS = ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'] as const;
+type ArmJoint = (typeof ARM_JOINTS)[number];
+
+/** An arm's joint at ease (`EASY_ARMS`, read as it's asked, so a harness's tuning reaches it), hung `wider` (rad)
+ *  further out. */
+function easyArm(name: ArmJoint, wider: number): { x: number; y?: number; z?: number } {
+  const arms = EASY_ARMS, left = name.endsWith('L') ? 1 : -1;
+  if (name.startsWith('shoulder')) return { x: arms.forward, z: (arms.out + wider) * left };
+  if (name.startsWith('elbow')) return { x: arms.elbow };
+  return { x: arms.wrist, y: arms.palm * left };
+}
+
+/** the poses: standing easy; the key taken from his belt (his right hand down at his hip); held out on his open
+ *  palm before his chest, palm up and flat, his forearm raised and his elbow in at his side, the wrist straight (round
+ *  23: round 22's hand was turned palm down over the key); a weight shifted back as something breaks before him; a
+ *  knee eased as he braces a little; leaning out round a tunnel's mouth, a little */
+export const POSES = {
+  stand: { drop: 0, joints: {} },
+  belt: {
+    drop: 0,
+    joints: { shoulderR: { x: 0.12, z: -0.1 }, elbowR: { x: -0.6 }, handR: { x: 0.2, y: -0.7 }, spine: { x: 0.03 } },
+    curl: 0.75,
+  },
+  present: {
+    drop: 0,
+    joints: {
+      shoulderR: { x: -0.3, z: 0.14 }, elbowR: { x: -1.55 }, handR: { x: 0, y: -2.75 },
+      spine: { x: 0.06 }, chest: { x: 0.03 },
+    },
+    curl: 0.14,
+  },
+  shift: {
+    drop: 0.01,
+    joints: { spine: { x: -0.04 }, thighR: { x: 0.1 }, kneeR: { x: 0.08 }, thighL: { x: -0.04 }, kneeL: { x: 0.06 } },
+  },
+  brace: {
+    drop: 0.03,
+    joints: { spine: { x: 0.05 }, thighL: { x: -0.1 }, kneeL: { x: 0.14 }, kneeR: { x: 0.1 } },
+  },
+  peek: {
+    drop: 0.02,
+    joints: { spine: { x: 0.06, z: 0.07 }, chest: { x: 0, z: 0.04 }, thighL: { x: -0.08 }, kneeL: { x: 0.12 } },
+  },
+} as const satisfies Record<string, ScenePose>;
+export type PoseName = keyof typeof POSES;
+
+/** What a cutscene asks of him now: a pose blended toward the next by `mix`, the whole laid over at `weight`, his
+ *  arms held to it at `arms` where that's more (a walk the cutscene lets his own legs take: round 24, the walk's
+ *  weight 0 let the mage's staff arm and his arcana's green hand show through), the point his head turns to (the
+ *  world's; none: ahead), and the frame's step (s) his head's turn is eased by. */
+export interface PoseNow {
+  from: PoseName; to: PoseName; mix: number; weight: number; arms?: number; look?: Vec3 | null; dt?: number;
+}
+
+/** How far a cutscene holds him at rest (0 to 1): his arms' hold, or the whole pose's. */
+export const poseCalm = (now: PoseNow): number => Math.max(now.weight, now.arms ?? 0);
+
+/** For a harness: his head left as his own pose has it, whatever the cutscene looks at (`--canary look`), or turned
+ *  as round 22 turned it, 69 degrees at the most and at once (`--canary head`). */
+export const SCENE_LOOK = { off: false, wide: false };
+
+/** His right hand's fingers' curl in the pose `now` asks (rad), or none where neither pose says. */
+export function poseCurl(now: PoseNow): number | undefined {
+  const a = (POSES[now.from] as ScenePose).curl, b = (POSES[now.to] as ScenePose).curl;
+  if (a === undefined && b === undefined) return undefined;
+  return (a ?? OPEN_CURL) * (1 - now.mix) + (b ?? OPEN_CURL) * now.mix;
+}
+/** the open hang's curl (floatPose.ts's `OPEN_HANDS`), for a pose blended from one that names none */
+const OPEN_CURL = 0.45;
+
+/** Blends `j` toward the pose `now` asks (each joint between its two poses, the rest at rest in them), his arms at
+ *  ease hung `wider` (rad) further out where his class says (`ClassDef.restArmsOut`). */
+export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
+  const a = POSES[now.from].joints as ScenePose['joints'], b = POSES[now.to].joints as ScenePose['joints'];
+  const names = new Set([...Object.keys(a), ...Object.keys(b), ...ARM_JOINTS] as (keyof Joints)[]);
+  // (his walk's swing, read off his thighs as his own gait turned them, before the pose lays his arms over it)
+  const swingL = (j.thighR?.rotation.x ?? 0) * EASY_ARMS.swing, swingR = (j.thighL?.rotation.x ?? 0) * EASY_ARMS.swing;
+  const arms = now.arms ?? 0;
+  for (const name of names) {
+    const r = (j[name] as Node | undefined)?.rotation;
+    if (!r) continue;
+    const arm = (ARM_JOINTS as readonly string[]).includes(name);
+    const p = a[name] ?? (arm ? easyArm(name as ArmJoint, wider) : undefined);
+    const q = b[name] ?? (arm ? easyArm(name as ArmJoint, wider) : undefined);
+    const m = now.mix, w = arm ? Math.max(now.weight, arms) : now.weight;
+    const x = (p?.x ?? 0) * (1 - m) + (q?.x ?? 0) * m;
+    const y = (p?.y ?? 0) * (1 - m) + (q?.y ?? 0) * m;
+    const z = (p?.z ?? 0) * (1 - m) + (q?.z ?? 0) * m;
+    r.x += (x - r.x) * w;
+    r.y += (y - r.y) * w;
+    r.z += (z - r.z) * w;
+  }
+  // (held at ease where his legs are his own, his arms swing a little with them: opposite arm, opposite leg)
+  const swinging = Math.max(0, arms - now.weight);
+  if (swinging > 0) {
+    j.shoulderL.rotation.x += swingL * swinging;
+    j.shoulderR.rotation.x += swingR * swinging;
+  }
+  if (!SCENE_LOOK.off) lookHead(j, now.look ?? null, now.weight, now.dt ?? 1 / 60);
+  // (the model made its world matrices as it posed: laid over after, the pose is drawn only once they're made again;
+  // round 21's were read by the lab, whose reads make them, and drawn half, an arm at his side)
+  j.body.updateMatrixWorld(true);
+}
+
+/** How far his head turns to a look, round 22's (the canary's): across (rad either way), up and down (rad), and the
+ *  neck's share of it (the head's the rest), a man's whole range (models/anatomy.ts). */
+export const HEAD_TURN = { across: 1.2, up: 0.85, down: 0.82, neck: 0.4 } as const;
+
+/** His head's turn in a cutscene (round 23): no more than `most` off his chest's forward (rad: 25 degrees, across and
+ *  up and down together), eased onto its aim at `ease` a second and never turning faster than `fastest` (rad/s: a
+ *  calm turn's 60 degrees a second), the neck's share `neck`. At 69 degrees and at once the turn read as a whip. */
+export const HEAD = { most: 0.436, ease: 4, fastest: 1.05, neck: 0.4 } as const;
+
+/** each posed rig's head's turn as it stands (across, up: rad), eased frame by frame */
+const turned = new WeakMap<Joints, { across: number; up: number }>();
+
+const _head = new Vec3(), _to = new Vec3();
+/** His head and neck turned toward `at` (the world; none: ahead), `weight` of the way, from where his chest stands as
+ *  last drawn, eased by the frame's step `dt` (s). */
+function lookHead(j: Joints, at: Vec3 | null, weight: number, dt: number): void {
+  let across = 0, up = 0;
+  if (at) {
+    j.head.getWorldPosition(_head);
+    // (the way to it in his chest's frame: his forward is +z there, as the rig faces)
+    j.chest.worldToLocal(_head);
+    j.chest.worldToLocal(_to.copy(at));
+    _to.sub(_head);
+    across = Math.atan2(_to.x, _to.z);
+    up = Math.atan2(_to.y, Math.hypot(_to.x, _to.z));
+  }
+  if (SCENE_LOOK.wide) {
+    across = Math.max(-HEAD_TURN.across, Math.min(HEAD_TURN.across, across));
+    up = Math.max(-HEAD_TURN.down, Math.min(HEAD_TURN.up, up));
+  } else {
+    ({ across, up } = easedTurn(j, across, up, weight, dt));
+  }
+  const share = SCENE_LOOK.wide ? HEAD_TURN.neck : HEAD.neck;
+  // (a head's or a neck's -x lifts it)
+  turnToward(j.neck, -up * share, across * share, weight);
+  turnToward(j.head, -up * (1 - share), across * (1 - share), weight);
+}
+
+/** `j`'s head's turn eased a step `dt` (s) toward (`across`, `up`), capped to `HEAD.most` off ahead; begun again from
+ *  ahead as a cutscene's pose comes in (`weight` 0). */
+function easedTurn(j: Joints, across: number, up: number, weight: number, dt: number): { across: number; up: number } {
+  const far = Math.hypot(across, up);
+  if (far > HEAD.most) {
+    across *= HEAD.most / far;
+    up *= HEAD.most / far;
+  }
+  let now = turned.get(j);
+  if (!now || weight <= 0) turned.set(j, (now = { across: 0, up: 0 }));
+  const k = 1 - Math.exp(-HEAD.ease * Math.max(0, dt));
+  let stepAcross = (across - now.across) * k, stepUp = (up - now.up) * k;
+  const step = Math.hypot(stepAcross, stepUp), most = HEAD.fastest * Math.max(0, dt);
+  if (step > most) {
+    stepAcross *= most / step;
+    stepUp *= most / step;
+  }
+  now.across += stepAcross;
+  now.up += stepUp;
+  return now;
+}
+
+/** A joint's turn eased toward `x` (up and down) and `y` (across), its roll let go, `weight` of the way. */
+function turnToward(joint: Node, x: number, y: number, weight: number): void {
+  const r = joint.rotation;
+  r.x += (x - r.x) * weight;
+  r.y += (y - r.y) * weight;
+  r.z += (0 - r.z) * weight;
+}
+
+/** How far his hips drop in the pose `now` asks (m). */
+export const poseDrop = (now: PoseNow): number =>
+  (POSES[now.from].drop * (1 - now.mix) + POSES[now.to].drop * now.mix) * now.weight;

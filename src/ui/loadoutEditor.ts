@@ -215,7 +215,8 @@ export function renderLoadoutEditor(): void {
     const styleEl = document.querySelector('#lo-book .lo-style-name')!;
     if (styleEl.textContent !== styleText) styleEl.textContent = styleText;
 
-    const bookDefs = usableFirst([...p.known.values()].map((known) => known.def), p.gear);
+    // (a skill still to be earned, the Trial's, kept out of it: data/trialRewards.ts)
+    const bookDefs = usableFirst([...p.known.values()].map((known) => known.def).filter((def) => !p.locked(def.impl)), p.gear);
     const bookKey = `${p.cls.id}|${style ?? ''}|${bookDefs.map((d) => `${d.impl}:${p.usable(d) ? 1 : 0}`).join(',')}`;
     const b = book();
     if (bookKey !== bookRendered || b.childElementCount !== bookDefs.length) {

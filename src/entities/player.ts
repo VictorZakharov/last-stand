@@ -26,16 +26,21 @@ import { hollisMoveBonus } from '../game/hollisQuest';
 import { combatAllowedAt, yardBinds, yardDashLen } from '../game/yardBounds';
 import { BLOCK, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
 import { tickFrenzy, unchained } from '../combat/frenzy';
+import { aloftHaste, aloftSlow } from '../combat/aloft';
 import { cooldownFor, cooldownLeftFor, costFor, frenzyFull, regenAt } from '../combat/frenzyRules';
 import { ALE_DRINK, BREWS, type BrewId } from '../data/tavern';
 import { recorder } from '../perf/recorder';
 import { SCHOOLS } from '../data/schools';
+import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
 import { resolveProps } from '../world/collision';
 import { cursorRay, input, isDown, wasPressed } from '../core/input';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { floatText } from '../ui/floaters';
+import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
+import { LAND, landLimbs } from './landPose';
+import { poseCalm, poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
 import { particles, col } from '../fx/particles';
 import { sfx, type Denial } from '../core/audio';
@@ -55,6 +60,7 @@ import type { Enemy } from './enemy';
 import { walkPath } from '../world/walkPath';
 import { lineClear } from '../world/navigation';
 import { crowdLoad, dragOf, easeDrag } from './crowdDrag';
+import { endForm, formed, formPace, formSize, formTaken, slamAfter, unshaken, type ColossusForm } from '../combat/colossusState';
 
 /** a stun's grace after it ends (s): no boss's stun takes him again within it */
 const STUN = { grace: 1.5 };
@@ -236,6 +242,9 @@ export function heroLights(): { staff: PointLight; hand: PointLight } {
  *  from a cottage's plaster burned a white disc on it, "too bright, right?" */
 const HELD_SOFT = 0.15;
 
+/** how high his hips stand, which he's lain back about (`tilt`, m) */
+const TILT_ABOUT = 1;
+
 export class Player {
   readonly cls: ClassDef;
   readonly model: Model;
@@ -381,6 +390,26 @@ export class Player {
    *  `held`, a rival's freeze or daze) */
   seizedUntil = -1;
   lift = 0;
+  /** how far he's lain back in the air, his chest up (rad, about his hips: the Trial's rise, game/trialRise.ts) */
+  tilt = 0;
+  /** how far he's in his landing out of the Waking Stone (0 to 1: entities/landPose.ts), his hips dropped with it */
+  land = 0;
+  /** a cutscene's pose laid over his own (entities/scenePose.ts: the ruins' waking, game/ruinsWake.ts), none: his own */
+  scenePose: PoseNow | null = null;
+  /** a cutscene walking him while he's seized (m/s, the world's: game/chamberWake.ts walks him out of the tunnel on
+   *  his own legs), none: he stands */
+  sceneStep: Vec3 | null = null;
+  /** how far his body is shrunk (0 whole, 1 gone, about his feet) and carried off his place (m in x and z): drawn
+   *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
+  shrink = 0;
+  readonly drift = { x: 0, z: 0 };
+  /** how far he floats weightless (0 to 1: the Trial's rise; entities/floatPose.ts): his limbs hanging loose and
+   *  swaying, what he carries put away and his hands open */
+  float = 0;
+  /** a cutscene holds him (the wakings, the Trial's rise and its way back): what he carries stays put away and his
+   *  hands open for all of it, set as it seizes him and let go as it lets him go */
+  inScene = false;
+  private readonly putAway = new PutAway();
   get seized(): boolean { return this.seizedUntil > G.time; }
   /** game time until which a boss's stun can't take him again (`stunAfterGrace`: `STUN.grace` past the last one's end) */
   private stunGraceUntil = -1;
@@ -430,6 +459,11 @@ export class Player {
   healsIn = new Map<Player, HealIn>();
   frenzyDecay = 0;
   unchainedUntil = -1;
+  /** Colossus Form while it lasts (combat/colossusState.ts): his size, his steps, his slams; null out of it */
+  colossus: ColossusForm | null = null;
+  /** till when his hits are held to Colossus Form's slams' bound (combat/hitMost.ts): his form seen on, and a little
+   *  after (`COLOSSUS.heardFor`) */
+  slamsUntil = 0;
 
   // co-op
   /** at 0 health (alive false) but waiting for a teammate: seconds left before bleeding out */
@@ -494,7 +528,10 @@ export class Player {
     return this.model.sitHands?.(floor) ?? NO_HANDS;
   }
 
-  framedHeight(): number {
+  /** His height as the camera frames him: grown under Colossus Form, lowered with his neck as he sits. */
+  framedHeight(): number { return this.framedOwn() * formSize(this); }
+
+  private framedOwn(): number {
     const neck = this.model.joints?.neck;
     if (!neck) return this.model.height;
     const at = neck.getWorldPosition(_neck).y - this.pos.y;
@@ -587,6 +624,7 @@ export class Player {
 
   /** Take the character out of the scene (switching class in the lobby). */
   dispose(): void {
+    endForm(this);
     this.stopChannel();
     this.ward?.onEnd?.();
     this.heroAsOne.dispose();
@@ -599,10 +637,27 @@ export class Player {
     // were 18 and a wave compiled 14 programs late)
   }
 
+  /** Whether a skill his class earns is still to be earned by this hero (data/trialRewards.ts): out of his book and
+   *  off his keys till then. A partner's copy has every skill (it casts what its own game sends). */
+  locked(impl: string): boolean { return this.local && skillLocked(this.cls.id, impl); }
+
+  /** A loadout with each key bound to a skill still to be earned given the key's own skill before it (the last of
+   *  the class's other skills on that key, fitted to the gear held), or nothing: a class's Trial skill is listed
+   *  last on its key, so its default loadout had it there and a hero who hadn't won it found the key empty. */
+  private unlocked(loadout: Loadout): Loadout {
+    for (const key of SKILL_KEYS) {
+      const id = loadout[key];
+      if (!id || !this.locked(id)) continue;
+      const own = this.cls.skills.filter((s) => s.key === key && !this.locked(s.impl)).pop();
+      loadout[key] = own ? resolveFor(own, this.gear, this.cls) : null;
+    }
+    return loadout;
+  }
+
   /** Bind a skill (or nothing) to a key and persist the loadout (of the weapon style held). */
   bind(key: SkillKey, skillId: string | null): void {
     const s = skillId !== null ? this.known.get(skillId) : null;
-    if (skillId !== null && (!s || !this.usable(s.def))) return;   // not with the gear held
+    if (skillId !== null && (!s || !this.usable(s.def) || this.locked(skillId))) return;   // not with the gear held
     if (this.channel?.key === key) this.stopChannel();
     this.loadout[key] = skillId;
     saveLoadout(this.cls, this.gear, this.loadout);
@@ -612,7 +667,7 @@ export class Player {
   /** Back to the class's default bindings for the weapon style held. */
   resetLoadout(): void {
     if (this.channel) this.stopChannel();
-    this.loadout = defaultLoadout(this.cls, this.gear);
+    this.loadout = this.unlocked(defaultLoadout(this.cls, this.gear));
     saveLoadout(this.cls, this.gear, this.loadout);
   }
 
@@ -625,10 +680,11 @@ export class Player {
   /** The skill a key fires. A skill the gear doesn't allow gives way to its fallback for the gear held. */
   skillAt(key: SkillKey): KnownSkill | null {
     const id = this.loadout[key];
-    const s = id ? this.known.get(id) ?? null : null;
-    if (!s || this.usable(s.def)) return s;
+    const s = id && !this.locked(id) ? this.known.get(id) ?? null : null;
+    // (under Colossus Form his blows are slams: combat/colossusState.ts)
+    if (!s || this.usable(s.def)) return formed(this, s);
     const alt = resolveFor(s.def, this.gear, this.cls);
-    return alt ? this.known.get(alt) ?? null : null;
+    return alt ? formed(this, this.known.get(alt) ?? null) : null;
   }
 
   recomputeStats(equipped: Profile['equipped']): void {
@@ -664,7 +720,7 @@ export class Player {
     this.style = style;
     this.frenzy = 0;
     this.unchainedUntil = -1;
-    this.loadout = loadLoadout(this.cls, this.gear);
+    this.loadout = this.unlocked(loadLoadout(this.cls, this.gear));
     for (const def of this.cls.skills) {
       const known = this.known.get(def.impl);
       if (known) known.def = forStyle(def, style);
@@ -684,6 +740,7 @@ export class Player {
   }
 
   reset(): void {
+    endForm(this);
     this.endAim();
     if (this.channel) this.stopChannel();
     this.ward?.onEnd?.();
@@ -702,6 +759,15 @@ export class Player {
     this.stunnedUntil = this.stunGraceUntil = -1;
     this.seizedUntil = -1;
     this.lift = 0;
+    this.tilt = 0;
+    this.land = 0;
+    this.scenePose = null;
+    this.sceneStep = null;
+    this.shrink = 0;
+    this.drift.x = this.drift.z = 0;
+    this.float = 0;
+    this.inScene = false;
+    this.putAway.bringBack();
     this.lastLowEnergy = 0;
     this.cooldowns.clear();
     this.costRuns.clear();
@@ -783,7 +849,7 @@ export class Player {
   }
 
   /** How much quicker than their own time his casts and attacks go: his casting speed, and Frenzy's on it. */
-  get haste(): number { return 1 + (this.stats.castSpeed + this.frenzy * FRENZY.haste) / 100; }
+  get haste(): number { return (1 + (this.stats.castSpeed + this.frenzy * FRENZY.haste) / 100) * aloftHaste(this); }
 
   /** the cooldown a cast of `def` starts now: none for Bloodrush at a full Frenzy (combat/frenzyRules.ts) */
   cooldownOf(def: SkillDef): number { return cooldownFor(def, this.frenzy, this.stats.cdr); }
@@ -801,8 +867,9 @@ export class Player {
     if (this.local) this.sitting.point(this, pointing ? cursorRay() : null, dt, peace);
     if (this.idle || this.out || this.held || this.seized || heroReading.holds(this)) {
       // the co-op pause menu, out of the run (banked, he's still standing, unseen), or held by a rival's skill in a
-      // duel: stand still and let go of any channel
-      this.goal.set(0, 0, 0);
+      // duel: stand still and let go of any channel (walked by a cutscene's step while it's seized him)
+      if (this.seized && this.sceneStep) this.goal.copy(this.sceneStep);
+      else this.goal.set(0, 0, 0);
       stepVelocity(this.vel, this.goal, dt);
       this.steered = true;
       if (this.channel) this.stopChannel();
@@ -833,7 +900,8 @@ export class Player {
       this.queued = null;
       return;
     }
-    let speed = this.stats.moveSpeed;
+    // (a giant's heavier stride under Colossus Form)
+    let speed = this.stats.moveSpeed * formPace(this);
     // (the tavern's ale held while he chooses to drink it or put it down: carried about at a walk, Kenneth's round 4)
     const drinkingAle = !!this.casting?.skill.def.ale, carryingAle = drinkingAle && drinkChoice.shown;
     if (this.casting && !this.casting.skill.def.freeMove && !drinkingAle) speed *= this.casting.skill.def.still ? 0 : 0.45;
@@ -1071,6 +1139,7 @@ export class Player {
     if (this.local) actionSink?.({ t: 'fire', s: s.def.impl, x: target.x, z: target.z, px: this.pos.x, pz: this.pos.z, f: this.facing, ...(s.def.draw ? { k: power } : {}), ...(target.y > 0 ? { y: Math.round(target.y * 100) / 100 } : {}) });
     if (this.local) recorder.mark(`cast ${s.def.impl}`);
     s.impl.cast(this, s.def, target, power);
+    slamAfter(this, s, target);
   }
 
   /** A cast of `def` that costs more within its cooldown: one more of its run, and its whole cooldown to wait again as
@@ -1139,7 +1208,7 @@ export class Player {
   /** A skill he knows by its id: his class's, or the tavern's brews every hero knows off his bar (data/tavern.ts). */
   skillOf(id: string): KnownSkill | undefined {
     const brew = Object.values(BREWS).find((b) => b.def.impl === id)?.def;
-    return this.known.get(id) ?? (brew ? { def: brew, impl: SKILL_IMPLS[id] } : undefined);
+    return formed(this, this.known.get(id)) ?? (brew ? { def: brew, impl: SKILL_IMPLS[id] } : undefined);
   }
 
   /** The ale the tavern's keeper slid across to him, drunk facing `at` (the bar): false if he's busy, out or dead. */
@@ -1186,7 +1255,8 @@ export class Player {
    * reels as long.
    */
   stun(seconds: number): void {
-    if (!this.alive || seconds <= 0) return;
+    // (nothing stuns a colossus)
+    if (!this.alive || seconds <= 0 || unshaken(this)) return;
     this.stunnedUntil = G.time + seconds;
     this.stunLong = seconds;
     if (this.channel) this.stopChannel();
@@ -1528,6 +1598,8 @@ export class Player {
       }
       this.dashOn(d, dt);
     }
+    // (nothing throws a colossus)
+    if (unshaken(this)) this.knock.set(0, 0, 0);
     this.moveThroughWorld((this.vel.x + this.knock.x) * dt, (this.vel.z + this.knock.z) * dt, dt,
       (!d?.through || d.t >= d.dur) && !this.sitting.placed);
     this.knock.multiplyScalar(Math.exp(-dt * 6));
@@ -1547,8 +1619,8 @@ export class Player {
     // (sat, or going down or up: the sit turns him)
     if (this.sitting.placed) this.aimHold = 0;
     // (reading, the reading's pose faces him: turned by the view, he was turned by the mouse a frame at a time and his
-    // legs stepped under the pose, #964)
-    else if (look !== null && !d) { if (!heroReading.keepsFacing(this)) this.facing = look; }
+    // legs stepped under the pose, #964; held by a cutscene, he faces as it says)
+    else if (look !== null && !d && !this.seized) { if (!heroReading.keepsFacing(this)) this.facing = look; }
     else if (!fighting && this.aimHold > 0) this.faceTowards(this.aim);
     // (the tavern's ale too, walked as he drinks: held to his aim, he walked sideways with the mug at his lips, his hip
     // 36 degrees out past its range, Kenneth's round 6)
@@ -1671,8 +1743,12 @@ export class Player {
     this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     let action: ActionState | null = null;
     const d = this.dash, dashed = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
-    if (this.seized) action = { name: 'stagger', t: 0.35 };
-    else if (this.staggered) action = { name: 'stagger', t: this.staggerShare() };
+    // (a cutscene walking him walks him: game/chamberWake.ts; one posing him (`scenePose`) holds him without a
+    // stagger: round 23, the seized hero stood in the stagger's pose under it, whole as each cutscene began, the pose
+    // coming in from none)
+    const held = !this.sceneStep && !this.scenePose;
+    if (this.seized && held) action = { name: 'stagger', t: 0.35 };
+    else if (this.staggered && held) action = { name: 'stagger', t: this.staggerShare() };
     // (an open dash shows a skill cast as it runs, its own legs under it, and the action of a dash riding on it)
     else if (dashed && !(d?.open && (this.casting || this.channel || d.ride))) action = dashed;
     else if (d?.ride) action = { name: d.ride.anim ?? 'charge', t: Math.min(1, d.ride.t / d.ride.dur) };
@@ -1742,10 +1818,10 @@ export class Player {
     look.update(dt, _lookFrom, this.facing, at, weight, idle && !this.sitting.staged);
   }
 
-  /** standing still with nothing cast, aimed or held on an aim: free to glance round (`move` the pose's share of his
-   *  speed) */
+  /** standing still with nothing cast, aimed or held on an aim, and no cutscene posing him: free to glance round
+   *  (`move` the pose's share of his speed; under a cutscene's pose a glance turned his head under its own, round 23) */
   private standsIdle(move: number, action: ActionState | null): boolean {
-    return this.glances && move < 0.05 && !action && !this.dash && !this.aiming && this.aimHold <= 0;
+    return this.glances && move < 0.05 && !action && !this.dash && !this.aiming && this.aimHold <= 0 && !this.scenePose;
   }
 
   /** Whether a partner is down within reach of his revive (E raises him then, and doesn't sit). */
@@ -1788,12 +1864,23 @@ export class Player {
     const floor = groundHeight(this.pos.x, this.pos.z), y = this.obj.position.y;
     this.obj.position.set(this.pos.x, damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt), this.pos.z);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
-    this.model.root.rotation.set(0, this.facing, 0);
+    this.model.root.rotation.set(-this.tilt, this.facing, 0);
+    // (lain back about his own hips, his facing turned first: the chest leads up)
+    this.model.root.rotation.order = this.tilt ? 'YXZ' : 'XYZ';
     if (action && this.style === 'bare') this.fistT = G.time;
     // a jumping dash lifts the model along a parabola
     const d = this.dash, k = d ? Math.min(1, d.t / d.dur) : 0;
     // (and something holding him up lifts him: `seize`)
-    this.model.root.position.set(0, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift, 0);
+    this.model.root.position.set(this.drift.x, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift - LAND.drop * this.land
+      - (this.scenePose ? poseDrop(this.scenePose) : 0),
+      this.drift.z);
+    this.model.root.scale.setScalar(Math.max(0.001, 1 - this.shrink));
+    if (this.tilt) {
+      const hips = TILT_ABOUT * Math.sin(this.tilt);
+      this.model.root.position.x += Math.sin(this.facing) * hips;
+      this.model.root.position.z += Math.cos(this.facing) * hips;
+      this.model.root.position.y += TILT_ABOUT * (1 - Math.cos(this.tilt));
+    }
     // a raised player gets up the way it went down, in reverse
     const dead = this.deadT >= 0 ? Math.min(1, this.deadT / 1.0) : this.rising > 0 ? this.rising / RISE : -1;
     // (the legs told where the body is going, as the game eases it there: a stop's last stride lands where it rests)
@@ -1806,8 +1893,9 @@ export class Player {
     if (!(every > 1 && G.players.includes(this) && ++this.poseTurn % every)) {
       const owed = this.poseOwed;
       this.poseOwed = 0;
+      this.putAway.bringBack();
       this.model.animate({
-        t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action,
+        t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: this.scenePose ? poseCalm(this.scenePose) : 0,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
         guard: this.guarding,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
@@ -1819,6 +1907,18 @@ export class Player {
       });
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
+      // (floating: his limbs hung loose over the pose, what he carries put away, his hands open)
+      if (this.float > 0 && this.model.joints) floatLimbs(this.model.joints, this.float, t);
+      // (landing out of the stone: crouched on a knee and a fist, over the pose and the float)
+      if (this.land > 0 && this.model.joints) landLimbs(this.model.joints, this.land);
+      // (a cutscene's pose, over all of it)
+      if (this.scenePose && this.model.joints) poseLimbs(this.model.joints, this.scenePose, this.cls.restArmsOut);
+      // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
+      const stowed = this.inScene && SCENE_STOW.whole ? 1 : Math.max(this.float, this.scenePose ? poseCalm(this.scenePose) : 0);
+      if (stowed > 0) {
+        this.putAway.hide(this.model.carried ?? [], stowed);
+        openHands(this.model.hands, stowed, t, this.scenePose ? poseCurl(this.scenePose) : undefined);
+      }
     }
     // (dev builds: a joint taken past a body's range is reported; through the eyes the arms keep hand-placed poses)
     if (import.meta.env.DEV && this.local && dead < 0 && !this.eyes && this.model.joints) watchBody(this.model.joints, action?.name ?? (move > 0.05 ? 'moving' : 'standing'));
@@ -1875,7 +1975,7 @@ export class Player {
    *  walking nowhere until it lets go or a dash tears him free (`startDash`). A dash under way is never caught.
    *  Returns whether it held him. */
   root(seconds: number): boolean {
-    if (!this.active || !this.local || this.dash) return false;
+    if (!this.active || !this.local || this.dash || unshaken(this)) return false;
     this.rootedUntil = Math.max(this.rootedUntil, G.time + seconds);
     this.vineHolds = this.vineHolds.filter((until) => until > G.time);
     this.vineHolds.push(G.time + seconds);
@@ -1938,7 +2038,7 @@ export class Player {
    *  neither walks nor acts while what holds him places him and lifts him (`lift`). Not while he's dashing, held
    *  already or stunned. Returns whether it took him. */
   seize(seconds: number): boolean {
-    if (!this.active || !this.local || this.dash || this.seized || this.stunned) return false;
+    if (!this.active || !this.local || this.dash || this.seized || this.stunned || unshaken(this)) return false;
     this.seizedUntil = G.time + seconds;
     this.stopChannel();
     this.endAim();
@@ -1976,6 +2076,8 @@ export class Player {
 
   takeDamage(amount: number, _type: DamageType, from: Vec3 | null): HitResult | null {
     if (!this.alive || G.time < this.guardUntil) return null;
+    // (stone over him under Colossus Form: combat/colossusState.ts)
+    amount *= formTaken(this);
     // (his fists' guard takes a share off a blow from his front)
     const front = !from || angleOff(Math.atan2(from.x - this.pos.x, from.z - this.pos.z), this.facing) < BLOCK.arc;
     if (front && this.guarding) amount *= 1 - FIST_GUARD.less;

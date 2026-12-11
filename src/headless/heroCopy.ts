@@ -37,6 +37,8 @@ export class HeroCopy {
   readonly remote = { sit: null };
   tag = '';
   readonly cls: ClassDef;
+  /** till when his hits are held to Colossus Form's slams' bound: his reports' seconds left of it (`StateReport.cs`) */
+  slamsUntil = 0;
   /** (his game's: told by its reports, read here only as the run heals the party between waves; his damage's, from his
    *  gear as the host told it, cut down to legal: what his hits are held to, combat/hitMost.ts) */
   readonly stats = { maxLife: 1, armor: 0, resist: 0, damagePct: NaN, arcanePct: NaN, elementalPct: NaN, critDmg: NaN };

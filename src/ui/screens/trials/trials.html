@@ -1,0 +1,83 @@
+  <!-- the Trials' card (ui/screens/trials): the Waking Stone's, the class's trial and Begin (not open yet: part 2) -->
+  <div id="trials" class="modal hidden"><div class="modal-box tr-box" role="dialog" aria-labelledby="tr-name">
+    <div class="tr-kicker">Your trial</div>
+    <!-- the Waking Stone as it hangs over its altar: a cracked, jagged stone floating in a shaft of light, cold veins
+      and the crack through it glowing, a halo round it, a ring of light and shards of its rock orbiting it, the altar's
+      carved tiers under it (Kenneth's round 5, k10: richer than a rock on a plinth; no class's mark, it's every hero's) -->
+    <svg class="tr-art" viewBox="0 0 200 120" aria-hidden="true">
+      <defs>
+        <radialGradient id="tr-halo" cx=".5" cy=".45" r=".5">
+          <stop offset="0" stop-color="rgba(140,230,255,.55)"/><stop offset=".45" stop-color="rgba(90,190,240,.2)"/>
+          <stop offset="1" stop-color="rgba(60,150,220,0)"/>
+        </radialGradient>
+        <linearGradient id="tr-shaft" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="rgba(184,220,255,0)"/><stop offset=".35" stop-color="rgba(184,220,255,.16)"/>
+          <stop offset="1" stop-color="rgba(184,220,255,.05)"/>
+        </linearGradient>
+        <linearGradient id="tr-rock" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6c7886"/><stop offset=".45" stop-color="#343d48"/><stop offset="1" stop-color="#11151a"/>
+        </linearGradient>
+        <linearGradient id="tr-face" x1="1" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a5562"/><stop offset="1" stop-color="#1a1f25"/>
+        </linearGradient>
+        <linearGradient id="tr-tier" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4b535c"/><stop offset="1" stop-color="#1c2126"/>
+        </linearGradient>
+        <filter id="tr-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+      </defs>
+      <!-- the shaft of light from above, the halo round the stone -->
+      <path d="M86 0 L114 0 L132 104 L68 104 Z" fill="url(#tr-shaft)"/>
+      <ellipse cx="100" cy="52" rx="74" ry="50" fill="url(#tr-halo)"/>
+      <!-- the ring's far half, behind the stone -->
+      <path d="M52 58 A48 13 -12 0 1 148 38" fill="none" stroke="#8fe4ff" stroke-width="1.2" opacity=".35"/>
+      <!-- shards behind -->
+      <path d="M140 30 l5 -4 l3 5 l-4 4 Z" fill="#2c343d" stroke="#6fd8ff" stroke-width=".4" opacity=".8"/>
+      <path d="M58 40 l4 -3 l2 4 l-3 3 Z" fill="#2c343d" stroke="#6fd8ff" stroke-width=".4" opacity=".7"/>
+      <!-- the altar: three carved tiers, a band of glyphs on the middle one, the rune circle's glow on its top -->
+      <path d="M58 112 L142 112 L142 106 Q100 102 58 106 Z" fill="url(#tr-tier)" stroke="#0b0e11" stroke-width=".7"/>
+      <path d="M66 106 L134 106 L134 99 Q100 95.5 66 99 Z" fill="url(#tr-tier)" stroke="#0b0e11" stroke-width=".7"/>
+      <path d="M70 103.5 h4 m4 0 h2 m3 0 h5 m4 0 h2 m3 0 h4 m4 0 h3 m3 0 h5 m4 0 h2 m3 0 h4 m4 0 h3" stroke="#0f1317"
+        stroke-width="1.1" opacity=".8"/>
+      <path d="M74 99 L126 99 L126 94 Q100 91 74 94 Z" fill="url(#tr-tier)" stroke="#0b0e11" stroke-width=".7"/>
+      <path d="M96 112 l1 -4 l-2 -3 M121 106 l-1 -3 l1 -2" fill="none" stroke="#0b0e11" stroke-width=".6"/>
+      <ellipse cx="100" cy="93.6" rx="20" ry="2.6" fill="none" stroke="#6fd8ff" stroke-width="1" opacity=".75"/>
+      <ellipse cx="100" cy="93.6" rx="26" ry="3.6" fill="#6fd8ff" opacity=".18" filter="url(#tr-blur)"/>
+      <!-- the stone, floating: jagged, faceted, split by a crack of light -->
+      <path d="M80 70 L76 50 L84 28 L95 12 L108 15 L119 32 L125 52 L120 72 L106 84 L92 83 Z" fill="url(#tr-rock)"
+        stroke="#0a0d10" stroke-width="1"/>
+      <path d="M108 15 L119 32 L125 52 L120 72 L106 84 L104 58 L111 38 Z" fill="url(#tr-face)" opacity=".85"/>
+      <path d="M84 28 L95 12 L101 22 L92 40 L76 50 Z" fill="#7c8896" opacity=".35"/>
+      <!-- its veins, soft glow under, bright core over -->
+      <path d="M86 74 L84 62 L90 50 L86 38 M112 78 L116 64 L111 52 L118 42 M93 30 L99 24" fill="none" stroke="#6fd8ff"
+        stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".25"/>
+      <path d="M86 74 L84 62 L90 50 L86 38 M112 78 L116 64 L111 52 L118 42 M93 30 L99 24" fill="none" stroke="#9fffe8"
+        stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+      <!-- the crack through it -->
+      <path d="M99 13 L103 27 L97 40 L104 52 L99 64 L103 76 L99 84" fill="none" stroke="#6fd8ff" stroke-width="6"
+        stroke-linejoin="round" opacity=".3" filter="url(#tr-blur)"/>
+      <path d="M99 13 L103 27 L97 40 L104 52 L99 64 L103 76 L99 84" fill="none" stroke="#dffff6" stroke-width="1.6"
+        stroke-linejoin="round"/>
+      <circle cx="104" cy="52" r="3.2" fill="#effffb"/>
+      <circle cx="104" cy="52" r="7" fill="#9fffe8" opacity=".3" filter="url(#tr-blur)"/>
+      <!-- the ring's near half, over the stone, its bright head -->
+      <path d="M148 38 A48 13 -12 0 1 52 58" fill="none" stroke="#8fe4ff" stroke-width="1.6" opacity=".75"/>
+      <circle cx="62" cy="62" r="2" fill="#effffb"/>
+      <circle cx="62" cy="62" r="4.5" fill="#8fe4ff" opacity=".35" filter="url(#tr-blur)"/>
+      <!-- shards before it, and motes rising off it -->
+      <path d="M134 62 l6 -3 l2 6 l-5 3 Z" fill="#323b45" stroke="#6fd8ff" stroke-width=".5"/>
+      <path d="M64 76 l5 -5 l3 4 l-4 5 Z" fill="#323b45" stroke="#6fd8ff" stroke-width=".5"/>
+      <path d="M146 80 l3 -2 l1 3 l-3 2 Z" fill="#2c343d" stroke="#6fd8ff" stroke-width=".4"/>
+      <g fill="#cff8ff"><circle cx="90" cy="8" r=".8" opacity=".7"/><circle cx="113" cy="6" r=".6" opacity=".6"/>
+        <circle cx="72" cy="30" r=".7" opacity=".5"/><circle cx="130" cy="20" r=".8" opacity=".6"/>
+        <circle cx="122" cy="88" r=".6" opacity=".5"/><circle cx="80" cy="88" r=".7" opacity=".5"/></g>
+    </svg>
+    <div class="tr-name" id="tr-name"></div>
+    <div class="tr-says"></div>
+    <div class="tr-who"></div>
+    <div class="tr-earn"></div>
+    <div class="tr-shut hidden" role="status">The stone is already awake: its guardians are up.</div>
+    <div class="tr-buttons">
+      <button class="btn primary tr-begin">Begin the trial</button>
+      <button class="btn tr-leave">Leave</button>
+    </div>
+  </div></div>

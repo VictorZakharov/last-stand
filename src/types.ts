@@ -68,7 +68,7 @@ export type SkillKey = 'mouse0' | 'mouse2' | '1' | '2' | '3' | '4' | 'q';
 /** pose a model plays while the skill casts; a class's model interprets each name in its own way */
 /** `point`: a shot from the staff or weapon, held level at the target while shots follow each other. `bow`: an
  *  arrow drawn to the face and loosed (`ActionState.draw`, `loosed`, `pitch`). */
-export type CastAnim = 'cast' | 'summon' | 'drink' | 'point' | 'bow' | 'slam' | 'buff' | 'channel' | 'swing' | 'charge' | 'chop' | 'smite' | 'spin' | 'block' | 'stagger' | 'flurry' | 'punch' | 'pounce' | 'rampage' | 'bloodrush' | 'wrath' | null;
+export type CastAnim = 'cast' | 'summon' | 'drink' | 'point' | 'bow' | 'slam' | 'buff' | 'channel' | 'swing' | 'charge' | 'chop' | 'smite' | 'spin' | 'block' | 'stagger' | 'flurry' | 'punch' | 'pounce' | 'rampage' | 'bloodrush' | 'wrath' | 'moonleap' | null;
 
 /** Skill tuning data. Behavior-specific numbers are optional fields. */
 export interface SkillDef {
@@ -85,6 +85,9 @@ export interface SkillDef {
   /** made to tear through a crowd (a charge, a blink, a leap over it): the foes in the hero's way don't slow him as
    *  it moves him, cast or held (`CROWD_DRAG`, entities/crowdDrag.ts), where every other skill's movement is slowed */
   ripsThrough?: boolean;
+  /** its cooldown runs on across waves: Continue's restore (`startNextWave`) ends every other's (Hollow Star's
+   *  minute, which would be had at every wave) */
+  keepsCooldown?: boolean;
   /** a channel held from a full bar lasts this long at the most (s), whatever the hero's Energy: it drains at least
    *  his most Energy over it a second (Steel Tempest: a deep pool kept it spinning two minutes) */
   lasts?: number;
@@ -156,6 +159,10 @@ export interface SkillDef {
   /** a shot that blooms into vines where it lands, rooting what stands within its `radius` (the ranger's
    *  Snarebloom Arrow): see `SnareDef` */
   snare?: SnareDef;
+  /** a well that swallows foes whole (the mage's Hollow Star, combat/skills/hollowStar.ts): `most` the weight it
+   *  takes, each foe weighing 1, a large one (`heft` over 1) `large`, an elite `elite`; a boss is never taken and is
+   *  struck `boss` times as hard by its ticks instead */
+  swallow?: { most: number; large: number; elite: number; boss: number };
   /** a mark: the extra share of damage its target takes from every player's hits */
   amp?: number;
   /** a wall raised across the aim (the ranger's Hedgeward, `world/wards.ts`): how wide and tall it stands (m) and its
@@ -302,6 +309,9 @@ export interface ClassDef {
   /** a bow's hero: the seconds to take an arrow from the quiver and nock it, before a shot with none on the string, and how
    *  long without a shot before the one on it goes back in the quiver */
   quiver?: { fetch: number; idle: number };
+  /** how much further out than `EASY_ARMS.out` his arms hang at ease in a cutscene (rad: entities/scenePose.ts), clear
+   *  of a hem that flares as he walks (the ranger's tunic: round 24, `lab walkhands`) */
+  restArmsOut?: number;
   /** its weapons are attuned to schools: those one rolls (the first is what a weapon saved before there were schools
    *  is, and the starter's), and the skill their spells' key casts with no weapon held */
   schools?: { roll: School[]; bare: string };
@@ -512,6 +522,9 @@ export interface EnemyDef {
   boss?: boolean;
   /** training dummy: never dies, meters the damage it takes instead */
   dummy?: boolean;
+  /** posed by a model of its own as a boss is, never drawn from the wave foes' pool and its baked poses: a foe whose
+   *  poses the pool hasn't (the Stone Sentinel's kneel and wake) */
+  ownsBody?: boolean;
   /** the weight it puts up as a hero's charge rams it (`RamDef`): 1 by default, a slammer and a boss more */
   heft?: number;
   /** how it gets out of an attack it sees coming */
@@ -635,6 +648,9 @@ export interface ActionState {
 export interface AnimState {
   t: number;
   dt: number;
+  /** how far a cutscene holds him at rest, his weapon put away (0 to 1): what glows in his hands for a fight lets go
+   *  (the mage's arcana, round 23: Kenneth's "green outlined hand" in the ruins' waking) */
+  calm?: number;
   phase: number;
   move: number;
   moveDir?: number;
@@ -652,6 +668,8 @@ export interface AnimState {
   dead: number;
   /** a boss with a fight in phases (`EnemyDef.bossKit`): what its model shows of it */
   boss?: BossLook;
+  /** a kneeling guardian's eyes and runes lit before it wakes (0 to 1: the Deep's intro, game/trialIntro.ts) */
+  kindle?: number;
   charge?: number;
   /** a bow's hero: how many arrows are on the string (`Player.nocked`) */
   nocked?: number;
@@ -720,6 +738,9 @@ export interface Model {
   arrowHead?: Node;
   /** skeleton, for humanoid models */
   joints?: Joints;
+  /** what a hero holds and carries (his weapons' roots, a shield, a quiver), put away as he floats
+   *  (entities/floatPose.ts) */
+  readonly carried?: readonly Node[];
   /** the nodes its pose moves beyond its `joints`, by name (the witch's skirt, ribbons, orb...), as `lab posetape`
    *  writes its rig */
   poseParts?: Readonly<Record<string, Node | readonly Node[]>>;

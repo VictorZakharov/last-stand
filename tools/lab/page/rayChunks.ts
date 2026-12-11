@@ -47,6 +47,8 @@ function trianglesOf(geometry: Geometry): Uint32Array {
 class Chunk extends Mesh {
   constructor(geometry: Geometry, material: Material, private readonly of: Mesh) {
     super(geometry, material);
+    // (named as the mesh it was cut from, so a hit on it says what was met)
+    this.name = of.name;
   }
 
   // (its own until it's handed the mesh, read as its constructor runs)

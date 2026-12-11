@@ -19,6 +19,7 @@ import { choirTogether } from './coopChoir.mjs';
 import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
 import { heroesStrikeEachOther } from './coopHeroFire.mjs';
+import { colossusOnBothScreens } from './coopColossus.mjs';
 import { marksOnBothScreens } from './coopMarks.mjs';
 import { aleBesidePartner, drinkTogether, tavernRecovery } from './coopTavern.mjs';
 import { fightDuel } from './coopDuel.mjs';
@@ -856,6 +857,9 @@ export async function runCoop(side, options) {
     throw labError('coop: hero-fire runs alone, on a pair');
   }
   if (scenarios?.includes('choir') && scenarios.length !== 1) throw labError('coop: choir runs alone, in the crypt');
+  if (scenarios?.includes('colossus') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: colossus runs alone, on a pair (--class warrior)');
+  }
   if (scenarios?.includes('marks') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: marks runs alone, on a pair');
   }
@@ -1009,7 +1013,8 @@ export async function runCoop(side, options) {
     }
     // The hidden-host canary needs the ordinary startup to reach an unheld countdown, and hero-fire's a countdown no
     // wave has come in yet.
-    const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks');
+    const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks')
+      && !scenarios?.includes('colossus');
     const start = await startTogether(pair, { ping, jitter }, lines, startCanary);
     const casting = start.free ? 'free casting' : 'a run\'s costs and cooldowns';
     lines.push(`the guest practising in its lobby as the host started; in the run: ${casting}`);
@@ -1027,6 +1032,11 @@ export async function runCoop(side, options) {
     if (scenarios?.length === 1 && scenarios[0] === 'hero-fire') {
       // (friendly fire between the heroes, in the run's countdown: node/coopHeroFire.mjs)
       problems.push(...await heroesStrikeEachOther(pair, callPage, lines, { canary }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'colossus') {
+      // (the guest's Colossus Form on both screens, in the run's countdown: node/coopColossus.mjs)
+      problems.push(...await colossusOnBothScreens(pair, callPage, lines, { canary }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'marks') {

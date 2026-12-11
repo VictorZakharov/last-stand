@@ -16,6 +16,7 @@ import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
 import { endRun } from '../game/run';
 import { COOP } from '../data/balance';
+import { COLOSSUS } from '../data/colossusForm';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import type { FightStart } from '../net/fightServer';
 import { HeroCopy } from './heroCopy';
@@ -58,7 +59,7 @@ export interface PeerState {
 }
 
 /** a game's state, as much of it as the server reads (`StateMsg` in net/session.ts) */
-interface StateReport { x?: number; z?: number; run?: number; rs?: number; l?: number }
+interface StateReport { x?: number; z?: number; run?: number; rs?: number; l?: number; cs?: number }
 
 /** One room's hero held here, by its peer id. */
 interface Seat { copy: HeroCopy; seen: boolean }
@@ -127,6 +128,8 @@ function placed(seat: Seat, m: StateReport): void {
   const copy = seat.copy;
   if (typeof m.x === 'number' && typeof m.z === 'number') copy.pos.set(m.x, 0, m.z);
   copy.raising = typeof m.rs === 'number' ? m.rs : -1;
+  // (Colossus Form's seconds left: his slams held to their bound till then, combat/hitMost.ts)
+  if (typeof m.cs === 'number' && m.cs > 0) copy.slamsUntil = G.time + Math.min(m.cs, 60) + COLOSSUS.heardFor;
   if (m.run === 1) seat.seen = true;
   copy.away = seat.seen && m.run !== 1;
 }

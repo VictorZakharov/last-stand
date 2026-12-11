@@ -21,8 +21,10 @@ import { resolveWorld } from '../world/collision';
 import { groundHeight } from '../world/ground';
 import { particles, col } from '../fx/particles';
 import { clearEffects } from '../fx/effects';
+import { releaseFlashes } from '../fx/lights';
 import { clearProjectiles } from '../combat/projectiles';
-import { clearFloaters } from '../ui/floaters';
+import { clearFloaters, floatText } from '../ui/floaters';
+import { emit } from '../events';
 import { rand } from '../util';
 import { chronicleOf, favouriteSkill } from './chronicle';
 import { arrangementOf } from '../loot/decor';
@@ -31,8 +33,34 @@ import { readyingWhile, whenWarm, type Progress } from './warm';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
 import { PIPELINES, AHEAD, pipelinesReady } from '../engine/pipelinesAside';
-import type { Board, RecordsShown } from '../world/rooms';
+import type { Board, RecordsShown, Room } from '../world/rooms';
 import type { Profile } from '../types';
+import { trialFoe } from './trialState';
+
+/** a room's bus line: the hero came into room `id` (game/trialsQuest.ts: the stone chamber found) */
+declare module '../events' {
+  interface GameEvents {
+    /** a room come into (`from`: the room he was in, null from the village) */
+    roomEntered: [id: RoomId, from: RoomId | null];
+    /** a room left for the village (`quiet`: a run's start or a party's spawn takes him out, not its way out) */
+    roomLeft: [id: RoomId, quiet: boolean];
+  }
+}
+
+/** what keeps a room's way in shut, by its owner (`lockRoom`): the line said as it's used, or null when it opens */
+const locks: Partial<Record<RoomId, () => string | null>> = {};
+/** Room `id`'s way in shut while `why` says a line (the stone chamber's crack, until Hollis's quest has begun:
+ *  game/trialsQuest.ts). A co-op guest joined to a host inside is let in all the same (`joinInRoom`). */
+export function lockRoom(id: RoomId, why: () => string | null): void { locks[id] = why; }
+/** what a lock says when it shut the way and did its own thing with the use (the sunken door's key turned, a
+ *  cutscene begun: game/ruinsWake.ts), so nothing is floated over him */
+export const LOCK_HANDLED = '\u0000handled';
+
+/** what a room reached from another does as its way out is used, by its owner (`backFrom`) */
+const backs: Partial<Record<RoomId, () => void>> = {};
+/** Room `id`'s way out (one reached from another room, `House.from`: the Guardian's Deep) done by `back` (the trial
+ *  called off and the hero put back before the stone: game/trialRise.ts), not by going out into the village. */
+export function backFrom(id: RoomId, back: () => void): void { backs[id] = back; }
 
 /** what's told as the hero goes in or out (main.ts: the panels put away, co-op told) */
 let told: (room: RoomId | null) => void = () => undefined;
@@ -110,8 +138,9 @@ const seating = new Map<RoomId, Promise<void>>();
  * one walk in two, the room's warm-up having shown the page only where he was seated before it).
  */
 function folkComing(id: RoomId, bar = true): Promise<void> | null {
-  const room = G.arena.rooms[id];
-  if (!room.seatFolk || seated.has(id)) return null;
+  // (a room built only as it's first needed may not be yet: it has no folk)
+  const room = G.arena.rooms[id] as Room | undefined;
+  if (!room?.seatFolk || seated.has(id)) return null;
   let coming = seating.get(id);
   if (!coming) {
     const build = async (progress: Progress): Promise<void> => {
@@ -162,13 +191,15 @@ export function seatEveryFolk(): Promise<void> {
 }
 
 /** Whether every house's folk are seated (the lab's boot waits for it with every need). */
-export const everyFolkSeated = (): boolean => ROOM_IDS.every((id) => !G.arena.rooms[id].seatFolk || seated.has(id));
+export const everyFolkSeated = (): boolean =>
+  ROOM_IDS.every((id) => !(G.arena.rooms[id] as Room | undefined)?.seatFolk || seated.has(id));
 
 /** Put the hero inside room `id` immediately (`rooms` must already be warm), in by its door from the village (a room
  *  within another's, by the doorway from that one: a partner joining him there, a harness). `slot`: party slot (0 for
  *  solo entry). */
 function goIntoRoom(id: RoomId, slot = 0): void {
   if (G.mode !== 'menu' || roomHere() === id) return;
+  const from = roomHere();
   const at = insideOf(id);
   // (already in its house: only stood in that room of it, as the scene stands)
   if (sameScene(roomHere(), id)) {
@@ -186,8 +217,9 @@ function goIntoRoom(id: RoomId, slot = 0): void {
     circletOnShow([...arrangementOf(G.profile).values()].includes('circlet'));
   }
   if (rooms.includes('home')) writeHome();
-  // (his zoom reset as he comes into a house, each view's: from above the village's own, held to the room's range)
-  holdZoom({ ...ROOM_ZOOM, boom: ROOM_BOOM });
+  // (his zoom reset as he comes into a house, each view's: from above the village's own, held to the room's range,
+  // a house's own where it has one: the Trials' chamber is wider)
+  holdZoom({ ...(HOUSES[id].zoom ?? ROOM_ZOOM), boom: ROOM_BOOM });
   setZoom(CAMERA.lobbyZoom);
   if (slot > 0) {
     const [ox, oz] = JOIN_SPOTS[(slot - 1) % JOIN_SPOTS.length];
@@ -197,9 +229,18 @@ function goIntoRoom(id: RoomId, slot = 0): void {
     at.z = pos.z;
   }
   placeHero(at);
-  // (the dust of its door, which a doorway hasn't)
-  if (!HOUSES[id].within) doorPuff(0, at.z + ENTER_IN - 0.4);
+  // (the dust where he came in by, the door's inside or the way he came down: a doorway has none)
+  const by = HOUSES[id].out?.at;
+  if (!HOUSES[id].within) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
   told(roomHere());
+  emit('roomEntered', id, from);
+}
+
+/** The hero put in room `id` now, where a hero coming in stands (`insideOf`), from the village or another room: no
+ *  lock asked and no warm-up waited for (the Trial's way between the stone chamber and the Guardian's Deep, whose
+ *  readying is its own: game/trialRise.ts). */
+export function intoRoomNow(id: RoomId): void {
+  goIntoRoom(id);
 }
 
 /** whether a harness keeps what the village has going as a room is shown, as it was */
@@ -221,15 +262,26 @@ function leaveTheVillageBehind(): void {
   for (const p of G.players) p.standDown();
   clearProjectiles();
   clearEffects();
+  releaseFlashes();
   particles.clear();
   clearFloaters();
 }
 
-/** The hero into house `id`'s room (its programs warmed first, under the loading bar if they aren't yet). */
-export const enterRoom = whenWarm(['rooms'], (id: RoomId): void => {
+const enterWarm = whenWarm(['rooms'], (id: RoomId): void => {
   pendingJoin = null;
   withFolk(id, () => goIntoRoom(id));
 }, (id: RoomId) => `Opening ${HOUSES[id].name}`);
+
+/** The hero into house `id`'s room (its programs warmed first, under the loading bar if they aren't yet); a way in
+ *  still shut (`lockRoom`) says so over him, and nothing opens. */
+export function enterRoom(id: RoomId): void {
+  const shut = locks[id]?.();
+  if (shut) {
+    if (shut !== LOCK_HANDLED) floatText(G.player.pos.x, 2.6, G.player.pos.z, shut, 'info', '#e8c27a');
+    return;
+  }
+  enterWarm(id);
+}
 
 const enterJoined = whenWarm(['rooms'], (id: RoomId, slot: number, still: () => boolean): void => {
   withFolk(id, () => {
@@ -278,7 +330,11 @@ export function enterPendingRoom(): void {
 export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   const id = roomHere();
   if (!id) return;
+  // (a room reached from another goes back into it by its way out, as its owner has it: never out to the village)
+  const back = HOUSES[id].from ? backs[id] : undefined;
+  if (back && !quiet) { back(); return; }
   G.arena.showRoom(null);
+  emit('roomLeft', id, quiet);
   showFoes(true);
   // (his own zoom given back as it was, but as a run takes him out: it sets its own)
   holdZoom(null, giveBackZoom);
@@ -296,6 +352,8 @@ function showFoes(on: boolean): void {
   // (by its dissolve: a foe drawn in its kind's crowd is drawn whatever its own meshes' visibility, and a dissolved
   // one casts no shadow)
   for (const e of G.enemies) {
+    // (the trial's foes stand in the chamber itself: game/trialFight.ts)
+    if (trialFoe(e)) continue;
     e.obj.visible = on;
     e.model.kit.u.uDissolve.value = on ? 0 : 1;
   }

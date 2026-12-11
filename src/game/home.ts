@@ -15,8 +15,19 @@ const OWN_INDICES = OWN_ROOMS.map((id) => ROOM_IDS.indexOf(id) + 1);
 /** Whether a room said by number (as `StateMsg.rm` says it) is in a player's own house. */
 export const inOwnHouse = (room: number | undefined): boolean => room !== undefined && OWN_INDICES.includes(room);
 
-/** The room a joining guest follows the host into: none for a room of the host's own house, which is his alone. */
-export const followedInto = (room: RoomId | null): RoomId | null => (room && OWN_ROOMS.includes(room) ? null : room);
+/** The rooms each player is in a copy of his own: his house's, and the Trials' cave (round 23, Kenneth: "each party
+ *  member has their own cave instance"): the stone chamber and the Guardian's Deep, where each game wakes its own
+ *  stone and fights its own trial (its foes the game's own, as every lobby foe is: game/trialFight.ts), so a partner
+ *  there is shown to no one, met by none of our guardians (an away hero is no foe's target) and followed by no
+ *  joiner. Unlike the house, a partner gone down is still named over the stair (`partnersInHouses`). */
+const ALONE_ROOMS: readonly RoomId[] = [...OWN_ROOMS, 'trials', 'trialsDeep'];
+const ALONE_INDICES = ALONE_ROOMS.map((id) => ROOM_IDS.indexOf(id) + 1);
+
+/** Whether a room said by number (as `StateMsg.rm` says it) is one each player is in alone (`ALONE_ROOMS`). */
+export const aloneIn = (room: number | undefined): boolean => room !== undefined && ALONE_INDICES.includes(room);
+
+/** The room a joining guest follows the host into: none for a room the host is in alone (his house, the cave). */
+export const followedInto = (room: RoomId | null): RoomId | null => (room && ALONE_ROOMS.includes(room) ? null : room);
 
 /** Whether room `room` is one of the player's house's (the tutorial's tracker stays up in both). */
 export const inOwnHouseRoom = (room: RoomId): boolean => OWN_ROOMS.includes(room);

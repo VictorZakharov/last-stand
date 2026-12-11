@@ -11,12 +11,19 @@ import quietBeginnings from '../audio/music/quiet-beginnings.mp3?url';
 import shadowedDusk from '../audio/music/shadowed-dusk.mp3?url';
 import sunlitBattle from '../audio/music/sunlit-battle.mp3?url';
 import cryptMotif from '../audio/music/crypt-motif.mp3?url';
+import caveShaft from '../audio/music/cave-shaft-of-light.mp3?url';
+import cavePulse from '../audio/music/cave-deep-stone-pulse.mp3?url';
+import ruinsAwakening from '../audio/music/ruins-awakening.mp3?url';
+import chamberAwakening from '../audio/music/chamber-awakening.mp3?url';
+import ruinsWaiting from '../audio/music/ruins-waiting.mp3?url';
 
 /** the music's level under the effects' */
-const LEVEL = 0.32;
+export const MUSIC_LEVEL = 0.32;
+const LEVEL = MUSIC_LEVEL;
 const URLS: Record<TrackId, string> = {
   'quiet-beginnings': quietBeginnings, 'shadowed-dusk': shadowedDusk, 'sunlit-battle': sunlitBattle,
-  'crypt-motif': cryptMotif,
+  'crypt-motif': cryptMotif, 'cave-shaft-of-light': caveShaft, 'cave-deep-stone-pulse': cavePulse,
+  'ruins-awakening': ruinsAwakening, 'chamber-awakening': chamberAwakening, 'ruins-waiting': ruinsWaiting,
 };
 
 /** What the music should be now: the track that plays (none: silence), how it fades in and out where it plays,
@@ -67,6 +74,7 @@ class Track {
     if (!this.source) return this.offset;
     const [start, end] = TRACKS[this.id].loop;
     const at = this.offset + ctx.currentTime - this.startedAt;
+    if (TRACKS[this.id].once) return Math.min(at, this.buffer?.duration ?? at);
     return at < end ? at : start + ((at - start) % (end - start));
   }
 
@@ -75,7 +83,7 @@ class Track {
     const [start, end] = TRACKS[this.id].loop;
     this.source = ctx.createBufferSource();
     this.source.buffer = this.buffer;
-    this.source.loop = true;
+    this.source.loop = !TRACKS[this.id].once;
     this.source.loopStart = start;
     this.source.loopEnd = end;
     this.source.connect(this.gain);
@@ -101,8 +109,15 @@ class Track {
     if (wanted && !this.source && !document.hidden) this.play(ctx, this.offset);
     const step = dt / (wanted ? this.fade.in : this.fade.out);
     this.level = Math.max(0, Math.min(1, this.level + (wanted ? step : -step)));
-    if (this.gain) this.gain.gain.value = LEVEL * this.level * this.level;
+    if (this.gain) this.gain.gain.value = LEVEL * (TRACKS[this.id].gain ?? 1) * this.level * this.level;
     if (this.level === 0) this.stop(ctx);
+  }
+
+  /** Cued from its top (a cutscene's start): stopped, to play from 0 as it's next wanted, heard at once. */
+  cue(ctx: AudioContext): void {
+    this.stop(ctx);
+    this.offset = 0;
+    this.level = this.buffer ? 1 : 0;
   }
 
   /** What it does now (for the lab). */
@@ -148,6 +163,25 @@ export function updateMusic(dt: number, wanted: MusicWanted): void {
     track.step(ctx, dt, track.id === wanted.track, wanted.fade);
     if (track.id !== wanted.track && !wanted.ready.includes(track.id)) track.release(ctx);
   }
+}
+
+/** A track cued from its top (a cutscene's: `TrackDef.once`), heard at once as it's next wanted. */
+export function cueMusic(id: TrackId): void {
+  const ctx = audioContext();
+  if (ctx) tracks[id].cue(ctx);
+}
+
+/** Whether a track is decoded and the music can be heard (a cutscene starts with its track only then). */
+export function musicReady(id: TrackId): boolean {
+  const ctx = audioContext();
+  return !!ctx && ctx.state === 'running' && tracks[id].buffer !== null;
+}
+
+/** Where a track plays now on the music's clock (s), or null while it isn't playing: a cutscene cut to it follows
+ *  it, so its shots fall on the music's beats whatever the frames do. */
+export function musicClock(id: TrackId): number | null {
+  const ctx = audioContext();
+  return ctx && tracks[id].playing ? tracks[id].position(ctx) : null;
 }
 
 /** What a track does now (for the lab's `music`). */

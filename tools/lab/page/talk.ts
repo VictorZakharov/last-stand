@@ -14,6 +14,7 @@ import { SCHOLAR_DESK } from '../../../src/data/houses/library';
 import { G } from '../../../src/state';
 import { cameraYaw, faceCamera } from '../../../src/core/renderer';
 import { villageObject } from '../../../src/game/village';
+import type { VillageObject } from '../../../src/data/village';
 import { scholarTalk } from '../../../src/world/houses/library';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { peekProfile } from '../../../src/loot/profile';
@@ -152,6 +153,10 @@ function layoutProblems(state: string): string[] {
     const { x, y } = middle(b);
     if (within(r) && elementUnder(x, y)?.closest('.tk-reply') !== b) problems.push(`talk (${state}): the reply "${name}" isn't the element at its middle`);
   }
+  // (the numbers read 1, 2, 3... as the buttons are drawn, row by row: a card once read 1, 5, 6 over 2, 3, 4, and the
+  // keys' focus, counted among the buttons as drawn, lit another than the one pressed)
+  const drawn = numbersAsDrawn();
+  if (drawn.some((key, i) => key !== String(i + 1))) problems.push(`talk (${state}): the replies are numbered ${drawn.join(', ')} as drawn, not in order`);
   return problems;
 }
 
@@ -182,6 +187,50 @@ async function frameCost(lab: Lab): Promise<{ mean: number; worst: number }> {
   }
   times.sort((a, b) => a - b);
   return { mean: times.reduce((a, b) => a + b, 0) / times.length, worst: times[times.length - 1] };
+}
+
+/** the best wave that offers Hollis's Trials (data/trials.ts' `TRIALS_WAVE`) */
+const TRIALS_SEEN = 15;
+/** the reply the mouse is moved over, as numbered on the card */
+const HOVERED = '5';
+
+/** The reply buttons as drawn, row by row, each by its number. */
+function numbersAsDrawn(): string[] {
+  const rows = replyButtons().map((b) => ({ key: b.querySelector('.k')?.textContent ?? '', at: boxOf(b) }));
+  rows.sort((a, b) => Math.round(a.at.top) - Math.round(b.at.top) || a.at.left - b.at.left);
+  return rows.map((row) => row.key);
+}
+
+/** The number of the reply the card shows lit (its keys' focus, as a hover shows it), or none. */
+const litNumber = (): string =>
+  document.querySelector('#talk .tk-reply.focus .k')?.textContent ?? 'none';
+
+/** Hollis's card past wave 15: the Trials' replies offered, every number in order as drawn, and the mouse over the
+ *  reply numbered `HOVERED` lighting that one; pictured, then put away. */
+async function hollisTrials(lab: Lab, him: VillageObject, problems: string[]): Promise<{ lines: string[]; moment: Pictured }> {
+  const lines: string[] = [];
+  nodded = scholarTalk.lines;
+  await useByE(lab, him, problems);
+  await lab.step(10);
+  const drawn = numbersAsDrawn();
+  lines.push(`past wave ${TRIALS_SEEN}: offered ${offered()}`, `  numbered as drawn: ${drawn.join(', ')}`);
+  problems.push(...layoutProblems('the Trials offered'));
+  if (!replyButtons().some((b) => b.querySelector('.tx')?.textContent === 'The ruins behind the hall?')) {
+    problems.push('talk: past wave 15 Hollis offered no way into the Trials');
+  }
+  const hovered = replyButtons().find((b) => b.querySelector('.k')?.textContent === HOVERED);
+  if (!hovered) problems.push(`talk: no reply numbered ${HOVERED} on Hollis's card (${offered()})`);
+  else {
+    await lab.mouseTo(await drawnMiddle(lab, hovered));
+    await lab.step(3);
+    const lit = litNumber();
+    lines.push(`  the mouse over reply ${HOVERED}: reply ${lit} lit`);
+    if (lit !== HOVERED) problems.push(`talk: the mouse over reply ${HOVERED} lit reply ${lit}`);
+  }
+  const moment = await lab.screen('talk-hollis-trials', [`past wave ${TRIALS_SEEN}: the Trials' replies, the mouse over ${HOVERED}`]);
+  await lab.step(1, () => ({ keys: ['escape'] }));
+  await lab.step(5);
+  return { lines, moment };
 }
 
 /** Odo's talk at his counter, his replies picked by the arrows and Enter, the mouse and a number's key: each must open
@@ -367,10 +416,21 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     lines.push(`past wave 10: ${shownLine(brief)}`, `  says: ${saysText()}`, `  offered: ${offered()}`);
     problems.push(...shownProblems(brief), ...layoutProblems('the briefing'));
     moments.push(await lab.screen('talk-briefing', ['past wave 10: the briefing and its reply, no click between']));
+    // (the hunt's thread asked into first: his talk is one conversation, round 25)
+    const work = replyNamed('What kind of work?', problems);
+    if (work) await lab.tap(await drawnMiddle(lab, work));
+    await lab.step(5);
     const take = replyNamed('I’ll find them all.', problems);
     if (take) await lab.tap(await drawnMiddle(lab, take));
     await lab.step(5);
     if (talkOpen()) problems.push('talk: the hunt tapped left the talk open');
+
+    // --- past wave 15: the Trials' replies with the hunt's and the chat's, numbered as drawn, and the mouse over the
+    // fifth lighting the fifth (Kenneth, in a preview: his card drew 1, 5, 6 over 2, 3, 4, and a hover on 5 lit another)
+    Object.assign(G.profile.records, { bestWave: TRIALS_SEEN });
+    const trials = await hollisTrials(lab, him, problems);
+    lines.push(...trials.lines);
+    moments.push(trials.moment);
 
     // --- talked to before his portrait is made, its first try failing: a spinner in the oval, then his face, and
     // never a drawing (from play: the card showed a cartoon of him where his picture came back empty) ---

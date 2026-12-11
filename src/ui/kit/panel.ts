@@ -21,7 +21,7 @@ import { isScrolling } from './scroll';
 import { overChanged } from '../../engine/frameChanged';
 import { differs, sameStyle } from './panelCompare';
 import { overFrame } from '../../core/renderer';
-import { LAYERS, layer, makingScreen, placedBefore, screenNow } from './panelLayers';
+import { LAYERS, everyLayer, layer, layerAloneNow, makingScreen, placedBefore, screenNow } from './panelLayers';
 export { LAYERS, everyLayer, layer } from './panelLayers';
 import {
   beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayRestale, paintMissed,
@@ -951,6 +951,23 @@ function rescaleAhead(canvas: HTMLCanvasElement): void {
   uiLayout();
 }
 
+/** whether the layers were last left with one alone shown (`layerAlone`), to show them all again after */
+let layersAlone = false;
+
+/** The screen shown or hidden for the frame: hidden with a layer alone (a cutscene's skip prompt), the screen shows
+ *  and every other layer is left out, put back once the panels show again. */
+function showLayers(screen: Panel, shown: boolean): void {
+  const alone = shown ? null : layerAloneNow();
+  screen.show(shown || alone !== null);
+  if (alone !== null) {
+    for (const [z, each] of everyLayer()) each.show(z === alone);
+    layersAlone = true;
+  } else if (layersAlone) {
+    for (const [, each] of everyLayer()) each.show(true);
+    layersAlone = false;
+  }
+}
+
 /** Every panel brought up to date before the engine's frame (the screen's size and ratio, each text painted), all
  *  of them shown or not. */
 function refreshPanels(shown: boolean): void {
@@ -965,7 +982,7 @@ function refreshPanels(shown: boolean): void {
   if (!screen) return;
   const across = pixelsWide(canvas);
   uiScreen(innerWidth, innerHeight, across / Math.max(1, innerWidth));
-  screen.show(shown);
+  showLayers(screen, shown);
   // (shown again after a draw apart, which faded it out: `hidePanels`)
   screen.look({ opacity: 1 });
   const ratio = G.renderer.getPixelRatio();

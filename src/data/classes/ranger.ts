@@ -18,6 +18,8 @@ const ranger: ClassDef = {
   aura: { light: 0xc9d993, intensity: 0.45, drawn: true },
   // (an arrow nocked between shots, back in the quiver after 3 s without one; the next shot takes one out first)
   quiver: { fetch: 0.8, idle: 3 },
+  // (his tunic's hem flares with his stride: at ease in a cutscene his hands hang wider, or its edge met his knuckles)
+  restArmsOut: 0.14,
   base: { life: 1050, energy: 360, lifeRegen: 5, energyRegen: 20, moveSpeed: 7, crit: 8, critDmg: 60, armor: 6, resist: 0 },
   skills: [
     {
@@ -58,6 +60,17 @@ const ranger: ClassDef = {
       // `lab rainreach` holds it against every foe's numbers.)
       damage: 170, missiles: 24, radius: 4.2, range: 18, minRange: 9.5,
       icon: { glyph: '⇊', color: '#6f9bff' },
+    },
+    {
+      key: '3', impl: 'moonleap', name: 'Moonleap',
+      desc: 'Hold to choose where to land, up to 22 metres away; let go to spring into a long, slow leap there, 4 seconds in the air as though the moon pulled at you. Only you are slowed: the fight goes on beneath you, and your bow draws twice as fast. Up to 6 Nockshots loosed at a foe while you float become moon arrows that seek its head: a headshot, always a critical hit (a boss takes a sharper chance of one instead). Foes\' blows and slams miss you up there, but bolts still reach you. You land only where you could stand.',
+      // (Kenneth's: "a very long superhero style jump in slow mo... in that time you have time to hit enemies, while the
+      // arrow helps aim on its own for headshots". Listed before Snarebloom, which stays key 3's default: a class's
+      // defaults take the last skill listed for a key. 6 arrows: a Nockshot drawn to full and reloaded twice as fast
+      // in its 4 s; a 30 s cooldown, as it's a leap away from danger and a volley of sure crits at once)
+      tags: ['movement', 'physical'], cost: 40, cooldown: 30, castTime: 0, aimed: true, ripsThrough: true,
+      range: 22, duration: 4, missiles: 6,
+      icon: { glyph: '☾', color: '#bcd7ff' },
     },
     {
       key: '3', impl: 'snarebloom', name: 'Snarebloom Arrow',

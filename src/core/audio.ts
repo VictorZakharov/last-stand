@@ -152,9 +152,14 @@ export function setVolumes(change: Partial<Volumes>): void {
 
 /** The shared context (null before boot or where WebAudio is missing), for the music (`core/music.ts`). */
 export const audioContext = (): AudioContext | null => live;
+/** How many live voices are held with no end set now (tools/lab `hushed`). */
+export const heldVoices = (): number => budget.held();
 
 /** Where the music plays into: its own volume, then the master's (null before boot or where WebAudio is missing). */
 export const musicOutput = (): AudioNode | null => mix?.music ?? null;
+/** Where the effects play into: their master, at its level and the Effects slider's (null before boot): the sounds
+ *  played from a file go through it too (`core/samples.ts`). */
+export const effectsOutput = (): GainNode | null => mix?.effects ?? null;
 
 /** The effects played into `c` until the returned function puts the game's own back: made there as the game makes
  *  them, through a master, a compressor and a hall of their own at the default level. The lab's `sound` renders them
@@ -164,6 +169,46 @@ export function playInto(c: BaseAudioContext): () => void {
   last = {};
   wire(c);
   return () => ({ ctx, master, noiseBuf, crackleBuf, arcBuf, hall, last } = kept);
+}
+
+/** A recorded clip's bytes (the owner's, `core/clips.ts`) decoded in the game's context: null where it has none. */
+export async function decodeClip(bytes: ArrayBuffer): Promise<AudioBuffer | null> {
+  return live ? live.decodeAudioData(bytes) : null;
+}
+
+/** How a clip plays: its level (1 as recorded), its rate (pitch and pace together), the stretch it loops (s, its
+ *  file's own: it starts there), its fade in (s), its share sent to the hall, and how long after now it starts (s). */
+export interface ClipPlay { gain?: number; rate?: number; loop?: [number, number]; fadeIn?: number; wet?: number; delay?: number }
+/** A clip playing: when it starts by the context's clock (s), and `end`, its fade out over `fade` s, stopped after. */
+export interface ClipPlaying { at: number; end(fade: number): void }
+
+/** `buffer` played through the effects as a voice is (their level, compressor and volume, a send to the hall), counted
+ *  in the live mix's budget: null where nothing plays. */
+export function playClip(buffer: AudioBuffer, o: ClipPlay = {}): ClipPlaying | null {
+  const c = ctx;
+  if (!c || !master) return null;
+  const t = c.currentTime + (o.delay ?? 0), gain = o.gain ?? 1, rate = o.rate ?? 1;
+  const out = c.createGain();
+  if (o.fadeIn) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(gain, t + o.fadeIn); } else out.gain.value = gain;
+  out.connect(master);
+  const send = c.createGain(); send.gain.value = o.wet ?? 0.2;
+  out.connect(send).connect(space());
+  const src = c.createBufferSource(); src.buffer = buffer; src.playbackRate.value = rate;
+  if (o.loop) { src.loop = true; src.loopStart = o.loop[0]; src.loopEnd = o.loop[1]; }
+  src.connect(out);
+  src.onended = () => { out.disconnect(); send.disconnect(); };
+  src.start(t, o.loop ? o.loop[0] : 0);
+  const playing = c === live ? budget.add(1, o.loop ? Infinity : t + buffer.duration / rate) : undefined;
+  return {
+    at: t,
+    end(fade: number): void {
+      const n = Math.max(c.currentTime, t);
+      out.gain.cancelScheduledValues(n); out.gain.setValueAtTime(Math.max(out.gain.value, 0.0001), n);
+      out.gain.exponentialRampToValueAtTime(0.0001, n + fade);
+      src.stop(n + fade + 0.02);
+      if (playing) playing.until = Math.min(playing.until, n + fade + 0.02);
+    },
+  };
 }
 
 /** whether a sound of this name played within `ms` (by the context's own clock, which an offline render keeps too) */

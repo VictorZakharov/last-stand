@@ -1227,6 +1227,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // sheet through his eyes, the loudest thing on the screen by day: from play, "mage hands are the worst")
     if (st.over) { handGlow.setScalar(0); handBody.setScalar(0); }
     if (armed && !st.over) { handGlowR.setScalar(0); handBodyR.setScalar(0); } else { handGlowR.copy(handGlow); handBodyR.copy(handBody); }
+    // (held at rest by a cutscene his arcana lets go, both hands: it read as a green outlined hand, round 23)
+    const calm = 1 - (st.calm ?? 0);
+    if (calm < 1) { handGlow.multiplyScalar(calm); handBody.multiplyScalar(calm); handGlowR.multiplyScalar(calm); handBodyR.multiplyScalar(calm); }
     // (each hand's emissive a colour of its materials' own: copied, not shared)
     shineL();
     shineR();
@@ -1600,7 +1603,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
 
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, palm, height: 2.0,
-    cloths,
+    cloths, carried: [staff, book],
     // (the longcoat, the shirt's red at the throat and the linings: his oxblood)
     dye: new Dye('red').cloth(coat, coatD, shirt, lining, hoodLining),
     setHair: head.setHair,

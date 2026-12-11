@@ -51,6 +51,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   passed 60k characters again: read it before changing one of them.
 - `behind.ts`, `villageBuiltBehind.ts`: the browser let go every frame of the building, not only frames with no piece built: the guide's pictures, queued behind the heroes, wait a piece a frame for a boss's file to load and for the card's fence, both on the browser's own time, and stepped without a break they spun the 1200 (1500) frames away ("still building", on main too). What's left queued is named (`queuedBehind`), and the guide's slowest pieces said: the mage's picture staged, shrunk and asked to compile in one piece was 31 to 34 ms, now a frame each. `hallBuiltBehind` builds them all again once where a frame's building passed 30 ms, and fails only if that build does too: on the lent laptop held to 86% of its clock with 8 sessions at once, the hall mage's piece 84 took 78 ms once, its other pieces 23 ms at most, where here it's not among the 8 slowest (all under 10 ms): a pause landing in one piece, not its work, which is slow both times.
 - `bossWave.ts`: what the game's own clock brings (a boss's rise, as the wave's first group would reach him) is waited for by the game's time (`stepUntilInGame`, 120 s of it), what the browser's brings (a warm-up's links) by the browser's: waited for by the browser's 60 s, on a shared PC and on the lent laptop with 8 sessions at once the Twins "never came" with nothing readying, and came run alone. Its error says the run as it stands (its phase, the boss's time to come, the foes come, the hero).
+- `browserTurns.ts`: frames stepped with the browser let go after each (`untilOnBrowserTime`), for a wait on work
+  done in the browser's own time: since Begin readies the Deep under the dark (fea6c4989), the way holds dark till
+  its build and warm-ups are done, and `lab trialfight` and `lab trialshots` waited with `lab.until`, which never
+  yields: the Deep was never built and the trial never came on, in the lab alone (a player's browser runs its tasks
+  between frames).
 - `budgetSources.ts`, `budgetLines.ts`: `cast`'s canary for the budget's breakdown is a white ball (`lab canary:
   glare`) stood in the camera's sight at the middle of a sixteenth, in a run of its own: at the skill's aim 8 m ahead
   it stood inside the crypt's wall, 3 m ahead of him his body hid it over the shoulder, at the screen's middle four
@@ -60,6 +65,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
+- `chamberBright.ts`, `chamberWake.ts`, `deepIntro.ts`, `discovery.ts`, `guardianWake.ts`, `masonryLaid.ts`, `rubbleAside.ts`,
+  `ruinsPieces.ts`, `ruinsWake.ts`, `sceneMotion.ts`, `sceneSkip.ts`, `sealedDoor.ts`, `shardSpin.ts`, `stoneTurns.ts`,
+  `trialBegin.ts`, `trialCamera.ts`, `trialGlow.ts`, `trialRocks.ts`, `trialShots.ts`, `trialStatues.ts`, `trialTunnel.ts`,
+  `walkHands.ts`: the Trials' cutscenes' and places' checks are [`TRIALS.md`](TRIALS.md), moved out of this file as it passed
+  60k characters again (round 28): read it before changing one.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw
   at its first draw; a canary of a three material of its own (sheen, iridescence) makes no pipeline of its own there,
@@ -78,6 +88,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   a card edge on to the sun as a line of cells. A place with no sun or no crown that casts from a shape of its own
   is a problem (nothing read), and the command refuses `--shade` where no scenario stands among trees.
 - `curioSaves.ts`: `lab curiosave` reads the slot's curios after each step three ways (`G.profile`, every save let go and read again as a reload reads it, the house walked into) against what the step kept. Another tab's write is played as the browser sends it, its `storage` event with its new and old value (`heardFromAnotherTab`): made with its key alone, a listener that reads `newValue` heard nothing, and the fix read as no fix. A slot's heroes are read and cleared by `peekProfile(id, slot)`: `loadProfile` reads the slot in play alone.
+- `cutsceneCamera.ts`: a cutscene's camera read frame by frame (`cameraFrames`, `cameraMotion`): its turn's speed,
+  acceleration and jerk (each rate a mean of three frames, as one frame's read is mostly the clock's rounding), its
+  move's speed and acceleration, the frames it jumps, and the hero's facing, held to `CAMERA_MOST` (45 degrees a
+  second, 120 a second squared, 1500 cubed; 9 m/s, 14 m/s squared). A step into or out of a frame dark past 0.92 is a
+  cut through black, counted and not judged; the hero's facing is not read while he shrinks into the stone (his
+  spin there is the black hole's). Written apart from `trialCamera.ts` so any scene's check can take it (the biome
+  intros' had none). Its fastest turns are named with their moments (`peaks`), which found the chamber's tracking
+  shot.
 - `darkSpecks.ts`, `upscaleSpecks.ts`: `lab upscale`'s dark specks, pixels with no light among lit ones over the
   frame's lower half. Its first ring, a mean of eight points, counted every dark line (a letter's outline, a gap
   between boards: 6,054 in a million with the fault fixed), so every point of the ring must be lit; and over the
@@ -122,6 +140,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   they're warm before he nears the hall, `--cold` or not: it says there's nothing to measure (it failed asking for
   `--cold`).
 - `haze.ts`: the weapons are the named ones a blow is measured by and whatever else a hand holds (`isHeld`: the staff, the bow): by name alone the mage's and the ranger's runs said "no weapons in the frame" with the staff filling a third of it.
+- `heroShade.ts`: `lab heroshade` builds and merges each class as a player's hero is (`HeroAsOne` on a root of its
+  own, `sync(0)`) and counts the black vertex colours in every merged slot that reads them; then the side's hero is
+  merged again (`invalidate` and the rebuild's 24 frames stepped) and his neck pictured from the front, its pixels
+  found by the `parts` look by mesh (`partAt` on `Drawn.shown`, its meshes named `neck`), not by a part's colour:
+  the engine shows a flat colour graded, and the neck's name is shared by a few meshes. From his side and from below
+  his collar hides his neck (0 pixels), so the front alone is read.
 - `houses.ts`, `housesFaces.ts`: `lab houses` hung on main, unseen, its page held in one task: the faces round a door are read by some 80 thousand rays, sent at each of the room's meshes whole, and the rooms' still parts had become merged meshes of thousands of triangles (`mergeRoom`). They go at chunks now (`rayChunks.ts`), and only those that reach the front wall, where every ray starts (`reachesFront`): 6.5 s a room, the check 61 s. While it couldn't run three more of its readings went stale, found by its canary once it ran: the chandeliers against the beams read each one's meshes, of which a merge leaves none, so it passed with nothing read (it reads `mergedParts` now, the box of each mesh a merge took, kept by `mergeStill` in dev builds, and throws where a chandelier or a ceiling has no part); the programs compiled going in were three's, none under the engine (it counts the engine's pipelines made, `PIPELINES.made`, 0 in every visit; the plant that compiled one is gone); and it found a real fault, the shop's crates' posts in their lids' top face. A check that sends thousands of rays at a place sends them at chunks, and a command's work on its page has a limit now (`COMMAND_TIMEOUT_MS` in `node/side.mjs`, 20 minutes), so one held so fails saying it.
 - `kit.ts`: `lab kit` builds the kit's pieces in the lobby, each in a colour nothing else has (magenta), and reads
   them off the engine's frame: a wrapped text's lines by its height and none of its ink past its block, a scrolling
@@ -164,6 +188,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   leak keeps is named by `--snapshots`' way from the root to a sample of each kind: grouped by the first holder alone,
   a node's holders are its own children's `parent` edges and named nothing (`node/fightHeap.mjs`, `stepsFromRoot`).
 - `minimapPictures.ts`: `lab minimap`'s pictures: the village by day and at midnight, the crypt and the Thornwood with foes stood round the hero at the minimap's reach, the Homestead's two rooms. Each is checked drawn (its box found in the frame) and inside the window, then pictured close up round that box; `--canary` puts the minimap's column away, which every stand must catch.
+- `moonleap.ts`, `moonleapSounds.ts`: the recorded sounds are read as the game starts and stops their buffer sources (`ClipTap`, the prototype's `start` and `stop` wrapped), each start's time by the game's clock with its delay added, held to the leap's moments read off the game (her aloft state's first frame and last, the mark's opacity as drawn, the battle log's headshots). The headshot's impact is its decoded buffer's first sample over a tenth of its loudest: cut at its window onset it sounded 13 ms after its hit, at its sample 2. Its sounds canary is a leap of its own (the aloft canary's leap plays no headshots): the impact 120 ms late, the float never stopped, the mark heard every frame (which fills the budget: a loose goes unplayed too).
+- `moonleap.ts`: `lab moonleap` taps Nockshots through the float with the aim on the nearest husk's drawn head, and counts headshots by the battle log's sink (`setLogSink`, set back to none as it ends), not by damage numbers. A plain arrow is told from a moon arrow by `G.projectiles`: a moon arrow is an effect, never a projectile. Its canary clears the aloft state every frame of the float.
 - `music.ts`: the village's lobby plays the hour's battleground's track (`biomeOfHour`): each round holds the hour to its battleground's (`HOUR_OF`), and the lab's own hour had the forest's lobby play the crypt's.
 - `navField.ts`: `lab navfield` makes the foes' flow fields through `flowFieldForWasm`, the one way in both sides of
   an A/B export, the player stood at each place and the game's time moved on 0.25 s a field (past a field's refresh,
@@ -323,6 +349,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   was first asked for (`PipelineAsked.booting`) it passed the bug, the village's pipelines all asked in the boot and
   none waited for (`waitedFor` now). Read the trace's notes first: the 4 pipelines `--first` first named were the
   rooms' rounds, gated by `ROOMS`, and the trace's 16 left out were the plain levels' lit ones.
+- `skillsKept.ts`: `lab skillskept` holds every skill each class lists at another commit (`--against`, origin/main;
+  read by git from its class files, `node/mainSkills.mjs`) to this tree's, from Kenneth on Moonleap: "the ability
+  that it replaces does not get removed from the game". A skill retired on purpose names its successor in the
+  class's `replaced` (Hedgeward, Snarebloom Arrow's) and passes, said: held to the fork's older main it reads so.
+  Its canary takes the class's key 3 default out of its skills and his book.
 - `sparkle.ts`: a highlight is read as what a frame drawn as it is has over the same frame with the glossy materials
   made rough (their `roughness` set and put back, no pipeline made), the eye's adaptation held for both: summed as
   the brightest pixels in each bottle's box, the first readings were a candle's flame near the camera and the HUD's
@@ -354,6 +385,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   backdrop). The backdrop is read as the engine draws it, its mean over an empty studio and its grain's reach as the
   slack. The `faces` look is a front material and a back-faces twin of each mesh: chosen by `gl_FrontFacing` in a
   patch of three's shader, every face drew alike, and the fist read as seen through from every side.
+- `swallow.ts`: `lab swallow`, Hollow Star's fall read off the drawn root (its scale and turn) frame by frame. A foe swallowed keeps its fall's record (`Enemy.swallowed`) after the game lets it go, so its end is `removed`, not the record cleared (waited for so, every run timed out at the core). Its length is the root's height over its width to the power 2/3 (stretched `long`, thinned by its root: read as the plain ratio, 2.1 read 3.1), and a body shrunk under 3% of its size is read no more (its last frame read 0 and a jump of 5.6). The player's view is pictured in a second cast of its own (`lab.screen` steps frames the measure would miss), cast over the shoulder even `--view first`, then V into the eyes: through them the hole opens at the crosshair, 18 m out, past the foes. The close-ups (`lab.picture`) frame with a narrow lens: at 9 m from the core they showed its halo alone.
+- `talkThreads.ts`: `lab talkthreads` walks Brother Hollis's talk by his card's own buttons (`talkOffered`, the replies as the card numbered them), path by path from his first node, in each state his quests stand in, and clicks each action at the end of its path. A reply is told by itself, not by its node and index: his hub's replies are one list shared by the nodes his talk opens on, and counted a node at a time, every hub reply read "never offered" at the nodes whose state hides it. The card an action leads on to (the key given) is read too, or it is a node the walk never reaches. Its canary plants a dead end and a duplicate in his nodes.
 - `tapeReplayed.ts`: `lab rust --capture` replays its tape on the page by an engine of its own (Bulwark's
   `replay_tape`, the reading its native `replay` does) and holds the objects it draws to the frame's, 90% at least,
   and every record's mesh, material and set to ones the tape handed over (`unknown`). The tape wrote the page's own
@@ -387,6 +420,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   Homestead's room from above", one picture written over the other, and `--only "Records"` found none (#1274).
 - `trail.ts`: the trail is read with the engine's bloom out (`TUNE.bloom` 0): the game's `holdBloom` holds three's
   passes alone, and the trail was read with its glow.
+- `trials*.ts`, `runesOnStone.ts`: `lab trials`', `lab trialscost`'s and `lab runes`' checks' notes, a bullet a
+  module, are [`TRIALS.md`](TRIALS.md),
+  moved out of this file as it passed 60k characters: read it before changing one of those checks.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
   a flat-shaded Phong of its own made no pipeline under the engine, and went uncaught.
 - `twinsBelt.ts`: the Twins' belt skulls (`lab twins --parts belt,bomb,poison,inherit,cost,beltPictures`). A throw's record is held by itself, never by its index in `SKULLS_THROWN`: the log keeps the last 16, and `compiles` waited 300 frames for a bomb whose index had run past its end. A cloud judged through a stun is thrown to land before the blast (`CLOUD_BEFORE`): landed after it, its ticks proved nothing. The floor's pictures in each view set the view up through `lab.setup` (`setView` alone came out top-down), and found a real leak: a bomb's skull and glow stayed lying for good where a set-up cleared the effects on its fuse.
