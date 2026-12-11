@@ -11,6 +11,7 @@ import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
 import { BOARD, pieceApart, squareWorld } from '../../../world/chessTable';
 import { outline } from '../../overlay/outline';
+import { elementAt } from '../../kit/forward';
 import { G } from '../../../state';
 
 /** A square's mark: the piece chosen, a square it can go to (or take on), the last move, a king in check. */
@@ -91,13 +92,15 @@ export function squareNear(x: number, y: number): number | null {
 }
 
 /** Presses on the room picked up while `open()` (`pick` the square pressed, if any, or null for a press off the
- *  board): every press on the canvas taken before the game's own listeners see it. */
+ *  board): every press on the canvas taken before the game's own listeners see it. A press on a panel the engine
+ *  draws (the chess panel's buttons, the HUD) is the panel's alone: the kit draws the panels on the same canvas, so
+ *  a press on Resign? was taken for a press off the board too, which put Resign back unasked before its click. */
 export function pickSquares(open: () => boolean, pick: (sq: number | null) => void): void {
   const onRoom = (e: MouseEvent): boolean => open() && e.target instanceof HTMLCanvasElement;
   const press = (e: MouseEvent): void => {
     if (!onRoom(e)) return;
     e.stopPropagation();
-    if (e.type !== 'pointerdown') return;
+    if (e.type !== 'pointerdown' || elementAt(e.clientX, e.clientY)) return;
     pick(squareNear(e.clientX, e.clientY));
   };
   addEventListener('pointerdown', press, true);
