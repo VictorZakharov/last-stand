@@ -1,17 +1,24 @@
 // `lab ui`'s `chess` state (`../uiKit.ts` `Steps`): the chess panel at the tavern's round table (ui/screens/chess),
 // a game against no one under way (Play both sides), the hero sat at white's side and the board seen from his seat.
+// Five moves are made (1. e4 e5 2. Bc4 Nc6 3. Bxf7+), so the moves' frame has rows under its sides' names and
+// black's bar, to move in check, is lit with its Check.
 import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
 import { goInto, goOut, SETTLE, standAt } from '../decorStand';
 import { caught } from '../uiKit';
 import { G } from '../../../../src/state';
 import { villageObject } from '../../../../src/game/village';
+import { moveMatch } from '../../../../src/net/chessMatch';
+import { squareAt } from '../../../../src/chess/rules';
 import type { Lab } from '../lab';
 import type { Steps } from '../uiKit';
 
-/** the chess panel, a game on: its views and its row's buttons */
+/** the chess panel, a game on: its views and its row's buttons, each side's bar and the moves' frame */
 const CHESS: ScreenShown = {
-  named: 'the chess panel', root: '#chess', box: '#chess .ch-box', controls: '#chess .ch-view, #chess .btn', least: 6,
+  named: 'the chess panel', root: '#chess', box: '#chess .ch-box', controls: '#chess .ch-view, #chess .btn', least: 7,
+  also: ['#chess .ch-them', '#chess .ch-moves', '#chess .ch-us'],
 };
+/** the moves made in the game shown, each from and to: 1. e4 e5 2. Bc4 Nc6 3. Bxf7+ */
+const MOVES: [string, string][] = [['e2', 'e4'], ['e7', 'e5'], ['f1', 'c4'], ['b8', 'c6'], ['c4', 'f7']];
 /** frames the kit takes to follow a change of the page's, and the most the panel may take to show */
 const KIT_FRAMES = 4;
 const SHOWN_FRAMES = 60;
@@ -37,6 +44,10 @@ async function openChess(lab: Lab): Promise<void> {
   const shown = (): boolean => !(document.querySelector('#chess')?.classList.contains('hidden') ?? true);
   await lab.until(shown, SHOWN_FRAMES, 'the chess panel never showed');
   await press(lab, '#chess .ch-card:last-of-type');
+  for (const [from, to] of MOVES) {
+    if (!moveMatch(squareAt(from), squareAt(to))) throw new Error(`lab: ui: the chess move ${from}-${to} wasn't made`);
+  }
+  await lab.step(KIT_FRAMES);
   // (the hero's sit, and the camera's flight to his seat)
   await lab.step(SETTLE * 6);
 }
