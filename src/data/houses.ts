@@ -160,7 +160,11 @@ export function placedInScene<T extends Omit<VillageObject, 'room'> & { room?: R
  * plain one in its colours. A boss with no `trophy` in its file in data/foes/ shows nothing; a new boss adds its
  * `trophy` there and its model there, and touches neither the room nor its places.
  */
-export interface TrophyDef { name: string; plaque: string; kind: TrophyKind; place?: TrophyPlace; colour: number; trim: number }
+/** `card`: what its card says of the boss where the boss's own note speaks of one of a pair (the Ossuary Twins: Slab's note is of Slab alone) */
+export interface TrophyDef {
+  name: string; plaque: string; kind: TrophyKind; place?: TrophyPlace; colour: number; trim: number;
+  card?: { role: string; does: string };
+}
 /** where a trophy is shown: mounted on the back wall, or in the trophy cabinet */
 export type TrophyKind = 'wall' | 'cabinet';
 export type TrophyPlace = (typeof TROPHY_PLACES)[TrophyKind][number];

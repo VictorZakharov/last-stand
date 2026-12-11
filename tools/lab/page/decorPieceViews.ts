@@ -7,7 +7,8 @@ import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { DECOR, SHOP_SPOT_DEFS, type DecorId } from '../../../src/data/decor';
 import { shopDecor } from '../../../src/world/shopDecor';
-import { homeDecor, showHomeDecor } from '../../../src/world/homeDecor';
+import { curioPiece, homeDecor, showHomeDecor } from '../../../src/world/homeDecor';
+import { disposeGeometries } from '../../../src/entities/models/rig';
 import { shot } from './decorShots';
 import { goInto, SETTLE, type Findings } from './decorStand';
 
@@ -72,6 +73,11 @@ export async function piecesSetOut(lab: Lab, f: Findings, ids: readonly DecorId[
   for (const id of ids) {
     const spot = DECOR[id].spot;
     showHomeDecor(new Map([[spot, id]]));
+    await lab.step(SETTLE);
+    // (the curios menu's picture of it made and finished (ui/guide/portraits.ts's `finished`, as a player opens the menu): it frees what its model holds that isn't marked
+    // shared, under the piece standing in the room: the circlet drew as a green blob, from Kenneth)
+    const made = curioPiece(id);
+    if (made) disposeGeometries(made);
     await lab.step(SETTLE);
     const shown = homeDecor().find((piece) => piece.id === id && piece.shown);
     if (!shown) throw new Error(`lab: decor: the ${id} never came onto its spot ${spot}`);

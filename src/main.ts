@@ -36,6 +36,7 @@ import { updateProjectiles, clearProjectiles } from './combat/projectiles';
 import { updateBurns, clearBurns } from './combat/burn';
 import { barPiecesReady } from './ui/barPieceStore';
 import { updateChargeMark } from './ui/chargeMark';
+import { onPr1352 } from './loot/pr1352Homestead'; // PR 1352's Homestead seed: to remove, unbind these lines only
 import { loadProfile, savedClass, saveClass, addToInventory, hasSavedClass, peekProfile, saveProfile } from './loot/profile';
 import { initGround, updateGround, clearGround } from './game/groundItems';
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
@@ -472,6 +473,8 @@ async function boot() {
     startHeartbeat();
     // the overlays down the left (performance, network, the battle log) once the loading screen is gone (_perf.scss)
     void loadingLeft.then(() => $('#diag').classList.remove('booting'));
+    // PR 1352's preview opens inside the Homestead (loot/pr1352Homestead.ts)
+    if (onPr1352()) void loadingLeft.then(() => { if (G.mode === 'menu' && !G.arena.hallShown && !roomHere()) enterRoom('records'); });
     // an invite link: straight into the friend's room (asked for a name tag first if none is kept)
     const room = invitedRoom();
     if (room) joinInvited(room);

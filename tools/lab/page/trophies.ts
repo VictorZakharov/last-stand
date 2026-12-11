@@ -27,7 +27,7 @@ import type { TrophyPlaceShown } from '../../../src/world/rooms';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { countedFrame, viewBy } from './villageHallCull';
 import { toVillage } from './village';
-import { cardsRead, circletCardRead, hidePlaque, plaquePictures, plaquesRead } from './trophyLabels';
+import { cardsRead, cardTextsRead, circletCardRead, hidePlaque, plaquePictures, plaquesRead } from './trophyLabels';
 import { livesRead } from './trophyLives';
 
 /** Select the display checks or the earned trophy lifecycle, and whether to plant a fault. */
@@ -338,6 +338,10 @@ export async function trophies(lab: Lab, options: TrophiesOptions): Promise<Repo
     const lives = await livesRead(lab, read()!, moments, options.canary);
     lines.push(...lives.lines);
     problems.push(...lives.problems);
+    // (every trophy's card text against its own foe)
+    const texts = cardTextsRead(options.canary);
+    lines.push(...texts.lines);
+    problems.push(...texts.problems);
     // (a trophy on the wall and one in the cabinet pointed at from above, and tapped: each one's card)
     for (const kind of ['wall', 'cabinet'] as const) {
       const stand = STANDS[kind];
@@ -365,9 +369,10 @@ export async function trophies(lab: Lab, options: TrophiesOptions): Promise<Repo
   const found = (seen: boolean) => (seen ? 'found' : 'unseen');
   const still = problems.some((p) => p.includes('life never ran'));
   const unpaired = problems.some((p) => p.includes("aren't straight across"));
-  const caught = shown && moved && unlabelled && misnamed('hover') && misnamed('tap') && still && unpaired;
+  const texted = problems.some((p) => p.startsWith('card text wrong'));
+  const caught = texted && shown && moved && unlabelled && misnamed('hover') && misnamed('tap') && still && unpaired;
   lines.push(`canary: ${caught ? 'caught' : 'missed'} (a trophy shown unbeaten: ${found(shown)}; `
-    + `one set ${PLANT_OFF * 100} cm off its place: ${found(moved)}; a beaten trophy with no label: `
+    + `a card whose words are another foe's: ${found(texted)}; one set ${PLANT_OFF * 100} cm off its place: ${found(moved)}; a beaten trophy with no label: `
     + `${found(unlabelled)}; a card naming another boss on hover: ${found(misnamed('hover'))}, on tap: `
     + `${found(misnamed('tap'))}; the live trophies held still: ${found(still)}; a shield `
     + `${PAIR_CANARY * 100} cm along the room from its partner: ${found(unpaired)})`);
