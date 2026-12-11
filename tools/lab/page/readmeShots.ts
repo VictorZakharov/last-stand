@@ -74,11 +74,13 @@ const PARTNERS: Partner[] = [
  *  views' hint to click, which a player looking round has clicked away */
 const NOT_SHOWN = '#dev-tab, #look-hint { display: none !important; }';
 
-/** `NOT_SHOWN` kept off the page from here on. */
+/** `NOT_SHOWN` kept off the page from here on. The dev tab is drawn by the engine in its element's place
+ *  (`src/dev/devSheet.ts`), which no page style hides: it's hidden by its sheet's rule for `.hidden`. */
 function hideWhatPlayersDontSee(): void {
   const style = document.createElement('style');
   style.textContent = NOT_SHOWN;
   document.head.appendChild(style);
+  document.getElementById('dev-tab')?.classList.add('hidden');
 }
 
 /** The lobby seen over the shoulder, the camera looking `facing`'s way. */

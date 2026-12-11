@@ -8,6 +8,25 @@
   <meta name="theme-color" content="#050303" />
   <title>Last Stand</title>
   <meta name="description" content="Last Stand — a 3D wave-survival action RPG arena that runs in your browser." />
+  <!-- what a link to the game unfurls with (X, Discord, Slack, Facebook, LinkedIn): their crawlers run no script and
+       take only absolute URLs, so these are production's whole addresses, never the build's relative `./` (a PR
+       preview's nginx puts its own host in their place: server/game-preview/nginx.conf). The picture is the lab's
+       (public/AGENTS.md) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Last Stand" />
+  <meta property="og:title" content="Last Stand" />
+  <meta property="og:description" content="A 3D wave-survival action RPG that runs in your browser. Fight wave after wave, then bank your loot or push on: die and it's lost." />
+  <meta property="og:url" content="https://last-stand.cc/" />
+  <meta property="og:image" content="https://last-stand.cc/share.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A warrior fighting Mossbacks in the Thornwood, wave 3" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Last Stand" />
+  <meta name="twitter:description" content="A 3D wave-survival action RPG that runs in your browser. Fight wave after wave, then bank your loot or push on: die and it's lost." />
+  <meta name="twitter:image" content="https://last-stand.cc/share.jpg" />
+  <meta name="twitter:image:alt" content="A warrior fighting Mossbacks in the Thornwood, wave 3" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <!-- installable, offline game: the build adds the Apple touch icon and the service worker (scripts/pwa.ts) -->
   <link rel="manifest" href="/manifest.webmanifest" />
