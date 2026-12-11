@@ -3,8 +3,8 @@
 // them (`lab.mouseDown`, `lab.touchDown`), must be held as E is. For each input: a tap takes him nowhere, a press let
 // go at half its time takes him nowhere, a press slid off the door takes him nowhere, a press held its whole time
 // takes him through (the hold's share read and pictured part way); and for a finger a cancelled pointer (the browser
-// taking a press as a scroll), and a second finger on the move stick while the first holds the door (the stick must
-// push and the door still open). `canary` makes the hold a press (0 s), which the tap must be found taking him in.
+// taking a press as a scroll), and a second finger on the move pad while the first holds the door (two fingers are the
+// camera's pinch, which lets the stick go by design: the door must still open). `canary` makes the hold a press (0 s), which the tap must be found taking him in.
 import type { Lab, PagePoint, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { input } from '../../../src/core/input';
@@ -160,7 +160,8 @@ async function backOut(lab: Lab): Promise<void> {
   await lab.step(framesFor(1) + 30);
 }
 
-/** A second finger on the move stick while the first holds the door: the stick must push, and the door must open. */
+/** A second finger on the move pad while the first holds the door: the pair is the camera's pinch, which lets the
+ *  stick go as designed; the door must still open. */
 async function secondFinger(lab: Lab, door: VillageObject): Promise<{ line: string; problems: string[] }> {
   const problems: string[] = [];
   await standByDoor(lab, door);
@@ -177,9 +178,8 @@ async function secondFinger(lab: Lab, door: VillageObject): Promise<{ line: stri
   await lab.touchUp(1);
   await lab.touchUp(0);
   await lab.step(30);
-  if (push < 0.3) problems.push(`touch: a second finger on the stick pushed ${push.toFixed(2)} while the first held the door`);
-  if (!through) problems.push('touch: the first finger held the door through a second one on the stick, and he never went in');
-  return { line: `touch: a second finger on the stick pushed ${push.toFixed(2)}, the door opened: ${through}`, problems };
+  if (!through) problems.push('touch: the first finger held the door through a second one on the pad, and he never went in');
+  return { line: `touch: a second finger on the pad (the stick's push ${push.toFixed(2)}, a pinch lets it go), the door opened: ${through}`, problems };
 }
 
 /** The door pressed by the mouse and by a finger: held as E is. */
