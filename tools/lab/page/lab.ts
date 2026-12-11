@@ -443,7 +443,7 @@ export interface PageMemory {
 
 /** the armour a hero can be seen wearing (`Gear`'s flags) */
 const ARMOUR = ['helm', 'chest', 'hands'] as const;
-type Armour = (typeof ARMOUR)[number];
+export type Armour = (typeof ARMOUR)[number];
 
 /** The pictures the lab can take: the game's own views, or a close-up from round the hero. */
 export const VIEW_NAMES = ['lobby', 'top', 'third', 'eyes', 'front', 'left', 'right', 'back', 'above', 'below', 'plan', 'leftHigh', 'rightHigh'] as const;
@@ -943,7 +943,7 @@ export class Lab {
   }
 
   /** The hero wearing `armour` and nothing else of it, as the player sees him dressed. */
-  private dress(armour: Armour[]): void {
+  dress(armour: Armour[]): void {
     const worn = (piece: Armour) => armour.includes(piece);
     const gear = { ...this.player.gear, helm: worn('helm'), chest: worn('chest'), hands: worn('hands') };
     this.player.gear = gear;

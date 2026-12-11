@@ -117,8 +117,22 @@ function plainOf(colour: string): CanvasTexture {
   return map;
 }
 
-/** A panel's material: drawn blended from the start, so being seen through makes no pipeline. */
-const paperLook = (map: CanvasTexture): UnlitMaterial => new UnlitMaterial({ map, transparent: true });
+/** the least of the paper's alpha a panel draws: under it, the clear margin round its ragged edge, nothing is drawn */
+export const PAPER_CUT = { alpha: 0.04 };
+
+/** A panel's material: drawn blended from the start, so being seen through makes no pipeline, and cut where its
+ *  picture is clear. Blended alone, the clear margin round the paper's ragged edge wrote its depth, 0.7 m before the
+ *  camera, and what reads the scene's depth took the world seen through it for the sheet: over the shoulder, where
+ *  the far wood is blurred and veiled by the air, a frame of it stood sharp and dark round the paper as it unfolded. */
+const paperLook = (map: CanvasTexture): UnlitMaterial => (
+  new UnlitMaterial({ map, transparent: true, alphaTest: PAPER_CUT.alpha })
+);
+
+/** The panels cut at `alpha` from here on (the lab's canary: at 0 the margin is left uncut, as it was). */
+export function paperCutAt(alpha: number): void {
+  PAPER_CUT.alpha = alpha;
+  for (const panel of sheet?.panels ?? []) panel.face.alphaTest = panel.blank.alphaTest = alpha;
+}
 
 /** A panel: its face and, turned about, its bare back. */
 function buildPanel(paper: CanvasTexture): Panel {

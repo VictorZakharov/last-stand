@@ -8,6 +8,7 @@
 import { CONTROLS, TOUCH } from './controlsSheet';
 import { Panel, layer } from './kit/panel';
 import { SheetTree, type Painted, type Sheet } from './kit/sheet';
+import { runsOnTheClock } from './kit/sheetDirty';
 import { uiScales } from './scale';
 import type { Mark } from './kit/sheetRules';
 import { G } from '../state';
@@ -40,6 +41,26 @@ const openOf = (): number => styleNumber(document.getElementById('vmap'), '--vm-
 /** How much of the flat sheet shows (0 none, the real one unfolding before the camera or in his hands; 1 all):
  *  `--vm-flat` on its root. */
 const flatOf = (): number => styleNumber(document.getElementById('vmap'), '--vm-flat', 1);
+
+/** whether the map's parts are followed each frame it's on its way (`whileOnItsWay`; false is the lab's canary) */
+export const MAP_FOLLOWED = { onItsWay: true };
+
+/** Whether the map is on its way, unfolding or folding away: shown and not yet lying flat (ui/villageMap.ts sets
+ *  both classes). */
+function onItsWay(): boolean {
+  const root = document.getElementById('vmap');
+  return !!root && !root.classList.contains('hidden') && !root.classList.contains('flat');
+}
+
+/** A share the game writes on the map's root each frame (`read`: `openOf`, `flatOf`), for a rule of a part under
+ *  the root: followed again each frame while the map is on its way. A write to the root's own style wakes the root
+ *  alone (`SheetTree.changed`), so a part reading it was followed only as a class of the root's changed: folded
+ *  away, the flat sheet stayed drawn at the 0.98 of the fold's first frame, the real one folding under it, and went
+ *  at once as the map was put away (from play: "there is another map that unfolds under it"). */
+function whileOnItsWay(read: () => number): number {
+  if (MAP_FOLLOWED.onItsWay && onItsWay()) runsOnTheClock();
+  return read();
+}
 
 /** Whether the map (`element`, its root) is held in his own hands (ui/villageMap.ts sets the class). */
 const inHands = (element: Element): boolean => element.classList.contains('in-hands');
@@ -177,7 +198,7 @@ const MAP: Sheet = [
   look: (element) => ({ opacity: styleNumber(element, 'opacity', 1) }) },
   { at: '.vm-panels, .vm-names', flex: true, box: { position: 'absolute', inset: 0 } },
   // (the flat sheet fades in over the real one as that settles flat on the screen)
-  { at: '.vm-panels', look: () => ({ opacity: flatOf() }) },
+  { at: '.vm-panels', look: () => ({ opacity: whileOnItsWay(flatOf) }) },
   // the panels: each where the page stands it
   { at: '.vm-panel', flex: true, box: (element) => {
     const fold = foldOf(element);
@@ -225,12 +246,12 @@ const MAP: Sheet = [
   // Close: its words with a mouse, a red square with an X on touch
   { at: '.vm-close', flex: true, hits: true, box: { position: 'absolute', inset: [12, 14, 'auto', 'auto'],
     padding: [4, 10], border: 1 },
-  look: () => ({ fill: PAPER, border: EDGE, opacity: openOf() }),
+  look: () => ({ fill: PAPER, border: EDGE, opacity: whileOnItsWay(openOf) }),
   text: { face: 'display', weight: 700, size: 13, color: INK, whole: true } },
   { at: '.vm-close-x', box: { display: 'none' } },
   { at: '.vm-close', when: TOUCH, box: () => ({ width: closeSide(), height: closeSide(), padding: 0, border: 2,
     alignItems: 'center', justify: 'center' }),
-  look: () => ({ fill: '#a3241c', border: '#4a120d', radius: 6, opacity: openOf(),
+  look: () => ({ fill: '#a3241c', border: '#4a120d', radius: 6, opacity: whileOnItsWay(openOf),
     shadow: { blur: 6, y: 2, color: 'rgba(0,0,0,.45)' } }) },
   { at: '.vm-close-key', when: TOUCH, box: { display: 'none' } },
   { at: '.vm-close-x', when: TOUCH, box: () => ({ display: 'flex', width: closeSide() * 0.56,

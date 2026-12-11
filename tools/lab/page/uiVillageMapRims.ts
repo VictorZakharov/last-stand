@@ -113,14 +113,14 @@ async function readRims(lab: Lab): Promise<RimRead[]> {
 /** How much of a read's rim the panels change, past the world: a share of its points. */
 const rimShare = (read: RimRead): number => Math.max(0, read.changed - read.moving) / Math.max(1, read.points);
 
-/** What the reads say, and what of them is wrong. */
-function rimsFound(reads: RimRead[]): RimsFound {
+/** What the reads say, and what of them is wrong, as `state`'s problems. */
+function rimsFound(reads: RimRead[], state: string): RimsFound {
   const read = reads.filter((each) => each.points > 0);
   const problems: string[] = [];
-  if (!read.length) problems.push('villageMapUnfold: no rim read: the sheet never showed at its moments');
+  if (!read.length) problems.push(`${state}: no rim read: the sheet never showed at its moments`);
   const over = read.filter((each) => rimShare(each) > CHANGED_MOST);
   for (const each of over) {
-    problems.push(`villageMapUnfold: ${VILLAGE_MAP_RIM_CANARY.name}: ${(rimShare(each) * 100).toFixed(1)}% of the `
+    problems.push(`${state}: ${VILLAGE_MAP_RIM_CANARY.name}: ${(rimShare(each) * 100).toFixed(1)}% of the `
       + `rim's ${each.points} points drawn by the panels at frame ${each.frame} (${each.moving} moved by the world)`);
   }
   const shares = read.map((each) => `${(rimShare(each) * 100).toFixed(1)}%`).join(' ');
@@ -128,13 +128,15 @@ function rimsFound(reads: RimRead[]): RimsFound {
   return { lines: [line], problems };
 }
 
-/** The rims read through an unfolding; with the canary, again with every map read repeated, which must be found. */
-export async function villageMapRims(canary: boolean, lab: Lab): Promise<RimsFound> {
-  const found = rimsFound(await readRims(lab));
+/** The rims read through an unfolding, as `state`'s problems (in the view the page is in: the unfolding's own state
+ *  reads from above, `villageMapViews` over the shoulder); with the canary, again with every map read repeated,
+ *  which must be found. */
+export async function villageMapRims(canary: boolean, lab: Lab, state = 'villageMapUnfold'): Promise<RimsFound> {
+  const found = rimsFound(await readRims(lab), state);
   if (!canary) return found;
   const held = TUNE.edgesClamped;
   TUNE.edgesClamped = 0;
-  const planted = rimsFound(await readRims(lab));
+  const planted = rimsFound(await readRims(lab), state);
   TUNE.edgesClamped = held;
   const plantedLines = planted.lines.map((line) => `${line} (canary: ${VILLAGE_MAP_RIM_CANARY.what})`);
   return { lines: [...found.lines, ...plantedLines], problems: [...found.problems, ...planted.problems] };

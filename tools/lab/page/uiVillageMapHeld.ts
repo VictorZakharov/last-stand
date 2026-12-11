@@ -452,7 +452,7 @@ export async function villageMapHeldCheck(canary: boolean, lab: Lab): Promise<To
   const heldIn = await plantedFound(lab, [['mapHold.in', HELD_IN.in], ['mapHold.splay', HELD_IN.splay]]);
   const sideways = await plantedFound(lab, [['sheetThumb.rollMost', [NAIL_SIDEWAYS]]]);
   const twisted = await plantedFound(lab, [['sheetThumb.rootRoll', [0]], ['sheetThumb.tipRoll', [1]]]);
-  const square = await plantedFound(lab, [['mapHold.roll', [SQUARE_ROLL]], ['mapHold.wristW', [0]]]);
+  const square = await plantedFound(lab, [['mapHold.roll', [SQUARE_ROLL]]]);
   const blackened = heldFound(await heldRead(lab, { side: 'right', spoil: 'black' }));
   const faceted = heldFound(await heldRead(lab, { side: 'left', spoil: 'faceted' }));
   const plainArms = armSkinProblems(armSkinReads(lab, heldHands(), true));

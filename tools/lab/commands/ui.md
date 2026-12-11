@@ -295,6 +295,26 @@ the frame they're drawn over it in, 1.5% more than once the hold stands at the m
 with none of the lead, then with a slab of him hung across the sheet's foot for eight frames, then with the lower
 hand left to its own arm's turns (not judged for a hero who holds no two-hander).
 
+`villageMapViews` (`page/uiVillageMapViews.ts`, from a player's report and the owner's: "need to be pressing M lots
+in top down mode... eventually it will draw a map underneath a map"): the map opened and put away 120 times at
+seeded gaps in every view, V pressed among them, and every frame the flat sheet's opacity as the kit draws it held
+to the share the game asked (0.05 apart at the most) and Close's to how far the map is open; then over the shoulder
+the frame along the real sheet's rim drawn the same with its panels as without (`uiVillageMapRims.ts`: the clear
+margin round the paper once wrote its depth, and the far wood stood sharp and dark round it). Pictured: put away
+from above at three moments, and unfolding over the shoulder with its rim close up. `--canary` follows the flat
+sheet by a class alone, then leaves the paper's margin uncut.
+
+`villageMapElbows` (`page/uiVillageMapElbows.ts`, from the owner, of a gloved hand with its forearm run in under
+the sheet along the screen's foot: "can you see this ? lol"): through his eyes, one coming and one going of the
+map, every frame the hold stands: each elbow no further than 6 cm inside its wrist as his eyes see it, no wrist or
+forearm past its range, and no elbow's move in a frame more than 5 cm off its move in the frame before. Its lines
+map each arm's swivel as the map comes (`page/uiVillageMapSwivel.ts`): for fourteen frames, each of 24 places
+round the circle an elbow can be on with the hand where the hold has it, a dot within the arm's ranges and a
+digit the tens of degrees past them, which range, the palm's slant, and his elbow's angle beside the one the hold
+would rather. Run it for each hero (`--class`), and as the owner plays (`--wear hands,chest`; `ui` takes `--wear`
+for every state). Six frames of the coming are pictured (`coming-into-his-hands-frame-N.png`); `--ab` gives
+main's beside them. `--canary` puts each elbow's own place in under the sheet (`mapHold.swivel` mirrored).
+
 A `--canary` run of any state judges its canaries alone (`ui.ts` keeps only what went unseen: a plant's own
 problems are what it looks for), so it exits 0 over a state's real problems: the fighter's arms at full stretch
 passed with `--canary` and failed without. Run a state without it for its verdict, and with it for its canary.

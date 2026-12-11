@@ -18,6 +18,22 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   shows. At 1920 by 1080 the eight are about 5 MB there together (the sheet's own pixels, four bytes each: some
   1240 by 1000), about as much on a phone held sideways (its screen's pixels are no more), and about 20 MB on a 4K
   screen. Held in his hands it costs no time a frame that a lab step shows (6.2 ms open, 6.1 to 6.3 shut).
+- **Out of his hands the map is two things, and the flat one follows the real one's fold every frame**: the real
+  sheet before the camera, which unfolds and folds away (`villageMapLeaves.ts`), and the flat one the kit draws in
+  its place once it has settled (`villageMapSheet.ts`: `.vm-panels`, the paper under it and Close), shown by the
+  shares the game writes on the map's root each frame (`--vm-flat`, `--vm-open`). A write to the root's own style
+  wakes the root alone in the kit's tree, so the parts under it that read those shares say they run on the clock
+  while the map is on its way (`whileOnItsWay`, `runsOnTheClock`). Followed only as a class of the root's changed,
+  the flat sheet stayed drawn whole over the real one folding away under it, and went in an instant as the map was
+  put away (a player's report, then the owner's from above with M pressed again and again: "eventually it will
+  draw a map underneath a map", "it will show a map above until the map below it folds, then it hides the map
+  above in an instant"). Any part of a sheet whose look reads a value its root is written each frame must say so
+  the same way (`src/ui/AGENTS.md`, the bank's reveal).
+- **A panel draws nothing in its clear margin** (`PAPER_CUT`, an `alphaTest` of 0.04 on the paper's blended
+  material): blended alone, the clear margin round the paper's ragged edge still wrote its depth, 0.7 m before
+  the camera, and what reads the scene's depth took the world seen through it for the sheet. Over the shoulder,
+  where the far wood is blurred and veiled by the air, a frame of it stood sharp and dark round the paper as it
+  unfolded (23 to 37% of the rim's points; from above, the ground near and the air thin, 0.3%).
 
 ## The fold (`villageMapFold.ts`, pure; `tools/lab/test/villageMapFold.test.mjs`)
 
@@ -85,19 +101,35 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   each other with the concertina between them; open, they face the eyes. At the middle his wrists are under his
   eyes, his thumbs clear of the compass and of the names beside them (on the upper half, as the drop had them, a
   fighter's thumbs lay over the compass and his fingertips over the top edge).
-- **His elbows stay down and out beside the sheet** (`HOLD.elbow`, each arm's pole in the eyes' space, and
-  `HOLD.keep`, what it's worth in the arm's choice of elbow: 40 while the closed packet comes up, 100 from the
-  sheet's being drawn apart on, grown between 0.4 and 0.5 of the way open, `HOLD.firm`). Worth the arm solve's
-  own 8 throughout, the mage's and the ranger's elbows rose in before the chest as their hands turned with the
-  leaves, to spare the wrists a few degrees, and for some nine frames of the unfolding both forearms lay across
-  the frame's foot over the sheet's lower third, then jumped back out in one (from the owner: "ensure no slop like
-  this, just for few frames but annoying"; 5.8% of the frame over the sheet, 1.7% as his thumbs and the heels of
-  his hands bring the packet up). The fighter's never did. At 40 throughout they still swayed in for three frames
-  (2.6%); at 60 or more throughout, the ranger's left wrist was flexed 75 degrees (70 its range) and the
-  fighter's right bent 42 to its thumb's side (30) in the first frames his hands are on the packet, low before
-  him (`villageMapHeld`'s wrists). Keyed to how far the leaves are drawn apart instead (160 closed to 40 open) the
-  same wrists failed: the packet is closed when they do. Now the mage's are over it 2.2% for two frames and the
-  ranger's 1.9%. `lab ui --states villageMapSwap` reads it every frame (`uiMapArmsSeen.ts`).
+- **His elbows stay down and out beside the sheet** (`HOLD.swivel`, how far round the line from shoulder to wrist
+  each elbow would rather be, out from straight under it as his eyes see it; `HOLD.keep`, what that's worth in the
+  arm's choice of elbow; and `HOLD.eased`, how far the palm's slant on the sheet may be eased while its leaf is
+  turned). Worth the arm solve's own 8 throughout, the mage's and the ranger's elbows rose in before the chest as
+  their hands turned with the leaves, and for some nine frames of the unfolding both forearms lay across the
+  frame's foot over the sheet's lower third, then jumped back out in one (from the owner: "ensure no slop like
+  this, just for few frames but annoying"). Weights didn't cure it (40 then 100, keyed to the way open or to how
+  far the leaves are apart, 200, 400: an elbow seen 22 cm inside its wrist for a dozen frames and 50 cm back out in
+  one, or a wrist bent 63 degrees to its side; from the owner, of his gloved hand with its forearm along the
+  screen's foot: "can you see this ? lol"), and trying weights one after another was the wrong way to look (from
+  the owner: "use comp sci methods and engineering, no brute force"). An arm whose hand is placed and turned has
+  one freedom left, its elbow's place on a circle round the line from shoulder to wrist, so the places on it
+  within the arm's ranges were mapped frame by frame (`lab ui --states villageMapElbows`,
+  `tools/lab/page/uiVillageMapSwivel.ts`): with each palm slanted on the sheet as it is once the sheet lies flat
+  (`HOLD.roll`), they parted in two as the leaves were drawn apart, in under the sheet alone while the leaves were
+  turned, out beside it alone after, with no place both had. No choice of elbow crosses that without a jump: the
+  hand's turn was the fault. A hand holding a sheet by its edge is free to turn about its fingers' way (the sheet
+  slants in it), so while its leaf is turned the palm's slant is anywhere from `HOLD.roll` back to flat on the
+  leaf, chosen by the arm's solve with the elbow (its `roll` about the fingers' way through the held edge), and the
+  room out beside the sheet is there from the hold's first frame to its last, 45 to 60 degrees round. The elbow's
+  own place is an angle on that circle now (55 degrees): as a way in the eyes' space it came out 24 degrees round
+  with his hands low and 67 with them apart, in and out of the room. Each frame is solved afresh: a solve that
+  remembers its last elbow looks round it alone while the ranges hold there. Now no elbow is seen inside its wrist
+  (13 cm out at the least), none jumps (1 cm), and no wrist or forearm passes its range, on each hero bare and
+  gloved. The wrist's bend weighs nothing in the elbow's choice (`HOLD.wristW`, gone): weighed, it hung the mage's
+  and the ranger's elbows under their hands as the packet came up, then swung them 46 degrees out in four frames
+  as it was stood up (a fresh reviewer's "reads as a pop"). Before changing the hold, read the map's lines: a fault is a run of dots that ends
+  with no other beside it. `lab ui --states villageMapSwap` still reads his arms over the sheet every frame
+  (`uiMapArmsSeen.ts`).
 - **Each palm is turned half a radian from his eyes towards the sheet's middle** (`HOLD.roll` 0.5, about the
   hand's length; the sheet's slant in the hand handed to `holdSheet` and `layFlat`, so the thumb lies on the
   slanted face and the fingers' pads on its back), as a hand holding a sheet up to read faces it partly. Square to
@@ -105,8 +137,9 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   forearm turns, `ROM`), the wrist at two of its stops at once, and the mage's inked skin was wrung at the wrist,
   his wrist band skewed (from the owner: "you dont see warped forearms or what ?"; the reads said so and were
   taken for a note). Now -91 to 71 on every hero. Moving his elbows (the arm's pole) changed nothing; turned the
-  other way, 129. The arm's elbow is chosen with the wrist's bend weighed (`HOLD.wristW` 1): `free` keeps the
-  hand as the hold asks whatever the ranges, and mid-unfold a wrist bent 84 to 97 degrees, past its 80.
+  other way, 129. The wrist's bend weighs nothing in the elbow's choice (it was `HOLD.wristW` 1, from when the
+  palm's slant was held and a wrist bent 84 to 97 degrees mid-unfold): the ranges bound it, and weighed it hung
+  the elbows under the hands for the hold's first frames, then swung them out (the elbows' note above).
   `lab ui --states villageMapHeld` reads each forearm's turn and the wrist's two bends against `ROM` every frame
   his hands are on the sheet (`uiVillageMapTurns.ts`), and pictures each hand from seven sides round it (`hand
   around`); its canary is the palm square to the eyes.
@@ -302,6 +335,15 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   his forearm and lips read 0.57 and 0.64%, before the strip's inside 1.00 and 1.01%, now 0; its canary a ring
   hung before his eyes), and a bare forearm's skin at the hand's rim against where the hand carries it
   (`uiVillageMapWrist.ts`: 4 mm at most; its canary each bare joint turned a third of its way).
+- `npm run lab -- ui --states villageMapViews` (`page/uiVillageMapViews.ts`): M pressed 120 times at seeded gaps
+  in every view, the flat sheet's opacity as the kit draws it against the share asked every frame, and over the
+  shoulder the frame along the real sheet's rim drawn the same with its panels as without. Its canaries: the flat
+  sheet followed by a class alone, the paper's margin left uncut.
+- `npm run lab -- ui --states villageMapElbows --class <hero>` (`page/uiVillageMapElbows.ts`,
+  `uiVillageMapSwivel.ts`; `--wear hands,chest` for the owner's gloved hands): through his eyes, every frame the
+  hold stands as the map comes and goes: no elbow seen inside its wrist, no wrist or forearm past its range, no
+  elbow jumping; and each arm's swivel mapped as the map comes, the places round its circle within its ranges
+  frame by frame. Its canary puts each elbow's own place in under the sheet.
 - `npm run lab:test` holds the fold itself.
 - A change to the hold is looked at through his eyes on every hero, and handed to a fresh adversarial reviewer as
   stills before it's called done: the measures passed versions the eye failed.

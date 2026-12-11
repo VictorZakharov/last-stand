@@ -294,6 +294,26 @@ place, never at the end.
   as 0. Its canary is a ring hung before
   his eyes, not the warrior's old wrist: the wrap is built once, so no tunable reaches it; with it taken out of
   the source by hand, frames 54 and 80 read 0.57 and 0.64%.
+- `uiVillageMapElbows.ts`, `uiVillageMapSwivel.ts`, `uiStates/villageMapElbows.ts`: his elbows as the map comes
+  into his hands and goes, read where the hold stands on its own (`STANDS_AFTER` frames past his arms' swing:
+  before it they're part way from the swing's pose, their wrists past range by design). An elbow's jump is the
+  difference between its move in a frame and its move in the frame before: by its move alone, a fast rise read
+  as a jump. It reads the wrists' and forearms' ranges too: a hold that pinned the elbows out passed the elbows'
+  lines and wrung the wrists 63 degrees, which `villageMapHeld` found two minutes later. The swivel map is what
+  found the fault, where trying the solve's weights one after another had not (from the owner: "use comp sci
+  methods and engineering, no brute force"): the hand's place and turn kept as the game has them, the elbow
+  pinned at each of 24 places round its circle by the arm's own solve (a pole worth more than any range, no
+  memory), and the ranges' excess read at each. A line a frame: a dot a place within the ranges, a digit the tens
+  of degrees past, then which range (`p` the forearm's turn, `f` the wrist's bend, `r` to its side), the palm's
+  slant chosen, his elbow's angle and the one the hold would rather. On main the dots are two runs that never
+  share a frame's place (in under the sheet till frame 52, out beside it from 54): the elbow has to jump. The
+  game says each arm's slant and pole for it (`MAP_ARMS` in `src/entities/heldMap.ts`), read only where the
+  commit has it, so `--ab` maps main too. The mage's and the ranger's maps are the same line for line (one build
+  of arm); the fighter's differs. The palm's slant held (`--tune mapHold.eased=0`) is the fault itself on the mage and the
+  ranger (an elbow 13 to 16 cm inside, a 48 cm jump) and none on the fighter, whose arms have room either way,
+  so the canary is the elbow's own place mirrored in under the sheet (`mapHold.swivel`), caught on all three.
+  The reviewer of its pictures named the elbows' swing out over the hold's first frames: the wrist's bend
+  weighed in the elbow's choice (`HOLD.wristW`, gone) hung them under the hands as the packet came up.
 - `uiVillageMapHeld.ts`, `uiStates/villageMapHeld.ts`: a point of his hand is judged against the leaf nearest the
   eye on the line of sight to it, by how far off that leaf's plane it stands: against the furthest leaf, his
   fingers read 115 mm before the half folded behind the sheet as it swung up behind them, out of sight; and
@@ -308,6 +328,13 @@ place, never at the end.
   fixed map about 30%, the bare one 3%: the grass under it), read standing (walked with, it's seen through). The
   check read the names alone and passed while the map opened with no sheet (#1257). Its canary empties the
   panels' canvases for its read and puts their pictures back.
+- `uiVillageMapViews.ts`, `uiStates/villageMapViews.ts`: M pressed 120 times at seeded gaps, V among them, and
+  every frame the flat sheet's opacity as the kit draws it (`drawnOpacity`) against the share the game asked: read
+  off the page's style it agreed, the kit being what hadn't followed it. A player's report of a second map under
+  the map was reproduced only by the owner's way, M pressed again and again from above; one clean open and close
+  shows it too once the drawn opacity is read. The rim's read is `uiVillageMapRims.ts`'s, taken over the shoulder
+  where the fault shows (from above 0.3% of the rim's points differ, under its limit). Its canaries:
+  `MAP_FOLLOWED.onItsWay` off, and `paperCutAt(0)`.
 - `uiVillageMapWrist.ts`: a bare forearm's skin at the hand's rim (`WRIST_TOP`) as drawn, read where the
   triangles' edges cross the rim's height (the tube's rings lie either side of it), against where the drawn hand's
   own frame carries the same points. Read against the forearm chain's last joint, the canary, which turns that
