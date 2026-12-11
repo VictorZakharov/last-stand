@@ -9,7 +9,7 @@ export default {
     + 'nowhere, the prompt naming the house and filling; no two faces round a door inside in one plane; the room '
     + 'shown, the village and the yard\'s dummies not, every frame drawn and no pipeline made, its cut away walls, '
     + 'a walk held in by its back wall, the trophies for the bosses beaten alone, the ledger\'s card within the '
-    + 'window, the party table opening Play together, the library\'s Codex opening the guide, its scholar talked to '
+    + 'window, the party board opening Play together, the library\'s Codex opening the guide, its scholar talked to '
     + 'and his card within the window, out before the cottage\'s door, the yard\'s dummies still on their spots, and '
     + 'the square and yard pictured after; every room\'s walls one plaster, its texture unbroken round the door and '
     + 'windows, each front wall pictured over the shoulder); `--canary` keeps the dummies in the room\'s '
@@ -23,7 +23,7 @@ export default {
   help: "the village's houses walked into and out of by E at their doors, in each view: the room shown in the "
     + "village's stead with no pipeline made and the yard's dummies gone, its cut away walls, a walk held in "
     + "by its back wall, the house of records' trophies for the bosses beaten alone and its ledger's card, the "
-    + "tavern's party table opening Play together, and out again before the cottage's door",
+    + "tavern's party board opening Play together, and out again before the cottage's door",
   options: {
     canary: {
       kind: 'switch',

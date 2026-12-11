@@ -14,10 +14,10 @@ export const HOUSE: House = {
   // (a speak-hole to see who knocks after hours)
   door: 'grilled',
   objects: ([tx, tz]) => [
-    // (the round table by the hearth, a map on it: Play together, the room flow the campfire opens)
-    { id: 'partyTable', use: 'coop', at: [-tx + 2.2, -tz + 2.4], reach: 2.1, stand: [-tx + 2.2, -tz + 3.9],
-      label: 1.25, tall: 1.4, name: 'Party Table', verb: 'Play together' },
-    // (a board by the door, its notices the parties forming: the same)
+    // (the round table by the hearth, a map on it, is nothing to use for now: it will hold a board game of its own,
+    // Play together kept to the board by the door; from Kenneth: "remove the play together from there and we will
+    // have the game there")
+    // (a board by the door, its notices the parties forming: Play together, the room flow the campfire opens)
     { id: 'partyBoard', use: 'coop', at: [tx - 0.15, tz - 1.7], reach: 1.8, stand: [tx - 1.3, tz - 1.7],
       label: 1.75, tall: 2.2, name: 'Party Board', verb: 'Play together' },
     // (the keeper behind his bar: talked to across it, a free ale poured)
