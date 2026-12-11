@@ -26,20 +26,6 @@ export function glyph(rng: () => number): Stroke[] {
   return strokes;
 }
 
-/** A tally of the forest's script: `n` (1 to 5) strokes across a stem line (u 0 to 1 along it), on one side of it, the
- *  other, through it or slanting through it (`kind` 0 to 3), the stem itself not drawn. */
-export function tally(n: number, kind: number): Stroke[] {
-  const strokes: Stroke[] = [];
-  for (let k = 0; k < n; k++) {
-    const u = n === 1 ? 0.5 : 0.15 + (0.7 * k) / (n - 1);
-    if (kind === 0) strokes.push([u, 0.5, u, 1]);
-    else if (kind === 1) strokes.push([u, 0, u, 0.5]);
-    else if (kind === 2) strokes.push([u, 0.1, u, 0.9]);
-    else strokes.push([u - 0.12, 0.1, u + 0.12, 0.9]);
-  }
-  return strokes;
-}
-
 // ---- slabs ----------------------------------------------------------------------------------------------------
 
 /** `outline` (x, z) moved in by `by` along each edge's normal, each corner where its two edges' moved lines meet. */

@@ -1,7 +1,8 @@
-// The crypt's dais dressed: its tiers kerbed in honed granite, a round inlay of pale limestone laid in courses in its
+// The crypt's dais dressed: its tiers kerbed in honed granite, a round inlay of grey limestone laid in courses in its
 // middle, ringed by a band of old bronze, and the summoning circle cut into it, its lines glowing in channels darker
 // than the stone round them, a faint light spilled round it and motes rising off it; the obelisks' faces carved with
-// columns of glyphs in the dais's script (`obeliskGlyphs`).
+// columns of glyphs in the dais's script (`obeliskGlyphs`). Kept dim on purpose: the inlay a shade over the slate and
+// the circle no brighter than main's (the paler inlay and the brighter glow read as too bright, #1353's review).
 import {
   AdditiveBlending, Color, Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, UnlitMaterial, Vec3,
 } from '../engine/api/index.ts';
@@ -37,7 +38,7 @@ const SIZE = 1024;
 const CUT_Y = 0.011;
 const GLOW_Y = 0.014;
 /** the light it seems to spill: how far across, how strong against the lines */
-const SPILL = { span: 10.6, share: 0.16 };
+const SPILL = { span: 10.6, share: 0.07 };
 /** the heptagram's points' radius (m) */
 const STAR = 3.45;
 
@@ -56,8 +57,8 @@ export function buildCryptDais(scene: Node, kerbMat: Material, updaters: Updater
   kerbs.receiveShadow = true;
   scene.add(kerbs);
 
-  // the inlay: pale limestone in courses, lighter than the slate, and its bronze band
-  const inlayMat = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.6), color: 0xa2a4ac });
+  // the inlay: limestone in courses, a shade lighter than the slate, and its bronze band
+  const inlayMat = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.6), color: 0x62646e });
   const inlay = new Mesh(slabs(courseOutlines(INLAY, rng), () => top + INLAY_RISE, 0.012, 0.03, 0.5), inlayMat);
   inlay.name = 'crypt dais inlay';
   inlay.receiveShadow = true;
@@ -88,13 +89,13 @@ export function buildCryptDais(scene: Node, kerbMat: Material, updaters: Updater
   updaters.push((dt: number, t: number) => {
     eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
     const calm = eased.calm;
-    const pulse = 0.55 + Math.sin(t * 1.6) * 0.15;
-    // calm (lobby / between waves) brightens the circle slightly; keep the peak modest for bloom
-    lit.setRGB(0.25, 0.8, 1.0).multiplyScalar(pulse * (0.6 + calm * 0.9));
+    const pulse = 0.55 + Math.sin(t * 1.6) * 0.1;
+    // calm (lobby / between waves) brightens the circle slightly; keep the peak low, under the bloom's threshold
+    lit.setRGB(0.25, 0.8, 1.0).multiplyScalar(pulse * (0.4 + calm * 0.45));
     runeMat.color.copy(lit);
     spillMat.color.copy(lit).multiplyScalar(SPILL.share);
     // motes rising off its ring and its star's points, more of them as the run calms
-    eased.motes += dt * (2.5 + calm * 3);
+    eased.motes += dt * (1 + calm * 1.5);
     while (eased.motes > 1) {
       eased.motes -= 1;
       const k = Math.floor(Math.random() * 7), onStar = Math.random() < 0.4;

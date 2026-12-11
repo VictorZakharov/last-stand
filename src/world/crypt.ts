@@ -224,7 +224,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
 
   // obelisks at the dais corners
   const obeliskGeo = buildObeliskGeo();
-  const glyphMat = new LitMaterial({ color: 0x000000, emissive: 0x3ab8ff, emissiveIntensity: 2.2 });
+  const glyphMat = new LitMaterial({ color: 0x000000, emissive: 0x3ab8ff, emissiveIntensity: 1.2 });
   // the props and walls dissolve between the camera and the player in the close views (the camera never pulls in)
   for (const m of [wallMat, darkStone, carved, iron, boneMat, deadWood, banner, gold, weedMat, wax, flameMat, nicheMat, glyphMat]) seeThrough(m, 'prop');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {

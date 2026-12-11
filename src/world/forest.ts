@@ -32,7 +32,7 @@ import type { Obstacle, PropMark } from '../types';
 import { Wall } from './wall';
 import { buildStumpGeos } from './stump';
 import { runPhase } from './runPhase';
-import { buildForestDais, footCaps, oghamGeo } from './forestDais';
+import { buildForestDais, oghamGeo } from './forestDais';
 import { fireSeat, lengthSeat, stoneSeat, whereSat, type Seat } from './seats';
 
 const GATES = [0, 1, 2, 3].map((k) => (k / 4) * TAU);
@@ -177,10 +177,10 @@ export const buildForest: BiomeBuilder = (scene) => {
   const lowerM = new Mesh(boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), 2.4), daisMat); lowerM.position.y = 0.09;
   const upperM = new Mesh(boxWithUV(2 * h, 0.35, 2 * h, 2), daisMat); upperM.position.y = 0.175;
   for (const m of [lowerM, upperM]) { m.receiveShadow = m.castShadow = true; scene.add(m); }
-  const setCalm = buildForestDais(scene, [-1, 1].flatMap((sx) => [-1, 1].map((sz) => [sx * (h - 1.3), sz * (h - 1.3), 1.45] as [number, number, number])), updaters);
+  const setCalm = buildForestDais(scene, updaters);
 
   // standing stones at the dais corners, each with a line of glowing tallies up its face out from the dais and the face
-  // toward its middle, and glowcaps at its foot
+  // toward its middle
   const menhirGeo = buildMenhirGeo(rng);
   // (box-mapped in metres, as the boulders are: a tile a metre. A cylinder's own UVs ran a tile round each part and
   // up its whole height, the 0.35 m plinth's 18 times as long round as up: `lab tiles`)
@@ -200,10 +200,6 @@ export const buildForest: BiomeBuilder = (scene) => {
     // (up its face out from the dais, where a strip of glyphs stood, +z in its frame, and up the face toward the middle)
     for (const [face, salt] of [[Math.PI / 2, 0], [-Math.PI / 2, 9]]) {
       g.add(new Mesh(oghamGeo((y, a, off) => onFace(menhirProbe, y, a, off), face, 70 + sx * 2 + sz + salt).applyMatrix4(mh.matrix), glyphMat));
-    }
-    for (const side of [-1, 1]) {
-      const caps = footCaps(x + side * sx * 0.92, z - side * sz * 0.92, 80 + side + sx * 4 + sz * 8);
-      g.add(new Mesh(caps.stems, stemMat), new Mesh(caps.caps, capMat));
     }
     // moss on its shoulders and ivy climbing the side away from the glyphs
     // (a coat on its faces round its shoulders: a dome round where its middle would be unleaned, wider than its faces,
