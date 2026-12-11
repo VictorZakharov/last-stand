@@ -59,4 +59,5 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-11 1073 Library: study foes for Insights, a small bonus against each',
   '2026-12-11 1280 The village map unfolds in your hero\'s hands',
   '2026-12-11 1337 No cloud save conflict when both sides hold the same progress',
+  '2026-12-11 1369 What\'s new: this list, its badge counting what came since you looked',
 ];
