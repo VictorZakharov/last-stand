@@ -17,9 +17,9 @@ const PAD = 0.08;
 /** a clip's fades at its ends (s) */
 const FADE = 0.015;
 /** the silence after each clip in the packed file (s) */
-const GAP = 2.4;
+const GAP = 0.9;
 /** the silence put after each sentence inside a clip (s), the narrator's own pause kept besides */
-const BREATH = 1.0;
+const BREATH = 0;
 /** the shortest silence inside a clip that may be a sentence's end (s, at the noise floor `QUIET`) */
 const LEAST_PAUSE = 0.22;
 const QUIET = '-38dB';

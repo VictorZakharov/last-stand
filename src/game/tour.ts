@@ -18,11 +18,13 @@ import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
-import { CLIPS, INTERIORS, SHOTS, TOUR, TOUR_LENGTH, hasRuins, roomPoint, type View } from '../data/tour';
+import { CLIPS, CUTS, TOUR, TOUR_LENGTH, roomPoint, type View } from '../data/tour';
 import type { RoomId } from '../data/houses';
 import { isCoop } from '../net/role';
 import { enterRoom, everyFolkSeated, leaveRoom } from './rooms';
-import { isWarm } from './warm';
+import { isWarm, want } from './warm';
+import { CLASS_IDS } from '../data/classes/index';
+import { HALL, TERRACE } from '../data/village';
 import { Path, type PathKey } from './tourPath';
 import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 
@@ -35,7 +37,6 @@ const state = {
   phase: 'off' as Phase,
   /** the tour's time (s) */
   t: 0,
-  path: null as Path | null,
   /** how it was begun: a first visit's, or asked for */
   first: false,
   silent: false,
@@ -46,21 +47,21 @@ const state = {
   voiceGain: null as GainNode | null,
   nodes: [] as AudioNode[],
   onEnd: null as (() => void) | null,
-  /** the rooms the tour cuts into, the one it is in, how long it has waited for it, those that wouldn't open, and where
-   *  the hero stood (put back as it ends) */
-  scenes: [] as Scene[],
-  inScene: null as Scene | null,
+  /** the cuts, the room cut the hero is in, how long it has waited for it, the rooms that wouldn't open, and where the hero
+   *  stood (put back as it ends) */
+  cuts: [] as CutRun[],
+  inScene: null as CutRun | null,
+  /** the hero stood somewhere for a cut (put back where he stood as it ends) */
+  standing: false,
   waiting: 0,
   failed: new Set<string>(),
   hero: null as { x: number; z: number; facing: number } | null,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
 };
 
-/** A cut into a room: its clip's time span, and the camera's path inside it (in the room's own frame). */
-export interface Scene { id: string; room: RoomId; from: number; to: number; keys: PathKey[]; path?: Path }
-
-/** whether this build has the clip: the ruins' only where the ruins are */
-const present = (id: string): boolean => id !== 'ruins' || hasRuins();
+/** A cut scene as the tour runs it: its time span, its camera's path, and the room it is in (if any). `outside` is the path
+ *  of the nearest cut out of doors, held in a room's place where the room won't open. */
+export interface CutRun { id: string; room?: RoomId; from: number; to: number; keys: PathKey[]; path: Path; outside?: CutRun; stand?: true }
 
 /** the tour's whole length with its closing hold (s) */
 export const tourLength = (): number => TOUR_LENGTH + TOUR.endHold;
@@ -125,12 +126,10 @@ function keyOf(t: number, v: View): PathKey {
 }
 
 /** The close: behind the hero, looking out along the way he faces. */
-function closeViews(): { u: number; v: View }[] {
+function closeViews(): [View, View] {
   const p = G.player.pos;
   const f = G.player.facing;
   const at: [number, number] = [p.x + Math.sin(f) * 1.0, p.z + Math.cos(f) * 1.0];
-  const clip = CLIPS[CLIPS.length - 1];
-  const last = (clip.length + TOUR.endHold) / clip.length;
   // (turned round the hero to the side that leaves the most room to a lamp post or a prop: a camera 7.5 m behind him once
   // stood a hand from one)
   const room = (yaw: number): number => [7.5, 11].reduce((least, dist) => {
@@ -140,25 +139,9 @@ function closeViews(): { u: number; v: View }[] {
   const yaw = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].map((turn) => f + Math.PI + turn)
     .reduce((best, y) => (room(y) > room(best) + 0.5 ? y : best));
   return [
-    { u: 0, v: { at, look: 1.5, yaw, dist: 7.5, up: 2.4 } },
-    { u: last, v: { at, look: 1.9, yaw: yaw + 0.12, dist: 11, up: 3.6 } },
+    { at, look: 1.5, yaw, dist: 7.5, up: 2.4 },
+    { at, look: 1.9, yaw: yaw + 0.12, dist: 11, up: 3.6 },
   ];
-}
-
-/** A stop's keys: its views at their shares of its clip; a view of the same place as the first, drifting less if the
- *  player asked for less motion. */
-function stopKeys(views: { u: number; v: View }[], clip: { start: number; length: number }, settle: number): PathKey[] {
-  const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const first = views[0]?.v;
-  return views.map(({ u, v }, i) => {
-    let shown = v;
-    if (calm && i > 0 && first && v.at[0] === first.at[0] && v.at[1] === first.at[1]) {
-      const k = TOUR.calmer;
-      shown = { ...v, yaw: first.yaw + (v.yaw - first.yaw) * k, dist: first.dist + (v.dist - first.dist) * k,
-        up: first.up + (v.up - first.up) * k };
-    }
-    return keyOf(clip.start + u * settle * clip.length, nudged(shown));
-  });
 }
 
 /** The tall things a camera must not graze (lamp posts, trees, props), as circles. */
@@ -185,64 +168,41 @@ function nudged(v: View): View {
   return best;
 }
 
-/** The look of a key between two: the angles and the reach averaged, as the path turns them (a point halfway between two
- *  looks, seen from a camera standing near both, can lie any way). */
-function midLook(a: PathKey, b: PathKey): [number, number, number] {
-  const angles = (k: PathKey): number[] => {
-    const dx = k.look[0] - k.pos[0], dy = k.look[1] - k.pos[1], dz = k.look[2] - k.pos[2];
-    return [Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), Math.hypot(dx, dy, dz)];
-  };
-  const [ya, pa, ra] = angles(a);
-  const [yb, pb, rb] = angles(b);
-  const yaw = ya + Maths.euclideanModulo(yb - ya + Math.PI, 2 * Math.PI) / 2 - Math.PI / 2;
-  const pitch = (pa + pb) / 2;
-  const reach = (ra + rb) / 2;
-  const x = (a.pos[0] + b.pos[0]) / 2, y = Math.max(a.pos[1], b.pos[1]) + TOUR.rise, z = (a.pos[2] + b.pos[2]) / 2;
-  const flat = Math.cos(pitch) * reach;
-  return [x + Math.sin(yaw) * flat, y + Math.sin(pitch) * reach, z + Math.cos(yaw) * flat];
-}
-
-/** Every stop's keys with a high pass between two stops far apart, and the stops' places (the lab reads them). */
-export function buildKeys(): { keys: PathKey[]; stops: { id: string; start: number; end: number; at: [number, number, number] }[]; interiors: Scene[] } {
-  const keys: PathKey[] = [];
-  const interiors: Scene[] = [];
-  const stops: { id: string; start: number; end: number; at: [number, number, number] }[] = [];
-  for (const clip of CLIPS) {
-    if (!present(clip.id)) continue;
-    const shot = SHOTS.find((s) => s.id === clip.id)!;
-    const views = clip.id === 'close' ? closeViews() : shot.views;
-    const own = stopKeys(views, clip, clip.id === 'close' ? 1 : (shot.settle ?? TOUR.settle));
-    const prev = keys[keys.length - 1];
-    // (a high pass between two views far apart, within a stop too: the portals' 54 m flew low among the lamps)
-    const passed: PathKey[] = [];
-    own.forEach((next, i) => {
-      const before = i === 0 ? prev : own[i - 1];
-      if (before) {
-        const far = Math.hypot(next.pos[0] - before.pos[0], next.pos[2] - before.pos[2]);
-        if (far > 12) {
-          const rise = Math.min(TOUR.riseMost, Math.max(TOUR.rise, far * TOUR.risePerMetre));
-          passed.push({
-            t: (before.t + next.t) / 2,
-            pos: [(before.pos[0] + next.pos[0]) / 2, Math.max(before.pos[1], next.pos[1]) + rise, (before.pos[2] + next.pos[2]) / 2],
-            look: midLook(before, next),
-          });
-        }
+/** The cuts as the tour runs them: each one's camera drifts from its first view to its second over its time, the
+ *  second held till the next begins (a cut's end is where the next cut's time begins, or the clip's). */
+export function buildCuts(): CutRun[] {
+  const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const runs: CutRun[] = [];
+  CUTS.forEach((cut, i) => {
+    const clip = CLIPS.find((c) => c.id === cut.id)!;
+    const from = clip.start + cut.from * clip.length;
+    const next = CUTS[i + 1];
+    const nextClip = next && CLIPS.find((c) => c.id === next.id)!;
+    const to = next ? nextClip!.start + next.from * nextClip!.length : clip.start + clip.length;
+    // (the drift lasts the cut's own span, not the gap to the next clip: the camera settles as the words end)
+    const ends = clip.start + cut.to * clip.length;
+    let keys: PathKey[];
+    if (cut.room) {
+      const [a, b] = cut.views.map((v) => ({ pos: roomPoint(cut.room, v.at, true, v.rel), look: roomPoint(cut.room, v.look, false, v.rel) }));
+      keys = [{ t: from, ...a }, { t: ends, ...b }];
+    } else {
+      const views = cut.id === 'close' ? closeViews() : cut.views;
+      let [a, b] = views;
+      if (calm) {
+        const k = TOUR.calmer;
+        b = { ...b, yaw: a.yaw + (b.yaw - a.yaw) * k, dist: a.dist + (b.dist - a.dist) * k, up: a.up + (b.up - a.up) * k };
       }
-      passed.push(next);
-    });
-    keys.push(...passed);
-    const inside = INTERIORS.find((i) => i.id === clip.id);
-    if (inside) {
-      // (the outside flight goes on unseen while the camera is in the room)
-      const from = clip.start + inside.from * clip.length;
-      const to = clip.start + inside.to * clip.length;
-      interiors.push({ id: clip.id, room: inside.room, from, to, keys: inside.views.map((v) => ({
-        t: clip.start + v.u * clip.length, pos: roomPoint(inside.room, v.at, true, v.rel), look: roomPoint(inside.room, v.look, false, v.rel) })) });
+      keys = [keyOf(from, nudged(a)), keyOf(ends, nudged(b))];
     }
-    const at = own[0]?.look ?? [0, 0, 0];
-    stops.push({ id: clip.id, start: clip.start, end: clip.start + clip.length, at: [at[0], at[1], at[2]] });
-  }
-  return { keys, stops, interiors };
+    const run: CutRun = { id: cut.id, room: cut.room, from, to, keys, path: new Path(keys), stand: cut.stand };
+    runs.push(run);
+  });
+  // (the nearest cut out of doors stands in for a room that won't open)
+  runs.forEach((run, i) => {
+    if (!run.room && !run.stand) return;
+    run.outside = runs.slice(0, i).reverse().find((r) => !r.room && !r.stand) ?? runs.find((r) => !r.room && !r.stand);
+  });
+  return runs;
 }
 
 /** The tour's captions: the sentence of the clip being said, split by the characters each takes of its clip. */
@@ -256,7 +216,7 @@ export function captionAt(t: number): Caption {
   const title = Maths.clamp((t - close.start - TOUR.titleAfter) / TOUR.titleIn, 0, 1);
   for (let i = 0; i < CLIPS.length; i++) {
     const c = CLIPS[i];
-    if (t < c.start || t >= c.start + c.length + 0.1 || !present(c.id)) continue;
+    if (t < c.start || t >= c.start + c.length + 0.1) continue;
     const parts = SENTENCES[i];
     if (c.parts && c.parts.length === parts.length) {
       // (each sentence shown from where it is said till the next begins: the narrator's pauses between hold the last)
@@ -274,13 +234,6 @@ export function captionAt(t: number): Caption {
     return { text: parts[parts.length - 1], title };
   }
   return { text: '', title };
-}
-
-/** The ruins' clip's window in the voice file when this build has none: its sound is muted there (s), else null. */
-function mutedWindow(): [number, number] | null {
-  if (hasRuins()) return null;
-  const c = CLIPS.find((clip) => clip.id === 'ruins')!;
-  return [c.start - 0.1, c.start + c.length + 0.1];
 }
 
 /** The narrator readied: the voice file as an element through the game's mix (streamed, never decoded whole: it is
@@ -304,22 +257,14 @@ function readySound(): void {
 /** Whether an element has enough to play through. */
 const ready = (el: HTMLAudioElement | null): boolean => !el || el.readyState >= 3 || el.error !== null;
 
-/** The narration begun at the tour's time 0: the ruins' mute scheduled on the context's clock. */
+/** The narration begun at the tour's time 0. */
 function beginSound(): void {
   const ctx = audioContext();
-  const { voice, voiceGain } = state;
-  if (!ctx || !voice || !voiceGain) return;
+  const { voice } = state;
+  if (!ctx || !voice) return;
   void ctx.resume().catch(() => undefined);
   voice.currentTime = 0;
   void voice.play().catch(() => { state.silent = true; });
-  const now = ctx.currentTime;
-  const muted = mutedWindow();
-  if (muted) {
-    voiceGain.gain.setValueAtTime(TOUR.voiceGain, now + muted[0] - 0.05);
-    voiceGain.gain.linearRampToValueAtTime(0, now + muted[0]);
-    voiceGain.gain.setValueAtTime(0, now + muted[1]);
-    voiceGain.gain.linearRampToValueAtTime(TOUR.voiceGain, now + muted[1] + 0.05);
-  }
 }
 
 /** The sound let go (faded over `fade` s first, or at once). */
@@ -359,14 +304,16 @@ export interface TourOptions {
 export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed()) return false;
   markSeen();
-  const { keys, interiors } = buildKeys();
-  state.path = new Path(keys);
   // (the rooms are the player's own: in a party he is seen going in, so the tour stays out of doors there; and where
   // the rooms aren't ready, or their folk not seated, it does too: nothing is made as it plays)
-  state.scenes = isCoop() || roomsHeldOut ? [] : interiors.map((scene) => ({ ...scene, path: new Path(scene.keys) }));
+  state.cuts = buildCuts();
+  state.failed = new Set();
+  // (the houses' rooms and the hall's heroes are readied now, for the cuts that come to them seconds on)
+  want('rooms');
+  want('heroes');
+  if (isCoop() || roomsHeldOut) for (const run of state.cuts) if (run.room) state.failed.add(run.room);
   state.inScene = null;
   state.waiting = 0;
-  state.failed = new Set();
   state.hero = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   state.phase = 'loading';
   state.t = 0;
@@ -401,7 +348,7 @@ function end(fade: number): void {
   endSound(fade);
   const kept = state.kept;
   state.kept = null;
-  state.path = null;
+  state.cuts = [];
   holdSightOff(false);
   setWholeView(false);
   if (kept) {
@@ -474,44 +421,60 @@ function fovFor(aspect: number): number {
 let roomsHeldOut = false;
 export function holdRoomsOut(on: boolean): void { roomsHeldOut = on; }
 
-/** How dark the screen is meant to be (0 to 1): black either side of a cut into or out of a room. */
+/** The cut the tour's time is in: the last begun (held till the next begins). */
+export const cutAt = (t: number): CutRun | null => {
+  let found: CutRun | null = null;
+  for (const run of state.cuts) if (run.from <= t) found = run;
+  return found ?? state.cuts[0] ?? null;
+};
+
 export function tourFade(): number {
   if (state.phase === 'off') return 0;
-  for (const scene of state.scenes) {
-    for (const at of [scene.from, scene.to]) {
-      if (state.t >= at - TOUR.fadeBefore && state.t < at + TOUR.fadeAfter) return 1;
-    }
+  for (let i = 1; i < state.cuts.length; i++) {
+    const before = state.cuts[i - 1], run = state.cuts[i];
+    if (!before.room && !run.room) continue;
+    if (state.t >= run.from - TOUR.fadeBefore && state.t < run.from + TOUR.fadeAfter) return 1;
   }
   return 0;
 }
 
-/** The cut the tour's time is in, if it can be shown. */
-const sceneAt = (t: number): Scene | null =>
-  state.scenes.find((scene) => t >= scene.from && t < scene.to && !state.failed.has(scene.room)) ?? null;
-
 /** The hero out of the room the tour is in (put where he stood), the village as it was. */
 function leaveScene(): void {
-  if (!state.inScene && !G.arena?.room) return;
+  if (!state.inScene && !G.arena?.room && !state.standing) return;
   state.inScene = null;
+  state.standing = false;
   state.waiting = 0;
   if (G.arena.room) leaveRoom(true, true);
   const h = state.hero;
   if (h) G.player.place(new Vec3(h.x, G.arena.groundHeight(h.x, h.z), h.z), h.facing);
 }
 
-/** The cuts followed: the hero taken into a room as its cut comes, out of it as it goes. */
+/** The cuts followed: the hero taken into a room as its cut comes, out of it as the next goes. A room that won't open (not
+ *  warm, its folk not seated, or three seconds of frames without it shown) is given up and the nearest cut outdoors held. */
 function updateScene(): void {
-  const want = sceneAt(state.t);
+  const cut = cutAt(state.t);
+  // (the hero stood in the hall for the cut of its dais, where its heroes stand when he is in it; put back as it ends)
+  // (the heroes not warm yet: the hall's inside is given up, the camera held outside it)
+  if (cut?.stand && !state.standing && !state.failed.has('hall') && !G.arena.room) {
+    if (!isWarm('heroes')) { state.failed.add('hall'); return; }
+    // (on his own plinth, the empty one, facing the door as the others stand)
+    const i = Math.max(0, CLASS_IDS.indexOf(G.profile.classId));
+    const x = TERRACE.x + HALL.plinths[i], z = HALL.plinthZ;
+    G.player.place(new Vec3(x, G.arena.groundHeight(x, z), z), -HALL.plinths[i] * 0.06);
+    state.standing = true;
+  } else if (!cut?.stand && state.standing && !G.arena.room) {
+    leaveScene();
+  }
+  const want = cut?.room && !state.failed.has(cut.room) ? cut : null;
   if (state.inScene && state.inScene !== want) leaveScene();
   if (want && !state.inScene) {
-    if (!isWarm('rooms') || !everyFolkSeated()) { state.failed.add(want.room); return; }
+    if (!isWarm('rooms') || !everyFolkSeated()) { state.failed.add(want.room!); return; }
     state.inScene = want;
     state.waiting = 0;
-    enterRoom(want.room);
+    enterRoom(want.room!);
   }
   if (state.inScene && G.arena.room !== state.inScene.room) {
-    // (the room not shown after three seconds of frames: given up, the outside view held)
-    if (++state.waiting > 180) { state.failed.add(state.inScene.room); leaveScene(); }
+    if (++state.waiting > 180) { state.failed.add(state.inScene.room!); leaveScene(); }
   } else {
     state.waiting = 0;
   }
@@ -519,8 +482,11 @@ function updateScene(): void {
 
 /** The game's camera put where the tour's path has it, after the game placed its own. */
 function placeCamera(): void {
-  const scene = state.inScene && G.arena.room === state.inScene.room ? state.inScene : null;
-  const path = scene?.path ?? state.path;
+  const cut = cutAt(state.t);
+  if (!cut) return;
+  const inRoom = cut.room && state.inScene === cut && G.arena.room === cut.room;
+  const held = cut.stand && state.failed.has('hall');
+  const path = cut.room ? (inRoom ? cut.path : cut.outside?.path) : held ? cut.outside?.path : cut.path;
   if (!path) return;
   const at = path.at(state.t);
   const cam = G.camera;

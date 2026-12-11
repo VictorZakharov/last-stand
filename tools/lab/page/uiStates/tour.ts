@@ -16,9 +16,9 @@ const STATE: Steps = {
   order: 249,
   async open(lab) {
     startTour({ silent: true, manual: true });
-    // (a line of the gate's clip, the longest of the first: the caption at its widest)
-    const clip = CLIPS.find((c) => c.id === 'gate')!;
-    tourSeek(clip.start + clip.length * 0.1);
+    // (the villagers' clip, the longest: its long sentence, the caption at its widest)
+    const clip = CLIPS.find((c) => c.id === 'villagers')!;
+    tourSeek(clip.start + clip.length * 0.6);
     await lab.step(SETTLE);
   },
   async close(lab) {
