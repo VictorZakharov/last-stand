@@ -45,7 +45,11 @@ const AIM_REACH = 120;
 const TAP_MS = 220;
 
 /** Where the wheel may show: where emotes are played, the game not paused, no other dialog up. */
-const allowed = (): boolean => emotesHere() && !G.menuOpen && (open || !dialogOpen());
+const typing = (): boolean => {
+  const a = document.activeElement;
+  return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+};
+const allowed = (): boolean => emotesHere() && !G.menuOpen && !typing() && (open || !dialogOpen());
 
 function setOpen(on: boolean, byHold = false): void {
   if (open === on || !wheel) return;

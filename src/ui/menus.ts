@@ -186,7 +186,7 @@ function keyboardDiagram(): string {
       i: { icon: '⛉', cap: 'Inventory', tip: 'Inventory: equipment, attributes and skills' },
       m: { icon: '⌖', cap: 'Map', tip: "The village's map" },
       [AUTO_KEY]: { icon: '⤓', cap: 'Autopickup', tip: 'Autopickup on or off: walking over an item on the floor picks it up' },
-      [EMOTE.key]: { icon: '☺', cap: 'Emotes', tip: 'Emotes: wave, cheer, clap, dance or sit down where you stand (moving ends one)' },
+      [EMOTE.key]: { icon: '☺', cap: 'Emotes', tip: 'Emotes: hold, flick and let go on the wheel to wave, cheer, clap, dance or sit down (moving ends one)' },
     });
   }
   for (const k of SKILL_KEYS) {
