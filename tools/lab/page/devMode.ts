@@ -240,6 +240,23 @@ export async function devMode(lab: Lab, options: { canary: boolean }): Promise<R
   const faint = times.filter((ms) => ms.textContent === '≈0').length;
   const said = `${timed.length} parts timed in the panel (${faint} ≈0), none of: ${noneHere.join()}`;
   lines.push(`Profile this spot: ${said}`);
+  // (#922, "on profiling here, the numbers dont add up": the note says what the parts beside it add up to, and the
+  // rest of the frame they were timed in; each time shown is rounded to 0.1 ms, so the sum by them is within half of
+  // that a part of the note's)
+  const note = element('.dv-prof-note');
+  const frame = Number(note.dataset.frame);
+  const noted = /add up to ([\d.]+) ms of it; the rest, ([\d.]+) ms/.exec(note.textContent ?? '');
+  const shownSum = times.reduce((sum, ms) => sum + (/ ms$/.test(ms.textContent ?? '') ? parseFloat(ms.textContent!) : 0), 0);
+  const addsUp = (sum: number): boolean => !!noted && Math.abs(sum - Number(noted[1])) <= 0.05 * (times.length + 1)
+    && Math.abs(Math.max(0, frame - Number(noted[1])) - Number(noted[2])) <= 0.1;
+  check(Number.isFinite(frame) && addsUp(shownSum),
+    `the panel's note says its parts add up to ${noted?.[1] ?? 'nothing'} ms (the rest ${noted?.[2] ?? 'unsaid'}) where `
+    + `the times beside them add up to ${shownSum.toFixed(1)} ms of a ${frame.toFixed(1)} ms frame`);
+  if (options.canary) {
+    check(!addsUp(shownSum * 2 + 1), 'canary: a note whose sum is not the parts\' was not detected');
+    lines.push('canary: a note whose sum is not the parts\' detected');
+  }
+  lines.push(`Profile this spot: the parts add up to ${noted?.[1] ?? '?'} ms of ${frame.toFixed(1)}, the rest ${noted?.[2] ?? '?'}`);
 
   // The checkbox must apply to +1 and elite batches even with no run at all.
   const spawn = async (count: number) => {

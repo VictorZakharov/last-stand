@@ -96,3 +96,25 @@ export function shownCost(cost: PartCost): { text: string; title: string; faint:
   const why = takes > 0 ? 'not told apart from nothing' : 'the frame no slower with it';
   return { text: '≈0', title: `${title}, ${why}`, faint: true };
 }
+
+/** What the panel's parts add up to against the frame they were timed in (#922, from play: "on profiling here, the
+ *  numbers dont add up"): the parts told apart from nothing summed (≈0 counts none: its time is the GPU's wander),
+ *  and the frame's time no checkbox takes out, never under 0. The parts are things drawn, none inside another, so
+ *  each counts once. */
+export function partsAddUp(frame: number, costs: PartCost[]): { sum: number; rest: number } {
+  let sum = 0;
+  for (const cost of costs) {
+    const takes = cost.on - cost.off;
+    if (costKnown(cost) && takes > 0) sum += takes;
+  }
+  return { sum, rest: Math.max(0, frame - sum) };
+}
+
+/** The panel's note under its parts: the frame and the clock it's by, what the parts add up to, the rest. */
+export function partsNote(frame: number, costs: PartCost[]): string {
+  const { sum, rest } = partsAddUp(frame, costs);
+  return `The frame here: ${frame.toFixed(1)} ms, drawn again and again with its GPU's work waited out (not the live `
+    + `CPU and GPU above). Beside each part, the frame with it less without; ≈0 where it can't be told apart from `
+    + `nothing (its ± in its tooltip). The parts add up to ${sum.toFixed(1)} ms of it; the rest, ${rest.toFixed(1)} ms, `
+    + 'is what no checkbox takes out.';
+}

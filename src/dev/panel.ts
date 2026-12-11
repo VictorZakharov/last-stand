@@ -23,7 +23,7 @@ import { cheats, flyFree, setFrozen, stepFrozen, time, type DevHooks } from './i
 import { initDevHelp } from './help';
 import { changeDevBiome } from './biome';
 import { frameCounts } from './frameCounts';
-import { markOf, panelParts, partKey, partLabel, shownCost } from './panelParts';
+import { markOf, panelParts, partKey, partLabel, partsNote, shownCost } from './panelParts';
 import type { RarityId, Slot } from '../types';
 import './dev.scss';
 
@@ -463,6 +463,7 @@ async function profileSpot(): Promise<void> {
   const shownMs = panel.querySelectorAll<HTMLElement>('[data-ms]');
   shownMs.forEach((ms) => { ms.textContent = ''; });
   note.textContent = '';
+  delete note.dataset.frame;
   refreshPanel();
   try {
     // (a part with nothing of it here isn't timed: it'd read the GPU's wander as its cost)
@@ -480,8 +481,8 @@ async function profileSpot(): Promise<void> {
       ms.title = shown?.title ?? '';
       ms.classList.toggle('faint', Boolean(shown?.faint));
     });
-    note.textContent = `The frame here: ${found.frame.toFixed(1)} ms drawn. Beside each part, the frame with it less `
-      + 'without; ≈0 where it can\'t be told apart from nothing (its ± in its tooltip).';
+    note.textContent = partsNote(found.frame, found.parts);
+    note.dataset.frame = String(found.frame);
   } catch (error) {
     if (!(error instanceof ProfileCancelled)) throw error;
     note.textContent = 'Profiling stopped.';
