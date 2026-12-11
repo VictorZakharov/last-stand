@@ -26,6 +26,7 @@ import { sfx } from '../core/audio';
 import { lobbyChoiceChanged, onLobbyRender, openPanels, selectedTrainingOpts, selectedWave, selectTraining } from './menus';
 import { showVillageCard, villageCardOf } from './villageCard';
 import type { WaveKnobs } from '../types';
+import { CHALLENGE_ICONS, MODE_ICONS } from './warTableIcons';
 
 declare module '../data/village' {
   interface VillageUses { warTable: true }
@@ -86,6 +87,7 @@ const boardShown = (mode: Exclude<WarMode, 'custom'>, c: ChallengeId): BoardId =
 /** Every control of the card wired once: the modes, the steppers, the champions' and the boss's rows. */
 function wire(): void {
   $('#war-modes').querySelectorAll<HTMLButtonElement>('.war-mode').forEach((b) => {
+    $('.wm-icon', b).innerHTML = MODE_ICONS[b.dataset.m as WarMode];
     b.onclick = () => {
       const m = b.dataset.m as WarMode;
       if (isGuest() || m === warMode()) return;
@@ -193,7 +195,11 @@ function wireChallenges(): void {
     chip.dataset.c = id;
     chip.setAttribute('role', 'radio');
     const part = (cls: string, words: string): HTMLSpanElement => Object.assign(document.createElement('span'), { className: cls, textContent: words });
-    chip.append(part('wc-name', CHALLENGES[id].name), part('wc-line', CHALLENGES[id].line), part('wc-best', ''));
+    const icon = part('wc-icon', '');
+    icon.innerHTML = CHALLENGE_ICONS[id];
+    const text = part('wc-text', '');
+    text.append(part('wc-name', CHALLENGES[id].name), part('wc-line', CHALLENGES[id].line), part('wc-best', ''));
+    chip.append(icon, text);
     chip.onclick = () => {
       if (isGuest() || id === warChallenge()) return;
       sfx.click();
@@ -208,7 +214,7 @@ function wireChallenges(): void {
 function drawChallenges(held: ChallengeId, biome: BiomeId): void {
   $('#war-chals').querySelectorAll<HTMLButtonElement>('.war-chal').forEach((chip) => {
     const id = chip.dataset.c as ChallengeId, on = id === held, best = boardOf(id, biome)[0];
-    say($('.wc-best', chip), best ? `Best ${trialClock(best.t)}` : 'Not cleared');
+    say($('.wc-best', chip), best ? `Best ${trialClock(best.t)}` : 'Not yet cleared');
     if (chip.classList.contains('on') !== on) chip.classList.toggle('on', on);
     if (chip.classList.contains('done') !== !!best) chip.classList.toggle('done', !!best);
     chip.setAttribute('aria-checked', String(on));
@@ -248,28 +254,58 @@ function drawTrial(mode: Exclude<WarMode, 'custom'>, held: ChallengeId, biome: B
     lines.dataset.said = said;
     lines.replaceChildren(...how.map((line) => Object.assign(document.createElement('div'), { className: 'wh-line', textContent: line })));
   }
-  say($('#war-board-head'), mode === 'challenge' ? `Fastest clears · ${CHALLENGES[held].name} · ${BIOMES[biome].title}`
-    : `${def.board} · ${BIOMES[biome].title}`);
+  say($('#war-board-head'), `${def.board} · ${BIOMES[biome].title}`);
   const rows = boardOf(board, biome);
   const key = board + JSON.stringify(rows.map((r) => [r.t, r.at, r.hero]));
   const box = $('#war-rows');
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  if (!rows.length) {
-    box.replaceChildren(Object.assign(document.createElement('div'), { className: 'wb-none', textContent: 'No time on this board yet. Set the first.' }));
-    return;
-  }
+  const part = (cls: string, words: string): HTMLSpanElement => Object.assign(document.createElement('span'), { className: cls, textContent: words });
+  const open = Array.from({ length: Math.max(0, TRIAL.kept - rows.length) }, (_, j) => {
+    const i = rows.length + j, row = document.createElement('div');
+    row.className = `wb-row open r${i + 1}`;
+    row.append(part('wb-rank', String(i + 1)), part('wb-time', '–:––'),
+      part('wb-who', i === 0 ? 'Set the first time on this board' : 'An open place'), part('wb-when', ''));
+    return row;
+  });
   box.replaceChildren(...rows.map((r, i) => {
     const row = document.createElement('div');
-    row.className = i === 0 ? 'wb-row first' : 'wb-row';
-    const part = (cls: string, words: string): HTMLSpanElement => Object.assign(document.createElement('span'), { className: cls, textContent: words });
+    row.className = `wb-row r${i + 1}${i === 0 ? ' first' : ''}`;
     const reached = trial === 'survival' ? `level ${r.reached}` : `${TRIAL.gauntlet.waves} waves`;
     const who = r.with.length ? `${r.hero} with ${r.with.join(' & ')}` : r.hero;
     const when = r.at ? new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
     row.append(part('wb-rank', String(i + 1)), part('wb-time', trialClock(r.t)),
       part('wb-who', who), part('wb-when', [reached, when].filter(Boolean).join(' · ')));
     return row;
-  }));
+  }), ...open);
+}
+
+/** The left side's banner over a timed mode: its mark, its name and line (a challenge's own), and three figures: the
+ *  save slot's best on the battleground, what it takes to win, and how much of its board (or of the challenges) is
+ *  held. */
+function drawFeature(mode: Exclude<WarMode, 'custom'>, held: ChallengeId, biome: BiomeId): void {
+  const chal = mode === 'challenge' ? CHALLENGES[held] : null;
+  const def = TRIALS[mode === 'challenge' ? 'gauntlet' : mode];
+  const icon = $('#wf-icon'), mark = chal ? CHALLENGE_ICONS[held] : MODE_ICONS[mode];
+  if (icon.dataset.mark !== (chal ? held : mode)) {
+    icon.dataset.mark = chal ? held : mode;
+    icon.innerHTML = mark;
+  }
+  say($('#wf-kicker'), chal ? 'Challenge' : 'Timed trial');
+  say($('#wf-name'), chal?.name ?? def.name);
+  say($('#wf-line'), chal?.line ?? def.line);
+  const rows = boardOf(boardShown(mode, held), biome);
+  say($('#ws-best'), rows[0] ? trialClock(rows[0].t) : '–:––');
+  say($('#ws-goal'), mode === 'survival' ? 'Outlast' : `${TRIAL.gauntlet.waves} waves`);
+  say($('#ws-goal-label'), mode === 'survival' ? `Harder every ${TRIAL.survival.every} s` : 'To clear');
+  if (mode === 'challenge') {
+    const cleared = CHALLENGE_IDS.filter((id) => boardOf(id, biome).length).length;
+    say($('#ws-third'), `${cleared} / ${CHALLENGE_IDS.length}`);
+    say($('#ws-third-label'), 'Challenges cleared');
+  } else {
+    say($('#ws-third'), `${rows.length} / ${TRIAL.kept}`);
+    say($('#ws-third-label'), 'Places held');
+  }
 }
 
 /** Who a timed mode puts on the clock: the hero alone, or his party together. */
@@ -295,6 +331,7 @@ function renderWarTable(): void {
   if (mode !== 'custom') {
     const held = challengeShown();
     if (mode === 'challenge') drawChallenges(held, biome);
+    drawFeature(mode, held, biome);
     drawTrial(mode, held, biome);
     say($('#war-sum'), partyLine());
     return;

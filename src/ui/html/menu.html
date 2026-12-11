@@ -185,13 +185,21 @@
       <div class="vc-sub"></div>
       <div class="vc-page" data-page="portal">
         <div class="war-modes vc-war hidden" id="war-modes" role="radiogroup" aria-label="How to fight">
-          <button class="war-mode" data-m="survival" role="radio"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></button>
-          <button class="war-mode" data-m="gauntlet" role="radio"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></button>
-          <button class="war-mode" data-m="challenge" role="radio"><span class="wm-name">Challenges</span><span class="wm-line">The gauntlet, one rule harder</span><span class="wm-best"></span></button>
-          <button class="war-mode" data-m="custom" role="radio"><span class="wm-name">Custom Battle</span><span class="wm-line">Your foes, your rules</span><span class="wm-best">No clock, no records</span></button>
+          <button class="war-mode" data-m="survival" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></span></button>
+          <button class="war-mode" data-m="gauntlet" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></span></button>
+          <button class="war-mode" data-m="challenge" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name">Challenges</span><span class="wm-line">The gauntlet, one rule harder</span><span class="wm-best"></span></span></button>
+          <button class="war-mode" data-m="custom" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name">Custom Battle</span><span class="wm-line">Your foes, your rules</span><span class="wm-best">No clock, no records</span></span></button>
         </div>
         <div class="vc-body">
         <div class="vc-field">
+        <div class="war-feature vc-war war-trial hidden" id="war-feature">
+          <div class="wf-top"><span class="wf-icon" id="wf-icon"></span><div class="wf-text"><span class="wf-kicker" id="wf-kicker"></span><span class="wf-name" id="wf-name"></span><span class="wf-line" id="wf-line"></span></div></div>
+          <div class="wf-stats">
+            <div class="wf-stat"><span class="ws-val" id="ws-best"></span><span class="ws-label">Your best</span></div>
+            <div class="wf-stat"><span class="ws-val" id="ws-goal"></span><span class="ws-label" id="ws-goal-label"></span></div>
+            <div class="wf-stat"><span class="ws-val" id="ws-third"></span><span class="ws-label" id="ws-third-label"></span></div>
+          </div>
+        </div>
         <div class="war-head vc-war hidden">The field</div>
         <div class="biome-row vc-grounds hidden"><span class="br-label">Battleground</span>
           <div class="seg" id="opt-biome"></div>
@@ -221,11 +229,11 @@
           <div class="war-lines" id="war-lines"></div>
         </div>
         </div>
+        <div class="war-pick vc-war war-challenge hidden">
+          <div class="war-head">Choose a challenge</div>
+          <div class="war-chals" id="war-chals" role="radiogroup" aria-label="Which challenge"></div>
+        </div>
         <div class="war-board vc-war war-trial hidden" id="war-board">
-          <div class="war-pick vc-war war-challenge hidden">
-            <div class="war-head">The challenge</div>
-            <div class="war-chals" id="war-chals" role="radiogroup" aria-label="Which challenge"></div>
-          </div>
           <div class="war-head" id="war-board-head">Best times</div>
           <div class="war-rows" id="war-rows"></div>
         </div>
