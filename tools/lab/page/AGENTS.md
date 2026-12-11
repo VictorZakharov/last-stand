@@ -36,9 +36,16 @@ backticks (`` `merchant.ts`: ... ``), in its alphabetical place, never at the en
 end touch the same lines and conflict (`npm run check:sorted` holds the order; the root's Workflow).
 
 <!-- sorted -->
+- `autoBack.ts`: `lab auto`'s way back up (#1351): each device of `autoJump.ts` settled on the level it holds, its
+  GPU three times as slow for 6 s twice, timed from each dip's end to that level in use, kept and nothing tried
+  (a step a window past the dip's end is still the dip's: its 4 s window held the dip's frames, and read as a fall
+  once back it failed every device); the second dip a minute and a half after the first, as a run's waves hold a
+  level between heavy moments (two dips 30 s apart in the village read the second try's 16 s wait). The smaller
+  window swaps the screen Auto reads (`autoScreen`, a harness's) with the device's times. Its canaries: main's way
+  back as a pace (`retry` and `retryMost` 30, `keepWindow` 4) and `screenDrop` 1.
 - `autoJump.ts`: `lab auto`'s first visits, each device played by its GPU's time a frame at each level (the
   desktops' this GPU's own, the S25's its reports' at Very low and Low, the levels above by the phone's
-  `levelcost --levels`, never by Auto's `LEVEL_COST` under test), held to the level it holds within 14 s and to
+  `levelcost --levels`, never by Auto's `LEVEL_COST` under test), held to the level it holds within 12 s and to
   no level gone up after coming down; the lowest level's read is left out of the levels it went through (it goes
   down and back up and is no step). `--table` plays each a level at a time (`AUTO_QUALITY.jump` off) beside the
   jump: under `--ab` main's side reads the same in both columns, which shows the canary is main's climb.

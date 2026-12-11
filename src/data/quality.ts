@@ -161,11 +161,22 @@ export const QUALITY = Object.fromEntries(QUALITY_ORDER.map((level) => [level, {
  * within `gpuShare` of the target's frame steps nothing: the frames were slow on the CPU or the loading's side, which a
  * lower level doesn't help (from play, a 4070 Ti's trial of High left at 20 s with its GPU at 6 to 12 ms a frame,
  * trace P307-C0HE: "it sometimes settles on low/med on a powerful machine"). `gpuFrames` is the fewest of them that
- * judge. The level a step down left is tried again once after `retry` s of play: a hitch's drop comes back that visit.
+ * judge. The level a step down left is tried again after `retry` s of play, and again after twice that each time it's
+ * tried again this visit while that is within `retryMost` s (8, 16, 32, 64: `retryWait` in core/autoPace.ts): a dip's
+ * step comes back within seconds of it, and a second dip's too, where once a visit after 30 s left a player who
+ * dipped twice blurry for the rest of it (#1351: "takes too long to settle on the right resolution"); a device that
+ * can't hold the level spends a trial there four times at the most. A level held `retryMost` s before a step down
+ * from it starts its count again. The level above, tried, is kept once a `keepWindow` holds the target (a step
+ * down is still judged over `window`): every trial is left at its first quick window under the target, so the 4 s
+ * the trial was kept after held nothing back but the sharper picture. A screen of `screenDrop` fewer pixels than the
+ * level was judged on (a window made smaller, moved to a smaller screen), held `screenHold` s (not a phone's keyboard
+ * opened and shut), tries the levels above: no step down was there to come back from, and Medium stayed Medium.
+ * (A `settle` of 1 s, against its 2, had the owner's 4070 Ti boot of TR57-D3XR step down from High on the frames
+ * just after its reveal: the settle stays.)
  */
 export const AUTO_QUALITY = {
-  minFps: 50, window: 4, quickWindow: 1, farBelow: 0.5, settle: 2, longestFrame: 1, gpuShare: 0.8, gpuFrames: 8,
-  retry: 30,
+  minFps: 50, window: 4, keepWindow: 2, quickWindow: 1, farBelow: 0.5, settle: 2, longestFrame: 1, gpuShare: 0.8,
+  gpuFrames: 8, retry: 8, retryMost: 64, screenDrop: 0.2, screenHold: 2,
   // (the GPU's share of a shown frame past which the frames are the GPU's own work: no level above is tried there
   // where the device shows fewer frames than its screen's, read over `roomWindow` s at its level first, and a frame
   // rate under the target there is the device slowed, not its screen showing fewer frames)
