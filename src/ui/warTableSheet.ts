@@ -160,6 +160,10 @@ export const WAR_TABLE_SHEET: Sheet = [
   { at: '.war-how, #war-board, #war-lines', flex: true, box: { direction: 'column', gap: 7 } },
   { at: '#war-board', box: { gap: 10 } },
   { at: '.wh-line', text: { size: 13, color: INK, align: 'start' }, before: { says: '◆  ', text: { size: 9, color: NOTE } } },
+  // three columns leave the field's narrower, so a challenge's rules sit a touch tighter and all four show unscrolled
+  { at: '#vcard[data-mode="challenge"] .vc-field', box: { gap: 8 } },
+  { at: '#vcard[data-mode="challenge"] .war-how', box: { gap: 4 } },
+  { at: '#vcard[data-mode="challenge"] .wh-line', text: { size: 12 } },
   {
     at: '#war-rows',
     flex: true,
