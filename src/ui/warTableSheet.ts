@@ -20,15 +20,17 @@ const NOTE = '#f0c88a';
 /** a finger's height on touch (css px) */
 const FINGER = 40;
 /** the card's width with the war table's two sides, and a short screen's */
-const WIDE = 940;
+const WIDE = 900;
+/** with the challenges' column beside the two sides */
+const WIDE_THREE = 1000;
 const WIDE_SHORT = 900;
 /** each side's least width (px): narrower than two of them, the card stacks them; the challenges' column wider, its
  *  cards two to a row */
-const SIDE = 270;
-const PICK = 330;
+const SIDE = 250;
+const PICK = 320;
 /** what the card holds over and under its middle (its title and line, the modes' tiles, the battle's line, Begin,
  *  Leave; px) */
-const AROUND = 350;
+const AROUND = 390;
 const AROUND_SHORT = 215;
 
 /** the window's height in px of the lobby's scale */
@@ -55,6 +57,7 @@ const MEDALS: readonly [string, string, string, string][] = [
 export const WAR_TABLE_SHEET: Sheet = [
   { at: '.vc-body, .vc-field', flex: true, box: { direction: 'column', gap: 12 } },
   { at: '#vcard[data-war="on"]', box: { width: WIDE } },
+  { at: '#vcard[data-war="on"][data-mode="challenge"]', box: { width: WIDE_THREE } },
   {
     at: '#vcard[data-war="on"] .vc-body',
     scrolls: true,
@@ -98,7 +101,7 @@ export const WAR_TABLE_SHEET: Sheet = [
     box: { direction: 'column', gap: 12, padding: [14, 14, 12, 14], border: 1 },
     look: { fill: ['rgba(92,64,30,.42)', 'rgba(14,11,10,.9)'], radial: { y: 0, stop: 1 }, border: alpha(FRAME, 0.55),
       radius: 4 },
-    brackets: true,
+    ring: 'rgba(255,230,170,.1)',
   },
   { at: '.wf-top', flex: true, box: { direction: 'row', alignItems: 'center', gap: 14 } },
   {
