@@ -1,0 +1,528 @@
+// A game of chess at the tavern's round table (`#chess`; Kenneth: "Create a way to play a board game like chess ... at
+// the tavern at a table, the round one, ... and then being able to play against each other, and even placing in gear
+// (optional), like curios and items, and the winner gets to keep all. Make sure that you can change views, where you
+// can see a top down view, etc, should be able to change that, also should be able to resign, draw etc"). E (the touch
+// Use button, a click or a tap) at the table opens a panel down the screen's right side, the board seen beside it:
+// - who to play: each other player in the tavern, asked to a game straight away, or both sides alone;
+// - asked, a panel opens on its own on the other game, Play or Decline;
+// - the stakes: each side may put up items of its bag and curios (none at all is fine), each seeing the other's; both
+//   Ready for the two stakes as they stand and the game begins, who plays white drawn at random (net/chessMatch.ts);
+// - the game: a piece chosen by a click or a tap on the board in the room is outlined, the squares it can go to lit;
+//   a pawn that reaches the far rank asks what it becomes. Offer draw (answered by the other with Accept or Decline),
+//   Resign (pressed twice), and the rules' own ends: checkmate, stalemate, the same position three times, fifty moves
+//   without a capture or a pawn's move, too little left to mate (src/chess/rules.ts). The moves made are listed.
+// - over, the winner's game takes both stakes (net/chessMatch.ts) and the panel says what moved; New game starts again.
+// The views (1 to 4, or their buttons): from the seat, straight down over the board, from its side, and the room as the
+// hero sees it walking (./chessShot.ts). The hero sits at his side of the board as the game begins and stands still
+// meanwhile (`idle`: 1 to 4 are his skills' keys), hidden in the seat's view, where the camera is about where his head
+// is. Leave, Esc or the X puts the panel away: before the game it calls it off; during it the game goes on, the board in
+// the room as it stands, and the table opens it again.
+import { closedFrom, villageObject } from '../../../game/village';
+import { villageUse } from '../../../game/villageUses';
+import { G } from '../../../state';
+import { sfx } from '../../../core/audio';
+import { wasPressed } from '../../../core/input';
+import { stageCamera } from '../../../core/renderer';
+import { CLASSES } from '../../../data/classes';
+import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
+import { decorOf } from '../../../loot/decor';
+import { rarityOf } from '../../../loot/items';
+import { offerProblem, tradeLocked } from '../../../loot/trade';
+import { fromFen, inCheck, kingOf, promotes, squareName, START_FEN, type Colour, type Kind } from '../../../chess/rules';
+import { STAKE_MOST, type Stake } from '../../../chess/stakes';
+import { chessSpot, chessTable, showPosition } from '../../../world/chessTable';
+import { partnersInTavern } from '../../../net/session';
+import {
+  answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
+  myStakeProblem, offerDraw, onChessMatch, onChessWon, partnerClass, partnerName, playAlone, readyMatch, resignMatch, stakeCurio,
+  stakeItem, updateChessMatch, type Match,
+} from '../../../net/chessMatch';
+import { chessShot, VIEWS, type ChessView } from './chessShot';
+import { markSquares, pickSquares, type Mark } from './chessMarks';
+import { chessBox, drawChess } from './chessSheet';
+import { dialog, dialogOpen } from '../../dialogs';
+import { markNew, openPanels, renderMenu } from '../../menus';
+import { showVillageCard } from '../../villageCard';
+import { screen } from '../../screenKit';
+import { shownBox } from '../../kit/press';
+import type { Covered } from '../curioSpot/spotShot';
+import type { Item } from '../../../types';
+import type { VillageObject } from '../../../data/village';
+
+declare module '../../../data/village' {
+  interface VillageUses { chess: true }
+}
+
+const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
+
+/** the table's object (to say it's closed), the view shown, the square chosen, a pawn's move waiting on what it
+ *  becomes, and whether Resign was pressed once */
+let from: VillageObject | null = null;
+let view: ChessView = 'seat';
+let chosen: number | null = null;
+let promoting: { from: number; to: number } | null = null;
+let resignAsked = false;
+/** whether the hero showed as the panel opened, and stood still (both put back as it closes) */
+let heroShown = true;
+let heroIdle = false;
+/** the game the hero sat down for (sat once a game) */
+let satFor = '';
+/** the board as last set out: the table it was set on, and the game and its moves */
+let boardFor: { table: unknown; key: string } = { table: null, key: '' };
+/** the squares marked on the board */
+let marks = new Map<number, Mark>();
+/** the game's phase last seen (a new one opens the panel by itself) */
+let phaseSeen = '';
+/** the start's position, set out on the board where no game is on */
+const START_BOARD = fromFen(START_FEN).board;
+
+const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Whether the panel is up. */
+export const chessOpen = (): boolean => !$('#chess').classList.contains('hidden');
+
+/** Our side of the board: ours in a game with someone, white playing alone or before a game. */
+const mySide = (m: Match | null): Colour => m?.me ?? 'w';
+
+/** Where the panel covers the screen: an upright screen's sheet at the foot, else the panel down the right side. */
+function covered(): Covered {
+  const drawn = shownBox($('#chess .ch-box'));
+  const box = drawn.width ? drawn : chessBox();
+  const sheet = matchMedia('(orientation: portrait)').matches;
+  return sheet
+    ? { side: 0, foot: Math.min(0.8, (innerHeight - box.top) / innerHeight) }
+    : { side: Math.min(0.8, (innerWidth - box.left) / innerWidth), foot: 0 };
+}
+
+/** The camera on the board as the view has it (`cut`: at once), the hero hidden in the seat's view. */
+function aim(cut = false): void {
+  if (!chessOpen()) return;
+  stageCamera(chessShot(view, mySide(chessMatch()), G.camera.aspect, covered()), cut || reduced());
+  G.player.show(view !== 'seat');
+  for (const b of document.querySelectorAll<HTMLElement>('#chess .ch-view')) b.classList.toggle('on', b.dataset.view === view);
+}
+
+/** View `v` shown. */
+function setView(v: ChessView): void {
+  if (v === view) return;
+  sfx.click();
+  view = v;
+  aim();
+}
+
+/** The panel shown (used from `o`), or put away. */
+function showChess(on: boolean, o: VillageObject | null = null): void {
+  const was = chessOpen();
+  $('#chess').classList.toggle('hidden', !on);
+  document.body.classList.toggle('chess-shown', on);
+  if (!on) {
+    if (!was) return;
+    from = null;
+    chosen = null;
+    promoting = null;
+    resignAsked = false;
+    markSquares(null, null);
+    stageCamera(null, reduced());
+    G.player.show(heroShown);
+    G.player.idle = heroIdle;
+    return;
+  }
+  from = o ?? from;
+  if (!was) {
+    heroShown = G.player.obj.visible;
+    heroIdle = G.player.idle;
+    G.player.idle = true;
+    showVillageCard(null);
+    openPanels(null);
+  }
+  render();
+  aim();
+}
+
+/** Leave, Esc or the X: before a game begins it's called off (an ask declined); a game under way goes on; one over
+ *  is closed. */
+function leave(): void {
+  const m = chessMatch();
+  if (m?.phase === 'asked') answerMatch(false);
+  else if (m && (m.phase === 'asking' || m.phase === 'stakes')) cancelMatch('they called it off');
+  else if (m?.phase === 'over') closeMatch();
+  showChess(false);
+  closedFrom(from ?? undefined);
+}
+
+// --- what the panel shows ------------------------------------------------------------------------------
+
+/** An item's line under its name: its rarity and kind, its level, and why the other side can't use it. */
+function itemWhat(it: Item, forClass: string | null): string {
+  const kind = it.slot[0].toUpperCase() + it.slot.slice(1);
+  const problem = forClass ? offerProblem(it, forClass) : null;
+  return `${rarityOf(it.rarity).name} ${kind.toLowerCase()}, level ${it.ilvl}${problem ? ` · ${problem}` : ''}`;
+}
+
+/** A card: `name` in colour `colour` (none: plain), `what` under it; pressed, `press` (none: shown only). */
+function card(name: string, what: string, colour: string | null, press: (() => void) | null, on = false): HTMLElement {
+  const b = document.createElement('button');
+  b.className = 'ch-card' + (on ? ' on' : '') + (press ? '' : ' theirs');
+  b.setAttribute('role', 'listitem');
+  if (colour) b.style.setProperty('--rc', colour);
+  b.innerHTML = '<span class="ch-name"></span><span class="ch-what"></span>';
+  $('.ch-name', b).textContent = name;
+  $('.ch-what', b).textContent = what;
+  if (press) b.addEventListener('click', () => { sfx.click(); press(); });
+  else b.disabled = true;
+  return b;
+}
+
+/** A line of the list: a heading (`sub`), or a word that nothing's there (`none`). */
+function line(kind: 'sub' | 'none', text: string): HTMLElement {
+  const p = document.createElement('p');
+  p.className = kind === 'sub' ? 'ch-sub' : 'ch-none';
+  p.textContent = text;
+  return p;
+}
+
+/** The curio ids of a stake counted: each id and how many of it. */
+function counted(ids: readonly string[]): Map<string, number> {
+  const n = new Map<string, number>();
+  for (const id of ids) n.set(id, (n.get(id) ?? 0) + 1);
+  return n;
+}
+
+/** A curio's colour (its rarity's). */
+const curioColour = (id: string): string => colourOfCurio(id as DecorId, (r) => rarityOf(r).color);
+
+/** A stake shown, card by card (`mine`: ours, its cards pressed to take them out). */
+function stakeCards(s: Stake, forClass: string | null): HTMLElement[] {
+  const out = s.items.map((it) => card(it.name, itemWhat(it, forClass), rarityOf(it.rarity).color, null));
+  for (const [id, n] of counted(s.curios)) {
+    out.push(card(DECOR[id as DecorId].name, `Curio${n > 1 ? ` ×${n}` : ''}`, curioColour(id), null));
+  }
+  return out;
+}
+
+/** The list before a game: someone in the tavern to ask, or both sides alone. */
+function whoList(): HTMLElement[] {
+  const out: HTMLElement[] = [line('sub', 'Play someone in the tavern')];
+  const here = partnersInTavern();
+  if (!here.length) out.push(line('none', 'No one else is in the tavern.'));
+  for (const { id } of here) {
+    const cls = partnerClass(id);
+    out.push(card(partnerName(id), `${cls ? `${CLASSES[cls]?.name ?? 'Hero'}, ` : ''}asks them to a game`, null, () => askMatch(id)));
+  }
+  out.push(line('sub', 'Or practise'), card('Play both sides', 'No stakes: you move white and black in turn', null, playAlone));
+  return out;
+}
+
+/** The list while the stakes are put up: theirs, ours, and what of ours can be staked. */
+function stakesList(m: Match): HTMLElement[] {
+  const name = partnerName(m.with);
+  const out: HTMLElement[] = [line('sub', `${name}'s stake${m.theirReady ? ' · ready' : ''}`)];
+  const theirs = stakeCards(m.theirs, G.profile.classId);
+  out.push(...(theirs.length ? theirs : [line('none', 'Nothing staked.')]));
+  const items = m.mine.items.length, curios = m.mine.curios.length;
+  out.push(line('sub', `Your stake · ${items} of ${STAKE_MOST.items} items, ${curios} of ${STAKE_MOST.curios} curios${m.ready ? ' · ready' : ''}`));
+  const staked = new Set(m.mine.items.map((it) => it.id));
+  const bag = G.profile.inventory ?? [];
+  if (!bag.length) out.push(line('none', 'Your bag is empty.'));
+  for (const it of bag) {
+    const on = staked.has(it.id);
+    const press = m.ready || (!on && (items >= STAKE_MOST.items || tradeLocked.has(it.id))) ? null
+      : () => stakeItem(it, !on);
+    const b = card(it.name, itemWhat(it, partnerClass(m.with)), rarityOf(it.rarity).color, press, on);
+    if (!press) b.classList.remove('theirs');
+    out.push(b);
+  }
+  const owned = counted(decorOf(G.profile));
+  const mine = counted(m.mine.curios);
+  if (owned.size) out.push(line('sub', 'Your curios'));
+  for (const [id, n] of owned) {
+    const k = mine.get(id) ?? 0;
+    // (a press stakes one more copy while one's left and the stake has room, else takes them all out)
+    const more = k < n && curios < STAKE_MOST.curios;
+    const press = m.ready || (!more && !k) ? null : () => (more ? stakeCurio(id, true) : stakeAll(id, k));
+    const b = card(DECOR[id as DecorId].name, `Curio · ${k ? `${k} of ${n} staked` : `${n} owned`}`, curioColour(id), press, k > 0);
+    if (!press) b.classList.remove('theirs');
+    out.push(b);
+  }
+  return out;
+}
+
+/** Every copy of curio `id` (`k` of them) taken out of our stake. */
+function stakeAll(id: string, k: number): void {
+  for (let i = 0; i < k; i++) stakeCurio(id, false);
+}
+
+/** The moves made, a row each: its number, white's and black's, the last bright. */
+function movesList(m: Match): HTMLElement[] {
+  const sans = m.game.sans;
+  if (!sans.length) return [line('none', 'No moves yet.')];
+  const out: HTMLElement[] = [];
+  for (let i = 0; i < sans.length; i += 2) {
+    const row = document.createElement('div');
+    row.className = 'ch-move';
+    row.setAttribute('role', 'listitem');
+    for (const [text, cls] of [[`${i / 2 + 1}.`, 'ch-n'], [sans[i], i === sans.length - 1 ? 'ch-last' : ''],
+      [sans[i + 1] ?? '', i + 1 === sans.length - 1 ? 'ch-last' : '']] as const) {
+      const span = document.createElement('span');
+      if (cls) span.className = cls;
+      span.textContent = text;
+      row.append(span);
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+/** A button of the row: its words and what it does, or out of sight (`text` null). */
+function button(b: HTMLButtonElement, text: string | null, press: (() => void) | null = null, danger = false): void {
+  b.classList.toggle('hidden', text === null);
+  b.classList.toggle('danger', danger);
+  b.textContent = text ?? '';
+  b.disabled = !press;
+  b.onclick = press ? () => { sfx.click(); press(); } : null;
+}
+
+/** What stands, said: whose move it is and which side we play, or how it ended. */
+function status(m: Match | null): string {
+  if (!m) return 'A board and two stools at the round table. Play someone in the tavern, or both sides yourself.';
+  const name = partnerName(m.with);
+  if (m.phase === 'asking') return `Waiting for ${name} to answer.`;
+  if (m.phase === 'asked') return `${name} asks you to a game of chess.`;
+  if (m.phase === 'stakes') {
+    return 'Stake items or curios if you like, or nothing: the winner keeps both stakes. White is drawn at random once you’re both ready.';
+  }
+  const g = m.game;
+  if (m.phase === 'over') return g.ending ? matchEndText(g.ending) + '.' : 'The game is over.';
+  const side = (c: Colour) => (c === 'w' ? 'White' : 'Black');
+  const check = inCheck(g.pos, g.turn) ? ' Check!' : '';
+  if (!m.with) return `${side(g.turn)} to move.${check}`;
+  return (g.turn === m.me ? `Your move: you play ${side(m.me!).toLowerCase()}.` : `${name} to move: you play ${side(m.me!).toLowerCase()}.`) + check;
+}
+
+/** The panel drawn as the game stands (`said`: what to say, else what the game says). */
+function render(said?: string): void {
+  if (!chessOpen()) return;
+  const m = chessMatch();
+  $('#chess .ch-status').textContent = status(m);
+  const list = $('#chess .ch-list');
+  const items = !m || m.phase === 'asking' || m.phase === 'asked' ? (m ? [] : whoList())
+    : m.phase === 'stakes' ? stakesList(m) : movesList(m);
+  list.replaceChildren(...items);
+  if (m && (m.phase === 'playing' || m.phase === 'over')) list.scrollTop = list.scrollHeight;
+  $('#chess .ch-promo').classList.toggle('hidden', !promoting);
+  const b1 = $<HTMLButtonElement>('#chess .ch-b1'), b2 = $<HTMLButtonElement>('#chess .ch-b2');
+  if (!m) { button(b1, null); button(b2, null); }
+  else if (m.phase === 'asking') { button(b1, 'Call off', () => cancelMatch('they called it off')); button(b2, null); }
+  else if (m.phase === 'asked') { button(b1, 'Decline', () => answerMatch(false)); button(b2, 'Play', () => answerMatch(true)); }
+  else if (m.phase === 'stakes') {
+    button(b1, 'Call off', () => cancelMatch('they called it off'));
+    const problem = myStakeProblem();
+    button(b2, m.ready ? 'Not ready' : 'Ready', problem && !m.ready ? null : () => readyMatch(!m.ready));
+  } else if (m.phase === 'playing') {
+    if (m.draw === 'theirs') {
+      button(b1, 'Decline draw', () => answerDraw(false));
+      button(b2, 'Accept draw', () => answerDraw(true));
+    } else {
+      button(b1, m.draw === 'mine' ? 'Draw offered' : m.with ? 'Offer draw' : 'Call it a draw', m.draw ? null : offerDraw);
+      button(b2, resignAsked ? 'Resign?' : 'Resign', pressResign, true);
+    }
+  } else {
+    button(b1, null);
+    button(b2, 'New game', m.settled === null && !!m.with ? null : newGame);
+  }
+  $('#chess .ch-said').textContent = said ?? saidOf(m);
+  marks = marked(m);
+}
+
+/** What the game says under the list as it stands. */
+function saidOf(m: Match | null): string {
+  if (!m) return chessNote();
+  if (m.phase === 'stakes') {
+    const problem = myStakeProblem();
+    if (problem) return `${problem}.`;
+    if (m.ready && !m.theirReady) return `Waiting for ${partnerName(m.with)} to be ready.`;
+    if (!m.ready && m.theirReady) return `${partnerName(m.with)} is ready for both stakes as they stand.`;
+    return '';
+  }
+  if (m.phase === 'playing') {
+    if (m.draw === 'theirs') return `${partnerName(m.with)} offers a draw.`;
+    if (m.draw === 'mine') return 'You offered a draw.';
+    if (promoting) return 'Choose what the pawn becomes.';
+    if (resignAsked) return 'Press Resign again to give up the game.';
+    return chessNote();
+  }
+  if (m.phase === 'over') return m.settled ?? (m.with ? 'Settling the stakes…' : '');
+  return chessNote();
+}
+
+/** The squares lit: the piece chosen and where it can go, the last move, a king in check. */
+function marked(m: Match | null): Map<number, Mark> {
+  const out = new Map<number, Mark>();
+  if (!m || (m.phase !== 'playing' && m.phase !== 'over')) return out;
+  const g = m.game;
+  if (g.last) { out.set(g.last.from, 'last'); out.set(g.last.to, 'last'); }
+  if (!g.ending && inCheck(g.pos, g.turn)) out.set(kingOf(g.pos, g.turn), 'check');
+  if (chosen !== null) {
+    out.set(chosen, 'chosen');
+    for (const mv of g.legal(chosen)) out.set(mv.to, g.pos.board[mv.to] || (mv.to === g.pos.ep && g.pos.board[chosen]?.k === 'p') ? 'take' : 'to');
+  }
+  return out;
+}
+
+// --- what the player does ----------------------------------------------------------------------------
+
+/** Resign pressed: the first press asks, the second resigns. */
+function pressResign(): void {
+  if (!resignAsked) {
+    resignAsked = true;
+    render();
+    return;
+  }
+  resignAsked = false;
+  chosen = null;
+  promoting = null;
+  resignMatch();
+}
+
+/** The game over closed and the panel back to who to play. */
+function newGame(): void {
+  closeMatch();
+  render();
+}
+
+/** Whether it's for us to move now (alone: always, the side to move). */
+function ours(m: Match | null): m is Match {
+  return !!m && m.phase === 'playing' && !m.game.ending && (!m.me || m.game.turn === m.me) && !m.draw;
+}
+
+/** A square pressed on the board (null: off it). */
+function pick(sq: number | null): void {
+  const m = chessMatch();
+  if (!ours(m) || promoting) {
+    if (m?.phase === 'playing' && !m.game.ending && m.me && m.game.turn !== m.me) render(`It's ${partnerName(m.with)}'s move.`);
+    return;
+  }
+  resignAsked = false;
+  const g = m.game;
+  if (sq !== null && chosen !== null && g.legal(chosen).some((mv) => mv.to === sq)) {
+    if (promotes(g.pos, chosen, sq)) {
+      promoting = { from: chosen, to: sq };
+      render();
+      return;
+    }
+    play(chosen, sq);
+    return;
+  }
+  const piece = sq !== null ? g.pos.board[sq] : null;
+  chosen = piece && piece.c === g.turn && sq !== chosen && g.legal(sq!).length ? sq : null;
+  if (piece && piece.c === g.turn && sq !== null && !g.legal(sq).length) {
+    render(`The piece on ${squareName(sq)} has no move.`);
+    return;
+  }
+  if (chosen !== null) sfx.click();
+  render();
+}
+
+/** Our move from `a` to `b` (a pawn promoted to `promo`) made. */
+function play(a: number, b: number, promo?: Kind): void {
+  chosen = null;
+  promoting = null;
+  if (moveMatch(a, b, promo)) sfx.click();
+  render();
+}
+
+/** What a pawn becomes, chosen. */
+function promote(kind: Kind): void {
+  if (!promoting) return;
+  play(promoting.from, promoting.to, kind);
+}
+
+// --- each frame ----------------------------------------------------------------------------------------
+
+/** The board in the room set out as the game stands (the start where none is on), again whenever the room is built
+ *  anew or a move is made. */
+function keepBoard(): void {
+  const table = chessTable();
+  const m = chessMatch();
+  const g = m && (m.phase === 'playing' || m.phase === 'over') ? m.game : null;
+  const key = g ? `${m!.id}:${g.moves.length}` : 'start';
+  if (table === boardFor.table && key === boardFor.key) return;
+  boardFor = { table, key };
+  if (table) showPosition(g ? g.pos.board : START_BOARD);
+}
+
+/** The hero sat at his side of the board as a game begins, his sit kept going while the panel holds him still. */
+function keepSat(m: Match | null): void {
+  if (m?.phase === 'playing' && satFor !== m.id && chessOpen()) {
+    const spot = chessSpot(mySide(m));
+    if (spot) {
+      satFor = m.id;
+      G.player.walkTo = null;
+      G.player.sitting.sitAt(G.player, spot);
+    }
+  }
+  if (chessOpen() && G.player.idle) G.player.sitting.update(G.player, G.dt, true, false);
+}
+
+/** The panel opened by itself as a game is asked of us, its stakes begin, or it begins (no other window up). */
+function openOnNews(m: Match | null): void {
+  const phase = m ? `${m.id}:${m.phase}` : '';
+  if (phase === phaseSeen) return;
+  phaseSeen = phase;
+  if (!m || chessOpen() || (m.phase !== 'asked' && m.phase !== 'stakes' && m.phase !== 'playing')) return;
+  if (dialogOpen() || document.querySelector('.modal:not(.hidden)')) return;
+  showChess(true, villageObject('chessTable') ?? null);
+}
+
+
+// (the bag drawn again with what a game won marked new, as a trade's)
+onChessWon((got) => {
+  markNew(got);
+  renderMenu();
+});
+onChessMatch(() => {
+  const m = chessMatch();
+  if (!m || m.phase !== 'playing') { chosen = null; promoting = null; resignAsked = false; }
+  render();
+});
+
+// (Esc puts it away; 1 to 4 the views)
+dialog({
+  open: chessOpen,
+  close: leave,
+  keys: () => {
+    const k = VIEWS.findIndex((_, i) => wasPressed(String(i + 1)));
+    if (k >= 0) setView(VIEWS[k]);
+  },
+});
+// (the chess table used, in the tavern: game/villageUses.ts)
+villageUse('chess', {
+  use(o) { showChess(true, o); },
+  leave() { if (chessOpen()) leave(); },
+  shows: (o) => chessOpen() && from === o,
+});
+
+screen({
+  init() {
+    drawChess();
+    $('#chess .ch-x').onclick = () => $<HTMLButtonElement>('#chess .ch-close').click();
+    $('#chess .ch-close').onclick = () => { sfx.click(); leave(); };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#chess .ch-view')) {
+      b.onclick = () => setView(b.dataset.view as ChessView);
+    }
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#chess .ch-pick')) {
+      b.onclick = () => { sfx.click(); promote(b.dataset.kind as Kind); };
+    }
+    pickSquares(chessOpen, pick);
+    // (the board framed again in what the panel leaves as the window changes its size or turns)
+    addEventListener('resize', () => aim(true));
+  },
+  frame() {
+    updateChessMatch();
+    const m = chessMatch();
+    keepBoard();
+    openOnNews(m);
+    keepSat(m);
+    if (chessOpen()) markSquares(marks, chosen);
+  },
+});

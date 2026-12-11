@@ -7,7 +7,7 @@ import { dialog } from '../../dialogs';
 import { G } from '../../../state';
 import { RUN, TRADE } from '../../../data/balance';
 import { byValue, rarityOf } from '../../../loot/items';
-import { offerProblem, tradeLocked, usableBy } from '../../../loot/trade';
+import { offerProblem, stakeLocked, tradeLocked, usableBy } from '../../../loot/trade';
 import {
   answerTrade, cancelTrade, onTradeChange, onTradeMade, setAccept, toggleOffer, tradeNote, tradeView, type TradeView,
 } from '../../../net/trade';
@@ -117,7 +117,7 @@ function renderWindow(v: TradeView): void {
   const inOffer = new Set(v.mine.map((it) => it.id));
   const full = v.mine.length >= TRADE.most;
   const stash = G.profile.inventory.filter((it) => !inOffer.has(it.id)).sort(byValue).map((it) => {
-    const why = tradeLocked.has(it.id) ? 'Held for the trade until the host has settled it'
+    const why = stakeLocked.has(it.id) ? 'Staked on a game of chess' : tradeLocked.has(it.id) ? 'Held for the trade until the host has settled it'
       : offerProblem(it, partnerClass) ?? (full ? `An offer holds ${TRADE.most} items at most` : null);
     return cell(it, {
       tip: itemTooltip(it), foot: why ?? undefined, verb: `Offer it to ${esc(partner)}`, dim: !!why,

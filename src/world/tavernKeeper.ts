@@ -1667,8 +1667,9 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       },
     };
   }
-  // (round 7: quiet tasks between the busy ones, as a man minding his bar between customers)
-  const IDLE = ['wipeBar', 'cask', 'sweep', 'bottles', 'lookBottles', 'smallTable', 'count', 'wipeBar', 'plates', 'stoke',
+  // (round 7: quiet tasks between the busy ones, as a man minding his bar between customers; the small table no longer
+  // wiped, a chessboard on it now, world/chessTable.ts: his rag went through the pieces)
+  const IDLE = ['wipeBar', 'cask', 'sweep', 'bottles', 'lookBottles', 'count', 'wipeBar', 'plates', 'stoke',
     'checkStock', 'longTable'];
   let idleNext = 0;
 

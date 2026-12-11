@@ -2,15 +2,27 @@
 // an offer, an item from a partner's game made safe to keep, and the swap itself on one profile. Only the inventory's
 // gear is traded, never a run's bag (loot is hidden until banked) nor what the hero wears. While a trade is open its
 // offered items are locked (`tradeLocked`): the inventory's own moves (worn, thrown on the floor) pass them over, so an
-// item can't leave the inventory between the offer and the swap.
+// item can't leave the inventory between the offer and the swap; so are the items staked on a game of chess at the
+// tavern (`stakeLocked`), until it ends.
 import { CLASSES } from '../data/classes/index';
 import { RARITIES, SLOTS, STATS } from '../data/items';
 import { RUN, TRADE } from '../data/balance';
 import { basesFor, newItemId } from './items';
 import type { ClassDef, Item, Profile, School, StatBlock, StatKey } from '../types';
 
-/** the ids of the inventory's items in the open trade's offer (none open: empty) */
-export const tradeLocked = new Set<string>();
+/** the ids of the inventory's items staked on a game of chess at the tavern (net/chessMatch.ts: none on: empty) */
+export const stakeLocked = new Set<string>();
+
+/** A set of ids that holds a staked item too: what passes over the open trade's offer passes over a stake as well. */
+class Held extends Set<string> {
+  override has(id: string): boolean {
+    return super.has(id) || stakeLocked.has(id);
+  }
+}
+
+/** the ids of the inventory's items in the open trade's offer (none open: empty), and as it's asked (`has`), those
+ *  staked on a game of chess too (`stakeLocked`) */
+export const tradeLocked: Set<string> = new Held();
 
 const SCHOOLS: School[] = ['arcane', 'fire', 'lightning', 'healing'];
 

@@ -59,6 +59,9 @@ jobs:
       - name: Test the lab's own code
         run: npm run lab:test
 
+      - name: Test the rules of chess and its stakes at the tavern
+        run: npm run chess:test
+
       - name: Test the inventory and stash rules
         run: npm run loot:test
 
