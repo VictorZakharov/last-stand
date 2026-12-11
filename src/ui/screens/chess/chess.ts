@@ -28,7 +28,7 @@ import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data
 import { decorOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
-import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind } from '../../../chess/rules';
+import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
 import { chessSpot, chessTable, onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
 import { GHOST_LEVEL_IDS, GHOST_LEVELS } from '../../../chess/ghost';
@@ -268,6 +268,39 @@ function stakeCards(s: Stake, forClass: string | null): HTMLElement[] {
   return out;
 }
 
+/** the Ghost's level last picked on its slider (an index into `GHOST_LEVEL_IDS`), kept as the list is built anew */
+let ghostPicked = 0;
+
+/** The Ghost's level picked on a slider, Wisp to Revenant, the level picked named over it in its prize's colour with
+ *  how hard it plays and what a win gives, and one Play (Kenneth's, of four cards one under another, "takes up too much
+ *  space, make it a slider instead"). */
+function ghostPicker(): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'ch-ghost';
+  box.setAttribute('role', 'listitem');
+  box.innerHTML = '<div class="ch-ghost-said"><span class="ch-ghost-name"></span><span class="ch-ghost-what"></span></div>'
+    + '<div class="ch-ghost-row"><label class="ch-level" aria-label="How hard the Ghost plays"><input type="range" min="0" max="'
+    + (GHOST_LEVEL_IDS.length - 1) + '" step="1"></label><button class="btn primary ch-ghost-play">Play</button></div>';
+  const range = $<HTMLInputElement>('input', box), name = $('.ch-ghost-name', box), what = $('.ch-ghost-what', box);
+  const show = (): void => {
+    const g = GHOST_LEVELS[GHOST_LEVEL_IDS[ghostPicked]];
+    range.value = String(ghostPicked);
+    box.style.setProperty('--rc', rarityOf(g.prize).color);
+    name.textContent = g.name;
+    what.textContent = g.said;
+  };
+  range.addEventListener('input', () => {
+    const at = Math.round(Number(range.value));
+    if (at === ghostPicked) return;
+    ghostPicked = Math.max(0, Math.min(GHOST_LEVEL_IDS.length - 1, at));
+    sfx.click();
+    show();
+  });
+  $('.ch-ghost-play', box).addEventListener('click', () => { sfx.click(); playGhost(GHOST_LEVEL_IDS[ghostPicked]); });
+  show();
+  return box;
+}
+
 /** The list before a game: someone in the tavern to ask, or both sides alone. */
 function whoList(): HTMLElement[] {
   const out: HTMLElement[] = [line('sub', 'Play someone in the tavern')];
@@ -278,11 +311,7 @@ function whoList(): HTMLElement[] {
     out.push(card(partnerName(id), `${cls ? `${CLASSES[cls]?.name ?? 'Hero'}, ` : ''}asks them to a game`, null, () => askMatch(id)));
   }
   // (the Ghost: its hand alone seen, moving its pieces; beaten, it leaves an item of its level's rarity)
-  out.push(line('sub', 'Or play the Ghost'));
-  for (const id of GHOST_LEVEL_IDS) {
-    const g = GHOST_LEVELS[id];
-    out.push(card(g.name, g.said, rarityOf(g.prize).color, () => playGhost(id)));
-  }
+  out.push(line('sub', 'Or play the Ghost'), ghostPicker());
   out.push(line('sub', 'Or practise'), card('Play both sides', 'No stakes: you move white and black in turn', null, playAlone));
   return out;
 }
@@ -624,6 +653,21 @@ function keepBoard(): void {
   } else if (moving > 0) sfx.chessSlide(moving);
 }
 
+/** how tall each kind stands (m): the king about 1.7 squares (world/chessPieces.ts), the rest under him */
+const KIND_HIGH: Record<Kind, number> = { p: 0.036, n: 0.048, b: 0.06, r: 0.042, q: 0.068, k: 0.078 };
+
+/** The pieces' heights on `board` by square, for a press or the pointer tried against their bodies. */
+const standing = (board: readonly (Piece | null)[]) => (sq: number): number => {
+  const p = board[sq];
+  return p ? KIND_HIGH[p.k] : 0;
+};
+
+/** The board as the room shows it now: the game's, or the start while none is on or the pieces go home. */
+function shownBoard(): readonly (Piece | null)[] {
+  const m = chessMatch();
+  return m && (m.phase === 'playing' || m.phase === 'over') && !boardHome(m) ? m.game.pos.board : START_BOARD;
+}
+
 /** the piece named under the pointer now (its square, -1: none) and its name */
 let named = -1, namedAs = '';
 const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
@@ -632,13 +676,17 @@ const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', 
  *  is up (Kenneth: "When hovering over a chest pice, should have a small label saying which piece it is"); put away off
  *  the pieces, over a panel, on touch (no hover there), and as the panel shuts. */
 function nameUnderPointer(): void {
-  const m = chessMatch();
-  const board = m && (m.phase === 'playing' || m.phase === 'over') && !boardHome(m) ? m.game.pos.board : START_BOARD;
+  const board = shownBoard();
   const { x, y } = input.mouse;
   const over = chessOpen() && !input.touchMode && !input.mouse.overUI && !document.pointerLockElement
     && !elementAt(x, y);
-  // (pointed at by its body, 2.5 cm up: about half a pawn's height, a third of the king's)
-  const sq = over ? squareNear(x, y, 0.025, (at) => !!board[at]) ?? -1 : -1;
+  // (pointed at by its body, the pointer's ray tried against each piece's: the board's square under it names nothing)
+  const sq = over ? squareNear(x, y, standing(board)) ?? -1 : -1;
+  if (sq >= 0 && !board[sq]) {
+    if (named >= 0) hideTooltip();
+    named = -1;
+    return;
+  }
   if (sq < 0) {
     if (named >= 0) hideTooltip();
     named = -1;
@@ -733,7 +781,7 @@ screen({
     for (const b of document.querySelectorAll<HTMLButtonElement>('#chess .ch-pick')) {
       b.onclick = () => { sfx.click(); promote(b.dataset.kind as Kind); };
     }
-    pickSquares(chessOpen, pick);
+    pickSquares(chessOpen, pick, (sq) => standing(shownBoard())(sq));
     // (the board framed again in what the panel leaves as the window changes its size or turns)
     addEventListener('resize', () => aim(true));
   },

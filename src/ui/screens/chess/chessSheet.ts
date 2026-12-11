@@ -134,24 +134,39 @@ const PANEL: Sheet = [
   { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
 ];
 
-/** The four views in a row, the one shown lit, each with its key's cap. */
+/** The camera's bar: a small camera drawn and "Camera" beside four views in a row, the one shown lit gold, each with
+ *  its key's cap (Kenneth: "currently not obviuous that it changes camera views"). */
 const VIEWS: Sheet = [
-  { at: '.ch-views', flex: true, box: { direction: 'row', gap: 6, shrink: 0 } },
+  { at: '.ch-cam', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: small() ? 6 : 8,
+    padding: [4, 4, 4, small() ? 6 : 8], border: 1, shrink: 0 }),
+    look: { fill: 'rgba(0,0,0,.28)', border: alpha(FRAME, 0.45), radius: 6 } },
+  { at: '.ch-cam-label', flex: true, box: { direction: 'row', alignItems: 'center', gap: 6, shrink: 0 },
+    text: { face: 'display', weight: 700, size: 11, spacing: 1.5, upper: true, color: INK_DIM, whole: true } },
+  { at: '.ch-cam-word', when: small, box: { display: 'none' } },
+  // (the camera drawn: its viewfinder's bump over a body with a round lens)
+  { at: '.ch-cam-icon', flex: true, box: { direction: 'column', alignItems: 'start', width: 18, height: 14, shrink: 0 } },
+  { at: '.ch-cam-top', box: { width: 7, height: 3, margin: [0, 0, 0, 3], shrink: 0 }, look: { fill: INK_DIM, radius: 1 } },
+  { at: '.ch-cam-body', flex: true, box: { width: 18, height: 11, alignItems: 'center', justify: 'center', shrink: 0 },
+    look: { fill: INK_DIM, radius: 2 } },
+  { at: '.ch-cam-lens', box: { width: 7, height: 7, border: 2, shrink: 0 }, look: { fill: '#1d1610', border: '#1d1610',
+    radius: 4 } },
+  { at: '.ch-views', flex: true, box: { direction: 'row', gap: 4, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
   {
     at: '.ch-view',
     flex: true,
     hits: true,
-    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 5, padding: [0, 4], border: 1,
-      grow: 1, basis: 0, minWidth: 0, height: TOUCH() ? finger(44) : 30 }),
-    look: { fill: 'rgba(255,255,255,.04)', border: alpha(FRAME, 0.35), radius: 3 },
-    text: { size: 13, line: 1, color: PALE, align: 'center', whole: true },
-    hover: { look: { fill: 'rgba(255,231,176,.1)', border: GOLD } },
+    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 6, padding: [0, 4], border: 1,
+      grow: 1, basis: 0, minWidth: 0, height: TOUCH() ? finger(44) : 32 }),
+    look: { fill: 'rgba(255,255,255,.05)', border: alpha(FRAME, 0.4), radius: 4 },
+    text: { size: 13, weight: 600, line: 1, color: PALE, align: 'center', whole: true },
+    hover: { look: { fill: 'rgba(255,231,176,.12)', border: GOLD } },
   },
-  { at: '.ch-view.on', look: { fill: alpha(GOLD, 0.14), border: GOLD, radius: 3 }, ring: GOLD },
+  { at: '.ch-view.on', look: { fill: alpha(GOLD, 0.3), border: GOLD, radius: 4 }, text: { color: '#fff6dc' }, ring: GOLD },
   { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() ? 'none' : 'flex', minWidth: 15, height: 16,
     padding: [0, 3], border: 1, alignItems: 'center', justify: 'center', shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.45)', border: alpha(FRAME, 0.6), radius: 3 },
     text: { size: 10, weight: 600, line: 1, color: PALE, align: 'center', whole: true } },
+  { at: '.ch-view.on .ch-key', look: { fill: 'rgba(0,0,0,.35)', border: GOLD, radius: 3 } },
 ];
 
 /** The list before a game: who to play, the stakes and what can be staked; scrolled past what the panel leaves. */
@@ -179,6 +194,19 @@ const LIST: Sheet = [
   { at: '.ch-name', text: (element) => ({ size: 14, line: 1.2, color: cardColour(element) === PLAIN ? PALE
     : cardColour(element), align: 'start' }) },
   { at: '.ch-what', text: { size: 12, color: INK_DIM, align: 'start' } },
+  // (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, the slider and Play)
+  { at: '.ch-ghost', flex: true, box: { direction: 'column', gap: 4, padding: [6, 8], border: 1, minWidth: 0, shrink: 0 },
+    look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: alpha(cardColour(element), 0.55), radius: 3 }) },
+  { at: '.ch-ghost-said', flex: true, box: { direction: 'row', alignItems: 'baseline', gap: 8, wrap: true, minWidth: 0 } },
+  { at: '.ch-ghost-name', text: (element) => ({ face: 'display', weight: 700, size: 16, line: 1.2,
+    color: cardColour(element.parentElement?.parentElement ?? element), align: 'start' }) },
+  { at: '.ch-ghost-what', text: { size: 12, color: INK, align: 'start' } },
+  { at: '.ch-ghost-row', flex: true, box: { direction: 'row', alignItems: 'center', gap: 10, minWidth: 0 } },
+  { at: '.ch-level', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', grow: 1, shrink: 1,
+    basis: 0, minWidth: 0 } },
+  { at: '.ch-level input', box: () => ({ grow: 1, width: 'auto', minWidth: 0, height: TOUCH() ? finger(28) : 18 }) },
+  { at: '.ch-ghost-play', box: () => ({ padding: [6, 18], shrink: 0, minHeight: TOUCH() ? finger(44) : 0 }),
+    text: { size: 14, align: 'center' } },
 ];
 
 /** A side's bar: its colour's swatch, its name and its stake, and a tag for whose move it is, a check, or how the

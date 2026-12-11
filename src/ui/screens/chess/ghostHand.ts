@@ -5,9 +5,13 @@
 // move is thought out off the page's thread (./ghost.worker.ts); a pale hand then comes up out of nothing over the
 // piece from the Ghost's side of the board, its palm toward it, a faint light under the piece; the piece goes, the hand
 // going with it a little behind and over it; set down, the hand rises a little and is gone as slowly as it came. The
-// hand is light added to what's behind it (the marks' own program, core/materials.ts `additive`: nothing compiles),
-// its fingers and palm one mesh, ending at the wrist.
-import { Mesh, mergeGeometries, Node, Vec3, type Geometry } from '../../../engine/api/index.ts';
+// hand is light added to what's behind it (core/materials.ts `additive`, its light by the vertex as blink's column is):
+// a palm with its knuckles and the thumb's pad, a wrist trailing off into wisps, and five jointed fingers, each tapered
+// to its tip and turned at its knuckle, rippling slowly as if casting on the piece. Each vertex is lit by how edge-on
+// it is to the eye (brightest at the outline, faint across a face turned to it), so the hand reads by its outline and
+// not as a lit blob (Kenneth, of the first: "hand that moves the chess pieces needs a lot lot of work").
+import { Attribute, CatmullRom3, FrontSide, Mesh, mergeGeometries, Node, Vec3, type Geometry, type UnlitMaterial }
+  from '../../../engine/api/index.ts';
 import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
@@ -24,8 +28,12 @@ import { G } from '../../../state';
  */
 const HAND = {
   comes: 1.2, goes: 1.8, think: 0.6, thinkMore: 0.7,
-  back: 0.075, over: 0.1, rises: 0.03, tilt: 0.55, sway: 0.004,
-  color: 0xa8dcff, light: 0.42, glow: 0.7, glowSize: 0.032,
+  back: 0.085, over: 0.095, rises: 0.03, tilt: 0.6, sway: 0.004, drift: 0.006,
+  color: 0xb4e2ff, light: 1, glow: 0.7, glowSize: 0.034,
+  // (each vertex's light: a faint fill across a face turned to the eye, and the edge-on outline's, how sharply)
+  fill: 0.16, rim: 1.35, rimPow: 2.2,
+  // (the fingers' ripple: how far each curls more and less (rad), how fast, and each one's lag behind the last)
+  ripple: 0.12, rippleSpeed: 1.6, rippleLag: 0.7,
 } as const;
 
 /** what the hand is doing: nothing (out of sight), coming up over the piece, carrying it, going */
@@ -42,59 +50,157 @@ let since = 0, thought = 0, wait = 0, seen = 0, seenAsGone = 0;
 let piece: Node | null = null;
 const at = new Vec3();
 let worker: Worker | null = null;
-let hand: { root: Node; tilt: Node; mats: ReturnType<typeof additive>[]; glow: Mesh; glowMat: ReturnType<typeof additive> }
-  | null = null;
+/** a lit piece of the hand: its mesh, and each vertex's own share of the light (a wisp's fading to its end) */
+interface Part { mesh: Mesh; share: Float32Array }
+let hand: { root: Node; tilt: Node; mat: UnlitMaterial; parts: Part[]; fingers: { pivot: Node; curl: number }[];
+  tail: Node; glow: Mesh; glowMat: ReturnType<typeof additive> } | null = null;
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
-/** A phalanx along +z from the origin, `len` long, `r` round (its ends rounded into the next). */
-const bone = (len: number, r: number): Geometry => shapes.capsule(r, Math.max(0.001, len - r), 4, 10)
-  .rotateX(Math.PI / 2).translate(0, 0, len / 2);
+/** A tube through `points`, `r0` round at its start tapering to `r1` at its end (`sides` round, `rings` along). */
+function taper(points: Vec3[], r0: number, r1: number, sides = 10, rings = 18): Geometry {
+  const path = new CatmullRom3(points, false, 'centripetal');
+  const g = shapes.tube(path, rings, 1, sides);
+  const pos = g.attributes.position, mid = new Vec3();
+  for (let i = 0; i <= rings; i++) {
+    path.getPointAt(i / rings, mid);
+    const r = r0 + (r1 - r0) * (i / rings);
+    for (let j = 0; j <= sides; j++) {
+      const k = i * (sides + 1) + j;
+      pos.setXYZ(k, mid.x + (pos.getX(k) - mid.x) * r, mid.y + (pos.getY(k) - mid.y) * r, mid.z + (pos.getZ(k) - mid.z) * r);
+    }
+  }
+  pos.needsUpdate = true;
+  return g;
+}
 
-/** A finger from `from`, its bones `lens` long, `r` round at its root (thinner to its tip), turned `yaw` and curling
- *  down by `curls` at each joint (rad). */
-function finger(from: Vec3, lens: number[], r: number, yaw: number, curls: number[]): Geometry[] {
-  const out: Geometry[] = [];
-  const p = from.clone();
+/** A ball `r` round at `p` (a joint's swell, a tip's end). */
+const ball = (p: Vec3, r: number, squash = 1): Geometry => shapes.sphere(r, 12, 8).scale(1, squash, 1).translate(p.x, p.y, p.z);
+
+/** A finger from its knuckle (the origin) along +z, its bones `lens` long curling down by `curls` (rad, at each
+ *  joint), `r` round at its root and thinner to its tip: one tapered tube through its joints, a swell at each, its tip
+ *  rounded. */
+function fingerGeometry(lens: readonly number[], r: number, curls: readonly number[]): Geometry {
+  const joints = [new Vec3()];
   let pitch = 0;
   lens.forEach((len, i) => {
     pitch += curls[i];
-    out.push(bone(len, r * (1 - i * 0.12)).rotateX(pitch).rotateY(yaw).translate(p.x, p.y, p.z));
-    p.x += Math.sin(yaw) * Math.cos(pitch) * len;
-    p.y -= Math.sin(pitch) * len;
-    p.z += Math.cos(yaw) * Math.cos(pitch) * len;
+    const p = joints[i];
+    joints.push(new Vec3(p.x, p.y - Math.sin(pitch) * len, p.z + Math.cos(pitch) * len));
   });
-  return out;
+  const tip = r * 0.55;
+  const parts = [taper(joints, r, tip, 10, 22), ball(joints[0], r * 1.05, 0.85), ball(joints[joints.length - 1], tip)];
+  for (let i = 1; i < joints.length - 1; i++) parts.push(ball(joints[i], r * (1.06 - i * 0.14), 0.9));
+  return merged(parts);
 }
 
-/** The hand made (once): its palm and fingers one mesh, the light under the piece another (the halo's map); its fingers along +z, its palm down, under `tilt` turned down toward the piece. */
+/** Geometries made one, those merged let go. */
+function merged(parts: Geometry[]): Geometry {
+  const g = mergeGeometries(parts)!;
+  for (const p of parts) p.dispose();
+  return g;
+}
+
+/** A lit part of the hand under `parent`, at the share of light `share` gives each vertex (1: all of it). */
+function part(parent: Node, g: Geometry, mat: UnlitMaterial, share?: (p: Vec3) => number): Part {
+  const pos = g.attributes.position, n = pos.count, at = new Vec3();
+  const shares = new Float32Array(n);
+  for (let i = 0; i < n; i++) shares[i] = share ? share(at.set(pos.getX(i), pos.getY(i), pos.getZ(i))) : 1;
+  g.setAttribute('color', new Attribute(new Float32Array(n * 3), 3));
+  const mesh = new Mesh(g, mat);
+  mesh.castShadow = false;
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  return { mesh, share: shares };
+}
+
+/** the fingers, index to little across +x to -x: their knuckle on the palm, how they fan (rad), their bones' lengths,
+ *  how round, and how they curl at rest; the thumb from the palm's side under the index finger */
+const FINGERS = [
+  { at: [0.026, 0.003, 0.058], yaw: 0.17, lens: [0.04, 0.025, 0.019], r: 0.0078, curls: [0.3, 0.42, 0.32] },
+  { at: [0.009, 0.004, 0.062], yaw: 0.05, lens: [0.044, 0.028, 0.02], r: 0.008, curls: [0.26, 0.44, 0.34] },
+  { at: [-0.008, 0.003, 0.06], yaw: -0.07, lens: [0.041, 0.026, 0.019], r: 0.0076, curls: [0.3, 0.46, 0.34] },
+  { at: [-0.024, 0.001, 0.054], yaw: -0.2, lens: [0.032, 0.02, 0.016], r: 0.0066, curls: [0.36, 0.48, 0.34] },
+  { at: [0.03, -0.007, 0.016], yaw: 0.95, lens: [0.03, 0.024, 0.02], r: 0.0088, curls: [0.32, 0.26, 0.22] },
+] as const;
+
+/** The hand made (once): its palm, wrist and the thumb's pad one part, the wisps the wrist trails another, each finger
+ *  its own turned at its knuckle, under `tilt` turned down toward the piece; the light under the piece (the halo's map). */
 function makeHand(): NonNullable<typeof hand> {
-  const parts: Geometry[] = [shapes.sphere(1, 16, 10).scale(0.04, 0.013, 0.048).translate(0, 0, 0.022)];
-  // (index to little finger across +x to -x, a little apart, the little finger shorter and thinner)
-  const fingers = [
-    { x: 0.027, len: 0.04, r: 0.0085, yaw: 0.1 }, { x: 0.009, len: 0.044, r: 0.0085, yaw: 0.03 },
-    { x: -0.009, len: 0.041, r: 0.008, yaw: -0.04 }, { x: -0.026, len: 0.032, r: 0.007, yaw: -0.13 },
-  ];
-  for (const f of fingers) {
-    parts.push(...finger(new Vec3(f.x, 0, 0.06), [f.len, f.len * 0.62, f.len * 0.5], f.r, f.yaw, [0.22, 0.42, 0.32]));
-  }
-  parts.push(...finger(new Vec3(0.036, -0.004, 0.004), [0.036, 0.028], 0.0095, 0.85, [0.3, 0.2]));
-  const body = mergeGeometries(parts)!;
-  for (const g of parts) g.dispose();
+  const mat = additive(HAND.color, HAND.light, 0);
+  mat.vertexColors = true;
+  // (each face lit once: both sides, the far side's outline lit through the near one, read as a blob)
+  mat.side = FrontSide;
   const root = new Node(), tilt = new Node();
   root.name = 'ghost hand';
   root.add(tilt);
-  // (the hand alone, ending at the wrist: a wisp trailed from it was a cone with hard edges, seen from the board's side
-  // as a beam of light reaching off the table, and Kenneth's Ghost is "only the hand")
-  const mats = [additive(HAND.color, HAND.light, 0)];
-  tilt.add(new Mesh(body, mats[0]));
   tilt.rotation.x = HAND.tilt;
-  for (const m of tilt.children) (m as Mesh).castShadow = false;
+  const parts: Part[] = [];
+  // (the palm: an oval slab narrowing to the wrist, its back a little domed; the knuckles' row, the thumb's pad)
+  const palm = shapes.sphere(1, 26, 16);
+  const pos = palm.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const along = (z + 1) / 2;
+    pos.setXYZ(i, x * 0.035 * (0.74 + 0.26 * along), y * (y > 0 ? 0.012 : 0.008), 0.031 + z * 0.033);
+  }
+  pos.needsUpdate = true;
+  palm.computeVertexNormals();
+  const body: Geometry[] = [palm, shapes.sphere(1, 14, 9).scale(0.013, 0.009, 0.021).translate(0.022, -0.004, 0.02)];
+  for (const f of FINGERS.slice(0, 4)) body.push(ball(new Vec3(f.at[0], f.at[1] + 0.002, f.at[2] - 0.004), f.r * 1.15, 0.8));
+  // (the wrist: a little wider than it's thick, thinning back from the palm; its light fading toward the wisps)
+  body.push(taper([new Vec3(0, 0.001, 0.012), new Vec3(0, 0.002, -0.015), new Vec3(0, 0.003, -0.045)], 0.021, 0.016, 12, 10)
+    .scale(1.25, 0.72, 1));
+  parts.push(part(tilt, merged(body), mat, (p) => (p.z >= 0 ? 1 : Math.max(0.35, 1 + p.z / 0.07))));
+  // (the wisps off the wrist: thin streamers curling back and away, fading to nothing at their ends)
+  const tail = new Node();
+  tail.position.set(0, 0.003, -0.04);
+  tilt.add(tail);
+  const wisps: Geometry[] = [];
+  const LONG = 0.11;
+  for (const [x, y, bend, long] of [[0.011, 0.003, 0.9, 1], [-0.01, 0.002, -0.8, 0.85], [0.003, -0.004, 0.3, 0.95],
+    [-0.004, 0.006, -0.25, 0.7], [0.014, -0.002, 1.4, 0.6]] as const) {
+    const l = LONG * long;
+    wisps.push(taper([new Vec3(x, y, 0), new Vec3(x * 1.4 + bend * 0.006, y + 0.004, -l * 0.35),
+      new Vec3(x * 1.8 + bend * 0.016, y + 0.011, -l * 0.7), new Vec3(x * 2 + bend * 0.026, y + 0.02, -l)], 0.0075, 0.0007, 8, 16));
+  }
+  parts.push(part(tail, merged(wisps), mat, (p) => Math.max(0, 0.55 * (1 + p.z / LONG)) ** 1.5));
+  // (the fingers, each turned at its knuckle so it can ripple)
+  const fingers: { pivot: Node; curl: number }[] = [];
+  for (const f of FINGERS) {
+    const pivot = new Node();
+    pivot.position.set(f.at[0], f.at[1], f.at[2]);
+    pivot.rotation.set(0, f.yaw, 0, 'YXZ');
+    tilt.add(pivot);
+    parts.push(part(pivot, fingerGeometry(f.lens, f.r, f.curls), mat));
+    fingers.push({ pivot, curl: 0 });
+  }
   const glowMat = additive(HAND.color, HAND.glow, 0);
   glowMat.map = haloMap();
   const glow = new Mesh(shapes.plane(2, 2).rotateX(-Math.PI / 2), glowMat);
   glow.name = 'ghost glow';
   glow.scale.setScalar(HAND.glowSize);
-  return { root, tilt, mats, glow, glowMat };
+  return { root, tilt, mat, parts, fingers, tail, glow, glowMat };
+}
+
+const eye = new Vec3(), toEye = new Vec3(), vert = new Vec3(), norm = new Vec3();
+
+/** Each part's vertices lit by how edge-on they are to the eye now: the outline bright, a face turned to it faint. */
+function lightByEye(h: NonNullable<typeof hand>): void {
+  h.root.updateWorldMatrix(true, true);
+  G.camera.updateWorldMatrix(true, false);
+  for (const { mesh, share } of h.parts) {
+    mesh.worldToLocal(G.camera.getWorldPosition(eye));
+    const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color;
+    const c = col.array as Float32Array;
+    for (let i = 0; i < pos.count; i++) {
+      vert.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+      norm.set(nor.getX(i), nor.getY(i), nor.getZ(i)).normalize();
+      const facing = Math.abs(norm.dot(toEye.subVectors(eye, vert).normalize()));
+      const light = share[i] * (HAND.fill + HAND.rim * (1 - facing) ** HAND.rimPow);
+      c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = light;
+    }
+    col.needsUpdate = true;
+  }
 }
 
 /** The Ghost's move asked for in game `m` as it stands. */
@@ -181,11 +287,20 @@ function show(m: Match | null): void {
   const side = sideOf(ghostSide(m) ?? 'b');
   const t = performance.now() / 1000;
   const rise = doing === 'going' ? HAND.rises * ease(Math.min(1, since / HAND.goes)) : 0;
-  hand.root.position.set(at.x + side.x * HAND.back, at.y + HAND.over + rise + Math.sin(t * 1.7) * HAND.sway,
-    at.z + side.z * HAND.back);
+  // (a slow drift round where it hovers, as if held up by nothing)
+  const dx = Math.sin(t * 0.63) * HAND.drift, dz = Math.cos(t * 0.47) * HAND.drift;
+  hand.root.position.set(at.x + side.x * HAND.back + dx, at.y + HAND.over + rise + Math.sin(t * 1.7) * HAND.sway,
+    at.z + side.z * HAND.back + dz);
   // (its fingers from the Ghost's side toward the piece and the player beyond)
   hand.root.rotation.set(0, Math.atan2(-side.x, -side.z), Math.sin(t * 1.1) * 0.06);
-  hand.mats[0].opacity = seen;
+  // (the fingers rippling one after another, curling in a little more while it carries, as if gripping by its will)
+  const grip = doing === 'carrying' ? 0.08 : 0;
+  hand.fingers.forEach((f, i) => {
+    f.pivot.rotation.x = grip + Math.sin(t * HAND.rippleSpeed - i * HAND.rippleLag) * HAND.ripple * (i === 4 ? 0.5 : 1);
+  });
+  hand.tail.rotation.set(Math.sin(t * 0.9) * 0.12, Math.sin(t * 0.7 + 1) * 0.18, 0);
+  hand.mat.opacity = seen;
+  lightByEye(hand);
   hand.glow.position.set(at.x, at.y + 0.003, at.z);
   hand.glowMat.opacity = doing === 'going' ? seen * 0.5 : seen;
 }
