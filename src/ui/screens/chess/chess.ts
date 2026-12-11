@@ -30,16 +30,19 @@ import { rarityOf } from '../../../loot/items';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
 import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
-import { chessSpot, chessTable, onPieceLanded, showPosition } from '../../../world/chessTable';
+import { chessSpot, chessTable, onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
+import { GHOST_LEVEL_IDS, GHOST_LEVELS } from '../../../chess/ghost';
 import { partnersInTavern } from '../../../net/session';
 import {
   answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
-  myStakeProblem, offerDraw, onChessMatch, onChessWon, partnerClass, partnerName, playAlone, readyMatch, resignMatch, stakeCurio,
+  myStakeProblem, offerDraw, onChessMatch, onChessWon, partnerClass, partnerName, playAlone, playGhost, readyMatch,
+  resignMatch, stakeCurio,
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
 import { cameraGliding, cameraNow, chessShot, glideCamera, VIEWS, type ChessView } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
+import { ghostGone, stepGhost } from './ghostHand';
 import { dialog, dialogOpen } from '../../dialogs';
 import { nameOf } from '../../coop';
 import { scrollToEnd } from '../../kit/drawn';
@@ -50,7 +53,7 @@ import { shownBox } from '../../kit/press';
 import { elementAt } from '../../kit/forward';
 import { hideTooltip, moveTooltip, showTooltipAt } from '../../tooltip';
 import type { Covered } from '../curioSpot/spotShot';
-import type { Item } from '../../../types';
+import type { Item, RarityId } from '../../../types';
 import type { VillageObject } from '../../../data/village';
 
 declare module '../../../data/village' {
@@ -85,6 +88,8 @@ const START_BOARD = fromFen(START_FEN).board;
  *  when it was first seen so, and when the last piece is home (ms, `performance.now`'s), no game begun meanwhile. */
 const HOLD = 1.5;
 let overSince: { id: string; at: number } | null = null;
+/** when the Ghost's play was last stepped (ms) */
+let ghostAt = performance.now();
 let homeUntil = 0, homeShown = true;
 /** Whether the pieces are still being put back. */
 const goingHome = (): boolean => performance.now() < homeUntil;
@@ -95,6 +100,13 @@ const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').ma
 
 /** Whether the panel is up. */
 export const chessOpen = (): boolean => !$('#chess').classList.contains('hidden');
+
+/** Who we play: the partner's name tag, or the Ghost's level ("the Wraith"; `big`: "The Wraith"). */
+const foeName = (m: Match, big = false): string => (m.ghost ? `${big ? 'The' : 'the'} ${GHOST_LEVELS[m.ghost].name}`
+  : partnerName(m.with));
+
+/** A rarity named with its article: "a Rare", "an Epic". */
+const aRarity = (r: RarityId): string => `${/^[AEIOU]/.test(rarityOf(r).name) ? 'an' : 'a'} ${rarityOf(r).name}`;
 
 /** Our side of the board: ours in a game with someone, white playing alone or before a game. */
 const mySide = (m: Match | null): Colour => m?.me ?? 'w';
@@ -264,6 +276,12 @@ function whoList(): HTMLElement[] {
     const cls = partnerClass(id);
     out.push(card(partnerName(id), `${cls ? `${CLASSES[cls]?.name ?? 'Hero'}, ` : ''}asks them to a game`, null, () => askMatch(id)));
   }
+  // (the Ghost: its hand alone seen, moving its pieces; beaten, it leaves an item of its level's rarity)
+  out.push(line('sub', 'Or play the Ghost'));
+  for (const id of GHOST_LEVEL_IDS) {
+    const g = GHOST_LEVELS[id];
+    out.push(card(g.name, g.said, rarityOf(g.prize).color, () => playGhost(id)));
+  }
   out.push(line('sub', 'Or practise'), card('Play both sides', 'No stakes: you move white and black in turn', null, playAlone));
   return out;
 }
@@ -368,7 +386,8 @@ function sideTag(m: Match, c: Colour): { tag: string; kind: string } {
   }
   if (g.ending || g.turn !== c) return { tag: '', kind: '' };
   if (inCheck(g.pos, c)) return { tag: 'Check', kind: 'check' };
-  return { tag: m.with && c === m.me ? 'Your move' : 'To move', kind: '' };
+  if (m.ghost && c !== m.me) return { tag: 'Thinking', kind: '' };
+  return { tag: (m.with || m.ghost) && c === m.me ? 'Your move' : 'To move', kind: '' };
 }
 
 /** A side's bar (`bar`) as side `c` of game `m` stands (null: out of sight): its colour's swatch, its name (ours
@@ -377,12 +396,13 @@ function sideTag(m: Match, c: Colour): { tag: string; kind: string } {
 function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
   bar.classList.toggle('hidden', !m);
   if (!m) return;
-  const ours = !m.with || c === m.me;
+  const ours = (!m.with && !m.ghost) || c === m.me;
   $('.ch-swatch', bar).className = `ch-swatch ${c}`;
-  $('.ch-who-name', bar).textContent = !m.with ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
-    : partnerName(m.with);
-  $('.ch-who-stake', bar).textContent = !m.with ? 'No stake'
-    : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`;
+  $('.ch-who-name', bar).textContent = !m.with && !m.ghost ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
+    : foeName(m, true);
+  $('.ch-who-stake', bar).textContent = m.ghost
+    ? `${colourName(c)} · ${ours ? 'No stake' : `Beaten: ${aRarity(GHOST_LEVELS[m.ghost].prize)} item`}`
+    : !m.with ? 'No stake' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`;
   const { tag, kind } = sideTag(m, c);
   const turn = $('.ch-turn', bar);
   turn.textContent = tag;
@@ -405,7 +425,7 @@ function button(b: HTMLButtonElement, text: string | null, press: (() => void) |
 /** What stands, said, over the game: who's asked, the stakes, or how it ended; none while it's played, the sides'
  *  bars saying whose move it is and which side we play. */
 function status(m: Match | null): string {
-  if (!m) return 'A board and two stools at the round table. Play someone in the tavern, or both sides yourself.';
+  if (!m) return 'A board and two stools at the round table. Play someone in the tavern, the Ghost, or both sides yourself.';
   const name = partnerName(m.with);
   if (m.phase === 'asking') return `Waiting for ${name} to answer.`;
   if (m.phase === 'asked') return `${name} asks you to a game of chess.`;
@@ -451,7 +471,7 @@ function render(said?: string): void {
       button(b1, 'Decline draw', () => answerDraw(false));
       button(b2, 'Accept draw', () => answerDraw(true), 'primary');
     } else {
-      button(b1, m.draw === 'mine' ? 'Draw offered' : m.with ? 'Offer draw' : 'Call it a draw', m.draw ? null : offerDraw);
+      button(b1, m.draw === 'mine' ? 'Draw offered' : m.with || m.ghost ? 'Offer draw' : 'Call it a draw', m.draw ? null : offerDraw);
       button(b2, resignAsked ? 'Resign?' : 'Resign', pressResign, 'danger');
     }
   } else {
@@ -527,7 +547,7 @@ function ours(m: Match | null): m is Match {
 function pick(sq: number | null): void {
   const m = chessMatch();
   if (!ours(m) || promoting) {
-    if (m?.phase === 'playing' && !m.game.ending && m.me && m.game.turn !== m.me) render(`It's ${partnerName(m.with)}'s move.`);
+    if (m?.phase === 'playing' && !m.game.ending && m.me && m.game.turn !== m.me) render(`It's ${foeName(m)}'s move.`);
     return;
   }
   resignAsked = false;
@@ -720,6 +740,11 @@ screen({
     updateChessMatch();
     const m = chessMatch();
     keepBoard();
+    // (the Ghost's turn played by its hand, once the pieces have stopped)
+    const now = performance.now();
+    if (chessTable()) stepGhost(Math.min(0.1, (now - ghostAt) / 1000), goingHome() || piecesMoving());
+    else ghostGone();
+    ghostAt = now;
     openOnNews(m);
     keepSat(m);
     if (chessOpen()) markSquares(marks, chosen);

@@ -10,18 +10,24 @@
 // (`cgc`): the same from both, the host rules it (`cgdone`) and the winner's game takes both stakes into his stores,
 // saved at once; told apart, or a player gone, a run begun, the room gone, it's off (`cgend`, `cgx`) and nothing
 // moves. The winner keeps what's won as a trade's items are kept: each item cut to what could be made, a fresh id.
+// Against the Ghost (src/chess/ghost.ts; Kenneth: "allow to play against a ghost ... When playing against ghost you
+// could get gear, gear rarity depends on difficulty you pick"), nothing is sent: the side drawn at random, its moves
+// made here as the hand plays them (ui/screens/chess/ghostHand.ts), and a win gives an item of its level's rarity at
+// the hero's own item level; a loss or a draw costs nothing.
 import { G } from '../state';
 import { RUN } from '../data/balance';
 import { DECOR, DECOR_IDS, type DecorId } from '../data/decor';
 import { LEGAL } from '../data/legal';
 import { ChessGame, endingText, other, type Colour, type Ending, type Kind } from '../chess/rules';
+import { GHOST_LEVELS, ghostTakesDraw, type GhostLevel } from '../chess/ghost';
+import { CLASSES } from '../data/classes';
 import { applySettlement, cleanCurios, emptyStake, NO_STAKE, settle, STAKE_MOST, stakeProblem, type Stake } from '../chess/stakes';
 import { saveProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
 import { cleanOffer, stakeLocked } from '../loot/trade';
 import { keepOverInventory } from '../loot/stores';
 import { ilvlReached, legalFrom } from '../loot/legal';
-import { newItemId } from '../loot/items';
+import { makeItem, newItemId, rarityOf } from '../loot/items';
 import { netLog } from './netlog';
 import { onMessages } from './messages';
 import { isHost } from './role';
@@ -33,8 +39,10 @@ export type MatchPhase = 'asking' | 'asked' | 'stakes' | 'playing' | 'over';
 
 export interface Match {
   id: string;
-  /** the partner's id ('' playing both sides alone) */
+  /** the partner's id ('' playing both sides alone, or the Ghost) */
   with: string;
+  /** the Ghost's level, playing it (null: a partner, or both sides) */
+  ghost: GhostLevel | null;
   phase: MatchPhase;
   /** our side (null playing both sides, or before the game starts) */
   me: Colour | null;
@@ -91,7 +99,7 @@ const host = (): string => (isHost() ? selfId() : hostOf());
 /** A new game with partner `with` (or alone), in `phase`. */
 function fresh(id: string, withId: string, phase: MatchPhase): Match {
   return {
-    id, with: withId, phase, me: null, game: new ChessGame(), mine: NO_STAKE, mineRev: 0, theirs: NO_STAKE, theirsRev: 0,
+    id, with: withId, ghost: null, phase, me: null, game: new ChessGame(), mine: NO_STAKE, mineRev: 0, theirs: NO_STAKE, theirsRev: 0,
     ready: false, theirReady: false, draw: null, kept: null, claimed: false, settled: null,
   };
 }
@@ -116,6 +124,28 @@ export function playAlone(): void {
   note = '';
   match = fresh(`alone.${++made}`, '', 'playing');
   changed();
+}
+
+/** A game against the Ghost at `level`: no stake, nothing sent, our side drawn at random. */
+export function playGhost(level: GhostLevel): void {
+  if (matchBusy()) return;
+  note = '';
+  match = fresh(`ghost.${++made}`, '', 'playing');
+  match.ghost = level;
+  match.me = Math.random() < 0.5 ? 'w' : 'b';
+  changed();
+}
+
+/** The Ghost's side in the game (null: none plays). */
+export const ghostSide = (m: Match | null): Colour | null => (m?.ghost && m.me ? other(m.me) : null);
+
+/** The Ghost's move made, `from` `to` (a pawn promoted to `promo`): made if it's the Ghost's to make and legal. */
+export function ghostPlays(from: number, to: number, promo?: Kind): boolean {
+  if (match?.phase !== 'playing' || match.game.ending || match.game.turn !== ghostSide(match)) return false;
+  if (!match.game.move(from, to, promo)) return false;
+  match.draw = null;
+  afterMove();
+  return true;
 }
 
 /** Our answer to the ask waiting: yes, the stakes are put up next. */
@@ -200,15 +230,22 @@ export function moveMatch(from: number, to: number, promo?: Kind): boolean {
   const n = match.game.moves.length;
   if (match.me && match.game.turn !== match.me) return false;
   if (!match.game.move(from, to, promo)) return false;
+  note = '';
   match.draw = null;
   if (match.with) sendPeer({ t: 'cgm', id: match.id, n, from, to, promo: match.game.moves[n].promo ?? null }, match.with);
   afterMove();
   return true;
 }
 
-/** A draw offered to the partner (alone: the game drawn). */
+/** A draw offered to the partner (alone: the game drawn; the Ghost takes it only standing worse, else says no). */
 export function offerDraw(): void {
   if (match?.phase !== 'playing' || match.game.ending) return;
+  if (match.ghost) {
+    if (ghostTakesDraw(match.game.pos, ghostSide(match)!)) match.game.agreeDraw();
+    else note = `The ${GHOST_LEVELS[match.ghost].name} declines a draw.`;
+    afterMove();
+    return;
+  }
   if (!match.with) {
     match.game.agreeDraw();
     afterMove();
@@ -253,13 +290,33 @@ function afterMove(): void {
   if (e && match.phase === 'playing') {
     match.phase = 'over';
     match.draw = null;
-    if (!match.with) match.settled = '';
+    if (match.ghost) match.settled = ghostPrize(match, e.winner);
+    else if (!match.with) match.settled = '';
     else if (!match.claimed) {
       match.claimed = true;
       toHost({ t: 'cgc', id: match.id, winner: e.winner ?? '-', plies: match.game.moves.length, with: match.with });
     }
   }
   changed();
+}
+
+/** A game against the Ghost ended, won by `winner`: won by us, an item of its level's rarity into the hero's bag
+ *  (the stash past its room), saved at once; said. */
+function ghostPrize(m: Match, winner: Colour | null): string {
+  const name = GHOST_LEVELS[m.ghost!].name;
+  if (!winner) return `A draw with the ${name}: no prize.`;
+  if (winner !== m.me) return `The ${name} wins. Nothing of yours is lost.`;
+  if (!meHere()) return `You beat the ${name}.`;
+  const p = G.profile;
+  const rarity = GHOST_LEVELS[m.ghost!].prize;
+  // (at the item level the hero's own play has reached, no further)
+  const item = makeItem({ rarity, ilvl: Math.max(1, ilvlReached(p) - LEGAL.ilvlAhead), cls: CLASSES[p.classId] });
+  (p.inventory ??= []).push(item);
+  keepOverInventory(p, RUN.stores.inventory);
+  saveProfile(p, saveSlot());
+  for (const fn of wonListeners) fn([item]);
+  netLog(`chess ${m.id} won from the ghost: ${rarity}`);
+  return `You beat the ${name}. It leaves you ${/^[AEIOU]/.test(rarityOf(rarity).name) ? 'an' : 'a'} ${rarityOf(rarity).name} item: ${item.name}.`;
 }
 
 /** Every staked item of ours let go. */
@@ -487,6 +544,12 @@ function decide(id: string, r: Ruling, m: Record<string, unknown>): void {
 /** The game kept in step with the room: a partner gone from the tavern, this game out of it or into a run, the room
  *  gone, and the game's off with nothing moved; the host's rulings likewise. */
 export function updateChessMatch(): void {
+  // (the Ghost's game left behind with the tavern: over, nothing won or lost)
+  if (match?.ghost && match.phase === 'playing' && !meHere()) {
+    match.phase = 'over';
+    match.settled = `The game with the ${GHOST_LEVELS[match.ghost].name} ended: you left the tavern.`;
+    changed();
+  }
   if (match?.with && match.phase !== 'over') {
     const gone = !selfId() ? 'the room is gone' : !meHere() ? 'you left the tavern'
       : !partnerHere(match.with) ? `${partnerName(match.with)} left the tavern` : null;

@@ -144,7 +144,7 @@ export function inCheck(pos: Position, c: Colour): boolean {
 }
 
 /** The moves of the piece on `from` by how it moves, before whether they leave its own king in check. */
-function pseudoMoves(pos: Position, from: Square): Move[] {
+export function pseudoMoves(pos: Position, from: Square): Move[] {
   const b = pos.board, p = b[from];
   if (!p || p.c !== pos.turn) return [];
   const out: Move[] = [];
