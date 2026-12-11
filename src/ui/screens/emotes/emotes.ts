@@ -151,15 +151,6 @@ screen({
       opener?.blur();
     });
     opener?.addEventListener('pointerdown', (e) => e.stopPropagation());
-    addEventListener('mousemove', (e) => {
-      if (open) moved = true;
-      if (!open || !heldSince || Math.hypot(e.movementX, e.movementY) > WHEEL.jump) return;
-      pull.x += e.movementX;
-      pull.y += e.movementY;
-      // (held to the ring, so a long push one way is turned back by the least move the other way)
-      const far = Math.hypot(pull.x, pull.y), most = WHEEL.radius * uiScales.ui;
-      if (far > most) { pull.x *= most / far; pull.y *= most / far; }
-    });
     drawEmotes();
   },
   frame() {

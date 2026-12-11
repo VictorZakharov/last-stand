@@ -11,7 +11,6 @@ import { ACCENT, FRAME, alpha } from '../../kit/theme';
 import { easeOut } from '../../kit/motion';
 import { Panel, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
-import { EMOTES } from '../../../data/emotes';
 import { uiScales } from '../../scale';
 
 /** the layer they're drawn in (`z-index: 40` among the page's, the ale's buttons' too, under the modals') */
