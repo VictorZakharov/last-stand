@@ -1143,6 +1143,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     }
     cam.lookAt(_look.copy(cam.position).add(_fwd));
   }
+  _viewEye.copy(cam.position);
   if (rig.blend < 1) {
     rig.blend = Math.min(1, rig.blend + dt / CAMERA.switchTime);
     const e = ease(rig.blend);
@@ -1162,11 +1163,14 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   // props dissolve where they hide the character, from above and over the shoulder (through the eyes nothing is
   // between), fading in and out with the glide to and from the eyes. Over his head nothing stands between either, and the
   // short cone from the eye down to him widens into the wall beside the camera: pressed into a corner, it opened a patch
-  // of it onto the outside
+  // of it onto the outside. What hides him is read from where the view switched to stands, not from the glide's straight
+  // line between the two views: that line runs low past cottages neither view's own sight to him crosses, and a house
+  // opened round him from above for the glide alone, closing a second or so after it, slower than it opens (#737, "buildings
+  // sometimes become transparent or partially see-through when switching between camera views")
   const e = ease(rig.blend);
   const share = (view: ViewMode) => (rig.view === view ? e : 0) + (rig.fromView === view ? 1 - e : 0);
   const props = (1 - share('first')) * (1 - share('third') * overHead());
-  holeOpening(cam.position, focus.x, floor, focus.z, height, props, dt);
+  holeOpening(_viewEye, focus.x, floor, focus.z, height, props, dt);
   updateSeeThrough(focus.x, floor + height * 0.6, focus.z, props, share('top'), floor, propsOpening(),
     builtOpening(), fenceOpened(), propsHideHim());
   sortBlendedFrom(cam.position, cam.getWorldDirection(_sortToward));
@@ -1200,6 +1204,8 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
 const _fwd = new Vec3(), _pivot = new Vec3(), _look = new Vec3(), _quat = new Quat(), _quat2 = new Quat();
+/** where the view's own camera stands, before a switch's glide moves it: what hides him is read from there */
+const _viewEye = new Vec3();
 /** What is drawn over the finished frame: the world's labels and the outline (`labels`; ui/overlay) and the UI's
  *  panels (`panels`; ui/kit), handed to the engine for its frame, each frame before it's drawn, `shown` false for
  *  none (photo mode). */
