@@ -6,7 +6,7 @@
 // piece from the Ghost's side of the board, its palm toward it, a faint light under the piece; the piece goes, the hand
 // going with it a little behind and over it; set down, the hand rises a little and is gone as slowly as it came. The
 // hand is light added to what's behind it (the marks' own program, core/materials.ts `additive`: nothing compiles),
-// its fingers and palm one mesh, a wisp trailing from its wrist fainter, ending in nothing.
+// its fingers and palm one mesh, ending at the wrist.
 import { Mesh, mergeGeometries, Node, Vec3, type Geometry } from '../../../engine/api/index.ts';
 import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
@@ -66,8 +66,7 @@ function finger(from: Vec3, lens: number[], r: number, yaw: number, curls: numbe
   return out;
 }
 
-/** The hand made (once): its palm and fingers one mesh, the wisp from its wrist another fainter, the light under the
- *  piece a third (the halo's map); its fingers along +z, its palm down, under `tilt` turned down toward the piece. */
+/** The hand made (once): its palm and fingers one mesh, the light under the piece another (the halo's map); its fingers along +z, its palm down, under `tilt` turned down toward the piece. */
 function makeHand(): NonNullable<typeof hand> {
   const parts: Geometry[] = [shapes.sphere(1, 16, 10).scale(0.04, 0.013, 0.048).translate(0, 0, 0.022)];
   // (index to little finger across +x to -x, a little apart, the little finger shorter and thinner)
@@ -81,13 +80,13 @@ function makeHand(): NonNullable<typeof hand> {
   parts.push(...finger(new Vec3(0.036, -0.004, 0.004), [0.036, 0.028], 0.0095, 0.85, [0.3, 0.2]));
   const body = mergeGeometries(parts)!;
   for (const g of parts) g.dispose();
-  // (the wrist thinning back into nothing)
-  const wisp = shapes.cone(0.024, 0.14, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.07);
   const root = new Node(), tilt = new Node();
   root.name = 'ghost hand';
   root.add(tilt);
-  const mats = [additive(HAND.color, HAND.light, 0), additive(HAND.color, HAND.light * 0.4, 0)];
-  tilt.add(new Mesh(body, mats[0]), new Mesh(wisp, mats[1]));
+  // (the hand alone, ending at the wrist: a wisp trailed from it was a cone with hard edges, seen from the board's side
+  // as a beam of light reaching off the table, and Kenneth's Ghost is "only the hand")
+  const mats = [additive(HAND.color, HAND.light, 0)];
+  tilt.add(new Mesh(body, mats[0]));
   tilt.rotation.x = HAND.tilt;
   for (const m of tilt.children) (m as Mesh).castShadow = false;
   const glowMat = additive(HAND.color, HAND.glow, 0);
@@ -187,7 +186,6 @@ function show(m: Match | null): void {
   // (its fingers from the Ghost's side toward the piece and the player beyond)
   hand.root.rotation.set(0, Math.atan2(-side.x, -side.z), Math.sin(t * 1.1) * 0.06);
   hand.mats[0].opacity = seen;
-  hand.mats[1].opacity = seen;
   hand.glow.position.set(at.x, at.y + 0.003, at.z);
   hand.glowMat.opacity = doing === 'going' ? seen * 0.5 : seen;
 }
