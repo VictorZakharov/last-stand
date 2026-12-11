@@ -9,6 +9,7 @@
 import type { Lab, Report } from './lab';
 import { toVillage } from './village';
 import { readWakeRocks } from './wakeRocks';
+import { pictureRuinsPieces, readRuinsPieces } from './ruinsPieces';
 import { G } from '../../../src/state';
 import type { RoomId } from '../../../src/data/houses';
 import { ROCKS_LAID } from '../../../src/world/houses/trials';
@@ -192,6 +193,8 @@ export async function trialRocks(lab: Lab, options: TrialRocksOptions): Promise<
     if (read.sunk.length) problems.push(`${id}: ${read.sunk.length} pieces sunk whole: ${some(read.sunk)}`);
   }
   readWakeRocks(options.canary, lines, problems);
+  const inAir = readRuinsPieces(options.canary, lines, problems);
   await lab.step(1);
-  return { text: lines.join('\n'), problems };
+  const moments = options.canary ? [] : await pictureRuinsPieces(lab, inAir);
+  return { text: lines.join('\n'), problems, moments };
 }

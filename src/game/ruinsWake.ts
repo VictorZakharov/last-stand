@@ -118,7 +118,7 @@ export const SHOTS: readonly ShotDef[] = [
   // (round 23, Kenneth: the rocks shaking at the entrance "too close/confusing": from up the stair, the door whole;
   // round 25: the rubble's whole drift aside in this shot, no cut across it)
   { at: 23.5, from: [0.7, FOOT + 4.0, BACK + 4.8], to: [0.5, FOOT + 3.7, BACK + 4.3], look: [0, FOOT + 1.1, BACK - 0.2],
-    fov: 46, song: 'sustained to the dip', what: 'from up the stair: the rubble floating aside to the walls, the door grinding open' },
+    fov: 46, song: 'sustained to the dip', what: 'from up the stair: the rubble floating out of the stair, the door grinding open' },
   { at: 27.3, from: [3.0, 1.1, 3.9], to: [2.4, 1.3, 3.2], look: [0, 1.6, -3.2], lookTo: [0, 2.2, -3.2], fov: 60,
     sees: 'hero', song: 'the build', what: 'low from the court: the storm gathering over the stair, turning, sparking' },
   { at: 30.5, from: [0.5, -0.4, -1.2], to: [0.3, -0.9, -2.1], look: [0, FOOT + 1.3, BACK - 0.3], fov: 50,

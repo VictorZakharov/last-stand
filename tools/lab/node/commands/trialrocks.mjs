@@ -7,7 +7,9 @@ export default {
   summary: 'the loose rock of the stone chamber and the Guardian\'s Deep laid as rock lies: every boulder, rim stone, '
     + 'stalagmite and chip the island lays read against the floor as drawn (its island and flagstones), its foot on '
     + 'the floor or in it, none in the air or over the drop past the rim, and none sunk whole; `--canary` lifts a '
-    + 'rock off the floor and pushes one out past the rim, which must both be found',
+    + 'rock off the floor and pushes one out past the rim, which must both be found. Round 26: every solid piece of the '
+    + 'village\'s ruins too (`RUINS_LAID`: blocks, drums, rubble, the stair and its door) on what\'s under it, '
+    + 'none in the air, pictured where one is; its canary lifts a block of the colonnade\'s stub',
   help: 'the Trial\'s rocks on their floor: none in the air, over the drop or sunk whole',
   options: {
     canary: { kind: 'switch', help: 'a rock lifted and one pushed past the rim: both must be found' },

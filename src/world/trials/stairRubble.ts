@@ -1,41 +1,58 @@
-// The fallen stone at the sunken stair's foot floated aside as the ruins wake (round 25, Kenneth: the rocks on the
-// way "disappear", "very underwhelming"). It shook, lifted 45 cm and went, burst to dust in a frame. Now each piece
-// lifts off the landing and drifts sideways to the stair's side walls with a gentle sway, turning a little, and
-// hangs there at the walls' edge, bobbing slowly, the way down the middle to the door clear: in a ripple out from
-// the door, the nearest first, each taking `ASIDE.each` of the rubble's span. Where each hangs is worked out once
-// as it's built (`layAside`: its size as turned, by the wall on its own side, in rows up the wall), and each frame
-// sets it from one share (`moveAside`), so a skip or a reload sets it where it hangs at once. `lab ruinswake` holds
-// every piece out of the way and out of the walls by the end, and its turns under the stone's cap.
-import { Euler, Quat, Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
+// The fallen stone at the sunken stair's foot floated out of the way as the ruins wake (round 25, Kenneth: the rocks
+// on the way "disappear", "very underwhelming"). Round 25 had each piece hang by the stair's side walls, bobbing, near
+// the door; round 26 (Kenneth, his picture of the door with red arrows: the rocks should drift "left, up-right and
+// right, out of the whole door area", the doorway and the stair clear, and "nothing floats unintentionally"): each
+// piece lifts off the landing, rises over the walls, drifts out over them to the left, to the right, or up onto the
+// hill behind the door on its right, and comes down to rest on what's there (the ground, the hill's boulders, a
+// piece laid before it), in a ripple out from the door, the nearest first. Where each comes to rest is worked out
+// once: across the stair as it's built (`layAside`: its spot in one of the three `PLOTS`, clear of the pieces laid
+// before), then set down onto what the ruins built round it (`settleAside`, from places/ruins.ts once they're whole).
+// Each frame sets each piece from one share (`moveAside`), so a skip or a reload puts it where it rests at once.
+// `lab ruinswake` holds every piece out of the stair and resting by the end, its flight over the walls, its turns
+// under the stone's cap and its steps smooth.
+import { boundsOf, Box3, Euler, Quat, Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
 import { STAIR } from '../../data/trials';
-import { TAU } from '../../util';
+import { mulberry } from '../../util';
+import { gapUnder, settleOnto, solidsIn } from './settle';
 
-/** the way kept clear down the stair's middle (its half width, m: the door's is 0.95), how far a piece hangs off its
- *  side wall (m), the rows up the wall a piece hangs in (m over the floor under it), and how far apart along it */
+/** Where the pieces come to rest, in the stair's frame (x across, -z down it from its top step's edge, the back
+ *  wall's inner face at -5.98): a plot left of the stair past its west wall, one right past its east wall, and one up
+ *  behind the door on its right, on the hill's boulders (each x0, x1, z0, z1, m: clear of the shrine's corner, the
+ *  west gate pillar, the colonnade and the palisade). */
+const PLOTS = {
+  left: [-3.95, -2.75, -6.2, -2.6],
+  right: [2.75, 4.1, -6.2, -2.6],
+  behind: [0.25, 3.2, -8.4, -7.2],
+} as const satisfies Record<string, readonly [number, number, number, number]>;
+/** Which plot each piece goes to, in the order they leave (out from the door): the three in turn. */
+const PLOT_TURNS: readonly (keyof typeof PLOTS)[] = ['behind', 'left', 'right'];
+
 export const ASIDE = {
-  way: 0.72, offWall: 0.05, rows: [0.25, 1.05, 1.85], along: 0.12,
+  /** the most of the walls' top over the ground (m: the parapet's tallest courses), and how far a piece clears it */
+  wallTop: 1.26, clear: 0.3,
   /** each piece's share of the rubble's span, the rest the ripple's spread from the first to the last */
-  each: 0.6,
-  /** how high its flight arcs over the straight way (m), its sway across it (m) and its tilt (rad) */
-  arc: 0.35, sway: 0.06, tilt: 0.12,
-  /** how far it turns about its upright on the way (rad: at its fastest some 0.6 rad a second over the stair's 2.6 s
-   *  span, under the stone's cap of a turn in 3 s, `STONE_TURN`) */
-  turn: 0.55,
-  /** hanging: its bob (m) and how long one takes (s) */
-  bob: 0.025, bobFor: 5.5,
+  each: 0.7,
+  /** the flight's parts, as shares of a piece's own: risen by `risen`, drifted out from `out` to `outBy`, and come down
+   *  from `down` */
+  risen: 0.45, out: 0.28, outBy: 0.85, down: 0.68,
+  /** how far apart two pieces rest (m, past their reaches), the steps a plot is tried in (m), and the most a piece
+   *  turns about its upright on the way (rad: at its fastest some 0.6 rad a second over its flight, under the stone's
+   *  cap of a turn in 3 s, `STONE_TURN`) */
+  apart: 0.08, step: 0.18, turn: 0.9,
 } as const;
 
 /** `lab ruinswake --canary vanish`: the rubble hidden as it was, at once, where it should float aside */
 export const ASIDE_CANARY = { vanish: false };
 
-/** A piece of the rubble: where it lay and where it hangs (its place and turn in the stair's frame), when its flight
- *  begins (a share of the rubble's span) and which way round it turns. */
+/** A piece of the rubble: where it lay and where it rests (its place and turn in the stair's frame), when its flight
+ *  begins (a share of the rubble's span), how high it flies (m, the stair's frame) and which plot it's laid in. */
 export interface RubblePiece {
   mesh: Mesh;
   from: { at: Vec3; turn: Euler };
   to: { at: Vec3; turn: Euler };
   starts: number;
-  way: 1 | -1;
+  top: number;
+  plot: keyof typeof PLOTS;
 }
 
 /** The floor's height at `z` down the stair (the stair's frame, -z down it from its top step's edge): the landing,
@@ -58,71 +75,115 @@ function reachTurned(mesh: Mesh, turn: Euler): { min: Vec3; max: Vec3 } {
   return { min, max };
 }
 
-/** Where every piece of `rubble` hangs once aside, from where it lies (its place and turn now), the door's back at
- *  `back` (the stair's frame). */
-export function layAside(rubble: Node, back: number): RubblePiece[] {
-  const meshes = rubble.children as Mesh[];
-  const sizeOf = (mesh: Mesh): number => {
-    const { min, max } = reachTurned(mesh, mesh.rotation);
-    return (max.x - min.x) * (max.z - min.z);
-  };
-  // (the largest laid first, each by the wall on its own side unless that side holds more; a row each in turn)
-  const order = [...meshes].sort((a, b) => sizeOf(b) - sizeOf(a));
-  const count = { [-1]: 0, [1]: 0 } as Record<number, number>;
-  const cursor = new Map<string, number>();
-  const pieces = new Map<Mesh, RubblePiece>();
-  for (const mesh of order) {
-    let side: 1 | -1 = mesh.position.x < 0 ? -1 : 1;
-    if (count[side] > count[-side]) side = -side as 1 | -1;
-    const row = count[side] % ASIDE.rows.length;
-    count[side]++;
-    // (turned about its upright by up to `ASIDE.turn` either way, whichever leaves it narrowest across the stair,
-    // so the largest keep out of the way)
-    let turn = mesh.rotation.clone(), reach = reachTurned(mesh, turn);
-    for (let step = -TURN_TRIES; step <= TURN_TRIES; step++) {
-      const tried = new Euler(mesh.rotation.x, mesh.rotation.y + (ASIDE.turn * step) / TURN_TRIES, mesh.rotation.z);
-      const read = reachTurned(mesh, tried);
-      if (read.max.x - read.min.x < reach.max.x - reach.min.x - 0.005) {
-        turn = tried;
-        reach = read;
+/** A piece laid on the ground: its middle across (x, z) and how far it reaches round it (m). */
+interface Laid { x: number; z: number; round: number }
+
+/** The first spot in `plot`, tried in rows from its stair end out, where a piece reaching `round` m rests clear of
+ *  `laid`; or the plot's middle where none is. */
+function spotIn(plot: readonly [number, number, number, number], round: number, laid: readonly Laid[],
+  rng: () => number): { x: number; z: number } {
+  const [x0, x1, z0, z1] = plot;
+  const near = Math.abs(x0) < Math.abs(x1) ? x0 : x1, far = near === x0 ? x1 : x0, way = Math.sign(far - near);
+  for (let across = 0; across <= Math.abs(far - near) + 1e-6; across += ASIDE.step) {
+    for (let along = z1; along >= z0 - 1e-6; along -= ASIDE.step) {
+      const x = near + way * (across + round) + (rng() - 0.5) * 0.06, z = along - round + (rng() - 0.5) * 0.06;
+      if (x < Math.min(x0, x1) - 1e-6 || x > Math.max(x0, x1) + 1e-6 || z < z0) continue;
+      if (laid.every((other) => Math.hypot(other.x - x, other.z - z) >= other.round + round + ASIDE.apart)) {
+        return { x, z };
       }
     }
-    const way: 1 | -1 = turn.y >= mesh.rotation.y ? 1 : -1;
-    const key = `${side} ${row}`, from = cursor.get(key) ?? back + ASIDE.offWall;
-    const z = from - reach.min.z;
-    cursor.set(key, z + reach.max.z + ASIDE.along);
-    // (its outer side off its wall by `offWall`)
-    const x = side > 0 ? STAIR.half - ASIDE.offWall - reach.max.x : -STAIR.half + ASIDE.offWall - reach.min.x;
-    const floor = Math.max(floorAt(z + reach.min.z), floorAt(z + reach.max.z));
-    const y = floor + ASIDE.rows[row] - reach.min.y;
-    pieces.set(mesh, {
-      mesh, way, starts: 0,
-      from: { at: mesh.position.clone(), turn: mesh.rotation.clone() },
-      to: { at: new Vec3(x, y, z), turn },
-    });
   }
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+}
+
+/** Where every piece of `rubble` comes to rest, from where it lies (its place and turn now), the door's back at
+ *  `back` (the stair's frame): its height on level ground till `settleAside` sets it down on what's there. */
+export function layAside(rubble: Node, back: number): RubblePiece[] {
+  const meshes = rubble.children as Mesh[], rng = mulberry(2607);
   // (the ripple: out from the door, the nearest piece first)
-  const byNear = [...pieces.values()].sort((a, b) => a.from.at.distanceTo(new Vec3(0, a.from.at.y, back))
-    - b.from.at.distanceTo(new Vec3(0, b.from.at.y, back)));
-  byNear.forEach((piece, rank) => {
-    piece.starts = byNear.length > 1 ? (rank / (byNear.length - 1)) * (1 - ASIDE.each) : 0;
+  const byNear = [...meshes].sort((a, b) => a.position.distanceTo(new Vec3(0, a.position.y, back))
+    - b.position.distanceTo(new Vec3(0, b.position.y, back)));
+  const laid: Record<keyof typeof PLOTS, Laid[]> = { left: [], right: [], behind: [] };
+  const pieces = new Map<Mesh, RubblePiece>();
+  byNear.forEach((mesh, rank) => {
+    const plot = PLOT_TURNS[rank % PLOT_TURNS.length];
+    // (turned about its upright as it flies, either way, and laid as it lay: its tilt kept, so it rests as rubble does)
+    const turn = new Euler(mesh.rotation.x, mesh.rotation.y + (rng() - 0.5) * 2 * ASIDE.turn, mesh.rotation.z);
+    const reach = reachTurned(mesh, turn);
+    const round = Math.max(reach.max.x - reach.min.x, reach.max.z - reach.min.z) / 2;
+    const spot = spotIn(PLOTS[plot], round, laid[plot], rng);
+    laid[plot].push({ x: spot.x, z: spot.z, round });
+    const top = ASIDE.wallTop + ASIDE.clear - reach.min.y;
+    pieces.set(mesh, {
+      mesh, plot, top,
+      starts: byNear.length > 1 ? (rank / (byNear.length - 1)) * (1 - ASIDE.each) : 0,
+      from: { at: mesh.position.clone(), turn: mesh.rotation.clone() },
+      to: { at: new Vec3(spot.x, -reach.min.y, spot.z), turn },
+    });
   });
   return meshes.map((mesh) => pieces.get(mesh) as RubblePiece);
 }
 
-/** the turns tried either way about a piece's upright as it's laid aside */
-const TURN_TRIES = 5;
+/** Each piece of `pieces` set down where it rests onto what's under it in `place` (the ground, the hill's boulders,
+ *  a piece laid before it), the pieces not laid yet and `leave`'s left out; then put back where it lies. The stair's
+ *  node stands level, so a gap in the world is a gap in its frame. */
+export function settleAside(pieces: readonly RubblePiece[], place: Node, leave: ReadonlySet<Node>): void {
+  const meshes = pieces.map((piece) => piece.mesh);
+  // (as it lies on the landing first: laid by a guess at its size, a piece hung 24 cm over the one under it)
+  const lying = new Box3().makeEmpty();
+  for (const mesh of meshes) lying.union(boundsOf(mesh));
+  lying.min.y -= 1;
+  settleOnto(meshes, solidsIn(place, lying, new Set<Node>([...meshes, ...leave])));
+  for (const piece of pieces) piece.from.at.copy(piece.mesh.position);
+  const waiting = new Set<Node>(meshes);
+  for (const piece of pieces) {
+    const { mesh, to } = piece;
+    mesh.position.copy(to.at);
+    mesh.rotation.copy(to.turn);
+    mesh.updateMatrix();
+    mesh.updateWorldMatrix(true, false);
+    const area = boundsOf(mesh);
+    area.min.y -= 2;
+    const gap = gapUnder(mesh, solidsIn(place, area, new Set([...waiting, ...leave])));
+    if (gap !== null) to.at.y -= gap;
+    mesh.position.y = to.at.y;
+    mesh.updateMatrix();
+    mesh.updateWorldMatrix(true, false);
+    // (laid there, for the piece laid next)
+    waiting.delete(mesh);
+  }
+  for (const piece of pieces) {
+    piece.mesh.position.copy(piece.from.at);
+    piece.mesh.rotation.copy(piece.from.turn);
+    piece.mesh.updateMatrix();
+  }
+}
 
 /** Eased in and out, 0 to 1. */
 const eased = (k: number): number => k * k * (3 - 2 * k);
+/** `k`'s share of the way from `a` to `b`, held to 0 and 1. */
+const shareOf = (k: number, a: number, b: number): number => Math.max(0, Math.min(1, (k - a) / (b - a)));
 
-/** How far along its flight a piece is at the rubble's share `share` (0 lying, 1 hung aside). */
+/** How far along its flight a piece is at the rubble's share `share` (0 lying, 1 resting aside). */
 export const flightOf = (piece: RubblePiece, share: number): number =>
   Math.max(0, Math.min(1, (share - piece.starts) / ASIDE.each));
 
-/** Every piece set for the rubble's share `share` (0 lying, 1 aside), `t` the game's clock (s) for its bob. */
-export function moveAside(pieces: RubblePiece[], share: number, t: number): void {
-  for (const [n, piece] of pieces.entries()) {
+/** Where a piece is `k` of its flight along (0 lying, 1 resting), into `at`: it rises first, drifts out over the
+ *  walls at its height, then comes down onto its rest. */
+export function flightAt(piece: RubblePiece, k: number, at: Vec3): Vec3 {
+  const { from, to, top } = piece;
+  const out = eased(shareOf(k, ASIDE.out, ASIDE.outBy));
+  at.set(from.at.x + (to.at.x - from.at.x) * out, 0, from.at.z + (to.at.z - from.at.z) * out);
+  const y = k < ASIDE.down
+    ? from.at.y + (top - from.at.y) * eased(shareOf(k, 0, ASIDE.risen))
+    : top + (to.at.y - top) * eased(shareOf(k, ASIDE.down, 1));
+  at.y = y;
+  return at;
+}
+
+/** Every piece set for the rubble's share `share` (0 lying, 1 aside). */
+export function moveAside(pieces: RubblePiece[], share: number): void {
+  for (const piece of pieces) {
     const { mesh, from, to } = piece;
     if (ASIDE_CANARY.vanish) {
       mesh.visible = share <= 0;
@@ -130,16 +191,12 @@ export function moveAside(pieces: RubblePiece[], share: number, t: number): void
       continue;
     }
     mesh.visible = true;
-    const k = flightOf(piece, share), along = eased(k), up = Math.sin(Math.PI * along);
-    mesh.position.copy(from.at).lerp(to.at, along);
-    // (its bob eased in with its flight, so it settles into it with no kick)
-    mesh.position.y += ASIDE.arc * up + ASIDE.bob * along * Math.sin((t / ASIDE.bobFor) * TAU + n * 1.7);
-    mesh.position.z += ASIDE.sway * up * Math.sin(along * TAU);
-    const tilt = ASIDE.tilt * up * Math.sin(along * TAU * 0.75 + n);
+    const k = flightOf(piece, share), along = eased(k);
+    flightAt(piece, k, mesh.position);
     mesh.rotation.set(
-      from.turn.x + (to.turn.x - from.turn.x) * along + tilt,
+      from.turn.x + (to.turn.x - from.turn.x) * along,
       from.turn.y + (to.turn.y - from.turn.y) * along,
-      from.turn.z + (to.turn.z - from.turn.z) * along + tilt * 0.6,
+      from.turn.z + (to.turn.z - from.turn.z) * along,
     );
     // (a moving part's matrix made as it's placed: the village freezes what it builds)
     mesh.updateMatrix();

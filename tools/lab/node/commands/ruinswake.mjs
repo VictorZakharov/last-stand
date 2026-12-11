@@ -20,9 +20,10 @@ export default {
     + 'reads the clock raw, `look` leaves his head alone, `wait` turns the ruins\' waiting song off, '
     + '`head` turns his head as round '
     + '22 did, `frame` turns every camera away and darkens the frame, `stow` puts his gear away by the pose\'s weight '
-    + 'alone, `vanish` hides the rubble as it was: each must be caught. Round 25: the rubble floating aside to hang by '
-    + 'the side walls, read frame by frame by the cutscene\'s clock: never hidden on its way, turning under the '
-    + 'stone\'s cap, its steps smooth, and by its end out of the way down the middle, the walls and the floor',
+    + 'alone, `vanish` hides the rubble as it was: each must be caught. Round 26: the rubble floating out of the stair, '
+    + 'read frame by frame by the cutscene\'s clock: never hidden on its way, turning under the stone\'s cap, its '
+    + 'steps smooth, never through the stair\'s walls, and by its end out of the stair and its door and resting on '
+    + 'what\'s under it; the ruins alive pictured at noon too, from the court, the door and above',
   help: 'the ruins dormant, the Sunken Key\'s prompt, the awakening shot by shot, the ruins woken',
   options: {
     canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },

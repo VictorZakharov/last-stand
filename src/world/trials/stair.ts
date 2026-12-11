@@ -25,13 +25,18 @@ import { mulberry, TAU } from '../../util';
 import { buildWake, type StairWake } from './stairWake';
 import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
 import { layAside, type RubblePiece } from './stairRubble';
+import { settleOnto } from './settle';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
  *  wall's inner face stands (z) and how deep the walls go under the landing */
 export const STAIR_FOOT = -STAIR.steps * STAIR.rise;
 export const STAIR_RUN = STAIR.steps * STAIR.tread;
 export const STAIR_BACK = -(STAIR_RUN + STAIR.landing);
-const DEEP = STAIR_FOOT - 0.35;
+/** the stair's bed, under its landing: its steps and walls go down to it (m) */
+export const STAIR_BED = STAIR_FOOT - 0.35;
+const DEEP = STAIR_BED;
+/** the door's sill's wear's seed, its own (worn.ts) */
+const SILL_SEED = 9001;
 /** an ashlar course's height and a block's length (m: as the village's free stone, world/places/ruins.ts) */
 const COURSE = 0.42, BLOCK = 0.8;
 /** the gate pillars: how far out from the stair's middle (m), how far up the court from its top step, their side,
@@ -387,6 +392,8 @@ export function buildStair(stone: StairStone): Stair {
   const dark = new UnlitMaterial({ color: 0x030405 });
   const beyond = new Mesh(shapes.box(DOOR.half * 2 + 0.6, DOOR.jamb + DOOR.half + 0.8, 0.2), dark);
   beyond.position.set(0, STAIR_FOOT + (DOOR.jamb + DOOR.half + 0.8) / 2, STAIR_BACK - wall - 1.4);
+  // (a backdrop deep in the hill, under no stone: nothing settles on it, and it's no piece that lies anywhere)
+  beyond.userData.noSettle = true;
   node.add(beyond);
   for (const side of [-1, 1]) {
     const cheek = new Mesh(shapes.box(0.2, DOOR.jamb + DOOR.half + 0.8, 1.45), dark);
@@ -405,7 +412,7 @@ export function buildStair(stone: StairStone): Stair {
   const hillDeep = 3.2, hillHigh = -0.04 - (DEEP - 0.5), hillWide = (half + wall) * 2 + 0.8;
   const hill = new Mesh(shapes.box(hillWide, hillHigh, hillDeep), new UnlitMaterial({ color: 0x030405, side: BackSide }));
   hill.position.set(0, DEEP - 0.5 + hillHigh / 2, STAIR_BACK + 0.02 - hillDeep / 2);
-  hill.userData.noBake = true;
+  hill.userData.noBake = hill.userData.noSettle = true;
   node.add(hill);
   // (and the same dark behind each side wall, from the stair's head back to the hill: under the village's ground there
   // is nothing, and the sky showed white through the side walls' joints and chipped corners, round 17)
@@ -413,7 +420,7 @@ export function buildStair(stone: StairStone): Stair {
   for (const side of [-1, 1]) {
     const earth = new Mesh(shapes.box(sideOut, hillHigh, sideLong), hill.material);
     earth.position.set(side * (half + wall - 0.02 + sideOut / 2), hill.position.y, 0.1 - sideLong / 2);
-    earth.userData.noBake = true;
+    earth.userData.noBake = earth.userData.noSettle = true;
     node.add(earth);
   }
   // (and before its head, under the court: a look down between the top step and the ground's edge went on under the
@@ -421,13 +428,13 @@ export function buildStair(stone: StairStone): Stair {
   const headDeep = 1.6;
   const head = new Mesh(shapes.box((half + wall + sideOut) * 2, hillHigh, headDeep), hill.material);
   head.position.set(0, hill.position.y, -0.02 + headDeep / 2);
-  head.userData.noBake = true;
+  head.userData.noBake = head.userData.noSettle = true;
   node.add(head);
   // (and under the whole of it, so a look down past a step's end, between it and the wall, meets the dark too)
   const underWide = (half + wall + sideOut) * 2;
   const under = new Mesh(shapes.box(underWide, 0.1, sideLong).translate(0, -0.05, 0), dark);
   under.position.set(0, DEEP - 0.5, 0.1 - sideLong / 2);
-  under.userData.noBake = true;
+  under.userData.noBake = under.userData.noSettle = true;
   node.add(under);
   // --- the parapet round its top: courses broken off at ragged heights, gaps where its stones fell ---
   const parapet = (from: number, to: number, at: number, alongZ: boolean, tallest: number): void => {
@@ -464,16 +471,28 @@ export function buildStair(stone: StairStone): Stair {
       runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
     if (i === 0) {
-      block(node, stone.ashlar, PILLAR.side + 0.22, 0.24, PILLAR.side + 0.22, x, 0.32 + tall + 0.12, z);
+      const capital = block(node, stone.ashlar, PILLAR.side + 0.22, 0.24, PILLAR.side + 0.22, x, 0.32 + tall + 0.12, z);
       // (the arch's first stones springing toward the other pillar, the rest of it fallen)
       // (on a flattened arch from pillar to pillar, its middle over the stair's: x = R cos a, y over the springing)
       const spring = 0.32 + tall + 0.24;
+      // (two stones: a third, as built, stood out past the second with nothing under it, round 26's "loose block
+      // hanging"; its seed is still drawn, so no block laid after it wears otherwise)
+      const springing: Mesh[] = [];
       for (let v = 0; v < 3; v++) {
+        if (v === 2) {
+          blockSeed++;
+          continue;
+        }
         const a = Math.PI - (v + 0.5) * 0.22;
         const mesh = block(node, stone.coping, 0.5, 0.42, PILLAR.side - 0.06, Math.cos(a) * PILLAR.out,
           spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z);
         mesh.rotation.z = a - Math.PI / 2;
+        springing.push(mesh);
       }
+      // (set down on the capital and on each other: laid on the arch's curve, the first stood 12 cm over the capital,
+      // round 26)
+      node.updateMatrixWorld(true);
+      settleOnto(springing, [capital]);
     }
     // (its lantern on the side toward the stair)
     // (its glass swapped dark while the ruins sleep, so kept out of the village's merge)
@@ -520,6 +539,12 @@ export function buildStair(stone: StairStone): Stair {
   pool.position.set(0, STAIR_FOOT + 0.02, STAIR_BACK + 0.6);
   pool.userData.noBake = true;
   node.add(pool);
+  // (the door's sill, under its leaves from the landing's end through the back wall: they stood over nothing,
+  // round 26; worn by a seed of its own, so every block laid before keeps its wear)
+  const sill = new Mesh(wornBox(DOOR.half * 2 + 0.2, STAIR_FOOT - STAIR_BED, wall, SILL_SEED, 0.5), stone.coping);
+  sill.position.set(0, (STAIR_FOOT + STAIR_BED) / 2, STAIR_BACK - wall / 2);
+  sill.castShadow = sill.receiveShadow = true;
+  node.add(sill);
   // --- fallen stone choking the stair's foot and the door, until the way is open ---
   const rubble = new Node();
   rubble.name = 'stair rubble';

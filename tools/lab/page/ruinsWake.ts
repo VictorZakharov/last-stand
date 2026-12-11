@@ -84,6 +84,8 @@ interface View { name: string; eye: Point; at: Point }
 const VIEWS = [
   { name: 'court', eye: [7.6, 5.6, 3.6], at: [0, -1.2, -2.8] },
   { name: 'door', eye: [0.8, -1.2, -1.5], at: [0, -2.0, -6.0] },
+  // (round 26: high over the court, the whole door area and both sides of the stair, where the rubble rests)
+  { name: 'above', eye: [0.4, 11, 0.6], at: [0, -1.0, -4.4] },
 ] as const satisfies readonly View[];
 
 /** the quest's API where the game sets it */
@@ -507,6 +509,10 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   if (alive.rubble) asleep.push('the fallen stone still there');
   if (asleep.length) problems.push(`the woken ruins: ${asleep.join(', ')}`);
   moments.push(...await pictured(lab, 'alive'));
+  // (and at noon, where the rubble's rest can be judged: round 26, Kenneth's picture of the door by day)
+  holdHour(12);
+  await lab.step(4);
+  moments.push(...await pictured(lab, 'alive-noon'));
   holdHour(null);
   return { text: lines.join('\n'), problems, moments };
 }

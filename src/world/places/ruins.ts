@@ -22,13 +22,14 @@ import { wornBox } from '../trials/worn';
 import { brokenShaft, outcropStone } from '../trials/crack';
 import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
 import { lookWake, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
-import { moveAside } from '../trials/stairRubble';
+import { moveAside, settleAside } from '../trials/stairRubble';
 import { liftScene } from '../../core/renderer';
 import { CHAMBER, STAIR } from '../../data/trials';
 import { flashFree, type LightSlot } from '../../fx/lights';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { mulberry, TAU } from '../../util';
 import type { PlaceKit } from '../placeKit';
+import { isSolid } from '../trials/settle';
 
 /** the court of old paving before the stair: how far it reaches either side of the stair's middle and up toward the
  *  hall from its top step (m), a slab's size, and the share of its slabs gone */
@@ -60,6 +61,11 @@ const DEPTHS = { up: 2.4, out: 2.6, night: 13, open: 8, reach: 15, near: 30, out
 /** the dormant ruins' gloom (round 22, Kenneth: "the cave should look DARKER while dormant"): the frame's exposure at
  *  the stair's head while they sleep, eased back to the village's own by `far` m from it */
 const GLOOM = { at: 0.82, near: 8, far: 24 };
+
+/** Every solid piece of the ruins as built, its geometry placed in the world and the mesh it was (dev builds, for
+ *  `lab trialrocks`: the village merges what stands still as its build ends, so no piece is left to read after). The
+ *  lantern's iron, hung off its post or wall, is marked `hangs`. */
+export const RUINS_LAID: { pieces: { mesh: Mesh; geometry: Geometry; hangs: boolean }[] } = { pieces: [] };
 
 /** The ruins and the stair. */
 export function build(kit: PlaceKit): void {
@@ -157,9 +163,9 @@ export function build(kit: PlaceKit): void {
       const lit = i < litCount ? M.lantern : M.lanternIron;
       if (glass.material !== lit) glass.material = lit;
     });
-    // (the rubble floated off the landing to hang by the side walls, the nearest the door first: round 25; its motes
-    // and dust are game/ruinsWake.ts's)
-    moveAside(stair.rubbleAside, look.rubble, t);
+    // (the rubble floated off the landing, out over the walls to rest beside and behind the stair, the nearest the door
+    // first: round 26; its motes and dust are game/ruinsWake.ts's)
+    moveAside(stair.rubbleAside, look.rubble);
     // (asleep, the ruins stand in a gloom as he nears them: the frame's light eased down, back as they wake)
     const him = G.player?.pos;
     if (him && !RUINS_WAKE.look && life < 0.5) {
@@ -344,8 +350,26 @@ export function build(kit: PlaceKit): void {
   }
   // (the gate's lost stones set down on the court and the ground as drawn, now both are built)
   settleFallen(stair.wake, scene);
+  // (the rubble laid on the landing as it lies, and where it comes to rest out of the stair, on what's there: round 26)
+  settleAside(stair.rubbleAside, scene, new Set(stair.wake.lost.map((stone) => stone.mesh as Node)));
   RUINS_WAKE.fallen = stair.wake.lost.map((stone) => {
     const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
     return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
+  });
+  if (import.meta.env.DEV) layDown(ruins, new Set([...lamps, ...stair.glass].map((glass) => glass.parent as Node)));
+}
+
+/** Every solid piece under `ruins` recorded as it stands (`RUINS_LAID`), those under `hung` marked hanging. */
+function layDown(ruins: Node, hung: ReadonlySet<Node>): void {
+  ruins.updateMatrixWorld(true);
+  const hangs = (mesh: Node): boolean => {
+    for (let at: Node | null = mesh; at; at = at.parent) if (hung.has(at)) return true;
+    return false;
+  };
+  RUINS_LAID.pieces = [];
+  ruins.traverse((object) => {
+    if (!isSolid(object)) return;
+    RUINS_LAID.pieces.push({ mesh: object, geometry: object.geometry.clone().applyMatrix4(object.matrixWorld),
+      hangs: hangs(object) });
   });
 }
