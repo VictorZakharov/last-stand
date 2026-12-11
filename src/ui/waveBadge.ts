@@ -1,5 +1,6 @@
 // The wave's badge at the top of the run's HUD, drawn by the engine (ui/kit; #973): a round rimmed gem, its label
-// ("Wave", or a duel's "Round") over its number. It was `#wavebadge`, styled by `_hud.scss`; its sizes, colours and
+// ("Wave", or a duel's "Round") over its number; under it, on a run that isn't for the records, a ribbon naming what
+// it is (the War Table's mode or challenge, a custom battle, the training grounds). It was `#wavebadge`, styled by `_hud.scss`; its sizes, colours and
 // fonts are those, in px of the HUD's reference layout. The page's `#wavebadge` stays, out of sight
 // (`.kit-mirror`): what the game writes in it (`hud.ts`, `duelHud.ts`) and its classes are read each frame, so its
 // writers are as they were: `morphed` as the choice after a wave grows out of it (it fades), `back` as the choice
@@ -17,6 +18,11 @@ const NUM: TextStyle = {
   face: 'display', size: 28, weight: 900, color: '#e2c07e', line: 1,
   shadows: [{ x: 0, y: 0, blur: 8, color: `${GLOW}.5)` }],
 };
+/** the ribbon's name under the gem, and its look: dark, gold-edged, tucked up under the gem's foot */
+const MODE: TextStyle = { face: 'display', size: 13, weight: 700, spacing: 1.5, upper: true, color: '#ecc77f',
+  shadows: [{ x: 0, y: 1, blur: 3, color: 'rgba(0,0,0,.9)' }] };
+const RIBBON = { fill: ['#2a221a', '#110d0a'] as [string, string], border: FRAME, radius: 4,
+  shadow: { blur: 10, y: 2, color: 'rgba(0,0,0,.8)' } };
 /** the dark halo round it (`.gem`'s box-shadow) */
 const HALO = { blur: 18, color: 'rgba(0,0,0,.9)' };
 /** its top (px), its side, its rim */
@@ -33,7 +39,7 @@ const FLARE_PEAK = 0.3;
 /** its number's pop as it comes back (s: `gem-num`, its fade in alone) */
 const POP = 0.5;
 
-interface Badge { root: Panel; ring: Panel; gem: Panel; label: Panel; num: Panel }
+interface Badge { root: Panel; ring: Panel; gem: Panel; label: Panel; num: Panel; ribbon: Panel; mode: Panel }
 
 let badge: Badge | null = null;
 /** where its fade stood and where it goes, from when (s of the page's clock) */
@@ -54,9 +60,12 @@ function make(): Badge {
   }, { fill: ['#3a3430', '#0c0a0a'], radial: { y: 0.35, stop: 0.7 }, border: FRAME, radius: SIDE / 2 });
   const label = new Panel(gem, { margin: [2, 0, 0, 0] });
   const num = new Panel(gem, {});
+  // (in front of the gem's foot, a little over it, as a banner tied under a seal)
+  const ribbon = new Panel(root, { margin: [-8, 0, 0, 0], padding: [4, 14, 3, 14], border: 1 }, RIBBON);
+  const mode = new Panel(ribbon, {});
   const page = document.getElementById('wavebadge');
   if (page) standIn(page, gem);
-  return { root, ring, gem, label, num };
+  return { root, ring, gem, label, num, ribbon, mode };
 }
 
 /** Whether the page's HUD shows the badge: the run's, not the lobby's. */
@@ -67,6 +76,7 @@ function hudShows(): boolean {
 
 let gemLabelEl: HTMLElement | null = null;
 let gemNumEl: HTMLElement | null = null;
+let gemModeEl: HTMLElement | null = null;
 
 /** The badge brought up to its mirror on the page: its words, whether it shows, its fade and flare. */
 function follow(): void {
@@ -82,6 +92,10 @@ function follow(): void {
   if (!gemNumEl || !gemNumEl.isConnected) gemNumEl = mirror.querySelector('.gem-num');
   b.label.say(gemLabelEl?.textContent ?? '', LABEL);
   b.num.say(gemNumEl?.textContent ?? '', NUM);
+  if (!gemModeEl || !gemModeEl.isConnected) gemModeEl = mirror.querySelector('.gem-mode');
+  const named = gemModeEl?.textContent ?? '';
+  b.ribbon.show(!!named);
+  if (named) b.mode.say(named, MODE);
   const isMorphed = mirror.classList.contains('morphed');
   const isBack = mirror.classList.contains('back');
   const still = reducedMotion();
@@ -103,6 +117,7 @@ function follow(): void {
     shadow: glow > 0 ? { blur: 30, color: `${GLOW}${(0.8 * glow).toFixed(3)})` } : HALO,
   });
   b.num.look({ opacity: still ? 1 : ease(along(popAt, POP)) });
+  b.ribbon.look({ opacity });
 }
 
 /** Its fade's share now. */

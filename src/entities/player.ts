@@ -1994,8 +1994,10 @@ export class Player {
     if (front && this.guarding) amount *= 1 - FIST_GUARD.less;
     else if (front && this.chargingPunch) amount *= 1 - FIST_GUARD.charging;
     this.hurtT = G.time;
-    // (each stack of Frenzy, more of every blow: combat/frenzy.ts)
-    const r = this.resolveHit(amount * (1 + this.frenzy * FRENZY.frail / 100), from);
+    // (each stack of Frenzy, more of every blow: combat/frenzy.ts; Glass Cannon's heroes take more of each too,
+    // data/challenges.ts `hurt`)
+    const glass = G.mode === 'run' ? challengeRules()?.hurt ?? 1 : 1;
+    const r = this.resolveHit(amount * glass * (1 + this.frenzy * FRENZY.frail / 100), from);
     this.showHit(r);
     if (this.local) {
       actionSink?.({ t: 'hurt', r: { taken: round2(r.taken), blocked: round2(r.blocked), broke: r.broke, absorbed: round2(r.absorbed) } });

@@ -8,8 +8,8 @@
 
 /** A challenge's id. Not one of data/trials.ts `TRIAL_IDS`: a board is kept under either. */
 export type ChallengeId =
-  | 'weak' | 'noheal' | 'giants' | 'swift' | 'basic' | 'timed' | 'dark' | 'unseen' | 'armoured' | 'sight';
-export const CHALLENGE_IDS: readonly ChallengeId[] = ['weak', 'noheal', 'giants', 'swift', 'basic', 'timed', 'dark', 'unseen', 'armoured', 'sight'];
+  | 'weak' | 'noheal' | 'giants' | 'swift' | 'basic' | 'timed' | 'glass' | 'unseen' | 'armoured' | 'sight';
+export const CHALLENGE_IDS: readonly ChallengeId[] = ['weak', 'noheal', 'giants', 'swift', 'basic', 'timed', 'glass', 'unseen', 'armoured', 'sight'];
 
 /** What a challenge changes, each unset where it leaves the run as the gauntlet has it. */
 export interface ChallengeRules {
@@ -26,11 +26,12 @@ export interface ChallengeRules {
   basicOnly?: true;
   /** each wave must be cleared within this many seconds: wave `w`'s is `base + per * w`, a boss wave's `boss` more */
   waveLimit?: { base: number; per: number; boss: number };
-  /** the field drawn darker (how dark: 0 none, 1 black) */
-  dark?: number;
+  /** the share of a foe's blow the heroes take (Glass Cannon: theirs land as much harder as the foes take of the heroes',
+   *  `taken`) */
+  hurt?: number;
   /** foes come as faint shades, the training ghosts' look */
   unseen?: true;
-  /** the hero sees this far around him (m), the rest black */
+  /** the hero sees this far around him (m), the rest black, the foes in it too (ui/sightVeil.ts) */
   sight?: number;
 }
 
@@ -74,10 +75,11 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
     how: ['Each wave has its own time limit, shown over the field. Run out and the challenge ends.'],
     rules: { waveLimit: { base: 50, per: 10, boss: 60 } },
   },
-  dark: {
-    name: 'Darkness', line: 'The field goes dark',
-    how: ['The battleground is much darker. Foes are hard to see until they are close.'],
-    rules: { dark: 0.62 },
+  // (in Darkness's place: from play, "Limited vision is the one, darkness useless though, replace with something else")
+  glass: {
+    name: 'Glass Cannon', line: 'Double damage, both ways',
+    how: ['Your blows deal double damage, and every blow that lands on you deals double too.'],
+    rules: { taken: 2, hurt: 2 },
   },
   unseen: {
     name: 'Invisible Threat', line: 'Foes are half seen',
@@ -91,8 +93,8 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
   },
   sight: {
     name: 'Limited Vision', line: 'See only a few metres',
-    how: ['You see only about 3 m around you. Everything past that is black.'],
-    rules: { sight: 3 },
+    how: ['You see only about 6 m around you. Everything past that is black, foes too, until they step in close.'],
+    rules: { sight: 6 },
   },
 };
 

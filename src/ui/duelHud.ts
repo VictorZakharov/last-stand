@@ -33,6 +33,7 @@ export function updateDuelHud(): void {
   if (now === shown) return;
   shown = now;
   $('.gem-label').textContent = 'Round';
+  $('.gem-mode').textContent = '';
   $('.gem-num').textContent = String(Math.max(1, d.round));
   $('#duel-score .ds-a').textContent = sideName(d, 0);
   $('#duel-score .ds-b').textContent = sideName(d, 1);

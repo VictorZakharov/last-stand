@@ -25,6 +25,7 @@ import { lampsKey } from './villageMinimapLamps';
 import { questFound } from '../game/hollisQuest';
 import { activeMapPings } from './ping';
 import { partnersByHouse } from './houseMarks';
+import { seenWithin } from '../core/sight';
 
 /** Camera yaw quantization steps per radian for static background caching (~0.11 deg). */
 const YAW_QUANT = 500;
@@ -152,6 +153,10 @@ export class MinimapGpu {
   private readonly swarmDots: Panel;
   private readonly enemyLayer: Panel;
   private readonly markLayer: Panel;
+  /** Limited Vision's black past his circle (data/challenges.ts `sight`): a ring as wide as the round, its hole his
+   *  circle (from play, "minimap dark around that, only see whats in the small raduis") */
+  private readonly blind: Panel;
+  private blindAt = { x: Number.NaN, y: Number.NaN, d: -1, b: -1 };
   private readonly playerLayer: Panel;
 
   private readonly enemyPool: DotSlot[] = [];
@@ -192,6 +197,9 @@ export class MinimapGpu {
     this.swarmDots.show(false);
     this.enemyLayer = new Panel(map, { position: 'absolute', inset: 0 });
     this.markLayer = new Panel(map, { position: 'absolute', inset: 0 });
+    this.blind = new Panel(map, { position: 'absolute', width: 0, height: 0, inset: [0, 'auto', 'auto', 0] },
+      { fill: 'rgba(0,0,0,0)', border: '#000' });
+    this.blind.show(false);
     this.playerLayer = new Panel(map, { position: 'absolute', inset: 0 });
     this.unsubAtlas = onAfterAtlas((ratio) => this.bindArrows(ratio));
   }
@@ -292,6 +300,32 @@ export class MinimapGpu {
     if (room) this.hideMarks();
     else this.syncMarks(inRun, S, bgYaw, toPanel, half, cos, sin);
     this.syncPlayers(inRun, S, bgYaw, toPanel, half, cos, sin);
+    this.placeBlind(inRun, S, toPanel, half, cos, sin);
+  }
+
+  /** The black past his circle under Limited Vision, round him where he is on the round; hidden otherwise. */
+  private placeBlind(inRun: boolean, S: number, toPanel: number, half: number, cos: number, sin: number): void {
+    const within = inRun ? seenWithin() : null;
+    const hero = G.player?.pos;
+    if (within === null || !hero) {
+      this.blind.show(false);
+      return;
+    }
+    const mx = (hero.x - this.middleX) * S;
+    const mz = (hero.z - this.middleZ) * S;
+    const px = half + (mx * cos - mz * sin) * toPanel;
+    const py = half + (mx * sin + mz * cos) * toPanel;
+    // (the ring's band wide enough to cover the whole round from wherever he stands on it)
+    const r = within * S * toPanel, b = quantHalf(half * 4);
+    const d = quantHalf((r + b) * 2);
+    const x = quantHalf(px - d / 2), y = quantHalf(py - d / 2);
+    this.blind.show(true);
+    const at = this.blindAt;
+    if (at.x === x && at.y === y && at.d === d && at.b === b) return;
+    const resized = at.d !== d || at.b !== b;
+    this.blindAt = { x, y, d, b };
+    this.blind.style(resized ? { width: d, height: d, border: b, inset: [y, 'auto', 'auto', x] } : { inset: [y, 'auto', 'auto', x] });
+    if (resized) this.blind.look({ radius: d / 2 });
   }
 
   /** The world's point at the round's middle (m): the place's own (`mx`, `mz`) with all of it shown; zoomed in,
@@ -375,9 +409,12 @@ export class MinimapGpu {
       dotSeen.fill(0);
       let dotCount = 0;
       const enemies = G.enemies;
+      // (under Limited Vision, only the foes inside his circle: data/challenges.ts `sight`)
+      const within = seenWithin(), hero = G.player?.pos;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         if (!e.alive || e.ally) continue;
+        if (within !== null && hero && Math.hypot(e.pos.x - hero.x, e.pos.z - hero.z) > within) continue;
         const mx = (e.pos.x - this.middleX) * S;
         const mz = (e.pos.z - this.middleZ) * S;
         const dx = (mx * cos - mz * sin) * toPanel;

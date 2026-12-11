@@ -593,8 +593,12 @@ export function updateHud(): void {
   // number (often wave 1)", #855)
   if (r && !r.duel) {
     showText(h('.gem-num'), String(r.wave));
-    // (a training wave is marked as one, whatever the screenshot is taken for: no flexing a wave 100)
-    showText(h('.gem-label'), r.training ? 'Training' : 'Wave');
+    // (a training wave is marked as one, whatever the screenshot is taken for: no flexing a wave 100; by its own name on
+    // a ribbon under the badge, the War Table's mode or challenge or the training grounds, the gem itself the wave's:
+    // "Training" squeezed into the gem, and named a War Table run training, from play: "Its not training, its diffrent
+    // right, also text barely fits, need a better way to show")
+    showText(h('.gem-label'), 'Wave');
+    showText(h('.gem-mode'), r.training ? trainingLabel() : '');
   }
 
   const basicOnly = !!challengeRules()?.basicOnly;
