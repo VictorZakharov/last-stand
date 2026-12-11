@@ -89,6 +89,11 @@ function lanternOf(e: Enemy | null, x: number, z: number, facing: number): Vec3 
 
 /** The Guardian's AI: up close its swipe, further off its great attacks in turn, walking at the hero between. */
 export function deepstoneAI(e: Enemy): void {
+  // (kneeling till the trial wakes it, game/trialFight.ts: a daze or a freeze cut its kneel short, and it walked)
+  if (e.brain.dormant === 1) {
+    if (!e.action) e.startAction('dormant', 3600);
+    return;
+  }
   if (e.action?.name === 'beam') { aimBeam(e); return; }
   if (e.action) return;
   // (held turned along its beam as it burns: the beam turns it, `beamAt`)

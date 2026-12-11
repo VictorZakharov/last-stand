@@ -3,9 +3,9 @@
 // as a player presses it, the rise out of the chamber pictured as a strip (the page's UI gone, the hero lifted chest
 // first, the stone's shards round him, the screen going dark: `src/game/trialRise.ts`) and the Deep from above as he
 // comes down in it, the four Stone Sentinels standing as statues and waking one by one, the Deepstone Guardian coming once
-// two have fallen, each of its attacks mid-warning and as it lands (shard fan, slit beam, rune stamp, swipe), its
-// plates cracked off in its last phase, the beam stopped by a column between it and the hero (he takes no hurt there),
-// a fall that raises him with the guardians gone, and a win that finishes the quest; after each, and after the Deep's
+// the Sentinels are down or he comes near it, each of its attacks mid-warning and as it lands (shard fan, slit beam,
+// rune stamp, swipe), its plates cracked off in its last phase, the beam stopped by a column between it and the hero
+// (he takes no hurt there), a fall that raises him with the guardians gone, and a win that finishes the quest; after each, and after the Deep's
 // way back used as a player uses it, he must stand in the chamber again with the UI back. The hero is kept whole while
 // the moments are pictured. The cave's music is read too (`trialMusic.ts`): unfetched in the village, the chamber's
 // track heard there and the Deep's in the Deep. A Sentinel's wake is pictured as a strip, and its walk and the Guardian's read for a sliding
@@ -50,7 +50,7 @@ const WAKE_STRIP = [0.15, 0.5, 0.7, 0.95];
 const SNAPPED = 6;
 
 /** What the fight was seen to do: its lines, its problems, and its pictures. */
-interface Seen { lines: string[]; problems: string[]; moments: Pictured[] }
+export interface Seen { lines: string[]; problems: string[]; moments: Pictured[] }
 
 /** the lab's frames a second */
 const FPS = 60;
@@ -61,6 +61,8 @@ const SETTLE = 20;
 const READY_FRAMES = 2400;
 /** the shares of the rise its strip is pictured at (lifting, chest leading, shards round him, high and darkening) */
 const RISE_STRIP = [0.15, 0.4, 0.7, 0.95];
+/** the most frames the intro's glide back may take to light the frame again once the fight is on */
+const LIT_FRAMES = 60;
 /** the most frames the way back may take: dark, held, lit again */
 const BACK_FRAMES = 4 * 60;
 /** the Deep seen wide from the free camera: from over its way back, high (m), and from off its side over the drop */
@@ -129,10 +131,10 @@ function warnOf(name: string): number {
 }
 
 /** The trial's foes of a kind, in the order they came. */
-const foesOf = (type: string): Enemy[] => G.enemies.filter((e) => e.type === type && e.brain.trial === 1);
+export const foesOf = (type: string): Enemy[] => G.enemies.filter((e) => e.type === type && e.brain.trial === 1);
 
 /** Each frame the hero is kept whole (the moments are of the attacks, not of his fall). */
-const kept = (): { keys: string[] } => {
+export const kept = (): { keys: string[] } => {
   G.player.life = G.player.stats.maxLife;
   return { keys: [] };
 };
@@ -158,7 +160,7 @@ async function shot(lab: Lab, seen: Seen, label: string, note: string): Promise<
 }
 
 /** Down the crack into the chamber, the quest taken up for it. */
-async function intoChamber(lab: Lab): Promise<void> {
+export async function intoChamber(lab: Lab): Promise<void> {
   G.profile.records.bestWave = TRIALS_WAVE;
   Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
   acceptTrials();
@@ -247,7 +249,7 @@ async function drawnIn(lab: Lab, seen: Seen): Promise<void> {
 
 /** The stone's card opened by E and its Begin pressed, as a player does; then the rise (`strip`: pictured) and the
  *  frames till he's in the Deep with the trial on. */
-async function begun(lab: Lab, seen: Seen, strip = false): Promise<boolean> {
+export async function begun(lab: Lab, seen: Seen, strip = false): Promise<boolean> {
   const stone = villageObject('trialStone');
   if (!stone) throw new Error('lab: trialfight: the chamber has no stone');
   await stand(lab, stone.stand, Math.PI);
@@ -272,6 +274,8 @@ async function begun(lab: Lab, seen: Seen, strip = false): Promise<boolean> {
     return false;
   }
   if (G.arena.room !== 'trialsDeep') seen.problems.push(`Begin: the trial on in ${G.arena.room}, not the Deep`);
+  // (the intro's camera given back through a fade as the fight begins, round 28: its dip let go first)
+  for (let frame = 0; frame < LIT_FRAMES && frameDarkened() > 0.01; frame++) await lab.step(1, kept);
   const wrong = uiBack();
   if (wrong) seen.problems.push(`Begin: in the Deep, the UI not back (${wrong})`);
   return true;
@@ -292,7 +296,7 @@ async function readiedAndRisen(lab: Lab, seen: Seen, strip: boolean): Promise<vo
 }
 
 /** The Deep's way back used as a player uses it, mid-fight: the trial called off, he's put back in the chamber. */
-async function leftByTheWayBack(lab: Lab, seen: Seen): Promise<void> {
+export async function leftByTheWayBack(lab: Lab, seen: Seen): Promise<void> {
   const out = villageObject('trialsDeepOut');
   if (!out) {
     seen.problems.push('the Deep has no way back');
@@ -349,9 +353,9 @@ async function sentinels(lab: Lab, seen: Seen, canary: boolean): Promise<Enemy |
   }
   // (its slash and its stone, each pictured and its warning held true: trialBlows.ts)
   await sentinelBlows(lab, first, seen, canary);
-  // (each struck down once it's awake; the Guardian comes at the second)
+  // (each struck down once it's awake; the Guardian comes once all are down, or he comes near it: round 28)
   let deepstone: Enemy | null = null;
-  for (let frame = 0; frame < 12 * FPS && !deepstone; frame++) {
+  for (let frame = 0; frame < 24 * FPS && !deepstone; frame++) {
     for (const e of all) if (e.alive && e.brain.dormant !== 1 && !e.action) e.takeDamage(e.maxLife * 4);
     await lab.step(1, kept);
     // (kneeling behind the stone since the intro: come once it's off its knee)

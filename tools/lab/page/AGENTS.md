@@ -65,7 +65,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
-- `chamberBright.ts`, `chamberWake.ts`, `deepIntro.ts`, `discovery.ts`, `masonryLaid.ts`, `rubbleAside.ts`,
+- `chamberBright.ts`, `chamberWake.ts`, `deepIntro.ts`, `discovery.ts`, `guardianWake.ts`, `masonryLaid.ts`, `rubbleAside.ts`,
   `ruinsPieces.ts`, `ruinsWake.ts`, `sceneMotion.ts`, `sceneSkip.ts`, `sealedDoor.ts`, `shardSpin.ts`, `stoneTurns.ts`,
   `trialBegin.ts`, `trialCamera.ts`, `trialGlow.ts`, `trialRocks.ts`, `trialShots.ts`, `trialStatues.ts`, `trialTunnel.ts`,
   `walkHands.ts`: the Trials' cutscenes' and places' checks are [`TRIALS.md`](TRIALS.md), moved out of this file as it passed

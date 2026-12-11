@@ -65,8 +65,13 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   chamber's stone's Begin (`beginTrial`): the Deep built the first time and its pipelines waited for (`Arena.buildRoom`,
   `pipelinesReady`), the Guardian and its sentinels readied under the same bar (`warmFoes`), the hero lifted there
   (`trialRise.ts`), and the fight begun once he's down in it: four Stone Sentinels stood dormant on their plinths as
-  statues, struck-proof, waking one every `wakeEvery` s; the Deepstone Guardian comes once two are down or after
-  `comesAfter` s, struck-proof through its entrance. Its foes are marked `brain.trial` (`game/trialState.ts`), which
+  statues, struck-proof, waking one every `wakeEvery` s; the Deepstone Guardian kneels behind the stone and comes
+  (round 28, Kenneth: "come close, mini bosses dealt with, or shoot him"; `wakesBy`, said in `GUARDIAN_WOKEN`) as the
+  hero comes within `wakeNear` (8 m) of it, strikes it, or has every Sentinel down, struck-proof through its
+  entrance. Asleep it is struck-proof through the intro alone: struck-proof, every shot passed through it
+  (`projectiles.ts` skips such a foe), so none could wake it. A blow is told by its `killer` (a foe's stray blow
+  sets none); its AI holds it kneeling while `brain.dormant` (a daze or a freeze cut its kneel short). The old rule,
+  two down or 32 s, is `OLD_WAKE`, `lab guardianwake`'s canary. Its foes are marked `brain.trial` (`game/trialState.ts`), which
   keeps them out of the room's rules (`showFoes`, `keepInWorld`, `separateEnemies`, `world/collision.ts`), and
   `TRIAL.on` arms him there and lets the yard's bounds go (`inYard`, `yardBinds`). A lobby's foes are each game's
   own, so in co-op each player fights his own trial. A win finishes Hollis's quest (`wonTrial`); a fall ends it, he

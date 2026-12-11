@@ -257,11 +257,11 @@ export async function sentinelBlows(lab: Lab, foe: Enemy, seen: BlowsSeen, canar
     seen.lines.push('no guardians\' slash or stone in this tree');
     return;
   }
-  const from = G.time, comesAfter = TRIAL_FIGHT.comesAfter;
+  const from = G.time, wakeNear = TRIAL_FIGHT.wakeNear;
   const others = othersAsleep(foe);
   wakesLater(120);
-  // (the Guardian's coming put off meanwhile: it comes `comesAfter` s after Begin, and came in the stone's frames)
-  TRIAL_FIGHT.comesAfter = Infinity;
+  // (the Guardian's coming put off meanwhile: the hero's steps by the Sentinel may take him near it)
+  TRIAL_FIGHT.wakeNear = 0;
   seen.lines.push(`the Sentinels' blows read with ${others.length} other Sentinels awake, put to sleep meanwhile`);
   try {
     await measured(lab, GUARDIAN_HITS, slashOf(foe), seen, canary);
@@ -269,7 +269,7 @@ export async function sentinelBlows(lab: Lab, foe: Enemy, seen: BlowsSeen, canar
   } finally {
     wakesLater(-(120 - (G.time - from)));
     wokenAgain(others);
-    TRIAL_FIGHT.comesAfter = comesAfter;
+    TRIAL_FIGHT.wakeNear = wakeNear;
   }
 }
 

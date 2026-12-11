@@ -3,8 +3,8 @@
 // dark as he's swallowed (their files load and warm as a boss's does at its wave, and the Deep is built the first time:
 // `Arena.buildRoom`; round 19: "Begin, levitate, full animation, sucked into the stone, dark screen with the Deep
 // loading under it, fade up into the Deep"), puts him down in the Deep once it's ready (game/trialRise.ts), and wakes the four sentinels on their plinths one by one
-// (`TRIAL_FIGHT.wakeEvery`); once two have fallen, or `comesAfter` s have gone by, the Guardian strides in from behind
-// the stone (its banner by `bossCall`). The hero wins when every guardian is down (the quest done, `wonTrial`); falls,
+// (`TRIAL_FIGHT.wakeEvery`); the Guardian kneeling behind the stone rises and strides in (its banner by `bossCall`) as
+// soon as the hero comes within `wakeNear` of it, strikes it, or has dealt with every Sentinel (`wakesBy`). The hero wins when every guardian is down (the quest done, `wonTrial`); falls,
 // and the guardians go still and he's raised where he lay; either way he's put back before the Waking Stone in the
 // chamber, to try again. The way back in the Deep calls it off the same way. It's fought outside a run, in the lobby's
 // mode: foes there are each game's own (no reports go to a partner), so a co-op party each fights its own trial.
@@ -35,10 +35,17 @@ import { readyWaySounds } from '../core/sounds/trialWay';
 import { hasRuinsKey, ruinsOpen } from './trialsQuest';
 import { pr1130WayOpen } from '../loot/pr1130Trials'; // PR 1286's `?go=`: the teleport ready before it
 
-/** The fight's pace: the first sentinel's wake after Begin and each next one's (s), when the Guardian comes (two
- *  sentinels down, or this long after Begin), how long its entrance holds it, and how long a fallen hero lies before
- *  he's raised (s). */
-export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, comesAt: 2, comesAfter: 32, enters: 2.6, liesFor: 2.4 };
+/** The fight's pace: the first sentinel's wake after Begin and each next one's (s), how near the hero must come to the
+ *  kneeling Guardian to wake it (m from its middle), how long its entrance holds it, and how long a fallen hero lies
+ *  before he's raised (s). */
+export const TRIAL_FIGHT = { firstWake: 2.5, wakeEvery: 3.5, wakeNear: 8, enters: 2.6, liesFor: 2.4 };
+/** For a harness (`lab guardianwake --canary`): the Guardian's coming as before round 28, two Sentinels down or 32 s
+ *  after the fight began, nearness and a blow waking nothing. */
+export const OLD_WAKE = { on: false };
+/** What woke the Guardian, for a harness and the banner: the hero near, struck, the Sentinels all down. */
+export type WokenBy = 'near' | 'struck' | 'sentinels' | 'old';
+/** what woke it in the fight under way, or last (`lab guardianwake`) */
+export const GUARDIAN_WOKEN: { by: WokenBy | null } = { by: null };
 /** Whether the fight waits for him to have arrived (round 19, Kenneth: "Fight scene should not begin until you
  *  actually begin trial"): its guardians, its music and its clock start once he stands in the Deep and the screen is
  *  lit again, never under the dark or as the Deep is loaded or entered. `lab trialbegin --canary` lets it start as
@@ -119,7 +126,10 @@ function fightOn(started: Fight): void {
   // (the Guardian kneeling behind the stone from the start, struck-proof, till the trial calls it)
   const at = round(TRIAL_ARENA.deepstone, TRIAL_ARENA.deepstoneReach);
   const deepstone = trialFoe('deepstone', at);
+  // (struck-proof through the intro alone: from the fight's start a blow wakes it, `wakesBy`; asleep, its AI holds
+  // it kneeling, `brain.dormant`, whatever cancels its action, a daze or a freeze)
   deepstone.invulnerable = true;
+  deepstone.brain.dormant = 1;
   deepstone.startAction('dormant', 3600);
   started.deepstone = deepstone;
   started.foes.push(deepstone);
@@ -138,6 +148,11 @@ function fightBegins(started: Fight): void {
   started.began = G.time;
   started.stage = 'sentinels';
   TRIAL.on = true;
+  GUARDIAN_WOKEN.by = null;
+  if (started.deepstone) {
+    started.deepstone.invulnerable = OLD_WAKE.on;
+    started.deepstone.killer = null;
+  }
   started.foes.slice(0, TRIAL_ARENA.sentinels.length).forEach((e, i) => {
     e.brain.wakeAt = started.began + TRIAL_FIGHT.firstWake + i * TRIAL_FIGHT.wakeEvery;
   });
@@ -154,6 +169,7 @@ function deepstoneComes(f: Fight): void {
   // (the one kneeling there since the intro, or one stood afresh)
   const e = f.deepstone ?? trialFoe('deepstone', at);
   e.invulnerable = true;
+  e.brain.dormant = 0;
   e.cancelAction();
   // (struck-proof till its entrance ends: an action's cleanup runs only if it's cut short, and a foe spawned here
   // was let go by its spawn's end, which the one kneeling since the intro is long past)
@@ -164,6 +180,20 @@ function deepstoneComes(f: Fight): void {
   f.stage = 'deepstone';
   fx('guardianWake', e.id, at.x, at.z);
   emit('bossCall', e, COMES);
+}
+
+/** What wakes the kneeling Guardian this frame, if anything (round 28, Kenneth: "come close, mini bosses dealt with, or
+ *  shoot him"): the hero within `wakeNear` of it, a blow of his on it (its `killer` set: a foe's stray blow sets
+ *  none), or every Sentinel down. Its own game's hero alone: each party member fights a trial of his own. */
+function wakesBy(f: Fight, down: number): WokenBy | null {
+  const e = f.deepstone;
+  if (OLD_WAKE.on) return down >= 2 || G.time - f.began >= 32 ? 'old' : null;
+  if (!e) return 'sentinels';
+  if (e.killer) return 'struck';
+  const p = G.player;
+  if (p.alive && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) < TRIAL_FIGHT.wakeNear) return 'near';
+  const sentinels = f.foes.filter((foe) => foe !== e);
+  return sentinels.every((foe) => !foe.alive) ? 'sentinels' : null;
 }
 
 /** The trial's foes taken out of the world, its flag let go. */
@@ -257,7 +287,9 @@ export function updateTrial(dt: number): void {
     banner('The Trial', 'The guardians stir');
   }
   const down = f.foes.filter((e) => !e.alive).length;
-  if (f.stage === 'sentinels' && (down >= TRIAL_FIGHT.comesAt || G.time - f.began >= TRIAL_FIGHT.comesAfter)) {
+  const woken = f.stage === 'sentinels' ? wakesBy(f, down) : null;
+  if (woken) {
+    GUARDIAN_WOKEN.by = woken;
     deepstoneComes(f);
   }
   if (f.stage === 'deepstone' && down === f.foes.length) {
