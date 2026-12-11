@@ -23,7 +23,7 @@ async function open(lab: Lab): Promise<void> {
 }
 
 const STATE: Steps = {
-  order: 251,
+  order: 254,
   open,
   close: closeEarned,
   check: (canary, lab) => screenShown('skillEarnedHow', CARD, canary, lab),
