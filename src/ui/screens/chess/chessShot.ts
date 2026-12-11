@@ -1,7 +1,7 @@
 // Where the camera stands while the chess panel is up (ui/screens/chess/chess.ts; Kenneth: "Make sure that you can change
 // views, where you can see a top down view, etc, should be able to change that"): from the player's own seat, a little
 // over his shoulder and behind his side of the board; straight down over the board, his side at the screen's foot;
-// from the board's side, both armies seen side on; or the room as the game's own camera has it. The board is framed in
+// from the board's side, both armies seen side on; or across the table, the player, the board and the room round them. The board is framed in
 // the part of the screen the panel leaves, as a display spot is (ui/screens/curioSpot/spotShot.ts), and
 // `core/renderer.ts`'s `stageCamera` glides the camera to it.
 import { Quat, Vec3 } from '../../../engine/api/index.ts';
@@ -28,12 +28,15 @@ export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top',
  */
 const SHOT = { back: 0.66, over: 0.5, keep: 0.47, high: 1.9, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
 
+/** The room's shot (m, rad, degrees): how far out from the board's middle, how high over it, how far round from straight
+ *  across the table toward its h-file side, the field of view. */
+const ROOM = { out: 1.7, up: 1.25, turn: 0.6, fov: 50 } as const;
+
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
-/** The shot for `view` from `side`'s side of the board (null: the room's own camera; `side` null, both stools taken
- *  by others, the seat's view is the side's), framed in what `covered` leaves of a screen `aspect` wide. */
-export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered): Shot | null {
-  if (view === 'room') return null;
+/** The shot for `view` from `side`'s side of the board (`side` null, both stools taken by others, the seat's view is
+ *  the side's), framed in what `covered` leaves of a screen `aspect` wide. */
+export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered): Shot {
   if (view === 'seat' && !side) view = 'side';
   const aim = boardWorld();
   const s = sideOf(side ?? 'w');
@@ -50,7 +53,17 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   // (from the board's h-file side whoever looks, black's left hand and white's right: the candle and the watcher's stool
   // stand by its a-file, and from there the candle stood before the board, "Side view should be form other side where
   // candle not blocking anything", Kenneth's; past the catches, the pieces taken seen beside the board)
-  else {
+  // (the room: from across the table and off toward its h-file side, the player facing the camera over the board, his
+  // foe's stool, the candle and the room round them in view. The game's own camera had it from high over the player's
+  // back, the board a few dozen pixels across and his shoulders over half of it, "room view seems off", Kenneth's)
+  else if (view === 'room') {
+    const across = sideOf(side === 'b' ? 'w' : 'b'), b = sideOf('b');
+    const x = across.x * Math.cos(ROOM.turn) - b.z * Math.sin(ROOM.turn);
+    const z = across.z * Math.cos(ROOM.turn) + b.x * Math.sin(ROOM.turn);
+    const flat = Math.hypot(x, z) || 1;
+    pos.set(aim.x + (x / flat) * ROOM.out, aim.y + ROOM.up, aim.z + (z / flat) * ROOM.out);
+    fov = ROOM.fov;
+  } else {
     const b = sideOf('b');
     pos.set(aim.x - b.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + b.x * SHOT.out);
   }

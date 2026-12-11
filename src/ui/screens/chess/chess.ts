@@ -12,8 +12,8 @@
 //   Resign (pressed twice), and the rules' own ends: checkmate, stalemate, the same position three times, fifty moves
 //   without a capture or a pawn's move, too little left to mate (src/chess/rules.ts). The moves made are listed.
 // - over, the winner's game takes both stakes (net/chessMatch.ts) and the panel says what moved; New game starts again.
-// The views (1 to 4, or their buttons): from the seat, straight down over the board, from its side, and the room as the
-// hero sees it walking (./chessShot.ts). The hero sits at his side of the board as the game begins and stands still
+// The views (1 to 4, or their buttons): from the seat, straight down over the board, from its side, and from across the
+// table, the hero and the room round him in view (./chessShot.ts). The hero sits at his side of the board as the game begins and stands still
 // meanwhile (`idle`: 1 to 4 are his skills' keys), hidden in the seat's view, where the camera is about where his head
 // is. Leave, Esc or the X puts the panel away: before the game it calls it off; during it the game goes on, the board in
 // the room as it stands, and the table opens it again.
@@ -139,16 +139,13 @@ function viewSide(m: Match | null): Colour | null {
   return !sat('w') ? 'w' : !sat('b') ? 'b' : null;
 }
 
-/** The camera on the board as the view has it (`cut`: at once), the hero hidden in the seat's view. It goes there round
- *  the board in one eased move from where it is (./chessShot.ts `glideCamera`), the room's view given back to the
- *  game's own camera. */
+/** The camera on the board as the view has it (`cut`: at once), the hero hidden but in the room's view. It goes there
+ *  round the board in one eased move from where it is (./chessShot.ts `glideCamera`). */
 function aim(cut = false): void {
   if (!chessOpen()) return;
   const shot = chessShot(view, viewSide(chessMatch()), G.camera.aspect, covered());
-  if (shot) {
-    glideCamera(shot, G.camera, performance.now(), cut || reduced());
-    stageCamera(cameraNow(performance.now()), cut || reduced());
-  } else stageCamera(null, cut || reduced());
+  glideCamera(shot, G.camera, performance.now(), cut || reduced());
+  stageCamera(cameraNow(performance.now()), cut || reduced());
   // (the hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
   // side he stood in the way, his staff's head over the board's corner from above and his shoulder half the side view)
   G.player.show(view === 'room');
@@ -749,7 +746,7 @@ screen({
     keepSat(m);
     if (chessOpen()) markSquares(marks, chosen);
     // (the camera on its way round the board, a step a frame)
-    if (chessOpen() && view !== 'room' && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
+    if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     nameUnderPointer();
   },
 });
