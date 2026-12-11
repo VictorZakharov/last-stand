@@ -78,7 +78,7 @@ export interface HitOpts {
   /** how the blow drives what it kills (combat/fling.ts): away from `from` (or the player) when not given */
   blow?: Blow;
   /** where a shot struck the body (an arrow's, a bolt's point): what a boss's weak spot reads (entities/bossKit.ts
-   *  `spotTaken`); a blow has none */
+   *  `spotTaken`); a blow has none, and the spot reads where its line from `from` meets the body instead */
   at?: { x: number; y: number; z: number };
 }
 
@@ -144,7 +144,7 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   // entities/bossKit.ts)
   // (and a rooted one, `ROOTED.taken` more: as its dealer's game sees it, a guest's copy rooted by the host's reports)
   const amount = (enemy.marks.length ? rolled * (1 + Math.max(...enemy.marks)) : rolled) * damageTaken(enemy)
-    * spotTaken(enemy, opts.at) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1) * insightShare(by, enemy);
+    * spotTaken(enemy, opts.at, opts.from) * (enemy.rooted > 0 ? 1 + ROOTED.taken : 1) * insightShare(by, enemy);
   // (a class whose blows knock back the small foes alone leaves the bigger standing: the warrior's, `knocksUpTo`)
   const knock = (enemy.def.heft ?? 1) > (by.cls.knocksUpTo ?? Infinity) ? undefined : opts.knock;
   const dealt = enemy.takeDamage(amount, { type, crit, knock, from: opts.from, flight: opts.flight, chill: opts.chill, freeze: opts.freeze, by, blow: opts.blow });

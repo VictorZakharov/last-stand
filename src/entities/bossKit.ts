@@ -145,16 +145,28 @@ export const beatTaken = (): Readonly<typeof beat> => beat;
 /** How much larger `e`'s aura is drawn than a ring for its band to lie where a ring's does (a soft halo's, enemy.ts). */
 const auraReach = (e: Enemy): number => (e.aura?.userData.reach as number | undefined) ?? 1;
 
-/** How many times its damage a hit struck at `at` (an arrow's or a bolt's point, none for a blow) takes from its weak
- *  spot (`WeakSpotDef`): its `taken` through its window where it struck the spot on the boss's front, else 1. */
-export function spotTaken(e: Enemy, at?: { x: number; y: number; z: number }): number {
+/** How many times its damage a hit struck at `at` (an arrow's or a bolt's point) takes from its weak spot
+ *  (`WeakSpotDef`): its `taken` through its window where it struck the spot on the boss's front, else 1. A hit with no
+ *  point (a blow, a nova, a beam) strikes where its line from `from` meets the body, at the spot's height (`metAt`):
+ *  from in front of the heart, a warrior's blows count as an arrow in it does (#986). */
+export function spotTaken(e: Enemy, at?: { x: number; y: number; z: number }, from?: { x: number; z: number }): number {
   const spot = e.def.bossKit?.weak?.spot;
-  if (!spot || !at || e.weak <= 0) return 1;
-  const dx = at.x - e.pos.x, dz = at.z - e.pos.z;
+  if (!spot || e.weak <= 0) return 1;
+  const p = at ?? (from && metAt(e, from, spot.y));
+  if (!p) return 1;
+  const dx = p.x - e.pos.x, dz = p.z - e.pos.z;
   // (in the boss's own frame: ahead along its facing, across it, and its height over its feet)
   const ahead = dx * Math.sin(e.facing) + dz * Math.cos(e.facing), across = dx * Math.cos(e.facing) - dz * Math.sin(e.facing);
-  const up = at.y - e.obj.position.y;
+  const up = p.y - e.obj.position.y;
   return ahead > 0 && Math.abs(across) <= spot.wide && Math.abs(up - spot.y) <= spot.high ? spot.taken : 1;
+}
+
+/** Where a hit come from `from` meets `e`'s body: on its circle (`radius`) towards `from`, `y` m over its feet; none
+ *  from its very middle, which has no way in. */
+function metAt(e: Enemy, from: { x: number; z: number }, y: number): { x: number; y: number; z: number } | undefined {
+  const dx = from.x - e.pos.x, dz = from.z - e.pos.z, d = Math.hypot(dx, dz);
+  if (d < 1e-3) return undefined;
+  return { x: e.pos.x + (dx / d) * e.radius, y: e.obj.position.y + y, z: e.pos.z + (dz / d) * e.radius };
 }
 
 /** A boss's aura through its weak-spot window: the window's colour, swelling once a second; its own colour after. */

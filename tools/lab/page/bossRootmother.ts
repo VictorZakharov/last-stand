@@ -437,6 +437,8 @@ const SPOT_SLACK = 0.2;
 /** where the ranger's shots are aimed at her flank in `heart`, across from her heart's middle (m: on her trunk,
  *  past the spot's width) */
 const FLANK = 1.25;
+/** how far from her middle a blow is dealt from in `heart`'s readings (m: her radius, 2.4, and a sword's reach) */
+const BLOW = 3.6;
 /** the banner's line as her heart opens (entities/rootmother.ts) */
 const HEART_LINE = 'Her heart opens';
 
@@ -546,7 +548,8 @@ async function heartOpening(lab: Lab, boss: Enemy, open: number, bow: BoundSkill
   return result;
 }
 
-/** Her weak spot read at points on her through her window and after it: in her heart, at her flank, at her back. */
+/** Her weak spot read at points on her through her window and after it: in her heart, at her flank, at her back; and
+ *  a blow's (no point of its own: #986) from a hero before her, at her side, behind her, and a burn's from nowhere. */
 function spotReadings(boss: Enemy, opened: HeartCase): { text: string; problems: string[] } {
   const spot = ENEMIES.rootmother.bossKit!.weak!.spot!;
   const problems: string[] = [];
@@ -554,9 +557,18 @@ function spotReadings(boss: Enemy, opened: HeartCase): { text: string; problems:
   boss.weak = 1;
   const inHeart = spotTaken(boss, onHer(boss, 2, 0, spot.y)), flank = spotTaken(boss, onHer(boss, 1.8, FLANK, spot.y));
   const back = spotTaken(boss, onHer(boss, -2.2, 0, spot.y));
+  // (a blow dealt from where a sword reaches her, BLOW m from her middle: before her, off to her side, behind her)
+  const before = spotTaken(boss, undefined, onHer(boss, BLOW, 0, 0)), side = spotTaken(boss, undefined, onHer(boss, 0, BLOW, 0));
+  const behind = spotTaken(boss, undefined, onHer(boss, -BLOW, 0, 0)), nowhere = spotTaken(boss);
   boss.weak = 0;
-  const shut = spotTaken(boss, onHer(boss, 2, 0, spot.y));
+  const shut = spotTaken(boss, onHer(boss, 2, 0, spot.y)), blowShut = spotTaken(boss, undefined, onHer(boss, BLOW, 0, 0));
   boss.weak = weak;
+  if (opened.openedAt >= 0 && before !== spot.taken) {
+    problems.push(`heart: a blow from before her open heart took ${before}x, not ${spot.taken}`);
+  }
+  if (side !== 1 || behind !== 1 || nowhere !== 1 || blowShut !== 1) {
+    problems.push(`heart: a blow from her side took ${side}x, from behind ${behind}x, from nowhere ${nowhere}x, shut ${blowShut}x`);
+  }
   if (opened.openedAt >= 0 && inHeart !== spot.taken) {
     problems.push(`heart: a point in her open heart took ${inHeart}x, not ${spot.taken}`);
   }
@@ -564,7 +576,11 @@ function spotReadings(boss: Enemy, opened: HeartCase): { text: string; problems:
     problems.push(`heart: her flank took ${flank}x and her back ${back}x through her window`);
   }
   if (shut !== 1) problems.push(`heart: her heart took ${shut}x shut`);
-  return { text: `struck in it ${inHeart}x, at her flank ${flank}x, at her back ${back}x, shut ${shut}x`, problems };
+  return {
+    text: `struck in it ${inHeart}x, at her flank ${flank}x, at her back ${back}x, shut ${shut}x; a blow from before her `
+      + `${before}x, from her side ${side}x, from behind ${behind}x, a burn's ${nowhere}x, shut ${blowShut}x`,
+    problems,
+  };
 }
 
 /** The ranger's shots through her window: those in her heart dealing `taken` times those at her flank. */

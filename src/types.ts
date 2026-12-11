@@ -578,7 +578,9 @@ export interface BossKitDef {
 /**
  * A weak spot on a boss's front (the Rootmother's heart): through its weak-spot window, a hit struck there (`HitOpts.at`:
  * an arrow, a bolt, where it met the body) within `wide` m of its middle across and `high` m of its height `y` over the
- * floor takes `taken` times the damage. A blow with no point of its own (a sword's) never strikes it.
+ * floor takes `taken` times the damage. A hit with no point of its own (a sword's blow, a nova, a beam) strikes it where
+ * its line from where it came (`HitOpts.from`) meets the body, at the spot's height: dealt from in front of the heart,
+ * every class's hits count (#986); a burn's bites, from nowhere, never do.
  */
 export interface WeakSpotDef {
   y: number;

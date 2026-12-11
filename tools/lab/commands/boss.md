@@ -34,7 +34,9 @@ Continue. It must catch both plants independently of the encounter's own pipelin
   never hatch and a great pod hatch the small pod's brood. `podPictures` (by name): a small pod and a great one side
   by side as the player sees them, and a great pod bursting into its Mossback. `heart`: her heart brought to open (1 s in, as its own
   45 s are too long to wait): open its `open` s (within 0.1), its banner, nothing attacked through it, `pods` pods
-  flung; the spot read at points on her (in her heart its `taken`, her flank and back 1, shut 1); with a bow, in a
+  flung; the spot read at points on her (in her heart its `taken`, her flank and back 1, shut 1) and for a blow, which has
+  no point (#986: where its line from the hero meets her, in her heart from 3.6 m before her its `taken`, from her
+  side, from behind, a burn's from nowhere and shut 1); with a bow, in a
   second opening with her pods held back (flung between him and her, they took the arrows), two shots at her flank
   and the rest in her heart, his crits held off: those in it `taken` times the others within 0.2; and in her second
   phase an eruption at him hurting him no sooner than its warning and opening nothing. `rootBurrow`
