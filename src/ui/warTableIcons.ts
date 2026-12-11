@@ -1,0 +1,50 @@
+// The war table's icons (#995): a mark for each mode on its tile and for each challenge on its card, drawn by the kit
+// as pictures (`picture` in ui/warTableSheet.ts, kit/svgArt.ts). Each is lines on a 24 px grid in the table's gold,
+// its paint written on its shapes, so it draws the same whatever the page's own stylesheet says.
+import type { ChallengeId } from '../data/challenges';
+import type { WarMode } from '../game/warTable';
+
+/** the lines' gold, and their width on the 24 px grid */
+const GOLD = '#ecc77f';
+const WIDTH = 1.7;
+
+/** An icon of these lines (`d`, one path), and any shapes besides, stroked in the table's gold. */
+const lines = (d: string, more = ''): string =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="${GOLD}" stroke-width="${WIDTH}" `
+  + `stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/>${more}</g></svg>`;
+
+/** a heart's outline, the healing ones' */
+const HEART = 'M12 19.5s-7.5-4.4-7.5-9.6A4.1 4.1 0 0 1 12 7.7a4.1 4.1 0 0 1 7.5 2.2c0 5.2-7.5 9.6-7.5 9.6Z';
+/** an eye's outline and its pupil */
+const EYE = 'M2.8 12S6.2 6.2 12 6.2 21.2 12 21.2 12 17.8 17.8 12 17.8 2.8 12 2.8 12Z'
+  + 'M12 9.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0-5.2Z';
+
+/** Each mode's mark: Survival an hourglass, the Gauntlet two swords crossed, the challenges a crest with its star, a
+ *  custom battle the map it's planned on. */
+export const MODE_ICONS: Record<WarMode, string> = {
+  survival: lines('M6 3.5h12M6 20.5h12M7.5 3.5c0 5 4.5 5.8 4.5 8.5s-4.5 3.5-4.5 8.5M16.5 3.5c0 5-4.5 5.8-4.5 8.5s4.5 3.5 4.5 8.5'
+    + 'M9.5 18.5h5M10.5 8.5h3'),
+  gauntlet: lines('M4 4l10 10M20 4 10 14M11.5 16.5l5-5M12.5 16.5l-5-5M14 14l5.5 5.5M10 14l-5.5 5.5'),
+  challenge: lines('M12 3l7 2.8v5.4c0 4.7-3 7.8-7 9.8-4-2-7-5.1-7-9.8V5.8Z'
+    + 'M12 8.2l1.2 2.5 2.7.3-2 1.9.6 2.7L12 14.2l-2.5 1.4.6-2.7-2-1.9 2.7-.3Z'),
+  custom: lines('M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5ZM9 4v13.5M15 6.5V20'),
+};
+
+/** Each challenge's mark, what its rule takes or gives at a glance. */
+export const CHALLENGE_ICONS: Record<ChallengeId, string> = {
+  // half a heart: the other half's outline faint
+  weak: lines('M12 7.7a4.1 4.1 0 0 0-7.5 2.2c0 5.2 7.5 9.6 7.5 9.6Z',
+    `<path d="M12 7.7a4.1 4.1 0 0 1 7.5 2.2c0 5.2-7.5 9.6-7.5 9.6" stroke-dasharray="1.6 2.2"/>`),
+  noheal: lines(`${HEART}M4 4l16 16`),
+  // a foe's head grown past its frame
+  giants: lines('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7Z'),
+  swift: lines('M13.5 3 6 13.5h5.5L10 21l8-11h-5.5Z'),
+  // one plain sword
+  basic: lines('M4.5 19.5 15.5 8.5M15.5 8.5l3.5-3.5M13 6.5l4.5 4.5M7 14.5l2.5 2.5M3.5 20.5l1-1'),
+  timed: lines('M12 7.8a6.6 6.6 0 1 0 0 13.2a6.6 6.6 0 1 0 0-13.2ZM12 11v3.4l2.4 1.6M9.8 3h4.4M12 3v2.4M18.2 6.6l1.5-1.5'),
+  dark: lines('M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1Z', '<path d="M17 4.5v2M16 5.5h2"/>'),
+  unseen: lines(`${EYE}M4 20 20 4`),
+  armoured: lines('M12 3l7.5 3v5.6c0 4.7-3.2 7.7-7.5 9.4-4.3-1.7-7.5-4.7-7.5-9.4V6ZM12 3v18M4.5 11.3h15'),
+  sight: lines('M7 12s1.9-3 5-3 5 3 5 3-1.9 3-5 3-5-3-5-3ZM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2Z',
+    '<path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z" stroke-dasharray="2 2.6"/>'),
+};

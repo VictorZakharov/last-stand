@@ -13,6 +13,11 @@ import { RUN, COOP, partyScale } from '../data/balance';
 import { WAVES, LOOT } from '../data/waves';
 import { ENEMIES, HERO, SCALING } from '../data/enemies';
 import { BIOMES, bossOfWave, isBossWave } from '../data/biomes';
+import { customGroups, customPool, WAR_TABLE } from '../data/warTable';
+import { boardOfRun, challengeOf, challengeRules, customSub, customTerms, trainingLabel, trialOf } from './warTable';
+import { CHALLENGES, waveLimitOf } from '../data/challenges';
+import { TRIAL, TRIALS } from '../data/trials';
+import { recordTrial, type TrialResult } from './trials';
 import { spawnEnemy } from '../entities/spawner';
 import { inObstacle, resolveWorld } from '../world/collision';
 import { clearEnemies, forgetFrustum, RISE_TIME } from '../entities/enemy';
@@ -31,7 +36,7 @@ import { clearFloaters, floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
 import { schedule, clearTimers } from '../core/timers';
 import { on, emit } from '../events';
-import { isCoop, isGuest, fightGuest, fightHost, nearestPlayer, readying } from '../net/role';
+import { fight, isCoop, isGuest, fightGuest, fightHost, nearestPlayer, readying } from '../net/role';
 import { raises } from './revive';
 import { creditRaise, resetMine } from './stats';
 import { duelFall, enterDuel, leaveDuel, newDuel, updateDuel, type DuelSetup, type DuelState } from './duel';
@@ -113,6 +118,11 @@ export interface RunState {
   /** game time at the start, and whether the run's time and kills went into the records yet */
   started: number;
   tallied: boolean;
+  /** a timed mode's clock (s, data/trials.ts): the time fought so far, the host's told to guests with the run */
+  clock: number;
+  /** a timed mode at its end: its time, and whether it was won (the gauntlet's last wave cleared); the run held, its
+   *  result shown, till the host begins it again or leaves */
+  trialEnd: { t: number; won: boolean } | null;
 }
 
 export interface RunSummary {
@@ -125,6 +135,9 @@ export interface RunSummary {
   note?: string;
   /** shown with the run still going on for others (co-op): its button watches them */
   watch?: boolean;
+  /** a timed mode's end (game/trials.ts): its time and record, whether this game may begin it again (the host's), and
+   *  whether it may leave on its own (the host's, or every game's where our server runs the fight) */
+  trial?: TrialResult & { host: boolean; free: boolean };
 }
 
 /** UI callbacks the run controller drives. */
@@ -134,6 +147,7 @@ export interface RunUI {
   hideDecision(): void;
   resetDecision(): void;
   showSummary(s: RunSummary): void;
+  hideSummary(): void;
 }
 
 /** What the host reports to co-op guests as the run goes (set by net/sync; no-ops solo). */
@@ -149,6 +163,8 @@ export const runHooks = {
   /** `waveEnd`: up by himself as the wave was won, what that wave gave him left behind */
   raised(_p: Player, _waveEnd = false): void {},
   over(): void {},
+  /** a timed mode over on the host: its time, and whether it was won */
+  trial(_t: number, _won: boolean): void {},
 };
 
 let ui: RunUI;
@@ -204,6 +220,9 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
     p.reset();
   }
   G.run = blankRun(wave, training, topts);
+  // (a challenge's weak start: each game's own hero begins at its share of his Health, data/challenges.ts)
+  const startLife = challengeRules()?.startLife;
+  if (startLife) for (const p of G.players) if (p.local) p.life = p.stats.maxLife * startLife;
   bagAtWave = 0;
   // (a run begun on a boss wave: its boss readied over the countdown, its spawn held till then)
   void readyNextBoss(wave);
@@ -217,9 +236,21 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   }
   G.arena.setCalm(0);
   const biome = BIOMES[G.arena.biome];
-  ui.banner(`${training ? 'Training · ' : ''}Wave ${wave}`, training
+  const trial = trialOf();
+  const challenge = challengeOf();
+  if (trial) ui.banner(trialTitle(), trial === 'survival' ? 'Hold out as long as you can · The clock is on'
+    : `${challenge ? CHALLENGES[challenge].line : TRIALS.gauntlet.line} · The clock is on`);
+  else ui.banner(`${training ? `${trainingLabel()} · ` : ''}Wave ${wave}`, training
     ? trainingSub()
     : bossOfWave(G.arena.biome, wave)?.banner ?? `${biome.title} · Survive the onslaught`);
+}
+
+/** A timed mode's banner title for the wave or level it's on: "Survival · Level 3", "Gauntlet · Wave 2 of 10",
+ *  "Giant Foes · Wave 2 of 10". */
+export function trialTitle(): string {
+  const r = G.run!, trial = trialOf(), challenge = challengeOf();
+  const name = challenge ? CHALLENGES[challenge].name : 'Gauntlet';
+  return trial === 'survival' ? `Survival · Level ${r.wave}` : `${name} · Wave ${r.wave} of ${TRIAL.gauntlet.waves}`;
 }
 
 /** The local hero out of a run joined under way, unseen, watching the others (`game/spectate.ts`); as if his summary
@@ -233,8 +264,8 @@ function watchFromStart(r: RunState): void {
   ui.banner(`Spectating · Wave ${r.wave}`, `${BIOMES[G.arena.biome].title} · Your party fights on`);
 }
 
-/** A training wave's banner line: nothing at stake but the wave. */
-export const trainingSub = (): string => 'No loot or score';
+/** A training wave's banner line: nothing at stake but the wave (a custom battle's knobs before it). */
+export const trainingSub = (): string => customSub('No loot or score');
 
 /** A run at its start. */
 const blankRun = (wave: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()): RunState => ({
@@ -242,7 +273,7 @@ const blankRun = (wave: number, training: boolean, topts: TrainingOpts = fairTra
   bag: [], score: 0, multiplier: 1, multKills: 0, multTimer: 0, kills: 0,
   queue: [], nextGroupT: 0, packs: [], dealt: 0, boss: null, bossT: 0,
   pending: 0, remaining: 0, party: 1, votes: new Set(), sending: null, summarized: false, watched: false,
-  started: G.time, tallied: false, first: wave,
+  started: G.time, tallied: false, first: wave, clock: 0, trialEnd: null,
 });
 
 export function abandonRun(): void {
@@ -277,22 +308,25 @@ function rememberReached(): void {
 /** The players still in the run (standing or downed). */
 const inRun = (): Player[] => G.players.filter((p) => p.inRun);
 
-/** The wave's foes but its boss (`bossOf`), in groups. */
+/** The wave's foes but its boss (`bossOf`), in groups: a custom battle's (the war table's, game/warTable.ts) of the
+ *  kinds it chose, more or fewer of them in more or fewer groups, champions more or less often. */
 function buildWave(w: number): SpawnUnit[][] {
   const r = G.run!;
-  const pool = BIOMES[G.arena.biome].pool(w);
+  const custom = customTerms();
+  const pool = custom ? customPool(G.arena.biome, w, custom.kinds) : BIOMES[G.arena.biome].pool(w);
   // a party meets more foes (and more life on each: `spawnGroup`)
-  let budget = WAVES.budget(w) * partyScale(r.party).foes;
+  let budget = WAVES.budget(w) * partyScale(r.party).foes * (custom?.foes ?? 1);
+  const heroChance = Math.min(custom ? WAR_TABLE.championsMost : 1, WAVES.heroChance(w) * (custom?.champions ?? 1));
   const units: SpawnUnit[] = [];
-  if (isBossWave(w)) budget *= 0.55;
+  if (isBossWave(w) && custom?.boss !== false && trialOf() !== 'survival') budget *= 0.55;
   while (budget > 0) {
     const type = weighted(pool);
     budget -= ENEMIES[type].cost;
     // heavies (slammers) become heroes more often
-    units.push({ type, hero: Math.random() < WAVES.heroChance(w) * (ENEMIES[type].ai === 'slam' ? 0.5 : 0.25) });
+    units.push({ type, hero: Math.random() < heroChance * (ENEMIES[type].ai === 'slam' ? 0.5 : 0.25) });
   }
   // split into groups
-  const groups = WAVES.groups(w);
+  const groups = custom ? customGroups(w, custom.foes) : WAVES.groups(w);
   const out: SpawnUnit[][] = Array.from({ length: groups }, () => []);
   units.forEach((u, i) => out[i % groups].push(u));
   return out.filter((g) => g.length);
@@ -301,7 +335,8 @@ function buildWave(w: number): SpawnUnit[][] {
 /** The wave's boss, on a boss wave (data/biomes.ts `bossOfWave`): its twin where one rises with it, and its guards where
  *  it comes as an encounter. */
 function bossOf(w: number): SpawnUnit[] | null {
-  const boss = bossOfWave(G.arena.biome, w);
+  // (survival has no bosses: its foes come on and on)
+  const boss = customTerms()?.boss === false || trialOf() === 'survival' ? null : bossOfWave(G.arena.biome, w);
   if (!boss) return null;
   const twin = boss.twin ? [{ type: boss.twin, hero: false }] : [];
   const guards = Array.from({ length: boss.guards?.count ?? 0 }, (_, i) => ({ type: boss.guards!.id, hero: false, guard: true, at: boss.guards!.at?.[i] }));
@@ -444,6 +479,8 @@ export function updateRun(dt: number): void {
   // (each game's own hero's hits on his partners, every game alike: game/friendlyFire.ts)
   standAllies();
   if (!r || fightGuest()) return;
+  // (a timed mode over: nothing comes, nothing runs, till the host begins it again or leaves)
+  if (r.trialEnd) return;
   // multiplier decays without kills
   if (r.multiplier > 1) {
     r.multTimer += dt;
@@ -459,6 +496,11 @@ export function updateRun(dt: number): void {
     if (r.timer <= 0) startWave();
   } else if (r.phase === 'fighting') {
     r.waveTime += dt;
+    if (trialOf()) r.clock += dt;
+    if (trialOf() === 'survival') surviveOn(r);
+    // (a challenge's time limit: the wave not cleared in its time ends the run, data/challenges.ts `waveLimitOf`)
+    const limit = waveLimitOf(challengeRules(), r.wave, !!bossOfWave(G.arena.biome, r.wave));
+    if (limit !== null && r.waveTime > limit) { endTrial(false); return; }
     const alive = G.enemies.filter((e) => e.alive && !e.ally).length;
     r.nextGroupT -= dt;
     if (r.queue.length && (r.nextGroupT <= 0 || alive === 0) && alive < WAVES.maxAlive(r.wave, partyScale(r.party).alive)) {
@@ -478,8 +520,23 @@ export function updateRun(dt: number): void {
     // between waves holds it until he's raised and chooses, or bleeds out (counted only standing, he was passed
     // over, from play: "when player is res'ed between waves... next wave automatically starts, it should not")
     const staying = G.players.filter((q) => q.inRun);
+    // (a timed mode's next wave comes by itself after a short rest, the clock stopped meanwhile)
+    if (trialOf()) { r.timer -= dt; if (r.timer <= 0) nextWave(); return; }
     if (staying.length && staying.every((q) => r.votes.has(q.slot))) nextWave();
   }
+}
+
+/** Survival's foes kept coming (game/run.ts `updateRun`, the host's): its level up with the clock, every
+ *  `TRIAL.survival.every` s (said to the party), and the next wave's foes queued as the last of these have come. */
+function surviveOn(r: RunState): void {
+  const level = 1 + Math.floor(r.clock / TRIAL.survival.every);
+  if (level > r.wave) {
+    r.wave = level;
+    const sub = 'Stronger foes are coming';
+    ui.banner(trialTitle(), sub);
+    runHooks.banner(trialTitle(), sub);
+  }
+  if (!r.queue.length && !r.boss) r.queue = buildWave(r.wave);
 }
 
 /** Downed players bleed out, unless a teammate stands by them raising them (holding the revive key, pointed at them
@@ -499,6 +556,8 @@ function updateDowned(dt: number): void {
   if (G.run!.trainingHold) return;
   for (const p of G.players) {
     if (!p.downed || !p.inRun) continue;
+    // (a timed mode's fallen stay down till raised: the party's clock runs on while one stands)
+    if (p.bleed <= 0 && trialOf()) continue;
     if (p.bleed <= 0) { playerOut(p, 'dead'); continue; }
     if (between) { upAtWaveEnd(p, false); continue; }
     const helpers = G.players.filter((q) => raises(q, p)).length;
@@ -544,7 +603,10 @@ export function forfeitWave(): void {
 
 function waveCleared(): void {
   const r = G.run!;
+  // (the gauntlet's last wave cleared: its time is set)
+  if (trialOf() === 'gauntlet' && r.wave >= TRIAL.gauntlet.waves) { endTrial(true); return; }
   r.phase = 'cleared';
+  r.timer = TRIAL.between;
   r.votes.clear();
   // the wave's reward goes to those standing as it's won, never to one who gets up after it
   const standing = G.players.filter((p) => p.active);
@@ -577,6 +639,8 @@ export function showCleared(): void {
     saveProfile(G.profile);
   }
   sfx.waveClear();
+  // (a timed mode's next wave comes by itself: no choice)
+  if (trialOf()) { ui.banner(`Wave ${r.wave} Cleared`, `Wave ${r.wave + 1} of ${TRIAL.gauntlet.waves} next · The clock waits`); return; }
   // a player still in gets the choice, which grows out of the wave badge and says it all
   if (G.player.active) ui.showDecision();
   else ui.banner(`Wave ${r.wave} Cleared`);
@@ -603,7 +667,8 @@ export function vote(p: Player): void {
 
 function nextWave(): void {
   const r = G.run!;
-  if (!r.training) r.wave++; // training repeats the selected wave; it cannot unlock later ones
+  // (training repeats the selected wave, and cannot unlock later ones; the gauntlet goes on through its waves)
+  if (!r.training || trialOf() === 'gauntlet') r.wave++;
   r.phase = 'countdown';
   r.timer = RUN.countdown;
   runHooks.nextWave();
@@ -631,7 +696,8 @@ export function startNextWave(): void {
   // (a game whose player didn't vote, out of the run and watching, readies the boss now: game/bossReady.ts)
   void readyNextBoss(r.wave);
   const boss = bossOfWave(G.arena.biome, r.wave);
-  ui.banner(`${r.training ? 'Training · ' : ''}Wave ${r.wave}`, r.training
+  if (trialOf()) { ui.banner(trialTitle(), boss?.banner ?? 'The clock is on'); return; }
+  ui.banner(`${r.training ? `${trainingLabel()} · ` : ''}Wave ${r.wave}`, r.training
     ? trainingSub()
     : boss?.banner ?? 'Hold the line');
 }
@@ -678,8 +744,10 @@ function onPlayerDied(p: Player): void {
 function holdTrainingFall(): void {
   const r = G.run;
   if (!r || !r.training || r.phase === 'over' || r.trainingHold) return;
+  // (a timed mode with nobody standing: its clock stops, its time is set)
+  if (r.topts.trial) { endTrial(false); return; }
   r.trainingHold = true;
-  runHooks.banner(`Training · Wave ${r.wave}`, 'The shades stand down · Rise, begin again, or leave');
+  runHooks.banner(`${trainingLabel()} · Wave ${r.wave}`, 'The shades stand down · Rise, begin again, or leave');
   if (!fightGuest()) {
     ui.showSummary({
       training: true, fall: true, outcome: 'dead', wave: r.wave, score: Math.round(r.score), kills: r.kills,
@@ -706,7 +774,44 @@ function beginTrainingWave(wave: number): void {
   const r = G.run;
   if (!r?.training) return;
   if (!fightGuest()) trainingNet?.reset(wave);
+  ui.hideSummary();
   startRun(wave, true, null, false, r.topts);
+}
+
+/**
+ * A timed mode over, the host's (solo counts): its clock stopped, the run held, every game told (`runHooks.trial`),
+ * and its end shown here. `won`: the gauntlet's last wave cleared; survival's ends with nobody standing.
+ */
+function endTrial(won: boolean): void {
+  const r = G.run!;
+  if (r.trialEnd || !r.topts.trial) return;
+  r.trialEnd = { t: r.clock, won };
+  r.trainingHold = true;
+  runHooks.trial(r.clock, won);
+  trialOver(r.clock, won);
+}
+
+/** A timed mode's end on this game (the host's, or a guest's on its word): the time kept on the local hero's
+ *  profile where it counts, and its result shown (the host's Try again, everyone's way out). */
+export function trialOver(t: number, won: boolean): void {
+  const r = G.run;
+  const mode = boardOfRun();
+  if (!r || !mode) return;
+  r.trialEnd = { t, won };
+  r.clock = t;
+  r.summarized = true;
+  // (a guest goes back with the host: the run's end takes it, `checkRunOver` in main.ts)
+  if (fightGuest()) r.watched = true;
+  ui.hideDecision();
+  if (won) sfx.waveClear();
+  const result = recordTrial(mode, G.arena.biome, t, won, r.wave, r.kills);
+  const show = (): void => { if (G.run === r) ui.showSummary({ training: true, outcome: won ? 'banked' : 'dead', wave: r.wave, score: 0, kills: r.kills, bag: [], trial: { ...result, host: !fightGuest(), free: !fightGuest() || fight.server } }); };
+  if (won) show(); else schedule(1.6, show);
+}
+
+/** The timed mode begun again from its first wave, on every game (the host's Try again). */
+export function restartTrial(): void {
+  if (G.run?.topts.trial && !fightGuest()) beginTrainingWave(1);
 }
 
 /** The training dead's way back: the wave begun again from its countdown. */
@@ -730,7 +835,7 @@ onMessages(['treset'], (m, from) => {
   // (the host's wave alone: a guest's own never leaves it, and it never re-broadcasts)
   if (isGuest() && trainingNet && from === trainingNet.hostId() && G.run?.training) {
     const w = m.w as number;
-    if (Number.isInteger(w) && w >= 1 && w <= 9999) startRun(w, true, null, false, G.run.topts);
+    if (Number.isInteger(w) && w >= 1 && w <= 9999) { ui.hideSummary(); startRun(w, true, null, false, G.run.topts); }
   }
 });
 
@@ -829,7 +934,8 @@ export function localOut(kind: 'banked' | 'dead'): void {
 function onEnemyKilled(e: Enemy): void {
   const r = G.run;
   if (!r || fightGuest()) return;
-  if (r.training || e.training) return;
+  // (a timed mode counts its foes slain, and nothing else)
+  if (r.training || e.training) { if (r.topts.trial && !e.def.broughtBy) r.kills++; return; }
   // (what a boss brings into its fight is no foe: a seed pod popped or hatched counts for nothing)
   if (e.def.broughtBy) return;
   r.kills++;

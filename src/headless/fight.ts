@@ -105,6 +105,7 @@ const UNSHOWN: RunUI = {
   hideDecision: () => undefined,
   resetDecision: () => undefined,
   showSummary: () => undefined,
+  hideSummary: () => undefined,
 };
 let runReady = false;
 

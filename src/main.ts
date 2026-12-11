@@ -40,7 +40,7 @@ import { loadProfile, savedClass, saveClass, addToInventory, hasSavedClass, peek
 import { initGround, updateGround, clearGround } from './game/groundItems';
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
 import { buildableLook, chooseLooks, profileLook, readyLook } from './game/looks';
-import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave } from './game/run';
+import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave, restartTrial } from './game/run';
 import { updateFloaters } from './ui/floaters';
 import { noteBank } from './ui/choiceLesson';
 import { initHud, showHud, layOutHudAhead, slotsAhead, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimap, renderSpoils } from './ui/hud';
@@ -64,15 +64,17 @@ import { standGhost, standGhostInSteps, updateGhost, ghostsWarmed, ghostBiome } 
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import { HOME_CHEST } from './data/houses/home';
-import { clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, roomHere, seatEveryFolk, updateRooms, writeHome, writeRecords } from './game/rooms';
+import { backToWarTable, clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, roomHere, seatEveryFolk, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { inOwnHouseRoom } from './game/home';
 import { initVillage, prepareLamps, updateVillage, closedFrom, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, holdUse, holdShare } from './game/village';
+import { updateChallengeVeil } from './ui/challengeVeil';
 import { seenShareAt } from './core/sight';
 import { inVillageYard } from './game/yardBounds';
 import {
   initVillageMap, layOutMapAhead, setVillageMap, showVillageMapSheet, villageMapOpen, updateVillageMap,
 } from './ui/villageMap';
 import { initTraining, completeStep, restartTraining } from './game/training';
+import { chooseWarTable } from './game/warTable';
 import { talkCamera } from './game/talkCam';
 import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { initQuestTracker, updateQuestTracker } from './ui/questTracker';
@@ -321,7 +323,7 @@ async function boot() {
   // (and its bars' numbers, empty till the lobby's first frame: their blurred shadows' glyphs were first rastered as
   // the hero walked into the yard, 1.2 s of a first visit's GPU process in some walks)
   updateHud();
-  initRun({ banner, showDecision, hideDecision, resetDecision, showSummary });
+  initRun({ banner, showDecision, hideDecision, resetDecision, showSummary, hideSummary });
   initDuel({ banner, name: nameOf, face: faceCamera, result: showDuelResult, back: () => toMenu(), waiting: showDuelWait });
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
   initMenus({ start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
@@ -534,6 +536,8 @@ async function loadDevMode(): Promise<void> {
 // --- flow -------------------------------------------------------------------------
 /** the battleground of the portal the last run went through: the hero comes back out of it */
 let cameThrough: (typeof BIOME_IDS)[number] | null = null;
+/** whether the run was begun at the war table (in the Homestead): left, the hero is put back at it */
+let fromTable = false;
 
 /** the last run was a duel: the hero comes back by the weapons rack, not out of a portal */
 let fromDuel = false;
@@ -582,6 +586,7 @@ function enterMenu(keepSummary = false, dummiesLater = false) {
     G.player.place(at, exit.facing);
     faceCamera(exit.facing);
   }
+  if (fromTable) { fromTable = false; backToWarTable(G.player.slot); }
   practising = false;
   setZoom(CAMERA.lobbyZoom);
   if (!dummiesLater) spawnDummies();
@@ -635,6 +640,7 @@ villageUse('portal', cardUse((o) => {
 }));
 villageUse('training', cardUse((o) => {
   // (the training grounds: the battleground's choice on its card, the ghost's own first)
+  chooseWarTable(false);
   if (!isGuest()) { G.arena.setBiome(ghostBiome()); sendLobbyChoice(); }
   selectTraining(true);
   openPanels(null);
@@ -731,8 +737,10 @@ function start() {
   // (the props a run shapes anew: its columns, its stumps; the guests' built from the same)
   const seed = nextSeed;
   nextSeed = Math.floor(Math.random() * 2 ** 31);
-  sendStart(G.arena.biome, selectedWave(), seed, trainingSelected(), selectedTrainingOpts());
-  beginRun(selectedWave(), seed, trainingSelected(), null, false, selectedTrainingOpts());
+  // (a timed mode of the war table's begins at its first wave, whatever wave the card holds)
+  const topts = selectedTrainingOpts(), wave = trainingSelected() && topts.trial ? 1 : selectedWave();
+  sendStart(G.arena.biome, wave, seed, trainingSelected(), topts);
+  beginRun(wave, seed, trainingSelected(), null, false, topts);
   // (a fight on our server waits for the host's game too, as for every guest's: net/fightServer.ts)
   if (fightGuest()) sendInRun();
 }
@@ -848,6 +856,8 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
   endTrades('a run started');   // a trade in the lobby is off, nothing moved (net/trade.ts)
   clearGround();   // what's left on the lobby floor is lost
   fromDuel = !!duel;
+  // (a battle begun at the Homestead's war table, a timed mode's or a custom one: left, back to the table)
+  fromTable = training && !!(topts.trial || topts.knobs);
   cameThrough = G.arena.biome;
   showVillageCard(null);
   closedFrom();
@@ -916,7 +926,9 @@ function reviveFall() {
 /** The training fall's Begin-again: the wave from its countdown, on every game, and the panel put away. */
 function restartFall() {
   hideSummary();
-  restartTrainingWave();
+  // (a timed mode's Try again: from its first wave, its clock at nothing)
+  if (G.run?.topts.trial) restartTrial();
+  else restartTrainingWave();
 }
 
 /** The training fall's Continue: the next wave from its countdown, on every game, and the panel put away. */
@@ -929,6 +941,8 @@ function continueFall() {
  *  co-op run's last summary (`checkRunOver`) just closes. */
 function summaryDone() {
   if (G.mode === 'menu') { hideSummary(); return; }
+  // (a timed mode's end left, the host's or one alone: the party back to the war table together)
+  if (G.run?.trialEnd) { if (!fightGuest()) endRun(); toMenu(); return; }
   if (G.run && G.run.phase !== 'over' && G.players.some((p) => !p.local && p.inRun)) { hideSummary(); return; }
   toMenu();
 }
@@ -1423,6 +1437,7 @@ function update(dt: number): void {
   perfLap('session');
   // (the village: what the hero is near and walks to, and whether he may cast there)
   updateVillage(dt);
+  updateChallengeVeil();
   updateRooms();
   updateGhost(G.time, dt);
   // (the village's ground a hero can stand on, for his walks to a spot, made behind it once it shows: game/village.ts

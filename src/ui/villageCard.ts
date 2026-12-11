@@ -15,6 +15,7 @@ import { recordsShown } from '../game/rooms';
 import type { VillageObject } from '../data/village';
 import type { BiomeId } from '../data/biomes';
 import { renderPvp } from './pvpMenu';
+import { showWarTable } from './warTable';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -36,7 +37,7 @@ export function initVillageCard(onClose: (o: VillageObject) => void, pickBiome: 
     };
   });
   $('#vcard .vc-skip').onclick = () => { sfx.click(); skipTraining(); };
-  on('trainingChanged', () => { if (shown?.use === 'portal' || shown?.use === 'training') renderLobbyOptions(); });
+  on('trainingChanged', () => { if (shown?.use === 'portal' || shown?.use === 'training' || shown?.use === 'warTable') renderLobbyOptions(); });
   $('#vcard .vc-close').onclick = () => { sfx.click(); const o = shown; showVillageCard(null); if (o) closed(o); };
 }
 
@@ -46,9 +47,15 @@ export function showVillageCard(o: VillageObject | null): void {
   const card = $('#vcard');
   card.classList.toggle('hidden', !o);
   // (closed, the duel's menu gives back an ask's prompt it held to the screen's top)
-  if (!o) { renderPvp(); return; }
-  const page = o.use === 'portal' || o.use === 'training' ? 'portal' : o.use === 'pvp' ? 'pvp' : o.use === 'records' ? 'records' : 'chronicle';
-  card.querySelectorAll<HTMLElement>('.vc-grounds').forEach((row) => row.classList.toggle('hidden', o.use !== 'training'));
+  if (!o) { card.dataset.war = 'off'; renderPvp(); return; }
+  const page = o.use === 'portal' || o.use === 'training' || o.use === 'warTable' ? 'portal' : o.use === 'pvp' ? 'pvp' : o.use === 'records' ? 'records' : 'chronicle';
+  const grounds = o.use === 'training' || o.use === 'warTable';
+  card.querySelectorAll<HTMLElement>('.vc-grounds').forEach((row) => row.classList.toggle('hidden', !grounds));
+  // (the war table's: its headings and its host's knobs beside the field, ui/warTable.ts)
+  card.querySelectorAll<HTMLElement>('.vc-war').forEach((row) => row.classList.toggle('hidden', o.use !== 'warTable'));
+  // (the starting wave, which a timed mode of the war table's hides: shown again for any card, the table's sets its own)
+  card.querySelectorAll<HTMLElement>('.vc-wave').forEach((row) => row.classList.remove('hidden'));
+  card.dataset.war = o.use === 'warTable' ? 'on' : 'off';
   card.dataset.page = page;
   card.querySelectorAll<HTMLElement>('.vc-page').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== page));
   if (o.use === 'portal' && o.biome) {
@@ -58,6 +65,11 @@ export function showVillageCard(o: VillageObject | null): void {
   } else if (o.use === 'training') {
     $('.vc-title', card).textContent = 'Training Grounds';
     refreshTrainingSub();
+    renderLobbyOptions();
+  } else if (o.use === 'warTable') {
+    $('.vc-title', card).textContent = 'War Table';
+    $('.vc-sub', card).textContent = 'Race the clock for a record, or set up a battle of your own.';
+    showWarTable();
     renderLobbyOptions();
   } else if (o.use === 'pvp') {
     $('.vc-title', card).textContent = 'A Duel';

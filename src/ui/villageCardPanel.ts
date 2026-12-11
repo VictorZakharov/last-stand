@@ -9,6 +9,7 @@ import { CONTROLS, SHORT, SHORT_OR_UPRIGHT, TOUCH } from './controlsSheet';
 import { accent } from './diagFrame';
 import { FRAME, FRAME_DARK, HIGHLIGHT, INK, INK_DIM, WELL, alpha } from './kit/theme';
 import { uiScales } from './scale';
+import { WAR_TABLE_SHEET } from './warTableSheet';
 
 /** the card's foot over the screen's (px), and a short screen's */
 const FOOT = 28;
@@ -169,6 +170,8 @@ const CARD: Sheet = [
     box: { basis: '100%' } },
   { at: '.vc-page[data-page="pvp"] #pvp-go', when: SHORT, box: { padding: [8, 30] }, text: { size: 17 } },
   { at: '.pvp-side', when: SHORT, box: { padding: [5, 8], gap: 4 } },
+  // the war table's custom battle, on the portal's page (ui/warTableSheet.ts)
+  ...WAR_TABLE_SHEET,
 ];
 
 let card: SheetTree | null = null;

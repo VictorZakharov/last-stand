@@ -7,7 +7,7 @@
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CAMERA } from '../data/balance';
-import { ENTER_IN, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, ROOM_IDS, sameScene, TROPHIES, type RoomId } from '../data/houses';
+import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, ROOM_IDS, sameScene, TROPHIES, type RoomId } from '../data/houses';
 import { circletOnShow } from '../world/trophies/circlet';
 import { BIOMES, BIOME_IDS, bossesOf, rungBoss } from '../data/biomes';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
@@ -230,6 +230,25 @@ export const enterRoom = whenWarm(['rooms'], (id: RoomId): void => {
   pendingJoin = null;
   withFolk(id, () => goIntoRoom(id));
 }, (id: RoomId) => `Opening ${HOUSES[id].name}`);
+
+/** where a party stands at the war table, slot by slot, either side of its middle (m apart) */
+const AT_TABLE_APART = 0.9;
+
+/** The hero back at the Homestead's war table, his partners beside him by slot: a battle begun there and left
+ *  (main.ts `enterMenu`; #995, from play: "place war table at house -- Homestead"). */
+export const backToWarTable = whenWarm(['rooms'], (slot: number): void => {
+  withFolk('records', () => {
+    if (G.mode !== 'menu') return;
+    goIntoRoom('records');
+    const o = HOUSE_OBJECTS.find((x) => x.id === 'warTable');
+    if (roomHere() !== 'records' || !o?.stand) return;
+    const facing = Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]);
+    const aside = G.players.length > 1 ? (slot - (G.players.length - 1) / 2) * AT_TABLE_APART : 0;
+    const at = { x: o.stand[0] + Math.cos(facing) * aside, z: o.stand[1] - Math.sin(facing) * aside };
+    resolveWorld(at, HERO_RADIUS);
+    placeHero({ ...at, facing });
+  });
+}, () => `Opening ${HOUSES.records.name}`);
 
 const enterJoined = whenWarm(['rooms'], (id: RoomId, slot: number, still: () => boolean): void => {
   withFolk(id, () => {

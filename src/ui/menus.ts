@@ -6,6 +6,9 @@ import { dialog } from './dialogs';
 import { G } from '../state';
 import { holdToConfirm, resetHold } from './holdButton';
 import { trainingPending } from '../game/training';
+import { warChallenge, warKnobs, warMode, warTableChosen } from '../game/warTable';
+import { CHALLENGES, isChallenge } from '../data/challenges';
+import { TRIAL, TRIALS, trialClock } from '../data/trials';
 import { restartTutorial, startStation, stationDone, stationSteps, tutorialStepDone } from '../game/tutorial';
 import { TUTORIAL } from '../data/tutorial';
 import { SLOTS, SLOT_INFO } from '../data/items';
@@ -724,7 +727,11 @@ export function markNew(items: Item[]): void { for (const it of items) newIds.ad
 
 /** The portal's card: its battleground's starting wave and its way in (a co-op guest sees the host's, and its way in
  *  waits for it). */
-export function renderLobbyOptions(): void { renderStart(); renderWaveOptions(); renderTrainingOpts(); }
+export function renderLobbyOptions(): void { renderStart(); renderWaveOptions(); renderTrainingOpts(); for (const f of lobbyRenders) f(); }
+/** what else draws the lobby's choice as it's drawn (the war table's card, ui/warTable.ts) */
+const lobbyRenders: (() => void)[] = [];
+/** `f` drawn with the lobby's choice from now on. */
+export const onLobbyRender = (f: () => void): void => { lobbyRenders.push(f); };
 
 /** Write `el.textContent` only when it differs (writing the same string still fires a MutationRecord). */
 const setText = (el: Element, text: string): void => { if (el.textContent !== text) el.textContent = text; };
@@ -754,8 +761,11 @@ function renderStart(): void {
   if (start.disabled !== disabled) start.disabled = disabled;
   const host = guest && session.biome ? ` (the host chose ${BIOMES[session.biome].title})` : '';
   setText(start, guest ? (partnerInRun() ? 'The host is in a run' : `The host starts the run${host}`)
-    : busy ? 'Your partner is still in a run' : grounds ? 'Enter the Training Grounds' : `Enter ${BIOMES[G.arena.biome].title}`);
-  const title = grounds ? 'Replay any wave. No loot, score or progress.' : '';
+    : busy ? 'Your partner is still in a run' : grounds && warTableChosen() ? (warMode() === 'custom' ? 'Begin the Battle' : warMode() === 'challenge' ? 'Begin the Challenge'
+      : TRIALS[warMode() as keyof typeof TRIALS].begin)
+      : grounds ? 'Enter the Training Grounds' : `Enter ${BIOMES[G.arena.biome].title}`);
+  const title = !grounds ? '' : warTableChosen() && warMode() !== 'custom' ? 'On the clock, your time kept. No loot or score.'
+    : `${warTableChosen() ? 'Your battle, as the table has it' : 'Replay any wave'}. No loot, score or progress.`;
   if (start.title !== title) start.title = title;
   // (the ghost's card picks the battleground; a portal's is its own)
   const biome = guest ? session.biome : G.arena.biome;
@@ -789,7 +799,14 @@ let groundsHarm = true, groundsNoCd = false, groundsInf = false, groundsGhosts =
 /** The training options in force: the host's (a guest reads them off the room), the ghost's own solo. */
 export const selectedTrainingOpts = (): TrainingOpts =>
   isGuest() ? readTrainingOpts(session.topts)
-    : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts };
+    : warTableChosen() && warMode() === 'challenge' ? readTrainingOpts({ trial: 'gauntlet', challenge: warChallenge() })
+    : warTableChosen() && warMode() !== 'custom' ? readTrainingOpts({ trial: warMode() })
+    : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts, ...(warTableChosen() ? { knobs: warKnobs() } : {}) };
+/** The lobby's choice changed off this module (the war table's knobs): the lobby and the guests shown. */
+export function lobbyChoiceChanged(): void {
+  renderLobbyOptions();
+  hooks.lobbyChanged();
+}
 /** The ghost's card picked an option: the lobby and the guests shown. */
 export function pickTrainingOpts(harm: boolean, noCd: boolean, inf: boolean, ghosts: boolean): void {
   if (isGuest() || (harm === groundsHarm && noCd === groundsNoCd && inf === groundsInf && ghosts === groundsGhosts)) return;
@@ -828,7 +845,7 @@ export function offerStartsUpTo(wave: number): void {
 function stepWave(d: number): void {
   if (isGuest()) return;   // the host picks
   const w = Math.min(Math.max(startWave + d, 1), maxWave);
-  if (w !== startWave) { startWave = w; renderWaveOptions(); hooks.lobbyChanged(); }
+  if (w !== startWave) { startWave = w; renderWaveOptions(); for (const f of lobbyRenders) f(); hooks.lobbyChanged(); }
 }
 
 let lastWaveHTML = '';
@@ -1400,8 +1417,11 @@ function changed(): void {
   renderMenu(false);
 }
 
-export function showSummary({ training, fall, outcome, wave, score, kills, bag, bank, note, watch }: RunSummary): void {
+export function showSummary(summary: RunSummary): void {
+  if (summary.trial) { showTrialEnd(summary.trial, summary.kills); return; }
+  const { training, fall, outcome, wave, score, kills, bag, bank, note, watch } = summary;
   const box = $('#summary');
+  setText($('#btn-fall-restart'), 'Restart the wave');
   const dead = outcome === 'dead';
   const s = (n: number): string => (n === 1 ? '' : 's');
   const carried = bank?.inventory ?? bag.length;
@@ -1472,6 +1492,46 @@ export function showSummary({ training, fall, outcome, wave, score, kills, bag, 
   const next = $('#btn-fall-next');
   next.classList.toggle('hidden', !waves);
   next.textContent = `Continue to Wave ${wave + 1}`;
+  box.classList.remove('hidden');
+}
+
+/** A timed mode's end (game/run.ts `trialOver`): its time, how far the party came and what it slew, set against the save
+ *  slot's best on its board; the host's (or one alone's) Try again and way back to the war table, a guest's word that the
+ *  host chooses. */
+function showTrialEnd(trial: NonNullable<RunSummary['trial']>, kills: number): void {
+  const box = $('#summary');
+  clearReveal();
+  const clock = trialClock(trial.t), where = BIOMES[trial.biome].title;
+  const counts = trial.mode === 'survival' || trial.won;
+  const challenge = isChallenge(trial.mode) ? CHALLENGES[trial.mode] : null;
+  const t = $('.sm-title', box);
+  t.textContent = trial.record ? 'New Record!' : trial.mode === 'survival' ? 'Survival Over'
+    : challenge ? (trial.won ? 'Challenge Cleared' : 'The Challenge Holds')
+      : trial.won ? 'Gauntlet Cleared' : 'The Gauntlet Holds';
+  t.classList.toggle('dead', !counts);
+  const said = trial.mode === 'survival' ? `You held out for <b>${clock}</b> in ${where}.`
+    : challenge ? (trial.won ? `${challenge.name}: all ${TRIAL.gauntlet.waves} waves cleared in <b>${clock}</b> in ${where}.`
+      : `${challenge.name} ends on wave ${trial.reached} of ${TRIAL.gauntlet.waves}. Only a cleared challenge sets a time.`)
+    : trial.won ? `All ${TRIAL.gauntlet.waves} waves cleared in <b>${clock}</b> in ${where}.`
+      : `Fallen on wave ${trial.reached} of ${TRIAL.gauntlet.waves}. Only a cleared gauntlet sets a time.`;
+  const best = trial.before === null ? (counts ? ' The first time on this board.' : '')
+    : trial.record ? ` The best before was ${trialClock(trial.before)}.` : ` The best stands at ${trialClock(trial.before)}.`;
+  $('.sm-sub', box).innerHTML = said + best;
+  const reached = trial.mode === 'survival' ? 'Level' : 'Wave';
+  $('.sm-stats', box).innerHTML = `<div><b>${clock}</b>Time</div><div><b>${trial.reached}</b>${reached}</div><div><b>${kills}</b>Slain</div>`;
+  const items = $('.sm-items', box);
+  items.className = 'sm-items';
+  items.innerHTML = '';
+  $('.sm-note', box).textContent = trial.host ? '' : 'The host can begin it again, or lead the party back.';
+  $('#btn-fall-revive').classList.add('hidden');
+  $('#fall-duo').classList.toggle('hidden', !trial.host);
+  const again = $('#btn-fall-restart');
+  again.classList.toggle('hidden', !trial.host);
+  setText(again, 'Try again');
+  $('#btn-fall-next').classList.add('hidden');
+  const leave = $('#btn-summary');
+  leave.textContent = 'Back to the War Table';
+  leave.className = trial.free ? 'btn' : 'btn hidden';
   box.classList.remove('hidden');
 }
 

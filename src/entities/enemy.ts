@@ -1,6 +1,7 @@
 // Enemy entity: movement, status effects, actions, damage, death.
 // Decision-making lives in enemyAI; visuals come from models/.
 import { Frustum, Mat4, Material, Mesh, Node, SkinnedMesh, Sphere, UnlitMaterial, Vec3 } from '../engine/api/index.ts';
+import { challengeRules, customTerms } from '../game/warTable';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { gaitRate, legLength, type LegIK } from './models/ik';
 import { G } from '../state';
@@ -207,6 +208,8 @@ export class Enemy {
   life: number;
   readonly damage: number;
   readonly speed: number;
+  /** the share of a blow it takes (a challenge's armoured foes' less: data/challenges.ts) */
+  readonly blowShare: number;
   readonly radius: number;
   readonly mass: number;
   readonly score: number;
@@ -459,15 +462,23 @@ export class Enemy {
     this.boss = !!def.boss;
     this.guard = guard && !!def.asGuard;
     const asGuard = this.guard ? def.asGuard! : { life: 1, damage: 1, size: 1 };
+    // (a challenge's foes as it makes them: bigger, tougher, quicker, data/challenges.ts)
+    const rules = training ? challengeRules() : null;
+    this.blowShare = rules?.taken ?? 1;
     // (a guard is a lesser body of its kind, scaled down whole: its crowd draws its joints' matrices as placed)
-    const size = (hero ? HERO.scale : 1) * asGuard.size;
+    const size = (hero ? HERO.scale : 1) * asGuard.size * (rules?.size ?? 1);
     this.id = id ?? nextId++;
     this.lifeMult = lifeMult;
     this.name = name ?? (hero ? `${pick(HERO.prefixes)} ${def.name}` : this.guard ? def.asGuard!.name ?? def.name : def.name);
-    this.maxLife = maxLife ?? def.life * SCALING.life(wave) * (hero ? HERO.lifeMult : 1) * lifeMult * asGuard.life;
+    // (a custom battle's foes as strong as the war table set them, game/warTable.ts; a training foe's blows its own in
+    // a live round alone, Foe damage on: off, or the tutorial's sparring shade, they land nothing)
+    const might = training ? customTerms() : null;
+    const live = !!G.run?.training && (G.run.topts?.harm ?? true);
+    this.maxLife = maxLife ?? def.life * SCALING.life(wave) * (hero ? HERO.lifeMult : 1) * lifeMult * asGuard.life * (might?.life ?? 1) * (rules?.life ?? 1);
     this.life = this.maxLife;
-    this.damage = training ? 0 : def.damage * SCALING.damage(wave) * (hero ? HERO.damageMult : 1) * asGuard.damage;
-    this.speed = def.speed * SCALING.speed(wave) * rand(0.92, 1.08);
+    this.damage = training && !live ? 0
+      : def.damage * SCALING.damage(wave) * (hero ? HERO.damageMult : 1) * asGuard.damage * (might?.damage ?? 1);
+    this.speed = def.speed * SCALING.speed(wave) * rand(0.92, 1.08) * (rules?.speed ?? 1);
     this.radius = def.radius * size;
     this.mass = this.radius * this.radius * (this.boss ? 10 : 1);
     this.score = def.score + (hero ? HERO.score : 0);
@@ -1265,6 +1276,7 @@ export class Enemy {
     const before = this.life;
     // (a foe that falls in so many hits, whatever each deals: each takes its share of its most life)
     if (this.def.hits && amount > 0) amount = this.maxLife / this.def.hits + 1e-6;
+    else amount *= this.blowShare;
     if (!this.meter) this.life -= amount;
     // (a boss sharing its life: its partner's follows it, entities/bossKit.ts)
     if (this.def.shares && !this.meter) shareHit(this, amount);

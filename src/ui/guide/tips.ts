@@ -19,6 +19,7 @@ import {
   AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, priceTag, RESTOCK_EVERY, SHOP_SPOTS, WARES,
 } from '../../data/decor';
 import { INSIGHT_TIP } from './insights';
+import { WAR_TABLE_TIP } from './warTable';
 
 export interface Tip { id: string; title: string; html: () => string }
 
@@ -199,6 +200,8 @@ export const TIPS_PAGES: Tip[] = [
         'Blocks, wards and dodges work as they do against foes: a raised shield still turns a blow from the front.',
       ], 'plain'),
   },
+  // (the war table's custom battles: ui/guide/warTable.ts)
+  WAR_TABLE_TIP,
   // (studying foes in the library: ui/guide/insights.ts)
   INSIGHT_TIP,
   {
