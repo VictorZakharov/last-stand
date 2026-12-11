@@ -2,7 +2,8 @@
 // a mode picked first along its top (from play: "lets steer towards different game modes, timed, where you can see
 // record, playing with friends of course"; the modes #981's, data/trials.ts): Survival and the Gauntlet, each its
 // tile with its best time, the battleground and how it goes on one side and the save slot's best times on the other,
-// a line saying who's on the clock; or a Custom Battle, the training grounds' field and rules on one side and the
+// a line saying who's on the clock; the Challenges (#981's list, data/challenges.ts: "Add all those gamodes, or most,
+// add leaderboards as well for each one"), a chip each with its best, the one picked's own board beside them; or a Custom Battle, the training grounds' field and rules on one side and the
 // battle's host on the other: how many foes (a step of
 // `WAR_TABLE.foes`), how mighty (`might`: their life and their blows), how often a champion comes, the wave's boss or
 // none, and which of the battleground's foes come (each a chip, at least one). A line under both says what the battle
@@ -14,9 +15,10 @@ import { BIOMES, bossOfWave, type BiomeId } from '../data/biomes';
 import { ENEMIES, FOE_ENTRIES, type EnemyId } from '../data/enemies';
 import { customGroups, foesAbout, rosterOf, usualKnobs, waveTerms, WAR_TABLE, type KnobStep, type MightStep } from '../data/warTable';
 import { partyScale } from '../data/balance';
-import { chooseWarTable, setWarKnobs, setWarMode, warKnobs, warMode, type WarMode } from '../game/warTable';
+import { chooseWarTable, setWarChallenge, setWarKnobs, setWarMode, warChallenge, warKnobs, warMode, type WarMode } from '../game/warTable';
+import { CHALLENGES, CHALLENGE_IDS, isChallenge, type ChallengeId } from '../data/challenges';
 import { boardOf } from '../game/trials';
-import { TRIAL, TRIALS, trialClock, type TrialId } from '../data/trials';
+import { TRIAL, TRIALS, trialClock, type BoardId, type TrialId } from '../data/trials';
 import { villageUse } from '../game/villageUses';
 import { isGuest } from '../net/role';
 import { session } from '../net/session';
@@ -68,8 +70,18 @@ function change(k: WaveKnobs): void {
 function modeShown(): WarMode {
   if (!isGuest()) return warMode();
   const o = session.training ? selectedTrainingOpts() : null;
-  return o?.trial ?? (o?.knobs ? 'custom' : 'survival');
+  return o?.challenge ? 'challenge' : o?.trial ?? (o?.knobs ? 'custom' : 'survival');
 }
+
+/** The challenge the card shows: the host's (a guest's, off the room). */
+function challengeShown(): ChallengeId {
+  if (!isGuest()) return warChallenge();
+  const c = session.training ? selectedTrainingOpts().challenge : undefined;
+  return isChallenge(c) ? c : warChallenge();
+}
+
+/** The board a mode's time goes on: a timed mode's own, or the challenge's. */
+const boardShown = (mode: Exclude<WarMode, 'custom'>, c: ChallengeId): BoardId => (mode === 'challenge' ? c : mode);
 
 /** Every control of the card wired once: the modes, the steppers, the champions' and the boss's rows. */
 function wire(): void {
@@ -82,6 +94,7 @@ function wire(): void {
       lobbyChoiceChanged();
     };
   });
+  wireChallenges();
   for (const [id, key, list] of [['war-foes', 'foes', WAR_TABLE.foes], ['war-might', 'might', WAR_TABLE.might]] as const) {
     $(`#${id}`).querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
       b.onclick = () => {
@@ -171,11 +184,47 @@ function drawRoster(biome: BiomeId, kinds: readonly EnemyId[] | null): void {
 /** `el`'s words set where they differ. */
 const say = (el: Element, words: string): void => { if (el.textContent !== words) el.textContent = words; };
 
-/** The mode tiles: each timed mode's name, line and the slot's best on the battleground, the one held lit. */
+/** The challenges' chips, one each (its name, its line and the slot's best clear on the battleground), made once. */
+function wireChallenges(): void {
+  const box = $('#war-chals');
+  box.replaceChildren(...CHALLENGE_IDS.map((id) => {
+    const chip = document.createElement('button');
+    chip.className = 'war-chal';
+    chip.dataset.c = id;
+    chip.setAttribute('role', 'radio');
+    const part = (cls: string, words: string): HTMLSpanElement => Object.assign(document.createElement('span'), { className: cls, textContent: words });
+    chip.append(part('wc-name', CHALLENGES[id].name), part('wc-line', CHALLENGES[id].line), part('wc-best', ''));
+    chip.onclick = () => {
+      if (isGuest() || id === warChallenge()) return;
+      sfx.click();
+      setWarChallenge(id);
+      lobbyChoiceChanged();
+    };
+    return chip;
+  }));
+}
+
+/** The challenges' chips marked: the one held lit, each with the slot's best clear on the battleground. */
+function drawChallenges(held: ChallengeId, biome: BiomeId): void {
+  $('#war-chals').querySelectorAll<HTMLButtonElement>('.war-chal').forEach((chip) => {
+    const id = chip.dataset.c as ChallengeId, on = id === held, best = boardOf(id, biome)[0];
+    say($('.wc-best', chip), best ? `Best ${trialClock(best.t)}` : 'Not cleared');
+    if (chip.classList.contains('on') !== on) chip.classList.toggle('on', on);
+    if (chip.classList.contains('done') !== !!best) chip.classList.toggle('done', !!best);
+    chip.setAttribute('aria-checked', String(on));
+    if (chip.disabled !== isGuest()) chip.disabled = isGuest();
+  });
+}
+
+/** The mode tiles: each timed mode's name, line and the slot's best on the battleground, the challenges' how many
+ *  cleared there, the one held lit. */
 function drawModes(mode: WarMode, biome: BiomeId): void {
   $('#war-modes').querySelectorAll<HTMLButtonElement>('.war-mode').forEach((b) => {
     const m = b.dataset.m as WarMode, on = m === mode;
-    if (m !== 'custom') {
+    if (m === 'challenge') {
+      const cleared = CHALLENGE_IDS.filter((id) => boardOf(id, biome).length).length;
+      say($('.wm-best', b), `${cleared} of ${CHALLENGE_IDS.length} cleared`);
+    } else if (m !== 'custom') {
       const def = TRIALS[m], best = boardOf(m, biome)[0];
       say($('.wm-name', b), def.name);
       say($('.wm-line', b), def.line);
@@ -187,18 +236,22 @@ function drawModes(mode: WarMode, biome: BiomeId): void {
   });
 }
 
-/** A timed mode's side: how it goes, a line each, and the save slot's best times on the battleground. */
-function drawTrial(mode: TrialId, biome: BiomeId): void {
-  const def = TRIALS[mode];
+/** A timed mode's side: how it goes, a line each (a challenge's own first, then the gauntlet's), and the save slot's
+ *  best times on the battleground (a challenge's on its own board). */
+function drawTrial(mode: Exclude<WarMode, 'custom'>, held: ChallengeId, biome: BiomeId): void {
+  const trial: TrialId = mode === 'challenge' ? 'gauntlet' : mode;
+  const def = TRIALS[trial], board = boardShown(mode, held);
+  const how = mode === 'challenge' ? [...CHALLENGES[held].how, ...def.how] : def.how;
   const lines = $('#war-lines');
-  const said = def.how.join('\n');
+  const said = how.join('\n');
   if (lines.dataset.said !== said) {
     lines.dataset.said = said;
-    lines.replaceChildren(...def.how.map((line) => Object.assign(document.createElement('div'), { className: 'wh-line', textContent: line })));
+    lines.replaceChildren(...how.map((line) => Object.assign(document.createElement('div'), { className: 'wh-line', textContent: line })));
   }
-  say($('#war-board-head'), `${def.board} · ${BIOMES[biome].title}`);
-  const rows = boardOf(mode, biome);
-  const key = JSON.stringify(rows.map((r) => [r.t, r.at, r.hero]));
+  say($('#war-board-head'), mode === 'challenge' ? `Fastest clears · ${CHALLENGES[held].name} · ${BIOMES[biome].title}`
+    : `${def.board} · ${BIOMES[biome].title}`);
+  const rows = boardOf(board, biome);
+  const key = board + JSON.stringify(rows.map((r) => [r.t, r.at, r.hero]));
   const box = $('#war-rows');
   if (box.dataset.key === key) return;
   box.dataset.key = key;
@@ -210,7 +263,7 @@ function drawTrial(mode: TrialId, biome: BiomeId): void {
     const row = document.createElement('div');
     row.className = i === 0 ? 'wb-row first' : 'wb-row';
     const part = (cls: string, words: string): HTMLSpanElement => Object.assign(document.createElement('span'), { className: cls, textContent: words });
-    const reached = mode === 'survival' ? `level ${r.reached}` : `${TRIAL.gauntlet.waves} waves`;
+    const reached = trial === 'survival' ? `level ${r.reached}` : `${TRIAL.gauntlet.waves} waves`;
     const who = r.with.length ? `${r.hero} with ${r.with.join(' & ')}` : r.hero;
     const when = r.at ? new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
     row.append(part('wb-rank', String(i + 1)), part('wb-time', trialClock(r.t)),
@@ -237,9 +290,12 @@ function renderWarTable(): void {
   const card = $('#vcard');
   card.querySelectorAll<HTMLElement>('.war-trial').forEach((e) => e.classList.toggle('hidden', !trial));
   card.querySelectorAll<HTMLElement>('.war-custom, .vc-wave').forEach((e) => e.classList.toggle('hidden', trial));
+  card.querySelectorAll<HTMLElement>('.war-challenge').forEach((e) => e.classList.toggle('hidden', mode !== 'challenge'));
   card.dataset.mode = mode;
-  if (trial) {
-    drawTrial(mode, biome);
+  if (mode !== 'custom') {
+    const held = challengeShown();
+    if (mode === 'challenge') drawChallenges(held, biome);
+    drawTrial(mode, held, biome);
     say($('#war-sum'), partyLine());
     return;
   }

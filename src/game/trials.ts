@@ -3,7 +3,7 @@
 // heroes have it together (the house of records' way: the slot's, every hero's deeds side by side).
 import { G } from '../state';
 import { CLASS_IDS, CLASSES } from '../data/classes/index';
-import { beats, bestFirst, readTrialRecords, TRIAL, trialKey, type TrialId, type TrialRecord } from '../data/trials';
+import { beats, bestFirst, readTrialRecords, TRIAL, trialKey, type BoardId, type TrialRecord } from '../data/trials';
 import { peekProfile, saveProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
 import type { BiomeId } from '../data/biomes';
@@ -14,12 +14,12 @@ export interface BoardRow extends TrialRecord { hero: string }
 /** What a mode run to its end came to here: its time, whether it counts (survival's always, the gauntlet's cleared),
  *  the slot's best before it, and whether it beat that (a first counts). */
 export interface TrialResult {
-  mode: TrialId; biome: BiomeId; t: number; won: boolean; reached: number; kills: number;
+  mode: BoardId; biome: BiomeId; t: number; won: boolean; reached: number; kills: number;
   before: number | null; record: boolean;
 }
 
-/** Mode `mode`'s board on battleground `biome`: every hero of the save slot's times, best first. */
-export function boardOf(mode: TrialId, biome: BiomeId): BoardRow[] {
+/** Board `mode`'s (a timed mode's or a challenge's) times on battleground `biome`: every hero of the save slot's times, best first. */
+export function boardOf(mode: BoardId, biome: BiomeId): BoardRow[] {
   const key = trialKey(mode, biome);
   const rows = CLASS_IDS.flatMap((id) => {
     const p = id === G.profile.classId ? G.profile : peekProfile(id, saveSlot());
@@ -30,7 +30,7 @@ export function boardOf(mode: TrialId, biome: BiomeId): BoardRow[] {
 }
 
 /** The local hero's time `t` on mode `mode` kept (where it counts and makes his own board) and what it came to. */
-export function recordTrial(mode: TrialId, biome: BiomeId, t: number, won: boolean, reached: number, kills: number): TrialResult {
+export function recordTrial(mode: BoardId, biome: BiomeId, t: number, won: boolean, reached: number, kills: number): TrialResult {
   const before = boardOf(mode, biome)[0]?.t ?? null;
   const counts = mode === 'survival' ? t >= 1 : won;
   if (counts) {

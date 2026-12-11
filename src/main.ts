@@ -67,6 +67,7 @@ import { HOME_CHEST } from './data/houses/home';
 import { backToWarTable, clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, roomHere, seatEveryFolk, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { inOwnHouseRoom } from './game/home';
 import { initVillage, prepareLamps, updateVillage, closedFrom, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, holdUse, holdShare } from './game/village';
+import { updateChallengeVeil } from './ui/challengeVeil';
 import { seenShareAt } from './core/sight';
 import { inVillageYard } from './game/yardBounds';
 import {
@@ -1436,6 +1437,7 @@ function update(dt: number): void {
   perfLap('session');
   // (the village: what the hero is near and walks to, and whether he may cast there)
   updateVillage(dt);
+  updateChallengeVeil();
   updateRooms();
   updateGhost(G.time, dt);
   // (the village's ground a hero can stand on, for his walks to a spot, made behind it once it shows: game/village.ts

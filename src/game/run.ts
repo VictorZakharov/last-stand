@@ -14,7 +14,8 @@ import { WAVES, LOOT } from '../data/waves';
 import { ENEMIES, HERO, SCALING } from '../data/enemies';
 import { BIOMES, bossOfWave, isBossWave } from '../data/biomes';
 import { customGroups, customPool, WAR_TABLE } from '../data/warTable';
-import { customSub, customTerms, trainingLabel, trialOf } from './warTable';
+import { boardOfRun, challengeOf, challengeRules, customSub, customTerms, trainingLabel, trialOf } from './warTable';
+import { CHALLENGES, waveLimitOf } from '../data/challenges';
 import { TRIAL, TRIALS } from '../data/trials';
 import { recordTrial, type TrialResult } from './trials';
 import { spawnEnemy } from '../entities/spawner';
@@ -219,6 +220,9 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
     p.reset();
   }
   G.run = blankRun(wave, training, topts);
+  // (a challenge's weak start: each game's own hero begins at its share of his Health, data/challenges.ts)
+  const startLife = challengeRules()?.startLife;
+  if (startLife) for (const p of G.players) if (p.local) p.life = p.stats.maxLife * startLife;
   bagAtWave = 0;
   // (a run begun on a boss wave: its boss readied over the countdown, its spawn held till then)
   void readyNextBoss(wave);
@@ -233,16 +237,20 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   G.arena.setCalm(0);
   const biome = BIOMES[G.arena.biome];
   const trial = trialOf();
-  if (trial) ui.banner(trialTitle(), trial === 'survival' ? 'Hold out as long as you can · The clock is on' : `${TRIALS.gauntlet.line} · The clock is on`);
+  const challenge = challengeOf();
+  if (trial) ui.banner(trialTitle(), trial === 'survival' ? 'Hold out as long as you can · The clock is on'
+    : `${challenge ? CHALLENGES[challenge].line : TRIALS.gauntlet.line} · The clock is on`);
   else ui.banner(`${training ? `${trainingLabel()} · ` : ''}Wave ${wave}`, training
     ? trainingSub()
     : bossOfWave(G.arena.biome, wave)?.banner ?? `${biome.title} · Survive the onslaught`);
 }
 
-/** A timed mode's banner title for the wave or level it's on: "Survival · Level 3", "Gauntlet · Wave 2 of 10". */
+/** A timed mode's banner title for the wave or level it's on: "Survival · Level 3", "Gauntlet · Wave 2 of 10",
+ *  "Giant Foes · Wave 2 of 10". */
 export function trialTitle(): string {
-  const r = G.run!, trial = trialOf();
-  return trial === 'survival' ? `Survival · Level ${r.wave}` : `Gauntlet · Wave ${r.wave} of ${TRIAL.gauntlet.waves}`;
+  const r = G.run!, trial = trialOf(), challenge = challengeOf();
+  const name = challenge ? CHALLENGES[challenge].name : 'Gauntlet';
+  return trial === 'survival' ? `Survival · Level ${r.wave}` : `${name} · Wave ${r.wave} of ${TRIAL.gauntlet.waves}`;
 }
 
 /** The local hero out of a run joined under way, unseen, watching the others (`game/spectate.ts`); as if his summary
@@ -490,6 +498,9 @@ export function updateRun(dt: number): void {
     r.waveTime += dt;
     if (trialOf()) r.clock += dt;
     if (trialOf() === 'survival') surviveOn(r);
+    // (a challenge's time limit: the wave not cleared in its time ends the run, data/challenges.ts `waveLimitOf`)
+    const limit = waveLimitOf(challengeRules(), r.wave, !!bossOfWave(G.arena.biome, r.wave));
+    if (limit !== null && r.waveTime > limit) { endTrial(false); return; }
     const alive = G.enemies.filter((e) => e.alive && !e.ally).length;
     r.nextGroupT -= dt;
     if (r.queue.length && (r.nextGroupT <= 0 || alive === 0) && alive < WAVES.maxAlive(r.wave, partyScale(r.party).alive)) {
@@ -784,7 +795,7 @@ function endTrial(won: boolean): void {
  *  profile where it counts, and its result shown (the host's Try again, everyone's way out). */
 export function trialOver(t: number, won: boolean): void {
   const r = G.run;
-  const mode = trialOf();
+  const mode = boardOfRun();
   if (!r || !mode) return;
   r.trialEnd = { t, won };
   r.clock = t;

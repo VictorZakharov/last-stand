@@ -55,6 +55,25 @@ export const WAR_TABLE_SHEET: Sheet = [
   { at: '.war-mode.on .wm-name', text: { color: CREAM } },
   { at: '.wm-line', text: { size: 12, color: INK_DIM } },
   { at: '.wm-best', text: () => ({ size: 13, color: accent() }) },
+  // the challenges (#981's): a chip each, two to a row, its name over its line and the slot's best clear; the one held
+  // lit, those cleared their best in the accent
+  { at: '.war-pick', flex: true, box: { direction: 'column', gap: 6 } },
+  { at: '#war-chals', flex: true, box: { direction: 'row', wrap: true, gap: 6 } },
+  {
+    at: '.war-chal',
+    flex: true,
+    box: { direction: 'column', alignItems: 'start', gap: 1, basis: '46%', grow: 1, minWidth: 0, padding: [5, 9], border: 1 },
+    look: { fill: WELL, border: alpha(FRAME, 0.3), radius: 3 },
+    text: { align: 'start' },
+  },
+  { at: '.war-chal.on', look: { fill: ['rgba(240,200,138,.2)', 'rgba(40,30,18,.8)'], border: 'rgba(240,200,138,.85)' } },
+  { at: '.war-chal:not(:disabled)', hover: { look: { border: HIGHLIGHT }, text: { color: CREAM } } },
+  { at: '.war-chal:disabled:not(.on)', look: { opacity: 0.55 } },
+  { at: '.wc-name', text: { face: 'body', size: 14, color: INK, whole: true } },
+  { at: '.war-chal.on .wc-name', text: { color: CREAM } },
+  { at: '.wc-line', text: { size: 11, color: INK_DIM } },
+  { at: '.wc-best', text: { size: 11, spacing: 1, upper: true, color: INK_DIM } },
+  { at: '.war-chal.done .wc-best', text: () => ({ color: accent() }), after: { says: ' ✓', text: { color: '#8fd08a' } } },
   // a timed mode's sides: how it goes, a line each, and the save slot's best times, the best lit
   { at: '.war-how, #war-board, #war-lines, #war-rows', flex: true, box: { direction: 'column', gap: 6 } },
   { at: '#war-rows', box: { gap: 0 } },
@@ -112,14 +131,14 @@ export const WAR_TABLE_SHEET: Sheet = [
   // what the battle comes to, over Begin
   { at: '#war-sum', text: { size: 14, color: NOTE, align: 'center' } },
   {
-    at: '.war-kind, .war-step button, #war-champions button, #war-boss button, .war-mode',
+    at: '.war-kind, .war-chal, .war-step button, #war-champions button, #war-boss button, .war-mode',
     when: TOUCH,
     box: () => ({ minHeight: FINGER / uiScales.ui }),
   },
   // a phone held sideways: wider still, its line put away, each side closer packed
   { at: '#vcard[data-war="on"]', when: SHORT, box: { width: WIDE_SHORT } },
   { at: '#vcard[data-war="on"] .vc-sub', when: SHORT, box: { display: 'none' } },
-  { at: '.wm-line', when: SHORT, box: { display: 'none' } },
+  { at: '.wm-line, .wc-line', when: SHORT, box: { display: 'none' } },
   { at: '.war-mode', when: SHORT, box: { padding: [5, 10] } },
   { at: '#vcard[data-war="on"] .vc-body', when: SHORT, box: { gap: [8, 18] } },
   { at: '#vcard[data-war="on"] :is(.vc-field, .war-host, .war-board)', when: SHORT, box: { gap: 6 } },

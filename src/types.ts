@@ -10,6 +10,7 @@ import type { ArmBuild } from './entities/models/build';
 import type { BiomeId } from './data/biomes';
 import type { EnemyId } from './data/enemies';
 import { TRIAL_IDS, type TrialId, type TrialRecords } from './data/trials';
+import { CHALLENGES, isChallenge, type ChallengeId } from './data/challenges';
 
 // ---------------------------------------------------------------------------
 // Damage & stats
@@ -840,6 +841,9 @@ export interface TrainingOpts {
   /** a timed mode of the war table's (data/trials.ts; #995 after #981): survival or the gauntlet, the clock on and its
    *  record kept, the shades' blows landing and no cheats; unset, a wave as the training grounds or a custom battle has it */
   trial?: TrialId;
+  /** a challenge of the war table's (data/challenges.ts; #981's list): a gauntlet under one harder rule, with its own
+   *  board; only with the gauntlet */
+  challenge?: ChallengeId;
 }
 
 /** A custom battle's wave as the war table sets it up (data/warTable.ts `WAR_TABLE`): how many foes (a step of
@@ -867,6 +871,11 @@ export const readTrainingOpts = (m: unknown): TrainingOpts => {
   const o = (m ?? {}) as Partial<TrainingOpts>;
   const knobs = readKnobs(o.knobs);
   // (a timed mode's rules are its own: the blows land, no cheats, foes in their own skins)
-  if (TRIAL_IDS.includes(o.trial as TrialId)) return { harm: true, noCd: false, inf: false, ghosts: false, trial: o.trial };
+  // (a challenge rides the gauntlet, its foes shades where it hides them)
+  if (TRIAL_IDS.includes(o.trial as TrialId)) {
+    const challenge = o.trial === 'gauntlet' && isChallenge(o.challenge) ? o.challenge : undefined;
+    return { harm: true, noCd: false, inf: false, ghosts: !!(challenge && CHALLENGES[challenge].rules.unseen), trial: o.trial,
+      ...(challenge ? { challenge } : {}) };
+  }
   return { harm: o.harm !== false, noCd: o.noCd === true, inf: o.inf === true, ghosts: o.ghosts !== false, ...(knobs ? { knobs } : {}) };
 };

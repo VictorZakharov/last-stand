@@ -74,7 +74,8 @@ import { drawDecision } from './decisionPanel';
 import { drawBottomBar } from './bottomBar';
 import { barReading } from './barReading';
 import { markAutoPickup } from './autoPickupMark';
-import { trainingLabel, trialOf } from '../game/warTable';
+import { challengeRules, trainingLabel, trialOf } from '../game/warTable';
+import { waveLimitOf } from '../data/challenges';
 import { trialClock } from '../data/trials';
 import { trialTitle } from '../game/run';
 export { MINIMAP_METRES } from './minimapHooks';
@@ -596,6 +597,7 @@ export function updateHud(): void {
     showText(h('.gem-label'), r.training ? 'Training' : 'Wave');
   }
 
+  const basicOnly = !!challengeRules()?.basicOnly;
   for (const slot of slots) {
     const sk = p.skillAt(slot.key);
     if (!sk) continue;
@@ -604,7 +606,8 @@ export function updateHud(): void {
     const k = total > 0 ? left / total : 0;
     setStyle(slot.cd, '--p', pct(k));
     setText(slot.cdt, cooldownText(left, p.costOf(sk.def) / sk.def.cost));
-    slot.el.classList.toggle('nomana', p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
+    // (a challenge of basic attacks alone: every other skill greyed out as one he can't pay for)
+    slot.el.classList.toggle('nomana', (basicOnly && slot.key !== 'mouse0') || p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
     slot.el.classList.toggle('active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key);
     slot.el.classList.toggle('busy', p.heldUp(sk));
   }
@@ -621,7 +624,7 @@ export function updateHud(): void {
     : trial && r.trialEnd ? `${trainingLabel()} over · ${trialClock(r.trialEnd.t)}`
     : r.phase === 'countdown' && r.held ? waitingFor(readying.guests)
     : trial && r.phase === 'countdown' ? `${trialTitle()} begins in ${Math.ceil(r.timer)}…`
-    : trial && r.phase === 'fighting' ? `${trialTitle()} · ${trialClock(r.clock)}`
+    : trial && r.phase === 'fighting' ? `${trialTitle()} · ${trialClock(r.clock)}${limitLeft(r.wave, r.waveTime)}`
     : trial && r.phase === 'cleared' ? `Wave ${r.wave + 1} comes next · ${trialClock(r.clock)}`
     : r.phase === 'countdown' ? `${r.training ? `${trainingLabel()} · ` : ''}Wave ${r.wave} begins in ${Math.ceil(r.timer)}…`
     : r.phase === 'fighting' ? `${r.training ? `${trainingLabel()} · ` : ''}Eliminate all enemies (${r.remaining})`
@@ -635,6 +638,12 @@ export function updateHud(): void {
   if (r.phase === 'cleared' && isCoop()) { partyT -= G.dt; if (partyT <= 0) { partyT = 0.25; refreshDecision?.(); } }
 
   updateTarget();
+}
+
+/** A challenge's time limit left on the wave (data/challenges.ts), said after the clock, or nothing. */
+function limitLeft(wave: number, waveTime: number): string {
+  const limit = waveLimitOf(challengeRules(), wave, !!bossOfWave(G.arena.biome, wave));
+  return limit === null ? '' : ` · ${trialClock(Math.max(0, limit - waveTime))} left on this wave`;
 }
 
 const _targetNear: Enemy[] = [];

@@ -280,8 +280,19 @@ export function holdSightStep(metres: number | null): void {
   heldStep = metres;
 }
 
+/** how far he sees in a run under the war table's Limited Vision (data/challenges.ts `sight`, m), or null: the
+ *  village's fog laid round him there, every ray that far and no wall, door or building of the village's counted */
+let within: number | null = null;
+/** The fog laid round him `metres` out wherever he is (a challenge's run), or as the village has it (null). */
+export function seeWithin(metres: number | null): void {
+  if (metres === within) return;
+  within = metres;
+  castFrom = null;
+}
+
 /** How far a ray from (x, z) along (dx, dz) goes before a wall. */
 function rayReach(x: number, z: number, dx: number, dz: number): number {
+  if (within !== null) return within;
   let nearest = FAR;
   for (const wall of walls) {
     const ex = wall.x1 - wall.x0;
@@ -454,7 +465,7 @@ function castDoor(door: SightDoor, hx: number, hz: number): void {
  *  alone, the door's jambs cut the room's floor beside the door out of what he saw, two dark wedges either side that
  *  read as slanted walls narrowing the hall ("you should not be ignoring the door, in field of view calc"). */
 function seeThroughDoor(x: number, z: number, rate: number, moved: boolean): void {
-  const door = doorsHeldOff ? null : doorSeenFrom(x, z);
+  const door = doorsHeldOff || within !== null ? null : doorSeenFrom(x, z);
   if (door && (door !== doorCast || moved)) {
     castDoor(door, x, z);
     doorCast = door;
@@ -465,7 +476,7 @@ function seeThroughDoor(x: number, z: number, rate: number, moved: boolean): voi
 
 /** The hero at (x, z), the fog `wanted` or not: eased in and out over the frames, `rate` a share a frame, `dt` long. */
 export function seeFrom(x: number, z: number, wanted: boolean, rate: number, dt: number): void {
-  const target = wanted && !heldOff ? 1 : 0;
+  const target = (wanted || within !== null) && !heldOff ? 1 : 0;
   fogAsked += Math.max(-rate, Math.min(rate, target - fogAsked));
   // (none of it drawn in a whole view, the game's own eased on underneath: `core/wholeView.ts`)
   SIGHT.uSightOn.value = wholeView() ? 0 : fogAsked;
@@ -480,7 +491,7 @@ export function seeFrom(x: number, z: number, wanted: boolean, rate: number, dt:
   SIGHT.uSightFrom.value.set(x, z);
   const inside = building && x > building.x && x < building.z && z > building.y && z < building.w;
   const shut = SIGHT.uSightShut;
-  shut.value += Math.max(-rate, Math.min(rate, (building && !inside ? 1 : 0) - shut.value));
+  shut.value += Math.max(-rate, Math.min(rate, (building && !inside && within === null ? 1 : 0) - shut.value));
 }
 
 /** how near a door he stands for the wall it's in to open whole (m), and how far for none of that */

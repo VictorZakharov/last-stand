@@ -1,7 +1,8 @@
-// The guide's tip on the war table (#995, #981): its timed trials (data/trials.ts) and its custom battles
+// The guide's tip on the war table (#995, #981): its timed trials (data/trials.ts), its challenges (data/challenges.ts) and its custom battles
 // (data/warTable.ts its steps), ui/warTable.ts its card. Read into the guide's tips (ui/guide/tips.ts) after the duels'.
 import { WAR_TABLE } from '../../data/warTable';
 import { TRIAL } from '../../data/trials';
+import { CHALLENGES, CHALLENGE_IDS } from '../../data/challenges';
 import { num, para, points } from './parts';
 import type { Tip } from './tips';
 
@@ -15,9 +16,11 @@ export const WAR_TABLE_TIP: Tip = {
     + points('Its modes', [
       `<b>Survival</b>: foes never stop coming and grow stronger every ${TRIAL.survival.every} seconds. Your record is the longest you hold out.`,
       `<b>Gauntlet</b>: the battleground's first ${TRIAL.gauntlet.waves} waves back to back, bosses and all. Your record is the fastest clear.`,
+      `<b>Challenges</b>: the Gauntlet under one rule that makes it harder, each with its own board of fastest clears.`,
       '<b>Custom Battle</b>: any wave, its foes your way. No clock and no records.',
     ])
-    + para(`Survival and the Gauntlet keep each battleground's top ${TRIAL.kept} times, with who fought beside you. A fallen hero stays down until the run ends, and when the whole party falls it's over. The host begins a run for the party, and can begin it again or lead everyone back to the table.`)
+    + points('The challenges', CHALLENGE_IDS.map((id) => `<b>${CHALLENGES[id].name}</b>: ${CHALLENGES[id].how[0]}`))
+    + para(`Survival, the Gauntlet and every challenge keep each battleground's top ${TRIAL.kept} times, with who fought beside you. A fallen hero stays down until the run ends, and when the whole party falls it's over. The host begins a run for the party, and can begin it again or lead everyone back to the table.`)
     + points('A custom battle\'s card', [
       `<b>Foes</b>: how many the wave sends, ${steps(WAR_TABLE.foes)}. More come in more groups; no more stand at once than the wave allows.`,
       `<b>Might</b>: their Health and their blows, ${WAR_TABLE.might.map((m) => `${m.name} (${num(m.life, 2)}× Health, ${num(m.damage, 2)}× damage)`).join(', ')}. Their blows land only with Foe damage on.`,

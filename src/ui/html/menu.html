@@ -187,6 +187,7 @@
         <div class="war-modes vc-war hidden" id="war-modes" role="radiogroup" aria-label="How to fight">
           <button class="war-mode" data-m="survival" role="radio"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></button>
           <button class="war-mode" data-m="gauntlet" role="radio"><span class="wm-name"></span><span class="wm-line"></span><span class="wm-best"></span></button>
+          <button class="war-mode" data-m="challenge" role="radio"><span class="wm-name">Challenges</span><span class="wm-line">The gauntlet, one rule harder</span><span class="wm-best"></span></button>
           <button class="war-mode" data-m="custom" role="radio"><span class="wm-name">Custom Battle</span><span class="wm-line">Your foes, your rules</span><span class="wm-best">No clock, no records</span></button>
         </div>
         <div class="vc-body">
@@ -214,6 +215,10 @@
           <div class="tg-cell"><span class="br-label">Ghostly foes</span>
             <div class="seg" id="opt-ghost"><button data-v="1">On</button><button data-v="0">Off</button></div>
           </div>
+        </div>
+        <div class="war-pick vc-war war-challenge hidden">
+          <div class="war-head">The challenge</div>
+          <div class="war-chals" id="war-chals" role="radiogroup" aria-label="Which challenge"></div>
         </div>
         <div class="war-how vc-war war-trial hidden">
           <div class="war-head">How it goes</div>

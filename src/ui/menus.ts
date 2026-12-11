@@ -6,7 +6,8 @@ import { dialog } from './dialogs';
 import { G } from '../state';
 import { holdToConfirm, resetHold } from './holdButton';
 import { trainingPending } from '../game/training';
-import { warKnobs, warMode, warTableChosen } from '../game/warTable';
+import { warChallenge, warKnobs, warMode, warTableChosen } from '../game/warTable';
+import { CHALLENGES, isChallenge } from '../data/challenges';
 import { TRIAL, TRIALS, trialClock } from '../data/trials';
 import { restartTutorial, startStation, stationDone, stationSteps, tutorialStepDone } from '../game/tutorial';
 import { TUTORIAL } from '../data/tutorial';
@@ -760,7 +761,8 @@ function renderStart(): void {
   if (start.disabled !== disabled) start.disabled = disabled;
   const host = guest && session.biome ? ` (the host chose ${BIOMES[session.biome].title})` : '';
   setText(start, guest ? (partnerInRun() ? 'The host is in a run' : `The host starts the run${host}`)
-    : busy ? 'Your partner is still in a run' : grounds && warTableChosen() ? (warMode() === 'custom' ? 'Begin the Battle' : TRIALS[warMode() as keyof typeof TRIALS].begin)
+    : busy ? 'Your partner is still in a run' : grounds && warTableChosen() ? (warMode() === 'custom' ? 'Begin the Battle' : warMode() === 'challenge' ? 'Begin the Challenge'
+      : TRIALS[warMode() as keyof typeof TRIALS].begin)
       : grounds ? 'Enter the Training Grounds' : `Enter ${BIOMES[G.arena.biome].title}`);
   const title = !grounds ? '' : warTableChosen() && warMode() !== 'custom' ? 'On the clock, your time kept. No loot or score.'
     : `${warTableChosen() ? 'Your battle, as the table has it' : 'Replay any wave'}. No loot, score or progress.`;
@@ -797,6 +799,7 @@ let groundsHarm = true, groundsNoCd = false, groundsInf = false, groundsGhosts =
 /** The training options in force: the host's (a guest reads them off the room), the ghost's own solo. */
 export const selectedTrainingOpts = (): TrainingOpts =>
   isGuest() ? readTrainingOpts(session.topts)
+    : warTableChosen() && warMode() === 'challenge' ? readTrainingOpts({ trial: 'gauntlet', challenge: warChallenge() })
     : warTableChosen() && warMode() !== 'custom' ? readTrainingOpts({ trial: warMode() })
     : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts, ...(warTableChosen() ? { knobs: warKnobs() } : {}) };
 /** The lobby's choice changed off this module (the war table's knobs): the lobby and the guests shown. */
@@ -1500,11 +1503,15 @@ function showTrialEnd(trial: NonNullable<RunSummary['trial']>, kills: number): v
   clearReveal();
   const clock = trialClock(trial.t), where = BIOMES[trial.biome].title;
   const counts = trial.mode === 'survival' || trial.won;
+  const challenge = isChallenge(trial.mode) ? CHALLENGES[trial.mode] : null;
   const t = $('.sm-title', box);
   t.textContent = trial.record ? 'New Record!' : trial.mode === 'survival' ? 'Survival Over'
-    : trial.won ? 'Gauntlet Cleared' : 'The Gauntlet Holds';
+    : challenge ? (trial.won ? 'Challenge Cleared' : 'The Challenge Holds')
+      : trial.won ? 'Gauntlet Cleared' : 'The Gauntlet Holds';
   t.classList.toggle('dead', !counts);
   const said = trial.mode === 'survival' ? `You held out for <b>${clock}</b> in ${where}.`
+    : challenge ? (trial.won ? `${challenge.name}: all ${TRIAL.gauntlet.waves} waves cleared in <b>${clock}</b> in ${where}.`
+      : `${challenge.name} ends on wave ${trial.reached} of ${TRIAL.gauntlet.waves}. Only a cleared challenge sets a time.`)
     : trial.won ? `All ${TRIAL.gauntlet.waves} waves cleared in <b>${clock}</b> in ${where}.`
       : `Fallen on wave ${trial.reached} of ${TRIAL.gauntlet.waves}. Only a cleared gauntlet sets a time.`;
   const best = trial.before === null ? (counts ? ' The first time on this board.' : '')

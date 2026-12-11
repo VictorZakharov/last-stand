@@ -15,6 +15,7 @@ import { heroReading } from './heroReading';
 import { handsEmptied, mapPoseOf } from './heldMap';
 import { watchBody } from './models/anatomy';
 import { G } from '../state';
+import { challengeRules } from '../game/warTable';
 import { CLASSES } from '../data/classes/index';
 import { buildModel, modelSteps } from './models/index';
 import { headFor, headOfPreset, presetOfHead } from './models/head';
@@ -898,8 +899,11 @@ export class Player {
     // the shot remembered from a press while busy: drawn now, and loosed at once if its key is up again (a tap)
     if (this.queued && !this.casting && !this.channel) this.castQueued();
     const busy = !!(this.casting || this.channel);
+    // (a challenge of basic attacks alone: the left button's skill, the rest locked, data/challenges.ts)
+    const basicOnly = !!challengeRules()?.basicOnly;
     for (const key of SKILL_KEYS) {
       if (this.heldOffByUI(key)) continue;
+      if (basicOnly && key !== 'mouse0') { if (wasPressed(key) && this.skillAt(key)) this.lockedSkill(); continue; }
       const pressed = wasPressed(key);
       if (!isDown(key) && !pressed) continue;
       const skill = this.skillAt(key);
@@ -1434,6 +1438,14 @@ export class Player {
     sfx.denied(why);
   }
 
+  /** a skill pressed that a challenge locks (basic attacks only): said over him, now and then */
+  private lockedSkill(): void {
+    if (!this.local || G.time - this.lastNoTarget < 1.2) return;
+    this.lastNoTarget = G.time;
+    sfx.denied('cooldown');
+    floatText(this.pos.x, 2.6, this.pos.z, 'Basic attacks only', 'info', '#e8d9b0');
+  }
+
   /** a skill that needs something to cast at (a mark, a foe) found nothing */
   private noTarget(): void {
     if (G.time - this.lastNoTarget < 1.2) return;
@@ -1572,7 +1584,8 @@ export class Player {
   /** Health regeneration, hit flash, block recovery and the ward's timer. */
   private tickVitals(dt: number): void {
     // (twice as quick at a full Frenzy, three times at Unchained's most: combat/frenzyRules.ts `regenAt`)
-    const regen = this.stats.lifeRegen * regenAt(this.frenzy, unchained(this));
+    // (none under a challenge that gives no Health back, data/challenges.ts)
+    const regen = challengeRules()?.noHeal ? 0 : this.stats.lifeRegen * regenAt(this.frenzy, unchained(this));
     this.life = Math.min(this.stats.maxLife, this.life + regen * dt);
     this.hitT = Math.max(0, this.hitT - dt * 4);
     this.blockCd = Math.max(0, this.blockCd - dt);
@@ -1864,7 +1877,7 @@ export class Player {
   }
 
   heal(amount: number, silent = false): void {
-    if (!this.alive) return;
+    if (!this.alive || challengeRules()?.noHeal) return;
     const before = this.life;
     this.life = Math.min(this.stats.maxLife, this.life + amount);
     if (this.local) countHealed(this.life - before);

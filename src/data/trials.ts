@@ -5,6 +5,7 @@
 // clear. Both are training runs (game/run.ts, `TrainingOpts.trial`): no loot or score, the shades' blows always land,
 // no cheats; a party plays them together, every hero on the clock. game/trials.ts runs them, ui/warTable.ts offers them.
 import type { BiomeId } from './biomes';
+import { isChallenge, type ChallengeId } from './challenges';
 
 /** A timed mode's id. */
 export type TrialId = 'survival' | 'gauntlet';
@@ -53,22 +54,27 @@ export const TRIAL = { survival: { every: 40 }, gauntlet: { waves: 10 }, between
 /** A time on a mode's board: how long (s), when it was set (ms since the epoch), who fought beside him (their names),
  *  the wave or level reached and the foes slain. */
 export interface TrialRecord { t: number; at: number; with: string[]; reached: number; kills: number }
-/** A hero's times, by mode and battleground (`survival:forest`). */
+/** A board: a timed mode's, or a challenge's (data/challenges.ts), each kept apart on every battleground. */
+export type BoardId = TrialId | ChallengeId;
+/** Whether `id` names a board. */
+export const isBoard = (id: unknown): id is BoardId => TRIAL_IDS.includes(id as TrialId) || isChallenge(id);
+
+/** A hero's times, by board and battleground (`survival:forest`, `giants:crypt`). */
 export type TrialRecords = Record<string, TrialRecord[]>;
 
-/** The key a mode's times on a battleground are kept under. */
-export const trialKey = (mode: TrialId, biome: BiomeId): string => `${mode}:${biome}`;
+/** The key a board's times on a battleground are kept under. */
+export const trialKey = (mode: BoardId, biome: BiomeId): string => `${mode}:${biome}`;
 
-/** Whether time `a` beats time `b` on mode `mode`'s board: survival's longer, the gauntlet's shorter. */
-export const beats = (mode: TrialId, a: number, b: number): boolean => (mode === 'survival' ? a > b : a < b);
+/** Whether time `a` beats time `b` on board `mode`: survival's longer, the gauntlet's and every challenge's shorter. */
+export const beats = (mode: BoardId, a: number, b: number): boolean => (mode === 'survival' ? a > b : a < b);
 
 /** `m`'s times as a profile holds them, cleaned (anything else dropped): each mode's best `TRIAL.kept`, best first. */
 export function readTrialRecords(m: unknown): TrialRecords {
   const out: TrialRecords = {};
   if (!m || typeof m !== 'object') return out;
   for (const [key, list] of Object.entries(m as Record<string, unknown>)) {
-    const mode = key.split(':')[0] as TrialId;
-    if (!TRIAL_IDS.includes(mode) || !/^[a-z]+:[a-z]+$/.test(key) || !Array.isArray(list)) continue;
+    const mode = key.split(':')[0];
+    if (!isBoard(mode) || !/^[a-z]+:[a-z]+$/.test(key) || !Array.isArray(list)) continue;
     const kept = list.flatMap((x): TrialRecord[] => {
       const r = x as Partial<TrialRecord>;
       if (typeof r?.t !== 'number' || !Number.isFinite(r.t) || r.t <= 0) return [];
@@ -84,7 +90,7 @@ export function readTrialRecords(m: unknown): TrialRecords {
 }
 
 /** `list` sorted best first for mode `mode` (a copy). */
-export const bestFirst = <T extends { t: number }>(mode: TrialId, list: readonly T[]): T[] =>
+export const bestFirst = <T extends { t: number }>(mode: BoardId, list: readonly T[]): T[] =>
   [...list].sort((a, b) => (beats(mode, a.t, b.t) ? -1 : beats(mode, b.t, a.t) ? 1 : 0));
 
 /** `s` seconds as a clock reads them: 4:56, 1:02:10. */
