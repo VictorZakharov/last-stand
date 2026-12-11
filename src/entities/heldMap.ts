@@ -13,7 +13,7 @@ import type { Model } from '../types';
 import {
   layLeaves, leafPoint, leavesNode, putLeavesAway, type LaidLeaves, type MapLeaves,
 } from '../ui/villageMapLeaves';
-import { solveArm } from './models/armIK';
+import { recall, remembered, solveArm, type ArmMemory } from './models/armIK';
 import type { Hand } from './models/hands';
 import { holdSheet, SHEET_GRIP as GRIP } from './models/sheetHold';
 import { armsLayerOf, eyesSpace, fromScreen } from './viewModel';
@@ -61,21 +61,31 @@ const HOLD = tunable('mapHold', {
   in: [0, -0.04],
   // (each palm turned from his eyes towards the sheet's middle (rad), as a hand holding a sheet up to read faces
   // it partly: square to his eyes, each forearm was turned 103 to 109 degrees over, past the 90 a forearm turns,
-  // and the mage's skin wrung at the wrist (from the owner: "you dont see warped forearms or what ?"); and what
-  // the wrist's bend weighs in the elbow's choice: unweighed, a wrist bent 84 to 97 degrees mid-unfold)
-  roll: 0.5, wristW: 1,
-  // (where each elbow would rather be, from its shoulder (the eyes' space, the left arm's): down and out, beside
-  // the sheet; and what that's worth in the elbow's choice, in degrees of the wrist's bend from there to the far
-  // side of its reach: little while the closed packet comes up low before him, much from the sheet's being
-  // drawn apart on (`firm`, the shares of the way open between which it grows). Worth the arm solve's own 8
-  // throughout, the mage's and the ranger's elbows rose in before the chest as their hands turned with the
-  // leaves, to spare the wrists a few degrees, and for some nine frames of the unfolding both forearms lay
-  // across the frame's foot over the sheet's lower third, then jumped back out in one (from the owner: "ensure
-  // no slop like this, just for few frames but annoying"); at 40 they still swayed in for three. Worth 60 or
-  // more from the start, the ranger's left wrist was flexed 75 degrees (70 its range) and the fighter's right
-  // bent 42 to its thumb's side (30) as their hands first met the packet. The fighter's elbows have nowhere
-  // else to be, his arms all but at their reach: his never rose)
-  elbow: [-0.75, -1, 0.15], keep: [40, 100], firm: [0.4, 0.5],
+  // and the mage's skin wrung at the wrist (from the owner: "you dont see warped forearms or what ?"). The
+  // wrist's bend weighs nothing in the elbow's choice: the arm's ranges bound it. Weighed (1 a degree, from when
+  // the palm's slant was held and a wrist bent 84 to 97 degrees mid-unfold), it had the mage's and the ranger's
+  // elbows hang straight under their hands as the packet came up, to spare the wrists what the next four frames
+  // bent them by anyway, then swing 46 degrees out as it was stood up, 9 cm more in a frame than the one before)
+  roll: 0.5,
+  // (where each elbow would rather be: this far round the line from its shoulder to its wrist (rad), from
+  // straight under that line as his eyes see it out to the arm's own side, down and out beside the sheet; and what
+  // that's worth in the elbow's choice, in degrees of the arm's ranges passed from there to the far side of its
+  // circle. An angle on the circle, where the arm's ranges leave an elbow room the whole way from the packet's
+  // coming up to the sheet's lying flat (`lab ui --states villageMapElbows` maps that room frame by frame): as a
+  // way in the eyes' space ([-0.75, -1, 0.15]) it came out 24 degrees round with his hands low on the packet and
+  // 67 with them apart, in and out of that room. Each frame's elbow is solved afresh (`holdWith`). Worth the arm
+  // solve's own 8, the mage's and the ranger's elbows rose in before the chest as their hands turned with the
+  // leaves, and for some nine frames of the unfolding both forearms lay across the frame's foot over the sheet's
+  // lower third, then jumped back out in one (from the owner: "ensure no slop like this, just for few frames but
+  // annoying"). No weight cured it: worth 40 while the packet came up and 100 from the sheet's being drawn apart
+  // on, each elbow was seen 22 cm inside its wrist for a dozen frames, then 50 cm back out in one; at 200 they
+  // jumped 17 cm as the map went; at 400 the ranger's wrists were bent 63 degrees to their sides (30 their range).
+  // The fault was the palm's slant: `eased`. The fighter's elbows have nowhere else to be, his arms all but at
+  // their reach)
+  swivel: 0.96, keep: 100,
+  // (how far back from `roll` the palm's slant on the sheet may be eased while its leaf is turned edge on to his
+  // eyes (rad; none once the leaf lies flat): `holdWith`)
+  eased: 0.5,
 });
 /** what his right hand's hold has over his left's: lean (rad), in from its end (a share of a leaf) and up (m), and
  *  its thumb's way out (rad).
@@ -239,8 +249,6 @@ interface Hold {
   tip: number;
   lean: number;
   splay: number;
-  /** what its elbow's own place is worth in the arm's solve (`HOLD.keep`) */
-  keep: number;
 }
 
 /** Both hands' holds this frame, and how far the arms have left the class's own pose. */
@@ -249,6 +257,14 @@ interface Holds {
   right: Hold;
   weight: number;
 }
+
+const _held = new Vec3(), _from = new Vec3(), _along = new Vec3(), _under = new Vec3(), _aside = new Vec3();
+const _own = new Vec3();
+/** each arm's hold as last posed, for the lab's map of it (tools/lab/page/uiVillageMapSwivel.ts): its palm's slant
+ *  on the sheet (rad, towards the sheet's middle) and where its elbow would rather point (the world) */
+export const MAP_ARMS = { left: { slant: 0, pole: new Vec3() }, right: { slant: 0, pole: new Vec3() } };
+/** an arm that remembers no solve before */
+const NOTHING: ArmMemory = {};
 
 const _at = new Vec3();
 const smooth = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -278,8 +294,6 @@ function holdsOn(lies: LaidLeaves, state: MapLeaves, holds: Holds): Holds {
   const up = keyed(HOLD.up) * lies.half;
   const { left, right } = holds;
   left.tip = right.tip = fold.lean;
-  const firm = smooth((state.open - HOLD.firm[0]) / (HOLD.firm[1] - HOLD.firm[0]));
-  left.keep = right.keep = lerp(HOLD.keep[0], HOLD.keep[1], firm);
   left.turn = fold.turns[0] * HOLD.turned;
   leafPoint(lies, 0, inFrom, up, left.at);
   right.turn = fold.turns[last] * HOLD.turned;
@@ -320,6 +334,30 @@ function tipBack(way: Vec3, tip: number): void {
   way.z = near * Math.cos(tip) - up * Math.sin(tip);
 }
 
+/** The hand's own frame for a `palm` (its length back from the fingers `_fingers`, its back away from the palm's
+ *  way) into `_turn`, and the wrist that puts the sheet's edge at `held` in it into `_wrist`. */
+function seatHand(palm: Vec3, held: Vec3, reach: number, grip: Grip): void {
+  _down.copy(_fingers).negate();
+  _back.copy(palm).negate().addScaledVector(_down, palm.dot(_down)).normalize();
+  _across.crossVectors(_down, _back);
+  _turn.setFromRotationMatrix(_basis.makeBasis(_across, _down, _back));
+  _wrist.copy(held).addScaledVector(_across, -reach).addScaledVector(_fingers, -grip.end);
+  _wrist.addScaledVector(palm, -grip.board);
+}
+
+/** Where an elbow would rather point from its `shoulder` (the world), into `_pole`: `HOLD.swivel` round the line
+ *  from the shoulder to the `wrist`, from straight under that line as his eyes see it (`space`) out to the arm's
+ *  own side. */
+function poleFor(shoulder: Node, wrist: Vec3, space: Node, side: number): void {
+  shoulder.parent!.localToWorld(_from.copy(shoulder.position));
+  _along.copy(wrist).sub(_from).normalize();
+  _under.set(0, -1, 0).transformDirection(space.matrixWorld);
+  _under.addScaledVector(_along, -_under.dot(_along)).normalize();
+  _aside.crossVectors(_along, _under);
+  if (_aside.dot(_own.set(-side, 0, 0).transformDirection(space.matrixWorld)) < 0) _aside.negate();
+  _pole.copy(_under).multiplyScalar(Math.cos(HOLD.swivel)).addScaledVector(_aside, Math.sin(HOLD.swivel));
+}
+
 /** One arm taken to its `hold` on the sheet (the eyes' space of `space`), by `weight` of the way from the class's own
  *  pose, or from it swung down (`down`, its joints' turns so), its hand pinching the sheet there. The hold is
  *  solved from the class's own pose either way: solved from the arm swung down, it was turned another way. */
@@ -340,26 +378,41 @@ function holdWith(model: Model, space: Node, left: boolean, hold: Hold, weight: 
   tipBack(_palm, hold.tip);
   _fingers.transformDirection(space.matrixWorld);
   _palm.transformDirection(space.matrixWorld);
-  _palm.applyAxisAngle(_fingers, side * HOLD.roll);
-  // (the hand's own frame: its length back from the fingers, its back away from the palm's way)
-  _down.copy(_fingers).negate();
-  _back.copy(_palm).negate().addScaledVector(_down, _palm.dot(_down)).normalize();
-  _across.crossVectors(_down, _back);
-  _turn.setFromRotationMatrix(_basis.makeBasis(_across, _down, _back));
-  // (the wrist where that puts the sheet's lower edge in the hand: `grip.end` down it at the thumb's root, where the
-  // thumb goes round it, so its pad lies on the paper and the heel of the hand below it)
+  // (the wrist where the hold puts the sheet's lower edge in the hand: `grip.end` down it at the thumb's root, where
+  // the thumb goes round it, so its pad lies on the paper and the heel of the hand below it)
   const reach = hand.thumb.j[0].position.x * hand.vis.scale.x * scale;
-  space.localToWorld(_wrist.copy(hold.at));
-  _wrist.addScaledVector(_across, -reach).addScaledVector(_fingers, -grip.end).addScaledVector(_palm, -grip.board);
-  _pole.fromArray(HOLD.elbow);
-  _pole.x *= side;
-  _pole.transformDirection(space.matrixWorld);
+  space.localToWorld(_held.copy(hold.at));
+  // (the palm's slant on the sheet, about the fingers' way through the edge it holds: `HOLD.roll` with the leaf
+  // flat, and while the leaf is turned, anywhere from there back by `HOLD.eased` (to none: the palm flat on the
+  // leaf), the arm's solve choosing it with the elbow. A hand's hold on a sheet's edge leaves it that turn: the
+  // sheet slants in it. Held at `HOLD.roll` throughout, the places round its circle an elbow could be within the
+  // arm's ranges parted in two as the leaves were drawn apart: in under the sheet alone while they were still
+  // turned (the ranger's, frames 46 to 52 of the map's coming), out beside it alone from frame 64, and no place
+  // between that both had. So whatever the elbow's own place was worth, it jumped 50 cm from one to the other,
+  // and for a dozen frames before each forearm ran in under the sheet along the screen's foot, its wrist bent 60
+  // degrees (from the owner, of his gloved hand there: "can you see this ? lol"). Eased, the room out beside the
+  // sheet is there from the first frame the hold stands to the last, 45 to 60 degrees round, and the elbow stays
+  // in it: 13 cm out from its wrist at the least, no jump, no range passed, on every hero
+  // (tools/lab/page/uiVillageMapSwivel.ts maps it))
+  const free = 0.5 * HOLD.eased * Math.abs(Math.sin(hold.turn));
+  const slant = side * (HOLD.roll - free);
+  seatHand(_palm.applyAxisAngle(_fingers, slant), _held, reach, grip);
+  poleFor(shoulder, _wrist, space, side);
   _was[0].copy(shoulder.quaternion);
   _was[1].copy(elbow.quaternion);
   _was[2].copy(wrist.quaternion);
-  if (weight > 0.3) holdSheet(hand, grip.board / scale, GRIP.thick / scale, hold.splay, side * HOLD.roll);
-  const goal = { wrist: _wrist, hand: _turn, pole: _pole, shoulder: shoulder.position, free: true };
-  solveArm(joints, left, { ...goal, wristW: HOLD.wristW, keep: hold.keep });
+  const turns = free > 0 ? { axis: _fingers, range: free, at: _held } : undefined;
+  const goal = { wrist: _wrist, hand: _turn, pole: _pole, shoulder: shoulder.position, free: true, roll: turns };
+  // (solved afresh, the arm remembering no elbow before: a solve looks round its last elbow alone while the
+  // ranges hold there, and as his hands rose with the packet the elbow stayed where it had been, inside them)
+  const own = remembered(shoulder);
+  recall(shoulder, NOTHING);
+  const fit = solveArm(joints, left, { ...goal, glide: 1, keep: HOLD.keep });
+  recall(shoulder, own);
+  const said = left ? MAP_ARMS.left : MAP_ARMS.right;
+  said.slant = side * (slant + fit.roll);
+  said.pole.copy(_pole);
+  if (weight > 0.3) holdSheet(hand, grip.board / scale, GRIP.thick / scale, hold.splay, slant + fit.roll);
   if (weight >= 1) return;
   if (down) {
     _was[0].copy(down.shoulder);
@@ -371,8 +424,8 @@ function holdWith(model: Model, space: Node, left: boolean, hold: Hold, weight: 
 }
 
 const holdsNow: Holds = {
-  left: { at: new Vec3(), turn: 0, tip: 0, lean: 0, splay: 0, keep: 0 },
-  right: { at: new Vec3(), turn: 0, tip: 0, lean: 0, splay: 0, keep: 0 },
+  left: { at: new Vec3(), turn: 0, tip: 0, lean: 0, splay: 0 },
+  right: { at: new Vec3(), turn: 0, tip: 0, lean: 0, splay: 0 },
   weight: 0,
 };
 
