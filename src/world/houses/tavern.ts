@@ -193,7 +193,9 @@ export function build(group: Node): Room {
   // eat a piece, have it placed on the side of the board, see orange circles", where each side's catch stands now)
   const candleAt = CHESS_WHITE + Math.PI / 2;
   const [cx, cz] = [0.3 + Math.cos(candleAt) * CHESS_CANDLE, -0.2 + Math.sin(candleAt) * CHESS_CANDLE];
-  heldCandle(g, M, cx, TOP, cz, 0.16, CANDLE, -CHESS_WHITE);
+  // (finer than the room's, seen a foot off from the stools, its light higher over it: "cup need better work/more
+  // detail", Kenneth's of it)
+  heldCandle(g, M, cx, TOP, cz, 0.16, CANDLE, -CHESS_WHITE, true);
   TOP_THINGS.push({ x: cx, z: cz, room: HELD_CANDLE_ROOM }, { x: 0.3, z: -0.2, room: CHESS_BOARD_ROOM },
     ...takenSpots().map((at) => ({ ...at, room: CHESS_TAKEN_ROOM })));
   // --- barrels by the door, the party board beside it ---
