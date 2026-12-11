@@ -12,5 +12,5 @@ export const place = (): VillageObject => ({
   // (pointed at in the stair's mouth, stood at on the court before its top step)
   id: 'crack', use: 'enter', into: 'trials', at: [CRACK.x - s * 0.8, CRACK.z - c * 0.8],
   reach: 2.6, stand: [CRACK.x + s * CRACK_OUT, CRACK.z + c * CRACK_OUT],
-  label: 1.2, tall: 1.6, name: 'Sunken Stair', verb: 'Go down',
+  label: 1.2, tall: 1.6, name: 'Sunken Stair', verb: 'Descend',
 });

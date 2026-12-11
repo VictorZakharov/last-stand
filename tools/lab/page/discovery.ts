@@ -1,6 +1,6 @@
 // `lab discovery`: the Trials' discovery scenes played once for the player, not once a hero (round 25, Kenneth: "you
 // can only see it once, even if you switch characters"; src/game/discovered.ts). As a player meets them:
-// - the first hero holds E at the sunken door with the Sunken Key: the ruins' waking begins, and Space skips it;
+// - the first hero holds E at the sunken door with the Sunken Key: the ruins' waking begins, and E held skips it;
 // - another hero picked on the hero selection screen: without the quest he sees the ruins awake (lanterns lit, the
 //   door open: Kenneth's choice, round 25), the stair named the way down, and E says it's sealed to him, never that
 //   the door is sealed; with his own key in hand E opens the door at once, no cutscene, and takes him down; his
@@ -10,6 +10,7 @@
 // - the chamber woken by one hero shows awake to the next, his own `woke` unset, so its cutscene never begins;
 // - a browser with no list yet takes it from every hero's quest in every slot (a door opened, a chamber woken).
 // Its canary keeps the flag a hero's own (`DISCOVERY_CANARY.perHero`): the second hero's E must begin the cutscene.
+import { holdToSkip } from './sceneSkip';
 import type { Lab, Report } from './lab';
 import { stand } from './houses';
 import { G } from '../../../src/state';
@@ -70,7 +71,7 @@ async function turnKey(lab: Lab): Promise<Turned> {
   const began = wakingNow();
   if (began) {
     await lab.step(BEGIN);
-    await lab.press('Space');
+    await holdToSkip(lab, wakingNow);
     await lab.step(SETTLE);
   } else {
     await lab.until(() => G.arena.room === 'trials', SETTLE * 4, 'never').catch(() => undefined);

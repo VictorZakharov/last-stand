@@ -146,10 +146,10 @@ async function stairsWalked(lab: Lab): Promise<{ off: number; endZ: number; endY
 }
 
 /** What climbing the stair up found: how high he climbed and how far west, his feet off its slope at the worst, and
- *  the frames Climb out was out of his reach. */
+ *  the frames Ascend was out of his reach. */
 interface Climbed { up: number; x: number; off: number; outOfReach: number }
 
-/** W held up the stair up from the way up's stand, Climb out's reach read every frame; pictured from its top, over
+/** W held up the stair up from the way up's stand, Ascend's reach read every frame; pictured from its top, over
  *  his shoulder up it and back down it (Kenneth's round 17: "Allow to go up stairs a bit more"). */
 async function stairUpClimbed(lab: Lab, moments: Pictured[]): Promise<Climbed> {
   const out = villageObject('trialsOut');
@@ -180,12 +180,12 @@ function climbJudged(climbed: Climbed, lines: string[], problems: string[]): voi
   const steps = climbed.up / UP_STAIR.rise;
   lines.push(`up the stair up: ${steps.toFixed(1)} steps climbed, to x ${climbed.x.toFixed(2)} (its foot `
     + `${UP_STAIR.from}, the mist's edge ${most.toFixed(2)}), his feet at most ${climbed.off.toFixed(3)} m off it, `
-    + `Climb out out of reach ${climbed.outOfReach} frames`);
+    + `Ascend out of reach ${climbed.outOfReach} frames`);
   if (climbed.x > most + CLIMB_SHORT) problems.push(`up the stair up he stopped at x ${climbed.x.toFixed(2)}`);
   if (climbed.x < most - CLIMB_SHORT) problems.push(`up the stair up he went past the mist's edge, to x ${climbed.x.toFixed(2)}`);
   if (steps < UP_STAIR.climbed - 1.5) problems.push(`up the stair up he climbed ${steps.toFixed(1)} steps`);
   if (climbed.off > FEET_OFF) problems.push(`up the stair up his feet stood ${climbed.off.toFixed(3)} m off it`);
-  if (climbed.outOfReach) problems.push(`up the stair up Climb out was out of reach ${climbed.outOfReach} frames`);
+  if (climbed.outOfReach) problems.push(`up the stair up Ascend was out of reach ${climbed.outOfReach} frames`);
 }
 
 /** The chamber's new pieces pictured close up. */

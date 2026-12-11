@@ -20,6 +20,7 @@
 // Its canaries (`--canary asleep|beam|smooth|look|dance|head`): the chamber read as asleep drawn awake, the beam
 // moved off the hit by a quarter second, the clock read raw off the song, his head left alone, the shards woken one by
 // one with no dance, his head turned as round 22's: each must be caught.
+import { holdToSkip, pressSkipsNothing, skipSaid } from './sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3, type Mesh, type Node, type UnlitMaterial } from './sceneApi.ts';
 import { SCENE_STOW } from '../../../src/entities/floatPose';
@@ -562,7 +563,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   await lab.reduceMotion(true);
   moments.push(...await stillCut(lab, lines, problems));
   if (G.player.scenePose) problems.push('the hero kept his pose after the cutscene');
-  // --- for real: walked to the tunnel's mouth (by the game's own walk, as a click sends him), Space skips it ---
+  // --- for real: walked to the tunnel's mouth (by the game's own walk, as a click sends him), E held skips it ---
   await stand(lab, [0, TUNNEL.mouth + 2.6], Math.PI);
   await lab.step(SETTLE);
   G.player.walkTo = new Vec3(0, 0, TUNNEL.mouth - 3);
@@ -575,11 +576,12 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   if (began && !held) problems.push('the waking began with the hero free');
   if (!saved) problems.push('the waking left the chamber unsaved');
   await lab.step(SETTLE);
-  await lab.press('Space');
+  const pressKept = await pressSkipsNothing(lab, chamberWakingNow);
+  skipSaid(await holdToSkip(lab, chamberWakingNow), pressKept, lines, problems);
   await lab.step(SETTLE);
   const skipped = !chamberWakingNow(), freed = !G.player.seized;
-  lines.push(`Space: ${skipped ? 'skipped' : 'not skipped'}, the hero ${freed ? 'free' : 'held'}`);
-  if (!skipped || !freed) problems.push('Space never skipped the waking or let him go');
+  lines.push(`after the hold: ${skipped ? 'skipped' : 'not skipped'}, the hero ${freed ? 'free' : 'held'}`);
+  if (!skipped || !freed) problems.push('E held never skipped the waking or let him go');
   // --- alive ---
   await lab.step(SETTLE * 3);
   const alive = shownNow();

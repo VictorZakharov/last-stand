@@ -21,6 +21,8 @@
 // stair's lock let go; the clock read raw off the song; his head left as his own pose has it; the waiting song off
 // (the village's tune by the ruins); his head turned as round 22's, wide and at once; the rubble hidden as its span
 // begins, as it was: each must be caught.
+import { holdToSkip, pressSkipsNothing, skipSaid } from './sceneSkip';
+import { SCENE_SKIP } from '../../../src/game/sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { SCENE_STOW } from '../../../src/entities/floatPose';
@@ -53,7 +55,7 @@ import {
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 
 /** Which canary `lab ruinswake` plays, if one. */
-export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish';
+export type RuinsWakeCanary = 'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions { canary: RuinsWakeCanary | null }
 
@@ -362,6 +364,21 @@ async function motionCanary(lab: Lab, canary: 'smooth' | 'look' | 'wait' | 'head
 }
 
 /** `lab ruinswake`: the ruins dormant, the key's prompt, the cutscene's every shot, the ruins alive. */
+/** The skip's canary: a press skipping at once, as before round 27 (`SCENE_SKIP.onPress`), which the lone press
+ *  of Space must catch. */
+async function skipCanary(lab: Lab): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  SCENE_SKIP.onPress = true;
+  try {
+    const kept = await pressSkipsNothing(lab, wakingNow);
+    lines.push(`canary: a press skipping at once: ${kept ? 'missed' : 'caught'}`);
+    if (kept) problems.push('canary: a cutscene a press skips read as skipped by E held alone');
+  } finally {
+    SCENE_SKIP.onPress = false;
+  }
+  return { text: lines.join('\n'), problems };
+}
+
 export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const api = quest(), stair = RUINS_WAKE.stair;
@@ -472,7 +489,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   await lab.reduceMotion(true);
   moments.push(...await stillCut(lab, lines, problems));
   if (G.player.scenePose) problems.push('the hero kept his pose after the cutscene');
-  // --- for real: E held at the stair begins it, Space skips it ---
+  // --- for real: E held at the stair begins it, a press of Space alone skips nothing, E held skips it ---
   api.setRuins('key');
   await atStair(lab);
   await lab.step(SETTLE);
@@ -483,12 +500,16 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   if (!began) problems.push('E held with the key began no cutscene');
   if (G.arena.room === 'trials') problems.push('E held with the key took him straight down');
   await lab.step(BEGIN);
-  await lab.press('Space');
+  if (options.canary === 'skip') return skipCanary(lab);
+  const pressKept = await pressSkipsNothing(lab, wakingNow);
+  const skip = await holdToSkip(lab, wakingNow, undefined, 'ruinswake-skip');
+  skipSaid(skip, pressKept, lines, problems);
+  if (skip.picture) moments.push(skip.picture);
   await lab.step(SETTLE);
   const skipped = !wakingNow(), freed = !G.player.seized;
-  lines.push(`Space: ${skipped ? 'skipped' : 'not skipped'}, the hero ${freed ? 'free' : 'held'}, the door `
+  lines.push(`after the hold: ${skipped ? 'skipped' : 'not skipped'}, the hero ${freed ? 'free' : 'held'}, the door `
     + `${api.open() ? 'open' : 'shut'} for good`);
-  if (!skipped || !freed) problems.push('Space never skipped the cutscene or let him go');
+  if (!skipped || !freed) problems.push('E held never skipped the cutscene or let him go');
   if (!api.open()) problems.push('the cutscene left the door shut');
   await waitCheck(lab, lines, problems);
   // --- alive ---

@@ -24,7 +24,7 @@ import { STONE } from '../data/houses/trials';
 import { CAVE, WAKE_MUSIC, type TrackId } from '../data/music';
 import { liftScene, stageCamera, type Shot } from '../core/renderer';
 import { heldLook } from './shotsHeld';
-import { spendPress, wasPressed } from '../core/input';
+import { skipHeld, skipShown } from './sceneSkip';
 import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
 import { stoneSounds } from '../core/sounds/stone';
 import { burst, debris, smokePuff } from '../fx/particles';
@@ -43,8 +43,6 @@ export const CHAMBER_WAKING = { for: 55.49, back: 1.8 } as const;
 /** the beam's strike on the song (s: its onset there, measured) and how long it takes to reach its full (s); a
  *  harness's canary moves it (`lab chamberwake --canary beam`) */
 export const BEAM = { at: 34.011, rise: 0.35 };
-/** keys that skip it */
-const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 /** where it begins: within `near` m of the tunnel's mouth up its steps, and across it within `across` m */
 const AT_MOUTH = { near: 1.2, across: 3 } as const;
 /** where he peeks from (just inside the mouth), facing (rad: π faces the stone), and his walk out in legs, each from
@@ -245,6 +243,7 @@ function begin(saved: boolean): void {
     done: new Set(), lights: [], held: null, fed: null, look: null,
   };
   showUi(false);
+  skipShown(true);
 }
 
 /** The waking ended: the views given back with a glide, the hero let go where he stands, the panels back. */
@@ -466,9 +465,7 @@ function tick(dt: number): void {
     finish();
     return;
   }
-  const key = SKIP_KEYS.find((k) => wasPressed(k));
-  if (key && w.held === null) {
-    spendPress(key);
+  if (w.held === null && skipHeld()) {
     finish();
     return;
   }

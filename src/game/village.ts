@@ -627,7 +627,9 @@ export function updateVillage(dt = 0): void {
 function holdAt(o: VillageObject, dt: number): void {
   const byPointer = clickedDoor === o;
   const down = isDown('e') || touchHeld || byPointer;
-  if (!down) {
+  // (no door is held through a cutscene, which holds him: E held to skip the ruins' waking went on as the stair's
+  // hold, and took him down the moment it ended, round 27)
+  if (!down || G.player.seized) {
     heldOn = null;
     held = 0;
     return;

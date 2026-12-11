@@ -263,6 +263,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   AAA game feeling"), what a new size costs kept small where it's paid (texts drawn stretched, the scene's targets
   held, what's unseen left unstyled till the size stands, `sizeMoving`): read
   [`docs/agents/ui-resize.md`](../../docs/agents/ui-resize.md) before changing what a resize does.
+- `sceneSkipPanel.ts`: a cutscene's skip prompt (`game/sceneSkip.ts`): E's key cap and "Hold to skip" (on touch
+  "Hold the screen to skip", no cap) at the bottom right, a gold fill along its foot as it's held, in a layer of its
+  own (190). A cutscene hides the panels (`showPanels(false)`), so the kit shows that layer alone meanwhile
+  (`layerAlone` in `kit/panelLayers.ts`, `showLayers` in `kit/panel.ts`, as photo mode's `photoLayersOnly`).
+  `skipPrompt` reads it for the lab (`tools/lab/page/sceneSkip.ts`).
 - `scoreboard.ts`, `scoreboardSheet.ts`: the party's scores (Tab held, a button on touch) drawn by the engine
   (#1295: `check:kit` found it the last panel the page painted, its `lab ui` state passing with the board never
   opened). The markup is divs a row and a cell (a sheet lays out no table), written in place (`patched`: a

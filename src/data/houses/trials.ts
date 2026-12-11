@@ -27,7 +27,7 @@ export const HOUSE: House = {
   // some water wayyyy down, and ceiling should be a lot higher"; `half` is the island's reach, the cavern far wider)
   id: 'trials', name: CHAMBER.name, half: [16, 15], high: 46, zoom: { least: 0.75, most: 1.3 },
   way: { x: CRACK.x, z: CRACK.z, facing: CRACK.facing },
-  out: { name: 'Way up', verb: 'Climb out', at: CLIMB.at, stand: CLIMB.stand },
+  out: { name: 'Way up', verb: 'Ascend', at: CLIMB.at, stand: CLIMB.stand },
   inside: ARRIVE,
   objects: () => [
     { id: 'trialStone', use: 'trialStone', at: [STONE.x, STONE.z], reach: 3.6, stand: [STONE.x, STONE.z + 3.1],

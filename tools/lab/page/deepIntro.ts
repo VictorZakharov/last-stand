@@ -7,13 +7,14 @@
 // - its camera: each shot's guardians in frame and the eye well off them and over the floor, moving no more than
 //   `SLOW` m a frame within a shot, its frame never near black and each guardian it's on seen in it (`shotFrames.ts`:
 //   the frame drawn with it shown against hidden), a picture at each shot's middle;
-// - then again with less motion, its shots still; and again skipped by Space part way: over at once, every guardian
+// - then again with less motion, its shots still; and again skipped by E held part way: over at once, every guardian
 //   lit and the fight on.
 // - and from the moment the way down has gone black to the intro's first frame, no frame lit (round 24, Kenneth: "it
 //   should not show the character view at all, it should go right to the cutscene"): the way lit the screen on his
 //   own view for a second before the intro took the camera, so its first frame was his, not its first shot's.
 // Its canary starts the fight's clock with the intro (`INTRO_HOLD.oldClock`), so the first Sentinel wakes through it,
 // and lights the way down before the intro as before round 24 (`INTRO_HOLD.lateCut`): both must be caught.
+import { holdToSkip, skipSaid, type SkipRead } from './sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
@@ -135,6 +136,9 @@ function judgedCut(name: string, cut: Cut, lines: string[], problems: string[]):
   if (!cut.firstOnShot) problems.push(`${name}: the intro's first frame not on its first shot under the black`);
 }
 
+/** the last skip's hold, said by the skip's run */
+let lastSkip: SkipRead | null = null;
+
 /** One run of the intro read frame by frame (`skipAt`: Space pressed that many frames in). */
 async function readIntro(lab: Lab, label: string, skipAt: number | null, moments: Pictured[]): Promise<Read> {
   const all = guardians();
@@ -149,7 +153,7 @@ async function readIntro(lab: Lab, label: string, skipAt: number | null, moments
   const pictured = new Set<number>();
   const woken = new Set<number>();
   while (introOn() && read.frames < WAIT_FRAMES) {
-    if (skipAt !== null && read.frames === skipAt) await lab.press('Space');
+    if (skipAt !== null && read.frames === skipAt) lastSkip = await holdToSkip(lab, introOn, kept);
     await lab.step(1, kept);
     await letBrowserGo();
     read.frames++;
@@ -243,10 +247,13 @@ async function skipRun(lab: Lab, seen: Seen, lines: string[], problems: string[]
     return;
   }
   judgedCut('the skip', lastCut, lines, problems);
+  lastSkip = null;
   await readIntro(lab, 'trialintro-skip', SKIP_AT, seen.moments);
+  if (lastSkip) skipSaid(lastSkip, null, lines, problems);
+  else problems.push('the skip: E was never held');
   const lit = guardians().map(litOf);
   const on = TRIAL.on, seconds = (SKIP_AT + 1) / 60;
-  lines.push(`skipped by Space ${seconds.toFixed(2)} s in: over ${!introOn()}, the fight on ${on}, lit `
+  lines.push(`skipped by E held from ${seconds.toFixed(2)} s in: over ${!introOn()}, the fight on ${on}, lit `
     + `${lit.map((share) => share.toFixed(2)).join(', ')}`);
   if (introOn() || !on || lit.some((share) => share < LIT)) problems.push('the skip: not over, lit and on');
 }

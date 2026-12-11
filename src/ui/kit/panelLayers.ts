@@ -50,5 +50,12 @@ export function layer(z: number): Panel {
   return made;
 }
 
+/** the one layer drawn while the UI is hidden (a cutscene's skip prompt, `ui/sceneSkipPanel.ts`), or none */
+let alone: number | null = null;
+/** The layer at `z` the only one drawn while the panels are hidden (a cutscene's: `showPanels(false)`), or none. */
+export function layerAlone(z: number | null): void { alone = z; }
+/** The layer drawn alone while the panels are hidden, or none. */
+export const layerAloneNow = (): number | null => alone;
+
 /** Every layer made so far, with its z. */
 export const everyLayer = (): [number, Panel][] => [...layers.entries()];

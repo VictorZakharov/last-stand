@@ -6,7 +6,7 @@
 // chamber and the views have the camera again. On every frame of a shot, his chest and the stone must stand in the
 // frame clear of its edges (`EDGE`) and the camera wide of him (`WIDE`); at the strip's moments he must show (the frame
 // with him hidden differs from the frame as played: nothing between the camera and him). Given back, the camera must
-// glide into his own view, never jump (`JUMP` a frame). Then both again, skipped by Space part way: the rise goes
+// glide into his own view, never jump (`JUMP` a frame). Then both again, skipped by E held part way: the rise goes
 // straight to the dark, the throw straight to his own view, gliding. Run it for each hero (`--class`) and both
 // screens (`--screens 1920x1080@1,844x390@3`). Its canary puts the old shots back (close beside him, cut back to the
 // views at the end), and the camera must be read too close and the end a jump. Round 19's return: lit on the stone
@@ -18,6 +18,7 @@
 // every frame of both ways, the stone's shards' orbits and spins and its black hole's turns are held to the one cap
 // on its turns and to a smooth ease (`stoneTurns.ts`); `--turns` reads that alone (no pictures, no skip), and
 // `--turns --canary` plays the turns as they were (`STONE_TURN_OLD`), which must read over the cap.
+import { holdToSkip } from './sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
 import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
 import { Vec3 } from './sceneApi.ts';
@@ -201,7 +202,7 @@ async function readWay(lab: Lab, seen: Seen, read: Read, done: () => boolean, la
   due: (() => string | null) | null, skip: (() => boolean) | null): Promise<number> {
   let frames = 0;
   for (; frames < WAY_FRAMES && !done(); frames++) {
-    if (skip?.()) await lab.press('Space');
+    if (skip?.()) await holdToSkip(lab, () => !!wayStep() && !done(), kept);
     await lab.step(1, kept);
     // (the Deep readied under the dark, on the browser's time: the way holds dark till it's done)
     await letBrowserGo();
@@ -383,7 +384,7 @@ function judgeEmerge(seen: Seen, e: Emerge, canary: boolean): void {
   if (e.turns > LIGHT_TURNS) seen.problems.push(`the return: the light on him turned ${e.turns} times, a flicker`);
 }
 
-/** Both ways again, each skipped by Space part way: the rise must go straight on to the dark, the throw to his own
+/** Both ways again, each skipped by E held part way: the rise must go straight on to the dark, the throw to his own
  *  view, gliding. */
 async function skipped(lab: Lab, seen: Seen): Promise<void> {
   if (!await begin(lab, seen)) return;
@@ -396,8 +397,8 @@ async function skipped(lab: Lab, seen: Seen): Promise<void> {
   const read = fresh();
   await readWay(lab, seen, read, () => !wayStep() || wayStep()!.kind !== 'rising', 'skip-there', null, skipRise);
   const after = wayStep()?.kind;
-  seen.lines.push(`the rise skipped by Space: on to ${after ?? 'nothing'}`);
-  if (after !== 'dark') seen.problems.push(`the rise skipped by Space went on to ${after ?? 'nothing'}, not the dark`);
+  seen.lines.push(`the rise skipped by E held: on to ${after ?? 'nothing'}`);
+  if (after !== 'dark') seen.problems.push(`the rise skipped by E held went on to ${after ?? 'nothing'}, not the dark`);
   if (!await leave(lab, seen)) return;
   pressed = false;
   const skipThrow = (): boolean => {
@@ -407,11 +408,11 @@ async function skipped(lab: Lab, seen: Seen): Promise<void> {
   };
   const backRead = fresh();
   await readWay(lab, seen, backRead, () => pressed && !wayStep(), 'skip-back', null, skipThrow);
-  if (wayStep()) seen.problems.push(`the throw skipped by Space: still ${wayStep()!.kind}`);
+  if (wayStep()) seen.problems.push(`the throw skipped by E held: still ${wayStep()!.kind}`);
   if (G.player.land > 0 || crackedNow() > 0) seen.problems.push(`the return skipped: left landed ${G.player.land.toFixed(2)}, `
     + `cracked ${crackedNow().toFixed(2)}`);
   await glideBack(lab, backRead);
-  seen.lines.push(`the return skipped by Space as the stone cracked: done, the camera given back moving ${backRead.jump.toFixed(2)} m a frame `
+  seen.lines.push(`the return skipped by E held as the stone cracked: done, the camera given back moving ${backRead.jump.toFixed(2)} m a frame `
     + 'at the most');
   if (backRead.jump > JUMP) seen.problems.push(`the throw skipped: the camera moved ${backRead.jump.toFixed(2)} m in a frame`);
 }

@@ -42,7 +42,8 @@ const ARCH = { half: 1.6, high: TUNNEL.high, flare: [MOUTH.half + 0.35, MOUTH.hi
 const CRACK = { half: 1.45, high: 3.1 };
 /** the mist the stair goes up into: how many veils hang across it, the first's x and how far apart (m), the first's
  *  strength and the last's (a share of white), how far up from the steps it lies thickest (m) and its colour */
-const MIST = { veils: 7, first: UP.from - 2.1, apart: 0.46, near: 0.16, far: 0.95, low: 1.3, color: 0xd6ecff } as const;
+// (round 27, Kenneth of the stair's head: "also too bright", a white hole: its last veil 0.95 strong, now 0.32)
+const MIST = { veils: 7, first: UP.from - 2.1, apart: 0.46, near: 0.08, far: 0.32, low: 1.3, color: 0xd6ecff } as const;
 /** samples along the way (m apart) and round the arch (round 15: at 0.22 and 18, its facets read as big flat planes
  *  in the lantern's light, Kenneth's 330 "walls in tunnel need work") */
 const ALONG = 0.15, ROUND = 30;
@@ -510,7 +511,8 @@ function misted(g: Geometry): Geometry {
   const p = g.attributes.position, c = g.attributes.color;
   for (let i = 0; i < p.count; i++) {
     const lit = ease(UP.from - 0.6, UP.from - UP_RUN + 0.4, p.getX(i));
-    c.setXYZ(i, c.getX(i) * (1 + 1.3 * lit), c.getY(i) * (1 + 1.6 * lit), c.getZ(i) * (1 + 2.1 * lit));
+    // (round 27: half as pale as before, the steps read up into the mist)
+    c.setXYZ(i, c.getX(i) * (1 + 0.65 * lit), c.getY(i) * (1 + 0.8 * lit), c.getZ(i) * (1 + 1.05 * lit));
   }
   return g;
 }
@@ -616,7 +618,7 @@ function caps(way: WayPoint[], tops: WallTops): Geometry {
 
 /** the mist over the stair up as seen from above: how many layers, the first's height over the steps and how far apart
  *  (m), where along the stair it begins (x) and its strength there and at the passage's end */
-const MIST_ABOVE = { layers: 3, low: 0.25, apart: 0.55, from: UP.from - 1.2, near: 0.05, far: 0.75 } as const;
+const MIST_ABOVE = { layers: 3, low: 0.25, apart: 0.55, from: UP.from - 1.2, near: 0.05, far: 0.45 } as const;
 
 /**
  * The mist the stair goes up into, as the eye over it sees it (Kenneth's 364: from above "all ahead of the hero is

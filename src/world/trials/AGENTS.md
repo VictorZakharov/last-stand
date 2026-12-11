@@ -216,8 +216,13 @@ very tall, its edge guarded but the drop plain).
   `trials-towers` pictures two bunches from back on the island, up 10 m (from 2 m past the rim the nearest filled
   the frame like the wall), and `trials-towers-eye` the same from the rim at a man's eyes.
 - **Lights: 10 point lights, 2 casting** (the shaft's key from 26 m up, and one over the stone), the rest the stone's
-  glow and foot, four crystal clusters on the floor, one lantern at the rim (the others on their posts unlit) and
-  the tunnel's bend lantern (orange, 20 strong over 12 m, reaching the stair up at its end). The far lamps are emissive alone.
+  glow, four crystal clusters on the floor, both lanterns at the rim and the tunnel's bend lantern (orange, 20 strong
+  over 12 m, reaching the stair up at its end); the Deep, with no tunnel, lights the runes at the stone's foot in its
+  place. Round 27 (Kenneth: "Why only 1 light? Make sure they all emit light"; and the stone "too bright"): the second
+  rim lantern took the foot light's place, whose cyan blotched the altar's tiers, and the stone's glow went from 22 and
+  20 to 8 and 6 (`GLOW_LIGHT`); the stair up's mist from 0.95 to 0.32 at its last veil, its steps half as pale
+  (`MIST`, `misted`): it read as a white hole. `lab trialglow` reads both spots as the player sees them. The far
+  lamps are emissive alone.
 - **The kerb** (round 15, 11: "more obvious where you can and where you cant go"): a ring of low dressed blocks
   (`KERB` in houses/trials.ts, `dressedBlock`) along the guard, 0.3 m outside it, gaps at the crevices and a share
   missing, so the line he stops at is drawn on the floor.

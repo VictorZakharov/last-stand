@@ -9,6 +9,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { drawFrame, pixelLight, type Canvas } from './light';
 import { intoChamber } from './trialTunnel';
+import { chamberSpots } from './chamberBright';
 import { G } from '../../../src/state';
 import { holdAdaptation } from '../../../src/core/renderer';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
@@ -178,5 +179,6 @@ export async function trialGlow(lab: Lab, options: TrialGlowOptions): Promise<Re
     setFreeCam(false);
   }
   await lab.step(2);
+  await chamberSpots(lab, group, options.canary, lines, problems, moments);
   return { text: lines.join('\n'), problems, moments };
 }

@@ -31,7 +31,7 @@ import { VILLAGE_OBJECTS } from '../data/village';
 import { CHAMBER } from '../data/trials';
 import { liftScene, stageCamera, type Shot } from '../core/renderer';
 import { heldLook } from './shotsHeld';
-import { spendPress, wasPressed } from '../core/input';
+import { skipHeld, skipShown } from './sceneSkip';
 import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
 import { stoneSounds } from '../core/sounds/stone';
 import { burst, col, debris, particles, smokePuff } from '../fx/particles';
@@ -63,8 +63,6 @@ const PARTY_NEAR = 40, FADE = { in: 0.05, out: 1.2 } as const;
  *  game is paused, and never cued, so nothing (a quest's state changed, the pause let go) starts it again from its
  *  top. Kept decoded within `ready` m, and while the key's in his hand. `off` is a harness's (round 22's silence). */
 export const RUINS_WAIT_AT = { near: 28, leave: 32, ready: 64, fade: { in: 2, out: 1 }, off: false };
-/** keys that skip it */
-const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 
 /** A point of the world in the stair's frame (`world`'s inverse). */
 const inStair = (at: Vec3, into: Vec3): Vec3 => {
@@ -238,6 +236,7 @@ function begin(hero: Player, own: boolean): void {
     done: new Set(), lights: [], held: null, fed: null, own, look: null,
   };
   showUi(false);
+  skipShown(true);
 }
 
 /** The waking ended: the views given back with a glide, the hero let go, the panels back, the ruins awake, and the
@@ -639,9 +638,7 @@ function tick(dt: number): void {
   labelDoor();
   const w = waking;
   if (!w) return;
-  const key = SKIP_KEYS.find((k) => wasPressed(k));
-  if (key && w.held === null) {
-    spendPress(key);
+  if (w.held === null && skipHeld()) {
     finish();
     return;
   }

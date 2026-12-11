@@ -18,14 +18,13 @@ import { TRIAL_ARENA } from '../data/trials';
 import { DEEPSTONE_LIGHT } from '../data/foes/deepstone';
 import type { Enemy } from '../entities/enemy';
 import { darkenFrame, stageCamera, type Shot } from '../core/renderer';
-import { spendPress, wasPressed } from '../core/input';
+import { skipHeld, skipShown } from './sceneSkip';
 import { flash } from '../fx/lights';
 import { TRIAL } from './trialState';
 import { showUi } from './trialRise';
 
-/** how long it plays (s), how long the views take the camera back (s), and the keys that skip it */
+/** how long it plays (s), and how long the views take the camera back (s); E held skips it (`sceneSkip.ts`) */
 export const INTRO = { for: 7.2, back: 1.6, fadeIn: 1.0 };
-const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 
 /** A shot: when it starts (s), the eye moved from and to and what it looks at from and to, each as a place round the
  *  stone (rad from the way in, m out, m up), and its lens. */
@@ -101,6 +100,7 @@ export function playIntro(sentinels: Enemy[], deepstone: Enemy, done: () => void
   G.player.seize(INTRO.for + 1);
   G.player.inScene = true;
   showUi(false);
+  skipShown(true);
   updateIntro();
 }
 
@@ -108,10 +108,9 @@ export function playIntro(sentinels: Enemy[], deepstone: Enemy, done: () => void
 export function updateIntro(): void {
   const p = playing;
   if (!p) return;
-  const key = SKIP_KEYS.find((k) => wasPressed(k));
-  if (key) spendPress(key);
+  const skip = skipHeld();
   const t = G.time - p.began;
-  if (key || t >= INTRO.for) {
+  if (skip || t >= INTRO.for) {
     finish(p);
     return;
   }

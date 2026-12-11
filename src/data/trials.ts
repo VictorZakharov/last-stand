@@ -66,7 +66,7 @@ export const TRIALS_QUEST = {
   unlock: 'Unlock the Sunken Door with the Sunken Key',
   unlockHint: 'The door at the foot of the sunken stair, in the ruins behind the hall of heroes',
   /** the step, while it's to do and once it's done */
-  step: 'Go down the sunken stair in the ruins behind the hall of heroes',
+  step: 'Descend the sunken stair in the ruins behind the hall of heroes',
   stepDone: 'You found the Stone Chamber',
   /** what's next once the chamber is found: the trial's fight */
   next: 'Touch the stone in the chamber and outlast its guardians',

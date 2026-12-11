@@ -3,7 +3,7 @@ import { asText, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish'];
+const CANARIES = ['dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish', 'skip'];
 
 /** `lab ruinswake`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -20,7 +20,9 @@ export default {
     + 'reads the clock raw, `look` leaves his head alone, `wait` turns the ruins\' waiting song off, '
     + '`head` turns his head as round '
     + '22 did, `frame` turns every camera away and darkens the frame, `stow` puts his gear away by the pose\'s weight '
-    + 'alone, `vanish` hides the rubble as it was: each must be caught. Round 26: the rubble floating out of the stair, '
+    + 'alone, `vanish` hides the rubble as it was, `skip` lets a press skip it at once: each must be caught. '
+    + 'Round 27: a press of Space alone skips nothing, E held skips it, its prompt drawn and filling. '
+    + 'Round 26: the rubble floating out of the stair, '
     + 'read frame by frame by the cutscene\'s clock: never hidden on its way, turning under the stone\'s cap, its '
     + 'steps smooth, never through the stair\'s walls, and by its end out of the stair and its door and resting on '
     + 'what\'s under it; the ruins alive pictured at noon too, from the court, the door and above',

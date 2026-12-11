@@ -18,7 +18,7 @@
 // clock. Round 18 (Kenneth: "Its too zommed in, cant quite see the full pictue, its like a cutseen right of sorts"):
 // both ways are shots of a short cutscene, wide on him and the stone together and turning slowly round them
 // (`RISE_SHOT`, `THROWN_SHOT`), the way back's eased into his own view at its end, never cut; Space, Enter or a click
-// skips either (`SKIP_KEYS`). The camera is this game's own: in co-op each player's is his. Round 19 (the return as a
+// skips either (E held, `sceneSkip.ts`). The camera is this game's own: in co-op each player's is his. Round 19 (the return as a
 // cinematic): lit on the stone whole, its cracks spread glowing over it as it shudders and the light at it swells
 // (`EMERGE`, `crackStone`), then it bursts, shards and dust thrown out of it, and he's thrown out to land on a knee
 // and a fist (`Player.land`, entities/landPose.ts), dust round him, and rises; one swell of light, never a flash.
@@ -28,7 +28,8 @@ import type { RoomId } from '../data/houses';
 import { STONE } from '../data/houses/trials';
 import { CHAMBER } from '../data/trials';
 import { darkenFrame, faceCamera, settleCamera, showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
-import { spendPress, wasPressed } from '../core/input';
+import { skipHeld, skipShown } from './sceneSkip';
+import { showSkip } from '../ui/sceneSkipPanel';
 import { stoneSounds } from '../core/sounds/stone';
 import { cutWaySounds, playWaySound } from '../core/sounds/trialWay';
 import { particles, col } from '../fx/particles';
@@ -91,7 +92,6 @@ export function holdOldShots(on: boolean): void {
 /** how far off him the old shot stood (m) */
 const OLD_SHOT_FAR = 5;
 /** what skips the way's shots: straight to the dark, or (coming back) to his own view */
-const SKIP_KEYS = ['space', 'enter', 'mouse0'] as const;
 /** The light held on him as he rises (a pooled one, its slot held till he's let down): its strength and reach (m),
  *  and how far before his chest it stands, toward the camera (m): up in the cavern's dark he was a black shape. */
 const RISE_LIGHT = { strength: 16, reach: 6, before: 1.4 };
@@ -146,6 +146,7 @@ const hidden = new Map<HTMLElement, string>();
 /** The page's panels, the world's labels and the engine's panels gone (`on` false) or back (every cutscene's:
  *  game/ruinsWake.ts's too). */
 export function showUi(on: boolean): void {
+  if (on) skipShown(false);
   showOverlays(on);
   showPanels(on);
   if (!on) {
@@ -524,10 +525,12 @@ function finishDark(w: Way): void {
 /** Whether a skip was pressed on a shot (Space, Enter, a click), the way taken past it: the rise straight on to the
  *  dark, the throw back to his own view. The press is spent, so it casts or uses nothing. */
 function skipped(w: Way): boolean {
-  const key = SKIP_KEYS.find((k) => wasPressed(k));
   const back = w.step.kind === 'cracking' || w.step.kind === 'thrown' || w.step.kind === 'landed';
-  if (!key || (w.step.kind !== 'rising' && w.step.kind !== 'drawn' && !back)) return false;
-  spendPress(key);
+  if (w.step.kind !== 'rising' && w.step.kind !== 'drawn' && !back) {
+    showSkip(null);
+    return false;
+  }
+  if (!skipHeld()) return false;
   // (its sound cut cleanly with it: the suck's climax or the burst would land on nothing)
   cutWaySounds();
   if (back) {

@@ -159,6 +159,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   10 or 20 ms a frame, and every flying stone juddered (round 22, Kenneth: "the stones are janky"; `lab ruinswake`
   read 95% of a step in its worst second difference, 10% now, `lab chamberwake`'s rising tower 63%, 2% now).
   `SCENE_CLOCK.raw` is the canary's.
+- `sceneSkip.ts`: every cutscene (the ruins' waking, the chamber's, the Deep's intro, the way to the Trial and
+  back) is skipped by E held `SKIP_HOLD` (0.9 s, the doors' hold) through, a finger held anywhere on touch (round
+  27, Kenneth: "hold E to skip, with a Skip prompt"): one press of Space, Enter or a click skipped each before, and a
+  press meant for something else lost a scene seen once. A hold begins only with a press within the scene (the
+  ruins' waking is begun by E held at the stair). Its prompt is `ui/sceneSkipPanel.ts`, shown from the scene's
+  start (`skipShown`) and put away by `showUi(true)`. `SCENE_SKIP.onPress` is `lab ruinswake --canary skip`'s.
 - `spectate.ts`: the free camera rises on Space and sinks on Ctrl (`RISE` 6 m/s, at most `HIGHEST` 30 m over where it starts, never under it), as a hero's keys would (from play: "spectator camera should be like normal movement, Ctrl down, space up... WSAD"). Ctrl+W, Ctrl+S and Ctrl+D while sinking are the browser's own shortcuts where it isn't full screen: not taken from it. `lab coop`'s watched run holds Space, then Ctrl.
 - `talkCam.ts`: the camera and the pace while a talk with one of the village's folk is up (`G.talkFace`, set
   from the talk's object by ui/screens/talk/talk.ts, read by `lab talk`): in first person the look eases onto his face
@@ -190,8 +196,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   as a `dormant` action, its `deepstoneComes` waking the one there), three slow shots (`SHOTS`: high over each
   side's pair, as from the ring's height every eye had a column in the way, then low under the Guardian), each
   guardian's eyes and runes kindled in turn (`KINDLE`, `brain.kindle`, which its model's slit reads) and a soft
-  flash on it, then the fight's clock begun (`fightBegins`: the first wake `firstWake` after it). Space, Enter or a
-  click skips it, every guardian lit; with less motion its shots are still. The Deep's music plays through it
+  flash on it, then the fight's clock begun (`fightBegins`: the first wake `firstWake` after it). E held skips it
+  (`sceneSkip.ts`), every guardian lit; with less motion its shots are still. The Deep's music plays through it
   (`TRIAL.intro`). An action's cleanup runs only when it's cut short, so the Guardian's entrance lets it be struck
   by an event at its end too: spawned at its coming, its spawn's end had done it. `lab trialintro` (`--canary`: the
   fight's clock from the intro's start, `INTRO_HOLD.oldClock`). Round 24 (Kenneth: "it should not show the character
@@ -242,8 +248,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   as he lands, his light held on him through it (in the chamber's dark he landed a black shape). Every shot is kept
   within 13 m of the island's middle (`keepOverIsland`: the cavern's walls stand 47 m out). At its end the views
   take the camera back over `THROWN_SHOT.back` (1.8 s, `stageCamera`'s `backFor`): a view switch's 0.45 s moved
-  it 1.07 m in a frame from a shot 8 m off, the old way's cut a jump of metres. Space, Enter or a click skips either
-  (`skipped`, the press spent): the rise straight to the dark, the throw to his own view by the same glide. The camera
+  it 1.07 m in a frame from a shot 8 m off, the old way's cut a jump of metres. E held skips either
+  (`skipped`, `sceneSkip.ts`): the rise straight to the dark, the throw to his own view by the same glide. The camera
   is this game's own, so in co-op each player watches his. `npm run lab -- trialshots` (each `--class`, `--screens
   1920x1080@1,844x390@3`): every frame of a shot frames his chest and the stone clear of the edges, the camera wide of
   him, him shown at the moments, the glide back under a metre a frame, both skips; `--canary` puts the old shots

@@ -259,6 +259,9 @@ export interface IslandOpts {
 }
 /** the shaft's light's strength, from high over the stone (its beam's: none while the chamber sleeps) */
 const SHAFT_LIGHT = 700;
+/** the stone's own glow's light (candela): at rest and what its pulse adds (round 27: from 22 and 20, which with the
+ *  light at its foot blotched the altar's tiers cyan white); `lab trialglow --canary` raises it */
+export const GLOW_LIGHT = { rest: 8, swell: 6 };
 /** the chamber's island */
 const CHAMBER_ISLAND: IslandOpts = {
   id: 'trials', tunnel: true, ruins: false, fightFloor: 0, rocks: 40, rim: 120, rimBlocks: 18, kerbAt: 13, fog: 160,
@@ -491,10 +494,11 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   crystalRock.receiveShadow = true;
   group.add(crystalRock);
   // --- two lanterns on posts at the rim behind the stone, old and warm against the cold: iron lanterns hung from a
-  // bracket on a squared post, one lit (the pool's other warm light is the tunnel's lantern) ---
+  // bracket on a squared post, both lit (round 27, Kenneth: "Why only 1 light? Make sure they all emit light"; the
+  // second's light was the stone's foot's, whose cyan blotched the altar's tiers) ---
   const timber = new LitMaterial({ color: 0x4a3626, roughness: 0.85 });
   const lamp = lantern();
-  let rimLamp: PointLight | null = null;
+  const rimLamps: PointLight[] = [];
   for (const [n, a] of [Math.PI - 0.55, Math.PI + 0.62].entries()) {
     const r = guardReach(a) - 0.35, x = Math.sin(a) * r, z = Math.cos(a) * r;
     const stand = new Node();
@@ -514,13 +518,11 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     stand.add(hung);
     hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
     obstacles.push({ x, z, r: 0.3, h: 2.7 });
-    // (both lit where there's no tunnel's lantern: every room has its 10 lights)
-    if (n === 0 || !tunnel) {
-      const l = new PointLight(0xffa850, 16, 11, 2);
-      l.position.set(x - Math.sin(a) * 0.57, 2.05, z - Math.cos(a) * 0.57);
-      group.add(l);
-      if (n === 0) rimLamp = l;
-    }
+    const l = new PointLight(0xffa850, 16, 11, 2);
+    l.name = `rim lantern ${n}`;
+    l.position.set(x - Math.sin(a) * 0.57, 2.05, z - Math.cos(a) * 0.57);
+    group.add(l);
+    rimLamps.push(l);
   }
   // (the tunnel's lantern, lit: the way in warm against the cold rock)
   // (round 8: reaching the rockfall 5 m past it, so the heap's broken faces catch it: at 9 m it was spent short of it)
@@ -547,21 +549,24 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   }
   const stone = buildStone(group, updaters, M.loose, o.stone);
   obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: o.stone ? STONE.high : PEDESTAL.high });
-  // --- its lights: the shaft's from high over it (casting), its own glow and the runes' at its foot, the way up's cold
-  // light from above it (casting): with the crystals' four, the rim's lantern and the tunnel's, 10 ---
+  // --- its lights: the shaft's from high over it (casting), its own glow, the way up's cold light from above it
+  // (casting): with the crystals' four, the rim's two lanterns and the tunnel's, 10; the Deep, with no tunnel, lights
+  // the runes at its foot in the tunnel lantern's place ---
   const shaft = new PointLight(0xb8dcff, SHAFT_LIGHT, 50, 1.3);
   shaft.position.set(STONE.x, 26, STONE.z + 0.6);
   staticShadow(shaft);
   // (low, in the gap between the altar and the stone floating over it: lit from in front, 0.5 m from where he stands to
   // touch it, the hero glared white, Kenneth's round 5; from its middle the light is the stone's, and he's 3 m off it)
-  const glow = new PointLight(CHAMBER.vein, 30, 12, 1.6);
+  // (round 27, Kenneth of the stone over its altar: "this is too bright": its glow a little over half as strong)
+  const glow = new PointLight(CHAMBER.vein, GLOW_LIGHT.rest + GLOW_LIGHT.swell, 12, 1.6);
   glow.position.set(STONE.x, PEDESTAL.high + 0.45, STONE.z);
-  const foot = new PointLight(CHAMBER.core, 14, 5, 2);
-  foot.position.set(STONE.x, PEDESTAL.high + 0.5, STONE.z);
+  const foot = tunnel ? null : new PointLight(CHAMBER.core, 14, 5, 2);
+  foot?.position.set(STONE.x, PEDESTAL.high + 0.5, STONE.z);
+  glow.name = 'stone glow';
   const above = new PointLight(0x9fb8e0, o.above.strength, o.above.reach, 1.2);
   above.position.set(0, o.above.high, Number.isNaN(o.above.z) ? cavern.front - 3 : o.above.z);
   staticShadow(above);
-  for (const l of [shaft, glow, foot, above]) group.add(l);
+  for (const l of [shaft, glow, foot, above]) if (l) group.add(l);
   // --- slowly: the stone's lights with its veins, the crystals out of time with it; motes rise off it, drift down the
   // shaft ---
   let due = 0;
@@ -569,15 +574,15 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   updaters.push((dt, t) => {
     const veins = sleeps ? 0.04 + 0.96 * STONE_WAKE.veins : 1, beam = sleeps ? STONE_WAKE.beam : 1;
     const pulse = stone.pulse();
-    glow.intensity = (22 + 20 * pulse) * veins;
-    foot.intensity = (9 + 10 * pulse) * veins;
+    glow.intensity = (GLOW_LIGHT.rest + GLOW_LIGHT.swell * pulse) * veins;
+    if (foot) foot.intensity = (9 + 10 * pulse) * veins;
     shaft.intensity = SHAFT_LIGHT * beam;
     const slow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse * 0.6 + 2);
     // (the crystals and the rim's lantern lit as the chamber wakes: round 22, in place of the kerb's settle)
     const woken = sleeps ? chamberNow() : null, lit = woken ? 0.08 + 0.92 * woken.crystals : 1;
     crystal.emissiveIntensity = (0.6 + 0.6 * slow) * lit;
     lights.forEach((l, i) => { l.intensity = (10 + 6 * (i % 2 ? 1 - slow : slow)) * lit; });
-    if (rimLamp && woken) rimLamp.intensity *= woken.lantern;
+    if (woken) for (const lamp of rimLamps) lamp.intensity = 16 * woken.lantern;
     due += dt * 9;
     for (; due >= 1; due--) {
       const inShaft = due % 2 < 1, a = rand(0, TAU), r = inShaft ? rand(0, 1.6) : rand(0.6, 1.6);
