@@ -35,13 +35,13 @@ screen({
     if (on !== shown) {
       shown = on;
       box.classList.toggle('hidden', !on);
-      if (!on) { caption.textContent = ''; for (const part of card) part.classList.remove('on'); fade?.classList.remove('on'); }
+      if (!on) { caption.textContent = ''; for (const part of card) part.classList.remove('on'); if (fade) fade.style.opacity = '0'; }
     }
     if (!on) return;
     const now = captionAt(tourTime());
     if (caption.textContent !== now.text) caption.textContent = now.text;
     for (const part of card) part.classList.toggle('on', now.title > 0);
-    fade?.classList.toggle('on', tourFade() > 0);
+    if (fade) fade.style.opacity = String(tourFade());
   },
 });
 

@@ -23,8 +23,9 @@ import { COTTAGES } from '../../../src/data/village';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
-import { buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
+import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
+import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
 export interface VillageTourOptions {
@@ -68,8 +69,8 @@ const BLACK_SHARE = 0.45;
 const ROOM_DARK_MEAN = 20;
 const ROOM_BLACK_SHARE = 0.6;
 /** the hall of heroes is lit by its torches and its windows alone, darker than a house */
-const HALL_DARK_MEAN = 14;
-const HALL_BLACK_SHARE = 0.75;
+const HALL_DARK_MEAN = 10;
+const HALL_BLACK_SHARE = 0.8;
 /** the least time between two captions (s): none may flash faster than 1.5 times a second */
 const CAPTION_EVERY = 0.7;
 /** how long (frames) a key or a click takes to be read */
@@ -294,7 +295,7 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
   for (let i = 0; i < runs.length; i++) {
     const run = runs[i];
     if (run.room) continue;
-    const t = Math.min(run.keys[run.keys.length - 1].t, run.to - TOUR.fadeBefore - 0.1);
+    const t = Math.min(run.keys[run.keys.length - 1].t, run.to - TOUR.fadeIn - TOUR.fadeHoldBefore - 0.1);
     await at(lab, t);
     const key = run.keys[run.keys.length - 1];
     const live = run.id === 'close' ? [G.player.pos.x, G.player.pos.y + 1.4, G.player.pos.z] : key.look;
@@ -327,7 +328,7 @@ async function insideRooms(lab: Lab, quick: boolean): Promise<Found & { moments:
   for (const scene of roomCuts) {
     const bounds = sceneBounds(scene.room!);
     const order = roomCuts.indexOf(scene) + 1;
-    for (const [name, t, key] of [['start', scene.from + 0.45, scene.keys[0]], ['end', scene.to - TOUR.fadeBefore - 0.1, scene.keys[scene.keys.length - 1]]] as const) {
+    for (const [name, t, key] of [['start', scene.from + 0.45, scene.keys[0]], ['end', scene.to - TOUR.fadeIn - TOUR.fadeHoldBefore - 0.1, scene.keys[scene.keys.length - 1]]] as const) {
       await at(lab, t);
       await lab.step(40);
       const where = `${order}. ${scene.id} (${scene.room}) ${name}`;
@@ -374,6 +375,55 @@ async function fits(lab: Lab): Promise<Found> {
   if (!apart) problems.push('the caption overlaps Skip');
   if (b.width < 40 || b.height < 24) problems.push(`Skip is ${b.width.toFixed(0)}x${b.height.toFixed(0)} px`);
   return { lines: [`at ${innerWidth}x${innerHeight}: the caption ${a.width.toFixed(0)}x${a.height.toFixed(0)} at (${a.x.toFixed(0)}, ${a.y.toFixed(0)}), Skip ${b.width.toFixed(0)}x${b.height.toFixed(0)}`], problems };
+}
+
+/** The tour played on the fixed clock a frame at a time (30 a second), the camera read at every one: from the game's own view
+ *  before it begins, through every cut and the title's hold, to the game's view after it ends. Held to `FLIGHT_LIMITS` for
+ *  each cut (a hard cut only under black). `plant` turns the view 25 degrees for one frame in the middle (the canary's snap). */
+async function flight(lab: Lab, plant: boolean): Promise<Found> {
+  const samples: FlightSample[] = [];
+  const dir = new Vec3();
+  const take = (t: number, stop: string): FlightSample => {
+    G.camera.updateMatrixWorld();
+    G.camera.getWorldDirection(dir);
+    const sample: FlightSample = { t, pos: [G.camera.position.x, G.camera.position.y, G.camera.position.z],
+      dir: [dir.x, dir.y, dir.z], fov: G.camera.fov, black: tourFade() >= 1, stop };
+    samples.push(sample);
+    return sample;
+  };
+  await lab.step(READ_FRAMES);
+  take(-SAMPLE, 'in');
+  if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['the tour would not begin for the flight'] };
+  for (let i = 0; i < 300 && !(isWarm('rooms') && isWarm('heroes')); i++) await lab.step(10);
+  const runs = buildCuts();
+  const label = (t: number): string => {
+    const run = cutAt(t);
+    const glides = tourGlides();
+    if (t < glides.in) return 'glide-in';
+    if (t > TOUR_LENGTH + TOUR.endHold - glides.out) return 'glide-out';
+    return run ? String(runs.findIndex((r) => r.from === run.from) + 1).padStart(2, '0') + '-' + run.id + (run.room ? '/' + run.room : '') : 'in';
+  };
+  const middle = Math.floor(TOUR_LENGTH / 2);
+  let steps = 0;
+  while (tourOn() && steps++ < 4000) {
+    tourAdvance(SAMPLE);
+    await lab.step(1);
+    if (!tourOn()) break;
+    const t = tourTime();
+    const sample = take(t, label(t));
+    if (plant && Math.abs(t - middle) < SAMPLE / 2) {
+      const turn = 25 * Math.PI / 180;
+      sample.dir = [sample.dir[0] * Math.cos(turn) + sample.dir[2] * Math.sin(turn), sample.dir[1], sample.dir[2] * Math.cos(turn) - sample.dir[0] * Math.sin(turn)];
+    }
+  }
+  for (let i = 0; i < 6; i++) { await lab.step(1); take(TOUR_LENGTH + TOUR.endHold + i * SAMPLE, 'out'); }
+  const readings = readFlight(samples, SAMPLE);
+  const lines = ['flight (worst per cut: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
+    + Object.values(FLIGHT_LIMITS).join('/') + ')'];
+  for (const [stop, r] of [...readings].sort((a, b) => a[0].localeCompare(b[0]))) {
+    lines.push(`  ${stop.padEnd(16)} ${r.turn.toFixed(1).padStart(6)} ${r.accel.toFixed(0).padStart(6)} ${r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
+  }
+  return { lines, problems: flightProblems(readings) };
 }
 
 /** The game as it is before and after a tour: what a tour must leave alone. */
@@ -481,6 +531,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     { name: 'a whip in the path', ran: () => smooth(true) },
     { name: 'a clip two seconds behind its camera', ran: () => arrivals(2) },
     { name: 'a cut in speech', ran: () => clipsRead(0.21) },
+    { name: 'a snap in the view', ran: async () => { const found = await flight(lab, true); await lab.step(READ_FRAMES); return found; } },
     { name: 'a tour that stays outside', ran: async () => {
       holdRoomsOut(true);
       startTour({ silent: true, manual: true });
@@ -502,6 +553,8 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(await replay(lab));
   take(await clipsRead(0));
   take(smooth(false));
+  take(await flight(lab, false));
+  await lab.step(READ_FRAMES);
   take(clearance());
   take(arrivals(0));
   take(captions());

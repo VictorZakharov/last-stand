@@ -13,7 +13,7 @@ import { G } from '../state';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
 import { audioContext, voiceOutput } from '../core/audio';
-import { showOverlays } from '../core/renderer';
+import { saveCamera, showOverlays } from '../core/renderer';
 import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
@@ -58,7 +58,33 @@ const state = {
   failed: new Set<string>(),
   hero: null as { x: number; z: number; facing: number } | null,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
+  /** the game's own camera as the tour began (where the glide in begins and the glide out ends) and the two glides' lengths (s) */
+  view: null as { pos: [number, number, number]; yaw: number; pitch: number; fov: number } | null,
+  glideIn: 0,
+  glideOut: 0,
+  /** puts the game's camera rig back as it was when the tour began (a room entered for a cut turns it) */
+  restoreCamera: null as (() => void) | null,
+  /** the tour's yaw as the last frame had it, unwrapped (a turn through the back of the compass never flips the way round), and where the glide out turns to */
+  yawBefore: null as number | null,
+  yawHome: null as number | null,
 };
+
+/** The lengths of the glide in and the glide out (s), for a harness. */
+export const tourGlides = (): { in: number; out: number } => ({ in: state.glideIn, out: state.glideOut });
+
+/** A yaw and a pitch (rad) of a direction. */
+function anglesOf(dx: number, dy: number, dz: number): { yaw: number; pitch: number } {
+  return { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+}
+
+/** The angle between two views' directions (rad), the way the glide turns. */
+function turnBetween(a: { yaw: number; pitch: number }, b: { yaw: number; pitch: number }): number {
+  const yaw = Math.abs(((b.yaw - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  return Math.hypot(yaw * Math.cos((a.pitch + b.pitch) / 2), b.pitch - a.pitch);
+}
+
+/** Smootherstep: 0 to 1 with no speed or acceleration at either end. */
+const smootherstep = (x: number): number => { const c = Maths.clamp(x, 0, 1); return c * c * c * (c * (c * 6 - 15) + 10); };
 
 /** A cut scene as the tour runs it: its time span, its camera's path, and the room it is in (if any). `outside` is the path
  *  of the nearest cut out of doors, held in a room's place where the room won't open. */
@@ -315,6 +341,25 @@ export function startTour(options: TourOptions = {}): boolean {
   // the rooms aren't ready, or their folk not seated, it does too: nothing is made as it plays)
   state.cuts = buildCuts();
   state.failed = new Set();
+  // (the game's own view: the camera glides from it into the first cut and back to it from the last, so it never pops)
+  G.camera.updateMatrixWorld();
+  G.camera.getWorldDirection(_dir);
+  const mine = anglesOf(_dir.x, _dir.y, _dir.z);
+  state.restoreCamera = saveCamera();
+  state.yawHome = null;
+  state.view = { pos: [G.camera.position.x, G.camera.position.y, G.camera.position.z], ...mine, fov: G.camera.fov };
+  // (long enough that its peak turn and its peak speed (1.875 times the mean, smootherstep) stay under their limits)
+  const glideFor = (key: { pos: number[]; look: number[] }): number => {
+    const there = anglesOf(key.look[0] - key.pos[0], key.look[1] - key.pos[1], key.look[2] - key.pos[2]);
+    const far = Math.hypot(key.pos[0] - state.view!.pos[0], key.pos[1] - state.view!.pos[1], key.pos[2] - state.view!.pos[2]);
+    const byTurn = turnBetween(mine, there) * (180 / Math.PI) * 1.875 / TOUR.glideTurn;
+    const byLens = Math.abs(fovFor(G.camera.aspect) - state.view!.fov) * 1.875 / TOUR.glideLens;
+    return Maths.clamp(Math.max(byTurn, byLens, far * 1.875 / TOUR.glideSpeed), TOUR.glideLeast, TOUR.glideMost);
+  };
+  const first = state.cuts[0].keys[0], last = state.cuts[state.cuts.length - 1].keys.slice(-1)[0];
+  state.yawBefore = mine.yaw;
+  state.glideIn = glideFor(first);
+  state.glideOut = glideFor(last);
   // (the houses' rooms and the hall's heroes are readied now, for the cuts that come to them seconds on)
   want('rooms');
   want('heroes');
@@ -351,6 +396,8 @@ function end(fade: number): void {
   if (state.phase === 'off') return;
   const done = state.onEnd;
   leaveScene();
+  state.restoreCamera?.();
+  state.restoreCamera = null;
   state.phase = 'off';
   endSound(fade);
   const kept = state.kept;
@@ -437,10 +484,15 @@ export const cutAt = (t: number): CutRun | null => {
 
 export function tourFade(): number {
   if (state.phase === 'off') return 0;
+  const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   for (let i = 1; i < state.cuts.length; i++) {
-    const before = state.cuts[i - 1], run = state.cuts[i];
-    if (!before.room && !run.room) continue;
-    if (state.t >= run.from - TOUR.fadeBefore && state.t < run.from + TOUR.fadeAfter) return 1;
+    const d = state.t - state.cuts[i].from;
+    // (down to black before the cut, black as it is made, and back up after: every cut but the first is made under it)
+    if (d >= -TOUR.fadeIn - TOUR.fadeHoldBefore && d < TOUR.fadeHoldAfter + TOUR.fadeOut) {
+      if (d < -TOUR.fadeHoldBefore) return calm ? 1 : smootherstep((d + TOUR.fadeIn + TOUR.fadeHoldBefore) / TOUR.fadeIn);
+      if (d < TOUR.fadeHoldAfter) return 1;
+      return calm ? 1 : 1 - smootherstep((d - TOUR.fadeHoldAfter) / TOUR.fadeOut);
+    }
   }
   return 0;
 }
@@ -498,12 +550,27 @@ function placeCamera(): void {
   const at = path.at(state.t);
   const cam = G.camera;
   if (cam.view) cam.clearViewOffset();
-  cam.position.set(at.pos[0], at.pos[1], at.pos[2]);
-  const ground = G.arena.groundHeight(cam.position.x, cam.position.z);
-  cam.position.y = Math.max(cam.position.y, ground + TOUR.lowest);
+  let [px, py, pz] = at.pos;
+  const ground = G.arena.groundHeight(px, pz);
+  py = Math.max(py, ground + TOUR.lowest);
+  let { yaw, pitch } = anglesOf(at.look[0] - px, at.look[1] - py, at.look[2] - pz);
+  if (state.yawBefore !== null) yaw += Math.PI * 2 * Math.round((state.yawBefore - yaw) / (Math.PI * 2));
+  state.yawBefore = yaw;
+  let fov = fovFor(cam.aspect);
+  // (the glides: eased from the game's view into the first cut and out of the last into it, the lens with them)
+  const home = state.view;
+  const toward = home ? Math.min(smootherstep(state.t / state.glideIn), 1 - smootherstep((state.t - (tourLength() - state.glideOut)) / state.glideOut)) : 1;
+  if (home && toward < 1) {
+    const mix = (a: number, b: number): number => a + (b - a) * toward;
+    // (the way round fixed once: to the tour's yaw as the glide in began, and to the game's nearest the tour's as the glide out does)
+    if (state.t > tourLength() / 2 && state.yawHome === null) state.yawHome = yaw + (((home.yaw - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const yawHome = state.t > tourLength() / 2 ? state.yawHome ?? home.yaw : home.yaw;
+    px = mix(home.pos[0], px); py = mix(home.pos[1], py); pz = mix(home.pos[2], pz);
+    yaw = mix(yawHome, yaw); pitch = mix(home.pitch, pitch); fov = mix(home.fov, fov);
+  }
+  cam.position.set(px, py, pz);
   cam.up.set(0, 1, 0);
-  cam.lookAt(_look.set(at.look[0], at.look[1], at.look[2]));
-  const fov = fovFor(cam.aspect);
+  cam.lookAt(_look.set(px + Math.sin(yaw) * Math.cos(pitch) * 10, py + Math.sin(pitch) * 10, pz + Math.cos(yaw) * Math.cos(pitch) * 10));
   if (cam.fov !== fov || cam.near !== 0.1) {
     cam.fov = fov;
     cam.near = 0.1;
