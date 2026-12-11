@@ -237,8 +237,11 @@ What each game showed is judged against the other's in the same frame (`node/coo
 one that lines its path up best with its own game's), how far off that path and how roughly it moves (its speed
 against its own, its largest move a frame), how each game's timeline plays its partner out (how far behind the
 freshest report, how often a stall held it, how far its clock strayed), the arrows that struck on the guest's screen
-and whether the host counted them, each foe that ducked or blinked out of the guest's shots on its screen (a copy
-gone in a blink is left out of the foes' paths: it slides to where it went unseen) against the host's foe ducking or
+(each foe a shot of its own hero's dealt a blow in its flight, once a shot and foe, never a partner's stand-in:
+`page/coopStruck.ts`; read from where a shot ended, a mage's split bolt or a bolt into the host's stand-in that
+ended by a foe it never struck counted too, and `shoot --class mage` read 4 of 16 lost, #302) and whether the host
+counted them, each foe that ducked or blinked out of the guest's shots on its screen (a copy gone in a blink is left
+out of the foes' paths: it slides to where it went unseen) against the host's foe ducking or
 jumping there within a second, and how far from where the host's came out the copy came back, an evade on the host's
 screen alone a problem too (in `evade`: 3 ducks and a blink for the ranger, the copy back 8 cm off; 4 and 3 for the
 mage, 15 cm), the blows at the guest against whether it stood in their reach on its own screen,

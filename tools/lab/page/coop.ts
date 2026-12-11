@@ -17,7 +17,7 @@ import * as netlog from '../../../src/net/netlog';
 import * as netRole from '../../../src/net/role';
 import * as warm from '../../../src/game/warm';
 import { spawnEnemy } from '../../../src/entities/spawner';
-import { clearEnemies, RISE_TIME, type Enemy } from '../../../src/entities/enemy';
+import { clearEnemies, Enemy, RISE_TIME } from '../../../src/entities/enemy';
 import * as crowd from '../../../src/entities/models/crowd';
 import { Projectile } from '../../../src/combat/projectiles';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
@@ -38,6 +38,7 @@ import { chatInput, chatNow, SAID, ESC_AT, QUIET, type ChatSample } from './coop
 import { afkGuestInput, afkHostInput, afkNow, afkQuiet, AFK_HIDDEN_AT, AFK_SHOWN_AT, type AfkSample } from './coopAfk';
 import { duelInput, duelNow, pickLost, type DuelNow } from './coopDuel';
 import { tradeLost, tradeNow, type TradeNow } from './coopTrade';
+import { StruckTally } from './coopStruck';
 export {
   coopTradeAccept, coopTradeAnswer, coopTradeAsk, coopTradeBack, coopTradeDrop, coopTradeFit, coopTradeHiddenItem,
   coopTradeList, coopTradeLoseChanges, coopTradeOffer, coopTradeScreens, coopTradeStock,
@@ -216,7 +217,8 @@ export interface Sample {
    *  plays (ms), its clock's rate this frame, whether a stall held it at the newest report */
   playout: { behind: number; rate: number; held: boolean } | null;
   foes: FoeSample[];
-  /** the foes its own hero's arrows struck this frame, by id, one entry an arrow */
+  /** the foes its own hero's arrows struck this frame, by id, one entry an arrow and foe it dealt a blow
+   *  (`watchArrows`) */
   struck: number[];
   /** its own hero's arrows loosed this frame */
   loosed: number;
@@ -380,8 +382,6 @@ export const SETTLE_FRAMES = 90;
 const UNHURT = 1e6;
 /** the life a foe is given, so that no arrow kills it */
 const UNKILLED = 1e5;
-/** the most an arrow ends from a foe's edge and still counts as having struck it */
-const STRUCK_REACH = 0.8;
 /** the eight ways round, as the keys held for each */
 const ROUND = [['w'], ['w', 'd'], ['d'], ['d', 's'], ['s'], ['s', 'a'], ['a'], ['a', 'w']];
 
@@ -1211,8 +1211,10 @@ const play = {
   seen: new WeakSet<Projectile>(),
   /** the Rootmother's branches counted as come down */
   branches: new WeakSet<object>(),
-  /** where this frame's friendly arrows ended */
-  ended: [] as XZ[],
+  /** the foes its own hero's arrows struck, until a frame's sample takes them (`watchArrows`) */
+  struck: new StruckTally<Projectile, Enemy>(),
+  /** its own hero's arrow in its flight now (`Projectile.update`), none between them */
+  flying: null as Projectile | null,
   /** each foe's shown attack and how far through it was last frame */
   attacks: new Map<number, { action: unknown; share: number }>(),
   /** the chunks of lava and the vines in the scene last frame, a chunk with where it was */
@@ -1220,15 +1222,27 @@ const play = {
   vines: new WeakSet<Node>(),
 };
 
-/** Notes where each friendly arrow ends, to tell an arrow that struck a foe on this game's screen. */
+/** Notes each foe an arrow of its own hero's strikes on this game's screen: one its flight deals a blow (its life
+ *  falls on this screen at once, a guest's copy's too), never where it ended (page/coopStruck.ts, #302). */
 function watchArrows(): void {
   const proto = Projectile.prototype as Projectile & { labWatched?: boolean };
   if (proto.labWatched) return;
   proto.labWatched = true;
-  const kill = proto.kill;
-  proto.kill = function (this: Projectile) {
-    if (!this.hostile) play.ended.push([this.pos.x, this.pos.z]);
-    return kill.call(this);
+  const update = proto.update;
+  proto.update = function (this: Projectile, dt: number) {
+    play.flying = !this.hostile && this.by === G.player ? this : null;
+    try {
+      return update.call(this, dt);
+    } finally {
+      play.flying = null;
+    }
+  };
+  // (a stand-in's own `takeDamage` tells its hero's game, never this one: rival.ts)
+  const foe = Enemy.prototype;
+  const takeDamage = foe.takeDamage;
+  foe.takeDamage = function (this: Enemy, ...args: Parameters<Enemy['takeDamage']>) {
+    if (this.alive) play.struck.blow(play.flying, this, args[0]);
+    return takeDamage.apply(this, args);
   };
 }
 
@@ -1532,6 +1546,7 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   play.scenario = name;
   play.frame = 0;
   play.samples = [];
+  play.struck.take();
   drawSlowly(lab, play.role === 'guest' ? scenario.guestDrawsEvery : undefined, Boolean(canary));
   wire.unstamped = name === 'hitches' && Boolean(canary);
   play.attacks.clear();
@@ -1642,7 +1657,7 @@ function sampleNow(): Sample {
     shown: { self: self.obj.visible, partner: partner ? partner.obj.visible : null },
     playout: playoutNow(),
     foes: G.enemies.filter((foe) => foe.alive && !foe.standIn).map((foe) => foeSample(foe, self)),
-    struck: struckFoes(),
+    struck: play.struck.take(),
     loosed: loosedArrows(),
     acts: { self: actOf(self), partner: partner ? actOf(partner) : null },
     thrown: thrownNow(self, partner),
@@ -1667,7 +1682,6 @@ function sampleNow(): Sample {
     sample.chat = chatNow();
     if (!play.samples.length) Object.assign(sample, { said: SAID, escAt: ESC_AT, quiet: QUIET });
   }
-  play.ended = [];
   return sample;
 }
 
@@ -1768,19 +1782,6 @@ function playoutNow(): Sample['playout'] {
   const peer = [...session.peers.values()][0] as Peer | undefined;
   const clock = peer?.clock;
   return clock ? { behind: clock.behind, rate: clock.rate, held: clock.held } : null;
-}
-
-/** The foes this frame's arrows ended on, as this game shows them: the body nearest where each ended, none where
- *  that's a partner's stand-in (friendly fire, game/friendlyFire.ts: the host the foe chases stands beside it). */
-function struckFoes(): number[] {
-  const struck: number[] = [];
-  for (const [x, z] of play.ended) {
-    const off = (enemy: Enemy): number => Math.hypot(enemy.pos.x - x, enemy.pos.z - z) - enemy.radius;
-    const near = G.enemies.filter((enemy) => off(enemy) < STRUCK_REACH).sort((a, b) => off(a) - off(b));
-    const body = near[0];
-    if (body && !body.standIn) struck.push(body.id);
-  }
-  return struck;
 }
 
 /** What a hero's hooks saw of the frame: the action it was posed in, and the skills it landed. */
