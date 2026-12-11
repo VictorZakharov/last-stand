@@ -17,7 +17,7 @@ import {
   Box3, Camera, CanvasTexture, ClampToEdgeWrapping, DataTexture, DoubleSide, floats, FloatType, Frustum,
   InstancedGeometry, LinearFilter, LitMaterial, Mat4, Mesh, NoColorSpace, Node, RGFormat, Texture, Vec2, Vec3, Vec4,
 } from '../engine/api/index.ts';
-import { canvasOf, ctx2d, readCtx2d } from '../core/textures';
+import { canvasOf, readCtx2d } from '../core/textures';
 import { asGrass, type Updater } from './props';
 import { hiddenByDoorway } from './doorways';
 import { registerCull } from './culls';
@@ -222,7 +222,8 @@ export class MeadowMask {
 
   /** The mask as a texture, its edges softened (`blur` m): read by the grass and by the ground under it. */
   texture(blur = 0.25): CanvasTexture {
-    const soft = canvasOf(this.size), g = ctx2d(soft);
+    // Both bakeSwardMap and maskWithSolids read the blurred pixels back during boot.
+    const soft = canvasOf(this.size), g = readCtx2d(soft);
     g.fillStyle = '#000';
     g.fillRect(0, 0, this.size, this.size);
     g.filter = `blur(${(blur * this.perMetre).toFixed(2)}px)`;

@@ -4,14 +4,16 @@
 // rooms is one scene of both (houseScene.ts).
 import { Node } from '../engine/api/index.ts';
 import { ROOM_IDS, type RoomId } from '../data/houses';
+import { builtInSlices } from '../entities/models/steps';
 import type { Room } from './rooms';
 import { joinHouses } from './houseScene';
 
-/** each house's room's builder, by its file's name (its `RoomId`) */
-const BUILDERS = import.meta.glob<(group: Node) => Room>('./houses/*.ts', { eager: true, import: 'build' });
+/** A room built at once, or in pieces with a chance to paint between them. */
+type Builder = (group: Node) => Room | Generator<void | PromiseLike<unknown>, Room, undefined>;
+const BUILDERS = import.meta.glob<Builder>('./houses/*.ts', { eager: true, import: 'build' });
 
 /** The builder of house `id`'s room. */
-function builderOf(id: RoomId): (group: Node) => Room {
+function builderOf(id: RoomId): Builder {
   const build = BUILDERS[`./houses/${id}.ts`];
   if (!build) throw new Error(`No room for house "${id}": world/houses/${id}.ts exports its \`build\``);
   return build;
@@ -19,14 +21,15 @@ function builderOf(id: RoomId): (group: Node) => Room {
 
 /** Every house's room built, each into a group of its own (hidden till shown), `pause` awaited before each; the
  *  rooms of a house of two one scene, both ids its `Room`. */
-export async function buildRooms(pause: () => Promise<void>): Promise<Record<RoomId, Room>> {
+export async function buildRooms(pause: () => Promise<void>, sliceMs: number): Promise<Record<RoomId, Room>> {
   const rooms = {} as Record<RoomId, Room>;
   for (const id of ROOM_IDS) {
     // (a room a task: built at once, the four were one task of 1.4 s in a boot with the CPU 4 times slower)
     await pause();
     const group = new Node();
     group.name = `room ${id}`;
-    rooms[id] = builderOf(id)(group);
+    const room = builderOf(id)(group);
+    rooms[id] = 'next' in room ? await builtInSlices(room, pause, sliceMs) : room;
   }
   return joinHouses(rooms);
 }

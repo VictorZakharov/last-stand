@@ -13,9 +13,11 @@ import { Attribute, Geometry, Mat4, Node, Vec3 } from '../../engine/api/index.ts
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { EYE, type FaceId } from '../../entities/models/face';
+import { heroDetail } from '../../entities/models/detail';
 import {
-  HERO_HEADS, buildNeck, headFor, headMade, headShapes, toGroup, type HeadSpec,
+  HERO_HEADS, buildNeck, headFor, headMade, headShapes, preloadHead, toGroup, type HeadSpec,
 } from '../../entities/models/head';
+import { blend, painted, shade } from '../decorCarve';
 import { fineMats, part, turned } from '../decorKit';
 import type { Mats } from '../rooms';
 
@@ -33,6 +35,9 @@ const HEAD_DOWN = 0.05;
 /** where a face lies in the head's frame (m, life size: y up from the chin, z forward from the ear canals): the veins
  *  fade out there, as a sculptor picks a block whose veins miss the face (one ran across his eye and cheek, a scar) */
 const FACE = { front: [0.02, 0.05], chin: [-0.015, 0.015], brow: [0.15, 0.175] } as const;
+
+/** The room is built before the heroes' preload. Start its sculpt while the furniture is built. */
+export const preloadBust = (): Promise<void> => preloadHead(HERO_HEADS.mage, heroDetail());
 
 /** The head whose geometry is there already (made by the head workers as the game loads): the mage's own first look,
  *  else the look he's played in (every hero's chosen head is made ahead), so the bust sculpts nothing as it's built. */
@@ -103,24 +108,14 @@ function faceAt(p: Vec3): number {
  *  each corner darkened by `cut` (0 to 1, by its place in the part's frame) where the chisel cut in (a groove, a
  *  drilled pupil) */
 function stoned(geo: Geometry, toStone: Mat4, face = false, cut: (at: Vec3) => number = () => 0): Geometry {
-  const flat = geo.index ? geo.toNonIndexed() : geo.clone();
-  for (const name of Object.keys(flat.attributes)) {
-    if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
-  }
-  if (!flat.attributes.normal) flat.computeVertexNormals();
-  const position = flat.attributes.position;
-  const colours = new Float32Array(position.count * 3);
-  const at = new Vec3();
-  for (let i = 0; i < position.count; i++) {
-    at.fromBufferAttribute(position, i);
+  const stone = painted(geo, (at) => {
     const clear = face ? 1 - faceAt(at) : 1;
     const shadow = 1 - cut(at);
     at.applyMatrix4(toStone);
-    const vein = veinAt(at.x, at.y, at.z) * clear;
-    for (let c = 0; c < 3; c++) colours[i * 3 + c] = (GROUND[c] + (VEIN[c] - GROUND[c]) * vein) * shadow;
-  }
-  flat.setAttribute('color', new Attribute(colours, 3));
-  return flat;
+    const vein = clear === 0 ? 0 : veinAt(at.x, at.y, at.z) * clear;
+    return shade(blend(GROUND, VEIN, vein), shadow);
+  });
+  return stone.deleteAttribute('uv');
 }
 
 /** The hair's cap carved as a marble's hair is: the cap lifted off the scalp in locks combed forward from the crown,

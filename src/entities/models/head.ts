@@ -456,7 +456,8 @@ export function readyHead(spec: HeadSpec, detail: number): Promise<void> {
   return preloadHead(spec, detail);
 }
 
-function preloadHead(spec: HeadSpec, detail: number): Promise<void> {
+/** Prepare one head at this detail without asking for it again at every later quality change. */
+export function preloadHead(spec: HeadSpec, detail: number): Promise<void> {
   const key = `${specKey(spec)}@${detail}`;
   const previous = preloaded.get(key);
   if (previous) return previous.promise;
