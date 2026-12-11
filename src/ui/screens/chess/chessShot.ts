@@ -19,10 +19,14 @@ export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top',
 /**
  * The shots' make (m, degrees): from the seat, how far back from the board's middle and how far over its top; from
  * over it, how wide a square round the board's middle it keeps in what the panel leaves (the board 0.42 across, the
- * rest a margin round it) and how far toward the player's side it stands (straight down, the camera's up would be
- * undefined: this little tells it which way is up); from its side, how far out and how high; the field of view.
+ * rest a margin round it), how high over it it stands, and how far toward the player's side (straight down, the
+ * camera's up would be undefined: this little tells it which way is up); from its side, how far out and how high; the
+ * field of view. Overhead the view is narrowed to keep the board from that height: from 0.8 m over it at 45 degrees
+ * the pieces round the edge were seen half side on, leaning out ("the top-down view still renders pieces at an
+ * angle", Kenneth's). At 1.9 m the edge's lean is 6 degrees, and the camera stays under the chandelier (3.0 m up,
+ * 0.7 m off the table's middle) and the tavern's beams.
  */
-const SHOT = { back: 0.66, over: 0.5, keep: 0.47, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
+const SHOT = { back: 0.66, over: 0.5, keep: 0.47, high: 1.9, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
 
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
@@ -33,13 +37,14 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
   const aim = boardWorld();
   const s = sideOf(side);
   const pos = aim.clone();
+  let fov: number = SHOT.fov;
   if (view === 'seat') pos.set(aim.x + s.x * SHOT.back, aim.y + SHOT.over, aim.z + s.z * SHOT.back);
   else if (view === 'top') {
-    // (as high as keeps the board whole in the part of the screen the panel leaves, and no higher: from 0.9 m over
-    // it, the board filled a third of the screen, "need a better topdown view", Kenneth's)
-    const tall = 2 * Math.tan((SHOT.fov * Math.PI) / 360);
+    // (as wide as keeps the board whole in the part of the screen the panel leaves, and no wider: from 0.9 m over
+    // it at 45 degrees, the board filled a third of the screen, "need a better topdown view", Kenneth's)
     const free = Math.min(1 - covered.foot, aspect * (1 - covered.side));
-    pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.keep / (tall * free), aim.z + s.z * SHOT.nudge);
+    fov = (360 / Math.PI) * Math.atan(SHOT.keep / (2 * SHOT.high * free));
+    pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.high, aim.z + s.z * SHOT.nudge);
   }
   // (from the player's left hand: his own army on the screen's right, the other's on its left)
   else pos.set(aim.x - s.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + s.x * SHOT.out);
@@ -47,7 +52,7 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
   // `spotShot`'s turn; from overhead the whole shot slid over instead, since a look turned that far off straight down
   // would roll the picture round, the player's side no longer at its foot)
   const far = pos.distanceTo(aim);
-  const half = Math.tan((SHOT.fov * Math.PI) / 360);
+  const half = Math.tan((fov * Math.PI) / 360);
   _fwd.copy(aim).sub(pos).normalize();
   _right.crossVectors(_fwd, _up).normalize();
   _down.crossVectors(_right, _fwd).normalize().multiplyScalar(-1);
@@ -55,5 +60,5 @@ export function chessShot(view: ChessView, side: Colour, aspect: number, covered
     .addScaledVector(_right, far * half * aspect * covered.side)
     .addScaledVector(_down, far * half * covered.foot);
   if (view === 'top') pos.add(shift);
-  return { pos, look: aim.clone().add(shift), fov: SHOT.fov };
+  return { pos, look: aim.clone().add(shift), fov };
 }
