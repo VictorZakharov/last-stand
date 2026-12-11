@@ -629,6 +629,14 @@ export const viewSettled = (): boolean => rig.blend >= 1;
 /** The camera is gliding into the eyes or out of them: the only time it comes to his head on its way (over the
  *  shoulder it comes within a hand's breadth of it, over his head, and stays there, #601). */
 export const eyesInGlide = (): boolean => rig.blend < 1 && (rig.view === 'first' || rig.fromView === 'first');
+/** How far the camera is in a view (0 to 1): all of it once settled there, and the glide's share of it while a switch
+ *  glides to it or away from it. What thins from above goes by it: by the view alone, eased in and out at its own
+ *  pace, the hall of heroes stayed see-through a second after a switch from above had brought the camera down beside
+ *  him, as cottages, which went by the glide, did not (#737) */
+export function viewShare(view: ViewMode): number {
+  const e = ease(rig.blend);
+  return (rig.view === view ? e : 0) + (rig.fromView === view ? 1 - e : 0);
+}
 /** Camera yaw in radians: screen-up is world (-sin, -cos) on XZ. */
 export const cameraYaw = (): number => rig.yaw;
 /** Close views: how far below the horizon the camera looks (the talk's camera eases it onto a face). */
@@ -1168,7 +1176,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   // opened round him from above for the glide alone, closing a second or so after it, slower than it opens (#737, "buildings
   // sometimes become transparent or partially see-through when switching between camera views")
   const e = ease(rig.blend);
-  const share = (view: ViewMode) => (rig.view === view ? e : 0) + (rig.fromView === view ? 1 - e : 0);
+  const share = viewShare;
   const props = (1 - share('first')) * (1 - share('third') * overHead());
   holeOpening(_viewEye, focus.x, floor, focus.z, height, props, dt);
   updateSeeThrough(focus.x, floor + height * 0.6, focus.z, props, share('top'), floor, propsOpening(),

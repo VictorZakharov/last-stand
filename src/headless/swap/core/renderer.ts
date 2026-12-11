@@ -18,3 +18,4 @@ export const setRenderQuality: typeof Real.setRenderQuality = () => undefined;
 export const setResolutionShare: typeof Real.setResolutionShare = () => undefined;
 export const setShadowInTurns: typeof Real.setShadowInTurns = () => undefined;
 export const viewMode: typeof Real.viewMode = () => 'top';
+export const viewShare: typeof Real.viewShare = (view) => (view === 'top' ? 1 : 0);
