@@ -38,6 +38,10 @@ function iconDefs(): string {
     ${lin('clothTeal', '#5fe0bd', '#1c7a64', '#0a2e26')}
     ${lin('clothUmber', '#c89868', '#6e4a2c', '#2c1a0c')}
     ${lin('crystal', '#ffffff', '#9fe8ff', '#2a6aa8')}
+    ${lin('bronze', '#f0c890', '#b07a3a', '#4a2c10')}
+    ${lin('darkwood', '#8f6a58', '#54402f', '#1e1410')}
+    ${lin('ebony', '#5a5660', '#1e1c22', '#060508')}
+    ${lin('thornglass', '#eaffef', '#5ee08a', '#145c30')}
     ${RARITY_IDS.map((r) => gem(r)).join('')}
     ${SCHOOL_IDS.map((s) => gem(s, schoolCss(s))).join('')}
     <radialGradient id="shine" cx="30%" cy="25%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
@@ -91,6 +95,25 @@ const DRAW: Record<string, Draw> = {
     `<path d="M15 7v50M8 32h46l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(39, 32, 2.5, g),
   Longbow: (g) => `<path d="M17 4c28 16 28 40 0 56" fill="none" stroke="url(#leather)" stroke-width="4"/>` +
     `<path d="M17 4v56M8 32h46l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(38, 32, 2.5, g),
+  // (the other bows, #749: each drawn as its model is shaped)
+  'Hornback Bow': (g) => `<path d="M26 13c10 4 14 12 14 19s-4 15-14 19" fill="none" stroke="url(#darkwood)" stroke-width="5"/>` +
+    `<path d="M26 13 16 5M26 51l-10 8" fill="none" stroke="url(#bone)" stroke-width="3.5" stroke-linecap="round"/>` +
+    `<path d="M24 11l4 4M24 53l4-4" stroke="#6b2a22" stroke-width="2.5"/>` +
+    `<path d="M16 5v54M8 32h46l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(40, 32, 2.5, g),
+  'Ironbound Flatbow': (g) => `<path d="M18 6c30 12 30 40 0 52" fill="none" stroke="url(#wood)" stroke-width="7"/>` +
+    `<rect x="30" y="16" width="10" height="3" rx=".8" fill="url(#darksteel)" stroke="#111" stroke-width=".5" transform="rotate(-40 35 17.5)"/>` +
+    `<rect x="30" y="45" width="10" height="3" rx=".8" fill="url(#darksteel)" stroke="#111" stroke-width=".5" transform="rotate(40 35 46.5)"/>` +
+    `<path d="M18 6v52M10 32h44l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(40, 32, 2.5, g),
+  'Thornglass Bow': (g) => `<path d="M15 9c-2 9 20 4 24 23-4 19-26 14-24 23" fill="none" stroke="url(#darkwood)" stroke-width="5"/>` +
+    `<path d="M15 2l3 5-3 4-3-4zM15 62l3-5-3-4-3 4z" fill="url(#thornglass)" stroke="#0b2e18" stroke-width=".6"/>` +
+    `<path d="M15 9v46M8 32h46l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(39, 32, 2.5, g),
+  'Bronzerib Recurve': (g) => `<path d="M15 7c-2 9 20 4 24 25-4 21-26 16-24 25" fill="none" stroke="url(#bronze)" stroke-width="5"/>` +
+    `<path d="M15 7c-2 9 20 4 24 25-4 21-26 16-24 25" fill="none" stroke="#4a2c10" stroke-width="5.4" stroke-dasharray="1.2 5"/>` +
+    `<path d="M15 7v50M8 32h46l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(39, 32, 2.5, g),
+  'Gloamgold Bow': (g) => `<path d="M15 7c-2 9 20 4 24 25-4 21-26 16-24 25" fill="none" stroke="url(#ebony)" stroke-width="5"/>` +
+    `<path d="M17 10c3 5 17 5 20 18M37 36c-3 13-17 13-20 18" fill="none" stroke="url(#gold)" stroke-width="1.1"/>` +
+    `<circle cx="15" cy="7" r="2.4" fill="url(#gold)"/><circle cx="15" cy="57" r="2.4" fill="url(#gold)"/>` +
+    `<path d="M15 7v50M8 32h46l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(39, 32, 2.5, g),
   'Trail Charm': (g) => `<path d="M15 8c0 14 12 12 17 24 5-12 17-10 17-24" fill="none" stroke="url(#leather)" stroke-width="2"/>` +
     `<path d="M32 28c-16 0-16 22 0 30 16-8 16-30 0-30z" fill="url(#gem-${g})" stroke="url(#gold)" stroke-width="2"/>`,
   'Scout Cap': (g) => `<path d="M13 37V29c0-26 38-26 38 0v8z" fill="url(#clothUmber)" stroke="url(#gold)" stroke-width="1.5"/>` +

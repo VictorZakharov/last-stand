@@ -26,6 +26,7 @@ import { bodyShape, clampWrist, GRIPPED_FLEXION } from './anatomy';
 import { buildFlask, drink, holdFlask } from './flask';
 import { buildBoot } from './boot';
 import { Bow, pullAt, arrowGeometry, arrowPieces, fanHold, ARROW, FAN_PITCH, REST_Y, GRIP, GRIP_R } from './bow';
+import { BOW_STYLES, bowStyleOf } from './bowStyles';
 import { fromEyes, dirFromEyes, toEyes } from '../viewModel';
 import { angleDamp, clamp, damp, lerp, smooth, TAU } from '../../util';
 import { built, type ModelSteps } from './steps';
@@ -567,6 +568,13 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // the bow, in the left hand; the arrow the right hand carries from the quiver to the string
   const bow = new Bow({ riser: riserWood, limb: limbWood, grip: hide, string: cord, arrow: fletched, horn, brass: bowBrass, serving, yarn, inlay });
   bow.group.userData.bow = bow;   // (the lab's handle on it: tools/lab carry)
+  yield;
+  // (and every other base's bow's parts, a few ms each, so a change of bow builds nothing and they're among his glows and
+  // his arms' through the eyes: bowStyles.ts)
+  for (const style of Object.values(BOW_STYLES)) {
+    bow.prepare(style);
+    yield;
+  }
   // each item's parts glowing in its rarity's colour (itemGlow.ts): the bow, the cap, the trailcoat (every piece of
   // the coat's cloth), the bracers and cuffs, and the gloves (the hands' own copies kept)
   const glows = new ItemGlows(kit.mats)
@@ -1389,7 +1397,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // (by a fire, the bow let go of on the floor and taken again: `layBow`)
     sitHands: (floor: boolean) => ({ before: 0, after: floor && hasBow ? BOW_SIT.hands : 0 }),
     firstPerson(on) { fp = on; }, reset() { legs.reset(); aimT = 0; raise = 0; strung = 0; fetchFrom = -1; kHook = -1; stowT = -1; },
-    setGear(gear) { hasBow = !!gear.weapon; bow.group.visible = hasBow; cap.visible = gear.helm; for (const h of head.hair.slice(1)) h.visible = !gear.helm; glows.set(gear); },
+    setGear(gear) { hasBow = !!gear.weapon; bow.group.visible = hasBow; if (gear.weapon) bow.style(bowStyleOf(gear.weapon), true); cap.visible = gear.helm; for (const h of head.hair.slice(1)) h.visible = !gear.helm; glows.set(gear); },
     dispose() { kit.dispose(); disposeGeometries(root, arrowGeometry()); },
   };
 }

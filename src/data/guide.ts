@@ -226,6 +226,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Strawman pulls the common foes off you for a few seconds: shoot them while they gather round it.',
       'Hailfletch roots you while you shoot: use it from a safe spot or behind a Strawman.',
       'Casters dodge or duck single arrows they see coming: hit them from the side or from above.',
+      'Every bow shoots the same way, whatever its base: the base only sets its look, from the plain hunting bow and the tall longbow to the horn-eared Hornback Bow and the crystal-tipped Thornglass Bow.',
     ],
     skills: {
       nockShot: 'Your bread and butter: draw to full on tough foes, or tap it for quick arrows on weak ones and while you back away.',
