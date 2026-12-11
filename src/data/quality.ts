@@ -85,6 +85,10 @@ const SETTINGS = {
   /** the share of the particles a burst, a puff of smoke or debris spawns (`setParticleShare` in fx/particles.ts):
    *  each is drawn over what's behind it, so fewer is less of the GPU's fill */
   particles: { high: 1, medium: 1, low: 1, verylow: 0.5 },
+  /** whether party members hidden from the camera are outlined through what hides them (`setPartyOutlineByLevel` in
+   *  ui/overlay/partyOutline.ts; the player's own On/Off in Settings is over it): the engine's one outline, its mask
+   *  drawn once more, no shader change */
+  partyOutline: { high: true, medium: true, low: true, verylow: true },
   /** the most pixels the scene renders, counted on the screen (Infinity: all the screen's own); never by the OS's
    *  scaling, which says nothing of what the hardware draws. Every level renders them all: what a level cuts is
    *  other work ("I want to run the game at full phone res") */

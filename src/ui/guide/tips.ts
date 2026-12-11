@@ -174,6 +174,7 @@ export const TIPS_PAGES: Tip[] = [
       `A fallen partner bleeds out over ${secs(COOP.bleedOut)}. Stand within ${num(COOP.reviveRange)} m, point at them and hold E (or the Revive button) for ${secs(COOP.reviveTime)} to raise them with ${pct(COOP.reviveLife)} of their Health: you raise the one you pointed at as you pressed, wherever you look while you hold. More teammates helping raises them faster. Still down with time left when the wave is won, a partner gets up by themselves with that much Health and keeps their choice, but that wave gives them nothing: no reward, and what they found in it before falling is left behind (the waves before are kept). One whose time ran out has fallen and loses everything unbanked. Down between waves with every partner gone, banked or left, they get up too, their spoils whole.`,
       `Waves grow with the party: ${PARTY.foes.map((f, i) => `${i + 1}: ${num(f, 2)}× the foes`).join(', ')}, each with more Health.`,
       'Hold Left Shift to ping a spot or a foe for your party, and press Enter to chat.',
+      'A partner you cannot see for a foe or a prop in the way is drawn as an <b>outline</b> through it, in their colour (all in one pale colour when several are hidden at once; fainter when far off), so you can always tell where your party is. It shows only while they are hidden. The pause menu\u2019s Settings turn it off (Outline hidden partners).',
       'A mage with a healing staff keeps everyone standing; a warrior with a shield draws the blows; a ranger marks the biggest threat for all.',
     ]),
   },

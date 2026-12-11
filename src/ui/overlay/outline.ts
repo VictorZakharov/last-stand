@@ -14,6 +14,7 @@ import { placeUnplaced } from '../../entities/models/bodyAsOne';
 import { frameRect } from '../../core/renderer';
 import { thinsByBlending } from '../../core/seeThrough';
 import { outlineForEngine, type OutlinedMesh } from '../../engine/outlined';
+import { partyOutlineLook } from './partyOutline';
 
 /** the outline's width, and its soft glow's past it (px of the UI's reference layout, at the HUD's scale) */
 const WIDTH = 2.5;
@@ -159,6 +160,10 @@ function boxOnScreen(targets: readonly OutlineTarget[], room: number, width: num
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
+/** What was handed to the engine last frame (tools/lab reads it): how many meshes and the box on the screen. */
+let sent: { meshes: number; box: { x: number; y: number; w: number; h: number } } | null = null;
+export const outlineSent = () => sent;
+
 /** Whether anything is outlined now. */
 export function outlineShown(): boolean {
   return !!current && !current.targets.some((target) => !target.root.parent);
@@ -167,8 +172,10 @@ export function outlineShown(): boolean {
 /** What's outlined handed to the engine for its next frame (none where `shown` is false: photo mode, the free
  *  camera's World labels off), its foes' unseen pieces placed first. */
 export function sendOutline(shown: boolean): void {
-  const look = current;
+  // (the thing the page names comes first; idle, the party members hidden from the camera: overlay/partyOutline.ts)
+  const look = shown ? current ?? partyOutlineLook() : current;
   if (!shown || !look || look.targets.some((target) => !target.root.parent)) {
+    sent = null;
     outlineForEngine(null);
     return;
   }
@@ -183,8 +190,10 @@ export function sendOutline(shown: boolean): void {
     outlineForEngine(null);
     return;
   }
+  const meshes = meshesOf(look.targets);
+  sent = { meshes: meshes.length, box: within };
   outlineForEngine({
-    meshes: meshesOf(look.targets),
+    meshes,
     color: look.color,
     strength: look.strength,
     line,

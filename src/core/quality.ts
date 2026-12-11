@@ -46,6 +46,7 @@ import { setClutterShare, setLeafShare, setFloorPlants } from '../world/culling'
 import { setPlainSlipware } from '../world/slipware';
 import { setSimpleTrees } from '../world/simpleTrees';
 import { setGearGlowByLevel } from './materials';
+import { setPartyOutlineByLevel } from '../ui/overlay/partyOutline';
 
 /** how far the moon's shadows' edges blur on the floor (m): at its default a texel, 1.7 to 7 cm by the map's size,
  *  every shadow's edge was hard */
@@ -604,6 +605,7 @@ function apply(l: QualityLevel, most = Infinity): void {
   setMarksMost(p.marks);
   setGearGlowByLevel(p.gearGlow);
   setFlameSteps(p.flameSteps, p.flameLite);
+  setPartyOutlineByLevel(p.partyOutline);
   for (const p of G.players) applyShadowDetail(p.obj);
   for (const e of G.enemies) if (e.hasRig) applyShadowDetail(e.obj);
   restart();
