@@ -23,6 +23,7 @@ import { COTTAGES } from '../../../src/data/village';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
+import { cameraSettled } from '../../../src/core/renderer';
 import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
@@ -58,6 +59,8 @@ const MOST_TURN = 0.7;
 const MOST_TURN_CHANGE = 5;
 /** the path sampled this often (s) */
 const SAMPLE = 1 / 30;
+/** the longest a frame of the flight may take (ms of the browser's own clock): a cut into a room is made in one */
+const FRAME_MOST_MS = 100;
 /** how near its first view a stop's camera must be as its clip begins (m), and how far a stop's subject may stand from
  *  the middle of the frame (a share of its half height, so a phone's narrow frame holds it too) */
 const ARRIVES = 0.6;
@@ -380,8 +383,16 @@ async function fits(lab: Lab): Promise<Found> {
 /** The tour played on the fixed clock a frame at a time (30 a second), the camera read at every one: from the game's own view
  *  before it begins, through every cut and the title's hold, to the game's view after it ends. Held to `FLIGHT_LIMITS` for
  *  each cut (a hard cut only under black). `plant` turns the view 25 degrees for one frame in the middle (the canary's snap). */
-async function flight(lab: Lab, plant: boolean): Promise<Found> {
+async function flight(lab: Lab, plant: false | 'snap' | 'hitch'): Promise<Found & { moments: Pictured[] }> {
   const samples: FlightSample[] = [];
+  const moments: Pictured[] = [];
+  // (a page booted cold has no room warm: the tour asks for them as it begins and plays on at the browser's own pace, as a
+  // preview's does, so the warm-ups run beside it and a cut into a room must wait for what it needs)
+  const cold = !(isWarm('rooms') && isWarm('heroes'));
+  const framesMs = new Map<string, number>();
+  const allFrames: number[] = [];
+  const coldProblems: string[] = [];
+  const entered = new Set<string>();
   const dir = new Vec3();
   const take = (t: number, stop: string): FlightSample => {
     G.camera.updateMatrixWorld();
@@ -391,10 +402,24 @@ async function flight(lab: Lab, plant: boolean): Promise<Found> {
     samples.push(sample);
     return sample;
   };
+  // (the camera at rest first, as the tour waits for it: from a view still easing in, it would end somewhere else)
+  for (let i = 0; i < 600 && !cameraSettled(); i++) { await lab.step(1); if (cold) await window.__labClock.realFrame(); }
   await lab.step(READ_FRAMES);
   take(-SAMPLE, 'in');
-  if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['the tour would not begin for the flight'] };
-  for (let i = 0; i < 300 && !(isWarm('rooms') && isWarm('heroes')); i++) await lab.step(10);
+  if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['the tour would not begin for the flight'], moments };
+  // (cold, the tour readies its rooms and heroes under the loading bar and begins once they are: its frames are counted apart)
+  let readying = 0;
+  const readyFrom = window.__labClock.realNow();
+  for (let i = 0; i < 6000 && !tourOn(); i++) {
+    const began = window.__labClock.realNow();
+    await lab.step(1);
+    await window.__labClock.realFrame();
+    readying = Math.max(readying, window.__labClock.realNow() - began);
+    // (the view the tour begins from is the last one before it: the game's camera moves a little while the bar is up)
+    if (!tourOn()) { samples.length = 0; take(-SAMPLE, 'in'); }
+  }
+  if (!tourOn()) return { lines: [], problems: ['the tour never began after readying'], moments };
+  const readyMs = window.__labClock.realNow() - readyFrom;
   const runs = buildCuts();
   const label = (t: number): string => {
     const run = cutAt(t);
@@ -404,26 +429,64 @@ async function flight(lab: Lab, plant: boolean): Promise<Found> {
     return run ? String(runs.findIndex((r) => r.from === run.from) + 1).padStart(2, '0') + '-' + run.id + (run.room ? '/' + run.room : '') : 'in';
   };
   const middle = Math.floor(TOUR_LENGTH / 2);
+  const roomCuts = runs.filter((r) => r.room);
+  const pictured = new Set<string>();
   let steps = 0;
+  let before = window.__labClock.realNow();
   while (tourOn() && steps++ < 4000) {
     tourAdvance(SAMPLE);
     await lab.step(1);
+    if (cold) await window.__labClock.realFrame();
     if (!tourOn()) break;
     const t = tourTime();
-    const sample = take(t, label(t));
-    if (plant && Math.abs(t - middle) < SAMPLE / 2) {
+    const here = cutAt(t);
+    // (the hitch canary: a task of 150 ms in the first room cut's frames)
+    if (plant === 'hitch' && roomCuts[0] && here?.from === roomCuts[0].from && t > roomCuts[0].from + 1) {
+      plant = false;
+      const until = window.__labClock.realNow() + 150;
+      while (window.__labClock.realNow() < until) { /* a long task */ }
+    }
+    const now = window.__labClock.realNow();
+    const stop = label(t);
+    // (a frame under black is where a cut into a room is made, hidden: not counted)
+    if (tourFade() < 0.95) { framesMs.set(stop, Math.max(framesMs.get(stop) ?? 0, now - before)); allFrames.push(now - before); }
+
+    before = now;
+    if (G.arena.room) entered.add(G.arena.room);
+    // (each room cut pictured two thirds in, once the fade has long gone: the room as a cold boot shows it)
+    if (cold && here?.room && !pictured.has(here.room) && t > here.from + (here.to - here.from) * 0.66) {
+      pictured.add(here.room);
+      const moment = await lab.screen(`cold-${here.room}-${here.id}`, [`${here.id} in the ${here.room}, cold, at ${t.toFixed(1)} s (in the room: ${G.arena.room === here.room})`]);
+      moments.push(moment);
+      if (G.arena.room === here.room) {
+        const light = await lightOf(moment.tiles[0].png);
+        if (light.mean < ROOM_DARK_MEAN || light.black > ROOM_BLACK_SHARE) coldProblems.push(`the ${here.room} cut shows a near black frame (mean ${light.mean.toFixed(0)})`);
+      }
+      before = window.__labClock.realNow();
+    }
+    const sample = take(t, stop);
+    if (plant === 'snap' && Math.abs(t - middle) < SAMPLE / 2) {
       const turn = 25 * Math.PI / 180;
       sample.dir = [sample.dir[0] * Math.cos(turn) + sample.dir[2] * Math.sin(turn), sample.dir[1], sample.dir[2] * Math.cos(turn) - sample.dir[0] * Math.sin(turn)];
     }
   }
   for (let i = 0; i < 6; i++) { await lab.step(1); take(TOUR_LENGTH + TOUR.endHold + i * SAMPLE, 'out'); }
   const readings = readFlight(samples, SAMPLE);
-  const lines = ['flight (worst per cut: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
+  const lines = [`booted ${cold ? 'cold, readied in ' + readyMs.toFixed(0) + ' ms of frames at most ' + readying.toFixed(0) + ' ms under the bar' : 'warm'}: rooms entered ${[...entered].join(', ') || 'none'} of ${roomCuts.map((r) => r.room).join(', ')}`,
+    'frames (worst of each cut, ms): ' + [...framesMs].sort().map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '),
+    'flight (worst per cut: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
     + Object.values(FLIGHT_LIMITS).join('/') + ')'];
   for (const [stop, r] of [...readings].sort((a, b) => a[0].localeCompare(b[0]))) {
     lines.push(`  ${stop.padEnd(16)} ${r.turn.toFixed(1).padStart(6)} ${r.accel.toFixed(0).padStart(6)} ${r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
   }
-  return { lines, problems: flightProblems(readings) };
+  const problems = flightProblems(readings).concat(coldProblems);
+  // (a PC loaded by others slows every frame alike: a hitch is a frame over the limit and well over the run's usual)
+  const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
+  const slowest = Math.max(FRAME_MOST_MS, usual * 4);
+  for (const [stop, ms] of framesMs) if (ms > slowest) problems.push(`${stop}: a frame of ${ms.toFixed(0)} ms (most ${slowest.toFixed(0)}, the usual ${usual.toFixed(0)})`);
+  // (a room cut that never showed its room, with the rooms warm, is a fault: cold it may be given up for the exterior held, said above)
+  if (!cold) for (const run of roomCuts) if (!entered.has(run.room!)) problems.push(`the ${run.room} cut never showed its room`);
+  return { lines, problems, moments };
 }
 
 /** The game as it is before and after a tour: what a tour must leave alone. */
@@ -531,7 +594,8 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     { name: 'a whip in the path', ran: () => smooth(true) },
     { name: 'a clip two seconds behind its camera', ran: () => arrivals(2) },
     { name: 'a cut in speech', ran: () => clipsRead(0.21) },
-    { name: 'a snap in the view', ran: async () => { const found = await flight(lab, true); await lab.step(READ_FRAMES); return found; } },
+    { name: 'a snap in the view', ran: async () => { const found = await flight(lab, 'snap'); await lab.step(READ_FRAMES); return found; } },
+    { name: 'a 150 ms task in a cut into a room', ran: async () => { const found = await flight(lab, 'hitch'); await lab.step(READ_FRAMES); return found; } },
     { name: 'a tour that stays outside', ran: async () => {
       holdRoomsOut(true);
       startTour({ silent: true, manual: true });
@@ -550,11 +614,13 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     }
     return { text: lines.join('\n'), problems };
   }
+  const flown = await flight(lab, false);
+  take(flown);
+  moments.push(...flown.moments);
+  await lab.step(READ_FRAMES);
   take(await replay(lab));
   take(await clipsRead(0));
   take(smooth(false));
-  take(await flight(lab, false));
-  await lab.step(READ_FRAMES);
   take(clearance());
   take(arrivals(0));
   take(captions());

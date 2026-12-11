@@ -13,7 +13,7 @@ import { G } from '../state';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
 import { audioContext, voiceOutput } from '../core/audio';
-import { saveCamera, showOverlays } from '../core/renderer';
+import { cameraSettled, saveCamera, showOverlays } from '../core/renderer';
 import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
@@ -21,8 +21,8 @@ import { viewArms } from '../entities/viewModel';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH, roomPoint, type View } from '../data/tour';
 import type { RoomId } from '../data/houses';
 import { isCoop } from '../net/role';
-import { enterRoom, everyFolkSeated, leaveRoom } from './rooms';
-import { isWarm, want } from './warm';
+import { enterRoom, everyFolkSeated, folkSeated, leaveRoom, seatEveryFolk } from './rooms';
+import { isWarm, readyingWhile, want, whenWarm } from './warm';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { CLASS_IDS } from '../data/classes/index';
 import { HALL, TERRACE } from '../data/village';
@@ -56,6 +56,8 @@ const state = {
   standing: false,
   waiting: 0,
   failed: new Set<string>(),
+  /** the cuts into a room or the hall whose readiness was judged (once, before the fade to them begins) */
+  judged: new Set<number>(),
   hero: null as { x: number; z: number; facing: number } | null,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
   /** the game's own camera as the tour began (where the glide in begins and the glide out ends) and the two glides' lengths (s) */
@@ -114,7 +116,7 @@ const markSeen = (): void => writeCookie(TOUR.cookie, '1');
 
 /** Whether the tour can begin now: the village, out of doors, nothing over it, not in the middle of another. */
 export const tourAllowed = (): boolean =>
-  state.phase === 'off' && G.mode === 'menu' && G.arena.place === 'village' && !G.arena.room && !G.arena.hallShown;
+  state.phase === 'off' && G.mode === 'menu' && G.arena.place === 'village' && !G.arena.room && !G.arena.hallShown && cameraSettled();
 
 /** The first visit's tour still to show (set at boot by `tourOnFirstVisit`). */
 let pending = false;
@@ -329,18 +331,41 @@ export interface TourOptions {
   manual?: boolean;
   /** the tour's time to begin at (a tester's link: PR 1333's seed) */
   at?: number;
+  /** the tour's own: everything its cuts come to is ready (set as it begins again once it is) */
+  ready?: true;
   /** called when the tour has ended, however */
   onEnd?: () => void;
 }
 
-/** The tour begun from where the hero stands (false: not now). */
+/** Whether everything the tour's cuts come to is made: the heroes of the hall, and the houses' rooms with their folk seated (a
+ *  party's tour stays out of the rooms). */
+const toursReady = (): boolean => isWarm('heroes') && (isCoop() || roomsHeldOut || (isWarm('rooms') && everyFolkSeated()));
+
+/** The tour waiting for what its cuts come to, under the game's loading bar. */
+let preparing = false;
+const prepare = whenWarm(['rooms', 'heroes'], (go: () => void) => {
+  // (the folk built a slice at a time under the same bar: on a cold boot, a preview's, none is made yet, and a cut into a room
+  // that wasn't was a flash and a stall)
+  void readyingWhile('Readying the tour', () => (isCoop() || roomsHeldOut ? Promise.resolve() : seatEveryFolk())).then(go);
+}, 'Readying the tour');
+
+/** The tour begun from where the hero stands (false: not now). Where its rooms and heroes aren't ready it begins once they are,
+ *  under the loading bar, so no cut meets a cold room. */
 export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed()) return false;
+  if (!options.ready && !toursReady()) {
+    if (!preparing) {
+      preparing = true;
+      prepare(() => { preparing = false; startTour({ ...options, ready: true }); });
+    }
+    return true;
+  }
   markSeen();
   // (the rooms are the player's own: in a party he is seen going in, so the tour stays out of doors there; and where
   // the rooms aren't ready, or their folk not seated, it does too: nothing is made as it plays)
   state.cuts = buildCuts();
   state.failed = new Set();
+  state.judged = new Set();
   // (the game's own view: the camera glides from it into the first cut and back to it from the last, so it never pops)
   G.camera.updateMatrixWorld();
   G.camera.getWorldDirection(_dir);
@@ -482,10 +507,19 @@ export const cutAt = (t: number): CutRun | null => {
   return found ?? state.cuts[0] ?? null;
 };
 
+/** The path a cut's camera really follows: its own, or where its room (or the hall's heroes) isn't ready, the cut outdoors it holds. */
+function pathOf(run: CutRun): Path {
+  const given = (run.room && state.failed.has(run.room)) || (run.stand && state.failed.has('hall'));
+  return (given ? run.outside?.path : undefined) ?? run.path;
+}
+
+/** How dark the screen is meant to be (0 to 1): a ramp down before each cut, black as it is made, a ramp up after. A cut that
+ *  joins one camera path to itself (a room that won't open, the exterior held) is no cut and has none. */
 export function tourFade(): number {
   if (state.phase === 'off') return 0;
   const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   for (let i = 1; i < state.cuts.length; i++) {
+    if (pathOf(state.cuts[i - 1]) === pathOf(state.cuts[i])) continue;
     const d = state.t - state.cuts[i].from;
     // (down to black before the cut, black as it is made, and back up after: every cut but the first is made under it)
     if (d >= -TOUR.fadeIn - TOUR.fadeHoldBefore && d < TOUR.fadeHoldAfter + TOUR.fadeOut) {
@@ -512,6 +546,15 @@ function leaveScene(): void {
  *  warm, its folk not seated, or three seconds of frames without it shown) is given up and the nearest cut outdoors held. */
 function updateScene(): void {
   const cut = cutAt(state.t);
+  // (each cut into a room or the hall judged once, before the fade to it begins: if its room isn't whole by then (warm, its folk
+  // seated) it is given up, so what shows is the exterior held, never a fade to a room that doesn't come)
+  state.cuts.forEach((run, i) => {
+    if ((!run.room && !run.stand) || state.judged.has(i)) return;
+    if (state.t < run.from - TOUR.fadeIn - TOUR.fadeHoldBefore - TOUR.judgeAhead) return;
+    state.judged.add(i);
+    const ready = run.room ? isWarm('rooms') && folkSeated(run.room) : isWarm('heroes');
+    if (!ready) state.failed.add(run.room ?? 'hall');
+  });
   // (the hero stood in the hall for the cut of its dais, where its heroes stand when he is in it; put back as it ends)
   // (the heroes not warm yet: the hall's inside is given up, the camera held outside it)
   if (cut?.stand && !state.standing && !state.failed.has('hall') && !G.arena.room) {
@@ -527,7 +570,7 @@ function updateScene(): void {
   const want = cut?.room && !state.failed.has(cut.room) ? cut : null;
   if (state.inScene && state.inScene !== want) leaveScene();
   if (want && !state.inScene) {
-    if (!isWarm('rooms') || !everyFolkSeated()) { state.failed.add(want.room!); return; }
+    if (!isWarm('rooms') || !folkSeated(want.room!)) { state.failed.add(want.room!); return; }
     state.inScene = want;
     state.waiting = 0;
     enterRoom(want.room!);

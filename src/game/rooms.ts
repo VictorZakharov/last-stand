@@ -161,6 +161,9 @@ export function seatEveryFolk(): Promise<void> {
   return Promise.all(ROOM_IDS.map((id) => folkComing(id, false))).then(() => undefined);
 }
 
+/** Whether house `id`'s folk are seated (or it has none): its room can be shown whole. */
+export const folkSeated = (id: RoomId): boolean => !G.arena.rooms[id].seatFolk || seated.has(id);
+
 /** Whether every house's folk are seated (the lab's boot waits for it with every need). */
 export const everyFolkSeated = (): boolean => ROOM_IDS.every((id) => !G.arena.rooms[id].seatFolk || seated.has(id));
 

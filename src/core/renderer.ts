@@ -623,6 +623,11 @@ export function setView(v: ViewMode): void {
   }
   rig.fromView = rig.view; rig.view = v;
 }
+/** The camera has come to rest where the views put it (no zoom, turn, boom or view change still easing, no staged shot): what
+ *  a flight that begins from it and ends at it meets as the same view (the tour's glides). */
+export const cameraSettled = (): boolean => rig.blend >= 1 && !stage.shot
+  && Math.abs(rig.zoom - rig.targetZoom) < 0.005 && Math.abs(rig.yaw - rig.targetYaw) < 0.005
+  && Math.abs(rig.boom - rig.targetBoom) < 0.01;
 /** The first-person view is still gliding in (the body stays visible until the camera reaches the eyes). */
 export const viewSettled = (): boolean => rig.blend >= 1;
 /** The camera is gliding into the eyes or out of them: the only time it comes to his head on its way (over the
