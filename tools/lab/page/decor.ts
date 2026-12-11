@@ -37,6 +37,7 @@ import { poolCanaries, rotates, shopStandsRead } from './decorPool';
 import { toneCanaries } from './decorTone';
 import { furnitureCanaries } from './decorFurniture';
 import { facesCanaries, piecesFaces } from './decorFaces';
+import { piecesSharing, sharedCanaries } from './decorShared';
 import { piecesInShop, piecesSetOut } from './decorPieceViews';
 import { placesReached, walkCanaries } from './decorWalk';
 import { autoCanaries } from './decorAuto';
@@ -451,6 +452,7 @@ function canaryRead(f: Findings): string[] {
     ...poolCanaries(f),
     ...furnitureCanaries(f),
     ...facesCanaries(f),
+    ...sharedCanaries(f),
     ...walkCanaries(f),
     ...autoCanaries(f),
     ...caseShelvesCanaries(f),
@@ -503,12 +505,14 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   }
   if (options.faces) {
     piecesFaces(f, options.canary);
-    const missed = options.canary && !Object.values(facesCanaries(f)).every(Boolean);
+    piecesSharing(f, options.canary);
+    const missed = options.canary && !Object.values({ ...facesCanaries(f), ...sharedCanaries(f) }).every(Boolean);
     const problems = f.problems.filter((p) => !p.startsWith('canary piece:'));
     if (missed) problems.push('canary: a planted fault went unseen');
     return { text: f.lines.join('\n'), problems, moments: [] };
   }
   piecesFaces(f, options.canary);
+  piecesSharing(f, options.canary);
   lab.drawing = true;
   const p = G.profile = loadProfile(G.profile.classId);
   p.decor = [];

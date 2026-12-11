@@ -275,6 +275,12 @@ function kit(): Kit {
     velvet: new LitMaterial({ color: 0x5e0f1c, roughness: 0.95 }),
     thread: new LitMaterial({ color: 0xc89a3c, metalness: 0.4, roughness: 0.6 }),
   };
+  // (shared by every circlet built, the one on its cushion, the cabinet's, Hollis's hand and the curios menu's picture of
+  // it: a model's dispose frees what isn't marked shared, and the picture's, done with its own copy, freed the band, the
+  // cushion and the stone under all the rest, drawn after as a huge green blob with no band: from play, on the round table)
+  for (const geometry of [made.band, made.wireTop, made.wireFoot, made.bezel, made.stone, made.pearl, made.cushion, made.tassel]) {
+    geometry.userData.shared = true;
+  }
   return made;
 }
 
