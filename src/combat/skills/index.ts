@@ -35,6 +35,7 @@ import quarryMark from './quarryMark';
 import strawman from './strawman';
 import hedgeward from './hedgeward';
 import snarebloom from './snarebloom';
+import staveSwipe from './staveSwipe';
 
 import type { SkillImpl } from './types';
 
@@ -42,5 +43,5 @@ export const SKILL_IMPLS: Record<string, SkillImpl> = {
   splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, blink, potion, ale, bitter: ale, cider: ale,
   cleave, crescent, raiseShield, tempest, bullRush, powerStrike, ironBellow, twinFangs,
   savageFists, pounce, rampage, bloodrush, wrath, unchained,
-  nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, quarryMark, strawman, hedgeward, snarebloom,
+  nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, quarryMark, strawman, hedgeward, snarebloom, staveSwipe,
 };
