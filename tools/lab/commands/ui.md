@@ -26,6 +26,20 @@ place (no Google sign-in): asked of production itself, it was refused a page on 
 run. `--canary` lifts that answer for the run, so the save slots ask production's host again, which must be caught at
 `saves` (refused, so nothing reaches it; a run without `saves` says the canary wasn't judged).
 
+A state's limit, every state (#386): each state's work on the page may take 4 minutes (`LAB_UI_STATE_TIMEOUT_MS` sets
+another, never past every command's 20, `LAB_COMMAND_TIMEOUT_MS`: `commandLimitOf` in `node/side.mjs`). A state past
+it fails naming itself and the last step its page said it started, with how long before (`stepSaid` in `page/ui.ts`:
+loading its steps, setting the run up, opening, making the kit whole, picturing, timing its cost, checking, taking its
+pictures, reading its cursors, paints and digits, closing, giving the mouse back; `lab check`'s progress lines show the
+same as it runs), and its page is closed, so the server goes on to the next command. A state takes about 50 s alone with
+its page's boot. With only every command's limit, every state on a phone's screen (`--screen 832x384@2.8125`) never
+finished in 8 to 14 minutes and held the lab's server, and the nine states
+`help,saves,coop,coopRename,coopTouch,sheetTouch,pause,pauseSettings,summary` there hung within 5 minutes, with or
+without #385's modal rule and with the GPU free, though each passed alone, as did the pairs tried (`help,saves`,
+`coopTouch,sheetTouch`, `coopTouch,pause`), and every state at 1920x1080 passed. Which state and step holds isn't known
+yet: the nine run again now fail at the one that holds, naming its step; then the first five and the last four apart,
+and `--ab` for whether main holds there too.
+
 `behindProps`: the dummies' labels behind a prop (#288: they showed through an obelisk). A column is planted half way
 along the line from the camera to each label (an obstacle, `G.arena.obstacles`, for a frame): every label must hide,
 and every one show again with the columns gone. `--canary` plants each column 3 m beside its line, where at least one

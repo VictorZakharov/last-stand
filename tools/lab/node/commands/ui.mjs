@@ -11,6 +11,18 @@ import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 export const UI_STATES_DIR = join(REPO, 'tools', 'lab', 'page', 'uiStates');
 /** a state module's place in the run, its `order: n` line (page/uiKit.ts `Steps`) */
 const ORDER_LINE = /^\s*order:\s*(\d+),?\s*$/gm;
+/**
+ * how long one state's work on the page may take, ms (`LAB_UI_STATE_TIMEOUT_MS` sets another): a state took about
+ * 50 s alone with its page's boot, a lent laptop runs some 2.5 times slower, and the longest states (`floorDespawn`'s
+ * two minutes of the game at 20 frames a second, `decisionWaves`) take longer. With only every command's 20 minutes,
+ * a state that never returned on a phone's screen held the server 8 to 14 minutes till stopped, naming none (#386).
+ */
+const STATE_TIMEOUT_MS = Number(process.env.LAB_UI_STATE_TIMEOUT_MS) || 4 * 60_000;
+
+/** The limit on state `state`'s work on the page (side.mjs `commandLimitOf`), naming it where it stops. */
+function stateLimit(state) {
+  return { ms: STATE_TIMEOUT_MS, at: `the state ${state}`, setBy: 'LAB_UI_STATE_TIMEOUT_MS sets a state\'s limit' };
+}
 
 /** The place in the run of the state module `file` holds as `text`: its one `order: n` line's number. */
 function orderOf(file, text) {
@@ -134,7 +146,7 @@ export default {
       for (const state of states) {
         const hdr = Boolean(options.hdr);
         const command = { state, hdr, cost: Boolean(options.cost), canary, reports: service?.url, tune, wear };
-        const report = await side.command('ui', command);
+        const report = await side.command('ui', command, stateLimit(state));
         const read = state === 'bugReport' ? await checkReportSent(report, service, canary) : report;
         reports.push(withAsks(read, state, side.production.take(), canary));
       }
