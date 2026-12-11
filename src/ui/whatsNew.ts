@@ -59,7 +59,11 @@ function dayWords(day: string): string {
 const escape = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The list written: the newest day first, each day's lines under it, the ones new since the last look marked. */
+/** The list written: the newest day first, each day's lines under it, the ones new since the last look marked, in
+ *  two columns (`.wn-col`, from review: "Lets show whats new in 2 columns, if screen width allows"): the days in
+ *  order down the first and on down the second, each day kept whole, split where the first holds about half the rows
+ *  (a heading a row). Where the window is narrow the sheet stacks the two, so they read as one column
+ *  (`whatsNewSheet.ts`). */
 function writeList(): void {
   const list = document.querySelector<HTMLElement>('#pause .wn-list');
   if (!list) return;
@@ -69,14 +73,25 @@ function writeList(): void {
     if (!byDay.has(entry.day)) byDay.set(entry.day, []);
     byDay.get(entry.day)!.push(entry);
   }
-  let html = '';
-  for (const [day, lines] of byDay) {
-    html += `<div class="wn-day">${escape(dayWords(day))}</div>`;
+  const days = [...byDay].map(([day, lines]) => {
+    let html = `<div class="wn-day">${escape(dayWords(day))}</div>`;
     for (const line of lines) {
       html += `<div class="wn-entry${was.has(line.id) ? '' : ' fresh'}">${escape(line.text)}</div>`;
     }
+    return { html, rows: lines.length + 1 };
+  });
+  const half = days.reduce((sum, day) => sum + day.rows, 0) / 2;
+  const columns = ['', ''];
+  let filled = 0;
+  let second = false;
+  for (const day of days) {
+    // (the rest go in the second column from the day that would take the first past half the rows by more than half
+    // of its own: so the days keep their order, and the first column is never empty)
+    if (columns[0] && filled + day.rows / 2 > half) second = true;
+    if (!second) filled += day.rows;
+    columns[second ? 1 : 0] += day.html;
   }
-  list.innerHTML = html;
+  list.innerHTML = columns.map((column) => `<div class="wn-col">${column}</div>`).join('');
   written = true;
 }
 
