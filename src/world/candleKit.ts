@@ -41,17 +41,28 @@ const DETAIL = {
   // (a room's chandeliers hold most of its candles, a few pixels each: at the lectern's three runs of 6 sides the
   // house of records drew 12 thousand triangles more than main, `lab village --only sweepWithinBudgets`)
   room: { sides: 8, runs: 2, runSides: 5, runCaps: 1, beadSides: 4, beadRings: 2 },
+  // (the chess table's, a foot from the board and seen from its stools: in a room's eight sides and two runs it read
+  // as "a cup", Kenneth's, a plain drum lit hot at its top; some 1500 triangles, one candle in the room)
+  near: { sides: 24, runs: 5, runSides: 8, runCaps: 3, beadSides: 8, beadRings: 5 },
 } as const;
+/** how finely a taper is made (`DETAIL`) */
+export type TaperDetail = keyof typeof DETAIL;
 
 /** A taper's wax in `group` (its foot at the group's origin, `high` m to its rim): its body melted hollow at the top,
  *  runs down it each ending in a bead, and (`pooled`) the wax pooled round its foot in a dish. */
 export function taperWax(group: Node, wax: Material, high: number, pooled: boolean,
-  detail: keyof typeof DETAIL = 'lectern'): void {
+  detail: TaperDetail = 'lectern'): void {
   const made = DETAIL[detail];
+  // (near: its melted top's lip rounded over in a few rows, its hollow dished down to the wick, a ledge where wax ran
+  // and set a little under it: the room's four rows read as a hard rim round a flat lit disc)
+  const top: [number, number][] = detail === 'near'
+    ? [[0.0198, high - 0.03], [0.0204, high - 0.019], [0.0212, high - 0.012], [0.0214, high - 0.0065], [0.0206, high - 0.0022],
+      [0.019, high], [0.0168, high - 0.0004], [0.0135, high - 0.0028], [0.009, high - 0.0058], [0.0045, high - 0.0074],
+      [0.001, high - 0.0078]]
+    : [[0.0195, high - 0.018], [0.021, high - 0.006], [0.017, high], [0.012, high - 0.005], [0.001, high - 0.008]];
   const outline: [number, number][] = [
     ...(pooled ? [[0.048, 0.001], [0.03, 0.006], [0.022, 0.016]] as [number, number][] : [[0.001, 0], [0.021, 0]] as [number, number][]),
-    [0.02, Math.min(0.05, high - 0.03)], [0.0195, high - 0.018], [0.021, high - 0.006], [0.017, high], [0.012, high - 0.005],
-    [0.001, high - 0.008],
+    [0.02, Math.min(0.05, high - 0.03)], ...top,
   ];
   group.add(new Mesh(shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), made.sides), wax));
   for (const [a, under, length] of RUNS.slice(0, made.runs)) {
@@ -91,7 +102,7 @@ export const CHAMBERSTICK = {
 
 /** A chamberstick's body: a dish with a rolled lip on a flat foot, a socket rising from its middle, flared at its rim
  *  and bored for the taper, its foot at the origin (`CHAMBERSTICK`). */
-export function chamberstickGeometry(): Geometry {
+export function chamberstickGeometry(sides: number = CHAMBERSTICK.sides): Geometry {
   const { floor, bore, rim } = CHAMBERSTICK;
   // (out along its foot, up the dish's outside to its lip, down inside to its floor, up the socket's outside to its
   // flared rim, and down its bore to the floor the taper stands on)
@@ -100,14 +111,14 @@ export function chamberstickGeometry(): Geometry {
     [0.052, 0.0075], [0.03, 0.0055], [0.026, 0.007], [0.024, 0.012], [0.0245, 0.04], [0.028, 0.045],
     [0.0285, rim - 0.0005], [0.0235, rim], [bore, 0.044], [bore, floor + 0.001], [0.001, floor],
   ];
-  return shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), CHAMBERSTICK.sides);
+  return shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), sides);
 }
 
 /** A chamberstick's finger loop at its lip, standing up off the dish's edge out along x, its gap against the lip. */
-export function fingerLoopGeometry(): Geometry {
+export function fingerLoopGeometry(fine = false): Geometry {
   const { r, tube, out, up } = CHAMBERSTICK.loop;
   // (three quarters of a ring, its gap a quarter turn wide turned to face the dish)
-  const loop = shapes.torus(r, tube, 4, 10, Math.PI * 1.5);
+  const loop = shapes.torus(r, tube, fine ? 8 : 4, fine ? 18 : 10, Math.PI * 1.5);
   loop.rotateZ(-Math.PI * 0.75);
   loop.translate(out, up, 0);
   return loop;
