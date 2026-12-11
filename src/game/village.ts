@@ -116,9 +116,27 @@ const HOLD_STEPS = 24;
 export const usedByHolding = (o: VillageObject): boolean => o.use === 'enter' || o.use === 'leave';
 /** the door being held (E or the touch Use button) and for how long (s); whether the touch Use button is held */
 let heldOn: VillageObject | null = null, held = 0, touchHeld = false;
+/** the door a click or a tap is held on (pressed on it and not let go yet), and that press's pointer: held within
+ *  the door's reach, it's held as E is, and let go early, nothing (#924, from play: "to enter a house by click, should
+ *  still need to hold the click, same like E"; a click went in at once, so a stray one near a door took him inside) */
+let clickedDoor: VillageObject | null = null, clickedPointer = -1;
 /** The touch Use button pressed (`on`) or let go: held at a door, it's held as E is. */
 export function holdUse(on: boolean): void {
   touchHeld = on;
+}
+/** Door `o` pressed by the pointer `pointer` (a click or a tap on it): held from now until that pointer lets go, and
+ *  walked to if he's out of its reach, where the hold begins as he comes in it. */
+function holdDoorByPointer(o: VillageObject, pointer: number): void {
+  clickedDoor = o;
+  clickedPointer = pointer;
+  if (distanceTo(o) < o.reach) return;
+  going = null;
+  const [x, z] = spotToUse(o);
+  G.player.walkTo = new Vec3(x, floorAt(o), z);
+}
+/** The pointer `pointer` let go (or every pointer, none named): a door it held is held no more. */
+function letGoOfDoor(pointer?: number): void {
+  if (pointer === undefined || pointer === clickedPointer) clickedDoor = null;
 }
 /** How far the hold at the door near him has come (of 1), and the door; none held: 0. */
 export const holdShare = (): number => (heldOn ? Math.min(1, held / Math.max(holdToUse, 1e-6)) : 0);
@@ -444,8 +462,13 @@ function bindPointer(): void {
     if (!o) return;
     e.preventDefault();
     e.stopPropagation();
-    goUse(o);
+    // (a house's door is held, by a click or a tap as by E: `holdAt`)
+    if (usedByHolding(o)) holdDoorByPointer(o, e.pointerId);
+    else goUse(o);
   }, true);
+  window.addEventListener('pointerup', (e) => letGoOfDoor(e.pointerId), true);
+  window.addEventListener('pointercancel', (e) => letGoOfDoor(e.pointerId), true);
+  window.addEventListener('blur', () => letGoOfDoor());
 }
 
 /** The street lamps lit for the hour as it stands, with the game frozen (photo mode's time of day, ui/photo.ts). */
@@ -533,6 +556,7 @@ export function updateVillage(dt = 0): void {
     near = null;
     heldOn = null;
     held = 0;
+    clickedDoor = null;
     if (going) { going = null; p.walkTo = null; }
     if (G.mode !== 'menu') opened = null;
     syncLabels();
@@ -544,7 +568,10 @@ export function updateVillage(dt = 0): void {
   // (nor while E is another's, the tavern's mug the pointer is on: `keyTaken`)
   // (and the one in use kept while a staged shot has the camera, a display spot's: the close views pick by the camera's
   // way, which looks at the spot from elsewhere then)
-  near = p.sitting.takesKey || keyTaken() ? null : cameraStaged() ? near : nearest();
+  // (a door a click or a tap holds is the one near once he's in its reach, over another nearer or looked at: the
+  // notice board stands beside the house of records' door)
+  const clicked = clickedDoor && here(clickedDoor) && distanceTo(clickedDoor) < clickedDoor.reach ? clickedDoor : null;
+  near = p.sitting.takesKey || keyTaken() ? null : clicked ?? (cameraStaged() ? near : nearest());
   // (what it opened put away by its own button: E opens it again where he stands, as he hadn't walked off it, "when I
   // press got it, I cannot press E again until I move away")
   if (opened && !hooks.shows(opened)) opened = null;
@@ -588,10 +615,11 @@ export function updateVillage(dt = 0): void {
   syncLabels();
 }
 
-/** The door `o` held at, a frame: a hold begun by a press of E or the touch Use button there, let go before it's
- *  full, nothing; held `HOLD_TO_USE` through. */
+/** The door `o` held at, a frame: a hold begun by a press of E or the touch Use button there, or a click or a tap on
+ *  it, let go before it's full, nothing; held `HOLD_TO_USE` through. */
 function holdAt(o: VillageObject, dt: number): void {
-  const down = isDown('e') || touchHeld;
+  const byPointer = clickedDoor === o;
+  const down = isDown('e') || touchHeld || byPointer;
   if (!down) {
     heldOn = null;
     held = 0;
@@ -600,13 +628,14 @@ function holdAt(o: VillageObject, dt: number): void {
   // (begun at this door: a key held down from before he came to it, walking up to the house, takes him in at no press)
   if (heldOn !== o) {
     held = 0;
-    heldOn = wasPressed('e') || touchHeld ? o : null;
+    heldOn = wasPressed('e') || touchHeld || byPointer ? o : null;
     if (!heldOn) return;
   }
   held += dt;
   if (held < holdToUse) return;
   heldOn = null;
   held = 0;
+  clickedDoor = null;
   useNow(o);
 }
 
