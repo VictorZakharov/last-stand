@@ -20,6 +20,7 @@ import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
 import { seedPr1302Gear } from './pr1302Gear'; // PR 1302's test gear: to remove, unbind these lines only
 import { seedPr1349Stash } from './pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
+import { seedPr1339Gear } from './pr1339Gear'; // PR 1339's full bag and stash: to remove, unbind these lines only
 import type { Item, Profile, Slot } from '../types';
 import { emit } from '../events';
 import { forgetSaves, keptSave } from './savesKept';
@@ -59,6 +60,7 @@ function fresh(classId: string): Profile {
   seedPr1304Trophies(p); // PR 1304's test trophies
   seedPr1302Gear(p, true); // PR 1302's test gear
   seedPr1349Stash(p, true); // PR 1349's test stash
+  seedPr1339Gear(p); // PR 1339's full bag and stash
   return p;
 }
 
@@ -132,6 +134,7 @@ export function loadProfile(classId: string): Profile {
       if (seedPr1304Trophies(loaded)) saveProfile(loaded); // PR 1304's test trophies
       if (seedPr1302Gear(loaded, false)) saveProfile(loaded); // PR 1302's test gear
       if (seedPr1349Stash(loaded, false)) saveProfile(loaded); // PR 1349's test stash
+      if (seedPr1339Gear(loaded)) saveProfile(loaded); // PR 1339's full bag and stash
       return loaded;
     }
     if (classId === 'mage' && saveSlot() === 1) {
@@ -296,6 +299,16 @@ export function addToInventory(p: Profile, item: Item): boolean {
   p.inventory.unshift(item);
   saveProfile(p);
   return true;
+}
+
+/** An item picked up off the lobby floor: into the inventory, else (it being full) into the stash. Where it went,
+ *  or false when both are full. */
+export function addFromFloor(p: Profile, item: Item): 'inventory' | 'stash' | false {
+  if (addToInventory(p, item)) return 'inventory';
+  if (isFull(p, 'stash')) return false;
+  p.stash.unshift(item);
+  saveProfile(p);
+  return 'stash';
 }
 
 /** Keep the best gear that fits and report how many lower-ranked items were discarded. */
