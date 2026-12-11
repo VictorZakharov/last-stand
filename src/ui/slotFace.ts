@@ -6,6 +6,7 @@
 // of its art (the atlas's context is scaled to the screen already), `scale` for the shadows alone.
 import { fontOf } from './overlay/paint';
 import { BAKED_ART_PX, artBaked, artPicture } from './skillArt';
+import { faint } from './kit/theme';
 
 /** What a slot's face shows: its skill's art or glyph (none: an empty slot), and its state. */
 export interface SlotFace {
@@ -126,7 +127,7 @@ function paintGlyph(c: CanvasRenderingContext2D, face: SlotFace, scale: number, 
   const y = size * 0.4;
   const farthest = Math.hypot(size / 2, size * 0.6);
   const shade = c.createRadialGradient(x, y, 0, x, y, farthest * 0.75);
-  shade.addColorStop(0, `${face.color}40`);
+  shade.addColorStop(0, faint(face.color ?? '#ffffff'));
   shade.addColorStop(1, '#0b0a0c');
   c.fillStyle = shade;
   c.fillRect(0, 0, size, size);
