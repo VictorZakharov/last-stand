@@ -118,6 +118,32 @@ export async function grassShaded(lab: Lab, since?: GrassCount): Promise<GrassSh
   return { ...read, vertices: Math.round(grassVertices() * share) };
 }
 
+/**
+ * The engine's count of the blades it kept brought back for the frame as it stands, whatever it is: the read in
+ * flight taken in, then frames drawn, the browser let go after each, until the count has held `STEADY_READS` in a
+ * row. Unlike `grassShaded`, a frame that places no field (a view or a level with none placed ahead, whose count
+ * the engine sets to none) is a count like any other.
+ */
+export async function countSettled(lab: Lab): Promise<GrassCount> {
+  const drawing = lab.drawing;
+  lab.drawing = true;
+  await drainReads(lab);
+  let read = countRead();
+  try {
+    let same = 0;
+    for (let frame = 0; frame < MOST_FRAMES && same < STEADY_READS; frame++) {
+      await lab.step(1);
+      await window.__labClock.realFrame();
+      const now = countRead();
+      same = sameCount(now, read) ? same + 1 : 0;
+      read = now;
+    }
+  } finally {
+    lab.drawing = drawing;
+  }
+  return read;
+}
+
 /** Whether two counts are the same. */
 function sameCount(a: GrassCount, b: GrassCount): boolean {
   return a.kept === b.kept && a.counted === b.counted;
