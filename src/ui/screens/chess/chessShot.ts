@@ -103,8 +103,22 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   const shift = new Vec3()
     .addScaledVector(_right, far * half * aspect * covered.side)
     .addScaledVector(_down, far * half * covered.foot);
-  if (view === 'top' || view === 'seat') pos.add(shift);
-  return { pos, look: aim.clone().add(shift), fov };
+  if (view === 'top') pos.add(shift);
+  // (from the seat the camera stays straight behind the board and its lens slides instead (`chessLens`): slid over, the
+  // board was seen from off its right, askew, "instead of having a slight angled view looking to the left, have it
+  // more cenetred, even with big menu open", Kenneth's)
+  return { pos, look: view === 'top' ? aim.clone().add(shift) : aim, fov };
+}
+
+/** how far toward the middle of what the panel leaves the seat's view sets the board (1: its very middle; less, nearer
+ *  the screen's: "have the chess board slightly closer to ceneter, to the rights", Kenneth's) */
+const SEAT_CENTRE = 0.8;
+
+/** Where the board's middle is set on the screen by sliding the lens (the screen's middle 0, its edges 1, up and right
+ *  the way on): from the seat, toward the middle of what `covered` leaves; else nowhere off it. */
+export function chessLens(view: ChessView, side: Colour | null, covered: Covered): { x: number; y: number } {
+  if (view !== 'seat' || !side) return { x: 0, y: 0 };
+  return { x: -SEAT_CENTRE * covered.side, y: SEAT_CENTRE * covered.foot };
 }
 
 // --- the camera's way from one shot to the next ------------------------------------------------------------------
