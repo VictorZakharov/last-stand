@@ -28,9 +28,13 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   says (its own game then runs the fights, as without the box). A room taken is a worker of its own
   (`room.worker.mjs`, its heap held as `lab fight` holds it). Run as the deploy's process it serves `/health` (its
   rooms, its cores' share, whether it would take one), and with no token takes nothing and says so. A deploy starts
-  the new service beside the old (Dokci's start-first): the relay lets the newer in and closes the older's socket
-  (`replaced`), and the older then stays off the relay and only finishes its rooms (`replaced` in its health), or the
-  two took the relay from each other every 2 s (`test/service.test.mjs`, on a real relay). `startService`
+  the new service beside the old (Dokci's start-first), so its `auth` says when it started (`started`) and **the
+  relay keeps the service started last**: a later one takes over (the older's socket closed `replaced`), an earlier
+  one is turned away (`older`, 4009), one that says nothing counted as started at 0. The older then only finishes its
+  rooms (`replaced` in its health) and tries again every 10 s, let back in only once the later one is gone. The
+  first way, the relay let the last to connect in and a replaced service stayed off for good: the old service of
+  #1387's deploy, from before that rule, took the relay back 2 s after the new one came, and the new one stayed off,
+  so once the old one stopped no service was left (`test/service.test.mjs`, on a real relay). `startService`
   runs it in-process for the lab (`emptyS`, `faults.admitAll`: the canary).
 - `room.worker.mjs`: one room's fight, the server's build's `openPeer` (`src/headless/fightPeer.ts`) joined to the
   room through the relay as its server's peer (`&fs=1`, the token its first word), stepped at 30 Hz in steps of at
