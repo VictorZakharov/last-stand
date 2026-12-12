@@ -1632,22 +1632,22 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         j.handR.quaternion.premultiply(_vr.setFromAxisAngle(_hd, (school === 'healing' ? 0.99 : 0.74 + 0.2 * charged) * aim));
         j.handR.updateMatrixWorld(true);
       }
+      // Offer the shaft's target direction to the solver before fitting the
+      // grip. The elbow and forearm can then share the turn with the wrist.
+      if (gripped && !st.sit && school !== 'healing' && aim > 0.001 && (!a || a.name === 'point')) {
+        const angle = yaw + aimOffset;
+        const lift = school === 'lightning' ? 0.32 * charged : 0;
+        const line = _hd.set(Math.sin(angle), 0.06 + lift, Math.cos(angle)).normalize();
+        line.applyQuaternion(j.handR.getWorldQuaternion(_vr).invert());
+        _fw.copy(UP).applyQuaternion(staff.quaternion);
+        _vr.setFromUnitVectors(_fw, line);
+        const settle = smooth(ramp(aim, 0.04, 0.56));
+        _vr.slerp(noTurn, 1 - settle);
+        j.handR.quaternion.multiply(_vr);
+        j.handR.updateMatrixWorld(true);
+      }
       fitArm(j, true, undefined, body);
       slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined).slant;
-    }
-    // The arm solver can roll the staff away from the shot. Pivot the shaft
-    // within the palm after the arm settles, before seating it and wrapping the
-    // fingers. A raised lightning staff levels as the charge releases.
-    if (gripped && !fp && !st.sit && st.dead < 0 && school !== 'healing' && aim > 0.001 && (!a || a.name === 'point')) {
-      const angle = yaw + aimOffset;
-      const lift = school === 'lightning' ? 0.32 * charged : 0;
-      const line = _hd.set(Math.sin(angle), 0.06 + lift, Math.cos(angle)).normalize();
-      line.applyQuaternion(j.handR.getWorldQuaternion(_vr).invert());
-      _fw.copy(UP).applyQuaternion(staff.quaternion);
-      _vr.setFromUnitVectors(_fw, line);
-      const settle = smooth(ramp(aim, 0.04, 0.56));
-      _vr.slerp(noTurn, 1 - settle);
-      staff.quaternion.premultiply(_vr);
     }
     // (the haft seated in the fist as the hand holds it, diagonal across the palm by the slant the arm took)
     if (armed) seat(handR, staff, STAFF_R, slant);
