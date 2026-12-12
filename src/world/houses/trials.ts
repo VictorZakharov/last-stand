@@ -29,7 +29,7 @@ import { CRYPT_ENV } from '../crypt';
 import { Wall } from '../wall';
 import { keepApart, mergeRoom, type Room } from '../rooms';
 import { buildCavern } from '../trials/cavern';
-import { crystalCluster, crystalMaterial, growingFrom, growsOn, type Blocked, type CrystalParts }
+import { crystalCluster, crystalMaterial, crystalTip, growingFrom, growsOn, type Blocked, type CrystalParts }
   from '../trials/crystals';
 import { bracket, lantern } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
@@ -462,6 +462,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   // --- clusters of crystal among the rocks near the rim, each a light of its own, glowing slowly out of time ---
   // (each a heart and lesser shafts out of a rocky foot, small ones round it: Kenneth's round 5, "crystals need work")
   const crystal = crystalMaterial(1);
+  const tips: Vec3[] = [], shimmer = mulberry(1781);
   const lights: PointLight[] = [], grown: CrystalParts = { shafts: [], rock: [] };
   // (the island as drawn under them, its floor's skin and its cliffs: dev builds record it for `lab trials`)
   const island = ['island', 'cliffs'].map((name) => (group.getObjectByName(name) as Mesh).geometry);
@@ -469,9 +470,12 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   const amongRocks = rocksBlock(fallen, kerbs);
   for (const a of [-1.62, -0.92, 1.4, 2.45]) {
     const r = guardReach(a) - 0.7, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    const first = grown.shafts.length;
     crystalCluster(2600 + Math.round(a * 10), 1.1 + rng() * 0.4, rng, grown, growingFrom(new Vec3(x, -0.1, z),
       new Vec3(-Math.sin(a) * 0.25, 1, -Math.cos(a) * 0.25).normalize(), rng() * TAU), true, 1, undefined,
     amongRocks);
+    // Use the tip of a surviving shaft. A blocked crystal must leave no sparks behind.
+    if (grown.shafts.length > first) tips.push(crystalTip(grown.shafts[first]));
     // (and two small ones a step off it)
     for (let n = 0; n < 2; n++) {
       const b = a + (rng() - 0.5) * 0.18, rr = r - 0.6 - rng() * 0.8;
@@ -569,7 +573,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   for (const l of [shaft, glow, foot, above]) if (l) group.add(l);
   // --- slowly: the stone's lights with its veins, the crystals out of time with it; motes rise off it, drift down the
   // shaft ---
-  let due = 0;
+  let due = 0, glints = 0;
   // (the stone's own lights with its veins, the shaft's with its beam, as the waking has them: round 21)
   updaters.push((dt, t) => {
     const veins = sleeps ? 0.04 + 0.96 * STONE_WAKE.veins : 1, beam = sleeps ? STONE_WAKE.beam : 1;
@@ -580,9 +584,23 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     const slow = 0.5 + 0.5 * Math.sin(t * TAU * CHAMBER.pulse * 0.6 + 2);
     // (the crystals and the rim's lantern lit as the chamber wakes: round 22, in place of the kerb's settle)
     const woken = sleeps ? chamberNow() : null, lit = woken ? 0.08 + 0.92 * woken.crystals : 1;
-    crystal.emissiveIntensity = (0.6 + 0.6 * slow) * lit;
-    lights.forEach((l, i) => { l.intensity = (10 + 6 * (i % 2 ? 1 - slow : slow)) * lit; });
+    crystal.emissiveIntensity = (0.94 + 0.46 * slow) * lit;
+    lights.forEach((l, i) => { l.intensity = (7 + 4 * (i % 2 ? 1 - slow : slow)) * lit; });
     if (woken) for (const lamp of rimLamps) lamp.intensity = 16 * woken.lantern;
+    // A few grains catching the light above the cuts, from the existing glow pool.
+    if (lit > 0.5 && tips.length) {
+      glints += dt * 4;
+      if (glints >= 1) {
+        glints %= 1;
+        const tip = tips[Math.floor(shimmer() * tips.length)];
+        particles.glow.spawn({
+          x: tip.x + shimmer() * 0.34 - 0.17, y: tip.y - 0.1, z: tip.z + shimmer() * 0.34 - 0.17,
+          vx: (shimmer() - 0.5) * 0.16, vy: 0.18 + shimmer() * 0.18, vz: (shimmer() - 0.5) * 0.16,
+          life: 0.9 + shimmer(), size: 0.032, sizeEnd: 0.004, gravity: 0, drag: 0.2,
+          color: col(0xc8ffff, 1.6), colorEnd: col(0x55cedf, 0.04),
+        });
+      }
+    }
     due += dt * 9;
     for (; due >= 1; due--) {
       const inShaft = due % 2 < 1, a = rand(0, TAU), r = inShaft ? rand(0, 1.6) : rand(0.6, 1.6);
