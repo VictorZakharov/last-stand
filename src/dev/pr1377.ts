@@ -52,11 +52,17 @@ export function startPr1377(): void {
   // (asked again till he stands in the room with it shown, the lobby's opening done: asked as it opened, the hall
   // shown over the village after it left him in the dark)
   let tries = 0, settled = 0;
+  let placed: Vec3 | null = null;
   const wait = window.setInterval(() => {
     if (++tries > 600 || G.mode === 'run') { window.clearInterval(wait); return; }
-    if (G.mode !== 'menu' || heroSelectOpen() || G.arena.hallShown) { settled = 0; return; }
-    if (roomHere() === 'records' && G.arena.room === 'records') { if (++settled > 8) window.clearInterval(wait); return; }
+    if (G.mode !== 'menu' || heroSelectOpen() || G.arena.hallShown) { settled = 0; placed = null; return; }
+    // (kept there: the lobby's opening has put him back in the village after he was stood at the table)
+    const there = roomHere() === 'records' && G.arena.room === 'records' && placed !== null
+      && Math.hypot(G.player.pos.x - placed.x, G.player.pos.z - placed.z) < 1;
+    if (there) { if (++settled > 8) window.clearInterval(wait); return; }
     settled = 0;
+    if (placed && roomHere() === 'records' && tries % 4 !== 0) return;
     backToWarTable(0);
+    window.setTimeout(() => { if (roomHere() === 'records') placed = G.player.pos.clone(); }, 400);
   }, 500);
 }
