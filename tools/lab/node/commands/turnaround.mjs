@@ -33,6 +33,7 @@ export default {
         + 'edges as shares of the picture; an empty one leaves its place empty',
     },
     canary: { kind: 'switch', help: 'an empty studio pictured too: the measure of what\'s drawn must find nothing' },
+    plain: { kind: 'switch', help: 'light each side for reference, without magical glows or staff rings' },
     parts: { kind: 'switch', help: 'his triangles by part too: each shown mesh by the joint it hangs from and its material' },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
@@ -46,7 +47,10 @@ export default {
     const reference = options.ref === undefined
       ? undefined
       : { url: pictureUrl(options.ref, 'turnaround --ref'), panels: panelsOf(options.panels) };
-    const command = { fixture: fixtureFrom(options), reference, canary: Boolean(options.canary), parts: Boolean(options.parts) };
+    const command = {
+      fixture: fixtureFrom(options), reference, canary: Boolean(options.canary),
+      parts: Boolean(options.parts), plain: Boolean(options.plain),
+    };
     return side.command('turnaround', command);
   },
   finish(results, options, session) {
