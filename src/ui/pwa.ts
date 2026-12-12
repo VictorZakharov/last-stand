@@ -1,9 +1,10 @@
 // Installable, offline game (PWA). Registers the service worker that scripts/pwa.ts builds, offers
-// the browser's install prompt from the lobby, and once a new version took over, reloads onto it by itself while the
-// player hasn't started playing (#578), else offers the reload in the lobby. Production builds only: the dev server has
-// no worker.
+// the browser's install prompt from the lobby, and once a new version took over (as the page runs, or already while it
+// booted: #930), reloads onto it by itself while the player hasn't started playing (#578), else offers the reload in the
+// lobby. Production builds only: the dev server has no worker.
 import { G } from '../state';
 import { sfx } from '../core/audio';
+import { olderThanWorker } from './pwaOlder';
 
 const $ = (s: string): HTMLElement => document.querySelector<HTMLElement>(s)!;
 
@@ -60,12 +61,16 @@ export function initPwa(): void {
   const base = import.meta.env.BASE_URL;
   const sw = navigator.serviceWorker;
   let hadWorker = !!sw.controller;
+  const newer = (old: boolean): void => { if (old && !reloadUnplayed()) offerUpdate(() => location.reload()); };
+  // a new deploy's worker that took over while this page still booted, before this listened (#930: a slow network's
+  // reload got the old worker's cached page, and the new worker installed meanwhile): its takeover was never heard
+  if (hadWorker) void olderAtStart().then(newer);
   sw.addEventListener('controllerchange', () => {
     // a new deploy's worker took over (it does at once): this page still runs the old build. Not played yet (still
     // loading, or the lobby untouched), it reloads onto the new one at once: from play, "reloading or reopening the
     // game does not always load the latest version" (a slow network's page came from the old worker's cache after its
     // 4 s wait, and a tab reopened from memory never loaded at all; the toast in the lobby waited for a click)
-    if (hadWorker) { stale().then((old) => { if (old && !reloadUnplayed()) offerUpdate(() => location.reload()); }); return; }
+    if (hadWorker) { void stale().then(newer); return; }
     // first install: the worker now sees requests, so fetch the fonts again to cache them for offline
     hadWorker = true;
     cacheFonts();
@@ -79,18 +84,41 @@ export function initPwa(): void {
   }).catch(() => { /* no worker (private mode, file://): the game still runs online */ });
 }
 
-/** This page runs an older build than the controlling worker serves (its bundle isn't in that cache). */
-async function stale(): Promise<boolean> {
+/** The cache the controlling worker serves this scope's built files from (its answer to 'cache'), null without one. */
+async function servedCache(): Promise<string | null> {
   const worker = navigator.serviceWorker.controller;
-  if (!worker) return false;
+  if (!worker) return null;
   try {
-    const name = await new Promise<string>((res, rej) => {
+    return await new Promise<string>((res, rej) => {
       const ch = new MessageChannel();
       ch.port1.onmessage = (e) => res(e.data as string);
       worker.postMessage('cache', [ch.port2]);
       setTimeout(rej, 3000);
     });
-    return !(await (await caches.open(name)).match(import.meta.url, { ignoreVary: true }));
+  } catch { return null; }
+}
+
+/** Whether the cache `name` holds this page's bundle. */
+async function holdsThisPage(name: string): Promise<boolean> {
+  return !!(await (await caches.open(name)).match(import.meta.url, { ignoreVary: true }));
+}
+
+/** This page runs an older build than the controlling worker serves (its bundle isn't in that cache), asked once a new
+ *  worker took over. */
+async function stale(): Promise<boolean> {
+  try {
+    const name = await servedCache();
+    return !!name && !(await holdsThisPage(name));
+  } catch { return false; }
+}
+
+/** This page runs an older build than the worker that controls it as it starts: its bundle in a cache made before the
+ *  worker's (ui/pwaOlder.ts). (At the start a worker may also be older than the page, a deploy it hasn't installed yet:
+ *  a bundle missing from its cache alone doesn't say which.) */
+async function olderAtStart(): Promise<boolean> {
+  try {
+    const name = await servedCache();
+    return !!name && await olderThanWorker(await caches.keys(), name, holdsThisPage);
   } catch { return false; }
 }
 
@@ -104,12 +132,18 @@ async function cacheFonts(): Promise<void> {
   } catch { /* offline: next time */ }
 }
 
+/** the reload offered, not yet taken or put off: a takeover heard twice (at the start, then as it came) offers it once */
+let offered = false;
+
 /** A new version took over: offer a reload in the lobby (never in the middle of a run). */
 function offerUpdate(apply: () => void): void {
+  if (offered) return;
+  offered = true;
   const toast = $('#update-toast');
   const show = () => { if (G.mode === 'menu') toast.classList.remove('hidden'); else setTimeout(show, 2000); };
-  toast.querySelector<HTMLElement>('.ut-reload')!.onclick = () => { sfx.click(); toast.classList.add('hidden'); apply(); };
-  toast.querySelector<HTMLElement>('.ut-later')!.onclick = () => { sfx.click(); toast.classList.add('hidden'); };
+  const close = (): void => { sfx.click(); toast.classList.add('hidden'); offered = false; };
+  toast.querySelector<HTMLElement>('.ut-reload')!.onclick = () => { close(); apply(); };
+  toast.querySelector<HTMLElement>('.ut-later')!.onclick = close;
   show();
 }
 
