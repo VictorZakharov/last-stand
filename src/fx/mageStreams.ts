@@ -5,7 +5,7 @@ import { additive } from '../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { TAU } from '../util';
 
-type Form = 'splinter' | 'flame' | 'flare' | 'cyclone' | 'veil' | 'charge' | 'petals';
+type Form = 'splinter' | 'corona' | 'flame' | 'flare' | 'cyclone' | 'veil' | 'charge' | 'petals';
 const cache = new Map<Form, Geometry>();
 
 export function streamers(form: Form): Geometry {
@@ -38,11 +38,27 @@ export function streamers(form: Form): Geometry {
         return [i * Math.PI + t * 7, 0.04 + w * 0.17, t * 1.45 - 0.17, w * 0.44, w * 0.04, -0.06, 3 - t * 2, 0.22, 4];
       });
       break;
-    case 'flame':
-      ribbon(10, 6, (i, t) => {
-        const w = Math.sin(t * Math.PI);
-        return [i * TAU / 6 + 3 * t, 0.38 + 1.5 * w, -1 + t * (7 + i % 3 * 2), w * 0.75, -w * 0.69, -0.5, 3, 1.15 * (1 - t) ** 2, 0.04];
+    case 'corona':
+      // Short incandescent ridges curl round the leading face. Leave dark
+      // gaps so the white kernel is still distinct in daylight.
+      ribbon(8, 5, (i, t) => {
+        const a = t * Math.PI, w = Math.sin(a);
+        return [i * TAU / 5 + 2.4 * t, 1.68 * w, -1.56 * Math.cos(a),
+          0.96 * w, -0.54 * w, 0.34 * w, 4.2, 1.9 - t * 1.65, 0.18];
       });
+      break;
+    case 'flame':
+      // Convect narrow tongues down the sides of the comet. Unequal lengths
+      // and a second, tighter stream keep the tail from reading as a cone.
+      ribbon(10, 5, (i, t) => {
+        const w = Math.sin(t * Math.PI), wave = Math.sin(12 * t + i * 4);
+        const a = i * TAU / 5 + 5.6 * t + wave * 0.22;
+        const r = 0.66 + 1.75 * Math.sin(Math.PI * Math.sqrt(t)) + 0.38 * w * wave;
+        return [a, r, -1.4 + t * (9 + i % 3 * 2), w * 0.81, -w * 1.08, -0.63 * w,
+          6.8 - 3.8 * t, 2.3 * (1 - t) ** 3, 0.045];
+      });
+      ribbon(5, 2, (i, t) => [i * Math.PI - t * 2.8, 0.08, t * 8, 0, 1.4 * Math.sin(t * Math.PI), 0,
+        3.1, 1.65 * (1 - t), 0.09]);
       break;
     case 'flare':
       ribbon(9, 14, (i, t) => {
@@ -71,19 +87,27 @@ export function streamers(form: Form): Geometry {
       });
       break;
     case 'petals':
-      // Paired, pointed petals curl up and in towards the healed hero.
-      ribbon(14, 8, (i, t) => {
-        const w = Math.sin(Math.PI * t);
-        const high = i % 2 === 0;
-        return [i * TAU / 8 + t * 1.9, 0.31 + w * (high ? 0.33 : 0.52), t * (high ? 1.78 : 0.95),
-          0.16 * w, w * 0.065, -0.14 * w, 2.3, 0.14 + 0.64 * t, 0.25 + 0.64 * t];
+      // Each gold vein rises inside a rose petal, returning to the same
+      // point at its tip. Both whorls share the one draw.
+      ribbon(10, 8, (i, t) => {
+        const w = Math.sin(Math.PI * t), high = i % 2 === 0;
+        return [i * TAU / 8 + t * 1.25, 0.22 + w * (high ? 0.53 : 0.72), t * (high ? 1.88 : 1.08),
+          0.38 * w, w * 0.13, -0.24 * w, 3.4, 0.12 + 1.1 * t * t, 0.24 + 0.42 * t];
+      });
+      ribbon(4, 8, (i, t) => {
+        const w = Math.sin(Math.PI * t), high = i % 2 === 0;
+        return [i * TAU / 8 + t * 1.25 - 0.09 * w, 0.22 + w * (high ? 0.53 : 0.72), t * (high ? 1.88 : 1.08),
+          0.06 * w, w * 0.045, 0, 4, 2.3, 0.68];
       });
       break;
     case 'charge':
-      ribbon(12, 5, (i, t) => {
-        const w = Math.sin(t * Math.PI), jag = Math.sin(123 * i + t * 55);
-        return [i * TAU / 5 + 1.2 * t + jag * 0.24, t * 0.54, (i % 2 ? 1 : -1) * (w * 0.26 + jag * 0.08),
-          w * 0.09, 0.01, w * 0.022, 0.42, 1.55, 4];
+      // Paired leaders fork out of the crystal, white at their roots,
+      // thinning into blue-violet at the extremes.
+      ribbon(10, 6, (i, t) => {
+        const w = Math.sin(t * Math.PI), jag = Math.sin(47 * i + t * 43);
+        return [i * TAU / 6 + 1.9 * t + jag * 0.36, t * 0.68,
+          (i % 2 ? 1 : -1) * (w * 0.28 + jag * 0.12), w * 0.16, 0.02, w * 0.047,
+          0.45 + 2.8 * (1 - t) ** 3, 0.52 + 2.5 * (1 - t), 5.3];
       });
       break;
   }
@@ -122,7 +146,7 @@ function filament() {
 
 export function streams(form: Form, opacity = 1) {
   const m = new Mesh(streamers(form), streakLight(opacity));
-  if (form === 'petals' || form === 'veil' || form === 'flare') m.material.map = filament();
+  if (form === 'flame' || form === 'petals' || form === 'veil' || form === 'flare') m.material.map = filament();
   m.name = 'Mage ' + form;
   return m;
 }

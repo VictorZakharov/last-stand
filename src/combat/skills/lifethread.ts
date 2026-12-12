@@ -114,7 +114,7 @@ function tube(): Geometry {
 }
 
 const _p = new Vec3(), _q = new Vec3(), _t = new Vec3(), _u = new Vec3(), _v = new Vec3();
-const UP = new Vec3(0, 1, 0);
+const UP = new Vec3(0, 1, 0), chest = new Vec3();
 
 /** The beam's point `k` of the way from `from` to `to` (0..1): an arch leaving `from` at `ARCH` above the level. */
 function along(from: Vec3, to: Vec3, k: number, out: Vec3): Vec3 {
@@ -139,11 +139,11 @@ function bend(geo: Geometry, from: Vec3, to: Vec3, wide: number, t: number, side
     _v.crossVectors(_t, _u);
     // Weave the two strands around the same arch, meeting at the crystal
     // and the patient's chest. A pulse travels with each second of healing.
-    const angle = 11 * k - t * 4;
-    const span = side * Math.sin(Math.PI * k) * 0.105;
+    const angle = 14 * k - t * 5;
+    const span = side * Math.sin(Math.PI * k) * (0.125 + 0.035 * Math.cos(6.28 * (k - t)));
     _p.addScaledVector(_u, span * Math.cos(angle)).addScaledVector(_v, span * Math.sin(angle));
     const pulse = (0.5 + 0.5 * Math.cos((k - t) * Math.PI * 2)) ** 8;
-    const r = RADIUS * wide * (0.82 + 0.86 * pulse);
+    const r = RADIUS * wide * (0.68 + 1.46 * pulse);
     for (let j = 0; j < ROUND; j++) {
       const a = (j / ROUND) * Math.PI * 2, c = Math.cos(a) * r, s = Math.sin(a) * r;
       pos.setXYZ(i * ROUND + j, _p.x + _u.x * c + _v.x * s, _p.y + _u.y * c + _v.y * s, _p.z + _u.z * c + _v.z * s);
@@ -268,7 +268,7 @@ const skill: ChannelSkill<ThreadState> = {
   start(player, rawDef) {
     const def = rawDef as Def;
     const geo = tube();
-    const outer = additive(def.color, 1.1, 0.5), inner = additive(0xffe0e0, 1.3, 0.8);
+    const outer = additive(def.color, 1.1, 0.5), inner = additive(0xffd789, 1.65, 0.85);
     outer.depthWrite = inner.depthWrite = false;
     const beam = new Mesh(geo, outer), core = new Mesh(geo.clone(), inner);
     beam.frustumCulled = core.frustumCulled = false;
@@ -290,11 +290,11 @@ const skill: ChannelSkill<ThreadState> = {
     if (opening) spellSeal('thread', on.pos, def.color, 1.25);
     const petals = st.petals, beat = 0.5 + 0.5 * Math.cos(st.t * Math.PI * 2);
     petals.position.copy(on.pos);
-    petals.rotation.y = st.t * 1.3;
+    petals.rotation.y = st.t * 0.78;
     petals.scale.set(0.92 + beat * 0.1, 0.88 + beat * 0.16, 0.92 + beat * 0.1);
-    petals.material.opacity = Math.min(1, st.t * 4) * (0.54 + 0.24 * beat) * (on.eyes ? 0.15 : 1);
+    petals.material.opacity = Math.min(1, st.t * 4) * (0.69 + 0.24 * beat) * (on.eyes ? 0.15 : 1);
     const from = player.castPoint;
-    const to = _q.set(on.pos.x, on.pos.y + CHEST, on.pos.z).clone();
+    const to = chest.set(on.pos.x, on.pos.y + CHEST, on.pos.z);
     // (a beam carrying another healer's on is thicker, by each it carries: seen by everyone)
     const links = linksInto(player);
     const thick = 1 + LINK_THICKER * Math.min(links, LINKS_SHOWN);

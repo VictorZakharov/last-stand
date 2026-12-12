@@ -20,7 +20,6 @@ import { rand } from '../util';
 import type { Effect } from '../types';
 
 const ball = shapes.icosahedron(1, 1);
-const shellA = shapes.icosahedron(1, 1);
 const WHITE_HOT = 0xfff0c0;
 
 /** The orb in flight: its mesh (the projectile's own, sized here), what turns it each frame, and its end. */
@@ -31,14 +30,14 @@ export interface CinderOrb {
 }
 
 /** the orb's core's radius (m), and its shells' as multiples of it */
-const ORB = { core: 0.17, inner: 1.7, outer: 1 };
+const ORB = { core: 0.155, inner: 1.16, outer: 1 };
 
 export function cinderOrb(color: number, colorEnd: number): CinderOrb {
-  const coreMat = additive(WHITE_HOT, 3), innerMat = additive(color, 1.5, 0.6);
-  for (const m of [coreMat, innerMat]) m.depthWrite = false;
+  const coreMat = additive(WHITE_HOT, 2.35);
+  coreMat.depthWrite = false;
   const mesh = new Mesh(ball, coreMat);
   mesh.scale.setScalar(ORB.core);
-  const inner = new Mesh(shellA, innerMat), outer = streams('flame', 0.82);
+  const inner = streams('corona', 0.91), outer = streams('flame', 0.88);
   inner.name = 'Cinder core';
   mesh.add(inner, outer);
   const ember = col(color, 3), emberEnd = col(colorEnd, 0.6), wake = col(colorEnd, 1.4), wakeEnd = col(0x501000, 0.3);
@@ -47,16 +46,18 @@ export function cinderOrb(color: number, colorEnd: number): CinderOrb {
     mesh,
     tick(pos, vel, dt) {
       t += dt;
-      inner.rotation.set(t * 5.1, t * 3.7, 0);
       trailBehind(outer, vel);
+      inner.quaternion.copy(outer.quaternion);
+      inner.rotateY(-t * 7.8);
+      outer.rotateY(t * 4.6);
       inner.scale.setScalar(ORB.inner * (1 + 0.12 * Math.sin(t * 17)));
       outer.scale.setScalar(ORB.outer * (1 + 0.16 * Math.sin(t * 11 + 1.3)));
       // embers shed behind it, falling away; and a wake of darker fire, slower to die than its trail
       const want = 70 * dt, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
       for (let i = 0; i < n; i++) {
         particles.glow.spawn({
-          x: pos.x + rand(-0.12, 0.12), y: pos.y + rand(-0.12, 0.12), z: pos.z + rand(-0.12, 0.12),
-          vx: -vel.x * 0.12 + rand(-1.2, 1.2), vy: rand(0.2, 1.8), vz: -vel.z * 0.12 + rand(-1.2, 1.2),
+          x: pos.x + rand(-0.23, 0.23), y: pos.y + rand(-0.23, 0.23), z: pos.z + rand(-0.23, 0.23),
+          vx: -vel.x * 0.28 + rand(-1.2, 1.2), vy: rand(0.2, 1.8), vz: -vel.z * 0.28 + rand(-1.2, 1.2),
           life: rand(0.35, 0.8), size: rand(0.05, 0.11), sizeEnd: 0.01, color: ember, colorEnd: emberEnd, drag: 1.2, gravity: 5,
         });
       }
@@ -64,12 +65,12 @@ export function cinderOrb(color: number, colorEnd: number): CinderOrb {
       for (let i = 0; i < m; i++) {
         particles.glow.spawn({
           x: pos.x, y: pos.y, z: pos.z, vx: rand(-0.3, 0.3), vy: rand(0.2, 0.7), vz: rand(-0.3, 0.3),
-          life: rand(0.5, 0.9), size: rand(0.3, 0.45), sizeEnd: 0.05, color: wake, colorEnd: wakeEnd, drag: 2, gravity: -0.6,
+          life: rand(0.5, 0.9), size: rand(0.18, 0.32), sizeEnd: 0.05, color: wake, colorEnd: wakeEnd, drag: 2, gravity: -0.6,
         });
       }
     },
     dispose() {
-      coreMat.dispose(); innerMat.dispose(); outer.material.dispose();
+      coreMat.dispose(); inner.material.dispose(); outer.material.dispose();
     },
   };
 }

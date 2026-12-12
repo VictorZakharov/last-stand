@@ -50,7 +50,7 @@ function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: 
 }
 
 const skill: InstantSkill = {
-  warm: () => [warmSeal('cinder'), streams('flame')],
+  warm: () => [warmSeal('cinder'), streams('flame'), streams('corona')],
   anim: 'point',
   pose(player, _def, action) { action.yaw = player.shotHeading(player.castPoint, player.aim); },
   hits(rawDef) {
@@ -76,7 +76,7 @@ const skill: InstantSkill = {
     spawnProjectile({
       pos: origin, dir, speed: def.speed, radius: 0.5, life: def.range / def.speed,
       color: def.color, glow: 12, by: player, judged: new Set(), mesh: orb.mesh,
-      trail: { color: def.color, colorEnd: def.trailEnd, size: 0.6, rate: 120, life: 0.45 },
+      trail: { color: def.trailEnd, colorEnd: 0x821600, size: 0.3, rate: 76, life: 0.33 },
       tick: (proj, dt) => orb.tick(proj.pos, proj.vel, dt),
       onHit: (target, proj) => end(proj.pos, target as Enemy, proj.vel),
       // (spent, or into a prop or the wall: it bursts there all the same)

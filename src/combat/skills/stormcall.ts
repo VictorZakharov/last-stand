@@ -80,7 +80,7 @@ const skill: InstantSkill = {
           forks.scale.setScalar(0.36 + power * 0.84);
           forks.rotation.y += dt * (2 + 4 * power);
           forks.rotation.z = Math.sin(cast.t * 7) * 0.42;
-          forks.material.opacity = power * (player.eyes ? 0.45 : 0.92);
+          forks.material.opacity = Math.sqrt(power) * (player.eyes ? 0.47 : 0.94);
           return true;
         },
         dispose() { hush?.(); G.scene.remove(forks); forks.material.dispose(); },
@@ -139,15 +139,15 @@ function land(player: Player, def: Def, power: number, at: Vec3, strike: Vec3, m
     spellSeal('storm', at, def.color, radius);
     // A charged hit draws a forked return stroke up from the point of contact.
     const sky = strike.clone().add(new Vec3(-0.65, 3 + 4 * power, 0.4));
-    stormArc(strike, sky, { color: def.color, width: 0.038, speed: 42, linger: 0.68, jag: 0.55, forks: 3 });
+    stormArc(strike, sky, { color: 0x646cff, width: 0.037, speed: 42, linger: 0.68, jag: 0.55, forks: 3 });
   }
   // a crown of arcs thrown up and out of the strike, the more and the further the fuller the charge: what's seen
   // of it from every view, through the eyes above all
   const crown = Math.round(CROWN.least + (CROWN.most - CROWN.least) * power);
   for (let i = 0; i < crown; i++) {
     const a = (i + rand(0, 1)) / crown * Math.PI * 2, far = (CROWN.reach[0] + (CROWN.reach[1] - CROWN.reach[0]) * power) * rand(0.6, 1);
-    const tip = new Vec3(strike.x + Math.cos(a) * far * 0.7, strike.y + far * rand(0.5, 1), strike.z + Math.sin(a) * far * 0.7);
-    stormArc(strike.clone(), tip, { color: def.color, speed: 22, width: 0.012 + 0.012 * power, linger: 0.3 + 0.4 * power, jag: 0.22, forks: 0, intensity: 2 });
+    const tip = new Vec3(strike.x + Math.cos(a) * far, strike.y + far * rand(0.55, 1.12), strike.z + Math.sin(a) * far);
+    stormArc(strike.clone(), tip, { color: i % 2 ? 0x49efff : 0x7970ff, speed: 22, width: 0.012 + 0.015 * power, linger: 0.3 + 0.4 * power, jag: 0.22, forks: 0, intensity: 2 });
   }
   {
     shockwave(at, { color: def.color, intensity: 1 + power, from: 0.2, to: radius, life: 0.25 });
