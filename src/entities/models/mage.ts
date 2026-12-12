@@ -1194,15 +1194,11 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   /** the lance from both hands (no staff): how far out the hands are held, as a share of the arm's length; how far
    *  each is from the lance's line (m, rig units); how far under the shoulders, as seen and through the eyes; and
    *  how far the trunk leans in behind them (rad) */
-  // (hands before the breastbone, elbows down by the ribs: 7 cm under the shoulders with the elbows out to the
-  // sides, they were at his throat with the arms winged out, a second review's "chicken wing"; through the eyes
-  // high enough that the wrists stay in the view)
-  // (a fourth review: at 6.5 cm from the line the hands read as one clump, at a wrist bent back 1 rad as pushing a
-  // wall, and the head bowed with the trunk, looking at the ground: the hands a gap apart, the wrists eased, the chin
-  // lifted back by most of the lean)
-  const BOTH = { reach: 0.86, apart: 0.13, eyesApart: 0.142, drop: -0.27, eyesDrop: -0.115, lean: 0.3, wrist: -0.75, chin: 0.75 };
-  /** where the elbows point with both hands on the lance: down and a little out and back */
-  const POLE_BOTH_L = V(0.45, -1, -0.5), POLE_BOTH_R = V(-0.45, -1, -0.5);
+  // Keep the hands below the shoulders and inside the elbows. Leave enough
+  // reach in reserve for each elbow to swing out without lifting the upper
+  // arm level with the shoulder when he leans in.
+  const BOTH = { reach: 0.825, apart: 0.155, eyesApart: 0.166, drop: -0.245, eyesDrop: -0.03, lean: 0.3, wrist: -0.4, chin: 0.75 };
+  const POLE_BOTH_L = V(1, -0.43, -0.16), POLE_BOTH_R = V(-1, -0.43, -0.16);
   const _across = V(0, 0, 0);
   /** the lance cast with no staff: from the right hand this frame (the pose is mirrored), and the hands it was
    *  last cast from (a change of hands eases across) */
@@ -1242,7 +1238,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const side = hand.s, wrist = side > 0 ? j.handL : j.handR;
       const phase = t + (side > 0 ? 0 : 0.37);
       const curl = gather * 0.29 + kick * 0.36;
-      const roll = (fp ? 0.48 : 0.18) + side * 0.07 + 0.12 * gather + 0.025 * Math.sin(phase * 2.8);
+      // Counter the upper arm's outward turn so both palms cup the beam.
+      const roll = (fp ? 1.36 : 1.19) + side * 0.07 + 0.12 * gather + 0.025 * Math.sin(phase * 2.8);
       wrist.rotation.set((BOTH.wrist + 0.15 * gather + 0.2 * kick + side * 0.045) * up, 0, 0);
       wrist.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, side * roll * up));
       strainHand(hand, 0.55 - curl * 0.4, curl, phase, 0.015);
