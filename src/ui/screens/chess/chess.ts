@@ -17,6 +17,10 @@
 // meanwhile (`idle`: 1 to 4 are his skills' keys), hidden in the seat's view, where the camera is about where his head
 // is. Leave, Esc or the X puts the panel away: before the game it calls it off; during it the game goes on, the board in
 // the room as it stands, and the table opens it again.
+// Watched: a game of others at the table (net/chessMatch.ts `watchedGame`) is played out on our board as it's told, and
+// the table opens the panel on it: both sides with their ratings, the moves, the views, and the square the side to
+// move has chosen lit, the pieces theirs alone to move (Kenneth: "they can still click E to interact, see a menu for
+// the moves, the players (with their chess score), change views, see where they are clicking").
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { G } from '../../../state';
@@ -29,7 +33,7 @@ import { decorOf } from '../../../loot/decor';
 import { rarityIndex, rarityOf } from '../../../loot/items';
 import { PILL_INSET } from '../../kit/formControls';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
-import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
+import { ChessGame, endingText, fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
 import { chessSpot, chessTable, onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
 import { GHOST_LEVEL_IDS, GHOST_LEVELS } from '../../../chess/ghost';
@@ -38,7 +42,7 @@ import {
   answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
   myStakeProblem, offerDraw, onChessMatch, onChessPrize, onChessWon, partnerClass, partnerName, partnerRating, myRating, playAlone, playGhost, readyMatch,
   resignMatch, stakeCurio,
-  stakeItem, updateChessMatch, type Match,
+  stakeItem, tellChosen, updateChessMatch, watchedGame, type Match, type Watched,
 } from '../../../net/chessMatch';
 import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
@@ -97,7 +101,24 @@ let homeUntil = 0, homeShown = true;
 /** Whether the pieces are still being put back. */
 const goingHome = (): boolean => performance.now() < homeUntil;
 /** Whether the board shows the start for a game over (its pieces put back, or on their way). */
-const boardHome = (m: Match | null): boolean => m?.phase === 'over' && boardFor.key === 'start';
+const boardHome = (b: BoardGame | null): boolean => !!b?.over && boardFor.key === 'start';
+
+/** The game the board and the panel show: ours, on or over, else a game of others at the table to watch. */
+interface BoardGame { id: string; game: ChessGame; over: boolean; me: Colour | null; watched: Watched | null }
+function boardGame(): BoardGame | null {
+  const m = chessMatch();
+  if (m && (m.phase === 'playing' || m.phase === 'over')) return { id: m.id, game: m.game, over: m.phase === 'over', me: m.me, watched: null };
+  if (m) return null;
+  const w = watchedGame();
+  return w ? { id: w.id, game: w.game, over: !!w.game.ending, me: null, watched: w } : null;
+}
+
+/** The game of others watched now, under way (null: none, or one of ours at the table). */
+function watchingNow(): Watched | null {
+  if (chessMatch()) return null;
+  const w = watchedGame();
+  return w && !w.game.ending ? w : null;
+}
 
 const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -501,7 +522,7 @@ function stakeAll(id: string, k: number): void {
 }
 
 /** The moves made, a row each: its number in a column of its own, white's and black's, the last bright. */
-function movesList(m: Match): HTMLElement[] {
+function movesList(m: { game: ChessGame }): HTMLElement[] {
   const sans = m.game.sans;
   if (!sans.length) return [line('none', 'No moves yet.')];
   const out: HTMLElement[] = [];
@@ -527,7 +548,7 @@ let movesFor = '';
 
 /** The moves' frame shown for a game on or just over (null: out of sight), made again and scrolled to the newest
  *  move as one is made. */
-function showMoves(m: Match | null): void {
+function showMoves(m: { id: string; game: ChessGame } | null): void {
   $('#chess .ch-moves').classList.toggle('hidden', !m);
   if (!m) return;
   const key = `${m.id}:${m.game.sans.length}`;
@@ -617,6 +638,8 @@ function status(m: Match | null): string {
  *  play, the stakes), in one the sides' bars round the moves, the panel then a set height (`ch-game`). */
 function render(said?: string): void {
   if (!chessOpen()) return;
+  const w = watchingNow();
+  if (w) { renderWatched(w, said); return; }
   const m = chessMatch();
   const game = m && (m.phase === 'playing' || m.phase === 'over') ? m : null;
   $('#chess .ch-box').classList.toggle('ch-game', !!game);
@@ -657,11 +680,61 @@ function render(said?: string): void {
   }
   $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
+  watchChosen = null;
+}
+
+/** the square the side to move has chosen in a game watched (null: none), outlined */
+let watchChosen: number | null = null;
+
+/** The panel on a game of others at the table, watched: who plays it, both sides' bars with their ratings round the
+ *  moves, no buttons; their chosen square lit on the board. */
+function renderWatched(w: Watched, said?: string): void {
+  $('#chess .ch-box').classList.add('ch-game');
+  const st = $('#chess .ch-status');
+  const { w: white, b: black } = w.sides;
+  st.textContent = w.kind === 'alone' ? `Watching ${white.name.replace(/ \(White\)$/, '')} practise.`
+    : w.ghost ? `Watching ${w.sides[other(w.ghost)].name} play ${w.sides[w.ghost].name.replace(/^The /, 'the ')}.`
+    : `Watching ${white.name} and ${black.name}.`;
+  st.classList.remove('hidden');
+  const list = $('#chess .ch-list');
+  list.replaceChildren();
+  list.classList.add('hidden');
+  const near = viewSide(null) ?? 'w';
+  showWatchedSide($('#chess .ch-them'), w, other(near));
+  showMoves(w);
+  showWatchedSide($('#chess .ch-us'), w, near);
+  $('#chess .ch-promo').classList.add('hidden');
+  button($<HTMLButtonElement>('#chess .ch-b1'), null);
+  button($<HTMLButtonElement>('#chess .ch-b2'), null);
+  $('#chess .ch-said').textContent = said ?? 'The pieces are theirs to move. You can watch from any view.';
+  const g = w.game;
+  watchChosen = w.chosen[g.turn];
+  const sel = watchChosen !== null && g.pos.board[watchChosen]?.c === g.turn ? watchChosen : null;
+  watchChosen = sel;
+  marks = gameMarks(g, sel, boardHome(boardGame()));
+}
+
+/** A watched game's side's bar: who plays it, its colour and rating, whose move it is or a check. */
+function showWatchedSide(bar: HTMLElement, w: Watched, c: Colour): void {
+  bar.classList.remove('hidden');
+  const g = w.game, side = w.sides[c];
+  $('.ch-swatch', bar).className = `ch-swatch ${c}`;
+  $('.ch-who-name', bar).textContent = side.name;
+  $('.ch-who-stake', bar).textContent = w.kind === 'alone' ? 'Practice, not rated'
+    : `${colourName(c)}${side.rating !== null ? ` · Rated ${side.rating}` : ''}`;
+  const turn = $('.ch-turn', bar);
+  const tag = g.ending || g.turn !== c ? '' : inCheck(g.pos, c) ? 'Check' : 'To move';
+  turn.textContent = tag;
+  turn.className = `ch-turn${tag === 'Check' ? ' check' : ''}${tag ? '' : ' hidden'}`;
+  bar.classList.toggle('on', !g.ending && g.turn === c);
 }
 
 /** What the game says under the list as it stands. */
 function saidOf(m: Match | null): string {
-  if (!m) return chessNote();
+  if (!m) {
+    const w = watchedGame();
+    return w?.game.ending ? `${endingText(w.game.ending)}.` : chessNote();
+  }
   if (m.phase === 'stakes') {
     const problem = myStakeProblem();
     if (problem) return `${problem}.`;
@@ -687,14 +760,19 @@ function saidOf(m: Match | null): string {
 
 /** The squares lit: the piece chosen and where it can go, the last move, a king in check. */
 function marked(m: Match | null): Map<number, Mark> {
+  if (!m || (m.phase !== 'playing' && m.phase !== 'over')) return new Map();
+  return gameMarks(m.game, chosen, boardHome(boardGame()));
+}
+
+/** Game `g`'s squares lit, `sel` chosen (none while its pieces go home). */
+function gameMarks(g: ChessGame, sel: number | null, home: boolean): Map<number, Mark> {
   const out = new Map<number, Mark>();
-  if (!m || (m.phase !== 'playing' && m.phase !== 'over') || boardHome(m)) return out;
-  const g = m.game;
+  if (home) return out;
   if (g.last) { out.set(g.last.from, 'last'); out.set(g.last.to, 'last'); }
   if (!g.ending && inCheck(g.pos, g.turn)) out.set(kingOf(g.pos, g.turn), 'check');
-  if (chosen !== null) {
-    out.set(chosen, 'chosen');
-    for (const mv of g.legal(chosen)) out.set(mv.to, g.pos.board[mv.to] || (mv.to === g.pos.ep && g.pos.board[chosen]?.k === 'p') ? 'take' : 'to');
+  if (sel !== null) {
+    out.set(sel, 'chosen');
+    for (const mv of g.legal(sel)) out.set(mv.to, g.pos.board[mv.to] || (mv.to === g.pos.ep && g.pos.board[sel]?.k === 'p') ? 'take' : 'to');
   }
   return out;
 }
@@ -728,6 +806,7 @@ function ours(m: Match | null): m is Match {
 /** A square pressed on the board (null: off it). */
 function pick(sq: number | null): void {
   const m = chessMatch();
+  if (watchingNow()) { render('The pieces are theirs to move: you’re watching.'); return; }
   if (!ours(m) || promoting) {
     if (m?.phase === 'playing' && !m.game.ending && m.me && m.game.turn !== m.me) render(`It's ${foeName(m)}'s move.`);
     return;
@@ -778,22 +857,22 @@ function promote(kind: Kind): void {
  *  built anew) set out at once. */
 function keepBoard(): void {
   const table = chessTable();
-  const m = chessMatch();
+  const b = boardGame();
   const now = performance.now();
-  const g = m && (m.phase === 'playing' || m.phase === 'over') ? m.game : null;
-  let key = g ? `${m!.id}:${g.moves.length}` : 'start';
+  const g = b ? b.game : null;
+  let key = g ? `${b!.id}:${g.moves.length}` : 'start';
   // (a game over: its last position kept a moment, then the start; a game begun as they're put back waits for them)
-  if (m?.phase === 'over') {
-    if (overSince?.id !== m.id) overSince = { id: m.id, at: now };
+  if (b?.over) {
+    if (overSince?.id !== b.id) overSince = { id: b.id, at: now };
     if (now - overSince.at > HOLD * 1000) key = 'start';
   }
   if (g && !g.moves.length && goingHome()) key = 'start';
   if (!homeShown && !goingHome()) { homeShown = true; render(); }
   if (table === boardFor.table && key === boardFor.key) return;
   const same = table === boardFor.table && boardFor.key !== '';
-  const glide = !!g && same && boardFor.key === `${m!.id}:${g.moves.length - 1}`;
+  const glide = !!g && same && boardFor.key === `${b!.id}:${g.moves.length - 1}`;
   // (the other side's move: seen from over the board)
-  if (glide && m!.me && g.turn === m!.me) overTheBoard();
+  if (glide && b!.me && g.turn === b!.me) overTheBoard();
   const home = key === 'start' && same;
   boardFor = { table, key };
   if (!table) return;
@@ -818,8 +897,8 @@ const standing = (board: readonly (Piece | null)[]) => (sq: number): number => {
 
 /** The board as the room shows it now: the game's, or the start while none is on or the pieces go home. */
 function shownBoard(): readonly (Piece | null)[] {
-  const m = chessMatch();
-  return m && (m.phase === 'playing' || m.phase === 'over') && !boardHome(m) ? m.game.pos.board : START_BOARD;
+  const b = boardGame();
+  return b && !boardHome(b) ? b.game.pos.board : START_BOARD;
 }
 
 /** the piece named under the pointer now (its square, -1: none) and its name */
@@ -1017,7 +1096,8 @@ screen({
     // view stood on where it was aimed before the game, from across white's stool, and the hero sat down between it
     // and the board on black's)
     if (chessOpen() && viewSide(m) !== aimedSide) aim();
-    if (chessOpen()) markSquares(marks, chosen);
+    tellChosen(m?.phase === 'playing' ? chosen : null);
+    if (chessOpen()) markSquares(marks, watchingNow() ? watchChosen : chosen);
     // (the camera on its way round the board, a step a frame)
     if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     if (chessOpen()) { followNudge(Math.min(0.1, G.dt || 1 / 60)); showHero(); }
