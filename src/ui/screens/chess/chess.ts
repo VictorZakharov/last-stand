@@ -236,10 +236,11 @@ function followNudge(dt: number): void {
   stageCamera(cameraNow(performance.now()), true);
 }
 
-/** The seat's view turned by `dx`, `dy` pixels dragged, kept within `NUDGE`. */
+/** The seat's view turned by `dx`, `dy` pixels dragged, kept within `NUDGE`: the other way to the drag, as a game's look
+ *  about by the mouse goes (Kenneth: "the movments are reversed ... currently not natural"). */
 function turnSeat(dx: number, dy: number): void {
-  nudgeTo.yaw = Math.max(-NUDGE.yaw, Math.min(NUDGE.yaw, nudgeTo.yaw - dx * NUDGE_PER_PX));
-  nudgeTo.pitch = Math.max(-NUDGE.pitch, Math.min(NUDGE.pitch, nudgeTo.pitch + dy * NUDGE_PER_PX));
+  nudgeTo.yaw = Math.max(-NUDGE.yaw, Math.min(NUDGE.yaw, nudgeTo.yaw + dx * NUDGE_PER_PX));
+  nudgeTo.pitch = Math.max(-NUDGE.pitch, Math.min(NUDGE.pitch, nudgeTo.pitch - dy * NUDGE_PER_PX));
 }
 
 /** The seat's view nearer or farther by a wheel's `dy`, kept within `NUDGE`. */
