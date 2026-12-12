@@ -179,7 +179,8 @@ export const WAR_TABLE_SHEET: Sheet = [
   { at: '.wb-row:last-child', box: { border: 0 } },
   // (under Challenges the board shares its column with Hollis's reward, so its rows sit closer, and the card keeps
   // clear of the place's name over the screen's top)
-  { at: '#vcard[data-mode="challenge"] .wb-row', box: { padding: [3, 10] } },
+  { at: '#vcard[data-mode="challenge"] .wb-row', box: { padding: [2, 10] } },
+  { at: '#vcard[data-war="on"][data-mode="challenge"] .vc-sub', box: { display: 'none' } },
   { at: '.wb-row.first', look: { fill: ['rgba(240,200,138,.16)', 'rgba(240,200,138,.04)'], border: alpha(FRAME, 0.18) } },
   { at: '.wb-row.open', look: { opacity: 0.5, border: alpha(FRAME, 0.18) } },
   {
