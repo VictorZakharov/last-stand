@@ -5,6 +5,7 @@ import type { createKit } from './core/materials';
 import type { Joints } from './entities/models/rig';
 import type { Dye } from './entities/models/dye';
 import type { HeroLook } from './data/heroLooks';
+import type { ChessRecord } from './chess/rating';
 import type { Hand } from './entities/models/hands';
 import type { ArmBuild } from './entities/models/build';
 import type { BiomeId } from './data/biomes';
@@ -376,6 +377,8 @@ export interface Profile {
   odoSold?: { day: number; spots: number[] };
   /** his look and hair colour (data/heroLooks.ts; none kept: his first look, his own hair) */
   look?: HeroLook;
+  /** his chess rating and games rated at the tavern's table (chess/rating.ts); none: no rated game yet */
+  chess?: ChessRecord;
   /** its class's starter stash has been given to it (`ClassDef.starterStash`) */
   starterGiven?: boolean;
   /** what the village's folk remember of this hero (ui/talk.ts), by who they are: how many times they've talked, and

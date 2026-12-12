@@ -1558,6 +1558,67 @@ function mugSlide(long = 0.6): void {
   v.start(); v.stopAt(v.t + long + 0.4);
 }
 
+/** Chess at the tavern's table (ui/screens/chess; Kenneth: "need sounds. Give some soun prompt for selecting and
+ *  placing"): a piece picked up off the board, a little lift of boxwood off baize. A light, high tap of wood and
+ *  the softest brush under it, quiet enough to click about the board with. */
+function chessLift(): void {
+  const v = voice(0, 0.08);
+  const k = 0.94 + Math.random() * 0.12;
+  knock(v, 0, 1900 * k, 0.12, 0.03);
+  const brush = v.c.createBiquadFilter(); brush.type = 'bandpass'; brush.frequency.value = 3800 * k; brush.Q.value = 0.8;
+  v.loop(brush); brush.connect(blowAt(v, 0, 0.03, 0.05, v.out, 0.004));
+  v.start(); v.stopAt(v.t + 0.2);
+}
+
+/** A chess piece set down on its square: the weighted wood's knock on the board, its felted foot dulling it (a low
+ *  body and a bright tick an instant apart, each a little different every time, so a game's moves don't repeat). */
+function chessPlace(): void {
+  const v = voice(0, 0.1);
+  const k = 0.92 + Math.random() * 0.16;
+  knock(v, 0, 620 * k, 0.32, 0.07);
+  knock(v, 0.004, 1600 * k, 0.14, 0.025);
+  whump(v, 0, 0.1, 0.05);
+  v.start(); v.stopAt(v.t + 0.3);
+}
+
+/** A chess piece slid over the board for `long` s, its felted foot on the polished wood (Kenneth: "a sound for when
+ *  its moving across the board, like a friction sounding thing", "make it quiet please ... make sure somehow that it
+ *  lasts the entire way when the piece is moved"): a soft, dark hush of noise made as long as the piece moves, so it
+ *  is timed to the move and not a clip. It follows the glide's ease (world/chessTable.ts): faint as the piece starts,
+ *  fullest and a little brighter at its fastest halfway, fading as it slows onto its square, gone as it's set down
+ *  (`chessPlace` heard then). A slow waver in its level keeps it from sounding like a steady hiss. Well under the set-
+ *  down's knock, and dry: hardly any of the hall. */
+function chessSlide(long: number): void {
+  const v = voice(0, 0.03);
+  const end = Math.max(0.15, long), k = 0.92 + Math.random() * 0.16;
+  // (the felt's hush: noise under 1 kHz, its band rising with the piece's speed and falling as it slows)
+  const dark = glide(v, 'lowpass', 0.5, [[0, 700 * k], [end * 0.5, 1000 * k], [end, 650 * k]]);
+  const body = glide(v, 'bandpass', 0.7, [[0, 380 * k], [end * 0.5, 520 * k], [end, 360 * k]]);
+  const level = v.c.createGain(), t = v.t;
+  level.gain.setValueAtTime(0.0001, t);
+  level.gain.exponentialRampToValueAtTime(0.02, t + Math.min(0.05, end * 0.2));
+  level.gain.linearRampToValueAtTime(0.055, t + end * 0.5);
+  level.gain.linearRampToValueAtTime(0.025, t + end * 0.88);
+  level.gain.exponentialRampToValueAtTime(0.0001, t + end);
+  const waver = v.c.createGain(); waver.gain.value = 1;
+  v.lfo(5 + Math.random() * 3, 0.18, waver.gain);
+  v.loop(dark); dark.connect(body).connect(waver).connect(level).connect(v.out);
+  v.start(); v.stopAt(t + end + 0.1);
+}
+
+/** A piece taken: the taker set down hard on its square, and the one taken set down beside the board an instant after
+ *  (its knock on the table's bare wood, lower and hollower than the board's). */
+function chessTake(): void {
+  const v = voice(0, 0.12);
+  const k = 0.92 + Math.random() * 0.16;
+  knock(v, 0, 560 * k, 0.42, 0.08);
+  knock(v, 0.004, 1500 * k, 0.18, 0.03);
+  whump(v, 0, 0.16, 0.06);
+  knock(v, 0.09, 380 * k, 0.24, 0.09);
+  knock(v, 0.094, 1100 * k, 0.08, 0.03);
+  v.start(); v.stopAt(v.t + 0.4);
+}
+
 /** A long swallow of ale from a mug: the liquid's hollow glug falling in the mug, and the throat's swallow under it. */
 function aleGulp(): void {
   const v = voice(0, 0.2);
@@ -2154,6 +2215,12 @@ export const sfx = {
   alePour: guard((long?: number) => { alePour(long); }),
   mugSlide: guard((long?: number) => { mugSlide(long); }),
   aleGulp: guard(() => { aleGulp(); }),
+  /** chess (ui/screens/chess): a piece picked up, a piece set down on its square, a piece taken and set aside, a piece slid */
+  chessLift: guard(() => { if (throttle('chessLift', 60)) return; chessLift(); }),
+  chessPlace: guard(() => { if (throttle('chessPlace', 60)) return; chessPlace(); }),
+  chessTake: guard(() => { if (throttle('chessPlace', 60)) return; chessTake(); }),
+  /** a chess piece slid over the board for `long` s, as long as it moves */
+  chessSlide: guard((long: number) => { if (throttle('chessSlide', 60)) return; chessSlide(long); }),
   aleSigh: guard(() => { aleSigh(); }),
   rush: guard(() => { noise({ dur: 0.45, freq: 220, sweep: 600, type: 'lowpass', gain: 0.45, attack: 0.04 }); tone({ freq: 70, to: 45, dur: 0.4, gain: 0.3 }); }),
   click: guard(() => tone({ freq: 700, dur: 0.05, gain: 0.04, type: 'triangle' })),

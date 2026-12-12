@@ -1,0 +1,26 @@
+  <div id="chess" class="modal hidden"><div class="modal-box ch-box" role="dialog" aria-labelledby="ch-title">
+    <!-- a game of chess at the tavern's round table (ui/screens/chess/chess.ts): who to play, the stakes put up, then
+         the game: a bar for each side (its colour, its name, its stake, whose move) round the moves made, and the
+         views of the board; the board itself is in the room beside it -->
+    <button class="ch-x" aria-label="Close" title="Close (Esc)">&times;</button>
+    <button class="ch-min" aria-label="Make the panel small" title="Make the panel small, out of the way">&minus;</button>
+    <div class="sm-title ch-title" id="ch-title">Chess</div>
+    <p class="ch-status" role="status"></p>
+    <div class="ch-cam" role="group" aria-label="Camera view"><span class="ch-cam-label" aria-hidden="true"><svg class="ch-cam-icon" viewBox="0 0 24 18" width="22" height="17" aria-hidden="true"><defs><linearGradient id="ch-cam-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d58e"/><stop offset="1" stop-color="#b4843a"/></linearGradient></defs><path d="M7.6 4.6 9.4 1.6h5.2l1.8 3z" fill="url(#ch-cam-gold)" stroke="#5e4220" stroke-width="1" stroke-linejoin="round"/><rect x="1" y="4.2" width="22" height="13" rx="3" fill="url(#ch-cam-gold)" stroke="#5e4220" stroke-width="1"/><rect x="3" y="6.2" width="3.4" height="1.8" rx=".6" fill="#fff4d6"/><circle cx="12" cy="10.7" r="5.1" fill="#2a1f14" stroke="#5e4220" stroke-width="1"/><circle cx="12" cy="10.7" r="3.5" fill="#120d08" stroke="#d9b56a" stroke-width="1.1"/><circle cx="10.7" cy="9.4" r="1.1" fill="#fff4d6" opacity=".8"/></svg><span class="ch-cam-word">Camera</span></span><div class="ch-views"><button class="ch-view" data-view="seat" title="Camera: From your seat (1)"><span class="ch-view-name">Seat</span><kbd class="ch-key">1</kbd></button><button class="ch-view" data-view="top" title="Camera: Straight down over the board (2)"><span class="ch-view-name">Top</span><kbd class="ch-key">2</kbd></button><button class="ch-view" data-view="side" title="Camera: From the side of the board (3)"><span class="ch-view-name">Side</span><kbd class="ch-key">3</kbd></button><button class="ch-view" data-view="room" title="Camera: The room, from across the table (4)"><span class="ch-view-name">Room</span><kbd class="ch-key">4</kbd></button></div></div>
+    <div class="ch-list" role="list" aria-label="The game"></div>
+    <div class="ch-side ch-them hidden" role="group" aria-label="The far side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
+    <div class="ch-moves hidden" role="group" aria-label="The moves made"><div class="ch-head" aria-hidden="true"><span class="ch-n"></span><span>White</span><span>Black</span></div><div class="ch-move-list" role="list"></div></div>
+    <div class="ch-side ch-us hidden" role="group" aria-label="Your side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
+    <div class="ch-promo hidden" role="group" aria-label="Promote the pawn to"><span class="ch-promo-said">Promote to</span><button class="btn ch-pick" data-kind="q">Queen</button><button class="btn ch-pick" data-kind="r">Rook</button><button class="btn ch-pick" data-kind="b">Bishop</button><button class="btn ch-pick" data-kind="n">Knight</button></div>
+    <p class="ch-said" role="status"></p>
+    <div class="ch-row"><button class="btn ch-b1"></button><button class="btn primary ch-b2"></button><button class="btn ch-close">Leave</button></div>
+  </div>
+  <!-- what a game won, over the room beside the panel: each item with its icon, name and kind, edged in its rarity's
+       colour, its whole card on the pointer over it (ui/screens/chess/chess.ts `showPrize`) -->
+  <div class="modal-box ch-won hidden" role="dialog" aria-labelledby="ch-won-title">
+    <div class="sm-title ch-won-title" id="ch-won-title">Victory</div>
+    <p class="ch-won-said"></p>
+    <div class="ch-won-items" role="list" aria-label="What you won"></div>
+    <p class="ch-won-hint"></p>
+    <div class="ch-won-row"><button class="btn primary ch-won-ok">Take it</button></div>
+  </div></div>

@@ -17,6 +17,10 @@ export const HOUSE: House = {
     // (the round table by the hearth, a map on it, is nothing to use for now: it will hold a board game of its own,
     // Play together kept to the board by the door; from Kenneth: "remove the play together from there and we will
     // have the game there")
+    // (the small round table in the middle, a chessboard on it: a game of chess, a stake on it if both like,
+    // ui/screens/chess; its name over the board, used from white's side or from any of its stools)
+    { id: 'chessTable', use: 'chess', at: [0.3, -0.2], reach: 1.6, stand: [1.45, 0.6], label: 1.05, tall: 1.0,
+      name: 'Chess Table', verb: 'Play chess' },
     // (a board by the door, its notices the parties forming: Play together, the room flow the campfire opens)
     { id: 'partyBoard', use: 'coop', at: [tx - 0.15, tz - 1.7], reach: 1.8, stand: [tx - 1.3, tz - 1.7],
       label: 1.75, tall: 2.2, name: 'Party Board', verb: 'Play together' },

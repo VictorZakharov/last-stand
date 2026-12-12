@@ -1,0 +1,214 @@
+// The chess table used (ui/screens/chess/chess.ts), in the look of a display spot's card (ui/screens/curioSpot), as a
+// panel down the screen's right side with the board seen beside it: nothing dims the room, the panel alone takes the
+// pointer, and a press on the room picks a square. On an upright phone it's a sheet at the screen's foot, the board
+// seen above it. In it the game's title and what stands, the four views as a row of buttons each with its key, then
+// before a game one list (who to play, the stakes put up and what can be staked), and in a game a bar for each side
+// round the moves made (Kenneth, of the bare list it was: "And need better looking UI as well"): the far side's bar
+// over them and ours under them, as the board lies before us, each its colour's swatch, its name, its stake and
+// whose move it is (Check, and how the game ended), the moves in a frame under their sides' names, each move's
+// number in a column of its own. Then what's said and the buttons, all three alike. Before a game the panel is as
+// tall as what it holds, the screen's height at most, the list scrolled past that; in a game it stands a set height
+// and the moves' frame takes what's left, scrolled to the newest, so nothing below the moves stands apart.
+@use 'theme' as *;
+
+// --- the panel: down the right side, the room seen and nothing dimmed ---
+#chess { justify-content: flex-end; align-items: center; background: none; backdrop-filter: none; pointer-events: none; }
+.ch-box { position: relative; pointer-events: auto; box-sizing: border-box;
+  width: min(400px, calc(40vw / var(--ui, 1))); max-width: none;
+  max-height: calc(100vh / var(--ui, 1) - 24px); margin: 12px;
+  display: flex; flex-direction: column; gap: 8px; text-align: left; overflow: hidden; padding: 16px 20px 16px; }
+// (a game on or just over: the panel a set height, the screen's at most, and the moves take what the rest leave)
+.ch-box.ch-game { height: 620px; }
+.ch-x { position: absolute; top: 6px; right: 8px; width: 34px; height: 34px; padding: 0 0 2px; font: 700 26px/1 sans-serif;
+  display: grid; place-items: center; background: #a3241c; border: 2px solid #4a120d; border-radius: 6px;
+  color: #fbf1d6; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); cursor: $cursor-hand; z-index: 1; }
+.ch-x:hover, .ch-x:focus-visible { background: #c02c22; color: #fff; }
+// (the button that makes the panel small, beside the X and as big, quieter; small, the panel keeps its title, its two
+// buttons and what stands, and the rest is put away: Kenneth, "you should be able to minimzize it or something")
+.ch-min { position: absolute; top: 6px; right: 48px; width: 34px; height: 34px; padding: 0 0 2px; font: 700 24px/1 sans-serif;
+  display: grid; place-items: center; background: rgba(255, 255, 255, .06); border: 1px solid rgba($frame, .6);
+  border-radius: 6px; color: #ffe7b0; cursor: $cursor-hand; z-index: 1; }
+.ch-min:hover, .ch-min:focus-visible { background: rgba(#ffd27a, .14); border-color: #ffd27a; }
+.ch-box.ch-small { height: auto; width: 250px; }
+.ch-box.ch-small > :not(.ch-x, .ch-min, .ch-title, .ch-status) { display: none; }
+.ch-box.ch-small .ch-status { min-height: 0; }
+body.touch .ch-x { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: 4px; }
+body.touch .ch-min { width: calc(44px / var(--ui, 1)); height: calc(44px / var(--ui, 1)); top: 2px; right: calc(4px + 50px / var(--ui, 1)); }
+body.touch .ch-box .ch-title { margin-right: calc(98px / var(--ui, 1)); }
+// (the title as tall as the X reaches down where the panel's top is narrow, so what's under it stands clear of the X)
+body.touch .ch-box { padding-top: calc(50px / var(--ui, 1)); }
+@media (orientation: landscape) {
+  body.touch #chess { padding-top: 58px; }
+  body.touch .ch-box { max-height: calc((100vh - 58px) / var(--ui, 1) - 16px); }
+}
+body.chess-shown #touch-village { display: none; }
+
+.ch-box .ch-title { flex: none; margin: 0 84px 0 0; font-size: 26px; line-height: 1.1; text-align: left; }
+.ch-status { flex: none; margin: 0; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: var(--ink); }
+
+// --- the camera's bar: a small camera drawn and "Camera" beside four views in a row, the one shown lit gold ---
+.ch-cam { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px;
+  background: rgba(0, 0, 0, .28); border: 1px solid rgba($frame, .45); border-radius: 6px; }
+.ch-cam-label { flex: none; display: flex; align-items: center; gap: 6px; font: 700 11px var(--font-display);
+  letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
+.ch-cam-icon { flex: none; width: 22px; height: 17px; }
+.ch-views { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; }
+.ch-view { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 4px; display: inline-flex; justify-content: center;
+  align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1; color: #ffe7b0;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba($frame, .4); border-radius: 4px; cursor: $cursor-hand; }
+.ch-view:hover, .ch-view:focus-visible { background: rgba(255, 231, 176, .12); border-color: #ffd27a; }
+.ch-view.on { color: #fff6dc; background: color-mix(in srgb, #ffd27a 30%, transparent); border-color: #ffd27a;
+  box-shadow: inset 0 0 0 1px #ffd27a; }
+.ch-key { display: inline-grid; place-items: center; min-width: 15px; height: 16px; padding: 0 3px; box-sizing: border-box;
+  font: 600 10px/1 sans-serif; color: #ffe7b0; background: rgba(0, 0, 0, .45);
+  border: 1px solid rgba($frame, .6); border-bottom-width: 2px; border-radius: 3px; }
+.ch-view.on .ch-key { background: rgba(0, 0, 0, .35); border-color: #ffd27a; }
+body.touch .ch-key { display: none; }
+body.touch .ch-view { height: calc(44px / var(--ui, 1)); }
+@media (max-height: 520px), (orientation: portrait) and (max-width: 600px) { .ch-cam-word { display: none; } .ch-cam { gap: 6px; padding-left: 6px; } }
+
+// --- the list before a game: who to play, the stakes; what the panel leaves, scrolled past that ---
+.ch-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+  overscroll-behavior: contain; padding: 1px; }
+// (a heading, as the trade's: small capitals in the accent over a line)
+.ch-sub { flex: none; margin: 6px 0 0; padding-bottom: 3px; font: 700 12px var(--font-display); letter-spacing: 2px;
+  text-transform: uppercase; color: var(--accent); border-bottom: 1px solid rgba($frame, .35); }
+.ch-sub:first-child { margin-top: 0; }
+.ch-none { flex: none; margin: 0; font-size: 13px; font-style: italic; color: var(--ink-dim); }
+// (a card: someone to play, an item or a curio to stake; its name in its rarity's colour, a line under it)
+.ch-card { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; min-width: 0; text-align: left;
+  color: var(--ink); background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc, #b9a27a) 50%, transparent);
+  border-radius: 3px; cursor: $cursor-hand; }
+.ch-card:hover:not(:disabled), .ch-card:focus-visible { background: rgba(255, 231, 176, .08); }
+.ch-card:disabled { cursor: $cursor; }
+.ch-card.on { border-color: #ffd27a; box-shadow: inset 0 0 0 2px #ffd27a; background: color-mix(in srgb, #ffd27a 12%, transparent); }
+.ch-card.theirs { cursor: $cursor; }
+.ch-name { font-size: 14px; line-height: 1.2; color: var(--rc, #ffe7b0); overflow-wrap: anywhere; }
+.ch-what { font-size: 12px; color: var(--ink-dim); }
+body.touch .ch-card { min-height: calc(44px / var(--ui, 1)); }
+// (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, and Play over a
+// long pill of a slider, each level named under its stop in its prize's colour, the one picked lit)
+.ch-ghost { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 6px; min-width: 0;
+  background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc, #b9a27a) 55%, transparent);
+  border-radius: 3px; }
+.ch-ghost-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ch-ghost-said { flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+.ch-ghost-name { font: 700 16px/1.2 var(--font-display); color: var(--rc, #ffe7b0); }
+.ch-ghost-what { font-size: 12px; color: var(--ink); }
+.ch-level { display: flex; align-items: center; min-width: 0; height: 34px; }
+.ch-level input { flex: 1 1 auto; width: auto; min-width: 0; height: 34px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; }
+.ch-level input::-webkit-slider-runnable-track { height: 34px; border-radius: 17px;
+  background: linear-gradient(#070605, #1a1511); border: 1px solid rgba($frame, .8); }
+.ch-level input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px;
+  margin-top: 3px; border-radius: 50%; border: 1px solid #6b4c22;
+  background: radial-gradient(circle at 50% 30%, #fff6e0, #e2b45a); box-shadow: 0 2px 6px rgba(0, 0, 0, .75); }
+.ch-level input:hover::-webkit-slider-thumb { box-shadow: 0 0 12px rgba(240, 200, 96, .75); }
+// (each name centred under its stop: the row reaching past the slider by a name's half less the knob's inset)
+.ch-stops { display: flex; justify-content: space-between; min-width: 0; margin: 0 -19px; }
+.ch-stop { flex: none; width: 72px; padding: 2px 0; background: none; border: 0; border-radius: 3px;
+  font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center;
+  color: color-mix(in srgb, var(--sc) 60%, transparent); cursor: $cursor-hand; }
+.ch-stop:hover { background: rgba(255, 231, 176, .06); }
+.ch-stop.on { font-weight: 800; color: var(--sc); }
+.ch-ghost-play { flex: none; padding: 6px 18px; font-size: 14px; }
+body.touch .ch-stop { min-height: calc(32px / var(--ui, 1)); }
+body.touch .ch-ghost-play { min-height: calc(44px / var(--ui, 1)); }
+
+// --- a side's bar: its colour's swatch, its name and its stake, and whose move it is ---
+.ch-side { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; min-width: 0;
+  background: rgba(255, 255, 255, .03); border: 1px solid rgba($frame, .35); border-radius: 3px; }
+// (the side to move: edged in gold)
+.ch-side.on { background: color-mix(in srgb, #ffd27a 8%, transparent); border-color: #ffd27a; box-shadow: inset 0 0 0 1px #ffd27a; }
+.ch-swatch { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 1px solid #000; }
+.ch-swatch.w { background: linear-gradient(#f4ecd8, #cfc3a6); }
+.ch-swatch.b { background: linear-gradient(#3a332c, #0e0c0a); border-color: rgba($frame, .7); }
+.ch-who { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ch-who-name { font: 700 15px/1.2 var(--font-display); color: #ffe7b0; overflow-wrap: anywhere; }
+.ch-who-stake { font-size: 12px; line-height: 1.25; color: var(--ink-dim); }
+// (whose move, a check, how it ended: a small tag at the bar's end)
+.ch-turn { flex: none; padding: 2px 8px; font: 700 11px/1.3 var(--font-body); letter-spacing: .7px; text-transform: uppercase;
+  white-space: nowrap; color: #ffd27a; background: color-mix(in srgb, #ffd27a 14%, transparent); border: 1px solid #ffd27a;
+  border-radius: 10px; }
+.ch-turn.check { color: $danger; background: rgba($danger, .15); border-color: $danger; }
+.ch-turn.won { color: $highlight; }
+.ch-turn.lost, .ch-turn.draw { color: var(--ink-dim); background: rgba(255, 255, 255, .04); border-color: rgba($frame, .35); }
+
+// --- the moves: in a frame, their sides named over them, a row each: its number, white's and black's, the last bright ---
+.ch-moves { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: rgba(0, 0, 0, .3);
+  border: 1px solid rgba($frame, .35); border-radius: 3px; overflow: hidden; }
+.ch-head { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 5px 10px 4px;
+  font: 700 11px/1.3 var(--font-display); letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent);
+  border-bottom: 1px solid rgba($frame, .45); }
+.ch-move-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto;
+  overscroll-behavior: contain; padding: 2px 0; }
+.ch-move-list > .ch-none { margin: 6px 10px; }
+.ch-move { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 0 10px;
+  font-size: 14px; line-height: 1.5; color: #ffe7b0; font-variant-numeric: tabular-nums; }
+.ch-move:nth-child(even) { background: rgba(255, 255, 255, .035); }
+.ch-n { color: var(--ink-dim); text-align: right; }
+.ch-last { color: #ffd27a; font-weight: 700; }
+
+// --- a pawn promoted: what it becomes ---
+.ch-promo { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.ch-promo-said { font-size: 13px; color: var(--ink-dim); }
+.ch-pick { min-width: 0; padding: 6px 10px; }
+
+// --- what's said, and the buttons: alike, sharing the row, a second row where their words don't fit one ---
+.ch-said { flex: none; min-height: 1.35em; margin: 0; text-align: center; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
+.ch-row { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; min-height: 40px; }
+.ch-row .btn { flex: 1 1 auto; padding: 9px 12px; font-size: 14px; text-align: center; }
+body.touch .ch-row .btn, body.touch .ch-pick { min-height: calc(44px / var(--ui, 1)); }
+
+// --- a short screen (a phone held sideways): the panel's parts smaller ---
+@media (max-height: 520px) {
+  .ch-box { gap: 4px; padding: 26px 12px 8px; max-height: calc(100vh / var(--ui, 1) - 12px); margin: 6px;
+    width: min(400px, calc(46vw / var(--ui, 1))); }
+  .ch-box .ch-title { font-size: 18px; }
+  .ch-status, .ch-said { font-size: 13px; }
+  .ch-status { min-height: 2.7em; }
+  .ch-side { padding: 4px 8px; }
+  .ch-who-name { font-size: 14px; }
+  .ch-who-stake { font-size: 11px; }
+  .ch-row { gap: 6px; }
+  body.touch .ch-box { padding-top: 26px; }
+  body.touch .ch-box .ch-title { min-height: calc(44px / var(--ui, 1) - 20px); }
+}
+
+// --- an upright screen: a sheet at the foot, the board seen above it ---
+@media (orientation: portrait) {
+  #chess { justify-content: center; align-items: flex-end; }
+  .ch-box { width: min(560px, calc(100vw / var(--ui, 1) - 16px)); max-height: calc(50vh / var(--ui, 1)); margin: 8px; }
+  .ch-box.ch-game { height: calc(50vh / var(--ui, 1)); }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .ch-box { max-height: calc(56vh / var(--ui, 1)); gap: 5px; padding: 26px 12px 8px; }
+  .ch-box.ch-game { height: calc(56vh / var(--ui, 1)); }
+  .ch-box .ch-title { font-size: 18px; }
+  .ch-status, .ch-said { font-size: 13px; }
+  .ch-side { padding: 4px 8px; }
+  body.touch .ch-box { padding-top: 26px; }
+  body.touch .ch-box .ch-title { min-height: calc(44px / var(--ui, 1) - 20px); }
+}
+
+// --- what a game won: a popup over the room beside the panel, each thing won a card edged in its rarity's colour ---
+.ch-won { position: absolute; top: 14vh; left: calc((100vw - 400px / var(--ui, 1)) / 2); transform: translateX(-50%);
+  pointer-events: auto; width: min(460px, 90vw); padding: 18px 22px; display: flex; flex-direction: column; gap: 10px;
+  text-align: center; }
+.ch-won-title { font-size: 30px; color: #ffd27a; }
+.ch-won-said { margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.ch-won-items { display: flex; flex-direction: column; gap: 8px; overflow: auto; padding: 2px; }
+.ch-won-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-width: 0; text-align: left;
+  border: 1px solid var(--rc); border-radius: 4px; background: color-mix(in srgb, var(--rc) 10%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rc) 45%, transparent); cursor: $cursor; }
+.ch-won-item:hover, .ch-won-item:focus-visible { background: rgba(255, 231, 176, .1); }
+.ch-won-icon { flex: none; width: 48px; height: 48px; display: flex; }
+.ch-won-icon svg { width: 100%; height: 100%; }
+.ch-won-icon.gem { width: 34px; height: 34px; margin: 7px; border: 1px solid #000; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--rc), color-mix(in srgb, var(--rc) 35%, transparent)); }
+.ch-won-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+.ch-won-name { font-size: 16px; line-height: 1.2; color: var(--rc); overflow-wrap: anywhere; }
+.ch-won-what { font-size: 12px; color: var(--ink-dim); }
+.ch-won-hint { margin: 0; font-size: 12px; font-style: italic; color: var(--ink-dim); }
+.ch-won-row { display: flex; justify-content: center; min-height: 40px; }
+.ch-won-ok { padding: 9px 28px; font-size: 15px; }

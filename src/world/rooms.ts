@@ -266,19 +266,24 @@ export function drum(g: Node, rTop: number, rFoot: number, h: number, x: number,
 const TONGUE = flameGeometry(CANDLE_FLAME.tongue.r, CANDLE_FLAME.tongue.h, CANDLE_FLAME.tongue.lean, 7, 8);
 const CORE = flameGeometry(CANDLE_FLAME.core.r, CANDLE_FLAME.core.h, CANDLE_FLAME.core.lean, 5, 6);
 const HALO = flameGeometry(0.03, 0.11, 0, 5, 6);
-/** a room candle's flame against the lectern's */
-const ROOM_FLAME = 0.75;
+/** a room candle's flame against the lectern's, and the chess table's (`near`: seen a foot off, a room's flame read as
+ *  a lit top with no flame over it) */
+const ROOM_FLAME = 0.75, NEAR_FLAME = 0.9;
+/** a near candle's light (`near`): how far over its wax it is (m), and how much stronger than a room candle's to light
+ *  what's round it as much from there. 0.12 over, the hollow of its own top, under it, was lit some ten times the
+ *  board's light, a white disc on a drum lit orange ("a cup", Kenneth's); 0.3 over it's some three times. */
+const NEAR_LIGHT = { over: 0.3, stronger: 1.7 };
 
 /** A candle on (x, y, z), as the chronicle's lectern's is (`candleKit.ts`): a taper melted hollow at its top with wax
  *  run down it, its wick, its flame (a tongue round a core) and the glow round it; and its light, if it has one (one of
  *  the room's ten). The room makes its flames waver as it's finished (`liveFlames` in candleFlames.ts), and its light
  *  breathe with them: the light the tongue it returns names (`userData.light`). */
 export function candle(g: Node, M: Mats, x: number, y: number, z: number, high = 0.16,
-  light?: typeof CANDLE): Mesh {
+  light?: typeof CANDLE, near = false): Mesh {
   const stick = new Node();
   stick.position.set(x, y, z);
   g.add(stick);
-  taperWax(stick, M.wax, high, false, 'room');
+  taperWax(stick, M.wax, high, false, near ? 'near' : 'room');
   taperWick(stick, M.iron, high);
   const foot = y + high + CANDLE_FLAME.over;
   // (a room's flames three quarters of the lectern's, which stands alone where the player looks at it close: at its
@@ -286,10 +291,11 @@ export function candle(g: Node, M: Mats, x: number, y: number, z: number, high =
   const tongue = new Mesh(TONGUE, M.tongue);
   tongue.position.set(x, foot, z);
   const core = new Mesh(CORE, M.flame);
-  core.position.set(x, foot + CANDLE_FLAME.coreOver * ROOM_FLAME, z);
+  const flame = near ? NEAR_FLAME : ROOM_FLAME;
+  core.position.set(x, foot + CANDLE_FLAME.coreOver * flame, z);
   const halo = new Mesh(HALO, M.glow);
   halo.position.set(x, y + high - 0.01, z);
-  for (const part of [tongue, core]) part.scale.setScalar(ROOM_FLAME);
+  for (const part of [tongue, core]) part.scale.setScalar(flame);
   // (its glow half the lectern's: wider, it sat on the taper as "a wide brown-orange cone skirt", from review)
   halo.scale.setScalar(ROOM_FLAME * 0.6);
   tongue.userData.candleFlame = 'tongue';
@@ -297,8 +303,12 @@ export function candle(g: Node, M: Mats, x: number, y: number, z: number, high =
   halo.userData.candleFlame = 'halo';
   g.add(tongue, core, halo);
   if (!light) return tongue;
-  const l = new PointLight(light.color, light.intensity, light.reach, 2 + LAMP_SOFT * 0.25);
-  l.position.set(x, y + high + 0.12, z);
+  const over = near ? NEAR_LIGHT.over : 0.12;
+  const l = new PointLight(light.color, light.intensity * (near ? NEAR_LIGHT.stronger : 1), light.reach, 2 + LAMP_SOFT * 0.25);
+  l.position.set(x, y + high + over, z);
+  // (the near candle's light steady: right over the chess table, its breathing was the table round the board seen
+  // flickering, "there are still lights flickering for the table around the chess board, fix it somehow", Kenneth's)
+  if (near) l.userData.steady = true;
   tongue.userData.light = l;
   g.add(l);
   return tongue;
@@ -307,26 +317,30 @@ export function candle(g: Node, M: Mats, x: number, y: number, z: number, high =
 /** the chambersticks' body and finger loop, made once for every room */
 const CHAMBERSTICK_BODY = chamberstickGeometry();
 const FINGER_LOOP = fingerLoopGeometry();
+/** a near candle's (`heldCandle`'s `near`): rounder, seen a foot off */
+const NEAR_CHAMBERSTICK_BODY = chamberstickGeometry(40);
+const NEAR_FINGER_LOOP = fingerLoopGeometry(true);
 
 /** A candle in a pewter chamberstick standing on a top at (x, y, z) (`CHAMBERSTICK` in candleKit.ts): the stick's dish
  *  flat on the top, the taper seated in its socket, wax run over the socket's rim into the dish, its finger loop
  *  turned `turn` (rad, about the vertical, 0 along +x). The candle as `candle` makes it. */
 export function heldCandle(g: Node, M: Mats, x: number, y: number, z: number, high = 0.16, light?: typeof CANDLE,
-  turn = 0): Mesh {
+  turn = 0, near = false): Mesh {
   const stick = new Node();
   stick.position.set(x, y, z);
   g.add(stick);
   // (small, under its own flame: none casts; the body round, the loop and the wax alone turned, so the body's box is
   // its own)
-  for (const geometry of [CHAMBERSTICK_BODY, FINGER_LOOP]) {
+  const [body, loop] = near ? [NEAR_CHAMBERSTICK_BODY, NEAR_FINGER_LOOP] : [CHAMBERSTICK_BODY, FINGER_LOOP];
+  for (const geometry of [body, loop]) {
     const part = new Mesh(geometry, M.pewter);
     part.castShadow = false;
     part.receiveShadow = true;
-    if (geometry === FINGER_LOOP) part.rotation.y = turn;
+    if (geometry === loop) part.rotation.y = turn;
     stick.add(part);
   }
   spilledWax(stick, M.wax, turn);
-  return candle(g, M, x, y + CHAMBERSTICK.floor, z, high, light);
+  return candle(g, M, x, y + CHAMBERSTICK.floor, z, high, light, near);
 }
 
 /** A lantern's body and its bracket built by a room of its own (world/shopArms.ts `bracketLantern`, Odo's shop): `wall`

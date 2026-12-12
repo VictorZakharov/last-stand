@@ -2,7 +2,7 @@
 // village.ts), and the houses' rooms do too (`candle` in rooms.ts): a taper melted hollow at its top, wax run down it
 // in runs that end in beads, pooled round its foot in a dish, a wick bent over, and a flame of a see-through orange
 // tongue round a pale core. Its shapes alone: each caller gives the materials.
-import { Geometry, Material, Mesh, Node, Vec2 } from '../engine/api/index.ts';
+import { Geometry, Material, mergeGeometries, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 
 /** A flame's outline turned round its axis, `r` its widest and `h` its height: round at its foot, drawn in to a tip
@@ -41,17 +41,28 @@ const DETAIL = {
   // (a room's chandeliers hold most of its candles, a few pixels each: at the lectern's three runs of 6 sides the
   // house of records drew 12 thousand triangles more than main, `lab village --only sweepWithinBudgets`)
   room: { sides: 8, runs: 2, runSides: 5, runCaps: 1, beadSides: 4, beadRings: 2 },
+  // (the chess table's, a foot from the board and seen from its stools: in a room's eight sides and two runs it read
+  // as "a cup", Kenneth's, a plain drum lit hot at its top; some 1500 triangles, one candle in the room)
+  near: { sides: 24, runs: 5, runSides: 8, runCaps: 3, beadSides: 8, beadRings: 5 },
 } as const;
+/** how finely a taper is made (`DETAIL`) */
+export type TaperDetail = keyof typeof DETAIL;
 
 /** A taper's wax in `group` (its foot at the group's origin, `high` m to its rim): its body melted hollow at the top,
  *  runs down it each ending in a bead, and (`pooled`) the wax pooled round its foot in a dish. */
 export function taperWax(group: Node, wax: Material, high: number, pooled: boolean,
-  detail: keyof typeof DETAIL = 'lectern'): void {
+  detail: TaperDetail = 'lectern'): void {
   const made = DETAIL[detail];
+  // (near: its melted top's lip rounded over in a few rows, its hollow dished down to the wick, a ledge where wax ran
+  // and set a little under it: the room's four rows read as a hard rim round a flat lit disc)
+  const top: [number, number][] = detail === 'near'
+    ? [[0.0198, high - 0.03], [0.0204, high - 0.019], [0.0212, high - 0.012], [0.0214, high - 0.0065], [0.0206, high - 0.0022],
+      [0.019, high], [0.0168, high - 0.0004], [0.0135, high - 0.0028], [0.009, high - 0.0058], [0.0045, high - 0.0074],
+      [0.001, high - 0.0078]]
+    : [[0.0195, high - 0.018], [0.021, high - 0.006], [0.017, high], [0.012, high - 0.005], [0.001, high - 0.008]];
   const outline: [number, number][] = [
     ...(pooled ? [[0.048, 0.001], [0.03, 0.006], [0.022, 0.016]] as [number, number][] : [[0.001, 0], [0.021, 0]] as [number, number][]),
-    [0.02, Math.min(0.05, high - 0.03)], [0.0195, high - 0.018], [0.021, high - 0.006], [0.017, high], [0.012, high - 0.005],
-    [0.001, high - 0.008],
+    [0.02, Math.min(0.05, high - 0.03)], ...top,
   ];
   group.add(new Mesh(shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), made.sides), wax));
   for (const [a, under, length] of RUNS.slice(0, made.runs)) {
@@ -91,7 +102,7 @@ export const CHAMBERSTICK = {
 
 /** A chamberstick's body: a dish with a rolled lip on a flat foot, a socket rising from its middle, flared at its rim
  *  and bored for the taper, its foot at the origin (`CHAMBERSTICK`). */
-export function chamberstickGeometry(): Geometry {
+export function chamberstickGeometry(sides: number = CHAMBERSTICK.sides): Geometry {
   const { floor, bore, rim } = CHAMBERSTICK;
   // (out along its foot, up the dish's outside to its lip, down inside to its floor, up the socket's outside to its
   // flared rim, and down its bore to the floor the taper stands on)
@@ -100,17 +111,57 @@ export function chamberstickGeometry(): Geometry {
     [0.052, 0.0075], [0.03, 0.0055], [0.026, 0.007], [0.024, 0.012], [0.0245, 0.04], [0.028, 0.045],
     [0.0285, rim - 0.0005], [0.0235, rim], [bore, 0.044], [bore, floor + 0.001], [0.001, floor],
   ];
-  return shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), CHAMBERSTICK.sides);
+  return shapes.lathe(outline.map(([r, y]) => new Vec2(r, y)), sides);
 }
 
-/** A chamberstick's finger loop at its lip, standing up off the dish's edge out along x, its gap against the lip. */
-export function fingerLoopGeometry(): Geometry {
+/** a near chamberstick's handle (m, from its foot, out along x): a ring band `r` round (to the band's middle) standing on
+ *  its edge against the lip, `band` wide and `thick` through, its middle `out` and `up`; a neck under it from the
+ *  dish's side (`neck`: from, to, how thick); and a thumb rest over the ring (`thumb`: its middle, half its length,
+ *  half its width, half its thickness, how far it leans down to the dish, rad) */
+const HANDLE = {
+  r: 0.0105, band: 0.0042, thick: 0.0024, out: 0.0775, up: 0.0128,
+  neck: { from: [0.0555, 0.0032], to: [0.0715, 0.0034], thick: 0.0022 },
+  thumb: { at: [0.0745, 0.0262], long: 0.0118, wide: 0.0072, thick: 0.0016, lean: 0.24 },
+} as const;
+
+/** A chamberstick's finger loop at its lip, standing up off the dish's edge out along x, its gap against the lip;
+ *  `fine` (the chess table's, a foot from the board): a handle as a pewter one is made (Kenneth's, of the plain ring,
+ *  "fix ring on candle, needs work"): a closed ring band, wider than it's thick, standing on its edge against the dish's
+ *  rolled lip, a neck from under the dish's side out to the ring's foot, and a flat thumb rest on the ring's top
+ *  leaning down toward the dish, all one piece. */
+export function fingerLoopGeometry(fine = false): Geometry {
+  if (fine) return pewterHandle();
   const { r, tube, out, up } = CHAMBERSTICK.loop;
   // (three quarters of a ring, its gap a quarter turn wide turned to face the dish)
   const loop = shapes.torus(r, tube, 4, 10, Math.PI * 1.5);
   loop.rotateZ(-Math.PI * 0.75);
   loop.translate(out, up, 0);
   return loop;
+}
+
+/** The near chamberstick's handle (`HANDLE`), in the x-y plane out along +x. */
+function pewterHandle(): Geometry {
+  const { r, band, thick, out, up, neck, thumb } = HANDLE;
+  // (the ring: a band, its section an oval wider across the ring's face than through it)
+  const ring = shapes.torus(r, thick / 2, 10, 32);
+  ring.scale(1, 1, band / thick);
+  ring.translate(out, up, 0);
+  // (the neck: out from under the dish's side, dipping a little, to the ring's foot; flattened as the band is)
+  const [fx, fy] = neck.from, [tx, ty] = neck.to;
+  const path = new shapes.Bezier3Curve3(new Vec3(fx, fy, 0), new Vec3(fx + 0.005, fy - 0.0012, 0),
+    new Vec3(tx - 0.005, ty - 0.0012, 0), new Vec3(tx, ty, 0));
+  const strap = shapes.tube(path, 10, neck.thick / 2, 8);
+  strap.scale(1, 1, band / neck.thick);
+  // (the thumb rest: a flat oval pad on the ring's top, its inner end over the lip, leaning down toward the dish)
+  const pad = shapes.sphere(1, 14, 7);
+  pad.scale(thumb.long, thumb.thick, thumb.wide);
+  pad.rotateZ(thumb.lean);
+  pad.translate(thumb.at[0], thumb.at[1], 0);
+  // (a bead where the ring meets the lip, so it reads as joined, not laid against it)
+  const joint = shapes.sphere(1, 10, 6);
+  joint.scale(0.0026, 0.0026, band * 0.6);
+  joint.translate(out - r - 0.0006, up, 0);
+  return mergeGeometries([ring, strap, pad, joint]);
 }
 
 /** the wax run over a socket's rim: round it from the loop (rad), and how far out on the dish's floor its pool spreads
