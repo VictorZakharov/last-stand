@@ -14,6 +14,12 @@
 // could get gear, gear rarity depends on difficulty you pick"), nothing is sent: the side drawn at random, its moves
 // made here as the hand plays them (ui/screens/chess/ghostHand.ts), and a win gives an item of its level's rarity at
 // the hero's own item level; a loss or a draw costs nothing.
+// Watched (Kenneth: "can people spectate a match if standing around (without touching pieces)", "they can still click
+// E to interact, see a menu for the moves, the players (with their chess score), change views, see where they are
+// clicking"): every game at the table, a partner's, the Ghost's or both sides alone, is told to the whole room as it
+// stands (`cgw`, again as it changes and every few seconds), each player's chosen square with it, and each game in the
+// tavern that isn't in it shows it on its own board and panel. The table holds one game at a time: while one is told,
+// no other is begun there (asked, answered or ruled by the host: "another game is on at the table").
 import { G } from '../state';
 import { RUN } from '../data/balance';
 import { DECOR, DECOR_IDS, type DecorId } from '../data/decor';
@@ -32,7 +38,7 @@ import { makeItem, newItemId, rarityOf } from '../loot/items';
 import { netLog } from './netlog';
 import { onMessages } from './messages';
 import { isHost } from './role';
-import { hostOf, partnersInTavern, selfId, sendLook, sendPeer, session } from './session';
+import { hostOf, partnersInTavern, selfId, sendLook, sendPeer, sendTavern, session } from './session';
 import type { ClassDef, Item, Profile, StatKey } from '../types';
 
 /** Where a game stands: we asked and wait, we're asked, the stakes put up, under way, or over. */
@@ -139,6 +145,7 @@ export const matchBusy = (): boolean => !!match && match.phase !== 'over';
 /** Asks partner `id` to a game. */
 export function askMatch(id: string): void {
   if (matchBusy() || !selfId()) return;
+  if (tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`${selfId()}.${++made}.${Date.now() % 1e6}`, id, 'asking');
   sendPeer({ t: 'cg?', id: match.id }, id);
@@ -148,6 +155,7 @@ export function askMatch(id: string): void {
 /** A game alone, playing both sides: no stake, nothing sent. */
 export function playAlone(): void {
   if (matchBusy()) return;
+  if (tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`alone.${++made}`, '', 'playing');
   changed();
@@ -156,6 +164,7 @@ export function playAlone(): void {
 /** A game against the Ghost at `level`: no stake, nothing sent, our side drawn at random. */
 export function playGhost(level: GhostLevel): void {
   if (matchBusy()) return;
+  if (tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`ghost.${++made}`, '', 'playing');
   match.ghost = level;
@@ -386,8 +395,9 @@ function unlock(): void {
 /** The kinds the host rules on as well as the players hear. */
 const RULED = new Set(['cgr', 'cgc', 'cgx']);
 
-onMessages(['cg?', 'cgy', 'cgs', 'cgr', 'cggo', 'cgm', 'cgd', 'cgq', 'cgc', 'cgdone', 'cgend', 'cgx'], (m, from) => {
+onMessages(['cgw', 'cg?', 'cgy', 'cgs', 'cgr', 'cggo', 'cgm', 'cgd', 'cgq', 'cgc', 'cgdone', 'cgend', 'cgx'], (m, from) => {
   if (typeof m.id !== 'string') return;
+  if (m.t === 'cgw') { heardTable(from, m); return; }
   if (RULED.has(m.t as string) && host() === selfId()) rule(from, m);
   heard(from, m);
 });
@@ -397,6 +407,8 @@ function heard(from: string, m: Record<string, unknown>): void {
   if (m.t === 'cg?') {
     // (busy with another game, out of the tavern, or another window up: told so, and the asker asks again later)
     const busy = matchBusy() || !meHere() || !!document.querySelector('.modal:not(.hidden):not(#chess)');
+    // (the table taken by a game of others: said so, rather than busy)
+    if (tableTaken(from)) { sendPeer({ t: 'cgy', id, yes: false, table: true }, from); return; }
     if (busy) { sendPeer({ t: 'cgy', id, yes: false, busy: true }, from); return; }
     note = '';
     match = fresh(id, from, 'asked');
@@ -413,7 +425,8 @@ function heard(from: string, m: Record<string, unknown>): void {
   if (m.t === 'cgy' && match.phase === 'asking') {
     if (m.yes === true) match.phase = 'stakes';
     else {
-      note = m.busy ? `${partnerName(match.with)} is busy: ask again in a moment.` : `${partnerName(match.with)} declined the game.`;
+      note = m.table ? TABLE_TAKEN : m.busy ? `${partnerName(match.with)} is busy: ask again in a moment.`
+        : `${partnerName(match.with)} declined the game.`;
       match = null;
     }
   } else if (m.t === 'cgs' && match.phase === 'stakes') {
@@ -576,7 +589,8 @@ function rule(from: string, m: Record<string, unknown>): void {
     const ra = r.ready.get(a), rb = r.ready.get(b);
     if (!ra || !rb || ra[0] !== rb[1] || ra[1] !== rb[0]) return;
     if (!here(a) || !here(b)) { decide(id, r, { t: 'cgend', id, why: 'a player is not in the tavern' }); return; }
-    if ([...rulings.values()].some((o) => o !== r && o.state === 'playing')) {
+    if ([...rulings.values()].some((o) => o !== r && o.state === 'playing') || tableTaken(a, b)
+      || (!!match && match.phase === 'playing' && !r.players.has(selfId()))) {
       decide(id, r, { t: 'cgend', id, why: 'another game is on at the table' });
       return;
     }
@@ -631,6 +645,8 @@ export function updateChessMatch(): void {
     unlock();
     changed();
   }
+  tellTable();
+  forgetWatched();
   if (host() !== selfId() || !selfId()) { rulings.clear(); return; }
   for (const [id, r] of rulings) {
     if (r.state === 'done') continue;
@@ -642,4 +658,163 @@ export function updateChessMatch(): void {
 export function matchEndText(e: Ending | null): string {
   if (!e || !match) return '';
   return endingText(e, match.me);
+}
+
+// --- the game at the table, told to the room and watched ---------------------------------------------------------
+
+/** how often a game at the table is told again unchanged, so one who walks in sees it (ms); how long a game not told
+ *  again is still watched (ms); how long a game over is still told (ms); the most moves a told game carries */
+const TELL_EVERY = 2500, WATCH_FOR = 7000, TELL_OVER = 3000, MOVES_MOST = 1200;
+/** what's said as a game is begun at a table another game holds */
+const TABLE_TAKEN = 'A game is on at the table: you can watch it, and play once it ends.';
+
+/** A side of a watched game: who plays it and their chess rating (null: none, practice). */
+export interface WatchedSide { name: string; rating: number | null }
+
+/** A game of others at the table, as told: its sides, the game as its moves have it, each side's chosen square, when
+ *  it began, who tells it and when each last did, and since when it's been over. */
+export interface Watched {
+  id: string;
+  kind: 'pvp' | 'ghost' | 'alone';
+  /** the Ghost's side, in a game against it (null: none) */
+  ghost: Colour | null;
+  sides: Record<Colour, WatchedSide>;
+  game: ChessGame;
+  chosen: Record<Colour, number | null>;
+  since: number;
+  tellers: Map<string, number>;
+  overAt: number;
+}
+const watching = new Map<string, Watched>();
+
+/** our square chosen on the board, told with the game (ui/screens/chess) */
+let myChosen: number | null = null;
+/** Our chosen square (null: none), told to the room with the game. */
+export function tellChosen(sq: number | null): void { myChosen = sq; }
+
+/** what was last told, and when */
+let toldKey = '', toldAt = 0;
+
+/** Whether our game is one at the table: under way, or over less than `TELL_OVER` ago. */
+function ourTableGame(now: number): boolean {
+  if (!match || !meHere() || !selfId()) return false;
+  if (match.phase === 'playing') return true;
+  return match.phase === 'over' && !!match.game.ending && now - overSeen < TELL_OVER;
+}
+/** when our game was first seen over (ms) */
+let overSeen = 0, overFor = '';
+
+/** Our game at the table told to the whole room as it changes, and every `TELL_EVERY` unchanged. In a game with a
+ *  partner both tell it, each with its own chosen square. */
+function tellTable(): void {
+  const now = performance.now();
+  if (match?.phase === 'over' && overFor !== match.id) { overFor = match.id; overSeen = now; }
+  if (!ourTableGame(now)) return;
+  const m = match!;
+  const g = m.game;
+  const kind = m.ghost ? 'ghost' : m.with ? 'pvp' : 'alone';
+  const side: Colour | null = m.me;
+  const key = `${m.id}:${g.moves.length}:${myChosen}:${g.ending ? `${g.ending.winner}${g.ending.why}` : ''}`;
+  if (key === toldKey && now - toldAt < TELL_EVERY) return;
+  toldKey = key;
+  toldAt = now;
+  const mine = (!m.with && !m.ghost) ? null : myRating().rating;
+  sendTavern({
+    t: 'cgw', id: m.id, kind, side, with: m.with, ghost: m.ghost,
+    ratings: side ? { [side]: mine, [other(side)]: m.theirRating } : null,
+    moves: g.moves.slice(-MOVES_MOST).map((mv) => [mv.from, mv.to, mv.promo ?? null]),
+    chosen: m.phase === 'playing' ? myChosen : null,
+    ending: g.ending, since: Date.now() - Math.round(now - startedAt(m.id, now)),
+  });
+}
+/** when each game of ours was begun (performance.now's ms), for the earlier of two told at once */
+const began = new Map<string, number>();
+function startedAt(id: string, now: number): number {
+  if (!began.has(id)) { began.clear(); began.set(id, now); }
+  return began.get(id)!;
+}
+
+const SQUARE = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 64;
+const WHYS = ['checkmate', 'resigned', 'stalemate', 'repetition', 'fifty', 'material', 'agreed'];
+
+/** A game at the table told by `from`: kept to be watched, while both of us stand in the tavern and it isn't ours. */
+function heardTable(from: string, m: Record<string, unknown>): void {
+  const id = m.id as string;
+  if (match?.id === id || !meHere() || !partnerHere(from)) return;
+  const kind = m.kind === 'pvp' || m.kind === 'ghost' || m.kind === 'alone' ? m.kind : null;
+  const side = m.side === 'w' || m.side === 'b' ? m.side : null;
+  if (!kind || !Array.isArray(m.moves) || m.moves.length > MOVES_MOST || (kind !== 'alone' && !side)) return;
+  const moves: [number, number, Kind | undefined][] = [];
+  for (const mv of m.moves as unknown[]) {
+    if (!Array.isArray(mv) || !SQUARE(mv[0]) || !SQUARE(mv[1])) return;
+    const promo = typeof mv[2] === 'string' && 'nbrq'.includes(mv[2]) && mv[2].length === 1 ? mv[2] as Kind : undefined;
+    moves.push([mv[0], mv[1], promo]);
+  }
+  let w = watching.get(id);
+  const now = performance.now();
+  if (!w) {
+    const ratings = (m.ratings ?? {}) as Record<string, unknown>;
+    const rating = (c: Colour): number | null => (typeof ratings[c] === 'number' && Number.isFinite(ratings[c])
+      ? Math.max(RATING.least, Math.min(RATING.most, Math.round(ratings[c] as number))) : null);
+    const teller = partnerName(from);
+    const level = typeof m.ghost === 'string' && m.ghost in GHOST_LEVELS ? m.ghost as GhostLevel : null;
+    const foe = kind === 'ghost' ? `The ${level ? GHOST_LEVELS[level].name : 'Ghost'}`
+      : typeof m.with === 'string' && m.with ? (m.with === selfId() ? 'You' : partnerName(m.with)) : teller;
+    const sides = {} as Record<Colour, WatchedSide>;
+    for (const c of ['w', 'b'] as const) {
+      sides[c] = kind === 'alone' ? { name: `${teller} (${c === 'w' ? 'White' : 'Black'})`, rating: null }
+        : { name: c === side ? teller : foe, rating: rating(c) };
+    }
+    const since = typeof m.since === 'number' && Number.isFinite(m.since) ? m.since : Date.now();
+    w = { id, kind, ghost: kind === 'ghost' && side ? other(side) : null, sides, game: new ChessGame(), chosen: { w: null, b: null }, since, tellers: new Map(), overAt: 0 };
+    watching.set(id, w);
+  }
+  // (the moves as told: those we have kept, the rest played on; told fewer, the teller is behind and passed over;
+  // told apart, the game set out again from its moves)
+  const g = w.game;
+  const same = g.moves.every((mv, i) => i < moves.length && mv.from === moves[i][0] && mv.to === moves[i][1]);
+  if (!same && moves.length >= g.moves.length) w.game = new ChessGame();
+  if (same || moves.length >= g.moves.length) {
+    for (let i = w.game.moves.length; i < moves.length; i++) {
+      if (!w.game.move(moves[i][0], moves[i][1], moves[i][2])) { watching.delete(id); changed(); return; }
+    }
+  }
+  const e = m.ending as Record<string, unknown> | null;
+  if (e && !w.game.ending && (e.winner === 'w' || e.winner === 'b' || e.winner === null) && WHYS.includes(e.why as string)) {
+    w.game.ending = { winner: e.winner as Colour | null, why: e.why as Ending['why'] };
+  }
+  if (w.game.ending && !w.overAt) w.overAt = now;
+  const chosenSide = side ?? w.game.turn;
+  w.chosen[chosenSide] = SQUARE(m.chosen) ? m.chosen : null;
+  w.tellers.set(from, now);
+  changed();
+}
+
+/** Games no longer told, or told by no one left in the tavern, or ours to be in, let go. */
+function forgetWatched(): void {
+  if (!watching.size) return;
+  const now = performance.now();
+  let gone = false;
+  for (const [id, w] of watching) {
+    for (const [p, at] of w.tellers) if (now - at > WATCH_FOR || !partnerHere(p)) w.tellers.delete(p);
+    if (!w.tellers.size || !meHere() || match?.id === id) { watching.delete(id); gone = true; }
+  }
+  if (gone) changed();
+}
+
+/** The game of others the table holds now, to watch (null: none): the one begun first of those still told. */
+export function watchedGame(): Watched | null {
+  let best: Watched | null = null;
+  for (const w of watching.values()) if (!best || w.since < best.since) best = w;
+  return best;
+}
+
+/** Whether a game of others under way holds the table (`but`: a game its players are in is passed over). */
+function tableTaken(...but: string[]): boolean {
+  for (const w of watching.values()) {
+    if (w.game.ending) continue;
+    if (but.length && [...w.tellers.keys()].some((p) => but.includes(p))) continue;
+    return true;
+  }
+  return false;
 }
