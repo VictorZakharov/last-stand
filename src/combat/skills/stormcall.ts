@@ -52,6 +52,7 @@ const skill: InstantSkill = {
   anim: 'point',
   pose(player, _def, action) {
     // A held draw has no finite cast duration until released.
+    action.yaw = player.shotHeading(player.castPoint, player.aim);
     action.draw = player.charge?.share ?? 0;
   },
   hits(rawDef) {

@@ -64,10 +64,9 @@ const BOOK_AT = 2.3, BOOK_AT_BARE = 1.95, BOOK_IN = 0.02;
  *  tipped horizontal from its top it stuck straight out from his hip. */
 const BOOK_LAY = 0.8, BOOK_LIFT = 0.12;
 /** sat on the floor, where his staff lies beside him along his way, its crystal ahead (rig units, the root's frame:
- *  its foot out to his left, ahead; its haft's half thickness over the floor), its head tipped up (rad) and its
- *  crystal's splinters drawn in (a share). From review: held, his hand went down to its foot by the robe's hem and its
+ *  its foot out to his left, ahead; its haft's half thickness over the floor), its head tipped up (rad). From review: held, his hand went down to its foot by the robe's hem and its
  *  haft through his knee. */
-const STAFF_LAY = tunable('mageStaffLay', { at: [-0.6, -0.95], over: 0.035, rise: 0.04, rings: 0.45, swing: 0.6 });
+const STAFF_LAY = tunable('mageStaffLay', { at: [-0.6, -0.95], over: 0.035, rise: 0.052, swing: 0.6 });
 /** a robe's panel's lower half's swing sat (rad from straight down): it hangs from the knee */
 const PANEL_HANGS = 0.15;
 /** how far down he is as his hand lets go of the staff he lays down, as the staff goes to the floor (from, to), and
@@ -633,8 +632,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const bookTop = new Vec3(), bookBase = new Vec3();
   let bookTurn = 0;
   /** The staff laid on the floor beside him (`STAFF_LAY`), eased from the fist by `w` (after `seat`): its foot on the
-   *  floor, its head tipped up off it (`rise`) and its crystal's splinters drawn in round it (`rings`: laid flat, they went
-   *  11 cm into the floor). */
+   *  floor, its head tipped up off it (`rise`) so the splinters clear the floor. */
   const _layM = new Mat4(), _layP = new Vec3(), _layQ = new Quat();
   const _layS = new Vec3(), _layA = new Vec3(), _layH = new Mat4();
   const _layY = new Vec3(), _layZ = new Vec3();
@@ -660,8 +658,6 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     staff.position.addScaledVector(_layA, STAFF_LAY.swing * Math.sin(Math.PI * w));
     staff.quaternion.slerp(_layQ, w);
     staff.userData.stoodOn = false;
-    chipsA.scale.setScalar(1 - (1 - STAFF_LAY.rings) * w);
-    chipsB.scale.copy(chipsA.scale);
   }
   /** The book in its place, swung out about its top by `w` of `BOOK_LAY` (sat on the floor). */
   function layBook(w: number): void {
@@ -1091,11 +1087,13 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // the head: a gold collar, then two prongs rising out of it, bowed out round the crystal and in again over it, the
     // one's tip curling past the other's (the sheet's; three thin curls read as wire)
     w.add(lathe([[0.034, 0], [0.046, 0.02], [0.042, 0.05], [0.03, 0.07]], 16), gold, staff, [0, 1.06 - GRIP, 0]);
+    // The smallest opening across the orbit (±83 mm from the tip joint)
+    // clears both splinter flights, even where the prongs start to close.
     for (const p of [1, -1]) {
       const prong: Vec3[] = [];
       for (let q = 0; q <= 14; q++) {
-        const t = q / 14, out = Math.sin(t * Math.PI) ** 0.85 * 0.1 + 0.018 * (1 - t) ** 2;
-        prong.push(V(p * out, 1.11 - GRIP + t * 0.42, 0.012 * Math.sin(t * Math.PI) * p));
+        const t = q / 14, out = Math.sin(t * Math.PI) ** 0.66 * 0.15 + 0.018 * (1 - t) ** 2;
+        prong.push(V(p * out, 1.11 - GRIP + t * 0.46, 0.012 * Math.sin(t * Math.PI) * p));
       }
       w.add(taperTube(prong, (t) => 0.028 * (1 - t * 0.8), lod(20, 14), 8), gold, staff);
     }
@@ -1149,7 +1147,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   /** how far the staff is slid up through the fist, and how far it's wanted */
   let staffSlide = 0, staffSlideWant = 0;
   /** staff shots: how far the staff is lowered at the target (0..1), and when the last shot was */
-  let aim = 0, aimV = 0, aimedAt = -9;
+  let aim = 0, aimV = 0, aimedAt = -9, aimOffset = 0;
   /** how long after a shot the staff stays down */
   const AIM_HOLD = 1.2;
   /** seen through its own eyes (entities/viewModel.ts); per gesture, how far the free hand moves (chest
@@ -1208,6 +1206,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   };
   /** the crystal's casting glow, eased: a held stream of casts keeps it up instead of flashing each one */
   let charged = 0;
+  const noTurn = new Quat();
 
   const root = j.root;
   root.scale.setScalar(1.08);
@@ -1296,7 +1295,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // coming (a held button, or clicks). It rises
     // once they stop for a while. A spring, so it starts and stops moving gently (an ease that starts
     // at full speed jerks the staff down at each first shot): quick to lower, slow to rise
-    if (a?.name === 'point') aimedAt = t;
+    if (a?.name === 'point') {
+      aimedAt = t;
+      // Follow his facing between repeated shots, retaining the convergence
+      // from the last shot. A target behind him must wait for his body to turn.
+      if (a.yaw !== undefined) aimOffset = clamp(Math.atan2(Math.sin(a.yaw - yaw), Math.cos(a.yaw - yaw)), -0.46, 0.46);
+    }
     const down = t - aimedAt < AIM_HOLD, w0 = down ? 14 : 5;
     aimV += (w0 * w0 * ((down ? 1 : 0) - aim) - 2 * w0 * aimV) * Math.min(dt, 0.05);
     aim = clamp(aim + aimV * Math.min(dt, 0.05), 0, 1);
@@ -1320,7 +1324,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       j.shoulderR.rotation.x = lerp(j.shoulderR.rotation.x, -0.21 - reach - 0.22 * brace, w);
       j.shoulderR.rotation.z = lerp(j.shoulderR.rotation.z, -0.235, w);
       j.elbowR.rotation.x = lerp(j.elbowR.rotation.x, -1.22 + reach * 0.65 - 0.1 * brace, w);
-      j.shoulderR.rotation.y -= 0.35 * w;
+      j.shoulderR.rotation.y -= (heal ? 0.35 : 0.54) * w;
       j.handR.rotation.y -= 0.54 * w;
       j.hips.rotation.y += 0.15 * w;
       j.chest.rotation.y += (0.16 + reach * 0.38) * w;
@@ -1625,20 +1629,30 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       // the grip, so the lower shaft clears the coat as the wrist bends.
       if (gripped && aim > 0.001 && !st.sit) {
         _hd.copy(UP).applyQuaternion(j.elbowR.getWorldQuaternion(_vr).invert());
-        j.handR.quaternion.premultiply(_vr.setFromAxisAngle(_hd, (school === 'healing' ? 0.99 : 0.63 + 0.2 * charged) * aim));
+        j.handR.quaternion.premultiply(_vr.setFromAxisAngle(_hd, (school === 'healing' ? 0.99 : 0.74 + 0.2 * charged) * aim));
         j.handR.updateMatrixWorld(true);
       }
       fitArm(j, true, undefined, body);
       slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined).slant;
     }
+    // The arm solver can roll the staff away from the shot. Pivot the shaft
+    // within the palm after the arm settles, before seating it and wrapping the
+    // fingers. A raised lightning staff levels as the charge releases.
+    if (gripped && !fp && !st.sit && st.dead < 0 && school !== 'healing' && aim > 0.001 && (!a || a.name === 'point')) {
+      const angle = yaw + aimOffset;
+      const lift = school === 'lightning' ? 0.32 * charged : 0;
+      const line = _hd.set(Math.sin(angle), 0.06 + lift, Math.cos(angle)).normalize();
+      line.applyQuaternion(j.handR.getWorldQuaternion(_vr).invert());
+      _fw.copy(UP).applyQuaternion(staff.quaternion);
+      _vr.setFromUnitVectors(_fw, line);
+      const settle = smooth(ramp(aim, 0.04, 0.56));
+      _vr.slerp(noTurn, 1 - settle);
+      staff.quaternion.premultiply(_vr);
+    }
     // (the haft seated in the fist as the hand holds it, diagonal across the palm by the slant the arm took)
     if (armed) seat(handR, staff, STAFF_R, slant);
     if (armed && st.sit) footOutOfFloor(staff, STAFF_FOOT);
     if (armed && staffDown > 0) layStaff(ramp(staffDown, STAFF_DOWN[0], STAFF_DOWN[1]));
-    else {
-      chipsA.scale.setScalar(1);
-      chipsB.scale.setScalar(1);
-    }
     sets.bend();
     placeBodies();
     // (the hands only against the outer skirt: pushed in, the inner one would come out over it)
@@ -1686,11 +1700,10 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     crystal.rotation.y = t * 2.2;
     crystal.position.y = Math.sin(t * 3) * 0.02;
     const spin = school === 'lightning' ? 3.4 : school === 'healing' ? 0.85 : 1.8;
-    const tilt = school === 'arcane' ? 0.46 : 0.14;
-    chipsA.rotation.set(tilt, t * spin, 0);
-    chipsB.rotation.set(-tilt, -t * spin * 0.77, 0);
-    const drift = Math.sin(t * (school === 'fire' ? 6 : 2.4)) * 0.018;
-    chipsA.position.y = drift + 0.026 * charged;
+    chipsA.rotation.y = t * spin;
+    chipsB.rotation.y = -t * spin * 0.77;
+    const drift = Math.sin(t * (school === 'fire' ? 6 : 2.4)) * 0.008;
+    chipsA.position.y = drift + 0.005 * charged;
     chipsB.position.y = -chipsA.position.y;
     charged = damp(charged, a?.draw ?? (st.charge || 0), 4, dt);
     // (the crystal's own material: scaled per record via glowScale so it never bumps material.version each frame)
@@ -1742,6 +1755,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       }
     },
     reset: () => {
+      aim = aimV = aimOffset = charged = 0; aimedAt = -9;
       legs.reset(); wheel = 0; facing = j.root.rotation.y; legs.tempo = 1;
       drape(0, 0, 0); fade.reset(); for (const c of cloths) c.reset(); hood.reset();
     },

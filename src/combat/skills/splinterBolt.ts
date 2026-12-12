@@ -52,6 +52,7 @@ function launch(
 const skill: InstantSkill = {
   warm: () => [new Mesh(shard, light)],
   anim: 'point',
+  pose(player, _def, action) { action.yaw = player.shotHeading(player.castPoint, player.aim); },
   hits(rawDef) {
     const def = rawDef as Def;
     return [

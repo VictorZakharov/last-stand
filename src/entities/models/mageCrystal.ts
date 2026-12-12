@@ -49,15 +49,17 @@ export function crystalCut(school: School): Geometry[] {
           break;
         case 'healing':
           stone(0, 0, 0.116, 0.053, 0, 0.02, 7);
-          for (let i = 0; i < 5; i++) stone(i * TAU / 5, 0.045, 0.08, 0.027, 0.04, -0.056, 4);
+          for (let i = 0; i < 5; i++) stone(i * TAU / 5, 0.04, 0.08, 0.027, 0.032, -0.056, 4);
           break;
       }
     } else {
       const count = school === 'fire' ? 3 : school === 'healing' ? 4 : 2;
       for (let i = 0; i < count; i++) {
         const a = TAU * i / count;
-        stone(a, part === 1 ? 0.094 : 0.108, school === 'lightning' ? 0.053 : 0.026,
-          0.011, school === 'healing' ? -0.015 : 0.006, part === 1 ? 0.046 : -0.045, 3);
+        // Keep every facet between radii 89 and 107 mm. Even the widest
+        // petals stop inside 83 mm. The mounts spin on the staff axis.
+        stone(a, 0.098, school === 'lightning' ? 0.032 : 0.024,
+          0.009, 0, part === 1 ? 0.038 : -0.038, 3);
       }
     }
     const g = new Geometry();

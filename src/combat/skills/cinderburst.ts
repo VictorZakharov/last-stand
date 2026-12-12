@@ -52,6 +52,7 @@ function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: 
 const skill: InstantSkill = {
   warm: () => [warmSeal('cinder'), streams('flame')],
   anim: 'point',
+  pose(player, _def, action) { action.yaw = player.shotHeading(player.castPoint, player.aim); },
   hits(rawDef) {
     const def = rawDef as Def;
     return [
