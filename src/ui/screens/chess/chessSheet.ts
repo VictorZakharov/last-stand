@@ -146,13 +146,8 @@ const VIEWS: Sheet = [
   { at: '.ch-cam-label', flex: true, box: { direction: 'row', alignItems: 'center', gap: 6, shrink: 0 },
     text: { face: 'display', weight: 700, size: 11, spacing: 1.5, upper: true, color: INK_DIM, whole: true } },
   { at: '.ch-cam-word', when: small, box: { display: 'none' } },
-  // (the camera drawn: its viewfinder's bump over a body with a round lens)
-  { at: '.ch-cam-icon', flex: true, box: { direction: 'column', alignItems: 'start', width: 18, height: 14, shrink: 0 } },
-  { at: '.ch-cam-top', box: { width: 7, height: 3, margin: [0, 0, 0, 3], shrink: 0 }, look: { fill: INK_DIM, radius: 1 } },
-  { at: '.ch-cam-body', flex: true, box: { width: 18, height: 11, alignItems: 'center', justify: 'center', shrink: 0 },
-    look: { fill: INK_DIM, radius: 2 } },
-  { at: '.ch-cam-lens', box: { width: 7, height: 7, border: 2, shrink: 0 }, look: { fill: '#1d1610', border: '#1d1610',
-    radius: 4 } },
+  // (the camera drawn: a gold body with its viewfinder's bump, a dark round lens ringed in gold with a glint, a flash)
+  { at: '.ch-cam-icon', picture: [22, 17] },
   { at: '.ch-views', flex: true, box: { direction: 'row', gap: 4, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
   {
     at: '.ch-view',
