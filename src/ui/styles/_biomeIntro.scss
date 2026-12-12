@@ -1,0 +1,19 @@
+// A battleground's first-visit scene (game/biomeIntro.ts): its small title and its Skip prompt, in `#biome-intro`.
+// The engine draws them (`ui/biomeIntroSheet.ts`, rule for rule from these: a change goes in both); the page's copy is
+// out of sight. Both change opacity alone and the bar its width, and the title never moves.
+#biome-intro { display: none; }
+#biome-intro.on { display: block; }
+.biome-intro-title {
+  position: fixed; left: 0; right: 0; bottom: 14vh; z-index: 60; text-align: center; pointer-events: none;
+  font-size: clamp(14px, 2.2vmin, 22px); letter-spacing: .5em; text-indent: .5em; text-transform: uppercase; font-weight: 300;
+  color: rgba(235, 228, 212, .82); text-shadow: 0 1px 6px rgba(0, 0, 0, .85); opacity: 0; will-change: opacity;
+  transition: opacity .25s linear;
+}
+
+.biome-intro-skip {
+  position: fixed; right: max(16px, 2.5vw); bottom: max(16px, 3vh); z-index: 60; pointer-events: none;
+  font-size: clamp(11px, 1.7vmin, 15px); color: rgba(235, 228, 212, .85); text-shadow: 0 1px 4px rgba(0, 0, 0, .9);
+  display: flex; align-items: center; gap: 5px; opacity: 0; transition: opacity .4s linear; padding-bottom: 5px;
+  kbd { font: inherit; font-weight: 700; padding: 0 .35em; border: 1px solid rgba(235, 228, 212, .6); border-radius: 3px; }
+  .fill { position: absolute; left: 0; bottom: 0; width: 0; height: 2px; background: rgba(235, 228, 212, .9); }
+}
