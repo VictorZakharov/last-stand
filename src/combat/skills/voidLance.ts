@@ -111,7 +111,7 @@ const REACH_BACK = 40;
  *  widens and comes to a point, never wider than the width it strikes (from play: "make the beam more
  *  interesting, not just straight cylinder") */
 const LANCE: [number, number][] = [
-  [0, 0.45], [0.03, 1], [0.9, 0.85], [1, 0.04],
+  [0, 0.45], [0.08, 0.86], [0.24, 1], [0.75, 0.62], [0.88, 0.95], [1, 0.04],
 ];
 const beamGeo = lanceGeometry();
 /** a strand of arcana from a fingertip to the portal's middle, 1 long up y: thin at the finger, thicker where
@@ -122,7 +122,7 @@ const STRAND_R = 0.022;
 
 /** The lance's shell, 1 long up y and 1 in radius at its widest, its uv's v its share of the length. */
 function lanceGeometry(): Geometry {
-  const geometry = shapes.lathe(LANCE.map(([along, radius]) => new Vec2(radius, along)), 20);
+  const geometry = shapes.lathe(LANCE.map(([along, radius]) => new Vec2(radius, along)), 12);
   const uv = geometry.attributes.uv, position = geometry.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i));
   return geometry;
@@ -177,8 +177,11 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let thread = smoothstep(0.0, 0.05, wind2) * (1.0 - smoothstep(0.07, 0.14, wind2));
   let rings = pow(0.5 + 0.5 * sin(along * 1.6 - time * 9.0), 10.0);
   let hot = mix(color, vec3f(1.0), 0.75 * pow(fres, 6.0)) * 1.4;
-  let c = select(color * (0.2 + flow * 0.7 + ribbon * 1.5 + thread * 1.3 + rings * 1.0),
-    hot * (1.0 + rings * 0.2), core > 0.5);
+  // A blue-violet current crosses the mint one, with a travelling white
+  // crest where the two meet. Reuse the noise driving the outer surface.
+  let current = mix(color, vec3f(0.27, 0.34, 1.0), smoothstep(0.22, 0.74, flow + 0.5 * thread));
+  let c = select(current * (0.18 + flow * 0.6 + thread * 1.7) + color * (ribbon * 1.6 + rings * 0.75),
+    hot * (0.78 + rings * 0.36), core > 0.5);
   let shell = 0.18 + flow * 0.4 + ribbon * 0.7 + thread * 0.5 + rings * 0.6;
   let a = body * ends * select(shell, 1.0, core > 0.5) * fade;
   (*s).base = vec4f(c * a * fx_near(in.depth), a);
@@ -249,7 +252,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let sw = fx_noise2(vec2f(u * 6.0 + r * 5.0 - time * 1.5, r * 7.0 - time * 2.0));
   let inner = (sw * sw * 0.08 + exp(-r * r * 60.0) * 0.45) * k2 * (1.0 - smoothstep(0.3, R, r));
   let spark = mix(color, vec3f(1.0, 0.98, 0.85), 0.25);
-  let c = spark * rim * 1.4 + color * runes * 1.8 + color * inner * 1.0;
+  let spiral = abs(sin(3.0 * a + 10.0 * r + 1.4 * sw - time * 2.8));
+  let arms = (1.0 - smoothstep(0.03, 0.27, spiral)) * smoothstep(0.08, 0.3, r)
+    * (1.0 - smoothstep(0.48, 0.79, r)) * k2;
+  let c = spark * rim * 1.4 + color * runes * 1.8 + color * inner + vec3f(0.28, 0.52, 1.1) * arms;
   (*s).base = vec4f(c * fade * fx_near(in.depth), 1.0);
   (*s).fog = 0.0;
   return true;

@@ -1,13 +1,15 @@
 // The fire staff's orb and its burst (Cinderburst, #402; from play: "now fire staff is not fancy, it needs to match
 // lightning in effect quality").
-// - The orb: a white-hot core inside two shells of flame turning against each other and breathing, shedding embers
+// - The orb: a white-hot core inside a turning shell of flame and a tapering wake, shedding embers
 //   that fall behind it and a wake of dark fire under its bright trail.
-// - The burst: a pop of white-hot light at the strike and billows of flame rolling out of it, two rings racing out
+// - The burst: a pop of white-hot light at the strike and billows of flame rolling out of it, flames racing out
 //   over the floor, embers thrown high and falling, the floor cracked and glowing, and fire left burning over the
 //   blast's whole area for a second or so, dying from its edge in. It stays long enough to be seen, and eases out:
 //   nothing of it blinks.
 // Additive meshes of the kit's plain glow material (the same program as a shockwave's) and the particle pools:
 // nothing new to compile.
+import { streams, trailBehind } from './mageStreams';
+import { G } from '../state';
 import { Mesh, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { additive } from '../core/materials';
@@ -17,8 +19,8 @@ import { particles, col, smokePuff, debris } from './particles';
 import { rand } from '../util';
 import type { Effect } from '../types';
 
-const ball = shapes.sphere(1, 14, 10);
-const shellA = shapes.icosahedron(1, 1), shellB = shapes.icosahedron(1, 0);
+const ball = shapes.icosahedron(1, 1);
+const shellA = shapes.icosahedron(1, 1);
 const WHITE_HOT = 0xfff0c0;
 
 /** The orb in flight: its mesh (the projectile's own, sized here), what turns it each frame, and its end. */
@@ -29,14 +31,15 @@ export interface CinderOrb {
 }
 
 /** the orb's core's radius (m), and its shells' as multiples of it */
-const ORB = { core: 0.17, inner: 1.7, outer: 2.3 };
+const ORB = { core: 0.17, inner: 1.7, outer: 1 };
 
 export function cinderOrb(color: number, colorEnd: number): CinderOrb {
-  const coreMat = additive(WHITE_HOT, 3), innerMat = additive(color, 1.5, 0.6), outerMat = additive(colorEnd, 1.1, 0.4);
-  for (const m of [coreMat, innerMat, outerMat]) m.depthWrite = false;
+  const coreMat = additive(WHITE_HOT, 3), innerMat = additive(color, 1.5, 0.6);
+  for (const m of [coreMat, innerMat]) m.depthWrite = false;
   const mesh = new Mesh(ball, coreMat);
   mesh.scale.setScalar(ORB.core);
-  const inner = new Mesh(shellA, innerMat), outer = new Mesh(shellB, outerMat);
+  const inner = new Mesh(shellA, innerMat), outer = streams('flame', 0.82);
+  inner.name = 'Cinder core';
   mesh.add(inner, outer);
   const ember = col(color, 3), emberEnd = col(colorEnd, 0.6), wake = col(colorEnd, 1.4), wakeEnd = col(0x501000, 0.3);
   let t = rand(0, 10);
@@ -45,7 +48,7 @@ export function cinderOrb(color: number, colorEnd: number): CinderOrb {
     tick(pos, vel, dt) {
       t += dt;
       inner.rotation.set(t * 5.1, t * 3.7, 0);
-      outer.rotation.set(-t * 2.9, 0, t * 4.3);
+      trailBehind(outer, vel);
       inner.scale.setScalar(ORB.inner * (1 + 0.12 * Math.sin(t * 17)));
       outer.scale.setScalar(ORB.outer * (1 + 0.16 * Math.sin(t * 11 + 1.3)));
       // embers shed behind it, falling away; and a wake of darker fire, slower to die than its trail
@@ -66,7 +69,7 @@ export function cinderOrb(color: number, colorEnd: number): CinderOrb {
       }
     },
     dispose() {
-      coreMat.dispose(); innerMat.dispose(); outerMat.dispose();
+      coreMat.dispose(); innerMat.dispose(); outer.material.dispose();
     },
   };
 }
@@ -77,7 +80,23 @@ const BLAST = { burns: 1.3 };
 /** The orb bursting at `at`, over `radius`. */
 export function cinderBlast(at: Vec3, radius: number, color: number, colorEnd: number): Effect {
   const floor = new Vec3(at.x, 0, at.z);
-    // the flash: a pop of white-hot light at the strike, gone in a moment (a sphere swelling out of it read as a pale
+  const tongues = streams('flare', 0);
+  tongues.position.copy(at);
+  G.scene.add(tongues);
+  let age = 0;
+  addEffect({
+    update(dt) {
+      age += dt;
+      const u = Math.min(1, age / 0.77), spread = radius * (1 - (1 - u) ** 4);
+      tongues.rotation.y = 0.68 * u;
+      tongues.position.y = at.y * (1 - u) ** 3;
+      tongues.scale.set(spread, radius * Math.sin(Math.PI * u), spread);
+      tongues.material.opacity = 0.79 * Math.sin(Math.PI * u);
+      return u < 1;
+    },
+    dispose() { G.scene.remove(tongues); tongues.material.dispose(); },
+  });
+  // the flash: a pop of white-hot light at the strike, gone in a moment (a sphere swelling out of it read as a pale
   // bubble over the blast, as the shell of flame after it read as a dome: nothing here has a hard edge)
   const pop = col(WHITE_HOT, 2.4), popEnd = col(color, 0.8);
   for (let i = 0; i < 9; i++) {
@@ -97,8 +116,8 @@ export function cinderBlast(at: Vec3, radius: number, color: number, colorEnd: n
       life: rand(0.35, 0.6), size: rand(0.45, 0.8), sizeEnd: 0.12, color: billow, colorEnd: billowEnd, drag: 3.5, gravity: -1,
     });
   }
-  // the rings over the floor, the cracks and the scorch under them
-  shockwave(floor, { color, intensity: 2.4, from: 0.3, to: radius, life: 0.32 });
+  // the pressure wave over the floor, the cracks and the scorch under them
+  shockwave(floor, { color, intensity: 0.94, from: 0.3, to: radius, life: 0.29, thickness: 0.16 });
   crackDecal(floor, { size: radius * 1.5, color: colorEnd, intensity: 2.2, life: 2.6 });
   scorchMark(floor, { size: radius * 2.2, life: 7, opacity: 0.75 });
   debris(floor, { count: 8, speed: 5, size: 0.12 });
@@ -113,12 +132,10 @@ export function cinderBlast(at: Vec3, radius: number, color: number, colorEnd: n
     });
   }
   const lick = col(color, 1.7), lickEnd = col(colorEnd, 0.4);
-  let t = 0, ringed = false;
+  let t = 0;
   return addEffect({
     update(dt: number) {
       t += dt;
-      // (a second ring a moment after the first)
-      if (!ringed && t > 0.09) { ringed = true; shockwave(floor, { color: colorEnd, intensity: 1.6, from: 0.2, to: radius * 0.8, life: 0.4, thickness: 0.7 }); }
       // fire left on the floor over the blast's area, dying from its edge in
       const left = Math.max(0, 1 - t / BLAST.burns);
       const want = 110 * left * left * dt * Math.min(2, radius / 2.5), n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);

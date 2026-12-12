@@ -6,6 +6,7 @@
 // It heals a flat `heal` raised by the healer's All Damage and `healPct` of the healed one's most Health, so it still
 // counts at wave 40's 5 to 6 thousand; held on one ally it grows by its `ramp` (`Ramp`), every game following it from
 // whom its own copy of the beam lands on, so the healed one's game, the one that heals, ramps as its screen shows.
+import { streams } from '../../fx/mageStreams';
 import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Attribute, Geometry, Material, Mesh, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
@@ -81,6 +82,7 @@ const CHEST = 1.25;
 const ALONG = 24, ROUND = 6, RADIUS = 0.03;
 
 interface ThreadState {
+  petals: ReturnType<typeof streams>;
   beam: Mesh; core: Mesh; geo: Geometry; mats: Material[];
   due: number; healed: number; t: number; on: Player; light: LightSlot;
   /** how long it has been held on whom: let go, the channel's state goes and the next hold begins it again */
@@ -124,7 +126,7 @@ function along(from: Vec3, to: Vec3, k: number, out: Vec3): Vec3 {
 }
 
 /** Lay the tube along the arch, `wide` times its radius, pulsing along its length. */
-function bend(geo: Geometry, from: Vec3, to: Vec3, wide: number, t: number): void {
+function bend(geo: Geometry, from: Vec3, to: Vec3, wide: number, t: number, side: number): void {
   const pos = geo.attributes.position as Attribute;
   for (let i = 0; i <= ALONG; i++) {
     const k = i / ALONG;
@@ -135,7 +137,13 @@ function bend(geo: Geometry, from: Vec3, to: Vec3, wide: number, t: number): voi
     if (_u.lengthSq() < 1e-6) _u.set(1, 0, 0);
     _u.normalize();
     _v.crossVectors(_t, _u);
-    const r = RADIUS * wide * (1 + 0.25 * Math.sin(k * 26 - t * 14));
+    // Weave the two strands around the same arch, meeting at the crystal
+    // and the patient's chest. A pulse travels with each second of healing.
+    const angle = 11 * k - t * 4;
+    const span = side * Math.sin(Math.PI * k) * 0.105;
+    _p.addScaledVector(_u, span * Math.cos(angle)).addScaledVector(_v, span * Math.sin(angle));
+    const pulse = (0.5 + 0.5 * Math.cos((k - t) * Math.PI * 2)) ** 8;
+    const r = RADIUS * wide * (0.82 + 0.86 * pulse);
     for (let j = 0; j < ROUND; j++) {
       const a = (j / ROUND) * Math.PI * 2, c = Math.cos(a) * r, s = Math.sin(a) * r;
       pos.setXYZ(i * ROUND + j, _p.x + _u.x * c + _v.x * s, _p.y + _u.y * c + _v.y * s, _p.z + _u.z * c + _v.z * s);
@@ -256,7 +264,7 @@ function showLinks(player: Player, st: ThreadState, links: number): void {
 const skill: ChannelSkill<ThreadState> = {
   anim: 'point',
   channel: true,
-  warm: () => [warmSeal('thread'), new Mesh(tube(), additive(0xffffff, 2, 0.5))],
+  warm: () => [warmSeal('thread'), streams('petals'), new Mesh(tube(), additive(0xffffff, 2, 0.5))],
   start(player, rawDef) {
     const def = rawDef as Def;
     const geo = tube();
@@ -266,10 +274,11 @@ const skill: ChannelSkill<ThreadState> = {
     beam.frustumCulled = core.frustumCulled = false;
     beam.name = 'Lifethread: beam';
     core.name = 'Lifethread: core';
-    G.scene.add(beam, core);
+    const petals = streams('petals', 0);
+    G.scene.add(beam, core, petals);
     return {
       hush: player.quiet ? undefined : sfx.thread(),
-      beam, core, geo, mats: [outer, inner], due: HEAL_SHOWN, healed: 0, t: 0, on: player, ramp: freshRamp(), links: 0, linkAt: null,
+      petals, beam, core, geo, mats: [outer, inner], due: HEAL_SHOWN, healed: 0, t: 0, on: player, ramp: freshRamp(), links: 0, linkAt: null,
       light: flash({ color: def.color, intensity: 3, distance: 4, life: 1, hold: 999 }),
     };
   },
@@ -279,22 +288,27 @@ const skill: ChannelSkill<ThreadState> = {
     st.t += dt;
     const on = st.on = threadTarget(player, def);
     if (opening) spellSeal('thread', on.pos, def.color, 1.25);
+    const petals = st.petals, beat = 0.5 + 0.5 * Math.cos(st.t * Math.PI * 2);
+    petals.position.copy(on.pos);
+    petals.rotation.y = st.t * 1.3;
+    petals.scale.set(0.92 + beat * 0.1, 0.88 + beat * 0.16, 0.92 + beat * 0.1);
+    petals.material.opacity = Math.min(1, st.t * 4) * (0.54 + 0.24 * beat) * (on.eyes ? 0.15 : 1);
     const from = player.castPoint;
     const to = _q.set(on.pos.x, on.pos.y + CHEST, on.pos.z).clone();
     // (a beam carrying another healer's on is thicker, by each it carries: seen by everyone)
     const links = linksInto(player);
     const thick = 1 + LINK_THICKER * Math.min(links, LINKS_SHOWN);
-    bend(st.geo, from, to, 1.6 * thick, st.t);
-    bend(st.core.geometry, from, to, 0.55 * thick, st.t);
+    bend(st.geo, from, to, 1.3 * thick, st.t, 1);
+    bend(st.core.geometry, from, to, 0.74 * thick, st.t, -1);
     showLinks(player, st, links);
     st.light.light.position.copy(to);
     // motes of its light rising off whom it heals
-    const want = 14 * dt, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
+    const want = 21 * dt, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, r = rand(0.15, 0.5);
       particles.glow.spawn({
         x: on.pos.x + Math.cos(a) * r, y: on.pos.y + rand(0.3, 1.6), z: on.pos.z + Math.sin(a) * r,
-        vx: 0, vy: rand(0.6, 1.4), vz: 0, life: rand(0.4, 0.8), size: rand(0.06, 0.12), sizeEnd: 0.01,
+        vx: -Math.sin(a) * 0.64, vy: rand(0.6, 1.4), vz: Math.cos(a) * 0.64, life: rand(0.4, 0.8), size: rand(0.06, 0.12), sizeEnd: 0.01,
         color: col(0xffffff, 2.5), colorEnd: col(def.color, 1.5), drag: 0.5, gravity: 0,
       });
     }
@@ -318,7 +332,8 @@ const skill: ChannelSkill<ThreadState> = {
   stop(_player, _def, st) {
     st.hush?.();
     removeLabel(st.linkLabel);
-    G.scene.remove(st.beam, st.core);
+    G.scene.remove(st.beam, st.core, st.petals);
+    st.petals.material.dispose();
     st.geo.dispose();
     st.core.geometry.dispose();
     for (const m of st.mats) m.dispose();

@@ -10,7 +10,7 @@ import { groundHeight } from '../world/ground';
 import { addEffect } from './effects';
 import { col, particles } from './particles';
 
-const rays = { cinder: 7, storm: 5, thread: 4, splinter: 3, star: 8, void: 5, frost: 6, vortex: 6, veil: 4 };
+const rays = { cinder: 7, storm: 5, thread: 4, star: 8, void: 5, frost: 6, vortex: 6, veil: 4 };
 type Seal = keyof typeof rays;
 const plate = plane(2, 2);
 const maps = new Map<Seal, ReturnType<typeof textureFromCanvas>>();
@@ -49,7 +49,6 @@ function inscription(kind: Seal) {
         line(52, -12, 40, 0, 52, 12);
         break;
       case 'storm': line(18, -7, 59, 12, 48, -6, 86, 0); break;
-      case 'splinter': line(30, -29, 86, 0, 30, 29, 48, 0, 30, -29); break;
       case 'star': line(27, -11, j % 2 ? 64 : 86, 0, 27, 11); break;
       case 'thread':
         c.beginPath();
@@ -93,13 +92,12 @@ export function warmSeal(kind: Seal): Mesh {
 }
 
 /** The spell's seal rises and fades in place. One swell, no repeated flash. No lights, hit
- * checks or random rolls. An upright seal is perpendicular to a bolt, the others lie on the floor. */
-export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number, yaw?: number): void {
+ * checks or random rolls. Only on the ground. */
+export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number): void {
   const { mesh, mat } = sealMesh(kind, tint);
-  const upright = yaw !== undefined;
-  const x = at.x, y = upright ? at.y : groundHeight(at.x, at.z) + 0.064, z = at.z;
+  const x = at.x, y = groundHeight(at.x, at.z) + 0.064, z = at.z;
   const inward = kind === 'vortex' || kind === 'void' || kind === 'thread';
-  const life = upright ? 0.36 : kind === 'frost' ? 1.15 : 0.82;
+  const life = kind === 'frost' ? 1.15 : 0.82;
   mesh.position.set(x, y, z);
   G.scene.add(mesh);
   let t = 0;
@@ -108,9 +106,9 @@ export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number, ya
       t += dt;
       const u = Math.min(1, t / life), open = 1 - (1 - u) ** 4;
       const spin = (inward ? -1 : 1) * (0.26 * open + u * 0.32);
-      mesh.rotation.set(upright ? 0 : -Math.PI / 2, yaw ?? 0, spin);
+      mesh.rotation.set(-Math.PI / 2, 0, spin);
       mesh.scale.setScalar(radius * (inward ? 1 - 0.47 * u : 0.32 + 0.62 * open + 0.06 * u));
-      mat.opacity = (upright ? 0.62 : 0.85) * open * (1 - u * u);
+      mat.opacity = 0.85 * open * (1 - u * u);
       return t < life;
     },
     dispose() { G.scene.remove(mesh); mat.dispose(); },
@@ -118,19 +116,19 @@ export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number, ya
   effect.update(0);
 
   // One spark per point. Embers curl up, ice needles fly out and the pull of a vortex
-  // sends sparks spiralling in. In the air the fragments follow the departing bolt.
+  // sends sparks spiralling in.
   const color = col(0xfff7df, 2.2), colorEnd = col(tint, 1.3);
-  const n = rays[kind], co = Math.cos(yaw ?? 0), si = Math.sin(yaw ?? 0);
+  const n = rays[kind];
   for (let j = 0; j < n; j++) {
     const a = j * TAU / n, dx = Math.cos(a), dz = Math.sin(a);
     const r = radius * (inward ? 0.94 : 0.34);
     const speed = (inward ? -0.82 : 1.18) * radius / life;
     const turn = kind === 'vortex' ? 1.6 : 0.32;
     particles.glow.spawn({
-      x: x + r * dx * co, y: y + (upright ? r * dz : 0.03), z: z + (upright ? -r * dx * si : r * dz),
-      vx: upright ? dx * speed * co + 2 * si : speed * dx - turn * dz,
-      vz: upright ? -dx * speed * si + 2 * co : speed * dz + turn * dx,
-      vy: upright ? speed * dz : kind === 'frost' ? 0.45 : 1.1 + 0.6 * Math.cos(a * 3),
+      x: x + r * dx, y: y + 0.03, z: z + r * dz,
+      vx: speed * dx - turn * dz,
+      vz: speed * dz + turn * dx,
+      vy: kind === 'frost' ? 0.45 : 1.1 + 0.6 * Math.cos(a * 3),
       life: life * (0.6 + 0.15 * (j % 3)), size: 0.11, sizeEnd: 0.015, drag: 0.7, color, colorEnd,
     });
   }

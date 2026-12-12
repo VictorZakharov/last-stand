@@ -1,6 +1,7 @@
 // Cinderburst: the fire staff's spell (#402). A slow, heavy orb of fire that bursts where it strikes: the foe it
 // meets takes it whole, those round it a share easing down to the blast's edge, and each may be set alight
 // (combat/burn.ts). Cast a third as often as an arcane staff's bolt.
+import { streams } from '../../fx/mageStreams';
 import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
@@ -49,7 +50,7 @@ function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: 
 }
 
 const skill: InstantSkill = {
-  warm: () => [warmSeal('cinder')],
+  warm: () => [warmSeal('cinder'), streams('flame')],
   anim: 'point',
   hits(rawDef) {
     const def = rawDef as Def;
@@ -81,7 +82,7 @@ const skill: InstantSkill = {
       onExpire: (proj) => end(proj.pos, null, proj.vel),
       onProp: (_o, proj) => { end(proj.pos, null, proj.vel); return true; },
     });
-    // a flare and a ring of fire off the crystal as it leaves
+    // a flare of fire off the crystal as it leaves
     burst(origin, { count: 22, color: def.color, colorEnd: def.trailEnd, speed: 3.5, life: 0.35, size: 0.34, gravity: 0 });
     burst(origin, { count: 10, color: 0xfff0c0, colorEnd: def.color, speed: 1.2, life: 0.2, size: 0.45, gravity: 0 });
     sfx.cinder();

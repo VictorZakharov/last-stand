@@ -1,7 +1,7 @@
 // Splintering Bolt: a fan of homing arcane bolts that split on impact.
-import { spellSeal, warmSeal } from '../../fx/mageSeals';
-import { Vec3 } from '../../engine/api/index.ts';
-import { spawnProjectile } from '../projectiles';
+import { streamers, streakLight, trailBehind } from '../../fx/mageStreams';
+import { Mesh, Vec3 } from '../../engine/api/index.ts';
+import { borrowProjectileMesh, spawnProjectile } from '../projectiles';
 import { hitEnemy } from '../damage';
 import { burst } from '../../fx/particles';
 import { flash } from '../../fx/lights';
@@ -13,17 +13,23 @@ type Def = Needs<'damage' | 'missiles' | 'spread' | 'speed' | 'splitCount' | 'sp
 import type { SkillDef } from '../../types';
 import { sfx } from '../../core/audio';
 
+const shard = streamers('splinter'), light = streakLight();
+
 function launch(
   player: Player, origin: Vec3, angle: number, def: Def, damage: number, gen: number, ignore: Set<Enemy>, withLight: boolean,
   judged: Set<Enemy>,
 ): void {
   const dir = new Vec3(Math.sin(angle), 0, Math.cos(angle));
+  const mesh = borrowProjectileMesh(shard, light);
+  mesh.scale.setScalar(gen ? 0.62 : 1);
+  trailBehind(mesh, dir);
   spawnProjectile({
+    mesh, pooledMesh: true, tick: p => trailBehind(mesh, p.vel),
     pos: origin, dir, speed: def.speed * (gen ? 0.85 : 1), radius: gen ? 0.3 : 0.38,
     life: (def.range / def.speed) * (gen ? 0.6 : 1),
-    color: def.color, size: gen ? 0.08 : 0.12, intensity: 6,
+    color: def.color,
     glow: withLight ? 10 : 0, homing: gen ? 5 : 2.2, ignore, by: player, judged,
-    trail: { color: def.color, colorEnd: def.trailEnd, size: gen ? 0.22 : 0.34, rate: gen ? 50 : 90, life: 0.3 },
+    trail: { color: def.color, colorEnd: def.trailEnd, size: gen ? 0.135 : 0.21, rate: gen ? 50 : 90, life: 0.22 },
     onHit: (target, proj) => {
       const enemy = target as Enemy;   // friendly projectiles only hit enemies
       hitEnemy(enemy, damage, { by: player, skill: def, tags: def.tags, type: 'arcane', knock: 1.2, from: proj.pos,
@@ -44,7 +50,7 @@ function launch(
 }
 
 const skill: InstantSkill = {
-  warm: () => [warmSeal('splinter')],
+  warm: () => [new Mesh(shard, light)],
   anim: 'point',
   hits(rawDef) {
     const def = rawDef as Def;
@@ -57,7 +63,6 @@ const skill: InstantSkill = {
     const def = rawDef as Def;
     const origin = player.castPoint;
     const base = player.shotHeading(origin, target);
-    if (!player.eyes) spellSeal('splinter', origin, def.color, 0.8, base);
     const n = def.missiles;
     // (the cast's bolts and their splits seen coming as one: entities/evade.ts)
     const judged = new Set<Enemy>();
@@ -65,7 +70,7 @@ const skill: InstantSkill = {
       const a = base + (i - (n - 1) / 2) * def.spread;
       launch(player, origin.clone(), a, def, def.damage, 0, new Set(), i === Math.floor(n / 2), judged);
     }
-    burst(origin, { count: 10, color: def.color, speed: 2, life: 0.25, size: 0.25, gravity: 0 });
+    burst(origin, { count: 6, color: def.color, speed: 1.6, life: 0.16, size: 0.13, gravity: 0 });
     sfx.bolt();
   },
 };

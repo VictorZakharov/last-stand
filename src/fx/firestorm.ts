@@ -16,6 +16,7 @@ import { effectLook, num, rgb, effectShader } from '../engine/effects';
 import { groundHeight } from '../world/ground';
 import { floorPatch, lay } from './floorPatch';
 import { particles, col } from './particles';
+import { streams } from './mageStreams';
 import { lightning } from './effects';
 import { rand } from '../util';
 
@@ -24,11 +25,11 @@ import { rand } from '../util';
 const EMBER = 0xff8a3c, EMBER_END = 0x401000, WISP = 0xff5a1a, SMOKE = 0x0d0705, DUST = 0x2a1e16, DEBRIS = 0x140e0b;
 const CRACKLE = 0xffc890;
 /** the funnel's height, and its narrow foot, as shares of its top's radius */
-const HEIGHT = 1.3, FOOT = 0.08;
+const HEIGHT = 1.52, FOOT = 0.12;
 /** how it flares from its foot to its top (its radius goes with its height to this power) */
-const FLARE = 1.2;
+const FLARE = 1.68;
 /** the profile's points up the cone and round the lip */
-const CONE_POINTS = 18;
+const CONE_POINTS = 14;
 const LIP: [number, number][] = [[0.98, 1.035], [0.92, 1.07], [0.83, 1.085], [0.73, 1.075], [0.65, 1.05]];
 /** crackles of lightning over it a second, and the swirl on the floor's reach (a share of the top's radius) */
 const CRACKLES = 2.5, FLOOR_REACH = 0.85;
@@ -44,7 +45,7 @@ function profile(): Vec2[] {
   return points;
 }
 
-const funnelGeo = shapes.lathe(profile(), 64);
+const funnelGeo = shapes.lathe(profile(), 44);
 
 // Its flames are drawn as colour over what lies behind them, premultiplied (the light they give added to it, their
 // alpha covering it), not added light alone: four walls of orange added over each other went white, and over the
@@ -103,8 +104,11 @@ fn storm_funnel(pos: vec3f, uv: vec2f, time: f32) -> vec3f {
   p.z += (cos(time * 1.9 + p.y * 1.7) * 0.06 + cos(time * 1.3 + p.y * 3.7) * 0.03) * p.y;
   let ang = uv.x * 6.2831853;
   let bulge = fx_noise3(vec3f(cos(ang) * 1.5, p.y * 3.0 - time * 0.8, sin(ang) * 1.5));
-  let k = 1.0 + (bulge - 0.5) * 0.22;
-  return vec3f(p.x * k, p.y, p.z * k);
+  // Break up the silhouette where the hot air spills over the lip.
+  let rim = smoothstep(0.68, 1.05, p.y);
+  let plume = sin(ang * 5.0 + p.y * 7.0 - time * 1.7) * 0.5 + bulge - 0.5;
+  let k = 1.0 + (bulge - 0.5) * 0.26 + plume * 0.115 * rim;
+  return vec3f(p.x * k, p.y + plume * rim * 0.17, p.z * k);
 }
 
 fn storm_facing(in: VertexOut) -> f32 {
@@ -150,6 +154,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     * smoothstep(1.5, 7.0, depth);
   var c = mix(vec3f(0.55, 0.04, 0.0), vec3f(0.95, 0.28, 0.02), smoothstep(0.05, 0.35, heat));
   c = mix(c, vec3f(1.0, 0.72, 0.3), smoothstep(0.45, 0.85, heat + edge * 0.6));
+  // Cooler red pockets under the crest, bright gold along each torn edge.
+  let seam = smoothstep(0.24, 0.94, tear + 0.22 * streak) * edge;
+  c = mix(c, vec3f(0.7, 0.045, 0.009), 0.55 * (1.0 - whole));
+  c += vec3f(1.25, 0.73, 0.16) * seam;
   let cover = a * mix(0.45, 0.9, smoothstep(0.2, 0.7, heat + edge * 0.4));
   (*s).base = vec4f(c * mix(1.0, heatK, fx_near(depth)) * a, cover);
   (*s).fog = 0.0;
@@ -240,6 +248,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 export function warmFirestorm(): Mesh[] {
   const floor = floorPatch(0, 1, 2, 8);
   return [
+    streams('cyclone'),
     new Mesh(funnelGeo, ribbonMaterial(BackSide)),
     new Mesh(funnelGeo, ribbonMaterial(FrontSide)),
     new Mesh(funnelGeo, smokeMaterial()),
@@ -258,8 +267,8 @@ interface Layer {
 // (outer ribbons, inner ribbons spinning faster as a vortex's do, and the smoke inside both; their ribbons pass a
 // point about once a second each, the fire flowing along them instead: wide ones passing at 4 a second flashed a
 // sixteenth of the screen 3 to 4 times a second, `npm run lab -- cast maelstrom`)
-const OUTER: Layer = { ribbons: { bands: 4, twist: 1.4, speed: 0.12, heat: 1.15, seed: 0 }, width: 1, height: 1, spin: 1.4 };
-const INNER: Layer = { ribbons: { bands: 3, twist: 1.9, speed: 0.18, heat: 0.8, seed: 7 }, width: 0.72, height: 0.94, spin: 2 };
+const OUTER: Layer = { ribbons: { bands: 3, twist: 2.85, speed: 0.12, heat: 1.15, seed: 0 }, width: 1, height: 1, spin: 1.4 };
+const INNER: Layer = { ribbons: { bands: 4, twist: 3.3, speed: 0.18, heat: 0.8, seed: 7 }, width: 0.72, height: 0.94, spin: 2 };
 const SMOKE_LAYER: Layer = { width: 0.58, height: 0.92, spin: 2.2 };
 
 /** A firestorm in the scene: placed, grown and faded by its owner each frame, and disposed when it's over. */
@@ -270,11 +279,13 @@ export class Firestorm {
   private readonly meshes: { mesh: Mesh<Geometry, LookMaterial>; layer: Layer }[] = [];
   private readonly floorGeo: Geometry;
   private readonly floor: Mesh<Geometry, LookMaterial>;
+  private readonly wisps = streams('cyclone', 0);
   private time = 0;
   private crackle = 0;
 
   constructor(radius: number, scene: World) {
     this.radius = radius;
+    this.group.add(this.wisps);
     // (drawn in this order: the ribbons' far walls, the smoke, the near walls)
     const order: [Layer, Side | null][] = [
       [OUTER, BackSide], [INNER, BackSide], [SMOKE_LAYER, null], [INNER, FrontSide], [OUTER, FrontSide],
@@ -288,6 +299,7 @@ export class Firestorm {
         u.uHeat.value = ribbons.heat; u.uSeed.value = ribbons.seed;
       }
       const mesh = new Mesh(funnelGeo, material);
+      mesh.name = side === null ? 'Maelstrom smoke' : 'Maelstrom flame';
       mesh.renderOrder = 1 + i;
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -315,6 +327,9 @@ export class Firestorm {
     const ground = groundHeight(x, z);
     this.group.position.set(x, ground, z);
     const r = this.radius * grow;
+    this.wisps.rotation.y = this.time * 1.75;
+    this.wisps.scale.set(r, r * HEIGHT * grow, r);
+    this.wisps.material.opacity = 0.74 * fade;
     for (const { mesh, layer } of this.meshes) {
       mesh.scale.set(r * layer.width, r * HEIGHT * layer.height * grow, r * layer.width);
       mesh.rotation.y = this.time * layer.spin;
@@ -421,6 +436,7 @@ export class Firestorm {
   dispose(scene: World): void {
     scene.remove(this.group, this.floor);
     for (const { mesh } of this.meshes) mesh.material.dispose();
+    this.wisps.material.dispose();
     this.floor.material.dispose();
     this.floorGeo.dispose();
   }

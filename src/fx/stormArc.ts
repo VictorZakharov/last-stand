@@ -36,7 +36,7 @@ export interface StormArcOpts {
 const ARRIVE = { least: 0.16, most: 0.55 };
 // (a narrow glow: at 3.2 times the core and brighter, a full charge's arc was a white blob a third of a metre
 // across from above, its jags lost in it, and a sixteenth of the screen went past the light budget, `lab cast`)
-const GLOW_WIDE = 2.4;
+const GLOW_WIDE = 2.8;
 /** a point of its path every this far (m), within these counts */
 const STEP = 0.55, POINTS = { least: 8, most: 40 };
 /** the arc is its full width from this far off the camera (m), and never thinner than this share of it */
@@ -110,7 +110,7 @@ function lay(strand: Strand, mesh: Mesh, wide: number, shown: number, t: number,
 export function stormArc(from: Vec3, to: Vec3, opts: StormArcOpts): Effect {
   const { color, width = 0.05, speed = 30, linger = 0.6, jag = 0.4, forks = 2, intensity = 3 } = opts;
   const arrive = Math.min(ARRIVE.most, Math.max(ARRIVE.least, from.distanceTo(to) / speed));
-  const coreMat = additive(0xffffff, intensity), glowMat = additive(color, intensity * 0.4, 0.5);
+  const coreMat = additive(0xffffff, intensity), glowMat = additive(color, intensity * 0.6, 0.5);
   coreMat.depthWrite = glowMat.depthWrite = false;
   const group = new Node();
   group.name = 'Storm arc';
@@ -127,10 +127,13 @@ export function stormArc(from: Vec3, to: Vec3, opts: StormArcOpts): Effect {
   const main = strand(from, to, jag, width, 0, 1);
   for (let i = 0; i < forks; i++) {
     // (a fork leaves a point of the arc and runs on a way, bent off its line)
-    const k = rand(0.2, 0.85), at = main.rest[Math.round(k * (main.rest.length - 1))];
-    const on = _p.subVectors(to, from).normalize().multiplyScalar(rand(0.8, 1.8));
+    const k = 0.17 + 0.66 * (i + rand(0.1, 0.9)) / forks, at = main.rest[Math.round(k * (main.rest.length - 1))];
+    const on = _p.subVectors(to, from).normalize().multiplyScalar(rand(0.9, 2.1));
     const end = at.clone().add(on).add(new Vec3(rand(-1, 1), rand(-0.6, 0.5), rand(-1, 1)));
-    strand(at.clone(), end, jag * 0.6, width * 0.5, k, rand(0.35, 0.6));
+    // Separate the forks laterally, including in the over-the-shoulder view.
+    const side = (i % 2 ? -1 : 1) * (0.38 + 0.32 * jag);
+    end.x += on.z * side; end.z -= on.x * side;
+    strand(at.clone(), end, jag * 0.72, width * 0.54, k, rand(0.54, 0.82));
   }
   G.scene.add(group);
   const spark = col(0xffffff, 3), sparkEnd = col(color, 1.5);

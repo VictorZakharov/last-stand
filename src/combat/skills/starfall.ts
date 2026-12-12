@@ -3,12 +3,13 @@
 // (light pillar, erupting crystals that later shatter, glowing cracks, debris).
 // Held, the area its first crystal strikes is shown on the floor where it would fall (red while letting go would cast
 // nothing, its cooldown counting down in it), and it's called down as the key is let go.
+import { streamers, streakLight } from '../../fx/mageStreams';
 import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import {
-  AdditiveBlending, Color, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
+  Color, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { additive, nearGlow } from '../../core/materials';
+import { additive } from '../../core/materials';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { evades, type Threat } from '../../entities/evade';
@@ -38,12 +39,12 @@ const COLOR = 0x5dffa8, CORE = 0xd8fff0, ICE = 0x9fe6ff;
 const FALL_TIME = 0.38;
 const meteorGeo = shapes.octahedron(0.32, 0).scale(0.7, 1.9, 0.7);
 // comet streak: wide end at the meteor (origin), tapering tail along +Y (= behind, see orientation below)
-const streakGeo = shapes.cone(0.28, 1, 12, 1, true).translate(0, 0.5, 0);
+const streakGeo = streamers('comet');
 let meteorMat: LitMaterial | null = null;
 const _up = new Vec3(0, 1, 0);
 
 const getMeteorMat = () => meteorMat ??= new LitMaterial({ color: 0x0b2a1c, emissive: new Color(COLOR), emissiveIntensity: 4, roughness: 0.2, flatShading: true });
-const streakMaterial = () => nearGlow(new UnlitMaterial({ color: new Color(COLOR).multiplyScalar(2.2), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.8 }));
+const streakMaterial = () => streakLight(0.82);
 
 /** A cast's crystals together: the bodies they've thrown already (each thrown once a cast), and the foes that have seen
  *  the cast coming (each judged once: entities/evade.ts) and where it's coming down, the whole of it. */
@@ -76,13 +77,14 @@ function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall
       const k = Math.min(1, t / FALL_TIME);
       group.position.lerpVectors(start, landing, k * k);
       meteor.rotation.y += dt * 14;
+      streak.rotation.y = k * 2.8;
       // streak grows as it accelerates
-      streak.scale.set(1, 1.5 + k * 5, 1);
+      streak.scale.set(1.25, 1.5 + k * 5, 1.25);
       // a thin trail of sparks: a dense stream of soft particles smears into a pale column from above
       for (let i = 0; i < 3; i++) particles.glow.spawn({
         x: group.position.x + rand(-0.25, 0.25), y: group.position.y + rand(-0.25, 0.25), z: group.position.z + rand(-0.25, 0.25),
         vx: -dir.x * 3 + rand(-0.6, 0.6), vy: -dir.y * 3 + rand(-0.6, 0.6), vz: -dir.z * 3 + rand(-0.6, 0.6),
-        life: 0.45, size: rand(0.12, 0.3), sizeEnd: 0.02, color: col(i % 2 ? COLOR : CORE, 2.4), colorEnd: col(0x1040ff, 0.4), drag: 2,
+        life: 0.45, size: rand(0.08, 0.19), sizeEnd: 0.02, color: col(i % 2 ? COLOR : CORE, 2.4), colorEnd: col(0x1040ff, 0.4), drag: 2,
       });
       if (k >= 1) { landed = true; marker.cancel(); impact(player, def, landing, fall); }
       return true;
