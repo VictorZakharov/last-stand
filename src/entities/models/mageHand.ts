@@ -118,7 +118,7 @@ function thumbWeb(p: Attribute, side: number) {
 export function wristRelief(p: Attribute, side: number, foreL = 0) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) * side, y = p.getY(i) + foreL, z = p.getZ(i);
-    if (y < -0.083 || y > 0.06) continue;
+    if (y < -0.083 || y > 0.095) continue;
     const back = smooth(clamp((z + 0.002) / 0.015, 0, 1));
     const bone = Math.exp(-(((x - 0.026) / 0.009) ** 2) - ((y - 0.012) / 0.013) ** 2);
     const fan = smooth(clamp((0.026 - y) / 0.107, 0, 1));
@@ -127,8 +127,8 @@ export function wristRelief(p: Attribute, side: number, foreL = 0) {
       const axis = (j - 1.5) * (0.009 + 0.012 * fan) + 0.003 * (1 - fan);
       ridge += Math.exp(-(((x - axis) / 0.0038) ** 2));
     }
-    const tendon = ridge * Math.exp(-(((y + 0.022) / 0.043) ** 2));
-    p.setXYZ(i, side * (x + 0.0018 * bone), y - foreL, z + back * (0.002 * bone + 0.0013 * tendon));
+    const tendon = ridge * smooth(clamp((y + 0.083) / 0.022, 0, 1)) * Math.exp(-(((y + 0.019) / 0.052) ** 2));
+    p.setXYZ(i, side * (x + 0.0025 * bone), y - foreL, z + back * (0.0026 * bone + 0.0015 * tendon));
   }
 }
 

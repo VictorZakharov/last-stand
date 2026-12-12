@@ -472,7 +472,9 @@ const skill: ChannelSkill<LanceState> = {
       const clear = Math.max(0, (space - 0.8) / 1.7);
       st.spill = damp(st.spill, 0.08 + 0.92 * clear * clear, 9, dt);
     } else st.spill = 1;
-    st.lightA.peak = (2 + 5 * open) * st.spill;
+    // Through the eyes the portal is close enough to burn a bright green
+    // stripe into the forearm. Keep its reflected light on the fingers.
+    st.lightA.peak = (2 + 5 * open) * st.spill * (eyes ? 0.085 : 1);
 
     if (!st.firing) {
       // sparks thrown off the tracing head, falling away

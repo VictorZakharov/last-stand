@@ -526,7 +526,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     S.add(buckle(0.018, 0.022, 0.004), brass, sh, [s * 0.066, -0.17, 0], [0, s * Math.PI / 2, 0]);
     // the forearm, from under the roll to the wrist, and its runes over it
     // (flattened to the wrist and its end inside the palm, as the warrior's: `wrist.ts`)
-    const fore: [number, number, number][] = [[-0.282, 0.026, 0.015], [-0.27, 0.029, 0.018], [-0.248, 0.028, 0.019], [-0.2, 0.035, 0.028], [-0.12, 0.046, 0.044], [-0.06, 0.048, 0.048], [-0.02, 0.046, 0.046]];
+    const fore: [number, number, number][] = [[-0.282, 0.026, 0.015], [-0.27, 0.029, 0.018], [-0.259, 0.0297, 0.0187], [-0.248, 0.0301, 0.0195], [-0.236, 0.031, 0.021], [-0.208, 0.0348, 0.0265], [-0.2, 0.036, 0.028], [-0.12, 0.046, 0.044], [-0.06, 0.048, 0.048], [-0.02, 0.046, 0.046]];
     const foreRings = bareRings(fore, j.P.foreL);
     const arm = forearmRolled(ovalTube(foreRings, 18), j.P.foreL, flex);
     const tattoo = forearmRolled(ovalTube(foreRings.map(([y, x, z]) => [y, x + 0.00035, z + 0.00035]), 18), j.P.foreL, flex);
@@ -537,13 +537,23 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     wristRelief(position, s, j.P.foreL);
     wristRelief(tattoo.attributes.position, s, j.P.foreL);
     arm.computeVertexNormals();
-    const radial = new Vec3();
+    const radial = new Vec3(), slope = new Vec3();
     for (let i = 0; i < position.count; i++) {
       const above = position.getY(i) + j.P.foreL;
       skinUV.setY(i, 0.96 - 0.4 * skinUV.getY(i));
-      if (above > 0.012) continue;
+      if (above > 0.055) continue;
       radial.set(position.getX(i) / (0.029 ** 2), 0, position.getZ(i) / (0.018 ** 2)).normalize();
-      normal.setXYZ(i, radial.x, 0, radial.z);
+      // Ease out of the hand's normal as the section widens into the arm.
+      radial.lerp(slope.fromBufferAttribute(normal, i), smooth(ramp(above, 0.002, 0.043))).normalize();
+      normal.setXYZ(i, radial.x, radial.y, radial.z);
+    }
+    // The lathe splits its UVs along the back of the arm. Its two edge
+    // normals otherwise catch the portal on opposite sides of a hard line.
+    for (let i = 0; i < foreRings.length; i++) {
+      const other = normal.count - foreRings.length + i;
+      radial.fromBufferAttribute(normal, i).add(slope.fromBufferAttribute(normal, other)).normalize();
+      normal.setXYZ(i, radial.x, radial.y, radial.z);
+      normal.setXYZ(other, radial.x, radial.y, radial.z);
     }
     S.skinChain(arm, armBare, el, wrist.bare());
     S.skinChain(tattoo, ink, el, wrist.bare());
@@ -1313,8 +1323,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     handGlow.copy(HAND_GLOW.color).multiplyScalar((fp ? (gloved ? HAND_GLOW.eyes : 0.045) : 1) * (1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate)));
     // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
-    // A little reflected warmth in the shadows of the first-person channel.
-    if (fp && st.action?.name === 'channel') {
+    // Only leather gets the warm fill. On bare skin it stopped in a hard
+    // line at the wrist. Let the portal light both surfaces together.
+    if (fp && gloved && st.action?.name === 'channel') {
       const lit = ramp(st.action.time ?? 0, 0, 0.24);
       handBody.setRGB(0.023, 0.011, 0.006).multiplyScalar(lit);
       if (st.action.hands === 'both') handGlow.multiplyScalar(1 - 0.36 * lit);
@@ -1475,6 +1486,13 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
           // the wrist bent back so the palm faces the portal, fingers splayed and straining against it, hooked as
           // it kicks (#425: spread straight and parallel, "this looks lame")
           j.handL.rotation.x += -0.69 + kick * 0.17;
+          if (fp && !both) {
+            // Drop the elbow and carry the extension through the forearm.
+            // A straight elbow put the whole change of angle at the wrist.
+            j.shoulderL.rotation.x += 0.115;
+            j.elbowL.rotation.x -= 0.29;
+            j.handL.rotation.x += 0.33;
+          }
           // (through the eyes the forearm turned thumb up a little, so the fingers' bend shows: seen square from behind,
           // they bend away from the eyes and read straight; turned about the forearm's length, as a forearm turns, the
           // wrist's bends kept: a turn of the hand after them bent the wrist 40 degrees sideways)
