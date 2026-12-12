@@ -1,5 +1,5 @@
 // Glacial Nova: freezing burst around the caster.
-import { spellSeal, warmSeal } from '../../fx/mageSeals';
+import { flakeSpikes, spellSeal, warmSeal } from '../../fx/mageSeals';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { hurtPropsIn, PROP_DAMAGE } from '../../world/destructible';
@@ -31,13 +31,14 @@ const skill: InstantSkill = {
   cast(player, rawDef) {
     const def = rawDef as Needs<'damage' | 'radius' | 'freeze'>;
     const c = player.pos.clone();
-    spellSeal('frost', c, ICE, def.radius * 0.82);
+    const flakeRadius = def.radius * 0.98;
+    spellSeal('frost', c, ICE, flakeRadius);
     shockwave(c, { color: ICE, intensity: 3, from: 0.5, to: def.radius, life: 0.45 });
     if (NOVA_RINGS.rings > 1) shockwave(c, { color: 0xffffff, intensity: 2, from: 0.3, to: def.radius * 0.7, life: 0.3 });
     // a faint flash of frost: bright over the whole radius, it blooms into a milky dome
     groundFlash(c, { color: ICE, intensity: 0.9, radius: def.radius, life: 0.3 });
     // none through the caster (in first person they'd rise through the camera)
-    iceSpikes(c, def.radius * 0.95, 42, 1.2);
+    iceSpikes(c, flakeRadius, flakeSpikes);
     // rime on the ground, laid on it by the engine (lit as the ground, stopped at a wall's foot, none on a body)
     frostMark(c, { size: def.radius * 2.1, life: 4 });
     // above the caster's head: in first person it would sit at the camera and burn what's near white

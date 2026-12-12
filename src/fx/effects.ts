@@ -744,14 +744,23 @@ const SPIKES = {
 };
 
 // Spikes erupting from the ground in a radius (ice by default), standing `life` s in all, `height` times their size.
-export function iceSpikes(center: Pos, radius: number, count = 28, inner = 0,
+export function iceSpikes(center: Pos, radius: number,
+  layout: number | readonly { x: number; z: number; scale: number }[] = 28, inner = 0,
   { look = 'ice' as keyof typeof SPIKES, life = 2.2, height = 1 } = {}): Effect {
+  const count = typeof layout === 'number' ? layout : layout.length;
   const mat = new LitMaterial({ ...SPIKES[look], metalness: 0, transparent: true, flatShading: true });
   const inst = new InstancedMesh(look === 'ice' ? GEO.ice : GEO.spike, mat, count);
   inst.name = `${look} spikes`;
   inst.castShadow = true;
   const data: { x: number; z: number; s: number; delay: number; tilt: number; rot: number; tilt2: number }[] = [];
   for (let i = 0; i < count; i++) {
+    if (typeof layout !== 'number') {
+      const { x, z, scale } = layout[i];
+      const r = Math.hypot(x, z);
+      data.push({ x: center.x + x * radius, z: center.z + z * radius, s: scale * rand(0.91, 1.09),
+        delay: r * 0.34, tilt: z * 0.19, rot: rand(0, 6.28), tilt2: -x * 0.19 });
+      continue;
+    }
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(inner * inner + Math.random() * (radius * radius - inner * inner));
     data.push({ x: center.x + Math.cos(a) * r, z: center.z + Math.sin(a) * r, s: rand(0.5, 1.3), delay: (r / radius) * 0.25, tilt: rand(-0.5, 0.5), rot: rand(0, 6.28), tilt2: rand(-0.5, 0.5) });
   }

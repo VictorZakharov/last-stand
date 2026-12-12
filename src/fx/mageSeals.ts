@@ -15,6 +15,18 @@ type Seal = keyof typeof rays;
 const plate = plane(2, 2);
 const maps = new Map<Seal, ReturnType<typeof textureFromCanvas>>();
 
+// Canvas offsets from the centre, shared by the six etched arms and the spires.
+const branches = [[40, 52, 12], [53, 68, 15]] as const;
+const point = 101;
+export const flakeSpikes = Array.from({ length: rays.frost }, (_, i) => {
+  const a = i * TAU / rays.frost, c = Math.cos(a), s = Math.sin(a);
+  const at = (along: number, across: number, scale: number) => ({
+    x: (along * c - across * s) / 128, z: (along * s + across * c) / 128, scale,
+  });
+  return [at(34, 0, 0.42), at(78, 0, 0.74), at(point, 0, 1.18),
+    ...branches.flatMap(([, end, width], i) => [at(end, width, 0.48 + i * 0.12), at(end, -width, 0.48 + i * 0.12)])];
+}).flat();
+
 function inscription(kind: Seal) {
   const cached = maps.get(kind);
   if (cached) return cached;
@@ -40,13 +52,12 @@ function inscription(kind: Seal) {
     arc(98, 0.12, angle - 0.12, 2);
     arc(104, angle * 0.24, angle * 0.76, 1);
     c.lineWidth = 2.5;
-    line(86, 0, 101, -7, 121, 0, 101, 7, 86, 0);
+    line(86, 0, point, -7, 121, 0, point, 7, 86, 0);
     line(99, 0, 105, 0);
     switch (kind) {
       case 'frost':
         line(16, 0, 86, 0);
-        line(68, -15, 53, 0, 68, 15);
-        line(52, -12, 40, 0, 52, 12);
+        for (const [base, end, width] of branches) line(end, -width, base, 0, end, width);
         break;
       case 'storm': line(18, -7, 59, 12, 48, -6, 86, 0); break;
       case 'star': line(27, -11, j % 2 ? 64 : 86, 0, 27, 11); break;
@@ -108,9 +119,10 @@ export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number): v
     update(dt: number) {
       t += dt;
       const u = Math.min(1, t / life), open = 1 - (1 - u) ** 4;
-      const spin = (inward ? -1 : 1) * (0.26 * open + u * 0.32);
+      const spin = kind === 'frost' ? 0 : (inward ? -1 : 1) * (0.26 * open + u * 0.32);
       mesh.rotation.set(-Math.PI / 2, 0, spin);
-      mesh.scale.setScalar(radius * (inward ? 1 - 0.47 * u : 0.32 + 0.62 * open + 0.06 * u));
+      // The ice grows out of fixed points, so brighten the flake in place.
+      mesh.scale.setScalar(radius * (kind === 'frost' ? 1 : inward ? 1 - 0.47 * u : 0.32 + 0.62 * open + 0.06 * u));
       let remaining = 1 - u * u;
       if (kind === 'frost') {
         const melt = Math.max(0, Math.min(1, (t - hold) / thaw));
@@ -131,7 +143,7 @@ export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number): v
     const a = j * TAU / n, dx = Math.cos(a), dz = Math.sin(a);
     const r = radius * (inward ? 0.94 : 0.34);
     const speed = (inward ? -0.82 : 1.18) * radius / life;
-    const turn = kind === 'vortex' ? 1.6 : 0.32;
+    const turn = kind === 'frost' ? 0 : kind === 'vortex' ? 1.6 : 0.32;
     particles.glow.spawn({
       x: x + r * dx, y: y + 0.03, z: z + r * dz,
       vx: speed * dx - turn * dz,
