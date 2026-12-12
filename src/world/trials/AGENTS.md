@@ -89,10 +89,10 @@ very tall, its edge guarded but the drop plain).
   like crumpled paper", 80 to 180 faces each): one of five kinds (`KINDS`: boulder, slab, wedge, block, river stone,
   each its own proportions and squareness, a superellipsoid), cut flat by a few fracture planes, grooved along tilted
   strata, displaced by noise at three scales (lumps, chips, grain), its base flattened and sunk 14% of its height,
-  divided by its size (`rowsFor`: 80 to 980 faces, a row off the large ones in round 7) and its normals creased
-  past 35° (`creased`, off the index: smooth everywhere they read as soap, flat as paper), coloured in its vertices
+  divided by its size (`rowsFor`: 80 to 720 faces, the largest for the foreground) and its normals creased
+  past 28° (`creased`, off the index: smooth everywhere they read as soap, flat as paper), coloured in its vertices
   (blotches, specks, seams, streaks, moss, a dark foot, `dust` on what faces up). The island's spires
-  (`rockSpire`, round 7) are built the same way, drawn up to a point and fluted: round 5's (`spire` in cavern.ts,
+  (`rockSpire`) are built in fluted rings (`dripstone`): round 5's (`spire` in cavern.ts,
   a coarse sphere drawn up, flat in the loose grey) read as black pyramids among the new rock; painted pale
   flowstone (`FLOWSTONE`: in the rock's grey, backlit by the altar, they still read dark). They're set down after
   every rock is laid (`spiresClear` in houses/trials.ts): a spire's foot, as built, must stand `SPIRE_GAP` clear of
@@ -106,6 +106,13 @@ very tall, its edge guarded but the drop plain).
   pebbles cast no shadow (`chips`). The island's, the rim's (they were 78 meshes of their own in the
   loose grey) and 14 round the altar merge into one mesh, the tunnel's rockfall into another, in `M.stones`.
   `weatheredBoulder`'s size is a piece's reach from its middle, as the chamber's always were.
+- `cavern.ts`, `chamberWake.ts`, `crystals.ts` (PR #1286): a tower runs from +x toward +z. Wind its
+  sides outward, keeping the diagonal `gridGround` reads. Its cap meets a chord between adjacent rim vertices,
+  not an arc. The towers and their crystals must rise by one shared offset, or their different heights pull the
+  crystals off the rock during the song. Only the floor clusters need their own stone bed. Elsewhere
+  `crystalSpill` bakes reflected light into the parent mesh at build time. The quartz atlas is shared by both
+  rooms. Small shafts keep the first 54 vertices in order for the lab and omit the bevel (18 triangles vs 30).
+  `lab trialcrystals` checked 941 rooted shafts, `lab trialrocks` 167 and 458 pieces on the two islands.
 - `chamberWake.ts`: the chamber asleep and waking (round 21): one `ChamberLook` (0 asleep to 1 awake: the
   Wardens, the towers, the kerb and flagstones settled, the fall, the seam, the roof's cleft, and the stone's
   `STONE_WAKE` in `stone.ts`) sets every part, found by name in the built room before its merge (`readyWake`, each

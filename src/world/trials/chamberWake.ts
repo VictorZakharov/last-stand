@@ -72,9 +72,10 @@ export function readyWake(group: Node): void {
   for (const mesh of named(group, ['warden'])) {
     risers.push({ node: mesh, sunk: topOver(mesh, -DROP) + SUNK.statues, kind: 'statues' });
   }
-  for (const mesh of named(group, ['towers', 'tower crystals'])) {
-    risers.push({ node: mesh, sunk: topOver(mesh, -DROP) + SUNK.towers, kind: 'towers' });
-  }
+  // Their tops differ by metres. Move both batches by the same distance to keep every shaft rooted.
+  const towers = named(group, ['towers', 'tower crystals']);
+  const sunk = Math.max(0, ...towers.map((mesh) => topOver(mesh, -DROP))) + SUNK.towers;
+  for (const mesh of towers) risers.push({ node: mesh, sunk, kind: 'towers' });
   const faders: WakeParts['faders'] = [];
   for (const mesh of [...named(group, ['fall ']), ...named(group, ['crystal seam'])]) {
     const material = mesh.material as UnlitMaterial;
