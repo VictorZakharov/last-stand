@@ -29,12 +29,14 @@ export const TROPHY_PLACES = {
  *  one room); in the middle of the room before, it took the living room's door's prompt (his review of #1076) */
 export const LEDGER = { x: -4.05, z: 0.1, reach: 1.6, stand: [-2.8, 0.1] as const };
 
-/** where the war table stands (x, z), on its rug across the opening into the living room, half in each room (the
+/** where the war table stands (x, z), on its rug across the opening into the living room, about half in each room (the
  *  rooms' walls 0.6 m apart there, `BETWEEN_ROOMS`), its near side toward the door; where its user stands, before its
  *  near side's ledge, and how far it's used from (#995: from Kenneth's review, "place war table at house -- Homestead,
  *  in middle somwhere"; then "move the table and carpet a bit to the right, so its in the middle of the two room
- *  sections", and asked, "Straddle the opening: half in the Hall, half in the living room") */
-export const WAR_TABLE_AT = { x: 0, z: -3.9, reach: 1.9, stand: [0, -2.7] as const };
+ *  sections", and asked, "Straddle the opening: half in the Hall, half in the living room"; then, the Hall to the right
+ *  in his view, "You are very close at where I want the table, move it a bit to the right still, somewhere, small
+ *  amount please": 0.4 m further into the Hall) */
+export const WAR_TABLE_AT = { x: 0, z: -3.5, reach: 1.9, stand: [0, -2.3] as const };
 
 export const HOUSE: House = {
   // (the cottage nearest the notice board, beside the Thornwood's road: from play, its pick)
