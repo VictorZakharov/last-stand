@@ -40,7 +40,7 @@ import {
   resignMatch, stakeCurio,
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
-import { cameraGliding, cameraNow, chessShot, glideCamera, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
+import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { ghostGone, ghostReaching, stepGhost } from './ghostHand';
@@ -221,6 +221,29 @@ function showHero(): void {
 
 /** how far off the camera the hero starts to come apart and is gone (m), and how high his middle stands (m) */
 const HERO_FADE = { far: 1.3, near: 0.6, mid: 0.9 } as const;
+
+/** where the lens has the board's middle on the screen now (./chessShot.ts `chessLens`), and how quickly it follows
+ *  where it's going (per s) */
+const lensAt = { x: 0, y: 0 };
+const LENS_FOLLOW = 6;
+
+/** The lens slid a step (`dt` s) toward where the view has the board's middle, and back to the screen's middle as the
+ *  panel closes; the camera's own lens put back once it's there. */
+function followLens(dt: number): void {
+  const to = chessOpen() ? chessLens(view, aimedSide ?? null, covered()) : { x: 0, y: 0 };
+  const k = reduced() ? 1 : 1 - Math.exp(-LENS_FOLLOW * dt);
+  lensAt.x += (to.x - lensAt.x) * k;
+  lensAt.y += (to.y - lensAt.y) * k;
+  const cam = G.camera;
+  if (Math.abs(lensAt.x) < 1e-4 && Math.abs(lensAt.y) < 1e-4 && !to.x && !to.y) {
+    lensAt.x = lensAt.y = 0;
+    if (cam.view?.enabled) cam.clearViewOffset();
+    return;
+  }
+  // (the view a window `aspect` by 1 wide, slid by half the screen for each 1 the board's middle moves)
+  const a = cam.aspect;
+  cam.setViewOffset(a, 1, (-lensAt.x * a) / 2, lensAt.y / 2, a, 1);
+}
 
 /** The seat's view turned toward `nudgeTo` a step (`dt` s), and the camera put there at once: the step is the ease. */
 function followNudge(dt: number): void {
@@ -927,6 +950,7 @@ screen({
     // (the camera on its way round the board, a step a frame)
     if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     if (chessOpen()) { followNudge(Math.min(0.1, G.dt || 1 / 60)); showHero(); }
+    followLens(Math.min(0.1, G.dt || 1 / 60));
     nameUnderPointer();
   },
 });
