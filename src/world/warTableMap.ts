@@ -32,7 +32,7 @@ const WATER = 0.014, LAND = 0.0095, MOUNT = 0.06;
 /** the river: its half width (chart px), its water's height over the sea inland */
 const RIVER_HALF = 4, RIVER_LEVEL = 0.0062;
 /** the relief's grid: quads along x, along z (over the lands' length only: past them is sea) */
-const GRID = [300, 210] as const;
+const GRID = [256, 180] as const;
 /** the raster's cell (chart px) */
 const CELL = 2;
 
@@ -108,19 +108,20 @@ function distances(seed: Uint8Array): Float32Array {
   return d;
 }
 
-/** `mask` softened: a box blur `r` cells each way, twice over. */
+/** `mask` softened: a box blur `r` cells each way, twice over (by running sums along rows, then columns). */
 function softened(mask: Uint8Array, r: number): Float32Array {
   let a = Float32Array.from(mask);
   for (let pass = 0; pass < 4; pass++) {
-    const b = new Float32Array(RW * RH), across = pass % 2 === 0;
-    for (let j = 0; j < RH; j++) for (let i = 0; i < RW; i++) {
-      let sum = 0, n = 0;
-      for (let o = -r; o <= r; o++) {
-        const ii = across ? i + o : i, jj = across ? j : j + o;
-        if (ii < 0 || jj < 0 || ii >= RW || jj >= RH) continue;
-        sum += a[jj * RW + ii]; n++;
+    const b = new Float32Array(RW * RH), across = pass % 2 === 0, lines = across ? RH : RW, len = across ? RW : RH;
+    const cell = (line: number, k: number): number => (across ? line * RW + k : k * RW + line);
+    for (let line = 0; line < lines; line++) {
+      let sum = 0;
+      for (let k = 0; k < Math.min(r, len); k++) sum += a[cell(line, k)];
+      for (let k = 0; k < len; k++) {
+        if (k + r < len) sum += a[cell(line, k + r)];
+        if (k - r - 1 >= 0) sum -= a[cell(line, k - r - 1)];
+        b[cell(line, k)] = sum / (Math.min(len - 1, k + r) - Math.max(0, k - r) + 1);
       }
-      b[j * RW + i] = sum / n;
     }
     a = b;
   }
@@ -175,10 +176,12 @@ function ridged(cx: number, cy: number): number {
 /** The mountains' rise at chart (cx, cy) over the land (m), and how much of it is a peak's own (0..1, for the snow). */
 function mountainsAt(cx: number, cy: number): { rise: number; peak: number } {
   let rise = 0, peak = 0;
+  const [hx, hy] = CASTLE_HILL.at, hd = Math.hypot(cx - hx, cy - hy);
+  const near = MOUNTAINS.filter(([mx, my, r]) => Math.abs(cx - mx) < r && Math.abs(cy - my) < r);
+  if (!near.length && hd >= CASTLE_HILL.r) return { rise, peak };
   const crease = ridged(cx, cy);
-  for (const [mx, my, r, high] of MOUNTAINS) {
+  for (const [mx, my, r, high] of near) {
     const dx = cx - mx, dy = cy - my;
-    if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
     // (a foot a little longer east to west, as the chart draws its ranges, its edge wavering)
     const d = Math.hypot(dx * 0.85, dy * 1.1) / (r * (0.9 + 0.2 * valueNoise3(cx / 9, cy / 9, 2, 11)));
     if (d >= 1) continue;
@@ -186,7 +189,6 @@ function mountainsAt(cx: number, cy: number): { rise: number; peak: number } {
     if (h > rise) { rise = Math.max(rise, h) + 0.25 * Math.min(rise, h); peak = Math.max(peak, t * high); }
     else rise += 0.25 * h;
   }
-  const [hx, hy] = CASTLE_HILL.at, hd = Math.hypot(cx - hx, cy - hy);
   if (hd < CASTLE_HILL.r) {
     // (the castle's hill: a broad dome, its top levelled for the walls)
     const t = 1 - hd / CASTLE_HILL.r, top = 1 - smooth(CASTLE_HILL.top * 0.7, CASTLE_HILL.top * 1.4, hd);

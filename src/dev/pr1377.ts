@@ -9,7 +9,7 @@ import { G } from '../state';
 import { heroSelectOpen } from '../ui/heroSelect';
 import { faceCamera } from '../core/renderer';
 import { groundHeight } from '../world/ground';
-import { backToWarTable } from '../game/rooms';
+import { backToWarTable, roomHere } from '../game/rooms';
 
 const HOST = 'pr-1377.ls.wellscoped.dev';
 
@@ -29,14 +29,19 @@ export function startPr1377(): void {
         G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
         faceCamera(facing);
       },
+      /** where things stand, to tell why the room isn't shown */
+      state: () => ({ mode: G.mode, here: roomHere(), room: G.arena.room, hall: G.arena.hallShown, at: [G.player.pos.x, G.player.pos.z] }),
     },
   });
   if (new URLSearchParams(location.search).get('at') !== 'table') return;
-  let tries = 0;
+  // (asked again till he stands in the room with it shown, the lobby's opening done: asked as it opened, the hall
+  // shown over the village after it left him in the dark)
+  let tries = 0, settled = 0;
   const wait = window.setInterval(() => {
-    if (++tries > 600) { window.clearInterval(wait); return; }
-    if (G.mode !== 'menu' || heroSelectOpen()) return;
-    window.clearInterval(wait);
+    if (++tries > 600 || G.mode === 'run') { window.clearInterval(wait); return; }
+    if (G.mode !== 'menu' || heroSelectOpen() || G.arena.hallShown) { settled = 0; return; }
+    if (roomHere() === 'records' && G.arena.room === 'records') { if (++settled > 8) window.clearInterval(wait); return; }
+    settled = 0;
     backToWarTable(0);
-  }, 250);
+  }, 500);
 }
