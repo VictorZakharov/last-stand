@@ -99,6 +99,19 @@ function leatherMaps() {
   return maps;
 }
 
+// Pull the first web into a shallow saddle below the index knuckle. The
+// stretched hand exposes this edge and both faces of the thumb's root.
+// Work in the bind pose so the glove follows the very same curve.
+function thumbWeb(p: Attribute, side: number) {
+  for (let i = 0; i < p.count; i++) {
+    const x = -side * p.getX(i), y = -p.getY(i), z = p.getZ(i);
+    if (x < 0.025 || x > 0.072 || y < 0.045 || y > 0.122) continue;
+    const u = (x - 0.048) / 0.012, v = (y - 0.088) / 0.019;
+    const web = Math.exp(-u * u - v * v - ((z + 0.003) / 0.016) ** 2);
+    p.setXYZ(i, -side * (x - 0.005 * web), -y + 0.010 * web, z - (z + 0.004) * 0.26 * web);
+  }
+}
+
 function sculpt(h: Hand) {
   const digits = [...h.f, h.thumb].map((d) => {
     const frame = new Mat4().fromArray(frameIn(d.j[1], h.vis));
@@ -120,6 +133,9 @@ function sculpt(h: Hand) {
     v.set(x, y, z).applyMatrix4(frame);
     const along = -v.y, across = v.x / width;
     if (along < -len[0] * 0.76) continue;
+    // There is no crease across the thumb web. Keep its shared triangles
+    // out of the crease bands on the thumb's cylindrical projection.
+    if (finger === 4 && along < len[1] * 0.35) continue;
     const section = along < 0 ? 272 + along / len[0] * 162
       : along < len[1] ? 272 + along / len[1] * 120 : 392 + (along - len[1]) / len[2] * 105;
     uv[2 * i] = ((finger % 4) * 128 + 64 + clamp(across, -1, 1) * 54) / 512;
@@ -137,6 +153,7 @@ function sculpt(h: Hand) {
     v.applyMatrix4(back);
     pos.setXYZ(i, v.x, v.y, v.z);
   }
+  thumbWeb(pos, h.s);
   skin.setAttribute('position', pos);
   skin.setAttribute('normal', skin.attributes.normal.clone());
   skin.computeVertexNormals();
@@ -183,6 +200,7 @@ function sculpt(h: Hand) {
       * clamp(y / 0.03, 0, 1) * clamp((0.055 - Math.abs(x)) / 0.016, 0, 1);
     leather.setZ(i, z + pad * Math.max(0, 0.0205 - z) * 0.54);
   }
+  thumbWeb(leather, h.s);
   glove.setAttribute('position', leather);
   glove.setAttribute('normal', glove.attributes.normal.clone());
   glove.computeVertexNormals();

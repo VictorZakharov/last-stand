@@ -1158,7 +1158,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const FP_STAFF = [0.1, -0.3, -0.2, 0.6];
   const FP_POSE: Record<string, number[]> = { cast: [-0.2, 0.35, 0.12], summon: [-0.2, 0.35, 0.12], channel: [0.5, 0.12, -0.1], buff: [-0.25, 0.05, 0.15] };
   /** through the eyes, the free hand turned about its forearm as it holds Void Lance (rad: thumb up) */
-  const FP_HAND_TURN = 0.9;
+  const FP_HAND_TURN = 0.65;
   /** where the free arm's elbow points when it reaches (out to the left, down and back) */
   const POLE_L = V(1, -0.7, -0.6), POLE_R = V(-1, -0.7, -0.6);
   /** the lance from both hands (no staff): how far out the hands are held, as a share of the arm's length; how far
@@ -1454,12 +1454,14 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
           j.shoulderL.rotation.x += -1.45 + tr + kick * 0.3 + sway * 0.5; j.shoulderL.rotation.z += -0.4 + sway * 0.4; j.elbowL.rotation.x += 0.05 - kick * 0.4;
           // the wrist bent back so the palm faces the portal, fingers splayed and straining against it, hooked as
           // it kicks (#425: spread straight and parallel, "this looks lame")
-          j.handL.rotation.x += -1.25 + kick * 0.3;
+          j.handL.rotation.x += -0.86 + kick * 0.22;
           // (through the eyes the forearm turned thumb up a little, so the fingers' bend shows: seen square from behind,
           // they bend away from the eyes and read straight; turned about the forearm's length, as a forearm turns, the
           // wrist's bends kept: a turn of the hand after them bent the wrist 40 degrees sideways)
           if (fp && !both) j.handL.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, FP_HAND_TURN));
-          strainHand(mirrored ? handR : handL, 0.75, 0.3 + kick * 0.7, t, 0.04);
+          const casting = mirrored ? handR : handL;
+          strainHand(casting, 0.66, 0.18 + kick * 0.7, t, 0.03);
+          casting.thumb.j[0].rotation.z -= casting.s * 0.13;
           if (!both) {
             if (fp && armed) { j.shoulderR.rotation.x += -0.9; j.elbowR.rotation.x += 0.2; }
             j.chest.rotation.y += -0.25;
