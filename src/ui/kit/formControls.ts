@@ -134,9 +134,11 @@ function pillSlider(panel: Panel, input: HTMLInputElement): Control {
   const step = input.step === 'any' ? 0 : Number(input.step) || 1;
   const steps = step > 0 ? Math.round((max - min) / step) : 0;
   const well = new Panel(panel, { position: 'absolute', inset: 0, border: 1 });
-  // (the fill: a cap under the knob at its first step, then a share of the travel to its middle, the knob over the rest)
+  // (the fill: a cap under the knob at its first step, then a share of the travel to its middle, the knob over the rest.
+  // The cap a pixel inside the knob's round all about, and none at the first step, so none of it shows round the knob's
+  // edge there: Kenneth's "a tiny spec of yellow from the bar")
   const lane = new Panel(well, { position: 'absolute', inset: [pad, pad, pad, pad], direction: 'row' });
-  const cap = new Panel(lane, { position: 'absolute', inset: [0, 'auto', 0, 0], width: knob / 2 + 1 });
+  const cap = new Panel(lane, { position: 'absolute', inset: [1, 'auto', 1, 1], width: knob / 2 - 1 });
   const reach = new Panel(lane, { grow: 1, height: '100%', margin: [0, knob / 2, 0, knob / 2] });
   const filled = new Panel(reach, { height: '100%' });
   const travel = new Panel(panel, { position: 'absolute', inset: [0, PILL_INSET, 0, PILL_INSET] });
@@ -160,7 +162,7 @@ function pillSlider(panel: Panel, input: HTMLInputElement): Control {
       const at = `${Number((share * 100).toFixed(3))}%` as const;
       well.look({ fill: ['#070605', '#1a1511'], border: alpha(FRAME, 0.8), radius: round });
       const fill: [string, string] = [alpha(colour, 0.95), alpha(colour, 0.55)];
-      cap.look({ fill, radius: [inner, 0, 0, inner] });
+      cap.look({ fill: share > 0 ? fill : 'transparent', radius: [inner - 1, 0, 0, inner - 1] });
       filled.style({ width: at });
       filled.look({ fill });
       dots.forEach((dot, i) => {

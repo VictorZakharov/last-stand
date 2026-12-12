@@ -51,12 +51,7 @@ body.chess-shown #touch-village { display: none; }
   background: rgba(0, 0, 0, .28); border: 1px solid rgba($frame, .45); border-radius: 6px; }
 .ch-cam-label { flex: none; display: flex; align-items: center; gap: 6px; font: 700 11px var(--font-display);
   letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
-.ch-cam-icon { flex: none; display: flex; flex-direction: column; align-items: flex-start; width: 18px; height: 14px; }
-.ch-cam-top { flex: none; width: 7px; height: 3px; margin-left: 3px; background: var(--ink-dim); border-radius: 1px; }
-.ch-cam-body { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 11px;
-  background: var(--ink-dim); border-radius: 2px; }
-.ch-cam-lens { flex: none; width: 7px; height: 7px; box-sizing: border-box; background: #1d1610; border: 2px solid #1d1610;
-  border-radius: 4px; }
+.ch-cam-icon { flex: none; width: 22px; height: 17px; }
 .ch-views { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; }
 .ch-view { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 4px; display: inline-flex; justify-content: center;
   align-items: center; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1; color: #ffe7b0;
