@@ -7,9 +7,11 @@
 //   GET  /traces/reports/<code>       a report whole, as JSON (read)
 //   GET  /traces/reports/<code>.jpg   its picture (read)
 // Every limit is a setting (settingsFrom in traces.mjs) and listed with what happens past it in the AGENTS.md.
-// No address is kept on the disk: the rate limits count in memory alone, and forget at a restart.
+// No address is kept on the disk: the rate limits count in memory alone, and forget at a restart. Each report's line
+// is kept in the service's database (store.mjs), so a copy started beside this one reads it too; its picture is a file.
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { write } from './store.mjs';
 
 /** the kinds of trouble the form offers (src/data/bugReport.ts's ids: a test holds the two lists alike) */
 export const KINDS = new Set([
@@ -121,13 +123,11 @@ export function checkReport(json, limits) {
   return { report: { kind, text: text.trim(), expected: expected.trim(), facts }, picture: bytes };
 }
 
-/** The reports' part of the service: their files under `<data>/reports`, the index and the rate limits. */
-export function reportsService(settings, { log, newCode }) {
+/** The reports' part of the service: their lines in the service's database (`db`, store.mjs), their pictures as files
+ *  under `<data>/reports`, and the rate limits (in memory). */
+export function reportsService(settings, { log, newCode, db }) {
   const dir = join(settings.data, 'reports');
   const limits = reportLimits(settings);
-  /** code -> what's kept of it (`meta`), oldest first */
-  const index = new Map();
-  let diskBytes = 0;
   /** each address's own: so many an hour and a day; every address's together: so many a day */
   const perAddress = new Limiter([[HOUR, settings.reportPerHour], [DAY, settings.reportPerDay]]);
   const everyone = new Limiter([[DAY, settings.reportPerDayAll]]);
@@ -148,29 +148,44 @@ export function reportsService(settings, { log, newCode }) {
     return { ok: true };
   }
 
-  /** A report taken: kept on the disk and in the index, its code back. */
+  /** A report's line kept (in a write transaction), `bytes` what it takes on the disk; one already kept stays. */
+  function keepLine(meta, bytes) {
+    db.prepare('INSERT OR IGNORE INTO reports (code, at, bytes, meta) VALUES (?, ?, ?, ?)')
+      .run(meta.code, meta.at, bytes, JSON.stringify(meta));
+  }
+
+  /** What the reports take on the disk, by their lines. */
+  const diskUsed = () => Number(db.prepare('SELECT COALESCE(SUM(bytes), 0) AS sum FROM reports').get().sum);
+
+  /** A report taken: its picture on the disk first, then its line; its code back. */
   async function keep(report, picture) {
     const code = newCode();
     const meta = { code, at: new Date().toISOString(), ...report, picture: !!picture, pictureBytes: picture?.length ?? 0 };
-    const json = JSON.stringify(meta);
     if (picture) await writeFile(pictureOf(code), picture);
-    await writeFile(fileOf(code), json);
-    meta.bytes = Buffer.byteLength(json) + meta.pictureBytes;
-    index.set(code, meta);
-    diskBytes += meta.bytes;
-    log('report', code, report.kind, `${meta.bytes} B`);
-    if (diskBytes > settings.reportDiskMax) await prune();
+    const bytes = Buffer.byteLength(JSON.stringify(meta)) + meta.pictureBytes;
+    write(db, () => keepLine(meta, bytes));
+    log('report', code, report.kind, `${bytes} B`);
+    if (diskUsed() > settings.reportDiskMax) await prune();
     return code;
   }
 
-  /** Drops what's older than its days, then the oldest till the disk holds under its most. */
+  /** Drops what's older than its days, then the oldest till the disk holds under its most: the lines in one write
+   *  (two copies pruning at once drop each once), their pictures after. */
   async function prune(now = Date.now()) {
-    const oldest = now - settings.reportKeepDays * DAY;
-    for (const [code, meta] of index) {
-      if (Date.parse(meta.at) >= oldest && diskBytes <= settings.reportDiskMax) break;
-      index.delete(code);
-      diskBytes -= meta.bytes;
-      await rm(fileOf(code), { force: true });
+    const oldest = new Date(now - settings.reportKeepDays * DAY).toISOString();
+    const dropped = write(db, () => {
+      let disk = diskUsed();
+      const codes = [];
+      for (const row of db.prepare('SELECT code, at, bytes FROM reports ORDER BY at, code').all()) {
+        if (row.at >= oldest && disk <= settings.reportDiskMax) break;
+        codes.push(row.code);
+        disk -= Number(row.bytes);
+      }
+      const drop = db.prepare('DELETE FROM reports WHERE code = ?');
+      for (const code of codes) drop.run(code);
+      return codes;
+    });
+    for (const code of dropped) {
       await rm(pictureOf(code), { force: true });
       log('dropped report', code);
     }
@@ -178,24 +193,25 @@ export function reportsService(settings, { log, newCode }) {
     everyone.prune(now);
   }
 
-  /** The index, from the reports kept. */
-  async function load() {
-    await mkdir(dir, { recursive: true });
-    const metas = [];
+  /** The reports kept as files before the database (`<code>.json`), and any an older copy of the service still
+   *  wrote while this one started beside it: taken in once, their files then removed (the pictures stay). */
+  async function takeInFiles() {
     for (const name of await readdir(dir)) {
       if (!name.endsWith('.json')) continue;
       try {
         const meta = JSON.parse(await readFile(join(dir, name), 'utf8'));
         const json = (await stat(join(dir, name))).size;
-        meta.bytes = json + (meta.picture ? (await stat(pictureOf(meta.code))).size : 0);
-        metas.push(meta);
-      } catch { /* half written: left out */ }
+        const bytes = json + (meta.picture ? (await stat(pictureOf(meta.code))).size : 0);
+        write(db, () => keepLine(meta, bytes));
+      } catch { /* half written, or its picture gone: left out */ }
+      await rm(join(dir, name), { force: true });
     }
-    metas.sort((a, b) => a.at.localeCompare(b.at));
-    for (const meta of metas) {
-      index.set(meta.code, meta);
-      diskBytes += meta.bytes;
-    }
+  }
+
+  /** The folder made, the old report files taken in, then pruned. */
+  async function load() {
+    await mkdir(dir, { recursive: true });
+    await takeInFiles();
     await prune();
   }
 
@@ -203,26 +219,33 @@ export function reportsService(settings, { log, newCode }) {
   function list(url) {
     const limit = Math.min(500, Number(url.searchParams.get('limit')) || 50);
     const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
-    const all = [...index.values()].reverse();
-    const lines = all.slice(offset, offset + limit).map((m) => ({
-      code: m.code, at: m.at, kind: m.kind, text: m.text.slice(0, 200), picture: m.picture, bytes: m.bytes,
-    }));
+    const rows = db.prepare('SELECT meta, bytes FROM reports ORDER BY at DESC, code DESC LIMIT ? OFFSET ?')
+      .all(limit, offset);
+    const lines = rows.map((row) => {
+      const m = JSON.parse(row.meta);
+      return { code: m.code, at: m.at, kind: m.kind, text: m.text.slice(0, 200), picture: m.picture, bytes: Number(row.bytes) };
+    });
+    const total = Number(db.prepare('SELECT COUNT(*) AS n FROM reports').get().n);
     return {
-      reports: lines, total: all.length, diskBytes, diskMax: settings.reportDiskMax, keepDays: settings.reportKeepDays,
+      reports: lines, total, diskBytes: diskUsed(), diskMax: settings.reportDiskMax, keepDays: settings.reportKeepDays,
     };
   }
 
-  /** The report kept under `code`, whole (without the counts the disk keeps), or null. */
+  /** The report kept under `code`, whole, or null. */
   function whole(code) {
-    const meta = index.get(code);
-    if (!meta) return null;
-    const { bytes, ...report } = meta;
-    return report;
+    const row = db.prepare('SELECT meta FROM reports WHERE code = ?').get(code);
+    return row ? JSON.parse(row.meta) : null;
   }
 
-  /** Its picture's bytes, or null. */
+  /** Its picture's bytes, or null (none, or the other copy pruned it as it was asked for). */
   async function picture(code) {
-    return index.get(code)?.picture ? readFile(pictureOf(code)) : null;
+    if (!whole(code)?.picture) return null;
+    try {
+      return await readFile(pictureOf(code));
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
   }
 
   /** A report's JSON checked against the limits (`checkReport`). */

@@ -13,9 +13,10 @@
 // limits count in memory alone. Production (last-stand.cc) is counted as `live`, every PR preview, commit build and
 // dev server as `test`, apart, so testing never reads as players.
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Limiter } from './reports.mjs';
+import { openStore, write } from './store.mjs';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -53,11 +54,6 @@ export function statsLimits(vars) {
 /** The UTC day of `ms`, as `2026-11-20`. */
 export const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** A day's sums for one kind of site, as kept and as read. */
-function emptySums() {
-  return { minutes: 0, fight: 0, coop: 0, sessions: 0, newPlayers: 0, online: new Array(SLOTS).fill(0), ids: new Set() };
-}
-
 /** A heartbeat's JSON checked: the beat, or why it was refused. */
 export function checkBeat(json) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return { error: 'not an object' };
@@ -76,20 +72,17 @@ export function checkBeat(json) {
 }
 
 /**
- * The stats' part of the service: `load` at a start, `allowed` and `take` for each beat, `read` for the dashboard,
- * `save` (each minute and at a close) and `prune` (hourly). `clock` is the time in ms (a test's own).
+ * The stats' part of the service: `load` at a start, `allowed` and `take` for each beat, `read` for the dashboard and
+ * `prune` (hourly). What's counted is kept in the service's database as each beat comes (`db`, store.mjs; its own,
+ * in `settings.data`, when none is given), so a copy started beside this one counts on the same sums. `clock` is the
+ * time in ms (a test's own).
  */
-export function statsService(settings, { log, clock = Date.now }) {
+export function statsService(settings, { log, clock = Date.now, db = null }) {
   const limits = settings.stats;
+  /** the stats' files from before the database: taken in once at a load, then removed */
   const folder = join(settings.data, 'stats');
-  /** day -> { live, test } sums */
-  const days = new Map();
-  /** a day's that changed since the last save */
-  const dirty = new Set();
-  /** hashed id -> its last beat (ms), the last that added a minute, and whether from a test build: who is online
-   *  now, and each minute counted once */
-  const last = new Map();
-  /** the slot being filled, and the hashed ids online in it, live and test */
+  /** the slot being filled, and the hashed ids online in it, live and test (this copy's beats: each slot's count is
+   *  the most any copy saw) */
   let slot = { key: '', live: new Set(), test: new Set() };
   /** `address day` -> the new ids it sent that day */
   const idsFrom = new Map();
@@ -98,33 +91,90 @@ export function statsService(settings, { log, clock = Date.now }) {
   const newIds = new Map();
   const beats = new Limiter([[MINUTE, limits.beatsPerMinute]]);
   let salt = '';
+  let q = null;
+  /** whether this service opened its database itself (a test's), so closes it */
+  let owned = false;
 
   const hash = (id) => createHash('sha256').update(salt).update(id).digest('base64url').slice(0, 16);
-  const fileOf = (day) => join(folder, `${day}.json`);
 
-  function dayFor(day) {
-    if (!days.has(day)) days.set(day, { live: emptySums(), test: emptySums() });
-    return days.get(day);
+  /** The statements the beats and the reads run, prepared once. */
+  function prepare() {
+    const sql = (text) => db.prepare(text);
+    return {
+      seen: sql('SELECT 1 FROM stat_ids WHERE kind = ? AND id = ? LIMIT 1'),
+      hasToday: sql('SELECT 1 FROM stat_ids WHERE day = ? AND kind = ? AND id = ?'),
+      idsToday: sql('SELECT COUNT(*) AS n FROM stat_ids WHERE day = ?'),
+      addId: sql('INSERT OR IGNORE INTO stat_ids (day, kind, id) VALUES (?, ?, ?)'),
+      foldIds: sql('INSERT OR IGNORE INTO stat_ids (day, kind, id) SELECT day, kind, ? FROM stat_ids WHERE kind = ? AND id = ?'),
+      dropIds: sql('DELETE FROM stat_ids WHERE kind = ? AND id = ?'),
+      addDay: sql('INSERT OR IGNORE INTO stat_days (day, kind) VALUES (?, ?)'),
+      addSums: sql(`UPDATE stat_days SET minutes = minutes + ?, fight = fight + ?, coop = coop + ?, sessions = sessions + ?,
+        new_players = new_players + ? WHERE day = ? AND kind = ?`),
+      takeBackNew: sql('UPDATE stat_days SET new_players = new_players - 1 WHERE day = ? AND kind = ? AND new_players > 0'),
+      online: sql(`INSERT INTO stat_online (day, kind, slot, count) VALUES (?, ?, ?, ?)
+        ON CONFLICT (day, kind, slot) DO UPDATE SET count = MAX(count, excluded.count)`),
+      last: sql('SELECT at, counted, kind FROM stat_last WHERE id = ?'),
+      setLast: sql(`INSERT INTO stat_last (id, kind, at, counted) VALUES (?, ?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, at = excluded.at, counted = excluded.counted`),
+      dropLast: sql('DELETE FROM stat_last WHERE id = ?'),
+    };
   }
 
-  async function load() {
-    await mkdir(folder, { recursive: true });
-    try {
-      salt = (await readFile(join(folder, 'salt'), 'utf8')).trim();
-    } catch {
-      salt = randomBytes(32).toString('base64url');
-      await writeFile(join(folder, 'salt'), salt);
-    }
-    for (const name of await readdir(folder)) {
+  /** The salt: the one kept, else the one in the old stats folder, else a new one; whichever copy keeps it first. */
+  async function loadSalt() {
+    let before = '';
+    try { before = (await readFile(join(folder, 'salt'), 'utf8')).trim(); } catch { /* none before */ }
+    write(db, () => {
+      const made = before || randomBytes(32).toString('base64url');
+      db.prepare('INSERT OR IGNORE INTO kept (key, value) VALUES (?, ?)').run('salt', made);
+    });
+    salt = db.prepare('SELECT value FROM kept WHERE key = ?').get('salt').value;
+  }
+
+  /** The day files kept before the database (`<day>.json`), taken in once: a day the database has already (one an
+   *  older copy wrote again while this one started beside it) is not counted twice. Each file is removed after. */
+  async function takeInDayFiles() {
+    let names = [];
+    try { names = await readdir(folder); } catch { return; }
+    for (const name of names) {
       if (!/^\d{4}-\d{2}-\d{2}\.json$/.test(name)) continue;
       try {
         const kept = JSON.parse(await readFile(join(folder, name), 'utf8'));
-        const day = dayFor(name.slice(0, 10));
-        for (const kind of ['live', 'test']) Object.assign(day[kind], kept[kind], { ids: new Set(kept[kind]?.ids ?? []) });
+        write(db, () => takeInDay(name.slice(0, 10), kept));
       } catch (error) {
         log('stats: unreadable', name, error.message);
       }
+      await rm(join(folder, name), { force: true });
     }
+    await rm(join(folder, 'salt'), { force: true });
+  }
+
+  /** One day of an old file into the database, unless the database has that day. */
+  function takeInDay(day, kept) {
+    if (db.prepare('SELECT 1 FROM stat_days WHERE day = ?').get(day)) return;
+    for (const kind of ['live', 'test']) {
+      const sums = kept[kind];
+      if (!sums) continue;
+      const count = (key) => Number(sums[key]) || 0;
+      db.prepare(`INSERT INTO stat_days (day, kind, minutes, fight, coop, sessions, new_players)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .run(day, kind, count('minutes'), count('fight'), count('coop'), count('sessions'), count('newPlayers'));
+      (sums.online ?? []).forEach((online, index) => {
+        if (online > 0) q.online.run(day, kind, index, online);
+      });
+      for (const id of sums.ids ?? []) q.addId.run(day, kind, id);
+    }
+  }
+
+  async function load() {
+    await mkdir(settings.data, { recursive: true });
+    if (!db) {
+      db = openStore(settings.data);
+      owned = true;
+    }
+    q = prepare();
+    await loadSalt();
+    await takeInDayFiles();
     await prune();
   }
 
@@ -135,20 +185,14 @@ export function statsService(settings, { log, clock = Date.now }) {
   }
 
   /** Whether a new id from `address` today may still count (each address and every address have their most). */
-  function newIdAllowed(address, today, sums) {
-    if (sums.live.ids.size + sums.test.ids.size >= limits.idsPerDay) return false;
+  function newIdAllowed(address, today) {
+    if (Number(q.idsToday.get(today).n) >= limits.idsPerDay) return false;
     if (settings.trusted.has(address)) return true;
     const key = `${address} ${today}`;
     const from = idsFrom.get(key) ?? 0;
     if (from >= limits.idsPerAddress) return false;
     idsFrom.set(key, from + 1);
     return true;
-  }
-
-  /** Whether `id` is among the kept days' players of `kind`. */
-  function seen(id, kind) {
-    for (const day of days.values()) if (day[kind].ids.has(id)) return true;
-    return false;
   }
 
   /**
@@ -159,142 +203,118 @@ export function statsService(settings, { log, clock = Date.now }) {
    * replaces an id already counted, so it adds no player.
    */
   function fold(was, id, kind, known, today) {
-    for (const [name, day] of days) {
-      if (!day[kind].ids.delete(was)) continue;
-      day[kind].ids.add(id);
-      dirty.add(name);
-    }
-    const before = last.get(was);
+    q.foldIds.run(id, kind, was);
+    q.dropIds.run(kind, was);
+    const before = q.last.get(was);
     if (before) {
-      const mine = last.get(id);
-      if (!mine || mine.counted < before.counted) last.set(id, { ...before, at: Math.max(before.at, mine?.at ?? 0) });
-      last.delete(was);
+      const mine = q.last.get(id);
+      if (!mine || mine.counted < before.counted) {
+        q.setLast.run(id, before.kind, Math.max(Number(before.at), Number(mine?.at ?? 0)), before.counted);
+      }
+      q.dropLast.run(was);
     }
-    if (slot[kind].delete(was)) {
-      slot[kind].add(id);
-      const [name, index] = slot.key.split(' ');
-      const day = days.get(name);
-      if (day) day[kind].online[Number(index)] = slot[kind].size;
-    }
+    if (slot[kind].delete(was)) slot[kind].add(id);
     const newOn = newIds.get(was);
     newIds.delete(was);
-    if (newOn === today && known) {
-      const day = days.get(newOn);
-      if (day && day[kind].newPlayers > 0) {
-        day[kind].newPlayers--;
-        dirty.add(newOn);
-      }
-    }
+    if (newOn === today && known) q.takeBackNew.run(newOn, kind);
   }
 
   /** A checked beat from a page at `origin` and `address`, counted; false if its id was one too many. */
   function take(beat, origin, address) {
-    const now = clock();
-    const today = dayOf(now);
-    const kind = LIVE.has(origin) ? 'live' : 'test';
-    const day = dayFor(today);
-    const sums = day[kind];
-    const id = hash(beat.id);
-    // (an account's id: whether it played before, asked before its browser's days fold into it)
-    const known = beat.was ? seen(id, kind) : false;
-    if (beat.was) fold(hash(beat.was), id, kind, known, today);
-    if (!sums.ids.has(id)) {
-      if (!newIdAllowed(address, today, day)) return false;
-      sums.ids.add(id);
-    }
-    const before = last.get(id);
-    const newMinute = !before || now - before.counted >= SAME_MINUTE;
-    if (newMinute) {
-      sums.minutes++;
-      if (beat.where === 'fight') sums.fight++;
-      if (beat.coop) sums.coop++;
-    }
-    if (beat.start) sums.sessions++;
-    // (a browser made its id just now: a new player, unless it is signed in to an account that played before)
-    if (beat.first && !known) {
-      sums.newPlayers++;
-      if (!beat.was) newIds.set(id, today);
-    }
-    last.set(id, { at: now, counted: newMinute ? now : before.counted, kind });
-    const slotIndex = Math.floor((now % DAY) / SLOT);
-    const key = `${today} ${slotIndex}`;
-    if (slot.key !== key) slot = { key, live: new Set(), test: new Set() };
-    slot[kind].add(id);
-    sums.online[slotIndex] = slot[kind].size;
-    dirty.add(today);
-    return true;
-  }
-
-  /** Ids seen over the last `span` days to `today`, for one kind of site. */
-  function activeOver(kind, span, now) {
-    const seen = new Set();
-    for (let back = 0; back < span; back++) {
-      const day = days.get(dayOf(now - back * DAY));
-      for (const id of day?.[kind].ids ?? []) seen.add(id);
-    }
-    return seen.size;
+    return write(db, () => {
+      const now = clock();
+      const today = dayOf(now);
+      const kind = LIVE.has(origin) ? 'live' : 'test';
+      const id = hash(beat.id);
+      // (an account's id: whether it played before, asked before its browser's days fold into it)
+      const known = beat.was ? !!q.seen.get(kind, id) : false;
+      if (beat.was) fold(hash(beat.was), id, kind, known, today);
+      if (!q.hasToday.get(today, kind, id)) {
+        if (!newIdAllowed(address, today)) return false;
+        q.addId.run(today, kind, id);
+      }
+      const before = q.last.get(id);
+      const newMinute = !before || now - Number(before.counted) >= SAME_MINUTE;
+      // (a browser made its id just now: a new player, unless it is signed in to an account that played before)
+      const isNew = beat.first && !known;
+      if (isNew && !beat.was) newIds.set(id, today);
+      q.addDay.run(today, kind);
+      const minute = newMinute ? 1 : 0;
+      q.addSums.run(minute, minute && beat.where === 'fight' ? 1 : 0, minute && beat.coop ? 1 : 0,
+        beat.start ? 1 : 0, isNew ? 1 : 0, today, kind);
+      q.setLast.run(id, kind, now, newMinute ? now : Number(before.counted));
+      const slotIndex = Math.floor((now % DAY) / SLOT);
+      const key = `${today} ${slotIndex}`;
+      if (slot.key !== key) slot = { key, live: new Set(), test: new Set() };
+      slot[kind].add(id);
+      q.online.run(today, kind, slotIndex, slot[kind].size);
+      return true;
+    });
   }
 
   /** The dashboard's read: online now, active players by day, week and month, and each of the last `span` days. */
   function read(span) {
     const now = clock();
     const online = { live: 0, test: 0 };
-    for (const { at, kind } of last.values()) if (now - at < ONLINE_NOW) online[kind]++;
+    for (const row of db.prepare('SELECT kind, COUNT(*) AS n FROM stat_last WHERE at > ? GROUP BY kind').all(now - ONLINE_NOW)) {
+      online[row.kind] = Number(row.n);
+    }
+    const activeOver = (kind, days) => Number(db.prepare(
+      'SELECT COUNT(DISTINCT id) AS n FROM stat_ids WHERE kind = ? AND day > ? AND day <= ?',
+    ).get(kind, dayOf(now - days * DAY), dayOf(now)).n);
     const active = {};
     for (const kind of ['live', 'test']) {
-      active[kind] = { day: activeOver(kind, 1, now), week: activeOver(kind, 7, now), month: activeOver(kind, 30, now) };
+      active[kind] = { day: activeOver(kind, 1), week: activeOver(kind, 7), month: activeOver(kind, 30) };
     }
+    const first = dayOf(now - (span - 1) * DAY);
+    const sums = new Map();
+    const sumsOf = (day, kind) => {
+      const key = `${day} ${kind}`;
+      if (!sums.has(key)) {
+        sums.set(key, { minutes: 0, fight: 0, coop: 0, sessions: 0, newPlayers: 0, online: new Array(SLOTS).fill(0), players: 0 });
+      }
+      return sums.get(key);
+    };
+    for (const row of db.prepare('SELECT * FROM stat_days WHERE day >= ?').all(first)) {
+      Object.assign(sumsOf(row.day, row.kind), {
+        minutes: Number(row.minutes), fight: Number(row.fight), coop: Number(row.coop), sessions: Number(row.sessions),
+        newPlayers: Number(row.new_players),
+      });
+    }
+    for (const row of db.prepare('SELECT day, kind, slot, count FROM stat_online WHERE day >= ?').all(first)) {
+      sumsOf(row.day, row.kind).online[Number(row.slot)] = Number(row.count);
+    }
+    const players = 'SELECT day, kind, COUNT(*) AS n FROM stat_ids WHERE day >= ? GROUP BY day, kind';
+    for (const row of db.prepare(players).all(first)) sumsOf(row.day, row.kind).players = Number(row.n);
     const list = [];
     for (let back = span - 1; back >= 0; back--) {
       const day = dayOf(now - back * DAY);
-      const kept = days.get(day);
-      const sumsOf = (kind) => {
-        const { ids, ...sums } = kept?.[kind] ?? emptySums();
-        return { ...sums, players: ids.size };
-      };
-      list.push({ day, live: sumsOf('live'), test: sumsOf('test') });
+      list.push({ day, live: sumsOf(day, 'live'), test: sumsOf(day, 'test') });
     }
     return { now: new Date(now).toISOString(), slotMinutes: SLOT / MINUTE, online, active, days: list };
-  }
-
-  /** Writes each day that changed. */
-  async function save() {
-    for (const day of [...dirty]) {
-      dirty.delete(day);
-      const kept = days.get(day);
-      if (!kept) continue;
-      const json = {};
-      for (const kind of ['live', 'test']) json[kind] = { ...kept[kind], ids: [...kept[kind].ids] };
-      try {
-        await writeFile(fileOf(day), JSON.stringify(json));
-      } catch (error) {
-        dirty.add(day);
-        log('stats: not saved', day, error.message);
-      }
-    }
   }
 
   /** Drops the ids of days past `idDays` and the days past `keepDays`; forgets what the limits no longer need. */
   async function prune() {
     const now = clock();
-    for (const [day, kept] of days) {
-      const age = (now - Date.parse(`${day}T00:00:00Z`)) / DAY;
-      if (age >= limits.keepDays) {
-        days.delete(day);
-        await rm(fileOf(day), { force: true });
-      } else if (age >= limits.idDays && (kept.live.ids.size || kept.test.ids.size)) {
-        kept.live.ids.clear();
-        kept.test.ids.clear();
-        dirty.add(day);
+    // (a day is past n days once its start is n days ago: every day up to the day n days back)
+    const pastKeep = dayOf(now - limits.keepDays * DAY);
+    const pastIds = dayOf(now - limits.idDays * DAY);
+    write(db, () => {
+      for (const table of ['stat_days', 'stat_online', 'stat_ids']) {
+        db.prepare(`DELETE FROM ${table} WHERE day <= ?`).run(pastKeep);
       }
-    }
-    for (const [id, { at }] of last) if (now - at > DAY) last.delete(id);
+      db.prepare('DELETE FROM stat_ids WHERE day <= ?').run(pastIds);
+      db.prepare('DELETE FROM stat_last WHERE at < ?').run(now - DAY);
+    });
     beats.prune(now);
     const today = dayOf(now);
     for (const key of idsFrom.keys()) if (!key.endsWith(today)) idsFrom.delete(key);
     for (const [id, day] of newIds) if (day !== today) newIds.delete(id);
-    await save();
   }
 
-  return { load, allowed, take, read, save, prune };
+  /** Closes the database if this service opened it. */
+  const close = () => { if (owned) db.close(); };
+
+  return { load, allowed, take, read, prune, close };
 }

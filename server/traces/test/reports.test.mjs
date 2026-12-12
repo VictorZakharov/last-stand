@@ -24,7 +24,7 @@ let nextAddress = 1;
 const fresh = () => `10.1.${Math.floor(nextAddress / 250)}.${nextAddress++ % 250}`;
 
 async function startWith(overrides = {}) {
-  server?.close();
+  if (server) await new Promise((resolve) => server.close(resolve));
   const { start } = await import('../traces.mjs');
   server = await start(0, { DATA, TRACES_TOKEN: TOKEN, ORIGINS: ORIGIN, TRUSTED_ADDRESSES: TRUSTED, ...LIMITS,
     ...overrides });
@@ -36,8 +36,9 @@ before(async () => {
   await startWith();
 });
 
-after(() => {
-  server?.close();
+after(async () => {
+  // (closed before the folder goes: an open database can't be deleted on Windows)
+  await new Promise((resolve) => server ? server.close(resolve) : resolve());
   // (the folder this test made, and nothing else)
   rmSync(DATA, { recursive: true, force: true });
 });
@@ -103,8 +104,9 @@ test('takes a report from the game and answers with its code, readable with the 
   assert.ok(total >= 1);
   assert.equal(reports[0].code, code);
   // (no address written down: the rate limits count in memory alone)
-  for (const name of readdirSync(join(DATA, 'reports')).filter((n) => n.endsWith('.json'))) {
-    const kept = readFileSync(join(DATA, 'reports', name), 'utf8');
+  // (the database's own files, its write-ahead log too, read as bytes: its lines are where a report is kept)
+  for (const name of readdirSync(DATA).filter((n) => n.startsWith('traces.sqlite'))) {
+    const kept = readFileSync(join(DATA, name), 'latin1');
     assert.ok(!kept.includes('10.2.0.1') && !kept.includes('1.2.3.4'), `${name} holds an address`);
   }
 });
@@ -227,10 +229,11 @@ test('takes so many a day from every address together', async () => {
 });
 
 test('keeps its reports across a start, and drops them after their days and the oldest past the disk\'s cap', async () => {
-  rmSync(join(DATA, 'reports'), { recursive: true, force: true });
+  // (a folder of its own: no report of the tests before)
+  const folder = join(DATA, 'disk-cap');
   // (each report some 2.4 KB, its picture most of it: three fit, a fourth pushes the oldest out)
   const picture = jpeg(640, 360, 2000);
-  await startWith({ REPORT_DISK_MAX: String(3 * (picture.length + 400)) });
+  await startWith({ DATA: folder, REPORT_DISK_MAX: String(3 * (picture.length + 400)) });
   const codes = [];
   for (let i = 0; i < 4; i++) codes.push((await (await send(report({ picture: picture.toString('base64') }))).json()).code);
   const { reports, diskBytes, diskMax } = await (await read('/traces/reports')).json();
@@ -238,14 +241,15 @@ test('keeps its reports across a start, and drops them after their days and the 
   assert.ok(!reports.some((r) => r.code === codes[0]), 'the oldest was kept');
   assert.equal(reports[0].code, codes[3]);
   assert.equal((await read(`/traces/reports/${codes[0]}.jpg`)).status, 404);
-  // (a report 91 days old, as an old volume would hold one: dropped as the service starts)
+  // (a report 91 days old, kept as a file as the service did before its database: taken in and dropped as it starts)
   const old = { code: 'OLD0-0000', at: new Date(Date.now() - 91 * 86_400_000).toISOString(), kind: 'other',
     text: 'an old report', expected: '', facts: [], picture: false, pictureBytes: 0 };
-  writeFileSync(join(DATA, 'reports', 'OLD0-0000.json'), JSON.stringify(old));
-  await startWith();
+  writeFileSync(join(folder, 'reports', 'OLD0-0000.json'), JSON.stringify(old));
+  await startWith({ DATA: folder });
   const after = await (await read('/traces/reports')).json();
   assert.ok(after.reports.some((r) => r.code === codes[3]), 'a report was lost across the start');
-  assert.ok(!readdirSync(join(DATA, 'reports')).includes('OLD0-0000.json'), 'the old report was kept');
+  assert.ok(!readdirSync(join(folder, 'reports')).includes('OLD0-0000.json'), "the old report's file was kept");
+  assert.ok(!after.reports.some((r) => r.code === 'OLD0-0000'), 'the old report was kept');
   assert.equal(after.keepDays, 90);
 });
 
