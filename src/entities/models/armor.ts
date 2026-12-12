@@ -344,6 +344,8 @@ export interface SkirtOpts {
   r0: number; r1: number; len: number; depth?: number;
   /** vertical folds round it and their depth (share of the radius, growing to the hem) */
   folds?: number; foldAmp?: number;
+  /** A heavy hem at rest. Its flutter relative to a run, and the time (s) to ease over a distant lay. */
+  idle?: { flutter: number; ease: number };
   /** extra length at angle a (0 = front, +x = the left): tails, a longer back */
   hem?: (a: number) => number;
   radial?: number; rows?: number;
@@ -510,13 +512,14 @@ export class Skirt {
     glide?.normalsFrom.set(n.array as Float32Array);
     const h = Math.min(this.laid.waited, 0.05);
     this.laid.waited = 0;
+    const quiet = o.idle?.flutter ?? 1, breeze = quiet + (1 - quiet) * move;
     for (let i = 0; i < this.cols; i++) {
       const a = this.ang[i], sx = Math.sin(a), cz = Math.cos(a);
       const wl = clamp(0.5 + sx * 0.9, 0, 1);
       const legPush = (fL * wl + fR * (1 - wl)) * cz;
       // (no flutter sat: its few millimetres tipped the drape between his raised knees from one side to the other
       // every 2 s, 54 cm by a fire)
-      const flutter = Math.sin(t * 3 + a * 3) * 0.015 * (1 - settle);
+      const flutter = Math.sin(t * 3 + a * 3) * 0.015 * (1 - settle) * breeze;
       // (sat on the floor, its back under him: hung straight down behind him it stood round his hips as a sack wider
       // than his shoulders, its hem laid out on the floor beyond)
       // (and its sides half as far in, against his thighs: hung straight down they stood out past his shoulders)
@@ -572,12 +575,8 @@ export class Skirt {
   private rests(fL: number, fR: number, move: number, dt: number, legs?: SkirtBody[], hands?: SkirtBody[]): boolean {
     const laid = this.laid, count = ((legs?.length ?? 0) + (hands?.length ?? 0)) * 6;
     laid.waited += dt;
-    // From afar (>11 m, top-down view), step dynamic skirt cloth at 30 Hz (halving CPU drape + GPU vertex uploads).
-    if (drapeAfar && dt > 0 && laid.ends.length === count && laid.waited < CLOTH_REST.every) {
-      this.timed = false;
-      return true;
-    }
-    let still = CLOTH_REST.on && dt > 0 && move < CLOTH_REST.walk && laid.ends.length === count
+    const same = laid.ends.length === count;
+    let still = CLOTH_REST.on && dt > 0 && move < CLOTH_REST.walk && same
       && Math.abs(fL - laid.fL) < CLOTH_REST.swing && Math.abs(fR - laid.fR) < CLOTH_REST.swing;
     if (laid.ends.length !== count) laid.ends = new Float32Array(count);
     const ends = laid.ends, most = CLOTH_REST.moved;
@@ -594,6 +593,9 @@ export class Skirt {
       CLOTH_REST.rested++;
       return true;
     }
+    // From above, moving cloth also runs at 30 Hz. Count the actual rests above before this
+    // shortcut, and honour the lab's switch to force every lay, even at a distance.
+    if (drapeAfar && CLOTH_REST.on && dt > 0 && same && laid.waited < CLOTH_REST.every) return true;
     CLOTH_REST.laid++;
     for (let q = 0; q < nl + nh; q++) {
       const body = q < nl ? legs![q] : hands![q - nl], k = q * 6;
@@ -616,7 +618,11 @@ export class Skirt {
     const P = (this.geo.attributes.position as Attribute).array as Float32Array;
     const was = this.drawn ??= Float32Array.from(P);
     // (only as he comes to rest: eased all the way down, his rising thigh passed the cloth lagging behind it, 8 to 9 cm)
-    const k = 1 - settle ** SETTLE_IN * Math.exp(-h / SETTLE);
+    // Distant cloth skips the per-frame glide. Ease the small changes at rest over two lays
+    // instead, using the same buffer as sitting. A stride or a raised knee still moves it at once.
+    const k = drapeAfar && this.timed && settle === 0 && this.o.idle
+      ? 1 - Math.exp(-h / this.o.idle.ease)
+      : 1 - settle ** SETTLE_IN * Math.exp(-h / SETTLE);
     for (let n = 0; n < P.length; n++) P[n] = was[n] += (P[n] - was[n]) * k;
   }
 
@@ -769,4 +775,3 @@ const LIES_OUT = 0.35;
 const SETTLE = 0.4;
 /** how late in the sit that ease comes in (a power of the way down) */
 const SETTLE_IN = 8;
-

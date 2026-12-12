@@ -719,7 +719,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // measured it against the reference photos: from 20 cm out, wider than the waist, its top stood proud of the body,
   // flared to 31 cm it read as a bell, and its fifteen folds and brass hem as a pleated skirt)
   const hemRadius = 0.255, coatLength = 0.68, radial = 72, bodyRows = 12;
-  const over = new Skirt({ r0: 0.162, r1: hemRadius, len: coatLength, depth: 0.84, folds: 8, foldAmp: 0.03,
+  const over = new Skirt({ r0: 0.162, r1: hemRadius, len: coatLength, depth: 0.84, folds: 8, foldAmp: 0.057, idle: { flutter: 0.16, ease: 0.05 },
     rows: bodyRows, trim: 0.03, radial, flare: 0.6, slit: { from: 0.45, gap: 0.05 }, hem: (a) => slit(a, 0.02, 0.06) + 0.03 * (1 - Math.cos(a)) * 0.5 });
   faceSkirt(over.geo, radial, bodyRows, hemRadius, coatLength);
   const skirt = kit.rim({ color: 0x681c22, roughness: 1, vertexColors: true, ...pbrMaterialMaps(woolMaps(), [5, 2.3], 1.2) }, 0x7a2a2a, 0.3);
@@ -1010,7 +1010,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     const RIDE = 0.6;
     const below = (v: number) => Math.max(0, (v / NECK - RIDE) / (1 - RIDE));
     const hold = (u: number, v: number) => {
-      if (v > NECK) return 0.3;
+      // A double thickness at the braided edge keeps the ends from flicking up with each breath.
+      if (v > NECK) return 0.3 + 0.18 * smooth(u01((v - 0.84) / 0.16));
       if (v / NECK <= RIDE) return 1;
       const edge = Math.max(0, 1 - Math.min(u, 1 - u) / 0.04);
       return Math.max(lerp(0.45, 0.3, below(v)), edge * 0.5);
