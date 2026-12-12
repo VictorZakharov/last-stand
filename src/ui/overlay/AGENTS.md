@@ -39,6 +39,13 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   label taller than the tallest slot (`TALLEST_SLOT`, 1024) is never drawn: a tall picture is painted at most that
   tall and drawn stretched (the map's panels, `villageMapSheet.ts`: 1029 px at a phone's ratio 3, 1901 at a 4K
   screen at 100%). `lab ui --states villageMap` reads its parchment off the frame.
+- **Asking for the atlas as it is changes nothing over the world** (`overlayAtlas` in `engine/overlay.ts`, asked by
+  `atlasReady` before each paint, move and the minimap's arrows): it marks a change (`engine/frameChanged.ts`) and
+  calls the engine only when the side or the engine changed. Marked every time, a paused frame whose label asked for
+  it was drawn over the kept scene, never left as drawn: the minimap's arrows' sheet, too tall for any slot at the
+  lab's phone's ratio of 9.19 (1,276 px), asked every frame, and `lab profile --device phone` caught none of its
+  paused frames left as drawn ("drawn over the kept scene: the atlas made", #1229). The sheet is painted at most the
+  tallest slot fine now (`ARROW_PAINT_FINEST` in `minimapGpu.ts`), drawn a little soft past it.
 - **Labels painted in a frame are sent a row at a time** (`atlasRows.ts`, `sendPainted` before the engine's frame):
   each painted at its slot's place on a CPU canvas of its shelf's row (`willReadFrequently`: on the GPU each send
   waited on both), and each run of slots side by side sent in one copy. A label a copy, a guide page's 950 words were

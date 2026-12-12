@@ -9,7 +9,7 @@ import { houseDoor } from '../data/houses';
 import { cameraYaw } from '../core/renderer';
 import { Panel, onAfterAtlas } from './kit/panel';
 import { Label } from './overlay/layer';
-import { atlasReady, atlasSide } from './overlay/atlas';
+import { TALLEST_SLOT, atlasReady, atlasSide } from './overlay/atlas';
 import { uiScales } from './scale';
 import { MINIMAP_METRES, VILLAGE_ARROW } from './minimapHooks';
 import { heroesStandingKey, villageMinimapScale } from './villageMinimap';
@@ -47,6 +47,10 @@ const ARROW_GROUND = 2.6;
 const ARROW_PAINT_MOST = 1.5;
 const ARROW_CELL = 24;
 const ARROW_SHEET_SIZE = ARROW_COLS * ARROW_CELL;
+/** the finest the arrows' sheet is painted (canvas px per px of it): the atlas's tallest slot. Painted finer, it had
+ *  no slot, no arrow was drawn, and the atlas was asked for it again every frame (the lab's phone at a ratio of 9.19,
+ *  1,276 px; a 6K screen at 200% zoomed in, 1,155: #1229) */
+const ARROW_PAINT_FINEST = TALLEST_SLOT / ARROW_SHEET_SIZE;
 
 let arrowSheet: Label | null = null;
 
@@ -641,7 +645,7 @@ export class MinimapGpu {
   /** Resolves arrow sprite UVs after `keepAtlas()` so repacks or scale restarts never leave stale coordinates. */
   private bindArrows(ratio: number): void {
     if (!this.visible || this.playerUsed === 0) return;
-    const paintScale = ratio * uiScales.hud * this.arrowGrow;
+    const paintScale = Math.min(ARROW_PAINT_FINEST, ratio * uiScales.hud * this.arrowGrow);
     const sheet = ensureArrowSheet(paintScale);
     if (!sheet || !sheet.slot) {
       for (let i = 0; i < this.playerUsed; i++) {

@@ -9,7 +9,7 @@ import type { Profile, ProfileOptions } from '../../../src/perf/profiler';
 import type { ShownWay } from '../../../src/perf/shownLadder';
 import type { ShownLadder, ShownRung } from '../../../src/perf/shownSteps';
 import { engineCanvas, rustSceneSize } from '../../../src/engine';
-import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
+import { PIPELINES_ASKED, engineWorkDone } from '../../../src/engine/pipelinesAside';
 
 type LadderModule = typeof import('../../../src/perf/shownLadder');
 type StepsModule = typeof import('../../../src/perf/shownSteps');
@@ -67,6 +67,7 @@ export function ladderAsk(clock: () => number, nextFrame: () => Promise<void>): 
   const asked = new Map<string, string[]>();
   if (!ladders) return { options: {}, before: '', asked };
   let working = false;
+  let drained = false;
   const canary: ShownWay = {
     name: WORK_WAY.name,
     put: (on) => {
@@ -74,6 +75,11 @@ export function ladderAsk(clock: () => number, nextFrame: () => Promise<void>): 
     },
   };
   const worked = async (): Promise<void> => {
+    // (the canary drawn twice: its frame's first drawing sent to a GPU done with the frame before's second, which the
+    // canary's own work sends late. Sent while the GPU was still at that, it began late, and the clock's stand from
+    // its end to the second's start read that much short of the page's work: 9.0 ms between two sent 21.8 ms apart,
+    // each 7.2 ms of the GPU's time, #1229)
+    if (drained) await engineWorkDone();
     await nextFrame();
     if (!working) return;
     const end = clock() + WORK_WAY.work;
@@ -83,7 +89,9 @@ export function ladderAsk(clock: () => number, nextFrame: () => Promise<void>): 
   };
   const paused: ShownWay = {
     name: PAUSED_WAY.name,
-    put: () => undefined,
+    put: (on) => {
+      drained = on;
+    },
     again: { draws: 2, of: PAUSED_WAY.of },
     pause: () => {
       const end = clock() + PAUSED_WAY.work;
@@ -153,6 +161,7 @@ function pausedProblems(ladder: ShownLadder): string[] {
   }
   // (a GPU slower than the canary's work is still at the first as the second reaches it: nothing to catch there)
   if (paused.gpu >= PAUSED_WAY.work) return problems;
+  // (the first drawing begun as it's sent, to a GPU done with the frames before: `drained` in `ladderAsk`)
   const least = sent - paused.gpu - PAUSED_WAY.slack;
   if (!(still >= least)) {
     problems.push(`ladder canary: the GPU's clock stood still ${still.toFixed(1)} ms between two drawings sent `
