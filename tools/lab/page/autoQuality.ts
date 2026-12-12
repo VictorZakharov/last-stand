@@ -35,6 +35,7 @@ import { removeCookie, writeCookie } from '../../../src/core/cookies';
 import { bestCases } from './autoBest';
 import { roomCases } from './autoRoom';
 import { climbTable, jumpCases } from './autoJump';
+import { backCases } from './autoBack';
 
 /** Auto's cookie, the level it settled on (`AUTO_COOKIE` in src/core/quality.ts) */
 const AUTO_COOKIE = 'last-stand-quality-auto';
@@ -481,6 +482,7 @@ export function autoQuality(options: AutoOptions): Report {
     const lines = bestCases(options.canary, report.problems!);
     lines.push(...roomCases(options.canary, report.problems!));
     lines.push(...jumpCases(options.canary, report.problems!));
+    lines.push(...backCases(options.canary, report.problems!));
     if (options.table) lines.push(...climbTable());
     return { ...report, text: `${report.text}\n${lines.join('\n')}` };
   } finally {

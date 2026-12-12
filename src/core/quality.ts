@@ -10,7 +10,8 @@
 // measured costs say holds the target (`jumpNow`, `LEVEL_COST`), or at least the level above, each kept once it holds
 // its frame rate for a window, else left at its first quick window under the target, one step down (`belowMissed`)
 // or back to the settled one, and put off for a few boots (`bootAuto`, `trialMissed`); with no GPU times, a level at a
-// time. No level is switched while a wave is fought: a step decided then waits
+// time. The level a step down left is tried again after 8 s of play, then after longer waits, and the levels above
+// once the window is made smaller (`comeBackNow`, core/autoPace.ts: #1351, "takes too long to settle"). No level is switched while a wave is fought: a step decided then waits
 // for the wave's end (`inFight`, `heldNow`), and a level is tried in the village alone. Each level draws its scene at
 // a share of the screen's pixels (`sceneShare` in data/quality.ts: all of them at High, half each way at Low and
 // Very low), so a step down to Low cuts the resolution with the other work. Every level drew the screen's own pixels (from
@@ -24,7 +25,8 @@ import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { RUST } from '../engine';
 import { G } from '../state';
 import { QUALITY, QUALITY_ORDER, AUTO_QUALITY, LEVEL_COST, type QualityLevel, type QualityPreset, type QualitySetting } from '../data/quality';
-import { setBloomShare, setRenderQuality, setShadowInTurns } from './renderer';
+import { screenPixels, setBloomShare, setRenderQuality, setShadowInTurns } from './renderer';
+import { comeBackTo, freshDip, judgedOver, reached, retryWait, screenShrank } from './autoPace.ts';
 import { setParticleShare } from '../fx/particles';
 import { setMarksMost } from '../fx/marks';
 import { setFlameSteps } from '../world/fire';
@@ -151,6 +153,17 @@ if (typeof window !== 'undefined' && import.meta.env?.DEV) {
 
 /** the play (s) still to go before the level a step down left is tried again, Infinity: none to try */
 let retryIn = Infinity;
+/** the level a step down left, which Auto tries to come back to (`retryWait`), null: none */
+let comeBack: QualityLevel | null = null;
+/** each level's tries to come back to it this visit, the wait doubled at each (`retryWait` in core/autoPace.ts) */
+const retries = new Map<QualityLevel, number>();
+/** the play (s) at the level since it was put to use (`freshDip`), and the screen's pixels it was first judged on
+ *  (0: none yet; `screenShrank`) */
+let heldFor = 0, judgedPixels = 0;
+/** the play (s) the screen has had `screenDrop` fewer pixels than the level was judged on */
+let shrankFor = 0;
+/** the screen's pixels as Auto reads them, a harness's own in its place (`autoScreen`) */
+let screenNow: () => number = screenPixels;
 
 /** What a jump measured at a level over a window: the GPU's middle frame (ms), the shown one's (ms), and why no level
  *  above is tried there (`roomAbove`), null: one may be. */
@@ -238,8 +251,6 @@ function jumpFrom(m: Measured): string {
   apply(to);
   return `jumping to ${level} (${said}; trying ${level})`;
 }
-/** the levels already tried again this visit: each a step down left is tried once */
-const retried = new Set<QualityLevel>();
 
 // the best frame rate the device has shown at the lowest level and the day it was read, `fps/day`
 const BEST_COOKIE = 'last-stand-quality-best';
@@ -501,7 +512,8 @@ export function bootAuto(settled: QualityLevel): void {
   bottomWindows = bottomBest = 0;
   readBest();
   retryIn = Infinity;
-  retried.clear();
+  comeBack = null;
+  retries.clear();
   jumpReset();
   aboveNext = settled !== QUALITY_ORDER[0] && trialDue();
   apply(settled);
@@ -547,7 +559,8 @@ export function setQuality(s: QualitySetting): void {
   held = null;
   readBest();
   retryIn = Infinity;
-  retried.clear();
+  comeBack = null;
+  retries.clear();
   jumpReset();
   aboveNext = false;
   writeCookie(COOKIE, s);
@@ -608,6 +621,7 @@ function apply(l: QualityLevel, most = Infinity): void {
   for (const e of G.enemies) if (e.hasRig) applyShadowDetail(e.obj);
   restart();
   settle = AUTO_QUALITY.settle;
+  heldFor = judgedPixels = shrankFor = 0;
 }
 
 const _s = new Vec3();
@@ -689,10 +703,8 @@ export function sampleQuality(dt: number): string | null {
     gpuQuick.length = gpuWindow.length = 0;
     return null;
   }
-  if (!trialFrom && (retryIn -= dt) <= 0) {
-    retryIn = Infinity;
-    aboveNext = true;
-  }
+  heldFor += dt;
+  comeBackNow(dt);
   // (the best the device shows read first: the target every level is held to)
   if (probeFrom) return probing(dt);
   // (a jump measures its level first, and reads the lowest only where the device shows fewer frames than its screen)
@@ -747,12 +759,41 @@ export function sampleQuality(dt: number): string | null {
   // (the 4 s path as it always was: the mean of frames up to `HITCH`, a level a step)
   if (dt > HITCH) return null;
   frames++; time += dt;
-  if (time < AUTO_QUALITY.window) return null;
+  if (time < judgedOver(trialFrom !== null)) return null;
   const fps = frames / time;
   const gpuFine = gpuHeld(gpuWindow);
   restart();
   if (fps < autoTarget() && !gpuFine) return step(false);
   return trialFrom ? keepTrial() : null;
+}
+
+/**
+ * The way back up, each frame sampled: the level a step down left (`comeBack`) tried again once `retryIn` s of play
+ * have passed with nothing tried, each try's wait twice the last's (`retryWait`), till Auto is at it or above it; and
+ * the levels above tried where the screen has had `screenDrop` fewer pixels than the level was judged on for
+ * `screenHold` s (a window made smaller, moved to a smaller screen).
+ */
+function comeBackNow(dt: number): void {
+  const trying = trialFrom !== null || probeFrom !== null || pending !== null || aboveNext;
+  if (comeBack && !trying && reached(level, comeBack)) {
+    comeBack = null;
+    retryIn = Infinity;
+  }
+  // (a smaller screen held `screenHold` s, not one a phone's keyboard opened and shut on: the levels above tried)
+  const pixels = screenNow();
+  if (!judgedPixels) judgedPixels = pixels;
+  shrankFor = screenShrank(judgedPixels, pixels) ? shrankFor + dt : 0;
+  if (shrankFor >= AUTO_QUALITY.screenHold) {
+    judgedPixels = pixels;
+    shrankFor = 0;
+    if (!trying && level !== QUALITY_ORDER[0]) aboveNext = true;
+  }
+  if (!comeBack || trying || (retryIn -= dt) > 0) return;
+  const tries = (retries.get(comeBack) ?? 0) + 1;
+  retries.set(comeBack, tries);
+  // (the next try's wait, counted once this one has ended short of the level)
+  retryIn = retryWait(tries);
+  aboveNext = true;
 }
 
 /** The level tried above the settled one kept: it held the target for a window. What it kept, for the trace. */
@@ -798,13 +839,12 @@ function step(far: boolean): string {
   for (let i = 0; i < steps && to !== QUALITY_ORDER[QUALITY_ORDER.length - 1]; i++) to = below(to);
   // (decided now, kept for the next session whether or not the fight holds it)
   writeAuto(to);
-  // (the level above tried again after a while, once a level: a hitch's step comes back this visit, a device that
-  // can't hold it spends a trial's settle and quick window there)
-  const above = QUALITY_ORDER[QUALITY_ORDER.indexOf(to) - 1];
-  if (!retried.has(above)) {
-    retried.add(above);
-    retryIn = AUTO_QUALITY.retry;
-  }
+  // (the level left tried again after a while, and again after twice that each time it's missed or left again: a
+  // dip's step comes back within seconds, a device that can't hold it spends a trial's settle and quick window there
+  // fewer and fewer times; a level held long before its drop starts its count again)
+  if (freshDip(heldFor)) retries.delete(level);
+  comeBack = comeBackTo(level, comeBack);
+  retryIn = retryWait(retries.get(comeBack) ?? 0);
   return switchOrHold(to);
 }
 
@@ -848,6 +888,11 @@ export const autoAtBottom = (): boolean => atBottom();
 
 /** The level Auto would start from at the next boot, as its cookie keeps it (a harness's: `lab auto`). */
 export const autoSettled = (): QualityLevel => readAuto();
+
+/** The screen's pixels Auto reads from `pixels`, null: the page's own (a harness's: `lab auto`'s smaller window). */
+export function autoScreen(pixels: (() => number) | null): void {
+  screenNow = pixels ?? screenPixels;
+}
 
 /** The level a step decided in a fight waits to go to, null: none (a harness's: `lab autowave`). */
 export const autoHeld = (): QualityLevel | null => held;

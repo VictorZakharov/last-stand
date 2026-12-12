@@ -79,6 +79,18 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   more headroom. A sound is admitted as a group before it allocates nodes. Track both sample sources and
   oscillators through their scheduled releases. The shared reverb rings out while completed voices disconnect
   their local feedback paths. Check with `npm run lab -- audio-load --cold`.
+- `autoPace.ts`: Auto's way back up, its pure parts (`npm run lab:test`'s `autoPace.test.mjs`), run by `quality.ts`
+  (#1351, from play: "takes too long to settle on the right resolution"). The level a step down left is tried
+  again after 8 s of play, then 16, 32 and 64 (`retryWait`), counted only while nothing is tried, till Auto is at it
+  again: main tried it once a visit after 30 s, so a desktop's first dip came back 37 s after it and a second never.
+  A level held 64 s before its drop starts its count again (`freshDip`): with the count reset at every success, a
+  device on its edge would climb and fall every 20 s. A trial of the level above is kept after a 2 s window
+  (`keepWindow`; a step down is still judged over 4): every trial is left at its first quick window under the
+  target anyway. A screen with a fifth fewer pixels than the level was judged on, for 2 s (not a phone's keyboard
+  opened and shut), tries the levels above (`screenShrank`): a desktop settled on Medium at 2880x1800@2 stayed on
+  Medium when its window was made 2560x1440, no step down there to come back from. The settle stayed 2 s: at 1 s,
+  the owner's real boot TR57-D3XR stepped down from High on the frames just after its reveal (`lab auto`, its
+  traces). `lab auto`'s `autoBack.ts` plays each device's dips and the smaller window.
 - `backgroundTick.ts`: what must go on while the page is hidden (a co-op host's fight, `backgroundStep` in `main.ts`) is ticked by a dedicated worker's timer as well as the page's own (`everyTickEvenHidden`): Chrome runs a hidden page's timers once a second, and once a minute after five minutes hidden, and the host's step caught up 1.5 s a tick, so a host who looked at another window for a while left every foe standing on the guests' screens while each hero still ran (#845; the leading cause, not reproduced: the lab can't hide a page, and the worker's timers keeping their time hidden is what `hiddenBoot.ts` measured on players' boots).
   `lab coop --scenarios hidden-host` simulates the hidden flag and holds both animation frames and the page timer.
   It lets the worker run on real time, waits for a wave and a foe on the host, then checks the guest receives the wave.

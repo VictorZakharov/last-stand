@@ -14,8 +14,10 @@ export default {
     + 'P307-C0HE), ending on High; and the GPU\'s room (a phone whose frames are its GPU\'s own work never '
     + 'tries the level above, nor is its best frame rate lowered while its GPU is slowed; a desktop at its screen\'s '
     + 'rate climbs to High); and a first visit\'s climb from Low on each device (a desktop, the S25 cool and warm, a '
-    + 'laptop\'s integrated GPU), each to the level it holds within 14 s and never back up, jumping by the levels\' '
-    + 'measured costs (LEVEL_COST); `--table` each a level at a time against the jump',
+    + 'laptop\'s integrated GPU), each to the level it holds within 12 s and never back up, jumping by the levels\' '
+    + 'measured costs (LEVEL_COST); and the way back up (each device back at its level within 20 s of a dip\'s end, '
+    + 'twice, never below it once back; a desktop on Medium whose window is made smaller on High within 8 s); '
+    + '`--table` each a level at a time against the jump',
   help: 'Auto quality\'s walk down from High on a slow device (src/core/quality.ts): Auto set as a player sets it, '
     + 'fed each frame\'s time as a GPU-bound device takes it (in proportion to the scene\'s pixels, at the '
     + 'level\'s cost: an integrated GPU\'s, 5 frames a second at High on a 2864x1536 canvas), each step listed and '
@@ -25,7 +27,8 @@ export default {
     canary: {
       kind: 'switch',
       help: 'Auto\'s old pace too, a step a 4 s window and half the pixels: too slow; and the traces as main judged '
-        + 'them (every frame but a warm-up\'s, the GPU\'s time unread): settled under High',
+        + 'them (every frame but a warm-up\'s, the GPU\'s time unread): settled under High; main\'s way back after a '
+        + 'dip (once a visit, after 30 s): too slow; no say of the screen: the smaller window never tried',
     },
     trace: {
       kind: 'text',

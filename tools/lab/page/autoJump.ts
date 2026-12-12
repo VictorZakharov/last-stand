@@ -21,7 +21,7 @@ const COOKIES = ['last-stand-quality-auto', 'last-stand-quality-trial', 'last-st
 
 /** A device: its GPU's time a frame at each level (ms), what else a shown frame takes (ms), its screen (Hz), and
  *  the level it holds, where a first visit's climb must end. */
-interface Device {
+export interface Device {
   label: string;
   gpu: Record<QualityLevel, number>;
   rest: number;
@@ -43,7 +43,7 @@ const HOT = 2.1;
 
 const S25 = fromLow(22, 9.4);
 
-const DEVICES: Device[] = [
+export const DEVICES: Device[] = [
   {
     label: 'a desktop at 2560x1440, 144 Hz (this 4070 Ti in the village)',
     gpu: { high: 2.39, medium: 0.9, low: 0.52, verylow: 0.31 }, rest: 2, screen: 144, holds: 'high',
@@ -77,8 +77,9 @@ const DEVICES: Device[] = [
 /** how long a first visit is played (s) */
 const PLAYED_S = 40;
 /** the latest a climb's last step may come (s): a settle, a window at Low, the lowest level's read and the jump's
- *  trial kept (2 + 1 + 4 + 6 and some) */
-const SETTLED_MOST_S = 14;
+ *  trial kept (2 + 1 + 4 + 4), or a trial of the level above left after it (#1351: 14 while a trial was kept after
+ *  a 4 s window) */
+const SETTLED_MOST_S = 12;
 
 /** A climb as it went: each step with when it came (s), where it ended, what it kept, and when it last stepped. */
 interface Climb {
