@@ -27,7 +27,7 @@ const VOLUME_COOKIE = 'last-stand-volume';
 const FULL: Volumes = { master: 1, music: 1, effects: 1 };
 let volumes: Volumes = { ...FULL };
 /** The game's own mix: everything through `out` (the master volume), the effects' level, the music's own volume. */
-let mix: { out: GainNode; effects: GainNode; music: GainNode } | null = null;
+let mix: { out: GainNode; effects: GainNode; combat: GainNode; music: GainNode } | null = null;
 /** how quickly a moved slider is eased to (s, a time constant: no zipper noise as it's dragged) */
 const VOLUME_EASE = 0.03;
 
@@ -46,7 +46,9 @@ export function initAudio(): void {
   const out = live.createGain(); out.connect(live.destination);
   const music = live.createGain(); music.connect(out);
   wire(live, out);
-  mix = { out, effects: master!, music };
+  const combat = live.createGain();
+  combat.connect(master!);
+  mix = { out, effects: master!, combat, music };
   volumes = readVolumes();
   applyVolumes(false);
 }
@@ -151,8 +153,27 @@ export function setVolumes(change: Partial<Volumes>): void {
   applyVolumes(true);
 }
 
+// A solo pause freezes the simulation while Web Audio keeps running.
+// Fade both dry voices and the hall return without touching music, menu
+// clicks, saved levels or the envelopes of held casts.
+let combatPaused = false;
+export function setCombatPaused(paused: boolean): void {
+  if (!live || !mix || paused === combatPaused) return;
+  combatPaused = paused;
+  const at = live.currentTime, gain = mix.combat.gain, from = gain.value;
+  gain.cancelScheduledValues(at);
+  gain.setValueAtTime(from, at);
+  gain.linearRampToValueAtTime(paused ? 0 : 1, at + 0.025);
+}
+
+/** Offline renders have their own master and never share the game's pause. */
+const combatOutput = (): GainNode => ctx === live && mix ? mix.combat : master!;
+
 /** The shared context (null before boot or where WebAudio is missing), for the music (`core/music.ts`). */
 export const audioContext = (): AudioContext | null => live;
+
+/** Live effects after the pause fade, including UI sounds, for the lab's analyser. */
+export const effectsOutput = (bus: 'combat' | 'effects'): GainNode | null => mix?.[bus] ?? null;
 
 /** Where the music plays into: its own volume, then the master's (null before boot or where WebAudio is missing). */
 export const musicOutput = (): AudioNode | null => mix?.music ?? null;
@@ -229,7 +250,7 @@ function space(): GainNode {
   }
   const conv = c.createConvolver(); conv.buffer = ir;
   hall = c.createGain(); hall.gain.value = 0.5;
-  hall.connect(conv).connect(master!);
+  hall.connect(conv).connect(combatOutput());
   return hall;
 }
 
@@ -254,7 +275,7 @@ export function voice(fadeIn: number, wet: number) {
   const t = c.currentTime;
   const out = c.createGain();
   if (fadeIn > 0) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(1, t + fadeIn); }
-  out.connect(master!);
+  out.connect(combatOutput());
   const send = c.createGain(); send.gain.value = wet;
   out.connect(send).connect(space());
   const oscs: OscillatorNode[] = [], srcs: AudioBufferSourceNode[] = [];
