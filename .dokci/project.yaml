@@ -66,6 +66,11 @@ spec:
           # A WebSocket relay, not a page: Dokci shows no link to it (Dokci ADR 0073).
           link:
             hidden: true
+          # A deploy starts the new relay beside the old one and drops the old one from the proxy once the new one is
+          # healthy, then stops it (Dokci ADR 0152), so a new connection never meets a gap. Co-op rooms live in the old
+          # relay's memory and still end when it stops, as before. It mounts no volume. The fight service (no route)
+          # reconnects to the relay on its own once the old one stops.
+          replace: startFirst
         - service: traces
           port: 8080
           host: ls.wellscoped.dev
@@ -77,6 +82,10 @@ spec:
           # link the service checks (server/traces/AGENTS.md); the token never leaves Dokci.
           link:
             signInWith: LS_TRACES_TOKEN
+          # Stopped before its replacement starts (not `replace: startFirst`): two copies can't share traces-data. Each
+          # reads its index of traces and reports and the day's stats into memory at its start and rewrites the
+          # stats' JSON each minute, so a trace sent to the old one in the overlap would be missing from the new one's
+          # index, and the two would overwrite each other's stats.
         - service: saves
           port: 8080
           host: ls.wellscoped.dev
@@ -87,6 +96,9 @@ spec:
           # Cloud saves' API for the game's pages, not a page: Dokci shows no link to it.
           link:
             hidden: true
+          # Stopped before its replacement starts (not `replace: startFirst`): two copies can't share saves-data.
+          # Each reads every account into memory at its start and writes accounts and saves as whole JSON files
+          # (server/saves/store.mjs), so the old one's changes in the overlap would be lost or overwritten.
       deploymentPolicy:
         requireManualApproval: false
   # Each open PR's preview, built by Dokci from its head (server/game-preview): the game at its own host,
