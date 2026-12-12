@@ -1,9 +1,9 @@
 // The Mage's regalia. The clasp gathers the folds to a point in front. The same brass lozenge appears at
 // the brow and in the braid. The braid is painted once and follows the existing skirt simulation.
-import { floats, Geometry, type Material, type Mesh, type Node } from '../../engine/api/index.ts';
+import { DynamicDrawUsage, floats, Geometry, type Material, Mesh, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
-import { TAU, lerp } from '../../util';
+import { TAU, clamp, lerp } from '../../util';
 import { lod, scaleUV, TILE } from './armor';
 import type { Sculpt } from './shapes';
 
@@ -94,7 +94,7 @@ export function faceCape(mesh: Mesh, wool: Material, trim: Material): void {
 
 /** A folded wrap resting on the capelet. Each successive ridge spreads farther over the shoulders.
  * The rolls dip farther down the back where they hang free of the clasp. */
-export function mantle(): Geometry {
+export function mantle(parent: Node, cloth: Material) {
   const sides = lod(48, 32);
   // Across a fold, from the turned-in top to the underside of the hem. Heights run down the wrap.
   const profile = [
@@ -103,6 +103,7 @@ export function mantle(): Geometry {
     [0.61, -0.002], [0.67, 0.013], [0.76, 0.025], [0.84, 0.02], [0.9, 0.008], [1, 0.005], [1, -0.045],
   ];
   const points: number[] = [], uv: number[] = [], index: number[] = [];
+  const pull: number[] = [];
   for (const [v, fold] of profile) {
     for (let k = 0; k <= sides; k++) {
       const u = k / sides, a = u * TAU, x = Math.sin(a), z = Math.cos(a);
@@ -110,10 +111,17 @@ export function mantle(): Geometry {
       const spread = Math.min(1, side * 1.65 + back);
       const top = 0.255 + spread * (0.065 + 0.011 * x + 0.024 * back);
       const drop = 0.044 + spread * (0.043 + 0.083 * back ** 3) + 0.016 * x * z;
-      const y = top - v * drop + fold * spread * 0.45 + 0.009 * Math.sin(3 * a + v * 4) * spread - 0.023 * back ** 6 * Math.sin(v * Math.PI);
+      // Let the ridges converge at one shoulder, then die into the deeper diagonal
+      // fold at the other. The lowest fold hangs clear of the embroidered edge.
+      const slack = Math.sin(v * Math.PI) * back;
+      const drape = v + slack * (0.13 * x - 0.079 * Math.sin(4 * a + v * 4));
+      const y = top - drape * drop + fold * spread * 0.28 + 0.007 * Math.sin(3 * a + v * 4) * spread
+        - 0.014 * back ** 4 * Math.sin(v * Math.PI) - 0.025 * back * (1 - v);
+      const relief = fold < 0 ? fold : fold * (1 - back * (0.57 + 0.34 * Math.sin(3 * a - 6 * v)));
       const rx = lerp(0.144, 0.276, v) + fold;
-      const rz = lerp(0.146, 0.156, v) + fold * (0.32 + spread * 0.68) + 0.027 * side + back * 0.014;
+      const rz = lerp(0.146, 0.156, v) + relief * (0.32 + spread * 0.68) + 0.027 * side + back * 0.014;
       points.push(rx * x, y, rz * z);
+      pull.push((back + 0.18 * side) * (1 - v) ** 2);
       uv.push(u * 3, (1 - v) * 0.6 - fold * 2);
     }
   }
@@ -129,7 +137,31 @@ export function mantle(): Geometry {
   g.setAttribute('uv', floats(uv, 2));
   g.setIndex(index);
   g.computeVertexNormals();
-  return g;
+  const mesh = new Mesh(g, cloth);
+  mesh.name = 'Mage mantle';
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  const pos = g.attributes.position;
+  pos.setUsage(DynamicDrawUsage);
+  g.attributes.normal.setUsage(DynamicDrawUsage);
+  // Shear the upper folds with the nape. The clasp, shoulders and hem carry
+  // almost none of the motion. Keep a little slack on the compressed side.
+  let turn = 0, bend = 0, lastTurn = 0, lastBend = 0;
+  return (dt: number, yaw: number, pitch: number) => {
+    const follow = dt ? 1 - Math.exp(-12 * dt) : 1;
+    turn += (clamp(yaw, -1, 1) - turn) * follow;
+    bend += (clamp(pitch, -0.6, 0.6) - bend) * follow;
+    if (Math.abs(turn - lastTurn) + Math.abs(bend - lastBend) < 0.008) return;
+    lastTurn = turn; lastBend = bend;
+    for (let i = 0; i < pull.length; i++) {
+      const x = points[i * 3], y = points[i * 3 + 1], z = points[i * 3 + 2], w = pull[i];
+      const shift = turn * w;
+      pos.setXYZ(i, x + z * shift * 0.25, y + x * shift * 0.17 + bend * w * 0.04,
+        z - x * shift * 0.16 - Math.abs(shift) * 0.008);
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+  };
 }
 
 /** Stepped bezel, recessed dark line and four polished facets, facing +z. */

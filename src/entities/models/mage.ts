@@ -32,6 +32,7 @@ import { HoodCloth, evenly, spaced } from './hood';
 import { braid, clasp, faceCape, faceSkirt, lozenge, mantle } from './mageRegalia';
 import { Dye } from './dye';
 import { ItemGlows } from './itemGlow';
+import { crystalCut } from './mageCrystal';
 import { SCHOOLS } from '../../data/schools';
 import type { ActionState, AnimState, Gear, Model } from '../../types';
 import { built, type ModelSteps } from './steps';
@@ -64,7 +65,7 @@ const BOOK_AT = 2.3, BOOK_AT_BARE = 1.95, BOOK_IN = 0.02;
 const BOOK_LAY = 0.8, BOOK_LIFT = 0.12;
 /** sat on the floor, where his staff lies beside him along his way, its crystal ahead (rig units, the root's frame:
  *  its foot out to his left, ahead; its haft's half thickness over the floor), its head tipped up (rad) and its
- *  crystal's rings drawn in (a share). From review: held, his hand went down to its foot by the robe's hem and its
+ *  crystal's splinters drawn in (a share). From review: held, his hand went down to its foot by the robe's hem and its
  *  haft through his knee. */
 const STAFF_LAY = tunable('mageStaffLay', { at: [-0.6, -0.95], over: 0.035, rise: 0.04, rings: 0.45, swing: 0.6 });
 /** a robe's panel's lower half's swing sat (rad from straight down): it hangs from the knee */
@@ -331,8 +332,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // the coat's and the hood's dark lining
   const lining = kit.rim({ color: 0x3a1418, roughness: 1, ...tex(clothMaps(), 1, 0.9), side: BackSide }, 0x5a2a2a, 0.05);
   yield;
-  // the staff's crystal and its rings in the colour of the bolts it shoots (Splintering Bolt's `color`, #197)
-  const glow = kit.glow(0xff6fe0, 1.5);
+  // the staff's crystal and its splinters in the colour of the bolts it shoots (Splintering Bolt's `color`, #197)
+  const glow = kit.glow(0xff6fe0, 0.95);
+  glow.vertexColors = true;
   yield;
   // the staff's crystal: glowing softly, a little more while casting (animate() sets it each frame)
   // (its facets not mirrors, its coat thin and soft, its highlight weak: polished, as it spun a facet caught a light
@@ -343,7 +345,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // (rough, its coat thin and rough, its highlight weak: polished, each facet as it turned mirrored a street lamp by night,
   // 4 times as bright as its glow for a frame or two, "mage's staff flickers too bright at times"; `lab village --only staffAtNight`)
   const gem = kit.phys({
-    color: 0xff4fd8, emissive: 0xff4fd8, emissiveIntensity: GEM_GLOW, roughness: 0.7, metalness: 0,
+    color: 0xff4fd8, emissive: 0xff4fd8, vertexColors: true, emissiveIntensity: GEM_GLOW, roughness: 0.7, metalness: 0,
     clearcoat: 0.1, clearcoatRoughness: 0.7, specularIntensity: 0.3, flatShading: true,
   });
   yield;
@@ -631,7 +633,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const bookTop = new Vec3(), bookBase = new Vec3();
   let bookTurn = 0;
   /** The staff laid on the floor beside him (`STAFF_LAY`), eased from the fist by `w` (after `seat`): its foot on the
-   *  floor, its head tipped up off it (`rise`) and its crystal's rings drawn in round it (`rings`: laid flat, they went
+   *  floor, its head tipped up off it (`rise`) and its crystal's splinters drawn in round it (`rings`: laid flat, they went
    *  11 cm into the floor). */
   const _layM = new Mat4(), _layP = new Vec3(), _layQ = new Quat();
   const _layS = new Vec3(), _layA = new Vec3(), _layH = new Mat4();
@@ -658,8 +660,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     staff.position.addScaledVector(_layA, STAFF_LAY.swing * Math.sin(Math.PI * w));
     staff.quaternion.slerp(_layQ, w);
     staff.userData.stoodOn = false;
-    ringA.scale.setScalar(1 - (1 - STAFF_LAY.rings) * w);
-    ringB.scale.copy(ringA.scale);
+    chipsA.scale.setScalar(1 - (1 - STAFF_LAY.rings) * w);
+    chipsB.scale.copy(chipsA.scale);
   }
   /** The book in its place, swung out about its top by `w` of `BOOK_LAY` (sat on the floor). */
   function layBook(w: number): void {
@@ -744,8 +746,6 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const fade = new PoseFade(j);
   let lastName = '', lastK = 1;
   let tailName = '', tailT = 0;
-  /** a staff shot's kick, 1 as it leaves, dying away */
-  let recoil = 0;
   /** no cloth sleeves: the shirt's are rolled up */
   const cloths: BellCloth[] = [];
   yield;
@@ -833,7 +833,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   j.chest.add(wrap);
   wrap.visible = false;
   const finery = new Sculpt();
-  finery.add(mantle(), coatD, wrap);
+  const drape = mantle(wrap, coatD);
   const bezel = kit.std({ color: 0xf0ac50, metalness: 0.6, roughness: 0.45, vertexColors: true });
   finery.add(lozenge(0.074), bezel, wrap, [0, 0.234, 0.17], [-0.14, 0, 0]);
   let hood: HoodCloth;
@@ -1009,16 +1009,18 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     };
     // (the hood above the jaw riding the head wholly; below it, down to the ring, held less and less and carried by the
     // chest at the ring, its rim held more firmly, a hem; the capelet follows the shoulders while still yielding to them)
-    const RIDE = 0.6;
-    const below = (v: number) => Math.max(0, (v / NECK - RIDE) / (1 - RIDE));
-    const hold = (u: number, v: number) => {
-      // A double thickness at the braided edge keeps the ends from flicking up with each breath.
-      if (v > NECK) return 0.3 + 0.18 * smooth(u01((v - 0.84) / 0.16));
-      if (v / NECK <= RIDE) return 1;
-      const edge = Math.max(0, 1 - Math.min(u, 1 - u) / 0.04);
-      return Math.max(lerp(0.45, 0.3, below(v)), edge * 0.5);
+    // Ease the twist over the entire nape. The opening still follows the
+    // temples and jaw, while the back can slip over the head as he looks round.
+    const below = (u: number, v: number) => {
+      const ride = lerp(0.6, 0.29, smooth(u01((Math.min(u, 1 - u) - 0.07) / 0.3)));
+      return smooth(u01((v / NECK - ride) / (1 - ride)));
     };
-    const share = (_u: number, v: number) => (v > NECK ? 1 : below(v));
+    const hold = (u: number, v: number) => {
+      if (v > NECK) return 0.3 + 0.18 * smooth(u01((v - 0.84) / 0.16));
+      const edge = Math.max(0, 1 - Math.min(u, 1 - u) / 0.04);
+      return Math.max(lerp(1, 0.3, Math.sqrt(below(u, v))), edge * 0.5);
+    };
+    const share = below;
     hood = new HoodCloth({
       // (the outside on both sides: where it folds over, wool)
       joint: hat, shape, body: { joint: j.chest, share }, capelet: NECK, nu, nv, hold, outer: hoodWool, lining: hoodLining, thick: 0.004,
@@ -1100,13 +1102,20 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     w.build();
   }
   const tip = joint(staff, 0, 1.36 - GRIP, 0);
-  const crystal = part(shapes.octahedron(0.095, 0).scale(0.75, 1.6, 0.75), gem, tip);
-  crystal.castShadow = false;
-  const ringA = part(shapes.torus(0.14, 0.004, 4, 32), glow, tip);
-  const ringB = part(shapes.torus(0.11, 0.004, 4, 32), glow, tip);
-  ringA.castShadow = ringB.castShadow = false;
-  // These turn continuously even when the staff is still; the lab compares their mount after a sit.
-  crystal.userData.sitAnimated = ringA.userData.sitAnimated = ringB.userData.sitAnimated = true;
+  // Far detail and the merged hero remember a mesh's original geometry.
+  // Give each cut its own mount and show just one, including after a gear swap.
+  const stones = (Object.keys(SCHOOLS) as (keyof typeof SCHOOLS)[]).map(kind => {
+    const parts = crystalCut(kind).map((geometry, i) => {
+      const m = part(geometry, i === 0 ? gem : glow, tip);
+      m.name = kind + (i === 0 ? ' crystal' : ' splinters');
+      m.visible = kind === 'arcane';
+      m.castShadow = false;
+      m.userData.sitAnimated = true;
+      return m;
+    });
+    return { kind, parts };
+  });
+  let [crystal, chipsA, chipsB] = stones.find(s => s.kind === 'arcane')!.parts;
 
   yield;
   // offhand focus point (left palm)
@@ -1118,6 +1127,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   let robed = true, gloved = true;
   // (a staff in his right hand until setGear says there's none: both hands free then, #402)
   let armed = true;
+  let school: keyof typeof SCHOOLS = 'arcane';
   for (const o of [...tunic, tunicSkirt]) o.visible = false;
   yield;
   // each item's parts glowing in its rarity's colour (itemGlow.ts): the staff, the book at his hip (the off-hand's),
@@ -1280,33 +1290,59 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     const a: ActionState | null = raw ?? (inTail ? { name: tailName, t: 1 } : null);
     const began = !!raw && (raw.name !== lastName || raw.t < lastK - 0.2), ended = !raw && lastName !== '';
     if (began) fade.cut(raw.name === 'point' && lastName === 'point' ? 0.06 : 0.14); else if (ended && !inTail) fade.cut(lastName === 'point' ? 0.2 : 0.35);
-    if (began && raw.name === 'point') recoil = 1;
-    recoil = Math.max(0, recoil - dt * 6);
     lastName = raw?.name ?? ''; lastK = raw?.t ?? 1;
     if (!a || a.name !== 'channel') { openedAt = -1; wasGathered = false; }
-    // staff shots: the staff swings down level with the target and stays there while the shots keep
-    // coming (a held button, or clicks), so each bolt leaves the crystal at a foe's chest; it rises
+    // staff shots: the staff comes forward and stays there while the shots keep
+    // coming (a held button, or clicks). It rises
     // once they stop for a while. A spring, so it starts and stops moving gently (an ease that starts
     // at full speed jerks the staff down at each first shot): quick to lower, slow to rise
     if (a?.name === 'point') aimedAt = t;
     const down = t - aimedAt < AIM_HOLD, w0 = down ? 14 : 5;
     aimV += (w0 * w0 * ((down ? 1 : 0) - aim) - 2 * w0 * aimV) * Math.min(dt, 0.05);
     aim = clamp(aim + aimV * Math.min(dt, 0.05), 0, 1);
-    j.shoulderR.rotation.x += -0.3 * aim; j.elbowR.rotation.x += 0.15 * aim; j.spine.rotation.x += 0.12 * aim;
-    // (the staff side turned to the foe, the weight forward behind it; each shot kicks the staff and the chest back)
-    if (!fp) {
-      const rc = recoil * recoil;
-      j.hips.rotation.y += 0.18 * aim; j.chest.rotation.y += 0.22 * aim - 0.06 * rc; j.neck.rotation.y += -0.3 * aim;
-      j.body.position.z += (0.03 * aim - 0.025 * rc) * (1 - move); j.spine.rotation.x += -0.07 * rc; j.shoulderR.rotation.x += -0.12 * rc;
+    // The forearm supports the weight from below. Keep the butt outside the right hip
+    // and cast over the knuckles, with the free arm counterbalancing the forward step.
+    let pitch = 1.75;
+    if (fp) {
+      j.shoulderR.rotation.x -= 0.3 * aim;
+      j.elbowR.rotation.x += 0.15 * aim;
+      j.spine.rotation.x += 0.12 * aim;
+    } else if (armed && aim > 0) {
+      const fire = school === 'fire', storm = school === 'lightning', heal = school === 'healing';
+      const shot = a?.name === 'point' ? a.t : 0;
+      // Fire draws back and heaves. Lightning gathers high. Healing is a steady
+      // offering with the other palm open. Arcane flicks forward on each release.
+      const load = fire ? pulse(shot, 0, 0.54) : 0;
+      const push = heal || storm ? 0 : pulse(shot, 0.32, 0.92) * (fire ? 0.24 : 0.105);
+      const brace = storm ? charged : 0;
+      const w = aim, reach = push - load * 0.24;
+      pitch = (heal ? 0.66 : fire ? 1.22 : 1.19) - 0.32 * brace + reach * 0.72;
+      j.shoulderR.rotation.x = lerp(j.shoulderR.rotation.x, -0.21 - reach - 0.22 * brace, w);
+      j.shoulderR.rotation.z = lerp(j.shoulderR.rotation.z, -0.235, w);
+      j.elbowR.rotation.x = lerp(j.elbowR.rotation.x, -1.22 + reach * 0.65 - 0.1 * brace, w);
+      j.shoulderR.rotation.y -= 0.35 * w;
+      j.handR.rotation.y -= 0.54 * w;
+      j.hips.rotation.y += 0.15 * w;
+      j.chest.rotation.y += (0.16 + reach * 0.38) * w;
+      j.neck.rotation.y -= 0.26 * w;
+      j.body.position.z += (0.035 + 0.09 * reach) * w * (1 - move);
+      j.spine.rotation.x += (0.09 + 0.2 * reach) * w;
+      if (!a || a.name === 'point') {
+        j.shoulderL.rotation.z += 0.16 * w;
+        j.shoulderL.rotation.x += (heal ? -0.45 : 0.1 + reach) * w;
+        j.elbowL.rotation.x -= (heal ? 1.06 : 0.71 + 0.23 * brace) * w;
+        if (heal) {
+          j.handL.rotation.y += 1.1 * w;
+          poseHand(handL, 0.45 - 0.3 * w, 0.12 + 0.36 * w);
+        }
+      }
       if (aim > 0.3) feet = AIM_FEET;
     }
-    // (aimed straight along the shot: angled out to keep its haft out of the cape the heroes wore, it went 9 cm
-    // through his own sleeve)
     // (braced for the lance it's slid through the fist at a pace, as last frame's pose asked, and back slower than
     // he rises)
     staffSlide = damp(staffSlide, staffSlideWant, staffSlideWant > staffSlide ? 10 : 3, dt); staffSlideWant = 0;
     // (a floor sit turns the staff in all three axes: the standing grip put back before it is posed again)
-    staff.rotation.set(STAFF_PITCH + 1.75 * aim, 0, 0);
+    staff.rotation.set(STAFF_PITCH + pitch * aim, 0, 0);
     // (the haft sits in the fist, the hand on its wrist)
     if (armed) seat(handR, staff, STAFF_R);
     if (a) {
@@ -1584,6 +1620,14 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // (fitted to the fist round it till it lets go: fitted open, the drawn fist turned the forearm 68 degrees past)
     const gripped = armed && staffDown < STAFF_LET_GO;
     if (!fp && st.dead < 0) {
+      // Swing out at the shoulder and bring just the tip back towards the
+      // target. Turn about the vertical in the forearm's frame before fitting
+      // the grip, so the lower shaft clears the coat as the wrist bends.
+      if (gripped && aim > 0.001 && !st.sit) {
+        _hd.copy(UP).applyQuaternion(j.elbowR.getWorldQuaternion(_vr).invert());
+        j.handR.quaternion.premultiply(_vr.setFromAxisAngle(_hd, (school === 'healing' ? 0.99 : 0.63 + 0.2 * charged) * aim));
+        j.handR.updateMatrixWorld(true);
+      }
       fitArm(j, true, undefined, body);
       slant = fitArm(j, false, gripped ? gripTurn(handR, staff, _vr) : undefined, body, gripped ? SLANT : undefined).slant;
     }
@@ -1592,8 +1636,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     if (armed && st.sit) footOutOfFloor(staff, STAFF_FOOT);
     if (armed && staffDown > 0) layStaff(ramp(staffDown, STAFF_DOWN[0], STAFF_DOWN[1]));
     else {
-      ringA.scale.setScalar(1);
-      ringB.scale.setScalar(1);
+      chipsA.scale.setScalar(1);
+      chipsB.scale.setScalar(1);
     }
     sets.bend();
     placeBodies();
@@ -1633,14 +1677,22 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
 
     // cloth runs after the pose so it collides with this frame's skeleton
     if (dt > 0 && robed) for (const c of cloths) c.update(dt);
-    if (dt > 0 && hat.visible) hood.update(dt);
+    if (dt > 0 && hat.visible) {
+      hood.update(dt);
+      drape(dt, j.neck.rotation.y + j.head.rotation.y, j.neck.rotation.x + j.head.rotation.x);
+    }
 
     // staff crystal
     crystal.rotation.y = t * 2.2;
     crystal.position.y = Math.sin(t * 3) * 0.02;
-    ringA.rotation.set(t * 1.7, t * 1.1, 0);
-    ringB.rotation.set(-t * 1.3, 0, t * 2.1);
-    charged = damp(charged, st.charge || 0, 4, dt);
+    const spin = school === 'lightning' ? 3.4 : school === 'healing' ? 0.85 : 1.8;
+    const tilt = school === 'arcane' ? 0.46 : 0.14;
+    chipsA.rotation.set(tilt, t * spin, 0);
+    chipsB.rotation.set(-tilt, -t * spin * 0.77, 0);
+    const drift = Math.sin(t * (school === 'fire' ? 6 : 2.4)) * 0.018;
+    chipsA.position.y = drift + 0.026 * charged;
+    chipsB.position.y = -chipsA.position.y;
+    charged = damp(charged, a?.draw ?? (st.charge || 0), 4, dt);
     // (the crystal's own material: scaled per record via glowScale so it never bumps material.version each frame)
     (crystal.material as LitMaterial).glowScale = 1 + charged * 0.6 + Math.sin(t * 6) * 0.08;
   }
@@ -1673,20 +1725,25 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       for (const o of bracers) o.visible = gear.hands;
       bare(handL, !gear.hands); bare(handR, !gear.hands);
       glows.set(gear);
-      // the staff: none without a weapon, its crystal and rings in its school's colour (the materials they draw, the
+      // the staff: none without a weapon, its crystal and splinters in its school's colour (the materials they draw, the
       // item glow's copies; a colour is a value, so it compiles nothing)
       staff.visible = armed = !!gear.weapon;
-      const school = SCHOOLS[gear.school ?? 'arcane'].color;
-      for (const lit of [crystal, ringA, ringB]) {
+      school = gear.school ?? 'arcane';
+      for (const s of stones) {
+        for (const m of s.parts) m.visible = s.kind === school;
+        if (s.kind === school) [crystal, chipsA, chipsB] = s.parts;
+      }
+      const tint = SCHOOLS[school].color;
+      for (const lit of [crystal, chipsA, chipsB]) {
         const m = lit.material as LitMaterial;
-        m.color.set(school); m.emissive.set(school);
-        // (the rings a little paler than the crystal, as they were built)
+        m.color.set(tint); m.emissive.set(tint);
+        // (the splinters a little paler than the crystal, as they were built)
         if (lit !== crystal) { m.color.lerp(WHITE, 0.14); m.emissive.lerp(WHITE, 0.14); }
       }
     },
     reset: () => {
       legs.reset(); wheel = 0; facing = j.root.rotation.y; legs.tempo = 1;
-      fade.reset(); for (const c of cloths) c.reset(); hood.reset();
+      drape(0, 0, 0); fade.reset(); for (const c of cloths) c.reset(); hood.reset();
     },
     firstPerson: (on) => { fp = on; },
     dispose() {
