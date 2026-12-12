@@ -1,10 +1,22 @@
 // `lab rust --census` and its heaviest meshes: the shown materials by their kind and by what each asks beyond the
-// engine's reach, and the meshes that cost the frame most of its triangles.
+// engine's reach, and the meshes that cost the frame most of its triangles. And `lab village --census n`'s frame by
+// place (`byPlace`), each place hidden in turn. Its frames run the game's frame-time code with each place hidden (a
+// hero's root hidden, his merged meshes are let go, and merged anew once it's shown: heroAsOne.ts `sync`), so the
+// village's sweep takes it once every stand is read, and holds the stand read again after it to its reading before
+// it (`censusLast` in villageSweep.ts). Taken at its stand mid-sweep, every High stand over the shoulder after it read
+// 100 to 107 thousand triangles more and failed its budget, on both sides of an A/B (#1316; what it left is unnamed
+// yet: that check names the counts it moved). A set drawn as one is passed over, said in a line of its own: its
+// meshes are drawn on its body's root (`userData.drawnOn`), so hiding them took none of its draws away, and they read
+// what else changed between the frames (`bodies as one`, `hero ranger as one` read less than nothing, the frame
+// drawing more without them, some places millions of triangles more); its draws are read with the place that holds
+// that root (`hiddenInTurn.ts`). The village's merged still meshes (`village still: merged`), drawn on their own
+// nodes, read less than nothing too: not explained yet.
 import {
   Camera, Frustum, InstancedMesh, LitMaterial, Mat4, Mesh, Node, Points, SkinnedMesh, Sphere, Sprite,
 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { countedFrame } from './villageHallCull';
+import { hiddenInTurn, type PassedOver } from './hiddenInTurn';
 
 /** the sphere `meetsView` tests */
 const placedSphere = new Sphere();
@@ -160,11 +172,9 @@ function placeLine(name: string, sum: Taken): string {
 export function byPlace(lab: Lab, scene: Node): string[] {
   const all = drawnNow(lab);
   const taken = new Map<string, Taken>();
-  for (const node of placesUnder(scene)) {
-    node.visible = false;
-    const without = drawnNow(lab);
-    node.visible = true;
-    const name = nameOf(node, scene);
+  const { turns, passed } = hiddenInTurn(placesUnder(scene), scene, () => drawnNow(lab));
+  for (const { place, without } of turns) {
+    const name = nameOf(place, scene);
     const sum = taken.get(name) ?? { draws: 0, triangles: 0, nodes: 0 };
     sum.draws += all.draws - without.draws;
     sum.triangles += all.triangles - without.triangles;
@@ -176,5 +186,21 @@ export function byPlace(lab: Lab, scene: Node): string[] {
   const said = rows.map(([name, sum]) => placeLine(name, sum));
   const frame = `the frame's ${all.draws} draws and ${all.triangles} triangles`;
   const head = `  what each place under the scene takes of ${frame}, hidden in turn:`;
-  return [head, ...said];
+  return [head, ...said, ...passedLines(passed, scene)];
+}
+
+/** The places `byPlace` passed over, names of one reason summed, in a line each: why each wasn't read by hiding it. */
+function passedLines(passed: readonly PassedOver[], scene: Node): string[] {
+  const counted = new Map<string, number>();
+  for (const { place, drawnOn } of passed) {
+    const why = drawnOn
+      ? `drawn on ${drawnOn.name || drawnOn.constructor.name}, read with the place that holds it`
+      : 'hidden or out of the scene since the places were listed';
+    const line = `${nameOf(place, scene)}: ${why}`;
+    counted.set(line, (counted.get(line) ?? 0) + 1);
+  }
+  if (!counted.size) return [];
+  const lines = [...counted].sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([line, count]) => `    ${line}${count > 1 ? ` (${count} of them)` : ''}`);
+  return ['  not read by hiding them:', ...lines];
 }
