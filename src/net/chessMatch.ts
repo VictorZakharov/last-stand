@@ -26,13 +26,13 @@ import { saveProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
 import { cleanOffer, stakeLocked } from '../loot/trade';
 import { keepOverInventory } from '../loot/stores';
-import { ilvlReached, legalFrom } from '../loot/legal';
+import { ilvlReached, legalFrom, statMost } from '../loot/legal';
 import { makeItem, newItemId, rarityOf } from '../loot/items';
 import { netLog } from './netlog';
 import { onMessages } from './messages';
 import { isHost } from './role';
 import { hostOf, partnersInTavern, selfId, sendPeer, session } from './session';
-import type { Item, Profile } from '../types';
+import type { ClassDef, Item, Profile, StatKey } from '../types';
 
 /** Where a game stands: we asked and wait, we're asked, the stakes put up, under way, or over. */
 export type MatchPhase = 'asking' | 'asked' | 'stakes' | 'playing' | 'over';
@@ -72,6 +72,27 @@ const changed = (): void => { for (const fn of listeners) fn(); };
 const wonListeners: ((got: Item[]) => void)[] = [];
 /** Calls `fn` with the items a game won, each time one is settled on the hero in play. */
 export function onChessWon(fn: (got: Item[]) => void): void { wonListeners.push(fn); }
+
+/** What a game won: who from (the Ghost's level, or the partner), the items and the curios. */
+export interface ChessPrize { from: string; items: Item[]; curios: string[] }
+const prizeListeners: ((p: ChessPrize) => void)[] = [];
+/** Calls `fn` with what a game won, each time a win gives the hero in play something. */
+export function onChessPrize(fn: (p: ChessPrize) => void): void { prizeListeners.push(fn); }
+
+/** how many items the Ghost's prize is rolled from, the best kept */
+const PRIZE_ROLLS = 6;
+
+/** The best of `PRIZE_ROLLS` items rolled by `make`: the most of every stat's top it holds, summed (more stats, and
+ *  each nearer its top, the better: Kenneth, "should be pretty good gear as well"). */
+function bestRoll(make: () => Item, cls: ClassDef): Item {
+  let best: Item | null = null, most = -1;
+  for (let i = 0; i < PRIZE_ROLLS; i++) {
+    const it = make();
+    const score = Object.entries(it.stats).reduce((t, [k, v]) => t + (v ?? 0) / statMost(k as StatKey, it, cls, 1), 0);
+    if (score > most) { best = it; most = score; }
+  }
+  return best!;
+}
 
 /** Calls `fn` whenever the game at the table or what's said of it changes. */
 export function onChessMatch(fn: () => void): () => void {
@@ -309,12 +330,14 @@ function ghostPrize(m: Match, winner: Colour | null): string {
   if (!meHere()) return `You beat the ${name}.`;
   const p = G.profile;
   const rarity = GHOST_LEVELS[m.ghost!].prize;
-  // (at the item level the hero's own play has reached, no further)
-  const item = makeItem({ rarity, ilvl: Math.max(1, ilvlReached(p) - LEGAL.ilvlAhead), cls: CLASSES[p.classId] });
+  // (at the highest item level the hero's own play could drop, the best of a few rolls)
+  const cls = CLASSES[p.classId];
+  const item = bestRoll(() => makeItem({ rarity, ilvl: ilvlReached(p), cls }), cls);
   (p.inventory ??= []).push(item);
   keepOverInventory(p, RUN.stores.inventory);
   saveProfile(p, saveSlot());
   for (const fn of wonListeners) fn([item]);
+  for (const fn of prizeListeners) fn({ from: `the ${name}`, items: [item], curios: [] });
   netLog(`chess ${m.id} won from the ghost: ${rarity}`);
   return `You beat the ${name}. It leaves you ${/^[AEIOU]/.test(rarityOf(rarity).name) ? 'an' : 'a'} ${rarityOf(rarity).name} item: ${item.name}.`;
 }
@@ -442,6 +465,7 @@ function done(winnerRaw: unknown): void {
     keepOverInventory(p, RUN.stores.inventory);
     saveProfile(p, kept.slot);
     if (same) for (const fn of wonListeners) fn(added);
+    if (same && winner === match.me) for (const fn of prizeListeners) fn({ from: name, items: added, curios: win.curios });
     match.settled = winner === match.me ? `You keep ${name}'s stake: ${said(win)}.` : `${name} keeps your stake: ${said(lose)}.`;
   }
   unlock();

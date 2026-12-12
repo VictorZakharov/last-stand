@@ -288,9 +288,68 @@ const FOOT: Sheet = [
   { at: '.ch-row .btn', when: TOUCH, box: () => ({ minHeight: finger(44) }) },
 ];
 
+/** the popup of what a game won: its width at most, and how far down the screen its top stands (a share) (px) */
+const WON_WIDTH = 460;
+const WON_TOP = 0.14;
+/** an icon's side in it (px) */
+const WON_ICON = 48;
+
+/** Where the popup of what a game won stands: in the middle of the room the panel leaves (beside it, or over it on an
+ *  upright screen), its top a share down. */
+function wonBox(): PanelStyle {
+  const k = uiScales.ui;
+  const [w, h] = [innerWidth / k, innerHeight / k];
+  const panel = panelBox();
+  const shown = !document.querySelector('#chess .ch-box.ch-small');
+  const room = UPRIGHT() || !shown ? w : w - (panel.width as number) - (panel.margin as number) * 2;
+  const width = Math.min(WON_WIDTH, room - 24);
+  const tall = UPRIGHT() && shown ? h - (panel.maxHeight as number) - (panel.margin as number) : h;
+  return { position: 'absolute', inset: [Math.max(12, tall * WON_TOP), 'auto', 'auto', Math.max(12, (room - width) / 2)],
+    width, maxHeight: tall - 24, padding: [18, 22], gap: 10, alignItems: 'stretch' };
+}
+
+/** The popup of what a game won (Kenneth: "actually show a popup, where you get the gear, and you can hover over it
+ *  to see it"): a title, who was beaten, each thing won as a card (its icon, its name in its rarity's colour and what
+ *  it is, edged and glowing in that colour), a word that an item shows whole on the pointer over it, and Take it. */
+const WON: Sheet = [
+  { at: '.ch-won', hits: true, box: wonBox, text: { align: 'center' } },
+  { at: '.ch-won-title', text: () => ({ face: 'display', weight: 700, size: small() ? 22 : 30, line: 1.1, color: GOLD,
+    align: 'center', spacing: 1 }) },
+  { at: '.ch-won-said', box: { margin: 0 }, text: { size: 14, line: 1.35, color: INK, align: 'center' } },
+  { at: '.ch-won-items', flex: true, scrolls: true, box: { direction: 'column', gap: 8, overflow: 'scroll', minHeight: 0,
+    shrink: 1, padding: 2 } },
+  {
+    at: '.ch-won-item',
+    flex: true,
+    hits: true,
+    box: { direction: 'row', alignItems: 'center', gap: 12, padding: [8, 12], border: 1, minWidth: 0, shrink: 0 },
+    look: (element) => {
+      const c = cardColour(element);
+      return { fill: alpha(c, 0.1), border: c, radius: 4, shadow: { blur: 14, y: 0, color: alpha(c, 0.45) } };
+    },
+    hover: { look: { fill: 'rgba(255,231,176,.1)' } },
+  },
+  { at: '.ch-won-icon', flex: true, box: { width: WON_ICON, height: WON_ICON, shrink: 0 } },
+  { at: '.ch-won-icon svg', picture: [WON_ICON, WON_ICON] },
+  // (a curio's: a round gem in its colour)
+  { at: '.ch-won-icon.gem', box: { width: WON_ICON * 0.7, height: WON_ICON * 0.7, margin: WON_ICON * 0.15, border: 1 },
+    look: (element) => {
+      const c = cardColour(element.parentElement ?? element);
+      return { fill: [alpha(c, 0.95), alpha(c, 0.35)], border: '#000', radius: WON_ICON * 0.35 };
+    } },
+  { at: '.ch-won-text', flex: true, box: { direction: 'column', gap: 2, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
+  { at: '.ch-won-name', text: (element) => ({ face: 'display', weight: 700, size: 16, line: 1.2,
+    color: cardColour(element), align: 'start', anywhere: true }) },
+  { at: '.ch-won-what', text: { size: 12, line: 1.3, color: INK_DIM, align: 'start' } },
+  { at: '.ch-won-hint', box: { margin: 0 }, text: { size: 12, italic: true, color: INK_DIM, align: 'center' } },
+  { at: '.ch-won-row', flex: true, box: { direction: 'row', justify: 'center', minHeight: 40, shrink: 0 } },
+  { at: '.ch-won-ok', box: () => ({ padding: [9, 28], ...(TOUCH() ? { minHeight: finger(44) } : {}) }),
+    text: { size: 15, align: 'center' } },
+];
+
 /** The chess panel drawn by the engine from now on, the page's out of sight. */
 export function drawChess(): void {
-  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...SIDES, ...MOVES, ...FOOT]);
+  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...SIDES, ...MOVES, ...FOOT, ...WON]);
 }
 
 /** The panel's box on the screen as the sheet lays it out (css px), drawn or not yet: the room it leaves the view. */
