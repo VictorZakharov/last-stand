@@ -19,6 +19,7 @@ export default {
   },
   each(side, options) {
     const command = {
+      view: options.view,
       gear: options.gear,
       weapon: options.weapon,
       seconds: options.seconds,
