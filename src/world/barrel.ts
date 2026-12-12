@@ -5,16 +5,28 @@
 // boards set in from its rims, the rims' end grain round them; a lying keg a bung in its belly and a brass tap in its
 // head. Each barrel's look is its own by where it stands, the room's stream untouched. Its size is the old one's (0.62
 // m across at its belly, 0.8 tall), so the obstacles and what stands on a barrel stay.
-import { Geometry, Material, mergeGeometries, Mesh, Node, Vec2 } from '../engine/api/index.ts';
+// From #989's review (#1003): its hoops read as painted bands, no seam showed between its staves, and it barely stood
+// out from the walls in its dark corner. Each stave is now crowned, its edges sunk a few millimetres and shaded darker
+// (its vertices' colour), so a dark groove runs down each seam, and each its own shade of a paler oak; each hoop is a
+// band standing proud of the staves, its edges catching the light, with rivets, in an iron a shade lighter and less
+// rough than the room's. The staves are one material, their shades the vertices', so the barrels draw no more.
+import {
+  Attribute, Color, Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, Vec2,
+} from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { mulberry } from '../util';
 import type { Mats } from './rooms';
 import { woodTint } from './woodTint';
 
-/** the staves' woods: pale honey oak, a little of it a shade deeper, against the floor's and the walls' browns, under
- *  black hoops (in the rooms' oak, the barrels sank into the room, from play), and the heads a shade darker */
-const STAVE_TONES = [0xd8a466, 0xd8a466, 0xd8a466, 0xc89058];
-const HEAD_TONE = 0xb88450;
+/** the staves' shades, each stave one of them: pale honey oak, some a shade deeper or paler, against the floor's and the
+ *  walls' browns (in the rooms' oak, the barrels sank into the room, from play; at a third paler than the floor, still
+ *  "barely" out of their dark corner, #1003), and the heads a shade darker */
+const STAVE_TONES = [0xf4c890, 0xeec088, 0xf8d09a, 0xe8b880, 0xe0b07c].map((hex) => new Color(hex));
+const HEAD_TONE = 0xd8a468;
+/** the hoops' iron: lighter and less rough than the room's near-black iron, so a band's edges and rivets catch the light
+ *  (in the room's, the hoops read as bands painted on, #1003) */
+const HOOP_IRON = 0x4e4a46;
+const HOOP_ROUGH = 0.45;
 
 /** the barrel's half height, and its radius from its rim to its belly, by height (m) */
 const HALF = 0.4;
@@ -22,14 +34,25 @@ const HALF = 0.4;
 export const BARREL_HALF = HALF;
 const OUTLINE: readonly [number, number][] = [[0.24, -0.4], [0.272, -0.27], [0.295, -0.13], [0.31, 0], [0.295, 0.13],
   [0.272, 0.27], [0.24, 0.4]];
-/** its staves, and the share of each one's turn its board fills (the rest the dark between) */
+/** its staves, the share of each one's turn its board fills (the rest the dark between), the steps across each, and how
+ *  far its edges are sunk below its middle (m: a crowned stave, so its seams read as grooves, #1003) */
 const STAVES = 18;
-const BOARD = 0.965;
+const BOARD = 0.955;
+const STAVE_STEPS = 6;
+const CROWN = 0.005;
+/** how much darker a stave is at its edges (its colour's share taken off there, eased in over the last steps) */
+const SEAM_SHADE = 0.5;
 /** how far its heads are set in from its rims (m) */
 const CHIME = 0.018;
 /** its hoops: where up it each one sits, and how wide it is (m) */
 const HOOPS = [-0.355, -0.27, -0.13, 0.13, 0.27, 0.355];
-const HOOP_WIDE = 0.028;
+const HOOP_WIDE = 0.032;
+/** how far a hoop stands proud of its staves' outline, how far its inside is sunk into them (m), and its rivets: how
+ *  many round it, and their heads' radius */
+const HOOP_PROUD = 0.008;
+const HOOP_IN = 0.003;
+const RIVETS = 3;
+const RIVET_R = 0.0055;
 
 /** the barrel's radius at height `y` (its outline's, between its points) */
 export function barrelRadiusAt(y: number): number {
@@ -48,36 +71,95 @@ function seedAt(x: number, y: number, z: number): number {
   return Math.floor(Math.abs(x * 7919 + y * 104729 + z * 1299709)) + 17;
 }
 
-/** The staves, grouped by the wood each is: pale honey oak, some a shade deeper or paler. */
-function staves(M: Mats, rng: () => number): Map<Material, Geometry[]> {
-  const woods = STAVE_TONES.map((tone) => woodTint(M.oak, tone));
-  const byWood = new Map<Material, Geometry[]>();
-  const each = (Math.PI * 2) / STAVES;
+/** the staves' wood, one a room's oak: its maps, white, its shades the vertices' */
+const staveWoods = new WeakMap<LitMaterial, LitMaterial>();
+function staveWood(M: Mats): LitMaterial {
+  let wood = staveWoods.get(M.oak);
+  if (!wood) {
+    // (a copy as `woodTint` makes one, its maps shared)
+    wood = M.oak.clone();
+    wood.color.setHex(0xffffff);
+    wood.vertexColors = true;
+    staveWoods.set(M.oak, wood);
+  }
+  return wood;
+}
+
+/** The staves: pale honey oak, each its own shade, darker at its edges. */
+function staves(rng: () => number): Geometry[] {
+  const each = (Math.PI * 2) / STAVES, all: Geometry[] = [];
   for (let k = 0; k < STAVES; k++) {
     // (each board a little proud or sunk, as staves are bent and set by hand)
     const out = 1 + (rng() - 0.5) * 0.02;
     const points = OUTLINE.map(([r, y]) => new Vec2(r * out, y));
-    const stave = shapes.lathe(points, 2, k * each, each * BOARD);
+    const stave = shapes.lathe(points, STAVE_STEPS, k * each, each * BOARD);
+    crowned(stave, points.length);
     // (its slice of the wood's map round the barrel, as the one lathe it was had it: each stave the whole map across its
     // 6 cm, the grain blurred to a flat dark)
     const uv = stave.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i) * BOARD) / STAVES);
-    const wood = woods[Math.floor(rng() * woods.length)];
-    if (!byWood.has(wood)) byWood.set(wood, []);
-    byWood.get(wood)!.push(stave);
+    shaded(stave, STAVE_TONES[Math.floor(rng() * STAVE_TONES.length)], points.length);
+    all.push(stave);
   }
-  return byWood;
+  return all;
 }
 
-/** the dark between the staves: the barrel's outline a little in, a lathe of its own */
+/** A stave's colour: its shade, darker toward its edges (the seams) by `SEAM_SHADE`, eased in over its outer steps. */
+function shaded(stave: Geometry, tone: Color, rows: number): void {
+  const colours = new Float32Array(stave.attributes.position.count * 3), shade = new Color();
+  for (let i = 0; i <= STAVE_STEPS; i++) {
+    const across = Math.abs((2 * i) / STAVE_STEPS - 1);
+    shade.copy(tone).multiplyScalar(1 - SEAM_SHADE * across ** 4);
+    for (let j = 0; j < rows; j++) shade.toArray(colours, (i * rows + j) * 3);
+  }
+  stave.setAttribute('color', new Attribute(colours, 3));
+}
+
+/** A stave's lathe (`STAVE_STEPS` across, `rows` up) crowned: each point sunk toward the axis by `CROWN` times the
+ *  cube of how far across from its middle it is (flat across its face, turning down at its edges), and its normals made
+ *  again from its faces, so its edges turn away and the seam between two staves is a groove. */
+function crowned(stave: Geometry, rows: number): void {
+  const position = stave.attributes.position;
+  for (let i = 0; i <= STAVE_STEPS; i++) {
+    const across = (2 * i) / STAVE_STEPS - 1, sink = CROWN * Math.abs(across) ** 3;
+    for (let j = 0; j < rows; j++) {
+      const k = i * rows + j, x = position.getX(k), z = position.getZ(k), r = Math.hypot(x, z);
+      position.setXYZ(k, x * (r - sink) / r, position.getY(k), z * (r - sink) / r);
+    }
+  }
+  stave.computeVertexNormals();
+  // (outward, whichever way its faces wind: the lathe's own normals were out from its axis)
+  const normal = stave.attributes.normal, middle = Math.floor(STAVE_STEPS / 2) * rows + Math.floor(rows / 2);
+  const out = normal.getX(middle) * position.getX(middle) + normal.getZ(middle) * position.getZ(middle);
+  if (out >= 0) return;
+  for (let k = 0; k < normal.count; k++) normal.setXYZ(k, -normal.getX(k), -normal.getY(k), -normal.getZ(k));
+}
+
+/** the dark between the staves: the barrel's outline in behind their sunk edges, a lathe of its own */
 function between(): Geometry {
-  return shapes.lathe(OUTLINE.map(([r, y]) => new Vec2(r - 0.006, y)), STAVES);
+  return shapes.lathe(OUTLINE.map(([r, y]) => new Vec2(r - 0.009, y)), STAVES);
 }
 
-/** a hoop at `y`: a flat iron band over the staves, as wide as `HOOP_WIDE`, following the bulge */
+/** a hoop at `y`: an iron band standing proud of the staves, as wide as `HOOP_WIDE` and following the bulge, its top
+ *  and foot edges square (each side's normal held by a point a hair from its corner), so they catch the light */
 function hoop(y: number): Geometry {
-  const below = radiusAt(y - HOOP_WIDE / 2) + 0.006, above = radiusAt(y + HOOP_WIDE / 2) + 0.006;
-  return shapes.cylinder(above, below, HOOP_WIDE, STAVES, 1, true).translate(0, y, 0);
+  const y0 = y - HOOP_WIDE / 2, y1 = y + HOOP_WIDE / 2, edge = 0.0015;
+  const out = (at: number) => radiusAt(at) + HOOP_PROUD, inside = (at: number) => radiusAt(at) - HOOP_IN;
+  const profile = [
+    new Vec2(inside(y0), y0), new Vec2(out(y0), y0), new Vec2(out(y0 + edge), y0 + edge),
+    new Vec2(out(y) + 0.0012, y), new Vec2(out(y1 - edge), y1 - edge), new Vec2(out(y1), y1),
+    new Vec2(inside(y1), y1),
+  ];
+  return shapes.lathe(profile, STAVES * 2);
+}
+
+/** a hoop's rivets: round heads on its face, spaced round it from `turn` */
+function rivets(y: number, turn: number): Geometry[] {
+  const r = radiusAt(y) + HOOP_PROUD + 0.0012;
+  return Array.from({ length: RIVETS }, (_, k) => {
+    const at = turn + (k / RIVETS) * Math.PI * 2;
+    return shapes.sphere(RIVET_R, 6, 4).scale(1, 1, 0.6).rotateY(at).translate(Math.sin(at) * r, y, Math.cos(at) * r);
+  });
 }
 
 /** a head at the end `end` (1 up, -1 down): a disc set in from the rim, the joints of its boards across it */
@@ -112,10 +194,10 @@ function fittings(): { bung: Geometry; tap: Geometry[] } {
 
 /** One mesh of `parts` merged, casting and taking shadows, added to `into`. */
 function addMerged(into: Node, parts: Geometry[], material: Material): void {
-  // (each part's own attributes: merged, a lathe's and a box's must match)
+  // (each part's own attributes: merged, a lathe's and a box's must match; the staves' colours kept)
   const plain = parts.map((part) => (part.index ? part.toNonIndexed() : part));
   for (const part of plain) for (const name of Object.keys(part.attributes)) {
-    if (name !== 'position' && name !== 'normal' && name !== 'uv') part.deleteAttribute(name);
+    if (name !== 'position' && name !== 'normal' && name !== 'uv' && name !== 'color') part.deleteAttribute(name);
   }
   const mesh = new Mesh(mergeGeometries(plain), material);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -137,9 +219,11 @@ export function barrel(g: Node, M: Mats, x: number, y: number, z: number, lying 
   const own = new Node();
   own.rotation.y = rng() * Math.PI * 2;
   b.add(own);
-  for (const [wood, parts] of staves(M, rng)) addMerged(own, parts, wood);
+  addMerged(own, staves(rng), staveWood(M));
   addMerged(own, [between()], M.dark);
-  addMerged(own, HOOPS.map(hoop), M.iron);
+  // (the iron a tint of the room's, as the woods are: one material shared by every barrel)
+  const iron = woodTint(M.iron, HOOP_IRON, HOOP_ROUGH);
+  addMerged(own, [...HOOPS.map(hoop), ...HOOPS.flatMap((y) => rivets(y, rng() * Math.PI * 2))], iron);
   const ends = [head(-1), head(1)];
   addMerged(own, [...ends.map((end) => end.boards), ...rims()], woodTint(M.oak, HEAD_TONE));
   addMerged(own, ends.flatMap((end) => end.joints), M.dark);
