@@ -1001,9 +1001,12 @@ export class LegIK {
    * to 40% uneven, now and then a gallop.
    */
   get cadence(): number {
-    if (IK && this.rust) return this.rust.cadence;
-    return IK && this.moving ? this.acrossK : 1;
+    if (!IK) return 1;
+    return this.tempo * (this.rust ? this.rust.cadence : this.moving ? this.acrossK : 1);
   }
+
+  /** A model's shorter or longer steps at the same ground speed, applied before the next stride. */
+  tempo = 1;
 
   /** The feet as the engine left them, for what the game and the lab read of them (`feet`): their state, place,
    *  turn, stance, a stride's landing and progress and the lab's notes; and the frame's plan the lab reads. */

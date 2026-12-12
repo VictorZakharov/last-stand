@@ -243,6 +243,7 @@ const BRACE_TIME = 0.35;
 /** how long the free arm takes to drive its palm into the portal from where drawing it left the arm gathered (s): a
  *  thrust, but not one frame's (taken at once, the hand went 21 cm and the elbow 12 in a frame, `lab hall`) */
 const THRUST_TIME = 0.1;
+const ROBE_STEP = tunable('robeStep', { pace: 1.04, wheel: 0.24, sink: 0.036, bob: 0.051 });
 const REST_FEET = [0.14, 0.06, 0.22, -0.14, -0.05, -0.35], CAST_FEET = [0.13, 0.2, 0.15, -0.13, -0.1, -0.45];
 const SLAM_FEET = [0.2, 0.06, 0.4, -0.2, -0.04, -0.4], AIM_FEET = [0.13, -0.04, 0.35, -0.12, 0.14, -0.05], LANCE_FEET = [0.15, 0.36, 0.05, -0.19, -0.3, -0.75],
   // (the lance from the right hand, with no staff: the same stride set on the other side)
@@ -738,6 +739,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   tunicSkirt.position.y = 0.03; tunicSkirt.castShadow = tunicSkirt.receiveShadow = true;
   j.hips.add(tunicSkirt);
   const legs = new LegIK(j);
+  let facing = 0, wheel = 0;
   /** smooths every cut between poses: an action starting, restarting or ending */
   const fade = new PoseFade(j);
   let lastName = '', lastK = 1;
@@ -1213,6 +1215,15 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     const move = st.move;
     const dir = st.moveDir ?? 1;
 
+    // Shorten the steps under the robe. On a reversal, turn on quick steps instead of
+    // stranding a boot behind the hips as the staff and shoulders come round.
+    const yaw = j.root.rotation.y, delta = yaw - facing;
+    const speed = dt > 0 ? Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) / dt : 0;
+    facing = yaw;
+    wheel = move > 0 && st.dead < 0 ? damp(wheel, smooth(clamp((speed - 2) / 5, 0, 1)), 16, dt) : 0;
+    legs.tempo = 1 + (ROBE_STEP.pace - 1) * runShareOf(move) + ROBE_STEP.wheel * wheel;
+    j.body.position.y -= ROBE_STEP.sink * move;
+
     // base stance: staff held at the side, slightly forward
     idle(j, t, 1 - move * 0.6);
     // at rest: the weight on one leg, the other easy (the hips tipping and the shoulders answering them),
@@ -1233,7 +1244,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // bobbed 25 cm up and down at each stride)
     const staffSwing = 0.35 * (1 - 0.45 * runShareOf(move)), staffElbow = 1 - runShareOf(move);
     // (with no staff both arms swing and pump as the free one does)
-    walkCycle(j, st.phase, move, { stride: 0.5, knee: 0.95, arm: armed ? staffSwing : 0.35, armL: 0.35, bob: 0.07, dir, run: true, pump: armed ? 0 : 1, pumpL: 1, elbowSwing: armed ? staffElbow : 1, elbowSwingL: 1 });
+    walkCycle(j, st.phase, move, { stride: 0.5, knee: 0.95, arm: armed ? staffSwing : 0.35, armL: 0.35, bob: ROBE_STEP.bob, dir, run: true, pump: armed ? 0 : 1, pumpL: 1, elbowSwing: armed ? staffElbow : 1, elbowSwingL: 1 });
     // (and at a run bent further, the staff carried higher: hanging as at a walk, its foot met the ground behind him at
     // the back of each swing)
     const staffRun = fp ? 0 : runShareOf(move);
@@ -1533,7 +1544,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     layBook(floorW * floorW * (3 - 2 * floorW));
     // (the free hand on his thigh, the staff stood on the floor in the other; on the floor both on his knees, the staff
     // laid down)
-    st.look?.();
+    // In the lance brace he already looks along the casting arm. Let tracking take over
+    // as he unwinds, or a nearby foe can turn his head another 50 degrees on top of that.
+    st.look?.(1 - ramp(Math.abs(j.neck.rotation.y), 0.22, 0.68));
     const staffDown = st.sit && onFloor(st.sit) ? satBy(st.sit) : 0;
     // (his drinking hand let go of his thigh as the mug comes out, last frame's: rested, he drank sat from nothing)
     restHands(j, st.sit, [0], undefined, 0, undefined, 1, freeHands(0, flaskOut));
@@ -1665,7 +1678,10 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         if (lit !== crystal) { m.color.lerp(WHITE, 0.14); m.emissive.lerp(WHITE, 0.14); }
       }
     },
-    reset: () => { legs.reset(); fade.reset(); for (const c of cloths) c.reset(); hood.reset(); },
+    reset: () => {
+      legs.reset(); wheel = 0; facing = j.root.rotation.y; legs.tempo = 1;
+      fade.reset(); for (const c of cloths) c.reset(); hood.reset();
+    },
     firstPerson: (on) => { fp = on; },
     dispose() {
       kit.dispose();
