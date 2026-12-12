@@ -19,6 +19,7 @@ import { otherStore, placeBanked, splitOldStore, type StoreId } from './stores';
 import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove, unbind these lines only
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
 import { seedPr1352Homestead } from './pr1352Homestead'; // PR 1352's Homestead seed: to remove, unbind these lines only
+import { seedPr1384Gear } from './pr1384Gear'; // PR 1384's wardrobe
 import { seedPr1302Gear } from './pr1302Gear'; // PR 1302's test gear: to remove, unbind these lines only
 import { seedPr1349Stash } from './pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import type { Item, Profile, Slot } from '../types';
@@ -61,6 +62,7 @@ function fresh(classId: string): Profile {
   seedPr1302Gear(p, true); // PR 1302's test gear
   seedPr1349Stash(p, true); // PR 1349's test stash
   seedPr1352Homestead(p); // PR 1352's Homestead seed
+  seedPr1384Gear(p, true); // PR 1384's wardrobe
   return p;
 }
 
@@ -135,6 +137,7 @@ export function loadProfile(classId: string): Profile {
       if (seedPr1302Gear(loaded, false)) saveProfile(loaded); // PR 1302's test gear
       if (seedPr1349Stash(loaded, false)) saveProfile(loaded); // PR 1349's test stash
       if (seedPr1352Homestead(loaded)) saveProfile(loaded); // PR 1352's Homestead seed
+      if (seedPr1384Gear(loaded, false)) saveProfile(loaded); // PR 1384's wardrobe
       return loaded;
     }
     if (classId === 'mage' && saveSlot() === 1) {
