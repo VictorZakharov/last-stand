@@ -415,6 +415,8 @@ export class MinimapGpu {
         const e = enemies[i];
         if (!e.alive || e.ally) continue;
         if (within !== null && hero && Math.hypot(e.pos.x - hero.x, e.pos.z - hero.z) > within) continue;
+        // (Invisible Threat's foes no dot: hidden on the field, they'd be found by the map, `Enemy.unseen`)
+        if (e.unseen && !e.boss) continue;
         const mx = (e.pos.x - this.middleX) * S;
         const mz = (e.pos.z - this.middleZ) * S;
         const dx = (mx * cos - mz * sin) * toPanel;

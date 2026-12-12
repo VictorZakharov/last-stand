@@ -179,6 +179,10 @@ export interface EnemyOpts {
 
 let nextId = 1;
 
+/** Invisible Threat's foes (`Enemy.unseen`): how much of each is dissolved away (the noise's share, 0 to 1), and its
+ *  holes' edge, a dim grey barely lit, where the shades' cyan glowed */
+const UNSEEN = { dissolve: 0.76, edge: 0x3a4652, glow: 0.12 };
+
 /** An angle turned towards `to` by at most `most` (rad), the short way round. */
 function turnAtMost(from: number, to: number, most: number): number {
   const off = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -198,6 +202,10 @@ export class Enemy {
    *  waves as the player sees them, for performance); outside a training round always (the tutorial's sparring
    *  shade, a developer's spawn) */
   readonly ghostly: boolean;
+  /** all but gone, Invisible Threat's (data/challenges.ts `unseen`): most of the shade dissolved, no frost or glowing
+   *  edge to give it away, no shadow and no dot on the minimap; a blow's flash shows it. From play, Kenneth's
+   *  screenshot of a run, "Was this not fixed or something?": as the training's shades, its foes were plain to see. */
+  readonly unseen: boolean;
   /** stands in for a hero in a duel (entities/rival.ts): no foe of the fight's, never reported as one */
   readonly standIn: boolean;
   readonly boss: boolean;
@@ -465,6 +473,7 @@ export class Enemy {
     // (a challenge's foes as it makes them: bigger, tougher, quicker, data/challenges.ts)
     const rules = training ? challengeRules() : null;
     this.blowShare = rules?.taken ?? 1;
+    this.unseen = this.ghostly && !!rules?.unseen;
     // (a guard is a lesser body of its kind, scaled down whole: its crowd draws its joints' matrices as placed)
     const size = (hero ? HERO.scale : 1) * asGuard.size * (rules?.size ?? 1);
     this.id = id ?? nextId++;
@@ -526,7 +535,7 @@ export class Enemy {
     // The rising branch skips updateLooks: set the projection before its first crowd row or draw.
     if (this.ghostly && !def.dummy) {
       this.applyProjection();
-      model.kit.u.uFrozen.value = 0.35;
+      model.kit.u.uFrozen.value = this.unseen ? 0 : 0.35;
     }
     this.height = model.height * size;
     obj.name = typeId;   // names show up in the perf report
@@ -1034,8 +1043,8 @@ export class Enemy {
 
   /** Projection uniforms are shared by the initial spawn and the later combat updates. */
   private applyProjection(): void {
-    this.model.kit.u.uDissolve.value = Math.max(0.28, this.model.kit.u.uDissolve.value);
-    this.model.kit.u.uEdge.value.set(0x67edff).multiplyScalar(0.18);
+    this.model.kit.u.uDissolve.value = Math.max(this.unseen ? UNSEEN.dissolve : 0.28, this.model.kit.u.uDissolve.value);
+    this.model.kit.u.uEdge.value.set(this.unseen ? UNSEEN.edge : 0x67edff).multiplyScalar(this.unseen ? UNSEEN.glow : 0.18);
   }
 
   private updateLooks(dt: number, t: number, frozen: boolean): boolean {
@@ -1060,7 +1069,7 @@ export class Enemy {
     const projection = this.ghostly && this.type !== 'dummy';
     if (this.def.evade) this.model.kit.u.uDissolve.value = this.goneTo ? 1 : this.forming / BLINK_FORM;
     if (projection) this.applyProjection();
-    this.model.kit.u.uFrozen.value = damp(this.model.kit.u.uFrozen.value, frozen ? 1 : projection ? 0.35 : this.chill > 0 ? 0.35 : 0, 10, dt);
+    this.model.kit.u.uFrozen.value = damp(this.model.kit.u.uFrozen.value, frozen ? 1 : projection ? (this.unseen ? 0 : 0.35) : this.chill > 0 ? 0.35 : 0, 10, dt);
     this.model.kit.u.uHit.value = this.hitT;
     this.fxFrozen = this.model.kit.u.uFrozen.value;
     this.fxDissolve = this.model.kit.u.uDissolve.value;
