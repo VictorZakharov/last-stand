@@ -14,7 +14,7 @@ import { engravedSteel, embroidered, projectUV, steelRegion } from '../../core/e
 import { buildHumanoid, joint, part, resetPose, walkCycle, idle, heroFall, pulse, ramp, groundFeet, reachArm, runShareOf, disposeGeometries } from './rig';
 import { Sculpt, stripRig, limb, lathe } from './shapes';
 import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist';
-import { taperTube, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
+import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
 import { headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
 import { EYE } from './face';
 import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin } from './hands';
@@ -29,6 +29,7 @@ import { curve, PoseFade, type Keys } from './motion';
 import { onTunic, tunicFront, tunicCutSteps, armholeEdge, neckHem, necklineBack, outOfTunic, tunicNormal, SetInShoulders, ARMHOLE, WAIST, type ArmBlend } from './tunic';
 import { buildFlask, drink, drinkUp, holdFlask } from './flask';
 import { HoodCloth, evenly, spaced } from './hood';
+import { braid, clasp, faceCape, faceSkirt, lozenge, mantle } from './mageRegalia';
 import { Dye } from './dye';
 import { ItemGlows } from './itemGlow';
 import { SCHOOLS } from '../../data/schools';
@@ -318,7 +319,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // the grimoire: dark tooled leather over its boards, its pages old paper
   const tome = kit.std({ color: 0x4e2c18, roughness: 0.7, ...tex(leatherMaps(), 3, 2.4) });
   const paper = kit.std({ color: 0xb8a882, roughness: 1, ...tex(clothMaps(), 4, 0.6) });
-  const linen = kit.rim({ color: 0x9a8e76, roughness: 1, ...tex(clothMaps(), 1, 0.7) }, 0x6a6050, 0.25);
+  const welt = kit.std({ color: 0x92633d, roughness: 0.78 });
   yield;
   // the boots: worn, oiled dark brown leather on darker soles, as the sheet's
   const boot = kit.std({ color: 0x4a2c1c, roughness: 1, ...pbrMaterialMaps(oiled(), 1) });
@@ -504,7 +505,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     {
       // (closed into a roll with its inside, back down within it: an open band showed its culled inside under it, the
       // world seen through the sleeve, when the elbow bent past a right angle)
-      const cuff = lathe([[0.059, -0.03], [0.0635, -0.027], [0.065, -0.012], [0.065, 0.012], [0.0635, 0.024], [0.06, 0.027], [0.054, 0.026], [0.051, -0.028], [0.059, -0.03]], lod(40, 20));
+      const cuff = lathe([[0.059, -0.03], [0.0635, -0.027], [0.065, -0.012], [0.065, 0.012], [0.0635, 0.024], [0.06, 0.027], [0.054, 0.026], [0.051, -0.028], [0.059, -0.03]], lod(32, 18));
       const p = cuff.attributes.position, phase = s > 0 ? 0 : 1.3;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z);
@@ -515,11 +516,11 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       cuff.computeVertexNormals();
       S.add(scaleUV(cuff, 4, 1), sleeve, el, [0, 0.004, 0]);
       for (const [y, r] of [[-0.026, 0.0615], [0.031, 0.0605]] as const) {
-        S.add(shapes.torus(r, 0.004, lod(6, 4), lod(40, 20)).rotateX(Math.PI / 2), sleeve, el, [0, y, 0]);
+        S.add(shapes.torus(r, 0.004, lod(5, 4), lod(28, 16)).rotateX(Math.PI / 2), sleeve, el, [0, y, 0]);
       }
     }
     yield;
-    S.add(belt(0.064, 0.064, -0.17, 0.022, 0.005, 0, 16), leather, sh);
+    S.add(belt(0.064, 0.064, -0.17, 0.022, 0.005, 0, 10), leather, sh);
     S.add(buckle(0.018, 0.022, 0.004), brass, sh, [s * 0.066, -0.17, 0], [0, s * Math.PI / 2, 0]);
     // the forearm, from under the roll to the wrist, and its runes over it
     // (flattened to the wrist and its end inside the palm, as the warrior's: `wrist.ts`)
@@ -544,7 +545,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     };
     for (const y of [-0.16, -0.235]) {
       const r = bracerAt(y) + 0.003;
-      H.add(belt(r, r, y, 0.012, 0.004, 0, 14), beltLeather, el);
+      H.add(belt(r, r, y, 0.012, 0.004, 0, 10), beltLeather, el);
       H.add(buckle(0.014, 0.016, 0.003), brass, el, [s * (r + 0.003), y, 0], [0, s * Math.PI / 2, 0]);
     }
     // the gloves' cuff over the wrist onto the heel of the hand, bending with it as the ranger's does (`wristBent`), its
@@ -587,17 +588,18 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   }
 
   yield;
-  // --- the belts: a broad one at the waist with a square brass buckle, a second slung across the hips, and the grimoire
+  // --- the belts: a broad one at the waist with a tapered brass buckle, a second slung across the hips, and the grimoire
   // hanging from it at his left hip on a brass chain
-  S.add(belt(0.166, 0.143, 0.02, 0.06, 0.012), beltLeather, j.spine);
-  for (const y of [-0.006, 0.046]) {
-    const ring = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * TAU; return V(Math.sin(a) * 0.174, y, Math.cos(a) * 0.151); });
-    S.add(stitches(ring, 0.006, 0.004, 0.0013, true), linen, j.spine);
+  S.add(belt(0.166, 0.143, 0.02, 0.06, 0.012, 0, 16), beltLeather, j.spine);
+  if (finest()) for (const y of [-0.006, 0.046]) {
+    const ring = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * TAU; return V(Math.sin(a) * 0.1785, y, Math.cos(a) * 0.1555); });
+    // Raised edges hold up at game distance. Thousands of separate stitches disappeared even in the Hall.
+    S.add(taperTube([...ring, ring[0]], () => 0.0019, lod(48, 22), 4), welt, j.spine);
     yield;
   }
   yield;
   // (its buckle a broad brass frame with a prong; the belt's end through it, held by a leather keeper, with its holes)
-  S.add(buckle(0.076, 0.07, 0.01), brass, j.spine, [0, 0.02, 0.158]);
+  clasp(S, j.spine, brass);
   S.add(shapes.box(0.042, 0.006, 0.006), brass, j.spine, [-0.012, 0.02, 0.166]);
   const onWaist = (a: number, out: number, y = 0.02) => V(Math.sin(a) * (0.166 + out), y, Math.cos(a) * (0.143 + out));
   S.add(strap(Array.from({ length: 8 }, (_, k) => onWaist(0.04 + k * 0.08, 0.009)), 0.048, 0.007), beltLeather, j.spine);
@@ -613,8 +615,14 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const slung = (a: number, out = 0, dy = 0) =>
     V(Math.sin(a) * (0.185 + out), -0.01 - 0.05 * Math.sin(a + 0.6) - 0.02 * Math.cos(a) + dy, Math.cos(a) * (0.17 + out));
   const around = (out = 0, dy = 0) => Array.from({ length: 36 }, (_, k) => slung((k / 36) * TAU, out, dy));
-  S.add(strap(around(), 0.05, 0.01, true), beltLeather, sling);
-  for (const dy of [-0.02, 0.02]) S.add(stitches(around(0.006, dy), 0.005, 0.0035, 0.0011, true), linen, sling);
+  S.add(strap(around(), 0.05, 0.01, true, undefined, 40), beltLeather, sling);
+  if (finest()) for (const dy of [-0.02, 0.02]) {
+    const rim = around(0.0105, dy);
+    S.add(taperTube([...rim, rim[0]], () => 0.0017, lod(44, 22), 4), welt, sling);
+  }
+  for (const a of [-2.6, -1.4, -0.75, 0.06, 0.62, 1.65, 2.65]) {
+    S.add(stud(0.005), brass, sling, slung(a, 0.0105).toArray(), [0, a, 0]);
+  }
   S.add(buckle(0.06, 0.062, 0.009), brass, sling, slung(-0.35, 0.008).toArray(), [0, -0.35, -0.24]);
   const book = new Node();
   sling.add(book);
@@ -710,9 +718,14 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // (from the coat's waist under the broad belt, hanging near straight to below the knee, in a few broad folds, as Codex
   // measured it against the reference photos: from 20 cm out, wider than the waist, its top stood proud of the body,
   // flared to 31 cm it read as a bell, and its fifteen folds and brass hem as a pleated skirt)
-  const over = new Skirt({ r0: 0.162, r1: 0.255, len: 0.68, depth: 0.84, folds: 8, foldAmp: 0.03, rows: 12, trim: 0.03, radial: 72, flare: 0.6, slit: { from: 0.45, gap: 0.05 }, hem: (a) => slit(a, 0.02, 0.06) + 0.03 * (1 - Math.cos(a)) * 0.5 });
+  const hemRadius = 0.255, coatLength = 0.68, radial = 72, bodyRows = 12;
+  const over = new Skirt({ r0: 0.162, r1: hemRadius, len: coatLength, depth: 0.84, folds: 8, foldAmp: 0.03,
+    rows: bodyRows, trim: 0.03, radial, flare: 0.6, slit: { from: 0.45, gap: 0.05 }, hem: (a) => slit(a, 0.02, 0.06) + 0.03 * (1 - Math.cos(a)) * 0.5 });
+  faceSkirt(over.geo, radial, bodyRows, hemRadius, coatLength);
+  const skirt = kit.rim({ color: 0x681c22, roughness: 1, vertexColors: true, ...pbrMaterialMaps(woolMaps(), [5, 2.3], 1.2) }, 0x7a2a2a, 0.3);
+  const border = kit.std({ map: braid(), roughness: 0.79 });
   const skirts: Mesh[] = [];
-  for (const [sk, mats] of [[over, [coat, coat]], [over, [lining, lining]]] as const) {
+  for (const [sk, mats] of [[over, [skirt, border]], [over, [lining, lining]]] as const) {
     const m = new Mesh(sk.geo, mats.length > 1 ? [...mats] : mats[0]);
     m.position.y = 0.03; m.castShadow = m.receiveShadow = true;
     j.hips.add(m); skirts.push(m);
@@ -813,9 +826,17 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const mouth = new Node(); mouth.name = 'mouth'; head.group.add(mouth); toGroup(0, 50, 112, mouth.position);
   buildNeck(j.neck, kit, look.who, j.P.neckL, j.head);
   const hat = new Node(); hat.name = 'hat'; head.group.add(hat); hat.visible = false;
+  // The mantle is pinned to the chest while the brow fastener turns with the head.
+  const wrap = new Node();
+  j.chest.add(wrap);
+  wrap.visible = false;
+  const finery = new Sculpt();
+  finery.add(mantle(), coatD, wrap);
+  const bezel = kit.std({ color: 0xf0ac50, metalness: 0.6, roughness: 0.45, vertexColors: true });
+  finery.add(lozenge(0.074), bezel, wrap, [0, 0.234, 0.17], [-0.14, 0, 0]);
   let hood: HoodCloth;
   /** how deep the hood's shade on the face (the forehead and the eyes; `Head.shade`) */
-  const HOOD_SHADE = 0.78;
+  const HOOD_SHADE = 0.46;
   /** how far the capelet lies off the coat's body at the least (m): over the harness's straps (their outer face 1.3-1.6
    *  cm off the coat; walking, their tops came through it behind at 1.8, and in front at 2 under the rim's foot drawn
    *  in round the collar), in front and crossing his back, bridging
@@ -858,6 +879,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // (lined in its own wool, as the reference's: turned back at the rim a finger wide and lit there, a deep red further
   // in. In the shirt's charcoal, opened wide round the face, it read as a grey hole in the studio and a flat black one
   // in the forest; in a dark brownish red, a grey void)
+  const hoodWool = kit.rim({ color: 0x681c22, roughness: 1, ...pbrMaterialMaps(woolMaps(), [4, 2], 1.2), side: DoubleSide }, 0x7a2a2a, 0.3);
   const hoodLining = kit.rim({ color: 0x681c22, roughness: 1, ...tex(woolMaps(), 1, 1.2), side: BackSide, vertexColors: true }, 0x6a2228, 0.05);
   {
     // as the owner's reference has it (`.tmp/references/hood/chatgpt`): two panels sewn over the top of the head and down
@@ -929,6 +951,10 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // the arch came to a point)
     const roundTop = (line: Vec3[]) => V3(-line[1].x, line[1].y, line[1].z);
     const alongLines = (lines: Vec3[][], round = -1) => lines.map((line, k) => evenly(line, k === round ? roundTop(line) : reflect(line[0], line[1]), reflect(line[line.length - 1], line[line.length - 2]), LINE));
+    const brow = inE(0, 0.688, 0.548);
+    finery.add(lozenge(0.024), bezel, hat, [brow.x, brow.y, brow.z], [-0.48, 0, 0]);
+    finery.build();
+    yield;
     const hoodAlong = alongLines(hoodLines, 0), capeAlong = alongLines(capeLines);
     const rows: Vec3[][] = [];
     for (let r = 0; r <= nv; r++) {
@@ -992,7 +1018,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     const share = (_u: number, v: number) => (v > NECK ? 1 : below(v));
     hood = new HoodCloth({
       // (the outside on both sides: where it folds over, wool)
-      joint: hat, shape, body: { joint: j.chest, share }, capelet: NECK, nu, nv, hold, outer: coatD, lining: hoodLining, thick: 0.004,
+      joint: hat, shape, body: { joint: j.chest, share }, capelet: NECK, nu, nv, hold, outer: hoodWool, lining: hoodLining, thick: 0.004,
       // (light reaches its lining through the opening alone: lit along the band turned back at the rim, darker a little
       // way in and under the capelet, the reference's shadow; lit evenly, it read as a pale grey hole round the face)
       shade: (u, v) => (v > NECK ? 0.5 : lerp(1, 0.4, smooth(u01((Math.min(u, 1 - u) - FACING) / 0.12)))),
@@ -1021,6 +1047,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         ]),
       ],
     });
+    faceCape(hood.meshes[0], hoodWool, border);
   }
 
   yield;
@@ -1041,7 +1068,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // (the haft wandering a little and knotted along its length, its grain twisted round it)
     for (let k = 0; k <= 20; k++) { const y = -0.52 - GRIP + k * 0.088; pts.push(V(Math.sin(k * 0.9) * 0.003, y, Math.cos(k * 1.3) * 0.003)); }
     const knots = (t: number) => 1 + 0.1 * Math.sin(t * 46) + 0.12 * Math.exp(-(((t - 0.33) / 0.02) ** 2)) + 0.14 * Math.exp(-(((t - 0.71) / 0.025) ** 2));
-    const haft = taperTube(pts, (t) => 0.033 * (1 - t * 0.15) * knots(t), lod(80, 30), lod(12, 8)), hq = haft.attributes.position;
+    const haft = taperTube(pts, (t) => 0.033 * (1 - t * 0.15) * knots(t), lod(60, 30), lod(10, 8)), hq = haft.attributes.position;
     for (let i = 0; i < hq.count; i++) {
       const x = hq.getX(i), y = hq.getY(i), z = hq.getZ(i), a = Math.atan2(x, z);
       const k = 1 + 0.06 * Math.sin(a * 5 + y * 9) + 0.03 * Math.sin(a * 9 - y * 23);
@@ -1051,7 +1078,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     w.add(scaleUV(haft, 2, 8), wood, staff);
     // engraved gold bands, a pair at the hand and singles along it, a gold ferrule at the foot
     for (const y of [-0.47, 0.02, 0.1, 0.62, 0.96, 1.02]) {
-      const ring = lathe([[0.036, -0.022], [0.04, -0.016], [0.04, 0.016], [0.036, 0.022]], lod(20, 12));
+      const ring = lathe([[0.036, -0.022], [0.04, -0.016], [0.04, 0.016], [0.036, 0.022]], lod(16, 10));
       projectUV(ring, steelRegion('chest'), (x, y, z) => [Math.atan2(x, z) / TAU + 0.5, 0.4 + (y + 0.022) / 0.044 * 0.2]);
       w.add(ring, goldE, staff, [0, y - GRIP, 0]);
     }
@@ -1065,7 +1092,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         const t = q / 14, out = Math.sin(t * Math.PI) ** 0.85 * 0.1 + 0.018 * (1 - t) ** 2;
         prong.push(V(p * out, 1.11 - GRIP + t * 0.42, 0.012 * Math.sin(t * Math.PI) * p));
       }
-      w.add(taperTube(prong, (t) => 0.028 * (1 - t * 0.8), 28, 10), gold, staff);
+      w.add(taperTube(prong, (t) => 0.028 * (1 - t * 0.8), lod(20, 14), 8), gold, staff);
     }
     w.build();
   }
@@ -1095,7 +1122,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const glows = new ItemGlows(kit.mats)
     .add('weapon', [staff])
     .add('offhand', [book])
-    .add('head', [hat])
+    .add('head', [hat, wrap])
     .add('chest', [...robeParts, ...skirts, ...flaps.map((f) => f.g)])
     .add('hands', bracers)
     .add('hands', [handL.glove, handR.glove], { inPlace: true });
@@ -1602,11 +1629,11 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, palm, height: 2.0,
     cloths,
     // (the longcoat, the shirt's red at the throat and the linings: his oxblood)
-    dye: new Dye('red').cloth(coat, coatD, shirt, lining, hoodLining),
+    dye: new Dye('red').cloth(coat, coatD, shirt, lining, hoodLining, hoodWool, skirt),
     setHair: head.setHair,
     setGear: (gear: Gear) => {
       if (gear.helm && !hat.visible) hood.reset();
-      hat.visible = gear.helm;
+      hat.visible = wrap.visible = gear.helm;
       // (the face in the hood's shade: lit as bare, it sat pasted into the opening)
       head.shade(gear.helm ? HOOD_SHADE : 0);
       for (const m of [...head.hair, ...(head.crop ? [head.crop] : [])]) m.visible = !gear.helm;
