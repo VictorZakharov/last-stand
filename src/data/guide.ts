@@ -194,7 +194,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Bosses shake off freezes and are not dazed: save those for the pack around them.',
     ],
     skills: {
-      splinterBolt: 'Bolts seek on their own: keep moving and keep firing.',
+      splinterBolt: 'Aim at a foe to guide the bolt toward it. Fire into open space to let it seek a nearby foe. The splinters seek other targets.',
       cinderburst: 'Aim at the middle of a pack, not at a single foe.',
       stormcall: 'Hold for a full charge on a big target; tap only to finish.',
       lifethread: 'Aim near the ally you want: it picks the one nearest your aim. Keep it on them: it heals more the longer it stays.',

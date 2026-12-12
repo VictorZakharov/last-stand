@@ -64,9 +64,12 @@ function offBody(e: Enemy, target: Vec3): number {
  * middles, a boss lost to a small foe beside it: the aim on its body is a metre or two from its middle.) Judged from
  * the aim's point alone, which every game is given: each marks the same foe.
  */
-function quarry(player: Player, target: Vec3, range: number): Enemy | null {
+function quarry(player: Player, target: Vec3, range: number, near?: number): Enemy | null {
   let best: Enemy | null = null, bd = Infinity;
-  queryFoeRadius(player.pos.x, player.pos.z, range, _quarryFoes);
+  // Point picks have no range limit from the hero. Query the finite area
+  // around the aim instead (the grid includes the bodies' radii).
+  if (near !== undefined) queryFoeRadius(target.x, target.z, near, _quarryFoes);
+  else queryFoeRadius(player.pos.x, player.pos.z, range, _quarryFoes);
   for (let i = 0; i < _quarryFoes.length; i++) {
     const e = _quarryFoes[i];
     if (!markable(player, e, range)) continue;
@@ -95,8 +98,10 @@ function aimedQuarry(player: Player, target: Vec3, range: number): Enemy | null 
  * field, if the aim is on its body or within `near` of it (else none: the ping marks the spot).
  */
 export function aimedFoe(player: Player, target: Vec3, near: number): Enemy | null {
-  const e = aimedQuarry(player, target, Infinity);
-  return e && (e === player.aimFoe || offBody(e, target) <= near) ? e : null;
+  const on = player.aimFoe;
+  if (on && markable(player, on, Infinity)) return on;
+  const e = quarry(player, target, Infinity, near);
+  return e && offBody(e, target) <= near ? e : null;
 }
 
 /** The cooldowns back (the draught's stays): the local hero's own, as only its game keeps them. */

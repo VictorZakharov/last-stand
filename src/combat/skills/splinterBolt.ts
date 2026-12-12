@@ -11,13 +11,14 @@ import type { Player } from '../../entities/player';
 
 type Def = Needs<'damage' | 'missiles' | 'spread' | 'speed' | 'splitCount' | 'splitDamage' | 'range' | 'color' | 'trailEnd'>;
 import type { SkillDef } from '../../types';
+import { aimedFoe } from './quarryMark';
 import { sfx } from '../../core/audio';
 
 const shard = streamers('splinter'), light = streakLight();
 
 function launch(
   player: Player, origin: Vec3, angle: number, def: Def, damage: number, gen: number, ignore: Set<Enemy>, withLight: boolean,
-  judged: Set<Enemy>,
+  judged: Set<Enemy>, aimedAt?: Enemy | null,
 ): void {
   const dir = new Vec3(Math.sin(angle), 0, Math.cos(angle));
   const mesh = borrowProjectileMesh(shard, light);
@@ -28,7 +29,7 @@ function launch(
     pos: origin, dir, speed: def.speed * (gen ? 0.85 : 1), radius: gen ? 0.3 : 0.38,
     life: (def.range / def.speed) * (gen ? 0.6 : 1),
     color: def.color,
-    glow: withLight ? 10 : 0, homing: gen ? 5 : 2.2, ignore, by: player, judged,
+    glow: withLight ? 10 : 0, homing: gen ? 5 : 2.2, aimedAt, ignore, by: player, judged,
     trail: { color: def.color, colorEnd: def.trailEnd, size: gen ? 0.135 : 0.21, rate: gen ? 50 : 90, life: 0.22 },
     onHit: (target, proj) => {
       const enemy = target as Enemy;   // friendly projectiles only hit enemies
@@ -67,9 +68,12 @@ const skill: InstantSkill = {
     const n = def.missiles;
     // (the cast's bolts and their splits seen coming as one: entities/evade.ts)
     const judged = new Set<Enemy>();
+    // Use the crosshair contact, or the body at the reported aim point on
+    // touch and remote casts. Splinters pick new targets independently.
+    const aimedAt = aimedFoe(player, target, 0.38);
     for (let i = 0; i < n; i++) {
       const a = base + (i - (n - 1) / 2) * def.spread;
-      launch(player, origin.clone(), a, def, def.damage, 0, new Set(), i === Math.floor(n / 2), judged);
+      launch(player, origin.clone(), a, def, def.damage, 0, new Set(), i === Math.floor(n / 2), judged, aimedAt);
     }
     burst(origin, { count: 6, color: def.color, speed: 1.6, life: 0.16, size: 0.13, gravity: 0 });
     sfx.bolt();

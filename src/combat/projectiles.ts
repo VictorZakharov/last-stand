@@ -114,6 +114,8 @@ export interface ProjectileOpts {
   trail?: TrailOpts;
   /** steering rate towards the nearest enemy in front (rad/s-ish) */
   homing?: number;
+  /** Respect the foe aimed at on release before looking for a nearby foe. */
+  aimedAt?: Enemy | null;
   /** test the whole flight segment: fast, narrow arrows otherwise skip small targets at low frame rates */
   swept?: boolean;
   /** it hits only a foe it's level with (an arrow on its arc flies over heads): one whose body it meets, as drawn,
@@ -175,6 +177,7 @@ export class Projectile {
   /** a hostile shot's foe, which it passes through (`ProjectileOpts.shooter`) */
   readonly shooter?: Enemy;
   readonly homing: number;
+  private aimedAt: Enemy | null;
   readonly swept: boolean;
   readonly level: boolean;
   readonly point: number;
@@ -215,6 +218,7 @@ export class Projectile {
     this.hostile = !!o.hostile;
     this.shooter = o.shooter;
     this.homing = o.homing ?? 0;
+    this.aimedAt = o.aimedAt ?? null;
     this.swept = !!o.swept;
     this.level = !!o.level;
     this.point = o.point ?? 0;
@@ -477,10 +481,20 @@ export class Projectile {
   findTarget(): Enemy | null {
     let best: Enemy | null = null, bd = 49;
     const fwd = this.vel;
+    const aim = this.aimedAt;
+    if (aim) {
+      const dx = aim.pos.x - this.pos.x, dz = aim.pos.z - this.pos.z;
+      if (aim.alive && !aim.ally && !aim.invulnerable && !this.ignore.has(aim) && dx * fwd.x + dz * fwd.z > 0) {
+        // Fly straight until it comes within normal seeking range. Intervening
+        // bodies still intercept the shot and evasion can still break the lock.
+        return dx * dx + dz * dz < 49 ? aim : null;
+      }
+      this.aimedAt = null;
+    }
     const count = queryFoeBox(this.pos.x - 7, this.pos.z - 7, this.pos.x + 7, this.pos.z + 7, _nearFoes);
     for (let i = 0; i < count; i++) {
       const e = _nearFoes[i];
-      if (!e.alive || e.ally || this.ignore.has(e)) continue;
+      if (!e.alive || e.ally || e.invulnerable || this.ignore.has(e)) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z;
       const d = dx * dx + dz * dz;
       if (d < bd && dx * fwd.x + dz * fwd.z > 0) { bd = d; best = e; }
