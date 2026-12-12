@@ -98,6 +98,9 @@ export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number): v
   const x = at.x, y = groundHeight(at.x, at.z) + 0.064, z = at.z;
   const inward = kind === 'vortex' || kind === 'void' || kind === 'thread';
   const life = kind === 'frost' ? 1.15 : 0.82;
+  // Leave the flake at rest once the ice has spread. The sparks still run on the opening clock.
+  const hold = 2.3, thaw = 1.5;
+  const duration = kind === 'frost' ? hold + thaw : life;
   mesh.position.set(x, y, z);
   G.scene.add(mesh);
   let t = 0;
@@ -108,8 +111,13 @@ export function spellSeal(kind: Seal, at: Vec3, tint: number, radius: number): v
       const spin = (inward ? -1 : 1) * (0.26 * open + u * 0.32);
       mesh.rotation.set(-Math.PI / 2, 0, spin);
       mesh.scale.setScalar(radius * (inward ? 1 - 0.47 * u : 0.32 + 0.62 * open + 0.06 * u));
-      mat.opacity = 0.85 * open * (1 - u * u);
-      return t < life;
+      let remaining = 1 - u * u;
+      if (kind === 'frost') {
+        const melt = Math.max(0, Math.min(1, (t - hold) / thaw));
+        remaining = (1 - 0.23 * u) * (1 - melt * melt * (3 - 2 * melt));
+      }
+      mat.opacity = 0.85 * open * remaining;
+      return t < duration;
     },
     dispose() { G.scene.remove(mesh); mat.dispose(); },
   });
