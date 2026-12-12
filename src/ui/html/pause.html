@@ -42,6 +42,10 @@
         <div class="opt-row quality-row"><span title="In the lobby, walking over an item on the floor picks it up. Z turns it on or off.">Autopickup (Z)</span>
           <div class="seg" id="opt-floor-auto"><button data-g="on">On</button><button data-g="off">Off</button></div>
         </div>
+        <!-- partners hidden behind foes or props outlined (ui/overlay/partyOutline.ts `setPartyOutline`): shown by default -->
+        <div class="opt-row quality-row"><span title="In co-op, an outline round a party member you cannot see for a foe or a prop in the way.">Outline hidden partners</span>
+          <div class="seg" id="opt-party-outline"><button data-g="on">On</button><button data-g="off">Off</button></div>
+        </div>
         <!-- advanced graphics (core/quality.ts `setAdvanced`, #747): each of a level's live settings held to the
              player's choice or left to the level (Auto, from review: "rename Level to Auto"); folded away, so the page keeps its size until opened -->
         <details class="opt-advanced">

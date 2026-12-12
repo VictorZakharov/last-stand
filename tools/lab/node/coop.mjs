@@ -15,6 +15,7 @@ import { stagCanaryLines } from './coopStag.mjs';
 import { touchReviveCanaryLines } from './coopTouchRevive.mjs';
 import { firstRunsEnd, floorInHall, lobbyTurns, watchedRun } from './coopEnd.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
+import { partnerOutlined } from './coopOutline.mjs';
 import { choirTogether } from './coopChoir.mjs';
 import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
@@ -846,6 +847,7 @@ export async function runCoop(side, options) {
   if (duelDamage && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: duel-damage runs alone, on a pair');
   }
+  if (scenarios?.includes('outline') && scenarios.length !== 1) throw labError('coop: outline runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
   if (scenarios?.includes('inspect') && (scenarios.length !== 1 || party !== 2)) {
@@ -964,6 +966,12 @@ export async function runCoop(side, options) {
       // (in the village, no run: a partner gone into a house, node/coopHouses.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await partnerInHouse(pair, callPage, lines, { tags: PARTY_TAGS, canary, pictures }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'outline') {
+      // (in the village, no run: a partner hidden behind a prop is outlined, node/coopOutline.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await partnerOutlined(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'seats') {

@@ -45,6 +45,7 @@ import { readCookie, writeCookie } from '../core/cookies';
 import { gearGlow, setGearGlow } from '../core/materials';
 import { eyesPortal, setEyesPortal } from '../core/eyesEffects';
 import { floorTags, setFloorTags } from '../game/groundItems';
+import { partyOutlineChosen, setPartyOutline } from './overlay/partyOutline';
 import { AUTO_KEY, renderFloorAutoOptions, setAutoPickup } from '../game/floorAuto';
 import { screenShakeOn, setScreenShake } from '../core/screenShake';
 import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type HdrStatus } from '../core/hdr';
@@ -1518,6 +1519,12 @@ function renderFloorTagsOptions(): void {
   document.querySelectorAll<HTMLElement>('#opt-floor-tags button').forEach((b) => b.classList.toggle('active', b.dataset.g === on));
 }
 
+/** The Outline hidden partners setting's buttons, the one in effect lit. */
+function renderPartyOutlineOptions(): void {
+  const on = partyOutlineChosen() ? 'on' : 'off';
+  document.querySelectorAll<HTMLElement>('#opt-party-outline button').forEach((b) => b.classList.toggle('active', b.dataset.g === on));
+}
+
 /** The Screen shake setting's buttons, the one in effect lit. */
 function renderShakeOptions(): void {
   const on = screenShakeOn() ? 'on' : 'off';
@@ -1694,6 +1701,7 @@ export function showPause(v: boolean): void {
     renderQualityOptions();
     renderGearGlowOptions();
     renderFloorTagsOptions();
+    renderPartyOutlineOptions();
     renderShakeOptions();
     renderTraceOptions();
     renderHdrOptions();
