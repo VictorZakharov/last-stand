@@ -5,7 +5,7 @@ import { additive } from '../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { TAU } from '../util';
 
-type Form = 'splinter' | 'flame' | 'flare' | 'comet' | 'cyclone' | 'veil' | 'charge' | 'petals';
+type Form = 'splinter' | 'flame' | 'flare' | 'cyclone' | 'veil' | 'charge' | 'petals';
 const cache = new Map<Form, Geometry>();
 
 export function streamers(form: Form): Geometry {
@@ -49,12 +49,6 @@ export function streamers(form: Form): Geometry {
         const w = Math.sin(Math.PI * t);
         return [i * TAU / 14 + 0.36 * t, 0.17 + t * (0.51 + 0.24 * Math.sin(i * 4)), t * t * (0.29 + 0.41 * (i % 3) / 2) + w * 0.15,
           0.25 * w, -0.12 * w, -0.2 * w, 3, 1.3 * (1 - t), 0.06];
-      });
-      break;
-    case 'comet':
-      ribbon(14, 5, (i, t) => {
-        const w = Math.sin(Math.PI * t);
-        return [i * TAU / 5 + t * 4, 0.1 + w * 0.34, t * (1 - 0.09 * i), 0.65 * w, -0.15 * w, -0.05, 0.36, 2.2 - 2 * t, 2.6];
       });
       break;
     case 'cyclone':
