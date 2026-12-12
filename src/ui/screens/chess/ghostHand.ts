@@ -6,7 +6,7 @@
 // piece from the Ghost's side of the board, its palm toward it, a faint light under the piece; the piece goes, the hand
 // going with it a little behind and over it; set down, the hand rises a little and is gone as slowly as it came. The
 // hand is light added to what's behind it (core/materials.ts `additive`, its light by the vertex as blink's column is):
-// one smooth hand (./handShape.ts, no ball or tube of its own showing), about a piece and a half long, held palm down
+// one smooth hand (./handShape.ts, no ball or tube of its own showing), about two squares long, held palm down
 // over the piece from the Ghost's side, reaching to take hold of it, its fingers curving down to the piece's top and
 // rippling slowly as if casting on it; the wrist fading to nothing. Each vertex is lit by how edge-on it is to the eye
 // (brightest at the outline, faint across a face turned to it), so the hand reads by its outline and not as a lit blob,
@@ -33,11 +33,11 @@ const HAND = {
   rises: 0.03, sway: 0.003, drift: 0.004,
   // (how big against the hand as made (a grown man's), how far its fingers dip from level (rad), how far over the
   // piece's top its fingertips hover (m) and how far short of its middle, on the Ghost's side)
-  size: 0.5, dip: 0.35, gap: 0.012, short: 0.008,
-  color: 0xc8eeff, light: 1, glow: 0.7, glowSize: 0.034,
+  size: 0.6, dip: 0.35, gap: 0.012, short: 0.008,
+  color: 0xc8eeff, light: 1.6, glow: 0.7, glowSize: 0.034,
   // (each vertex's light: a faint fill across a face turned to the eye, and the edge-on outline's, how sharply; the
   // bloom round the hand, how wide (m) and how bright)
-  fill: 0.1, rim: 2.2, rimPow: 2, bloom: 0.12, bloomLight: 0.3,
+  fill: 0.22, rim: 2, rimPow: 1.6, bloom: 0.14, bloomLight: 0.25,
   // (the fingers' ripple: how far each curls more and less (rad), how fast, and each one's lag behind the last)
   ripple: 0.09, rippleSpeed: 1.4, rippleLag: 0.7,
 } as const;
