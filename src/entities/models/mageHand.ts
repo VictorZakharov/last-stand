@@ -2,7 +2,7 @@
 // once per side, with all of the fingers straight in their bind pose.
 import { Attribute, Geometry, LitMaterial, Mat4, Vec3 } from '../../engine/api/index.ts';
 import { canvasOf, ctx2d, pbrMaterialMaps, type PBRCanvases } from '../../core/textures';
-import { clamp, mulberry } from '../../util';
+import { clamp, mulberry, smooth } from '../../util';
 import { frameIn } from './sdf';
 import { ownShell, type Hand } from './hands';
 
@@ -112,6 +112,26 @@ function thumbWeb(p: Attribute, side: number) {
   }
 }
 
+// Both skins use the same wrist section. X runs toward the little finger,
+// y up the forearm. Pick up the ulnar head and the long extensor tendons
+// on the back, where they separate toward the knuckles.
+export function wristRelief(p: Attribute, side: number, foreL = 0) {
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * side, y = p.getY(i) + foreL, z = p.getZ(i);
+    if (y < -0.083 || y > 0.06) continue;
+    const back = smooth(clamp((z + 0.002) / 0.015, 0, 1));
+    const bone = Math.exp(-(((x - 0.026) / 0.009) ** 2) - ((y - 0.012) / 0.013) ** 2);
+    const fan = smooth(clamp((0.026 - y) / 0.107, 0, 1));
+    let ridge = 0;
+    for (let j = 0; j < 4; j++) {
+      const axis = (j - 1.5) * (0.009 + 0.012 * fan) + 0.003 * (1 - fan);
+      ridge += Math.exp(-(((x - axis) / 0.0038) ** 2));
+    }
+    const tendon = ridge * Math.exp(-(((y + 0.022) / 0.043) ** 2));
+    p.setXYZ(i, side * (x + 0.0018 * bone), y - foreL, z + back * (0.002 * bone + 0.0013 * tendon));
+  }
+}
+
 function sculpt(h: Hand) {
   const digits = [...h.f, h.thumb].map((d) => {
     const frame = new Mat4().fromArray(frameIn(d.j[1], h.vis));
@@ -153,10 +173,32 @@ function sculpt(h: Hand) {
     v.applyMatrix4(back);
     pos.setXYZ(i, v.x, v.y, v.z);
   }
+  // The closed end of the sculpt tucks inside the forearm. Continue the
+  // forearm's oval across the overlap, flaring gradually into the palm.
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (y < -0.03) continue;
+    const r = Math.hypot(x / 0.029, z / 0.018);
+    if (r < 0.7) continue;
+    const along = smooth(clamp((y + 0.03) / 0.027, 0, 1));
+    const fold = smooth(clamp((y - 0.001) / 0.006, 0, 1));
+    const k = 1 + along * ((1.017 - fold * 0.12) / r - 1);
+    pos.setXYZ(i, x * k, y, z * k);
+  }
+  wristRelief(pos, h.s);
   thumbWeb(pos, h.s);
   skin.setAttribute('position', pos);
   skin.setAttribute('normal', skin.attributes.normal.clone());
   skin.computeVertexNormals();
+  const normal = skin.attributes.normal, original = new Vec3();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < -0.016) continue;
+    const along = smooth(clamp((y + 0.016) / 0.014, 0, 1));
+    v.set(pos.getX(i) / (0.029 ** 2), 0, pos.getZ(i) / (0.018 ** 2)).normalize();
+    v.lerp(original.fromBufferAttribute(normal, i), 1 - along).normalize();
+    normal.setXYZ(i, v.x, v.y, v.z);
+  }
   skin.setAttribute('uv', new Attribute(uv, 2));
   const tips = ownShell(skin);
   tips.setIndex(h.skin.geometry.index);
@@ -208,6 +250,10 @@ function sculpt(h: Hand) {
   return { skin, tips, nails, glove };
 }
 
+export function wristSkin(mat: LitMaterial) {
+  Object.assign(mat, pbrMaterialMaps(skinMaps ??= fingerMaps(), 1, 0.42));
+}
+
 export function mageHand(h: Hand): void {
   const key = h.glove.geometry;
   let cached = sideCache.get(key);
@@ -223,9 +269,10 @@ export function mageHand(h: Hand): void {
     const mat = mesh.material as LitMaterial;
     mat.userData.triplanar = 0;
     const leather = mesh === h.glove;
-    const maps = leather ? (hideMaps ??= leatherMaps()) : (skinMaps ??= fingerMaps());
-    Object.assign(mat, pbrMaterialMaps(maps, 1, leather ? 0.6 : 0.42));
-    if (leather) mat.color.set(0xffffff);
+    if (leather) {
+      Object.assign(mat, pbrMaterialMaps(hideMaps ??= leatherMaps(), 1, 0.6));
+      mat.color.set(0xffffff);
+    } else wristSkin(mat);
   }
   const nail = h.nails.material as LitMaterial;
   nail.color.multiplyScalar(1.24);

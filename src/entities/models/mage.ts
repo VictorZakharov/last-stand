@@ -17,7 +17,7 @@ import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist'
 import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
 import { headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
 import { EYE } from './face';
-import { mageHand } from './mageHand';
+import { mageHand, wristRelief, wristSkin } from './mageHand';
 import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
@@ -101,8 +101,8 @@ function diamondColumn(c: CanvasRenderingContext2D, w: number, h: number): void 
 
 /** The runes inked round a forearm (an alpha-tested texture: the ink opaque, the rest clear), wrapping the lathe's u round
  *  the arm and v along it: over the inner forearm a sigil, a seven-pointed star in a ring of written glyphs, a chain of
- *  small sealed glyphs from it towards the elbow with dots between, a line of glyphs down to the wrist, and a band round
- *  the arm at each end, as the sheet's; on the outer and back faces a column of large glyphs. Made once, shared by every build. (Its first, a few circles and spokes in thick
+ *  small sealed glyphs from it towards the elbow with dots between, a line of glyphs towards the wrist, and a band
+ *  near the elbow; on the outer and back faces a column of large glyphs. Made once, shared by every build. (Its first, a few circles and spokes in thick
  *  lines, read as a target drawn in marker) */
 let runes: CanvasTexture | undefined;
 function forearmRunes(): CanvasTexture {
@@ -145,15 +145,12 @@ function forearmRunes(): CanvasTexture {
     c.restore();
   };
 
-  // the bands round the arm (the canvas's top is the elbow's end): at the elbow a double line with diamonds and dots
-  // between, at the wrist a double line with a row of triangles between
+  // The band at the elbow. The wrist is clear where the tendons meet the palm.
   for (const y of [52, 92]) line(0, y, N, y, 5);
   for (let x = 16; x < N; x += 32) {
     if ((x / 32) % 2 < 1) { c.beginPath(); c.moveTo(x, 60); c.lineTo(x + 9, 72); c.lineTo(x, 84); c.lineTo(x - 9, 72); c.closePath(); c.fill(); }
     else dot(x, 72, 3.5);
   }
-  for (const y of [944, 990]) line(0, y, N, y, 5);
-  for (let x = 0; x < N; x += 32) stroke(3.5, () => { c.moveTo(x, 984); c.lineTo(x + 16, 950); c.lineTo(x + 32, 984); });
 
   // (twice round the arm, at u = 0.25 and 0.75, so one faces out however the forearm turns)
   for (const cx of [256, 768]) {
@@ -212,8 +209,8 @@ function forearmRunes(): CanvasTexture {
     }
   }
   // between the sigils, on the forearm's outer and back faces (u 0 and 0.5, the seam's drawn on both its edges), a
-  // column of large glyphs between two lines from band to band: the face the game's camera sees from above and
-  // behind, which held only the bands
+  // column of large glyphs between two lines: the face the game's camera sees from above and
+  // behind, which held only the band
   for (const cx of [0, 512, N]) {
     for (const sx of [-1, 1]) line(cx + sx * 34, 128, cx + sx * 34, 908, 3);
     for (let y = 170; y < 900; y += 70) glyphAt(cx, y, 0, 30, 40, 4);
@@ -375,8 +372,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // waistcoat shown without it, the hands item's (bracers over the forearms' runes)
   const A = new Sculpt(), T = new Sculpt(), H = new Sculpt();
   const bareSkin = handSkin(kit, look.who);
-  // (the forearm in the hands' own skin, `armSkin`: tiled round its middle and along it)
+  // The wrist uses the same clear patch of skin as the heel of the hand.
   const armBare = armSkin(bareSkin, 2 * Math.PI * 0.042, 0.27);
+  wristSkin(armBare as LitMaterial);
 
   yield;
   // --- the longcoat's body: fitted, open down the front over the charcoal waistcoat and the shirt's red at the throat; cut
@@ -490,7 +488,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   yield;
   // --- arms: the shirt's charcoal sleeves pushed up to the elbow in a thick roll, a strap round each upper arm, the forearms
   // bare and inked with runes; leather bracers buckled over them (the hands item's), fingerless gloves
-  const wrists = { L: wristOf(j.handL, true), R: wristOf(j.handR, false) };
+  const flex = { from: 0.078, to: 0.008 };
+  const wrists = { L: wristOf(j.handL, true, -135, flex), R: wristOf(j.handR, false, 135, flex) };
   yield;
   for (const [s, sh, el, wrist] of [[1, j.shoulderL, j.elbowL, wrists.L], [-1, j.shoulderR, j.elbowR, wrists.R]] as const) {
     // (set into the armhole: from its edge over the deltoid onto the arm, and over the elbow under the roll)
@@ -527,10 +526,27 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     S.add(buckle(0.018, 0.022, 0.004), brass, sh, [s * 0.066, -0.17, 0], [0, s * Math.PI / 2, 0]);
     // the forearm, from under the roll to the wrist, and its runes over it
     // (flattened to the wrist and its end inside the palm, as the warrior's: `wrist.ts`)
-    const fore: [number, number, number][] = [[-0.29, 0.028, 0.013], [-0.27, 0.031, 0.021], [-0.2, 0.04, 0.034], [-0.12, 0.046, 0.044], [-0.06, 0.048, 0.048], [-0.02, 0.046, 0.046]];
+    const fore: [number, number, number][] = [[-0.282, 0.026, 0.015], [-0.27, 0.029, 0.018], [-0.248, 0.028, 0.019], [-0.2, 0.035, 0.028], [-0.12, 0.046, 0.044], [-0.06, 0.048, 0.048], [-0.02, 0.046, 0.046]];
     const foreRings = bareRings(fore, j.P.foreL);
-    S.skinChain(forearmRolled(ovalTube(foreRings, 18), j.P.foreL), armBare, el, wrist.bare());
-    S.skinChain(forearmRolled(ovalTube(foreRings.map(([y, x, z]) => [y, x + 0.0006, z + 0.0006]), 18), j.P.foreL), ink, el, wrist.bare());
+    const arm = forearmRolled(ovalTube(foreRings, 18), j.P.foreL, flex);
+    const tattoo = forearmRolled(ovalTube(foreRings.map(([y, x, z]) => [y, x + 0.00035, z + 0.00035]), 18), j.P.foreL, flex);
+    // End the vertical strokes above the wrist, on the broad part of the forearm.
+    const uv = tattoo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, Math.max(0, (uv.getY(i) - 0.225) / 0.775));
+    const { position, normal, uv: skinUV } = arm.attributes;
+    wristRelief(position, s, j.P.foreL);
+    wristRelief(tattoo.attributes.position, s, j.P.foreL);
+    arm.computeVertexNormals();
+    const radial = new Vec3();
+    for (let i = 0; i < position.count; i++) {
+      const above = position.getY(i) + j.P.foreL;
+      skinUV.setY(i, 0.96 - 0.4 * skinUV.getY(i));
+      if (above > 0.012) continue;
+      radial.set(position.getX(i) / (0.029 ** 2), 0, position.getZ(i) / (0.018 ** 2)).normalize();
+      normal.setXYZ(i, radial.x, 0, radial.z);
+    }
+    S.skinChain(arm, armBare, el, wrist.bare());
+    S.skinChain(tattoo, ink, el, wrist.bare());
     yield;
     // the bracer: leather round the lower forearm, two brass-buckled straps
     const bracer: [number, number][] = [[0.04, -0.27], [0.045, -0.22], [0.051, -0.15], [0.053, -0.12]];
@@ -1294,7 +1310,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     poseHand(handL, 0.45 + Math.sin(t * 1.3) * 0.06, 0.12);
     if (!armed) poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
     // (through the eyes a share of it: at its full strength the fingertips, seen edge on, lit up as lamps)
-    handGlow.copy(HAND_GLOW.color).multiplyScalar((fp ? HAND_GLOW.eyes : 1) * (1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate)));
+    handGlow.copy(HAND_GLOW.color).multiplyScalar((fp ? (gloved ? HAND_GLOW.eyes : 0.045) : 1) * (1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate)));
     // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
     // A little reflected warmth in the shadows of the first-person channel.
@@ -1458,13 +1474,13 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
           j.shoulderL.rotation.x += -1.45 + tr + kick * 0.3 + sway * 0.5; j.shoulderL.rotation.z += -0.4 + sway * 0.4; j.elbowL.rotation.x += 0.05 - kick * 0.4;
           // the wrist bent back so the palm faces the portal, fingers splayed and straining against it, hooked as
           // it kicks (#425: spread straight and parallel, "this looks lame")
-          j.handL.rotation.x += -0.86 + kick * 0.22;
+          j.handL.rotation.x += -0.69 + kick * 0.17;
           // (through the eyes the forearm turned thumb up a little, so the fingers' bend shows: seen square from behind,
           // they bend away from the eyes and read straight; turned about the forearm's length, as a forearm turns, the
           // wrist's bends kept: a turn of the hand after them bent the wrist 40 degrees sideways)
           if (fp && !both) j.handL.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, FP_HAND_TURN));
           const casting = mirrored ? handR : handL;
-          strainHand(casting, 0.66, 0.18 + kick * 0.7, t, 0.03);
+          strainHand(casting, 0.61, 0.29 + kick * 0.63, t, 0.03);
           casting.thumb.j[0].rotation.z -= casting.s * 0.13;
           if (!both) {
             if (fp && armed) { j.shoulderR.rotation.x += -0.9; j.elbowR.rotation.x += 0.2; }
