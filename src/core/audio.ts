@@ -1,4 +1,5 @@
 // Procedural sound effects with WebAudio (no audio files; the music is `music.ts`), and the volumes the settings set.
+import { draughtBuffer } from './sounds/draught';
 import { readCookie, writeCookie } from './cookies';
 import { AudioBudget, type SoundPriority } from './audioBudget';
 
@@ -1531,27 +1532,15 @@ function hedgeBreak(): void {
   v.start(); v.stopAt(v.t + 1.4);
 }
 
-/** Healing Draught drunk: the cork's soft pop, three glugs of the draught, each falling as it's swallowed with a
- *  small swallow under it, then its warmth spreading through him, a dark rush rising and settling. Liquid and breath
- *  alone, nothing high (from the owner's review of #527, "needs work": its gulps rose 380 to 820 Hz each, a wah like a
- *  note, and a 4 kHz fizz hissed over the warmth). */
+/** One short, dry drink, shared by every class at the flask's tip. */
 function draught(): void {
-  const v = voice(0, 0.25);
-  // the cork: a short hollow pop and a puff under it
-  const cork = v.c.createBiquadFilter(); cork.type = 'bandpass'; cork.frequency.value = 520 + Math.random() * 60; cork.Q.value = 3;
-  v.loop(cork); cork.connect(blowAt(v, 0, 0.9, 0.05, v.out, 0.001));
-  whump(v, 0, 0.3, 0.08);
-  // three glugs: liquid's hollow band falling as each goes down, and the throat's small swallow after it
-  [0.2, 0.42, 0.66].forEach((at, i) => {
-    const top = 560 - i * 40 + Math.random() * 40;
-    const glug = glide(v, 'bandpass', 4, [[0, top], [at, top], [at + 0.11, top * 0.55]]);
-    v.loop(glug); glug.connect(blowAt(v, at, 0.9, 0.12, v.out, 0.008));
-    whump(v, at + 0.07, 0.25, 0.09);
-  });
-  // the warmth: a dark rush, opening only to 900 Hz, rising and settling
-  const warm = glide(v, 'lowpass', 0.7, [[0, 260], [0.9, 260], [1.4, 900], [2.0, 500]]);
-  v.loop(warm); warm.connect(swellAt(v, 0.9, 1.35, 0.36, 0.7));
-  v.start(); v.stopAt(v.t + 2.2);
+  const c = ctx!, src = c.createBufferSource();
+  src.buffer = draughtBuffer(c);
+  src.playbackRate.value = 0.97 + Math.random() * 0.06;
+  src.connect(master!);
+  const t = c.currentTime;
+  src.start(t);
+  if (c === live) budget.add(1, t + src.buffer.duration / src.playbackRate.value);
 }
 
 // The tavern's ale (data/tavern.ts): liquid, wood and breath, noise alone as every sound (no notes over the music).
@@ -2174,7 +2163,7 @@ export const sfx = {
   /** a prop chipped by a blow: timber (`wood`, `shroom`) or stone */
   chip: guard((kind?: string) => { if (throttle('chip', 60)) return; chip(kind); }, 'detail'),
   /** Healing Draught drunk */
-  draught: guard(() => { draught(); }),
+  draught: guard(draught, 'cue'),
   alePour: guard((long?: number) => { alePour(long); }),
   mugSlide: guard((long?: number) => { mugSlide(long); }),
   aleGulp: guard(() => { aleGulp(); }),
