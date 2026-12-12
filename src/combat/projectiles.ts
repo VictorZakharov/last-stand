@@ -171,16 +171,17 @@ export class Projectile {
   readonly speed: number;
   readonly radius: number;
   life: number;
-  readonly hostile: boolean;
+  /** (not readonly: a hero may turn a hostile shot back as his own, `turnBack`) */
+  hostile: boolean;
   /** a hostile shot's foe, which it passes through (`ProjectileOpts.shooter`) */
-  readonly shooter?: Enemy;
+  shooter?: Enemy;
   readonly homing: number;
   readonly swept: boolean;
   readonly level: boolean;
   readonly point: number;
   readonly pierce: boolean;
   readonly ignore: Set<Enemy>;
-  readonly onHit?: ProjectileOpts['onHit'];
+  onHit?: ProjectileOpts['onHit'];
   /** whether the foe `onHit` is told of now was met on its head (`strikesBody`'s `onHead`: a headshot); never for one
    *  struck within its circle alone, nor for a player */
   onHead = false;
@@ -196,7 +197,7 @@ export class Projectile {
   /** the props it has flown past (their circles, not what they draw) */
   readonly passed = new Set<Obstacle>();
   readonly edge: number;
-  readonly by?: Player;
+  by?: Player;
   /** the foes that have seen it coming (each judged once a cast, `foresee`) */
   readonly judged: Set<Enemy>;
   readonly trail?: TrailOpts;
@@ -500,6 +501,20 @@ export class Projectile {
     const dx = to.x - from.x, dz = to.z - from.z, lengthSq = dx * dx + dz * dz;
     const t = lengthSq > 0 ? Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / lengthSq)) : 0;
     return (from.x + dx * t - x) ** 2 + (from.z + dz * t - z) ** 2;
+  }
+
+  /**
+   * A hostile shot turned back by hero `by` (the warrior's fists with empty hands, combat/boltSwat.ts): from here it flies along
+   * `dir` at `speed` for `life` s as his own shot, striking the foes it meets (`onHit`, which deals as his hits do)
+   * and no hero. Every game turns its own copy, as each flies the foes' bolts.
+   */
+  turnBack(by: Player, dir: Vec3, speed: number, life: number, onHit: ProjectileOpts['onHit']): void {
+    this.hostile = false;
+    this.shooter = undefined;
+    this.by = by;
+    this.onHit = onHit;
+    this.life = life;
+    this.vel.copy(dir).setLength(speed);
   }
 
   expire(): false {

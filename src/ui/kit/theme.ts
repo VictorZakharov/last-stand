@@ -55,3 +55,17 @@ export function alpha(colour: string, share: number): string {
   alphaCache.set(key, out);
   return out;
 }
+
+/** `colour` at a quarter of its strength (CSS's `#rrggbb40`), whatever way it's written: the page's slot gives its
+ *  icon's colour as the browser reads it back (`rgb(185, 140, 255)`), not as the skill wrote it (`#b98cff`), and
+ *  `rgb(...)40` is no colour: the canvas threw on it and every panel with a skill without a painted icon stopped
+ *  drawing (Staveswipe on #1370: the hero's skills, the book over the bar). */
+export function faint(colour: string): string {
+  const QUARTER = 0x40 / 0xff;
+  const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(colour);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${QUARTER.toFixed(3)})`;
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(colour);
+  if (!hex) return 'rgba(255, 255, 255, 0.251)';
+  const h = hex[1].length === 3 ? [...hex[1]].map((d) => d + d).join('') : hex[1];
+  return `#${h}40`;
+}
