@@ -1,8 +1,8 @@
 // The war table's challenges' reward card drawn by the engine (ui/kit's sheet), under the board of best times in the
-// Challenges' right column (ui/warReward.ts writes it): the Marshal's Medallion's picture beside its kicker and name,
-// the line on how it's won, a pip for each challenge (lit green as it's cleared, all gold once it waits on Hollis or
-// is his), and how many are cleared and left, or where to go now. In the war table's own look (ui/warTableSheet.ts),
-// read into the village card's sheet after it (ui/villageCardPanel.ts). Sizes are px of the lobby's scale.
+// Challenges' right column (ui/warReward.ts writes it): the Marshal's Medallion's picture beside its kicker, name and
+// count, the line on how it's won, a pip for each challenge (lit green as it's cleared, all gold once it waits on
+// Hollis or is his). The count says how many are cleared and left, or where to go now. In the war table's own look
+// (ui/warTableSheet.ts), read into the village card's sheet after it (ui/villageCardPanel.ts). Sizes are px of the lobby's scale.
 import type { Sheet } from './kit/sheet';
 import { SHORT } from './controlsSheet';
 import { accent } from './diagFrame';
@@ -19,7 +19,7 @@ export const WAR_REWARD_SHEET: Sheet = [
   {
     at: '#war-reward',
     flex: true,
-    box: { direction: 'column', gap: 7, padding: [10, 12], border: 1, margin: [2, 0, 0, 0] },
+    box: { direction: 'column', gap: 6, padding: [8, 12], border: 1, margin: [2, 0, 0, 0] },
     look: { fill: ['rgba(92,64,30,.42)', 'rgba(14,11,10,.9)'], radial: { y: 0, stop: 1 }, border: alpha(FRAME, 0.55),
       radius: 4 },
     ring: 'rgba(255,230,170,.1)',
@@ -41,7 +41,7 @@ export const WAR_REWARD_SHEET: Sheet = [
     look: { fill: WELL, border: alpha(FRAME, 0.35), radius: 3 } },
   { at: '.wr-pip.on', look: { fill: CLEARED, border: alpha(CLEARED, 0.9), radius: 3 } },
   { at: '#war-reward:is(.ready, .done) .wr-pip', look: { fill: ['#f6d27a', '#b07a28'], border: '#ffe9b8', radius: 3 } },
-  { at: '.wr-count', text: { face: 'display', size: 14, color: CREAM, align: 'start' } },
+  { at: '.wr-count', box: { margin: [2, 0, 0, 0] }, text: { face: 'display', size: 13, color: CREAM, align: 'start' } },
   { at: '#war-reward.ready .wr-count', text: () => ({ color: accent(),
     shadows: [{ x: 0, y: 0, blur: 8, color: alpha('#f0be5a', 0.5) }] }) },
   { at: '#war-reward.done .wr-count', text: { color: CLEARED } },

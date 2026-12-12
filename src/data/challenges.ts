@@ -56,7 +56,7 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
     rules: { noHeal: true },
   },
   giants: {
-    name: 'Giant Foes', line: 'Bigger, with twice the Health',
+    name: 'Giant Foes', line: 'Bigger, twice the Health',
     how: ['Every foe is half again as big, with twice its Health.'],
     rules: { size: 1.5, life: 2 },
   },
