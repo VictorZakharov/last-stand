@@ -31,6 +31,7 @@ import { gunzipSync } from 'node:zlib';
 import { asset, notePage, PAGES, pageBuilt, viewerPage } from './page.mjs';
 import { reportsService } from './reports.mjs';
 import { BEAT_MAX_BYTES, checkBeat, statsLimits, statsService } from './stats.mjs';
+import { openStore, write } from './store.mjs';
 
 const env = process.env;
 /** Origins from a comma-separated list, a `*` standing for one DNS label's worth (`https://pr-*.ls.wellscoped.dev`:
@@ -103,17 +104,15 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
-/** code -> what's kept of it (`meta`), newest last */
-const index = new Map();
-let diskBytes = 0, uploading = 0;
+/** the traces' lines, the reports' and the player stats (store.mjs), opened at each start */
+let db = null;
+let uploading = 0;
 /** `address site` (and `address *`, every site's) -> its uploads' times (ms) in the last day */
 const sent = new Map();
 /** the bug reports' part (reports.mjs), made afresh at each start */
 let reports = null;
 /** the player stats' part (stats.mjs), made afresh at each start */
 let stats = null;
-/** how often the stats' changed days are written */
-const SAVE_STATS_EVERY = 60_000;
 
 function newCode() {
   const bytes = randomBytes(8);
@@ -145,7 +144,6 @@ function metaOf(code, header, bytes) {
 }
 
 const fileOf = (code) => join(settings.data, `${code}.lspt.gz`);
-const metaFileOf = (code) => join(settings.data, `${code}.json`);
 
 /** The address an upload came from: the proxy's last hop says (Traefik sets it), else the socket's. */
 function addressOf(req) {
@@ -311,12 +309,11 @@ async function upload(req, res) {
     }
     const code = newCode();
     const meta = metaOf(code, header, body.length);
+    // (the gzip first, its line after: a line is never without its file, unless pruned under a reader)
     await writeFile(fileOf(code), body);
-    await writeFile(metaFileOf(code), JSON.stringify(meta));
-    index.set(code, meta);
-    diskBytes += onDisk(meta);
+    write(db, () => keepLine(meta));
     log('trace', code, `${body.length} B`, meta.commit, meta.scene, meta.why);
-    if (diskBytes > settings.diskMax) await prune();
+    if (diskUsed() > settings.diskMax) await prune();
     return answer(res, 201, { code }, headers);
   } finally {
     uploading--;
@@ -409,7 +406,7 @@ function list(url) {
   const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
   const limit = Math.min(500, Number(url.searchParams.get('limit')) || 50);
   const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
-  const all = [...index.values()].reverse()
+  const all = lines().reverse()
     .filter((m) => !build || m.commit.startsWith(build) || m.bundle === build || String(m.pr) === build.replace(/^#/, ''))
     .filter((m) => !q || holds(m, q));
   return { traces: all.slice(offset, offset + limit), total: all.length };
@@ -417,7 +414,8 @@ function list(url) {
 
 /** What's kept, all of it (the list is a page at a time): counts, sizes, ages, builds, and the disk's budget. */
 function summary() {
-  const metas = [...index.values()];
+  const metas = lines();
+  const diskBytes = diskUsed();
   const tally = (key) => metas.reduce((counts, m) => ({ ...counts, [m[key]]: (counts[m[key]] ?? 0) + 1 }), {});
   return {
     count: metas.length,
@@ -436,8 +434,16 @@ function summary() {
 }
 
 async function read(res, code) {
-  if (!index.has(code)) return answer(res, 404, 'no such trace');
-  return answer(res, 200, await readFile(fileOf(code)), {
+  if (!db.prepare('SELECT 1 FROM traces WHERE code = ?').get(code)) return answer(res, 404, 'no such trace');
+  let gzip;
+  try {
+    gzip = await readFile(fileOf(code));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    // (the other copy pruned it between the line read and the file)
+    return answer(res, 404, 'no such trace');
+  }
+  return answer(res, 200, gzip, {
     'x-trace-code': code, 'content-disposition': `attachment; filename="${code}.lspt.gz"`,
   });
 }
@@ -489,44 +495,70 @@ async function handle(req, res) {
   if (path === '/traces/stats') return statsRead(res, url);
   if (path === '/traces/reports' || path.startsWith('/traces/reports/')) return reportRead(res, url, path);
   if (path === '/traces/latest') {
-    const newest = [...index.keys()].pop();
+    const newest = db.prepare('SELECT code FROM traces ORDER BY at DESC, code DESC LIMIT 1').get()?.code;
     return newest ? read(res, newest) : answer(res, 404, 'none kept');
   }
   const code = decodeURIComponent(path.slice('/traces/'.length)).toUpperCase();
   return CODE.test(code) ? read(res, code) : answer(res, 404, 'not a code');
 }
 
-/** What a trace takes on the disk: its gzip and the line beside it. */
+/** What a trace takes on the disk: its gzip and its line. */
 const onDisk = (meta) => meta.bytes + Buffer.byteLength(JSON.stringify(meta));
 
-/** Drops what's older than KEEP_DAYS, then the oldest till the disk holds under DISK_MAX. */
+/** A trace's line kept (in a write transaction); one already kept stays as it is. */
+function keepLine(meta) {
+  db.prepare('INSERT OR IGNORE INTO traces (code, at, disk, meta) VALUES (?, ?, ?, ?)')
+    .run(meta.code, meta.at, onDisk(meta), JSON.stringify(meta));
+}
+
+/** Every trace's line, oldest first (2,500 at most: what DISK_MAX holds). */
+const lines = () => db.prepare('SELECT meta FROM traces ORDER BY at, code').all().map((row) => JSON.parse(row.meta));
+
+/** What the traces take on the disk, by their lines. */
+const diskUsed = () => Number(db.prepare('SELECT COALESCE(SUM(disk), 0) AS sum FROM traces').get().sum);
+
+/** Drops what's older than KEEP_DAYS, then the oldest till the disk holds under DISK_MAX: the lines in one write
+ *  (so two copies pruning at once drop each once), their files after. */
 async function prune() {
-  const oldest = Date.now() - settings.keepDays * 86_400_000;
-  for (const [code, meta] of index) {
-    if (Date.parse(meta.at) >= oldest && diskBytes <= settings.diskMax) break;
-    index.delete(code);
-    diskBytes -= onDisk(meta);
+  const oldest = new Date(Date.now() - settings.keepDays * 86_400_000).toISOString();
+  const dropped = write(db, () => {
+    let disk = diskUsed();
+    const codes = [];
+    for (const row of db.prepare('SELECT code, at, disk FROM traces ORDER BY at, code').all()) {
+      if (row.at >= oldest && disk <= settings.diskMax) break;
+      codes.push(row.code);
+      disk -= Number(row.disk);
+    }
+    const drop = db.prepare('DELETE FROM traces WHERE code = ?');
+    for (const code of codes) drop.run(code);
+    return codes;
+  });
+  for (const code of dropped) {
     await rm(fileOf(code), { force: true });
-    await rm(metaFileOf(code), { force: true });
     log('dropped', code);
   }
   for (const [address, times] of sent) if (!times.some((t) => Date.now() - t < 86_400_000)) sent.delete(address);
 }
 
-/** The index, from the traces kept (oldest first). */
-async function load() {
-  await mkdir(settings.data, { recursive: true });
-  const metas = [];
+/** The lines kept as files beside their gzips before the database (`<code>.json`), and any an older copy of the
+ *  service still wrote while this one started beside it: taken in once, their files then removed. */
+async function takeInLineFiles() {
   for (const name of await readdir(settings.data)) {
-    if (!name.endsWith('.json')) continue;
+    if (!/^[0-9A-Z]{4}-[0-9A-Z]{4}\.json$/.test(name)) continue;
     try {
       const meta = JSON.parse(await readFile(join(settings.data, name), 'utf8'));
       meta.bytes = (await stat(fileOf(meta.code))).size;
-      metas.push(meta);
-    } catch { /* half written: dropped below */ }
+      write(db, () => keepLine(meta));
+    } catch { /* half written, or its gzip gone: its line left out */ }
+    await rm(join(settings.data, name), { force: true });
   }
-  metas.sort((a, b) => a.at.localeCompare(b.at));
-  for (const meta of metas) { index.set(meta.code, meta); diskBytes += onDisk(meta); }
+}
+
+/** The database opened (made the first time), the old line files taken in, then pruned. */
+async function load() {
+  await mkdir(settings.data, { recursive: true });
+  db = openStore(settings.data);
+  await takeInLineFiles();
   await prune();
 }
 
@@ -534,14 +566,12 @@ async function load() {
  *  `ORIGINS`... as named there); resolves to its server once it listens. */
 export async function start(port, overrides = {}) {
   settings = settingsFrom({ ...env, ...overrides });
-  index.clear();
   sent.clear();
   usedLinks.clear();
-  diskBytes = 0;
   await load();
-  reports = reportsService(settings, { log, newCode });
+  reports = reportsService(settings, { log, newCode, db });
   await reports.load();
-  stats = statsService(settings, { log });
+  stats = statsService(settings, { log, db });
   await stats.load();
   const http = createServer((req, res) => {
     handle(req, res).catch((e) => { log('error', e); if (!res.headersSent) answer(res, 500, 'error'); else res.end(); });
@@ -549,14 +579,13 @@ export async function start(port, overrides = {}) {
   http.requestTimeout = 30_000;
   const timer = setInterval(() => { void prune(); void reports.prune(); void stats.prune(); }, PRUNE_EVERY);
   timer.unref();
-  const saving = setInterval(() => void stats.save(), SAVE_STATS_EVERY);
-  saving.unref();
+  const store = db;
   http.on('close', () => {
     clearInterval(timer);
-    clearInterval(saving);
-    void stats.save();
+    store.close();
   });
   await new Promise((resolve) => http.listen(port ?? settings.port, resolve));
-  log(`traces on :${http.address().port}, ${index.size} kept (${Math.round(diskBytes / 1024)} KB), reading ${settings.token ? 'on' : 'off'}`);
+  const count = db.prepare('SELECT COUNT(*) AS n FROM traces').get().n;
+  log(`traces on :${http.address().port}, ${count} kept (${Math.round(diskUsed() / 1024)} KB), reading ${settings.token ? 'on' : 'off'}`);
   return http;
 }

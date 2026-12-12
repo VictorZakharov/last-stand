@@ -18,11 +18,12 @@ const TRUSTED = '10.0.0.77';
 const TOKEN = 'test-token';
 let server, base;
 
-/** The bytes of the traces' own files in the data folder: its `reports/` folder (the bug reports') left out, as a
- *  folder's own size is 4096 B on Linux and 0 on Windows (counted, CI failed what Windows passed). */
-function tracesOnDisk() {
-  const files = readdirSync(DATA).map((name) => statSync(join(DATA, name))).filter((entry) => entry.isFile());
-  return files.reduce((sum, entry) => sum + entry.size, 0);
+/** What the traces take on the disk: their gzips' files in the data folder and their lines (`traces`, as the list
+ *  gives them, kept in the database). */
+function tracesOnDisk(traces) {
+  const gzips = readdirSync(DATA).filter((name) => name.endsWith('.lspt.gz'));
+  const files = gzips.reduce((sum, name) => sum + statSync(join(DATA, name)).size, 0);
+  return files + traces.reduce((sum, line) => sum + Buffer.byteLength(JSON.stringify(line)), 0);
 }
 
 before(async () => {
@@ -35,8 +36,9 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
-after(() => {
-  server?.close();
+after(async () => {
+  // (closed before the folder goes: an open database can't be deleted on Windows)
+  await new Promise((resolve) => server ? server.close(resolve) : resolve());
   // (the folder this test made, and nothing else)
   rmSync(DATA, { recursive: true, force: true });
 });
@@ -116,7 +118,7 @@ test('takes any number from a trusted address', async () => {
 
 test('drops the oldest once the disk holds over its cap', async () => {
   const { traces } = await (await read('/traces?limit=500')).json();
-  const onDisk = tracesOnDisk();
+  const onDisk = tracesOnDisk(traces);
   assert.ok(onDisk <= 1000, `the disk holds ${onDisk} B, over the 1000 B cap`);
   // (seven were taken, each some 270 B and its line some 250: the newest kept, the oldest dropped)
   assert.ok(traces.length >= 1 && traces.length < 7, `${traces.length} kept`);
@@ -228,7 +230,7 @@ test('sums up all that is kept, past a page of the list', async () => {
   const { traces, total } = await (await read('/traces?limit=500')).json();
   assert.equal(s.count, total);
   assert.equal(s.bytes, traces.reduce((sum, t) => sum + t.bytes, 0));
-  const onDisk = tracesOnDisk();
+  const onDisk = tracesOnDisk(traces);
   assert.equal(s.diskBytes, onDisk, 'the disk use counts the traces and their lines');
   assert.equal(s.newest, traces[0].at);
   assert.equal(s.oldest, traces[traces.length - 1].at);

@@ -82,10 +82,12 @@ spec:
           # link the service checks (server/traces/AGENTS.md); the token never leaves Dokci.
           link:
             signInWith: LS_TRACES_TOKEN
-          # Stopped before its replacement starts (not `replace: startFirst`): two copies can't share traces-data. Each
-          # reads its index of traces and reports and the day's stats into memory at its start and rewrites the
-          # stats' JSON each minute, so a trace sent to the old one in the overlap would be missing from the new one's
-          # index, and the two would overwrite each other's stats.
+          # A deploy starts the new service beside the old one (Dokci ADR 0152), so a trace, a bug report or a beat
+          # sent during it is never refused. Both write traces-data for those seconds, which SQLite keeps safe (WAL,
+          # busy_timeout, write transactions that lock first: server/traces/store.mjs): each reads the traces, reports
+          # and stats the other took. The traces' gzips and the reports' pictures are files named by their codes.
+          replace: startFirst
+          sharedVolumes: [traces-data]
         - service: saves
           port: 8080
           host: ls.wellscoped.dev

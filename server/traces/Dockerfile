@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM node:24-alpine
 WORKDIR /app
-COPY package.json traces.mjs reports.mjs stats.mjs page.mjs serve.mjs ./
+COPY package.json traces.mjs reports.mjs stats.mjs store.mjs page.mjs serve.mjs ./
 COPY --from=page /build/dist ./dist
 # (the volume takes the folder's owner the first time it's mounted)
 RUN mkdir -p /data && chown node:node /data

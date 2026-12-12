@@ -3,9 +3,11 @@
 // address can add. The sums on a clock of the test's own; the routes through the service on a port of its own.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { checkBeat, dayOf, statsLimits, statsService } from '../stats.mjs';
+import { storeFile } from '../store.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const DATA = join(ROOT, '.tmp', `stats-test-${process.pid}`);
@@ -23,10 +25,25 @@ let server, base;
 const idOf = (n) => Buffer.from(String(n).padStart(16, '0')).toString('base64url');
 const beatOf = (n, extra = {}) => ({ id: idOf(n), where: 'lobby', coop: false, start: false, first: false, ...extra });
 
+/** the services the tests made, each closed at the end (an open database can't be deleted on Windows) */
+const made = [];
+
 /** A stats service in a folder of its own, on a clock the test moves. */
 function service(folder, clock, overrides = {}) {
   const settings = { data: folder, trusted: new Set(['10.0.0.77']), stats: { ...statsLimits({}), ...overrides } };
-  return statsService(settings, { log: quiet, clock: () => clock.now });
+  const stats = statsService(settings, { log: quiet, clock: () => clock.now });
+  made.push(stats);
+  return stats;
+}
+
+/** What `sql` reads from the database a folder's services keep, read as another process would. */
+function kept(folder, sql, ...values) {
+  const db = new DatabaseSync(storeFile(folder), { readOnly: true });
+  try {
+    return db.prepare(sql).all(...values);
+  } finally {
+    db.close();
+  }
 }
 
 let folders = 0;
@@ -45,8 +62,9 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
-after(() => {
-  server?.close();
+after(async () => {
+  for (const stats of made) stats.close();
+  await new Promise((resolve) => server ? server.close(resolve) : resolve());
   // (the folder this test made, and nothing else)
   rmSync(DATA, { recursive: true, force: true });
 });
@@ -126,9 +144,8 @@ test("a fold adds no player and keeps nothing of the pair: no browser's hash lef
   await stats.load();
   stats.take(beatOf(PHONE), LIVE, '10.0.0.1');
   stats.take(signedIn(PHONE), LIVE, '10.0.0.1');
-  await stats.save();
-  const kept = JSON.parse(readFileSync(join(folder, 'stats', `${dayOf(NOON)}.json`), 'utf8'));
-  assert.equal(kept.live.ids.length, 1, "the account's hash alone");
+  const ids = kept(folder, 'SELECT id FROM stat_ids WHERE day = ? AND kind = ?', dayOf(NOON), 'live');
+  assert.equal(ids.length, 1, "the account's hash alone");
   // a browser id never seen folds nothing: the account's id is new, and held to the address's new ids
   assert.equal(stats.take(beatOf(200, { was: idOf(201) }), LIVE, '10.0.0.1'), true);
   assert.equal(stats.take(beatOf(202, { was: idOf(203) }), LIVE, '10.0.0.1'), true);
@@ -197,21 +214,22 @@ test('keeps the sums across a start, the ids only 35 days, the days 400', async 
   stats.take(beatOf(1, { start: true }), LIVE, '10.0.0.1');
   clock.now = NOON;
   stats.take(beatOf(1), LIVE, '10.0.0.1');
-  await stats.save();
-  const salt = readFileSync(join(folder, 'stats', 'salt'), 'utf8');
-  const todays = readFileSync(join(folder, 'stats', `${dayOf(NOON)}.json`), 'utf8');
+  const saltOf = () => kept(folder, "SELECT value FROM kept WHERE key = 'salt'")[0].value;
+  const salt = saltOf();
+  const todays = kept(folder, 'SELECT id FROM stat_ids WHERE day = ?', dayOf(NOON)).map((row) => row.id);
+  assert.equal(todays.length, 1);
   assert.ok(!todays.includes(idOf(1)), 'the id is kept hashed, never as sent');
   stats = service(folder, clock);
   await stats.load();
-  assert.equal(readFileSync(join(folder, 'stats', 'salt'), 'utf8'), salt, 'the salt is made once');
+  assert.equal(saltOf(), salt, 'the salt is made once');
   const read = stats.read(37);
   assert.deepEqual([read.days[0].live.sessions, read.days[0].live.minutes], [1, 1], 'the old day\'s sums stay');
   assert.equal(read.days[0].live.players, 0, 'its ids are gone past 35 days');
   assert.equal(read.days[36].live.players, 1);
   clock.now = NOON + 365 * DAY;
   await stats.prune();
-  const left = readdirSync(join(folder, 'stats')).filter((name) => name.endsWith('.json'));
-  assert.deepEqual(left, [`${dayOf(NOON)}.json`], 'a day past 400 is deleted');
+  const left = kept(folder, 'SELECT DISTINCT day FROM stat_days').map((row) => row.day);
+  assert.deepEqual(left, [dayOf(NOON)], 'a day past 400 is deleted');
 });
 
 test('one address adds at most its new ids a day, and its beats a minute; a trusted one is held to neither', async () => {
@@ -227,6 +245,57 @@ test('one address adds at most its new ids a day, and its beats a minute; a trus
   assert.equal(stats.allowed('10.0.0.8').ok, true, 'a minute later, room again');
   assert.ok(Array.from({ length: 10 }, () => stats.allowed('10.0.0.77').ok).every(Boolean));
   assert.ok([5, 6, 7, 8].every((n) => stats.take(beatOf(n), LIVE, '10.0.0.77')));
+});
+
+test('two copies on one volume count on the same sums: a deploy runs the new beside the old', async () => {
+  const folder = freshFolder();
+  const clock = { now: NOON };
+  const old = service(folder, clock);
+  await old.load();
+  const fresh = service(folder, clock);
+  await fresh.load();
+  // a player's beats reach either copy, as the proxy sends them; another player's the new one alone
+  old.take(beatOf(1, { start: true, first: true }), LIVE, '10.0.0.1');
+  clock.now += 20_000;
+  fresh.take(beatOf(1), LIVE, '10.0.0.1');
+  fresh.take(beatOf(2, { start: true }), LIVE, '10.0.0.2');
+  clock.now += 40_000;
+  old.take(beatOf(1), LIVE, '10.0.0.1');
+  for (const [name, stats] of [['the old', old], ['the new', fresh]]) {
+    const read = stats.read(1);
+    const today = read.days[0].live;
+    assert.equal(today.players, 2, `${name} copy counts both players`);
+    assert.equal(today.minutes, 3, `${name} copy: the first player's beat 20 s on, at the other copy, adds no minute`);
+    assert.deepEqual([today.sessions, today.newPlayers], [2, 1], name);
+    assert.equal(read.online.live, 2, `${name} copy knows who is online at the other`);
+  }
+  // a sign-in folded at one copy is the other's too
+  fresh.take(beatOf(ACCOUNT, { was: idOf(1) }), LIVE, '10.0.0.1');
+  assert.equal(old.read(1).days[0].live.players, 2, 'the browser folded into the account at the other copy');
+});
+
+test("takes in the day files kept before the database once, and a day an older copy wrote again isn't counted twice", async () => {
+  const folder = freshFolder();
+  const files = join(folder, 'stats');
+  mkdirSync(files, { recursive: true });
+  const online = new Array(288).fill(0);
+  online[144] = 3;
+  const day = { live: { minutes: 7, fight: 4, coop: 1, sessions: 2, newPlayers: 1, online, ids: ['hashedOne', 'hashedTwo'] } };
+  writeFileSync(join(files, 'salt'), 'the-old-salt');
+  writeFileSync(join(files, `${dayOf(NOON)}.json`), JSON.stringify(day));
+  const clock = { now: NOON };
+  let stats = service(folder, clock);
+  await stats.load();
+  const today = () => stats.read(1).days[0].live;
+  assert.deepEqual([today().minutes, today().fight, today().players, today().online[144]], [7, 4, 2, 3]);
+  assert.equal(kept(folder, "SELECT value FROM kept WHERE key = 'salt'")[0].value, 'the-old-salt', 'its ids stay its');
+  assert.deepEqual(readdirSync(files), [], 'its files are gone once taken in');
+  // the old copy, still running beside the new, writes its day again: the next start doesn't count it twice
+  writeFileSync(join(files, `${dayOf(NOON)}.json`), JSON.stringify(day));
+  stats = service(folder, clock);
+  await stats.load();
+  assert.equal(today().minutes, 7);
+  assert.deepEqual(readdirSync(files), []);
 });
 
 /** Posts a beat as the game does: a plain request (a string body), from `origin`. */
