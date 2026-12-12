@@ -2,14 +2,14 @@
 // standing over the forest beyond, with four root-arch spawn gates, a mossy stone dais ringed by
 // standing stones, glowcap mushroom clusters and two bonfires. Stumps, logs and boulders break up the floor.
 import {
-  AdditiveBlending, Attribute, Box3, CatmullRom3, Color, DoubleSide, floats, Geometry, InstancedMesh,
+  Attribute, Box3, CatmullRom3, Color, DoubleSide, floats, Geometry, InstancedMesh,
   LitMaterial, Mat4, Material, Maths, mergeGeometries, Mesh, Node, PointLight, Quat,
-  Raycaster, UnlitMaterial, Vec2, Vec3,
+  Raycaster, Vec2, Vec3,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
 import { ARENA } from '../data/balance';
-import { forestFloor, bark, flagstone, moss, rock, wood, pbrMaterialMaps, runeCircle, type Repeat } from '../core/textures';
+import { forestFloor, bark, moss, rock, wood, pbrMaterialMaps, type Repeat } from '../core/textures';
 import { particles, col } from '../fx/particles';
 import { makeFbm, mulberry, rand, TAU } from '../util';
 import { boulderGeo, boxUVs, buildDaySky, boxWithUV, buildGrassTuft, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, asLeaves, contactShadows, staticShadow, WALL_R, GATE_W, type BiomeBuilder, type EnvColours, type GatePlace, type Portal, type TuftColours, type Updater } from './props';
@@ -32,6 +32,7 @@ import type { Obstacle, PropMark } from '../types';
 import { Wall } from './wall';
 import { buildStumpGeos } from './stump';
 import { runPhase } from './runPhase';
+import { buildForestDais, oghamGeo } from './forestDais';
 import { fireSeat, lengthSeat, stoneSeat, whereSat, type Seat } from './seats';
 
 const GATES = [0, 1, 2, 3].map((k) => (k / 4) * TAU);
@@ -106,6 +107,9 @@ function mossyGround<M extends Material>(m: M): M {
   return m;
 }
 
+/** how far each standing stone leans (rad about x and z), by its corner */
+const LEAN = [[0.012, -0.016], [-0.018, 0.007], [0.009, 0.014], [-0.013, -0.01]] as const;
+
 export const buildForest: BiomeBuilder = (scene) => {
   const rng = mulberry(4242);
   const r = (a: number, b: number) => a + rng() * (b - a);
@@ -118,10 +122,12 @@ export const buildForest: BiomeBuilder = (scene) => {
 
   // --- Materials ------------------------------------------------------------
   const groundMat = mossyGround(new LitMaterial({ ...pbrMaterialMaps(forestFloor(), FLOOR_REPEAT, 1.2), color: 0xffffff }));
-  const daisMat = new LitMaterial({ ...pbrMaterialMaps(flagstone(47, 5), 1, 1.2), color: 0x94a488 });
   // weathered rock, a tile a metre on the rocks' box-mapped faces; its own moss and lichen, so the mossy stone is only
   // greener than the bare (its colours brighter than they were on grunge, whose mean was 0.78 to the rock's 0.58)
   const stoneMaps = pbrMaterialMaps(rock(17), 1, 1.6);
+  // the dais's bed, seen between its inlay and its kerbs: the rock's own maps (on the flagstone's, #1353, it drew near
+  // black here, all of its top on main; the hall's floor on the same maps draws as it should, why not yet known)
+  const daisMat = new LitMaterial({ ...stoneMaps, color: 0x7c8672, roughness: 0.95 });
   const stone = new LitMaterial({ ...stoneMaps, color: 0x989e90, roughness: 0.9 });
   const mossStone = new LitMaterial({ ...stoneMaps, color: 0x8a967a, roughness: 0.95 });
   /** bark repeated as a surface needs it (`BARK_REPEATS`, a tree kind's `bark`): copies of the one map */
@@ -170,25 +176,14 @@ export const buildForest: BiomeBuilder = (scene) => {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // --- Central dais: old mossy flagstones with a green rune circle ------------
+  // --- Central dais: old mossy stone, its kerbs, inlay and circle (forestDais.ts) ------------
   const lowerM = new Mesh(boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), 2.4), daisMat); lowerM.position.y = 0.09;
   const upperM = new Mesh(boxWithUV(2 * h, 0.35, 2 * h, 2), daisMat); upperM.position.y = 0.175;
   for (const m of [lowerM, upperM]) { m.receiveShadow = m.castShadow = true; scene.add(m); }
-  const runeMat = new UnlitMaterial({ map: runeCircle(11), color: 0x000000, transparent: true, blending: AdditiveBlending, depthWrite: false });
-  const rune = new Mesh(shapes.plane(8, 8).rotateX(-Math.PI / 2), runeMat);
-  rune.position.y = ARENA.daisHeight + 0.02;
-  scene.add(rune);
-  const eased = runPhase({ calm: 0 });
-  let calmTarget = 0;
-  updaters.push((dt, t) => {
-    eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
-    const calm = eased.calm;
-    const pulse = 0.55 + Math.sin(t * 1.3) * 0.15;
-    runeMat.color.setRGB(0.35, 1.0, 0.45).multiplyScalar(pulse * (0.5 + calm * 0.8));
-    rune.rotation.y = -t * 0.025;
-  });
+  const setCalm = buildForestDais(scene, updaters);
 
-  // standing stones at the dais corners, each with a glowing rune strip facing out
+  // standing stones at the dais corners, each with a line of glowing tallies up its face out from the dais and the face
+  // toward its middle
   const menhirGeo = buildMenhirGeo(rng);
   // (box-mapped in metres, as the boulders are: a tile a metre. A cylinder's own UVs ran a tile round each part and
   // up its whole height, the 0.35 m plinth's 18 times as long round as up: `lab tiles`)
@@ -202,14 +197,16 @@ export const buildForest: BiomeBuilder = (scene) => {
     mh.name = 'standing stone';
     mh.position.set(x, ARENA.daisHeight, z);
     mh.rotation.y = Math.atan2(sx, sz);
+    // (each stone leans a little its own way, as old stones settle: none stands true)
+    const lean = LEAN[(sx + 1) + (sz + 1) / 2];
+    mh.rotation.x = lean[0]; mh.rotation.z = lean[1];
     mh.updateMatrix();
     mh.castShadow = mh.receiveShadow = true;
     g.add(mh);
-    const strip = new Mesh(shapes.box(0.1, 1.5, 0.02), glyphMat);
-    strip.position.set(x + sx * 0.4, ARENA.daisHeight + 1.9, z + sz * 0.4);
-    strip.rotation.set(0, Math.atan2(sx, sz), 0);
-    strip.rotateX(-0.08);
-    g.add(strip);
+    // (up its face out from the dais, where a strip of glyphs stood, +z in its frame, and up the face toward the middle)
+    for (const [face, salt] of [[Math.PI / 2, 0], [-Math.PI / 2, 9]]) {
+      g.add(new Mesh(oghamGeo((y, a, off) => onFace(menhirProbe, y, a, off), face, 70 + sx * 2 + sz + salt).applyMatrix4(mh.matrix), glyphMat));
+    }
     // moss on its shoulders and ivy climbing the side away from the glyphs
     // (a coat on its faces round its shoulders: a dome round where its middle would be unleaned, wider than its faces,
     // stood off them in a ring under the pyramidion, #287)
@@ -629,7 +626,7 @@ export const buildForest: BiomeBuilder = (scene) => {
     wall,
     props: breakable.list,
     portals,
-    setCalm(v: number) { calmTarget = v; },
+    setCalm,
     update(dt: number, t: number) { for (const u of updaters) u(dt, t); },
     roll(seed: number) { if (rolledSeed === seed) return; rolledSeed = seed; rollStumps(stumps, pool, seed); },
   };
