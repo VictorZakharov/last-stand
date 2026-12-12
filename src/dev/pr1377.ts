@@ -11,6 +11,8 @@ import { heroSelectOpen } from '../ui/heroSelect';
 import { faceCamera } from '../core/renderer';
 import { groundHeight } from '../world/ground';
 import { backToWarTable, roomHere } from '../game/rooms';
+import { goUse } from '../game/village';
+import { HOUSE_OBJECTS } from '../data/houses';
 import { placeFreeCam, setFreeCam } from './freeCam';
 import { time } from './index';
 
@@ -43,6 +45,11 @@ export function startPr1377(): void {
         setFreeCam(true);
         time.frozen = true;
         placeFreeCam(new Vec3(at.x + x, at.y + y, at.z + z), Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
+      },
+      /** the war table used, as a click on it uses it: walked to, its card opened */
+      plan(): void {
+        const table = HOUSE_OBJECTS.find((o) => o.id === 'warTable');
+        if (table) goUse(table);
       },
       /** where things stand, to tell why the room isn't shown */
       state: () => ({ mode: G.mode, here: roomHere(), room: G.arena.room, hall: G.arena.hallShown, at: [G.player.pos.x, G.player.pos.z] }),

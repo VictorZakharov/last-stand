@@ -2,7 +2,8 @@
 // Challenges' right column (ui/warReward.ts writes it): the Marshal's Medallion's picture beside its kicker, name and
 // count, the line on how it's won, a pip for each challenge (lit green as it's cleared, all gold once it waits on
 // Hollis or is his). The count says how many are cleared and left, or where to go now. In the war table's own look
-// (ui/warTableSheet.ts), read into the village card's sheet after it (ui/villageCardPanel.ts). Sizes are px of the lobby's scale.
+// (ui/warTableSheet.ts), read into the village card's sheet after it (ui/villageCardPanel.ts). Sizes are px of the
+// lobby's scale.
 import type { Sheet } from './kit/sheet';
 import { SHORT } from './controlsSheet';
 import { accent } from './diagFrame';
