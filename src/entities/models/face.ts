@@ -219,7 +219,7 @@ const BASE_FACES: Record<BaseFace, FaceShape> = {
       pz: [1.2, 1.2, 1.2, 1.2, 1.22, 1.58, 2.11, 2.65, 2.98, 3.18, 3.3, 3.18, 2.88, 2.61, 2.4, 2.2], hollow: 0 } },
   // the battle scholar, clean-shaven: his lower face tapers to a rounded chin, blending softly into the neck. An extra
   // masseter on his mask made the side of the jaw lumpy; its own surface carries the cheek.
-  mage: { jaw: 46, chin: 9.5, chinFwd: 6, brow: 2.6, cheek: 0.9, noseLen: 54, noseW: 13, nosePro: 1.25, hump: 0, lips: 1.1, long: 0.91, tip: 1.0, eyeOpen: 2.75, iris: [0.26, 0.29, 0.23], beardDepth: 0, browFwd: 8, browFrown: 4, foreheadFwd: 10, noseRoot: 6, skullFwd: -3.7, occiput: 12, lipFwd: 11, cornerIn: 22, mouthUp: 7, beardLine: 22, browDrop: 3.5, earIn: 2, earThick: 5.5, earScale: 1.15, earRound: 1, neckFlare: 12, stacheCurve: 8, beardUnder: -12, lowerW: 60, neckW: 50, neckBack: -14, neckBlend: 20, neckCol: [64, 63], lidSoft: 4, earFlare: 0.1, zygo: 3.5, bridgeW: 5.6, eyeTilt: -0.3, lidUp: 1.25, lidLow: 1.03, eyeW: 16.5, muzzleFwd: -1.5,
+  mage: { jaw: 46, chin: 9.5, chinFwd: 6, brow: 2.6, cheek: 0.9, noseLen: 54, noseW: 13, nosePro: 1.25, hump: 0, lips: 1.1, long: 0.91, tip: 1.0, eyeOpen: 2.88, iris: [0.36, 0.34, 0.195], beardDepth: 0, browFwd: 7.3, browFrown: 2.5, foreheadFwd: 10, noseRoot: 6, skullFwd: -3.7, occiput: 12, lipFwd: 10, cornerIn: 15, mouthUp: 7, beardLine: 22, browDrop: 3.5, earIn: 2, earThick: 5.5, earScale: 1.15, earRound: 1, neckFlare: 12, stacheCurve: 8, beardUnder: -12, lowerW: 60, neckW: 50, neckBack: -14, neckBlend: 20, neckCol: [64, 63], lidSoft: 4, earFlare: 0.1, zygo: 3.5, bridgeW: 5.6, eyeTilt: -0.3, lidUp: 1.25, lidLow: 1.03, eyeW: 16.5, muzzleFwd: -1.5,
     templeNarrow: 3, lidFold: 3, gridEye: 1,
     // (the mask, the skull and the jaw fitted by least squares (tools/facelab/fit.mjs) to the reference rebuilt in 3D from its
     // turnaround (within 1 mm rms) and to its front view's widths; the nose, lips and eyes to the pictures' landmarks)
@@ -735,6 +735,8 @@ export interface FaceLook {
   /** how much lower the hairline comes over the forehead (mm), and lower again at the temples, and behind the ears and
    *  down the nape (`nape`: hair cut short there grows down to the neck) */
   hairDrop?: number; templeDrop?: number; nape?: number;
+  /** A fine scattering of sun spots and the cheek's softer sheen. */
+  freckles?: number;
   /** a short-cropped beard (0 a full one): sparser, the skin showing through it */
   stubble?: number;
   /** how deep the folds from the nose's wings to past the mouth's corners are (0 none, 1 a lean man of 40's) */
@@ -777,9 +779,9 @@ export interface FaceLook {
 
 const BASE_LOOKS: Record<BaseFace, FaceLook> = {
   warrior: { skin: [0.822, 0.628, 0.572], hair: [0.155, 0.112, 0.07], streak: [0.4, 0.3, 0.18], ao: 0.55, beardHair: [0.42, 0.29, 0.17], eyeShade: 0.55, flush: 1.3, noseWarm: 0.1, lipGloss: 0.3, grey: 0.02, beard: 1, age: 0.5, brows: 0.92, hairDrop: 20, cheekShade: 0.5, stubble: 0.8, beardClump: 1, contour: 0.6, browArch: 0.1, pores: 0.8, lipTint: 1.25, lipColor: [0.69, 0.41, 0.38], nostrils: 1.1, alar: 1, browTail: 0, browFill: 0.2, browEven: 1, under: 0.8, browLift: 2.5, browY: -5.5, browIn: 10, templeDrop: 22 },
-  // (a lean face weathered by the sun, dark brown hair with warm lights and a dark beard, as his sheet's; shaded and
+  // (a lean face weathered by the sun, dark brown hair with warm lights and a clean-shaven jaw, as his sheet's; shaded and
   // textured as the others: his plain look left the face flat, the skin pale peach and the eyes staring)
-  mage: { skin: [0.64, 0.5, 0.42], hair: [0.15, 0.085, 0.055], streak: [0.22, 0.13, 0.08], ao: 0.6, beardHair: [0.055, 0.04, 0.032], eyeShade: 0.6, flush: 0.8, noseWarm: 0.1, lipGloss: 0.3, grey: 0.03, beard: 0, age: 0.45, folds: 0, brows: 0.8, hairDrop: 6, nape: 40, templeDrop: 6, cheekShade: 0, beardClump: 0.55, contour: 0, browArch: 0.12, pores: 0.9, lipTint: 1, lipColor: [0.6, 0.37, 0.33], nostrils: 1.1, alar: 1, browTail: 0, browFill: 0.5, browEven: 1, under: 0.9, browLift: 2.5, browY: -3.5, browIn: 10 },
+  mage: { skin: [0.66, 0.495, 0.405], hair: [0.15, 0.085, 0.055], streak: [0.22, 0.13, 0.08], ao: 0.46, freckles: 0.62, beardHair: [0.055, 0.04, 0.032], eyeShade: 0.45, flush: 1.22, noseWarm: 0.48, lipGloss: 0.6, grey: 0.03, beard: 0, age: 0.32, folds: 0.74, brows: 0.73, hairDrop: 6, nape: 40, templeDrop: 6, cheekShade: 0.24, beardClump: 0.55, contour: 0.56, browArch: 0.31, pores: 1.16, lipTint: 1.24, lipColor: [0.6, 0.37, 0.33], nostrils: 1.1, alar: 1, browTail: 0, browFill: 0.27, browEven: 0.72, under: 0.66, browLift: 3.2, browY: -2.3, browIn: 10 },
   // (weathered from the outdoors, his hair and beard a dark brown; shaded and textured as the warrior's, which was tuned
   // against a photograph: the mage's plain look left his face flat and his eyes staring)
   ranger: { skin: [0.72, 0.5, 0.38], hair: [0.1, 0.066, 0.045], streak: [0.22, 0.15, 0.1], ao: 0.55, beardHair: [0.16, 0.105, 0.072], eyeShade: 0.55, flush: 1.1, noseWarm: 0.1, lipGloss: 0.3, grey: 0.01, beard: 1, age: 0.45, brows: 1, hairDrop: 20, nape: 55, cheekShade: 0.5, beardClump: 1, contour: 0.7, browArch: 0.1, pores: 0.8, lipTint: 1.1, lipColor: [0.6, 0.38, 0.33], nostrils: 1.1, alar: 1, browTail: 0, browFill: 0.3, browEven: 1, under: 0.8, browLift: 2.5, browY: -5.5, browIn: 10, templeDrop: 22 },
@@ -1014,6 +1016,14 @@ export function paintFace(F: FaceShape, L: FaceLook, g: HeadGrid, w: number, h: 
       }
       let hh = ((tnoise(tx * 0.9, ty * 0.9, w * 0.9, 3) - 0.5) * 0.35 + (tnoise(tx * 0.3, ty * 0.3, w * 0.3, 4) - 0.5) * 0.2) * (L.pores ?? 1);
       let rr = 0.55 - 0.12 * face * (sm(150, 175, yy) * sm(200, 180, yy) + G(x, yy - 100, z - 105, 18)) + 0.06 * m2;
+      if (L.freckles && z > 35 && yy > 54 && yy < 123) {
+        // In millimetres so the pattern stays fixed when the face grid changes.
+        const ridge = G(ax - 39, yy - 98 + (ax - 36) * 0.22, 0, 16) + 0.56 * G(x, yy - 97, 0, 14);
+        const speck = sm(0.69, 0.91, vnoise(x * 0.85, yy * 0.85, z * 0.85, 21));
+        const sun = L.freckles * ridge * face;
+        mix(speck * sun * 0.58, 0.32, 0.155, 0.088);
+        rr -= sun * (0.17 + 0.08 * (m2 - 0.5));
+      }
       // --- eyes: shadow under them and in the upper lid's crease, the lash line, pink inner corners
       const ex = ax - EYE.x, ey = yy - EYE.y;
       if (Math.abs(ex) < 26 && ey > -22 && ey < 20) {
