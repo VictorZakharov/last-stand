@@ -1,14 +1,10 @@
-// A Warden carved into the cavern's far wall (round 19, Kenneth: "much more detailed": a hood, a face, sleeves,
-// clasped hands, a belt with a clasp, cloak folds, a carved plinth with runes and weathering, the two in poses of
-// their own; round 18's was a lathed robe, a dome of a hood with a dark disc for a face, and boxes for hands). Built
-// about his foot facing +z, 34 units tall with his plinth, the part's own geometry each, for `walls.ts` to paint as
-// weathered stone and place. Round 18's statue was 2,484 and 2,540 triangles; `lab trialstatues` says each's now.
-import { floats, Geometry, Vec3 } from '../../engine/api/index.ts';
+// Both Wardens in the far wall. Pose each carving about its foot before the chamber places it in its niche.
+import { Geometry, Vec3 } from '../../engine/api/index.ts';
+import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { valueNoise3 } from '../../core/patterns';
-import { TAU } from '../../util';
 import { ease } from './shape';
 import { carvedRune } from './runes';
+import { diamond, panel, type Point } from './wardenCarving';
 
 /** How a Warden stands: his head bowed (rad, forward) and turned (rad), his cloak open at his right and left (rad
  *  from his front, each way), his sword tilted (rad, about its point), the side his belt's clasp shows on. */
@@ -22,19 +18,12 @@ export const WARDEN_POSES: readonly WardenPose[] = [
 ];
 
 /** where his hood's opening stands forward of his middle (his face's dark set just inside it) */
-export const HOOD_FRONT = 2.05;
+const HOOD_FRONT = 2.32;
 /** his plinth's tiers, foot to top: each its width, height and depth */
 const PLINTH = [[13, 1.2, 9.5], [12.2, 0.3, 8.9], [11, 2, 8], [11.8, 0.3, 8.6], [10.4, 0.2, 7.4]] as const;
 /** the runes on his plinth's face: how many, how tall, how far apart */
 const RUNES = { count: 5, size: 1.05, apart: 2.05 };
-/** his robe's outline (radius, height), cinched at the belt */
-const ROBE = [[0, 4], [4.3, 4], [4.4, 4.8], [3.9, 9], [3.4, 15], [3.05, 17.5], [3.05, 18.9], [3.4, 21], [3.6, 24],
-  [3.9, 26.3], [3.2, 27.4], [1.5, 28.1], [0, 28.2]] as const;
-/** the robe's and the cloak's depth (a share of their width: he stands in a niche, flatter than round) */
-const DEEP = { robe: 0.62, cloak: 0.66 };
-/** the cloak's outline (radius, height) from its hem to his shoulders, and its thickness */
-const CLOAK = { outline: [[5.1, 4.2], [4.7, 8], [4.3, 14], [4.05, 20], [4.15, 24], [4.0, 26], [3.3, 27.3]] as const,
-  thick: 0.24, rows: 30, round: 72 };
+const DEEP = { robe: 0.62 };
 /** the belt: its band's foot and top, how far it stands out of the robe's cinch */
 const BELT = { foot: 17.5, top: 18.8, out: 0.42 };
 
@@ -54,43 +43,12 @@ function limb(a: Vec3, b: Vec3, r: number, r2 = r, sides = 10): Geometry {
   return g.rotateX(tilt).rotateY(turn).translate(a.x, a.y, a.z);
 }
 
-/** A sheet through a grid of points (`grid[row][column]`), each triangle wound to face `outward` at its middle. */
-function sheet(grid: readonly (readonly Vec3[])[], outward: (at: Vec3) => Vec3): Geometry {
-  const pos: number[] = [];
-  const tri = (a: Vec3, b: Vec3, c: Vec3): void => {
-    const normal = b.clone().sub(a).cross(c.clone().sub(a));
-    const middle = a.clone().add(b).add(c).multiplyScalar(1 / 3);
-    const [p, q] = normal.dot(outward(middle)) >= 0 ? [b, c] : [c, b];
-    pos.push(a.x, a.y, a.z, p.x, p.y, p.z, q.x, q.y, q.z);
-  };
-  for (let j = 0; j + 1 < grid.length; j++) {
-    for (let i = 0; i + 1 < grid[j].length; i++) {
-      tri(grid[j][i], grid[j][i + 1], grid[j + 1][i]);
-      tri(grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]);
-    }
-  }
-  const g = new Geometry();
-  g.setAttribute('position', floats(new Float32Array(pos), 3));
-  g.setAttribute('uv', floats(new Float32Array((pos.length / 3) * 2), 2));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** The value of a piecewise line `outline` (radius, height) at height `y`. */
-function radiusAt(outline: readonly (readonly [number, number])[], y: number): number {
-  for (let k = 0; k + 1 < outline.length; k++) {
-    const [r0, y0] = outline[k], [r1, y1] = outline[k + 1];
-    if (y <= y1 || k + 2 === outline.length) return r0 + (r1 - r0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)));
-  }
-  return outline[outline.length - 1][0];
-}
-
 /** His plinth: a base, a moulding, a die with runes carved along its face, a cornice and a top step. */
 function plinth(): Geometry[] {
   const parts: Geometry[] = [];
   let y = 0;
   for (const [wide, high, deep] of PLINTH) {
-    parts.push(shapes.box(wide, high, deep, Math.ceil(wide / 1.5), Math.max(1, Math.ceil(high / 0.8)), Math.ceil(deep / 1.5))
+    parts.push(shapes.box(wide, high, deep, 4, 1, 2)
       .translate(0, y + high / 2, 0.3));
     y += high;
   }
@@ -110,140 +68,107 @@ function plinthRunes(seed: number): Geometry[] {
   return runes;
 }
 
-/** The robe's fold at (way round, height): its push out of the robe (units). */
-function robeFold(seed: number, a: number, y: number): number {
-  const wave = valueNoise3(0, y * 0.12, 0, seed) * 2;
-  return (0.3 * Math.sin(a * 9 + wave) + 0.12 * Math.sin(a * 21 + wave * 1.7)) * ease(26, 6, y);
-}
-
-/** The cloak's fold at (way round, height): its push out of the cloak (units). */
-function cloakFold(seed: number, a: number, y: number): number {
-  const wave = valueNoise3(a * 0.8, y * 0.07, 0.3, seed) * 3;
-  return (0.5 * Math.sin(a * 10 + wave) + 0.18 * Math.sin(a * 23 + wave * 2)) * (0.25 + 0.75 * ease(25, 7, y));
-}
-
-/** How a part's paint is shaded at a point by its folds (round 19: lit only by the stone's faint spill, the folds' own
- *  facets read flat): the hollows between folds darker, their crests paler, by how far each stands in or out of the
- *  cloth; 1 for any other part. The cloak's seed is the statue's and 5, as `wardenParts` builds it. */
-export function foldShade(part: string, seed: number, x: number, y: number, z: number): number {
-  const a = Math.atan2(x, z);
-  if (part === 'robe') return 1 + FOLD_SHADE * (robeFold(seed, a, y) / 0.42);
-  if (part === 'cloak') return 1 + FOLD_SHADE * (cloakFold(seed + 5, a, y) / 0.68);
-  if (part === 'mantle') {
-    const down = Math.min(1, Math.max(0, (MANTLE.top - y) / (MANTLE.top - MANTLE.hem)));
-    return 1 + FOLD_SHADE * (mantleFold(seed + 9, a, down) / 0.45);
-  }
-  return 1;
-}
-/** how much darker a fold's hollow is painted, and its crest paler (a share) */
-const FOLD_SHADE = 0.5;
-
-/** His robe, cinched at his belt, falling in folds of two sizes to its hem spread on the plinth. */
+/** The robe's pleats run from the waist to the foot. Spend the columns on the front half, with
+ *  a pair either side of each crease, and close the hidden back with a few broad planes. */
 function robe(seed: number): Geometry {
-  const g = turned(ROBE, 64, DEEP.robe), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z);
-    const fold = robeFold(seed, a, y);
-    const r = Math.hypot(x, z), k = r > 1e-4 ? (r + fold) / r : 1;
-    p.setXYZ(i, x * k, y, z * k);
-  }
-  return g;
+  const profile = [[4.45, 3.97], [4.3, 4.55], [4, 6], [3.55, 12], [3.15, 17.6], [3.04, 19],
+    [3.45, 22.8], [3.6, 26], [3.25, 27.8], [1.5, 29.1]];
+  return panel(profile.map(([r, y]) => {
+    const flare = 1 - ease(5, 19, y), row: Point[] = [];
+    for (let i = -24; i <= 24; i++) {
+      const u = i * Math.PI / 48;
+      const a = u + 0.09 * flare * Math.sin(u * 3 + seed + y * 0.22);
+      const fold = Math.cos(12 * u), depth = (0.14 + flare * 0.2) * fold;
+      row.push([Math.sin(a) * (r + depth), y, Math.cos(a) * (r * 0.58 + depth), 0.78 + 0.39 * fold]);
+    }
+    for (let i = 1; i <= 8; i++) {
+      const a = Math.PI * (0.5 + i / 8);
+      row.push([Math.sin(a) * r, y, Math.cos(a) * r * 0.58, 0.5]);
+    }
+    row.push(row[0]);
+    return row;
+  }));
 }
 
-/** His cloak, from his shoulders round his back to its hem, open before him by `open` (rad, each way), hanging in
- *  deep folds that swell toward its hem, a sheet with its thickness and its edges. */
-function cloak(seed: number, open: readonly [number, number]): Geometry[] {
-  const from = open[0], to = TAU - open[1], foot = CLOAK.outline[0][1], top = CLOAK.outline[CLOAK.outline.length - 1][1];
-  const at = (a: number, y: number, inset: number): Vec3 => {
-    const fold = cloakFold(seed, a, y);
-    // (its edges turned back a little, the cloth's weight drawing them in)
-    const edge = Math.min(a - from, to - a), lip = 0.35 * (1 - ease(0, 0.35, edge));
-    const r = radiusAt(CLOAK.outline, y) + fold - lip - inset;
-    return new Vec3(Math.sin(a) * r, y, Math.cos(a) * r * DEEP.cloak);
-  };
-  const outer: Vec3[][] = [], inner: Vec3[][] = [];
-  for (let j = 0; j <= CLOAK.rows; j++) {
-    const y = foot + (top - foot) * (j / CLOAK.rows);
-    outer.push([]);
-    inner.push([]);
-    for (let i = 0; i <= CLOAK.round; i++) {
-      const a = from + (to - from) * (i / CLOAK.round);
-      outer[j].push(at(a, y, 0));
-      inner[j].push(at(a, y, CLOAK.thick));
+/** The cloak turns back into the robe at the edges. Its back is in the niche, so only a few columns
+ *  span it. Shape the hanging folds themselves instead of sampling a wave on a dense cylinder. */
+function cloak(open: readonly [number, number]): Geometry {
+  const profile = [[4, 4.95], [5, 4.95], [8, 4.82], [13, 4.69], [17, 4.52],
+    [21, 4.39], [24, 4.25], [26, 4.12], [28.2, 3.9], [29, 3.2]];
+  return panel(profile.map(([y, r]) => {
+    const side = (sign: number, gap: number): Point[] => {
+      const fall = ease(5, 25, y), a = gap + 0.24 * (1 - fall) + 0.07 * Math.cos(y * 0.46 + sign);
+      // Angle from the opening, radial offset, shade. The return goes deep enough to meet the robe.
+      return [[0.04, -1.65, 0.28], [-0.05, -0.36, 0.54], [-0.05, -0.05, 1.45], [0, 0, 1.65],
+        [0.04, -0.06, 0.9], [0.17, -0.35, 0.38], [0.3, 0.14, 1.1], [0.42, 0.22, 1.35],
+        [0.53, -0.26, 0.4], [0.74, 0.16, 1.05], [1, 0, 0.64], [1.36, -0.12, 0.6]]
+        .map(([offset, dr, shade]): Point => {
+          const angle = a + offset, radius = r + dr;
+          return [sign * Math.sin(angle) * radius, y, Math.cos(angle) * radius * 0.7, shade];
+        });
+    };
+    return [...side(1, open[0]), [0, y, -r * 0.68, 0.45], ...side(-1, open[1]).reverse()];
+  }));
+}
+
+/** Three overlapping folds fan from the brooch over each shoulder. Each row describes the path of
+ *  a ridge from the breast to the back. The underside returns into the next fold in shadow. */
+function mantle(): Geometry[] {
+  const parts: Geometry[] = [];
+  for (const sign of [-1, 1]) {
+    const folds = [
+      // x, y, depth of the upper edge, then the lower edge
+      [[0, 28.5, 2.64, 0, 27.7, 2.64], [1.35, 29.46, 2.18, 1.5, 28.37, 2.52],
+        [2.47, 29.74, 1.28, 2.95, 28.8, 2], [3.42, 29.3, 0.4, 3.78, 28.83, 1.02],
+        [3.55, 28.8, -0.68, 3.98, 28.25, -0.68], [2.4, 28.42, -1.6, 3.4, 27.44, -1.6]],
+      [[0, 28.23, 2.77, 0, 27.71, 2.75], [1.47, 28.78, 2.48, 1.5, 28.07, 2.65],
+        [3, 29.06, 1.94, 3.18, 28.18, 2.25], [4.05, 28.86, 1.35, 4.25, 28.06, 1.56],
+        [4.44, 28.53, 0.42, 4.65, 27.65, 0.42], [4.21, 28.25, -0.8, 4.6, 27.04, -0.91],
+        [3.35, 28.03, -1.45, 3.78, 26.52, -1.57]],
+      [[0, 28.06, 2.68, 0, 27.73, 2.62], [1.5, 28.12, 2.53, 1.5, 27.05, 2.64],
+        [3.08, 28.2, 2.1, 3.15, 26.35, 2.5], [4.15, 27.99, 1.47, 4.21, 25.55, 1.82],
+        [4.5, 27.44, 0.45, 4.76, 24.85, 0.52], [4.33, 27.2, -0.83, 4.65, 24.51, -0.92],
+        [3.64, 26.6, -1.47, 3.86, 24.32, -1.63]],
+    ];
+    // A long inner pleat leads the eye from the clasp to the hands.
+    parts.push(panel([[21, 2.25, 1.41], [23.9, 1.77, 1.9], [26.1, 1.06, 2.22], [27.98, 0.27, 2.59]]
+      .map(([y, x, z]) => [[-0.46, -0.29, 0.29], [-0.31, 0.04, 1.32], [-0.19, 0.06, 1.39],
+        [0.31, 0, 0.84], [0.55, -0.43, 0.25]].map(([dx, dz, shade]): Point =>
+        [sign * (x + dx), y, z + dz, shade])), sign < 0));
+    for (const fold of folds) {
+      const cuts = [[1.04, -0.48, 0.21], [1, 0, 0.55], [0.91, 0.1, 2.1], [0.8, 0.09, 1.22],
+        [0.68, 0.03, 0.51], [0.29, 0.04, 1.05], [0, -0.04, 0.33], [-0.08, -0.57, 0.38]];
+      parts.push(panel(cuts.map(([t, raised, shade]) => fold.map(([x, y, z, bx, by, bz]): Point => {
+        const side = ease(2.5, 4.45, x);
+        return [sign * (x + (bx - x) * t + raised * side), y + (by - y) * t,
+          z + (bz - z) * t + raised * (1 - side), shade];
+      })), sign < 0));
     }
   }
-  const away = (p: Vec3): Vec3 => new Vec3(p.x, 0, p.z / DEEP.cloak);
-  const toward = (p: Vec3): Vec3 => new Vec3(-p.x, 0, -p.z / DEEP.cloak);
-  const edgeOf = (i: number): Vec3[][] => [outer.map((row) => row[i]), inner.map((row) => row[i])];
-  const sideWay = (a: number) => (): Vec3 => new Vec3(Math.cos(a), 0, -Math.sin(a));
-  return [
-    sheet(outer, away),
-    sheet(inner, toward),
-    sheet(edgeOf(0), () => sideWay(from)().multiplyScalar(-1)),
-    sheet(edgeOf(CLOAK.round), sideWay(to)),
-    sheet([outer[0], inner[0]], () => new Vec3(0, -1, 0)),
-  ];
-}
-
-/** the mantle over his shoulders and chest, under his hood: its top and its radius there, its hem's height and
- *  radius, how far its hem's scallops rise and fall, its thickness, its rows and its sides round */
-const MANTLE = { top: 27.7, topR: 2.7, hem: 22.4, hemR: 4.35, scallop: 0.7, thick: 0.2, rows: 10, round: 48 };
-
-/** The mantle's fold at (way round, share of the way down it): its push out (units). */
-function mantleFold(seed: number, a: number, down: number): number {
-  return 0.45 * Math.sin(a * 12 + valueNoise3(a, down, 0.6, seed) * 3) * down ** 1.1;
-}
-
-/** His mantle: a short cape round his shoulders and over his chest, its hem scalloped where its folds hang lowest
- *  (round 19: under the cloak's top, his chest read as a flat slab); a sheet with its thickness and its hem. */
-function mantle(seed: number): Geometry[] {
-  const at = (a: number, down: number, inset: number): Vec3 => {
-    const hem = MANTLE.hem - MANTLE.scallop * Math.sin(a * 6 + valueNoise3(a * 2, 0, 0, seed) * 2);
-    const y = MANTLE.top + (hem - MANTLE.top) * down;
-    const r = MANTLE.topR + (MANTLE.hemR - MANTLE.topR) * Math.sqrt(down) + mantleFold(seed, a, down) - inset;
-    return new Vec3(Math.sin(a) * r, y, Math.cos(a) * r * DEEP.cloak);
-  };
-  const outer: Vec3[][] = [], inner: Vec3[][] = [];
-  for (let j = 0; j <= MANTLE.rows; j++) {
-    outer.push([]);
-    inner.push([]);
-    for (let i = 0; i <= MANTLE.round; i++) {
-      const a = (i / MANTLE.round) * TAU;
-      outer[j].push(at(a, j / MANTLE.rows, 0));
-      inner[j].push(at(a, j / MANTLE.rows, MANTLE.thick));
-    }
-  }
-  const away = (q: Vec3): Vec3 => new Vec3(q.x, 0.4, q.z / DEEP.cloak);
-  const toward = (q: Vec3): Vec3 => new Vec3(-q.x, -0.4, -q.z / DEEP.cloak);
-  return [sheet(outer, away), sheet(inner, toward), sheet([outer[MANTLE.rows], inner[MANTLE.rows]], () => new Vec3(0, -1, 0))];
+  return parts;
 }
 
 /** His belt round the robe's cinch, and its clasp on `side` of his front: a buckle's frame, its tongue, a boss of a
  *  rivet either side, the belt's end hanging from it. */
 function beltAndClasp(side: 1 | -1): { belt: Geometry[]; clasp: Geometry[] } {
   const r = 3.05 + BELT.out;
-  const band = turned([[r - 0.1, BELT.foot], [r, BELT.foot + 0.1], [r, BELT.top - 0.1], [r - 0.1, BELT.top]], 36, DEEP.robe);
+  const band = turned([[r - 0.1, BELT.foot], [r, BELT.foot + 0.1], [r, BELT.top - 0.1], [r - 0.1, BELT.top]], 20, DEEP.robe);
   // (where the clasp sits on the band's front, and the way it faces)
   const x = side * 1.5, z = r * DEEP.robe * Math.sqrt(1 - (x / r) ** 2) + 0.06;
   const face = Math.atan2((x / (r * r)) * 1.0, z / (r * DEEP.robe) ** 2), y = (BELT.foot + BELT.top) / 2;
   const onBelt = (g: Geometry): Geometry => g.rotateY(face).translate(x, y, z);
   const clasp = [
-    onBelt(shapes.torus(0.62, 0.13, 6, 16).scale(1, 1.15, 1)),
+    onBelt(shapes.torus(0.62, 0.13, 4, 12).scale(1, 1.15, 1)),
     onBelt(shapes.box(0.2, 1.1, 0.16, 1, 2, 1).translate(0.18 * side, 0, 0.05)),
-    ...[-1, 1].map((k) => onBelt(shapes.sphere(0.16, 8, 6).translate(k * 0.95, 0, -0.02))),
+    ...[-1, 1].map((k) => onBelt(shapes.sphere(0.16, 6, 4).translate(k * 0.95, 0, -0.02))),
   ];
   const end = onBelt(shapes.box(0.62, 2.1, 0.14, 1, 4, 1).rotateZ(-0.12 * side).translate(-0.25 * side, -1.45, -0.02));
   return { belt: [band, end], clasp };
 }
 
-/** his face as carved in his hood's opening (round 23, Kenneth: "a carved hooded face: brow, nose, cheekbones, mouth
- *  and chin, recessed glowing eyes"; round 19's was a box for a brow and one for a nose, spheres for cheeks and a
- *  beard): its half width, its chin's and its crown's heights, how far its surface stands in from the hood's front,
- *  and its grid (columns, rows) */
-const FACE = { half: 1.15, chin: 28.75, crown: 31.35, back: 0.2, columns: 36, rows: 40 } as const;
-/** his eyes in their sockets: across from his middle (a share of the face's half width), up it (a share of its
- *  height), how far they stand out of the socket's floor (m) and their size */
-const EYE = { across: 0.4, up: 0.65, out: 0.05, size: [0.16, 0.08, 0.08] } as const;
+/** The stern mask under the hood. Coordinates across are shares of its half width, up from the chin. */
+const FACE = { half: 1.065, chin: 30.03, crown: 32.84, back: 0.55 } as const;
+const EYE = { across: 0.4, up: 0.65, out: 0.09 } as const;
 
 /** A bump of height `high` at (`u`, `v`) on the face, `wide` across and `tall` up (shares of the face). */
 function bump(u: number, v: number, at: readonly [number, number], wide: number, tall: number, high: number): number {
@@ -272,7 +197,7 @@ function faceRelief(u: number, v: number): number {
 function faceCarving(u: number, v: number): number {
   let z = 0;
   // (the brow ridge over both sockets, a furrow between them over the nose)
-  z += bump(Math.abs(u), v, [0.4, 0.75], 0.34, 0.05, 0.13) - bump(u, v, [0, 0.8], 0.1, 0.05, 0.03);
+  z += bump(Math.abs(u), v, [0.42, 0.704 + Math.abs(u) * 0.11], 0.39, 0.043, 0.17) - bump(u, v, [0, 0.8], 0.1, 0.05, 0.03);
   // (the sockets, sunk under the brow)
   z -= bump(Math.abs(u), v, [EYE.across, EYE.up], 0.2, 0.075, 0.24);
   // (the nose: a ridge from the bridge down, broadening and standing further out to its tip, cut under it)
@@ -280,10 +205,10 @@ function faceCarving(u: number, v: number): number {
   z += down * (0.1 + 0.22 * (1 - ease(0.4, 0.66, v))) * Math.exp(-((u / (0.09 + 0.07 * (1 - ease(0.4, 0.62, v)))) ** 2));
   z += bump(Math.abs(u), v, [0.12, 0.38], 0.06, 0.03, 0.05) - bump(Math.abs(u), v, [0.1, 0.35], 0.05, 0.02, 0.04);
   // (the cheekbones, and the hollows under them)
-  z += bump(Math.abs(u), v, [0.6, 0.54], 0.2, 0.08, 0.09) - bump(Math.abs(u), v, [0.52, 0.34], 0.16, 0.08, 0.07);
+  z += bump(Math.abs(u), v, [0.6, 0.54], 0.22, 0.078, 0.13) - bump(Math.abs(u), v, [0.52, 0.34], 0.17, 0.09, 0.12);
   // (the mouth: the upper lip, the line, the lower lip, and the furrow over the lip under the nose)
-  const mouth = Math.exp(-((u / 0.3) ** 4));
-  z += mouth * (bump(0, v, [0, 0.27], 1, 0.025, 0.05) - bump(0, v, [0, 0.24], 1, 0.012, 0.06)
+  const mouth = Math.exp(-((u / 0.382) ** 4));
+  z += mouth * (bump(0, v, [0, 0.27], 1, 0.025, 0.05) - bump(0, v, [0, 0.24], 1, 0.019, 0.095)
     + bump(0, v, [0, 0.205], 1, 0.025, 0.055));
   z -= bump(u, v, [0, 0.31], 0.05, 0.02, 0.02);
   // (the chin, and the hollow over it)
@@ -292,50 +217,55 @@ function faceCarving(u: number, v: number): number {
 
 /** how much darker his face's carving is painted where it's sunk, and paler where it stands out (a share a metre),
  *  and the least and most of it: lit by nothing but the stone's faint spill, its relief alone read flat */
-const CARVED_SHADE = { by: 3.2, least: 0.3, most: 1.5 } as const;
+const CARVED_SHADE = { by: 5, least: 0.12, most: 1.75 } as const;
 
-/** The shade of a point of his face carved `depth` m out of its mask (`CARVED_SHADE`; the face's uv's u holds it). */
-export function carvedShade(depth: number): number {
+/** The shade of a point of his face carved `depth` m out of its mask. */
+function carvedShade(depth: number): number {
   return Math.min(CARVED_SHADE.most, Math.max(CARVED_SHADE.least, 1 + CARVED_SHADE.by * depth));
 }
 
-/** His face as carved: a sheet of `faceRelief` over the hood's opening, facing out (+z); each point's depth out of its
- *  mask in its uv's u, for its paint (`carvedShade`). */
+/** Reserve close rows for lips, eyes and brow, broader ones for the forehead and cheeks. */
 function carvedFace(): Geometry {
-  const grid = Array.from({ length: FACE.rows + 1 }, (_, j) => Array.from({ length: FACE.columns + 1 }, (_, i) => {
-    const u = (i / FACE.columns) * 2 - 1, v = j / FACE.rows;
-    return new Vec3(u * FACE.half, FACE.chin + v * (FACE.crown - FACE.chin), HOOD_FRONT - FACE.back + faceRelief(u, v));
-  }));
-  const g = sheet(grid, () => new Vec3(0, 0, 1)), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) {
-    uv.setXY(i, faceCarving(p.getX(i) / FACE.half, (p.getY(i) - FACE.chin) / (FACE.crown - FACE.chin)), 0);
-  }
-  return g;
+  const rows = [0, 0.05, 0.1, 0.16, 0.205, 0.24, 0.27, 0.31, 0.35, 0.38, 0.42, 0.48, 0.54,
+    0.59, 0.63, 0.65, 0.69, 0.72, 0.75, 0.8, 0.87, 0.95, 1];
+  return panel(rows.map((v) => Array.from({ length: 21 }, (_, i): Point => {
+    const u = i / 10 - 1;
+    const edge = Math.hypot(u, 1.72 * (v - 0.52));
+    const shade = carvedShade(faceCarving(u, v)) * (1 - 0.98 * ease(0.6, 0.99, edge)) * (1 - ease(0.75, 1, v));
+    const jaw = 1 - ease(0, 0.43, v);
+    const y = FACE.chin + v * (FACE.crown - FACE.chin) - 0.14 * Math.abs(u) * Math.exp(-(((v - 0.24) / 0.09) ** 2));
+    return [u * FACE.half * (1 - 0.34 * jaw), y, HOOD_FRONT - FACE.back + faceRelief(u, v), shade];
+  })));
 }
 
-/** His eyes, each set in its socket a little out of its floor. */
+/** The eyes taper into the corners of the sockets. */
 function sunkEyes(): Geometry {
-  const eye = shapes.sphere(1, 10, 6).scale(EYE.size[0], EYE.size[1], EYE.size[2]);
   const y = FACE.chin + EYE.up * (FACE.crown - FACE.chin);
-  return mergeAll([-1, 1].map((side) => eye.clone().translate(side * EYE.across * FACE.half, y,
-    HOOD_FRONT - FACE.back + faceRelief(side * EYE.across, EYE.up) + EYE.out)));
+  const z = HOOD_FRONT - FACE.back + faceRelief(EYE.across, EYE.up) + EYE.out;
+  return mergeGeometries([-1, 1].map((side) => shapes.sphere(1, 8, 4).scale(0.2, 0.068, 0.085)
+    .rotateZ(side * 0.12).translate(side * EYE.across * FACE.half, y, z)));
 }
 
-/** His hood, its lip rolled round its opening and its point falling at his back; his face carved in its shadow
- *  (`carvedFace`), the dark round it apart (it's painted dark); his eyes apart (they glow), sunk in their sockets. */
+/** Loft a peaked hood from the nape up to the projecting lip, then return its lining into the
+ *  shadow behind the jaw. The brow stands farther out than the chin, leaving the eyes visible below. */
 function hoodAndFace(): { hood: Geometry[]; face: Geometry[]; dark: Geometry; eyes: Geometry } {
-  const hood = [
-    turned([[0, 27.6], [1.9, 27.8], [2.35, 29.2], [2.25, 31], [1.6, 32.7], [0.5, 33.6], [0, 33.75]], 44, 0.95)
-      .translate(0, 0, -0.15),
-    // (the lip rolled round its opening)
-    shapes.torus(1, 0.26, 10, 44).scale(1.42, 1.85, 1).translate(0, 30.35, HOOD_FRONT - 0.12),
-    // (its point, fallen back over his shoulders)
-    shapes.cone(0.75, 2.2, 14, 3).rotateX(-2.2).translate(0, 32.7, -1.6),
-  ];
-  // (the dark round his face, laid thin over the hood's own front across its opening, which the hood's lathe closes:
-  // his face stands out of it, its mask's sides falling back into it; round 19's, 0.65 thick, stood before the carving)
-  const dark = shapes.sphere(1.3, 14, 10).scale(1, 1.2, 0.08).translate(0, 30.1, HOOD_FRONT - 0.08);
-  return { hood, face: [carvedFace()], dark, eyes: sunkEyes() };
+  const half = [[0, 28.15, 2.87], [0.56, 28.77, 2.53], [1.28, 29.32, 2.23], [1.99, 29.78, 1.96],
+    [2.17, 29.98, 1.88], [1.79, 30.71, 2.11], [1.47, 31.64, 2.41], [1.24, 32.53, 2.6],
+    [1.1, 32.79, 2.66], [0.48, 33.38, 2.79], [0, 33.98, 2.92]];
+  const outline = [...half, ...half.slice(0, -1).reverse().map(([x, y, z]) => [-x, y, z])];
+  const ring = (width: number, height: number, depth: number, shade: number): Point[] =>
+    outline.map(([x, y, z]): Point => [x * width, 31 + (y - 31) * height, z + depth, shade]);
+  const edge = ring(0.83, 0.84, 0, 0.39);
+  const hood = panel([ring(0.05, 0.04, -4.9, 0.28), ring(0.76, 0.69, -4, 0.54),
+    ring(1.09, 0.9, -2.57, 0.77), ring(1.06, 0.94, -1.53, 1.1), ring(0.97, 0.95, -0.6, 0.55),
+    ring(1, 1, -0.19, 1.07), ring(0.98, 0.98, -0.03, 2.28), ring(0.93, 0.93, 0, 1.25),
+    ring(0.86, 0.87, 0, 1.54), edge]);
+  const dark = panel([edge, ring(0.84, 0.83, -1.22, 0.1), ring(0.67, 0.69, -2.08, 0.1),
+    ring(0.01, 0.01, -2.4, 0)], false, true);
+  const neck = panel([[28.26, 1.05, 2.32], [29.13, 1.13, 1.78], [29.9, 0.79, 1.47], [30.82, 0.78, 1.4]]
+    .map(([y, w, z]) => [-1, -0.78, -0.48, 0, 0.48, 0.78, 1].map((u): Point =>
+      [u * w, y, z - 0.41 * u ** 2, Math.abs(u) === 0.48 ? 0.39 : 0.14])));
+  return { hood: [hood], face: [carvedFace(), neck], dark, eyes: sunkEyes() };
 }
 
 /** His arms, from his shoulders under the cloak to his wrists, the forearms in wide sleeves belled at the wrist with a
@@ -345,7 +275,7 @@ function armsAndHands(tilted: (p: Vec3) => Vec3): { arms: Geometry[]; sleeves: G
   // (his right hand round the grip, his left laid over it on the pommel)
   const wrists = { 1: tilted(new Vec3(1.35, 19.35, 2.75)), [-1]: tilted(new Vec3(-1.25, 21.0, 2.9)) };
   for (const side of [-1, 1] as const) {
-    const shoulder = new Vec3(side * 3.3, 25.6, 0.3), elbow = new Vec3(side * 3.45, side > 0 ? 21.1 : 21.9, 1.25);
+    const shoulder = new Vec3(side * 3.16, 26.35, 0.3), elbow = new Vec3(side * 3.45, side > 0 ? 21.1 : 21.9, 1.25);
     const wrist = wrists[side];
     arms.push(limb(shoulder, elbow, 1.2, 1.05, 16));
     sleeves.push(limb(elbow, wrist.clone().add(new Vec3(side * 0.15, 0, -0.1)), 1.15, 1.62, 22));
@@ -375,23 +305,6 @@ function finger(a: Vec3, b: Vec3, r: number, r2: number): Geometry[] {
 
 /** `g` moved so its middle is at `to`. */
 const placed = (g: Geometry, to: Vec3): Geometry => g.translate(to.x, to.y, to.z);
-
-/** Geometries merged into one, each unindexed first. */
-function mergeAll(parts: Geometry[]): Geometry {
-  const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
-  const count = flat.reduce((n, g) => n + g.attributes.position.count, 0);
-  const pos = new Float32Array(count * 3);
-  let offset = 0;
-  for (const g of flat) {
-    pos.set(g.attributes.position.array as Float32Array, offset);
-    offset += g.attributes.position.count * 3;
-  }
-  const out = new Geometry();
-  out.setAttribute('position', floats(pos, 3));
-  out.setAttribute('uv', floats(new Float32Array(count * 2), 2));
-  out.computeVertexNormals();
-  return out;
-}
 
 /** His sword: pommel, grip, guard, and its blade down to the plinth, or broken off at its middle; its broken piece
  *  lying on the plinth. */
@@ -426,7 +339,7 @@ export function wardenParts(seed: number, pose: WardenPose, broken: boolean, ski
     return new Vec3(dx * c - dy * s, 4 + dx * s + dy * c, p.z);
   };
   const tiltGeometry = (g: Geometry): Geometry => g.translate(0, -4, 0).rotateZ(pose.tilt).translate(0, 4, 0);
-  const head = (g: Geometry): Geometry => g.translate(0, -27.5, 0).rotateX(pose.bow).rotateY(pose.turn).translate(0, 27.5, 0);
+  const head = (g: Geometry): Geometry => g.translate(0, -29.1, 0).rotateX(pose.bow).rotateY(pose.turn).translate(0, 29.1, 0);
   const { hood, face, dark, eyes } = hoodAndFace();
   const { belt, clasp } = beltAndClasp(pose.clasp);
   const { arms, sleeves, hands } = armsAndHands(tiltAbout);
@@ -434,10 +347,11 @@ export function wardenParts(seed: number, pose: WardenPose, broken: boolean, ski
     plinth: plinth(),
     'plinth runes': plinthRunes(seed),
     robe: [robe(seed)],
-    cloak: cloak(seed + 5, pose.open),
-    mantle: mantle(seed + 9),
+    cloak: [cloak(pose.open)],
+    mantle: mantle(),
+    brooch: [diamond(0, 28.04, 2.89, 0.77)],
     // (his shoulders under the mantle)
-    shoulders: [-1, 1].map((side) => shapes.sphere(1.9, 20, 14).scale(1, 0.75, 0.8).translate(side * 3, 26.2, 0)),
+    shoulders: [-1, 1].map((side) => shapes.sphere(1.7, 12, 8).scale(1, 1.08, 0.94).translate(side * 2.77, 27.29, 0)),
     belt, clasp, arms, sleeves,
     hands,
     hood: hood.map(head),

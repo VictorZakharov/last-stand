@@ -10,14 +10,14 @@
 import {
   AdditiveBlending, Color, DoubleSide, floats, Geometry, LitMaterial, Mesh, Node, RepeatWrapping, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
-import { mergeGeometries, mergeVertices } from '../../engine/api/geometry/index.ts';
+import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { nearGlow } from '../../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { TAU } from '../../util';
 import type { Updater } from '../props';
 import { cavernReach, DROP, ease, WALLS_TO, wrap } from './shape';
-import { carvedShade, foldShade, trianglesOfParts, WARDEN_POSES, wardenParts } from './wardenStatue';
+import { trianglesOfParts, WARDEN_POSES, wardenParts } from './wardenStatue';
 
 /** the chamber's reach to its far wall (m), which the walls' features are sized by: the Deep's is larger */
 const BASE_REACH = 47;
@@ -40,7 +40,7 @@ export const SEAM = { from: [-1.3, -22] as const, to: [-1.7, 24] as const, wide:
 /** how dark what's turned from the island is, and how much paler what faces it */
 const SPILL = { dark: 0.4, lit: 1.1 };
 /** the faint cold glow of the Wardens' stone and of the columns (no light of the room reaches them) */
-const GLOW = { stone: 0x0c121a, column: 0x101c28 };
+const GLOW = { stone: 0x05080e, column: 0x101c28 };
 /** how far out of the rock's face the seam lies (m) */
 const SEAM_OUT = 0.12;
 /** the seam's look (round 19, "toned down": it was one flat 1.4 times its colour at 0.85, every pixel it covered
@@ -119,7 +119,7 @@ export function wetAt(a: number, y: number): number {
   return (1 - ease(FALL.chute * s, FALL.chute * s + 7 * s, side)) * (1 - ease(WALLS_TO - 6, WALLS_TO, y));
 }
 
-/** `g` (unindexed) coloured as weathered carved stone: a pale grey, darker in its creases and streaked down where the
+/** `g` coloured as weathered carved stone: a pale grey, darker in its creases and streaked down where the
  *  water ran, paler on what faces up and toward the island (`toward`, in its own frame), as if the stone's spill lit
  *  it, darker turned away: glowing even, a Warden read as a flat pale cut-out. */
 function weathered(g: Geometry, seed: number, grey: number, toward: Vec3): Geometry {
@@ -130,52 +130,23 @@ function weathered(g: Geometry, seed: number, grey: number, toward: Vec3): Geome
     const streak = 1 - 0.35 * ease(0.55, 0.8, valueNoise3(x * 1.4, y * 0.08, z * 1.4, seed + 1));
     const up = n.getY(i), facing = up > 0 ? 1 + 0.35 * up : 1 + 0.4 * up;
     const lit = n.getX(i) * toward.x + n.getY(i) * toward.y + n.getZ(i) * toward.z;
-    const k = grey * blotch * streak * facing * (SPILL.dark + SPILL.lit * Math.max(0, lit) ** 1.5);
+    const k = (g.attributes.color?.getX(i) ?? 1) * grey * blotch * streak * facing * (SPILL.dark + SPILL.lit * Math.max(0, lit) ** 1.5);
     colour.set([k * 0.94, k * 0.96, k], i * 3);
   }
   g.setAttribute('color', floats(colour, 3));
   return g;
 }
 
-/** `g`'s points pushed in and out along their normals by worn noise (m at the most): carving softened by age. */
-function worn(g: Geometry, seed: number, by: number): Geometry {
-  const flat = g.index ? g.toNonIndexed() : g;
-  flat.computeVertexNormals();
-  const p = flat.attributes.position, n = flat.attributes.normal;
+/** Keep adjoining panels together. Displacing along a flat triangle's normal opened seams at its edges.
+ *  Leave the plinth's face flush with its runes, and the hood's rim flush with its lining. */
+function worn(g: Geometry, seed: number, by: number): void {
+  const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const push = (valueNoise3(x * 0.6, y * 0.6, z * 0.6, seed) - 0.5) * by;
-    p.setXYZ(i, x + n.getX(i) * push, y + n.getY(i) * push, z + n.getZ(i) * push);
+    p.setXYZ(i, x + push * 0.5, y + push * 0.2, z + push);
   }
-  flat.computeVertexNormals();
-  return flat;
 }
-
-/** `g` welded at its shared points (its uv kept only with `keepUv`), worn along its smooth normals as `worn` does
- *  and shaded smooth, laid out unindexed again with a uv: cloth, flesh and a hood carved smooth (statues round 2,
- *  Kenneth: "smoother hood and face"; each face shaded flat, the folds and the face read as cut facets). */
-function wornSmooth(g: Geometry, seed: number, by: number, keepUv: boolean): Geometry {
-  const bare = new Geometry();
-  bare.setAttribute('position', g.attributes.position);
-  if (keepUv && g.attributes.uv) bare.setAttribute('uv', g.attributes.uv);
-  const welded = mergeVertices(bare, 1e-3);
-  welded.computeVertexNormals();
-  const p = welded.attributes.position, n = welded.attributes.normal;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const push = (valueNoise3(x * 0.6, y * 0.6, z * 0.6, seed) - 0.5) * by;
-    p.setXYZ(i, x + n.getX(i) * push, y + n.getY(i) * push, z + n.getZ(i) * push);
-  }
-  welded.computeVertexNormals();
-  const out = welded.toNonIndexed();
-  if (!out.attributes.uv) out.setAttribute('uv', floats(new Float32Array(out.attributes.position.count * 2), 2));
-  return out;
-}
-
-/** the parts carved deep, worn by age as much as the stone's surface (m at the most); the rest, small, worn less;
- *  those shaded smooth (`wornSmooth`), the rest (the plinth, the belt, the clasp, the sword) cut with flat faces */
-const WORN = { deep: 0.22, fine: 0.05, deepParts: ['plinth', 'robe', 'cloak', 'mantle', 'hood', 'shoulders'],
-  smooth: ['robe', 'cloak', 'mantle', 'hood', 'face', 'shoulders', 'arms', 'sleeves', 'hands'] };
 
 /** Each Warden's triangles by part, as built (dev builds alone): `lab trialstatues` holds each part present. */
 export const WARDEN_PARTS: Record<string, number>[] = [];
@@ -189,30 +160,22 @@ export { WARDEN_POSES };
 export function wardenStatue(seed: number, k: number, skip?: string): { body: Geometry; eyes: Geometry; parts: Record<string, number> } {
   const pose = WARDEN_POSES[k % WARDEN_POSES.length];
   const { parts, dark, eyes } = wardenParts(seed, pose, k === 1, skip);
-  const flat = (g: Geometry): Geometry => (g.index ? g.toNonIndexed() : g);
-  const carved: Geometry[] = [], runes = (parts['plinth runes'] ?? []).map(flat);
+  // The chamber's light comes from high on the island. Let it rake across the folds from the inside.
+  const spill = new Vec3(k ? 0.57 : -0.57, 0.65, 1).normalize();
+  const carved: Geometry[] = [];
   for (const [name, list] of Object.entries(parts)) {
-    if (name === 'plinth runes') continue;
-    const by = WORN.deepParts.includes(name) ? WORN.deep : WORN.fine;
-    const merged = mergeGeometries(list.map(flat));
-    const shaped = WORN.smooth.includes(name)
-      ? wornSmooth(merged, seed + name.length, by, name === 'face')
-      : worn(merged, seed + name.length, by);
-    const part = weathered(shaped, seed, 0.5, new Vec3(0, 0.35, 1).normalize());
-    const p = part.attributes.position, colour = part.attributes.color, uv = part.attributes.uv;
-    for (let i = 0; i < p.count; i++) {
-      // (his face's carving painted by its depth, which its uv holds)
-      const carved = name === 'face' && uv ? carvedShade(uv.getX(i)) : 1;
-      const shade = foldShade(name, seed, p.getX(i), p.getY(i), p.getZ(i)) * carved;
-      colour.setXYZ(i, colour.getX(i) * shade, colour.getY(i) * shade, colour.getZ(i) * shade);
+    for (const g of list) {
+      if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+      if (name !== 'plinth runes') {
+        const deep = ['robe', 'cloak', 'mantle', 'shoulders'].includes(name);
+        if (name !== 'plinth' && name !== 'hood') worn(g, seed, deep ? 0.14 : 0.028);
+        weathered(g, seed, name === 'robe' ? 0.92 : 1.38, spill);
+      }
+      carved.push(g);
     }
-    carved.push(part);
   }
-  const stone = mergeGeometries(carved);
-  const hollow = flat(dark);
-  hollow.computeVertexNormals();
-  hollow.setAttribute('color', floats(new Float32Array(hollow.attributes.position.count * 3).fill(0.012), 3));
-  const body = mergeGeometries([stone, hollow, ...runes]);
+  dark.setAttribute('color', floats(new Float32Array(dark.attributes.position.count * 3).fill(0.012), 3));
+  const body = mergeGeometries([...carved, dark]);
   return { body, eyes, parts: trianglesOfParts(parts) };
 }
 
