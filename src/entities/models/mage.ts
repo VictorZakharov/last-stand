@@ -718,7 +718,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // (from the coat's waist under the broad belt, hanging near straight to below the knee, in a few broad folds, as Codex
   // measured it against the reference photos: from 20 cm out, wider than the waist, its top stood proud of the body,
   // flared to 31 cm it read as a bell, and its fifteen folds and brass hem as a pleated skirt)
-  const hemRadius = 0.255, coatLength = 0.68, radial = 72, bodyRows = 12;
+  const hemRadius = 0.255, coatLength = 0.68, radial = 56, bodyRows = 12;
   const over = new Skirt({ r0: 0.162, r1: hemRadius, len: coatLength, depth: 0.84, folds: 8, foldAmp: 0.057, idle: { flutter: 0.16, ease: 0.05 },
     rows: bodyRows, trim: 0.03, radial, flare: 0.6, slit: { from: 0.45, gap: 0.05 }, hem: (a) => slit(a, 0.02, 0.06) + 0.03 * (1 - Math.cos(a)) * 0.5 });
   faceSkirt(over.geo, radial, bodyRows, hemRadius, coatLength);
@@ -759,6 +759,10 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     yield;
   }
   yield;
+  // The lifted boot trails the thigh by most of the shin's length. Start
+  // the fold on the tangent from the back of the belt to the heel.
+  const trail = (foot: Vec3) => clamp(Math.atan2(-foot.z / 0.84 - 0.065, Math.max(0.25, -foot.y - 0.082)), 0, 1.24);
+  let trailL = 0, trailR = 0;
   // (each hand as capsules from its own joints, with a little over for the cloth's flat triangles between its points)
   const segsL = handCapsules(handL), HAND_GAP = 0.012;
   for (const [a, b, r] of [...segsL, ...handCapsules(handR)]) handBodies.add(a, b, r + HAND_GAP);
@@ -1675,8 +1679,13 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     placeBodies();
     // (the hands only against the outer skirt: pushed in, the inner one would come out over it)
     if (robed) {
+      // Clear the rising leg at once, then let the cloth fall behind it.
+      const drop = dt > 0 && !st.sit ? Math.exp(-dt * 16) : 0;
+      trailL = Math.max(trailL * drop, move * trail(legBodies.list[1].b));
+      trailR = Math.max(trailR * drop, move * trail(legBodies.list[3].b));
       over.update(fL, fR, move, t + 0.4, dt, legBodies.list, handBodies.list, satBy(st.sit),
-        st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0);
+        st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0,
+        trailL, trailR);
       // (sat low, the robe's hem lies on the floor)
       if (st.sit) over.keepAbove(floorUnder(skirts[0]));
     }
@@ -1743,6 +1752,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       // the robe or the tunic: the bell sleeves (cloth, put back on the arms when the robe is), the skirts
       if (gear.chest !== robed) {
         robed = gear.chest;
+        trailL = trailR = 0;
         if (robed) for (const c of cloths) c.reset();
       }
       for (const o of [...robeParts, ...skirts, ...flaps.map((f) => f.g), ...cloths.flatMap((c) => c.meshes)]) o.visible = robed;
@@ -1774,7 +1784,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     },
     reset: () => {
       aim = aimV = aimOffset = charged = 0; aimedAt = -9;
-      legs.reset(); wheel = 0; facing = j.root.rotation.y; legs.tempo = 1;
+      legs.reset(); trailL = trailR = 0; wheel = 0; facing = j.root.rotation.y; legs.tempo = 1;
       drape(0, 0, 0); fade.reset(); for (const c of cloths) c.reset(); hood.reset();
     },
     firstPerson: (on) => { fp = on; },

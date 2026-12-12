@@ -431,6 +431,8 @@ export class Skirt {
   readonly geo = new Geometry();
   private rest: Float32Array;
   private ang: Float32Array;
+  /** Radius past the waist at rest (unchanged as the skirt swings). */
+  private flareAt: Float32Array;
   private theta: Float32Array;
   private vel: Float32Array;
   /** each point's sideways parting at the slit (m: `SkirtOpts.slit`) */
@@ -474,6 +476,8 @@ export class Skirt {
     this.open = new Float32Array(open);
     this.rest = new Float32Array(pos);
     for (let n = 0; n < open.length; n++) this.rest[n * 3] -= open[n];
+    this.flareAt = Float32Array.from(open, (_, i) =>
+      Math.hypot(this.rest[i * 3], this.rest[i * 3 + 2] / depth) - o.r0);
     // (the lab's handle on it: tools/lab coat)
     this.geo.name = 'skirt';
     this.geo.setAttribute('position', floats(pos, 3).setUsage(DynamicDrawUsage));
@@ -490,9 +494,9 @@ export class Skirt {
   /** `fL`, `fR`: how far forward each thigh swings (radians); `move` 0..1; `t`, `dt` in seconds; `legs` and `hands`, the
    *  limbs it keeps clear of from inside and from outside (the skirt's own space); `settle`, how far it's eased to where
    *  it's draped instead of put there (0 to 1: sat, `satBy`); `tuck`, how far its back swings in under him (rad: sat on
-   *  the floor, he sits on it) */
+   *  the floor, he sits on it). The optional trail angles lift the back of a long coat over each heel. */
   update(fL: number, fR: number, move: number, t: number, dt: number, legs?: SkirtBody[], hands?: SkirtBody[], settle = 0,
-    tuck = 0): void {
+    tuck = 0, trailL = 0, trailR = 0): void {
     const o = this.o, depth = o.depth ?? 0.85, push = o.push ?? 0.8, flare = o.flare ?? 1;
     const p = this.geo.attributes.position as Attribute, R = this.rest;
     if (this.rests(fL, fR, move, dt, legs, hands)) {
@@ -530,10 +534,13 @@ export class Skirt {
         this.vel[i] += ((target - this.theta[i]) * 260 - this.vel[i] * 26) * h;
         this.theta[i] += this.vel[i] * h;
       } else this.theta[i] = target;
-      const th = this.theta[i], c = Math.cos(th), s = Math.sin(th);
+      // A lifted heel can overtake the swing of a long coat. Carry a broad
+      // fold up the back before contact so the shin never starts outside it.
+      const trail = cz < 0 && (trailL || trailR) ? smoothstep(0.35, 0.94, -cz)
+        * Math.max(trailL * smoothstep(-0.8, 0.08, sx), trailR * smoothstep(-0.8, 0.08, -sx)) : 0;
+      const th = trail > 0 ? Math.max(this.theta[i], trail) : this.theta[i], c = Math.cos(th), s = Math.sin(th);
       for (let j = i; j < R.length / 3; j += this.cols) {
-        const x = R[j * 3], y = R[j * 3 + 1], z = R[j * 3 + 2] / depth;
-        const r = Math.hypot(x, z), r0 = o.r0, dr = r - r0;
+        const y = R[j * 3 + 1], r0 = o.r0, dr = this.flareAt[j];
         const nr = r0 + dr * c - y * s, ny = y * c + dr * s;
         p.setXYZ(j, sx * nr + this.open[j], ny, cz * nr * depth);
       }
