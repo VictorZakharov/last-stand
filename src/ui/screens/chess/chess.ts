@@ -36,7 +36,7 @@ import { GHOST_LEVEL_IDS, GHOST_LEVELS } from '../../../chess/ghost';
 import { partnersInTavern } from '../../../net/session';
 import {
   answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
-  myStakeProblem, offerDraw, onChessMatch, onChessPrize, onChessWon, partnerClass, partnerName, playAlone, playGhost, readyMatch,
+  myStakeProblem, offerDraw, onChessMatch, onChessPrize, onChessWon, partnerClass, partnerName, partnerRating, myRating, playAlone, playGhost, readyMatch,
   resignMatch, stakeCurio,
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
@@ -445,12 +445,15 @@ function ghostPicker(): HTMLElement {
 
 /** The list before a game: someone in the tavern to ask, or both sides alone. */
 function whoList(): HTMLElement[] {
-  const out: HTMLElement[] = [line('sub', 'Play someone in the tavern')];
+  const mine = myRating();
+  const out: HTMLElement[] = [line('sub', `Your chess rating · ${mine.rating}${mine.rated ? '' : ' (no rated games yet)'}`),
+    line('sub', 'Play someone in the tavern')];
   const here = partnersInTavern();
   if (!here.length) out.push(line('none', 'No one else is in the tavern.'));
   for (const { id } of here) {
     const cls = partnerClass(id);
-    out.push(card(partnerName(id), `${cls ? `${CLASSES[cls]?.name ?? 'Hero'}, ` : ''}asks them to a game`, null, () => askMatch(id)));
+    out.push(card(partnerName(id), `${cls ? `${CLASSES[cls]?.name ?? 'Hero'}, ` : ''}rated ${partnerRating(id)}, asks them to a game`,
+      null, () => askMatch(id)));
   }
   // (the Ghost: its hand alone seen, moving its pieces; beaten, it leaves an item of its level's rarity)
   out.push(line('sub', 'Or play the Ghost'), ghostPicker());
@@ -572,9 +575,11 @@ function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
   $('.ch-swatch', bar).className = `ch-swatch ${c}`;
   $('.ch-who-name', bar).textContent = !m.with && !m.ghost ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
     : foeName(m, true);
-  $('.ch-who-stake', bar).textContent = m.ghost
+  // (a rated game's sides each with their chess rating: ours as it stands, moved once the game's over)
+  const rating = !m.with && !m.ghost ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
+  $('.ch-who-stake', bar).textContent = (m.ghost
     ? `${colourName(c)} · ${ours ? 'No stake' : `Beaten: ${aRarity(GHOST_LEVELS[m.ghost].prize)} item`}`
-    : !m.with ? 'No stake' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`;
+    : !m.with ? 'Practice, not rated' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`) + rating;
   const { tag, kind } = sideTag(m, c);
   const turn = $('.ch-turn', bar);
   turn.textContent = tag;
@@ -671,7 +676,12 @@ function saidOf(m: Match | null): string {
     if (resignAsked) return 'Press Resign again to give up the game.';
     return chessNote();
   }
-  if (m.phase === 'over') return m.settled ?? (m.with ? 'Settling the stakes…' : '');
+  if (m.phase === 'over') {
+    const said = m.settled ?? (m.with ? 'Settling the stakes…' : '');
+    if (!m.rated) return said;
+    const d = m.rated.to - m.rated.from;
+    return `${said}${said ? ' ' : ''}Your rating: ${m.rated.to} (${d >= 0 ? '+' : ''}${d}).`;
+  }
   return chessNote();
 }
 

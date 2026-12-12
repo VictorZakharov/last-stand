@@ -211,7 +211,10 @@ function renderInspect(): void {
   $('#inspect-face').innerHTML = portraitHtml(p);
   const best = bestOf(look);
   $('#inspect-stats').innerHTML = `<span class="coop-stat"><b>${gearLevel(look)}</b><small>Gear</small></span>`
-    + `<span class="coop-stat"><b>${best === null ? '–' : best}</b><small>Best</small></span>`;
+    + `<span class="coop-stat"><b>${best === null ? '–' : best}</b><small>Best</small></span>`
+    // (his chess rating, once a game at the tavern's table has rated him: Kenneth, "When playing with another player,
+    // you should be abel to see that score at their profile")
+    + `<span class="coop-stat"><b>${look?.cr ?? '–'}</b><small>Chess</small></span>`;
   $('#inspect-gear').replaceChildren(...SLOTS.map((slot) => slotRow(slot, look?.eq[slot], p)));
   const trade = $<HTMLButtonElement>('#inspect-trade');
   const tradeWhy = id ? askProblem(id) : 'Not in the room';
