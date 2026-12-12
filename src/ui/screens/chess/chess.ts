@@ -26,7 +26,7 @@ import { stageCamera } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
 import { decorOf } from '../../../loot/decor';
-import { rarityOf } from '../../../loot/items';
+import { rarityIndex, rarityOf } from '../../../loot/items';
 import { PILL_INSET } from '../../kit/formControls';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
 import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
@@ -36,7 +36,7 @@ import { GHOST_LEVEL_IDS, GHOST_LEVELS } from '../../../chess/ghost';
 import { partnersInTavern } from '../../../net/session';
 import {
   answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
-  myStakeProblem, offerDraw, onChessMatch, onChessWon, partnerClass, partnerName, playAlone, playGhost, readyMatch,
+  myStakeProblem, offerDraw, onChessMatch, onChessPrize, onChessWon, partnerClass, partnerName, playAlone, playGhost, readyMatch,
   resignMatch, stakeCurio,
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
@@ -52,9 +52,11 @@ import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
 import { shownBox } from '../../kit/press';
 import { elementAt } from '../../kit/forward';
-import { hideTooltip, moveTooltip, showTooltipAt } from '../../tooltip';
+import { bindTooltip, hideTooltip, itemTooltip, moveTooltip, showTooltipAt } from '../../tooltip';
+import { itemIconSVG } from '../../itemIcons';
 import type { Covered } from '../curioSpot/spotShot';
 import type { Item, RarityId } from '../../../types';
+import type { ChessPrize } from '../../../net/chessMatch';
 import type { VillageObject } from '../../../data/village';
 
 declare module '../../../data/village' {
@@ -311,6 +313,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
     promoting = null;
     resignAsked = false;
     markSquares(null, null);
+    hidePrize();
     stageCamera(null, reduced());
     G.player.show(heroShown);
     G.player.model.kit.u.uDissolve.value = 0;
@@ -883,6 +886,62 @@ function openOnNews(m: Match | null): void {
 }
 
 
+// --- what a game won ------------------------------------------------------------------------------------------
+
+/** what a game won, waiting for the panel to be up to be shown */
+let prizeWaiting: ChessPrize | null = null;
+
+/** One thing won: its icon (an item's own, a curio's gem in its colour), its name in its rarity's colour and what it
+ *  is under it, edged in that colour; an item's whole card on the pointer over it. */
+function prizeCard(name: string, what: string, colour: string, icon: string, item: Item | null): HTMLElement {
+  const d = document.createElement('div');
+  d.className = 'ch-won-item';
+  d.setAttribute('role', 'listitem');
+  d.tabIndex = 0;
+  d.style.setProperty('--rc', colour);
+  d.innerHTML = '<span class="ch-won-icon"></span><span class="ch-won-text"><span class="ch-won-name"></span>'
+    + '<span class="ch-won-what"></span></span>';
+  const at = $('.ch-won-icon', d);
+  if (icon) {
+    at.innerHTML = icon;
+    at.firstElementChild?.setAttribute('data-kit-svg', icon);
+  } else at.classList.add('gem');
+  $('.ch-won-name', d).textContent = name;
+  $('.ch-won-what', d).textContent = what;
+  if (item) bindTooltip(d, itemTooltip(item));
+  return d;
+}
+
+/** The popup of what a game won shown over the room beside the panel (Kenneth: "actually show a popup, where you get
+ *  the gear, and you can hover over it to see it"), heard as its best's rarity drops; Take it puts it away. */
+function showPrize(p: ChessPrize): void {
+  const box = $('#chess .ch-won');
+  const list = $('.ch-won-items', box);
+  list.replaceChildren(
+    ...p.items.map((it) => prizeCard(it.name, itemWhat(it, null), rarityOf(it.rarity).color, itemIconSVG(it), it)),
+    ...[...counted(p.curios)].map(([id, n]) => prizeCard(DECOR[id as DecorId].name, `Curio${n > 1 ? ` ×${n}` : ''}`,
+      curioColour(id), '', null)),
+  );
+  const things = p.items.length + p.curios.length;
+  $('.ch-won-said', box).textContent = `You beat ${p.from}. ${things > 1 ? 'These are' : 'This is'} yours now, in your bag.`;
+  $('.ch-won-hint', box).textContent = p.items.length
+    ? `${input.touchMode ? 'Press' : 'Hover over'} ${p.items.length > 1 ? 'an item' : 'the item'} to see it whole.` : '';
+  box.classList.remove('hidden');
+  const best = Math.max(0, ...p.items.map((it) => rarityIndex(it.rarity)));
+  sfx.loot(best);
+}
+
+/** The popup put away. */
+function hidePrize(): void {
+  hideTooltip();
+  $('#chess .ch-won').classList.add('hidden');
+}
+
+onChessPrize((p) => {
+  if (!p.items.length && !p.curios.length) return;
+  prizeWaiting = p;
+});
+
 // (the bag drawn again with what a game won marked new, as a trade's)
 onChessWon((got) => {
   markNew(got);
@@ -922,6 +981,7 @@ screen({
     for (const b of document.querySelectorAll<HTMLButtonElement>('#chess .ch-pick')) {
       b.onclick = () => { sfx.click(); promote(b.dataset.kind as Kind); };
     }
+    $('#chess .ch-won-ok').onclick = () => { sfx.click(); hidePrize(); };
     pickSquares(chessOpen, pick, (sq) => standing(shownBoard())(sq));
     listenNudge();
     // (the board framed again in what the panel leaves as the window changes its size or turns)
@@ -941,6 +1001,7 @@ screen({
     ghostWasReaching = reaching;
     ghostAt = now;
     openOnNews(m);
+    if (prizeWaiting && chessOpen()) { showPrize(prizeWaiting); prizeWaiting = null; }
     keepSat(m);
     // (aimed again when the side it's taken from changes: a game begun as black, or the stools taken by others. The room's
     // view stood on where it was aimed before the game, from across white's stool, and the hero sat down between it

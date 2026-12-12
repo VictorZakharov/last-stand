@@ -7,12 +7,13 @@
 import { inCheck, play, pseudoMoves, type Colour, type Kind, type Move, type Position } from './rules.ts';
 
 /** The Ghost's levels, weakest first, each with its name, what it's like, how deep and long it looks, how much it
- *  misjudges, and the gear its defeat gives (Kenneth: "gear rarity depends on difficulty you pick"). */
+ *  misjudges, and the gear its defeat gives (Kenneth: "gear rarity depends on difficulty you pick"; a rarity up from
+ *  Magic to Legendary, "should be pretty good gear as well"). */
 export const GHOST_LEVELS = {
-  wisp: { name: 'Wisp', said: 'Easy · wins a Magic item', deep: 1, ms: 300, blur: 160, prize: 'magic' },
-  shade: { name: 'Shade', said: 'Fair · wins a Rare item', deep: 2, ms: 600, blur: 45, prize: 'rare' },
-  wraith: { name: 'Wraith', said: 'Hard · wins an Epic item', deep: 3, ms: 1500, blur: 12, prize: 'epic' },
-  revenant: { name: 'Revenant', said: 'Cruel · wins a Legendary item', deep: 5, ms: 2600, blur: 0, prize: 'legendary' },
+  wisp: { name: 'Wisp', said: 'Easy · wins a Rare item', deep: 1, ms: 300, blur: 160, prize: 'rare' },
+  shade: { name: 'Shade', said: 'Fair · wins an Epic item', deep: 2, ms: 600, blur: 45, prize: 'epic' },
+  wraith: { name: 'Wraith', said: 'Hard · wins a Legendary item', deep: 3, ms: 1500, blur: 12, prize: 'legendary' },
+  revenant: { name: 'Revenant', said: 'Cruel · wins an Ascendant item', deep: 5, ms: 2600, blur: 0, prize: 'ascendant' },
 } as const;
 export type GhostLevel = keyof typeof GHOST_LEVELS;
 export const GHOST_LEVEL_IDS = Object.keys(GHOST_LEVELS) as GhostLevel[];

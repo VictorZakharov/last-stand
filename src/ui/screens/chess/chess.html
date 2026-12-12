@@ -14,4 +14,13 @@
     <div class="ch-promo hidden" role="group" aria-label="Promote the pawn to"><span class="ch-promo-said">Promote to</span><button class="btn ch-pick" data-kind="q">Queen</button><button class="btn ch-pick" data-kind="r">Rook</button><button class="btn ch-pick" data-kind="b">Bishop</button><button class="btn ch-pick" data-kind="n">Knight</button></div>
     <p class="ch-said" role="status"></p>
     <div class="ch-row"><button class="btn ch-b1"></button><button class="btn primary ch-b2"></button><button class="btn ch-close">Leave</button></div>
+  </div>
+  <!-- what a game won, over the room beside the panel: each item with its icon, name and kind, edged in its rarity's
+       colour, its whole card on the pointer over it (ui/screens/chess/chess.ts `showPrize`) -->
+  <div class="modal-box ch-won hidden" role="dialog" aria-labelledby="ch-won-title">
+    <div class="sm-title ch-won-title" id="ch-won-title">Victory</div>
+    <p class="ch-won-said"></p>
+    <div class="ch-won-items" role="list" aria-label="What you won"></div>
+    <p class="ch-won-hint"></p>
+    <div class="ch-won-row"><button class="btn primary ch-won-ok">Take it</button></div>
   </div></div>
