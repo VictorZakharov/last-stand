@@ -70,6 +70,7 @@ export const NOTES = {
   quarryMark: 'Marked foe takes 25% more damage',
   hedgeward: 'A thorny wall that blocks foes',
   snarebloom: 'Vines that root foes where it lands',
+  staveSwipe: 'Swing the bow at foes too close',
   strawman: 'A decoy that draws foes off you',
 };
 

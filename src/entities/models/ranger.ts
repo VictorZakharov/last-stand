@@ -5,7 +5,8 @@
 // so his draw length is what his own arms reach. Loosed, the draw hand follows through out from the neck and the bow
 // tips forward in the loose fist; then the hand takes the next arrow from the quiver over his right shoulder and nocks
 // it. Between shots he carries the bow in his fist at his side, an arrow nocked, his draw hand free; a fan of arrows is
-// shot with the bow laid over flat, the arrows lying across its top.
+// shot with the bow laid over flat, the arrows lying across its top. At foes too close he swings the bow itself backhand
+// across them (Staveswipe, `LASH`).
 import { DoubleSide, Geometry, Mat4, Material, Mesh, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -48,6 +49,43 @@ const QUIVER_TIP = 0.4;
  *  let go of once he's sat, over `hands` s (`Model.sitHands`): his fingers open (to `tip[0]` of that), it tips
  *  over flat (to `tip[1]`) and his hand goes to his knee over an arc `arc` up; the reverse as he gets up (`layBow`). */
 const BOW_SIT = tunable('rangerBowSit', { lap: [0.95, 0.07], floor: [0.55, 0, 0.1], lay: [0.2, 1], tip: [0.08, 0.35], arc: 0.12, hands: 1.5, elbow: [0.3, -0.2, -1] });
+/** Staveswipe (#904, `combat/skills/staveSwipe.ts`): the bow itself swung backhand across the foes before him, as a man
+ *  clears a branch aside with a stick. Shares of the cast: by `wind` the bow is taken back across his chest before his
+ *  right shoulder, the trunk wound to his right (`twist[0]`, rad to his left); from there to `through` it's swung out past
+ *  his chest to his left, passing before him at the action's `hit` (the blow), the trunk turning through to `twist[1]`;
+ *  and it goes back to the carry by the cast's end. `from`, `at` and `to` are the grip's way (the chest's space, rig
+ *  units: +x his left, +y up, +z ahead). The bow stands across the swing, as a stick in a fist does (its limbs square
+ *  to the forearm), its back facing the way it swings: its top trails back along the swing by `trail[0]` (rad) wound
+ *  up, the wrist leading, comes upright as the blow lands and is thrown on ahead to `trail[1]` through, and it leans
+ *  `lean` out from upright, away from the shoulder. (Worked out on the rig's numbers, not yet looked at: leant far out,
+ *  the upper limb leading at arm's length, the lower one would pass through his belly wound up; its top leading, back
+ *  into his right hip.) The elbow
+ *  bends towards `pole` wound up and `poleTo` through (the chest's space). Through the eyes the grip's way is `fpFrom`,
+ *  `fpAt`, `fpTo` (the view's space, m: x right, y up, -z ahead), across the view from right to left, swung from
+ *  `fpShoulder`. */
+const LASH = tunable('rangerLash', {
+  wind: 0.38, through: 0.7, twist: [-0.55, 0.45], trail: [0.4, -0.3], lean: 0.2,
+  from: [-0.1, 0.3, 0.24], at: [0.12, 0.2, 0.5], to: [0.52, 0.1, 0.28], pole: [0.3, 0.25, 1], poleTo: [1, -0.2, 0.3],
+  fpFrom: [0.16, -0.2, -0.42], fpAt: [-0.02, -0.17, -0.62], fpTo: [-0.42, -0.3, -0.44], fpShoulder: [-0.18, -0.32, 0],
+});
+/** Staveswipe at `t` of its cast, its blow at `hit`: how far its pose is in over the carry (`w`), how far along the grip's
+ *  way the bow is (`e`: 0 wound up, a half at the blow, 1 through) and the trunk's turn (rad, to his left) */
+interface Lash { w: number; e: number; twist: number }
+const lashNow: Lash = { w: 0, e: 0, twist: 0 };
+function lashAt(t: number, hit: number): Lash {
+  const { wind, through: thru, twist } = LASH, h = clamp(hit, wind + 0.01, thru - 0.01);
+  if (t < wind) { const w = smooth(t / wind); return Object.assign(lashNow, { w, e: 0, twist: twist[0] * w }); }
+  if (t < thru) {
+    // (the swing at its own pace either side of the blow, the blow on the way's middle whatever the timings)
+    const e = t < h ? 0.5 * (t - wind) / (h - wind) : 0.5 + 0.5 * (t - h) / (thru - h);
+    return Object.assign(lashNow, { w: 1, e, twist: lerp(twist[0], twist[1], smooth(e)) });
+  }
+  const w = 1 - smooth(clamp((t - thru) / (1 - thru), 0, 1));
+  return Object.assign(lashNow, { w, e: 1, twist: twist[1] * w });
+}
+const LASH_TIMES = [0, 0.5, 1];
+const _lp = [new Vec3(), new Vec3(), new Vec3()], _lg = new Vec3(), _lr = new Vec3(), _lway = new Vec3(), _llimb = new Vec3();
+const _lq = new Quat();
 
 /** the broadhead's middle, back from the arrow's point (m) */
 const HEAD_MIDDLE = 0.035;
@@ -651,6 +689,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const tip = joint(bow.group), palm = joint(j.handR, 0, -0.07, 0.03), arrowHead = joint(bow.group);
   // (the bow's upper limb's tip, as it bends: the weapon's own, for what follows the weapon and not the shot)
   const limbTip = joint(bow.group);
+  // (Staveswipe's striking part, the upper limb from its middle to its tip: what its swing's trail follows, fx/swingTrail.ts)
+  const limbMid = joint(bow.group), lashBlades = [{ from: limbMid, to: limbTip }];
+  /** whether Staveswipe swings the bow this frame */
+  let lashing = false;
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
   const legs = new LegIK(j), root = j.root;
   root.scale.setScalar(1.08);
@@ -739,6 +781,36 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     _m.compose(bp.p, bp.q, _s.setScalar(s));
     _m2.copy(j.handL.matrixWorld).invert().multiply(_m).decompose(bow.group.position, bow.group.quaternion, bow.group.scale);
     heldBow.p.copy(bow.group.position); heldBow.q.copy(bow.group.quaternion); heldBow.s.copy(bow.group.scale);
+  };
+  /** Staveswipe's bow (`LASH`), eased in over `bp` (world) by `l.w`, and the bow arm's elbow over `elbowTo`: its grip on
+   *  its way across the chest, or across the view through the eyes, its back facing the way it swings and its limbs
+   *  standing across it (`trail`, `lean`) (`placeBow` then fits the fist and the arm to it within their
+   *  ranges) */
+  const swipeBow = (l: Lash, bp: BowPose, elbowTo: Vec3) => {
+    const s = sc(), way = fp ? [LASH.fpFrom, LASH.fpAt, LASH.fpTo] : [LASH.from, LASH.at, LASH.to];
+    way.forEach((p, i) => _lp[i].set(p[0], p[1], p[2]));
+    through(_lp, LASH_TIMES, l.e, _lg);
+    // (round the shoulder, level: out from it, and the way it swings round it from his right to his left, ahead between)
+    const sh = LASH.fpShoulder;
+    if (fp) _lr.set(sh[0], sh[1], sh[2]); else _lr.copy(j.shoulderL.userData.rest ?? j.shoulderL.position);
+    _lr.subVectors(_lg, _lr).setY(0).normalize();
+    _lway.set(_lr.z, 0, -_lr.x);
+    // (its limbs up, leant out from the shoulder and back along the swing; its back the way it swings, square to them)
+    const tr = LASH.trail, trail = lerp(tr[0], tr[1], smooth(l.e));
+    _llimb.copy(UP).addScaledVector(_lr, Math.tan(LASH.lean)).addScaledVector(_lway, -Math.tan(trail)).normalize();
+    _lway.addScaledVector(_llimb, -_lway.dot(_llimb)).normalize();
+    if (fp) {
+      fromEyes(root, j.neck, _lg, _lg); dirFromEyes(root, _lway, _lway); dirFromEyes(root, _llimb, _llimb);
+    } else {
+      j.chest.localToWorld(_lg); _lway.transformDirection(j.chest.matrixWorld); _llimb.transformDirection(j.chest.matrixWorld);
+    }
+    frame(_lway, 0, _lq, _llimb);
+    // (the bow's pivot, from its grip where the fist closes)
+    _lg.sub(_lr.copy(GRIP).multiplyScalar(s).applyQuaternion(_lq));
+    bp.p.lerp(_lg, l.w); bp.q.slerp(_lq, l.w);
+    const [p0, p1] = [LASH.pole, LASH.poleTo], k = smooth(l.e);
+    _lr.set(lerp(p0[0], p1[0], k), lerp(p0[1], p1[1], k), lerp(p0[2], p1[2], k)).transformDirection(j.chest.matrixWorld);
+    elbowTo.lerp(_lr, l.w).normalize();
   };
   /** the bow as he sits, eased in by `w`: across his thighs, flat, its upper limb to his right, its grip on his left
    *  thigh (`placeBow` fits his hand to it there) */
@@ -1016,6 +1088,11 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const side = aim * SIDE, hip = side * lerp(HIP_SIDE, HIP_SIDE_MOVING, st.move), open = aim * OPEN * (1 - closed);
     j.hips.rotation.y -= hip; j.spine.rotation.y -= (side - hip - open) * 0.45; j.chest.rotation.y -= (side - hip - open) * 0.55;
     j.neck.rotation.y += side * 0.4; j.head.rotation.y += side * 0.6;
+    // Staveswipe: the trunk wound to his right as the bow is taken back across his chest and turned through to his left
+    // with the blow, the head kept on what he strikes (through the eyes the arm alone swings it)
+    const lash = a?.name === 'swipe' && hasBow ? lashAt(a.t, a.hit ?? 0.5) : null;
+    lashing = !!lash && lash.e > 0 && lash.e < 1;
+    if (lash && !fp) { j.spine.rotation.y += lash.twist * 0.4; j.chest.rotation.y += lash.twist * 0.6; j.neck.rotation.y -= lash.twist * 0.6; }
     // (the shoulders' line tilts with the shot's angle: the trunk bends at the waist, not the arms at the shoulders)
     // (eased back level when the shot is cut off, a channel let go mid-volley: dropped at once, the arrow through the eyes
     // jumped 37 px in a frame)
@@ -1180,6 +1257,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // clears the forearm; and so too with the bow brought up before the chest to put the arrow back: by the shot's ease alone,
     // nothing then, it stayed where it hangs as the bow came up)
     const elbowTo = _x.set(1, 0, 0).applyQuaternion(shown.q).addScaledVector(UP, -0.35).normalize().lerp(elbowPoleFK.normalize(), 1 - Math.max(aim, stowIn)).clone();
+    if (lash && lash.w > 0) swipeBow(lash, shown, elbowTo);
     const sitW = st.sit && !fp && hasBow ? smooth(st.sit.w) : 0, bowDown = sitW > 0 && onFloor(st.sit!);
     if (sitW > 0 && !bowDown) lapBow(shown, sitW);
     // (stood up from the floor, the hold taken up again as he let it go: kept from the carry's elbow and his crouch, it
@@ -1208,7 +1286,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     bow.nockArrows(hasBow ? Math.min(strung, n) : 0);
     const nocked = bow.arrows[Math.floor((Math.max(1, n) - 1) / 2)];
     tip.position.copy(nocked.position);
-    limbTip.position.copy(bow.tipU);
+    limbTip.position.copy(bow.tipU); limbMid.position.copy(bow.tipU).multiplyScalar(0.5);
     arrowHead.position.set(0, 0, ARROW / 2 - HEAD_MIDDLE).applyQuaternion(nocked.quaternion).add(nocked.position);
     updateJoints(root);
     nockW.copy(bow.nock); bow.group.localToWorld(nockW);
@@ -1379,6 +1457,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   }
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
+    // (Staveswipe's upper limb as it swings: what its trail follows)
+    get swung() { return lashing ? lashBlades : undefined; },
     // (the coat, its hem and the hat's felt: his green)
     dye: new Dye('green').cloth(coat, coatHem, felt),
     setHair: head.setHair,
