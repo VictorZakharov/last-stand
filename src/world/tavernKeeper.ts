@@ -2576,7 +2576,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     }
     if (drinking >= 0 && k >= ALE_BEATS.setDown && ledger.get(drinking).place.at === 'hero') {
       const mug = drinking, hand = hero!.model.root.getObjectByName('mug')?.getWorldPosition(new Vec3()) ?? hero!.pos.clone();
-      const at = room(hand), down = setDownAt(at, room(hero!.pos));
+      // (on the top nearest him clear of what stands on it, as a mug put down full is: set by the table's middle and
+      // its reach alone, a mug drunk at the chess table went down on the board among the pieces, "make sure cups are
+      // placed around board as well", Kenneth's)
+      const at = room(hand), down = putDownSpot(hero!) ?? setDownAt(at, room(hero!.pos));
       drinking = -2;
       tell({ t: 'tv?', a: 'down', id: mug, ...down }, () => ledger.move(mug, down.y === BAR.top ? { at: 'bar', x: down.x, z: down.z } : { at: 'table', ...down }, { full: 0.03, dirty: true }));
     } else if (drinking >= 0) ledger.fill(drinking, Math.max(0.03, 1 - Math.max(0, k - 0.26) / 0.42));
@@ -2855,7 +2858,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     }
     const t = Object.values(TABLES).sort((a, b2) => Math.hypot(a.x - feet.x, a.z - feet.z) - Math.hypot(b2.x - feet.x, b2.z - feet.z))[0];
     const d = Math.hypot(feet.x - t.x, feet.z - t.z) || 1;
-    return { x: t.x + (feet.x - t.x) / d * t.reach * 0.6, z: t.z + (feet.z - t.z) / d * t.reach * 0.6, y: t.top };
+    // (kept off what stands on the top, the chess board and its catches among them: out to a hand's width in from a
+    // round top's edge where its reach's spot is taken)
+    let out = t.reach * 0.6;
+    const taken = (o: number) => TOP_THINGS.some((thing) => Math.hypot(thing.x - (t.x + (feet.x - t.x) / d * o),
+      thing.z - (t.z + (feet.z - t.z) / d * o)) <= (thing.room ?? PUT_DOWN.apart));
+    if (taken(out) && 'r' in t) out = t.r - PUT_DOWN.inset;
+    return { x: t.x + (feet.x - t.x) / d * out, z: t.z + (feet.z - t.z) / d * out, y: t.top };
   }
   /** a change to the ledger this game asks for: done here alone or as the host, else asked of the host */
   function tell(m: Record<string, unknown>, apply: () => void): void {
