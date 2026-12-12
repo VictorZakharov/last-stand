@@ -25,6 +25,12 @@ const TOUCH_THUMB = 20;
 const TOUCH_CORE = 8;
 /** the thumb's gold core (its side, px) */
 const CORE = 6;
+/** a pill slider's height, its knob's side and the gap round the knob (px): an input with class `pill` (the chess
+ *  Ghost's level), its knob's travel inset `PILL_INSET` each end (the page's input says so: `data-inset`) */
+export const PILL = { high: 34, knob: 26, pad: 4 } as const;
+export const PILL_INSET = PILL.pad + PILL.knob / 2;
+/** the most steps a pill slider marks with a dot each */
+const MOST_DOTS = 12;
 
 /** A control drawn for an input: what it shows followed each frame. */
 export interface Control {
@@ -72,6 +78,7 @@ function shareOf(input: HTMLInputElement): number {
  *  it (`hovered`, or `altForms.ts`'s drag). The kit forwards the pointer's enter and leave to the page's input as it
  *  moves over what's drawn for it (`kit/forward.ts`), which these listeners hear. */
 export function slider(panel: Panel, input: HTMLInputElement): Control {
+  if (input.classList.contains('pill')) return pillSlider(panel, input);
   // (the track across the whole slider; the thumb's travel the track less its side, its middle at
   // either end half a thumb in, and the fill reaching its middle: a half thumb's cap, then a share of the travel)
   const across = new Panel(panel, { position: 'absolute', inset: 0, direction: 'column', justify: 'center' });
@@ -113,6 +120,56 @@ export function slider(panel: Panel, input: HTMLInputElement): Control {
       core.style({ width: dot, height: dot, inset: ['50%', 'auto', 'auto', '50%'],
         margin: [-dot / 2, 0, 0, -dot / 2] });
       core.look({ fill: colour, radius: dot / 2 });
+    },
+  };
+}
+
+/** `input`'s pill slider drawn across `panel`: a deep rounded well edged in the frame's bronze, filled to its knob in
+ *  the colour the page's input names (`data-colour`, else the accent), a dot at each step, and a big round knob of
+ *  pale gold casting a shadow, that glows under the pointer or while dragged. */
+function pillSlider(panel: Panel, input: HTMLInputElement): Control {
+  const { high, knob, pad } = PILL;
+  const round = high / 2, inner = (high - pad * 2) / 2;
+  const min = Number(input.min) || 0, max = input.max === '' ? 100 : Number(input.max);
+  const step = input.step === 'any' ? 0 : Number(input.step) || 1;
+  const steps = step > 0 ? Math.round((max - min) / step) : 0;
+  const well = new Panel(panel, { position: 'absolute', inset: 0, border: 1 });
+  // (the fill: a cap under the knob at its first step, then a share of the travel to its middle, the knob over the rest)
+  const lane = new Panel(well, { position: 'absolute', inset: [pad, pad, pad, pad], direction: 'row' });
+  const cap = new Panel(lane, { position: 'absolute', inset: [0, 'auto', 0, 0], width: knob / 2 + 1 });
+  const reach = new Panel(lane, { grow: 1, height: '100%', margin: [0, knob / 2, 0, knob / 2] });
+  const filled = new Panel(reach, { height: '100%' });
+  const travel = new Panel(panel, { position: 'absolute', inset: [0, PILL_INSET, 0, PILL_INSET] });
+  const dots = steps > 0 && steps <= MOST_DOTS ? Array.from({ length: steps + 1 }, (_, i) =>
+    new Panel(travel, { position: 'absolute', width: 6, height: 6, margin: [-3, 0, 0, -3],
+      inset: ['50%', 'auto', 'auto', `${Number((i / steps * 100).toFixed(3))}%`] })) : [];
+  const knobbed = new Panel(travel, { position: 'absolute', width: knob, height: knob, border: 1,
+    margin: [-knob / 2, 0, 0, -knob / 2] });
+  let shown = '';
+  let hovered = false;
+  input.addEventListener('pointerenter', () => { hovered = true; });
+  input.addEventListener('pointerleave', () => { hovered = false; });
+  return {
+    follow(): void {
+      const colour = input.dataset.colour || accent();
+      const lit = hovered || draggedSlider() === input;
+      const share = shareOf(input);
+      const key = `${share} ${colour} ${lit}`;
+      if (key === shown) return;
+      shown = key;
+      const at = `${Number((share * 100).toFixed(3))}%` as const;
+      well.look({ fill: ['#070605', '#1a1511'], border: alpha(FRAME, 0.8), radius: round });
+      const fill: [string, string] = [alpha(colour, 0.95), alpha(colour, 0.55)];
+      cap.look({ fill, radius: [inner, 0, 0, inner] });
+      filled.style({ width: at });
+      filled.look({ fill });
+      dots.forEach((dot, i) => {
+        const passed = i / steps <= share + 1e-6;
+        dot.look({ fill: passed ? 'rgba(16,12,8,.55)' : alpha(FRAME, 0.7), radius: 3 });
+      });
+      knobbed.style({ inset: ['50%', 'auto', 'auto', at] });
+      knobbed.look({ fill: ['#fff6e0', '#e2b45a'], radial: { y: 0.3, stop: 1 }, border: '#6b4c22', radius: knob / 2,
+        shadow: lit ? { blur: 12, color: 'rgba(240,200,96,.75)' } : { blur: 6, y: 2, color: 'rgba(0,0,0,.75)' } });
     },
   };
 }

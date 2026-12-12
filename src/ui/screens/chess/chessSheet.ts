@@ -15,6 +15,7 @@ import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from '../../kit/theme';
 import { colourOf } from '../../curioPictureSheet';
 import { uiScales } from '../../scale';
 import type { Sheet } from '../../kit/sheet';
+import { PILL, PILL_INSET } from '../../kit/formControls';
 import type { PanelStyle } from '../../../engine/ui';
 
 /** an upright screen (`orientation: portrait`): a sheet at the foot */
@@ -23,6 +24,8 @@ const UPRIGHT = mediaQuery('(orientation: portrait)');
 const PHONE = mediaQuery('(orientation: portrait) and (max-width: 600px)');
 const GOLD = '#ffd27a';
 const PALE = '#ffe7b0';
+/** a Ghost level's name under its stop on the slider: its width (px), centred on the stop */
+const STOP = 72;
 /** a card's edge where it has no rarity (someone to play) */
 const PLAIN = '#b9a27a';
 /** the band the touch buttons take over a sideways screen's right side (css px: `padding-top: 58px`) */
@@ -194,17 +197,31 @@ const LIST: Sheet = [
   { at: '.ch-name', text: (element) => ({ size: 14, line: 1.2, color: cardColour(element) === PLAIN ? PALE
     : cardColour(element), align: 'start' }) },
   { at: '.ch-what', text: { size: 12, color: INK_DIM, align: 'start' } },
-  // (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, the slider and Play)
-  { at: '.ch-ghost', flex: true, box: { direction: 'column', gap: 4, padding: [6, 8], border: 1, minWidth: 0, shrink: 0 },
+  // (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, and Play over a
+  // long pill of a slider, each level named under its stop in its prize's colour, the one picked lit)
+  { at: '.ch-ghost', flex: true, box: { direction: 'column', gap: 6, padding: [8, 12, 6, 12], border: 1, minWidth: 0,
+    shrink: 0 },
     look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: alpha(cardColour(element), 0.55), radius: 3 }) },
-  { at: '.ch-ghost-said', flex: true, box: { direction: 'row', alignItems: 'baseline', gap: 8, wrap: true, minWidth: 0 } },
+  { at: '.ch-ghost-head', flex: true, box: { direction: 'row', alignItems: 'center', gap: 10, minWidth: 0 } },
+  { at: '.ch-ghost-said', flex: true, box: { direction: 'row', alignItems: 'baseline', gap: 8, wrap: true, minWidth: 0,
+    grow: 1, shrink: 1, basis: 0 } },
   { at: '.ch-ghost-name', text: (element) => ({ face: 'display', weight: 700, size: 16, line: 1.2,
-    color: cardColour(element.parentElement?.parentElement ?? element), align: 'start' }) },
+    color: cardColour(element), align: 'start' }) },
   { at: '.ch-ghost-what', text: { size: 12, color: INK, align: 'start' } },
-  { at: '.ch-ghost-row', flex: true, box: { direction: 'row', alignItems: 'center', gap: 10, minWidth: 0 } },
-  { at: '.ch-level', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', grow: 1, shrink: 1,
-    basis: 0, minWidth: 0 } },
-  { at: '.ch-level input', box: () => ({ grow: 1, width: 'auto', minWidth: 0, height: TOUCH() ? finger(28) : 18 }) },
+  { at: '.ch-level', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', minWidth: 0,
+    height: PILL.high } },
+  { at: '.ch-level input', box: { grow: 1, width: 'auto', minWidth: 0, height: PILL.high } },
+  // (each name centred under its stop: the row reaching past the slider by a name's half less the knob's inset)
+  { at: '.ch-stops', flex: true, box: { direction: 'row', justify: 'between', minWidth: 0,
+    margin: [0, PILL_INSET - STOP / 2] } },
+  { at: '.ch-stop', hits: true, box: () => ({ width: STOP, shrink: 0, padding: [2, 0],
+    minHeight: TOUCH() ? finger(32) : 0 }),
+    look: { fill: 'rgba(0,0,0,0)', radius: 3 },
+    text: (element) => ({ size: 12, weight: 600, line: 1.2, align: 'center',
+      color: alpha(colourOf(element, '--sc'), 0.6) }),
+    hover: { look: { fill: 'rgba(255,231,176,.06)' } } },
+  { at: '.ch-stop.on', text: (element) => ({ size: 12, weight: 800, line: 1.2, align: 'center',
+    color: colourOf(element, '--sc') }) },
   { at: '.ch-ghost-play', box: () => ({ padding: [6, 18], shrink: 0, minHeight: TOUCH() ? finger(44) : 0 }),
     text: { size: 14, align: 'center' } },
 ];

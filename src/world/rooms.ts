@@ -306,6 +306,9 @@ export function candle(g: Node, M: Mats, x: number, y: number, z: number, high =
   const over = near ? NEAR_LIGHT.over : 0.12;
   const l = new PointLight(light.color, light.intensity * (near ? NEAR_LIGHT.stronger : 1), light.reach, 2 + LAMP_SOFT * 0.25);
   l.position.set(x, y + high + over, z);
+  // (the near candle's light steady: right over the chess table, its breathing was the table round the board seen
+  // flickering, "there are still lights flickering for the table around the chess board, fix it somehow", Kenneth's)
+  if (near) l.userData.steady = true;
   tongue.userData.light = l;
   g.add(l);
   return tongue;

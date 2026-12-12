@@ -181,7 +181,8 @@ export function pickSquares(open: () => boolean, pick: (sq: number | null) => vo
   const press = (e: MouseEvent): void => {
     if (!onRoom(e)) return;
     e.stopPropagation();
-    if (e.type !== 'pointerdown' || elementAt(e.clientX, e.clientY)) return;
+    // (the left button alone picks: the right and the middle turn the seat's view, `chess.ts`'s `listenNudge`)
+    if (e.type !== 'pointerdown' || e.button !== 0 || elementAt(e.clientX, e.clientY)) return;
     pick(squareNear(e.clientX, e.clientY, standing));
   };
   addEventListener('pointerdown', press, true);

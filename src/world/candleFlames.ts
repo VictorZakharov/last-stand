@@ -152,13 +152,13 @@ function move(flames: Flames, t: number): void {
 }
 
 /** The lights the candles' tongues name (`userData.light`: a candle's own, or its lantern's), each breathing about its
- *  own strength with its flame. */
+ *  own strength with its flame, but a light marked steady (`userData.steady`: the chess table's near candle's). */
 function breathing(room: Node): Updater | null {
   const lights: { light: PointLight; strength: number; phase: number }[] = [];
   room.updateMatrixWorld(true);
   room.traverse((object) => {
     const light = object.userData.candleFlame === 'tongue' ? object.userData.light as PointLight | undefined : undefined;
-    if (light) lights.push({ light, strength: light.intensity, phase: phaseAt(object.matrixWorld) });
+    if (light && !light.userData.steady) lights.push({ light, strength: light.intensity, phase: phaseAt(object.matrixWorld) });
   });
   if (!lights.length) return null;
   return (dt, t) => {
