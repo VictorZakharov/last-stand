@@ -145,7 +145,8 @@ function givenBack(when: string, problems: string[]): void {
   if (G.player.seized) problems.push(`${when}: the hero is still seized`);
   if (!hudShown()) problems.push(`${when}: the HUD is still away`);
   if (cameraStaged()) problems.push(`${when}: the camera is still the scene's`);
-  if (document.querySelector('.biome-intro-title, .biome-intro-skip')) problems.push(`${when}: the title or the skip prompt is still on the page`);
+  // (made once and kept, drawn by the engine while it's `.on`: `ui/biomeIntroSheet.ts`)
+  if (document.querySelector('#biome-intro.on')) problems.push(`${when}: the title or the skip prompt is still shown`);
 }
 
 /** The scenes of both battlegrounds checked. */

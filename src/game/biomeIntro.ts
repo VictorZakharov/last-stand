@@ -14,10 +14,11 @@ import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import type { BiomeId } from '../data/biomes';
 import { isDown } from '../core/input';
-import { showOverlays, showPanels, stageCamera, type Shot } from '../core/renderer';
+import { showOverlays, stageCamera, type Shot } from '../core/renderer';
 import { showHud } from '../ui/hud';
 import { isCoop } from '../net/role';
 import { INTRO_HOLD } from './introHold';
+import { drawBiomeIntro, introLayerOnly } from '../ui/biomeIntroSheet';
 import { introSeen, seeIntro, forgetIntros } from './biomeIntroSeen';
 
 /** how long each plays (s), how long E is held to skip (s) and how long the views take to glide back (s) */
@@ -100,15 +101,29 @@ export function shotAt(biome: BiomeId, t: number, gate: Vec3, still = false): Sh
 
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** the scene's title and prompt (`#biome-intro`), made once as the first scene begins and drawn by the engine
+ *  (`ui/biomeIntroSheet.ts`) */
+let made: { root: HTMLElement; title: HTMLElement; prompt: HTMLElement; fill: HTMLElement } | null = null;
+
+/** The scene's title and prompt shown for `biome`, made the first time. */
 function makeDom(biome: BiomeId): { title: HTMLElement; prompt: HTMLElement; fill: HTMLElement } {
-  const title = document.createElement('div');
-  title.className = 'biome-intro-title';
-  title.textContent = TITLES[biome];
-  const prompt = document.createElement('div');
-  prompt.className = 'biome-intro-skip';
-  prompt.innerHTML = '<span>Hold <kbd>E</kbd> to skip</span><i class="fill"></i>';
-  document.body.append(title, prompt);
-  return { title, prompt, fill: prompt.querySelector('.fill') as HTMLElement };
+  if (!made) {
+    const root = document.createElement('div');
+    root.id = 'biome-intro';
+    root.setAttribute('aria-hidden', 'true');
+    root.innerHTML = '<div class="biome-intro-title"></div>'
+      + '<div class="biome-intro-skip"><span>Hold</span><kbd>E</kbd><span>to skip</span><i class="fill"></i></div>';
+    document.body.append(root);
+    drawBiomeIntro(root);
+    const prompt = root.querySelector<HTMLElement>('.biome-intro-skip')!;
+    made = { root, title: root.querySelector<HTMLElement>('.biome-intro-title')!, prompt,
+      fill: prompt.querySelector<HTMLElement>('.fill')! };
+  }
+  made.title.textContent = TITLES[biome];
+  for (const shown of [made.title, made.prompt]) shown.style.opacity = '0';
+  made.fill.style.width = '0%';
+  made.root.classList.add('on');
+  return made;
 }
 
 /** Begin `biome`'s scene (the run just begun, its countdown running). Marks it seen at once: a page closed in the
@@ -125,7 +140,7 @@ export function beginIntro(biome: BiomeId): void {
   p.seize(INTRO.for + 5);
   p.show(false);
   showHud(false);
-  showPanels(false);
+  introLayerOnly(true);
   showOverlays(false);
   document.getElementById('banner')?.classList.add('hidden');
   const first = G.arena.portals[0];
@@ -142,8 +157,7 @@ export function endIntro(how: 'played' | 'skipped' | 'left'): void {
   if (!now) return;
   const n = now;
   now = null;
-  n.title.remove();
-  n.prompt.remove();
+  made?.root.classList.remove('on');
   INTRO_HOLD.on = false;
   INTRO_LOG.ended++;
   if (how === 'skipped') INTRO_LOG.skipped++;
@@ -152,7 +166,7 @@ export function endIntro(how: 'played' | 'skipped' | 'left'): void {
   p.seizedUntil = -1;
   p.show(!p.away);
   showHud(G.mode === 'run');
-  showPanels(true);
+  introLayerOnly(false);
   showOverlays(true);
   stageCamera(null, how === 'left' || reduced());
 }
@@ -166,7 +180,7 @@ export function updateBiomeIntro(dt: number): void {
   n.t += dt;
   const heldE = !INTRO_KEYS.deaf && isDown('e');
   n.held = heldE ? n.held + dt : Math.max(0, n.held - dt * 2);
-  n.fill.style.transform = `scaleX(${Math.min(1, n.held / INTRO.skipHold)})`;
+  n.fill.style.width = `${Math.round(Math.min(1, n.held / INTRO.skipHold) * 100)}%`;
   // (the title fades in and out, once, with opacity alone: never a flash)
   const a = Math.min(1, n.t / INTRO.titleIn) * Math.min(1, Math.max(0, (INTRO.titleFor + 1.5 - n.t) / 1.2));
   n.title.style.opacity = String(n.t < 0.8 ? 0 : Math.max(0, a));
