@@ -186,7 +186,7 @@ export function armSkin(material: Material, around: number, along: number): Mate
 
 /** A geometry of its own over `shared`'s buffers: its attributes may be swapped without `shared`'s changing. Kept
  *  from a model's dispose as `shared` is: disposed, it would take the buffers they share off the GPU. */
-function ownShell(shared: Geometry): Geometry {
+export function ownShell(shared: Geometry): Geometry {
   const shell = new Geometry();
   for (const [name, attribute] of Object.entries(shared.attributes)) shell.setAttribute(name, attribute);
   shell.setIndex(shared.index);

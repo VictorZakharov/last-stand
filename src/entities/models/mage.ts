@@ -4,7 +4,7 @@
 // tall worn boots, and a gnarled staff cradling a floating crystal. The longcoat with its collar, shoulders, harness and
 // skirts is the chest item's, the bracers the hands item's: without them the waistcoat and bare forearms. Fully procedural.
 import {
-  Attribute, BackSide, CanvasTexture, CatmullRom3, Color, DoubleSide, LitMaterial, Mat4, Material, Mesh, Node, Quat,
+  Attribute, BackSide, CanvasTexture, CatmullRom3, Color, DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Quat,
   SRGBColorSpace, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -17,7 +17,7 @@ import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist'
 import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
 import { headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
 import { EYE } from './face';
-import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin } from './hands';
+import { buildHand, ownShell, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
@@ -229,6 +229,33 @@ function forearmRunes(): CanvasTexture {
  *  forward (`HAND_HANG`, about its length): turned palm back, its width stood across the body and its thumb's side went into
  *  the hip and the skirt over it */
 const FREE_HAND = new Set(['cast', 'summon', 'channel', 'slam', 'buff', 'drink']);
+// The hands share a sculpt with other heroes. Dye a separate colour layer once
+// per side and detail level, keeping the same skinning, grain and triangle count.
+const gloveDyes = new WeakMap<Geometry, Geometry>();
+function scholarGlove(shape: Geometry, side: number): Geometry {
+  const cached = gloveDyes.get(shape);
+  if (cached) return cached;
+  const glove = ownShell(shape), p = shape.attributes.position;
+  const dye = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    // A diagonal join from the heel to the thumb, with a rubbed lip beside the darker seam.
+    const x = -side * p.getX(i), y = -p.getY(i), z = p.getZ(i);
+    const back = ramp(z, 0.001, 0.014);
+    const join = y - (0.046 + 0.52 * x);
+    const welt = 1 - ramp(Math.abs(join - 0.003), 0, 0.0038);
+    const groove = 1 - ramp(Math.abs(join + 0.001), 0, 0.0035);
+    const wear = ramp(y, 0.066, 0.104) * ramp(z, 0.009, 0.018);
+    const panel = back * (0.28 * ramp(join, -0.002, 0.004) + 0.78 * welt - 0.59 * groove);
+    const light = 1 + panel + 0.62 * wear;
+    dye[i * 3] = light;
+    dye[i * 3 + 1] = light + 0.11 * wear;
+    dye[i * 3 + 2] = light + 0.2 * wear;
+  }
+  glove.setAttribute('color', new Attribute(dye, 3));
+  gloveDyes.set(shape, glove);
+  return glove;
+}
+
 /** his free hand's outline: its green, how far it breathes either way and how fast (rad/s: well under the
  *  1.5 flashes a second a large glow may pulse at), and the share of it glowing over the whole hand */
 const HAND_GLOW = { color: new Color(0x5dffa8).multiplyScalar(1.8), breathe: 0.3, rate: 2.2, body: 0.1, eyes: 0.35 };
@@ -560,6 +587,10 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   }
   const handL = buildHand(j.handL, 1, gloveLeather, bareSkin, 1, bareSkin);
   const handR = buildHand(j.handR, -1, gloveLeather, bareSkin, 1, bareSkin);
+  for (const { glove, s } of [handL, handR]) {
+    glove.geometry = scholarGlove(glove.geometry, s);
+    (glove.material as LitMaterial).vertexColors = true;
+  }
   yield;
   // (his arcana: the free hand's outline lit green, breathing slowly: `HAND_GLOW`)
   const handGlow = new Color(), handBody = new Color();
@@ -1169,7 +1200,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // (a fourth review: at 6.5 cm from the line the hands read as one clump, at a wrist bent back 1 rad as pushing a
   // wall, and the head bowed with the trunk, looking at the ground: the hands a gap apart, the wrists eased, the chin
   // lifted back by most of the lean)
-  const BOTH = { reach: 0.86, apart: 0.11, eyesApart: 0.085, drop: -0.27, eyesDrop: -0.14, lean: 0.3, wrist: -0.75, chin: 0.75 };
+  const BOTH = { reach: 0.86, apart: 0.13, eyesApart: 0.142, drop: -0.27, eyesDrop: -0.115, lean: 0.3, wrist: -0.75, chin: 0.75 };
   /** where the elbows point with both hands on the lance: down and a little out and back */
   const POLE_BOTH_L = V(0.45, -1, -0.5), POLE_BOTH_R = V(-0.45, -1, -0.5);
   const _across = V(0, 0, 0);
@@ -1202,6 +1233,28 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       // (both arms' lengths are `upperL` and `foreL`, L for length: `upperR` and `foreR` are their radii, and
       // reached with those the right elbow stood locked straight)
       else reachArm(j.shoulderR, j.elbowR, j.P.upperL, j.P.foreL, _hp, POLE_BOTH_R);
+    }
+  };
+  // Cup the charge, then unfurl from the index out. Leave the last two fingers bent
+  // around the flow. Roll at the forearm so the wrists stay in line with the arms.
+  const braceLance = (t: number, up: number, gather: number, kick: number): void => {
+    for (const hand of [handL, handR]) {
+      const side = hand.s, wrist = side > 0 ? j.handL : j.handR;
+      const phase = t + (side > 0 ? 0 : 0.37);
+      const curl = gather * 0.29 + kick * 0.36;
+      const roll = (fp ? 0.48 : 0.18) + side * 0.07 + 0.12 * gather + 0.025 * Math.sin(phase * 2.8);
+      wrist.rotation.set((BOTH.wrist + 0.15 * gather + 0.2 * kick + side * 0.045) * up, 0, 0);
+      wrist.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, side * roll * up));
+      strainHand(hand, 0.55 - curl * 0.4, curl, phase, 0.015);
+      hand.f.forEach(({ j: joints }, i) => {
+        const wrap = i / 3;
+        joints[0].rotation.x += 0.1 + curl * (0.4 + 0.5 * wrap);
+        joints[1].rotation.x *= 0.77 - 0.15 * wrap + curl;
+        joints[2].rotation.x *= 0.63 - 0.12 * wrap + curl * 0.4;
+      });
+      hand.thumb.j[0].rotation.z -= side * 0.14;
+      hand.thumb.j[1].rotation.x += 0.32 + curl * 0.3;
+      hand.thumb.j[2].rotation.x += 0.15;
     }
   };
   /** the crystal's casting glow, eased: a held stream of casts keeps it up instead of flashing each one */
@@ -1268,9 +1321,14 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     if (!armed) poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
     // (through the eyes a share of it: at its full strength the fingertips, seen edge on, lit up as lamps)
     handGlow.copy(HAND_GLOW.color).multiplyScalar((fp ? HAND_GLOW.eyes : 1) * (1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate)));
-    // (through the eyes the hand fills the view's corner, and its glow over all of it washed the glove's leather to one
-    // flat mint, #425: there the outline alone)
+    // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
+    // A little reflected warmth in the shadows of the first-person channel.
+    if (fp && st.action?.name === 'channel') {
+      const lit = ramp(st.action.time ?? 0, 0, 0.24);
+      handBody.setRGB(0.023, 0.011, 0.006).multiplyScalar(lit);
+      if (st.action.hands === 'both') handGlow.multiplyScalar(1 - 0.36 * lit);
+    }
     // (the map in his hands, `st.over`: neither hand lit, as no spell is near. Lit alike, two green outlines framed the
     // sheet through his eyes, the loudest thing on the screen by day: from play, "mage hands are the worst")
     if (st.over) { handGlow.setScalar(0); handBody.setScalar(0); }
@@ -1410,14 +1468,9 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
             // the ring as posed and the other raised beside it, the arms were at the height of his face and
             // straight out, a pose apart from the thrust's that snapped into it; through the eyes neither hand
             // was in the view. An adversarial review failed both.)
-            j.handL.rotation.x = j.handR.rotation.x = BOTH.wrist * up;
-            // (the hands as the thrust has them, turned thumb up through the eyes too: held another way until it
-            // came, they changed shape as the lance burst out)
-            if (fp) {
-              j.handL.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, FP_HAND_TURN));
-              j.handR.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, -FP_HAND_TURN));
-            }
-            strainHand(handL, 0.5, 0.15, t, 0.03); strainHand(handR, 0.5, 0.15, t + 0.37, 0.03);
+            // Start uncurling before the release, reaching the held pose as the portal opens.
+            const cup = ramp(open, 0.4, 0.78) * (1 - ramp(open, 0.78, 1));
+            braceLance(t, up, cup, 0);
             j.spine.rotation.x += BOTH.lean * up; j.neck.rotation.x += -BOTH.lean * BOTH.chin * up;
             if (!fp) { j.body.position.y += -0.04 * up; feet = LANCE_FEET; }
             // (through the eyes where the thrust holds them from the first: drawn back, they sank under the view)
@@ -1443,14 +1496,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
           } else {
             // no staff: both palms driven into the portal, the chest square behind them
             j.shoulderR.rotation.x += -1.45 - tr + kick * 0.3 + sway * 0.5; j.shoulderR.rotation.z += 0.4 - sway * 0.4; j.elbowR.rotation.x += 0.05 - kick * 0.4;
-            // (both wrists bent back less than the one hand's, the fingers spread and hooked less: at its strain two
-            // hands read as claws)
-            j.handL.rotation.x = j.handR.rotation.x = BOTH.wrist + kick * 0.2;
-            if (fp) {
-              j.handL.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, FP_HAND_TURN));
-              j.handR.quaternion.premultiply(_vr.setFromAxisAngle(ALONG, -FP_HAND_TURN));
-            }
-            strainHand(handL, 0.5, 0.15 + kick * 0.5, t, 0.03); strainHand(handR, 0.5, 0.15 + kick * 0.5, t + 0.37, 0.03);
+            braceLance(t, 1, 0, kick);
           }
           j.spine.rotation.x += 0.15 - kick * 0.12;
           j.body.position.z += -kick * 0.05;
