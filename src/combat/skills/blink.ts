@@ -5,6 +5,7 @@
 // comes apart until he starts to form again, and the foes round where he vanished are left dazed (`Enemy.daze`),
 // standing there a moment while the rest come on. Every game shows it; his own game moves him and judges the daze, as
 // it judges his hits (`dazeEnemy`).
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Attribute, Color, Geometry, Mesh, UnlitMaterial, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { G } from '../../state';
@@ -201,7 +202,7 @@ const skill: InstantSkill = {
   anim: null,
   dashes: true,
   blinks: true,
-  warm: () => [new Mesh(ringGeo(), additive(GREEN, 1.6, 0.85)), new Mesh(column(), columnMat())],
+  warm: () => [warmSeal('veil'), new Mesh(ringGeo(), additive(GREEN, 1.6, 0.85)), new Mesh(column(), columnMat())],
   aim: (player, def, target, dt) => showLanding(player, def as Def, target, dt),
   // (the yard's fence holds teleports: aimed outside it, nothing casts, red as any invalid aim)
   canCast: (player, _def, target) => !yardAimBlocked(target.x, target.z),
@@ -217,6 +218,7 @@ const skill: InstantSkill = {
     // (untouchable from coming apart until he starts to form again)
     player.guardUntil = Math.max(player.guardUntil, G.time + dur);
     comeApart(from, player.obj.position.y);
+    spellSeal('veil', from, GREEN, 1.35);
     const foes: Enemy[] = [];
     queryFoeRadius(from.x, from.z, def.radius, foes);
     for (let i = 0; i < foes.length; i++) {
@@ -252,6 +254,7 @@ const skill: InstantSkill = {
         player.obj.position.y = groundHeight(player.pos.x, player.pos.z);
         player.model.reset?.();
         formAgain(player.pos, player.obj.position.y);
+        spellSeal('veil', player.pos, CORE, 1.05);
         flash({ color: GREEN, intensity: 10, distance: 6, life: 0.3, pos: { x: player.pos.x, y: player.obj.position.y + 1.1, z: player.pos.z } });
       }
       dissolve(player, Math.max(0, 1 - (d.t - dur) / FORM));

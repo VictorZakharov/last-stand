@@ -2,6 +2,7 @@
 // lightning leaps from the orb to the aim and bursts there. The longer it was held the harder it strikes and the
 // wider it reaches, and a quick tap still looses a spark. The foe at its middle is dazed for `duration` s, those
 // round it for less the further out they stand; elites and bosses aren't dazed.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy, dazeEnemy } from '../damage';
@@ -46,6 +47,7 @@ const _to = new Vec3(), _at = new Vec3();
 const charged = new WeakSet<object>();
 
 const skill: InstantSkill = {
+  warm: () => [warmSeal('storm')],
   anim: 'point',
   hits(rawDef) {
     const def = rawDef as Def;
@@ -114,6 +116,7 @@ const skill: InstantSkill = {
 /** The strike landing at `at` as its arc arrives: its burst, and its damage and daze on the foes round it. */
 function land(player: Player, def: Def, power: number, at: Vec3, strike: Vec3, middle: Enemy | null): void {
   const { damage, radius } = stormAt(def, power);
+  spellSeal('storm', at, def.color, radius);
   // a crown of arcs thrown up and out of the strike, the more and the further the fuller the charge: what's seen
   // of it from every view, through the eyes above all
   const crown = Math.round(CROWN.least + (CROWN.most - CROWN.least) * power);

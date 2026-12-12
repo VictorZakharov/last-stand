@@ -1,6 +1,7 @@
 // Cinderburst: the fire staff's spell (#402). A slow, heavy orb of fire that bursts where it strikes: the foe it
 // meets takes it whole, those round it a share easing down to the blast's edge, and each may be set alight
 // (combat/burn.ts). Cast a third as often as an arcane staff's bolt.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { spawnProjectile } from '../projectiles';
@@ -24,6 +25,7 @@ type Def = Needs<'damage' | 'speed' | 'range' | 'radius' | 'edge' | 'color' | 't
 function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: { x: number; z: number }): void {
   // (its look: the flash, the ball of flame, the rings, the embers and the fire it leaves, fx/cinder.ts)
   cinderBlast(at, def.radius, def.color, def.trailEnd);
+  spellSeal('cinder', at, def.color, def.radius * 0.91);
   flash({ color: def.color, intensity: 9, distance: 6, life: 0.3, pos: { x: at.x, y: at.y + 0.5, z: at.z } });
   addShake(0.08);
   sfx.cinderBurst();
@@ -47,6 +49,7 @@ function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: 
 }
 
 const skill: InstantSkill = {
+  warm: () => [warmSeal('cinder')],
   anim: 'point',
   hits(rawDef) {
     const def = rawDef as Def;

@@ -1,4 +1,5 @@
 // Glacial Nova: freezing burst around the caster.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { hurtPropsIn, PROP_DAMAGE } from '../../world/destructible';
@@ -24,11 +25,13 @@ const ICE = 0x8fd8ff;
 const NOVA_RINGS = tunable('glacialNova', { rings: 1 });
 
 const skill: InstantSkill = {
+  warm: () => [warmSeal('frost')],
   anim: 'slam',
   hits: (def) => [{ per: 'foe', base: def.damage ?? 0, type: 'cold' }],
   cast(player, rawDef) {
     const def = rawDef as Needs<'damage' | 'radius' | 'freeze'>;
     const c = player.pos.clone();
+    spellSeal('frost', c, ICE, def.radius * 0.82);
     shockwave(c, { color: ICE, intensity: 3, from: 0.5, to: def.radius, life: 0.45 });
     if (NOVA_RINGS.rings > 1) shockwave(c, { color: 0xffffff, intensity: 2, from: 0.3, to: def.radius * 0.7, life: 0.3 });
     // a faint flash of frost: bright over the whole radius, it blooms into a milky dome

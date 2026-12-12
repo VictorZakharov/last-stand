@@ -6,6 +6,7 @@
 // It heals a flat `heal` raised by the healer's All Damage and `healPct` of the healed one's most Health, so it still
 // counts at wave 40's 5 to 6 thousand; held on one ally it grows by its `ramp` (`Ramp`), every game following it from
 // whom its own copy of the beam lands on, so the healed one's game, the one that heals, ramps as its screen shows.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Attribute, Geometry, Material, Mesh, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { additive } from '../../core/materials';
@@ -255,7 +256,7 @@ function showLinks(player: Player, st: ThreadState, links: number): void {
 const skill: ChannelSkill<ThreadState> = {
   anim: 'point',
   channel: true,
-  warm: () => [new Mesh(tube(), additive(0xffffff, 2, 0.5))],
+  warm: () => [warmSeal('thread'), new Mesh(tube(), additive(0xffffff, 2, 0.5))],
   start(player, rawDef) {
     const def = rawDef as Def;
     const geo = tube();
@@ -274,8 +275,10 @@ const skill: ChannelSkill<ThreadState> = {
   },
   tick(player, rawDef, dt, st) {
     const def = rawDef as Def;
+    const opening = st.t === 0;
     st.t += dt;
     const on = st.on = threadTarget(player, def);
+    if (opening) spellSeal('thread', on.pos, def.color, 1.25);
     const from = player.castPoint;
     const to = _q.set(on.pos.x, on.pos.y + CHEST, on.pos.z).clone();
     // (a beam carrying another healer's on is thicker, by each it carries: seen by everyone)

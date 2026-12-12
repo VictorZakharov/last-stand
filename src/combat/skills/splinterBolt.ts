@@ -1,4 +1,5 @@
 // Splintering Bolt: a fan of homing arcane bolts that split on impact.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Vec3 } from '../../engine/api/index.ts';
 import { spawnProjectile } from '../projectiles';
 import { hitEnemy } from '../damage';
@@ -43,6 +44,7 @@ function launch(
 }
 
 const skill: InstantSkill = {
+  warm: () => [warmSeal('splinter')],
   anim: 'point',
   hits(rawDef) {
     const def = rawDef as Def;
@@ -55,6 +57,7 @@ const skill: InstantSkill = {
     const def = rawDef as Def;
     const origin = player.castPoint;
     const base = player.shotHeading(origin, target);
+    if (!player.eyes) spellSeal('splinter', origin, def.color, 0.8, base);
     const n = def.missiles;
     // (the cast's bolts and their splits seen coming as one: entities/evade.ts)
     const judged = new Set<Enemy>();

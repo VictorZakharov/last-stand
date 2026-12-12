@@ -1,5 +1,6 @@
 // Void Lance: channeled piercing beam. The hand first draws a portal in the air (a spark tracing a
 // circle that opens into turning rune rings); only once it is open does the lance pour out of it.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import {
   AdditiveBlending, Color, DoubleSide, Geometry, LookMaterial, Mat4, Mesh, Vec2, Vec3,
 } from '../../engine/api/index.ts';
@@ -268,7 +269,7 @@ const skill: ChannelSkill<LanceState> = {
     ...(def.both ? [{ per: 'tick', base: def.both.damage * TICK, rate: 1 / TICK, type: 'arcane' as const, note: 'from both hands, with no staff' }] : []),
   ],
   channel: true,
-  warm: () => [new Mesh(beamGeo, beamMaterial(false)), new Mesh(portalGeo, portalMaterial())],
+  warm: () => [warmSeal('void'), new Mesh(beamGeo, beamMaterial(false)), new Mesh(portalGeo, portalMaterial())],
   // (the yard's fence holds its start: aimed outside it, nothing starts)
   canStart: (player) => !yardAimBlocked(player.aim.x, player.aim.z),
   start(player, rawDef) {
@@ -401,6 +402,7 @@ const skill: ChannelSkill<LanceState> = {
       if (open < 1) return;
       // open: the lance bursts out of the portal
       st.firing = true;
+      spellSeal('void', player.pos, 0x5dffa8, 1.35);
       st.outer.visible = st.core.visible = true;
       st.stopHum?.();
       st.stopHum = player.quiet ? undefined : sfx.lance();

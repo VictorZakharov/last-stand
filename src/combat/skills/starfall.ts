@@ -3,6 +3,7 @@
 // (light pillar, erupting crystals that later shatter, glowing cracks, debris).
 // Held, the area its first crystal strikes is shown on the floor where it would fall (red while letting go would cast
 // nothing, its cooldown counting down in it), and it's called down as the key is let go.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import {
   AdditiveBlending, Color, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
@@ -92,6 +93,7 @@ function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall
 
 /** A crystal's impact at `p`, one of its cast's (`fall`). */
 function impact(player: Player, def: Def, p: Vec3, fall: Fall): void {
+  spellSeal('star', p, ICE, def.radius * 0.9);
   const { blasted, judged } = fall;
   const at = new Vec3(p.x, p.y + 0.3, p.z);
   // a slim pillar: a wide pale one blooms into a haze over the whole impact. Its top stays as it fades, long enough
@@ -202,7 +204,7 @@ const skill: InstantSkill = {
     const edge = `${Math.round(def.edge * 100)}%`;
     return [{ per: 'crystal', base: def.damage, least: def.edge, type: 'arcane', note: `${def.shards} crystals, each full on the foe it lands on, ${edge} at its edge` }];
   },
-  warm: () => [new Mesh(meteorGeo, getMeteorMat()), new Mesh(streakGeo, streakMaterial()), new Mesh(ringGeo(), additive(COLOR, 1.5, 0.8))],
+  warm: () => [warmSeal('star'), new Mesh(meteorGeo, getMeteorMat()), new Mesh(streakGeo, streakMaterial()), new Mesh(ringGeo(), additive(COLOR, 1.5, 0.8))],
   aim: (player, def, target, dt) => showArea(player, def as Def, target, dt),
   // (the yard's fence holds what falls: aimed outside it, nothing casts, red as any invalid aim)
   canCast: (player, _def, target) => !yardAimBlocked(target.x, target.z),

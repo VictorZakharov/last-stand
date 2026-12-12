@@ -1,4 +1,5 @@
 // Maelstrom: a roaming firestorm that pulls enemies in and lashes them with lightning (its look: fx/firestorm.ts).
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Maths, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
@@ -60,7 +61,7 @@ function whirl(pos: Vec3, vel: Vec3, radius: number, strength: () => number): Fi
 const skill: InstantSkill = {
   anim: 'cast',
   hits: (def) => [{ per: 'tick', base: (def.damage ?? 0) * TICK, rate: 1 / TICK, type: 'lightning', note: `for ${def.duration} s` }],
-  warm: warmFirestorm,
+  warm: () => [...warmFirestorm(), warmSeal('vortex')],
   cast(player, rawDef, target) {
     const def = rawDef as Needs<'damage' | 'radius' | 'duration' | 'speed' | 'pull'>;
     const dir = new Vec3(target.x - player.pos.x, 0, target.z - player.pos.z);
@@ -73,6 +74,7 @@ const skill: InstantSkill = {
     const light = flash({ color: FIRE, intensity: 0, distance: 10, life: 1, hold: def.duration, follow: () => new Vec3(pos.x, storm.group.position.y + LIGHT_Y, pos.z) });
     const hush = sfx.maelstrom(def.duration);
     storm.burst(pos.x, pos.z);
+    spellSeal('vortex', pos, FIRE, def.radius * 0.85);
 
     let t = 0, tick = 0, lash = LASH_EVERY, strength = 0;
     const vel = dir.clone().multiplyScalar(def.speed);
