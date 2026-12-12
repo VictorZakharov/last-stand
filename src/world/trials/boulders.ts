@@ -5,7 +5,7 @@
 // a few fracture planes (sharp edges among the rounded ones), grooved along its strata, and displaced by noise at three
 // scales (its lumps, its chips, its grain), its base flattened and sunk into the floor; then cracked through in dark
 // seams, streaked down its sides where water ran, mossed on what faces up and darkened at its foot. Coloured in its
-// vertices over the granite's relief and box-mapped in metres, so every piece merges into one mesh whatever its size,
+// vertices over the limestone's relief and box-mapped in metres, so every piece merges into one mesh whatever its size,
 // smooth-shaded (Kenneth's round 6: round 5's boulders were 80 to 180 flat facets, "like crumpled paper").
 import { floats, Geometry, mergeVertices, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -32,7 +32,7 @@ interface KindForm {
 }
 
 const KINDS: Record<RockKind, KindForm> = {
-  boulder: { axes: [1, 0.78, 0.92], square: 2.6, cuts: [2, 3], cutAt: [0.62, 0.84], noise: [0.12, 0.07, 0.02], strata: 0.025 },
+  boulder: { axes: [1, 0.78, 0.92], square: 3.35, cuts: [2, 3], cutAt: [0.62, 0.84], noise: [0.12, 0.07, 0.02], strata: 0.025 },
   slab: { axes: [1.25, 0.4, 1], square: 4.5, cuts: [2, 3], cutAt: [0.7, 0.9], noise: [0.06, 0.035, 0.012], strata: 0.03 },
   wedge: { axes: [1.1, 0.8, 0.8], square: 4, cuts: [2, 3], cutAt: [0.45, 0.7], noise: [0.06, 0.035, 0.013], strata: 0.02 },
   block: { axes: [1, 0.85, 0.9], square: 5.5, cuts: [2, 4], cutAt: [0.72, 0.9], noise: [0.05, 0.03, 0.012], strata: 0.03 },
@@ -53,16 +53,15 @@ const SINK = 0.14;
  *  that edge is what shows a piece's shape, round 8) */
 const FRESH = { cuts: 3, lumps: 0.45, pale: 0.9 } as const;
 /** where faces meeting at a point are creased rather than smoothed (rad) */
-const CREASE = 0.62;
+const CREASE = 0.48;
 
 /** a piece's division: rows a face of its icosahedron, by its size (m): 20 (rows + 1)² triangles. Round 7 took a
  *  row off the large ones (980 faces for 1280 at a man's height, 500 for 720 at a knee's): up close they read the
  *  same, their creases and colours doing the work, and round 6's rock had put half again on the chamber's frame. */
 function rowsFor(size: number): number {
-  if (size >= 1.6) return 6;
-  if (size >= 0.8) return 4;
-  if (size >= 0.3) return 3;
-  if (size >= 0.12) return 2;
+  if (size >= 1.6) return 5;
+  if (size >= 0.8) return 3;
+  if (size >= 0.26) return 2;
   return 1;
 }
 
@@ -111,10 +110,11 @@ export function rockPiece(seed: number, size: number, turn: number, kind: RockKi
     const groove = Math.exp(-(fromBed * fromBed) / 0.004);
     const out = (1 - onCut * 0.85) * worn * (form.noise[0] * lumps + form.noise[1] * chips) + form.noise[2] * grain
       - form.strata * groove;
-    cutFaces[i] = onCut * fresh;
+    // Layers split into short shelves. Preserve the flat cuts and round off only the river stones.
+    cutFaces[i] = onCut * (0.28 + 0.72 * fresh);
     const len = v.length() || 1;
     v.multiplyScalar(1 + (out * 2) / len);
-    p.setXYZ(i, v.x, v.y, v.z);
+    p.setXYZ(i, v.x, v.y - form.strata * (1 - onCut) * Math.tanh(fromBed * 7), v.z);
   }
   g.scale(size / 2, size / 2, size / 2).rotateY(turn);
   // (its base flattened where it rests and sunk into the floor, so no edge stands off it)
@@ -177,35 +177,42 @@ export function creased(g: Geometry, angle: number): Geometry {
   return flat;
 }
 
-/** A spire of rock (a stalagmite), `thick` m round at its foot and `high` m tall, its foot sunk into the floor at the
- *  origin: built as a piece of fallen rock is (a finely divided sphere, noise at three scales, creased normals, its
- *  colours in its vertices), drawn up into a point and fluted down its length where water ran. Round 7: the island's
- *  spires were still round 5's (`spire` in cavern.ts, a coarse sphere drawn up, flat-shaded in the loose grey) and
- *  read as black pyramids among the new rock. */
-export function rockSpire(seed: number, thick: number, high: number): Geometry {
-  const rng = mulberry(seed * 5 + 3), rows = high > 2.2 ? 5 : 3, s = seed * 0.53;
-  let g = shapes.icosahedron(1, rows);
-  g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  g = mergeVertices(g);
-  const lean = (rng() - 0.5) * 0.25, tip = 0.04 + rng() * 0.08;
-  const p = g.attributes.position, v = new Vec3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const up = Math.min(1, Math.max(0, (v.y + 0.85) / 1.85)), narrow = (1 - up) ** 1.3 * (1 - tip) + tip;
-    const a = Math.atan2(v.z, v.x);
-    const flute = valueNoise3(Math.cos(a) * 3 + s, up * 1.5, Math.sin(a) * 3, seed) - 0.5;
-    const lumps = valueNoise3(v.x * 2.2 + s, up * 3.5, v.z * 2.2, seed + 1) - 0.5;
-    const chips = valueNoise3(v.x * 5 + s, up * 11, v.z * 5, seed + 2) - 0.5;
-    const grain = valueNoise3(v.x * 12 + s, up * 28, v.z * 12, seed + 3) - 0.5;
-    // (rings where it grew in layers, each a little step in, wandering round it)
-    const bed = up * high * 2.6 + 0.8 * valueNoise3(Math.cos(a) + s, up * 2, Math.sin(a), seed + 4);
-    const fromBed = (((bed % 1) + 1) % 1) - 0.5;
-    const ring = Math.exp(-(fromBed * fromBed) / 0.01);
-    const r = (thick / 2) * narrow * (1 + 0.4 * flute + 0.42 * lumps + 0.22 * chips + 0.06 * grain - 0.1 * ring);
-    const flat = Math.hypot(v.x, v.z) || 1;
-    p.setXYZ(i, (v.x / flat) * r * Math.min(1, flat * 4) + lean * up * high, up * high, (v.z / flat) * r * Math.min(1, flat * 4));
+/** Calcite built in rings. Pair a recessed ring with a lip on the long spires and carry the same ribs through
+ * the profile. The root is open and buried. The broken ones have a wide, uneven cap. */
+export function dripstone(seed: number, radius: number, high: number, tip: number, near: boolean): Geometry {
+  const rng = mulberry(seed * 5 + 3), lean = (rng() - 0.5) * (near ? 0.18 : 0.06);
+  const sides = near ? 12 : 8;
+  const profile = near ? [0, 0.1, 0.23, 0.32, 0.37, 0.55, 0.71, 0.76, 0.9, 0.98] : [0, 0.31, 0.58, 0.8, 0.97];
+  const points: number[] = [], index: number[] = [];
+  for (let i = 0; i < sides; i++) {
+    const a = TAU * (i + rng() * 0.26) / sides;
+    const rib = 0.88 + (i % 2) * 0.24 + (rng() - 0.5) * 0.24;
+    for (const [j, t] of profile.entries()) {
+      const y = t + (t ? (rng() - 0.5) * 0.038 : 0);
+      const lip = near && (j === 3 || j === 6) ? 1.16 : 1;
+      const r = radius * (tip + (1 - tip) * (1 - t) ** 1.23) * rib * lip * (0.91 + rng() * 0.18);
+      points.push(Math.sin(a) * r + lean * y * high, y * high, Math.cos(a) * r);
+    }
   }
+  const centre = points.length / 3, rows = profile.length;
+  points.push(lean * high, high, 0);
+  for (let i = 0; i < sides; i++) {
+    const next = ((i + 1) % sides) * rows;
+    for (let j = 0; j < rows - 1; j++) {
+      const a = i * rows + j, b = next + j;
+      index.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+    index.push((i + 1) * rows - 1, next + rows - 1, centre);
+  }
+  const g = new Geometry();
+  g.setAttribute('position', floats(new Float32Array(points), 3));
+  g.setIndex(index);
+  return g;
+}
+
+/** Pale calcite on the island, creased along its ribs and sunk below the floor. */
+export function rockSpire(seed: number, thick: number, high: number): Geometry {
+  const g = dripstone(seed, thick / 2, high, 0.045, true);
   g.translate(0, -high * 0.04, 0);
   paint(g, seed, high, 0);
   const colour = g.attributes.color;
@@ -243,7 +250,7 @@ function paint(g: Geometry, seed: number, high: number, dust: number, fresh?: Fl
   const p = g.attributes.position, nrm = g.attributes.normal, colour = new Float32Array(p.count * 3), s = seed * 0.37;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = nrm.getY(i);
-    const blotch = 0.7 + 0.55 * valueNoise3(x * 1.8 + s, y * 1.8, z * 1.8, 901);
+    const blotch = 0.51 + 0.84 * valueNoise3(x * 1.8 + s, y * 1.8, z * 1.8, 901);
     const speck = 0.92 + 0.16 * valueNoise3(x * 14 + s, y * 14, z * 14, 905);
     // (streaks down its sides: noise long in y, where water ran)
     const streak = Math.max(0, valueNoise3(x * 6 + s, y * 0.6, z * 6, 902) - 0.55) * 1.8 * (1 - Math.max(0, up));
@@ -254,7 +261,9 @@ function paint(g: Geometry, seed: number, high: number, dust: number, fresh?: Fl
     const moss = Math.max(0, up - 0.45) * Math.max(0, valueNoise3(x * 3 + s, y * 3, z * 3, 904) - 0.42) * 3.2
       * (1 - bare);
     const foot = 1 - (1 - FOOT) * Math.max(0, 1 - (y + high * SINK) / (high * 0.3));
-    let k0 = GREY * blotch * speck * (1 - 0.45 * streak) * foot * (1 + FRESH.pale * bare);
+    const bed = (y + 0.23 * x + 0.06 * z) * 12 / high + blotch;
+    const shelf = 0.82 + 0.18 * Math.sin(bed) + 0.28 * Math.max(0, up);
+    let k0 = GREY * shelf * blotch * speck * (1 - 0.45 * streak) * foot * (1 + FRESH.pale * bare);
     k0 = k0 * (1 - seam) + SEAM * seam;
     const m = Math.min(1, moss) * (1 - dust);
     // (dust settled on what faces up, where rock fell and broke: its own pale fawn over the grey)

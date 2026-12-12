@@ -1,6 +1,6 @@
 // The chamber's crystals (world/trials/cavern.ts on its walls, cliffs and roof; world/houses/trials.ts among the rocks of
 // the island, each of those a light of its own): clusters growing out of the rock as quartz does, never floating. Each is
-// a lump of rock sunk into what it grows from, and out of it a few faceted shafts of different thickness, leaning apart,
+// a few faceted shafts of different thickness, leaning apart,
 // the largest at its heart, small ones crowding round their feet; each shaft six-sided, uneven, coming to a point, its
 // colour its own (cold cyan, ice, teal, a violet blue), bright along the cut and split by milky inclusions.
 // From Kenneth's round 5: the crystals were plain prisms
@@ -165,7 +165,7 @@ export function veinRibbon(spine: readonly { at: Vec3; out: Vec3; across: Vec3; 
 /** The rock a cluster grows out of: a squat lump sunk into what it stands on, dark and coarse. */
 function base(seed: number, size: number): Geometry {
   const g = boulderGeo(seed, 1, 1).toNonIndexed();
-  g.scale(size * 0.89, size * 0.43, size * 0.78).translate(0, -size * 0.19, 0);
+  g.scale(size * 0.89, size * 0.48, size * 0.78).translate(0, -size * 0.19, 0);
   const p = g.attributes.position, colour = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) / size, z = p.getZ(i) / size;
@@ -326,12 +326,12 @@ export function growsOn(kind: string, ground: DrawnGround | null): void {
 }
 
 /** A cluster `size` m across, its rock at its foot sunk below 0 and its shafts growing up (+y) out of it, the largest
- *  leaning least; `rock` false leaves its rock off (one grown out of a cliff's own rock); `spread` how far round its
+ *  leaning least. Only the floor clusters need their own rock bed. `spread` sets how far round its
  *  heart its lesser shafts stand (a share of its own: a tower's crown spreads no wider than the tower's top). Into
  *  `into`, laid by `at`; `ground` the rock it grows out of, if it's read (`rooted`): each shaft is sunk into it, or
  *  left out. A shaft crossing one another cluster laid, or running into what `blocked` says, is left out too. */
 export function crystalCluster(seed: number, size: number, rng: () => number, into: CrystalParts, at: Mat4,
-  rock = true, spread = 1, ground?: Ground, blocked?: Blocked): void {
+  spread = 1, ground?: Ground, blocked?: Blocked): void {
   const tint = Math.floor(rng() * TINTS.length);
   const glass = [0.05 + rng() * 0.04, 0.12 + rng() * 0.06, 0.16 + rng() * 0.06];
   const parts: Geometry[] = [];
@@ -351,13 +351,13 @@ export function crystalCluster(seed: number, size: number, rng: () => number, in
   const lesser = 3 + Math.floor(rng() * 3);
   for (let k = 0; k < lesser; k++) {
     const a = (k / lesser) * TAU + rng() * 0.8, r = size * (0.14 + rng() * 0.2) * spread;
-    grow(size * (0.15 + 0.03 * extra + rng() * 0.1), size * (0.5 + extra * 0.14 + rng() * 0.5), Math.sin(a) * r, Math.cos(a) * r,
+    grow(size * (0.15 + 0.03 * extra + rng() * 0.1), size * (0.5 + extra * 0.23 + rng() * 0.5), Math.sin(a) * r, Math.cos(a) * r,
       0.18 + rng() * 0.32, rng() < 0.75 ? tint : Math.floor(rng() * TINTS.length));
   }
   const small = 4 + Math.floor(rng() * 5);
   for (let k = 0; k < small; k++) {
     const a = rng() * TAU, r = size * (0.25 + rng() * 0.3) * spread;
-    grow(size * (0.07 + rng() * 0.05), size * (0.16 + extra * 0.1 + rng() * 0.22), Math.sin(a) * r, Math.cos(a) * r,
+    grow(size * (0.07 + rng() * 0.05), size * (0.16 + extra * 0.21 + rng() * 0.22), Math.sin(a) * r, Math.cos(a) * r,
       0.3 + rng() * 0.45, rng() < 0.6 ? tint : Math.floor(rng() * TINTS.length));
   }
   const shafts: Geometry[] = [], cluster = clusters++;
@@ -370,7 +370,7 @@ export function crystalCluster(seed: number, size: number, rng: () => number, in
     shafts.push(kept);
   }
   into.shafts.push(...shafts);
-  const lump = rock ? base(seed, ground ? size * 0.64 : size).applyMatrix4(at) : null;
+  const lump = ground ? null : base(seed, size).applyMatrix4(at);
   if (lump) into.rock.push(lump);
   if (import.meta.env.DEV) CRYSTALS_GROWN.push({ ...growing, shafts, rock: lump, rootedBy: ground ?? null });
 }

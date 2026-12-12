@@ -14,7 +14,7 @@ import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { type RoomId } from '../../data/houses';
 import { STONE } from '../../data/houses/trials';
 import { CHAMBER } from '../../data/trials';
-import { granite, pbrMaterialMaps, rock } from '../../core/textures';
+import { granite, limestone, pbrMaterialMaps } from '../../core/textures';
 import { nearGlow } from '../../core/materials';
 import { particles, col } from '../../fx/particles';
 import { mulberry, rand, TAU } from '../../util';
@@ -302,12 +302,14 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
   const wall = new Wall('village'), obstacles: Obstacle[] = [], updaters: Updater[] = [];
   const M = {
     // (its colour its vertices': the strata, the recesses, the cliffs going dark; the rock's relief its own)
-    rock: new LitMaterial({ ...pbrMaterialMaps(rock(17), 0.35, 1.5), map: null, roughnessMap: null, vertexColors: true, roughness: 0.92 }),
+    rock: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.6), color: new Color(0xffffff).multiplyScalar(2.6),
+      vertexColors: true, roughness: 0.82 }),
     flags: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.5, 1.2), map: null, vertexColors: true, roughness: 0.88 }),
     // (what stands loose of it, the Waking Stone's own: the rock's grain in its cold grey)
     loose: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.7, 1.6), color: 0x5e6874, roughness: 0.92 }),
-    // (the fallen boulders and the tunnel's steps and rockfall: the granite's grain, their colour their vertices')
-    stones: new LitMaterial({ ...pbrMaterialMaps(granite(7), 0.8, 1.5), map: null, vertexColors: true, roughness: 0.9 }),
+    // (the fallen boulders and the tunnel's steps and rockfall: shared limestone with per-vertex weathering)
+    stones: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.8), color: new Color(0xffffff).multiplyScalar(1.65),
+      vertexColors: true, roughness: 0.78 }),
     iron: new LitMaterial({ color: 0x2b2826, roughness: 0.78, metalness: 0.45 }),
     // (the Trial's broken columns: the granite's relief alone, its colour a pale worn grey: in the Waking Stone's own
     // dark picture they stood as black cut-outs against the shaft, whatever their colour)
@@ -348,7 +350,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     // (round 7, "few stones at the rim": half again as large, from a shin's height to a knee's)
     const r = islandReach(a) - 0.4 - rng() * 0.2, size = RIM_STONES.least + rng() * RIM_STONES.more;
     const turn = rng() * TAU;
-    const lip = onFloor(weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.5 ? 4 : 3)
+    const lip = onFloor(weatheredBoulder(1500 + k, size, turn, k + 3, size > 0.5 ? 3 : 2)
       .translate(Math.sin(a) * r, 0, Math.cos(a) * r));
     if (lip) (size > 0.45 ? fallen : chips).push(lip);
   }
@@ -360,7 +362,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     const a = (k / o.rimBlocks) * TAU + (rimRng() - 0.5) * 0.35, size = 0.45 + rimRng() * 0.35;
     const r = islandReach(a) - size * 0.8 - rimRng() * 0.2, x = Math.sin(a) * r, z = Math.cos(a) * r;
     if (frontOf(a) > 0.3 || keptClear(x, z, size + 0.6)) continue;
-    const block = onFloor(weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 4).translate(x, 0, z));
+    const block = onFloor(weatheredBoulder(5600 + k, size, rimRng() * TAU, k + 1, 3).translate(x, 0, z));
     if (block) {
       fallen.push(block);
       // (past the guard, where no body goes: kept off, but no way round it to keep clear)
@@ -368,7 +370,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     }
     for (let n = 1 + Math.floor(rimRng() * 2); n > 0; n--) {
       const b = a + (rimRng() - 0.5) * 0.12, rr = r + (rimRng() - 0.3) * size * 1.6, bit = 0.12 + rimRng() * 0.2;
-      const chip = onFloor(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 2)
+      const chip = onFloor(weatheredBoulder(5650 + k * 3 + n, bit, rimRng() * TAU, k + n + 2, 1)
         .translate(Math.sin(b) * rr, 0, Math.cos(b) * rr));
       if (block && chip) chips.push(chip);
     }
@@ -472,7 +474,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
     const r = guardReach(a) - 0.7, x = Math.sin(a) * r, z = Math.cos(a) * r;
     const first = grown.shafts.length;
     crystalCluster(2600 + Math.round(a * 10), 1.1 + rng() * 0.4, rng, grown, growingFrom(new Vec3(x, -0.1, z),
-      new Vec3(-Math.sin(a) * 0.25, 1, -Math.cos(a) * 0.25).normalize(), rng() * TAU), true, 1, undefined,
+      new Vec3(-Math.sin(a) * 0.25, 1, -Math.cos(a) * 0.25).normalize(), rng() * TAU), 1, undefined,
     amongRocks);
     // Use the tip of a surviving shaft. A blocked crystal must leave no sparks behind.
     if (grown.shafts.length > first) tips.push(crystalTip(grown.shafts[first]));
@@ -481,7 +483,7 @@ export function buildIsland(group: Node, o: IslandOpts): Room {
       const b = a + (rng() - 0.5) * 0.18, rr = r - 0.6 - rng() * 0.8;
       crystalCluster(2700 + Math.round(a * 10) * 3 + n, 0.35 + rng() * 0.3, rng, grown, growingFrom(
         new Vec3(Math.sin(b) * rr, -0.05, Math.cos(b) * rr), new Vec3((rng() - 0.5) * 0.5, 1, (rng() - 0.5) * 0.5).normalize(), rng() * TAU),
-        true, 1, undefined, amongRocks);
+        1, undefined, amongRocks);
     }
     obstacles.push({ x, z, r: 0.8, h: 1.6 });
     const l = new PointLight(CHAMBER.vein, 14, 10, 2);
