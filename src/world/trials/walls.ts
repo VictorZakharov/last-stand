@@ -13,7 +13,7 @@ import {
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { nearGlow } from '../../core/materials';
-import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
+import { canvasOf, ctx2d, limestone, pbrMaterialMaps, textureFromCanvas } from '../../core/textures';
 import { TAU } from '../../util';
 import type { Updater } from '../props';
 import { cavernReach, DROP, ease, WALLS_TO, wrap } from './shape';
@@ -169,13 +169,19 @@ export function wardenStatue(seed: number, k: number, skip?: string): { body: Ge
       if (name !== 'plinth runes') {
         const deep = ['robe', 'cloak', 'mantle', 'shoulders'].includes(name);
         if (name !== 'plinth' && name !== 'hood') worn(g, seed, deep ? 0.14 : 0.028);
-        weathered(g, seed, name === 'robe' ? 0.92 : 1.38, spill);
+        weathered(g, seed, name === 'robe' ? 1.85 : 2.8, spill);
       }
       carved.push(g);
     }
   }
   dark.setAttribute('color', floats(new Float32Array(dark.attributes.position.count * 3).fill(0.012), 3));
   const body = mergeGeometries([...carved, dark]);
+  // Run the grain continuously across the separate cuts, slanting into the sides.
+  const { position, uv } = body.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const z = position.getZ(i);
+    uv.setXY(i, (position.getX(i) + 0.43 * z) / 5.1, (-position.getY(i) + 0.31 * z) / 5.1);
+  }
   return { body, eyes, parts: trianglesOfParts(parts) };
 }
 
@@ -293,8 +299,9 @@ export function buildWalls(slices: readonly Node[], faceAt: FaceAt, kit: WallsKi
   }));
   // (the carved stone and the columns in their own materials with a faint cold glow, as the towers have: no light of
   // the room reaches the far walls, and in the stone's own they stood black against the rock)
-  const carvedStone = kit.stones.clone();
-  carvedStone.emissive = new Color(GLOW.stone);
+  // Reuse the weathered limestone already uploaded for the village coping.
+  const carvedStone = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2),
+    vertexColors: true, roughness: 0.92, emissive: new Color(GLOW.stone) });
   const flowstone = kit.rock.clone();
   flowstone.emissive = new Color(GLOW.column);
   // --- the Wardens, either side of the far wall, facing the middle ---
