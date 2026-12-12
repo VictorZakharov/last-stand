@@ -1,0 +1,215 @@
+// The Mage's hands are visible at arm's length. Finish the shared worker sculpt
+// once per side, with all of the fingers straight in their bind pose.
+import { Attribute, Geometry, LitMaterial, Mat4, Vec3 } from '../../engine/api/index.ts';
+import { canvasOf, ctx2d, pbrMaterialMaps, type PBRCanvases } from '../../core/textures';
+import { clamp, mulberry } from '../../util';
+import { frameIn } from './sdf';
+import { ownShell, type Hand } from './hands';
+
+const sideCache = new WeakMap<Geometry, { skin: Geometry; tips: Geometry; glove: Geometry; nails: Geometry }>();
+let skinMaps: PBRCanvases | undefined;
+let hideMaps: PBRCanvases | undefined;
+
+function sheet() {
+  return { albedo: canvasOf(512), normal: canvasOf(512), rough: canvasOf(512) };
+}
+
+function ground(canvas: HTMLCanvasElement, fill: string) {
+  const c = ctx2d(canvas);
+  c.fillStyle = fill;
+  c.fillRect(0, 0, 512, 512);
+  return c;
+}
+
+// Four columns of folds across the middle and distal finger joints. Draw the
+// opposing slopes of each furrow into the normal map so it catches the cast light.
+function fingerMaps() {
+  const maps = sheet();
+  const c = ground(maps.albedo, '#f8f4ef'), n = ground(maps.normal, '#8080ff');
+  const r = ground(maps.rough, '#dadada'), random = mulberry(839);
+  for (let i = 0; i < 4; i++) {
+    const x = 64 + 128 * i;
+    for (const y of [272, 392]) {
+      const broad = y === 272;
+      const flush = c.createRadialGradient(x, y, 2, x, y, 44);
+      flush.addColorStop(0, '#be6c5466');
+      flush.addColorStop(1, '#c4765000');
+      c.fillStyle = flush;
+      c.fillRect(x - 45, y - 45, 90, 90);
+      for (let j = -2; j <= (broad ? 3 : 1); j++) {
+        const extent = (broad ? 39 : 31) - Math.abs(j) * 4;
+        const a = x - extent + random() * 15, b = x + extent - random() * 15;
+        const at = y + j * (broad ? 6 : 4.5) + 1.5 + random() * 3;
+        const bow = 3 + random() * 6, slope = random() * 7 - 3.5;
+        const fold = (g: CanvasRenderingContext2D, shift: number, colour: string, width: number) => {
+          g.strokeStyle = colour;
+          g.lineWidth = width;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(a, at + shift);
+          g.bezierCurveTo(x - 8, at + shift - bow, x + 9, at + shift - bow * 0.55, b, at + shift + slope);
+          g.stroke();
+        };
+        const fine = Math.abs(j) > 1;
+        fold(c, -1.6, '#fff8e995', 1.5);
+        fold(c, 0, fine ? '#79362639' : '#70332772', fine ? 1.1 : 1.65);
+        fold(n, -1, '#804bf5', 1.7);
+        fold(n, 1, '#80b5f5', 1.7);
+        fold(r, 0, '#fafafa', 3);
+      }
+    }
+  }
+  for (let i = 0; i < 6500; i++) {
+    const x = random() * 512, y = random() * 512;
+    c.fillStyle = '#72301d24'; c.fillRect(x, y, 1, 1);
+    n.fillStyle = i % 2 ? '#9593fb' : '#6b70fb'; n.fillRect(x, y, 1, 1);
+  }
+  return maps;
+}
+
+// Bound edge, overlapping panels and lockstitch, all on the leather itself.
+function leatherMaps() {
+  const maps = sheet();
+  const c = ground(maps.albedo, '#492322'), n = ground(maps.normal, '#8080ff');
+  ground(maps.rough, '#c8c8c8');
+  const random = mulberry(207);
+  c.fillStyle = '#743b2e';
+  c.beginPath(); c.moveTo(0, 116); c.quadraticCurveTo(278, 302, 512, 124);
+  c.lineTo(512, 270); c.quadraticCurveTo(274, 395, 0, 265); c.fill();
+  for (let i = 0; i < 14000; i++) {
+    const x = random() * 512, y = random() * 512;
+    c.fillStyle = i % 2 ? '#ffe4b617' : '#1908092b';
+    c.fillRect(x, y, 2.4, 1.3);
+    n.fillStyle = i % 2 ? '#9893fa' : '#6969fa'; n.fillRect(x, y, 2, 1.3);
+  }
+  const seam = (start: number, control: number, end: number) => {
+    const line = (g: CanvasRenderingContext2D, offset: number, width: number, color: string, stitch = false) => {
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.setLineDash(stitch ? [8, 5] : []);
+      g.beginPath(); g.moveTo(0, start + offset);
+      g.quadraticCurveTo(278, control + offset, 512, end + offset);
+      g.stroke();
+    };
+    line(c, 0, 17, '#261317'); line(c, 0, 10, '#995337'); line(c, 2, 6, '#6b3525');
+    line(c, 11, 5, '#301719'); line(c, 11, 3, '#ecb478', true);
+    line(n, -4, 5, '#80b1f2'); line(n, 4, 5, '#804ff2');
+  };
+  seam(50, 60, 50); seam(116, 302, 124); seam(265, 395, 270);
+  return maps;
+}
+
+function sculpt(h: Hand) {
+  const digits = [...h.f, h.thumb].map((d) => {
+    const frame = new Mat4().fromArray(frameIn(d.j[1], h.vis));
+    return { frame, back: frame.clone().invert(), len: d.len, width: d.r / 0.86 };
+  });
+  const v = new Vec3();
+  const skin = ownShell(h.bareSkin!.geometry);
+  const pos = skin.attributes.position.clone(), uv = new Float32Array(pos.count * 2);
+  const bone = skin.attributes.skinIndex, weights = skin.attributes.skinWeight;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    uv[2 * i] = 0.5 + x * 5;
+    uv[2 * i + 1] = 0.97 + y * 2.4;
+    let key = 0;
+    for (let j = 1; j < 4; j++) if (weights.getComponent(i, j) > weights.getComponent(i, key)) key = j;
+    const finger = Math.floor((bone.getComponent(i, key) - 1) / 3);
+    if (finger < 0) continue;
+    const { frame, back, len, width } = digits[finger];
+    v.set(x, y, z).applyMatrix4(frame);
+    const along = -v.y, across = v.x / width;
+    if (along < -len[0] * 0.76) continue;
+    const section = along < 0 ? 272 + along / len[0] * 162
+      : along < len[1] ? 272 + along / len[1] * 120 : 392 + (along - len[1]) / len[2] * 105;
+    uv[2 * i] = ((finger % 4) * 128 + 64 + clamp(across, -1, 1) * 54) / 512;
+    uv[2 * i + 1] = 1 - Math.min(510, section) / 512;
+
+    // Lift the head of each joint on the back, taper the shaft and round the
+    // fleshy pad below the nail. Don't enlarge the part inside a finger cuff.
+    const pip = Math.exp(-((along / (0.61 * width)) ** 2));
+    const dip = Math.exp(-(((along - len[1]) / (0.51 * width)) ** 2));
+    const pad = Math.exp(-(((along - len[1] - len[2] * 0.61) / (0.45 * len[2])) ** 2));
+    const waist = Math.exp(-(((along - len[1] * 0.5) / (0.34 * len[1])) ** 2));
+    v.x *= 1 + 0.034 * pip + 0.018 * dip - 0.032 * waist - 0.036 * pad;
+    if (v.z > 0) v.z += (0.00135 * pip + 0.00081 * dip) * clamp(v.z / width * 2, 0, 1);
+    else v.z *= 1 + 0.11 * pad - 0.08 * pip - 0.07 * dip;
+    v.applyMatrix4(back);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  skin.setAttribute('position', pos);
+  skin.setAttribute('normal', skin.attributes.normal.clone());
+  skin.computeVertexNormals();
+  skin.setAttribute('uv', new Attribute(uv, 2));
+  const tips = ownShell(skin);
+  tips.setIndex(h.skin.geometry.index);
+
+  const nails = ownShell(h.nails.geometry);
+  const plate = nails.attributes.position.clone(), shade = nails.attributes.color.clone();
+
+  for (let i = 0; i < plate.count; i++) {
+    const digit = nails.attributes.skinIndex.getX(i) / 3 - 1;
+    const { frame, back, len, width } = digits[digit];
+    v.set(plate.getX(i), plate.getY(i), plate.getZ(i)).applyMatrix4(frame);
+    const t = clamp(((-v.y - len[1]) / len[2] - 0.26) / 0.6, 0, 1);
+    const side = clamp(Math.abs(v.x) / (width * 0.5), 0, 1);
+    // A shallow transverse arch, rolled corners at the free edge and a
+    // recessed cuticle. Keep the existing sunk rim and tip-bone weights.
+    v.x *= 0.87 + 0.15 * Math.sin(t * Math.PI);
+    v.y -= 0.0009 * (1 - side * side) * t - 0.0011 * (1 - t) * side * side;
+    v.z += 0.00037 * (1 - side * side) - 0.00006 * side;
+    v.applyMatrix4(back);
+    plate.setXYZ(i, v.x, v.y, v.z);
+    const fold = clamp(1 - t * 7, 0, 1);
+    const edge = clamp((t - 0.80 - 0.055 * side) * 7, 0, 1);
+    const moon = clamp(1 - Math.abs(t - 0.17) * 9 - side * side, 0, 1);
+    const bed = 1 - 0.35 * fold - 0.23 * side ** 6;
+    shade.setXYZ(i, bed + 0.30 * edge, bed * 0.80 + 0.49 * edge + 0.24 * moon,
+      bed * 0.76 + 0.48 * edge + 0.21 * moon);
+  }
+  nails.setAttribute('position', plate);
+  nails.setAttribute('color', shade);
+  nails.setAttribute('normal', nails.attributes.normal.clone());
+  nails.computeVertexNormals();
+
+  const glove = ownShell(h.glove.geometry), leather = glove.attributes.position.clone();
+  const grain = new Float32Array(leather.count * 2);
+  for (let i = 0; i < leather.count; i++) {
+    const x = leather.getX(i), y = -leather.getY(i), z = leather.getZ(i);
+    grain[2 * i] = 0.5 - h.s * x * 5;
+    grain[2 * i + 1] = 1 - (y + 0.012) * 6;
+    // A padded panel bridges the valleys between the metacarpals.
+    const pad = clamp((z - 0.005) / 0.009, 0, 1) * clamp((0.11 - y) / 0.035, 0, 1)
+      * clamp(y / 0.03, 0, 1) * clamp((0.055 - Math.abs(x)) / 0.016, 0, 1);
+    leather.setZ(i, z + pad * Math.max(0, 0.0205 - z) * 0.54);
+  }
+  glove.setAttribute('position', leather);
+  glove.setAttribute('normal', glove.attributes.normal.clone());
+  glove.computeVertexNormals();
+  glove.setAttribute('uv', new Attribute(grain, 2));
+  return { skin, tips, nails, glove };
+}
+
+export function mageHand(h: Hand): void {
+  const key = h.glove.geometry;
+  let cached = sideCache.get(key);
+  if (!cached) {
+    cached = sculpt(h);
+    sideCache.set(key, cached);
+  }
+  h.glove.geometry = cached.glove;
+  h.skin.geometry = cached.tips;
+  h.bareSkin!.geometry = cached.skin;
+  h.nails.geometry = cached.nails;
+  for (const mesh of [h.bareSkin!, h.skin, h.glove]) {
+    const mat = mesh.material as LitMaterial;
+    mat.userData.triplanar = 0;
+    const leather = mesh === h.glove;
+    const maps = leather ? (hideMaps ??= leatherMaps()) : (skinMaps ??= fingerMaps());
+    Object.assign(mat, pbrMaterialMaps(maps, 1, leather ? 0.6 : 0.42));
+    if (leather) mat.color.set(0xffffff);
+  }
+  const nail = h.nails.material as LitMaterial;
+  nail.color.multiplyScalar(1.24);
+  nail.roughness = 0.36;
+}

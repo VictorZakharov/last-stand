@@ -31,7 +31,7 @@ export interface Hand {
   /** its build (`build.ts`): its digits' widths, its palm's breadth and depth */
   build: HandBuild;
   /** what it was built of (`buildHand`'s), for a copy of it (`handLike`) */
-  made: { glove: Material; skin: Material; bareSkin?: Material; k: number };
+  made: { glove: Material; skin: Material; bareSkin?: Material; k: number; finish?: (h: Hand) => void };
   /** its meshes, each with a copy of its material of its own (skinned): the skin the glove leaves bare (all of it for
    *  `bare` when the hand was built without a bare skin), the skin bare (shown for `bare`, when the hand was built
    *  with a bare skin), the glove, the nails */
@@ -324,7 +324,7 @@ export async function preloadHands(coarse = false): Promise<void> {
  * and palm (`build.ts`).
  */
 export function buildHand(hand: Node, s: number, glove: Material, skin: Material, k = 1,
-  bareSkin?: Material, build: HandBuild = PLAIN): Hand {
+  bareSkin?: Material, build: HandBuild = PLAIN, finish?: (h: Hand) => void): Hand {
   const vis = joint(hand);
   vis.scale.setScalar(k);
   // (the hand as it's drawn, which the body's measures read: `hold` turns it on the joint, which is only the wrist.
@@ -332,7 +332,7 @@ export function buildHand(hand: Node, s: number, glove: Material, skin: Material
   vis.userData.drawnHand = true;
   const f = FINGERS.map((spec) => digitOn(vis, s, spec, build));
   const thumb = digitOn(vis, s, THUMB, build);
-  const h = { vis, f, thumb, s, build, made: { glove, skin, bareSkin, k } } as Hand;
+  const h = { vis, f, thumb, s, build, made: { glove, skin, bareSkin, k, finish } } as Hand;
   // bound to its joints as it was sculpted
   poseToSculpt(h, false);
   const shape = sculpted(h);
@@ -361,6 +361,8 @@ export function buildHand(hand: Node, s: number, glove: Material, skin: Material
   nail.vertexColors = true;
   if (build.fist && bareSkin && FIST_SCULPT) shutOf(h, bones, bareSkin, skin);
   bare(h, false);
+  // Apply the hero’s surface details in the same bind pose as the sculpt and its studio copy.
+  finish?.(h);
   // (unposed, as its joints were before it was sculpted)
   for (const d of [...f, thumb]) for (const j of d.j) j.rotation.set(0, 0, 0);
   return h;
@@ -422,7 +424,7 @@ export function shut(h: Hand, on: boolean): void {
  *  pictures one alone. */
 export function handLike(h: Hand, on: Node): Hand {
   const { glove, skin, bareSkin, k } = h.made;
-  const copy = buildHand(on, h.s, glove, skin, k, bareSkin, h.build);
+  const copy = buildHand(on, h.s, glove, skin, k, bareSkin, h.build, h.made.finish);
   bare(copy, !h.glove.visible);
   return copy;
 }

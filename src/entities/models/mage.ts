@@ -4,7 +4,7 @@
 // tall worn boots, and a gnarled staff cradling a floating crystal. The longcoat with its collar, shoulders, harness and
 // skirts is the chest item's, the bracers the hands item's: without them the waistcoat and bare forearms. Fully procedural.
 import {
-  Attribute, BackSide, CanvasTexture, CatmullRom3, Color, DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Quat,
+  Attribute, BackSide, CanvasTexture, CatmullRom3, Color, DoubleSide, LitMaterial, Mat4, Material, Mesh, Node, Quat,
   SRGBColorSpace, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -17,7 +17,8 @@ import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist'
 import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
 import { headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
 import { EYE } from './face';
-import { buildHand, ownShell, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin } from './hands';
+import { mageHand } from './mageHand';
+import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
@@ -229,33 +230,6 @@ function forearmRunes(): CanvasTexture {
  *  forward (`HAND_HANG`, about its length): turned palm back, its width stood across the body and its thumb's side went into
  *  the hip and the skirt over it */
 const FREE_HAND = new Set(['cast', 'summon', 'channel', 'slam', 'buff', 'drink']);
-// The hands share a sculpt with other heroes. Dye a separate colour layer once
-// per side and detail level, keeping the same skinning, grain and triangle count.
-const gloveDyes = new WeakMap<Geometry, Geometry>();
-function scholarGlove(shape: Geometry, side: number): Geometry {
-  const cached = gloveDyes.get(shape);
-  if (cached) return cached;
-  const glove = ownShell(shape), p = shape.attributes.position;
-  const dye = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    // A diagonal join from the heel to the thumb, with a rubbed lip beside the darker seam.
-    const x = -side * p.getX(i), y = -p.getY(i), z = p.getZ(i);
-    const back = ramp(z, 0.001, 0.014);
-    const join = y - (0.046 + 0.52 * x);
-    const welt = 1 - ramp(Math.abs(join - 0.003), 0, 0.0038);
-    const groove = 1 - ramp(Math.abs(join + 0.001), 0, 0.0035);
-    const wear = ramp(y, 0.066, 0.104) * ramp(z, 0.009, 0.018);
-    const panel = back * (0.28 * ramp(join, -0.002, 0.004) + 0.78 * welt - 0.59 * groove);
-    const light = 1 + panel + 0.62 * wear;
-    dye[i * 3] = light;
-    dye[i * 3 + 1] = light + 0.11 * wear;
-    dye[i * 3 + 2] = light + 0.2 * wear;
-  }
-  glove.setAttribute('color', new Attribute(dye, 3));
-  gloveDyes.set(shape, glove);
-  return glove;
-}
-
 /** his free hand's outline: its green, how far it breathes either way and how fast (rad/s: well under the
  *  1.5 flashes a second a large glow may pulse at), and the share of it glowing over the whole hand */
 const HAND_GLOW = { color: new Color(0x5dffa8).multiplyScalar(1.8), breathe: 0.3, rate: 2.2, body: 0.1, eyes: 0.35 };
@@ -342,7 +316,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // the fingerless gloves: smooth oiled leather with long soft creases and a low sheen, as reference photographs of a
   // glove show it (#425: the belts' pebbled grain, laid across a hand, read as knit wool through the eyes; at a
   // roughness of 0.84 the studio's light ran down it as on wet bark, an adversarial review)
-  const gloveLeather = kit.std({ color: 0x8a5a34, roughness: 0.95, ...tex(oiled(), 1, 1.4) });
+  const gloveLeather = kit.std({ color: 0x58312a, roughness: 0.96, ...tex(oiled(), 1, 0.5) });
   yield;
   // the grimoire: dark tooled leather over its boards, its pages old paper
   const tome = kit.std({ color: 0x4e2c18, roughness: 0.7, ...tex(leatherMaps(), 3, 2.4) });
@@ -581,16 +555,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // top under the bracer's end: the bracer is rigid on the forearm, and with the wrist bent (the village's map in his
     // hands) the inked skin between it and the glove showed through his eyes as a torn strip (from play: "mage hands are
     // the worst")
-    const cuff = wristBent(ovalTube([[-0.3, 0.039, 0.02], [-0.288, 0.039, 0.022], [-0.274, 0.037, 0.024], [-0.258, 0.036, 0.026], [-0.24, 0.036, 0.027]], 18), j.P.foreL);
+    const cuff = wristBent(ovalTube([[-0.3, 0.039, 0.021], [-0.288, 0.042, 0.026], [-0.274, 0.041, 0.028], [-0.258, 0.039, 0.029], [-0.24, 0.037, 0.029]], 18), j.P.foreL);
     H.skinChain(cuff, gloveLeather, el, wrist.chain);
     yield;
   }
-  const handL = buildHand(j.handL, 1, gloveLeather, bareSkin, 1, bareSkin);
-  const handR = buildHand(j.handR, -1, gloveLeather, bareSkin, 1, bareSkin);
-  for (const { glove, s } of [handL, handR]) {
-    glove.geometry = scholarGlove(glove.geometry, s);
-    (glove.material as LitMaterial).vertexColors = true;
-  }
+  const handL = buildHand(j.handL, 1, gloveLeather, bareSkin, 1, bareSkin, undefined, mageHand);
+  const handR = buildHand(j.handR, -1, gloveLeather, bareSkin, 1, bareSkin, undefined, mageHand);
   yield;
   // (his arcana: the free hand's outline lit green, breathing slowly: `HAND_GLOW`)
   const handGlow = new Color(), handBody = new Color();
