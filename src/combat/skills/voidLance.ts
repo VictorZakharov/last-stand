@@ -19,7 +19,7 @@ import { eyesPortal } from '../../core/eyesEffects';
 import { rand } from '../../util';
 import { hurtProp, PROP_DAMAGE } from '../../world/destructible';
 import { yardAimBlocked, yardBinds } from '../../game/yardBounds';
-import { yardClearance, YARD_FADE } from '../../data/village';
+import { yardClearance, YARD, YARD_FADE } from '../../data/village';
 import type { Obstacle } from '../../types';
 import type { ChannelSkill, Needs } from './types';
 import type { LightSlot } from '../../fx/lights';
@@ -149,12 +149,14 @@ const RIM = 0.85;
 
 function beamMaterial(part: 'wings' | 'needle' | 'finger'): LookMaterial {
   return effectLook(nearGlow(new LookMaterial({
-    uniforms: { uTime: { value: 0 }, uLen: { value: 10 }, uColor: { value: COLOR.clone() }, uPart: { value: part === 'wings' ? 0 : part === 'needle' ? 1 : 2 }, uFade: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uLen: { value: 10 }, uColor: { value: COLOR.clone() }, uPart: { value: part === 'wings' ? 0 : part === 'needle' ? 1 : 2 }, uFade: { value: 0 },
+      uEyes: { value: 0 }, uYard: { value: 0 } },
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
   })), 'lance-beam', BEAM_HOOKS, {
     numbers(u, out) {
       out[0] = num(u, 'uTime'); out[1] = num(u, 'uLen'); out[2] = num(u, 'uPart'); out[3] = num(u, 'uFade');
       rgb(u, 'uColor', out, 4);
+      out[7] = num(u, 'uEyes'); out[8] = num(u, 'uYard');
     },
   });
 }
@@ -167,18 +169,24 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
     let uv = (*v).uv;
     let time = m.c[0].x;
     let len = m.c[0].y;
-    let d = uv.y * len;
+    let eyes = m.c[1].w;
+    // Give the first turn more of the strip's vertices in first person.
+    let along = mix(uv.y, uv.y * (0.55 + 0.45 * uv.y), eyes);
+    let d = along * len;
     let lane = normalize((*v).position.xz);
     let seed = lane.x * 2.1 + lane.y;
     // Peel away from the spine, cross it, then converge at the point.
-    let reach = smoothstep(0.0, 1.1, d) * (1.0 - smoothstep(0.87, 1.0, uv.y));
+    let reach = smoothstep(0.0, mix(1.1, 0.5, eyes), d) * (1.0 - smoothstep(0.87, 1.0, along));
     let wave = 0.5 + 0.5 * sin(d * 1.5 - time * 3.1 + seed);
     let eddy = sin(d * 3.4 - time * 4.0 + seed);
     let r = 0.045 + reach * (0.55 + wave * 0.36 + 0.06 * eddy - uv.x * (0.28 + 0.31 * wave));
-    let twist = uv.y * min(17.0, 1.1 * len + 3.0) - time * 2.3 + eddy * 0.16 + uv.x * 0.52;
+    let twist = along * min(17.0, 1.1 * len + 3.0) - time * 2.3 + eddy * 0.16 + uv.x * 0.52;
     let turn = vec2f(cos(twist), sin(twist));
-    let p = r * (lane * turn.x + vec2f(-lane.y, lane.x) * turn.y);
-    (*v).position = vec3f(p.x, uv.y, p.y);
+    // Seen end-on, keep the leading turn close to the needle.
+    let taper = mix(1.0, 0.54 + 0.46 * smoothstep(0.0, 3.0, d), eyes);
+    let p = r * taper * (lane * turn.x + vec2f(-lane.y, lane.x) * turn.y);
+    (*v).position = vec3f(p.x, along, p.y);
+    (*v).uv.y = along;
     (*v).c0 = vec4f(seed, lane.x, wave, 0.0);
   }
 }
@@ -187,7 +195,16 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let time = m.c[0].x;
   let len = m.c[0].y;
   let core = m.c[0].z;
-  let fade = m.c[0].w;
+  var fade = m.c[0].w;
+  let eyes = m.c[1].w;
+  if (m.c[2].x > 0.5) {
+    // yardClearance at this fragment. A distant fence mustn't dim the entire beam.
+    let delta = in.world.xz - vec2f(${YARD.x}, ${YARD.z});
+    let basis = vec2f(${Math.cos(YARD.turn)}, ${Math.sin(YARD.turn)});
+    let local = vec2f(dot(delta, vec2f(basis.x, -basis.y)), dot(delta, basis.yx));
+    let inside = vec2f(${YARD.halfX}, ${YARD.halfZ}) - abs(local);
+    fade *= smoothstep(-${YARD_FADE}, 0.0, min(inside.x, inside.y));
+  }
   let color = m.c[1].rgb;
   let uv = in.uv;
   let along = uv.y * len;
@@ -202,9 +219,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     let veil = (1.0 - uv.x) * (0.18 + 0.44 * noise);
     let base = mix(vec3f(0.34, 0.10, 1.0), vec3f(0.02, 0.96, 0.87), smoothstep(-0.85, 0.52, in.c0.y));
     let glow = base * (veil + cut * 1.55 + thread * crest) + color * (0.7 * cut * crest);
-    let ends = smoothstep(0.0, 0.52, along) * (1.0 - smoothstep(0.89, 1.0, uv.y));
+    let ends = smoothstep(0.0, mix(0.52, 0.12, eyes), along) * (1.0 - smoothstep(0.89, 1.0, uv.y));
     let a = fade * ends * (0.38 + 0.62 * crest);
-    (*s).base = vec4f(glow * a * fx_near(in.depth), a);
+    let filament = (cut + 0.65 * thread) * (0.45 + crest);
+    (*s).base = vec4f((glow + eyes * (base + color * 0.45) * filament * 2.2) * a * fx_near(in.depth), a);
     (*s).fog = 0.0;
     return true;
   }
@@ -217,7 +235,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let lr = length(around);
   var fres = 1.0;
   if (l > 1e-3 && lr > 1e-3) { fres = abs(dot(around / lr, across / l)); }
-  let ends = smoothstep(0.0, 0.03, uv.y) * (1.0 - smoothstep(0.97, 1.0, uv.y));
+  let ends = smoothstep(0.0, mix(0.03, 0.04 / max(len, 0.01), eyes), uv.y) * (1.0 - smoothstep(0.97, 1.0, uv.y));
   if (core > 1.5) {
     // The five fingertip strands keep the original casting light.
     let rings = pow(0.5 + 0.5 * sin(along * 1.6 - time * 9.0), 10.0);
@@ -229,7 +247,13 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     let edge = mix(vec3f(0.04, 0.31, 0.8), color, fres * fres);
     let light = mix(edge, vec3f(0.89, 1.0, 0.96), pow(fres, 14.0));
     let a = ends * fade * fres * (0.79 + 0.21 * pulse);
-    (*s).base = vec4f(light * (1.1 + 0.35 * pulse) * a * fx_near(in.depth), a);
+    var hot = light * (1.1 + 0.35 * pulse);
+    if (eyes > 0.5) {
+      let stream = 0.5 + 0.5 * sin(12.0 * fres + along * 3.2 - time * 7.5);
+      let spine = smoothstep(0.90, 1.0, fres);
+      hot += light * (0.9 + 4.4 * spine) + vec3f(0.05, 1.0, 0.93) * (0.9 + 2.0 * stream * stream);
+    }
+    (*s).base = vec4f(hot * a * fx_near(in.depth), a);
   }
   (*s).fog = 0.0;
   return true;
@@ -478,8 +502,8 @@ const skill: ChannelSkill<LanceState> = {
     const edge = G.arena.radius + 1;
     for (let k = 0; k < 20 && Math.hypot(from.x + _dir.x * len, from.z + _dir.z * len) > edge; k++) len *= 0.95;
     // (the yard's fence holds its reach: it ends within the fade band past the fence, never popping beyond it)
-    let yardFade = 1;
-    if (yardBinds()) {
+    const yard = yardBinds();
+    if (yard) {
       const ex = from.x + _dir.x * len, ez = from.z + _dir.z * len;
       const clear = yardClearance(ex, ez);
       if (clear <= -YARD_FADE) {
@@ -492,11 +516,9 @@ const skill: ChannelSkill<LanceState> = {
         }
         len = lo;
       }
-      const endClear = yardClearance(from.x + _dir.x * len, from.z + _dir.z * len);
-      yardFade = endClear >= 0 ? 1 : Math.max(0, (endClear + YARD_FADE) / YARD_FADE);
     }
 
-    const fadeIn = Math.min(1, ft / 0.12) * (0.25 + 0.75 * yardFade);
+    const fadeIn = Math.min(1, ft / 0.12);
     // it bursts out wide and settles
     // (its width breathes about once a second: at 4.8 times a second, seen along its length in third person, its
     // light in a sixteenth of the screen swung a tenth of white each way, 3 flashes in a second in the forest,
@@ -510,13 +532,15 @@ const skill: ChannelSkill<LanceState> = {
     st.reach = st.reach < len ? Math.min(len, st.reach + REACH_OUT * dt) : Math.max(len, st.reach - REACH_BACK * dt);
     _end.copy(from).addScaledVector(_dir, st.reach);
     const drawn = Math.max(0.01, _end.distanceTo(origin));
-    for (const [m, mat, scale] of [[st.outer, st.outerMat, w * glow], [st.core, st.coreMat, w * 0.29 * glow]] as const) {
+    for (const [m, mat, scale] of [[st.outer, st.outerMat, w * glow], [st.core, st.coreMat, w * (eyes ? 0.34 : 0.29) * glow]] as const) {
       m.position.copy(origin);
       m.quaternion.setFromUnitVectors(_up, way);
       m.scale.set(scale, drawn, scale);
       mat.uniforms.uTime.value = G.time;
       mat.uniforms.uLen.value = drawn;
       mat.uniforms.uFade.value = fadeIn;
+      mat.uniforms.uEyes.value = eyes ? 1 : 0;
+      mat.uniforms.uYard.value = yard ? 1 : 0;
     }
     Object.assign(st.beam, { on: true, x: from.x, y: from.y, z: from.z, dx: _dir.x, dz: _dir.z, len, w });
     st.lightB.light.position.copy(_end);
