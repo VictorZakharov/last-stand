@@ -15,6 +15,10 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 /** how long a service's socket has to prove itself (ms), and a room's ask to be answered */
 const AUTH_WAIT = 5000;
 const ANSWER_WAIT = 8000;
+/** how the relay closes a service's socket: taken over by a service started later, or turned away as started earlier
+ *  than the one it holds (server/fight/service.mjs reads both) */
+export const REPLACED = { code: 1000, reason: 'replaced' };
+export const OLDER = { code: 4009, reason: 'older' };
 
 /** Whether `given` is `token` (compared in constant time: hashed alike first, so its length tells nothing). */
 function tokenFits(token, given) {
@@ -28,13 +32,14 @@ function tokenFits(token, given) {
  * the lab's canaries alone: `counted` counts the server among a room's players.
  */
 export function fightRooms({ token = '', log = () => {}, faults = {} } = {}) {
-  /** the service's socket, once it has proved itself */
+  /** the service's socket, once it has proved itself, and when that service started (ms; 0 for one that never said) */
   let service = null;
+  let serviceStarted = 0;
   let asks = 0;
   /** asks on their way to the service: their number -> the room's key, the answer's way back, its timer */
   const waiting = new Map();
 
-  /** `ws` proved by its first message (the token), then `proved()`; else closed. */
+  /** `ws` proved by its first message (the token), then `proved(message)`; else closed. */
   function prove(ws, proved) {
     const timer = setTimeout(() => ws.close(4003, 'auth'), AUTH_WAIT);
     ws.once('message', (raw) => {
@@ -46,15 +51,25 @@ export function fightRooms({ token = '', log = () => {}, faults = {} } = {}) {
         ws.close(4003, 'auth');
         return;
       }
-      proved();
+      proved(m);
     });
   }
 
   /** The service's own socket: proved, then its answers to rooms' asks. */
   function serve(ws) {
-    prove(ws, () => {
-      service?.close(1000, 'replaced');
+    prove(ws, (m) => {
+      const started = Number.isFinite(m.started) ? m.started : 0;
+      // (a deploy starts the new service beside the old, Dokci's start-first: the one started last holds the relay,
+      // and an older one trying again is turned away, never taking it back. Letting the last to connect in, the old
+      // service of a deploy took the relay back from the new one, which then stayed off till it was gone)
+      if (service && started < serviceStarted) {
+        log('fight service refused: one started later holds the relay');
+        ws.close(OLDER.code, OLDER.reason);
+        return;
+      }
+      service?.close(REPLACED.code, REPLACED.reason);
       service = ws;
+      serviceStarted = started;
       log('fight service in');
       ws.on('message', (raw) => {
         let m;

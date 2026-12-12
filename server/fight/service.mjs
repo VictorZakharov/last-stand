@@ -20,8 +20,15 @@ const ROOM_WORKER = `${HERE}room.worker.mjs`;
 const ROOM_LIMITS = { maxYoungGenerationSizeMb: 8, maxOldGenerationSizeMb: 96 };
 /** how soon a lost socket to the relay is tried again (ms) */
 const AGAIN_MS = 2000;
-/** how the relay closes a service's socket when a newer one proves itself (server/relay/fights.mjs) */
+/** how soon a service the relay took off or turned away for one started later tries again (ms): it gets back in
+ *  only once that one is gone */
+const AGAIN_REPLACED_MS = 10_000;
+/** how long a socket the relay has not turned away stays open before this service counts as holding the relay */
+const HOLDS_AFTER_MS = 1000;
+/** how the relay closes a service's socket: taken over by one started later, or turned away as started earlier than
+ *  the one it holds (server/relay/fights.mjs) */
 export const REPLACED = { code: 1000, reason: 'replaced' };
+export const OLDER = { code: 4009, reason: 'older' };
 
 /** The cores and memory this process may use: its container's share (cgroup v2), else the machine's. */
 export function machine() {
@@ -40,11 +47,13 @@ const usedMb = () => process.memoryUsage().rss / 2 ** 20;
 /**
  * The service on relay `relay` (ws://host:port), proved by `token`. `bundle` the server's build of the fight,
  * `limits` and `cores`/`memoryMb` its headroom's (the machine's by default), `emptyS` how long a room with no player
- * is kept (s; the worker's 30 by default), `faults` the lab's canaries alone
+ * is kept (s; the worker's 30 by default), `started` when it started (ms: the relay keeps the service started last),
+ * `againReplacedMs` how soon it tries again once one started later holds the relay, `faults` the lab's canaries alone
  * (`admitAll`: every room taken whatever its headroom). Returns its handle once its socket is open.
  */
 export async function startService({
-  relay, token, bundle = FIGHT_BUNDLE, limits, cores, memoryMb, emptyS, faults = {}, log = defaultLog,
+  relay, token, bundle = FIGHT_BUNDLE, limits, cores, memoryMb, emptyS, started = Date.now(),
+  againReplacedMs = AGAIN_REPLACED_MS, faults = {}, log = defaultLog,
 }) {
   const box = machine();
   const headroom = new Headroom({ cores: cores ?? box.cores, memoryMb: memoryMb ?? box.memoryMb, limits });
@@ -52,7 +61,7 @@ export async function startService({
   const rooms = new Map();
   let ws = null;
   let closed = false;
-  /** a newer service took the relay: this one only finishes its rooms */
+  /** a service started later holds the relay: this one only finishes its rooms, and tries again now and then */
   let replaced = false;
   let opened;
   const open = new Promise((resolve) => { opened = resolve; });
@@ -96,8 +105,11 @@ export async function startService({
     const socket = new WebSocket(`${relay}/fight/service`);
     ws = socket;
     socket.addEventListener('open', () => {
-      socket.send(JSON.stringify({ t: 'auth', token }));
+      socket.send(JSON.stringify({ t: 'auth', token, started }));
       log(`on the relay ${relay}`);
+      // (the relay answers a service it lets in with nothing, and closes one it turns away at once: still open a
+      // moment on, this one holds the relay)
+      setTimeout(() => { if (ws === socket && socket.readyState === WebSocket.OPEN) replaced = false; }, HOLDS_AFTER_MS);
       opened();
     });
     socket.addEventListener('message', (event) => {
@@ -107,15 +119,14 @@ export async function startService({
     });
     socket.addEventListener('close', (event) => {
       if (ws !== socket || closed) return;
-      // (a newer service took the relay from this one: a deploy starts the new one beside it, Dokci's start-first.
-      // Trying again would take the relay back, the two pushing each other off till this one stops; it keeps its
-      // rooms, whose workers have sockets of their own, and takes no new one)
-      if (event.code === REPLACED.code && event.reason === REPLACED.reason) {
-        replaced = true;
-        log('replaced on the relay by a newer service: finishing my', rooms.size, 'rooms');
-        return;
-      }
-      setTimeout(connect, AGAIN_MS);
+      // (a service started later holds the relay: a deploy starts the new one beside this one, Dokci's start-first.
+      // This one keeps its rooms, whose workers have sockets of their own, and takes no new one; it tries again
+      // seldom, and the relay turns it away while the later one is in. Once that one is gone, it's let back in)
+      const isReplaced = (event.code === REPLACED.code && event.reason === REPLACED.reason)
+        || (event.code === OLDER.code && event.reason === OLDER.reason);
+      if (isReplaced && !replaced) log('a service started later holds the relay: finishing my', rooms.size, 'rooms');
+      replaced = isReplaced;
+      setTimeout(connect, isReplaced ? againReplacedMs : AGAIN_MS);
     });
     socket.addEventListener('error', () => {});
   }
