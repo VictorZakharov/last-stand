@@ -74,7 +74,9 @@ function writeList(): void {
     byDay.get(entry.day)!.push(entry);
   }
   const days = [...byDay].map(([day, lines]) => {
-    let html = `<div class="wn-day">${escape(dayWords(day))}</div>`;
+    // (a day with any line new since the last look is marked too: its heading lit and saying New)
+    const fresh = lines.some((line) => !was.has(line.id));
+    let html = `<div class="wn-day${fresh ? ' fresh' : ''}">${escape(dayWords(day))}</div>`;
     for (const line of lines) {
       html += `<div class="wn-entry${was.has(line.id) ? '' : ' fresh'}">${escape(line.text)}</div>`;
     }
@@ -106,8 +108,11 @@ export function seeWhatsNew(): void {
   } catch { /* storage blocked: seen for this visit alone */ }
 }
 
-/** Read what was seen (once) and show the badge. */
+/** Read what was seen and show the badge: at boot, and again by the lab after it sets what was seen (the list
+ *  written afresh the next time the tab shows). */
 export function initWhatsNew(): void {
+  seenAtBoot = null;
+  written = false;
   const was = seen();
   unseen = entries().filter((entry) => !was.has(entry.id)).length;
   showBadge();
