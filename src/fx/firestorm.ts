@@ -32,7 +32,7 @@ const FLARE = 1.68;
 const CONE_POINTS = 14;
 const LIP: [number, number][] = [[0.98, 1.035], [0.92, 1.07], [0.83, 1.085], [0.73, 1.075], [0.65, 1.05]];
 /** crackles of lightning over it a second, and the swirl on the floor's reach (a share of the top's radius) */
-const CRACKLES = 2.5, FLOOR_REACH = 0.85;
+const CRACKLES = 2.5, FLOOR_REACH = 1;
 
 /** The funnel's profile, a unit tall and a unit wide at its top: a cone that flares, and its lip curling in. */
 function profile(): Vec2[] {
@@ -209,7 +209,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 function floorMaterial(): LookMaterial {
   return effectLook(new LookMaterial({
     uniforms: { uTime: { value: 0 }, uFade: { value: 0 }, uReach: { value: 1 } },
-    transparent: true, depthWrite: false, ...OVER,
+    // The patch winds downwards on the flat and spans vertical risers.
+    transparent: true, depthWrite: false, ...OVER, side: DoubleSide,
   }), 'storm-floor', FLOOR_HOOKS, {
     numbers(u, out) {
       out[0] = num(u, 'uTime'); out[1] = num(u, 'uFade'); out[2] = num(u, 'uReach');
@@ -230,15 +231,30 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let at = in.c0.xy;
   let r = length(at) / reach;
   let ang = atan2(at.y, at.x + 1e-5);
-  let n = storm_fbm(vec3f(at * 1.3, time * 0.5));
-  let arms = fract(ang / 6.2831853 * 3.0 + r * 1.6 + time * 0.9 + n * 0.5);
-  let arm = smoothstep(0.0, 0.1, arms) * pow(1.0 - arms, 3.0);
-  let inside = 1.0 - smoothstep(0.15, 1.0, r);
-  let glow = arm * inside * (0.5 + n);
-  let scorch = 0.45 * inside * (0.6 + 0.4 * n);
-  let c = mix(vec3f(0.5, 0.05, 0.0), vec3f(1.0, 0.42, 0.08), smoothstep(0.2, 0.8, glow));
-  let a = clamp(scorch + glow, 0.0, 0.9) * fade;
-  (*s).base = vec4f(c * glow * mix(1.0, 1.5, fx_near(in.depth)) * fade, a);
+  // A broken bed of hot rock, with narrow faults below a moving skin of ash.
+  // Keep the fissures fixed to the floor and let the heat move through them.
+  let stone = storm_fbm(vec3f(at * 2.1, 4.2));
+  let cracks = abs(stone - 0.53);
+  let width = clamp(fwidth(stone), 0.008, 0.055);
+  let fissure = 1.0 - smoothstep(0.005, width + 0.023, cracks);
+  let turn = ang / 6.2831853;
+  let flow = fx_noise2(vec2f(r * 9.0 + time * 1.7, stone * 4.0));
+  let wind = turn * 4.0 + r * 1.36 + time * 0.6 + (flow - 0.5) * 0.23;
+  let arc = abs(fract(wind) - 0.5);
+  let hot = 1.0 - smoothstep(0.012, 0.082, arc);
+  let ash = 1.0 - smoothstep(0.03, 0.39, arc);
+  // Sickle-shaped tongues sweep in from a fractured lip. Glints stream
+  // along the ridges and the last slivers of each curl turn white at the foot.
+  let lip = abs(r - 0.87 - 0.065 * (stone - 0.5) - 0.034 * sin(ang * 7.0 + time));
+  let rim = (1.0 - smoothstep(0.004, 0.031, lip)) * smoothstep(0.26, 0.65, flow);
+  let sparks = smoothstep(0.64, 0.86, fx_noise2(at * 7.5 + (at / max(0.01, length(at))) * time * 3.0));
+  let inside = (1.0 - smoothstep(0.87, 0.995, r)) * smoothstep(0.02, 0.16, r);
+  let veins = fissure * (0.21 + 0.95 * ash + 0.6 * flow);
+  let heat = inside * (veins + rim * 1.25 + ash * 0.48 + hot * (0.44 + flow) + sparks * 1.4);
+  let coal = vec3f(0.91, 0.115, 0.014);
+  let c = mix(coal, vec3f(1.45, 0.75, 0.17), smoothstep(0.57, 1.92, heat));
+  let a = min(0.94, inside * 0.57 + heat * 0.52) * fade;
+  (*s).base = vec4f(c * heat * fade * (0.64 + 0.24 * fx_near(in.depth)), a);
   (*s).fog = 0.0;
   return true;
 }
@@ -348,11 +364,14 @@ export class Firestorm {
     const top = this.radius * HEIGHT * grow;
     // embers spinning up its walls, the way the ribbons turn (a turn about +y: from +z towards +x)
     for (let i = 0; i < Math.round(12 * fade); i++) {
-      const h = rand(0.1, top), a = rand(0, Math.PI * 2), rr = this.surfaceAt(h, grow) * rand(0.8, 1.12);
-      const tang = rand(4, 8), out = rand(0.3, 1.4);
+      // Draw two of the wall sparks down from the outer seams into the foot.
+      const low = i < 2;
+      const h = low ? 0.09 : rand(0.1, top), a = rand(0, Math.PI * 2);
+      const rr = low ? this.radius * rand(0.65, 0.89) : this.surfaceAt(h, grow) * rand(0.8, 1.12);
+      const tang = low ? rr * 0.86 : rand(4, 8), out = low ? -rr * 2.3 : rand(0.3, 1.4);
       particles.glow.spawn({
         x: x + Math.cos(a) * rr, y: ground + h, z: z + Math.sin(a) * rr,
-        vx: Math.sin(a) * tang + Math.cos(a) * out, vy: rand(1, 3.5), vz: -Math.cos(a) * tang + Math.sin(a) * out,
+        vx: Math.sin(a) * tang + Math.cos(a) * out, vy: low ? 0.64 : rand(1, 3.5), vz: -Math.cos(a) * tang + Math.sin(a) * out,
         life: rand(0.45, 0.9), size: rand(0.05, 0.14), sizeEnd: 0,
         color: col(EMBER, rand(1.6, 2.8)), colorEnd: col(EMBER_END, 0.3), drag: 1.5,
       });
