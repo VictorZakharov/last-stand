@@ -43,7 +43,7 @@ import {
 import { cameraGliding, cameraNow, chessShot, glideCamera, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
-import { ghostGone, stepGhost } from './ghostHand';
+import { ghostGone, ghostReaching, stepGhost } from './ghostHand';
 import { dialog, dialogOpen } from '../../dialogs';
 import { nameOf } from '../../coop';
 import { scrollToEnd } from '../../kit/drawn';
@@ -180,13 +180,22 @@ function makeSmall(on: boolean): void {
   aim();
 }
 
-/** View `v` shown. */
-function setView(v: ChessView): void {
+/** View `v` shown (`quiet`: the game's own turn of the view, no click heard). */
+function setView(v: ChessView, quiet = false): void {
   if (v === view) return;
-  sfx.click();
+  if (!quiet) sfx.click();
   viewBefore = view;
   view = v;
   aim();
+}
+
+/** whether the Ghost's hand was coming for its piece last frame */
+let ghostWasReaching = false;
+
+/** The view turned over the board as the other side moves, the Ghost's hand coming or a partner's move heard (Kenneth:
+ *  "automatically, when player opp. to you does a move, auto to Top view"); only while the panel's open. */
+function overTheBoard(): void {
+  if (chessOpen()) setView('top', true);
 }
 
 /** The hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
@@ -746,6 +755,8 @@ function keepBoard(): void {
   if (table === boardFor.table && key === boardFor.key) return;
   const same = table === boardFor.table && boardFor.key !== '';
   const glide = !!g && same && boardFor.key === `${m!.id}:${g.moves.length - 1}`;
+  // (the other side's move: seen from over the board)
+  if (glide && m!.me && g.turn === m!.me) overTheBoard();
   const home = key === 'start' && same;
   boardFor = { table, key };
   if (!table) return;
@@ -900,6 +911,10 @@ screen({
     const now = performance.now();
     if (chessTable()) stepGhost(Math.min(0.1, (now - ghostAt) / 1000), goingHome() || piecesMoving());
     else ghostGone();
+    // (the Ghost's hand coming for its piece: seen from over the board)
+    const reaching = ghostReaching();
+    if (reaching && !ghostWasReaching) overTheBoard();
+    ghostWasReaching = reaching;
     ghostAt = now;
     openOnNews(m);
     keepSat(m);
