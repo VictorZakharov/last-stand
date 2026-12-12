@@ -16,7 +16,7 @@ import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
 import { armsScale, seenFromArms, viewMode } from '../../core/renderer';
 import { eyesPortal } from '../../core/eyesEffects';
-import { rand } from '../../util';
+import { damp, rand } from '../../util';
 import { hurtProp, PROP_DAMAGE } from '../../world/destructible';
 import { yardAimBlocked, yardBinds } from '../../game/yardBounds';
 import { yardClearance, YARD, YARD_FADE } from '../../data/village';
@@ -25,7 +25,7 @@ import type { ChannelSkill, Needs } from './types';
 import type { LightSlot } from '../../fx/lights';
 import { addField } from '../../entities/corpse';
 import { GRAVITY, type Field } from '../../entities/ragdoll';
-import { queryFoeRay } from '../../world/foeGrid';
+import { queryFoeRadius, queryFoeRay } from '../../world/foeGrid';
 
 const _lanceFoes: Enemy[] = [];
 
@@ -39,6 +39,7 @@ interface LanceState {
   strands: Mesh[]; strandMat: LookMaterial;
   lightA: LightSlot; lightB: LightSlot;
   tick: number; t: number;
+  spill: number;
   /** the beam is out (the portal finished opening) */
   firing: boolean;
   /** where the portal and the lance take the hand to be (the fingertips' middle, eased), once it's been read */
@@ -369,7 +370,7 @@ const skill: ChannelSkill<LanceState> = {
     const opens = rawDef.opening ?? 0;
     const beam: Beam = { on: false, x: 0, y: 0, z: 0, dx: 0, dz: 1, len: 0, w: 0 };
     return {
-      outer, core, portal, outerMat, coreMat, portalMat, strands, strandMat, tick: 0, t: 0, firing: false, reach: 0, hand: new Vec3(), held: false, beam,
+      outer, core, portal, outerMat, coreMat, portalMat, strands, strandMat, tick: 0, t: 0, spill: 1, firing: false, reach: 0, hand: new Vec3(), held: false, beam,
       stopHum: opens > 0 && !player.quiet ? sfx.lanceCharge(opens) : undefined, calm: addField(carry(beam)), judged: new Set(),
       // a glow at the hand and a pool where it hits, a few metres across: green light washed over a wide
       // circle of ground reads as a haze round the whole cast
@@ -458,7 +459,20 @@ const skill: ChannelSkill<LanceState> = {
       strand.scale.set(wide, Math.max(0.001, long), wide);
       st.strandMat.uniforms.uLen.value = long;
     });
-    st.lightA.peak = 2 + 5 * open;
+    // A foe passing through the portal can fill the view, alternately catching the
+    // point light and hiding it. Ease the spill off before contact, keeping the ray lit.
+    if (eyes) {
+      queryFoeRadius(origin.x, origin.z, 2.5, _lanceFoes);
+      let space = 2.5;
+      for (const foe of _lanceFoes) {
+        const gap = Math.hypot(foe.pos.x - origin.x, foe.pos.z - origin.z) - foe.radius;
+        space = Math.min(space, gap);
+      }
+      _lanceFoes.length = 0;
+      const clear = Math.max(0, (space - 0.8) / 1.7);
+      st.spill = damp(st.spill, 0.08 + 0.92 * clear * clear, 9, dt);
+    } else st.spill = 1;
+    st.lightA.peak = (2 + 5 * open) * st.spill;
 
     if (!st.firing) {
       // sparks thrown off the tracing head, falling away
@@ -483,7 +497,6 @@ const skill: ChannelSkill<LanceState> = {
       st.stopHum?.();
       st.stopHum = player.quiet ? undefined : sfx.lance();
       burst(origin, { count: 18, color: 0x5dffa8, speed: 5, life: 0.35, size: 0.22, gravity: 2 });
-      st.lightB.peak = 10;
     }
     const ft = st.t - opens;
 
@@ -544,6 +557,7 @@ const skill: ChannelSkill<LanceState> = {
     }
     Object.assign(st.beam, { on: true, x: from.x, y: from.y, z: from.z, dx: _dir.x, dz: _dir.z, len, w });
     st.lightB.light.position.copy(_end);
+    st.lightB.peak = 10 * Math.min(1, st.spill + drawn / 3);
 
     // sparks streaming along the beam: few and small, since a dense stream of soft particles smears
     // into a haze round it
