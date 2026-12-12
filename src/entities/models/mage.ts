@@ -24,7 +24,7 @@ import { LegIK } from './ik';
 import { buildBoot } from './boot';
 import { fitArm } from './armIK';
 import { SKIRT_TUCK, floorUnder, footOutOfFloor, freeHands, onFloor, restHands, satBy, sitPose } from './sit';
-import { bodyShape } from './anatomy';
+import { bodyShape, clampAnkle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { onTunic, tunicFront, tunicCutSteps, armholeEdge, neckHem, necklineBack, outOfTunic, tunicNormal, SetInShoulders, ARMHOLE, WAIST, type ArmBlend } from './tunic';
 import { buildFlask, drink, drinkUp, holdFlask } from './flask';
@@ -1561,6 +1561,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const F = feet ?? REST_FEET;
       legs.stance(0, F[0], F[1], F[2]); legs.stance(1, F[3], F[4], F[5]);
       legs.update(dt, st.phase, st.dead, legW, fp ? 0 : 1);
+      // On a quick pivot let the boots turn the last few degrees under him. The shared
+      // solver leaves a planted sole fixed until the ankle is 3 degrees beyond its twist.
+      if (wheel > 0.01) {
+        clampAnkle(j.ankleL.quaternion, true, true);
+        clampAnkle(j.ankleR.quaternion, false, true);
+      }
       groundFeet(j, 0.07);
       // (the hands' turn in the world let go as a mug of the tavern's ale comes to his lips: held, his body's walk turned
       // under it and the mug's rim went 1.9 cm off his lip, walking while he drinks, Kenneth's round 6, `lab tavern`)
