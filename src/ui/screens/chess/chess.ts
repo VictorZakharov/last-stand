@@ -27,6 +27,7 @@ import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
 import { decorOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
+import { PILL_INSET } from '../../kit/formControls';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
 import { fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
@@ -39,7 +40,7 @@ import {
   resignMatch, stakeCurio,
   stakeItem, updateChessMatch, type Match,
 } from '../../../net/chessMatch';
-import { cameraGliding, cameraNow, chessShot, glideCamera, VIEWS, type ChessView } from './chessShot';
+import { cameraGliding, cameraNow, chessShot, glideCamera, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { ghostGone, stepGhost } from './ghostHand';
@@ -141,18 +142,27 @@ function viewSide(m: Match | null): Colour | null {
 
 /** the side the camera was last aimed from (`viewSide`) */
 let aimedSide: Colour | null | undefined;
+/** the view before the last one picked, for the hero's coming apart as the camera leaves the room's view or nears it */
+let viewBefore: ChessView = 'seat';
+/** the seat's view as the player turned it (right or middle button dragged, the wheel), where it's going and where it
+ *  is on its way there, kept till the panel closes */
+const nudgeTo: Nudge = { yaw: 0, pitch: 0, zoom: 1 };
+const nudgeAt: Nudge = { yaw: 0, pitch: 0, zoom: 1 };
+/** how quickly the seat's view follows its turning (per s), the turn per pixel dragged (rad) and the zoom per wheel's
+ *  pixel */
+const NUDGE_FOLLOW = 14, NUDGE_PER_PX = 0.004, ZOOM_PER_PX = 0.0012;
+/** the pointer's last place while it turns the seat's view, none when it isn't */
+let turning: { x: number; y: number } | null = null;
 
 /** The camera on the board as the view has it (`cut`: at once), the hero hidden but in the room's view. It goes there
  *  round the board in one eased move from where it is (./chessShot.ts `glideCamera`). */
 function aim(cut = false): void {
   if (!chessOpen()) return;
   aimedSide = viewSide(chessMatch());
-  const shot = chessShot(view, aimedSide, G.camera.aspect, covered());
+  const shot = chessShot(view, aimedSide, G.camera.aspect, covered(), nudgeAt);
   glideCamera(shot, G.camera, performance.now(), cut || reduced());
   stageCamera(cameraNow(performance.now()), cut || reduced());
-  // (the hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
-  // side he stood in the way, his staff's head over the board's corner from above and his shoulder half the side view)
-  G.player.show(view === 'room');
+  showHero();
   for (const b of document.querySelectorAll<HTMLElement>('#chess .ch-view')) b.classList.toggle('on', b.dataset.view === view);
 }
 
@@ -174,8 +184,86 @@ function makeSmall(on: boolean): void {
 function setView(v: ChessView): void {
   if (v === view) return;
   sfx.click();
+  viewBefore = view;
   view = v;
   aim();
+}
+
+/** The hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
+ *  side he stood in the way, his staff's head over the board's corner from above and his shoulder half the side view.
+ *  On the way to or from the room's view he comes apart as the camera nears him and forms again as it leaves him
+ *  (`uDissolve`, a blink's), gone before it would pass through him (Kenneth's: "When changing from view 4 to 1,
+ *  charecter should dissapear when about to go through him, to make it less sudden"). */
+function showHero(): void {
+  const u = G.player.model.kit.u.uDissolve;
+  const passing = (view === 'room' || viewBefore === 'room') && cameraGliding(performance.now()) && !reduced();
+  if (!passing) {
+    G.player.show(view === 'room');
+    u.value = 0;
+    return;
+  }
+  // (how near the camera is to his middle: whole from `HERO_FADE.far` off, gone by `HERO_FADE.near`)
+  const p = G.player.obj.position;
+  const near = Math.hypot(G.camera.position.x - p.x, G.camera.position.y - (p.y + HERO_FADE.mid), G.camera.position.z - p.z);
+  const k = Math.max(0, Math.min(1, (HERO_FADE.far - near) / (HERO_FADE.far - HERO_FADE.near)));
+  G.player.show(k < 1);
+  u.value = k;
+}
+
+/** how far off the camera the hero starts to come apart and is gone (m), and how high his middle stands (m) */
+const HERO_FADE = { far: 1.3, near: 0.6, mid: 0.9 } as const;
+
+/** The seat's view turned toward `nudgeTo` a step (`dt` s), and the camera put there at once: the step is the ease. */
+function followNudge(dt: number): void {
+  const k = 1 - Math.exp(-NUDGE_FOLLOW * dt);
+  const before = nudgeAt.yaw + nudgeAt.pitch * 7 + nudgeAt.zoom * 13;
+  nudgeAt.yaw += (nudgeTo.yaw - nudgeAt.yaw) * k;
+  nudgeAt.pitch += (nudgeTo.pitch - nudgeAt.pitch) * k;
+  nudgeAt.zoom += (nudgeTo.zoom - nudgeAt.zoom) * k;
+  if (Math.abs(nudgeAt.yaw + nudgeAt.pitch * 7 + nudgeAt.zoom * 13 - before) < 1e-6) return;
+  if (!chessOpen() || view !== 'seat' || cameraGliding(performance.now())) return;
+  const shot = chessShot(view, aimedSide ?? null, G.camera.aspect, covered(), nudgeAt);
+  glideCamera(shot, G.camera, performance.now(), true);
+  stageCamera(cameraNow(performance.now()), true);
+}
+
+/** The seat's view turned by `dx`, `dy` pixels dragged, kept within `NUDGE`. */
+function turnSeat(dx: number, dy: number): void {
+  nudgeTo.yaw = Math.max(-NUDGE.yaw, Math.min(NUDGE.yaw, nudgeTo.yaw - dx * NUDGE_PER_PX));
+  nudgeTo.pitch = Math.max(-NUDGE.pitch, Math.min(NUDGE.pitch, nudgeTo.pitch + dy * NUDGE_PER_PX));
+}
+
+/** The seat's view nearer or farther by a wheel's `dy`, kept within `NUDGE`. */
+function zoomSeat(dy: number): void {
+  nudgeTo.zoom = Math.max(NUDGE.near, Math.min(NUDGE.far, nudgeTo.zoom * Math.exp(dy * ZOOM_PER_PX)));
+}
+
+/** The seat's view turned by a right or middle button dragged over the room, and nearer or farther on the wheel; the
+ *  left button still picks the pieces (./chessMarks.ts). Over the panel the wheel scrolls its lists as before. */
+function listenNudge(): void {
+  const onRoom = (e: MouseEvent): boolean => chessOpen() && view === 'seat' && e.target instanceof HTMLCanvasElement
+    && !elementAt(e.clientX, e.clientY);
+  addEventListener('pointerdown', (e) => {
+    if ((e.button === 1 || e.button === 2) && onRoom(e)) {
+      turning = { x: e.clientX, y: e.clientY };
+      e.preventDefault();
+    }
+  }, true);
+  addEventListener('pointermove', (e) => {
+    if (!turning) return;
+    if (!chessOpen() || view !== 'seat' || !(e.buttons & 6)) { turning = null; return; }
+    turnSeat(e.clientX - turning.x, e.clientY - turning.y);
+    turning = { x: e.clientX, y: e.clientY };
+  }, true);
+  addEventListener('pointerup', () => { turning = null; }, true);
+  addEventListener('contextmenu', (e) => { if (chessOpen() && e.target instanceof HTMLCanvasElement) e.preventDefault(); },
+    true);
+  addEventListener('wheel', (e) => {
+    if (!onRoom(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    zoomSeat(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
+  }, { capture: true, passive: false });
 }
 
 /** The panel shown (used from `o`), or put away. */
@@ -192,7 +280,11 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
     markSquares(null, null);
     stageCamera(null, reduced());
     G.player.show(heroShown);
+    G.player.model.kit.u.uDissolve.value = 0;
     G.player.idle = heroIdle;
+    Object.assign(nudgeTo, { yaw: 0, pitch: 0, zoom: 1 });
+    Object.assign(nudgeAt, nudgeTo);
+    turning = null;
     return;
   }
   from = o ?? from;
@@ -273,29 +365,43 @@ let ghostPicked = 0;
 
 /** The Ghost's level picked on a slider, Wisp to Revenant, the level picked named over it in its prize's colour with
  *  how hard it plays and what a win gives, and one Play (Kenneth's, of four cards one under another, "takes up too much
- *  space, make it a slider instead"). */
+ *  space, make it a slider instead"); the slider a long pill with a big knob, each level named under its stop in its
+ *  prize's colour (Kenneth's: "Need a better slider ... have it longer so it fits all the difficlties"). */
 function ghostPicker(): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ch-ghost';
   box.setAttribute('role', 'listitem');
-  box.innerHTML = '<div class="ch-ghost-said"><span class="ch-ghost-name"></span><span class="ch-ghost-what"></span></div>'
-    + '<div class="ch-ghost-row"><label class="ch-level" aria-label="How hard the Ghost plays"><input type="range" min="0" max="'
-    + (GHOST_LEVEL_IDS.length - 1) + '" step="1"></label><button class="btn primary ch-ghost-play">Play</button></div>';
+  const stops = GHOST_LEVEL_IDS.map((id, i) => `<button class="ch-stop" data-at="${i}" style="--sc:${
+    rarityOf(GHOST_LEVELS[id].prize).color}">${GHOST_LEVELS[id].name}</button>`).join('');
+  box.innerHTML = '<div class="ch-ghost-head"><div class="ch-ghost-said"><span class="ch-ghost-name"></span>'
+    + '<span class="ch-ghost-what"></span></div><button class="btn primary ch-ghost-play">Play</button></div>'
+    + '<label class="ch-level" aria-label="How hard the Ghost plays"><input class="pill" type="range" min="0" max="'
+    + (GHOST_LEVEL_IDS.length - 1) + `" step="1" data-inset="${PILL_INSET}"></label><div class="ch-stops">${stops}</div>`;
   const range = $<HTMLInputElement>('input', box), name = $('.ch-ghost-name', box), what = $('.ch-ghost-what', box);
   const show = (): void => {
     const g = GHOST_LEVELS[GHOST_LEVEL_IDS[ghostPicked]];
+    const colour = rarityOf(g.prize).color;
     range.value = String(ghostPicked);
-    box.style.setProperty('--rc', rarityOf(g.prize).color);
+    range.dataset.colour = colour;
+    box.style.setProperty('--rc', colour);
     name.textContent = g.name;
     what.textContent = g.said;
+    for (const stop of box.querySelectorAll<HTMLElement>('.ch-stop')) {
+      stop.classList.toggle('on', Number(stop.dataset.at) === ghostPicked);
+    }
   };
-  range.addEventListener('input', () => {
-    const at = Math.round(Number(range.value));
+  const pick = (at: number): void => {
+    at = Math.max(0, Math.min(GHOST_LEVEL_IDS.length - 1, at));
     if (at === ghostPicked) return;
-    ghostPicked = Math.max(0, Math.min(GHOST_LEVEL_IDS.length - 1, at));
+    ghostPicked = at;
     sfx.click();
     show();
-  });
+  };
+  range.addEventListener('input', () => pick(Math.round(Number(range.value))));
+  // (a level's name under its stop picks it too)
+  for (const stop of box.querySelectorAll<HTMLElement>('.ch-stop')) {
+    stop.addEventListener('click', () => pick(Number(stop.dataset.at)));
+  }
   $('.ch-ghost-play', box).addEventListener('click', () => { sfx.click(); playGhost(GHOST_LEVEL_IDS[ghostPicked]); });
   show();
   return box;
@@ -782,6 +888,7 @@ screen({
       b.onclick = () => { sfx.click(); promote(b.dataset.kind as Kind); };
     }
     pickSquares(chessOpen, pick, (sq) => standing(shownBoard())(sq));
+    listenNudge();
     // (the board framed again in what the panel leaves as the window changes its size or turns)
     addEventListener('resize', () => aim(true));
   },
@@ -803,6 +910,7 @@ screen({
     if (chessOpen()) markSquares(marks, chosen);
     // (the camera on its way round the board, a step a frame)
     if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
+    if (chessOpen()) { followNudge(Math.min(0.1, G.dt || 1 / 60)); showHero(); }
     nameUnderPointer();
   },
 });

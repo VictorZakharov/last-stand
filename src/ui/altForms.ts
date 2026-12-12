@@ -35,7 +35,8 @@ export function dragAltRange(at: Point): void {
   // (one the kit draws is at the lobby's scale: `kit/formControls.ts`'s thumb)
   const zoom = field.closest('.kit-mirror') ? uiScales.ui
     : size / Math.max(1, vertical ? field.offsetHeight : field.offsetWidth);
-  const inset = Math.min(size / 2, 8 * zoom);
+  // (a pill slider's knob travels further in: its page's input says how far, `kit/formControls.ts`'s `PILL_INSET`)
+  const inset = Math.min(size / 2, (Number(field.dataset.inset) || 8) * zoom);
   let share = Math.max(0, Math.min(1, ((vertical ? at.y - box.top : at.x - box.left) - inset) / Math.max(1, size - inset * 2)));
   if (style.direction === 'rtl') share = 1 - share;
   const min = Number(field.min) || 0, max = field.max === '' ? 100 : Number(field.max);

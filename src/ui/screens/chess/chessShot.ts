@@ -36,16 +36,36 @@ const ROOM = { out: 2.3, up: 1.2, lift: 0.3, turn: 0.55, fov: 52 } as const;
 
 const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = new Vec3();
 
+/** The seat's view turned by the player (Kenneth's: "Allow to move cam around a bit, not too much though, and allow to
+ *  zoom with scroll wheel, only for that view"): how far round the board (rad), how far up or down (rad), and how
+ *  near (a share of the seat's distance). */
+export interface Nudge { yaw: number; pitch: number; zoom: number }
+/** How far the seat's view turns: each way round, up and down (rad), and the nearest and farthest it goes. */
+export const NUDGE = { yaw: 0.35, pitch: 0.2, near: 0.72, far: 1.25 } as const;
+/** the seat's view as made, unturned */
+export const NO_NUDGE: Nudge = { yaw: 0, pitch: 0, zoom: 1 };
+/** the steepest and flattest the seat's view looks down at the board (rad) */
+const SEAT_PITCH = { least: 0.3, most: 1.2 } as const;
+
 /** The shot for `view` from `side`'s side of the board (`side` null, both stools taken by others, the seat's view is
  *  the side's), framed in what `covered` leaves of a screen `aspect` wide. */
-export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered): Shot {
+export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered,
+  nudge: Nudge = NO_NUDGE): Shot {
   if (view === 'seat' && !side) view = 'side';
   const aim = boardWorld().clone();
   if (view === 'room') aim.y += ROOM.lift;
   const s = sideOf(side ?? 'w');
   const pos = aim.clone();
   let fov: number = SHOT.fov;
-  if (view === 'seat') pos.set(aim.x + s.x * SHOT.back, aim.y + SHOT.over, aim.z + s.z * SHOT.back);
+  if (view === 'seat') {
+    pos.set(aim.x + s.x * SHOT.back, aim.y + SHOT.over, aim.z + s.z * SHOT.back);
+    // (turned round the board's middle, up or down, and nearer or farther, as the player has it)
+    const off = pos.clone().sub(aim), dist = off.length() * nudge.zoom;
+    const yaw = Math.atan2(off.z, off.x) + nudge.yaw;
+    const pitch = Math.max(SEAT_PITCH.least, Math.min(SEAT_PITCH.most, Math.asin(off.y / off.length()) + nudge.pitch));
+    pos.set(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
+      .multiplyScalar(dist).add(aim);
+  }
   else if (view === 'top') {
     // (as wide as keeps the board whole in the part of the screen the panel leaves, and no wider: from 0.9 m over
     // it at 45 degrees, the board filled a third of the screen, "need a better topdown view", Kenneth's)
@@ -70,9 +90,11 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
     const b = sideOf('b');
     pos.set(aim.x - b.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + b.x * SHOT.out);
   }
-  // (the board set in the middle of what the panel leaves: from the seat and the side the look turned off it,
-  // `spotShot`'s turn; from overhead the whole shot slid over instead, since a look turned that far off straight down
-  // would roll the picture round, the player's side no longer at its foot)
+  // (the board set in the middle of what the panel leaves: from the side the look turned off it, `spotShot`'s turn;
+  // from overhead and from the seat the whole shot slid over instead. Overhead, a look turned that far off straight
+  // down would roll the picture round, the player's side no longer at its foot; from the seat, the board seen askew
+  // with the panel up and square with it made small, "When the menu is opened (from seat view), I would like the board
+  // to be cenetred ... thats how it should be when its maximized as well", Kenneth's)
   const far = pos.distanceTo(aim);
   const half = Math.tan((fov * Math.PI) / 360);
   _fwd.copy(aim).sub(pos).normalize();
@@ -81,7 +103,7 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   const shift = new Vec3()
     .addScaledVector(_right, far * half * aspect * covered.side)
     .addScaledVector(_down, far * half * covered.foot);
-  if (view === 'top') pos.add(shift);
+  if (view === 'top' || view === 'seat') pos.add(shift);
   return { pos, look: aim.clone().add(shift), fov };
 }
 

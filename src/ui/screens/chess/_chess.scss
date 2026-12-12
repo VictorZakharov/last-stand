@@ -91,18 +91,33 @@ body.touch .ch-view { height: calc(44px / var(--ui, 1)); }
 .ch-name { font-size: 14px; line-height: 1.2; color: var(--rc, #ffe7b0); overflow-wrap: anywhere; }
 .ch-what { font-size: 12px; color: var(--ink-dim); }
 body.touch .ch-card { min-height: calc(44px / var(--ui, 1)); }
-// (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, the slider and Play)
-.ch-ghost { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; min-width: 0;
+// (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, and Play over a
+// long pill of a slider, each level named under its stop in its prize's colour, the one picked lit)
+.ch-ghost { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 6px; min-width: 0;
   background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc, #b9a27a) 55%, transparent);
   border-radius: 3px; }
-.ch-ghost-said { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+.ch-ghost-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ch-ghost-said { flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
 .ch-ghost-name { font: 700 16px/1.2 var(--font-display); color: var(--rc, #ffe7b0); }
 .ch-ghost-what { font-size: 12px; color: var(--ink); }
-.ch-ghost-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.ch-level { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
-.ch-level input { flex: 1 1 auto; min-width: 0; height: 18px; }
+.ch-level { display: flex; align-items: center; min-width: 0; height: 34px; }
+.ch-level input { flex: 1 1 auto; width: auto; min-width: 0; height: 34px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; }
+.ch-level input::-webkit-slider-runnable-track { height: 34px; border-radius: 17px;
+  background: linear-gradient(#070605, #1a1511); border: 1px solid rgba($frame, .8); }
+.ch-level input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px;
+  margin-top: 3px; border-radius: 50%; border: 1px solid #6b4c22;
+  background: radial-gradient(circle at 50% 30%, #fff6e0, #e2b45a); box-shadow: 0 2px 6px rgba(0, 0, 0, .75); }
+.ch-level input:hover::-webkit-slider-thumb { box-shadow: 0 0 12px rgba(240, 200, 96, .75); }
+// (each name centred under its stop: the row reaching past the slider by a name's half less the knob's inset)
+.ch-stops { display: flex; justify-content: space-between; min-width: 0; margin: 0 -19px; }
+.ch-stop { flex: none; width: 72px; padding: 2px 0; background: none; border: 0; border-radius: 3px;
+  font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center;
+  color: color-mix(in srgb, var(--sc) 60%, transparent); cursor: $cursor-hand; }
+.ch-stop:hover { background: rgba(255, 231, 176, .06); }
+.ch-stop.on { font-weight: 800; color: var(--sc); }
 .ch-ghost-play { flex: none; padding: 6px 18px; font-size: 14px; }
-body.touch .ch-level input { height: calc(28px / var(--ui, 1)); }
+body.touch .ch-stop { min-height: calc(32px / var(--ui, 1)); }
 body.touch .ch-ghost-play { min-height: calc(44px / var(--ui, 1)); }
 
 // --- a side's bar: its colour's swatch, its name and its stake, and whose move it is ---
