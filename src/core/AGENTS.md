@@ -75,6 +75,7 @@ backticks (`` `merchant.ts`: ... ``), in its alphabetical place, never at the en
 end touch the same lines and conflict (`npm run check:sorted` holds the order; the root's Workflow).
 
 <!-- sorted -->
+- `audio.ts`: combat voices and the hall return share a gain before the effects slider. Mute both on a solo pause. The audio clock keeps running while the game clock is frozen, so waiting for the next channel tick leaves a held beam humming in the menu. Menu clicks go straight to the effects slider.
 - `audioBudget.ts`: budget live effects on the audio clock. Repeated impacts give way first and key cues have
   more headroom. A sound is admitted as a group before it allocates nodes. Track both sample sources and
   oscillators through their scheduled releases. The shared reverb rings out while completed voices disconnect

@@ -5,6 +5,7 @@ import {
   InstancedAttribute, InstancedMesh, LitMaterial, Mat4, Material, Mesh, Node, Quat, SRGBColorSpace, Texture, UnlitMaterial, Vec3,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
+import { iceCluster } from './iceCluster';
 import { initRubble, updateRubble, clearRubble } from './rubble';
 import { burst, smokePuff } from './particles';
 import { G } from '../state';
@@ -23,7 +24,7 @@ type Pos = { x: number; y?: number; z: number };
 const floor = (pos: Pos): number => Math.max(pos.y ?? 0, groundHeight(pos.x, pos.z));
 
 const active: Effect[] = [];
-const GEO = {} as Record<'ring' | 'disc' | 'plane' | 'spike' | 'pillar' | 'crystal', Geometry>;
+const GEO = {} as Record<'ring' | 'disc' | 'plane' | 'ice' | 'spike' | 'pillar' | 'crystal', Geometry>;
 const TEX = {} as Record<'soft' | 'band' | 'rune' | 'cracks' | 'front' | 'halo' | 'rim' | 'outside', Texture>;
 
 // --- Instanced additive VFX pools -------------------------------------------
@@ -217,6 +218,7 @@ export function initEffects(): void {
   GEO.ring = shapes.ring(0.82, 1, 64, 1).rotateX(-Math.PI / 2);
   GEO.disc = shapes.circle(1, 48).rotateX(-Math.PI / 2);
   GEO.plane = shapes.plane(2, 2).rotateX(-Math.PI / 2);
+  GEO.ice = iceCluster();
   GEO.spike = shapes.cone(0.22, 1.6, 5, 1).translate(0, 0.8, 0);
   TEX.soft = radialDecal('rgba(255,255,255,1)', 'rgba(255,255,255,0)', false);
   TEX.band = radialBand();
@@ -735,21 +737,30 @@ export function lightning(from: Vec3, to: Vec3, { color = 0x9fb2ff, intensity = 
 }
 
 /** What spikes erupting from the ground are: ice (a frost skill's), or thorns (the Rootmother's: dark wood, a little
- *  sap in it). The same material's program either way: its colours and strengths alone differ. */
+ *  sap in it). The ice uses the spires' blue-to-white vertex colours. */
 const SPIKES = {
-  ice: { color: 0xbfe8ff, emissive: 0x3aa0ff, emissiveIntensity: 0.6, roughness: 0.15, opacity: 0.9, clearcoat: 1 },
+  ice: { vertexColors: true, color: 0xbfe8ff, emissive: 0x2b80d8, emissiveIntensity: 0.46, roughness: 0.15, opacity: 0.9, clearcoat: 1 },
   thorn: { color: 0x2e2216, emissive: 0x3a6a10, emissiveIntensity: 0.12, roughness: 0.75, opacity: 1, clearcoat: 0.1 },
 };
 
 // Spikes erupting from the ground in a radius (ice by default), standing `life` s in all, `height` times their size.
-export function iceSpikes(center: Pos, radius: number, count = 28, inner = 0,
+export function iceSpikes(center: Pos, radius: number,
+  layout: number | readonly { x: number; z: number; scale: number }[] = 28, inner = 0,
   { look = 'ice' as keyof typeof SPIKES, life = 2.2, height = 1 } = {}): Effect {
+  const count = typeof layout === 'number' ? layout : layout.length;
   const mat = new LitMaterial({ ...SPIKES[look], metalness: 0, transparent: true, flatShading: true });
-  const inst = new InstancedMesh(GEO.spike, mat, count);
+  const inst = new InstancedMesh(look === 'ice' ? GEO.ice : GEO.spike, mat, count);
   inst.name = `${look} spikes`;
   inst.castShadow = true;
   const data: { x: number; z: number; s: number; delay: number; tilt: number; rot: number; tilt2: number }[] = [];
   for (let i = 0; i < count; i++) {
+    if (typeof layout !== 'number') {
+      const { x, z, scale } = layout[i];
+      const r = Math.hypot(x, z);
+      data.push({ x: center.x + x * radius, z: center.z + z * radius, s: scale * rand(0.91, 1.09),
+        delay: r * 0.34, tilt: z * 0.19, rot: rand(0, 6.28), tilt2: -x * 0.19 });
+      continue;
+    }
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(inner * inner + Math.random() * (radius * radius - inner * inner));
     data.push({ x: center.x + Math.cos(a) * r, z: center.z + Math.sin(a) * r, s: rand(0.5, 1.3), delay: (r / radius) * 0.25, tilt: rand(-0.5, 0.5), rot: rand(0, 6.28), tilt2: rand(-0.5, 0.5) });
   }

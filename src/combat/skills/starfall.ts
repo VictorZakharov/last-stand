@@ -1,19 +1,19 @@
 // Starfall: arcane crystal meteors plunge from the heavens onto the target area.
-// Visual beats: rune glyph marks the spot -> meteor with comet streak -> impact
-// (light pillar, erupting crystals that later shatter, glowing cracks, debris).
+// Only the faceted crystals descend. Light and fragments stay at the impact.
 // Held, the area its first crystal strikes is shown on the floor where it would fall (red while letting go would cast
 // nothing, its cooldown counting down in it), and it's called down as the key is let go.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import {
-  AdditiveBlending, Color, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
+  Color, floats, Geometry, LitMaterial, Mesh, Node, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { additive, nearGlow } from '../../core/materials';
+import { additive } from '../../core/materials';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { evades, type Threat } from '../../entities/evade';
 import type { Enemy } from '../../entities/enemy';
 import { blastCorpses } from '../../entities/corpse';
-import { addEffect, shockwave, glyphMarker, lightPillar, crackDecal, crystalBurst } from '../../fx/effects';
+import { addEffect, shockwave, glyphMarker, crackDecal, crystalBurst } from '../../fx/effects';
 import { frostMark, scorchMark } from '../../fx/marks';
 import { burst, particles, col, smokePuff, debris } from '../../fx/particles';
 import { flash } from '../../fx/lights';
@@ -33,35 +33,56 @@ import type { SkillDef } from '../../types';
 import { rand } from '../../util';
 import { queryFoeRadius } from '../../world/foeGrid';
 
-const COLOR = 0x5dffa8, CORE = 0xd8fff0, ICE = 0x9fe6ff;
+const COLOR = 0x5dffa8, ICE = 0x9fe6ff;
 const FALL_TIME = 0.38;
-const meteorGeo = shapes.octahedron(0.32, 0).scale(0.7, 1.9, 0.7);
-// comet streak: wide end at the meteor (origin), tapering tail along +Y (= behind, see orientation below)
-const streakGeo = shapes.cone(0.28, 1, 12, 1, true).translate(0, 0.5, 0);
+// A long point, a twisted girdle and a broken crown. Shade the individual
+// planes in the mesh so the crystal still turns visibly in the dark.
+function skyShard(): Geometry {
+  const positions: number[] = [], colors: number[] = [];
+  const tip = [0, -0.99, 0], crown = [0.09, 0.81, -0.06];
+  function facet(a: number[], b: number[], c: number[], light: number) {
+    positions.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) colors.push(light * light, light, 0.44 + 0.55 * light);
+  }
+  const ring = (i: number, high: boolean) => {
+    const a = (i + (high ? 0.5 : 0)) * Math.PI / 3, r = high ? 0.25 : 0.36;
+    return [Math.sin(a) * r, (high ? 0.52 : 0.07) + 0.09 * Math.sin(a * 2), Math.cos(a) * r];
+  };
+  for (let i = 0; i < 6; i++) {
+    const a = ring(i, false), b = ring(i + 1, false), c = ring(i, true), d = ring(i + 1, true);
+    const bright = i % 2 === 0;
+    facet(tip, b, a, bright ? 1.3 : 0.27);
+    facet(a, b, c, bright ? 0.53 : 1.48);
+    facet(c, b, d, bright ? 0.94 : 0.29);
+    facet(c, d, crown, bright ? 1.16 : 0.45);
+  }
+  const geo = new Geometry();
+  geo.setAttribute('position', floats(positions, 3));
+  geo.setAttribute('color', floats(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+const meteorGeo = skyShard();
 let meteorMat: LitMaterial | null = null;
 const _up = new Vec3(0, 1, 0);
 
-const getMeteorMat = () => meteorMat ??= new LitMaterial({ color: 0x0b2a1c, emissive: new Color(COLOR), emissiveIntensity: 4, roughness: 0.2, flatShading: true });
-const streakMaterial = () => nearGlow(new UnlitMaterial({ color: new Color(COLOR).multiplyScalar(2.2), transparent: true, blending: AdditiveBlending, depthWrite: false, opacity: 0.8 }));
+const getMeteorMat = () => meteorMat ??= new LitMaterial({ color: 0x41eac0, vertexColors: true, emissive: new Color(COLOR), emissiveIntensity: 1.4, roughness: 0.2, flatShading: true });
 
 /** A cast's crystals together: the bodies they've thrown already (each thrown once a cast), and the foes that have seen
  *  the cast coming (each judged once: entities/evade.ts) and where it's coming down, the whole of it. */
 interface Fall { blasted: Set<object>; judged: Set<Enemy>; area: Threat }
 
 function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall: Fall): void {
-  const streakMat = streakMaterial();
   const meteor = new Mesh(meteorGeo, getMeteorMat());
-  const streak = new Mesh(streakGeo, streakMat);
-  const group = new Node();
   meteor.name = 'Starfall: crystal';
-  streak.name = 'Starfall: streak';
-  group.add(meteor, streak);
+  const group = new Node();
+  group.add(meteor);
   group.visible = false;
   G.scene.add(group);
 
   const start = new Vec3(landing.x - 6, 22, landing.z - 4);
   const dir = new Vec3().subVectors(landing, start).normalize();
-  // orient: group's -Y points along the fall direction, streak trails behind (towards +Y)
+  // Keep the long point aimed at the landing while the facets spin.
   group.quaternion.setFromUnitVectors(_up, dir.clone().negate());
   const marker = glyphMarker(landing, { radius: def.radius * 0.55, color: COLOR, intensity: 0.9, life: delay + FALL_TIME });
 
@@ -75,29 +96,18 @@ function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall
       const k = Math.min(1, t / FALL_TIME);
       group.position.lerpVectors(start, landing, k * k);
       meteor.rotation.y += dt * 14;
-      // streak grows as it accelerates
-      streak.scale.set(1, 1.5 + k * 5, 1);
-      // a thin trail of sparks: a dense stream of soft particles smears into a pale column from above
-      for (let i = 0; i < 3; i++) particles.glow.spawn({
-        x: group.position.x + rand(-0.25, 0.25), y: group.position.y + rand(-0.25, 0.25), z: group.position.z + rand(-0.25, 0.25),
-        vx: -dir.x * 3 + rand(-0.6, 0.6), vy: -dir.y * 3 + rand(-0.6, 0.6), vz: -dir.z * 3 + rand(-0.6, 0.6),
-        life: 0.45, size: rand(0.12, 0.3), sizeEnd: 0.02, color: col(i % 2 ? COLOR : CORE, 2.4), colorEnd: col(0x1040ff, 0.4), drag: 2,
-      });
       if (k >= 1) { landed = true; marker.cancel(); impact(player, def, landing, fall); }
       return true;
     },
-    dispose() { G.scene.remove(group); streakMat.dispose(); },
+    dispose() { G.scene.remove(group); },
   });
 }
 
 /** A crystal's impact at `p`, one of its cast's (`fall`). */
 function impact(player: Player, def: Def, p: Vec3, fall: Fall): void {
+  spellSeal('star', p, ICE, def.radius * 0.9);
   const { blasted, judged } = fall;
   const at = new Vec3(p.x, p.y + 0.3, p.z);
-  // a slim pillar: a wide pale one blooms into a haze over the whole impact. Its top stays as it fades, long enough
-  // that the next crystal's comes while it's lit: sinking and gone in 0.3 s, each pillar's top lit the top of the
-  // over-the-shoulder view and left it before the next landed 0.14 s on, 3 flashes a second, `lab cast starfall`
-  lightPillar(p, { color: CORE, intensity: 1.8, radius: 0.25, height: 7, life: 0.5, sink: 0 });
   shockwave(p, { color: COLOR, intensity: 1.3, from: 0.4, to: def.radius * 1.25, life: 0.35, y: p.y + 0.06 });
   crackDecal(p, { size: def.radius * 0.95, color: COLOR, intensity: 2.2, life: 3.5 });
   scorchMark(p, { size: def.radius * 1.6, life: 7 });
@@ -202,7 +212,7 @@ const skill: InstantSkill = {
     const edge = `${Math.round(def.edge * 100)}%`;
     return [{ per: 'crystal', base: def.damage, least: def.edge, type: 'arcane', note: `${def.shards} crystals, each full on the foe it lands on, ${edge} at its edge` }];
   },
-  warm: () => [new Mesh(meteorGeo, getMeteorMat()), new Mesh(streakGeo, streakMaterial()), new Mesh(ringGeo(), additive(COLOR, 1.5, 0.8))],
+  warm: () => [warmSeal('star'), new Mesh(meteorGeo, getMeteorMat()), new Mesh(ringGeo(), additive(COLOR, 1.5, 0.8))],
   aim: (player, def, target, dt) => showArea(player, def as Def, target, dt),
   // (the yard's fence holds what falls: aimed outside it, nothing casts, red as any invalid aim)
   canCast: (player, _def, target) => !yardAimBlocked(target.x, target.z),

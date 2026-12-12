@@ -5,6 +5,8 @@
 // comes apart until he starts to form again, and the foes round where he vanished are left dazed (`Enemy.daze`),
 // standing there a moment while the rest come on. Every game shows it; his own game moves him and judges the daze, as
 // it judges his hits (`dazeEnemy`).
+import { streams } from '../../fx/mageStreams';
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Attribute, Color, Geometry, Mesh, UnlitMaterial, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { G } from '../../state';
@@ -201,7 +203,7 @@ const skill: InstantSkill = {
   anim: null,
   dashes: true,
   blinks: true,
-  warm: () => [new Mesh(ringGeo(), additive(GREEN, 1.6, 0.85)), new Mesh(column(), columnMat())],
+  warm: () => [warmSeal('veil'), streams('veil'), new Mesh(ringGeo(), additive(GREEN, 1.6, 0.85)), new Mesh(column(), columnMat())],
   aim: (player, def, target, dt) => showLanding(player, def as Def, target, dt),
   // (the yard's fence holds teleports: aimed outside it, nothing casts, red as any invalid aim)
   canCast: (player, _def, target) => !yardAimBlocked(target.x, target.z),
@@ -217,6 +219,7 @@ const skill: InstantSkill = {
     // (untouchable from coming apart until he starts to form again)
     player.guardUntil = Math.max(player.guardUntil, G.time + dur);
     comeApart(from, player.obj.position.y);
+    spellSeal('veil', from, GREEN, 1.35);
     const foes: Enemy[] = [];
     queryFoeRadius(from.x, from.z, def.radius, foes);
     for (let i = 0; i < foes.length; i++) {
@@ -227,6 +230,28 @@ const skill: InstantSkill = {
     sfx.veilstep(dur);
     let formed = false;
     const pace = crossing(VANISH / dur), at = new Vec3();
+    // Leave a twisting wake exactly as long as the crossing. A cancelled dash
+    // can only leave light on the ground already crossed.
+    if (dist > 0.25) {
+      const wake = streams('veil', 0);
+      wake.position.set(from.x, player.obj.position.y + 1.02, from.z);
+      wake.quaternion.setFromUnitVectors(new Vec3(0, 1, 0), dir);
+      G.scene.add(wake);
+      let elapsed = 0, travelled = 0;
+      addEffect({
+        update(dt) {
+          elapsed += dt;
+          const dash = player.dash;
+          if (dash && dash === mine) travelled = dist * pace(Math.min(1, dash.t / dur));
+          const left = 1 - Math.min(1, Math.max(0, elapsed - dur) / 0.46);
+          wake.visible = travelled > 0.05;
+          wake.scale.set(left, travelled, left);
+          wake.material.opacity = (player.eyes ? 0.26 : 0.62) * left * Math.min(1, travelled / 2);
+          return left > 0;
+        },
+        dispose() { G.scene.remove(wake); wake.material.dispose(); },
+      });
+    }
     player.startDash(dir, dist / dur, dur, { hold: FORM, anim: 'cast', through: true, rips: rawDef.ripsThrough, pace, step: () => {
       const d = player.dash;
       if (!d) return;
@@ -252,6 +277,7 @@ const skill: InstantSkill = {
         player.obj.position.y = groundHeight(player.pos.x, player.pos.z);
         player.model.reset?.();
         formAgain(player.pos, player.obj.position.y);
+        spellSeal('veil', player.pos, CORE, 1.05);
         flash({ color: GREEN, intensity: 10, distance: 6, life: 0.3, pos: { x: player.pos.x, y: player.obj.position.y + 1.1, z: player.pos.z } });
       }
       dissolve(player, Math.max(0, 1 - (d.t - dur) / FORM));

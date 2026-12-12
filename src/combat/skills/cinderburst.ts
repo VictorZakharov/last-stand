@@ -1,6 +1,8 @@
 // Cinderburst: the fire staff's spell (#402). A slow, heavy orb of fire that bursts where it strikes: the foe it
 // meets takes it whole, those round it a share easing down to the blast's edge, and each may be set alight
 // (combat/burn.ts). Cast a third as often as an arcane staff's bolt.
+import { streams } from '../../fx/mageStreams';
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { spawnProjectile } from '../projectiles';
@@ -24,6 +26,7 @@ type Def = Needs<'damage' | 'speed' | 'range' | 'radius' | 'edge' | 'color' | 't
 function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: { x: number; z: number }): void {
   // (its look: the flash, the ball of flame, the rings, the embers and the fire it leaves, fx/cinder.ts)
   cinderBlast(at, def.radius, def.color, def.trailEnd);
+  spellSeal('cinder', at, def.color, def.radius * 0.91);
   flash({ color: def.color, intensity: 9, distance: 6, life: 0.3, pos: { x: at.x, y: at.y + 0.5, z: at.z } });
   addShake(0.08);
   sfx.cinderBurst();
@@ -47,7 +50,9 @@ function burstAt(player: Player, def: Def, at: Vec3, struck: Enemy | null, way: 
 }
 
 const skill: InstantSkill = {
+  warm: () => [warmSeal('cinder'), streams('flame'), streams('corona'), streams('flare')],
   anim: 'point',
+  pose(player, _def, action) { action.yaw = player.shotHeading(player.castPoint, player.aim); },
   hits(rawDef) {
     const def = rawDef as Def;
     return [
@@ -71,14 +76,14 @@ const skill: InstantSkill = {
     spawnProjectile({
       pos: origin, dir, speed: def.speed, radius: 0.5, life: def.range / def.speed,
       color: def.color, glow: 12, by: player, judged: new Set(), mesh: orb.mesh,
-      trail: { color: def.color, colorEnd: def.trailEnd, size: 0.6, rate: 120, life: 0.45 },
+      trail: { color: def.trailEnd, colorEnd: 0x821600, size: 0.3, rate: 76, life: 0.33 },
       tick: (proj, dt) => orb.tick(proj.pos, proj.vel, dt),
       onHit: (target, proj) => end(proj.pos, target as Enemy, proj.vel),
       // (spent, or into a prop or the wall: it bursts there all the same)
       onExpire: (proj) => end(proj.pos, null, proj.vel),
       onProp: (_o, proj) => { end(proj.pos, null, proj.vel); return true; },
     });
-    // a flare and a ring of fire off the crystal as it leaves
+    // a flare of fire off the crystal as it leaves
     burst(origin, { count: 22, color: def.color, colorEnd: def.trailEnd, speed: 3.5, life: 0.35, size: 0.34, gravity: 0 });
     burst(origin, { count: 10, color: 0xfff0c0, colorEnd: def.color, speed: 1.2, life: 0.2, size: 0.45, gravity: 0 });
     sfx.cinder();

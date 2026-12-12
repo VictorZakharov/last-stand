@@ -13,7 +13,7 @@ import { initRenderer, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, s
 import { CAMERA, COOP } from './data/balance';
 import { START_SPOTS, YARD_DUMMIES, YARD_DUMMY_FACING, biomeOfHour, inHall, type VillageObject } from './data/village';
 import { initInput, updateInputRay, endInputFrame, input, isDown, wasPressed, wantPointerLock, pointerLocked, onPointerLockLost, escapeSpentOnLock, releaseInput } from './core/input';
-import { initAudio, sfx } from './core/audio';
+import { initAudio, setCombatPaused, sfx } from './core/audio';
 import { InputDelivery } from './core/inputDelivery';
 import { keyDeliveryDelay } from './core/keyDelivery';
 import { updateMusic, type MusicWanted } from './core/music';
@@ -996,6 +996,8 @@ function openPause(open: boolean) {
   G.menuOpen = open;
   G.paused = open && !isCoop();
   G.player.idle = hallOpen() || (open && isCoop());
+  // Pointer lock can be lost just as the tab stops getting frames.
+  setCombatPaused(G.paused);
   showPause(open);
 }
 
@@ -1620,6 +1622,8 @@ function frame(timestamp: number): void {
   if (revealed) { updateTouch(dt); handleGlobalKeys(); syncView(); }
   framePart('input and view');
   joinWhenShown();
+  // Photo mode, reports and returning to the village can bypass openPause.
+  setCombatPaused(G.paused);
   updateMusic(dt, musicWanted());
   framePart('music');
   const t0 = perfClock.now();

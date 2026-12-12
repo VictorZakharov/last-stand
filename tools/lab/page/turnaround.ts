@@ -5,7 +5,9 @@
 // hero is rebuilt against such a sheet (the mage's, Codex's realistic render of him), judged part by part beside it
 // from the same side, where in a biome the forest's ferns and its light hid what he wore. Each picture says how many
 // triangles and meshes he is drawn with.
-import { boundsOf, Box3, LitMaterial, Material, Mesh, Node, Vec3, Vec3Tuple, World } from './sceneApi.ts';
+import { everyLayer } from '../../../src/ui/kit/panelLayers';
+import type { KitLooks } from '../../../src/core/materials';
+import { Color, HemisphereLight, DirectionalLight, boundsOf, Box3, LitMaterial, Material, Mesh, Node, Vec3, Vec3Tuple, World } from './sceneApi.ts';
 import type { Lab, Fixture, Report, Pictured, Tile } from './lab';
 import { cameraOn, countsOf, shoot, studio, type Shot } from './studio';
 
@@ -18,6 +20,8 @@ export interface TurnaroundOptions {
   canary?: boolean;
   /** list his triangles by part too: each shown mesh by the joint it hangs from and its material */
   parts?: boolean;
+  /** Neutral, camera-relative light and no worn or emitted glow. */
+  plain?: boolean;
 }
 
 /** The joint a mesh hangs from: the nearest of its ancestors that is one of the hero's joints, by its name there. */
@@ -85,6 +89,10 @@ const LEAST_DRAWN = 0.02;
 
 /** The hero's model taken out of the world into `scene`, standing at its middle facing +z; `back` puts it back. */
 function intoStudio(lab: Lab, scene: World): { root: Node; back: () => void } {
+  // The batched parts live outside the model tree. Put them back before moving it to the studio.
+  lab.player.heroAsOne.pause();
+  const shown = everyLayer().map(([, panel]) => panel).filter((panel) => panel.styled.display !== 'none');
+  for (const panel of shown) panel.show(false);
   const root = lab.model.root;
   const parent = root.parent;
   // (his own place under the player's object, which carries where he stands and his facing, is kept)
@@ -93,7 +101,9 @@ function intoStudio(lab: Lab, scene: World): { root: Node; back: () => void } {
   return {
     root,
     back: () => {
+      for (const panel of shown) panel.show(true);
       parent?.add(root);
+      lab.player.heroAsOne.resume();
       root.updateMatrixWorld(true);
     },
   };
@@ -156,24 +166,69 @@ async function referenceRow(reference: NonNullable<TurnaroundOptions['reference'
   });
 }
 
+/** Reference photos keep his actual albedo, even on the hand that usually glows. The staff's orbiting
+ * ribbons are pure light. Keep them in the cost, leave them out of the picture. */
+function plainPhoto(scene: World, root: Node): () => void {
+  for (const child of scene.children) {
+    if (child instanceof HemisphereLight) {
+      child.intensity = 2.5;
+      child.groundColor.set(0x9e9692);
+    }
+    if (child instanceof DirectionalLight) child.intensity *= 1.35;
+  }
+  const colours = new Map<Color, Color>(), hidden: Mesh[] = [];
+  const dark = (colour: Color): void => {
+    if (!colours.has(colour)) colours.set(colour, colour.clone());
+    colour.setScalar(0);
+  };
+  const lights = new Map<LitMaterial, number>();
+  root.traverseVisible((node) => {
+    if (!(node instanceof Mesh)) return;
+    for (const m of [node.material].flat()) {
+      if (!(m instanceof LitMaterial)) continue;
+      const kit = (m as { kitLooks?: KitLooks }).kitLooks;
+      if (kit) {
+        dark(kit.aura.value);
+        dark(kit.rim.value);
+      }
+      if (node.userData.sitAnimated && !node.castShadow && m.roughness === 1) hidden.push(node);
+      if (lights.has(m)) continue;
+      lights.set(m, m.emissiveIntensity);
+      m.emissiveIntensity = 0;
+      m.needsUpdate = true;
+    }
+  });
+  for (const mesh of hidden) mesh.visible = false;
+  return () => {
+    for (const mesh of hidden) mesh.visible = true;
+    for (const [colour, saved] of colours) colour.copy(saved);
+    for (const [m, value] of lights) {
+      m.emissiveIntensity = value;
+      m.needsUpdate = true;
+    }
+  };
+}
+
 /** The hero as he stands, pictured in the studio from each of `VIEWS`, beside the reference's panels. */
 export async function turnaround(lab: Lab, options: TurnaroundOptions): Promise<Report> {
   await lab.setup(options.fixture);
-  const scene = studio();
+  const scene = studio(!!options.plain);
   const lines: string[] = [];
   const problems: string[] = [];
   const moments: Pictured[] = [];
   const placed = intoStudio(lab, scene);
+  const { triangles, meshes } = countsOf(placed.root);
+  const parts = options.parts ? partsOf(lab, placed.root, triangles) : [];
+  const restore = options.plain ? plainPhoto(scene, placed.root) : null;
   try {
     const shots: Shot[] = VIEWS.map((view) => ({
       name: view.name,
       camera: cameraOn(frameOf(lab, placed.root, view), view.from),
     }));
     const { tiles, least } = await shoot(lab, scene, shots);
-    const { triangles, meshes } = countsOf(placed.root);
     const counts = `${triangles.toLocaleString('en')} triangles in ${meshes} meshes shown`;
     lines.push(`${lab.player.cls.id}: ${counts}`);
-    if (options.parts) lines.push(...partsOf(lab, placed.root, triangles));
+    lines.push(...parts);
     if (least < LEAST_DRAWN) problems.push(`the hero covers ${(least * 100).toFixed(1)}% of a picture: not drawn`);
     moments.push({ label: `${lab.player.cls.id} as he stands`, tiles, notes: [counts] });
     if (options.reference) {
@@ -187,6 +242,7 @@ export async function turnaround(lab: Lab, options: TurnaroundOptions): Promise<
       else lines.push(read);
     }
   } finally {
+    restore?.();
     placed.back();
   }
   return { text: lines.join('\n'), problems, moments };

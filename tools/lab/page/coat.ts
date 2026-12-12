@@ -10,7 +10,7 @@ import { Geometry, Mesh, Node, Vec3 } from './sceneApi.ts';
 import * as armor from '../../../src/entities/models/armor';
 import type { WeaponStyle } from '../../../src/loot/loadout';
 import type { Joints } from '../../../src/entities/models/rig';
-import type { Lab, Report } from './lab';
+import type { Fixture, Lab, Report } from './lab';
 
 /** The cloth's rest (models/armor.ts `CLOTH_REST`, #590), or none in a tree from before it. */
 interface ClothRest { on: boolean; rested: number; laid: number }
@@ -54,6 +54,7 @@ async function restReport(lab: Lab, rate: number, from: { rested: number; laid: 
 
 /** What `lab coat` takes. */
 export interface CoatOptions {
+  view?: Fixture['view'];
   gear?: WeaponStyle;
   weapon?: string;
   /** how long he stands (s) */
@@ -206,7 +207,7 @@ export async function coat(lab: Lab, options: CoatOptions): Promise<Report> {
 
 /** He stands at `rate` Hz, every frame of his cloth followed. */
 async function standAt(lab: Lab, options: CoatOptions, rate: number): Promise<Report> {
-  await lab.setup({ at: [14, 17], facing: 0, gear: options.gear, weapon: options.weapon, wear: ['helm', 'chest'] });
+  await lab.setup({ at: [14, 17], facing: 0, view: options.view, gear: options.gear, weapon: options.weapon, wear: ['helm', 'chest'] });
   const clock = window.__labClock;
   const wasFrame = clock.frame;
   clock.frame = frameMs(rate);

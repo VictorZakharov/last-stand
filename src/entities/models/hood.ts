@@ -280,6 +280,23 @@ export class HoodCloth {
     this.meshes.push(mesh);
   }
 
+  // A glance rotates the shoulders in head space. Waiting a full 30 Hz tick then makes the
+  // capelet jump a centimetre. Check just three places on the hem, relative to the head, so
+  // walking across the ground or turning the whole body doesn't wake the cloth.
+  private readonly lastBody = new Mat4();
+  private hemMoved(): boolean {
+    const body = this.o.body;
+    if (!body) return false;
+    _m.copy(this.o.joint.matrixWorld).invert().multiply(body.joint.matrixWorld);
+    for (let q = 1; q <= 3; q++) {
+      const i = (this.n - this.W + Math.round(q * (this.W - 1) / 4)) * 3;
+      _a.set(this.restBody[i], this.restBody[i + 1], this.restBody[i + 2]);
+      _b.copy(_a).applyMatrix4(this.lastBody);
+      if (_a.applyMatrix4(_m).distanceToSquared(_b) > 0.004 ** 2) return true;
+    }
+    return false;
+  }
+
   private afarCadence = 0;
   private afarDt = 0;
 
@@ -287,12 +304,14 @@ export class HoodCloth {
 
   /** Step the cloth (after the skeleton is posed, its world matrices current) and write it into the meshes. */
   update(dt: number): void {
+    const { joint, body } = this.o;
+    joint.updateWorldMatrix(true, false);
     if (dt > 0 && !this.needsReset) {
       if (isDrapeAfar()) {
         this.afarCadence += dt;
         this.afarDt += dt;
-        if (this.afarCadence < 1 / 30) return;
-        this.afarCadence = Math.min(this.afarCadence - 1 / 30, 1 / 30);
+        if (this.afarCadence < 1 / 30 && (this.afarDt < STEP * 0.75 || !this.hemMoved())) return;
+        this.afarCadence = Math.max(0, Math.min(this.afarCadence - 1 / 30, 1 / 30));
         dt = this.afarDt;
         this.afarDt = 0;
       } else if (this.afarDt > 0 || this.afarCadence > 0) {
@@ -304,8 +323,8 @@ export class HoodCloth {
       this.afarDt = 0;
       this.afarCadence = 0;
     }
-    const { joint } = this.o, n = this.n, T = this.tgt;
-    joint.updateWorldMatrix(true, false);
+    const n = this.n, T = this.tgt;
+    if (body) this.lastBody.copy(joint.matrixWorld).invert().multiply(body.joint.matrixWorld);
     const e = joint.matrixWorld.elements;
     this.place();
     _p.set(e[12], e[13], e[14]);

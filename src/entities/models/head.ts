@@ -97,7 +97,25 @@ function gridFor(name: FaceId): HeadGrid {
 }
 
 /** the skin on its grid: uvs follow the grid, so the paint (painted on the same grid) lines up */
-function skinGeometry(g: HeadGrid): Geometry {
+// A sparse ray grid starts turning inwards a row before it disappears
+// inside the collar. Match the two surfaces to the same elliptical normal
+// where they meet, fading back to the jaw and tendons on either side.
+function neckNormals(geo: Geometry, F: FaceShape, offset: number) {
+  const [rx, rz] = F.neckCol!;
+  const p = geo.attributes.position, n = geo.attributes.normal, v = new Vec3(), radial = new Vec3();
+  for (let i = 0; i < p.count; i++) {
+    const y = (p.getY(i) - offset) / HEAD_MM;
+    if (y > 5 || y < -62) continue;
+    const x = p.getX(i) / HEAD_MM, z = p.getZ(i) / HEAD_MM + ORIGIN.z - (F.neckBack ?? -8);
+    const d = Math.abs(y - neckSeam(z / (Math.hypot(x, z) || 1)));
+    if (d > 21) continue;
+    radial.set(x / (rx * rx), 0, z / (rz * rz)).normalize();
+    v.fromBufferAttribute(n, i).lerp(radial, sm(21, 14, d)).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+}
+
+function skinGeometry(g: HeadGrid, who: FaceId): Geometry {
   const W = g.nu + 1, n = W * (g.nv + 1), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), p = new Vec3();
   for (let j = 0; j <= g.nv; j++) for (let i = 0; i <= g.nu; i++) {
     const k = j * W + i;
@@ -116,6 +134,7 @@ function skinGeometry(g: HeadGrid): Geometry {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   weldNormals(geo, W);
+  if (who === 'mage') neckNormals(geo, FACES[who], 0);
   return geo;
 }
 
@@ -309,7 +328,7 @@ export function headShapes(who: FaceId, o: HeadStyle = {}): HeadShapes {
   const key = `${who}:${o.hair ?? 'bare'}${o.crop ? '+crop' : ''}:${heroDetail()}`;
   const shaded = !!L.eyeShade, earAo = L.ao ?? 0, rng = mulberry(7), skullC = toGroup(0, 128, -12);
   const surface = surfaceOf(g);
-  const skin = once(`${key}:skin`, () => skinGeometry(g));
+  const skin = once(`${key}:skin`, () => skinGeometry(g, who));
   const eye = once(`${key}:eye`, eyeGeometry);
   const lashes = shaded ? null : once(`${key}:lashes`, () => lashGeometry(F, shaded));
   const ears = [1, -1].map((s) => once(`${key}:ear${s}`, () => earGeometry(s, F, earAo)));
@@ -522,7 +541,7 @@ export function* headSteps(
 
   // --- eyes: glossy balls in the sockets behind the lids, and lashes along the upper lids
   // (a deep-set eye's shine softer: a sharp one on a dark iris reads as a marble)
-  const eyeMat = kit.std({ map: eyeMap(F.iris, LOOKS[who].eyeShade), roughness: LOOKS[who].eyeShade ? 0.2 : 0.08 });
+  const eyeMat = kit.std({ map: eyeMap(F.iris, LOOKS[who].eyeShade), roughness: who === 'mage' ? 0.135 : LOOKS[who].eyeShade ? 0.2 : 0.08 });
   const shaded = !!LOOKS[who].eyeShade, lash = kit.std({ color: shaded ? 0x2e2016 : 0x1c120c, roughness: 0.9, side: DoubleSide });
   const eyes: Mesh[] = [];
   const eg = shapes.eye;
@@ -549,7 +568,7 @@ export function* headSteps(
   // hanging apart read as a wig's fringe)
   const capK = o.hair === 'mane' ? 1.8 : 1.3;
   const hk = o.hair === 'loose' || o.hair === 'mane' || o.hair === 'short' ? 2.4 : 2.1, hairCol = new Color().setRGB(L.hair[0] * hk, L.hair[1] * hk, L.hair[2] * hk, SRGBColorSpace);
-  const cards = kit.std({ color: hairCol, map: strandMap(true), alphaTest: 0.35, alphaToCoverage: true, side: DoubleSide, roughness: o.hair === 'loose' ? 0.72 : o.hair === 'short' ? 0.78 : 0.62, vertexColors: true });
+  const cards = kit.std({ color: hairCol, map: strandMap(true), alphaTest: 0.35, alphaToCoverage: true, side: DoubleSide, roughness: who === 'mage' ? 0.49 : o.hair === 'loose' ? 0.72 : o.hair === 'short' ? 0.78 : 0.62, vertexColors: true });
   bothSidesOut(cards);
   const hair: Mesh[] = [];
   const skullC = toGroup(0, 128, -12);
@@ -612,7 +631,7 @@ export function* headSteps(
     const m = (o as Mesh).material as Material | undefined;
     const shade = m?.userData.shade as { value: Vec4 } | undefined;
     if (!m || !shade) return;
-    shade.value.set(depth, full, gone, 6);
+    shade.value.set(depth, full, gone, who === 'mage' ? 0 : 6);
     noteChanged(m);
   });
   // (each material's colour as built, from the face's hair: the cards `hk` times it, the cap `capK` times, the tufts 1.2)
@@ -1444,7 +1463,7 @@ export function buildNeck(neckJoint: Node, kit: MaterialKit, who: FaceId, len: n
         ? neckCord(Math.abs(Math.sin(a)) * rx, yf, (F.neckBack ?? -8) + Math.cos(a) * rz, F)
         : 3 * up * Math.exp(-(((ang - lerp(0.45, 1.3, t)) / 0.28) ** 2));
       // (under a column neck's seam, wholly)
-      const adam = 5 * up * Math.exp(-((a / 0.3) ** 2)) * (C ? Math.exp(-(((yf + 62) / 12) ** 2)) : Math.exp(-(((t - 0.55) / 0.16) ** 2)));
+      const adam = (who === 'mage' ? 2 : 5) * up * Math.exp(-((a / 0.3) ** 2)) * (C ? Math.exp(-(((yf + 62) / 12) ** 2)) : Math.exp(-(((t - 0.55) / 0.16) ** 2)));
       pos.push(Math.sin(a) * (rx + scm + cross) * HEAD_MM, y, (cz + Math.cos(a) * (rz + scm + adam + cross)) * HEAD_MM);
       posN.push(Math.sin(a) * (rx + scm) * HEAD_MM, y, (cz + Math.cos(a) * (rz + scm + adam)) * HEAD_MM);
       // (moving with the head from a little below the seam, as the head's skin there does; bending under that)
@@ -1459,9 +1478,15 @@ export function buildNeck(neckJoint: Node, kit: MaterialKit, who: FaceId, len: n
   g.computeVertexNormals();
   weldNormals(g, W);
   g.setAttribute('position', floats(pos, 3));
+  if (who === 'mage') neckNormals(g, F, len);
   // (a column neck's share of the head's motion, round it: the two skins stay matched at the seam as the head turns)
   if (C) g.setAttribute('skinK', floats(share, 1));
   const mat = plainSkin(kit, who);
+  // Use the same byte values as the face's sRGB paint at the join.
+  if (who === 'mage') {
+    const [r, g, b] = LOOKS[who].skin.map(c => Math.round(c * PLAIN_SKIN * 255) / 255);
+    mat.color.setRGB(r, g, b, SRGBColorSpace);
+  }
   mat.roughness = LOOKS[who].ao ? 0.88 : 0.6;
   const meshes = headJoint ? new Sculpt().skin(g, mat, neckJoint, headJoint, len * 0.35, len).build() : [part(g, mat, neckJoint)];
   // (named, so a probe or a tool can find it: tools/lab neck)

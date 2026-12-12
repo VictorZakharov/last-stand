@@ -36,7 +36,7 @@ export interface StormArcOpts {
 const ARRIVE = { least: 0.16, most: 0.55 };
 // (a narrow glow: at 3.2 times the core and brighter, a full charge's arc was a white blob a third of a metre
 // across from above, its jags lost in it, and a sixteenth of the screen went past the light budget, `lab cast`)
-const GLOW_WIDE = 2.4;
+const GLOW_WIDE = 2.8;
 /** a point of its path every this far (m), within these counts */
 const STEP = 0.55, POINTS = { least: 8, most: 40 };
 /** the arc is its full width from this far off the camera (m), and never thinner than this share of it */
@@ -56,7 +56,8 @@ interface Strand {
   glow: Mesh;
 }
 
-const _view = new Vec3(), _side = new Vec3(), _p = new Vec3(), _q = new Vec3(), _r = new Vec3(), _o = new Vec3();
+const _view = new Vec3(), _side = new Vec3(), _p = new Vec3(), _o = new Vec3();
+const crawled = Array.from({ length: POINTS.most + 1 }, () => new Vec3());
 
 /** A jagged path from `a` to `b`, its ends in place. */
 function path(a: Vec3, b: Vec3, wander: number): Vec3[] {
@@ -86,31 +87,45 @@ function ribbon(count: number): Geometry {
 
 /** The strand's points this frame (crawled about their rest by `crawl`), laid as a ribbon `wide` across turned to the
  *  camera, drawn as far as `shown` of its length. */
-function lay(strand: Strand, mesh: Mesh, wide: number, shown: number, t: number, crawl: number): void {
-  const pos = mesh.geometry.attributes.position as Attribute, pts = strand.rest, n = pts.length;
-  const at = (i: number, out: Vec3): Vec3 => {
-    const ph = strand.phase[i], ends = i === 0 || i === n - 1 ? 0 : 1;
-    return out.copy(pts[i]).add(_o.set(Math.sin(t * CRAWL.rate + ph), Math.sin(t * CRAWL.rate * 0.8 + ph * 1.7) * 0.6, Math.cos(t * CRAWL.rate * 1.1 + ph * 0.6)).multiplyScalar(crawl * ends));
-  };
-  for (let i = 0; i < n; i++) {
-    at(i, _p);
-    _side.subVectors(at(Math.min(i + 1, n - 1), _q), at(Math.max(i - 1, 0), _r)).cross(_view);
+function lay(strand: Strand, wide: number, shown: number, t: number, crawl: number): void {
+  const core = strand.core.geometry, glow = strand.glow.geometry;
+  const pos = core.attributes.position as Attribute, halo = glow.attributes.position as Attribute;
+  const pts = strand.rest, n = pts.length;
+  const last = Math.floor(shown * (n - 1));
+  // The coloured sheath and white leader use exactly the same moving spine.
+  // Stop one tangent ahead of the visible end.
+  for (let i = 0; i <= Math.min(last + 1, n - 1); i++) {
+    const ph = strand.phase[i];
+    crawled[i].copy(pts[i]);
+    if (i && i < n - 1) crawled[i].addScaledVector(_o.set(Math.sin(t * CRAWL.rate + ph),
+      Math.sin(t * CRAWL.rate * 0.8 + ph * 1.7) * 0.6, Math.cos(t * CRAWL.rate * 1.1 + ph * 0.6)), crawl);
+  }
+  for (let i = 0; i <= last; i++) {
+    const center = crawled[i];
+    _side.subVectors(crawled[Math.min(i + 1, n - 1)], crawled[Math.max(i - 1, 0)]).cross(_view);
     // (tapering to its far end; and thinner the nearer the eye, to `NEAR.least` of its width: a ribbon as wide in
     // the world at the staff's head as out at the foe was a slab across the view through the eyes, `lab cast`)
-    const near = Math.min(1, Math.max(NEAR.least, _p.distanceTo(G.camera.position) / NEAR.full));
-    _side.setLength(wide * near * (1 - 0.55 * (i / (n - 1))));
-    pos.setXYZ(i * 2, _p.x + _side.x, _p.y + _side.y, _p.z + _side.z);
-    pos.setXYZ(i * 2 + 1, _p.x - _side.x, _p.y - _side.y, _p.z - _side.z);
+    const near = Math.min(1, Math.max(NEAR.least, center.distanceTo(G.camera.position) / NEAR.full));
+    const k = i / (n - 1);
+    const pulse = Math.max(0, 1 - Math.abs(shown - k) * 7) * (shown < 1 ? 1 : 0);
+    const band = 0.85 + 0.15 * Math.cos(k * 27 - t * 24);
+    _side.setLength(wide * near * (1 - 0.55 * k) * (band + 0.85 * pulse));
+    pos.setXYZ(i * 2, center.x + _side.x, center.y + _side.y, center.z + _side.z);
+    pos.setXYZ(i * 2 + 1, center.x - _side.x, center.y - _side.y, center.z - _side.z);
+    _side.multiplyScalar(GLOW_WIDE + 1.2 * pulse);
+    halo.setXYZ(i * 2, center.x + _side.x, center.y + _side.y, center.z + _side.z);
+    halo.setXYZ(i * 2 + 1, center.x - _side.x, center.y - _side.y, center.z - _side.z);
   }
-  pos.needsUpdate = true;
-  mesh.geometry.setDrawRange(0, Math.max(0, Math.floor(shown * (n - 1))) * 6);
+  pos.needsUpdate = halo.needsUpdate = true;
+  core.setDrawRange(0, last * 6);
+  glow.setDrawRange(0, last * 6);
 }
 
 /** An arc from `from` to `to`: travelling there, then staying. */
 export function stormArc(from: Vec3, to: Vec3, opts: StormArcOpts): Effect {
   const { color, width = 0.05, speed = 30, linger = 0.6, jag = 0.4, forks = 2, intensity = 3 } = opts;
   const arrive = Math.min(ARRIVE.most, Math.max(ARRIVE.least, from.distanceTo(to) / speed));
-  const coreMat = additive(0xffffff, intensity), glowMat = additive(color, intensity * 0.4, 0.5);
+  const coreMat = additive(0xffffff, intensity), glowMat = additive(color, intensity * 0.6, 0.5);
   coreMat.depthWrite = glowMat.depthWrite = false;
   const group = new Node();
   group.name = 'Storm arc';
@@ -127,10 +142,21 @@ export function stormArc(from: Vec3, to: Vec3, opts: StormArcOpts): Effect {
   const main = strand(from, to, jag, width, 0, 1);
   for (let i = 0; i < forks; i++) {
     // (a fork leaves a point of the arc and runs on a way, bent off its line)
-    const k = rand(0.2, 0.85), at = main.rest[Math.round(k * (main.rest.length - 1))];
-    const on = _p.subVectors(to, from).normalize().multiplyScalar(rand(0.8, 1.8));
+    const k = 0.17 + 0.66 * (i + rand(0.1, 0.9)) / forks, at = main.rest[Math.round(k * (main.rest.length - 1))];
+    const on = _p.subVectors(to, from).normalize().multiplyScalar(rand(0.9, 2.1));
     const end = at.clone().add(on).add(new Vec3(rand(-1, 1), rand(-0.6, 0.5), rand(-1, 1)));
-    strand(at.clone(), end, jag * 0.6, width * 0.5, k, rand(0.35, 0.6));
+    // Separate the forks laterally, including in the over-the-shoulder view.
+    // A vertical return stroke has almost no horizontal tangent. Fan
+    // those branches across the sky instead of stacking them on its core.
+    const side = (i % 2 ? -1 : 1) * (0.38 + 0.32 * jag);
+    if (Math.abs(on.y) > Math.hypot(on.x, on.z)) {
+      end.x += side * 2.7;
+      end.z += Math.sin(i * 2.4) * 1.6;
+    } else {
+      end.x += on.z * side;
+      end.z -= on.x * side;
+    }
+    strand(at.clone(), end, jag * 0.72, width * 0.54, k, rand(0.54, 0.82));
   }
   G.scene.add(group);
   const spark = col(0xffffff, 3), sparkEnd = col(color, 1.5);
@@ -149,13 +175,12 @@ export function stormArc(from: Vec3, to: Vec3, opts: StormArcOpts): Effect {
         const left = Math.max(0, 1 - stayed / s.fade), wide = s.wide * (0.35 + 0.65 * left) * (arrived ? 1 + 0.5 * Math.exp(-(t - arrive) * 18) : 1);
         s.core.visible = s.glow.visible = left > 0 && shown > 0;
         if (!s.core.visible) continue;
-        lay(s, s.core, wide, shown, t, jag * CRAWL.by);
-        lay(s, s.glow, wide * GLOW_WIDE, shown, t, jag * CRAWL.by);
+        lay(s, wide, shown, t, jag * CRAWL.by);
       }
       // (eased out, a slow shimmer over it: never a blink)
       const fade = 1 - stayed, lit = fade * fade * (0.88 + 0.12 * Math.sin(t * 9));
       coreMat.opacity = Math.max(0, lit);
-      glowMat.opacity = Math.max(0, 0.5 * lit);
+      glowMat.opacity = Math.max(0, 0.61 * lit);
       // sparks thrown off along it while it stays
       const want = (arrived ? 26 * fade : 40) * dt, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
       for (let i = 0; i < n; i++) {

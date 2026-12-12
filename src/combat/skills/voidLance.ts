@@ -1,7 +1,8 @@
 // Void Lance: channeled piercing beam. The hand first draws a portal in the air (a spark tracing a
 // circle that opens into turning rune rings); only once it is open does the lance pour out of it.
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import {
-  AdditiveBlending, Color, DoubleSide, Geometry, LookMaterial, Mat4, Mesh, Vec2, Vec3,
+  AdditiveBlending, Color, DoubleSide, floats, Geometry, LookMaterial, Mat4, Mesh, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { nearGlow } from '../../core/materials';
@@ -15,16 +16,16 @@ import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
 import { armsScale, seenFromArms, viewMode } from '../../core/renderer';
 import { eyesPortal } from '../../core/eyesEffects';
-import { rand } from '../../util';
+import { damp, rand } from '../../util';
 import { hurtProp, PROP_DAMAGE } from '../../world/destructible';
 import { yardAimBlocked, yardBinds } from '../../game/yardBounds';
-import { yardClearance, YARD_FADE } from '../../data/village';
+import { yardClearance, YARD, YARD_FADE } from '../../data/village';
 import type { Obstacle } from '../../types';
 import type { ChannelSkill, Needs } from './types';
 import type { LightSlot } from '../../fx/lights';
 import { addField } from '../../entities/corpse';
 import { GRAVITY, type Field } from '../../entities/ragdoll';
-import { queryFoeRay } from '../../world/foeGrid';
+import { queryFoeRadius, queryFoeRay } from '../../world/foeGrid';
 
 const _lanceFoes: Enemy[] = [];
 
@@ -38,6 +39,7 @@ interface LanceState {
   strands: Mesh[]; strandMat: LookMaterial;
   lightA: LightSlot; lightB: LightSlot;
   tick: number; t: number;
+  spill: number;
   /** the beam is out (the portal finished opening) */
   firing: boolean;
   /** where the portal and the lance take the hand to be (the fingertips' middle, eased), once it's been read */
@@ -104,40 +106,58 @@ const REACH_OUT = 45;
 const HAND_FOLLOW = 14;
 const REACH_BACK = 40;
 
-/** the lance's outline along its length ([share of its length, share of its width]), as the skill's icon draws a
- *  lance: thin from the palm through the portal, widening over its first third (swelling at once out of the
- *  portal, its shell stood round the view through the eyes as a dome), narrowing down its shaft to a head that
- *  widens and comes to a point, never wider than the width it strikes (from play: "make the beam more
- *  interesting, not just straight cylinder") */
-const LANCE: [number, number][] = [
-  [0, 0.45], [0.03, 1], [0.9, 0.85], [1, 0.04],
-];
-const beamGeo = lanceGeometry();
+// A thin, continuous needle surrounded by three independently moving
+// streamers. Keep the first half metre clear of the glyph when viewed end-on.
+const spineGeo = shapes.lathe([
+  new Vec2(0.44, 0), new Vec2(0.74, 0.08), new Vec2(0.55, 0.38),
+  new Vec2(0.42, 0.83), new Vec2(1, 0.93), new Vec2(0.01, 1),
+], 8);
+const spineUV = spineGeo.attributes.uv;
+for (let i = 0; i < spineUV.count; i++) spineUV.setY(i, spineGeo.attributes.position.getY(i));
+
+// Each strip carries its edge and the distance along the lance in UV.
+// The shader winds it around the axis according to the actual reach.
+function lanceWings(): Geometry {
+  const points: number[] = [], uv: number[] = [], indices: number[] = [];
+  for (let lane = 0; lane < 3; lane++) {
+    const a = lane * Math.PI * 2 / 3;
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26, k = points.length / 3;
+      for (const side of [0, 1]) {
+        points.push(Math.sin(a) * (1 - side * 0.5), t, Math.cos(a) * (1 - side * 0.5));
+        uv.push(side, t);
+      }
+      if (i) indices.push(k - 2, k - 1, k, k, k - 1, k + 1);
+    }
+  }
+  const g = new Geometry();
+  g.setAttribute('position', floats(points, 3));
+  g.setAttribute('uv', floats(uv, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+const beamGeo = lanceWings();
 /** a strand of arcana from a fingertip to the portal's middle, 1 long up y: thin at the finger, thicker where
  *  the five meet (from play: "it should channel from fingers maybe, or smth, to give it volume") */
 const strandGeo = shapes.cylinder(1, 0.3, 1, 8, 1, true).translate(0, 0.5, 0);
 /** a strand's radius where the five meet (m) */
 const STRAND_R = 0.022;
 
-/** The lance's shell, 1 long up y and 1 in radius at its widest, its uv's v its share of the length. */
-function lanceGeometry(): Geometry {
-  const geometry = shapes.lathe(LANCE.map(([along, radius]) => new Vec2(radius, along)), 20);
-  const uv = geometry.attributes.uv, position = geometry.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, position.getY(i));
-  return geometry;
-}
 /** the portal's quad spans -1..1; its rim sits at RIM of that */
 const portalGeo = shapes.plane(2, 2);
 const RIM = 0.85;
 
-function beamMaterial(core: boolean): LookMaterial {
+function beamMaterial(part: 'wings' | 'needle' | 'finger'): LookMaterial {
   return effectLook(nearGlow(new LookMaterial({
-    uniforms: { uTime: { value: 0 }, uLen: { value: 10 }, uColor: { value: COLOR.clone() }, uCore: { value: core ? 1 : 0 }, uFade: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uLen: { value: 10 }, uColor: { value: COLOR.clone() }, uPart: { value: part === 'wings' ? 0 : part === 'needle' ? 1 : 2 }, uFade: { value: 0 },
+      uEyes: { value: 0 }, uYard: { value: 0 } },
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
   })), 'lance-beam', BEAM_HOOKS, {
     numbers(u, out) {
-      out[0] = num(u, 'uTime'); out[1] = num(u, 'uLen'); out[2] = num(u, 'uCore'); out[3] = num(u, 'uFade');
+      out[0] = num(u, 'uTime'); out[1] = num(u, 'uLen'); out[2] = num(u, 'uPart'); out[3] = num(u, 'uFade');
       rgb(u, 'uColor', out, 4);
+      out[7] = num(u, 'uEyes'); out[8] = num(u, 'uYard');
     },
   });
 }
@@ -146,15 +166,67 @@ function beamMaterial(core: boolean): LookMaterial {
 const BEAM_HOOKS = /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   (*v).c0 = vec4f(normalize((*v).axis_y), 0.0);
+  if (m.c[0].z < 0.5) {
+    let uv = (*v).uv;
+    let time = m.c[0].x;
+    let len = m.c[0].y;
+    let eyes = m.c[1].w;
+    // Give the first turn more of the strip's vertices in first person.
+    let along = mix(uv.y, uv.y * (0.55 + 0.45 * uv.y), eyes);
+    let d = along * len;
+    let lane = normalize((*v).position.xz);
+    let seed = lane.x * 2.1 + lane.y;
+    // Peel away from the spine, cross it, then converge at the point.
+    let reach = smoothstep(0.0, mix(1.1, 0.5, eyes), d) * (1.0 - smoothstep(0.87, 1.0, along));
+    let wave = 0.5 + 0.5 * sin(d * 1.5 - time * 3.1 + seed);
+    let eddy = sin(d * 3.4 - time * 4.0 + seed);
+    let r = 0.045 + reach * (0.55 + wave * 0.36 + 0.06 * eddy - uv.x * (0.28 + 0.31 * wave));
+    let twist = along * min(17.0, 1.1 * len + 3.0) - time * 2.3 + eddy * 0.16 + uv.x * 0.52;
+    let turn = vec2f(cos(twist), sin(twist));
+    // Seen end-on, keep the leading turn close to the needle.
+    let taper = mix(1.0, 0.54 + 0.46 * smoothstep(0.0, 3.0, d), eyes);
+    let p = r * taper * (lane * turn.x + vec2f(-lane.y, lane.x) * turn.y);
+    (*v).position = vec3f(p.x, along, p.y);
+    (*v).uv.y = along;
+    (*v).c0 = vec4f(seed, lane.x, wave, 0.0);
+  }
 }
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let time = m.c[0].x;
   let len = m.c[0].y;
   let core = m.c[0].z;
-  let fade = m.c[0].w;
+  var fade = m.c[0].w;
+  let eyes = m.c[1].w;
+  if (m.c[2].x > 0.5) {
+    // yardClearance at this fragment. A distant fence mustn't dim the entire beam.
+    let delta = in.world.xz - vec2f(${YARD.x}, ${YARD.z});
+    let basis = vec2f(${Math.cos(YARD.turn)}, ${Math.sin(YARD.turn)});
+    let local = vec2f(dot(delta, vec2f(basis.x, -basis.y)), dot(delta, basis.yx));
+    let inside = vec2f(${YARD.halfX}, ${YARD.halfZ}) - abs(local);
+    fade *= smoothstep(-${YARD_FADE}, 0.0, min(inside.x, inside.y));
+  }
   let color = m.c[1].rgb;
-  // (how far across the tube this point is, seen from the camera: \`lanceFres\`)
+  let uv = in.uv;
+  let along = uv.y * len;
+  if (core < 0.5) {
+    // A fine hot cutting edge, a translucent torn vane and a second thread
+    // of light running towards the tip. Dark gaps show through to the scene.
+    let seed = in.c0.x;
+    let noise = fx_noise2(vec2f(uv.x * 3.2 + seed, along * 1.55 - time * 6.0));
+    let cut = 1.0 - smoothstep(0.02, 0.23, abs(uv.x - 0.13));
+    let thread = 1.0 - smoothstep(0.01, 0.11, abs(uv.x - 0.69 - noise * 0.2));
+    let crest = smoothstep(0.32, 0.82, noise + 0.28 * in.c0.z);
+    let veil = (1.0 - uv.x) * (0.18 + 0.44 * noise);
+    let base = mix(vec3f(0.34, 0.10, 1.0), vec3f(0.02, 0.96, 0.87), smoothstep(-0.85, 0.52, in.c0.y));
+    let glow = base * (veil + cut * 1.55 + thread * crest) + color * (0.7 * cut * crest);
+    let ends = smoothstep(0.0, mix(0.52, 0.12, eyes), along) * (1.0 - smoothstep(0.89, 1.0, uv.y));
+    let a = fade * ends * (0.38 + 0.62 * crest);
+    let filament = (cut + 0.65 * thread) * (0.45 + crest);
+    (*s).base = vec4f((glow + eyes * (base + color * 0.45) * filament * 2.2) * a * fx_near(in.depth), a);
+    (*s).fog = 0.0;
+    return true;
+  }
   let axis = normalize(in.c0.xyz);
   let v = normalize(g.cam_pos.xyz - in.world);
   let across = v - axis * dot(v, axis);
@@ -164,23 +236,26 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let lr = length(around);
   var fres = 1.0;
   if (l > 1e-3 && lr > 1e-3) { fres = abs(dot(around / lr, across / l)); }
-  let uv = in.uv;
-  let along = uv.y * len;
-  let flow = fx_noise2(vec2f(uv.x * 10.0, along * 1.4 - time * 14.0)) * 0.6
-    + fx_noise2(vec2f(uv.x * 22.0, along * 3.0 - time * 22.0)) * 0.4;
-  let ends = smoothstep(0.0, select(0.06, 0.03, core > 0.5), uv.y) * (1.0 - smoothstep(0.97, 1.0, uv.y));
-  let body = pow(fres, select(1.2, 2.5, core > 0.5));
-  let wind = fract(uv.x * 2.0 + along * 0.4 - time * 0.5);
-  let ribbon = smoothstep(0.0, 0.12, wind) * (1.0 - smoothstep(0.2, 0.42, wind));
-  let wind2 = fract(-uv.x * 3.0 + along * 0.55 - time * 0.35);
-  let thread = smoothstep(0.0, 0.05, wind2) * (1.0 - smoothstep(0.07, 0.14, wind2));
-  let rings = pow(0.5 + 0.5 * sin(along * 1.6 - time * 9.0), 10.0);
-  let hot = mix(color, vec3f(1.0), 0.75 * pow(fres, 6.0)) * 1.4;
-  let c = select(color * (0.2 + flow * 0.7 + ribbon * 1.5 + thread * 1.3 + rings * 1.0),
-    hot * (1.0 + rings * 0.2), core > 0.5);
-  let shell = 0.18 + flow * 0.4 + ribbon * 0.7 + thread * 0.5 + rings * 0.6;
-  let a = body * ends * select(shell, 1.0, core > 0.5) * fade;
-  (*s).base = vec4f(c * a * fx_near(in.depth), a);
+  let ends = smoothstep(0.0, mix(0.03, 0.04 / max(len, 0.01), eyes), uv.y) * (1.0 - smoothstep(0.97, 1.0, uv.y));
+  if (core > 1.5) {
+    // The five fingertip strands keep the original casting light.
+    let rings = pow(0.5 + 0.5 * sin(along * 1.6 - time * 9.0), 10.0);
+    let hot = mix(color, vec3f(1.0), 0.75 * pow(fres, 6.0)) * 1.4;
+    let a = pow(fres, 2.5) * ends * fade;
+    (*s).base = vec4f(hot * (0.78 + rings * 0.36) * a * fx_near(in.depth), a);
+  } else {
+    let pulse = smoothstep(0.62, 1.0, sin(along * 2.1 - time * 6.5));
+    let edge = mix(vec3f(0.04, 0.31, 0.8), color, fres * fres);
+    let light = mix(edge, vec3f(0.89, 1.0, 0.96), pow(fres, 14.0));
+    let a = ends * fade * fres * (0.79 + 0.21 * pulse);
+    var hot = light * (1.1 + 0.35 * pulse);
+    if (eyes > 0.5) {
+      let stream = 0.5 + 0.5 * sin(12.0 * fres + along * 3.2 - time * 7.5);
+      let spine = smoothstep(0.90, 1.0, fres);
+      hot += light * (0.9 + 4.4 * spine) + vec3f(0.05, 1.0, 0.93) * (0.9 + 2.0 * stream * stream);
+    }
+    (*s).base = vec4f(hot * a * fx_near(in.depth), a);
+  }
   (*s).fog = 0.0;
   return true;
 }
@@ -248,7 +323,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let sw = fx_noise2(vec2f(u * 6.0 + r * 5.0 - time * 1.5, r * 7.0 - time * 2.0));
   let inner = (sw * sw * 0.08 + exp(-r * r * 60.0) * 0.45) * k2 * (1.0 - smoothstep(0.3, R, r));
   let spark = mix(color, vec3f(1.0, 0.98, 0.85), 0.25);
-  let c = spark * rim * 1.4 + color * runes * 1.8 + color * inner * 1.0;
+  let spiral = abs(sin(3.0 * a + 10.0 * r + 1.4 * sw - time * 2.8));
+  let arms = (1.0 - smoothstep(0.03, 0.27, spiral)) * smoothstep(0.08, 0.3, r)
+    * (1.0 - smoothstep(0.48, 0.79, r)) * k2;
+  let c = spark * rim * 1.4 + color * runes * 1.8 + color * inner + vec3f(0.28, 0.52, 1.1) * arms;
   (*s).base = vec4f(c * fade * fx_near(in.depth), 1.0);
   (*s).fog = 0.0;
   return true;
@@ -268,12 +346,12 @@ const skill: ChannelSkill<LanceState> = {
     ...(def.both ? [{ per: 'tick', base: def.both.damage * TICK, rate: 1 / TICK, type: 'arcane' as const, note: 'from both hands, with no staff' }] : []),
   ],
   channel: true,
-  warm: () => [new Mesh(beamGeo, beamMaterial(false)), new Mesh(portalGeo, portalMaterial())],
+  warm: () => [warmSeal('void'), new Mesh(beamGeo, beamMaterial('wings')), new Mesh(portalGeo, portalMaterial())],
   // (the yard's fence holds its start: aimed outside it, nothing starts)
   canStart: (player) => !yardAimBlocked(player.aim.x, player.aim.z),
   start(player, rawDef) {
-    const outerMat = beamMaterial(false), coreMat = beamMaterial(true), portalMat = portalMaterial();
-    const outer = new Mesh(beamGeo, outerMat), core = new Mesh(beamGeo, coreMat), portal = new Mesh(portalGeo, portalMat);
+    const outerMat = beamMaterial('wings'), coreMat = beamMaterial('needle'), portalMat = portalMaterial();
+    const outer = new Mesh(beamGeo, outerMat), core = new Mesh(spineGeo, coreMat), portal = new Mesh(portalGeo, portalMat);
     outer.frustumCulled = core.frustumCulled = portal.frustumCulled = false;
     // (named for what reads the scene: the lab's `cast` says which of them lit a flash)
     outer.name = 'Void Lance: beam';
@@ -281,7 +359,7 @@ const skill: ChannelSkill<LanceState> = {
     portal.name = 'Void Lance: portal';
     outer.visible = core.visible = false;
     G.scene.add(outer, core, portal);
-    const strandMat = beamMaterial(true);
+    const strandMat = beamMaterial('finger');
     const strands = Array.from({ length: 10 }, () => new Mesh(strandGeo, strandMat));
     for (const strand of strands) {
       strand.frustumCulled = false;
@@ -292,7 +370,7 @@ const skill: ChannelSkill<LanceState> = {
     const opens = rawDef.opening ?? 0;
     const beam: Beam = { on: false, x: 0, y: 0, z: 0, dx: 0, dz: 1, len: 0, w: 0 };
     return {
-      outer, core, portal, outerMat, coreMat, portalMat, strands, strandMat, tick: 0, t: 0, firing: false, reach: 0, hand: new Vec3(), held: false, beam,
+      outer, core, portal, outerMat, coreMat, portalMat, strands, strandMat, tick: 0, t: 0, spill: 1, firing: false, reach: 0, hand: new Vec3(), held: false, beam,
       stopHum: opens > 0 && !player.quiet ? sfx.lanceCharge(opens) : undefined, calm: addField(carry(beam)), judged: new Set(),
       // a glow at the hand and a pool where it hits, a few metres across: green light washed over a wide
       // circle of ground reads as a haze round the whole cast
@@ -381,7 +459,22 @@ const skill: ChannelSkill<LanceState> = {
       strand.scale.set(wide, Math.max(0.001, long), wide);
       st.strandMat.uniforms.uLen.value = long;
     });
-    st.lightA.peak = 2 + 5 * open;
+    // A foe passing through the portal can fill the view, alternately catching the
+    // point light and hiding it. Ease the spill off before contact, keeping the ray lit.
+    if (eyes) {
+      queryFoeRadius(origin.x, origin.z, 2.5, _lanceFoes);
+      let space = 2.5;
+      for (const foe of _lanceFoes) {
+        const gap = Math.hypot(foe.pos.x - origin.x, foe.pos.z - origin.z) - foe.radius;
+        space = Math.min(space, gap);
+      }
+      _lanceFoes.length = 0;
+      const clear = Math.max(0, (space - 0.8) / 1.7);
+      st.spill = damp(st.spill, 0.08 + 0.92 * clear * clear, 9, dt);
+    } else st.spill = 1;
+    // Through the eyes the portal is close enough to burn a bright green
+    // stripe into the forearm. Keep its reflected light on the fingers.
+    st.lightA.peak = (2 + 5 * open) * st.spill * (eyes ? 0.085 : 1);
 
     if (!st.firing) {
       // sparks thrown off the tracing head, falling away
@@ -401,11 +494,11 @@ const skill: ChannelSkill<LanceState> = {
       if (open < 1) return;
       // open: the lance bursts out of the portal
       st.firing = true;
+      spellSeal('void', player.pos, 0x5dffa8, 1.35);
       st.outer.visible = st.core.visible = true;
       st.stopHum?.();
       st.stopHum = player.quiet ? undefined : sfx.lance();
       burst(origin, { count: 18, color: 0x5dffa8, speed: 5, life: 0.35, size: 0.22, gravity: 2 });
-      st.lightB.peak = 10;
     }
     const ft = st.t - opens;
 
@@ -424,8 +517,8 @@ const skill: ChannelSkill<LanceState> = {
     const edge = G.arena.radius + 1;
     for (let k = 0; k < 20 && Math.hypot(from.x + _dir.x * len, from.z + _dir.z * len) > edge; k++) len *= 0.95;
     // (the yard's fence holds its reach: it ends within the fade band past the fence, never popping beyond it)
-    let yardFade = 1;
-    if (yardBinds()) {
+    const yard = yardBinds();
+    if (yard) {
       const ex = from.x + _dir.x * len, ez = from.z + _dir.z * len;
       const clear = yardClearance(ex, ez);
       if (clear <= -YARD_FADE) {
@@ -438,11 +531,9 @@ const skill: ChannelSkill<LanceState> = {
         }
         len = lo;
       }
-      const endClear = yardClearance(from.x + _dir.x * len, from.z + _dir.z * len);
-      yardFade = endClear >= 0 ? 1 : Math.max(0, (endClear + YARD_FADE) / YARD_FADE);
     }
 
-    const fadeIn = Math.min(1, ft / 0.12) * (0.25 + 0.75 * yardFade);
+    const fadeIn = Math.min(1, ft / 0.12);
     // it bursts out wide and settles
     // (its width breathes about once a second: at 4.8 times a second, seen along its length in third person, its
     // light in a sixteenth of the screen swung a tenth of white each way, 3 flashes in a second in the forest,
@@ -456,16 +547,19 @@ const skill: ChannelSkill<LanceState> = {
     st.reach = st.reach < len ? Math.min(len, st.reach + REACH_OUT * dt) : Math.max(len, st.reach - REACH_BACK * dt);
     _end.copy(from).addScaledVector(_dir, st.reach);
     const drawn = Math.max(0.01, _end.distanceTo(origin));
-    for (const [m, mat, scale] of [[st.outer, st.outerMat, w * glow], [st.core, st.coreMat, w * 0.36 * glow]] as const) {
+    for (const [m, mat, scale] of [[st.outer, st.outerMat, w * glow], [st.core, st.coreMat, w * (eyes ? 0.34 : 0.29) * glow]] as const) {
       m.position.copy(origin);
       m.quaternion.setFromUnitVectors(_up, way);
       m.scale.set(scale, drawn, scale);
       mat.uniforms.uTime.value = G.time;
       mat.uniforms.uLen.value = drawn;
       mat.uniforms.uFade.value = fadeIn;
+      mat.uniforms.uEyes.value = eyes ? 1 : 0;
+      mat.uniforms.uYard.value = yard ? 1 : 0;
     }
     Object.assign(st.beam, { on: true, x: from.x, y: from.y, z: from.z, dx: _dir.x, dz: _dir.z, len, w });
     st.lightB.light.position.copy(_end);
+    st.lightB.peak = 10 * Math.min(1, st.spill + drawn / 3);
 
     // sparks streaming along the beam: few and small, since a dense stream of soft particles smears
     // into a haze round it

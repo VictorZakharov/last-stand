@@ -430,6 +430,20 @@ const SCENES: Record<string, Scene> = {
     cues: [{ at: 0, sound: ['thread'], keep: 'beam' }, { at: THREAD_HELD, stop: 'beam' }],
     held: [1, THREAD_HELD],
   },
+  maelstrom: {
+    what: 'Maelstrom rising, revolving and sinking',
+    cues: [{ at: 0, sound: ['maelstrom'], args: [4.5], keep: 'spin' }, { at: 4.5, stop: 'spin' }],
+    held: [0.5, 3.5],
+  },
+  starfall: {
+    what: 'Starfall, all three crystals falling and striking',
+    cues: [{ at: 0, sound: ['starfallCall'] },
+      ...[0, 1, 2].map(i => ({ at: 0.38 + i * 0.14, sound: ['starfallImpact'] }))],
+  },
+  veilstep: {
+    what: 'Veilstep across nine metres, leaving and reforming',
+    cues: [{ at: 0, sound: ['veilstep'], args: [0.3] }],
+  },
   ...WARRIOR,
   ...RANGER,
   ...DENIED,

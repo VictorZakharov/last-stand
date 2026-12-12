@@ -70,16 +70,16 @@ function shareOver(above: number, span: { from: number; to: number }): number {
 }
 
 /** how far along the bare chain a point `above` the wrist is: its roll's and its bend's shares together */
-function bareShare(above: number): number {
-  return (shareOver(above, ROLL) + shareOver(above, BEND)) / 2;
+function bareShare(above: number, bend = BEND): number {
+  return (shareOver(above, ROLL) + shareOver(above, bend)) / 2;
 }
 
 /** `tube` (in the forearm's space, of length `foreL`) told how far along a wrist's bare chain (`Wrist.bare`) each of its
  *  points is, for `Sculpt.skinChain` */
-export function forearmRolled(tube: Geometry, foreL: number): Geometry {
+export function forearmRolled(tube: Geometry, foreL: number, bend = BEND): Geometry {
   const p = tube.attributes.position;
   if (!p) return tube;
-  const shares = Float32Array.from({ length: p.count }, (_, i) => bareShare(foreL + p.getY(i)));
+  const shares = Float32Array.from({ length: p.count }, (_, i) => bareShare(foreL + p.getY(i), bend));
   tube.setAttribute('skinK', new Attribute(shares, 1));
   return tube;
 }
@@ -109,15 +109,16 @@ export function bareRings(rings: [number, number, number][], foreL: number): [nu
 
 /** where along the forearm (m above the wrist) the bare chain is `share` of the way, and its roll's and bend's shares
  *  there: the joints' turns, so a point between two is blended as it lies */
-function bareJointAt(share: number): { roll: number; bend: number } {
-  let high = ROLL.from, low = Math.min(ROLL.to, BEND.to) - 0.001;
+function bareJointAt(share: number, bend = BEND) {
+  let high = ROLL.from, low = Math.min(ROLL.to, bend.to) - 0.001;
   for (let step = 0; step < 30; step++) {
     const middle = (high + low) / 2;
-    if (bareShare(middle) < share) high = middle;
+    if (bareShare(middle, bend) < share) high = middle;
     else low = middle;
   }
   const above = (high + low) / 2;
-  return { roll: shareOver(above, ROLL), bend: shareOver(above, BEND) };
+  const amount = shareOver(above, bend);
+  return { roll: shareOver(above, ROLL), bend: amount, pivot: bend === BEND ? 0 : above * (1 - amount) };
 }
 
 /** A wrist's joints on the forearm: a quarter, half, three quarters and all of the turn of the hand as it's drawn. */
@@ -131,7 +132,7 @@ export interface Wrist {
 }
 
 /** the part-turned joints of a hand's wrist (`left`, its side; `middle` of its turns about its length, deg: `blendTurn`) */
-export function wristOf(hand: Node, left: boolean, middleDeg = left ? -135 : 135): Wrist {
+export function wristOf(hand: Node, left: boolean, middleDeg = left ? -135 : 135, bend = BEND): Wrist {
   const forearm = hand.parent!;
   const axis = hand.position.clone().normalize();
   const middle = new Quat().setFromAxisAngle(axis, Maths.degToRad(middleDeg));
@@ -143,7 +144,8 @@ export function wristOf(hand: Node, left: boolean, middleDeg = left ? -135 : 135
   });
   const whole = new Quat();
   const middleRad = Maths.degToRad(middleDeg);
-  let bare: { part: Node; roll: number; bend: number }[] | null = null;
+  let bare: { part: Node; roll: number; bend: number; pivot: number }[] | null = null;
+  const tangent = axis.clone();
   const roll = new Quat(), swing = new Quat(), rest = new Quat(), rolled = new Quat();
   /** the bare joints turned: the hand's roll about the forearm's length (the way round nearer `middle`, as
    *  `blendTurn`) and the swing left of it, each by its share */
@@ -157,6 +159,12 @@ export function wristOf(hand: Node, left: boolean, middleDeg = left ? -135 : 135
     for (const joint of bare!) {
       joint.part.quaternion.slerpQuaternions(rest, swing, joint.bend).multiply(rolled.setFromAxisAngle(axis, angle * joint.roll));
       joint.part.position.copy(hand.position);
+      // Move the pivot up the bone for the long casting bend. With all
+      // sections pivoting at the heel, the forearm bows out above it.
+      if (joint.pivot && joint.bend) {
+        tangent.copy(axis).applyQuaternion(joint.part.quaternion).sub(axis);
+        joint.part.position.addScaledVector(tangent, joint.pivot);
+      }
     }
   };
   return {
@@ -165,7 +173,7 @@ export function wristOf(hand: Node, left: boolean, middleDeg = left ? -135 : 135
       bare ??= Array.from({ length: BARE_JOINTS }, (_, i) => {
         const made = joint(forearm, hand.position.x, hand.position.y, hand.position.z);
         made.name = `bare${left ? 'L' : 'R'}${i + 1}`;
-        return { part: made, ...bareJointAt((i + 1) / BARE_JOINTS) };
+        return { part: made, ...bareJointAt((i + 1) / BARE_JOINTS, bend) };
       });
       return [forearm, ...bare.map((made) => made.part)];
     },

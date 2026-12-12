@@ -7,7 +7,7 @@ import {
 } from './sceneApi.ts';
 import type { Lab, Tile } from './lab';
 import { G } from '../../../src/state';
-import { frameRect } from '../../../src/core/renderer';
+import { frameRect, overFrame } from '../../../src/core/renderer';
 import { drawRust } from '../../../src/engine';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { PLAIN_GRADE, type Grade } from '../../../src/engine/globals';
@@ -126,6 +126,10 @@ async function drawnTile(scene: World, camera: PerspectiveCamera): Promise<Image
   for (;;) {
     const unready = PIPELINES.unready;
     withoutParticles(() => {
+      // Clear the retained HUD just as sceneApart does. Otherwise the wave banner
+      // and skill bar also enter the empty frame used to measure the backdrop.
+      overFrame.labels(false);
+      overFrame.hidePanels();
       const host = G.renderer;
       drawRust(scene, camera, G.time, frame.width, frame.height, host, STUDIO_GRADE);
     });

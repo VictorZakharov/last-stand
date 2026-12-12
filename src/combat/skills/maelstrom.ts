@@ -1,10 +1,12 @@
 // Maelstrom: a roaming firestorm that pulls enemies in and lashes them with lightning (its look: fx/firestorm.ts).
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Maths, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { hurtPropsIn, PROP_DAMAGE } from '../../world/destructible';
 import { addEffect, lightning } from '../../fx/effects';
 import { Firestorm, warmFirestorm } from '../../fx/firestorm';
+import { mark, scorchMark } from '../../fx/marks';
 import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
 import type { InstantSkill, Needs } from './types';
@@ -60,7 +62,7 @@ function whirl(pos: Vec3, vel: Vec3, radius: number, strength: () => number): Fi
 const skill: InstantSkill = {
   anim: 'cast',
   hits: (def) => [{ per: 'tick', base: (def.damage ?? 0) * TICK, rate: 1 / TICK, type: 'lightning', note: `for ${def.duration} s` }],
-  warm: warmFirestorm,
+  warm: () => [...warmFirestorm(), warmSeal('vortex')],
   cast(player, rawDef, target) {
     const def = rawDef as Needs<'damage' | 'radius' | 'duration' | 'speed' | 'pull'>;
     const dir = new Vec3(target.x - player.pos.x, 0, target.z - player.pos.z);
@@ -73,7 +75,12 @@ const skill: InstantSkill = {
     const light = flash({ color: FIRE, intensity: 0, distance: 10, life: 1, hold: def.duration, follow: () => new Vec3(pos.x, storm.group.position.y + LIGHT_Y, pos.z) });
     const hush = sfx.maelstrom(def.duration);
     storm.burst(pos.x, pos.z);
+    spellSeal('vortex', pos, FIRE, def.radius * 0.85);
 
+    // Stamp the trail by distance, after the yard and arena have constrained the
+    // centre. A storm pinned against a fence leaves just one patch there.
+    const spacing = def.radius * 0.58;
+    let ashX = 0, ashZ = 0, burnt = false;
     let t = 0, tick = 0, lash = LASH_EVERY, strength = 0;
     const vel = dir.clone().multiplyScalar(def.speed);
     const calm = addField(whirl(pos, vel, def.radius, () => strength));
@@ -99,6 +106,15 @@ const skill: InstantSkill = {
         storm.update(dt, pos.x, pos.z, Math.max(0.15, grow), fade * yardFade);
         light.peak = LIGHT * fade * yardFade;
         strength = fade * yardFade;
+        if (strength > 0.6 && (!burnt || Math.hypot(pos.x - ashX, pos.z - ashZ) >= spacing)) {
+          burnt = true;
+          ashX = pos.x;
+          ashZ = pos.z;
+          const floor = { x: ashX, z: ashZ };
+          scorchMark(floor, { size: def.radius * 1.9, opacity: 0.93, life: 8, fade: 3 });
+          mark(floor, { kind: 'crack', size: def.radius * 0.8, colour: 0xd74514,
+            strength: 0.52, glow: 0.52, life: 2.3, fade: 1.9 });
+        }
 
         // pull
         queryFoeRadius(pos.x, pos.z, def.radius * 1.6, _pullFoes);

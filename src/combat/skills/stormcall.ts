@@ -2,6 +2,8 @@
 // lightning leaps from the orb to the aim and bursts there. The longer it was held the harder it strikes and the
 // wider it reaches, and a quick tap still looses a spark. The foe at its middle is dazed for `duration` s, those
 // round it for less the further out they stand; elites and bosses aren't dazed.
+import { streams } from '../../fx/mageStreams';
+import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import { Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy, dazeEnemy } from '../damage';
@@ -46,7 +48,13 @@ const _to = new Vec3(), _at = new Vec3();
 const charged = new WeakSet<object>();
 
 const skill: InstantSkill = {
+  warm: () => [warmSeal('storm'), streams('charge')],
   anim: 'point',
+  pose(player, _def, action) {
+    // A held draw has no finite cast duration until released.
+    action.yaw = player.shotHeading(player.castPoint, player.aim);
+    action.draw = player.charge?.share ?? 0;
+  },
   hits(rawDef) {
     const def = rawDef as Def;
     return [{
@@ -59,11 +67,24 @@ const skill: InstantSkill = {
   charging(player, rawDef, k, dt) {
     const def = rawDef as Def;
     const cast = player.casting;
-    if (cast && !charged.has(cast) && !player.quiet) {
+    if (cast && !charged.has(cast)) {
       charged.add(cast);
-      // (its gathering heard until it's let go or cut short: watched, as nothing says a cast ended)
-      const hush = sfx.stormCharge(def.draw);
-      if (hush) addEffect({ update: () => { if (!cast.fired && player.casting === cast) return true; hush(); return false; }, dispose() {} });
+      const hush = player.quiet ? undefined : sfx.stormCharge(def.draw);
+      const forks = streams('charge', 0);
+      G.scene.add(forks);
+      addEffect({
+        update(dt) {
+          if (cast.fired || player.casting !== cast) return false;
+          const power = player.charge?.share ?? 0;
+          forks.position.copy(player.castPoint);
+          forks.scale.setScalar(0.36 + power * 0.84);
+          forks.rotation.y += dt * (2 + 4 * power);
+          forks.rotation.z = Math.sin(cast.t * 7) * 0.42;
+          forks.material.opacity = Math.sqrt(power) * (player.eyes ? 0.47 : 0.94);
+          return true;
+        },
+        dispose() { hush?.(); G.scene.remove(forks); forks.material.dispose(); },
+      });
     }
     // sparks drawn in round the orb, more the fuller the charge
     const tip = player.castPoint, want = (6 + 30 * k) * dt;
@@ -114,13 +135,19 @@ const skill: InstantSkill = {
 /** The strike landing at `at` as its arc arrives: its burst, and its damage and daze on the foes round it. */
 function land(player: Player, def: Def, power: number, at: Vec3, strike: Vec3, middle: Enemy | null): void {
   const { damage, radius } = stormAt(def, power);
+  if (power > LIT_FROM) {
+    spellSeal('storm', at, def.color, radius);
+    // A charged hit draws a forked return stroke up from the point of contact.
+    const sky = strike.clone().add(new Vec3(-0.65, 3 + 4 * power, 0.4));
+    stormArc(strike, sky, { color: 0x646cff, width: 0.037, speed: 42, linger: 0.68, jag: 0.55, forks: 3 });
+  }
   // a crown of arcs thrown up and out of the strike, the more and the further the fuller the charge: what's seen
   // of it from every view, through the eyes above all
   const crown = Math.round(CROWN.least + (CROWN.most - CROWN.least) * power);
   for (let i = 0; i < crown; i++) {
     const a = (i + rand(0, 1)) / crown * Math.PI * 2, far = (CROWN.reach[0] + (CROWN.reach[1] - CROWN.reach[0]) * power) * rand(0.6, 1);
-    const tip = new Vec3(strike.x + Math.cos(a) * far * 0.7, strike.y + far * rand(0.5, 1), strike.z + Math.sin(a) * far * 0.7);
-    stormArc(strike.clone(), tip, { color: def.color, speed: 22, width: 0.012 + 0.012 * power, linger: 0.3 + 0.4 * power, jag: 0.22, forks: 0, intensity: 2 });
+    const tip = new Vec3(strike.x + Math.cos(a) * far, strike.y + far * rand(0.55, 1.12), strike.z + Math.sin(a) * far);
+    stormArc(strike.clone(), tip, { color: i % 2 ? 0x49efff : 0x7970ff, speed: 22, width: 0.012 + 0.015 * power, linger: 0.3 + 0.4 * power, jag: 0.22, forks: 0, intensity: 2 });
   }
   {
     shockwave(at, { color: def.color, intensity: 1 + power, from: 0.2, to: radius, life: 0.25 });
