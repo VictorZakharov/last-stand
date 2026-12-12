@@ -23,16 +23,24 @@ const NEEDED = ['plinth', 'plinth runes', 'robe', 'cloak', 'belt', 'clasp', 'sle
 /** the shots of each statue, from before it over the drop (the free camera): how far out from it (a share of its
  *  height), and how high on it the eye stands and looks (shares of its height, from its foot) */
 const SHOTS = [
-  { name: 'whole', out: 1.05, eye: 0.55, at: 0.5 },
-  // (round 23, Kenneth: the face carved in his hood, brow, nose, cheekbones, mouth and chin, its eyes sunk and lit)
-  { name: 'face', out: 0.3, eye: 0.87, at: 0.86 },
-  { name: 'close', out: 0.4, eye: 0.82, at: 0.76 },
+  { name: 'whole', out: 1.14, eye: 0.55, at: 0.52, angle: 0 },
+  { name: 'face', out: 0.29, eye: 0.87, at: 0.89, angle: 0 },
+  { name: 'close', out: 0.51, eye: 0.82, at: 0.79, angle: 0 },
+  { name: 'below', out: 0.54, eye: 0.53, at: 0.77, angle: 0.48 },
 ] as const;
 
 /** The triangles of a geometry or mesh. */
 function trianglesOf(mesh: Mesh): number {
   const geometry = mesh.geometry;
   return (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+}
+
+/** CPU geometry kept by the scene, counting each index and attribute buffer. */
+function bufferBytes(mesh: Mesh): number {
+  const { index, attributes } = mesh.geometry;
+  let bytes = index?.array.byteLength ?? 0;
+  for (const attribute of Object.values(attributes)) bytes += attribute.array.byteLength;
+  return bytes;
 }
 
 /** The parts the game's builder records, if this tree's walls have them (main's don't: an A/B reads its triangles). */
@@ -61,12 +69,17 @@ async function pictured(lab: Lab, mesh: Mesh, k: number): Promise<Pictured[]> {
   const out = new Vec3(-middle.x, 0, -middle.z).normalize();
   const shots: Pictured[] = [];
   for (const shot of SHOTS) {
-    const eye = new Vec3(middle.x + out.x * tall * shot.out, foot + tall * shot.eye, middle.z + out.z * tall * shot.out);
+    const angle = k === 0 ? shot.angle : -shot.angle;
+    const direction = out.clone().applyAxisAngle(new Vec3(0, 1, 0), angle);
+    const eye = middle.clone().addScaledVector(direction, tall * shot.out);
+    eye.y = foot + tall * shot.eye;
     const aim = new Vec3(middle.x, foot + tall * shot.at, middle.z);
     const dx = aim.x - eye.x, dy = aim.y - eye.y, dz = aim.z - eye.z;
     placeFreeCam(eye, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
     await lab.step(6);
-    shots.push(await lab.screen(`trialstatues-warden-${k}-${shot.name}`, [`warden ${k}, ${shot.name}, from before him`]));
+    const width = Math.min(innerWidth, Math.round(innerHeight * (shot.name === 'whole' ? 0.65 : 1.1)));
+    const frame = { x: (innerWidth - width) / 2, y: 0, width, height: innerHeight };
+    shots.push(await lab.screen(`trialstatues-warden-${k}-${shot.name}`, [`warden ${k}, ${shot.name}`], frame));
   }
   return shots;
 }
@@ -87,7 +100,12 @@ export async function trialStatues(lab: Lab, options: TrialStatuesOptions): Prom
       problems.push(`warden ${k}: not in the chamber`);
       continue;
     }
-    lines.push(`warden ${k}: ${trianglesOf(mesh)} triangles`);
+    const eyes = group.getObjectByName(`warden ${k} eyes`) as Mesh | undefined;
+    if (!eyes) problems.push(`warden ${k}: missing eyes`);
+    const meshes = eyes ? [mesh, eyes] : [mesh];
+    const total = meshes.reduce((count, part) => count + trianglesOf(part), 0);
+    const bytes = meshes.reduce((count, part) => count + bufferBytes(part), 0);
+    lines.push(`warden ${k}: ${trianglesOf(mesh)} body triangles, ${total} with eyes, ${bytes} geometry bytes`);
     const own = parts?.[k];
     if (own) {
       lines.push(`warden ${k}'s parts: ${Object.entries(own).map(([name, n]) => `${name} ${n}`).join(', ')}`);
