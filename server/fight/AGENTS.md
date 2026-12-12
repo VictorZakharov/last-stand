@@ -27,7 +27,10 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   (`open`), which takes it while its headroom allows and answers yes, or no with the reason, which the host's game
   says (its own game then runs the fights, as without the box). A room taken is a worker of its own
   (`room.worker.mjs`, its heap held as `lab fight` holds it). Run as the deploy's process it serves `/health` (its
-  rooms, its cores' share, whether it would take one), and with no token takes nothing and says so. `startService`
+  rooms, its cores' share, whether it would take one), and with no token takes nothing and says so. A deploy starts
+  the new service beside the old (Dokci's start-first): the relay lets the newer in and closes the older's socket
+  (`replaced`), and the older then stays off the relay and only finishes its rooms (`replaced` in its health), or the
+  two took the relay from each other every 2 s (`test/service.test.mjs`, on a real relay). `startService`
   runs it in-process for the lab (`emptyS`, `faults.admitAll`: the canary).
 - `room.worker.mjs`: one room's fight, the server's build's `openPeer` (`src/headless/fightPeer.ts`) joined to the
   room through the relay as its server's peer (`&fs=1`, the token its first word), stepped at 30 Hz in steps of at

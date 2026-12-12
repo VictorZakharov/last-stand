@@ -20,6 +20,8 @@ const ROOM_WORKER = `${HERE}room.worker.mjs`;
 const ROOM_LIMITS = { maxYoungGenerationSizeMb: 8, maxOldGenerationSizeMb: 96 };
 /** how soon a lost socket to the relay is tried again (ms) */
 const AGAIN_MS = 2000;
+/** how the relay closes a service's socket when a newer one proves itself (server/relay/fights.mjs) */
+export const REPLACED = { code: 1000, reason: 'replaced' };
 
 /** The cores and memory this process may use: its container's share (cgroup v2), else the machine's. */
 export function machine() {
@@ -50,6 +52,8 @@ export async function startService({
   const rooms = new Map();
   let ws = null;
   let closed = false;
+  /** a newer service took the relay: this one only finishes its rooms */
+  let replaced = false;
   let opened;
   const open = new Promise((resolve) => { opened = resolve; });
   const now = () => performance.now() / 1000;
@@ -101,8 +105,16 @@ export async function startService({
       try { m = JSON.parse(String(event.data)); } catch { return; }
       if (m.t === 'open' && typeof m.room === 'string') take(m.room, m.ask);
     });
-    socket.addEventListener('close', () => {
+    socket.addEventListener('close', (event) => {
       if (ws !== socket || closed) return;
+      // (a newer service took the relay from this one: a deploy starts the new one beside it, Dokci's start-first.
+      // Trying again would take the relay back, the two pushing each other off till this one stops; it keeps its
+      // rooms, whose workers have sockets of their own, and takes no new one)
+      if (event.code === REPLACED.code && event.reason === REPLACED.reason) {
+        replaced = true;
+        log('replaced on the relay by a newer service: finishing my', rooms.size, 'rooms');
+        return;
+      }
       setTimeout(connect, AGAIN_MS);
     });
     socket.addEventListener('error', () => {});
@@ -114,6 +126,7 @@ export async function startService({
     /** what it holds now: its rooms, its cores' share, whether it would take one more */
     state: () => ({
       rooms: rooms.size,
+      replaced,
       cores: headroom.cores,
       share: headroom.cpuShare(now()),
       admits: headroom.admit(now(), usedMb()),

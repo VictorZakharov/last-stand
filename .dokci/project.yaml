@@ -99,6 +99,12 @@ spec:
           # Stopped before its replacement starts (not `replace: startFirst`): two copies can't share saves-data.
           # Each reads every account into memory at its start and writes accounts and saves as whole JSON files
           # (server/saves/store.mjs), so the old one's changes in the overlap would be lost or overwritten.
+      # Services with no route that start their replacement first too (Dokci ADR 0164). The fight service: a new one
+      # beside the old takes the relay from it, so a room asking for a dedicated server always finds one; the old one
+      # stays off the relay (server/fight/service.mjs) and its running fights end when it stops, as before. It mounts
+      # no volume.
+      startFirst:
+        - service: fight
       deploymentPolicy:
         requireManualApproval: false
   # Each open PR's preview, built by Dokci from its head (server/game-preview): the game at its own host,
