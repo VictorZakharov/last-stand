@@ -20,6 +20,7 @@ import { DECOR, DECOR_IDS, type DecorId } from '../data/decor';
 import { LEGAL } from '../data/legal';
 import { ChessGame, endingText, other, type Colour, type Ending, type Kind } from '../chess/rules';
 import { GHOST_LEVELS, ghostTakesDraw, type GhostLevel } from '../chess/ghost';
+import { GHOST_RATING, RATING, cleanRecord, freshRecord, rated, type Score } from '../chess/rating';
 import { CLASSES } from '../data/classes';
 import { applySettlement, cleanCurios, emptyStake, NO_STAKE, settle, STAKE_MOST, stakeProblem, type Stake } from '../chess/stakes';
 import { saveProfile } from '../loot/profile';
@@ -31,7 +32,7 @@ import { makeItem, newItemId, rarityOf } from '../loot/items';
 import { netLog } from './netlog';
 import { onMessages } from './messages';
 import { isHost } from './role';
-import { hostOf, partnersInTavern, selfId, sendPeer, session } from './session';
+import { hostOf, partnersInTavern, selfId, sendLook, sendPeer, session } from './session';
 import type { ClassDef, Item, Profile, StatKey } from '../types';
 
 /** Where a game stands: we asked and wait, we're asked, the stakes put up, under way, or over. */
@@ -58,6 +59,10 @@ export interface Match {
   claimed: boolean;
   /** what the game's end did to our stores, said, or null not settled yet */
   settled: string | null;
+  /** the partner's chess rating as the game began (chess/rating.ts; his look's, the start's where it says none) */
+  theirRating: number;
+  /** our rating before the game and after it, once a rated game's end has moved it (none: not rated, or not yet) */
+  rated: { from: number; to: number } | null;
 }
 
 /** the game at the table: ours now, or the last one, kept to show how it ended */
@@ -122,6 +127,7 @@ function fresh(id: string, withId: string, phase: MatchPhase): Match {
   return {
     id, with: withId, ghost: null, phase, me: null, game: new ChessGame(), mine: NO_STAKE, mineRev: 0, theirs: NO_STAKE, theirsRev: 0,
     ready: false, theirReady: false, draw: null, kept: null, claimed: false, settled: null,
+    theirRating: RATING.start, rated: null,
   };
 }
 
@@ -154,6 +160,7 @@ export function playGhost(level: GhostLevel): void {
   match = fresh(`ghost.${++made}`, '', 'playing');
   match.ghost = level;
   match.me = Math.random() < 0.5 ? 'w' : 'b';
+  match.theirRating = GHOST_RATING[level];
   changed();
 }
 
@@ -304,6 +311,30 @@ export function closeMatch(): void {
   }
 }
 
+/** Partner `id`'s chess rating, as his look says it (the start's where it says none: no rated game yet). */
+export const partnerRating = (id: string): number => session.peers.get(id)?.look?.cr ?? RATING.start;
+
+/** Our chess rating now (the start's before any rated game), and whether a rated game has moved it yet. */
+export function myRating(): { rating: number; rated: boolean } {
+  const rec = cleanRecord(G.profile.chess);
+  return { rating: rec?.rating ?? RATING.start, rated: !!rec?.games };
+}
+
+/** Game `m`'s end, won by `winner` (null: drawn), rated on the hero in play: against a partner or the Ghost, never
+ *  playing both sides (Kenneth: "when playing practice score not impacted"); saved, and our look sent again so the
+ *  room sees it. */
+function rateGame(m: Match, winner: Colour | null): void {
+  if ((!m.with && !m.ghost) || !m.me || m.rated) return;
+  const p = G.profile;
+  const before = cleanRecord(p.chess) ?? freshRecord();
+  const score: Score = !winner ? 0.5 : winner === m.me ? 1 : 0;
+  p.chess = rated(before, m.theirRating, score);
+  m.rated = { from: before.rating, to: p.chess.rating };
+  saveProfile(p, saveSlot());
+  if (session.status === 'hosting' || session.status === 'joined') sendLook();
+  netLog(`chess ${m.id} rated: ${before.rating} to ${p.chess.rating}`);
+}
+
 /** After a move or an end: over, our word to the host on how it ended. */
 function afterMove(): void {
   if (!match) return;
@@ -311,7 +342,10 @@ function afterMove(): void {
   if (e && match.phase === 'playing') {
     match.phase = 'over';
     match.draw = null;
-    if (match.ghost) match.settled = ghostPrize(match, e.winner);
+    if (match.ghost) {
+      rateGame(match, e.winner);
+      match.settled = ghostPrize(match, e.winner);
+    }
     else if (!match.with) match.settled = '';
     else if (!match.claimed) {
       match.claimed = true;
@@ -440,6 +474,7 @@ function go(m: Record<string, unknown>): void {
   }
   match.me = m.white === selfId() ? 'w' : 'b';
   match.phase = 'playing';
+  match.theirRating = partnerRating(match.with);
   match.kept = { profile: G.profile, slot: saveSlot() };
   stakeLocked.clear();
   for (const it of match.mine.items) stakeLocked.add(it.id);
@@ -451,6 +486,7 @@ function done(winnerRaw: unknown): void {
   if (!match || !match.claimed || match.settled !== null) return;
   const winner: Colour | null = winnerRaw === 'w' || winnerRaw === 'b' ? winnerRaw : null;
   const name = partnerName(match.with);
+  rateGame(match, winner);
   if (emptyStake(match.mine) && emptyStake(match.theirs)) match.settled = '';
   else if (!winner) match.settled = 'A draw: each stake stays with its owner.';
   else {
@@ -571,7 +607,9 @@ export function updateChessMatch(): void {
   // (the Ghost's game left behind with the tavern: over, nothing won or lost)
   if (match?.ghost && match.phase === 'playing' && !meHere()) {
     match.phase = 'over';
-    match.settled = `The game with the ${GHOST_LEVELS[match.ghost].name} ended: you left the tavern.`;
+    // (walked off from the Ghost's game: lost, as if resigned, so leaving can't keep a losing game off the rating)
+    if (match.me) rateGame(match, other(match.me));
+    match.settled = `The game with the ${GHOST_LEVELS[match.ghost].name} counts as lost: you left the tavern.`;
     changed();
   }
   if (match?.with && match.phase !== 'over') {

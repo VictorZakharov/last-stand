@@ -50,6 +50,7 @@ import { lookOf as heroLookOf, type HeroLook } from '../data/heroLooks';
 import { buildableLook, readyLook } from '../game/looks';
 
 import { PROTOCOL } from './protocol';
+import { cleanRecord } from '../chess/rating';
 import { setTavernLink } from './tavernLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
 import { stepNow } from '../core/steadySteps';
@@ -97,7 +98,18 @@ export interface Look {
   /** the player's best wave cleared, any battleground (the save's `records.bestWave`): Play together's party cards
    *  show it beside the gear's level (PROTOCOL 37) */
   best?: number;
+  /** the player's chess rating (chess/rating.ts), once a rated game has moved it: the inspect window shows it, and a
+   *  rated game with him is weighed against it */
+  cr?: number;
 }
+
+/** A partner's chess rating as his look says it, made sound (none: not said, or not a rating). */
+const cleanRating = (look: Look | null | undefined): void => {
+  if (!look || look.cr === undefined) return;
+  const r = cleanRecord({ rating: look.cr });
+  if (r) look.cr = r.rating;
+  else delete look.cr;
+};
 
 export type SessionStatus = 'off' | 'hosting' | 'joining' | 'joined' | 'failed';
 
@@ -265,6 +277,7 @@ export function invitedRoom(): string | null {
 
 export const myLook = (): Look => ({
   cls: G.profile.classId, eq: G.profile.equipped, av: portraitOf(G.player), hl: G.player.heroLook, best: G.profile.records.bestWave,
+  ...(G.profile.chess?.games ? { cr: G.profile.chess.rating } : {}),
 });
 
 /** A player's look as this game knows it: the local one's own, a partner's as its hello and look said it. */
@@ -583,6 +596,7 @@ function onHello(from: string, m: Record<string, unknown>): void {
   }
   const look = m.look as Look;
   legalGear(look?.eq, look?.best); // (gear over what honest play makes, cut down: loot/legal.ts, #1058)
+  cleanRating(look);
   const tag = cleanTag(typeof m.tag === 'string' ? m.tag : '');
   if (role.current === 'host') {
     // a new guest: a free slot, if the party has room (and no run is on: joining mid-run waits)
@@ -908,6 +922,7 @@ function onLook(from: string, look: Look): void {
   const peer = session.peers.get(from);
   if (!peer || !CLASSES[look.cls]) return;
   legalGear(look.eq, look.best);
+  cleanRating(look);
   peer.look = look;
   // a new class is a new character, and so is a new look (its head); new gear re-dresses the one there, a new hair
   // colour colours his hair (a uniform's)
