@@ -184,6 +184,14 @@ function take(job: Job, piece: Piece): void {
   allCome();
 }
 
+/** The pieces still to come, as the lab names them when its wait for them runs out (`stillLoading` in
+ *  kit/svgArt.ts): those wanted and those being made, by name and scale, and whether a wait to ask is set. */
+function piecesComing(): string {
+  const named = (jobs: Map<string, Job>): string => [...jobs.keys()].join(', ') || 'none';
+  return `the bottom bar's sculpted pieces: wanted ${named(wanted)}; being made ${named(making)}; `
+    + `${timer === null ? 'no' : 'a'} wait to ask set; the size ${sizeMoving() ? 'moving' : 'standing'}`;
+}
+
 /** Whoever waits for every piece asked for goes on, once none is wanted or being made any more. */
 function allCome(): void {
   if (wanted.size || making.size) return;
@@ -243,7 +251,14 @@ function ask(stood: boolean): void {
   // 8 to 20 ms of a core a frame, and each piece painted again on the page as it came, for scales gone a frame
   // later: #1236, "FPS drops to 30 if I resize aggressively"; `npm run stalls -- --scenario drag`)
   const moving = !stood && sizeMoving();
-  if (moving && !SCULPT_PLANT.whileMoving) return;
+  if (moving && !SCULPT_PLANT.whileMoving) {
+    // (asked again once the scale has stood its moment, as `want`'s wait asks: left to `want` alone, a piece that
+    // came while the size moved, at a scale already wanted, stranded the rest for good, none being made and no
+    // wait set, and whoever waited for every piece waited for ever: in the lab, whose clock stands still between
+    // its frames, `sizeMoving` stayed as it was for the whole of `lab.screen`'s wait, VictorZakharov/last-stand#1268)
+    if (timer === null) askOnceStood(SETTLE_MS);
+    return;
+  }
   if (moving) SCULPTED_MOVING.count++;
   send(next[0], next[1]);
 }
@@ -262,20 +277,25 @@ export function want(name: PieceName, ratio: number): void {
   const key = jobKey(job);
   const scale = keyOf(ratio);
   if (kept.get(scale)?.has(name) || coming.get(scale)?.has(name) || wanted.has(key) || making.has(key)) return;
-  if (!settled) waitsFor(new Promise<void>((resolve) => (settled = resolve)));
+  if (!settled) waitsFor(new Promise<void>((resolve) => (settled = resolve)), piecesComing);
   wanted.set(key, job);
-  if (timer !== null) clearTimeout(timer);
   // (a piece of no scale at all is asked for at once, and so is the rest with it; told by the one wanted now and
   // the wait it found: told by every piece wanted, each frame of a drag walked them all, `pieceAt` and `keyOf` some
   // 0.6 ms of it)
   timerFresh = timerFresh || !pieceAt(name, ratio);
   // (the canary's: the maker kept busy the drag long, whether or not a scale stood in it to start its chain)
   if (SCULPT_PLANT.whileMoving) ask(false);
+  askOnceStood(timerFresh ? 0 : SETTLE_MS);
+}
+
+/** The pieces wanted asked for once `ms` have gone with no new piece wanted: the scale has stood its moment. */
+function askOnceStood(ms: number): void {
+  if (timer !== null) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;
     timerFresh = false;
     ask(true);
-  }, timerFresh ? 0 : SETTLE_MS);
+  }, ms);
 }
 
 /** The bar is drawn at `ratio` pixels a px of the HUD from now on, and the set for `ahead` (the whole screen's,

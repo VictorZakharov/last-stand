@@ -5,7 +5,7 @@ import { drawnFor } from './press';
 import { onFrame, type Panel } from './panel';
 import { elementAt, seenThrough } from './forward';
 import { scrollRoom, scrollTo } from './scroll';
-export { picturesLoaded } from './svgArt';
+export { picturesLoaded, stillLoading } from './svgArt';
 import { labelsWaiting } from './panel';
 import { treesUnfinished } from './sheet';
 import { iconsWaiting } from './svgArt';

@@ -46,6 +46,11 @@ export async function fontsLoaded(): Promise<boolean> {
   return true;
 }
 
+/** The faces asked for and still loading, by `family weight` (`stillLoading` in svgArt.ts). */
+export function fontsLoading(): string[] {
+  return [...rules.keys()].filter((key) => !ready.has(key));
+}
+
 /** the faces a markup's text names: its `font-family`'s first family and its `font-weight`, each text's own */
 function facesOf(markup: string): Array<[string, number]> {
   const faces = new Map<string, [string, number]>();
