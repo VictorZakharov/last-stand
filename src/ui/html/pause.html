@@ -10,12 +10,14 @@
     </div>
     <div class="pb-rule"><i></i></div>
     <div class="pause-note hidden">Playing together, the game goes on: your hero stands still until you resume.</div>
-    <!-- three pages in one cell (ui/menus.ts pauseTab): the box keeps its size on each, the last one chosen first -->
+    <!-- the pages in one cell (ui/menus.ts pauseTab): the box keeps its size on each, the last one chosen first -->
     <div class="tabs pb-tabs" role="tablist">
       <button class="tab active" data-pause-tab="controls" role="tab" aria-selected="true">Controls</button>
       <button class="tab" data-pause-tab="settings" role="tab" aria-selected="false">Settings</button>
       <button class="tab" data-pause-tab="performance" role="tab" aria-selected="false">Performance</button>
       <button class="tab" data-pause-tab="guide" role="tab" aria-selected="false">Guide</button>
+      <!-- What's new (ui/whatsNew.ts): its badge the count of lines new since the tab was last opened -->
+      <button class="tab" data-pause-tab="news" role="tab" aria-selected="false"><span class="wn-label">What's new</span><span class="wn-badge hidden"></span></button>
     </div>
     <div class="pb-pages">
       <section class="pb-page" data-pause-page="controls" role="tabpanel">
@@ -162,6 +164,11 @@
           <button class="pbg-door" data-guide-open="heroes"><b>Heroes</b><span>Skills, weapons, loadouts and combos</span></button>
           <button class="pbg-door" data-guide-open="tips"><b>Tips</b><span>Banking, loot, blocking, co-op and more</span></button>
         </div>
+      </section>
+      <!-- What's new (ui/whatsNew.ts, data/whatsNew.ts): written the first time it's opened; laid over the cell, so
+           it never makes the box taller, its list scrolling -->
+      <section class="pb-page off pb-news" data-pause-page="news" role="tabpanel">
+        <div class="wn-list"></div>
       </section>
     </div>
     <!-- Install alone: what the village's places open has no link here, the hall

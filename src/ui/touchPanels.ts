@@ -14,6 +14,7 @@ import { faceOf } from './hotbarPanel';
 import { FACE, artLoaded, faceKey, paintFace } from './slotFace';
 import type { TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { badgeWords, whatsNewUnseen } from './whatsNew';
 
 const ROUND_FILL = 'rgba(10,9,11,.75)';
 const ROUND_LINE = 'rgba(160,124,70,.6)';
@@ -26,6 +27,8 @@ const SECONDS: TextStyle = {
   face: 'display', size: 20, weight: 700, color: '#fff', shadows: [{ x: 0, y: 0, blur: 4, color: '#000' }],
 };
 const PILL: TextStyle = { face: 'display', size: 15, weight: 600, spacing: 0.6, color: '#f3e1b0' };
+/** the pause button's badge: what's new since the pause menu's What's new tab was last opened (`whatsNew.ts`) */
+const BADGE: TextStyle = { face: 'body', size: 11, weight: 700, color: '#fff' };
 /** the round buttons, each with its icon's side (px of the touch controls) */
 const ROUND: [string, number][] = [['btn-pause', 20], ['btn-full', 20], ['btn-view', 22], ['btn-scores', 20]];
 /** the elements drawn here, painting nothing on the page */
@@ -55,13 +58,25 @@ function rootOf(): Panel {
 
 // --- the round buttons ---
 
-interface Round { id: string; button: Panel; icon: Panel; side: number }
+interface Round { id: string; button: Panel; icon: Panel; side: number; badge?: { root: Panel; words: Panel } }
 const rounds: Round[] = [];
+
+/** The pause button's badge: a red pill over its top right corner, its number in it. */
+function pauseBadge(button: Panel): { root: Panel; words: Panel } {
+  const root = new Panel(button, { position: 'absolute', inset: [-5, -5, 'auto', 'auto'], minWidth: 18, height: 18,
+    padding: [0, 4], alignItems: 'center', justify: 'center' }, { fill: '#c8321e', radius: 9 });
+  return { root, words: new Panel(root) };
+}
 
 function followRound(round: Round): void {
   const page = document.getElementById(round.id);
   if (!placeOn(round.button, page)) return;
   standIn(page!, round.button);
+  if (round.badge) {
+    const count = whatsNewUnseen();
+    round.badge.root.show(count > 0);
+    if (count) round.badge.words.say(badgeWords(count), BADGE);
+  }
   const k = scale();
   round.button.look({ radius: 999, border: ROUND_LINE });
   round.button.style({ border: 1 / k });
@@ -230,7 +245,10 @@ function follow(): void {
     for (const [id, side] of ROUND) {
       const button = new Panel(rootOf(), { position: 'absolute', alignItems: 'center', justify: 'center' },
         { fill: ROUND_FILL });
-      rounds.push({ id, button, icon: new Panel(button, { width: side, height: side }), side });
+      const icon = new Panel(button, { width: side, height: side });
+      // (over the pause button's corner: a number new in What's new, as on its tab)
+      const badge = id === 'btn-pause' ? pauseBadge(button) : undefined;
+      rounds.push({ id, button, icon, side, badge });
     }
   }
   followStick();
