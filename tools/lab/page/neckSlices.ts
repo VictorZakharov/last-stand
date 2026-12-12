@@ -192,34 +192,6 @@ function shown(object: Node): boolean {
   return true;
 }
 
-/** the scratch of `posedBySkin` */
-const inBind = new Vec3();
-const boneMove = new Mat4();
-const moved = new Vec3();
-
-/**
- * `point`, near vertex `index` of `mesh` in its own space, moved by that vertex's bones as the shader moves it (three
- * 0.187's `SkinnedMesh.applyBoneTransform`, which the API hasn't got: its `getVertexPosition` poses the vertex alone,
- * and the shading normal is read as a point a little along it, posed the same way).
- */
-function posedBySkin(mesh: SkinnedMesh, index: number, point: Vec3): Vec3 {
-  const geometry = mesh.geometry;
-  const bones = geometry.getAttribute('skinIndex');
-  const weights = geometry.getAttribute('skinWeight');
-  const skeleton = mesh.skeleton;
-  if (!bones || !weights || !skeleton) return point;
-  inBind.copy(point).applyMatrix4(mesh.bindMatrix);
-  point.set(0, 0, 0);
-  for (let k = 0; k < 4; k++) {
-    const weight = weights.getComponent(index, k);
-    if (weight === 0) continue;
-    const bone = bones.getComponent(index, k);
-    boneMove.multiplyMatrices(skeleton.bones[bone].matrixWorld, skeleton.boneInverses[bone]);
-    point.addScaledVector(moved.copy(inBind).applyMatrix4(boneMove), weight);
-  }
-  return point.applyMatrix4(mesh.bindMatrixInverse);
-}
-
 /** A corner of `mesh`, posed as drawn, in the frame `toNeck` takes the world to: its place and its shading normal
  *  (a skinned mesh's normal carried by its bones as the shader carries it: a point a little along it, posed). */
 function cornerOf(mesh: Mesh, index: number, toNeck: Mat4): [Vec3, Vec3] {
@@ -230,8 +202,10 @@ function cornerOf(mesh: Mesh, index: number, toNeck: Mat4): [Vec3, Vec3] {
   if ((mesh as SkinnedMesh).isSkinnedMesh) {
     const skinned = mesh as SkinnedMesh;
     const along = place.clone().addScaledVector(normal, 1e-3);
-    posedBySkin(skinned, index, place);
-    posedBySkin(skinned, index, along);
+    // The hero's scale and pose can change before the next draw. Use the
+    // engine's current bind inverse for both the vertex and its normal.
+    skinned.applyBoneTransform(index, place);
+    skinned.applyBoneTransform(index, along);
     along.applyMatrix4(toWorld);
     place.applyMatrix4(toWorld);
     return [place, along.sub(place).normalize()];
