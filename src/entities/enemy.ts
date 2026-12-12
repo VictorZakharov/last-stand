@@ -180,8 +180,8 @@ export interface EnemyOpts {
 let nextId = 1;
 
 /** Invisible Threat's foes (`Enemy.unseen`): how much of each is dissolved away (the noise's share, 0 to 1), and its
- *  holes' edge, a dim grey barely lit, where the shades' cyan glowed */
-const UNSEEN = { dissolve: 0.76, edge: 0x3a4652, glow: 0.12 };
+ *  holes' edge, a dim grey barely lit, where the shades' cyan glowed (at 0.76 only flecks were left, gone in the dark) */
+const UNSEEN = { dissolve: 0.55, edge: 0x3a4652, glow: 0.12 };
 
 /** An angle turned towards `to` by at most `most` (rad), the short way round. */
 function turnAtMost(from: number, to: number, most: number): number {
