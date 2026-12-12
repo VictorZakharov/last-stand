@@ -1,0 +1,37 @@
+// The emotes (ui/screens/emotes/emotes.ts, #993): the wheel held X opens, a ring of five round slices (a figure in the
+// emote's pose and its word) round a hub that names the one aimed at, over a dimmed screen; and on touch the round
+// button that opens it, in the corner's column down the left edge under the chat's (`_chat.scss`). Drawn by the engine
+// (`emotesSheet.ts`); the page's own stay out of sight. Its open and close move only opacity and a shift.
+@use 'theme' as *;
+
+#emotes { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; }
+#emotes.hidden { display: none; }
+.em-scrim { position: absolute; inset: 0; background: rgba(4, 3, 6, .5); }
+.em-wheel { position: relative; width: min(ui(340px), 86vmin); height: min(ui(340px), 86vmin); }
+.em-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.em-ring .rim { fill: none; stroke: rgba($frame, .5); stroke-width: 1.5; }
+.em-ring .tick { stroke: rgba($frame, .3); stroke-width: 1.2; }
+.em-slice { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  width: 27%; height: 27%; transform: translate(-50%, -50%); font: 700 ui(13px) var(--font-display); letter-spacing: .4px;
+  color: #ffe7b0; background: rgba(18, 12, 8, .9); border: 1px solid rgba($frame, .7); border-radius: 50%;
+  box-shadow: 0 0 10px rgba(0, 0, 0, .7); cursor: $cursor-hand; }
+.em-slice:hover, .em-slice.pick { border-color: var(--accent); background: rgba(52, 36, 18, .95); }
+.em-slice.pick { box-shadow: 0 0 16px rgba(240, 190, 90, .5); }
+// (the one playing now, and one not to be played now: sat, he plays none but gets up first)
+.em-slice.on { border-color: var(--accent); }
+.em-slice.off { opacity: .4; pointer-events: none; }
+.em-key { position: absolute; top: 5%; left: 50%; font-size: ui(10px); color: #9a8f7c; transform: translateX(-50%); }
+.em-icon { fill: none; stroke: #ffe7b0; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.em-icon .air { stroke: rgba(#ffe7b0, .55); stroke-width: 2; }
+.em-slice.pick .em-icon { stroke: #fff4d6; }
+.em-hub { position: absolute; top: 50%; left: 50%; width: 29%; height: 29%; transform: translate(-50%, -50%); display: flex;
+  flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius: 50%;
+  background: rgba(10, 8, 6, .92); border: 1px solid rgba($frame, .5); }
+.em-hub-name { font: 700 ui(17px) var(--font-display); color: #ffe7b0; }
+.em-hub-hint { font-size: ui(10px); color: #9a8f7c; }
+#emote-btn { position: fixed; top: 170px; left: 10px; z-index: 40; width: 44px; height: 44px; border-radius: 50%;
+  font-size: 24px; color: var(--accent); background: rgba(10, 9, 11, .75); border: 1px solid rgba(160, 124, 70, .6); }
+#emote-btn.hidden { display: none; }
+#emote-btn.on { border-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .em-wheel { animation: em-in .16s ease-out; } }
+@keyframes em-in { from { opacity: 0; transform: translateY(10px); } }
