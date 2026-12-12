@@ -835,7 +835,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   finery.add(lozenge(0.074), bezel, wrap, [0, 0.234, 0.17], [-0.14, 0, 0]);
   let hood: HoodCloth;
   /** how deep the hood's shade on the face (the forehead and the eyes; `Head.shade`) */
-  const HOOD_SHADE = 0.46;
+  const HOOD_SHADE = 0.32;
   /** how far the capelet lies off the coat's body at the least (m): over the harness's straps (their outer face 1.3-1.6
    *  cm off the coat; walking, their tops came through it behind at 1.8, and in front at 2 under the rim's foot drawn
    *  in round the collar), in front and crossing his back, bridging
