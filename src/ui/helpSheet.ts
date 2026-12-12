@@ -32,9 +32,14 @@ export const HELP: Sheet = [
   ...CONTROLS_HELP,
   ...HELP_TEXT,
   { at: '#help .modal-box:has(.diagrams)', box: { width: BOX_WIDTH } },
+  // a box held to the window's height scrolls its columns alone: its title, the tutorial and its buttons stay in it
+  // whole. Scrolled as a whole, a box the window cut short stood its buttons on its bottom border, its padding there
+  // gone (#957's review: How to play at 1920x957)
+  { at: '#help .modal-box', scrolls: false, box: { overflow: 'hidden' } },
   // the diagrams beside the rules (`grid-template-columns: auto 1fr`), one over the other when narrow; on touch, the
   // list over the rules as blocks
-  { at: '.help-cols', flex: true, box: { direction: 'column' } },
+  { at: '.help-cols', flex: true, scrolls: true, box: { direction: 'column', shrink: 1, minHeight: 0,
+    overflow: 'scroll' } },
   { at: '.help-cols:has(.diagrams)', box: () => (NARROW_HELP()
     ? { direction: 'column', gap: COLUMNS_GAP, alignItems: 'stretch' }
     : { direction: 'row', gap: COLUMNS_GAP, alignItems: 'center' }) },

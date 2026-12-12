@@ -184,7 +184,7 @@ export const TUTORIAL: readonly Station[] = [
       {
         id: 'bank', title: 'Clear a wave and bank',
         how: 'Enter, survive a wave, then press B.', touch: 'Enter, survive a wave, then tap Bank.',
-        why: 'After every wave you choose: Bank keeps all you carry and ends the run, Continue brings a harder wave and better loot. You see only the rarity of what you carry until you bank. Fall, and all of it is lost. A boss comes every fifth wave.',
+        why: 'After every wave you choose: Bank ends the run with the best gear that fits in your inventory and stash (the rest is discarded), Continue brings a harder wave and better loot. You see only the rarity of what you carry until you bank. Fall, and all of it is lost. A boss comes every fifth wave.',
       },
     ],
   },
