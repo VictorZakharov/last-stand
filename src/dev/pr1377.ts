@@ -1,15 +1,18 @@
 // PR 1377's preview seed (#995: the war table's Known Lands). To look at the table at once, the preview opened with
 // `?at=table` puts the hero at the war table in the Homestead as soon as the lobby is open, as leaving a run begun
 // there does (`backToWarTable`), and `window.__pr1377.stand(x, z, facing)` stands him anywhere in the room (its
-// metres; facing as `G.player.facing`) to see it from another side. Only on that PR's host, or in a dev build with
-// `?pr1377`; it lives in the developer mode, so it is in no production build. Bound by the one line marked "PR 1377"
-// in `index.ts`: to remove it, unbind that line and delete this file, as with `pr1341.ts`.
+// metres; facing as `G.player.facing`) to see it from another side, and `look(...)` flies the free camera close. Only
+// on that PR's host, or in a dev build with `?pr1377`; it lives in the developer mode, so it is in no production
+// build. Bound by the one line marked "PR 1377" in `index.ts`: to remove it, unbind that line and delete this file,
+// as with `pr1341.ts`.
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { heroSelectOpen } from '../ui/heroSelect';
 import { faceCamera } from '../core/renderer';
 import { groundHeight } from '../world/ground';
 import { backToWarTable, roomHere } from '../game/rooms';
+import { placeFreeCam, setFreeCam } from './freeCam';
+import { time } from './index';
 
 const HOST = 'pr-1377.ls.wellscoped.dev';
 
@@ -28,6 +31,18 @@ export function startPr1377(): void {
       stand(x: number, z: number, facing: number): void {
         G.player.place(new Vec3(x, groundHeight(x, z), z), facing);
         faceCamera(facing);
+      },
+      /** the game frozen and the free camera at the war table plus (x, y, z) metres, looking at it plus (tx, ty, tz),
+       *  to see its map close; `look()` alone gives the game back */
+      look(x?: number, y = 0, z = 0, tx = 0, ty = 0.84, tz = 0): void {
+        if (x === undefined) { setFreeCam(false); time.frozen = false; return; }
+        const table = G.scene.getObjectByName('war table');
+        if (!table) return;
+        const at = table.getWorldPosition(new Vec3());
+        const dx = tx - x, dy = ty - y, dz = tz - z;
+        setFreeCam(true);
+        time.frozen = true;
+        placeFreeCam(new Vec3(at.x + x, at.y + y, at.z + z), Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
       },
       /** where things stand, to tell why the room isn't shown */
       state: () => ({ mode: G.mode, here: roomHere(), room: G.arena.room, hall: G.arena.hallShown, at: [G.player.pos.x, G.player.pos.z] }),
