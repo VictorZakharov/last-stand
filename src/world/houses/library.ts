@@ -22,7 +22,8 @@ import { HOUSE_OBJECTS } from '../../data/houses';
 import type { VillageObject } from '../../data/village';
 import { buildRoomParchment } from '../parchments';
 import { buildCirclet } from '../trophies/circlet';
-import { scholarRounds, type Rounds } from '../scholarRounds';
+import { buildHeldMedallion } from '../trophies/medallion';
+import { scholarRounds, type Rounds, type RoundsRoom } from '../scholarRounds';
 import { buildStudy, study, studyHidden } from '../studyBooks';
 import { buildScrollShelf } from '../scrollShelf';
 import { hangKnownLands, letChartGo } from '../knownLands';
@@ -301,9 +302,12 @@ function codex(g: Node, M: Mats, b: Build, x: number, z: number): void {
 }
 
 /** Whether Brother Hollis is talked to now (main.ts sets it as his dialogue opens and closes, ui/talk.ts): he looks up
- *  and holds the hero's eye; how many of his lines have shown (each a nod as he says it); and whether he holds his
- *  circlet out to the hero (the hunt's hand-in, issue #929: world/scholarRounds.ts `offer`). */
-export const scholarTalk = { talking: false, lines: 0, offer: false };
+ *  and holds the hero's eye; how many of his lines have shown (each a nod as he says it); whether he holds his gift
+ *  out to the hero (world/scholarRounds.ts `offer`); and which gift: his circlet (the hunt's hand-in, issue #929) or
+ *  the Marshal's Medallion (the war table's challenges' reward: ui/screens/artifact/handOver.ts). */
+export const scholarTalk = { talking: false, lines: 0, offer: false, gives: 'circlet' as 'circlet' | 'medallion' };
+/** the Marshal's Medallion in his hand over a curio's size: a hand's width across, so it reads held up */
+const HELD_MEDALLION_SCALE = 1.5;
 
 /** Brother Hollis's reading table (data/houses.ts `SCHOLAR_DESK`, turned to face the room): a chair with a high back
  *  where he sits, the table before it, his book open on it facing him, a candle (its light one of the room's ten, the
@@ -528,11 +532,17 @@ export function build(group: Node): Room {
   });
   // (Brother Hollis, seated once the heroes' heads and hands are made: he reads, glances up at a hero come near, and
   // looks up from his book while he's talked to)
-  let scholar: Scholar | undefined, rounds: Rounds | undefined;
+  let scholar: Scholar | undefined, rounds: Rounds | undefined, roundsRoom: RoundsRoom | undefined;
   const hero = new Vec3();
   b.updaters.push((dt) => {
     // (his circlet shown by his rounds alone: shown for a warm-up's draw before he's seated, hidden again here)
-    if (!scholar || !rounds) { gift.visible = false; return; }
+    if (!scholar || !rounds || !roundsRoom) { gift.visible = giftMedallion.visible = false; return; }
+    // (the gift he holds out: the one given now, the other hidden)
+    const giving = scholarTalk.gives === 'medallion' ? giftMedallion : gift;
+    if (roundsRoom.gift !== giving) {
+      if (roundsRoom.gift) roundsRoom.gift.visible = false;
+      roundsRoom.gift = giving;
+    }
     const me = G.player;
     rounds.update(dt, me ? hero.copy(me.pos) : null, scholarTalk.talking, scholarTalk.lines, scholarTalk.offer);
   });
@@ -598,6 +608,13 @@ export function build(group: Node): Room {
   gift.name = 'library circlet';
   gift.visible = false;
   g.add(gift);
+  // (and the Marshal's Medallion the same way, as he gives it for the war table's challenges: lying on his palms, then
+  // risen off them as he holds it up, ui/screens/artifact/handOver.ts)
+  const giftMedallion = buildHeldMedallion();
+  giftMedallion.name = 'library medallion';
+  giftMedallion.scale.setScalar(HELD_MEDALLION_SCALE);
+  giftMedallion.visible = false;
+  g.add(giftMedallion);
   // (the library's study, #964: its reading tables and the books a hero studies a foe from, lit one at a time, and
   // the open ones in his hands: world/studyBooks.ts, game/study.ts; the room's own book models, so the shelves' programs)
   const studyShown = buildStudy(g, M, b.obstacles, shelfMeshes, {
@@ -640,7 +657,8 @@ export function build(group: Node): Room {
       if (scholar) return;
       scholar = yield* seat.seat();
       const talk = HOUSE_OBJECTS.find((o) => o.id === 'scholar')!;
-      rounds = scholarRounds(scholar, { g, desk: seat.desk, sat: seat.sat, half: [hx, hz], obstacles: b.obstacles, cases: b.obstacles.filter((o) => o.r === CASE_R), shelves: shelfMeshes, stack: seat.stack, chair: seat.chair, held, openHeld, talk, cloth, puff, globe: theGlobe, openAs, ladder: ladderFoot, gift });
+      roundsRoom = { g, desk: seat.desk, sat: seat.sat, half: [hx, hz], obstacles: b.obstacles, cases: b.obstacles.filter((o) => o.r === CASE_R), shelves: shelfMeshes, stack: seat.stack, chair: seat.chair, held, openHeld, talk, cloth, puff, globe: theGlobe, openAs, ladder: ladderFoot, gift };
+      rounds = scholarRounds(scholar, roundsRoom);
       // (posed once now: its first frame drawn, a warm-up's, is as he reads)
       scholar.update(0, null, false);
     },
@@ -653,7 +671,7 @@ export function build(group: Node): Room {
   room.showAll = () => {
     shell();
     if (scholar) scholar.page.visible = true;
-    gift.visible = true;
+    gift.visible = giftMedallion.visible = true;
     // (and what he holds and wears only while he's up: shown for the warm-up's draw, hidden again by his rounds)
     held.visible = openHeld.visible = cloth.visible = true;
     studyShown();

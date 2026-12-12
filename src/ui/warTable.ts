@@ -27,6 +27,8 @@ import { lobbyChoiceChanged, onLobbyRender, openPanels, selectedTrainingOpts, se
 import { showVillageCard, villageCardOf } from './villageCard';
 import type { WaveKnobs } from '../types';
 import { CHALLENGE_ICONS, MODE_ICONS } from './warTableIcons';
+// (the challenges' reward from Hollis, under the board: ui/warReward.ts writes it as the lobby renders)
+import './warReward';
 
 declare module '../data/village' {
   interface VillageUses { warTable: true }

@@ -54,7 +54,8 @@ export interface RoundsRoom {
   /** where the room's ladder's foot stands: its footprint is among the obstacles (a harness's canary sends him there) */
   ladder: Vec3;
   /** Hollis's circlet, held out on his palms as he gives it (the hunt's hand-in, issue #929), shown
-   *  only then; in the room's group */
+   *  only then; in the room's group (or the Marshal's Medallion, the war table's challenges' reward, as the room sets
+   *  it while he gives that: world/houses/library.ts) */
   gift?: Node;
 }
 

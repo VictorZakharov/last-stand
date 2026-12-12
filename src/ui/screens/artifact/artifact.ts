@@ -5,6 +5,8 @@
 // the quest complete. From play: the hunt ended unnoticed as its tenth page was taken, a
 // "Quest complete" card before anything was handed in; now this card is its end. Enter, Space, Escape or its button
 // (Take it to the records) put it away; it's a dialog as the talk is (ui/dialogs.ts), so mouse look lets go while it's up.
+// The Marshal's Medallion, the war table's challenges' reward, ends its hand-over on the same card
+// (ui/screens/artifact/handOver.ts): its own picture (ui/medallionArt.ts), name, blessing and line.
 import { drawArtifact } from './artifactSheet';
 import { on } from '../../../events';
 import { sfx } from '../../../core/audio';
@@ -12,18 +14,45 @@ import { wasPressed } from '../../../core/input';
 import { parchmentSounds } from '../../../core/sounds/parchment';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
+import { medallionSvg } from '../../medallionArt';
+import { CHALLENGE_REWARD } from '../../../data/quests/challenges';
+import { HOLLIS_QUEST } from '../../../data/quests/hollis';
 
 const box = (): HTMLElement | null => document.getElementById('artifact');
+
+/** Which artifact the card shows. */
+export type ArtifactKind = 'circlet' | 'medallion';
+
+/** each artifact's words on the card */
+const WORDS: Record<ArtifactKind, { name: string; does: string; where: string; quest: string }> = {
+  circlet: {
+    name: HOLLIS_QUEST.rewardItem,
+    does: 'Kept on its cushion among the trophies in your homestead, its blessing on every hero who lives here: +2% movement speed, forever.',
+    where: 'Not for wearing: it rests with the trophies, or set it out on any display spot in your house as a curio. It works wherever it stands.',
+    quest: 'Quest complete: Hollis’s Lost Parchments',
+  },
+  medallion: {
+    name: CHALLENGE_REWARD.rewardItem,
+    does: 'Hung among the trophies in your homestead, its blessing on every hero who lives here: +3% energy, forever.',
+    where: 'Not for wearing: it hangs on its easel in the trophy cabinet, or set it out on any display spot in your house as a curio. It works wherever it stands.',
+    quest: 'Every challenge at the war table cleared',
+  },
+};
 
 /** Whether the card is up (a harness reads it). */
 export const artifactOpen = (): boolean => !(box()?.classList.contains('hidden') ?? true);
 
-/** The card shown: the circlet found, what it does and where it stands. */
-export function openArtifact(): void {
+/** The card shown: the artifact found (the circlet, unless said), what it does and where it stands. */
+export function openArtifact(kind: ArtifactKind = 'circlet'): void {
   const card = box();
   if (!card) return;
-  card.querySelector('.af-does')!.textContent = 'Kept on its cushion among the trophies in your homestead, its blessing on every hero who lives here: +2% movement speed, forever.';
-  card.querySelector('.af-where')!.textContent = 'Not for wearing: it rests with the trophies, or set it out on any display spot in your house as a curio. It works wherever it stands.';
+  const words = WORDS[kind];
+  card.querySelector('.af-name')!.textContent = words.name;
+  card.querySelector('.af-does')!.textContent = words.does;
+  card.querySelector('.af-where')!.textContent = words.where;
+  card.querySelector('.af-quest')!.textContent = words.quest;
+  card.querySelector('.af-circlet')?.classList.toggle('hidden', kind !== 'circlet');
+  card.querySelector('.af-medallion')?.classList.toggle('hidden', kind !== 'medallion');
   card.classList.remove('hidden');
   parchmentSounds.taken();
 }
@@ -40,12 +69,15 @@ screen({
   init() {
     const card = box();
     if (!card) return;
+    // (the medallion's picture written in before the card is first drawn: the kit draws each picture as it first sees it)
+    card.querySelector('.af-medallion')?.replaceWith(
+      document.createRange().createContextualFragment(medallionSvg('af-med', 'af-art af-medallion hidden')));
     drawArtifact();
     card.querySelector<HTMLButtonElement>('.af-ok')!.addEventListener('click', (e) => {
       e.stopPropagation();
       closeArtifact();
     });
-    on('questCompleted', openArtifact);
+    on('questCompleted', () => openArtifact('circlet'));
   },
 });
 // (its keys while it's up, and Escape putting it away with the other dialogs)

@@ -288,6 +288,22 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.moveTo(0.3, -0.45);
     cx.quadraticCurveTo(0.4, -0.2, 0.2, 0.0);
   },
+  medallion: (cx) => {
+    // (its easel's board and plinth, the medallion hung on it by its chain, its star and its swords crossed behind)
+    cx.rect(-0.26, -0.48, 0.52, 0.8);
+    cx.rect(-0.38, 0.32, 0.76, 0.12);
+    stroke(cx, -0.08, -0.4, 0, -0.32);
+    stroke(cx, 0.08, -0.4, 0, -0.32);
+    oval(cx, 0, -0.3, 0.03, 0.03);
+    oval(cx, 0, -0.02, 0.24, 0.24);
+    oval(cx, 0, -0.02, 0.19, 0.19);
+    for (let k = 0; k <= 16; k++) {
+      const a = (k / 16) * Math.PI * 2 - Math.PI / 2, r = k % 2 ? 0.05 : k % 4 ? 0.1 : 0.16;
+      if (k) cx.lineTo(Math.cos(a) * r, -0.02 + Math.sin(a) * r); else cx.moveTo(Math.cos(a) * r, -0.02 + Math.sin(a) * r);
+    }
+    stroke(cx, -0.15, 0.13, 0.15, -0.17);
+    stroke(cx, 0.15, 0.13, -0.15, -0.17);
+  },
   meteorite: (cx) => {
     cx.moveTo(-0.26, -0.06);
     cx.quadraticCurveTo(-0.28, -0.3, -0.06, -0.38);
@@ -479,7 +495,8 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
 /** where each sketch has its stone, if it has one (x, y, r: the sketch's units) */
 const STONES: Partial<Record<DecorId, readonly [number, number, number]>> = {
   amulet: [0, 0.08, 0.06], brooch: [0, 0.16, 0.05], crown: [0, -0.02, 0.06], dagger: [0, -0.4, 0.05],
-  gemDish: [0, -0.04, 0.05], gemTray: [0, -0.4, 0.05], goblet: [0, -0.18, 0.06], idol: [0.08, -0.23, 0.02], pearls: [0, 0.32, 0.07],
+  gemDish: [0, -0.04, 0.05], gemTray: [0, -0.4, 0.05], goblet: [0, -0.18, 0.06], idol: [0.08, -0.23, 0.02],
+  medallion: [0, -0.02, 0.045], pearls: [0, 0.32, 0.07],
   ring: [0, -0.08, 0.04], sapphireRing: [0, -0.26, 0.06], signetRing: [-0.2, -0.02, 0.06],
 }
 

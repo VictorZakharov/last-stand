@@ -23,6 +23,12 @@ export interface TalkContext {
   questFound: boolean;
   questCount: number;
   questNeed: number;
+  /** the war table's challenges' reward (game/challengeReward.ts, told by ui/talk.ts): how many challenges are cleared
+   *  of how many, every one cleared and the medallion not yet given, and given */
+  challengeCount: number;
+  challengeNeed: number;
+  challengeReady: boolean;
+  challengeDone: boolean;
   /** the curio of Odo's the hero asked about at its stand (its name and his price in words), or none */
   curio: { name: string; price: string } | null;
   /** how many of the day's curios still stand on his spots for this hero */
@@ -31,10 +37,11 @@ export interface TalkContext {
 /** A line, as it is or as the talk's context has it. */
 export type Said = string | ((c: TalkContext) => string);
 /** What a reply does besides leading on (ui/talk.ts tells main.ts): `ale`, the tavern's keeper pours one;
- *  `quest`, Hollis's hunt is taken up (game/hollisQuest.ts); `reward`, the circlet taken from his hand; `trade`, Odo's
- *  trade opened; `curios`, his curios of the day listed; `buyCurio`, the curio asked about shown to buy
- *  (ui/screens/decor). */
-export type TalkAct = BrewId | 'buyCurio' | 'curios' | 'quest' | 'reward' | 'trade';
+ *  `quest`, Hollis's hunt is taken up (game/hollisQuest.ts); `reward`, the circlet taken from his hand;
+ *  `challengeReward`, the Marshal's Medallion given for the war table's challenges (his hand-over,
+ *  ui/screens/artifact/handOver.ts); `trade`, Odo's trade opened; `curios`, his curios of the day listed; `buyCurio`,
+ *  the curio asked about shown to buy (ui/screens/decor). */
+export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'curios' | 'quest' | 'reward' | 'trade';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). One with a `note` is a thing to choose
  *  (a beer): its name over what it gives, three to a row. One that's `chat` is a thing to ask about, under the rest. */
@@ -62,12 +69,16 @@ const ask = (text: string, to: string): TalkReply => ({ text, to, chat: true });
 const answers = (replies: TalkReply[], told: Record<string, string>): Record<string, TalkNode> =>
   Object.fromEntries(Object.entries(told).map(([id, line]) => [id, { says: [line], replies }]));
 
-/** Brother Hollis has one thing to give, his hunt for the lost pages (issue #929), so his talk opens where the hunt
- *  stands: offered, under way, to hand in, done, or not yet to be had. */
+/** Brother Hollis has two things to give, his hunt for the lost pages (issue #929) and the war table's challenges'
+ *  reward (from play, Kenneth's: "Complte all challenges once to recuive an artifact from Hollis"), so his talk opens
+ *  where they stand: a gift to hand over first (the circlet before the medallion, each its own reply and act), else
+ *  the hunt offered, under way, done, or not yet to be had. */
 const HOLLIS_REPLIES: TalkReply[] = [
   { text: 'I’ll find them all.', to: null, act: 'quest', quest: true,
     when: (c) => c.questAvailable && !c.questStarted && !c.questFound && !c.questDone },
   { text: 'Take the circlet.', to: null, act: 'reward', quest: true, when: (c) => c.questFound && !c.questDone },
+  { text: 'Take the medallion.', to: null, act: 'challengeReward', quest: true, when: (c) => c.challengeReady },
+  ask('What of the war table\u2019s challenges?', 'challenges'),
   ask('Tell me about yourself.', 'self'),
   ask('Tell me about the village.', 'village'),
   ask('Heard anything strange?', 'rumour'),
@@ -77,7 +88,8 @@ export const HOLLIS: Speaker = {
   name: 'Brother Hollis',
   title: 'Keeper of the Library',
   portrait: 'scholar',
-  start: (c) => (c.questDone ? 'questDone' : c.questFound ? 'questHand' : c.questAvailable ? 'quest' : 'none'),
+  start: (c) => (c.questFound && !c.questDone ? 'questHand' : c.challengeReady ? 'challengeHand'
+    : c.questDone ? 'questDone' : c.questAvailable ? 'quest' : 'none'),
   nodes: {
     none: { says: ['Mind the candle. Reach wave 10, and I may have work for you.'], replies: HOLLIS_REPLIES },
     quest: {
@@ -94,6 +106,20 @@ export const HOLLIS: Speaker = {
     },
     questDone: {
       says: ['The circlet rests in your homestead: +2% movement speed for every hero, forever.'],
+      replies: HOLLIS_REPLIES,
+    },
+    // (every challenge at the war table cleared: his medallion to give, held up in his hand-over once it's taken)
+    challengeHand: {
+      says: ['Every challenge at the war table won! This is yours: the Marshal\u2019s Medallion, +3% energy for every hero, forever.'],
+      replies: HOLLIS_REPLIES,
+    },
+    // (asked about: how many are cleared, or the medallion waiting, or given)
+    challenges: {
+      says: [(c) => (c.challengeDone
+        ? 'The Marshal\u2019s Medallion hangs in your homestead: +3% energy for every hero, forever.'
+        : c.challengeReady
+          ? 'Every one of them won. The Marshal\u2019s Medallion is yours to take.'
+          : `${c.challengeCount} of ${c.challengeNeed} challenges won. Clear each at the war table once, and the Marshal\u2019s Medallion is yours: +3% energy for every hero.`)],
       replies: HOLLIS_REPLIES,
     },
     ...answers(HOLLIS_REPLIES, {

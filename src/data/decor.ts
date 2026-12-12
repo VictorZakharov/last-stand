@@ -16,7 +16,7 @@ declare module './village' {
 export const DECOR_IDS = [
   'amulet', 'armillary', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'circlet', 'compass', 'crown', 'crystals', 'dagger',
   'fossil', 'gemDish', 'gemTray', 'globe', 'goblet', 'handMirror', 'helm', 'horn', 'hourglass', 'idol', 'inkwellSet',
-  'meteorite', 'musicBox', 'owl', 'pearls', 'pocketWatch', 'reliquary', 'ring', 'runeTablet', 'sapphireRing', 'ship',
+  'medallion', 'meteorite', 'musicBox', 'owl', 'pearls', 'pocketWatch', 'reliquary', 'ring', 'runeTablet', 'sapphireRing', 'ship',
   'signetRing', 'snuffBox', 'spyglass', 'totem', 'urn', 'vial',
 ] as const;
 export type DecorId = (typeof DECOR_IDS)[number];
@@ -33,9 +33,9 @@ export type CurioRarity = Exclude<RarityId, 'common'>;
  */
 export interface DecorDef {
   name: string; line: string; cost: readonly [number, CurioRarity]; price: number; spot: SpotId; grand?: true;
-  /** a gift, not a ware (Hollis's Circlet, the hunt's reward): never in Odo's shop, never bought, sold or traded;
-   *  owned by the save slot once its hunt is done, and shown in `SPECIAL_COLOUR`, never a rarity's (its `cost` reads
-   *  nowhere) */
+  /** a gift, not a ware (Hollis's Circlet, the hunt's reward; the Marshal's Medallion, the challenges'): never in
+   *  Odo's shop, never bought, sold or traded; owned by the save slot once it's given, and shown in `SPECIAL_COLOUR`,
+   *  never a rarity's (its `cost` reads nowhere) */
   special?: true;
 }
 
@@ -105,6 +105,11 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     cost: [4, 'epic'], spot: 'case-door-4' },
   inkwellSet: { name: 'Inkwell Set', line: 'A pewter inkwell with a quill and a sand pot on a little tray.', cost: [4, 'magic'],
     spot: 'shelf-1' },
+  // (Hollis's gift for every challenge at the war table cleared, game/challengeReward.ts: its energy is the reward's,
+  // wherever it stands or in storage; put away, it hangs on its easel on the Hall of Records' cabinet's top shelf,
+  // world/trophies/medallion.ts)
+  medallion: { name: 'The Marshal\u2019s Medallion', line: 'The Marshal\u2019s Medallion: +3% energy for every hero.',
+    cost: [1, 'ultimate'], spot: 'mantel-3', special: true },
   meteorite: { name: 'Fallen Star', line: 'A lump of black star-iron, one face sawn and polished, its seams still glowing.',
     cost: [2, 'ascendant'], spot: 'case-trophies-2' },
   musicBox: { name: 'Music Box', line: 'A walnut box, open on its brass comb and pinned drum.', cost: [4, 'epic'],
@@ -154,7 +159,9 @@ export const curioColour = (id: DecorId, rarityColour: (r: CurioRarity) => strin
 /** Curio `id` named as a line says it, with its article ("the Brass Hand Bell"; `capital`, "The ..."), or bare
  *  where its name is its own (Hollis's Circlet: "the Hollis's Circlet" read wrong). */
 export const curioNamed = (id: DecorId, capital = false): string =>
-  DECOR[id].special ? DECOR[id].name : `${capital ? 'The' : 'the'} ${DECOR[id].name}`;
+  DECOR[id].special ? specialNamed(DECOR[id].name, capital) : `${capital ? 'The' : 'the'} ${DECOR[id].name}`;
+/** a special piece's own name, its "The" (the Marshal's Medallion's) small mid-sentence */
+const specialNamed = (name: string, capital: boolean): string => (capital ? name : name.replace(/^The /, 'the '));
 /** The curios Odo sells: every one but the special ones. */
 export const WARES: readonly DecorId[] = DECOR_IDS.filter((id) => !DEFS[id].special);
 

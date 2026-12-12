@@ -22,6 +22,8 @@ import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
 import { FolkFace } from '../../folkFace';
 import { acceptQuest, claimReward, questAvailable, questCount, questDone, questFound, questNeed, questStarted } from '../../../game/hollisQuest';
+import { challengeRewardDone, challengeRewardReady, challengesCleared, challengesNeed } from '../../../game/challengeReward';
+import { startHandOver } from '../artifact/handOver';
 import { idOpen } from '../../domCache';
 import { curiosLeft, takeAsked } from '../../../game/decorShop';
 import { DECOR, rarityCount, type DecorId } from '../../../data/decor';
@@ -80,6 +82,8 @@ export function openTalk(id: string): void {
     first: memory.visits === 0, heard: (n) => heard.includes(n),
     questAvailable: questAvailable(), questStarted: questStarted(), questDone: questDone(), questFound: questFound(),
     questCount: questCount(), questNeed: questNeed(),
+    challengeCount: challengesCleared().length, challengeNeed: challengesNeed(),
+    challengeReady: challengeRewardReady(), challengeDone: challengeRewardDone(),
     curio: null, curiosLeft: 0,
   };
   // (Odo: the curio asked about at its stand, if one was, and how many of the day's still stand)
@@ -136,8 +140,10 @@ function go(to: string): void {
   const n = speaker.nodes[to];
   if (!n) { closeTalk(); return; }
   node = to;
-  // (Hollis holds the circlet out while he gives it: world/scholarRounds.ts)
-  scholarTalk.offer = speaker.id === 'scholar' && context.questFound && !context.questDone;
+  // (Hollis holds the circlet out while he gives it, or else the medallion: world/scholarRounds.ts)
+  const circlet = context.questFound && !context.questDone;
+  scholarTalk.offer = speaker.id === 'scholar' && (circlet || context.challengeReady);
+  scholarTalk.gives = circlet ? 'circlet' : 'medallion';
   const before = context.heard(to);
   const lines = (before && n.again ? n.again : n.says).map((s) => said(s, context!));
   replies = n.replies.filter((r) => !r.when || r.when(context!));
@@ -219,12 +225,14 @@ villageUse('talk', {
 });
 
 /** What a reply picked does: the tavern's keeper pours the ale asked of him; Hollis's hunt is taken up, or its
- *  reward taken from his hand. */
+ *  reward taken from his hand, or the challenges' medallion. */
 function acted(act: TalkAct): void {
   if ((BREW_IDS as readonly string[]).includes(act) && G.player) G.arena.rooms?.tavern?.serveAle?.(G.player, act as BrewId);
   if (act === 'quest') acceptQuest();
   // (the circlet taken: the hunt done, and the artifact's card told by `questCompleted`, ui/screens/artifact)
   if (act === 'reward') claimReward();
+  // (the medallion: his hand-over, a short scene, then its artifact's card: ui/screens/artifact/handOver.ts)
+  if (act === 'challengeReward') startHandOver();
   // (Odo's: his trade, his curios of the day, or the one asked about to buy: ui/screens/merchant, ui/screens/decor)
   if (act === 'trade') showMerchant(true);
   if (act === 'curios') showCurioList();

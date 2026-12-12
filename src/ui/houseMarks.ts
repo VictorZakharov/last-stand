@@ -7,7 +7,7 @@ import { G } from '../state';
 import { HOUSES, ROOM_IDS, houseDoor, type RoomId } from '../data/houses';
 import { COTTAGES } from '../data/village';
 import { Vec3 } from '../engine/api/index.ts';
-import { questFound } from '../game/hollisQuest';
+import { hollisHasGift, hollisTalkMark } from '../game/challengeReward';
 import { OUTLINE } from './overlay/paint';
 import { partnersInHouses } from '../net/session';
 import { isCoop } from '../net/role';
@@ -47,16 +47,17 @@ function markOf(id: RoomId): { label: Label; says: string } {
   return m;
 }
 
-/** The hand-in marker over the library's door while the hunt waits on Hollis (issue #1186): a big gold
- *  "Hollis · Collect reward ▼" in the tutorial marker's look (`game/tutorial.ts`), stood over the door as high as a
- *  partner's tag and shown only with every page found and the hero outside in the village. Its art is painted once;
+/** The hand-in marker over the library's door while the hunt waits on Hollis (issue #1186), or the war table's
+ *  challenges' reward does (game/challengeReward.ts): a big gold "Hollis · Collect reward ▼" in the tutorial marker's
+ *  look (`game/tutorial.ts`), stood over the door as high as a partner's tag and shown only with a gift waiting and
+ *  the hero outside in the village. Its art is painted once;
  *  the anchor hides it everywhere else. */
 let handIn: Label | null = null;
 let handInSaid = '';
 
 /** Where the hand-in marker stands: over the library's door, or nowhere (null hides it). */
 function handInAt(): { x: number; y: number; z: number } | null {
-  if (!questFound() || !outside()) return null;
+  if (!hollisHasGift() || !outside()) return null;
   const door = houseDoor('library');
   return { x: door.x, y: groundHeight(door.x, door.z) + MARK_HIGH * COTTAGES[HOUSES.library.cottage].size, z: door.z };
 }
@@ -68,15 +69,16 @@ export const hollisHandInMark = (): { label: Label; says: string } | undefined =
 /** How far over Hollis's seat the indoor marker stands (m): over his head as he sits at his table. */
 const TALK_HIGH = 2.0;
 
-/** The smaller hand-in marker above Hollis himself while the hero is in the library with the hunt waiting on him
- *  (the door's marker is out of sight indoors): a small gold "Talk to Hollis · hand in the quest ▼". */
+/** The smaller hand-in marker above Hollis himself while the hero is in the library with a gift waiting on him
+ *  (the door's marker is out of sight indoors): a small gold "Talk to Hollis · hand in the quest ▼", or "· collect
+ *  your reward ▼" for the challenges' medallion. */
 let talk: Label | null = null;
 let talkSaid = '';
 const _talkAt = new Vec3();
 
 /** Where the indoor marker stands: over Hollis's head, or nowhere (null hides it). */
 function talkAt(): { x: number; y: number; z: number } | null {
-  if (!questFound() || G.arena.room !== 'library') return null;
+  if (!hollisHasGift() || G.arena.room !== 'library') return null;
   const root = G.arena.rooms?.library?.folk?.()?.root ?? null;
   if (!root) return null;
   root.getWorldPosition(_talkAt);
@@ -105,13 +107,13 @@ export function updateHouseMarks(): void {
     if (says) m.label.show(textArt(says, { ...ALLY_NAME, size: 14, weight: 700 }));
   }
   handIn ??= anchorLabel(ORDER.marker, handInAt, true);
-  const found = questFound() && outside() ? 'Hollis · Collect reward ▼' : '';
+  const found = hollisHasGift() && outside() ? 'Hollis · Collect reward ▼' : '';
   if (found !== handInSaid) {
     handInSaid = found;
     if (found) handIn.show(textArt(found, { face: 'display', size: 22, weight: 700, spacing: 0.5, color: '#ffc85a', shadows: OUTLINE }));
   }
   talk ??= anchorLabel(ORDER.marker, talkAt, true);
-  const talked = questFound() && G.arena.room === 'library' ? 'Talk to Hollis · hand in the quest ▼' : '';
+  const talked = hollisHasGift() && G.arena.room === 'library' ? hollisTalkMark() : '';
   if (talked !== talkSaid) {
     talkSaid = talked;
     if (talked) talk.show(textArt(talked, { face: 'display', size: 15, weight: 700, spacing: 0.5, color: '#ffc85a', shadows: OUTLINE }));

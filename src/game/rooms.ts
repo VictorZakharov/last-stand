@@ -9,6 +9,7 @@ import { G } from '../state';
 import { CAMERA } from '../data/balance';
 import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, ROOM_IDS, sameScene, TROPHIES, type RoomId } from '../data/houses';
 import { circletOnShow } from '../world/trophies/circlet';
+import { medallionOnShow } from '../world/trophies/medallion';
 import { BIOMES, BIOME_IDS, bossesOf, rungBoss } from '../data/biomes';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { ENEMIES, type EnemyId } from '../data/enemies';
@@ -184,6 +185,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   if (rooms.includes('records')) {
     writeRecords();
     circletOnShow([...arrangementOf(G.profile).values()].includes('circlet'));
+    medallionOnShow([...arrangementOf(G.profile).values()].includes('medallion'));
   }
   if (rooms.includes('home')) writeHome();
   // (his zoom reset as he comes into a house, each view's: from above the village's own, held to the room's range)

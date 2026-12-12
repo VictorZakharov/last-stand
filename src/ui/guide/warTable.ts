@@ -3,6 +3,7 @@
 import { WAR_TABLE } from '../../data/warTable';
 import { TRIAL } from '../../data/trials';
 import { CHALLENGES, CHALLENGE_IDS } from '../../data/challenges';
+import { CHALLENGE_REWARD } from '../../data/quests/challenges';
 import { num, para, points } from './parts';
 import type { Tip } from './tips';
 
@@ -20,6 +21,7 @@ export const WAR_TABLE_TIP: Tip = {
       '<b>Custom Battle</b>: any wave, its foes your way. No clock and no records.',
     ])
     + points('The challenges', CHALLENGE_IDS.map((id) => `<b>${CHALLENGES[id].name}</b>: ${CHALLENGES[id].how[0]}`))
+    + para(`Clear every one of the ${CHALLENGE_IDS.length} challenges once, on either battleground and with any hero of your save slot, and <b class="gold">Brother Hollis</b> has a reward for you: ${CHALLENGE_REWARD.rewardNamed}, ${CHALLENGE_REWARD.rewardShort}. The card under the Challenges' board counts how many are cleared and how many are left; once all are, the markers lead you to him in the library, and he hands it over. It hangs with the trophies in the Hall of Records, or set it out in your house as a curio.`)
     + para(`Survival, the Gauntlet and every challenge keep each battleground's top ${TRIAL.kept} times, with who fought beside you. A fallen hero stays down until the run ends, and when the whole party falls it's over. The host begins a run for the party, and can begin it again or lead everyone back to the table.`)
     + points('A custom battle\'s card', [
       `<b>Foes</b>: how many the wave sends, ${steps(WAR_TABLE.foes)}. More come in more groups; no more stand at once than the wave allows.`,

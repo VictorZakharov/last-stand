@@ -30,10 +30,12 @@ function slotHeroes(current: Profile): Profile[] {
 }
 
 /** Every copy of a curio the slot's heroes own: those bought, and Hollis's Circlet once any of them has done his hunt
- *  (one, whoever did it: its pace is the hunt's, game/hollisQuest.ts `hollisMoveBonus`, wherever it stands). */
+ *  (one, whoever did it: its pace is the hunt's, game/hollisQuest.ts `hollisMoveBonus`, wherever it stands), and the
+ *  Marshal's Medallion once any has taken the challenges' reward (game/challengeReward.ts, its energy the same way). */
 function slotPieces(current: Profile): DecorId[] {
   const heroes = slotHeroes(current);
   const gifts: DecorId[] = heroes.some((p) => p.questHollis?.done) ? ['circlet'] : [];
+  if (heroes.some((p) => p.questChallenges?.done)) gifts.push('medallion');
   return [...heroes.flatMap(decorOf), ...gifts];
 }
 

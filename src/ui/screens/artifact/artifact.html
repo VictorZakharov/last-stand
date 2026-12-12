@@ -1,7 +1,8 @@
-  <!-- an artifact found (ui/screens/artifact): Hollis's circlet taken from his hand, what it does and where it stands, the hunt complete -->
+  <!-- an artifact found (ui/screens/artifact): Hollis's circlet taken from his hand, what it does and where it stands, the hunt complete;
+       or the Marshal's Medallion, the war table's challenges' reward (its picture written in by artifact.ts, ui/medallionArt.ts) -->
   <div id="artifact" class="modal hidden"><div class="modal-box af-box" role="dialog" aria-labelledby="af-name">
     <div class="af-kicker">Artifact found</div>
-    <svg class="af-art" viewBox="0 0 200 120" aria-hidden="true">
+    <svg class="af-art af-circlet" viewBox="0 0 200 120" aria-hidden="true">
       <defs>
         <linearGradient id="af-gold" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#fbe3a0"/><stop offset=".45" stop-color="#d9a84e"/><stop offset="1" stop-color="#8a5f22"/>
@@ -44,6 +45,7 @@
       <circle cx="74.6" cy="79.3" r="3.6" fill="url(#af-pearl)" stroke="#9a8a70" stroke-width=".5"/>
       <circle cx="125.4" cy="79.3" r="3.6" fill="url(#af-pearl)" stroke="#9a8a70" stroke-width=".5"/>
     </svg>
+    <svg class="af-art af-medallion hidden" viewBox="0 0 200 120" aria-hidden="true"></svg>
     <div class="af-name" id="af-name">Hollis’s Circlet</div>
     <div class="af-does"></div>
     <div class="af-where"></div>

@@ -24,6 +24,7 @@ import { SKILL_IMPLS } from '../combat/skills/index';
 import type { ChannelSkill, SkillImpl } from '../combat/skills/types';
 import { computeStats, gearOf } from '../loot/items';
 import { hollisMoveBonus } from '../game/hollisQuest';
+import { challengeEnergyBonus } from '../game/challengeReward';
 import { combatAllowedAt, yardBinds, yardDashLen } from '../game/yardBounds';
 import { BLOCK, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
 import { tickFrenzy, unchained } from '../combat/frenzy';
@@ -638,6 +639,9 @@ export class Player {
     this.stats = computeStats(this.cls.base, this.gearless ? {} : equipped);
     // (Hollis's circlet, found by any hero: +2% pace, every hero, forever: game/hollisQuest.ts)
     if (!this.gearless) this.stats.moveSpeed *= 1 + hollisMoveBonus();
+    // (the Marshal's Medallion, the war table's challenges' reward taken by any hero: +3% energy, every hero, forever:
+    // game/challengeReward.ts)
+    if (!this.gearless) this.stats.maxEnergy *= 1 + challengeEnergyBonus();
     // (the tavern's ale, drunk before the run: his own hero's life's most a share more, game/aleBoost.ts)
     if (this.local) this.stats.maxLife *= aleLifeShare();
     // (and Quickstep Cider's quicker walking, multiplied on his gear's and the circlet's; Bramblebite Bitter's share

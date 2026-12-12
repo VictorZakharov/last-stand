@@ -13,6 +13,7 @@ import { shelfBooks } from './homeFurniture';
 import { curiosLectern, writeRegister } from './curiosLectern';
 import { keepApart, type Mats, type Room } from './rooms';
 import { circletOnShow } from './trophies/circlet';
+import { medallionOnShow } from './trophies/medallion';
 
 /** A piece as the room has it: its group (its foot on its spot's top), the spot it stands on (none: in storage, hidden),
  *  and whether it's shown. */
@@ -94,6 +95,8 @@ export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>, register = tr
   if (register) writeRegister(shown);
   // (Hollis's Circlet out on a spot leaves its cushion in the Hall of Records' cabinet bare)
   circletOnShow([...shown.values()].includes('circlet'));
+  // (and the Marshal's Medallion its easel on the cabinet's top shelf)
+  medallionOnShow([...shown.values()].includes('medallion'));
   // (the open shelf's books, and a bookcase's on a spot's part of its shelf, stand there till a piece takes it, when
   // they leave it)
   for (const spot of SPOT_IDS) {

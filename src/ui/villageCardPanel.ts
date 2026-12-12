@@ -10,6 +10,7 @@ import { accent } from './diagFrame';
 import { FRAME, FRAME_DARK, HIGHLIGHT, INK, INK_DIM, WELL, alpha } from './kit/theme';
 import { uiScales } from './scale';
 import { WAR_TABLE_SHEET } from './warTableSheet';
+import { WAR_REWARD_SHEET } from './warRewardSheet';
 
 /** the card's foot over the screen's (px), and a short screen's */
 const FOOT = 28;
@@ -172,6 +173,8 @@ const CARD: Sheet = [
   { at: '.pvp-side', when: SHORT, box: { padding: [5, 8], gap: 4 } },
   // the war table's custom battle, on the portal's page (ui/warTableSheet.ts)
   ...WAR_TABLE_SHEET,
+  // (and the challenges' reward from Hollis under the board, ui/warRewardSheet.ts)
+  ...WAR_REWARD_SHEET,
 ];
 
 let card: SheetTree | null = null;

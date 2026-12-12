@@ -9,10 +9,11 @@ import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKi
 import { LEDGER, TROPHY_PLACES, WAR_TABLE_AT } from '../../data/houses/records';
 import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { trophyCardOf, watchTrophies } from '../../ui/trophyCard';
-import { artifactCardOf } from '../../ui/artifactCard';
+import { artifactCardOf, medallionCardOf } from '../../ui/artifactCard';
 import { buildRoomParchment } from '../parchments';
 import { buildWarTable } from '../warTable';
 import { circletPlaced, placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
+import { medallionPlaced, placeMedallion, showMedallionForWarmUp } from '../trophies/medallion';
 import { COVER, openBook } from '../openBook';
 import { lieBook, shelveAsOne, shelvingOf } from '../books';
 import type { EnemyId } from '../../data/enemies';
@@ -221,6 +222,8 @@ const CABINET_AT: Record<(typeof TROPHY_PLACES)['cabinet'][number], { shelf: key
 const CABINET_PLATE = { below: 0.04, in: 0.013 };
 /** a stand's offset from the cabinet's middle (m), its height, and how far out from the wall its middle is */
 const STAND = { apart: 0.42, high: 0.035, out: 0.24 };
+/** the Marshal's Medallion's easel on the top shelf over a curio's size */
+const MEDALLION_SCALE = 1.4;
 
 /** A place where a trophy is shown, and what's there: its boss's trophy (hidden until it's slain), or none. */
 interface Place {
@@ -439,6 +442,10 @@ export function build(group: Node): Room {
   drum(east, 0.115, 0.125, STAND.high, CABINET.x, SHELVES.middle, CABINET.back + STAND.out, M.timber, 18);
   drum(east, 0.117, 0.117, 0.008, CABINET.x, SHELVES.middle + STAND.high - 0.012, CABINET.back + STAND.out, M.brass, 18).castShadow = false;
   placeCirclet(east, CABINET.x, SHELVES.middle + STAND.high, CABINET.back + STAND.out);
+  // (the Marshal's Medallion, the war table's challenges' reward from Hollis, game/challengeReward.ts: on its velvet
+  // easel in the middle of the top shelf, between the trophies' stands, half as big again as the curio, so it reads
+  // across the room; hidden until it's taken, refreshed from the game)
+  placeMedallion(east, CABINET.x, SHELVES.top, CABINET.back + STAND.out - 0.02, MEDALLION_SCALE);
   // (one lost page among the ledgers while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'records', -2.6, 0.6);
   // (the house's banners on the front wall inside, out past its windows, as they hung at the back wall's ends)
@@ -575,7 +582,7 @@ export function build(group: Node): Room {
   };
   // (a beaten boss's trophy or Hollis's circlet pointed at, or tapped: a card of what it was, ui/trophyCard.ts)
   b.updaters.push(watchTrophies(() => {
-    const circlet = circletPlaced();
+    const circlet = circletPlaced(), medallion = medallionPlaced();
     return [
       ...places.flatMap((p) => {
         if (!p.boss || !p.trophy?.visible) return [];
@@ -584,6 +591,8 @@ export function build(group: Node): Room {
       }),
       // (Hollis's circlet, issue #1188: pointed at, its card as a trophy's)
       ...(circlet ? [{ id: 'circlet', trophy: circlet, card: () => artifactCardOf() }] : []),
+      // (the Marshal's Medallion, the same way)
+      ...(medallion ? [{ id: 'medallion', trophy: medallion, card: () => medallionCardOf() }] : []),
     ];
   }));
   let written = false;
@@ -601,6 +610,7 @@ export function build(group: Node): Room {
       p.plate.visible = true;
     }
     showCircletForWarmUp();
+    showMedallionForWarmUp();
   };
   return room;
 }

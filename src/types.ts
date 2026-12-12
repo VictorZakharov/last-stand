@@ -387,6 +387,9 @@ export interface Profile {
   talk?: Record<string, { visits: number; heard: string[] }>;
   /** Hollis's lost-parchment hunt (game/hollisQuest.ts): per hero, so an unfinished hunt saves and a party hunts alone */
   questHollis?: { started: boolean; collected: string[]; done: boolean };
+  /** the war table's challenges' reward taken from Hollis (game/challengeReward.ts): marked on every hero of the slot
+   *  as it's taken; none (a save from before it), not yet */
+  questChallenges?: { done: boolean };
   /** what he's learnt in the library (game/insights.ts, #964): the foes he's met in a run, and each foe studied (its
    *  Insight's damage used of its budget, all of it once run out; whether it's on; how many times he's studied it;
    *  `waves`, its fights left in a save from before the budget, read once into `used`). None: from before it. */
