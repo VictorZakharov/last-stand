@@ -81,21 +81,35 @@ const BLAST = { burns: 1.3 };
 /** The orb bursting at `at`, over `radius`. */
 export function cinderBlast(at: Vec3, radius: number, color: number, colorEnd: number): Effect {
   const floor = new Vec3(at.x, 0, at.z);
-  const tongues = streams('flare', 0);
-  tongues.position.copy(at);
-  G.scene.add(tongues);
+  // The pressure front races over the floor. The second, hotter plume
+  // stays over the strike and pulls clear of the ground as the blast cools.
+  const front = streams('flare', 0), plume = streams('flare', 0);
+  const turn = rand(0, Math.PI * 2);
+  front.position.copy(floor);
+  plume.position.copy(at);
+  G.scene.add(front, plume);
   let age = 0;
   addEffect({
     update(dt) {
       age += dt;
-      const u = Math.min(1, age / 0.77), spread = radius * (1 - (1 - u) ** 4);
-      tongues.rotation.y = 0.68 * u;
-      tongues.position.y = at.y * (1 - u) ** 3;
-      tongues.scale.set(spread, radius * Math.sin(Math.PI * u), spread);
-      tongues.material.opacity = 0.79 * Math.sin(Math.PI * u);
-      return u < 1;
+      const u = Math.min(1, age / 0.56), v = Math.min(1, age / 0.86);
+      const rush = 1 - (1 - u) ** 5, rise = 1 - (1 - v) ** 3;
+      front.rotation.y = turn + u * 0.32;
+      front.scale.set(radius * rush, radius * (0.15 + 0.52 * u), radius * rush);
+      front.position.y = 0.04 + u * u * 0.28;
+      front.material.opacity = 0.97 * rush * (1 - u * u);
+      front.visible = u < 1;
+      plume.rotation.y = turn + 1.7 - v * 0.57;
+      plume.scale.set(radius * rise * 0.69, radius * (0.24 + 0.77 * rise), radius * rise * 0.69);
+      plume.position.y = at.y * 0.25 + 0.74 * v * v;
+      plume.material.opacity = 1.12 * Math.min(1, v * 9) * (1 - v) ** 1.6;
+      return v < 1;
     },
-    dispose() { G.scene.remove(tongues); tongues.material.dispose(); },
+    dispose() {
+      G.scene.remove(front, plume);
+      front.material.dispose();
+      plume.material.dispose();
+    },
   });
   // the flash: a pop of white-hot light at the strike, gone in a moment (a sphere swelling out of it read as a pale
   // bubble over the blast, as the shell of flame after it read as a dome: nothing here has a hard edge)
@@ -109,12 +123,12 @@ export function cinderBlast(at: Vec3, radius: number, color: number, colorEnd: n
   }
   // the ball of flame after the flash: billows rolling out and up from the strike (a shell of flame as a mesh, its
   // few flat faces read as a yellow glass dome over the blast, through the eyes above all)
-  const billow = col(color, 1.6), billowEnd = col(colorEnd, 0.35);
+  const billow = col(color, 1.25), billowEnd = col(colorEnd, 0.35);
   for (let i = 0; i < 34; i++) {
-    const a = Math.random() * Math.PI * 2, up = rand(-0.2, 1), out = Math.sqrt(1 - Math.min(1, up * up)) * radius * rand(1.2, 2.6);
+    const a = Math.random() * Math.PI * 2, up = rand(0.04, 1), out = Math.sqrt(1 - Math.min(1, up * up)) * radius * rand(1.2, 2.6);
     particles.glow.spawn({
       x: at.x, y: at.y + 0.1, z: at.z, vx: Math.cos(a) * out, vy: up * radius * 1.6 + 0.6, vz: Math.sin(a) * out,
-      life: rand(0.35, 0.6), size: rand(0.45, 0.8), sizeEnd: 0.12, color: billow, colorEnd: billowEnd, drag: 3.5, gravity: -1,
+      life: rand(0.35, 0.6), size: rand(0.32, 0.56), sizeEnd: 0.14, color: billow, colorEnd: billowEnd, drag: 3.5, gravity: -1,
     });
   }
   // the pressure wave over the floor, the cracks and the scorch under them

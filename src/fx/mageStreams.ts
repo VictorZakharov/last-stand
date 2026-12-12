@@ -3,7 +3,7 @@
 import { floats, Geometry, Mesh, Vec3 } from '../engine/api/index.ts';
 import { additive } from '../core/materials';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
-import { TAU } from '../util';
+import { clamp, makeFbm, TAU } from '../util';
 
 type Form = 'splinter' | 'corona' | 'flame' | 'flare' | 'cyclone' | 'veil' | 'charge' | 'petals';
 const cache = new Map<Form, Geometry>();
@@ -24,7 +24,9 @@ export function streamers(form: Form): Geometry {
           Math.sin(a + w) * (r + dr), y + dy, Math.cos(a + w) * (r + dr));
         uv.push(0, t, 1, t);
         const light = Math.min(1, t * 9, (1 - t) * 5);
-        colors.push(red * light, green * light, blue * light, red * light * 0.14, green * light * 0.07, blue * light * 0.25);
+        colors.push(red * light, green * light, blue * light);
+        if (form === 'flare') colors.push(red * light, green * light, blue * light);
+        else colors.push(red * light * 0.14, green * light * 0.07, blue * light * 0.25);
         if (j) indices.push(k - 2, k - 1, k, k, k - 1, k + 1);
       }
     }
@@ -61,10 +63,14 @@ export function streamers(form: Form): Geometry {
         3.1, 1.65 * (1 - t), 0.09]);
       break;
     case 'flare':
-      ribbon(9, 14, (i, t) => {
-        const w = Math.sin(Math.PI * t);
-        return [i * TAU / 14 + 0.36 * t, 0.17 + t * (0.51 + 0.24 * Math.sin(i * 4)), t * t * (0.29 + 0.41 * (i % 3) / 2) + w * 0.15,
-          0.25 * w, -0.12 * w, -0.2 * w, 3, 1.3 * (1 - t), 0.06];
+      // Wide, curved billows. Their roots push out first, the hot centres
+      // roll up and the ragged crowns draw back into the rising air.
+      ribbon(9, 7, (i, t) => {
+        const w = Math.sin(t * Math.PI), bend = Math.sin(i * 13.7), height = 0.83 + 0.2 * Math.cos(i * 4);
+        const a = i * TAU / 7 + bend * (0.16 + 0.48 * t) - 0.53;
+        const r = 0.19 + 0.47 * Math.sin(2.62 * t) + 0.13 * bend + 0.12 * Math.sin(8 * t + i);
+        return [a, r, height * t, 0.79 + 0.52 * w, 0.14 * w * bend, -0.11 * w,
+          5.8 - 2 * t, 2.8 * (1 - t) + 0.28, 0.32 * (1 - t)];
       });
       break;
     case 'cyclone':
@@ -144,9 +150,33 @@ function filament() {
   return silk = textureFromCanvas(canvas);
 }
 
+// A shared turbulent edge for Cinderburst. Warp the larger pockets with
+// finer noise so the hot seams break into cooler, translucent wisps.
+let fire: ReturnType<typeof textureFromCanvas> | undefined;
+function billow() {
+  if (fire) return fire;
+  const size = 128, canvas = canvasOf(size), c = ctx2d(canvas);
+  const pixels = c.createImageData(size, size), p = pixels.data;
+  const noise = makeFbm(718, 5, 5);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + 0.5) / size, v = (y + 0.5) / size, i = 4 * (y * size + x);
+    const warp = noise(u * 1.6, v * 1.4) - 0.5;
+    const gas = noise(u + warp * 0.32, v * 0.82 - warp * 0.26);
+    const heat = clamp((gas - 0.29) * 2.3, 0, 1);
+    const edge = Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
+    p[i] = 255;
+    p[i + 1] = 62 + 193 * heat;
+    p[i + 2] = 180 * heat;
+    p[i + 3] = 255 * clamp((edge + gas * 0.92 - 0.72) * 2.8, 0, 1) * (0.12 + 0.88 * heat);
+  }
+  c.putImageData(pixels, 0, 0);
+  return fire = textureFromCanvas(canvas);
+}
+
 export function streams(form: Form, opacity = 1) {
   const m = new Mesh(streamers(form), streakLight(opacity));
-  if (form === 'flame' || form === 'petals' || form === 'veil' || form === 'flare') m.material.map = filament();
+  if (form === 'flame' || form === 'petals' || form === 'veil') m.material.map = filament();
+  if (form === 'flare') m.material.map = billow();
   m.name = 'Mage ' + form;
   return m;
 }
