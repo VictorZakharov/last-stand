@@ -189,25 +189,27 @@ const STASH_ITEMS = 34;
 
 /** The chest's panels on the hall's porch: the hero's gear and a stash of every rarity. */
 async function stash(lab: Lab): Promise<Pictured> {
-  const kept = { stash: G.profile.inventory, equipped: G.profile.equipped };
+  const kept = { inventory: G.profile.inventory, stash: G.profile.stash, equipped: G.profile.equipped };
   const cls = G.player.cls;
-  const chest = VILLAGE_OBJECTS.find((object) => object.id === 'chest')!;
+  const chest = VILLAGE_OBJECTS.find((object) => object.id === 'hallchest');
+  if (!chest) throw new Error('readme stash: missing stash on the hall porch');
   holdHour(DUSK);
   G.profile.equipped = gearOf(cls.id, 'epic') as never;
   const slots = SLOTS.filter((slot) => !cls.excludeSlots?.includes(slot));
-  G.profile.inventory = Array.from({ length: STASH_ITEMS }, (_, index) => makeItem({
+  const items = Array.from({ length: STASH_ITEMS }, (_, index) => makeItem({
     slot: slots[index % slots.length],
     rarity: RARITIES[(index * 5 + 2) % RARITIES.length],
     ilvl: ITEM_LEVEL,
     cls,
   }));
+  G.profile.inventory = items.slice(0, 9);
+  G.profile.stash = items.slice(9);
   menus.renderMenu();
   await standInVillage(lab, chest.stand, NORTH);
   await showPanels(lab, 'chest');
   await lab.step(SETTLE);
   const pictured = await lab.screen('stash', ['the chest: equipment and a stash of every rarity']);
-  G.profile.inventory = kept.stash;
-  G.profile.equipped = kept.equipped;
+  Object.assign(G.profile, kept);
   menus.renderMenu();
   panelsBack();
   return pictured;
