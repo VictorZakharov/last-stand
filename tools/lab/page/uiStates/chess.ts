@@ -65,7 +65,7 @@ async function closeChess(lab: Lab): Promise<void> {
 }
 
 const STATE: Steps = {
-  order: 249,
+  order: 255,
   open: openChess,
   close: closeChess,
   check: (canary, lab) => screenShown('chess', CHESS, canary, lab),

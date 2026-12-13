@@ -4,7 +4,7 @@
 // Read: each shelf's board clear of the wall's posts, what stands on the mantel standing on its top, the candles'
 // flames moving, and each table candle in its chamberstick (`candleHolders.ts`). `--canary` slides a board onto a post, lifts a thing off the mantel and reads the flames from one
 // frame twice, each of which must be found.
-import { Vec3, Vec3Tuple } from './sceneApi.ts';
+import { type InstancedMesh, type Node, Vec3, Vec3Tuple } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom } from '../../../src/game/rooms';
@@ -20,13 +20,15 @@ export interface DressingOptions {
 /** A close-up: its label, where it's framed and from how far, the hero's view it's taken in. */
 interface CloseUp {
   label: string;
-  view: 'back' | 'left' | 'right';
+  view: 'back' | 'left' | 'right' | 'above' | 'rightHigh';
   at: Vec3Tuple;
   distance: number;
 }
 
 /** the close-ups, taken with the hero facing the back wall square on (they turn with his facing) */
 const CLOSE_UPS: readonly CloseUp[] = [
+  { label: 'dressing-chess', view: 'rightHigh', at: [0.3, 0.79, -0.2], distance: 1.05 },
+  { label: 'dressing-chess-above', view: 'above', at: [0.3, 0.79, -0.2], distance: 1.05 },
   { label: 'dressing-mantel', view: 'back', at: [0.6, 1.6, -3.2], distance: 4.2 },
   { label: 'dressing-mantel-candle', view: 'back', at: [1.22, 1.62, -3.2], distance: 1.0 },
   { label: 'dressing-shelf-by-the-post', view: 'back', at: [3.6, 2.1, -3.85], distance: 5.5 },
@@ -70,6 +72,19 @@ async function pictured(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
+/** Room geometry before camera culling. Count repeated geometry at each placement, skipping hidden pools. */
+function geometryOf(root: Node): string {
+  let meshes = 0, triangles = 0;
+  root.traverseVisible(node => {
+    const mesh = node as InstancedMesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry;
+    triangles += (g.index?.count ?? g.attributes.position.count) / 3 * (mesh.isInstancedMesh ? mesh.count : 1);
+    meshes++;
+  });
+  return `${meshes} visible meshes, ${Math.round(triangles)} triangles before culling`;
+}
+
 export async function dressing(lab: Lab, options: DressingOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;
@@ -81,7 +96,9 @@ export async function dressing(lab: Lab, options: DressingOptions): Promise<Repo
   const moments = await pictured(lab);
   moments.push(...await pictureHeld(lab));
   const held = heldCandles(room);
-  const lines: string[] = [];
+  const lines = [`tavern: ${geometryOf(room)}`];
+  const chess = room.getObjectByName('chess board');
+  if (chess) lines.push(`chess board and pieces: ${geometryOf(chess)}`);
   const problems: string[] = [];
   const posts = postsIn(room);
   const boards = boardsIn(room);

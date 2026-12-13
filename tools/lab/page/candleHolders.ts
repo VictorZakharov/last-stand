@@ -59,7 +59,8 @@ function over(box: Box3, x: number, z: number): boolean {
 
 /** The table candles: the things on the tables' tops given a room of their own (a chamberstick's). */
 export function candleSpots(): { x: number; z: number }[] {
-  return TOP_THINGS.filter((thing) => thing.room !== undefined);
+  // HELD_CANDLE_ROOM on both sides of an A/B. The board and captured pieces reserve different radii.
+  return TOP_THINGS.filter((thing) => thing.room === 0.16);
 }
 
 /** Each table candle's parts: the top under it, its stick (as wide as the dish, under its rim's height), its taper
@@ -67,8 +68,9 @@ export function candleSpots(): { x: number; z: number }[] {
 export function heldCandles(room: Node): Held[] {
   const parts = partBoxes(room);
   return candleSpots().map((at) => {
+    // The smallest tabletop is 0.8 m across. The rotated board's bounding box also covers the candle.
     const tops = parts.filter((box) => over(box, at.x, at.z) && Math.abs(box.max.y - TOP) < 0.02
-      && Math.min(sizeOf(box).x, sizeOf(box).z) > 0.5);
+      && Math.min(sizeOf(box).x, sizeOf(box).z) > 0.75);
     const near = parts.filter((box) => box.min.y > TOP - 0.02 && box.min.y < TOP + 0.05);
     const sticks = near.filter((box) => offAxis(box, at.x, at.z) < ON_AXIS
       && Math.abs(Math.max(sizeOf(box).x, sizeOf(box).z) - STICK.dish * 2) < 0.006 && sizeOf(box).y < 0.06);
