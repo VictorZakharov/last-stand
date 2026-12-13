@@ -22,7 +22,8 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { part } from './decorKit';
 import { chessPiece, chessWood, Facets } from './chessPieces';
-import { chessSkin, setInlays } from './chessSkins';
+import { chessSkin, setInlays, useSet } from './chessSkins';
+import type { Villager } from '../chess/villagers';
 import { polishPiece } from './chessFinish';
 import { keepApart } from './rooms';
 import { mergeChildren, type Updater } from './props';
@@ -139,6 +140,38 @@ const landed: ((l: Landing) => void)[] = [];
 /** The tavern's chess table, once its room is built. */
 export const chessTable = (): ChessTable | null => table;
 
+// Only one game is active. Keep the tavern board intact and reuse each visitor's pieces at either venue.
+type SetOut = { table: ChessTable; pool: Map<string, Node[]>; set: Mesh[] };
+let standard: SetOut | null = null;
+const privateSets = new Map<Villager, SetOut>();
+export function laySet(id: Villager | null, place?: Omit<ChessTable, 'board'> & { group: Node }): void {
+  if (!standard) return;
+  settle();
+  if (table) table.board.visible = false;
+  useSet(id);
+  let kit = id ? privateSets.get(id) : standard;
+  if (id && !kit) {
+    const board = new Node();
+    board.name = id + ' chess board';
+    makeSet(board);
+    kit = { table: { ...standard.table, board }, pool, set };
+    privateSets.set(id, kit);
+  }
+  if (!kit) return;
+  pool = kit.pool;
+  set = kit.set;
+  const board = kit.table.board;
+  const { x, z, top, white, seats } = place ?? standard.table;
+  table = { x, z, top, white, seats, board };
+  const parent = place?.group ?? standard.table.board.parent!;
+  if (board.parent !== parent) parent.add(board);
+  board.position.set(x, top, z);
+  board.rotation.y = Math.PI / 2 - white;
+  board.visible = true;
+  setOut = false;
+  apart = -1;
+}
+
 /** A square's middle on the board's top in the board's own frame: file a-h along -x to +x as white sees it, rank 1
  *  nearest white (+z). */
 function squareLocal(sq: number, out: Vec3): Vec3 {
@@ -196,6 +229,16 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   // (its +z toward white: the angle round the table from +x, turned to the board's yaw)
   board.rotation.y = Math.PI / 2 - white;
   g.add(board);
+  useSet(null);
+  makeSet(board);
+  keepApart(board);
+  table = { board, seats: stools, x, z, top, white };
+  standard = { table, pool, set };
+  privateSets.clear();
+  updaters.push((dt) => stepGlides(dt));
+}
+
+function makeSet(board: Node): void {
   boardOf(board);
   pool = new Map();
   set = [];
@@ -206,12 +249,6 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
     for (let i = 0; i < MADE[k]; i++) takePiece(board, { c, k }, true);
   }
   for (const p of pool.values()) for (const n of p) n.visible = false;
-  // (the room's own seats: facing the board, the table's circle theirs too, sat with the feet at its edge)
-  const seats = stools;
-  table = { board, seats, x, z, top, white };
-  // (a move played out while the room is shown, as its fires and the keeper are: from outside it the board is set out
-  // as it stands, `showPosition`)
-  updaters.push((dt) => stepGlides(dt));
 }
 
 /**
@@ -578,7 +615,7 @@ function carry(want: readonly Wanted[], home = false): number {
 
 /** The pieces carried moved on by `dt` (s): lifted, carried over and set down on an eased arc, and as the last is set
  *  down, each told and the set drawn as one again. */
-function stepGlides(dt: number): void {
+export function stepGlides(dt: number): void {
   if (!glides.length) return;
   glideFor += dt;
   let all = true;
@@ -642,7 +679,7 @@ function drawSet(): void {
     m.removeFromParent();
     m.geometry.dispose();
   }
-  set = [];
+  set.length = 0;
   board.updateMatrixWorld(true);
   const toBoard = board.matrixWorld.clone().invert(), placed = new Mat4();
   const parts = new Map<string, { material: Material; geometries: Geometry[] }>();

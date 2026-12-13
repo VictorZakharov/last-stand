@@ -193,6 +193,13 @@ export function stepGhost(dt: number, busy: boolean): void {
     wait = HAND.think + Math.random() * HAND.thinkMore;
   }
   if (doing === 'idle' && asked && answer && thought >= wait && !busy) {
+    if (m?.visitor) {
+      const move = answer;
+      asked = null;
+      answer = null;
+      ghostPlays(move.from, move.to, move.promo);
+      return;
+    }
     piece = pieceOn(answer.from);
     if (!piece) { asked = null; return; }
     doing = 'coming';

@@ -1,4 +1,5 @@
-// Private sets on the tavern table in development and PR previews (?chessSet=odo or hollis).
+// Each visitor brings his own set. Preview a finish on the empty table with ?chessSet=odo or hollis.
+import type { Villager } from '../chess/villagers';
 import { LitMaterial, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
@@ -9,12 +10,15 @@ import { enamel, lustre } from './chessFinish';
 declare const __DEV_TOOLS__: boolean;
 type Owner = 'odo' | 'hollis';
 export type Finish = ReturnType<typeof finish>;
-let preview: Finish | undefined;
+const sets = new Map<Owner, Finish>();
+let owner: Villager | null = null;
+export function useSet(id: Villager | null): void { owner = id; }
 
 export function chessSkin(): Finish | undefined {
-  if (!(import.meta.env.DEV || __DEV_TOOLS__)) return;
-  const name = new URLSearchParams(location.search).get('chessSet');
-  if (name === 'odo' || name === 'hollis') return preview ??= finish(name);
+  const name = owner ?? (import.meta.env.DEV || __DEV_TOOLS__ ? new URLSearchParams(location.search).get('chessSet') : null);
+  if (name !== 'odo' && name !== 'hollis') return;
+  if (!sets.has(name)) sets.set(name, finish(name));
+  return sets.get(name);
 }
 
 function finish(owner: Owner) {

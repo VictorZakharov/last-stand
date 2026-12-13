@@ -52,6 +52,7 @@ import type { ShelfBottle } from './tavernDressing';
 import { TavernNav, type NavBox, type Point } from './tavernNav';
 import { edgeNear, edgesOf, keepOffTop, nearestTop, pastEdge, TABLE_TOPS, TOP_THINGS, type Edge, type TableTop } from './tavernTables';
 import { HOUSES } from '../data/houses';
+import { offDuty } from '../chess/villagers';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, lerp, smooth } from '../util';
@@ -2961,7 +2962,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     talkWas = talk;
     // (no time gone since he was last posed, the pose stands: the leg IK skips a frame of no time, which would leave his
     // legs in the walk cycle's own stance)
-    if (!keeper || unposed <= 0) return;
+    if (!keeper || offDuty('bertram') || unposed <= 0) return;
     if (!body.look && talking() && G.player) body.look = G.player.pos.clone().setY(G.player.pos.y + 1.55);
     if (Math.hypot(me.x - posedAt.x, me.z - posedAt.z) > STEPPED_AWAY) keeper.placed();
     keepRag(Math.min(unposed, 0.1));
@@ -3004,7 +3005,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       for (const m of ledger.mugs) drawMug(m);
     },
     always(dt) {
-      if (!keeper) return;
+      if (!keeper || offDuty('bertram')) return;
       if (isGuest()) followHost(dt);
       else tick(dt);
       keeper.root.position.set(me.x, 0, me.z);
@@ -3020,7 +3021,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     },
     keeper: () => keeper,
     serve(hero, brew = 'ale') {
-      if (!keeper || hero !== G.player) return false;
+      if (!keeper || offDuty('bertram') || hero !== G.player) return false;
       if (isGuest()) tavernLink.send({ t: 'tv?', a: 'ale', brew }, tavernLink.host());
       else asked.push({ who: myId(), brew });
       return true;

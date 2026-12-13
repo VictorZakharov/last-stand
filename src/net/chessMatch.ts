@@ -26,6 +26,7 @@ import { DECOR, DECOR_IDS, type DecorId } from '../data/decor';
 import { LEGAL } from '../data/legal';
 import { ChessGame, endingText, other, type Colour, type Ending, type Kind } from '../chess/rules';
 import { GHOST_LEVELS, ghostTakesDraw, type GhostLevel } from '../chess/ghost';
+import { PLAYERS, type Venue, type Villager } from '../chess/villagers';
 import { GHOST_RATING, RATING, cleanRecord, freshRecord, rated, type Score } from '../chess/rating';
 import { CLASSES } from '../data/classes';
 import { applySettlement, cleanCurios, emptyStake, NO_STAKE, settle, STAKE_MOST, stakeProblem, type Stake } from '../chess/stakes';
@@ -50,6 +51,7 @@ export interface Match {
   with: string;
   /** the Ghost's level, playing it (null: a partner, or both sides) */
   ghost: GhostLevel | null;
+  visitor?: { id: Villager; venue: Venue };
   phase: MatchPhase;
   /** our side (null playing both sides, or before the game starts) */
   me: Colour | null;
@@ -162,13 +164,14 @@ export function playAlone(): void {
 }
 
 /** A game against the Ghost at `level`: no stake, nothing sent, our side drawn at random. */
-export function playGhost(level: GhostLevel): void {
+export function playGhost(level: GhostLevel, visitor?: Match['visitor']): void {
   if (matchBusy()) return;
-  if (tableTaken()) { note = TABLE_TAKEN; changed(); return; }
+  if ((!visitor || visitor.venue === 'tavern') && tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
-  match = fresh(`ghost.${++made}`, '', 'playing');
+  match = fresh(`${visitor?.id ?? 'ghost'}.${++made}`, '', 'playing');
+  match.visitor = visitor;
   match.ghost = level;
-  match.me = Math.random() < 0.5 ? 'w' : 'b';
+  match.me = visitor || Math.random() < 0.5 ? 'w' : 'b';
   match.theirRating = GHOST_RATING[level];
   changed();
 }
@@ -279,7 +282,7 @@ export function offerDraw(): void {
   if (match?.phase !== 'playing' || match.game.ending) return;
   if (match.ghost) {
     if (ghostTakesDraw(match.game.pos, ghostSide(match)!)) match.game.agreeDraw();
-    else note = `The ${GHOST_LEVELS[match.ghost].name} declines a draw.`;
+    else note = `${match.visitor ? PLAYERS[match.visitor.id].name : 'The ' + GHOST_LEVELS[match.ghost].name} declines a draw.`;
     afterMove();
     return;
   }
@@ -353,7 +356,7 @@ function afterMove(): void {
     match.draw = null;
     if (match.ghost) {
       rateGame(match, e.winner);
-      match.settled = ghostPrize(match, e.winner);
+      match.settled = match.visitor ? '' : ghostPrize(match, e.winner);
     }
     else if (!match.with) match.settled = '';
     else if (!match.claimed) {
@@ -619,11 +622,12 @@ function decide(id: string, r: Ruling, m: Record<string, unknown>): void {
  *  gone, and the game's off with nothing moved; the host's rulings likewise. */
 export function updateChessMatch(): void {
   // (the Ghost's game left behind with the tavern: over, nothing won or lost)
-  if (match?.ghost && match.phase === 'playing' && !meHere()) {
+  if (match?.ghost && match.phase === 'playing' &&
+    (G.mode === 'run' || G.arena?.room !== (match.visitor?.venue ?? 'tavern'))) {
     match.phase = 'over';
     // (walked off from the Ghost's game: lost, as if resigned, so leaving can't keep a losing game off the rating)
     if (match.me) rateGame(match, other(match.me));
-    match.settled = `The game with the ${GHOST_LEVELS[match.ghost].name} counts as lost: you left the tavern.`;
+    match.settled = 'You left the game. It counts as a loss.';
     changed();
   }
   if (match?.with && match.phase !== 'over') {
@@ -720,7 +724,7 @@ function tellTable(): void {
   toldAt = now;
   const mine = (!m.with && !m.ghost) ? null : myRating().rating;
   sendTavern({
-    t: 'cgw', id: m.id, kind, side, with: m.with, ghost: m.ghost,
+    t: 'cgw', id: m.id, kind, side, with: m.with, ghost: m.ghost, visitor: m.visitor?.id,
     ratings: side ? { [side]: mine, [other(side)]: m.theirRating } : null,
     moves: g.moves.slice(-MOVES_MOST).map((mv) => [mv.from, mv.to, mv.promo ?? null]),
     chosen: m.phase === 'playing' ? myChosen : null,
@@ -758,7 +762,8 @@ function heardTable(from: string, m: Record<string, unknown>): void {
       ? Math.max(RATING.least, Math.min(RATING.most, Math.round(ratings[c] as number))) : null);
     const teller = partnerName(from);
     const level = typeof m.ghost === 'string' && m.ghost in GHOST_LEVELS ? m.ghost as GhostLevel : null;
-    const foe = kind === 'ghost' ? `The ${level ? GHOST_LEVELS[level].name : 'Ghost'}`
+    const visitor = typeof m.visitor === 'string' && Object.hasOwn(PLAYERS, m.visitor) ? m.visitor as Villager : null;
+    const foe = kind === 'ghost' ? visitor ? PLAYERS[visitor].name : `The ${level ? GHOST_LEVELS[level].name : 'Ghost'}`
       : typeof m.with === 'string' && m.with ? (m.with === selfId() ? 'You' : partnerName(m.with)) : teller;
     const sides = {} as Record<Colour, WatchedSide>;
     for (const c of ['w', 'b'] as const) {

@@ -48,6 +48,9 @@ import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NUDGE, VIE
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { ghostGone, ghostReaching, stepGhost } from './ghostHand';
+import { PLAYERS } from '../../../chess/villagers';
+import { visiting } from '../../../world/chessVisit';
+import { finishVisit, requestGame, stepVisit } from './visit';
 import { dialog, dialogOpen } from '../../dialogs';
 import { nameOf } from '../../coop';
 import { scrollToEnd } from '../../kit/drawn';
@@ -126,7 +129,7 @@ const reduced = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').ma
 export const chessOpen = (): boolean => !$('#chess').classList.contains('hidden');
 
 /** Who we play: the partner's name tag, or the Ghost's level ("the Wraith"; `big`: "The Wraith"). */
-const foeName = (m: Match, big = false): string => (m.ghost ? `${big ? 'The' : 'the'} ${GHOST_LEVELS[m.ghost].name}`
+const foeName = (m: Match, big = false): string => m.visitor ? PLAYERS[m.visitor.id].name : (m.ghost ? `${big ? 'The' : 'the'} ${GHOST_LEVELS[m.ghost].name}`
   : partnerName(m.with));
 
 /** A rarity named with its article: "a Rare", "an Epic". */
@@ -182,7 +185,8 @@ let turning: { x: number; y: number } | null = null;
 function aim(cut = false): void {
   if (!chessOpen()) return;
   aimedSide = viewSide(chessMatch());
-  const shot = chessShot(view, aimedSide, G.camera.aspect, covered(), nudgeAt);
+  const side = view === 'room' && chessMatch()?.visitor ? 'b' : aimedSide;
+  const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt);
   glideCamera(shot, G.camera, performance.now(), cut || reduced());
   stageCamera(cameraNow(performance.now()), cut || reduced());
   showHero();
@@ -360,11 +364,18 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
  *  is closed. */
 function leave(): void {
   const m = chessMatch();
+  if (m?.visitor && m.phase === 'playing') {
+    resignAsked = true;
+    render('Resign to leave this game, or play on.');
+    return;
+  }
   if (m?.phase === 'asked') answerMatch(false);
   else if (m && (m.phase === 'asking' || m.phase === 'stakes')) cancelMatch('they called it off');
   else if (m?.phase === 'over') closeMatch();
+  const source = from;
   showChess(false);
-  closedFrom(from ?? undefined);
+  if (m?.visitor || visiting()) finishVisit();
+  closedFrom(source ?? undefined);
 }
 
 // --- what the panel shows ------------------------------------------------------------------------------
@@ -466,11 +477,16 @@ function ghostPicker(): HTMLElement {
 
 /** The list before a game: someone in the tavern to ask, or both sides alone. */
 function whoList(): HTMLElement[] {
+  const guest = visiting();
+  if (guest) return [line('none', `Waiting for ${PLAYERS[guest.id].name} to sit down. Leave to cancel.`)];
   const mine = myRating();
   const out: HTMLElement[] = [line('sub', `Your chess rating · ${mine.rating}${mine.rated ? '' : ' (no rated games yet)'}`),
     line('sub', 'Play someone in the tavern')];
   const here = partnersInTavern();
-  if (!here.length) out.push(line('none', 'No one else is in the tavern.'));
+  out.push(card('Bertram', 'Easy · Wooden set · Rated, no stakes', null, () => {
+    requestGame('bertram', 'tavern');
+    render();
+  }));
   for (const { id } of here) {
     const cls = partnerClass(id);
     out.push(card(partnerName(id), `${cls ? `${CLASSES[cls]?.name ?? 'Hero'}, ` : ''}rated ${partnerRating(id)}, asks them to a game`,
@@ -598,7 +614,9 @@ function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
     : foeName(m, true);
   // (a rated game's sides each with their chess rating: ours as it stands, moved once the game's over)
   const rating = !m.with && !m.ghost ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
-  $('.ch-who-stake', bar).textContent = (m.ghost
+  $('.ch-who-stake', bar).textContent = (m.visitor
+    ? `${colourName(c)} · ${ours ? 'No stake' : PLAYERS[m.visitor.id].difficulty}`
+    : m.ghost
     ? `${colourName(c)} · ${ours ? 'No stake' : `Beaten: ${aRarity(GHOST_LEVELS[m.ghost].prize)} item`}`
     : !m.with ? 'Practice, not rated' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`) + rating;
   const { tag, kind } = sideTag(m, c);
@@ -676,7 +694,7 @@ function render(said?: string): void {
     }
   } else {
     button(b1, null);
-    button(b2, 'New game', (m.settled === null && !!m.with) || goingHome() ? null : newGame, 'primary');
+    button(b2, m.visitor ? 'Rematch' : 'New game', (m.settled === null && !!m.with) || goingHome() ? null : newGame, 'primary');
   }
   $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
@@ -794,7 +812,9 @@ function pressResign(): void {
 
 /** The game over closed and the panel back to who to play. */
 function newGame(): void {
+  const visitor = chessMatch()?.visitor;
   closeMatch();
+  if (visitor) playGhost(PLAYERS[visitor.id].level, visitor);
   render();
 }
 
@@ -971,7 +991,7 @@ function openOnNews(m: Match | null): void {
   phaseSeen = phase;
   if (!m || chessOpen() || (m.phase !== 'asked' && m.phase !== 'stakes' && m.phase !== 'playing')) return;
   if (dialogOpen() || document.querySelector('.modal:not(.hidden)')) return;
-  showChess(true, villageObject('chessTable') ?? null);
+  showChess(true, m.visitor && m.visitor.venue !== 'tavern' ? null : villageObject('chessTable') ?? null);
 }
 
 
@@ -1078,6 +1098,7 @@ screen({
   },
   frame() {
     updateChessMatch();
+    stepVisit(Math.min(0.1, G.dt), chessOpen());
     const m = chessMatch();
     keepBoard();
     // (the Ghost's turn played by its hand, once the pieces have stopped)

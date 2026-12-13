@@ -96,6 +96,11 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   // with the panel up and square with it made small, "When the menu is opened (from seat view), I would like the board
   // to be cenetred ... thats how it should be when its maximized as well", Kenneth's)
   const far = pos.distanceTo(aim);
+  // On a phone the sheet occupies the bottom half. Fit the board (or both players) across the narrow dimension.
+  if (aspect < 1 && view !== 'top') {
+    const width = view === 'room' ? 1.95 : 0.62;
+    fov = Math.max(fov, 360 / Math.PI * Math.atan(width / (2 * far * aspect)));
+  }
   const half = Math.tan((fov * Math.PI) / 360);
   _fwd.copy(aim).sub(pos).normalize();
   _right.crossVectors(_fwd, _up).normalize();
@@ -107,6 +112,7 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   // (from the seat the camera stays straight behind the board and its lens slides instead (`chessLens`): slid over, the
   // board was seen from off its right, askew, "instead of having a slight angled view looking to the left, have it
   // more cenetred, even with big menu open", Kenneth's)
+  if (view !== 'top' && covered.foot) aim.addScaledVector(_down, far * half * covered.foot);
   return { pos, look: view === 'top' ? aim.clone().add(shift) : aim, fov };
 }
 
@@ -117,6 +123,7 @@ const SEAT_CENTRE = 0.8;
 /** Where the board's middle is set on the screen by sliding the lens (the screen's middle 0, its edges 1, up and right
  *  the way on): from the seat, toward the middle of what `covered` leaves; else nowhere off it. */
 export function chessLens(view: ChessView, side: Colour | null, covered: Covered): { x: number; y: number } {
+  if (covered.foot) return { x: 0, y: 0 };
   if (view !== 'seat' || !side) return { x: 0, y: 0 };
   return { x: -SEAT_CENTRE * covered.side, y: SEAT_CENTRE * covered.foot };
 }

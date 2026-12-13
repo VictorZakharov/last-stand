@@ -18,6 +18,7 @@ import { scholarSteps, type Scholar } from '../../entities/models/scholar';
 import { COVER, openBook } from '../openBook';
 import { BOOK_COLOURS, SPINES, bookModel, lieBook, shelfOfBooks, shelve, shelvingOf, spineMaterial, type Shelving } from '../books';
 import { SCHOLAR_DESK, SCHOLAR_DOES } from '../../data/houses/library';
+import { offDuty } from '../../chess/villagers';
 import { HOUSE_OBJECTS } from '../../data/houses';
 import type { VillageObject } from '../../data/village';
 import { buildRoomParchment } from '../parchments';
@@ -536,7 +537,7 @@ export function build(group: Node): Room {
   const hero = new Vec3();
   b.updaters.push((dt) => {
     // (his circlet shown by his rounds alone: shown for a warm-up's draw before he's seated, hidden again here)
-    if (!scholar || !rounds || !roundsRoom) { gift.visible = giftMedallion.visible = false; return; }
+    if (!scholar || !rounds || !roundsRoom || offDuty('hollis')) { gift.visible = giftMedallion.visible = false; return; }
     // (the gift he holds out: the one given now, the other hidden)
     const giving = scholarTalk.gives === 'medallion' ? giftMedallion : gift;
     if (roundsRoom.gift !== giving) {

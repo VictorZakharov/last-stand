@@ -27,6 +27,7 @@ import { pbrMaterialMaps, wood } from '../../core/textures';
 import { GemMaterials, gemGeometry, type GemCut } from '../cutGems';
 import { gemTray, TRAY_FLOOR, TRAY_R } from '../gemTray';
 import { dressWares } from '../merchantWares';
+import { offDuty } from '../../chess/villagers';
 import { dressJar, jarGeo, waresShelf } from '../shopShelves';
 import {
   armour, armsMats, armsRack, bracketLantern, hangRecord, restRecord, settle, shieldOnPegs, strongbox,
@@ -712,7 +713,7 @@ export function build(group: Node): Room {
   const customers: Vec3[] = [], spots = [V3(0, 0, 0), V3(0, 0, 0), V3(0, 0, 0), V3(0, 0, 0)];
   const odoAt = new Vec3(), dust = new Vec3();
   b.updaters.push((dt, t) => {
-    if (!odo) return;
+    if (!odo || offDuty('odo')) return;
     customers.length = 0;
     for (const p of new Set([G.player, ...G.players])) {
       if (!p || (p !== G.player && p.away) || customers.length >= spots.length) continue;

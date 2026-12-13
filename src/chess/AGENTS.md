@@ -10,6 +10,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - `ghost.ts`: the Ghost, a player with no body (Kenneth: "allow to play against a ghost ... gear rarity depends on difficulty you pick"): `ghostMove` searches the position (alpha-beta, captures followed to their end) as deep and long as its level lets it (`GHOST_LEVELS`: Wisp, Shade, Wraith, Revenant), each move's worth blurred by the level's `blur`; each level's `prize` is the rarity a win gives. It runs off the page's thread (`ui/screens/chess/ghost.worker.ts`); the Revenant looks up to 2.6 s.
 - `rating.ts`: each hero's chess rating (Kenneth: "a sort of score ... anywhere from 0 to a couple 1000, should save in between games and sync"), Elo's: `rated` moves a `ChessRecord` by a game's result against the other side's rating (a partner's look's `cr`, or the Ghost's level's `GHOST_RATING`); playing both sides alone is practice and moves nothing. Kept on the profile (`Profile.chess`), sent in the look so the inspect window shows it.
 - `*.test.ts`: `npm run chess:test` (node's own runner, run by the PR checks).
+- `villagers.ts`: the three regulars use the worker at fixed levels, with no stakes or prize. A visit starts through talk or the tavern table (`ui/screens/chess/visit.ts`). The actual room actor walks and sits while his rounds are suspended (`world/chessVisit.ts`). The library borrows its hearth chair. Check `lab ui --states chessBertram,chessOdo,chessHollis,chessOdoInn,chessHollisInn` for the seats, the trips and a worker reply.
 
 Elsewhere:
 
