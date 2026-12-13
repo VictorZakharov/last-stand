@@ -19,6 +19,8 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { bowWood, pbrMaterialMaps } from '../core/textures';
 import { part } from './decorKit';
 import { woodTint } from './woodTint';
+import { chessSkin } from './chessSkins';
+import { glassPiece } from './chessGlass';
 import type { Kind } from '../chess/rules';
 
 /** sides a turned piece is made of round: a pawn's, and the others' (wider and taller, their facets the plainer:
@@ -197,13 +199,16 @@ let made = 0;
 
 /** A piece of kind `k`, `white` or black, standing on its node's origin, a knight looking along +z. */
 export function chessPiece(k: Kind, white: boolean): Node {
-  const W = chessWoods();
+  const skin = chessSkin();
+  const W = skin ? { light: skin.white, dark: skin.black } : chessWoods();
   const mat = white ? W.light : W.dark;
-  // (what's cut into it, the bishop's slit and the knight's eyes and nostrils: the other wood, read as the shadow of a
-  // cut)
   const cut = white ? W.dark : W.light;
   const at = new Node();
   at.scale.setScalar(PIECE_SIZE);
+  if (skin?.clear) {
+    glassPiece(at, k, skin.clear, mat);
+    return at;
+  }
   const grain: GrainAt = { u: (made * 0.618034) % 1, v: (made * 0.414214) % 1 };
   made++;
   part(at, turnedWood(BODY[k], k === 'p' ? ROUND.pawn : ROUND.piece, grain), mat);
@@ -221,7 +226,7 @@ export function chessPiece(k: Kind, white: boolean): Node {
       const a = ((i + 0.5) / CORONET.n) * Math.PI * 2, x = Math.sin(a) * CORONET.r, z = Math.cos(a) * CORONET.r;
       part(at, grainUV(shapes.cone(CORONET.wide, CORONET.high, 6), 1, grain), mat,
         [x, CORONET.y + CORONET.high / 2, z]);
-      part(at, grainUV(shapes.sphere(CORONET.bead, 6, 4), 1, grain), mat, [x, CORONET.y + CORONET.high, z]);
+      part(at, grainUV(shapes.sphere(CORONET.bead, 6, 4), 1, grain), skin ? cut : mat, [x, CORONET.y + CORONET.high, z]);
     }
   } else if (k === 'k') part(at, kingCross(grain), mat);
   return at;

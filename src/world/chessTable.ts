@@ -22,6 +22,8 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { part } from './decorKit';
 import { chessPiece, chessWood, Facets } from './chessPieces';
+import { chessSkin, setInlays } from './chessSkins';
+import { polishPiece } from './chessFinish';
 import { keepApart } from './rooms';
 import { mergeChildren, type Updater } from './props';
 import { SEAT, seatTopAt, type Seat, type SeatSpot } from './seats';
@@ -221,11 +223,15 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
  * millimetres over its top).
  */
 function boardOf(board: Node): void {
-  const maple = chessWood(WOODS.maple), walnut = chessWood(WOODS.walnut), frame = chessWood(WOODS.frame);
+  const skin = chessSkin();
+  const maple = skin?.trim ?? chessWood(WOODS.maple), walnut = skin?.frame ?? chessWood(WOODS.walnut);
+  const frame = skin?.frame ?? chessWood(WOODS.frame);
   const half = BOARD.sq * 4, at = new Vec3();
+  if (skin) part(board, shapes.plane(half * 2, half * 2).rotateX(-Math.PI / 2), skin.field,
+    [0, BOARD.thick + BOARD.inlay, 0]);
   // (each square its own cut of the veneer, its grain along the files on the dark squares and along the ranks on the
   // light: from the seat the board reads inlaid, square by square, not painted on one plank)
-  for (let sq = 0; sq < 64; sq++) {
+  else for (let sq = 0; sq < 64; sq++) {
     const file = sq % 8, rank = Math.floor(sq / 8), dark = (file + rank) % 2 === 0;
     squareLocal(sq, at);
     veneer(board, BOARD.sq, BOARD.sq, [at.x, BOARD.thick, at.z], dark ? walnut : maple, !dark, sq);
@@ -233,7 +239,7 @@ function boardOf(board: Node): void {
   // (the border's and the stringing's long sides along x run past their short ones, so no two meet over each other;
   // the grain along each)
   let inside = half;
-  for (const [band, wood] of [[BANDS.border, walnut], [BANDS.stringing, maple]] as const) {
+  for (const [band, wood] of [[BANDS.border, walnut], [BANDS.stringing, skin?.trim ?? maple]] as const) {
     const mid = inside + band / 2;
     for (const s of [-1, 1]) {
       veneer(board, (inside + band) * 2, band, [0, BOARD.thick, s * mid], wood, true, 70 + s + band * 1e4);
@@ -242,6 +248,7 @@ function boardOf(board: Node): void {
     inside += band;
   }
   part(board, mouldingOf(inside), frame);
+  if (skin) setInlays(board, skin, BOARD.sq, inside + RAIL / 2 - 0.001, MOULDING[3].up);
   part(board, lettersOf(inside), lettersMaterial());
   mergeChildren(board);
   // (the board casts no shadow: a centimetre and its two-millimetre squares shadowing themselves striped its top as the
@@ -408,6 +415,8 @@ function takePiece(board: Node, p: Piece, fresh = false): Node {
   // (its parts drawn as one a material, a piece two or three draws; casting no shadow of its own, as small as it is:
   // each in a lamp's shadow maps was a draw a face of them, 32 of them; and it moves: out of the room's merge)
   mergeChildren(n);
+  const skin = chessSkin();
+  if (skin) polishPiece(n, skin.owner === 'odo' && p.k === 'n');
   n.traverse((part) => { (part as Mesh).castShadow = false; });
   keepApart(n);
   board.add(n);
