@@ -32,7 +32,7 @@ import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 declare const __DEV_TOOLS__: boolean;
 
 /** What the tour is doing: not at all, presenting its first view, waiting for sound or flying. */
-type Phase = 'off' | 'opening' | 'loading' | 'flying';
+type Phase = 'off' | 'opening' | 'ready' | 'blocked' | 'loading' | 'flying';
 
 const state = {
   phase: 'off' as Phase,
@@ -293,17 +293,42 @@ function readySound(): void {
   state.nodes = [vs, vg];
 }
 
-/** Whether an element has enough to play through. */
-const ready = (el: HTMLAudioElement | null): boolean => !el || el.readyState >= 3 || el.error !== null;
+/** A blocked autoplay needs a press before the first word, even when the MP3 is already cached. */
+export const tourNeedsPlay = (): boolean => state.phase === 'blocked';
+export const tourPlaying = (): boolean => state.phase === 'flying';
 
-/** The narration begun at the tour's time 0. */
-function beginSound(): void {
+/** The narrator alone, before the master volume (the lab listens here). */
+export const tourVoiceGain = (): GainNode | null => state.voiceGain;
+
+/** Call both playback APIs within the same gesture. Neither a pending resume nor a denied
+ *  play is permission to start the camera on a silent clock. */
+export function playTourVoice(): void {
+  if (state.phase !== 'ready' && !tourNeedsPlay()) return;
   const ctx = audioContext();
   const { voice } = state;
-  if (!ctx || !voice) return;
-  void ctx.resume().catch(() => undefined);
+  if (!ctx || !voice || voice.error) {
+    state.silent = true;
+    state.phase = 'flying';
+    return;
+  }
+  if (state.phase === 'ready' && ctx.state !== 'running') {
+    state.phase = 'blocked';
+    return;
+  }
+  state.phase = 'loading';
+  state.loadingFor = 0;
   voice.currentTime = state.t;
-  void voice.play().catch(() => { state.silent = true; });
+  const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+  void Promise.all([resumed, voice.play()]).then(() => {
+    if (state.voice === voice) state.phase = 'flying';
+  }).catch((error) => {
+    if (state.voice !== voice) return; // skipped or replayed while starting
+    voice.pause();
+    if (voice.error || error?.name === 'NotSupportedError') {
+      state.silent = true;
+      state.phase = 'flying';
+    } else state.phase = 'blocked';
+  });
 }
 
 /** The sound let go (faded over `fade` s first, or at once). */
@@ -413,7 +438,6 @@ export function startTour(options: TourOptions = {}): boolean {
   state.silent = !!options.silent;
   state.manual = !!options.manual;
   state.skipped = false;
-  state.loadingFor = 0;
   state.onEnd = options.onEnd ?? null;
   state.kept = { sight: SIGHT.uSightOn.value, menuOpen: G.menuOpen, camera: { fov: G.camera.fov, near: G.camera.near } };
   // (his hero stands idle, the panels hidden, the world going on: solo as in co-op, the village is the village's)
@@ -473,22 +497,35 @@ export const tourSkipped = (): boolean => state.skipped;
 
 /** The tour's keys, in the place of the game's while it's on: Esc, Space and Enter skip it. */
 export function tourKeys(): void {
-  if (wasPressed('escape') || wasPressed('space') || wasPressed('enter') || wasPressed('numpadenter')) skipTour();
+  if (wasPressed('escape')) skipTour();
+  else if (wasPressed('space') || wasPressed('enter') || wasPressed('numpadenter')) {
+    if (tourNeedsPlay()) playTourVoice();
+    else skipTour();
+  }
   input.pressed.clear();
 }
 
 /** The time moved by `dt` s: by the voice's clock, eased, when it plays; by its own where it doesn't. */
 export function tourAdvance(dt: number): void {
   if (state.phase === 'off') return;
-  // Present the first camera and caption before starting even a cached voice. A cold first draw can
-  // take longer than the silence at the head of the recording.
-  if (state.phase === 'opening') { state.phase = 'loading'; return; }
+  // Present the first view before starting even a cached voice.
+  if (state.phase === 'opening') { state.phase = 'ready'; return; }
+  if (state.phase === 'ready') { playTourVoice(); return; }
+  if (state.phase === 'blocked') return;
   if (state.phase === 'loading') {
     state.loadingFor += dt;
-    if (ready(state.voice) || state.loadingFor > LOAD_PATIENCE) {
-      state.phase = 'flying';
-      if (state.voice && state.voice.error) state.silent = true;
-      if (!state.silent) beginSound();
+    if (state.loadingFor > LOAD_PATIENCE) {
+      // A pending resume can hang if the browser didn't accept the gesture.
+      // Discard that attempt so neither its play nor its promise can affect a retry.
+      const blocked = audioContext()?.state !== 'running';
+      endSound(0);
+      if (blocked) {
+        readySound();
+        state.phase = 'blocked';
+      } else {
+        state.silent = true;
+        state.phase = 'flying';
+      }
     }
     return;
   }

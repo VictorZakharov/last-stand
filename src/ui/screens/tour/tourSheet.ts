@@ -13,13 +13,10 @@ import { uiScales } from '../../scale';
 /** the layer (`z-index: 48`, as photo mode's) */
 const LAYER = 48;
 
-// Size the whole lockup from one measure so its two lines and rule stay together on a narrow screen.
-function titleSize(): number {
+// A single, fixed-aspect picture. Only its parent's opacity changes during the fade.
+function titleWidth(): number {
   const { w, h } = windowShare(1);
-  return Math.min(100, w * 0.102, h * 0.116);
-}
-function band(offset: number): number {
-  return windowShare(0.42).h + offset * titleSize();
+  return Math.min(560, w * 0.94, h * 0.78);
 }
 const opacity = (element: Element): number => Number((element as HTMLElement).style.opacity || 0);
 
@@ -40,25 +37,23 @@ const TOUR: Sheet = [
   // The tour clock drives all fades. Include [style] so the kit follows their inline opacity.
   { at: '#tour .tour-fade[style]', box: { position: 'absolute', inset: 0 },
     look: (el) => ({ fill: '#000', opacity: opacity(el) }) },
-  { at: '#tour .tour-veil[style]',
-    box: () => ({ position: 'absolute', inset: [band(-1.14), 0, 'auto', 0], height: titleSize() * 2.28 }),
-    look: (el) => ({ fill: 'rgba(12,9,7,.72)', opacity: opacity(el) }) },
-  { at: '#tour .tour-place[style]',
-    box: () => ({ position: 'absolute', inset: [band(-0.82), 0, 'auto', 0] }),
-    look: (el) => ({ opacity: opacity(el) }),
-    text: () => ({ face: 'display', weight: 600, size: titleSize() * 0.24, line: 1.2,
-      spacing: titleSize() * 0.085, color: INK, align: 'center', whole: true }) },
-  { at: '#tour .tour-title[style]',
-    box: () => ({ position: 'absolute', inset: [band(-0.48), 0, 'auto', 0] }),
-    look: (el) => ({ opacity: opacity(el) }),
-    text: () => ({ face: 'display', weight: 700, size: titleSize(), line: 1.14,
-      spacing: titleSize() * 0.105, color: '#f4cf86', align: 'center', whole: true }) },
-  { at: '#tour .tour-rule[style]',
+  { at: '#tour .tour-title[style]', flex: true,
     box: () => {
-      const edge = windowShare(0.5).w - 2.35 * titleSize();
-      return { position: 'absolute', inset: [band(0.81), edge, 'auto', edge], height: 2 };
+      const width = titleWidth();
+      return { position: 'absolute', inset: [windowShare(0.42).h - width / 4, 'auto', 'auto', windowShare(0.5).w - width / 2],
+        width, height: width / 2 };
     },
-    look: (el) => ({ fill: '#d5a45f', opacity: opacity(el) }) },
+    look: (el) => ({ opacity: opacity(el) }) },
+  { at: '#tour .tour-title svg', box: { position: 'absolute', inset: 0 }, picture: () => [titleWidth(), titleWidth() / 2] },
+  { at: '#tour .tour-play', hits: true,
+    box: () => {
+      const { w, h } = windowShare(1);
+      const width = Math.min(300, w * 0.88), height = Math.max(finger(48), 54);
+      return { position: 'absolute', inset: [(h - height) / 2, 'auto', 'auto', (w - width) / 2], width, height, border: 1 };
+    },
+    look: { fill: 'rgba(18,12,8,.94)', border: '#dfae64', radius: 4, shadow: { blur: 12, color: 'rgba(0,0,0,.8)' } },
+    text: { face: 'display', weight: 700, size: 18, color: '#ffe2a0', align: 'center', whole: true },
+    hover: { look: { fill: '#382611', border: '#ffe2a0' } } },
   {
     at: '#tour .tour-skip',
     flex: true,

@@ -1,9 +1,17 @@
   <div id="tour" class="hidden" role="region" aria-label="Village tour">
     <div class="tour-fade" aria-hidden="true"></div>
-    <div class="tour-veil" aria-hidden="true"></div>
-    <div class="tour-place" aria-hidden="true">WARDENHOLLOW</div>
-    <div class="tour-title" aria-hidden="true">LAST STAND</div>
-    <div class="tour-rule" aria-hidden="true"></div>
-    <div class="tour-caption" role="status" aria-live="polite"></div>
+    <div class="tour-title" role="img" aria-label="Last Stand · Wardenhollow">
+      <svg viewBox="0 0 800 400" aria-hidden="true">
+        <use href="#logo-words" x="50" y="12" fill="#d84815" opacity=".55" filter="url(#logo-glow-blur)"/>
+        <use href="#logo-words" x="50" y="12" fill="url(#logo-steel)" filter="url(#logo-metal)"/>
+        <g fill="#ffe2a0" stroke="#1a0d06" stroke-width="6" paint-order="stroke">
+          <path d="M130 347l8-10 8 10-8 10zM654 347l8-10 8 10-8 10z"/>
+          <text x="405" y="361" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-size="40"
+            font-weight="700" letter-spacing="10" textLength="450" lengthAdjust="spacingAndGlyphs">WARDENHOLLOW</text>
+        </g>
+      </svg>
+    </div>
+    <div class="tour-caption hidden" role="status" aria-live="polite"></div>
+    <button class="btn tour-play hidden" type="button">Start narrated tour</button>
     <button class="btn tour-skip" type="button" aria-label="Skip the tour"><span class="k" aria-hidden="true">Esc</span><span>Skip tour</span></button>
   </div>

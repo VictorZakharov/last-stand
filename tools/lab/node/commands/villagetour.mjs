@@ -11,7 +11,7 @@ export default {
   help: 'the village tour as a player meets it: the voice file\'s 7 clips (order, pace against text, clean cuts, '
     + 'silent gaps), the camera path (speed, acceleration and turn bounded, each cut reached as its clip begins) and the whole '
     + 'tour flown a frame at a time with the camera read each frame (turn, its change, jerk, speed, lens; a cut only under black), every stop pictured with its subject in frame and not near black, the '
-    + 'caption inside the window and clear of Skip at the screen given with --screen, Skip at 0, 8 and 60 s, the '
+    + 'caption inside the window and clear of Skip at the screen given with --screen, Start after blocked autoplay with audible narration, Skip at the opening, 8 s and the close, the '
     + 'first visit\'s rules, the pause menu\'s replay, and no program compiled. --canary plants a whip, a late '
     + 'clip, a cut in speech and a snap in the view, each of which must be caught',
   options: {

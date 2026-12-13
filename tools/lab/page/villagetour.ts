@@ -10,7 +10,9 @@
 // `--canary` plants a fault in each of the checks that read a path or a timeline, and each must be caught: a key put
 // a hundred metres off (a whip), a cut begun two seconds after its words, a boundary cut in speech, and a tour that stays
 // outside.
-import { boxOf, revealOf, type Lab, type Pictured, type Report } from './lab';
+import { Ears } from './musicTap';
+import { audioContext } from '../../../src/core/audio';
+import { boxOf, realWait, seenOf, revealOf, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi.ts';
 import { holdHour } from '../../../src/game/clock';
@@ -29,7 +31,7 @@ import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
-  holdRoomsOut, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
+  holdRoomsOut, tourVoiceGain, tourFade, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
@@ -647,14 +649,63 @@ function snapshot(): { hero: Vec3; camera: Vec3; menu: boolean } {
   return { hero: G.player.pos.clone(), camera: G.camera.position.clone(), menu: G.menuOpen };
 }
 
+/** Refuse just the narrator's first play. The camera must hold until the player presses Start,
+ *  then real samples must reach the voice gain, even if the village music was already audible. */
+async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise<Found> {
+  const problems: string[] = [];
+  const ctx = audioContext();
+  if (!ctx) return { lines: [], problems: ['no live audio context for the narrator'] };
+  void ctx.resume();
+  for (let i = 0; i < 40 && ctx.state !== 'running'; i++) await realWait(25);
+  const play = HTMLMediaElement.prototype.play;
+  let denied = false;
+  HTMLMediaElement.prototype.play = function () {
+    if (!denied && this.src === new URL(voiceUrl, location.href).href) {
+      denied = true;
+      return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
+    }
+    return play.call(this);
+  };
+  const ears = new Ears();
+  let level = -200;
+  try {
+    if (!startTour()) return { lines: [], problems: ['the narrated tour would not begin'] };
+    ears.follow([{ id: 'voice', output: tourVoiceGain() }]);
+    await lab.step(5);
+    await realWait(0);
+    await lab.step(READ_FRAMES);
+    const button = document.querySelector('#tour .tour-play')!;
+    if (!quick) moments.push(await lab.screen('narration', ['With autoplay blocked']));
+    if (!denied || tourTime() !== 0 || !seenOf(button) || seenOf(document.querySelector('#tour .tour-caption')!)) {
+      problems.push('blocked narration did not hold the opening with just Start and Skip');
+    }
+    if (seenOf(button)) await lab.clickOn(button);
+    for (let i = 0; i < 80 && (level < -60 || tourTime() < 0.1); i++) {
+      await realWait(40);
+      await lab.step(2);
+      level = Math.max(level, ears.levels().get('voice') ?? -200);
+    }
+    if (level < -60 || tourTime() < 0.1 || seenOf(button)) problems.push('Start did not play the narrator and release the camera');
+  } finally {
+    HTMLMediaElement.prototype.play = play;
+    ears.remove();
+    skipTour();
+    await lab.step(READ_FRAMES);
+  }
+  return { lines: [`narrator after blocked autoplay: ${level.toFixed(1)} dB RMS`], problems };
+}
+
 /** The tour ended (skipped at `when`): the hero where he stood, the camera back where the game puts it, the page's
  *  panels back, the sound let go. */
 async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false): Promise<Found> {
   const before = snapshot();
   const problems: string[] = [];
-  if (!startTour({ silent: false, manual: false, first })) return { lines: [], problems: [`skip at ${when}: the tour wouldn't begin`] };
-  await lab.step(Math.round(when * 60) + 1);
+  // Seek the tour clock directly. Stepping the game for a minute doesn't advance the browser's MP3 clock.
+  if (!startTour({ manual: true, first, at: when })) return { lines: [], problems: [`skip at ${when}: the tour wouldn't begin`] };
+  await lab.step(READ_FRAMES);
+  if (!tourOn() || tourTime() !== when) problems.push(`skip never reached ${when} s`);
   const held = tourSoundHeld();
+  if (!held) problems.push(`skip at ${when}: no sound to release`);
   // (the grass kept far for the flight, which its camera needs: on while the tour is, and put back by a skip)
   const grassBefore = grassFarSeen();
   await lab.press('Escape');
@@ -784,6 +835,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   await lab.step(READ_FRAMES);
   take(await replay(lab));
   take(await clipsRead(0));
+  take(await narration(lab, moments, !!options.quick));
   take(smooth(false));
   take(clearance());
   take(arrivals(0));
@@ -806,15 +858,16 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     await at(lab, TOUR_LENGTH - 1);
     if (!options.quick) moments.push(await lab.screen('title', ['The title during the last line']));
     const title = boxOf(document.querySelector('#tour .tour-title')!);
-    const place = boxOf(document.querySelector('#tour .tour-place')!);
-    const rule = boxOf(document.querySelector('#tour .tour-rule')!);
-    if (!title.height || place.y + place.height > title.y || title.y + title.height > rule.y) {
-      problems.push('The closing title overlaps its place or rule');
-    }
+    const caption = document.querySelector('#tour .tour-caption')!;
+    if (!title.height || title.x < 0 || title.y < 0 || title.x + title.width > innerWidth + 0.5
+      || title.y + title.height > boxOf(caption).y) problems.push('The closing title is clipped or overlaps the last line');
+    await at(lab, TOUR_LENGTH + 1);
+    if (!options.quick) moments.push(await lab.screen('title-hold', ['The title after the last word']));
+    if (seenOf(caption)) problems.push('An empty caption bar remains under the title');
     skipTour();
     await lab.step(READ_FRAMES);
   }
-  for (const when of [0, 8, 60]) take(await skipAt(lab, when, false));
+  for (const when of [0, 8, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
   take(await firstVisit(lab));
   take(await programs(lab));
   void tourAdvance;
