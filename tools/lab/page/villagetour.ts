@@ -26,7 +26,8 @@ import { sceneBounds } from '../../../src/data/houses';
 import { folkSeated } from '../../../src/game/rooms';
 import { heroesStanding } from '../../../src/game/hall';
 import { CLASS_IDS } from '../../../src/data/classes/index';
-import { COTTAGES } from '../../../src/data/village';
+import { COTTAGES, yardToWorld } from '../../../src/data/village';
+import { barRoot } from '../../../src/ui/bottomBar';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
@@ -747,6 +748,44 @@ async function firstVisit(lab: Lab): Promise<Found> {
   return { lines: [`first visit: pending, began after the hero, marked seen (${readCookie(TOUR.cookie)}), not again`], problems };
 }
 
+/** Start where the skill bar normally shows. Check the engine panel itself, since the page's
+ *  hidden mirror says nothing about what is drawn over the camera. */
+async function yardReplay(lab: Lab, moments: Pictured[], quick: boolean): Promise<Found> {
+  const { hero } = snapshot();
+  const facing = G.player.facing;
+  const drawing = lab.drawing;
+  const [x, z] = yardToWorld(0, 0);
+  try {
+    lab.drawing = true;
+    lab.player.place(new Vec3(x, G.arena.groundHeight(x, z), z), 0);
+    await lab.step(SETTLE);
+    if (!barRoot()?.seen) return { lines: [], problems: ['No skill bar before starting the tour in the yard'] };
+    if (!quick) moments.push(await lab.screen('yard-before', ['Training yard before replay']));
+    const result = await replay(lab);
+    if (!barRoot()?.seen) result.problems.push('The yard bar did not return after Skip');
+    if (!startTour({ silent: true, manual: true })) {
+      result.problems.push('Could not restart the tour in the yard');
+      return result;
+    }
+    await lab.step(1);
+    if (barRoot()?.seen) result.problems.push('The yard bar covered the opening frame');
+    await at(lab, TOUR_LENGTH + 1);
+    if (barRoot()?.seen) result.problems.push('The yard bar covered the closing title');
+    if (!quick) moments.push(await lab.screen('yard-title', ['Closing title from the training yard']));
+    tourAdvance(TOUR.endHold);
+    await lab.step(READ_FRAMES);
+    if (tourOn() || !barRoot()?.seen) result.problems.push('The yard bar did not return after the tour ended');
+    if (!quick) moments.push(await lab.screen('yard-after', ['Training yard after the tour']));
+    result.lines.push('Training yard bar checked before playback, during the tour, after Skip and after completion');
+    return result;
+  } finally {
+    if (tourOn()) skipTour();
+    lab.player.place(hero, facing);
+    lab.drawing = drawing;
+    await lab.step(SETTLE);
+  }
+}
+
 /** The pause menu's button begins the tour, closes the pause menu, and a skip leaves it all as it was. */
 async function replay(lab: Lab): Promise<Found> {
   const problems: string[] = [];
@@ -766,6 +805,7 @@ async function replay(lab: Lab): Promise<Found> {
   const hit = document.elementFromPoint(where.x + where.width / 2, where.y + where.height / 2);
   if (!tourOn()) problems.push(`the pause menu's button did not begin the tour (allowed ${tourAllowed()}, mode ${G.mode}, menu ${G.menuOpen}; ${['btn-fullscreen', 'btn-photo', 'btn-village-tour'].map((id) => { const b = boxOf(document.getElementById(id)!); return `${id} ${b.x | 0},${b.y | 0} ${b.width | 0}x${b.height | 0}`; }).join('; ')}; panel ${(() => { const b = boxOf(document.querySelector('#pause .pb-opts:not(.off)') || document.body); return `${b.x | 0},${b.y | 0} ${b.width | 0}x${b.height | 0}`; })()} at that point ${hit?.id || hit?.className || hit?.tagName}; the button drawn at ${where.x | 0},${where.y | 0} ${where.width | 0}x${where.height | 0})`);
   if (!document.getElementById('pause')?.classList.contains('hidden')) problems.push('the pause menu stayed open under the tour');
+  if (barRoot()?.seen) problems.push('The yard bar was visible during pause-menu replay');
   skipTour();
   if (!document.getElementById('pause')?.classList.contains('hidden')) await lab.press('Escape');
   await lab.step(READ_FRAMES);
@@ -875,7 +915,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(flown);
   moments.push(...flown.moments);
   await lab.step(READ_FRAMES);
-  take(await replay(lab));
+  take(await yardReplay(lab, moments, !!options.quick));
   take(await clipsRead(0));
   take(await narration(lab, moments, !!options.quick));
   take(smooth(false));
@@ -907,7 +947,6 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   for (const when of [0, 8, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
   take(await firstVisit(lab));
   take(await programs(lab));
-  void tourAdvance;
   return { text: lines.join('\n'), problems, moments };
 }
 

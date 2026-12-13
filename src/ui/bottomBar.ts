@@ -241,7 +241,9 @@ function follow(): void {
     ? drawn.slide.follow(aside, bag, room, roomFit || 1, visible) : null;
   const fit = slide?.fit ?? (roomFit || 1);
   const clasp = slide?.clasp ?? (bag ? 1 : 0);
-  const shows = visible || (!!slide?.opacity && !!clasp && !!cachedId('hud')?.classList.contains('lobby'));
+  // The yard can keep practice active behind a tour. Its CSS hides the page, but this bar is drawn by the engine.
+  const shows = !document.body.classList.contains('tour')
+    && (visible || (!!slide?.opacity && !!clasp && !!cachedId('hud')?.classList.contains('lobby')));
   barFitIs(fit);
   piecesAhead(touch);
   const width = touch ? touchBarWidth() : DESKTOP.w;
