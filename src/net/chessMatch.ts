@@ -18,6 +18,7 @@
 // tavern that isn't in it shows it on its own board and panel. The table holds one game at a time: while one is told,
 // no other is begun there (asked, answered or ruled by the host: "another game is on at the table").
 import { G } from '../state';
+import { sharesHome, visiting } from '../game/home';
 import { RUN } from '../data/balance';
 import { DECOR, DECOR_IDS, type DecorId } from '../data/decor';
 import { LEGAL } from '../data/legal';
@@ -113,9 +114,11 @@ export const partnerClass = (id: string): string | null => session.peers.get(id)
 const hasBoard = (room: unknown): room is Venue =>
   room === 'tavern' || room === 'library' || room === 'merchant' || room === 'home';
 const meHere = (): boolean => G.mode !== 'run' && hasBoard(G.arena?.room);
-function partnerHere(id: string, room = G.arena?.room): boolean {
+function partnerHere(id: string): boolean {
+  const room = G.arena?.room;
   const peer = session.peers.get(id);
-  return hasBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1;
+  return hasBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1
+    && (room !== 'home' || sharesHome(selfId(), id, peer.visiting ?? ''));
 }
 export function chessPartners() {
   return [...session.peers.values()].filter(p => partnerHere(p.id)).map(p => ({ id: p.id, player: p.player! }));
@@ -544,6 +547,7 @@ function said(s: Stake): string {
 
 interface Ruling {
   venue: Venue;
+  owner: string;
   seats: Map<string, Colour>;
   players: Set<string>;
   ready: Map<string, readonly unknown[]>;
@@ -569,15 +573,23 @@ function tell(r: Ruling, m: Record<string, unknown>): void {
   }
 }
 
-/** Whether player `p` stands in the tavern, as the host sees it. */
-const here = (p: string, venue: Venue): boolean => p === selfId() ? meHere() && G.arena.room === venue : partnerHere(p, venue);
+// The referee can be outside the house. The players check their invitations locally,
+// and the referee checks the board's owner against both players' room updates.
+const homeOf = (id: string): string => (id === selfId() ? visiting : session.peers.get(id)?.visiting) || id;
+function here(id: string, r: Ruling): boolean {
+  if (r.venue === 'home' && homeOf(id) !== r.owner) return false;
+  if (id === selfId()) return meHere() && G.arena.room === r.venue;
+  const peer = session.peers.get(id);
+  return !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(r.venue) + 1;
+}
 
 function rule(from: string, m: Record<string, unknown>): void {
   const id = m.id as string;
   let r = rulings.get(id);
   if (!r) {
     if (m.t !== 'cgr' || typeof m.with !== 'string' || !hasBoard(m.venue)) return;
-    r = { venue: m.venue, seats: new Map(), players: new Set([from, m.with]), ready: new Map(), claims: new Map(), state: 'stakes' };
+    r = { venue: m.venue, owner: m.venue === 'home' ? homeOf(from) : '',
+      seats: new Map(), players: new Set([from, m.with]), ready: new Map(), claims: new Map(), state: 'stakes' };
     rulings.set(id, r);
   }
   if (!r.players.has(from) || r.state === 'done') return;
@@ -591,10 +603,9 @@ function rule(from: string, m: Record<string, unknown>): void {
     const [a, b] = [...r.players];
     const ra = r.ready.get(a), rb = r.ready.get(b);
     if (!ra || !rb || ra[0] !== rb[1] || ra[1] !== rb[0]) return;
-    if (!here(a, r.venue) || !here(b, r.venue)) { decide(id, r, { t: 'cgend', id, why: 'a player left the building' }); return; }
-    if (r.venue !== 'home' && ([...rulings.values()].some((o) => o !== r && o.venue === r.venue && o.state === 'playing')
-      || (G.arena.room === r.venue && tableTaken(a, b))
-      || (match?.venue === r.venue && match.phase === 'playing' && !r.players.has(selfId())))) {
+    if (!here(a, r) || !here(b, r)) { decide(id, r, { t: 'cgend', id, why: 'a player left the building' }); return; }
+    if ([...rulings.values()].some((o) => o !== r && o.venue === r.venue && o.owner === r.owner && o.state === 'playing')
+      || (here(selfId(), r) && (tableTaken(a, b) || (match?.phase === 'playing' && !r.players.has(selfId()))))) {
       decide(id, r, { t: 'cgend', id, why: 'another game is on at the table' });
       return;
     }
@@ -656,7 +667,7 @@ export function updateChessMatch(): void {
   if (host() !== selfId() || !selfId()) { rulings.clear(); return; }
   for (const [id, r] of rulings) {
     if (r.state === 'done') continue;
-    if ([...r.players].some((p) => !here(p, r.venue))) decide(id, r, { t: 'cgend', id, why: 'a player left the building' });
+    if ([...r.players].some((p) => !here(p, r))) decide(id, r, { t: 'cgend', id, why: 'a player left the building' });
   }
 }
 

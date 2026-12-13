@@ -43,7 +43,9 @@ import { showSeatedArms } from '../../../entities/viewModel';
 import { GHOST_LEVELS, GHOST_LEVEL_IDS } from '../../../chess/ghost';
 import { GHOST_RATING } from '../../../chess/rating';
 import { PILL_INSET } from '../../kit/formControls';
-import { partnerPlayer } from '../../../net/session';
+import { partnerPlayer, session } from '../../../net/session';
+import { visiting as visitingHome } from '../../../game/home';
+import { showHomestead } from '../homestead/homestead';
 import { takeKeyWhen } from '../../../game/keyTakers';
 import {
   answerDraw, answerMatch, askMatch, cancelMatch, chessMatch, chessNote, closeMatch, matchEndText, moveMatch,
@@ -519,9 +521,11 @@ function whoList(): HTMLElement[] {
 function friendCards(): HTMLElement[] {
   const out: HTMLElement[] = [];
   const here = chessPartners();
-  if (!here.length) out.push(card('Invite a friend', 'Open Friends to invite a player', null, () => {
+  const guests = G.arena.room === 'home' && !visitingHome && session.peers.size > 0;
+  if (!here.length) out.push(card('Invite a friend', guests ? 'Invite a party member to your Homestead' : 'Open Friends to invite a player', null, () => {
     leave();
-    openCoop(true, 'friends');
+    if (guests) showHomestead('guests');
+    else openCoop(true, 'friends');
   }));
   for (const { id } of here) {
     const cls = partnerClass(id);

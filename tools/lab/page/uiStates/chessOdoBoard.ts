@@ -3,7 +3,7 @@ import type { Steps } from '../uiKit';
 import { villagerGame } from '../uiVillagerChess';
 
 const STATE: Steps = {
-  order: 258,
+  order: 266,
   ...villagerGame('odo', true),
 };
 export default STATE;

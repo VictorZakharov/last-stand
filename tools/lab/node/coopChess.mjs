@@ -14,6 +14,16 @@ async function playAt(pair, callPage, lines, canary, venue) {
   await callPage(host, 'coopEnterHouse', { id: venue });
   await callPage(guest, 'coopEnterHouse', { id: canary ? 'library' : venue });
   await pair.run(65);
+  if (venue === 'home') {
+    if ((await both('read')).some(s => s.partners)) return ['Chess crossed between separate Homesteads'];
+    await callPage(guest, 'coopLeaveHouse', {});
+    await act(host, 'guests');
+    await pair.run(50);
+    await act(guest, 'visit');
+    await pair.run(25);
+    await callPage(guest, 'coopEnterHouse', { id: venue });
+    await pair.run(60);
+  }
   await act(host, 'invite');
   await pair.run(35);
   const popup = await act(guest, 'read');
@@ -42,7 +52,6 @@ async function playAt(pair, callPage, lines, canary, venue) {
   lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, e4 landed on both boards, resignation received.');
   await both('leave');
   await pair.run(120);
-  if (venue === 'home' && (await both('read')).some(s => s.partner)) return ['Opponent still in the house after leaving'];
   if (venue === 'merchant') {
     await Promise.all(pair.pages.map(page => callPage(page, 'coopLeaveHouse', {})));
     await pair.run(45);

@@ -4534,6 +4534,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     else {
       poseHand(handR, lerp(0.5 + Math.sin(t * 1.3) * 0.05, FIST.curl, fistedR), lerp(0.1, FIST.spread, fistedR));
       if (freeR && !fp) palmIn(handR, -1, 1);
+      // The palm turns after the arm fit while he lowers himself into the chair.
+      if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
     }
     if (offHeld && !sheathed) { seat(handL, gripL, offHeld.r, slantL); hold(handL, along(gripL), offHeld.r, undefined, slantL); }
     else if (twoHeld && held) hold(handL, along(grip), held.r, _up, slantL);
@@ -4546,6 +4548,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     else {
       poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, fisted), lerp(0.08, FIST.spread, fisted));
       if (bare && !fp) palmIn(handL, 1, 1);
+      if (st.sit && bare && !fp && !st.over) wristInGrip(true, handL.vis.quaternion);
     }
 
     if (st.over) { st.over(); sets.bend(); }

@@ -1897,7 +1897,11 @@ export class Player {
       heroReading.pose(this, owed);
     }
     // (dev builds: a joint taken past a body's range is reported; through the eyes the arms keep hand-placed poses)
-    if (import.meta.env.DEV && this.local && dead < 0 && !this.eyes && this.model.joints) watchBody(this.model.joints, action?.name ?? (move > 0.05 ? 'moving' : 'standing'));
+    if (import.meta.env.DEV && this.local && dead < 0 && !this.eyes && this.model.joints) {
+      const pose = this.chessPose && this.sitting.sat ? 'playing chess' : this.sitting.pose ? 'sitting or rising'
+        : move > 0.05 ? 'moving' : 'standing';
+      watchBody(this.model.joints, action?.name ?? pose);
+    }
     this.model.kit.u.uHit.value = this.hitT * 0.5;
     this.model.kit.u.uShine.value = this.eyes ? SHINE.eyes : this.shine;
     const glowAt = this.model.heldGlow;

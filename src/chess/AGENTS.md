@@ -15,7 +15,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
 Elsewhere:
 
-- `net/chessMatch.ts` limits invitations to partners in the same building. At home each keeps their own room, showing only the accepted opponent while playing, with no spectators. The host checks the venue and both stakes before assigning sides, honouring a seat already taken. Check `lab coop --scenarios chess` with two players.
+- `net/chessMatch.ts` limits challenges to partners in the same building. At home check `sharesHome` and key each board by owner. The host checks the venue and both stakes before assigning sides, honouring a seat already taken. Check `lab coop --scenarios chess` with two players.
 - `world/chessTable.ts`: the table's board and its pieces (pooled, carried to the position as a move is made, each side's catch beside the board), the seats and the squares' places in the world.
 - `ui/screens/chess/`: the panel (E at the table), its views (`chessShot.ts`: seat, top, side, room; keys 1 to 4), the squares' marks (`chessMarks.ts`) and the Ghost's hand (`ghostHand.ts`: asks the worker for its move, comes up slowly over the piece, carries it, fades away; light added, nothing compiles).
 
