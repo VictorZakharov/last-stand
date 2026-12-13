@@ -1,7 +1,7 @@
-// The village tour's camera as it is drawn: one sample a frame on the fixed clock (its place, where it looks, its lens, whether
-// the screen is black), and what they say of the motion: how fast the view turns, how fast that changes, how fast that
-// changes in turn (jerk), how fast the camera travels and its lens changes. A hard cut is allowed only under black, so a
-// pair of frames either of which is black is left out; a jump anywhere else shows as a spike. Pure: no game state.
+// The village tour's camera as it is drawn: one sample a frame on the fixed clock (its place, where it looks, its lens, where
+// the shot begins), and what they say of the motion: how fast the view turns, how fast that changes, how fast that
+// changes in turn (jerk), how fast the camera travels and its lens changes. Only the pair of frames straddling an authored cut
+// is left out. A jump anywhere else shows as a spike. Pure: no game state.
 
 /** One frame of the camera. */
 export interface FlightSample {
@@ -12,8 +12,8 @@ export interface FlightSample {
   dir: [number, number, number];
   /** the vertical lens (degrees) */
   fov: number;
-  /** the screen is fully black here (a cut may jump) */
-  black: boolean;
+  /** first frame after an authored cut */
+  cut: boolean;
   /** which stop's time this is */
   stop: string;
 }
@@ -57,7 +57,7 @@ export function readFlight(samples: readonly FlightSample[], dt: number): Map<st
   const turns: (number | null)[] = [];
   for (let i = 0; i + 1 < samples.length; i++) {
     const a = samples[i], b = samples[i + 1];
-    if (a.black || b.black) { turns.push(null); continue; }
+    if (b.cut) { turns.push(null); continue; }
     const turn = between(a.dir, b.dir) / dt;
     turns.push(turn);
     const speed = Math.hypot(b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]) / dt;

@@ -13,12 +13,16 @@ import { uiScales } from '../../scale';
 /** the layer (`z-index: 48`, as photo mode's) */
 const LAYER = 48;
 
-// A single, fixed-aspect picture. Only its parent's opacity changes during the fade.
+// Keep the picture at full size while the wind clips its parent from the right.
 function titleWidth(): number {
   const { w, h } = windowShare(1);
   return Math.min(560, w * 0.94, h * 0.78);
 }
-const opacity = (element: Element): number => Number((element as HTMLElement).style.opacity || 0);
+/** The same rectangle in screen pixels for the engine's particle layer. */
+export function titleBox(): DOMRect {
+  const width = titleWidth() * uiScales.ui;
+  return new DOMRect((innerWidth - width) / 2, innerHeight * 0.42 - width / 4, width, width / 2);
+}
 
 const TOUR: Sheet = [
   ...CONTROLS,
@@ -34,17 +38,16 @@ const TOUR: Sheet = [
     look: { fill: 'rgba(8,6,4,.55)', radius: 4 },
     text: () => ({ face: 'display', weight: 600, size: SHORT() ? 15 : 20, line: 1.4, color: INK, align: 'center' }),
   },
-  // The tour clock drives all fades. Include [style] so the kit follows their inline opacity.
-  { at: '#tour .tour-fade[style]', box: { position: 'absolute', inset: 0 },
-    look: (el) => ({ fill: '#000', opacity: opacity(el) }) },
   { at: '#tour .tour-title[style]', flex: true,
-    box: () => {
+    box: (el) => {
       const width = titleWidth();
+      const remaining = Number((el as HTMLElement).style.getPropertyValue('--remaining') || 1);
       return { position: 'absolute', inset: [windowShare(0.42).h - width / 4, 'auto', 'auto', windowShare(0.5).w - width / 2],
-        width, height: width / 2 };
+        width: width * remaining, height: width / 2, overflow: 'hidden' };
     },
-    look: (el) => ({ opacity: opacity(el) }) },
-  { at: '#tour .tour-title svg', box: { position: 'absolute', inset: 0 }, picture: () => [titleWidth(), titleWidth() / 2] },
+    look: (el) => ({ opacity: Number((el as HTMLElement).style.opacity || 0) }) },
+  { at: '#tour .tour-title svg', box: () => ({ position: 'absolute', inset: [0, 'auto', 'auto', 0],
+    width: titleWidth(), height: titleWidth() / 2 }), picture: () => [titleWidth(), titleWidth() / 2] },
   { at: '#tour .tour-play', hits: true,
     box: () => {
       const { w, h } = windowShare(1);

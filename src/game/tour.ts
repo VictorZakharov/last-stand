@@ -55,7 +55,7 @@ const state = {
   deskLight: null as LightSlot | null,
   waiting: 0,
   failed: new Set<string>(),
-  /** the cuts into a room or the hall whose readiness was judged (once, before the fade to them begins) */
+  /** the cuts into a room or the hall whose readiness was judged (once, before the camera switches) */
   judged: new Set<number>(),
   hero: null as { x: number; z: number; facing: number } | null,
   /** whether the hero's model was shown as the tour began: the hall uses its own copy */
@@ -566,30 +566,6 @@ export const cutAt = (t: number): CutRun | null => {
   return found ?? state.cuts[0] ?? null;
 };
 
-/** The path a cut's camera really follows: its own, or where its room (or the hall's heroes) isn't ready, the cut outdoors it holds. */
-function pathOf(run: CutRun): Path {
-  const given = (run.room && state.failed.has(run.room)) || (run.stand && state.failed.has('hall'));
-  return (given ? run.outside?.path : undefined) ?? run.path;
-}
-
-/** How dark the screen is meant to be (0 to 1): a ramp down before each cut, black as it is made, a ramp up after. A cut that
- *  joins one camera path to itself (a room that won't open, the exterior held) is no cut and has none. */
-export function tourFade(): number {
-  if (state.phase === 'off') return 0;
-  const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  for (let i = 1; i < state.cuts.length; i++) {
-    if (pathOf(state.cuts[i - 1]) === pathOf(state.cuts[i])) continue;
-    const d = state.t - state.cuts[i].from;
-    // (down to black before the cut, black as it is made, and back up after: every cut but the first is made under it)
-    if (d >= -TOUR.fadeIn - TOUR.fadeHoldBefore && d < TOUR.fadeHoldAfter + TOUR.fadeOut) {
-      if (d < -TOUR.fadeHoldBefore) return calm ? 1 : smootherstep((d + TOUR.fadeIn + TOUR.fadeHoldBefore) / TOUR.fadeIn);
-      if (d < TOUR.fadeHoldAfter) return 1;
-      return calm ? 1 : 1 - smootherstep((d - TOUR.fadeHoldAfter) / TOUR.fadeOut);
-    }
-  }
-  return 0;
-}
-
 /** The hero out of the room the tour is in (put where he stood), the village as it was. */
 function leaveScene(): void {
   if (!state.inScene && !G.arena?.room) return;
@@ -606,11 +582,10 @@ function leaveScene(): void {
  *  warm, its folk not seated, or three seconds of frames without it shown) is given up and the nearest cut outdoors held. */
 function updateScene(): void {
   const cut = cutAt(state.t);
-  // (each cut into a room or the hall judged once, before the fade to it begins: if its room isn't whole by then (warm, its folk
-  // seated) it is given up, so what shows is the exterior held, never a fade to a room that doesn't come)
+  // Decide before the cut. If a room isn't whole, keep its exterior on screen.
   state.cuts.forEach((run, i) => {
     if ((!run.room && !run.stand) || state.judged.has(i)) return;
-    if (state.t < run.from - TOUR.fadeIn - TOUR.fadeHoldBefore - TOUR.judgeAhead) return;
+    if (state.t < run.from - TOUR.judgeAhead) return;
     state.judged.add(i);
     const ready = run.room ? isWarm('rooms') && folkSeated(run.room) : isWarm('heroes');
     if (!ready) state.failed.add(run.room ?? 'hall');

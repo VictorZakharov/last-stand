@@ -16,6 +16,8 @@ export const TOUR = {
   skipFade: 0.5,
   /** how long the closing picture holds after the last word (s) */
   endHold: 4,
+  /** the wind takes the title this long after the recording finishes (s) */
+  windAfter: 1.05,
   /** how long after the closing clip begins the title card comes in (s), and how long it takes to */
   titleAfter: 0.45, titleIn: 0.38,
   /** the lens (vertical degrees) */
@@ -33,11 +35,10 @@ export const TOUR = {
   uprightFov: 78,
   /** Bring the next picture up in the pause before its first word (s). */
   lead: 0.13,
-  /** a cut into a room is judged this long (s) before its fade begins: ready then, or given up for the exterior held */
+  /** a cut into a room is judged this long (s) before the shot changes: ready then, or given up for the exterior held */
   judgeAhead: 0.6,
-  /** a line's last word is clear of the screen going dark for this long (s) after it ends: the sound comes out of the device later than the element's clock says */
+  /** a line's last word is clear of the next shot for this long (s) after it ends: the sound comes out of the device later than the element's clock says */
   lineClear: 0.3,
-  fadeIn: 0.14, fadeOut: 0.13, fadeHoldBefore: 0.02, fadeHoldAfter: 0.07,
   /** the glide between the game's view and the tour's, in or out: it turns at most about this fast at its peak (deg/s), and lasts between these (s) */
   glideTurn: 32, glideSpeed: 10, glideLens: 14, glideLeast: 1.2, glideMost: 7,
 };
