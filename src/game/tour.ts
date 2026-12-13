@@ -31,8 +31,8 @@ import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 
 declare const __DEV_TOOLS__: boolean;
 
-/** What the tour is doing: not at all, waiting for its sound (held on its first view), flying, or fading out. */
-type Phase = 'off' | 'loading' | 'flying' | 'ending';
+/** What the tour is doing: not at all, presenting its first view, waiting for sound or flying. */
+type Phase = 'off' | 'opening' | 'loading' | 'flying';
 
 const state = {
   phase: 'off' as Phase,
@@ -407,7 +407,7 @@ export function startTour(options: TourOptions = {}): boolean {
   state.waiting = 0;
   state.hero = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   state.heroShown = G.player.obj.visible;
-  state.phase = 'loading';
+  state.phase = 'opening';
   state.t = options.at ?? 0;
   state.first = !!options.first;
   state.silent = !!options.silent;
@@ -480,6 +480,9 @@ export function tourKeys(): void {
 /** The time moved by `dt` s: by the voice's clock, eased, when it plays; by its own where it doesn't. */
 export function tourAdvance(dt: number): void {
   if (state.phase === 'off') return;
+  // Present the first camera and caption before starting even a cached voice. A cold first draw can
+  // take longer than the silence at the head of the recording.
+  if (state.phase === 'opening') { state.phase = 'loading'; return; }
   if (state.phase === 'loading') {
     state.loadingFor += dt;
     if (ready(state.voice) || state.loadingFor > LOAD_PATIENCE) {

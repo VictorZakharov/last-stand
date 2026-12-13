@@ -546,6 +546,13 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   }
   if (!tourOn()) return { lines: [], problems: ['the tour never began after readying'], moments };
   const readyMs = window.__labClock.realNow() - readyFrom;
+  // The manual clock starts after presentation just as playback does. Keep the first draw timed separately.
+  const opening = window.__labClock.realNow();
+  await lab.step(1);
+  if (cold) await window.__labClock.realFrame();
+  const openingMs = window.__labClock.realNow() - opening;
+  if (tourTime() !== 0) coldProblems.push('The tour moved before presenting its opening view');
+  take(0, 'in');
   const runs = buildCuts();
   const label = (t: number): string => {
     const run = cutAt(t);
@@ -615,6 +622,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   for (let i = 0; i < 6; i++) { await lab.step(1); take(TOUR_LENGTH + TOUR.endHold + i * SAMPLE, 'out'); }
   const readings = readFlight(samples, SAMPLE);
   const lines = [`booted ${cold ? 'cold, readied in ' + readyMs.toFixed(0) + ' ms of frames at most ' + readying.toFixed(0) + ' ms under the bar' : 'warm'}: rooms entered ${[...entered].join(', ') || 'none'} of ${roomCuts.map((r) => r.room).join(', ')}`,
+    `opening frame before narration: ${openingMs.toFixed(0)} ms`,
     `frames a caption changed in: ${captionFrames.length}, ${Math.max(0, ...captionFrames).toFixed(0)} ms at most (the others ${Math.max(0, ...otherFrames).toFixed(0)}, the usual ${median(otherFrames).toFixed(0)})`,
     'frames (worst of each cut, ms): ' + [...framesMs].sort().map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '),
     'flight (worst per cut: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
