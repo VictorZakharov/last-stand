@@ -121,7 +121,9 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   (view.mesh.material as LitMaterial).color.setHex(0xffffff);
   framed(west, M, view, -0.1, 1.75, 1.0, 1.25);
   view.write((cx, w, h) => landscape(cx, w, h, 19));
-  lantern(west, M, -0.1, 2.75, 0, 0, 1, { ...LANTERN, intensity: 3.2 });
+  // Keep the room's light count fixed. Hang the reading lamp just west of the
+  // chess window so the dark pieces catch a highlight under the stair.
+  lantern(back, M, -2.14, 1.79, 0, 0, 1, { ...LANTERN, color: 0xffd69e, intensity: 3.6, reach: 3.4 });
   // (the bookcases' and the open shelf's footprints against it, tight: circles round them stood out into the floor
   // between them and the stair, Victor's review)
   for (const kase of HOME_CASES.cases) keepBox(b, -hx, -kase.along - kase.wide / 2, -hx + HOME_CASES.deep + 0.04, -kase.along + kase.wide / 2);

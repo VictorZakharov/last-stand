@@ -2,23 +2,26 @@ import type { VillageObject } from '../data/village';
 
 // Regular players use the chess worker's search, with a fixed strength and their own set.
 export const PLAYERS = {
-  bertram: { name: 'Bertram', speaker: 'keeper', home: 'tavern', level: 'wisp', difficulty: 'Easy' },
-  hollis: { name: 'Brother Hollis', speaker: 'scholar', home: 'library', level: 'wraith', difficulty: 'Hard' },
-  odo: { name: 'Odo', speaker: 'shopCounter', home: 'merchant', level: 'shade', difficulty: 'Medium' },
+  bertram: { name: 'Bertram', speaker: 'keeper', home: 'tavern', level: 'wisp', difficulty: 'Easy', prize: 'rare' },
+  hollis: { name: 'Brother Hollis', speaker: 'scholar', home: 'library', level: 'wraith', difficulty: 'Hard', prize: 'legendary' },
+  odo: { name: 'Odo', speaker: 'shopCounter', home: 'merchant', level: 'shade', difficulty: 'Medium', prize: 'epic' },
 } as const;
 export type Villager = keyof typeof PLAYERS;
 export type Venue = typeof PLAYERS[Villager]['home'] | 'home';
+
+// Only the walk to an accepted game. Keep the chair routine and return at their usual pace.
+export const CHESS_WALK_PACE = 1.2;
 
 // Black faces along the local +z axis. Keep the approach clear of both chairs.
 export const TABLES = {
   library: { x: 3.59, z: 3.53, yaw: -Math.PI / 2, stand: [3.59, 2.47], name: 'Hollis’s glass board' },
   merchant: { x: -2.89, z: 3.1, yaw: Math.PI / 2, stand: [-2.89, 2.05], name: 'Odo’s sapphire board' },
-  home: { x: -1.55, z: -3.04, yaw: Math.PI / 2, stand: [-2.31, -2.13], name: 'Practice with the Wisp' },
+  home: { x: -1.55, z: -3.04, yaw: Math.PI / 2, stand: [-2.31, -2.13], name: 'Homestead chess board' },
 } as const;
 export function boardObject(room: keyof typeof TABLES): Omit<VillageObject, 'room'> {
   const { x, z, stand, name } = TABLES[room];
   return { id: room + 'Chess', use: 'chess', at: [x, z], reach: 1.55, stand: [...stand],
-    label: 1.05, tall: 1.0, floor: 0, name, verb: room === 'home' ? 'Practice chess' : 'Play chess' };
+    label: 1.05, tall: 1.0, floor: 0, name, verb: 'Play chess' };
 }
 export const villagerFor = (speaker: string) =>
   (Object.keys(PLAYERS) as Villager[]).find((id) => PLAYERS[id].speaker === speaker);

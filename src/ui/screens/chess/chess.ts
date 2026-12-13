@@ -25,7 +25,8 @@ import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
-import { input, wasPressed } from '../../../core/input';
+import { input, isDown, wasPressed } from '../../../core/input';
+import { Vec3 } from '../../../engine/api/index.ts';
 import { stageCamera } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
@@ -36,6 +37,8 @@ import { ChessGame, endingText, fromFen, inCheck, kingOf, other, promotes, squar
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
 import { boardWorld, selectTable, chessSpot, chessTable, onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
 import { chessReach } from '../../../world/chessReach';
+import type { Player } from '../../../entities/player';
+import type { SeatSpot } from '../../../world/seats';
 import { showSeatedArms } from '../../../entities/viewModel';
 import { GHOST_LEVELS, GHOST_LEVEL_IDS } from '../../../chess/ghost';
 import { GHOST_RATING } from '../../../chess/rating';
@@ -88,8 +91,9 @@ let heroShown = true;
 let heroIdle = false;
 /** the game the hero sat down for (sat once a game) */
 let satFor = '';
-let heroReach: ReturnType<typeof chessReach> | undefined;
-let peerReach: ReturnType<typeof chessReach> | undefined;
+let rematch: Match | null = null;
+let heroReach: ReturnType<typeof seatReach>;
+let peerReach: ReturnType<typeof seatReach>;
 let listed = '';
 const occupied = () => piecesMoving() || !!heroReach?.busy || !!peerReach?.busy || !!visiting()?.reach.busy;
 /** the board as last set out: the table it was set on, and the game and its moves */
@@ -158,11 +162,13 @@ function covered(): Covered {
 /** how near a stool's middle a partner stands to be sat on it (m) */
 const ON_STOOL = 0.5;
 
-/** The side of the board the seat's view looks from: ours in a game, else a stool no one sits on, white's first (null:
+/** The side of the board the seat's view looks from: ours in a game or already seated, else a free stool, white's first (null:
  *  both taken, by a game of others). Watching, it came in from white's stool with a player sat on it, "cam should
  *  look from opp way ... make sure cam does not go through another charecter that is sitting in that spot", Kenneth's. */
 function viewSide(m: Match | null): Colour | null {
   if (m?.me) return m.me;
+  const seated = seatedSide();
+  if (seated) return seated;
   const t = chessTable();
   if (!t) return 'w';
   const here = chessPartners();
@@ -238,15 +244,22 @@ function overTheBoard(): void {
 function showHero(): void {
   const u = G.player.model.kit.u.uDissolve;
   const playing = !!heroReach && G.player.sitting.sat;
-  showSeatedArms(playing && view !== 'room' ? G.player.model : null);
+  const passing = (view === 'room' || viewBefore === 'room') && cameraGliding(performance.now()) && !reduced();
+  // Keep the seated body in the room until the actual camera reaches the head.
+  // Use the same boundary on the way out, leaving the hands on the board.
+  const throughSeat = passing && (view === 'seat' || viewBefore === 'seat');
+  const armsOnly = playing && throughSeat && G.player.model.joints
+    ? G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
+    : view !== 'room';
+  showSeatedArms(playing && armsOnly ? G.player.model : null);
   if (playing) {
     G.player.show(true);
     u.value = 0;
     return;
   }
-  const passing = (view === 'room' || viewBefore === 'room') && cameraGliding(performance.now()) && !reduced();
   if (!passing) {
-    G.player.show(view === 'room');
+    // The standing player at the edge of the table blocks the shot in a narrow nook.
+    G.player.show(view === 'room' && (G.player.sitting.under || G.arena.room === 'tavern'));
     u.value = 0;
     return;
   }
@@ -260,6 +273,7 @@ function showHero(): void {
 
 /** how far off the camera the hero starts to come apart and is gone (m), and how high his middle stands (m) */
 const HERO_FADE = { far: 1.3, near: 0.6, mid: 0.9 } as const;
+const seatNeck = new Vec3();
 
 /** Use the main camera's eased shift. Writing its view offset in frameScreens loses it to updateCamera. */
 export function chessShift(): { x: number; y: number } | null {
@@ -329,6 +343,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
   document.body.classList.toggle('chess-shown', on);
   if (!on) {
     if (!was) return;
+    rematch = null;
     from = null;
     chosen = null;
     promoting = null;
@@ -339,8 +354,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
     showSeatedArms(null);
     if (G.player.sitting.guided) G.player.sitting.stand();
     satFor = '';
-    heroReach = undefined;
-    peerReach = undefined;
+    releaseHands();
     G.player.show(heroShown);
     G.player.model.kit.u.uDissolve.value = 0;
     G.player.idle = heroIdle;
@@ -351,6 +365,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
   }
   from = o ?? from;
   if (!was) {
+    if (seatedSide()) view = 'seat';
     heroShown = G.player.obj.visible;
     heroIdle = G.player.idle;
     G.player.idle = true;
@@ -436,7 +451,8 @@ function ghostPicker(): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ch-ghost';
   box.setAttribute('role', 'listitem');
-  const stops = GHOST_LEVEL_IDS.map((level, i) => `<button class="ch-stop" data-at="${i}" style="--sc:#ffd27a">`
+  const colours = (['rare', 'epic', 'legendary', 'ascendant'] as const).map(tier => rarityOf(tier).color);
+  const stops = GHOST_LEVEL_IDS.map((level, i) => `<button class="ch-stop" data-at="${i}" style="--sc:${colours[i]}">`
     + `<span>${GHOST_LEVELS[level].difficulty}</span><span>${GHOST_RATING[level]}</span></button>`).join('');
   box.innerHTML = '<div class="ch-ghost-head"><div class="ch-ghost-said"><span class="ch-ghost-name"></span>'
     + '<span class="ch-ghost-what"></span></div><button class="btn primary ch-ghost-play">Play</button></div>'
@@ -445,7 +461,7 @@ function ghostPicker(): HTMLElement {
   const range = $<HTMLInputElement>('input', box), name = $('.ch-ghost-name', box), what = $('.ch-ghost-what', box);
   const show = (): void => {
     const level = GHOST_LEVEL_IDS[ghostPicked];
-    const colour = '#ffd27a';
+    const colour = colours[ghostPicked];
     range.value = String(ghostPicked);
     range.dataset.colour = colour;
     box.style.setProperty('--rc', colour);
@@ -483,16 +499,27 @@ function whoList(): HTMLElement[] {
   const guest = visiting();
   if (guest) return [line('none', `${PLAYERS[guest.id].name} is ${guest.returning ? 'returning to work' : 'on his way'}. Please wait.`)];
   if (G.arena.room === 'home') {
-    return [ghostPicker(), line('none', 'Practice only · No rewards or rating changes')];
+    return [ghostPicker(), line('none', 'Wisp practice · No rewards or rating changes'), ...friendCards()];
   }
   const id = G.arena.room === 'library' ? 'hollis' : G.arena.room === 'merchant' ? 'odo' : 'bertram';
   const p = PLAYERS[id];
-  const out = [card(p.name, `${p.difficulty} · Est. ${GHOST_RATING[p.level]} · Rated · No stakes`, null, () => {
+  const tier = rarityOf(p.prize);
+  const opponent = card(p.name, `${p.difficulty} · Est. ${GHOST_RATING[p.level]} · Rated`, tier.color, () => {
     showChess(false);
     requestGame(id);
-  })];
+  });
+  const prize = document.createElement('span');
+  prize.className = 'ch-reward';
+  prize.style.setProperty('--rc', tier.color);
+  prize.textContent = `Win ${tier.name} gear`;
+  opponent.append(prize);
+  return [opponent, ...friendCards()];
+}
+
+function friendCards(): HTMLElement[] {
+  const out: HTMLElement[] = [];
   const here = chessPartners();
-  if (!here.length) out.push(card('Invite a friend', 'Open Friends to invite someone to your party', null, () => {
+  if (!here.length) out.push(card('Invite a friend', 'Open Friends to invite a player', null, () => {
     leave();
     openCoop(true, 'friends');
   }));
@@ -621,7 +648,7 @@ function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
   // (a rated game's sides each with their chess rating: ours as it stands, moved once the game's over)
   const rating = m.practice || (!m.with && !m.ghost) ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
   $('.ch-who-stake', bar).textContent = (m.practice && m.ghost ? `${colourName(c)} · ${ours ? 'Practice · No rewards' : GHOST_LEVELS[m.ghost].difficulty + ' · Est. ' + m.theirRating}` : m.visitor
-    ? `${colourName(c)} · ${ours ? 'No stake' : PLAYERS[m.visitor.id].difficulty}`
+    ? `${colourName(c)}${ours ? '' : ' · ' + PLAYERS[m.visitor.id].difficulty}`
     : !m.with ? 'Practice, not rated' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`) + rating;
   const { tag, kind } = sideTag(m, c);
   const turn = $('.ch-turn', bar);
@@ -645,7 +672,10 @@ function button(b: HTMLButtonElement, text: string | null, press: (() => void) |
 /** What stands, said, over the game: who's asked, the stakes, or how it ended; none while it's played, the sides'
  *  bars saying whose move it is and which side we play. */
 function status(m: Match | null): string {
-  if (!m) return G.arena.room === 'home' ? 'Choose your practice difficulty' : 'Who would you like to play with?';
+  if (rematch && m === rematch) return visiting()?.returning
+    ? `Rematch requested. Waiting for ${foeName(m)} to return.`
+    : 'Rematch requested. Resetting the board…';
+  if (!m) return 'Who would you like to play with?';
   const name = partnerName(m.with);
   if (m.phase === 'asking') return `Waiting for ${name} to answer.`;
   if (m.phase === 'asked') return `${name} asks you to a game of chess.`;
@@ -698,8 +728,12 @@ function render(said?: string): void {
     }
   } else {
     button(b1, null);
-    button(b2, m.visitor || m.practice ? 'Rematch' : 'New game',
-      (m.settled === null && !!m.with) || goingHome() || occupied() || (m.visitor && visiting()) ? null : newGame, 'primary');
+    if (m.visitor || m.practice) {
+      button(b2, rematch === m ? 'Requested' : 'Rematch', rematch === m ? null : () => {
+        rematch = m;
+        render();
+      }, 'primary');
+    } else button(b2, 'New game', (m.settled === null && !!m.with) || occupied() ? null : closeMatch, 'primary');
   }
   $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
@@ -770,7 +804,7 @@ function saidOf(m: Match | null): string {
     if (m.draw === 'mine') return 'You offered a draw.';
     if (promoting) return 'Choose what the pawn becomes.';
     if (resignAsked) return 'Press Resign again to give up the game.';
-    return chessNote();
+    return chessNote() || (m.visitor ? `Win ${rarityOf(PLAYERS[m.visitor.id].prize).name} gear` : '');
   }
   if (m.phase === 'over') {
     const said = m.settled ?? (m.with ? 'Settling the stakes…' : '');
@@ -815,13 +849,19 @@ function pressResign(): void {
   resignMatch();
 }
 
-/** The game over closed and the panel back to who to play. */
-function newGame(): void {
-  const practice = chessMatch()?.practice;
-  const visitor = chessMatch()?.visitor;
+/** Reuse both seats through the reset. If the opponent already got up, let him
+ *  finish the walk before inviting him back through the usual route. */
+function tryRematch(): void {
+  const m = rematch;
+  if (!m) return;
+  if (chessMatch() !== m || !chessOpen() || m.venue !== G.arena.room) { rematch = null; return; }
+  if (boardFor.key !== 'start' || occupied() || visiting()?.returning) return;
+  const sitting = G.player.sitting;
+  if (sitting.under && !sitting.guided) return;
+  rematch = null;
   closeMatch();
-  if (practice) playGhost(GHOST_LEVEL_IDS[ghostPicked], undefined, seatedSide());
-  else if (visitor) requestGame(visitor.id);
+  if (m.visitor && !visiting()?.seated) requestGame(m.visitor.id);
+  else if (m.ghost) playGhost(m.ghost, m.visitor, m.me ?? undefined);
   render();
 }
 
@@ -983,6 +1023,23 @@ onPieceLanded((l) => {
   else if (!landing) landing = 'place';
 });
 
+// Both players override the base pose before the rig rolls the forearm into the hand.
+function seatReach(player: Player, spot: SeatSpot) {
+  const hands = player.model.hands;
+  if (!hands) return;
+  const reach = chessReach(spot, [hands.L, hands.R], boardWorld());
+  player.chessPose = dt => {
+    reach.update(Math.min(0.1, dt));
+  };
+  return Object.assign(reach, { release() { player.chessPose = undefined; } });
+}
+
+function releaseHands(): void {
+  heroReach?.release();
+  peerReach?.release();
+  heroReach = peerReach = undefined;
+}
+
 /** The hero sat at his side of the board as a game begins, his sit kept going while the panel holds him still. */
 function keepSat(m: Match | null): void {
   if (m?.phase === 'playing' && satFor !== m.id && chessOpen()) {
@@ -991,28 +1048,24 @@ function keepSat(m: Match | null): void {
       satFor = m.id;
       G.player.walkTo = null;
       G.player.sitting.takeSeat(G.player, spot);
-      const hands = G.player.model.hands;
-      if (hands) heroReach = chessReach(spot, [hands.L, hands.R], boardWorld());
-      const peer = m.with ? partnerPlayer(m.with)?.model.hands : null;
+      releaseHands();
+      heroReach = seatReach(G.player, spot);
+      const peer = m.with ? partnerPlayer(m.with) : null;
       const opposite = chessSpot(other(mySide(m)));
-      peerReach = peer && opposite ? chessReach(opposite, [peer.L, peer.R], boardWorld()) : undefined;
+      if (peer && opposite) peerReach = seatReach(peer, opposite);
     }
   }
-  if (peerReach && m?.with && (partnerPlayer(m.with)?.remote.sit.w ?? 0) > 0.98) {
-    peerReach.brace(1);
-    peerReach.update(Math.min(0.1, G.dt));
-  }
-  if (G.player.sitting.sat && heroReach) {
-    heroReach.brace(1);
-    heroReach.update(Math.min(0.1, G.dt));
-  } else if (chessOpen() && G.player.idle && !G.player.sitting.guided) {
+  if (chessOpen() && G.player.idle && !G.player.sitting.guided) {
     G.player.sitting.update(G.player, G.dt, true, false);
   }
-  if (m?.phase === 'over' && !occupied()) {
+  if (m?.phase === 'over' && boardFor.key === 'start' && !occupied()) {
     if (G.player.sitting.guided) G.player.sitting.stand();
-    heroReach = peerReach = undefined;
+    releaseHands();
+    if (chessOpen() && !G.player.sitting.under && !rematch &&
+        (input.stick.x || input.stick.y || WALK_KEYS.some(isDown))) leave();
   }
 }
+const WALK_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'];
 
 /** The panel opened by itself as a game is asked of us, its stakes begin, or it begins (no other window up). */
 function openOnNews(m: Match | null): void {
@@ -1138,8 +1191,9 @@ screen({
     updateChessMatch();
     // Start the final carry before either player can get up after checkmate.
     keepBoard();
+    tryRematch();
     const previous = visiting();
-    stepVisit(Math.min(0.1, G.dt), chessOpen(), occupied());
+    stepVisit(Math.min(0.1, G.dt), chessOpen(), occupied() || boardFor.key !== 'start');
     if (previous && !visiting() && chessOpen()) render();
     const m = chessMatch();
     if (!m && chessOpen()) {

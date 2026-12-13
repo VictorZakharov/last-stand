@@ -103,7 +103,7 @@ export const HOLLIS: Speaker = {
     chess: {
       says: ['My glass set is ready behind the armchair. Shall we play?'],
       replies: [
-        { text: 'Play Hollis', note: 'Library · Hard', act: 'chessHere', to: null },
+        { text: 'Play Hollis', note: 'Hard · Win Legendary gear', act: 'chessHere', to: null },
       ],
     },
     quest: {
@@ -176,7 +176,7 @@ export const TUNWELL: Speaker = {
     }),
     chess: {
       says: ['I can leave the bar for a game. Take a stool at the round table.'],
-      replies: [{ text: 'Play Bertram', note: 'Tavern · Easy', act: 'chessHere', to: null }],
+      replies: [{ text: 'Play Bertram', note: 'Easy · Win Rare gear', act: 'chessHere', to: null }],
     },
   },
 };
@@ -221,7 +221,7 @@ export const ODO: Speaker = {
     chess: {
       says: ['Gold and silver on blue stone. My finest set. Shall we play a game here?'],
       replies: [
-        { text: 'Play Odo', note: 'Odo’s Wares · Medium', act: 'chessHere', to: null },
+        { text: 'Play Odo', note: 'Medium · Win Epic gear', act: 'chessHere', to: null },
       ],
     },
   },

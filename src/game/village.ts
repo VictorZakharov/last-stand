@@ -233,6 +233,8 @@ const floorAt = (o: VillageObject): number => o.floor ?? groundHeight(o.at[0], o
  *  names the one near, and its name over it stood under the button in the screen's corner. */
 const named = (o: VillageObject): boolean => {
   if (!hooks.active() || opened === o || !here(o)) return false;
+  // Invited players and games started through dialogue never set the board as 'opened'.
+  if (o.use === 'chess' && hooks.shows(o)) return false;
   // (a lost parchment names itself only while its hunt shows it: unstarted or taken, it's not there)
   if (o.use === 'parchment' && !parchmentShown(o.id)) return false;
   if (o === near) return !input.touchMode;

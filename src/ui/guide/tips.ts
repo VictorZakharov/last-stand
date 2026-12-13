@@ -22,6 +22,7 @@ import {
 import { INSIGHT_TIP } from './insights';
 import { WAR_TABLE_TIP } from './warTable';
 import { STAKE_MOST } from '../../chess/stakes';
+import { PLAYERS } from '../../chess/villagers';
 
 export interface Tip { id: string; title: string; html: () => string }
 
@@ -218,11 +219,11 @@ export const TIPS_PAGES: Tip[] = [
         `<b class="gold">Odo the Merchant</b> keeps ${HOUSES.merchant.name}, on the Thornwood's road by the campfire. He trades gear for gear, no coin: press E at his counter, choose one of his wares, then offer banked gear from your inventory (what you carry; move gear out of your stash at the chest first) until its value reaches his price (a piece's own value and ${pct(CUT - 1)} more). He takes any banked gear, from ${rarityName(TRADED[0])} to ${rarityName(TRADED[TRADED.length - 1])}, each rarity worth several times the one below (a single ascendant pays for many times an epic's price), and sells wares up to ${bestSold()} (rares once you have reached wave ${whole(STOCKED_FROM.rare)}, epics once you have reached wave ${whole(STOCKED_FROM.epic)}, legendaries once you have reached wave ${whole(STOCKED_FROM.legendary)}), his dearer wares running to what your stash can pay with cheap ones always among them, keeps all you give him, and has new wares every ${whole(RESTOCK_RUNS)} runs. Between customers he works about his shop (stocking his shelves, dusting, looking over a blade, weighing coin, keeping his ledger) and glances over at whoever is in; walk in, or up to his counter, and he puts down what he's doing and comes to his desk to serve you.`,
       ]),
   },
-  // (the tavern's chess table: ui/screens/chess, net/chessMatch.ts)
+  // (the chess tables: ui/screens/chess, net/chessMatch.ts)
   {
     id: 'chess', title: 'Chess in the village',
-    html: () => para(`Ask Bertram (Easy), Odo (Medium) or Brother Hollis (Hard) about <b>Chess</b>. Or use the board at the tavern, shop or library and pick an opponent. Each villager takes a break from work to join you. These games count toward your rating. Practice against the Wisp by the window under the Homestead loft for free, with no rating changes or prizes.`)
-      + para(`Choose another player in the building to send a challenge. If you’re alone, <b>Invite a friend</b> opens Friends. Once they join your party, meet them at the same board. Each player can stake up to ${whole(STAKE_MOST.items)} items and ${whole(STAKE_MOST.curios)} curios, or nothing. Check both stakes and press Ready to take your seats. The winner takes both stakes. A draw returns them.`)
+    html: () => para(`Ask a villager about <b>Chess</b> or use the board at the tavern, shop or library. Your opponent takes a break from work to join you. Each game counts toward your rating. Beat Bertram for ${rarityName(PLAYERS.bertram.prize)} gear, Odo for ${rarityName(PLAYERS.odo.prize)} gear or Brother Hollis for ${rarityName(PLAYERS.hollis.prize)} gear. The prize matches or beats your strongest item of that rarity. Practice against the Wisp under the Homestead loft for free, with no rating changes or prizes.`)
+      + para(`Choose another player in the building to send a challenge. If you’re alone, <b>Invite a friend</b> opens Friends. Once they join your party, meet at the same board. For a private game, each of you can use the board in your own Homestead. Each player can stake up to ${whole(STAKE_MOST.items)} items and ${whole(STAKE_MOST.curios)} curios, or nothing. Check both stakes and press Ready to take your seats. The winner takes both stakes. A draw returns them.`)
       + para(`Select a piece and then its destination. Choose a promotion when a pawn reaches the last rank. Castling, en passant, checkmate, stalemate, repetition, the fifty-move rule and insufficient material all apply. Use <b>1</b> to <b>4</b> to change the view. Offer a draw or confirm Resign to end a game early. Leave the table to stand up.`),
   },
   {

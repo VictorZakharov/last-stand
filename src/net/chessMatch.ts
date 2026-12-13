@@ -10,7 +10,7 @@
 // (`cgc`): the same from both, the host rules it (`cgdone`) and the winner's game takes both stakes into his stores,
 // saved at once; told apart, or a player gone, a run begun, the room gone, it's off (`cgend`, `cgx`) and nothing
 // moves. The winner keeps what's won as a trade's items are kept: each item cut to what could be made, a fresh id.
-// Villagers and practice at home use the same worker. Only games with villagers affect rating, and neither gives gear.
+// Villagers and practice at home use the same worker. Only villager games are rated and award gear.
 // Watched (Kenneth: "can people spectate a match if standing around (without touching pieces)", "they can still click
 // E to interact, see a menu for the moves, the players (with their chess score), change views, see where they are
 // clicking"): every game at the table, a partner's, the Ghost's or both sides alone, is told to the whole room as it
@@ -24,6 +24,7 @@ import { LEGAL } from '../data/legal';
 import { ChessGame, endingText, other, type Colour, type Ending, type Kind } from '../chess/rules';
 import { GHOST_LEVELS, ghostTakesDraw, type GhostLevel } from '../chess/ghost';
 import { offDuty, PLAYERS, type Venue, type Villager } from '../chess/villagers';
+import { chessPrize } from '../chess/prize';
 import { GHOST_RATING, RATING, cleanRecord, freshRecord, rated, type Score } from '../chess/rating';
 import { applySettlement, cleanCurios, emptyStake, NO_STAKE, settle, STAKE_MOST, stakeProblem, type Stake } from '../chess/stakes';
 import { saveProfile } from '../loot/profile';
@@ -78,7 +79,9 @@ let match: Match | null = null;
 let note = '';
 let made = 0;
 const listeners = new Set<() => void>();
-const changed = (): void => { for (const fn of listeners) fn(); };
+const changed = (): void => {
+  for (const fn of listeners) fn();
+};
 
 /** what's told of the items a game won into the hero in play (the bag marks them new) */
 const wonListeners: ((got: Item[]) => void)[] = [];
@@ -107,13 +110,12 @@ export const partnerName = (id: string): string => session.peers.get(id)?.tag ||
 /** A partner's class (to tell what of our gear he could use). */
 export const partnerClass = (id: string): string | null => session.peers.get(id)?.look?.cls ?? null;
 
-// The Homestead is private. Two players in their own homes aren't at the same table.
-const publicBoard = (room: unknown): room is Exclude<Venue, 'home'> =>
-  room === 'tavern' || room === 'library' || room === 'merchant';
-const meHere = (): boolean => G.mode !== 'run' && publicBoard(G.arena?.room);
+const hasBoard = (room: unknown): room is Venue =>
+  room === 'tavern' || room === 'library' || room === 'merchant' || room === 'home';
+const meHere = (): boolean => G.mode !== 'run' && hasBoard(G.arena?.room);
 function partnerHere(id: string, room = G.arena?.room): boolean {
   const peer = session.peers.get(id);
-  return publicBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1;
+  return hasBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1;
 }
 export function chessPartners() {
   return [...session.peers.values()].filter(p => partnerHere(p.id)).map(p => ({ id: p.id, player: p.player! }));
@@ -125,7 +127,7 @@ const host = (): string => (isHost() ? selfId() : hostOf());
 /** A new game with partner `with` (or alone), in `phase`. */
 function fresh(id: string, withId: string, phase: MatchPhase): Match {
   return {
-    venue: publicBoard(G.arena.room) ? G.arena.room : 'home',
+    venue: hasBoard(G.arena.room) ? G.arena.room : 'home',
     id, with: withId, ghost: null, phase, me: null, game: new ChessGame(), mine: NO_STAKE, mineRev: 0, theirs: NO_STAKE, theirsRev: 0,
     ready: false, theirReady: false, draw: null, kept: null, claimed: false, settled: null,
     theirRating: RATING.start, rated: null,
@@ -351,8 +353,20 @@ function afterMove(): void {
     match.phase = 'over';
     match.draw = null;
     if (match.ghost) {
-      rateGame(match, e.winner);
+      const foe = match.visitor && PLAYERS[match.visitor.id];
+      const won = foe && !match.practice && match.me && match.me === e.winner
+        ? chessPrize(G.profile, G.player.cls, foe.prize) : null;
+      if (won) {
+        G.profile.inventory.push(won);
+        keepOverInventory(G.profile, RUN.stores.inventory);
+      }
+      // Save the item and rating together, once on the transition to over.
       match.settled = '';
+      rateGame(match, e.winner);
+      if (won && foe) {
+        for (const fn of wonListeners) fn([won]);
+        for (const fn of prizeListeners) fn({ from: foe.name, items: [won], curios: [] });
+      }
     }
     else if (!match.with) match.settled = '';
     else if (!match.claimed) {
@@ -398,9 +412,13 @@ function heard(from: string, m: Record<string, unknown>): void {
   // (what the host rules is heard from the host; what the partner says, from the partner)
   const fromHost = from === host();
   if (!match || match.id !== id) return;
-  if (m.t === 'cggo' && fromHost) go(m);
-  else if (m.t === 'cgdone' && fromHost) done(m.winner);
-  else if (m.t === 'cgend' && fromHost) ended(typeof m.why === 'string' ? m.why : 'the host called it off');
+  if (fromHost && (m.t === 'cggo' || m.t === 'cgdone' || m.t === 'cgend')) {
+    if (m.t === 'cggo') go(m);
+    else if (m.t === 'cgdone') done(m.winner);
+    else ended(typeof m.why === 'string' ? m.why : 'the host called it off');
+    changed();
+    return;
+  }
   if (from !== match.with) return;
   if (m.t === 'cgy' && match.phase === 'asking') {
     if (m.yes === true) match.phase = 'stakes';
@@ -558,7 +576,7 @@ function rule(from: string, m: Record<string, unknown>): void {
   const id = m.id as string;
   let r = rulings.get(id);
   if (!r) {
-    if (m.t !== 'cgr' || typeof m.with !== 'string' || !publicBoard(m.venue)) return;
+    if (m.t !== 'cgr' || typeof m.with !== 'string' || !hasBoard(m.venue)) return;
     r = { venue: m.venue, seats: new Map(), players: new Set([from, m.with]), ready: new Map(), claims: new Map(), state: 'stakes' };
     rulings.set(id, r);
   }
@@ -574,9 +592,9 @@ function rule(from: string, m: Record<string, unknown>): void {
     const ra = r.ready.get(a), rb = r.ready.get(b);
     if (!ra || !rb || ra[0] !== rb[1] || ra[1] !== rb[0]) return;
     if (!here(a, r.venue) || !here(b, r.venue)) { decide(id, r, { t: 'cgend', id, why: 'a player left the building' }); return; }
-    if ([...rulings.values()].some((o) => o !== r && o.venue === r.venue && o.state === 'playing')
+    if (r.venue !== 'home' && ([...rulings.values()].some((o) => o !== r && o.venue === r.venue && o.state === 'playing')
       || (G.arena.room === r.venue && tableTaken(a, b))
-      || (match?.venue === r.venue && match.phase === 'playing' && !r.players.has(selfId()))) {
+      || (match?.venue === r.venue && match.phase === 'playing' && !r.players.has(selfId())))) {
       decide(id, r, { t: 'cgend', id, why: 'another game is on at the table' });
       return;
     }
@@ -685,7 +703,7 @@ let toldKey = '', toldAt = 0;
 
 /** Whether our game is one at the table: under way, or over less than `TELL_OVER` ago. */
 function ourTableGame(now: number): boolean {
-  if (!match || !meHere() || match.venue !== G.arena.room || !selfId()) return false;
+  if (!match || match.venue === 'home' || !meHere() || match.venue !== G.arena.room || !selfId()) return false;
   if (match.phase === 'playing') return true;
   return match.phase === 'over' && !!match.game.ending && now - overSeen < TELL_OVER;
 }
@@ -728,7 +746,7 @@ const WHYS = ['checkmate', 'resigned', 'stalemate', 'repetition', 'fifty', 'mate
 /** A game at the table told by `from`: kept to be watched, while both of us stand in the tavern and it isn't ours. */
 function heardTable(from: string, m: Record<string, unknown>): void {
   const id = m.id as string;
-  if (match?.id === id || !meHere() || m.venue !== G.arena.room || !partnerHere(from)) return;
+  if (match?.id === id || m.venue === 'home' || !meHere() || m.venue !== G.arena.room || !partnerHere(from)) return;
   const kind = m.kind === 'pvp' || m.kind === 'ghost' || m.kind === 'alone' ? m.kind : null;
   const side = m.side === 'w' || m.side === 'b' ? m.side : null;
   if (!kind || !Array.isArray(m.moves) || m.moves.length > MOVES_MOST || (kind !== 'alone' && !side)) return;

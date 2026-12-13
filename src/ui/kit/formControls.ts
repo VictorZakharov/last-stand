@@ -8,6 +8,7 @@ import { BODY } from './sheetRules';
 import { TOUCH } from '../controlsSheet';
 import { draggedSlider } from '../altForms';
 import { FRAME, HIGHLIGHT, WELL, alpha } from './theme';
+import { along, easeInOut, now, reducedMotion } from './motion';
 
 /** a box's border and fill unticked (Chrome's light scheme), and its tick's colour on a light accent */
 const UNTICKED = { fill: '#ffffff', border: '#767676' };
@@ -145,24 +146,22 @@ export function slider(panel: Panel, input: HTMLInputElement): Control {
  *  pale gold casting a shadow, that glows under the pointer or while dragged. */
 function pillSlider(panel: Panel, input: HTMLInputElement): Control {
   const { high, knob, pad } = PILL;
-  const round = high / 2, inner = (high - pad * 2) / 2;
+  const round = high / 2;
   const min = Number(input.min) || 0, max = input.max === '' ? 100 : Number(input.max);
   const step = input.step === 'any' ? 0 : Number(input.step) || 1;
   const steps = step > 0 ? Math.round((max - min) / step) : 0;
   const well = new Panel(panel, { position: 'absolute', inset: 0, border: 1 });
-  // (the fill: a cap under the knob at its first step, then a share of the travel to its middle, the knob over the rest.
-  // The cap a pixel inside the knob's round all about, and none at the first step, so none of it shows round the knob's
-  // edge there: Kenneth's "a tiny spec of yellow from the bar")
-  const lane = new Panel(well, { position: 'absolute', inset: [pad, pad, pad, pad], direction: 'row' });
-  const cap = new Panel(lane, { position: 'absolute', inset: [1, 'auto', 1, 1], width: knob / 2 - 1 });
-  const reach = new Panel(lane, { grow: 1, height: '100%', margin: [0, knob / 2, 0, knob / 2] });
-  const filled = new Panel(reach, { height: '100%' });
+  // One continuous fill. The old cap was shorter than the bar, leaving a seam
+  // through the first dot. Extend under the thumb, a pixel inside its rim.
   const travel = new Panel(panel, { position: 'absolute', inset: [0, PILL_INSET, 0, PILL_INSET] });
+  const filled = new Panel(travel, { position: 'absolute', margin: [0, 1 - knob / 2] });
+  const sparks = [0, 1, 2].map(() => new Panel(travel, { position: 'absolute', width: 4, height: 4, margin: [-2, 0, 0, -2] }));
   const dots = steps > 0 && steps <= MOST_DOTS ? Array.from({ length: steps + 1 }, (_, i) =>
     new Panel(travel, { position: 'absolute', width: 6, height: 6, margin: [-3, 0, 0, -3],
       inset: ['50%', 'auto', 'auto', `${Number((i / steps * 100).toFixed(3))}%`] })) : [];
   const knobbed = new Panel(travel, { position: 'absolute', width: knob, height: knob, border: 1,
     margin: [-knob / 2, 0, 0, -knob / 2] });
+  let share = shareOf(input), from = share, to = share, started = -1;
   let shown = '';
   let hovered = false;
   input.addEventListener('pointerenter', () => { hovered = true; });
@@ -171,23 +170,37 @@ function pillSlider(panel: Panel, input: HTMLInputElement): Control {
     follow(): void {
       const colour = input.dataset.colour || accent();
       const lit = hovered || draggedSlider() === input;
-      const share = shareOf(input);
-      const key = `${share} ${colour} ${lit}`;
+      const value = shareOf(input);
+      if (value !== to) {
+        from = share;
+        to = value;
+        started = now();
+      }
+      const t = reducedMotion() || started < 0 ? 1 : along(started, 0.44);
+      share = t === 1 ? to : from + (to - from) * easeInOut(Math.min(1, t * 1.55));
+      const key = `${share} ${colour} ${lit} ${t}`;
       if (key === shown) return;
       shown = key;
       const at = `${Number((share * 100).toFixed(3))}%` as const;
       well.look({ fill: ['#070605', '#1a1511'], border: alpha(FRAME, 0.8), radius: round });
       const fill: [string, string] = [alpha(colour, 0.95), alpha(colour, 0.55)];
-      cap.look({ fill: share > 0 ? fill : 'transparent', radius: [inner - 1, 0, 0, inner - 1] });
-      filled.style({ width: at });
-      filled.look({ fill });
+      filled.style({ inset: [pad + 1, `${(1 - share) * 100}%`, pad + 1, 0] });
+      filled.look({ fill: share ? fill : 'transparent', radius: knob / 2 - 1 });
+      // A short trail of lights sweeps inside the well, then dissolves into the thumb.
+      sparks.forEach((spark, i) => {
+        const k = Math.max(0, (t - i * 0.09) / (1 - i * 0.09));
+        const x = from + (to - from) * easeInOut(k);
+        const light = Math.sin(Math.PI * k);
+        spark.style({ inset: [round + (i - 1) * 6 * light, 'auto', 'auto', `${x * 100}%`] });
+        spark.look({ fill: HIGHLIGHT, radius: 2, opacity: t === 1 ? 0 : light, shadow: { blur: 6, color: colour } });
+      });
       dots.forEach((dot, i) => {
         const passed = i / steps <= share + 1e-6;
         dot.look({ fill: passed ? 'rgba(16,12,8,.55)' : alpha(FRAME, 0.7), radius: 3 });
       });
       knobbed.style({ inset: ['50%', 'auto', 'auto', at] });
-      knobbed.look({ fill: ['#fff6e0', '#e2b45a'], radial: { y: 0.3, stop: 1 }, border: '#6b4c22', radius: knob / 2,
-        shadow: lit ? { blur: 12, color: 'rgba(240,200,96,.75)' } : { blur: 6, y: 2, color: 'rgba(0,0,0,.75)' } });
+      knobbed.look({ fill: ['#fff6e0', colour], radial: { y: 0.3, stop: 1 }, border: '#6b4c22', radius: knob / 2,
+        shadow: lit || t < 1 ? { blur: 12, color: alpha(colour, 0.75) } : { blur: 6, y: 2, color: 'rgba(0,0,0,.75)' } });
     },
   };
 }

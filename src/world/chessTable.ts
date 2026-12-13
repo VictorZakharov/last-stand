@@ -71,9 +71,9 @@ const MADE: Record<Kind, number> = { p: 8, n: 2, b: 2, r: 2, q: 3, k: 1 };
  * `off` past the frame and the pieces' a `pitch` further out (the bases 2.1 to 2.5 cm across), each piece a `pitch`
  * along its line from `end`, the end of the side's own half nearest its stool, toward the board's middle: white's
  * catch beside ranks 1 to 4, black's beside 5 to 8. Eight pawns and seven pieces at most a side: each line fills its
- * half and no more, its far end over the table's own top (its worn top 0.40 round, the farthest base 0.33 out).
+ * half and no more, its far end over the table's own top (its worn top 0.40 round, the farthest base 0.34 out).
  */
-const TAKEN = { off: 0.016, pitch: 0.026, end: 0.198 } as const;
+const TAKEN = { off: 0.018, pitch: 0.029, end: 0.218 } as const;
 /** the first place past the squares: places 0 to 63 are the squares, then each side's catch (`takenPlace`) */
 const OFF_BOARD = 64;
 
@@ -544,11 +544,13 @@ function carry(want: readonly Wanted[], home = false): number {
   const key = (p: Piece): string => p.c + p.k;
   // Leave earlier captures where the hand put them. Fill the next empty slot on the
   // appropriate line instead of shuffling the trophies each time a dearer piece falls.
-  if (!home) for (const n of standing) {
-    const place = n.userData.place as number;
+  // Walk each row in slot order. The pool groups models by kind, so visiting it
+  // out of order could borrow an earlier capture and send two men to one spot.
+  if (!home) for (const slot of want) {
+    const place = slot.place;
     if (place < OFF_BOARD) continue;
-    const slot = want.find(w => w.place === place);
-    if (!slot || key(slot.p) === key(n.userData.piece)) continue;
+    const n = standing.find(s => s.userData.place === place);
+    if (!n || key(slot.p) === key(n.userData.piece)) continue;
     const match = want.find(w => w.place > place && (w.place >> 3) === (place >> 3) && key(w.p) === key(n.userData.piece));
     if (match) [slot.p, match.p] = [match.p, slot.p];
   }
@@ -653,7 +655,12 @@ export function stepGlides(dt: number): void {
     if (t < 1) all = false;
     // (carried on an ease in and out, lifted ahead of it: a quarter of the way through it's two thirds up and has gone
     // a twentieth of the way over, so it rises off its square before it moves and comes down onto the other)
-    const over = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2, up = 1 - (2 * t - 1) ** 4;
+    // Carry above even a queen before crossing the row. Lower straight into the
+    // vacant slot, with the knight already facing its final direction.
+    const side = g.landing.why === 'taken';
+    const across = side ? Math.max(0, Math.min(1, (t - 0.2) / 0.6)) : t;
+    const over = side ? across * across * (3 - 2 * across) : t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    const up = 1 - (2 * t - 1) ** 4;
     g.n.position.lerpVectors(g.from, g.to, over);
     g.n.position.y += g.lift * up;
     g.n.rotation.y = g.yaw0 + (g.yaw1 - g.yaw0) * over;

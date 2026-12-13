@@ -14,11 +14,11 @@
 // --- the panel: down the right side, the room seen and nothing dimmed ---
 #chess { justify-content: flex-end; align-items: center; background: none; backdrop-filter: none; pointer-events: none; }
 .ch-box { position: relative; pointer-events: auto; box-sizing: border-box;
-  width: min(400px, calc(40vw / var(--ui, 1))); max-width: none;
+  width: min(348px, calc(40vw / var(--ui, 1))); max-width: none;
   max-height: calc(100vh / var(--ui, 1) - 24px); margin: 12px;
-  display: flex; flex-direction: column; gap: 8px; text-align: left; overflow: hidden; padding: 16px 20px 16px; }
+  display: flex; flex-direction: column; gap: 6px; text-align: left; overflow: hidden; padding: 12px 14px; }
 // (a game on or just over: the panel a set height, the screen's at most, and the moves take what the rest leave)
-.ch-box.ch-game { height: 620px; }
+.ch-box.ch-game { height: 456px; }
 .ch-x { position: absolute; top: 6px; right: 8px; width: 34px; height: 34px; padding: 0 0 2px; font: 700 26px/1 sans-serif;
   display: grid; place-items: center; background: #a3241c; border: 2px solid #4a120d; border-radius: 6px;
   color: #fbf1d6; box-shadow: 0 2px 6px rgba(0, 0, 0, .45); cursor: $cursor-hand; z-index: 1; }
@@ -38,13 +38,15 @@ body.touch .ch-box .ch-title { margin-right: calc(98px / var(--ui, 1)); }
 // (the title as tall as the X reaches down where the panel's top is narrow, so what's under it stands clear of the X)
 body.touch .ch-box { padding-top: calc(50px / var(--ui, 1)); }
 @media (orientation: landscape) {
+  .ch-cam-word { display: none; }
   body.touch #chess { padding-top: 58px; }
   body.touch .ch-box { max-height: calc((100vh - 58px) / var(--ui, 1) - 16px); }
 }
 body.chess-shown #touch-village { display: none; }
 
 .ch-box .ch-title { flex: none; margin: 0 84px 0 0; font-size: 26px; line-height: 1.1; text-align: left; }
-.ch-status { flex: none; margin: 0; min-height: 2.7em; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.ch-status { flex: none; margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.ch-reward { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--rc); }
 
 // --- the camera's bar: a small camera drawn and "Camera" beside four views in a row, the one shown lit gold ---
 .ch-cam { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px;
@@ -157,7 +159,7 @@ body.touch .ch-ghost-play { min-height: calc(44px / var(--ui, 1)); }
 // --- what's said, and the buttons: alike, sharing the row, a second row where their words don't fit one ---
 .ch-said { flex: none; min-height: 1.35em; margin: 0; text-align: center; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
 .ch-row { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; min-height: 40px; }
-.ch-row .btn { flex: 1 1 auto; padding: 9px 12px; font-size: 14px; text-align: center; }
+.ch-row .btn { flex: 1 1 auto; padding: 8px; font-size: 14px; text-align: center; }
 body.touch .ch-row .btn, body.touch .ch-pick { min-height: calc(44px / var(--ui, 1)); }
 
 // --- a short screen (a phone held sideways): the panel's parts smaller ---
@@ -166,7 +168,6 @@ body.touch .ch-row .btn, body.touch .ch-pick { min-height: calc(44px / var(--ui,
     width: min(400px, calc(46vw / var(--ui, 1))); }
   .ch-box .ch-title { font-size: 18px; }
   .ch-status, .ch-said { font-size: 13px; }
-  .ch-status { min-height: 2.7em; }
   .ch-side { padding: 4px 8px; }
   .ch-who-name { font-size: 14px; }
   .ch-who-stake { font-size: 11px; }
@@ -178,7 +179,7 @@ body.touch .ch-row .btn, body.touch .ch-pick { min-height: calc(44px / var(--ui,
 // --- an upright screen: a sheet at the foot, the board seen above it ---
 @media (orientation: portrait) {
   #chess { justify-content: center; align-items: flex-end; }
-  .ch-box { width: min(560px, calc(100vw / var(--ui, 1) - 16px)); max-height: calc(50vh / var(--ui, 1)); margin: 8px; }
+  .ch-box { width: min(560px, calc(100vw / var(--ui, 1) - 16px)); max-height: calc(50vh / var(--ui, 1)); margin: 8px; gap: 8px; padding: 16px 20px; }
   .ch-box.ch-game { height: calc(50vh / var(--ui, 1)); }
 }
 @media (orientation: portrait) and (max-width: 600px) {

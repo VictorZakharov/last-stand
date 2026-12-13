@@ -1,6 +1,6 @@
 // The room retains its board and both chairs. Pause only the opponent's ordinary job.
 import { Vec3 } from '../engine/api/index.ts';
-import { PLAYERS, setAway, type Villager } from '../chess/villagers';
+import { CHESS_WALK_PACE, PLAYERS, setAway, type Villager } from '../chess/villagers';
 import { G } from '../state';
 import { WALK, TURN_ON_SPOT } from '../data/tavern';
 import { resetPose } from '../entities/models/rig';
@@ -45,6 +45,12 @@ function visit(id: Villager, side: Colour) {
     fingers: forward.clone().multiplyScalar(0.43).addScaledVector(left, -side).normalize(), palm: new Vec3(0, -1, 0),
   }));
   const reach = chessReach(spot, scholar?.hands ?? keeper?.handBones ?? [odo!.hands.L, odo!.hands.R], boardWorld());
+  // Unlike resetPose, the scholar's seated reading loop resets only rotations. A
+  // reach's shoulder extension must never become the next frame's starting point.
+  const shoulders = scholar?.hands.map(h => {
+    const joint = h.vis.parent!.parent!.parent!;
+    return { joint, rest: joint.position.clone() };
+  });
   // Approach a backed chair from its open side. Step across the seat only during the sit.
   const edge = new Vec3(spot.fx, 0, spot.fz);
   const route = scholar ? [] : walkPath(position.x, position.z, edge.x, edge.z, 0.24);
@@ -68,6 +74,7 @@ function visit(id: Villager, side: Colour) {
     if (dt <= 0) return;
     elapsed += dt;
     if (scholar && scholarTrip) {
+      for (const { joint, rest } of shoulders!) joint.position.copy(rest);
       if (!sit || returning) {
         if (scholarTrip.step(dt, returning)) {
           if (returning) return true;
@@ -89,7 +96,7 @@ function visit(id: Villager, side: Colour) {
         if (dist < (route.length > 1 ? 0.1 : 0.012)) route.shift();
         else {
           const off = turn(Math.atan2(dx, dz), dt);
-          const target = Math.min(WALK.speed, route.length > 1 ? Infinity : Math.sqrt(2 * WALK.accel * dist))
+          const target = Math.min(WALK.speed * (returning ? 1 : CHESS_WALK_PACE), route.length > 1 ? Infinity : Math.sqrt(2 * WALK.accel * dist))
             * Math.max(0, Math.cos(off));
           pace += Math.max(-1.5 * WALK.accel * dt, Math.min(WALK.accel * dt, target - pace));
           speed = Math.min(pace, dist / dt);
@@ -126,13 +133,15 @@ function visit(id: Villager, side: Colour) {
         gait.standOrWalk(gait.stands(speed));
         const weight = sitPose(j, { w: sit, hip, foot: 0.28, before: 0, after: 0 }, elapsed);
         if (weight) gait.plant(dt, null, weight);
-        if (sit > 0.45) reach.brace((sit - 0.45) / 0.55);
+        if (sit > 0.45 && (returning || progress < 1)) reach.brace((sit - 0.45) / 0.55);
       }
     }
     if (!returning && (scholar ? sit === 1 : progress === 1)) reach.update(dt, thinking, worried);
-    root.updateMatrixWorld(true);
+    if (keeper && sit > 0) keeper.dressSeated();
+    else root.updateMatrixWorld(true);
   }
   function end() {
+    if (shoulders) for (const { joint, rest } of shoulders) joint.position.copy(rest);
     spot!.seat.reserved = false;
     chairPose(spot!, 0);
     scholarTrip?.restore();

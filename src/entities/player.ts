@@ -118,6 +118,7 @@ const BOW_CONTACT = { range: 2, follow: 16, groundEase: 0.15, handoffSpeed: 8 };
  *  and washes the coat, the hand itself a light's breadth away (at the palm the hand blew out white; under it alone,
  *  against the coat, it lit a hard spot on the skirt, a torch) */
 const HAND_LIGHT = { below: 0.25, out: 0.2 };
+const stillHands = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 /** how hard the wall holds a body pressed into it from sliding along it, a share of his speed into it: walked into it
  *  within 10° of square on, he stops (with none, he slid along a face he walked into square on without end; within
  *  31°, along the thicket he stopped at every rock and bush that turned its face 19° toward him) */
@@ -245,6 +246,8 @@ const HELD_SOFT = 0.15;
 export class Player {
   readonly cls: ClassDef;
   readonly model: Model;
+  /** A seated player's reach, before the model fits its sleeves and wrists. */
+  chessPose?: (dt: number) => void;
   /** the head turning to the nearest foe (models/ik.ts) */
   private look: LookAt | null = null;
   /** a bow's hero (`ClassDef.quiver`): how many arrows are on the string (one between shots, a fan's for it); put back in
@@ -267,6 +270,7 @@ export class Player {
   private palmDust = 0;
   // Keep cosmetic hand motes off the random stream used by the portals and combat.
   private readonly palmRandom = mulberry(557);
+  private chessQuiet = 0;
   /** played here (a co-op partner is remote: driven by what its own game reports) */
   readonly local: boolean;
   /** co-op: the player's place in the party (0 = the host), and its spawn point */
@@ -1871,6 +1875,11 @@ export class Player {
     if (!(every > 1 && G.players.includes(this) && ++this.poseTurn % every)) {
       const owed = this.poseOwed;
       this.poseOwed = 0;
+      const chess = (this.local ? this.sitting.sat : this.remote.sit.w > 0.98) && this.chessPose;
+      if (chess || this.chessQuiet) {
+        this.chessQuiet = stillHands?.matches ? (chess ? 1 : 0)
+          : Maths.clamp(this.chessQuiet + (chess ? owed / 0.85 : -owed / 1.05), 0, 1);
+      }
       this.model.animate({
         t, dt: owed, phase: this.phase, move, moveDir: dir, lean, action,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
@@ -1880,8 +1889,9 @@ export class Player {
         strike: action?.name === 'chop' ? this.struckAhead() : null,
         look: (weight) => this.lookAtFoe(owed, dead, this.standsIdle(move, action), weight),
         sit: this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null,
+        chessQuiet: this.chessQuiet,
         // (and an emote's arms over his own: game/emotes.ts)
-        over: heroEmote.over(this, owed, this.local ? glassPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined),
+        over: chess ? () => chess(owed) : heroEmote.over(this, owed, this.local ? glassPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined),
       });
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
@@ -1934,7 +1944,7 @@ export class Player {
       const palm = this.palmPoint, dx = palm.x - this.pos.x, dz = palm.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
       this.handLight.position.set(palm.x + dx / d * HAND_LIGHT.out, palm.y - HAND_LIGHT.below, palm.z + dz / d * HAND_LIGHT.out);
       const shown = this.obj.visible && !this.eyes ? heroEmote.gearLight(this, true) : 0;
-      const strength = shown * (glowAt?.palm ?? 1);
+      const strength = shown * (glowAt?.palm ?? 1) * (1 - smooth(this.chessQuiet));
       this.handLight.intensity = strength * hand.intensity * (indoors ? 1.45 : held ? 1.9 : 1);
       const motes = this.cls.aura.motes;
       if (held && strength > 0 && motes) {

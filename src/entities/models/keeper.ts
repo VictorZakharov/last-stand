@@ -209,6 +209,8 @@ export interface Keeper {
   root: Node;
   /** his body posed for the frame */
   pose(dt: number, p: KeeperPose): void;
+  /** Fit the shirt and apron to a seated pose supplied by the table. */
+  dressSeated(): void;
   /** a thing put in his hand (`side`), carried by it from now, or taken out of it and left in `to`'s frame where it is */
   carry(side: 'left' | 'right', thing: Node): void;
   drop(thing: Node, to: Node): void;
@@ -922,6 +924,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   return {
     root: j.root,
     pose,
+    dressSeated() {
+      bellyTwist.lay();
+      j.root.updateMatrixWorld(true);
+      apronCloth.lay();
+    },
     carry(side, thing) {
       (side === 'left' ? j.handL : j.handR).attach(thing);
       // (the hand closing on it quickly, a grasp's turn: eased at an open hand's pace, the thing was turned back with it,

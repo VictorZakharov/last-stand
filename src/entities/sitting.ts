@@ -12,7 +12,7 @@ import { G } from '../state';
 import { angleDamp } from '../util';
 import { floorFree, nearOf, SEAT, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
-import { navTarget, steerClear } from '../world/navigation';
+import { lineClear, navTarget, steerClear } from '../world/navigation';
 import { walkPath } from '../world/walkPath';
 import type { Obstacle } from '../types';
 
@@ -384,7 +384,14 @@ export class Sitting {
 
   private startWalk(me: Sitter): void {
     const s = this.spot!;
-    if (s.seat.entry) this.approach = walkPath(me.pos.x, me.pos.z, s.fx, s.fz, me.radius);
+    if (s.seat.entry) {
+      const via = s.seat.entry.via;
+      if (via) {
+        this.approach = lineClear(me.pos.x, me.pos.z, s.fx, s.fz, me.radius, -Infinity, false, false)
+          ? [] : walkPath(me.pos.x, me.pos.z, via[0], via[1], me.radius);
+        this.approach.push([s.fx, s.fz]);
+      } else this.approach = walkPath(me.pos.x, me.pos.z, s.fx, s.fz, me.radius);
+    }
     this.phase = 'walk';
     // Behind a long backrest the local tangent can wedge him between two adjacent
     // circles. Walk the village's route to the open floor in front, then step in to sit.

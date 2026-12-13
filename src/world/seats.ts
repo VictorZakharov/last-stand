@@ -31,7 +31,7 @@ export interface Seat {
    *  table, the table one of its circles, sat on with his feet at the table's edge */
   feet?: number;
   /** Come to the open side, draw the chair out, sit and pull in. */
-  entry?: { x: number; z: number; slide?: Node };
+  entry?: { x: number; z: number; slide?: Node; via?: readonly [number, number] };
   reserved?: boolean;
 }
 

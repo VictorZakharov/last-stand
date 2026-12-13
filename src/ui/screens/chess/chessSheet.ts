@@ -31,7 +31,7 @@ const PLAIN = '#b9a27a';
 /** the band the touch buttons take over a sideways screen's right side (css px: `padding-top: 58px`) */
 const TOUCH_TOP = 58;
 /** the panel's height while a game is on or just over, where the screen has room (px: `.ch-box.ch-game`) */
-const GAME_HEIGHT = 620;
+const GAME_HEIGHT = 456;
 /** the panel's width made small (px) */
 const SMALL_WIDTH = 250;
 /** the moves' columns: the number's width, and the gap between columns */
@@ -61,14 +61,15 @@ function panelBox(): PanelStyle {
     return { width: Math.min(400, w * 0.46), maxHeight: h - top - (top ? 16 : 12), margin: 6, gap: 4,
       padding: [26, 12, 8, 12] };
   }
-  return { width: Math.min(400, w * 0.4), maxHeight: h - top - (top ? 16 : 24), margin: 12, gap: 8,
-    padding: [16, 20, 16, 20] };
+  return { width: Math.min(348, w * 0.4), maxHeight: h - top - (top ? 16 : 24), margin: 12, gap: 6,
+    padding: [12, 14, 12, 14] };
 }
 
 /** The panel's padding: its box's, the top a finger's room for the X on touch where the parts aren't the smaller. */
 function boxPadding(): [number, number, number, number] {
-  if (TOUCH() && !small()) return [finger(50), 20, 16, 20];
-  return panelBox().padding as [number, number, number, number];
+  const padding = panelBox().padding as [number, number, number, number];
+  if (TOUCH() && !small()) padding[0] = finger(50);
+  return padding;
 }
 
 /** The X's side and its inset from the panel's top (px). */
@@ -129,7 +130,7 @@ const PANEL: Sheet = [
   { at: '.ch-box .ch-title', box: () => ({ margin: [0, xSide() * 2 + (TOUCH() ? 10 : 16), 0, 0], minHeight: titleLeast(),
     shrink: 0 }),
     text: () => ({ size: small() ? 18 : 26, line: 1.1, align: 'start' }) },
-  { at: '.ch-status', box: () => ({ margin: 0, shrink: 0, minHeight: (small() ? 13 : 14) * 1.35 * 2 }),
+  { at: '.ch-status', box: { margin: 0, shrink: 0 },
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: INK, align: 'start' }) },
   // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
   { at: '.ch-box.ch-small', box: () => ({ height: 'auto', width: SMALL_WIDTH }) },
@@ -145,7 +146,7 @@ const VIEWS: Sheet = [
     look: { fill: 'rgba(0,0,0,.28)', border: alpha(FRAME, 0.45), radius: 6 } },
   { at: '.ch-cam-label', flex: true, box: { direction: 'row', alignItems: 'center', gap: 6, shrink: 0 },
     text: { face: 'display', weight: 700, size: 11, spacing: 1.5, upper: true, color: INK_DIM, whole: true } },
-  { at: '.ch-cam-word', when: small, box: { display: 'none' } },
+  { at: '.ch-cam-word', when: () => small() || !UPRIGHT(), box: { display: 'none' } },
   // (the camera drawn: a gold body with its viewfinder's bump, a dark round lens ringed in gold with a glint, a flash)
   { at: '.ch-cam-icon', picture: [22, 17] },
   { at: '.ch-views', flex: true, box: { direction: 'row', gap: 4, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
@@ -192,6 +193,8 @@ const LIST: Sheet = [
   { at: '.ch-name', text: (element) => ({ size: 14, line: 1.2, color: cardColour(element) === PLAIN ? PALE
     : cardColour(element), align: 'start' }) },
   { at: '.ch-what', text: { size: 12, color: INK_DIM, align: 'start' } },
+  { at: '.ch-reward', box: { margin: [3, 0, 0, 0] },
+    text: element => ({ size: 14, weight: 700, color: cardColour(element), align: 'start' }) },
   // The Wisp's practice slider, with estimated ratings under the four stops.
   { at: '.ch-ghost', flex: true, box: { direction: 'column', gap: 2, padding: [5, 14, 3, 14], border: 1, minWidth: 0,
     shrink: 0 },
@@ -283,7 +286,7 @@ const FOOT: Sheet = [
   // (the buttons alike, sharing the row as their words have it, a second row where they don't fit one)
   { at: '.ch-row', flex: true, box: () => ({ direction: 'row', wrap: true, justify: 'center', alignItems: 'center',
     gap: SHORT() ? 6 : 8, minHeight: 40, shrink: 0 }) },
-  { at: '.ch-row .btn', box: { grow: 1, shrink: 1, padding: [9, 12] }, text: { size: 14, align: 'center' } },
+  { at: '.ch-row .btn', box: { grow: 1, shrink: 1, padding: [8, 8] }, text: { size: 14, align: 'center' } },
   { at: '.ch-row .btn', when: TOUCH, box: () => ({ minHeight: finger(44) }) },
 ];
 

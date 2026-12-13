@@ -19,9 +19,9 @@ export const rarityCounts = (items: Item[]): { rarity: RarityInfo; n: number }[]
   RARITIES.map((rarity) => ({ rarity, n: items.filter((it) => it.rarity === rarity.id).length })).filter((c) => c.n).reverse();
 export const rarityIndex = (id: RarityId): number => RARITIES.findIndex((r) => r.id === id);
 
-function rollStat(stat: StatKey, ilvl: number, power: number, weight = 1): number {
+function rollStat(stat: StatKey, ilvl: number, power: number, weight = 1, roll = rand(0.75, 1.05)): number {
   const s = STATS[stat];
-  let v = s.base * (1 + s.grow * (ilvl - 1)) * power * weight * rand(0.75, 1.05);
+  let v = s.base * (1 + s.grow * (ilvl - 1)) * power * weight * roll;
   if (s.cap) v = Math.min(v, s.cap);
   const dec = s.dec || 0;
   const f = 10 ** dec;
@@ -73,21 +73,24 @@ export const basesFor = (slot: Slot, cls?: ClassDef): string[] => cls?.bases?.[s
 
 /** Create an item for `cls` (its base names and stats), of `base` if given (else one of the slot's). Everything is
  *  plain JSON so it can be saved directly. */
-export function makeItem({ slot, rarity = 'common', ilvl = 1, cls, base: given, school }: { slot?: Slot; rarity?: RarityId; ilvl?: number; cls?: ClassDef; base?: string; school?: School } = {}): Item {
+export function makeItem({ slot, rarity = 'common', ilvl = 1, cls, base: given, school, best }: { slot?: Slot; rarity?: RarityId; ilvl?: number; cls?: ClassDef; base?: string; school?: School; best?: boolean } = {}): Item {
   slot ??= pick(SLOTS.filter((s) => !cls?.excludeSlots?.includes(s)));
   const r = rarityOf(rarity);
   const base = given ?? pick(basesFor(slot, cls));
   const stats: StatBlock = {};
   // a two-handed weapon makes up for the missing off-hand with a much bigger implicit
   const hands = cls?.twoHanded?.includes(base) ? 1.8 : 1;
-  for (const [stat, weight] of implicitsFor(slot, cls)) stats[stat] = rollStat(stat, ilvl, r.power, weight * hands * classWeight(stat, cls));
+  const roll = (stat: StatKey, weight = 0.8) => rollStat(stat, ilvl, r.power, weight * classWeight(stat, cls), best ? 1.05 : undefined);
+  for (const [stat, weight] of implicitsFor(slot, cls)) stats[stat] = roll(stat, weight * hands);
 
   const pool = STAT_KEYS.filter((s) => !(s in stats) && !STATS[s].implicitOnly && !cls?.excludeStats?.includes(s));
-  const count = randInt(r.affixes[0], r.affixes[1]);
+  const count = best ? r.affixes[1] : randInt(r.affixes[0], r.affixes[1]);
+  // itemPower is additive. Take the highest contributions after caps and rounding.
+  if (best) pool.sort((a, b) => roll(b) / STATS[b].base - roll(a) / STATS[a].base);
   const affixes: StatKey[] = [];
   for (let i = 0; i < count && pool.length; i++) {
-    const stat = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    stats[stat] = rollStat(stat, ilvl, r.power, 0.8 * classWeight(stat, cls));
+    const stat = pool.splice(best ? 0 : Math.floor(Math.random() * pool.length), 1)[0];
+    stats[stat] = roll(stat);
     affixes.push(stat);
   }
 

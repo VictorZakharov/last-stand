@@ -13,6 +13,7 @@ import {
 } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import type { VillageObject } from '../data/village';
+import { CHESS_WALK_PACE } from '../chess/villagers';
 import { WALK, type HandAim, type Pinch, type Scholar, type ScholarAct } from '../entities/models/scholar';
 import { clamp, lerp, mulberry, smooth } from '../util';
 import { SCHOLAR_DOES } from '../data/houses/library';
@@ -642,7 +643,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     act.walk = 0;
   }
   let heroAt: Vec3 | null = null;
-  function* walkTo(to: Vec2): Generator<void, void, void> {
+  function* walkTo(to: Vec2, pace = 1): Generator<void, void, void> {
     let path = route(me.p, to), speed = 0, waited = 0, spin = 0, onWay = 1;
     for (let q = 0; q < path.length; q++) {
       const target = path[q], last = q === path.length - 1;
@@ -660,7 +661,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         me.yaw += spin * dt;
         // (slowed as the way turns, near still for a sharp turn, and to the end of the way: stopped dead for each turn
         // and set off again, he moved as a machine does)
-        let want = WALK.speed * clamp(1.15 - Math.abs(off) / 1.1, 0, 1) * (last ? clamp(dist / SLOWS.from, SLOWS.least, 1) : 1);
+        let want = WALK.speed * pace * clamp(1.15 - Math.abs(off) / 1.1, 0, 1) * (last ? clamp(dist / SLOWS.from, SLOWS.least, 1) : 1);
         // (the hero in his way: he waits for him a moment, then goes round him; waiting on, he stood there for good while
         // a hero stood in his way)
         if (hero2) {
@@ -762,9 +763,9 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     act.handL = act.handR = null;
     look(null);
   }
-  function* sitDown(): Generator<void, void, void> {
+  function* sitDown(pace = 1): Generator<void, void, void> {
     doing = 'going back to his table';
-    yield* walkTo(roundsPlant.chairStays ? new Vec2(exit.x, exit.z) : beside(0));
+    yield* walkTo(roundsPlant.chairStays ? new Vec2(exit.x, exit.z) : beside(0), pace);
     // (his chair drawn out from the table by its back's rail, sat on out there, and drawn in under him by its seat)
     if (!roundsPlant.chairStays) yield* chairPushed(0, CHAIR_OUT);
     doing = 'going back to his table';
@@ -1629,17 +1630,19 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       act.lean = 0;
       function* changeSeats() {
         if (act.sit > 0.5) yield* getUp();
+        act.atChess = true;
         act.sit = 0;
         act.handL = act.handR = null;
         act.reachL = act.reachR = 0;
         chairFrame = frame;
         movingChair = slide;
         sitAt = new Vec3(0, 0, depth);
-        yield* sitDown();
+        yield* sitDown(CHESS_WALK_PACE);
         doing = 'playing chess';
       }
       function* goBack() {
         yield* getUp();
+        act.atChess = false;
         chairFrame = desk;
         movingChair = room.chair;
         sitAt = room.sat;
@@ -1664,6 +1667,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
           return done && returning === goingBack;
         },
         restore() {
+          act.atChess = false;
           slide.position.z = 0;
           chairFrame = desk;
           movingChair = room.chair;

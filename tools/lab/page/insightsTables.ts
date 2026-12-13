@@ -1,4 +1,4 @@
-// `lab insights`'s read of the library's six reading tables (#964, world/studyBooks.ts `TABLES`): each by the room's
+// `lab insights`'s read of the library's reading tables (#964, world/studyBooks.ts `TABLES`): each by the room's
 // sides, near a wall, with the floor round the room's middle clear. From Kenneth's play of the preview: "off placement
 // for a table, have it be on the sides, not middle of room" (the one between the rugs and the globe). Pictured from
 // straight above, the whole room in the frame.
@@ -39,6 +39,6 @@ export function tablesBySides(lines: string[], problems: string[], canary: boole
 /** The library from straight above, the whole room in the frame: where the tables stand. */
 export function roomPlan(lab: Lab): Pictured {
   const middle = study.group!.localToWorld(new Vec3(0, 0, 0));
-  return lab.picture('insights-room-plan', ['plan'], ['the library from above: its six reading tables by the sides'],
+  return lab.picture('insights-room-plan', ['plan'], ['the library from above: its reading tables by the sides'],
     { at: middle, distance: PLAN_HIGH });
 }

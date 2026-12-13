@@ -16,7 +16,8 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
   const { frame, seat: wood } = seatWoods(M);
   const topWood = new LitMaterial({ ...pbrMaterialMaps(grain(), 3, 0.12),
     color: room === 'home' ? 0xbd6742 : room === 'merchant' ? 0xaa5931 : 0xa27655, roughness: 0.56 });
-  const velvet = new LitMaterial({ color: room === 'merchant' ? 0x123249 : room === 'library' ? 0x721f24 : 0x483026, roughness: 0.84 });
+  const merchant = room === 'merchant';
+  const velvet = new LitMaterial({ color: merchant ? 0x164884 : room === 'library' ? 0x721f24 : 0x483026, roughness: 0.84 });
   const trim = room === 'library' ? M.pewter : M.brass;
   const foot = { x, z, r: 0.425, h: 0.76, aloft: room === 'home' ? false : undefined };
   obstacles.push(foot);
@@ -55,23 +56,45 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
     box(slide, 0.49, 0.052, 0.46, 0, 0.365, -0.01, wood);
     for (const s of [-1, 1]) {
       for (const far of [-0.222, 0.18]) {
-        box(slide, 0.046, far < 0 ? 1.11 : 0.37, 0.046, s * 0.204, 0, far, frame);
+        box(slide, 0.046, far < 0 ? (merchant ? 0.96 : 1.11) : 0.37, 0.046, s * 0.204, 0, far, frame);
         drum(slide, 0.033, 0.035, 0.027, s * 0.204, 0, far, trim);
       }
       box(slide, 0.034, 0.065, 0.4, s * 0.205, 0.31, -0.02, frame);
       box(slide, 0.028, 0.032, 0.4, s * 0.205, 0.135, -0.02, wood);
       box(slide, 0.42, 0.06, 0.04, 0, 0.314, s * 0.2 - 0.02, frame);
-      drum(slide, 0.012, 0.038, 0.045, s * 0.204, 1.136, -0.22, trim);
+      if (!merchant) drum(slide, 0.012, 0.038, 0.045, s * 0.204, 1.136, -0.22, trim);
     }
-    for (let k = -2; k <= 2; k++) box(slide, 0.041, 0.61, 0.024, k * 0.073, 0.46, -0.223, wood);
-    box(slide, 0.5, 0.095, 0.06, 0, 1.042, -0.22, frame);
-    box(slide, 0.46, 0.009, 0.062, 0, 1.057, -0.22, trim);
-    box(slide, 0.085, 0.085, 0.012, 0, 1.05, -0.188, trim).rotation.z = Math.PI / 4;
+    if (merchant) {
+      // A padded back with brass beading and a peaked crest, detailed on the aisle side too.
+      box(slide, 0.42, 0.39, 0.047, 0, 0.56, -0.222, frame);
+      box(slide, 0.49, 0.012, 0.465, 0, 0.403, -0.01, trim);
+      for (const s of [-1, 1]) {
+        const z = -0.222 + s * 0.028;
+        box(slide, 0.36, 0.346, 0.014, 0, 0.584, z, trim);
+        box(slide, 0.342, 0.328, 0.026, 0, 0.593, z, velvet);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+          const size = i || j ? 0.017 : 0.043;
+          box(slide, size, size, 0.009, i * 0.109, 0.757 + j * 0.105 - size / 2, z + s * 0.015, trim).rotation.z = Math.PI / 4;
+        }
+        box(slide, 0.26, 0.057, 0.066, s * 0.114, 0.954, -0.222, wood).rotation.z = -s * 0.32;
+        box(slide, 0.26, 0.008, 0.068, s * 0.114, 0.994, -0.222, trim).rotation.z = -s * 0.32;
+      }
+      box(slide, 0.079, 0.079, 0.073, 0, 0.978, -0.222, trim).rotation.z = Math.PI / 4;
+      box(slide, 0.054, 0.054, 0.076, 0, 0.99, -0.222, velvet).rotation.z = Math.PI / 4;
+    } else {
+      for (let k = -2; k <= 2; k++) box(slide, 0.041, 0.61, 0.024, k * 0.073, 0.46, -0.223, wood);
+      box(slide, 0.5, 0.095, 0.06, 0, 1.042, -0.22, frame);
+      box(slide, 0.46, 0.009, 0.062, 0, 1.057, -0.22, trim);
+      box(slide, 0.085, 0.085, 0.012, 0, 1.05, -0.188, trim).rotation.z = Math.PI / 4;
+    }
     joinParts(slide, [cushion], new Map());
     const at = { x: base.position.x, z: base.position.z, r: 0.26, h: 1.13, aloft: foot.aloft };
     obstacles.push(at);
     const seat = chairSeat(at, turn, -0.056, 0, [cushion], [{ root: slide }]);
-    seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.8 : -0.77), slide };
+    seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.91 : -0.77), slide };
+    // The aisle under the stair fits a hero, but the path grid's extra clearance
+    // cuts off the far chair. Approach it from the open end beside the board.
+    if (room === 'home' && at.x > x) seat.entry.via = TABLES.home.stand;
     seat.circles.push(foot);
     b.seats.push(seat);
     return seat;

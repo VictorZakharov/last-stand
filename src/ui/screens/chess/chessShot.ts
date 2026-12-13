@@ -81,11 +81,16 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   // (the room: from across the table and off toward its h-file side, the player facing the camera over the board, his
   // foe's stool, the candle and the room round them in view. The game's own camera had it from high over the player's
   // back, the board a few dozen pixels across and his shoulders over half of it, "room view seems off", Kenneth's)
+  else if (view === 'room' && underLoft) {
+    // From inside the nook, before the stair enclosure and below the joists.
+    pos.set(aim.x + (side === 'b' ? 0.23 : -0.23), aim.y + 0.62, aim.z + 1.26);
+    fov = 70;
+  }
   else if (view === 'room') {
     const across = sideOf(side === 'b' ? 'w' : 'b'), b = sideOf('b');
     const turn = Math.abs(b.x) > 0.99 ? 1.35 : ROOM.turn;
     const x = across.x * Math.cos(turn) - b.z * Math.sin(turn);
-    const z = across.z * Math.cos(turn) + (underLoft ? 1 : -1) * Math.abs(b.x) * Math.sin(turn);
+    const z = across.z * Math.cos(turn) - Math.abs(b.x) * Math.sin(turn);
     const flat = Math.hypot(x, z) || 1;
     pos.set(aim.x + (x / flat) * ROOM.out, aim.y + ROOM.up, aim.z + (z / flat) * ROOM.out);
     fov = ROOM.fov;

@@ -104,6 +104,8 @@ export interface HandAim { at: Vec3; palm: Vec3; fingers: Vec3 }
  * fingers close (a book held), and how far his head bows to what he looks at in his hands.
  */
 export interface ScholarAct {
+  /** Suspend the book, beard and spectacles gestures away from the reading desk. */
+  atChess?: boolean;
   sit: number;
   walk: number;
   look: Vec3 | null;
@@ -836,7 +838,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     nodding += dt;
     // (talked to, his reading all but stops: it picks up where it was as he goes back to it)
     loop = (loop + dt * (1 - 0.9 * gaze)) % SCHOLAR_LOOP;
-    const t = loop;
+    const t = act.atChess ? 0 : loop;
     // --- whether he's looking up at the hero: a glance as one comes near, held while he's talked to ---
     glanceAt(dt, heroAt, talking);
 
@@ -846,7 +848,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     const turnK = turnA > 0 ? along(t, ...BEATS.turnA) : along(t, ...BEATS.turnB);
     const muse = span(t, ...BEATS.muse, 1.2), beard = span(t, ...BEATS.beard, 1.4), specs = span(t, ...BEATS.specs, 1.5);
     const lean = span(t, ...BEATS.lean, 1.6);
-    const breath = Math.sin((t / SCHOLAR_LOOP) * Math.PI * 2 * 16);
+    const breath = Math.sin((loop / SCHOLAR_LOOP) * Math.PI * 2 * 16);
     // the spread he's reading: from the last turn's middle to the next's, its left page then its right
     const midA = (BEATS.turnA[0] + BEATS.turnA[1]) / 2, midB = (BEATS.turnB[0] + BEATS.turnB[1]) / 2;
     const spread = t >= midA && t < midB ? (t - midA) / (midB - midA) : ((t - midB + SCHOLAR_LOOP) % SCHOLAR_LOOP) / (SCHOLAR_LOOP - midB + midA);
