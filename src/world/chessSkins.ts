@@ -8,20 +8,32 @@ import { part } from './decorKit';
 import { enamel, lustre } from './chessFinish';
 
 declare const __DEV_TOOLS__: boolean;
-type Owner = 'odo' | 'hollis';
+type Owner = 'odo' | 'hollis' | 'home';
 export type Finish = ReturnType<typeof finish>;
 const sets = new Map<Owner, Finish>();
-let owner: Villager | null = null;
-export function useSet(id: Villager | null): void { owner = id; }
+let owner: Villager | 'home' | null = null;
+export function useSet(id: Villager | 'home' | null): void { owner = id; }
 
 export function chessSkin(): Finish | undefined {
   const name = owner ?? (import.meta.env.DEV || __DEV_TOOLS__ ? new URLSearchParams(location.search).get('chessSet') : null);
-  if (name !== 'odo' && name !== 'hollis') return;
+  if (name !== 'odo' && name !== 'hollis' && name !== 'home') return;
   if (!sets.has(name)) sets.set(name, finish(name));
   return sets.get(name);
 }
 
 function finish(owner: Owner) {
+  if (owner === 'home') {
+    const lacquer = (color: number) => new LitMaterial({ color, roughness: 0.23, metalness: 0.09 });
+    const c = canvasOf(512), ctx = ctx2d(c);
+    for (let i = 0; i < 64; i++) {
+      const x = i % 8, y = Math.floor(i / 8);
+      ctx.fillStyle = (x + y) % 2 ? '#181216' : '#fff1cd';
+      ctx.fillRect(x * 64, y * 64, 64, 64);
+    }
+    return { owner, trim: lacquer(0xd4b589), frame: lacquer(0x211518),
+      white: lacquer(0xffe2ac), black: lacquer(0x110f16), clear: null,
+      field: enamel(c, 0xffffff, 0.045, 0.28), border: null, jewels: null };
+  }
   const glass = owner === 'hollis';
   const polished = (color: number) => new LitMaterial({ color, metalness: 0.56, roughness: 0.2 });
   return {

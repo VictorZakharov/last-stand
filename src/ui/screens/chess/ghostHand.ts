@@ -16,6 +16,7 @@ import { Attribute, FrontSide, Mesh, Node, Vec3, type UnlitMaterial } from '../.
 import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
+import { visiting } from '../../../world/chessVisit';
 import { pieceOn, sideOf } from '../../../world/chessTable';
 import { chessMatch, ghostPlays, ghostSide, type Match } from '../../../net/chessMatch';
 import { toFen, type Kind, type Move, type Piece } from '../../../chess/rules';
@@ -194,6 +195,8 @@ export function stepGhost(dt: number, busy: boolean): void {
   }
   if (doing === 'idle' && asked && answer && thought >= wait && !busy) {
     if (m?.visitor) {
+      const target = pieceOn(answer.from);
+      if (!target || !visiting()?.reach.take(target)) return;
       const move = answer;
       asked = null;
       answer = null;

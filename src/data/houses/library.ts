@@ -1,5 +1,6 @@
 // The library (its room built by world/houses/library.ts): its cottage, its room's size, what stands in it to use,
 // and where its scholar sits. Read by data/houses.ts with every other house's file in this folder.
+import { boardObject } from '../../chess/villagers';
 import type { House } from '../houses';
 import type { VillageObject } from '../village';
 
@@ -31,6 +32,7 @@ export const HOUSE: House = {
   // (a scholar's door: panelled and carved)
   door: 'panelled',
   objects: ([lx, lz]) => [
+    boardObject('library'),
     // (the library's great book on its lectern before the back wall's shelves: the in-game guide)
     { id: 'codex', use: 'guide', at: [0, -lz + 1.6], reach: 1.9, stand: [0, -lz + 2.9], label: 1.55, tall: 1.7,
       name: 'Codex of Wardenhollow', verb: 'Read the guide' },

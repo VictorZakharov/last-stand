@@ -118,7 +118,7 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
 
 /** how far toward the middle of what the panel leaves the seat's view sets the board (1: its very middle; less, nearer
  *  the screen's: "have the chess board slightly closer to ceneter, to the rights", Kenneth's) */
-const SEAT_CENTRE = 0.8;
+const SEAT_CENTRE = 0.26;
 
 /** Where the board's middle is set on the screen by sliding the lens (the screen's middle 0, its edges 1, up and right
  *  the way on): from the seat, toward the middle of what `covered` leaves; else nowhere off it. */

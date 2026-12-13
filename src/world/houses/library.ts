@@ -4,6 +4,7 @@
 // lectern before the back wall between two candle stands (used, it opens the in-game guide); reading desks with candles,
 // open books, scrolls and a quill; a globe; a hearth with an armchair before it; rugs; the front windows lit warm from
 // outside and dust drifting by them. As every room: 10 point lights, two casting (the hearth and the chandelier).
+import { gamesTable } from '../chessFurniture';
 import {
   Box3, Color, DoubleSide, LitMaterial, Mat4, Material, Mesh, Node, Vec2, Vec3,
 } from '../../engine/api/index.ts';
@@ -489,6 +490,7 @@ export function build(group: Node): Room {
   rug(g, M, 0, -2.4, 3.2, 2.0, ['#4a1414', '#c09a50', '#1e2a40'], 41);
   rug(g, M, 0, 1.2, 3.6, 2.4, ['#1e2a3a', '#b08a40', '#5a1a14'], 43);
   codex(g, M, b, 0, -hz + 1.6);
+  gamesTable(b, 'library');
   const seat = scholarDesk(g, M, b);
   // (the books lying about the room: the reading desk's stack, those on the floor; the shelves' model and spines, from
   // play "These models are not same as books on shelves fix": they were plain leather boxes)
@@ -499,7 +501,7 @@ export function build(group: Node): Room {
   keepApart(theGlobe);
   b.obstacles.push({ x: 3.1, z: -2.2, r: 0.35, h: 1.3 });
   const floor = new Node();
-  for (const [x, z, n] of [[-1.3, -3.3, 6], [4.6, 3.2, 4], [-4.6, -0.2, 3]] as const) {
+  for (const [x, z, n] of [[-1.3, -3.3, 6], [4.68, 1.64, 4], [-4.6, -0.2, 3]] as const) {
     for (let k = 0; k < n; k++) {
       const at = [x + (rng() - 0.5) * 0.04, z + (rng() - 0.5) * 0.04];
       lieBook(loose, floor, at[0], k * 0.055, at[1], 0.055, 0.32 - k * 0.012, 0.24, (rng() - 0.5) * 0.7, rng);

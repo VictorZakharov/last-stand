@@ -5,6 +5,7 @@
 // from the tavern it stood in before is empty again). Every hero of the slot shares it. In co-op only invited
 // visitors share the owner's scene (game/home.ts). Read by data/houses.ts with every other house's
 // file in this folder.
+import { boardObject } from '../../chess/villagers';
 import type { House } from '../houses';
 import { arrangeObject, displaySpotObjects, HOME_LOFT } from '../decor';
 
@@ -56,6 +57,7 @@ export const HOUSE: House = {
     { side: 'back', x: -1.25, low: 1.1, high: 1.95 }, { side: 'back', x: 2.65, low: 1.1, high: 1.95 },
   ],
   objects: () => [
+    boardObject('home'),
     // (the stash's chest, moved in from the hall's porch: from the review, "the stash moves into the house")
     { id: 'chest', use: 'stash', at: [HOME_CHEST.x, HOME_CHEST.z], reach: 2.0, stand: HOME_CHEST.stand, label: 0.75,
       tall: 1.2, floor: 0, name: 'Stash', verb: 'Open the stash' },

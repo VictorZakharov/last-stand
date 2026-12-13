@@ -10,7 +10,7 @@ import { inCheck, play, pseudoMoves, type Colour, type Kind, type Move, type Pos
  *  misjudges, and the gear its defeat gives (Kenneth: "gear rarity depends on difficulty you pick"; a rarity up from
  *  Magic to Legendary, "should be pretty good gear as well"). */
 export const GHOST_LEVELS = {
-  wisp: { name: 'Wisp', said: 'Easy · wins a Rare item', deep: 1, ms: 300, blur: 160, prize: 'rare' },
+  wisp: { name: 'Wisp', said: 'Practice · no rewards', deep: 1, ms: 300, blur: 160, prize: 'rare' },
   shade: { name: 'Shade', said: 'Fair · wins an Epic item', deep: 2, ms: 600, blur: 45, prize: 'epic' },
   wraith: { name: 'Wraith', said: 'Hard · wins a Legendary item', deep: 3, ms: 1500, blur: 12, prize: 'legendary' },
   revenant: { name: 'Revenant', said: 'Cruel · wins an Ascendant item', deep: 5, ms: 2600, blur: 0, prize: 'ascendant' },

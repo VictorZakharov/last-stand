@@ -23,12 +23,12 @@ import { canvasOf, ctx2d } from '../core/textures';
 import { part } from './decorKit';
 import { chessPiece, chessWood, Facets } from './chessPieces';
 import { chessSkin, setInlays, useSet } from './chessSkins';
-import type { Villager } from '../chess/villagers';
+import { offDuty, type Venue } from '../chess/villagers';
 import { polishPiece } from './chessFinish';
 import { keepApart } from './rooms';
 import { mergeChildren, type Updater } from './props';
 import { SEAT, seatTopAt, type Seat, type SeatSpot } from './seats';
-import { other, type Colour, type Kind, type Piece } from '../chess/rules';
+import { fromFen, START_FEN, other, type Colour, type Kind, type Piece } from '../chess/rules';
 import { takenBy } from '../chess/taken';
 
 /** a square's side (m), the frame's breadth round them, the board's thickness and its squares' over it (the pieces'
@@ -140,34 +140,19 @@ const landed: ((l: Landing) => void)[] = [];
 /** The tavern's chess table, once its room is built. */
 export const chessTable = (): ChessTable | null => table;
 
-// Only one game is active. Keep the tavern board intact and reuse each visitor's pieces at either venue.
-type SetOut = { table: ChessTable; pool: Map<string, Node[]>; set: Mesh[] };
-let standard: SetOut | null = null;
-const privateSets = new Map<Villager, SetOut>();
-export function laySet(id: Villager | null, place?: Omit<ChessTable, 'board'> & { group: Node }): void {
-  if (!standard) return;
+// Every room keeps its own models and position. Only the board in use runs an animation.
+const sets = new Map<Venue, { table: ChessTable; pool: Map<string, Node[]>; set: Mesh[] }>();
+const initial = fromFen(START_FEN).board;
+const owner = (id: Venue) => id === 'library' ? 'hollis' : id === 'merchant' ? 'odo' : id === 'home' ? 'home' : null;
+
+export function selectTable(room: string | null): void {
+  const id = room === 'library' || room === 'merchant' || room === 'home' ? room : 'tavern';
+  const kit = sets.get(id);
+  if (!kit || kit.table === table) return;
   settle();
-  if (table) table.board.visible = false;
-  useSet(id);
-  let kit = id ? privateSets.get(id) : standard;
-  if (id && !kit) {
-    const board = new Node();
-    board.name = id + ' chess board';
-    makeSet(board);
-    kit = { table: { ...standard.table, board }, pool, set };
-    privateSets.set(id, kit);
-  }
-  if (!kit) return;
-  pool = kit.pool;
-  set = kit.set;
-  const board = kit.table.board;
-  const { x, z, top, white, seats } = place ?? standard.table;
-  table = { x, z, top, white, seats, board };
-  const parent = place?.group ?? standard.table.board.parent!;
-  if (board.parent !== parent) parent.add(board);
-  board.position.set(x, top, z);
-  board.rotation.y = Math.PI / 2 - white;
-  board.visible = true;
+  if (table) showPosition(initial);
+  useSet(owner(id));
+  ({ table, pool, set } = kit);
   setOut = false;
   apart = -1;
 }
@@ -222,20 +207,22 @@ export function sideOf(c: Colour): { x: number; z: number } {
  * theirs), `updaters` the room's (what it does each frame it's shown).
  */
 export function buildChessTable(g: Node, x: number, z: number, top: number, white: number,
-  stools: Record<Colour, Seat>, updaters: Updater[]): void {
+  stools: Record<Colour, Seat>, updaters: Updater[], room: Venue = 'tavern'): void {
   const board = new Node();
   board.name = 'chess board';
   board.position.set(x, top, z);
   // (its +z toward white: the angle round the table from +x, turned to the board's yaw)
   board.rotation.y = Math.PI / 2 - white;
   g.add(board);
-  useSet(null);
+  const previous = table && [...sets].find(([, kit]) => kit.table === table)?.[0];
+  useSet(owner(room));
   makeSet(board);
   keepApart(board);
   table = { board, seats: stools, x, z, top, white };
-  standard = { table, pool, set };
-  privateSets.clear();
-  updaters.push((dt) => stepGlides(dt));
+  sets.set(room, { table, pool, set });
+  showPosition(initial);
+  if (previous && previous !== room) selectTable(previous);
+  updaters.push((dt) => { if (table?.board === board) stepGlides(dt); });
 }
 
 function makeSet(board: Node): void {
@@ -285,7 +272,7 @@ function boardOf(board: Node): void {
     inside += band;
   }
   part(board, mouldingOf(inside), frame);
-  if (skin) setInlays(board, skin, BOARD.sq, inside + RAIL / 2 - 0.001, MOULDING[3].up);
+  if (skin && skin.owner !== 'home') setInlays(board, skin, BOARD.sq, inside + RAIL / 2 - 0.001, MOULDING[3].up);
   part(board, lettersOf(inside), lettersMaterial());
   mergeChildren(board);
   // (the board casts no shadow: a centimetre and its two-millimetre squares shadowing themselves striped its top as the
@@ -453,7 +440,7 @@ function takePiece(board: Node, p: Piece, fresh = false): Node {
   // each in a lamp's shadow maps was a draw a face of them, 32 of them; and it moves: out of the room's merge)
   mergeChildren(n);
   const skin = chessSkin();
-  if (skin) polishPiece(n, skin.owner === 'odo' && p.k === 'n');
+  if (skin && skin.owner !== 'home') polishPiece(n, skin.owner === 'odo' && p.k === 'n');
   n.traverse((part) => { (part as Mesh).castShadow = false; });
   keepApart(n);
   board.add(n);
@@ -562,8 +549,9 @@ function carry(want: readonly Wanted[], home = false): number {
     const from = n.userData.place as number;
     const why: Landing['why'] = home ? 'home' : w.place < OFF_BOARD ? 'move' : from < OFF_BOARD ? 'taken' : 'room';
     const p = n.userData.piece as Piece;
+    const carried = why === 'move' && p.c === 'b' && (offDuty('bertram') || offDuty('odo') || offDuty('hollis'));
     const lift = why === 'taken' || why === 'home' || (p.k === 'r' && kingMoves) ? LIFT.over : why === 'room' ? LIFT.room
-      : p.k === 'n' ? LIFT.hop : LIFT.move;
+      : p.k === 'n' ? LIFT.hop : carried ? 0.032 : LIFT.move;
     placeLocal(w.place, there);
     const yaw0 = n.rotation.y, yaw1 = facing(w.p, there.x);
     glides.push({

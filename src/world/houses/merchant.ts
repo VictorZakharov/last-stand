@@ -6,6 +6,7 @@
 // round the walls and its two showpieces are merchantWares.ts; its counter and display tops an oiled wood apart from the
 // floor's planks (`oiledWood`). As every
 // room: 10 point lights, two casting (the hearth and the chandelier).
+import { gamesTable } from '../chessFurniture';
 import {
   Box3, Color, DoubleSide, Geometry, LitMaterial, Mat4, Material, Maths, Mesh, Node, Outline, Quat, Vec2, Vec3,
   floats, mergeGeometries,
@@ -773,6 +774,7 @@ export function build(group: Node): Room {
   // from it, as the library's is: between two beams, 0.2 over the ceiling's height, its wheel and candles ran into
   // the one at -0.5, `lab houses`)
   chandelier(g, M, -0.5, high, 1.5, high - CROSS_UNDER);
+  gamesTable(b, 'merchant');
   dressShopDecor(b); // (his curios for sale, each in its place: world/shopDecor.ts)
   return finish(id, b, {
     *seatFolk() {

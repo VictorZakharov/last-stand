@@ -57,6 +57,7 @@ import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCar
 import { initPvp, renderPvp } from './ui/pvpMenu';
 import { flippingGlass, glassArmWeight, updateHourglass } from './game/hourglass';
 import { handOverOn } from './ui/screens/artifact/handOver';
+import { chessShift } from './ui/screens/chess/chess';
 import { closeTalk } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
 import { closeDialogs, dialogKeys, dialogOpen } from './ui/dialogs';
@@ -1570,7 +1571,7 @@ function update(dt: number): void {
   }
   updateScoreboard(dt);
   // (top-down only: a close view shifted off its middle would leave the crosshair off the aim)
-  const vs = heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 };
+  const vs = chessShift() ?? (heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 });
   setViewShift(vs.x, vs.y);
   const focus = cameraFocus(dt);
   // (talking to one of the village's folk: the camera looks round with him while the card is up, game/talkCam.ts)

@@ -35,7 +35,7 @@ import { PILL_INSET } from '../../kit/formControls';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
 import { ChessGame, endingText, fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
-import { chessSpot, chessTable, onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
+import { selectTable, chessSpot, chessTable, onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
 import { GHOST_LEVEL_IDS, GHOST_LEVELS } from '../../../chess/ghost';
 import { partnersInTavern } from '../../../net/session';
 import {
@@ -249,27 +249,11 @@ function showHero(): void {
 /** how far off the camera the hero starts to come apart and is gone (m), and how high his middle stands (m) */
 const HERO_FADE = { far: 1.3, near: 0.6, mid: 0.9 } as const;
 
-/** where the lens has the board's middle on the screen now (./chessShot.ts `chessLens`), and how quickly it follows
- *  where it's going (per s) */
-const lensAt = { x: 0, y: 0 };
-const LENS_FOLLOW = 6;
-
-/** The lens slid a step (`dt` s) toward where the view has the board's middle, and back to the screen's middle as the
- *  panel closes; the camera's own lens put back once it's there. */
-function followLens(dt: number): void {
-  const to = chessOpen() ? chessLens(view, aimedSide ?? null, covered()) : { x: 0, y: 0 };
-  const k = reduced() ? 1 : 1 - Math.exp(-LENS_FOLLOW * dt);
-  lensAt.x += (to.x - lensAt.x) * k;
-  lensAt.y += (to.y - lensAt.y) * k;
-  const cam = G.camera;
-  if (Math.abs(lensAt.x) < 1e-4 && Math.abs(lensAt.y) < 1e-4 && !to.x && !to.y) {
-    lensAt.x = lensAt.y = 0;
-    if (cam.view?.enabled) cam.clearViewOffset();
-    return;
-  }
-  // (the view a window `aspect` by 1 wide, slid by half the screen for each 1 the board's middle moves)
-  const a = cam.aspect;
-  cam.setViewOffset(a, 1, (-lensAt.x * a) / 2, lensAt.y / 2, a, 1);
+/** Use the main camera's eased shift. Writing its view offset in frameScreens loses it to updateCamera. */
+export function chessShift(): { x: number; y: number } | null {
+  if (!chessOpen()) return null;
+  const to = chessLens(view, aimedSide ?? null, covered());
+  return { x: to.x * innerWidth / 2, y: -to.y * innerHeight / 2 };
 }
 
 /** The seat's view turned toward `nudgeTo` a step (`dt` s), and the camera put there at once: the step is the ease. */
@@ -364,6 +348,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
  *  is closed. */
 function leave(): void {
   const m = chessMatch();
+  if (m?.practice && m.phase === 'playing') resignMatch();
   if (m?.visitor && m.phase === 'playing') {
     resignAsked = true;
     render('Resign to leave this game, or play on.');
@@ -375,6 +360,7 @@ function leave(): void {
   const source = from;
   showChess(false);
   if (m?.visitor || visiting()) finishVisit();
+  if (m?.practice) G.player.sitting.clear();
   closedFrom(source ?? undefined);
 }
 
@@ -429,6 +415,7 @@ function stakeCards(s: Stake, forClass: string | null): HTMLElement[] {
 }
 
 /** the Ghost's level last picked on its slider (an index into `GHOST_LEVEL_IDS`), kept as the list is built anew */
+const TAVERN_LEVELS = GHOST_LEVEL_IDS.filter(id => id !== 'wisp');
 let ghostPicked = 0;
 
 /** The Ghost's level picked on a slider, Wisp to Revenant, the level picked named over it in its prize's colour with
@@ -439,15 +426,15 @@ function ghostPicker(): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ch-ghost';
   box.setAttribute('role', 'listitem');
-  const stops = GHOST_LEVEL_IDS.map((id, i) => `<button class="ch-stop" data-at="${i}" style="--sc:${
+  const stops = TAVERN_LEVELS.map((id, i) => `<button class="ch-stop" data-at="${i}" style="--sc:${
     rarityOf(GHOST_LEVELS[id].prize).color}">${GHOST_LEVELS[id].name}</button>`).join('');
   box.innerHTML = '<div class="ch-ghost-head"><div class="ch-ghost-said"><span class="ch-ghost-name"></span>'
     + '<span class="ch-ghost-what"></span></div><button class="btn primary ch-ghost-play">Play</button></div>'
     + '<label class="ch-level" aria-label="How hard the Ghost plays"><input class="pill" type="range" min="0" max="'
-    + (GHOST_LEVEL_IDS.length - 1) + `" step="1" data-inset="${PILL_INSET}"></label><div class="ch-stops">${stops}</div>`;
+    + (TAVERN_LEVELS.length - 1) + `" step="1" data-inset="${PILL_INSET}"></label><div class="ch-stops">${stops}</div>`;
   const range = $<HTMLInputElement>('input', box), name = $('.ch-ghost-name', box), what = $('.ch-ghost-what', box);
   const show = (): void => {
-    const g = GHOST_LEVELS[GHOST_LEVEL_IDS[ghostPicked]];
+    const g = GHOST_LEVELS[TAVERN_LEVELS[ghostPicked]];
     const colour = rarityOf(g.prize).color;
     range.value = String(ghostPicked);
     range.dataset.colour = colour;
@@ -459,7 +446,7 @@ function ghostPicker(): HTMLElement {
     }
   };
   const pick = (at: number): void => {
-    at = Math.max(0, Math.min(GHOST_LEVEL_IDS.length - 1, at));
+    at = Math.max(0, Math.min(TAVERN_LEVELS.length - 1, at));
     if (at === ghostPicked) return;
     ghostPicked = at;
     sfx.click();
@@ -470,7 +457,7 @@ function ghostPicker(): HTMLElement {
   for (const stop of box.querySelectorAll<HTMLElement>('.ch-stop')) {
     stop.addEventListener('click', () => pick(Number(stop.dataset.at)));
   }
-  $('.ch-ghost-play', box).addEventListener('click', () => { sfx.click(); playGhost(GHOST_LEVEL_IDS[ghostPicked]); });
+  $('.ch-ghost-play', box).addEventListener('click', () => { sfx.click(); playGhost(TAVERN_LEVELS[ghostPicked]); });
   show();
   return box;
 }
@@ -484,7 +471,7 @@ function whoList(): HTMLElement[] {
     line('sub', 'Play someone in the tavern')];
   const here = partnersInTavern();
   out.push(card('Bertram', 'Easy · Wooden set · Rated, no stakes', null, () => {
-    requestGame('bertram', 'tavern');
+    requestGame('bertram');
     render();
   }));
   for (const { id } of here) {
@@ -613,8 +600,8 @@ function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
   $('.ch-who-name', bar).textContent = !m.with && !m.ghost ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
     : foeName(m, true);
   // (a rated game's sides each with their chess rating: ours as it stands, moved once the game's over)
-  const rating = !m.with && !m.ghost ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
-  $('.ch-who-stake', bar).textContent = (m.visitor
+  const rating = m.practice || (!m.with && !m.ghost) ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
+  $('.ch-who-stake', bar).textContent = (m.practice ? `${colourName(c)} · Practice · No rewards` : m.visitor
     ? `${colourName(c)} · ${ours ? 'No stake' : PLAYERS[m.visitor.id].difficulty}`
     : m.ghost
     ? `${colourName(c)} · ${ours ? 'No stake' : `Beaten: ${aRarity(GHOST_LEVELS[m.ghost].prize)} item`}`
@@ -694,7 +681,7 @@ function render(said?: string): void {
     }
   } else {
     button(b1, null);
-    button(b2, m.visitor ? 'Rematch' : 'New game', (m.settled === null && !!m.with) || goingHome() ? null : newGame, 'primary');
+    button(b2, m.visitor || m.practice ? 'Rematch' : 'New game', (m.settled === null && !!m.with) || goingHome() ? null : newGame, 'primary');
   }
   $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
@@ -812,9 +799,11 @@ function pressResign(): void {
 
 /** The game over closed and the panel back to who to play. */
 function newGame(): void {
+  const practice = chessMatch()?.practice;
   const visitor = chessMatch()?.visitor;
   closeMatch();
-  if (visitor) playGhost(PLAYERS[visitor.id].level, visitor);
+  if (practice) playGhost('wisp');
+  else if (visitor) playGhost(PLAYERS[visitor.id].level, visitor);
   render();
 }
 
@@ -892,7 +881,7 @@ function keepBoard(): void {
   const same = table === boardFor.table && boardFor.key !== '';
   const glide = !!g && same && boardFor.key === `${b!.id}:${g.moves.length - 1}`;
   // (the other side's move: seen from over the board)
-  if (glide && b!.me && g.turn === b!.me) overTheBoard();
+  if (glide && !chessMatch()?.visitor && b!.me && g.turn === b!.me) overTheBoard();
   const home = key === 'start' && same;
   boardFor = { table, key };
   if (!table) return;
@@ -991,7 +980,8 @@ function openOnNews(m: Match | null): void {
   phaseSeen = phase;
   if (!m || chessOpen() || (m.phase !== 'asked' && m.phase !== 'stakes' && m.phase !== 'playing')) return;
   if (dialogOpen() || document.querySelector('.modal:not(.hidden)')) return;
-  showChess(true, m.visitor && m.visitor.venue !== 'tavern' ? null : villageObject('chessTable') ?? null);
+  const room = m.practice ? 'home' : m.visitor?.venue ?? 'tavern';
+  showChess(true, villageObject(room === 'tavern' ? 'chessTable' : room + 'Chess') ?? null);
 }
 
 
@@ -1073,7 +1063,20 @@ dialog({
 });
 // (the chess table used, in the tavern: game/villageUses.ts)
 villageUse('chess', {
-  use(o) { showChess(true, o); },
+  use(o) {
+    selectTable(o.room ?? null);
+    if (o.room === 'library' || o.room === 'merchant') {
+      showVillageCard(null);
+      openPanels(null);
+      requestGame(o.room === 'library' ? 'hollis' : 'odo');
+      return;
+    }
+    if (o.room === 'home' && !chessMatch()?.practice) {
+      closeMatch();
+      playGhost('wisp');
+    }
+    showChess(true, o);
+  },
   leave() { if (chessOpen()) leave(); },
   shows: (o) => chessOpen() && from === o,
 });
@@ -1097,6 +1100,7 @@ screen({
     addEventListener('resize', () => aim(true));
   },
   frame() {
+    selectTable(G.arena?.room ?? null);
     updateChessMatch();
     stepVisit(Math.min(0.1, G.dt), chessOpen());
     const m = chessMatch();
@@ -1122,7 +1126,6 @@ screen({
     // (the camera on its way round the board, a step a frame)
     if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     if (chessOpen()) { followNudge(Math.min(0.1, G.dt || 1 / 60)); showHero(); }
-    followLens(Math.min(0.1, G.dt || 1 / 60));
     nameUnderPointer();
   },
 });

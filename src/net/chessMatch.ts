@@ -51,6 +51,7 @@ export interface Match {
   with: string;
   /** the Ghost's level, playing it (null: a partner, or both sides) */
   ghost: GhostLevel | null;
+  practice?: boolean;
   visitor?: { id: Villager; venue: Venue };
   phase: MatchPhase;
   /** our side (null playing both sides, or before the game starts) */
@@ -163,15 +164,18 @@ export function playAlone(): void {
   changed();
 }
 
-/** A game against the Ghost at `level`: no stake, nothing sent, our side drawn at random. */
+/** A villager at his board or the Wisp at home plays Black. Tavern Ghost games draw sides. */
 export function playGhost(level: GhostLevel, visitor?: Match['visitor']): void {
   if (matchBusy()) return;
-  if ((!visitor || visitor.venue === 'tavern') && tableTaken()) { note = TABLE_TAKEN; changed(); return; }
+  const practice = !visitor && level === 'wisp';
+  if (practice && G.arena.room !== 'home') return;
+  if (!practice && (!visitor || visitor.venue === 'tavern') && tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`${visitor?.id ?? 'ghost'}.${++made}`, '', 'playing');
   match.visitor = visitor;
+  match.practice = practice;
   match.ghost = level;
-  match.me = visitor || Math.random() < 0.5 ? 'w' : 'b';
+  match.me = visitor || practice || Math.random() < 0.5 ? 'w' : 'b';
   match.theirRating = GHOST_RATING[level];
   changed();
 }
@@ -336,7 +340,7 @@ export function myRating(): { rating: number; rated: boolean } {
  *  playing both sides (Kenneth: "when playing practice score not impacted"); saved, and our look sent again so the
  *  room sees it. */
 function rateGame(m: Match, winner: Colour | null): void {
-  if ((!m.with && !m.ghost) || !m.me || m.rated) return;
+  if (m.practice || (!m.with && !m.ghost) || !m.me || m.rated) return;
   const p = G.profile;
   const before = cleanRecord(p.chess) ?? freshRecord();
   const score: Score = !winner ? 0.5 : winner === m.me ? 1 : 0;
@@ -356,7 +360,7 @@ function afterMove(): void {
     match.draw = null;
     if (match.ghost) {
       rateGame(match, e.winner);
-      match.settled = match.visitor ? '' : ghostPrize(match, e.winner);
+      match.settled = match.visitor || match.practice ? '' : ghostPrize(match, e.winner);
     }
     else if (!match.with) match.settled = '';
     else if (!match.claimed) {
@@ -623,7 +627,7 @@ function decide(id: string, r: Ruling, m: Record<string, unknown>): void {
 export function updateChessMatch(): void {
   // (the Ghost's game left behind with the tavern: over, nothing won or lost)
   if (match?.ghost && match.phase === 'playing' &&
-    (G.mode === 'run' || G.arena?.room !== (match.visitor?.venue ?? 'tavern'))) {
+    (G.mode === 'run' || G.arena?.room !== (match.practice ? 'home' : match.visitor?.venue ?? 'tavern'))) {
     match.phase = 'over';
     // (walked off from the Ghost's game: lost, as if resigned, so leaving can't keep a losing game off the rating)
     if (match.me) rateGame(match, other(match.me));

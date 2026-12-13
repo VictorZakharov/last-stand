@@ -41,7 +41,7 @@ export type Said = string | ((c: TalkContext) => string);
  *  `challengeReward`, the Marshal's Medallion given for the war table's challenges (his hand-over,
  *  ui/screens/artifact/handOver.ts); `trade`, Odo's trade opened; `curios`, his curios of the day listed; `buyCurio`,
  *  the curio asked about shown to buy (ui/screens/decor). */
-export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'chessInn' | 'curios' | 'quest' | 'reward' | 'trade';
+export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'quest' | 'reward' | 'trade';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). One with a `note` is a thing to choose
  *  (a beer): its name over what it gives, three to a row. One that's `chat` is a thing to ask about, under the rest. */
@@ -101,10 +101,9 @@ export const HOLLIS: Speaker = {
   nodes: {
     none: { says: ['Mind the candle. Reach wave 10, and I may have work for you.'], replies: HOLLIS_REPLIES },
     chess: {
-      says: ['My glass set? Of course. Fetch the chair by the fire, or I’ll walk to the tavern with my board.'],
+      says: ['My glass set is ready behind the armchair. Shall we play?'],
       replies: [
-        { text: 'Grab the chair', note: 'Library · Hard', act: 'chessHere', to: null },
-        { text: 'Meet at the tavern', note: 'Round table · Hard', act: 'chessInn', to: null },
+        { text: 'Play Hollis', note: 'Library · Hard', act: 'chessHere', to: null },
       ],
     },
     quest: {
@@ -220,10 +219,9 @@ export const ODO: Speaker = {
       wares: 'A fresh lot every day. What you buy goes to your homestead, to stand where you like.',
     }),
     chess: {
-      says: ['Gold and silver on blue stone. My finest set. Shall we play here, or shall I carry it to the tavern?'],
+      says: ['Gold and silver on blue stone. My finest set. Shall we play a game here?'],
       replies: [
-        { text: 'Play here', note: 'Odo’s Wares · Medium', act: 'chessHere', to: null },
-        { text: 'Meet at the tavern', note: 'Round table · Medium', act: 'chessInn', to: null },
+        { text: 'Play Odo', note: 'Odo’s Wares · Medium', act: 'chessHere', to: null },
       ],
     },
   },
