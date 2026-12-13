@@ -11,9 +11,9 @@ export type Venue = typeof PLAYERS[Villager]['home'] | 'home';
 
 // Black faces along the local +z axis. Keep the approach clear of both chairs.
 export const TABLES = {
-  library: { x: 3.73, z: 2.93, yaw: -Math.PI / 2, stand: [3.02, 1.96], name: 'Hollis’s glass board' },
-  merchant: { x: 1.04, z: 0.92, yaw: -Math.PI / 2, stand: [0.36, 1.78], name: 'Odo’s sapphire board' },
-  home: { x: 1.58, z: 1.19, yaw: 0, stand: [0.65, 1.84], name: 'Practice with the Wisp' },
+  library: { x: 3.59, z: 3.53, yaw: -Math.PI / 2, stand: [3.59, 2.47], name: 'Hollis’s glass board' },
+  merchant: { x: -2.89, z: 3.1, yaw: Math.PI / 2, stand: [-2.89, 2.05], name: 'Odo’s sapphire board' },
+  home: { x: -1.55, z: -3.04, yaw: Math.PI / 2, stand: [-2.31, -2.13], name: 'Practice with the Wisp' },
 } as const;
 export function boardObject(room: keyof typeof TABLES): Omit<VillageObject, 'room'> {
   const { x, z, stand, name } = TABLES[room];

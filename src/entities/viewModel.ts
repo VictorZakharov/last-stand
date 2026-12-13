@@ -223,6 +223,9 @@ export function armsLayerOf(m: Model): number {
 /** how near his neck the camera gliding to or from the eyes hides his body (m) */
 const NEAR_NECK = 0.8;
 let nearAnyView = false;
+let seatedArms: Model | null = null;
+/** Leave the player's hands in world space so the fingers can meet the board. */
+export function showSeatedArms(model: Model | null): void { seatedArms = model; }
 /** For a harness (tools/lab): the body hidden whenever the camera comes near his neck, in any view, as it was (#601). */
 export function hideBodyNearCamera(on: boolean): void { nearAnyView = on; }
 
@@ -242,7 +245,7 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPla
   // door, #601)
   const near = (gliding || nearAnyView) && !!m.joints;
   const nearHead = near && m.joints!.neck.getWorldPosition(_neckWorld).distanceTo(cam.position) < NEAR_NECK;
-  const hideBody = on || nearHead;
+  const hideBody = on || nearHead || seatedArms === m;
   if (hideBody !== bodyHidden.has(m)) {
     // (unseen, it still casts his shadow: `castsUnseen`, the engine's bridge)
     for (const o of bodyOf(m)) { o.layers.set(hideBody ? HIDDEN_LAYER : WORLD_LAYER); o.userData.castsUnseen = hideBody; }

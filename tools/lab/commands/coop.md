@@ -37,6 +37,10 @@ held till both games say they're in), the host's game be the fight's guest, both
 choice on both, and both banking end the run on the server and bring both games back to the lobby. `--canary`: the
 host never wants the server, so its own game runs the fight (no wave on the server), which must be caught.
 
+`coop --scenarios chess` runs a pair in Odo's shop. The host asks the guest through the table's opponent list.
+The guest accepts the popup and both ready up. Check that they sit on opposite sides, that e4 lands on both
+boards and that both see the resignation. With `--canary` the guest stays in the library and must get no invitation.
+
 `coop --scenarios houses` runs alone, in the village with no run (`node/coopHouses.mjs`, `page/coopHouses.ts`): the
 host stands before the tavern's door and the guest goes into the tavern. The host's game must draw the marker over
 its door with the guest's name (`ui/houseMarks.ts`), a dot for him at the door on its minimap, and his name under the

@@ -7,7 +7,8 @@ import { goInto, goOut, SETTLE, standAt } from '../decorStand';
 import { caught } from '../uiKit';
 import { G } from '../../../../src/state';
 import { villageObject } from '../../../../src/game/village';
-import { moveMatch } from '../../../../src/net/chessMatch';
+import { moveMatch, playAlone } from '../../../../src/net/chessMatch';
+import { piecesMoving, pieceOn } from '../../../../src/world/chessTable';
 import { squareAt } from '../../../../src/chess/rules';
 import type { Lab } from '../lab';
 import type { Steps } from '../uiKit';
@@ -43,9 +44,19 @@ async function openChess(lab: Lab): Promise<void> {
   await lab.step(1, () => ({ keys: ['e'] }));
   const shown = (): boolean => !(document.querySelector('#chess')?.classList.contains('hidden') ?? true);
   await lab.until(shown, SHOWN_FRAMES, 'the chess panel never showed');
-  await press(lab, '#chess .ch-card:last-of-type');
+  playAlone();
+  await lab.until(() => G.player.sitting.sat, 400, 'Not seated');
   for (const [from, to] of MOVES) {
+    const piece = pieceOn(squareAt(from))!, start = piece.position.clone();
+    const victim = pieceOn(squareAt(to));
     if (!moveMatch(squareAt(from), squareAt(to))) throw new Error(`lab: ui: the chess move ${from}-${to} wasn't made`);
+    await lab.step(2);
+    if (victim) {
+      await lab.until(() => !victim.userData.moving, 180, 'Capture never cleared');
+      if (piece.position.distanceTo(start) > 0.001) throw new Error('Capture moved both pieces together');
+    }
+    await lab.until(() => !piecesMoving(), 240, 'Hand never set piece down');
+    await lab.step(34);
   }
   await lab.step(KIT_FRAMES);
   // (the hero's sit, and the camera's flight to his seat)

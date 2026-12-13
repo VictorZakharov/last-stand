@@ -18,7 +18,7 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
     color: room === 'home' ? 0xbd6742 : room === 'merchant' ? 0xaa5931 : 0xa27655, roughness: 0.56 });
   const velvet = new LitMaterial({ color: room === 'merchant' ? 0x123249 : room === 'library' ? 0x721f24 : 0x483026, roughness: 0.84 });
   const trim = room === 'library' ? M.pewter : M.brass;
-  const foot = { x, z, r: 0.425, h: 0.76 };
+  const foot = { x, z, r: 0.425, h: 0.76, aloft: room === 'home' ? false : undefined };
   obstacles.push(foot);
   // Turned column on three bracket feet, a fluted skirt and a double brass string round the top.
   const profile = [
@@ -68,9 +68,10 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
     box(slide, 0.46, 0.009, 0.062, 0, 1.057, -0.22, trim);
     box(slide, 0.085, 0.085, 0.012, 0, 1.05, -0.188, trim).rotation.z = Math.PI / 4;
     joinParts(slide, [cushion], new Map());
-    const at = { x: base.position.x, z: base.position.z, r: 0.26, h: 1.13 };
+    const at = { x: base.position.x, z: base.position.z, r: 0.26, h: 1.13, aloft: foot.aloft };
     obstacles.push(at);
-    const seat = chairSeat(at, turn, 0, 0, [cushion], [{ root: slide }]);
+    const seat = chairSeat(at, turn, -0.056, 0, [cushion], [{ root: slide }]);
+    seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.8 : -0.77), slide };
     seat.circles.push(foot);
     b.seats.push(seat);
     return seat;

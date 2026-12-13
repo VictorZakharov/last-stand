@@ -29,6 +29,7 @@ export default {
       choices: [
         'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike', 'throws', 'wave', 'ping',
         'down-touch',
+        'chess',
         'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',
@@ -79,6 +80,7 @@ export default {
         + 'presses C himself; wave-down alone: a hero down with time on his clock as the wave is won gets up, '
         + 'offered the choice, his bag as the wave began (none of its spoils, guest late and host early), one whose clock ran out stays fallen, and one down at the choice gets up '
         + 'as his last partner banks; restore alone: Continue after a wave heals every hero to his whole Health and ends every skill\'s cooldown, each on his own game; '
+        + 'chess alone: invite, sit and play a partner at a shop board. '
         + 'houses alone: a partner gone into a village house shown to the host outside '
         + '(a marker over its door, the minimap, the map); emotes alone: an emote one hero plays in the village played by his copy on the partner\'s game and ended there too; seats alone: a log a partner sits on not outlined for the '
         + 'host to sit on, a free one and the log once he\'s up outlined; wall-touch alone (a ranger): the host\'s '

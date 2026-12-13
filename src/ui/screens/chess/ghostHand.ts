@@ -16,8 +16,7 @@ import { Attribute, FrontSide, Mesh, Node, Vec3, type UnlitMaterial } from '../.
 import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
-import { visiting } from '../../../world/chessVisit';
-import { pieceOn, sideOf } from '../../../world/chessTable';
+import { sideOf } from '../../../world/chessTable';
 import { chessMatch, ghostPlays, ghostSide, type Match } from '../../../net/chessMatch';
 import { toFen, type Kind, type Move, type Piece } from '../../../chess/rules';
 import { FINGERS, handShape } from './handShape';
@@ -194,25 +193,15 @@ export function stepGhost(dt: number, busy: boolean): void {
     wait = HAND.think + Math.random() * HAND.thinkMore;
   }
   if (doing === 'idle' && asked && answer && thought >= wait && !busy) {
-    if (m?.visitor) {
-      const target = pieceOn(answer.from);
-      if (!target || !visiting()?.reach.take(target)) return;
-      const move = answer;
-      asked = null;
-      answer = null;
-      ghostPlays(move.from, move.to, move.promo);
-      return;
-    }
-    piece = pieceOn(answer.from);
-    if (!piece) { asked = null; return; }
-    doing = 'coming';
-    since = 0;
+    const move = answer;
+    asked = null;
+    answer = null;
+    ghostPlays(move.from, move.to, move.promo);
   }
   if (doing === 'coming') {
     seen = Math.max(seen, ease(Math.min(1, since / HAND.comes)));
-    if (since >= HAND.comes && answer && m) {
-      // (the move made: the board carries the piece, the hand with it)
-      if (!ghostPlays(answer.from, answer.to, answer.promo)) { go(); return; }
+    if (!piece?.userData.moving) go();
+    else if (since >= HAND.comes) {
       doing = 'carrying';
       since = 0;
     }
@@ -227,6 +216,16 @@ export function stepGhost(dt: number, busy: boolean): void {
     if (since >= HAND.goes) { doing = 'idle'; seen = 0; }
   }
   show(m);
+}
+
+/** The board asks again for each piece, including a victim and a castling rook. */
+export function ghostGrasp(target: Node): boolean {
+  if (doing === 'idle') {
+    piece = target;
+    doing = 'coming';
+    since = 0;
+  }
+  return piece === target && doing === 'carrying';
 }
 
 /** The hand set going from where it is. */

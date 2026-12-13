@@ -82,7 +82,7 @@ export type Task = 'browse' | 'keep' | 'restock' | 'dust' | 'tidy' | 'globe';
 
 export interface Rounds {
   /** Suspend the current errand and use the same rise, walk and chair beats at a second table. */
-  takeChair(slide: Node): { step(dt: number): boolean; restore(): void };
+  takeChair(slide: Node, depth: number): { step(dt: number, returning: boolean): boolean; restore(): void };
   /** a frame of his rounds: `heroAt` the local hero's place (world) or null; `talking` while he's talked to; `offer`
    *  while he holds his circlet out to the hero (as he's talked to) */
   update(dt: number, heroAt: Vec3 | null, talking: boolean, said: number, offer?: boolean): void;
@@ -283,10 +283,12 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   const deskInv = desk.matrix.clone().invert(), deskYaw = desk.rotation.y;
   const seat = room.sat.clone().applyMatrix4(desk.matrix);
   let chairFrame = desk, movingChair = room.chair, sitAt = room.sat;
+  // Both window chairs are approached from the aisle, even when the hero took the usual black chair.
+  const aisle = () => chairFrame !== desk && Math.sin(chairFrame.rotation.y) < 0 ? -1 : 1;
   /** beside his chair `out` m out from the table, where he stands to draw it out and push it in, stepping back and on
    *  with it as it goes (stood still, the rail went out of his reach as it went, his hand 9 cm off it) */
   const beside = (out: number) => {
-    const at = new Vec3(0.6, 0, sitAt.z - 0.08 - out * 0.75).applyMatrix4(chairFrame.matrix);
+    const at = new Vec3(0.6 * aisle(), 0, sitAt.z - 0.08 - out * 0.75).applyMatrix4(chairFrame.matrix);
     return new Vec2(at.x, at.z);
   };
   // (where he steps out to as he gets up: beside it drawn out)
@@ -315,9 +317,12 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   /** his right hand on his chair's back's rail, at its end nearer him, as he stands beside it */
   const railHand = (k: number) => {
     const inWorld = (d: Vec3) => d.transformDirection(movingChair.matrixWorld);
-    act.handR = { at: onChair(CHAIR_AT.railX, CHAIR_AT.railY, CHAIR_AT.railZ), palm: inWorld(new Vec3(0, -1, 0)), fingers: inWorld(new Vec3(-1, 0, 0.2)).normalize() };
-    act.handL = null;
-    act.reachR = k; act.reachL = 0;
+    const side = aisle();
+    const aim = { at: onChair(side * CHAIR_AT.railX, chairFrame === desk ? CHAIR_AT.railY : 1.14, CHAIR_AT.railZ),
+      palm: inWorld(new Vec3(0, -1, 0)), fingers: inWorld(new Vec3(-side, 0, 0.2)).normalize() };
+    act.handR = side > 0 ? aim : null;
+    act.handL = side < 0 ? aim : null;
+    act.reachR = side > 0 ? k : 0; act.reachL = side < 0 ? k : 0;
     act.grip = 0.7;
   };
   const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8, moves: true };
@@ -700,7 +705,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         seatHands(1);
       });
     }
-    const from = me.p.clone(), way = new Vec2(exit.x, exit.z).sub(from);
+    const from = me.p.clone(), way = beside(CHAIR_OUT).sub(from);
     // (out from between his chair and his table as he rises, as a man gets up from one: risen in his place first, he
     // stood in his chair)
     const out = (k: number) => smooth(clamp(k * 1.2 - 0.1, 0, 1));
@@ -738,7 +743,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   /** His chair moved from `from` m out to `to`, by his right hand on its back's rail, as he stands beside it. */
   function* chairPushed(from: number, to: number): Generator<void, void, void> {
     doing = to > from ? 'drawing his chair out' : 'pushing his chair in';
-    const facing = Math.atan2(-Math.sin(chairFrame.rotation.y + Math.PI / 2), -Math.cos(chairFrame.rotation.y + Math.PI / 2));
+    const facing = chairFrame.rotation.y - aisle() * Math.PI / 2;
     yield* turnTo(facing, () => railHand(0));
     // (stepping from where he stands, by as far as the chair goes: put where its side is, he stood 2 cm off it after his
     // walk and was there in a frame)
@@ -1610,7 +1615,7 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
 
   const rounds$: Rounds = {
     hold: false,
-    takeChair(slide) {
+    takeChair(slide, depth) {
       const frame = slide.parent!;
       frame.updateMatrix();
       const was = { at: me.p.clone(), yaw: me.yaw, doing, carry, act: { ...act }, chair: room.chair.position.z,
@@ -1629,18 +1634,34 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
         act.reachL = act.reachR = 0;
         chairFrame = frame;
         movingChair = slide;
-        sitAt = new Vec3(0, 0, 0.03);
+        sitAt = new Vec3(0, 0, depth);
         yield* sitDown();
         doing = 'playing chess';
       }
-      const beats = changeSeats();
+      function* goBack() {
+        yield* getUp();
+        chairFrame = desk;
+        movingChair = room.chair;
+        sitAt = room.sat;
+        if (was.act.sit > 0.5) yield* sitDown();
+        else {
+          yield* walkTo(was.at);
+          yield* turnTo(was.yaw);
+        }
+      }
+      let beats = changeSeats(), ready = false, goingBack = false;
       return {
-        step(seconds) {
+        step(seconds, returning) {
           dt = seconds;
-          const done = beats.next().done;
+          if (returning && ready && !goingBack) {
+            goingBack = true;
+            beats = goBack();
+          }
+          const done = !!beats.next().done;
+          if (done) ready = true;
           place();
           s.update(dt, null, false);
-          return !!done;
+          return done && returning === goingBack;
         },
         restore() {
           slide.position.z = 0;

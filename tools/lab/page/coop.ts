@@ -59,6 +59,7 @@ export {
   coopCastEveryInLobby, coopCastInLobby, coopCloseHall, coopHallSeen, coopHoldInLobby, coopLeaveRun, coopLobbyBar,
   coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
 } from './coopLobby';
+export { coopChess } from './coopChess';
 export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopKeepVillage, coopLeaveHouse,
   coopPartyHost, coopPartyJoin, coopPartyLeave, coopPlacesIgnored, coopVillageMap, coopYardSeen,

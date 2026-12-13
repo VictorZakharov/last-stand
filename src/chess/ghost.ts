@@ -1,19 +1,16 @@
-// The Ghost at the tavern's table: a player of chess with no body (Kenneth: "allow to play against a ghost ... gear
-// rarity depends on difficulty you pick for the ghots"). Plain data and search like rules.ts, free of the engine and
+// Chess search shared by the villagers and the Wisp. Plain data and search like rules.ts, free of the engine and
 // the DOM: `ghostMove` answers its move in a position, as well as its level lets it see. Each level looks a number of
 // moves ahead (`deep`, each answer's captures followed to their end), within a time (`ms`), and misjudges each move a
 // little (`blur`, centipawns): the lowest sees one move and blunders, the highest four or more and doesn't. Run off the
 // page's own thread (ghost.worker.ts), so the frame never waits on it.
 import { inCheck, play, pseudoMoves, type Colour, type Kind, type Move, type Position } from './rules.ts';
 
-/** The Ghost's levels, weakest first, each with its name, what it's like, how deep and long it looks, how much it
- *  misjudges, and the gear its defeat gives (Kenneth: "gear rarity depends on difficulty you pick"; a rarity up from
- *  Magic to Legendary, "should be pretty good gear as well"). */
+/** Search levels, weakest first. The Wisp can use any of them for practice. */
 export const GHOST_LEVELS = {
-  wisp: { name: 'Wisp', said: 'Practice · no rewards', deep: 1, ms: 300, blur: 160, prize: 'rare' },
-  shade: { name: 'Shade', said: 'Fair · wins an Epic item', deep: 2, ms: 600, blur: 45, prize: 'epic' },
-  wraith: { name: 'Wraith', said: 'Hard · wins a Legendary item', deep: 3, ms: 1500, blur: 12, prize: 'legendary' },
-  revenant: { name: 'Revenant', said: 'Cruel · wins an Ascendant item', deep: 5, ms: 2600, blur: 0, prize: 'ascendant' },
+  wisp: { name: 'Wisp', difficulty: 'Easy', deep: 1, ms: 300, blur: 160 },
+  shade: { name: 'Shade', difficulty: 'Medium', deep: 2, ms: 600, blur: 45 },
+  wraith: { name: 'Wraith', difficulty: 'Hard', deep: 3, ms: 1500, blur: 12 },
+  revenant: { name: 'Revenant', difficulty: 'Expert', deep: 5, ms: 2600, blur: 0 },
 } as const;
 export type GhostLevel = keyof typeof GHOST_LEVELS;
 export const GHOST_LEVEL_IDS = Object.keys(GHOST_LEVELS) as GhostLevel[];

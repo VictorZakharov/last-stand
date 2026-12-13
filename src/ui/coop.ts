@@ -313,7 +313,8 @@ export function layOutCoopAhead(look: typeof server | null): void {
 export const coopOpen = (): boolean => !$('#coop').classList.contains('hidden');
 dialog({ open: () => coopOpen(), close: () => openCoop(false) });
 
-export function openCoop(open: boolean): void {
+export function openCoop(open: boolean, tab?: Pane): void {
+  if (open && tab) pane = tab;
   $('#coop').classList.toggle('hidden', !open);
   watchFriends(open);
   if (!open) { watchRooms(false); return; }

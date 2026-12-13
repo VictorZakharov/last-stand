@@ -86,9 +86,8 @@ body.touch .ch-view { height: calc(44px / var(--ui, 1)); }
 .ch-name { font-size: 14px; line-height: 1.2; color: var(--rc, #ffe7b0); overflow-wrap: anywhere; }
 .ch-what { font-size: 12px; color: var(--ink-dim); }
 body.touch .ch-card { min-height: calc(44px / var(--ui, 1)); }
-// (the Ghost's slider: the level picked named in its prize's colour, how hard and what it gives, and Play over a
-// long pill of a slider, each level named under its stop in its prize's colour, the one picked lit)
-.ch-ghost { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 6px; min-width: 0;
+// The Wisp's practice slider, with estimated ratings under the four stops.
+.ch-ghost { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 5px 14px 3px; min-width: 0;
   background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc, #b9a27a) 55%, transparent);
   border-radius: 3px; }
 .ch-ghost-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -105,10 +104,11 @@ body.touch .ch-card { min-height: calc(44px / var(--ui, 1)); }
   background: radial-gradient(circle at 50% 30%, #fff6e0, #e2b45a); box-shadow: 0 2px 6px rgba(0, 0, 0, .75); }
 .ch-level input:hover::-webkit-slider-thumb { box-shadow: 0 0 12px rgba(240, 200, 96, .75); }
 // (each name centred under its stop: the row reaching past the slider by a name's half less the knob's inset)
-.ch-stops { display: flex; justify-content: space-between; min-width: 0; margin: 0 -19px; }
-.ch-stop { flex: none; width: 72px; padding: 2px 0; background: none; border: 0; border-radius: 3px;
+.ch-stops { display: flex; justify-content: space-between; min-width: 0; margin: 0 -9px; }
+.ch-stop { flex: none; width: 52px; padding: 2px 0; background: none; border: 0; border-radius: 3px;
   font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center;
-  color: color-mix(in srgb, var(--sc) 60%, transparent); cursor: $cursor-hand; }
+  color: color-mix(in srgb, var(--sc) 80%, transparent); cursor: $cursor-hand; }
+.ch-stop span { display: block; }
 .ch-stop:hover { background: rgba(255, 231, 176, .06); }
 .ch-stop.on { font-weight: 800; color: var(--sc); }
 .ch-ghost-play { flex: none; padding: 6px 18px; font-size: 14px; }

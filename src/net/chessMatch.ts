@@ -10,10 +10,7 @@
 // (`cgc`): the same from both, the host rules it (`cgdone`) and the winner's game takes both stakes into his stores,
 // saved at once; told apart, or a player gone, a run begun, the room gone, it's off (`cgend`, `cgx`) and nothing
 // moves. The winner keeps what's won as a trade's items are kept: each item cut to what could be made, a fresh id.
-// Against the Ghost (src/chess/ghost.ts; Kenneth: "allow to play against a ghost ... When playing against ghost you
-// could get gear, gear rarity depends on difficulty you pick"), nothing is sent: the side drawn at random, its moves
-// made here as the hand plays them (ui/screens/chess/ghostHand.ts), and a win gives an item of its level's rarity at
-// the hero's own item level; a loss or a draw costs nothing.
+// Villagers and practice at home use the same worker. Only games with villagers affect rating, and neither gives gear.
 // Watched (Kenneth: "can people spectate a match if standing around (without touching pieces)", "they can still click
 // E to interact, see a menu for the moves, the players (with their chess score), change views, see where they are
 // clicking"): every game at the table, a partner's, the Ghost's or both sides alone, is told to the whole room as it
@@ -26,21 +23,21 @@ import { DECOR, DECOR_IDS, type DecorId } from '../data/decor';
 import { LEGAL } from '../data/legal';
 import { ChessGame, endingText, other, type Colour, type Ending, type Kind } from '../chess/rules';
 import { GHOST_LEVELS, ghostTakesDraw, type GhostLevel } from '../chess/ghost';
-import { PLAYERS, type Venue, type Villager } from '../chess/villagers';
+import { offDuty, PLAYERS, type Venue, type Villager } from '../chess/villagers';
 import { GHOST_RATING, RATING, cleanRecord, freshRecord, rated, type Score } from '../chess/rating';
-import { CLASSES } from '../data/classes';
 import { applySettlement, cleanCurios, emptyStake, NO_STAKE, settle, STAKE_MOST, stakeProblem, type Stake } from '../chess/stakes';
 import { saveProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
 import { cleanOffer, stakeLocked } from '../loot/trade';
 import { keepOverInventory } from '../loot/stores';
-import { ilvlReached, legalFrom, statMost } from '../loot/legal';
-import { makeItem, newItemId, rarityOf } from '../loot/items';
+import { ilvlReached, legalFrom } from '../loot/legal';
+import { newItemId } from '../loot/items';
 import { netLog } from './netlog';
 import { onMessages } from './messages';
 import { isHost } from './role';
-import { hostOf, partnersInTavern, selfId, sendLook, sendPeer, sendTavern, session } from './session';
-import type { ClassDef, Item, Profile, StatKey } from '../types';
+import { hostOf, selfId, sendLook, sendPeer, sendTavern, session } from './session';
+import { ROOM_IDS } from '../data/houses';
+import type { Item, Profile } from '../types';
 
 /** Where a game stands: we asked and wait, we're asked, the stakes put up, under way, or over. */
 export type MatchPhase = 'asking' | 'asked' | 'stakes' | 'playing' | 'over';
@@ -53,6 +50,7 @@ export interface Match {
   ghost: GhostLevel | null;
   practice?: boolean;
   visitor?: { id: Villager; venue: Venue };
+  venue: Venue;
   phase: MatchPhase;
   /** our side (null playing both sides, or before the game starts) */
   me: Colour | null;
@@ -93,20 +91,6 @@ const prizeListeners: ((p: ChessPrize) => void)[] = [];
 /** Calls `fn` with what a game won, each time a win gives the hero in play something. */
 export function onChessPrize(fn: (p: ChessPrize) => void): void { prizeListeners.push(fn); }
 
-/** how many items the Ghost's prize is rolled from, the best kept */
-const PRIZE_ROLLS = 6;
-
-/** The best of `PRIZE_ROLLS` items rolled by `make`: the most of every stat's top it holds, summed (more stats, and
- *  each nearer its top, the better: Kenneth, "should be pretty good gear as well"). */
-function bestRoll(make: () => Item, cls: ClassDef): Item {
-  let best: Item | null = null, most = -1;
-  for (let i = 0; i < PRIZE_ROLLS; i++) {
-    const it = make();
-    const score = Object.entries(it.stats).reduce((t, [k, v]) => t + (v ?? 0) / statMost(k as StatKey, it, cls, 1), 0);
-    if (score > most) { best = it; most = score; }
-  }
-  return best!;
-}
 
 /** Calls `fn` whenever the game at the table or what's said of it changes. */
 export function onChessMatch(fn: () => void): () => void {
@@ -123,10 +107,17 @@ export const partnerName = (id: string): string => session.peers.get(id)?.tag ||
 /** A partner's class (to tell what of our gear he could use). */
 export const partnerClass = (id: string): string | null => session.peers.get(id)?.look?.cls ?? null;
 
-/** Whether this game stands in the tavern, out of a run. */
-const meHere = (): boolean => G.mode !== 'run' && G.arena?.room === 'tavern';
-/** Whether partner `id` stands in the tavern. */
-const partnerHere = (id: string): boolean => partnersInTavern().some((p) => p.id === id);
+// The Homestead is private. Two players in their own homes aren't at the same table.
+const publicBoard = (room: unknown): room is Exclude<Venue, 'home'> =>
+  room === 'tavern' || room === 'library' || room === 'merchant';
+const meHere = (): boolean => G.mode !== 'run' && publicBoard(G.arena?.room);
+function partnerHere(id: string, room = G.arena?.room): boolean {
+  const peer = session.peers.get(id);
+  return publicBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1;
+}
+export function chessPartners() {
+  return [...session.peers.values()].filter(p => partnerHere(p.id)).map(p => ({ id: p.id, player: p.player! }));
+}
 /** The room's host: this game's own id when it hosts (`hostOf` is the host a guest met, '' on the host itself; the
  *  host's rulings never ran and its own game never heard them start a staked game). */
 const host = (): string => (isHost() ? selfId() : hostOf());
@@ -134,6 +125,7 @@ const host = (): string => (isHost() ? selfId() : hostOf());
 /** A new game with partner `with` (or alone), in `phase`. */
 function fresh(id: string, withId: string, phase: MatchPhase): Match {
   return {
+    venue: publicBoard(G.arena.room) ? G.arena.room : 'home',
     id, with: withId, ghost: null, phase, me: null, game: new ChessGame(), mine: NO_STAKE, mineRev: 0, theirs: NO_STAKE, theirsRev: 0,
     ready: false, theirReady: false, draw: null, kept: null, claimed: false, settled: null,
     theirRating: RATING.start, rated: null,
@@ -147,11 +139,11 @@ export const matchBusy = (): boolean => !!match && match.phase !== 'over';
 
 /** Asks partner `id` to a game. */
 export function askMatch(id: string): void {
-  if (matchBusy() || !selfId()) return;
+  if (matchBusy() || !selfId() || !meHere() || !partnerHere(id)) return;
   if (tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`${selfId()}.${++made}.${Date.now() % 1e6}`, id, 'asking');
-  sendPeer({ t: 'cg?', id: match.id }, id);
+  sendPeer({ t: 'cg?', id: match.id, venue: match.venue }, id);
   changed();
 }
 
@@ -164,18 +156,18 @@ export function playAlone(): void {
   changed();
 }
 
-/** A villager at his board or the Wisp at home plays Black. Tavern Ghost games draw sides. */
-export function playGhost(level: GhostLevel, visitor?: Match['visitor']): void {
+/** Play White unless already seated at Black's side. The Wisp can use any strength. */
+export function playGhost(level: GhostLevel, visitor?: Match['visitor'], seated?: Colour): void {
   if (matchBusy()) return;
-  const practice = !visitor && level === 'wisp';
+  const practice = !visitor;
   if (practice && G.arena.room !== 'home') return;
-  if (!practice && (!visitor || visitor.venue === 'tavern') && tableTaken()) { note = TABLE_TAKEN; changed(); return; }
+  if (!practice && tableTaken()) { note = TABLE_TAKEN; changed(); return; }
   note = '';
   match = fresh(`${visitor?.id ?? 'ghost'}.${++made}`, '', 'playing');
   match.visitor = visitor;
   match.practice = practice;
   match.ghost = level;
-  match.me = visitor || practice || Math.random() < 0.5 ? 'w' : 'b';
+  match.me = seated ?? 'w';
   match.theirRating = GHOST_RATING[level];
   changed();
 }
@@ -258,11 +250,11 @@ export function myStakeProblem(): string | null {
 }
 
 /** We're ready (or not) for both stakes as they stand: told to the partner and the host. */
-export function readyMatch(on: boolean): void {
+export function readyMatch(on: boolean, seat?: Colour): void {
   if (match?.phase !== 'stakes') return;
   if (on && myStakeProblem()) return;
   match.ready = on;
-  const m = { t: 'cgr', id: match.id, on, with: match.with, revs: [match.mineRev, match.theirsRev] };
+  const m = { t: 'cgr', id: match.id, venue: match.venue, seat, on, with: match.with, revs: [match.mineRev, match.theirsRev] };
   sendPeer(m, match.with);
   toHost(m, true);
   changed();
@@ -286,7 +278,7 @@ export function offerDraw(): void {
   if (match?.phase !== 'playing' || match.game.ending) return;
   if (match.ghost) {
     if (ghostTakesDraw(match.game.pos, ghostSide(match)!)) match.game.agreeDraw();
-    else note = `${match.visitor ? PLAYERS[match.visitor.id].name : 'The ' + GHOST_LEVELS[match.ghost].name} declines a draw.`;
+    else note = `${match.visitor ? PLAYERS[match.visitor.id].name : 'The Wisp'} declines a draw.`;
     afterMove();
     return;
   }
@@ -360,7 +352,7 @@ function afterMove(): void {
     match.draw = null;
     if (match.ghost) {
       rateGame(match, e.winner);
-      match.settled = match.visitor || match.practice ? '' : ghostPrize(match, e.winner);
+      match.settled = '';
     }
     else if (!match.with) match.settled = '';
     else if (!match.claimed) {
@@ -371,26 +363,6 @@ function afterMove(): void {
   changed();
 }
 
-/** A game against the Ghost ended, won by `winner`: won by us, an item of its level's rarity into the hero's bag
- *  (the stash past its room), saved at once; said. */
-function ghostPrize(m: Match, winner: Colour | null): string {
-  const name = GHOST_LEVELS[m.ghost!].name;
-  if (!winner) return `A draw with the ${name}: no prize.`;
-  if (winner !== m.me) return `The ${name} wins. Nothing of yours is lost.`;
-  if (!meHere()) return `You beat the ${name}.`;
-  const p = G.profile;
-  const rarity = GHOST_LEVELS[m.ghost!].prize;
-  // (at the highest item level the hero's own play could drop, the best of a few rolls)
-  const cls = CLASSES[p.classId];
-  const item = bestRoll(() => makeItem({ rarity, ilvl: ilvlReached(p), cls }), cls);
-  (p.inventory ??= []).push(item);
-  keepOverInventory(p, RUN.stores.inventory);
-  saveProfile(p, saveSlot());
-  for (const fn of wonListeners) fn([item]);
-  for (const fn of prizeListeners) fn({ from: `the ${name}`, items: [item], curios: [] });
-  netLog(`chess ${m.id} won from the ghost: ${rarity}`);
-  return `You beat the ${name}. It leaves you ${/^[AEIOU]/.test(rarityOf(rarity).name) ? 'an' : 'a'} ${rarityOf(rarity).name} item: ${item.name}.`;
-}
 
 /** Every staked item of ours let go. */
 function unlock(): void {
@@ -413,7 +385,8 @@ function heard(from: string, m: Record<string, unknown>): void {
   const id = m.id as string;
   if (m.t === 'cg?') {
     // (busy with another game, out of the tavern, or another window up: told so, and the asker asks again later)
-    const busy = matchBusy() || !meHere() || !!document.querySelector('.modal:not(.hidden):not(#chess)');
+    const busy = matchBusy() || !meHere() || m.venue !== G.arena.room || !partnerHere(from)
+      || offDuty('bertram') || offDuty('odo') || offDuty('hollis') || !!document.querySelector('.modal:not(.hidden):not(#chess)');
     // (the table taken by a game of others: said so, rather than busy)
     if (tableTaken(from)) { sendPeer({ t: 'cgy', id, yes: false, table: true }, from); return; }
     if (busy) { sendPeer({ t: 'cgy', id, yes: false, busy: true }, from); return; }
@@ -552,6 +525,8 @@ function said(s: Stake): string {
 // --- the host's rulings ----------------------------------------------------------------------------
 
 interface Ruling {
+  venue: Venue;
+  seats: Map<string, Colour>;
   players: Set<string>;
   ready: Map<string, readonly unknown[]>;
   claims: Map<string, string>;
@@ -577,32 +552,37 @@ function tell(r: Ruling, m: Record<string, unknown>): void {
 }
 
 /** Whether player `p` stands in the tavern, as the host sees it. */
-const here = (p: string): boolean => (p === selfId() ? meHere() : partnerHere(p));
+const here = (p: string, venue: Venue): boolean => p === selfId() ? meHere() && G.arena.room === venue : partnerHere(p, venue);
 
 function rule(from: string, m: Record<string, unknown>): void {
   const id = m.id as string;
   let r = rulings.get(id);
   if (!r) {
-    if (m.t !== 'cgr' || typeof m.with !== 'string') return;
-    r = { players: new Set([from, m.with]), ready: new Map(), claims: new Map(), state: 'stakes' };
+    if (m.t !== 'cgr' || typeof m.with !== 'string' || !publicBoard(m.venue)) return;
+    r = { venue: m.venue, seats: new Map(), players: new Set([from, m.with]), ready: new Map(), claims: new Map(), state: 'stakes' };
     rulings.set(id, r);
   }
   if (!r.players.has(from) || r.state === 'done') return;
   if (m.t === 'cgx') { decide(id, r, { t: 'cgend', id, why: typeof m.why === 'string' ? m.why : 'called off' }); return; }
   if (m.t === 'cgr' && r.state === 'stakes') {
+    if (m.venue !== r.venue) return;
+    if (m.seat === 'w' || m.seat === 'b') r.seats.set(from, m.seat);
+    else r.seats.delete(from);
     if (m.on === true && Array.isArray(m.revs)) r.ready.set(from, m.revs);
     else r.ready.delete(from);
     const [a, b] = [...r.players];
     const ra = r.ready.get(a), rb = r.ready.get(b);
     if (!ra || !rb || ra[0] !== rb[1] || ra[1] !== rb[0]) return;
-    if (!here(a) || !here(b)) { decide(id, r, { t: 'cgend', id, why: 'a player is not in the tavern' }); return; }
-    if ([...rulings.values()].some((o) => o !== r && o.state === 'playing') || tableTaken(a, b)
-      || (!!match && match.phase === 'playing' && !r.players.has(selfId()))) {
+    if (!here(a, r.venue) || !here(b, r.venue)) { decide(id, r, { t: 'cgend', id, why: 'a player left the building' }); return; }
+    if ([...rulings.values()].some((o) => o !== r && o.venue === r.venue && o.state === 'playing')
+      || (G.arena.room === r.venue && tableTaken(a, b))
+      || (match?.venue === r.venue && match.phase === 'playing' && !r.players.has(selfId()))) {
       decide(id, r, { t: 'cgend', id, why: 'another game is on at the table' });
       return;
     }
     r.state = 'playing';
-    const white = Math.random() < 0.5 ? a : b;
+    const seat = r.seats.get(a) ?? (r.seats.has(b) ? other(r.seats.get(b)!) : null);
+    const white = (seat ? seat === 'w' : Math.random() < 0.5) ? a : b;
     netLog(`chess ${id} ruled begun`);
     tell(r, { t: 'cggo', id, white, revs: { [a]: ra, [b]: rb } });
   } else if (m.t === 'cgc' && r.state === 'playing' && typeof m.winner === 'string') {
@@ -635,8 +615,8 @@ export function updateChessMatch(): void {
     changed();
   }
   if (match?.with && match.phase !== 'over') {
-    const gone = !selfId() ? 'the room is gone' : !meHere() ? 'you left the tavern'
-      : !partnerHere(match.with) ? `${partnerName(match.with)} left the tavern` : null;
+    const gone = !selfId() ? 'the room is gone' : !meHere() || match.venue !== G.arena.room ? 'you left the building'
+      : !partnerHere(match.with) ? `${partnerName(match.with)} left the building` : null;
     if (gone) {
       if (match.phase === 'playing') {
         match.phase = 'over';
@@ -658,7 +638,7 @@ export function updateChessMatch(): void {
   if (host() !== selfId() || !selfId()) { rulings.clear(); return; }
   for (const [id, r] of rulings) {
     if (r.state === 'done') continue;
-    if ([...r.players].some((p) => !here(p))) decide(id, r, { t: 'cgend', id, why: 'a player left the tavern' });
+    if ([...r.players].some((p) => !here(p, r.venue))) decide(id, r, { t: 'cgend', id, why: 'a player left the building' });
   }
 }
 
@@ -705,7 +685,7 @@ let toldKey = '', toldAt = 0;
 
 /** Whether our game is one at the table: under way, or over less than `TELL_OVER` ago. */
 function ourTableGame(now: number): boolean {
-  if (!match || !meHere() || !selfId()) return false;
+  if (!match || !meHere() || match.venue !== G.arena.room || !selfId()) return false;
   if (match.phase === 'playing') return true;
   return match.phase === 'over' && !!match.game.ending && now - overSeen < TELL_OVER;
 }
@@ -728,7 +708,7 @@ function tellTable(): void {
   toldAt = now;
   const mine = (!m.with && !m.ghost) ? null : myRating().rating;
   sendTavern({
-    t: 'cgw', id: m.id, kind, side, with: m.with, ghost: m.ghost, visitor: m.visitor?.id,
+    t: 'cgw', id: m.id, venue: m.venue, kind, side, with: m.with, ghost: m.ghost, visitor: m.visitor?.id,
     ratings: side ? { [side]: mine, [other(side)]: m.theirRating } : null,
     moves: g.moves.slice(-MOVES_MOST).map((mv) => [mv.from, mv.to, mv.promo ?? null]),
     chosen: m.phase === 'playing' ? myChosen : null,
@@ -748,7 +728,7 @@ const WHYS = ['checkmate', 'resigned', 'stalemate', 'repetition', 'fifty', 'mate
 /** A game at the table told by `from`: kept to be watched, while both of us stand in the tavern and it isn't ours. */
 function heardTable(from: string, m: Record<string, unknown>): void {
   const id = m.id as string;
-  if (match?.id === id || !meHere() || !partnerHere(from)) return;
+  if (match?.id === id || !meHere() || m.venue !== G.arena.room || !partnerHere(from)) return;
   const kind = m.kind === 'pvp' || m.kind === 'ghost' || m.kind === 'alone' ? m.kind : null;
   const side = m.side === 'w' || m.side === 'b' ? m.side : null;
   if (!kind || !Array.isArray(m.moves) || m.moves.length > MOVES_MOST || (kind !== 'alone' && !side)) return;

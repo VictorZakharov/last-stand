@@ -187,6 +187,9 @@ function readingDesk(g: Node, M: Mats, b: Build, loose: Shelving, x: number, z: 
   drum(d, 0.05, 0.06, 0.02, -0.5, 0.78, 0.22, M.brass, 10);
   candle(d, M, -0.5, 0.8, 0.22, 0.2, CANDLE);
   stool(d, M, 0, 0.75, 0.5);
+  temp.obstacles.push({ x: 0, z: 0.75, r: 0.22, h: 0.5 });
+  // A walk past a desk must clear its corners as well as its legs.
+  for (const dx of [-0.52, 0.52]) temp.obstacles.push({ x: dx, z: 0, r: 0.43, h: 0.78 });
   // (its circles where they stand in the room)
   d.updateMatrix();
   for (const o of temp.obstacles) {
@@ -495,7 +498,8 @@ export function build(group: Node): Room {
   // (the books lying about the room: the reading desk's stack, those on the floor; the shelves' model and spines, from
   // play "These models are not same as books on shelves fix": they were plain leather boxes)
   const loose = shelvingOf();
-  readingDesk(g, M, b, loose, 1.9, 2.2, -0.2, 2);
+  // Leave a full walking lane past the stool to both chess chairs.
+  readingDesk(g, M, b, loose, 1.25, 1.52, Math.PI - 0.2, 2);
   const theGlobe = globe(g, M, 3.1, -2.2);
   // (he sets it turning: out of the room's merge)
   keepApart(theGlobe);

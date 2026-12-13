@@ -763,10 +763,9 @@ export function build(group: Node): Room {
   g.add(chest);
   settle(chest);
   b.obstacles.push({ x: 1.7, z: 2.0, r: 0.45, h: 0.5 });
-  for (const [x, z, s] of [[-hx + 0.5, hz - 0.6, 0.6], [-hx + 0.5, hz - 1.25, 0.5], [-hx + 0.5, hz - 0.6, 0.45]] as const) {
-    crate(g, M, x, z === hz - 0.6 && s < 0.5 ? 0.6 : 0, z, s, s, s, s * 2);
-  }
-  b.obstacles.push({ x: -hx + 0.5, z: hz - 0.9, r: 0.55, h: 1.0 });
+  crate(g, M, hx - 0.48, 0, hz - 1.28, 0.54, 0.54, 0.54, 0.1);
+  crate(g, M, hx - 0.48, 0.54, hz - 1.28, 0.43, 0.43, 0.43, -0.18);
+  b.obstacles.push({ x: hx - 0.48, z: hz - 1.28, r: 0.34, h: 1.0 });
   barrel(g, M, hx - 0.5, 0, hz - 0.5);
   barrel(g, M, hx - 1.15, 0, hz - 0.45);
   b.obstacles.push({ x: hx - 0.8, z: hz - 0.5, r: 0.6, h: 0.8 });

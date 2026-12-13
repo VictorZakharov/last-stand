@@ -9,20 +9,24 @@ import { sitPose } from '../entities/models/sit';
 import { boardWorld, chessSpot, chessTable } from './chessTable';
 import { chessReach } from './chessReach';
 import { walkPath } from './walkPath';
+import { chairPose } from '../entities/sitting';
+import { seatTaken } from './seats';
+import { other, type Colour } from '../chess/rules';
 
-function visit(id: Villager) {
+function visit(id: Villager, side: Colour) {
   const venue = PLAYERS[id].home, rooms = G.arena.rooms;
   const scholar = id === 'hollis' ? rooms.library.folk?.() : undefined;
   const keeper = id === 'bertram' ? rooms.tavern.keeper?.() : undefined;
   const odo = id === 'odo' ? rooms.merchant.odo?.() : undefined;
   const player = keeper ?? odo;
   const actor = scholar ?? player;
-  const spot = chessSpot('b');
-  if (!actor || !spot) return;
+  const spot = chessSpot(other(side));
+  if (!actor || !spot || seatTaken(spot, G.player)) return;
   const root = actor.root, position = root.position.clone(), rotation = root.quaternion.clone();
   const { yaw, hip } = spot;
-  const scholarTrip = scholar && rooms.library.rounds?.()?.takeChair(spot.seat.outline[0].root);
+  const scholarTrip = scholar && rooms.library.rounds?.()?.takeChair(spot.seat.entry!.slide!, spot.seat.sit);
   if (scholar && !scholarTrip) return;
+  spot.seat.reserved = true;
   setAway(id);
   const rag = keeper?.ragTucked;
   keeper?.tuckRag(true);
@@ -32,7 +36,8 @@ function visit(id: Villager) {
     .flatMap(hand => hand.vis.parent!.children.filter(child => child !== hand.vis && child.visible));
   for (const prop of props) prop.visible = false;
   const gait = player && new FolkGait(player.joints);
-  let elapsed = 0, sit = 0, pace = 0;
+  let elapsed = 0, sit = 0, pace = 0, progress = 0, returning = false;
+  const workYaw = root.rotation.y;
   const forward = new Vec3(Math.sin(yaw), 0, Math.cos(yaw));
   const left = new Vec3(forward.z, 0, -forward.x);
   const hands = [1, -1].map(side => ({
@@ -41,9 +46,17 @@ function visit(id: Villager) {
   }));
   const reach = chessReach(spot, scholar?.hands ?? keeper?.handBones ?? [odo!.hands.L, odo!.hands.R], boardWorld());
   // Approach a backed chair from its open side. Step across the seat only during the sit.
-  const edge = new Vec3(spot.x, 0, spot.z).addScaledVector(left, odo ? -0.57 : 0);
+  const edge = new Vec3(spot.fx, 0, spot.fz);
   const route = scholar ? [] : walkPath(position.x, position.z, edge.x, edge.z, 0.24);
-  route.push([edge.x, edge.z]);
+  function leave() {
+    if (returning) return;
+    returning = true;
+    if (!scholar) {
+      const at = progress > 0 ? edge : root.position;
+      route.length = 0;
+      route.push(...walkPath(at.x, at.z, position.x, position.z, 0.24));
+    }
+  }
   function turn(to: number, dt: number) {
     const by = to - root.rotation.y;
     const angle = Math.atan2(Math.sin(by), Math.cos(by));
@@ -51,12 +64,15 @@ function visit(id: Villager) {
     root.rotation.y += Math.max(-limit, Math.min(limit, angle));
     return Math.abs(angle);
   }
-  function update(dt: number) {
+  function update(dt: number, thinking = false, worried = false) {
     if (dt <= 0) return;
     elapsed += dt;
     if (scholar && scholarTrip) {
-      if (!sit) {
-        if (scholarTrip.step(dt)) sit = 1;
+      if (!sit || returning) {
+        if (scholarTrip.step(dt, returning)) {
+          if (returning) return true;
+          sit = 1;
+        }
         scholar.page.visible = false;
         return;
       }
@@ -65,7 +81,9 @@ function visit(id: Villager) {
       scholar.page.visible = false;
     } else if (player && gait) {
       let speed = 0;
-      if (route.length) {
+      if (returning && progress > 0) {
+        progress = Math.max(0, progress - dt / (odo ? 2.1 : 1.1));
+      } else if (route.length) {
         const [x, z] = route[0], dx = x - root.position.x, dz = z - root.position.z;
         const dist = Math.hypot(dx, dz);
         if (dist < (route.length > 1 ? 0.1 : 0.012)) route.shift();
@@ -80,11 +98,16 @@ function visit(id: Villager) {
         }
       } else {
         pace = 0;
-        if (turn(yaw, dt) < 0.08) {
-          sit = Math.min(1, sit + dt / 0.88);
-          const shift = sit * sit * (3 - 2 * sit);
-          root.position.set(edge.x + (spot!.x - edge.x) * shift, 0, edge.z + (spot!.z - edge.z) * shift);
+        if (turn(returning ? workYaw : yaw, dt) < 0.08) {
+          if (returning) return true;
+          progress = Math.min(1, progress + dt / (odo ? 2.35 : 1.25));
         }
+      }
+      if (progress > 0 || sit > 0) {
+        const { down, back, out } = chairPose(spot!, progress);
+        sit = down;
+        root.position.set(edge.x + (spot!.x - edge.x) * back, 0, edge.z + (spot!.z - edge.z) * back)
+          .addScaledVector(forward, -out);
       }
       // Use the keeper's own arms, stride and foot planting, as on his rounds with a mug.
       if (keeper && !sit) {
@@ -106,10 +129,12 @@ function visit(id: Villager) {
         if (sit > 0.45) reach.brace((sit - 0.45) / 0.55);
       }
     }
-    if (sit === 1) reach.update(dt);
+    if (!returning && (scholar ? sit === 1 : progress === 1)) reach.update(dt, thinking, worried);
     root.updateMatrixWorld(true);
   }
   function end() {
+    spot!.seat.reserved = false;
+    chairPose(spot!, 0);
     scholarTrip?.restore();
     root.position.copy(position);
     root.quaternion.copy(rotation);
@@ -118,13 +143,14 @@ function visit(id: Villager) {
     keeper?.placed();
     setAway(null);
   }
-  return { id, venue, update, end, reach, get seated() { return sit === 1; }, get elapsed() { return elapsed; } };
+  return { id, venue, side, update, leave, end, reach, get returning() { return returning; },
+    get seated() { return !returning && (scholar ? sit === 1 : progress === 1); }, get elapsed() { return elapsed; } };
 }
 
 let guest: ReturnType<typeof visit>;
 export const visiting = () => guest;
-export function invitePlayer(id: Villager): void {
-  if (!guest) guest = visit(id);
+export function invitePlayer(id: Villager, side: Colour): void {
+  if (!guest) guest = visit(id, side);
 }
 export function endVisit(): void {
   guest?.end();

@@ -6,7 +6,7 @@
 // `core/renderer.ts`'s `stageCamera` glides the camera to it.
 import { Quat, Vec3 } from '../../../engine/api/index.ts';
 import type { Shot } from '../../../core/renderer';
-import { boardWorld, sideOf } from '../../../world/chessTable';
+import { boardWorld, chessTable, sideOf } from '../../../world/chessTable';
 import type { Colour } from '../../../chess/rules';
 import type { Covered } from '../curioSpot/spotShot';
 
@@ -53,6 +53,7 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   nudge: Nudge = NO_NUDGE): Shot {
   if (view === 'seat' && !side) view = 'side';
   const aim = boardWorld().clone();
+  const underLoft = chessTable()?.venue === 'home';
   if (view === 'room') aim.y += ROOM.lift;
   const s = sideOf(side ?? 'w');
   const pos = aim.clone();
@@ -70,8 +71,9 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
     // (as wide as keeps the board whole in the part of the screen the panel leaves, and no wider: from 0.9 m over
     // it at 45 degrees, the board filled a third of the screen, "need a better topdown view", Kenneth's)
     const free = Math.min(1 - covered.foot, aspect * (1 - covered.side));
-    fov = (360 / Math.PI) * Math.atan(SHOT.keep / (2 * SHOT.high * free));
-    pos.set(aim.x + s.x * SHOT.nudge, aim.y + SHOT.high, aim.z + s.z * SHOT.nudge);
+    const high = underLoft ? 1.16 : SHOT.high;
+    fov = (360 / Math.PI) * Math.atan(SHOT.keep / (2 * high * free));
+    pos.set(aim.x + s.x * SHOT.nudge, aim.y + high, aim.z + s.z * SHOT.nudge);
   }
   // (from the board's h-file side whoever looks, black's left hand and white's right: the candle and the watcher's stool
   // stand by its a-file, and from there the candle stood before the board, "Side view should be form other side where
@@ -81,14 +83,15 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   // back, the board a few dozen pixels across and his shoulders over half of it, "room view seems off", Kenneth's)
   else if (view === 'room') {
     const across = sideOf(side === 'b' ? 'w' : 'b'), b = sideOf('b');
-    const x = across.x * Math.cos(ROOM.turn) - b.z * Math.sin(ROOM.turn);
-    const z = across.z * Math.cos(ROOM.turn) + b.x * Math.sin(ROOM.turn);
+    const turn = Math.abs(b.x) > 0.99 ? 1.35 : ROOM.turn;
+    const x = across.x * Math.cos(turn) - b.z * Math.sin(turn);
+    const z = across.z * Math.cos(turn) + (underLoft ? 1 : -1) * Math.abs(b.x) * Math.sin(turn);
     const flat = Math.hypot(x, z) || 1;
     pos.set(aim.x + (x / flat) * ROOM.out, aim.y + ROOM.up, aim.z + (z / flat) * ROOM.out);
     fov = ROOM.fov;
   } else {
     const b = sideOf('b');
-    pos.set(aim.x - b.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + b.x * SHOT.out);
+    pos.set(aim.x - b.z * SHOT.out, aim.y + SHOT.sideOver, aim.z + (underLoft ? 1 : -1) * Math.abs(b.x) * SHOT.out);
   }
   // (the board set in the middle of what the panel leaves: from the side the look turned off it, `spotShot`'s turn;
   // from overhead and from the seat the whole shot slid over instead. Overhead, a look turned that far off straight

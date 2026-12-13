@@ -23,7 +23,7 @@ import { canvasOf, ctx2d } from '../core/textures';
 import { part } from './decorKit';
 import { chessPiece, chessWood, Facets } from './chessPieces';
 import { chessSkin, setInlays, useSet } from './chessSkins';
-import { offDuty, type Venue } from '../chess/villagers';
+import type { Venue } from '../chess/villagers';
 import { polishPiece } from './chessFinish';
 import { keepApart } from './rooms';
 import { mergeChildren, type Updater } from './props';
@@ -112,6 +112,7 @@ interface Glide { n: Node; from: Vec3; to: Vec3; yaw0: number; yaw1: number; lif
   landing: Landing; at: number; long: number; told: boolean }
 
 export interface ChessTable {
+  venue: Venue;
   /** the room's node the board lies in, turned so its own +z points to white's stool */
   board: Node;
   /** where white and black sit (the room's stools: sat facing the board, the table one of their circles) */
@@ -133,6 +134,8 @@ let apart = -1;
 /** the pieces being carried now and how long they've been (s), whether a position is set out (a move can glide from
  *  it), and who's told as each lands */
 let glides: Glide[] = [];
+type Grasp = (piece: Node) => boolean;
+let grasp: Grasp | undefined;
 let glideFor = 0, glideLong = 0;
 let setOut = false;
 const landed: ((l: Landing) => void)[] = [];
@@ -213,12 +216,18 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   board.position.set(x, top, z);
   // (its +z toward white: the angle round the table from +x, turned to the board's yaw)
   board.rotation.y = Math.PI / 2 - white;
+  for (const seat of Object.values(stools)) {
+    if (!seat.entry) {
+      seat.sit = SAT.hips;
+      seat.entry = { x: seat.ax - seat.faces!.x * 0.48, z: seat.az - seat.faces!.z * 0.48 };
+    }
+  }
   g.add(board);
-  const previous = table && [...sets].find(([, kit]) => kit.table === table)?.[0];
+  const previous = table?.venue;
   useSet(owner(room));
   makeSet(board);
   keepApart(board);
-  table = { board, seats: stools, x, z, top, white };
+  table = { venue: room, board, seats: stools, x, z, top, white };
   sets.set(room, { table, pool, set });
   showPosition(initial);
   if (previous && previous !== room) selectTable(previous);
@@ -414,11 +423,11 @@ export function onPieceLanded(tell: (l: Landing) => void): void {
 export function chessSpot(c: Colour): SeatSpot | null {
   if (!table) return null;
   const seat = table.seats[c], f = seat.faces!;
-  const x = seat.ax + f.x * SAT.hips, z = seat.az + f.z * SAT.hips;
+  const x = seat.ax + f.x * seat.sit, z = seat.az + f.z * seat.sit;
   const top = seatTopAt(seat, x, z);
   if (!Number.isFinite(top)) return null;
   return {
-    seat, x, z, fx: seat.ax + f.x * SAT.feet, fz: seat.az + f.z * SAT.feet, yaw: Math.atan2(f.x, f.z),
+    seat, x, z, fx: seat.entry!.x, fz: seat.entry!.z, yaw: Math.atan2(f.x, f.z),
     hip: top + SEAT.hipOver, foot: SAT.feet - SAT.hips,
   };
 }
@@ -488,10 +497,21 @@ function standAt(n: Node, place: number): void {
  * game, a reload, a rejoin or the room built anew, all is set out at once.
  * Answers how long until the last piece is set down (s; 0: set out at once).
  */
-export function showPosition(squares: readonly (Piece | null)[] | null, glide: boolean | 'home' = false): number {
+export function showPosition(squares: readonly (Piece | null)[] | null, glide: boolean | 'home' = false, hand?: Grasp): number {
   if (!table) return 0;
-  // (a move still under way set down where it was going, untold: the move after it is the one heard)
-  settle();
+  // Leaving in the middle of a move starts the reset at the piece's actual height
+  // and position. Closing a panel never lands a piece ahead of the animation.
+  if (glide === 'home' && glides.length) {
+    for (const g of glides) {
+      g.n.userData.moving = false;
+      if (g.becomes) {
+        g.becomes.userData.used = g.becomes.userData.waiting = false;
+        g.n.userData.place = g.landing.square;
+      }
+    }
+    glides = [];
+  } else settle();
+  grasp = glide === true ? hand : undefined;
   const want = squares ? wantedAt(squares) : [];
   const carried = glide && setOut && shown(table.board) ? carry(want, glide === 'home') : (setAll(want), 0);
   setOut = !!squares;
@@ -522,10 +542,21 @@ function carry(want: readonly Wanted[], home = false): number {
   const standing: Node[] = [];
   for (const list of pool.values()) for (const n of list) if (n.userData.used && n.userData.place >= 0) standing.push(n);
   const key = (p: Piece): string => p.c + p.k;
+  // Leave earlier captures where the hand put them. Fill the next empty slot on the
+  // appropriate line instead of shuffling the trophies each time a dearer piece falls.
+  if (!home) for (const n of standing) {
+    const place = n.userData.place as number;
+    if (place < OFF_BOARD) continue;
+    const slot = want.find(w => w.place === place);
+    if (!slot || key(slot.p) === key(n.userData.piece)) continue;
+    const match = want.find(w => w.place > place && (w.place >> 3) === (place >> 3) && key(w.p) === key(n.userData.piece));
+    if (match) [slot.p, match.p] = [match.p, slot.p];
+  }
   const stays = new Set<Node>();
   const coming: Wanted[] = [];
   for (const w of want) {
-    const n = standing.find((s) => !stays.has(s) && s.userData.place === w.place && key(s.userData.piece) === key(w.p));
+    const n = standing.find((s) => !stays.has(s) && s.userData.place === w.place && key(s.userData.piece) === key(w.p)
+      && (!home || s.position.distanceTo(placeLocal(w.place, new Vec3())) < 0.0001));
     if (n) stays.add(n);
     else coming.push(w);
   }
@@ -549,9 +580,8 @@ function carry(want: readonly Wanted[], home = false): number {
     const from = n.userData.place as number;
     const why: Landing['why'] = home ? 'home' : w.place < OFF_BOARD ? 'move' : from < OFF_BOARD ? 'taken' : 'room';
     const p = n.userData.piece as Piece;
-    const carried = why === 'move' && p.c === 'b' && (offDuty('bertram') || offDuty('odo') || offDuty('hollis'));
     const lift = why === 'taken' || why === 'home' || (p.k === 'r' && kingMoves) ? LIFT.over : why === 'room' ? LIFT.room
-      : p.k === 'n' ? LIFT.hop : carried ? 0.032 : LIFT.move;
+      : p.k === 'n' ? LIFT.over : grasp ? 0.038 : LIFT.move;
     placeLocal(w.place, there);
     const yaw0 = n.rotation.y, yaw1 = facing(w.p, there.x);
     glides.push({
@@ -593,11 +623,18 @@ function carry(want: readonly Wanted[], home = false): number {
     glideLong = glides.length ? (glides.length - 1) * apart + HOME.each : 0;
     return glides.length;
   }
-  // (as long as the longest way a piece moved on the board goes: a piece taken, or a catch's, carried in that time too)
+  // A capture clears the square first. Castling carries the king, then the rook.
+  const order = (g: Glide) => g.landing.why === 'move' ? (g.landing.piece.k === 'r' ? 2 : 1) : 0;
+  glides.sort((a, b) => order(a) - order(b));
   let far = 0;
   for (const g of glides) if (g.landing.why === 'move') far = Math.max(far, g.from.distanceTo(g.to) / BOARD.sq);
-  glideLong = Math.min(GLIDE.most, GLIDE.least + GLIDE.aSquare * far);
-  for (const g of glides) g.long = glideLong;
+  const duration = Math.min(GLIDE.most, GLIDE.least + GLIDE.aSquare * far);
+  glideLong = 0;
+  for (const g of glides) {
+    g.long = g.landing.why === 'taken' ? 0.72 : grasp ? Math.max(0.52, duration) : duration;
+    g.at = glideLong;
+    glideLong += g.long;
+  }
   return glides.length;
 }
 
@@ -605,9 +642,13 @@ function carry(want: readonly Wanted[], home = false): number {
  *  down, each told and the set drawn as one again. */
 export function stepGlides(dt: number): void {
   if (!glides.length) return;
+  const current = glides.find(g => !g.told);
+  if (current && grasp && !grasp(current.n)) return;
   glideFor += dt;
   let all = true;
   for (const g of glides) {
+    if (g.told) continue;
+    if (g.landing.why !== 'home' && g !== current) { all = false; continue; }
     const t = Math.max(0, Math.min(1, (glideFor - g.at) / g.long));
     if (t < 1) all = false;
     // (carried on an ease in and out, lifted ahead of it: a quarter of the way through it's two thirds up and has gone
@@ -616,7 +657,11 @@ export function stepGlides(dt: number): void {
     g.n.position.lerpVectors(g.from, g.to, over);
     g.n.position.y += g.lift * up;
     g.n.rotation.y = g.yaw0 + (g.yaw1 - g.yaw0) * over;
-    if (t >= 1 && g.landing.why === 'home' && !g.told) {
+    if (t >= 1) {
+      if (g.landing.why !== 'home') {
+        g.n.userData.moving = false;
+        glideFor = g.at + g.long;
+      }
       g.told = true;
       for (const tell of landed) tell(g.landing);
     }
@@ -631,6 +676,7 @@ export function stepGlides(dt: number): void {
 /** Every piece carried set down where it was going, the pawns promoted made what they become: answers each landing
  *  not yet told. */
 function settle(): Landing[] {
+  grasp = undefined;
   if (!glides.length) return [];
   const done = glides;
   glides = [];

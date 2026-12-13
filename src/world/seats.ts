@@ -30,6 +30,9 @@ export interface Seat {
   /** how far out from its line his feet stand to sit (m: past its circles by `nearOf` unless given): a stool at a
    *  table, the table one of its circles, sat on with his feet at the table's edge */
   feet?: number;
+  /** Come to the open side, draw the chair out, sit and pull in. */
+  entry?: { x: number; z: number; slide?: Node };
+  reserved?: boolean;
 }
 
 /** How near a seat's circles a hero comes to sit (m). */
@@ -147,6 +150,7 @@ const TAKEN = { round: 0.9, past: 0.2 };
  *  holds one, the floor round a fire one a spot (from the owner: "need to check if another player is already sitting,
  *  if yes, then cannot use an object", in co-op too). `me`: the hero asking, left out. */
 export function seatTaken(spot: SeatSpot, me: object): boolean {
+  if (spot.seat.reserved) return true;
   return G.players.some((p) => {
     // (not one in another house or the village: `away`)
     if (p === me || p.local || p.away) return false;
@@ -177,6 +181,8 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   }
   const top = seatTopAt(seat, x, z);
   if (top < SEAT.low || top > SEAT.high) return null;
+  if (seat.entry) return { seat, x, z, fx: seat.entry.x, fz: seat.entry.z,
+    yaw: Math.atan2(nx, nz), hip: top + SEAT.hipOver, foot: 0.27 };
   const out = seat.feet ?? Math.max(...seat.circles.map((o) => o.r)) + nearOf(seat) + 0.02;
   const fx = cx + nx * out, fz = cz + nz * out;
   if (!floorFree(seat, fx, fz, radius)) return null;

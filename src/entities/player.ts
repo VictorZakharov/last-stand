@@ -851,6 +851,16 @@ export class Player {
       const pointing = peace && !this.idle && !this.out && !G.menuOpen && !dialogOpen();
       this.sitting.point(this, pointing ? cursorRay() : null, dt, peace);
     }
+    if (this.local && this.sitting.guided && peace) {
+      this.sitting.update(this, dt, true, false);
+      this.goal.set(0, 0, 0);
+      if (this.sitting.walking) {
+        this.sitting.walkGoal(this, this.stats.moveSpeed, this.goal);
+        stepVelocity(this.vel, this.goal, dt);
+      } else this.vel.set(0, 0, 0);
+      this.steered = true;
+      return;
+    }
     if (this.idle || this.out || this.held || this.seized || (this.local && flippingGlass()) || heroReading.holds(this)) {
       // the co-op pause menu, out of the run (banked, he's still standing, unseen), or held by a rival's skill in a
       // duel: stand still and let go of any channel

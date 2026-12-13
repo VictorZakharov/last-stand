@@ -183,7 +183,7 @@ const SCROLL_R = 0.022;
  * (from review).
  */
 function scrollRack(room: Node, g: Node, M: Mats, G: Goods, hx: number, hz: number, obstacles: Obstacle[]): void {
-  const x = -hx + 1.2, z = hz - 0.22, W = 0.8, H = 0.9, D = 0.34, y0 = 0.7;
+  const x = hx - 3.12, z = hz - 0.22, W = 0.8, H = 0.9, D = 0.34, y0 = 0.7;
   box(g, W, 0.03, D, x, y0, z, M.panel);
   box(g, W, 0.03, D, x, y0 + H, z, M.panel);
   box(g, W, H, 0.015, x, y0, z + D / 2 - 0.0075, M.panel);
@@ -236,14 +236,14 @@ function clothBench(g: Node, M: Mats, G: Goods, hx: number, obstacles: Obstacle[
 
 /** Sacks of grain and goods slumped by the crates at the door. */
 function sacks(g: Node, A: ArmsMats, hx: number, hz: number, obstacles: Obstacle[]): void {
-  ([[-hx + 1.2, hz - 0.95, 0.2], [-hx + 1.58, hz - 0.78, 0.17], [-hx + 1.32, hz - 0.5, 0.18]] as const).forEach(([x, z, r], i) => {
+  ([[hx - 2.65, hz - 0.65, 0.2], [hx - 2.26, hz - 0.66, 0.17], [hx - 2.48, hz - 0.31, 0.18]] as const).forEach(([x, z, r], i) => {
     // (burlap filled and slumped, gathered and tied at its neck: shopArms.ts)
     const s = sack(A, r, 11 + i * 7);
     s.position.set(x, 0, z);
     s.rotation.set(0, i * 1.9, 0.05 * (i - 1));
     g.add(s);
   });
-  obstacles.push({ x: -hx + 1.35, z: hz - 0.75, r: 0.45, h: 0.6 });
+  obstacles.push({ x: hx - 2.45, z: hz - 0.5, r: 0.4, h: 0.6 });
 }
 
 /** A bottle's glass as a lathe's profile (radius, height from its foot), and how high its body is filled. */

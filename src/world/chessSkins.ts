@@ -30,9 +30,12 @@ function finish(owner: Owner) {
       ctx.fillStyle = (x + y) % 2 ? '#181216' : '#fff1cd';
       ctx.fillRect(x * 64, y * 64, 64, 64);
     }
+    // A satin playing surface keeps the loft lamp out of the back ranks in Top view.
+    const field = enamel(c, 0xffffff, 0.075, 0.64);
+    field.metalness = 0.02;
     return { owner, trim: lacquer(0xd4b589), frame: lacquer(0x211518),
       white: lacquer(0xffe2ac), black: lacquer(0x110f16), clear: null,
-      field: enamel(c, 0xffffff, 0.045, 0.28), border: null, jewels: null };
+      field, border: null, jewels: null };
   }
   const glass = owner === 'hollis';
   const polished = (color: number) => new LitMaterial({ color, metalness: 0.56, roughness: 0.2 });
