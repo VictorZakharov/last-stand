@@ -5,7 +5,21 @@
     {
       "id": "open",
       "start": 0,
-      "length": 5.53
+      "length": 5.53,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.27
+        },
+        {
+          "start": 2.27,
+          "length": 1.81
+        },
+        {
+          "start": 4.08,
+          "length": 1.45
+        }
+      ]
     },
     {
       "id": "home",
@@ -18,37 +32,37 @@
         },
         {
           "start": 1.73,
-          "length": 3.97
+          "length": 3.98
         }
       ]
     },
     {
       "id": "hall",
       "start": 12.44,
-      "length": 5.88,
+      "length": 7.63,
       "parts": [
         {
           "start": 0,
-          "length": 3.86
+          "length": 2.46
         },
         {
-          "start": 3.86,
-          "length": 2.01
+          "start": 2.46,
+          "length": 5.17
         }
       ]
     },
     {
       "id": "villagers",
-      "start": 18.92,
-      "length": 7.47,
+      "start": 20.67,
+      "length": 5.72,
       "parts": [
         {
           "start": 0,
-          "length": 1.43
+          "length": 1.35
         },
         {
-          "start": 1.43,
-          "length": 6.03
+          "start": 1.35,
+          "length": 4.37
         }
       ]
     },

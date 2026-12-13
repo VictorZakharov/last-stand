@@ -15,19 +15,19 @@ body.tour > :not(#game, #tour, #rotate, #alt-cursor, script, svg) * { visibility
 #tour .tour-caption:empty { display: none; }
 // (its opacity is set every frame by the tour's own ramp, so no transition of its own; a layer of its own for that)
 #tour .tour-fade { position: absolute; inset: 0; background: #000; opacity: 0; will-change: opacity; }
-#tour .tour-veil { position: absolute; left: 0; right: 0; top: 20%; height: 38%; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity 2.2s ease; }
-#tour .tour-place { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font: 600 ui(22px) var(--font-display);
-  letter-spacing: .5em; color: var(--ink); text-shadow: 0 2px 10px #000; opacity: 0; transition: opacity 2.2s ease; }
-#tour .tour-title { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 700 ui(104px) var(--font-display);
-  letter-spacing: .2em; color: var(--accent); text-shadow: 0 2px 18px #000, 0 0 40px #000; opacity: 0; transition: opacity 2.2s ease; }
-#tour .tour-rule { position: absolute; left: 30%; right: 30%; top: 53%; height: 2px; background: var(--accent); opacity: 0; transition: opacity 2.2s ease; }
-#tour .tour-veil.on, #tour .tour-place.on, #tour .tour-title.on, #tour .tour-rule.on { opacity: 1; }
+#tour { --title-size: min(#{ui(100px)}, 10.2vw, 11.6vh); }
+#tour :is(.tour-veil, .tour-place, .tour-title, .tour-rule) { position: absolute; inset-inline: 0;
+  text-align: center; white-space: nowrap; opacity: 0; }
+#tour .tour-veil { top: calc(42% - 1.14 * var(--title-size)); height: calc(2.28 * var(--title-size)); background: rgba(12, 9, 7, .72); }
+#tour .tour-place { top: calc(42% - .82 * var(--title-size)); font: 600 calc(.24 * var(--title-size)) / 1.2 var(--font-display);
+  letter-spacing: calc(.085 * var(--title-size)); color: var(--ink); }
+#tour .tour-title { top: calc(42% - .48 * var(--title-size)); font: 700 var(--title-size) / 1.14 var(--font-display);
+  letter-spacing: .105em; color: #f4cf86; }
+#tour .tour-rule { top: calc(42% + .81 * var(--title-size)); inset-inline: calc(50% - 2.35 * var(--title-size)); height: 2px; background: #d5a45f; }
 #tour .tour-skip { position: absolute; top: 14px; right: 14px; pointer-events: auto; display: flex; align-items: center; gap: 7px;
   height: ui(32px); padding: 0 12px; white-space: nowrap; }
 #tour .tour-skip .k { min-width: ui(18px); padding: 0 ui(4px); font-size: ui(12px); text-align: center; border: 1px solid var(--frame);
   border-radius: 2px; color: var(--accent); }
 body.touch #tour .tour-skip { height: max(44px, #{ui(32px)}); }
 body.touch #tour .tour-skip .k { display: none; }
-@media (max-height: 520px) { #tour .tour-caption { font-size: ui(15px); bottom: 5%; } #tour .tour-title { font-size: ui(56px); top: 26%; }
-  #tour .tour-place { font-size: ui(14px); top: 20%; } #tour .tour-rule { top: 54%; } }
-@media (prefers-reduced-motion: reduce) { #tour .tour-title, #tour .tour-veil, #tour .tour-place, #tour .tour-rule, #tour .tour-fade { transition: none; } }
+@media (max-height: 520px) { #tour .tour-caption { font-size: ui(15px); bottom: 5%; } }

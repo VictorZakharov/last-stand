@@ -4,7 +4,7 @@ import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
 import { caught } from '../uiKit';
 import type { Steps } from '../uiKit';
 import { CLIPS } from '../../../../src/data/tour';
-import { skipTour, startTour, tourSeek } from '../../../../src/game/tour';
+import { skipTour, startTour, tourOn, tourSeek } from '../../../../src/game/tour';
 
 const TOUR_SCREEN: ScreenShown = {
   named: 'the village tour', root: '#tour', box: '#tour .tour-caption', controls: '#tour .tour-skip', least: 1,
@@ -13,9 +13,13 @@ const TOUR_SCREEN: ScreenShown = {
 const SETTLE = 8;
 
 const STATE: Steps = {
-  order: 249,
+  order: 254,
   async open(lab) {
     startTour({ silent: true, manual: true });
+    for (let frame = 0; frame < 300 && !tourOn(); frame++) {
+      await lab.step(1);
+      await window.__labClock.realFrame();
+    }
     // (the villagers' clip, the longest: its long sentence, the caption at its widest)
     const clip = CLIPS.find((c) => c.id === 'villagers')!;
     tourSeek(clip.start + clip.length * 0.6);

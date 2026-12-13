@@ -5,11 +5,10 @@
 // fetched only when the tour plays, never precached (scripts/pwa.ts). The tour is the player's own: nothing of it is
 // sent, the others see him stand still, and it never runs in a run. The tour's time follows the voice's clock, eased
 // (an audio element's `currentTime` moves in coarse steps, and a camera on it would judder).
-//
-// A stop this build lacks (the ruins: only where the Trials are) has its clip muted and its place left to a longer
-// glide between its neighbours.
 import { Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
+import { flashFree, release, type LightSlot } from '../fx/lights';
+import { SCHOLAR_DESK } from '../data/houses/library';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
 import { audioContext, voiceOutput } from '../core/audio';
@@ -22,11 +21,11 @@ import { viewArms } from '../entities/viewModel';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH, roomPoint, type View } from '../data/tour';
 import type { RoomId } from '../data/houses';
 import { isCoop } from '../net/role';
-import { enterRoom, everyFolkSeated, folkSeated, leaveRoom, seatEveryFolk } from './rooms';
+import { enterRoom, folkSeated, leaveRoom, prepareTourRooms } from './rooms';
 import { isWarm, readyingWhile, want, whenWarm } from './warm';
 import { seededTour } from './pr1333Tour'; // PR 1333
-import { CLASS_IDS } from '../data/classes/index';
-import { HALL, TERRACE } from '../data/village';
+import { buildHallAhead, showTourRow, tourRowReady } from './hall';
+import { painted } from '../world/arena';
 import { Path, type PathKey } from './tourPath';
 import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 
@@ -53,14 +52,13 @@ const state = {
    *  stood (put back as it ends) */
   cuts: [] as CutRun[],
   inScene: null as CutRun | null,
-  /** the hero stood somewhere for a cut (put back where he stood as it ends) */
-  standing: false,
+  deskLight: null as LightSlot | null,
   waiting: 0,
   failed: new Set<string>(),
   /** the cuts into a room or the hall whose readiness was judged (once, before the fade to them begins) */
   judged: new Set<number>(),
   hero: null as { x: number; z: number; facing: number } | null,
-  /** whether the hero's model was shown as the tour began: it is hidden throughout, but on his plinth in the hall's cut */
+  /** whether the hero's model was shown as the tour began: the hall uses its own copy */
   heroShown: true,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
   /** the game's own camera as the tour began (where the glide in begins and the glide out ends) and the two glides' lengths (s) */
@@ -110,6 +108,10 @@ export const tourOn = (): boolean => state.phase !== 'off';
 
 /** The tour's time (s). */
 export const tourTime = (): number => state.t;
+
+// The normal screen step precedes the camera, sometimes by several simulation steps in a slow frame.
+let updateScreen = (): void => {};
+export function onTourFrame(update: () => void): void { updateScreen = update; }
 
 /** Whether the tour was seen (a first visit's, or any asked for). */
 export const tourSeen = (): boolean => readCookie(TOUR.cookie) === '1';
@@ -209,14 +211,15 @@ function nudged(v: View): View {
 export function buildCuts(): CutRun[] {
   const calm = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const runs: CutRun[] = [];
+  const starts = CUTS.map((cut) => {
+    const clip = CLIPS.find((c) => c.id === cut.id)!;
+    return Math.max(0, clip.start + (cut.after ?? -TOUR.lead));
+  });
   CUTS.forEach((cut, i) => {
     const clip = CLIPS.find((c) => c.id === cut.id)!;
-    const from = clip.start + cut.from * clip.length;
-    const next = CUTS[i + 1];
-    const nextClip = next && CLIPS.find((c) => c.id === next.id)!;
-    const to = next ? nextClip!.start + next.from * nextClip!.length : clip.start + clip.length;
-    // (the drift lasts the cut's own span, not the gap to the next clip: the camera settles as the words end)
-    const ends = clip.start + cut.to * clip.length;
+    const from = starts[i];
+    const to = starts[i + 1] ?? clip.start + clip.length;
+    const ends = Math.min(to, clip.start + clip.length);
     let keys: PathKey[];
     if (cut.room) {
       const [a, b] = cut.views.map((v) => ({ pos: roomPoint(cut.room, v.at, true, v.rel), look: roomPoint(cut.room, v.look, false, v.rel) }));
@@ -228,7 +231,7 @@ export function buildCuts(): CutRun[] {
         const k = TOUR.calmer;
         b = { ...b, yaw: a.yaw + (b.yaw - a.yaw) * k, dist: a.dist + (b.dist - a.dist) * k, up: a.up + (b.up - a.up) * k };
       }
-      keys = [keyOf(from, nudged(a)), keyOf(ends, nudged(b))];
+      keys = [keyOf(from, cut.stand ? a : nudged(a)), keyOf(ends, cut.stand ? b : nudged(b))];
     }
     const run: CutRun = { id: cut.id, room: cut.room, from, to, keys, path: new Path(keys), stand: cut.stand };
     runs.push(run);
@@ -342,14 +345,21 @@ export interface TourOptions {
 
 /** Whether everything the tour's cuts come to is made: the heroes of the hall, and the houses' rooms with their folk seated (a
  *  party's tour stays out of the rooms). */
-const toursReady = (): boolean => isWarm('heroes') && (isCoop() || roomsHeldOut || (isWarm('rooms') && everyFolkSeated()));
+const tourRooms = CUTS.flatMap((cut) => cut.room ? [cut.room] : []);
+let roomsPrepared = false;
+const toursReady = (): boolean => isWarm('heroes') && tourRowReady() && (isCoop() || roomsHeldOut || (isWarm('rooms') && roomsPrepared));
 
 /** The tour waiting for what its cuts come to, under the game's loading bar. */
 let preparing = false;
 const prepare = whenWarm(['rooms', 'heroes'], (go: () => void) => {
   // (the folk built a slice at a time under the same bar: on a cold boot, a preview's, none is made yet, and a cut into a room
   // that wasn't was a flash and a stall)
-  void readyingWhile('Readying the tour', () => (isCoop() || roomsHeldOut ? Promise.resolve() : seatEveryFolk())).then(go);
+  void readyingWhile('Readying the tour', async () => {
+    if (!tourRowReady()) await buildHallAhead(painted);
+    if (isCoop() || roomsHeldOut) return;
+    await prepareTourRooms(tourRooms);
+    roomsPrepared = true;
+  }).then(go);
 }, 'Readying the tour');
 
 /** The tour begun from where the hero stands (false: not now). Where its rooms and heroes aren't ready it begins once they are,
@@ -425,6 +435,7 @@ export function startTour(options: TourOptions = {}): boolean {
 function end(fade: number): void {
   if (state.phase === 'off') return;
   const done = state.onEnd;
+  showTourRow(false);
   leaveScene();
   state.restoreCamera?.();
   state.restoreCamera = null;
@@ -446,6 +457,7 @@ function end(fade: number): void {
   }
   showOverlays(true);
   document.body.classList.remove('tour');
+  updateScreen();
   done?.();
 }
 
@@ -540,9 +552,10 @@ export function tourFade(): number {
 
 /** The hero out of the room the tour is in (put where he stood), the village as it was. */
 function leaveScene(): void {
-  if (!state.inScene && !G.arena?.room && !state.standing) return;
+  if (!state.inScene && !G.arena?.room) return;
+  release(state.deskLight);
+  state.deskLight = null;
   state.inScene = null;
-  state.standing = false;
   state.waiting = 0;
   if (G.arena.room) leaveRoom(true, true);
   const h = state.hero;
@@ -562,25 +575,19 @@ function updateScene(): void {
     const ready = run.room ? isWarm('rooms') && folkSeated(run.room) : isWarm('heroes');
     if (!ready) state.failed.add(run.room ?? 'hall');
   });
-  // (the hero stood in the hall for the cut of its dais, where its heroes stand when he is in it; put back as it ends)
-  // (the heroes not warm yet: the hall's inside is given up, the camera held outside it)
-  if (cut?.stand && !state.standing && !state.failed.has('hall') && !G.arena.room) {
-    if (!isWarm('heroes')) { state.failed.add('hall'); return; }
-    // (on his own plinth, the empty one, facing the door as the others stand)
-    const i = Math.max(0, CLASS_IDS.indexOf(G.profile.classId));
-    const x = TERRACE.x + HALL.plinths[i], z = HALL.plinthZ;
-    G.player.place(new Vec3(x, G.arena.groundHeight(x, z), z), -HALL.plinths[i] * 0.06);
-    state.standing = true;
-  } else if (!cut?.stand && state.standing && !G.arena.room) {
-    leaveScene();
-  }
   const want = cut?.room && !state.failed.has(cut.room) ? cut : null;
   if (state.inScene && state.inScene !== want) leaveScene();
+  showTourRow(cut?.id === 'hall' && !state.failed.has('hall'));
   if (want && !state.inScene) {
     if (!isWarm('rooms') || !folkSeated(want.room!)) { state.failed.add(want.room!); return; }
     state.inScene = want;
     state.waiting = 0;
     enterRoom(want.room!);
+    // The shelves behind Hollis fall into shadow. Give the candle on his desk a little more reach.
+    if (want.room === 'library') {
+      state.deskLight = flashFree({ color: 0xffcd90, intensity: 21, distance: 7, hold: Infinity,
+        pos: { x: SCHOLAR_DESK.x + 0.12, y: 2.7, z: SCHOLAR_DESK.z + 1.35 } });
+    }
   }
   if (state.inScene && G.arena.room !== state.inScene.room) {
     if (++state.waiting > 180) { state.failed.add(state.inScene.room!); leaveScene(); }
@@ -607,6 +614,11 @@ function placeCamera(): void {
   if (state.yawBefore !== null) yaw += Math.PI * 2 * Math.round((state.yawBefore - yaw) / (Math.PI * 2));
   state.yawBefore = yaw;
   let fov = fovFor(cam.aspect);
+  if (cut.stand && !held) {
+    // Fit both outside plinths, even on a phone in portrait. A wider screen can come closer.
+    const distance = Math.hypot(at.look[0] - px, at.look[2] - pz);
+    fov = 2 * Math.atan(Math.max(0.32, 4.85 / (distance * cam.aspect))) * 180 / Math.PI;
+  }
   // (the glides: eased from the game's view into the first cut and out of the last into it, the lens with them)
   const home = state.view;
   const toward = home ? Math.min(smootherstep(state.t / state.glideIn), 1 - smootherstep((state.t - (tourLength() - state.glideOut)) / state.glideOut)) : 1;
@@ -627,6 +639,8 @@ function placeCamera(): void {
     cam.updateProjectionMatrix();
   }
   cam.updateMatrixWorld();
+  // The normal game camera can be outside the house and cut away its walls and their furnishings.
+  if (inRoom) G.arena.rooms[cut.room!].cutAway(cam.position);
   const p = G.player.pos;
   updateSeeThrough(p.x, G.player.obj.position.y + G.player.model.height * 0.6, p.z, 0, 0);
   sortBlendedFrom(cam.position, cam.getWorldDirection(_dir));
@@ -641,8 +655,7 @@ export function tourFrame(dt: number): void {
   if (!state.manual) tourAdvance(dt);
   if ((state.phase as Phase) === 'off') return;
   updateScene();
-  // (the hero's own model hidden, in the village and in a room, but on his plinth for the hall's cut: the tour shows the place from the air)
-  G.player.show(state.standing);
+  G.player.show(false);
   placeCamera();
+  updateScreen();
 }
-

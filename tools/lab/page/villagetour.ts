@@ -10,7 +10,7 @@
 // `--canary` plants a fault in each of the checks that read a path or a timeline, and each must be caught: a key put
 // a hundred metres off (a whip), a cut begun two seconds after its words, a boundary cut in speech, and a tour that stays
 // outside.
-import { boxOf, type Lab, type Pictured, type Report } from './lab';
+import { boxOf, revealOf, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi.ts';
 import { holdHour } from '../../../src/game/clock';
@@ -19,6 +19,9 @@ import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
 import { sceneBounds } from '../../../src/data/houses';
+import { folkSeated } from '../../../src/game/rooms';
+import { heroesStanding } from '../../../src/game/hall';
+import { CLASS_IDS } from '../../../src/data/classes/index';
 import { COTTAGES } from '../../../src/data/village';
 import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
@@ -222,7 +225,7 @@ function arrivals(late: number): Found {
   for (let i = 0; i < runs.length; i++) {
     const run = runs[i];
     const clip = CLIPS.find((c) => c.id === run.id)!;
-    if (run.from < clip.start - 1e-6 || run.from > clip.start + clip.length) problems.push(`cut ${i + 1} (${run.id}) begins outside its clip`);
+    if (run.from < clip.start - TOUR.lead - 1e-6 || run.from > clip.start + clip.length) problems.push(`cut ${i + 1} (${run.id}) begins outside its clip`);
     if (i && run.from - runs[i - 1].from < 1.2) problems.push(`cut ${i + 1} (${run.id}) follows the last after ${(run.from - runs[i - 1].from).toFixed(2)} s: too brief to read`);
     const first = runs.reduce<typeof run | null>((found, r) => (r.from <= run.from - late ? r : found), null);
     if (first !== run && late > 0) problems.push(`${run.id} cut ${i + 1}: the camera is still on the cut before ${late} s after its words begin`);
@@ -252,8 +255,49 @@ function cues(late: number): Found {
   return { lines: ['cues: ' + rows.join('; ')], problems };
 }
 
+/** Check the recording independently of its manifest. The old boundary put "and the Mage" in the next clip,
+ *  and a check based on that boundary alone passed even while the picture showed a cottage. */
+function spokenShots(): Found {
+  const problems: string[] = [];
+  const shots = [
+    [1, 'open', 'Wardenhollow'], [3.2, 'open', 'peaceful'], [4.9, 'open', 'most part'],
+    [7, 'home', 'your home'], [9.3, 'home', 'stash', 'home'], [10.8, 'home', 'decorate', 'home'],
+    [14, 'hall', 'hall of heroes'], [15.6, 'hall', 'choose', 'row'], [16.9, 'hall', 'Warrior', 'row'],
+    [17.9, 'hall', 'Archer', 'row'], [19, 'hall', 'Mage', 'row'], [19.98, 'hall', 'Mage', 'row'],
+    [21.4, 'villagers', 'Explore'], [22.7, 'villagers', 'villagers', 'library'],
+    [24.1, 'villagers', 'talk', 'tavern'], [25.8, 'villagers', 'help', 'merchant'],
+    [28.7, 'campfire', 'campfire'], [31, 'yard', 'training yard'], [33.8, 'close', 'last stand'],
+  ] as const;
+  const runs = buildCuts();
+  for (const [time, id, words, room] of shots) {
+    const cut = runs.find((run) => run.from <= time && time < run.to);
+    const subject = cut?.stand ? 'row' : cut?.room;
+    if (cut?.id !== id || subject !== room || !captionAt(time).text.includes(words)) {
+      problems.push(`${time}s: expected "${words}" over ${room ?? id}, got ${subject ?? cut?.id}`);
+    }
+  }
+  return { lines: [`${shots.length} spoken cues checked against the recording`], problems };
+}
+
+function checkRow(lab: Lab, problems: string[]): void {
+  for (const id of CLASS_IDS) {
+    const hero = heroesStanding().find((p) => p.cls.id === id);
+    if (!hero || !hero.obj.visible || hero.obj.parent !== G.scene) {
+      problems.push(`hall: ${id} missing at ${tourTime().toFixed(2)} s`);
+      continue;
+    }
+    const { x, y, z } = hero.obj.position;
+    for (const height of [0, hero.model.height]) {
+      const point = onScreen(lab, x, y + height, z);
+      if (!point || Math.abs(point.x) > 0.9 || Math.abs(point.y) > 0.8) {
+        problems.push(`hall: ${id} out of frame at ${tourTime().toFixed(2)} s`);
+      }
+    }
+  }
+}
+
 /** The tour begun through the eyes (V pressed till the view is first person): the hero's own model is hidden at every cut,
- *  shown on his plinth for the hall's, and the view is first person again, the hero shown, once it ends. */
+ *  the hall shows its own copy, and the view is first person again, the hero shown, once it ends. */
 async function throughTheEyes(lab: Lab): Promise<Found> {
   const problems: string[] = [];
   for (let press = 0; press < 6 && viewMode() !== 'first'; press++) {
@@ -266,7 +310,8 @@ async function throughTheEyes(lab: Lab): Promise<Found> {
   for (const run of buildCuts()) {
     if (run.room) continue;
     await at(lab, run.from + 0.6);
-    if (G.player.obj.visible !== !!run.stand) problems.push(`through the eyes, ${run.id} at ${run.from.toFixed(1)} s: the hero is ${G.player.obj.visible ? 'shown' : 'hidden'}`);
+    if (run.stand) checkRow(lab, problems);
+    if (G.player.obj.visible) problems.push(`through the eyes, ${run.id} at ${run.from.toFixed(1)} s: the hero is ${G.player.obj.visible ? 'shown' : 'hidden'}`);
   }
   skipTour();
   await lab.step(READ_FRAMES);
@@ -277,7 +322,7 @@ async function throughTheEyes(lab: Lab): Promise<Found> {
     await lab.step(1, () => ({ keys: ['v'] }));
     await lab.step(40);
   }
-  return { lines: ['through the eyes: the hero hidden at every cut but the hall\'s dais, and as he was after'], problems };
+  return { lines: ['through the eyes: the hero hidden, every class on the dais, and as he was after'], problems };
 }
 
 /** The captions: none changes faster than `CAPTION_EVERY`, each of a clip's sentences shows, and the words said are
@@ -372,12 +417,19 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     setGrassFarSeen(true);
   }
   if (!quick) {
-    // ("and the Mage", the hall clip's last words: said from 5.1 s into it, over the hall, and 0.3 s after, which the sound
-    // takes to leave the device, still over it)
+    const shop = runs.find((run) => run.room === 'merchant')!;
+    await at(lab, shop.from);
+    const covered = await lab.screen('shop-cut', ['The cut to Odo under black']);
+    const dim = await lightOf(covered.tiles[0].png);
+    if (dim.mean > 5) problems.push(`Odo's cut is exposed (mean ${dim.mean.toFixed(1)})`);
+    moments.push(covered);
+    // The take says "and the Mage" from 18.99 to 19.98 s.
     const hall = CLIPS.find((c) => c.id === 'hall')!;
+    await at(lab, hall.start + 0.5);
     const end = hall.start + hall.length;
-    for (const [name, t] of [['mage-said', hall.start + 5.1], ['mage-end', end], ['mage-after', end + TOUR.lineClear]] as const) {
+    for (const [name, t] of [['mage-said', 19.5], ['mage-end', end], ['mage-after', end + TOUR.lineClear]] as const) {
       await at(lab, t);
+      checkRow(lab, problems);
       const room = G.arena.room ?? 'none';
       const moment = await lab.screen(name, [`${name} at ${t.toFixed(2)} s (cut ${cutAt(t)?.id}, fade ${tourFade().toFixed(2)}, room ${room}, hero shown ${G.player.obj.visible}): "${captionAt(t).text}"`]);
       if (cutAt(t)?.id !== 'hall') problems.push(`${name}: the camera is on the ${cutAt(t)?.id} cut, not the hall's`);
@@ -454,9 +506,8 @@ async function fits(lab: Lab): Promise<Found> {
 async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promise<Found & { moments: Pictured[] }> {
   const samples: FlightSample[] = [];
   const moments: Pictured[] = [];
-  // (a page booted cold has no room warm: the tour asks for them as it begins and plays on at the browser's own pace, as a
-  // preview's does, so the warm-ups run beside it and a cut into a room must wait for what it needs)
-  const cold = !(isWarm('rooms') && isWarm('heroes'));
+  // A warm room flag alone need not mean the room's characters are built.
+  const cold = !isWarm('rooms') || !isWarm('heroes') || CUTS.some((cut) => cut.room && !folkSeated(cut.room));
   const framesMs = new Map<string, number>();
   const slowAt = new Map<string, string>();
   let lastWords = '';
@@ -515,9 +566,9 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     if (!tourOn()) break;
     const t = tourTime();
     const here = cutAt(t);
-    // (the hero's own model hidden in every frame but the hall's cut, where he stands on his plinth; the canary shows him)
+    // The canary puts the player's live body in the shot.
     if (plant === 'seen') G.player.show(true);
-    if (G.player.obj.visible && !here?.stand) heroSeen.push(`${stopOf(t)} at ${t.toFixed(1)} s`);
+    if (G.player.obj.visible) heroSeen.push(`${stopOf(t)} at ${t.toFixed(1)} s`);
     // (the hitch canary: a task of 150 ms in the first room cut's frames)
     if (plant === 'hitch' && roomCuts[0] && here?.from === roomCuts[0].from && t > roomCuts[0].from + 1) {
       plant = false;
@@ -540,8 +591,8 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
 
     before = now;
     if (G.arena.room) entered.add(G.arena.room);
-    // (each room cut pictured two thirds in, once the fade has long gone: the room as a cold boot shows it)
-    if (cold && here?.room && !pictured.has(here.room) && t > here.from + (here.to - here.from) * 0.66) {
+    // The first clear frame, before a late furnishing could slip in.
+    if (plant === false && here?.room && !pictured.has(here.room) && t >= here.from + TOUR.fadeHoldAfter + TOUR.fadeOut) {
       pictured.add(here.room);
       const moment = await lab.screen(`cold-${here.room}-${here.id}`, [`${here.id} in the ${here.room}, cold, at ${t.toFixed(1)} s (in the room: ${G.arena.room === here.room})`]);
       moments.push(moment);
@@ -550,6 +601,10 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
         if (light.mean < ROOM_DARK_MEAN || light.black > ROOM_BLACK_SHARE) coldProblems.push(`the ${here.room} cut shows a near black frame (mean ${light.mean.toFixed(0)})`);
       }
       before = window.__labClock.realNow();
+    }
+    if (here?.stand && tourFade() < 0.95 && !pictured.has('hall')) {
+      pictured.add('hall');
+      checkRow(lab, coldProblems);
     }
     const sample = take(t, stop);
     if (plant === 'snap' && Math.abs(t - middle) < SAMPLE / 2) {
@@ -575,8 +630,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
   const slowest = Math.max(FRAME_MOST_MS, usual * 4);
   for (const [stop, ms] of framesMs) if (ms > slowest) problems.push(`${stop}: a frame of ${ms.toFixed(0)} ms ${slowAt.get(stop)} (most ${slowest.toFixed(0)}, the usual ${usual.toFixed(0)})`);
-  // (a room cut that never showed its room, with the rooms warm, is a fault: cold it may be given up for the exterior held, said above)
-  if (!cold) for (const run of roomCuts) if (!entered.has(run.room!)) problems.push(`the ${run.room} cut never showed its room`);
+  for (const run of roomCuts) if (!entered.has(run.room!)) problems.push(`the ${run.room} cut never showed its room`);
   return { lines, problems, moments };
 }
 
@@ -645,6 +699,8 @@ async function replay(lab: Lab): Promise<Found> {
   await lab.step(SETTLE);
   const button = document.getElementById('btn-village-tour') as HTMLButtonElement;
   if (button.disabled) problems.push('the pause menu\'s Tour the village is disabled in the village');
+  revealOf(button);
+  await lab.step(READ_FRAMES);
   const where = boxOf(button);
   await lab.clickOn(button);
   await lab.step(READ_FRAMES);
@@ -653,6 +709,7 @@ async function replay(lab: Lab): Promise<Found> {
   if (!tourOn()) problems.push(`the pause menu's button did not begin the tour (allowed ${tourAllowed()}, mode ${G.mode}, menu ${G.menuOpen}; ${['btn-fullscreen', 'btn-photo', 'btn-village-tour'].map((id) => { const b = boxOf(document.getElementById(id)!); return `${id} ${b.x | 0},${b.y | 0} ${b.width | 0}x${b.height | 0}`; }).join('; ')}; panel ${(() => { const b = boxOf(document.querySelector('#pause .pb-opts:not(.off)') || document.body); return `${b.x | 0},${b.y | 0} ${b.width | 0}x${b.height | 0}`; })()} at that point ${hit?.id || hit?.className || hit?.tagName}; the button drawn at ${where.x | 0},${where.y | 0} ${where.width | 0}x${where.height | 0})`);
   if (!document.getElementById('pause')?.classList.contains('hidden')) problems.push('the pause menu stayed open under the tour');
   skipTour();
+  if (!document.getElementById('pause')?.classList.contains('hidden')) await lab.press('Escape');
   await lab.step(READ_FRAMES);
   if (G.menuOpen) problems.push('the game is left in its menu state');
   if (G.player.pos.distanceTo(before.hero) > 0.01) problems.push('the hero moved');
@@ -723,6 +780,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(clearance());
   take(arrivals(0));
   take(cues(0));
+  take(spokenShots());
   take(await throughTheEyes(lab));
   take(captions());
   if (!startTour({ silent: true, manual: true })) problems.push('the tour would not begin in the village');
@@ -737,6 +795,14 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     take(rooms);
     moments.push(...rooms.moments);
     take(await fits(lab));
+    await at(lab, TOUR_LENGTH - 1);
+    if (!options.quick) moments.push(await lab.screen('title', ['The title during the last line']));
+    const title = boxOf(document.querySelector('#tour .tour-title')!);
+    const place = boxOf(document.querySelector('#tour .tour-place')!);
+    const rule = boxOf(document.querySelector('#tour .tour-rule')!);
+    if (!title.height || place.y + place.height > title.y || title.y + title.height > rule.y) {
+      problems.push('The closing title overlaps its place or rule');
+    }
     skipTour();
     await lab.step(READ_FRAMES);
   }

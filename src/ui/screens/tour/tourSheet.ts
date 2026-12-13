@@ -5,13 +5,23 @@
 import { CONTROLS, SHORT, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { finger, windowShare } from '../../modalSheet';
-import { ACCENT, FRAME, INK, INK_DIM } from '../../kit/theme';
+import { ACCENT, FRAME, INK } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
 import { uiScales } from '../../scale';
 
 /** the layer (`z-index: 48`, as photo mode's) */
 const LAYER = 48;
+
+// Size the whole lockup from one measure so its two lines and rule stay together on a narrow screen.
+function titleSize(): number {
+  const { w, h } = windowShare(1);
+  return Math.min(100, w * 0.102, h * 0.116);
+}
+function band(offset: number): number {
+  return windowShare(0.42).h + offset * titleSize();
+}
+const opacity = (element: Element): number => Number((element as HTMLElement).style.opacity || 0);
 
 const TOUR: Sheet = [
   ...CONTROLS,
@@ -27,44 +37,28 @@ const TOUR: Sheet = [
     look: { fill: 'rgba(8,6,4,.55)', radius: 4 },
     text: () => ({ face: 'display', weight: 600, size: SHORT() ? 15 : 20, line: 1.4, color: INK, align: 'center' }),
   },
-  // (the dark a cut into a room is made under)
-  {
-    at: '#tour .tour-fade',
-    box: { position: 'absolute', inset: 0 },
-    look: (element) => ({ fill: '#000', opacity: element.classList.contains('on') ? 1 : 0 }),
-    ease: 0.3,
-  },
-  // (the title card: a band over the picture, the place's name over the title, a rule under it)
-  {
-    at: '#tour .tour-veil',
-    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.17 : 0.2)) / (uiScales.ui || 1), 0, 'auto', 0],
-      height: (innerHeight * (SHORT() ? 0.42 : 0.38)) / (uiScales.ui || 1) }),
-    look: (element) => ({ fill: 'rgba(0,0,0,.5)', opacity: element.classList.contains('on') ? 1 : 0 }),
-    ease: 2.2,
-  },
-  {
-    at: '#tour .tour-place',
-    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.2 : 0.24)) / (uiScales.ui || 1), 0, 'auto', 0] }),
-    look: (element) => ({ opacity: element.classList.contains('on') ? 1 : 0 }),
-    ease: 2.2,
-    text: () => ({ face: 'display', weight: 600, size: SHORT() ? 14 : 22, spacing: SHORT() ? 7 : 11, color: INK, align: 'center' }),
-  },
-  {
-    at: '#tour .tour-title',
-    box: () => ({ position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.26 : 0.3)) / (uiScales.ui || 1), 0, 'auto', 0] }),
-    look: (element) => ({ opacity: element.classList.contains('on') ? 1 : 0 }),
-    ease: 2.2,
-    text: () => ({ face: 'display', weight: 700, size: SHORT() ? 56 : 104, spacing: SHORT() ? 10 : 20, color: ACCENT, align: 'center' }),
-  },
-  {
-    at: '#tour .tour-rule',
+  // The tour clock drives all fades. Include [style] so the kit follows their inline opacity.
+  { at: '#tour .tour-fade[style]', box: { position: 'absolute', inset: 0 },
+    look: (el) => ({ fill: '#000', opacity: opacity(el) }) },
+  { at: '#tour .tour-veil[style]',
+    box: () => ({ position: 'absolute', inset: [band(-1.14), 0, 'auto', 0], height: titleSize() * 2.28 }),
+    look: (el) => ({ fill: 'rgba(12,9,7,.72)', opacity: opacity(el) }) },
+  { at: '#tour .tour-place[style]',
+    box: () => ({ position: 'absolute', inset: [band(-0.82), 0, 'auto', 0] }),
+    look: (el) => ({ opacity: opacity(el) }),
+    text: () => ({ face: 'display', weight: 600, size: titleSize() * 0.24, line: 1.2,
+      spacing: titleSize() * 0.085, color: INK, align: 'center', whole: true }) },
+  { at: '#tour .tour-title[style]',
+    box: () => ({ position: 'absolute', inset: [band(-0.48), 0, 'auto', 0] }),
+    look: (el) => ({ opacity: opacity(el) }),
+    text: () => ({ face: 'display', weight: 700, size: titleSize(), line: 1.14,
+      spacing: titleSize() * 0.105, color: '#f4cf86', align: 'center', whole: true }) },
+  { at: '#tour .tour-rule[style]',
     box: () => {
-      const k = uiScales.ui || 1;
-      return { position: 'absolute', inset: [(innerHeight * (SHORT() ? 0.54 : 0.53)) / k, innerWidth / k * 0.3, 'auto', innerWidth / k * 0.3], height: 2 };
+      const edge = windowShare(0.5).w - 2.35 * titleSize();
+      return { position: 'absolute', inset: [band(0.81), edge, 'auto', edge], height: 2 };
     },
-    look: (element) => ({ fill: ACCENT, opacity: element.classList.contains('on') ? 1 : 0 }),
-    ease: 2.2,
-  },
+    look: (el) => ({ fill: '#d5a45f', opacity: opacity(el) }) },
   {
     at: '#tour .tour-skip',
     flex: true,
@@ -90,5 +84,4 @@ export function drawTour(): void {
   page.classList.add('kit-mirror');
   const room = new Panel(layer(LAYER), { position: 'absolute', inset: 0 }, {}, 'ui');
   tree = new SheetTree(page, TOUR, 'ui', room);
-  void INK_DIM;
 }

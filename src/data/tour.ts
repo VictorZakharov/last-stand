@@ -17,7 +17,7 @@ export const TOUR = {
   /** how long the closing picture holds after the last word (s) */
   endHold: 4,
   /** how long after the closing clip begins the title card comes in (s), and how long it takes to */
-  titleAfter: 0.8, titleIn: 2.2,
+  titleAfter: 0.45, titleIn: 0.38,
   /** the lens (vertical degrees) */
   fov: 50,
   /** how far a view's own drift is cut with reduced motion (a share) */
@@ -31,12 +31,13 @@ export const TOUR = {
   /** how near a lamp post, a tree or a prop a view's camera may stand (m from its edge): a view is moved the least that gets it clear */
   clear: 2,
   uprightFov: 78,
-  /** a cut into or out of a room: the screen goes dark this long before it (s) and comes back this long after */
+  /** Bring the next picture up in the pause before its first word (s). */
+  lead: 0.13,
   /** a cut into a room is judged this long (s) before its fade begins: ready then, or given up for the exterior held */
   judgeAhead: 0.6,
   /** a line's last word is clear of the screen going dark for this long (s) after it ends: the sound comes out of the device later than the element's clock says */
   lineClear: 0.3,
-  fadeIn: 0.22, fadeOut: 0.22, fadeHoldBefore: 0.02, fadeHoldAfter: 0.2,
+  fadeIn: 0.14, fadeOut: 0.13, fadeHoldBefore: 0.02, fadeHoldAfter: 0.07,
   /** the glide between the game's view and the tour's, in or out: it turns at most about this fast at its peak (deg/s), and lasts between these (s) */
   glideTurn: 32, glideSpeed: 10, glideLens: 14, glideLeast: 1.2, glideMost: 7,
 };
@@ -61,9 +62,8 @@ export interface View { at: Spot; look: number; yaw: number; dist: number; up: n
  *  m), or with `rel` in metres from the room's own middle. */
 export interface InteriorView { at: [number, number, number]; look: [number, number, number]; rel?: boolean }
 
-/** A cut scene: from a share `from` of the stop's clip to `to` (1: its end, held till the next cut), its camera drifting
- *  from the first view to the second, out of doors or in a `room` (the hero is taken in under a fade). */
-export type Cut = { id: TourStopId; from: number; to: number; /** the hero stands on his own plinth for the cut, so all three heroes show (game/tour.ts) */ stand?: true }
+/** The first view comes up just before the line. Later cuts are seconds into the recorded line. */
+export type Cut = { id: TourStopId; after?: number; stand?: true }
   & ({ room?: undefined; views: [View, View] } | { room: RoomId; views: [InteriorView, InteriorView] });
 
 const view = (at: Spot, look: number, yaw: number, dist: number, up: number): View => ({ at, look, yaw, dist, up });
@@ -79,39 +79,37 @@ const hall: Spot = [TERRACE.x, -14.5];
 /** the hall's dais, seen from just inside its door: the heroes stand on its plinths */
 const dais: Spot = [TERRACE.x, HALL.plinthZ];
 
-/** A room's shot: the camera at `from` drifting part of the way (`part`) to `to`, both as shares of the room. */
-function drift(from: InteriorView, to: InteriorView, part: number): [InteriorView, InteriorView] {
-  const mix = (p: number[], q: number[]): [number, number, number] => [0, 1, 2].map((i) => p[i] + (q[i] - p[i]) * part) as [number, number, number];
-  return [from, { at: mix(from.at, to.at), look: mix(from.look, to.look), rel: from.rel }];
-}
-
 /** The cuts, in order: each stop's, one after another as its clip is said. */
 export const CUTS: readonly Cut[] = [
   // "Welcome to Wardenhollow. It's peaceful here..."
   // (one cut: the glide in from the player's view is its first seconds, then the camera settles toward the fountain)
-  { id: 'open', from: 0, to: 1, views: [view([-1.5, -2], 3, 0.15, 30, 14), view([-0.5, -1], 2.2, 0.4, 17, 6)] },
+  { id: 'open', views: [view([-1.5, -2], 3, 0.15, 30, 14), view([-0.5, -1], 2.2, 0.4, 17, 6)] },
   // "This is your home. Keep your gear in the stash, and decorate it however you like."
-  { id: 'home', from: 0, to: 0.3, views: house(0, 13, 0.4) },
+  { id: 'home', views: house(0, 13, 0.4) },
   // (the chest, then the whole room: the curios, the bench, the hearth)
-  { id: 'home', from: 0.3, to: 1, room: 'home', views: [
+  { id: 'home', after: 1.73, room: 'home', views: [
     { at: [2.6, 1.7, 1.4], look: [0, 0.7, -1.55], rel: true }, { at: [3.4, 2.3, 2.8], look: [0.2, 1.0, -1.2], rel: true }] },
   // "Next, the hall of heroes. Three to choose from: the Warrior, the Archer, and the Mage."
-  { id: 'hall', from: 0, to: 0.36, views: [view(hall, 3.2, 0.3, 21, 6), view(hall, 3.4, 0.0, 15, 4.5)] },
-  { id: 'hall', from: 0.36, to: 1, stand: true, views: [view(dais, 1.6, 0, 14, 2.2), view(dais, 1.7, 0, 11, 2)] },
+  { id: 'hall', views: [view(hall, 3.2, 0.3, 21, 6), view(hall, 3.4, 0.0, 15, 4.5)] },
+  { id: 'hall', after: 2.46, stand: true, views: [view(dais, 1.5, 0, 9, 2.1), view(dais, 1.35, 0, 7, 1.7)] },
   // "Explore the village. There are plenty of villagers to talk to, and they might help you along the way."
-  { id: 'villagers', from: 0, to: 0.21, views: house(4, 16, 0.5) },
-  { id: 'villagers', from: 0.21, to: 0.48, room: 'library', views: drift(
-    { at: [0.1, 0.72, 0.9], look: [0.72, 1.3, 0.15] }, { at: [0.9, 0.7, 0.88], look: [0.25, 1.3, 0.2] }, 0.5) },
-  { id: 'villagers', from: 0.48, to: 0.74, room: 'tavern', views: drift(
-    { at: [0.9, 0.72, 0.9], look: [0.28, 1.2, 0.15] }, { at: [0.1, 0.7, 0.88], look: [0.75, 1.2, 0.2] }, 0.5) },
-  { id: 'villagers', from: 0.74, to: 1, room: 'merchant', views: drift(
-    { at: [0.1, 0.72, 0.9], look: [0.7, 1.2, 0.15] }, { at: [0.9, 0.7, 0.88], look: [0.3, 1.2, 0.2] }, 0.5) },
+  { id: 'villagers', views: house(4, 16, 0.5) },
+  // Look across Hollis's desk, then across the bar to Bertram, and finish at Odo's counter.
+  { id: 'villagers', after: 1.35, room: 'library', views: [
+    { at: [-0.5, 1.65, 3.15], look: [-2.83, 1.04, 0.68], rel: true },
+    { at: [-1.12, 1.56, 3.02], look: [-2.87, 1.08, 0.65], rel: true }] },
+  { id: 'villagers', after: 2.95, room: 'tavern', views: [
+    { at: [0.5, 1.92, 0.9], look: [4.75, 1.33, 0.05], rel: true },
+    { at: [1.1, 1.84, 0.33], look: [4.8, 1.35, 0.08], rel: true }] },
+  { id: 'villagers', after: 4.43, room: 'merchant', views: [
+    { at: [0.16, 0.66, 0.86], look: [0.54, 1.31, 0.15] },
+    { at: [0.27, 0.61, 0.81], look: [0.53, 1.35, 0.15] }] },
   // "Play with your friends at the campfire."
-  { id: 'campfire', from: 0, to: 1, views: [view(CAMPFIRE, 1.0, 2.2, 8, 3), view(CAMPFIRE, 1.2, 2.9, 6, 2.4)] },
+  { id: 'campfire', views: [view(CAMPFIRE, 1.0, 2.2, 8, 3), view(CAMPFIRE, 1.2, 2.9, 6, 2.4)] },
   // "And train in the training yard."
-  { id: 'yard', from: 0, to: 1, views: [view(YARD_DUMMIES[1], 1.2, YARD.turn + 0.4, 12, 4), view(YARD_DUMMIES[1], 1.3, YARD.turn + 0.9, 9, 3.2)] },
+  { id: 'yard', views: [view(YARD_DUMMIES[1], 1.2, YARD.turn + 0.4, 12, 4), view(YARD_DUMMIES[1], 1.3, YARD.turn + 0.9, 9, 3.2)] },
   // "Your last stand begins here." (its views are the hero's: game/tour.ts)
-  { id: 'close', from: 0, to: 1, views: [view([0, 0], 1.5, 0, 7.5, 2.4), view([0, 0], 1.9, 0.12, 11, 3.6)] },
+  { id: 'close', views: [view([0, 0], 1.5, 0, 7.5, 2.4), view([0, 0], 1.9, 0.12, 11, 3.6)] },
 ];
 
 /** A room view as a place in the room's frame (m), the floor at 0. */
