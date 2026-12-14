@@ -14,7 +14,17 @@ export interface CleaveMove {
   side: number;
   from?: Finish;
 }
+/** A change of footing can straddle two casts. Phase follows the actual
+ *  angle turned, not either cast's clock. */
+export interface CleavePivot {
+  side: number;
+  carry: boolean;
+  phase: number;
+  angle: number;
+  weight: number;
+}
 export interface CleaveBeat {
+  pivot?: CleavePivot;
   move: CleaveMove;
   /** Gather 0..1, contact at 1, release 1..2. */
   beat: number;

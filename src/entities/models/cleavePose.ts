@@ -2,7 +2,7 @@
 // the grip passes the sternum next and the edge arrives last.
 import { type Node, Vec3 } from '../../engine/api/index.ts';
 import { STRIKES_WITH } from './weapons';
-import type { CleaveBeat, Style } from '../../combat/cleaveMotion';
+import type { CleaveBeat, CleavePivot, Style } from '../../combat/cleaveMotion';
 import { finishOf } from '../../combat/cleaveMotion';
 import { clamp, lerp, smooth } from '../../util';
 import type { Joints } from './rig';
@@ -23,6 +23,7 @@ const style: Record<Style, { coil: number; dip: number; reach: number; plane: nu
 };
 
 const up = new Vec3(0, 1, 0);
+const across = new Vec3(1, 0, 0);
 
 /** An upper grip's position and direction in chest space. The other fist
  *  on a long handle is fitted to it after the trunk and legs settle. */
@@ -31,6 +32,51 @@ export class CutGrip {
   dir = new Vec3();
   flat = new Vec3();
   pole = new Vec3();
+  /** Pass one hand under the other while the feet trade places. When
+   *  continuing the last arc the inside hand rises. On a reversal it
+   *  scoops low and the other elbow draws back over it. */
+  turn({ phase, side, carry, weight }: CleavePivot, arm: number, style: Style, base?: string): void {
+    const t = phase * 2 - 1;
+    if (style !== 'dual') {
+      // Keep the old path through rebound, especially as the maul
+      // rolls past vertical. Move both grips together on a long haft.
+      const long = style === 'greatsword' || style === 'greataxe' || style === 'maul';
+      const heavy = style === 'maul' || base === 'Mace';
+      const high = style === 'greatsword' || (!long && !heavy && carry);
+      const close = style === 'shield';
+      const lag = side * weight * ((heavy ? 0.47 : close ? 0.21 : 0.35) - 0.42 * t);
+      const pitch = weight * (high ? 0.31 - 0.26 * t : heavy ? 0.24 * t : -0.22 + 0.37 * t);
+      this.at.x += (long ? -0.28 : -0.42) * lag;
+      this.at.y += weight * (high ? 0.14 : heavy ? -0.08 : -0.12) + 0.11 * weight * t;
+      this.at.z += weight * (long ? 0.06 : close ? -0.11 : -0.04);
+      if (style === 'greataxe') {
+        // Draw the long grip past the belt before lifting it into the run.
+        this.at.y -= weight * (0.13 - 0.14 * t);
+        this.at.z += 0.055 * weight;
+      } else if (base === 'Mace' && !long && side < 0) {
+        // Pull the elbow up and back on the short side. Dropping it
+        // here cancelled the rise coming out of the previous contact.
+        this.at.y += 0.26 * weight;
+        this.at.z -= 0.105 * weight;
+      }
+      this.dir.applyAxisAngle(up, -lag);
+      this.flat.applyAxisAngle(up, -lag);
+      this.dir.applyAxisAngle(across, -pitch);
+      this.flat.applyAxisAngle(across, -pitch);
+      return;
+    }
+    const inside = arm === side;
+    const high = inside === carry;
+    const x = arm * (inside ? 0.22 + t * 0.17 : 0.48 - t * 0.09);
+    const y = high ? 0.25 + 0.14 * t : -0.28 - 0.09 * t;
+    const z = inside ? 0.41 - t * 0.09 : 0.23 + t * 0.19;
+    const yaw = side * ((inside ? 0.15 : -1.31) + 0.61 * t);
+    const pitch = high ? 1.02 - 0.41 * t : -0.28 + 0.49 * t;
+    this.at.set(lerp(this.at.x, x, weight), lerp(this.at.y, y, weight), lerp(this.at.z, z, weight));
+    const a = lerp(Math.atan2(this.dir.x, this.dir.z), yaw, weight);
+    const b = lerp(Math.asin(clamp(this.dir.y, -1, 1)), pitch, weight);
+    this.dir.set(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
+  }
   /** A turn brings the inside fist close while the outside hand
    *  trails the chest. Unwind before contact, including a late redirect. */
   gather(spin: number, beat: number, two: boolean): void {

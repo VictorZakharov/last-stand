@@ -4,7 +4,7 @@ import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { CLEAVE, CLEAVE_STAGGER, POISE, PVP } from '../../data/balance';
 import { BRAKE } from '../../entities/movement';
-import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, type Stride, type Style } from '../cleaveMotion';
+import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { dazeEnemy, hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
@@ -64,22 +64,36 @@ const STEP_CONE = 0.55;
 // A turn can start during the previous release and finish in the next
 // windup. Carry angular velocity across that boundary, even on a reversal.
 const TURN_RATE = 11.2, TURN_ACCEL = 118, PUSH_ANGLE = 0.6;
-const turns = new WeakMap<Player, { at: number; speed: number }>();
+interface Step extends CleavePivot {
+  foe: Enemy;
+  start: number;
+  arc: number;
+  radius: number;
+}
+const turns = new WeakMap<Player, { at: number; speed: number; step?: Step }>();
 
 function turnTime(angle: number): number {
   const ramp = TURN_RATE / TURN_ACCEL;
   return angle < TURN_RATE * ramp ? 2 * Math.sqrt(angle / TURN_ACCEL) : angle / TURN_RATE + ramp;
 }
 
-function rotateInto(p: Player, remaining: number, dt: number): void {
-  if (dt <= 0) return;
+function turnState(p: Player) {
   let state = turns.get(p);
   if (!state) {
     state = { at: -Infinity, speed: 0 };
     turns.set(p, state);
   }
+  if (G.time - state.at > G.dt + 0.001) {
+    state.speed = 0;
+    state.step = undefined;
+  }
+  return state;
+}
+
+function rotateInto(p: Player, remaining: number, dt: number): void {
+  if (dt <= 0) return;
+  const state = turnState(p);
   if (state.at === G.time) return;
-  if (G.time - state.at > G.dt + 0.001) state.speed = 0;
   state.at = G.time;
   // Brake over the distance still available. A last-frame pointer
   // reversal can change the next cut, never spin this one instantaneously.
@@ -217,6 +231,44 @@ function stepAround(p: Player, foe: Enemy, angle: number, room: number, side: nu
     p.pos.z + Math.cos(angle + offset) * reach, p.radius, 0.85) ? angle + offset : angle;
 }
 
+/** Step around the loaded leg. The old hand can either keep circling or
+ *  fold back across the ribs. Keep that choice through the cast boundary.
+ *  Integrate the tangent through ordinary locomotion so a wall, crowd or
+ *  stagger can shorten the step without dragging a locked boot. */
+function stepThrough(p: Player, swing: Swing, foe: Enemy, angle: number, goal: Vec3): boolean {
+  const c = p.casting!;
+  const state = turnState(p);
+  if (state.step?.foe !== foe) state.step = undefined;
+  let step = state.step;
+  let remaining = turnTo(p, angle);
+  if (!step && Math.abs(remaining) > 2.4 && (c.fired || c.fireAt - c.t > 0.18)) {
+    const side = Math.sign(remaining);
+    const carry = side === (c.fired ? swing.side : c.motion?.from?.side);
+    step = { foe, side, carry, phase: 0, angle: 0, weight: 0, start: p.facing, arc: Math.abs(remaining),
+      radius: p.vel.length() > 1.2 || gapTo(p, foe) > 3 ? 0 : 0.105 };
+  }
+  if (!step || G.dt <= 0) return false;
+  // Don't switch shoulders at the antipode when the first step itself
+  // moves the target across the seam.
+  if (step.radius && remaining * step.side < -2.75) remaining += step.side * Math.PI * 2;
+  // On a run, measure the turn without advancing locomotion a frame
+  // early. The windup tracks the target after movement in pivot().
+  if (step.radius || c.fired) rotateInto(p, remaining, G.dt);
+  const swept = (p.facing - step.start) * step.side;
+  step.phase = clamp(swept / step.arc, 0, 1);
+  step.angle = swept;
+  const wave = Math.sin(Math.PI * step.phase);
+  step.weight = wave * wave;
+  state.step = step.phase < 1 && remaining * step.side > 0.02 ? step : undefined;
+  if (!step.radius || angleBetween(angle, p.facing) <= pushAngle(p)) return false;
+  // Lead the velocity easing into the arc. The free boot opens first,
+  // then the other leg pushes out on the new heading.
+  const lead = Math.min(Math.PI, swept * 1.64 + 0.83);
+  const across = step.side * step.radius * Math.sin(lead) * TURN_RATE;
+  goal.set(Math.cos(step.start) * across, 0, -Math.sin(step.start) * across);
+  return true;
+}
+
 /** A step is a steering request. The same acceleration, foot prediction, wall and crowd rules
  *  as running apply. Never push into the foe or pull the player out of a retreat. */
 function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void {
@@ -232,7 +284,9 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     if (!next || next === foe) {
       // If the target disappears, finish braking instead of stopping
       // dead. Don't try to reverse the small amount of coast.
-      if (turns.get(p)?.speed) rotateInto(p, 0, G.dt);
+      const turn = turns.get(p);
+      if (turn) turn.step = undefined;
+      if (turn?.speed) rotateInto(p, 0, G.dt);
       return;
     }
     swing.next = turnTo(p, bearing(p, next.pos));
@@ -250,9 +304,18 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     swing.steered = false;
   }
   if (!c.fired) trimApproach(p, swing, previous !== foe);
-  if (!foe) return;
+  if (!foe) {
+    const state = turns.get(p);
+    if (state) state.step = undefined;
+    return;
+  }
   const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
-  if (goal.x * x + goal.z * z < -0.4) return;
+  if (goal.x * x + goal.z * z < -0.4) {
+    const state = turns.get(p);
+    if (state) state.step = undefined;
+    return;
+  }
+  if (viewMode() === 'top' && stepThrough(p, swing, foe, angle, goal)) return;
   if (c.fired) rotateInto(p, turnTo(p, angle), G.dt);
   // Brake on the old line. Launch when the new foot can land on its own side of the hips.
   if (angleBetween(angle, p.facing) > pushAngle(p) && viewMode() === 'top') {
@@ -430,6 +493,8 @@ const skill: InstantSkill = {
       action.hand = c.motion.side;
       if (!player.eyes) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
+        const turn = turns.get(player);
+        if (turn?.at === G.time && turn.step) action.cleave.pivot = turn.step;
         if (!c.fired && !c.replay && c.t >= c.fireAt) {
           // Check the striking hand alone in a pair. Freezing both
           // hands and the chest here makes the trailing blade jump.

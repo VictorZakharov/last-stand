@@ -3292,6 +3292,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         cleavePose(j, a.cleave, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
         cutR.gather(pivotSpin, a.cleave.beat, two);
         if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
+        if (a.cleave.pivot) {
+          cutR.turn(a.cleave.pivot, -1, a.cleave.move.style, held?.group.name);
+          if (offHeld) cutL.turn(a.cleave.pivot, 1, a.cleave.move.style, offHeld.group.name);
+        }
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
           strikeOn = null;
@@ -4032,6 +4036,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         j.body.position.y -= 0.085 * pivotLoad;
         j.spine.rotation.x += 0.12 * pivotLoad;
       }
+      const step = raw?.cleave?.pivot;
+      if (step) {
+        // The belt passes the ribs halfway round. Sit over the loaded
+        // boot, then extend into the first stride as the chest catches up.
+        const { side, phase, weight } = step;
+        const twist = side * weight * (phase - 0.5);
+        j.hips.rotation.y -= 0.95 * twist;
+        j.chest.rotation.y += 1.65 * twist;
+        // Trace the arc in the frame at takeoff. On a running entry
+        // locomotion is still cancelling the old forward momentum.
+        j.body.position.x = lerp(j.body.position.x, 0.05 * support + 0.135 * side * Math.cos(step.angle), weight);
+        j.body.position.z = lerp(j.body.position.z, 0.135 * Math.sin(step.angle), weight);
+        j.body.position.y -= (step.carry ? 0.047 : 0.09) * weight;
+        j.spine.rotation.z -= side * weight * 0.09;
+      }
       // After the action fade, before the foot solve. The chest gives
       // first, then the knees take the weight while the head catches up.
       if (!fp && st.flinch) {
@@ -4067,9 +4086,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       const F = pickKeyed && pickK < 0.74 ? PICK_FEET : feet ?? (t - fightT < 1.6 ? FIGHT_FEET : REST_FEET);
       // Shorten the base progressively. Switching both foot goals on
       // one frame could pull the support foot under the turning hips.
-      const gather = smooth(ramp(pivotLoad, 0, 0.65));
-      legs.stance(0, lerp(F[0], CUT_PIVOT[0], gather), lerp(F[1], CUT_PIVOT[1], gather), lerp(F[2], CUT_PIVOT[2], gather));
-      legs.stance(1, lerp(F[3], CUT_PIVOT[3], gather), lerp(F[4], CUT_PIVOT[4], gather), lerp(F[5], CUT_PIVOT[5], gather));
+      const gather = Math.max(smooth(ramp(pivotLoad, 0, 0.65)), step?.weight ?? 0);
+      const open = step ? step.side * step.weight : 0;
+      legs.stance(0, lerp(F[0], CUT_PIVOT[0], gather), lerp(F[1], CUT_PIVOT[1], gather) + open * 0.1, lerp(F[2], CUT_PIVOT[2], gather) + open * 0.24);
+      legs.stance(1, lerp(F[3], CUT_PIVOT[3], gather), lerp(F[4], CUT_PIVOT[4], gather) - open * 0.1, lerp(F[5], CUT_PIVOT[5], gather) + open * 0.24);
       // (a punch turns over his feet where they stand)
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);

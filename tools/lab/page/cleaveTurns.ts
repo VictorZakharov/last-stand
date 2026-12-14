@@ -61,6 +61,8 @@ export function checkContact(frames: Parts[], hit: number, hand: number, forward
 
 interface Sample {
   pos: Vec3;
+  hips: Vec3;
+  hands: Vec3[];
   yaw: number;
   support: number;
   slip: number[];
@@ -74,12 +76,24 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
   let turn = 0, launch = 0, plant = 0, peak = 0, drift = 0, count = 0, start = 0;
   let launched = 0, regained = 0;
   let angular = 0, acceleration = 0;
+  let width = 0, reach = 0;
+  const lateral = new Vec3(Math.cos(path[0].yaw), 0, -Math.sin(path[0].yaw));
+  let entry: Vec3[] | undefined;
   let worst = 0, slippedAt = 0, grounded = 0;
   let slow = 0, stall = 0, snap = 0, idle = 0, pause = 0;
   for (let i = 1; i < path.length; i++) {
     const prev = path[i - 1], now = path[i];
     const yaw = now.yaw - prev.yaw, step = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     turn += step;
+    // Between 30° and 120° the torso passes over the plant. Measure
+    // hand travel with root translation and yaw completely removed.
+    if (shoulder && turn * shoulder <= 2.1) {
+      width = Math.max(width, now.hips.clone().sub(path[0].pos).dot(lateral) * shoulder);
+      if (turn * shoulder > 0.52) {
+        entry ??= now.hands;
+        for (let h = 0; h < entry.length; h++) reach = Math.max(reach, now.hands[h].distanceTo(entry[h]));
+      }
+    }
     snap = Math.max(snap, Math.abs(step));
     // The old fixed-rate spin stayed under the single-frame snap limit
     // but went from rest to full speed and back in one frame.
@@ -114,6 +128,8 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
   if (snap > 0.32) faults.push('snap');
   if (acceleration > 180) faults.push('abrupt turn');
   if (shoulder && plant < 3) faults.push('push-off');
+  if (shoulder && width < 0.08) faults.push('turn in place');
+  if (shoulder && reach < 0.12) faults.push('rigid guard');
   if (count < 4 || drift > count * 0.012) faults.push('skate');
   if (grounded > 0.05) faults.push('sole jump');
   if (peak < 3 || distance < (shoulder ? 5 : 1)) faults.push('travel');
@@ -122,7 +138,10 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
   const degrees = (a: number) => Math.round(a * 180 / Math.PI);
   const text = degrees(turn) + '° push ' + degrees(launch) + '°/' + plant + 'f, 3m/s at +' + regained + 'f, ' + distance.toFixed(1)
     + 'm peak ' + peak.toFixed(1) + 'm/s, slip ' + (drift * 100 / count).toFixed(2) + 'cm/f, pauses ' + stall + '/' + pause + 'f at +' + start;
-  return { text: text + ', peak plant travel ' + (100 * worst).toFixed(1) + ' cm at +' + slippedAt
+  const support = shoulder && plant < 3 ? ', support around launch (-6..+6) '
+    + path.slice(Math.max(0, launched - 6), launched + 7).map(p => p.support).join('/') : '';
+  const change = shoulder ? ', step/hand ' + (100 * width).toFixed(1) + '/' + (100 * reach).toFixed(1) + 'cm' + support : '';
+  return { text: text + change + ', peak plant travel ' + (100 * worst).toFixed(1) + ' cm at +' + slippedAt
     + 'f, grounded ' + (100 * grounded).toFixed(1) + ' cm, peak turn acceleration ' + Math.round(acceleration) + ' rad/s²', faults };
 }
 
@@ -137,6 +156,10 @@ function challenge(path: Sample[], goal: Vec3, parts: Parts[], hit: number, hand
   if (!transfer(path, goal, -1).faults.includes('reversal')) missed.push('wrong shoulder');
   const rigid = path.map((p, i) => ({ ...p, yaw: path[0].yaw + Math.min(Math.PI, Math.max(0, i - 3) * 0.15) }));
   if (!transfer(rigid, goal, 1).faults.includes('abrupt turn')) missed.push('instant spin');
+  const pinned = path.map(p => ({ ...p, hips: path[0].pos }));
+  if (!transfer(pinned, goal, 1).faults.includes('turn in place')) missed.push('pinned turn');
+  const fixed = path.map(p => ({ ...p, hands: path[0].hands }));
+  if (!transfer(fixed, goal, 1).faults.includes('rigid guard')) missed.push('rigid guard');
   const skating = path.map(p => ({ ...p, slip: [0.04], support: 0 }));
   const jump = path.slice();
   jump[9] = { ...path[9], groundedSlip: 0.07 };
@@ -191,6 +214,9 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     foe.takeDamage = (amount, info) => { damage.add(i); return take(amount, info); };
   });
   const legs = lab.model.root.userData.legs as LegIK;
+  // The trail list can be empty between casts. The wrists are always
+  // present, including during the release into the next windup.
+  const wrists = off ? [lab.joints.handR, lab.joints.handL] : [lab.joints.handR];
   const ankles = [lab.joints.ankleL, lab.joints.ankleR], shapes = shapesOf(lab, legs, ankles);
   const feet = ankles.map((ankle, i) => ({ ankle, prev: solePoints(ankle, shapes[i]), down: false, support: 0,
     touching: false }));
@@ -229,7 +255,9 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
       foot.down = down;
     });
     const parts = strikingParts(lab);
-    trace.push({ parts, pos: hero.pos.clone(), yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip, groundedSlip });
+    trace.push({ parts, pos: hero.pos.clone(), hips: lab.joints.hips.getWorldPosition(new Vec3()),
+      hands: wrists.map(wrist => lab.joints.root.worldToLocal(wrist.getWorldPosition(new Vec3()))),
+      yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip, groundedSlip });
     if (pictures && (n === 1 || n === 2) && [9, 16, 23].includes(since)) {
       pictures.push(lab.picture(name + ' pivot ' + n + ' +' + since, ['third', 'rightHigh'], [], { distance: 4 }));
     }
