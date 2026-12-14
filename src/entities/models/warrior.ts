@@ -478,6 +478,8 @@ const CUT_LEFT = [0.23, 0.26, 0.15, -0.24, -0.18, -0.57];
 const CUT_RIGHT = [0.24, -0.18, 0.57, -0.23, 0.26, -0.15];
 const CUT_DOWN = [0.26, 0.17, 0.32, -0.26, -0.13, -0.45];
 const CUT_PIVOT = [0.2, 0.04, 0.32, -0.2, -0.04, -0.32];
+const CATCH_LEFT = [0.29, -0.23, 0.42, -0.2, 0.14, -0.29];
+const CATCH_RIGHT = [0.2, 0.14, 0.29, -0.29, -0.23, -0.42];
 const CHOP_FEET = [0.12, 0.36, 0.1, -0.15, -0.2, -0.6], GUARD_FEET = [0.13, 0.26, 0.3, -0.13, -0.2, -0.7];
 const SW_TIP: Keys = [[0, -1.3], [0.3, -1.25], [0.5, -1.35], [0.55, -1], [0.85, 1], [0.95, 1.3], [1, 1.35]];
 /** the upper arm's pitch: raised as it winds, level through the blow, dropping as it carries on */
@@ -4031,6 +4033,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         j.neck.rotation.x += (heavy ? 0.33 : 0.13) * (sink - front);
         j.neck.rotation.z += 0.16 * side;
         if (heavy) {
+          // Catch the lean with the rear boot. Keep the new base
+          // through recovery, including the restart from held input.
+          if (age < 0.32 && move < 0.35) {
+            cutFeet = Math.sin(angle) < 0 ? CATCH_LEFT : CATCH_RIGHT;
+            cutT = t;
+            feet = cutFeet;
+          }
           j.shoulderR.rotation.z -= 0.39 * give;
           j.shoulderL.rotation.z += 0.39 * give;
           j.elbowR.rotation.x -= 0.4 * sink;

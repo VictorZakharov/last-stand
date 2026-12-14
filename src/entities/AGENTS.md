@@ -79,6 +79,9 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#enemies-and-her
   weapon's rebound on cast time, which incoming hits can slow. A daze cancels the real attack and its ring.
   Fade only the interrupted pose. Keep reactions in the pose script and JS rig in sync. The hero's own game
   judges the incoming hit after block and ward and sends its decision in the hurt action for replay.
+  Poise is sampled on confirmed hits. Keep the recovery window separate from the visual recoil. A swing
+  crossing a pack shares one hold duration, set by the most resistant contact. Project its travel into
+  each foe's own facing before choosing a shoulder, including when the foe is facing away.
 - `player.ts`: a hero is moved through the world in steps of `WORLD_STEP` (0.1 m) at most, each kept off the props and the wall (`moveThroughWorld`): a dash moves him 0.45 m a frame at 60 frames a second and 1.45 m at 20, and tested once a frame his middle passed the training yard's fence (a slab 0.12 m thick) and was pushed off it on its far side, out of the yard (#870, Bloodrush; `lab village --only dashKeptInYard`, at 20 frames a second all 5 dashes went through). A walk is one step a frame as before. A walk along a route (`routeStep`) heads for its next point once within
   `ROUTE_PASSED` (0.6 m) of this one only while it sees the next, its whole body clear (`lineClear`: at 0.9 of it he turned into a gap he could not pass),
   and within `ROUTE_REACHED` (0.15 m) whatever stands between: turned at a stride regardless, a hero walking out from

@@ -278,6 +278,14 @@ export const CLEAVE_STAGGER = {
   lightRecovery: 1.55, heavyRecovery: 3.6,
 } as const;
 
+/** Pressure is a fraction of the defender's poise. A Brute can absorb
+ *  two ordinary Mace blows. A Husk can be staggered by an opening cut. */
+export const POISE = {
+  recover: 0.21, light: 0.34, heavy: 1.32, warrior: 1,
+  dual: 0.36, blade: 0.42, mace: 0.51, great: 0.57, maul: 0.68,
+  finish: 1.65, rear: 1.24, strike: 0.46,
+} as const;
+
 /** A slam breaks the chain. Glancing blows cost at most 60 ms of attack
  *  time each. Count recovery from contact so a pack can't chain the effect. */
 export const CLEAVE_HURT = {

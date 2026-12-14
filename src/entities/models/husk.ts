@@ -12,6 +12,7 @@ import type { AnimState, Model } from '../../types';
 import { mulberry } from '../../util';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
+import { balance, balancePose, catchFoot, catchPose } from './reactionPose';
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 
@@ -21,7 +22,7 @@ string {
   const lines: string[] = [];
   for (let i = 0; i < chain; i++) {
     lines.push(`chain${i}.rx = (${i === 0 ? '-arm' : '0'}) + sin(t * 3.1 - ${i} * 0.6) * 0.12 + move * 0.15`);
-    lines.push(`chain${i}.rz = sin(t * 2.3 - ${i} * 0.5) * 0.1`);
+    lines.push(`chain${i}.rz = sin(t * 2.3 - ${i} * 0.5) * 0.1 + (hitTrail - recoil) * ${0.48 / (1 + i)}`);
   }
   strips.forEach((strip, i) => {
     const { ph, amp } = { ph: script.num(strip.ph), amp: script.num(strip.amp) };
@@ -46,9 +47,9 @@ string {
       let k = actionT
       let h = either(actionHit, 0.5)
       let drive = ramp(k, h - 0.18, h)
-      let up = ramp(k, 0, h - 0.22) * (1 - drive * drive)
-      let reach = drive * drive * (1 - ramp(k, h, h + 0.15))
-      let follow = ramp(k, h, h + 0.15) * (1 - ramp(k, h + 0.15, 1))
+      let up = attackWeight * ramp(k, 0, h - 0.22) * (1 - drive * drive)
+      let reach = attackWeight * drive * drive * (1 - ramp(k, h, h + 0.15))
+      let follow = attackWeight * ramp(k, h, h + 0.15) * (1 - ramp(k, h + 0.15, 1))
       shoulderL.rx -= 2.22 * up + 1.15 * reach - 0.15 * follow
       shoulderL.rz += 0.53 * up - 0.12 * reach - 0.42 * follow
       elbowL.rx -= 0.42 * up
@@ -56,7 +57,7 @@ string {
       chest.ry += 0.46 * up - 0.4 * reach - 0.65 * follow
       spine.rx += -0.2 * up + 0.14 * reach + 0.21 * follow
       body.py -= 0.075 * (reach + follow)
-      jaw.rx += 0.5 * pulse(k, 0.4, 0.8)
+      jaw.rx += 0.5 * attackWeight * pulse(k, 0.4, 0.8)
     }
     if (hit > 0) {
       spine.rx += -0.4 * hit
@@ -69,11 +70,13 @@ string {
     shoulderR.rx -= 0.85 * twist
     neck.ry -= 0.46 * twist
     neck.rx -= 0.5 * recoil
-    spine.rx += -0.37 * recoil + 0.69 * crush
+    spine.rx += -0.17 * hitBack + 0.69 * crush
     jaw.rx += 0.5 * recoil
     body.py -= 0.18 * crush
     spine.rx += 0.42 * crush
+    ${balancePose}
     ${script.fallOrLegs(1)}
+    ${catchPose}
     let arm = shoulderL.rx + elbowL.rx + spine.rx + chest.rx
     ${lines.join('\n')}
     out crystal = 1.3 + sin(t * 2.4) * 0.35
@@ -218,9 +221,10 @@ export function buildHusk(): Model {
       // Lead with one shoulder. The hand is still out on the hit
       // frame and only crosses the body after it.
       const drive = ramp(k, h - 0.18, h);
-      const up = ramp(k, 0, h - 0.22) * (1 - drive * drive);
-      const reach = drive * drive * (1 - ramp(k, h, h + 0.15));
-      const follow = ramp(k, h, h + 0.15) * (1 - ramp(k, h + 0.15, 1));
+      const weight = st.attackWeight ?? 1;
+      const up = weight * ramp(k, 0, h - 0.22) * (1 - drive * drive);
+      const reach = weight * drive * drive * (1 - ramp(k, h, h + 0.15));
+      const follow = weight * ramp(k, h, h + 0.15) * (1 - ramp(k, h + 0.15, 1));
       j.shoulderL.rotation.x -= 2.22 * up + 1.15 * reach - 0.15 * follow;
       j.shoulderL.rotation.z += 0.53 * up - 0.12 * reach - 0.42 * follow;
       j.elbowL.rotation.x -= 0.42 * up;
@@ -228,7 +232,7 @@ export function buildHusk(): Model {
       j.chest.rotation.y += 0.46 * up - 0.4 * reach - 0.65 * follow;
       j.spine.rotation.x += -0.2 * up + 0.14 * reach + 0.21 * follow;
       j.body.position.y -= 0.075 * (reach + follow);
-      jaw.rotation.x += 0.5 * pulse(k, 0.4, 0.8);
+      jaw.rotation.x += 0.5 * weight * pulse(k, 0.4, 0.8);
     }
     if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
     const twist = st.twist ?? 0, crush = st.crush ?? 0;
@@ -241,17 +245,19 @@ export function buildHusk(): Model {
     j.shoulderR.rotation.x -= 0.85 * twist;
     j.neck.rotation.y -= 0.46 * twist;
     j.neck.rotation.x -= 0.5 * recoil;
-    j.spine.rotation.x += -0.37 * recoil + 0.69 * crush;
+    j.spine.rotation.x += -0.17 * (st.back ?? 0) + 0.69 * crush;
     jaw.rotation.x += 0.5 * recoil;
     j.body.position.y -= 0.18 * crush;
     j.spine.rotation.x += 0.42 * crush;
+    balance(j, st);
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    catchFoot(j, st.catchStep);
 
     // the chain hangs from the wrist: undo the arm's swing so it keeps pointing down, and trail it
     const arm = j.shoulderL.rotation.x + j.elbowL.rotation.x + j.spine.rotation.x + j.chest.rotation.x;
     chain.forEach((c, i) => {
       c.rotation.x = (i === 0 ? -arm : 0) + Math.sin(t * 3.1 - i * 0.6) * 0.12 + st.move * 0.15;
-      c.rotation.z = Math.sin(t * 2.3 - i * 0.5) * 0.1;
+      c.rotation.z = Math.sin(t * 2.3 - i * 0.5) * 0.1 + ((st.trail ?? 0) - recoil) * (0.48 / (1 + i));
     });
     for (const s of strips) s.j.rotation.x = Math.sin(t * 2.2 + s.ph) * s.amp * 0.5 + st.move * s.amp;
     crystal.emissiveIntensity = 1.3 + Math.sin(t * 2.4) * 0.35;

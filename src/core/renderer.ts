@@ -150,6 +150,7 @@ const rig = {
   zoom: 1,
   targetZoom: 1,
   shake: 0,
+  impulse: new Vec3(), impulseAt: -Infinity,
   /** the field of view's widening for speed (kickFov), and what it eases to this frame */
   kick: 0, kickTo: 0,
   /** the view's roll through the eyes (rollView, rad), and what it eases to this frame */
@@ -520,8 +521,13 @@ export function setRenderQuality(p: QualityPreset, budget = Infinity): void {
   fitSamples();
 }
 
-export function addShake(amount: number): void {
+export function addShake(amount: number, direction?: number): void {
   if (!screenShakeOn()) return;
+  if (direction !== undefined) {
+    rig.impulseAt = G.time;
+    rig.impulse.set(Math.sin(direction), -0.32, Math.cos(direction)).multiplyScalar(Math.min(0.34, amount));
+    amount *= 0.55;
+  }
   rig.shake = Math.min(1.2, rig.shake + amount);
 }
 /** The camera's shake now (a harness reads it: `lab ui --states pauseAdvancedGraphics`). */
@@ -781,6 +787,7 @@ export function settleCamera(focus: Vec3): void {
   rig.focus.set(focus.x, 0, focus.z);
   rig.zoom = rig.targetZoom; rig.yaw = rig.targetYaw; rig.boom = boomNow = rig.targetBoom;
   rig.shake = rig.kick = rig.kickTo = rig.roll = rig.rollTo = rig.hurt = 0;
+  rig.impulseAt = -Infinity;
   rig.lift = rig.liftTo = rig.tip = rig.tipTo = 0;
   rig.soar = rig.soarTo = rig.pull = rig.pullTo = 0;
   shift.x = shift.tx; shift.y = shift.ty;
@@ -1468,6 +1475,11 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     cam.position.z += Math.sin(t * 1.1 + 2) * s;
   }
   rig.shake = Math.max(0, rig.shake - dt * 2.2);
+  const age = G.time - rig.impulseAt;
+  if (age >= 0 && age < 0.16 && screenShakeOn()) {
+    const k = age / 0.16;
+    cam.position.addScaledVector(rig.impulse, Math.sin(2 * Math.PI * k) * (1 - k) ** 2 * (rig.view === 'top' ? 0.46 : 0.14));
+  }
   rig.roll = damp(rig.roll, rig.rollTo, Math.abs(rig.rollTo) > Math.abs(rig.roll) ? 30 : 12, dt); rig.rollTo = 0;
   rig.lift = damp(rig.lift, rig.liftTo, rig.liftTo !== 0 ? 40 : 10, dt); rig.liftTo = 0;
   rig.tip = damp(rig.tip, rig.tipTo, rig.tipTo !== 0 ? 22 : 7, dt); rig.tipTo = 0;

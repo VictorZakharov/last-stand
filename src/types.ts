@@ -701,6 +701,14 @@ export interface AnimState {
   /** Signed turn and downward compression during a paired hit. */
   twist?: number;
   crush?: number;
+  /** A foe bracing, then taking weight on the legs and trailing the chest. */
+  brace?: number;
+  load?: number;
+  trail?: number;
+  catchStep?: number;
+  back?: number;
+  /** Remaining weight of a cancelled enemy attack. */
+  attackWeight?: number;
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them
    *  (the wrists, the sleeves): the map held in both hands through the eyes (entities/heldMap.ts) */
   over?: (() => void) & { legs?: (stride?: number) => void };

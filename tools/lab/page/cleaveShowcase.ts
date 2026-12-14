@@ -2,6 +2,8 @@
 // Keep simulation at 60 Hz and sample every other frame. --pictures scouts
 // the very same take at half-second intervals before recording it in full.
 import { G } from '../../../src/state';
+import { Poise } from '../../../src/entities/impact';
+import { POISE } from '../../../src/data/balance';
 import { time } from '../../../src/dev/index';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
 import { render, showOverlays, showPanels } from '../../../src/core/renderer';
@@ -108,16 +110,17 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const moments: Pictured[] = [], hits: number[] = [];
   const focus = hero.pos.clone().addScaledVector(forward, 1);
   const faults = new Map<string, string>();
-  const rolls: number[] = [];
+  const directions: number[] = [];
   // Compare actual joints in the body's frame. A shove across the
   // arena, a white flash or tipping the entire model must score zero.
   const jointsOf = (f: typeof foes[number]) => {
     const j = f.hasRig && f.model.joints;
     if (!j) return [];
     syncCrowdUnder(f.model.root);
-    return [j.head, j.handL, j.handR].map(node => j.root.worldToLocal(node.getWorldPosition(new Vec3())));
+    return [j.head, j.handL, j.handR, j.shoulderL, j.shoulderR, j.hips].map(node => j.root.worldToLocal(node.getWorldPosition(new Vec3())));
   };
-  const responses: { start: number; index: number; before: Vec3[]; head: number; hand: number }[] = [];
+  const responses: { start: number; index: number; before: Vec3[]; head: number; hand: number;
+    shoulder: number; initialHip: number; sink: number }[] = [];
   let cancelled = 0, staggered = 0;
   const impacts: { gap: number; deepest: number; recoil: number; frame: number; first: number;
     start: number; at: Vec3; creep: number; roll: number }[] = [];
@@ -190,21 +193,32 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
         staggered++;
         if (winding[n] && !f.action) cancelled++;
       }
-      responses.push({ start: i, index: n, before: before[n], head: 0, hand: 0 });
+      responses.push({ start: i, index: n, before: before[n], head: 0, hand: 0, shoulder: 0, initialHip: 0, sink: 0 });
     });
     for (const r of responses) {
       const f = foes[r.index];
-      if (i - r.start > 6 * factor || !f.alive) continue;
+      if (i - r.start > 10 * factor || !f.alive) continue;
       const now = jointsOf(f);
       if (!now.length) continue;
       // A packed foe may only have borrowed its live skeleton on contact.
       if (!r.before.length) { r.before = now; continue; }
+      if (i - r.start < factor) {
+        r.shoulder = Math.max(r.shoulder, now[3].distanceTo(r.before[3]), now[4].distanceTo(r.before[4]));
+        r.initialHip = r.before[5].y - now[5].y;
+      }
+      r.sink = Math.max(r.sink, r.before[5].y - now[5].y);
+      if (i - r.start > 6 * factor) continue;
       r.head = Math.max(r.head, now[0].distanceTo(r.before[0]));
       r.hand = Math.max(r.hand, now[1].distanceTo(r.before[1]), now[2].distanceTo(r.before[2]));
     }
-    if (dual && contact) {
+    if ((dual || mace) && contact) {
       foes.forEach((f, n) => {
-        if (f.life < lives[n] && f.alive && f.hasRig) rolls.push(f.model.root.rotation.z);
+        if (f.life >= lives[n] || !f.alive || !f.hasRig || !c?.motion || c.motion.cut === 'overhead') return;
+        // Compare the world lean to the arc through this particular
+        // victim. A foe with its back turned must react the other way locally.
+        const up = new Vec3(0, 1, 0).applyQuaternion(f.model.root.quaternion);
+        const line = f.pos.clone().sub(hero.pos).normalize();
+        directions.push((up.x * line.z - up.z * line.x) * c.motion.side / Math.max(0.0001, Math.hypot(up.x, up.z)));
       });
     }
     if (heavy && foes[0].alive) {
@@ -246,30 +260,43 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     + ', contacts at ' + 60 * factor + ' Hz ' + hits.join('/') + ', kills ' + foes.filter(f => !f.alive).length + ' ' + [...faults.values()].join(', ');
   const problems = hits.length < (options.receive && dual ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
   problems.push(...faults.values());
-  const reacts = (values: number[]) => values.length >= 2 && values.every(v => Math.abs(v) > 0.02);
-  if (dual && !options.receive && !reacts(rolls)) problems.push('missing dual response on contact');
-  if (dual && options.canary && reacts([0.05, 0])) problems.push('missed inert target');
+  const reacts = (values: number[]) => values.length >= 2 && values.every(v => v > 0.45);
+  if ((mace || dual) && !reacts(directions)) problems.push('wrong recoil direction');
+  if (options.canary && (reacts([0.8, 0]) || reacts([0.8, -0.8]))) problems.push('missed inert or reversed target');
   if (heavy && impacts.length < 2) problems.push('missing surviving Brute hits');
   const caught = (gap: number, deepest: number, recoil: number) => gap <= 0.28 && deepest > -0.19 && recoil > 0.055;
-  const coupled = (first: number, peak: number, creep: number) => first > 0.5 * peak && creep < 0.12;
+  // Measure contact onset above the belt. Whole-body tilt penalised
+  // a planted reaction and passed a statue pivoting at the ankles.
+  const coupled = (shoulder: number, creep: number) => shoulder > 0.025 && creep < 0.12;
   const report = impacts.map(({ gap, deepest, recoil, frame, first, creep, roll }, i) => {
     if (!caught(gap, deepest, recoil)) problems.push('Brute contact ' + (i + 1));
-    if (mace && !coupled(first, recoil, creep)) problems.push('late reaction or sliding contact ' + (i + 1));
+    if (mace && !coupled(responses[i]?.shoulder ?? 0, creep)) problems.push('late reaction or sliding contact ' + (i + 1));
     return 'hit ' + (i + 1) + ' clearance ' + gap.toFixed(2) + ' m, min ' + deepest.toFixed(2)
       + ' m at ' + frame + 'f, reaction ' + (Math.asin(first) * 180 / Math.PI).toFixed(1)
       + '→' + (Math.asin(recoil) * 180 / Math.PI).toFixed(1) + '°, roll ' + roll.toFixed(2)
       + ', contact drift ' + Math.round(100 * creep) + ' cm';
   });
-  if (mace && options.canary && (coupled(0, 0.1, 0) || coupled(0.1, 0.1, 0.4))) problems.push('missed late or sliding hit');
+  if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
-  if (dual) report.push('surviving contacts, roll (rad) ' + rolls.map(r => r.toFixed(2)).join('/'));
   if (mace || dual) {
+    report.push('arc alignment ' + directions.map(r => r.toFixed(2)).join('/')
+      + ', first shoulder / later hip drop (cm) ' + responses.map(r =>
+        Math.round(100 * r.shoulder) + '/' + Math.round(100 * (r.sink - r.initialHip))).join(' '));
+    if (!responses.some(r => r.sink - r.initialHip > 0.04)) problems.push('legs took no weight');
     report.push(staggered + ' staggers, ' + cancelled + ' slams interrupted, head/hand cm within 100 ms '
       + responses.map(r => Math.round(r.head * 100) + '/' + Math.round(r.hand * 100)).join(' '));
-    if (!staggered || (mace && !options.receive && !cancelled)) problems.push('missing stagger or slam interruption');
+    if (!staggered || (mace && (staggered !== 1 || (!options.receive && !cancelled)))) problems.push('wrong staggers or slam interruption');
     const visible = (head: number, hand: number) => head > 0.08 && hand > 0.14;
     if (!responses.length || responses.some(r => !visible(r.head, r.hand))) problems.push('rigid victim');
     if (options.canary && visible(0, 0)) problems.push('missed rigid victim');
+    if (options.canary) {
+      const guard = new Poise();
+      const test = (at: number) => guard.take(at, POISE.strike, POISE.warrior, 1.25);
+      const first = test(0), second = test(0.55);
+      if (!(first > 0 && second > first && second < 1 && test(1.1) === 1 && test(1.65) === 0 && test(5) === first)) {
+        problems.push('poise buildup, protection or recovery failed');
+      }
+    }
   }
   if (options.receive) {
     const resume = (resumed - hurt) / (60 * factor);

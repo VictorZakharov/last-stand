@@ -362,6 +362,13 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   const stride = speed * enter * (1 - drive);
   j.chest.rotation.y += 0.17 * stride * Math.sin(phase);
   j.chest.rotation.x += 0.1 * stride * Math.cos(phase);
+  const resisted = frame.resistance ?? 0;
+  j.body.position.y -= 0.04 * resisted;
+  if (move.cut !== 'overhead') {
+    j.chest.rotation.x += 0.074 * resisted;
+    j.chest.rotation.y += 0.085 * move.side * resisted;
+  } else j.body.position.z -= 0.04 * resisted;
+  j.neck.rotation.x -= 0.058 * resisted;
   if (move.style === 'dual') return pair.pose(j, frame, speed, phase, right, left, weapon, off);
   if (weapon === 'Mace') return macePose(j, frame, speed, right);
   if (move.style === 'maul' || move.cut === 'overhead') {

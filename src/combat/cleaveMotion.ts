@@ -27,6 +27,8 @@ export interface CleaveBeat {
   landed?: boolean;
   /** A paired attack checks the leading hand while the other keeps moving. */
   contactBeat?: number;
+  /** How much of the follow-through the defender is resisting. */
+  resistance?: number;
   /** Share of the high Maul path needed to clear the target. */
   contact?: number;
   close?: number;

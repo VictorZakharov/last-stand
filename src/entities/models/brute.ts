@@ -14,6 +14,7 @@ import type { AnimState, Model } from '../../types';
 import { mulberry } from '../../util';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
+import { balance, balancePose, catchFoot, catchPose } from './reactionPose';
 
 type Variant = 'brute' | 'colossus';
 const VARIANTS: Record<Variant, { skin: number; crack: number; crackI: number; horn: number; metal: number; crystal: number | null; scale: number }> = {
@@ -32,7 +33,7 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
     for (let i = 0; i < links; i++) {
       const first = i === 0 ? '-arm' : '0';
       lines.push(`chain${side}${i}.rx = (${first}) + sin(t * 2.4 - ${i} * 0.6 + ${s}) * 0.1 + move * 0.2`);
-      lines.push(`chain${side}${i}.rz = sin(t * 1.9 - ${i} * 0.5 + ${s}) * 0.08`);
+      lines.push(`chain${side}${i}.rz = sin(t * 1.9 - ${i} * 0.5 + ${s}) * 0.08 + (hitTrail - recoil) * ${0.32 / (1 + i)}`);
     }
   });
   if (orbiters !== null) {
@@ -61,8 +62,8 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       if (action == slam || action == attack) {
         let h = either(actionHit, 0.55)
         let drive = ramp(k, h - 0.16, h)
-        let up = ramp(k, 0, h - 0.2) * (1 - drive * drive)
-        let down = drive * drive * (1 - ramp(k, h + 0.08, 1))
+        let up = attackWeight * ramp(k, 0, h - 0.2) * (1 - drive * drive)
+        let down = attackWeight * drive * drive * (1 - ramp(k, h + 0.08, 1))
         shoulderL.rx += -2.9 * up - 0.9 * down
         shoulderR.rx += -2.9 * up - 0.9 * down
         elbowL.rx += -0.5 * up
@@ -106,8 +107,7 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       spine.rx += -0.15 * hit
     }
     if (recoil > 0) {
-      body.py -= 0.16 * recoil
-      spine.rx += -0.18 * recoil + 0.51 * crush
+      spine.rx += 0.59 * crush
       neck.rx += -0.32 * recoil + 0.67 * crush
       jaw.rx += 0.43 * recoil
       shoulderL.rx += 0.29 * recoil
@@ -117,6 +117,8 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       thighL.rx -= 0.23 * recoil
       thighR.rx -= 0.23 * recoil
       body.py -= 0.13 * crush
+      shoulderL.py -= 0.066 * crush
+      shoulderR.py -= 0.066 * crush
       chest.ry -= 0.76 * twist
       spine.rz += 0.34 * twist
       neck.ry -= 0.29 * twist
@@ -130,7 +132,9 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       kneeL.rx += 0.25 * crush
       kneeR.rx += 0.25 * crush
     }
+    ${balancePose}
     ${script.fallOrLegs(1)}
+    ${catchPose}
     // the molten heart beats; the chains hang down from the swinging arms
     out heat = 3.2 + max(0, sin(t * 2.6)) ** 4 * 3
     ${lines.join('\n')}`;
@@ -289,8 +293,8 @@ export function buildBrute(variant: Variant = 'brute'): Model {
       const k = a.t;
       if (a.name === 'slam' || a.name === 'attack') {
         const h = a.hit ?? 0.55, drive = ramp(k, h - 0.16, h);
-        const up = ramp(k, 0, h - 0.2) * (1 - drive * drive);
-        const down = drive * drive * (1 - ramp(k, h + 0.08, 1));
+        const up = (st.attackWeight ?? 1) * ramp(k, 0, h - 0.2) * (1 - drive * drive);
+        const down = (st.attackWeight ?? 1) * drive * drive * (1 - ramp(k, h + 0.08, 1));
         j.shoulderL.rotation.x += -2.9 * up - 0.9 * down; j.shoulderR.rotation.x += -2.9 * up - 0.9 * down;
         j.elbowL.rotation.x += -0.5 * up; j.elbowR.rotation.x += -0.5 * up;
         j.spine.rotation.x += -0.35 * up + 0.7 * down;
@@ -321,9 +325,8 @@ export function buildBrute(variant: Variant = 'brute'): Model {
     if (st.hit > 0) j.spine.rotation.x += -0.15 * st.hit;
     const recoil = st.recoil ?? 0;
     if (recoil) {
-      j.body.position.y -= 0.16 * recoil;
       const twist = st.twist ?? 0, crush = st.crush ?? 0;
-      j.spine.rotation.x += -0.18 * recoil + 0.51 * crush;
+      j.spine.rotation.x += 0.59 * crush;
       j.neck.rotation.x += -0.32 * recoil + 0.67 * crush;
       jaw.rotation.x += 0.43 * recoil;
       j.shoulderL.rotation.x += 0.29 * recoil;
@@ -335,6 +338,8 @@ export function buildBrute(variant: Variant = 'brute'): Model {
       // A lateral blow takes one shoulder back. An overhead folds the
       // belt and knees instead. Mirror these on the crowd rig above.
       j.body.position.y -= 0.13 * crush;
+      j.shoulderL.position.y -= 0.066 * crush;
+      j.shoulderR.position.y -= 0.066 * crush;
       j.chest.rotation.y -= 0.76 * twist;
       j.spine.rotation.z += 0.34 * twist;
       j.neck.rotation.y -= 0.29 * twist;
@@ -348,13 +353,18 @@ export function buildBrute(variant: Variant = 'brute'): Model {
       j.kneeL.rotation.x += 0.25 * crush;
       j.kneeR.rotation.x += 0.25 * crush;
     }
+    balance(j, st);
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
+    catchFoot(j, st.catchStep);
     // the molten heart beats; the chains hang down from the swinging arms
     heat.emissiveIntensity = 3.2 + Math.max(0, Math.sin(t * 2.6)) ** 4 * 3;
     chains.forEach((list, s) => {
       const sh = s === 0 ? j.shoulderL : j.shoulderR, el = s === 0 ? j.elbowL : j.elbowR;
       const arm = sh.rotation.x + el.rotation.x + j.spine.rotation.x + j.chest.rotation.x;
-      list.forEach((c, i) => { c.rotation.x = (i === 0 ? -arm : 0) + Math.sin(t * 2.4 - i * 0.6 + s) * 0.1 + st.move * 0.2; c.rotation.z = Math.sin(t * 1.9 - i * 0.5 + s) * 0.08; });
+      list.forEach((c, i) => {
+        c.rotation.x = (i === 0 ? -arm : 0) + Math.sin(t * 2.4 - i * 0.6 + s) * 0.1 + st.move * 0.2;
+        c.rotation.z = Math.sin(t * 1.9 - i * 0.5 + s) * 0.08 + ((st.trail ?? 0) - recoil) * (0.32 / (1 + i));
+      });
     });
     if (orbitRing) {
       orbitRing.rotation.y = t * 0.9;

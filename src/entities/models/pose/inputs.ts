@@ -7,7 +7,7 @@ import type { AnimState } from '../../../types';
 export const POSE_INPUTS = [
   't', 'dt', 'phase', 'move', 'hit', 'dead', 'action', 'actionT', 'actionHit',
   'rootScale', 'fromX', 'fromY', 'fromZ', 'facing', 'aim', 'aimX', 'aimY', 'aimZ',
-  'recoil', 'twist', 'crush',
+  'recoil', 'twist', 'crush', 'hitBrace', 'hitLoad', 'hitTrail', 'catchStep', 'hitBack', 'attackWeight',
 ] as const;
 /** where the look's inputs start */
 const LOOK_AT = 9;
@@ -61,4 +61,10 @@ export function writePoseInputs(st: AnimState, row: Float64Array): void {
   row[18] = st.recoil ?? 0;
   row[19] = st.twist ?? 0;
   row[20] = st.crush ?? 0;
+  row[21] = st.brace ?? 0;
+  row[22] = st.load ?? 0;
+  row[23] = st.trail ?? 0;
+  row[24] = st.catchStep ?? 0;
+  row[25] = st.back ?? 0;
+  row[26] = st.attackWeight ?? 1;
 }

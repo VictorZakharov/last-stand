@@ -81,6 +81,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   Time scaling changes the integration step, so kills may land on different frames. Inspect the initial reaction
   and first 1/60 s of drift as well as peak recoil. Check the pose in the recording too.
   Sync the crowd rig before reading head and hands in the model's own frame. A shove alone should measure zero.
+  Compare the first 1/60 s of shoulder travel to the later hip drop. Root tilt measures direction in world space,
+  but can't measure the onset of a planted reaction. Check it against the arc through each separate victim.
   Add `--receive` to start mid-windup. Mace must lose the cast to a slam and start again on held input.
   Sword must finish the same cast through a Husk's hit, with a measurable delay on the swing clock.
 - `cleaveLinks.ts`: `lab cleave --links --quarter --film --canary` runs five held dual attacks with dev time

@@ -2,7 +2,7 @@
 import { warBurst, warCharge } from '../../fx/warriorLight';
 import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { CLEAVE, CLEAVE_STAGGER, PVP } from '../../data/balance';
+import { CLEAVE, CLEAVE_STAGGER, POISE, PVP } from '../../data/balance';
 import { BRAKE } from '../../entities/movement';
 import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
@@ -20,7 +20,7 @@ import { hurtsProps } from '../../net/role';
 import type { Player } from '../../entities/player';
 import type { SkillDef } from '../../types';
 import type { Enemy } from '../../entities/enemy';
-import { release, type Impact } from '../../entities/impact';
+import { Poise, release, type Impact } from '../../entities/impact';
 import { swingOn, swingWay, type Blow } from '../fling';
 import { queryFoeRadius } from '../../world/foeGrid';
 
@@ -38,19 +38,22 @@ interface Swing {
   impact?: Impact;
 }
 const swings = new WeakMap<object, Swing>();
-const steadyUntil = new WeakMap<Enemy, number>();
+const balance = new WeakMap<Enemy, Poise>();
 
-/** Small foes lose their stride on the first hit. A heavy foe keeps its
- *  footing but a finisher can break its windup. Daze also withdraws the
- *  telegraph and reports the interruption through the normal co-op path. */
-function stagger(e: Enemy, player: Player, finish: boolean): void {
+/** Apply pressure only on the player's own confirmed contact. Daze
+ *  withdraws the telegraph and reports the break through co-op. */
+function stagger(e: Enemy, player: Player, finish: boolean, force: number): number {
   if (e.boss || e.hero || e.guard || e.standIn || e.def.dummy || e.dazed || e.frozen ||
-      e.tossed || e.carried || G.time < (steadyUntil.get(e) ?? 0)) return;
+      e.tossed || e.carried) return 0;
   const big = (e.def.heft ?? 1) > (player.cls.knocksUpTo ?? Infinity);
-  if (big && !finish) return;
+  let poise = balance.get(e);
+  if (!poise) balance.set(e, poise = new Poise());
   const tune = CLEAVE_STAGGER;
-  dazeEnemy(e, big ? tune.heavy : finish ? tune.finish : tune.light, player);
-  if (e.dazed > 0) steadyUntil.set(e, G.time + (big ? tune.heavyRecovery : tune.lightRecovery));
+  const rear = !e.inFront(player.pos.x, player.pos.z, Math.PI / 2);
+  const pressure = poise.take(G.time, force * (finish ? POISE.finish : 1) * (rear ? POISE.rear : 1),
+    big ? POISE.heavy : POISE.light, big ? tune.heavyRecovery : tune.lightRecovery);
+  if (pressure === 1) dazeEnemy(e, big ? tune.heavy : finish ? tune.finish : tune.light, player);
+  return pressure;
 }
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
@@ -379,7 +382,11 @@ const skill: InstantSkill = {
           const age = c.t - at;
           const checked = 1 + release(age, c.dur - c.t + age, hold);
           if (c.motion.style === 'dual') action.cleave.contactBeat = checked;
-          else action.cleave.beat = checked;
+          else if (player.gear.weapon === 'Mace' || c.motion.style === 'maul') action.cleave.beat = checked;
+          else action.cleave.beat += 0.18 * (checked - action.cleave.beat);
+          // Momentum compresses the shoulder while the hand is checked.
+          const yieldTime = Math.min(0.125, (c.dur - at) * 0.68);
+          action.cleave.resistance = Math.min(1, hold / 0.045) * Math.sin(Math.PI * Math.min(1, age / yieldTime));
         }
         const e = swing?.foe;
         if (player.gear.weapon === 'Mace' && c.motion.style !== 'dual' && e &&
@@ -411,7 +418,7 @@ const skill: InstantSkill = {
       (heavy ? 0.052 : 0.024) + (great ? 0.023 : 0) + (player.gear.weapon === 'Maul' ? 0.025 : 0);
     action.t = stroke(clamp(k, 0, 2), chop && action.name === 'chop', player.eyes, !!swing?.landed, Math.min(0.38, hold / out));
   },
-  charging(player, _def, _k, dt) {
+  charging(player, def, _k, dt) {
     const c = player.casting!, form = c.form ?? OPEN;
     let swing = swings.get(c.target);
     if (!swing) {
@@ -419,6 +426,11 @@ const skill: InstantSkill = {
       swings.set(c.target, swing);
     }
     const wind = c.t - (c.run ?? 0);
+    const foe = swing.foe;
+    if (foe && wind > 0 && c.fireAt - c.t < 0.16 && c.fireAt > c.t && gapTo(player, foe) <= (def as Def).range
+        && lineClear(player.pos.x, player.pos.z, foe.pos.x, foe.pos.z, 0, 0.85)) {
+      foe.anticipate(player.pos.x, player.pos.z);
+    }
     if (wind > 0 && wind <= dt) {
       if (form === DRIVE || form === WHEEL) warCharge(player, 0xffb343);
       const down = downward(player, form) && player.weaponStyle !== 'dual';
@@ -446,9 +458,10 @@ const skill: InstantSkill = {
     const active = player.casting;
     const paired = player.weaponStyle === 'dual';
     const pause = paired ? (crossed ? 0.027 : 0.014) : chop ? 0.055 : 0.033;
-    const impact = {
-      at: G.time, down: chop, hold: active ? Math.min(Math.max(0, active.dur - active.t) * 0.24, pause) : 0,
-    };
+    const force = maul ? POISE.maul : mace ? POISE.mace : paired ? POISE.dual : player.gear.twoHanded ? POISE.great : POISE.blade;
+    const impact: Impact = { at: G.time, down: chop, hold: 0 };
+    let material: 'stone' | 'armour' | 'body' = 'body';
+    let strongest = -1;
     const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
       knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
       blow: chop ? { dir: { x: Math.sin(facing), z: Math.cos(facing) }, lift: -0.42, at: 0.9, force: 1.22 } : undefined,
@@ -462,11 +475,25 @@ const skill: InstantSkill = {
         if (player.local ? dealt > 0 : !e.invulnerable) {
           const motion = replay && swings.get(replay.target);
           if (motion && (!motion.foe || !motion.foe.alive)) motion.foe = e;
+          // One weapon has one contact clock, even through a pack. Let
+          // the firmest contact drive it, independent of query order.
+          const stone = e.def.model === 'brute';
+          const armoured = e.hero || e.boss || (e.def.heft ?? 1) > 1;
+          const resistance = (stone ? 1.32 : armoured ? 1.1 : 0.72) * (e.alive ? 1 : 0.6);
+          if (resistance > strongest) {
+            strongest = resistance;
+            material = stone ? 'stone' : armoured ? 'armour' : 'body';
+            // Leave the overhead enough of its recovery to clear the
+            // shoulder before the next cut starts across the chest.
+            const budget = active ? Math.max(0, active.dur - active.t) * (chop ? 0.24 : 0.28) : 0;
+            impact.hold = Math.min(budget, pause * (chop ? Math.min(1, resistance) : resistance));
+          }
           if (e.alive && !e.meter && !e.standIn && !e.boss && !e.def.dummy) {
             const windup = e.action;
-            if (dealt > 0) stagger(e, player, form === DRIVE || form === WHEEL);
-            const weight = heavy ? 1 : maul || mace ? 0.87 : paired ? 0.68 : 0.76;
-            e.reel(weight, swing, impact, e.action ? null : windup);
+            const pressure = dealt > 0 ? stagger(e, player, form === DRIVE || form === WHEEL, force) : 0;
+            const weight = (heavy ? 1 : maul || mace ? 0.87 : paired ? 0.68 : 0.76) * (0.88 + 0.22 * pressure);
+            const way = swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
+            e.reel(weight, way, impact, e.action ? null : windup);
           }
         }
         const contact = mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined;
@@ -485,10 +512,11 @@ const skill: InstantSkill = {
       motion.landed = true;
       // The victim recovers in game time. His attacker can be slowed
       // mid-swing, so carry the contact on his own cast clock.
-      if (mace || paired) motion.impact = { ...impact, at: c.t };
+      if (strongest >= 0 && impact.hold) motion.impact = { ...impact, at: c.t };
     }
-    sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : mace ? 'mace' : axe ? 'axe' : undefined);
-    if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded || mace ? 1.28 : 1));
+    sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : mace ? 'mace' : axe ? 'axe' : undefined, material);
+    if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded || mace ? 1.28 : 1),
+      chop ? facing : facing + swing * 0.98);
     if (form !== OPEN || maul) {
       const x = p.x + Math.sin(facing) * 1.45, z = p.z + Math.cos(facing) * 1.45;
       flashFree({ pos: { x, y: player.obj.position.y + 1, z }, color: tint, intensity: heavy ? 7 : 3, distance: 4, life: 0.18 });

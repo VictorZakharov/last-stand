@@ -28,7 +28,8 @@ import { computeStats, gearOf } from '../loot/items';
 import { hollisMoveBonus } from '../game/hollisQuest';
 import { challengeEnergyBonus } from '../game/challengeReward';
 import { combatAllowedAt, inVillageYard, yardBinds, yardDashLen } from '../game/yardBounds';
-import { BLOCK, CLEAVE_HURT, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
+import { BLOCK, CLEAVE_HURT, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, POISE, PVP } from '../data/balance';
+import { Poise } from './impact';
 import { tickFrenzy, unchained } from '../combat/frenzy';
 import { aloftHaste, aloftSlow } from '../combat/aloft';
 import { BOLT_SWAT, bareWarrior, tickFistGuard } from '../combat/boltSwat';
@@ -396,7 +397,7 @@ export class Player {
    *  stagger's pose */
   get staggered(): boolean { return this.guardBroken > G.time || this.stunned || this.seized || this.interrupted; }
   private incoming: (Blow & { at: number }) | null = null;
-  private bracedUntil = -1;
+  private readonly poise = new Poise();
   get interrupted(): boolean {
     return !!this.incoming?.heavy && G.time - this.incoming.at < CLEAVE_HURT.interrupt;
   }
@@ -855,7 +856,7 @@ export class Player {
     this.ward = null;
     this.hitT = 0;
     this.incoming = null;
-    this.bracedUntil = -1;
+    this.poise.reset();
     this.blockCd = 0;
     this.guardBroken = -1;
     this.stunnedUntil = this.stunGraceUntil = -1;
@@ -2143,7 +2144,7 @@ export class Player {
         : move > 0.05 ? 'moving' : 'standing';
       watchBody(this.model.joints, action?.name ?? pose);
     }
-    this.model.kit.u.uHit.value = this.hitT * 0.5;
+    this.model.kit.u.uHit.value = this.hitT * (this.incoming && G.time - this.incoming.at < 0.25 ? 0.18 : 0.5);
     this.model.kit.u.uShine.value = this.eyes ? SHINE.eyes : this.shine;
     const glowAt = this.model.heldGlow;
     const held = glowAt && !this.eyes && !G.arena.hallShown;
@@ -2336,10 +2337,12 @@ export class Player {
     const r = this.resolveHit(amount * glass * (1 + this.frenzy * FRENZY.frail / 100), from);
     if (blow && r.taken > 0 && !r.broke && this.life > 0 && this.cls.id === 'warrior' && this.gear.weapon
         && !this.dash && !this.channel && !this.staggered && (!this.casting || this.casting.skill.def.combo)
-        && G.time >= this.bracedUntil && (blow === 'heavy' || !this.incoming || G.time - this.incoming.at >= CLEAVE_HURT.slowRecovery)) {
+        && (blow === 'heavy' || !this.incoming || G.time - this.incoming.at >= CLEAVE_HURT.slowRecovery)) {
       const angle = from && from.distanceToSquared(this.pos) > 1e-6
         ? Math.atan2(from.x - this.pos.x, from.z - this.pos.z) - this.facing : 0;
-      r.blow = { angle: round2(angle), heavy: blow === 'heavy' };
+      const force = blow === 'heavy' ? POISE.warrior : POISE.strike * (Math.cos(angle) < 0 ? POISE.rear : 1);
+      const pressure = this.poise.take(G.time, force, POISE.warrior, CLEAVE_HURT.brace);
+      if (pressure) r.blow = { angle: round2(angle), heavy: pressure === 1 };
     }
     this.showHit(r);
     if (this.local) {
@@ -2404,7 +2407,6 @@ export class Player {
     if (r.blow && Number.isFinite(r.blow.angle)) {
       this.incoming = { ...r.blow, at: G.time };
       if (r.blow.heavy) {
-        this.bracedUntil = G.time + CLEAVE_HURT.brace;
         this.combo = this.queued = null;
         if (this.casting?.skill.def.combo) this.casting = null;
       }
@@ -2433,14 +2435,14 @@ export class Player {
     floatText(this.pos.x, 2.3, this.pos.z, Math.round(r.taken), 'player', this.local ? '#ff4a3a' : '#ff9a80');
     if (!this.local) return;
     flashHurt(Math.min(0.7, (r.taken / this.stats.maxLife) * 4));
-    addShake(Math.min(0.35, (r.taken / this.stats.maxLife) * 2));
+    addShake(Math.min(0.35, (r.taken / this.stats.maxLife) * 2), r.blow ? this.facing + r.blow.angle + Math.PI : undefined);
     sfx.hurt();
     emit('playerHurt', r.taken);
   }
 
   die(): void {
     this.incoming = null;
-    this.bracedUntil = -1;
+    this.poise.reset();
     this.combo = this.queued = null;
     this.endAim();
     this.life = 0;
