@@ -285,6 +285,33 @@ async function tap(scene: Stand, aim: Vec3, keys: string[] = []) {
   return form;
 }
 
+/** Two bodies fit inside the nominal cone. Only the centre one is
+ *  within the physical arc. Moving the witness inward is the canary. */
+async function reachCheck(lab: Lab, problems: string[], canary: boolean): Promise<string> {
+  const strikes: number[] = [];
+  for (const close of canary ? [false, true] : [false]) {
+    const scene = await stand(lab, 'dual', false, 'Sword', 0);
+    const offset = new Vec3(scene.forward.z, 0, -scene.forward.x);
+    const where = scene.start.clone().addScaledVector(scene.forward, close ? 1.6 : 2.6)
+      .addScaledVector(offset, close ? -1.05 : -2);
+    const witness = lab.spawnFoe('dummy', where);
+    await lab.until(() => !witness.spawning, LIMIT, 'witness never rose');
+    const take = witness.takeDamage.bind(witness);
+    let hits = 0;
+    witness.takeDamage = (amount, info) => {
+      hits++;
+      return take(amount, info);
+    };
+    await tap(scene, scene.ahead);
+    const gain = scene.hero.skillAt('mouse0')?.def.gain;
+    if (scene.blows.length !== 1 || hits !== Number(close) || !gain || scene.hero.energy !== gain * (1 + hits)) {
+      problems.push('wrong contact or Energy with ' + (close ? 'inside' : 'outside') + ' witness');
+    }
+    strikes.push(hits);
+  }
+  return 'Side dummy contacts ' + strikes.join('/') + (canary ? ' (out of reach/in reach)' : ' (out of reach)');
+}
+
 async function breaks(lab: Lab, gear: HeldStyle, problems: string[], weapon?: string) {
   const scene = await stand(lab, gear, false, weapon);
   const empty = scene.start.clone().addScaledVector(scene.forward, -3);
@@ -549,7 +576,10 @@ export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<R
     }
   }
   const first = options.styles[0];
-  if (options.styles.includes('dual')) await previewPairs(lab, problems);
+  if (options.styles.includes('dual')) {
+    await previewPairs(lab, problems);
+    lines.push(await reachCheck(lab, problems, options.canary));
+  }
   if (options.styles.includes('twoHanded') && (!options.weapon || options.weapon === 'Maul')) {
     lines.push(await maulMiss(lab, problems, options.pictures ? moments : undefined));
   }

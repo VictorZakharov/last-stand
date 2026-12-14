@@ -1880,6 +1880,8 @@ export class Player {
     }
     this.tickVitals(dt);
     this.animateBody(dt, t, Math.hypot(r.vx, r.vz));
+    const cast = this.casting;
+    if (cast && !cast.skill.impl.channel && this.obj.visible) cast.skill.impl.followThrough?.(this);
   }
 
   /** A remote player moves (and lies, when down) where its game's reports have it at the moment shown (net/timeline:

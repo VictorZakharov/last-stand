@@ -265,10 +265,18 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
       pictures.push(lab.picture(name + ' side switch +' + (since + 1), ['rightHigh'], [], { distance: 3.5 }));
     }
     if (!c?.fired || c === fired) continue;
+    // The lead edge can reach a second body after crossing the middle
+    // of the swing. Keep aiming through that interval and grade the
+    // actual damage frame. An empty pass must still fail.
+    if (off && !damage.has(order[n]) && c.t < c.fireAt + (c.dur - c.fireAt) * 0.42) continue;
     fired = c;
     if (c.form !== forms[n] || !damage.has(order[n]) || !c.motion || parts[0]?.name !== base || parts[1]?.name !== off
       || (n === 5 && (redirect !== c || age < 4))) {
-      problems.push(name + ' hit ' + (n + 1) + ' form ' + c.form + ' recipients ' + [...damage].join('/') + ' redirect ' + age + 'f');
+      const edge = parts[off && c.motion?.side === -1 ? 1 : 0];
+      const gap = hero.pos.distanceTo(marks[order[n]]) - foes[order[n]].radius;
+      const tip = edge?.tip.clone().add(hero.obj.position).distanceTo(marks[order[n]]);
+      problems.push(name + ' hit ' + (n + 1) + ' form ' + c.form + ' recipients ' + [...damage].join('/')
+        + ' redirect ' + age + 'f, gap ' + gap.toFixed(2) + 'm, tip to base ' + tip?.toFixed(2) + 'm');
     }
     hands.push(off && c.motion?.side === -1 ? 1 : 0);
     hits.push(frame);

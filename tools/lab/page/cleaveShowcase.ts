@@ -361,11 +361,11 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (!i) focus.copy(centre);
     focus.lerp(centre, 1 - 0.88 ** (1 / factor));
     if (i % (options.pictures ? 30 * factor : 2)) continue;
-    const angle = reversal ? 1.76 : options.receive && mace ? -1.82 - 0.55 * t : options.receive ? 1.16 + 0.77 * t
+    const angle = reversal ? 1.03 : options.receive && mace ? -1.82 - 0.55 * t : options.receive ? 1.16 + 0.77 * t
       : dual ? 2.35 - 1.45 * t : mace ? 1.82 + 0.51 * t : heavy ? 2.44 - 1.02 * t : 1.65 + 0.85 * t;
     const distance = options.receive ? mace ? 6.3 : 4.5 : dual ? 6.2 : mace ? 5.6 : heavy ? 6.35 : 6.6;
     const eye = focus.clone().addScaledVector(left, distance * Math.sin(angle)).addScaledVector(forward, distance * Math.cos(angle));
-    eye.y += reversal ? 2.6 : options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
+    eye.y += reversal ? 3.65 : options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
     moments.push(capture(lab, eye, focus, i / 2, controls, options.gameview, options.plain));
   }
   const text = weapon + ' ' + moments[0].tiles[0].width + 'x' + moments[0].tiles[0].height

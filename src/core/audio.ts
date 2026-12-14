@@ -987,6 +987,13 @@ type ContactMaterial = 'stone' | 'armour' | 'body';
 function cleaveBite(heft: Heft, form: number, head?: 'maul' | 'mace' | 'axe', material?: ContactMaterial): void {
   const v = voice(0, 0.3);
   const lane = v.lane(1, Math.random() * 0.4 - 0.2);
+  // A dry splintering tail on an actual hit. Let the first cut die
+  // quickly, then leave the return audible under the next windup.
+  if (!heft && material === 'body') {
+    const back = form === CLEAVE.RETURN;
+    grit(v, back ? 5 : 3, 0.019, back ? 0.095 : 0.056, 670, 3650, 0.23);
+    iron(v, 0.014, 2, back ? 1900 : 1140, back ? 4300 : 2800, 0.052, back ? 0.32 : 0.14, lane);
+  }
   if (!heft && (form === CLEAVE.DRIVE || form === CLEAVE.WHEEL)) {
     smash(v, 0.004, 0.16, 0.055, lane);
     whump(v, 0.009, 0.23, 0.19, lane);

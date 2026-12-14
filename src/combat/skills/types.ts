@@ -50,7 +50,7 @@ export interface InstantSkill extends SkillBase {
   charging?(player: Player, def: SkillDef, k: number, dt: number): void;
   /** A confirmed contact can fire early. Otherwise fireAt consumes the attempt. */
   strike?(player: Player): boolean;
-  /** Remaining contacts of an already fired stroke, without repeating its cost or fire message. */
+  /** Follow a fired stroke or its partner replay after posing, without another cost or fire message. */
   followThrough?(player: Player): void;
   /** a shot's angle above level (rad) at `power` for `target`, which the pose aims the arrow along */
   pitch?(player: Player, def: SkillDef, power: number, target: Vec3): number;

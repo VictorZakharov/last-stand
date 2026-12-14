@@ -3,7 +3,7 @@ import { warBurst, warCharge } from '../../fx/warriorLight';
 import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { CLEAVE, CLEAVE_STAGGER, POISE, PVP } from '../../data/balance';
-import { BRAKE } from '../../entities/movement';
+import { BRAKE, stepVelocity } from '../../entities/movement';
 import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, sweepTime, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { dazeEnemy, hitEnemy } from '../damage';
@@ -43,7 +43,9 @@ interface Swing {
   confirmed?: boolean;
   pass?: BladePass;
   released?: boolean;
+  pending?: Contact[];
   planted?: boolean;
+  refit?: boolean;
   sweep?: { side: number; start: number; phase: number; tight?: boolean };
 }
 const swings = new WeakMap<object, Swing>();
@@ -127,7 +129,7 @@ function ahead(player: Player, angle: number, reach: number, steering = false): 
   nearby.length = 0;
   queryFoeRadius(p.x, p.z, reach, nearby);
   for (const e of nearby) {
-    if (!e.alive || e.ally || e.invulnerable || e.spawning) continue;
+    if (!e.alive || e.ally || e.invulnerable || e.spawning || e.concealed) continue;
     const gap = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) - e.radius;
     const off = angleBetween(angle, bearing(player, e.pos));
     const pointed = !steering && (player.aimFoe === e || Math.hypot(e.pos.x - player.aim.x, e.pos.z - player.aim.z) < e.radius);
@@ -188,6 +190,33 @@ function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | u
   return stride(hi, carry, top, load, wind);
 }
 
+/** A redirect during the run can spend the last stride braking on
+ *  the old heading. Before drawing back, predict the actual closing
+ *  speed through the windup. Allow at most one more running step.
+ *  Never wait at rest, repeat the extension or slow an active cut. */
+function fitRedirect(p: Player, swing: Swing, foe: Enemy, angle: number): void {
+  const c = p.casting!, run = c.run ?? 0;
+  if (!swing.refit || c.t >= run || c.t + G.dt < run) return;
+  swing.refit = false;
+  const x = Math.sin(angle), z = Math.cos(angle);
+  const velocity = { x: p.vel.x, z: p.vel.z };
+  if (x * velocity.x + z * velocity.z < 1 || Math.abs(turnTo(p, angle)) > pushAngle(p)) return;
+  const wind = c.fireAt - c.t, speed = pace(p);
+  const closing = clamp(-foe.vel.x * x - foe.vel.z * z, 0, foe.speed);
+  let gap = gapTo(p, foe) - stopShort(p), time = 0;
+  while (gap > 0 && time < wind + 0.14) {
+    const dt = Math.min(1 / 60, wind + 0.14 - time);
+    const want = Math.min(speed, (gap + 0.15) * 4);
+    stepVelocity(velocity, { x: x * want, z: z * want }, dt);
+    gap -= (velocity.x * x + velocity.z * z + closing) * dt;
+    time += dt;
+  }
+  const extra = Math.max(0, time - wind);
+  c.run = run + extra;
+  c.fireAt += extra;
+  c.dur += extra;
+}
+
 /** A chase can end early when the aim changes, a foe closes in or the
  *  player brakes against a crowd. Spend only the approach time still
  *  needed. Preserve the whole attack and recovery, including its sound. */
@@ -244,7 +273,7 @@ function stepAround(p: Player, foe: Enemy, angle: number, room: number, side: nu
 function crowded(foe: Enemy): boolean {
   nearby.length = 0;
   queryFoeRadius(foe.pos.x, foe.pos.z, 2.15, nearby);
-  const tight = nearby.some(e => e !== foe && e.alive && !e.ally && !e.spawning && !e.buried && !e.tossed
+  const tight = nearby.some(e => e !== foe && e.alive && !e.ally && !e.concealed && !e.spawning && !e.buried && !e.tossed
     && !e.carried && Math.hypot(e.pos.x - foe.pos.x, e.pos.z - foe.pos.z) < 1.45 + e.radius + foe.radius);
   nearby.length = 0;
   return tight;
@@ -326,6 +355,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
     if (foe !== swing.foe) {
       swing.track = undefined;
+      swing.refit = c.motion?.style === 'dual';
       swing.sweep = undefined;
     }
     swing.foe = foe;
@@ -343,6 +373,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     if (state) state.step = undefined;
     return;
   }
+  if (!c.fired && swing.refit) fitRedirect(p, swing, foe, angle);
   if (viewMode() === 'top' && stepThrough(p, swing, foe, angle, goal)) return;
   if (c.fired) rotateInto(p, turnTo(p, angle), G.dt);
   // Brake on the old line. Launch when the new foot can land on its own side of the hips.
@@ -559,7 +590,14 @@ const skill: InstantSkill = {
   },
   followThrough(player) {
     const c = player.casting!, swing = swings.get(c.target);
-    if (swing?.pass && swing.released && sampleCut(player)) deliver(player, c.skill.def, c.form, true);
+    if (!swing || c.motion?.style !== 'dual') return;
+    if (c.replay && !c.fired) {
+      // The partner's pose may reach the victim just before the fire
+      // message. Keep only visual contacts until the swing is confirmed.
+      if (sampleCut(player) && swing.pass?.contacts.length) (swing.pending ??= []).push(...swing.pass.contacts);
+    } else if (swing.pass && (c.replay || swing.released) && sampleCut(player)) {
+      deliver(player, c.skill.def, c.form, true);
+    }
   },
   pose(player, _def, action) {
     const c = player.casting!, swing = swings.get(c.target);
@@ -704,7 +742,8 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   let material: 'stone' | 'armour' | 'body' = 'body';
   let strongest = -1;
   const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
-    contacts: stroke?.pass?.contacts, follow,
+    contacts: paired ? (!player.local && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [] : undefined,
+    follow,
     knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
     blow: chop ? { dir: { x: Math.sin(facing), z: Math.cos(facing) }, lift: -0.42, at: 0.9, force: 1.22 } : undefined,
     meets(e) {
