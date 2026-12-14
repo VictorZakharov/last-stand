@@ -19,6 +19,7 @@ import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
+import { clearMace, meetMace } from './macePose';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTufts, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
@@ -3852,7 +3853,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (!fp && two && twoHold.k > 0 && st.dead < 0) holdInChest(ARM_R, twoHold.at, twoHold.dir, twoHold.pole, twoHold.k, twoHold.flat, twoHold.flatK);
     if (!fp && a?.cleave && st.dead < 0) {
       // When the crossed blades pass, let each forearm carry its own roll.
-      const align = offHeld ? 0 : smooth(ramp(a.cleave.beat, 0.35, 0.92)) * (1 - smooth(ramp(a.cleave.beat, 1.2, 1.75)));
+      const align = offHeld || held?.group.name === 'Mace' ? 0
+        : smooth(ramp(a.cleave.beat, 0.35, 0.92)) * (1 - smooth(ramp(a.cleave.beat, 1.2, 1.75)));
+      if (a.cleave.surface) meetMace(j, a.cleave, cutR);
       holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
       if (offHeld) holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, 1, cutL.flat, align);
     }
@@ -4466,6 +4469,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         if (_hw1.y - groundHeight(feet.x, feet.z) > HIGH_ON[0] * root.scale.x) chopStuck = t;
       }
     }
+
+    if (a?.cleave?.surface && st.dead < 0) clearMace(j, a.cleave, grip);
 
     // a two-hander: the left hand follows the grip wherever the right arm takes the weapon, and lets go
     // where it can't reach (a pose that flings the arms apart), the arm easing back to the pose's own

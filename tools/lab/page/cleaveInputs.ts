@@ -31,7 +31,7 @@ export class CleaveInputs {
     if (c) {
       const form = c.form ?? 0;
       this.form = Math.min(form + 1, 3);
-      this.step = [this.weapon === 'Maul' ? 'Slam' : 'Opening cut', 'Return',
+      this.step = [this.weapon === 'Maul' ? 'Slam' : this.weapon === 'Mace' ? 'Opening blow' : 'Opening cut', 'Return',
         this.weapon === 'Sword' ? 'Crossing blades' : 'Overhead', 'Turning sweep'][form];
     } else if (!input.m0) {
       this.form = 0;

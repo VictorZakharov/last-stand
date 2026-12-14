@@ -7,6 +7,7 @@ import { finishOf } from '../../combat/cleaveMotion';
 import { clamp, lerp, smooth } from '../../util';
 import type { Joints } from './rig';
 import { curve, type Keys } from './motion';
+import { macePose } from './macePose';
 
 const ease = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
 
@@ -113,6 +114,20 @@ const cycle = [...weave.slice(-2).map(([t, ...p]) => [t - 6, ...p]), ...weave,
   ...weave.slice(0, 2).map(([t, ...p]) => [t + 6, ...p])];
 const tracks: Keys[] = weave[0].slice(1).map((_, i) => cycle.map(row => [row[0], row[i + 1]] as const));
 
+// A sweep or a reversal has two passes on different planes. The high
+// hand clears the shoulder first. The low hand unfolds underneath it
+// as he transfers his weight to the outside leg. Same columns as weave.
+const fan = [
+  [0.24, -0.35, -0.18, 0.02, 0.06, -0.42, 0.27, 0.31, -0.88, 1.08,   0.23,-0.20,0.32,-0.54,-0.28],
+  [0.56, -0.78, -0.27, 0.05, 0.11, -0.48, 0.34, 0.22, -1.53, 0.75,   0.17,-0.26,0.38,-0.87,-0.32],
+  [0.79, -0.51, -0.16, 0.14, 0.14, -0.47, 0.25, 0.42, -1.01, 0.42,   0.09,-0.29,0.39,-1.02,-0.24],
+  [1,     0.06,  0.08, 0.23, 0.15, -0.15, 0.17, 0.60,  0.05, 0.31,   0.04,-0.32,0.43,-0.90,-0.10],
+  [1.25,  0.53,  0.24, 0.26, 0.14,  0.08, 0.22, 0.42,  0.99, 0.34,   0.16,-0.24,0.57,-0.80, 0.05],
+  [1.51,  0.78,  0.19, 0.17, 0.09,  0.04, 0.29, 0.32,  1.09, 0.80,   0.43,-0.11,0.42, 0.38, 0.36],
+  [1.76,  0.53,  0.06, 0.11, 0.06, -0.12, 0.12, 0.37,  0.45, 0.61,   0.54, 0.03,0.23, 1.09, 0.51],
+];
+const sweep: Keys[] = tracks.map((_, i) => fan.map(row => [row[0], row[i + 1]] as const));
+
 // A redirect can repeat a hand or replace the crossing finish with a
 // sweep. Start in the actual outgoing guard in that case, on either side.
 export class PairedCut {
@@ -131,17 +146,23 @@ export class PairedCut {
     this.sign = sign;
   }
 
-  pose(j: Joints, frame: CleaveBeat, speed: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
+  pose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
     const { start, sign, mirror, from } = this;
     const { beat, move } = frame;
+    const wide = move.cut === 'wheel' || move.cut === 'reverse';
+    const turning = wide ? ease(beat, 0, 0.58) * (1 - ease(beat, 1.38, 2)) : 0;
+    const arc = turning * move.side;
+    const travel = speed * frame.enter * (1 - frame.drive);
     const weight = from === start && mirror === 1 ? 1 : ease(beat, 0, 0.76);
     const at = (i: number, t: number, swap = i, flip = 1) => {
       const target = curve(tracks[i], start + t);
       return weight === 1 ? target : lerp(flip * curve(tracks[swap], from + t), target, weight);
     };
-    const yaw = (lead: number) => sign * at(0, beat + lead, 0, mirror);
+    const yaw = (lead: number) => (1 - turning) * sign * at(0, beat + lead, 0, mirror) * 1.08
+      + arc * curve(sweep[0], beat + lead);
     const hip = yaw(0.14) * 0.31 * (1 - speed * 0.6), shoulder = yaw(0.045) * 0.69;
-    const bank = sign * at(1, beat, 1, mirror), bend = at(2, beat);
+    const bank = (1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat);
+    const bend = lerp(at(2, beat), curve(sweep[2], beat), turning);
     const brace = 1 - speed * 0.65;
     j.hips.rotation.y += hip;
     j.spine.rotation.y += shoulder * 0.34;
@@ -150,27 +171,34 @@ export class PairedCut {
     j.chest.rotation.z += bank;
     j.neck.rotation.y += -0.73 * (hip + shoulder) + clamp(frame.next, -1, 1) * ease(beat, 1, 1.55) * 0.28;
     j.neck.rotation.x -= bend * 0.6;
-    j.body.position.x += yaw(0.1) * 0.18 * brace;
-    j.body.position.y -= at(3, beat) * brace;
-    j.body.position.z += bend * 0.54 * brace;
+    j.body.position.x += yaw(0.1) * 0.21 * brace;
+    j.body.position.y -= lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) * brace;
+    j.body.position.z += bend * 0.78 * brace;
     const hand = (grip: CutGrip, arm: number, base?: string) => {
       const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
       const t = handBeat(beat, base);
-      const wide = move.cut === 'wheel' || move.cut === 'reverse';
-      const lift = wide && arm === -move.side ? 0.19 * Math.sin(Math.PI * beat / 2) : 0;
-      grip.set(sign * at(i, t, old, mirror), at(i + 1, t, old + 1) + lift, at(i + 2, t, old + 2),
-        sign * at(i + 3, t, old + 3, mirror), at(i + 4, t, old + 4) - lift, -arm * 0.54, arm);
+      const slot = arm === -move.side ? 4 : 9;
+      const part = (n: number, lateral = false) => {
+        const p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
+        if (!turning) return p;
+        return lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1), turning);
+      };
+      // On a run the hands trade height with the stride. They open
+      // apart before the crossing finish, one elbow leading the other.
+      const swing = travel * arm * Math.sin(phase);
+      const open = start === 4 ? ease(beat, 0, 0.51) * (1 - ease(beat, 0.51, 1)) : 0;
+      grip.set(part(0, true) + arm * 0.13 * open, part(1) + 0.11 * swing, part(2) - open * 0.11 + 0.08 * swing,
+        part(3, true) + arm * open * 0.63, part(4) - 0.26 * swing - open * (arm === sign ? 0.75 : 0.08), -arm * 0.54, arm);
     };
     hand(right, -1, weapon);
     hand(left, 1, off);
   }
 }
 
-/** Time at the grip. Let an axe accelerate into the cut and carry on.
- *  A mace checks at contact before the elbow draws it back. */
+/** Let heavier heads lag the hand and catch up through contact. */
 function handBeat(t: number, weapon?: string): number {
   if (weapon === 'Axe') return t - 0.09 * Math.sin(Math.PI * t);
-  if (weapon === 'Mace' && t > 1) return 1 + (t - 1) ** 1.6;
+  if (weapon === 'Mace') return t - 0.11 * Math.sin(Math.PI * t);
   return t;
 }
 
@@ -314,7 +342,8 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   const stride = speed * enter * (1 - drive);
   j.chest.rotation.y += 0.17 * stride * Math.sin(phase);
   j.chest.rotation.x += 0.1 * stride * Math.cos(phase);
-  if (move.style === 'dual') return pair.pose(j, frame, speed, right, left, weapon, off);
+  if (move.style === 'dual') return pair.pose(j, frame, speed, phase, right, left, weapon, off);
+  if (weapon === 'Mace') return macePose(j, frame, speed, right);
   if (move.style === 'maul' || move.cut === 'overhead') {
     return overheadLoop(j, frame, speed, right);
   }
@@ -344,7 +373,7 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   const bend = (0.12 + (travel ? 0.15 : 0.06)) * through * low + 0.13 * (1 - drive) * enter;
   j.spine.rotation.x += bend;
   j.neck.rotation.x -= bend * 0.6;
-  const slope = weapon === 'Axe' ? 0.4 : weapon === 'Mace' ? 0.12 : spec.plane;
+  const slope = weapon === 'Axe' ? 0.4 : spec.plane;
   const plane = wide && !reverse ? 0.04 : rising ? -Math.abs(slope) : slope;
   j.chest.rotation.z += side * plane * through;
   j.spine.rotation.z -= (cut === 'cross' ? 0.19 : 0.085) * side * through;
@@ -357,7 +386,7 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   // Keep the long axe haft clear of the breastplate as the lower hand
   // changes sides. Tucking the upper fist in made the other let go.
   const guard = move.style === 'greataxe' ? 0.405 : heavy && !rising ? 0.32 : 0.37;
-  const out = lerp(guard, spec.reach - (weapon === 'Mace' ? 0.09 : 0), reach);
+  const out = lerp(guard, spec.reach, reach);
   const round = edge * (heavy ? 0.8 : 1);
   const drop = finishOf(move).high ? 1 : -1;
   const initial = from ? (from.high ? 0.14 : heavy ? -0.085 : -0.18) : 0;

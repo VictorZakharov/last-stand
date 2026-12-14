@@ -979,7 +979,7 @@ function cleaveSwing(lead: number, heft: Heft, way: number): void {
 
 /** Rending Cleave biting: the blow's weight, the blade's steel on armour and bone, a tear. A great weapon's is a
  *  heavier, duller blow; a light blade's a sharp one. */
-function cleaveBite(heft: Heft, form: number, head?: 'maul' | 'axe'): void {
+function cleaveBite(heft: Heft, form: number, head?: 'maul' | 'mace' | 'axe'): void {
   const v = voice(0, 0.3);
   const lane = v.lane(1, Math.random() * 0.4 - 0.2);
   crack(v, 0, [0.2, 0.24, 0.28][heft], lane, 2000);
@@ -989,6 +989,10 @@ function cleaveBite(heft: Heft, form: number, head?: 'maul' | 'axe'): void {
     whump(v, 0, 0.32, 0.38);
     rumble(v, 0.018, 0.23, 0.47);
     crunch(v, 0.048, 0.22, 0.22, lane);
+  } else if (head === 'mace') {
+    whump(v, 0.004, 0.24, 0.22);
+    crunch(v, 0.024, 0.18, 0.15, lane);
+    bronze(v, 318, 0.045, 0.22, lane, 0.008);
   } else {
     bronze(v, [665, 438, 292][heft] * (form === CLEAVE.RETURN ? 1.35 : 1), 0.068, 0.54, lane, 0.009);
     if (head === 'axe') iron(v, 0.012, 4, 810, 4300, 0.18, 0.42, crossing(v, 0.65, -0.65, 0, 0.16));
@@ -2189,7 +2193,7 @@ export const sfx = {
   clang: guard(() => { if (throttle('clang', 60)) return; noise({ dur: 0.15, freq: 3200, q: 3, gain: 0.14 }); tone({ freq: 1180, to: 900, dur: 0.18, type: 'triangle', gain: 0.04 }); tone({ freq: 220, to: 110, dur: 0.12, type: 'square', gain: 0.04 }); }),
   /** Rending Cleave swung, the blade passing `lead` s on, sweeping `way` (+1 right to left) */
   cleave: guard((lead: number, heft: Heft, way: number) => { if (throttle('cleave', 70)) return; cleaveSwing(lead, heft, way); }),
-  cleaveBite: guard((heft: Heft, form: number = 0, head?: 'maul' | 'axe') => { if (throttle('cleaveBite', 60)) return; cleaveBite(heft, form, head); }),
+  cleaveBite: guard((heft: Heft, form: number = 0, head?: 'maul' | 'mace' | 'axe') => { if (throttle('cleaveBite', 60)) return; cleaveBite(heft, form, head); }),
   /** Twin Fangs cast: its lunge and its two cuts, `first` s on and `apart` s after */
   fangs: guard((first: number, apart: number) => { fangs(first, apart); }),
   /** a fang biting: the right blade's (0) or the left's (1) */

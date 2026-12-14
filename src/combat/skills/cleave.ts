@@ -95,9 +95,9 @@ function styleOf(player: Player): Style {
 
 /** Fit the step to the target's near edge at contact. A charging foe covers
  *  part of the distance itself. Shorten the same trajectory to intercept it. */
-const STOP_SHORT = 1.65;
+const stopShort = (p: Player) => p.gear.weapon === 'Mace' && p.weaponStyle !== 'dual' ? 1.43 : 1.65;
 function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | undefined {
-  const distance = gapTo(p, foe) - STOP_SHORT;
+  const distance = gapTo(p, foe) - stopShort(p);
   if (distance < 0.28 || p.dash || p.rooted) return;
   const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
   const closing = clamp(-foe.vel.x * x - foe.vel.z * z, 0, foe.speed), top = pace(p);
@@ -124,7 +124,7 @@ function trimApproach(p: Player, swing: Swing, changed: boolean): void {
   const stalled = facing && p.vel.lengthSq() < 0.4 ** 2 && c.t > (swing.track?.load ?? 0);
   swing.blocked = stalled ? (swing.blocked ?? 0) + G.dt : 0;
   const blocked = swing.blocked > 0.15;
-  if (!changed && !blocked && foe && gapTo(p, foe) > STOP_SHORT + 0.28) return;
+  if (!changed && !blocked && foe && gapTo(p, foe) > stopShort(p) + 0.28) return;
   const wind = c.fireAt - run;
   const load = Math.max(0, (turn - pushAngle(p)) / TURN_RATE);
   const track = changed && foe && !blocked ? approach(p, foe, load, wind) : undefined;
@@ -199,11 +199,12 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     goal.set(0, 0, 0);
     return;
   }
-  let room = gapTo(p, foe) - 1.5;
+  const reach = stopShort(p), brakeAt = reach - 0.15;
+  let room = gapTo(p, foe) - brakeAt;
   if (yardBinds()) room = Math.min(room, yardDashLen(p.pos.x, p.pos.z, x, z));
   if (room < 0.28) return;
   const track = !c.fired && swing.track;
-  const desired = track ? strideSpeed(track, c.t, room + 1.5 - STOP_SHORT, pace(p)) : pace(p);
+  const desired = track ? strideSpeed(track, c.t, room + brakeAt - reach, pace(p)) : pace(p);
   const speed = Math.min(desired, Math.sqrt(2 * BRAKE * room), room * 4);
   if (speed > goal.length()) {
     const way = stepAround(p, foe, angle, room, swing.side);
@@ -357,6 +358,10 @@ const skill: InstantSkill = {
         if (c.motion.style === 'dual') action.name = 'swing';
         action.cleave.landed = !!swing?.landed;
         const e = swing?.foe;
+        if (player.gear.weapon === 'Mace' && c.motion.style !== 'dual' && e &&
+          (c.fired ? swing.landed : e.alive && !e.invulnerable)) {
+          action.cleave.surface = { x: e.pos.x, y: e.worldY, z: e.pos.z, r: e.radius, height: e.height };
+        }
         if (c.motion.style === 'maul' && swing && e) {
           // Keep the surface through the rebound even if a kill removes
           // the target or steering has already turned to the next one.
@@ -406,6 +411,9 @@ const skill: InstantSkill = {
     const facing = player.facing, p = player.pos, swing = player.casting?.motion?.side ?? player.model.swing ?? 1;
     const maul = player.gear.weapon === 'Maul', axe = player.gear.weapon === 'Greataxe';
     const crossed = form === DRIVE && player.weaponStyle === 'dual';
+    const mace = player.weaponStyle !== 'dual' ? player.gear.weapon === 'Mace'
+      : crossed ? player.gear.weapon === 'Mace' || player.gear.offWeapon === 'Mace'
+      : (swing > 0 ? player.gear.weapon : player.gear.offWeapon) === 'Mace';
     const chop = downward(player, form) && !crossed, heavy = chop || crossed || form === WHEEL;
     // The first part of the turning arc crosses the old line, before the weapon reaches the new target.
     const middle = form === WHEEL ? facing - swing * 0.32 : facing;
@@ -421,14 +429,14 @@ const skill: InstantSkill = {
       scale: () => cut.damage,
       dealt(amount) { if (amount > 0) landed++; },
       mark(e, _k, dealt) {
-        if (maul && (player.local ? dealt > 0 : !e.invulnerable)) {
+        if ((maul || mace) && (player.local ? dealt > 0 : !e.invulnerable)) {
           const motion = replay && swings.get(replay.target);
           if (motion && (!motion.foe || !motion.foe.alive)) motion.foe = e;
-          if (e.alive && !e.meter) e.reel(chop ? 1 : 0.7, swing);
+          if (e.alive && !e.meter) e.reel(maul ? chop ? 1 : 0.7 : heavy ? 0.9 : 0.66, swing);
         }
         const y = e.worldY + e.height * (chop ? maul ? 0.94 : 0.84 : 0.55);
         const flank = chop ? 0 : -swing * 0.74;
-        const point = maul ? { x: e.pos.x + (Math.cos(facing) * flank - Math.sin(facing) * 0.6) * e.radius,
+        const point = maul || mace ? { x: e.pos.x + (Math.cos(facing) * flank - Math.sin(facing) * 0.6) * e.radius,
           z: e.pos.z - (Math.sin(facing) * flank + Math.cos(facing) * 0.6) * e.radius } : e.pos;
         warBurst('steel', point, tint, heavy ? 1.45 : 0.9, facing + swing * 0.85, y);
         if (crossed) warBurst('steel', e.pos, 0x71deff, 1.3, facing - swing * 0.85, y + 0.09);
@@ -438,8 +446,8 @@ const skill: InstantSkill = {
     if (player.local ? !landed : !hits) return;
     const c = player.casting, motion = c && swings.get(c.target);
     if (motion) motion.landed = true;
-    sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : axe ? 'axe' : undefined);
-    if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded ? 1.28 : 1));
+    sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : mace ? 'mace' : axe ? 'axe' : undefined);
+    if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded || mace ? 1.28 : 1));
     if (form !== OPEN || maul) {
       const x = p.x + Math.sin(facing) * 1.45, z = p.z + Math.cos(facing) * 1.45;
       flashFree({ pos: { x, y: player.obj.position.y + 1, z }, color: tint, intensity: heavy ? 7 : 3, distance: 4, life: 0.18 });

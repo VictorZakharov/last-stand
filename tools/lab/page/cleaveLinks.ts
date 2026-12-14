@@ -7,7 +7,21 @@ import { strikingParts } from './cleaveTurns';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi';
 
-interface Sample { yaw: number; tips: Vec3[] }
+interface Sample { yaw: number; tips: Vec3[]; head: Vec3; body: Vec3 }
+
+// Sample the approach to damage, independently of how fast the weapon
+// moves later in recovery. A fast hand after a tap used to pass the test.
+function impact(path: Sample[], at: number, dt: number) {
+  const n = Math.round(0.05 / dt);
+  const a = path[at - n], b = path[at], c = path[at + n];
+  const speed = a.head.distanceTo(b.head) / (n * dt);
+  const out = b.head.distanceTo(c.head) / (n * dt);
+  const turn = Math.abs(b.yaw - a.yaw) * 180 / Math.PI;
+  const weight = b.body.distanceTo(path[at - 2 * n].body);
+  const text = speed.toFixed(1) + ' m/s in, ' + out.toFixed(1) + ' m/s out, '
+    + turn.toFixed(1) + '° turn, ' + Math.round(weight * 100) + ' cm transfer';
+  return { text, fault: !(speed > 9 && weight > 0.08 && out > 1.5 && out < speed) };
+}
 
 function handoff(path: Sample[], at: number, dt: number) {
   const radius = Math.round(0.05 / dt);
@@ -27,7 +41,10 @@ function handoff(path: Sample[], at: number, dt: number) {
 export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
   const weapon = options.weapon ?? 'Sword', controls = new CleaveInputs(weapon);
   if (options.film) await lab.showOn({ width: 960, height: 540, ratio: 1 });
-  const s = await stand(lab, 'dual', false, weapon, 0);
+  const gear = weapon === 'Mace' ? options.styles.length === 1 ? options.styles[0] : 'oneHanded' : 'dual';
+  if (gear !== 'oneHanded' && gear !== 'shield' && gear !== 'dual') throw new Error('choose oneHanded, shield or dual');
+  const pair = gear === 'dual';
+  const s = await stand(lab, gear, false, weapon, 0);
   const focus = s.start.clone().addScaledVector(s.forward, 0.52);
   focus.y = s.hero.obj.position.y + 0.86;
   const eye = focus.clone().addScaledVector(s.forward, 1.63)
@@ -40,18 +57,20 @@ export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
   try {
     time.scale = 1 / factor;
     let blades = lab.model.swung?.slice(), cast = s.hero.casting;
-    for (let i = 0; i < 108 * factor; i++) {
-      const before = s.blows.length, m0 = before < 5;
+    for (let i = 0; i < (pair ? 108 : 96) * factor; i++) {
+      const before = s.blows.length, m0 = before < (pair ? 5 : 3);
       await s.step(s.ahead, m0);
       if (s.hero.casting && s.hero.casting !== cast) {
         cast = s.hero.casting;
         starts.push(i);
       }
       if (lab.model.swung?.length) blades = lab.model.swung.slice();
-      const tips = strikingParts(lab, blades).map(p => p.tip);
-      if (cast && tips.length !== 2) throw new Error('missing paired blades');
+      const parts = strikingParts(lab, blades), tips = parts.map(p => p.tip);
+      if (cast && (tips.length !== (pair ? 2 : 1) || parts[0].name !== weapon)) throw new Error('wrong loadout');
+      const head = parts[0]?.hand.clone().lerp(parts[0].tip, 0.65 / 0.74) ?? new Vec3();
+      const body = lab.joints.body.getWorldPosition(new Vec3()).sub(s.hero.obj.position);
       const front = new Vec3(0, 0, 1).transformDirection(lab.joints.chest.matrixWorld);
-      path.push({ tips, yaw: Math.atan2(front.x * s.forward.z - front.z * s.forward.x, front.dot(s.forward)) });
+      path.push({ tips, head, body, yaw: Math.atan2(front.x * s.forward.z - front.z * s.forward.x, front.dot(s.forward)) });
       if (options.film) {
         controls.read(i, { aim: s.ahead, m0 }, lab, before < s.blows.length);
         if (!(i % 2)) moments.push(capture(lab, eye, focus, i / 2, controls));
@@ -60,9 +79,22 @@ export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
   } finally {
     time.scale = scale;
   }
-  lines.push('dual ' + 1 / factor + 'x starts ' + starts.join('/') + ', contacts ' + s.blows.map(b => b.frame - 1).join('/'));
-  if (starts.length !== 5 || s.blows.length !== 5) problems.push('expected five consecutive attacks');
-  for (const at of starts.slice(1)) {
+  lines.push(gear + ' ' + weapon + ' ' + 1 / factor + 'x starts ' + starts.join('/') + ', contacts ' + s.blows.map(b => b.frame - 1).join('/'));
+  const count = pair ? 5 : 3;
+  if (starts.length !== count || s.blows.length !== count) problems.push('expected ' + count + ' consecutive attacks');
+  if (s.hips.length) problems.push(s.hips[0]);
+  for (const at of pair ? starts.slice(1) : s.blows.map(b => b.frame - 1)) {
+    if (!pair) {
+      const hit = impact(path, at, dt);
+      lines.push(at + 'f ' + hit.text);
+      if (hit.fault) problems.push('weak blow at ' + at);
+      if (options.canary) {
+        const tap = path.slice();
+        tap.fill(path[at], at - 3 * factor, at);
+        if (!impact(tap, at, dt).fault) problems.push('missed tap');
+      }
+      continue;
+    }
     const link = handoff(path, at, dt);
     const line = at + 'f ' + link.text;
     lines.push(line);

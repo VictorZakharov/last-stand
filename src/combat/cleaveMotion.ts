@@ -28,6 +28,8 @@ export interface CleaveBeat {
   /** Share of the high Maul path needed to clear the target. */
   contact?: number;
   close?: number;
+  /** Near surface for the Mace's short reach, in world metres. */
+  surface?: { x: number; y: number; z: number; r: number; height: number };
 }
 
 export function chooseMove(style: Style, form: number, turn: number, distance: number, retreat: boolean, from?: Finish): CleaveMove {
