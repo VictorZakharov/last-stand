@@ -211,7 +211,8 @@ export function chessPiece(k: Kind, white: boolean): Node {
   } else if (k === 'n') {
     // The mane dominates the near rank. Keep Odo's gold and silver distinct
     // even when just the back of a knight is visible.
-    knightHead(at, mat, skin?.jewels ? mat : chessWood(white ? 0xd2aa78 : 0x53301e), inset);
+    const mane = skin?.jewels || skin?.owner === 'home' ? mat : chessWood(white ? 0xeace9d : 0x422828);
+    knightHead(at, mat, mane, inset, skin?.jewels ? skin.frame : W.dark);
   } else if (k === 'b') {
     // Carry the diagonal around to the back so the player can read both mitres.
     part(at, mitreSlit(grain), inset);

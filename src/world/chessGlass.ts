@@ -2,6 +2,7 @@
 import { Node, Vec3, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { part, turned } from './decorKit';
+import { carving, mountKnight } from './chessKnight';
 import type { Kind } from '../chess/rules';
 
 export function glassPiece(at: Node, kind: Kind, clear: Material, stain: Material): void {
@@ -37,29 +38,9 @@ export function glassPiece(at: Node, kind: Kind, clear: Material, stain: Materia
     bead(stain, h + 8, 4.4, 5.1);
     thread(stain, h + 4.3, 6.35, 0.62);
   } else if (kind === 'n') {
-    // A swan on a glass knop, its long S neck drawn up from the breast.
-    bead(clear, h + 5, 7, 6);
-    bead(stain, h + 12, 9, 6).scale.z = 1.45;
-    const path = [[0, 12], [8, 15], [10, 22], [6, 30], [8, 36], [12, 36]];
-    part(at, shapes.tube(new shapes.CatmullRom3(path.map(([z, y]) => new Vec3(0, (h + y) / 1000, z / 1000))),
-      22, 0.0024, 10), clear);
-    bead(stain, h + 36, 3.6, 3.4, 12);
-    thread(stain, h + 5, 6.9, 0.63);
-    bead(clear, h + 35, 1.6, 1.2, 16.5).scale.z = 2.1;
-    for (const s of [-1, 1]) {
-      bead(clear, h + 36.9, 0.9, 0.9, 13.4).position.x = s * 0.003;
-      const wing = bead(clear, h + 15, 3.5, 5.4, -3);
-      wing.position.x = s * 0.006;
-      wing.scale.z = 3.4;
-      wing.rotation.x = 0.38;
-      // Trails of coloured glass combed through the raised wing.
-      for (let i = 0; i < 3; i++) {
-        const plume = bead(stain, h + 13.5 + 2.4 * i, 1.25, 1.15, -5 - i);
-        plume.position.x = s * (0.0089 - i * 0.00045);
-        plume.scale.z = 7;
-        plume.rotation.x = 0.25 + 0.17 * i;
-      }
-    }
+    bead(clear, h + 4, 7, 5);
+    thread(stain, h + 4, 6.9, 0.63);
+    swan(at, h, clear, stain);
   } else if (kind === 'r') {
     // Flared gallery around a recessed well, with a clear lip catching
     // light in the notches between the six rounded battlements.
@@ -123,4 +104,50 @@ export function glassPiece(at: Node, kind: Kind, clear: Material, stain: Materia
       bead(stain, h + 26.6, 2.25);
     }
   }
+}
+
+// A lampworked swan. Turn each section across the neck as it doubles
+// back, narrowing at the nape and drawing the head down into the bill.
+function swan(at: Node, h: number, clear: Material, stain: Material): void {
+  const bird = new Node();
+  bird.position.y = h / 1000;
+  part(bird, carving([
+    [0, 18, -18, 0, 0], [0, 15, -14, 2.7, 2.2], [0, 12, -9, 6.2, 4.4],
+    [0, 11.5, -3, 8.5, 6], [0, 12, 3, 8.3, 6.6], [0, 13, 8, 6.5, 6],
+    [0, 14, 11.5, 4.2, 4.3], [0, 15, 13, 0, 0],
+  ], 20, Math.PI / 2), stain);
+  part(bird, carving([
+    [0, 13, 6, 4, 3.8, 0.54], [0, 15, 7.9, 4.75, 4.7, 0.32], [0, 18, 8.7, 4, 4.5],
+    [0, 21, 8.1, 3.1, 3.6, -0.39], [0, 24, 6.2, 2.5, 2.9, -0.64],
+    [0, 27, 3.8, 2.2, 2.4, -0.64], [0, 30, 2.2, 2, 2.1, -0.3],
+    [0, 32.6, 1.9, 1.94, 2, 0.08], [0, 33.9, 2.15, 1.96, 2, 0.32], [0, 35, 2.75, 2, 2, 0.58],
+    [0, 36, 3.55, 2.1, 2, 0.88], [0, 36.6, 4.4, 2.2, 2.1, 1.05], [0, 37.25, 6.5, 2.65, 2.65, 1.46],
+    [0, 37.3, 8.6, 3.2, 3.1, 1.73], [0, 36.5, 10.5, 3, 2.7, 2],
+    [0, 35.4, 12, 2, 1.65, 2.15], [0, 34.8, 13.2, 0, 0, 2.15],
+  ], 16), clear);
+  part(bird, carving([
+    [0, 36.4, 11, 2, 2.2], [0, 35.7, 12.5, 1.8, 1.9], [0, 34, 14, 1.45, 1.18],
+    [0, 32.4, 16.7, 1.25, 0.82], [0, 31.9, 17.5, 0, 0],
+  ], 12, 2.2), stain);
+  for (const s of [-1, 1]) {
+    part(bird, shapes.sphere(0.00068, 10, 6), stain, [0.00288 * s, 0.03735, 0.0099]);
+    // Raised wings with three overlapping quills. The coloured ribs
+    // follow the curve of each feather all the way to its lifted tip.
+    for (let i = 0; i < 3; i++) {
+      const x = s * (8.2 - i * 0.65), y = 12 + 2.7 * i, tip = 17.5 + 3.85 * i;
+      part(bird, carving([
+        [0.49 * x, tip, -18 + i, 0, 0], [0.63 * x, tip - 1.2, -17 + i, 0.85, 1.05],
+        [0.8 * x, tip - 2.7, -15 + i, 1.4, 1.85], [0.94 * x, tip - 3.8, -12.5 + i, 1.87, 2.25],
+        [x, y + 1.65, -9, 2.05, 2.8], [x, y + 0.8, -4, 2.2, 3.25],
+        [0.95 * x, y, 0, 2.2, 3.5], [0.78 * x, y - 0.1, 4, 1.9, 3],
+        [0.59 * x, y - 0.7, 6, 1.35, 2], [0.36 * x, y - 1.3, 8, 0, 0],
+      ], 12, Math.PI / 2), clear);
+      const rib = [[0.7 * x, tip - 1.45, -16.5 + i], [0.94 * x + s * 1.7, tip - 3.8, -12.5 + i],
+        [x + s * 1.94, y + 1.65, -9], [x + s * 2.1, y + 0.7, -4], [0.95 * x + s * 2.1, y, 0],
+        [0.78 * x + s * 1.55, y - 0.25, 4], [0.62 * x, y - 0.5, 6]];
+      const curve = new shapes.CatmullRom3(rib.map(p => new Vec3(p[0], p[1], p[2]).multiplyScalar(0.001)));
+      part(bird, shapes.tube(curve, 12, 0.00051, 6), stain);
+    }
+  }
+  mountKnight(at, bird, 0.56);
 }

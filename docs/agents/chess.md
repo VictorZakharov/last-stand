@@ -10,12 +10,16 @@ Paths here are relative to `src/world/`. The rules and matches are covered in
   Even a fraction of a millimetre inside, they nearly vanish through the short rook and pawn stems.
 - `chessFinish.ts` supplies the window reflections absent under the Homestead stair. The black pieces used
   to lose their contours against the dark squares. `polishPiece` maps the pane by the assembled normals
-  after `mergeChildren`. Only the ebony uses those UVs at home. Preserve the mane's wood grain and ivory.
-- `chessKnight.ts` turns the carved head slightly within the foot so the ears, muzzle and swept mane read
-  from the seat. Keep all parts direct children for the merge and Odo's reflection UVs.
+  after `mergeChildren`. Only the ebony uses those UVs at home, including the horse's crest and mane.
+- `chessKnight.ts` turns the carved horse and glass swan slightly within the foot to show their profiles
+  from the seat. Keep all parts direct children for the merge and Odo's reflection UVs. Each section's
+  optional angle is the tilt of its normal from +Y toward +Z, in radians, for the swan's curved neck.
 - `chessPieces.ts` builds Staunton pieces with 25 to 31 mm feet for 46 mm squares. The bishops show the cut
   from both seats. `chessWood` multiplies the bow grain's roughness. The near candle in `houses/tavern.ts`
   already gets a boost in `rooms.ts`. Check the a-file and near rank for glare in Detail with `lab ui --states chess`.
+- `chessSkins.ts` paints the glass reflections into the panes. Keep the field satin under the lamps.
+  At 0.21 roughness the library lamp bloomed across the e- and f-pawns. Check the opening position
+  looking down from White as well as the close-up, where only the rim caught it.
 
 ## Board and movement
 

@@ -32,7 +32,7 @@ export function lustre(tint: number, glass = false) {
     ctx.fillStyle = spot;
     ctx.fillRect(x - 13, 21, 26, 26);
   }
-  const mat = enamel(c, tint, glass ? 0.57 : 0.36, 0.17);
+  const mat = enamel(c, tint, glass ? 0.45 : 0.32, glass ? 0.31 : 0.35);
   mat.emissive.set(tint);
   mat.metalness = glass ? 0.16 : 0.78;
   mat.transparent = glass;

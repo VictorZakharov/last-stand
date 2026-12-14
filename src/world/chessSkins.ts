@@ -23,7 +23,7 @@ export function chessSkin(): Finish | undefined {
 
 function finish(owner: Owner) {
   if (owner === 'home') {
-    const lacquer = (color: number) => new LitMaterial({ color, roughness: 0.23, metalness: 0.09 });
+    const lacquer = (color: number) => new LitMaterial({ color, roughness: 0.39, metalness: 0.09 });
     const c = canvasOf(512), ctx = ctx2d(c);
     for (let i = 0; i < 64; i++) {
       const x = i % 8, y = Math.floor(i / 8);
@@ -38,7 +38,7 @@ function finish(owner: Owner) {
       field, border: null, jewels: null };
   }
   const glass = owner === 'hollis';
-  const polished = (color: number) => new LitMaterial({ color, metalness: 0.56, roughness: 0.2 });
+  const polished = (color: number) => new LitMaterial({ color, metalness: 0.4, roughness: 0.42 });
   return {
     owner, trim: polished(glass ? 0xbcd7ee : 0xe3ab45),
     frame: polished(glass ? 0x304659 : 0x53271a),
@@ -101,7 +101,11 @@ function tiles(glass: boolean) {
     }
     ctx.restore();
   }
-  return enamel(c, 0x9ebaff, 0.52, 0.21);
+  // The pane gradients carry the reflection. A sharp second image of the
+  // room lamp here blooms across several files in the seated view.
+  const field = enamel(c, 0x9ebaff, 0.44, 0.65);
+  field.metalness = 0.05;
+  return field;
 }
 
 // One repeat between neighbouring coordinates. Alternating boxwood and ebony points set into a lozenge.
@@ -137,7 +141,7 @@ function marquetry() {
     ctx.lineTo(5, 12);
     ctx.fill();
   }
-  return enamel(c, 0xffdfac, 0.22, 0.32);
+  return enamel(c, 0xffdfac, 0.19, 0.52);
 }
 
 export function setInlays(board: Node, skin: Finish, pitch: number, mid: number, top: number): void {
