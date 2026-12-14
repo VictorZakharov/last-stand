@@ -499,7 +499,7 @@ const SW_ROLL = Math.PI / 2, SW_BACK = 0.75, FANG_ROLL = -0.8;
  *  pulled the lower grip out of reach), the palm up on a forehand and down on a backhand so the edge leads; the
  *  trunk's turn sweeps it wide. (Keyed by the right arm's turns, the arm swung 90 degrees each way: the lower grip
  *  went out of the left arm's reach and back through the chest, and the left hand let go of it on every swing.) */
-const SW2_ROUND = 0.75, SW2_OUT = 0.47, SW2_IN = 0.32, SW2_LOW = -0.12, SW2_HIGH = 0.15, SW2_LEAD = 2, SW2_LEVEL = 0.5, SW2_RISE = 0.9;
+const SW2_ROUND = 0.64, SW2_OUT = 0.47, SW2_IN = 0.32, SW2_LOW = -0.12, SW2_HIGH = 0.15, SW2_LEAD = 2, SW2_LEVEL = 0.5, SW2_RISE = 0.9;
 const SW2_POLE = new Vec3(-0.5, -1, -0.2);
 /** the edge leads through the cut, and past it the wrists roll back over (the swing's turn, `SW_TIP`, rad: easing off
  *  from the first to none at the second). Led with the edge to the end of the follow-through, the forearm was asked to
