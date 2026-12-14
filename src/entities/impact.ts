@@ -20,9 +20,9 @@ export function release(age: number, remaining: number, hold: number): number {
  *  over the planted feet. The body rises more slowly than it went down. */
 export function reaction(age: number, hit: Impact): number {
   const t = age - hit.hold;
-  if (t <= 0) return 0.76;
-  const sink = hit.down ? 0.065 : 0.045;
-  if (t < sink) return 1 - 0.24 * (1 - t / sink) ** 2;
-  const rise = Math.min(1, (t - sink) / (hit.down ? 0.29 : 0.23));
+  if (t <= 0) return 0.62;
+  const sink = hit.down ? 0.092 : 0.078;
+  if (t < sink) return 1 - 0.38 * (1 - t / sink) ** 2;
+  const rise = Math.min(1, (t - sink) / (hit.down ? 0.27 : 0.21));
   return 1 - rise * rise * (3 - 2 * rise);
 }

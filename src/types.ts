@@ -694,6 +694,8 @@ export interface AnimState {
   lean?: number;
   action: ActionState | null;
   hit: number;
+  /** Incoming blow in the hero's frame, aged on the simulation clock. */
+  flinch?: { age: number; angle: number; heavy: boolean };
   /** Weight taken on the knees and shoulders by a heavy impact. */
   recoil?: number;
   /** Signed turn and downward compression during a paired hit. */

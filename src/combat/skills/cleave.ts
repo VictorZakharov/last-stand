@@ -2,11 +2,11 @@
 import { warBurst, warCharge } from '../../fx/warriorLight';
 import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { CLEAVE, PVP } from '../../data/balance';
+import { CLEAVE, CLEAVE_STAGGER, PVP } from '../../data/balance';
 import { BRAKE } from '../../entities/movement';
 import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
-import { hitEnemy } from '../damage';
+import { dazeEnemy, hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
 import { flashFree } from '../../fx/lights';
 import { lineClear } from '../../world/navigation';
@@ -38,6 +38,20 @@ interface Swing {
   impact?: Impact;
 }
 const swings = new WeakMap<object, Swing>();
+const steadyUntil = new WeakMap<Enemy, number>();
+
+/** Small foes lose their stride on the first hit. A heavy foe keeps its
+ *  footing but a finisher can break its windup. Daze also withdraws the
+ *  telegraph and reports the interruption through the normal co-op path. */
+function stagger(e: Enemy, player: Player, finish: boolean): void {
+  if (e.boss || e.hero || e.guard || e.standIn || e.def.dummy || e.dazed || e.frozen ||
+      e.tossed || e.carried || G.time < (steadyUntil.get(e) ?? 0)) return;
+  const big = (e.def.heft ?? 1) > (player.cls.knocksUpTo ?? Infinity);
+  if (big && !finish) return;
+  const tune = CLEAVE_STAGGER;
+  dazeEnemy(e, big ? tune.heavy : finish ? tune.finish : tune.light, player);
+  if (e.dazed > 0) steadyUntil.set(e, G.time + (big ? tune.heavyRecovery : tune.lightRecovery));
+}
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
 // The pelvis can turn at 10 rad/s. Give the support leg time to change over before
@@ -362,7 +376,7 @@ const skill: InstantSkill = {
         action.cleave.landed = !!swing?.landed;
         if (swing?.impact) {
           const { at, hold } = swing.impact;
-          const age = G.time - at;
+          const age = c.t - at;
           const checked = 1 + release(age, c.dur - c.t + age, hold);
           if (c.motion.style === 'dual') action.cleave.contactBeat = checked;
           else action.cleave.beat = checked;
@@ -432,9 +446,9 @@ const skill: InstantSkill = {
     const active = player.casting;
     const paired = player.weaponStyle === 'dual';
     const pause = paired ? (crossed ? 0.027 : 0.014) : chop ? 0.055 : 0.033;
-    const impact = (mace || paired) && active ? {
-      at: G.time, down: chop, hold: Math.min(Math.max(0, active.dur - active.t) * 0.24, pause),
-    } : undefined;
+    const impact = {
+      at: G.time, down: chop, hold: active ? Math.min(Math.max(0, active.dur - active.t) * 0.24, pause) : 0,
+    };
     const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
       knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
       blow: chop ? { dir: { x: Math.sin(facing), z: Math.cos(facing) }, lift: -0.42, at: 0.9, force: 1.22 } : undefined,
@@ -445,11 +459,15 @@ const skill: InstantSkill = {
       scale: () => cut.damage,
       dealt(amount) { if (amount > 0) landed++; },
       mark(e, _k, dealt) {
-        if ((maul || mace || paired) && (player.local ? dealt > 0 : !e.invulnerable)) {
+        if (player.local ? dealt > 0 : !e.invulnerable) {
           const motion = replay && swings.get(replay.target);
           if (motion && (!motion.foe || !motion.foe.alive)) motion.foe = e;
-          const weight = maul ? (chop ? 1 : 0.7) : paired ? (crossed ? 0.76 : 0.48) : heavy ? 0.9 : 0.66;
-          if (e.alive && !e.meter) e.reel(weight, swing, impact);
+          if (e.alive && !e.meter && !e.standIn && !e.boss && !e.def.dummy) {
+            const windup = e.action;
+            if (dealt > 0) stagger(e, player, form === DRIVE || form === WHEEL);
+            const weight = heavy ? 1 : maul || mace ? 0.87 : paired ? 0.68 : 0.76;
+            e.reel(weight, swing, impact, e.action ? null : windup);
+          }
         }
         const contact = mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined;
         const y = contact?.y ?? e.worldY + e.height * (chop ? maul ? 0.94 : 0.84 : 0.55);
@@ -463,9 +481,11 @@ const skill: InstantSkill = {
     });
     if (player.local ? !landed : !hits) return;
     const c = player.casting, motion = c && swings.get(c.target);
-    if (motion) {
+    if (motion && c) {
       motion.landed = true;
-      motion.impact = impact;
+      // The victim recovers in game time. His attacker can be slowed
+      // mid-swing, so carry the contact on his own cast clock.
+      if (mace || paired) motion.impact = { ...impact, at: c.t };
     }
     sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : mace ? 'mace' : axe ? 'axe' : undefined);
     if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded || mace ? 1.28 : 1));

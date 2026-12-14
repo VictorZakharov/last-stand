@@ -3,6 +3,7 @@
 // the very same take at half-second intervals before recording it in full.
 import { G } from '../../../src/state';
 import { time } from '../../../src/dev/index';
+import { syncCrowdUnder } from '../../../src/engine/crowd';
 import { render, showOverlays, showPanels } from '../../../src/core/renderer';
 import type { CleaveOptions } from './cleave';
 import type { Lab, Pictured, Report } from './lab';
@@ -94,14 +95,30 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const hero = lab.player;
   hero.place(at(5, 0), lane.facing);
   bindKnown('cleave');
-  const pack = dual ? [[10, 0], [11, -2], [12, 2], [2, 0], [1, -2], [14, 0]]
+  const pack = options.receive ? [[mace ? 7.6 : 6.38, 0]]
+    : dual ? [[10, 0], [11, -2], [12, 2], [2, 0], [1, -2], [14, 0]]
     : heavy ? [[10, 0]] : [[10, 0], [10, -2], [11, 2], [13, 0], [14, 3]];
   const foes = pack.map(([z, x], i) => lab.spawnFoe(heavy && !i || !dual && i === 3 ? 'brute' : 'husk', at(z, x)));
+  if (options.receive) foes[0].cd = 0;
   await lab.until(() => foes.every(f => !f.spawning), 180, 'no live pack');
+  if (options.receive) {
+    hero.guardUntil = 0;
+    await lab.until(() => !!foes[0].action, 120, 'no incoming attack');
+  }
   const moments: Pictured[] = [], hits: number[] = [];
   const focus = hero.pos.clone().addScaledVector(forward, 1);
   const faults = new Map<string, string>();
   const rolls: number[] = [];
+  // Compare actual joints in the body's frame. A shove across the
+  // arena, a white flash or tipping the entire model must score zero.
+  const jointsOf = (f: typeof foes[number]) => {
+    const j = f.hasRig && f.model.joints;
+    if (!j) return [];
+    syncCrowdUnder(f.model.root);
+    return [j.head, j.handL, j.handR].map(node => j.root.worldToLocal(node.getWorldPosition(new Vec3())));
+  };
+  const responses: { start: number; index: number; before: Vec3[]; head: number; hand: number }[] = [];
+  let cancelled = 0, staggered = 0;
   const impacts: { gap: number; deepest: number; recoil: number; frame: number; first: number;
     start: number; at: Vec3; creep: number; roll: number }[] = [];
   const controls = new CleaveInputs(weapon, options.quarter);
@@ -116,15 +133,22 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const run = keysFor(forward), strafe = keysFor(left);
   let victim = foes[0];
   let queued = hero.casting, tap = -20;
+  let held = false, hurt = -1, resumed = -1, lost = 0, dip = 0;
+  let incomingCast = hero.casting;
+  const heroHead = () => lab.joints.root.worldToLocal(lab.joints.head.getWorldPosition(new Vec3()));
+  let beforeHead = heroHead();
   time.scale = 1 / factor;
   for (let i = 0; i < end; i++) {
     await advance(i);
     const living = foes.filter(f => f.alive);
     if (!victim.alive && living.length) victim = living.sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
     const lives = foes.map(f => f.life);
-    if (dual && hits.length === 2 && foes[3].alive) victim = foes[3];
+    const winding = foes.map(f => f.action?.name === 'slam' && f.action.events.some(event => !event.done));
+    const before = foes.map(f => f.alive ? jointsOf(f) : []);
+    const steady = foes.map(f => !f.dazed);
+    if (dual && hits.length === 2 && foes[3]?.alive) victim = foes[3];
     aim.lerp(victim.pos, 1 - 0.55 ** (1 / factor));
-    const keys = i < 16 * factor && !heavy ? run : !dual && !heavy && hits.length === 2 ? strafe : [];
+    const keys = options.receive ? [] : i < 16 * factor && !heavy ? run : !dual && !heavy && hits.length === 2 ? strafe : [];
     // Queue each Greataxe hit with a separate press. The two other
     // takes keep the button down continuously until the last foe falls.
     const c = hero.casting;
@@ -133,12 +157,51 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       queued = c;
     }
     const input = { aim, m0: living.length > 0 && (dual || heavy ? i >= 9 * factor : i - tap < 9 * factor), keys };
+    const start = c?.t ?? 0;
+    if (options.receive) {
+      const f = foes[0];
+      if (f.action && f.def.windup - f.action.t <= (mace ? 0.14 : 0.08)) held = true;
+      input.m0 = held && f.alive;
+      if (hurt < 0) beforeHead = heroHead();
+    }
     await lab.step(1, () => input);
+    if (options.receive) {
+      if (hurt < 0 && hero.life < hero.stats.maxLife) {
+        hurt = i;
+        incomingCast = c;
+        if (!c || c.fired || (mace ? !hero.interrupted || !!hero.casting : hero.casting !== c)) {
+          faults.set('exchange', 'blow failed to catch the windup');
+        }
+      }
+      if (hurt >= 0 && i - hurt <= 12 * factor) {
+        dip = Math.max(dip, beforeHead.distanceTo(heroHead()));
+        if (c && c === incomingCast) lost += Math.max(0, G.dt - (c.t - start));
+      }
+      if (hurt >= 0 && resumed < 0 && hero.casting && hero.casting !== incomingCast) resumed = i;
+    }
     for (const b of breaches(measureBody(lab.joints, hands), 5)) {
       if (!faults.has(b.name)) faults.set(b.name, b.name + ' ' + b.by.toFixed(1) + '° at ' + i + 'f');
     }
     const contact = foes.some((f, n) => f.life < lives[n]);
     if (contact) hits.push(i);
+    if (contact && (dual || mace)) foes.forEach((f, n) => {
+      if (f.life >= lives[n] || !f.alive) return;
+      if (f.dazed && steady[n]) {
+        staggered++;
+        if (winding[n] && !f.action) cancelled++;
+      }
+      responses.push({ start: i, index: n, before: before[n], head: 0, hand: 0 });
+    });
+    for (const r of responses) {
+      const f = foes[r.index];
+      if (i - r.start > 6 * factor || !f.alive) continue;
+      const now = jointsOf(f);
+      if (!now.length) continue;
+      // A packed foe may only have borrowed its live skeleton on contact.
+      if (!r.before.length) { r.before = now; continue; }
+      r.head = Math.max(r.head, now[0].distanceTo(r.before[0]));
+      r.hand = Math.max(r.hand, now[1].distanceTo(r.before[1]), now[2].distanceTo(r.before[2]));
+    }
     if (dual && contact) {
       foes.forEach((f, n) => {
         if (f.life < lives[n] && f.alive && f.hasRig) rolls.push(f.model.root.rotation.z);
@@ -173,18 +236,18 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (!i) focus.copy(centre);
     focus.lerp(centre, 1 - 0.88 ** (1 / factor));
     if (i % (options.pictures ? 30 * factor : 2)) continue;
-    const angle = dual ? 2.35 - 1.45 * t : mace ? 1.82 + 0.51 * t : heavy ? 2.44 - 1.02 * t : 1.65 + 0.85 * t;
-    const distance = dual ? 6.2 : mace ? 5.6 : heavy ? 6.35 : 6.6;
+    const angle = options.receive ? 1.16 + 0.77 * t : dual ? 2.35 - 1.45 * t : mace ? 1.82 + 0.51 * t : heavy ? 2.44 - 1.02 * t : 1.65 + 0.85 * t;
+    const distance = options.receive ? mace ? 6.3 : 4.5 : dual ? 6.2 : mace ? 5.6 : heavy ? 6.35 : 6.6;
     const eye = focus.clone().addScaledVector(left, distance * Math.sin(angle)).addScaledVector(forward, distance * Math.cos(angle));
-    eye.y += dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
+    eye.y += options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
     moments.push(capture(lab, eye, focus, i / 2, controls, options.gameview));
   }
   const text = weapon + ' ' + moments[0].tiles[0].width + 'x' + moments[0].tiles[0].height
     + ', contacts at ' + 60 * factor + ' Hz ' + hits.join('/') + ', kills ' + foes.filter(f => !f.alive).length + ' ' + [...faults.values()].join(', ');
-  const problems = hits.length < 3 || !hero.alive ? ['incomplete fight'] : [];
+  const problems = hits.length < (options.receive && dual ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
   problems.push(...faults.values());
   const reacts = (values: number[]) => values.length >= 2 && values.every(v => Math.abs(v) > 0.02);
-  if (dual && !reacts(rolls)) problems.push('missing dual response on contact');
+  if (dual && !options.receive && !reacts(rolls)) problems.push('missing dual response on contact');
   if (dual && options.canary && reacts([0.05, 0])) problems.push('missed inert target');
   if (heavy && impacts.length < 2) problems.push('missing surviving Brute hits');
   const caught = (gap: number, deepest: number, recoil: number) => gap <= 0.28 && deepest > -0.19 && recoil > 0.055;
@@ -200,5 +263,35 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   if (mace && options.canary && (coupled(0, 0.1, 0) || coupled(0.1, 0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
   if (dual) report.push('surviving contacts, roll (rad) ' + rolls.map(r => r.toFixed(2)).join('/'));
+  if (mace || dual) {
+    report.push(staggered + ' staggers, ' + cancelled + ' slams interrupted, head/hand cm within 100 ms '
+      + responses.map(r => Math.round(r.head * 100) + '/' + Math.round(r.hand * 100)).join(' '));
+    if (!staggered || (mace && !options.receive && !cancelled)) problems.push('missing stagger or slam interruption');
+    const visible = (head: number, hand: number) => head > 0.08 && hand > 0.14;
+    if (!responses.length || responses.some(r => !visible(r.head, r.hand))) problems.push('rigid victim');
+    if (options.canary && visible(0, 0)) problems.push('missed rigid victim');
+  }
+  if (options.receive) {
+    const resume = (resumed - hurt) / (60 * factor);
+    report.push('incoming at ' + hurt + 'f, head motion ' + Math.round(100 * dip) + ' cm, lost '
+      + Math.round(lost * 1000) + ' ms, next cast after ' + Math.round(1000 * resume) + ' ms');
+    const answered = (motion: number, delay: number, next: number) => motion > (mace ? 0.13 : 0.06)
+      && (mace ? next >= 0.30 && next < 0.4 : delay > 0.03 && delay < 0.09);
+    if (hurt < 0 || !incomingCast || incomingCast.fired === mace || hits[0] <= hurt
+        || !answered(dip, lost, resume)) problems.push('bad interruption or slow');
+    if (options.canary && (answered(0, lost, resume) || answered(dip, 0, 0))) problems.push('missed inert hero');
+    // After the last picture, try a fully absorbed blow and two more
+    // on the same frame. Only the first unguarded one may take time.
+    if (options.canary) {
+      const strike = () => hero.takeDamage(1, 'physical', foes[0].pos, mace ? 'heavy' : 'light');
+      hero.ward = { amount: 100, t: 1 };
+      const saved = strike();
+      hero.ward = null;
+      const first = strike(), second = strike();
+      if (!saved?.absorbed || saved.blow || !first?.blow || !second?.taken || second.blow) {
+        problems.push('ward or repeat-hit protection failed');
+      }
+    }
+  }
   return { text: [text, ...report].join('\n'), problems, moments };
 }

@@ -291,15 +291,20 @@ export class Enemy {
    *  strikes what's in its reach, and takes `ROOTED.taken` more from every hit (combat/damage.ts) */
   rooted = 0;
   hitT = 0;
-  private recoilAt = -1;
+  private interrupted: AnimState['action'] = null;
   private impact?: Impact;
   private recoilSide = 0;
   private recoilWeight = 0;
 
-  /** Visual response only. Keep the foe's attack and its telegraph on time. */
-  reel(weight: number, side: number, impact?: Impact): void {
+  /** The pre-baked crowd walk has no reaction joints. Reserve a live
+   *  rig for the short recovery, respecting the per-frame pool budget. */
+  reel(weight: number, side: number, impact: Impact, stopped: EnemyAction | null): void {
+    if (this.pooled) this.ensureRig();
     this.impact = impact;
-    this.recoilAt = G.time;
+    // Keep only the raised pose, never the cancelled action's events.
+    this.interrupted = stopped && (stopped.name === 'slam' || stopped.name === 'attack')
+      && stopped.events.some(event => !event.done)
+      ? { name: stopped.name, t: stopped.t / stopped.dur, hit: this.hitShare(stopped.name) } : null;
     this.recoilWeight = weight;
     this.recoilSide = side;
   }
@@ -1191,7 +1196,8 @@ export class Enemy {
 
     if (this.pooled) {
       const wantsLive = this.corpse !== null || (!this.spawning && this.alive && this.deadT < 0 && (
-        isFeaturedLive(this.id) || !!this.carried?.grip || !!this.tossed || !!this.goneTo || this.forming > 0 || this.ducked > 0
+        isFeaturedLive(this.id) || (this.impact && G.time - this.impact.at < 0.42)
+        || !!this.carried?.grip || !!this.tossed || !!this.goneTo || this.forming > 0 || this.ducked > 0
       ));
       if (!wantsLive || !this.ensureRig()) {
         if (this.rig) {
@@ -1253,15 +1259,13 @@ export class Enemy {
       }
     }
     // (thrown, tipped back about its own side as it flies: turned first, then tipped)
-    const age = G.time - this.recoilAt;
-    const recoil = age < 0 || this.tossed || this.frozen || !this.alive ? 0
-      : this.impact ? this.recoilWeight * reaction(age, this.impact)
-      : age >= 0.36 ? 0
-      : this.recoilWeight * Math.min(1, age / 0.065) * (1 - Math.max(0, age - 0.065) / 0.295) ** 2;
+    const age = this.impact ? G.time - this.impact.at : Infinity;
+    const recoil = this.impact && age >= 0 && age < 0.42 && !this.tossed && !this.frozen && this.alive
+      ? this.recoilWeight * reaction(age, this.impact) : 0;
     const twist = this.impact && !this.impact.down ? recoil * this.recoilSide : 0;
     const crush = this.impact?.down ? recoil : 0;
-    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.115 * recoil + 0.21 * crush, this.facing,
-      0.085 * (recoil - crush) * this.recoilSide + 0.04 * twist, 'YXZ');
+    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.20 * recoil + 0.34 * crush, this.facing,
+      0.21 * twist, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
     crowdFar(this.rig ? this.rig.crowdBody : this, camDist);
     // the leg IK only where its feet are seen: in view and (on Low) near the player
@@ -1292,7 +1296,9 @@ export class Enemy {
     const st: AnimState = {
       t, dt, phase: this.phase, move,
       // (from the data, so a co-op guest's copy has it too)
-      action: this.action ? { name: this.action.name, t: Math.min(1, this.action.t / this.action.dur), hit: this.hitShare(this.action.name) } : null,
+      action: this.action ? { name: this.action.name, t: Math.min(1, this.action.t / this.action.dur), hit: this.hitShare(this.action.name) }
+        : this.interrupted && recoil && age < 0.18
+          ? { ...this.interrupted, t: this.interrupted.t * (1 - smooth(age / 0.18)) } : null,
       hit: this.hitT, recoil, twist, crush, dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
       kindle: this.brain.kindle,
     };

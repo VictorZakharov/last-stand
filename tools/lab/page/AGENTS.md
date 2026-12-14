@@ -80,6 +80,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   Use `--quarter` to run the actual fight on the dev clock at 0.25× and `--gameview` for the player's camera.
   Time scaling changes the integration step, so kills may land on different frames. Inspect the initial reaction
   and first 1/60 s of drift as well as peak recoil. Check the pose in the recording too.
+  Sync the crowd rig before reading head and hands in the model's own frame. A shove alone should measure zero.
+  Add `--receive` to start mid-windup. Mace must lose the cast to a slam and start again on held input.
+  Sword must finish the same cast through a Husk's hit, with a measurable delay on the swing clock.
 - `cleaveLinks.ts`: `lab cleave --links --quarter --film --canary` runs five held dual attacks with dev time
   at 0.25× and records a silent 30 fps take. Omit `--quarter` for real time or `--film` for numbers alone.
   Watch the two physical tips and the angle of the chest within 50 ms either side of each new cast. Per-action

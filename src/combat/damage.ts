@@ -222,7 +222,11 @@ export function hurtPlayer(
   const s = p.stats;
   const reduce = type === 'physical' ? s.armor : s.resist;
   // (held by a partner's vines, he takes more: `Player.snare`)
-  const r = p.takeDamage(amount * (1 - reduce / 100) * (1 + p.snaredShare), type, from);
+  // Only direct blows can break a chain. A pool ticking underfoot can't.
+  const attack = by?.attack;
+  const blow = attack === 'slam' || attack === 'crush' ? 'heavy'
+    : attack === 'strike' || attack === 'bolt' ? 'light' : undefined;
+  const r = p.takeDamage(amount * (1 - reduce / 100) * (1 + p.snaredShare), type, from, blow);
   if (r && r.taken > 0) by?.foe?.revealOnDamage();
   if (r) logSink?.({ dealt: false, by, type, armor: amount * reduce / 100, r });
   // (a blow that reached him builds a stack of his Frenzy whatever it dealt, blocked, warded or none: combat/frenzy.ts)

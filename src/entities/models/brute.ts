@@ -60,14 +60,15 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       let k = actionT
       if (action == slam || action == attack) {
         let h = either(actionHit, 0.55)
-        let up = ramp(k, 0, h - 0.12) * (1 - ramp(k, h - 0.1, h))
-        let down = ramp(k, h - 0.1, h) * (1 - ramp(k, h + 0.08, 1))
+        let drive = ramp(k, h - 0.16, h)
+        let up = ramp(k, 0, h - 0.2) * (1 - drive * drive)
+        let down = drive * drive * (1 - ramp(k, h + 0.08, 1))
         shoulderL.rx += -2.9 * up - 0.9 * down
         shoulderR.rx += -2.9 * up - 0.9 * down
         elbowL.rx += -0.5 * up
         elbowR.rx += -0.5 * up
         spine.rx += -0.35 * up + 0.7 * down
-        body.py += -0.12 * down
+        body.py -= 0.21 * down
         kneeL.rx += 0.5 * down
         kneeR.rx += 0.5 * down
         thighL.rx += -0.4 * down
@@ -106,20 +107,25 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
     }
     if (recoil > 0) {
       body.py -= 0.16 * recoil
-      spine.rx += 0.24 * recoil
-      neck.rx += 0.26 * recoil
-      shoulderL.rx += 0.34 * recoil
-      shoulderR.rx += 0.34 * recoil
+      spine.rx += -0.18 * recoil + 0.51 * crush
+      neck.rx += -0.32 * recoil + 0.67 * crush
+      jaw.rx += 0.43 * recoil
+      shoulderL.rx += 0.29 * recoil
+      shoulderR.rx += 0.29 * recoil
       kneeL.rx += 0.45 * recoil
       kneeR.rx += 0.45 * recoil
       thighL.rx -= 0.23 * recoil
       thighR.rx -= 0.23 * recoil
       body.py -= 0.13 * crush
-      chest.ry -= 0.53 * twist
-      spine.rz += 0.23 * twist
-      neck.ry -= 0.22 * twist
-      shoulderL.rx += 0.47 * twist
-      shoulderR.rx -= 0.47 * twist
+      chest.ry -= 0.76 * twist
+      spine.rz += 0.34 * twist
+      neck.ry -= 0.29 * twist
+      shoulderL.rx += 0.83 * twist
+      shoulderR.rx -= 0.83 * twist
+      shoulderL.rz += 0.45 * recoil
+      shoulderR.rz -= 0.45 * recoil
+      elbowL.rx -= 0.58 * crush
+      elbowR.rx -= 0.58 * crush
       chest.rx += 0.21 * crush
       kneeL.rx += 0.25 * crush
       kneeR.rx += 0.25 * crush
@@ -282,12 +288,13 @@ export function buildBrute(variant: Variant = 'brute'): Model {
     if (a) {
       const k = a.t;
       if (a.name === 'slam' || a.name === 'attack') {
-        const h = a.hit ?? 0.55, up = ramp(k, 0, h - 0.12) * (1 - ramp(k, h - 0.1, h));
-        const down = ramp(k, h - 0.1, h) * (1 - ramp(k, h + 0.08, 1));
+        const h = a.hit ?? 0.55, drive = ramp(k, h - 0.16, h);
+        const up = ramp(k, 0, h - 0.2) * (1 - drive * drive);
+        const down = drive * drive * (1 - ramp(k, h + 0.08, 1));
         j.shoulderL.rotation.x += -2.9 * up - 0.9 * down; j.shoulderR.rotation.x += -2.9 * up - 0.9 * down;
         j.elbowL.rotation.x += -0.5 * up; j.elbowR.rotation.x += -0.5 * up;
         j.spine.rotation.x += -0.35 * up + 0.7 * down;
-        j.body.position.y += -0.12 * down;
+        j.body.position.y -= 0.21 * down;
         j.kneeL.rotation.x += 0.5 * down; j.kneeR.rotation.x += 0.5 * down;
         j.thighL.rotation.x += -0.4 * down; j.thighR.rotation.x += -0.4 * down;
         jaw.rotation.x += 0.35 * up;
@@ -315,23 +322,28 @@ export function buildBrute(variant: Variant = 'brute'): Model {
     const recoil = st.recoil ?? 0;
     if (recoil) {
       j.body.position.y -= 0.16 * recoil;
-      j.spine.rotation.x += 0.24 * recoil;
-      j.neck.rotation.x += 0.26 * recoil;
-      j.shoulderL.rotation.x += 0.34 * recoil;
-      j.shoulderR.rotation.x += 0.34 * recoil;
+      const twist = st.twist ?? 0, crush = st.crush ?? 0;
+      j.spine.rotation.x += -0.18 * recoil + 0.51 * crush;
+      j.neck.rotation.x += -0.32 * recoil + 0.67 * crush;
+      jaw.rotation.x += 0.43 * recoil;
+      j.shoulderL.rotation.x += 0.29 * recoil;
+      j.shoulderR.rotation.x += 0.29 * recoil;
       j.kneeL.rotation.x += 0.45 * recoil;
       j.kneeR.rotation.x += 0.45 * recoil;
       j.thighL.rotation.x -= 0.23 * recoil;
       j.thighR.rotation.x -= 0.23 * recoil;
       // A lateral blow takes one shoulder back. An overhead folds the
       // belt and knees instead. Mirror these on the crowd rig above.
-      const twist = st.twist ?? 0, crush = st.crush ?? 0;
       j.body.position.y -= 0.13 * crush;
-      j.chest.rotation.y -= 0.53 * twist;
-      j.spine.rotation.z += 0.23 * twist;
-      j.neck.rotation.y -= 0.22 * twist;
-      j.shoulderL.rotation.x += 0.47 * twist;
-      j.shoulderR.rotation.x -= 0.47 * twist;
+      j.chest.rotation.y -= 0.76 * twist;
+      j.spine.rotation.z += 0.34 * twist;
+      j.neck.rotation.y -= 0.29 * twist;
+      j.shoulderL.rotation.x += 0.83 * twist;
+      j.shoulderR.rotation.x -= 0.83 * twist;
+      j.shoulderL.rotation.z += 0.45 * recoil;
+      j.shoulderR.rotation.z -= 0.45 * recoil;
+      j.elbowL.rotation.x -= 0.58 * crush;
+      j.elbowR.rotation.x -= 0.58 * crush;
       j.chest.rotation.x += 0.21 * crush;
       j.kneeL.rotation.x += 0.25 * crush;
       j.kneeR.rotation.x += 0.25 * crush;

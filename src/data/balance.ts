@@ -272,6 +272,18 @@ export const CARRY = {
 
 /** Rending Cleave's cuts in class data and on the wire. The pose and sound follow the same choice. */
 export const CLEAVE = { OPEN: 0, RETURN: 1, DRIVE: 2, WHEEL: 3 } as const;
+/** Cleave can break an ordinary foe's attack. Leave time for it to fight back. */
+export const CLEAVE_STAGGER = {
+  light: 0.22, finish: 0.35, heavy: 0.44,
+  lightRecovery: 1.55, heavyRecovery: 3.6,
+} as const;
+
+/** A slam breaks the chain. Glancing blows cost at most 60 ms of attack
+ *  time each. Count recovery from contact so a pack can't chain the effect. */
+export const CLEAVE_HURT = {
+  interrupt: 0.32, brace: 1.25,
+  slow: 0.2, lostPace: 0.6, slowRecovery: 0.52,
+} as const;
 
 /** Twin Fangs' timing (s), the skill's (combat/skills/twinFangs: its lunge and its two strikes) and the warrior's cuts
  *  keyed to it (entities/models/warrior): the lunge, the follow-through standing after it (with none, the two cuts

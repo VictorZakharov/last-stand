@@ -21,6 +21,7 @@ export interface CleaveOptions {
   links: boolean;
   quarter: boolean;
   gameview?: boolean;
+  receive?: boolean;
   film: boolean;
   motion: boolean;
   turns: boolean;

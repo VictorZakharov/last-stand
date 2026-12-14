@@ -45,21 +45,32 @@ string {
     if (action == attack) {
       let k = actionT
       let h = either(actionHit, 0.5)
-      let up = ramp(k, 0, h - 0.16) * (1 - ramp(k, h - 0.14, h))
-      let swing = ramp(k, h - 0.14, h) * (1 - ramp(k, h + 0.05, 1))
-      shoulderL.rx += -1.9 * up + 0.4 * swing
-      shoulderR.rx += -1.7 * up + 0.4 * swing
-      spine.rx += -0.25 * up + 0.45 * swing
+      let drive = ramp(k, h - 0.18, h)
+      let up = ramp(k, 0, h - 0.22) * (1 - drive * drive)
+      let reach = drive * drive * (1 - ramp(k, h, h + 0.15))
+      let follow = ramp(k, h, h + 0.15) * (1 - ramp(k, h + 0.15, 1))
+      shoulderL.rx -= 2.22 * up + 1.15 * reach - 0.15 * follow
+      shoulderL.rz += 0.53 * up - 0.12 * reach - 0.42 * follow
+      elbowL.rx -= 0.42 * up
+      shoulderR.rx += -0.53 * up + 0.7 * reach + 0.31 * follow
+      chest.ry += 0.46 * up - 0.4 * reach - 0.65 * follow
+      spine.rx += -0.2 * up + 0.14 * reach + 0.21 * follow
+      body.py -= 0.075 * (reach + follow)
       jaw.rx += 0.5 * pulse(k, 0.4, 0.8)
     }
     if (hit > 0) {
       spine.rx += -0.4 * hit
     }
-    chest.ry -= 0.74 * twist
-    spine.rz += 0.31 * twist
-    shoulderL.rz += 0.48 * twist
-    shoulderR.rz += 0.48 * twist
-    neck.ry -= 0.35 * twist
+    chest.ry -= 0.96 * twist
+    spine.rz += 0.44 * twist
+    shoulderL.rz += 0.75 * twist + 0.42 * recoil
+    shoulderR.rz += 0.75 * twist - 0.42 * recoil
+    shoulderL.rx += 0.85 * twist
+    shoulderR.rx -= 0.85 * twist
+    neck.ry -= 0.46 * twist
+    neck.rx -= 0.5 * recoil
+    spine.rx += -0.37 * recoil + 0.69 * crush
+    jaw.rx += 0.5 * recoil
     body.py -= 0.18 * crush
     spine.rx += 0.42 * crush
     ${script.fallOrLegs(1)}
@@ -204,19 +215,34 @@ export function buildHusk(): Model {
     if (a && a.name === 'attack') {
       // the blow comes down to connect at `hit`, when the damage lands
       const k = a.t, h = a.hit ?? 0.5;
-      const up = ramp(k, 0, h - 0.16) * (1 - ramp(k, h - 0.14, h));
-      const swing = ramp(k, h - 0.14, h) * (1 - ramp(k, h + 0.05, 1));
-      j.shoulderL.rotation.x += -1.9 * up + 0.4 * swing; j.shoulderR.rotation.x += -1.7 * up + 0.4 * swing;
-      j.spine.rotation.x += -0.25 * up + 0.45 * swing;
+      // Lead with one shoulder. The hand is still out on the hit
+      // frame and only crosses the body after it.
+      const drive = ramp(k, h - 0.18, h);
+      const up = ramp(k, 0, h - 0.22) * (1 - drive * drive);
+      const reach = drive * drive * (1 - ramp(k, h, h + 0.15));
+      const follow = ramp(k, h, h + 0.15) * (1 - ramp(k, h + 0.15, 1));
+      j.shoulderL.rotation.x -= 2.22 * up + 1.15 * reach - 0.15 * follow;
+      j.shoulderL.rotation.z += 0.53 * up - 0.12 * reach - 0.42 * follow;
+      j.elbowL.rotation.x -= 0.42 * up;
+      j.shoulderR.rotation.x += -0.53 * up + 0.7 * reach + 0.31 * follow;
+      j.chest.rotation.y += 0.46 * up - 0.4 * reach - 0.65 * follow;
+      j.spine.rotation.x += -0.2 * up + 0.14 * reach + 0.21 * follow;
+      j.body.position.y -= 0.075 * (reach + follow);
       jaw.rotation.x += 0.5 * pulse(k, 0.4, 0.8);
     }
     if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
     const twist = st.twist ?? 0, crush = st.crush ?? 0;
-    j.chest.rotation.y -= 0.74 * twist;
-    j.spine.rotation.z += 0.31 * twist;
-    j.shoulderL.rotation.z += 0.48 * twist;
-    j.shoulderR.rotation.z += 0.48 * twist;
-    j.neck.rotation.y -= 0.35 * twist;
+    const recoil = st.recoil ?? 0;
+    j.chest.rotation.y -= 0.96 * twist;
+    j.spine.rotation.z += 0.44 * twist;
+    j.shoulderL.rotation.z += 0.75 * twist + 0.42 * recoil;
+    j.shoulderR.rotation.z += 0.75 * twist - 0.42 * recoil;
+    j.shoulderL.rotation.x += 0.85 * twist;
+    j.shoulderR.rotation.x -= 0.85 * twist;
+    j.neck.rotation.y -= 0.46 * twist;
+    j.neck.rotation.x -= 0.5 * recoil;
+    j.spine.rotation.x += -0.37 * recoil + 0.69 * crush;
+    jaw.rotation.x += 0.5 * recoil;
     j.body.position.y -= 0.18 * crush;
     j.spine.rotation.x += 0.42 * crush;
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);

@@ -28,7 +28,7 @@ import { computeStats, gearOf } from '../loot/items';
 import { hollisMoveBonus } from '../game/hollisQuest';
 import { challengeEnergyBonus } from '../game/challengeReward';
 import { combatAllowedAt, inVillageYard, yardBinds, yardDashLen } from '../game/yardBounds';
-import { BLOCK, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
+import { BLOCK, CLEAVE_HURT, COOP, FIST_GUARD, FRENZY, FULL_DRAW, HERO_RADIUS, PVP } from '../data/balance';
 import { tickFrenzy, unchained } from '../combat/frenzy';
 import { aloftHaste, aloftSlow } from '../combat/aloft';
 import { BOLT_SWAT, bareWarrior, tickFistGuard } from '../combat/boltSwat';
@@ -217,7 +217,8 @@ export function setActionSink(fn: ((a: PlayerAction) => void) | null): void { ac
 
 /** How a hit on a player turned out. It's worked out by the player's own game and shown from this on
  *  every screen. */
-export interface HitResult { taken: number; blocked: number; broke: boolean; absorbed: number }
+interface Blow { angle: number; heavy: boolean }
+export interface HitResult { taken: number; blocked: number; broke: boolean; absorbed: number; blow?: Blow }
 
 /** A remote player as its owner's reports have it at the moment shown (position, velocity, facing, aim: net/timeline). */
 export interface RemoteState { x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; sit: SitState }
@@ -393,7 +394,18 @@ export class Player {
   get stunned(): boolean { return this.stunnedUntil > G.time; }
   /** staggered: a broken guard (he can still move), a stun (he can't) or something holding him up, shown by the
    *  stagger's pose */
-  get staggered(): boolean { return this.guardBroken > G.time || this.stunned || this.seized; }
+  get staggered(): boolean { return this.guardBroken > G.time || this.stunned || this.seized || this.interrupted; }
+  private incoming: (Blow & { at: number }) | null = null;
+  private bracedUntil = -1;
+  get interrupted(): boolean {
+    return !!this.incoming?.heavy && G.time - this.incoming.at < CLEAVE_HURT.interrupt;
+  }
+  /** Scale both the approach and its swing clock, never the game's clock or input. */
+  get hitPace(): number {
+    const b = this.incoming;
+    if (!b || b.heavy) return 1;
+    return 1 - CLEAVE_HURT.lostPace * Math.max(0, 1 - (G.time - b.at) / CLEAVE_HURT.slow);
+  }
   /** game time until which a vine holds his feet to the ground (`root`): he can't walk, but a dash tears him free */
   rootedUntil = -1;
   get rooted(): boolean { return this.rootedUntil > G.time || this.stunned || this.seized; }
@@ -842,6 +854,8 @@ export class Player {
     this.dash = null;
     this.ward = null;
     this.hitT = 0;
+    this.incoming = null;
+    this.bracedUntil = -1;
     this.blockCd = 0;
     this.guardBroken = -1;
     this.stunnedUntil = this.stunGraceUntil = -1;
@@ -1071,8 +1085,9 @@ export class Player {
     if (!this.dash) {
       const rips = !!(this.casting?.skill.def.ripsThrough || this.channel?.skill.def.ripsThrough);
       this.drag = easeDrag(this.drag, rips ? 1 : dragOf(crowdLoad(this.pos.x, this.pos.z, this.radius, tx, tz)), dt);
-      tx *= this.drag;
-      tz *= this.drag;
+      const pace = this.drag * this.hitPace;
+      tx *= pace;
+      tz *= pace;
     }
     // (as a body moves itself, pushing and braking against the ground: turning round from a run takes a braking step
     // and a push the other way, `entities/movement.ts`)
@@ -1697,7 +1712,8 @@ export class Player {
     // cast progress
     if (this.casting) {
       const c = this.casting;
-      c.t += dt;
+      const step = c.skill.def.combo ? dt * this.hitPace : dt;
+      c.t += step;
       // (cast as a dash runs, it lands the way the dash goes: turned to the aim, the charge ran on with the body
       // wheeled off its way)
       // A combo winds into its new direction and finishes on the line of the blow.
@@ -1714,7 +1730,7 @@ export class Player {
           this.fire(c.skill, target, k);
         }
       } else {
-        if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, c.t / c.fireAt, dt);
+        if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, c.t / c.fireAt, step);
         // (an aimed skill goes where its preview was as it was let go; anything else after the live aim)
         if (!c.fired && c.t >= c.fireAt) { c.fired = true; this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form); }
       }
@@ -1833,8 +1849,9 @@ export class Player {
     const r = this.remote;
     if (this.casting) {
       const c = this.casting;
-      c.t += dt;
-      if (!c.fired && !c.skill.impl.channel) c.skill.impl.charging?.(this, c.skill.def, c.drawT ? drawShare(c) : Math.min(1, c.t / c.fireAt), dt);
+      const step = c.skill.def.combo ? dt * this.hitPace : dt;
+      c.t += step;
+      if (!c.fired && !c.skill.impl.channel) c.skill.impl.charging?.(this, c.skill.def, c.drawT ? drawShare(c) : Math.min(1, c.t / c.fireAt), step);
       // (a drawn shot whose release never came: its owner left or fell mid-draw)
       if (c.t >= c.dur && isBowShot(c.skill)) this.nocked = Math.max(this.nocked, 1);
       if (c.t >= c.dur || (!c.fired && c.t > 20)) this.casting = null;
@@ -1918,7 +1935,7 @@ export class Player {
     // coming in from none)
     const held = !this.sceneStep && !this.scenePose && !this.inScene;
     if (this.seized && held) action = { name: 'stagger', t: 0.35 };
-    else if (this.staggered && held) action = { name: 'stagger', t: this.staggerShare() };
+    else if ((this.stunned || this.guardBroken > G.time) && held) action = { name: 'stagger', t: this.staggerShare() };
     // (an open dash shows a skill cast as it runs, its own legs under it, and the action of a dash riding on it)
     else if (dashed && !(d?.open && (this.casting || this.channel || d.ride))) action = dashed;
     else if (d?.ride) action = { name: d.ride.anim ?? 'charge', t: Math.min(1, d.ride.t / d.ride.dur) };
@@ -2081,9 +2098,11 @@ export class Player {
         this.chessQuiet = stillHands?.matches ? (chess ? 1 : 0)
           : Maths.clamp(this.chessQuiet + (chess ? owed / 0.85 : -owed / 1.05), 0, 1);
       }
+      const b = held ? this.incoming : null;
       this.model.animate({
         giantHands: this.giantHands,
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
+        flinch: b && G.time - b.at < 0.4 ? { angle: b.angle, heavy: b.heavy, age: G.time - b.at } : undefined,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
         guard: this.guarding,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
@@ -2302,7 +2321,7 @@ export class Player {
     return this.style === 'bare' && !!c?.drawT && !c.fired && c.skill.impl.anim === 'punch' && !this.staggered;
   }
 
-  takeDamage(amount: number, _type: DamageType, from: Vec3 | null): HitResult | null {
+  takeDamage(amount: number, _type: DamageType, from: Vec3 | null, blow?: 'heavy' | 'light'): HitResult | null {
     if (!this.alive || G.time < this.guardUntil) return null;
     // (stone over him under Colossus Form: combat/colossusState.ts)
     amount *= formTaken(this);
@@ -2315,9 +2334,16 @@ export class Player {
     // data/challenges.ts `hurt`)
     const glass = G.mode === 'run' ? challengeRules()?.hurt ?? 1 : 1;
     const r = this.resolveHit(amount * glass * (1 + this.frenzy * FRENZY.frail / 100), from);
+    if (blow && r.taken > 0 && !r.broke && this.life > 0 && this.cls.id === 'warrior' && this.gear.weapon
+        && !this.dash && !this.channel && !this.staggered && (!this.casting || this.casting.skill.def.combo)
+        && G.time >= this.bracedUntil && (blow === 'heavy' || !this.incoming || G.time - this.incoming.at >= CLEAVE_HURT.slowRecovery)) {
+      const angle = from && from.distanceToSquared(this.pos) > 1e-6
+        ? Math.atan2(from.x - this.pos.x, from.z - this.pos.z) - this.facing : 0;
+      r.blow = { angle: round2(angle), heavy: blow === 'heavy' };
+    }
     this.showHit(r);
     if (this.local) {
-      actionSink?.({ t: 'hurt', r: { taken: round2(r.taken), blocked: round2(r.blocked), broke: r.broke, absorbed: round2(r.absorbed) } });
+      actionSink?.({ t: 'hurt', r: { taken: round2(r.taken), blocked: round2(r.blocked), broke: r.broke, absorbed: round2(r.absorbed), blow: r.blow } });
       countTaken(r.taken, r.blocked + r.absorbed);
     }
     if (this.life <= 0) this.die();
@@ -2375,6 +2401,14 @@ export class Player {
 
   /** The feedback of a hit: sparks off a block, the ward flaring, the number, the screen's flinch. */
   private showHit(r: HitResult): void {
+    if (r.blow && Number.isFinite(r.blow.angle)) {
+      this.incoming = { ...r.blow, at: G.time };
+      if (r.blow.heavy) {
+        this.bracedUntil = G.time + CLEAVE_HURT.brace;
+        this.combo = this.queued = null;
+        if (this.casting?.skill.def.combo) this.casting = null;
+      }
+    }
     if (r.blocked > 0) {
       this.lastBlock = G.time;
       const p = this.palmPoint;
@@ -2405,6 +2439,8 @@ export class Player {
   }
 
   die(): void {
+    this.incoming = null;
+    this.bracedUntil = -1;
     this.combo = this.queued = null;
     this.endAim();
     this.life = 0;

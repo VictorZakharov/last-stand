@@ -3082,7 +3082,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
 
     // The cast expires one tick before held input starts the next one.
     // Finish its arc on that tick. A real release fades from this pose.
-    const bridge = !st.action && !fp && st.dead < 0 && pairEnd?.cleave;
+    const bridge = !st.action && !st.flinch?.heavy && !fp && st.dead < 0 && pairEnd?.cleave;
     const raw: ActionState | null = bridge ? { ...pairEnd!, t: 1, cleave: { ...bridge, beat: 2 } } : st.action;
     pairEnd = !fp && st.action?.cleave?.move.style === 'dual' ? st.action : null;
     // (the tail: the last move's end pose held a moment after it, unless the body moves off or another action starts;
@@ -3787,7 +3787,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       j.handR.rotation.x += droop; j.elbowR.rotation.x -= WALK_BEND * going;
       if (bare) { j.handL.rotation.x += droop; j.elbowL.rotation.x -= WALK_BEND * going; }
     }
-    if (st.hit > 0) { j.spine.rotation.x += -0.2 * st.hit; j.neck.rotation.x += -0.15 * st.hit; }
+    if (st.hit > 0 && (fp || !st.flinch)) { j.spine.rotation.x += -0.2 * st.hit; j.neck.rotation.x += -0.15 * st.hit; }
     // a two-hander at a run, carried at high port
     // (out of a fight on the shoulder, at a run too; in one, at high port)
     const onShoulder = shouldered;
@@ -4014,6 +4014,28 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         j.body.position.z *= 1 - pivotLoad;
         j.body.position.y -= 0.085 * pivotLoad;
         j.spine.rotation.x += 0.12 * pivotLoad;
+      }
+      // After the action fade, before the foot solve. The chest gives
+      // first, then the knees take the weight while the head catches up.
+      if (!fp && st.flinch) {
+        const { angle, age, heavy } = st.flinch;
+        const peak = heavy ? 0.075 : 0.05, end = heavy ? 0.38 : 0.24;
+        const give = (1 - 0.8 * (1 - ramp(age, 0, peak)) ** 2) * (1 - smooth(ramp(age, peak, end)));
+        const sink = smooth(ramp(age, 0, peak * 1.6)) * (1 - smooth(ramp(age, peak * 1.6, end)));
+        const side = Math.sin(angle) * give, front = Math.cos(angle) * give;
+        j.body.position.y -= (heavy ? 0.21 : 0.05) * sink;
+        j.body.position.z -= (heavy ? 0.095 : 0.025) * front;
+        j.spine.rotation.z += (heavy ? 0.31 : 0.19) * side;
+        j.spine.rotation.x += (heavy ? 0.44 : 0.12) * sink - (heavy ? 0.52 : 0.22) * front;
+        j.chest.rotation.y += (heavy ? 0.45 : 0.24) * side;
+        j.neck.rotation.x += (heavy ? 0.33 : 0.13) * (sink - front);
+        j.neck.rotation.z += 0.16 * side;
+        if (heavy) {
+          j.shoulderR.rotation.z -= 0.39 * give;
+          j.shoulderL.rotation.z += 0.39 * give;
+          j.elbowR.rotation.x -= 0.4 * sink;
+          j.elbowL.rotation.x -= 0.4 * sink;
+        }
       }
       if (!fp) legs.captureArms();
       _legW[0] = 1 - ownL; _legW[1] = 1 - ownR;
