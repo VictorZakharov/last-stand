@@ -15,6 +15,9 @@ import { G } from '../../../src/state';
 import { cameraYaw, faceCamera } from '../../../src/core/renderer';
 import { villageObject } from '../../../src/game/village';
 import { scholarTalk } from '../../../src/world/houses/library';
+import { mouthOpen } from '../../../src/audio/hollis';
+import { audioContext } from '../../../src/core/audio';
+import { scholarPhoto } from '../../../src/ui/guide/portraits';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { peekProfile } from '../../../src/loot/profile';
 import { saveSlot } from '../../../src/loot/saveSlots';
@@ -279,6 +282,31 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const quests = document.querySelectorAll('#talk .tk-reply:not(.chat)').length;
     if (quests) problems.push(`talk: ${quests} replies besides the chat offered to a hero who has never fought`);
     const photo = document.querySelector<HTMLCanvasElement>('#talk .tk-photo')!;
+    // Audio runs on the device clock, even when the page's fixed clock is stepped quickly.
+    const mouth = s.root.getObjectByName('scholar mouth');
+    const jaw = s.root.getObjectByName('scholar jaw');
+    const poses = new Set<string>();
+    let peak = 0;
+    const say = s.say;
+    try {
+      if (options.canary) { say(0); s.say = () => {}; }
+      for (let i = 0; i < 75 && (peak < 0.65 || poses.size < 2); i++) {
+        await lab.step(1);
+        if (mouth?.visible && jaw && jaw.rotation.x > 0) {
+          peak = Math.max(peak, mouth.scale.y);
+          poses.add(photo.parentElement?.dataset.shown ?? '');
+        }
+        await realWait(16);
+      }
+    } finally { s.say = say; }
+    lines.push(`Hollis speaking: jaw peak ${peak.toFixed(2)}, ${poses.size} moving portrait poses, audio ${audioContext()?.state}`);
+    if (peak < 0.45 || poses.size < 2) problems.push('talk: first line did not move both the jaw and the portrait');
+    const tiles = [0, 1, 2].flatMap(i => {
+      const pic = scholarPhoto(i);
+      return pic ? [{ view: ['rest', 'half', 'open'][i], png: pic.toDataURL(), width: pic.width, height: pic.height }] : [];
+    });
+    if (tiles.length !== 3 || new Set(tiles.map(t => t.png)).size !== 3) problems.push('talk: missing or identical mouth poses');
+    if (tiles.length) moments.push({ label: 'talk-syllables', tiles, notes: ['Hollis at rest and speaking'] });
     const pictured = document.querySelector('#talk .tk-portrait')!.classList.contains('pictured');
     lines.push(`his portrait: made ${waited} frames after he was stood by, ${pictured ? 'shown' : 'not shown'} in the oval, `
       + `${photo.width}x${photo.height} px`);
@@ -347,6 +375,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     await lab.step(5);
     if (talkOpen()) problems.push('talk: Escape left the talk open');
     if (scholarTalk.talking) problems.push('talk: the talk ended left him talked to');
+    if (mouthOpen() || mouth?.visible || jaw?.rotation.x) problems.push('talk: Hollis kept speaking after Escape');
     await lab.step(240);
     const away = offHero(s);
     moments.push(lab.picture('talk-hollis-reads-again', ['back', 'right'], ['4 s after: back at his book'], { at: faceOf(), distance: 0.9 }));
@@ -449,12 +478,15 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     }
     if (options.canary) {
       const caught = { late: problems.some((p) => p.includes('opened with nothing said')),
+        silent: problems.some((p) => p.includes('did not move both')),
         leave: problems.some((p) => p.includes('(canary)') && p.includes('leaves the window')),
         close: problems.some((p) => p.includes('× clicked left the talk open')) };
       lines.push(`canary: nothing said as the card opens ${caught.late ? 'caught' : 'went unseen'}; the card off the window ${caught.leave ? 'caught' : 'went unseen'}; the ×'s old hit order ${caught.close ? 'caught' : 'went unseen'}`);
       const missed = [...(caught.late ? [] : ['talk: the canary\'s missing words went unseen']), ...(caught.leave ? [] : ['talk: the canary\'s card off the window went unseen']),
         ...(caught.close ? [] : ['talk: the canary\'s old hit order for the × went unseen']),
+        ...(caught.silent ? [] : ['talk: the frozen jaw went unseen']),
         ...problems.filter((p) => p.startsWith('canary: '))];
+      lines.push(`canary: frozen jaw ${caught.silent ? 'caught' : 'went unseen'}`);
       return { text: lines.join('\n'), problems: missed, moments };
     }
     return { text: lines.join('\n'), problems, moments };

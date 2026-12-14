@@ -10,6 +10,7 @@ import { requestGame } from '../chess/visit';
 import { banner } from '../../hud';
 import { said, SPEAKERS, type Speaker, type TalkAct, type TalkContext, type TalkReply } from '../../../data/talk';
 import { sfx } from '../../../core/audio';
+import { hush, reply, speak } from '../../../audio/hollis';
 import { BREW_IDS, type BrewId } from '../../../data/tavern';
 import { wasPressed } from '../../../core/input';
 import { G } from '../../../state';
@@ -124,6 +125,7 @@ export function closeTalk(): void {
   if (!talkOpen()) return;
   $('#talk').classList.add('hidden');
   const id = speaker?.id ?? '';
+  hush('talk');
   speaker = null;
   scholarTalk.offer = false;
   face().show(null);
@@ -173,6 +175,8 @@ function go(to: string): void {
   scrollToTop(says);
   offer();
   spoke();
+  if (speaker.id === 'scholar') speak('talk', reply(to, context));
+  else hush('talk');
 }
 
 /** The replies laid out as buttons, each with its number's key; one with a note under its name, three to a row; what

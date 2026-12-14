@@ -97,6 +97,10 @@ const isCurio = (id: Who): id is `curio:${DecorId}` => id.startsWith('curio:');
 
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
+// Three photographs of the same sitter, one draw per frame, cached together.
+const poses = [0, 0.45, 1];
+let scholarPhotos: HTMLCanvasElement[] = [];
+export const scholarPhoto = (pose: number): HTMLCanvasElement | undefined => scholarPhotos[pose];
 const waiting = new Map<Who, ((pic: HTMLCanvasElement | null) => void)[]>();
 /** the pictures still to make, the first made next */
 let pending: Who[] = [];
@@ -199,7 +203,18 @@ let keptRead: Promise<void> | null = null;
 
 /** The pictures this build kept on an earlier visit settled, read once whoever asks first. */
 function readKept(): Promise<void> {
-  keptRead ??= kept<Who>((id, picture) => { if (!made.has(id)) settle(id, copied(picture)); });
+  keptRead ??= kept<Who>((id, picture) => {
+    if (made.has(id)) return;
+    if (id !== 'scholar') { settle(id, copied(picture)); return; }
+    if (picture.width !== SIZE * poses.length) return;
+    scholarPhotos = poses.map((_, i) => {
+      const pic = document.createElement('canvas');
+      pic.width = pic.height = SIZE;
+      pic.getContext('2d')?.drawImage(picture, -i * SIZE, 0);
+      return pic;
+    });
+    settle(id, scholarPhotos[0]);
+  });
   return keptRead;
 }
 
@@ -296,6 +311,7 @@ function settle(id: Who, pic: HTMLCanvasElement | null): void {
 
 /** A picture being made: its model staged in a scene of its own, framed for a square picture. */
 interface Making extends Framed {
+  speech?: { say: (open: number) => void; photos: HTMLCanvasElement[] };
   id: Who;
   root: Node;
   /** the frames it was drawn with a pipeline still compiling, its draws left out */
@@ -360,10 +376,31 @@ function drawApart(width: number, height: number, graded: Grade): void {
 function matting(m: Making, drawn: Promise<HTMLCanvasElement>): void {
   m.drawing = true;
   drawn.then((pic) => {
+    let cache = pic;
+    if (m.speech) {
+      const { photos, say } = m.speech;
+      photos.push(pic);
+      if (photos.length < poses.length) {
+        say(poses[photos.length]);
+        m.root.updateMatrixWorld(true);
+        m.drawing = false;
+        sceneApart.take = drawApart;
+        return;
+      }
+      scholarPhotos = photos;
+      pic = photos[0];
+      if (CACHE.on) {
+        cache = document.createElement('canvas');
+        cache.width = SIZE * photos.length;
+        cache.height = SIZE;
+        const ctx = cache.getContext('2d');
+        photos.forEach((pose, i) => ctx?.drawImage(pose, SIZE * i, 0));
+      }
+    }
     const at = perfClock.now();
     portraitTimes.set(m.id, { compiled: at, sent: at, onCard: at, drawn: at });
     // (kept for a later visit, encoded off the page's thread: nothing waits on it)
-    if (CACHE.on && !portraitPlant.allAtOnce) pic.toBlob((blob) => { if (blob) keep(m.id, blob); }, 'image/png');
+    if (CACHE.on && !portraitPlant.allAtOnce) cache.toBlob((blob) => { if (blob) keep(m.id, blob); }, 'image/png');
     finished(m, pic);
   }, (err) => {
     console.warn(`guide: no portrait of ${m.id}`, err);
@@ -380,6 +417,7 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
   let root: Node;
   let scene: World;
   let camera: PerspectiveCamera;
+  let speech: Making['speech'];
   if (isFolk(next)) {
     // (built a slice at a time, as his room builds him: whole, Brother Hollis was one task of 0.9 to 2.7 s)
     // (asked for as the hero walks into his room, before the room has built him: waited for, a while)
@@ -391,6 +429,7 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     }
     if (!building) throw new Error(`${next} was never built in his room: nothing to build him on`);
     const sitter = yield* timedSteps(`${next}: built`, building);
+    if (sitter.say && !portraitPlant.allAtOnce) speech = { say: sitter.say, photos: [] };
     yield;
     ({ root, scene, camera } = piece(`${next}: staged`, () => folkStaged(sitter, folk.backdrop)));
   } else {
@@ -400,7 +439,7 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     ({ scene, camera } = piece(`${next}: staged and framed`, () => staged(model)));
   }
   yield* handedOver(next, root);
-  return { id: next, root, scene, camera, fov: camera.fov, center: !isFolk(next), tries: 0 };
+  return { id: next, root, scene, camera, speech, fov: camera.fov, center: !isFolk(next), tries: 0 };
 }
 
 /** `root`'s meshes handed to the engine ahead of the picture's draw (their geometry, materials and pipelines), a

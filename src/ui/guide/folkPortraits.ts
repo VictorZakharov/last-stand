@@ -23,6 +23,7 @@ export interface Sitter {
   root: Node;
   head: Node;
   eyes: readonly Node[];
+  say?(open: number): void;
   look(dt: number, at: Vec3): void;
 }
 
@@ -44,7 +45,8 @@ export const FOLK: Record<FolkId, Folk> = {
       if (!book) return null;
       return (function* () {
         const s = yield* scholarSteps(book);
-        return { root: s.root, head: joint(s.root, 'scholar head'), eyes: eyesOf(s.root), look: (dt, at) => s.update(dt, at, true, 0) };
+        return { root: s.root, head: joint(s.root, 'scholar head'), eyes: eyesOf(s.root), say: s.say,
+          look: (dt, at) => s.update(dt, at, true, 0) };
       })();
     },
     backdrop: { glow: ['#6a4220', '#2a180c', '#0c0806'], shelf: (x) => `rgba(${90 + ((x * 13) % 60)}, ${40 + ((x * 7) % 30)}, 20, .16)` },

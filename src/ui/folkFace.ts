@@ -5,7 +5,9 @@
 // whatever it shows, so nothing round it moves as the picture comes.
 // One more of the folk gets his face on a card with an entry in `FOLK` (folkPortraits.ts) and a `FolkFace` on his
 // card's oval: `new FolkFace(oval).show(id)` as it opens, `.show(null)` as it closes.
-import { drawPortrait, hurryPortrait, portrait, portraitMade, retryPortrait } from './guide/portraits';
+import { drawPortrait, hurryPortrait, portrait, portraitMade, retryPortrait, scholarPhoto } from './guide/portraits';
+import { mouthOpen } from '../audio/hollis';
+import { G } from '../state';
 import type { FolkId } from './guide/folkPortraits';
 
 /** how long a picture that came back empty waits before it's tried again (s, the game's): each try builds his model */
@@ -22,6 +24,8 @@ export class FolkFace {
   private readonly photo: HTMLCanvasElement;
   /** the picture it shows or waits for */
   private id: FolkId | null = null;
+  private pose = 0;
+  private picture = '';
   /** whether it waits for its picture now */
   waiting = false;
   /** a try that came back empty: how long till the next (s), and what's done then */
@@ -47,7 +51,8 @@ export class FolkFace {
       }
       // (a canvas already drawn: copied in, nothing to decode)
       drawPortrait(this.photo, pic);
-      this.oval.dataset.shown = String(++drawn);
+      this.pose = 0;
+      this.oval.dataset.shown = this.picture = String(++drawn);
       this.oval.classList.remove('waiting');
       this.oval.classList.add('pictured');
       this.waiting = false;
@@ -61,7 +66,17 @@ export class FolkFace {
   }
 
   /** A frame: a try that came back empty tried again on time. */
-  step(dt: number): void {
+  step(dt: number, open = 0): void {
+    if (this.id === 'scholar' && !this.waiting) {
+      const pose = open < 0.16 ? 0 : open < 0.66 ? 1 : 2;
+      const pic = pose !== this.pose && scholarPhoto(pose);
+      if (pic) {
+        drawPortrait(this.photo, pic);
+        this.pose = pose;
+        // Reuse the same three kit pictures throughout this conversation.
+        this.oval.dataset.shown = pose ? this.picture + '-' + pose : this.picture;
+      }
+    }
     if (!this.retry || (this.retry.in -= dt) > 0) return;
     const { then } = this.retry;
     this.retry = null;
@@ -75,5 +90,7 @@ export const facesWaiting = (): boolean => [...faces].some((f) => f.waiting && !
 
 /** Every face's frame (main.ts). */
 export function stepFaces(dt: number): void {
-  for (const f of faces) if (!f.oval.closest('.hidden')) f.step(dt);
+  const open = mouthOpen();
+  if (G.arena.room === 'library') G.arena.rooms.library.folk?.()?.say(open);
+  for (const f of faces) if (!f.oval.closest('.hidden')) f.step(dt, open);
 }

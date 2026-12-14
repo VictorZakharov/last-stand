@@ -5,6 +5,7 @@ Follow the [root instructions](../../AGENTS.md). Keep the rules free of the engi
 ## Notes by module
 
 - `ghost.ts` searches in `ui/screens/chess/ghost.worker.ts`. The internal levels wisp, shade, wraith and revenant map to Easy, Medium, Hard and Expert. The Homestead names all four **Wisp** and sets `practice`. Never settle gear or ratings for practice.
+- `hollis.ts` chooses a local remark once a move lands. Keep a separate commentator per match and use the previous board to identify a captured queen. Endings can happen without a move.
 - `prize.ts` selects the highest-power best roll across eligible slots at the hero’s progress. If equipped gear, bag or stash holds a stronger item of the same rarity, match it with a fresh ID. Show only the tier until a villager win.
 - `rating.ts` keeps Elo in `Profile.chess` and publishes it through the player's look (`cr`). Read estimates from `GHOST_RATING`. Villager and player matches are rated.
 - `rules.ts` owns FEN, legal moves, SAN, promotion and endings. `ChessGame.move(from, to, promo?)` returns SAN or null on an illegal move.

@@ -40,6 +40,8 @@ import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { ghostGone, ghostGrasp, ghostReaching, stepGhost } from './ghostHand';
 import { PLAYERS } from '../../../chess/villagers';
+import { HollisCommentary } from '../../../chess/hollis';
+import { hush, speak } from '../../../audio/hollis';
 import { visiting } from '../../../world/chessVisit';
 import { finishVisit, requestGame, stepVisit } from './visit';
 import { dialog, dialogOpen } from '../../dialogs';
@@ -76,6 +78,18 @@ let heroIdle = false;
 /** the game the hero sat down for (sat once a game) */
 let satFor = '';
 let rematch: Match | null = null;
+let commentary: { match: Match; voice: HollisCommentary } | null = null;
+
+function hearHollis(m: Match | null): void {
+  if (commentary && (m !== commentary.match || !chessOpen())) {
+    hush('chess');
+    commentary = null;
+  }
+  if (!chessOpen() || m?.visitor?.id !== 'hollis' || !m.me || piecesMoving()) return;
+  commentary ??= { match: m, voice: new HollisCommentary() };
+  const line = commentary.voice.hear(m.game, m.me);
+  if (line) speak('chess', line, m.game.ending ? 'again' : undefined);
+}
 let heroReach: ReturnType<typeof seatReach>;
 let peerReach: ReturnType<typeof seatReach>;
 let listed = '';
@@ -1193,6 +1207,7 @@ screen({
     ghostWasReaching = reaching;
     ghostAt = now;
     openOnNews(m);
+    hearHollis(m);
     if (prizeWaiting && chessOpen()) { showPrize(prizeWaiting); prizeWaiting = null; }
     keepSat(m);
     // (aimed again when the side it's taken from changes: a game begun as black, or the stools taken by others. The room's

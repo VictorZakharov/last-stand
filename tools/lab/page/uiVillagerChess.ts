@@ -19,6 +19,7 @@ import { goInto, goOut, SETTLE, standAt } from './decorStand';
 import { SCREEN_CANARY, screenShown } from './uiScreens';
 import { caught, type Steps } from './uiKit';
 import { type Lab, realWait } from './lab';
+import { mouthOpen } from '../../../src/audio/hollis';
 
 function checkKeeperFacing() {
   const root = G.arena.rooms.tavern.keeper!()!.root;
@@ -132,6 +133,14 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
       await lab.until(() => G.player.sitting.sat, 150, 'Could not sit opposite ' + p.name);
       if (m.me !== side || G.player.sitting.seat !== chessTable()?.seats[side] || !G.player.sitting.guided) throw new Error('Wrong chair');
       if (id === 'bertram') checkKeeperFacing();
+      if (id === 'hollis' && side === 'w') {
+        const mouth = G.arena.rooms.library.folk?.()?.root.getObjectByName('scholar mouth');
+        for (let i = 0; i < 60 && !mouth?.visible; i++) {
+          await realWait(20);
+          await lab.step(1);
+        }
+        if (!mouth?.visible) throw new Error('Hollis never spoke from his chess chair');
+      }
       if (side === 'w') {
         document.querySelector<HTMLElement>(direct ? '#chess [data-view="seat"]' : '#chess [data-view="room"]')!.click();
         await lab.step(SETTLE * 6);
@@ -240,6 +249,7 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
       } else {
         document.querySelector<HTMLElement>('#chess .ch-close')!.click();
         await lab.step(6);
+        if (id === 'hollis' && mouthOpen()) throw new Error('Hollis still speaking after leaving chess');
         if (!offDuty(id) || !G.player.sitting.under || !piecesMoving()) throw new Error('Skipped return or board reset');
       }
       await lab.until(() => !visiting() && !G.player.sitting.under && !piecesMoving(), 2000, p.name + ' never got back');

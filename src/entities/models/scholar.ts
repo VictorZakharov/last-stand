@@ -128,6 +128,8 @@ export interface ScholarAct {
 export interface Pinch { board: number; thick: number; end: number }
 
 export interface Scholar {
+  /** Jaw opening from the current syllable, from rest to a full vowel. */
+  say(open: number): void;
   /** his root: stand it on the chair's seat, facing the table (+z) */
   root: Node;
   /** what he's doing (his rounds set it; sat at his table by default) */
@@ -347,7 +349,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   // (a clone loses the kit's looks: the white keeps its card's, so it's drawn as they are)
   (white as unknown as { litBothSides: boolean }).litBothSides = true;
   Object.defineProperty(white, 'kitLooks', { value: (cards as unknown as { kitLooks: unknown }).kitLooks, configurable: true });
-  yield* dressHead(head, white, capFelt, brass, glass);
+  const say = yield* dressHead(head, white, capFelt, brass, glass);
   yield;
 
   // --- the hands: the heroes' own, bare and old ---
@@ -1070,6 +1072,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
 
   return {
     root: j.root,
+    say,
     act,
     table: book.table,
     book,
@@ -1652,7 +1655,7 @@ function tabardMap(): CanvasTexture {
 
 /** His head dressed: the skullcap over his crown, his brows, his moustache and long beard (cards in `white`, the beard's
  *  body under them), and his spectacles. All in the head's group, by its face's frame (mm). */
-function* dressHead(head: Head, white: Material, capFelt: Material, brass: Material, glass: Material): Generator<void, void, undefined> {
+function* dressHead(head: Head, white: Material, capFelt: Material, brass: Material, glass: Material): Generator<void, Scholar['say'], undefined> {
   const G = head.group, rng = mulberry(41);
   /** a point on the skin (mm) towards (az, el), `lift` mm off it */
   const skin = (az: number, el: number, lift = 0) => {
@@ -1735,12 +1738,15 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     yield;
   }
   const strands = beardMap();
+  const jaw = new Node();
+  jaw.name = 'scholar jaw';
+  G.add(jaw);
   const bodyMat = new LitMaterial({ color: 0xc8c4bc, map: strands, roughness: 0.9, side: DoubleSide });
   for (const [geo, name] of [[rowsSurface(faceRows.reverse(), 40), 'scholar beard'], [rowsSurface(rings, 40), 'scholar beard mass']] as const) {
     const m = new Mesh(geo, bodyMat);
     m.name = name;
     m.castShadow = true;
-    G.add(m);
+    jaw.add(m);
     yield;
   }
 
@@ -1817,6 +1823,13 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     out.push(hairCard(pts, (s) => w * (1 - 0.75 * s * s), toG(bend(V(0, (y0 + yEnd) / 2, 40))), 5, 0, (s) => shade * (0.85 + 0.15 * s), outFromBeard(ys)));
     yield;
   }
+  // The chin carries the beard, but his moustache and brows stay on the upper face.
+  const beard = new Mesh(mergeAll(out), white);
+  beard.name = 'scholar beard locks';
+  beard.castShadow = true;
+  jaw.add(beard);
+  out.length = 0;
+  yield;
   // --- the moustache: from under the nose out over the corners of the mouth, its ends down into the beard (under its
   // close layer: they ran past it and showed below it as a dark tuft) ---
   for (let c = 0; c < 70; c++) {
@@ -1918,7 +1931,7 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
   }
   const locksGeo = mergeAll(out);
   const lockMesh = new Mesh(locksGeo, white);
-  lockMesh.name = 'scholar beard locks';
+  lockMesh.name = 'scholar hair and brows';
   lockMesh.castShadow = true;
   G.add(lockMesh);
 
@@ -1967,6 +1980,35 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     const bridge = [V(-17, y + 2, z), V(-6, y + 7, z + 6), V(6, y + 7, z + 6), V(17, y + 2, z)].map(toG);
     G.add(Object.assign(new Mesh(cord(bridge, 0.9 * HEAD_MM, false, 12), brass), { name: 'scholar spectacles bridge' }));
   }
+  yield;
+  // The mage shares this skin. Fit a curved mouth over its crease without moving shared vertices.
+  const seam = toG(skinXY(0, 45, 0));
+  const mouth = new Node();
+  mouth.name = 'scholar mouth';
+  mouth.position.copy(seam);
+  G.add(mouth);
+  const upper: Vec3[] = [], lower: Vec3[] = [];
+  for (let i = -10; i <= 10; i++) {
+    const u = i / 10, bow = Math.sqrt(1 - u * u);
+    const x = u * 20, at = skinXY(x, 45, 0);
+    // Clear both rolls of the lips and tuck the corners under the moustache.
+    at.z = Math.max(at.z, skinXY(x, 40).z, skinXY(x, 47).z) + 1.5 * bow;
+    const p = toG(at).sub(seam);
+    upper.push(p.clone().setY(HEAD_MM * (1.7 * bow - 1)));
+    lower.push(p.clone().setY(HEAD_MM * (-12 * bow - 1)));
+  }
+  const inside = new Mesh(rowsSurface([lower, upper]), new LitMaterial({ color: 0x280f10, side: DoubleSide }));
+  const lip = new Mesh(cord(lower, 1.65 * HEAD_MM, false, 20), new LitMaterial({ color: 0x995f50 }));
+  mouth.add(inside, lip);
+  mouth.visible = false;
+  return (open) => {
+    mouth.visible = open > 0.04;
+    mouth.scale.set(1 - 0.08 * open, Math.max(0.04, open), 1);
+    // Rotate about ear height. Turning about the base of the head pushed the roots through his cheeks.
+    jaw.rotation.x = open * 0.021;
+    jaw.position.y = -open * 4.2 * HEAD_MM;
+    jaw.position.z = -open * 2.4 * HEAD_MM;
+  };
 }
 
 /** Geometries merged into one (their positions, normals, uvs and colours). */
