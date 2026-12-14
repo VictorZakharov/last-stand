@@ -10,11 +10,11 @@ import { boardWorld, chessTable, sideOf } from '../../../world/chessTable';
 import type { Colour } from '../../../chess/rules';
 import type { Covered } from '../curioSpot/spotShot';
 
-/** The views, in their keys' order (1 to 4). */
-export const VIEWS = ['seat', 'top', 'side', 'room'] as const;
+/** The views, in their keys' order. */
+export const VIEWS = ['seat', 'top', 'side', 'room', 'close'] as const;
 export type ChessView = (typeof VIEWS)[number];
 /** each view's name on its button */
-export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top', side: 'Side', room: 'Room' };
+export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top', side: 'Side', room: 'Room', close: 'Detail' };
 
 /**
  * The shots' make (m, degrees): from the seat, how far back from the board's middle and how far over its top; from
@@ -26,7 +26,7 @@ export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top',
  * angle", Kenneth's). At 1.9 m the edge's lean is 6 degrees, and the camera stays under the chandelier (3.0 m up,
  * 0.7 m off the table's middle) and the tavern's beams.
  */
-const SHOT = { back: 0.66, over: 0.5, keep: 0.47, high: 1.9, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
+const SHOT = { back: 0.6, over: 0.65, keep: 0.47, high: 1.9, nudge: 0.004, out: 0.74, sideOver: 0.36, fov: 45 } as const;
 
 /** The room's shot (m, rad, degrees): how far out from the board's middle, how high over the point looked at, which is
  *  `lift` over the board (the player stood or sat behind it wholly in view: from 1.7 m off, looking at the board, a
@@ -58,7 +58,13 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
   const s = sideOf(side ?? 'w');
   const pos = aim.clone();
   let fov: number = SHOT.fov;
-  if (view === 'seat') {
+  if (view === 'close') {
+    // High enough to separate the ranks, tight enough to read the carving.
+    aim.y += 0.023;
+    pos.set(aim.x + s.x * 0.44, aim.y + 0.45, aim.z + s.z * 0.44);
+    const free = Math.max(0.2, aspect * (1 - covered.side));
+    fov = 360 / Math.PI * Math.atan(Math.max(0.334, 0.477 / free));
+  } else if (view === 'seat') {
     pos.set(aim.x + s.x * SHOT.back, aim.y + SHOT.over, aim.z + s.z * SHOT.back);
     // (turned round the board's middle, up or down, and nearer or farther, as the player has it)
     const off = pos.clone().sub(aim), dist = off.length() * nudge.zoom;
@@ -66,6 +72,10 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
     const pitch = Math.max(SEAT_PITCH.least, Math.min(SEAT_PITCH.most, Math.asin(off.y / off.length()) + nudge.pitch));
     pos.set(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
       .multiplyScalar(dist).add(aim);
+    // Leave space for the hand resting on the near rim, below the board.
+    aim.x += s.x * 0.052;
+    aim.z += s.z * 0.052;
+    fov = 42;
   }
   else if (view === 'top') {
     // (as wide as keeps the board whole in the part of the screen the panel leaves, and no wider: from 0.9 m over
@@ -132,8 +142,8 @@ const SEAT_CENTRE = 0.26;
  *  the way on): from the seat, toward the middle of what `covered` leaves; else nowhere off it. */
 export function chessLens(view: ChessView, side: Colour | null, covered: Covered): { x: number; y: number } {
   if (covered.foot) return { x: 0, y: 0 };
-  if (view !== 'seat' || !side) return { x: 0, y: 0 };
-  return { x: -SEAT_CENTRE * covered.side, y: SEAT_CENTRE * covered.foot };
+  if (view !== 'close' && (view !== 'seat' || !side)) return { x: 0, y: 0 };
+  return { x: -(view === 'close' ? 1 : SEAT_CENTRE) * covered.side, y: SEAT_CENTRE * covered.foot };
 }
 
 // --- the camera's way from one shot to the next ------------------------------------------------------------------
@@ -209,5 +219,7 @@ export function cameraNow(now: number): Shot | null {
   const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k);
   const pos = new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
     .multiplyScalar(dist).add(look);
-  return { pos, look, fov: a.fov + (b.fov - a.fov) * z, glide: 1e4 };
+  // Arms reach in world space all the way to the lens. The usual 30 cm plane
+  // cuts through the sleeve, especially as the elbow rises to clear the pieces.
+  return { pos, look, fov: a.fov + (b.fov - a.fov) * z, near: 0.03, worldArms: true, glide: 1e4 };
 }

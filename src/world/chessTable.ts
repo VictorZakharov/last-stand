@@ -17,7 +17,7 @@
 // the squares and rounded over at its edge, the files lettered and the ranks numbered on it (`boardOf`).
 // The game itself is the chess screen's (ui/screens/chess), its rules src/chess/rules.ts.
 import { CanvasTexture, LitMaterial, Mat4, mergeGeometries, Mesh, Node, SRGBColorSpace, Vec3, type Geometry,
-  type Material } from '../engine/api/index.ts';
+  UnlitMaterial, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { part } from './decorKit';
@@ -37,7 +37,7 @@ export const BOARD = { sq: 0.046, frame: 0.024, thick: 0.012, inlay: 0.002 } as 
 /** the board's woods (tones of the table's grain, world/chessPieces.ts `chessWood`): the light squares' maple, a
  *  little warmer than the white pieces' boxwood so they stand off it; the dark squares' walnut; the frame's darker
  *  walnut, brown and not the old rosewood's pink */
-const WOODS = { maple: 0xf2c890, walnut: 0x915c36, frame: 0x633b2b } as const;
+const WOODS = { maple: 0xefd09f, walnut: 0x341912, frame: 0x532a1b } as const;
 /** how far a tile of the grain reaches across the board (m: a square shows a quarter of one, a dozen of its lines) */
 const VENEER = 0.2;
 /** round the squares, inside the frame: a walnut `border` and a maple `stringing` (m across), as high as the squares */
@@ -73,7 +73,7 @@ const MADE: Record<Kind, number> = { p: 8, n: 2, b: 2, r: 2, q: 3, k: 1 };
  * catch beside ranks 1 to 4, black's beside 5 to 8. Eight pawns and seven pieces at most a side: each line fills its
  * half and no more, its far end over the table's own top (its worn top 0.40 round, the farthest base 0.34 out).
  */
-const TAKEN = { off: 0.018, pitch: 0.029, end: 0.218 } as const;
+const TAKEN = { off: 0.019, pitch: 0.032, end: 0.241 } as const;
 /** the first place past the squares: places 0 to 63 are the squares, then each side's catch (`takenPlace`) */
 const OFF_BOARD = 64;
 
@@ -108,7 +108,7 @@ export interface Landing {
 /** A piece being carried: from where to where (the board's frame), its turn at each end and its lift, what a pawn
  *  becomes as it lands (shown then in its place), what it is as it lands, when it sets off and how long it takes (s),
  *  and whether its landing's been told (put home, each is told as it lands, not all as the last does). */
-interface Glide { n: Node; from: Vec3; to: Vec3; yaw0: number; yaw1: number; lift: number; becomes: Node | null;
+interface Glide { n: Node; from: Vec3; to: Vec3; lift: number; becomes: Node | null;
   landing: Landing; at: number; long: number; told: boolean }
 
 export interface ChessTable {
@@ -177,12 +177,6 @@ function placeLocal(place: number, out: Vec3): Vec3 {
   const i = place - OFF_BOARD, by = i < 16 ? 1 : -1, line = (i & 15) >> 3, along = i & 7;
   return out.set(BOARD.sq * 4 + BOARD.frame + TAKEN.off + line * TAKEN.pitch, 0, by * (TAKEN.end - along * TAKEN.pitch));
 }
-
-/** The way a piece faces at a place in the board's frame (rad about the vertical): each piece's front, the bishop's
- *  slit, toward the other side; but the knights side on to both stools, looking along their rank to the board's
- *  middle, so from either seat the horse's head is seen in profile and not end on (Kenneth's, of the first set, "we
- *  need better models for the chess pieces"); a knight taken looks across to the board. */
-const facing = (p: Piece, x: number): number => (p.k === 'n' ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : p.c === 'w' ? Math.PI : 0);
 
 /** A square's middle on the board's top in the world. */
 export function squareWorld(sq: number, out = new Vec3()): Vec3 {
@@ -258,6 +252,12 @@ function makeSet(board: Node): void {
 function boardOf(board: Node): void {
   const skin = chessSkin();
   const maple = skin?.trim ?? chessWood(WOODS.maple), walnut = skin?.frame ?? chessWood(WOODS.walnut);
+  if (!skin) {
+    // A pale specular reflection washed out the dark half of the pattern
+    // nearest the lamp. Tint the reflection with the stain of the veneer.
+    walnut.metalness = 0.78;
+    walnut.envMapIntensity = 0.08;
+  }
   const frame = skin?.frame ?? chessWood(WOODS.frame);
   const half = BOARD.sq * 4, at = new Vec3();
   if (skin) part(board, shapes.plane(half * 2, half * 2).rotateX(-Math.PI / 2), skin.field,
@@ -486,7 +486,7 @@ function standAt(n: Node, place: number): void {
   n.userData.moving = false;
   n.userData.waiting = false;
   placeLocal(place, n.position);
-  n.rotation.y = facing(p, n.position.x);
+  n.rotation.y = p.c === 'w' ? Math.PI : 0;
 }
 
 /**
@@ -585,11 +585,8 @@ function carry(want: readonly Wanted[], home = false): number {
     const lift = why === 'taken' || why === 'home' || (p.k === 'r' && kingMoves) ? LIFT.over : why === 'room' ? LIFT.room
       : p.k === 'n' ? LIFT.over : grasp ? 0.038 : LIFT.move;
     placeLocal(w.place, there);
-    const yaw0 = n.rotation.y, yaw1 = facing(w.p, there.x);
     glides.push({
       n, from: n.position.clone(), to: there.clone(), lift, becomes,
-      // (turned the shorter way round: a knight crossing the board's middle turns half round to look along its rank)
-      yaw0, yaw1: yaw0 + (((yaw1 - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI),
       landing: { piece: w.p, square: w.place < OFF_BOARD ? w.place : -1, why }, at: 0, long: 0, told: false,
     });
     n.userData.moving = true;
@@ -663,7 +660,6 @@ export function stepGlides(dt: number): void {
     const up = 1 - (2 * t - 1) ** 4;
     g.n.position.lerpVectors(g.from, g.to, over);
     g.n.position.y += g.lift * up;
-    g.n.rotation.y = g.yaw0 + (g.yaw1 - g.yaw0) * over;
     if (t >= 1) {
       if (g.landing.why !== 'home') {
         g.n.userData.moving = false;
@@ -709,6 +705,22 @@ function standsOn(n: Node, sq: number): boolean {
   return sq >= 0 && !!n.userData.used && n.userData.place === sq;
 }
 
+// Contact shadows share one draw. The candle is to the left of the board.
+// Keep a dark core at the foot and feather the penumbra away from the light.
+let contact: UnlitMaterial | undefined;
+function footShadow() {
+  if (contact) return contact;
+  const c = canvasOf(96), ctx = ctx2d(c);
+  const shade = ctx.createRadialGradient(37, 48, 12, 47, 48, 46);
+  shade.addColorStop(0, 'rgba(16,5,2,.83)');
+  shade.addColorStop(0.4, 'rgba(16,5,2,.53)');
+  shade.addColorStop(1, 'rgba(16,5,2,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 96, 96);
+  contact = new UnlitMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false });
+  return contact;
+}
+
 /** The pieces at rest drawn as one mesh a wood (and a shape's kind of geometry), made again from where they stand, on
  *  the board and in the catches beside it: each piece itself hidden, but the one on `apart`'s square, shown on its own
  *  to be outlined, and those being carried, each drawn on its own till it's set down (a move is a piece or two, a
@@ -724,10 +736,16 @@ function drawSet(): void {
   board.updateMatrixWorld(true);
   const toBoard = board.matrixWorld.clone().invert(), placed = new Mat4();
   const parts = new Map<string, { material: Material; geometries: Geometry[] }>();
+  const shadows: Geometry[] = [];
+  parts.set('shadows', { material: footShadow(), geometries: shadows });
   for (const list of pool.values()) for (const n of list) {
     const alone = standsOn(n, apart), moving = !!n.userData.moving, waiting = !!n.userData.waiting;
     n.visible = moving || (alone && !waiting);
-    if (!n.userData.used || alone || moving || waiting) continue;
+    if (!n.userData.used || moving || waiting) continue;
+    const r = n.userData.piece.k === 'p' ? 0.022 : 0.026;
+    shadows.push(shapes.plane(2.6 * r, 2 * r).rotateX(-Math.PI / 2)
+      .translate(n.position.x + 0.006, n.position.y + 0.00028, n.position.z));
+    if (alone) continue;
     n.traverse((part) => {
       const mesh = part as Mesh;
       if (!mesh.isMesh) return;
@@ -739,6 +757,7 @@ function drawSet(): void {
     });
   }
   for (const { material, geometries } of parts.values()) {
+    if (!geometries.length) continue;
     const merged = mergeGeometries(geometries);
     for (const geometry of geometries) geometry.dispose();
     if (!merged) continue;

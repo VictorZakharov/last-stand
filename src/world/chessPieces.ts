@@ -26,9 +26,8 @@ import type { Kind } from '../chess/rules';
 /** sides a turned piece is made of round: a pawn's, and the others' (wider and taller, their facets the plainer:
  *  the set's 32 are 57.5k triangles, its profiles turned finer, against 30k before) */
 const ROUND = { pawn: 22, piece: 24 } as const;
-/** the whole set's size against the profiles below, drawn for a square 4.6 cm across: at 1 the king stood two squares
- *  tall and the bases filled two thirds of theirs, "too big" (Victor's review) */
-export const PIECE_SIZE = 0.82;
+/** The king's 31 mm foot fills two thirds of a 46 mm square. */
+export const PIECE_SIZE = 1;
 /** how long a tile of the grain is up a piece (m, before `PIECE_SIZE`): round it, a tile is a turn, its 48 fine lines
  *  a millimetre or so apart on a foot (core/pbr.ts `bowWood`), as boxwood's and ebony's close grain is */
 const GRAIN = 0.07;
@@ -40,7 +39,7 @@ const GRAIN = 0.07;
  * blooms off (the old frame's rosewood was 0.38 rough, giving back its surroundings 1.2 times over: "too shiny").
  * `env` how much of its surroundings it gives back, `relief` how deep the grain's lines are cut.
  */
-const WAX = { piece: 1.35, board: 1.5, env: 0.3, relief: 0.35 } as const;
+const WAX = { piece: 1.28, board: 1.75, env: 0.24, relief: 0.28 } as const;
 
 /** the grain the table's woods are tinted from: the bow's maps at the repeat the ranger's bow and every room's door
  *  take them (world/doorLook.ts), so neither the set nor the board makes a texture (or a kind of material) of its
@@ -56,7 +55,16 @@ export function chessWood(tone: number, rough: number = WAX.board): LitMaterial 
 }
 
 /** the set's two woods: a pale boxwood and an ebony, a little grain showing in each */
-const chessWoods = () => ({ light: chessWood(0xffe6b4, WAX.piece), dark: chessWood(0x3a261b, WAX.piece) });
+let boxwood: LitMaterial | undefined;
+function chessWoods() {
+  if (!boxwood) {
+    boxwood = chessWood(0xfff4d9, WAX.piece);
+    // Pale end grain catches the fill even on the side away from the candle.
+    boxwood.emissive.setHex(0xfff2e4);
+    boxwood.emissiveIntensity = 0.065;
+  }
+  return { light: boxwood, dark: chessWood(0x28191a, WAX.piece) };
+}
 
 /** A point of a profile: (radius, height) from the middle of the foot up, or (forward, up) of a cut outline (m). */
 type Pt = readonly [number, number];
@@ -178,7 +186,7 @@ const HORSE: readonly Pt[] = [
 /** how the head is stood up from its profile: its flat sides `depth` apart, each rounded off over `bevel` (out to the
  *  profile, `size` past it) in `steps` (cut out flat with a thin bevel, the head read from the seat as a board on
  *  edge: rounded so, it reads carved) */
-const HORSE_CUT = { depth: 0.0098, bevel: 0.0028, size: 0.0015, steps: 3 } as const;
+const HORSE_CUT = { depth: 0.014, bevel: 0.0034, size: 0.0018, steps: 4 } as const;
 /** how its thickness changes over the profile, as shares of its neck's: thinner toward the muzzle and up at the
  *  poll, swelling at the cheeks (`cheek`: its middle (forward, up), how far it reaches and how much it swells) */
 const HORSE_THIN = { muzzle: 0.38, poll: 0.22, cheek: { u: 0.004, v: 0.029, reach: 0.006, swell: 0.08 } } as const;
@@ -212,6 +220,16 @@ export function chessPiece(k: Kind, white: boolean): Node {
   const grain: GrainAt = { u: (made * 0.618034) % 1, v: (made * 0.414214) % 1 };
   made++;
   part(at, turnedWood(BODY[k], k === 'p' ? ROUND.pawn : ROUND.piece, grain), mat);
+  // A fine contrasting bead on the plinth separates each base from its
+  // own colour square. Odo's settings carry a coloured stone on each face.
+  const radius = BODY[k][2][0];
+  part(at, turnedWood(ring(radius - 0.0003, radius + 0.00025, 0.00155), ROUND.piece, grain), skin?.trim ?? cut);
+  if (skin?.jewels && k !== 'p') {
+    for (const side of [-1, 1]) {
+      part(at, shapes.sphere(0.0025, 8, 5).scale(1, 1, 0.65), skin.jewels[white ? 0 : 1],
+        [0, 0.0042, side * (radius - 0.0012)]);
+    }
+  }
   if (k === 'r') {
     const pitch = (Math.PI * 2) / MERLON.n, half = (pitch * MERLON.fill) / 2;
     for (let i = 0; i < MERLON.n; i++) {

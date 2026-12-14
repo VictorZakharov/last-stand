@@ -20,6 +20,14 @@ import { SCREEN_CANARY, screenShown } from './uiScreens';
 import { caught, type Steps } from './uiKit';
 import { type Lab, realWait } from './lab';
 
+function checkKeeperFacing() {
+  const root = G.arena.rooms.tavern.keeper!()!.root;
+  const ahead = new Vec3(0, 0, 1).applyQuaternion(root.quaternion);
+  const board = boardWorld().sub(root.position);
+  board.y = 0;
+  if (ahead.dot(board.normalize()) < 0.99) throw new Error('Bertram sat sideways to the board');
+}
+
 function checkGlow(on: boolean) {
   if (G.player.cls.id !== 'mage') return;
   const skin = G.player.model.hands!.L.skin.material as LitMaterial & { kitLooks: KitLooks };
@@ -70,7 +78,14 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
           const seat = chessTable()!.seats[side];
           G.player.sitting.point(G.player, new Ray(new Vec3(seat.ax, 1.4, seat.az), new Vec3(0, -1, 0)), 0.1, true);
           if (!G.player.sitting.ask()) throw new Error('Chair did not accept Sit');
+          const { slide, rail } = seat.entry!;
+          await lab.until(() => slide!.position.z < -0.105, 400, 'Chair never drawn out');
+          const wrists = [G.player.model.joints!.handL, G.player.model.joints!.handR].map(j =>
+            slide!.worldToLocal(j.getWorldPosition(new Vec3())));
+          const gap = Math.min(...wrists.map(w => Math.hypot(Math.abs(w.x) - 0.205, w.y - rail!, w.z + 0.22)));
+          if (gap > 0.115) throw new Error('Chair moved without a hand on the rail ' + JSON.stringify(wrists));
           await lab.until(() => G.player.sitting.sat, 480, 'Manual sit failed');
+          if (slide!.position.z !== 0) throw new Error('Chair left out after sitting');
         }
         useOf(board.use).use(board);
         if (id !== 'bertram') {
@@ -84,6 +99,8 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
         }
         if (names[0]?.textContent !== p.name || names[1]?.textContent !== 'Invite a friend' ||
             document.querySelector('#chess .ch-ghost')) throw new Error('Wrong opponents in ' + p.home);
+        // A previous visit can restore the keeper facing away via quaternion.
+        if (id === 'bertram') G.arena.rooms.tavern.keeper!()!.root.quaternion.setFromAxisAngle(new Vec3(0, 1, 0), 2.3);
         names[0].click();
         if (id !== 'bertram') G.player.sits = false;
       } else {
@@ -112,6 +129,7 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
       }
       await lab.until(() => G.player.sitting.sat, 150, 'Could not sit opposite ' + p.name);
       if (m.me !== side || G.player.sitting.seat !== chessTable()?.seats[side] || !G.player.sitting.guided) throw new Error('Wrong chair');
+      if (id === 'bertram') checkKeeperFacing();
       if (side === 'w') {
         document.querySelector<HTMLElement>(direct ? '#chess [data-view="seat"]' : '#chess [data-view="room"]')!.click();
         await lab.step(SETTLE * 6);
@@ -135,7 +153,9 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
       const hand = visiting()!.reach;
       await lab.until(() => hand.holding, 100, 'No pickup');
       if (hand.bend > 0.41 || hand.distance > 0.032) throw new Error(p.name + ' grip at pickup: ' + hand.distance);
-      await lab.step(10);
+      await lab.step(48);
+      if (!hand.holding) throw new Error('Released the piece instead of pausing to think');
+      await lab.step(15);
       if (!hand.holding || hand.bend > 0.41 || hand.distance > 0.032) throw new Error(p.name + ' grip in motion: ' + hand.distance);
     },
     async close(lab) {
@@ -157,6 +177,14 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
       }, 240, 'Move never finished');
       if (back < 20) throw new Error('Skipped hand return');
       if (!direct && id === 'bertram') {
+        // Follow the body throughout the glide, including a quick reversal.
+        for (const [view, frames] of [['side', 26], ['room', 72], ['side', 72], ['top', 72], ['room', 72]] as const) {
+          document.querySelector<HTMLElement>(`#chess [data-view="${view}"]`)!.click();
+          for (let i = 0; i < frames; i++) {
+            await lab.step(1);
+            if (!G.player.obj.visible || isViewModelActive(G.player.model)) throw new Error('Body vanished going to ' + view);
+          }
+        }
         document.querySelector<HTMLElement>('#chess [data-view="seat"]')!.click();
         await lab.step(4);
         if (isViewModelActive(G.player.model)) throw new Error('Body vanished at start of glide');
@@ -177,6 +205,7 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
           resign.click();
           await lab.until(() => chessMatch()?.phase === 'playing' && chessMatch()?.id !== old.id && !piecesMoving(), 480, 'Rematch failed');
           if (chessMatch()?.visitor?.id !== id || chessMatch()?.game.moves.length || !G.player.sitting.sat) throw new Error('Wrong rematch');
+          checkKeeperFacing();
         };
         await again();
         // Fool's mate. Request the next game while the mating queen is still being carried.
@@ -252,7 +281,8 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
       if (picker) {
         document.querySelector<HTMLElement>('#chess [data-view="room"]')!.click();
         await lab.step(SETTLE * 6);
-        await lab.reduceMotion(true);
+        stops[3].click();
+        await lab.step(20);
         const offset = G.camera.position.clone().sub(boardWorld());
         if (offset.z > 1.45 || offset.y > 1.3 || offset.z < 0.9) throw new Error('Room view outside the nook');
         return;
@@ -272,6 +302,7 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
     },
     async close(lab) {
       if (picker) {
+        await lab.reduceMotion(true);
         document.querySelector<HTMLElement>('#chess .ch-close')!.click();
         await goOut(lab);
         return;

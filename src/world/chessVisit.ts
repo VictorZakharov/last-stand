@@ -9,7 +9,7 @@ import { sitPose } from '../entities/models/sit';
 import { boardWorld, chessSpot, chessTable } from './chessTable';
 import { chessReach } from './chessReach';
 import { walkPath } from './walkPath';
-import { chairPose } from '../entities/sitting';
+import { chairFacing, chairHands, chairPose } from '../entities/chair';
 import { seatTaken } from './seats';
 import { other, type Colour } from '../chess/rules';
 
@@ -37,14 +37,18 @@ function visit(id: Villager, side: Colour) {
   for (const prop of props) prop.visible = false;
   const gait = player && new FolkGait(player.joints);
   let elapsed = 0, sit = 0, pace = 0, progress = 0, returning = false;
-  const workYaw = root.rotation.y;
+  // Restoring a quaternion after a visit can leave x and z at half turns.
+  // Turning just the middle Euler angle then turns him the other way.
+  const facing = new Vec3(0, 0, 1).applyQuaternion(rotation);
+  const workYaw = Math.atan2(facing.x, facing.z);
+  let heading = workYaw;
   const forward = new Vec3(Math.sin(yaw), 0, Math.cos(yaw));
   const left = new Vec3(forward.z, 0, -forward.x);
   const hands = [1, -1].map(side => ({
     at: new Vec3(spot.x, chessTable()!.top + 0.055, spot.z).addScaledVector(forward, 0.33).addScaledVector(left, side * 0.21),
     fingers: forward.clone().multiplyScalar(0.43).addScaledVector(left, -side).normalize(), palm: new Vec3(0, -1, 0),
   }));
-  const reach = chessReach(spot, scholar?.hands ?? keeper?.handBones ?? [odo!.hands.L, odo!.hands.R], boardWorld());
+  const reach = chessReach(spot, scholar?.hands ?? keeper?.handBones ?? [odo!.hands.L, odo!.hands.R], boardWorld(), true);
   // Unlike resetPose, the scholar's seated reading loop resets only rotations. A
   // reach's shoulder extension must never become the next frame's starting point.
   const shoulders = scholar?.hands.map(h => {
@@ -64,10 +68,10 @@ function visit(id: Villager, side: Colour) {
     }
   }
   function turn(to: number, dt: number) {
-    const by = to - root.rotation.y;
+    const by = to - heading;
     const angle = Math.atan2(Math.sin(by), Math.cos(by));
     const limit = (pace > 0.1 ? WALK.turn : TURN_ON_SPOT) * dt;
-    root.rotation.y += Math.max(-limit, Math.min(limit, angle));
+    heading += Math.max(-limit, Math.min(limit, angle));
     return Math.abs(angle);
   }
   function update(dt: number, thinking = false, worried = false) {
@@ -88,6 +92,7 @@ function visit(id: Villager, side: Colour) {
       scholar.page.visible = false;
     } else if (player && gait) {
       let speed = 0;
+      const rising = returning && progress > 0;
       if (returning && progress > 0) {
         progress = Math.max(0, progress - dt / (odo ? 2.1 : 1.1));
       } else if (route.length) {
@@ -105,20 +110,22 @@ function visit(id: Villager, side: Colour) {
         }
       } else {
         pace = 0;
-        if (turn(returning ? workYaw : yaw, dt) < 0.08) {
+        if (progress > 0 || turn(returning ? workYaw : chairFacing(spot!, 0), dt) < 0.08) {
           if (returning) return true;
           progress = Math.min(1, progress + dt / (odo ? 2.35 : 1.25));
         }
       }
-      if (progress > 0 || sit > 0) {
+      if (progress > 0 || rising) {
+        heading = chairFacing(spot!, progress);
         const { down, back, out } = chairPose(spot!, progress);
         sit = down;
         root.position.set(edge.x + (spot!.x - edge.x) * back, 0, edge.z + (spot!.z - edge.z) * back)
           .addScaledVector(forward, -out);
       }
+      root.rotation.set(0, heading, 0);
       // Use the keeper's own arms, stride and foot planting, as on his rounds with a mug.
       if (keeper && !sit) {
-        keeper.pose(dt, { speed, goal: { x: speed * Math.sin(root.rotation.y), z: speed * Math.cos(root.rotation.y) },
+        keeper.pose(dt, { speed, goal: { x: speed * Math.sin(heading), z: speed * Math.cos(heading) },
           bend: 0, crouch: 0, look: null, left: null, right: null });
       } else {
         const j = player.joints;
@@ -134,6 +141,7 @@ function visit(id: Villager, side: Colour) {
         const weight = sitPose(j, { w: sit, hip, foot: 0.28, before: 0, after: 0 }, elapsed);
         if (weight) gait.plant(dt, null, weight);
         if (sit > 0.45 && (returning || progress < 1)) reach.brace((sit - 0.45) / 0.55);
+        if (odo && progress > 0 && progress < 1) chairHands(spot!, progress, odo.hands.L, odo.hands.R);
       }
     }
     if (!returning && (scholar ? sit === 1 : progress === 1)) reach.update(dt, thinking, worried);
@@ -146,7 +154,8 @@ function visit(id: Villager, side: Colour) {
     chairPose(spot!, 0);
     scholarTrip?.restore();
     root.position.copy(position);
-    root.quaternion.copy(rotation);
+    if (scholar) root.quaternion.copy(rotation);
+    else root.rotation.set(0, workYaw, 0);
     for (const prop of props) prop.visible = true;
     keeper?.tuckRag(!!rag);
     keeper?.placed();

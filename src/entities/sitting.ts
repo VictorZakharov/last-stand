@@ -7,6 +7,8 @@
 // gets him up again first, and only a key still held once he's up acts. His look round goes on throughout: sat, he
 // stands idle.
 import { Ray, Vec3 } from '../engine/api/index.ts';
+import { chairFacing, chairPose, chairHands } from './chair';
+import type { Hand } from './models/hands';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { angleDamp } from '../util';
@@ -105,6 +107,10 @@ export interface Sitter {
 export class Sitting {
   guided = false;
   get seat(): Seat | undefined { return this.spot?.seat; }
+  get drawingChair(): boolean { return !!this.seat?.entry?.slide && this.u > 0 && this.u < 1; }
+  drawChair(hands: { L: Hand; R: Hand }): void {
+    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R);
+  }
 
   /** A game takes the same route and seat as E on its chair. */
   takeSeat(me: Sitter, spot: SeatSpot): void {
@@ -438,9 +444,10 @@ export class Sitting {
       return false;
     }
     const s = this.spot!;
-    me.facing = turnedTo(me.facing, s.yaw, dt);
+    const facing = chairFacing(s, 0);
+    me.facing = turnedTo(me.facing, facing, dt);
     this.turnFor += dt;
-    const off = Math.abs(Math.atan2(Math.sin(s.yaw - me.facing), Math.cos(s.yaw - me.facing)));
+    const off = Math.abs(Math.atan2(Math.sin(facing - me.facing), Math.cos(facing - me.facing)));
     if (off < 0.05 || this.turnFor > SIT.turnMost) {
       this.phase = 'down';
       this.u = 0;
@@ -508,7 +515,7 @@ export class Sitting {
       const { down, back, out } = chairPose(s, this.u);
       me.pos.x = this.from.x + (s.x - this.from.x) * back - Math.sin(s.yaw) * out;
       me.pos.z = this.from.z + (s.z - this.from.z) * back - Math.cos(s.yaw) * out;
-      me.facing = turnedTo(me.facing, s.yaw, dt);
+      me.facing = turnedTo(me.facing, chairFacing(s, this.u), dt);
       this.state.w = down;
       this.state.hip = s.hip;
       this.state.foot = s.foot;
@@ -573,15 +580,6 @@ export function foeNear(x: number, z: number): boolean {
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
-/** Reversing the same beats pushes out, rises to the side and tucks the empty chair in. */
-export function chairPose(spot: SeatSpot, u: number) {
-  const slide = spot.seat.entry?.slide;
-  const beat = (start: number, end: number) => smooth(Math.min(1, Math.max(0, (u - start) / (end - start))));
-  if (!slide) return { down: beat(0.3, 1), back: beat(0, 0.85), out: 0 };
-  const out = 0.265 * (beat(0, 0.23) - beat(0.75, 1));
-  slide.position.z = -out;
-  return { down: beat(0.38, 0.75), back: beat(0.22, 0.68), out: out * beat(0.2, 0.52) };
-}
 const _way = { x: 0, z: 0 }, _to = { x: 0, z: 0 }, _off = { x: 0, z: 0 };
 
 /** Whether the line from (`ax`, `az`) to (`bx`, `bz`) is clear for a body of `radius` of every prop but `but`. */

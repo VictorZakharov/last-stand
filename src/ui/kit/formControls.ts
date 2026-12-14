@@ -155,7 +155,7 @@ function pillSlider(panel: Panel, input: HTMLInputElement): Control {
   // through the first dot. Extend under the thumb, a pixel inside its rim.
   const travel = new Panel(panel, { position: 'absolute', inset: [0, PILL_INSET, 0, PILL_INSET] });
   const filled = new Panel(travel, { position: 'absolute', margin: [0, 1 - knob / 2] });
-  const sparks = [0, 1, 2].map(() => new Panel(travel, { position: 'absolute', width: 4, height: 4, margin: [-2, 0, 0, -2] }));
+  const sheen = new Panel(filled, { position: 'absolute', width: '42%' });
   const dots = steps > 0 && steps <= MOST_DOTS ? Array.from({ length: steps + 1 }, (_, i) =>
     new Panel(travel, { position: 'absolute', width: 6, height: 6, margin: [-3, 0, 0, -3],
       inset: ['50%', 'auto', 'auto', `${Number((i / steps * 100).toFixed(3))}%`] })) : [];
@@ -176,9 +176,13 @@ function pillSlider(panel: Panel, input: HTMLInputElement): Control {
         to = value;
         started = now();
       }
-      const t = reducedMotion() || started < 0 ? 1 : along(started, 0.44);
-      share = t === 1 ? to : from + (to - from) * easeInOut(Math.min(1, t * 1.55));
-      const key = `${share} ${colour} ${lit} ${t}`;
+      const still = reducedMotion();
+      const t = still || started < 0 ? 1 : along(started, 0.72);
+      share = t === 1 ? to : from + (to - from) * easeInOut(Math.min(1, t * 2.5));
+      // A soft reflection travels through the dyed part only. Let it settle
+      // between passes, and keep the empty track and thumb still.
+      const wave = still || !share ? 1 : t < 1 ? t : Math.min(1, ((now() - started + 1) % 4) / 1.65);
+      const key = `${share} ${colour} ${lit} ${wave}`;
       if (key === shown) return;
       shown = key;
       const at = `${Number((share * 100).toFixed(3))}%` as const;
@@ -186,21 +190,16 @@ function pillSlider(panel: Panel, input: HTMLInputElement): Control {
       const fill: [string, string] = [alpha(colour, 0.95), alpha(colour, 0.55)];
       filled.style({ inset: [pad + 1, `${(1 - share) * 100}%`, pad + 1, 0] });
       filled.look({ fill: share ? fill : 'transparent', radius: knob / 2 - 1 });
-      // A short trail of lights sweeps inside the well, then dissolves into the thumb.
-      sparks.forEach((spark, i) => {
-        const k = Math.max(0, (t - i * 0.09) / (1 - i * 0.09));
-        const x = from + (to - from) * easeInOut(k);
-        const light = Math.sin(Math.PI * k);
-        spark.style({ inset: [round + (i - 1) * 6 * light, 'auto', 'auto', `${x * 100}%`] });
-        spark.look({ fill: HIGHLIGHT, radius: 2, opacity: t === 1 ? 0 : light, shadow: { blur: 6, color: colour } });
-      });
+      sheen.style({ inset: [2, 'auto', 2, `${4 + 50 * wave}%`] });
+      sheen.look({ fill: ['#fff7e1', 'rgba(255,247,225,0)'], radial: { y: 0.27, stop: 0.96 },
+        radius: 10, opacity: wave === 1 ? 0 : Math.sin(Math.PI * wave) * (t < 1 ? 0.39 : 0.2) });
       dots.forEach((dot, i) => {
         const passed = i / steps <= share + 1e-6;
         dot.look({ fill: passed ? 'rgba(16,12,8,.55)' : alpha(FRAME, 0.7), radius: 3 });
       });
       knobbed.style({ inset: ['50%', 'auto', 'auto', at] });
       knobbed.look({ fill: ['#fff6e0', colour], radial: { y: 0.3, stop: 1 }, border: '#6b4c22', radius: knob / 2,
-        shadow: lit || t < 1 ? { blur: 12, color: alpha(colour, 0.75) } : { blur: 6, y: 2, color: 'rgba(0,0,0,.75)' } });
+        shadow: lit ? { blur: 8, color: alpha(colour, 0.5) } : { blur: 6, y: 2, color: 'rgba(0,0,0,.75)' } });
     },
   };
 }

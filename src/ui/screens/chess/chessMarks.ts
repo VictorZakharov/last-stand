@@ -104,9 +104,8 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
 /** How tall a piece standing on a square is (m), 0 for none: what a press is tried against before the board. */
 export type Standing = (sq: number) => number;
 
-/** a piece's body as a press finds it: an upright cylinder this far round its square's middle (m), a little wider than
- *  its base (a base fills a little over half its square) so a press near its edge still takes it */
-const BODY_ROUND = BOARD.sq * 0.42;
+/** A narrow core keeps a taller piece in front from stealing a press on a pawn behind it. */
+const BODY_ROUND = BOARD.sq * 0.28;
 
 /**
  * The square under (x, y) on the screen (css px), or null off the board: the pointer's ray through the camera tried
@@ -176,15 +175,42 @@ function hitBody(from: Vec3, dir: Vec3, foot: Vec3, high: number): number | null
  *  board): every press on the canvas taken before the game's own listeners see it. A press on a panel the engine
  *  draws (the chess panel's buttons, the HUD) is the panel's alone: the kit draws the panels on the same canvas, so
  *  a press on Resign? was taken for a press off the board too, which put Resign back unasked before its click. */
-export function pickSquares(open: () => boolean, pick: (sq: number | null) => void, standing: Standing): void {
+export function pickSquares(open: () => boolean, pick: (sq: number | null) => void, standing: Standing,
+  selected: () => number | null, movable: (sq: number) => boolean): void {
+  let drag: { id: number; from: number; x: number; y: number; reselect: boolean } | null = null;
   const onRoom = (e: MouseEvent): boolean => open() && e.target instanceof HTMLCanvasElement;
   const press = (e: MouseEvent): void => {
     if (!onRoom(e)) return;
     e.stopPropagation();
     // (the left button alone picks: the right and the middle turn the seat's view, `chess.ts`'s `listenNudge`)
     if (e.type !== 'pointerdown' || e.button !== 0 || elementAt(e.clientX, e.clientY)) return;
-    pick(squareNear(e.clientX, e.clientY, standing));
+    if (!(e instanceof PointerEvent) || !e.isPrimary) return;
+    let from = squareNear(e.clientX, e.clientY, standing);
+    // From the seat, a queen's crown can overlap the pawn one rank ahead.
+    // Look past a blocked piece only when starting a move, never on a capture.
+    if (selected() === null && from !== null && standing(from) && !movable(from)) {
+      const behind = squareNear(e.clientX, e.clientY, sq => sq === from ? 0 : standing(sq));
+      if (behind !== null && movable(behind)) from = behind;
+    }
+    const reselect = from !== null && selected() === from;
+    if (!reselect) pick(from);
+    if (from !== null && selected() === from) {
+      drag = { id: e.pointerId, from, x: e.clientX, y: e.clientY, reselect };
+    }
   };
+  addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { from, x, y, reselect } = drag;
+    drag = null;
+    if (!onRoom(e) || selected() !== from || elementAt(e.clientX, e.clientY)) return;
+    const moved = Math.hypot(e.clientX - x, e.clientY - y) > 5;
+    if (moved) {
+      const to = squareNear(e.clientX, e.clientY, standing);
+      if (to !== from) pick(to);
+    } else if (reselect) pick(from);
+  }, true);
+  addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; }, true);
+  addEventListener('blur', () => { drag = null; });
   addEventListener('pointerdown', press, true);
   addEventListener('mousedown', press, true);
 }

@@ -31,7 +31,7 @@ const PLAIN = '#b9a27a';
 /** the band the touch buttons take over a sideways screen's right side (css px: `padding-top: 58px`) */
 const TOUCH_TOP = 58;
 /** the panel's height while a game is on or just over, where the screen has room (px: `.ch-box.ch-game`) */
-const GAME_HEIGHT = 456;
+const GAME_HEIGHT = 420;
 /** the panel's width made small (px) */
 const SMALL_WIDTH = 250;
 /** the moves' columns: the number's width, and the gap between columns */
@@ -61,7 +61,7 @@ function panelBox(): PanelStyle {
     return { width: Math.min(400, w * 0.46), maxHeight: h - top - (top ? 16 : 12), margin: 6, gap: 4,
       padding: [26, 12, 8, 12] };
   }
-  return { width: Math.min(348, w * 0.4), maxHeight: h - top - (top ? 16 : 24), margin: 12, gap: 6,
+  return { width: Math.min(360, w * 0.4), maxHeight: h - top - (top ? 16 : 24), margin: 12, gap: 7,
     padding: [12, 14, 12, 14] };
 }
 
@@ -96,6 +96,7 @@ const PANEL: Sheet = [
     ...(UPRIGHT() ? { justify: 'end', alignItems: 'center' } : { justify: 'center', alignItems: 'end' }),
     padding: [underButtons() ? TOUCH_TOP / uiScales.ui : 0, 0, 0, 0] }) },
   { at: '.ch-box', hits: true, scrolls: false, box: () => ({ ...panelBox(), overflow: 'hidden', padding: boxPadding() }),
+    look: { fill: ['#231910', '#100e10'], border: '#997042', radius: 8, shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.6)' } },
     text: { align: 'start' } },
   { at: '.ch-box.ch-game', box: () => ({ height: gameHeight() }) },
   {
@@ -129,7 +130,7 @@ const PANEL: Sheet = [
   // (beside the X and the small button, clear of them, and as tall as the X reaches down)
   { at: '.ch-box .ch-title', box: () => ({ margin: [0, xSide() * 2 + (TOUCH() ? 10 : 16), 0, 0], minHeight: titleLeast(),
     shrink: 0 }),
-    text: () => ({ size: small() ? 18 : 26, line: 1.1, align: 'start' }) },
+    text: () => ({ size: small() ? 18 : 22, line: 1.1, color: PALE, align: 'start' }) },
   { at: '.ch-status', box: { margin: 0, shrink: 0 },
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: INK, align: 'start' }) },
   // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
@@ -138,30 +139,25 @@ const PANEL: Sheet = [
   { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
 ];
 
-/** The camera's bar: a small camera drawn and "Camera" beside four views in a row, the one shown lit gold, each with
+/** The camera's bar: five views in a row, the one shown lit gold, each with
  *  its key's cap (Kenneth: "currently not obviuous that it changes camera views"). */
 const VIEWS: Sheet = [
   { at: '.ch-cam', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: small() ? 6 : 8,
     padding: [4, 4, 4, small() ? 6 : 8], border: 1, shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.28)', border: alpha(FRAME, 0.45), radius: 6 } },
-  { at: '.ch-cam-label', flex: true, box: { direction: 'row', alignItems: 'center', gap: 6, shrink: 0 },
-    text: { face: 'display', weight: 700, size: 11, spacing: 1.5, upper: true, color: INK_DIM, whole: true } },
-  { at: '.ch-cam-word', when: () => small() || !UPRIGHT(), box: { display: 'none' } },
-  // (the camera drawn: a gold body with its viewfinder's bump, a dark round lens ringed in gold with a glint, a flash)
-  { at: '.ch-cam-icon', picture: [22, 17] },
   { at: '.ch-views', flex: true, box: { direction: 'row', gap: 4, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
   {
     at: '.ch-view',
     flex: true,
     hits: true,
-    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 6, padding: [0, 4], border: 1,
+    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 3, padding: [0, 1], border: 1,
       grow: 1, basis: 0, minWidth: 0, height: TOUCH() ? finger(44) : 32 }),
     look: { fill: 'rgba(255,255,255,.05)', border: alpha(FRAME, 0.4), radius: 4 },
     text: { size: 13, weight: 600, line: 1, color: PALE, align: 'center', whole: true },
     hover: { look: { fill: 'rgba(255,231,176,.12)', border: GOLD } },
   },
-  { at: '.ch-view.on', look: { fill: alpha(GOLD, 0.3), border: GOLD, radius: 4 }, text: { color: '#fff6dc' }, ring: GOLD },
-  { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() ? 'none' : 'flex', minWidth: 15, height: 16,
+  { at: '.ch-view.on', look: { fill: ['#ffe3a3', '#c89148'], border: GOLD, radius: 4 }, text: { color: '#271706' } },
+  { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() || innerWidth / uiScales.ui < 895 ? 'none' : 'flex', minWidth: 15, height: 16,
     padding: [0, 3], border: 1, alignItems: 'center', justify: 'center', shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.45)', border: alpha(FRAME, 0.6), radius: 3 },
     text: { size: 10, weight: 600, line: 1, color: PALE, align: 'center', whole: true } },
@@ -184,15 +180,14 @@ const LIST: Sheet = [
     hits: true,
     box: () => ({ direction: 'column', gap: 2, padding: [6, 8], border: 1, minWidth: 0, shrink: 0,
       minHeight: TOUCH() ? finger(44) : 0, justify: 'center' }),
-    look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: alpha(cardColour(element), 0.5), radius: 3 }),
+    look: (element) => ({ fill: [alpha(cardColour(element), 0.12), 'rgba(0,0,0,.2)'], border: alpha(cardColour(element), 0.52), radius: 5 }),
     text: { color: INK, align: 'start' },
     hover: { look: { fill: 'rgba(255,231,176,.08)' } },
   },
   { at: '.ch-card.on', look: { fill: alpha(GOLD, 0.12), border: GOLD, radius: 3 }, ring: GOLD },
   { at: '.ch-card.theirs', hover: { look: { fill: 'rgba(255,255,255,.03)' } } },
-  { at: '.ch-name', text: (element) => ({ size: 14, line: 1.2, color: cardColour(element) === PLAIN ? PALE
-    : cardColour(element), align: 'start' }) },
-  { at: '.ch-what', text: { size: 12, color: INK_DIM, align: 'start' } },
+  { at: '.ch-name', text: { face: 'display', weight: 700, size: 16, line: 1.25, color: PALE, align: 'start' } },
+  { at: '.ch-what', text: { size: 13, color: INK, align: 'start' } },
   { at: '.ch-reward', box: { margin: [3, 0, 0, 0] },
     text: element => ({ size: 14, weight: 700, color: cardColour(element), align: 'start' }) },
   // The Wisp's practice slider, with estimated ratings under the four stops.
@@ -229,7 +224,7 @@ const SIDES: Sheet = [
   { at: '.ch-side', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: small() ? 8 : 10,
     padding: small() ? [4, 8] : [6, 10], border: 1, minWidth: 0, shrink: 0 }),
   look: { fill: 'rgba(255,255,255,.03)', border: alpha(FRAME, 0.35), radius: 3 } },
-  { at: '.ch-side.on', look: { fill: alpha(GOLD, 0.08), border: GOLD, radius: 3 }, ring: GOLD },
+  { at: '.ch-side.on', look: { fill: [alpha(GOLD, 0.16), alpha(GOLD, 0.06)], border: GOLD, radius: 5 } },
   { at: '.ch-swatch', flex: true, box: { width: 18, height: 18, border: 1, shrink: 0 },
     look: { fill: ['#3a332c', '#0e0c0a'], border: '#000', radius: 9 } },
   { at: '.ch-swatch.w', look: { fill: ['#f4ecd8', '#cfc3a6'], border: '#000', radius: 9 } },
@@ -257,7 +252,7 @@ const MOVES: Sheet = [
   look: { fill: 'rgba(0,0,0,.3)', border: alpha(FRAME, 0.35), radius: 3 } },
   { at: '.ch-head', flex: true, box: { direction: 'row', gap: COLUMN_GAP, padding: [5, 10, 4, 10], border: [0, 0, 1, 0],
     shrink: 0 },
-  look: { border: alpha(FRAME, 0.45) },
+  look: { fill: alpha(GOLD, 0.075), border: alpha(FRAME, 0.45) },
   text: () => ({ face: 'display', weight: 700, size: 11, line: 1.3, spacing: 1.5, upper: true, color: accent(),
     align: 'start', whole: true }) },
   { at: '.ch-move-list', flex: true, scrolls: true, box: { direction: 'column', grow: 1, shrink: 1, minHeight: 0,
@@ -283,6 +278,7 @@ const FOOT: Sheet = [
   { at: '.ch-pick', box: () => ({ minWidth: 0, padding: [6, 10], ...(TOUCH() ? { minHeight: finger(44) } : {}) }) },
   { at: '.ch-said', box: () => ({ margin: 0, shrink: 0, minHeight: (small() ? 13 : 14) * 1.35 }),
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: PALE, align: 'center' }) },
+  { at: '.ch-said:empty', box: { display: 'none' } },
   // (the buttons alike, sharing the row as their words have it, a second row where they don't fit one)
   { at: '.ch-row', flex: true, box: () => ({ direction: 'row', wrap: true, justify: 'center', alignItems: 'center',
     gap: SHORT() ? 6 : 8, minHeight: 40, shrink: 0 }) },

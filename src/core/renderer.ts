@@ -633,10 +633,10 @@ export function setView(v: ViewMode): void {
   rig.fromView = rig.view; rig.view = v;
 }
 /** The first-person view is still gliding in (the body stays visible until the camera reaches the eyes). */
-export const viewSettled = (): boolean => rig.blend >= 1;
+export const viewSettled = (): boolean => rig.blend >= 1 && !stage.shot?.worldArms;
 /** The camera is gliding into the eyes or out of them: the only time it comes to his head on its way (over the
  *  shoulder it comes within a hand's breadth of it, over his head, and stays there, #601). */
-export const eyesInGlide = (): boolean => rig.blend < 1 && (rig.view === 'first' || rig.fromView === 'first');
+export const eyesInGlide = (): boolean => !stage.shot?.worldArms && rig.blend < 1 && (rig.view === 'first' || rig.fromView === 'first');
 /** Camera yaw in radians: screen-up is world (-sin, -cos) on XZ. */
 export const cameraYaw = (): number => rig.yaw;
 /** Close views: how far below the horizon the camera looks (the talk's camera eases it onto a face). */
@@ -764,8 +764,9 @@ export function settleCamera(focus: Vec3): void {
 /** A staged shot (the hero selection screen, game/hall.ts): where the camera stands and what it looks at, and how
  *  fast it glides there (`damp`'s rate: `STAGE_GLIDE` if left out; a drag's, faster, to keep up with the finger), or
  *  how long it flies there easing in and out (`ease`, s: the curio spots', `Flight`). */
-export interface Shot { pos: Vec3; look: Vec3; fov: number; glide?: number; ease?: number; arc?: ShotArc;
-  leave?: number; straight?: boolean }
+export interface Shot { pos: Vec3; look: Vec3; fov: number; near?: number; glide?: number; ease?: number; arc?: ShotArc;
+  /** Keep the hands at their world targets even if the previous view was first person. */
+  worldArms?: boolean; leave?: number; straight?: boolean }
 /** How a flown shot's flights bow out of their straight line (`Shot.arc`): back off the walls it looks at, `out` m
  *  a metre flown up to `outMost`, and up, `up` m a metre up to `upMost` (the curio spots': a film's dolly out
  *  and in, where a straight line slid the camera along the wall). `Shot.leave` is its glide back's time (s).
@@ -925,7 +926,8 @@ function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
   }
   cam.position.copy(stage.pos);
   cam.lookAt(stage.look);
-  if (cam.fov !== stage.fov || cam.near !== 0.3) { cam.fov = stage.fov; cam.near = 0.3; cam.updateProjectionMatrix(); }
+  const near = shot.near ?? 0.3;
+  if (cam.fov !== stage.fov || cam.near !== near) { cam.fov = stage.fov; cam.near = near; cam.updateProjectionMatrix(); }
   // (nothing between the camera and the heroes to see through)
   updateSeeThrough(stage.look.x, stage.look.y, stage.look.z, 0, 0);
   cam.updateMatrixWorld();

@@ -775,7 +775,7 @@ export class Player {
    *  should not be holding a staff, bow, or stword, anything", Kenneth's. */
   private putBy(): void {
     const sit = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
-    const by = (sit?.w ?? 0) > 0.5;
+    const by = (sit?.w ?? 0) > 0.5 || (this.local && this.sitting.drawingChair);
     if (by === this.weaponsBy) return;
     this.weaponsBy = by;
     this.model.setGear?.(by ? weaponless(this.gear) : this.gear);
@@ -1890,8 +1890,9 @@ export class Player {
         look: (weight) => this.lookAtFoe(owed, dead, this.standsIdle(move, action), weight),
         sit: this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null,
         chessQuiet: this.chessQuiet,
-        // (and an emote's arms over his own: game/emotes.ts)
-        over: chess ? () => chess(owed) : heroEmote.over(this, owed, this.local ? glassPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined),
+        over: chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
+          ? () => this.sitting.drawChair(this.model.hands!)
+          : heroEmote.over(this, owed, this.local ? glassPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined),
       });
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);

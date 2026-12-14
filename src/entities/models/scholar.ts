@@ -865,8 +865,10 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
 
     // --- body, neck, head ---
     for (const o of [j.hips, j.spine, j.chest, j.neck, j.head]) o.rotation.set(0, 0, 0);
-    j.spine.rotation.x = 0.22 + lean * 0.1 + breath * 0.006;
-    j.chest.rotation.x = 0.16 + lean * 0.05 - breath * 0.012;
+    // At the board the reach adds its own bend. Start upright instead of
+    // adding it to the posture he holds over a page at his reading desk.
+    j.spine.rotation.x = (act.atChess ? STOOP.spine : 0.22 + lean * 0.1) + breath * 0.006;
+    j.chest.rotation.x = (act.atChess ? STOOP.chest : 0.16 + lean * 0.05) - breath * 0.012;
     // (a turn of the shoulders to the page he reads, and as he reaches across to turn one)
     j.chest.rotation.y = pageYaw * 0.15 * (1 - gaze) - turning * 0.06;
     let neckX = 0.1 - lean * 0.04, headX = 0.2 + down * 0.1 - muse * 0.32 - specs * 0.08, headY = (pageYaw * 0.6 + across * 0.05) * reading;

@@ -27,7 +27,7 @@ import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { input, isDown, wasPressed } from '../../../core/input';
 import { Vec3 } from '../../../engine/api/index.ts';
-import { stageCamera } from '../../../core/renderer';
+import { stageCamera, viewMode } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
 import { decorOf } from '../../../loot/decor';
@@ -193,7 +193,7 @@ const NUDGE_FOLLOW = 14, NUDGE_PER_PX = 0.004, ZOOM_PER_PX = 0.0012;
 /** the pointer's last place while it turns the seat's view, none when it isn't */
 let turning: { x: number; y: number } | null = null;
 
-/** The camera on the board as the view has it (`cut`: at once), the hero hidden but in the room's view. It goes there
+/** The camera on the board as the view has it (`cut`: at once). It goes there
  *  round the board in one eased move from where it is (./chessShot.ts `glideCamera`). */
 function aim(cut = false): void {
   if (!chessOpen()) return;
@@ -235,31 +235,26 @@ let ghostWasReaching = false;
 /** The view turned over the board as the other side moves, the Ghost's hand coming or a partner's move heard (Kenneth:
  *  "automatically, when player opp. to you does a move, auto to Top view"); only while the panel's open. */
 function overTheBoard(): void {
-  if (chessOpen()) setView('top', true);
+  if (chessOpen() && view !== 'close' && !(view === 'seat' && viewMode() === 'first')) setView('top', true);
 }
 
-/** The hero seen only from across the room: from the seat the view is his own eyes, and over the board and from its
- *  side he stood in the way, his staff's head over the board's corner from above and his shoulder half the side view.
- *  On the way to or from the room's view he comes apart as the camera nears him and forms again as it leaves him
- *  (`uDissolve`, a blink's), gone before it would pass through him (Kenneth's: "When changing from view 4 to 1,
- *  charecter should dissapear when about to go through him, to make it less sudden"). */
+/** A seated hero has put away his staff. Keep him whole in every outside view.
+ *  During a glide, use the camera's actual position even if the player changes
+ *  destination mid-flight. Once at Seat he can lean away from the lens to reach. */
 function showHero(): void {
   const u = G.player.model.kit.u.uDissolve;
-  const playing = !!heroReach && G.player.sitting.sat;
-  const passing = (view === 'room' || viewBefore === 'room') && cameraGliding(performance.now()) && !reduced();
-  // Keep the seated body in the room until the actual camera reaches the head.
-  // Use the same boundary on the way out, leaving the hands on the board.
-  const throughSeat = passing && (view === 'seat' || viewBefore === 'seat');
-  const armsOnly = playing && throughSeat && G.player.model.joints
+  const seated = G.player.sitting.sat;
+  const gliding = cameraGliding(performance.now()) && !reduced();
+  const armsOnly = seated && gliding && G.player.model.joints
     ? G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
-    : view !== 'room';
-  showSeatedArms(playing && armsOnly ? G.player.model : null);
-  if (playing) {
+    : view === 'seat';
+  showSeatedArms(seated && armsOnly ? G.player.model : null);
+  if (seated) {
     G.player.show(true);
     u.value = 0;
     return;
   }
-  if (!passing) {
+  if (!gliding || (view !== 'room' && viewBefore !== 'room')) {
     // The standing player at the edge of the table blocks the shot in a narrow nook.
     G.player.show(view === 'room' && (G.player.sitting.under || G.arena.room === 'tavern'));
     u.value = 0;
@@ -367,7 +362,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
   }
   from = o ?? from;
   if (!was) {
-    if (seatedSide()) view = 'seat';
+    if (seatedSide() || viewMode() === 'first') view = 'seat';
     heroShown = G.player.obj.visible;
     heroIdle = G.player.idle;
     G.player.idle = true;
@@ -679,7 +674,7 @@ function status(m: Match | null): string {
   if (rematch && m === rematch) return visiting()?.returning
     ? `Rematch requested. Waiting for ${foeName(m)} to return.`
     : 'Rematch requested. Resetting the board…';
-  if (!m) return 'Who would you like to play with?';
+  if (!m) return '';
   const name = partnerName(m.with);
   if (m.phase === 'asking') return `Waiting for ${name} to answer.`;
   if (m.phase === 'asked') return `${name} asks you to a game of chess.`;
@@ -698,6 +693,7 @@ function render(said?: string): void {
   if (w) { renderWatched(w, said); return; }
   const m = chessMatch();
   const game = m && (m.phase === 'playing' || m.phase === 'over') ? m : null;
+  $('#ch-title').textContent = !m ? 'Choose opponent' : m.phase === 'over' ? 'Game over' : m.practice ? 'Practice' : 'Chess';
   $('#chess .ch-box').classList.toggle('ch-game', !!game);
   const stands = status(m);
   const st = $('#chess .ch-status');
@@ -750,6 +746,7 @@ let watchChosen: number | null = null;
 /** The panel on a game of others at the table, watched: who plays it, both sides' bars with their ratings round the
  *  moves, no buttons; their chosen square lit on the board. */
 function renderWatched(w: Watched, said?: string): void {
+  $('#ch-title').textContent = 'Watching chess';
   $('#chess .ch-box').classList.add('ch-game');
   const st = $('#chess .ch-status');
   const { w: white, b: black } = w.sides;
@@ -808,7 +805,7 @@ function saidOf(m: Match | null): string {
     if (m.draw === 'mine') return 'You offered a draw.';
     if (promoting) return 'Choose what the pawn becomes.';
     if (resignAsked) return 'Press Resign again to give up the game.';
-    return chessNote() || (m.visitor ? `Win ${rarityOf(PLAYERS[m.visitor.id].prize).name} gear` : '');
+    return chessNote() || (m.visitor ? `Victory earns ${rarityOf(PLAYERS[m.visitor.id].prize).name} gear` : 'Tap or drag a piece to move');
   }
   if (m.phase === 'over') {
     const said = m.settled ?? (m.with ? 'Settling the stakes…' : '');
@@ -962,8 +959,8 @@ function keepBoard(): void {
   } else if (moving > 0 && !hand) sfx.chessSlide(moving);
 }
 
-/** how tall each kind stands (m): the king about 1.7 squares (world/chessPieces.ts), the rest under him */
-const KIND_HIGH: Record<Kind, number> = { p: 0.036, n: 0.048, b: 0.06, r: 0.042, q: 0.068, k: 0.078 };
+/** Heights of the full-size pieces, used to pick them by their heads. */
+const KIND_HIGH: Record<Kind, number> = { p: 0.044, n: 0.061, b: 0.073, r: 0.052, q: 0.083, k: 0.094 };
 
 /** The pieces' heights on `board` by square, for a press or the pointer tried against their bodies. */
 const standing = (board: readonly (Piece | null)[]) => (sq: number): number => {
@@ -1050,6 +1047,7 @@ function keepSat(m: Match | null): void {
     const spot = chessSpot(mySide(m));
     if (spot) {
       satFor = m.id;
+      if (viewMode() === 'first') setView('seat', true);
       G.player.walkTo = null;
       G.player.sitting.takeSeat(G.player, spot);
       releaseHands();
@@ -1150,7 +1148,7 @@ onChessMatch(() => {
   render();
 });
 
-// (Esc puts it away; 1 to 4 the views)
+// (Esc puts it away, 1 to 5 pick the view)
 dialog({
   open: chessOpen,
   close: leave,
@@ -1185,7 +1183,10 @@ screen({
       b.onclick = () => { sfx.click(); promote(b.dataset.kind as Kind); };
     }
     $('#chess .ch-won-ok').onclick = () => { sfx.click(); hidePrize(); };
-    pickSquares(chessOpen, pick, (sq) => standing(shownBoard())(sq));
+    pickSquares(chessOpen, pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
+      const m = chessMatch();
+      return ours(m) && !!m.game.legal(sq).length;
+    });
     listenNudge();
     // (the board framed again in what the panel leaves as the window changes its size or turns)
     addEventListener('resize', () => aim(true));

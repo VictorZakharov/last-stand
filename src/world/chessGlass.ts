@@ -16,9 +16,12 @@ export function glassPiece(at: Node, kind: Kind, clear: Material, stain: Materia
     [4.8, 26], [3.4, 30], [3, 33], [4, 35], [0, 35]];
   turn(clear, stem.map(([r, y]) => [r, 11 + (y - 11) * (h - 11) / 24]));
   bead(clear, h, 6.3, 2.7);
+  // A second thread of coloured glass at the collar reads from overhead.
+  turn(stain, [[4, h - 2], [6.5, h - 1.6], [6.9, h - 0.7], [6.4, h], [4, h]]);
   if (kind === 'p') {
     bead(clear, h + 8, 7.5);
     bead(stain, h + 2, 4, 1.1);
+    bead(stain, h + 8, 3.7);
   } else if (kind === 'n') {
     // A swan on a glass knop, its long S neck drawn up from the breast.
     bead(clear, h + 5, 7, 6);

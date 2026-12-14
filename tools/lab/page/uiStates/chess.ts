@@ -34,7 +34,7 @@ async function press(lab: Lab, selector: string): Promise<void> {
 }
 
 /** Into the tavern, E at the chess table, and a game against no one begun. */
-async function openChess(lab: Lab): Promise<void> {
+export async function sitAtBoard(lab: Lab): Promise<void> {
   stoodAt = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   await goInto(lab, 'tavern');
   const table = villageObject('chessTable');
@@ -46,6 +46,15 @@ async function openChess(lab: Lab): Promise<void> {
   await lab.until(shown, SHOWN_FRAMES, 'the chess panel never showed');
   playAlone();
   await lab.until(() => G.player.sitting.sat, 400, 'Not seated');
+}
+
+async function openChess(lab: Lab): Promise<void> {
+  await sitAtBoard(lab);
+  await press(lab, '#chess [data-view="close"]');
+  for (const square of ['b1', 'g1', 'b8', 'g8']) {
+    const knight = pieceOn(squareAt(square))!;
+    if (Math.cos(knight.rotation.y) * (square[1] === '1' ? -1 : 1) < 0.99) throw new Error('Knight facing sideways');
+  }
   for (const [from, to] of MOVES) {
     const piece = pieceOn(squareAt(from))!, start = piece.position.clone();
     const victim = pieceOn(squareAt(to));
@@ -64,7 +73,7 @@ async function openChess(lab: Lab): Promise<void> {
 }
 
 /** The game resigned and the panel put away, the hero back in the village where he stood. */
-async function closeChess(lab: Lab): Promise<void> {
+export async function closeChess(lab: Lab): Promise<void> {
   await press(lab, '#chess .ch-b2');
   await press(lab, '#chess .ch-b2');
   await lab.step(1, () => ({ keys: ['escape'] }));

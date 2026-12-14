@@ -249,6 +249,23 @@ export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1
       sy.push(rowOf[v] <= NC ? caps[Math.round(frac[v] * M) % M][0].y : S.y);
     });
   }
+  // The torso normally closes the sleeve. When only the arms are drawn, a
+  // reach exposes this opening from behind. Sew a lining to the same rim,
+  // sharing its skin weights so it stays closed as the shoulder turns.
+  const inside = onTunic(s * Math.PI / 2, ARMHOLE.y, -0.05);
+  for (let i = 0; i < M; i++) {
+    const j = (i + 1) % M;
+    for (const v of flip ? [j, i, -1] : [i, j, -1]) {
+      const p = v < 0 ? inside : rows[0][v];
+      pos.push(p.x, p.y, p.z);
+      if (v < 0) _top.set(-s, 0, 0);
+      else surfaceNormal(...armholeAt(s, v / M * H_TAU), _top);
+      nrm.push(_top.x, _top.y, _top.z);
+      uv.push(p.z / TILE, p.y / TILE);
+      ct.push(0);
+      sy.push(p.y);
+    }
+  }
   g0.dispose();
   const g = new Geometry();
   g.setAttribute('position', floats(pos, 3));
