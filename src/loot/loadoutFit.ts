@@ -22,9 +22,10 @@ export const schoolHeld = (cls: ClassDef, weapon: { school?: School } | undefine
   (cls.schools && weapon ? weapon.school ?? cls.schools.roll[0] : null);
 
 /** A skill as it is with the weapons held `style`'s way: its own tuning, with that style's over it. */
-export function forStyle(def: SkillDef, style: HeldStyle | null): SkillDef {
+export function forStyle(def: SkillDef, style: HeldStyle | null, weapon?: string | null): SkillDef {
   const tuned = style ? def.styles?.[style] : undefined;
-  return tuned ? { ...def, ...tuned } : def;
+  const base = weapon ? def.weapons?.[weapon] : undefined;
+  return tuned || base ? { ...def, ...tuned, ...base } : def;
 }
 
 /** Whether the gear held allows a skill (some need a shield, a two-handed weapon or two weapons). */

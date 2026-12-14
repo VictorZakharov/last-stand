@@ -3208,10 +3208,17 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // the weight: back onto the rear foot, then forward and down into the blow (less while moving: the legs are stepping)
         // Sink below the return cut, then drive back up through the turning finisher.
         const wheel = a.form === CLEAVE.WHEEL, low = a.form === CLEAVE.RETURN || wheel;
-        const load = low ? Math.sin(Math.PI * k) * w : 0;
-        const ws = w * (0.4 + 0.6 * still), bend = curve(SW_BEND, k) + load * 0.08;
-        j.body.position.y -= load * (wheel ? 0.085 : 0.045) * still;
-        j.chest.rotation.z += s * load * (wheel ? 0.2 : 0.09);
+        // Gather over the outside leg, push off, then follow the edge across the new front foot.
+        // An axe comes down across the body. A maul scoops up from the low end of its first blow.
+        const axe = held?.group.name === 'Greataxe', maul = held?.group.name === 'Maul';
+        const load = Math.sin(Math.PI * k) * w, push = ramp(k, 0.4, 0.75);
+        const pivot = clamp((a.turn ?? 0) / 1.4, -1, 1) * load;
+        const ws = w * (0.7 + 0.3 * still), bend = curve(SW_BEND, k) + load * (two ? 0.14 : 0.08);
+        j.body.position.x += s * (push * 2 - 1) * load * (two ? 0.14 : 0.105);
+        j.body.position.y -= load * (wheel ? 0.12 : two ? 0.1 : low ? 0.075 : 0.054);
+        j.body.position.z += load * (push * (two ? 0.21 : 0.16) - 0.07);
+        j.spine.rotation.z -= 0.15 * pivot;
+        j.chest.rotation.z += s * load * (axe ? 0.31 : maul ? -0.21 : wheel ? 0.22 : 0.09);
         j.body.position.z += curve(SW_FWD, k) * ws; j.body.position.y += curve(SW_DIP, k) * ws;
         j.spine.rotation.x += bend * w; j.chest.rotation.z += -s * curve(SW_TILT, k) * w;
         // the head stays on the foe through it all
@@ -3369,7 +3376,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       } else if (a.name === 'chop' && !fp) {
         // Power Strike (PS_*): the arms raise the weapon overhead and tremble while the charge builds, then bring it down
         const w = ramp(k, 0, 0.1), blow = ramp(k, 0.9, 0.97), lift = ramp(k, 0, 0.3);
-        const shake = a.form === CLEAVE.DRIVE ? 0 : (1 - blow) * lift * Math.sin(t * 45) * 0.02 * (0.5 + ramp(k, 0.3, 0.88));
+        const shake = a.form !== undefined ? 0 : (1 - blow) * lift * Math.sin(t * 45) * 0.02 * (0.5 + ramp(k, 0.3, 0.88));
         // Keep the elbows in front of the ears under the load. Reaching vertically
         // across the head twisted the upper arm past its limit. Take the last
         // part of the lift at the elbow so the grip still comes up over the brow.
@@ -3403,6 +3410,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const hipsK = two ? 0 : 1;
         j.hips.rotation.y += curve(PS_HIPS, k) * w * hipsK; j.chest.rotation.y -= 0.6 * curve(PS_HIPS, k) * w * hipsK;
         j.body.position.z += curve(PS_FWD, k) * ws;
+        if (a.form !== undefined) {
+          const heave = w * lift * (1 - blow);
+          j.body.position.z -= 0.1 * heave;
+          j.body.position.y += 0.06 * heave;
+          j.spine.rotation.z -= clamp((a.turn ?? 0) / 1.4, -1, 1) * 0.14 * heave;
+        }
         // (a two-hander's whole drop as shallow as its landing's: dropped `PS_DIP`'s 0.2 on the way down, it was in a
         // squat as the head met the floor, the pelvis 25 to 35 cm under a chopper's)
         const dip = two && held ? curve(PS_DIP, k) * (LAND_BODY.dip / PS_DIP_MOST) : curve(PS_DIP, k);
@@ -3462,7 +3475,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const o = OVERHEAD[a.name];
         const w = ramp(k, 0, 0.12);
         const lift = ramp(k, 0, o.lift), blow = ramp(k, o.from, o.to);
-        const shake = a.form === CLEAVE.DRIVE ? 0 : (1 - blow) * lift * Math.sin(t * 45) * o.shake;
+        const shake = a.form !== undefined ? 0 : (1 - blow) * lift * Math.sin(t * 45) * o.shake;
         if (blow > 0) chopTail = 1;
         if (two && held) {
           // (a two-hander's from its guard, by its upper hand, the lower following on its grip)
@@ -3631,6 +3644,22 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         aw = w;
         R.x += -1.2 * w; j.chest.rotation.y += 0.3 * w;
       }
+    }
+    if (!fp && a?.hit !== undefined && a.form !== undefined && !a.under && (a.name === 'swing' || a.name === 'chop')) {
+      // A fighting step: lift the inside knee while the rear foot pushes off, then catch the
+      // swing on a bent front leg. Free the planted feet through a pivot, back to the IK on landing.
+      const u = a.hit, plant = ramp(u, 0.38, 0.94), up = Math.sin(Math.PI * Math.min(1, u));
+      const leftLead = a.name === 'chop' || side > 0;
+      const front = leftLead ? j.thighL : j.thighR, back = leftLead ? j.thighR : j.thighL;
+      const knee = leftLead ? j.kneeL : j.kneeR, rear = leftLead ? j.kneeR : j.kneeL;
+      const lead = leftLead ? 1 : -1;
+      legOwn = ramp(u, 0, 0.2) * (1 - ramp(u, 0.88, 1.23));
+      front.rotation.set(-0.24 - 0.44 * up - 0.34 * plant, 0, lead * 0.19);
+      back.rotation.set(-0.23 + 0.42 * plant, 0, -lead * 0.21);
+      knee.rotation.x = 0.49 + 0.48 * up + 0.08 * plant;
+      rear.rotation.x = 0.53 - 0.34 * plant;
+      (leftLead ? j.ankleL : j.ankleR).rotation.set(-0.24 + plant * 0.23, 0, -lead * 0.18);
+      (leftLead ? j.ankleR : j.ankleL).rotation.set(-0.27 + 0.21 * up, 0, lead * 0.18);
     }
     // (a skill cast as the charge runs: the charge's legs under its arms, as they are under the charge's own, both
     // legs its own; posed by the skill alone, the legs stepped at a walk's pace as the body sped off at 26 m/s)
@@ -4542,7 +4571,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (st.sit && bare && !fp && !st.over) wristInGrip(false, handR.vis.quaternion);
     }
     if (offHeld && !sheathed) { seat(handL, gripL, offHeld.r, slantL); hold(handL, along(gripL), offHeld.r, undefined, slantL); }
-    else if (twoHeld && held) hold(handL, along(grip), held.r, _up, slantL);
+    else if (twoHeld && held) {
+      hold(handL, along(grip), held.r, _up, slantL);
+      // Closing the lower fist squares it to the haft after the fit. At the turn into a return
+      // this bent it another 11 degrees toward the little finger.
+      if (!fp && a?.name === 'swing') wristInGrip(true, handL.vis.quaternion);
+    }
     else if (flaskOut > 0.01) holdFlask(handL, flask, flaskOut);
     else if (fisted > FIST.from) {
       if (fp) rollForearm(handL, j.elbowL, j.handL, fistLine.L);

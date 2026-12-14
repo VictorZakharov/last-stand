@@ -223,6 +223,8 @@ export interface SkillDef {
   /** its tuning with the weapons held one way, over its own (a two-hander's slower, heavier blows, two blades' quicker,
    *  lighter ones): `loot/loadout.ts` `forStyle` */
   styles?: Partial<Record<HeldStyle, StyleTuning>>;
+  /** Tuning particular to a weapon base within a style. */
+  weapons?: Record<string, StyleTuning>;
   /** set by a style's tuning: what that way of holding the weapons does to its damage, in a few words, which its
    *  tooltip adds to what its figures are made of (Bull Rush's shield, #398) */
   styleNote?: string;
@@ -271,7 +273,7 @@ export interface HallDef {
 }
 
 /** What a weapon style may change of a skill. */
-export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy'>>;
+export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
 
 export interface ClassDef {
   id: string;
@@ -653,7 +655,7 @@ export interface ActionState {
   ale?: import('./data/tavern').BrewId;
   /** a channel cast with no weapon held: the hands it's cast from (`Player.hands`) */
   hands?: CastHands;
-  /** a spin: how far round the body has turned since it began (rad, to the left) */
+  /** A spin's rotation so far or the turn into a cut (rad, to the left). */
   turn?: number;
   /** a bow: how far it is drawn (0..1, of the full draw's time) and, once loosed, the seconds since, and the arrow's
    *  angle above level for the target */

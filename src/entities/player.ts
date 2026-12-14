@@ -153,6 +153,7 @@ const isBowShot = (s: KnownSkill): boolean => s.impl.anim === 'bow' && !s.impl.c
  *  holding it, `power` how far it was drawn) */
 interface CastState { skill: KnownSkill; t: number; dur: number; fireAt: number; fired: boolean; target: Vec3; replay?: boolean; key?: SkillKey; drawT?: number; power?: number;
   form?: number;
+  turn?: number;
   /** a bow's shot with no arrow on the string: the seconds taking one from the quiver first (`ClassDef.quiver`), before the draw */
   nockT?: number;
   bowContact?: { foe: Enemy | null; touched: boolean; at: Vec3; foeAt: Vec3; handoff?: { from: Vec3; elapsed: number } };
@@ -190,7 +191,7 @@ const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** What the local player does that the other players' games replay (see net/session). */
 export type PlayerAction =
-  | { t: 'cast'; s: string; dur: number; x: number; z: number; form?: number; /** a drawn shot: `dur` is its time to full draw */ h?: 1; /** a bow's arrow taken from the quiver first: its seconds (`CastState.nockT`) */ n?: number }
+  | { t: 'cast'; s: string; dur: number; x: number; z: number; form?: number; turn?: number; /** a drawn shot: `dur` is its time to full draw */ h?: 1; /** a bow's arrow taken from the quiver first: its seconds (`CastState.nockT`) */ n?: number }
   | { t: 'fire'; s: string; x: number; z: number; px: number; pz: number; f: number; form?: number; /** how far a drawn shot was drawn */ k?: number; /** how high the aim was on a prop */ y?: number }
   | { t: 'chs'; s: string; k: SkillKey; h?: CastHands }
   /** the hands a held channel is cast from changed (`Player.hands`) */
@@ -306,6 +307,10 @@ export class Player {
   private readonly goal = new Vec3();
   /** Motion from a strike for this frame's stride, separate from next frame's walking inertia. */
   private strikeSpeed = 0;
+  /** The direction the player is steering, before the attack adds its own stride. */
+  get moveHeading(): number | undefined {
+    return this.goal.lengthSq() > 0.1 ? Math.atan2(this.goal.x, this.goal.z) : undefined;
+  }
   private steered = false;
   readonly aim = new Vec3();
   /** the foe whose body the aim is on (the local hero's: the eye's ray met it, `input.foe`) */
@@ -359,6 +364,7 @@ export class Player {
   loadout!: Loadout;
   /** the weapon style the loadout belongs to */
   private style: HeldStyle | null = null;
+  private tunedWeapon: string | null = null;
   /** his bare fists' guard (`guarding`): game time he last struck with them, and was last hurt */
   private fistT = -9;
   private hurtT = -9;
@@ -789,18 +795,23 @@ export class Player {
    */
   fitToGear(): void {
     const style = weaponStyle(this.cls, this.gear);
-    if (this.loadout && style === this.style) return;
+    const same = this.loadout && style === this.style;
+    if (same && this.gear.weapon === this.tunedWeapon) return;
+    this.tunedWeapon = this.gear.weapon;
+    for (const def of this.cls.skills) {
+      if (same && !def.weapons) continue;
+      const known = this.known.get(def.impl);
+      if (known) known.def = forStyle(def, style, this.tunedWeapon);
+    }
+    if (same && !this.cls.skills.some(def => def.weapons)) return;
     this.combo = null;
     if (this.queued?.skill.def.combo) this.queued = null;
+    if (same) return;
     if (this.channel) this.stopChannel();
     this.style = style;
     this.frenzy = 0;
     this.unchainedUntil = -1;
     this.loadout = this.unlocked(loadLoadout(this.cls, this.gear));
-    for (const def of this.cls.skills) {
-      const known = this.known.get(def.impl);
-      if (known) known.def = forStyle(def, style);
-    }
   }
 
   /** Stand at a spot facing a direction, as if always there. */
@@ -1216,11 +1227,13 @@ export class Player {
     }
     if (this.local) emit('skillUsed', s.def.impl);
     if (dur <= 0) { this.fire(s, target); return true; }
-    this.casting = { skill: s, t: 0, dur: nockT + dur, fireAt: nockT + dur * (cut?.fireAt ?? s.def.fireAt ?? 0.55), fired: false, target, nockT, form };
+    const yaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z) - this.facing;
+    const turn = cut ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) : undefined;
+    this.casting = { skill: s, t: 0, dur: nockT + dur, fireAt: nockT + dur * (cut?.fireAt ?? s.def.fireAt ?? 0.55), fired: false, target, nockT, form, turn };
     // the hero turns after the live aim, never snapping to each cast's: with fire held while the mouse
     // moves, a snap per cast (and holding that aim through the cast) turns it in steps
-    if (!s.def.freeMove) this.faceTowards(target);
-    actionSink?.({ t: 'cast', s: s.def.impl, dur: nockT + dur, x: target.x, z: target.z, form, ...n });
+    if (!s.def.freeMove && !cut) this.faceTowards(target);
+    actionSink?.({ t: 'cast', s: s.def.impl, dur: nockT + dur, x: target.x, z: target.z, form, turn, ...n });
     return true;
   }
 
@@ -1363,7 +1376,7 @@ export class Player {
       const fire = s.def.combo?.cuts[a.form ?? 0]?.fireAt ?? s.def.fireAt ?? 0.55;
       this.casting = a.h
         ? { skill: s, t: 0, dur: Infinity, fireAt: Infinity, fired: false, target, replay: true, drawT: a.dur, nockT }
-        : { skill: s, t: 0, dur: a.dur, fireAt: nockT + (a.dur - nockT) * fire, fired: false, target, replay: true, nockT, form: a.form };
+        : { skill: s, t: 0, dur: a.dur, fireAt: nockT + (a.dur - nockT) * fire, fired: false, target, replay: true, nockT, form: a.form, turn: a.turn };
     } else if (a.t === 'fire') {
       // (the way it faced as it fired; where it stood is where its reports have it now, played in step with them)
       // (its own cast's: a skill cast over another, Bull Rush over a Power Strike, leaves that one to land as it will)
@@ -1486,16 +1499,20 @@ export class Player {
   }
 
   /** A short step into a strike. Backpedalling opts out, and a charge owns its own movement. */
-  stepInto(x: number, z: number, distance: number, dt: number): void {
-    if (!this.local || this.dash || this.rooted || this.idle || this.goal.x * x + this.goal.z * z < -0.1) return;
+  stepInto(x: number, z: number, reach: number, across: number, dt: number): void {
+    if (!this.local || this.dash || this.rooted || this.idle || this.goal.x * x + this.goal.z * z < -0.4) return;
+    const distance = Math.hypot(reach, across);
+    if (distance < 1e-6) return;
+    const dx = (x * reach + z * across) / distance;
+    const dz = (z * reach - x * across) / distance;
     let step = distance * this.drag * (this.chilledUntil > G.time ? PVP.chill : 1);
-    if (yardBinds()) step = Math.min(step, yardDashLen(this.pos.x, this.pos.z, x, z));
+    if (yardBinds()) step = Math.min(step, yardDashLen(this.pos.x, this.pos.z, dx, dz));
     const px = this.pos.x, pz = this.pos.z;
-    this.moveThroughWorld(x * step, z * step, dt, true);
+    this.moveThroughWorld(dx * step, dz * step, dt, true);
     if (dt > 0) {
       this.strikeSpeed = Math.min(this.stats.moveSpeed, Math.hypot(this.pos.x - px, this.pos.z - pz) / dt);
-      this.goal.x += x * this.strikeSpeed;
-      this.goal.z += z * this.strikeSpeed;
+      this.goal.x += dx * this.strikeSpeed;
+      this.goal.z += dz * this.strikeSpeed;
     }
   }
 
@@ -1691,7 +1708,8 @@ export class Player {
       c.t += dt;
       // (cast as a dash runs, it lands the way the dash goes: turned to the aim, the charge ran on with the body
       // wheeled off its way)
-      if (!c.skill.def.freeMove && !this.dashRunning()) this.faceTowards(this.aim);
+      // A combo winds into its new direction and finishes on the line of the blow.
+      if (!c.skill.def.freeMove && !c.skill.def.combo && !this.dashRunning()) this.faceTowards(this.aim);
       const impl = c.skill.impl;
       if (c.drawT) {
         // a drawn shot: loosed when its key is let go, once it's drawn at least as far as its least draw (and the arrow is on the string)
@@ -1776,7 +1794,9 @@ export class Player {
     // (reading, the reading's pose faces him: turned by the view, he was turned by the mouse a frame at a time and his
     // legs stepped under the pose, #964)
     else if (look !== null && !d && !this.seized) { if (!heroReading.keepsFacing(this) && !(this.local && flippingGlass())) this.facing = look; }
-    else if (!fighting && this.aimHold > 0) this.faceTowards(this.aim);
+    else if (!fighting && this.aimHold > 0) {
+      if (!this.combo || t > this.combo.until) this.faceTowards(this.aim);
+    }
     // (the tavern's ale too, walked as he drinks: held to his aim, he walked sideways with the mug at his lips, his hip
     // 36 degrees out past its range, Kenneth's round 6)
     else if ((!this.casting || this.casting.skill.def.freeMove || this.casting.skill.def.ale) && !this.channel && speed > 0.5) {

@@ -7,9 +7,9 @@ import { hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
 import { flashFree } from '../../fx/lights';
 import { lineClear } from '../../world/navigation';
-import { addShake } from '../../core/renderer';
+import { addShake, viewMode } from '../../core/renderer';
 import { sfx, type Heft } from '../../core/audio';
-import { rand } from '../../util';
+import { clamp, rand, smooth } from '../../util';
 import { angleBetween } from './slash';
 import type { InstantSkill, Needs } from './types';
 import { hurtProp, PROP_DAMAGE, type Prop } from '../../world/destructible';
@@ -25,42 +25,64 @@ const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
 /** How heavy what the hero swings is, for its sound: a blade in each hand, a one-hander, a great weapon. */
 export const heftOf = (player: Player): Heft => (player.weaponStyle === 'twoHanded' ? 2 : player.weaponStyle === 'dual' ? 0 : 1);
 
-/** The foot commits once. The blade still follows live aim and a move away cancels the step. */
-interface Swing { foe?: Enemy; landed: boolean }
+/** The target vector belongs to just this cast, including one buffered during recovery. */
+interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number }
 const swings = new WeakMap<object, Swing>();
 const nearby: Enemy[] = [];
-const STEP_CONE = 0.46, STAND_OFF = 1.55;
+const STEP_CONE = 0.55;
+const downward = (p: Player, form?: number) => form === DRIVE || (p.gear.weapon === 'Maul' && form === OPEN);
+const bearing = (p: Player, to: { x: number; z: number }) => Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
+const delta = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
-function ahead(player: Player, reach: number): Enemy | undefined {
-  const p = player.pos, aim = player.aim;
-  const angle = Math.atan2(aim.x - p.x, aim.z - p.z);
+/** Give the enemy under the pointer priority over a closer body at the edge of the lane. */
+function ahead(player: Player, angle: number, reach: number, steering = false): Enemy | undefined {
+  const p = player.pos;
   let best = Infinity, target: Enemy | undefined;
   nearby.length = 0;
   queryFoeRadius(p.x, p.z, reach, nearby);
   for (const e of nearby) {
     if (!e.alive || e.ally || e.invulnerable || e.spawning) continue;
-    const x = e.pos.x - p.x, z = e.pos.z - p.z, gap = Math.hypot(x, z) - e.radius;
-    const off = angleBetween(angle, Math.atan2(x, z));
-    if (gap > reach || off > STEP_CONE) continue;
-    const score = gap + off * 3;
-    if (score < best) { best = score; target = e; }
+    const gap = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) - e.radius;
+    const off = angleBetween(angle, bearing(player, e.pos));
+    const pointed = !steering && (player.aimFoe === e || Math.hypot(e.pos.x - player.aim.x, e.pos.z - player.aim.z) < e.radius);
+    if (gap > reach || off > (pointed ? 0.95 : STEP_CONE)) continue;
+    const score = gap + off * 6 - (pointed ? 10 : 0);
+    if (score < best && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85)) { best = score; target = e; }
   }
   nearby.length = 0;
-  // Already in striking distance, keep both feet under him. A few centimetres of step started a whole stride.
-  if (!target || Math.hypot(target.pos.x - p.x, target.pos.z - p.z) - target.radius < 2.3) return;
-  return lineClear(p.x, p.z, target.pos.x, target.pos.z, 0, 0.85) ? target : undefined;
+  return target;
 }
 
-function advance(player: Player, foe: Enemy, step: number, k: number, dt: number): void {
-  const p = player.pos, aim = player.aim;
-  const x = foe.pos.x - p.x, z = foe.pos.z - p.z, d = Math.hypot(x, z);
-  const room = d - foe.radius - STAND_OFF;
-  if (room <= 0 || angleBetween(Math.atan2(aim.x - p.x, aim.z - p.z), Math.atan2(x, z)) > STEP_CONE) return;
-  // Integrate the eased step across the frame, including one that passes the contact frame.
-  const ease = (u: number) => u * u * (3 - 2 * u);
-  const prev = Math.max(0, k - dt / player.casting!.fireAt);
-  const travel = step * (ease(Math.min(1, k)) - ease(prev));
-  player.stepInto(x / d, z / d, Math.min(room, travel), dt);
+/** Drive off the back foot, travel into the new lane and plant before impact. Up close, cross the
+ *  line of the foe instead of repeatedly pushing into its centre. No sideways camera shove through the eyes. */
+function advance(player: Player, swing: Swing, def: Def, form: number, k: number, dt: number): void {
+  const c = player.casting!, cut = def.combo.cuts[form];
+  const aim = bearing(player, player.aim);
+  const prev = Math.max(0, k - dt / c.fireAt);
+  const max = Math.min(cut.step, c.fireAt * 14);
+  let foe = swing.foe;
+  if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(player, foe.pos)) > STEP_CONE)) {
+    foe = swing.foe = ahead(player, aim, def.range + max);
+    swing.steered = false;
+  }
+  const line = () => foe ? bearing(player, foe.pos) : aim;
+  const heading = line();
+  const gap = foe ? Math.hypot(foe.pos.x - player.pos.x, foe.pos.z - player.pos.z) - foe.radius : Infinity;
+  const great = player.gear.twoHanded, down = downward(player, form);
+  const turning = Math.abs(c.turn ?? 0) > 0.6;
+  const across = player.eyes || down || !foe ? 0 : (turning ? 0.83 : great ? 0.64 : 0.52) * swing.side;
+  const stride = foe ? max : player.eyes ? 0 : (great ? 0.72 : 0.48);
+  const drive = (t: number) => smooth(clamp((t - (great ? 0.22 : 0.08)) / (great ? 0.78 : 0.92), 0, 1));
+  const travel = drive(k) - drive(prev);
+  // Take up the room over the whole stride, even when there's only half a metre left.
+  const room = form === DRIVE ? 0.78 : form === RETURN ? 1.24 : 1.08;
+  const reach = clamp((gap - room) / Math.max(0.001, 1 - drive(prev)), form === RETURN && !player.eyes ? -0.32 : 0, stride);
+  const side = across * (1 - 0.85 * reach / max);
+  player.stepInto(Math.sin(heading), Math.cos(heading), travel * reach, travel * side, dt);
+  // Turn on the planted foot. Meet the target at contact even on the shortest dual cut.
+  const pivot = (t: number) => smooth(Math.min(1, t / 0.87));
+  const weight = prev >= 0.87 ? 1 : (pivot(k) - pivot(prev)) / Math.max(1e-8, 1 - pivot(prev));
+  player.facing += delta(line(), player.facing) * weight;
 }
 
 /** Sparks where the blade bites. */
@@ -133,7 +155,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
 /** Use the rig's contact keys. Skip the long gather of a charged chop and let the arm catch briefly on a hit.
  *  The world and input keep running throughout. */
 function stroke(k: number, chop: boolean, eyes: boolean, hit: boolean, hold: number): number {
-  const contact = chop ? (eyes ? 0.9 : 0.946) : (eyes ? 0.55 : 0.69);
+  const contact = chop ? (eyes ? 0.9 : 0.961) : (eyes ? 0.55 : 0.69);
   if (k < 1) {
     if (!chop) return contact * k;
     if (k < 0.45) return 0.3 * k / 0.45;
@@ -148,48 +170,68 @@ const skill: InstantSkill = {
   hits(rawDef) {
     const { damage, combo } = rawDef as Def;
     return [OPEN, DRIVE, WHEEL].map((i, n) => ({
-      per: ['cut', 'overhead', 'sweep'][n], base: damage * combo.cuts[i].damage, type: 'physical',
+      per: ['hit', 'overhead', 'sweep'][n], base: damage * combo.cuts[i].damage, type: 'physical',
     }));
   },
   form(player, def, target) {
-    const last = player.combo;
-    if (!last || G.time > last.until) return OPEN;
-    if (last.form === OPEN) return RETURN;
-    const angle = Math.atan2(target.x - player.pos.x, target.z - player.pos.z);
-    return angleBetween(angle, last.facing) >= (def as Def).combo.turn ? WHEEL : DRIVE;
+    const last = player.combo, { combo, range } = def as Def;
+    const linked = last && G.time <= last.until;
+    const aim = bearing(player, target), move = player.moveHeading;
+    // With the pointer still on the old line, push across it to pick another foe. Back stays an escape.
+    const steer = linked && move !== undefined && viewMode() === 'top' && !player.dash
+      && angleBetween(aim, last.facing) < combo.turn && angleBetween(move, aim) >= combo.turn
+      && angleBetween(move, aim) < 2.25;
+    const foe = steer ? ahead(player, move, range + combo.cuts[last.form === OPEN ? RETURN : WHEEL].step, true) : undefined;
+    if (foe) target.copy(foe.pos);
+    const angle = bearing(player, target), turn = delta(angle, player.facing);
+    const form = !linked ? OPEN : last.form === OPEN ? RETURN
+      : angleBetween(angle, last.facing) >= combo.turn ? WHEEL : DRIVE;
+    const side = Math.abs(turn) >= 0.6 ? Math.sign(turn) : form === RETURN ? -1 : 1;
+    swings.set(target, { foe, steered: !!foe, side, landed: false });
+    return form;
   },
   pose(player, _def, action) {
-    const c = player.casting!, chop = c.form === DRIVE, heavy = chop || c.form === WHEEL;
+    const c = player.casting!, swing = swings.get(c.target);
+    const chop = downward(player, c.form);
+    const heavy = chop || c.form === WHEEL, great = player.gear.twoHanded;
     if (chop) action.name = 'chop';
     action.form = c.form;
+    action.turn = c.turn;
+    if (!player.rooted) action.hit = c.t / c.fireAt;
+    if (Math.abs(c.turn ?? 0) >= 0.6) action.hand = Math.sign(c.turn!);
     const out = c.dur - c.fireAt, k = c.t < c.fireAt ? c.t / c.fireAt : 1 + (c.t - c.fireAt) / out;
-    action.t = stroke(k, chop, player.eyes, !!swings.get(c)?.landed, Math.min(0.34, (heavy ? 0.052 : 0.024) / out));
+    const hold = (heavy ? 0.052 : 0.024) + (great ? 0.023 : 0) + (player.gear.weapon === 'Maul' ? 0.025 : 0);
+    action.t = stroke(k, chop, player.eyes, !!swing?.landed, Math.min(0.38, hold / out));
   },
   charging(player, rawDef, k, dt) {
     const c = player.casting!, def = rawDef as Def, form = c.form ?? OPEN;
-    const cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];
-    let swing = swings.get(c);
+    let swing = swings.get(c.target);
     if (!swing) {
-      const foe = player.local && !player.dash ? ahead(player, def.range + cut.step) : undefined;
-      swing = { foe, landed: false };
-      swings.set(c, swing);
-      if (form === DRIVE || form === WHEEL) warCharge(player, 0xffb343);
-      sfx.cleave(c.fireAt - c.t, form >= DRIVE ? 2 : heftOf(player), form === DRIVE ? 0 : form === RETURN ? -1 : 1);
+      swing = { side: Math.abs(c.turn ?? 0) >= 0.6 ? Math.sign(c.turn!) : form === RETURN ? -1 : 1, landed: false };
+      swings.set(c.target, swing);
     }
-    if (swing.foe?.alive) advance(player, swing.foe, cut.step, k, dt);
+    if (c.t <= dt) {
+      if (form === DRIVE || form === WHEEL) warCharge(player, 0xffb343);
+      const down = downward(player, form);
+      sfx.cleave(Math.max(0, c.fireAt - c.t), form >= DRIVE ? 2 : heftOf(player), down ? 0 : swing.side);
+    }
+    if (player.local && !player.dash) advance(player, swing, def, form, k, dt);
   },
   cast(player, rawDef, _target, _power, form = OPEN) {
     const def = rawDef as Def, cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];
     const facing = player.facing, p = player.pos, swing = player.model.swing ?? 1;
-    const chop = form === DRIVE, heavy = chop || form === WHEEL;
+    const maul = player.gear.weapon === 'Maul', axe = player.gear.weapon === 'Greataxe';
+    const chop = downward(player, form), heavy = chop || form === WHEEL;
+    // The first part of the turning arc crosses the old line, before the weapon reaches the new target.
+    const middle = form === WHEEL ? facing - swing * 0.32 : facing;
     const tint = chop ? 0xff9338 : form === WHEEL ? 0xffce66 : form === RETURN ? 0xffb344 : 0xffe1ad;
     let landed = 0;
-    const hits = sweep(player, { ...def, arc: cut.arc }, facing, {
+    const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
       knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
       blow: chop ? { dir: { x: Math.sin(facing), z: Math.cos(facing) }, lift: -0.42, at: 0.9, force: 1.22 } : undefined,
       meets(e) {
         const x = e.pos.x - p.x, z = e.pos.z - p.z;
-        return angleBetween(Math.atan2(x, z), facing) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85);
+        return angleBetween(Math.atan2(x, z), middle) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85);
       },
       scale: () => cut.damage,
       dealt(amount) { if (amount > 0) landed++; },
@@ -200,16 +242,16 @@ const skill: InstantSkill = {
       },
     });
     if (player.local ? !landed : !hits) return;
-    const c = player.casting, motion = c && swings.get(c);
+    const c = player.casting, motion = c && swings.get(c.target);
     if (motion) motion.landed = true;
-    sfx.cleaveBite(heftOf(player), form);
-    if (player.local) addShake(chop ? 0.24 : heavy ? 0.17 : 0.065);
-    if (form !== OPEN) {
+    sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : axe ? 'axe' : undefined);
+    if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded ? 1.28 : 1));
+    if (form !== OPEN || maul) {
       const x = p.x + Math.sin(facing) * 1.45, z = p.z + Math.cos(facing) * 1.45;
       flashFree({ pos: { x, y: player.obj.position.y + 1, z }, color: tint, intensity: heavy ? 7 : 3, distance: 4, life: 0.18 });
       if (heavy) warBurst(chop ? 'quake' : 'rush', { x, z }, tint, chop ? 1.55 : 1.9, facing);
     }
-    if (player.local && c && !heavy) {
+    if (player.local && c && (form === OPEN || form === RETURN)) {
       player.combo = { form, facing, until: G.time + (c.dur - c.t) + def.combo.grace };
     }
     if (!player.sandbox) player.energy = Math.min(player.stats.maxEnergy, player.energy + (def.gain ?? 0) * landed);

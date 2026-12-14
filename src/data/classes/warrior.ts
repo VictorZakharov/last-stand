@@ -1,9 +1,27 @@
 // Warrior: armoured blade and shield, fighting up close.
 // Same shape as mage.ts: base stats, a skill loadout, a model id and starter gear.
-import type { ClassDef } from '../../types';
+import type { ClassDef, SkillDef } from '../../types';
 import { COLOSSUS as C } from '../colossusForm.ts';
 
 const pct = (k: number): number => Math.round(k * 100);
+
+
+/** Open and return, then drive down or turn through a new pack. A great weapon loads its weight
+ *  before the cut. The axe travels through a wider arc, the maul drops squarely over one lane. */
+function cuts(weapon?: 'Greatsword' | 'Greataxe' | 'Maul'): NonNullable<SkillDef['combo']> {
+  const maul = weapon === 'Maul', axe = weapon === 'Greataxe';
+  return {
+    buffer: weapon ? 0.23 : 0.18, grace: 0.44, turn: Math.PI / 4,
+    cuts: [
+      { time: 1, fireAt: maul ? 0.64 : weapon ? 0.6 : 0.55, damage: 1,
+        arc: maul ? 1.48 : axe ? 2.8 : 2.2, knock: maul ? 4 : weapon ? 2.4 : 1.6, step: 1.65 },
+      { time: maul ? 0.9 : 0.82, fireAt: weapon ? 0.57 : 0.53, damage: 1,
+        arc: axe ? 2.95 : 2.5, knock: weapon ? 2.3 : 1.2, step: 2.55 },
+      { time: 1.34, fireAt: 0.64, damage: 1.85, arc: axe ? 1.7 : 1.35, knock: maul ? 8 : weapon ? 6 : 5, step: 2.75 },
+      { time: 1.22, fireAt: weapon ? 0.6 : 0.55, damage: 1.45, arc: axe ? 4 : 3.5, knock: weapon ? 6 : 4, step: 3.15 },
+    ],
+  };
+}
 
 const warrior: ClassDef = {
   id: 'warrior',
@@ -135,19 +153,22 @@ const warrior: ClassDef = {
       desc: 'Tap or hold. Land two cuts, then keep your aim for an overhead blow or turn to sweep a crowd.',
       tags: ['physical'], cost: 0, cooldown: 0, castTime: 0.42,
       damage: 62, range: 3.3, arc: 2.2, knock: 2.2, gain: 4,
-      // Open, return, then either drive down or turn through the pack. The turn is measured from the last hit.
-      combo: {
-        buffer: 0.18, grace: 0.44, turn: Math.PI / 4,
-        cuts: [
-          { time: 1, fireAt: 0.55, damage: 1, arc: 2.2, knock: 1.6, step: 1.15 },
-          { time: 0.82, fireAt: 0.53, damage: 1, arc: 2.5, knock: 1.2, step: 1.65 },
-          { time: 1.34, fireAt: 0.64, damage: 1.85, arc: 1.35, knock: 5, step: 2.1 },
-          { time: 1.22, fireAt: 0.55, damage: 1.45, arc: 3.5, knock: 4, step: 2.4 },
-        ],
-      },
+      combo: cuts(),
       needs: 'weapon', fallback: { bare: 'savageFists' },
-      // (each about as much damage and energy a second: a great weapon's weight in each blow, two blades' pace)
-      styles: { twoHanded: { castTime: 0.6, damage: 92, gain: 6 }, dual: { castTime: 0.3, damage: 45, gain: 3 } },
+      styles: {
+        dual: { castTime: 0.3, damage: 45, gain: 3 },
+        twoHanded: { castTime: 0.6, damage: 106, gain: 6, combo: cuts('Greatsword') },
+      },
+      weapons: {
+        Greataxe: {
+          castTime: 0.66, damage: 117, combo: cuts('Greataxe'),
+          desc: 'Slice wide twice, then chop down or turn toward a new foe for a sweeping cut.',
+        },
+        Maul: {
+          castTime: 0.76, damage: 142, gain: 8, combo: cuts('Maul'),
+          desc: 'Slam, then swing back. Stay on target to crush or turn for a sweeping blow.',
+        },
+      },
       color: 0xffd9a0,
       icon: { glyph: '⚔', color: '#ffd9a0' },
     },

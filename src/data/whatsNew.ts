@@ -106,7 +106,7 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-14 1286 Find the Sunken Key and beat the Trials to earn new hero skills',
   '2026-12-14 1342 First solo visits get a flyover. Runs start closer to your hero',
   '2026-12-14 1346 Click or tap glowing gear on the ground to pick it up',
-  '2026-12-14 1438 Land two Warrior cuts, then chop overhead or turn to sweep a crowd',
+  '2026-12-14 1438 Chain Warrior attacks between foes, slice wide with a Greataxe or slam down with a Maul',
   '2026-12-14 1447 Odo sports a curled moustache, brocade waistcoat and plumed hat',
   '2026-12-14 1448 Odo moves more naturally as he works and greets you in his shop',
   '2026-12-14 1450 Fog drifts across the arena in Limited Vision',

@@ -89,6 +89,11 @@ function tuned(cls: ClassDef, style: string, l: Loadout): string {
       as.castTime !== def.castTime && `${secs(as.castTime)} ${as.combo ? 'to open' : 'a swing'} (from ${secs(def.castTime)})`,
       as.gain !== def.gain && `+${as.gain} Energy a hit`, as.spin !== def.spin && `spins at ${num(as.spin ?? 0)} rad/s (from ${num(def.spin ?? 0)})`].filter(Boolean);
     if (bits.length) out.push(`<b>${def.name}:</b> ${bits.join(', ')}.`);
+    for (const base of cls.twoHanded ?? []) {
+      if (style !== 'twoHanded' || !def.weapons?.[base]) continue;
+      const tuned = forStyle(def, 'twoHanded', base);
+      out.push(`<b>${base}</b> · ${whole(tuned.damage ?? 0)} base damage, ${secs(tuned.castTime)} to open, +${tuned.gain} Energy a hit.`);
+    }
   }
   return out.length ? `<ul class="gd-list plain">${out.map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
 }

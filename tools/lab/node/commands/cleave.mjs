@@ -10,12 +10,14 @@ export default {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     gear: { ...SETUP_OPTIONS.gear, choices: WEAPON_STYLES },
+    weapon: SETUP_OPTIONS.weapon,
     pictures: { kind: 'switch', help: 'show each strike close up and in the game' },
     canary: { kind: 'switch', help: 'take the finisher away and check that its loss is seen' },
   },
   each(side, options) {
     return side.command('cleave', {
       styles: options.gear ? [options.gear] : WEAPON_STYLES,
+      weapon: options.weapon,
       pictures: Boolean(options.pictures),
       canary: Boolean(options.canary),
     });
