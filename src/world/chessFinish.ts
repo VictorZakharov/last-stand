@@ -40,11 +40,36 @@ export function lustre(tint: number, glass = false) {
   return mat;
 }
 
+// The stair shades the sides of the black pieces. Reflect a broad, cool pane
+// and a narrower return from the window, leaving the underside dark.
+export function ebonyLacquer() {
+  const canvas = canvasOf(128), ctx = ctx2d(canvas);
+  const sky = ctx.createLinearGradient(0, 128, 0, 0);
+  sky.addColorStop(0, '#39302f');
+  sky.addColorStop(0.42, '#4e4541');
+  sky.addColorStop(0.54, '#69605e');
+  sky.addColorStop(0.75, '#9f9b9d');
+  sky.addColorStop(1, '#84848a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 128, 128);
+  for (const [x, width] of [[24, 23], [116, 12]]) {
+    const pane = ctx.createLinearGradient(x - width, 0, x + width, 0);
+    pane.addColorStop(0, '#bcd6ff00');
+    pane.addColorStop(0.56, '#cddfff99');
+    pane.addColorStop(1, '#bcd6ff00');
+    ctx.fillStyle = pane;
+    ctx.fillRect(x - width, 0, 2 * width, 128);
+  }
+  const mat = enamel(canvas, 0x373341, 0.115, 0.34);
+  mat.metalness = 0.09;
+  return mat;
+}
+
 /** Called after assembly, before the whole set is batched. Both sides catch the same pair of tall windows. */
-export function polishPiece(piece: Node, horse: boolean) {
+export function polishPiece(piece: Node, horse: boolean, only?: LitMaterial) {
   for (const child of piece.children) {
     const mesh = child as Mesh;
-    if (!mesh.isMesh) continue;
+    if (!mesh.isMesh || (only && mesh.material !== only)) continue;
     const normal = mesh.geometry.getAttribute('normal'), uv = mesh.geometry.getAttribute('uv');
     const pos = mesh.geometry.getAttribute('position');
     for (let i = 0; i < normal.count; i++) {

@@ -449,7 +449,8 @@ function takePiece(board: Node, p: Piece, fresh = false): Node {
   // each in a lamp's shadow maps was a draw a face of them, 32 of them; and it moves: out of the room's merge)
   mergeChildren(n);
   const skin = chessSkin();
-  if (skin && skin.owner !== 'home') polishPiece(n, skin.owner === 'odo' && p.k === 'n');
+  if (skin?.owner === 'home') polishPiece(n, false, skin.black);
+  else if (skin) polishPiece(n, skin.owner === 'odo' && p.k === 'n');
   n.traverse((part) => { (part as Mesh).castShadow = false; });
   keepApart(n);
   board.add(n);

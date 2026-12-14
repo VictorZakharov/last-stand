@@ -5,7 +5,7 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { mulberry } from '../util';
 import { part } from './decorKit';
-import { enamel, lustre } from './chessFinish';
+import { ebonyLacquer, enamel, lustre } from './chessFinish';
 
 declare const __DEV_TOOLS__: boolean;
 type Owner = 'odo' | 'hollis' | 'home';
@@ -34,7 +34,7 @@ function finish(owner: Owner) {
     const field = enamel(c, 0xffffff, 0.075, 0.64);
     field.metalness = 0.02;
     return { owner, trim: lacquer(0xd4b589), frame: lacquer(0x211518),
-      white: lacquer(0xffe2ac), black: lacquer(0x110f16), clear: null,
+      white: lacquer(0xffe2ac), black: ebonyLacquer(), clear: null,
       field, border: null, jewels: null };
   }
   const glass = owner === 'hollis';
