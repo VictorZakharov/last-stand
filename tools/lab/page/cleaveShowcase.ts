@@ -2,7 +2,8 @@
 // Keep simulation at 60 Hz and sample every other frame. --pictures scouts
 // the very same take at half-second intervals before recording it in full.
 import { G } from '../../../src/state';
-import { Poise } from '../../../src/entities/impact';
+import { Poise, Recoil } from '../../../src/entities/impact';
+import { SwingPath } from '../../../src/combat/swingPath';
 import { POISE } from '../../../src/data/balance';
 import { time } from '../../../src/dev/index';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
@@ -111,6 +112,11 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const focus = hero.pos.clone().addScaledVector(forward, 1);
   const faults = new Map<string, string>();
   const directions: number[] = [];
+  const carry: number[] = [], travel: number[] = [], finish: number[] = [];
+  const attempts: string[] = [];
+  const lastHit = foes.map(() => -Infinity);
+  const wind: { t: number; point: Vec3 }[] = [];
+  const lean = (f: typeof foes[number]) => new Vec3(0, 1, 0).applyQuaternion(f.model.root.quaternion);
   // Compare actual joints in the body's frame. A shove across the
   // arena, a white flash or tipping the entire model must score zero.
   const jointsOf = (f: typeof foes[number]) => {
@@ -146,6 +152,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     const living = foes.filter(f => f.alive);
     if (!victim.alive && living.length) victim = living.sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
     const lives = foes.map(f => f.life);
+    const prior = foes.map(lean);
     const winding = foes.map(f => f.action?.name === 'slam' && f.action.events.some(event => !event.done));
     const before = foes.map(f => f.alive ? jointsOf(f) : []);
     const steady = foes.map(f => !f.dazed);
@@ -168,6 +175,23 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (hurt < 0) beforeHead = heroHead();
     }
     await lab.step(1, () => input);
+    const active = hero.casting;
+    if (!active || c !== active) wind.length = 0;
+    if (active?.motion && (!active.fired || start < active.fireAt)) {
+      const blade = strikingParts(lab)[dual && active.motion.side < 0 ? 1 : 0];
+      if (blade) {
+        const point = hero.obj.worldToLocal(blade.point.add(hero.obj.position));
+        if (active.fired) {
+          const span = (time: number) => Math.max(0, ...wind.filter(p => active.t - p.t <= time).map(p => p.point.distanceTo(point)));
+          attempts.push(i + 'f ' + span(0.175).toFixed(2) + '/' + span(0.065).toFixed(2));
+          if (foes.some((f, n) => f.life < lives[n])) {
+            travel.push(span(0.175));
+            finish.push(span(0.065));
+          }
+        }
+        wind.push({ t: active.t, point });
+      }
+    }
     if (options.receive) {
       if (hurt < 0 && hero.life < hero.stats.maxLife) {
         hurt = i;
@@ -189,6 +213,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (contact) hits.push(i);
     if (contact && (dual || mace)) foes.forEach((f, n) => {
       if (f.life >= lives[n] || !f.alive) return;
+      if (i - lastHit[n] < 0.6 * 60 * factor) carry.push(Math.hypot(prior[n].x, prior[n].z));
+      lastHit[n] = i;
       if (f.dazed && steady[n]) {
         staggered++;
         if (winding[n] && !f.action) cancelled++;
@@ -214,9 +240,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if ((dual || mace) && contact) {
       foes.forEach((f, n) => {
         if (f.life >= lives[n] || !f.alive || !f.hasRig || !c?.motion || c.motion.cut === 'overhead') return;
-        // Compare the world lean to the arc through this particular
-        // victim. A foe with its back turned must react the other way locally.
-        const up = new Vec3(0, 1, 0).applyQuaternion(f.model.root.quaternion);
+        // A return can start while the victim still leans the other way.
+        // Check the change in world lean on this exact frame.
+        const up = lean(f).sub(prior[n]);
         const line = f.pos.clone().sub(hero.pos).normalize();
         directions.push((up.x * line.z - up.z * line.x) * c.motion.side / Math.max(0.0001, Math.hypot(up.x, up.z)));
       });
@@ -250,7 +276,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (!i) focus.copy(centre);
     focus.lerp(centre, 1 - 0.88 ** (1 / factor));
     if (i % (options.pictures ? 30 * factor : 2)) continue;
-    const angle = options.receive ? 1.16 + 0.77 * t : dual ? 2.35 - 1.45 * t : mace ? 1.82 + 0.51 * t : heavy ? 2.44 - 1.02 * t : 1.65 + 0.85 * t;
+    const angle = options.receive && mace ? -1.82 - 0.55 * t : options.receive ? 1.16 + 0.77 * t
+      : dual ? 2.35 - 1.45 * t : mace ? 1.82 + 0.51 * t : heavy ? 2.44 - 1.02 * t : 1.65 + 0.85 * t;
     const distance = options.receive ? mace ? 6.3 : 4.5 : dual ? 6.2 : mace ? 5.6 : heavy ? 6.35 : 6.6;
     const eye = focus.clone().addScaledVector(left, distance * Math.sin(angle)).addScaledVector(forward, distance * Math.cos(angle));
     eye.y += options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
@@ -260,6 +287,30 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     + ', contacts at ' + 60 * factor + ' Hz ' + hits.join('/') + ', kills ' + foes.filter(f => !f.alive).length + ' ' + [...faults.values()].join(', ');
   const problems = hits.length < (options.receive && dual ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
   problems.push(...faults.values());
+  if (travel.length !== hits.length || finish.some(m => m < 0.18)
+    || travel.some(m => m < (dual ? 0.46 : heavy && !mace ? 0.85 : 0.62))) {
+    problems.push('damage without a swing');
+  }
+  if ((mace && !carry.length) || carry.some(v => v < 0.004)) problems.push('reset between hits');
+  if (options.canary) {
+    const path = (d: number, arc: number, stop: number) => {
+      const test = new SwingPath();
+      test.sample(0, new Vec3(), new Vec3(), 0.62);
+      test.sample(0.05, new Vec3(d, 0, 0), new Vec3(0, arc, 0), 0.62);
+      return test.sample(0.05 + stop, new Vec3(d, 0, 0), new Vec3(0, arc, 0), 0.62);
+    };
+    if (!path(1, 0.5, 0.01) || path(0, 0, 0.01) || path(1, 0, 0.01) || path(0.1, 0.5, 0.01)
+      || path(1, 0.5, 0.1)) problems.push('swing gate missed a tap, slide or stalled windup');
+    const r = new Recoil();
+    r.add({ at: 0, hold: 0.04, down: false }, 0.8, 1, 0, true);
+    const before = { ...r.sample(0.11, 0) };
+    r.add({ at: 0.11, hold: 0.04, down: false }, 0.8, -1, 0, false);
+    r.sample(0.11, 0);
+    if (before.twist !== r.twist || before.load !== r.load || before.catchStep !== r.catchStep
+      || before.trail !== r.trail || !(r.sample(0.21, 0).twist > 0) || r.sample(1.1, 0).load) {
+      problems.push('opposing hit reset or failed to redirect the ongoing reaction');
+    }
+  }
   const reacts = (values: number[]) => values.length >= 2 && values.every(v => v > 0.45);
   if ((mace || dual) && !reacts(directions)) problems.push('wrong recoil direction');
   if (options.canary && (reacts([0.8, 0]) || reacts([0.8, -0.8]))) problems.push('missed inert or reversed target');
@@ -278,7 +329,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   });
   if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
+  report.push('pre-contact swing / final 65 ms (m) ' + attempts.join(', '));
   if (mace || dual) {
+    report.push('lean carried into next hit (deg) ' + carry.map(v => (Math.asin(v) * 180 / Math.PI).toFixed(2)).join('/'));
     report.push('arc alignment ' + directions.map(r => r.toFixed(2)).join('/')
       + ', first shoulder / later hip drop (cm) ' + responses.map(r =>
         Math.round(100 * r.shoulder) + '/' + Math.round(100 * (r.sink - r.initialHip))).join(' '));

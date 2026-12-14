@@ -222,7 +222,27 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     const contact = checkContact(parts, hit, hands[n], dir);
     const label = name + ' hit ' + (n + 1);
     if (contact.fault) problems.push(label + ' ' + contact.text);
-    let line = '  ' + (n + 1) + ' ' + contact.text;
+    // Count only motion preceding damage, relative to the hero. A pivot
+    // or a late recovery through the lane can otherwise mask a tap.
+    const local = (frame: number) => {
+      const f = trace[frame], p = f.parts[hands[n]];
+      if (!p) return;
+      const axis = new Vec3(0, 1, 0);
+      return { head: p.point.clone().applyAxisAngle(axis, -f.yaw),
+        arm: p.point.clone().sub(p.hand).applyAxisAngle(axis, -f.yaw) };
+    };
+    const end = local(hit);
+    let span = 0, arc = 0, recent = 0;
+    for (let i = hit - 1; end && i >= 0 && (hit - i) * window.__labClock.frame <= 175; i--) {
+      const prior = local(i);
+      if (!prior) break;
+      const distance = prior.head.distanceTo(end.head);
+      span = Math.max(span, distance);
+      arc = Math.max(arc, prior.arm.distanceTo(end.arm));
+      if ((hit - i) * window.__labClock.frame <= 65) recent = Math.max(recent, distance);
+    }
+    let line = '  ' + (n + 1) + ' ' + contact.text + ' head/grip arc/finish '
+      + [span, arc, recent].map(d => d.toFixed(2)).join('/') + ' m';
     if (n < 2) {
       const incoming = trace[hit].pos.clone().sub(trace[hit - 4].pos).dot(dir) * 250 / window.__labClock.frame;
       if (!(incoming > 0.5)) problems.push(label + ' stationary before reversal');

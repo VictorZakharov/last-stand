@@ -80,6 +80,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   Use `--quarter` to run the actual fight on the dev clock at 0.25× and `--gameview` for the player's camera.
   Time scaling changes the integration step, so kills may land on different frames. Inspect the initial reaction
   and first 1/60 s of drift as well as peak recoil. Check the pose in the recording too.
+  Read the change in world lean at each hit. On a return the Brute is still leaning into the previous blow.
+  Measure the active hand's travel in hero space up to damage, excluding the follow-through. A running
+  hero, an idle blade or contact followed by a late swing must not pass. `--canary` checks the swing gate
+  and a second hit during the first catch step.
   Sync the crowd rig before reading head and hands in the model's own frame. A shove alone should measure zero.
   Compare the first 1/60 s of shoulder travel to the later hip drop. Root tilt measures direction in world space,
   but can't measure the onset of a planted reaction. Check it against the arc through each separate victim.

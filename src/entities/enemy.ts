@@ -7,7 +7,7 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { gaitRate, legLength, type LegIK } from './models/ik';
 import { G } from '../state';
 import { CLOAK_FADE, REVEAL_SECONDS } from '../data/challenges';
-import { pulse, reaction, type Impact } from './impact';
+import { Recoil, type Impact } from './impact';
 import { BOSS_AI, ENEMIES, HERO, SCALING, type EnemyId } from '../data/enemies';
 import { buildModel } from './models/index';
 import { reachOf, readyHulls, type Reach } from './models/hulls';
@@ -293,11 +293,8 @@ export class Enemy {
   hitT = 0;
   private interrupted: AnimState['action'] = null;
   private impact?: Impact;
-  private recoilSide = 0;
-  private recoilWeight = 0;
-  private recoilBack = 0;
-  private carriedPose?: Pick<AnimState, 'twist' | 'crush' | 'back' | 'load' | 'trail' | 'recoil'>;
-  private lastResponse?: AnimState;
+  private interruptionAt = -Infinity;
+  private response?: Recoil;
   private warnedAt = -Infinity;
   private brace = 0;
 
@@ -313,16 +310,14 @@ export class Enemy {
    *  rig for the short recovery, respecting the per-frame pool budget. */
   reel(weight: number, direction: XZ, impact: Impact, stopped: EnemyAction | null): void {
     if (this.pooled) this.ensureRig();
-    this.carriedPose = this.impact && impact.at - this.impact.at < 0.45 ? this.lastResponse : undefined;
+    (this.response ??= new Recoil()).add(impact, weight, direction.x, direction.z, this.dazed > 0, Math.min(G.dt, 1 / 60));
     this.impact = impact;
     // Retain the pose, never the events. Fade its contribution in place
     // so a cancelled downswing doesn't play backwards on the way out.
-    this.interrupted = stopped && (stopped.name === 'slam' || stopped.name === 'attack')
-      ? { name: stopped.name, t: stopped.t / stopped.dur, hit: this.hitShare(stopped.name) } : null;
-    this.recoilWeight = weight;
-    const c = Math.cos(this.facing), s = Math.sin(this.facing);
-    this.recoilSide = s * direction.z - c * direction.x;
-    this.recoilBack = -s * direction.x - c * direction.z;
+    if (stopped && (stopped.name === 'slam' || stopped.name === 'attack')) {
+      this.interrupted = { name: stopped.name, t: stopped.t / stopped.dur, hit: this.hitShare(stopped.name) };
+      this.interruptionAt = impact.at;
+    }
     this.warnedAt = -Infinity;
   }
   flashAt = -1;
@@ -1213,7 +1208,7 @@ export class Enemy {
 
     if (this.pooled) {
       const wantsLive = this.corpse !== null || (!this.spawning && this.alive && this.deadT < 0 && (
-        isFeaturedLive(this.id) || G.time - this.warnedAt < 0.18 || (this.impact && G.time - this.impact.at < 0.46)
+        isFeaturedLive(this.id) || G.time - this.warnedAt < 0.18 || (this.response && G.time < this.response.until)
         || !!this.carried?.grip || !!this.tossed || !!this.goneTo || this.forming > 0 || this.ducked > 0
       ));
       if (!wantsLive || !this.ensureRig()) {
@@ -1276,22 +1271,14 @@ export class Enemy {
       }
     }
     // (thrown, tipped back about its own side as it flies: turned first, then tipped)
-    const age = this.impact ? G.time - this.impact.at : Infinity;
-    const giving = this.impact && age >= 0 && age < 0.46 && !this.tossed && !this.frozen && this.alive ? this.recoilWeight : 0;
-    const force = giving && this.impact ? giving * reaction(age + Math.min(dt, 1 / 60), this.impact) : 0;
-    const old = this.carriedPose;
-    const keep = old && giving && age < 0.1 ? (1 - age / 0.1) ** 2 : 0;
-    const recoil = force + keep * (old?.recoil ?? 0);
+    const age = G.time - this.interruptionAt;
+    const giving = this.response && G.time < this.response.until && !this.tossed && !this.frozen && this.alive
+      ? this.response.sample(G.time, this.facing) : undefined;
+    const recoil = giving?.recoil ?? 0;
     const warned = G.time - this.warnedAt < 0.04 && !this.dazed && !this.frozen && this.alive;
     this.brace = damp(this.brace, warned ? (this.action ? 0.48 : 1) : 0, warned ? 19 : 27, dt);
-    const twist = (this.impact?.down ? 0 : force * this.recoilSide) + keep * (old?.twist ?? 0);
-    const crush = (this.impact?.down ? force : 0) + keep * (old?.crush ?? 0);
-    // Keep the support foot under the body. Most of the displacement
-    // belongs above the hips, especially on the Brute's wide stance.
-    const back = force * this.recoilBack + keep * (old?.back ?? 0);
-    const load = giving * pulse(age, 0.145, 0.41) + keep * (old?.load ?? 0);
-    const trail = giving * pulse(age - 0.026, 0.1, 0.42) + keep * (old?.trail ?? 0);
-    const catchStep = this.dazed && !this.impact?.down ? this.recoilSide * giving * pulse(age - 0.04, 0.08, 0.17) : 0;
+    const twist = giving?.twist ?? 0, crush = giving?.crush ?? 0, back = giving?.back ?? 0;
+    const load = giving?.load ?? 0, trail = giving?.trail ?? 0, catchStep = giving?.catchStep ?? 0;
     this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.095 * back + 0.18 * crush, this.facing,
       0.105 * twist, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
@@ -1331,7 +1318,6 @@ export class Enemy {
       dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
       kindle: this.brain.kindle,
     };
-    if (giving) this.lastResponse = st;
     const body = this.crowdBody();
     if (body) {
       // (its look at its target is its program's last lines: `lookAt` in models/pose/humanoid.ts)

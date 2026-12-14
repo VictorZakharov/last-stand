@@ -3213,6 +3213,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (a fist's move fades in fast: its punch was 0.24 s, less with Frenzy, and faded in over 0.14 s from arms hanging,
     // both arms were half raised and reaching at its blow, the guard nowhere, an adversarial review's "zombie")
     const fadeIn = raw?.cleave?.move.style === 'dual' ? 0.065
+      : raw?.cleave && held?.group.name === 'Mace' ? 0.082
       : !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
     if (began && pair && raw.cleave) paired.begin(raw.cleave, wasPair);
     if (began && !(pair && wasPair)) fade.cut(fadeIn, legsFade);

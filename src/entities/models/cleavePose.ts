@@ -264,8 +264,11 @@ const orbit = [
   [1.56,  0.09, -0.19, 0.38,  0.55, -0.26,  0.47,  0.27, 0.125],
   [2,     0.15, -0.13, 0.34,  0.96, -0.11,  0.64,  0.15, 0.095],
   [2.36,  0.16, -0.06, 0.32,  1.13,  0.09,  0.6,   0.08, 0.075],
-  [2.68,  0.11, -0.12, 0.38,  0.9,   0.04,  0.38,  0.13, 0.11],
-  [3,     0.02, -0.07, 0.52,  0.39,  0.22,  0.07,  0.16, 0.105],
+  // Keep the head outside the turn until the shoulders open. With
+  // a long pivot the old return eased into the lane before contact.
+  [2.69,  0.15, -0.13, 0.33,  1.23, -0.09,  0.57,  0.15, 0.12],
+  [2.86,  0.11, -0.15, 0.41,  0.99, -0.06,  0.43,  0.17, 0.12],
+  [3,     0.01, -0.07, 0.52,  0.17,  0.22,  0.04,  0.16, 0.105],
   [3.5,  -0.18,  0.01, 0.38, -0.86,  0.38, -0.41,  0.1,  0.08],
   ...raise.map(([t, ...pose]) => [4 + t, ...pose]),
   [5.28, -0.05, -0.06, 0.47, -0.18,  0.05, -0.1,   0.29, 0.125],
@@ -289,7 +292,8 @@ const checked = [
   [1.56,  0.13, 0.14, 0.33,  0.98, 0.97,  0.52, 0.11, 0.08],
   [1.82,  0.17,-0.04, 0.32,  1.10, 0.36,  0.63, 0.14, 0.09],
   ...orbit.filter(([t]) => t === 2 || t === 2.36),
-  [2.72,  0.14,-0.10, 0.35,  1.04, 0.08,  0.47, 0.12, 0.10],
+  [2.69,  0.19,-0.17, 0.26,  1.76,-0.41,  0.83, 0.18, 0.14],
+  [2.86,  0.16,-0.18, 0.32,  1.57,-0.29,  0.61, 0.17, 0.12],
   [3,     0.07,-0.06, 0.45,  1.04, 0.28,  0.30, 0.14, 0.10],
   [3.14,  0.09, 0.02, 0.37,  1.21, 0.54,  0.29, 0.11, 0.09],
   [3.42,  0.03, 0.32, 0.31,  1.11, 1.43,  0.15, 0.04, 0.04],
@@ -326,6 +330,7 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
   // Absorb a hit at the hands. The head bounces clear before the hips pull
   // it around the target. On a miss carry the full drop through the low arc.
   const rebound = maul && landed && down ? (1 - check) * 0.62 * ease(beat, 1, 1.23) * (1 - ease(beat, 1.23, 1.88)) : 0;
+  const recoil = maul && landed && down ? check * (frame.resistance ?? 0) : 0;
   const slice = maul ? 0 : ease(beat, 0.92, 1.36) * (1 - ease(beat, 1.36, 1.98));
   const lift = axe ? Math.sin(Math.PI * clamp(beat, 0, 1)) : 0;
   const hip = sign * at(5, 0.12) * 0.32 * (1 - speed * 0.62);
@@ -342,8 +347,9 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
   j.body.position.x += sign * at(5, 0.08) * 0.15 * brace;
   j.body.position.y -= (at(7) - 0.075 * lift) * brace;
   j.body.position.z += bend * 0.42 * brace;
-  grip.set(sign * at(0) - (one ? 0.12 : 0), at(1) + rebound * 0.1 - 0.12 * slice + 0.05 * lift + 0.09 * crown,
-    at(2), sign * (at(3) + 0.18 * flank), at(4) + rebound * 0.76 + 0.24 * crown - slice * (axe ? 0.66 : 0.38), sign * 0.3);
+  grip.set(sign * at(0) - (one ? 0.12 : 0), at(1) + rebound * 0.1 - 0.12 * slice + 0.05 * lift + 0.09 * crown + 0.09 * recoil,
+    at(2) - 0.08 * recoil, sign * (at(3) + 0.18 * flank),
+    at(4) + rebound * 0.76 + 0.24 * crown + 0.23 * recoil - slice * (axe ? 0.66 : 0.38), sign * 0.3);
   if (one) {
     const shield = move.style === 'shield';
     j.shoulderL.rotation.x = shield ? -0.75 : -0.45 + 0.66 * Math.sin(Math.PI * beat);

@@ -539,6 +539,22 @@ export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<R
   if (options.styles.includes('twoHanded') && (!options.weapon || options.weapon === 'Maul')) {
     lines.push(await maulMiss(lab, problems, options.pictures ? moments : undefined));
   }
+  if (options.motion && options.canary) {
+    // Keep a real weapon in the active list, then freeze its pose.
+    // The normal LMB cast must reach its contact time without scoring.
+    const { hero, ahead, blows, step } = await stand(lab, 'oneHanded', false, 'Mace', 0);
+    await step(ahead, true);
+    const cast = hero.casting, animate = lab.model.animate;
+    if (!cast || !lab.model.swung?.length) throw new Error('no active Mace to freeze');
+    try {
+      lab.model.animate = () => {};
+      for (let i = 0; i < 30 && !cast.fired; i++) await step(ahead, false);
+    } finally {
+      lab.model.animate = animate;
+    }
+    if (!cast.fired || blows.length || hero.energy || hero.combo) problems.push('frozen Mace counted as a strike');
+    lines.push('frozen Mace at contact: ' + blows.length + ' hits, ' + hero.energy + ' Energy');
+  }
   if (options.motion) return { text: lines.join('\n'), problems, moments };
   if (options.styles.includes('twoHanded') && (!options.weapon || options.weapon === 'Greataxe')) {
     lines.push(await pack(lab, problems, options.pictures ? moments : undefined));

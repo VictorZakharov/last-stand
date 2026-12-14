@@ -23,6 +23,7 @@ import type { Enemy } from '../../entities/enemy';
 import { Poise, release, type Impact } from '../../entities/impact';
 import { swingOn, swingWay, type Blow } from '../fling';
 import { queryFoeRadius } from '../../world/foeGrid';
+import { SwingPath } from '../swingPath';
 
 type Def = Needs<'damage' | 'range' | 'arc' | 'combo'>;
 const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
@@ -36,6 +37,9 @@ interface Swing {
   foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number;
   contact?: number; close?: number;
   impact?: Impact;
+  path?: SwingPath;
+  crossing?: SwingPath;
+  confirmed?: boolean;
 }
 const swings = new WeakMap<object, Swing>();
 const balance = new WeakMap<Enemy, Poise>();
@@ -363,6 +367,20 @@ const skill: InstantSkill = {
     return { form, run, turn, motion };
   },
   pursue,
+  strike(player) {
+    const c = player.casting!, swing = swings.get(c.target);
+    if (!swing || c.t < (c.run ?? 0)) return false;
+    const dual = c.motion?.style === 'dual';
+    const blades = player.model.swung, hand = dual && swing.side < 0 ? 1 : 0;
+    const path = swing.path ??= new SwingPath();
+    const ready = path.track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62);
+    // The crossing finisher uses both hands. Sample both throughout
+    // the windup, even before the leading hand has travelled far enough.
+    const crossed = !dual || c.form !== DRIVE
+      || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46);
+    swing.confirmed = c.t >= c.fireAt && ready && crossed;
+    return swing.confirmed;
+  },
   pose(player, _def, action) {
     const c = player.casting!, swing = swings.get(c.target);
     const chop = downward(player, c.form);
@@ -375,6 +393,12 @@ const skill: InstantSkill = {
       action.hand = c.motion.side;
       if (!player.eyes) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
+        if (!c.fired && !c.replay && c.t >= c.fireAt) {
+          // Check the striking hand alone in a pair. Freezing both
+          // hands and the chest here makes the trailing blade jump.
+          if (c.motion.style === 'dual') action.cleave.contactBeat = 1;
+          else if (player.gear.weapon === 'Mace' || c.motion.style === 'maul') action.cleave.beat = 1;
+        }
         if (c.motion.style === 'dual') action.name = 'swing';
         action.cleave.landed = !!swing?.landed;
         if (swing?.impact) {
@@ -442,6 +466,11 @@ const skill: InstantSkill = {
     // The remote cast began with the original run estimate. The owner's
     // fire message ends that approach even when it was cut short.
     const replay = player.casting;
+    if (player.local) {
+      const swing = replay && swings.get(replay.target);
+      if (!swing?.confirmed) return;
+      swing.confirmed = false;
+    }
     if (replay?.replay && replay.motion && replay.t < replay.fireAt) replay.t = replay.fireAt;
     const def = rawDef as Def, cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];
     const facing = player.facing, p = player.pos, swing = player.casting?.motion?.side ?? player.model.swing ?? 1;

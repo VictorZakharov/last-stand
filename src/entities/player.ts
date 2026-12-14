@@ -1733,7 +1733,10 @@ export class Player {
       } else {
         if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, c.t / c.fireAt, step);
         // (an aimed skill goes where its preview was as it was let go; anything else after the live aim)
-        if (!c.fired && c.t >= c.fireAt) { c.fired = true; this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form); }
+        if (!c.fired && c.t >= c.fireAt && (impl.channel || !impl.strike)) {
+          c.fired = true;
+          this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form);
+        }
       }
       if (c.t >= c.dur) {
         if (isBowShot(c.skill)) this.nocked = Math.max(this.nocked, 1);
@@ -1825,6 +1828,16 @@ export class Player {
     this.tickVitals(dt);
     tickFrenzy(this, dt);
     this.animateBody(dt, t, speed);
+    // A pose-dependent hit resolves on the same frame the player sees.
+    // Consume a failed attempt too, so recovery can never score a hit.
+    const c = this.casting;
+    if (c && !c.fired && !c.skill.impl.channel && c.skill.impl.strike) {
+      const swung = this.obj.visible && c.skill.impl.strike(this);
+      if (c.t >= c.fireAt) {
+        c.fired = true;
+        if (swung) this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form);
+      }
+    }
   }
 
   /** Health regeneration, hit flash, block recovery and the ward's timer. */
