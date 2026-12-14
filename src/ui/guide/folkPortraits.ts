@@ -58,8 +58,8 @@ export const FOLK: Record<FolkId, Folk> = {
       const shop = odoShop();
       if (!shop) return null;
       return (function* () {
-        const o = yield* odoSteps(shop);
-        return { root: o.root, head: o.joints.head, eyes: eyesOf(o.root), look: (_dt, at) => o.update(0, { customers: [at], trading: true, t: 0 }) };
+        const o = yield* odoSteps(shop, true);
+        return { root: o.root, head: o.joints.head, eyes: eyesOf(o.root), say: o.say, look: () => {} };
       })();
     },
     backdrop: { glow: ['#5a4a26', '#22180c', '#0a0806'], shelf: (x) => `rgba(${120 + ((x * 11) % 70)}, ${90 + ((x * 5) % 50)}, ${50 + ((x * 3) % 40)}, .14)` },

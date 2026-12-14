@@ -22,6 +22,7 @@ import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { odoNods, odoTrades } from '../../../entities/models/merchant';
+import { lookingAt, sold } from '../../../audio/odo';
 import { itemIconSVG } from '../../itemIcons';
 import { bindTooltip, hideTooltip, itemTooltip } from '../../tooltip';
 import { dialog } from '../../dialogs';
@@ -185,6 +186,7 @@ function showOne(spot: number): void {
     return;
   }
   open = { spot, id };
+  lookingAt('browse');
   bought = false;
   autoFill();
   $('#decor-buy .db-said').textContent = '';
@@ -198,6 +200,7 @@ export function showCurioList(): void {
   open = null;
   bought = false;
   showPage();
+  lookingAt('browse');
   showView('list');
   renderList();
 }
@@ -224,6 +227,7 @@ function buy(): void {
   if (!buyDecor(G.profile, open.id, [...given])) return;
   sfx.loot(2);
   odoNods();
+  sold();
   soldFrom(open.spot);
   bought = true;
   given.clear();

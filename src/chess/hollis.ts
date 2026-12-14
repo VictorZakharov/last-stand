@@ -1,15 +1,17 @@
 // Local commentary only. Remember the last board to tell which piece just came off it.
-import type { HollisLine } from '../audio/hollis.ts';
 import type { ChessGame, Colour, Position } from './rules.ts';
 
-export class HollisCommentary {
+type ChessLine = 'white' | 'black' | 'check' | 'checked' | 'mate' | 'lost' | 'draw' | 'brilliant' | 'castle'
+  | 'queen' | 'promote' | 'take' | 'trade' | 'resign';
+
+export class ChessCommentary {
   private board?: Position['board'];
   private ply = -1;
   private finished = false;
   private lastAside = -4;
-  private used = new Set<HollisLine>();
+  private used = new Set<ChessLine>();
 
-  hear(game: ChessGame, hero: Colour): HollisLine | null {
+  hear(game: ChessGame, hero: Colour): ChessLine | null {
     const { moves, pos, ending, last, sans } = game;
     if (this.finished) return null;
     if (ending) {
@@ -26,7 +28,7 @@ export class HollisCommentary {
     const ours = game.turn !== hero, move = sans[this.ply - 1];
     const check = move.endsWith('+');
     // One remark per event. Let the board stay quiet between the less important asides.
-    let line: HollisLine | undefined;
+    let line: ChessLine | undefined;
     if (ours && victim?.k === 'q') line = 'queen';
     else if (last.promo) line = 'promote';
     else if (ours && check && move.includes('x')) line = 'brilliant';

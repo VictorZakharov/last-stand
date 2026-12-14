@@ -18,6 +18,7 @@ import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
 import { itemIconSVG } from '../../itemIcons';
 import { odoNods, odoTrades } from '../../../entities/models/merchant';
+import { lookingAt, sold } from '../../../audio/odo';
 import { bindTooltip, hideTooltip, itemTooltip, itemTooltipHTML } from '../../tooltip';
 import { renderMenu } from '../../menus';
 import type { Item } from '../../../types';
@@ -63,6 +64,7 @@ function initMerchant(onClose: () => void): void {
     sfx.loot(Math.max(0, rarityIndex(piece.rarity)));
     $('#merchant .mc-said').textContent = `${piece.name} is yours. Odo keeps what you gave.`;
     odoNods();
+    sold();
     wanted = null;
     given.clear();
     renderMenu();
@@ -94,6 +96,7 @@ export function showMerchantTab(tab: MerchantTab): void {
     b.classList.toggle('active', b.dataset.tab === tab);
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));
   }
+  lookingAt(tab === 'gear' && merchantOpen() ? 'gear' : null);
   if (tab === 'gear' && merchantOpen()) render();
 }
 
@@ -152,6 +155,7 @@ function render(): void {
   const wares = $('#merchant .mc-wares');
   wares.replaceChildren(...stock.map((it) => tile(it, 'Price', price(it), it.id === wanted, () => {
     wanted = wanted === it.id ? null : it.id;
+    lookingAt(wanted ? 'gear' : null);
     fillNote = null;
     render();
   })));

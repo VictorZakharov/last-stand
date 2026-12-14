@@ -20,7 +20,8 @@ const shapes = {
 };
 
 // His delivery on each line. First two numbers are the brow and smile at each accent.
-const takes: Record<HollisLine, [number, number, string]> = {
+export type Take = [number, number, string];
+const takes: Record<HollisLine, Take> = {
   again: [0.9, 0.65, '0x 15E 30f 38o 50e 60a 73e 82u 91A 104u 116s 128x'],
   black: [0.55, 0.62, '0x 15a 28O 39m 50e 67s 80e 99x 140e 159O 183u 198f 212e 222f 234i 248e 253f 258m 268A 282i 301x'],
   brilliant: [1, 0.85, '0m 24E 48i 65s 79x 98m 113I 130e 146s 158x 173s 182a 194s 206e 221x 231u 241o 251m 270U 291u 304f 320x'],
@@ -55,7 +56,10 @@ const takes: Record<HollisLine, [number, number, string]> = {
 
 /** Read one take when it starts. The clock can jump or pause without accumulating drift. */
 export function performanceOf(line: HollisLine): (seconds: number, energy: number) => SpeechPose {
-  const [brow, smile, score] = takes[line];
+  return timedPose(takes[line]);
+}
+
+export function timedPose([brow, smile, score]: Take): (seconds: number, energy: number) => SpeechPose {
   const accents: number[] = [];
   const keys = score.split(' ').map(token => {
     const time = Number(token.slice(0, -1)), letter = token.slice(-1);
@@ -71,8 +75,10 @@ export function performanceOf(line: HollisLine): (seconds: number, energy: numbe
     while (t >= keys[i + 1].time) i++;
     const a = keys[i], b = keys[i + 1];
     // Hold the lip seal through a plosive. Approach the next syllable over at most 120 ms.
-    const start = Math.max(a.time + (a.shape === rest ? 2 : 0), b.time - 12);
-    const end = b.time - (b.shape === rest ? 2 : 0);
+    // Two adjacent silences can be only a few hundredths apart. Leave room for the blend.
+    const pad = Math.min(2, (b.time - a.time) / 3);
+    const start = Math.max(a.time + (a.shape === rest ? pad : 0), b.time - 12);
+    const end = b.time - (b.shape === rest ? pad : 0);
     const blend = smooth(clamp((t - start) / (end - start), 0, 1));
     // A brow anticipates a word and settles more slowly than the lips, even on a soft consonant.
     let lift = 0;

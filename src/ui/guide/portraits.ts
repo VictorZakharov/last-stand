@@ -99,8 +99,9 @@ const isCurio = (id: Who): id is `curio:${DecorId}` => id.startsWith('curio:');
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
 // Photographs of the same sitter, one draw per frame, cached together.
-let scholarPhotos: HTMLCanvasElement[] = [];
-export const scholarPhoto = (pose: number): HTMLCanvasElement | undefined => scholarPhotos[pose];
+const speakingPhotos = new Map<Who, HTMLCanvasElement[]>();
+export const speakingPhoto = (id: Who, pose: number): HTMLCanvasElement | undefined => speakingPhotos.get(id)?.[pose];
+export const scholarPhoto = (pose: number): HTMLCanvasElement | undefined => speakingPhoto('scholar', pose);
 const waiting = new Map<Who, ((pic: HTMLCanvasElement | null) => void)[]>();
 /** the pictures still to make, the first made next */
 let pending: Who[] = [];
@@ -205,15 +206,16 @@ let keptRead: Promise<void> | null = null;
 function readKept(): Promise<void> {
   keptRead ??= kept<Who>((id, picture) => {
     if (made.has(id)) return;
-    if (id !== 'scholar') { settle(id, copied(picture)); return; }
+    if (id !== 'scholar' && id !== 'odo') { settle(id, copied(picture)); return; }
     if (picture.width !== SIZE * poses.length) return;
-    scholarPhotos = poses.map((_, i) => {
+    const photos = poses.map((_, i) => {
       const pic = document.createElement('canvas');
       pic.width = pic.height = SIZE;
       pic.getContext('2d')?.drawImage(picture, -i * SIZE, 0);
       return pic;
     });
-    settle(id, scholarPhotos[0]);
+    speakingPhotos.set(id, photos);
+    settle(id, photos[0]);
   });
   return keptRead;
 }
@@ -387,7 +389,7 @@ function matting(m: Making, drawn: Promise<HTMLCanvasElement>): void {
         sceneApart.take = drawApart;
         return;
       }
-      scholarPhotos = photos;
+      speakingPhotos.set(m.id, photos);
       pic = photos[0];
       if (CACHE.on) {
         cache = document.createElement('canvas');

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HollisCommentary } from './hollis.ts';
+import { ChessCommentary } from './hollis.ts';
 import { ChessGame, squareAt, type Colour } from './rules.ts';
 
 function table(hero: Colour, fen?: string) {
-  const game = new ChessGame(fen), voice = new HollisCommentary();
+  const game = new ChessGame(fen), voice = new ChessCommentary();
   function hear() {
     const line = voice.hear(game, hero);
     assert.equal(voice.hear(game, hero), null, 'same frame repeated');

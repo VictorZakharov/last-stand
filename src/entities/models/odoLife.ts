@@ -380,6 +380,9 @@ export class OdoLife {
   asked: OdoTask | null = null;
   /** whether a customer is being served, and whether he's glancing at one now */
   serving = false;
+  /** Signed accent from the spoken line. Only the waiting loop may use his hands for it. */
+  emphasis = 0;
+  private gesture = 0;
   glancing = 0;
   private act: Act | null = null;
   private readonly me: Me;
@@ -1072,6 +1075,7 @@ export class OdoLife {
     // (at his desk, his hands on the counter, his eyes on the nearest customer; back to work once none stands at the
     // counter for a while and no trade is open)
     let here = 0;
+    this.gesture = 0;
     for (;;) {
       // (one way of waiting after another, each a few seconds: his hands resting on the counter, leaning on it,
       // his thumbs in his belt, reading his ledger; his eyes on the customer, now and then down at the counter.
@@ -1082,6 +1086,24 @@ export class OdoLife {
       for (let t = 0; t < last; t += this.me.dt) {
         here += this.me.dt;
         this.waitAs(way, t / last);
+        // Let the greeting and all prop work finish first. A small open palm punctuates a phrase,
+        // with the other hand taking his weight. Ease out before the next change of stance.
+        this.gesture = damp(this.gesture, this.emphasis, 7, this.me.dt);
+        const lift = Math.abs(this.gesture) * span(t, 0, last, 0.48);
+        if (lift > 0.01 && way !== 'read') {
+          // Offer the goods palm up, or turn the palm out apologetically when sold out.
+          const sorry = this.gesture < 0;
+          const fingers = sorry ? V(0.28, 0.88, 0.4) : V(0.22, 0.24, 1);
+          const palm = sorry ? V(0.14, -0.4, 1) : V(0.46, 1, -0.25);
+          const at = _p.set(-0.235 - 0.055 * lift, 1.26, sorry ? 0.28 : 0.34);
+          if (way === 'rest') {
+            this.aim(d.R, at, fingers, palm, lift, 0.24);
+          } else {
+            d.R.at.lerp(at, lift);
+            d.R.turn.slerp(handTurn(fingers, palm, _q2), lift);
+          }
+          d.R.spread = 0.15 + 0.18 * lift;
+        }
         if (here > 4 && this.farSince > SERVE.after && !this.scene.trading) return;
         yield;
       }
@@ -1184,4 +1206,3 @@ const _p = new Vec3(), _p2 = new Vec3(), _p3 = new Vec3(), _p4 = new Vec3();
 const _p5 = new Vec3(), _p6 = new Vec3(), _p7 = new Vec3();
 const _q = new Quat(), _q2 = new Quat(), _q3 = new Quat(), _q4 = new Quat();
 const _q5 = new Quat(), _m = new Mat4();
-void damp;

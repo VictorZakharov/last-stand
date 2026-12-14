@@ -22,6 +22,8 @@ import { FolkGait } from './folkGait';
 import type { LegIK } from './ik';
 import { stripRig } from './shapes';
 import { buildNeck, handSkin, headSteps, toGroup, HERO_HEADS, type Head } from './head';
+import { speakingMouth } from './speakingMouth';
+import type { SpeechPose } from '../../audio/hollis/poses';
 import { built } from './steps';
 import { buildHand, bare, loosen, poseHand, roundSeat, wrapRound, type Digit, type Hand, type Round } from './hands';
 import { clamp, damp, lerp, mulberry, smooth } from '../../util';
@@ -54,6 +56,7 @@ const LIFT_PASSES = 4, LIFT_CLEAR = 0.0005;
 export const ODO_FAR = 7;
 
 export interface Odo {
+  say(pose: SpeechPose): void;
   /** his root: the shop's group is its parent, his place and facing his day's */
   root: Node;
   /** his day stepped and his pose for the frame; `far` (the camera past `ODO_FAR`) poses him every other frame */
@@ -265,7 +268,7 @@ let firstShop: OdoShop | null = null;
 export const odoShop = (): OdoShop | null => firstShop;
 
 /** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
-export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
+export function* odoSteps(shop: OdoShop, portrait = false): Generator<void, Odo, undefined> {
   firstShop ??= shop;
   const kit = createKit(0xffc27a);
   const tex = (maps: ReturnType<typeof woolMaps>, ns = 1) => {
@@ -320,6 +323,22 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
   dressHead(head, hatFelt, band, feather, brass);
   yield;
   seatEars(head);
+  yield;
+  const lips = speakingMouth(head, 'odo', rowsSurface);
+  const jaw = new Node();
+  jaw.name = 'odo jaw';
+  head.group.add(jaw);
+  for (const part of head.beards) jaw.add(part);
+  const whiskers = head.group.getObjectByName('odo whiskers');
+  const say = (pose: SpeechPose) => {
+    lips(pose);
+    jaw.position.y = -0.0038 * pose.open;
+    jaw.rotation.x = 0.019 * pose.open;
+    if (whiskers) {
+      whiskers.position.y = 0.0016 * pose.brow + 0.0007 * pose.smile;
+      whiskers.position.z = 0.001 * pose.round;
+    }
+  };
   yield;
 
   // --- the hands: the heroes' own, bare ---
@@ -433,7 +452,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     r: latheRadius(firstJar, hold.belly), cy: hold.cy, gap: hold.gap,
   };
   const jarSeat = roundSeat(handL, jarRound, new Vec3());
-  for (const jar of shop.stock.jars) jar.grip.pos.copy(jarSeat).addScaledVector(jarUp, -hold.belly);
+  if (!portrait) for (const jar of shop.stock.jars) jar.grip.pos.copy(jarSeat).addScaledVector(jarUp, -hold.belly);
   // (his neck and head turned to what he looks at before they're tipped to it, so bent over and looking aside his
   // head stays square on his neck: tipped first, then turned, it rolled to the side, about 45 degrees bent over the
   // crate, from play)
@@ -647,7 +666,7 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
 
     // --- the things he handles: into his hand as he takes one, laid where he puts it ---
     const ease = life.settled ? 1 : k(FOLLOW.things);
-    for (const t of life.things) {
+    if (!portrait) for (const t of life.things) {
       const hand = t.held === 'L' ? j.handL : t.held === 'R' ? j.handR : shopG;
       if (!hand) continue;
       if (t.obj.parent !== hand) {
@@ -678,10 +697,10 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     owed = 0;
   }
 
-  life.update(0, { customers: [], trading: false, t: 0 });
+  if (!portrait) life.update(0, { customers: [], trading: false, t: 0 });
   pose(0);
 
-  return { root: j.root, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, get posed() { return posed; } };
+  return { root: j.root, say, update, life, parts, joints: j, hands: { L: handL, R: handR }, legs: gait.legs, get posed() { return posed; } };
 }
 
 /** His clothes on the rig: a teal waistcoat over a stocky chest and belly, buttoned in brass, his saffron shirt's

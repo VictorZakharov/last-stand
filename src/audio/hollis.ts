@@ -1,7 +1,8 @@
 // Only URLs and pose cues ship in the bundle. A missing clip leaves the card and game usable.
-import { audioContext, effectsOutput } from '../core/audio';
+import { articulate, playVoice, speechPose, type Recording } from './speech';
+export { hush, speechPose } from './speech';
 import type { TalkContext } from '../data/talk';
-import { performanceOf, rest, type SpeechPose } from './hollis/poses';
+import { performanceOf } from './hollis/poses';
 
 export const clips = {
   again: new URL('./hollis/again.mp3', import.meta.url).href,
@@ -49,88 +50,10 @@ export function reply(node: string, c: TalkContext): HollisLine | null {
   }
 }
 
-// Sample voiced energy every 20 ms. Low-pass first so a hiss doesn't open the jaw like a vowel.
-// Smooth across neighbouring windows to lead each vowel slightly and settle into quiet gaps.
-const RATE = 50;
-export function articulation(buffer: AudioBuffer, line: HollisLine): (seconds: number) => SpeechPose {
-  const pcm = buffer.getChannelData(0);
-  const hop = Math.round(buffer.sampleRate / RATE);
-  const frames = new Float32Array(Math.ceil(pcm.length / hop) + 2);
-  const alpha = 1 - Math.exp(-2 * Math.PI * 1200 / buffer.sampleRate);
-  let bass = 0;
-  for (let i = 0; i < pcm.length; i++) {
-    bass += alpha * (pcm[i] - bass);
-    frames[1 + Math.floor(i / hop)] += bass * bass;
-  }
-  for (let i = 1; i < frames.length - 1; i++) {
-    const rms = Math.sqrt(frames[i] / hop);
-    frames[i] = Math.min(1, Math.max(0, Math.log10(Math.max(0.01, rms) * 100) / 1.3));
-  }
-  const jaw = new Float32Array(frames.length);
-  for (let i = 1; i < frames.length - 1; i++) {
-    jaw[i] = 0.25 * frames[i - 1] + 0.45 * frames[i] + 0.3 * frames[i + 1];
-  }
-  const pose = performanceOf(line);
-  return seconds => {
-    const t = seconds * RATE + 0.5, i = Math.floor(t);
-    return pose(seconds, (jaw[i] ?? 0) * (1 - t + i) + (jaw[i + 1] ?? 0) * (t - i));
-  };
-}
-
-type Scene = 'talk' | 'chess';
-interface Speech {
-  scene: Scene;
-  abort: AbortController;
-  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; pose: (seconds: number) => SpeechPose };
-}
-let current: Speech | null = null;
-
-export function speechPose(): SpeechPose {
-  const s = current?.sound;
-  return s ? s.pose(s.source.context.currentTime - s.at) : rest;
-}
+export const articulation = (buffer: AudioBuffer, line: HollisLine) => articulate(buffer, performanceOf(line));
 export const mouthOpen = (): number => speechPose().open;
+const recording = (line: HollisLine): Recording => ({ url: clips[line], pose: buffer => articulation(buffer, line) });
 
-export function hush(scene?: Scene): void {
-  if (!current || (scene && current.scene !== scene)) return;
-  const { sound, abort } = current;
-  current = null;
-  abort.abort();
-  if (sound) {
-    const now = sound.source.context.currentTime;
-    sound.gain.gain.setTargetAtTime(0, now, 0.005);
-    sound.source.stop(now + 0.025);
-  }
-}
-
-export function speak(scene: Scene, line: HollisLine | null, after?: HollisLine): void {
-  hush();
-  const ctx = audioContext(), output = effectsOutput('effects');
-  if (!ctx || !output || !line) return;
-  const speech: Speech = { scene, abort: new AbortController() };
-  current = speech;
-  const signal = speech.abort.signal;
-  void (async () => {
-    try {
-      const response = await fetch(clips[line], { signal });
-      if (!response.ok) throw new Error(response.statusText);
-      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (signal.aborted) return;
-      const source = ctx.createBufferSource(), gain = ctx.createGain();
-      source.buffer = buffer;
-      source.connect(gain).connect(output);
-      source.onended = () => {
-        source.disconnect();
-        gain.disconnect();
-        if (current !== speech) return;
-        current = null;
-        if (after) speak(scene, after);
-      };
-      const pose = articulation(buffer, line), at = ctx.currentTime + (line === 'again' ? 0.55 : 0);
-      speech.sound = { source, gain, at, pose };
-      source.start(at);
-    } catch {
-      if (current === speech) current = null;
-    }
-  })();
+export function speak(scene: 'talk' | 'chess', line: HollisLine | null, after?: HollisLine): void {
+  playVoice('scholar', scene, line && recording(line), after && recording(after));
 }

@@ -6,6 +6,7 @@ import { DECOR, SHOP_SPOTS, type DecorId } from '../../../data/decor';
 import type { VillageObject } from '../../../data/village';
 import { boundsOf, Vec3, type Node } from '../../../engine/api/index.ts';
 import { askAbout, curiosLeft } from '../../../game/decorShop';
+import { lookingAt } from '../../../audio/odo';
 import { closedFrom, goUse, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { G } from '../../../state';
@@ -114,6 +115,7 @@ function close(): void {
   looking.unbind();
   turnHome(looking);
   looking = null;
+  lookingAt(null);
   $('#decor-look').classList.add('hidden');
   document.body.classList.remove('spot-shown');
   stageCamera(null, reducedMotion());
@@ -140,6 +142,7 @@ function selection(spot: number): Selection | null {
 }
 
 function show(view: Inspection, browsing: boolean): void {
+  lookingAt('browse');
   $('#dl-name').textContent = DECOR[view.id].name;
   $('#dl-story').textContent = DECOR[view.id].line;
   priceTag($('#decor-look .db-tag'), view.id);

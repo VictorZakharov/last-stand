@@ -1,5 +1,7 @@
 # `talk`
 
+The shop visit checks Odo's unsolicited greeting, a remark while he works, the counter reply and free hand, browsing gear and curios, and his farewell. It decodes every take, samples the face through the line and pictures all eight portrait poses. The chess checks use `ui --states chessOdo,chessOdoBoard`.
+
 One command of the lab in full, kept here rather than in [`COMMANDS.md`](../COMMANDS.md) (which lists every
 command, and the options every command takes) for that file's size.
 

@@ -19,7 +19,10 @@ import { scholarTalk } from '../../../src/world/houses/library';
 import { articulation, clips, speechPose, type HollisLine } from '../../../src/audio/hollis';
 import { portraitIndex, portraitPoses, rest } from '../../../src/audio/hollis/poses';
 import { audioContext } from '../../../src/core/audio';
-import { scholarPhoto } from '../../../src/ui/guide/portraits';
+import { scholarPhoto, speakingPhoto } from '../../../src/ui/guide/portraits';
+import { odoLines, recording } from '../../../src/audio/odo/poses';
+import { shopStep } from '../../../src/audio/odo';
+import { hush, speaking } from '../../../src/audio/speech';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { peekProfile } from '../../../src/loot/profile';
 import { saveSlot } from '../../../src/loot/saveSlots';
@@ -30,7 +33,7 @@ import { holdThroughDoor } from './housesDoor';
 import { LOOKED, offHero, SEEN_FROM } from './scholar';
 import { portraitWaited } from './uiTalk';
 import { forgetPortrait, portraitPlant, portraitState } from '../../../src/ui/guide/portraits';
-import { enterRoom } from '../../../src/game/rooms';
+import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { faceCanary, faceChecked } from './folkFaces';
 import { portraitsSeen } from './folkPortraitsSeen';
 import { pressClose } from './talkClose';
@@ -249,6 +252,70 @@ async function frameCost(lab: Lab): Promise<{ mean: number; worst: number }> {
   return { mean: times.reduce((a, b) => a + b, 0) / times.length, worst: times[times.length - 1] };
 }
 
+/** The first greeting is automatic. Check the actual shop rig and a reply after his hands are free,
+ *  plus every recording (including the chess reactions) against its own decoded audio clock. */
+async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: Pictured[], canary: boolean): Promise<void> {
+  const o = G.arena.rooms.merchant.odo?.()!;
+  const mouth = o.root.getObjectByName('odo mouth'), jaw = o.root.getObjectByName('odo jaw');
+  const moving = () => mouth?.visible && jaw && jaw.rotation.x > 0 && speechPose('scholar') === rest;
+  for (let i = 0; i < 50 && !moving(); i++) { await realWait(16); await lab.step(1); }
+  if (!moving() || talkOpen()) problems.push('Odo did not greet the hero before being addressed');
+  hush('shop');
+  // Advance only the idle timer. The real audio clock still drives the mouth.
+  shopStep(35, false, false);
+  for (let i = 0; i < 60 && speechPose('odo').open < 0.1; i++) { await realWait(16); await lab.step(1); }
+  if (!moving()) problems.push('Odo never spoke while working in the shop');
+  hush('shop');
+  const ctx = audioContext()!;
+  const poses = new Set<number>();
+  for (const id of odoLines) {
+    const clip = recording(id);
+    const buffer = await ctx.decodeAudioData(await (await fetch(clip.url)).arrayBuffer());
+    const read = clip.pose(buffer);
+    let peak = 0, expression = 0;
+    for (let i = 0; i < buffer.duration * 100; i++) {
+      const pose = read(i / 100);
+      if (!Object.values(pose).every(Number.isFinite)) throw new Error('invalid Odo pose on ' + id);
+      peak = Math.max(peak, pose.open);
+      expression = Math.max(expression, Math.abs(pose.brow));
+      poses.add(portraitIndex(pose));
+    }
+    if (peak < 0.35 || expression < 0.25 || read(buffer.duration).open) problems.push('Odo: missing articulation on ' + id);
+  }
+  if (odoLines.length <= 40 || poses.size !== portraitPoses.length) problems.push('Odo: missing lines or expressions');
+  await portraitWaited(lab, 'odo');
+  const tiles = portraitPoses.flatMap((_, i) => {
+    const pic = speakingPhoto('odo', i);
+    return pic ? [{ view: String(i), png: pic.toDataURL(), width: pic.width, height: pic.height }] : [];
+  });
+  if (new Set(tiles.map(t => t.png)).size !== portraitPoses.length) problems.push('Odo: duplicate or missing lip shapes');
+  moments.push({ label: 'talk-odo-syllables', tiles, notes: ['Odo at rest and speaking'] });
+  const counter = villageObject('shopCounter')!;
+  await stand(lab, counter.stand, Math.PI);
+  o.life.holdWaiting = 'rest';
+  await lab.until(() => o.life.serving && o.life.doing.onCounter, 1250, 'Odo never reached the counter');
+  await lab.step(135);
+  await useByE(lab, counter, problems);
+  await lab.step(3);
+  replyNamed('Yourself', problems)?.click();
+  const oval = document.querySelector<HTMLElement>('#talk .tk-portrait')!;
+  const shown = new Set<string>();
+  let lifted = false;
+  for (let i = 0; i < 115 && (shown.size < 3 || !lifted); i++) {
+    await lab.step(1);
+    if (moving() && !canary) shown.add(oval.dataset.shown ?? '');
+    const d = o.life.doing;
+    if (d.R.w > 0.15 && d.R.at.y > 1.19 && !o.life.things.some(t => t.held)) lifted = true;
+    await realWait(16);
+  }
+  o.life.holdWaiting = null;
+  if (shown.size < 2 || !lifted) problems.push('Odo: silent face or missing gesture at the counter');
+  lines.push(`Odo: ${odoLines.length} clips, ${poses.size} poses, ${shown.size} live portrait poses, gestured ${lifted}`);
+  await lab.step(1, () => ({ keys: ['escape'] }));
+  await lab.step(5);
+  if (mouth?.visible || speechPose('odo') !== rest) problems.push('Odo kept talking after Escape');
+}
+
 /** Odo's talk at his counter, his replies picked by the arrows and Enter, the mouse and a number's key: each must open
  *  what it says (his curios, his trade), which is put away again. */
 async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[] }> {
@@ -275,6 +342,12 @@ async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[
     const came = !talkOpen() && open(want.screen);
     lines.push(`Odo's "${want.reply}" by the ${way}: ${came ? 'opened' : 'did not open'}`);
     if (!came) problems.push(`talk: Odo's "${want.reply}" by the ${way} opened nothing`);
+    if (came) {
+      if (speaking()) problems.push('Odo spoke before the player settled on ' + want.reply);
+      await lab.step(38);
+      for (let i = 0; i < 60 && speechPose('odo').open < 0.1; i++) { await realWait(16); await lab.step(1); }
+      if (speechPose('odo').open < 0.1) problems.push('Odo was silent while browsing ' + want.reply);
+    }
     await lab.step(1, () => ({ keys: ['escape'] }));
     await lab.step(10);
   }
@@ -546,11 +619,16 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const faces = [faceChecked('scholar', 'Brother Hollis')];
     enterRoom('merchant');
     await lab.until(() => G.arena.room === 'merchant', 600, "Odo's shop never opened");
+    await odoVoice(lab, problems, lines, moments, options.canary);
     await lab.step(15);
     faces.push(faceChecked('odo', 'Odo'));
     const picked = await odoPicked(lab);
     lines.push(...picked.lines);
     problems.push(...picked.problems);
+    hush('shop');
+    leaveRoom();
+    for (let i = 0; i < 60 && speechPose('odo').open < 0.1; i++) { await realWait(16); await lab.step(1); }
+    if (speechPose('odo').open < 0.1) problems.push('Odo never said goodbye');
     enterRoom('tavern');
     await lab.until(() => G.arena.room === 'tavern', 600, 'the tavern never opened');
     await lab.step(15);
@@ -583,6 +661,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       const missed = [...(caught.late ? [] : ['talk: the canary\'s missing words went unseen']), ...(caught.leave ? [] : ['talk: the canary\'s card off the window went unseen']),
         ...(caught.close ? [] : ['talk: the canary\'s old hit order for the × went unseen']),
         ...(caught.silent ? [] : ['talk: the frozen jaw went unseen']),
+        ...(problems.some(p => p.includes('Odo: silent face')) ? [] : ['talk: the silent merchant went unseen']),
         ...(problems.some(p => p.includes('missing rounded lips')) ? [] : ['talk: unrounded lips went unseen']),
         ...(!crossings ? ['talk: the beard raised over the nose went unseen'] : []),
         ...problems.filter((p) => p.startsWith('canary: '))];

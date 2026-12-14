@@ -11,6 +11,7 @@ import { banner } from '../../hud';
 import { said, SPEAKERS, type Speaker, type TalkAct, type TalkContext, type TalkReply } from '../../../data/talk';
 import { sfx } from '../../../core/audio';
 import { hush, reply, speak } from '../../../audio/hollis';
+import { answer } from '../../../audio/odo';
 import { BREW_IDS, type BrewId } from '../../../data/tavern';
 import { wasPressed } from '../../../core/input';
 import { G } from '../../../state';
@@ -177,6 +178,7 @@ function go(to: string): void {
   offer();
   spoke();
   if (speaker.id === 'scholar') speak('talk', reply(to, context));
+  else if (speaker.id === 'shopCounter') answer(to, context.curiosLeft);
   else hush('talk');
 }
 
