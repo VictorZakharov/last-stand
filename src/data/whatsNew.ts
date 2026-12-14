@@ -100,4 +100,5 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-13 1426 Turn and zoom in on curios and see the price before talking to Odo',
   '2026-12-13 1432 Scenery and shadows no longer show through portals',
   '2026-12-13 1434 The Warrior’s eyes, nose and stubble look smoother up close',
+  '2026-12-14 1445 Hear Brother Hollis speak in the library and at the chessboard',
 ];
