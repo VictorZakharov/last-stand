@@ -220,7 +220,10 @@ async function checkSpeech(s: Scholar, lines: string[], problems: string[], cana
     if (line === 'mate' && (pose(0.2).open < 0.5 || pose(0.34).open || pose(0.45).open < 0.4)) {
       problems.push('talk: lips do not meet between the two vowels of checkmate');
     }
-    if (line === 'none' && (pose(1.22).open || pose(2.7).open)) problems.push('talk: speaking during a pause');
+    if (line === 'none' && (pose(1.4).open || pose(8.48).open)) problems.push('talk: speaking during a pause');
+    if (line === 'self' && (pose(0.77).open < 0.25 || pose(11.39).open < 0.25 || pose(12.19).smile < 0.5)) {
+      problems.push('talk: missing chuckles or smile in the library cart story');
+    }
     if (line === 'brilliant') {
       const move = pose(2.7);
       s.say(canary ? { ...move, round: 0 } : move);
@@ -472,6 +475,25 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     lines.push(`past wave 10: ${shownLine(brief)}`, `  says: ${saysText()}`, `  offered: ${offered()}`);
     problems.push(...shownProblems(brief), ...layoutProblems('the briefing'));
     moments.push(await lab.screen('talk-briefing', ['past wave 10: the briefing and its reply, no click between']));
+    // Changing the subject during a story must keep the next question reachable. The chess invitation
+    // has a different main action. Asking about his past there must bring back the quest.
+    const stories = [
+      ['What are the trials?', 'challenges', 'pebble'],
+      ['Who built the wall?', 'village', 'headstones'],
+      ['Any ghost stories?', 'rumour', 'three quick taps'],
+      ['Chess, Brother?', 'chess', 'horses'],
+      ['How did you get here?', 'self', 'wheel'],
+    ];
+    for (const [question, topic, word] of stories) {
+      const button = replyNamed(question, problems);
+      if (!button) break;
+      await lab.tap(await drawnMiddle(lab, button));
+      await lab.step(5);
+      if (talkNode() !== topic || !saysText().toLowerCase().includes(word)) problems.push('talk: wrong story for ' + question);
+      if (topic === 'chess') replyNamed('Play Hollis', problems);
+      problems.push(...layoutProblems(topic));
+      moments.push(await lab.screen('talk-' + topic, [question]));
+    }
     const take = replyNamed('I’ll find them all.', problems);
     if (take) await lab.tap(await drawnMiddle(lab, take));
     await lab.step(5);

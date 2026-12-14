@@ -109,6 +109,7 @@ export function openTalk(id: string): void {
   const card = $('#talk');
   $('.tk-name', card).textContent = speaker.name;
   $('.tk-title', card).textContent = speaker.title;
+  $('.tk-ask .tk-label', card).textContent = id === 'scholar' ? 'Ask Hollis' : 'Ask about';
   face().show(speaker.portrait ?? null);
   card.classList.remove('hidden');
   go(speaker.start(context));
@@ -190,7 +191,7 @@ function offer(): void {
   // (what to do and what can be asked, each under a heading of its own, a group with nothing in it gone)
   const doing = replies.some((r) => !r.chat);
   $('#talk .tk-do').classList.toggle('hidden', !doing);
-  $('#talk .tk-do .tk-label').textContent = speaker?.doLabel ?? '';
+  $('#talk .tk-do .tk-label').textContent = node === 'chess' ? 'Chess' : speaker?.doLabel ?? '';
   list.classList.toggle('choices', replies.some((r) => r.note));
   const span = (name: string, words: string): HTMLSpanElement => {
     const e = document.createElement('span');
@@ -237,8 +238,11 @@ function pick(i: number): void {
   }
   if (r.act) acted(r.act);
   go(r.to);
-  // (the keys stay where they were among the same replies)
-  if (r.chat) setFocus(i);
+  // A chess invitation has a different first action and may have fewer replies.
+  if (r.chat) {
+    const next = replies.indexOf(r);
+    if (next >= 0) setFocus(next);
+  }
 }
 
 // (the keys while it's up, and Escape ending it: ui/dialogs.ts)
