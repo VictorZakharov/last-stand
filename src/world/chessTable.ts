@@ -16,7 +16,7 @@
 // wood, so no two match; a walnut border and a maple stringing round them; a raised frame of dark walnut, bevelled to
 // the squares and rounded over at its edge, the files lettered and the ranks numbered on it (`boardOf`).
 // The game itself is the chess screen's (ui/screens/chess), its rules src/chess/rules.ts.
-import { CanvasTexture, LitMaterial, Mat4, mergeGeometries, Mesh, Node, SRGBColorSpace, Vec3, type Geometry,
+import { boundsOf, CanvasTexture, LitMaterial, Mat4, mergeGeometries, Mesh, Node, SRGBColorSpace, Vec3, type Geometry,
   UnlitMaterial, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
@@ -113,6 +113,8 @@ interface Glide { n: Node; from: Vec3; to: Vec3; lift: number; becomes: Node | n
 
 export interface ChessTable {
   venue: Venue;
+  /** Heights for picking, measured once on the assembled pieces of this set. */
+  heights: Record<Kind, number>;
   /** the room's node the board lies in, turned so its own +z points to white's stool */
   board: Node;
   /** where white and black sit (the room's stools: sat facing the board, the table one of their circles) */
@@ -219,26 +221,36 @@ export function buildChessTable(g: Node, x: number, z: number, top: number, whit
   g.add(board);
   const previous = table?.venue;
   useSet(owner(room));
-  makeSet(board);
+  const heights = makeSet(board);
   keepApart(board);
-  table = { venue: room, board, seats: stools, x, z, top, white };
+  table = { venue: room, board, heights, seats: stools, x, z, top, white };
   sets.set(room, { table, pool, set });
   showPosition(initial);
   if (previous && previous !== room) selectTable(previous);
   updaters.push((dt) => { if (table?.board === board) stepGlides(dt); });
 }
 
-function makeSet(board: Node): void {
+function makeSet(board: Node): Record<Kind, number> {
   boardOf(board);
   pool = new Map();
   set = [];
   apart = -1;
   glides = [];
   setOut = false;
+  const heights = {} as Record<Kind, number>;
   for (const c of ['w', 'b'] as const) for (const k of Object.keys(MADE) as Kind[]) {
-    for (let i = 0; i < MADE[k]; i++) takePiece(board, { c, k }, true);
+    for (let i = 0; i < MADE[k]; i++) {
+      const n = takePiece(board, { c, k }, true);
+      if (i === 0 && c === 'w') {
+        // The swan's head stands well above the horse's ears.
+        n.updateWorldMatrix(true, true);
+        const box = boundsOf(n);
+        heights[k] = box.max.y - box.min.y;
+      }
+    }
   }
   for (const p of pool.values()) for (const n of p) n.visible = false;
+  return heights;
 }
 
 /**

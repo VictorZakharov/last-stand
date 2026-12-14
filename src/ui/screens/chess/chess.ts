@@ -1,26 +1,8 @@
-// A game of chess at the tavern's round table (`#chess`; Kenneth: "Create a way to play a board game like chess ... at
-// the tavern at a table, the round one, ... and then being able to play against each other, and even placing in gear
-// (optional), like curios and items, and the winner gets to keep all. Make sure that you can change views, where you
-// can see a top down view, etc, should be able to change that, also should be able to resign, draw etc"). E (the touch
-// Use button, a click or a tap) at the table opens a panel down the screen's right side, the board seen beside it:
-// - who to play: each other player in the tavern, asked to a game straight away, or both sides alone;
-// - asked, a panel opens on its own on the other game, Play or Decline;
-// - the stakes: each side may put up items of its bag and curios (none at all is fine), each seeing the other's; both
-//   Ready for the two stakes as they stand and the game begins, who plays white drawn at random (net/chessMatch.ts);
-// - the game: a piece chosen by a click or a tap on the board in the room is outlined, the squares it can go to lit;
-//   a pawn that reaches the far rank asks what it becomes. Offer draw (answered by the other with Accept or Decline),
-//   Resign (pressed twice), and the rules' own ends: checkmate, stalemate, the same position three times, fifty moves
-//   without a capture or a pawn's move, too little left to mate (src/chess/rules.ts). The moves made are listed.
-// - over, the winner's game takes both stakes (net/chessMatch.ts) and the panel says what moved; New game starts again.
-// The views (1 to 4, or their buttons): from the seat, straight down over the board, from its side, and from across the
-// table, the hero and the room round him in view (./chessShot.ts). The hero sits at his side of the board as the game begins and stands still
-// meanwhile (`idle`: 1 to 4 are his skills' keys), hidden in the seat's view, where the camera is about where his head
-// is. Leave, Esc or the X puts the panel away: before the game it calls it off; during it the game goes on, the board in
-// the room as it stands, and the table opens it again.
-// Watched: a game of others at the table (net/chessMatch.ts `watchedGame`) is played out on our board as it's told, and
-// the table opens the panel on it: both sides with their ratings, the moves, the views, and the square the side to
-// move has chosen lit, the pieces theirs alone to move (Kenneth: "they can still click E to interact, see a menu for
-// the moves, the players (with their chess score), change views, see where they are clicking").
+// Each board opens on the occupied side. Choose its villager, the Wisp at
+// home, or a partner in the building. Only partners can put up stakes.
+// chessMatch owns the game and settlement. This panel also follows public
+// matches as a spectator, with camera controls but no move input.
+// Keep piece picking and drag targets in chessMarks, views 1–5 in chessShot.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { G } from '../../../state';
@@ -373,8 +355,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
   aim();
 }
 
-/** Leave, Esc or the X: before a game begins it's called off (an ask declined); a game under way goes on; one over
- *  is closed. */
+/** Leaving a rated game requires confirming resignation. Practice can end immediately. */
 function leave(): void {
   const m = chessMatch();
   if (m?.phase === 'playing' && (m.practice || (!m.ghost && !m.with))) resignMatch();
@@ -959,13 +940,10 @@ function keepBoard(): void {
   } else if (moving > 0 && !hand) sfx.chessSlide(moving);
 }
 
-/** Heights of the full-size pieces, used to pick them by their heads. */
-const KIND_HIGH: Record<Kind, number> = { p: 0.044, n: 0.061, b: 0.073, r: 0.052, q: 0.083, k: 0.094 };
-
 /** The pieces' heights on `board` by square, for a press or the pointer tried against their bodies. */
 const standing = (board: readonly (Piece | null)[]) => (sq: number): number => {
   const p = board[sq];
-  return p ? KIND_HIGH[p.k] : 0;
+  return p ? chessTable()?.heights[p.k] ?? 0 : 0;
 };
 
 /** The board as the room shows it now: the game's, or the start while none is on or the pieces go home. */

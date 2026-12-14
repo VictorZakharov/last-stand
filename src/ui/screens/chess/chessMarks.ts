@@ -60,10 +60,12 @@ const GOLD = 0xffd27a;
 let lights: { m: Mesh; mat: ReturnType<typeof additive> }[] | null = null;
 /** what's outlined now, kept so the outline isn't made again every frame */
 let lit = -1;
+let dragOver: number | null = null;
 
 /** Every square marked as `marks` says, the piece on `chosen` outlined (null: every mark taken away). */
 export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: number | null): void {
   if (!marks) {
+    dragOver = null;
     if (lights) for (const { m } of lights) m.removeFromParent();
     if (lit >= 0) outline(null);
     lit = -1;
@@ -84,12 +86,15 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
   for (const [sq, mark] of marks) {
     if (i >= MOST) break;
     const { m, mat } = lights[i++];
+    const target = sq === dragOver && chosen !== null && (mark === 'to' || mark === 'take');
     const look = LOOK[mark];
     if (!m.parent) G.scene.add(m);
     m.position.copy(squareWorld(sq, at)).y += LIFT;
-    m.scale.setScalar(BOARD.sq * look.radius);
-    mat.color.setHex(look.color).multiplyScalar(look.light);
-    const map = mapOf(look.shape);
+    // Replace the legal dot with a gold landing ring while dragging. The
+    // piece stays put until the hand can carry it after release.
+    m.scale.setScalar(BOARD.sq * (target ? 0.56 : look.radius));
+    mat.color.setHex(target ? GOLD : look.color).multiplyScalar(look.light);
+    const map = mapOf(target ? 'ring' : look.shape);
     if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
   }
   for (; i < MOST; i++) lights[i].m.removeFromParent();
@@ -198,19 +203,30 @@ export function pickSquares(open: () => boolean, pick: (sq: number | null) => vo
       drag = { id: e.pointerId, from, x: e.clientX, y: e.clientY, reselect };
     }
   };
+  const cancel = () => { drag = null; dragOver = null; };
+  // The held piece can hide the next rank from the seat. Keep the preview
+  // and the drop on the same ray, looking past the piece being moved.
+  const destination = (e: PointerEvent, from: number) =>
+    squareNear(e.clientX, e.clientY, sq => sq === from ? 0 : standing(sq));
+  addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (!open() || selected() !== drag.from) { cancel(); return; }
+    dragOver = onRoom(e) && !elementAt(e.clientX, e.clientY) && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5
+      ? destination(e, drag.from) : null;
+  }, true);
   addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const { from, x, y, reselect } = drag;
-    drag = null;
+    cancel();
     if (!onRoom(e) || selected() !== from || elementAt(e.clientX, e.clientY)) return;
     const moved = Math.hypot(e.clientX - x, e.clientY - y) > 5;
     if (moved) {
-      const to = squareNear(e.clientX, e.clientY, standing);
+      const to = destination(e, from);
       if (to !== from) pick(to);
     } else if (reselect) pick(from);
   }, true);
-  addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) drag = null; }, true);
-  addEventListener('blur', () => { drag = null; });
+  addEventListener('pointercancel', e => { if (e.pointerId === drag?.id) cancel(); }, true);
+  addEventListener('blur', cancel);
   addEventListener('pointerdown', press, true);
   addEventListener('mousedown', press, true);
 }

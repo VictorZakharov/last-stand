@@ -54,6 +54,24 @@ Between runs you are in the lobby: Wardenhollow, a village you walk around.
 - The village keeps your clock's hours: day and night, with lamps lit after dusk.
 - **Duels:** in the village, a party can fight each other. The room's host sets a duel up at the weapons rack before the training yard (battleground, 1 v 1 or 2 v 2, first to 1, 3 or 5 rounds, own gear or none, who is on which side or watches), each fighter readies up there, and the host begins. No foes, no rewards, nothing lost or saved.
 
+### Chess
+
+Talk to a villager or use their board to start a rated game. The villager walks over, takes the opposite seat and returns to work after the match. A win earns one piece of gear. You see its rarity before playing and the item itself when you win.
+
+| Board | Opponent | Difficulty | Estimated rating | Win reward |
+| --- | --- | --- | ---: | --- |
+| Tavern · wood | Bertram | Easy | 500 | Rare |
+| Shop · sapphire | Odo | Medium | 900 | Epic |
+| Library · glass | Brother Hollis | Hard | 1,300 | Legendary |
+
+For practice, use the ebony and ivory board under the **Homestead** stairs. The Wisp plays at any of those three levels or Expert (about 1,800). Practice leaves your rating unchanged and awards no gear.
+
+You can also play a party member at any board. Meet in the same building and choose their name. If you're alone, **Invite a friend** opens Friends. At home, use it again to add your friend to the guest list so they can choose your Homestead at the door.
+
+Both players can put up gear or curios, or play for rating alone. Check both stakes and press **Ready**. The winner takes both stakes. On a draw each player keeps their own.
+
+Click or tap a piece and its destination, or drag it to a legal square. A gold ring shows where it will land. Use **1–5** or the camera buttons for Seat, Top, Side, Room and Detail. You can offer a draw, resign or ask for a rematch.
+
 ### Play together
 
 ![Four players round the village's campfire at night](docs/screenshots/campfire.jpg)
@@ -165,6 +183,7 @@ The README's pictures are retaken with `npm run lab -- readme` and the key diagr
 | `src/game/` | Wave flow, scoring, loot rolls, bank / continue (`run.ts`); the village and the hall of heroes |
 | `src/world/` | The battlegrounds (`crypt.ts`, `forest.ts`), the village, shared props, collision |
 | `src/fx/` | Particles, effects, pooled lights |
+| `src/chess/` | Chess rules, computer opponents, ratings, gear prizes and player stakes |
 | `src/loot/` | Items, persistent profiles (one per class and save slot: stash / equipment / records), save slots, skill loadout |
 | `src/net/` | Co-op: rooms and links between the games, the players' state, the host's reports of the fight |
 | `src/ui/` | HUD, menus, tooltips, loadout editor, skill icons |

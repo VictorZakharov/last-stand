@@ -1,26 +1,25 @@
-# `src/chess`
+# Village chess
 
-Chess at the tavern's round table (from Kenneth: "play a board game like chess ... at the tavern at a table, the round one ... play against each other, and even placing in gear ... curios and items, and the winner gets to keep all ... change views ... resign, draw etc").
+Follow the [root instructions](../../AGENTS.md). Keep the rules free of the engine, DOM and network so `npm run chess:test` exercises them in Node.
 
-The rules across the game are the [root AGENTS.md](../../AGENTS.md).
+## Notes by module
 
-- `prize.ts` picks the highest-power roll at the hero's progress or matches a stronger item of the same rarity they own. Only a villager win pays it out. The menu shows rarity alone until the win.
-- `rules.ts`: the rules of chess as plain data, with no engine, DOM or network: a position (FEN in and out), legal moves (castling, en passant, promotion), check, SAN, and every end (mate, stalemate, the 50-move rule, threefold repetition, dead positions, resigning, a draw agreed). `ChessGame` holds one game: `move(from, to, promo?)` answers the move's SAN or `null` when it isn't legal.
-- `stakes.ts`: what each player puts on a game (bag items up to `STAKE_MOST.items`, curios up to `STAKE_MOST.curios`, or nothing) and how the end moves it: `settle` says what leaves and what comes, `applySettlement` puts it on a profile (fresh ids for what comes, so the two games never share one), `stakeProblem` says why a stake can't stand.
-- `taken.ts`: what each side has taken, read from the position alone (the start's set less what's left, each piece over the start's count a pawn promoted, not one taken), the most valuable first: the table sets it out beside the board (`world/chessTable.ts`), right after a reload, a rejoin or a new game.
-- `ghost.ts` searches the position as deep and long as its level lets it. `GHOST_LEVELS` gives search depth, time and noise in centipawns. The worker (`ui/screens/chess/ghost.worker.ts`) keeps even Expert’s 2.6 s search off the main thread.
-- `rating.ts`: each hero's chess rating (Kenneth: "a sort of score ... anywhere from 0 to a couple 1000, should save in between games and sync"), Elo's: `rated` moves a `ChessRecord` by a game's result against the other side's rating (a partner's look's `cr`, or the Ghost's level's `GHOST_RATING`); playing both sides alone is practice and moves nothing. Kept on the profile (`Profile.chess`), sent in the look so the inspect window shows it.
-- `*.test.ts`: `npm run chess:test` (node's own runner, run by the PR checks).
-- `villagers.ts` places permanent chess sets in the shop, library and homestead (`world/chessFurniture.ts`). Villagers play only at their own tables and pause work until they walk back. All four strengths at home are the Wisp, unrated and reward-free, with estimates from `GHOST_RATING`. Check `lab ui --states chessBertram,chessOdo,chessHollis,chessBertramBoard,chessOdoBoard,chessHollisBoard,chessHome,chessWisp` for invitations, seating, hand contact, return, reset and difficulty selection.
+- `ghost.ts` searches in `ui/screens/chess/ghost.worker.ts`. The internal levels wisp, shade, wraith and revenant map to Easy, Medium, Hard and Expert. The Homestead names all four **Wisp** and sets `practice`. Never settle gear or ratings for practice.
+- `prize.ts` selects the highest-power best roll across eligible slots at the hero’s progress. If equipped gear, bag or stash holds a stronger item of the same rarity, match it with a fresh ID. Show only the tier until a villager win.
+- `rating.ts` keeps Elo in `Profile.chess` and publishes it through the player's look (`cr`). Read estimates from `GHOST_RATING`. Villager and player matches are rated.
+- `rules.ts` owns FEN, legal moves, SAN, promotion and endings. `ChessGame.move(from, to, promo?)` returns SAN or null on an illegal move.
+- `stakes.ts` validates optional bag items and curios with `stakeProblem`. Lock the items through `stakeLocked` in `loot/trade.ts`. Apply a settlement only to the class and save slot that staked it, with fresh IDs for incoming gear.
+- `taken.ts` derives captures from the position including promotions. Keep the table’s destination order in sync so a capture goes straight into its final slot before the attacker lands.
+- `villagers.ts` owns venues, fixed opponents and prize tiers. Bertram plays in the tavern, Odo in the shop and Hollis in the library. Use `CHESS_WALK_PACE` only on the approach. Duties resume after standing and walking back.
 
-Elsewhere:
+## Integration
 
-- `net/chessMatch.ts` limits challenges to partners in the same building. At home check `sharesHome` and key each board by owner. The host checks the venue and both stakes before assigning sides, honouring a seat already taken. Check `lab coop --scenarios chess` with two players.
-- `world/chessTable.ts`: the table's board and its pieces (pooled, carried to the position as a move is made, each side's catch beside the board), the seats and the squares' places in the world.
-- `ui/screens/chess/`: the panel (E at the table), its views (`chessShot.ts`: seat, top, side, room; keys 1 to 4), the squares' marks (`chessMarks.ts`) and the Ghost's hand (`ghostHand.ts`: asks the worker for its move, comes up slowly over the piece, carries it, fades away; light added, nothing compiles).
+- `net/chessMatch.ts` checks that partners share a building. A Homestead game belongs to its owner and guests. Keep it out of public spectator updates. A disconnect or disagreement on the end cancels settlement.
+- `ui/screens/chess/` opens from a board or conversation. Respect the occupied chair when picking a side. Seat, Top, Side, Room and Detail use keys 1–5. Keep first-person hands visible while reaching.
+- `world/chessTable.ts` measures each kind once per set before pooling. Use those heights for hit tests so the tall glass swan stays selectable. In `chessMarks.ts` the drag preview and drop must agree. Keep the piece in place until the hand moves it. The reset continues after closing the panel. See [board and animation notes](../../docs/agents/chess.md).
 
-## Gotchas
+## Verification
 
-- **A stake is locked** while a game is on: its items are in `stakeLocked` (`loot/trade.ts`), which `tradeLocked` counts too, so equipping, moving, selling or paying with them is refused, as in a trade.
-- **The end moves gear only on the hero who staked it** (the same class and save slot, as a trade does). Leaving the tavern or the room, losing the link or starting a run calls a game off, and nothing moves.
-- `rules.ts` must stay free of the engine and the DOM, so its tests run under plain node.
+- Run `npm run chess:test` for rules and settlement. Follow the [lab workflow](../../tools/lab/AGENTS.md) for browser checks.
+- Use `npm run lab -- ui --states chessBertram,chessOdo,chessHollis` for conversation starts, and `chessBertramBoard,chessOdoBoard,chessHollisBoard` for chair, camera, moves and return. Use `chessHome,chessWisp` for the picker and practice. `chessReach` drags from first person and checks the landing ring before release.
+- Use `npm run lab -- coop --scenarios chess` for two local games and `npm run lab -- dressing --ab` to compare tavern geometry with main. Geometry counts alone cannot establish frame time.

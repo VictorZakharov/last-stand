@@ -92,6 +92,8 @@ export function villagerGame(id: Villager, direct = false): Omit<Steps, 'order'>
           await lab.step(SETTLE * 6);
           const here = G.camera.position.clone().sub(boardWorld()), near = sideOf(side);
           if (here.x * near.x + here.z * near.z < 0.1) throw new Error('Picker across from occupied chair ' + side);
+          // The swan's head rises well above the carved horse's picking cylinder.
+          if (id === 'hollis' && !(chessTable()!.heights.n >= 0.076)) throw new Error('Glass knight head outside pick height');
         }
         const names = [...document.querySelectorAll<HTMLElement>('#chess .ch-name')];
         if (document.querySelector('#chess .ch-reward')?.textContent !== 'Win ' + rarityOf(p.prize).name + ' gear') {

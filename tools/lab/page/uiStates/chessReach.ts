@@ -4,7 +4,7 @@ import { viewMode, viewSettled } from '../../../../src/core/renderer';
 import { toView } from '../cursorWorld';
 import { squareAt } from '../../../../src/chess/rules';
 import { chessMatch } from '../../../../src/net/chessMatch';
-import { pieceOn, piecesMoving, squareWorld } from '../../../../src/world/chessTable';
+import { BOARD, pieceOn, piecesMoving, squareWorld } from '../../../../src/world/chessTable';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { closeChess, sitAtBoard } from './chess';
 import { caught, type Steps } from '../uiKit';
@@ -27,6 +27,14 @@ const STATE: Steps = {
       p.project(G.camera);
       canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', isPrimary: true,
         bubbles: true, clientX: (p.x + 1) * innerWidth / 2, clientY: (1 - p.y) * innerHeight / 2 }));
+      if (type === 'pointermove') {
+        await lab.step(2);
+        const over = squareWorld(squareAt(sq));
+        const marks = G.scene.children.filter(m => m.name.startsWith('chess mark '));
+        const ring = marks.some(m => m.position.distanceTo(over) < 0.004 && m.scale.x > BOARD.sq * 0.5);
+        if (!ring || chessMatch()?.game.last) throw new Error('Expected a landing ring before release, distances and sizes ' +
+          JSON.stringify(marks.map(m => [m.position.distanceTo(over), m.scale.x])));
+      }
     }
     if (chessMatch()?.game.last?.to !== squareAt('d4')) throw new Error('Could not drag the pawn to d4: ' +
       document.querySelector('#chess .ch-said')!.textContent + ' ' + JSON.stringify(chessMatch()?.game.last));
