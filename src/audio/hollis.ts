@@ -1,8 +1,9 @@
-// Only URLs ship in the bundle. A missing offline clip leaves the card and the game usable.
+// Only URLs and pose cues ship in the bundle. A missing clip leaves the card and game usable.
 import { audioContext, effectsOutput } from '../core/audio';
 import type { TalkContext } from '../data/talk';
+import { performanceOf, rest, type SpeechPose } from './hollis/poses';
 
-const clips = {
+export const clips = {
   again: new URL('./hollis/again.mp3', import.meta.url).href,
   black: new URL('./hollis/black.mp3', import.meta.url).href,
   brilliant: new URL('./hollis/brilliant.mp3', import.meta.url).href,
@@ -51,7 +52,7 @@ export function reply(node: string, c: TalkContext): HollisLine | null {
 // Sample voiced energy every 20 ms. Low-pass first so a hiss doesn't open the jaw like a vowel.
 // Smooth across neighbouring windows to lead each vowel slightly and settle into quiet gaps.
 const RATE = 50;
-export function articulation(buffer: AudioBuffer): Float32Array {
+export function articulation(buffer: AudioBuffer, line: HollisLine): (seconds: number) => SpeechPose {
   const pcm = buffer.getChannelData(0);
   const hop = Math.round(buffer.sampleRate / RATE);
   const frames = new Float32Array(Math.ceil(pcm.length / hop) + 2);
@@ -69,24 +70,26 @@ export function articulation(buffer: AudioBuffer): Float32Array {
   for (let i = 1; i < frames.length - 1; i++) {
     jaw[i] = 0.25 * frames[i - 1] + 0.45 * frames[i] + 0.3 * frames[i + 1];
   }
-  return jaw;
+  const pose = performanceOf(line);
+  return seconds => {
+    const t = seconds * RATE + 0.5, i = Math.floor(t);
+    return pose(seconds, (jaw[i] ?? 0) * (1 - t + i) + (jaw[i + 1] ?? 0) * (t - i));
+  };
 }
 
 type Scene = 'talk' | 'chess';
 interface Speech {
   scene: Scene;
   abort: AbortController;
-  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; jaw: Float32Array };
+  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; pose: (seconds: number) => SpeechPose };
 }
 let current: Speech | null = null;
 
-export function mouthOpen(): number {
+export function speechPose(): SpeechPose {
   const s = current?.sound;
-  if (!s) return 0;
-  const t = (s.source.context.currentTime - s.at) * RATE + 0.5;
-  const i = Math.floor(t);
-  return (s.jaw[i] ?? 0) * (1 - t + i) + (s.jaw[i + 1] ?? 0) * (t - i);
+  return s ? s.pose(s.source.context.currentTime - s.at) : rest;
 }
+export const mouthOpen = (): number => speechPose().open;
 
 export function hush(scene?: Scene): void {
   if (!current || (scene && current.scene !== scene)) return;
@@ -123,8 +126,8 @@ export function speak(scene: Scene, line: HollisLine | null, after?: HollisLine)
         current = null;
         if (after) speak(scene, after);
       };
-      const jaw = articulation(buffer), at = ctx.currentTime + (line === 'again' ? 0.55 : 0);
-      speech.sound = { source, gain, at, jaw };
+      const pose = articulation(buffer, line), at = ctx.currentTime + (line === 'again' ? 0.55 : 0);
+      speech.sound = { source, gain, at, pose };
       source.start(at);
     } catch {
       if (current === speech) current = null;

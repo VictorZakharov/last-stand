@@ -16,7 +16,8 @@ import { G } from '../../../src/state';
 import { cameraYaw, faceCamera } from '../../../src/core/renderer';
 import { villageObject } from '../../../src/game/village';
 import { scholarTalk } from '../../../src/world/houses/library';
-import { mouthOpen } from '../../../src/audio/hollis';
+import { articulation, clips, speechPose, type HollisLine } from '../../../src/audio/hollis';
+import { portraitIndex, portraitPoses, rest } from '../../../src/audio/hollis/poses';
 import { audioContext } from '../../../src/core/audio';
 import { scholarPhoto } from '../../../src/ui/guide/portraits';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
@@ -185,7 +186,7 @@ function beardAtNose(s: Scholar, face: Node, canary: boolean): number {
   if (!used.size) throw new Error('talk: no indexed beard faces');
   let count = 0;
   for (const open of [0, 0.5, 1]) {
-    s.say(open);
+    s.say({ ...rest, open });
     beard.updateWorldMatrix(true, false);
     const toFace = face.matrixWorld.clone().invert().multiply(beard.matrixWorld);
     for (const i of used) {
@@ -195,6 +196,41 @@ function beardAtNose(s: Scholar, face: Node, canary: boolean): number {
     }
   }
   return count;
+}
+
+/** Decode the shipped takes. Check lip contact, rounding and expression against the actual sample clock. */
+async function checkSpeech(s: Scholar, lines: string[], problems: string[], canary: boolean): Promise<void> {
+  const ctx = audioContext();
+  if (!ctx) throw new Error('talk: no audio context');
+  const mouth = s.root.getObjectByName('scholar mouth')!, brows = s.root.getObjectByName('scholar brows')!;
+  const poses = new Set<number>();
+  let checked = 0;
+  for (const line of Object.keys(clips) as HollisLine[]) {
+    const buffer = await ctx.decodeAudioData(await (await fetch(clips[line])).arrayBuffer());
+    const pose = articulation(buffer, line);
+    let peak = 0, expression = 0;
+    for (let i = 0; i < buffer.duration * 100; i++) {
+      const p = pose(i / 100);
+      if (!Object.values(p).every(Number.isFinite)) throw new Error('talk: invalid pose on ' + line);
+      peak = Math.max(peak, p.open);
+      expression = Math.max(expression, Math.abs(p.brow));
+      poses.add(portraitIndex(p));
+    }
+    if (peak < 0.45 || expression < 0.25 || pose(buffer.duration).open) problems.push('talk: missing articulation on ' + line);
+    if (line === 'mate' && (pose(0.2).open < 0.5 || pose(0.34).open || pose(0.45).open < 0.4)) {
+      problems.push('talk: lips do not meet between the two vowels of checkmate');
+    }
+    if (line === 'none' && (pose(1.22).open || pose(2.7).open)) problems.push('talk: speaking during a pause');
+    if (line === 'brilliant') {
+      const move = pose(2.7);
+      s.say(canary ? { ...move, round: 0 } : move);
+      if (!mouth.visible || mouth.scale.x > 0.75 || brows.position.y < 2 * HEAD_MM) problems.push('talk: missing rounded lips or raised brows on move');
+      s.say(rest);
+    }
+    checked++;
+  }
+  if (poses.size !== portraitPoses.length) problems.push('talk: some of his expressions are never shown');
+  lines.push(`Hollis: ${checked} recordings checked at 10 ms intervals, ${poses.size} portrait poses used`);
 }
 
 /** The frame's mean and slowest time (ms, the browser's clock), a game frame and a browser frame each. */
@@ -312,8 +348,8 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     let peak = 0;
     const say = s.say;
     try {
-      if (options.canary) { say(0); s.say = () => {}; }
-      for (let i = 0; i < 75 && (peak < 0.65 || poses.size < 2); i++) {
+      if (options.canary) { say(rest); s.say = () => {}; }
+      for (let i = 0; i < 75 && (peak < 0.65 || poses.size < 3); i++) {
         await lab.step(1);
         if (mouth?.visible && jaw && jaw.rotation.x > 0) {
           peak = Math.max(peak, mouth.scale.y);
@@ -324,11 +360,12 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     } finally { s.say = say; }
     lines.push(`Hollis speaking: jaw peak ${peak.toFixed(2)}, ${poses.size} moving portrait poses, audio ${audioContext()?.state}`);
     if (peak < 0.45 || poses.size < 2) problems.push('talk: first line did not move both the jaw and the portrait');
-    const tiles = [0, 1, 2].flatMap(i => {
+    const views = ['rest', 's', 'eh', 'ah', 'oo', 'ee', 'oh', 'serious'];
+    const tiles = portraitPoses.flatMap((_, i) => {
       const pic = scholarPhoto(i);
-      return pic ? [{ view: ['rest', 'half', 'open'][i], png: pic.toDataURL(), width: pic.width, height: pic.height }] : [];
+      return pic ? [{ view: views[i], png: pic.toDataURL(), width: pic.width, height: pic.height }] : [];
     });
-    if (tiles.length !== 3 || new Set(tiles.map(t => t.png)).size !== 3) problems.push('talk: missing or identical mouth poses');
+    if (tiles.length !== portraitPoses.length || new Set(tiles.map(t => t.png)).size !== tiles.length) problems.push('talk: missing or identical mouth poses');
     if (tiles.length) moments.push({ label: 'talk-syllables', tiles, notes: ['Hollis at rest and speaking'] });
     const pictured = document.querySelector('#talk .tk-portrait')!.classList.contains('pictured');
     lines.push(`his portrait: made ${waited} frames after he was stood by, ${pictured ? 'shown' : 'not shown'} in the oval, `
@@ -347,12 +384,12 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     try {
       const ahead = new Vec3(0, 0, 1).transformDirection(face.matrixWorld);
       G.player.facing = Math.atan2(ahead.x, ahead.z);
-      for (const open of [0, 1]) {
-        s.say(open);
-        moments.push(lab.picture('talk-nose-' + (open ? 'open' : 'rest'), ['front', 'right', 'left'],
+      for (const i of [0, 3, 4, 5, 7]) {
+        s.say(portraitPoses[i]);
+        moments.push(lab.picture('talk-nose-' + views[i], ['front', 'right', 'left'],
           ['Hollis under the spectacles'], { at: nose, distance: 0.44 }));
       }
-    } finally { G.player.facing = facing; s.say(mouthOpen()); }
+    } finally { G.player.facing = facing; s.say(speechPose()); }
     if (options.canary) {
       problems.push(...layoutProblems('canary'));
       await unplant?.();
@@ -413,7 +450,8 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     await lab.step(5);
     if (talkOpen()) problems.push('talk: Escape left the talk open');
     if (scholarTalk.talking) problems.push('talk: the talk ended left him talked to');
-    if (mouthOpen() || mouth?.visible || jaw?.rotation.x) problems.push('talk: Hollis kept speaking after Escape');
+    if (speechPose() !== rest || mouth?.visible || jaw?.rotation.x || s.root.getObjectByName('scholar brows')?.position.y) problems.push('talk: Hollis kept speaking after Escape');
+    await checkSpeech(s, lines, problems, options.canary);
     await lab.step(240);
     const away = offHero(s);
     moments.push(lab.picture('talk-hollis-reads-again', ['back', 'right'], ['4 s after: back at his book'], { at: faceOf(), distance: 0.9 }));
@@ -523,6 +561,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       const missed = [...(caught.late ? [] : ['talk: the canary\'s missing words went unseen']), ...(caught.leave ? [] : ['talk: the canary\'s card off the window went unseen']),
         ...(caught.close ? [] : ['talk: the canary\'s old hit order for the × went unseen']),
         ...(caught.silent ? [] : ['talk: the frozen jaw went unseen']),
+        ...(problems.some(p => p.includes('missing rounded lips')) ? [] : ['talk: unrounded lips went unseen']),
         ...(!crossings ? ['talk: the beard raised over the nose went unseen'] : []),
         ...problems.filter((p) => p.startsWith('canary: '))];
       lines.push(`canary: frozen jaw ${caught.silent ? 'caught' : 'went unseen'}`);

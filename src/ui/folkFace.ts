@@ -6,7 +6,8 @@
 // One more of the folk gets his face on a card with an entry in `FOLK` (folkPortraits.ts) and a `FolkFace` on his
 // card's oval: `new FolkFace(oval).show(id)` as it opens, `.show(null)` as it closes.
 import { drawPortrait, hurryPortrait, portrait, portraitMade, retryPortrait, scholarPhoto } from './guide/portraits';
-import { mouthOpen } from '../audio/hollis';
+import { speechPose } from '../audio/hollis';
+import { portraitIndex, rest, type SpeechPose } from '../audio/hollis/poses';
 import { G } from '../state';
 import type { FolkId } from './guide/folkPortraits';
 
@@ -66,14 +67,14 @@ export class FolkFace {
   }
 
   /** A frame: a try that came back empty tried again on time. */
-  step(dt: number, open = 0): void {
+  step(dt: number, speech: SpeechPose = rest): void {
     if (this.id === 'scholar' && !this.waiting) {
-      const pose = open < 0.16 ? 0 : open < 0.66 ? 1 : 2;
+      const pose = portraitIndex(speech);
       const pic = pose !== this.pose && scholarPhoto(pose);
       if (pic) {
         drawPortrait(this.photo, pic);
         this.pose = pose;
-        // Reuse the same three kit pictures throughout this conversation.
+        // Reuse one kit picture per pose throughout this conversation.
         this.oval.dataset.shown = pose ? this.picture + '-' + pose : this.picture;
       }
     }
@@ -90,7 +91,7 @@ export const facesWaiting = (): boolean => [...faces].some((f) => f.waiting && !
 
 /** Every face's frame (main.ts). */
 export function stepFaces(dt: number): void {
-  const open = mouthOpen();
-  if (G.arena.room === 'library') G.arena.rooms.library.folk?.()?.say(open);
-  for (const f of faces) if (!f.oval.closest('.hidden')) f.step(dt, open);
+  const speech = speechPose();
+  if (G.arena.room === 'library') G.arena.rooms.library.folk?.()?.say(speech);
+  for (const f of faces) if (!f.oval.closest('.hidden')) f.step(dt, speech);
 }

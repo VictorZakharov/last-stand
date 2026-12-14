@@ -2,7 +2,7 @@
 
 These 30 lines are the requested exception for prerecorded speech. Each is one take of Hollis Voice in ElevenLabs, normalized to −18 LUFS and encoded as a mono MP3 at 24 kHz and 64 kb/s. No credentials or online speech service are needed at play time. Keep the set under 1.2 MB, fetched one line at a time. Keep changing quest totals and rewards on the card.
 
-The audio clock drives the scholar and the three poses of his portrait. Check the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
+The audio clock drives the scholar and his eight portrait poses. `poses.ts` marks the visible sounds and accented syllables on each recording in hundredths of a second. When replacing a take, retime its cues against the final MP3, including the closures on m, b and p. The filtered volume shapes the jaw drop and silences the mouth during pauses. Check all 30 tracks and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
 
 ## Script
 

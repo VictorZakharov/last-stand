@@ -23,6 +23,7 @@ import { buildHand, bare, layOn, pinch, poseHand, type Board, type Hand } from '
 import { turnedPage, type BookShape } from './book';
 import { built } from './steps';
 import { clamp, damp, lerp, mulberry, smooth } from '../../util';
+import type { SpeechPose } from '../../audio/hollis/poses';
 
 /** how long his reading loop is (s): the page turns, the beard, the spectacles and the lean all come round in it */
 export const SCHOLAR_LOOP = 64;
@@ -128,8 +129,8 @@ export interface ScholarAct {
 export interface Pinch { board: number; thick: number; end: number }
 
 export interface Scholar {
-  /** Jaw opening from the current syllable, from rest to a full vowel. */
-  say(open: number): void;
+  /** The current syllable and expression, in the head's frame. */
+  say(pose: SpeechPose): void;
   /** his root: stand it on the chair's seat, facing the table (+z) */
   root: Node;
   /** what he's doing (his rounds set it; sat at his table by default) */
@@ -335,6 +336,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
 
   // --- the head: the mage's face and cropped hair, his hair under the cap white ---
   const head: Head = yield* headSteps(j.head, kit, HERO_HEADS.mage.who, HERO_HEADS.mage);
+  // Fade the painted brow into the skin under his moving white brows. This uniform is his alone.
+  head.setHair([0.68, 0.46, 0.37]);
   yield;
   buildNeck(j.neck, kit, 'mage', P.neckL, j.head);
   // (the locks over the crown hidden under the cap; the shell under them and the crop's tufts white with age)
@@ -1849,6 +1852,12 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     yield;
   }
 
+  const moustache = new Mesh(mergeAll(out), white);
+  moustache.name = 'scholar moustache';
+  moustache.castShadow = true;
+  G.add(moustache);
+  out.length = 0;
+
   // --- his hair: a fringe round the back and sides of his head below his cap, the crown bald under it (from play:
   // "needs more work on hair, too basic": it was the mage's hair shell painted grey, a hard edge on the skin and a few
   // white tufts on it). Layered locks lying down and back over the head, rooted under the cap's rim, thinning out at
@@ -1919,24 +1928,28 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     out.push(hairCard(pts, (s) => w * (1 - 0.6 * s * s), skull, 4, 0, (s) => shade * (0.85 + 0.15 * s)));
     yield;
   }
+  const locks = new Mesh(mergeAll(out), white);
+  locks.name = 'scholar hair';
+  locks.castShadow = true;
+  G.add(locks);
+  out.length = 0;
   // --- the brows: bushy, white, a few long hairs curling out ---
   for (let c = 0; c < 44; c++) {
-    const side = c % 2 ? 1 : -1, x0 = side * (12 + rng() * 38), y0 = 134 + rng() * 6 + (Math.abs(x0) - 30) * -0.05, pts: Vec3[] = [];
+    const side = c % 2 ? 1 : -1, x0 = side * (12 + rng() * 38), y0 = 129 + rng() * 6 + (Math.abs(x0) - 30) * -0.05, pts: Vec3[] = [];
     const len = 9 + rng() * (rng() < 0.15 ? 16 : 7);
     for (let k = 0; k <= 3; k++) {
       const s = k / 3;
-      pts.push(toG(skinXY(x0 + side * len * s, y0 + 4 * s - 5 * s * s, 1 + 3 * s)));
+      pts.push(toG(skinXY(x0 + side * len * s, y0 + 4 * s - 5 * s * s, 3.1 + 2.4 * s)));
       yield;
     }
     const w = (3 + rng() * 2) * HEAD_MM, shade = 0.85 + rng() * 0.2;
     out.push(hairCard(pts, (s) => w * (1 - 0.6 * s), toGroup(0, 120, 0), 3, 0, () => shade));
     yield;
   }
-  const locksGeo = mergeAll(out);
-  const lockMesh = new Mesh(locksGeo, white);
-  lockMesh.name = 'scholar hair and brows';
-  lockMesh.castShadow = true;
-  G.add(lockMesh);
+  const brows = new Mesh(mergeAll(out), white);
+  brows.name = 'scholar brows';
+  brows.castShadow = true;
+  G.add(brows);
 
   // --- the skullcap: a felt cap over the crown, its rim rolled ---
   {
@@ -1990,7 +2003,7 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
   mouth.name = 'scholar mouth';
   mouth.position.copy(seam);
   G.add(mouth);
-  const upper: Vec3[] = [], lower: Vec3[] = [];
+  const upper: Vec3[] = [], lower: Vec3[] = [], teethTop: Vec3[] = [], teethBottom: Vec3[] = [];
   for (let i = -10; i <= 10; i++) {
     const u = i / 10, bow = Math.sqrt(1 - u * u);
     const x = u * 20, at = skinXY(x, 45, 0);
@@ -1999,14 +2012,52 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     const p = toG(at).sub(seam);
     upper.push(p.clone().setY(HEAD_MM * (1.7 * bow - 1)));
     lower.push(p.clone().setY(HEAD_MM * (-12 * bow - 1)));
+    // Only the shaded lower edge of the upper teeth shows under his moustache.
+    if (Math.abs(i) <= 8) {
+      const edge = upper[i + 10].clone();
+      edge.z += 0.32 * HEAD_MM;
+      teethTop.push(edge);
+      teethBottom.push(edge.clone().setY(edge.y - HEAD_MM * (2.8 - 3.6 * u * u)));
+    }
   }
-  const inside = new Mesh(rowsSurface([lower, upper]), new LitMaterial({ color: 0x280f10, side: DoubleSide }));
-  const lip = new Mesh(cord(lower, 1.65 * HEAD_MM, false, 20), new LitMaterial({ color: 0x995f50 }));
-  mouth.add(inside, lip);
+  const inside = new Mesh(rowsSurface([lower, upper]), new LitMaterial({ color: 0x36151a, side: DoubleSide }));
+  // Roll both edges back into the face. A cord along the lower edge alone floated off the chin in profile.
+  const roll = (edge: Vec3[], height: number, depth: number) => edge.map((p, i) => {
+    const t = Math.sqrt(1 - (i / 10 - 1) ** 2);
+    return p.clone().add(V(0, height * t * HEAD_MM, depth * HEAD_MM));
+  });
+  const lipSkin = new LitMaterial({ color: 0xac6555, side: DoubleSide });
+  const lip = new Mesh(rowsSurface([roll(lower, -7, -13), roll(lower, -3.2, -0.5), roll(lower, -1.4, 0.9), lower]), lipSkin);
+  const topLip = new Mesh(rowsSurface([upper, roll(upper, 1.1, 0.7), roll(upper, 3, -1), roll(upper, 5, -9)]), lipSkin);
+  const teeth = new Mesh(rowsSurface([teethBottom, teethTop]), new LitMaterial({ color: 0xc4a894, side: DoubleSide }));
+  mouth.add(inside, lip, topLip, teeth);
   mouth.visible = false;
-  return (open) => {
+  // Bend each layer together. Narrowing the lips also brings the corners forward along the
+  // curve of the face. Scaling sideways alone buried them in his cheeks on a rounded vowel.
+  const layers = [inside, lip, topLip, teeth].map(mesh => {
+    const pos = mesh.geometry.attributes.position as Attribute;
+    return { pos, base: Float32Array.from(pos.array as ArrayLike<number>) };
+  });
+  return ({ open, round, smile, brow }) => {
+    brows.position.y = brow * 4 * HEAD_MM;
+    brows.rotation.z = brow * 0.022;
+    brows.position.x = 132 * HEAD_MM * brows.rotation.z;
+    moustache.position.y = (smile * 1.7 + open * 0.8) * HEAD_MM;
+    moustache.position.z = (round * 1.6 + open * 0.4) * HEAD_MM;
     mouth.visible = open > 0.04;
-    mouth.scale.set(1 - 0.08 * open, Math.max(0.04, open), 1);
+    const width = 1 - 0.43 * round + 0.11 * smile - 0.05 * open;
+    mouth.scale.set(width, Math.max(0.04, open), 1);
+    if (mouth.visible) {
+      for (const { pos, base } of layers) {
+        for (let i = 0; i < pos.count; i++) {
+          const j = 3 * i, side = (base[j] / (20 * HEAD_MM)) ** 2;
+          const rise = 4.6 * smile * side / Math.max(0.58, open) + round * (1 - side) * 2;
+          const advance = 1.4 * round + 3.4 * (1 - width * width) * side;
+          pos.setXYZ(i, base[j], base[j + 1] + rise * HEAD_MM, base[j + 2] + advance * HEAD_MM);
+        }
+        pos.needsUpdate = true;
+      }
+    }
     // Rotate about ear height. Turning about the base of the head pushed the roots through his cheeks.
     jaw.rotation.x = open * 0.021;
     jaw.position.y = -open * 4.2 * HEAD_MM;

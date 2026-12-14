@@ -20,6 +20,7 @@
 // and every foe's place showed its glyph (from play, "mob pics dont show in guide, like ever").
 import type { Mesh, Node, PerspectiveCamera, World } from '../../engine/api/index.ts';
 import { AHEAD } from '../../engine/pipelinesAside';
+import { portraitPoses as poses, type SpeechPose } from '../../audio/hollis/poses';
 import { frameRect, sceneApart } from '../../core/renderer';
 import { drawnNow, SIZE, staged, type Framed } from './portraitDraw';
 import { PLAIN_GRADE, type Grade } from '../../engine/globals';
@@ -97,8 +98,7 @@ const isCurio = (id: Who): id is `curio:${DecorId}` => id.startsWith('curio:');
 
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
-// Three photographs of the same sitter, one draw per frame, cached together.
-const poses = [0, 0.45, 1];
+// Photographs of the same sitter, one draw per frame, cached together.
 let scholarPhotos: HTMLCanvasElement[] = [];
 export const scholarPhoto = (pose: number): HTMLCanvasElement | undefined => scholarPhotos[pose];
 const waiting = new Map<Who, ((pic: HTMLCanvasElement | null) => void)[]>();
@@ -311,7 +311,7 @@ function settle(id: Who, pic: HTMLCanvasElement | null): void {
 
 /** A picture being made: its model staged in a scene of its own, framed for a square picture. */
 interface Making extends Framed {
-  speech?: { say: (open: number) => void; photos: HTMLCanvasElement[] };
+  speech?: { say: (pose: SpeechPose) => void; photos: HTMLCanvasElement[] };
   id: Who;
   root: Node;
   /** the frames it was drawn with a pipeline still compiling, its draws left out */

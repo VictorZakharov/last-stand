@@ -9,7 +9,7 @@ import {
   CanvasTexture, DirectionalLight, HemisphereLight, Mat4, Mesh, Node, PerspectiveCamera, Quat, SRGBColorSpace, Vec3,
   World,
 } from '../../engine/api/index.ts';
-import { scholarBook, scholarSteps } from '../../entities/models/scholar';
+import { scholarBook, scholarSteps, type Scholar } from '../../entities/models/scholar';
 import { odoShop, odoSteps } from '../../entities/models/merchant';
 import { keeperSteps, KEEPER_MADE } from '../../entities/models/keeper';
 import { KEEPER_PORTRAIT } from '../../data/tavern';
@@ -23,7 +23,7 @@ export interface Sitter {
   root: Node;
   head: Node;
   eyes: readonly Node[];
-  say?(open: number): void;
+  say?: Scholar['say'];
   look(dt: number, at: Vec3): void;
 }
 
