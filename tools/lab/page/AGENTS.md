@@ -71,6 +71,12 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   passed a Maul parked on its target for a quarter second. Watch the release and next gather with `--pictures`.
   The canaries freeze frames in the air, jump the head and report the return late. The full command adds redirects,
   the pack, the Brute and the dropped combo link.
+- `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
+  of aim three frames into the final cast. Use `--gear twoHanded --weapon Maul` for one route. Dual runs each
+  offhand with the selected main hand. Compare the visible mesh's +X with the head's motion relative to the
+  travelling hero, keeping the sign on a single Axe. Use the actual recipient and the striking hand. An idle hand
+  crossing the lane can hide a miss, and a frozen wrist on a running hero can pass a world-speed check. The
+  canaries break support, turn direction, motion, arc and edge alignment in copies of a measured reversal.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw
   at its first draw; a canary of a three material of its own (sheen, iridescence) makes no pipeline of its own there,

@@ -1,6 +1,7 @@
 // A cut in the frame of the moving chest. The pelvis leads the shoulders,
 // the grip passes the sternum next and the edge arrives last.
-import { Vec3 } from '../../engine/api/index.ts';
+import { type Node, Vec3 } from '../../engine/api/index.ts';
+import { STRIKES_WITH } from './weapons';
 import type { CleaveBeat, Style } from '../../combat/cleaveMotion';
 import { finishOf } from '../../combat/cleaveMotion';
 import { clamp, lerp, smooth } from '../../util';
@@ -32,6 +33,57 @@ export class CutGrip {
     this.dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     this.flat.set(Math.sin(bank), Math.cos(bank), 0);
     this.pole.set(arm * 0.65, -1, -0.2);
+  }
+}
+
+/** The keyed plane is in chest space. After the shoulders and wrists have
+ *  been fitted, turn the handle in the palm to follow the resulting arc.
+ *  Keep this separate from the arm solve so the point and second grip
+ *  stay put. Each hand carries its own roll through a linked attack. */
+export class CutRoll {
+  private readonly last = new Vec3();
+  private readonly point = new Vec3();
+  private readonly axis = new Vec3();
+  private ready = false;
+  private roll = 0;
+
+  reset(): void {
+    this.ready = false;
+    this.roll = 0;
+  }
+
+  follow(root: Node, mesh: Node, length: number, mount: number, frame: CleaveBeat, dt: number): void {
+    const { beat, move } = frame;
+    const side = STRIKES_WITH[mesh.name];
+    if (side === 'round') return;
+    const grip = mesh.parent!;
+    grip.updateWorldMatrix(true, false);
+    const world = grip.matrixWorld;
+    const p = this.point.set(0, length, 0).applyMatrix4(world).sub(this.axis.setFromMatrixPosition(root.matrixWorld));
+    if (dt > 0) {
+      const v = this.last.subVectors(p, this.last);
+      let change = -this.roll;
+      // Turn a single bit over during the gather. Following the velocity
+      // of the backswing here would leave the poll leading the return.
+      if (side === 'bit' && beat < 0.76) {
+        const gather = move.style === 'dual' ? 1.3 : move.cut === 'overhead' ? 1.1 : move.side < 0 ? Math.PI : 0;
+        change = gather - this.roll;
+      } else if (this.ready && beat > 0.34 && beat < 1.28) {
+        // Work in both transformed axes so a mirrored left grip keeps
+        // the correct sign. Either edge can lead except on a single bit.
+        const x = v.dot(this.axis.set(1, 0, 0).transformDirection(world));
+        const z = v.dot(this.axis.set(0, 0, 1).transformDirection(world));
+        const period = side === 'bit' ? 2 * Math.PI : Math.PI;
+        change = Math.atan2(-z, x) - mount - this.roll;
+        change -= period * Math.round(change / period);
+        if (x * x + z * z < (1.5 * dt) ** 2) change = 0;
+      }
+      const rate = beat < 1.28 ? 26 : 14;
+      this.roll += clamp(change, -rate * dt, rate * dt);
+      this.last.copy(p);
+      this.ready = true;
+    }
+    mesh.rotation.y = mount + this.roll;
   }
 }
 
@@ -141,8 +193,13 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
 /** Pose from the previous release through the loaded step, impact and exit.
  *  A distant foe gets a low push, a taller travelling step and a leading
  *  shoulder on landing. A reversal tucks the edge in until the hips open. */
-export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
+export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
   const { move, drive, enter, next } = frame;
+  // On the intervening running steps, counter the hips with the shoulder
+  // carrying the blade. Let the attack take over on the final stride.
+  const stride = speed * enter * (1 - drive);
+  j.chest.rotation.y += 0.17 * stride * Math.sin(phase);
+  j.chest.rotation.x += 0.1 * stride * Math.cos(phase);
   if (move.style === 'maul' || (move.cut === 'overhead' && move.style !== 'dual')) {
     return overheadLoop(j, frame, speed, right);
   }

@@ -18,7 +18,7 @@ import { LegIK, IK } from './ik';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
-import { cleavePose, CutGrip } from './cleavePose';
+import { cleavePose, CutGrip, CutRoll } from './cleavePose';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTufts, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
@@ -1362,6 +1362,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let fightT = -9;
   let cutT = -9, cutFeet = CUT_LEFT;
   const cutR = new CutGrip(), cutL = new CutGrip();
+  const rollR = new CutRoll(), rollL = new CutRoll();
   let lastCut = false;
   let lastYaw = 0, pivotLoad = 0, support = 0;
   /** both hands empty: how far the fists are up in their guard */
@@ -1397,6 +1398,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   }
 
   function setGear(gear: Gear): void {
+    rollR.reset(); rollL.reset();
     for (const w of weapons.values()) w.group.visible = false;
     held = gear.weapon ? weapons.get(gear.weapon) ?? weapons.get('Sword')! : null;
     if (held) held.group.visible = true;
@@ -3108,6 +3110,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // Flow straight out of a moving release. The charged chop alone needs
     // its held landing, where the hands stay on the haft at the floor.
     const cleave = !!raw?.cleave;
+    if (lastCut && (!cleave || fp || st.dead >= 0)) {
+      rollR.reset(); rollL.reset();
+      mountAll();
+    }
     lastCut = cleave;
     const a: ActionState | null = raw ?? (inTail ? { name: tailName, t: 1 } : outing ? { name: 'swing', t: 1 } : null);
     // a two-hander through the eyes: how far a move posed in the hero's own space takes over from holding it
@@ -3256,7 +3262,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (a) {
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
       if (a.cleave && !fp) {
-        cleavePose(j, a.cleave, move, cutR, cutL, held?.group.name, offHeld?.group.name);
+        cleavePose(j, a.cleave, move, st.phase, cutR, cutL, held?.group.name, offHeld?.group.name);
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
           if (a.cleave.move.style !== 'maul' || a.cleave.beat > 1.35) strikeOn = null;
@@ -4710,6 +4716,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     wrists.R.bend(handR.vis);
     if (!gloved) { wrapL(); wrapR(); }
 
+    if (!fp && a?.cleave && st.dead < 0) {
+      if (held) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
+      if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
+    }
     if (dt > 0) for (const f of furs) f.update(dt);
 
     // the blade's fuller glows while a skill charges
@@ -4762,7 +4772,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0; },
+    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+      rollR.reset(); rollL.reset(); mountAll();
+    },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view
     // (bare, the arms are drawn at the world's own lens, as large as he is: `bareEyes`)
     armsFov: () => (bareEyes ? null : EYES.fov),

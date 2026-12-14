@@ -5,6 +5,7 @@ import type { LegIK } from '../../../src/entities/models/ik';
 import { breaches, measureBody } from '../../../src/entities/models/anatomy';
 import { shapesOf, solePoints } from './soles';
 import { slipOf } from './feet';
+import { measureTurns, strikingParts, checkContact } from './cleaveTurns';
 import { clearLane, laneClear, waysOf } from './lanes';
 import { bindKnown } from './cast';
 import { Vec3 } from './sceneApi';
@@ -16,6 +17,7 @@ export interface CleaveOptions {
   weapon?: string;
   pictures: boolean;
   motion: boolean;
+  turns: boolean;
   canary: boolean;
 }
 
@@ -72,6 +74,7 @@ async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, sp
 type Stand = Awaited<ReturnType<typeof stand>>;
 
 async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictures?: Pictured[], canary = false) {
+  const parts = [], contacts = [];
   const { hero, ahead, across, blows, step } = scene;
   const name = hero.weaponStyle + ' ' + hero.gear.weapon + (turn ? ' turn' : ' straight');
   const last = hero.pos.clone(), steps: number[] = [];
@@ -90,6 +93,8 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const aim = turn && before >= 2 ? across : ahead;
     await step(aim, turn ? frame === 0 || tap : before < 3);
     if (!turn && !drop) {
+      parts.push(strikingParts(lab));
+      if (blows.length > before) contacts.push(hero.casting?.motion);
       // model.tip follows the active hand. Track the same two physical
       // edges across the handoff or the gap between swords reads as a jump.
       const [r, l] = lab.model.swung ?? [];
@@ -158,6 +163,15 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const hits = blows.map(b => b.frame - 1);
     const tracks = pair ? [track, off] : [track];
     const motion = readMotion(tracks, hits, scene.forward);
+    for (const [index, hit] of hits.entries()) {
+      const move = contacts[index];
+      const hands = !pair ? [0] : move?.cut === 'overhead' ? [0, 1] : [move?.side === -1 ? 1 : 0];
+      for (const hand of hands) {
+        const result = checkContact(parts, hit, hand, scene.forward);
+        if (result.fault) problems.push(name + ' hit ' + (index + 1) + ' ' + result.text);
+        motion.text += ', ' + result.text;
+      }
+    }
     detail = '\n  ' + motion.text + (loose.length ? ', lower hand off ' + loose.join('/') + 'f' : '');
     for (const fault of motion.faults) problems.push(name + ' ' + fault);
     if (maul && canary) {
@@ -496,6 +510,7 @@ async function maulMiss(lab: Lab, problems: string[], pictures?: Pictured[]): Pr
 
 /** Use actual hits, their recipients and their size to distinguish the finishers. */
 export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<Report> {
+  if (options.turns) return measureTurns(lab, options);
   const moments: Pictured[] = [];
   const problems: string[] = [];
   const lines: string[] = [];
