@@ -87,32 +87,82 @@ export class CutRoll {
   }
 }
 
-/** A high cut carries the second blade back by the hip. It comes up under
- *  the first on the return. The finisher crosses their tips at two depths
- *  and opens the hands again. Both blades have a path throughout. */
-function paired(grip: CutGrip, arm: number, frame: CleaveBeat, weapon?: string): void {
-  const { move } = frame;
-  const beat = handBeat(frame.beat, weapon);
-  const lead = arm === -move.side;
-  const cross = move.cut === 'overhead', wheel = move.cut === 'wheel' || move.cut === 'reverse';
-  const rise = move.cut === 'rise' || move.cut === 'retreat';
-  const pass = ease(beat, 0.48, 1.47), open = ease(beat, 1.28, 2);
-  if (cross) {
-    const slice = ease(beat, lead ? 0.52 : 0.66, lead ? 1.35 : 1.49);
-    const reach = Math.sin(Math.PI * slice);
-    grip.set(arm * (0.41 - 0.32 * slice + 0.24 * open), 0.37 - 0.58 * slice + (lead ? 0.08 : -0.08),
-      0.31 + (lead ? 0.27 : 0.14) * reach, arm * (0.62 - 1.52 * slice + 0.94 * open),
-      0.92 - 1.32 * slice + 0.49 * open, -arm * 0.72, arm);
-  } else if (lead) {
-    const slope = (rise ? -1 : 1) * (weapon === 'Axe' ? 1.32 : wheel ? 0.43 : 1);
-    grip.set(arm * (0.51 - 0.6 * pass + 0.21 * open), slope * (0.27 - 0.47 * pass) - 0.07,
-      0.31 + 0.26 * Math.sin(Math.PI * pass), arm * (1.3 - 2.42 * pass + 0.46 * open),
-      0.32 + slope * (0.63 - 1.12 * pass), -arm * slope * 0.54, arm);
-  } else {
-    // Sweep in the opposite plane a fraction of a beat behind the lead.
-    const follow = ease(beat, 0.84, 1.84);
-    grip.set(arm * (0.23 + 0.26 * pass), -0.26 + 0.44 * follow, 0.28 + 0.16 * (1 - pass),
-      arm * (-0.64 + 1.85 * follow), -0.24 + (wheel ? 0.95 : 0.7) * follow, arm * 0.47, arm);
+// A six-beat phrase. Contact at 1, 3 and 5. Neither the hands nor the
+// trunk have a key on the cast boundaries. The hips turn first, then the
+// shoulders. The other hand is already gathering as the lead comes across.
+// time, turn, bank, bend, sink, then x/y/z, yaw and pitch for each fist.
+const weave = [
+  [0.46, -0.43,  0.03, 0.07, 0.04,  -0.44,  0.12, 0.33, -0.72,  0.56,   0.23, -0.24, 0.39, -0.42, -0.14],
+  [0.65, -0.37,  0.12, 0.10, 0.05,  -0.43,  0.22, 0.41, -0.92,  0.78,   0.31, -0.25, 0.33,  0.05, -0.28],
+  [1,     0.07,  0.25, 0.17, 0.08,  -0.18, -0.02, 0.57,  0.07,  0.31,   0.47, -0.18, 0.22,  0.86, -0.05],
+  [1.42,  0.50,  0.19, 0.21, 0.11,   0.04, -0.25, 0.43,  0.96, -0.18,   0.54, -0.13, 0.17,  1.36,  0.12],
+  [1.72,  0.59,  0.11, 0.19, 0.10,  -0.04, -0.27, 0.36,  0.70, -0.25,   0.55, -0.17, 0.21,  1.44,  0.05],
+  [2.42,  0.39,  0.04, 0.13, 0.07,  -0.25, -0.20, 0.33,  0.12, -0.08,   0.48, -0.30, 0.36,  1.04, -0.30],
+  [2.68,  0.27,  0.08, 0.12, 0.06,  -0.37, -0.13, 0.29, -0.33,  0.11,   0.41, -0.27, 0.45,  0.78, -0.21],
+  [3,    -0.08,  0.20, 0.10, 0.05,  -0.51,  0.03, 0.25, -1.13,  0.55,   0.17, -0.10, 0.57, -0.08,  0.24],
+  [3.43, -0.50,  0.13, 0.04, 0.03,  -0.49,  0.19, 0.29, -1.24,  0.92,  -0.02,  0.16, 0.48, -0.89,  0.79],
+  [3.68, -0.57,  0.03, 0.02, 0.02,  -0.45,  0.26, 0.33, -1.09,  1.09,   0.01,  0.23, 0.41, -0.62,  1.17],
+  [4.42, -0.28, -0.07,-0.05, 0.01,  -0.39,  0.38, 0.34, -0.67,  1.13,   0.35,  0.30, 0.33,  0.49,  1.16],
+  [4.69, -0.17, -0.02, 0.01, 0.02,  -0.35,  0.36, 0.42, -0.52,  0.96,   0.43,  0.26, 0.34,  0.68,  0.89],
+  [5,     0.04,  0.09, 0.19, 0.08,  -0.14,  0.11, 0.58,  0.07,  0.31,   0.24,  0.07, 0.48,  0.22,  0.47],
+  [5.28,  0.12,  0.14, 0.25, 0.12,   0.01, -0.12, 0.49,  0.50, -0.12,   0.09, -0.29, 0.33, -0.74, -0.24],
+  [5.56,  0.01,  0.12, 0.22, 0.10,  -0.11, -0.14, 0.39,  0.24, -0.08,   0.11, -0.34, 0.30, -0.86, -0.39],
+  [5.94, -0.15,  0.06, 0.15, 0.08,  -0.23, -0.06, 0.35, -0.14,  0.15,   0.18, -0.30, 0.35, -0.72, -0.29],
+];
+const cycle = [...weave.slice(-2).map(([t, ...p]) => [t - 6, ...p]), ...weave,
+  ...weave.slice(0, 2).map(([t, ...p]) => [t + 6, ...p])];
+const tracks: Keys[] = weave[0].slice(1).map((_, i) => cycle.map(row => [row[0], row[i + 1]] as const));
+
+// A redirect can repeat a hand or replace the crossing finish with a
+// sweep. Start in the actual outgoing guard in that case, on either side.
+export class PairedCut {
+  private start = 0;
+  private sign = 1;
+  private from = 0;
+  private mirror = 1;
+
+  begin(frame: CleaveBeat, linked: boolean): void {
+    const { move } = frame;
+    const start = move.cut === 'overhead' ? 4 : move.from && !move.from.high ? 2 : 0;
+    const sign = start === 2 ? -move.side : move.side;
+    this.from = linked ? (this.start + 2) % 6 : start;
+    this.mirror = linked ? sign * this.sign : 1;
+    this.start = start;
+    this.sign = sign;
+  }
+
+  pose(j: Joints, frame: CleaveBeat, speed: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
+    const { start, sign, mirror, from } = this;
+    const { beat, move } = frame;
+    const weight = from === start && mirror === 1 ? 1 : ease(beat, 0, 0.76);
+    const at = (i: number, t: number, swap = i, flip = 1) => {
+      const target = curve(tracks[i], start + t);
+      return weight === 1 ? target : lerp(flip * curve(tracks[swap], from + t), target, weight);
+    };
+    const yaw = (lead: number) => sign * at(0, beat + lead, 0, mirror);
+    const hip = yaw(0.14) * 0.31 * (1 - speed * 0.6), shoulder = yaw(0.045) * 0.69;
+    const bank = sign * at(1, beat, 1, mirror), bend = at(2, beat);
+    const brace = 1 - speed * 0.65;
+    j.hips.rotation.y += hip;
+    j.spine.rotation.y += shoulder * 0.34;
+    j.chest.rotation.y += shoulder * 0.66;
+    j.spine.rotation.x += bend;
+    j.chest.rotation.z += bank;
+    j.neck.rotation.y += -0.73 * (hip + shoulder) + clamp(frame.next, -1, 1) * ease(beat, 1, 1.55) * 0.28;
+    j.neck.rotation.x -= bend * 0.6;
+    j.body.position.x += yaw(0.1) * 0.18 * brace;
+    j.body.position.y -= at(3, beat) * brace;
+    j.body.position.z += bend * 0.54 * brace;
+    const hand = (grip: CutGrip, arm: number, base?: string) => {
+      const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
+      const t = handBeat(beat, base);
+      const wide = move.cut === 'wheel' || move.cut === 'reverse';
+      const lift = wide && arm === -move.side ? 0.19 * Math.sin(Math.PI * beat / 2) : 0;
+      grip.set(sign * at(i, t, old, mirror), at(i + 1, t, old + 1) + lift, at(i + 2, t, old + 2),
+        sign * at(i + 3, t, old + 3, mirror), at(i + 4, t, old + 4) - lift, -arm * 0.54, arm);
+    };
+    hand(right, -1, weapon);
+    hand(left, 1, off);
   }
 }
 
@@ -176,23 +226,58 @@ const orbit = [
 ];
 const maulPaths: Keys[] = paths.map((_, i) => orbit.map(row => [row[0], row[i + 1]] as const));
 
+// On a solid target the head checks against the crown. The first blow
+// comes out along the near shoulder. The return checks on that flank and
+// climbs over the foe into the finish. The hands yield before the body.
+const impact = [
+  ...raise.slice(0, 3),
+  [0.84, -0.02, 0.36, 0.41,  0.02, 1.52,  0,    0.01, 0.03],
+  [1,    -0.02, 0.24, 0.48,  0.05, 1.07,  0.06, 0.12, 0.07],
+  [1.09, -0.01, 0.22, 0.47,  0.10, 1.05,  0.10, 0.15, 0.09],
+];
+const checked = [
+  ...impact,
+  [1.31,  0.04, 0.26, 0.38,  0.46, 1.30,  0.28, 0.13, 0.08],
+  [1.56,  0.13, 0.14, 0.33,  0.98, 0.97,  0.52, 0.11, 0.08],
+  [1.82,  0.17,-0.04, 0.32,  1.10, 0.36,  0.63, 0.14, 0.09],
+  ...orbit.filter(([t]) => t === 2 || t === 2.36),
+  [2.72,  0.14,-0.10, 0.35,  1.04, 0.08,  0.47, 0.12, 0.10],
+  [3,     0.07,-0.06, 0.45,  1.04, 0.28,  0.30, 0.14, 0.10],
+  [3.14,  0.09, 0.02, 0.37,  1.21, 0.54,  0.29, 0.11, 0.09],
+  [3.42,  0.03, 0.32, 0.31,  1.11, 1.43,  0.15, 0.04, 0.04],
+  [3.74, -0.13, 0.32, 0.28, -0.84, 1.53, -0.40,-0.04, 0.02],
+  ...impact.map(([t, ...pose]) => [4 + t, ...pose]),
+  [5.31, -0.06, 0.29, 0.39, -0.41, 1.37, -0.09, 0.09, 0.07],
+  [5.65, -0.15, 0.25, 0.32, -0.87, 1.33, -0.37, 0.01, 0.04],
+  ...raise.slice(0, 2).map(([t, ...pose]) => [6 + t, ...pose]),
+];
+const checkedPaths: Keys[] = paths.map((_, i) => checked.map(row => [row[0], row[i + 1]] as const));
+
 function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip): void {
   const { move, beat, landed } = frame;
   const down = move.cut === 'overhead', sign = down ? move.side : -move.side;
   const maul = move.style === 'maul', axe = move.style === 'greataxe';
   const one = move.style === 'shield' || move.style === 'single';
+  // The two return arcs go around opposite sides of the shoulder.
+  // Carry a short target's return up the near side instead of blending
+  // halfway across the chest and then rolling the wrists back again.
+  const surface = frame.contact ?? 0;
+  const arc = down ? surface : surface * ease(surface, 0.31, 0.85);
+  const check = arc * ease(beat, 0.46, 0.84) * (1 - ease(beat, 1.65, 2));
+  const crown = down ? check * (frame.close ?? 0) * ease(beat, 0.73, 1) * (1 - ease(beat, 1.15, 1.56)) : 0;
+  const flank = down ? 0 : check * (frame.close ?? 0) * ease(beat, 0.7, 0.98) * (1 - ease(beat, 1.1, 1.44));
   const t = (down ? maul && move.from ? 4 : 0 : 2) + beat;
   // The finisher comes out on the opening shoulder. Carry its rebound
   // back up into the next opener, even when LMB stays down for another set.
   const back = down && move.from ? ease(beat, 1, 1.95) : 0;
   const at = (i: number, lead = 0) => {
-    if (maul) return curve(maulPaths[i], t + lead);
+    if (maul) return lerp(curve(maulPaths[i], t + lead), curve(checkedPaths[i], t + lead), check);
     const p = curve(paths[i], t + lead);
     return back ? lerp(p, curve(paths[i], t + 2 + lead), back) : p;
   };
   // Absorb a hit at the hands. The head bounces clear before the hips pull
   // it around the target. On a miss carry the full drop through the low arc.
-  const rebound = maul && landed && down ? 0.32 * ease(beat, 1, 1.23) * (1 - ease(beat, 1.23, 1.88)) : 0;
+  const rebound = maul && landed && down ? (1 - check) * 0.62 * ease(beat, 1, 1.23) * (1 - ease(beat, 1.23, 1.88)) : 0;
   const slice = maul ? 0 : ease(beat, 0.92, 1.36) * (1 - ease(beat, 1.36, 1.98));
   const lift = axe ? Math.sin(Math.PI * clamp(beat, 0, 1)) : 0;
   const hip = sign * at(5, 0.12) * 0.32 * (1 - speed * 0.62);
@@ -209,8 +294,8 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
   j.body.position.x += sign * at(5, 0.08) * 0.15 * brace;
   j.body.position.y -= (at(7) - 0.075 * lift) * brace;
   j.body.position.z += bend * 0.42 * brace;
-  grip.set(sign * at(0) - (one ? 0.12 : 0), at(1) + rebound * 0.1 - 0.12 * slice + 0.05 * lift,
-    at(2), sign * at(3), at(4) + rebound * 0.76 - slice * (axe ? 0.66 : 0.38), sign * 0.3);
+  grip.set(sign * at(0) - (one ? 0.12 : 0), at(1) + rebound * 0.1 - 0.12 * slice + 0.05 * lift + 0.09 * crown,
+    at(2), sign * (at(3) + 0.18 * flank), at(4) + rebound * 0.76 + 0.24 * crown - slice * (axe ? 0.66 : 0.38), sign * 0.3);
   if (one) {
     const shield = move.style === 'shield';
     j.shoulderL.rotation.x = shield ? -0.75 : -0.45 + 0.66 * Math.sin(Math.PI * beat);
@@ -222,19 +307,20 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
 /** Pose from the previous release through the loaded step, impact and exit.
  *  A distant foe gets a low push, a taller travelling step and a leading
  *  shoulder on landing. A reversal tucks the edge in until the hips open. */
-export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
+export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, pair: PairedCut, weapon?: string, off?: string): void {
   const { move, drive, enter, next } = frame;
   // On the intervening running steps, counter the hips with the shoulder
   // carrying the blade. Let the attack take over on the final stride.
   const stride = speed * enter * (1 - drive);
   j.chest.rotation.y += 0.17 * stride * Math.sin(phase);
   j.chest.rotation.x += 0.1 * stride * Math.cos(phase);
-  if (move.style === 'maul' || (move.cut === 'overhead' && move.style !== 'dual')) {
+  if (move.style === 'dual') return pair.pose(j, frame, speed, right, left, weapon, off);
+  if (move.style === 'maul' || move.cut === 'overhead') {
     return overheadLoop(j, frame, speed, right);
   }
-  const beat = move.style === 'dual' ? frame.beat : handBeat(frame.beat, weapon);
+  const beat = handBeat(frame.beat, weapon);
   const { cut, side, from } = move, spec = style[move.style];
-  const pairedBlades = move.style === 'dual', heavy = move.style === 'greataxe' || move.style === 'greatsword';
+  const heavy = move.style === 'greataxe' || move.style === 'greatsword';
   const reverse = cut === 'reverse', wide = cut === 'wheel' || reverse;
   const travel = cut === 'bound' || cut === 'advance';
   const rising = cut === 'rise' || cut === 'retreat' || reverse;
@@ -258,7 +344,7 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   const bend = (0.12 + (travel ? 0.15 : 0.06)) * through * low + 0.13 * (1 - drive) * enter;
   j.spine.rotation.x += bend;
   j.neck.rotation.x -= bend * 0.6;
-  const slope = pairedBlades ? spec.plane : weapon === 'Axe' ? 0.4 : weapon === 'Mace' ? 0.12 : spec.plane;
+  const slope = weapon === 'Axe' ? 0.4 : weapon === 'Mace' ? 0.12 : spec.plane;
   const plane = wide && !reverse ? 0.04 : rising ? -Math.abs(slope) : slope;
   j.chest.rotation.z += side * plane * through;
   j.spine.rotation.z -= (cut === 'cross' ? 0.19 : 0.085) * side * through;
@@ -266,11 +352,6 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   j.body.position.y -= spec.dip * (through + (wide ? 0.29 : 0) * wind * (1 - release)) * brace;
   j.body.position.z += low * (0.21 * catchStep - 0.066) * through * brace;
   if (cut === 'bound') j.body.position.y += 0.052 * Math.sin(drive * Math.PI) * speed;
-  if (pairedBlades) {
-    paired(right, -1, frame, weapon);
-    paired(left, 1, frame, off);
-    return;
-  }
   const edge = coil(0);
   const reach = Math.sin(Math.PI * ease(beat, 0.53, 1.51));
   // Keep the long axe haft clear of the breastplate as the lower hand

@@ -290,6 +290,16 @@ export class Enemy {
    *  strikes what's in its reach, and takes `ROOTED.taken` more from every hit (combat/damage.ts) */
   rooted = 0;
   hitT = 0;
+  private recoilAt = -1;
+  private recoilSide = 0;
+  private recoilWeight = 0;
+
+  /** Visual response only. Keep the foe's attack and its telegraph on time. */
+  reel(weight: number, side: number): void {
+    this.recoilAt = G.time;
+    this.recoilWeight = weight;
+    this.recoilSide = side;
+  }
   flashAt = -1;
   deadT = -1;
   phase = Math.random() * 10;
@@ -1239,7 +1249,11 @@ export class Enemy {
       }
     }
     // (thrown, tipped back about its own side as it flies: turned first, then tipped)
-    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : 0, this.facing, 0, 'YXZ');
+    const age = G.time - this.recoilAt;
+    const recoil = age < 0 || age >= 0.36 || this.tossed || this.frozen || !this.alive ? 0
+      : this.recoilWeight * Math.min(1, age / 0.065) * (1 - Math.max(0, age - 0.065) / 0.295) ** 2;
+    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.115 * recoil, this.facing,
+      0.085 * recoil * this.recoilSide, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
     crowdFar(this.rig ? this.rig.crowdBody : this, camDist);
     // the leg IK only where its feet are seen: in view and (on Low) near the player
@@ -1271,7 +1285,7 @@ export class Enemy {
       t, dt, phase: this.phase, move,
       // (from the data, so a co-op guest's copy has it too)
       action: this.action ? { name: this.action.name, t: Math.min(1, this.action.t / this.action.dur), hit: this.hitShare(this.action.name) } : null,
-      hit: this.hitT, dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
+      hit: this.hitT, recoil, dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
       kindle: this.brain.kindle,
     };
     const body = this.crowdBody();

@@ -18,6 +18,8 @@ export interface CleaveOptions {
   pictures: boolean;
   sequence: boolean;
   showcase: boolean;
+  links: boolean;
+  quarter: boolean;
   film: boolean;
   motion: boolean;
   turns: boolean;
@@ -513,6 +515,7 @@ async function maulMiss(lab: Lab, problems: string[], pictures?: Pictured[]): Pr
 
 /** Use actual hits, their recipients and their size to distinguish the finishers. */
 export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<Report> {
+  if (options.links) return (await import('./cleaveLinks')).links(lab, options);
   if (options.showcase) return (await import('./cleaveShowcase')).showcase(lab, options);
   if (options.sequence) return (await import('./cleaveSequence')).sequence(lab, options);
   if (options.turns) return measureTurns(lab, options);

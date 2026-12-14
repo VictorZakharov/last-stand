@@ -75,6 +75,12 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
   aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh
   take folder. `--pictures` samples the same fight twice a second. Use the drawn hands in range checks.
+  With Maul, measure the drum centre against the Brute's rounded body from damage through the rebound, and
+  its root tilt on each surviving hit. The old first recovery sank 60 cm into the Brute.
+- `cleaveLinks.ts`: `lab cleave --links --quarter --film --canary` runs five held dual attacks with dev time
+  at 0.25× and records a silent 30 fps take. Omit `--quarter` for real time or `--film` for numbers alone.
+  Watch the two physical tips and the angle of the chest within 50 ms either side of each new cast. Per-action
+  fades hid a reset to the next guard within 65 ms, even when every blow passed the older timing checks.
 - `cleaveSequence.ts`: `lab cleave --sequence --canary` changes aim from a distant target back to a close one
   during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail
   turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.

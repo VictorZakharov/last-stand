@@ -18,7 +18,7 @@ import { LegIK, IK } from './ik';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
-import { cleavePose, CutGrip, CutRoll } from './cleavePose';
+import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTufts, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
@@ -1362,6 +1362,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let fightT = -9;
   let cutT = -9, cutFeet = CUT_LEFT;
   const cutR = new CutGrip(), cutL = new CutGrip();
+  const paired = new PairedCut();
+  let pairEnd: ActionState | null = null;
+  let wasPair = false;
   const rollR = new CutRoll(), rollL = new CutRoll();
   let lastCut = false;
   let lastYaw = 0, pivotLoad = 0, support = 0;
@@ -3076,7 +3079,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     j.body.rotation.z += (st.lean || 0) * 0.12;
     j.kneeL.rotation.x += 0.1 * (1 - move); j.kneeR.rotation.x += 0.1 * (1 - move);
 
-    const raw = st.action;
+    // The cast expires one tick before held input starts the next one.
+    // Finish its arc on that tick. A real release fades from this pose.
+    const bridge = !st.action && !fp && st.dead < 0 && pairEnd?.cleave;
+    const raw: ActionState | null = bridge ? { ...pairEnd!, t: 1, cleave: { ...bridge, beat: 2 } } : st.action;
+    pairEnd = !fp && st.action?.cleave?.move.style === 'dual' ? st.action : null;
     // (the tail: the last move's end pose held a moment after it, unless the body moves off or another action starts;
     // through the eyes, a cut's alone, held as the hero walks on)
     const tailFor = (name: string) => (fp ? (name === 'swing' ? SWING_HOLD : 0)
@@ -3204,8 +3211,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // both arms were half raised and reaching at its blow, the guard nowhere, an adversarial review's "zombie")
     const fadeIn = raw?.cleave?.move.style === 'dual' ? 0.065
       : !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
-    if (began) fade.cut(fadeIn, legsFade);
+    if (began && pair && raw.cleave) paired.begin(raw.cleave, wasPair);
+    if (began && !(pair && wasPair)) fade.cut(fadeIn, legsFade);
     else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : 0.3, legsFade); if (!fp && two) backFrom(); }
+    wasPair = pair;
     if (raw) backOut = false;
     // (through the eyes a move goes on from where the last ended, its hands seen the whole way; a dual wielder's cut,
     // a third of a second, from its rest sooner: faded in 0.14 s, it was still fading as the blow came, and an axe's
@@ -3276,13 +3285,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (a) {
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
       if (a.cleave && !fp) {
-        cleavePose(j, a.cleave, move, st.phase, cutR, cutL, held?.group.name, offHeld?.group.name);
+        cleavePose(j, a.cleave, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
-          if (a.cleave.move.style !== 'maul' || a.name !== 'chop' || a.cleave.beat >= 1.48) strikeOn = null;
-          // Unload the contact over the follow-through. Dropping the
-          // entire lift at once moved the head 90 cm in one frame.
-          else if (strikeOn) stop = 1 - smooth(ramp(a.cleave.beat, 1, 1.48));
+          strikeOn = null;
         }
       } else if (a.name === 'swing' && !fp) {
         // the arm and weapon sweep the damage arc, led by the body: see the keys (SW_*)
@@ -4796,6 +4802,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
     reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+      pairEnd = null; wasPair = false;
       rollR.reset(); rollL.reset(); mountAll();
     },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view

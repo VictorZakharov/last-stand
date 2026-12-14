@@ -16,34 +16,40 @@ export default {
     pictures: { kind: 'switch', help: 'show each strike close up and in the game' },
     sequence: { kind: 'switch', help: 'hold dual through a cancelled chase and Maul through two full combos' },
     showcase: { kind: 'switch', help: 'record a live pack fight at 30 fps, --weapon Sword, Greataxe or Maul, --pictures samples instead' },
-    film: { kind: 'switch', help: 'record --sequence at 20 fps with input and attack timing in cleave/frames' },
+    links: { kind: 'switch', help: 'check the body and both hands across consecutive dual attacks' },
+    quarter: { kind: 'switch', help: 'run --links at 0.25x with the dev clock' },
+    film: { kind: 'switch', help: 'record --links at 30 fps or --sequence at 20 fps' },
     motion: { kind: 'switch', help: 'only straight chains and the Maul miss, checking tip continuity, grips and timing' },
     turns: { kind: 'switch', help: 'run into consecutive rear turns, a side switch and a mid-swing redirect with every weapon pairing' },
     canary: { kind: 'switch', help: 'inject a lost link, motion faults or bad pivots and edge alignment in the selected checks' },
   },
   each(side, options) {
+    if (options.quarter && !options.links) throw new Error('--quarter requires --links');
     return side.command('cleave', {
       styles: options.gear ? [options.gear] : WEAPON_STYLES,
       weapon: options.weapon,
       pictures: Boolean(options.pictures),
-      sequence: Boolean(options.sequence || options.film),
+      links: Boolean(options.links),
+      quarter: Boolean(options.quarter),
+      sequence: Boolean(options.sequence || (options.film && !options.links)),
       film: Boolean(options.film),
       showcase: Boolean(options.showcase),
       motion: Boolean(options.motion),
       turns: Boolean(options.turns),
       canary: Boolean(options.canary),
-    }, options.showcase ? { ms: 85000, at: 'Cleave showcase' }
+    }, options.links ? { ms: options.film ? 65000 : 20000, at: 'Cleave links' }
+      : options.showcase ? { ms: 85000, at: 'Cleave showcase' }
       : options.sequence || options.film ? { ms: options.film ? 65000 : 25000, at: 'Cleave sequence' }
       : options.turns ? { ms: options.pictures ? 180000 : 112000, at: 'Cleave turns' } : undefined);
   },
   textOf: asText,
   finish(results, options, session) {
-    if (options.showcase) {
+    if (options.showcase || (options.links && options.film)) {
       const root = session.outFor('cleave');
       mkdirSync(root, { recursive: true });
       const dir = mkdtempSync(join(root, 'take-'));
       for (const [side, result] of results) {
-        writeFileSync(join(dir, side.filePrefix + 'fight.wav'), Buffer.from(result.audio, 'base64'));
+        if (result.audio) writeFileSync(join(dir, side.filePrefix + 'fight.wav'), Buffer.from(result.audio, 'base64'));
         for (const moment of result.moments) {
           if (!/^\d{4}$/.test(moment.label)) throw new Error('invalid film frame');
           const data = moment.tiles[0].png.split(',')[1];

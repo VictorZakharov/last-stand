@@ -694,6 +694,8 @@ export interface AnimState {
   lean?: number;
   action: ActionState | null;
   hit: number;
+  /** Weight taken on the knees and shoulders by a heavy impact. */
+  recoil?: number;
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them
    *  (the wrists, the sleeves): the map held in both hands through the eyes (entities/heldMap.ts) */
   over?: (() => void) & { legs?: (stride?: number) => void };

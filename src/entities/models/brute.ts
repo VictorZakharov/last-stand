@@ -104,6 +104,17 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
     if (hit > 0) {
       spine.rx += -0.15 * hit
     }
+    if (recoil > 0) {
+      body.py -= 0.16 * recoil
+      spine.rx += 0.24 * recoil
+      neck.rx += 0.26 * recoil
+      shoulderL.rx += 0.34 * recoil
+      shoulderR.rx += 0.34 * recoil
+      kneeL.rx += 0.45 * recoil
+      kneeR.rx += 0.45 * recoil
+      thighL.rx -= 0.23 * recoil
+      thighR.rx -= 0.23 * recoil
+    }
     ${script.fallOrLegs(1)}
     // the molten heart beats; the chains hang down from the swinging arms
     out heat = 3.2 + max(0, sin(t * 2.6)) ** 4 * 3
@@ -292,6 +303,18 @@ export function buildBrute(variant: Variant = 'brute'): Model {
       }
     }
     if (st.hit > 0) j.spine.rotation.x += -0.15 * st.hit;
+    const recoil = st.recoil ?? 0;
+    if (recoil) {
+      j.body.position.y -= 0.16 * recoil;
+      j.spine.rotation.x += 0.24 * recoil;
+      j.neck.rotation.x += 0.26 * recoil;
+      j.shoulderL.rotation.x += 0.34 * recoil;
+      j.shoulderR.rotation.x += 0.34 * recoil;
+      j.kneeL.rotation.x += 0.45 * recoil;
+      j.kneeR.rotation.x += 0.45 * recoil;
+      j.thighL.rotation.x -= 0.23 * recoil;
+      j.thighR.rotation.x -= 0.23 * recoil;
+    }
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
     // the molten heart beats; the chains hang down from the swinging arms
     heat.emissiveIntensity = 3.2 + Math.max(0, Math.sin(t * 2.6)) ** 4 * 3;

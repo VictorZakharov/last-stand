@@ -25,6 +25,9 @@ export interface CleaveBeat {
   next: number;
   /** Contact can check a heavy head. A miss must continue around the body. */
   landed?: boolean;
+  /** Share of the high Maul path needed to clear the target. */
+  contact?: number;
+  close?: number;
 }
 
 export function chooseMove(style: Style, form: number, turn: number, distance: number, retreat: boolean, from?: Finish): CleaveMove {

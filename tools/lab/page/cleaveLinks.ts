@@ -1,0 +1,77 @@
+// Follow physical hands, even on the tick between casts with no trail.
+import { time } from '../../../src/dev/index';
+import { stand, type CleaveOptions } from './cleave';
+import { CleaveInputs } from './cleaveInputs';
+import { capture } from './cleaveShowcase';
+import { strikingParts } from './cleaveTurns';
+import type { Lab, Pictured, Report } from './lab';
+import { Vec3 } from './sceneApi';
+
+interface Sample { yaw: number; tips: Vec3[] }
+
+function handoff(path: Sample[], at: number, dt: number) {
+  const radius = Math.round(0.05 / dt);
+  let turn = 0, peak = 0, slow = 0, longest = 0, fastest = 0;
+  for (let i = at - radius; i <= at + radius; i++) {
+    const prev = path[i - 1], now = path[i];
+    const speed = Math.max(...now.tips.map((p, h) => p.distanceTo(prev.tips[h]) / dt));
+    if (speed > peak) { peak = speed; fastest = i; }
+    slow = speed < 1 ? slow + dt : 0;
+    longest = Math.max(slow, longest);
+    turn += Math.abs(now.yaw - prev.yaw) * 180 / Math.PI;
+  }
+  const text = turn.toFixed(1) + '° turn, ' + peak.toFixed(1) + ' m/s peak, ' + Math.round(longest * 1000) + ' ms still';
+  return { text: text + ', peak at ' + fastest + 'f', fault: !(turn > 6 && peak < 24 && longest < 0.034) };
+}
+
+export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
+  const weapon = options.weapon ?? 'Sword', controls = new CleaveInputs(weapon);
+  if (options.film) await lab.showOn({ width: 960, height: 540, ratio: 1 });
+  const s = await stand(lab, 'dual', false, weapon, 0);
+  const focus = s.start.clone().addScaledVector(s.forward, 0.52);
+  focus.y = s.hero.obj.position.y + 0.86;
+  const eye = focus.clone().addScaledVector(s.forward, 1.63)
+    .addScaledVector(new Vec3(s.forward.z, 0, -s.forward.x), -3.9);
+  eye.y += 2.45;
+  const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [];
+  const path: Sample[] = [], starts: number[] = [];
+  const scale = time.scale, factor = options.quarter ? 4 : 1;
+  const dt = window.__labClock.frame / (1000 * factor);
+  try {
+    time.scale = 1 / factor;
+    let blades = lab.model.swung?.slice(), cast = s.hero.casting;
+    for (let i = 0; i < 108 * factor; i++) {
+      const before = s.blows.length, m0 = before < 5;
+      await s.step(s.ahead, m0);
+      if (s.hero.casting && s.hero.casting !== cast) {
+        cast = s.hero.casting;
+        starts.push(i);
+      }
+      if (lab.model.swung?.length) blades = lab.model.swung.slice();
+      const tips = strikingParts(lab, blades).map(p => p.tip);
+      if (cast && tips.length !== 2) throw new Error('missing paired blades');
+      const front = new Vec3(0, 0, 1).transformDirection(lab.joints.chest.matrixWorld);
+      path.push({ tips, yaw: Math.atan2(front.x * s.forward.z - front.z * s.forward.x, front.dot(s.forward)) });
+      if (options.film) {
+        controls.read(i, { aim: s.ahead, m0 }, lab, before < s.blows.length);
+        if (!(i % 2)) moments.push(capture(lab, eye, focus, i / 2, controls));
+      }
+    }
+  } finally {
+    time.scale = scale;
+  }
+  lines.push('dual ' + 1 / factor + 'x starts ' + starts.join('/') + ', contacts ' + s.blows.map(b => b.frame - 1).join('/'));
+  if (starts.length !== 5 || s.blows.length !== 5) problems.push('expected five consecutive attacks');
+  for (const at of starts.slice(1)) {
+    const link = handoff(path, at, dt);
+    const line = at + 'f ' + link.text;
+    lines.push(line);
+    if (link.fault) problems.push(line);
+    if (options.canary) {
+      const stopped = path.slice();
+      stopped.fill(path[at], at - 2 * factor, at + 2 * factor + 1);
+      if (!handoff(stopped, at, dt).fault) problems.push('missed stopped handoff');
+    }
+  }
+  return { text: lines.join('\n'), problems, moments };
+}

@@ -30,7 +30,10 @@ const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
 export const heftOf = (player: Player): Heft => (player.weaponStyle === 'twoHanded' ? 2 : player.weaponStyle === 'dual' ? 0 : 1);
 
 /** The target vector belongs to just this cast, including one buffered during recovery. */
-interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number }
+interface Swing {
+  foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number;
+  contact?: number; close?: number;
+}
 const swings = new WeakMap<object, Swing>();
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
@@ -233,7 +236,7 @@ export function sparks(x: number, y: number, z: number, color: ColorRepresentati
 interface SweepOpts {
   knock?: number; type?: 'physical' | 'fire' | 'lightning'; swing?: number; lift?: number; blow?: Blow;
   /** what shows where it lands on a foe, in place of a blade's sparks (a fist's), `k` its damage's share (`scale`) */
-  mark?: (e: Enemy, k: number) => void;
+  mark?: (e: Enemy, k: number, dealt: number) => void;
   /** each foe's share of the damage by how far its edge is from his middle (m): a fist's clean hit */
   scale?: (gap: number) => number;
   /** each foe's extra chance of a critical hit by the same gap (points of a hundred) */
@@ -262,7 +265,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     const sharp = opts.sharp?.(d - e.radius, e);
     const dealt = hitEnemy(e, def.damage * k, { by: player, skill: def, sharp, tags: def.tags, type: opts.type ?? 'physical', knock: opts.knock, from: p, blow });
     opts.dealt?.(dealt);
-    if (opts.mark) opts.mark(e, k);
+    if (opts.mark) opts.mark(e, k, dealt);
     else {
       warBurst('steel', e.pos, 0xffcd7e, 1, facing + swing * 0.85, e.height * 0.55);
       sparks(e.pos.x, e.height * 0.55, e.pos.z, 0xffd9a0, 8);
@@ -353,6 +356,23 @@ const skill: InstantSkill = {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         if (c.motion.style === 'dual') action.name = 'swing';
         action.cleave.landed = !!swing?.landed;
+        const e = swing?.foe;
+        if (c.motion.style === 'maul' && swing && e) {
+          // Keep the surface through the rebound even if a kill removes
+          // the target or steering has already turned to the next one.
+          if (!c.fired || swing.contact === undefined) {
+            const top = e.worldY + e.height - player.obj.position.y;
+            const gap = gapTo(player, e);
+            const close = clamp((1.55 - gap) / 0.9, 0, 1);
+            const reach = clamp((2.4 - gap) / 0.6, 0, 1);
+            swing.contact = reach * clamp((top - 1.25) / 1.5 + 0.34 * close, 0.18, 1);
+            swing.close = close;
+          }
+          if (c.fired ? swing.landed : e.alive && !e.invulnerable) {
+            action.cleave.contact = swing.contact;
+            action.cleave.close = swing.close;
+          }
+        }
         action.t = action.cleave.beat / 2;
         return;
       }
@@ -400,11 +420,19 @@ const skill: InstantSkill = {
       },
       scale: () => cut.damage,
       dealt(amount) { if (amount > 0) landed++; },
-      mark(e) {
-        const y = e.worldY + e.height * (chop ? 0.84 : 0.55);
-        warBurst('steel', e.pos, tint, heavy ? 1.45 : 0.9, facing + swing * 0.85, y);
+      mark(e, _k, dealt) {
+        if (maul && (player.local ? dealt > 0 : !e.invulnerable)) {
+          const motion = replay && swings.get(replay.target);
+          if (motion && (!motion.foe || !motion.foe.alive)) motion.foe = e;
+          if (e.alive && !e.meter) e.reel(chop ? 1 : 0.7, swing);
+        }
+        const y = e.worldY + e.height * (chop ? maul ? 0.94 : 0.84 : 0.55);
+        const flank = chop ? 0 : -swing * 0.74;
+        const point = maul ? { x: e.pos.x + (Math.cos(facing) * flank - Math.sin(facing) * 0.6) * e.radius,
+          z: e.pos.z - (Math.sin(facing) * flank + Math.cos(facing) * 0.6) * e.radius } : e.pos;
+        warBurst('steel', point, tint, heavy ? 1.45 : 0.9, facing + swing * 0.85, y);
         if (crossed) warBurst('steel', e.pos, 0x71deff, 1.3, facing - swing * 0.85, y + 0.09);
-        sparks(e.pos.x, y, e.pos.z, tint, heavy ? 13 : 6);
+        sparks(point.x, y, point.z, tint, heavy ? 13 : 6);
       },
     });
     if (player.local ? !landed : !hits) return;
