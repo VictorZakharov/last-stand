@@ -261,10 +261,19 @@ async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: 
   for (let i = 0; i < 50 && !moving(); i++) { await realWait(16); await lab.step(1); }
   if (!moving() || talkOpen()) problems.push('Odo did not greet the hero before being addressed');
   hush('shop');
+  await lab.step(1);
+  if (mouth?.visible) problems.push('Odo did not settle after his greeting');
   // Advance only the idle timer. The real audio clock still drives the mouth.
   shopStep(35, false, false);
-  for (let i = 0; i < 60 && speechPose('odo').open < 0.1; i++) { await realWait(16); await lab.step(1); }
-  if (!moving()) problems.push('Odo never spoke while working in the shop');
+  // The audio clock can advance past a vowel onset just after the last rendered frame.
+  const chatting = () => moving() && speechPose('odo').open >= 0.1;
+  let seen = false;
+  for (let i = 0; i < 60 && !seen; i++) {
+    await realWait(16);
+    await lab.step(1);
+    seen = !!chatting();
+  }
+  if (!seen) problems.push('Odo never spoke while working in the shop');
   hush('shop');
   const ctx = audioContext()!;
   const poses = new Set<number>();
