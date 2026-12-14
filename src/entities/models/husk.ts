@@ -55,6 +55,13 @@ string {
     if (hit > 0) {
       spine.rx += -0.4 * hit
     }
+    chest.ry -= 0.74 * twist
+    spine.rz += 0.31 * twist
+    shoulderL.rz += 0.48 * twist
+    shoulderR.rz += 0.48 * twist
+    neck.ry -= 0.35 * twist
+    body.py -= 0.18 * crush
+    spine.rx += 0.42 * crush
     ${script.fallOrLegs(1)}
     let arm = shoulderL.rx + elbowL.rx + spine.rx + chest.rx
     ${lines.join('\n')}
@@ -204,6 +211,14 @@ export function buildHusk(): Model {
       jaw.rotation.x += 0.5 * pulse(k, 0.4, 0.8);
     }
     if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
+    const twist = st.twist ?? 0, crush = st.crush ?? 0;
+    j.chest.rotation.y -= 0.74 * twist;
+    j.spine.rotation.z += 0.31 * twist;
+    j.shoulderL.rotation.z += 0.48 * twist;
+    j.shoulderR.rotation.z += 0.48 * twist;
+    j.neck.rotation.y -= 0.35 * twist;
+    j.body.position.y -= 0.18 * crush;
+    j.spine.rotation.x += 0.42 * crush;
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
 
     // the chain hangs from the wrist: undo the arm's swing so it keeps pointing down, and trail it

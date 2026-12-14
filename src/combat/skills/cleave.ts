@@ -4,7 +4,7 @@ import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { CLEAVE, PVP } from '../../data/balance';
 import { BRAKE } from '../../entities/movement';
-import { chooseMove, cleaveBeat, finishOf, stride, strideSpeed, type Stride, type Style } from '../cleaveMotion';
+import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
@@ -20,11 +20,13 @@ import { hurtsProps } from '../../net/role';
 import type { Player } from '../../entities/player';
 import type { SkillDef } from '../../types';
 import type { Enemy } from '../../entities/enemy';
+import { release, type Impact } from '../../entities/impact';
 import { swingOn, swingWay, type Blow } from '../fling';
 import { queryFoeRadius } from '../../world/foeGrid';
 
 type Def = Needs<'damage' | 'range' | 'arc' | 'combo'>;
 const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
+const surface = (e: Enemy) => ({ x: e.pos.x, y: e.worldY, z: e.pos.z, r: e.radius, height: e.height });
 
 /** How heavy what the hero swings is, for its sound: a blade in each hand, a one-hander, a great weapon. */
 export const heftOf = (player: Player): Heft => (player.weaponStyle === 'twoHanded' ? 2 : player.weaponStyle === 'dual' ? 0 : 1);
@@ -33,6 +35,7 @@ export const heftOf = (player: Player): Heft => (player.weaponStyle === 'twoHand
 interface Swing {
   foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number;
   contact?: number; close?: number;
+  impact?: Impact;
 }
 const swings = new WeakMap<object, Swing>();
 const nearby: Enemy[] = [];
@@ -357,10 +360,17 @@ const skill: InstantSkill = {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         if (c.motion.style === 'dual') action.name = 'swing';
         action.cleave.landed = !!swing?.landed;
+        if (swing?.impact) {
+          const { at, hold } = swing.impact;
+          const age = G.time - at;
+          const checked = 1 + release(age, c.dur - c.t + age, hold);
+          if (c.motion.style === 'dual') action.cleave.contactBeat = checked;
+          else action.cleave.beat = checked;
+        }
         const e = swing?.foe;
         if (player.gear.weapon === 'Mace' && c.motion.style !== 'dual' && e &&
           (c.fired ? swing.landed : e.alive && !e.invulnerable)) {
-          action.cleave.surface = { x: e.pos.x, y: e.worldY, z: e.pos.z, r: e.radius, height: e.height };
+          action.cleave.surface = surface(e);
         }
         if (c.motion.style === 'maul' && swing && e) {
           // Keep the surface through the rebound even if a kill removes
@@ -419,6 +429,12 @@ const skill: InstantSkill = {
     const middle = form === WHEEL ? facing - swing * 0.32 : facing;
     const tint = crossed ? 0xffb455 : chop ? 0xff9338 : form === WHEEL ? 0xffce66 : form === RETURN ? 0xffb344 : 0xffe1ad;
     let landed = 0;
+    const active = player.casting;
+    const paired = player.weaponStyle === 'dual';
+    const pause = paired ? (crossed ? 0.027 : 0.014) : chop ? 0.055 : 0.033;
+    const impact = (mace || paired) && active ? {
+      at: G.time, down: chop, hold: Math.min(Math.max(0, active.dur - active.t) * 0.24, pause),
+    } : undefined;
     const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
       knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
       blow: chop ? { dir: { x: Math.sin(facing), z: Math.cos(facing) }, lift: -0.42, at: 0.9, force: 1.22 } : undefined,
@@ -429,15 +445,17 @@ const skill: InstantSkill = {
       scale: () => cut.damage,
       dealt(amount) { if (amount > 0) landed++; },
       mark(e, _k, dealt) {
-        if ((maul || mace) && (player.local ? dealt > 0 : !e.invulnerable)) {
+        if ((maul || mace || paired) && (player.local ? dealt > 0 : !e.invulnerable)) {
           const motion = replay && swings.get(replay.target);
           if (motion && (!motion.foe || !motion.foe.alive)) motion.foe = e;
-          if (e.alive && !e.meter) e.reel(maul ? chop ? 1 : 0.7 : heavy ? 0.9 : 0.66, swing);
+          const weight = maul ? (chop ? 1 : 0.7) : paired ? (crossed ? 0.76 : 0.48) : heavy ? 0.9 : 0.66;
+          if (e.alive && !e.meter) e.reel(weight, swing, impact);
         }
-        const y = e.worldY + e.height * (chop ? maul ? 0.94 : 0.84 : 0.55);
+        const contact = mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined;
+        const y = contact?.y ?? e.worldY + e.height * (chop ? maul ? 0.94 : 0.84 : 0.55);
         const flank = chop ? 0 : -swing * 0.74;
-        const point = maul || mace ? { x: e.pos.x + (Math.cos(facing) * flank - Math.sin(facing) * 0.6) * e.radius,
-          z: e.pos.z - (Math.sin(facing) * flank + Math.cos(facing) * 0.6) * e.radius } : e.pos;
+        const point = contact ?? (maul || mace ? { x: e.pos.x + (Math.cos(facing) * flank - Math.sin(facing) * 0.6) * e.radius,
+          z: e.pos.z - (Math.sin(facing) * flank + Math.cos(facing) * 0.6) * e.radius } : e.pos);
         warBurst('steel', point, tint, heavy ? 1.45 : 0.9, facing + swing * 0.85, y);
         if (crossed) warBurst('steel', e.pos, 0x71deff, 1.3, facing - swing * 0.85, y + 0.09);
         sparks(point.x, y, point.z, tint, heavy ? 13 : 6);
@@ -445,13 +463,16 @@ const skill: InstantSkill = {
     });
     if (player.local ? !landed : !hits) return;
     const c = player.casting, motion = c && swings.get(c.target);
-    if (motion) motion.landed = true;
+    if (motion) {
+      motion.landed = true;
+      motion.impact = impact;
+    }
     sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : mace ? 'mace' : axe ? 'axe' : undefined);
     if (player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded || mace ? 1.28 : 1));
     if (form !== OPEN || maul) {
       const x = p.x + Math.sin(facing) * 1.45, z = p.z + Math.cos(facing) * 1.45;
       flashFree({ pos: { x, y: player.obj.position.y + 1, z }, color: tint, intensity: heavy ? 7 : 3, distance: 4, life: 0.18 });
-      if (heavy && !crossed) warBurst(chop ? 'quake' : 'rush', { x, z }, tint, chop ? 1.55 : 1.9, facing);
+      if (heavy && !crossed && !mace) warBurst(chop ? 'quake' : 'rush', { x, z }, tint, chop ? 1.55 : 1.9, facing);
     }
     if (player.local && c && (form === OPEN || form === RETURN)) {
       player.combo = { form, facing, until: G.time + (c.dur - c.t) + def.combo.grace, finish: c.motion && finishOf(c.motion) };

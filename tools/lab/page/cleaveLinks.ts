@@ -15,27 +15,31 @@ function impact(path: Sample[], at: number, dt: number) {
   const n = Math.round(0.05 / dt);
   const a = path[at - n], b = path[at], c = path[at + n];
   const speed = a.head.distanceTo(b.head) / (n * dt);
+  // The stop can occupy the first 50 ms. Test for deceleration there
+  // and an actual release in the following 50 ms.
   const out = b.head.distanceTo(c.head) / (n * dt);
+  const released = c.head.distanceTo(path[at + 2 * n].head) / (n * dt);
   const turn = Math.abs(b.yaw - a.yaw) * 180 / Math.PI;
   const weight = b.body.distanceTo(path[at - 2 * n].body);
   const text = speed.toFixed(1) + ' m/s in, ' + out.toFixed(1) + ' m/s out, '
-    + turn.toFixed(1) + '° turn, ' + Math.round(weight * 100) + ' cm transfer';
-  return { text, fault: !(speed > 9 && weight > 0.08 && out > 1.5 && out < speed) };
+    + released.toFixed(1) + ' m/s release, ' + turn.toFixed(1) + '° turn, ' + Math.round(weight * 100) + ' cm transfer';
+  return { text, fault: !(speed > 9 && weight > 0.08 && released > 1.5 && out < speed) };
 }
 
 function handoff(path: Sample[], at: number, dt: number) {
   const radius = Math.round(0.05 / dt);
-  let turn = 0, peak = 0, slow = 0, longest = 0, fastest = 0;
+  let turn = 0, peak = 0, slow = 0, longest = 0, fastest = 0, hand = 0;
   for (let i = at - radius; i <= at + radius; i++) {
     const prev = path[i - 1], now = path[i];
-    const speed = Math.max(...now.tips.map((p, h) => p.distanceTo(prev.tips[h]) / dt));
-    if (speed > peak) { peak = speed; fastest = i; }
+    const speeds = now.tips.map((p, h) => p.distanceTo(prev.tips[h]) / dt);
+    const speed = Math.max(...speeds);
+    if (speed > peak) { peak = speed; fastest = i; hand = speeds.indexOf(speed); }
     slow = speed < 1 ? slow + dt : 0;
     longest = Math.max(slow, longest);
     turn += Math.abs(now.yaw - prev.yaw) * 180 / Math.PI;
   }
   const text = turn.toFixed(1) + '° turn, ' + peak.toFixed(1) + ' m/s peak, ' + Math.round(longest * 1000) + ' ms still';
-  return { text: text + ', peak at ' + fastest + 'f', fault: !(turn > 6 && peak < 24 && longest < 0.034) };
+  return { text: text + (hand ? ', left' : ', right') + ' peak at ' + fastest + 'f', fault: !(turn > 6 && peak < 24 && longest < 0.034) };
 }
 
 export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
@@ -92,6 +96,9 @@ export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
         const tap = path.slice();
         tap.fill(path[at], at - 3 * factor, at);
         if (!impact(tap, at, dt).fault) problems.push('missed tap');
+        const stuck = path.slice();
+        stuck.fill(path[at], at, at + 6 * factor + 1);
+        if (!impact(stuck, at, dt).fault) problems.push('missed stuck rebound');
       }
       continue;
     }

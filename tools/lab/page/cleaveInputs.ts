@@ -18,7 +18,7 @@ export class CleaveInputs {
   private step = 'Ready';
   private lastHit = -60;
 
-  constructor(private readonly weapon: string) {}
+  constructor(private readonly weapon: string, private readonly quarter = false) {}
 
   read(i: number, input: Frame, lab: Lab, contact: boolean): void {
     this.at = i;
@@ -78,7 +78,7 @@ export class CleaveInputs {
     ctx.fillStyle = accent; ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
     ctx.restore();
     box(202, 764, 1196, 112, '#090e17ef', '#ac946455', 14);
-    label('RENDING CLEAVE', 235, 809, 16, gold);
+    label(this.quarter ? 'RENDING CLEAVE    0.25×' : 'RENDING CLEAVE', 235, 809, 16, gold);
     label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon, 233, 848, 31);
     for (const [i, key] of ['w', 'a', 's', 'd'].entries()) {
       const down = this.keys.includes(key), u = i ? 496 + (i - 1) * 48 : 544, v = i ? 823 : 779;

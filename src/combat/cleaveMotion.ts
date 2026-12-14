@@ -25,6 +25,8 @@ export interface CleaveBeat {
   next: number;
   /** Contact can check a heavy head. A miss must continue around the body. */
   landed?: boolean;
+  /** A paired attack checks the leading hand while the other keeps moving. */
+  contactBeat?: number;
   /** Share of the high Maul path needed to clear the target. */
   contact?: number;
   close?: number;
@@ -44,6 +46,24 @@ export function chooseMove(style: Style, form: number, turn: number, distance: n
 export const finishOf = (move: CleaveMove): Finish => ({
   side: move.side, high: move.cut === 'rise' || move.cut === 'retreat' || move.cut === 'reverse',
 });
+
+/** The near side of a rounded target. The particle burst and the hand
+ *  guide use the same point at contact. Only the hand enters and leaves. */
+export function maceContact(origin: { x: number; z: number }, foe: NonNullable<CleaveBeat['surface']>,
+  side: number, into = 1, out = 0, result = { x: 0, y: 0, z: 0 }) {
+  const dx = foe.x - origin.x, dz = foe.z - origin.z, d = Math.max(0.01, Math.hypot(dx, dz));
+  const close = 1 - smooth(clamp((d - foe.r - 0.65) / 0.9, 0, 1));
+  const arc = side ? side * (0.36 + 0.49 * close + 0.82 * (1 - into) + 0.23 * out) : 0.45 * close + 0.85 * out;
+  const y = Math.min(2.12, foe.height * (side ? 0.55 : 0.91))
+    + (side ? side * (0.18 * (1 - into) - 0.32 * out) : 0.45 * (1 - into) + 0.2 * out);
+  const above = Math.max(0, y - foe.height + foe.r);
+  const radius = Math.sqrt(Math.max(0, foe.r * foe.r - above * above)) + 0.10 + 0.35 * out;
+  const forward = d - radius * Math.cos(arc), across = -radius * Math.sin(arc);
+  result.x = origin.x + (dx * forward + dz * across) / d;
+  result.y = foe.y + y;
+  result.z = origin.z + (dz * forward - dx * across) / d;
+  return result;
+}
 
 /** Centre-of-mass track in metres. The support foot loads for a turn, the
  *  body accelerates off it, then catches its weight on the striking step.

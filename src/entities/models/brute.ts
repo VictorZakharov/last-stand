@@ -114,6 +114,15 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
       kneeR.rx += 0.45 * recoil
       thighL.rx -= 0.23 * recoil
       thighR.rx -= 0.23 * recoil
+      body.py -= 0.13 * crush
+      chest.ry -= 0.53 * twist
+      spine.rz += 0.23 * twist
+      neck.ry -= 0.22 * twist
+      shoulderL.rx += 0.47 * twist
+      shoulderR.rx -= 0.47 * twist
+      chest.rx += 0.21 * crush
+      kneeL.rx += 0.25 * crush
+      kneeR.rx += 0.25 * crush
     }
     ${script.fallOrLegs(1)}
     // the molten heart beats; the chains hang down from the swinging arms
@@ -314,6 +323,18 @@ export function buildBrute(variant: Variant = 'brute'): Model {
       j.kneeR.rotation.x += 0.45 * recoil;
       j.thighL.rotation.x -= 0.23 * recoil;
       j.thighR.rotation.x -= 0.23 * recoil;
+      // A lateral blow takes one shoulder back. An overhead folds the
+      // belt and knees instead. Mirror these on the crowd rig above.
+      const twist = st.twist ?? 0, crush = st.crush ?? 0;
+      j.body.position.y -= 0.13 * crush;
+      j.chest.rotation.y -= 0.53 * twist;
+      j.spine.rotation.z += 0.23 * twist;
+      j.neck.rotation.y -= 0.22 * twist;
+      j.shoulderL.rotation.x += 0.47 * twist;
+      j.shoulderR.rotation.x -= 0.47 * twist;
+      j.chest.rotation.x += 0.21 * crush;
+      j.kneeL.rotation.x += 0.25 * crush;
+      j.kneeR.rotation.x += 0.25 * crush;
     }
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
     // the molten heart beats; the chains hang down from the swinging arms

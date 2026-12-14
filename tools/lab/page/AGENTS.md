@@ -77,12 +77,16 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   take folder. `--pictures` samples the same fight twice a second. Use the drawn hands in range checks.
   With Maul or Mace, measure the head centre against the Brute's rounded body from damage through the rebound,
   and its root tilt on each surviving hit. The old Mace could deal damage 35 cm short, then sink 65 cm into it.
+  Use `--quarter` to run the actual fight on the dev clock at 0.25× and `--gameview` for the player's camera.
+  Time scaling changes the integration step, so kills may land on different frames. Inspect the initial reaction
+  and first 1/60 s of drift as well as peak recoil. Check the pose in the recording too.
 - `cleaveLinks.ts`: `lab cleave --links --quarter --film --canary` runs five held dual attacks with dev time
   at 0.25× and records a silent 30 fps take. Omit `--quarter` for real time or `--film` for numbers alone.
   Watch the two physical tips and the angle of the chest within 50 ms either side of each new cast. Per-action
   fades hid a reset to the next guard within 65 ms, even when every blow passed the older timing checks.
   Add `--weapon Mace` for the single-hand sequence or `--weapon Mace --gear shield` for the shield.
-  Read head displacement over the 50 ms before and after damage and body travel over the preceding 100 ms.
+  Read head displacement over the 50 ms before damage, the following 50 ms of contact and the next 50 ms of
+  release, plus body travel over the preceding 100 ms. A deliberate stop must give way to a rebound.
   A fast recovery alone can hide a weak approach. Use `--gear dual` for the handoff check with two Maces.
 - `cleaveSequence.ts`: `lab cleave --sequence --canary` changes aim from a distant target back to a close one
   during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail

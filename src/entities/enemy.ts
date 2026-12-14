@@ -7,6 +7,7 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { gaitRate, legLength, type LegIK } from './models/ik';
 import { G } from '../state';
 import { CLOAK_FADE, REVEAL_SECONDS } from '../data/challenges';
+import { reaction, type Impact } from './impact';
 import { BOSS_AI, ENEMIES, HERO, SCALING, type EnemyId } from '../data/enemies';
 import { buildModel } from './models/index';
 import { reachOf, readyHulls, type Reach } from './models/hulls';
@@ -291,11 +292,13 @@ export class Enemy {
   rooted = 0;
   hitT = 0;
   private recoilAt = -1;
+  private impact?: Impact;
   private recoilSide = 0;
   private recoilWeight = 0;
 
   /** Visual response only. Keep the foe's attack and its telegraph on time. */
-  reel(weight: number, side: number): void {
+  reel(weight: number, side: number, impact?: Impact): void {
+    this.impact = impact;
     this.recoilAt = G.time;
     this.recoilWeight = weight;
     this.recoilSide = side;
@@ -1143,7 +1146,8 @@ export class Enemy {
     if (this.def.evade) this.model.kit.u.uDissolve.value = this.goneTo ? 1 : this.forming / BLINK_FORM;
     if (projection) this.applyProjection(dt);
     this.model.kit.u.uFrozen.value = damp(this.model.kit.u.uFrozen.value, frozen ? 1 : projection ? (this.unseen ? 0 : 0.35) : this.chill > 0 ? 0.35 : 0, 10, dt);
-    this.model.kit.u.uHit.value = this.hitT;
+    // Keep the silhouette and armour visible during a paired reaction.
+    this.model.kit.u.uHit.value = this.impact && G.time - this.impact.at < 0.25 ? this.hitT * 0.32 : this.hitT;
     this.fxFrozen = this.model.kit.u.uFrozen.value;
     this.fxDissolve = this.model.kit.u.uDissolve.value;
     this.fxChar = this.model.kit.u.uChar.value;
@@ -1250,10 +1254,14 @@ export class Enemy {
     }
     // (thrown, tipped back about its own side as it flies: turned first, then tipped)
     const age = G.time - this.recoilAt;
-    const recoil = age < 0 || age >= 0.36 || this.tossed || this.frozen || !this.alive ? 0
+    const recoil = age < 0 || this.tossed || this.frozen || !this.alive ? 0
+      : this.impact ? this.recoilWeight * reaction(age, this.impact)
+      : age >= 0.36 ? 0
       : this.recoilWeight * Math.min(1, age / 0.065) * (1 - Math.max(0, age - 0.065) / 0.295) ** 2;
-    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.115 * recoil, this.facing,
-      0.085 * recoil * this.recoilSide, 'YXZ');
+    const twist = this.impact && !this.impact.down ? recoil * this.recoilSide : 0;
+    const crush = this.impact?.down ? recoil : 0;
+    this.model.root.rotation.set(this.tossed ? tipOf(this.tossed) : -0.115 * recoil + 0.21 * crush, this.facing,
+      0.085 * (recoil - crush) * this.recoilSide + 0.04 * twist, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
     crowdFar(this.rig ? this.rig.crowdBody : this, camDist);
     // the leg IK only where its feet are seen: in view and (on Low) near the player
@@ -1285,7 +1293,7 @@ export class Enemy {
       t, dt, phase: this.phase, move,
       // (from the data, so a co-op guest's copy has it too)
       action: this.action ? { name: this.action.name, t: Math.min(1, this.action.t / this.action.dur), hit: this.hitShare(this.action.name) } : null,
-      hit: this.hitT, recoil, dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
+      hit: this.hitT, recoil, twist, crush, dead: this.deadT >= 0 ? Math.min(1, this.deadT / 0.8) : -1, boss: bossLook(this),
       kindle: this.brain.kindle,
     };
     const body = this.crowdBody();

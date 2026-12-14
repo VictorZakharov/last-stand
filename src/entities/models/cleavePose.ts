@@ -150,6 +150,12 @@ export class PairedCut {
     const { start, sign, mirror, from } = this;
     const { beat, move } = frame;
     const wide = move.cut === 'wheel' || move.cut === 'reverse';
+    const cross = start === 4;
+    // The rising return comes out of a low outside step. In a crossing
+    // finish he opens his chest, then drops through the middle.
+    const load = ease(beat, 0.12, 0.68) * (1 - ease(beat, 0.68, 1.18));
+    const counter = ease(beat, 0.54, 1.06) * (1 - ease(beat, 1.06, 1.56));
+    const coil = wide ? 0 : cross ? -0.32 * load : start === 2 ? 0.23 * load : -0.17 * load;
     const turning = wide ? ease(beat, 0, 0.58) * (1 - ease(beat, 1.38, 2)) : 0;
     const arc = turning * move.side;
     const travel = speed * frame.enter * (1 - frame.drive);
@@ -164,19 +170,26 @@ export class PairedCut {
     const bank = (1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat);
     const bend = lerp(at(2, beat), curve(sweep[2], beat), turning);
     const brace = 1 - speed * 0.65;
-    j.hips.rotation.y += hip;
+    j.hips.rotation.y += hip + sign * coil * 0.28 * brace;
     j.spine.rotation.y += shoulder * 0.34;
-    j.chest.rotation.y += shoulder * 0.66;
+    j.chest.rotation.y += shoulder * 0.66 + sign * coil * 0.72;
     j.spine.rotation.x += bend;
     j.chest.rotation.z += bank;
-    j.neck.rotation.y += -0.73 * (hip + shoulder) + clamp(frame.next, -1, 1) * ease(beat, 1, 1.55) * 0.28;
+    j.neck.rotation.y += -0.73 * (hip + shoulder + sign * coil) + clamp(frame.next, -1, 1) * ease(beat, 1, 1.55) * 0.28;
     j.neck.rotation.x -= bend * 0.6;
-    j.body.position.x += yaw(0.1) * 0.21 * brace;
-    j.body.position.y -= lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) * brace;
+    j.body.position.x += (yaw(0.1) * 0.21 + sign * coil * 0.34) * brace;
+    const sink = cross ? 0.08 * counter : start === 2 ? 0.085 * load : 0;
+    j.body.position.y -= (lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace;
     j.body.position.z += bend * 0.78 * brace;
     const hand = (grip: CutGrip, arm: number, base?: string) => {
       const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
-      const t = handBeat(beat, base);
+      const lead = arm === -move.side;
+      // One blade catches while the other sweeps past. Restore the full
+      // phrase before the handoff, including on a redirect or a miss.
+      const caught = frame.contactBeat ?? beat;
+      const check = (cross ? 0.62 : 0.42) * (1 - ease(beat, 1.03, 1.52));
+      const clock = lead ? lerp(beat, caught, check) : beat;
+      const t = handBeat(clock, base);
       const slot = arm === -move.side ? 4 : 9;
       const part = (n: number, lateral = false) => {
         const p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
@@ -186,9 +199,16 @@ export class PairedCut {
       // On a run the hands trade height with the stride. They open
       // apart before the crossing finish, one elbow leading the other.
       const swing = travel * arm * Math.sin(phase);
-      const open = start === 4 ? ease(beat, 0, 0.51) * (1 - ease(beat, 0.51, 1)) : 0;
-      grip.set(part(0, true) + arm * 0.13 * open, part(1) + 0.11 * swing, part(2) - open * 0.11 + 0.08 * swing,
-        part(3, true) + arm * open * 0.63, part(4) - 0.26 * swing - open * (arm === sign ? 0.75 : 0.08), -arm * 0.54, arm);
+      const open = cross ? ease(beat, 0, 0.51) * (1 - ease(beat, 0.51, 1)) : 0;
+      // Alternate a high outside guard with a trailing low blade. The
+      // return's spare hand scoops up into the next overhead windup.
+      const wheel = !lead && !wide && !cross ? counter * (start === 2 ? 0.38 : -1) : 0;
+      const lift = !lead && wide ? 0.16 * Math.sin(Math.PI * beat) * counter : 0;
+      grip.set(part(0, true) + arm * (0.17 * open + 0.07 * Math.abs(wheel)),
+        part(1) + 0.11 * swing + 0.19 * wheel + lift, part(2) - open * 0.13 + 0.08 * swing,
+        part(3, true) + arm * (open * 0.78 + 0.49 * Math.abs(wheel)),
+        part(4) - 0.26 * swing - open * (arm === sign ? 0.85 : 0.04) + 0.74 * wheel + lift,
+        -arm * 0.54, arm);
     };
     hand(right, -1, weapon);
     hand(left, 1, off);

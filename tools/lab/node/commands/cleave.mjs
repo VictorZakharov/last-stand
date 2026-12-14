@@ -17,20 +17,23 @@ export default {
     sequence: { kind: 'switch', help: 'hold dual through a cancelled chase and Maul through two full combos' },
     showcase: { kind: 'switch', help: 'record a fight at 30 fps, --weapon Sword, Greataxe, Mace or Maul, --pictures samples instead' },
     links: { kind: 'switch', help: 'check dual handoffs or Mace impacts (--weapon Mace, optionally --gear shield or dual)' },
-    quarter: { kind: 'switch', help: 'run --links at 0.25x with the dev clock' },
+    quarter: { kind: 'switch', help: 'run --links or --showcase at 0.25x with the dev clock' },
+    gameview: { kind: 'switch', help: 'keep the gameplay camera for --showcase' },
     film: { kind: 'switch', help: 'record --links at 30 fps or --sequence at 20 fps' },
     motion: { kind: 'switch', help: 'only straight chains and the Maul miss, checking tip continuity, grips and timing' },
     turns: { kind: 'switch', help: 'run into consecutive rear turns, a side switch and a mid-swing redirect with every weapon pairing' },
     canary: { kind: 'switch', help: 'inject a lost link, motion faults or bad pivots and edge alignment in the selected checks' },
   },
   each(side, options) {
-    if (options.quarter && !options.links) throw new Error('--quarter requires --links');
+    if (options.quarter && !options.links && !options.showcase) throw new Error('--quarter requires --links or --showcase');
+    if (options.gameview && !options.showcase) throw new Error('--gameview requires --showcase');
     return side.command('cleave', {
       styles: options.gear ? [options.gear] : WEAPON_STYLES,
       weapon: options.weapon,
       pictures: Boolean(options.pictures),
       links: Boolean(options.links),
       quarter: Boolean(options.quarter),
+      gameview: Boolean(options.gameview),
       sequence: Boolean(options.sequence || (options.film && !options.links)),
       film: Boolean(options.film),
       showcase: Boolean(options.showcase),

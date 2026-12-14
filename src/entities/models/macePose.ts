@@ -1,6 +1,6 @@
 // One continuous phrase for the short one-hander. The body turns first,
 // the hand follows and the head catches up in the last part of the arc.
-import type { CleaveBeat } from '../../combat/cleaveMotion';
+import { maceContact, type CleaveBeat } from '../../combat/cleaveMotion';
 import { clamp, smooth } from '../../util';
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { shoulderExcess } from './anatomy';
@@ -87,17 +87,11 @@ export function meetMace(j: Joints, frame: CleaveBeat, grip: CutGrip): void {
   const into = ease(beat, 0.69, 1), out = ease(beat, 1, 1.46);
   // Release the guide as the arm crosses the body. Holding a return
   // on the far side until the hand has passed it flips the wrist.
-  const free = side < 0 ? ease(beat, 1.11, 1.78) : ease(beat, 1.46, 1.8);
+  const room = ease(d - foe.r, 1.15, 1.55);
+  const free = side < 0 ? ease(beat, 1.11, 1.78) : ease(beat, 1.46 - 0.28 * room, 1.8);
   const k = into * (1 - free) * (1 - ease(d - foe.r, 1.68, 2.28));
   if (!k) return;
-  const close = 1 - ease(d - foe.r, 0.65, 1.55);
-  const arc = side * (0.36 + 0.49 * close + 0.82 * (1 - into) + 0.23 * out) + (down ? 0.45 * close + 0.85 * out : 0);
-  const high = down ? Math.min(foe.height * 0.91, 2.12) : foe.height * 0.55;
-  const y = Math.min(2.12, high) + (down ? 0.45 * (1 - into) + 0.2 * out : side * (0.18 * (1 - into) - 0.32 * out));
-  const above = Math.max(0, y - foe.height + foe.r);
-  const radius = Math.sqrt(Math.max(0, foe.r * foe.r - above * above)) + 0.10 + 0.35 * out;
-  const forward = d - radius * Math.cos(arc), across = -radius * Math.sin(arc);
-  goal.set(origin.x + (dx * forward + dz * across) / d, foe.y + y, origin.z + (dz * forward - dx * across) / d);
+  maceContact(origin, foe, side, into, out, goal);
   j.chest.worldToLocal(goal);
   // Find a grip on both the reach sphere of the arm and the radius of
   // the head. Bias the elbow down and out, especially in a tight clinch.
