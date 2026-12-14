@@ -3298,6 +3298,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
           cutR.turn(a.cleave.pivot, -1, a.cleave.move.style, held?.group.name);
           if (offHeld) cutL.turn(a.cleave.pivot, 1, a.cleave.move.style, offHeld.group.name);
         }
+        if (pair) paired.follow(j, a.cleave, cutR, cutL, dt);
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
           strikeOn = null;

@@ -21,6 +21,36 @@ import { CleaveInputs } from './cleaveInputs';
 import { drawnHand } from './range';
 import { strikingParts } from './cleaveTurns';
 
+// A pop between casts can leave the same final pose, turn and swing
+// distance. Compare the rendered joint to its neighbours 1/60 s away
+// on both clocks. Keep contact itself out of this recovery measure.
+function turnContinuity(trace: Vec3[][], hits: number[], incoming: number[], factor: number) {
+  const names = ['hips', 'head', 'left wrist', 'right wrist', 'root'];
+  const errors = names.map(() => ({ cm: 0, frame: 0 }));
+  for (const n of [1, 2, 4, 5]) {
+    const end = n === 1 || n === 4 ? hits[n + 1] - 5 * factor : hits[n] + 12 * factor;
+    for (let i = hits[n] + 4 * factor; i <= Math.min(end, trace.length - factor - 1); i++) {
+      if (incoming.some(hit => Math.abs(hit - i) <= factor)) continue;
+      for (let j = 0; j < names.length; j++) {
+        const middle = trace[i - factor][j].clone().lerp(trace[i + factor][j], 0.5);
+        const cm = 100 * middle.distanceTo(trace[i][j]);
+        if (cm > errors[j].cm) errors[j] = { cm, frame: i };
+      }
+    }
+  }
+  return {
+    text: errors.map(({ cm, frame }, i) => {
+      const at = trace[frame]?.[i];
+      const coords = (p: Vec3) => [p.x, p.y, p.z].map(n => Math.round(100 * n)).join('/');
+      const velocities = at && frame >= factor && cm > (i < 2 ? 3 : 6)
+        ? ' steps ' + coords(at.clone().sub(trace[frame - factor][i])) + ' to '
+          + coords(trace[frame + factor][i].clone().sub(at)) + ' cm' : '';
+      return names[i] + ' ' + cm.toFixed(1) + 'cm at ' + frame + 'f' + velocities;
+    }).join(', '),
+    fault: errors.some(({ cm }, i) => cm > (i < 2 ? 3 : 6)),
+  };
+}
+
 export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, controls: CleaveInputs, gameview = false): Pictured {
   const c = G.camera, pos = c.position.clone(), q = c.quaternion.clone(), fov = c.fov;
   const drawing = lab.drawing;
@@ -103,6 +133,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   // A turning camera or a new wrist path can disguise a stationary,
   // upright spin. Measure the visible rig during the live rear switch.
   const entry = new Vec3(), across = new Vec3();
+  const trace: Vec3[][] = [];
+  const incoming: number[] = [];
   let head = 0, drop = 0, travelAcross = 0, open = 0;
   const pack = options.receive ? [[mace ? 7.6 : 6.38, 0]]
     : reversal ? [[9.5, 0], [0.5, 0], [14, 0]]
@@ -158,6 +190,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     await advance(i);
     const living = foes.filter(f => f.alive);
     if (!victim.alive && living.length) victim = living.sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
+    const beforeLife = hero.life;
     const lives = foes.map(f => f.life);
     const prior = foes.map(lean);
     const winding = foes.map(f => f.action?.name === 'slam' && f.action.events.some(event => !event.done));
@@ -183,6 +216,11 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (hurt < 0) beforeHead = heroHead();
     }
     await lab.step(1, () => input);
+    if (reversal) {
+      if (hero.life < beforeLife) incoming.push(i);
+      const { hips, head, handL, handR } = lab.joints;
+      trace.push([hips, head, handL, handR, lab.joints.root].map(j => j.getWorldPosition(new Vec3())));
+    }
     const yaw = hero.facing - previousYaw;
     if (reversal && hits.length === 2) {
       if (i === hits[1] + 1) {
@@ -363,6 +401,19 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
   report.push('pre-contact swing / final 65 ms (m) ' + attempts.join(', '));
   if (reversal) report.push('turn between blows 2 and 3 ' + Math.round(turned * 180 / Math.PI) + '°');
+  if (reversal && hits.length < 6) problems.push('missing second reversal');
+  if (reversal && hits.length >= 6) {
+    const flow = turnContinuity(trace, hits, incoming, factor);
+    report.push('turn midpoint error ' + flow.text + ', received hits at ' + incoming.join('/') + 'f');
+    if (flow.fault) problems.push('abrupt turn ' + flow.text);
+    if (options.canary) {
+      const i = hits[1] + 7 * factor;
+      const broken = trace.slice();
+      broken[i] = trace[i].map(p => p.clone());
+      broken[i][2].y += 0.25;
+      if (!turnContinuity(broken, hits, incoming, factor).fault) problems.push('missed one-frame hand pop');
+    }
+  }
   if (reversal) report.push('head drop / lateral step / hand span (cm) '
     + [drop, travelAcross, open].map(m => Math.round(m * 100)).join('/'));
   if (mace || dual) {

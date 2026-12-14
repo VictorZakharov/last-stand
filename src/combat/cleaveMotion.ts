@@ -115,6 +115,21 @@ export function strideSpeed(s: Stride, t: number, room: number, top: number): nu
   return clamp(want + 6 * (room - (s.distance - at)), 0, top);
 }
 
+/** Carry the entry rate into the windup and the strike rate out of it.
+ *  A direct switch to the short recovery clock at contact accelerated
+ *  the chest and both wrists together. Match slopes at both joins. */
+export function sweepTime(t: number, start: number, phase: number, hit: number, end: number): number {
+  const wind = Math.max(0.001, hit - start);
+  const rate = (1 - phase) / wind;
+  if (t < hit) {
+    const u = clamp((t - start) / wind, 0, 1);
+    const entry = Math.min(2.5, 2 * rate);
+    return phase + u * (1 - phase) + (entry - rate) * wind * u * (1 - u) ** 2;
+  }
+  const out = Math.max(0.001, end - hit), u = clamp((t - hit) / out, 0, 1);
+  return 1 + u + (Math.min(2, rate * out) - 1) * u * (1 - u) ** 2;
+}
+
 /** Pose time runs from the old follow-through, across any intermediate
  *  strides, into the final plant. Only the edge catches on contact. */
 export function cleaveBeat(move: CleaveMove, t: number, hit: number, end: number, lead: number, next: number): CleaveBeat {

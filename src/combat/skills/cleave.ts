@@ -4,7 +4,7 @@ import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { CLEAVE, CLEAVE_STAGGER, POISE, PVP } from '../../data/balance';
 import { BRAKE } from '../../entities/movement';
-import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
+import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, sweepTime, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { dazeEnemy, hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
@@ -255,11 +255,6 @@ function stepThrough(p: Player, swing: Swing, foe: Enemy, angle: number, goal: V
       sweepAt: close ? G.time : undefined, radius: close ? 0.245 : p.vel.length() > 1.2 || gap > 3 ? 0 : 0.105 };
   }
   if (!step || G.dt <= 0) return false;
-  // Carry the old release straight into this strike. Once the new cast
-  // exists, its hit time owns the rest, including any hit slowdown.
-  if (!c.fired && step.sweepAt !== undefined && !swing.sweep && swing.side === step.side && c.form !== DRIVE) {
-    swing.sweep = { side: step.side, start: c.t, phase: Math.min(0.48, (G.time - step.sweepAt) / 0.4) };
-  }
   // Don't switch shoulders at the antipode when the first step itself
   // moves the target across the seam.
   if (step.radius && remaining * step.side < -2.75) remaining += step.side * Math.PI * 2;
@@ -511,13 +506,20 @@ const skill: InstantSkill = {
         const turn = turns.get(player);
         const step = turn?.at === G.time ? turn.step : undefined;
         if (step) action.cleave.pivot = step;
-        if (step?.sweepAt !== undefined && c.fired) {
-          action.cleave.sweep = { side: step.side, t: Math.min(0.48, (G.time - step.sweepAt) / 0.4) };
-        } else if (swing?.sweep) {
+        // A queued cut poses at t=0 in the *same* tick that finished
+        // the release. Waiting for its first pursue() lost one frame
+        // of the pass and sent both arms back to the ordinary guard.
+        if (step?.sweepAt !== undefined && swing) {
+          const phase = Math.min(0.48, (G.time - step.sweepAt) / 0.4);
+          if (c.fired) action.cleave.sweep = { side: step.side, t: phase };
+          else if (swing.foe === step.foe && swing.side === step.side && c.form !== DRIVE) {
+            swing.sweep ??= { side: step.side, start: c.t, phase };
+            action.cleave.next = turnTo(player, bearing(player, step.foe.pos));
+          }
+        }
+        if (!action.cleave.sweep && swing?.sweep) {
           const { side, start, phase } = swing.sweep;
-          const t = c.t >= c.fireAt ? action.cleave.beat
-            : phase + (1 - phase) * (c.t - start) / Math.max(0.001, c.fireAt - start);
-          action.cleave.sweep = { side, t };
+          action.cleave.sweep = { side, t: sweepTime(c.t, start, phase, c.fireAt, c.dur) };
         }
         if (!c.fired && !c.replay && c.t >= c.fireAt) {
           // Check the striking hand alone in a pair. Freezing both

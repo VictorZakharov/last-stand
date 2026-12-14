@@ -194,13 +194,13 @@ const sweep: Keys[] = tracks.map((_, i) => fan.map(row => [row[0], row[i + 1]] a
 // knees extend. No key at the end of the old cast. Same columns as fan.
 const lowTurn = [
   [0,     0.43,  0.10, 0.08, 0.06,  -0.13, 0.19, 0.43,  0.47, 0.91,   0.46, 0.16, 0.26,  1.06, 0.85],
-  [0.25,  0.24, -0.24, 0.32, 0.19,  -0.38, 0.04, 0.38, -0.80, 0.48,   0.53, 0.10, 0.24,  1.32, 0.34],
-  [0.48, -0.19, -0.42, 0.54, 0.32,  -0.62,-0.19, 0.08, -1.85, 0.12,   0.41, 0.08, 0.43,  0.84, 0.27],
-  [0.69, -0.65, -0.32, 0.43, 0.30,  -0.57,-0.32, 0.13, -1.66,-0.07,   0.24, 0.24, 0.37, -0.18, 0.92],
-  [0.84, -0.57, -0.14, 0.29, 0.22,  -0.47,-0.31, 0.35, -1.14,-0.22,   0.41, 0.26, 0.26,  0.43, 1.06],
+  [0.25,  0.23, -0.13, 0.22, 0.13,  -0.31, 0.11, 0.40, -0.46, 0.65,   0.51, 0.14, 0.24,  1.27, 0.50],
+  [0.48, -0.16, -0.35, 0.47, 0.28,  -0.59,-0.14, 0.16, -1.62, 0.16,   0.44, 0.07, 0.39,  0.92, 0.38],
+  [0.64, -0.48, -0.34, 0.45, 0.30,  -0.61,-0.29, 0.13, -1.75,-0.06,   0.33, 0.15, 0.42,  0.53, 0.66],
+  [0.80, -0.42, -0.19, 0.34, 0.24,  -0.50,-0.32, 0.30, -1.30,-0.18,   0.36, 0.23, 0.33,  0.59, 0.87],
   [1,     0.09,  0.14, 0.17, 0.12,  -0.14,-0.03, 0.62,  0.06, 0.29,   0.58, 0.13, 0.09,  1.42, 0.53],
-  [1.26,  0.57,  0.24, 0.11, 0.08,   0.04, 0.29, 0.44,  1.04, 0.75,   0.44,-0.09, 0.28,  1.07, 0.17],
-  [1.58,  0.65,  0.17, 0.14, 0.09,  -0.06, 0.30, 0.35,  0.89, 1.05,   0.43,-0.13, 0.32,  0.69, 0.26],
+  [1.26,  0.48,  0.21, 0.13, 0.09,   0.03, 0.22, 0.46,  0.89, 0.68,   0.50,-0.05, 0.22,  1.24, 0.21],
+  [1.58,  0.45,  0.16, 0.14, 0.09,  -0.04, 0.28, 0.37,  0.91, 0.99,   0.42,-0.12, 0.31,  0.73, 0.23],
 ];
 const low: Keys[] = tracks.map((_, i) => lowTurn.map(row => [row[0], row[i + 1]] as const));
 
@@ -211,8 +211,54 @@ export class PairedCut {
   private sign = 1;
   private from = 0;
   private mirror = 1;
+  // Two successive damped stages. A discontinuity in the target feeds
+  // the first stage, leaving the second to change velocity gradually.
+  private readonly target = new Float64Array(21);
+  private readonly carry = new Float64Array(21);
+  private ready = false;
+  private recovering = false;
+
+  /** Keep a little of the preceding pose while changing guard. Follow
+   *  the actual targets through the cast boundary, before arm and leg
+   *  IK. Release the lag before the strike so the hit stays on time. */
+  follow(j: Joints, frame: CleaveBeat, right: CutGrip, left: CutGrip, dt: number): void {
+    const u = frame.sweep?.t;
+    // Keep the follow-through moving into the *next* windup. Catching
+    // the guard just before that boundary compressed it to one frame.
+    if (u !== undefined) this.recovering = u > 1;
+    else if (frame.beat >= 0.68) this.recovering = false;
+    let lag = 0;
+    if (this.ready && this.recovering) {
+      lag = 0.031 * (u === undefined ? 1 - ease(frame.beat, 0, 0.68) : ease(u, 1, 1.23));
+    } else if (this.ready && u !== undefined) {
+      lag = 0.021 * (1 - ease(u, 0.44, 0.91)) * ease(u, 0, 0.1);
+    }
+    const k = lag > 0 ? Math.exp(-dt / lag) : 0;
+    const { target, carry } = this;
+    let i = 0;
+    const follow = (v: number) => {
+      target[i] = lerp(v, target[i], k);
+      const value = lerp(target[i], carry[i], k);
+      carry[i++] = value;
+      return value;
+    };
+    const vector = (v: Vec3) => v.set(follow(v.x), follow(v.y), follow(v.z));
+    vector(j.body.position);
+    j.hips.rotation.y = follow(j.hips.rotation.y);
+    j.spine.rotation.x = follow(j.spine.rotation.x);
+    j.spine.rotation.y = follow(j.spine.rotation.y);
+    j.chest.rotation.y = follow(j.chest.rotation.y);
+    j.chest.rotation.z = follow(j.chest.rotation.z);
+    j.neck.rotation.y = follow(j.neck.rotation.y);
+    vector(right.at);
+    vector(right.dir).normalize();
+    vector(left.at);
+    vector(left.dir).normalize();
+    this.ready = true;
+  }
 
   begin(frame: CleaveBeat, linked: boolean): void {
+    if (!linked) this.ready = this.recovering = false;
     const { move } = frame;
     const start = move.cut === 'overhead' ? 4 : move.from && !move.from.high ? 2 : 0;
     const sign = start === 2 ? -move.side : move.side;
@@ -241,7 +287,7 @@ export class PairedCut {
       return weight === 1 ? target : lerp(flip * curve(tracks[swap], from + t), target, weight);
     };
     const pass = frame.sweep, u = pass?.t ?? 0, way = pass?.side ?? 1;
-    const blend = ease(u, 0, 0.31) * (1 - ease(u, 1.15, 1.65));
+    const blend = ease(u, 0, 0.38) * (1 - ease(u, 1.04, 1.7));
     const yaw = (lead: number) => {
       const normal = (1 - turning) * sign * at(0, beat + lead, 0, mirror) * 1.08
         + arc * curve(sweep[0], beat + lead);
@@ -259,7 +305,11 @@ export class PairedCut {
     j.chest.rotation.z += bank;
     j.neck.rotation.y -= 0.73 * (hip + shoulder + sign * coil);
     j.neck.rotation.x -= bend * 0.6;
-    j.body.position.x += (yaw(0.1) * 0.21 + sign * coil * 0.34) * brace;
+    // Let the shoulders finish across the body while the belt settles
+    // over the new support. Following the full fan here threw the hips
+    // sideways just as the next arm started to rise.
+    const shift = 0.21 - 0.13 * ease(u, 0.93, 1.35) * (1 - ease(u, 1.62, 2));
+    j.body.position.x += (yaw(0.1) * shift + sign * coil * 0.34) * brace;
     const sink = cross ? 0.08 * counter : start === 2 ? 0.085 * load : 0;
     j.body.position.y -= lerp((lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace, curve(low[3], u), blend);
     j.body.position.z += bend * lerp(0.78 * brace, 0.34, blend);
@@ -282,12 +332,12 @@ export class PairedCut {
       };
       // On a run the hands trade height with the stride. They open
       // apart before the crossing finish, one elbow leading the other.
-      const swing = travel * arm * Math.sin(phase);
+      const swing = travel * arm * Math.sin(phase) * (1 - blend);
       const open = cross ? ease(beat, 0, 0.51) * (1 - ease(beat, 0.51, 1)) : 0;
       // Alternate a high outside guard with a trailing low blade. The
       // return's spare hand scoops up into the next overhead windup.
-      const wheel = !lead && !wide && !cross ? counter * (start === 2 ? 0.38 : -1) : 0;
-      const lift = !lead && wide ? 0.16 * Math.sin(Math.PI * beat) * counter : 0;
+      const wheel = !lead && !wide && !cross ? counter * (start === 2 ? 0.38 : -1) * (1 - blend) : 0;
+      const lift = !lead && wide ? 0.16 * Math.sin(Math.PI * beat) * counter * (1 - blend) : 0;
       grip.set(part(0, true) + arm * (0.17 * open + 0.07 * Math.abs(wheel)),
         part(1) + 0.11 * swing + 0.19 * wheel + lift, part(2) - open * 0.13 + 0.08 * swing,
         part(3, true) + arm * (open * 0.78 + 0.49 * Math.abs(wheel)),
