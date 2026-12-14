@@ -94,7 +94,7 @@ export function build(group: Node): Room {
   // (the chess table's top a wood of its own, a fine grain and a faint relief: in the boards' and the rim's, a texel a
   // centimetre and more seen from a seat, its grain stood in steps that shimmered as the view moved, "textures
   // z-fighting", Victor's review)
-  const chessTop = new LitMaterial({ ...pbrMaterialMaps(wood(), 3, 0.35), color: 0xffe2bc, roughness: 0.6 });
+  const chessTop = new LitMaterial({ ...pbrMaterialMaps(wood(), 3, 0.2), color: 0xd9b28b, roughness: 1.7 });
   /** a table in the tavern's wood: its top a hair over the rim, at the height the cups stand */
   const inn = (x: number, z: number, w: number, d: number, round = false, top = worn): void => {
     table(g, T, x, z, w, d, obstacles, TOP - WORN, round);
@@ -201,7 +201,7 @@ export function build(group: Node): Room {
   const [cx, cz] = [0.3 + Math.cos(candleAt) * CHESS_CANDLE, -0.2 + Math.sin(candleAt) * CHESS_CANDLE];
   // (finer than the room's, seen a foot off from the stools, its light higher over it: "cup need better work/more
   // detail", Kenneth's of it)
-  heldCandle(g, M, cx, TOP, cz, 0.16, { ...CANDLE, color: 0xffc683, intensity: 2.5 }, -CHESS_WHITE, true);
+  heldCandle(g, M, cx, TOP, cz, 0.16, { ...CANDLE, color: 0xffd6a0, intensity: 1.5 }, -CHESS_WHITE, true);
   TOP_THINGS.push({ x: cx, z: cz, room: HELD_CANDLE_ROOM }, { x: 0.3, z: -0.2, room: CHESS_BOARD_ROOM },
     ...takenSpots().map((at) => ({ ...at, room: CHESS_TAKEN_ROOM })));
   // --- barrels by the door, the party board beside it ---

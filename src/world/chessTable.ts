@@ -255,7 +255,7 @@ function boardOf(board: Node): void {
   if (!skin) {
     // A pale specular reflection washed out the dark half of the pattern
     // nearest the lamp. Tint the reflection with the stain of the veneer.
-    walnut.metalness = 0.78;
+    walnut.metalness = 0.38;
     walnut.envMapIntensity = 0.08;
   }
   const frame = skin?.frame ?? chessWood(WOODS.frame);

@@ -4,27 +4,27 @@
 // "Chess pieces are lame, especially knights, too big. Too sparkling"). From above: the pawn a ball, the rook a ring of
 // battlements round a hollow top, the knight a horse's head with its mane down its back, the bishop a mitre with its
 // slit, the queen a coronet of points round a ball, the king a cross. From the side the heights step up, pawn to king,
-// the king about 1.7 squares tall as a tournament set's is, and each base fills a little over half its square, so
+// the king about two squares tall as a tournament set's is, and each base fills a little over half its square, so
 // neighbours stand well apart.
 // Turned as a real set is (Kenneth, of the third: "Chess pieces need more detail as well please"; of its woods, "too
 // shiny right now": they read as smooth plastic): each foot a plinth, a cushion and a bead, each stem a ring part way
-// up and a collar of two discs under its head; the knight carved and not cut out flat, its mane a serrated ridge down
+// up and a collar of two discs under its head; the knight carved and not cut out flat, its mane swept locks down
 // its neck and its ears pricked; the rook's battlements with real gaps between them; the bishop's slit a fine cut
 // across its mitre. Their woods are boxwood and ebony with a waxed and not a polished finish, and grained: the bow's
 // fine straight grain (`bowWood`, core/pbr.ts) up each piece as a turner's blank runs, tinted (in the curios' ivory,
 // and in the plain colours after it, the room's candle and firelight went white and bloomed, and nothing told them
 // for wood). The table's board is cut from the same grain (`chessWood`).
-import { floats, Geometry, LitMaterial, Node, Outline, Vec2, type Material } from '../engine/api/index.ts';
+import { floats, Geometry, LitMaterial, Node, Outline, Vec2 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { bowWood, pbrMaterialMaps } from '../core/textures';
 import { part } from './decorKit';
 import { woodTint } from './woodTint';
 import { chessSkin } from './chessSkins';
+import { knightHead } from './chessKnight';
 import { glassPiece } from './chessGlass';
 import type { Kind } from '../chess/rules';
 
-/** sides a turned piece is made of round: a pawn's, and the others' (wider and taller, their facets the plainer:
- *  the set's 32 are 57.5k triangles, its profiles turned finer, against 30k before) */
+/** More sides for the wider turned pieces. */
 const ROUND = { pawn: 22, piece: 24 } as const;
 /** The king's 31 mm foot fills two thirds of a 46 mm square. */
 export const PIECE_SIZE = 1;
@@ -32,14 +32,9 @@ export const PIECE_SIZE = 1;
  *  a millimetre or so apart on a foot (core/pbr.ts `bowWood`), as boxwood's and ebony's close grain is */
 const GRAIN = 0.07;
 
-/**
- * The finish every wood of the table's has: waxed, not lacquered. `piece` and `board` multiply the grain's own
- * roughness, the bow's lacquer's 0.38 to 0.52, so a piece lands at 0.5 to 0.7 and the board at 0.57 to 0.78 (the
- * engine clamps it at 1): the earlywood a soft sheen and the latewood duller, nothing a mirror a candle's glint
- * blooms off (the old frame's rosewood was 0.38 rough, giving back its surroundings 1.2 times over: "too shiny").
- * `env` how much of its surroundings it gives back, `relief` how deep the grain's lines are cut.
- */
-const WAX = { piece: 1.28, board: 1.75, env: 0.24, relief: 0.28 } as const;
+// The grain map runs from 0.38 to 0.52. Bring its smoothest fibres up to
+// a satin finish on the pieces and nearly matte on the playing surface.
+const WAX = { piece: 1.91, board: 2.4, env: 0.075, relief: 0.16 } as const;
 
 /** the grain the table's woods are tinted from: the bow's maps at the repeat the ranger's bow and every room's door
  *  take them (world/doorLook.ts), so neither the set nor the board makes a texture (or a kind of material) of its
@@ -61,9 +56,9 @@ function chessWoods() {
     boxwood = chessWood(0xfff4d9, WAX.piece);
     // Pale end grain catches the fill even on the side away from the candle.
     boxwood.emissive.setHex(0xfff2e4);
-    boxwood.emissiveIntensity = 0.065;
+    boxwood.emissiveIntensity = 0.025;
   }
-  return { light: boxwood, dark: chessWood(0x28191a, WAX.piece) };
+  return { light: boxwood, dark: chessWood(0x241719, WAX.piece) };
 }
 
 /** A point of a profile: (radius, height) from the middle of the foot up, or (forward, up) of a cut outline (m). */
@@ -108,7 +103,7 @@ const collar = (stem: number, r: number, r2: number, neck: number, y: number): P
  *  as `deep` past that point (a Staunton bishop's: about half way through), its edge `proud` of the surface */
 const MITRE = {
   r: 0.0078, tall: 1.5, y: 0.0525, point: 0.22,
-  slit: { wide: 0.0011, slope: 0.85, rise: 0.25, up: 0.0022, out: 0.0016, deep: 0.0016, proud: 0.00022 },
+  slit: { wide: 0.0016, slope: 0.85, rise: 0.25, up: 0.0022, out: 0.0016, deep: 0.0016, proud: 0.00022 },
 } as const;
 
 /** The bishop's mitre: an egg 0.78 cm round and half again as tall about 5.25 cm up, drawn in to a point at its top
@@ -159,48 +154,12 @@ const BODY: Record<Kind, readonly Pt[]> = {
 const MERLON = { n: 6, inner: 0.0081, outer: 0.0121, base: 0.0455, high: 0.0051, fill: 0.6 } as const;
 /** the queen's coronet: how many points, on what radius, their foot's height, each a cone `wide` round and `high`
  *  tall, a bead `bead` round on its tip (eight beads 2.4 mm round before, read as a ring of marbles) */
-const CORONET = { n: 10, r: 0.0101, y: 0.0662, wide: 0.0013, high: 0.004, bead: 0.001 } as const;
+const CORONET = { n: 8, r: 0.0097, y: 0.066, wide: 0.00265, high: 0.0065, bead: 0.00145 } as const;
 /** the king's cross, a cross pattée: its middle's height, how far its arms reach up, down and to each side, how wide
  *  they are at the middle and at their ends, how thick it is and its edges' round (two square bars 3.6 mm thick
  *  before) */
-const CROSS = { y: 0.0866, up: 0.0077, down: 0.009, side: 0.0059, waist: 0.0012, end: 0.0021, thick: 0.0022,
+const CROSS = { y: 0.0866, up: 0.0077, down: 0.009, side: 0.0072, waist: 0.0016, end: 0.0028, thick: 0.0031,
   ease: 0.0003 } as const;
-
-/** The knight's head and neck in profile, (forward, up) from its base's top, as it faces +z (m): the crest of the
- *  neck arching up to the poll (its ears stand on it, `HORSE_EARS`), the forelock and the brow, the long face down to
- *  the muzzle, the nostril's flare, the mouth and the chin, the jaw's round and the throat, and the chest swelling
- *  forward down to the base. */
-const HORSE: readonly Pt[] = [
-  [-0.011, 0], [-0.0119, 0.007], [-0.0116, 0.016], [-0.0102, 0.0255], [-0.008, 0.034], [-0.0055, 0.0405],
-  // (the poll and the forelock, the brow, and the face's line down to the nose)
-  [-0.0035, 0.0452], [-0.0012, 0.0478], [0.0012, 0.0474], [0.003, 0.0458], [0.0055, 0.042], [0.0098, 0.0362],
-  [0.0136, 0.0304], [0.0158, 0.0266],
-  // (the muzzle's end, the nostril's flare, the mouth and the chin)
-  [0.0168, 0.0236], [0.0163, 0.0212], [0.0146, 0.0204], [0.0129, 0.0203], [0.0119, 0.0195], [0.01, 0.0188],
-  // (under the jaw, its round back up to the throat, and the throat and the chest down to the base: each notch
-  // eased, as the head's rounding folds over itself in a sharp one)
-  [0.0076, 0.0192], [0.0062, 0.02], [0.005, 0.0207], [0.004, 0.0205], [0.0035, 0.0195], [0.0036, 0.018],
-  [0.0048, 0.015], [0.0075, 0.0085],
-  [0.0098, 0.0035], [0.0102, 0],
-];
-/** how the head is stood up from its profile: its flat sides `depth` apart, each rounded off over `bevel` (out to the
- *  profile, `size` past it) in `steps` (cut out flat with a thin bevel, the head read from the seat as a board on
- *  edge: rounded so, it reads carved) */
-const HORSE_CUT = { depth: 0.014, bevel: 0.0034, size: 0.0018, steps: 4 } as const;
-/** how its thickness changes over the profile, as shares of its neck's: thinner toward the muzzle and up at the
- *  poll, swelling at the cheeks (`cheek`: its middle (forward, up), how far it reaches and how much it swells) */
-const HORSE_THIN = { muzzle: 0.38, poll: 0.22, cheek: { u: 0.004, v: 0.029, reach: 0.006, swell: 0.08 } } as const;
-/** the eye and the nostril: where on the profile (forward, up) and how big */
-const HORSE_EYE = { u: 0.006, v: 0.0378, r: 0.0011 } as const;
-const HORSE_NOSTRIL = { u: 0.0152, v: 0.0234, r: 0.0008 } as const;
-/** the ears: where on the profile (forward, up: their middles), how far each is out to its side, how round at the foot
- *  and how tall, and how far they lean forward and out (rad); one ear in the profile before, its point a fin */
-const HORSE_EARS = { u: -0.0022, v: 0.0486, apart: 0.0022, r: 0.0014, high: 0.0058, lean: 0.25, splay: 0.2 } as const;
-/** the mane: a ridge down the neck's crest, its edge cut into `locks` (a notch every other), from `from` to `to` of
- *  the crest's length up it, standing `out` past the crest's line (`notch` at a notch: the neck's rounding stands
- *  `HORSE_CUT.size` past it, so a lock is 1.2 mm proud of the neck and a notch 0.4), set `into` the neck, `wide`
- *  across */
-const HORSE_MANE = { locks: 24, from: 0.06, to: 0.97, out: 0.0027, notch: 0.0019, into: 0.0018, wide: 0.004 } as const;
 
 /** how many pieces have been made: each turned from its own place in the grain, so no two of a kind match */
 let made = 0;
@@ -211,6 +170,8 @@ export function chessPiece(k: Kind, white: boolean): Node {
   const W = skin ? { light: skin.white, dark: skin.black } : chessWoods();
   const mat = white ? W.light : W.dark;
   const cut = white ? W.dark : W.light;
+  const inset = skin?.jewels?.[white ? 0 : 1] ?? (white ? W.dark : skin?.trim ?? W.light);
+  const band = skin?.trim ?? chessWood(white ? 0xa66b3e : 0xa17142);
   const at = new Node();
   at.scale.setScalar(PIECE_SIZE);
   if (skin?.clear) {
@@ -230,23 +191,45 @@ export function chessPiece(k: Kind, white: boolean): Node {
         [0, 0.0042, side * (radius - 0.0012)]);
     }
   }
+  // Cut a second line under the head, picking out the narrow neck in shadow.
+  const [rim, height] = {
+    p: [0.00876, 0.0246], r: [0.01226, 0.039], n: [0.01159, 0.0094],
+    b: [0.00978, 0.0376], q: [0.01058, 0.0452], k: [0.0112, 0.05],
+  }[k];
+  part(at, turnedWood(ring(rim - 0.0008, rim, height), ROUND.piece, grain), band);
   if (k === 'r') {
+    // Recessed parapet floor and tall narrow windows under each merlon.
+    part(at, shapes.cylinder(0.0081, 0.0081, 0.00045, 24), band, [0, 0.042, 0]);
     const pitch = (Math.PI * 2) / MERLON.n, half = (pitch * MERLON.fill) / 2;
     for (let i = 0; i < MERLON.n; i++) {
       const a = i * pitch;
+      part(at, shapes.sphere(0.001, 8, 5).scale(1.05, 3.4, 0.56), band,
+        [0.009 * Math.sin(a), 0.023, 0.009 * Math.cos(a)], [0, a, 0]);
       part(at, arcBlock(MERLON.inner, MERLON.outer, MERLON.base, MERLON.base + MERLON.high, a - half, a + half, 3,
         grain), mat);
     }
-  } else if (k === 'n') knightHead(at, mat, cut, grain);
-  else if (k === 'b') part(at, mitreSlit(grain), cut);
-  else if (k === 'q') {
+  } else if (k === 'n') {
+    // The mane dominates the near rank. Keep Odo's gold and silver distinct
+    // even when just the back of a knight is visible.
+    knightHead(at, mat, skin?.jewels ? mat : chessWood(white ? 0xd2aa78 : 0x53301e), inset);
+  } else if (k === 'b') {
+    // Carry the diagonal around to the back so the player can read both mitres.
+    part(at, mitreSlit(grain), inset);
+    part(at, mitreSlit(grain).rotateY(Math.PI), inset);
+  } else if (k === 'q') {
     for (let i = 0; i < CORONET.n; i++) {
       const a = ((i + 0.5) / CORONET.n) * Math.PI * 2, x = Math.sin(a) * CORONET.r, z = Math.cos(a) * CORONET.r;
       part(at, grainUV(shapes.cone(CORONET.wide, CORONET.high, 6), 1, grain), mat,
         [x, CORONET.y + CORONET.high / 2, z]);
-      part(at, grainUV(shapes.sphere(CORONET.bead, 6, 4), 1, grain), skin ? cut : mat, [x, CORONET.y + CORONET.high, z]);
+      part(at, grainUV(shapes.sphere(CORONET.bead, 6, 4), 1, grain), inset, [x, CORONET.y + CORONET.high, z]);
     }
-  } else if (k === 'k') part(at, kingCross(grain), mat);
+  } else if (k === 'k') {
+    part(at, kingCross(grain), mat);
+    for (const s of [-1, 1]) {
+      part(at, asIndexed(shapes.octahedron(0.00225)), inset, [0, CROSS.y, s * 0.0017]);
+    }
+    part(at, turnedWood(ring(0.0104, 0.0115, 0.0719), ROUND.piece, grain), band);
+  }
   return at;
 }
 
@@ -424,125 +407,10 @@ function kingCross(grain: GrainAt): Geometry {
   return asIndexed(grainUV(geo, 1 / GRAIN, grain));
 }
 
-/** How thick across the knight's head is at (forward `u`, up `v`) on its profile, as a share of its neck's foot. */
-const horseThickness = (u: number, v: number): number => {
-  const clamp = (t: number) => Math.min(1, Math.max(0, t)), C = HORSE_THIN.cheek;
-  const cheek = Math.exp(-((u - C.u) ** 2 + (v - C.v) ** 2) / C.reach ** 2);
-  return 1 - HORSE_THIN.muzzle * clamp((u + 0.002) / 0.018) - HORSE_THIN.poll * clamp((v - 0.041) / 0.008)
-    + C.swell * cheek;
-};
-
-/** An unindexed geometry's normals smoothed over every face meeting at a corner (each face weighed by its area): the
- *  knight's head shaded as a carved round and not as the facets it's cut in (its rounding meets its flat sides
- *  square, so no crease is lost). */
-function roundNormals(geo: Geometry): void {
-  const pos = geo.getAttribute('position'), sums = new Map<string, number[]>();
-  const key = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)].map((x) => Math.round(x * 1e6)).join();
-  for (let t = 0; t < pos.count; t += 3) {
-    const p = [t, t + 1, t + 2].map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]);
-    const e = [0, 1, 2].map((j) => p[1][j] - p[0][j]), f = [0, 1, 2].map((j) => p[2][j] - p[0][j]);
-    const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
-    for (let i = t; i < t + 3; i++) {
-      const sum = sums.get(key(i)) ?? [0, 0, 0];
-      sums.set(key(i), [sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]]);
-    }
-  }
-  const normals = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) {
-    const [x, y, z] = sums.get(key(i))!, l = Math.hypot(x, y, z) || 1;
-    normals.set([x / l, y / l, z / l], i * 3);
-  }
-  geo.setAttribute('normal', floats(normals, 3));
-}
-
-/** A Catmull-Rom curve through `points`, each span cut in `cuts`, open (its ends `points`' own). */
-function smooth(points: readonly Pt[], cuts: number): Pt[] {
-  const out: Pt[] = [];
-  const at = (i: number) => points[Math.max(0, Math.min(points.length - 1, i))];
-  for (let i = 0; i < points.length - 1; i++) {
-    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    for (let c = 0; c < cuts; c++) {
-      const t = c / cuts, t2 = t * t, t3 = t2 * t;
-      const f = (k: 0 | 1) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
-        + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3);
-      out.push([f(0), f(1)]);
-    }
-  }
-  out.push(points[points.length - 1]);
-  return out;
-}
-
 /** An outline through `points`, closed. */
 function outlineOf(points: readonly Pt[]): Outline {
   const outline = new Outline();
   points.forEach(([u, v], i) => (i === 0 ? outline.moveTo(u, v) : outline.lineTo(u, v)));
   outline.closePath();
   return outline;
-}
-
-/** The knight's head on its base: its profile smoothed, stood up and rounded off, thinned toward the muzzle and the
- *  poll and swelling at the cheeks; its mane down the crest, its ears on the poll, an eye and a nostril each side
- *  (`cut`). */
-function knightHead(at: Node, mat: Material, cut: Material, grain: GrainAt): void {
-  const C = HORSE_CUT;
-  const geo = shapes.extrude(outlineOf(smooth(HORSE, 2)), {
-    depth: C.depth, bevelEnabled: true, bevelThickness: C.bevel, bevelSize: C.size, bevelSegments: C.steps,
-  });
-  geo.translate(0, 0, -C.depth / 2);
-  // (each point drawn in toward the middle as the head thins there; (x, y) is still the profile's (forward, up))
-  const pos = geo.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) * horseThickness(pos.getX(i), pos.getY(i)));
-  roundNormals(geo);
-  const base = BODY.n[BODY.n.length - 1][1] - 0.0005;
-  // (its profile's forward along +z, its thickness across x)
-  const stood = (g: Geometry) => asIndexed(grainUV(g, 1 / GRAIN, grain)).rotateY(-Math.PI / 2);
-  part(at, stood(geo), mat, [0, base, 0]);
-  part(at, stood(mane()), mat, [0, base, 0]);
-  const E = HORSE_EARS;
-  for (const s of [-1, 1]) {
-    part(at, grainUV(shapes.cone(E.r, E.high, 6), 1, grain), mat, [s * E.apart, base + E.v, E.u],
-      [E.lean, 0, -s * E.splay]);
-  }
-  // (the eye and the nostril set into the side's face, a little sunk)
-  const face = (u: number, v: number) => (C.depth / 2 + C.bevel) * horseThickness(u, v);
-  for (const s of [-1, 1]) {
-    for (const f of [HORSE_EYE, HORSE_NOSTRIL]) {
-      part(at, grainUV(shapes.sphere(f.r, 7, 5), 1, grain), cut, [s * (face(f.u, f.v) - f.r * 0.35), base + f.v, f.u]);
-    }
-  }
-}
-
-/** The knight's mane (`HORSE_MANE`): a ridge along its neck's crest, from the withers up to the poll, its edge cut
- *  into locks; in its profile's (forward, up) and across it, as the head is before it's stood. */
-function mane(): Geometry {
-  const M = HORSE_MANE;
-  const crest = smooth(HORSE.slice(0, 8), 4);
-  // (the crest by its length; a point and its outward normal (away from the face) at a share of it)
-  const lengths = [0];
-  for (let i = 1; i < crest.length; i++) {
-    lengths.push(lengths[i - 1] + Math.hypot(crest[i][0] - crest[i - 1][0], crest[i][1] - crest[i - 1][1]));
-  }
-  const total = lengths[lengths.length - 1];
-  const along = (share: number): { p: Pt; n: Pt } => {
-    const s = share * total;
-    let i = 1;
-    while (i < crest.length - 1 && lengths[i] < s) i++;
-    const t = (s - lengths[i - 1]) / (lengths[i] - lengths[i - 1]);
-    const [a, b] = [crest[i - 1], crest[i]], du = b[0] - a[0], dv = b[1] - a[1], l = Math.hypot(du, dv);
-    return { p: [a[0] + du * t, a[1] + dv * t], n: [-dv / l, du / l] };
-  };
-  const outer: Pt[] = [], inner: Pt[] = [];
-  for (let i = 0; i <= M.locks; i++) {
-    const { p, n } = along(M.from + ((M.to - M.from) * i) / M.locks);
-    // (its ends drawn in to the neck)
-    const out = (i % 2 ? M.notch : M.out) * Math.min(1, i / 2, (M.locks - i) / 3);
-    outer.push([p[0] + n[0] * out, p[1] + n[1] * out]);
-    inner.push([p[0] - n[0] * M.into, p[1] - n[1] * M.into]);
-  }
-  const geo = shapes.extrude(outlineOf([...outer, ...inner.reverse()]), {
-    depth: M.wide, bevelEnabled: true, bevelThickness: 0.0004, bevelSize: 0.0003, bevelSegments: 1,
-  });
-  geo.translate(0, 0, -M.wide / 2);
-  geo.computeVertexNormals();
-  return geo;
 }

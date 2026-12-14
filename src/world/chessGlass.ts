@@ -29,13 +29,21 @@ export function glassPiece(at: Node, kind: Kind, clear: Material, stain: Materia
     const path = [[0, 12], [8, 15], [10, 22], [6, 30], [8, 36], [12, 36]];
     part(at, shapes.tube(new shapes.CatmullRom3(path.map(([z, y]) => new Vec3(0, (h + y) / 1000, z / 1000))),
       22, 0.0024, 10), clear);
-    bead(stain, h + 36, 3.1, 3, 12);
-    bead(stain, h + 35, 1.5, 1.3, 15).scale.z = 2.1;
+    bead(stain, h + 36, 3.6, 3.4, 12);
+    bead(clear, h + 35, 1.6, 1.2, 16.5).scale.z = 2.1;
     for (const s of [-1, 1]) {
+      bead(clear, h + 36.9, 0.9, 0.9, 13.4).position.x = s * 0.003;
       const wing = bead(clear, h + 15, 3.5, 5.4, -3);
       wing.position.x = s * 0.006;
       wing.scale.z = 3.4;
       wing.rotation.x = 0.38;
+      // Trails of coloured glass combed through the raised wing.
+      for (let i = 0; i < 3; i++) {
+        const plume = bead(stain, h + 13.5 + 2.4 * i, 1.25, 1.15, -5 - i);
+        plume.position.x = s * (0.0089 - i * 0.00045);
+        plume.scale.z = 7;
+        plume.rotation.x = 0.25 + 0.17 * i;
+      }
     }
   } else if (kind === 'r') {
     turn(clear, [[0, h], [7, h], [9, h + 2], [11, h + 10], [10, h + 13], [8, h + 14], [0, h + 14]]);
