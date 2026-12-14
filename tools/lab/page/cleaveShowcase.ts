@@ -100,6 +100,10 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   bindKnown('cleave');
   const reversal = options.turns && dual && !options.receive;
   let previousYaw = hero.facing, turned = 0;
+  // A turning camera or a new wrist path can disguise a stationary,
+  // upright spin. Measure the visible rig during the live rear switch.
+  const entry = new Vec3(), across = new Vec3();
+  let head = 0, drop = 0, travelAcross = 0, open = 0;
   const pack = options.receive ? [[mace ? 7.6 : 6.38, 0]]
     : reversal ? [[9.5, 0], [0.5, 0], [14, 0]]
     : dual ? [[10, 0], [11, -2], [12, 2], [2, 0], [1, -2], [14, 0]]
@@ -180,7 +184,20 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     }
     await lab.step(1, () => input);
     const yaw = hero.facing - previousYaw;
-    if (reversal && hits.length === 2) turned += Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    if (reversal && hits.length === 2) {
+      if (i === hits[1] + 1) {
+        entry.copy(hero.pos);
+        across.set(Math.cos(previousYaw), 0, -Math.sin(previousYaw));
+        head = heroHead().y;
+      }
+      turned += Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      if (Math.abs(turned) > 0.35 && Math.abs(turned) < 2.55) {
+        drop = Math.max(drop, head - heroHead().y);
+        travelAcross = Math.max(travelAcross, hero.pos.clone().sub(entry).dot(across) * Math.sign(turned));
+        const { handL, handR } = lab.joints;
+        open = Math.max(open, handL.getWorldPosition(new Vec3()).distanceTo(handR.getWorldPosition(new Vec3())));
+      }
+    }
     previousYaw = hero.facing;
     const active = hero.casting;
     if (!active || c !== active) wind.length = 0;
@@ -295,6 +312,13 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const problems = hits.length < (options.receive && dual ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
   problems.push(...faults.values());
   if (reversal && Math.abs(turned) < 2.6) problems.push('missing rear switch');
+  if (reversal) {
+    const lowPass = (sink: number, step: number, span: number) => sink >= 0.24 && step >= 0.16 && span >= 0.78;
+    if (!lowPass(drop, travelAcross, open)) problems.push('missing low turn');
+    if (options.canary && (lowPass(0, 0.3, 1) || lowPass(0.4, 0, 1) || lowPass(0.4, 0.3, 0.3))) {
+      problems.push('missed upright, pinned or closed turn');
+    }
+  }
   if (travel.length !== hits.length || finish.some(m => m < 0.18)
     || travel.some(m => m < (dual ? 0.46 : heavy && !mace ? 0.85 : 0.62))) {
     problems.push('damage without a swing');
@@ -339,6 +363,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
   report.push('pre-contact swing / final 65 ms (m) ' + attempts.join(', '));
   if (reversal) report.push('turn between blows 2 and 3 ' + Math.round(turned * 180 / Math.PI) + '°');
+  if (reversal) report.push('head drop / lateral step / hand span (cm) '
+    + [drop, travelAcross, open].map(m => Math.round(m * 100)).join('/'));
   if (mace || dual) {
     report.push('lean carried into next hit (deg) ' + carry.map(v => (Math.asin(v) * 180 / Math.PI).toFixed(2)).join('/'));
     report.push('arc alignment ' + directions.map(r => r.toFixed(2)).join('/')

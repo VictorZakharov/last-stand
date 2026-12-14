@@ -25,6 +25,8 @@ export interface CleavePivot {
 }
 export interface CleaveBeat {
   pivot?: CleavePivot;
+  /** Close paired turn, from leaving the old foe through the next hit at 1. */
+  sweep?: { side: number; t: number };
   move: CleaveMove;
   /** Gather 0..1, contact at 1, release 1..2. */
   beat: number;

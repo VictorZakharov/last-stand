@@ -40,6 +40,7 @@ interface Swing {
   path?: SwingPath;
   crossing?: SwingPath;
   confirmed?: boolean;
+  sweep?: { side: number; start: number; phase: number };
 }
 const swings = new WeakMap<object, Swing>();
 const balance = new WeakMap<Enemy, Poise>();
@@ -65,6 +66,7 @@ const STEP_CONE = 0.55;
 // windup. Carry angular velocity across that boundary, even on a reversal.
 const TURN_RATE = 11.2, TURN_ACCEL = 118, PUSH_ANGLE = 0.6;
 interface Step extends CleavePivot {
+  sweepAt?: number;
   foe: Enemy;
   start: number;
   arc: number;
@@ -244,10 +246,20 @@ function stepThrough(p: Player, swing: Swing, foe: Enemy, angle: number, goal: V
   if (!step && Math.abs(remaining) > 2.4 && (c.fired || c.fireAt - c.t > 0.18)) {
     const side = Math.sign(remaining);
     const carry = side === (c.fired ? swing.side : c.motion?.from?.side);
+    const gap = gapTo(p, foe);
+    // Pick this step on release or at the start of a planned reversal.
+    // A late pointer change has already committed the foot to a stride.
+    const planned = c.motion?.cut === 'reverse' && swing.side === side && c.t <= G.dt;
+    const close = p.weaponStyle === 'dual' && gap < 4 && (c.fired || planned);
     step = { foe, side, carry, phase: 0, angle: 0, weight: 0, start: p.facing, arc: Math.abs(remaining),
-      radius: p.vel.length() > 1.2 || gapTo(p, foe) > 3 ? 0 : 0.105 };
+      sweepAt: close ? G.time : undefined, radius: close ? 0.245 : p.vel.length() > 1.2 || gap > 3 ? 0 : 0.105 };
   }
   if (!step || G.dt <= 0) return false;
+  // Carry the old release straight into this strike. Once the new cast
+  // exists, its hit time owns the rest, including any hit slowdown.
+  if (!c.fired && step.sweepAt !== undefined && !swing.sweep && swing.side === step.side && c.form !== DRIVE) {
+    swing.sweep = { side: step.side, start: c.t, phase: Math.min(0.48, (G.time - step.sweepAt) / 0.4) };
+  }
   // Don't switch shoulders at the antipode when the first step itself
   // moves the target across the seam.
   if (step.radius && remaining * step.side < -2.75) remaining += step.side * Math.PI * 2;
@@ -263,7 +275,7 @@ function stepThrough(p: Player, swing: Swing, foe: Enemy, angle: number, goal: V
   if (!step.radius || angleBetween(angle, p.facing) <= pushAngle(p)) return false;
   // Lead the velocity easing into the arc. The free boot opens first,
   // then the other leg pushes out on the new heading.
-  const lead = Math.min(Math.PI, swept * 1.64 + 0.83);
+  const lead = Math.min(Math.PI, step.sweepAt !== undefined ? swept + 0.58 : swept * 1.64 + 0.83);
   const across = step.side * step.radius * Math.sin(lead) * TURN_RATE;
   goal.set(Math.cos(step.start) * across, 0, -Math.sin(step.start) * across);
   return true;
@@ -299,7 +311,10 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     foe = next;
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
     foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
-    if (foe !== swing.foe) swing.track = undefined;
+    if (foe !== swing.foe) {
+      swing.track = undefined;
+      swing.sweep = undefined;
+    }
     swing.foe = foe;
     swing.steered = false;
   }
@@ -494,7 +509,16 @@ const skill: InstantSkill = {
       if (!player.eyes) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         const turn = turns.get(player);
-        if (turn?.at === G.time && turn.step) action.cleave.pivot = turn.step;
+        const step = turn?.at === G.time ? turn.step : undefined;
+        if (step) action.cleave.pivot = step;
+        if (step?.sweepAt !== undefined && c.fired) {
+          action.cleave.sweep = { side: step.side, t: Math.min(0.48, (G.time - step.sweepAt) / 0.4) };
+        } else if (swing?.sweep) {
+          const { side, start, phase } = swing.sweep;
+          const t = c.t >= c.fireAt ? action.cleave.beat
+            : phase + (1 - phase) * (c.t - start) / Math.max(0.001, c.fireAt - start);
+          action.cleave.sweep = { side, t };
+        }
         if (!c.fired && !c.replay && c.t >= c.fireAt) {
           // Check the striking hand alone in a pair. Freezing both
           // hands and the chest here makes the trailing blade jump.

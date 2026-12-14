@@ -3290,9 +3290,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
       if (a.cleave && !fp) {
         cleavePose(j, a.cleave, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
-        cutR.gather(pivotSpin, a.cleave.beat, two);
-        if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
-        if (a.cleave.pivot) {
+        if (!a.cleave.sweep) {
+          cutR.gather(pivotSpin, a.cleave.beat, two);
+          if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
+        }
+        if (a.cleave.pivot && !a.cleave.sweep) {
           cutR.turn(a.cleave.pivot, -1, a.cleave.move.style, held?.group.name);
           if (offHeld) cutL.turn(a.cleave.pivot, 1, a.cleave.move.style, offHeld.group.name);
         }
@@ -4048,7 +4050,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // locomotion is still cancelling the old forward momentum.
         j.body.position.x = lerp(j.body.position.x, 0.05 * support + 0.135 * side * Math.cos(step.angle), weight);
         j.body.position.z = lerp(j.body.position.z, 0.135 * Math.sin(step.angle), weight);
-        j.body.position.y -= (step.carry ? 0.047 : 0.09) * weight;
+        if (!raw?.cleave?.sweep) j.body.position.y -= (step.carry ? 0.047 : 0.09) * weight;
         j.spine.rotation.z -= side * weight * 0.09;
       }
       // After the action fade, before the foot solve. The chest gives

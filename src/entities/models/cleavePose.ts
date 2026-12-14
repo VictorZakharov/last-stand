@@ -189,6 +189,21 @@ const fan = [
 ];
 const sweep: Keys[] = tracks.map((_, i) => fan.map(row => [row[0], row[i + 1]] as const));
 
+// A close about-face is a single low pass. The leading shoulder spots
+// the turn, the far arm trails almost horizontally, then rises as the
+// knees extend. No key at the end of the old cast. Same columns as fan.
+const lowTurn = [
+  [0,     0.43,  0.10, 0.08, 0.06,  -0.13, 0.19, 0.43,  0.47, 0.91,   0.46, 0.16, 0.26,  1.06, 0.85],
+  [0.25,  0.24, -0.24, 0.32, 0.19,  -0.38, 0.04, 0.38, -0.80, 0.48,   0.53, 0.10, 0.24,  1.32, 0.34],
+  [0.48, -0.19, -0.42, 0.54, 0.32,  -0.62,-0.19, 0.08, -1.85, 0.12,   0.41, 0.08, 0.43,  0.84, 0.27],
+  [0.69, -0.65, -0.32, 0.43, 0.30,  -0.57,-0.32, 0.13, -1.66,-0.07,   0.24, 0.24, 0.37, -0.18, 0.92],
+  [0.84, -0.57, -0.14, 0.29, 0.22,  -0.47,-0.31, 0.35, -1.14,-0.22,   0.41, 0.26, 0.26,  0.43, 1.06],
+  [1,     0.09,  0.14, 0.17, 0.12,  -0.14,-0.03, 0.62,  0.06, 0.29,   0.58, 0.13, 0.09,  1.42, 0.53],
+  [1.26,  0.57,  0.24, 0.11, 0.08,   0.04, 0.29, 0.44,  1.04, 0.75,   0.44,-0.09, 0.28,  1.07, 0.17],
+  [1.58,  0.65,  0.17, 0.14, 0.09,  -0.06, 0.30, 0.35,  0.89, 1.05,   0.43,-0.13, 0.32,  0.69, 0.26],
+];
+const low: Keys[] = tracks.map((_, i) => lowTurn.map(row => [row[0], row[i + 1]] as const));
+
 // A redirect can repeat a hand or replace the crossing finish with a
 // sweep. Start in the actual outgoing guard in that case, on either side.
 export class PairedCut {
@@ -225,11 +240,17 @@ export class PairedCut {
       const target = curve(tracks[i], start + t);
       return weight === 1 ? target : lerp(flip * curve(tracks[swap], from + t), target, weight);
     };
-    const yaw = (lead: number) => (1 - turning) * sign * at(0, beat + lead, 0, mirror) * 1.08
-      + arc * curve(sweep[0], beat + lead);
+    const pass = frame.sweep, u = pass?.t ?? 0, way = pass?.side ?? 1;
+    const blend = ease(u, 0, 0.31) * (1 - ease(u, 1.15, 1.65));
+    const yaw = (lead: number) => {
+      const normal = (1 - turning) * sign * at(0, beat + lead, 0, mirror) * 1.08
+        + arc * curve(sweep[0], beat + lead);
+      return blend ? lerp(normal, way * curve(low[0], u + 0.4 * lead), blend) : normal;
+    };
     const hip = yaw(0.14) * 0.31 * (1 - speed * 0.6), shoulder = yaw(0.045) * 0.69;
-    const bank = (1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat);
-    const bend = lerp(at(2, beat), curve(sweep[2], beat), turning);
+    const bank = lerp((1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat),
+      way * curve(low[1], u), blend);
+    const bend = lerp(lerp(at(2, beat), curve(sweep[2], beat), turning), curve(low[2], u), blend);
     const brace = 1 - speed * 0.65;
     j.hips.rotation.y += hip + sign * coil * 0.28 * brace;
     j.spine.rotation.y += shoulder * 0.34;
@@ -240,8 +261,8 @@ export class PairedCut {
     j.neck.rotation.x -= bend * 0.6;
     j.body.position.x += (yaw(0.1) * 0.21 + sign * coil * 0.34) * brace;
     const sink = cross ? 0.08 * counter : start === 2 ? 0.085 * load : 0;
-    j.body.position.y -= (lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace;
-    j.body.position.z += bend * 0.78 * brace;
+    j.body.position.y -= lerp((lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace, curve(low[3], u), blend);
+    j.body.position.z += bend * lerp(0.78 * brace, 0.34, blend);
     const hand = (grip: CutGrip, arm: number, base?: string) => {
       const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
       const lead = arm === -move.side;
@@ -254,8 +275,10 @@ export class PairedCut {
       const slot = arm === -move.side ? 4 : 9;
       const part = (n: number, lateral = false) => {
         const p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
-        if (!turning) return p;
-        return lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1), turning);
+        const normal = turning ? lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1), turning) : p;
+        if (!blend) return normal;
+        const index = arm === -way ? 4 : 9;
+        return lerp(normal, curve(low[index + n], u) * (lateral ? way : 1), blend);
       };
       // On a run the hands trade height with the stride. They open
       // apart before the crossing finish, one elbow leading the other.
