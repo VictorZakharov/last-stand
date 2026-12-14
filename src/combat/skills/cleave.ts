@@ -30,7 +30,7 @@ const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
 export const heftOf = (player: Player): Heft => (player.weaponStyle === 'twoHanded' ? 2 : player.weaponStyle === 'dual' ? 0 : 1);
 
 /** The target vector belongs to just this cast, including one buffered during recovery. */
-interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number }
+interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number }
 const swings = new WeakMap<object, Swing>();
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
@@ -109,6 +109,31 @@ function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | u
   return stride(hi, carry, top, load, wind);
 }
 
+/** A chase can end early when the aim changes, a foe closes in or the
+ *  player brakes against a crowd. Spend only the approach time still
+ *  needed. Preserve the whole attack and recovery, including its sound. */
+function trimApproach(p: Player, swing: Swing, changed: boolean): void {
+  const c = p.casting!, run = c.run ?? 0;
+  if (c.t >= run) return;
+  const foe = swing.foe, angle = bearing(p, foe?.pos ?? p.aim);
+  const turn = viewMode() === 'top' ? Math.abs(turnTo(p, angle)) : 0;
+  const facing = turn <= pushAngle(p);
+  const stalled = facing && p.vel.lengthSq() < 0.4 ** 2 && c.t > (swing.track?.load ?? 0);
+  swing.blocked = stalled ? (swing.blocked ?? 0) + G.dt : 0;
+  const blocked = swing.blocked > 0.15;
+  if (!changed && !blocked && foe && gapTo(p, foe) > STOP_SHORT + 0.28) return;
+  const wind = c.fireAt - run;
+  const load = Math.max(0, (turn - pushAngle(p)) / TURN_RATE);
+  const track = changed && foe && !blocked ? approach(p, foe, load, wind) : undefined;
+  const need = Math.max(wind, turn / TURN_RATE, track?.end ?? 0);
+  const saved = c.fireAt - c.t - need;
+  if (saved <= 0) return;
+  c.run = run - saved;
+  c.fireAt -= saved;
+  c.dur -= saved;
+  swing.track = undefined;
+}
+
 /** Open the stride to the free side of a body blocking the line. Follow its
  *  tangent until the way to the chosen foe clears. Never steer through a wall. */
 function stepAround(p: Player, foe: Enemy, angle: number, room: number, side: number): number {
@@ -142,6 +167,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   if (!swing) return;
   const aim = bearing(p, p.aim);
   let foe = swing.foe;
+  const previous = foe;
   if (c.fired) {
     swing.next = 0;
     if (!continuing || !swing.landed) return;
@@ -160,6 +186,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     swing.foe = foe;
     swing.steered = false;
   }
+  if (!c.fired) trimApproach(p, swing, previous !== foe);
   if (!foe) return;
   const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
   if (goal.x * x + goal.z * z < -0.4) return;
@@ -351,6 +378,10 @@ const skill: InstantSkill = {
     if (player.local && !player.dash) pivot(player, swing, dt);
   },
   cast(player, rawDef, _target, _power, form = OPEN) {
+    // The remote cast began with the original run estimate. The owner's
+    // fire message ends that approach even when it was cut short.
+    const replay = player.casting;
+    if (replay?.replay && replay.motion && replay.t < replay.fireAt) replay.t = replay.fireAt;
     const def = rawDef as Def, cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];
     const facing = player.facing, p = player.pos, swing = player.casting?.motion?.side ?? player.model.swing ?? 1;
     const maul = player.gear.weapon === 'Maul', axe = player.gear.weapon === 'Greataxe';

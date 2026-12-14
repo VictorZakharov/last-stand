@@ -148,22 +148,51 @@ const loop = [
 ];
 const paths: Keys[] = loop[0].slice(1).map((_, i) => loop.map(row => [row[0], row[i + 1]] as const));
 
+// A continuous Maul orbit. Stay low around the outside knee until the
+// return, then rise once on the way over the shoulder. The finisher rolls
+// straight back onto the starting shoulder instead of blending two arcs
+// moving in opposite directions across the chest.
+const raise = [
+  [0,    -0.18,  0.14, 0.34, -0.96,  0.96, -0.49, -0.03, 0.035],
+  [0.35, -0.13,  0.34, 0.32, -0.62,  1.41, -0.31, -0.09, 0.012],
+  [0.61, -0.04,  0.43, 0.35, -0.08,  1.76, -0.12, -0.1,  0],
+  [0.84, -0.02,  0.32, 0.46,  0.04,  1.27,  0,     0.07, 0.05],
+  [1,    -0.02,  0.09, 0.53,  0.04,  0.55,  0.07,  0.22, 0.10],
+];
+const orbit = [
+  [-0.5, -0.18,  0.01, 0.38, -0.86,  0.38, -0.41,  0.1,  0.08],
+  ...raise,
+  [1.3,   0.03, -0.13, 0.47,  0.27, -0.09,  0.24,  0.32, 0.135],
+  [1.56,  0.09, -0.19, 0.38,  0.55, -0.26,  0.47,  0.27, 0.125],
+  [2,     0.15, -0.13, 0.34,  0.96, -0.11,  0.64,  0.15, 0.095],
+  [2.36,  0.16, -0.06, 0.32,  1.13,  0.09,  0.6,   0.08, 0.075],
+  [2.68,  0.11, -0.12, 0.38,  0.9,   0.04,  0.38,  0.13, 0.11],
+  [3,     0.02, -0.07, 0.52,  0.39,  0.22,  0.07,  0.16, 0.105],
+  [3.5,  -0.18,  0.01, 0.38, -0.86,  0.38, -0.41,  0.1,  0.08],
+  ...raise.map(([t, ...pose]) => [4 + t, ...pose]),
+  [5.28, -0.05, -0.06, 0.47, -0.18,  0.05, -0.1,   0.29, 0.125],
+  [5.6,  -0.13, -0.02, 0.41, -0.66,  0.31, -0.34,  0.14, 0.095],
+  ...raise.slice(0, 2).map(([t, ...pose]) => [6 + t, ...pose]),
+];
+const maulPaths: Keys[] = paths.map((_, i) => orbit.map(row => [row[0], row[i + 1]] as const));
+
 function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip): void {
   const { move, beat, landed } = frame;
   const down = move.cut === 'overhead', sign = down ? move.side : -move.side;
   const maul = move.style === 'maul', axe = move.style === 'greataxe';
   const one = move.style === 'shield' || move.style === 'single';
-  const t = (down ? 0 : 2) + beat;
+  const t = (down ? maul && move.from ? 4 : 0 : 2) + beat;
   // The finisher comes out on the opening shoulder. Carry its rebound
   // back up into the next opener, even when LMB stays down for another set.
   const back = down && move.from ? ease(beat, 1, 1.95) : 0;
   const at = (i: number, lead = 0) => {
+    if (maul) return curve(maulPaths[i], t + lead);
     const p = curve(paths[i], t + lead);
     return back ? lerp(p, curve(paths[i], t + 2 + lead), back) : p;
   };
   // Absorb a hit at the hands. The head bounces clear before the hips pull
   // it around the target. On a miss carry the full drop through the low arc.
-  const rebound = maul && landed && down ? ease(beat, 1, 1.23) * (1 - ease(beat, 1.23, 1.88)) : 0;
+  const rebound = maul && landed && down ? 0.32 * ease(beat, 1, 1.23) * (1 - ease(beat, 1.23, 1.88)) : 0;
   const slice = maul ? 0 : ease(beat, 0.92, 1.36) * (1 - ease(beat, 1.36, 1.98));
   const lift = axe ? Math.sin(Math.PI * clamp(beat, 0, 1)) : 0;
   const hip = sign * at(5, 0.12) * 0.32 * (1 - speed * 0.62);

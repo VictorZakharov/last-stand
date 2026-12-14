@@ -71,6 +71,14 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   passed a Maul parked on its target for a quarter second. Watch the release and next gather with `--pictures`.
   The canaries freeze frames in the air, jump the head and report the return late. The full command adds redirects,
   the pack, the Brute and the dropped combo link.
+- `cleaveInputs.ts`, `cleaveShowcase.ts`: `lab cleave --showcase --weapon Sword` records actual held input against a live
+  pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
+  aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh
+  take folder. `--pictures` samples the same fight twice a second. Use the drawn hands in range checks.
+- `cleaveSequence.ts`: `lab cleave --sequence --canary` changes aim from a distant target back to a close one
+  during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail
+  turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.
+  `--film` adds diagnostic frames at 20 fps, in `out/cleave/frames`.
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
   of aim three frames into the final cast. Use `--gear twoHanded --weapon Maul` for one route. Dual runs each
   offhand with the selected main hand. Compare the visible mesh's +X with the head's motion relative to the

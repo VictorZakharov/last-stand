@@ -16,6 +16,9 @@ export interface CleaveOptions {
   styles: HeldStyle[];
   weapon?: string;
   pictures: boolean;
+  sequence: boolean;
+  showcase: boolean;
+  film: boolean;
   motion: boolean;
   turns: boolean;
   canary: boolean;
@@ -30,7 +33,7 @@ interface Blow {
   frame: number;
 }
 
-async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, spacing = 2.1, reverse = false, empty = false) {
+export async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, spacing = 2.1, reverse = false, empty = false) {
   await lab.setup({ gear, weapon, yaw: 0 });
   const long = spacing > SPACE.wide, space = long ? { long: spacing + 4, wide: 3 } : SPACE;
   const lane = clearLane([12, 15], 0, space);
@@ -510,6 +513,8 @@ async function maulMiss(lab: Lab, problems: string[], pictures?: Pictured[]): Pr
 
 /** Use actual hits, their recipients and their size to distinguish the finishers. */
 export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<Report> {
+  if (options.showcase) return (await import('./cleaveShowcase')).showcase(lab, options);
+  if (options.sequence) return (await import('./cleaveSequence')).sequence(lab, options);
   if (options.turns) return measureTurns(lab, options);
   const moments: Pictured[] = [];
   const problems: string[] = [];

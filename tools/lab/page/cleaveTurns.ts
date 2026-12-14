@@ -13,8 +13,8 @@ import type { CleaveOptions } from './cleave';
 
 /** Keep both hands in their physical order. Measure the visible mesh's
  *  axes, including the mirror on the left, and remove the hero's travel. */
-export function strikingParts(lab: Lab) {
-  return (lab.model.swung ?? []).map(({ from, to }) => {
+export function strikingParts(lab: Lab, blades = lab.model.swung ?? []) {
+  return blades.map(({ from, to }) => {
     const grip = to.parent!;
     const mesh = grip.children.find(c => c.visible && isWeapon(c));
     if (!mesh) throw new Error('lab: Cleave trail on an empty grip');

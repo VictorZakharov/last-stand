@@ -16,7 +16,7 @@ import { ovalTube, wristBent, wristOf } from './wrist';
 import { FurSway } from './furSway';
 import { LegIK, IK } from './ik';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
-import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, twistAngle } from './anatomy';
+import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll } from './cleavePose';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
@@ -1624,7 +1624,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
    *  as it would on the ground, along the line the blow came down. (Stopped by its tip alone, an axe's or a maul's
    *  head went into the floor to its middle; by its lowest point, turned each its own way, the haft's end behind
    *  the hands was pulled down to the floor as the blow landed, and the lower hand let go.) */
-  function groundStop(k: number, landed: boolean, downK = k): number {
+  function groundStop(k: number, landed: boolean, downK = k, brace = false): number {
     const at = tip.getWorldPosition(_gs1), sh = j.shoulderR.getWorldPosition(_gs2);
     const dx = at.x - sh.x, dz = at.z - sh.z, out = Math.hypot(dx, dz);
     if (out < 1e-3) return 0;
@@ -1650,6 +1650,20 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const parent = j.shoulderR.parent!.getWorldQuaternion(_gsq).invert();
     _gs3.set(-dz / out, 0, dx / out).applyQuaternion(parent);
     const by = turn < 0 ? downK : k;
+    // A Maul can meet a tall foe on its front. Stop lifting when the
+    // shoulder runs out of room instead of levering it over the top.
+    if (brace && turn > 0) {
+      const fits = (angle: number) => shoulderExcess(_gsq.setFromAxisAngle(_gs3, angle).multiply(j.shoulderR.quaternion), false) <= 0;
+      if (!fits(turn)) {
+        let lo = 0, hi = turn;
+        for (let n = 0; n < STOP_ROUNDS; n++) {
+          const mid = (lo + hi) / 2;
+          if (fits(mid)) lo = mid;
+          else hi = mid;
+        }
+        turn = lo;
+      }
+    }
     j.shoulderR.quaternion.premultiply(_gsq.setFromAxisAngle(_gs3, turn * by));
     return turn * by;
   }
@@ -3265,7 +3279,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         cleavePose(j, a.cleave, move, st.phase, cutR, cutL, held?.group.name, offHeld?.group.name);
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
-          if (a.cleave.move.style !== 'maul' || a.cleave.beat > 1.35) strikeOn = null;
+          if (a.cleave.move.style !== 'maul' || a.name !== 'chop' || a.cleave.beat >= 1.48) strikeOn = null;
+          // Unload the contact over the follow-through. Dropping the
+          // entire lift at once moved the head 90 cm in one frame.
+          else if (strikeOn) stop = 1 - smooth(ramp(a.cleave.beat, 1, 1.48));
         }
       } else if (a.name === 'swing' && !fp) {
         // the arm and weapon sweep the damage arc, led by the body: see the keys (SW_*)
@@ -3921,6 +3938,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     _sitTurn.out![0] = shield.visible ? (floorSit ? SIT_HANDS.floorShieldOut : SIT_HANDS.shieldOut) : 0;
     _sitTurn.low![0] = shield.visible && floorSit ? SIT_HANDS.floorShieldLow : 0;
     st.look?.();
+    // A glance at the next target can add to the counter-turn of a sweep.
+    if (cleave && !fp) {
+      const turn = twistAngle(_hq.copy(j.neck.quaternion).multiply(j.head.quaternion), Y_AXIS);
+      const extra = turn - clamp(turn, -1.35, 1.35);
+      if (extra) j.neck.quaternion.premultiply(_hq.setFromAxisAngle(Y_AXIS, -extra));
+    }
     _lifted.length = 0;
     _lifted.push(1);
     _lifted.push(0);
@@ -4426,7 +4449,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       offGrip.position.y = held.off + 0.42 * by;
     }
     if (stop > 0 && held && st.dead < 0) {
-      const lifted = groundStop(stop, fall >= 1, settle < 0 ? stop : settle);
+      const lifted = groundStop(stop, fall >= 1, settle < 0 ? stop : settle, a?.cleave?.move.style === 'maul');
       // (lifted off something standing high, a pillar's face, a stone, a foe's top, before the blow reached the floor
       // ahead: the swing stops there, as a blow does on what it hits, and holds that moment's pose. Lifted about the
       // shoulder alone from a pillar close before him, the shoulder went 83 to 111 degrees past its raise)
