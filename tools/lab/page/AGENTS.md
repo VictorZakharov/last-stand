@@ -66,6 +66,11 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
+- `cleave.ts`: `lab cleave --motion --canary` checks straight combos and the Maul's miss. Read each physical blade
+  (`swung`), never the cast point (`tip`, which switches hands). Compare with actual damage frames. The old check
+  passed a Maul parked on its target for a quarter second. Watch the release and next gather with `--pictures`.
+  The canaries freeze frames in the air, jump the head and report the return late. The full command adds redirects,
+  the pack, the Brute and the dropped combo link.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw
   at its first draw; a canary of a three material of its own (sheen, iridescence) makes no pipeline of its own there,

@@ -5,6 +5,7 @@ import type { CleaveBeat, Style } from '../../combat/cleaveMotion';
 import { finishOf } from '../../combat/cleaveMotion';
 import { clamp, lerp, smooth } from '../../util';
 import type { Joints } from './rig';
+import { curve, type Keys } from './motion';
 
 const ease = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
 
@@ -71,14 +72,83 @@ function handBeat(t: number, weapon?: string): number {
   return t;
 }
 
+// The Maul draws a loop. The head comes over one shoulder, dives past the
+// opposite knee, then climbs back across the chest into the next overhead.
+// The keys straddle the cast boundaries at 2 and 4 so the head is already
+// travelling into the next cut. The hips lead the hands around each corner.
+// Each row gives time, fist x/y/z, haft yaw/pitch, torso yaw/bend and sink.
+const loop = [
+  [-0.5, -0.22,  0.02, 0.36, -1.05,  0.46, -0.52,  0.06, 0.04],
+  [0,    -0.23,  0.19, 0.33, -1.22,  0.94, -0.58, -0.04, 0.02],
+  [0.36, -0.19,  0.34, 0.32, -0.94,  1.56, -0.46, -0.11, 0],
+  [0.61, -0.11,  0.43, 0.34, -0.34,  1.82, -0.25, -0.09, 0.01],
+  [0.84, -0.05,  0.32, 0.46, -0.08,  1.27, -0.04,  0.07, 0.05],
+  [1,    -0.02,  0.09, 0.53,  0,     0.55,  0.04,  0.22, 0.10],
+  [1.26,  0.03, -0.10, 0.47,  0.26, -0.06,  0.24,  0.32, 0.135],
+  [1.56,  0.09, -0.19, 0.38,  0.55, -0.26,  0.47,  0.27, 0.125],
+  [2,     0.15, -0.13, 0.34,  0.96, -0.11,  0.64,  0.15, 0.095],
+  [2.36,  0.16, -0.06, 0.32,  1.13,  0.09,  0.6,   0.08, 0.075],
+  [2.68,  0.11, -0.12, 0.38,  0.9,   0.04,  0.38,  0.13, 0.11],
+  [3,     0.02, -0.07, 0.52,  0.39,  0.22,  0.07,  0.16, 0.105],
+  [3.5,  -0.22,  0.02, 0.36, -1.05,  0.46, -0.52,  0.06, 0.04],
+  [4,    -0.23,  0.19, 0.33, -1.22,  0.94, -0.58, -0.04, 0.02],
+  [4.36, -0.19,  0.34, 0.32, -0.94,  1.56, -0.46, -0.11, 0],
+];
+const paths: Keys[] = loop[0].slice(1).map((_, i) => loop.map(row => [row[0], row[i + 1]] as const));
+
+function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip): void {
+  const { move, beat, landed } = frame;
+  const down = move.cut === 'overhead', sign = down ? move.side : -move.side;
+  const maul = move.style === 'maul', axe = move.style === 'greataxe';
+  const one = move.style === 'shield' || move.style === 'single';
+  const t = (down ? 0 : 2) + beat;
+  // The finisher comes out on the opening shoulder. Carry its rebound
+  // back up into the next opener, even when LMB stays down for another set.
+  const back = down && move.from ? ease(beat, 1, 1.95) : 0;
+  const at = (i: number, lead = 0) => {
+    const p = curve(paths[i], t + lead);
+    return back ? lerp(p, curve(paths[i], t + 2 + lead), back) : p;
+  };
+  // Absorb a hit at the hands. The head bounces clear before the hips pull
+  // it around the target. On a miss carry the full drop through the low arc.
+  const rebound = maul && landed && down ? ease(beat, 1, 1.23) * (1 - ease(beat, 1.23, 1.88)) : 0;
+  const slice = maul ? 0 : ease(beat, 0.92, 1.36) * (1 - ease(beat, 1.36, 1.98));
+  const lift = axe ? Math.sin(Math.PI * clamp(beat, 0, 1)) : 0;
+  const hip = sign * at(5, 0.12) * 0.32 * (1 - speed * 0.62);
+  const shoulders = sign * at(5, 0.045) * 0.68;
+  const bend = at(6) - 0.06 * rebound + 0.16 * slice, brace = 1 - speed * 0.65;
+  j.hips.rotation.y += hip;
+  j.spine.rotation.y += shoulders * 0.34;
+  j.chest.rotation.y += shoulders * 0.66;
+  j.spine.rotation.x += bend;
+  j.chest.rotation.z -= sign * at(0) * 0.59;
+  j.neck.rotation.y -= (hip + shoulders) * 0.73;
+  j.neck.rotation.y += clamp(frame.next, -1, 1) * ease(beat, 1, 1.5) * 0.28;
+  j.neck.rotation.x -= bend * 0.62;
+  j.body.position.x += sign * at(5, 0.08) * 0.15 * brace;
+  j.body.position.y -= (at(7) - 0.075 * lift) * brace;
+  j.body.position.z += bend * 0.42 * brace;
+  grip.set(sign * at(0) - (one ? 0.12 : 0), at(1) + rebound * 0.1 - 0.12 * slice + 0.05 * lift,
+    at(2), sign * at(3), at(4) + rebound * 0.76 - slice * (axe ? 0.66 : 0.38), sign * 0.3);
+  if (one) {
+    const shield = move.style === 'shield';
+    j.shoulderL.rotation.x = shield ? -0.75 : -0.45 + 0.66 * Math.sin(Math.PI * beat);
+    j.shoulderL.rotation.z = shield ? 0.32 : 0.57;
+    j.elbowL.rotation.x = shield ? -1.05 : -0.8;
+  }
+}
+
 /** Pose from the previous release through the loaded step, impact and exit.
  *  A distant foe gets a low push, a taller travelling step and a leading
  *  shoulder on landing. A reversal tucks the edge in until the hips open. */
 export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
   const { move, drive, enter, next } = frame;
+  if (move.style === 'maul' || (move.cut === 'overhead' && move.style !== 'dual')) {
+    return overheadLoop(j, frame, speed, right);
+  }
   const beat = move.style === 'dual' ? frame.beat : handBeat(frame.beat, weapon);
   const { cut, side, from } = move, spec = style[move.style];
-  const pairedBlades = move.style === 'dual', heavy = move.style === 'greataxe' || move.style === 'maul' || move.style === 'greatsword';
+  const pairedBlades = move.style === 'dual', heavy = move.style === 'greataxe' || move.style === 'greatsword';
   const reverse = cut === 'reverse', wide = cut === 'wheel' || reverse;
   const travel = cut === 'bound' || cut === 'advance';
   const rising = cut === 'rise' || cut === 'retreat' || reverse;
@@ -88,7 +158,7 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, right: C
   const carry = from ? from.side * 0.78 : -side * 0.25;
   const bank = wide ? 1.13 : cut === 'cross' ? 1.04 : 0.91;
   const coil = (ahead: number) => {
-    const path = ease(beat + ahead, 0.46 + spec.delay, 1.44 - spec.delay);
+    const path = ease(beat + ahead, 0.51 + spec.delay, 1.6 - spec.delay);
     return lerp(carry, side * (2 * path - 1) * (0.52 + 0.48 * wind) * bank, enter);
   };
   const hips = coil(0.16) * spec.coil * 0.3 * (1 - speed * 0.58);
@@ -117,15 +187,18 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, right: C
   }
   const edge = coil(0);
   const reach = Math.sin(Math.PI * ease(beat, 0.53, 1.51));
-  const out = lerp(heavy ? 0.32 : 0.37, spec.reach - (weapon === 'Mace' ? 0.09 : 0), reach);
+  // Keep the long axe haft clear of the breastplate as the lower hand
+  // changes sides. Tucking the upper fist in made the other let go.
+  const guard = move.style === 'greataxe' ? 0.405 : heavy && !rising ? 0.32 : 0.37;
+  const out = lerp(guard, spec.reach - (weapon === 'Mace' ? 0.09 : 0), reach);
   const round = edge * (heavy ? 0.8 : 1);
   const drop = finishOf(move).high ? 1 : -1;
-  const initial = from ? (from.high ? 0.14 : -0.18) : 0;
-  const gather = rising ? -0.22 : move.style === 'greatsword' ? 0.04 : weapon === 'Axe' ? 0.32 : 0.22;
+  const initial = from ? (from.high ? 0.14 : heavy ? -0.085 : -0.18) : 0;
+  const gather = rising ? (heavy ? -0.065 : -0.22) : move.style === 'greatsword' ? 0.04 : weapon === 'Axe' ? 0.32 : 0.22;
   const height = lerp(lerp(initial, gather, enter), 0.18 * drop, catchStep) - 0.09 * reach;
   const pitch = 0.43 + height * 1.4 + (travel ? 0.26 * wind * (1 - catchStep) : 0);
   right.set(Math.sin(round) * out - (heavy ? 0 : 0.09), height, Math.cos(round) * out,
-    edge * (heavy ? 1.53 : 1.35), pitch, -plane * side);
+    edge * (heavy ? 1.14 : 1.35), pitch, -plane * side);
   if (!heavy) {
     // A shield catches the recovery in front. A free hand counterbalances behind.
     const shield = move.style === 'shield';

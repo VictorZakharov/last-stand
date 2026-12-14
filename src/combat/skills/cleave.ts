@@ -151,7 +151,8 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     swing.next = turnTo(p, bearing(p, next.pos));
     // A quick link can leave at once, except on a reversal. Leave time for
     // the sidestep to choose a shoulder before committing to a half turn.
-    if (c.t - c.fireAt < 0.045 && (c.motion?.style !== 'dual' || Math.abs(swing.next) > 2.25)) return;
+    const plant = Math.abs(swing.next) > 2.25 ? 0.06 : c.motion?.style === 'dual' ? 0 : 0.045;
+    if (c.t - c.fireAt < plant) return;
     foe = next;
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
     foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
@@ -324,6 +325,9 @@ const skill: InstantSkill = {
       if (!player.eyes) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         if (c.motion.style === 'dual') action.name = 'swing';
+        action.cleave.landed = !!swing?.landed;
+        action.t = action.cleave.beat / 2;
+        return;
       }
     }
     const out = c.dur - c.fireAt, k = c.t < c.fireAt ? (c.t - run) / (c.fireAt - run) : 1 + (c.t - c.fireAt) / out;

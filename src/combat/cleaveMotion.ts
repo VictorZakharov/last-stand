@@ -23,6 +23,8 @@ export interface CleaveBeat {
   drive: number;
   /** A new bearing called for during the follow-through. */
   next: number;
+  /** Contact can check a heavy head. A miss must continue around the body. */
+  landed?: boolean;
 }
 
 export function chooseMove(style: Style, form: number, turn: number, distance: number, retreat: boolean, from?: Finish): CleaveMove {

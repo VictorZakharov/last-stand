@@ -12,6 +12,7 @@ export default {
     gear: { ...SETUP_OPTIONS.gear, choices: WEAPON_STYLES },
     weapon: SETUP_OPTIONS.weapon,
     pictures: { kind: 'switch', help: 'show each strike close up and in the game' },
+    motion: { kind: 'switch', help: 'only straight chains and the Maul miss, checking tip continuity, grips and timing' },
     canary: { kind: 'switch', help: 'take the finisher away and check that its loss is seen' },
   },
   each(side, options) {
@@ -19,6 +20,7 @@ export default {
       styles: options.gear ? [options.gear] : WEAPON_STYLES,
       weapon: options.weapon,
       pictures: Boolean(options.pictures),
+      motion: Boolean(options.motion),
       canary: Boolean(options.canary),
     });
   },

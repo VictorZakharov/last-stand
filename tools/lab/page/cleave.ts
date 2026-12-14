@@ -8,12 +8,14 @@ import { slipOf } from './feet';
 import { clearLane, laneClear, waysOf } from './lanes';
 import { bindKnown } from './cast';
 import { Vec3 } from './sceneApi';
+import { fitsOffhand, makeItem } from '../../../src/loot/items';
 
 /** Which weapons to try, whether to picture the strikes and whether to check the verdict. */
 export interface CleaveOptions {
   styles: HeldStyle[];
   weapon?: string;
   pictures: boolean;
+  motion: boolean;
   canary: boolean;
 }
 
@@ -26,7 +28,7 @@ interface Blow {
   frame: number;
 }
 
-async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, spacing = 2.1, reverse = false) {
+async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, spacing = 2.1, reverse = false, empty = false) {
   await lab.setup({ gear, weapon, yaw: 0 });
   const long = spacing > SPACE.wide, space = long ? { long: spacing + 4, wide: 3 } : SPACE;
   const lane = clearLane([12, 15], 0, space);
@@ -41,7 +43,7 @@ async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, sp
   const ahead = start.clone().addScaledVector(forward, far ? 4.6 : 2.1);
   const across = start.clone().addScaledVector(reverse ? forward : side, reverse ? -spacing : spacing);
   const behind = start.clone().addScaledVector(side, -2.1);
-  const foes = (spacing ? [ahead, across, behind] : [ahead]).map(point => lab.spawnFoe('dummy', point.clone()));
+  const foes = (empty ? [] : spacing ? [ahead, across, behind] : [ahead]).map(point => lab.spawnFoe('dummy', point.clone()));
   await lab.until(() => foes.every(foe => !foe.spawning), LIMIT, 'dummies never rose');
   await lab.step(12, () => ({ aim: ahead }));
   hero.stats.crit = 0;
@@ -69,12 +71,14 @@ async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, sp
 
 type Stand = Awaited<ReturnType<typeof stand>>;
 
-async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictures?: Pictured[]) {
+async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictures?: Pictured[], canary = false) {
   const { hero, ahead, across, blows, step } = scene;
   const name = hero.weaponStyle + ' ' + hero.gear.weapon + (turn ? ' turn' : ' straight');
   const last = hero.pos.clone(), steps: number[] = [];
   let width = 0, opened = 0, crossed = 0;
   const pair = hero.weaponStyle === 'dual' && !turn && !drop;
+  const maul = hero.gear.weapon === 'Maul' && !turn && !drop;
+  const track: Vec3[] = [], off: Vec3[] = [], loose: number[] = [];
   let tapped = false;
   for (let frame = 0; frame < LIMIT; frame++) {
     const cast = hero.casting;
@@ -85,6 +89,18 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const before = blows.length;
     const aim = turn && before >= 2 ? across : ahead;
     await step(aim, turn ? frame === 0 || tap : before < 3);
+    if (!turn && !drop) {
+      // model.tip follows the active hand. Track the same two physical
+      // edges across the handoff or the gap between swords reads as a jump.
+      const [r, l] = lab.model.swung ?? [];
+      if (r) track.push(r.to.getWorldPosition(new Vec3()).sub(hero.obj.position));
+      if (l) off.push(l.to.getWorldPosition(new Vec3()).sub(hero.obj.position));
+      const grip = lab.model.lowerGrip;
+      if (grip && !grip.held && !grip.free) loose.push(frame + 1);
+      if (maul && pictures && [18, 36, 45, 53, 78, 87, 97].includes(frame)) {
+        pictures.push(lab.picture('Maul ' + (frame + 1), ['rightHigh', 'leftHigh'], [], { distance: 4 }));
+      }
+    }
     if (pair && hero.casting?.form === 2) {
       const [r, l] = lab.model.swung ?? [];
       if (r?.trail === 1 && l?.trail === -1) {
@@ -120,6 +136,14 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     + (pair ? ', blades open ' + opened.toFixed(2) + ' m, cross ' + crossed.toFixed(2) + ' m' : '');
   const problems = [];
   if (pair && crossed < 0.1) problems.push(text + ' — paired blades never crossed');
+  if (loose.length) problems.push(name + ' lower hand lost grip at ' + loose.join('/') + 'f');
+  if (maul && finish && track.length > blows[2].frame + 11) {
+    const [first, second, third] = blows.map(b => b.frame - 1);
+    for (const hit of [first, third]) {
+      if (track[hit + 12].distanceTo(track[hit]) < 0.5) problems.push('Maul stuck on the dummy after frame ' + hit);
+    }
+    if (track[second].dot(scene.forward) < 1.4) problems.push('Maul already past the target at the return hit');
+  }
   if (scene.hips.length) problems.push(name + ' ' + scene.hips.join(', '));
   if (!finish) problems.push(text + ' — missing or wrong finisher');
   // Already toe to toe, a cut turns over the feet, without orbiting the dummy.
@@ -128,7 +152,94 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const gain = hero.skillAt('mouse0')?.def.gain;
   if (!gain || hero.energy !== blows.length * gain) problems.push(name + ' energy ' + hero.energy);
   if (hero.casting) problems.push(name + ' still attacking');
-  return { text, problems, finish, order };
+  let detail = '';
+  if (finish && !turn && !drop && track.length < blows[2].frame + (maul ? 12 : 0)) problems.push(name + ' missing frames in swing');
+  if (finish && track.length) {
+    const hits = blows.map(b => b.frame - 1);
+    const tracks = pair ? [track, off] : [track];
+    const motion = readMotion(tracks, hits, scene.forward);
+    detail = '\n  ' + motion.text + (loose.length ? ', lower hand off ' + loose.join('/') + 'f' : '');
+    for (const fault of motion.faults) problems.push(name + ' ' + fault);
+    if (maul && canary) {
+      const frozen = track.slice();
+      frozen.fill(track[5], 6, 18);
+      const jump = track.slice();
+      jump[10] = jump[10].clone().addScaledVector(scene.forward, 2);
+      const late = hits.slice();
+      late[1] += 10;
+      for (const [path, times, fault] of [[frozen, hits, 'stall'], [jump, hits, 'jump'], [track, late, 'timing']] as const) {
+        if (!readMotion([path], times, scene.forward).faults.some(f => f.startsWith(fault))) problems.push('missed ' + fault + ' canary');
+      }
+      detail += ', checked stall/jump/timing canaries';
+    }
+  }
+  return { text: text + detail, problems, finish, order };
+}
+
+/** Read the actual tips after posing, relative to the root. Travel, not
+ *  displacement, distinguishes a tight change of direction from a pause.
+ *  A second weapon can carry the motion while the other hand recovers. */
+function readMotion(tracks: Vec3[][], hits: number[], forward: Vec3) {
+  const dt = window.__labClock.frame / 1000, count = tracks[0].length;
+  const faults: string[] = [];
+  if (tracks.some(t => t.length !== count || !t.every(p => Number.isFinite(p.lengthSq())))) {
+    return { faults: ['incomplete tip track'], text: 'invalid tips' };
+  }
+  const speed = tracks.map(t => t.map((p, i) => i ? p.distanceTo(t[i - 1]) / dt : 0));
+  let slow = 0, longest = 0, peak = 0;
+  for (let i = 1; i < count; i++) {
+    const fastest = Math.max(...speed.map(v => v[i]));
+    peak = Math.max(peak, fastest);
+    const contact = hits.some(h => i >= h && (i - h) * dt <= 0.10);
+    slow = !contact && fastest < 0.85 ? slow + 1 : 0;
+    if (slow > longest) {
+      longest = slow;
+      if (slow === Math.ceil(0.12 / dt)) faults.push('stall from ' + (i - slow + 2) + 'f');
+    }
+    // An isolated step far faster than the surrounding arc, including a
+    // one-frame excursion and snap back. A real fast cut spans several frames.
+    for (const [hand, v] of speed.entries()) {
+      if (i >= 2 && i + 2 < count && v[i] > 32 && v[i] > 3 * Math.max(v[i - 1], v[i + 2])) {
+        faults.push('jump ' + (hand ? 'left' : 'right') + ' at ' + (i + 1) + 'f, ' + v[i].toFixed(1) + ' m/s');
+      }
+    }
+  }
+  // The head or either blade must be out in the dummy's lane close to
+  // damage time. The lane allows for the dummy width and the striking edge.
+  const offsets = hits.map(hit => {
+    let nearest = Infinity;
+    for (const t of tracks) for (let i = 0; i < count; i++) {
+      const p = t[i], across = p.x * forward.z - p.z * forward.x;
+      if (p.dot(forward) < 1 || Math.abs(across) > 0.64 || p.y < 0.35 || p.y > 2.35) continue;
+      if (Math.abs(i - hit) < Math.abs(nearest)) nearest = i - hit;
+    }
+    if (Math.abs(nearest) > Math.round(0.05 / dt)) faults.push('timing at ' + (hit + 1) + 'f off by ' + nearest + ' frames');
+    return nearest;
+  });
+  return { faults, text: 'slowest stretch ' + Math.round(longest * dt * 1000) + ' ms, peak ' + peak.toFixed(1)
+    + ' m/s' + (hits.length ? ', contact offsets ' + offsets.join('/') + 'f' : '') };
+}
+
+async function previewPairs(lab: Lab, problems: string[]): Promise<void> {
+  // The A/B's other commit may predate the preview gear.
+  const seeds = import.meta.glob<typeof import('../../../src/loot/pr1438Gear')>('../../../src/loot/pr1438Gear.ts');
+  const load = Object.values(seeds)[0];
+  if (!load) return;
+  const { seedPr1438Gear } = await load();
+  const host = 'pr-1438.ls.wellscoped.dev', cls = lab.player.cls;
+  const weapon = makeItem({ cls, slot: 'weapon', base: 'Sword' });
+  const offhand = makeItem({ cls, slot: 'offhand', base: 'Shield' });
+  const p: Parameters<typeof seedPr1438Gear>[0] = { classId: 'warrior', equipped: { weapon, offhand }, inventory: [], stash: [] };
+  if (seedPr1438Gear(p, 'ls.wellscoped.dev') || seedPr1438Gear(p, 'pr-1437.ls.wellscoped.dev')
+    || seedPr1438Gear({ ...p, classId: 'mage' }, host)) problems.push('preview gear leaked outside PR 1438 Warrior');
+  if (!seedPr1438Gear(p, host) || p.equipped.weapon !== weapon || p.equipped.offhand !== offhand) problems.push('preview changed equipped gear');
+  for (const base of ['Sword', 'Axe', 'Mace']) {
+    const pair = [weapon, ...p.inventory].filter(it => it.base === base && fitsOffhand(it, cls));
+    if (pair.length !== 2 || pair[0].id === pair[1].id) problems.push('missing preview pair for ' + base);
+  }
+  const saved = JSON.parse(JSON.stringify(p));
+  saved.inventory.pop();
+  if (seedPr1438Gear(saved, host)) problems.push('preview seed repeated on reload');
 }
 
 async function tap(scene: Stand, aim: Vec3, keys: string[] = []) {
@@ -360,6 +471,29 @@ async function pack(lab: Lab, problems: string[], pictures?: Pictured[]): Promis
   return 'Greataxe pack\n' + lines.join('\n');
 }
 
+async function maulMiss(lab: Lab, problems: string[], pictures?: Pictured[]): Promise<string> {
+  const scene = await stand(lab, 'twoHanded', false, 'Maul', 0, false, true);
+  const track: Vec3[] = [];
+  let contact = -1;
+  for (let i = 0; i < LIMIT; i++) {
+    await scene.step(scene.ahead, i === 0);
+    const c = scene.hero.casting;
+    if (!c) break;
+    track.push(lab.model.tip!.getWorldPosition(new Vec3()).sub(scene.hero.obj.position));
+    if (c.fired && contact < 0) contact = i;
+    if (pictures && contact >= 0 && [0, 7, 13].includes(i - contact)) {
+      pictures.push(lab.picture('miss +' + (i - contact), ['rightHigh', 'leftHigh'], [], { distance: 4 }));
+    }
+  }
+  if (scene.blows.length || contact < 1 || track.length <= contact + 12) throw new Error('expected a complete missed Maul opener');
+  const drop = track[contact].y - Math.min(...track.slice(contact).map(p => p.y));
+  if (drop < 0.55) problems.push('miss stopped at contact height');
+  if (scene.hips.length) problems.push('Maul miss ' + scene.hips.join(', '));
+  const motion = readMotion([track], [], scene.forward);
+  problems.push(...motion.faults.map(f => 'Maul miss ' + f));
+  return 'miss drop ' + drop.toFixed(2) + ' m, ' + motion.text;
+}
+
 /** Use actual hits, their recipients and their size to distinguish the finishers. */
 export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<Report> {
   const moments: Pictured[] = [];
@@ -368,14 +502,19 @@ export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<R
   for (const style of options.styles) {
     const bases = options.weapon ? [options.weapon] : style === 'twoHanded' ? lab.player.cls.twoHanded ?? []
       : style === 'oneHanded' ? ['Sword', 'Axe', 'Mace'] : [undefined];
-    for (const base of bases) for (const turn of [false, true]) {
+    for (const base of bases) for (const turn of options.motion ? [false] : [false, true]) {
       const scene = await stand(lab, style, false, base);
-      const result = await chain(lab, scene, turn, false, options.pictures ? moments : undefined);
+      const result = await chain(lab, scene, turn, false, options.pictures ? moments : undefined, options.canary);
       lines.push(result.text);
       problems.push(...result.problems);
     }
   }
   const first = options.styles[0];
+  if (options.styles.includes('dual')) await previewPairs(lab, problems);
+  if (options.styles.includes('twoHanded') && (!options.weapon || options.weapon === 'Maul')) {
+    lines.push(await maulMiss(lab, problems, options.pictures ? moments : undefined));
+  }
+  if (options.motion) return { text: lines.join('\n'), problems, moments };
   if (options.styles.includes('twoHanded') && (!options.weapon || options.weapon === 'Greataxe')) {
     lines.push(await pack(lab, problems, options.pictures ? moments : undefined));
   }

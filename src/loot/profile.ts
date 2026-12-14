@@ -30,6 +30,7 @@ import { seedPr1339Gear } from './pr1339Gear'; // PR 1339's full bag and stash: 
 import { seedPr1403Drag } from './pr1403Drag'; // PR 1403's full bag: to remove, unbind these lines only
 import { seedPr1321Curios } from './pr1321Curios'; // PR 1321's test curios: to remove, unbind these lines only
 import { seedPr1414Curios } from './pr1414Curios'; // PR 1414's test curios: to remove, unbind these lines only
+import { seedPr1438Gear } from './pr1438Gear';
 import type { Item, Profile, Slot } from '../types';
 import { emit } from '../events';
 import { placesOff, takenOff, type Hands, type Room } from './wear';
@@ -80,6 +81,7 @@ function fresh(classId: string): Profile {
   seedPr1130Trials(p, true); // PR 1130's test progress
   seedPr1286Skills(p); // PR 1286's test skills
   resetPr1286Quest(p); // PR 1286's reset
+  seedPr1438Gear(p);
   arrange(p);
   return p;
 }
@@ -199,6 +201,7 @@ function loadOne(classId: string): Profile {
       if (seedPr1130Trials(loaded, false)) saveProfile(loaded); // PR 1130's test progress
       if (seedPr1286Skills(loaded)) saveProfile(loaded); // PR 1286's test skills
       if (resetPr1286Quest(loaded)) saveProfile(loaded); // PR 1286's reset
+      if (seedPr1438Gear(loaded)) saveProfile(loaded);
       return loaded;
     }
     if (classId === 'mage' && saveSlot() === 1) {
