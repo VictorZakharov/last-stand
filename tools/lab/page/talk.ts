@@ -7,7 +7,8 @@
 // frame's cost with the card up, against without it (the browser's own clock). `--canary` takes the words from the card
 // as it opens, pushes the card off the window's foot and puts back the kit's old hit order, under which the card's ×,
 // clicked and tapped (`talkClose.ts`), closed nothing: each must be found.
-import { Vec3 } from './sceneApi.ts';
+import { Mesh, Vec3, type Node } from './sceneApi.ts';
+import { HEAD_MM, toGroup } from '../../../src/entities/models/head';
 import { plantLayout } from './kitPlant';
 import { boxOf, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
 import { SCHOLAR_DESK } from '../../../src/data/houses/library';
@@ -174,6 +175,28 @@ function faceOf(): Vec3 {
   return new Vec3(x + Math.sin(turn) * 0.08, 1.2, z + Math.cos(turn) * 0.08);
 }
 
+/** The beard's backing used to run over the nose. Even buried vertices can put a triangle through
+ *  the crease by a nostril. Check in the face's frame, including the jaw's motion. */
+function beardAtNose(s: Scholar, face: Node, canary: boolean): number {
+  const beard = s.root.getObjectByName('scholar beard');
+  if (!(beard instanceof Mesh)) throw new Error('talk: missing beard surface');
+  const points = beard.geometry.attributes.position, p = new Vec3();
+  const used = new Set<number>(beard.geometry.index?.array);
+  if (!used.size) throw new Error('talk: no indexed beard faces');
+  let count = 0;
+  for (const open of [0, 0.5, 1]) {
+    s.say(open);
+    beard.updateWorldMatrix(true, false);
+    const toFace = face.matrixWorld.clone().invert().multiply(beard.matrixWorld);
+    for (const i of used) {
+      p.fromBufferAttribute(points, i).applyMatrix4(toFace).multiplyScalar(1 / HEAD_MM);
+      if (canary) p.y += 48; // Raise the backing from under the lower lip to the nose.
+      if (Math.abs(p.x) < 20 && p.z > 65 && p.y > 62 && p.y < 107) count++;
+    }
+  }
+  return count;
+}
+
 /** The frame's mean and slowest time (ms, the browser's clock), a game frame and a browser frame each. */
 async function frameCost(lab: Lab): Promise<{ mean: number; worst: number }> {
   const times: number[] = [];
@@ -315,6 +338,21 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const open = await frameCost(lab);
     moments.push(await lab.screen('talk-first-meeting', ['a first meeting: his line, up with the card']));
     moments.push(lab.picture('talk-hollis-looks-up', ['back', 'right'], ['talked to: looked up from his book at the hero'], { at: faceOf(), distance: 0.9 }));
+    const face = s.root.getObjectByName('face')!.parent!;
+    const nose = face.localToWorld(toGroup(0, 78, 96));
+    const crossings = beardAtNose(s, face, options.canary);
+    lines.push(`Hollis: ${crossings} beard vertices at the nose across three jaw positions`);
+    if (crossings) problems.push('talk: beard reaches the nose');
+    const facing = G.player.facing;
+    try {
+      const ahead = new Vec3(0, 0, 1).transformDirection(face.matrixWorld);
+      G.player.facing = Math.atan2(ahead.x, ahead.z);
+      for (const open of [0, 1]) {
+        s.say(open);
+        moments.push(lab.picture('talk-nose-' + (open ? 'open' : 'rest'), ['front', 'right', 'left'],
+          ['Hollis under the spectacles'], { at: nose, distance: 0.44 }));
+      }
+    } finally { G.player.facing = facing; s.say(mouthOpen()); }
     if (options.canary) {
       problems.push(...layoutProblems('canary'));
       await unplant?.();
@@ -485,6 +523,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       const missed = [...(caught.late ? [] : ['talk: the canary\'s missing words went unseen']), ...(caught.leave ? [] : ['talk: the canary\'s card off the window went unseen']),
         ...(caught.close ? [] : ['talk: the canary\'s old hit order for the × went unseen']),
         ...(caught.silent ? [] : ['talk: the frozen jaw went unseen']),
+        ...(!crossings ? ['talk: the beard raised over the nose went unseen'] : []),
         ...problems.filter((p) => p.startsWith('canary: '))];
       lines.push(`canary: frozen jaw ${caught.silent ? 'caught' : 'went unseen'}`);
       return { text: lines.join('\n'), problems: missed, moments };

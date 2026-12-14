@@ -171,7 +171,7 @@ const along = (t: number, a: number, b: number): number => clamp((t - a) / (b - 
 /** A surface of rows of points (each row the same count, its first and last points the same for a closed one): its
  *  faces wound out when each row runs the way the right hand's fingers curl round the rows' direction (bottom to
  *  top). uv: across each row by its length and down the rows by theirs (m), times `rep`. */
-function rowsSurface(rows: Vec3[][], rep = 1): Geometry {
+function rowsSurface(rows: Vec3[][], rep = 1, include?: (column: number, row: number) => boolean): Geometry {
   const n = rows[0].length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   const down = new Array<number>(n).fill(0);
   rows.forEach((row, j) => {
@@ -184,6 +184,7 @@ function rowsSurface(rows: Vec3[][], rep = 1): Geometry {
     });
   });
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) {
+    if (include && !include(i, j)) continue;
     const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
     idx.push(a, b, c, b, d, c);
   }
@@ -1721,14 +1722,16 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
     const front = Math.cos(th) > 0 ? 1.1 : 0.8;
     return V(Math.sin(th) * (s.a * lobe + lift), y, s.z + Math.cos(th) * (s.b * lobe * front + lift));
   };
-  // (its close layer over the face, from its top down past the chin, each row his right to his left)
+  // Keep level rows for the grain of the cheeks, but omit faces above the beard line.
+  // Even buried 1.5 mm, those triangles cut through the creases beside the nostrils.
   const faceRows: Vec3[][] = [];
-  for (let y = 104; y >= CHIN - 4; y -= 5) {
-    const row: Vec3[] = [];
-    for (let i = 0; i <= 44; i++) { const az = lerp(-AZ, AZ, i / 44); row.push(toG(faceAt(az, y, 0))); }
-    faceRows.push(row);
+  const columns = Array.from({ length: 45 }, (_, i) => lerp(-AZ, AZ, i / 44));
+  const tops = columns.map(topAt), spacing = 5;
+  for (let y = CHIN; y <= 104; y += spacing) {
+    faceRows.push(columns.map(az => toG(faceAt(az, y, 0))));
     yield;
   }
+  const backing = rowsSurface(faceRows, 40, (i, j) => CHIN + j * spacing <= Math.max(tops[i], tops[i + 1]));
   // (the mass, ring by ring from inside the jaw down to its point: each ring closed, round from behind)
   const rings: Vec3[][] = [];
   for (let y = 8; y >= TIP; y -= 4) {
@@ -1742,7 +1745,7 @@ function* dressHead(head: Head, white: Material, capFelt: Material, brass: Mater
   jaw.name = 'scholar jaw';
   G.add(jaw);
   const bodyMat = new LitMaterial({ color: 0xc8c4bc, map: strands, roughness: 0.9, side: DoubleSide });
-  for (const [geo, name] of [[rowsSurface(faceRows.reverse(), 40), 'scholar beard'], [rowsSurface(rings, 40), 'scholar beard mass']] as const) {
+  for (const [geo, name] of [[backing, 'scholar beard'], [rowsSurface(rings, 40), 'scholar beard mass']] as const) {
     const m = new Mesh(geo, bodyMat);
     m.name = name;
     m.castShadow = true;
