@@ -154,7 +154,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'With empty hands, never stop hitting: Frenzy drains once you go two seconds without landing a blow or taking one. Hits from Bloodrush do not count.',
     ],
     skills: {
-      cleave: 'Tap or hold. Aim at your next foe as a hit lands to run straight into the next attack. Chained cuts close bigger gaps. From above, you can also push sideways toward another foe between hits. After two hits, keep your aim for an overhead blow or turn to sweep. Backpedal to stay out. A miss breaks the chain.',
+      cleave: 'Tap or hold. Aim at your next foe as a hit lands to close a bigger gap. Step sideways to cut that way. From above, you can step toward another foe between hits or choose which way to turn on a foe behind you. After two hits, stay on line for an overhead blow or turn or sidestep to sweep. Backpedal to stay out. A miss breaks the chain.',
       raiseShield: 'Turn to face the danger: only blows from the front are blocked.',
       crescent: 'Line up a pack before you loose it: it hits everything along its path.',
       twinFangs: 'Instant: use it to close a gap or finish a caster.',

@@ -16,7 +16,7 @@ import { ovalTube, wristBent, wristOf } from './wrist';
 import { FurSway } from './furSway';
 import { LegIK, IK } from './ik';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
-import { bodyShape, clampWrist, GRIPPED_FLEXION, twistAngle } from './anatomy';
+import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
@@ -475,6 +475,7 @@ const WIDE_FEET = [0.2, 0.08, 0.35, -0.2, -0.06, -0.45];
 const CUT_LEFT = [0.23, 0.26, 0.15, -0.24, -0.18, -0.57];
 const CUT_RIGHT = [0.24, -0.18, 0.57, -0.23, 0.26, -0.15];
 const CUT_DOWN = [0.26, 0.17, 0.32, -0.26, -0.13, -0.45];
+const CUT_PIVOT = [0.2, 0.04, 0.32, -0.2, -0.04, -0.32];
 const CHOP_FEET = [0.12, 0.36, 0.1, -0.15, -0.2, -0.6], GUARD_FEET = [0.13, 0.26, 0.3, -0.13, -0.2, -0.7];
 const SW_TIP: Keys = [[0, -1.3], [0.3, -1.25], [0.5, -1.35], [0.55, -1], [0.85, 1], [0.95, 1.3], [1, 1.35]];
 /** the upper arm's pitch: raised as it winds, level through the blow, dropping as it carries on */
@@ -1359,6 +1360,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   /** when the last attack was: the feet keep the fighting stance a while after it */
   let fightT = -9;
   let cutT = -9, cutFeet = CUT_LEFT;
+  let lastYaw = 0, pivotLoad = 0, support = 0;
   /** both hands empty: how far the fists are up in their guard */
   let fistsUp = 0;
   /** where an action puts the feet this frame (standing): the left foot's spot and turn, then the right's (LegIK.stance); null the fighting stance */
@@ -2222,11 +2224,58 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   function openKnee(thigh: Node, knee: Node, ankle: Node, side: number, weight: number): void {
     const room = 0.42 - side * root.worldToLocal(knee.getWorldPosition(squatKnee)).x;
     if (room <= 0) return;
+    const angle = Math.min(0.38, 3 * room) * weight;
+    swivelKnee(thigh, knee, ankle, -side * angle);
+  }
+  function swivelKnee(thigh: Node, knee: Node, ankle: Node, angle: number): void {
     j.hips.worldToLocal(ankle.getWorldPosition(squatAxis)).sub(thigh.position).normalize();
     ankle.getWorldQuaternion(squatBoot);
-    const angle = Math.min(0.38, 3 * room) * weight;
-    thigh.quaternion.premultiply(squatTurn.setFromAxisAngle(squatAxis, -side * angle));
+    thigh.quaternion.premultiply(squatTurn.setFromAxisAngle(squatAxis, angle));
     ankle.quaternion.copy(knee.getWorldQuaternion(squatTurn).invert()).multiply(squatBoot);
+  }
+  // At the end of the first push the trailing leg can be straight behind the
+  // runner for a frame. Tip the pelvis forward around the line through both
+  // hip sockets, preserving both leg chains and the direction of the chest.
+  const backLimit = Maths.degToRad(ROM['hip.flexion'][0] + 1);
+  const twistLimit = Maths.degToRad(ROM['hip.rotation'][1] - 1);
+  const wideLimit = Math.sin(Maths.degToRad(ROM['hip.abduction'][1] - 1));
+  const tuck = new Quat(), socket = new Vec3(), thighLine = new Vec3();
+  function trailingAngle(thigh: Node): number {
+    thighLine.set(0, -1, 0).applyQuaternion(thigh.quaternion);
+    return Math.atan2(thighLine.z, -thighLine.y);
+  }
+  function unwind(thigh: Node, knee: Node, ankle: Node): void {
+    const twist = twistAngle(thigh.quaternion, Y_AXIS);
+    if (Math.abs(twist) > twistLimit) swivelKnee(thigh, knee, ankle, twist - clamp(twist, -twistLimit, twistLimit));
+  }
+  // At the end of a sidestep the pelvis follows the support leg sideways.
+  // Roll around that socket so the foot under load stays exactly in place.
+  function followStep(thigh: Node, side: number): void {
+    thighLine.set(0, -1, 0).applyQuaternion(thigh.quaternion);
+    if (thighLine.x * side <= wideLimit) return;
+    const across = Math.hypot(thighLine.x, thighLine.y);
+    const roll = Math.atan2(thighLine.x, -thighLine.y) - side * Math.asin(wideLimit / across);
+    tiltHips(thigh, thighLine.set(0, 0, 1), clamp(roll, -0.2, 0.2));
+  }
+  function tiltHips(stance: Node, axis: Vec3, by: number): void {
+    tuck.setFromAxisAngle(axis, by);
+    socket.copy(stance.position).applyQuaternion(tuck).sub(stance.position);
+    j.body.position.sub(socket.applyQuaternion(j.hips.quaternion).applyQuaternion(j.body.quaternion));
+    j.hips.quaternion.multiply(tuck);
+    tuck.invert();
+    j.thighL.quaternion.premultiply(tuck);
+    j.thighR.quaternion.premultiply(tuck);
+    j.spine.quaternion.premultiply(tuck);
+  }
+  function pushThrough(): void {
+    followStep(j.thighL, 1);
+    followStep(j.thighR, -1);
+    const extension = Math.min(trailingAngle(j.thighL), trailingAngle(j.thighR));
+    // Start leaning into the stride before reaching the stop.
+    const by = Math.max(backLimit - extension, clamp((backLimit + 0.31 - extension) * 0.42, 0, 0.21));
+    if (by > 0) tiltHips(j.thighL, thighLine.set(1, 0, 0), by);
+    unwind(j.thighL, j.kneeL, j.ankleL);
+    unwind(j.thighR, j.kneeR, j.ankleR);
   }
   const _pickHeld = new Vec3(), _pickSeatedAt = new Vec3(), _pickSeatedQ = new Quat();
   /** how far the weapon is still eased from where the keyed pick-up left it in the world (1 to 0, over `PICK_OFF` s) */
@@ -3886,6 +3935,22 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (st.dead >= 0) { heroFall(j, st.dead, -1); legs.reset(); }
     else {
       // the legs: planted feet, a pelvis that follows them (ik.ts); then a crouch bends the knees instead of sinking the feet
+      // Turn on a short base. Settle over the boot still on the ground, then
+      // extend that leg into the run as the other boot steps round.
+      const yaw = root.rotation.y, turned = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw));
+      lastYaw = yaw;
+      const pivoting = !fp && (st.approach || t - cutT < 0.65) && (!raw || raw.form !== undefined) && !a?.under;
+      const load = pivoting ? ramp(Math.abs(turned) / Math.max(dt, 0.001), 2, 8) * (1 - ramp(move, 0, 0.5)) : 0;
+      pivotLoad = pivoting ? damp(pivotLoad, load, load > pivotLoad ? 22 : 13, dt) : 0;
+      const planted = Number(legs.feet[0].state === 'plant') - Number(legs.feet[1].state === 'plant');
+      support = damp(support, planted, 16, dt);
+      if (pivotLoad > 0.01) {
+        if (pivotLoad > 0.25) feet = CUT_PIVOT;
+        j.body.position.x = lerp(j.body.position.x, support * 0.06, pivotLoad);
+        j.body.position.z *= 1 - pivotLoad;
+        j.body.position.y -= 0.085 * pivotLoad;
+        j.spine.rotation.x += 0.12 * pivotLoad;
+      }
       if (!fp) legs.captureArms();
       _legW[0] = 1 - ownL; _legW[1] = 1 - ownR;
       // the feet: side-on, the left forward and the right back and turned out; fighting, the left steps further in
@@ -3895,6 +3960,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
       groundFeet(j, 0.07);
+      if (pivoting && ROM_ON && IK) pushThrough();
       if (pickKeyed && body.legs > 0) {
         openKnee(j.thighL, j.kneeL, j.ankleL, 1, body.legs);
         openKnee(j.thighR, j.kneeR, j.ankleR, -1, body.legs);
@@ -4579,7 +4645,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       hold(handL, along(grip), held.r, _up, slantL);
       // Closing the lower fist squares it to the haft after the fit. At the turn into a return
       // this bent it another 11 degrees toward the little finger.
-      if (!fp && (a?.name === 'swing' || (held.group.name === 'Greataxe' && cutFeet === CUT_DOWN && t - cutT < 0.65))) {
+      if (!fp && (a?.name === 'swing' || st.approach || (held.group.name === 'Greataxe' && t - cutT < 0.65))) {
         wristInGrip(true, handL.vis.quaternion);
       }
     }
@@ -4664,7 +4730,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; fistsUp = 0; lastName = ''; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0; },
+    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = 0; fistsUp = 0; lastName = ''; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0; },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view
     // (bare, the arms are drawn at the world's own lens, as large as he is: `bareEyes`)
     armsFov: () => (bareEyes ? null : EYES.fov),

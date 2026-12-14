@@ -11,7 +11,7 @@ import { flashFree } from '../../fx/lights';
 import { lineClear } from '../../world/navigation';
 import { addShake, viewMode } from '../../core/renderer';
 import { sfx, type Heft } from '../../core/audio';
-import { clamp, rand, smooth } from '../../util';
+import { clamp, rand } from '../../util';
 import { angleBetween } from './slash';
 import type { InstantSkill, Needs } from './types';
 import { hurtProp, PROP_DAMAGE, type Prop } from '../../world/destructible';
@@ -33,6 +33,9 @@ interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number 
 const swings = new WeakMap<object, Swing>();
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
+// The pelvis can turn at 10 rad/s. Give the support leg time to change over before
+// asking for forward acceleration, especially on the way back through a pack.
+const TURN_RATE = 9.5, PUSH_ANGLE = 0.6;
 const downward = (p: Player, form?: number) => form === DRIVE || (p.gear.weapon === 'Maul' && form === OPEN);
 const bearing = (p: Player, to: { x: number; z: number }) => Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
 const delta = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -59,6 +62,22 @@ function ahead(player: Player, angle: number, reach: number, steering = false): 
 const gapTo = (p: Player, foe: Enemy) => Math.hypot(foe.pos.x - p.pos.x, foe.pos.z - p.pos.z) - foe.radius;
 const pace = (p: Player) => p.stats.moveSpeed * (p.chilledUntil > G.time ? PVP.chill : 1);
 
+/** Lateral input relative to the cursor. Walking away keeps the original line and the escape. */
+function crossStep(player: Player, aim: number): number {
+  if (player.moveHeading === undefined || player.dash) return 0;
+  const angle = delta(player.moveHeading, aim);
+  return Math.abs(angle) < 2.25 ? Math.sin(angle) : 0;
+}
+
+/** On a near half turn either shoulder can lead. A sidestep picks which way
+ *  around to go before the shortest path becomes unambiguous. */
+function turnTo(p: Player, angle: number): number {
+  const turn = delta(angle, p.facing);
+  if (Math.abs(turn) < Math.PI - 0.15) return turn;
+  const step = crossStep(p, p.facing);
+  return Math.abs(step) > 0.6 && step * turn < 0 ? turn + Math.sign(step) * 2 * Math.PI : turn;
+}
+
 /** Time to run into the last stride of the attack. Count speed already carried towards this foe,
  *  including a start made during the previous recovery. The ordinary movement solver owns every step. */
 function runIn(p: Player, foe: Enemy, windup: number): number {
@@ -74,7 +93,8 @@ function runIn(p: Player, foe: Enemy, windup: number): number {
   const toPace = (speed + start) * 0.5 * accelerate;
   const time = length < toPace ? (Math.sqrt(start * start + 2 * PUSH * length) - start) / PUSH
     : accelerate + (length - toPace) / speed;
-  return Math.max(0, time - windup);
+  const plant = viewMode() === 'top' ? Math.max(0, Math.abs(turnTo(p, angle)) - PUSH_ANGLE) / TURN_RATE : 0;
+  return Math.max(0, plant + time - windup);
 }
 
 /** A step is a steering request. The same acceleration, foot prediction, wall and crowd rules
@@ -85,10 +105,10 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   const aim = bearing(p, p.aim);
   let foe = swing.foe;
   if (c.fired) {
-    if (!continuing || !swing.landed || c.t - c.fireAt < 0.07) return;
+    if (!continuing || !swing.landed || c.t - c.fireAt < 0.045) return;
     // Leave on the follow-through if another foe is already being called for.
     const next = ahead(p, aim, def.range + def.combo.cuts[p.combo ? RETURN : OPEN].step);
-    if (!next || next === foe || gapTo(p, next) < 2.5) return;
+    if (!next || next === foe) return;
     foe = next;
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
     foe = swing.foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
@@ -97,27 +117,25 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   if (!foe) return;
   const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
   if (goal.x * x + goal.z * z < -0.4) return;
+  if (c.fired) p.facing += clamp(turnTo(p, angle), -TURN_RATE * G.dt, TURN_RATE * G.dt);
+  // Brake on the old line. Launch when the new foot can land on its own side of the hips.
+  if (angleBetween(angle, p.facing) > PUSH_ANGLE && viewMode() === 'top') {
+    goal.set(0, 0, 0);
+    return;
+  }
   let room = gapTo(p, foe) - 1.5;
   if (yardBinds()) room = Math.min(room, yardDashLen(p.pos.x, p.pos.z, x, z));
   if (room < 0.28) return;
   const speed = Math.min(pace(p), Math.sqrt(2 * BRAKE * room), room * 4);
-  if (speed > goal.length()) {
-    goal.set(x * speed, 0, z * speed);
-    // Lead a change of direction with the body as the foot pushes off. Keep the last hit's
-    // facing for choosing the finisher, even after the player has begun the next run.
-    if (c.fired) p.facing += clamp(delta(angle, p.facing), -5 * G.dt, 5 * G.dt);
-  }
+  if (speed > goal.length()) goal.set(x * speed, 0, z * speed);
 }
 
 /** Turn early in a longer run, then track the target as the last foot plants. */
 function pivot(p: Player, swing: Swing, dt: number): void {
   const c = p.casting!, foe = swing.foe;
   const angle = bearing(p, foe?.alive ? foe.pos : p.aim);
-  const time = Math.min(0.28, c.fireAt * 0.9);
-  const prev = smooth(clamp((c.t - dt) / time, 0, 1));
-  const weight = c.t >= time ? 1 : (smooth(c.t / time) - prev) / Math.max(1e-8, 1 - prev);
-  const turn = delta(angle, p.facing) * weight;
-  const limit = Math.max(12, Math.PI / time * 1.6) * dt;
+  const turn = turnTo(p, angle);
+  const limit = Math.max(TURN_RATE, Math.abs(turn) / Math.max(dt, c.fireAt - c.t + dt)) * dt;
   p.facing += clamp(turn, -limit, limit);
 }
 
@@ -212,23 +230,32 @@ const skill: InstantSkill = {
   form(player, def, target) {
     const last = player.combo, { combo, range } = def as Def;
     const linked = last && G.time <= last.until;
-    const aim = bearing(player, target), move = player.moveHeading;
+    const aim = bearing(player, target), move = player.moveHeading, across = crossStep(player, aim);
     // With the pointer still on the old line, push across it to pick another foe. Back stays an escape.
     const steer = linked && move !== undefined && viewMode() === 'top' && !player.dash
       && angleBetween(aim, last.facing) < combo.turn && angleBetween(move, aim) >= combo.turn
       && angleBetween(move, aim) < 2.25;
     const reach = range + combo.cuts[linked ? RETURN : OPEN].step;
     const chosen = steer ? ahead(player, move, reach, true) : undefined;
-    const foe = chosen ?? ahead(player, aim, reach);
+    // Bias between nearby foes towards the step, keeping a directly pointed foe first.
+    const foe = chosen ?? ahead(player, aim + (viewMode() === 'top' ? across * 0.32 : 0), reach);
     if (chosen) target.copy(chosen.pos);
-    const angle = bearing(player, target), turn = delta(angle, player.facing);
+    const angle = bearing(player, foe?.pos ?? target);
+    const remaining = turnTo(player, angle);
+    const redirect = linked ? delta(player.facing, last.facing) + remaining : remaining;
+    // A turn leads with its new side. On a straight line, strafe to choose the
+    // cutting hand and carry the last blow across the target rather than down.
+    const strafe = Math.abs(across) >= 0.6;
+    const turn = strafe && Math.abs(redirect) < combo.turn ? across : redirect;
     const form = !linked ? OPEN : last.form === OPEN ? RETURN
-      : angleBetween(angle, last.facing) >= combo.turn ? WHEEL : DRIVE;
+      : Math.abs(redirect) >= combo.turn || strafe ? WHEEL : DRIVE;
     const side = Math.abs(turn) >= 0.6 ? Math.sign(turn) : form === RETURN ? -1 : 1;
     swings.set(target, { foe, steered: !!chosen, side, landed: false });
     const cut = combo.cuts[form];
-    const run = foe ? runIn(player, foe, def.castTime * cut.time * cut.fireAt / player.haste) : 0;
-    return { form, run };
+    const wind = def.castTime * cut.time * cut.fireAt / player.haste;
+    const pivotTime = !player.dash && viewMode() === 'top' ? Math.abs(remaining) / TURN_RATE : 0;
+    const run = Math.max(0, pivotTime - wind, foe ? runIn(player, foe, wind) : 0);
+    return { form, run, turn };
   },
   pursue,
   pose(player, _def, action) {

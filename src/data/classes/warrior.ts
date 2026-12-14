@@ -150,7 +150,7 @@ const warrior: ClassDef = {
     },
     {
       key: 'mouse0', impl: 'cleave', name: 'Rending Cleave',
-      desc: 'Tap or hold. Land two cuts, then keep your aim for an overhead blow or turn to sweep a crowd.',
+      desc: 'Tap or hold. After two hits, stay on line for an overhead blow. Turn or sidestep to sweep.',
       tags: ['physical'], cost: 0, cooldown: 0, castTime: 0.42,
       damage: 62, range: 3.3, arc: 2.2, knock: 2.2, gain: 4,
       combo: cuts(),
@@ -162,11 +162,11 @@ const warrior: ClassDef = {
       weapons: {
         Greataxe: {
           castTime: 0.66, damage: 117, combo: cuts('Greataxe'),
-          desc: 'Slice wide twice, then chop down or turn toward a new foe for a sweeping cut.',
+          desc: 'Slice wide twice, then chop down. Turn or sidestep for a sweeping cut.',
         },
         Maul: {
           castTime: 0.76, damage: 142, gain: 8, combo: cuts('Maul'),
-          desc: 'Slam, then swing back. Stay on target to crush or turn for a sweeping blow.',
+          desc: 'Slam, then swing back. Stay on line to crush. Turn or sidestep to sweep.',
         },
       },
       color: 0xffd9a0,

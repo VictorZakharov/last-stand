@@ -1236,8 +1236,7 @@ export class Player {
     }
     if (this.local) emit('skillUsed', s.def.impl);
     if (dur <= 0) { this.fire(s, target); return true; }
-    const yaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z) - this.facing;
-    const turn = cut ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) : undefined;
+    const turn = plan?.turn;
     this.casting = { skill: s, t: 0, dur: run + nockT + dur, fireAt: run + nockT + dur * (cut?.fireAt ?? s.def.fireAt ?? 0.55), fired: false, target, nockT, form, turn, run, key };
     // the hero turns after the live aim, never snapping to each cast's: with fire held while the mouse
     // moves, a snap per cast (and holding that aim through the cast) turns it in steps
@@ -2088,6 +2087,7 @@ export class Player {
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,
+        approach: !!this.casting?.run && this.casting.t < this.casting.run,
         look: (weight) => this.lookAtFoe(owed, dead, this.standsIdle(move, action), weight),
         sit: this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null,
         chessQuiet: this.chessQuiet,
