@@ -204,6 +204,21 @@ const lowTurn = [
 ];
 const low: Keys[] = tracks.map((_, i) => lowTurn.map(row => [row[0], row[i + 1]] as const));
 
+// Turning back into a crowd, close the elbows and look over the raised
+// forearm. The cut rolls down across the new line. The spare hand passes
+// below it, already out on the side that has to open the next exchange.
+const closeTurn = [
+  [0,     0.43,  0.10, 0.08, 0.06,  -0.13, 0.19, 0.43,  0.47, 0.91,   0.46, 0.16, 0.26,  1.06, 0.85],
+  [0.24,  0.30,  0.12, 0.08, 0.07,  -0.13, 0.28, 0.42,  0.43, 1.14,   0.32,-0.03, 0.29,  0.47, 0.29],
+  [0.48, -0.06,  0.17, 0.06, 0.10,  -0.20, 0.36, 0.33, -0.29, 1.42,   0.12,-0.19, 0.42, -0.54,-0.24],
+  [0.70, -0.47,  0.14, 0.11, 0.13,  -0.37, 0.30, 0.32, -1.08, 0.98,   0.08,-0.27, 0.42, -0.88,-0.36],
+  [0.86, -0.35,  0.06, 0.18, 0.15,  -0.43, 0.14, 0.44, -0.78, 0.64,   0.14,-0.29, 0.41, -0.58,-0.29],
+  [1,     0.06, -0.03, 0.24, 0.17,  -0.14,-0.04, 0.59,  0.06, 0.25,   0.30,-0.24, 0.33,  0.05,-0.16],
+  [1.24,  0.44, -0.10, 0.26, 0.15,   0.03,-0.23, 0.44,  0.85,-0.15,   0.44,-0.09, 0.33,  0.55, 0.22],
+  [1.56,  0.51, -0.04, 0.20, 0.12,  -0.06,-0.25, 0.35,  0.83,-0.24,   0.49, 0.12, 0.23,  1.12, 0.58],
+];
+const close: Keys[] = tracks.map((_, i) => closeTurn.map(row => [row[0], row[i + 1]] as const));
+
 // A redirect can repeat a hand or replace the crossing finish with a
 // sweep. Start in the actual outgoing guard in that case, on either side.
 export class PairedCut {
@@ -232,6 +247,10 @@ export class PairedCut {
       lag = 0.031 * (u === undefined ? 1 - ease(frame.beat, 0, 0.68) : ease(u, 1, 1.23));
     } else if (this.ready && u !== undefined) {
       lag = 0.021 * (1 - ease(u, 0.44, 0.91)) * ease(u, 0, 0.1);
+    }
+    if (this.ready && this.start === 4 && !this.recovering && u === undefined) {
+      // Keep the crossing release moving past the last key into guard.
+      lag = 0.017 * ease(frame.beat, 1.27, 1.85);
     }
     const k = lag > 0 ? Math.exp(-dt / lag) : 0;
     const { target, carry } = this;
@@ -287,16 +306,17 @@ export class PairedCut {
       return weight === 1 ? target : lerp(flip * curve(tracks[swap], from + t), target, weight);
     };
     const pass = frame.sweep, u = pass?.t ?? 0, way = pass?.side ?? 1;
+    const path = pass?.tight ? close : low;
     const blend = ease(u, 0, 0.38) * (1 - ease(u, 1.04, 1.7));
     const yaw = (lead: number) => {
       const normal = (1 - turning) * sign * at(0, beat + lead, 0, mirror) * 1.08
         + arc * curve(sweep[0], beat + lead);
-      return blend ? lerp(normal, way * curve(low[0], u + 0.4 * lead), blend) : normal;
+      return blend ? lerp(normal, way * curve(path[0], u + 0.4 * lead), blend) : normal;
     };
     const hip = yaw(0.14) * 0.31 * (1 - speed * 0.6), shoulder = yaw(0.045) * 0.69;
     const bank = lerp((1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat),
-      way * curve(low[1], u), blend);
-    const bend = lerp(lerp(at(2, beat), curve(sweep[2], beat), turning), curve(low[2], u), blend);
+      way * curve(path[1], u), blend);
+    const bend = lerp(lerp(at(2, beat), curve(sweep[2], beat), turning), curve(path[2], u), blend);
     const brace = 1 - speed * 0.65;
     j.hips.rotation.y += hip + sign * coil * 0.28 * brace;
     j.spine.rotation.y += shoulder * 0.34;
@@ -311,7 +331,7 @@ export class PairedCut {
     const shift = 0.21 - 0.13 * ease(u, 0.93, 1.35) * (1 - ease(u, 1.62, 2));
     j.body.position.x += (yaw(0.1) * shift + sign * coil * 0.34) * brace;
     const sink = cross ? 0.08 * counter : start === 2 ? 0.085 * load : 0;
-    j.body.position.y -= lerp((lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace, curve(low[3], u), blend);
+    j.body.position.y -= lerp((lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace, curve(path[3], u), blend);
     j.body.position.z += bend * lerp(0.78 * brace, 0.34, blend);
     const hand = (grip: CutGrip, arm: number, base?: string) => {
       const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
@@ -328,7 +348,7 @@ export class PairedCut {
         const normal = turning ? lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1), turning) : p;
         if (!blend) return normal;
         const index = arm === -way ? 4 : 9;
-        return lerp(normal, curve(low[index + n], u) * (lateral ? way : 1), blend);
+        return lerp(normal, curve(path[index + n], u + (clock - beat) * 0.6) * (lateral ? way : 1), blend);
       };
       // On a run the hands trade height with the stride. They open
       // apart before the crossing finish, one elbow leading the other.
@@ -338,10 +358,13 @@ export class PairedCut {
       // return's spare hand scoops up into the next overhead windup.
       const wheel = !lead && !wide && !cross ? counter * (start === 2 ? 0.38 : -1) * (1 - blend) : 0;
       const lift = !lead && wide ? 0.16 * Math.sin(Math.PI * beat) * counter * (1 - blend) : 0;
-      grip.set(part(0, true) + arm * (0.17 * open + 0.07 * Math.abs(wheel)),
-        part(1) + 0.11 * swing + 0.19 * wheel + lift, part(2) - open * 0.13 + 0.08 * swing,
-        part(3, true) + arm * (open * 0.78 + 0.49 * Math.abs(wheel)),
-        part(4) - 0.26 * swing - open * (arm === sign ? 0.85 : 0.04) + 0.74 * wheel + lift,
+      // On a quarter turn the old opponent is still beside him. Carry
+      // the outside hand through that lane before it crosses the new one.
+      const around = lead && move.cut === 'wheel' ? ease(beat, 0.46, 0.73) * (1 - ease(beat, 0.76, 1)) : 0;
+      grip.set(part(0, true) + arm * 0.1 * around + arm * (0.17 * open + 0.07 * Math.abs(wheel)),
+        part(1) - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift, part(2) - open * 0.13 + 0.08 * swing,
+        part(3, true) + arm * (0.24 * around + open * 0.78 + 0.49 * Math.abs(wheel)),
+        part(4) - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.85 : 0.04) + 0.74 * wheel + lift,
         -arm * 0.54, arm);
     };
     hand(right, -1, weapon);

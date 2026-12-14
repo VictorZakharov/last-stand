@@ -1,6 +1,9 @@
 // A repeatable spectator shot of actual held LMB against a live group.
 // Keep simulation at 60 Hz and sample every other frame. --pictures scouts
 // the very same take at half-second intervals before recording it in full.
+import { dazedField } from '../../../src/fx/dazed';
+import { frameParts } from '../../../src/perf/sceneParts';
+import { screenShakeOn, setScreenShake } from '../../../src/core/screenShake';
 import { G } from '../../../src/state';
 import { Poise, Recoil } from '../../../src/entities/impact';
 import { SwingPath } from '../../../src/combat/swingPath';
@@ -17,6 +20,7 @@ import { canvasOf, readOpaque } from './pixels';
 import { playInto } from '../../../src/core/audio';
 import { wavBytes } from './soundMeasure';
 import { breaches, measureBody } from '../../../src/entities/models/anatomy';
+import { ContactReview } from './cleaveContacts';
 import { CleaveInputs } from './cleaveInputs';
 import { drawnHand } from './range';
 import { strikingParts } from './cleaveTurns';
@@ -51,13 +55,19 @@ function turnContinuity(trace: Vec3[][], hits: number[], incoming: number[], fac
   };
 }
 
-export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, controls: CleaveInputs, gameview = false): Pictured {
+/** A clean plate hides the blended passes for readback only. Simulation and input still run. */
+export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, controls: CleaveInputs,
+  gameview = false, plain = false): Pictured {
+  const hidden = plain ? frameParts().filter(p => /^(the particles |what's blended:)/.test(p.name)
+    && /\(\d+\)$/.test(p.name)) : [];
   const c = G.camera, pos = c.position.clone(), q = c.quaternion.clone(), fov = c.fov;
   const drawing = lab.drawing;
   try {
     lab.drawing = true;
     showPanels(false);
     showOverlays(false);
+    for (const part of hidden) part.change(false);
+    if (plain) dazedField.clear();
     if (!gameview) {
       c.position.copy(eye);
       c.lookAt(focus);
@@ -72,6 +82,7 @@ export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, control
       { view: 'fight', width: frame.width, height: frame.height, png: frame.toDataURL('image/jpeg', 0.96) },
     ] };
   } finally {
+    for (const part of hidden) part.change(true);
     showOverlays(true);
     showPanels(true);
     lab.drawing = drawing;
@@ -88,6 +99,7 @@ export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, control
 export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report & { audio: string }> {
   const rate = 48000, end = (options.weapon === 'Greataxe' ? 276 : 228) * (options.quarter ? 4 : 1);
   const scale = time.scale;
+  const shake = screenShakeOn();
   const audio = new OfflineAudioContext(2, rate * end / 60, rate);
   let rendered: Promise<AudioBuffer> | undefined;
   let restore: (() => void) | undefined;
@@ -99,6 +111,10 @@ export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report
     await boundary;
   };
   try {
+    if (options.plain) {
+      setScreenShake(false);
+      return { ...await fight(lab, options, end, async () => {}), audio: '' };
+    }
     const result = await fight(lab, options, end, advance);
     void audio.resume();
     const buffer = await rendered!;
@@ -109,6 +125,7 @@ export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report
     return { ...result, audio: btoa(text) };
   } finally {
     time.scale = scale;
+    if (options.plain) setScreenShake(shake);
     restore?.();
   }
 }
@@ -129,6 +146,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   hero.place(at(5, 0), lane.facing);
   bindKnown('cleave');
   const reversal = options.turns && dual && !options.receive;
+  const review = dual ? new ContactReview() : undefined;
+  let lastPaid = hero.casting;
   let previousYaw = hero.facing, turned = 0;
   // A turning camera or a new wrist path can disguise a stationary,
   // upright spin. Measure the visible rig during the live rear switch.
@@ -190,6 +209,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     await advance(i);
     const living = foes.filter(f => f.alive);
     if (!victim.alive && living.length) victim = living.sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
+    const observe = review?.before(lab, foes);
     const beforeLife = hero.life;
     const lives = foes.map(f => f.life);
     const prior = foes.map(lean);
@@ -216,6 +236,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (hurt < 0) beforeHead = heroHead();
     }
     await lab.step(1, () => input);
+    observe?.(i, options.canary);
     if (reversal) {
       if (hero.life < beforeLife) incoming.push(i);
       const { hips, head, handL, handR } = lab.joints;
@@ -239,14 +260,17 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     previousYaw = hero.facing;
     const active = hero.casting;
     if (!active || c !== active) wind.length = 0;
-    if (active?.motion && (!active.fired || start < active.fireAt)) {
+    const contact = foes.some((f, n) => f.life < lives[n]);
+    const first = contact && lastPaid !== active;
+    if (first) lastPaid = active;
+    if (active?.motion && (first || !active.fired || (!dual && start < active.fireAt))) {
       const blade = strikingParts(lab)[dual && active.motion.side < 0 ? 1 : 0];
       if (blade) {
         const point = hero.obj.worldToLocal(blade.point.add(hero.obj.position));
-        if (active.fired) {
+        if (active.fired && (first || !dual)) {
           const span = (time: number) => Math.max(0, ...wind.filter(p => active.t - p.t <= time).map(p => p.point.distanceTo(point)));
           attempts.push(i + 'f ' + span(0.175).toFixed(2) + '/' + span(0.065).toFixed(2));
-          if (foes.some((f, n) => f.life < lives[n])) {
+          if (first) {
             travel.push(span(0.175));
             finish.push(span(0.065));
           }
@@ -271,8 +295,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     for (const b of breaches(measureBody(lab.joints, hands), 5)) {
       if (!faults.has(b.name)) faults.set(b.name, b.name + ' ' + b.by.toFixed(1) + '° at ' + i + 'f');
     }
-    const contact = foes.some((f, n) => f.life < lives[n]);
-    if (contact) hits.push(i);
+    if (first) hits.push(i);
     if (contact && (dual || mace)) foes.forEach((f, n) => {
       if (f.life >= lives[n] || !f.alive) return;
       if (i - lastHit[n] < 0.6 * 60 * factor) carry.push(Math.hypot(prior[n].x, prior[n].z));
@@ -343,7 +366,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     const distance = options.receive ? mace ? 6.3 : 4.5 : dual ? 6.2 : mace ? 5.6 : heavy ? 6.35 : 6.6;
     const eye = focus.clone().addScaledVector(left, distance * Math.sin(angle)).addScaledVector(forward, distance * Math.cos(angle));
     eye.y += reversal ? 2.6 : options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
-    moments.push(capture(lab, eye, focus, i / 2, controls, options.gameview));
+    moments.push(capture(lab, eye, focus, i / 2, controls, options.gameview, options.plain));
   }
   const text = weapon + ' ' + moments[0].tiles[0].width + 'x' + moments[0].tiles[0].height
     + ', contacts at ' + 60 * factor + ' Hz ' + hits.join('/') + ', kills ' + foes.filter(f => !f.alive).length + ' ' + [...faults.values()].join(', ');
@@ -399,6 +422,10 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   });
   if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
+  if (review) {
+    report.push(review.report());
+    problems.push(...review.faults);
+  }
   report.push('pre-contact swing / final 65 ms (m) ' + attempts.join(', '));
   if (reversal) report.push('turn between blows 2 and 3 ' + Math.round(turned * 180 / Math.PI) + '°');
   if (reversal && hits.length < 6) problems.push('missing second reversal');

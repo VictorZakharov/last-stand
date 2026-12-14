@@ -48,9 +48,10 @@ export interface InstantSkill extends SkillBase {
   pursue?(player: Player, def: SkillDef, goal: Vec3, continuing: boolean): void;
   /** every frame of the cast before it lands; k: 0..1 of the cast time (a drawn shot: how far it is drawn) */
   charging?(player: Player, def: SkillDef, k: number, dt: number): void;
-  /** Sample the animated rig during windup. At contact, false consumes
-   *  this attempt without firing or sending a strike to other players. */
+  /** A confirmed contact can fire early. Otherwise fireAt consumes the attempt. */
   strike?(player: Player): boolean;
+  /** Remaining contacts of an already fired stroke, without repeating its cost or fire message. */
+  followThrough?(player: Player): void;
   /** a shot's angle above level (rad) at `power` for `target`, which the pose aims the arrow along */
   pitch?(player: Player, def: SkillDef, power: number, target: Vec3): number;
   /** whether there is anything to cast it at (a mark needs a foe): if not, the press does nothing and costs nothing */

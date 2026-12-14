@@ -29,6 +29,8 @@ export interface Impact {
   at: number;
   hold: number;
   down: boolean;
+  height?: number;
+  rise?: number;
 }
 
 /** Land on the authored contact frame even when a step skipped over it.
@@ -112,11 +114,15 @@ export class Recoil {
       const peak = sinkTime(b.hit);
       const force = b.weight * (t < peak ? reaction(t, b.hit) : settle(t, peak, 0.78));
       const side = s * b.z - c * b.x;
-      recoil += force;
-      back -= force * (s * b.x + c * b.z);
+      // High hits lead with the shoulders. The legs absorb more of a
+      // descending or low contact. Retain that split on each old blow.
+      const high = (b.hit.height ?? 0.55) - 0.55, rise = b.hit.rise ?? 0;
+      const shoulder = force * (1 + high * 0.5);
+      recoil += shoulder;
+      back += shoulder * (0.31 * rise - s * b.x - c * b.z);
       if (b.hit.down) crush += force;
-      else twist += force * side;
-      load += b.weight * delayed(t, 0.145, 0.92);
+      else twist += shoulder * side;
+      load += b.weight * (1 - 0.45 * high - 0.28 * rise) * delayed(t, 0.145, 0.92);
       trail += b.weight * delayed(t - 0.026, 0.1, 0.79);
       if (b.caught && !b.hit.down) step += side * b.weight * pulse(t - 0.04, 0.08, 0.17);
     }

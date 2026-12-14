@@ -21,6 +21,7 @@ export interface CleaveOptions {
   links: boolean;
   quarter: boolean;
   gameview?: boolean;
+  plain?: boolean;
   receive?: boolean;
   film: boolean;
   motion: boolean;
@@ -88,6 +89,7 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   let width = 0, opened = 0, crossed = 0;
   const pair = hero.weaponStyle === 'dual' && !turn && !drop;
   const maul = hero.gear.weapon === 'Maul' && !turn && !drop;
+  const path: string[] = [];
   const track: Vec3[] = [], off: Vec3[] = [], loose: number[] = [];
   let tapped = false;
   for (let frame = 0; frame < LIMIT; frame++) {
@@ -99,6 +101,16 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const before = blows.length;
     const aim = turn && before >= 2 ? across : ahead;
     await step(aim, turn ? frame === 0 || tap : before < 3);
+    const current = hero.casting;
+    if (turn && hero.weaponStyle === 'dual' && current?.form === 3) {
+      const part = strikingParts(lab)[current.motion?.side === -1 ? 1 : 0];
+      if (part) {
+        const tip = part.tip.add(hero.obj.position).sub(ahead);
+        const cm = (n: number) => Math.round(100 * n);
+        const point = [tip.dot(scene.forward), tip.dot(across.clone().sub(scene.start).normalize()), tip.y];
+        path.push((frame + 1) + 'f ' + point.map(cm).join('/'));
+      }
+    }
     if (!turn && !drop) {
       parts.push(strikingParts(lab));
       if (blows.length > before) contacts.push(hero.casting?.motion);
@@ -142,7 +154,9 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const order = blows.map(blow => blow.dummy).join('');
   const heavier = blows[2]?.damage > blows[0]?.damage * (turn ? 1.15 : 1.45);
   const pattern = turn ? /^(0001|0010)$/ : /^000$/;
-  const finish = pattern.test(order) && heavier && (!turn || blows[2].frame === blows[3].frame);
+  // Dual hits are ordered along the visible arc, one payment per body.
+  const finish = pattern.test(order) && heavier && (!turn || (hero.weaponStyle === 'dual'
+    ? blows[3].frame - blows[2].frame <= 10 : blows[2].frame === blows[3].frame));
   const text = name + ' ' + blows.map(hit => hit.frame + 'f #' + hit.dummy + ' ' + hit.damage.toFixed(1)).join(', ')
     + ' travel ' + steps.map(n => n.toFixed(2)).join('/') + ' m' + (turn ? '' : ', stance ' + width.toFixed(2) + ' m')
     + (pair ? ', blades open ' + opened.toFixed(2) + ' m, cross ' + crossed.toFixed(2) + ' m' : '');
@@ -164,7 +178,7 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const gain = hero.skillAt('mouse0')?.def.gain;
   if (!gain || hero.energy !== blows.length * gain) problems.push(name + ' energy ' + hero.energy);
   if (hero.casting) problems.push(name + ' still attacking');
-  let detail = '';
+  let detail = !finish && path.length ? '\n  tip relative to first dummy (cm) ' + path.join(' ') : '';
   if (finish && !turn && !drop && track.length < blows[2].frame + (maul ? 12 : 0)) problems.push(name + ' missing frames in swing');
   if (finish && track.length) {
     const hits = blows.map(b => b.frame - 1);

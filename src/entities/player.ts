@@ -1829,11 +1829,11 @@ export class Player {
     tickFrenzy(this, dt);
     this.animateBody(dt, t, speed);
     // A pose-dependent hit resolves on the same frame the player sees.
-    // Consume a failed attempt too, so recovery can never score a hit.
     const c = this.casting;
+    if (c?.fired && !c.skill.impl.channel && this.obj.visible) c.skill.impl.followThrough?.(this);
     if (c && !c.fired && !c.skill.impl.channel && c.skill.impl.strike) {
       const swung = this.obj.visible && c.skill.impl.strike(this);
-      if (c.t >= c.fireAt) {
+      if (swung || c.t >= c.fireAt) {
         c.fired = true;
         if (swung) this.fire(c.skill, c.skill.def.aimed ? c.target.clone() : this.aim.clone(), 1, c.form);
       }

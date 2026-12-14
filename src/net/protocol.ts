@@ -18,7 +18,7 @@ const PARTS = [
   'chess-house-2: invitations and seat choices include the Homestead, only public tables broadcast games',
   'chess-rating-1: a player\'s look says his chess rating, Look cr (chess/rating.ts)',
   'chess-visitor-1: cgw names a visiting opponent at the tavern table',
-  'cleave-5: motion on cast, cut on impact, incoming angle and interruption on hurt (entities/player.ts)',
+  'cleave-6: close or open turn on cast, cut on impact, incoming angle and interruption on hurt (entities/player.ts)',
   'colossus-form-3: Colossus Form, colossusGrip and colossusQuake, StateMsg cs and ch for time and extra Health, optional carry kind after root in HitReport (1 grip, 2 quake)',
   'colour-wheel-1: a hero colour may be picked on the wheel, said as its #rrggbb (data/heroColours.ts customColourId)',
   'emotes-1: a hero\'s emote told to the party as it begins and ends (a wave, a cheer, a clap, a dance), ctl emote e (game/emotes.ts)',

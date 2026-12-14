@@ -18,6 +18,7 @@ export default {
     showcase: { kind: 'switch', help: 'record a fight at 30 fps, --weapon Sword, Greataxe, Mace or Maul, --pictures samples instead' },
     links: { kind: 'switch', help: 'check dual handoffs or Mace impacts (--weapon Mace, optionally --gear shield or dual)' },
     quarter: { kind: 'switch', help: 'run --links or --showcase at 0.25x with the dev clock' },
+    plain: { kind: 'switch', help: 'review --showcase without particles, translucent effects, shake or audio' },
     gameview: { kind: 'switch', help: 'keep the gameplay camera for --showcase' },
     receive: { kind: 'switch', help: 'begin Cleave just before a live slam (Mace) or strike (Sword) in --showcase' },
     film: { kind: 'switch', help: 'record --links at 30 fps or --sequence at 20 fps' },
@@ -27,6 +28,7 @@ export default {
   },
   each(side, options) {
     if (options.quarter && !options.links && !options.showcase) throw new Error('--quarter requires --links or --showcase');
+    if (options.plain && !options.showcase) throw new Error('--plain requires --showcase');
     if (options.gameview && !options.showcase) throw new Error('--gameview requires --showcase');
     if (options.receive && (!options.showcase || !['Mace', 'Sword'].includes(options.weapon ?? 'Sword'))) throw new Error('--receive requires --showcase with Sword or Mace');
     return side.command('cleave', {
@@ -36,6 +38,7 @@ export default {
       links: Boolean(options.links),
       quarter: Boolean(options.quarter),
       gameview: Boolean(options.gameview),
+      plain: Boolean(options.plain),
       receive: Boolean(options.receive),
       sequence: Boolean(options.sequence || (options.film && !options.links)),
       film: Boolean(options.film),

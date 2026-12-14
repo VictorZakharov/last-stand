@@ -13,6 +13,8 @@ export interface CleaveMove {
   cut: Cut;
   side: number;
   from?: Finish;
+  /** In a crowded lane keep the arms inside the turn. */
+  tight?: boolean;
 }
 /** A change of footing can straddle two casts. Phase follows the actual
  *  angle turned, not either cast's clock. */
@@ -26,7 +28,7 @@ export interface CleavePivot {
 export interface CleaveBeat {
   pivot?: CleavePivot;
   /** Close paired turn, from leaving the old foe through the next hit at 1. */
-  sweep?: { side: number; t: number };
+  sweep?: { side: number; t: number; tight?: boolean };
   move: CleaveMove;
   /** Gather 0..1, contact at 1, release 1..2. */
   beat: number;

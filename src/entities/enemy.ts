@@ -295,14 +295,14 @@ export class Enemy {
   private impact?: Impact;
   private interruptionAt = -Infinity;
   private response?: Recoil;
-  private warnedAt = -Infinity;
+  private warnedUntil = -Infinity;
   private brace = 0;
 
   /** Only a visible threat may draw a brace. The warning expires on
    *  its own if the attacker switches targets or loses the swing. */
-  anticipate(x: number, z: number): void {
+  anticipate(x: number, z: number, hold = 0.04): void {
     if (this.alive && !this.boss && !this.dazed && !this.frozen && !this.tossed && this.inFront(x, z, 1.35)) {
-      this.warnedAt = G.time;
+      this.warnedUntil = Math.max(this.warnedUntil, G.time + hold);
     }
   }
 
@@ -318,7 +318,7 @@ export class Enemy {
       this.interrupted = { name: stopped.name, t: stopped.t / stopped.dur, hit: this.hitShare(stopped.name) };
       this.interruptionAt = impact.at;
     }
-    this.warnedAt = -Infinity;
+    this.warnedUntil = -Infinity;
   }
   flashAt = -1;
   deadT = -1;
@@ -1208,7 +1208,7 @@ export class Enemy {
 
     if (this.pooled) {
       const wantsLive = this.corpse !== null || (!this.spawning && this.alive && this.deadT < 0 && (
-        isFeaturedLive(this.id) || G.time - this.warnedAt < 0.18 || (this.response && G.time < this.response.until)
+        isFeaturedLive(this.id) || G.time < this.warnedUntil + 0.14 || (this.response && G.time < this.response.until)
         || !!this.carried?.grip || !!this.tossed || !!this.goneTo || this.forming > 0 || this.ducked > 0
       ));
       if (!wantsLive || !this.ensureRig()) {
@@ -1275,7 +1275,7 @@ export class Enemy {
     const giving = this.response && G.time < this.response.until && !this.tossed && !this.frozen && this.alive
       ? this.response.sample(G.time, this.facing) : undefined;
     const recoil = giving?.recoil ?? 0;
-    const warned = G.time - this.warnedAt < 0.04 && !this.dazed && !this.frozen && this.alive;
+    const warned = G.time < this.warnedUntil && !this.dazed && !this.frozen && this.alive;
     this.brace = damp(this.brace, warned ? (this.action ? 0.48 : 1) : 0, warned ? 19 : 27, dt);
     const twist = giving?.twist ?? 0, crush = giving?.crush ?? 0, back = giving?.back ?? 0;
     const load = giving?.load ?? 0, trail = giving?.trail ?? 0, catchStep = giving?.catchStep ?? 0;

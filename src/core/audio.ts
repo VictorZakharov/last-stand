@@ -965,12 +965,16 @@ function crossing(v: ReturnType<typeof voice>, from: number, to: number, start: 
 /** Rending Cleave's swing, its blade passing `lead` s in (as the blow lands), sweeping `way` (+1 from the right ear
  *  to the left): a one-hander's cut of air; a great weapon's lower and longer, with the weight of it moving under;
  *  a blade of two quick and thin. Each a little apart, as a held button swings again and again. */
-function cleaveSwing(lead: number, heft: Heft, way: number): void {
+function cleaveSwing(lead: number, heft: Heft, way: number, pair?: number): void {
   const v = voice(0, 0.12);
-  const k = 0.92 + Math.random() * 0.16;
-  const at = Math.max(0.06, lead), from = Math.max(0, at - [0.14, 0.2, 0.3][heft]), tail = [0.13, 0.18, 0.28][heft];
+  // A short answering cut leaves air between the contacts. Give the
+  // crossing finish two converging passes and the wheel a lower arc.
+  const k = (0.92 + Math.random() * 0.16) * (pair === CLEAVE.RETURN ? 1.24 : pair === CLEAVE.WHEEL ? 0.68 : 1);
+  const at = Math.max(0.06, lead), from = Math.max(0, at - [0.14, 0.2, 0.3][heft]), tail = pair === CLEAVE.RETURN ? 0.064 : [0.13, 0.18, 0.28][heft];
   const across = crossing(v, way * 0.5, -way * 0.5, from, at + tail);
-  bladeAir(v, from, at, tail, [900, 600, 300][heft] * k, [3200, 2200, 1200][heft] * k, [6000, 4500, 3000][heft], [0.5, 0.6, 0.65][heft], across);
+  bladeAir(v, from, at, tail, [900, 600, 300][heft] * k, [3200, 2200, 1200][heft] * k, [6000, 4500, 3000][heft], [0.33, 0.6, 0.65][heft], across);
+  if (pair === CLEAVE.DRIVE) bladeAir(v, from + 0.024, at + 0.022, tail, 550, 2200, 5200, 0.26,
+    crossing(v, -way * 0.7, way * 0.7, from, at + tail));
   // the weapon's weight moving the air: a great weapon's most
   const body = glide(v, 'lowpass', 0.8, [[0, 220], [from, 220], [at, [700, 600, 520][heft]], [at + tail, 200]]);
   v.loop(body); body.connect(drive(3.5)).connect(swellAt(v, from, at, [0.14, 0.24, 0.42][heft], tail * 1.8, across));
@@ -983,6 +987,10 @@ type ContactMaterial = 'stone' | 'armour' | 'body';
 function cleaveBite(heft: Heft, form: number, head?: 'maul' | 'mace' | 'axe', material?: ContactMaterial): void {
   const v = voice(0, 0.3);
   const lane = v.lane(1, Math.random() * 0.4 - 0.2);
+  if (!heft && (form === CLEAVE.DRIVE || form === CLEAVE.WHEEL)) {
+    smash(v, 0.004, 0.16, 0.055, lane);
+    whump(v, 0.009, 0.23, 0.19, lane);
+  }
   crack(v, 0, [0.2, 0.24, 0.28][heft], lane, 2000);
   thump(v, 0, [1300, 1000, 750][heft], 60, [0.36, 0.46, 0.6][heft], [0.32, 0.42, 0.6][heft], lane, 4);
   crunch(v, 0, [0.16, 0.2, 0.26][heft], [0.12, 0.15, 0.2][heft], lane);
@@ -2203,7 +2211,9 @@ export const sfx = {
   swing: guard(() => { if (throttle('swing', 70)) return; noise({ dur: 0.2, freq: 900, sweep: 2600, q: 1.4, gain: 0.2, attack: 0.03 }); }),
   clang: guard(() => { if (throttle('clang', 60)) return; noise({ dur: 0.15, freq: 3200, q: 3, gain: 0.14 }); tone({ freq: 1180, to: 900, dur: 0.18, type: 'triangle', gain: 0.04 }); tone({ freq: 220, to: 110, dur: 0.12, type: 'square', gain: 0.04 }); }),
   /** Rending Cleave swung, the blade passing `lead` s on, sweeping `way` (+1 right to left) */
-  cleave: guard((lead: number, heft: Heft, way: number) => { if (throttle('cleave', 70)) return; cleaveSwing(lead, heft, way); }),
+  cleave: guard((lead: number, heft: Heft, way: number, pair?: number) => {
+    if (!throttle('cleave', 70)) cleaveSwing(lead, heft, way, pair);
+  }),
   cleaveBite: guard((heft: Heft, form: number = 0, head?: 'maul' | 'mace' | 'axe', material?: ContactMaterial) => {
     if (!throttle('cleaveBite', 60)) cleaveBite(heft, form, head, material);
   }),
