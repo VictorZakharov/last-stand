@@ -1387,7 +1387,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     if (!armed) poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
     // (through the eyes a share of it: at its full strength the fingertips, seen edge on, lit up as lamps)
     const breath = 1 + HAND_GLOW.breathe * Math.sin(t * HAND_GLOW.rate);
-    heldGlow.palm = st.over || st.dead >= 0 || fp ? 0 : breath * (1 + 0.65 * charged);
+    // Chess supplies an arm override too. Let its fade below finish before cutting the palm light.
+    heldGlow.palm = (st.over && !st.chessQuiet) || st.dead >= 0 || fp ? 0 : breath * (1 + 0.65 * charged);
     handGlow.copy(HAND_GLOW.color).multiplyScalar(fp ? (gloved ? HAND_GLOW.eyes : 0.045) * breath : heldGlow.palm * 1.28);
     // Keep the mint glow on the outline in first person. Across the palm it washed out the leather.
     handBody.copy(handGlow).multiplyScalar(fp ? 0 : HAND_GLOW.body);
