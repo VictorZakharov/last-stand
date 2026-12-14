@@ -156,6 +156,10 @@ Its tests: `npm run music:test` (a couple of seconds, no ffmpeg; also in the PR 
 The tour's narrator was recorded in one take (the owner's own, made with ElevenLabs: a second exception to everything procedural, with the tracks; the tour has no music of its own, the village's plays under it). `npm run music -- tour-voice <take.mp3>
 src/audio/tour/tour-voice.mp3 [--tempo 0.95]` cuts it into one clip a stop of `src/data/tourScript.ts` and packs them
 into one mono MP3 (64 kbps) with the clips' places in `tour-voice.json`, every clip a WAV in `out/tour/` to listen to.
+The same command writes the streaming Opus chunks alongside the fallback MP3. To rebuild just the chunks from
+the checked recording, run `npm run music -- tour-chunks src/audio/tour/tour-voice.mp3`. This preserves the
+sentence and shot timings. A null loop in the chunk manifest stops playback after the last word.
+Run `npm run music -- joins src/audio/tour/tour-voice.mp3 --canary` to check that a shifted chunk is caught.
 
 - The cutter estimates the six boundaries by matching character counts to pauses. Listen to the packed audio before
   replacing the manifest. The pause before “and the Mage” fooled the estimate on the current take. The words run

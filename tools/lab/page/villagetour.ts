@@ -12,6 +12,9 @@
 // outside.
 import { windOn } from './crest';
 import { WIND_WATCH } from '../../../src/ui/logoWind';
+import { FetchLog, hrefOf } from './fetchLog';
+import { forgetMusicBytes } from '../../../src/core/musicBytes';
+import { checkJoins, cleanJoin } from '../../music/joins';
 import { Ears } from './musicTap';
 import { audioContext } from '../../../src/core/audio';
 import { boxOf, realWait, seenOf, revealOf, type Lab, type Pictured, type Report } from './lab';
@@ -34,7 +37,7 @@ import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
-  holdRoomsOut, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
+  holdRoomsOut, tourChunks, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
@@ -110,12 +113,24 @@ const peak = (samples: Float32Array, from: number, to: number): number => {
  *  silence after it. `shift` moves every cut by that many seconds (the canary's cut in speech). */
 async function clipsRead(shift: number): Promise<Found> {
   const data = await (await fetch(voiceUrl)).arrayBuffer();
-  const context = new OfflineAudioContext(1, 1, 44100);
+  const context = new OfflineAudioContext(1, 1, tourChunks.manifest.rate);
   const audio = await context.decodeAudioData(data);
   const samples = audio.getChannelData(0);
   const rate = audio.sampleRate;
   const lines: string[] = [];
   const problems: string[] = [];
+  if (!shift && window.__labOpusRefused === undefined) {
+    const chunks = await Promise.all(tourChunks.urls.map(async (url) => {
+      const buffer = await context.decodeAudioData(await (await fetch(url)).arrayBuffer());
+      return { channels: [buffer.getChannelData(0)], rate };
+    }));
+    const joins = checkJoins({ channels: [samples], rate }, tourChunks.manifest, chunks);
+    const failed = joins.filter((join) => !cleanJoin(join));
+    if (!joins.length || joins.length !== chunks.length - 1 || failed.length) {
+      problems.push(`narrator: ${failed.length} bad joins of ${joins.length} for ${chunks.length} chunks`);
+    }
+    lines.push(`narrator: ${chunks.length} Opus chunks, ${joins.length} joins checked in the browser`);
+  }
   if (CLIPS.length !== TOUR_SCRIPT.length) problems.push(`${CLIPS.length} clips, the script has ${TOUR_SCRIPT.length}`);
   CLIPS.forEach((clip, i) => {
     if (clip.id !== TOUR_SCRIPT[i].id) problems.push(`clip ${i + 1} is ${clip.id}, the script's is ${TOUR_SCRIPT[i].id}`);
@@ -649,23 +664,16 @@ function snapshot(): { hero: Vec3; camera: Vec3; menu: boolean } {
   return { hero: G.player.pos.clone(), camera: G.camera.position.clone(), menu: G.menuOpen };
 }
 
-/** Refuse just the narrator's first play. The camera must hold until the player presses Start,
- *  then real samples must reach the voice gain, even if the village music was already audible. */
+/** Suspend the audio clock as on a fresh visit. Listen after Start and measure what a short visit fetches. */
 async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise<Found> {
   const problems: string[] = [];
   const ctx = audioContext();
   if (!ctx) return { lines: [], problems: ['no live audio context for the narrator'] };
-  void ctx.resume();
-  for (let i = 0; i < 40 && ctx.state !== 'running'; i++) await realWait(25);
-  const play = HTMLMediaElement.prototype.play;
-  let denied = false;
-  HTMLMediaElement.prototype.play = function () {
-    if (!denied && this.src === new URL(voiceUrl, location.href).href) {
-      denied = true;
-      return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
-    }
-    return play.call(this);
-  };
+  await ctx.suspend();
+  forgetMusicBytes();
+  const log = new FetchLog((url) => url.includes('tour-voice'));
+  const fallback = window.__labOpusRefused !== undefined;
+  const lines: string[] = [];
   const ears = new Ears();
   let level = -200;
   try {
@@ -676,7 +684,7 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
     await lab.step(READ_FRAMES);
     const button = document.querySelector('#tour .tour-play')!;
     if (!quick) moments.push(await lab.screen('narration', ['With autoplay blocked']));
-    if (!denied || tourTime() !== 0 || !seenOf(button) || seenOf(document.querySelector('#tour .tour-caption')!)) {
+    if (tourTime() !== 0 || !seenOf(button) || seenOf(document.querySelector('#tour .tour-caption')!)) {
       problems.push('blocked narration did not hold the opening with just Start and Skip');
     }
     if (seenOf(button)) await lab.clickOn(button);
@@ -686,13 +694,37 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
       level = Math.max(level, ears.levels().get('voice') ?? -200);
     }
     if (level < -60 || tourTime() < 0.1 || seenOf(button)) problems.push('Start did not play the narrator and release the camera');
+    const opening = fallback ? [voiceUrl] : tourChunks.urls.slice(0, 3);
+    if (log.bytes.size !== opening.length || opening.some((url) => !log.bytes.has(hrefOf(url)))) {
+      problems.push('unexpected opening narration downloads: ' + [...log.bytes.keys()].join(', '));
+    }
+    lines.push(`narrator after blocked autoplay: ${level.toFixed(1)} dB RMS, ${log.total()} bytes (${log.bytes.size} files)`);
+    skipTour();
+    await lab.step(READ_FRAMES);
+    // Jump directly into the last phrase. Only its chunk is needed, and the title must outlast the recording.
+    if (!startTour({ at: TOUR_LENGTH - 1.5 })) problems.push('could not replay the last phrase');
+    else {
+      ears.follow([{ id: 'end', output: tourVoiceGain() }]);
+      let last = -200;
+      for (let i = 0; i < 100 && tourTime() < TOUR_LENGTH + 0.9; i++) {
+        await realWait(40);
+        await lab.step(3);
+        last = Math.max(last, ears.levels().get('end') ?? -200);
+      }
+      if (last < -60 || tourTime() < TOUR_LENGTH + 0.9) problems.push('last phrase or title missing on replay');
+      if (!fallback && !log.bytes.has(hrefOf(tourChunks.urls.at(-1)!))) problems.push('last voice chunk never fetched');
+      if (log.counts.size !== opening.length + (fallback ? 0 : 1) || [...log.counts.values()].some((n) => n !== 1)) {
+        problems.push('replaying the last phrase fetched extra narration');
+      }
+    }
   } finally {
-    HTMLMediaElement.prototype.play = play;
+    log.remove();
+    await ctx.resume();
     ears.remove();
     skipTour();
     await lab.step(READ_FRAMES);
   }
-  return { lines: [`narrator after blocked autoplay: ${level.toFixed(1)} dB RMS`], problems };
+  return { lines, problems };
 }
 
 /** The tour ended (skipped at `when`): the hero where he stood, the camera back where the game puts it, the page's
@@ -700,7 +732,7 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
 async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false): Promise<Found> {
   const before = snapshot();
   const problems: string[] = [];
-  // Seek the tour clock directly. Stepping the game for a minute doesn't advance the browser's MP3 clock.
+  // Seek the tour clock directly. Stepping the game for a minute doesn't advance the browser's audio clock.
   if (!startTour({ manual: true, first, at: when })) return { lines: [], problems: [`skip at ${when}: the tour wouldn't begin`] };
   await lab.step(READ_FRAMES);
   if (!tourOn() || tourTime() !== when) problems.push(`skip never reached ${when} s`);

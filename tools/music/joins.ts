@@ -1,7 +1,7 @@
 // A track's chunks checked at every join as the game plays them (core/musicStream.ts): each join's crossfade made as
 // the game makes it, the two chunks' overlap lined up, against the track's own samples. Pure, so the music tool runs
 // it on ffmpeg's decoding and the lab on the browser's own (`lab musicstream`).
-import type { ChunkManifest } from '../../src/data/music.ts';
+import type { ChunkLayout } from '../../src/data/music.ts';
 
 /** Samples, a Float32Array a channel, at `rate` a second (the tool's `Audio`, or a browser's decoded buffer). */
 export interface Samples {
@@ -43,7 +43,7 @@ export type Lateness = (index: number) => number;
 /** The chunks as the game plays them, from `decoded` (each chunk's file decoded, its pad included): every join's
  *  crossfade made as the game makes it, against the track's own samples. `late` says how many frames late each
  *  chunk is read (a canary's misplaced chunks, which must be heard). */
-export function checkJoins(audio: Samples, manifest: ChunkManifest, decoded: Samples[],
+export function checkJoins(audio: Samples, manifest: ChunkLayout, decoded: Samples[],
   late: Lateness = () => 0): Join[] {
   const { chunks, loop } = manifest;
   const joins: Join[] = [];
@@ -51,7 +51,8 @@ export function checkJoins(audio: Samples, manifest: ChunkManifest, decoded: Sam
     const seam = index === chunks.length;
     if (seam && loop[0] === loop[1]) break;
     // (past the loop's last chunk comes its first: the seam)
-    const coming = seam ? chunks.findIndex((span) => span[0] === loop[0]) : index;
+    if (seam && !loop) break;
+    const coming = seam && loop ? chunks.findIndex((span) => span[0] === loop[0]) : index;
     const played = new Played(manifest, decoded, late);
     joins.push(checkJoin(audio, played, index - 1, coming, seam));
   }
@@ -60,11 +61,11 @@ export function checkJoins(audio: Samples, manifest: ChunkManifest, decoded: Sam
 
 /** The decoded chunks read at the track's frames, each as late as `late` says. */
 class Played {
-  readonly manifest: ChunkManifest;
+  readonly manifest: ChunkLayout;
   private readonly decoded: Samples[];
   private readonly late: Lateness;
 
-  constructor(manifest: ChunkManifest, decoded: Samples[], late: Lateness) {
+  constructor(manifest: ChunkLayout, decoded: Samples[], late: Lateness) {
     this.manifest = manifest;
     this.decoded = decoded;
     this.late = late;
@@ -138,7 +139,8 @@ function bestLag(leaving: Float32Array, coming: Float32Array): number {
     for (let frame = LAG_SEARCH; frame < leaving.length - LAG_SEARCH; frame++) {
       sum += (leaving[frame] - coming[frame + lag]) ** 2;
     }
-    if (sum < least) {
+    // Silence on both sides is an exact match at every lag. Prefer the unshifted alignment.
+    if (sum < least || (sum === least && lag === 0)) {
       least = sum;
       best = lag;
     }

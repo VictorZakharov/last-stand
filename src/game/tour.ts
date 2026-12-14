@@ -1,10 +1,8 @@
 // The village tour (from the owner: a first visit's guided camera flight round Wardenhollow, a narrator's voice (the
 // village's own music under it), skippable, and offered again from the pause menu). The camera is a path through authored views
-// (data/tour.ts, game/tourPath.ts), a stop's views reached as its voice clip begins; the voice is one MP3 of the
-// clips packed (audio/tour/tour-voice.json says where each is) the owner's own,
-// fetched only when the tour plays, never precached (scripts/pwa.ts). The tour is the player's own: nothing of it is
-// sent, the others see him stand still, and it never runs in a run. The tour's time follows the voice's clock, eased
-// (an audio element's `currentTime` moves in coarse steps, and a camera on it would judder).
+// (data/tour.ts, game/tourPath.ts), a stop's views reached as its voice clip begins; the owner's recording streamed like the village music
+// in overlapping Opus chunks. The clip times in audio/tour/tour-voice.json stay independent of those joins.
+// The tour is the player's own. Nothing is sent to the others, who see him stand still.
 import { Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { flashFree, release, type LightSlot } from '../fx/lights';
@@ -27,6 +25,10 @@ import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildHallAhead, showTourRow, tourRowReady } from './hall';
 import { painted } from '../world/arena';
 import { Path, type PathKey } from './tourPath';
+import { musicStreamed } from '../core/music';
+import { ChunkPlayer, type Chunks } from '../core/musicStream';
+import type { ChunkLayout } from '../data/music';
+import layout from '../audio/tour/tour-voice/chunks.json';
 import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 
 declare const __DEV_TOOLS__: boolean;
@@ -40,13 +42,11 @@ const state = {
   t: 0,
   /** how it was begun: a first visit's, or asked for */
   first: false,
-  silent: false,
   manual: false,
   skipped: false,
   loadingFor: 0,
-  voice: null as HTMLAudioElement | null,
+  voice: null as ChunkPlayer | null,
   voiceGain: null as GainNode | null,
-  nodes: [] as AudioNode[],
   onEnd: null as (() => void) | null,
   /** the cuts, the room cut the hero is in, how long it has waited for it, the rooms that wouldn't open, and where the hero
    *  stood (put back as it ends) */
@@ -275,81 +275,77 @@ export function captionAt(t: number): Caption {
   return { text: '', title };
 }
 
-/** The narrator readied: the voice file as an element through the game's mix (streamed, never decoded whole: it is
- *  18 MB as samples). The village's own music plays under it as it does in the village (`musicWanted` in main.ts). */
+const files = import.meta.glob<string>('../audio/tour/tour-voice/*.webm', { eager: true, query: '?url', import: 'default' });
+export const tourChunks: Chunks<ChunkLayout> = {
+  manifest: layout as ChunkLayout,
+  urls: layout.chunks.map((_, i) => files[`../audio/tour/tour-voice/tour-voice.${String(i).padStart(2, '0')}.webm`]),
+};
+// A browser without Opus plays the same timeline from the MP3 as a single span.
+const whole: Chunks<ChunkLayout> = {
+  manifest: { ...tourChunks.manifest, pad: 0, chunks: [[0, layout.chunks.at(-1)![1]]] },
+  urls: [voiceUrl],
+};
+
+/** Start with the requested shot's chunk. A decode failure switches just this voice to the fallback,
+ *  retaining its gain, clock position and any pending request for a user gesture. */
 function readySound(): void {
   const ctx = audioContext();
-  const voiceOut = voiceOutput();
-  if (!ctx || !voiceOut || state.silent) { state.silent = true; return; }
-  const el = new Audio();
-  el.preload = 'auto';
-  el.src = voiceUrl;
-  state.voice = el;
-  const vg = ctx.createGain();
-  vg.gain.value = TOUR.voiceGain;
-  const vs = ctx.createMediaElementSource(el);
-  vs.connect(vg).connect(voiceOut);
-  state.voiceGain = vg;
-  state.nodes = [vs, vg];
+  const out = voiceOutput();
+  if (!ctx || !out) return;
+  const gain = state.voiceGain = ctx.createGain();
+  gain.gain.value = TOUR.voiceGain;
+  gain.connect(out);
+  const load = (chunks: Chunks<ChunkLayout>): void => {
+    const player = new ChunkPlayer(chunks, () => {
+      if (state.voice !== player) return;
+      if (chunks === whole) {
+        endSound(0);
+        state.phase = 'flying';
+        return;
+      }
+      player.release();
+      if (state.phase === 'flying') state.phase = 'loading';
+      state.loadingFor = 0;
+      load(whole);
+    });
+    state.voice = player;
+    if (!state.manual) player.load(ctx, state.t);
+  };
+  load(musicStreamed() && tourChunks.urls.every(Boolean) ? tourChunks : whole);
 }
 
-/** A blocked autoplay needs a press before the first word, even when the MP3 is already cached. */
+/** A blocked autoplay needs a press before the first word, even when the first chunk is already cached. */
 export const tourNeedsPlay = (): boolean => state.phase === 'blocked';
 export const tourPlaying = (): boolean => state.phase === 'flying';
 
 /** The narrator alone, before the master volume (the lab listens here). */
 export const tourVoiceGain = (): GainNode | null => state.voiceGain;
 
-/** Call both playback APIs within the same gesture. Neither a pending resume nor a denied
- *  play is permission to start the camera on a silent clock. */
+/** Resume on the press itself. The opening holds until the first buffer and the audio clock are ready. */
 export function playTourVoice(): void {
   if (state.phase !== 'ready' && !tourNeedsPlay()) return;
   const ctx = audioContext();
-  const { voice } = state;
-  if (!ctx || !voice || voice.error) {
-    state.silent = true;
-    state.phase = 'flying';
-    return;
-  }
-  if (state.phase === 'ready' && ctx.state !== 'running') {
-    state.phase = 'blocked';
-    return;
-  }
+  if (!ctx || !state.voice) { state.phase = 'flying'; return; }
+  if (state.phase === 'ready' && ctx.state !== 'running') { state.phase = 'blocked'; return; }
   state.phase = 'loading';
   state.loadingFor = 0;
-  voice.currentTime = state.t;
-  const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
-  void Promise.all([resumed, voice.play()]).then(() => {
-    if (state.voice === voice) state.phase = 'flying';
-  }).catch((error) => {
-    if (state.voice !== voice) return; // skipped or replayed while starting
-    voice.pause();
-    if (voice.error || error?.name === 'NotSupportedError') {
-      state.silent = true;
-      state.phase = 'flying';
-    } else state.phase = 'blocked';
+  const gain = state.voiceGain;
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {
+    if (gain === state.voiceGain) state.phase = 'blocked';
   });
 }
 
-/** The sound let go (faded over `fade` s first, or at once). */
+/** Detach the player immediately so a late decode cannot start sound on a skipped or repeated tour. */
 function endSound(fade: number): void {
-  const ctx = audioContext();
-  const { voice, voiceGain, nodes } = state;
+  const { voice, voiceGain } = state;
   state.voice = state.voiceGain = null;
-  state.nodes = [];
-  if (!ctx || !voice) return;
-  const now = ctx.currentTime;
-  if (voiceGain) {
-    voiceGain.gain.cancelScheduledValues(now);
-    voiceGain.gain.setValueAtTime(voiceGain.gain.value, now);
-    voiceGain.gain.linearRampToValueAtTime(0, now + fade);
-  }
-  setTimeout(() => {
-    voice.pause();
-    voice.removeAttribute('src');
-    voice.load();
-    for (const n of nodes) n.disconnect();
-  }, fade * 1000 + 60);
+  if (!voice || !voiceGain) return;
+  const release = (): void => { voice.release(); voiceGain.disconnect(); };
+  if (!voice.playing || !fade) { release(); return; }
+  const now = voiceGain.context.currentTime;
+  voiceGain.gain.setValueAtTime(voiceGain.gain.value, now);
+  voiceGain.gain.linearRampToValueAtTime(0, now + fade);
+  setTimeout(release, fade * 1000 + 60);
 }
 
 /** What the tour begins with. */
@@ -435,7 +431,6 @@ export function startTour(options: TourOptions = {}): boolean {
   state.phase = 'opening';
   state.t = options.at ?? 0;
   state.first = !!options.first;
-  state.silent = !!options.silent;
   state.manual = !!options.manual;
   state.skipped = false;
   state.onEnd = options.onEnd ?? null;
@@ -450,7 +445,7 @@ export function startTour(options: TourOptions = {}): boolean {
   SIGHT.uSightOn.value = 0;
   showOverlays(false);
   document.body.classList.add('tour');
-  readySound();
+  if (!options.silent) readySound();
   if (state.manual) { state.phase = 'flying'; }
   return true;
 }
@@ -505,37 +500,32 @@ export function tourKeys(): void {
   input.pressed.clear();
 }
 
-/** The time moved by `dt` s: by the voice's clock, eased, when it plays; by its own where it doesn't. */
+/** The time moved by `dt` s: by the audio clock through the recording, then by the frame for the title. */
 export function tourAdvance(dt: number): void {
   if (state.phase === 'off') return;
   // Present the first view before starting even a cached voice.
   if (state.phase === 'opening') { state.phase = 'ready'; return; }
   if (state.phase === 'ready') { playTourVoice(); return; }
   if (state.phase === 'blocked') return;
-  if (state.phase === 'loading') {
-    state.loadingFor += dt;
-    if (state.loadingFor > LOAD_PATIENCE) {
-      // A pending resume can hang if the browser didn't accept the gesture.
-      // Discard that attempt so neither its play nor its promise can affect a retry.
-      const blocked = audioContext()?.state !== 'running';
-      endSound(0);
-      if (blocked) {
-        readySound();
-        state.phase = 'blocked';
-      } else {
-        state.silent = true;
-        state.phase = 'flying';
-      }
+  const { voice, voiceGain } = state;
+  const ctx = voiceGain?.context;
+  if (state.phase === 'loading' && voice && voiceGain && ctx) {
+    if (ctx.state === 'running' && voice.ready(state.t)) {
+      voice.play(ctx, state.t, voiceGain);
+      state.phase = 'flying';
+      state.loadingFor = 0;
+    } else if ((state.loadingFor += dt) > LOAD_PATIENCE) {
+      if (ctx.state !== 'running') state.phase = 'blocked';
+      else { endSound(0); state.phase = 'flying'; }
     }
     return;
   }
-  state.t += dt;
-  const voice = state.voice;
-  if (voice && !state.silent && !voice.paused && !voice.ended) {
-    const err = voice.currentTime - state.t;
-    if (Math.abs(err) > 0.25) state.t = voice.currentTime;
-    else state.t += err * Math.min(1, dt * 2);
-  }
+  if (voice?.playing && ctx) {
+    state.t = voice.position(ctx);
+    // Hold the picture on a late join. If offline without the rest, finish with captions.
+    state.loadingFor = voice.stalled ? state.loadingFor + dt : 0;
+    if (state.loadingFor > LOAD_PATIENCE) endSound(0);
+  } else state.t += dt;
   if (state.t >= tourLength()) end(0.4);
 }
 
@@ -545,8 +535,8 @@ export function tourSeek(t: number): void {
   state.t = t;
 }
 
-/** Whether the tour still holds any sound (an element or a node of its own). */
-export const tourSoundHeld = (): boolean => !!(state.voice || state.nodes.length);
+/** Whether the tour still holds a voice player or gain. */
+export const tourSoundHeld = (): boolean => !!(state.voice || state.voiceGain);
 
 /** The lens for a window's shape: the tour's own on a wide one, wider on an upright one so a house still fits its width
  *  (a phone held upright is a third as wide as it is tall: the same lens showed a door and nothing round it). */

@@ -1,11 +1,11 @@
 // The village tour's voice made from the narrator's one take (`npm run music -- tour-voice <take.mp3> <out.mp3>`):
 // the take is cut into one clip a stop (where `tourClips.ts` finds the stops change), each clip trimmed to its speech,
 // faded 15 ms at both ends (no click), brought to the same loudness, slowed with its pitch kept (`--tempo`, 0.92: the
-// take ran quick) and packed one after another into a single mono MP3 with a gap of silence after each, so the game
-// fetches and decodes one file and plays each clip from its place in it. It writes the places (`tourVoice.json`) beside
+// take ran quick) and packed one after another into a single mono MP3 with a gap of silence after each, then streamed as
+// Opus chunks by the game. It writes the clip times (tour-voice.json) beside
 // the MP3, and every clip as a WAV in `out/tour/` for listening to.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOUR_SCRIPT } from '../../src/data/tourScript.ts';
@@ -141,7 +141,7 @@ export function makeVoice(take: string, outPath: string, tempo: number): ClipPla
 }
 
 /** The command: `tour-voice <take.mp3> <out.mp3> [--tempo 0.92]`. */
-export function tourVoiceCommand(args: string[]): void {
+export function tourVoiceCommand(args: string[]): string {
   const [take, out] = args.filter((a) => !a.startsWith('--'));
   const at = args.indexOf('--tempo');
   const tempo = at >= 0 ? Number(args[at + 1]) : 0.92;
@@ -153,5 +153,5 @@ export function tourVoiceCommand(args: string[]): void {
   for (const p of places) console.log(`${p.id.padEnd(9)} ${p.start.toFixed(2).padStart(7)} s  ${p.length.toFixed(2)} s`);
   const last = places[places.length - 1];
   console.log(`${places.length} clips, ${(last.start + last.length).toFixed(2)} s, tempo ${tempo}: ${out}`);
-  readFileSync(out);
+  return out;
 }
