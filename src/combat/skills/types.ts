@@ -41,7 +41,9 @@ interface SkillBase {
 export interface InstantSkill extends SkillBase {
   channel?: false;
   /** `power`: how far a drawn shot (`SkillDef.draw`) was drawn when it was loosed (0..1, 1 for any other cast) */
-  cast(player: Player, def: SkillDef, target: Vec3, power: number): void;
+  cast(player: Player, def: SkillDef, target: Vec3, power: number, form?: number): void;
+  /** Select a combo's cut as the press is accepted, before the hero turns toward a new target. */
+  form?(player: Player, def: SkillDef, target: Vec3): number;
   /** every frame of the cast before it lands; k: 0..1 of the cast time (a drawn shot: how far it is drawn) */
   charging?(player: Player, def: SkillDef, k: number, dt: number): void;
   /** a shot's angle above level (rad) at `power` for `target`, which the pose aims the arrow along */

@@ -15,10 +15,11 @@ import type { ClassDef, SkillDef } from '../types';
 /** A skill's biggest base for a hit: its damage (two-handed, where it has one), each Frenzy stack it can spend at its
  *  most and a leap's slam behind it, a drawn shot's full-draw bonus. */
 function skillMost(def: SkillDef): number {
-  const damage = Math.max(def.damage ?? 0, def.both?.damage ?? 0);
+  const damage = Math.max(def.damage ?? 0, def.both?.damage ?? 0, def.styles?.twoHanded?.damage ?? 0);
+  const combo = Math.max(1, ...def.combo?.cuts.map(cut => cut.damage) ?? []);
   const stacks = def.perStack ? def.perStack * FRENZY.unchained : 0;
   const slam = def.perStack ? 1 + POUNCE.slam : 1;
-  return (damage + stacks) * slam * (1 + (def.fullBonus ?? 0));
+  return (damage * combo + stacks) * slam * (1 + (def.fullBonus ?? 0));
 }
 
 const baseMosts = new Map<string, number>();

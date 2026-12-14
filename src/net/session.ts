@@ -975,7 +975,7 @@ function reportedVelocity(p: Player): [number, number] {
   lastSent.x = p.pos.x;
   lastSent.z = p.pos.z;
   lastSent.t = G.time;
-  const carried = p.seized || p.flying || p.knock.lengthSq() > 0.25;
+  const carried = p.seized || p.flying || p.knock.lengthSq() > 0.25 || !!p.casting?.skill.def.combo;
   return carried && moved ? [moved[0], moved[1]] : [p.vel.x, p.vel.z];
 }
 

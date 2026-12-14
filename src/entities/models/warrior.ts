@@ -37,7 +37,7 @@ import {
 } from '../viewSwing';
 import { tunable } from '../../core/tuning';
 import { armSection, FIGHTER_FOREARM, HEAVY, type ArmBuild } from './build';
-import { FANGS } from '../../data/balance';
+import { CLEAVE, FANGS } from '../../data/balance';
 import {
   FIST, fistGuard, fistStance, fistPunch, fistRampage, fistPounce, fistRush, fistWrath, fistLine, fistsLens,
 } from './warriorFists';
@@ -3206,7 +3206,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
           edgeOn(hand, left ? gripL : grip, s * SW_ROLL * ((left ? s < 0 : s > 0) ? 1 : SW_BACK) * w);
         }
         // the weight: back onto the rear foot, then forward and down into the blow (less while moving: the legs are stepping)
-        const ws = w * (0.4 + 0.6 * still), bend = curve(SW_BEND, k);
+        // Sink below the return cut, then drive back up through the turning finisher.
+        const wheel = a.form === CLEAVE.WHEEL, low = a.form === CLEAVE.RETURN || wheel;
+        const load = low ? Math.sin(Math.PI * k) * w : 0;
+        const ws = w * (0.4 + 0.6 * still), bend = curve(SW_BEND, k) + load * 0.08;
+        j.body.position.y -= load * (wheel ? 0.085 : 0.045) * still;
+        j.chest.rotation.z += s * load * (wheel ? 0.2 : 0.09);
         j.body.position.z += curve(SW_FWD, k) * ws; j.body.position.y += curve(SW_DIP, k) * ws;
         j.spine.rotation.x += bend * w; j.chest.rotation.z += -s * curve(SW_TILT, k) * w;
         // the head stays on the foe through it all
@@ -3364,7 +3369,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       } else if (a.name === 'chop' && !fp) {
         // Power Strike (PS_*): the arms raise the weapon overhead and tremble while the charge builds, then bring it down
         const w = ramp(k, 0, 0.1), blow = ramp(k, 0.9, 0.97), lift = ramp(k, 0, 0.3);
-        const shake = (1 - blow) * lift * Math.sin(t * 45) * 0.02 * (0.5 + ramp(k, 0.3, 0.88));
+        const shake = a.form === CLEAVE.DRIVE ? 0 : (1 - blow) * lift * Math.sin(t * 45) * 0.02 * (0.5 + ramp(k, 0.3, 0.88));
         // Keep the elbows in front of the ears under the load. Reaching vertically
         // across the head twisted the upper arm past its limit. Take the last
         // part of the lift at the elbow so the grip still comes up over the brow.
@@ -3457,7 +3462,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const o = OVERHEAD[a.name];
         const w = ramp(k, 0, 0.12);
         const lift = ramp(k, 0, o.lift), blow = ramp(k, o.from, o.to);
-        const shake = (1 - blow) * lift * Math.sin(t * 45) * o.shake;
+        const shake = a.form === CLEAVE.DRIVE ? 0 : (1 - blow) * lift * Math.sin(t * 45) * o.shake;
         if (blow > 0) chopTail = 1;
         if (two && held) {
           // (a two-hander's from its guard, by its upper hand, the lower following on its grip)

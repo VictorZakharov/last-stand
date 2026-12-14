@@ -84,6 +84,11 @@ export interface SkillDef {
   cooldown: number;
   /** the cast's length; for a drawn shot (`draw`) what follows the release: the follow-through and the next arrow */
   castTime: number;
+  /** A chain of attacks. Times scale the weapon's cast time, damage scales one hit. */
+  combo?: {
+    buffer: number; grace: number; turn: number;
+    cuts: readonly { time: number; fireAt: number; damage: number; arc: number; knock: number; step: number }[];
+  };
   channel?: boolean;
   /** made to tear through a crowd (a charge, a blink, a leap over it): the foes in the hero's way don't slow him as
    *  it moves him, cast or held (`CROWD_DRAG`, entities/crowdDrag.ts), where every other skill's movement is slowed */

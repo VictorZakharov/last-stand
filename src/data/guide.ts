@@ -154,7 +154,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'With empty hands, never stop hitting: Frenzy drains once you go two seconds without landing a blow or taking one. Hits from Bloodrush do not count.',
     ],
     skills: {
-      cleave: 'Your Energy engine. Hit as many foes as possible with each swing.',
+      cleave: 'Tap or hold. Land two cuts, then keep your aim steady to hammer one lane or turn toward another pack to sweep it. Back away to stop stepping in. A miss breaks the chain.',
       raiseShield: 'Turn to face the danger: only blows from the front are blocked.',
       crescent: 'Line up a pack before you loose it: it hits everything along its path.',
       twinFangs: 'Instant: use it to close a gap or finish a caster.',

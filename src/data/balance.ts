@@ -270,6 +270,9 @@ export const CARRY = {
   reach: 1.1, wide: 1.6, high: 2.4, grip: 30, ahead: 1.5, late: 0.5,
 };
 
+/** Rending Cleave's cuts in class data and on the wire. The pose and sound follow the same choice. */
+export const CLEAVE = { OPEN: 0, RETURN: 1, DRIVE: 2, WHEEL: 3 } as const;
+
 /** Twin Fangs' timing (s), the skill's (combat/skills/twinFangs: its lunge and its two strikes) and the warrior's cuts
  *  keyed to it (entities/models/warrior): the lunge, the follow-through standing after it (with none, the two cuts
  *  were over before the eye caught them), the right blade's strike from the press and the left's after it. A dual

@@ -2,6 +2,7 @@
 import { draughtBuffer } from './sounds/draught';
 import { descending, featherSong, lanceTail, strawCall } from './sounds/ranger';
 import { breath, bronze, drawSteel, leap, pulseRush } from './sounds/warrior';
+import { CLEAVE } from '../data/balance';
 import { stormGather, stormLand, stormLeap } from './sounds/stormcall';
 import { readCookie, writeCookie } from './cookies';
 import { AudioBudget, type SoundPriority } from './audioBudget';
@@ -978,13 +979,17 @@ function cleaveSwing(lead: number, heft: Heft, way: number): void {
 
 /** Rending Cleave biting: the blow's weight, the blade's steel on armour and bone, a tear. A great weapon's is a
  *  heavier, duller blow; a light blade's a sharp one. */
-function cleaveBite(heft: Heft): void {
+function cleaveBite(heft: Heft, form: number): void {
   const v = voice(0, 0.3);
   const lane = v.lane(1, Math.random() * 0.4 - 0.2);
   crack(v, 0, [0.2, 0.24, 0.28][heft], lane, 2000);
   thump(v, 0, [1300, 1000, 750][heft], 60, [0.36, 0.46, 0.6][heft], [0.32, 0.42, 0.6][heft], lane, 4);
   crunch(v, 0, [0.16, 0.2, 0.26][heft], [0.12, 0.15, 0.2][heft], lane);
-  bronze(v, [665, 438, 292][heft], 0.068, 0.54, lane, 0.009);
+  bronze(v, [665, 438, 292][heft] * (form === CLEAVE.RETURN ? 1.35 : 1), 0.068, 0.54, lane, 0.009);
+  // A high scrape on the return cues the finisher. The overhead drives into earth, the wheel rings across the ears.
+  if (form === CLEAVE.RETURN) iron(v, 0.032, 2, 2800, 6100, 0.076, 0.26, lane);
+  if (form === CLEAVE.DRIVE) { whump(v, 0.022, 0.38, 0.29); rumble(v, 0.04, 0.14, 0.54); }
+  if (form === CLEAVE.WHEEL) iron(v, 0.046, 4, 920, 3600, 0.13, 0.47, crossing(v, 0.55, -0.55, 0, 0.21));
   iron(v, 0, 3, [1700, 1200, 650][heft], [6500, 5000, 3000][heft], 0.09, [0.35, 0.45, 0.6][heft], lane);
   v.start(); v.stopAt(v.t + 1.1);
 }
@@ -2177,7 +2182,7 @@ export const sfx = {
   clang: guard(() => { if (throttle('clang', 60)) return; noise({ dur: 0.15, freq: 3200, q: 3, gain: 0.14 }); tone({ freq: 1180, to: 900, dur: 0.18, type: 'triangle', gain: 0.04 }); tone({ freq: 220, to: 110, dur: 0.12, type: 'square', gain: 0.04 }); }),
   /** Rending Cleave swung, the blade passing `lead` s on, sweeping `way` (+1 right to left) */
   cleave: guard((lead: number, heft: Heft, way: number) => { if (throttle('cleave', 70)) return; cleaveSwing(lead, heft, way); }),
-  cleaveBite: guard((heft: Heft) => { if (throttle('cleaveBite', 60)) return; cleaveBite(heft); }),
+  cleaveBite: guard((heft: Heft, form: number = 0) => { if (throttle('cleaveBite', 60)) return; cleaveBite(heft, form); }),
   /** Twin Fangs cast: its lunge and its two cuts, `first` s on and `apart` s after */
   fangs: guard((first: number, apart: number) => { fangs(first, apart); }),
   /** a fang biting: the right blade's (0) or the left's (1) */

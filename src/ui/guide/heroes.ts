@@ -86,7 +86,7 @@ function tuned(cls: ClassDef, style: string, l: Loadout): string {
     if (!def || !t) continue;
     const as = forStyle(def, style as never);
     const bits = [as.damage !== def.damage && `base damage ${whole(as.damage ?? 0)} (from ${whole(def.damage ?? 0)})`,
-      as.castTime !== def.castTime && `${secs(as.castTime)} a swing (from ${secs(def.castTime)})`,
+      as.castTime !== def.castTime && `${secs(as.castTime)} ${as.combo ? 'to open' : 'a swing'} (from ${secs(def.castTime)})`,
       as.gain !== def.gain && `+${as.gain} Energy a hit`, as.spin !== def.spin && `spins at ${num(as.spin ?? 0)} rad/s (from ${num(def.spin ?? 0)})`].filter(Boolean);
     if (bits.length) out.push(`<b>${def.name}:</b> ${bits.join(', ')}.`);
   }
