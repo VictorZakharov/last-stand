@@ -470,6 +470,11 @@ function joltOf(blockHit: number, fp: boolean): number {
   return smooth(ramp(u, 0, JOLT_IN)) * (1 - smooth(ramp(u, JOLT_IN, 1))) * (fp ? FP_JOLT : 1);
 }
 const WIDE_FEET = [0.2, 0.08, 0.35, -0.2, -0.06, -0.45];
+/** Cleave: feet outside the hips, catching the weight on the side he turned to.
+ *  Keep the lead through a return cut. Flipping the stance every blow crosses both feet. */
+const CUT_LEFT = [0.23, 0.26, 0.15, -0.24, -0.18, -0.57];
+const CUT_RIGHT = [0.24, -0.18, 0.57, -0.23, 0.26, -0.15];
+const CUT_DOWN = [0.26, 0.17, 0.32, -0.26, -0.13, -0.45];
 const CHOP_FEET = [0.12, 0.36, 0.1, -0.15, -0.2, -0.6], GUARD_FEET = [0.13, 0.26, 0.3, -0.13, -0.2, -0.7];
 const SW_TIP: Keys = [[0, -1.3], [0.3, -1.25], [0.5, -1.35], [0.55, -1], [0.85, 1], [0.95, 1.3], [1, 1.35]];
 /** the upper arm's pitch: raised as it winds, level through the blow, dropping as it carries on */
@@ -1353,6 +1358,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   };
   /** when the last attack was: the feet keep the fighting stance a while after it */
   let fightT = -9;
+  let cutT = -9, cutFeet = CUT_LEFT;
   /** both hands empty: how far the fists are up in their guard */
   let fistsUp = 0;
   /** where an action puts the feet this frame (standing): the left foot's spot and turn, then the right's (LegIK.stance); null the fighting stance */
@@ -3010,7 +3016,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     let inTail = !raw && tailT > 0;
     // (the foe a blow comes down on, kept through its end held and its way back, which no action names: read only as
     // it was cast, the end held after it fell to the floor through the foe)
-    if (st.strike) strikeOn = Object.assign(_strikeOn, st.strike);
+    // The Greataxe's Cleave passes through a foe and finishes on the ground. Props, steps
+    // and walls are still solid. A maul and Power Strike still stop on the body.
+    if (raw?.name === 'chop' && raw.form === CLEAVE.DRIVE && held?.group.name === 'Greataxe') strikeOn = null;
+    else if (st.strike) strikeOn = Object.assign(_strikeOn, st.strike);
     else if (raw || (!inTail && !backOut)) strikeOn = null;
     // (over on the frame its cut fades from it: held a frame longer, a blow turned to the floor and stopped by it
     // after the fade was turned and stopped again over the arms it had drawn, which the cut fades from, and the
@@ -3187,7 +3196,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // the arm and weapon sweep the damage arc, led by the body: see the keys (SW_*)
         const s = side, w = chain ? 1 : ramp(k, 0, 0.25), U = curve(SW_TIP, k), theta = s * 1.2 * U;
         // (a two-hander turns more with the body, keeping the grip before the chest in the left hand's reach)
-        const share = two ? 1.3 : 1, hy = s * 0.3 * share * curve(SW_TIP, k + 0.07), sy = s * 0.14 * share * curve(SW_TIP, k + 0.04), cy = s * 0.26 * share * curve(SW_TIP, k + 0.02);
+        const share = two ? 1.3 : 1, hips = 0.2 - 0.1 * move;
+        const hy = s * hips * share * curve(SW_TIP, k + 0.07), sy = s * 0.17 * share * curve(SW_TIP, k + 0.04), cy = s * 0.3 * share * curve(SW_TIP, k + 0.02);
         j.hips.rotation.y += hy * w; j.spine.rotation.y += sy * w; j.chest.rotation.y += cy * w;
         const body = hy + sy + cy;
         if (two) {
@@ -3213,10 +3223,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const axe = held?.group.name === 'Greataxe', maul = held?.group.name === 'Maul';
         const load = Math.sin(Math.PI * k) * w, push = ramp(k, 0.4, 0.75);
         const pivot = clamp((a.turn ?? 0) / 1.4, -1, 1) * load;
-        const ws = w * (0.7 + 0.3 * still), bend = curve(SW_BEND, k) + load * (two ? 0.14 : 0.08);
-        j.body.position.x += s * (push * 2 - 1) * load * (two ? 0.14 : 0.105);
+        const ws = w * (0.45 + 0.55 * still), bend = curve(SW_BEND, k) + load * (two ? 0.14 : 0.08);
+        j.body.position.x += s * (push * 2 - 1) * load * (two ? 0.14 : 0.105) * ws;
         j.body.position.y -= load * (wheel ? 0.12 : two ? 0.1 : low ? 0.075 : 0.054);
-        j.body.position.z += load * (push * (two ? 0.21 : 0.16) - 0.07);
+        j.body.position.z += load * (push * (two ? 0.21 : 0.16) - 0.07) * ws;
         j.spine.rotation.z -= 0.15 * pivot;
         j.chest.rotation.z += s * load * (axe ? 0.31 : maul ? -0.21 : wheel ? 0.22 : 0.09);
         j.body.position.z += curve(SW_FWD, k) * ws; j.body.position.y += curve(SW_DIP, k) * ws;
@@ -3645,22 +3655,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         R.x += -1.2 * w; j.chest.rotation.y += 0.3 * w;
       }
     }
-    if (!fp && a?.hit !== undefined && a.form !== undefined && !a.under && (a.name === 'swing' || a.name === 'chop')) {
-      // A fighting step: lift the inside knee while the rear foot pushes off, then catch the
-      // swing on a bent front leg. Free the planted feet through a pivot, back to the IK on landing.
-      const u = a.hit, plant = ramp(u, 0.38, 0.94), up = Math.sin(Math.PI * Math.min(1, u));
-      const leftLead = a.name === 'chop' || side > 0;
-      const front = leftLead ? j.thighL : j.thighR, back = leftLead ? j.thighR : j.thighL;
-      const knee = leftLead ? j.kneeL : j.kneeR, rear = leftLead ? j.kneeR : j.kneeL;
-      const lead = leftLead ? 1 : -1;
-      legOwn = ramp(u, 0, 0.2) * (1 - ramp(u, 0.88, 1.23));
-      front.rotation.set(-0.24 - 0.44 * up - 0.34 * plant, 0, lead * 0.19);
-      back.rotation.set(-0.23 + 0.42 * plant, 0, -lead * 0.21);
-      knee.rotation.x = 0.49 + 0.48 * up + 0.08 * plant;
-      rear.rotation.x = 0.53 - 0.34 * plant;
-      (leftLead ? j.ankleL : j.ankleR).rotation.set(-0.24 + plant * 0.23, 0, -lead * 0.18);
-      (leftLead ? j.ankleR : j.ankleL).rotation.set(-0.27 + 0.21 * up, 0, lead * 0.18);
-    }
+    // The walk solver owns the feet throughout. A pivot steps round, a run alternates
+    // support, then the leading foot plants outside the shoulders and the hips turn over it.
+    if (!fp && a?.form !== undefined && !a.under && (a.name === 'swing' || a.name === 'chop')) {
+      if (began) {
+        if (a.name === 'chop') cutFeet = CUT_DOWN;
+        else if (a.hand || a.form === CLEAVE.OPEN || cutFeet === CUT_DOWN) cutFeet = side > 0 ? CUT_LEFT : CUT_RIGHT;
+      }
+      cutT = t;
+      feet = cutFeet;
+    } else if (!fp && !raw && t - cutT < 0.65 && move < 0.25) feet = cutFeet;
     // (a skill cast as the charge runs: the charge's legs under its arms, as they are under the charge's own, both
     // legs its own; posed by the skill alone, the legs stepped at a walk's pace as the body sped off at 26 m/s)
     if (a?.under?.name === 'charge') { legOwn = Math.max(legOwn, chargeLegs(a.under.t)); ownL = ownR = 0; }
@@ -4575,7 +4579,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       hold(handL, along(grip), held.r, _up, slantL);
       // Closing the lower fist squares it to the haft after the fit. At the turn into a return
       // this bent it another 11 degrees toward the little finger.
-      if (!fp && a?.name === 'swing') wristInGrip(true, handL.vis.quaternion);
+      if (!fp && (a?.name === 'swing' || (held.group.name === 'Greataxe' && cutFeet === CUT_DOWN && t - cutT < 0.65))) {
+        wristInGrip(true, handL.vis.quaternion);
+      }
     }
     else if (flaskOut > 0.01) holdFlask(handL, flask, flaskOut);
     else if (fisted > FIST.from) {
@@ -4658,7 +4664,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { legs.reset(); fade.reset(); fightT = -9; fistsUp = 0; lastName = ''; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0; },
+    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; fistsUp = 0; lastName = ''; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0; },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view
     // (bare, the arms are drawn at the world's own lens, as large as he is: `bareEyes`)
     armsFov: () => (bareEyes ? null : EYES.fov),

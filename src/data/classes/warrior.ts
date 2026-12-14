@@ -14,11 +14,11 @@ function cuts(weapon?: 'Greatsword' | 'Greataxe' | 'Maul'): NonNullable<SkillDef
     buffer: weapon ? 0.23 : 0.18, grace: 0.44, turn: Math.PI / 4,
     cuts: [
       { time: 1, fireAt: maul ? 0.64 : weapon ? 0.6 : 0.55, damage: 1,
-        arc: maul ? 1.48 : axe ? 2.8 : 2.2, knock: maul ? 4 : weapon ? 2.4 : 1.6, step: 1.65 },
+        arc: maul ? 1.48 : axe ? 2.8 : 2.2, knock: maul ? 4 : weapon ? 2.4 : 1.6, step: 3.2 },
       { time: maul ? 0.9 : 0.82, fireAt: weapon ? 0.57 : 0.53, damage: 1,
-        arc: axe ? 2.95 : 2.5, knock: weapon ? 2.3 : 1.2, step: 2.55 },
-      { time: 1.34, fireAt: 0.64, damage: 1.85, arc: axe ? 1.7 : 1.35, knock: maul ? 8 : weapon ? 6 : 5, step: 2.75 },
-      { time: 1.22, fireAt: weapon ? 0.6 : 0.55, damage: 1.45, arc: axe ? 4 : 3.5, knock: weapon ? 6 : 4, step: 3.15 },
+        arc: axe ? 2.95 : 2.5, knock: weapon ? 2.3 : 1.2, step: 6.7 },
+      { time: 1.34, fireAt: 0.64, damage: 1.85, arc: axe ? 1.7 : 1.35, knock: maul ? 8 : weapon ? 6 : 5, step: 6.7 },
+      { time: 1.22, fireAt: weapon ? 0.6 : 0.55, damage: 1.45, arc: axe ? 4 : 3.5, knock: weapon ? 6 : 4, step: 6.7 },
     ],
   };
 }

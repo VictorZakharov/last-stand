@@ -66,7 +66,7 @@ export const STYLE_NOTES: Record<string, StyleNote> = {
   },
   twoHanded: {
     name: 'Two-handed weapon',
-    how: 'Greatswords cut back and forth, greataxes slice wider, and mauls open with a heavy downward slam. Right click sends Thunder Crescent through a line of foes.',
+    how: 'Greatswords cut back and forth. Greataxes slice wide and follow through tall foes on the overhead. Mauls open with a heavy downward slam. Right click sends Thunder Crescent through a line of foes.',
     strengths: ['Each blow hits much harder.', 'Thunder Crescent reaches far down a line.', 'A two-hander rolls a much bigger damage bonus.'],
     weaknesses: ['No block at all.', 'Slower swings leave you open between them.'],
   },
@@ -154,7 +154,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'With empty hands, never stop hitting: Frenzy drains once you go two seconds without landing a blow or taking one. Hits from Bloodrush do not count.',
     ],
     skills: {
-      cleave: 'Tap or hold. Point at another foe to step across and strike them. From above, you can also push sideways toward them between hits. After two hits, keep your aim for an overhead blow or turn to sweep. Backpedal to stop stepping in. A miss breaks the chain.',
+      cleave: 'Tap or hold. Aim at your next foe as a hit lands to run straight into the next attack. Chained cuts close bigger gaps. From above, you can also push sideways toward another foe between hits. After two hits, keep your aim for an overhead blow or turn to sweep. Backpedal to stay out. A miss breaks the chain.',
       raiseShield: 'Turn to face the danger: only blows from the front are blocked.',
       crescent: 'Line up a pack before you loose it: it hits everything along its path.',
       twinFangs: 'Instant: use it to close a gap or finish a caster.',

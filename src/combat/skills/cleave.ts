@@ -1,8 +1,10 @@
 // Rending Cleave: cut, return, then drive down the same line or turn through a new pack.
 import { warBurst, warCharge } from '../../fx/warriorLight';
-import { ColorRepresentation } from '../../engine/api/index.ts';
+import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { CLEAVE } from '../../data/balance';
+import { CLEAVE, PVP } from '../../data/balance';
+import { BRAKE, PUSH } from '../../entities/movement';
+import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
 import { flashFree } from '../../fx/lights';
@@ -15,6 +17,7 @@ import type { InstantSkill, Needs } from './types';
 import { hurtProp, PROP_DAMAGE, type Prop } from '../../world/destructible';
 import { hurtsProps } from '../../net/role';
 import type { Player } from '../../entities/player';
+import type { SkillDef } from '../../types';
 import type { Enemy } from '../../entities/enemy';
 import { swingOn, swingWay, type Blow } from '../fling';
 import { queryFoeRadius } from '../../world/foeGrid';
@@ -53,36 +56,69 @@ function ahead(player: Player, angle: number, reach: number, steering = false): 
   return target;
 }
 
-/** Drive off the back foot, travel into the new lane and plant before impact. Up close, cross the
- *  line of the foe instead of repeatedly pushing into its centre. No sideways camera shove through the eyes. */
-function advance(player: Player, swing: Swing, def: Def, form: number, k: number, dt: number): void {
-  const c = player.casting!, cut = def.combo.cuts[form];
-  const aim = bearing(player, player.aim);
-  const prev = Math.max(0, k - dt / c.fireAt);
-  const max = Math.min(cut.step, c.fireAt * 14);
+const gapTo = (p: Player, foe: Enemy) => Math.hypot(foe.pos.x - p.pos.x, foe.pos.z - p.pos.z) - foe.radius;
+const pace = (p: Player) => p.stats.moveSpeed * (p.chilledUntil > G.time ? PVP.chill : 1);
+
+/** Time to run into the last stride of the attack. Count speed already carried towards this foe,
+ *  including a start made during the previous recovery. The ordinary movement solver owns every step. */
+function runIn(p: Player, foe: Enemy, windup: number): number {
+  const gap = gapTo(p, foe);
+  if (gap <= 3 || p.dash || p.rooted) return 0;
+  const angle = bearing(p, foe.pos);
+  if (p.moveHeading !== undefined && angleBetween(angle, p.moveHeading) > 2.25) return 0;
+  // Intercept an approaching enemy. A stationary training target needs the full run.
+  const x = Math.sin(angle), z = Math.cos(angle);
+  const closing = clamp(-foe.vel.x * x - foe.vel.z * z, 0, foe.speed);
+  const top = pace(p), speed = top + closing, start = clamp(p.vel.x * x + p.vel.z * z, 0, top) + closing;
+  const length = gap - 2.1, accelerate = (speed - start) / PUSH;
+  const toPace = (speed + start) * 0.5 * accelerate;
+  const time = length < toPace ? (Math.sqrt(start * start + 2 * PUSH * length) - start) / PUSH
+    : accelerate + (length - toPace) / speed;
+  return Math.max(0, time - windup);
+}
+
+/** A step is a steering request. The same acceleration, foot prediction, wall and crowd rules
+ *  as running apply. Never push into the foe or pull the player out of a retreat. */
+function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void {
+  const c = p.casting!, def = raw as Def, swing = swings.get(c.target);
+  if (!swing) return;
+  const aim = bearing(p, p.aim);
   let foe = swing.foe;
-  if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(player, foe.pos)) > STEP_CONE)) {
-    foe = swing.foe = ahead(player, aim, def.range + max);
+  if (c.fired) {
+    if (!continuing || !swing.landed || c.t - c.fireAt < 0.07) return;
+    // Leave on the follow-through if another foe is already being called for.
+    const next = ahead(p, aim, def.range + def.combo.cuts[p.combo ? RETURN : OPEN].step);
+    if (!next || next === foe || gapTo(p, next) < 2.5) return;
+    foe = next;
+  } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
+    foe = swing.foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
     swing.steered = false;
   }
-  const line = () => foe ? bearing(player, foe.pos) : aim;
-  const heading = line();
-  const gap = foe ? Math.hypot(foe.pos.x - player.pos.x, foe.pos.z - player.pos.z) - foe.radius : Infinity;
-  const great = player.gear.twoHanded, down = downward(player, form);
-  const turning = Math.abs(c.turn ?? 0) > 0.6;
-  const across = player.eyes || down || !foe ? 0 : (turning ? 0.83 : great ? 0.64 : 0.52) * swing.side;
-  const stride = foe ? max : player.eyes ? 0 : (great ? 0.72 : 0.48);
-  const drive = (t: number) => smooth(clamp((t - (great ? 0.22 : 0.08)) / (great ? 0.78 : 0.92), 0, 1));
-  const travel = drive(k) - drive(prev);
-  // Take up the room over the whole stride, even when there's only half a metre left.
-  const room = form === DRIVE ? 0.78 : form === RETURN ? 1.24 : 1.08;
-  const reach = clamp((gap - room) / Math.max(0.001, 1 - drive(prev)), form === RETURN && !player.eyes ? -0.32 : 0, stride);
-  const side = across * (1 - 0.85 * reach / max);
-  player.stepInto(Math.sin(heading), Math.cos(heading), travel * reach, travel * side, dt);
-  // Turn on the planted foot. Meet the target at contact even on the shortest dual cut.
-  const pivot = (t: number) => smooth(Math.min(1, t / 0.87));
-  const weight = prev >= 0.87 ? 1 : (pivot(k) - pivot(prev)) / Math.max(1e-8, 1 - pivot(prev));
-  player.facing += delta(line(), player.facing) * weight;
+  if (!foe) return;
+  const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
+  if (goal.x * x + goal.z * z < -0.4) return;
+  let room = gapTo(p, foe) - 1.5;
+  if (yardBinds()) room = Math.min(room, yardDashLen(p.pos.x, p.pos.z, x, z));
+  if (room < 0.28) return;
+  const speed = Math.min(pace(p), Math.sqrt(2 * BRAKE * room), room * 4);
+  if (speed > goal.length()) {
+    goal.set(x * speed, 0, z * speed);
+    // Lead a change of direction with the body as the foot pushes off. Keep the last hit's
+    // facing for choosing the finisher, even after the player has begun the next run.
+    if (c.fired) p.facing += clamp(delta(angle, p.facing), -5 * G.dt, 5 * G.dt);
+  }
+}
+
+/** Turn early in a longer run, then track the target as the last foot plants. */
+function pivot(p: Player, swing: Swing, dt: number): void {
+  const c = p.casting!, foe = swing.foe;
+  const angle = bearing(p, foe?.alive ? foe.pos : p.aim);
+  const time = Math.min(0.28, c.fireAt * 0.9);
+  const prev = smooth(clamp((c.t - dt) / time, 0, 1));
+  const weight = c.t >= time ? 1 : (smooth(c.t / time) - prev) / Math.max(1e-8, 1 - prev);
+  const turn = delta(angle, p.facing) * weight;
+  const limit = Math.max(12, Math.PI / time * 1.6) * dt;
+  p.facing += clamp(turn, -limit, limit);
 }
 
 /** Sparks where the blade bites. */
@@ -181,15 +217,20 @@ const skill: InstantSkill = {
     const steer = linked && move !== undefined && viewMode() === 'top' && !player.dash
       && angleBetween(aim, last.facing) < combo.turn && angleBetween(move, aim) >= combo.turn
       && angleBetween(move, aim) < 2.25;
-    const foe = steer ? ahead(player, move, range + combo.cuts[last.form === OPEN ? RETURN : WHEEL].step, true) : undefined;
-    if (foe) target.copy(foe.pos);
+    const reach = range + combo.cuts[linked ? RETURN : OPEN].step;
+    const chosen = steer ? ahead(player, move, reach, true) : undefined;
+    const foe = chosen ?? ahead(player, aim, reach);
+    if (chosen) target.copy(chosen.pos);
     const angle = bearing(player, target), turn = delta(angle, player.facing);
     const form = !linked ? OPEN : last.form === OPEN ? RETURN
       : angleBetween(angle, last.facing) >= combo.turn ? WHEEL : DRIVE;
     const side = Math.abs(turn) >= 0.6 ? Math.sign(turn) : form === RETURN ? -1 : 1;
-    swings.set(target, { foe, steered: !!foe, side, landed: false });
-    return form;
+    swings.set(target, { foe, steered: !!chosen, side, landed: false });
+    const cut = combo.cuts[form];
+    const run = foe ? runIn(player, foe, def.castTime * cut.time * cut.fireAt / player.haste) : 0;
+    return { form, run };
   },
+  pursue,
   pose(player, _def, action) {
     const c = player.casting!, swing = swings.get(c.target);
     const chop = downward(player, c.form);
@@ -197,25 +238,27 @@ const skill: InstantSkill = {
     if (chop) action.name = 'chop';
     action.form = c.form;
     action.turn = c.turn;
-    if (!player.rooted) action.hit = c.t / c.fireAt;
+    const run = c.run ?? 0;
     if (Math.abs(c.turn ?? 0) >= 0.6) action.hand = Math.sign(c.turn!);
-    const out = c.dur - c.fireAt, k = c.t < c.fireAt ? c.t / c.fireAt : 1 + (c.t - c.fireAt) / out;
-    const hold = (heavy ? 0.052 : 0.024) + (great ? 0.023 : 0) + (player.gear.weapon === 'Maul' ? 0.025 : 0);
+    const out = c.dur - c.fireAt, k = c.t < c.fireAt ? (c.t - run) / (c.fireAt - run) : 1 + (c.t - c.fireAt) / out;
+    const hold = chop && player.gear.weapon === 'Greataxe' ? 0 :
+      (heavy ? 0.052 : 0.024) + (great ? 0.023 : 0) + (player.gear.weapon === 'Maul' ? 0.025 : 0);
     action.t = stroke(k, chop, player.eyes, !!swing?.landed, Math.min(0.38, hold / out));
   },
-  charging(player, rawDef, k, dt) {
-    const c = player.casting!, def = rawDef as Def, form = c.form ?? OPEN;
+  charging(player, _def, _k, dt) {
+    const c = player.casting!, form = c.form ?? OPEN;
     let swing = swings.get(c.target);
     if (!swing) {
       swing = { side: Math.abs(c.turn ?? 0) >= 0.6 ? Math.sign(c.turn!) : form === RETURN ? -1 : 1, landed: false };
       swings.set(c.target, swing);
     }
-    if (c.t <= dt) {
+    const wind = c.t - (c.run ?? 0);
+    if (wind > 0 && wind <= dt) {
       if (form === DRIVE || form === WHEEL) warCharge(player, 0xffb343);
       const down = downward(player, form);
       sfx.cleave(Math.max(0, c.fireAt - c.t), form >= DRIVE ? 2 : heftOf(player), down ? 0 : swing.side);
     }
-    if (player.local && !player.dash) advance(player, swing, def, form, k, dt);
+    if (player.local && !player.dash) pivot(player, swing, dt);
   },
   cast(player, rawDef, _target, _power, form = OPEN) {
     const def = rawDef as Def, cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];

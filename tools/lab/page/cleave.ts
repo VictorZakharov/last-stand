@@ -1,6 +1,7 @@
 // Aim at one dummy for the overhead. Turn a quarter turn toward the next for a sweep across both.
 import type { Lab, Pictured, Report } from './lab';
 import type { HeldStyle } from '../../../src/types';
+import type { LegIK } from '../../../src/entities/models/ik';
 import { clearLane, laneClear } from './lanes';
 import { bindKnown } from './cast';
 import { Vec3 } from './sceneApi';
@@ -24,13 +25,15 @@ interface Blow {
 
 async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: string, spacing = 2.1) {
   await lab.setup({ gear, weapon, yaw: 0 });
-  const lane = clearLane([12, 15], 0, SPACE);
-  if (!laneClear(lane.at, lane.facing, SPACE)) throw new Error('lab: no room for the three dummies');
-  const forward = new Vec3(Math.sin(lane.facing), 0, Math.cos(lane.facing));
+  const long = spacing > SPACE.wide, space = long ? { long: spacing + 4, wide: 3 } : SPACE;
+  const lane = clearLane([12, 15], 0, space);
+  if (!laneClear(lane.at, lane.facing, space)) throw new Error('lab: no room for the three dummies');
+  const yaw = lane.facing - (long ? Math.PI / 2 : 0);
+  const forward = new Vec3(Math.sin(yaw), 0, Math.cos(yaw));
   const side = new Vec3(forward.z, 0, -forward.x);
-  const start = new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(forward, 2);
+  const start = new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(long ? side : forward, long ? 3 : 2);
   const hero = lab.player;
-  hero.place(start, lane.facing);
+  hero.place(start, yaw);
   bindKnown('cleave');
   const ahead = start.clone().addScaledVector(forward, far ? 4.6 : 2.1);
   const across = start.clone().addScaledVector(side, spacing);
@@ -64,6 +67,7 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const { hero, ahead, across, blows, step } = scene;
   const name = hero.weaponStyle + ' ' + hero.gear.weapon + (turn ? ' turn' : ' straight');
   const last = hero.pos.clone(), steps: number[] = [];
+  let width = 0;
   let tapped = false;
   for (let frame = 0; frame < LIMIT; frame++) {
     const cast = hero.casting;
@@ -74,6 +78,10 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const before = blows.length;
     const aim = turn && before >= 2 ? across : ahead;
     await step(aim, turn ? frame === 0 || tap : before < 3);
+    if (!turn && before > 0) {
+      const span = lab.joints.ankleL.getWorldPosition(new Vec3()).sub(lab.joints.ankleR.getWorldPosition(new Vec3()));
+      width = Math.max(width, Math.abs(span.x * scene.forward.z - span.z * scene.forward.x));
+    }
     if (blows.length > before) {
       steps.push(hero.pos.distanceTo(last));
       last.copy(hero.pos);
@@ -89,10 +97,12 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const pattern = turn ? /^(0001|0010)$/ : /^000$/;
   const finish = pattern.test(order) && heavier && (!turn || blows[2].frame === blows[3].frame);
   const text = name + ' ' + blows.map(hit => hit.frame + 'f #' + hit.dummy + ' ' + hit.damage.toFixed(1)).join(', ')
-    + ' steps ' + steps.map(n => n.toFixed(2)).join('/') + ' m';
+    + ' travel ' + steps.map(n => n.toFixed(2)).join('/') + ' m' + (turn ? '' : ', stance ' + width.toFixed(2) + ' m');
   const problems = [];
   if (!finish) problems.push(text + ' — missing or wrong finisher');
-  if (steps[0] < 0.33 || steps[1] < 0.32 || (turn && steps[2] < 0.5)) problems.push(text + ' — standing cut');
+  // Already toe to toe, a cut turns over the feet, without orbiting the dummy.
+  if (steps.some(n => n > 0.45)) problems.push(text + ' — drift at close range');
+  if (!turn && width < 0.36) problems.push(text + ' — feet stayed together');
   const gain = hero.skillAt('mouse0')?.def.gain;
   if (!gain || hero.energy !== blows.length * gain) problems.push(name + ' energy ' + hero.energy);
   if (hero.casting) problems.push(name + ' still attacking');
@@ -121,7 +131,7 @@ async function breaks(lab: Lab, gear: HeldStyle, problems: string[]) {
   const far = await stand(lab, gear, true);
   await tap(far, far.ahead);
   const moved = far.hero.pos.distanceTo(far.start);
-  if (far.blows.length !== 1 || moved < 1.3 || moved > 1.67) problems.push('step failed ' + moved);
+  if (far.blows.length !== 1 || moved < 1.3 || moved > 3.4) problems.push('approach failed ' + moved);
   const rooted = await stand(lab, gear, true);
   if (!rooted.hero.root(2)) throw new Error('lab: hero could not be rooted');
   await tap(rooted, rooted.ahead);
@@ -139,16 +149,37 @@ async function breaks(lab: Lab, gear: HeldStyle, problems: string[]) {
 /** A linked second cut, a new target beyond standing reach. The old enemy must be left behind.
  *  Require intermediate headings and displacement during the swing, not just a different facing on impact. */
 async function redirect(lab: Lab, style: HeldStyle, keys: boolean, problems: string[], pictures?: Pictured[]) {
-  const scene = await stand(lab, style, false, undefined, 4.55);
+  const scene = await stand(lab, style, false, undefined, 8.6);
   const { hero, ahead, across, forward, blows, step } = scene;
-  await tap(scene, ahead);
+  if (keys) await tap(scene, ahead);
+  else for (let i = 0; i < LIMIT && !blows.length; i++) await step(ahead, true);
   const from = hero.pos.clone(), turn = hero.facing;
   const { x, z } = forward;
-  const key = Math.abs(z) > Math.abs(x) ? (z > 0 ? 'd' : 'a') : (x > 0 ? 'w' : 's');
+  // Use the nearest of eight keyboard directions, including diagonal lanes.
+  const held: string[] = [];
+  if (Math.abs(z) > 0.38) held.push(z > 0 ? 'd' : 'a');
+  if (Math.abs(x) > 0.38) held.push(x > 0 ? 'w' : 's');
   const name = keys ? 'steer' : 'point';
   let between = 0;
+  let carry = 0, drift = 0, samples = 0;
+  const legs = lab.model.root.userData.legs as LegIK;
+  const feet = [lab.joints.ankleL, lab.joints.ankleR].map(ankle => ({
+    ankle, prev: ankle.getWorldPosition(new Vec3()), down: false, plants: 0,
+  }));
   for (let i = 0; i < LIMIT && blows.length === 1; i++) {
-    await step(keys ? ahead : across, i === 0, keys ? [key] : []);
+    await step(keys ? ahead : across, !keys || i === 0, keys ? held : []);
+    if (hero.casting?.fired && hero.casting.form === 0) carry = Math.max(carry, hero.vel.length());
+    feet.forEach((foot, n) => {
+      const now = foot.ankle.getWorldPosition(new Vec3());
+      const down = legs.feet[n].state === 'plant';
+      if (down && !foot.down) foot.plants++;
+      if (down && foot.down && hero.vel.length() > 1) {
+        drift += Math.hypot(now.x - foot.prev.x, now.z - foot.prev.z);
+        samples++;
+      }
+      foot.prev.copy(now);
+      foot.down = down;
+    });
     const yaw = Math.acos(Math.cos(hero.facing - turn));
     if (yaw > 0.3 && yaw < 1.25) {
       if (!between && pictures) pictures.push(lab.picture(name + ' pivot', ['top', 'third', 'leftHigh'], [], { distance: 5 }));
@@ -157,8 +188,65 @@ async function redirect(lab: Lab, style: HeldStyle, keys: boolean, problems: str
   }
   const travelled = hero.pos.clone().sub(from).dot(across.clone().sub(from).normalize());
   const order = blows.map(b => b.dummy).join('');
-  const line = name + ' targets ' + order + ', ' + between + ' turning frames, ' + travelled.toFixed(2) + ' m into the new lane';
-  if (between < 2 || travelled < 1.25 || order !== '01') problems.push(line);
+  const line = name + ' targets ' + order + ', ' + between + ' turning frames, ' + travelled.toFixed(2) + ' m into the new lane'
+    + ', carry ' + carry.toFixed(2) + ' m/s, plants ' + feet.map(f => f.plants).join('/')
+    + ', planted drift ' + (100 * drift / Math.max(1, samples)).toFixed(2) + ' cm/frame in ' + samples + ' frames';
+  if (between < 2 || travelled < 5 || order !== '01' || (!keys && carry < 0.4)
+    || samples < 5 || feet.some(f => !f.plants) || drift > 0.035 * samples) problems.push(line);
+  return line;
+}
+
+/** A real brute tall enough to stop an overhead blow. Follow the head through the hit to the floor. */
+async function throughBrute(lab: Lab, problems: string[], pictures?: Pictured[]) {
+  await lab.setup({ gear: 'twoHanded', weapon: 'Greataxe', yaw: 0 });
+  const lane = clearLane([12, 15], 0, SPACE), dir = new Vec3(Math.sin(lane.facing), 0, Math.cos(lane.facing));
+  const start = new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(dir, 2);
+  const hero = lab.player;
+  hero.place(start, lane.facing);
+  bindKnown('cleave');
+  const brute = lab.spawnFoe('brute', start.clone().addScaledVector(dir, 2.1));
+  await lab.until(() => !brute.spawning, LIMIT, 'brute never rose');
+  brute.dazed = 20;
+  brute.life = 10000;
+  const tip = lab.model.tip!, at = new Vec3();
+  let hits = 0, high = 0, low = Infinity, frames = 0;
+  for (let i = 0; i < LIMIT; i++) {
+    const life = brute.life;
+    await lab.step(1, () => ({ m0: hits < 3, aim: brute.pos }));
+    if (brute.life < life) hits++;
+    if (hero.casting?.form !== 2) continue;
+    const y = tip.getWorldPosition(at).y - hero.obj.position.y;
+    if (hits === 2) high = Math.max(high, y);
+    if (hits !== 3) continue;
+    low = Math.min(low, y);
+    if (pictures && (frames === 0 || frames === 9)) pictures.push(lab.picture('axe through brute +' + frames,
+      ['third', 'leftHigh'], [], { distance: 5 }));
+    frames++;
+  }
+  const line = 'Greataxe on brute ' + hits + ' hits, from ' + high.toFixed(2) + ' to ' + low.toFixed(2) + ' m';
+  if (hits !== 3 || frames < 5 || high < brute.height || low > 0.65) problems.push(line);
+  return line;
+}
+
+/** The second foe is running in too. Count the frames in reach before the strike lands. */
+async function intercept(lab: Lab, problems: string[]) {
+  await lab.setup({ gear: 'oneHanded', yaw: 0 });
+  const lane = clearLane([12, 15], 0, { long: 13, wide: 3 });
+  const dir = new Vec3(Math.sin(lane.facing), 0, Math.cos(lane.facing));
+  const hero = lab.player, start = new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(dir, 1);
+  hero.place(start, lane.facing);
+  bindKnown('cleave');
+  const foe = lab.spawnFoe('husk', start.clone().addScaledVector(dir, 6.5));
+  await lab.until(() => !foe.spawning && foe.vel.length() > 2, LIMIT, 'husk never started running');
+  const gap = () => hero.pos.distanceTo(foe.pos) - foe.radius;
+  const from = gap(), life = foe.life;
+  let waiting = 0;
+  for (let i = 0; i < LIMIT && foe.life === life; i++) {
+    await lab.step(1, () => ({ m0: i === 0, aim: foe.pos }));
+    if (gap() < 3.3) waiting++;
+  }
+  const line = 'oncoming husk from ' + from.toFixed(2) + ' m, ' + waiting + ' frames inside reach';
+  if (from <= 4.5 || foe.life === life || waiting * window.__labClock.frame > 330) problems.push(line);
   return line;
 }
 
@@ -177,6 +265,8 @@ export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<R
     }
   }
   const first = options.styles[0];
+  lines.push(await throughBrute(lab, problems, options.pictures ? moments : undefined));
+  lines.push(await intercept(lab, problems));
   for (const keys of [false, true]) lines.push(await redirect(lab, first, keys, problems, options.pictures ? moments : undefined));
   lines.push(await breaks(lab, first, problems));
   if (options.canary) {

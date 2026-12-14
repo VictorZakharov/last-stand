@@ -154,6 +154,8 @@ const isBowShot = (s: KnownSkill): boolean => s.impl.anim === 'bow' && !s.impl.c
 interface CastState { skill: KnownSkill; t: number; dur: number; fireAt: number; fired: boolean; target: Vec3; replay?: boolean; key?: SkillKey; drawT?: number; power?: number;
   form?: number;
   turn?: number;
+  /** Seconds of running into reach before the attack animation begins. */
+  run?: number;
   /** a bow's shot with no arrow on the string: the seconds taking one from the quiver first (`ClassDef.quiver`), before the draw */
   nockT?: number;
   bowContact?: { foe: Enemy | null; touched: boolean; at: Vec3; foeAt: Vec3; handoff?: { from: Vec3; elapsed: number } };
@@ -191,7 +193,7 @@ const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** What the local player does that the other players' games replay (see net/session). */
 export type PlayerAction =
-  | { t: 'cast'; s: string; dur: number; x: number; z: number; form?: number; turn?: number; /** a drawn shot: `dur` is its time to full draw */ h?: 1; /** a bow's arrow taken from the quiver first: its seconds (`CastState.nockT`) */ n?: number }
+  | { t: 'cast'; s: string; dur: number; x: number; z: number; form?: number; turn?: number; run?: number; /** a drawn shot: `dur` is its time to full draw */ h?: 1; /** a bow's arrow taken from the quiver first: its seconds (`CastState.nockT`) */ n?: number }
   | { t: 'fire'; s: string; x: number; z: number; px: number; pz: number; f: number; form?: number; /** how far a drawn shot was drawn */ k?: number; /** how high the aim was on a prop */ y?: number }
   | { t: 'chs'; s: string; k: SkillKey; h?: CastHands }
   /** the hands a held channel is cast from changed (`Player.hands`) */
@@ -305,12 +307,8 @@ export class Player {
   /** the velocity the input steers the body towards (`stepVelocity`), told to the legs (`LegIK.intend`), and whether
    *  it has been set yet */
   private readonly goal = new Vec3();
-  /** Motion from a strike for this frame's stride, separate from next frame's walking inertia. */
-  private strikeSpeed = 0;
-  /** The direction the player is steering, before the attack adds its own stride. */
-  get moveHeading(): number | undefined {
-    return this.goal.lengthSq() > 0.1 ? Math.atan2(this.goal.x, this.goal.z) : undefined;
-  }
+  /** The direction the player is steering, before an attack asks for a stride. */
+  moveHeading?: number;
   private steered = false;
   readonly aim = new Vec3();
   /** the foe whose body the aim is on (the local hero's: the eye's ray met it, `input.foe`) */
@@ -1054,6 +1052,18 @@ export class Player {
       tx = dx * v;
       tz = dz * v;
     }
+    this.aim.copy(input.ground);
+    this.aimFoe = input.foe;
+    this.moveHeading = len && speed ? Math.atan2(tx, tz) : undefined;
+    const cast = this.casting, skill = cast?.skill;
+    if (cast && skill && !skill.impl.channel && skill.impl.pursue && !this.dash && !this.rooted && this.armed) {
+      const continuing = cast.fired && (this.queued?.skill === skill ||
+        (cast.key !== undefined && isDown(cast.key) && !this.heldOffByUI(cast.key)));
+      this.goal.set(tx, 0, tz);
+      skill.impl.pursue(this, skill.def, this.goal, continuing);
+      tx = this.goal.x;
+      tz = this.goal.z;
+    }
     // (the foes in his way slow him, more and bigger ones more, as he walks, casts or holds a channel, but for a skill
     // made to tear through them: `CROWD_DRAG`; a dash is dragged as it moves him, below)
     if (!this.dash) {
@@ -1070,8 +1080,6 @@ export class Player {
     stepVelocity(this.vel, this.goal, dt);
     this.steered = true;
 
-    this.aim.copy(input.ground);
-    this.aimFoe = input.foe;
     // (a key let go: its next press casts again, whatever held the hero up meanwhile)
     for (const key of this.castThisHold) if (!isDown(key)) this.castThisHold.delete(key);
 
@@ -1209,7 +1217,8 @@ export class Player {
     // (the house of records' favourite skill: the local hero's casts in a run)
     if (this.local) countCast(s.def.impl);
     // (a cast he stands still through is the time it takes whatever his casting speed: the ale is drunk in its 5 s)
-    const form = !s.impl.channel ? s.impl.form?.(this, s.def, target) : undefined;
+    const plan = !s.impl.channel ? s.impl.form?.(this, s.def, target) : undefined;
+    const form = plan?.form, run = plan?.run ?? 0;
     const cut = form === undefined ? undefined : s.def.combo?.cuts[form];
     this.combo = null;
     const dur = s.def.still ? s.def.castTime : s.def.castTime * (cut?.time ?? 1) / this.haste;
@@ -1229,11 +1238,11 @@ export class Player {
     if (dur <= 0) { this.fire(s, target); return true; }
     const yaw = Math.atan2(target.x - this.pos.x, target.z - this.pos.z) - this.facing;
     const turn = cut ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) : undefined;
-    this.casting = { skill: s, t: 0, dur: nockT + dur, fireAt: nockT + dur * (cut?.fireAt ?? s.def.fireAt ?? 0.55), fired: false, target, nockT, form, turn };
+    this.casting = { skill: s, t: 0, dur: run + nockT + dur, fireAt: run + nockT + dur * (cut?.fireAt ?? s.def.fireAt ?? 0.55), fired: false, target, nockT, form, turn, run, key };
     // the hero turns after the live aim, never snapping to each cast's: with fire held while the mouse
     // moves, a snap per cast (and holding that aim through the cast) turns it in steps
     if (!s.def.freeMove && !cut) this.faceTowards(target);
-    actionSink?.({ t: 'cast', s: s.def.impl, dur: nockT + dur, x: target.x, z: target.z, form, turn, ...n });
+    actionSink?.({ t: 'cast', s: s.def.impl, dur: run + nockT + dur, x: target.x, z: target.z, form, turn, run: run || undefined, ...n });
     return true;
   }
 
@@ -1374,9 +1383,10 @@ export class Player {
       const target = new Vec3(a.x, 0, a.z);
       const nockT = a.n ?? 0;
       const fire = s.def.combo?.cuts[a.form ?? 0]?.fireAt ?? s.def.fireAt ?? 0.55;
+      const lead = nockT + (a.run ?? 0);
       this.casting = a.h
         ? { skill: s, t: 0, dur: Infinity, fireAt: Infinity, fired: false, target, replay: true, drawT: a.dur, nockT }
-        : { skill: s, t: 0, dur: a.dur, fireAt: nockT + (a.dur - nockT) * fire, fired: false, target, replay: true, nockT, form: a.form, turn: a.turn };
+        : { skill: s, t: 0, dur: a.dur, fireAt: lead + (a.dur - lead) * fire, fired: false, target, replay: true, nockT, form: a.form, turn: a.turn, run: a.run };
     } else if (a.t === 'fire') {
       // (the way it faced as it fired; where it stood is where its reports have it now, played in step with them)
       // (its own cast's: a skill cast over another, Bull Rush over a Power Strike, leaves that one to land as it will)
@@ -1496,24 +1506,6 @@ export class Player {
     if (out <= most) return;
     goal.x -= ux * (out - most);
     goal.z -= uz * (out - most);
-  }
-
-  /** A short step into a strike. Backpedalling opts out, and a charge owns its own movement. */
-  stepInto(x: number, z: number, reach: number, across: number, dt: number): void {
-    if (!this.local || this.dash || this.rooted || this.idle || this.goal.x * x + this.goal.z * z < -0.4) return;
-    const distance = Math.hypot(reach, across);
-    if (distance < 1e-6) return;
-    const dx = (x * reach + z * across) / distance;
-    const dz = (z * reach - x * across) / distance;
-    let step = distance * this.drag * (this.chilledUntil > G.time ? PVP.chill : 1);
-    if (yardBinds()) step = Math.min(step, yardDashLen(this.pos.x, this.pos.z, dx, dz));
-    const px = this.pos.x, pz = this.pos.z;
-    this.moveThroughWorld(dx * step, dz * step, dt, true);
-    if (dt > 0) {
-      this.strikeSpeed = Math.min(this.stats.moveSpeed, Math.hypot(this.pos.x - px, this.pos.z - pz) / dt);
-      this.goal.x += dx * this.strikeSpeed;
-      this.goal.z += dz * this.strikeSpeed;
-    }
   }
 
   /** Moves him by (dx, dz) over `dt`, kept off the world (`kept`) in steps of `WORLD_STEP` at most, so nothing thinner
@@ -1699,7 +1691,6 @@ export class Player {
     if (!this.armed && (this.channel || this.aiming || this.queued || (this.casting && !this.casting.skill.def.ale))) {
       this.standDown();
     }
-    this.strikeSpeed = 0;
     this.handleInput(dt);
 
     // cast progress
@@ -1788,7 +1779,9 @@ export class Player {
     // on a stool did nothing, Kenneth's round 5)
     const fighting = (this.casting && !this.casting.skill.def.freeMove && !this.casting.skill.def.ale) || this.channel;
     this.aimHold = fighting ? AIM_HOLD : Math.max(0, this.aimHold - dt);
-    this.facesWay = false;
+    // Running into a cast, the hips turn with the stride. During the attack itself he's
+    // free to strafe and backpedal again.
+    this.facesWay = !!this.casting?.run && this.casting.t < this.casting.run && this.moveHeading === undefined;
     // (sat, or going down or up: the sit turns him)
     if (this.sitting.placed) this.aimHold = 0;
     // (reading, the reading's pose faces him: turned by the view, he was turned by the mouse a frame at a time and his
@@ -1813,7 +1806,7 @@ export class Player {
     for (const [id, run] of this.costRuns) if ((run.left -= dt) <= 0) this.costRuns.delete(id);
     this.tickVitals(dt);
     tickFrenzy(this, dt);
-    this.animateBody(dt, t, Math.max(speed, this.strikeSpeed));
+    this.animateBody(dt, t, speed);
   }
 
   /** Health regeneration, hit flash, block recovery and the ward's timer. */
@@ -1928,7 +1921,7 @@ export class Player {
     // (an open dash shows a skill cast as it runs, its own legs under it, and the action of a dash riding on it)
     else if (dashed && !(d?.open && (this.casting || this.channel || d.ride))) action = dashed;
     else if (d?.ride) action = { name: d.ride.anim ?? 'charge', t: Math.min(1, d.ride.t / d.ride.dur) };
-    else if (this.casting) {
+    else if (this.casting && this.casting.t >= (this.casting.run ?? 0)) {
       const c = this.casting, impl = c.skill.impl;
       action = { name: impl.anim || 'cast', t: c.t / c.dur, ...(c.skill.def.ale ? { ale: c.skill.def.ale } : {}) };
       if (!impl.channel) impl.pose?.(this, c.skill.def, action);
