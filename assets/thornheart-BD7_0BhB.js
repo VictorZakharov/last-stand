@@ -1,1 +1,0 @@
-import{v as e}from"./pose-IZxghgSU.js";import{t}from"./treant-_JaC7M5-.js";e({thornheart:()=>t(`thornheart`)});
