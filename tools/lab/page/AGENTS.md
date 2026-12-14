@@ -102,7 +102,13 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.
   `--film` adds diagnostic frames at 20 fps, in `out/cleave/frames`.
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
-  of aim three frames into the final cast. Use `--gear twoHanded --weapon Maul` for one route. Dual runs each
+  of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
+  constant-speed pivot passed the snap test even though it started and stopped in a single frame.
+  `lab cleave --showcase --turns --weapon Sword` isolates a live reversal on a fixed bearing, optionally at
+  `--quarter`. The third blow must follow a turn of at least 149°. Use `--gear twoHanded --weapon Maul`
+  for one measured route without the showcase. Alongside average slip, check the worst frame with the
+  sole on the ground at both ends. A boot already 7 cm up at toe-off could still read as planted.
+  Dual runs each
   offhand with the selected main hand. Compare the visible mesh's +X with the head's motion relative to the
   travelling hero, keeping the sign on a single Axe. Use the actual recipient and the striking hand. An idle hand
   crossing the lane can hide a miss, and a frozen wrist on a running hero can pass a world-speed check. The

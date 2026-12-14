@@ -1370,7 +1370,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let wasPair = false;
   const rollR = new CutRoll(), rollL = new CutRoll();
   let lastCut = false;
-  let lastYaw = 0, pivotLoad = 0, support = 0;
+  let lastYaw = 0, pivotLoad = 0, support = 0, gaze = 0, pivotSpin = 0;
   /** both hands empty: how far the fists are up in their guard */
   let fistsUp = 0;
   /** where an action puts the feet this frame (standing): the left foot's spot and turn, then the right's (LegIK.stance); null the fighting stance */
@@ -3290,6 +3290,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
       if (a.cleave && !fp) {
         cleavePose(j, a.cleave, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
+        cutR.gather(pivotSpin, a.cleave.beat, two);
+        if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
           strikeOn = null;
@@ -3951,7 +3953,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     _sitTurn.low![0] = shield.visible && floorSit ? SIT_HANDS.floorShieldLow : 0;
     st.look?.();
     // A glance at the next target can add to the counter-turn of a sweep.
+    gaze = damp(gaze, clamp((a?.cleave?.next ?? 0) * 0.8, -1, 1), 26, dt);
     if (cleave && !fp) {
+      j.neck.rotation.y += 0.37 * gaze;
       const turn = twistAngle(_hq.copy(j.neck.quaternion).multiply(j.head.quaternion), Y_AXIS);
       const extra = turn - clamp(turn, -1.35, 1.35);
       if (extra) j.neck.quaternion.premultiply(_hq.setFromAxisAngle(Y_AXIS, -extra));
@@ -4007,12 +4011,22 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       const yaw = root.rotation.y, turned = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw));
       lastYaw = yaw;
       const pivoting = !fp && (st.approach || t - cutT < 0.65) && (!raw || raw.form !== undefined) && !a?.under;
+      // Spot the new foe before the base rotates. The ribs follow,
+      // then the belt catches up over the planted leg. Keep this on
+      // the rig so crossing a combo boundary never restarts the turn.
+      const spin = pivoting ? clamp(turned / Math.max(0.001, dt * 11), -1, 1) : 0;
+      pivotSpin = damp(pivotSpin, spin, 17, dt);
+      if (pivoting) {
+        j.chest.rotation.y += 0.17 * gaze - 0.07 * pivotSpin;
+        j.spine.rotation.y += 0.08 * gaze;
+        j.hips.rotation.y -= 0.13 * pivotSpin;
+        j.spine.rotation.z -= 0.075 * pivotSpin;
+      } else gaze = pivotSpin = 0;
       const load = pivoting ? ramp(Math.abs(turned) / Math.max(dt, 0.001), 2, 8) * (1 - ramp(move, 0, 0.5)) : 0;
       pivotLoad = pivoting ? damp(pivotLoad, load, load > pivotLoad ? 22 : 13, dt) : 0;
       const planted = Number(legs.feet[0].state === 'plant') - Number(legs.feet[1].state === 'plant');
       support = damp(support, planted, 16, dt);
       if (pivotLoad > 0.01) {
-        if (pivotLoad > 0.25) feet = CUT_PIVOT;
         j.body.position.x = lerp(j.body.position.x, support * 0.06, pivotLoad);
         j.body.position.z *= 1 - pivotLoad;
         j.body.position.y -= 0.085 * pivotLoad;
@@ -4051,7 +4065,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       _legW[0] = 1 - ownL; _legW[1] = 1 - ownR;
       // the feet: side-on, the left forward and the right back and turned out; fighting, the left steps further in
       const F = pickKeyed && pickK < 0.74 ? PICK_FEET : feet ?? (t - fightT < 1.6 ? FIGHT_FEET : REST_FEET);
-      legs.stance(0, F[0], F[1], F[2]); legs.stance(1, F[3], F[4], F[5]);
+      // Shorten the base progressively. Switching both foot goals on
+      // one frame could pull the support foot under the turning hips.
+      const gather = smooth(ramp(pivotLoad, 0, 0.65));
+      legs.stance(0, lerp(F[0], CUT_PIVOT[0], gather), lerp(F[1], CUT_PIVOT[1], gather), lerp(F[2], CUT_PIVOT[2], gather));
+      legs.stance(1, lerp(F[3], CUT_PIVOT[3], gather), lerp(F[4], CUT_PIVOT[4], gather), lerp(F[5], CUT_PIVOT[5], gather));
       // (a punch turns over his feet where they stand)
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
@@ -4838,7 +4856,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+    reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
       pairEnd = null; wasPair = false;
       rollR.reset(); rollL.reset(); mountAll();
     },

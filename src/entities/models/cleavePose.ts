@@ -22,6 +22,8 @@ const style: Record<Style, { coil: number; dip: number; reach: number; plane: nu
   single:     { coil: 0.64, dip: 0.064, reach: 0.58, plane: 0.25, delay: 0.10 },
 };
 
+const up = new Vec3(0, 1, 0);
+
 /** An upper grip's position and direction in chest space. The other fist
  *  on a long handle is fitted to it after the trunk and legs settle. */
 export class CutGrip {
@@ -29,6 +31,19 @@ export class CutGrip {
   dir = new Vec3();
   flat = new Vec3();
   pole = new Vec3();
+  /** A turn brings the inside fist close while the outside hand
+   *  trails the chest. Unwind before contact, including a late redirect. */
+  gather(spin: number, beat: number, two: boolean): void {
+    const load = spin * smooth(clamp((Math.abs(beat - 1) - 0.2) / 0.56, 0, 1));
+    if (Math.abs(load) < 0.001) return;
+    const inside = this.pole.x * load > 0;
+    const amount = Math.abs(load), swing = two ? 0.16 : inside ? 0.22 : 0.38;
+    this.at.applyAxisAngle(up, -load * swing * 0.65);
+    this.at.z -= amount * (two ? 0.045 : inside ? 0.12 : 0.05);
+    this.at.y += amount * (two ? 0.035 : inside ? 0.09 : -0.08);
+    this.dir.applyAxisAngle(up, -load * swing);
+    this.flat.applyAxisAngle(up, -load * swing);
+  }
   set(x: number, y: number, z: number, yaw: number, pitch: number, bank: number, arm = -1): void {
     this.at.set(x, y, z);
     this.dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -175,7 +190,7 @@ export class PairedCut {
     j.chest.rotation.y += shoulder * 0.66 + sign * coil * 0.72;
     j.spine.rotation.x += bend;
     j.chest.rotation.z += bank;
-    j.neck.rotation.y += -0.73 * (hip + shoulder + sign * coil) + clamp(frame.next, -1, 1) * ease(beat, 1, 1.55) * 0.28;
+    j.neck.rotation.y -= 0.73 * (hip + shoulder + sign * coil);
     j.neck.rotation.x -= bend * 0.6;
     j.body.position.x += (yaw(0.1) * 0.21 + sign * coil * 0.34) * brace;
     const sink = cross ? 0.08 * counter : start === 2 ? 0.085 * load : 0;
@@ -342,7 +357,6 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
   j.spine.rotation.x += bend;
   j.chest.rotation.z -= sign * at(0) * 0.59;
   j.neck.rotation.y -= (hip + shoulders) * 0.73;
-  j.neck.rotation.y += clamp(frame.next, -1, 1) * ease(beat, 1, 1.5) * 0.28;
   j.neck.rotation.x -= bend * 0.62;
   j.body.position.x += sign * at(5, 0.08) * 0.15 * brace;
   j.body.position.y -= (at(7) - 0.075 * lift) * brace;
@@ -362,7 +376,7 @@ function overheadLoop(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip
  *  A distant foe gets a low push, a taller travelling step and a leading
  *  shoulder on landing. A reversal tucks the edge in until the hips open. */
 export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, pair: PairedCut, weapon?: string, off?: string): void {
-  const { move, drive, enter, next } = frame;
+  const { move, drive, enter } = frame;
   // On the intervening running steps, counter the hips with the shoulder
   // carrying the blade. Let the attack take over on the final stride.
   const stride = speed * enter * (1 - drive);
@@ -397,11 +411,10 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
   };
   const hips = coil(0.16) * spec.coil * 0.3 * (1 - speed * 0.58);
   const chest = coil(0.065) * spec.coil * 0.7;
-  const look = clamp(next, -1, 1) * ease(beat, 1.06, 1.52);
   j.hips.rotation.y += hips;
   j.spine.rotation.y += chest * 0.36;
   j.chest.rotation.y += chest * 0.64;
-  j.neck.rotation.y += -0.73 * (hips + chest) + look * 0.28;
+  j.neck.rotation.y -= 0.73 * (hips + chest);
   const brace = 1 - 0.63 * speed;
   const bend = (0.12 + (travel ? 0.15 : 0.06)) * through * low + 0.13 * (1 - drive) * enter;
   j.spine.rotation.x += bend;

@@ -21,7 +21,7 @@ export interface CleaveBeat {
   /** Progress from the previous guard into the first stride. */
   enter: number;
   drive: number;
-  /** A new bearing called for during the follow-through. */
+  /** Remaining turn to the current target, or the next one on release. */
   next: number;
   /** Contact can check a heavy head. A miss must continue around the body. */
   landed?: boolean;

@@ -39,7 +39,7 @@ const tracks: Keys[] = swing[0].slice(1).map((_, i) => loop.map(row => [row[0], 
 const ease = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
 
 export function macePose(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip): void {
-  const { move, beat, next } = frame;
+  const { move, beat } = frame;
   const down = move.cut === 'overhead', back = !down && move.side < 0;
   const t = (down ? 4 : back ? 2 : 0) + beat;
   const at = (channel: number, lead = 0) => curve(tracks[channel], t + lead);
@@ -55,7 +55,7 @@ export function macePose(j: Joints, frame: CleaveBeat, speed: number, grip: CutG
   j.chest.rotation.y += chest * 0.66;
   j.spine.rotation.x += bend;
   j.chest.rotation.z += at(2);
-  j.neck.rotation.y += -0.74 * (hip + chest) + clamp(next, -1, 1) * ease(beat, 1.1, 1.6) * 0.28;
+  j.neck.rotation.y -= 0.74 * (hip + chest);
   j.neck.rotation.x -= 0.6 * bend;
   j.body.position.x += at(0, 0.12) * 0.16 * brace;
   j.body.position.y -= at(4) * brace;

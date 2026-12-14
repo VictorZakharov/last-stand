@@ -7,6 +7,7 @@ import { clearLane, laneClear, waysOf } from './lanes';
 import { bindKnown } from './cast';
 import { shapesOf, solePoints } from './soles';
 import { slipOf } from './feet';
+import { groundHeight } from '../../../src/world/ground';
 import { Vec3 } from './sceneApi';
 import { isWeapon, leadOf } from './strike';
 import type { CleaveOptions } from './cleave';
@@ -63,6 +64,7 @@ interface Sample {
   yaw: number;
   support: number;
   slip: number[];
+  groundedSlip: number;
   parts: Parts;
 }
 
@@ -71,12 +73,19 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
   const dir = goal.clone().sub(path[0].pos).normalize();
   let turn = 0, launch = 0, plant = 0, peak = 0, drift = 0, count = 0, start = 0;
   let launched = 0, regained = 0;
+  let angular = 0, acceleration = 0;
+  let worst = 0, slippedAt = 0, grounded = 0;
   let slow = 0, stall = 0, snap = 0, idle = 0, pause = 0;
   for (let i = 1; i < path.length; i++) {
     const prev = path[i - 1], now = path[i];
     const yaw = now.yaw - prev.yaw, step = Math.atan2(Math.sin(yaw), Math.cos(yaw));
     turn += step;
     snap = Math.max(snap, Math.abs(step));
+    // The old fixed-rate spin stayed under the single-frame snap limit
+    // but went from rest to full speed and back in one frame.
+    const rate = step / dt;
+    if (i > 1) acceleration = Math.max(acceleration, Math.abs(rate - angular) / dt);
+    angular = rate;
     const v = now.pos.clone().sub(prev.pos).divideScalar(dt);
     const along = v.dot(dir);
     peak = Math.max(peak, along);
@@ -86,7 +95,12 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
       plant = Math.max(...path.slice(Math.max(0, i - 4), i + 1).map(p => p.support));
     }
     if (!regained && along >= 3) regained = i;
-    if (v.length() > 1) for (const slip of now.slip) { drift += slip; count++; }
+    grounded = Math.max(grounded, now.groundedSlip);
+    if (v.length() > 1) for (const slip of now.slip) {
+      drift += slip;
+      count++;
+      if (slip > worst) { worst = slip; slippedAt = i; }
+    }
     slow = v.length() < 0.4 && Math.abs(step) < dt && i * dt > 0.1 ? slow + 1 : 0;
     stall = Math.max(stall, slow);
     const moving = now.parts.some((part, h) => prev.parts[h] && part.tip.distanceTo(prev.parts[h].tip) > 0.85 * dt);
@@ -98,15 +112,18 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
   if (shoulder && (turn * shoulder < 2.95 || launch * shoulder < 2.05)) faults.push('reversal');
   if (shoulder && (!regained || regained * dt > 0.65 || (regained - launched) * dt > 0.25)) faults.push('slow restart');
   if (snap > 0.32) faults.push('snap');
+  if (acceleration > 180) faults.push('abrupt turn');
   if (shoulder && plant < 3) faults.push('push-off');
   if (count < 4 || drift > count * 0.012) faults.push('skate');
+  if (grounded > 0.05) faults.push('sole jump');
   if (peak < 3 || distance < (shoulder ? 5 : 1)) faults.push('travel');
   if (stall * dt >= 0.12) faults.push('body stall');
   if (pause * dt >= 0.12) faults.push('weapon stall');
   const degrees = (a: number) => Math.round(a * 180 / Math.PI);
   const text = degrees(turn) + '° push ' + degrees(launch) + '°/' + plant + 'f, 3m/s at +' + regained + 'f, ' + distance.toFixed(1)
     + 'm peak ' + peak.toFixed(1) + 'm/s, slip ' + (drift * 100 / count).toFixed(2) + 'cm/f, pauses ' + stall + '/' + pause + 'f at +' + start;
-  return { text, faults };
+  return { text: text + ', peak plant travel ' + (100 * worst).toFixed(1) + ' cm at +' + slippedAt
+    + 'f, grounded ' + (100 * grounded).toFixed(1) + ' cm, peak turn acceleration ' + Math.round(acceleration) + ' rad/s²', faults };
 }
 
 /** Break one thing at a time in a copy of a measured reversal. Keep the
@@ -118,7 +135,12 @@ function challenge(path: Sample[], goal: Vec3, parts: Parts[], hit: number, hand
   const caught = transfer(stuck, goal, 1).faults;
   for (const fault of ['body stall', 'weapon stall']) if (!caught.includes(fault)) missed.push(fault);
   if (!transfer(path, goal, -1).faults.includes('reversal')) missed.push('wrong shoulder');
+  const rigid = path.map((p, i) => ({ ...p, yaw: path[0].yaw + Math.min(Math.PI, Math.max(0, i - 3) * 0.15) }));
+  if (!transfer(rigid, goal, 1).faults.includes('abrupt turn')) missed.push('instant spin');
   const skating = path.map(p => ({ ...p, slip: [0.04], support: 0 }));
+  const jump = path.slice();
+  jump[9] = { ...path[9], groundedSlip: 0.07 };
+  if (!transfer(jump, goal, 1).faults.includes('sole jump')) missed.push('single slipping frame');
   const feet = transfer(skating, goal, 1).faults;
   if (!feet.includes('skate') || !feet.includes('push-off')) missed.push('sliding foot');
   const held = parts[hit][hand];
@@ -170,7 +192,8 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
   });
   const legs = lab.model.root.userData.legs as LegIK;
   const ankles = [lab.joints.ankleL, lab.joints.ankleR], shapes = shapesOf(lab, legs, ankles);
-  const feet = ankles.map((ankle, i) => ({ ankle, prev: solePoints(ankle, shapes[i]), down: false, support: 0 }));
+  const feet = ankles.map((ankle, i) => ({ ankle, prev: solePoints(ankle, shapes[i]), down: false, support: 0,
+    touching: false }));
   const trace: Sample[] = [], hits: number[] = [], hands: number[] = [];
   const order = [0, 1, 0, 0, 2, 3], forms = [0, 1, 3, 0, 1, 3];
   const keys: string[] = [];
@@ -191,18 +214,27 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
       age++;
     }
     const slip: number[] = [];
+    let groundedSlip = 0;
     feet.forEach((foot, i) => {
       const now = solePoints(foot.ankle, shapes[i]), down = legs.feet[i].state === 'plant';
       const move = slipOf(now, foot.prev);
       if (down && foot.down) slip.push(move);
+      // Keep the full plant-state measure. Also distinguish toe-off
+      // (the rendered sole can already be 7 cm up) from actual sliding.
+      const touching = down && now.some(p => p.y - groundHeight(p.x, p.z) < 0.02);
+      if (touching && foot.touching) groundedSlip = Math.max(groundedSlip, move);
+      foot.touching = touching;
       foot.support = down && foot.down && move < 0.008 ? foot.support + 1 : 0;
       foot.prev = now;
       foot.down = down;
     });
     const parts = strikingParts(lab);
-    trace.push({ parts, pos: hero.pos.clone(), yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip });
+    trace.push({ parts, pos: hero.pos.clone(), yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip, groundedSlip });
     if (pictures && (n === 1 || n === 2) && [9, 16, 23].includes(since)) {
       pictures.push(lab.picture(name + ' pivot ' + n + ' +' + since, ['third', 'rightHigh'], [], { distance: 4 }));
+    }
+    if (pictures && n === 4 && since >= 33 && since <= 38) {
+      pictures.push(lab.picture(name + ' side switch +' + (since + 1), ['rightHigh'], [], { distance: 3.5 }));
     }
     if (!c?.fired || c === fired) continue;
     fired = c;

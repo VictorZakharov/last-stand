@@ -61,9 +61,39 @@ function stagger(e: Enemy, player: Player, finish: boolean, force: number): numb
 }
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
-// The pelvis can turn at 10 rad/s. Give the support leg time to change over before
-// asking for forward acceleration, especially on the way back through a pack.
-const TURN_RATE = 9.5, PUSH_ANGLE = 0.6;
+// A turn can start during the previous release and finish in the next
+// windup. Carry angular velocity across that boundary, even on a reversal.
+const TURN_RATE = 11.2, TURN_ACCEL = 118, PUSH_ANGLE = 0.6;
+const turns = new WeakMap<Player, { at: number; speed: number }>();
+
+function turnTime(angle: number): number {
+  const ramp = TURN_RATE / TURN_ACCEL;
+  return angle < TURN_RATE * ramp ? 2 * Math.sqrt(angle / TURN_ACCEL) : angle / TURN_RATE + ramp;
+}
+
+function rotateInto(p: Player, remaining: number, dt: number): void {
+  if (dt <= 0) return;
+  let state = turns.get(p);
+  if (!state) {
+    state = { at: -Infinity, speed: 0 };
+    turns.set(p, state);
+  }
+  if (state.at === G.time) return;
+  if (G.time - state.at > G.dt + 0.001) state.speed = 0;
+  state.at = G.time;
+  // Brake over the distance still available. A last-frame pointer
+  // reversal can change the next cut, never spin this one instantaneously.
+  const steps = Math.ceil(dt * 120), h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const change = TURN_ACCEL * h;
+    const safe = Math.sqrt(2 * TURN_ACCEL * Math.abs(remaining) + change * change / 4) - change / 2;
+    const target = Math.sign(remaining) * Math.min(TURN_RATE, safe, Math.abs(remaining) * 36);
+    state.speed += clamp(target - state.speed, -change, change);
+    const step = state.speed * h;
+    p.facing += step;
+    remaining -= step;
+  }
+}
 const pushAngle = (p: Player) => p.weaponStyle === 'dual' ? 0.82 : PUSH_ANGLE;
 const downward = (p: Player, form?: number) => form === DRIVE || (p.gear.weapon === 'Maul' && form === OPEN);
 const bearing = (p: Player, to: { x: number; z: number }) => Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
@@ -152,7 +182,7 @@ function trimApproach(p: Player, swing: Swing, changed: boolean): void {
   const wind = c.fireAt - run;
   const load = Math.max(0, (turn - pushAngle(p)) / TURN_RATE);
   const track = changed && foe && !blocked ? approach(p, foe, load, wind) : undefined;
-  const need = Math.max(wind, turn / TURN_RATE, track?.end ?? 0);
+  const need = Math.max(wind, turnTime(turn), track?.end ?? 0);
   const saved = c.fireAt - c.t - need;
   if (saved <= 0) return;
   c.run = run - saved;
@@ -197,14 +227,20 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   const previous = foe;
   if (c.fired) {
     swing.next = 0;
-    if (!continuing || !swing.landed) return;
     // Leave on the follow-through if another foe is already being called for.
-    const next = ahead(p, aim, def.range + def.combo.cuts[p.combo ? RETURN : OPEN].step);
-    if (!next || next === foe) return;
+    const next = continuing && swing.landed && ahead(p, aim, def.range + def.combo.cuts[p.combo ? RETURN : OPEN].step);
+    if (!next || next === foe) {
+      // If the target disappears, finish braking instead of stopping
+      // dead. Don't try to reverse the small amount of coast.
+      if (turns.get(p)?.speed) rotateInto(p, 0, G.dt);
+      return;
+    }
     swing.next = turnTo(p, bearing(p, next.pos));
     // A quick link can leave at once, except on a reversal. Leave time for
     // the sidestep to choose a shoulder before committing to a half turn.
-    const plant = Math.abs(swing.next) > 2.25 ? 0.06 : c.motion?.style === 'dual' ? 0 : 0.045;
+    // The speed ramp itself gives a light cut time to plant. An extra
+    // pause on a side switch left the back boot planted into the run.
+    const plant = Math.abs(swing.next) > 2.25 ? 0.06 : p.gear.twoHanded ? 0.045 : 0;
     if (c.t - c.fireAt < plant) return;
     foe = next;
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
@@ -217,7 +253,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   if (!foe) return;
   const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
   if (goal.x * x + goal.z * z < -0.4) return;
-  if (c.fired) p.facing += clamp(turnTo(p, angle), -TURN_RATE * G.dt, TURN_RATE * G.dt);
+  if (c.fired) rotateInto(p, turnTo(p, angle), G.dt);
   // Brake on the old line. Launch when the new foot can land on its own side of the hips.
   if (angleBetween(angle, p.facing) > pushAngle(p) && viewMode() === 'top') {
     goal.set(0, 0, 0);
@@ -238,11 +274,10 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
 
 /** Turn early in a longer run, then track the target as the last foot plants. */
 function pivot(p: Player, swing: Swing, dt: number): void {
-  const c = p.casting!, foe = swing.foe;
+  const foe = swing.foe;
   const angle = bearing(p, foe?.alive ? foe.pos : p.aim);
-  const turn = turnTo(p, angle);
-  const limit = Math.max(TURN_RATE, Math.abs(turn) / Math.max(dt, c.fireAt - c.t + dt)) * dt;
-  p.facing += clamp(turn, -limit, limit);
+  rotateInto(p, turnTo(p, angle), dt);
+  swing.next = turnTo(p, angle);
 }
 
 /** Sparks where the blade bites. */
@@ -357,9 +392,11 @@ const skill: InstantSkill = {
       : Math.abs(redirect) >= combo.turn || strafe ? WHEEL : DRIVE;
     const cut = combo.cuts[form];
     const wind = def.castTime * cut.time * cut.fireAt / player.haste;
-    const pivotTime = !player.dash && viewMode() === 'top' ? Math.abs(remaining) / TURN_RATE : 0;
+    const pivotTime = !player.dash && viewMode() === 'top' ? turnTime(Math.abs(remaining)) : 0;
     const retreat = move !== undefined && angleBetween(angle, move) > 2.25;
-    const load = Math.max(0, pivotTime - pushAngle(player) / TURN_RATE);
+    // Start pushing as soon as the next step is in reach. The last
+    // part of the turn decelerates over that step, not before it.
+    const load = pivotTime ? Math.max(0, (Math.abs(remaining) - pushAngle(player)) / TURN_RATE) : 0;
     const track = foe && !retreat ? approach(player, foe, load, wind) : undefined;
     const motion = chooseMove(styleOf(player), form, turn, track?.distance ?? 0, retreat, linked ? last.finish : undefined);
     swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track });
@@ -414,6 +451,7 @@ const skill: InstantSkill = {
         }
         const e = swing?.foe;
         if (player.gear.weapon === 'Mace' && c.motion.style !== 'dual' && e &&
+          (c.fired || angleBetween(bearing(player, e.pos), player.facing) < 0.85) &&
           (c.fired ? swing.landed : e.alive && !e.invulnerable)) {
           action.cleave.surface = surface(e);
         }

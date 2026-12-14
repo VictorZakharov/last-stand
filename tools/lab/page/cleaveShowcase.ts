@@ -98,7 +98,10 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const hero = lab.player;
   hero.place(at(5, 0), lane.facing);
   bindKnown('cleave');
+  const reversal = options.turns && dual && !options.receive;
+  let previousYaw = hero.facing, turned = 0;
   const pack = options.receive ? [[mace ? 7.6 : 6.38, 0]]
+    : reversal ? [[9.5, 0], [0.5, 0], [14, 0]]
     : dual ? [[10, 0], [11, -2], [12, 2], [2, 0], [1, -2], [14, 0]]
     : heavy ? [[10, 0]] : [[10, 0], [10, -2], [11, 2], [13, 0], [14, 3]];
   const foes = pack.map(([z, x], i) => lab.spawnFoe(heavy && !i || !dual && i === 3 ? 'brute' : 'husk', at(z, x)));
@@ -156,7 +159,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     const winding = foes.map(f => f.action?.name === 'slam' && f.action.events.some(event => !event.done));
     const before = foes.map(f => f.alive ? jointsOf(f) : []);
     const steady = foes.map(f => !f.dazed);
-    if (dual && hits.length === 2 && foes[3]?.alive) victim = foes[3];
+    const behind = foes[reversal ? 1 : 3];
+    if (dual && hits.length === 2 && behind?.alive) victim = behind;
     aim.lerp(victim.pos, 1 - 0.55 ** (1 / factor));
     const keys = options.receive ? [] : i < 16 * factor && !heavy ? run : !dual && !heavy && hits.length === 2 ? strafe : [];
     // Queue each Greataxe hit with a separate press. The two other
@@ -175,6 +179,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (hurt < 0) beforeHead = heroHead();
     }
     await lab.step(1, () => input);
+    const yaw = hero.facing - previousYaw;
+    if (reversal && hits.length === 2) turned += Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    previousYaw = hero.facing;
     const active = hero.casting;
     if (!active || c !== active) wind.length = 0;
     if (active?.motion && (!active.fired || start < active.fireAt)) {
@@ -276,17 +283,18 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (!i) focus.copy(centre);
     focus.lerp(centre, 1 - 0.88 ** (1 / factor));
     if (i % (options.pictures ? 30 * factor : 2)) continue;
-    const angle = options.receive && mace ? -1.82 - 0.55 * t : options.receive ? 1.16 + 0.77 * t
+    const angle = reversal ? 1.76 : options.receive && mace ? -1.82 - 0.55 * t : options.receive ? 1.16 + 0.77 * t
       : dual ? 2.35 - 1.45 * t : mace ? 1.82 + 0.51 * t : heavy ? 2.44 - 1.02 * t : 1.65 + 0.85 * t;
     const distance = options.receive ? mace ? 6.3 : 4.5 : dual ? 6.2 : mace ? 5.6 : heavy ? 6.35 : 6.6;
     const eye = focus.clone().addScaledVector(left, distance * Math.sin(angle)).addScaledVector(forward, distance * Math.cos(angle));
-    eye.y += options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
+    eye.y += reversal ? 2.6 : options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
     moments.push(capture(lab, eye, focus, i / 2, controls, options.gameview));
   }
   const text = weapon + ' ' + moments[0].tiles[0].width + 'x' + moments[0].tiles[0].height
     + ', contacts at ' + 60 * factor + ' Hz ' + hits.join('/') + ', kills ' + foes.filter(f => !f.alive).length + ' ' + [...faults.values()].join(', ');
   const problems = hits.length < (options.receive && dual ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
   problems.push(...faults.values());
+  if (reversal && Math.abs(turned) < 2.6) problems.push('missing rear switch');
   if (travel.length !== hits.length || finish.some(m => m < 0.18)
     || travel.some(m => m < (dual ? 0.46 : heavy && !mace ? 0.85 : 0.62))) {
     problems.push('damage without a swing');
@@ -330,6 +338,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
   report.push('pre-contact swing / final 65 ms (m) ' + attempts.join(', '));
+  if (reversal) report.push('turn between blows 2 and 3 ' + Math.round(turned * 180 / Math.PI) + '°');
   if (mace || dual) {
     report.push('lean carried into next hit (deg) ' + carry.map(v => (Math.asin(v) * 180 / Math.PI).toFixed(2)).join('/'));
     report.push('arc alignment ' + directions.map(r => r.toFixed(2)).join('/')
