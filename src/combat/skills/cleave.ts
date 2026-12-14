@@ -3,7 +3,8 @@ import { warBurst, warCharge } from '../../fx/warriorLight';
 import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { CLEAVE, PVP } from '../../data/balance';
-import { BRAKE, PUSH } from '../../entities/movement';
+import { BRAKE } from '../../entities/movement';
+import { chooseMove, cleaveBeat, finishOf, stride, strideSpeed, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
@@ -29,13 +30,14 @@ const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
 export const heftOf = (player: Player): Heft => (player.weaponStyle === 'twoHanded' ? 2 : player.weaponStyle === 'dual' ? 0 : 1);
 
 /** The target vector belongs to just this cast, including one buffered during recovery. */
-interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number }
+interface Swing { foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number }
 const swings = new WeakMap<object, Swing>();
 const nearby: Enemy[] = [];
 const STEP_CONE = 0.55;
 // The pelvis can turn at 10 rad/s. Give the support leg time to change over before
 // asking for forward acceleration, especially on the way back through a pack.
 const TURN_RATE = 9.5, PUSH_ANGLE = 0.6;
+const pushAngle = (p: Player) => p.weaponStyle === 'dual' ? 0.82 : PUSH_ANGLE;
 const downward = (p: Player, form?: number) => form === DRIVE || (p.gear.weapon === 'Maul' && form === OPEN);
 const bearing = (p: Player, to: { x: number; z: number }) => Math.atan2(to.x - p.pos.x, to.z - p.pos.z);
 const delta = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -78,23 +80,59 @@ function turnTo(p: Player, angle: number): number {
   return Math.abs(step) > 0.6 && step * turn < 0 ? turn + Math.sign(step) * 2 * Math.PI : turn;
 }
 
-/** Time to run into the last stride of the attack. Count speed already carried towards this foe,
- *  including a start made during the previous recovery. The ordinary movement solver owns every step. */
-function runIn(p: Player, foe: Enemy, windup: number): number {
-  const gap = gapTo(p, foe);
-  if (gap <= 3 || p.dash || p.rooted) return 0;
-  const angle = bearing(p, foe.pos);
-  if (p.moveHeading !== undefined && angleBetween(angle, p.moveHeading) > 2.25) return 0;
-  // Intercept an approaching enemy. A stationary training target needs the full run.
+function styleOf(player: Player): Style {
+  if (player.weaponStyle === 'dual' || player.weaponStyle === 'shield') return player.weaponStyle;
+  switch (player.gear.weapon) {
+    case 'Maul': return 'maul';
+    case 'Greataxe': return 'greataxe';
+    case 'Greatsword': return 'greatsword';
+    default: return 'single';
+  }
+}
+
+/** Fit the step to the target's near edge at contact. A charging foe covers
+ *  part of the distance itself. Shorten the same trajectory to intercept it. */
+const STOP_SHORT = 1.65;
+function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | undefined {
+  const distance = gapTo(p, foe) - STOP_SHORT;
+  if (distance < 0.28 || p.dash || p.rooted) return;
+  const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
+  const closing = clamp(-foe.vel.x * x - foe.vel.z * z, 0, foe.speed), top = pace(p);
+  const carry = clamp(p.vel.x * x + p.vel.z * z, 0, top);
+  if (closing <= 0.1) return stride(distance, carry, top, load, wind);
+  let lo = 0, hi = distance;
+  for (let i = 0; i < 8; i++) {
+    const d = (lo + hi) / 2, step = stride(d, carry, top, load, wind);
+    if (d + closing * step.end < distance) lo = d;
+    else hi = d;
+  }
+  return stride(hi, carry, top, load, wind);
+}
+
+/** Open the stride to the free side of a body blocking the line. Follow its
+ *  tangent until the way to the chosen foe clears. Never steer through a wall. */
+function stepAround(p: Player, foe: Enemy, angle: number, room: number, side: number): number {
+  if (room < 0.8) return angle;
   const x = Math.sin(angle), z = Math.cos(angle);
-  const closing = clamp(-foe.vel.x * x - foe.vel.z * z, 0, foe.speed);
-  const top = pace(p), speed = top + closing, start = clamp(p.vel.x * x + p.vel.z * z, 0, top) + closing;
-  const length = gap - 2.1, accelerate = (speed - start) / PUSH;
-  const toPace = (speed + start) * 0.5 * accelerate;
-  const time = length < toPace ? (Math.sqrt(start * start + 2 * PUSH * length) - start) / PUSH
-    : accelerate + (length - toPace) / speed;
-  const plant = viewMode() === 'top' ? Math.max(0, Math.abs(turnTo(p, angle)) - PUSH_ANGLE) / TURN_RATE : 0;
-  return Math.max(0, plant + time - windup);
+  let nearest = Math.min(4, room + 0.45), offset = 0;
+  nearby.length = 0;
+  queryFoeRadius(p.pos.x, p.pos.z, nearest + 1, nearby);
+  for (const other of nearby) {
+    if (other === foe || !other.alive || other.spawning || other.tossed || other.carried || other.buried) continue;
+    const dx = other.pos.x - p.pos.x, dz = other.pos.z - p.pos.z;
+    const ahead = x * dx + z * dz, across = z * dx - x * dz;
+    const clear = other.radius + p.radius + 0.2;
+    if (ahead <= 0.12 || ahead >= nearest || Math.abs(across) >= clear) continue;
+    const sign = Math.abs(across) < 0.05 ? side : -Math.sign(across);
+    const tangent = Math.asin(Math.min(1, clear / Math.hypot(ahead, across))) - Math.atan2(Math.abs(across), ahead);
+    nearest = ahead;
+    offset = sign * Math.min(0.86, tangent * 1.2);
+  }
+  nearby.length = 0;
+  if (!offset) return angle;
+  const reach = Math.min(room, nearest);
+  return lineClear(p.pos.x, p.pos.z, p.pos.x + Math.sin(angle + offset) * reach,
+    p.pos.z + Math.cos(angle + offset) * reach, p.radius, 0.85) ? angle + offset : angle;
 }
 
 /** A step is a steering request. The same acceleration, foot prediction, wall and crowd rules
@@ -105,13 +143,20 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   const aim = bearing(p, p.aim);
   let foe = swing.foe;
   if (c.fired) {
-    if (!continuing || !swing.landed || c.t - c.fireAt < 0.045) return;
+    swing.next = 0;
+    if (!continuing || !swing.landed) return;
     // Leave on the follow-through if another foe is already being called for.
     const next = ahead(p, aim, def.range + def.combo.cuts[p.combo ? RETURN : OPEN].step);
     if (!next || next === foe) return;
+    swing.next = turnTo(p, bearing(p, next.pos));
+    // A quick link can leave at once, except on a reversal. Leave time for
+    // the sidestep to choose a shoulder before committing to a half turn.
+    if (c.t - c.fireAt < 0.045 && (c.motion?.style !== 'dual' || Math.abs(swing.next) > 2.25)) return;
     foe = next;
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
-    foe = swing.foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
+    foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
+    if (foe !== swing.foe) swing.track = undefined;
+    swing.foe = foe;
     swing.steered = false;
   }
   if (!foe) return;
@@ -119,15 +164,20 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   if (goal.x * x + goal.z * z < -0.4) return;
   if (c.fired) p.facing += clamp(turnTo(p, angle), -TURN_RATE * G.dt, TURN_RATE * G.dt);
   // Brake on the old line. Launch when the new foot can land on its own side of the hips.
-  if (angleBetween(angle, p.facing) > PUSH_ANGLE && viewMode() === 'top') {
+  if (angleBetween(angle, p.facing) > pushAngle(p) && viewMode() === 'top') {
     goal.set(0, 0, 0);
     return;
   }
   let room = gapTo(p, foe) - 1.5;
   if (yardBinds()) room = Math.min(room, yardDashLen(p.pos.x, p.pos.z, x, z));
   if (room < 0.28) return;
-  const speed = Math.min(pace(p), Math.sqrt(2 * BRAKE * room), room * 4);
-  if (speed > goal.length()) goal.set(x * speed, 0, z * speed);
+  const track = !c.fired && swing.track;
+  const desired = track ? strideSpeed(track, c.t, room + 1.5 - STOP_SHORT, pace(p)) : pace(p);
+  const speed = Math.min(desired, Math.sqrt(2 * BRAKE * room), room * 4);
+  if (speed > goal.length()) {
+    const way = stepAround(p, foe, angle, room, swing.side);
+    goal.set(Math.sin(way) * speed, 0, Math.cos(way) * speed);
+  }
 }
 
 /** Turn early in a longer run, then track the target as the last foot plants. */
@@ -224,7 +274,7 @@ const skill: InstantSkill = {
   hits(rawDef) {
     const { damage, combo } = rawDef as Def;
     return [OPEN, DRIVE, WHEEL].map((i, n) => ({
-      per: ['hit', 'overhead', 'sweep'][n], base: damage * combo.cuts[i].damage, type: 'physical',
+      per: ['hit', 'finisher', 'sweep'][n], base: damage * combo.cuts[i].damage, type: 'physical',
     }));
   },
   form(player, def, target) {
@@ -249,13 +299,16 @@ const skill: InstantSkill = {
     const turn = strafe && Math.abs(redirect) < combo.turn ? across : redirect;
     const form = !linked ? OPEN : last.form === OPEN ? RETURN
       : Math.abs(redirect) >= combo.turn || strafe ? WHEEL : DRIVE;
-    const side = Math.abs(turn) >= 0.6 ? Math.sign(turn) : form === RETURN ? -1 : 1;
-    swings.set(target, { foe, steered: !!chosen, side, landed: false });
     const cut = combo.cuts[form];
     const wind = def.castTime * cut.time * cut.fireAt / player.haste;
     const pivotTime = !player.dash && viewMode() === 'top' ? Math.abs(remaining) / TURN_RATE : 0;
-    const run = Math.max(0, pivotTime - wind, foe ? runIn(player, foe, wind) : 0);
-    return { form, run, turn };
+    const retreat = move !== undefined && angleBetween(angle, move) > 2.25;
+    const load = Math.max(0, pivotTime - pushAngle(player) / TURN_RATE);
+    const track = foe && !retreat ? approach(player, foe, load, wind) : undefined;
+    const motion = chooseMove(styleOf(player), form, turn, track?.distance ?? 0, retreat, linked ? last.finish : undefined);
+    swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track });
+    const run = Math.max(0, Math.max(pivotTime, track?.end ?? 0) - wind);
+    return { form, run, turn, motion };
   },
   pursue,
   pose(player, _def, action) {
@@ -266,35 +319,42 @@ const skill: InstantSkill = {
     action.form = c.form;
     action.turn = c.turn;
     const run = c.run ?? 0;
-    if (Math.abs(c.turn ?? 0) >= 0.6) action.hand = Math.sign(c.turn!);
+    if (c.motion) {
+      action.hand = c.motion.side;
+      if (!player.eyes) {
+        action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
+        if (c.motion.style === 'dual') action.name = 'swing';
+      }
+    }
     const out = c.dur - c.fireAt, k = c.t < c.fireAt ? (c.t - run) / (c.fireAt - run) : 1 + (c.t - c.fireAt) / out;
     const hold = chop && player.gear.weapon === 'Greataxe' ? 0 :
       (heavy ? 0.052 : 0.024) + (great ? 0.023 : 0) + (player.gear.weapon === 'Maul' ? 0.025 : 0);
-    action.t = stroke(k, chop, player.eyes, !!swing?.landed, Math.min(0.38, hold / out));
+    action.t = stroke(clamp(k, 0, 2), chop && action.name === 'chop', player.eyes, !!swing?.landed, Math.min(0.38, hold / out));
   },
   charging(player, _def, _k, dt) {
     const c = player.casting!, form = c.form ?? OPEN;
     let swing = swings.get(c.target);
     if (!swing) {
-      swing = { side: Math.abs(c.turn ?? 0) >= 0.6 ? Math.sign(c.turn!) : form === RETURN ? -1 : 1, landed: false };
+      swing = { side: c.motion?.side ?? 1, landed: false };
       swings.set(c.target, swing);
     }
     const wind = c.t - (c.run ?? 0);
     if (wind > 0 && wind <= dt) {
       if (form === DRIVE || form === WHEEL) warCharge(player, 0xffb343);
-      const down = downward(player, form);
+      const down = downward(player, form) && player.weaponStyle !== 'dual';
       sfx.cleave(Math.max(0, c.fireAt - c.t), form >= DRIVE ? 2 : heftOf(player), down ? 0 : swing.side);
     }
     if (player.local && !player.dash) pivot(player, swing, dt);
   },
   cast(player, rawDef, _target, _power, form = OPEN) {
     const def = rawDef as Def, cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];
-    const facing = player.facing, p = player.pos, swing = player.model.swing ?? 1;
+    const facing = player.facing, p = player.pos, swing = player.casting?.motion?.side ?? player.model.swing ?? 1;
     const maul = player.gear.weapon === 'Maul', axe = player.gear.weapon === 'Greataxe';
-    const chop = downward(player, form), heavy = chop || form === WHEEL;
+    const crossed = form === DRIVE && player.weaponStyle === 'dual';
+    const chop = downward(player, form) && !crossed, heavy = chop || crossed || form === WHEEL;
     // The first part of the turning arc crosses the old line, before the weapon reaches the new target.
     const middle = form === WHEEL ? facing - swing * 0.32 : facing;
-    const tint = chop ? 0xff9338 : form === WHEEL ? 0xffce66 : form === RETURN ? 0xffb344 : 0xffe1ad;
+    const tint = crossed ? 0xffb455 : chop ? 0xff9338 : form === WHEEL ? 0xffce66 : form === RETURN ? 0xffb344 : 0xffe1ad;
     let landed = 0;
     const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
       knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
@@ -308,6 +368,7 @@ const skill: InstantSkill = {
       mark(e) {
         const y = e.worldY + e.height * (chop ? 0.84 : 0.55);
         warBurst('steel', e.pos, tint, heavy ? 1.45 : 0.9, facing + swing * 0.85, y);
+        if (crossed) warBurst('steel', e.pos, 0x71deff, 1.3, facing - swing * 0.85, y + 0.09);
         sparks(e.pos.x, y, e.pos.z, tint, heavy ? 13 : 6);
       },
     });
@@ -319,10 +380,10 @@ const skill: InstantSkill = {
     if (form !== OPEN || maul) {
       const x = p.x + Math.sin(facing) * 1.45, z = p.z + Math.cos(facing) * 1.45;
       flashFree({ pos: { x, y: player.obj.position.y + 1, z }, color: tint, intensity: heavy ? 7 : 3, distance: 4, life: 0.18 });
-      if (heavy) warBurst(chop ? 'quake' : 'rush', { x, z }, tint, chop ? 1.55 : 1.9, facing);
+      if (heavy && !crossed) warBurst(chop ? 'quake' : 'rush', { x, z }, tint, chop ? 1.55 : 1.9, facing);
     }
     if (player.local && c && (form === OPEN || form === RETURN)) {
-      player.combo = { form, facing, until: G.time + (c.dur - c.t) + def.combo.grace };
+      player.combo = { form, facing, until: G.time + (c.dur - c.t) + def.combo.grace, finish: c.motion && finishOf(c.motion) };
     }
     if (!player.sandbox) player.energy = Math.min(player.stats.maxEnergy, player.energy + (def.gain ?? 0) * landed);
   },

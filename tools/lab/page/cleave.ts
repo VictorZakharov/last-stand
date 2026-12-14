@@ -5,7 +5,7 @@ import type { LegIK } from '../../../src/entities/models/ik';
 import { breaches, measureBody } from '../../../src/entities/models/anatomy';
 import { shapesOf, solePoints } from './soles';
 import { slipOf } from './feet';
-import { clearLane, laneClear } from './lanes';
+import { clearLane, laneClear, waysOf } from './lanes';
 import { bindKnown } from './cast';
 import { Vec3 } from './sceneApi';
 
@@ -73,7 +73,8 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const { hero, ahead, across, blows, step } = scene;
   const name = hero.weaponStyle + ' ' + hero.gear.weapon + (turn ? ' turn' : ' straight');
   const last = hero.pos.clone(), steps: number[] = [];
-  let width = 0;
+  let width = 0, opened = 0, crossed = 0;
+  const pair = hero.weaponStyle === 'dual' && !turn && !drop;
   let tapped = false;
   for (let frame = 0; frame < LIMIT; frame++) {
     const cast = hero.casting;
@@ -84,6 +85,18 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const before = blows.length;
     const aim = turn && before >= 2 ? across : ahead;
     await step(aim, turn ? frame === 0 || tap : before < 3);
+    if (pair && hero.casting?.form === 2) {
+      const [r, l] = lab.model.swung ?? [];
+      if (r?.trail === 1 && l?.trail === -1) {
+        const tips = l.to.getWorldPosition(new Vec3()).sub(r.to.getWorldPosition(new Vec3()));
+        const span = tips.x * scene.forward.z - tips.z * scene.forward.x;
+        opened = Math.max(opened, span);
+        if (opened > 0.3) crossed = Math.max(crossed, -span);
+        if (pictures && [0, 3].includes(frame - (blows[2]?.frame ?? Infinity))) {
+          pictures.push(lab.picture('cross ' + frame, ['top', 'rightHigh', 'leftHigh'], [], { distance: 4 }));
+        }
+      }
+    }
     if (!turn && before > 0) {
       const span = lab.joints.ankleL.getWorldPosition(new Vec3()).sub(lab.joints.ankleR.getWorldPosition(new Vec3()));
       width = Math.max(width, Math.abs(span.x * scene.forward.z - span.z * scene.forward.x));
@@ -103,8 +116,10 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
   const pattern = turn ? /^(0001|0010)$/ : /^000$/;
   const finish = pattern.test(order) && heavier && (!turn || blows[2].frame === blows[3].frame);
   const text = name + ' ' + blows.map(hit => hit.frame + 'f #' + hit.dummy + ' ' + hit.damage.toFixed(1)).join(', ')
-    + ' travel ' + steps.map(n => n.toFixed(2)).join('/') + ' m' + (turn ? '' : ', stance ' + width.toFixed(2) + ' m');
+    + ' travel ' + steps.map(n => n.toFixed(2)).join('/') + ' m' + (turn ? '' : ', stance ' + width.toFixed(2) + ' m')
+    + (pair ? ', blades open ' + opened.toFixed(2) + ' m, cross ' + crossed.toFixed(2) + ' m' : '');
   const problems = [];
+  if (pair && crossed < 0.1) problems.push(text + ' — paired blades never crossed');
   if (scene.hips.length) problems.push(name + ' ' + scene.hips.join(', '));
   if (!finish) problems.push(text + ' — missing or wrong finisher');
   // Already toe to toe, a cut turns over the feet, without orbiting the dummy.
@@ -297,13 +312,62 @@ async function intercept(lab: Lab, problems: string[]) {
   return line;
 }
 
+/** Keep the button down across a pack. The next aim is given only after the
+ *  previous blow, including when the next enemy is behind the attacker. */
+async function pack(lab: Lab, problems: string[], pictures?: Pictured[]): Promise<string> {
+  await lab.setup({ gear: 'twoHanded', weapon: 'Greataxe', yaw: 0 });
+  const space = { long: 14, wide: 4 };
+  const lane = clearLane([12, 15], 0, space);
+  if (!laneClear(lane.at, lane.facing, space)) throw new Error('lab: no lane for Cleave pack');
+  const { forward, left } = waysOf(lane.facing);
+  const at = (z: number, x: number) => new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(forward, z).addScaledVector(left, x);
+  const hero = lab.player;
+  hero.place(at(2, 0), lane.facing + Math.PI / 2);
+  bindKnown('cleave');
+  const marks = [at(2, 2.1), at(8.6, 0), at(3, -2.7), at(6, 2.9), at(12, -1), at(4, -1.1)];
+  const foes = marks.map(p => lab.spawnFoe('dummy', p.clone()));
+  await lab.until(() => foes.every(f => !f.spawning), LIMIT, 'pack never rose');
+  await lab.step(12, () => ({ aim: marks[0] }));
+  const hits = new Set<number>();
+  foes.forEach((foe, i) => {
+    const take = foe.takeDamage.bind(foe);
+    foe.takeDamage = (amount, info) => { hits.add(i); return take(amount, info); };
+  });
+  const lines: string[] = [], positions: Vec3[] = [];
+  let n = 0, missed = 0, hip = 0, last = hero.casting, fired = hero.casting;
+  for (let frame = 0; frame < LIMIT * marks.length && n < marks.length; frame++) {
+    hits.clear();
+    positions.push(hero.pos.clone());
+    await lab.step(1, () => ({ aim: marks[n], m0: true }));
+    const c = hero.casting;
+    const over = breaches(measureBody(lab.joints)).find(b => b.name.startsWith('hip'));
+    if (over) hip = Math.max(hip, over.by);
+    if (pictures && c && c !== last && (n === 1 || n === 2)) {
+      pictures.push(lab.picture('link ' + (n + 1), ['top', 'third', 'leftHigh'], [], { distance: 5 }));
+    }
+    last = c;
+    if (!c?.fired || c === fired) continue;
+    fired = c;
+    const distance = positions[Math.max(0, positions.length - 12)].distanceTo(hero.pos);
+    const height = lab.model.tip!.getWorldPosition(new Vec3()).y - hero.obj.position.y;
+    if (!hits.has(n)) missed++;
+    lines.push((n + 1) + ' ' + (hits.has(n) ? 'hit' : 'miss') + ' at ' + frame + 'f, last stride '
+      + distance.toFixed(2) + ' m, tip ' + height.toFixed(2) + ' m');
+    if (pictures) pictures.push(lab.picture('pack ' + (n + 1), ['top', 'third', 'leftHigh'], [], { distance: 5 }));
+    n++;
+  }
+  if (n !== marks.length || missed || hip > 0.1) problems.push('pack ' + n + ' swings, ' + missed + ' missed, hip past by ' + hip.toFixed(1));
+  return 'Greataxe pack\n' + lines.join('\n');
+}
+
 /** Use actual hits, their recipients and their size to distinguish the finishers. */
 export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<Report> {
   const moments: Pictured[] = [];
   const problems: string[] = [];
   const lines: string[] = [];
   for (const style of options.styles) {
-    const bases = style === 'twoHanded' && !options.weapon ? lab.player.cls.twoHanded ?? [] : [options.weapon];
+    const bases = options.weapon ? [options.weapon] : style === 'twoHanded' ? lab.player.cls.twoHanded ?? []
+      : style === 'oneHanded' ? ['Sword', 'Axe', 'Mace'] : [undefined];
     for (const base of bases) for (const turn of [false, true]) {
       const scene = await stand(lab, style, false, base);
       const result = await chain(lab, scene, turn, false, options.pictures ? moments : undefined);
@@ -312,6 +376,9 @@ export async function measureCleave(lab: Lab, options: CleaveOptions): Promise<R
     }
   }
   const first = options.styles[0];
+  if (options.styles.includes('twoHanded') && (!options.weapon || options.weapon === 'Greataxe')) {
+    lines.push(await pack(lab, problems, options.pictures ? moments : undefined));
+  }
   lines.push(await throughBrute(lab, problems, options.pictures ? moments : undefined));
   lines.push(await intercept(lab, problems));
   lines.push(await crossing(lab, first, problems, options.weapon));

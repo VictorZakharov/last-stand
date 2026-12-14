@@ -32,7 +32,10 @@ const EPS = 1e-4;
  *  position, normal, uv and colour alone, so there the trail's three numbers ride as its normal (`trailGeometry`). */
 const TRAIL_HOOKS = /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
-  (*v).c0 = vec4f((*v).normal, 0.0);
+  // One shared material. The across-blade coordinate is 0..1 in three
+  // separate intervals, distinguished before raster interpolation.
+  let tint = round(((*v).normal.y - 0.5) * 0.5);
+  (*v).c0 = vec4f((*v).normal.x, (*v).normal.y - 2.0 * tint, (*v).normal.z, tint);
   (*v).normal = vec3f(0.0, 1.0, 0.0);
 }
 
@@ -46,7 +49,10 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let line = 1.0 - smoothstep(0.0, 0.046, thread);
   let i = t.z * fade * (edge + band * t.y + line * 0.26) * glow;
   let steel = mix(vec3f(0.31, 0.59, 1.0), vec3f(1.0, 0.91, 0.64), edge + line * 0.53);
-  (*s).base = vec4f(steel * i * fx_near(in.depth), i);
+  let stripe = mix(vec3f(0.055, 0.6, 1.0), vec3f(1.0, 0.32, 0.055), step(0.0, in.c0.w));
+  let pair = mix(stripe, vec3f(1.0, 0.94, 0.83), edge * 0.7 + line * 0.22);
+  let light = mix(steel * i, pair * (i + glow * t.z * fade * (0.4 * t.y + edge)), abs(in.c0.w));
+  (*s).base = vec4f(light * fx_near(in.depth), i);
   (*s).fog = 0.0;
   return true;
 }
@@ -119,6 +125,7 @@ class Trail {
   private count = 0;
   /** whether the last frame swung the weapon too: this frame's place carries on from it */
   private following = false;
+  private tint = 0;
 
   constructor() {
     this.mesh.name = 'swing trail';
@@ -143,6 +150,7 @@ class Trail {
     // (a strike begun again after a pause starts a trail of its own: joined to the last one's end, a band crossed
     // the gap between them)
     if (!this.following) this.count = 0;
+    this.tint = blade.trail ?? 0;
     const last = this.count ? this.at(this.count - 1) : null;
     if (last && now <= last.t) return;
     if (this.count === SAMPLES) { this.first = (this.first + 1) % SAMPLES; this.count--; }
@@ -208,8 +216,8 @@ class Trail {
     position.setXYZ(c * 2, _p.x, _p.y, _p.z);
     curveAt(p0.to, p1.to, p2.to, p3.to, u, _p);
     position.setXYZ(c * 2 + 1, _p.x, _p.y, _p.z);
-    trail.setXYZ(c * 2, age, 0, w);
-    trail.setXYZ(c * 2 + 1, age, 1, w);
+    trail.setXYZ(c * 2, age, 2 * this.tint, w);
+    trail.setXYZ(c * 2 + 1, age, 2 * this.tint + 1, w);
     return c + 1;
   }
 

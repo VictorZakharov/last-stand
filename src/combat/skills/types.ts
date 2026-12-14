@@ -43,7 +43,7 @@ export interface InstantSkill extends SkillBase {
   /** `power`: how far a drawn shot (`SkillDef.draw`) was drawn when it was loosed (0..1, 1 for any other cast) */
   cast(player: Player, def: SkillDef, target: Vec3, power: number, form?: number): void;
   /** Select a combo's cut as the press is accepted, before the hero turns toward a new target. */
-  form?(player: Player, def: SkillDef, target: Vec3): { form: number; run: number; turn: number };
+  form?(player: Player, def: SkillDef, target: Vec3): { form: number; run: number; turn: number; motion?: import('../cleaveMotion').CleaveMove };
   /** Steer the normal stride into an attack, or into the next one during a linked recovery. */
   pursue?(player: Player, def: SkillDef, goal: Vec3, continuing: boolean): void;
   /** every frame of the cast before it lands; k: 0..1 of the cast time (a drawn shot: how far it is drawn) */

@@ -668,6 +668,8 @@ export interface ActionState {
    *  1 a slam, 2 a quake), and a flurry's blows so far with the share of the next thrown (Rampage's: 2.4 the third
    *  blow two fifths out) */
   form?: number; beat?: number;
+  /** An armed basic attack, including the strides leading to contact. */
+  cleave?: import('./combat/cleaveMotion').CleaveBeat;
   /** a punch's hand where its skill chose it: +1 the lead hand's jab, -1 the rear hand's cross (else they take turns) */
   hand?: number;
   /** Height in the world for a punch meeting a bolt, seen from outside. */
@@ -867,7 +869,7 @@ export interface KeyedArm {
 
 /** a held weapon's striking part, by two points on its grip: from near a blade's root to its point, or a head's lower
  *  end to its top */
-export interface Blade { from: Node; to: Node }
+export interface Blade { from: Node; to: Node; /** warm or cool edge for paired cuts */ trail?: -1 | 0 | 1 }
 
 export interface XZ { x: number; z: number }
 export interface XYZ { x: number; y: number; z: number }

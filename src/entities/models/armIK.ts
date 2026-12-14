@@ -560,11 +560,11 @@ function solveArmScript(j: Joints, left: boolean, g: ArmGoal): ArmResult {
  * world matrices through their parents, so needs no update of the whole model first.)
  * `inside`: how far short of its ends (degrees) the wrist is kept.
  */
-export function fitArm(j: Joints, left: boolean, vis?: Quat, body?: BodyShape, slant?: number | [number, number], inside?: number): ArmResult {
+export function fitArm(j: Joints, left: boolean, vis?: Quat, body?: BodyShape, slant?: number | [number, number], inside?: number, shoulderW?: number): ArmResult {
   const sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
   const wrist = hd.getWorldPosition(new Vec3());
   const hand = hd.getWorldQuaternion(new Quat());
   if (vis) hand.multiply(vis);
   const pole = el.getWorldPosition(new Vec3()).sub(sh.getWorldPosition(new Vec3()));
-  return solveArm(j, left, { wrist, hand, vis, pole, body, slant, flexion: vis ? GRIPPED_FLEXION : undefined, inside });
+  return solveArm(j, left, { wrist, hand, vis, pole, body, slant, flexion: vis ? GRIPPED_FLEXION : undefined, inside, shoulderW });
 }
