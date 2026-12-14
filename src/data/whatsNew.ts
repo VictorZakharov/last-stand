@@ -81,6 +81,7 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-12 1408 A flame flickers behind the glass of the Mage’s Lantern',
   '2026-12-13 1321 Turn any curio in your house by dragging it; smoother spot cards',
   '2026-12-13 1354 The notice board explains the current rules for waves and loot',
+  '2026-12-13 1370 The Ranger can knock nearby foes back with Staveswipe',
   '2026-12-13 1371 The tavern’s barrels have wooden staves and raised hoops',
   '2026-12-13 1374 Press X in the village to wave, cheer, clap, dance or sit',
   '2026-12-13 1377 Try Survival, Gauntlet and ten Challenges at the War Table',
