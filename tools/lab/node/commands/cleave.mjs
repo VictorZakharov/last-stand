@@ -13,6 +13,7 @@ export default {
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     gear: { ...SETUP_OPTIONS.gear, choices: WEAPON_STYLES },
     weapon: SETUP_OPTIONS.weapon,
+    metrics: { kind: 'switch', help: 'measure the live showcase with no picture readback or audio' },
     physics: { kind: 'switch', help: 'inspect both hands, support, energy and impulses in the dual Sword showcase' },
     legacy: { kind: 'switch', help: 'replay the dual Sword showcase with the previous keyed controller' },
     encounter: { kind: 'choice', choices: ['corner', 'miss', 'brute', 'husk'], usage: 'corner|miss|brute|husk',
@@ -32,6 +33,7 @@ export default {
   },
   each(side, options) {
     if (options.quarter && !options.links && !options.showcase) throw new Error('--quarter requires --links or --showcase');
+    if (options.metrics && (!options.showcase || options.pictures || options.film)) throw new Error('--metrics needs --showcase without --pictures or --film');
     if (options.plain && !options.showcase) throw new Error('--plain requires --showcase');
     if (options.gameview && !options.showcase) throw new Error('--gameview requires --showcase');
     if (options.receive && (!options.showcase || !['Mace', 'Sword'].includes(options.weapon ?? 'Sword'))) throw new Error('--receive requires --showcase with Sword or Mace');
@@ -54,7 +56,8 @@ export default {
       links: Boolean(options.links),
       quarter: Boolean(options.quarter),
       gameview: Boolean(options.gameview),
-      plain: Boolean(options.plain),
+      plain: Boolean(options.plain || options.metrics),
+      metrics: Boolean(options.metrics),
       receive: Boolean(options.receive),
       sequence: Boolean(options.sequence || (options.film && !options.links)),
       film: Boolean(options.film),
@@ -63,12 +66,14 @@ export default {
       turns: Boolean(options.turns),
       canary: Boolean(options.canary),
     }, options.links ? { ms: options.film ? 65000 : 20000, at: 'Cleave links' }
+      : options.metrics ? { ms: options.quarter ? 28000 : 15000, at: 'Cleave measurements' }
       : options.showcase ? { ms: 85000, at: 'Cleave showcase' }
       : options.sequence || options.film ? { ms: options.film ? 65000 : 25000, at: 'Cleave sequence' }
       : options.turns ? { ms: options.pictures ? 180000 : 112000, at: 'Cleave turns' } : undefined);
   },
   textOf: asText,
   finish(results, options, session) {
+    if (options.metrics) return results.map(([, result]) => result.text).join('\n');
     if (options.showcase || (options.links && options.film)) {
       const root = session.outFor('cleave');
       mkdirSync(root, { recursive: true });

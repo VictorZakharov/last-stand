@@ -1,6 +1,8 @@
 // Cleave uses the equipped prop after animation, including the local
 // rotation of each axe head. The trail endpoints are only for effects.
 import { Vec3 } from '../engine/api/index.ts';
+import { syncCrowdUnder } from '../engine/crowd';
+import { silhouette } from '../entities/models/cleaveBody';
 import type { Enemy } from '../entities/enemy';
 import type { Blade } from '../types';
 import { clamp } from '../util';
@@ -13,6 +15,7 @@ export interface Contact extends Strike {
   point: Vec3;
   direction: Vec3;
   foe: Enemy;
+  posed: boolean;
 }
 
 function edgeOf(blade: Blade) {
@@ -28,6 +31,25 @@ function edgeOf(blade: Blade) {
 interface Target {
   body: CutBody;
   paths: SurfacePass[];
+  links?: CutBody[];
+}
+
+// Sample the posed volumes when a heavy head is stopped by a
+// leaning actor before the navigation capsule. Use the same swept
+// contact, motion and payment gates for every sample.
+const checkLinks = (name: string) => name === 'Maul' || name === 'Axe' || name === 'Greataxe';
+function posed(foe: Enemy): CutBody[] {
+  if (!foe.hasRig || !foe.model.joints) return [];
+  syncCrowdUnder(foe.model.root);
+  const out: CutBody[] = [];
+  for (const { a, b, r } of silhouette(foe.model.joints)) {
+    const n = a === b ? 0 : 3;
+    for (let i = 0; i <= n; i++) {
+      const { x, y, z } = a.clone().lerp(b, n ? i / n : 0);
+      out.push({ x, y: y - r, z, height: 2 * r, r });
+    }
+  }
+  return out;
 }
 
 /** One list per cast, including a crossing cut. A second edge, a longer
@@ -48,7 +70,11 @@ export class BladePass {
       if (!foe.alive || foe.spawning || foe.buried || foe.ally || this.struck.has(foe)) continue;
       const y = foe.worldY;
       const body = { x: foe.pos.x, y, z: foe.pos.z, height: (foe.duckedTop ?? y + foe.height) - y, r: foe.radius };
-      const target = this.bodies.get(foe) ?? { body, paths: [] };
+      const target: Target = this.bodies.get(foe) ?? { body, paths: [] };
+      const previous = target.links;
+      if (edges.some(e => e && checkLinks(e.name))) {
+        target.links = posed(foe);
+      }
       const old = target.body;
       target.body = body;
       this.bodies.set(foe, target);
@@ -61,9 +87,27 @@ export class BladePass {
         const edge = edges[hand], last = this.edges[hand];
         if (!edge || !last || edge.name !== last.name) continue;
         const path = target.paths[hand] ??= new SurfacePass();
-        const hit = path.trace(edge.name, last.parts, edge.parts, old, body, lo, hi);
+        let posedHit = false;
+        let hit = path.trace(edge.name, last.parts, edge.parts, old, body, lo, hi);
+        if (checkLinks(edge.name) && target.links && previous) for (const [i, link] of target.links.entries()) {
+          if (!previous[i]) continue;
+          // A distant limb cannot touch the head anywhere along this step.
+          const end = edge.parts[1], start = last.parts[1];
+          const slot = i + 2 + hand * target.links.length;
+          const margin = link.r + 0.55 + end.a.distanceTo(start.a);
+          if (Math.hypot(end.a.x - link.x, end.a.y - link.y - link.r, end.a.z - link.z) > margin) {
+            delete target.paths[slot];
+            continue;
+          }
+          const pass = target.paths[slot] ??= new SurfacePass();
+          const candidate = pass.trace(edge.name, last.parts, edge.parts, previous[i], link, lo, hi);
+          if (candidate && (!hit || candidate.fraction < hit.fraction)) {
+            hit = candidate;
+            posedHit = true;
+          }
+        }
         if (hit && (!first || hit.fraction < first.fraction)) {
-          first = { ...hit, name: edge.name, foe, hand, point: new Vec3().set(hit.point.x, hit.point.y, hit.point.z),
+          first = { ...hit, name: edge.name, foe, hand, posed: posedHit, point: new Vec3().set(hit.point.x, hit.point.y, hit.point.z),
             direction: new Vec3().set(hit.direction.x, hit.direction.y, hit.direction.z).normalize() };
         }
       }

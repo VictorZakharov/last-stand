@@ -375,6 +375,16 @@ export class PairedCut {
       }
       chest.z -= side * weight * 0.09;
     }
+    // Through a reversal let the planted leg start the rise before
+    // the hand arrives. A shorter turn drives forward instead.
+    const pass = frame.sweep;
+    if (pass && frame.move.cut === 'reverse') {
+      const sink = ease(pass.t, 0.24, 0.52) * (1 - ease(pass.t, 0.55, 0.91));
+      const push = ease(pass.t, 0.52, 0.85) * (1 - ease(pass.t, 1.12, 1.52));
+      if (pass.tight) body.z += 0.065 * (push - sink);
+      else body.y += 0.04 * push - 0.044 * sink;
+      hip.y += pass.side * (0.13 * push - 0.09 * sink);
+    }
     d.x.goal = body.x;
     d.y.goal = body.y;
     d.z.goal = body.z;
@@ -542,6 +552,9 @@ export class PairedCut {
     // takes the weight over the support foot, then yields to the new step.
     const reach = lerp(transfer(depth) * (swords ? 1.15 : 1), curve(sweep[2], beat) * 0.62, turning);
     const step = ease(u, 0.59, 1.04) * (1 - ease(u, 1.06, 1.65));
+    // With no approach stride the turn can arrive before the pelvis
+    // transfers. Settle back into the plant, then roll over that foot.
+    if (closeWheel) j.body.position.z -= 0.052 * ease(frame.beat, 0, 0.26) * (1 - ease(frame.beat, 0.27, 0.88));
     j.body.position.x += (0.40 * hip + 0.09 * shoulder) * brace * (1 - runningBase);
     j.body.position.y -= lerp(lerp(at(3, beat), curve(sweep[3], beat), turning) * brace, curve(path[3], u), blend);
     // With both feet chasing a moving target, let the running gait

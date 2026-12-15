@@ -3,7 +3,9 @@
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { closest, level, partsOf, type CutBody } from '../../combat/cleaveProfile';
 import { clamp, smooth } from '../../util';
-import { shoulderExcess } from './anatomy';
+import { clampWrist, GRIPPED_FLEXION, shoulderExcess } from './anatomy';
+import { armLoad, payloadOf, Yield, type ArmLoad } from './armLoad';
+import { nearestLink, type Link } from './cleaveBody';
 import type { Joints } from './rig';
 import type { CutGrip } from './cleavePose';
 
@@ -17,8 +19,9 @@ const local = new Quat(), rotation = new Quat(), trial = new Quat();
 /** Shorten the reach gradually over the approach. The authored
  *  lateral motion still controls where the point leaves the body. */
 export function drawIn(j: Joints, hand: CutGrip, name: string, bodies: CutBody[]) {
-  if (!bodies.length || name !== 'Sword') return;
-  const length = 1.12;
+  const axe = name === 'Axe';
+  if (!bodies.length || (!axe && name !== 'Sword')) return;
+  const length = axe ? 0.61 : 1.12;
   const chest = j.chest;
   chest.localToWorld(wrist.copy(hand.at));
   chest.localToWorld(tip.copy(hand.at).addScaledVector(hand.dir, length));
@@ -33,7 +36,10 @@ export function drawIn(j: Joints, hand: CutGrip, name: string, bodies: CutBody[]
     const width = foe.r + 0.025 - 0.047 * smooth(clamp((foe.r - 0.4) / 0.15, 0, 1));
     if (depth < -width || across > width + 0.54) continue;
     const weight = 1 - smooth(clamp((across - width * 0.55) / (0.45 * width + 0.54), 0, 1));
-    const pull = Math.min(0.43, depth + width) * weight;
+    // At close range a shorter prop needs room for the elbow to
+    // fold. Do not shorten the opening reach across a gap.
+    const room = axe ? smooth(clamp((1.12 + foe.r - Math.hypot(foe.x - socket.x, foe.z - socket.z)) / 0.52, 0, 1)) : 1;
+    const pull = Math.min(0.43, depth + width) * weight * room;
     // In a crowd two constraints can trade places in a single step.
     // Blend their offsets instead of jumping to the new deepest one.
     draw = Math.max(draw, pull);
@@ -63,28 +69,165 @@ function project(q: Quat, left: boolean, limit: number) {
   }
 }
 
+// Use both degrees of freedom. Near a straight reach the surface
+// normal can pass through the shoulder. Turning the whole arm then
+// does almost nothing, while a small movement at the elbow clears it.
+const bendAxis = new Vec3(), fore = new Vec3(), force = new Vec3();
+const bend = new Vec3(-1, 0, 0);
+let flex = 0, change = 0, turn = 0;
+function lever(shoulder: Node, elbow: Node) {
+  elbow.getWorldPosition(hinge);
+  bendAxis.copy(bend).applyQuaternion(shoulder.getWorldQuaternion(rotation));
+  fore.set(0, -1, 0).applyQuaternion(elbow.quaternion);
+  flex = Math.atan2(fore.z, -fore.y);
+}
+
+function correction(distance: number, supported: boolean) {
+  direction.subVectors(point, socket);
+  axis.crossVectors(direction, normal);
+  fore.subVectors(point, hinge);
+  const moment = force.crossVectors(fore, normal).dot(bendAxis);
+  const rate = axis.lengthSq();
+  // Project on the hinge, then give the shoulder the residual.
+  const wanted = moment * distance / (rate + moment * moment + 0.001);
+  const max = supported ? 0.06 : 0.1;
+  change = clamp(wanted, Math.min(0, Math.max(-max, 0.07 - flex)), Math.max(0, Math.min(max, 2.56 - flex)));
+  turn = Math.min(supported ? 0.068 : 0.11, Math.max(0, distance - change * moment) / Math.max(0.08, Math.sqrt(rate)));
+  aim.copy(axis).normalize().applyQuaternion(local);
+}
+function apply(shoulder: Node, elbow: Node, left: boolean, limit: number) {
+  if (aim.lengthSq() > 0.5) shoulder.quaternion.premultiply(rotation.setFromAxisAngle(aim, turn)).normalize();
+  elbow.quaternion.premultiply(rotation.setFromAxisAngle(bend, change)).normalize();
+  project(shoulder.quaternion, left, limit);
+}
+
 const identity = new Quat();
-const carry = new WeakMap<Node, { correction: Quat; pose: Quat; hinge: Quat; time: number; foldedAt: number }>();
+const sharedGrip = (name: string) => name === 'Maul' || name === 'Greataxe' || name === 'Greatsword';
+// Keep the muscle state on the shoulder, across cuts and handoffs.
+// Read the actual fitted chain. The next pose starts with that load.
+interface Arm {
+  lift: Yield;
+  bend: Yield;
+  load: ArmLoad;
+  time: number;
+  name: string;
+}
+const arms = new WeakMap<Node, Arm>();
+const hinge = new Vec3(), weight = new Vec3(), up = new Vec3();
+
+// With the contact point fixed, take the load through the stance.
+// Lowering the upper hand alone would rotate a long handle out of the
+// supporting fist. Move the pelvis before the legs fit their plants.
+export function braceLoad(j: Joints, time: number, pair: boolean) {
+  const held = (node: Node) => {
+    const arm = arms.get(node);
+    return arm && time >= arm.time && time - arm.time < 0.08 ? arm.lift.angle : 0;
+  };
+  j.body.position.y -= 0.026 * (held(j.shoulderR) + (pair ? held(j.shoulderL) : 0));
+}
+
+export function weigh(j: Joints, hand: CutGrip, name: string, time: number, left = false) {
+  const arm = arms.get(left ? j.shoulderL : j.shoulderR);
+  if (!arm || arm.name !== name || time - arm.time > 0.08 || time < arm.time) return;
+  // Gravity is vertical in the world, even when the ribs are rolled.
+  j.chest.getWorldQuaternion(local).invert();
+  up.set(0, 1, 0).applyQuaternion(local);
+  const lift = arm.lift.angle;
+  hand.at.addScaledVector(up, -0.16 * lift);
+  hand.at.z -= Math.max(0, hand.at.z - 0.21) * 0.24 * lift;
+  hand.dir.addScaledVector(up, -0.44 * arm.bend.angle).normalize();
+}
+
+function weighPose(j: Joints, mesh: Node, left: boolean, time: number, dt: number) {
+  const shoulder = left ? j.shoulderL : j.shoulderR;
+  const supported = sharedGrip(mesh.name);
+  const spec = payloadOf(mesh.name);
+  shoulder.getWorldPosition(socket);
+  (left ? j.elbowL : j.elbowR).getWorldPosition(hinge);
+  (left ? j.handL : j.handR).getWorldPosition(wrist);
+  mesh.localToWorld(weight.set(0, spec.balance, 0));
+  const load = armLoad(mesh.name, supported, socket, hinge, wrist, weight);
+  let arm = arms.get(shoulder);
+  if (!arm || arm.name !== mesh.name || time - arm.time > 0.08 || time < arm.time) {
+    arm = { name: mesh.name, time, lift: new Yield(), bend: new Yield(), load };
+    arms.set(shoulder, arm);
+  }
+  arm.time = time;
+  arm.load = load;
+  arm.lift.advance(Math.max(load.shoulder.torque / 44, load.elbow.torque / 31), dt);
+  arm.bend.advance(load.wrist.torque / (supported ? 23 : 13), dt);
+  return arm;
+}
+
+// Constrain the solved chain, not just the authored wrist. IK can
+// switch elbow branches while its input moves only a few centimetres.
+// Interpolate rotations in chest space so a body turn still carries
+// the whole arm. Never stretch the bones to catch up to a key.
+interface Motion {
+  pose: Quat; hinge: Quat; hand: Quat;
+  palm: Vec3; end: Vec3;
+}
+const next = new Vec3(), end = new Vec3();
+const saveShoulder = new Quat(), saveElbow = new Quat(), saveHand = new Quat();
+function endpoints(j: Joints, mesh: Node, left: boolean, palm: Vec3, far: Vec3) {
+  j.chest.worldToLocal((left ? j.handL : j.handR).getWorldPosition(palm));
+  j.chest.worldToLocal(mesh.localToWorld(far.set(0, payloadOf(mesh.name).span, 0)));
+}
+function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: ArmLoad, vis: Quat, supported: boolean) {
+  const sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
+  const q = sh.quaternion, r = el.quaternion, h = hd.quaternion;
+  saveShoulder.copy(q);
+  saveElbow.copy(r);
+  saveHand.copy(h);
+  let k = 1;
+  for (let i = 0; i < 3; i++) {
+    endpoints(j, mesh, left, next, end);
+    // Loading the hand against gravity costs more than allowing
+    // the load to fall. The second arm can also drive the descent.
+    const fall = clamp((old.end.y - end.y) / Math.max(0.001, end.distanceTo(old.end)), 0, 1);
+    const effort = supported ? 2.15 + 2.6 * fall : 0.81 + 0.13 * fall;
+    const scale = Math.max(next.distanceTo(old.palm) / (dt * load.handSpeed * effort),
+      end.distanceTo(old.end) / (dt * load.swingSpeed * effort));
+    if (scale <= 1.002) break;
+    k /= scale;
+    q.copy(old.pose).slerp(saveShoulder, k).normalize();
+    r.copy(old.hinge).slerp(saveElbow, k).normalize();
+    h.copy(old.hand).slerp(saveHand, k).normalize();
+    // The drawn fist can turn relative to its socket. Interpolating
+    // the sockets alone can leave the visible wrist outside its range.
+    if (clampWrist(trial.copy(h).multiply(vis), left, rotation, GRIPPED_FLEXION)) {
+      h.copy(rotation).multiply(delta.copy(vis).invert()).normalize();
+    }
+  }
+  return k;
+}
+
+const carry = new WeakMap<Node, Motion & { name: string; correction: Quat; time: number; foldedAt: number }>();
 
 /** Correct residual overlap at the shoulder. This leaves the wrist,
  *  grip and weapon length intact. Do this before fitting
  *  the trailing hand on a two-handed weapon. */
-export function skim(j: Joints, mesh: Node, bodies: CutBody[], time: number, dt: number, left = false, fold = false) {
+export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat, fixed?: CutBody[], left = false, fold = false) {
   const shoulder = left ? j.shoulderL : j.shoulderR;
   const elbow = left ? j.elbowL : j.elbowR;
-  const parts = partsOf(mesh.name);
-  if (!parts.length) return;
-  shoulder.getWorldPosition(socket);
-  shoulder.parent!.getWorldQuaternion(local).invert();
+  if (!partsOf(mesh.name).length) return;
   const q = shoulder.quaternion;
-  const limit = shoulderExcess(q, left) + 0.05;
-  const previous = carry.get(shoulder);
+  const limit = (fixed ? shoulderExcess(q, left) : 0) + 0.05;
+  const supported = sharedGrip(mesh.name);
+  const arm = weighPose(j, mesh, left, time, dt);
+  const last = carry.get(shoulder);
+  const previous = last?.name === mesh.name ? last : undefined;
+  let fraction = 1;
+  if (!fixed && previous && dt > 0 && time > previous.time && time - previous.time < 0.06) {
+    fraction = limitReach(j, mesh, left, dt, previous, arm.load, vis, supported);
+  }
+  if (!fixed) project(q, left, limit);
   base.copy(q).invert();
   // A disappearing or changing target releases the previous deflection
   // over several frames. The authored swing keeps advancing underneath.
   if (previous && time >= previous.time && time - previous.time < 0.06) {
     const rate = mesh.name === 'Maul' ? 9 : mesh.name === 'Sword' ? 13 : 15;
-    delta.copy(previous.correction).rotateTowards(identity, rate * dt);
+    delta.copy(previous.correction).rotateTowards(identity, rate * dt).slerp(identity, 1 - fraction);
     q.premultiply(delta);
     // As the fist crosses the torso, the unconstrained elbow can
     // change branches. Continue from the loaded shoulder before
@@ -99,50 +242,181 @@ export function skim(j: Joints, mesh: Node, bodies: CutBody[], time: number, dt:
     }
     project(q, left, limit);
   }
-  // Only a sword that is still touching at a joint limit needs
-  // extra passes. A clear pose leaves on the first iteration.
-  const iterations = mesh.name === 'Sword' ? 28 : 16;
-  for (let i = 0; i < iterations; i++) {
-    mesh.updateWorldMatrix(true, false);
+  // On a rigid surface there are no moving limbs to follow. Use the
+  // already fitted elbow and grip, correcting only the shoulder. This
+  // preserves the lower hand's anchor and the wrist's contact plane.
+  if (fixed) {
+    const bodies = fixed, parts = partsOf(mesh.name);
+    shoulder.getWorldPosition(socket);
+    shoulder.parent!.getWorldQuaternion(local).invert();
+    // Only a sword that is still touching at a joint limit needs
+    // extra passes. A clear pose leaves on the first iteration.
+    const iterations = mesh.name === 'Sword' ? 28 : 16;
+    for (let i = 0; i < iterations; i++) {
+      mesh.updateWorldMatrix(true, false);
+      let depth = 0;
+      for (const part of parts) {
+        a.set(part.a.x, part.a.y, part.a.z).applyMatrix4(mesh.matrixWorld);
+        b.set(part.b.x, part.b.y, part.b.z).applyMatrix4(mesh.matrixWorld);
+        for (const body of bodies) {
+          point.copy(a).lerp(b, closest(a, b, body));
+          normal.set(point.x - body.x, point.y - level(body, point.y), point.z - body.z);
+          const radius = body.r + part.radius;
+          if (normal.lengthSq() >= radius * radius) continue;
+          const d = normal.length();
+          if (radius - d <= depth) continue;
+          direction.subVectors(point, socket);
+          if (d < 1e-6) normal.set(socket.x - body.x, 0, socket.z - body.z).normalize();
+          else normal.multiplyScalar(1 / d);
+          axis.crossVectors(direction, normal);
+          const leverage = axis.length();
+          if (leverage < 0.015) continue;
+          depth = radius - d;
+          aim.copy(axis).multiplyScalar(Math.min(0.21, (depth + 0.003) / leverage) / leverage);
+        }
+      }
+      if (!depth) break;
+      const angle = aim.length();
+      aim.normalize().applyQuaternion(local);
+      q.premultiply(rotation.setFromAxisAngle(aim, angle));
+      project(q, left, limit);
+    }
+    // A near-axial contact can ask for an unreachable displacement.
+    // Keep the long handle in reach of the second arm on the way out.
+    if (mesh.name === 'Maul') {
+      trial.copy(base).invert();
+      q.copy(trial.rotateTowards(q, 0.42));
+      project(q, left, limit);
+    }
+  }
+  const memory = previous ?? { name: mesh.name, correction: new Quat(), pose: new Quat(), hinge: new Quat(), hand: new Quat(), palm: new Vec3(), end: new Vec3(), time, foldedAt: -Infinity };
+  if (fold) memory.foldedAt = time;
+  memory.hand.copy((left ? j.handL : j.handR).quaternion);
+  memory.hinge.copy(elbow.quaternion);
+  memory.pose.copy(q.normalize());
+  memory.correction.copy(q).multiply(base).normalize();
+  memory.time = time;
+  if (!previous) carry.set(shoulder, memory);
+  endpoints(j, mesh, left, memory.palm, memory.end);
+}
+
+// Keep each actor's previous links even when the order of the
+// nearby actors changes. Both ends of every link move during recoil.
+interface Frame {
+  time: number;
+  name: string;
+  props: { a: Vec3; b: Vec3 }[];
+  links: Map<Joints, Link[]>;
+  grip?: Motion;
+}
+const frames = new WeakMap<Node, Frame>();
+const onLink = new Vec3(), start = new Vec3(), stop = new Vec3();
+const swept = { a: new Vec3(), b: new Vec3(), name: '', r: 0 };
+
+/** After the other actors move, sweep to the fitted pose. The first
+ *  contact owns the side of the surface, even if the far end of the
+ *  prop would emerge on the other side in a single simulation step. */
+export function finishArm(j: Joints, mesh: Node, left: boolean, links: Map<Joints, Link[]>,
+  bodies: CutBody[], dt: number, pre: boolean, paid: boolean, vis?: Quat) {
+  const shoulder = left ? j.shoulderL : j.shoulderR;
+  const elbow = left ? j.elbowL : j.elbowR;
+  const memory = carry.get(shoulder);
+  if (!memory) return;
+  shoulder.getWorldPosition(socket);
+  shoulder.parent!.getWorldQuaternion(local).invert();
+  const q = shoulder.quaternion;
+  base.copy(q).invert();
+  const supported = sharedGrip(mesh.name);
+  const side = left ? 'L' : 'R';
+  const parts = partsOf(mesh.name);
+  const limit = shoulderExcess(q, left) + 0.01;
+  const last = frames.get(shoulder);
+  const prior = last && last.name === mesh.name && memory.time - last.time < 0.06 && memory.time > last.time ? last : undefined;
+  const steps = prior && !pre ? Math.min(4, Math.max(1, Math.round(dt * 240))) : 1;
+  const volumes: Link[] = bodies.map(body => ({
+    a: new Vec3(body.x, level(body, -Infinity), body.z), b: new Vec3(body.x, level(body, Infinity), body.z),
+    r: body.r, name: 'surface',
+  }));
+  // Once contact has been judged, a recoiling foe can pull away.
+  // Keep the displayed hand close to the pose that paid the hit.
+  for (let i = 0; i < (supported ? 14 : 32); i++) {
     let depth = 0;
-    for (const part of parts) {
+    lever(shoulder, elbow);
+    mesh.updateWorldMatrix(true, false);
+    for (let k = 0; k < parts.length; k++) {
+      const part = parts[k], old = prior?.props[k];
       a.set(part.a.x, part.a.y, part.a.z).applyMatrix4(mesh.matrixWorld);
       b.set(part.b.x, part.b.y, part.b.z).applyMatrix4(mesh.matrixWorld);
-      for (const body of bodies) {
-        point.copy(a).lerp(b, closest(a, b, body));
-        normal.set(point.x - body.x, point.y - level(body, point.y), point.z - body.z);
-        const radius = body.r + part.radius;
-        if (normal.lengthSq() >= radius * radius) continue;
-        const d = normal.length();
-        if (radius - d <= depth) continue;
-        direction.subVectors(point, socket);
-        if (d < 1e-6) normal.set(socket.x - body.x, 0, socket.z - body.z).normalize();
-        else normal.multiplyScalar(1 / d);
-        axis.crossVectors(direction, normal);
-        const leverage = axis.length();
-        if (leverage < 0.015) continue;
-        depth = radius - d;
-        aim.copy(axis).multiplyScalar(Math.min(0.21, (depth + 0.003) / leverage) / leverage);
+      const test = (link: Link, u: number) => {
+        nearestLink(start, stop, link, point, onLink);
+        normal.subVectors(point, onLink);
+        const r = link.r + part.radius + (link.name === 'surface' ? 0.001 : 0.006);
+        if (normal.lengthSq() >= r * r) return;
+        const d = normal.length(), need = (r - d) / u;
+        if (need <= depth) return;
+        if (d > 1e-6) normal.multiplyScalar(1 / d);
+        else normal.subVectors(socket, onLink).normalize();
+        depth = need;
+        correction(need + 0.002, supported);
+      };
+      for (let s = i < 20 ? 1 : steps; s <= steps; s++) {
+        const u = s / steps;
+        start.copy(old?.a ?? a).lerp(a, u);
+        stop.copy(old?.b ?? b).lerp(b, u);
+        for (const [actor, now] of links) {
+          const was = prior?.links.get(actor);
+          for (let n = 0; n < now.length; n++) {
+            const link = now[n];
+            if (i >= 22 && !supported) continue;
+            if (actor === j && (link.name === 'fore' + side || link.name === 'upper' + side
+              || (supported && (link.name === 'foreL' || link.name === 'upperL')))) continue;
+            if (s === steps) test(link, 1);
+            else if (was) {
+              swept.a.copy(was[n].a).lerp(link.a, u);
+              swept.b.copy(was[n].b).lerp(link.b, u);
+              swept.r = link.r;
+              test(swept, u);
+            }
+          }
+        }
+        if (s === steps) for (const link of volumes) test(link, 1);
+        if (depth) break;
       }
     }
     if (!depth) break;
-    const angle = aim.length();
-    aim.normalize().applyQuaternion(local);
-    q.premultiply(rotation.setFromAxisAngle(aim, angle));
-    project(q, left, limit);
+    apply(shoulder, elbow, left, limit);
+    if (!pre || supported) {
+      const r = elbow.quaternion;
+      // Recoil can otherwise pull the blade away on the very
+      // frame that paid the hit. Allow about 4 cm on that hand.
+      const follow = supported ? Math.min(0.42, dt * 25) : Math.min(paid ? 0.012 : 0.14, dt * 7);
+      q.rotateTowards(memory.pose, Math.max(0, q.angleTo(memory.pose) - follow));
+      r.rotateTowards(memory.hinge, Math.max(0, r.angleTo(memory.hinge) - follow));
+      project(q, left, limit);
+    }
   }
-  // A near-axial contact can ask for an unreachable displacement.
-  // Keep the long handle in reach of the second arm on the way out.
-  if (mesh.name === 'Maul') {
-    trial.copy(base).invert();
-    q.copy(trial.rotateTowards(q, 0.42));
+  // A correction on a long two-hand grip can itself outrun the
+  // incoming pose. Reapply the motor before fitting the lower hand.
+  if (supported && prior?.grip && vis && dt > 0) {
+    const load = arms.get(shoulder)!.load;
+    limitReach(j, mesh, left, dt, prior.grip, load, vis, true);
     project(q, left, limit);
+    memory.hand.copy((left ? j.handL : j.handR).quaternion);
   }
-  const memory = previous ?? { correction: new Quat(), pose: new Quat(), hinge: new Quat(), time, foldedAt: -Infinity };
-  if (fold) memory.foldedAt = time;
+  // Inverses of rotation quaternions assume unit length. Composing
+  // the two corrections across frames otherwise amplifies roundoff.
+  memory.correction.premultiply(base.premultiply(q)).normalize();
+  memory.pose.copy(q.normalize());
   memory.hinge.copy(elbow.quaternion);
-  memory.pose.copy(q);
-  memory.correction.copy(q).multiply(base);
-  memory.time = time;
-  if (!previous) carry.set(shoulder, memory);
+  endpoints(j, mesh, left, memory.palm, memory.end);
+  if (pre && !supported) return;
+  const props = parts.map(part => ({
+    a: new Vec3(part.a.x, part.a.y, part.a.z).applyMatrix4(mesh.matrixWorld),
+    b: new Vec3(part.b.x, part.b.y, part.b.z).applyMatrix4(mesh.matrixWorld),
+  }));
+  const grip = supported ? {
+    pose: memory.pose.clone(), hinge: memory.hinge.clone(), hand: memory.hand.clone(),
+    palm: memory.palm.clone(), end: memory.end.clone(),
+  } : undefined;
+  frames.set(shoulder, { time: memory.time, name: mesh.name, props, links, grip });
 }

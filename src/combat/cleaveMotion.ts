@@ -2,6 +2,7 @@
 // the edge and the hit. The attacker alone fits the travel to the ground.
 import { CLEAVE } from '../data/balance';
 import type { CutBody } from './cleaveProfile';
+import type { Joints } from '../entities/models/rig';
 import { PUSH, BRAKE } from '../entities/movement';
 import { clamp, smooth } from '../util';
 
@@ -60,6 +61,7 @@ export interface CleaveBeat {
   surface?: CutBody;
   /** Live body surfaces around both arms, including off-axis witnesses. */
   bodies?: CutBody[];
+  neighbours?: Joints[];
 }
 
 export function chooseMove(style: Style, form: number, turn: number, distance: number, retreat: boolean, from?: Finish): CleaveMove {

@@ -2114,7 +2114,7 @@ export class Player {
         this.chessQuiet = stillHands?.matches ? (chess ? 1 : 0)
           : Maths.clamp(this.chessQuiet + (chess ? owed / 0.85 : -owed / 1.05), 0, 1);
       }
-      const b = held ? this.incoming : null;
+      const b = this.sceneStep || this.scenePose || this.inScene ? null : this.incoming;
       this.model.animate({
         giantHands: this.giantHands,
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,

@@ -443,10 +443,13 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   }
   // If a foe closes all the way to the chest, give the next
   // windup a short settling step. Never counter a movement input.
-  const space = p.gear.twoHanded ? 1.26 : p.gear.weapon === 'Axe' ? 0.95 : 0;
+  const maul = p.gear.weapon === 'Maul';
+  const space = maul ? 1.5 : p.gear.twoHanded ? 1.26 : p.gear.weapon === 'Axe' ? (p.weaponStyle === 'dual' ? 1.16 : 0.95) : 0;
   const short = space - gapTo(p, foe);
-  if (short > 0 && !c.fired && !p.rooted && !p.dash && goal.lengthSq() < 0.001) {
-    const ease = clamp((c.fireAt - c.t) / 0.13, 0, 1);
+  // The Brute can walk through the checked head during recovery.
+  // Give ground after contact before folding the elbows past it.
+  if (short > 0 && (!c.fired || maul) && !p.rooted && !p.dash && goal.lengthSq() < 0.001) {
+    const ease = clamp((c.fired ? c.t - c.fireAt : c.fireAt - c.t) / 0.13, 0, 1);
     const back = Math.min(3.6, short * 7) * ease;
     goal.set(-x * back, 0, -z * back);
     return;
@@ -605,7 +608,8 @@ function bladeBlow(p: Vec3, contact: Contact, side: number): Blow {
   const d = Math.max(0.001, Math.hypot(x, z));
   // Blend the local contact tangent with the wider sweep through
   // this foe's lane. A turn round a cap can point almost straight up.
-  const slide = contact.slice > 0 ? side * 0.75 : contact.name === 'Axe' ? side * 0.36 : 0;
+  const slide = contact.slice > 0 ? side * 0.75 : contact.name === 'Axe' ? side * 0.36
+    : contact.name === 'Mace' ? side * 0.24 : 0;
   const dx = direction.x + (0.35 * x + slide * z) / d;
   const dz = direction.z + (0.35 * z - slide * x) / d;
   const span = Math.max(0.001, Math.hypot(dx, dz));
@@ -706,7 +710,9 @@ const skill: InstantSkill = {
         }
         nearby.length = 0;
         queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
-        action.cleave.bodies = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally)
+        const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally);
+        action.cleave.neighbours = witnesses.flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
+        action.cleave.bodies = witnesses
           .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
         nearby.length = 0;
         const turn = turns.get(player);

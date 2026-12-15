@@ -2,6 +2,8 @@
 
 Start with `npm run lab -- cleave --class warrior --showcase --weapon Sword --turns --gameview --canary`.
 Repeat with `--quarter --plain` to see the plants and handoffs without the trails or shake.
+For measurements alone add `--metrics`. This runs the same fight and inputs as `--plain`, including the final
+pose after both actors have moved, and skips picture readback and sound.
 
 <!-- sorted -->
 - `cleave.ts`: `lab cleave --motion --canary` checks straight combos and the Maul's miss. Read each physical blade
@@ -11,6 +13,15 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
   the pack, the Brute and the dropped combo link. For the turning finisher check the actual cast form,
   the pointed dummy and a contact for each payment. Swords and the Greataxe should sweep both dummies.
   A short axe or checked impact can catch only the new one. A later opener must never stand in for a miss.
+- `cleaveAnatomy.ts` checks equipped parts against posed head, torso and limb segments in the showcase.
+  Count each hand once a tick for overlaps deeper than 5 mm. The independent grid samples the links every
+  2 cm. At 60 Hz it also checks three interpolated poses per interval. At 0.25× the real poses already run
+  at 240 Hz, so use the pose columns there. The limb volumes approximate the body under armour.
+  Wrist and tip speed are measured in the chest frame so a pivot by itself does not read as an arm swing.
+  A canary places a prop through the middle of an arm, away from both joints. A Maul can meet the
+  Brute's leaning head or ribs out in front of the upright body. Check the visible head against his
+  pose before recoil at that contact. On a crossing finisher, follow the hand that paid the hit
+  back through the windup, including when the other shoulder led the turn.
 - `cleaveContacts.ts` samples both full sword segments against each live capsule every posed frame in the Sword
   showcase. A grid independent of the game's projection checks the spare hand and recovery too. The minimum
   gap during an interpolated frame can be negative even when both rendered poses are clear. Use `--quarter`

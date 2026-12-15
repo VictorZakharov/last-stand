@@ -19,6 +19,7 @@ export interface CleaveOptions {
   pictures: boolean;
   sequence: boolean;
   showcase: boolean;
+  metrics?: boolean;
   links: boolean;
   quarter: boolean;
   physics?: boolean;

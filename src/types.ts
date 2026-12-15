@@ -837,6 +837,8 @@ export interface Model {
   /** the weapons a strike is swinging this frame (none between strikes): what the swing's trail follows
    *  (fx/swingTrail.ts) */
   readonly swung?: readonly Blade[];
+  /** Final visual constraints that depend on other actors' completed poses. */
+  finishPose?(): void;
   /** through the eyes, the arm a swing keyed this frame (camera space, m; null when none did): what the lab holds the
    *  drawn arm to */
   readonly swingKeyed?: KeyedArm | null;

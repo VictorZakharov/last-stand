@@ -20,7 +20,10 @@ import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, should
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
 import { clearMace, meetMace } from './macePose';
-import { drawIn, skim } from './cleaveSurface';
+import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
+import { silhouette } from './cleaveBody';
+import type { CutBody } from '../../combat/cleaveProfile';
+import { syncCrowdUnder } from '../../engine/crowd';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTufts, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
@@ -1367,6 +1370,27 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let cutT = -9, cutFeet = CUT_LEFT;
   const cutR = new CutGrip(), cutL = new CutGrip();
   const paired = new PairedCut();
+  let closeBodies: { neighbours: (typeof j)[]; bodies: CutBody[]; dt: number } | undefined;
+  function finishPose(pre = false) {
+    if (!closeBodies || !held) return;
+    const { neighbours, bodies, dt } = closeBodies;
+    const links = new Map([[j, silhouette(j)]]);
+    for (const other of neighbours) {
+      syncCrowdUnder(other.root);
+      links.set(other, silhouette(other));
+    }
+    if (!pre || held.off != null) closeBodies = undefined;
+    // The contact on a crossing cut belongs to the hand that
+    // actually paid it. Only that hand holds the impact pose.
+    const drive = paired.dynamics;
+    const contact = !pre && drive?.loss && held.group.name === 'Sword' && offHeld?.group.name === 'Sword'
+      ? drive.lastSide : -1;
+    finishArm(j, held.group, false, links, bodies, dt, pre, contact === 0, handR.vis.quaternion);
+    if (offHeld) {
+      links.set(j, silhouette(j));
+      finishArm(j, offHeld.group, true, links, bodies, dt, pre, contact === 1);
+    }
+  }
   if (import.meta.env.DEV) root.userData.paired = paired;
   let pairEnd: ActionState | null = null;
   let wasPair = false;
@@ -2994,6 +3018,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   }
 
   function animate(st: AnimState): void {
+    closeBodies = undefined;
     const { t, dt } = st;
     resetPose(j);
     const move = st.move;
@@ -3297,6 +3322,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (a.cleave && !fp) {
         const intent = swords ? paired.plan(a.cleave, move) : a.cleave;
         cleavePose(j, intent, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
+        if (a.cleave.surface || (a.cleave.bodies?.length && !a.cleave.neighbours?.length)) braceLoad(j, t, !!offHeld);
         if (!a.cleave.sweep) {
           cutR.gather(pivotSpin, a.cleave.beat, two);
           if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
@@ -3887,6 +3913,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // When the crossed blades pass, let each forearm carry its own roll.
       const align = offHeld || held?.group.name === 'Mace' ? 0
         : smooth(ramp(a.cleave.beat, 0.35, 0.92)) * (1 - smooth(ramp(a.cleave.beat, 1.2, 1.75)));
+      if (!a.cleave.surface && (!a.cleave.bodies?.length || a.cleave.neighbours?.length)) {
+        if (held) weigh(j, cutR, held.group.name, t);
+        if (offHeld) weigh(j, cutL, offHeld.group.name, t, true);
+      }
       if (a.cleave.surface) meetMace(j, a.cleave, cutR);
       if (a.cleave.bodies) {
         if (held && offHeld) drawIn(j, cutR, held.group.name, a.cleave.bodies);
@@ -4585,7 +4615,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
 
     if (a?.cleave?.surface && st.dead < 0) clearMace(j, a.cleave, grip);
-    if (two && a?.cleave?.bodies && held && st.dead < 0) skim(j, held.group, a.cleave.bodies, t, dt);
+    if (two && a?.cleave?.bodies && held && st.dead < 0) {
+      const { neighbours = [], bodies } = a.cleave;
+      const fixed = bodies.length && !neighbours.length ? bodies : undefined;
+      skim(j, held.group, t, dt, handR.vis.quaternion, fixed);
+      if (!fixed) {
+        closeBodies = { neighbours, bodies, dt };
+        finishPose(true);
+      }
+    }
 
     // a two-hander: the left hand follows the grip wherever the right arm takes the weapon, and lets go
     // where it can't reach (a pose that flings the arms apart), the arm easing back to the pose's own
@@ -4869,10 +4907,18 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (held) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
       if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
       if (a.cleave.bodies) {
+        const { neighbours = [], bodies } = a.cleave;
+        // The solo Mace already tracks a specific point on the
+        // target with meetMace and clearMace. Keep that anchor.
+        const fixed = a.cleave.surface || (bodies.length && !neighbours.length) ? bodies : undefined;
         const pass = a.cleave.sweep;
         const fold = pass?.tight && pass.t > 0.96;
-        if (held && !two) skim(j, held.group, a.cleave.bodies, t, dt, false, fold);
-        if (offHeld) skim(j, offHeld.group, a.cleave.bodies, t, dt, true, fold);
+        if (held && !two) {
+          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold);
+          if (!fixed) closeBodies = { neighbours, bodies, dt };
+        }
+        if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold);
+        if (!two) finishPose(true);
       }
     }
     if (dt > 0) for (const f of furs) f.update(dt);
@@ -4882,7 +4928,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   }
 
   return {
-    root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, tip, palm, height: 2.05, setGear, dye,
+    root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, finishPose, tip, palm, height: 2.05, setGear, dye,
     ...heads,
     carried: [grip, gripL, shield],
     // A two-hander has its own pickup in the seat's hand stages.
