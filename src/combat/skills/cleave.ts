@@ -212,10 +212,10 @@ function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | u
     if (d + closing * step.end < distance) lo = d;
     else hi = d;
   }
-  // The lone Sword gives ground at the plant in swordRoom. Reserve
-  // just the time from first contact to the centre of its draw.
-  const lead = p.gear.weapon === 'Sword' && p.weaponStyle !== 'dual'
-    ? closing * (p.weaponStyle === 'oneHanded' && !p.eyes ? 0.055 : 0.16) : 0;
+  // A short approach can give ground at the plant. On a full run
+  // the Warrior needs the whole lead to meet a charging target.
+  const run = p.weaponStyle === 'oneHanded' && !p.eyes ? clamp((distance - 1.8) / 1.6, 0, 1) : 1;
+  const lead = p.gear.weapon === 'Sword' && p.weaponStyle !== 'dual' ? closing * (0.055 + 0.105 * run) : 0;
   return stride(Math.max(0, hi - lead), carry, top, load, wind);
 }
 
