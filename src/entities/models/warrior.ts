@@ -4774,7 +4774,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const grippedL = offHeld && !sheathed;
     if (punching && shoulderForward(true)) punchArm(true, body);
     else if (carry.steady) {
-      carry.seat();
+      carry.alignCase();
       carry.braceCase(handL, body);
     }
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
@@ -4861,7 +4861,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // it was first held, it lay the way the last drink left it, 70 degrees off, for that frame)
     flaskOut = damp(flaskOut, flaskWant, 16, dt); flask.visible = flaskOut > 0.02; flask.scale.setScalar(Math.max(0.02, flaskOut));
     // fists round whatever they hold; an empty hand hangs loosely curled
-    if (!carry.steady) carry.seat();
+    carry.seat();
     const along = (g: Node) => _hd.set(0, 1, 0).transformDirection(g.matrixWorld);
     // The pose sets the knuckle line. `closeFist` keeps it square to the forearm even on a slanted grip line.
     // (an empty hand hanging at his side is turned on its forearm so its palm lies along his thigh, as a man's hangs:

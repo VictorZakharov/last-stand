@@ -55,8 +55,14 @@ export class CarryAudit {
     if (draw >= 0.28 && draw < 0.59) {
       const palm = tube.worldToLocal(hands.L.vis.localToWorld(fistAxisLocal(hands.L, 0.038, new Vec3())));
       note('braceGap', Math.hypot(palm.x, palm.z) * 1000, 60);
-      const offset = tube.worldToLocal(grip.getWorldPosition(new Vec3()));
-      note('offAxis', Math.hypot(offset.x, offset.z) * 1000, 10);
+    }
+    if (draw < 0.59) {
+      // A late correction of the free shoulder used to pull the
+      // seated point out of the case for two frames after release.
+      const hilt = tube.worldToLocal(grip.getWorldPosition(new Vec3()));
+      const tip = tube.worldToLocal(grip.localToWorld(new Vec3(0, 1.07, 0)));
+      note('offAxis', 1000 * Math.max(Math.hypot(hilt.x, hilt.z), Math.hypot(tip.x, tip.z)), 5);
+      if (draw < 0.28) note('seated', 1000 * Math.abs(hilt.y + 0.135), 5);
     }
     let depth = 0, closest = '';
     const edge = grip.localToWorld(new Vec3(0, 0.14, 0));

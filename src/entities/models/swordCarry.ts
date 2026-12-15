@@ -245,20 +245,23 @@ export class SwordCarry {
     shoulder.updateMatrixWorld(true);
   }
 
-  // Up to contact the grip follows the belt. After contact only the
-  // fitted hand carries the prop. The left hand follows the actual lip.
+  // Once gripped, only the fitted arm carries the prop. Bring the
+  // case into line before the left hand reaches its actual lip.
+  alignCase() {
+    if (this.approach < 1 || this.open) return;
+    const { grip, tube } = this, hip = this.j.hips;
+    grip.getWorldPosition(this.point);
+    this.normal.set(0, 1, 0).transformDirection(grip.matrixWorld).applyQuaternion(hip.getWorldQuaternion(this.fit).invert());
+    this.along.set(0, 1, 0).applyQuaternion(tube.quaternion);
+    tube.quaternion.premultiply(this.turnWorld.setFromUnitVectors(this.along, this.normal));
+    tube.position.copy(hip.worldToLocal(this.point)).addScaledVector(this.normal, this.slide);
+  }
+
+  // With the hand open the belt owns the entire prop. The grip is a
+  // child of the wrist, so seat it after the skirt and shoulder pass.
   seat() {
-    if (!this.tube.visible || this.open) return;
+    if (!this.tube.visible || this.approach === 1) return;
     const { grip, j, tube } = this;
-    if (this.approach === 1) {
-      const hip = j.hips;
-      grip.getWorldPosition(this.point);
-      this.normal.set(0, 1, 0).transformDirection(grip.matrixWorld).applyQuaternion(hip.getWorldQuaternion(this.fit).invert());
-      this.along.set(0, 1, 0).applyQuaternion(tube.quaternion);
-      tube.quaternion.premultiply(this.turnWorld.setFromUnitVectors(this.along, this.normal));
-      tube.position.copy(hip.worldToLocal(this.point)).addScaledVector(this.normal, this.slide);
-      return;
-    }
     this.pinned = true;
     this.from.copy(grip.position);
     this.turn.copy(grip.quaternion);
