@@ -4,6 +4,14 @@
 // its door. Read by data/houses.ts with every other house's file in this folder.
 import type { House } from '../houses';
 
+declare module '../village' {
+  interface VillageUses { delivery: true }
+}
+
+// Inside the entrance's existing keep-clear area, beside the centre aisle.
+// Local Hall coordinates, shifted once with the room and its village objects.
+export const HOME_DELIVERY = { x: -.925, z: .98, scale: .78 };
+
 declare module '../houses' {
   interface RoomIds { records: true }
 }
@@ -48,6 +56,9 @@ export const HOUSE: House = {
   // (what it keeps is kept: studded and locked)
   door: 'studded',
   objects: ([rx, rz]) => [
+    { id: 'odoDelivery', use: 'delivery', at: [HOME_DELIVERY.x, HOME_DELIVERY.z], reach: 1.12,
+      stand: [HOME_DELIVERY.x + 1, HOME_DELIVERY.z], floor: 0, label: 1.12, tall: .75,
+      name: 'Furniture delivery', verb: 'Collect furniture', away: () => true },
     // (the great ledger on its lectern against the west wall, under the board of bests)
     { id: 'ledger', use: 'records', at: [LEDGER.x, LEDGER.z], reach: LEDGER.reach, stand: [...LEDGER.stand], label: 1.45, tall: 1.6,
       name: 'Great Ledger', verb: 'Read the records' },

@@ -2,11 +2,7 @@
 // stands in it to use. Read by data/houses.ts with every other house's file in this folder.
 import { boardObject } from '../../chess/villagers';
 import type { House } from '../houses';
-import { SHOP_DELIVERY, shopDecorObjects } from '../decor';
-
-declare module '../village' {
-  interface VillageUses { delivery: true }
-}
+import { shopDecorObjects } from '../decor';
 
 declare module '../houses' {
   interface RoomIds { merchant: true }
@@ -26,8 +22,5 @@ export const HOUSE: House = {
       tall: 2.0, name: 'Odo the Merchant', verb: 'Talk to Odo' },
     // (his curios on their stands, each bought for gear: data/decor.ts)
     ...shopDecorObjects(),
-    { id: 'odoDelivery', use: 'delivery', at: [SHOP_DELIVERY.x, SHOP_DELIVERY.z], reach: 1.3,
-      stand: [SHOP_DELIVERY.x + 1.1, SHOP_DELIVERY.z], label: 1.7,
-      tall: 1.55, name: 'Furniture delivery', verb: 'Collect furniture' },
   ],
 };

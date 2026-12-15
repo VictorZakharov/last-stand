@@ -36,8 +36,7 @@ import {
   type ArmsMats, type ShieldLook,
 } from '../shopArms';
 import { dressShopDecor } from '../shopDecor';
-import { SHOP_DELIVERY, SHOP_TABLE } from '../../data/decor';
-import { deliveryCases } from '../deliveryCases';
+import { SHOP_PACKING, SHOP_TABLE } from '../../data/decor';
 import { packingCrates } from '../packingCrates';
 
 on('roomShown', (room) => {
@@ -771,8 +770,8 @@ export function build(group: Node): Room {
   g.add(chest);
   settle(chest);
   b.obstacles.push({ x: 1.7, z: 2.0, r: 0.45, h: 0.5 });
-  const { x, z } = SHOP_DELIVERY;
-  deliveryCases(g, M, b, packingCrates(g));
+  const { x, z } = SHOP_PACKING;
+  packingCrates(g);
   b.obstacles.push({ x, z, r: 0.6, h: 1.0 });
   barrel(g, M, hx - 0.5, 0, hz - 0.5);
   barrel(g, M, hx - 1.15, 0, hz - 0.45);

@@ -1,12 +1,12 @@
-// Odo's ordinary stock when the pickup spot is empty. These stay closed, with rope
+// Odo's ordinary stock stays at the shop. These stay closed, with rope
 // pulls and a maker's stamp instead of the red straps and buckles of paid orders.
 import type { Node } from '../engine/api/index.ts';
-import { SHOP_DELIVERY } from '../data/decor';
+import { SHOP_PACKING } from '../data/decor';
 import { bar, bead, cord, disk, group, paint, soft } from './joineryKit';
 import { box, drum, keepApart } from './rooms';
 
 export function packingCrates(parent: Node) {
-  const pile = group(parent, SHOP_DELIVERY.x, .007, SHOP_DELIVERY.z);
+  const pile = group(parent, SHOP_PACKING.x, .007, SHOP_PACKING.z);
   pile.name = 'Shop packing crates';
   const p = paint();
   const strap = p.leather.clone();

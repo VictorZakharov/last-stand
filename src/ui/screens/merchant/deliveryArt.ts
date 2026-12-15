@@ -5,7 +5,7 @@ type Canvas = CanvasRenderingContext2D;
 export const NOTICE_HEIGHT = 88;
 const title: TextStyle = { face: 'display', size: 25, weight: 700, color: '#fff3d0' };
 const detail: TextStyle = { face: 'body', size: 21, weight: 500, color: '#ffd487' };
-const destination = 'Ready at Odo’s Wares';
+const destination = 'Ready at your Homestead';
 const textStart = 99;
 
 export function noticeWidth(item: string) {

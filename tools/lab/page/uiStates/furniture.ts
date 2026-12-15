@@ -1,4 +1,4 @@
-// Buy at Odo's counter, leave and come back, then use the delivery and the home editor.
+// Buy at Odo's counter, collect at the Homestead and use the home editor.
 import { drawnAt } from '../../../../src/ui/kit/press';
 import { wristAngles } from '../../../../src/entities/models/anatomy';
 import { recitalClock, spinetScore } from '../../../../src/game/recital';
@@ -543,7 +543,14 @@ const STATE: Steps = {
     const fail = (message: string) => found.problems.push(message);
     const saved = () => peekProfile(profile.classId, saveSlot())!;
     const counter = shopNow(), crates = villageObject('odoDelivery')!;
-    const visible = () => G.arena.rooms.merchant.group.getObjectByName('Furniture delivery')?.visible;
+    const stack = () => G.arena.rooms.records.group.getObjectByName('Furniture delivery')!;
+    const visible = () => stack().visible;
+    const blocked = () => G.arena.rooms.records.obstacles.some(o => Math.hypot(o.x - crates.at[0], o.z - crates.at[1]) < .001);
+    const checkDrop = () => {
+      const pos = stack().getWorldPosition(new Vec3());
+      if (!visible() || !blocked() || crates.away?.() || Math.hypot(pos.x - crates.at[0], pos.z - crates.at[1]) > .001)
+        fail('Homestead cases, footprint and pickup did not agree');
+    };
     try {
       if (innerWidth === 1152 && innerHeight === 648) {
         await workshop(lab);
@@ -633,11 +640,13 @@ const STATE: Steps = {
       if (el('.db-card .db-tag b').textContent !== '0:01') fail('Odo did not show one second remaining');
       if (film) pictures.push(await lab.screen('last-second'));
       await click('.db-list-close');
-      await standAt(lab, ...crates.stand, -2.32);
-      if (visible() || !crates.away?.() || ordersOf(profile).trestle === 0) fail('Early delivery');
+      const shop = G.arena.rooms.merchant.group;
+      if (crates.room !== 'records' || shop.getObjectByName('Furniture delivery') || !shop.getObjectByName('Shop packing crates')?.visible)
+        fail('Wrong destination or missing ordinary shop stock');
+      if (!crates.away?.() || ordersOf(profile).trestle === 0) fail('Early delivery');
       if (directions) {
         const street = async (first: boolean) => {
-          const { x, z, facing } = houseDoor('merchant');
+          const { x, z, facing } = houseDoor('records');
           const approach = (distance: number, height: number) => new Vec3(x + distance * Math.sin(facing), height,
             z + distance * Math.cos(facing));
           const spot = approach(4.2, 0);
@@ -654,10 +663,11 @@ const STATE: Steps = {
         };
         await goOut(lab);
         await street(true);
-        await goInto(lab, 'merchant');
-        await standAt(lab, 0, 1.9, -1.57);
+        await goInto(lab, 'records');
+        checkDrop();
+        await standAt(lab, 1.18, crates.at[1] + .65, -1.57);
         if (!deliveryMark().includes('crates')) fail('No first directions inside');
-        pictures.push(await lab.screen('first-shop'));
+        pictures.push(await lab.screen('first-home'));
         await standAt(lab, ...crates.stand, -2.32);
         await lab.step(1, () => ({ keys: ['e'] }));
         await lab.step(6);
@@ -675,16 +685,19 @@ const STATE: Steps = {
           pictures.push(await lab.screen('delivery-return'));
         }
         await street(false);
-        await goInto(lab, 'merchant');
-        await standAt(lab, 0, 1.9, -1.57);
+        await goInto(lab, 'records');
+        checkDrop();
+        await standAt(lab, 1.18, crates.at[1] + .65, -1.57);
         if (deliveryMark() || !visible()) fail('Later delivery marker or missing case');
-        pictures.push(await lab.screen('later-shop'));
+        pictures.push(await lab.screen('later-home'));
         if (innerWidth === 1152) {
           await standAt(lab, ...crates.stand, -2.32);
           await lab.step(1, () => ({ keys: ['e'] }));
           await lab.step(6);
           if (visible() || deliveryNoticeShown() || saved().furnitureOrders?.beacon !== 0) fail('Reminder after pickup');
-          const [x, z] = crates.at;
+          if (blocked()) fail('Invisible obstacle after pickup');
+          await goInto(lab, 'merchant');
+          const { x, z } = shop.getObjectByName('Shop packing crates')!.getWorldPosition(new Vec3());
           await standAt(lab, 1.1, -.6, -1.57);
           for (const [i, a] of [0, -.86, 1.15].entries()) {
             stageCamera({ pos: new Vec3(x + 2.1 * Math.cos(a), 1.7, z + 2.1 * Math.sin(a)),
@@ -696,9 +709,12 @@ const STATE: Steps = {
         }
         return found;
       }
+      await goInto(lab, 'records');
+      if (visible() || blocked() || !crates.away?.()) fail('Cases before the five-minute deadline');
+      await standAt(lab, ...crates.stand, -Math.PI / 2);
       if (arrival) {
         pictures.push(await lab.screen('pickup-wide'));
-        await standAt(lab, .7, -.5, -1.8);
+        await standAt(lab, 1.52, 9.68, -1.8);
         await lab.reduceMotion(false);
         const [cx, cz] = crates.at;
         stageCamera({ pos: new Vec3(cx + 2.5, 1.98, cz - 1.36), look: new Vec3(cx, .92, cz), fov: 43 }, true);
@@ -707,13 +723,14 @@ const STATE: Steps = {
         for (let i = 0; i < 60; i++) {
           if (i === 0 || i === 30) holdShopClock(counter + DELIVERY_MS + (i ? 20000 : 0));
           await lab.step(3);
-          const crate = G.arena.rooms.merchant.group.getObjectByName('Consignment ' + (i < 30 ? 1 : 2))!;
+          const crate = stack().getObjectByName('Consignment ' + (i < 30 ? 1 : 2))!;
           const base = i < 30 ? 0 : .75;
           if (i % 30 === 4 && crate.position.y < base + .24) fail('No falling crate');
           if (i % 30 === 26 && Math.abs(crate.position.y - base) > .001) fail('Crate did not settle');
           pictures.push(await lab.screenNow('stack-' + String(i).padStart(2, '0')));
         }
-        const pile = G.arena.rooms.merchant.group.getObjectByName('Furniture delivery')!;
+        checkDrop();
+        const pile = stack();
         if (pile.children.filter(n => n.visible).length !== 2) fail('Two orders did not stack');
         stageCamera(null, true);
         await standAt(lab, ...crates.stand, -2.32);
@@ -732,7 +749,7 @@ const STATE: Steps = {
           if (i === 17 && pile.getObjectByName('Delivery lid 1')!.rotation.z > .01) fail('Opened through a crate');
           pictures.push(await lab.screenNow('opening-' + String(i).padStart(2, '0')));
         }
-        if (unpacking || visible() || deliveryWanted() || deliveryNoticeShown()) fail('Stale collection');
+        if (unpacking || visible() || blocked() || deliveryWanted() || deliveryNoticeShown()) fail('Stale collection');
         stageCamera(null, true);
         await lab.reduceMotion(true);
         await lab.step(6);
@@ -741,20 +758,26 @@ const STATE: Steps = {
       }
       holdShopClock(counter + DELIVERY_MS);
       await lab.step(8);
-      if (!visible() || crates.away?.() || ordersOf(profile).trestle === 0) fail('Missing cases or automatic pickup');
+      checkDrop();
+      if (ordersOf(profile).trestle === 0) fail('Missing cases or automatic pickup');
       await lab.step(45);
       pictures.push(await lab.screen('furniture-crates'));
       await lab.step(1, () => ({ keys: ['e'] }));
       await lab.step(5);
-      if (saved().furnitureOrders?.trestle !== 0 || visible() || !crates.away?.()) {
+      if (saved().furnitureOrders?.trestle !== 0 || visible() || blocked() || !crates.away?.()) {
         fail('E at the delivery failed to put away the crates and grant the order');
         return found;
       }
       if (ordersOf(profile).beacon === 0) fail('The second order was granted early');
       await goOut(lab);
-      holdShopClock(counter + DELIVERY_MS + 20000);
       await goInto(lab, 'merchant');
-      await standAt(lab, ...crates.stand, -2.32);
+      holdShopClock(counter + DELIVERY_MS + 20000);
+      await lab.step(6);
+      if (!crates.away?.() || visible() || blocked() || !shop.getObjectByName('Shop packing crates')?.visible)
+        fail('Ready order changed Odo’s stock or offered pickup at the shop');
+      await goInto(lab, 'home');
+      checkDrop();
+      await standAt(lab, ...crates.stand, -Math.PI / 2);
       if (!visible() || crates.away?.()) fail('Second order missing on return');
       await lab.step(1, () => ({ keys: ['e'] }));
       await lab.step(4);

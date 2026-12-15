@@ -12,6 +12,7 @@ import { trophyCardOf, watchTrophies } from '../../ui/trophyCard';
 import { artifactCardOf, medallionCardOf } from '../../ui/artifactCard';
 import { buildRoomParchment } from '../parchments';
 import { movable } from '../furniture';
+import { deliveryCases } from '../deliveryCases';
 import { buildWarTable } from '../warTable';
 import { recordsDesk } from '../recordsDesk';
 import { circletPlaced, placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
@@ -431,6 +432,7 @@ const CREST = { wide: 0.76, high: 0.52, foot: 2.45 };
  *  the village's crest between the house's banners. */
 export function build(group: Node): Room {
   const id: RoomId = 'records', b = begin(id, group, 917), { g, M, obstacles, rng } = b;
+  deliveryCases(b);
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
   // --- the side walls' back halves: trophies, a light between each side's two; the trophy cabinet on the east wall ---
   const west = onWall(g, id, 'west');

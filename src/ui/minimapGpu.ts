@@ -575,7 +575,7 @@ export class MinimapGpu {
 
     // The hand-in marker: a gold ring and dot at the library's door while the hunt waits on Hollis (#1186), or the
     // war table's challenges' reward does (game/challengeReward.ts).
-    const markDoor = (id: 'library' | 'merchant') => {
+    const markDoor = (id: 'library' | 'records') => {
       const door = houseDoor(id);
       const mx = (door.x - this.middleX) * S;
       const mz = (door.z - this.middleZ) * S;
@@ -591,7 +591,7 @@ export class MinimapGpu {
       }
     };
     if (!inRun && (hollisHasGift() || hollisAwaits(trialsStarted()))) markDoor('library');
-    if (!inRun && deliveryWanted()) markDoor('merchant');
+    if (!inRun && deliveryWanted()) markDoor('records');
 
     // Co-op pings (also updates each ping's `s.map` screen coordinate for `pingsOnScreen()`).
     const active = activeMapPings(S, yaw, REF_W, this.middleX, this.middleZ);

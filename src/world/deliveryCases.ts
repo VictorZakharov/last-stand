@@ -1,15 +1,16 @@
-// A consignment by the west jamb. Three sizes share the same reserved floor area.
+// A consignment just inside the Homestead. Three sizes share the same reserved floor area.
 // Further orders travel packed together. The pickup prompt gives the exact count.
 import { LitMaterial, Node, Vec3 } from '../engine/api/index.ts';
-import { SHOP_DELIVERY } from '../data/decor';
+import { HOME_DELIVERY } from '../data/houses/records';
+import { roomAt } from '../data/houses';
 import { AHEAD } from '../engine/pipelinesAside';
 import { consignment } from '../core/sounds/consignment';
 import { bead, disk, group, hoop, paint, panel, soft } from './joineryKit';
 import { col, particles } from '../fx/particles';
-import { box, drum, keepApart, type Build, type Mats } from './rooms';
+import { box, drum, keepApart, type Build, type Mats, type Room } from './rooms';
 
 const sizes = [[.96, .72, 1.13, -.035], [.85, .57, .98, .065], [.72, .46, .79, -.08]];
-let present: ((count: number, pending: boolean, animate: boolean) => void) | undefined;
+let present: ((room: Room, count: number, animate: boolean) => void) | undefined;
 let unpack: (() => void) | undefined;
 let cancel: (() => void) | undefined;
 export function leaveShipment() { cancel?.(); }
@@ -21,8 +22,8 @@ const ease = (t: number) => {
 };
 export const UNPACK_SECONDS = 1.54;
 
-export function showShipment(count: number, pending: boolean, animate: boolean) {
-  present?.(count, pending, animate);
+export function showShipment(room: Room, count: number, animate: boolean) {
+  present?.(room, count, animate);
 }
 
 function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, index: number) {
@@ -132,10 +133,16 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
   return { hinge, parcel, clasps, rest: parcel.position.y };
 }
 
-export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
+export function deliveryCases({ g, M: m, updaters }: Build) {
   const stack = new Node();
   stack.name = 'Furniture delivery';
-  stack.position.set(SHOP_DELIVERY.x, 0, SHOP_DELIVERY.z);
+  const { x, z, scale } = HOME_DELIVERY;
+  stack.position.set(x, 0, z);
+  stack.scale.setScalar(scale);
+  // The joined room's walker caches by obstacle-array identity. Never leave
+  // a solid footprint when the last crate is gone, including on a visit.
+  const foot = { x, z: z + roomAt('records'), r: .38, h: 0, aloft: false };
+  let active: Room | undefined;
   g.add(stack);
   stack.visible = false;
   const hide = paint().leather.clone();
@@ -159,7 +166,7 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
   });
   keepApart(stack);
   let levels = 0, opening = -1, elapsed = 0;
-  let queued: [number, boolean, boolean] = [0, false, false];
+  let queued: [number, boolean] = [0, false];
   function begin(i: number) {
     opening = i;
     elapsed = 0;
@@ -179,16 +186,21 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
     begin(levels - 1);
   };
   cancel = () => {
-    if (opening < 0) return;
+    if (!active) return;
     opening = -1;
-    levels = 0;
     unpacking = false;
-    present?.(0, false, false);
+    present?.(active, 0, false);
   };
-  present = (count, pending, animate) => {
-    if (opening >= 0) { queued = [count, pending, animate]; return; }
+  present = (room, count, animate) => {
+    if (opening >= 0) { queued = [count, animate]; return; }
     const next = Math.min(cases.length, count);
-    packing.visible = !next && !pending;
+    if (next === levels) return;
+    if (!next) room.obstacles = room.obstacles.filter(o => o !== foot);
+    else {
+      foot.h = (cases[next - 1].y + sizes[next - 1][1]) * scale;
+      if (!levels) room.obstacles = [...room.obstacles, foot];
+    }
+    active = next ? room : undefined;
     stack.visible = next > 0;
     for (const [i, part] of cases.entries()) {
       if (i < levels && i < next) continue;
@@ -208,7 +220,7 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
     AHEAD.propsRev++;
   };
   const p = new Vec3();
-  b.updaters.push(dt => {
+  updaters.push(dt => {
     if (!stack.visible) return;
     if (opening >= 0) {
       const { node, hinge, clasps, parcel, rest, y } = cases[opening];
@@ -238,8 +250,10 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
         else {
           opening = -1;
           unpacking = false;
-          levels = 0;
-          present?.(...queued);
+          // Reset the previous stack even if a new order arrived mid-opening.
+          const room = active!;
+          present?.(room, 0, false);
+          if (queued[0]) present?.(room, ...queued);
         }
       }
       return;

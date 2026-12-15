@@ -214,7 +214,7 @@ export interface ShopSpotDef {
  *  counter, seems too cluttered so close to entry") */
 export const SHOP_TABLE = { x: -1.75, z: -0.4, top: 0.797 };
 /** Left of the shop entrance, clear of both chess chairs and the path to the display table. */
-export const SHOP_DELIVERY = { x: -1.4, z: 1.48 };
+export const SHOP_PACKING = { x: -1.4, z: 1.48 };
 /** the hero's place to buy before the table (m off its front edge, on the door's side, where the tag faces) */
 const TABLE_BEFORE = 0.5;
 /** the grand plinth on the shop's floor, a stone block with a cap, and a plain piece's stand, slimmer and taller so a

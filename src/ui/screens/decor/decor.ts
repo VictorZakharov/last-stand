@@ -56,7 +56,7 @@ function delivery(id: Design): string {
   if (at === undefined) return '';
   if (!at) return 'Owned';
   const seconds = Math.ceil((at - shopNow()) / 1000);
-  return seconds <= 0 ? 'Ready at crates' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  return seconds <= 0 ? 'Ready at home' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 /** whether the piece shown is bought, and the stash's pieces picked to give */
 let bought = false;
@@ -147,7 +147,7 @@ function renderList(): void {
   }
   const shows = furniture ? offered : shopShows();
   $('#decor-buy .db-list').setAttribute('aria-label', furniture ? 'Furniture' : "Today's curios");
-  $('#decor-buy .db-sub').textContent = furniture ? 'Made to order   ·   Collect at the shop in five minutes' : "Today's pieces, set out about his shop.";
+  $('#decor-buy .db-sub').textContent = furniture ? 'Delivered to your Homestead in five minutes' : "Today's pieces, set out about his shop.";
   for (const item of document.querySelectorAll('#decor-buy .db-pages')) item.classList.toggle('hidden', !furniture || !small.matches);
   $('#decor-buy .db-pages.db-count').textContent = (page + 1) + ' / ' + pages;
   drawn = shows.join();
@@ -222,11 +222,11 @@ function renderRestock(): void {
     if (id && isDesign(id) && bought) {
       const state = delivery(id);
       const time = $('#decor-buy .db-time');
-      const label = state === 'Owned' ? 'Collected' : state === 'Ready at crates' ? 'Ready' : state;
+      const label = state === 'Owned' ? 'Collected' : state === 'Ready at home' ? 'Ready' : state;
       if (time.textContent !== label) time.textContent = label;
       const note = state === 'Owned' ? 'Place it at home with Arrange Home → Furnish.'
-        : state === 'Ready at crates' ? 'Collect your order from the crates to the left as you enter.'
-          : 'Order placed. Return for the brass-bound crates by the shop door.';
+        : state === 'Ready at home' ? 'Open the crates just inside your Homestead, on the left.'
+          : 'Order placed. Look just inside your Homestead door.';
       const said = $('#decor-buy .db-said');
       if (said.textContent !== note) said.textContent = note;
     }
@@ -240,7 +240,7 @@ function renderRestock(): void {
     }
   }
   const words = furniture ? view === 'list' ? newLotIn(msToNewLot(), 'furniture')
-    : bought ? 'Order receipt' : 'Made to order   ·   Ready in five minutes' : newLotIn(msToNewLot());
+    : bought ? 'Order receipt' : 'Home delivery   ·   Five minutes' : newLotIn(msToNewLot());
   const line = $('#decor-buy .db-restock');
   if (line.textContent !== words) line.textContent = words;
 }

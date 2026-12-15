@@ -4,7 +4,7 @@
 // (ui/villageMap.ts reads `partnersByHouse`). Read from the room each partner's state says (net/session.ts
 // `partnersInHouses`): nothing new is sent.
 import { G } from '../state';
-import { HOUSES, ROOM_IDS, houseDoor, type RoomId } from '../data/houses';
+import { HOUSES, ROOM_IDS, houseDoor, sameScene, type RoomId } from '../data/houses';
 import { COTTAGES } from '../data/village';
 import { Vec3 } from '../engine/api/index.ts';
 import { hollisGiftAction, hollisHasGift } from '../game/challengeReward';
@@ -103,12 +103,12 @@ export function pointToDelivery(first: boolean) { firstDelivery = first; }
 function deliveryAt() {
   if (!firstDelivery || G.mode !== 'menu') return null;
   if (outside()) {
-    const door = houseDoor('merchant');
+    const door = houseDoor('records');
     return visibleSign(door.x, groundHeight(door.x, door.z), door.z,
-      3.05 * (COTTAGES[HOUSES.merchant.cottage ?? -1]?.size ?? 1));
+      2.87 * (COTTAGES[HOUSES.records.cottage ?? -1]?.size ?? 1));
   }
-  if (G.arena.room !== 'merchant') return null;
   const cases = villageObject('odoDelivery')!;
+  if (!sameScene(G.arena.room, 'records') || cases.away?.()) return null;
   const [x, z] = cases.at;
   // Give the nearby E prompt its place, also on subsequent deliveries.
   if (Math.hypot(G.player.pos.x - x, G.player.pos.z - z) <= cases.reach) return null;
@@ -171,14 +171,14 @@ export function updateHouseMarks(): void {
     if (says) m.label.show(textArt(says, { ...ALLY_NAME, size: 14, weight: 700 }));
   }
   updateSealedDoorMark();
-  const guide = firstDelivery && (outside() || G.arena.room === 'merchant')
+  const guide = firstDelivery && (outside() || (sameScene(G.arena.room, 'records') && !villageObject('odoDelivery')!.away?.()))
     ? outside() ? 'Collect your furniture' : 'Open the crates' : '';
   if (guide !== deliveryText) {
     deliveryText = guide;
     if (guide) {
       delivery ??= anchorLabel(ORDER.marker, deliveryAt, 'fade');
       delivery.scale = .9;
-      delivery.show(giftSign(guide, outside() ? 'Odo’s Wares' : 'Delivery'));
+      delivery.show(giftSign(guide, outside() ? 'Homestead' : 'Delivery'));
     }
   }
   handIn ??= anchorLabel(ORDER.marker, handInAt, 'fade');
