@@ -15,9 +15,10 @@
 // their places whatever it shows: the stash's area is three rows tall however many pieces, and Buy keeps its room once
 // bought.
 import { closedFrom, villageObject } from '../../../game/village';
-import { shopNow, msToNewLot, shopShows, soldFrom } from '../../../game/decorShop';
+import { shopDay, shopNow, msToNewLot, shopShows, soldFrom } from '../../../game/decorShop';
 import { DECOR, FAR_OVER, newLotIn, rarityCount, type DecorId } from '../../../data/decor';
-import { designs, isDesign, CATALOGUE, type Design, type Orders } from '../../../data/joinery';
+import { categories, furnitureLot } from '../../../data/furnitureLot';
+import { isDesign, CATALOGUE, type Design, type Orders } from '../../../data/joinery';
 import { buyDecor, curioWorth, payableFor, offerFor, orderFurniture, ordersOf, worthOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
@@ -44,8 +45,10 @@ const goods = (id: Ware) => isDesign(id) ? CATALOGUE[id] : DECOR[id];
 let open: { spot: number; id: Ware } | null = null;
 let furniture = false, page = 0, nextTick = 0;
 let orders: Orders = {};
-const pageSize = 3;
-const pages = Math.ceil(designs.length / pageSize);
+const pages = categories.length;
+const small = window.matchMedia('(max-width: 600px), (max-height: 520px)');
+let offered: Design[] = [], day = -1;
+function rangeOf(spot: number) { return small.matches ? page : spot % pages; }
 
 function delivery(id: Design): string {
   const at = orders[id];
@@ -101,10 +104,17 @@ function card(spot: number, id: Ware): HTMLElement {
   const b = document.createElement('button');
   b.className = 'db-card';
   b.dataset.spot = String(spot);
+  if (isDesign(id)) b.dataset.design = id;
   b.setAttribute('role', 'listitem');
   b.style.setProperty('--rc', rarityOf(goods(id).cost[1]).color);
   b.innerHTML = '<span class="db-cpic"></span><span class="db-cname"></span>'
     + '<span class="db-tag"><i class="db-gem" aria-hidden="true"></i><b></b></span>';
+  if (furniture && (small.matches || spot < pages)) {
+    const kind = document.createElement('span');
+    kind.className = 'db-kind';
+    kind.textContent = categories[rangeOf(spot)];
+    b.prepend(kind);
+  }
   picture($('.db-cpic', b), id);
   $('.db-cname', b).textContent = goods(id).name;
   priceTag($('.db-tag', b), id);
@@ -127,11 +137,15 @@ function autoFill(): void {
 /** The list drawn: a card for each piece still on his spots, or the day's sold out said. */
 function renderList(): void {
   $('#decor-buy').classList.toggle('db-furniture', furniture);
-  const shows = furniture ? designs.slice(page * pageSize, (page + 1) * pageSize) : shopShows();
+  if (furniture) {
+    day = shopDay();
+    offered = furnitureLot(day).filter((_, i) => !small.matches || i % pages === page);
+  }
+  const shows = furniture ? offered : shopShows();
   $('#decor-buy .db-list').setAttribute('aria-label', furniture ? 'Furniture' : "Today's curios");
-  $('#decor-buy .db-sub').textContent = furniture ? 'Made to order · One of each per home' : "Today's pieces, set out about his shop.";
-  for (const item of document.querySelectorAll('#decor-buy .db-pages')) item.classList.toggle('hidden', !furniture);
-  $('#decor-buy .db-count').textContent = (page + 1) + ' / ' + pages;
+  $('#decor-buy .db-sub').textContent = furniture ? 'Ten designs daily · Five minutes to delivery' : "Today's pieces, set out about his shop.";
+  for (const item of document.querySelectorAll('#decor-buy .db-pages')) item.classList.toggle('hidden', !furniture || !small.matches);
+  $('#decor-buy .db-pages.db-count').textContent = (page + 1) + ' / ' + pages;
   drawn = shows.join();
   const cards = shows.map((id, spot) => (id ? card(spot, id) : null)).filter((b): b is HTMLElement => !!b);
   $('#decor-buy .db-cards').replaceChildren(...cards);
@@ -162,7 +176,7 @@ function render(): void {
   list.classList.toggle('empty', !bought && !stash.length);
   const pay = stash.filter((it) => given.has(it.id));
   const value = worthOf(pay);
-  $('#decor-buy .db-count').textContent = pay.length ? `(${pay.length} ${pay.length === 1 ? 'piece' : 'pieces'}, `
+  $('#decor-buy .db-one .db-count').textContent = pay.length ? `(${pay.length} ${pay.length === 1 ? 'piece' : 'pieces'}, `
     + `value ${shown(value)})` : '';
   const enough = pay.length > 0 && value >= def.price - 1e-6;
   const need = $('#decor-buy .db-need');
@@ -203,7 +217,7 @@ function renderRestock(): void {
       if (said.textContent !== note) said.textContent = note;
     }
     if (view === 'list') for (const card of document.querySelectorAll<HTMLElement>('#decor-buy .db-card')) {
-      const item = designs[page * pageSize + Number(card.dataset.spot)];
+      const item = offered[Number(card.dataset.spot)];
       const tag = $('b', card), state = delivery(item);
       if (state && tag.textContent !== state) {
         tag.textContent = state;
@@ -211,7 +225,8 @@ function renderRestock(): void {
       }
     }
   }
-  const words = furniture ? '5 min delivery · Collect crates by the shop door' : newLotIn(msToNewLot());
+  const words = furniture ? view === 'list' ? newLotIn(msToNewLot(), 'furniture')
+    : '5 min delivery · Collect crates by the shop door' : newLotIn(msToNewLot());
   const line = $('#decor-buy .db-restock');
   if (line.textContent !== words) line.textContent = words;
 }
@@ -229,7 +244,7 @@ function showPage(): void {
 
 /** Spot `spot`'s piece shown to buy (none there: the list), the least that pays picked. */
 function showOne(spot: number): void {
-  const id = furniture ? designs[page * pageSize + spot] : shopShows()[spot];
+  const id = furniture ? offered[spot] : shopShows()[spot];
   if (!id) {
     showCurioList();
     return;
@@ -248,7 +263,7 @@ function showOne(spot: number): void {
   render();
 }
 
-/** Furniture has its own permanent catalogue, independent of the day's curio rotation. */
+/** The same shop day as curios, including when visiting the host. */
 export function showFurnitureList(next = 0): void {
   furniture = true;
   page = next;
@@ -301,7 +316,8 @@ function buy(): void {
   if (!open || bought) return;
   const id = open.id;
   if (isDesign(id)) {
-    if (!orderFurniture(G.profile, id, [...given], shopNow())) return;
+    if (day !== shopDay()) { showFurnitureList(page); return; }
+    if (!orderFurniture(G.profile, id, [...given], shopNow(), day)) return;
     orders = ordersOf(G.profile);
     scrollToTop($('.mc-box'));
   } else {
@@ -324,6 +340,9 @@ dialog({ open: decorCardOpen, close: () => closeBox() });
 // (a screen of its own, started by ui/screens.ts: Leave or Done puts it away)
 screen({
   init() {
+    small.addEventListener('change', () => {
+      if (furniture && decorCardOpen() && view === 'list') renderList();
+    });
     for (const tab of document.querySelectorAll<HTMLElement>('#merchant .mc-tab')) {
       tab.onclick = () => {
         sfx.click();
@@ -358,7 +377,10 @@ screen({
   frame() {
     if (!decorCardOpen()) return;
     if (!furniture || shopNow() >= nextTick) renderRestock();
-    if (furniture) return;
+    if (furniture) {
+      if (day !== shopDay() && (view === 'list' || !bought)) showFurnitureList(0);
+      return;
+    }
     const shows = shopShows();
     if (view === 'list' && shows.join() !== drawn) renderList();
     else if (view === 'one' && open && !bought && shows[open.spot] !== open.id) showCurioList();

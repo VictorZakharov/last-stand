@@ -1,5 +1,5 @@
 // Odo commissions one of each design per Homestead. The price is paid in carried gear like a curio.
-import { CURIO_WORTH, type DecorId } from './decor';
+import { HOME_LOFT, CURIO_WORTH, type DecorId } from './decor';
 
 export const DELIVERY_MS = 5 * 60 * 1000;
 export const TABLETOPS = ['Bare', 'Field notes', 'Wildflowers', 'Star dial'] as const;
@@ -13,10 +13,13 @@ export const FINISHES = {
 export type Finish = keyof typeof FINISHES;
 export type Palette = Partial<Record<Finish, number>>;
 
-function piece(name: string, line: string, w: number, d: number, count: number, rarity: 'magic' | 'rare' | 'epic', top = 0) {
-  return { name, line, w, d, cost: [count, rarity] as const, price: count * CURIO_WORTH[rarity], top,
+function piece(name: string, line: string, w: number, d: number, count: number, rarity: 'magic' | 'rare' | 'epic', top = 0, rug = false) {
+  return { name, line, w, d, cost: [count, rarity] as const, price: count * CURIO_WORTH[rarity], top, rug,
     x: 0, z: 0, store: true, ordered: true };
 }
+
+const bed = HOME_LOFT.bed;
+const bedW = bed.x1 - bed.x0, bedD = bed.z1 - bed.z0;
 
 export const CATALOGUE = {
   trestle: piece('Harvest table', 'Rustic · Pegged oak trestles, breadboard ends and a woven runner.', 1.68, .86, 3, 'magic', .82),
@@ -61,6 +64,15 @@ export const CATALOGUE = {
   rose: piece('Rose trellis', 'Garden · Crimson climbing roses on an arched lattice in a stone trough.', 1.32, 0.56, 3, 'rare'),
   lantern: piece('Firefly lantern', 'Garden · A little constellation of lights in a pierced copper pagoda.', 0.83, 0.83, 3, 'epic'),
   chaise: piece('Peacock chaise', 'Salon · Teal upholstery with a silk cushion and a fringed throw.', 1.87, 0.78, 4, 'rare'),
+  garnetWeave: piece('Garnet carpet', 'A knotted ruby field with ivory vines, gilt rosettes and a central star.', 2.8, 1.86, 3, 'rare', 0, true),
+  reedWeave: piece('Reed runner', 'Three lozenges in a trail of willow leaves. Narrow enough for the loft.', 1.7, .6, 2, 'magic', 0, true),
+  nightWeave: piece('Midnight carpet', 'An indigo garden of gilded stars, pale petals and woven borders.', 2.16, 1.44, 3, 'epic', 0, true),
+  briarBed: piece('Briar bed', 'Tufted wine velvet, a walnut crest and a quilt of garnet stars.', bedW, bedD, 4, 'epic'),
+  willowBed: piece('Willow bed', 'Honey oak spindles, leaf-green linen and a handwoven coverlet.', bedW, bedD, 3, 'rare'),
+  moonBed: piece('Moonrise bed', 'An arched iron headboard, brass moons and a blue silk quilt.', bedW, bedD, 3, 'epic'),
+  posyTable: piece('Posy table', 'An embroidered round top and a turned oak stem for a narrow corner.', .51, .51, 2, 'magic', .61),
+  pearlTable: piece('Pearl table', 'A small marble top, a deep drawer and a brass drop pull.', .56, .44, 2, 'rare', .62),
+  starTable: piece('Star table', 'An octagonal tray with a compass rose and an openwork brass base.', .52, .52, 2, 'epic', .64),
 } satisfies Record<string, ReturnType<typeof piece>> & Partial<Record<DecorId, never>>;
 export type Design = keyof typeof CATALOGUE;
 export const designs = Object.keys(CATALOGUE) as Design[];

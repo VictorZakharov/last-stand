@@ -458,7 +458,9 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     const model: Shown = yield* timedSteps(`${next}: its model built`, modelOf(next));
     yield;
     root = model.root;
-    ({ scene, camera } = piece(`${next}: staged and framed`, () => staged(model)));
+    // Furniture elevations face the buyer. Oblique lighting still reveals the relief.
+    const furniture = isCurio(next) && isDesign(next.slice('curio:'.length));
+    ({ scene, camera } = piece(`${next}: staged and framed`, () => staged(model, furniture ? 0 : undefined)));
   }
   yield* handedOver(next, root);
   return { id: next, root, scene, camera, speech, fov: camera.fov, center: !isFolk(next), tries: 0 };

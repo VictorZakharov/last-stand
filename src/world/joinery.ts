@@ -14,8 +14,10 @@ import { cart, cellar, fountain, hutch, mosaic, music } from './joineryHearth';
 import { armour, rack, reliquary } from './joineryHall';
 import { chart, loom, orrery as celestial, ship, spinet, wheel } from './joineryWorkshop';
 import { chaise, kettle, lantern, oven, pantry, rose } from './joineryCourt';
+import { loftPieces } from './joineryLoft';
 
 const makers = {
+  ...loftPieces,
   trestle, wing, atlas, lodge, beacon, marble: consoleTable, sofa, footstool, bench, clock, apothecary, bureau,
   tideGlobe: globe, telescope, harp, citrus, fern, aviary, screen, mirror, vanity, cart, cellar, hutch, fountain, music, mosaic,
   rack, weaponCase: reliquary, armour, spinet, loom, wheel, voyager: ship, chart, orrery: celestial, kettle, oven, pantry, rose, lantern, chaise,
@@ -46,8 +48,9 @@ export function showroomPiece(id: Design): Node {
   const root = new Node();
   make(root, id);
   mergeRoom(root);
-  root.rotation.y = -.12;
-  root.rotation.x = CATALOGUE[id].top || id === 'footstool' || id === 'fountain' ? .45 : .19;
+  // Keep the front rail horizontal. Only lift flat items towards the viewer.
+  root.rotation.x = CATALOGUE[id].rug ? Math.PI / 2 - .12 : CATALOGUE[id].top || id === 'footstool'
+    || id === 'fountain' || id.endsWith('Bed') ? .34 : .065;
   // On the dark card a little bounced light keeps the carved feet and grain readable.
   const copies = new Map<LitMaterial, LitMaterial>();
   root.traverse(part => {
@@ -95,7 +98,7 @@ export function* furnishOrders(b: Build): Generator<void> {
         b.seats.push(chairSeat(circle, 0, .54, .18, [cushion], [{ root }]));
       } else {
         const first = b.obstacles.length;
-        cabinet(b, id);
+        if (!CATALOGUE[id].rug) cabinet(b, id);
         if (id === 'spinet') {
           const seat = chairSeat({ x: 0, z: 0, r: .12, h: .47 }, Math.PI, 0, .155, [], [{ root }]);
           seat.piano = true;

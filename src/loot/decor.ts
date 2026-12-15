@@ -8,6 +8,7 @@
 // (ui/screens/curios) and kept in the profile of the hero who arranged them last, the slot's newest shown. Decor
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
+import { furnitureLot } from '../data/furnitureLot';
 import { CATALOGUE, DELIVERY_MS, designs, type Design, type Orders } from '../data/joinery';
 import type { Layout } from '../data/furniture';
 import { readLayout } from '../game/furniture';
@@ -328,7 +329,8 @@ export function ordersOf(current: Profile): Orders {
   return result;
 }
 
-export function orderFurniture(p: Profile, id: Design, ids: readonly string[], now: number): boolean {
+export function orderFurniture(p: Profile, id: Design, ids: readonly string[], now: number, day: number): boolean {
+  if (!furnitureLot(day).includes(id)) return false;
   if (ordersOf(p)[id] !== undefined || !takePayment(p, CATALOGUE[id].price, ids)) return false;
   p.furnitureOrders = { ...p.furnitureOrders, [id]: now + DELIVERY_MS };
   saveProfile(p);

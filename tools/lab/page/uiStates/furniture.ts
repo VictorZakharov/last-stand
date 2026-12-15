@@ -8,8 +8,11 @@ import { basesFor, gearOf, makeItem } from '../../../../src/loot/items';
 import { homeDecor, showHomeDecor } from '../../../../src/world/homeDecor';
 import { roomAt } from '../../../../src/data/houses';
 import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/renderer';
-import { CATALOGUE, DELIVERY_MS, designs, type Design } from '../../../../src/data/joinery';
-import { holdShopClock, shopNow } from '../../../../src/game/decorShop';
+import { furnitureLot, categories } from '../../../../src/data/furnitureLot';
+import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
+import { problem } from '../../../../src/game/furniture';
+import { CATALOGUE, DELIVERY_MS, FINISHES, designs, type Design } from '../../../../src/data/joinery';
+import { holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
 import { ownRecords, writeHome } from '../../../../src/game/rooms';
 import { villageObject } from '../../../../src/game/village';
 import { furnitureOf, ordersOf } from '../../../../src/loot/decor';
@@ -32,7 +35,7 @@ const action = (key: string) => '#arrange [data-action="' + key + '"]';
 async function waitCards(lab: Lab): Promise<void> {
   for (let i = 0; i < 90; i++) {
     const images = [...document.querySelectorAll<HTMLImageElement>('.db-card img')];
-    if (images.length === 3 && images.every(image => image.complete && image.naturalWidth)) break;
+    if (images.length > 0 && images.every(image => image.complete && image.naturalWidth)) break;
     await lab.step(2);
     await window.__labClock.realFrame();
   }
@@ -275,6 +278,37 @@ async function recital(lab: Lab) {
   stageCamera(null, true);
 }
 
+// Use the same sight line within each set so a change of paint or light
+// can be judged on the same wall. The moving stair shots are for review.
+async function finishes(lab: Lab, moving = false) {
+  const shift = roomAt('home');
+  const room = (x: number, y: number, z: number) => new Vec3(x, y, z + shift);
+  const size = Math.floor(innerWidth * .8), edge = (innerWidth - size) / 2;
+  const crop = { x: edge, y: edge, width: size, height: size };
+  for (const key of ['stairs', 'floor', 'walls', 'colour', 'light'] as const) {
+    if (moving && key !== 'stairs') continue;
+    for (let i = 0; i < FINISHES[key].length; i++) {
+      const layout = { palette: { light: 1, [key]: i }, war: { x: 3.3, z: 4.5, turn: 0 },
+        red: { x: 0, z: 0, turn: 0, stored: true }, sofa: { x: 1.25, z: 7.25, turn: 0 } };
+      writeHome(layout);
+      const shots = moving ? 42 : 1;
+      for (let frame = 0; frame < shots; frame++) {
+        const u = shots > 1 ? .5 - .5 * Math.cos(Math.PI * frame / (shots - 1)) : .5;
+        const shot = key === 'stairs' ? { pos: room(1.9 + u, 3.45 + .42 * u, 3.67 - u * .57),
+          look: room(-1.63, .77 + .41 * u, .91 - .4 * u), fov: 55 }
+          : key === 'walls' ? { pos: room(1.05, 1.65, 1.41), look: room(-4.1, 1.86, .55), fov: 43 }
+          : key === 'floor' ? { pos: new Vec3(1.21, 3.55, 9.91), look: new Vec3(.16, 0, 7.76), fov: 43 }
+          : { pos: new Vec3(2.64, 1.57, 10.44), look: new Vec3(1.24, .675, 7.25), fov: 48 };
+        stageCamera(shot, true);
+        await lab.step(frame ? 3 : 8);
+        const name = moving ? 'rail-' + i + '-' + String(frame).padStart(2, '0') : 'finish-' + key + '-' + i;
+        pictures.push(await lab.screenNow(name, [], crop));
+      }
+    }
+  }
+  stageCamera(null, true);
+}
+
 async function gallery(lab: Lab): Promise<void> {
   const size = Math.floor(innerHeight * .8), edge = (innerHeight - size) / 2;
   const x = 1.25, z = 7.25;
@@ -285,9 +319,12 @@ async function gallery(lab: Lab): Promise<void> {
     vanity: 1.75, cart: 1.12, cellar: 1.46, hutch: 1.94, fountain: 1.1, music: 1.43, mosaic: .8,
     rack: 1.58, weaponCase: 1.34, armour: 1.97, spinet: 1.51, loom: 1.73,
     wheel: 1.29, voyager: 1.69, chart: 1.66, orrery: 1.65, kettle: 1.4,
+    briarBed: 1.24, willowBed: 1.1, moonBed: 1.23, posyTable: .61, pearlTable: .62, starTable: .64,
+    garnetWeave: .018, reedWeave: .018, nightWeave: .018,
     oven: 1.21, pantry: 1.68, rose: 1.93, lantern: 1.72, chaise: 1.09,
   };
   await standAt(lab, 3.8, -1.6, 0);
+  if (innerWidth === 800) return finishes(lab, true);
   if (innerWidth === 960) return exhibits(lab);
   if (innerWidth === 640 || innerWidth === 672 || innerWidth === 840) return recital(lab);
   const details = innerWidth === 880;
@@ -329,13 +366,26 @@ async function gallery(lab: Lab): Promise<void> {
       pictures.push(await lab.screenNow('stairs-' + stairs, [], { x: edge, y: edge, width: size, height: size }));
     }
   }
+  if (innerWidth === 920) {
+    const { x0, x1, z0, z1 } = HOME_LOFT.bed;
+    const at = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, loft: true, turn: 0 };
+    for (const [i, id] of (['briarBed', 'willowBed', 'moonBed'] as const).entries()) {
+      const tab = ['posyTable', 'pearlTable', 'starTable'][i];
+      const layout = { bed: { ...at, stored: true }, [id]: at, [tab]: { x: 1.1, z: -2.9, turn: 0, loft: true },
+        runner: { ...at, stored: true }, reedWeave: { x: 3.3, z: -2.16, turn: 0, loft: true } };
+      const blocked = problem(layout);
+      if (blocked) throw new Error(id + ' loft ' + blocked);
+    }
+    await finishes(lab);
+  }
   const portrait = innerWidth === 720;
   for (const id of designs) {
+    if (innerWidth === 920 && !id.endsWith('Bed') && !id.endsWith('Table') && !id.endsWith('Weave')) continue;
     if (details && id !== 'chart' && id !== 'aviary') continue;
     if (portrait && id !== 'aviary') continue;
     const h = heights[id], { w, d } = CATALOGUE[id];
-    const turn = id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
-    const pitch = h > 1.4 ? .185 : h < .9 ? .53 : .325;
+    const turn = CATALOGUE[id].rug ? 0 : id.endsWith('Bed') ? -.49 : id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
+    const pitch = CATALOGUE[id].rug ? 1.32 : id.endsWith('Bed') ? .57 : h > 1.4 ? .185 : h < .9 ? .53 : .325;
     const distance = Math.max(w * .91 + d * .48, h * Math.cos(pitch) + d * Math.sin(pitch)) * 2.85;
     const look = new Vec3(x, h * .52, z);
     const pos = look.clone().add(new Vec3(Math.sin(turn) * Math.cos(pitch), Math.sin(pitch),
@@ -406,7 +456,7 @@ const STATE: Steps = {
   async check(canary, lab) {
     const found = await screenShown('furniture', {
       named: 'Furniture', root: '#merchant', box: '#decor-buy .db-box',
-      controls: '#decor-buy .db-card, #decor-buy .db-prev, #decor-buy .db-next, #decor-buy .db-list-close', least: 6,
+      controls: '#decor-buy .db-card, #decor-buy .db-list-close', least: 3,
     }, canary, lab);
     if (canary || found.problems.length) return found;
     const profile = G.profile, { furniture, furnitureOrders, inventory } = profile;
@@ -416,26 +466,36 @@ const STATE: Steps = {
     const counter = shopNow(), crates = villageObject('odoDelivery')!;
     const visible = () => G.arena.rooms.merchant.group.getObjectByName('Furniture delivery')?.visible;
     try {
-      await click('.db-next');
-      await waitCards(lab);
-      pictures.push(await lab.screen('furniture-second'));
-      await click('.db-prev');
-      await waitCards(lab);
-      if (innerWidth === innerHeight && ![960, 720, 640, 840, 880].includes(innerWidth)) {
-        for (let start = 0; start < designs.length; start += 3) {
-          await waitCards(lab);
-          const cards = Array.from(document.querySelectorAll<HTMLImageElement>('.db-card img'));
-          if (cards.length !== 3 || cards.some((img, i) => img.dataset.curio !== designs[start + i] || !img.naturalWidth)) {
-            fail('Missing or incorrect catalogue portrait on page ' + (start / 3 + 1));
-          }
-          for (const img of cards) {
-            if (img.naturalWidth && await inkOf(img) < .03) fail('Blank shop portrait for ' + img.dataset.curio);
-          }
-          pictures.push(await lab.screen('catalogue-' + (start / 3 + 1)));
+      const compact = !el('.db-prev').classList.contains('hidden');
+      const day = shopDay(), lot = furnitureLot(day);
+      const full = new Set(Array.from({ length: 11 }, (_, i) => furnitureLot(day + i)).flat());
+      if (full.size !== designs.length || new Set(lot).size !== 10) throw new Error('Incomplete stock rotation');
+      const verifyPage = async (ids: Design[]) => {
+        await waitCards(lab);
+        const cards = Array.from(document.querySelectorAll<HTMLImageElement>('.db-card img'));
+        if (cards.length !== ids.length || cards.some((img, i) => img.dataset.curio !== ids[i] || !img.naturalWidth)) {
+          throw new Error('Missing furniture ' + cards.map(img => img.dataset.curio));
+        }
+        for (const img of cards) if (await inkOf(img) < .016) fail('Blank furniture portrait for ' + img.dataset.curio);
+      };
+      if (compact) {
+        for (let col = 0; col < categories.length; col++) {
+          await verifyPage([lot[col], lot[col + categories.length]]);
+          pictures.push(await lab.screen('furniture-range-' + col));
           await click('.db-next');
         }
-      }
-      await click('.db-card');
+      } else await verifyPage(lot);
+      await click('.db-card[data-design=trestle]');
+      holdShopClock(counter + RESTOCK_EVERY);
+      await lab.step(6);
+      if (!el('.db-one').classList.contains('off')) fail('Stale order across a daily refresh');
+      const tomorrow = furnitureLot(day + 1);
+      await verifyPage(compact ? [tomorrow[0], tomorrow[categories.length]] : tomorrow);
+      pictures.push(await lab.screen('furniture-second'));
+      holdShopClock(counter);
+      await lab.step(6);
+      await waitCards(lab);
+      await click('.db-card[data-design=trestle]');
       pictures.push(await lab.screen('furniture-order'));
       await click('.db-buy');
       pictures.push(await lab.screen('furniture-wait'));
@@ -449,8 +509,8 @@ const STATE: Steps = {
       if (!el('.db-buy').classList.contains('hidden') || profile.inventory.length !== after) fail('Offered a duplicate order');
       holdShopClock(counter + 20000);
       await click('.db-back');
-      await click('.db-next');
-      await click('.db-card[data-spot="1"]');
+      if (compact) { await click('.db-next'); await click('.db-next'); }
+      await click('.db-card[data-design=beacon]');
       await click('.db-buy');
       if (saved().furnitureOrders?.beacon !== counter + DELIVERY_MS + 20000) fail('Lost the second order');
       await click('.db-close');
@@ -489,6 +549,8 @@ const STATE: Steps = {
       if (ordersOf(profile).beacon !== 0 || visible()) fail('Second delivery not collected');
       await goOut(lab);
       await goInto(lab, 'home');
+      const tour = innerWidth === 1024 && innerHeight === 640;
+      if (tour) profile.furnitureOrders = { ...profile.furnitureOrders, briarBed: 0, willowBed: 0, moonBed: 0 };
       await lab.press('KeyH');
       await lab.step(8);
       await click(action('more'));
@@ -504,12 +566,45 @@ const STATE: Steps = {
       await click(action('more'));
       await click(action('top'));
       await click(action('top'));
+      if (tour) pictures.push(await lab.screen('tour-furnish'));
       await click(action('finish'));
-      for (const key of ['floor', 'walls', 'stairs', 'light', 'colour']) await click(action(key));
+      if (tour) pictures.push(await lab.screen('tour-finishes'));
+      for (const key of ['floor', 'walls', 'stairs', 'light', 'colour']) {
+        await click(action(key));
+        if (innerWidth > innerHeight) pictures.push(await lab.screen('choose-' + key));
+      }
       pictures.push(await lab.screen('furniture-finishes'));
       await click(action('more'));
+      if (tour) {
+        await lab.tap({ x: innerWidth * .5, y: innerHeight * .48 });
+        await lab.step(3);
+        if (el(action('loft')).textContent !== 'Loft') await lab.tap({ x: innerWidth * .43, y: innerHeight * .4 });
+        await lab.step(3);
+        await lab.clickOn(el(action('loft')));
+        for (let i = 0; i < 18; i++) {
+          await lab.step(3);
+          pictures.push(await lab.screenNow('loft-tour-' + String(i).padStart(2, '0'), [],
+            { x: 0, y: 0, width: innerWidth, height: innerHeight }));
+        }
+        const bed = new Vec3(3.415, HOME_LOFT.top + .55, -3).project(G.camera);
+        await lab.tap({ x: (1 + bed.x) * innerWidth / 2, y: (1 - bed.y) * innerHeight / 2 });
+        await lab.step(4);
+        for (const id of ['briarBed', 'willowBed', 'moonBed'] as const) {
+          await click(action('more'));
+          if (!el(action(id)).textContent?.startsWith('Swap for')) throw new Error('No bed selected ' + el('.ar-name').textContent);
+          pictures.push(await lab.screen('swap-' + id));
+          await click(action(id));
+          if (!furnitureNode(id).visible || furnitureNode('bed').visible) throw new Error('Bed swap failed');
+          pictures.push(await lab.screen('loft-' + id));
+        }
+        await click(action('undo'));
+        if (!furnitureNode('willowBed').visible) fail('Could not undo the bed swap');
+        await click(action('more'));
+        await click(action('redo'));
+      }
       await click(action('save'));
       const layout = furnitureOf(saved());
+      if (tour && (!layout.moonBed?.loft || !layout.bed?.stored)) fail('Lost the replacement bed');
       if (layout.trestle?.top !== 2 || layout.trestle.z !== 7.25 || layout.palette?.floor !== 1
         || layout.palette.stairs !== 1 || layout.palette.light !== 1 || layout.palette.colour !== 1 || layout.palette.walls !== 1) {
         fail('Lost the tabletop, placement or finishes');

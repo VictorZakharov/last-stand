@@ -110,6 +110,9 @@ function switchFloor(up: boolean): void {
   select(transfer ? selected : null);
 }
 
+const beds: FurnitureId[] = ['bed', 'briarBed', 'willowBed', 'moonBed'];
+const swaps = (id: FurnitureId) => selected && !placing() && beds.includes(selected) && beds.includes(id);
+
 function refresh(): void {
   const transfer = canTransfer() && !placing();
   button('rotate').querySelector('.ar-name')!.textContent = selected ? furnishing(selected).name : '';
@@ -119,6 +122,10 @@ function refresh(): void {
   button('loft').setAttribute('aria-pressed', String(upstairs()));
   for (const id of furnitureIds) {
     const owned = !isDesign(id) || orders[id] === 0;
+    if (beds.includes(id)) {
+      const verb = swaps(id) ? 'Swap for ' : isDesign(id) ? 'Place ' : 'Restore ';
+      button(id).textContent = verb + furnishing(id).name;
+    }
     button(id).classList.toggle('hidden', !owned || !position(layout(), id).stored || (upstairs() && !fitsLoft(id)));
   }
   button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!placing());
@@ -255,7 +262,11 @@ screen({
       const item = document.createElement('button');
       item.dataset.action = id;
       item.textContent = (isDesign(id) ? 'Place ' : 'Restore ') + furnishing(id).name;
-      item.onclick = () => select(id);
+      item.onclick = () => {
+        if (!selected || !swaps(id)) return select(id);
+        const at = here();
+        commit({ ...layout(), [selected]: { ...at, stored: true }, [id]: { ...at, stored: false } }, id);
+      };
       stored.append(item);
     }
     for (const b of root().querySelectorAll('aside button')) b.classList.add('btn');

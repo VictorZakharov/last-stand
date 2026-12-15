@@ -30,7 +30,7 @@ const roomOf = (list: Panel | null): number => (list?.rect()?.w ?? 0) / uiScales
 
 /** A card's width: four to a row, two on an upright phone (`repeat(4, minmax(0, 1fr))`). */
 function cardWidth(list: Panel | null, furniture: boolean): number {
-  const n = furniture ? 3 : UPRIGHT() ? 2 : 4;
+  const n = furniture ? (SHORT() || innerWidth <= 600 ? 2 : 5) : UPRIGHT() ? 2 : 4;
   return Math.max(0, (roomOf(list) - CARD_GAP * (n - 1)) / n - 0.01);
 }
 
@@ -67,6 +67,8 @@ const FRAMEWORK: Sheet = [
   { at: '.mc-curios', flex: true, box: { direction: 'column', alignItems: 'center' } },
   { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 660, direction: 'column', gap: 8 },
     text: { align: 'start' } },
+  { at: '.db-furniture .db-box', box: { maxWidth: 910 } },
+  { at: '.db-kind', text: { size: 13, color: GOLD, align: 'center', weight: 700 } },
   { at: '.db-restock', box: { margin: 0 }, text: { size: 16, color: GOLD, align: 'center' } },
   { at: '.db-views', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
   { at: '.db-view', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 4 : 8, width: '100%', shrink: 0,
@@ -109,7 +111,7 @@ const LIST: Sheet = [
   },
   { at: '.db-cpic', box: element => {
     const furniture = element.closest('.db-furniture');
-    const side = SHORT() ? (furniture ? 108 : 64) : UPRIGHT() ? (furniture ? 124 : 96) : furniture ? 194 : 140;
+    const side = furniture ? SHORT() ? 91 : innerWidth <= 600 ? 142 : 127 : SHORT() ? 64 : UPRIGHT() ? 96 : 140;
     return { width: side, height: side, maxWidth: '100%', shrink: 0 };
   }, paint: curioPicture },
   { at: '.db-cname', box: { minHeight: 13 * 1.15 * 2, width: '100%' },
