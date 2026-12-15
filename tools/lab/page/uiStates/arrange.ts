@@ -23,7 +23,7 @@ const aim = (x: number, z: number, height = .8) => {
 };
 
 const STATE: Steps = {
-  order: 262,
+  order: 282,
   async open(lab) {
     pictures.length = 0;
     await openCuriosState(lab);

@@ -482,7 +482,7 @@ async function turnPreview(lab: Lab, frames: number) {
 }
 
 const STATE: Steps = {
-  order: 263,
+  order: 283,
   async open(lab) {
     pictures.length = 0;
     await openDecorState(lab);
@@ -608,7 +608,7 @@ const STATE: Steps = {
         await goOut(lab);
         await street(true);
         await goInto(lab, 'merchant');
-        await standAt(lab, -.35, 1.9, -1.57);
+        await standAt(lab, 0, 1.9, -1.57);
         if (!deliveryMark().includes('crates')) fail('No first directions inside');
         pictures.push(await lab.screen('first-shop'));
         await standAt(lab, ...crates.stand, -2.32);
@@ -618,7 +618,7 @@ const STATE: Steps = {
         await goOut(lab);
         await street(false);
         await goInto(lab, 'merchant');
-        await standAt(lab, -.35, 1.9, -1.57);
+        await standAt(lab, 0, 1.9, -1.57);
         if (deliveryMark() || !visible()) fail('Later delivery marker or missing case');
         pictures.push(await lab.screen('later-shop'));
         return found;
@@ -645,7 +645,7 @@ const STATE: Steps = {
         stageCamera(null, true);
         await standAt(lab, ...crates.stand, -2.32);
         pictures.push(await lab.screen('delivery-stack'));
-        stageCamera({ pos: new Vec3(-2.08, 2.66, .69), look: new Vec3(-3.94, .96, 2.71), fov: 45 }, true);
+        stageCamera({ pos: new Vec3(cx + 1.96, 2.66, cz - 2.07), look: new Vec3(cx + .1, .96, cz - .05), fov: 45 }, true);
         await lab.step(5);
         await lab.step(1, () => ({ keys: ['e'] }));
         await lab.step(1);
