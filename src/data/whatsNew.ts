@@ -120,6 +120,7 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-15 1355 Fewer buildings fade out when you switch camera views',
   '2026-12-15 1361 The skill bar finishes loading after you resize the window',
   '2026-12-15 1365 Unarmed Warriors can deflect bolts while facing the caster',
+  '2026-12-15 1463 Order furniture at Odo’s and press H at home to redecorate',
   '2026-12-15 1469 The Mage’s Scepter, Wand and Rod have slimmer shafts',
   '2026-12-15 1471 Chess chairs have rounded cushions and steadier brass trim',
   '2026-12-15 1478 Switching heroes in the hall causes less stutter',

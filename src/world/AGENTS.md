@@ -89,6 +89,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `foeEngraving.ts`, `foePlate.ts`, `plateShown.ts`: the library's bestiary plate (#964), engraved from the
   guide's picture of each foe: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's
   pictures. `lab foeplates`.
+- `furniture.ts`: movable Homestead groups collect candles before the room batches its flames. Keep their contact shadows off the boards and their obstacles in the joined room. The War Table camera and hand pose use the table's yaw. Check a cross-room move, turn, blocked stair and cancellation with `lab ui --states arrange`.
 - `gemTray.ts`: Odo's stones lie on a silver salver on his counter, on a burgundy velvet pad, one in the middle and
   six round it, tables up (from Kenneth's play of #1114: "they are a little small, maybe they should be placed on a
   silver plate or something, just laying on the counter"). In a dark wooden bowl sunk in the counter, heaped and half
@@ -99,7 +100,6 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   passed its budget (`lab shop`). Odo's stone lies at the ring's front: taken from his side, his hand hid it and the
   stones behind it from the hero's eye, so `lab odogems` reads it in his hand once lifted clear of the tray, and
   `lab odo` reads his hand against the velvet (it comes no lower over it than 3.4 cm, taking a stone by its top).
-- `furniture.ts`: movable Homestead groups collect candles before the room batches its flames. Keep their contact shadows off the boards and their obstacles in the joined room. The War Table camera and hand pose use the table's yaw. Check a cross-room move, turn, blocked stair and cancellation with `lab ui --states arrange`.
 - `ground.ts`, `walkPath.ts`, `wall.ts`, `collision.ts`: a place may have two floors (`Relief.upper`: the Homestead's loft, `docs/agents/village-rooms.md`). The floor the bodies stand on is a flag set by the hero's feet (`standAt`; the house is his alone), read by `groundHeight`, `reliefNow` (the engine's legs take the relief again as it changes), the walls' keep-ins (`Part.aloft`), the obstacles (`Obstacle.aloft`) and the walk planner (a grid for each floor, its way between them up the stair's points, `walkPath(..., toFloor)`); a read on the other floor goes through `onStorey`. A wall part used `'keep'` keeps bodies off alone (the camera and arrows pass it), and a part's `passes` lets a cast through while it says so (the loft's deck while the hero stands under it). The planner's grid is 0.25 m in a room (`SMALL`): at 0.5 m a gap a body walks with its margin to spare could fall between two rows.
 - `hollisVault.ts`, `vaultArt.ts`, `vaultLedger.ts` stage the medallion at Hollis's desk. Read [the vault notes](../../docs/hollis-medallion.md#the-vault) before changing the tray, camera or handover.
 - `houses.ts`, `houses/`: village builders match house ids and use the kit in `rooms.ts`. `Arena.buildRoom` builds a `later` room on demand with its lights and baking. Folk skip it until `roomBuilt`.
