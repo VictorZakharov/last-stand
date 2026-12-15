@@ -181,25 +181,25 @@ const cyclic = (keys: Keys): Keys => [
 ];
 const tracks = weave[0].slice(1).map((_, i) => cyclic(weave.map(row => [row[0], row[i + 1]])));
 
-// The two-sword motors aim through the *next* crossing. On the return
-// the far hand circles below the other elbow while the waist is still
-// coming round. There is no double guard between these strokes. Use
-// adjacent cycles to let the controller see beyond the end of a cast.
+// The first arm winds past the ribs as the other opens out. Its
+// follow-through stays low under the rising return, then comes back
+// round the outside. The finish crosses at two heights. Carry each
+// arm into its own next windup past the end of the cast.
 const circles = [
-  [0.24, -0.42,  0.01, 0.09, 0.10,  -0.47, 0.23, 0.27, -1.04, 0.91,   0.29,-0.22, 0.41,-0.37,-0.18],
-  [0.52, -0.45,  0.05, 0.09, 0.14,  -0.52, 0.29, 0.30, -1.13, 0.87,   0.41,-0.27, 0.32, 0.28,-0.47],
-  [1,     0.08,  0.24, 0.24, 0.14,  -0.16, 0.01, 0.61,  0.06, 0.28,   0.51,-0.24, 0.11, 1.47,-0.41],
-  [1.48,  0.67,  0.26, 0.32, 0.19,   0.07,-0.28, 0.40,  1.06,-0.44,   0.56,-0.11, 0.12, 1.81, 0.15],
-  [1.83,  0.62,  0.18, 0.26, 0.21,  -0.10,-0.33, 0.32,  0.62,-0.41,   0.60,-0.21, 0.23, 1.59,-0.13],
-  [2.36,  0.35,  0.03, 0.14, 0.17,  -0.32,-0.17, 0.27, -0.22, 0.06,   0.49,-0.36, 0.32, 1.23,-0.45],
-  [2.67,  0.23,  0.07, 0.17, 0.13,  -0.46,-0.02, 0.26, -0.71, 0.45,   0.36,-0.26, 0.45, 0.82,-0.27],
-  [3,    -0.11,  0.15, 0.20, 0.09,  -0.53, 0.13, 0.22, -1.41, 0.84,   0.14,-0.04, 0.61,-0.07, 0.29],
-  [3.51, -0.59,  0.07, 0.06, 0.04,  -0.49, 0.26, 0.28, -1.39, 1.12,  -0.06, 0.21, 0.45,-1.02, 0.99],
-  [3.95, -0.51, -0.06,-0.04, 0.03,  -0.43, 0.36, 0.32, -1.10, 1.24,   0.16, 0.36, 0.33,-0.18, 1.27],
-  [4.45, -0.28, -0.11,-0.07, 0.04,  -0.48, 0.38, 0.34, -0.84, 1.18,   0.46, 0.30, 0.28, 0.85, 1.13],
-  [5,     0.09,  0.10, 0.25, 0.17,  -0.13, 0.11, 0.61,  0.08, 0.27,   0.19, 0.03, 0.54, 0.12, 0.35],
-  [5.38,  0.20,  0.19, 0.37, 0.25,   0.02,-0.18, 0.45,  0.62,-0.28,   0.08,-0.31, 0.33,-0.78,-0.38],
-  [5.78, -0.08,  0.12, 0.21, 0.17,  -0.21,-0.09, 0.32, -0.14, 0.12,   0.14,-0.31, 0.35,-0.82,-0.49],
+  [0.24, -0.42,  0.01, 0.09, 0.10,  -0.47, 0.23, 0.27, -1.04, 0.91,   0.36,-0.32, 0.41, 0.36,-0.40],
+  [0.52, -0.45,  0.05, 0.09, 0.14,  -0.52, 0.29, 0.30, -1.13, 0.87,   0.46,-0.35, 0.32, 0.85,-0.48],
+  [1,     0.08,  0.24, 0.24, 0.14,  -0.16, 0.01, 0.61,  0.06, 0.28,   0.53,-0.23, 0.14, 1.72,-0.18],
+  [1.48,  0.67,  0.26, 0.32, 0.19,   0.07,-0.28, 0.40,  1.06,-0.44,   0.49, 0.06, 0.16, 2.11, 0.54],
+  [1.83,  0.62,  0.18, 0.26, 0.21,  -0.10,-0.33, 0.32,  0.62,-0.41,   0.49,-0.13, 0.22, 1.58, 0.09],
+  [2.36,  0.35,  0.03, 0.14, 0.17,  -0.32,-0.17, 0.27, -0.22, 0.06,   0.46,-0.27, 0.34, 1.29,-0.23],
+  [2.67,  0.23,  0.07, 0.17, 0.13,  -0.46,-0.02, 0.26, -0.71, 0.45,   0.37,-0.23, 0.43, 0.90,-0.17],
+  [3,    -0.11,  0.15, 0.20, 0.09,  -0.53, 0.01, 0.17, -1.65, 0.28,   0.14,-0.04, 0.61,-0.07, 0.29],
+  [3.51, -0.59,  0.07, 0.06, 0.04,  -0.57,-0.18, 0.15, -1.82,-0.21,  -0.06, 0.21, 0.45,-1.02, 0.99],
+  [3.95, -0.51, -0.06,-0.04, 0.03,  -0.51,-0.12, 0.26, -1.51, 0.08,   0.16, 0.37, 0.33,-0.18, 1.27],
+  [4.45, -0.28, -0.11,-0.07, 0.04,  -0.50, 0.17, 0.34, -1.13, 0.67,   0.49, 0.31, 0.26, 1.03, 0.91],
+  [5,     0.09,  0.10, 0.25, 0.17,  -0.12, 0.16, 0.61,  0.11, 0.43,   0.17,-0.09, 0.54,-0.22, 0.03],
+  [5.38,  0.20,  0.19, 0.37, 0.25,   0.02,-0.08, 0.45,  0.89,-0.20,   0.08,-0.33, 0.33,-1.02,-0.43],
+  [5.78, -0.08,  0.12, 0.21, 0.17,  -0.21, 0.02, 0.32, -0.14, 0.27,   0.22,-0.34, 0.35,-0.63,-0.52],
 ];
 const flow = circles[0].slice(1).map((_, i) => cyclic(circles.map(row => [row[0], row[i + 1]])));
 
@@ -230,6 +230,20 @@ const fan = [
   [1.76,  0.53,  0.06, 0.11, 0.06, -0.12, 0.12, 0.37,  0.45, 0.61,   0.54, 0.03,0.23, 1.09, 0.51],
 ];
 const sweep: Keys[] = tracks.map((_, i) => fan.map(row => [row[0], row[i + 1]] as const));
+
+// The free arm on a side switch opens behind the ribs, then rolls
+// forward below the leading arm after its high pass.
+// Same time keys as fan. The back turn has a separate pass below.
+const under = [
+  [0.43, -0.26, 0.25,  0.88, -0.43],
+  [0.51, -0.22, 0.17,  1.61, -0.18],
+  [0.55, -0.18, 0.14,  1.84, -0.04],
+  [0.55, -0.22, 0.10,  1.95, -0.11],
+  [0.48, -0.29, 0.15,  1.84, -0.47],
+  [0.41, -0.34, 0.18,  1.41, -0.63],
+  [0.34, -0.31, 0.28,  0.75, -0.46],
+];
+const underPass: Keys[] = under[0].map((_, n) => under.map((row, i) => [fan[i][0], row[n]] as const));
 
 // A close about-face is a single low pass. The leading shoulder spots
 // the turn, the far arm trails almost horizontally, then rises as the
@@ -269,14 +283,33 @@ export class PairedCut {
   dynamics?: PairedDynamics;
   private readonly anchor = new Vec3();
 
+  /** Left shoulder forward, rear hand low beyond the right hip.
+   *  A walk unwinds the torso but keeps the two levels. The stride
+   *  carries the arms in opposition on their own arcs. */
+  guard(j: Joints, right: CutGrip, left: CutGrip, time: number, move: number, swingR: number, swingL: number, weight: number) {
+    const stand = (1 - ease(move, 0.03, 0.64)) * weight;
+    const breath = Math.sin(1.8 * time) * 0.014 * stand;
+    j.body.position.y -= 0.075 * stand;
+    j.spine.rotation.x += 0.09 * stand;
+    j.spine.rotation.y -= 0.14 * stand;
+    j.chest.rotation.y -= 0.29 * stand;
+    j.neck.rotation.y += 0.43 * stand;
+    j.neck.rotation.x -= 0.09 * stand;
+    right.set(-0.4 - 0.17 * stand, -0.27 - 0.04 * stand + breath - 0.1 * swingR, 0.27 - 0.17 * stand - 0.24 * swingR,
+      -0.89 - 0.93 * stand, 0.02 - 0.11 * stand - 0.13 * swingR, 0.54);
+    left.set(0.39 + 0.06 * stand, -0.13 + 0.24 * stand + breath - 0.15 * swingL, 0.33 + 0.17 * stand - 0.26 * swingL,
+      0.72 + 0.32 * stand, 0.57 - 0.19 * stand - 0.19 * swingL + breath, -0.54, 1);
+  }
+
   /** Aim past the current sample by the motor response time. Read the
    *  actual approach and pivot clocks. A bridge already has beat two. */
   plan(frame: CleaveBeat, speed: number): CleaveBeat {
     const { timing, sweep, beat } = frame;
     if (!timing) return frame;
-    // A running approach carries the body forward during the motor
-    // response. Open a little earlier so contact precedes the brake.
-    const stride = sweep ? 0 : speed * (1 - ease(beat, 1, 1.65));
+    // Open early on a short step. On a longer run the arm is already
+    // loaded. Give the last stride time to land before passing the foe.
+    const approach = 1 - ease(timing.lead, 0.15, 0.33);
+    const stride = sweep ? 0 : speed * approach * (1 - ease(beat, 1, 1.65));
     const until = timing.until - PAIR_PREVIEW - 0.019 * stride;
     // Beyond the release sample the next gather at its own slower rate.
     const t = until < -timing.out ? 2 - (until + timing.out) / Math.max(0.13, timing.wind)
@@ -341,7 +374,10 @@ export class PairedCut {
     d.hands[1].aim(left, d.ribs.goal);
     const { beat, move, sweep } = frame;
     const t = sweep?.t ?? beat;
-    const attack = ease(t, 0.15, 0.64) * (1 - ease(t, 1.01, 1.41));
+    // The returning hand is already coming round the ribs. Build to
+    // full effort later on the rise so the peak stays near contact.
+    const effort = move.cut === 'rise' ? ease(t, 0.23, 0.77) : ease(t, 0.15, 0.64);
+    const attack = effort * (1 - ease(t, 1.01, 1.41));
     d.effort[0] = move.side > 0 || move.cut === 'overhead' ? attack : 0;
     d.effort[1] = move.side < 0 || move.cut === 'overhead' ? attack : 0;
     d.advance(dt, plants, hurt);
@@ -496,7 +532,8 @@ export class PairedCut {
       const part = (n: number, lateral = false) => {
         const p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
         const plane = running && lead && n === 3 && t < 1 ? 0.75 : 1;
-        const normal = turning ? lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1) * plane, turning) : p;
+        const fanKeys = running && !lead ? underPass[n] : sweep[slot + n];
+        const normal = turning ? lerp(p, curve(fanKeys, t) * (lateral ? move.side : 1) * plane, turning) : p;
         if (!blend) return normal;
         const index = arm === -way ? 4 : 9;
         return lerp(normal, curve(path[index + n], u + (clock - beat) * 0.6) * (lateral ? way : 1), blend);
@@ -515,11 +552,14 @@ export class PairedCut {
         : closeWheel ? ease(beat, 0.51, 0.74) * (1 - ease(beat, 0.89, 1.07))
         : running ? 0 : ease(beat, 0.46, 0.73) * (1 - ease(beat, 0.76, 1));
       const draw = lead ? high : 0;
+      // Bring the arm down on the final stride after a long reversal.
+      // The short turn's high pass went over a standing foe at a run.
+      const lowPass = lead && running && move.cut === 'reverse' ? approach * turning : 0;
       grip.set(part(0, true) + arm * 0.1 * around + arm * (0.15 * open + 0.07 * Math.abs(wheel)),
-        part(1) - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift + 0.24 * draw,
+        part(1) - 0.22 * lowPass - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift + 0.24 * draw,
         part(2) - open * 0.13 + 0.08 * swing - 0.14 * draw,
         part(3, true) + arm * (0.32 * draw + (closeWheel ? 0.93 : 0.24) * around + open * 0.62 + 0.49 * Math.abs(wheel)),
-        part(4) + 0.54 * draw - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.68 : 0.04) + 0.74 * wheel + lift,
+        part(4) - 0.33 * lowPass + 0.54 * draw - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.68 : 0.04) + 0.74 * wheel + lift,
         -arm * 0.54, arm);
     };
     hand(right, -1, weapon);

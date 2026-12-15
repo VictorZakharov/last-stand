@@ -16,7 +16,7 @@ import { ovalTube, wristBent, wristOf } from './wrist';
 import { FurSway } from './furSway';
 import { LegIK, IK } from './ik';
 import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
-import { bodyShape, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
+import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
 import { clearMace, meetMace } from './macePose';
@@ -3188,7 +3188,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (the weapons in his hands are swung through a strike and its follow-through, for the trail they leave)
     struck.length = 0;
     const pair = a?.cleave?.move.style === 'dual';
-    const swords = pair && !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
+    const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
+    const swords = pair && twinSwords;
     if (!swords) paired.dynamics?.coast(dt, !!st.flinch?.heavy);
     bladeR.trail = pair ? 1 : 0;
     bladeL.trail = pair ? -1 : 0;
@@ -3867,6 +3868,17 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       shoulderArc.z += 0.16 * Math.sin(Math.PI * onShoulder);
       holdInChest(ARM_R, shoulderArc, SHOULDER_DIR, SHOULDER_POLE, onShoulder, SHOULDER_FLAT);
     }
+    // Use the same grips as the cuts so the fade picks up the actual
+    // guard, including the lead foot and the phase of the arm swing.
+    if (twinSwords && !a && st.dead < 0) {
+      const k = st.sit ? 1 - smooth(ramp(satBy(st.sit), 0, 0.25)) : 1;
+      if (k > 0) {
+        if (!feet && !st.sit && move < 0.25) feet = CUT_LEFT;
+        paired.guard(j, cutR, cutL, t, move, swung.forearmR, swung.forearmL, k);
+        holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, k);
+        holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, k);
+      }
+    }
     // (a two-handed move placed by the weapon)
     if (!fp && two && twoHold.k > 0 && st.dead < 0) holdInChest(ARM_R, twoHold.at, twoHold.dir, twoHold.pole, twoHold.k, twoHold.flat, twoHold.flatK);
     if (!fp && a?.cleave && st.dead < 0) {
@@ -4103,13 +4115,22 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
       groundFeet(j, 0.07);
-      if (pivoting && ROM_ON && IK) {
+      // Keep the same pelvic support while stepping out of the wide
+      // guard. The first stride can already be behind the hip.
+      const carryingPair = twinSwords && !a && !st.sit && move > 0;
+      if ((pivoting || carryingPair) && ROM_ON && IK) {
         pushThrough();
         if (swords) {
           // A bent leg swivels about the boot, not the thigh axis.
           // Resolve the residual twist without moving the ankle.
           unwind(j.thighL, j.kneeL, j.ankleL);
           unwind(j.thighR, j.kneeR, j.ankleR);
+        }
+        // The knee swivel keeps the boot in world space. Its angle
+        // against the new shin can now exceed the loaded joint limit.
+        if (swords || carryingPair) {
+          clampAnkle(j.ankleL.quaternion, true, true);
+          clampAnkle(j.ankleR.quaternion, false, true);
         }
       }
       if (pickKeyed && body.legs > 0) {

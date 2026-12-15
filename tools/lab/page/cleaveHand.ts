@@ -19,3 +19,18 @@ export function handMotion(points: HandPoint[], factor: number) {
   const still = longest / (60 * factor);
   return { peak, accel, still, spike, ok: peak > 1 && peak < 65 && still < 0.10 && accel < 4000 };
 }
+
+// Crossings can briefly line up. Count a hold in game time across
+// action boundaries, and catch repeated short spells of mirroring too.
+export function spreadOf(degrees: number[], factor: number) {
+  let narrow = 0, run = 0, longest = 0, start = 0;
+  for (const [i, angle] of degrees.entries()) {
+    if (angle < 30) {
+      narrow++;
+      if (++run > longest) { longest = run; start = i - run + 1; }
+    } else run = 0;
+  }
+  const share = narrow / degrees.length, seconds = longest / (60 * factor);
+  const ok = degrees.every(Number.isFinite) && degrees[0] >= 45 && seconds < 0.1 && share < 0.15;
+  return { ok, seconds, share, start };
+}

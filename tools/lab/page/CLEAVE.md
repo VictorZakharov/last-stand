@@ -18,6 +18,10 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
 - `cleaveHand.ts` reads the two physical tips separately in the moving hero frame. Look at the whole
   1/60 s interval even on the quarter clock. Taking only the faster tip let the other arm stall.
   Keep the stricter peak check at joins in `--links`. Reset a trace only across a real break in motion.
+  For paired Swords, `--links` and the `--physics` showcase also read the local Y axes of both carried grips
+  in world space, from the first guard through the release. The old guard started 5° apart and the five-hit
+  chain spent 57% of the quarter-speed run under 30°. Count both the total time and longest stretch below
+  that angle. A brief crossing is fine. The canary holds the swords parallel for seven game frames.
 - `cleaveInputs.ts`, `cleaveShowcase.ts`: `lab cleave --showcase --weapon Sword` records actual held input against a live
   pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
   aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh
@@ -67,6 +71,8 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
   of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
   constant-speed pivot passed the snap test even though it started and stopped in a single frame.
+  A missed target prints the last ten tip clearances in plan view and heights above the hero's base in cm.
+  Check both. On a six-metre reversal the tip crossed the dummy's outline 1.94 m up and missed its head.
   `lab cleave --showcase --turns --weapon Sword` isolates a live reversal on a fixed bearing, optionally at
   `--quarter`. The third blow must follow a turn of at least 149°. Use `--gear twoHanded --weapon Maul`
   for one measured route without the showcase. Alongside average slip, check the worst frame with the

@@ -288,11 +288,23 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     fired = c;
     if (c.form !== forms[n] || !damage.has(order[n]) || !c.motion || parts[0]?.name !== base || parts[1]?.name !== off
       || (n === 5 && (redirect !== c || age < 4))) {
-      const edge = parts[off && c.motion?.side === -1 ? 1 : 0];
+      const hand = off && c.motion?.side === -1 ? 1 : 0;
+      const edge = parts[hand];
+      // A miss is reported at the end of the release, well after the
+      // closest pass. Keep the tip's horizontal clearance and height
+      // through the approach to explain short and high passes.
+      const foe = foes[order[n]];
+      const pass = trace.slice(-10).map(s => {
+        const p = s.parts[hand]?.tip;
+        if (!p) return '–';
+        const d = Math.hypot(p.x + s.pos.x - foe.pos.x, p.z + s.pos.z - foe.pos.z) - foe.radius;
+        return Math.round(100 * d) + '/' + Math.round(100 * p.y);
+      });
       const gap = hero.pos.distanceTo(marks[order[n]]) - foes[order[n]].radius;
       const tip = edge?.tip.clone().add(hero.obj.position).distanceTo(marks[order[n]]);
       problems.push(name + ' hit ' + (n + 1) + ' form ' + c.form + ' recipients ' + [...damage].join('/')
-        + ' redirect ' + age + 'f, gap ' + gap.toFixed(2) + 'm, tip to base ' + tip?.toFixed(2) + 'm');
+        + ' redirect ' + age + 'f, gap ' + gap.toFixed(2) + 'm, tip to base ' + tip?.toFixed(2) + 'm, ' + c.motion?.cut
+          + ' tip gap/height (cm) ' + pass.join(' '));
     }
     hands.push(off && c.motion?.side === -1 ? 1 : 0);
     hits.push(frame);

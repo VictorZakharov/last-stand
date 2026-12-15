@@ -5,7 +5,45 @@ import type { LegIK } from '../../../src/entities/models/ik';
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi';
 import type { Lab } from './lab';
-import { handMotion } from './cleaveHand';
+import { handMotion, spreadOf } from './cleaveHand';
+
+/** The cast tip changes sides mid-combo. Read the actual grip axes
+ *  instead, even in guard, between attacks and during recovery. */
+export function watchSwords(lab: Lab, factor: number) {
+  const grips = lab.model.carried;
+  if (!grips || !lab.model.offTip || grips.length < 2) throw new Error('missing paired grips');
+  const axes = grips.slice(0, 2);
+  const degrees: number[] = [];
+  function sample() {
+    const [a, b] = axes.map(g => {
+      g.updateWorldMatrix(true, false);
+      return new Vec3(0, 1, 0).transformDirection(g.matrixWorld);
+    });
+    degrees.push(Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180 / Math.PI);
+  }
+  function report(lines: string[], problems: string[], canary: boolean, legacy = false) {
+    const { ok, share, seconds, start } = spreadOf(degrees, factor);
+    const text = 'Sword directions at entry ' + Math.round(degrees[0]) + '°, under 30° for '
+      + (share * 100).toFixed(1) + '%, longest ' + Math.round(seconds * 1000) + ' ms at ' + start + 'f';
+    lines.push(text);
+    if (!ok && !legacy) {
+      const runs: string[] = [];
+      let begin = 0;
+      for (let i = 0; i <= degrees.length; i++) {
+        if (degrees[i] < 30) continue;
+        if (i - begin >= 2 * factor) runs.push(begin + '–' + (i - 1));
+        begin = i + 1;
+      }
+      problems.push(text + ', narrow at frames ' + runs.join(', '));
+    }
+    if (canary) {
+      const locked = degrees.map(() => 90);
+      locked.fill(0, factor, 8 * factor);
+      if (spreadOf(locked, factor).ok) problems.push('missed parallel swords');
+    }
+  }
+  return { sample, report };
+}
 
 /** One run on one rig. The lab can replay the keyed version with the
  *  same setup, inputs, clocks and independent blade checks. */
@@ -14,15 +52,18 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
   const pair = rig.paired as PairedCut, legs = rig.legs as LegIK;
   if (!pair || !legs) throw new Error('Cleave inspection needs the Warrior rig');
   pair.legacy = legacy;
+  const swords = watchSwords(lab, factor);
   const paths: Vec3[][] = [[], []], recent: Vec3[][] = [[], []];
   const centre = new Vec3(), speed = [0, 0];
   const readings: string[] = [], impulses: string[] = [];
   let maxEnergy = 0, maxYaw = 0, travel = 0, supported = 0, count = 0, lost = 0;
   let previous = 0, step = 0, begin = 0, worst = 0, hit = '', lastHit = -Infinity;
   const faults = new Set<string>();
+  let worstFrame = 0;
   const colour = ['#ffd473', '#74ebff'];
 
   function sample(i: number, paid: number) {
+    swords.sample();
     const blades = lab.model.swung;
     if (blades?.length !== 2) {
       // A heavy interruption terminates the path. Never measure velocity
@@ -65,7 +106,10 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
     }
     if (step && d.steps === step + 1) {
       const residual = yaw - previous - d.groundImpulse - d.externalImpulse;
-      worst = Math.max(worst, Math.abs(residual));
+      if (Math.abs(residual) > worst) {
+        worst = Math.abs(residual);
+        worstFrame = i;
+      }
     }
     if (d.absorbed > paid) faults.add('impulse without a paid contact');
     step = d.steps;
@@ -125,13 +169,14 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
 
   function report(lines: string[], problems: string[], paid: number, canary: boolean) {
     finish();
+    swords.report(lines, problems, canary, legacy);
     if (!count || !readings.length || !supported || travel < 0.04) faults.add('unmeasured pair or stationary body');
     lines.push('Hands ' + (legacy ? 'keyed ' : 'driven ') + readings.join(' / '));
     lines.push('Physics centre offset ' + Math.round(travel * 100) + ' cm, support ' + supported + '/' + count);
     if (!legacy) {
       const d = pair.dynamics;
       if (!d || !d.steps || d.absorbed !== paid || !(lost > 0)) faults.add('missing contact response');
-      if (worst > 0.001) faults.add('unaccounted yaw impulse ' + worst.toFixed(3));
+      if (worst > 0.001) faults.add('unaccounted yaw impulse ' + worst.toFixed(3) + ' at ' + worstFrame + 'f');
       lines.push('Dynamics peak ' + maxEnergy.toFixed(1) + ' J, yaw momentum ' + maxYaw.toFixed(1)
         + ' kg m²/s, max unaccounted change ' + worst.toFixed(3) + ', absorbed / damage ' + impulses.join(', '));
     }

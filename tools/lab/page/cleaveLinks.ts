@@ -2,6 +2,7 @@
 import { time } from '../../../src/dev/index';
 import { stand, type CleaveOptions } from './cleave';
 import { CleaveInputs } from './cleaveInputs';
+import { watchSwords } from './cleavePhysics';
 import { capture } from './cleaveShowcase';
 import { strikingParts } from './cleaveTurns';
 import type { Lab, Pictured, Report } from './lab';
@@ -66,11 +67,13 @@ export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
   const path: Sample[] = [], starts: number[] = [];
   const scale = time.scale, factor = options.quarter ? 4 : 1;
   const dt = window.__labClock.frame / (1000 * factor);
+  const swords = pair && weapon === 'Sword' ? watchSwords(lab, factor) : undefined;
   try {
     time.scale = 1 / factor;
     let blades = lab.model.swung?.slice(), cast = s.hero.casting;
     for (let i = 0; i < (pair ? 108 : 96) * factor; i++) {
       const before = s.blows.length, m0 = before < (pair ? 5 : 3);
+      swords?.sample();
       await s.step(s.ahead, m0);
       if (s.hero.casting && s.hero.casting !== cast) {
         cast = s.hero.casting;
@@ -92,6 +95,7 @@ export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
     time.scale = scale;
   }
   lines.push(gear + ' ' + weapon + ' ' + 1 / factor + 'x starts ' + starts.join('/') + ', contacts ' + s.blows.map(b => b.frame - 1).join('/'));
+  swords?.report(lines, problems, options.canary);
   const count = pair ? 5 : 3;
   if (starts.length !== count || s.blows.length !== count) problems.push('expected ' + count + ' consecutive attacks');
   if (s.hips.length) problems.push(s.hips[0]);
