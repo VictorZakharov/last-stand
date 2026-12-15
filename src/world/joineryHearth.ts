@@ -1,7 +1,10 @@
 // Small domestic collections. All the parts of a service travel with their stand.
-import type { Node } from '../engine/api/index.ts';
-import { circle, plane } from '../engine/api/shapes/index.ts';
-import { box, drum } from './rooms';
+import { rustLook } from '../engine/custom';
+import { causticsLook, fallingLook, waterLook } from '../engine/looks/water';
+import { Bezier2Curve3, LitMaterial, Vec3, type Node } from '../engine/api/index.ts';
+import { circle, plane, tube } from '../engine/api/shapes/index.ts';
+import { streakTexture } from './fountain';
+import { box, drum, keepApart } from './rooms';
 import {
   bar, bead, cord, disk, flower, group, hoop, leg, panel, part, plinth, rim, sides, soft, tau, turned, vase, type Paint,
 } from './joineryKit';
@@ -163,12 +166,31 @@ function lotus(g: Node, m: Paint, pink: boolean) {
 export function fountain(g: Node, m: Paint) {
   turned(g, m.marble, 0, 0, 0, [[.372, 0], [.387, .051], [.311, .102], [.199, .131], [.19, .185], [.256, .253], [.471, .279],
   [.548, .358], [.577, .442], [.574, .478], [.514, .478], [.487, .374], [.21, .306]]);
-  drum(g, .522, .491, .028, 0, .401, 0, m.jade, 48);
+  const pool = rustLook(new LitMaterial({
+    color: 0x468896, roughness: .12, metalness: .09, transparent: true, depthWrite: false,
+  }), waterLook({ value: .55 }, { rough: .13, shine: .36 }));
+  pool.userData.litMost = .84;
+  const floor = rustLook(new LitMaterial({ color: 0x477974, roughness: .74 }), causticsLook({ value: 1.38 }));
+  const flow = rustLook(new LitMaterial({
+    color: 0xb7dfe9, roughness: .21, transparent: true, depthWrite: false, alphaMap: streakTexture(),
+    emissive: 0x51889e, emissiveIntensity: .52, opacity: .91,
+  }), fallingLook({ value: .55 }, 2.75));
+  const froth = new LitMaterial({ color: 0xb2dadd, roughness: .23, emissive: 0x355c6a, transparent: true,
+    depthWrite: false, opacity: .58 });
+  // Author in the outdoor pool's units and scale the mesh, so a ripple is sized for a tabletop basin.
+  function fill(y: number, r: number, bottom: number) {
+    for (const mat of [floor, pool]) {
+      const surface = part(g, circle(r * 6, 64).rotateX(-tau / 4), mat, 0, mat === pool ? y : bottom, 0);
+      surface.scale.setScalar(1 / 6);
+      surface.castShadow = false;
+      surface.userData.moving = true;
+    }
+  }
+  fill(.436, .512, .383);
+  const splashes: Node[] = [], ripples: Node[] = [], lilies: Node[] = [];
   for (const [y, r] of [[.067, .376], [.256, .264], [.441, .581], [.482, .545]]) rim(g, y, r);
   turned(g, m.marble, 0, .423, 0, [[.117, 0], [.086, .067], [.063, .218], [.154, .273], [.243, .301], [.285, .383], [.261, .383], [.226, .331], [0, .299]]);
-  drum(g, .263, .234, .024, 0, .758, 0, m.jade, 36);
-  disk(g, m.water, 0, .43, 0, .513).rotation.x = -tau / 4;
-  disk(g, m.water, 0, .784, 0, .25).rotation.x = -tau / 4;
+  fill(.784, .256, .755);
   rim(g, .802, .28);
   for (let j = 0; j < 16; j++) {
     const stem = group(g, 0, 0, 0);
@@ -179,21 +201,60 @@ export function fountain(g: Node, m: Paint) {
     if (j % 2 === 0) {
       const pad = group(stem, 0, .437, .327 + .062 * Math.sin(j * 4));
       lotus(pad, m, j % 4 === 0);
+      keepApart(pad, true);
+      lilies.push(pad);
     }
     if (j % 4 === 1) {
-      cord(stem, m.glass, .008, [[0, .782, .235], [0, .821, .28], [0, .786, .345], [0, .671, .394], [0, .433, .423]]);
-      bead(stem, m.brass, 0, .804, .277, .026);
-      bead(stem, m.glass, 0, .812, .293, .018);
-      const splash = group(stem, 0, .433, .423);
-      for (const r of [.026, .058, .086]) rim(splash, 0, r, .002).material = m.glass;
-      for (let k = 0; k < 7; k++) {
-        const a = k * tau / 7;
-        bead(splash, m.glass, .028 * Math.cos(a), .014 + .016 * (k % 3), .032 * Math.sin(a), .006).scale.y = 1.54;
+      const path = new Bezier2Curve3(new Vec3(0, .818, .276), new Vec3(0, .952, .354), new Vec3(0, .433, .432));
+      const stream = tube(path, 28, .014, 9, false);
+      const uv = stream.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), -uv.getX(i) * 1.29);
+      const pour = part(stem, stream, flow, 0, 0, 0);
+      pour.castShadow = false;
+      pour.renderOrder = 2;
+      bead(stem, m.brass, 0, .804, .277, .024);
+      const splash = group(stem, 0, .438, .432);
+      for (let i = 0; i < 2; i++) {
+        const wave = group(splash, 0, 0, 0);
+        wave.name = 'Lily ripple';
+        const crest = rim(wave, 0, .071, .0019);
+        crest.material = froth;
+        crest.castShadow = false;
+        crest.renderOrder = 1;
+        keepApart(wave, true);
+        ripples.push(wave);
       }
+      const spray = group(splash, 0, 0, 0);
+      for (let i = 0; i < 17; i++) {
+        const a = tau * i / 17, r = .009 + .035 * ((i * 7) % 17) / 17;
+        const drop = bead(spray, froth, r * Math.cos(a), .006 + .036 * Math.sin(r * 69), r * Math.sin(a), .0034 + i % 3 * .001);
+        drop.scale.y = 1.68;
+        drop.castShadow = false;
+        drop.renderOrder = 3;
+      }
+      keepApart(spray, true);
+      splashes.push(spray);
     }
   }
   vase(g, m.brass, 0, .772, 0, .23);
   bead(g, m.jewel, 0, 1.027, 0, .048);
+  const animate = (t: number) => {
+    ripples.forEach((wave, i) => {
+      const u = (t * 1.52 + Math.floor(i / 2) * .216 + i * .5) % 1;
+      wave.scale.set(.19 + .98 * u, 1, .19 + .98 * u);
+      wave.position.y = .003 * Math.sin(u * Math.PI) - .003;
+    });
+    splashes.forEach((spray, i) => {
+      spray.rotation.y = t * (2.87 + i * .3);
+      spray.scale.y = .82 + .23 * Math.sin(t * 19 + i) + .15 * Math.sin(t * 31 + i);
+    });
+    lilies.forEach((pad, i) => {
+      pad.position.y = .441 + .003 * Math.sin(3.1 * t + i);
+      pad.rotation.z = .047 * Math.cos(t * 2.63 + i);
+    });
+  };
+  animate(.31);
+  return animate;
 }
 
 export function music(g: Node, m: Paint) {

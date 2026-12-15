@@ -135,6 +135,13 @@ function read(key: string, classId: string, repair?: { needed: boolean }): Profi
   const p = JSON.parse(raw);
   if (!p || !p.equipped || !Array.isArray(p.stash)) return null;
   const strict = checkSum(p) === 'bad';
+  // Early Homestead preview saves used the curio's "globe" key for the floor globe too.
+  for (const table of [p.furniture?.layout, p.furnitureOrders]) {
+    if (table && typeof table === 'object' && Object.hasOwn(table, 'globe')) {
+      table.tideGlobe ??= table.globe;
+      delete table.globe;
+    }
+  }
   const split = splitStores(p);
   // (gear over what honest play could roll is cut down: exactly, where the save was edited by hand; #1058)
   legalProfile(p, CLASSES[classId], strict);

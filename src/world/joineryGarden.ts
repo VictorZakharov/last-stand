@@ -2,7 +2,7 @@
 // and a silvered finish on the looking glasses.
 import { type LitMaterial, type Node } from '../engine/api/index.ts';
 import { plane } from '../engine/api/shapes/index.ts';
-import { box, drum } from './rooms';
+import { box, drum, keepApart } from './rooms';
 import {
   bar, bead, cord, disk, drawer, flower, group, hoop, leg, panel, part, rim, sides, soft,
   tau, turned, vase, type Paint,
@@ -106,42 +106,101 @@ export function aviary(g: Node, m: Paint) {
   for (const [y, r] of [[.036, .294], [.163, .119], [.491, .078], [.631, .334], [.68, .35], [.744, .35], [.84, .334], [1.33, .335], [1.41, .307]]) rim(g, y, r);
   for (let i = 0; i < 18; i++) {
     const rail = group(g, 0, 0, 0);
-    rail.rotation.y = i * tau / 18;
+    rail.rotation.y = (i + .5) * tau / 18;
     cord(rail, m.brass, .007, [[0, .739, .331], [0, 1.312, .331], [0, 1.487, .254], [0, 1.587, .042]]);
     if (i % 2 === 0) flower(rail, 0, .701, .352, .041, 7);
   }
   drum(g, .121, .162, .073, 0, 1.541, 0, m.bronze);
   hoop(g, 0, 1.683, 0, .084, .012);
-  cord(g, m.gilt, .009, [[-.159, 1.067, 0], [-.122, 1.33, 0], [0, 1.408, 0], [.122, 1.33, 0], [.159, 1.067, 0]]);
-  bar(g, m.oak, .019, [-.195, 1.067, 0], [.195, 1.067, 0]);
-  bar(g, m.gilt, .006, [0, 1.4, 0], [0, 1.56, 0]);
-  // A porcelain dove on the swing, with overlapping wing feathers and a fanned tail.
-  const dove = group(g, 0, 1.082, 0);
-  dove.rotation.y = .36;
-  for (const s of sides) bar(dove, m.bronze, .005, [.025 * s, 0, 0], [.017 * s, .061, 0]);
-  bead(dove, m.linen, 0, .09, 0, .073).scale.set(1.42, 1, .85);
-  bead(dove, m.linen, -.069, .159, 0, .05);
-  bar(dove, m.brass, .009, [-.105, .158, 0], [-.146, .15, 0]);
+  const swing = group(g, 0, 1.53, 0);
+  const perch = group(swing, 0, -.521, 0);
   for (const s of sides) {
-    bead(dove, m.ebony, -.088, .168, .045 * s, .008);
-    bead(dove, m.glass, .023, .106, .042 * s, .046).scale.set(1.56, .93, .59);
-    for (let i = 0; i < 5; i++) {
-      const plume = bead(dove, m.linen, .062, .079 + i * .011, s * .063, .009);
-      plume.scale.x = 6.1 - i * .43;
-      plume.rotation.z = .034 * i;
-    }
+    cord(perch, m.gilt, .006, [[s * .239, 0, 0], [s * .232, .304, 0], [s * .156, .419, 0], [0, .505, 0]]);
+    bead(perch, m.jade, .241 * s, 0, 0, .023);
   }
-  for (let i = -2; i <= 2; i++) {
-    const plume = bead(dove, m.linen, .132, .08, i * .016, .016);
-    plume.scale.x = 4.6;
-    plume.rotation.y = -.135 * i;
-  }
+  bar(perch, m.oak, .016, [-.246, 0, 0], [.246, 0, 0]);
+  const flap = dove(perch, m);
+  keepApart(swing, true);
   const vine = Array.from({ length: 23 }, (_, i) => [.357 * Math.cos(i * .179), .741 + .031 * i, .357 * Math.sin(i * .179)]);
   cord(g, m.leaf, .006, vine);
   vine.forEach(([x, y, z], i) => {
     leaf(g, i % 2 ? m.sage : m.leaf, x, y, z, .088, .054, i * .179, .683);
     if (i % 3 === 1) flower(g, x, y, z + .02, .039, 6);
   });
+  const animate = (t: number) => {
+    const effort = flap(t);
+    swing.rotation.x = .026 * Math.sin(t * 4.2) + .072 * effort * Math.sin(t * 5.3);
+  };
+  animate(.58);
+  return animate;
+}
+
+// Facing -x, both wing roots spread along local z. Fold the primaries back along
+// the flank at rest. The swing follows the weight shift while the toes stay planted.
+function dove(perch: Node, m: Paint) {
+  const feet = group(perch, 0, .015, 0);
+  feet.rotation.y = .89;
+  for (const s of sides) {
+    bar(feet, m.bronze, .005, [0, 0, s * .032], [.019, .064, s * .029]);
+    for (let i = -1; i <= 1; i++) bar(feet, m.bronze, .003, [0, 0, s * .032], [-.022, -.003, .032 * s + i * .009]);
+  }
+  const body = group(feet, 0, .098, 0);
+  bead(body, m.pearl, -.009, 0, 0, .08).scale.set(1.52, 1.03, .87);
+  bead(body, m.pearl, -.073, .049, 0, .062).scale.set(.97, 1.29, .93);
+  const head = group(body, -.085, .087, 0);
+  bead(head, m.pearl, -.014, .016, 0, .052).scale.x = 1.08;
+  const bill = turned(head, m.bronze, -.058, .009, 0, [[.014, 0], [.011, .021], [.002, .047]]);
+  bill.rotation.z = 1.71;
+  bead(head, m.linen, -.062, .016, 0, .012);
+  for (const s of sides) {
+    bead(head, m.brass, -.034, .026, .048 * s, .012);
+    bead(head, m.ebony, -.036, .027, .054 * s, .011);
+    bead(head, m.pearl, -.04, .03, .063 * s, .003);
+  }
+  const tail = group(body, .07, -.008, 0);
+  for (let i = -4; i <= 4; i++) {
+    const feather = group(tail, 0, 0, 0);
+    feather.rotation.y = i * .105;
+    bead(feather, i % 2 ? m.pearl : m.glass, .066, -.002 * Math.abs(i), 0, .016).scale.set(5, .39, 1);
+  }
+  const wings = sides.map(s => {
+    const arm = group(body, -.045, .029, .049 * s);
+    arm.name = s > 0 ? 'Dove wing' : 'Far wing';
+    arm.rotation.order = 'YXZ';
+    const wrist = group(arm, .002, 0, .092 * s);
+    bead(arm, m.pearl, .028, 0, .047 * s, .049).scale.set(1.14, .49, 1.35);
+    for (let i = 0; i < 10; i++) {
+      const fan = group(wrist, 0, .0013 * i, 0);
+      fan.rotation.y = s * (-.26 + i * .159);
+      const feather = bead(fan, i % 3 === 1 ? m.glass : m.pearl, 0, .002, .067 * s, .016);
+      feather.scale.set(1.14, .29, 5.38 - .19 * i);
+      feather.rotation.x = -.07 * s;
+    }
+    for (let i = 0; i < 7; i++) {
+      const covert = bead(arm, m.pearl, .063, .006, (.019 + i * .013) * s, .014);
+      covert.scale.set(4.1, .77, 1.1);
+      covert.rotation.y = -s * (.27 + i * .089);
+    }
+    keepApart(wrist, true);
+    keepApart(arm, true);
+    return { arm, wrist, s };
+  });
+  for (const moving of [head, tail, body]) keepApart(moving, true);
+  return (t: number) => {
+    const cycle = t % 4.6, phase = tau * cycle * 2.62;
+    const lift = Math.min(1, Math.max(0, Math.min(cycle, 1.87 - cycle) / .41));
+    const open = lift * lift * (3 - 2 * lift);
+    for (const { arm, wrist, s } of wings) {
+      arm.rotation.set(s * (.25 - open * (.62 + .79 * Math.sin(phase))), s * (1.17 - open * 1.04), 0);
+      wrist.rotation.set(s * open * .41 * Math.cos(phase), -s * (.69 - open * .57), 0);
+    }
+    body.position.y = .099 + .004 * Math.sin(t * 4) + .012 * open * Math.cos(phase);
+    body.rotation.z = -.095 - .052 * open * Math.sin(phase);
+    head.rotation.y = .41 * Math.sin(t * 2.8) + .11 * Math.sin(t * 7.3);
+    head.rotation.z = .12 * Math.cos(t * 4) + .43 * Math.pow(Math.max(0, Math.sin(t * 2.23)), 10);
+    tail.rotation.z = -.19 - .13 * open * Math.cos(phase + .7);
+    return open;
+  };
 }
 
 export function screen(g: Node, m: Paint) {

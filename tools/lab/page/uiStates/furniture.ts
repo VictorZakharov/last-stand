@@ -37,9 +37,12 @@ async function gallery(lab: Lab): Promise<void> {
   const x = 1.25, z = 7.25;
   const heights: Record<Design, number> = {
     trestle: 1.36, wing: 1.47, atlas: 2.04, lodge: .87, beacon: 1.64, marble: .95,
-    sofa: 1.23, footstool: .43, bench: .97, clock: 2.37, apothecary: 1.45, bureau: 1.35, globe: 1.34,
+    sofa: 1.23, footstool: .43, bench: .97, clock: 2.37, apothecary: 1.45, bureau: 1.35, tideGlobe: 1.34,
     telescope: 1.72, harp: 1.75, citrus: 1.84, fern: 1.49, aviary: 1.78, screen: 1.84, mirror: 1.69,
     vanity: 1.75, cart: 1.12, cellar: 1.46, hutch: 1.94, fountain: 1.1, music: 1.43, mosaic: .8,
+    rack: 1.58, weaponCase: 1.34, armour: 1.97, spinet: 1.51, loom: 1.73,
+    wheel: 1.29, voyager: 1.69, chart: 1.66, orrery: 1.65, kettle: 1.4,
+    oven: 1.21, pantry: 1.68, rose: 1.93, lantern: 1.72, chaise: 1.09,
   };
   await standAt(lab, 3.8, -1.6, 0);
   for (const id of designs) {
@@ -56,7 +59,29 @@ async function gallery(lab: Lab): Promise<void> {
     if (!furnitureNode(id).visible) throw new Error('Missing delivery: ' + id);
     const tops = furnitureNode(id).children.filter(child => child.userData.tabletop && child.visible);
     if (tops.length !== (id === 'trestle' ? 1 : 0)) throw new Error('Overlapping tabletop displays on ' + id);
-    pictures.push(await lab.screen('piece-' + id, [], { x: edge, y: edge, width: size, height: size }));
+    const crop = { x: edge, y: edge, width: size, height: size };
+    pictures.push(await lab.screen('piece-' + id, [], crop));
+    if (id !== 'aviary' && id !== 'fountain') continue;
+    const wing = id === 'aviary';
+    const moving = furnitureNode(id).getObjectByName(wing ? 'Dove wing' : 'Lily ripple');
+    if (!moving) throw new Error('Room merge lost moving parts on ' + id);
+    // A 900 square records the two moving displays at 30 fps. Check actual travel
+    // even without a film, including when the bird starts in its resting interval.
+    const record = lab.captureScreens && innerWidth === 900;
+    if (record) {
+      const target = new Vec3(x, wing ? 1.165 : .534, z);
+      stageCamera({ pos: target.clone().add(wing ? new Vec3(.21, .119, 1.81) : new Vec3(.627, 1.47, 2.887)),
+        look: target, fov: 30 }, true);
+    }
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < (record ? 147 : 49); i++) {
+      await lab.step(record ? 2 : 6);
+      const value = wing ? moving.rotation.x : moving.scale.x;
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+      if (record) pictures.push(await lab.screenNow(id + '-motion-' + String(i).padStart(3, '0'), [], crop));
+    }
+    if (high - low < (wing ? 1.1 : .75)) throw new Error('No full motion on ' + id + ': ' + (high - low));
   }
 }
 

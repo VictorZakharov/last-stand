@@ -10,17 +10,26 @@ import { bench, footstool, sofa, wing } from './joinerySalon';
 import { apothecary, bureau, clock, globe, harp, telescope } from './joineryStudy';
 import { aviary, citrus, fern, mirror, screen, vanity } from './joineryGarden';
 import { cart, cellar, fountain, hutch, mosaic, music } from './joineryHearth';
+import { armour, rack, reliquary } from './joineryHall';
+import { chart, loom, orrery as celestial, ship, spinet, wheel } from './joineryWorkshop';
+import { chaise, kettle, lantern, oven, pantry, rose } from './joineryCourt';
 
 const makers = {
   trestle, wing, atlas, lodge, beacon, marble: consoleTable, sofa, footstool, bench, clock, apothecary, bureau,
-  globe, telescope, harp, citrus, fern, aviary, screen, mirror, vanity, cart, cellar, hutch, fountain, music, mosaic,
+  tideGlobe: globe, telescope, harp, citrus, fern, aviary, screen, mirror, vanity, cart, cellar, hutch, fountain, music, mosaic,
+  rack, weaponCase: reliquary, armour, spinet, loom, wheel, voyager: ship, chart, orrery: celestial, kettle, oven, pantry, rose, lantern, chaise,
 };
 
-function make(root: Node, id: Design) {
+function make(root: Node, id: Design, live?: { b: Build; owner: Node }) {
   const base = new Node();
   root.add(base);
   base.userData.mergeWithin = true;
-  makers[id](base, paint());
+  const animate = makers[id](base, paint());
+  if (live && animate) {
+    // The updater belongs to the room, never a disposable shop portrait. Register only on first placement.
+    const owner = live.owner;
+    live.b.updaters.push((_dt, t) => { if (owner.visible) animate(t); });
+  }
   if (id === 'wing') return soft(root, paint().velvet, 0, .473, .046, .626, .137, .684, .065);
 }
 
@@ -36,7 +45,7 @@ export function showroomPiece(id: Design): Node {
   root.traverse(part => {
     if (!(part instanceof Mesh) || !(part.material instanceof LitMaterial)) return;
     const m = part.material;
-    if (m.metalness > .5 || m === paint().jewel) return;
+    if (m.transparent || m.metalness > .5 || m === paint().jewel) return;
     let copy = copies.get(m);
     if (!copy) {
       copy = m.clone();
@@ -51,9 +60,9 @@ export function showroomPiece(id: Design): Node {
 
 // Build the static parts once on first placement (also for a guest seeing a saved layout).
 // Merge before attaching to the movable root. Each tabletop needs its own visibility switch.
-function unpack(root: Node, id: Design) {
+function unpack(root: Node, id: Design, b: Build) {
   const contents = new Node();
-  make(contents, id);
+  make(contents, id, { b, owner: root });
   const y = CATALOGUE[id].top;
   if (y) for (const [index, build] of [notes, bouquet, (g: Node) => orrery(g, 1, 0)].entries()) {
     const top = new Node();
@@ -79,7 +88,7 @@ export function* furnishOrders(b: Build): Generator<void> {
       } else cabinet(b, id);
       root.visible = false;
       root.userData.stored = true;
-    }, id === 'wing' ? undefined : root => unpack(root, id));
+    }, id === 'wing' ? undefined : root => unpack(root, id, b));
     yield;
   }
 }

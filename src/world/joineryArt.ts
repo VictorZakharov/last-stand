@@ -3,7 +3,7 @@ import { LitMaterial, RepeatWrapping } from '../engine/api/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { damask, folio, medallion, spray, veins } from './joineryMotifs';
 
-type Print = 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain' | 'plate' | 'silk' | 'inlay' | 'letter' | 'leaf' | 'water';
+type Print = 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain' | 'plate' | 'silk' | 'inlay' | 'score' | 'letter' | 'leaf';
 type Pen = CanvasRenderingContext2D;
 const tau = 2 * Math.PI;
 
@@ -200,24 +200,24 @@ export function textile(kind: Print | 'velvet' | 'hide' | 'silver') {
   } else if (kind === 'velvet' || kind === 'brocade') damask(c, kind === 'velvet');
   else if (kind === 'silk' || kind === 'plate') medallion(c, kind === 'plate');
   else if (kind === 'porcelain' || kind === 'inlay') spray(c, kind === 'porcelain');
-  else if (kind === 'letter') folio(c);
-  else if (kind === 'leaf') veins(c);
-  else if (kind === 'water') {
-    const depth = c.createRadialGradient(256, 256, 40, 256, 256, 256);
-    depth.addColorStop(0, '#124649');
-    depth.addColorStop(.7, '#388e8f');
-    depth.addColorStop(1, '#15555e');
-    c.fillStyle = depth;
+  else if (kind === 'score') {
+    c.fillStyle = '#ddc08d';
     c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 110; i++) {
-      const a = i * 2.4;
-      c.strokeStyle = i % 3 ? '#9ae9e14b' : '#07324255';
-      c.lineWidth = 1 + i % 2;
-      c.beginPath();
-      c.arc(256 + Math.sin(a) * 11, 256 + Math.cos(a) * 17, 43 + i * 1.9, a, a + .13 + .09 * (i % 4));
-      c.stroke();
+    c.fillStyle = '#412317';
+    for (let row = 0; row < 5; row++) {
+      const y = 63 + row * 91;
+      for (let j = 0; j < 5; j++) c.fillRect(32, y + 9 * j, 448, 2);
+      for (let i = 0; i < 19; i++) {
+        const x = 44 + 23 * i, h = y + 22 + Math.round(Math.sin(i * 1.2 + row) * 4) * 4.5;
+        c.beginPath();
+        c.ellipse(x, h, 9, 6, -.5, 0, tau);
+        c.fill();
+        c.fillRect(x + 6, h - 31, 3, 31);
+      }
     }
-  } else if (kind === 'hide') {
+  } else if (kind === 'letter') folio(c);
+  else if (kind === 'leaf') veins(c);
+  else if (kind === 'hide') {
     c.fillStyle = '#fefbf9';
     c.fillRect(0, 0, 512, 512);
   } else tartan(c);
@@ -237,5 +237,5 @@ export function textile(kind: Print | 'velvet' | 'hide' | 'silver') {
 }
 
 export function artwork(kind: Print): LitMaterial {
-  return new LitMaterial({ map: textile(kind), roughness: kind === 'water' ? .23 : kind === 'porcelain' ? .34 : .81 });
+  return new LitMaterial({ map: textile(kind), roughness: kind === 'porcelain' ? .34 : .81 });
 }

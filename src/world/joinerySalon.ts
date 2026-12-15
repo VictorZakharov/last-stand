@@ -34,7 +34,7 @@ function tuft(g: Node, m: Paint, w: number, h: number, cols: number, rows: numbe
   }
 }
 
-function piping(g: Node, m: Paint, x: number, y: number, w: number, d: number) {
+export function piping(g: Node, m: Paint, x: number, y: number, w: number, d: number) {
   const path: number[][] = [];
   for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
     // Enter one corner along x and the next along z, in winding order.
@@ -51,7 +51,7 @@ function piping(g: Node, m: Paint, x: number, y: number, w: number, d: number) {
   cord(g, m.brass, .006, points, true);
 }
 
-function bolster(g: Node, m: Paint, x: number, y: number, z: number, r: number, depth: number) {
+export function bolster(g: Node, m: Paint, x: number, y: number, z: number, r: number, depth: number) {
   const pillow = group(g, x, y, z);
   drum(pillow, r, r, depth, 0, -depth / 2, 0, m.brocade, 28).rotation.x = tau / 4;
   for (const s of sides) {

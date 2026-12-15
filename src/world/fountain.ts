@@ -391,7 +391,7 @@ function fallingWater(streaks: Texture, around: number, opacity: number, speed: 
 
 /** The falling water's streaks: thin threads down a tile, feathered across, each broken into runs that fade in and out
  *  along it, of its own strength; dark (see-through) between them. */
-function streakTexture(): Texture {
+export function streakTexture(): Texture {
   // (at half this, threads two to four texels wide, the curtains read as smeared white over the bowls)
   const width = 256, height = 512;
   const c = canvasOf(width, height), x = ctx2d(c);
