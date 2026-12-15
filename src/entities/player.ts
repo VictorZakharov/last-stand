@@ -448,6 +448,7 @@ export class Player {
   /** how far his body is shrunk (0 whole, 1 gone, about his feet) and carried off his place (m in x and z): drawn
    *  into the Waking Stone and thrown out of it (game/trialRise.ts) */
   shrink = 0;
+  private beforeShrink?: number;
   readonly drift = { x: 0, z: 0 };
   /** how far he floats weightless (0 to 1: the Trial's rise; entities/floatPose.ts): his limbs hanging loose and
    *  swaying, what he carries put away and his hands open */
@@ -2079,7 +2080,14 @@ export class Player {
     this.model.root.position.set(this.drift.x, (d ? d.lift * 4 * k * (1 - k) : 0) + this.lift - LAND.drop * this.land
       - (scenePose ? poseDrop(scenePose) : 0),
       this.drift.z);
-    this.model.root.scale.setScalar(Math.max(0.001, 1 - this.shrink));
+    // Shrink from the rig's own size (the Warrior stands at 1.1). Give scale back to the rig
+    // or the live Colossus form on release, leaving both untouched outside the Trial.
+    if (this.shrink > 0 || this.beforeShrink !== undefined) {
+      this.beforeShrink ??= this.colossus?.base ?? this.model.root.scale.x;
+      const scale = this.beforeShrink * formSize(this);
+      this.model.root.scale.setScalar(scale * Math.max(0.001, 1 - this.shrink));
+      if (!this.shrink) this.beforeShrink = undefined;
+    }
     if (this.tilt) {
       const hips = TILT_ABOUT * Math.sin(this.tilt);
       this.model.root.position.x += Math.sin(this.facing) * hips;
