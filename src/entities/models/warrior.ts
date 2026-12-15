@@ -20,6 +20,7 @@ import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, should
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
 import { meetStroke } from './swordPose';
+import { SwordCarry } from './swordCarry';
 import { clearMace, meetMace } from './macePose';
 import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
 import { silhouette } from './cleaveBody';
@@ -1042,6 +1043,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     return (ra: number, rb: number, weight: number) => {
       fore[1] = ra; wrist[1] = rb;
       armOffThigh(skirtMesh, shoulder, side, legBodies.list[thigh], HAND_GAP, pts, weight);
+      if (side === 1 && carry.tube.visible && carry.steady < 1) {
+        armOffThigh(carry.tube, shoulder, side, carry.caseBody, HAND_GAP, pts, weight * (1 - carry.steady));
+      }
     };
   };
   const clearLeft = freeArm(capsL, j.shoulderL, j.elbowL, j.handL, 1, 0);
@@ -1192,6 +1196,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   add('Greatsword', 1.62, -0.24, 0.026, [0.6, 1.47], (w, g) => greatsword(w, g, M));
   add('Greataxe', 1.12, -0.3, 0.028, [0.62, 1.2], (w, g) => greataxe(w, g, M));
   add('Maul', 1.1, -0.28, 0.029, [0.88, 1.12], (w, g) => maul(w, g, M));
+  const carry = new SwordCarry(j, grip, M);
   const tip = joint(grip, 0, 1.12, 0);
   /** each hand's weapon's striking part, as a swing's trail follows it (`swung`; placed by `setGear`) */
   const bladeR: Blade = { from: joint(grip, 0, 0, 0), to: joint(grip, 0, 0, 0) };
@@ -1431,6 +1436,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   }
 
   function setGear(gear: Gear): void {
+    carry.release();
+    carry.pose(undefined);
     rollR.reset(); rollL.reset();
     for (const w of weapons.values()) w.group.visible = false;
     held = gear.weapon ? weapons.get(gear.weapon) ?? weapons.get('Sword')! : null;
@@ -1475,7 +1482,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   function restGear(node: Node, amount: number, reach: number): void {
     const buckler = node === shield, left = node === gripL;
     const item = left ? offHeld : held;
-    if (!node.parent || !node.visible || (!buckler && (!item || item.off != null || (left && sheathed)))) return;
+    if (node === carry.tube || !node.parent || !node.visible || (!buckler && (!item || item.off != null || (left && sheathed)))) return;
     root.localToWorld(restAt.set(buckler ? 0.7 : left ? 0.46 : -0.46, 0, buckler ? 0.38 : 0.12));
     const sword = !buckler && item?.group.name === 'Sword' ? swordOnFloor(item) : undefined;
     const high = buckler ? 0.015 * node.scale.y : sword?.height ?? (item?.group.name === 'Mace' ? 0.085 : 0.037);
@@ -3018,8 +3025,30 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     q.premultiply(_fr.setFromAxisAngle(_dw, angle * k));
   }
 
+  // Even a tiny IK weight changes the elbow pole. Ease in the joint
+  // turns as the hand leaves its ordinary swing or the low resting pose.
+  const beltShoulder = new Quat(), beltElbow = new Quat(), beltHand = new Quat();
+  function beltReach(arm: typeof ARM_R, at: Vec3, dir: Vec3, pole: Vec3, k: number) {
+    if (!k) return;
+    const { shoulder, elbow, hand } = arm;
+    const fade = smooth(Math.min(1, k / 0.3));
+    if (fade < 1) {
+      beltShoulder.copy(shoulder.quaternion);
+      beltElbow.copy(elbow.quaternion);
+      beltHand.copy(hand.quaternion);
+    }
+    holdInWorld(arm, at, dir, pole, k);
+    if (fade < 1) {
+      shoulder.quaternion.slerp(beltShoulder, 1 - fade);
+      elbow.quaternion.slerp(beltElbow, 1 - fade);
+      hand.quaternion.slerp(beltHand, 1 - fade);
+      shoulder.updateMatrixWorld(true);
+    }
+  }
+
   function animate(st: AnimState): void {
     closeBodies = undefined;
+    carry.release();
     const { t, dt } = st;
     resetPose(j);
     const move = st.move;
@@ -3030,7 +3059,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (and the sword hand empty, whatever the other holds: with a shield alone, his right arm hangs and swings free
     // and punches. Posed as a sword arm, its forearm stood out before him at the waist and its wrist was cocked,
     // gripping nothing: from play, "the hand looks weird with no sword ... wrist up and zombie like walking")
-    const freeR = !held;
+    const lone = held?.group.name === 'Sword' && !shield.visible && !offHeld;
+    const draw = lone && !st.action && !st.sit && !st.over && st.dead < 0 ? st.swordDraw ?? 1 : 1;
+    const freeR = !held || draw < 0.27;
+    if (held && lone) held.group.visible = !fp || draw >= 0.67;
     fistLine.L.set(0, 0, 0); fistLine.R.set(0, 0, 0);
     twoHold.k = 0;
     // (what a sit chose kept until he's up)
@@ -3101,12 +3133,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (!fp) {
       const ia = 1 - Math.min(1, move * 2), sway = Math.sin(t * 0.7) * 0.03;
       if (two) { j.shoulderR.rotation.x += (REST_TWO[0] + sway) * ia; j.elbowR.rotation.x += REST_TWO[1] * ia; j.handR.rotation.x += REST_TWO[2] * ia; j.shoulderR.rotation.y += REST_TWO[3] * ia; }
-      else if (held?.group.name === 'Sword' && !offHeld && !shield.visible && !st.action) {
-        // Let the shoulder drop and the fist hang alongside the hip.
-        // Blend the arm into the stride as he starts moving.
-        j.shoulderR.rotation.x += (0.46 + sway * 0.5) * ia;
-        j.shoulderR.rotation.y -= 0.85 * ia;
-        j.elbowR.rotation.x += 0.63 * ia;
+      else if (lone && !freeR && !st.action) {
+        // Keep the hand low on a walk. The stride adds its own swing.
+        const low = 1 - 0.33 * move;
+        j.shoulderR.rotation.x += (0.46 + sway * 0.5) * low;
+        j.shoulderR.rotation.y -= 0.85 * low;
+        j.elbowR.rotation.x += 0.63 * low;
         j.handR.rotation.x += 0.06 * ia;
       }
       else if (!freeR) { j.shoulderR.rotation.x += (REST_ARM[0] + sway) * ia; j.shoulderR.rotation.z += 0.08 * ia; j.elbowR.rotation.x += REST_ARM[1] * ia; j.handR.rotation.x += REST_ARM[2] * ia; }
@@ -4395,7 +4427,17 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // A punch sends its shoulder forward: its arm is fitted from there (Codex's find), or the solver took the shoulder
     // back to rest with the fist still out ahead, and every punch in third person was thrown with the elbow locked
     const punching = !fp && st.dead < 0 && bare && (a?.name === 'punch' || a?.name === 'rampage');
-    const gripped = !!held;
+    if (lone && !fp && draw > 0 && draw < 0.67) {
+      const reach = smooth(ramp(draw, 0, 0.24)) * (1 - smooth(ramp(draw, 0.32, 0.67)));
+      j.chest.rotation.y += 0.43 * reach;
+      j.chest.rotation.x += 0.1 * reach;
+      j.neck.rotation.y -= 0.29 * reach;
+      j.chest.updateWorldMatrix(true, true);
+    }
+    carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined);
+    if (draw >= 0.59) beltReach(ARM_R, carry.point, carry.way, carry.elbow, carry.hold);
+    beltReach(ARM_L, carry.brace, carry.left, carry.other, carry.steady);
+    const gripped = !!held && !freeR;
     if (twoSits) {
       // (up to the port, then let down onto what takes its weight)
       // (lifted off his shoulder to the port before his body goes down, as a weight is, and let down as he sits: both in
@@ -4544,6 +4586,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       held!.group.userData.stuckIn = stuck ? SIT_HANDS.stuckIn + twoSit.lower * SIT_HANDS.sinkBy : 0;
     }
     else if (punching && shoulderForward(false)) punchArm(false, body);
+    else if (held && carry.reaching) {
+      carry.reach(handR, held.r, body);
+      slantR = 0;
+    }
     else if (!fp && st.dead < 0) {
       // (sat, kept near the slant he stood with: free, the weapon went 10 cm along his fist; held to it, the wrist went
       // 12 degrees past its range)
@@ -4830,6 +4876,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // it was first held, it lay the way the last drink left it, 70 degrees off, for that frame)
     flaskOut = damp(flaskOut, flaskWant, 16, dt); flask.visible = flaskOut > 0.02; flask.scale.setScalar(Math.max(0.02, flaskOut));
     // fists round whatever they hold; an empty hand hangs loosely curled
+    carry.seat();
     const along = (g: Node) => _hd.set(0, 1, 0).transformDirection(g.matrixWorld);
     // The pose sets the knuckle line. `closeFist` keeps it square to the forearm even on a slanted grip line.
     // (an empty hand hanging at his side is turned on its forearm so its palm lies along his thigh, as a man's hangs:
@@ -4860,11 +4907,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         // arms to old positions")
         : fp ? along(g) : _hd.copy(hangLine(hand));
     // (each handle diagonal across its palm by the slant the arm took, the weapon seated in that fist)
-    if (held && twoSits && twoSit.stood) holdStood(held, slantR);
+    if (held && freeR) {
+      poseHand(handR, 0.53 + 0.64 * (1 - carry.free), 0.1);
+      if (!fp) palmIn(handR, -1, carry.free);
+    }
+    else if (held && twoSits && twoSit.stood) holdStood(held, slantR);
     else if (held) {
-      hold(handR, along(grip), held.r, undefined, slantR);
+      hold(handR, along(grip), held.r, carry.gripping ? carry.palm : undefined, slantR);
       // (reaching for it as it lies, his hand open until it's on it: closed, his fist was 90 cm off its handle)
       if (pickKeyed && pickOpen > 0) loosen(handR, SIT_HANDS.offOpen * smooth(pickOpen));
+      if (carry.free > 0) loosen(handR, 0.6 * carry.free);
       // (off what he laid down, its hand as an empty one lies on his knee)
       if (twoSit.laid) {
         const off = smooth(st.sit?.after ?? 0);
@@ -4901,7 +4953,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (!fp && bare) wristInGrip(true, handL.vis.quaternion);
     }
     else {
-      poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, fisted), lerp(0.08, FIST.spread, fisted));
+      poseHand(handL, shield.visible ? 1.35 : lerp(0.5 + Math.sin(t * 1.3 + 1) * 0.05, FIST.curl, Math.max(fisted, carry.steady)), lerp(0.08, FIST.spread, fisted));
       if (bare && !fp) palmIn(handL, 1, 1);
       if (st.sit && bare && !fp && !st.over) wristInGrip(true, handL.vis.quaternion);
     }
@@ -4953,7 +5005,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, finishPose, tip, palm, height: 2.05, setGear, dye,
     ...heads,
-    carried: [grip, gripL, shield],
+    carried: [grip, gripL, shield, carry.tube],
     // A two-hander has its own pickup in the seat's hand stages.
     get restGear() { return (held && held.off == null) || offHeld || shield.visible ? restGear : undefined; },
     get swing() { return side; },
@@ -4989,7 +5041,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     get fists() {
       const fists: Fist[] = [];
       // (a weapon stood or laid down as he sits isn't held by its grip: his palm on its top, or his hand on a knee)
-      if (held && !twoSit.laid && !(pickKeyed && pickOpen > 0.01)) fists.push({ hand: 'right', ...fistOn(handR, grip, held.r) });
+      if (held && !carry.free && !twoSit.laid && !(pickKeyed && pickOpen > 0.01)) fists.push({ hand: 'right', ...fistOn(handR, grip, held.r) });
       if (offHeld && !sheathed) fists.push({ hand: 'left', ...fistOn(handL, gripL, offHeld.r) });
       else if (held?.off != null && grasp.held) fists.push({ hand: 'left', ...fistOn(handL, offGrip, held.r) });
       return fists;
@@ -4998,6 +5050,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
     reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
       pairEnd = null; wasPair = false; paired.dynamics?.reset();
+      carry.release(); carry.pose(undefined);
       rollR.reset(); rollL.reset(); mountAll();
     },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view

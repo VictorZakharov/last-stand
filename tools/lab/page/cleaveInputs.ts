@@ -59,6 +59,11 @@ export class CleaveInputs {
       if (c.motion?.style === 'dual' && c.motion.cut === 'reverse') {
         this.step = c.motion.tight ? 'Close turn' : 'Rising turn';
       }
+    } else if (lab.player.sword) {
+      const { drawn, walking } = lab.player.sword;
+      this.form = 0;
+      this.step = !drawn && !walking ? 'Sheathed' : !walking ? 'Sheathing' : drawn < 1 ? 'Drawing'
+        : i - this.lastHit < 38 ? 'Recovery' : 'Ready';
     } else if (!input.m0) {
       this.form = 0;
       this.step = this.lastHit >= 0 ? 'Recovery' : 'Ready';

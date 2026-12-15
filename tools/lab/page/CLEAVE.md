@@ -100,7 +100,7 @@ pose after both actors have moved, and skips picture readback and sound.
   during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail
   turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.
   `--film` adds diagnostic frames at 20 fps, in `out/cleave/frames`.
-- `cleaveStudy.ts` isolates one press, an empty off hand and a stationary Brute. Run
+- `cleaveStudy.ts` isolates a draw tap and a second tap against a stationary Brute with an empty off hand. Run
   `lab cleave --showcase --gear oneHanded --weapon Sword --encounter study --canary` and add
   `--quarter` for a separate 240 Hz simulation. Compare damage events, measured draw, the actor roots,
   chest-frame speed and the longest contact after both rigs update. The latter can differ from
@@ -109,7 +109,12 @@ pose after both actors have moved, and skips picture readback and sound.
   Use `--metrics` for no pictures. Without it, every tick saved has three images, gameplay, side
   and front of the Brute. The names share a frame number with prefixes empty, `side-` and `front-`.
   At quarter speed save every other tick. Read those same frames at 120 fps for real time and
-  30 fps for slow playback. `--pictures` samples the poses instead.
+  30 fps for slow playback. `--pictures` samples the whole draw and return and puts the third
+  camera at the left hip. `--gameview` keeps only gameplay, from the belt through the timeout.
+  At normal speed it adds the moving tap and a hold from the belt. `--metrics` checks all three
+  at either speed. `cleaveBelt.ts` reads both arms against the torso and the free left arm against
+  the case. Check the wrist crossing the front of the waist in both directions. A seated Sword
+  alone once hid an elbow going through the chest on the way back.
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
   of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
   constant-speed pivot passed the snap test even though it started and stopped in a single frame.

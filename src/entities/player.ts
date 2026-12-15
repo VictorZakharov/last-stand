@@ -1,5 +1,7 @@
 // The player character: input -> movement/skills, resources, damage, animation.
 import { countCast } from '../game/chronicle';
+import { SwordReady } from '../combat/swordReady';
+import { SWORD_CARRY } from '../data/sword';
 import { aleDamageShare, aleLifeShare, aleSpeedShare } from '../game/aleBoost';
 import { clickTaken } from '../game/keyTakers';
 import { drinkChoice } from '../game/drinkChoice';
@@ -366,6 +368,8 @@ export class Player {
   loadout!: Loadout;
   /** the weapon style the loadout belongs to */
   private style: HeldStyle | null = null;
+  sword?: SwordReady;
+  get travelSpeed(): number { return this.stats.moveSpeed * (this.sword?.walking ? SWORD_CARRY.walk : 1); }
   private tunedWeapon: string | null = null;
   /** his bare fists' guard (`guarding`): game time he last struck with them, and was last hurt */
   private fistT = -9;
@@ -812,6 +816,7 @@ export class Player {
     const same = this.loadout && style === this.style;
     if (same && this.gear.weapon === this.tunedWeapon) return;
     this.tunedWeapon = this.gear.weapon;
+    this.sword = style === 'oneHanded' && this.tunedWeapon === 'Sword' ? new SwordReady() : undefined;
     for (const def of this.cls.skills) {
       if (same && !def.weapons) continue;
       const known = this.known.get(def.impl);
@@ -841,6 +846,7 @@ export class Player {
   }
 
   reset(): void {
+    this.sword?.reset();
     endForm(this);
     this.endAim();
     if (this.channel) this.stopChannel();
@@ -1052,6 +1058,7 @@ export class Player {
     // "allow to move while drinking, just .5 of normal speed")
     if (drinkingAle) speed *= carryingAle ? ALE_CARRY_PACE : ALE_DRINK.pace;
     if (this.channel) speed *= this.channel.skill.def.moveMult ?? 0.4;
+    if (this.sword?.walking) speed = Math.min(speed, this.travelSpeed);
     if (this.rooted || this.stunned) speed = 0;
     if (this.chilledUntil > G.time) speed *= PVP.chill;
     if (bareWarrior(this)) speed *= 1 + BOLT_SWAT.pace;
@@ -1130,6 +1137,7 @@ export class Player {
       if (!isDown(key) && !pressed) continue;
       const skill = this.skillAt(key);
       if (!skill) continue;
+      if (!busy && skill.def.impl === 'cleave' && this.sword && !this.sword.request()) continue;
       if (pressed && busy) {
         const cast = this.casting;
         const link = skill.def.combo && cast?.skill === skill && cast.dur - cast.t <= skill.def.combo.buffer;
@@ -1234,6 +1242,7 @@ export class Player {
     // shield ran bare (`lab rush`'s shield casts, since #399).
     if (this.channel?.skill.def.block && !s.def.overCast) this.stopChannel();
     // (the house of records' favourite skill: the local hero's casts in a run)
+    if (!s.def.ale) this.sword?.attack();
     if (this.local) countCast(s.def.impl);
     // (a cast he stands still through is the time it takes whatever his casting speed: the ale is drunk in its 5 s)
     const plan = !s.impl.channel ? s.impl.form?.(this, s.def, target) : undefined;
@@ -1709,7 +1718,16 @@ export class Player {
     if (!this.armed && (this.channel || this.aiming || this.queued || (this.casting && !this.casting.skill.def.ale))) {
       this.standDown();
     }
+    if (this.sword) {
+      if (!this.armed) this.sword.reset();
+      else this.sword.step(dt, !!(this.casting && !this.casting.skill.def.ale) || !!this.channel);
+    }
     this.handleInput(dt);
+    // An approach or the remaining momentum of a run can outrun
+    // the movement goal. Keep intentional dashes independent.
+    if (this.sword?.walking && !this.dash && this.vel.lengthSq() > this.travelSpeed ** 2) {
+      this.vel.setLength(this.travelSpeed);
+    }
 
     // cast progress
     if (this.casting) {
@@ -2128,7 +2146,7 @@ export class Player {
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
         flinch: b && G.time - b.at < 0.4 ? { angle: b.angle, heavy: b.heavy, age: G.time - b.at } : undefined,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
-        guard: this.guarding,
+        guard: this.guarding, swordDraw: this.sword?.drawn,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,
@@ -2264,6 +2282,7 @@ export class Player {
   /** Out of the run for good: what he was drawing, casting, channelling or aiming let go, and nothing more taken from
    *  the keys (`handleInput`). A banked ranger drew and aimed on, his bow's sight drawn, as another played on. */
   standDown(): void {
+    this.sword?.reset();
     this.combo = null;
     this.stopChannel();
     this.endAim();

@@ -47,6 +47,7 @@ const PARTS = [
   'sit-1: how far a hero is sat on a seat, StateMsg sw, sh, sf, sb, sa (entities/sitting.ts)',
   'snarebloom-1: a foe rooted, a guest\'s hit report\'s root and the snapshot\'s flag 16 (net/sync.ts); a partner caught in a hero\'s vines, ctl ffr (game/friendlyFire.ts)',
   'stag-1:the Stag of Ash lane, run, fire, gore, crash, antler gore, stamp, kick, breath, burning wood, toss and embers, enemy fx (entities/bosses/stag.ts)',
+  'sword-carry-1: StateMsg sd shows a lone Sword drawing or returning to the belt (net/session.ts)',
   'tavern-1: the tavern\'s keeper and mugs, ctl tv (the host\'s ledger and keeper) and tv? (a guest\'s asks) (world/tavernKeeper.ts)',
   'tavern-talk-1: a guest\'s talk with the keeper opened, tv? a talk, which calls him to the bar (world/tavernKeeper.ts)',
   'training-grounds-2: the ghost\'s options ride the lobby, the start and the welcome (session training, wave and opts) and the host\'s wave (re)starts with the wave, ctl treset (game/run.ts)',

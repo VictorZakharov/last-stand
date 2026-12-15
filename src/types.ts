@@ -718,6 +718,8 @@ export interface AnimState {
   blockHit?: number;
   /** the warrior with both hands empty: his fists held up in their guard (foes on him, hurt or striking a moment ago) */
   guard?: boolean;
+  /** Lone Sword travelling from the belt (0) into the right hand (1). */
+  swordDraw?: number;
   /** -1 = alive, otherwise 0..1 death progress */
   dead: number;
   /** a boss with a fight in phases (`EnemyDef.bossKit`): what its model shows of it */

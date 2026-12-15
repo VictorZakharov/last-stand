@@ -161,7 +161,7 @@ function ahead(player: Player, angle: number, reach: number, steering = false): 
 }
 
 const gapTo = (p: Player, foe: Enemy) => Math.hypot(foe.pos.x - p.pos.x, foe.pos.z - p.pos.z) - foe.radius;
-const pace = (p: Player) => p.stats.moveSpeed * (p.chilledUntil > G.time ? PVP.chill : 1);
+const pace = (p: Player) => p.travelSpeed * (p.chilledUntil > G.time ? PVP.chill : 1);
 
 /** Lateral input relative to the cursor. Walking away keeps the original line and the escape. */
 function crossStep(player: Player, aim: number): number {

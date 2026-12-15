@@ -1,8 +1,10 @@
-// One LMB press. Render all three cameras off exactly the same tick.
+// Tap to draw, then tap once to attack. Render the views off the same tick.
 // Each output speed can be encoded from the same take.
 import { cleaveContacts } from '../../../src/combat/skills/cleave';
 import { cameraYaw, setZoom, settleCamera, turnBy } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
+import { SWORD_CARRY } from '../../../src/data/sword';
+import { jointLoad, payloadOf } from '../../../src/entities/models/armLoad';
 import { time } from '../../../src/dev/index';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
 import { nearestLink, silhouette } from '../../../src/entities/models/cleaveBody';
@@ -11,6 +13,7 @@ import type { CleaveOptions } from './cleave';
 import { aimInView, CleaveInputs } from './cleaveInputs';
 import { capture } from './cleaveShowcase';
 import { AnatomyReview } from './cleaveAnatomy';
+import { BeltReview } from './cleaveBelt';
 import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
@@ -32,7 +35,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   settleCamera(hero.pos);
   bindKnown('cleave');
   const foe = lab.spawnFoe('brute', base.clone().addScaledVector(forward, 2.06), { facing: lane.facing + Math.PI });
-  foe.rooted = foe.cd = 10; // Hold the mark, keep the rig and hit response live.
+  foe.rooted = foe.cd = 20; // Hold the mark, keep the rig and hit response live.
   await lab.until(() => !foe.spawning, 180, 'no Brute');
   if (!foe.hasRig || !foe.model.joints) throw Error('missing Brute rig');
   const joints = foe.model.joints;
@@ -43,7 +46,9 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   focus.y = hero.obj.position.y + 1.05;
   const eye = (x: number, y: number, z: number) => focus.clone().addScaledVector(left, x)
     .addScaledVector(forward, z).add(new Vec3(0, y, 0));
-  const cameras = [eye(0, 0, 0), eye(-5.95, 1.24, -0.35), eye(-3.3, 2.6, -4.55)];
+  const cameras = [eye(0, 0, 0), eye(-5.95, 1.24, -0.35),
+    options.pictures ? eye(2.2, 1.1, 0.57) : eye(-3.3, 2.6, -4.55)];
+  const beltFocus = focus.clone().addScaledVector(forward, -1).add(new Vec3(0, 0.2, 0));
   const sideFocus = focus.clone().add(new Vec3(0, 0.12, 0));
   const moments: Pictured[] = [], problems: string[] = [], rows: string[] = [];
   const cm = (n: number) => Math.round(n * 100);
@@ -57,15 +62,25 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   const at = new Vec3(), on = new Vec3();
   let head: Vec3 | undefined;
   time.scale = 1 / factor;
-  for (let i = 0; i < 84 * factor; i++) {
-    const t = i / factor;
-    const aim = aimInView(hero.pos, foe.pos.clone().addScaledVector(left, Math.max(0, 1 - t / 10) * 0.57));
-    const input = { aim, keys: [], m0: t >= 12 && t < 17 };
+  let idleFrames = 0, worstLoad = 0, lower = Infinity, reach = 0, floor = Infinity;
+  let returned = false, maxSlip = 0, handOff = 0;
+  const profile = payloadOf('Sword');
+  const tube = lab.model.carried?.find(node => node.name === 'Sword scabbard');
+  if (!tube || !hero.sword) throw Error('missing single Sword or scabbard');
+  const belt = new BeltReview(lab, tube);
+  for (let i = 0; i < 264 * factor; i++) {
+    const t = i / factor - 48;
+    const aim = aimInView(hero.pos, foe.pos.clone().addScaledVector(left, Math.max(0, 1 - Math.max(0, t) / 10) * 0.57));
+    const input = { aim, keys: [], m0: (t >= -39 && t < -34) || (t >= 12 && t < 17) };
     const life = foe.life;
     await lab.step(1, () => input);
     const c = hero.casting, paid = life > foe.life;
     anatomy.sample(lab, [foe], i, factor);
-    if (c && c !== last) casts++;
+    belt.sample(lab, i / factor, 'still');
+    if (c && c !== last) {
+      casts++;
+      if (t < 12 || hero.sword.drawn < 1) problems.push('draw tap started an attack');
+    }
     last = c;
     syncCrowdUnder(foe.model.root);
     const here = joints.root.worldToLocal(joints.head.getWorldPosition(new Vec3()));
@@ -75,9 +90,27 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     const grip = lab.model.carried![0];
     const wrist = grip.getWorldPosition(new Vec3()), tip = grip.localToWorld(new Vec3(0, 1.12, 0));
     const edge = grip.localToWorld(new Vec3(0, 0.13, 0));
+    floor = Math.min(floor, tip.y - hero.obj.position.y);
+    if ((t >= 0 && t < 12) || (t >= 60 && t < 145)) {
+      idleFrames++;
+      const shoulder = lab.joints.shoulderR.getWorldPosition(new Vec3());
+      const elbow = lab.joints.elbowR.getWorldPosition(new Vec3());
+      const centre = grip.localToWorld(new Vec3(0, profile.balance, 0));
+      worstLoad = Math.max(worstLoad, jointLoad(shoulder, centre, profile.mass, wrist, elbow).torque);
+      reach = Math.max(reach, Math.hypot(wrist.x - shoulder.x, wrist.z - shoulder.z));
+      lower = Math.min(lower, wrist.y - tip.y);
+    }
+    if (!tube.visible) throw Error('lost scabbard');
+    if (hero.sword.drawn === 0 && !hero.sword.walking) {
+      maxSlip = Math.max(maxSlip, tube.localToWorld(new Vec3(0, -0.135, 0)).distanceTo(wrist));
+      if (t > 195) returned = true;
+    }
+    if (hero.sword.drawn >= 0.26 && hero.sword.drawn < 0.74) {
+      handOff = Math.max(handOff, wrist.distanceTo(lab.joints.handR.getWorldPosition(new Vec3())));
+    }
     let gap = Infinity, part = '';
     for (const link of silhouette(joints)) {
-      if (i === factor * 12) rows.push(link.name + ' ' + xyz(link.a) + ' ' + xyz(link.b) + ' r' + cm(link.r));
+      if (t === 12) rows.push(link.name + ' ' + xyz(link.a) + ' ' + xyz(link.b) + ' r' + cm(link.r));
       nearestLink(edge, tip, link, at, on);
       const d = at.distanceTo(on) - link.r - 0.022;
       if (d < gap) { gap = d; part = link.name; }
@@ -100,18 +133,85 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     if (i % factor === 0 && c) rows.push(t + 'f ' + c.t.toFixed(3) + '/' + c.fireAt.toFixed(3)
       + ' ' + c.motion?.cut + ' shoulder ' + xyz(lab.joints.shoulderR.getWorldPosition(new Vec3()))
       + ' hand ' + xyz(wrist) + ' tip ' + xyz(tip) + ' ' + part + ' ' + cm(gap));
-    controls.forEach(hud => hud.read(t, input, lab, paid));
+    controls.forEach(hud => hud.read(i / factor, input, lab, paid));
+    // The gameplay take includes both taps and the entire wait.
+    if (!options.pictures && !options.gameview && (t < 0 || t >= 84)) continue;
     if (options.metrics || i % (options.pictures ? 3 * factor : factor === 4 ? 2 : 1)) continue;
-    const views = cameras.map((camera, n) =>
-      capture(lab, camera, n === 1 ? sideFocus : focus, moments.length, controls[n], n === 0, true));
+    const views = (options.gameview ? cameras.slice(0, 1) : cameras).map((camera, n) =>
+      capture(lab, camera, n === 1 ? sideFocus : n === 2 && options.pictures ? beltFocus : focus,
+        moments.length, controls[n], n === 0, true));
     moments.push({ ...views[0], tiles: views.map(v => v.tiles[0]) });
   }
   anatomy.report(rows, problems, options.canary, true);
+  rows.push('Rest ' + idleFrames + ' frames, shoulder load ' + worstLoad.toFixed(1) + ' Nm, hand offset '
+    + cm(reach) + 'cm, tip below hand ' + cm(lower) + 'cm, floor ' + cm(floor) + 'cm, seated slip '
+    + cm(maxSlip) + 'cm, wrist to grip ' + cm(handOff) + 'cm');
+  const rested = (offset: number, drop: number) => offset < 0.24 && drop > 0.4;
+  if (!idleFrames || !rested(reach, lower)) problems.push('lone Sword held out at rest');
+  if (options.canary && (rested(0.57, lower) || rested(reach, -1.1))) problems.push('missed the old raised guard');
+  if (!returned || maxSlip > 0.01) problems.push('Sword did not return to the belt');
+  if (floor < -0.01) problems.push('tip below the ground');
   if (casts !== 1 || hits !== 1 || hero.casting) problems.push('expected one completed attack and one paid contact');
   if (move > 0.02) problems.push('actors moved off the marks');
   if (depth > 0.015) problems.push('visible overlap');
   if (longest / hz < 0.05) problems.push('contact shorter than 50ms');
   if (yieldCm < 4) problems.push('no visible response');
+  // Check the actual input and travel paths too. Keep the high-rate film
+  // on one mark. The regular gameplay film follows the two taps with
+  // a moving draw in the next lane and a single uninterrupted hold.
+  if (options.metrics || (options.gameview && !options.quarter)) {
+    hero.place(base.clone().addScaledVector(forward, -4).addScaledVector(left, -2.8), lane.facing);
+    turnBy(lane.facing - 0.75 * Math.PI - cameraYaw());
+    settleCamera(hero.pos);
+    const gait = new CleaveInputs('Sword  /  Run', false, true);
+    let before = 0, walk = 0, after = 0, runningAt = -1, swinging = false, clearance = Infinity;
+    const down = 42, resume = down + SWORD_CARRY.idle * 60;
+    for (let i = 0; i < 213 * factor; i++) {
+      const t = i / factor;
+      const aim = aimInView(hero.pos, hero.pos.clone().addScaledVector(forward, 1.5));
+      const input = { aim, keys: ['w', 'd'], m0: t >= down && t < down + 5 };
+      await lab.step(1, () => input);
+      belt.sample(lab, t, 'moving');
+      const speed = hero.vel.length() / hero.stats.moveSpeed;
+      if (t < down) before = Math.max(before, speed);
+      else if (t < resume) walk = Math.max(walk, speed);
+      else after = Math.max(after, speed);
+      if (t >= down && !hero.sword.walking && runningAt < 0) runningAt = t;
+      if (hero.casting) swinging = true;
+      const tip = lab.model.carried![0].localToWorld(new Vec3(0, 1.12, 0));
+      clearance = Math.min(clearance, tip.y - hero.obj.position.y);
+      gait.read(t, input, lab, false);
+      if (!options.metrics) moments.push(capture(lab, cameras[0], focus, moments.length, gait, true, true));
+    }
+    const walked = (speed: number) => Math.abs(speed - SWORD_CARRY.walk) < 0.01;
+    if (before < 0.95 || !walked(walk) || after < 0.95 || Math.abs(runningAt - resume) > 1 / factor) {
+      problems.push('expected run, immediate walk, then run at the two-second timeout');
+    }
+    if (options.canary && walked(1)) problems.push('missed full speed with the Sword out');
+    if (swinging || hero.sword.drawn !== 0) problems.push('moving tap attacked or failed to sheathe');
+    if (clearance < -0.01) problems.push('tip below the ground on the move');
+    hero.place(base, lane.facing);
+    turnBy(lane.facing - 2.15 - cameraYaw());
+    settleCamera(hero.pos);
+    const hold = new CleaveInputs('Sword  /  Hold', false, true);
+    let castAt = -1;
+    for (let i = 0; i < 78 * factor; i++) {
+      const t = i / factor;
+      const input = { aim: aimInView(hero.pos, foe.pos), keys: [], m0: t >= 12 && t < 47 };
+      const life = foe.life;
+      await lab.step(1, () => input);
+      if (hero.casting && castAt < 0) castAt = t - 12;
+      hold.read(t, input, lab, life > foe.life);
+      if (!options.metrics) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, true));
+    }
+    if (castAt < SWORD_CARRY.draw * 60 || castAt > SWORD_CARRY.draw * 60 + 1 / factor) {
+      problems.push('holding from the belt did not start a cast as soon as drawn');
+    }
+    rows.push('Travel ' + [before, walk, after].map(v => Math.round(v * 100) + '%').join(' / ')
+      + ', run resumed at ' + ((runningAt - down) / 60).toFixed(3) + 's, floor ' + cm(clearance)
+      + 'cm, held cast after ' + (castAt / 60).toFixed(3) + 's');
+  }
+  belt.report(rows, problems, options.canary);
   const summary = 'Study ' + hz + ' Hz, ' + casts + ' cast, ' + hits + ' hit, damage ' + damage.toFixed(2)
     + ', longest posed contact ' + Math.round(longest * 1000 / hz) + 'ms, depth ' + cm(depth) + 'cm, travel '
     + cm(move) + 'cm, head response ' + yieldCm + 'cm, Brute ' + cm(foe.radius) + '/' + cm(foe.height) + 'cm';
