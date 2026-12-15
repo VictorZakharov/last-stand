@@ -65,7 +65,6 @@ function joinRooms(inner: Room, front: Room): Room {
   // (the line between the rooms, the middle of the walls between them, in the scene's frame)
   const between = HOUSES[inner.id].half[1] + BETWEEN_ROOMS / 2;
   const frontEye = new Vec3();
-  const loft = inner.group.getObjectByName('loft');
   return {
     // (both rooms' own extras: the records' boards and trophies, the living room's loft)
     ...front,
@@ -84,7 +83,6 @@ function joinRooms(inner: Room, front: Room): Room {
       if (this.arranging) close = false;
       inner.cutAway(eye, close);
       front.cutAway(frontEye.set(eye.x, eye.y, eye.z - at), close);
-      if (this.arranging === 'ground' && loft) loft.visible = false;
       if (this.arranging || (!close && (eye.z < between) !== (G.player.pos.z < between))) {
         inner.showSide('front', false);
         front.showSide('back', false);

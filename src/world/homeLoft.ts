@@ -657,6 +657,9 @@ export const LOFT_FADE = 0.4;
  *  laid the loft's rug and bed over the floor's under it; a hole round him cut its deck in a ring ("top being made
  *  100% transparent partially, we should not be doing that") */
 export const LOFT_GHOST = 1;
+// Bulwark's see_kept cubes each layer's opacity and composites three of them
+// for oneLayer. Invert both steps to keep 20% of the deck over the ground floor.
+const ARRANGE_FADE = 1 - Math.cbrt(1 - Math.cbrt(1 - 0.2));
 /** a kind's `k.w` thinning all of it wherever it stands (`GONE_REACH` in engine/seeKinds.ts: under -100) */
 const EVERYWHERE = -1000;
 const LOFT_GHOST_RAMP = 0.5;
@@ -673,12 +676,16 @@ export const LOFT_FADE_HELD = { atOnce: false };
 /** The loft's kind's numbers for this frame: its ghost's share by how far he's under it, eased. */
 function easeLoft(dt: number): void {
   if (!loftKind) return;
-  const toward = !G.arena?.rooms.home?.arranging && heroUnder() && eyeOverHim ? 1 : 0;
+  const arranging = G.arena?.rooms.home?.arranging;
+  const toward = !arranging && heroUnder() && eyeOverHim ? 1 : 0;
   const step = LOFT_FADE_HELD.atOnce ? 1 : dt / LOFT_FADE;
   loftShare += Math.max(-step, Math.min(step, toward - loftShare));
   const eased = loftShare * loftShare * (3 - 2 * loftShare);
-  loftKind.whole.value = LOFT_GHOST * eased;
-  loftKind.k.value.w = eased > 0 ? EVERYWHERE : 0;
+  // Keep the deck and railings as a guide downstairs. Blend just the nearest
+  // surface so the boards, beams and joists together still read as 20% opaque.
+  loftKind.oneLayer = arranging === 'ground';
+  loftKind.whole.value = arranging === 'ground' ? ARRANGE_FADE : arranging === 'loft' ? 0 : LOFT_GHOST * eased;
+  loftKind.k.value.w = loftKind.whole.value > 0 ? EVERYWHERE : 0;
 }
 
 /** The loft's materials made its own, each thinned where it stands between the eye and the hero as the village's
