@@ -637,7 +637,10 @@ function bladeBlow(p: Vec3, contact: Contact, side: number): Blow {
   const d = Math.max(0.001, Math.hypot(x, z));
   // Blend the local contact tangent with the wider sweep through
   // this foe's lane. A turn round a cap can point almost straight up.
-  const slide = contact.slice > 0 ? side * 0.75 : contact.name === 'Axe' ? side * 0.36
+  // During a long draw the material point travels mostly along
+  // the sword. Keep the wider sweep in the shoulder's reaction.
+  const arc = clamp((contact.draw ?? 0) / Math.max(0.001, contact.slice), 0.75, 1);
+  const slide = contact.slice > 0 ? side * arc : contact.name === 'Axe' ? side * 0.36
     : contact.name === 'Mace' ? side * 0.24 : 0;
   const dx = direction.x + (0.35 * x + slide * z) / d;
   const dz = direction.z + (0.35 * z - slide * x) / d;

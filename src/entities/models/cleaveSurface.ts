@@ -174,7 +174,10 @@ function endpoints(j: Joints, mesh: Node, left: boolean, palm: Vec3, far: Vec3) 
   j.chest.worldToLocal((left ? j.handL : j.handR).getWorldPosition(palm));
   j.chest.worldToLocal(mesh.localToWorld(far.set(0, payloadOf(mesh.name).span, 0)));
 }
-function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: ArmLoad, vis: Quat, supported: boolean, anchor?: CleaveBeat) {
+// A deflection can be faster than the driven pose, but it still
+// has to move the joints. Reserve half an arm budget for contact.
+const deflection = { handSpeed: 12 * 1.5, swingSpeed: 33 * 1.5 };
+function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: Pick<ArmLoad, 'handSpeed' | 'swingSpeed'>, vis: Quat, supported: boolean, anchor?: CleaveBeat) {
   const sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
   const q = sh.quaternion, r = el.quaternion, h = hd.quaternion;
   saveShoulder.copy(q);
@@ -405,12 +408,12 @@ export function finishArm(j: Joints, mesh: Node, left: boolean, links: Map<Joint
       project(q, left, limit);
     }
   }
-  // A correction on a long two-hand grip can itself outrun the
-  // incoming pose. Reapply the motor before fitting the lower hand.
-  if (supported && prior?.grip && vis && dt > 0) {
-    const load = arms.get(shoulder)!.load;
-    limitReach(j, mesh, left, dt, prior.grip, load, vis, true);
-    project(q, left, limit);
+  // Reapply the motor to the corrected pose. A moving forearm
+  // can drive the tip faster than the original swing.
+  if ((supported || singleSword) && prior?.grip && vis && dt > 0) {
+    const load = supported ? arms.get(shoulder)!.load : deflection;
+    const kept = limitReach(j, mesh, left, dt, prior.grip, load, vis, supported);
+    if (supported || kept < 1) project(q, left, limit);
     memory.hand.copy((left ? j.handL : j.handR).quaternion);
   }
   // Inverses of rotation quaternions assume unit length. Composing
@@ -424,7 +427,7 @@ export function finishArm(j: Joints, mesh: Node, left: boolean, links: Map<Joint
     a: new Vec3(part.a.x, part.a.y, part.a.z).applyMatrix4(mesh.matrixWorld),
     b: new Vec3(part.b.x, part.b.y, part.b.z).applyMatrix4(mesh.matrixWorld),
   }));
-  const grip = supported ? {
+  const grip = supported || singleSword ? {
     pose: memory.pose.clone(), hinge: memory.hinge.clone(), hand: memory.hand.clone(),
     palm: memory.palm.clone(), end: memory.end.clone(),
   } : undefined;
