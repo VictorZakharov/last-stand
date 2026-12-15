@@ -49,7 +49,16 @@ export function citrus(g: Node, m: Paint) {
       leaf(stem, i % 4 ? m.leaf : m.sage, 0, y - .012 * i, r - i * .011, .132 + .024 * (i % 3), .087,
         i * 2.4, .26 + .323 * (i % 6));
     }
-    bead(stem, m.fruit, 0, y - .079, r + .027, .066).scale.y = 1.04;
+    const orange = group(stem, 0, y - .079, r + .027);
+    orange.scale.setScalar(.79 + .098 * (j % 4));
+    bead(orange, m.fruit, 0, 0, 0, .066).scale.y = 1.04;
+    for (let k = 0; k < 5; k++) {
+      const a = tau * k / 5;
+      const petal = bead(stem, m.linen, .067 + .015 * Math.cos(a), y + .015 * Math.sin(a), r + .058, .012);
+      petal.scale.set(1.28, .7, .48);
+      petal.rotation.z = a;
+    }
+    bead(stem, m.gilt, .067, y, r + .061, .009);
     bead(stem, m.leaf, 0, y - .018, r + .027, .014);
   }
 }
@@ -67,6 +76,18 @@ export function fern(g: Node, m: Paint) {
   turned(bowl, m.jade, 0, 0, 0, [[.127, 0], [.15, .065], [.216, .091], [.258, .226], [.243, .301], [.202, .301], [.196, .23]]);
   rim(bowl, .28, .253);
   rim(bowl, .115, .225);
+  for (let i = 0; i < 24; i++) {
+    const fluting = group(bowl, 0, 0, 0);
+    fluting.rotation.y = tau * i / 24;
+    const rib = bead(fluting, i % 2 ? m.teal : m.jade, 0, .198, .247, .03);
+    rib.scale.set(.95, 2.95, .51);
+    rib.rotation.x = .25;
+  }
+  for (const s of sides) {
+    const ear = hoop(bowl, .257 * s, .196, 0, .093, .014);
+    ear.scale.x = .79;
+    flower(bowl, .261 * s, .136, .018, .042);
+  }
   for (let j = 0; j < 14; j++) {
     const frond = group(g, 0, .889, 0);
     frond.rotation.y = 2.4 * j;
@@ -94,6 +115,27 @@ export function aviary(g: Node, m: Paint) {
   cord(g, m.gilt, .009, [[-.159, 1.067, 0], [-.122, 1.33, 0], [0, 1.408, 0], [.122, 1.33, 0], [.159, 1.067, 0]]);
   bar(g, m.oak, .019, [-.195, 1.067, 0], [.195, 1.067, 0]);
   bar(g, m.gilt, .006, [0, 1.4, 0], [0, 1.56, 0]);
+  // A porcelain dove on the swing, with overlapping wing feathers and a fanned tail.
+  const dove = group(g, 0, 1.082, 0);
+  dove.rotation.y = .36;
+  for (const s of sides) bar(dove, m.bronze, .005, [.025 * s, 0, 0], [.017 * s, .061, 0]);
+  bead(dove, m.linen, 0, .09, 0, .073).scale.set(1.42, 1, .85);
+  bead(dove, m.linen, -.069, .159, 0, .05);
+  bar(dove, m.brass, .009, [-.105, .158, 0], [-.146, .15, 0]);
+  for (const s of sides) {
+    bead(dove, m.ebony, -.088, .168, .045 * s, .008);
+    bead(dove, m.glass, .023, .106, .042 * s, .046).scale.set(1.56, .93, .59);
+    for (let i = 0; i < 5; i++) {
+      const plume = bead(dove, m.linen, .062, .079 + i * .011, s * .063, .009);
+      plume.scale.x = 6.1 - i * .43;
+      plume.rotation.z = .034 * i;
+    }
+  }
+  for (let i = -2; i <= 2; i++) {
+    const plume = bead(dove, m.linen, .132, .08, i * .016, .016);
+    plume.scale.x = 4.6;
+    plume.rotation.y = -.135 * i;
+  }
   const vine = Array.from({ length: 23 }, (_, i) => [.357 * Math.cos(i * .179), .741 + .031 * i, .357 * Math.sin(i * .179)]);
   cord(g, m.leaf, .006, vine);
   vine.forEach(([x, y, z], i) => {
@@ -131,7 +173,20 @@ function lookingGlass(g: Node, m: Paint, size: number) {
   hoop(f, 0, 0, 0, .529, .044);
   hoop(f, 0, 0, .02, .476, .013);
   for (let i = 0; i < 32; i++) bead(f, m.gilt, .53 * Math.cos(tau * i / 32), .53 * Math.sin(tau * i / 32), .04, .013);
+  for (const s of sides) {
+    cord(f, m.brass, .017, [[0, .557, .03], [s * .195, .574, .03], [s * .314, .475, .035],
+      [s * .228, .45, .045], [s * .24, .503, .047]]);
+    for (let j = 0; j < 6; j++) {
+      const a = (j + 1) * .14;
+      const petal = bead(f, m.bronze, s * .577 * Math.sin(a), -.577 * Math.cos(a), .022, .025);
+      petal.rotation.z = -s * (.87 + a);
+      petal.scale.y = 2.29;
+    }
+  }
   flower(f, 0, .549, .04, .094, 12);
+  bead(f, m.jade, 0, .553, .068, .041);
+  flower(f, 0, -.536, .042, .063);
+  disk(f, m.silk, 0, 0, -.053, .443).rotation.y = Math.PI;
 }
 
 export function mirror(g: Node, m: Paint) {
@@ -168,4 +223,10 @@ export function vanity(g: Node, m: Paint) {
   soft(g, m.blue, .337, .903, .087, .299, .122, .169, .022);
   soft(g, m.brass, .337, .949, .087, .305, .012, .172, .004);
   flower(g, .337, .921, .176, .034);
+  disk(g, m.silk, .337, .966, .087, .071).rotation.x = -tau / 4;
+  for (let i = 0; i < 33; i++) {
+    const a = tau * i / 33;
+    bead(g, m.linen, -.023 + .154 * Math.cos(a), .858, .148 + .071 * Math.sin(a), .012);
+  }
+  bead(g, m.jade, -.024, .86, .24, .025).scale.set(.83, .46, 1.37);
 }

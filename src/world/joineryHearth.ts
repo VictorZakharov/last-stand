@@ -1,8 +1,9 @@
 // Small domestic collections. All the parts of a service travel with their stand.
 import type { Node } from '../engine/api/index.ts';
+import { circle, plane } from '../engine/api/shapes/index.ts';
 import { box, drum } from './rooms';
 import {
-  bar, bead, cord, disk, flower, group, hoop, leg, panel, plinth, rim, sides, soft, tau, turned, vase, type Paint,
+  bar, bead, cord, disk, flower, group, hoop, leg, panel, part, plinth, rim, sides, soft, tau, turned, vase, type Paint,
 } from './joineryKit';
 
 function cup(g: Node, m: Paint, x: number, y: number, z: number) {
@@ -36,6 +37,15 @@ export function cart(g: Node, m: Paint) {
   }
   cord(g, m.brass, .02, [[.44, .85, -.241], [.579, .942, -.237], [.594, .951, 0], [.579, .942, .237], [.44, .85, .241]]);
   for (let i = 0; i < 5; i++) drum(g, .152, .113, .034, -.193, .301 + i * .029, 0, m.porcelain);
+  disk(g, m.plate, -.193, .455, 0, .143).rotation.x = -tau / 4;
+  for (const s of sides) {
+    for (const y of [.27, .748]) {
+      for (let i = -1; i <= 1; i++) {
+        const band = panel(g, m.inlay, i * .279, y, s * .269, .279, .037);
+        if (s < 0) band.rotation.y = Math.PI;
+      }
+    }
+  }
   vase(g, m.porcelain, .179, .302, 0, .312);
   for (const s of sides) cup(g, m, s * .283, .778, .064);
   const pot = group(g, 0, .778, -.061);
@@ -63,6 +73,15 @@ export function cellar(g: Node, m: Paint) {
     drum(bottle, .027, .024, .031, 0, .531, 0, m.oak);
     drum(bottle, .079, .08, .157, 0, .096, 0, m.linen);
     rim(bottle, .492, .033, .007);
+    drum(bottle, .034, .033, .048, 0, .512, 0, j % 2 ? m.berry : m.bronze);
+    for (const h of [.113, .234]) rim(bottle, h, .08, .004);
+    const seal = group(bottle, 0, .171, -.081);
+    seal.rotation.y = Math.PI;
+    disk(seal, m.silk, 0, 0, 0, .04);
+    disk(bottle, m.gilt, 0, .563, 0, .024).rotation.x = -tau / 4;
+  }
+  for (const y of [.475, .822]) {
+    for (let i = -1; i <= 1; i++) panel(g, m.inlay, i * .39, y, .341, .39, .043);
   }
   for (const t of sides) for (const s of sides) {
     soft(g, m.walnut, s * .181, .913, t * .196, .084, .169, .074, .013).rotation.z = -s * .45;
@@ -80,7 +99,12 @@ export function cellar(g: Node, m: Paint) {
     cord(stave, m.walnut, .004, [[0, -.314, .254], [0, -.17, .287], [0, 0, .301], [0, .17, .287], [0, .314, .254]]);
   }
   hoop(g, 0, 1.13, .314, .223, .009);
-  flower(g, 0, 1.171, .321, .106, 12);
+  disk(g, m.inlay, 0, 1.13, .313, .216);
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 5 - j; i++) {
+    const grape = bead(g, m.berry, (i - 2 + .5 * j) * .045, 1.233 - .039 * j, .328, .024);
+    grape.scale.y = 1.07;
+  }
+  for (const s of sides) bead(g, m.leaf, .061 * s, 1.272, .327, .033).scale.set(1.81, .73, .42);
   bar(g, m.brass, .024, [0, 1.031, .298], [0, 1.031, .386]);
   bar(g, m.brass, .016, [0, .971, .383], [0, 1.085, .383]);
   bar(g, m.gilt, .013, [-.044, 1.086, .383], [.044, 1.086, .383]);
@@ -94,7 +118,12 @@ export function hutch(g: Node, m: Paint) {
     const door = group(g, s * .318, .449, .239);
     soft(door, m.oak, 0, 0, 0, .615, .644, .045, .011);
     soft(door, m.walnut, 0, 0, .026, .516, .553, .035, .015);
-    panel(door, m.porcelain, 0, 0, .047, .429, .475);
+    panel(door, m.plate, 0, 0, .047, .429, .475);
+    for (const t of sides) {
+      box(door, .449, .009, .008, 0, t * .241, .046, m.brass);
+      box(door, .009, .495, .008, .22 * t, -.247, .046, m.brass);
+      box(door, .117, .032, .012, .274 * s, t * .202, .043, m.bronze);
+    }
     bead(door, m.gilt, -s * .246, 0, .061, .024);
     box(g, .052, .936, .327, s * .622, .89, -.086, m.oak);
   }
@@ -105,12 +134,30 @@ export function hutch(g: Node, m: Paint) {
     const plate = group(g, i * .388, 1.527, -.081);
     plate.rotation.x = -.215;
     disk(plate, m.linen, 0, 0, 0, .184);
-    disk(plate, m.porcelain, 0, 0, .003, .153);
+    disk(plate, m.plate, 0, 0, .003, .153);
     hoop(plate, 0, 0, 0, .173, .007);
-    flower(plate, 0, 0, .007, .06);
     for (const s of sides) cup(g, m, i * .388 + s * .097, 1.34, .034);
   }
   for (let j = -2; j <= 2; j++) vase(g, m.porcelain, j * .251, .902, -.07, .337 - Math.abs(j) * .047);
+}
+
+function lotus(g: Node, m: Paint, pink: boolean) {
+  part(g, circle(.105, 30, .25, tau - .49), m.leaf, 0, 0, 0).rotation.x = -tau / 4;
+  for (let i = 0; i < 14; i++) {
+    const inner = i >= 7;
+    const petal = group(g, 0, .006, 0);
+    petal.rotation.y = i * tau / 7 + (inner ? .44 : 0);
+    const blade = plane(1, 1, 4, 7);
+    const p = blade.attributes.position;
+    for (let j = 0; j < p.count; j++) {
+      const t = p.getY(j) + .5, u = p.getX(j);
+      p.setXYZ(j, u * .055 * Math.sin(t * Math.PI), (inner ? .072 : .04) * t * t + u * u * .022,
+        -(inner ? .042 : .079) * t);
+    }
+    blade.computeVertexNormals();
+    part(petal, blade, pink && !inner ? m.berry : m.linen, 0, 0, 0);
+  }
+  bead(g, m.gilt, 0, .033, 0, .019);
 }
 
 export function fountain(g: Node, m: Paint) {
@@ -120,22 +167,30 @@ export function fountain(g: Node, m: Paint) {
   for (const [y, r] of [[.067, .376], [.256, .264], [.441, .581], [.482, .545]]) rim(g, y, r);
   turned(g, m.marble, 0, .423, 0, [[.117, 0], [.086, .067], [.063, .218], [.154, .273], [.243, .301], [.285, .383], [.261, .383], [.226, .331], [0, .299]]);
   drum(g, .263, .234, .024, 0, .758, 0, m.jade, 36);
+  disk(g, m.water, 0, .43, 0, .513).rotation.x = -tau / 4;
+  disk(g, m.water, 0, .784, 0, .25).rotation.x = -tau / 4;
   rim(g, .802, .28);
   for (let j = 0; j < 16; j++) {
     const stem = group(g, 0, 0, 0);
     stem.rotation.y = j * tau / 16;
-    flower(stem, 0, .376, .568, .047, 6);
+    const relief = group(stem, 0, .384, .558);
+    relief.rotation.x = .34;
+    flower(relief, 0, 0, .002, .042, 6);
     if (j % 2 === 0) {
       const pad = group(stem, 0, .437, .327 + .062 * Math.sin(j * 4));
-      bead(pad, m.leaf, 0, 0, 0, .089).scale.y = .103;
-      for (let i = 0; i < 7; i++) {
-        const petal = group(pad, 0, .016, 0);
-        petal.rotation.y = i * tau / 7;
-        bead(petal, j % 4 ? m.linen : m.berry, 0, .019, .028, .023).scale.set(.67, 1.34, 1.21);
-      }
-      bead(pad, m.gilt, 0, .041, 0, .019);
+      lotus(pad, m, j % 4 === 0);
     }
-    if (j % 4 === 1) cord(stem, m.glass, .008, [[0, .798, .267], [0, .806, .319], [0, .713, .372], [0, .433, .423]]);
+    if (j % 4 === 1) {
+      cord(stem, m.glass, .008, [[0, .782, .235], [0, .821, .28], [0, .786, .345], [0, .671, .394], [0, .433, .423]]);
+      bead(stem, m.brass, 0, .804, .277, .026);
+      bead(stem, m.glass, 0, .812, .293, .018);
+      const splash = group(stem, 0, .433, .423);
+      for (const r of [.026, .058, .086]) rim(splash, 0, r, .002).material = m.glass;
+      for (let k = 0; k < 7; k++) {
+        const a = k * tau / 7;
+        bead(splash, m.glass, .028 * Math.cos(a), .014 + .016 * (k % 3), .032 * Math.sin(a), .006).scale.y = 1.54;
+      }
+    }
   }
   vase(g, m.brass, 0, .772, 0, .23);
   bead(g, m.jewel, 0, 1.027, 0, .048);
@@ -151,7 +206,19 @@ export function music(g: Node, m: Paint) {
   soft(lid, m.walnut, 0, .202, 0, .731, .444, .054, .018);
   panel(lid, m.brocade, 0, .202, .031, .668, .386);
   hoop(lid, 0, .22, .033, .136, .01);
-  flower(lid, 0, .22, .044, .111, 12);
+  disk(lid, m.silk, 0, .22, .037, .134);
+  flower(lid, 0, .22, .044, .052, 12);
+  for (const s of sides) {
+    cord(g, m.brass, .006, [[s * .32, .975, .019], [s * .32, 1.113, -.107], [s * .32, 1.194, -.243]]);
+    const cog = group(g, s > 0 ? .04 : -.286, 1.043, .075);
+    cog.rotation.y = tau / 4;
+    hoop(cog, 0, 0, 0, .072);
+    for (let j = 0; j < 16; j++) {
+      const tooth = group(cog, 0, 0, 0);
+      tooth.rotation.z = j * tau / 16;
+      box(tooth, .012, .019, .013, 0, .067, 0, m.bronze);
+    }
+  }
   bar(g, m.brass, .073, [-.282, 1.043, .075], [.031, 1.043, .075]);
   for (let i = 0; i < 20; i++) {
     const x = -.261 + i * .014;
@@ -178,7 +245,9 @@ export function music(g: Node, m: Paint) {
 
 function drawerFront(g: Node, m: Paint) {
   for (const y of [.811, .964]) box(g, .71, .009, .457, 0, y, 0, m.brass);
-  for (let i = -3; i <= 3; i++) flower(g, i * .09, .887, .229, .038);
+  for (const s of sides) panel(g, m.inlay, .181 * s, .89, .223, .302, .107);
+  hoop(g, 0, .89, .231, .046, .007);
+  flower(g, 0, .89, .237, .038);
   hoop(g, .396, .895, 0, .049, .009).rotation.y = tau / 4;
   bar(g, m.brass, .012, [.356, .894, 0], [.424, .894, 0]);
 }
@@ -191,8 +260,18 @@ export function mosaic(g: Node, m: Paint) {
     cord(foot, m.oak, .041, [[0, .043, .411], [0, .071, .376], [0, .081, .208], [0, .192, .074]]);
     bead(foot, m.brass, 0, .05, .414, .043);
   }
+  for (let i = 0; i < 8; i++) {
+    const bracket = group(g, 0, 0, 0);
+    bracket.rotation.y = tau * i / 8;
+    cord(bracket, m.brass, .012, [[0, .389, .06], [0, .56, .126], [0, .661, .298], [0, .705, .395]]);
+    cord(bracket, m.bronze, .016, [[0, .51, .104], [0, .626, .261], [0, .597, .359], [0, .555, .307]]);
+  }
   drum(g, .539, .503, .08, 0, .704, 0, m.oak, 64);
   disk(g, m.compass, 0, .787, 0, .499).rotation.x = -tau / 4;
   for (const [y, r] of [[.077, .207], [.284, .092], [.623, .109], [.716, .513], [.773, .54], [.787, .49]]) rim(g, y, r);
-  for (let i = 0; i < 40; i++) bead(g, m.gilt, .524 * Math.sin(tau * i / 40), .743, .524 * Math.cos(tau * i / 40), .009);
+  for (let i = 0; i < 40; i++) {
+    const band = group(g, 0, .743, 0);
+    band.rotation.y = i * tau / 40;
+    box(band, .036, .036, .01, 0, -.018, .526, i % 2 ? m.jade : m.linen).rotation.z = tau / 8;
+  }
 }

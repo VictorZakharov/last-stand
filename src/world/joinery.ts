@@ -40,7 +40,8 @@ export function showroomPiece(id: Design): Node {
     let copy = copies.get(m);
     if (!copy) {
       copy = m.clone();
-      copy.emissive.copy(m.color).multiplyScalar(m.map && m.color.getHex() === 0xffffff ? .022 : .14);
+      const bounce = m.normalMap ? .034 : m.map && m.color.getHex() === 0xffffff ? .022 : .14;
+      copy.emissive.copy(m.color).multiplyScalar(bounce);
       copies.set(m, copy);
     }
     part.material = copy;

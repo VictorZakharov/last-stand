@@ -1,8 +1,9 @@
 // Pigment, woven patterns and prints used on the joiner's models. All runs use the same seed.
-import { LitMaterial } from '../engine/api/index.ts';
+import { LitMaterial, RepeatWrapping } from '../engine/api/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
+import { damask, folio, medallion, spray, veins } from './joineryMotifs';
 
-type Print = 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain';
+type Print = 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain' | 'plate' | 'silk' | 'inlay' | 'letter' | 'leaf' | 'water';
 type Pen = CanvasRenderingContext2D;
 const tau = 2 * Math.PI;
 
@@ -45,7 +46,18 @@ function dial(c: Pen, clock: boolean) {
     if (!(i % 5)) c.fillText(marks[i / 5], 0, -167);
     c.rotate(tau / (count * 5));
   }
-  star(c, 0, 0, clock ? 124 : 163, 16);
+  c.save();
+  for (let i = 0; i < 32; i++) {
+    c.rotate(tau / 32);
+    c.fillStyle = i % 2 ? '#b97b41' : clock ? '#123b44' : '#287076';
+    c.fill(new Path2D('M0 -83 L13 -136 L0 -143 L-13 -136 Z'));
+    if (!clock) {
+      c.fillStyle = i % 2 ? '#674032' : '#82afa0';
+      c.fill(new Path2D('M-18 -204 L0 -158 L18 -204 Z'));
+    }
+  }
+  c.restore();
+  star(c, 0, 0, clock ? 98 : 159, 16);
 }
 
 function coast(c: Pen) {
@@ -61,6 +73,16 @@ function coast(c: Pen) {
     c.closePath();
     c.fillStyle = '#928454';
     c.fill();
+    c.save();
+    c.clip();
+    for (let k = 0; k < 45; k++) {
+      const a = x + .67 * w * Math.cos(k * 7), b = y + .72 * h * Math.sin(k * .32);
+      c.fillStyle = k % 3 ? '#576544' : '#775a39';
+      c.fill(new Path2D(`M${a} ${b} l5 -8 l5 8Z`));
+      c.fillStyle = '#dfc393';
+      c.fillRect(a + 5, b - 5, 2, 3);
+    }
+    c.restore();
     c.strokeStyle = '#ffe2a2';
     c.lineWidth = 2;
     c.stroke();
@@ -69,6 +91,14 @@ function coast(c: Pen) {
   for (let i = 0; i <= 512; i += 32) {
     c.fillRect(i, 0, 1, 512);
     c.fillRect(0, i, 512, 1);
+  }
+  c.strokeStyle = '#ffdda685';
+  c.lineWidth = 1;
+  for (let j = 0; j < 12; j++) {
+    c.beginPath();
+    c.moveTo(320, 280);
+    c.lineTo(320 + 166 * Math.sin(j * tau / 12), 280 + 166 * Math.cos(j * tau / 12));
+    c.stroke();
   }
   star(c, 320, 280, 38, 8);
 }
@@ -89,6 +119,21 @@ function marsh(c: Pen) {
       c.fillRect(x, y, 1, 336 - y);
     }
   }
+  // Far pines break up the shoreline. Leave an open channel for the sun's reflection.
+  for (let i = 0; i < 128; i++) {
+    const x = i * 4, y = 301 - 26 * Math.sin(.012 * x) - 5 * Math.sin(x * .123);
+    const h = 12 + 34 * Math.pow(Math.cos(i * 7.67), 4);
+    c.fillStyle = i % 3 ? '#153f3d' : '#2d5041';
+    c.fillRect(x, y - h, 1.6, 335 - y + h);
+    for (let t = 0; t < 4; t++) {
+      const r = 2 + t * 1.8;
+      c.fill(new Path2D(`M${x} ${y - h + t * h / 5} l${r} ${h * .36} h${-2 * r} Z`));
+    }
+  }
+  for (let j = 0; j < 45; j++) {
+    c.fillStyle = '#ffc67d9a';
+    c.fillRect(335 + Math.sin(j * 7) * j - 17, 339 + j * 3, 27 + 12 * Math.sin(j), 1);
+  }
   for (let i = 0; i < 100; i++) {
     const x = i * 97 % 512, y = 338 + i * 29 % 156;
     c.fillStyle = '#eece8666';
@@ -102,6 +147,10 @@ function marsh(c: Pen) {
     c.stroke();
     c.fillStyle = '#efbd75';
     c.fillRect(x, y - 20, 3, 16);
+    c.fillStyle = '#315441';
+    for (const s of [-1, 1]) {
+      c.fill(new Path2D(`M${x} 512 q${s * 2} -67 ${s * 26} ${y - 502} Q${x + s * 9} ${y + 46} ${x + 4} 512`));
+    }
   }
   for (const [x, y, k] of [[120, 130, .65], [218, 95, .4], [322, 211, .76], [427, 134, .48]]) {
     c.save();
@@ -113,40 +162,21 @@ function marsh(c: Pen) {
   }
 }
 
-function cloth(c: Pen, kind: Print) {
-  const china = kind === 'porcelain';
-  c.fillStyle = china ? '#fff0d6' : kind === 'plaid' ? '#215451' : '#741433';
+function tartan(c: Pen) {
+  c.fillStyle = '#215451';
   c.fillRect(0, 0, 512, 512);
   for (let pass = 0; pass < 2; pass++) {
-    if (kind === 'plaid') {
-      for (let i = 0; i < 512; i += 64) {
-        c.fillStyle = '#0716339a';
-        c.fillRect(i + 12, 0, 26, 512);
-        c.fillStyle = '#bb473680';
-        c.fillRect(i + 44, 0, 12, 512);
-        c.fillStyle = '#ffe2a2ae';
-        c.fillRect(i + 24, 0, 2, 512);
-        c.fillRect(i + 4, 0, 1, 512);
-      }
-    } else {
-      c.fillStyle = china ? '#22487c' : '#f8cd76';
-      for (const w of [6, 15, 20, 52, 57]) c.fillRect(w, 0, w === 15 ? 5 : 2, 512);
-      for (let y = 0; y < 512; y += 32) star(c, 37, y + 16, 13, 8);
-      c.fillStyle = china ? '#467199' : '#b6684c';
-      for (let x = 98; !pass && x < 460; x += 80) for (let y = 0; y <= 512; y += 64) {
-        c.save();
-        c.translate(x, y + (x % 160 === 98 ? 32 : 0));
-        for (let i = 0; i < 4; i++) {
-          c.fill(new Path2D('M0 0 Q-14 -14 0 -27 Q14 -14 0 0'));
-          c.rotate(tau / 4);
-        }
-        star(c, 0, 0, 14, 8);
-        c.restore();
-      }
+    for (let i = 0; i < 512; i += 64) {
+      c.fillStyle = '#0716339a';
+      c.fillRect(i + 12, 0, 26, 512);
+      c.fillStyle = '#bb473680';
+      c.fillRect(i + 44, 0, 12, 512);
+      c.fillStyle = '#ffe2a2ae';
+      c.fillRect(i + 24, 0, 2, 512);
+      c.fillRect(i + 4, 0, 1, 512);
     }
     c.translate(512, 0);
-    c.rotate(kind === 'plaid' ? tau / 4 : 0);
-    if (kind !== 'plaid') c.scale(-1, 1);
+    c.rotate(tau / 4);
   }
 }
 
@@ -160,10 +190,37 @@ export function textile(kind: Print | 'velvet' | 'hide' | 'silver') {
     for (const [i, col] of ['#546178', '#cfdeea', '#f9feff', '#9ab5c1', '#71808c', '#cedfe4'].entries()) sheen.addColorStop(i / 5, col);
     c.fillStyle = sheen;
     c.fillRect(0, 0, 512, 512);
-  } else if (kind === 'velvet' || kind === 'hide') {
+    c.translate(256, 256);
+    c.strokeStyle = '#fff4d6a6';
+    c.lineWidth = 2;
+    for (let i = 0; i < 24; i++) {
+      c.rotate(tau / 24);
+      c.stroke(new Path2D('M-32 -238 Q0 -181 32 -238 M-32 -239 Q0 -197 32 -239 M0 -239 Q-12 -224 0 -215 Q12 -224 0 -239'));
+    }
+  } else if (kind === 'velvet' || kind === 'brocade') damask(c, kind === 'velvet');
+  else if (kind === 'silk' || kind === 'plate') medallion(c, kind === 'plate');
+  else if (kind === 'porcelain' || kind === 'inlay') spray(c, kind === 'porcelain');
+  else if (kind === 'letter') folio(c);
+  else if (kind === 'leaf') veins(c);
+  else if (kind === 'water') {
+    const depth = c.createRadialGradient(256, 256, 40, 256, 256, 256);
+    depth.addColorStop(0, '#124649');
+    depth.addColorStop(.7, '#388e8f');
+    depth.addColorStop(1, '#15555e');
+    c.fillStyle = depth;
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 110; i++) {
+      const a = i * 2.4;
+      c.strokeStyle = i % 3 ? '#9ae9e14b' : '#07324255';
+      c.lineWidth = 1 + i % 2;
+      c.beginPath();
+      c.arc(256 + Math.sin(a) * 11, 256 + Math.cos(a) * 17, 43 + i * 1.9, a, a + .13 + .09 * (i % 4));
+      c.stroke();
+    }
+  } else if (kind === 'hide') {
     c.fillStyle = '#fefbf9';
     c.fillRect(0, 0, 512, 512);
-  } else cloth(c, kind);
+  } else tartan(c);
   const image = c.getImageData(0, 0, 512, 512);
   let seed = 173;
   for (let i = 0; i < image.data.length; i += 4) {
@@ -174,9 +231,11 @@ export function textile(kind: Print | 'velvet' | 'hide' | 'silver') {
     for (let j = i; j < i + 3; j++) image.data[j] -= grain;
   }
   c.putImageData(image, 0, 0);
-  return textureFromCanvas(canvas, true);
+  const map = textureFromCanvas(canvas, true);
+  if (kind === 'velvet') map.wrapS = map.wrapT = RepeatWrapping;
+  return map;
 }
 
 export function artwork(kind: Print): LitMaterial {
-  return new LitMaterial({ map: textile(kind), roughness: kind === 'porcelain' ? .34 : .81 });
+  return new LitMaterial({ map: textile(kind), roughness: kind === 'water' ? .23 : kind === 'porcelain' ? .34 : .81 });
 }

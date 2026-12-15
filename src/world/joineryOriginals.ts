@@ -1,7 +1,7 @@
 // The six original commissions keep their footprints and surface heights in old saves.
 import { Node } from '../engine/api/index.ts';
 import { box, drum } from './rooms';
-import { bar, bead, cord, drawer, flower, group, hoop, leg, orrery, panel, rim, sides, soft, tau, turned, type Paint } from './joineryKit';
+import { bar, bead, cord, disk, drawer, flower, group, hoop, leg, orrery, panel, rim, sides, soft, tau, turned, type Paint } from './joineryKit';
 
 export function trestle(g: Node, m: Paint): void {
   for (const s of sides) {
@@ -26,6 +26,12 @@ export function trestle(g: Node, m: Paint): void {
   box(g, .46, .006, .854, 0, .814, 0, m.velvet);
   panel(g, m.brocade, 0, .821, 0, .35, .86).rotation.x = -tau / 4;
   for (const s of sides) {
+    const edge = group(g, s * .485, .816, 0);
+    edge.rotation.x = -tau / 4;
+    for (const u of sides) {
+      bar(edge, m.brass, .003, [-.213, u * .367, 0], [.213, u * .367, 0]);
+      flower(edge, .185 * s, u * .316, 0, .039);
+    }
     soft(g, m.walnut, 0, .687, .349 * s, 1.271, .107, .08, .016);
     for (const t of sides) {
       const a = group(g, t * .441, .689, s * .39);
@@ -88,7 +94,8 @@ export function atlas(g: Node, m: Paint): void {
       for (const t of [.09, .89]) box(g, .062, .004, .006, x, base + t * h, z + .152, m.gilt);
       box(g, .025, .025, .005, x, base + .32 * h, z + .153, m.brass).rotation.z = .785;
       for (const band of [.19, .78]) box(g, .069, .01, .007, x, y + .038 + band * h, z + .149, m.brass);
-      if (i % 3) box(g, .045, .036, .008, x, y + .038 + .49 * h, z + .15, m.linen);
+      panel(g, i % 3 ? m.letter : m.inlay, x, base + .57 * h, z + .154, .047, h * .246);
+      if ((i + j) % 4 === 1) box(g, .016, h * .16, .008, x - .018, base + .82 * h, z + .153, m.berry);
     }
   }
   orrery(g, .85, 1.592);
@@ -134,6 +141,29 @@ export function lodge(g: Node, m: Paint): void {
     end.rotation.y = s * tau / 4;
     cord(end, m.linen, .004, Array.from({ length: 26 }, (_, i) => [(.018 + i * .0036) * Math.cos(i * .6), (.018 + i * .0036) * Math.sin(i * .6), .003]));
   }
+  for (const s of sides) {
+    const front = group(g, 0, .265, s * .308);
+    front.rotation.y = s > 0 ? 0 : Math.PI;
+    soft(front, m.bronze, 0, 0, 0, .496, .231, .012, .006);
+    panel(front, m.inlay, 0, 0, .008, .481, .215);
+    disk(front, m.compass, 0, 0, .011, .102);
+    hoop(front, 0, 0, .012, .101, .006);
+    for (const t of sides) {
+      for (let i = 0; i < 8; i++) {
+        box(front, .044, .004, .004, t * (.062 + i * .056), -.169, 0, m.linen);
+      }
+      for (const y of [-.205, .26]) bead(front, m.bronze, t * .499, y, .017, .013);
+    }
+  }
+  const lid = group(g, 0, .612, .199);
+  lid.rotation.x = -tau / 4;
+  panel(lid, m.inlay, 0, 0, 0, .523, .122);
+  for (const s of sides) {
+    for (const t of sides) {
+      bar(lid, m.bronze, .004, [s * .263, t * .067, 0], [0, t * .067, 0]);
+      bead(lid, m.brass, s * .487, t * .059, 0, .012);
+    }
+  }
   soft(g, m.brass, 0, .466, .317, .14, .162, .026, .012);
   hoop(g, 0, .437, .345, .048);
   bead(g, m.walnut, 0, .486, .342, .02);
@@ -153,10 +183,16 @@ export function beacon(g: Node, m: Paint): void {
     cord(vane, m.gilt, .009, [[0, .861, .173], [0, .936, .213], [0, 1.04, .227], [0, 1.086, .193]]);
     cord(vane, m.bronze, .011, [[0, 1.31, .241], [0, 1.414, .176], [0, 1.502, .04]]);
     bead(vane, m.brass, 0, 1.173, .26, .022);
+    cord(vane, m.brass, .005, [[0, 1.312, .222], [.088, 1.222, .222], [.161, 1.312, .161]]);
+    bar(vane, m.brass, .004, [0, 1.157, .26], [0, 1.071, .26]);
+    turned(vane, m.jewel, 0, .982, .26, [[0, 0], [.023, .045], [0, .09]]);
   }
   rim(g, 1.137, .262, .005);
   rim(g, 1.199, .262, .005);
-  turned(g, m.jewel, 0, .926, 0, [[0, 0], [.112, .144], [.103, .363], [0, .498]]);
+  const gem = group(g, 0, .926, 0);
+  drum(gem, .112, 0, .144, 0, 0, 0, m.jewel, 6);
+  drum(gem, .103, .112, .219, 0, .144, 0, m.jewel, 6);
+  drum(gem, 0, .103, .135, 0, .363, 0, m.jewel, 6);
   for (let i = 0; i < 4; i++) {
     const a = i * tau / 4;
     const cage = hoop(g, 0, 1.167, 0, .255, .012);
@@ -214,6 +250,9 @@ export function consoleTable(g: Node, m: Paint): void {
       flower(inlay, 0, 0, 0, .072);
       hoop(inlay, 0, 0, 0, .084, .004);
     }
+    const band = group(g, 0, .942, .211 * s);
+    band.rotation.x = -tau / 4;
+    for (const t of sides) panel(band, m.inlay, .21 * t, 0, 0, .42, .048);
     box(g, 1.308, .002, .008, 0, .94, s * .25, m.brass);
     box(g, .008, .002, .502, s * .65, .94, 0, m.brass);
   }

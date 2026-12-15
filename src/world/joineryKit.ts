@@ -13,12 +13,19 @@ function materials() {
   }
   const timber = (color: number) => new LitMaterial({ ...pbrMaterialMaps(wood(), [1, 1], .34), color, roughness: .59 });
   const cloth = (color: number) => new LitMaterial({ color, roughness: .93 });
+  const weave = textile('velvet');
+  const foliage = textile('leaf');
   return {
-    oak: timber(0xb07640), walnut: timber(0x583228), ebony: timber(0x302036),
-    brass: new LitMaterial({ color: 0xe9b55a, metalness: .78, roughness: .32 }),
+    oak: timber(0xffd69b), walnut: timber(0xb57d64), ebony: timber(0x745660),
+    brass: new LitMaterial({ color: 0xd4a25b, metalness: .72, roughness: .41 }),
     leather: new LitMaterial({ map: textile('hide'), color: 0xa35731, roughness: .62 }),
     get brocade() { return print('brocade'); },
     get map() { return print('map'); },
+    get silk() { return print('silk'); },
+    get plate() { return print('plate'); },
+    get inlay() { return print('inlay'); },
+    get letter() { return print('letter'); },
+    get water() { return print('water'); },
     get clock() { return print('clock'); },
     get landscape() { return print('landscape'); },
     get compass() { return print('compass'); },
@@ -27,11 +34,12 @@ function materials() {
     glass: new LitMaterial({ map: textile('silver'), color: 0xc7e0f0, roughness: .21, metalness: .38 }),
     jade: new LitMaterial({ color: 0x23736b, roughness: .28 }), terra: cloth(0xb94e29),
     bronze: new LitMaterial({ color: 0x995125, metalness: .61, roughness: .4 }),
-    gilt: new LitMaterial({ color: 0xffdb80, metalness: .53, roughness: .26 }),
-    sage: cloth(0x8aaf54), fruit: cloth(0xff881b), berry: cloth(0x9b193a),
-    velvet: new LitMaterial({ name: 'Home fabric', map: textile('velvet'), color: 0x9d213b, roughness: .87 }),
+    gilt: new LitMaterial({ color: 0xf3c781, metalness: .61, roughness: .34 }),
+    sage: new LitMaterial({ color: 0xb5cc69, map: foliage }), fruit: cloth(0xff881b), berry: cloth(0x9b193a),
+    peacock: new LitMaterial({ color: 0x26787a, map: weave, roughness: .9 }),
+    velvet: new LitMaterial({ name: 'Home fabric', map: weave, color: 0x9d213b, roughness: .87 }),
     marble: new LitMaterial({ ...pbrMaterialMaps(marble(33, 5), 1, .5), color: 0xfff2d7, roughness: .39 }),
-    linen: cloth(0xf2d299), teal: cloth(0x206369), blue: cloth(0x273552), leaf: cloth(0x497644),
+    linen: cloth(0xf2d299), teal: cloth(0x206369), blue: cloth(0x273552), leaf: new LitMaterial({ color: 0x689451, map: foliage }),
     jewel: new LitMaterial({ color: 0x81eaff, emissive: 0x2287ba, emissiveIntensity: 1.5, roughness: .16, metalness: .25 }),
   };
 }
@@ -50,7 +58,17 @@ export function part(g: Node, geometry: Geometry, mat: LitMaterial, x: number, y
 }
 
 export function soft(g: Node, m: LitMaterial, x: number, y: number, z: number, w: number, h: number, d: number, r: number) {
-  return part(g, shapes.roundedBox(w, h, d, 2, r), m, x, y, z);
+  const face = shapes.roundedBox(w, h, d, 2, r);
+  if (m === paint().velvet || m === paint().peacock) {
+    // Match the damask repeat across cushion tops, slim welts and rolled arms.
+    const uv = face.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const axis = Math.floor(3 * i / uv.count);
+      uv.setXY(i, .5 + (uv.getX(i) - .5) * (axis === 0 ? d : w) / .63,
+        .5 + (uv.getY(i) - .5) * (axis === 1 ? d : h) / .63);
+    }
+  }
+  return part(g, face, m, x, y, z);
 }
 
 export function bead(g: Node, m: LitMaterial, x: number, y: number, z: number, r: number) {
@@ -70,6 +88,11 @@ export function leg(g: Node, x: number, z: number, height: number) {
   const post = turned(g, walnut, x, 0, z, [[.046, 0], [.051, .05], [.037, .12], [.027, .47],
   [.047, .58], [.053, .63], [.045, .7], [.034, .76], [.057, .89], [.057, 1]]);
   post.scale.y = height;
+  for (let i = 0; i < 8; i++) {
+    const ridge = group(g, x, 0, z);
+    ridge.rotation.y = i * tau / 8;
+    bar(ridge, paint().oak, .004, [0, .12 * height, .036], [0, .46 * height, .027]);
+  }
   for (const h of [.05, .62, .91]) drum(g, .056, .056, .014, x, h * height, z, brass, 20);
 }
 
@@ -79,7 +102,7 @@ export function orrery(g: Node, size: number, y: number): void {
   dial.scale.setScalar(size);
   g.add(dial);
   turned(dial, m.brass, 0, 0, 0, [[.15, 0], [.15, .022], [.11, .032], [.055, .048], [.024, .105], [.032, .122]]);
-  bead(dial, m.teal, 0, .29, 0, .102);
+  bead(dial, m.map, 0, .29, 0, .102);
   for (let i = 0; i < 3; i++) {
     const r = .142 + .026 * i;
     const ring = hoop(dial, 0, .29, 0, r);
@@ -188,6 +211,12 @@ export function drawer(g: Node, x: number, y: number, z: number, w: number, h: n
   for (const s of sides) {
     box(g, w - .066, .004, .004, x, y + s * (h / 2 - .032), z + .03, brass);
     bead(g, brass, x + s * (w / 2 - .035), y, z + .03, .008);
+  }
+  if (w > .32) {
+    for (const s of sides) {
+      const face = panel(g, paint().inlay, x + s * w * .245, y, z + .031, w * .283, h - .077);
+      face.rotation.z = s < 0 ? Math.PI : 0;
+    }
   }
   const handle = Math.min(.035, h * .2);
   hoop(g, x, y - .007, z + .061, handle, .006);

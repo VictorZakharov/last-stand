@@ -22,6 +22,17 @@ export function clock(g: Node, m: Paint) {
     drum(g, .004, .004, .57 - .164 * s, s * .11, 1.094 + .164 * s, .233, m.gilt);
     bead(g, m.brass, s * .245, 2.182, 0, .052);
   }
+  // Two toothed wheels are set behind the weights and the pendulum rod.
+  for (const [x, y, r, teeth] of [[-.045, 1.39, .091, 20], [.064, 1.266, .057, 13]]) {
+    const wheel = group(g, x, y, .205);
+    hoop(wheel, 0, 0, 0, r, .011);
+    for (let i = 0; i < teeth; i++) {
+      const a = tau * i / teeth;
+      box(wheel, .013, .019, .012, (r + .011) * Math.sin(a), (r + .011) * Math.cos(a) - .01, 0, m.bronze).rotation.z = -a;
+    }
+    for (let i = 0; i < 6; i++) bar(wheel, m.brass, .006, [0, 0, 0], [r * Math.sin(i * tau / 6), r * Math.cos(i * tau / 6), 0]);
+    bead(wheel, m.gilt, 0, 0, 0, .014);
+  }
   bar(g, m.gilt, .011, [0, 1.611, .222], [.025, .781, .222]);
   bead(g, m.brass, .025, .776, .226, .107).scale.z = .17;
   flower(g, .025, .776, .25, .083, 12);
@@ -37,7 +48,8 @@ export function clock(g: Node, m: Paint) {
   hoop(g, 0, 1.889, .216, .249, .015);
   for (const [x, y] of [[-.105, .068], [.096, .14]]) bar(g, m.ebony, .009, [0, 1.889, .233], [x, 1.889 + y, .233]);
   bead(g, m.brass, 0, 1.889, .239, .024);
-  flower(g, 0, .285, .22, .13, 12);
+  disk(g, m.silk, 0, .285, .216, .145);
+  flower(g, 0, .285, .22, .064, 12);
   hoop(g, 0, .285, .218, .144, .006);
 }
 
@@ -56,12 +68,20 @@ export function apothecary(g: Node, m: Paint) {
   for (const s of sides) {
     const wall = group(g, s * .585, .547, 0);
     wall.rotation.y = s * tau / 4;
-    panel(wall, m.brocade, 0, 0, 0, .334, .732);
+    panel(wall, m.inlay, 0, 0, 0, .334, .732);
   }
   for (let i = 0; i < 5; i++) {
     const v = vase(g, [m.jade, m.porcelain, m.terra][i % 3], -.43 + i * .211, 1.099, -.093, .22 + .065 * (i % 2));
     drum(v, .15, .13, .14, 0, .985, 0, m.oak);
+    panel(v, m.letter, 0, .426, .382, .347, .227);
     bead(v, m.brass, 0, 1.141, 0, .094);
+  }
+  for (let i = 0; i < 5; i++) {
+    const sprig = group(g, -.397, 1.111, .128);
+    sprig.rotation.y = .385 * i - .8;
+    bar(sprig, m.leaf, .004, [0, 0, 0], [.217, .033, 0]);
+    for (const s of sides) bead(sprig, m.sage, .15, .026, s * .022, .022).scale.set(2, .31, 1);
+    bead(sprig, m.berry, .207, .031, 0, .02);
   }
   const bowl = group(g, .18, 1.101, .127);
   turned(bowl, m.jade, 0, 0, 0, [[.081, 0], [.062, .043], [.109, .085], [.126, .143], [.1, .147], [.07, .061], [0, .053]]);
@@ -94,14 +114,22 @@ export function bureau(g: Node, m: Paint) {
   soft(slope, m.walnut, 0, 0, 0, .764, .051, .479, .012);
   box(slope, .71, .007, .431, 0, .026, 0, m.jade);
   box(slope, .427, .006, .316, 0, .034, 0, m.linen);
-  for (let i = 0; i < 8; i++) box(slope, .204 + .087 * Math.sin(i * 3), .002, .005, -.04, .04, .026 * i - .11, m.walnut);
+  panel(slope, m.letter, 0, .041, 0, .427, .316).rotation.x = -tau / 4;
+  for (const s of sides) {
+    box(slope, .668, .004, .005, 0, .034, .197 * s, m.brass);
+    box(slope, .005, .004, .394, s * .334, .034, 0, m.brass);
+    disk(slope, m.compass, .293 * s, .035, .15, .029).rotation.x = -tau / 4;
+  }
   drum(slope, .029, .028, .009, .124, .04, .103, m.berry);
   notes(group(g, -.489, .851, .114), m);
   vase(g, m.blue, .502, .851, .071, .154);
   bar(g, m.linen, .006, [.502, .965, .071], [.637, 1.305, .031]);
-  const feather = bead(g, m.linen, .593, 1.207, .044, .034);
-  feather.scale.set(1, 3.5, .3);
-  feather.rotation.z = -.385;
+  for (let i = 0; i < 17; i++) {
+    const t = i / 17, x = .558 + .074 * t, y = 1.106 + .187 * t;
+    const span = .039 * Math.sin(.29 + 2.81 * t);
+    for (const s of sides) bar(g, i % 4 ? m.linen : m.oak, .006, [x, y, .052 - t * .02],
+      [x + s * span + .012, y + span * (1 - .42 * s), .052 - t * .02]);
+  }
 }
 
 export function globe(g: Node, m: Paint) {
@@ -123,6 +151,9 @@ export function globe(g: Node, m: Paint) {
     rim(g, .866 + .022 * s, .431, .01);
   }
   hoop(axis, 0, 0, 0, .402, .014);
+  for (const s of sides) rim(axis, .153 * s, .333, .004);
+  rim(axis, 0, .365, .005);
+  for (let j = 0; j < 3; j++) hoop(axis, 0, 0, 0, .366, .003).rotation.y = j * tau / 6;
   for (let i = 0; i < 48; i++) bead(g, m.brass, .43 * Math.sin(tau * i / 48), .866, .43 * Math.cos(tau * i / 48), i % 4 ? .006 : .013);
 }
 
@@ -141,6 +172,8 @@ export function telescope(g: Node, m: Paint) {
   drum(g, .145, .133, .077, 0, 1.064, 0, m.walnut);
   rim(g, 1.138, .141);
   drum(g, .069, .095, .181, 0, 1.131, 0, m.brass);
+  drum(g, .117, .102, .029, 0, .426, 0, m.brass);
+  disk(g, m.compass, 0, .456, 0, .106).rotation.x = -tau / 4;
   const scope = group(g, 0, 1.281, 0);
   scope.rotation.z = -1.032;
   for (const [y, h, r, mat] of [[-.69, .092, .042, m.ebony], [-.6, .17, .052, m.brass], [-.44, .198, .074, m.bronze],
@@ -149,6 +182,12 @@ export function telescope(g: Node, m: Paint) {
     rim(scope, y, r, .012);
     rim(scope, y + h, r, .009);
   }
+  const sight = group(scope, -.167, -.136, 0);
+  drum(sight, .029, .024, .397, 0, -.103, 0, m.bronze);
+  for (const y of [-.104, .294]) rim(sight, y, .03);
+  for (const y of [-.061, .193]) bar(sight, m.gilt, .009, [0, y, 0], [.1, y, 0]);
+  drum(scope, .113, .113, .169, 0, .233, 0, m.inlay, 36);
+  for (const y of [.228, .405]) rim(scope, y, .113, .007);
   drum(scope, .11, .11, .01, 0, .597, 0, m.glass);
   for (const s of sides) {
     bar(scope, m.walnut, .026, [0, -.17, s * .086], [0, .136, s * .106]);
@@ -162,7 +201,8 @@ export function harp(g: Node, m: Paint) {
   for (let i = 0; i < 22; i++) {
     const t = i / 22, x = -.353 + t * .69, y = neck((x + .414) / .79);
     bar(g, i % 5 ? m.gilt : m.berry, .003, [x, .15 + .942 * t, 0], [x, y, 0]);
-    bead(g, m.gilt, x, y, .051, .011);
+    bar(g, m.bronze, .012, [x, y, .048], [x, y, .079]);
+    bead(g, m.gilt, x, y, .08, .011);
   }
   const curve = Array.from({ length: 15 }, (_, i) => [-.414 + .79 * i / 14, neck(i / 14), 0]);
   cord(g, m.walnut, .063, curve);
@@ -170,13 +210,30 @@ export function harp(g: Node, m: Paint) {
   const pillar = group(g, -.413, 0, 0);
   turned(pillar, m.oak, 0, .106, 0, [[.09, 0], [.084, .104], [.054, .214], [.04, 1.292], [.061, 1.373], [.073, 1.534]]);
   for (const y of [.174, .244, 1.461, 1.533]) rim(pillar, y, y < .25 ? .088 : .071);
+  for (const s of sides) {
+    cord(pillar, m.brass, .007, Array.from({ length: 28 }, (_, i) =>
+      [s * .049 * Math.sin(i * .39), .291 + i * .043, s * .049 * Math.cos(i * .39)]));
+    cord(g, m.brass, .006, curve.map(([x, y]) => [x, y + .038, s * .051]));
+  }
+  for (const x of [-.398, .373]) flower(g, x, neck((x + .414) / .79), .067, .058, 10);
   bead(pillar, m.brass, 0, 1.679, 0, .059);
   const sound = group(g, -.337, .123, 0);
   sound.rotation.z = -.533;
-  turned(sound, m.oak, 0, 0, 0, [[.166, 0], [.138, .267], [.108, .77], [.074, 1.25], [.051, 1.451]]).scale.z = 1.42;
-  for (let i = 0; i < 5; i++) {
-    const z = .201 - i * .022;
-    bead(sound, m.ebony, 0, .224 + i * .191, z, .037).scale.set(1, 1.64, .3);
-    flower(sound, 0, .32 + i * .191, z, .038);
+  const shell = [[.166, 0], [.138, .267], [.108, .77], [.074, 1.25], [.051, 1.451]];
+  turned(sound, m.oak, 0, 0, 0, shell).scale.z = 1.42;
+  for (const s of sides) {
+    cord(sound, m.brass, .005, shell.map(([r, y]) => [s * r * .67, y, r * 1.06]));
+    for (let i = 0; i < 5; i++) {
+      const y = .224 + i * .191;
+      const k = shell.findIndex(([, h]) => h > y);
+      const [r0, h0] = shell[k - 1], [r1, h1] = shell[k];
+      const slope = 1.42 * (r1 - r0) / (h1 - h0);
+      const port = group(sound, 0, y, s * (r0 * 1.42 + slope * (y - h0) + .002));
+      port.rotation.order = 'YXZ';
+      port.rotation.set(Math.atan(slope), s > 0 ? 0 : Math.PI, 0);
+      disk(port, m.ebony, 0, 0, 0, .032).scale.y = 1.65;
+      hoop(port, 0, 0, 0, .033, .004).scale.y = 1.65;
+      flower(port, 0, .096, .002, .032);
+    }
   }
 }
