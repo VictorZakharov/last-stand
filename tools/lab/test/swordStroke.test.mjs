@@ -46,3 +46,24 @@ test('the cast keeps one trajectory in seconds including the join and release', 
   assert.ok(c.ty < b.ty && b.ty < a.ty && c.tx > b.tx && b.tx > a.tx);
   assert.ok(a.ty - c.ty > 0.9);
 });
+
+test('the released Sword rotates one way in one plane, including between ticks', () => {
+  const normal = new Vec3(-0.64, -0.48, 0.60);
+  for (const gap of [1.03, 1.26, 1.62]) for (const rate of [0.75, 1, 1.6]) {
+    const wind = 0.231 / rate, out = 0.189 / rate;
+    const stroke = new SwordStroke(wind, out, gap);
+    let first, previous;
+    for (let tick = 0; tick <= 180; tick++) {
+      const t = (wind + out) * tick / 180;
+      const { x, y, z, tx, ty, tz } = stroke.at(t);
+      const d = new Vec3(tx - x, ty - y, tz - z);
+      assert.ok(Math.abs(d.length() - 1.12) < 1e-9);
+      if (t < 0.68 * wind) continue;
+      assert.ok(Math.abs(normal.dot(d)) < 1e-9);
+      if (previous) assert.ok(d.clone().cross(previous).dot(normal) > 0);
+      first ??= d;
+      previous = d;
+    }
+    assert.ok(first.angleTo(previous) > 1.9);
+  }
+});

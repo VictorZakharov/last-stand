@@ -27,12 +27,14 @@ export function meetStroke(j: Joints, grip: CutGrip, frame: CleaveBeat) {
       gap = d;
       dot = q.sub(p).normalize().dot(forward);
     }
-    if (dot < 0.5 || (gap > 0.016 && beat < 0.89)) break;
-    const delta = clamp((gap - 0.016) / dot, -0.14 - dz, 0.10 - dz);
+    // Separation only. Move both ends together and never tow the
+    // hand after a receding target, even on the first contact.
+    if (dot < 0.5 || gap >= 0.01 || dz <= -0.14) break;
+    const delta = Math.max((gap - 0.01) / dot, -0.14 - dz);
     dz += delta;
+    grip.at.addScaledVector(forward, delta);
     tip.addScaledVector(forward, delta);
   }
-  grip.at.addScaledVector(forward, dz * smooth(clamp(Math.min((beat - 0.8) / 0.12, (1.35 - beat) / 0.16), 0, 1)));
 }
 
 // A single sword and a free hand. Carry the low exit of the first cut

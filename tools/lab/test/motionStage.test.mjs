@@ -3,10 +3,10 @@ import test from 'node:test';
 import { stageOptions } from '../node/motionStage.mjs';
 
 test('stage keeps the requested order for comparing the same draw from several angles', () => {
-  assert.deepEqual(stageOptions(['15,12,15', 'target', 'move', 'arc=0.07'], ['side', 'belt']), {
-    frames: [15, 12, 15], views: ['side', 'belt'], moving: true, target: true, tune: { arc: 0.07 },
+  assert.deepEqual(stageOptions(['15,12,15', 'target', 'move', 'cut', 'arc=0.07'], ['side', 'belt']), {
+    frames: [15, 12, 15], views: ['side', 'belt'], moving: true, cut: true, target: true, tune: { arc: 0.07 },
   });
-  assert.deepEqual(stageOptions([]), { frames: [15], views: ['belt'], moving: false, target: false, tune: {} });
+  assert.deepEqual(stageOptions([]), { frames: [15], views: ['belt'], moving: false, cut: false, target: false, tune: {} });
 });
 
 test('stage can save every pose of one view in playback order', () => {

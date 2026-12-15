@@ -17,6 +17,7 @@ export class BeltReview {
   private last?: Vec3;
   private crossings: number[] = [];
   private marks: string[] = [];
+  private previous = '';
 
   constructor(lab: Lab, private readonly tubeNode: Node) {
     const hands = lab.model.hands!;
@@ -25,9 +26,15 @@ export class BeltReview {
 
   sample(lab: Lab, frame: number, lane: string) {
     const j = lab.joints, draw = lab.player.sword!.drawn;
-    if (draw === 1) { this.last = undefined; this.audit.breakSequence(); return; }
     const name = lane + ' ' + frame + 'f';
     this.audit.sample(lab.model, draw, name, true);
+    const { turnR, Rtwist, Rflex, Rradial, Relbow, axisStep } = this.audit.current;
+    const stamp = name + ' turn/flex/radial/elbow ' + [Rtwist, Rflex, Rradial, Relbow].join('/');
+    if (turnR > 30) this.marks.push('Wrist ' + turnR + '°, prop ' + axisStep + '°, ' + this.previous + ' to ' + stamp);
+    this.previous = stamp;
+    // A drawn hand has left the case. Keep checking its joints and
+    // grip through the attack, but don't count it as another reach.
+    if (draw === 1) { this.last = undefined; return; }
     if (draw >= 0.3) {
       const fist = lab.model.fists?.find(f => f.hand === 'right');
       if (!fist) throw Error('no fist on the drawn Sword');

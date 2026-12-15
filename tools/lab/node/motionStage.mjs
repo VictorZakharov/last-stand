@@ -18,14 +18,14 @@ export function stageOptions(words, views = ['belt']) {
   if (all && views.length > 1) throw labError('live stage all: choose one camera per sequence');
   const tune = {};
   for (const part of parts) {
-    if (part === 'move' || part === 'target') continue;
+    if (part === 'move' || part === 'target' || part === 'cut') continue;
     const [name, value, extra] = part.split('=');
     if (!/^[a-z][a-zA-Z]*$/.test(name) || !value || !Number.isFinite(+value) || extra !== undefined) {
-      throw labError('live stage: expected move, target or field=number');
+      throw labError('live stage: expected move, cut, target or field=number');
     }
     tune[name] = +value;
   }
-  return { frames, views, moving: parts.includes('move'), target: parts.includes('target'), tune };
+  return { frames, views, moving: parts.includes('move'), cut: parts.includes('cut'), target: parts.includes('target'), tune };
 }
 
 export class MotionStage {
@@ -57,12 +57,12 @@ export class MotionStage {
     const dir = join(OUT, 'live');
     mkdirSync(dir, { recursive: true });
     const take = mkdtempSync(join(dir, 'stage-')), lines = [];
-    const { frames, views, moving, target, tune } = options;
+    const { frames, views, moving, cut, target, tune } = options;
     const problems = new Set();
     let first = true;
     for (const frame of frames) for (const view of views) {
       const result = await this.page.evaluate(args => window.motionStage(...args),
-        [frame, view, moving, target, first ? tune : {}]);
+        [frame, view, moving, target, first ? tune : {}, cut]);
       first = false;
       for (const issue of result.issues) problems.add('invalid carry ' + issue);
       const file = join(take, view + '-' + frame + '.jpg');

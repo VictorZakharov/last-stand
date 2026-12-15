@@ -9,7 +9,10 @@ import { buildWarrior } from '../../../src/entities/models/warrior';
 import { buildHumanoid } from '../../../src/entities/models/rig';
 import { bodyShape, overlaps } from '../../../src/entities/models/anatomy';
 import { SwordReady } from '../../../src/combat/swordReady';
+import { SwordStroke } from '../../../src/combat/swordStroke';
+import { cleaveBeat } from '../../../src/combat/cleaveMotion';
 import { SWORD_CARRY } from '../../../src/data/sword';
+import { CLEAVE } from '../../../src/data/balance';
 import { Orbit } from '../../handdemo/orbit';
 import { CarryAudit } from './carryAudit';
 import type { ArmPose } from './carryLimits';
@@ -22,6 +25,7 @@ const rate = document.querySelector<HTMLSelectElement>('#rate')!;
 const angle = document.querySelector<HTMLSelectElement>('#viewpoint')!;
 const move = document.querySelector<HTMLInputElement>('#move')!;
 const target = document.querySelector<HTMLInputElement>('#target')!;
+const cut = document.querySelector<HTMLInputElement>('#cut')!;
 TUNE.screenCanvas = TUNE.doorways = 0;
 const { canvas } = await bootRust(view, false);
 const scene = new World(), camera = new PerspectiveCamera(47, 1, 0.02, 60);
@@ -57,7 +61,20 @@ function viewpoint(name: string) {
   angle.value = name;
   orbit.target.copy(origin).y = name === 'belt' ? 1.22 : 1;
   if (target.checked) orbit.target.z += 0.92;
-  camera.position.set(...views[name]).multiplyScalar(target.checked ? 1.52 : 1).add(orbit.target);
+  if (cut.checked && name !== 'belt') orbit.target.y = 1.2;
+  camera.position.set(...views[name]).multiplyScalar(target.checked ? 1.52 : cut.checked && name !== 'belt' ? 1.36 : 1).add(orbit.target);
+}
+// Match the second tap of the study. No pursuit, target constraints or
+// damage on stage. This exposes any change of course in the pose itself.
+const duration = 0.42, hit = duration * 0.55;
+const stroke = new SwordStroke(hit, duration - hit, 1.26);
+function opener(frame: number) {
+  const t = (frame - 59) / 60;
+  if (!cut.checked || t <= 0 || t >= duration) return null;
+  const cleave = cleaveBeat({ style: 'single', cut: 'hew', side: 1 }, t, hit, duration, 0, 0);
+  cleave.stroke = stroke.at(t);
+  cleave.bodies = [];
+  return { name: 'swing', t: t / duration, cleave, hand: 1, form: CLEAVE.OPEN };
 }
 let at = -1, phase = 0;
 let audit = new CarryAudit(), right: ArmPose;
@@ -72,18 +89,19 @@ function pose(to: number, reset = false) {
   }
   while (at < to) {
     at++;
-    sword.step(1 / 60, false);
+    const action = opener(at);
+    sword.step(1 / 60, !!action);
     if (at === 9) sword.request();
     const speed = move.checked ? sword.walking ? SWORD_CARRY.walk : 1 : 0;
     phase += speed * 14 / 60;
-    hero.animate({ t: at / 60, dt: 1 / 60, phase, move: speed, action: null,
+    hero.animate({ t: at / 60, dt: 1 / 60, phase, move: speed, action,
       hit: 0, dead: -1, swordDraw: sword.drawn });
     hero.finishPose?.();
     hero.root.updateMatrixWorld(true);
     right = audit.sample(hero, sword.drawn, at, true).R;
   }
   frame.value = String(at);
-  const state = !sword.walking ? sword.drawn ? 'Returning' : 'Seated' : sword.drawn === 1 ? 'Ready' : 'Drawing';
+  const state = opener(at) ? 'Opening cut' : !sword.walking ? sword.drawn ? 'Returning' : 'Seated' : sword.drawn === 1 ? 'Ready' : 'Drawing';
   const issues = audit.issues();
   status.value = 'Frame ' + at + '  ·  ' + state + (issues.length ? '  ·  ' + issues[0] : '');
 }
@@ -130,7 +148,7 @@ play.onclick = () => {
   requestAnimationFrame(update);
 };
 frame.oninput = () => { pause(); pose(Number(frame.value)); draw(); };
-move.onchange = () => { pose(at, true); draw(); };
+move.onchange = cut.onchange = () => { viewpoint(angle.value); pose(at, true); draw(); };
 angle.onchange = target.onchange = () => { dummy.root.visible = target.checked; viewpoint(angle.value); draw(); };
 canvas.addEventListener('pointermove', e => { if (e.buttons) draw(); });
 canvas.addEventListener('wheel', draw);
@@ -141,10 +159,11 @@ await ready();
 
 // The CLI uses the same controls. Issuing another view or changing a
 // registered parameter keeps the WebGPU device and both rigs alive.
-Object.assign(window, { motionStage: async (n: number, name: string, moving: boolean, show: boolean, tune: Record<string, number>) => {
+Object.assign(window, { motionStage: async (n: number, name: string, moving: boolean, show: boolean, tune: Record<string, number>, attack = false) => {
   pause();
   for (const [field, value] of Object.entries(tune)) window.__tune!('swordCarry.' + field, [value]);
-  const reset = move.checked !== moving || Object.keys(tune).length > 0;
+  const reset = move.checked !== moving || cut.checked !== attack || Object.keys(tune).length > 0;
+  cut.checked = attack;
   move.checked = moving;
   dummy.root.visible = target.checked = show;
   viewpoint(name);
@@ -154,6 +173,7 @@ Object.assign(window, { motionStage: async (n: number, name: string, moving: boo
   const wrist = j.spine.worldToLocal(j.handR.getWorldPosition(new Vec3()));
   const fist = hero.fists?.find(f => f.hand === 'right');
   return { frame: at, draw: +sword.drawn.toFixed(3), wristCm: wrist.toArray().map(v => Math.round(v * 100)),
+    axis: attack ? new Vec3(0, 1, 0).transformDirection(hero.carried![0].matrixWorld).toArray().map(v => +v.toFixed(3)) : undefined,
     torsoMm: Math.round((arm?.depth ?? 0) * 1000), gripMm: fist && Math.round(fist.off * 1000),
     right: Object.fromEntries(Object.entries(right).map(([k, value]) => [k, Math.round(value)])),
     checks: audit.current, issues: n === 180 ? audit.issues() : [],

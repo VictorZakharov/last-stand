@@ -18,8 +18,6 @@ export class CarryAudit {
   private last?: { hand: Quat; left: Quat; lip: Vec3; axis: Vec3; draw: number };
   current: Record<string, number> = {};
 
-  breakSequence() { this.last = undefined; }
-
   sample(model: Model, draw: number, at: number | string, canary = false) {
     const j = model.joints!, hands = model.hands!;
     this.current = {};
@@ -41,9 +39,9 @@ export class CarryAudit {
     const hand = visible('R'), left = visible('L');
     const now = { hand, left, lip, axis, draw };
     const last = this.last;
-    // Frame-to-frame jumps on the draw or return. Subframes in the
-    // 240 Hz game study still have to clear the same hard limits.
-    if (last && (draw > 0 && draw < 1 || last.draw > 0 && last.draw < 1)) {
+    // Include the first and last attacking frames, even when the
+    // sword has already cleared the case on the previous tick.
+    if (last && (draw > 0 || last.draw > 0)) {
       note('turnR', hand.angleTo(last.hand) * 180 / Math.PI, 50);
       note('turnL', left.angleTo(last.left) * 180 / Math.PI, 50);
       note('lipStep', lip.distanceTo(last.lip) * 1000, 100);

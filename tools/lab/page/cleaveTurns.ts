@@ -1,5 +1,6 @@
 // Follow a held combo through two reversals and a late change of aim.
 import type { WeaponStyle } from '../../../src/types';
+import { SWORD_CARRY } from '../../../src/data/sword';
 import type { LegIK } from '../../../src/entities/models/ik';
 import { STRIKES_WITH } from '../../../src/entities/models/weapons';
 import { basesHeld, type Lab, type Pictured, type Report } from './lab';
@@ -68,10 +69,12 @@ interface Sample {
   slip: number[];
   groundedSlip: number;
   sole?: string;
+  walking: boolean;
   parts: Parts;
 }
 
-function transfer(path: Sample[], goal: Vec3, shoulder: number) {
+function transfer(path: Sample[], goal: Vec3, shoulder: number, cap = Infinity) {
+  const restart = Math.min(3, 0.8 * cap);
   const dt = window.__labClock.frame / 1000;
   const dir = goal.clone().sub(path[0].pos).normalize();
   let turn = 0, launch = 0, plant = 0, peak = 0, drift = 0, count = 0, start = 0;
@@ -109,7 +112,7 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
       launch = turn;
       plant = Math.max(...path.slice(Math.max(0, i - 4), i + 1).map(p => p.support));
     }
-    if (!regained && along >= 3) regained = i;
+    if (!regained && along >= restart) regained = i;
     grounded = Math.max(grounded, now.groundedSlip);
     if (v.length() > 1) for (const slip of now.slip) {
       drift += slip;
@@ -118,7 +121,10 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
     }
     slow = v.length() < 0.4 && Math.abs(step) < dt && i * dt > 0.1 ? slow + 1 : 0;
     stall = Math.max(stall, slow);
-    const moving = now.parts.some((part, h) => prev.parts[h] && part.tip.distanceTo(prev.parts[h].tip) > 0.85 * dt);
+    // Only the walk between cuts carries at gait speed. The swing and
+    // both halves of the pivot still need their full relative motion.
+    const gait = now.walking && prev.walking && v.length() > 1 && Math.abs(rate) < 1 ? SWORD_CARRY.walk : 1;
+    const moving = now.parts.some((part, h) => prev.parts[h] && part.tip.distanceTo(prev.parts[h].tip) > 0.85 * gait * dt);
     idle = !moving && i * dt > 0.1 ? idle + 1 : 0;
     if (idle > pause) { pause = idle; start = i - idle + 1; }
   }
@@ -133,11 +139,12 @@ function transfer(path: Sample[], goal: Vec3, shoulder: number) {
   if (shoulder && reach < 0.12) faults.push('rigid guard');
   if (count < 4 || drift > count * 0.012) faults.push('skate');
   if (grounded > 0.05) faults.push('sole jump');
-  if (peak < 3 || distance < (shoulder ? 5 : 1)) faults.push('travel');
+  if (peak < restart || distance < (shoulder ? 5 : 1)) faults.push('travel');
+  if (peak > cap + 0.02) faults.push('ran with Sword drawn');
   if (stall * dt >= 0.12) faults.push('body stall');
   if (pause * dt >= 0.12) faults.push('weapon stall');
   const degrees = (a: number) => Math.round(a * 180 / Math.PI);
-  const text = degrees(turn) + '° push ' + degrees(launch) + '°/' + plant + 'f, 3m/s at +' + regained + 'f, ' + distance.toFixed(1)
+  const text = degrees(turn) + '° push ' + degrees(launch) + '°/' + plant + 'f, ' + restart.toFixed(1) + 'm/s at +' + regained + 'f, ' + distance.toFixed(1)
     + 'm peak ' + peak.toFixed(1) + 'm/s, slip ' + (drift * 100 / count).toFixed(2) + 'cm/f, pauses ' + stall + '/' + pause + 'f at +' + start;
   const support = shoulder && plant < 3 ? ', support around launch (-6..+6) '
     + path.slice(Math.max(0, launched - 6), launched + 7).map(p => p.support).join('/') : '';
@@ -228,9 +235,13 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
   if (Math.abs(left.x) > 0.38) keys.push(left.x > 0 ? 'd' : 'a');
   if (Math.abs(left.z) > 0.38) keys.push(left.z < 0 ? 'w' : 's');
   let fired = hero.casting, redirect = hero.casting, age = 0;
-  for (let frame = 0; frame < 900; frame++) {
+  // The long reversal crosses over six metres with the Sword drawn.
+  // Budget the extra walking time. Still check for stalls on each tick.
+  const cap = style === 'oneHanded' && base === 'Sword' ? hero.stats.moveSpeed * SWORD_CARRY.walk : Infinity;
+  const extra = Math.ceil(6.5 * (1 - SWORD_CARRY.walk) / cap * 1000 / window.__labClock.frame);
+  for (let frame = 0; frame < 900 + 2 * extra; frame++) {
     const n = hits.length, since = frame - hits[n - 1] - 1;
-    if ((!n && frame > 180) || since > 180 || (n === order.length && since >= 3)) break;
+    if ((!n && frame > 180) || since > 180 + extra || (n === order.length && since >= 3)) break;
     const steer = (n === 1 || n === 2) && since >= 3 && since < 9;
     const aim = marks[n === 5 && age < 3 ? 0 : order[n] ?? 3];
     damage.clear();
@@ -273,6 +284,7 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     const parts = strikingParts(lab);
     trace.push({ parts, pos: hero.pos.clone(), hips: lab.joints.hips.getWorldPosition(new Vec3()),
       hands: wrists.map(wrist => lab.joints.root.worldToLocal(wrist.getWorldPosition(new Vec3()))),
+      walking: !!hero.sword?.walking && !!c && c.t < (c.run ?? 0),
       yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip, groundedSlip, sole });
     if (pictures && (n === 1 || n === 2) && [9, 16, 23].includes(since)) {
       pictures.push(lab.picture(name + ' pivot ' + n + ' +' + since, ['third', 'rightHigh'], [], { distance: 4 }));
@@ -349,7 +361,7 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     }
     if (n && n !== 3) {
       const path = trace.slice(hits[n - 1], hit + 1), shoulder = n === 1 ? 1 : n === 2 ? -1 : 0;
-      const turn = transfer(path, goal, shoulder);
+      const turn = transfer(path, goal, shoulder, cap);
       line += ' ' + turn.text;
       if (turn.faults.length) {
         const detail = path.flatMap(f => f.sole ? [f.sole] : []);

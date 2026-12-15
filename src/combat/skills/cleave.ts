@@ -43,6 +43,8 @@ interface Swing {
   releasing?: boolean;
   response?: CleaveBeat['response'];
   stroke?: SwordStroke;
+  /** Bearing chosen as the single Sword leaves the windup. */
+  line?: number;
   yielding?: boolean;
   path?: SwingPath;
   crossing?: SwingPath;
@@ -398,6 +400,16 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   const aim = bearing(p, p.aim);
   let foe = swing.foe;
   const previous = foe;
+  // A committed swing carries its current stride and any player input.
+  // Don't trade targets, rotate toward the next one or start another
+  // assisted step while this edge is still crossing the old line.
+  if (swing.line !== undefined && (!c.fired || c.t < c.fireAt + 0.58 * (c.dur - c.fireAt))) {
+    if (c.fired) {
+      swing.releasing = !continuing;
+      rotateInto(p, 0, G.dt);
+    }
+    return;
+  }
   if (c.fired) {
     swing.next = 0;
     swing.releasing = !continuing;
@@ -509,7 +521,12 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
 /** Turn early in a longer run, then track the target as the last foot plants. */
 function pivot(p: Player, swing: Swing, dt: number): void {
   const foe = swing.foe;
-  const angle = bearing(p, foe?.alive ? foe.pos : p.aim);
+  const c = p.casting!, run = c.run ?? 0;
+  const angle = swing.line ?? bearing(p, foe?.alive ? foe.pos : p.aim);
+  // Finish the turn already in progress. Tracking the pointer or the
+  // target right up to contact could reverse a cut halfway through.
+  if (!p.eyes && c.motion?.style === 'single' && p.gear.weapon === 'Sword'
+      && c.t >= run + 0.5 * (c.fireAt - run)) swing.line = angle;
   rotateInto(p, turnTo(p, angle), dt);
   swing.next = turnTo(p, angle);
 }

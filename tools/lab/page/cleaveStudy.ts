@@ -18,6 +18,28 @@ import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
 
+// Compare the world-space orientation actually drawn with the direct
+// rotation between entry and exit. A prop can stay perfectly rigid and
+// still double back midway, with the correct final pose and hit.
+function reportArc(axes: Vec3[], rows: string[], problems: string[], canary: boolean) {
+  if (axes.length < 7) { problems.push('missing Sword release poses'); return; }
+  const degrees = 180 / Math.PI;
+  const span = axes[0].angleTo(axes.at(-1)!) * degrees;
+  const detour = (path: Vec3[]) => {
+    let angle = 0;
+    for (let i = 1; i < path.length; i++) angle += path[i - 1].angleTo(path[i]);
+    return angle * degrees - span;
+  };
+  const excess = detour(axes);
+  rows.push('Arc ' + axes.length + ' poses, ' + span.toFixed(1) + ' degrees, excess rotation ' + excess.toFixed(2) + ' degrees');
+  if (!(span > 55 && excess < 6)) problems.push('Sword stalled or changed course during release');
+  if (canary) {
+    const bent = axes.slice();
+    bent[Math.floor(axes.length * 0.6)] = axes[1];
+    if (detour(bent) < 6) problems.push('missed a reversal with unchanged endpoints');
+  }
+}
+
 export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   const factor = options.quarter ? 4 : 1, hz = 60 * factor;
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
@@ -68,6 +90,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   const tube = lab.model.carried?.find(node => node.name === 'Sword scabbard');
   if (!tube || !hero.sword) throw Error('missing single Sword or scabbard');
   const belt = new BeltReview(lab, tube);
+  const axes: Vec3[] = [];
   for (let i = 0; i < 264 * factor; i++) {
     const t = i / factor - 48;
     const aim = aimInView(hero.pos, foe.pos.clone().addScaledVector(left, Math.max(0, 1 - Math.max(0, t) / 10) * 0.57));
@@ -90,6 +113,9 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     const grip = lab.model.carried![0];
     const wrist = grip.getWorldPosition(new Vec3()), tip = grip.localToWorld(new Vec3(0, 1.12, 0));
     const edge = grip.localToWorld(new Vec3(0, 0.13, 0));
+    if (c && c.t >= c.fireAt * 0.70 && c.t <= c.fireAt + (c.dur - c.fireAt) * 0.5) {
+      axes.push(tip.clone().sub(wrist).normalize());
+    }
     floor = Math.min(floor, tip.y - hero.obj.position.y);
     if ((t >= 0 && t < 12) || (t >= 60 && t < 145)) {
       idleFrames++;
@@ -142,6 +168,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
         moments.length, controls[n], n === 0, true));
     moments.push({ ...views[0], tiles: views.map(v => v.tiles[0]) });
   }
+  reportArc(axes, rows, problems, options.canary);
   anatomy.report(rows, problems, options.canary, true);
   rows.push('Rest ' + idleFrames + ' frames, shoulder load ' + worstLoad.toFixed(1) + ' Nm, hand offset '
     + cm(reach) + 'cm, tip below hand ' + cm(lower) + 'cm, floor ' + cm(floor) + 'cm, seated slip '
@@ -194,17 +221,29 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     turnBy(lane.facing - 2.15 - cameraYaw());
     settleCamera(hero.pos);
     const hold = new CleaveInputs('Sword  /  Hold', false, true);
-    let castAt = -1;
+    let castAt = -1, yaw = 0, away = 0, holdHits = 0;
     for (let i = 0; i < 78 * factor; i++) {
       const t = i / factor;
-      const input = { aim: aimInView(hero.pos, foe.pos), keys: [], m0: t >= 12 && t < 47 };
+      // Drag across the hero during the release. A late pointer change
+      // used to throw away the plan and swivel toward empty space.
+      const u = Math.max(0, Math.min(1, (t - 48) / 3, (66 - t) / 3));
+      const dest = foe.pos.clone().addScaledVector(forward, -3.35 * u).addScaledVector(left, 1.1 * u);
+      const input = { aim: aimInView(hero.pos, dest), keys: [], m0: t >= 12 && t < 47 };
       const life = foe.life;
       await lab.step(1, () => input);
       belt.sample(lab, t, 'hold');
+      if (life > foe.life) holdHits++;
+      if (t >= 48 && t <= 58 && hero.casting) {
+        if (hero.aim.clone().sub(hero.pos).dot(forward) < -0.1) away++;
+        const turn = hero.facing - lane.facing;
+        yaw = Math.max(yaw, Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))));
+      }
       if (hero.casting && castAt < 0) castAt = t - 12;
       hold.read(t, input, lab, life > foe.life);
       if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, true));
     }
+    rows.push('Late aim behind for ' + away + ' ticks, heading change ' + (yaw * 180 / Math.PI).toFixed(1) + ' degrees, hits ' + holdHits);
+    if (away < 5 * factor || yaw > 0.04 || holdHits !== 1) problems.push('late pointer change lost the opening cut');
     if (castAt < SWORD_CARRY.draw * 60 || castAt > SWORD_CARRY.draw * 60 + 1 / factor) {
       problems.push('holding from the belt did not start a cast as soon as drawn');
     }

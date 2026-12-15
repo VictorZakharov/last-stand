@@ -3119,7 +3119,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         j.shoulderR.rotation.y -= 0.85 * low;
         // Give the bracer room past the belt as his stride opens
         // again, before the elbow comes up to start the return.
-        j.shoulderR.rotation.z -= 0.13 * move * smooth(ramp(draw, 0.72, 0.92));
+        // The rear knee comes out under the hand as the feet close
+        // out of the cut. Leave room for that step before relaxing.
+        const since = t - cutT;
+        const gather = smooth(ramp(since, 0.3, 0.65)) * (1 - smooth(ramp(since, 1.1, 1.6)));
+        j.shoulderR.rotation.z -= (0.13 * move + 0.055 * gather * ia) * smooth(ramp(draw, 0.72, 0.92));
         j.elbowR.rotation.x += 0.63 * low;
         j.handR.rotation.x += 0.06 * ia;
       }
@@ -4576,7 +4580,23 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       const slant: number | [number, number] = stood === undefined ? SLANT : [stood - SIT_HANDS.slant, stood + SIT_HANDS.slant];
       // At the end of a cut let the blade turn in the grip before the upper
       // arm rolls beyond the socket trying to keep the edge aligned.
-      slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
+      if (lone && gripped && cutShoulder !== undefined) {
+        // Let the forearm roll about the prop before bending the wrist.
+        // Fit the visible hand through the exit back to the low carry.
+        const vis = gripTurn(handR, grip, _vr);
+        const turn = a?.cleave ? a.cleave.enter : fade.weight;
+        // At rest the handle moves with the wrist. Putting the centre
+        // of rotation at the grip in a single tick straightened the
+        // elbow and flipped the palm on the first held attack.
+        const wrist = j.handR.getWorldPosition(_cur);
+        const at = grip.getWorldPosition(_gw).lerp(wrist, 1 - turn);
+        slantR = solveArm(j, false, {
+          wrist, hand: j.handR.getWorldQuaternion(_fq).multiply(vis), vis,
+          pole: j.elbowR.getWorldPosition(_pw).sub(j.shoulderR.getWorldPosition(_hw1)),
+          roll: { axis: _hd.set(0, 1, 0).transformDirection(grip.matrixWorld), at, range: 1.65 * turn },
+          slant: SLANT, slantOnHandle: true, glide: 1, body, shoulderW: cutShoulder, flexion: [-35, 26], inside: 4, wristW: 0.7,
+        }).slant;
+      } else slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
         undefined, cutShoulder).slant;
       if (lone && !st.action) carry.rememberLow(handR, slantR);
       // (the arm as it's drawn standing still, which it's lifted from as he sits and carried in as he's taken it up

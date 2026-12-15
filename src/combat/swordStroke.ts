@@ -1,22 +1,21 @@
-// Close, forward single-Sword opener. Coordinates in metres in the
-// travelling root frame, independent of the spine's rotation. A chest-
-// relative track applied the torso turn twice, then relied on the
-// collision solver to push the arm back out of the other actor.
+// One-handed opening cut in the travelling root frame. The hand and
+// torso carry one rigid rotation. The lift joins the swing plane before
+// release. After that only the sweep angle changes, even on a miss.
 const keys = [
-  // beat   turn  fold  bank  sink shift  lead     grip x y z       point x y z         free arm
-  [0.00,   0.00, 0.00, 0.00,0.00, 0.00, 0.00, -0.26,0.88,-0.10, -1.12,0.17,0.42, 0.00],
-  [0.16,  -0.22, 0.02,-0.03,0.03,-0.03,-0.03, -0.37,0.98,-0.05, -1.39,0.54,0.36,-0.32],
-  [0.30,  -0.49, 0.02,-0.09,0.07,-0.08,-0.07, -0.50,1.14,0.02, -1.68,1.12,0.24, -0.71],
-  [0.51,  -0.68,-0.04,-0.15,0.12,-0.12,-0.08, -0.61,1.45,0.09, -1.62,2.13,0.06, -1.00],
-  [0.65,  -0.55, 0.01,-0.11,0.11,-0.08,-0.01, -0.62,1.57,0.27, -1.43,2.46,0.50, -0.95],
-  [0.76,  -0.22, 0.10, 0.01,0.08,-0.02, 0.04, -0.58,1.46,0.43, -0.98,2.38,1.12, -0.56],
-  [0.87,   0.08, 0.13, 0.12,0.07, 0.03, 0.06, -0.49,1.24,0.50, -0.27,2.15,1.29, -0.12],
-  [1.00,   0.28, 0.15, 0.18,0.09, 0.07, 0.05, -0.36,1.10,0.40, -0.15,2.03,1.19,  0.12],
-  [1.11,   0.46, 0.19, 0.21,0.12, 0.10, 0.04, -0.18,0.99,0.38, -0.02,1.81,1.28,  0.30],
-  [1.24,   0.62, 0.24, 0.23,0.16, 0.13, 0.04,  0.06,0.93,0.38,  0.14,1.53,1.46,  0.46],
-  [1.43,   0.80, 0.32, 0.22,0.19, 0.15, 0.06,  0.36,0.89,0.34,  0.76,0.98,1.51,  0.55],
-  [1.69,   0.90, 0.29, 0.14,0.18, 0.14, 0.01,  0.46,0.86,0.21,  1.36,0.50,0.98,  0.52],
-  [2.00,   0.80, 0.20, 0.05,0.13, 0.11,-0.03,  0.38,0.88,0.22,  1.34,0.29,0.78,  0.27],
+  // beat  turn  fold  bank  sink shift  lead     grip x y z      sweep lift   free arm
+  [0.00,  0.00, 0.00, 0.00,0.00, 0.00, 0.00, -0.24,0.91,-0.15, -3.42,1.35,  0.00],
+  [0.16, -0.22, 0.02,-0.03,0.03,-0.03,-0.03, -0.35,0.97,-0.09, -2.47,1.18, -0.32],
+  [0.30, -0.49, 0.02,-0.09,0.07,-0.08,-0.07, -0.49,1.14,-0.01, -2.02,0.86, -0.71],
+  [0.51, -0.68,-0.04,-0.15,0.12,-0.12,-0.08, -0.61,1.45, 0.12, -1.69,0.24, -1.00],
+  [0.65, -0.55, 0.01,-0.11,0.11,-0.08,-0.01, -0.60,1.55, 0.29, -1.37,0.00, -0.95],
+  [0.76, -0.28, 0.08,-0.01,0.09,-0.03, 0.04, -0.49,1.48, 0.45, -0.89,0.00, -0.61],
+  [0.87,  0.00, 0.12, 0.09,0.07, 0.02, 0.06, -0.36,1.33, 0.52, -0.63,0.00, -0.24],
+  [1.00,  0.26, 0.16, 0.17,0.09, 0.07, 0.06, -0.27,1.12, 0.37, -0.49,0.00,  0.11],
+  [1.12,  0.45, 0.20, 0.21,0.12, 0.10, 0.05, -0.19,0.96, 0.49, -0.38,0.00,  0.29],
+  [1.26,  0.62, 0.24, 0.23,0.16, 0.13, 0.04, -0.07,0.85, 0.57, -0.20,0.00,  0.46],
+  [1.46,  0.80, 0.30, 0.22,0.19, 0.15, 0.04,  0.21,0.82, 0.42,  0.24,0.00,  0.55],
+  [1.72,  0.90, 0.27, 0.14,0.17, 0.14, 0.00,  0.42,0.85, 0.25,  0.75,0.00,  0.52],
+  [2.00,  0.80, 0.20, 0.05,0.13, 0.11,-0.03,  0.38,0.86, 0.22,  0.92,0.00,  0.27],
 ];
 
 export const STROKE_HZ = 240;
@@ -31,6 +30,7 @@ export class SwordStroke {
   constructor(wind: number, out: number, gap: number) {
     const times = keys.map(([t]) => t <= 1 ? wind * t : wind + (t - 1) * out);
     const slope = (i: number, j: number) => {
+      if (j === 11 && keys[i][j] === 0) return 0;
       const a = Math.max(0, i - 1), b = Math.min(keys.length - 1, i + 1);
       return (keys[b][j] - keys[a][j]) / (times[b] - times[a]);
     };
@@ -46,7 +46,6 @@ export class SwordStroke {
       const fit = clamp(Math.min((row[0] - 0.51) / 0.4, (1.7 - row[0]) / 0.4));
       const offset = Math.max(-0.19, Math.min(0.23, gap - 1.26)) * fit * fit * (3 - 2 * fit);
       row[9] += offset;
-      row[12] += offset;
       this.samples.push(row);
     }
   }
@@ -55,7 +54,15 @@ export class SwordStroke {
     const t = Math.max(0, Math.min(this.samples.length - 1, time * STROKE_HZ)), i = Math.floor(t);
     const a = this.samples[i], b = this.samples[i + 1] ?? a;
     const read = (k: number) => mix(a[k], b[k], t - i);
+    // Orthonormal basis in root space. Interpolate angles before
+    // constructing the axis so even subframes have the same length.
+    const sweep = read(10), lift = read(11);
+    const u = Math.sin(sweep) * Math.cos(lift), v = Math.cos(sweep) * Math.cos(lift), n = Math.sin(lift);
+    const x = read(7), y = read(8), z = read(9);
     return { turn: read(1), fold: read(2), bank: read(3), sink: read(4), shift: read(5), lead: read(6),
-      x: read(7), y: read(8), z: read(9), tx: read(10), ty: read(11), tz: read(12), arm: read(13) };
+      x, y, z, arm: read(12),
+      tx: x + 1.12 * (0.60 * u + 0.48 * v - 0.64 * n),
+      ty: y + 1.12 * (-0.80 * u + 0.36 * v - 0.48 * n),
+      tz: z + 1.12 * (0.80 * v + 0.60 * n) };
   }
 }

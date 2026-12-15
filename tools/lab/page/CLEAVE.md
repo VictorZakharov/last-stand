@@ -113,7 +113,12 @@ pose after both actors have moved, and skips picture readback and sound.
   camera at the left hip. `--gameview` keeps only gameplay, from the belt through the timeout.
   At normal speed it adds the moving tap and a hold from the belt. `--metrics` checks all three
   at either speed. `cleaveBelt.ts` reads both arms against the torso and the free left arm against
-  the case. Check the wrist crossing the front of the waist in both directions. A seated Sword
+  the case. During the held attack the cursor sweeps behind the hero after the gather. Require the
+  pointer to actually cross behind him and the original strike to land without turning. Check the
+  visible Sword's total rotation between 70% of windup and halfway through recovery against the
+  direct angle between those poses. The old opener spent about 22 extra degrees changing direction.
+  Compare with `live stage 60,69,72,76,81,84,180 cut --views front,side` to isolate the pose.
+  Check the wrist crossing the front of the waist in both directions. A seated Sword
   alone once hid an elbow going through the chest on the way back.
   `carryAudit.ts` reads both final visible hands after the finger poses, the actual grip, torso,
   exposed blade and case. Watch turnR/L in degrees per tick, lipStep and braceGap in mm, and the
@@ -122,7 +127,9 @@ pose after both actors have moved, and skips picture readback and sound.
   passed a hand bent 87 degrees against the cuff. Check front, belt, side and overhead even on a
   passing run. The limb and trunk shapes approximate skin and do not cover individual clothing seams.
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
-  of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
+  of aim three frames into the final cast. The lone Sword must stay inside the walk cap. Only on the
+  walking strides between attacks does tip speed follow gait. Keep checking freezes, pivots and the
+  actual swings at both ends. Check changes in angular velocity as well as peak speed. The old
   constant-speed pivot passed the snap test even though it started and stopped in a single frame.
   A missed target prints the last ten tip clearances in plan view and heights above the hero's base in cm.
   Check both. On a six-metre reversal the tip crossed the dummy's outline 1.94 m up and missed its head.
