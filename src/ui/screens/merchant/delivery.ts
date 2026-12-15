@@ -16,12 +16,12 @@ import { floatText } from '../../floaters';
 import { screen } from '../../screenKit';
 import { chatNote } from '../../../net/chat';
 
-let ready = false, next = Infinity;
+let ready = false, next = Infinity, wasInBattle = false;
 let seen: typeof G.profile.furnitureOrders;
 let owner: typeof G.profile;
 let slot = -1;
 const announced = new Set<string>();
-function refresh(): void {
+function refresh(returned = false): void {
   const now = shopNow(), orders = ordersOf(G.profile);
   owner = G.profile;
   seen = G.profile.furnitureOrders;
@@ -32,7 +32,7 @@ function refresh(): void {
   const due = readyOrders(orders, now), count = due.length;
   const fresh = due.filter(id => !announced.has(slot + '/' + id + '/' + orders[id]));
   if (!count) deliveryNotice('');
-  if (fresh.length) {
+  if (fresh.length || (returned && count)) {
     for (const id of fresh) announced.add(slot + '/' + id + '/' + orders[id]);
     deliveryNotice(count === 1 ? CATALOGUE[due[0]].name + ' at Odo’s Wares' : count + ' pieces at Odo’s Wares');
   }
@@ -55,7 +55,10 @@ screen({
   },
   frame() {
     if (!G.profile || !G.arena) return;
-    if (owner !== G.profile || seen !== G.profile.furnitureOrders || shopNow() >= next) refresh();
+    // A run can outlast the notice. Remind once on return, after any summary closes.
+    const returned = wasInBattle && G.mode === 'menu';
+    wasInBattle = G.mode === 'run';
+    if (returned || owner !== G.profile || seen !== G.profile.furnitureOrders || shopNow() >= next) refresh(returned);
     stepDeliveryNotice();
   },
 });

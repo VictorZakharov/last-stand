@@ -38,6 +38,7 @@ import {
 import { dressShopDecor } from '../shopDecor';
 import { SHOP_DELIVERY, SHOP_TABLE } from '../../data/decor';
 import { deliveryCases } from '../deliveryCases';
+import { packingCrates } from '../packingCrates';
 
 on('roomShown', (room) => {
   if (room === 'merchant') G.arena.rooms?.merchant?.odo?.()?.openShop();
@@ -256,8 +257,9 @@ function crate(g: Node, M: Mats, x: number, y: number, z: number, w: number, h: 
   const rows = 3, tall = (h - 0.02) / rows - 0.025;
   for (let k = 0; k < rows; k++) {
     const yy = 0.01 + k * (tall + 0.025);
-    for (const sz of [-1, 1]) box(c, w - 0.01, tall, slat, 0, yy, sz * (d / 2 - slat / 2), M.oak);
-    for (const sx of [-1, 1]) box(c, slat, tall, d - 0.01, sx * (w / 2 - slat / 2), yy, 0, M.oak);
+    // Stop at the posts so their outer faces never share pixels with a slat.
+    for (const sz of [-1, 1]) box(c, w - 2 * post, tall, slat, 0, yy, sz * (d / 2 - slat / 2), M.oak);
+    for (const sx of [-1, 1]) box(c, slat, tall, d - 2 * post, sx * (w / 2 - slat / 2), yy, 0, M.oak);
   }
   for (let k = 0; k < 4; k++) box(c, w, lid, d / 4 - 0.006, 0, h - lid, -d / 2 + d / 8 + (k * d) / 4, M.oak);
   return c;
@@ -769,15 +771,8 @@ export function build(group: Node): Room {
   g.add(chest);
   settle(chest);
   b.obstacles.push({ x: 1.7, z: 2.0, r: 0.45, h: 0.5 });
-  const packing = new Node();
-  g.add(packing);
   const { x, z } = SHOP_DELIVERY;
-  for (const [y, dz, s] of [[0, 0.3, 0.6], [0, -0.35, 0.5], [0.6, 0.3, 0.45]] as const) {
-    crate(packing, M, x, y, z + dz, s, s, s, s * 2);
-  }
-  packing.traverse(part => { part.userData.noBake = true; });
-  keepApart(packing, true);
-  deliveryCases(g, M, b, packing);
+  deliveryCases(g, M, b, packingCrates(g));
   b.obstacles.push({ x, z, r: 0.6, h: 1.0 });
   barrel(g, M, hx - 0.5, 0, hz - 0.5);
   barrel(g, M, hx - 1.15, 0, hz - 0.45);

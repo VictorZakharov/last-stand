@@ -616,11 +616,37 @@ const STATE: Steps = {
         await lab.step(6);
         if (deliveryWanted() || deliveryMark() || deliveryNoticeShown() || visible()) fail('First marker not retired');
         await goOut(lab);
+        if (innerWidth === 1152) {
+          el('#btn-start').click();
+          await lab.until(() => G.mode === 'run', 300, 'Failed to start the delivery battle');
+          holdShopClock(counter + DELIVERY_MS + 20000);
+          await lab.until(() => deliveryNoticeShown().includes('Vesper'), 420, 'No in-battle notice');
+          await lab.until(() => !deliveryNoticeShown(), 600, 'The battle notice never cleared');
+          await lab.abandonRun();
+          await lab.step(24);
+          if (!deliveryNoticeShown().includes('Vesper') || deliveryWanted()) fail('Missing reminder or repeated directions');
+          pictures.push(await lab.screen('delivery-return'));
+        }
         await street(false);
         await goInto(lab, 'merchant');
         await standAt(lab, 0, 1.9, -1.57);
         if (deliveryMark() || !visible()) fail('Later delivery marker or missing case');
         pictures.push(await lab.screen('later-shop'));
+        if (innerWidth === 1152) {
+          await standAt(lab, ...crates.stand, -2.32);
+          await lab.step(1, () => ({ keys: ['e'] }));
+          await lab.step(6);
+          if (visible() || deliveryNoticeShown() || saved().furnitureOrders?.beacon !== 0) fail('Reminder after pickup');
+          const [x, z] = crates.at;
+          await standAt(lab, 1.1, -.6, -1.57);
+          for (const [i, a] of [0, -.86, 1.15].entries()) {
+            stageCamera({ pos: new Vec3(x + 2.1 * Math.cos(a), 1.7, z + 2.1 * Math.sin(a)),
+              look: new Vec3(x, .4, z), fov: 35 }, true);
+            await lab.step(5);
+            pictures.push(await lab.screen('packing-' + i));
+          }
+          stageCamera(null, true);
+        }
         return found;
       }
       if (arrival) {
