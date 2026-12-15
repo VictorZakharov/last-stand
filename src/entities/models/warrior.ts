@@ -1331,7 +1331,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let tailName = '', tailT = 0;
   yield;
   // (whether the fade under way is a two-hander's way back to its guard out of a move, placed by the weapon)
-  let backOut = false, recoveringSword = false;
+  let backOut = false;
   yield;
   // (the foe an overhead blow comes down on this frame, `AnimState.strike`)
   let strikeOn: Struck | null = null;
@@ -3101,6 +3101,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (!fp) {
       const ia = 1 - Math.min(1, move * 2), sway = Math.sin(t * 0.7) * 0.03;
       if (two) { j.shoulderR.rotation.x += (REST_TWO[0] + sway) * ia; j.elbowR.rotation.x += REST_TWO[1] * ia; j.handR.rotation.x += REST_TWO[2] * ia; j.shoulderR.rotation.y += REST_TWO[3] * ia; }
+      else if (held?.group.name === 'Sword' && !offHeld && !shield.visible && !st.action) {
+        // Let the shoulder drop and the fist hang alongside the hip.
+        // Blend the arm into the stride as he starts moving.
+        j.shoulderR.rotation.x += (0.46 + sway * 0.5) * ia;
+        j.shoulderR.rotation.y -= 0.85 * ia;
+        j.elbowR.rotation.x += 0.63 * ia;
+        j.handR.rotation.x += 0.06 * ia;
+      }
       else if (!freeR) { j.shoulderR.rotation.x += (REST_ARM[0] + sway) * ia; j.shoulderR.rotation.z += 0.08 * ia; j.elbowR.rotation.x += REST_ARM[1] * ia; j.handR.rotation.x += REST_ARM[2] * ia; }
       if (shield.visible) { j.shoulderL.rotation.x += (-0.3 - sway) * ia; j.shoulderL.rotation.z += -0.12 * ia; j.elbowL.rotation.x += -0.95 * ia; guard = 0.45 * ia; }
       else if (offHeld) { j.shoulderL.rotation.x += (REST_ARM[0] - sway) * ia; j.shoulderL.rotation.z += -0.08 * ia; j.elbowL.rotation.x += REST_ARM[1] * ia; j.handL.rotation.x += REST_ARM[2] * ia; }
@@ -3246,14 +3254,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (a fist's move fades in fast: its punch was 0.24 s, less with Frenzy, and faded in over 0.14 s from arms hanging,
     // both arms were half raised and reaching at its blow, the guard nowhere, an adversarial review's "zombie")
     const fadeIn = swords ? 0.104 : raw?.cleave?.move.style === 'dual' ? 0.065
-      : singleSword ? 0.08 : raw?.cleave && held?.group.name === 'Mace' ? 0.082
+      : raw?.cleave?.stroke ? 0.045 : singleSword ? 0.08 : raw?.cleave && held?.group.name === 'Mace' ? 0.082
       : !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
     if (began && pair && raw.cleave) paired.begin(raw.cleave, wasPair);
     if (began && !(pair && wasPair)) fade.cut(fadeIn, legsFade);
     else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : 0.3, legsFade); if (!fp && two) backFrom(); }
     wasPair = pair;
     if (raw) backOut = false;
-    if (raw || fp || st.dead >= 0) recoveringSword = !!raw?.cleave?.stroke;
     // (through the eyes a move goes on from where the last ended, its hands seen the whole way; a dual wielder's cut,
     // a third of a second, from its rest sooner: faded in 0.14 s, it was still fading as the blow came, and an axe's
     // and a mace's arc kinked 35 degrees in a frame. Its other hand goes back to its rest from where its own cut left
@@ -3946,21 +3953,6 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (backing) weaponNow(GUARD_AT, GUARD_TURN, GUARD_POLE);
     if (st.dead < 0) fade.apply(dt); else fade.reset();
     if (backOut && fade.weight === 0) backOut = false;
-    if (recoveringSword && !raw && held?.group.name === 'Sword') {
-      // A joint fade alone swings the point straight back through
-      // the target. Bring the guard up on our own side of the gap.
-      const k = Math.sin(Math.PI * fade.weight ** 0.78) ** 2;
-      if (!fade.weight) recoveringSword = false;
-      else {
-        grip.updateWorldMatrix(true, false);
-        const pull = cutR.at.set(0, 0, -1).transformDirection(root.matrixWorld);
-        cutR.dir.set(0, 1, 0).transformDirection(grip.matrixWorld);
-        cutR.dir.y += 0.78 * k;
-        cutR.dir.addScaledVector(pull, 0.36 * k).normalize();
-        const at = grip.getWorldPosition(_hw1).addScaledVector(pull, k * 0.12);
-        holdInWorld(ARM_R, at, cutR.dir, cutR.pole, 1);
-      }
-    }
     if (backing && backOut) {
       backToGuard(fade.weight);
       // (and lifted out of whatever it would swing into on the way, a pillar it stopped on: turned back to the guard

@@ -1,7 +1,7 @@
 // One LMB press. Render all three cameras off exactly the same tick.
 // Each output speed can be encoded from the same take.
 import { cleaveContacts } from '../../../src/combat/skills/cleave';
-import { setZoom, settleCamera } from '../../../src/core/renderer';
+import { cameraYaw, setZoom, settleCamera, turnBy } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
 import { time } from '../../../src/dev/index';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
@@ -18,13 +18,16 @@ import { Vec3 } from './sceneApi';
 export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   const factor = options.quarter ? 4 : 1, hz = 60 * factor;
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
-  await lab.setup({ gear: 'oneHanded', weapon: 'Sword', wear: ['chest', 'hands'], rarity: 'legendary', yaw: -Math.PI / 2 });
+  await lab.setup({ gear: 'oneHanded', weapon: 'Sword', wear: ['chest', 'hands'], rarity: 'legendary' });
   const lane = clearLane([12, 14], 0, { long: 15, wide: 5 });
   const { forward, left } = waysOf(lane.facing);
   const base = new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(forward, 5);
   const hero = lab.player;
   if (hero.weaponStyle !== 'oneHanded' || hero.gear.weapon !== 'Sword' || hero.gear.offWeapon) throw Error('expected one Sword');
   hero.place(base, lane.facing);
+  // Orbit to the sword side. From the other shoulder the resting arm
+  // and the entire lowered prop disappear behind the tunic.
+  turnBy(lane.facing - 2.15 - cameraYaw());
   setZoom(CAMERA.minZoom);
   settleCamera(hero.pos);
   bindKnown('cleave');
