@@ -156,6 +156,7 @@ export const chessTable = (): ChessTable | null => table;
 
 // Every room keeps its own models and position. Only the board in use runs an animation.
 const sets = new Map<Venue, { table: ChessTable; pool: Map<string, Node[]>; set: Mesh[] }>();
+export const homeBoard = () => sets.get('home')?.table;
 const initial = fromFen(START_FEN).board;
 const owner = (id: Venue) => id === 'library' ? 'hollis' : id === 'merchant' ? 'odo' : id === 'home' ? 'home' : null;
 

@@ -12,6 +12,7 @@ import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
 import { foeNear, Sitting } from './sitting';
 import { flippingGlass, glassPose } from '../game/hourglass';
+import { drawingCup, stillPose } from '../game/copperStill';
 import { recitalPose, puttingAway } from '../game/recital';
 import { heroEmote } from './heroEmote';
 import { heroReading } from './heroReading';
@@ -953,7 +954,7 @@ export class Player {
       this.steered = true;
       return;
     }
-    if (this.idle || this.out || this.held || this.seized || (this.local && flippingGlass()) || heroReading.holds(this)) {
+    if (this.idle || this.out || this.held || this.seized || (this.local && (flippingGlass() || drawingCup())) || heroReading.holds(this)) {
       // the co-op pause menu, out of the run (banked, he's still standing, unseen), or held by a rival's skill in a
       // duel: stand still and let go of any channel (walked by a cutscene's step while it's seized him)
       if (this.seized && this.sceneStep) this.goal.copy(this.sceneStep);
@@ -1723,7 +1724,7 @@ export class Player {
     if (this.sitting.placed) this.aimHold = 0;
     // (reading, the reading's pose faces him: turned by the view, he was turned by the mouse a frame at a time and his
     // legs stepped under the pose, #964)
-    else if (look !== null && !d && !this.seized) { if (!heroReading.keepsFacing(this) && !(this.local && flippingGlass())) this.facing = look; }
+    else if (look !== null && !d && !this.seized) { if (!heroReading.keepsFacing(this) && !(this.local && (flippingGlass() || drawingCup()))) this.facing = look; }
     else if (!fighting && this.aimHold > 0) this.faceTowards(this.aim);
     // (the tavern's ale too, walked as he drinks: held to his aim, he walked sideways with the mug at his lips, his hip
     // 36 degrees out past its range, Kenneth's round 6)
@@ -2028,7 +2029,7 @@ export class Player {
         chessQuiet: this.chessQuiet,
         over: chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
           ? () => this.sitting.drawChair(this.model.hands!)
-          : heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined),
+          : heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined),
       });
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
@@ -2089,7 +2090,7 @@ export class Player {
       // (hidden, as the hero selection screen hides him: it lights nothing)
       // (nor with his staff put away for the map in his hands: its light tinted one thumb purple)
       // A tucked-away item has its tip inside the gesturing hand. Its light would follow the hand up to the face.
-      const shown = this.obj.visible && !(this.local && (handsEmptied() || flippingGlass() || puttingAway(this))) ? heroEmote.gearLight(this) : 0;
+      const shown = this.obj.visible && !(this.local && (handsEmptied() || flippingGlass() || drawingCup() || puttingAway(this))) ? heroEmote.gearLight(this) : 0;
       const pulse = glowAt?.tip ?? (1 + (this.channel ? 0.5 : 0) + Math.sin(t * 6) * 0.13);
       // The same lights survive class and scene switches. Keep the crystal's spill off the far wall in a cottage.
       this.staffLight.distance = held ? (indoors ? 2.4 : 3) : 6;

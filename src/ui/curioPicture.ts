@@ -6,7 +6,8 @@
 // review of #1076's pictures, five of 22 still drawing), and a picture that comes back empty is asked for again.
 import type { DecorId as Curio } from '../data/decor';
 import type { Design } from '../data/joinery';
-type DecorId = Curio | Design;
+import type { FurnitureId } from '../data/furniture';
+type DecorId = Curio | Design | `home-${FurnitureId}`;
 import { portrait, portraitMade, retryPortrait } from './guide/portraits';
 
 /** each curio's picture as an image's source, made once from its portrait */

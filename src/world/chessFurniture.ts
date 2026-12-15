@@ -11,7 +11,10 @@ import { joinParts, seatWoods } from './stool';
 import { buildChessTable } from './chessTable';
 
 export function gamesTable(b: Build, room: keyof typeof TABLES): void {
-  const { g, M, obstacles } = b;
+  const { M, obstacles } = b;
+  // Only the pedestal is rigid. The chairs slide and the board batches its own pieces.
+  const g = room === 'home' ? new Node() : b.g;
+  if (g !== b.g) b.g.add(g);
   const { x, z, yaw } = TABLES[room];
   const { frame, seat: wood } = seatWoods(M);
   const topWood = new LitMaterial({ ...pbrMaterialMaps(grain(), 3, 0.12),
@@ -44,11 +47,12 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
   for (const radius of [0.379, 0.387]) {
     part(g, ring(radius - 0.001, radius + 0.001, 96).rotateX(-Math.PI / 2), trim, [x, 0.7606, z]);
   }
+  if (g !== b.g) keepApart(g, true);
   function chair(turn: number) {
     const base = new Node(), slide = new Node();
     base.position.set(x - 0.67 * Math.sin(turn), 0, z - 0.67 * Math.cos(turn));
     base.rotation.y = turn;
-    g.add(base);
+    b.g.add(base);
     base.add(slide);
     keepApart(base);
     slide.name = 'chess chair';
@@ -102,5 +106,5 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
     b.seats.push(seat);
     return seat;
   }
-  buildChessTable(g, x, z, 0.76, Math.PI / 2 - yaw, { w: chair(yaw + Math.PI), b: chair(yaw) }, room);
+  buildChessTable(b.g, x, z, 0.76, Math.PI / 2 - yaw, { w: chair(yaw + Math.PI), b: chair(yaw) }, room);
 }

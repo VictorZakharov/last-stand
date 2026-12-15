@@ -62,46 +62,115 @@ function dial(c: Pen, clock: boolean) {
 }
 
 function coast(c: Pen) {
-  c.fillStyle = '#19576a';
-  c.fillRect(0, 0, 512, 512);
-  for (const [x, y, w, h] of [[90, 145, 62, 83], [158, 307, 33, 89], [246, 215, 41, 68], [341, 134, 110, 61],
-  [399, 346, 48, 37], [478, 190, 24, 31], [290, 363, 9, 21], [65, 396, 24, 36]]) {
-    c.beginPath();
-    for (let i = 0; i < 140; i++) {
-      const a = tau * i / 140, r = .9 + .23 * Math.sin(a * 5 + x) + .14 * Math.cos(i * 1.3) + .07 * Math.sin(i * .57);
-      c.lineTo(x + w * Math.cos(a) * r, y + h * Math.sin(a) * r);
+  c.save();
+  // Equirectangular longitudes. Leave the seam in open water.
+  c.scale(1.5, 1.5);
+  const sea = c.createLinearGradient(0, 0, 0, 512);
+  for (const [n, col] of ['#568e92', '#113c55', '#0f5762', '#12354e', '#548b8e'].entries()) sea.addColorStop(n / 4, col);
+  c.fillStyle = sea;
+  c.fillRect(0, 0, 1024, 512);
+  c.lineJoin = c.lineCap = 'round';
+  // Major capes and inlets stay legible at room scale. Subdivide the long
+  // coast segments for the small coves visible in Odo's turntable.
+  let seed = 337;
+  const rand = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+  function shore(x: number, y: number, u: number, v: number) {
+    if (Math.hypot(u - x, v - y) < 3) return c.lineTo(u, v);
+    const d = (rand() - .5) * .36;
+    const a = (x + u) / 2 + (y - v) * d, b = (y + v) / 2 + (u - x) * d;
+    shore(x, y, a, b);
+    shore(a, b, u, v);
+  }
+  const lands = [
+    [34,138,84,69,175,85,197,115,166,144,182,184,144,209,158,258,120,240,65,198,78,170],
+    [139,285,184,262,247,311,212,342,199,390,164,437,170,381,133,339],
+    [220,146,250,115,301,123,294,157,330,175,313,202,343,236,290,219,262,261,266,216,229,207],
+    [322,86,384,63,426,82,456,68,541,94,555,129,615,145,577,188,534,181,517,224,491,232,481,197,450,188,433,214,407,188,388,229,367,204,381,167,346,153,359,127,401,144,388,112],
+    [312,305,342,272,379,287,397,269,426,298,477,307,453,331,411,340,383,382,367,419,342,381,347,344],
+    [481,268,526,251,562,279,601,259,674,292,647,336,596,347,568,392,530,394,548,346,526,303],
+    [632,116,697,82,753,123,785,184,746,211,718,185,676,239,653,207,667,173,618,162],
+    [703,322,770,285,815,328,778,373,721,409,686,392],
+    [782,100,886,53,976,96,948,143,989,171,956,229,911,208,886,245,838,192,868,156],
+    [863,278,919,262,970,303,916,347,883,403,846,367,871,333],
+  ];
+  for (const [x, y] of [[301,268],[449,232],[479,256],[601,213],[240,245],[833,251],[80,309],[621,396],[725,258]]) {
+    for (let i = 0; i < 6; i++) {
+      const a = x + i * 5, b = y - i * 6 + 8 * rand(), r = 9 / (i + 1);
+      lands.push([a - r,b,a,b - r * 1.6,a + r,b,a,b + r]);
     }
+  }
+  c.beginPath();
+  for (const points of lands) {
+    c.moveTo(points[0], points[1]);
+    for (let i = 0; i < points.length; i += 2) shore(points[i], points[i + 1], points[(i + 2) % points.length], points[(i + 3) % points.length]);
     c.closePath();
-    c.fillStyle = '#928454';
-    c.fill();
-    c.save();
-    c.clip();
-    for (let k = 0; k < 45; k++) {
-      const a = x + .67 * w * Math.cos(k * 7), b = y + .72 * h * Math.sin(k * .32);
-      c.fillStyle = k % 3 ? '#576544' : '#775a39';
-      c.fill(new Path2D(`M${a} ${b} l5 -8 l5 8Z`));
-      c.fillStyle = '#dfc393';
-      c.fillRect(a + 5, b - 5, 2, 3);
+  }
+  for (const [w, ink] of [[15,'#67c5ad24'],[8,'#91e5c94d'],[4,'#f6daa4'],[2,'#54361e']] as const) {
+    c.strokeStyle = ink;
+    c.lineWidth = w;
+    c.stroke();
+  }
+  c.save();
+  c.clip();
+  const land = c.createLinearGradient(0, 64, 0, 415);
+  for (const [n, col] of ['#eee1af','#acac64','#d9af68','#9b9c56','#dcc38b'].entries()) land.addColorStop(n / 4, col);
+  c.fillStyle = land;
+  c.fill();
+  for (let i = 0; i < 620; i++) {
+    const x = rand() * 1024, y = rand() * 512;
+    const wash = c.createRadialGradient(x, y, 0, x, y, 21);
+    wash.addColorStop(0, i % 2 ? '#35553068' : '#ffde8180');
+    wash.addColorStop(1, '#98722c00');
+    c.fillStyle = wash;
+    c.fillRect(x - 21, y - 21, 42, 42);
+  }
+  c.strokeStyle = '#286a73';
+  c.lineWidth = 1.5;
+  c.stroke(new Path2D('M395 97q8 20 31 27t-4 39t21 41M293 152q-30 17 -9 38t-18 29M510 128q-37 18 -10 39t-20 26M364 303q55 15 16 46t5 49M561 290q42 12 27 32t12 39M100 136q-6 49 59 58M701 145q40 8 12 84M887 104q50 18 35 83'));
+  for (const [x,y,n] of [[75,124,10],[159,316,6],[244,162,7],[368,105,7],[438,131,14],[344,312,9],[536,294,10],[678,139,9],[721,350,7],[879,137,11],[888,309,6]]) {
+    for (let j = 0; j < n; j++) {
+      const u = x + j * 7, v = y + 7 * Math.sin(.63 * j) + rand() * 9;
+      c.save();
+      c.translate(u, v);
+      c.scale(1, .6 + rand() * .8);
+      c.fillStyle = '#744832';
+      c.fill(new Path2D('M-8 0L0 -13L8 0L1 -3Z'));
+      c.fillStyle = '#f6dea1';
+      c.fill(new Path2D('M-6 -2L0 -12L-1 -6Z'));
+      c.restore();
     }
-    c.restore();
-    c.strokeStyle = '#ffe2a2';
-    c.lineWidth = 2;
-    c.stroke();
   }
-  c.fillStyle = '#fce9b968';
-  for (let i = 0; i <= 512; i += 32) {
-    c.fillRect(i, 0, 1, 512);
-    c.fillRect(0, i, 512, 1);
+  c.restore();
+  c.strokeStyle = '#ffdf914b';
+  c.lineWidth = .65;
+  c.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const a = 1024 * i / 24;
+    c.moveTo(a, 0); c.lineTo(a, 512);
+    c.moveTo(0, a); c.lineTo(1024, a);
   }
-  c.strokeStyle = '#ffdda685';
-  c.lineWidth = 1;
-  for (let j = 0; j < 12; j++) {
+  c.stroke();
+  c.strokeStyle = '#ffe3a0';
+  c.lineWidth = 1.45;
+  c.setLineDash([3, 5]);
+  c.stroke(new Path2D('M310 208Q378 283 435 196M394 284Q452 205 520 287M523 184Q664 235 677 320M153 230Q211 211 237 177M754 185Q827 319 885 282'));
+  c.setLineDash([]);
+  for (const [x,y] of [[310,208],[435,196],[394,284],[520,287],[523,184],[677,320],[153,230],[237,177],[754,185],[885,282]]) {
+    c.fillStyle = '#882e21';
     c.beginPath();
-    c.moveTo(320, 280);
-    c.lineTo(320 + 166 * Math.sin(j * tau / 12), 280 + 166 * Math.cos(j * tau / 12));
+    c.arc(x, y, 3.5, 0, tau);
+    c.fill();
     c.stroke();
   }
-  star(c, 320, 280, 38, 8);
+  for (const [x,y] of [[362,251],[808,228],[110,307]]) {
+    c.strokeStyle = '#ffde9380';
+    c.lineWidth = .8;
+    c.beginPath();
+    for (const r of [13, 16, 20]) { c.moveTo(x + r, y); c.arc(x, y, r, 0, tau); }
+    c.stroke();
+    star(c, x, y, 25, 8);
+  }
+  c.restore();
 }
 
 function marsh(c: Pen) {
@@ -182,8 +251,8 @@ function tartan(c: Pen) {
 }
 
 export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') {
-  const side = kind === 'chart' ? 1024 : 512;
-  const canvas = canvasOf(side), c = ctx2d(canvas);
+  const side = kind === 'map' ? 1536 : kind === 'chart' ? 1024 : 512;
+  const canvas = canvasOf(side, kind === 'map' ? side / 2 : side), c = ctx2d(canvas);
   if (kind === 'woven') tapestry(c);
   else if (kind === 'chart') seaChart(c);
   else if (kind === 'sail') sailcloth(c);
@@ -250,7 +319,7 @@ export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') 
     c.fillStyle = '#fefbf9';
     c.fillRect(0, 0, 512, 512);
   } else tartan(c);
-  const image = c.getImageData(0, 0, side, side);
+  const image = c.getImageData(0, 0, side, canvas.height);
   let seed = 173;
   for (let i = 0; i < image.data.length; i += 4) {
     seed = Math.imul(1664525, seed) + 1013904223 | 0;

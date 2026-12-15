@@ -16,8 +16,9 @@ import { outline } from '../../overlay/outline';
 import { forgetRoomShot } from '../../roomShot';
 import { screen } from '../../screenKit';
 import { markWhileShown } from '../../shownMark';
-import { scrollToTop } from '../../kit/drawn';
-import { drawArrange } from './arrangeSheet';
+import { reducedMotion } from '../../kit/motion';
+import { shelfCard } from './shelf';
+import { drawArrange, pageSize } from './arrangeSheet';
 import { carry, crossingFloors, frameHouse, glideHouse, hit, metres, stageHouse, upstairs } from './plan';
 
 const root = () => document.querySelector<HTMLElement>('#arrange')!;
@@ -28,12 +29,16 @@ const finishes = () => root().querySelector('.ar-finishes')!;
 const actions = () => root().querySelector('.ar-actions')!;
 const keys = Object.keys(FINISHES) as Finish[];
 let orders: Orders = {};
+let inRoom = false;
+let page = 0;
 let leaveView: () => void;
 let angle = 0, orbit: { pointer: number; x: number; start: number } | null = null;
 let step = 0, slot = 0, snap = true;
 let selected: FurnitureId | null = null, ghost: Placement | null = null, warning = '';
 let drag: { pointer: number; x: number; y: number; height: number; dx: number; dz: number; moved: boolean } | null = null;
 let held: ReturnType<typeof carry> | null = null;
+let hover: FurnitureId | null = null, pointer: PointerEvent | null = null;
+let spin: { from: number; to: number; turn: number; t: number } | null = null;
 const layout = () => history[step];
 const here = () => position(layout(), selected!);
 const crossing = () => !!selected && !here().stored && !!here().loft !== upstairs();
@@ -60,6 +65,7 @@ export function arrangeHome(): void {
 }
 
 function release(): void {
+  spin = pointer = hover = null;
   held?.release();
   orbit = null;
   held = drag = ghost = null;
@@ -120,14 +126,35 @@ function refresh(): void {
   button('loft').textContent = !upstairs() && transfer ? 'Move up' : 'Loft';
   button('ground').setAttribute('aria-pressed', String(!upstairs()));
   button('loft').setAttribute('aria-pressed', String(upstairs()));
+  let stored = 0, placed = 0;
+  const visible: FurnitureId[] = [];
+  const opened = !more().classList.contains('hidden');
   for (const id of furnitureIds) {
     const owned = !isDesign(id) || orders[id] === 0;
-    if (beds.includes(id)) {
-      const verb = swaps(id) ? 'Swap for ' : isDesign(id) ? 'Place ' : 'Restore ';
-      button(id).textContent = verb + furnishing(id).name;
-    }
-    button(id).classList.toggle('hidden', !owned || !position(layout(), id).stored || (upstairs() && !fitsLoft(id)));
+    const p = position(layout(), id);
+    const available = owned && !!p.stored && (!upstairs() || fitsLoft(id));
+    const standing = owned && !p.stored && !!p.loft === upstairs();
+    if (available) stored++;
+    if (standing) placed++;
+    if (inRoom ? standing : available) visible.push(id);
   }
+  const size = pageSize(), pages = Math.ceil(visible.length / size);
+  page = Math.max(0, Math.min(page, pages - 1));
+  const shown = visible.slice(page * size, (page + 1) * size);
+  for (const id of furnitureIds) {
+    const item = button(id), show = shown.includes(id);
+    item.classList.toggle('hidden', !show);
+    if (show && opened) shelfCard(item, id, inRoom, !!swaps(id));
+  }
+  root().querySelector('.ar-pages')!.classList.toggle('hidden', pages <= 1);
+  root().querySelector('.ar-count')!.textContent = (page + 1) + '   /   ' + pages;
+  button('previous').disabled = page === 0;
+  button('next').disabled = page + 1 >= pages;
+  button('stored').textContent = 'Storage  ·  ' + stored;
+  button('placed').textContent = 'In room  ·  ' + placed;
+  button('stored').setAttribute('aria-pressed', String(!inRoom));
+  button('placed').setAttribute('aria-pressed', String(inRoom));
+  root().querySelector('.ar-empty')!.classList.toggle('hidden', !!(inRoom ? placed : stored));
   button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!placing());
   for (const key of keys) {
     const label = key[0].toUpperCase() + key.slice(1);
@@ -135,6 +162,7 @@ function refresh(): void {
   }
   const table = selected && isDesign(selected) && CATALOGUE[selected].top && !placing();
   button('top').classList.toggle('hidden', !table);
+  root().querySelector('.ar-context')!.classList.toggle('hidden', !table && button('store').classList.contains('hidden'));
   if (table) button('top').textContent = 'Top · ' + TABLETOPS[here().top ?? 0];
   button('redo').disabled = step === history.length - 1;
   button('snap').textContent = snap ? 'Grid on' : 'Grid off';
@@ -145,8 +173,8 @@ function refresh(): void {
 function showFinishes(on: boolean): void {
   finishes().classList.toggle('hidden', !on);
   actions().classList.toggle('hidden', on);
-  button('finish').textContent = on ? 'Back to furniture' : 'Finishes';
-  scrollToTop(more());
+  root().querySelector('.ar-heading')!.textContent = on ? 'Finishes' : 'Furniture';
+  button('finish').textContent = on ? 'Furniture' : 'Finishes';
 }
 
 function select(id: FurnitureId | null): void {
@@ -172,7 +200,7 @@ function commit(next: Layout, id = selected): void {
 function preview(p: Placement): void {
   if (!selected) return;
   held ??= carry(selected, here());
-  held.move(p);
+  held.move(spin ? { ...p, turn: spin.turn } : p);
   ghost = p;
   warning = problem({ ...layout(), [selected]: p });
   paint();
@@ -180,7 +208,12 @@ function preview(p: Placement): void {
 
 function place(): void {
   if (!selected || !ghost) return;
-  if (!warning) commit({ ...layout(), [selected]: ghost });
+  if (!warning) {
+    const finish = spin;
+    commit({ ...layout(), [selected]: ghost });
+    spin = finish;
+    if (spin) turnFrame(0);
+  }
   else {
     const why = warning;
     select(selected);
@@ -192,13 +225,33 @@ function place(): void {
 function rotate(by = 1): void {
   if (!selected || button('rotate').disabled) return;
   const p = ghost ?? here();
+  const from = spin?.turn ?? p.turn;
+  const to = (spin?.to ?? p.turn) + by;
+  spin = reducedMotion() ? null : { from, to, turn: from, t: 0 };
   preview({ ...p, turn: (p.turn + by + 8) % 8 });
   if (!drag && !placing()) place();
+}
+
+// Keep turns integral in the draft. Only the carried model and its curio interpolate.
+function turnFrame(dt: number) {
+  if (!spin || !selected) return;
+  const p = ghost ?? here();
+  held ??= carry(selected, here());
+  const t = spin.t = Math.min(1, spin.t + dt / .19);
+  spin.turn = spin.from + (spin.to - spin.from) * t * t * (3 - 2 * t);
+  held.move(t === 1 ? p : { ...p, turn: spin.turn });
+  if (t < 1) return;
+  spin = null;
+  if (!ghost) { held.release(); held = null; }
 }
 
 function aim(x: number, z: number): void {
   const round = (v: number) => snap ? Math.round(v * 4) / 4 : Math.round(v * 100) / 100;
   const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
+  if (selected === 'chess' && !p.turn) {
+    const nook = furnishing('chess');
+    if (Math.hypot(x - nook.x, z - nook.z) < .32) { p.x = nook.x; p.z = nook.z; }
+  }
   if (ghost && ghost.x === p.x && ghost.z === p.z) return;
   preview(p);
 }
@@ -236,7 +289,12 @@ function move(e: PointerEvent): void {
     aim(x, z);
     return;
   }
-  if (!drag || drag.pointer !== e.pointerId) return;
+  if (!drag) {
+    pointer = e.pointerType === 'mouse' && e.target === root() ? e : null;
+    if (!pointer) hover = null;
+    return;
+  }
+  if (drag.pointer !== e.pointerId) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return;
   drag.moved = true;
   const { x, z } = metres(e, drag.height);
@@ -261,15 +319,15 @@ screen({
     for (const id of furnitureIds) {
       const item = document.createElement('button');
       item.dataset.action = id;
-      item.textContent = (isDesign(id) ? 'Place ' : 'Restore ') + furnishing(id).name;
+      item.className = 'ar-piece';
       item.onclick = () => {
-        if (!selected || !swaps(id)) return select(id);
+        if (inRoom || !selected || !swaps(id)) return select(id);
         const at = here();
         commit({ ...layout(), [selected]: { ...at, stored: true }, [id]: { ...at, stored: false } }, id);
       };
       stored.append(item);
     }
-    for (const b of root().querySelectorAll('aside button')) b.classList.add('btn');
+    for (const b of root().querySelectorAll('aside button:not(.ar-piece)')) b.classList.add('btn');
     markWhileShown(root(), 'arranging', document.getElementById('hud')!);
     drawArrange();
     button('ground').onclick = () => switchFloor(false);
@@ -277,8 +335,20 @@ screen({
     button('cancel').onclick = () => close();
     button('save').onclick = () => close(true);
     button('more').onclick = () => {
-      if (!more().classList.toggle('hidden')) showFinishes(false);
+      if (!more().classList.toggle('hidden')) {
+        inRoom = false;
+        page = 0;
+        showFinishes(false);
+        refresh();
+      }
     };
+    for (const tab of ['stored', 'placed']) button(tab).onclick = () => {
+      inRoom = tab === 'placed';
+      page = 0;
+      refresh();
+    };
+    button('previous').onclick = () => { page--; refresh(); };
+    button('next').onclick = () => { page++; refresh(); };
     button('finish').onclick = () => showFinishes(finishes().classList.contains('hidden'));
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;
@@ -302,6 +372,7 @@ screen({
     const floor = root();
     floor.onpointerdown = press;
     floor.onpointermove = move;
+    floor.onpointerleave = () => { pointer = hover = null; };
     floor.onpointerup = e => {
       if (orbit?.pointer === e.pointerId) { move(e); orbit = null; return; }
       if (drag?.pointer !== e.pointerId) return;
@@ -310,10 +381,18 @@ screen({
       place();
     };
     floor.onpointercancel = () => { if (arranging()) select(null); };
-    addEventListener('blur', () => { if (drag || orbit) select(null); });
-    addEventListener('resize', () => { if (arranging()) frameHouse(angle); });
+    addEventListener('blur', () => { pointer = hover = null; if (drag || orbit) select(null); });
+    addEventListener('resize', () => { if (arranging()) { frameHouse(angle); refresh(); } });
+    let nextWheel = 0;
     addEventListener('wheel', e => {
-      if (!arranging() || !e.deltaY || e.ctrlKey || !more().classList.contains('hidden')) return;
+      if (!arranging() || !e.deltaY || e.ctrlKey) return;
+      if (!more().classList.contains('hidden')) {
+        if (actions().classList.contains('hidden') || e.timeStamp < nextWheel) return;
+        page += Math.sign(e.deltaY);
+        nextWheel = e.timeStamp + 210;
+        refresh();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       rotate(Math.sign(e.deltaY));
@@ -322,7 +401,15 @@ screen({
   frame() {
     if (!arranging()) return;
     if (!allowed() || saveSlot() !== slot) return close();
-    outline(selected && (ghost || !placing()) ? furnitureNode(selected) : null,
-      warning && ghost ? 0xff3030 : ghost ? 0x44ff88 : 0xffce62);
+    turnFrame(G.dt);
+    if (drag || orbit || placing() || crossingFloors() || !more().classList.contains('hidden')) {
+      pointer = hover = null;
+    } else if (pointer) {
+      hover = hit(pointer)?.id ?? null;
+      pointer = null;
+    }
+    const id = hover ?? (ghost || !placing() ? selected : null);
+    const colour = ghost ? warning ? 0xff3030 : 0x44ff88 : hover && hover !== selected ? 0xffecaa : 0xffce62;
+    outline(id ? furnitureNode(id) : null, colour);
   },
 });

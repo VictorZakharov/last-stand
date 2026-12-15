@@ -1,16 +1,13 @@
 // The living-room side of the War Table. Walk to the same post from any approach,
 // then solve the hero's hands onto that post in all three views.
-import { Quat, Vec3, type Node } from '../engine/api/index.ts';
+import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { sameScene } from '../data/houses';
 import { cameraYaw, stageCamera, turnBy, viewMode } from '../core/renderer';
-import { angleDamp, clamp, lerp } from '../util';
-import { clampWrist, wristAngles, wristTurn } from '../entities/models/anatomy';
-import { recall, remembered, solveArm, type ArmMemory } from '../entities/models/armIK';
-import { fistReach, fistTurn, hold, loosen, SLANT } from '../entities/models/hands';
+import { angleDamp, clamp } from '../util';
+import { freeHands, graspHandle, type HandAction } from './handAction';
 import { eyesOf } from '../entities/models/readPose';
 import { villageUse } from './villageUses';
-import type { Player } from '../entities/player';
 import { tableAngle } from '../world/furniture';
 import type { runningGlass } from '../world/decor/hourglass';
 
@@ -19,18 +16,14 @@ declare module '../data/village' {
 }
 
 type Glass = ReturnType<typeof runningGlass>;
-interface Turn {
-  hero: Player;
+interface Turn extends HandAction {
   glass: Glass;
   stand: Vec3;
   waiting: number;
   t: number;
   turned: boolean;
   view?: ReturnType<typeof viewMode>;
-  hidden: Set<Node>;
-  arms: { L: ArmMemory; R: ArmMemory };
   facing: number;
-  dt: number;
   eyes?: Vec3;
   gaze?: Vec3;
 }
@@ -126,25 +119,16 @@ export function updateHourglass(dt: number): void {
   if (roll === 1) s.turned = true;
 }
 
-const at = new Vec3(), axis = new Vec3(), wrist = new Vec3(), up = new Vec3(0, 0, -1);
+const at = new Vec3(), axis = new Vec3(), eye = new Vec3();
 const vertical = new Vec3(0, 1, 0);
-const pole = new Vec3(-0.65, -1, 0), turn = new Quat(), eye = new Vec3();
 const POST = 0.0044;
-// Reuse the finger rotations when easing from a carried item onto the post.
-const fingers = Array.from({ length: 15 }, () => new Quat());
 
 /** The right hand raises the upper end and the left catches the other end at the
  *  horizontal. Each wrist only has to turn a quarter of the way. */
 function pose(): void {
   const s = action!;
-  const { model } = s.hero, j = model.joints!, hands = model.hands!;
-  for (const joint of [j.handR, j.handL]) {
-    for (const item of joint.children) {
-      if (item === hands.R.vis || item === hands.L.vis || !item.visible) continue;
-      s.hidden.add(item);
-      item.visible = false;
-    }
-  }
+  const j = s.hero.model.joints!;
+  freeHands(s);
   const reach = ease((s.t - 0.04) / 0.68) * ease((3.16 - s.t) / 0.68);
   if (!reach) return;
   // Bend over the rim to reach the low post, straightening as the glass comes up.
@@ -159,8 +143,7 @@ function pose(): void {
 
 function grasp(left: boolean, reach: number, curl: number): void {
   if (!reach) return;
-  const s = action!, model = s.hero.model, j = model.joints!;
-  const hand = left ? model.hands!.L : model.hands!.R;
+  const s = action!;
   const grip = s.glass.grip;
   grip.getWorldPosition(at);
   const direction = s.glass.inverted !== s.turned ? -1 : 1;
@@ -168,48 +151,8 @@ function grasp(left: boolean, reach: number, curl: number): void {
   // The approaching (or released) hand meets the horizontal bar, never following
   // the other hand round the far side of the turn.
   if (axis.y < -0.14) axis.set(left ? 0.99 : -0.99, -0.14, 0).normalize().applyAxisAngle(vertical, tableAngle());
-  up.set(0, 0, -1).applyAxisAngle(vertical, tableAngle());
   at.addScaledVector(axis, 0.052);
-  const r = POST / model.root.scale.x;
-  fistTurn(hand, axis, up, turn);
-  fistReach(hand, axis, up, r, wrist).negate().add(at);
-  const bones = left ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR];
-  const rest = bones.map(b => b.quaternion.clone());
-  const shoulder = bones[0], home = shoulder.position.clone();
-  const neutral = wristAngles(rest[2].clone().multiply(hand.vis.quaternion), left);
-  const own = remembered(shoulder), side = left ? 'L' : 'R';
-  recall(shoulder, s.arms[side]);
-  pole.set(left ? 0.65 : -0.65, -1, 0).applyAxisAngle(vertical, tableAngle());
-  const fit = solveArm(j, left, { wrist, hand: turn, pole, girdle: true,
-    roll: { axis, range: 0.8, at }, slant: SLANT, slantOnHandle: true, glide: 1 - Math.exp(-20 * s.dt),
-    maxMove: 1.1 * s.dt, keep: 2 });
-  s.arms[side] = remembered(shoulder);
-  recall(shoulder, own);
-  const digits = [...hand.f, hand.thumb];
-  if (reach < 1) {
-    let i = 0;
-    for (const digit of digits) for (const node of digit.j) fingers[i++].copy(node.quaternion);
-  }
-  hold(hand, axis, r, up.applyAxisAngle(axis, fit.roll), fit.slant);
-  up.set(0, 0, -1);
-  loosen(hand, 0.8 * (1 - curl));
-  const joint = bones[2].quaternion;
-  turn.copy(joint).multiply(hand.vis.quaternion);
-  clampWrist(turn, left, turn);
-  if (reach < 1) {
-    shoulder.position.lerp(home, 1 - reach);
-    shoulder.quaternion.slerp(rest[0], 1 - reach);
-    bones[1].quaternion.slerp(rest[1], 1 - reach);
-    joint.slerp(rest[2], 1 - reach);
-    let i = 0;
-    for (const digit of digits) for (const node of digit.j) node.quaternion.slerp(fingers[i++], 1 - reach);
-    // Blend the actual anatomical angles: two independent shortest-path
-    // quaternion blends could reverse direction in the middle of letting go.
-    const held = wristAngles(turn, left);
-    wristTurn(lerp(neutral.pronation, held.pronation, reach), lerp(neutral.flexion, held.flexion, reach),
-      lerp(neutral.radial, held.radial, reach), left, turn);
-  }
-  hand.vis.quaternion.copy(joint).invert().multiply(turn);
+  graspHandle(s, left, at, axis, POST, tableAngle(), reach, curl);
 }
 
 export function glassPose(): (() => void) | undefined {

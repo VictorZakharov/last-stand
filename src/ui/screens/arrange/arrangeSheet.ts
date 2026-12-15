@@ -1,15 +1,20 @@
 // Keep the floor draggable between controls. Only Furnish opens a panel over the room.
 import { SHORT, TOUCH, framed } from '../../controlsSheet';
+import { shelfArt } from './shelf';
 import { safeInsets } from '../../kit/safeArea';
 import type { Painted } from '../../kit/sheet';
 import { ACCENT, DANGER, INK } from '../../kit/theme';
 import { drawModal, finger, windowShare } from '../../modalSheet';
 
+const shelf = () => Math.min(418, windowShare(.94).w - 44);
+const card = () => Math.floor((shelf() - 10) / 2);
 const narrow = () => windowShare(1).w < 760;
 const compact = () => SHORT() || narrow();
 const gap = () => compact() ? 4 : 7;
 const edge = () => (compact() ? 10 : 30) + finger(Math.max(safeInsets().left, safeInsets().right));
 const height = () => Math.max(TOUCH() ? finger(42) : 0, compact() ? 38 : 44);
+export const pageSize = () => windowShare(1).h - height() * 7 < 460 ? 2 : 4;
+const artHeight = () => Math.min(155, Math.max(78, Math.floor((windowShare(1).h - height() * 7 - 118) / (pageSize() / 2)) - 72));
 
 function glyph(path: string, color = ACCENT): () => Painted {
   return () => ({
@@ -30,15 +35,49 @@ export function drawArrange(): void {
     { at: '.ar-tools, aside, .ar-stored, .ar-finishes, .ar-actions', flex: true,
       box: () => ({ direction: 'column', alignItems: 'center', gap: gap() }) },
     { at: '.ar-tools', hits: false, box: () => ({ width: windowShare(1).w }) },
-    { at: 'aside', ...framed('rgba(16,12,9,.94)'), hits: true, scrolls: true,
-      box: () => ({ alignSelf: 'start', margin: [0, 0, 0, edge()], padding: gap(), border: 2,
-        maxHeight: windowShare(.55).h, overflow: 'scroll' }) },
+    { at: 'aside', ...framed(['#251b13', '#100e0c']), hits: true, scrolls: true,
+      box: () => ({ alignSelf: 'start', margin: [0, 0, 0, edge()], padding: 13, border: 2, gap: gap(),
+        maxHeight: windowShare(1).h - 2 * height() - 62, overflow: 'scroll' }) },
     { at: 'button', hits: true, box: () => ({ minHeight: height(), justify: 'center', shrink: 0 }),
       text: () => ({ size: narrow() ? 19 : 17, face: 'display', weight: 700, spacing: .4, color: INK,
         whole: true, align: 'center' }), hover: { lit: 1.3 } },
     { at: 'button:disabled', look: { opacity: .46 } },
-    { at: 'aside .btn', box: { width: 208, padding: [3, 2] },
+    { at: 'aside .btn', box: () => ({ width: shelf(), padding: [3, 2] }),
       text: { face: 'body', weight: 600, spacing: 0, whole: false } },
+    { at: '.ar-head, .ar-options, .ar-choices, .ar-pages, .ar-context', flex: true,
+      box: () => ({ direction: 'row', width: shelf(), gap: 6, alignItems: 'center' }) },
+    { at: '.ar-emblem', box: { width: 32, height: 32 },
+      paint: glyph('M3 10L12 2L21 10M5 10V20H19V10M10 20V13H14V20M18 6V3M3 21H21') },
+    { at: '.ar-heading', box: { grow: 1 }, text: { face: 'display', weight: 700, size: 25, color: '#ffe2ab' } },
+    { at: '.ar-head .btn', box: { width: 121, border: 1 }, text: { color: ACCENT },
+      look: { fill: '#302217', border: '#876238' } },
+    { at: '.ar-options .btn, .ar-choices .btn, .ar-context .btn',
+      box: { basis: 0, grow: 1, minWidth: 0, width: 'auto', border: [0, 0, 2, 0] },
+      text: { size: 18, color: '#ddc8ad' }, look: { fill: '#18130f', border: '#56422d', radius: 0 } },
+    { at: '.ar-options .btn', box: { border: [1, 0, 0, 0] }, text: { size: 16 } },
+    { at: '.ar-choices [aria-pressed=true]', look: { fill: ['#221911','#49321b'], border: ACCENT },
+      text: { color: '#ffe0a2', weight: 700 } },
+    { at: '.ar-pages', box: { justify: 'center', gap: 14 } },
+    { at: '.ar-pages .btn', box: { width: 74, border: 0 }, look: { fill: '#211a13' } },
+    { at: '.ar-pages i', box: { width: 26, height: 26 } },
+    { at: '[data-action=previous] i', paint: glyph('M15 4L7 12L15 20') },
+    { at: '[data-action=next] i', paint: glyph('M9 4L17 12L9 20') },
+    { at: '.ar-count', box: { width: 80 }, text: { face: 'body', size: 18, color: ACCENT, align: 'center' } },
+    { at: '.ar-stored', box: () => ({ width: shelf(), direction: 'row', wrap: true, shrink: 0,
+      alignItems: 'start', alignContent: 'start', gap: 9 }) },
+    { at: '.ar-piece', flex: true, hits: true, box: () => ({ direction: 'column', alignItems: 'center',
+      width: card(), gap: 1, border: 1, padding: [0, 0, 7, 0] }),
+      look: { fill: '#191511', radius: 3, border: '#59432d' },
+      hover: { look: { border: ACCENT, fill: '#352518' } } },
+    { at: '.ar-art', box: () => ({ width: card() - 2, height: artHeight() }), paint: shelfArt },
+    { at: '.ar-art img', box: { display: 'none' } },
+    { at: '.ar-title', box: () => ({ width: card() - 8, minHeight: 33, justify: 'center' }),
+      text: { face: 'body', weight: 600, size: 19, line: 1.04, spacing: 0, whole: false, color: INK, align: 'center' } },
+    { at: '.ar-cost', text: el => ({ face: 'body', size: 16, weight: 500, spacing: 0,
+      color: (el as HTMLElement).style.color || '#cdb797' }) },
+    { at: '.ar-empty', box: () => ({ width: shelf() - 20, padding: [12, 0] }),
+      text: { size: 17, color: '#e4d4be', align: 'center' } },
+    { at: '.ar-finishes', scrolls: true, box: () => ({ maxHeight: windowShare(.53).h, overflow: 'scroll' }) },
 
     { at: 'nav', flex: true, box: () => ({ position: 'absolute', inset: [finger(safeInsets().top) + gap(), 'auto', 'auto', 'auto'],
       direction: 'row', width: 254 }), look: { fill: 'rgba(12,9,6,.88)', radius: 3 } },

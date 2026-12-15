@@ -2,6 +2,7 @@
 import { DoubleSide, LitMaterial, type Node } from '../engine/api/index.ts';
 import { plane } from '../engine/api/shapes/index.ts';
 import { leaf } from './joineryGarden';
+import { bread } from './bakery';
 import { box, drum, keepApart } from './rooms';
 import {
   bar, bead, cord, disk, drawer, flower, group, hoop, leg, panel, part, plinth, rim, sides, soft, tau, turned, vase, type Paint,
@@ -22,7 +23,7 @@ function counter(g: Node, m: Paint, w: number, d: number) {
   soft(g, m.oak, 0, .224, 0, w - .154, .036, d - .165, .014);
 }
 
-export function kettle(g: Node, m: Paint) {
+export function kettle(g: Node, m: Paint, live = false) {
   counter(g, m, 1.22, .637);
   const pot = group(g, -.268, .785, 0);
   turned(pot, m.bronze, 0, 0, 0, [[.181, 0], [.191, .065], [.24, .139], [.249, .263], [.23, .318],
@@ -39,17 +40,45 @@ export function kettle(g: Node, m: Paint) {
   bar(dial, m.bronze, .092, [0, 0, -.026], [0, 0, .025]);
   disk(dial, m.clock, 0, 0, .027, .085);
   hoop(dial, 0, 0, .029, .084, .008);
-  bar(dial, m.berry, .004, [0, 0, .031], [.034, .048, .032]);
+  const needle = group(dial, 0, 0, .034);
+  bar(needle, m.berry, .004, [0, 0, 0], [.034, .048, 0]);
   bead(dial, m.brass, 0, 0, .032, .011);
   for (const s of sides) {
     cord(pot, m.brass, .013, [[s * .211, .318, 0], [s * .281, .327, 0], [s * .284, .232, 0], [s * .237, .191, 0]]);
     rim(group(g, .32 + s * .14, .788, 0), 0, .033, .011);
   }
-  const tap = group(g, .008, .95, .126);
-  cord(tap, m.bronze, .016, [[-.11, 0, 0], [0, 0, 0], [0, -.053, .055]]);
-  bar(tap, m.brass, .009, [0, 0, 0], [0, .083, 0]);
-  hoop(tap, 0, .082, 0, .033, .007).rotation.x = tau / 4;
-  turned(g, m.polish, .008, .785, .181, [[.047, 0], [.037, .015], [.052, .087], [.044, .088], [.031, .02]]);
+  const tap = group(g, .008, 1.016, .146);
+  cord(tap, m.bronze, .018, [[-.118, 0, 0], [0, 0, 0], [0, -.044, .063]]);
+  drum(tap, .022, .021, .023, 0, -.058, .063, m.gilt);
+  drum(tap, .012, .016, .065, 0, 0, 0, m.brass);
+  const valve = group(tap, 0, .063, 0);
+  rim(valve, 0, .077, .008);
+  for (const s of sides) bar(valve, m.gilt, .006, [-.053, 0, s * .053], [.053, 0, -s * .053]);
+  bead(valve, m.brass, 0, 0, 0, .017);
+  const handle = group(valve, 0, .064, .077);
+  turned(handle, m.walnut, 0, 0, 0, [[.014, -.066], [.019, -.046], [.014, 0], [.019, .044], [.014, .059]]);
+  for (const s of sides) rim(handle, s * .05, .017, .004);
+  bead(handle, m.gilt, 0, .059, 0, .014);
+  const vent = group(pot, -.122, .406, .047);
+  drum(vent, .022, .026, .065, 0, 0, 0, m.brass);
+  const cap = group(vent, 0, .065, 0);
+  turned(cap, m.bronze, 0, 0, 0, [[.033, 0], [.03, .013], [.01, .026]]);
+  bead(cap, m.gilt, 0, .03, 0, .012);
+  turned(g, m.polish, .008, .785, .209, [[.047, 0], [.037, .015], [.052, .087], [.044, .088], [.031, .02]]);
+  rim(group(g, .008, .87, .209), 0, .049, .004);
+  hoop(g, .063, .834, .209, .023, .005);
+  if (live) {
+    const tea = new LitMaterial({ color: 0xe79530, roughness: .19, emissive: 0xb15a15, emissiveIntensity: .24 });
+    const stream = drum(g, .005, .007, 1, .008, 0, .209, tea);
+    const cup = drum(g, .041, .041, .004, .008, .803, .209, tea, 24);
+    stream.visible = cup.visible = false;
+    stream.castShadow = cup.castShadow = false;
+    for (const [name, node] of Object.entries({ handle, needle, valve, cap, stream, cup })) {
+      node.name = 'still ' + name;
+      node.userData.moving = true;
+      keepApart(node);
+    }
+  }
   cord(g, m.bronze, .027, [[-.268, 1.301, 0], [-.228, 1.423, 0], [.144, 1.411, 0], [.439, 1.311, 0]]);
   const coil = Array.from({ length: 65 }, (_, k) => [.32 + .119 * Math.cos(tau * k / 16), 1.31 - k * .0041, .119 * Math.sin(tau * k / 16)]);
   cord(g, m.brass, .013, [...coil, [.32, 1.044, 0], [.32, 1.01, 0]]);
@@ -76,28 +105,9 @@ export function oven(g: Node, m: Paint) {
     post.rotation.y = j * tau / 24;
     bar(post, m.oak, .01, [0, 0, .265], [0, .096, .317]);
   }
-  for (let i = 0; i < 3; i++) {
-    const bread = group(g, -.493 + i * .177, .911, .021);
-    bread.rotation.y = -.116 + i * .088;
-    bead(bread, crust, 0, 0, 0, .096).scale.set(1, .89, 2.76);
-    for (let k = -2; k <= 2; k++) {
-      const mark = bead(bread, m.linen, 0, .081 - k * k * .005, .074 * k, .013);
-      mark.scale.set(4.7, .5, 1);
-      mark.rotation.y = -.48;
-      for (const s of sides) {
-        const seed = bead(bread, m.ivory, s * .056, .069 - k * k * .006, .071 * k - .016 * s, .005);
-        seed.scale.z = 1.86;
-        seed.rotation.y = s * .6;
-      }
-    }
-  }
+  bread(g, m);
   soft(g, m.walnut, .363, .802, .193, .637, .033, .297, .015);
   panel(g, m.inlay, .363, .82, .193, .611, .254).rotation.x = -tau / 4;
-  for (let i = 0; i < 10; i++) {
-    const knot = bead(g, crust, .152 + .046 * i, .867, .167 + .033 * (i % 2), .057);
-    knot.scale.set(.96, .98, 1.57);
-    knot.rotation.y = i % 2 ? -.59 : .59;
-  }
   const flour = group(g, .426, .785, -.15);
   turned(flour, m.linen, 0, 0, 0, [[.098, 0], [.137, .076], [.132, .219], [.067, .311], [.099, .38]]);
   rim(flour, .307, .073, .012);

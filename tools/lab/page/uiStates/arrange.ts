@@ -9,6 +9,8 @@ import { G } from '../../../../src/state';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { AHEAD } from '../../../../src/engine/pipelinesAside';
 import { furnitureNode, placedSpot } from '../../../../src/world/furniture';
+import { chessSpot, selectTable } from '../../../../src/world/chessTable';
+import { outlinedLook } from '../../../../src/ui/overlay/outline';
 import { boxOf, type Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { closeCuriosState, openCuriosState, SCREEN_CANARY, screenShown } from '../uiScreens';
@@ -44,6 +46,31 @@ const STATE: Steps = {
       found.problems.push('Idle controls showed a selection, hint or empty undo');
     }
     if (problem({})) found.problems.push('The original furniture layout failed: ' + problem({}));
+    if (innerWidth === 1152 && innerHeight === 688) {
+      await lab.reduceMotion(false);
+      const board = HOUSE_OBJECTS.find(o => o.id === 'homeChess')!;
+      const target = aim(...board.at), drop = aim(1, 1.25);
+      await lab.mouseTo(target);
+      await lab.step(3);
+      const set = furnitureNode('chess');
+      if (outlinedLook()?.root !== set) found.problems.push('Chess hover missed the set');
+      pictures.push(await lab.screen('chess-hover'));
+      await lab.mouseDown(target);
+      await lab.mouseTo(drop);
+      await lab.mouseUp(drop);
+      await lab.step(4);
+      if (board.at[0] !== 1) throw new Error('Chess drag: ' + board.at + ' ' + status());
+      await lab.wheel(drop, 100);
+      await lab.step(3);
+      if (!(set.rotation.y > 0 && set.rotation.y < Math.PI / 4)) found.problems.push('No intermediate turn ' + set.rotation.y);
+      await lab.step(16);
+      selectTable('home');
+      if (!chessSpot('b') || !chessSpot('w') || set.rotation.y !== Math.PI / 4) found.problems.push('Rotated chair or set missed ' + status());
+      pictures.push(await lab.screen('chess-moved'));
+      await lab.reduceMotion(true);
+      await lab.clickOn(item('undo'));
+      await lab.clickOn(item('undo'));
+    }
     const before = table().at;
     await lab.mouseDown(aim(...before));
     await lab.mouseTo(aim(0.75, 2.75));

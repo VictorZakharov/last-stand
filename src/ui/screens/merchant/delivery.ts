@@ -34,7 +34,7 @@ function refresh(returned = false): void {
   if (!count) deliveryNotice('');
   if (fresh.length || (returned && count)) {
     for (const id of fresh) announced.add(slot + '/' + id + '/' + orders[id]);
-    deliveryNotice(count === 1 ? CATALOGUE[due[0]].name + ' at Odo’s Wares' : count + ' pieces at Odo’s Wares');
+    deliveryNotice(count === 1 ? CATALOGUE[due[0]].name : count + ' pieces');
   }
   pointToDelivery(count > 0 && !Object.values(orders).includes(0));
   ready = count > 0;

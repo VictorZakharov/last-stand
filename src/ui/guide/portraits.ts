@@ -38,6 +38,8 @@ import { FOLK, folkStaged, isFolk, type FolkId } from './folkPortraits';
 import type { DecorId } from '../../data/decor';
 import { curioPiece } from '../../world/homeDecor';
 import { isDesign, type Design } from '../../data/joinery';
+import { furnitureNode } from '../../world/furniture';
+import { furnishing, type FurnitureId } from '../../data/furniture';
 import { showroomPiece } from '../../world/joinery';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
@@ -94,9 +96,9 @@ function picturesShare(): number {
 export const portraitPlant = { allAtOnce: false, notWhileOpen: false, failNext: null as Who | null };
 
 /** Whose picture: a foe's id, `hero:` and a class's id, one of the village folk, or `curio:` and a curio's id. */
-export type Who = EnemyId | `hero:${string}` | FolkId | `curio:${DecorId | Design}`;
+export type Who = EnemyId | `hero:${string}` | FolkId | `curio:${DecorId | Design | `home-${FurnitureId}`}`;
 /** Whether `id` is a curio's picture. */
-const isCurio = (id: Who): id is `curio:${DecorId | Design}` => id.startsWith('curio:');
+const isCurio = (id: Who): id is `curio:${DecorId | Design | `home-${FurnitureId}`}` => id.startsWith('curio:');
 
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
@@ -522,6 +524,20 @@ type Shown = Pick<Model, 'root' | 'animate'>;
  *  pieces, holding his class's starting gear. */
 function* modelOf(id: Who): Generator<void, Shown, undefined> {
   if (isCurio(id)) {
+    // Only copy the model for the original household pieces. Portrait cleanup
+    // disposes geometry, so it must never own the room's live buffers.
+    if (id.startsWith('curio:home-')) {
+      const key = id.slice('curio:home-'.length) as FurnitureId;
+      const root = furnitureNode(key).clone();
+      root.visible = true;
+      root.position.set(0, 0, 0);
+      root.rotation.set(furnishing(key).rug ? 1.2 : .12, 0, 0);
+      root.traverse(node => {
+        const mesh = node as Mesh;
+        if (mesh.isMesh) mesh.geometry = mesh.geometry.clone();
+      });
+      return { root, animate: () => undefined };
+    }
     const key = id.slice('curio:'.length) as DecorId | Design;
     const root = isDesign(key) ? showroomPiece(key) : curioPiece(key);
     if (!root) throw new Error(`no house of records built to build the ${id} with`);

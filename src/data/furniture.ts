@@ -2,6 +2,7 @@
 import { CATALOGUE, type Palette } from './joinery';
 import { HOME_LOFT, HOME_TABLE } from './decor';
 import { roomAt } from './houses';
+import { TABLES } from '../chess/villagers';
 import { HOME_CHEST } from './houses/home';
 import { WAR_TABLE_AT } from './houses/records';
 
@@ -28,6 +29,7 @@ export const FURNITURE = {
   press: { name: 'Clothes press', x: -1.5, z: -3.27, w: .96, d: .56, loft: true, store: true },
   wash: { name: 'Washstand', x: -.1, z: -3.31, w: .6, d: .46, loft: true, store: true },
   war: { name: 'War Table', ...war, w: 2.2, d: 1.5 },
+  chess: { name: 'Chess set', x: TABLES.home.x, z: TABLES.home.z, w: 1.95, d: .88 },
   round: { name: 'Round table', x: HOME_TABLE.x, z: HOME_TABLE.z, w: 0.84, d: 0.84 },
   reading: { name: 'Reading desk', ...desk, z: 2.2 },
   writing: { name: 'Records desk', ...desk, z: hall, store: true },

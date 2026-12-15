@@ -4,11 +4,12 @@ import { G } from '../../../state';
 import { layer, Panel } from '../../kit/panel';
 import { reducedMotion } from '../../kit/motion';
 import { uiScales } from '../../scale';
+import { deliveryArt, NOTICE_HEIGHT, noticeWidth } from './deliveryArt';
 import { inviteHeldBy, inviteTimeRunning, noticeSpace } from '../invite/invite';
 
 const duration = 6200;
 let message = '', left = 0, last = 0, heard = false, seen = false;
-let card: Panel | undefined, line: Panel;
+let card: Panel | undefined;
 export const deliveryNoticeShown = () => seen ? message : '';
 
 export function deliveryNotice(text: string) {
@@ -34,21 +35,16 @@ export function stepDeliveryNotice() {
   }
   left = Math.max(0, left - dt);
   if (!left) { hide(); return; }
-  if (!card) {
-    card = new Panel(layer(69), { position: 'absolute', direction: 'column', gap: 4, alignItems: 'center',
-      padding: [10, 16], border: 1 }, { fill: ['#302315fa', '#100e0bfa'], radius: 5, border: '#bb9458',
-      shadow: { blur: 14, y: 4, color: '#0009' } }, 'ui');
-    new Panel(card).say('Delivery ready', { face: 'display', upper: true, size: 17, color: '#ffd584',
-      weight: 700, spacing: 1.45 });
-    line = new Panel(card);
-  }
+  card ??= new Panel(layer(69), { position: 'absolute', height: NOTICE_HEIGHT }, {}, 'ui');
   if (!heard) { consignment.ready(); heard = true; }
   const k = uiScales.ui;
-  const { room, top, middle } = noticeSpace(76 * k);
-  const width = Math.min(room / k, 338);
+  const { room, top, middle } = noticeSpace(NOTICE_HEIGHT * k);
+  const width = Math.min(Math.floor(room / k), noticeWidth(message));
   const alpha = reducedMotion() ? 1 : Math.min(1, (duration - left) / 210, left / 420);
-  card.style({ width, inset: [top / k - (1 - alpha) * 7, 'auto', 'auto', middle / k - width / 2] });
+  const x = Math.round(middle - width * k / 2) / k;
+  card.style({ width, inset: [top / k - (1 - alpha) * 7, 'auto', 'auto', x] });
   card.look({ opacity: alpha }).show(true);
-  line.say(message, { face: 'body', size: 15, color: '#fff1d7' });
+  const item = message;
+  card.picture('delivery/' + width + '/' + item, width, NOTICE_HEIGHT, (c, scale) => deliveryArt(c, scale, width, item));
   seen = true;
 }

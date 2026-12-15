@@ -481,6 +481,49 @@ async function turnPreview(lab: Lab, frames: number) {
   else await lab.mouseUp(at);
 }
 
+async function workshop(lab: Lab) {
+  await lab.press('Escape');
+  await lab.step(6);
+  await goInto(lab, 'home');
+  const x = 1.25, z = 6.75, place = { x, z, turn: 0 };
+  const view = (dx: number, h: number, dz: number, y: number, fov: number, front = 0) =>
+    stageCamera({ pos: new Vec3(x + dx, h, z + dz), look: new Vec3(x, y, z + front), fov }, true);
+  writeHome({ oven: place });
+  view(.115, 1.72, .91, .922, 38, .054);
+  await lab.step(8);
+  pictures.push(await lab.screen('bakers-counter'));
+  writeHome({ tideGlobe: place });
+  view(.21, 1.26, 1.29, .82, 41);
+  await lab.step(8);
+  pictures.push(await lab.screen('tide-globe'));
+  stageCamera(null, true);
+  writeHome({ kettle: place });
+  const still = villageObject('homeStill')!, tap = furnitureNode('kettle');
+  await standAt(lab, ...still.stand, Math.PI);
+  const aim = new Vec3(x, 1, z);
+  await lab.step(6, () => ({ aim }));
+  await lab.step(1, () => ({ aim, keys: ['e'] }));
+  view(1.57, 1.87, 1.01, 1.12, 46, .45);
+  const capture = async (start: number, end: number) => {
+    for (let i = start; i < end; i++) {
+      await lab.step(3);
+      pictures.push(await lab.screenNow('draw-cup-' + String(i).padStart(2, '0'), [],
+        { x: 0, y: 0, width: innerWidth, height: innerHeight }));
+    }
+  };
+  await capture(0, 18);
+  pictures.push(await lab.screen('still-reach'));
+  await capture(18, 33);
+  pictures.push(await lab.screen('still-pour'));
+  const valve = tap.getObjectByName('still valve')!, stream = tap.getObjectByName('still stream')!;
+  if (!stream.visible || valve.rotation.y < 1) throw new Error('Still failed to pour ' + valve.rotation.y + ' ' + G.arena.room);
+  await capture(33, 72);
+  if (stream.visible || valve.rotation.y) throw new Error('Valve did not shut off');
+  writeHome();
+  if (!still.away?.()) throw new Error('Stored still is usable');
+  stageCamera(null, true);
+}
+
 const STATE: Steps = {
   order: 283,
   async open(lab) {
@@ -502,6 +545,10 @@ const STATE: Steps = {
     const counter = shopNow(), crates = villageObject('odoDelivery')!;
     const visible = () => G.arena.rooms.merchant.group.getObjectByName('Furniture delivery')?.visible;
     try {
+      if (innerWidth === 1152 && innerHeight === 648) {
+        await workshop(lab);
+        return found;
+      }
       const compact = !el('.db-prev').classList.contains('hidden');
       const day = shopDay(), lot = furnitureLot(day);
       const full = new Set(Array.from({ length: 11 }, (_, i) => furnitureLot(day + i)).flat());
@@ -715,12 +762,32 @@ const STATE: Steps = {
       await goOut(lab);
       await goInto(lab, 'home');
       const tour = innerWidth === 1024 && innerHeight === 640;
+      const showcase = innerWidth === 1152 && innerHeight === 680 || innerWidth === 390 && innerHeight === 842
+        || innerWidth === 844 && innerHeight === 390;
+      if (showcase) profile.furnitureOrders = { ...profile.furnitureOrders, tideGlobe: 0, kettle: 0, oven: 0, weaponCase: 0, sofa: 0, pantry: 0 };
       if (tour) profile.furnitureOrders = { ...profile.furnitureOrders, briarBed: 0, willowBed: 0, moonBed: 0 };
       await lab.press('KeyH');
       await lab.step(8);
       await click(action('more'));
       if (!el(action('wing')).classList.contains('hidden')) fail('Offered an unowned chair');
       if (film) pictures.push(await lab.screen('collected-furniture'));
+      if (showcase) {
+        for (const tab of ['stored', 'placed']) {
+          if (tab === 'placed') await click(action(tab));
+          const cards = [...document.querySelectorAll('.ar-piece:not(.hidden)')];
+          const ready = () => cards.every(card => card.querySelector('img')?.naturalWidth && card.querySelector('.ar-cost')?.textContent);
+          for (let i = 0; i < 80 && !ready(); i++) {
+            await lab.step(2);
+            await window.__labClock.realFrame();
+          }
+          if ((cards.length !== 4 && cards.length !== 2) || !ready()) fail('Missing ' + tab + ' photos or prices ' + cards.length);
+          pictures.push(await lab.screen('shelf-' + tab));
+          await click(action('next'));
+          if (!cards.every(card => card.classList.contains('hidden'))) fail('Furniture page did not advance');
+          await click(action('previous'));
+        }
+        await click(action('stored'));
+      }
       await click(action('trestle'));
       const p = new Vec3(1.25, 0, 7.25).project(G.camera);
       await lab.tap({ x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 });

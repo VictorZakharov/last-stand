@@ -58,6 +58,8 @@ export const HOUSE: House = {
   ],
   objects: () => [
     boardObject('home'),
+    { id: 'homeStill', use: 'still', at: [0, 0], reach: 1.45, stand: [-.13, .91], floor: 0, label: 1.47,
+      tall: 1.42, name: 'Copper still', verb: 'Draw a cup', away: () => true },
     // (the stash's chest, moved in from the hall's porch: from the review, "the stash moves into the house")
     { id: 'chest', use: 'stash', at: [HOME_CHEST.x, HOME_CHEST.z], reach: 2.0, stand: HOME_CHEST.stand, label: 0.75,
       tall: 1.2, floor: 0, name: 'Stash', verb: 'Open the stash' },

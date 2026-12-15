@@ -9,6 +9,7 @@ import { fixtures, level, offset, position, support } from '../game/furniture';
 import type { Obstacle } from '../types';
 import { liveFlames } from './candleFlames';
 import { keepApart, type Build, type Room } from './rooms';
+import { homeBoard } from './chessTable';
 import { finishHome } from './homeFinishes';
 import type { Seat } from './seats';
 
@@ -33,16 +34,16 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
   // Gather the wax flames here before the room gathers its own. Never merge the moving sand or lid.
   liveFlames(node, new Set(), b.updaters);
   node.traverse(part => {
-    if (part.userData.noMerge && !part.parent?.userData.mergeWithin) part.userData.moving = true;
+    if (id !== 'chess' && part.userData.noMerge && !part.parent?.userData.mergeWithin) part.userData.moving = true;
     part.userData.noBake = true;
   });
-  keepApart(node, id !== 'chest' && !furnishing(id).stool && !furnishing(id).ordered);
+  keepApart(node, id !== 'chess' && id !== 'chest' && !furnishing(id).stool && !furnishing(id).ordered);
   const shift = roomAt(room), f = furnishing(id);
   const circles = b.obstacles.slice(start).map(o => {
     o.aloft = !!f.loft;
     return { o, x: o.x - f.x, z: o.z + shift - f.z };
   });
-  pieces.set(id, { node, unpack, shift, circles, seat: b.seats[seats] });
+  pieces.set(id, { node, unpack, shift, circles, seat: id === 'chess' ? undefined : b.seats[seats] });
   return value;
 }
 
@@ -90,6 +91,26 @@ export function showDeckPieces(visible: boolean): void {
   for (const { node } of pieces.values()) node.visible = !node.userData.stored && (!node.userData.aloft || visible);
 }
 
+// The chair obstacles have already moved with the set. Their shared third circle
+// is the pedestal, so never centre every circle on the seat as for a single stool.
+function placeChess(p: Placement) {
+  const board = homeBoard();
+  if (!board) return;
+  board.x = p.x;
+  board.z = p.z;
+  board.white = -p.turn * STEP_TURN;
+  for (const seat of Object.values(board.seats)) {
+    const { x, z } = seat.circles[0];
+    seat.ax = seat.bx = x;
+    seat.az = seat.bz = z;
+    const distance = Math.hypot(p.x - x, p.z - z);
+    seat.faces!.x = (p.x - x) / distance;
+    seat.faces!.z = (p.z - z) / distance;
+    [seat.entry!.x, seat.entry!.z] = offset({ ...p, x, z }, 0, .91);
+    if (seat.entry!.via) seat.entry!.via = offset(p, -.76, .91);
+  }
+}
+
 export function showFurniture(room: Room, layout: Layout): void {
   // noBake skips the room's contact bake, but its chandelier and hearth keep separate depth maps.
   if ([...pieces.keys()].some(id => {
@@ -108,6 +129,7 @@ export function showFurniture(room: Room, layout: Layout): void {
       if (p.stored) obstacles.delete(c.o);
       else obstacles.add(c.o);
     }
+    if (id === 'chess') placeChess(p);
     if (seat) {
       const [cx, cz] = seat.piano ? offset(p, 0, .96) : [p.x, p.z];
       seat.ax = seat.bx = cx;
@@ -130,6 +152,7 @@ export function showFurniture(room: Room, layout: Layout): void {
   for (const { object, id, at, stand } of actions) {
     const f = furnishing(id), p = position(layout, id);
     object.floor = level(p);
+    if (id === 'kettle') object.away = () => !!p.stored;
     object.at = offset(p, at[0] - f.x, at[1] - f.z);
     object.stand = offset(p, stand[0] - f.x, stand[1] - f.z);
   }

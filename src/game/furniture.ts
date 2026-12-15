@@ -26,7 +26,7 @@ export function support(spot: string): FurnitureId | undefined {
 export const level = (p: { loft?: boolean }) => p.loft ? LOFT.top : 0;
 export function fixtures() {
   const on: Record<string, FurnitureId> = {
-    warTable: 'war', hourglass: 'war', chest: 'chest',
+    warTable: 'war', hourglass: 'war', chest: 'chest', homeChess: 'chess', homeStill: 'kettle',
     ...Object.fromEntries(Object.entries(supports).map(([spot, id]) => [spotObjectId(spot as keyof typeof supports), id])),
   };
   return HOUSE_OBJECTS.filter(o => (o.room === 'home' || o.room === 'records') && on[o.id])
@@ -49,7 +49,7 @@ export const loftFloor = { x0: stair.x0, x1: floor.x1, z0: floor.z0, z1: LOFT.fr
 // Leave room for the back wall and front rail. The War Table also needs an approach on both sides.
 export function fitsLoft(id: FurnitureId): boolean {
   const { w, d } = furnishing(id);
-  return id !== 'war' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - .12;
+  return id !== 'war' && id !== 'chess' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - .12;
 }
 const landing = box((stair.x0 + stair.x1) / 2, LOFT.front - .7, stair.x1 - stair.x0, 1.4);
 const pegs = box(.7, -3.43, .64, .34);
@@ -99,7 +99,7 @@ function block(grid: Uint8Array, b: Box): void {
   }
 }
 
-function routes(layout: Layout, up: boolean): string {
+function routes(layout: Layout, up: boolean, placing: boolean): string {
   let base = bases.get(up);
   if (!base) {
     const area = up ? loftFloor : floor;
@@ -132,6 +132,14 @@ function routes(layout: Layout, up: boolean): string {
     ['chronicle', -2.6, 9.8], ['bookshelves', -3.15, -1.9], ['hearth', 2.75, 0.25],
     ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
   ];
+  // Pre-interaction layouts could put the tap against the wall. Keep those
+  // saves readable and ask for the aisle on the next placement.
+  const still = placing && layout.kettle;
+  if (still && !still.stored && !!still.loft === up) goals.push(['copper still', ...offset(still, -.13, .91)]);
+  const chess = layout.chess;
+  if (!up && chess && !inChessNook(chess)) {
+    for (const x of [-.76, 0, .67]) goals.push(['chess chairs', ...offset(chess, x, 1.12)]);
+  }
   // A small loft surface may be reached from either side, including along the narrow strip by the bed.
   for (const id of ['chest', 'round', 'reading', 'blanket', 'bedside'] as const) {
     const p = position(layout, id);
@@ -153,7 +161,13 @@ function routes(layout: Layout, up: boolean): string {
   return blocked ? 'Leave a path to the ' + blocked[0] : '';
 }
 
-export function problem(layout: Layout): string {
+// The original alcove sits under the staircase, outside the ordinary placement grid.
+function inChessNook(p: Placement) {
+  const start = furnishing('chess');
+  return !p.turn && p.x === start.x && p.z === start.z;
+}
+
+export function problem(layout: Layout, placing = true): string {
   const placed: { id: FurnitureId; b: Box }[] = [];
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
@@ -167,7 +181,7 @@ export function problem(layout: Layout): string {
       if ([landing, pegs].some(a => !apart(a, b) && !apart(b, a))) return 'Keep the landing and pegs clear';
     } else {
       if (Math.abs(b.x) + w > floor.x1 + .001 || b.z - d < floor.z0 || b.z + d > floor.z1) return 'Outside the walls';
-      if (layout[id] && fixed.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';
+      if (layout[id] && !(id === 'chess' && inChessNook(p)) && fixed.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';
     }
     for (const other of placed) {
       if (!!position(layout, other.id).loft !== !!p.loft) continue;
@@ -176,7 +190,7 @@ export function problem(layout: Layout): string {
     }
     placed.push({ id, b });
   }
-  return routes(layout, false) || routes(layout, true);
+  return routes(layout, false, placing) || routes(layout, true, placing);
 }
 
 /** Treat the whole plan as one edit. A partial restore could trap the owner or a visitor. */
@@ -206,5 +220,5 @@ export function readLayout(value: unknown): Layout | null {
       result[id]!.top = p.top;
     }
   }
-  return problem(result) ? null : result;
+  return problem(result, false) ? null : result;
 }
