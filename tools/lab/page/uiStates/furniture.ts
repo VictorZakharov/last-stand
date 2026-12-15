@@ -1,12 +1,13 @@
 // Buy at Odo's counter, leave and come back, then use the delivery and the home editor.
-import { recitalClock } from '../../../../src/game/recital';
+import { wristAngles } from '../../../../src/entities/models/anatomy';
+import { recitalClock, spinetScore } from '../../../../src/game/recital';
 import { CLASS_IDS, CLASSES } from '../../../../src/data/classes/index';
 import { invitations, visitHome } from '../../../../src/game/home';
 import { exhibitsForGuests, readExhibits, type Outfit } from '../../../../src/game/displayGear';
 import { basesFor, gearOf, makeItem } from '../../../../src/loot/items';
 import { homeDecor, showHomeDecor } from '../../../../src/world/homeDecor';
 import { roomAt } from '../../../../src/data/houses';
-import { stageCamera } from '../../../../src/core/renderer';
+import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/renderer';
 import { CATALOGUE, DELIVERY_MS, designs, type Design } from '../../../../src/data/joinery';
 import { holdShopClock, shopNow } from '../../../../src/game/decorShop';
 import { ownRecords, writeHome } from '../../../../src/game/rooms';
@@ -150,13 +151,63 @@ async function exhibits(lab: Lab) {
 
 // A square screen asks for the full set of portraits. Use the same real room, lighting and
 // finish as placement. Keep the camera on the front joinery and the editor outside the crop.
+// Read the actual skinned pad in the key's hinged frame, independently of
+// the wrist solver. A moving key and a hovering player used to pass together.
+function checkStrike(root: Node, seen: Set<string>, misses: string[]) {
+  const { hands, joints } = G.player.model;
+  const t = recitalClock.elapsed;
+  for (const left of [true, false]) {
+    const h = left ? hands!.L : hands!.R;
+    const mesh = h.bareSkin?.visible ? h.bareSkin : h.skin;
+    const skin = mesh.geometry.attributes.skinIndex;
+    for (const [at, key, , finger, other] of left ? spinetScore.bass : spinetScore.treble) {
+      if (t < at || t > at + .052) continue;
+      for (const digit of [finger, other]) {
+        if (digit === undefined) continue;
+        const id = key + (left ? -1 : 1) * (digit - finger);
+        const label = at + '/' + id;
+        if (seen.has(label)) continue;
+        seen.add(label);
+        const cap = root.getObjectByName('Ivory ' + id)!;
+        const pad = new Vec3(0, Infinity, 0), q = new Vec3();
+        for (let k = 0; k < skin.count; k++) {
+          if (skin.getX(k) !== 3 + digit * 3) continue;
+          cap.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(k, q)));
+          if (q.y < pad.y) pad.copy(q);
+        }
+        if (cap.rotation.x < .055 || Math.abs(pad.x) > .01 || Math.abs(pad.y - .041) > .003
+          || pad.z < .14 || pad.z > .222) {
+          misses.push(label + ' x/gap/z mm ' + [pad.x, pad.y - .041, pad.z].map(v => Math.round(v * 1000)));
+        }
+      }
+    }
+  }
+  if (t > 0 && t < 25) {
+    for (const left of [true, false]) {
+      const joint = left ? joints!.handL : joints!.handR;
+      const { radial, pronation } = wristAngles(joint.quaternion, left);
+      if ((radial < -31 || radial > 21 || Math.abs(pronation) > 91) && misses.length < 8) {
+        misses.push((left ? 'L' : 'R') + ' wrist ' + [radial, pronation].map(Math.round) + ' at ' + t.toFixed(2));
+      }
+    }
+    if (G.player.model.carried?.some(n => n.visible)) throw new Error('Gear at the keyboard');
+  }
+  const thumbs = [hands!.L, hands!.R].map(h => h.thumb.j[2].localToWorld(new Vec3(0, -.017, 0)));
+  if (t > 0 && t < 25 && thumbs[0].distanceTo(thumbs[1]) < .027 && misses.length < 8) {
+    misses.push('Thumb clearance at ' + t.toFixed(2) + ' = ' + Math.round(1000 * thumbs[0].distanceTo(thumbs[1])) + ' mm');
+  }
+  const head = joints!.head, face = head.localToWorld(new Vec3(0, 0, 1)).sub(head.getWorldPosition(new Vec3()));
+  if (t > 0 && t < 25 && face.y > -.28) throw new Error('Pianist looking above the keys ' + t + ' ' + face.y);
+}
+
 async function recital(lab: Lab) {
   const x = 1.25, z = 7.25, p = G.player;
   await lab.press('Escape');
   await lab.step(5);
   p.sits = true;
   recitalClock.simulated = true;
-  const film = innerWidth === 640;
+  const film = innerWidth === 640, close = innerWidth === 672;
+  const seen = new Set<string>(), misses: string[] = [];
   const place = { x, z, turn: 0 };
   const layout = { war: { x: 3.3, z: 4.5, turn: 0 }, red: { x: 0, z: 0, turn: 0, stored: true } };
   writeHome({ ...layout, spinet: place });
@@ -170,13 +221,31 @@ async function recital(lab: Lab) {
   await lab.step(1, () => ({ aim, keys: ['e'] }));
   const crop = { x: 0, y: 0, width: innerWidth, height: innerHeight };
   let played = 0, down = 0, reach = 0;
-  const stride = film ? 4 : 3;
-  for (let frame = 0; frame < (film ? 2040 : 372); frame += stride) {
-    if (frame === 216) stageCamera({ ...hands, ease: 1.12 });
-    if (frame === 588) stageCamera({ pos: new Vec3(x - 2.34, 1.35, z + .48), look: new Vec3(x, .89, z + .46), fov: 43 }, true);
-    if (frame === 928) stageCamera({ ...hands, pos: new Vec3(x - .88, 1.89, z + 1.41), fov: 36, ease: 1.46 });
-    if (frame === 1420) stageCamera({ pos: new Vec3(x + 2.73, 1.67, z + 1.65), look: new Vec3(x, .832, z + .47), fov: 39 }, true);
+  const stride = close ? 2 : film ? 4 : 3;
+  let orbit: Vec3 | undefined;
+  let captured = 0;
+  for (let frame = 0; frame < (film || close ? 2040 : 1728); frame += stride) {
+    if (frame === 144 && !film && !close) {
+      orbit = G.camera.position.clone();
+      orbitBy(170);
+    }
+    if (frame === 195 && orbit) {
+      if (cameraStaged() || G.camera.position.distanceTo(orbit) < .24) throw new Error('Camera locked at spinet');
+      orbitBy(-170);
+    }
+    if (film) {
+      if (frame === 216) stageCamera({ ...hands, ease: 1.12 });
+      if (frame === 588) stageCamera({ pos: new Vec3(x - 2.34, 1.35, z + .48), look: new Vec3(x, .89, z + .46), fov: 43 }, true);
+      if (frame === 928) stageCamera({ ...hands, pos: new Vec3(x - .88, 1.89, z + 1.41), fov: 36, ease: 1.46 });
+      if (frame === 1420) stageCamera({ pos: new Vec3(x + 2.73, 1.67, z + 1.65), look: new Vec3(x, .832, z + .47), fov: 39 }, true);
+    } else {
+      if (frame === 240) stageCamera({ pos: new Vec3(x + 1.38, 1.31, z + .195), look: new Vec3(x, 1.07, z + .64), fov: 41 }, true);
+      if (frame === 450) stageCamera({ pos: new Vec3(x + .328, 1.54, z + .417), look: new Vec3(x + .085, .806, z + .354), fov: 42 }, true);
+      if (frame === 1410) stageCamera({ pos: new Vec3(x + .093, 1.495, z + .446), look: new Vec3(x + .02, .8, z + .37), fov: 41 }, true);
+      if (frame === 1170) stageCamera({ pos: new Vec3(x - .49, 1.184, z + .59), look: new Vec3(x + .049, .814, z + .356), fov: 40 }, true);
+    }
     await lab.step(stride);
+    if (!film && !close && p.sitting.performing) checkStrike(root, seen, misses);
     if (p.sitting.performing) {
       played++;
       const r = p.model.joints!.handR.getWorldPosition(new Vec3());
@@ -184,13 +253,21 @@ async function recital(lab: Lab) {
       if (root.children.length && root.getObjectByName('Ivory 15')?.rotation.x) down++;
     }
     if (film && played === 1 && p.sitting.performing) pictures.push(await lab.screenNow('down-' + frame, [], crop));
-    if (film || [60, 135, 195, 258, 306, 351].includes(frame)) {
+    if (close && recitalClock.elapsed >= 11.5 && recitalClock.elapsed < 25.1) {
+      if (!captured) pictures.push(await lab.screenNow('cue-' + Math.round(recitalClock.elapsed * 1000), [], crop));
+      pictures.push(await lab.screenNow('hands-' + String(captured++).padStart(3, '0'), [], crop));
+    }
+    if (film || (!close && [195, 306, 456, 651, 849, 1080, 1305, 1356, 1545].includes(frame))) {
       pictures.push(await lab.screenNow('recital-' + String(frame / stride).padStart(3, '0'), [], crop));
     }
   }
   if (!played || !down || reach < .105) throw new Error('No performance ' + [played, down, reach, p.pos.x, p.pos.z, recitalClock.elapsed]);
-  if (film && p.sitting.under) throw new Error('Did not stand after the final chord');
-  if (!film) await lab.step(5, () => ({ keys: ['w'] }));
+  if (!film && !close) {
+    const strikes = [...spinetScore.bass, ...spinetScore.treble].reduce((n, v) => n + (v[4] === undefined ? 1 : 2), 0);
+    if (seen.size !== strikes || misses.length) throw new Error('Spinet contacts ' + seen.size + '/' + strikes + ' ' + misses.join(' | '));
+  }
+  if ((film || close) && p.sitting.under) throw new Error('Did not stand after the final chord');
+  if (!film && !close) await lab.step(5, () => ({ keys: ['w'] }));
   await lab.step(100);
   if (p.sitting.under || root.getObjectByName('Ivory 15')?.rotation.x) throw new Error('Piano did not release');
   p.sits = false;
@@ -212,7 +289,7 @@ async function gallery(lab: Lab): Promise<void> {
   };
   await standAt(lab, 3.8, -1.6, 0);
   if (innerWidth === 960) return exhibits(lab);
-  if (innerWidth === 640 || innerWidth === 840) return recital(lab);
+  if (innerWidth === 640 || innerWidth === 672 || innerWidth === 840) return recital(lab);
   const details = innerWidth === 880;
   if (details) {
     const shift = roomAt('home');
