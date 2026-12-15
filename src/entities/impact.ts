@@ -31,6 +31,8 @@ export interface Impact {
   down: boolean;
   height?: number;
   rise?: number;
+  /** Direction before a moving limb deflected the prop. */
+  incoming?: { x: number; z: number };
 }
 
 /** Land on the authored contact frame even when a step skipped over it.
@@ -113,13 +115,19 @@ export class Recoil {
       if (t <= 0 || t >= 0.92) continue;
       const peak = sinkTime(b.hit);
       const force = b.weight * (t < peak ? reaction(t, b.hit) : settle(t, peak, 0.78));
-      const side = s * b.z - c * b.x;
+      // The shoulders take the incoming motion first. By the end of
+      // the check the rest of the reaction follows the local contact.
+      const arc = b.hit.incoming;
+      const k = arc && t < b.hit.hold ? settle(t, 0, b.hit.hold) : 0;
+      const x = arc ? b.x + k * (arc.x - b.x) : b.x;
+      const z = arc ? b.z + k * (arc.z - b.z) : b.z;
+      const side = s * z - c * x;
       // High hits lead with the shoulders. The legs absorb more of a
       // descending or low contact. Retain that split on each old blow.
       const high = (b.hit.height ?? 0.55) - 0.55, rise = b.hit.rise ?? 0;
       const shoulder = force * (1 + high * 0.5);
       recoil += shoulder;
-      back += shoulder * (0.31 * rise - s * b.x - c * b.z);
+      back += shoulder * (0.31 * rise - s * x - c * z);
       if (b.hit.down) crush += force;
       else twist += shoulder * side;
       load += b.weight * (1 - 0.45 * high - 0.28 * rise) * delayed(t, 0.145, 0.92);

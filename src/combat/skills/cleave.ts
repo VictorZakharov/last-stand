@@ -903,7 +903,11 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           const pressure = dealt > 0 ? stagger(e, player, form === DRIVE || form === WHEEL, force) : 0;
           const weight = (heavy ? 1 : maul || mace ? 0.87 : paired ? 0.68 : 0.76) * (0.88 + 0.22 * pressure);
           const way = (edge && blow?.dir) ?? swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
-          const response = edge ? { ...impact, height: blow?.at, rise: edge.direction.y } : impact;
+          // The head can already be deflected by the moving arm on
+          // the contact frame. Start the check along the incoming arc.
+          const incoming = !chop && edge?.posed && edge.name === 'Mace'
+            ? swingWay(p, e.pos, swing, 0.94, 0.34) : undefined;
+          const response = edge ? { ...impact, incoming, height: blow?.at, rise: edge.direction.y } : impact;
           // On a steep Mace contact the horizontal direction alone can
           // vanish. Let the shoulders absorb the measured downward motion
           // before the slower hip response takes over.
