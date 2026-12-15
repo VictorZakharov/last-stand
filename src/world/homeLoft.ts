@@ -11,7 +11,7 @@
 //
 // The room has two floors (`Relief.upper`, world/ground.ts): the room's, the stair's steps on it, and the loft's over
 // it, the stair's both. A body stands on the one his feet are at (`standAt`, each frame), and what stands on the other
-// is passed by: each piece of furniture is a tight footprint for the floor it stands on (`keepBox`), the loft's edges
+// is passed by: each piece of furniture is a tight footprint for the floor it stands on (`cabinet`), the loft's edges
 // kept off up there alone, the stair's sides on both, its head from under the loft. Seen from above with the hero under
 // it, what of the loft stands between the eye and him thins, as the village's props do (`thinnedForHim`); over his
 // shoulder up there the camera stays under the ceiling's ridge beam, so no beam crosses between it and him (Victor's:
@@ -21,6 +21,8 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { HOUSES } from '../data/houses';
 import { HOME_LOFT } from '../data/decor';
+import { furnishing, type FurnitureId } from '../data/furniture';
+import { cabinet, movable } from './furniture';
 import { LOFT } from '../data/houses/home';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
@@ -381,17 +383,16 @@ function bedsideStand(g: Node, M: Mats): void {
 /** what stands against the back wall up in the loft west of the bed (the room's frame: each one's middle along the
  *  wall, its width, depth and height; the press and the washstand stand off the wall by a hand, clear of its framing) */
 const UP_THERE = {
-  press: { x: -1.5, w: 0.9, d: 0.5, high: 1.85 },
-  wash: { x: -0.1, w: 0.6, d: 0.42, high: 0.76 },
+  press: { w: 0.9, d: 0.5, high: 1.85 },
+  wash: { w: 0.6, d: 0.42, high: 0.76 },
   pegs: { x: 1.0, w: 0.9, at: 1.5, cloak: 1.0 },
-  off: 0.08,
 };
 
 /** The clothes press against the back wall (into `g`): a tall cupboard of oak on a plinth, two panelled doors with
  *  iron hinges and a ring each, a cornice; and its footprint. */
 function clothesPress(b: Build, g: Node): void {
-  const { M } = b, { x, w, d, high } = UP_THERE.press, [, hz] = HOUSES.home.half, y = LOFT.top;
-  const z = -hz + UP_THERE.off + d / 2, front = z + d / 2;
+  const { M } = b, { w, d, high } = UP_THERE.press, y = LOFT.top;
+  const { x, z } = furnishing('press'), front = z + d / 2;
   box(g, w, 0.1, d - 0.02, x, y, z, M.timber);
   box(g, w, high - 0.18, d, x, y + 0.1, z, M.panel);
   box(g, w + 0.06, 0.08, d + 0.05, x, y + high - 0.08, z + 0.01, M.oak);
@@ -405,14 +406,13 @@ function clothesPress(b: Build, g: Node): void {
     ring.position.set(x + sx * 0.05, y + high * 0.5, front + 0.03);
     g.add(ring);
   }
-  keepBox(b, x - w / 2 - 0.04, -hz, x + w / 2 + 0.04, front + 0.04, true);
 }
 
 /** The washstand under the back wall's window (into `g`): four turned legs, a shelf, a top with a bowl in it and a
  *  jug on its shelf, a towel over its rail; and its footprint. */
 function washstand(b: Build, g: Node): void {
-  const { M } = b, { x, w, d, high } = UP_THERE.wash, [, hz] = HOUSES.home.half, y = LOFT.top;
-  const z = -hz + UP_THERE.off + d / 2;
+  const { M } = b, { w, d, high } = UP_THERE.wash, y = LOFT.top;
+  const { x, z } = furnishing('wash');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     drum(g, 0.018, 0.022, high - 0.03, x + sx * (w / 2 - 0.04), y, z + sz * (d / 2 - 0.04), M.oak, 8);
   }
@@ -432,7 +432,6 @@ function washstand(b: Build, g: Node): void {
   jug.position.set(x - 0.12, y + 0.22, z);
   jug.castShadow = jug.receiveShadow = true;
   g.add(jug);
-  keepBox(b, x - w / 2 - 0.03, -hz, x + w / 2 + 0.03, z + d / 2 + 0.07, true);
 }
 
 /** A peg rail on the back wall, a cloak hung from one peg and a hat on the next; and the cloak's footprint. */
@@ -631,7 +630,7 @@ export const LOFT_FADE_HELD = { atOnce: false };
 /** The loft's kind's numbers for this frame: its ghost's share by how far he's under it, eased. */
 function easeLoft(dt: number): void {
   if (!loftKind) return;
-  const toward = heroUnder() && eyeOverHim ? 1 : 0;
+  const toward = !G.arena?.rooms.home?.arranging && heroUnder() && eyeOverHim ? 1 : 0;
   const step = LOFT_FADE_HELD.atOnce ? 1 : dt / LOFT_FADE;
   loftShare += Math.max(-step, Math.min(step, toward - loftShare));
   const eased = loftShare * loftShare * (3 - 2 * loftShare);
@@ -756,23 +755,23 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
   keepOff(b, x0, front, x1, front, 'keep', false);
   // --- up there: the bed, the blanket chest at its foot, the stand at its head, a rag rug before it, the press, the
   // washstand and the pegs, each one's footprint on the loft's floor ---
-  bed(loft, M);
-  blanketChest(loft, M);
-  bedsideStand(loft, M);
-  const loftFloor = new Node();
-  loftFloor.position.y = top;
-  loft.add(loftFloor);
-  rug(loftFloor, M, (HOME_LOFT.bed.x0 + HOME_LOFT.bed.x1) / 2 - 0.1, HOME_LOFT.bed.z1 + 0.32, 1.7, 0.6,
-    ['#3a2a40', '#c09858', '#6a2a1a'], 91);
-  const { bed: bd0, chest, stand } = HOME_LOFT;
-  // (the bed's keep meets its frame's front rail, not the blanket's hem hanging past it to near the floor: the hem
-  // is soft cloth, and the hem's edge pinched the walkway past the bed to 8 cm against the front keep, wedging
-  // bodies at the chest's corner on the way to the bed)
-  keepBox(b, bd0.x0 - 0.02, -hz, bd0.x1 + 0.02, bd0.z1 - 0.04, true);
-  keepBox(b, chest.x - chest.w / 2 - 0.03, chest.z - chest.d / 2 - 0.02, chest.x + chest.w / 2 + 0.02, chest.z + chest.d / 2 + 0.02, true);
-  keepBox(b, stand.x - stand.side / 2, stand.z - stand.side / 2, stand.x + stand.side / 2, stand.z + stand.side / 2, true);
-  clothesPress(b, loft);
-  washstand(b, loft);
+  // Keep the movable models out of the deck's batch. A piece moved downstairs stays visible under the cutaway.
+  const piece = (id: FurnitureId, build: (g: Node) => void) => movable(b, 'home', id, node => {
+    build(node);
+    if (!furnishing(id).rug) cabinet(b, id);
+  });
+  piece('bed', node => bed(node, M));
+  piece('blanket', node => blanketChest(node, M));
+  piece('bedside', node => bedsideStand(node, M));
+  piece('runner', node => {
+    const { x, z, w, d } = furnishing('runner');
+    const mat = new Node();
+    mat.position.y = top;
+    node.add(mat);
+    rug(mat, M, x, z, w, d, ['#3a2a40', '#c09858', '#6a2a1a'], 91);
+  });
+  piece('press', node => clothesPress(b, node));
+  piece('wash', node => washstand(b, node));
   pegRail(b);
   // --- under it: the nook ---
   nook(b, hz);

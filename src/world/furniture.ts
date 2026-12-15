@@ -5,7 +5,7 @@ import { AHEAD } from '../engine/pipelinesAside';
 import { DISPLAY_SPOTS, type SpotId } from '../data/decor';
 import { furnishing, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { roomAt, type RoomId } from '../data/houses';
-import { fixtures, offset, position, supports } from '../game/furniture';
+import { fixtures, level, offset, position, support } from '../game/furniture';
 import type { Obstacle } from '../types';
 import { liveFlames } from './candleFlames';
 import { keepApart, type Build, type Room } from './rooms';
@@ -36,7 +36,7 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
   keepApart(node, id !== 'chest' && !furnishing(id).stool);
   const shift = roomAt(room), f = furnishing(id);
   const circles = b.obstacles.slice(start).map(o => {
-    o.aloft = false;
+    o.aloft = !!f.loft;
     return { o, x: o.x - f.x, z: o.z + shift - f.z };
   });
   pieces.set(id, { node, shift, circles, seat: b.seats[seats] });
@@ -44,10 +44,15 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
 }
 
 /** Tight rows of circles instead of permanent keeps in the wall, which cannot move after sealing. */
-export function cabinet(b: Build, id: 'chest' | 'drawers'): void {
+export function cabinet(b: Build, id: FurnitureId): void {
   const { x, z, w, d } = furnishing(id);
   const r = Math.min(w, d) / 2;
-  for (const t of [-1, 0, 1]) b.obstacles.push({ x: x + t * (w / 2 - r), z: z + t * (d / 2 - r), r, h: 0.88 });
+  const long = Math.max(w, d) - 2 * r;
+  const steps = Math.ceil(long / r);
+  for (let i = 0; i <= steps; i++) {
+    const t = steps ? long * (i / steps - .5) : 0;
+    b.obstacles.push({ x: x + (w > d ? t : 0), z: z + (d > w ? t : 0), r, h: id === 'press' ? 1.85 : .88 });
+  }
 }
 
 export const furnitureNode = (id: FurnitureId) => pieces.get(id)!.node;
@@ -57,17 +62,24 @@ export function poseFurniture(id: FurnitureId, p: Placement): void {
   const { node, shift } = pieces.get(id)!;
   const f = furnishing(id);
   const [x, z] = offset(p, -f.x, shift - f.z);
-  node.position.set(x, 0, z - shift);
+  node.position.set(x, level(p) - level(f), z - shift);
   node.rotation.y = p.turn * STEP_TURN;
+  node.userData.aloft = !!p.loft;
+  node.userData.stored = !!p.stored;
   node.visible = !p.stored;
   node.updateMatrixWorld(true);
+}
+
+/** Apply the same cut to free-standing furniture and its display pieces as to the deck itself. */
+export function showDeckPieces(visible: boolean): void {
+  for (const { node } of pieces.values()) node.visible = !node.userData.stored && (!node.userData.aloft || visible);
 }
 
 export function showFurniture(room: Room, layout: Layout): void {
   // noBake skips the room's contact bake, but its chandelier and hearth keep separate depth maps.
   if ([...pieces.keys()].some(id => {
     const a = position(current, id), b = position(layout, id);
-    return a.x !== b.x || a.z !== b.z || a.turn !== b.turn || a.stored !== b.stored;
+    return a.x !== b.x || a.z !== b.z || a.turn !== b.turn || a.stored !== b.stored || !!a.loft !== !!b.loft;
   })) AHEAD.propsRev++;
   current = layout;
   const obstacles = new Set(room.obstacles), seats = new Set(room.seats);
@@ -75,6 +87,7 @@ export function showFurniture(room: Room, layout: Layout): void {
     const p = position(layout, id);
     poseFurniture(id, p);
     for (const c of circles) {
+      c.o.aloft = !!p.loft;
       [c.o.x, c.o.z] = offset(p, c.x, c.z);
       if (p.stored) obstacles.delete(c.o);
       else obstacles.add(c.o);
@@ -82,7 +95,8 @@ export function showFurniture(room: Room, layout: Layout): void {
     if (seat) {
       seat.ax = seat.bx = p.x;
       seat.az = seat.bz = p.z;
-      for (const circle of seat.circles) { circle.x = p.x; circle.z = p.z; }
+      seat.floor = level(p);
+      for (const circle of seat.circles) { circle.x = p.x; circle.z = p.z; circle.aloft = !!p.loft; }
       if (p.stored) seats.delete(seat);
       else seats.add(seat);
     }
@@ -93,6 +107,7 @@ export function showFurniture(room: Room, layout: Layout): void {
   actions ??= fixtures();
   for (const { object, id, at, stand } of actions) {
     const f = furnishing(id), p = position(layout, id);
+    object.floor = level(p);
     object.at = offset(p, at[0] - f.x, at[1] - f.z);
     object.stand = offset(p, stand[0] - f.x, stand[1] - f.z);
   }
@@ -101,10 +116,10 @@ export function showFurniture(room: Room, layout: Layout): void {
 /** The placement book and turn limits use the original surface. The model, marker and inspection use this pose. */
 export function placedSpot(spot: SpotId) {
   const base = DISPLAY_SPOTS[spot];
-  if (spot !== 'desk' && spot !== 'table-centre') return base;
-  const id = supports[spot], p = current[id];
-  if (!p) return base;
+  const id = support(spot);
+  if (!id) return base;
+  const p = position(current, id);
   const f = furnishing(id);
   const [x, z] = offset(p, base.at[0] - f.x, base.at[2] - f.z);
-  return { ...base, at: [x, base.at[1], z] as const, turn: base.turn + p.turn * STEP_TURN };
+  return { ...base, at: [x, base.at[1] + level(p) - level(f), z] as const, turn: base.turn + p.turn * STEP_TURN };
 }

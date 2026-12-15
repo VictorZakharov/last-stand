@@ -1,10 +1,12 @@
 // The ground floor stays in the world. Pick a visible triangle, then drag in the plane through the grab.
 import { stageCamera } from '../../../core/renderer';
+import { LOFT } from '../../../data/houses/home';
 import { furnitureIds, STEP_TURN, type FurnitureId, type Placement } from '../../../data/furniture';
 import { Mesh, type Node, Raycaster, Vec2, Vec3 } from '../../../engine/api/index.ts';
 import { AHEAD } from '../../../engine/pipelinesAside';
-import { floor, offset, supports } from '../../../game/furniture';
+import { floor, level, loftFloor, offset, support } from '../../../game/furniture';
 import { G } from '../../../state';
+import { standsAloft } from '../../../world/ground';
 import { furnitureNode, poseFurniture } from '../../../world/furniture';
 import { homeDecor } from '../../../world/homeDecor';
 
@@ -15,19 +17,32 @@ export function stageHouse(): () => void {
   const { fog, environmentIntensity } = scene;
   scene.fog = null;
   scene.environmentIntensity = .48;
-  room.arranging = true;
+  room.arranging = standsAloft() ? 'loft' : 'ground';
   AHEAD.propsRev++;
   frameHouse(0);
   return () => {
     stageCamera(null, true);
     scene.fog = fog;
     if (room.group.visible) scene.environmentIntensity = environmentIntensity;
-    room.arranging = false;
+    room.arranging = undefined;
     AHEAD.propsRev++;
   };
 }
 
+export const upstairs = () => G.arena.rooms.home.arranging === 'loft';
+
 export function frameHouse(angle: number): void {
+  if (upstairs()) {
+    const { x0, x1, z0, z1 } = loftFloor;
+    const look = new Vec3((x0 + x1) / 2, LOFT.top + .45, (z0 + z1) / 2);
+    const x = Math.sin(angle), z = Math.cos(angle);
+    const across = Math.abs(z) * (x1 - x0) + Math.abs(x) * (z1 - z0);
+    const depth = Math.abs(x) * (x1 - x0) + Math.abs(z) * (z1 - z0);
+    const distance = 1.5 + Math.max((across + .8) * innerHeight / innerWidth, depth * 1.15 + 2) / .55;
+    const pos = look.clone().add(new Vec3(x * .6, .8, z * .6).multiplyScalar(distance));
+    stageCamera({ pos, look, fov: 31 }, true);
+    return;
+  }
   const aspect = innerWidth / innerHeight, wide = aspect > 1.2;
   const yaw = angle - (wide ? Math.PI / 2 : 0), x = Math.sin(yaw), z = Math.cos(yaw);
   const half = (floor.z1 - floor.z0) / 2;
@@ -43,8 +58,7 @@ export function frameHouse(angle: number): void {
 }
 
 function attached(id: FurnitureId) {
-  return homeDecor().find(p => p.shown && (p.spot === 'desk' || p.spot === 'table-centre')
-    && supports[p.spot] === id)?.piece;
+  return homeDecor().find(p => p.shown && p.spot && support(p.spot) === id)?.piece;
 }
 
 function through(e: PointerEvent) {
@@ -63,7 +77,7 @@ export function hit(e: PointerEvent) {
   let best: { id: FurnitureId; point: Vec3; distance: number } | undefined;
   for (const id of furnitureIds) {
     const node = furnitureNode(id);
-    if (!node.visible) continue;
+    if (!node.visible || !!node.userData.aloft !== upstairs()) continue;
     const meshes: Node[] = [];
     for (const root of [node, attached(id)]) root?.traverseVisible(part => {
       if (part instanceof Mesh) meshes.push(part);
@@ -92,7 +106,7 @@ export function carry(id: FurnitureId, start: Placement) {
       if (!curio || !at) return;
       const turn = p.turn - start.turn;
       const [x, z] = offset({ ...p, turn }, at.x - start.x, at.z - start.z);
-      curio.position.set(x, at.y, z);
+      curio.position.set(x, at.y + level(p) - level(start), z);
       curio.rotation.y = yaw + turn * STEP_TURN;
       curio.updateMatrixWorld(true);
     },

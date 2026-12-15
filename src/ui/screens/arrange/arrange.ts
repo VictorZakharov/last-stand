@@ -2,21 +2,21 @@
 import { wasPressed } from '../../../core/input';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
-import { position, problem } from '../../../game/furniture';
+import { fitsLoft, level, position, problem } from '../../../game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { closedFrom } from '../../../game/village';
 import { furnitureOf, keepFurniture } from '../../../loot/decor';
 import { saveSlot } from '../../../loot/saveSlots';
 import { G } from '../../../state';
 import { furnitureNode } from '../../../world/furniture';
-import { homeDecor } from '../../../world/homeDecor';
+import { AHEAD } from '../../../engine/pipelinesAside';
 import { dialog } from '../../dialogs';
 import { TOUCH } from '../../controlsSheet';
 import { outline } from '../../overlay/outline';
 import { forgetRoomShot } from '../../roomShot';
 import { screen } from '../../screenKit';
 import { drawArrange } from './arrangeSheet';
-import { carry, frameHouse, hit, metres, stageHouse } from './plan';
+import { carry, frameHouse, hit, metres, stageHouse, upstairs } from './plan';
 
 const root = () => document.querySelector<HTMLElement>('#arrange')!;
 const button = (name: string) => root().querySelector<HTMLButtonElement>(`[data-action="${name}"]`)!;
@@ -30,6 +30,9 @@ let drag: { pointer: number; x: number; y: number; height: number; dx: number; d
 let held: ReturnType<typeof carry> | null = null;
 const layout = () => history[step];
 const here = () => position(layout(), selected!);
+const crossing = () => !!selected && !here().stored && !!here().loft !== upstairs();
+const placing = () => !!selected && (here().stored || crossing());
+const canTransfer = () => selected && !crossing() && fitsLoft(selected);
 export const arranging = () => history.length > 0;
 
 function allowed(): boolean {
@@ -73,18 +76,36 @@ function close(save = false): void {
 function paint(): void {
   const status = root().querySelector<HTMLElement>('[role=status]')!;
   status.toggleAttribute('data-blocked', !!warning);
-  const stored = selected && !ghost && here().stored;
-  status.textContent = warning || (stored ? 'Tap a spot to bring it back' : selected
-    ? furnishing(selected).name + ' · ' + ((ghost ?? here()).turn * 45) + '°' + (TOUCH() ? '' : ' · Scroll to rotate')
+  const name = selected ? furnishing(selected).name : '';
+  const where = upstairs() ? 'in the loft' : 'downstairs';
+  status.textContent = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : selected
+    ? name + ' · ' + ((ghost ?? here()).turn * 45) + '°' + (TOUCH() ? '' : ' · Scroll to rotate')
     : 'Drag furniture · Drag the floor to turn the view');
-  button('save').disabled = !!ghost;
-  button('rotate').disabled = !selected || !!stored;
-  button('undo').disabled = !step && !ghost;
+  button('save').disabled = !!ghost || !!placing();
+  button('rotate').disabled = !selected || (!!placing() && !ghost);
+  button('undo').disabled = !step && !ghost && !placing();
+}
+
+function switchFloor(up: boolean): void {
+  if (upstairs() === up || drag) return;
+  const transfer = canTransfer();
+  G.arena.rooms.home.arranging = up ? 'loft' : 'ground';
+  angle = 0;
+  frameHouse(angle);
+  AHEAD.propsRev++;
+  select(transfer ? selected : null);
 }
 
 function refresh(): void {
-  for (const id of furnitureIds) button(id).classList.toggle('hidden', !position(layout(), id).stored);
-  button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!here().stored);
+  const transfer = canTransfer() && !placing();
+  button('ground').textContent = upstairs() && transfer ? 'Move down' : 'Ground';
+  button('loft').textContent = !upstairs() && transfer ? 'Move up' : 'Loft';
+  button('ground').setAttribute('aria-pressed', String(!upstairs()));
+  button('loft').setAttribute('aria-pressed', String(upstairs()));
+  for (const id of furnitureIds) {
+    button(id).classList.toggle('hidden', !position(layout(), id).stored || (upstairs() && !fitsLoft(id)));
+  }
+  button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!placing());
   button('redo').disabled = step === history.length - 1;
   button('snap').textContent = snap ? 'Grid on' : 'Grid off';
   button('snap').setAttribute('aria-pressed', String(snap));
@@ -103,9 +124,6 @@ function show(index: number, id = selected): void {
   release();
   step = index;
   writeHome(layout());
-  for (const p of homeDecor()) {
-    if (p.spot === 'loft-chest' || p.spot === 'loft-stand') p.piece.visible = false;
-  }
   select(id);
 }
 
@@ -138,12 +156,12 @@ function rotate(by = 1): void {
   if (!selected || button('rotate').disabled) return;
   const p = ghost ?? here();
   preview({ ...p, turn: (p.turn + by + 8) % 8 });
-  if (!drag) place();
+  if (!drag && !placing()) place();
 }
 
 function aim(x: number, z: number): void {
   const round = (v: number) => snap ? Math.round(v * 4) / 4 : Math.round(v * 100) / 100;
-  const p = { x: round(x), z: round(z), turn: (ghost ?? here()).turn };
+  const p = { x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
   if (ghost && ghost.x === p.x && ghost.z === p.z) return;
   preview(p);
 }
@@ -151,9 +169,10 @@ function aim(x: number, z: number): void {
 function press(e: PointerEvent): void {
   if (orbit || drag || e.button !== 0 || e.target !== root()) return;
   more().classList.add('hidden');
-  if (selected && here().stored) {
-    const { x, z } = metres(e, 0);
-    drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, height: 0, dx: 0, dz: 0, moved: true };
+  if (placing()) {
+    const height = level({ loft: upstairs() });
+    const { x, z } = metres(e, height);
+    drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, height, dx: 0, dz: 0, moved: true };
     aim(x, z);
     return;
   }
@@ -173,6 +192,11 @@ function move(e: PointerEvent): void {
     frameHouse(angle);
     return;
   }
+  if (!drag && placing() && e.pointerType === 'mouse' && e.target === root() && more().classList.contains('hidden')) {
+    const { x, z } = metres(e, level({ loft: upstairs() }));
+    aim(x, z);
+    return;
+  }
   if (!drag || drag.pointer !== e.pointerId) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return;
   drag.moved = true;
@@ -182,7 +206,7 @@ function move(e: PointerEvent): void {
 
 export function arrangeKeys(): void {
   if (wasPressed('escape')) {
-    if (drag || (selected && here().stored)) select(null);
+    if (drag || placing()) select(null);
     else if (!more().classList.contains('hidden')) more().classList.add('hidden');
     else close();
   } else if (wasPressed('r')) rotate();
@@ -203,11 +227,13 @@ screen({
     }
     for (const b of root().querySelectorAll('button')) b.classList.add('btn');
     drawArrange();
+    button('ground').onclick = () => switchFloor(false);
+    button('loft').onclick = () => switchFloor(true);
     button('cancel').onclick = () => close();
     button('save').onclick = () => close(true);
     button('more').onclick = () => more().classList.toggle('hidden');
     button('reset').onclick = () => commit({}, null);
-    button('undo').onclick = () => ghost ? select(selected) : show(step - 1, null);
+    button('undo').onclick = () => ghost || placing() ? select(null) : show(step - 1, null);
     button('redo').onclick = () => show(step + 1, null);
     button('store').onclick = () => commit({ ...layout(), [selected!]: { ...here(), stored: true } }, null);
     button('rotate').onclick = () => rotate();
@@ -235,7 +261,7 @@ screen({
   frame() {
     if (!arranging()) return;
     if (!allowed() || saveSlot() !== slot) return close();
-    outline(selected && (ghost || !here().stored) ? furnitureNode(selected) : null,
+    outline(selected && (ghost || !placing()) ? furnitureNode(selected) : null,
       warning && ghost ? 0xff3030 : ghost ? 0x44ff88 : 0xffce62);
   },
 });

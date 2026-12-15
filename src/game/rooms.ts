@@ -19,7 +19,7 @@ import { saveSlot } from '../loot/saveSlots';
 import { faceCamera, holdZoom, setZoom, settleCamera, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
-import { groundHeight } from '../world/ground';
+import { groundHeight, upperSeen } from '../world/ground';
 import { particles, col } from '../fx/particles';
 import { clearEffects } from '../fx/effects';
 import { releaseFlashes } from '../fx/lights';
@@ -29,9 +29,10 @@ import { emit } from '../events';
 import { rand } from '../util';
 import { chronicleForDisplay, favouriteSkill } from './chronicle';
 import { invitations, visitHome, visitedHome } from './home';
-import { showFurniture } from '../world/furniture';
+import { furnitureNode, showDeckPieces, showFurniture } from '../world/furniture';
 import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
-import { showHomeDecor } from '../world/homeDecor';
+import { support } from './furniture';
+import { homeDecor, showHomeDecor } from '../world/homeDecor';
 import { readyingWhile, whenWarm, type Progress } from './warm';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
@@ -400,7 +401,15 @@ export function updateRooms(): void {
   if (now !== id) G.arena.showRoom(now);
   // (every frame: the dummies' own update shows them again)
   showFoes(false);
-  G.arena.rooms[now].cutAway(G.camera.getWorldPosition(_eye), viewMode() !== 'top');
+  const room = G.arena.rooms[now];
+  room.cutAway(G.camera.getWorldPosition(_eye), viewMode() !== 'top');
+  if (room === G.arena.rooms.home) {
+    showDeckPieces(room.arranging ? room.arranging === 'loft' : upperSeen());
+    for (const p of homeDecor()) {
+      const id = p.shown && p.spot && support(p.spot);
+      if (id) p.piece.visible = furnitureNode(id).visible;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

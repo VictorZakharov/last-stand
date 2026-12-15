@@ -1,14 +1,14 @@
 // Run the owner controls from the lectern. Read the actual hourglass and both actions after a cross-room drag.
 import { HOUSE_OBJECTS } from '../../../../src/data/houses';
 import { HOURGLASS } from '../../../../src/data/houses/records';
-import { offset, problem } from '../../../../src/game/furniture';
+import { offset, problem, readLayout } from '../../../../src/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { AHEAD } from '../../../../src/engine/pipelinesAside';
-import { furnitureNode } from '../../../../src/world/furniture';
+import { furnitureNode, placedSpot } from '../../../../src/world/furniture';
 import { boxOf, type Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { closeCuriosState, openCuriosState, SCREEN_CANARY, screenShown } from '../uiScreens';
@@ -36,8 +36,8 @@ const STATE: Steps = {
   async check(canary, lab) {
     const found = await screenShown('arrange', {
       named: 'Arrange Home', root: '#arrange', box: '#arrange .ar-tools',
-      controls: '#arrange footer button',
-      least: 5,
+      controls: '#arrange footer button, #arrange nav button',
+      least: 7,
     }, canary, lab);
     if (canary || found.problems.length) return found;
     if (problem({})) found.problems.push('The original furniture layout failed: ' + problem({}));
@@ -126,6 +126,39 @@ const STATE: Steps = {
       if (table().at[1] !== before[1]) found.problems.push('Reset did not restore the original layout');
       await lab.clickOn(item('undo'));
       if (table().at[1] !== 2.75) found.problems.push('Undo after reset lost the saved layout');
+      await lab.click(aim(3.25, 2.2, .5));
+      if (item('loft').textContent !== 'Move up') found.problems.push('Could not lift the reading stool: ' + status());
+      await lab.clickOn(item('loft'));
+      await lab.step(6);
+      await lab.tap(aim(1, -2.75, 2.4));
+      await lab.step(4);
+      if (furnitureNode('stool').position.y !== 2.4) found.problems.push('Reading stool stayed below: ' + status());
+      pictures.push(await lab.screen('arrange-loft'));
+      const stand = HOUSE_OBJECTS.find(o => o.id === 'curioSpot-loft-stand')!;
+      await lab.click(aim(4.2, -2.05, 2.98));
+      await lab.step(3);
+      if (item('ground').textContent !== 'Move down') found.problems.push('Could not pick the bedside stand: ' + status());
+      await lab.clickOn(item('ground'));
+      await lab.step(4);
+      await lab.tap(aim(-1, 6.25, 0));
+      await lab.step(4);
+      if (stand.floor !== 0 || stand.at[1] !== 6.25 || Math.abs(placedSpot('loft-stand').at[1] - .58) > .001) {
+        found.problems.push('Stand or curio stayed in the loft: ' + status());
+      }
+      await lab.clickOn(item('loft'));
+      await lab.step(4);
+      await lab.tap(aim(-1.25, -2.25, 2.4));
+      await lab.step(3);
+      if (!item('save').disabled || stand.floor !== 0) found.problems.push('Allowed the stand on the stair landing');
+      await lab.tap(aim(4.25, -2, 2.4));
+      await lab.step(4);
+      if (Number(stand.floor) !== 2.4 || stand.at[0] !== 4.25) found.problems.push('Stand did not go upstairs: ' + status());
+      await lab.clickOn(item('save'));
+      await lab.step(4);
+      const kept = readLayout(peekProfile(G.profile.classId, saveSlot())?.furniture?.layout);
+      if (!kept?.bedside?.loft || !kept.stool?.loft || !kept.drawers?.stored) found.problems.push('Save lost the upper floor');
+      await lab.press('KeyH');
+      await lab.step(4);
     } finally {
       G.profile.furniture = original;
       saveProfile(G.profile);

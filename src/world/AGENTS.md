@@ -89,7 +89,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `foeEngraving.ts`, `foePlate.ts`, `plateShown.ts`: the library's bestiary plate (#964), engraved from the
   guide's picture of each foe: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's
   pictures. `lab foeplates`.
-- `furniture.ts`: movable Homestead groups collect candles before the room batches its flames. Keep their contact shadows off the boards and their obstacles in the joined room. The chandelier and hearth cache their own shadows independently of noBake. Advance AHEAD.propsRev when the layout or its casters change, never on each pointer move. The War Table camera and hand pose use the table's yaw. Check a cross-room move, turn, blocked stair and cancellation with `lab ui --states arrange`.
+- `furniture.ts`: collect candles before room batching. Move floor-specific obstacles, actions and curios with each piece. Advance AHEAD.propsRev for lamp shadows on lift and drop, never per pointer move. Check both floors with `lab ui --states arrange`.
 - `gemTray.ts`: Odo's stones lie on a silver salver on his counter, on a burgundy velvet pad, one in the middle and
   six round it, tables up (from Kenneth's play of #1114: "they are a little small, maybe they should be placed on a
   silver plate or something, just laying on the counter"). In a dark wooden bowl sunk in the counter, heaped and half

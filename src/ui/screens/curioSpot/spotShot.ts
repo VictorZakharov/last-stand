@@ -43,7 +43,7 @@ export function spotShot(spot: SpotId, id: DecorId | null, aspect: number, cover
   const at = placedSpot(spot);
   const grand = 'grand' in at && !!id && !!DECOR[id].grand;
   const [hx, hz] = HOUSES.home.half;
-  const floor = at.on === 'loft' ? HOME_LOFT.top : 0;
+  const floor = at.at[1] >= HOME_LOFT.top ? HOME_LOFT.top : 0;
   const out = FRAME.out + (grand ? FRAME.grand : 0);
   const turn = SHOT_TURNS[spot] ?? at.turn;
   const pos = new Vec3(

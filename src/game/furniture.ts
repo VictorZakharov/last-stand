@@ -8,8 +8,8 @@ import { spotObjectId } from '../data/decor';
 
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {
-  const { x, z } = furnishing(id);
-  return layout[id] ?? { x, z, turn: 0 };
+  const { x, z, loft } = furnishing(id);
+  return layout[id] ?? { x, z, turn: 0, loft };
 }
 
 /** Move a point on the furniture or in front of it. Positive yaw turns +z towards +x. */
@@ -18,11 +18,15 @@ export function offset(p: Placement, x: number, z: number): [number, number] {
   return [p.x + x * c + z * s, p.z + z * c - x * s];
 }
 
-export const supports = { desk: 'reading', 'table-centre': 'round' } as const;
+export const supports = { desk: 'reading', 'table-centre': 'round', 'loft-chest': 'blanket', 'loft-stand': 'bedside' } as const;
+export function support(spot: string): FurnitureId | undefined {
+  return Object.hasOwn(supports, spot) ? supports[spot as keyof typeof supports] : undefined;
+}
+export const level = (p: { loft?: boolean }) => p.loft ? LOFT.top : 0;
 export function fixtures() {
   const on: Record<string, FurnitureId> = {
     warTable: 'war', hourglass: 'war', chest: 'chest',
-    [spotObjectId('desk')]: 'reading', [spotObjectId('table-centre')]: 'round',
+    ...Object.fromEntries(Object.entries(supports).map(([spot, id]) => [spotObjectId(spot as keyof typeof supports), id])),
   };
   return HOUSE_OBJECTS.filter(o => (o.room === 'home' || o.room === 'records') && on[o.id])
     .map(object => ({ object, id: on[object.id], at: object.at, stand: object.stand }));
@@ -40,6 +44,14 @@ function bounds(id: FurnitureId, p: Placement): Box {
 }
 
 const stair = LOFT.stair;
+export const loftFloor = { x0: stair.x0, x1: floor.x1, z0: floor.z0, z1: LOFT.front };
+// Leave room for the back wall and front rail. The War Table also needs an approach on both sides.
+export function fitsLoft(id: FurnitureId): boolean {
+  const { w, d } = furnishing(id);
+  return id !== 'war' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - .12;
+}
+const landing = box((stair.x0 + stair.x1) / 2, LOFT.front - .7, stair.x1 - stair.x0, 1.4);
+const pegs = box(.7, -3.43, .64, .34);
 const fixed = [
   box((stair.x0 + stair.x1) / 2, (stair.foot + floor.z0) / 2, stair.x1 - stair.x0 + 0.12, stair.foot - floor.z0),
   box(1.2, -3.36, 6.8, 0.48), // window seat and back wall
@@ -66,7 +78,8 @@ function near(a: Box, x: number, z: number, radius: number): boolean {
   z -= a.z;
   const dx = Math.max(0, Math.abs(x * a.c - z * a.s) - a.w);
   const dz = Math.max(0, Math.abs(z * a.c + x * a.s) - a.d);
-  return dx * dx + dz * dz < radius * radius;
+  // The grid row beside the bed has exactly the planner's clearance.
+  return dx * dx + dz * dz < radius * radius - 1e-9;
 }
 
 // Flood from the door with the walk planner's clearance. Stools are seats, walkable in the game.
@@ -75,7 +88,7 @@ const cell = 0.15, cols = 61, rows = 100, count = cols * rows;
 const entry = insideOf('records');
 const index = (x: number, z: number) => Math.round(x / cell) + 30 + Math.round((z + 3.6) / cell) * cols;
 const clearance = HERO_RADIUS + 0.08;
-let base: Uint8Array | undefined;
+const bases = new Map<boolean, Uint8Array>();
 function block(grid: Uint8Array, b: Box): void {
   const reach = Math.hypot(b.w, b.d) + clearance;
   for (let j = Math.max(1, Math.floor((b.z + 3.6 - reach) / cell)); j < rows - 1 && j * cell <= b.z + 3.6 + reach; j++) {
@@ -85,39 +98,56 @@ function block(grid: Uint8Array, b: Box): void {
   }
 }
 
-function routes(layout: Layout): string {
+function routes(layout: Layout, up: boolean): string {
+  let base = bases.get(up);
   if (!base) {
+    const area = up ? loftFloor : floor;
     base = new Uint8Array(count);
     for (let k = 0; k < count; k++) {
       const x = (k % cols - 30) * cell, z = Math.floor(k / cols) * cell - 3.6;
-      if (Math.abs(x) > floor.x1 - clearance || z < floor.z0 + clearance || z > floor.z1 - clearance) base[k] = 1;
+      if (x < area.x0 + clearance || x > area.x1 - clearance || z < area.z0 + clearance || z > area.z1 - clearance) base[k] = 1;
     }
-    for (const b of fixed.slice(0, -1)) block(base, b);
+    for (const b of up ? [pegs] : fixed.slice(0, -1)) block(base, b);
+    bases.set(up, base);
   }
   const grid = base.slice();
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
-    if (!p.stored && !f.rug && !f.stool) block(grid, box(p.x, p.z, f.w, f.d, p.turn * STEP_TURN));
+    if (!!p.loft === up && !p.stored && !f.rug && !f.stool) block(grid, box(p.x, p.z, f.w, f.d, p.turn * STEP_TURN));
   }
   const queue = new Uint16Array(count);
   let end = 0;
   function add(k: number): void {
     if (grid[k] === 0) { grid[k] = 2; queue[end++] = k; }
   }
-  add(index(entry.x, entry.z));
+  add(up ? index(landing.x, landing.z) : index(entry.x, entry.z));
   for (let k = 0; k < end; k++) {
     const i = queue[k];
     add(i - 1); add(i + 1); add(i - cols); add(i + cols);
   }
   const war = position(layout, 'war');
-  const goals: [string, number, number][] = [
+  const goals: [string, number, number][] = up ? [['landing', landing.x, landing.z]] : [
     ['stairs', -1.35, 2.15], ['curios lectern', -2.65, 2], ['ledger', -2.8, 7.5],
     ['chronicle', -2.6, 9.8], ['bookshelves', -3.15, -1.9], ['hearth', 2.75, 0.25],
     ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
-    ['stash', ...offset(position(layout, 'chest'), 0, 1.05)],
-    ['round table', ...offset(position(layout, 'round'), 1.05, 0)],
-    ['reading desk', ...offset(position(layout, 'reading'), -1.05, -0.37)],
   ];
+  // A small loft surface may be reached from either side, including along the narrow strip by the bed.
+  for (const id of ['chest', 'round', 'reading', 'blanket', 'bedside'] as const) {
+    const p = position(layout, id);
+    if (!!p.loft !== up) continue;
+    if (!up && id !== 'blanket' && id !== 'bedside') {
+      goals.push([furnishing(id).name, ...offset(p, id === 'chest' ? 0 : id === 'round' ? 1.05 : -1.05,
+        id === 'chest' ? 1.05 : id === 'reading' ? -.37 : 0)]);
+      continue;
+    }
+    const [x, z] = id === 'reading' ? offset(p, -.03, -.37) : [p.x, p.z];
+    let reachable = false;
+    for (let i = 0; i < end && !reachable; i++) {
+      const k = queue[i];
+      reachable = Math.hypot((k % cols - 30) * cell - x, Math.floor(k / cols) * cell - 3.6 - z) < 1.26;
+    }
+    if (!reachable) return 'Leave a path to the ' + furnishing(id).name;
+  }
   const blocked = goals.find(([, x, z]) => grid[index(x, z)] !== 2);
   return blocked ? 'Leave a path to the ' + blocked[0] : '';
 }
@@ -129,15 +159,23 @@ export function problem(layout: Layout): string {
     if (p.stored) continue;
     const b = bounds(id, p);
     const w = b.w * Math.abs(b.c) + b.d * Math.abs(b.s), d = b.d * Math.abs(b.c) + b.w * Math.abs(b.s);
-    if (Math.abs(b.x) + w > floor.x1 + 0.001 || b.z - d < floor.z0 || b.z + d > floor.z1) return 'Outside the walls';
-    if (layout[id] && fixed.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';
+    if (p.loft) {
+      if (!fitsLoft(id)) return f.name + ' needs the ground floor';
+      if (b.x - w < loftFloor.x0 + .09 || b.x + w > loftFloor.x1 - .04 ||
+        b.z - d < loftFloor.z0 + .04 || b.z + d > loftFloor.z1 - .08) return 'Keep inside the loft railing';
+      if ([landing, pegs].some(a => !apart(a, b) && !apart(b, a))) return 'Keep the landing and pegs clear';
+    } else {
+      if (Math.abs(b.x) + w > floor.x1 + .001 || b.z - d < floor.z0 || b.z + d > floor.z1) return 'Outside the walls';
+      if (layout[id] && fixed.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';
+    }
     for (const other of placed) {
+      if (!!position(layout, other.id).loft !== !!p.loft) continue;
       if (!!f.rug !== !!furnishing(other.id).rug) continue;
       if (!apart(other.b, b) && !apart(b, other.b)) return 'Furniture overlaps';
     }
     placed.push({ id, b });
   }
-  return routes(layout);
+  return routes(layout, false) || routes(layout, true);
 }
 
 /** Treat the whole plan as one edit. A partial restore could trap the owner or a visitor. */
@@ -148,8 +186,9 @@ export function readLayout(value: unknown): Layout | null {
     if (!Object.hasOwn(value, id)) continue;
     const p = (value as Layout)[id];
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z) || !Number.isInteger(p.turn) || p.turn < 0 || p.turn > 7
+      || (p.loft !== undefined && typeof p.loft !== 'boolean')
       || (p.stored !== undefined && (typeof p.stored !== 'boolean' || !furnishing(id).store))) return null;
-    result[id] = { x: p.x, z: p.z, turn: p.turn, ...(p.stored && { stored: true }) };
+    result[id] = { x: p.x, z: p.z, turn: p.turn, ...(p.loft && { loft: true }), ...(p.stored && { stored: true }) };
   }
   return problem(result) ? null : result;
 }

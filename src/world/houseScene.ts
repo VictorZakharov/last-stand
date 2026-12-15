@@ -84,7 +84,7 @@ function joinRooms(inner: Room, front: Room): Room {
       if (this.arranging) close = false;
       inner.cutAway(eye, close);
       front.cutAway(frontEye.set(eye.x, eye.y, eye.z - at), close);
-      if (this.arranging && loft) loft.visible = false;
+      if (this.arranging === 'ground' && loft) loft.visible = false;
       if (this.arranging || (!close && (eye.z < between) !== (G.player.pos.z < between))) {
         inner.showSide('front', false);
         front.showSide('back', false);
