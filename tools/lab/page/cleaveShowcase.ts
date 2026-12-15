@@ -125,6 +125,10 @@ export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report
   try {
     if (options.plain) {
       setScreenShake(false);
+      if (options.encounter === 'study') {
+        const { study } = await import('./cleaveStudy');
+        return { ...await study(lab, options), audio: '' };
+      }
       return { ...await fight(lab, options, end, async () => {}), audio: '' };
     }
     const result = await fight(lab, options, end, advance);

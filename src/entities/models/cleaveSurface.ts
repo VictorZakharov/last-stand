@@ -191,7 +191,7 @@ function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motio
     const fall = clamp((old.end.y - end.y) / Math.max(0.001, end.distanceTo(old.end)), 0, 1);
     // The short grip follows the contact guide. Ease off as the head
     // meets resistance so the wrist can't race on through a moving arm.
-    const drive = anchor?.landed ? 0.1 + 0.9 * smooth(clamp((anchor.beat - 1) / 0.18, 0, 1)) : 1;
+    const drive = anchor?.landed && !anchor.stroke ? 0.1 + 0.9 * smooth(clamp((anchor.beat - 1) / 0.18, 0, 1)) : 1;
     const effort = supported ? 2.15 + 2.6 * fall : anchor ? drive * (2.55 + 0.45 * fall) : 0.81 + 0.13 * fall;
     const scale = Math.max(next.distanceTo(old.palm) / (dt * load.handSpeed * effort),
       end.distanceTo(old.end) / (dt * load.swingSpeed * effort));
@@ -232,7 +232,7 @@ export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat,
   base.copy(q).invert();
   // A disappearing or changing target releases the previous deflection
   // over several frames. The authored swing keeps advancing underneath.
-  if (previous && time >= previous.time && time - previous.time < 0.06) {
+  if (!anchor?.stroke && previous && time >= previous.time && time - previous.time < 0.06) {
     const rate = mesh.name === 'Maul' ? 9 : mesh.name === 'Sword' ? 13 : 15;
     delta.copy(previous.correction).rotateTowards(identity, rate * dt).slerp(identity, 1 - fraction);
     q.premultiply(delta);

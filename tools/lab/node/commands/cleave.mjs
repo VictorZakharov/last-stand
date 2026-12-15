@@ -16,8 +16,8 @@ export default {
     metrics: { kind: 'switch', help: 'measure the live showcase with no picture readback or audio' },
     physics: { kind: 'switch', help: 'inspect both hands, support, energy and impulses in the dual Sword showcase' },
     legacy: { kind: 'switch', help: 'replay the dual Sword showcase with the previous keyed controller' },
-    encounter: { kind: 'choice', choices: ['corner', 'miss', 'brute', 'husk'], usage: 'corner|miss|brute|husk',
-      help: 'paired Sword or Axe showcase at right angles or with a matched opener, --receive --encounter brute for a slam' },
+    encounter: { kind: 'choice', choices: ['corner', 'miss', 'brute', 'husk', 'study'], usage: 'corner|miss|brute|husk|study',
+      help: 'paired Sword or Axe comparison, brute for a slam, study for one isolated Sword cut in three views' },
     pictures: { kind: 'switch', help: 'show each strike close up and in the game' },
     sequence: { kind: 'switch', help: 'hold dual through a cancelled chase and Maul through two full combos' },
     showcase: { kind: 'switch', help: 'record a fight at 30 fps, --weapon Sword, Axe, Greataxe, Mace or Maul. Add --gear oneHanded for a lone Sword. --pictures samples instead' },
@@ -41,6 +41,7 @@ export default {
       && (options.physics || options.legacy || options.turns || options.encounter === 'corner')) {
       throw new Error('the one-handed Sword showcase takes a single encounter, without paired options');
     }
+    if (options.encounter === 'study' && options.gear !== 'oneHanded') throw new Error('use --gear oneHanded for the Sword study');
     if (options.physics || options.legacy || options.encounter) {
       const axe = options.weapon === 'Axe' && options.encounter === 'corner' && !options.physics && !options.legacy;
       if (!options.showcase || ((options.weapon ?? 'Sword') !== 'Sword' && !axe) || options.links) {
@@ -60,7 +61,7 @@ export default {
       links: Boolean(options.links),
       quarter: Boolean(options.quarter),
       gameview: Boolean(options.gameview),
-      plain: Boolean(options.plain || options.metrics),
+      plain: Boolean(options.plain || options.metrics || options.encounter === 'study'),
       metrics: Boolean(options.metrics),
       receive: Boolean(options.receive),
       sequence: Boolean(options.sequence || (options.film && !options.links)),
@@ -86,8 +87,11 @@ export default {
         if (result.audio) writeFileSync(join(dir, side.filePrefix + 'fight.wav'), Buffer.from(result.audio, 'base64'));
         for (const moment of result.moments) {
           if (!/^\d{4}$/.test(moment.label)) throw new Error('invalid film frame');
-          const data = moment.tiles[0].png.split(',')[1];
-          writeFileSync(join(dir, side.filePrefix + moment.label + '.jpg'), Buffer.from(data, 'base64'));
+          for (const [i, tile] of moment.tiles.entries()) {
+            const prefix = options.encounter === 'study' ? ['', 'side-', 'front-'][i] : '';
+            writeFileSync(join(dir, side.filePrefix + prefix + moment.label + '.jpg'), Buffer.from(tile.png.split(',')[1], 'base64'));
+            if (options.encounter !== 'study') break;
+          }
         }
       }
       return results.map(([, result]) => result.text).join('\n') + '\nFrames in ' + dir;

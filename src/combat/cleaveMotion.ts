@@ -2,6 +2,7 @@
 // the edge and the hit. The attacker alone fits the travel to the ground.
 import { CLEAVE } from '../data/balance';
 import type { CutBody } from './cleaveProfile';
+import type { StrokeFrame } from './swordStroke';
 import type { Joints } from '../entities/models/rig';
 import { PUSH, BRAKE } from '../entities/movement';
 import { clamp, smooth } from '../util';
@@ -35,6 +36,8 @@ export interface CleaveBeat {
   /** Signed seconds to the centre key and lengths of the two halves. */
   timing?: { until: number; wind: number; out: number; lead: number; pass?: number };
   response?: { pair?: PairResponse; singleHit?: boolean };
+  stroke?: StrokeFrame;
+  partner?: Joints;
   pivot?: CleavePivot;
   /** Close paired turn, from leaving the old foe through the next hit at 1. */
   sweep?: { side: number; t: number; tight?: boolean };

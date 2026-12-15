@@ -8,6 +8,8 @@ import type { Blade } from '../types';
 import { clamp } from '../util';
 import { partsOf, type CutBody } from './cleaveProfile';
 import { SurfacePass, type Strike } from './cleaveSlice';
+import { SwordContact } from './swordContact';
+import type { SwordStroke } from './swordStroke';
 
 export interface Contact extends Strike {
   name: string;
@@ -59,18 +61,35 @@ export class BladePass {
   private bodies = new Map<Enemy, Target>();
   private struck = new Set<Enemy>();
   private beat = 0;
+  private guide?: SwordContact;
+  get pressure() { return this.guide?.seconds ?? 0; }
   readonly contacts: Contact[] = [];
 
   private readonly single: boolean;
   constructor(single = false) { this.single = single; }
 
-  advance(blades: readonly Blade[], beat: number, foes: Enemy[], active: number[], allowed: (e: Enemy) => boolean): void {
+  advance(blades: readonly Blade[], beat: number, foes: Enemy[], active: number[], allowed: (e: Enemy) => boolean,
+    stroke?: { plan: SwordStroke; foe: Enemy; time: number; yaw: number }): void {
     const edges = blades.map(edgeOf);
     this.contacts.length = 0;
     const at = (k: number) => clamp((k - this.beat) / Math.max(1e-6, beat - this.beat), 0, 1);
     const lo = at(0.72), hi = at(1.42);
     for (const foe of foes) {
       if (!foe.alive || foe.spawning || foe.buried || foe.ally || this.struck.has(foe)) continue;
+      if (stroke?.foe === foe && foe.hasRig && foe.model.joints && edges[0]?.name === 'Sword') {
+        const { a, b } = edges[0].parts[0];
+        syncCrowdUnder(foe.model.root);
+        const activeNow = active.includes(0) && hi > lo && allowed(foe);
+        const hit = (this.guide ??= new SwordContact()).advance(stroke.plan,
+          { time: stroke.time, yaw: stroke.yaw, a, b, links: silhouette(foe.model.joints) }, activeNow);
+        if (hit) {
+          this.contacts.push({ ...hit, foe, name: 'Sword', hand: 0, posed: true,
+            point: new Vec3(hit.point.x, hit.point.y, hit.point.z),
+            direction: new Vec3(hit.direction.x, hit.direction.y, hit.direction.z).normalize() });
+          this.struck.add(foe);
+        }
+        continue;
+      }
       const y = foe.worldY;
       const body = { x: foe.pos.x, y, z: foe.pos.z, height: (foe.duckedTop ?? y + foe.height) - y, r: foe.radius };
       const target: Target = this.bodies.get(foe) ?? { body, paths: [] };

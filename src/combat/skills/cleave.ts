@@ -2,6 +2,7 @@
 import { warBurst, warCharge } from '../../fx/warriorLight';
 import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
+import { SwordStroke } from '../swordStroke';
 import { CLEAVE, CLEAVE_STAGGER, POISE, PVP } from '../../data/balance';
 import { BRAKE, stepVelocity } from '../../entities/movement';
 import { chooseMove, swordChain, cleaveBeat, finishOf, maceContact, stride, strideSpeed, sweepTime, PAIR_PREVIEW, type CleaveBeat, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
@@ -41,6 +42,8 @@ interface Swing {
   impact?: Impact;
   releasing?: boolean;
   response?: CleaveBeat['response'];
+  stroke?: SwordStroke;
+  yielding?: boolean;
   path?: SwingPath;
   crossing?: SwingPath;
   confirmed?: boolean;
@@ -404,7 +407,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
       if (turn) turn.step = undefined;
       if (turn?.speed) rotateInto(p, 0, G.dt);
       if (continuing && foe?.alive && (next === foe || (!swing.landed && angleBetween(aim, bearing(p, foe.pos)) < STEP_CONE))) {
-        swordRoom(p, foe, goal, c.fireAt - c.t);
+        if (!swing.stroke) swordRoom(p, foe, goal, c.fireAt - c.t);
       }
       return;
     }
@@ -424,6 +427,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
       swing.track = undefined;
       swing.refit = c.motion?.style === 'dual';
     }
+    if (foe !== swing.foe) swing.stroke = undefined;
     swing.foe = foe;
     swing.steered = false;
   }
@@ -464,6 +468,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   }
   // If a foe closes all the way to the chest, give the next
   // windup a short settling step. Never counter a movement input.
+  if (swing.stroke && foe === swing.foe && !c.fired && gapTo(p, foe) < 1.62) return;
   if (!c.fired && swordRoom(p, foe, goal, c.fireAt - c.t)) return;
   const maul = p.gear.weapon === 'Maul';
   const mace = p.gear.weapon === 'Mace' && p.weaponStyle !== 'dual';
@@ -624,7 +629,16 @@ function sampleCut(player: Player): boolean {
   }
   const active = ready && crossed ? dual && c.form === DRIVE ? [hand, 1 - hand] : [hand] : [];
   pass.advance(blades ?? [], beat, nearby, active, e =>
-    angleBetween(bearing(player, e.pos), mid) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85));
+    angleBetween(bearing(player, e.pos), mid) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85),
+    swing.stroke && swing.foe ? { plan: swing.stroke, foe: swing.foe, time: c.t - (c.run ?? 0), yaw: player.facing } : undefined);
+  // The planted defender begins to give under the moving edge.
+  // This first shoulder response spends neither health nor poise.
+  const body = swing.foe;
+  if (swing.stroke && !swing.yielding && pass.pressure >= 0.012 && body?.alive && !body.invulnerable && !body.frozen) {
+    swing.yielding = true;
+    body.reel(0.14, swingWay(p, body.pos, swing.side, 0.85, 0.6),
+      { at: G.time, hold: 0, down: false, rise: -0.55 }, null);
+  }
   nearby.length = 0;
   return pass.contacts.length > 0 || (!c.fired && c.t >= c.fireAt && ready && crossed);
 }
@@ -700,7 +714,11 @@ const skill: InstantSkill = {
       // following it round, let the opposite arm come through below it.
       if (step?.foe === foe && step.sweepAt !== undefined && swords(player)) motion.side = passSide(player, step);
     }
-    swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track });
+    const stroke = !player.eyes && player.gear.weapon === 'Sword' && motion.style === 'single'
+      && form === OPEN && motion.cut === 'hew' && foe?.def.model === 'brute' && foe.hasRig
+      && gapTo(player, foe) >= 1.03 && gapTo(player, foe) <= 1.62
+      ? new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gapTo(player, foe)) : undefined;
+    swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track, stroke });
     // After a missed turn the short head needs a full windup over
     // the approaching step. A linked return already has that lead.
     const gather = foe && !retreat && motion.style !== 'dual' && player.gear.weapon === 'Mace'
@@ -739,6 +757,13 @@ const skill: InstantSkill = {
         action.cleave.releasing = swing?.releasing;
         if (swing && player.gear.weapon === 'Sword' && c.motion.style === 'single') {
           action.cleave.response = swing.response = {};
+          action.cleave.stroke = swing.stroke?.at(c.t - run);
+          if (swing.stroke && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
+          if (swing.stroke && swing.pass?.pressure) {
+            const load = Math.min(1, swing.pass.pressure / 0.055);
+            const fade = clamp((1.62 - action.cleave.beat) / 0.32, 0, 1);
+            action.cleave.resistance = load * fade * 0.48;
+          }
         } else if (swing && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword') {
           action.cleave.response = swing.response ??= {};
         }
@@ -746,7 +771,9 @@ const skill: InstantSkill = {
         queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
         const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally);
         action.cleave.neighbours = witnesses.flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
-        action.cleave.bodies = witnesses
+        // During the close opener resolve against the posed rig. The
+        // navigation capsule extends well past the lower chest.
+        action.cleave.bodies = witnesses.filter(e => !action.cleave?.stroke || e !== swing?.foe)
           .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
         nearby.length = 0;
         const turn = turns.get(player);
@@ -847,7 +874,7 @@ const skill: InstantSkill = {
     }
     const wind = c.t - (c.run ?? 0);
     const foe = swing.foe;
-    if (foe && wind > 0 && c.fireAt - c.t < 0.16 && c.fireAt > c.t && gapTo(player, foe) <= (def as Def).range
+    if (foe && !swing.stroke && wind > 0 && c.fireAt - c.t < 0.16 && c.fireAt > c.t && gapTo(player, foe) <= (def as Def).range
         && lineClear(player.pos.x, player.pos.z, foe.pos.x, foe.pos.z, 0, 0.85)) {
       foe.anticipate(player.pos.x, player.pos.z);
     }
@@ -932,7 +959,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           // shoulder before the next cut starts across the chest.
           const budget = active ? Math.max(0, active.dur - active.t) * (chop ? 0.24 : 0.28) : 0;
           const catchTime = edge && edge.slice >= 0.045 ? (edge.impact ? 0.6 : 0.22) : 1;
-          impact.hold = Math.min(budget, catchTime * pause * (chop ? Math.min(1, resistance) : resistance));
+          impact.hold = stroke?.stroke ? 0 : Math.min(budget, catchTime * pause * (chop ? Math.min(1, resistance) : resistance));
         }
         if (e.alive && !e.meter && !e.standIn && !e.boss && !e.def.dummy) {
           const windup = e.action;
@@ -949,7 +976,8 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           // before the slower hip response takes over.
           const drop = chop && edge?.name === 'Mace'
             ? 0.3 * Math.max(0, -edge.direction.y) * Math.min(1, edge.impact / 0.09) : 0;
-          e.reel(weight * (give + drop), way, response, e.action ? null : windup);
+          const giveLeft = stroke?.yielding && stroke.foe === e ? 0.14 : 0;
+          e.reel(weight * (give + drop) - giveLeft, way, response, e.action ? null : windup);
         }
       }
       const contact = edge?.point ?? (mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined);

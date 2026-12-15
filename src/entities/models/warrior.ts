@@ -19,6 +19,7 @@ import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
+import { meetStroke } from './swordPose';
 import { clearMace, meetMace } from './macePose';
 import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
 import { silhouette } from './cleaveBody';
@@ -1330,7 +1331,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let tailName = '', tailT = 0;
   yield;
   // (whether the fade under way is a two-hander's way back to its guard out of a move, placed by the weapon)
-  let backOut = false;
+  let backOut = false, recoveringSword = false;
   yield;
   // (the foe an overhead blow comes down on this frame, `AnimState.strike`)
   let strikeOn: Struck | null = null;
@@ -3252,6 +3253,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     else if (ended && !inTail) { fade.cut(lastName === 'spin' ? SPIN_BACK : 0.3, legsFade); if (!fp && two) backFrom(); }
     wasPair = pair;
     if (raw) backOut = false;
+    if (raw || fp || st.dead >= 0) recoveringSword = !!raw?.cleave?.stroke;
     // (through the eyes a move goes on from where the last ended, its hands seen the whole way; a dual wielder's cut,
     // a third of a second, from its rest sooner: faded in 0.14 s, it was still fading as the blow came, and an axe's
     // and a mace's arc kinked 35 degrees in a frame. Its other hand goes back to its rest from where its own cut left
@@ -3914,16 +3916,26 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       // When the crossed blades pass, let each forearm carry its own roll.
       const align = offHeld || held?.group.name === 'Mace' ? 0
         : smooth(ramp(a.cleave.beat, 0.35, 0.92)) * (1 - smooth(ramp(a.cleave.beat, 1.2, 1.75)));
-      if (!a.cleave.surface && (!a.cleave.bodies?.length || a.cleave.neighbours?.length)) {
+      const stroke = a.cleave.stroke;
+      if (!stroke && !a.cleave.surface && (!a.cleave.bodies?.length || a.cleave.neighbours?.length)) {
         if (held) weigh(j, cutR, held.group.name, t);
         if (offHeld) weigh(j, cutL, offHeld.group.name, t, true);
       }
       if (a.cleave.surface) meetMace(j, a.cleave, cutR);
       if (a.cleave.bodies) {
-        if (held && (offHeld || (singleSword && a.cleave.neighbours?.length))) drawIn(j, cutR, held.group.name, a.cleave.bodies);
+        if (held && !stroke && (offHeld || (singleSword && a.cleave.neighbours?.length))) drawIn(j, cutR, held.group.name, a.cleave.bodies);
         if (offHeld) drawIn(j, cutL, offHeld.group.name, a.cleave.bodies);
       }
-      holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
+      if (stroke) {
+        const { x, y, z, tx, ty, tz } = stroke;
+        root.updateMatrixWorld(true);
+        cutR.at.set(x, y, z).multiplyScalar(1 / root.scale.x);
+        root.localToWorld(cutR.at);
+        cutR.dir.set(tx - x, ty - y, tz - z).transformDirection(root.matrixWorld);
+        meetStroke(j, cutR, a.cleave);
+        cutR.flat.set(0.82, 0.57, 0).transformDirection(root.matrixWorld);
+        holdInWorld(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
+      } else holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
       if (offHeld) holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, 1, cutL.flat, align);
     }
     // (a two-hander's way back to its guard out of a move, placed by the weapon: its grip and way eased from where the
@@ -3934,6 +3946,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (backing) weaponNow(GUARD_AT, GUARD_TURN, GUARD_POLE);
     if (st.dead < 0) fade.apply(dt); else fade.reset();
     if (backOut && fade.weight === 0) backOut = false;
+    if (recoveringSword && !raw && held?.group.name === 'Sword') {
+      // A joint fade alone swings the point straight back through
+      // the target. Bring the guard up on our own side of the gap.
+      const k = Math.sin(Math.PI * fade.weight ** 0.78) ** 2;
+      if (!fade.weight) recoveringSword = false;
+      else {
+        grip.updateWorldMatrix(true, false);
+        const pull = cutR.at.set(0, 0, -1).transformDirection(root.matrixWorld);
+        cutR.dir.set(0, 1, 0).transformDirection(grip.matrixWorld);
+        cutR.dir.y += 0.78 * k;
+        cutR.dir.addScaledVector(pull, 0.36 * k).normalize();
+        const at = grip.getWorldPosition(_hw1).addScaledVector(pull, k * 0.12);
+        holdInWorld(ARM_R, at, cutR.dir, cutR.pole, 1);
+      }
+    }
     if (backing && backOut) {
       backToGuard(fade.weight);
       // (and lifted out of whatever it would swing into on the way, a pillar it stopped on: turned back to the guard
@@ -4915,8 +4942,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const pass = a.cleave.sweep;
         const fold = pass?.tight && pass.t > 0.96;
         if (held && !two) {
-          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, a.cleave.surface ? a.cleave : undefined);
-          if (!fixed) closeBodies = { neighbours, bodies, dt, sword: singleSword ? a.cleave.response : undefined };
+          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, a.cleave.surface || a.cleave.stroke ? a.cleave : undefined);
+          // The guided cut already sweeps against the moving rig at
+          // 240 Hz. A second sweep against the last render's pose
+          // caught the point on a shoulder that had already turned.
+          if (!fixed) closeBodies = { neighbours, bodies, dt, sword: singleSword && !a.cleave.stroke ? a.cleave.response : undefined };
         }
         if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold);
         if (!two) finishPose(true);

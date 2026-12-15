@@ -2,6 +2,38 @@ import type { CleaveBeat } from '../../combat/cleaveMotion';
 import type { CutGrip } from './cleavePose';
 import { curve, type Keys } from './motion';
 import type { Joints } from './rig';
+import { Vec3 } from '../../engine/api/index.ts';
+import { syncCrowdUnder } from '../../engine/crowd';
+import { nearestLink, silhouette } from './cleaveBody';
+import { clamp, smooth } from '../../util';
+
+// Fit grip depth to the posed volume before solving the elbow.
+// The far side of the actor cannot pull a missed swing back.
+export function meetStroke(j: Joints, grip: CutGrip, frame: CleaveBeat) {
+  const { partner, beat } = frame;
+  if (!partner || beat < 0.8 || beat > 1.35) return;
+  syncCrowdUnder(partner.root);
+  const forward = new Vec3(0, 0, 1).transformDirection(j.root.matrixWorld);
+  const p = new Vec3(), q = new Vec3();
+  const tip = grip.at.clone().addScaledVector(grip.dir, 1.12 * j.root.scale.x);
+  const links = silhouette(partner);
+  let dz = 0;
+  for (let i = 0; i < 3; i++) {
+    let gap = Infinity, dot = 0;
+    for (const link of links) {
+      nearestLink(grip.at, tip, link, p, q);
+      const d = p.distanceTo(q) - link.r - 0.022;
+      if (d >= gap) continue;
+      gap = d;
+      dot = q.sub(p).normalize().dot(forward);
+    }
+    if (dot < 0.5) break;
+    const delta = clamp((gap - 0.016) / dot, -0.14 - dz, 0.10 - dz);
+    dz += delta;
+    tip.addScaledVector(forward, delta);
+  }
+  grip.at.addScaledVector(forward, dz * smooth(clamp(Math.min((beat - 0.8) / 0.12, (1.35 - beat) / 0.16), 0, 1)));
+}
 
 // A single sword and a free hand. Carry the low exit of the first cut
 // into the return and take the return up over the shoulder. Keys span
@@ -37,6 +69,29 @@ const tracks: Keys[] = phrase[0].slice(1).map((_, i) => phrase.map(k => [k[0], k
 
 export function swordPose(j: Joints, frame: CleaveBeat, speed: number, grip: CutGrip) {
   const { move, beat } = frame;
+  const s = frame.stroke;
+  if (s) {
+    const plant = 1 - 0.62 * speed;
+    // Let the loaded hip start back under the shoulder before the
+    // release. The other arm opens as the hand passes the centre.
+    const hip = (s.turn * 0.34 + 0.15 * Math.sin(Math.PI * (beat - 0.36))) * plant;
+    j.hips.rotation.y += hip;
+    j.spine.rotation.y += s.turn * 0.25;
+    j.chest.rotation.y += s.turn * 0.41;
+    j.spine.rotation.x += s.fold;
+    j.chest.rotation.z += s.bank;
+    j.neck.rotation.x -= s.fold * 0.64;
+    j.neck.rotation.y -= (hip + s.turn * 0.66) * 0.78;
+    j.body.position.x += s.shift * plant;
+    j.body.position.y -= s.sink * plant;
+    const close = smooth(clamp((beat - 0.52) / 0.45, 0, 1)) * smooth(clamp((1.74 - beat) / 0.54, 0, 1));
+    j.body.position.z += (s.lead - 0.115 * close) * plant;
+    j.shoulderL.rotation.x = s.arm;
+    j.shoulderL.rotation.z = 0.56 + 0.23 * s.turn;
+    j.elbowL.rotation.x = -0.76 + 0.32 * s.arm;
+    grip.pole.set(-0.75, -1, -0.32);
+    return;
+  }
   const down = move.cut === 'overhead';
   const t = beat + (down ? 4 : move.side < 0 ? 2 : 0);
   const at = (n: number, lead = 0) => curve(tracks[n], t + lead);

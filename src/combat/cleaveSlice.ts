@@ -14,6 +14,7 @@ export interface Strike {
   slice: number;
   /** Net motion along the single sword's edge while on the target. */
   draw?: number;
+  duration?: number;
   impact: number;
 }
 

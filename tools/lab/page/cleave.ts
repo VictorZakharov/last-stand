@@ -24,7 +24,7 @@ export interface CleaveOptions {
   quarter: boolean;
   physics?: boolean;
   legacy?: boolean;
-  encounter?: 'corner' | 'miss' | 'brute' | 'husk';
+  encounter?: 'corner' | 'miss' | 'brute' | 'husk' | 'study';
   gameview?: boolean;
   plain?: boolean;
   receive?: boolean;
