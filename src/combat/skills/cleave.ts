@@ -444,11 +444,13 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   // If a foe closes all the way to the chest, give the next
   // windup a short settling step. Never counter a movement input.
   const maul = p.gear.weapon === 'Maul';
-  const space = maul ? 1.5 : p.gear.twoHanded ? 1.26 : p.gear.weapon === 'Axe' ? (p.weaponStyle === 'dual' ? 1.16 : 0.95) : 0;
+  const mace = p.gear.weapon === 'Mace' && p.weaponStyle !== 'dual';
+  const space = maul ? 1.5 : mace ? 1.08 : p.gear.twoHanded ? 1.26
+    : p.gear.weapon === 'Axe' ? (p.weaponStyle === 'dual' ? 1.16 : 0.95) : 0;
   const short = space - gapTo(p, foe);
   // The Brute can walk through the checked head during recovery.
   // Give ground after contact before folding the elbows past it.
-  if (short > 0 && (!c.fired || maul) && !p.rooted && !p.dash && goal.lengthSq() < 0.001) {
+  if (short > 0 && (!c.fired || maul || mace) && !p.rooted && !p.dash && goal.lengthSq() < 0.001) {
     const ease = clamp((c.fired ? c.t - c.fireAt : c.fireAt - c.t) / 0.13, 0, 1);
     const back = Math.min(3.6, short * 7) * ease;
     goal.set(-x * back, 0, -z * back);
@@ -902,7 +904,12 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           const weight = (heavy ? 1 : maul || mace ? 0.87 : paired ? 0.68 : 0.76) * (0.88 + 0.22 * pressure);
           const way = (edge && blow?.dir) ?? swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
           const response = edge ? { ...impact, height: blow?.at, rise: edge.direction.y } : impact;
-          e.reel(weight * give, way, response, e.action ? null : windup);
+          // On a steep Mace contact the horizontal direction alone can
+          // vanish. Let the shoulders absorb the measured downward motion
+          // before the slower hip response takes over.
+          const drop = chop && edge?.name === 'Mace'
+            ? 0.3 * Math.max(0, -edge.direction.y) * Math.min(1, edge.impact / 0.09) : 0;
+          e.reel(weight * (give + drop), way, response, e.action ? null : windup);
         }
       }
       const contact = edge?.point ?? (mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined);

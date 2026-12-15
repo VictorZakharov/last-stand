@@ -4908,13 +4908,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
       if (a.cleave.bodies) {
         const { neighbours = [], bodies } = a.cleave;
-        // The solo Mace already tracks a specific point on the
-        // target with meetMace and clearMace. Keep that anchor.
-        const fixed = a.cleave.surface || (bodies.length && !neighbours.length) ? bodies : undefined;
+        // A Mace tracks a specific point on the target. Let the arm
+        // pursue that point without bypassing load or the foe's limbs.
+        const fixed = bodies.length && !neighbours.length ? bodies : undefined;
         const pass = a.cleave.sweep;
         const fold = pass?.tight && pass.t > 0.96;
         if (held && !two) {
-          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold);
+          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, a.cleave.surface ? a.cleave : undefined);
           if (!fixed) closeBodies = { neighbours, bodies, dt };
         }
         if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold);

@@ -37,7 +37,7 @@ interface Target {
 // Sample the posed volumes when a heavy head is stopped by a
 // leaning actor before the navigation capsule. Use the same swept
 // contact, motion and payment gates for every sample.
-const checkLinks = (name: string) => name === 'Maul' || name === 'Axe' || name === 'Greataxe';
+const checkLinks = (name: string) => name === 'Mace' || name === 'Maul' || name === 'Axe' || name === 'Greataxe';
 function posed(foe: Enemy): CutBody[] {
   if (!foe.hasRig || !foe.model.joints) return [];
   syncCrowdUnder(foe.model.root);
@@ -92,7 +92,8 @@ export class BladePass {
         if (checkLinks(edge.name) && target.links && previous) for (const [i, link] of target.links.entries()) {
           if (!previous[i]) continue;
           // A distant limb cannot touch the head anywhere along this step.
-          const end = edge.parts[1], start = last.parts[1];
+          const head = edge.parts[0].kind === 'impact' ? 0 : 1;
+          const end = edge.parts[head], start = last.parts[head];
           const slot = i + 2 + hand * target.links.length;
           const margin = link.r + 0.55 + end.a.distanceTo(start.a);
           if (Math.hypot(end.a.x - link.x, end.a.y - link.y - link.r, end.a.z - link.z) > margin) {

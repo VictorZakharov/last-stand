@@ -1,6 +1,7 @@
 // Two passes in the Warrior rig. Let the elbow take up reach before
 // fitting the arm. Check the *fitted* prop again after wrist limits.
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
+import type { CleaveBeat } from '../../combat/cleaveMotion';
 import { closest, level, partsOf, type CutBody } from '../../combat/cleaveProfile';
 import { clamp, smooth } from '../../util';
 import { clampWrist, GRIPPED_FLEXION, shoulderExcess } from './anatomy';
@@ -173,7 +174,7 @@ function endpoints(j: Joints, mesh: Node, left: boolean, palm: Vec3, far: Vec3) 
   j.chest.worldToLocal((left ? j.handL : j.handR).getWorldPosition(palm));
   j.chest.worldToLocal(mesh.localToWorld(far.set(0, payloadOf(mesh.name).span, 0)));
 }
-function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: ArmLoad, vis: Quat, supported: boolean) {
+function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: ArmLoad, vis: Quat, supported: boolean, anchor?: CleaveBeat) {
   const sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
   const q = sh.quaternion, r = el.quaternion, h = hd.quaternion;
   saveShoulder.copy(q);
@@ -185,7 +186,10 @@ function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motio
     // Loading the hand against gravity costs more than allowing
     // the load to fall. The second arm can also drive the descent.
     const fall = clamp((old.end.y - end.y) / Math.max(0.001, end.distanceTo(old.end)), 0, 1);
-    const effort = supported ? 2.15 + 2.6 * fall : 0.81 + 0.13 * fall;
+    // The short grip follows the contact guide. Ease off as the head
+    // meets resistance so the wrist can't race on through a moving arm.
+    const drive = anchor?.landed ? 0.1 + 0.9 * smooth(clamp((anchor.beat - 1) / 0.18, 0, 1)) : 1;
+    const effort = supported ? 2.15 + 2.6 * fall : anchor ? drive * (2.55 + 0.45 * fall) : 0.81 + 0.13 * fall;
     const scale = Math.max(next.distanceTo(old.palm) / (dt * load.handSpeed * effort),
       end.distanceTo(old.end) / (dt * load.swingSpeed * effort));
     if (scale <= 1.002) break;
@@ -207,7 +211,7 @@ const carry = new WeakMap<Node, Motion & { name: string; correction: Quat; time:
 /** Correct residual overlap at the shoulder. This leaves the wrist,
  *  grip and weapon length intact. Do this before fitting
  *  the trailing hand on a two-handed weapon. */
-export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat, fixed?: CutBody[], left = false, fold = false) {
+export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat, fixed?: CutBody[], left = false, fold = false, anchor?: CleaveBeat) {
   const shoulder = left ? j.shoulderL : j.shoulderR;
   const elbow = left ? j.elbowL : j.elbowR;
   if (!partsOf(mesh.name).length) return;
@@ -219,7 +223,7 @@ export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat,
   const previous = last?.name === mesh.name ? last : undefined;
   let fraction = 1;
   if (!fixed && previous && dt > 0 && time > previous.time && time - previous.time < 0.06) {
-    fraction = limitReach(j, mesh, left, dt, previous, arm.load, vis, supported);
+    fraction = limitReach(j, mesh, left, dt, previous, arm.load, vis, supported, anchor);
   }
   if (!fixed) project(q, left, limit);
   base.copy(q).invert();
