@@ -22,6 +22,12 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
   in world space, from the first guard through the release. The old guard started 5° apart and the five-hit
   chain spent 57% of the quarter-speed run under 30°. Count both the total time and longest stretch below
   that angle. A brief crossing is fine. The canary holds the swords parallel for seven game frames.
+  With `--physics`, the three-foe `--turns` and `--encounter corner` showcases count the first paid
+  hand per cast (a sweep can hit two bodies). Check that it changes on each handoff, with at least
+  10 cm of independent tip travel in the moving chest's frame over the 100 ms before the other hand
+  lands. The last hit needs no new windup. Film through release and check both grips below the
+  shoulders with both points down throughout the last 200 ms. The canaries repeat a hand, freeze
+  the waiting tip and leave one point up.
 - `cleaveInputs.ts`, `cleaveShowcase.ts`: `lab cleave --showcase --weapon Sword` records actual held input against a live
   pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
   aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh

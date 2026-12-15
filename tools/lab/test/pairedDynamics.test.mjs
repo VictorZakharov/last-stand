@@ -57,6 +57,29 @@ test('an interruption releases the drive, and a redirected goal must brake the m
   assert.ok(hand.q < -0.35);
 });
 
+test('on release gravity lowers both hands, the points lag and a flinch gives up the pose', () => {
+  const grip = () => ({ at: { x: 0, y: -0.38, z: 0.18 }, dir: { x: 0, y: -0.6, z: 0.8 } });
+  for (const hz of [60, 240]) {
+    const p = new PairedDynamics();
+    p.hands[1].pitch.goal = 1.2;
+    p.advance(1 / hz, 2);
+    p.coast(1 / hz, false, true);
+    const [right, left] = p.hands;
+    assert.ok(right.y.v < 0 && right.y.v === left.y.v);
+    assert.ok(right.pitch.v < left.pitch.v && left.pitch.v < 0);
+    for (let i = 1; i < hz * 0.4; i++) p.coast(1 / hz, false, true);
+    const lowered = grip();
+    p.settle(grip(), lowered);
+    assert.equal(lowered.at.y, -0.38);
+    assert.ok(lowered.dir.y > -0.6);
+    p.coast(1 / hz, true);
+    p.coast(1 / hz, false, true);
+    const fresh = grip();
+    p.settle(fresh, grip());
+    assert.deepEqual(fresh, grip());
+  }
+});
+
 test('the same moving reference at both clocks reaches the same part of the arc', () => {
   function arc(hz) {
     const p = new PairedDynamics();

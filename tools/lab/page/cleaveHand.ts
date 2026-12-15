@@ -20,6 +20,26 @@ export function handMotion(points: HandPoint[], factor: number) {
   return { peak, accel, still, spike, ok: peak > 1 && peak < 65 && still < 0.10 && accel < 4000 };
 }
 
+/** Each paid cast counts once, even if its arc met several enemies.
+ *  The other tip has to travel relative to the chest as the other
+ *  lands. A moving camera or a turn in place buys no preparation. */
+export function exchangeOf(hits: { hand: number; preparation: number }[]) {
+  const sequence = hits.map(h => h.hand ? 'L' : 'R').join('');
+  const passes = hits.slice(0, -1);
+  const ok = passes.length >= 5 && passes.every((h, i) =>
+    h.hand !== hits[i + 1].hand && h.preparation >= 0.10 && Number.isFinite(h.preparation));
+  return { sequence, ok };
+}
+
+/** Shoulder above the fist in metres, pitch as the world Y component
+ *  of a unit vector. Judge both sides for the entire last 200 ms. */
+export function settledPair(rest: { drop: number; pitch: number }[][], factor: number) {
+  const count = 12 * factor;
+  const tail = rest.slice(-count);
+  return tail.length === count && tail.every(frame => frame.length === 2 &&
+    frame.every(h => h.drop > 0.30 && h.pitch < -0.18));
+}
+
 // Crossings can briefly line up. Count a hold in game time across
 // action boundaries, and catch repeated short spells of mirroring too.
 export function spreadOf(degrees: number[], factor: number) {

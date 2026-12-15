@@ -5,7 +5,7 @@ import type { LegIK } from '../../../src/entities/models/ik';
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi';
 import type { Lab } from './lab';
-import { handMotion, spreadOf } from './cleaveHand';
+import { exchangeOf, handMotion, settledPair, spreadOf } from './cleaveHand';
 
 /** The cast tip changes sides mid-combo. Read the actual grip axes
  *  instead, even in guard, between attacks and during recovery. */
@@ -14,12 +14,19 @@ export function watchSwords(lab: Lab, factor: number) {
   if (!grips || !lab.model.offTip || grips.length < 2) throw new Error('missing paired grips');
   const axes = grips.slice(0, 2);
   const degrees: number[] = [];
+  const shoulders = [lab.joints.shoulderR, lab.joints.shoulderL];
+  const rest: { drop: number; pitch: number }[][] = [];
   function sample() {
     const [a, b] = axes.map(g => {
       g.updateWorldMatrix(true, false);
       return new Vec3(0, 1, 0).transformDirection(g.matrixWorld);
     });
     degrees.push(Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180 / Math.PI);
+    if (lab.model.swung?.length) rest.length = 0;
+    else rest.push(axes.map((g, n) => ({
+      drop: shoulders[n].getWorldPosition(new Vec3()).y - g.getWorldPosition(new Vec3()).y,
+      pitch: (n ? b : a).y,
+    })));
   }
   function report(lines: string[], problems: string[], canary: boolean, legacy = false) {
     const { ok, share, seconds, start } = spreadOf(degrees, factor);
@@ -42,7 +49,7 @@ export function watchSwords(lab: Lab, factor: number) {
       if (spreadOf(locked, factor).ok) problems.push('missed parallel swords');
     }
   }
-  return { sample, report };
+  return { sample, report, rest };
 }
 
 /** One run on one rig. The lab can replay the keyed version with the
@@ -55,6 +62,8 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
   const swords = watchSwords(lab, factor);
   const paths: Vec3[][] = [[], []], recent: Vec3[][] = [[], []];
   const centre = new Vec3(), speed = [0, 0];
+  const chest: Vec3[][] = [[], []];
+  const contacts: { hand: number; preparation: number }[] = [];
   const readings: string[] = [], impulses: string[] = [];
   let maxEnergy = 0, maxYaw = 0, travel = 0, supported = 0, count = 0, lost = 0;
   let previous = 0, step = 0, begin = 0, worst = 0, hit = '', lastHit = -Infinity;
@@ -62,7 +71,7 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
   let worstFrame = 0;
   const colour = ['#ffd473', '#74ebff'];
 
-  function sample(i: number, paid: number) {
+  function sample(i: number, paid: number, first: boolean) {
     swords.sample();
     const blades = lab.model.swung;
     if (blades?.length !== 2) {
@@ -85,6 +94,8 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
     travel = Math.max(travel, Math.hypot(body.x, body.z));
     blades.forEach((blade, n) => {
       const p = blade.to.getWorldPosition(new Vec3());
+      chest[n].push(j.chest.worldToLocal(p.clone()));
+      if (chest[n].length > 6 * factor + 1) chest[n].shift();
       recent[n].push(p);
       if (recent[n].length > 5 * factor) recent[n].shift();
       const path = paths[n], q = j.root.worldToLocal(p.clone());
@@ -94,6 +105,11 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
     });
     const d = pair.dynamics;
     if (legacy || !d) return;
+    if (first) {
+      const other = chest[1 - d.lastSide];
+      const end = other[other.length - 1];
+      contacts.push({ hand: d.lastSide, preparation: Math.max(...other.map(p => p.distanceTo(end))) });
+    }
     const energy = d.energy, yaw = d.momentum;
     if (!Number.isFinite(energy + yaw)) faults.add('non-finite dynamics');
     if (!d.plants && d.groundImpulse) faults.add('ground impulse in flight');
@@ -126,7 +142,7 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
       readings.push(row);
       if (!ok) faults.add(row);
     });
-    for (const p of [...paths, ...recent]) p.length = 0;
+    for (const p of [...paths, ...recent, ...chest]) p.length = 0;
     step = 0;
   }
 
@@ -167,9 +183,24 @@ export function inspectPair(lab: Lab, factor: number, legacy: boolean) {
     ctx.restore();
   }
 
-  function report(lines: string[], problems: string[], paid: number, canary: boolean) {
+  function report(lines: string[], problems: string[], paid: number, canary: boolean, exchange: boolean) {
     finish();
     swords.report(lines, problems, canary, legacy);
+    if (exchange && !legacy) {
+      const { ok, sequence } = exchangeOf(contacts);
+      const passes = contacts.slice(0, -1).map(h => Math.round(100 * h.preparation));
+      const held = swords.rest.at(-1)?.map(h => Math.round(h.drop * 100) + 'cm/' + Math.round(Math.asin(h.pitch) * 180 / Math.PI) + '°');
+      lines.push('Exchange ' + sequence + ', next tip in chest frame (cm) ' + passes.join('/')
+        + ', final drop/pitch ' + held?.join(' '));
+      if (!ok) faults.add('repeated or unprepared hand ' + sequence);
+      if (!settledPair(swords.rest, factor)) faults.add('unsettled or raised finish');
+      if (canary) {
+        if (exchangeOf(contacts.map(h => ({ ...h, hand: 0 }))).ok ||
+          exchangeOf(contacts.map(h => ({ ...h, preparation: 0 }))).ok) faults.add('missed inactive spare arm');
+        const raised = swords.rest.map(([r, l]) => [r, { ...l, pitch: 0.3 }]);
+        if (settledPair(raised, factor)) faults.add('missed raised finish');
+      }
+    }
     if (!count || !readings.length || !supported || travel < 0.04) faults.add('unmeasured pair or stationary body');
     lines.push('Hands ' + (legacy ? 'keyed ' : 'driven ') + readings.join(' / '));
     lines.push('Physics centre offset ' + Math.round(travel * 100) + ' cm, support ' + supported + '/' + count);

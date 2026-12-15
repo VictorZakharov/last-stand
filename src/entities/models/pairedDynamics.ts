@@ -78,17 +78,21 @@ class Limb {
     this.pitch.goal = Math.asin(limit(dir.y, 1));
   }
 
-  apply(grip: Grip, ribs: number) {
+  apply(grip: Grip, ribs: number, reach = 1, angle = reach) {
     const { at, dir } = grip;
-    at.x = this.x.q;
-    at.y = this.y.q;
+    at.x += (this.x.q - at.x) * reach;
+    at.y += (this.y.q - at.y) * reach;
     // A curved goal traced through three independent drives can take
     // a shortcut inside the elbow's fold. Keep the palm off the chest.
-    at.z = Math.max(0.17, this.z.q);
-    const yaw = limit(this.yaw.q - ribs, 2.35), c = Math.cos(this.pitch.q);
-    dir.x = c * Math.sin(yaw);
-    dir.z = c * Math.cos(yaw);
-    dir.y = Math.sin(this.pitch.q);
+    at.z += (Math.max(0.17, this.z.q) - at.z) * reach;
+    let yaw = limit(this.yaw.q - ribs, 2.35), pitch = this.pitch.q;
+    if (angle < 1) {
+      yaw += (Math.atan2(dir.x, dir.z) - yaw) * (1 - angle);
+      pitch += (Math.asin(limit(dir.y, 1)) - pitch) * (1 - angle);
+    }
+    dir.x = Math.cos(pitch) * Math.sin(yaw);
+    dir.z = Math.cos(pitch) * Math.cos(yaw);
+    dir.y = Math.sin(pitch);
   }
 
   step(u: number, h: number, effort: number) {
@@ -120,6 +124,7 @@ export class PairedDynamics implements PairResponse {
   private ready = false;
   private hurt = Infinity;
   private rest = 0;
+  private lowering = false;
   steps = 0;
   plants = 0;
   effort = [1, 1];
@@ -163,21 +168,48 @@ export class PairedDynamics implements PairResponse {
 
   /** Keep the outgoing state while the hit animation has the rig. A
    *  prompt restart inherits residual motion, a fresh attack starts clean. */
-  coast(dt: number, interrupted: boolean) {
+  coast(dt: number, interrupted: boolean, release = false) {
     if (!this.ready || dt <= 0) return;
+    // Only the uninterrupted release owns the hands. Never resurrect
+    // an old swing on standing up, swapping gear or leaving a flinch.
+    this.lowering = release && !interrupted && (!this.rest || this.lowering);
     this.rest += dt;
     if (this.rest > 0.45) {
       this.ready = false;
       this.hurt = Infinity;
       return;
     }
-    const k = Math.exp(-dt * (interrupted ? 19 : 12));
+    const rate = interrupted ? 19 : 12;
+    const k = Math.exp(-dt * rate);
+    for (const m of this.axes) m.v *= k;
+    if (this.lowering) {
+      // Gravity under the same damping as the residual swing. Treat
+      // each point as a pendulum with a 44 cm effective radius.
+      const fall = 9.81 * (1 - k) / rate;
+      for (const hand of this.hands) {
+        hand.y.v -= fall;
+        hand.pitch.v -= fall * Math.cos(hand.pitch.q) / 0.44;
+      }
+    }
     for (const m of this.axes) {
-      m.v *= k;
       m.step(0, dt);
       m.goal = m.q;
       m.finish();
     }
+  }
+
+  /** Keep the departing velocities while the torso comes upright.
+   *  Catch the hands near the belt before taking the weight at the
+   *  wrists. The rig solves these positions before its pose fade. */
+  settle(right: Grip, left: Grip) {
+    if (!this.ready || !this.lowering || !this.rest) return;
+    const carry = (duration: number) => {
+      const u = Math.min(1, this.rest / duration);
+      return 1 - u * u * (3 - 2 * u);
+    };
+    const reach = carry(0.36), angle = carry(0.45);
+    this.hands[0].apply(right, this.ribs.q, reach, angle);
+    this.hands[1].apply(left, this.ribs.q, reach, angle);
   }
 
   advance(dt: number, plants: number, hurtAge = Infinity) {

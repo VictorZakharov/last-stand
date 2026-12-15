@@ -101,7 +101,7 @@ export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, control
 // Step the game's own sound graph with the film. Otherwise the live audio
 // clock advances while the GPU is read back and hits drift off their frames.
 export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report & { audio: string }> {
-  const rate = 48000, end = (options.weapon === 'Greataxe' ? 276 : 228) * (options.quarter ? 4 : 1);
+  const rate = 48000, end = (!options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Sword' ? 276 : 228) * (options.quarter ? 4 : 1);
   const scale = time.scale;
   const shake = screenShakeOn();
   const audio = new OfflineAudioContext(2, rate * end / 60, rate);
@@ -299,8 +299,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (miss && (contact || hits.length)) faults.set('whiff', 'paid damage on the intended miss');
     }
     paid += foes.filter((f, n) => f.life < lives[n]).length;
-    physics?.sample(i, paid);
     const first = contact && lastPaid !== active;
+    physics?.sample(i, paid, first);
     if (first) {
       lastPaid = active;
       if (active?.motion) drive?.contact(active.motion.side, options.canary);
@@ -464,7 +464,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   });
   if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
-  physics?.report(report, problems, paid, options.canary);
+  physics?.report(report, problems, paid, options.canary, !!reversal || corner);
   if (solo && !opener) problems.push('missing opener');
   if (corner) {
     const degrees = Math.round(Math.abs(turned) * 180 / Math.PI);

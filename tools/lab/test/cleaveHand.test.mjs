@@ -1,6 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handMotion, spreadOf } from '../page/cleaveHand.ts';
+import { exchangeOf, handMotion, settledPair, spreadOf } from '../page/cleaveHand.ts';
+
+test('a handoff needs both a change of hand and independent preparation', () => {
+  const hits = Array.from({ length: 6 }, (_, i) => ({ hand: i % 2, preparation: 0.25 }));
+  assert.deepEqual(exchangeOf(hits), { ok: true, sequence: 'RLRLRL' });
+  assert.equal(exchangeOf(hits.slice(0, 3)).ok, false);
+  hits[5].preparation = 0; // nothing to prepare after release
+  assert.equal(exchangeOf(hits).ok, true);
+  hits[1].preparation = 0;
+  assert.equal(exchangeOf(hits).ok, false);
+  hits[1] = hits[0];
+  assert.equal(exchangeOf(hits).ok, false);
+});
+
+test('both arms must stay down through the final fifth of a second', () => {
+  for (const factor of [1, 4]) {
+    const low = { drop: 0.48, pitch: -0.42 };
+    const frames = Array.from({ length: 12 * factor }, () => [low, low]);
+    assert.ok(settledPair(frames, factor));
+    assert.equal(settledPair(frames.slice(1), factor), false);
+    frames[0][1] = { drop: 0.49, pitch: 0.1 };
+    assert.equal(settledPair(frames, factor), false);
+    frames[0] = [{ drop: 0.05, pitch: -0.6 }, low];
+    assert.equal(settledPair(frames, factor), false);
+  }
+});
 
 test('one hand can stall independently at either clock', () => {
   for (const factor of [1, 4]) {

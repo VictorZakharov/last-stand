@@ -38,6 +38,7 @@ interface Swing {
   foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number;
   contact?: number; close?: number;
   impact?: Impact;
+  releasing?: boolean;
   response?: CleaveBeat['response'];
   path?: SwingPath;
   crossing?: SwingPath;
@@ -50,6 +51,11 @@ interface Swing {
   sweep?: { step: Step; start: number; phase: number };
 }
 const swings = new WeakMap<object, Swing>();
+// A paid finisher ends the damage combo. Its other arm can still
+// open the next phrase, even though player.combo has already cleared.
+const freeHand = new WeakMap<Player, { side: number; until: number }>();
+const swords = (p: Player) => !p.eyes && p.gear.weapon === 'Sword' && p.gear.offWeapon === 'Sword';
+const passSide = (p: Player, step: Step) => step.carry && swords(p) ? -step.side : step.side;
 const balance = new WeakMap<Enemy, Poise>();
 
 /** Apply pressure only on the player's own confirmed contact. Daze
@@ -338,6 +344,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   const previous = foe;
   if (c.fired) {
     swing.next = 0;
+    swing.releasing = !continuing;
     // Leave on the follow-through if another foe is already being called for.
     const next = continuing && swing.landed && ahead(p, aim, def.range + def.combo.cuts[p.combo ? RETURN : OPEN].step);
     if (!next || next === foe) {
@@ -590,9 +597,17 @@ const skill: InstantSkill = {
     const load = pivotTime ? Math.max(0, (Math.abs(remaining) - pushAngle(player)) / TURN_RATE) : 0;
     const track = foe && !retreat ? approach(player, foe, load, wind) : undefined;
     const motion = chooseMove(styleOf(player), form, turn, track?.distance ?? 0, retreat, linked ? last.finish : undefined);
+    if (swords(player)) {
+      const next = freeHand.get(player);
+      if (!linked && next && G.time <= next.until && !strafe && motion.cut !== 'reverse') motion.side = next.side;
+      freeHand.delete(player);
+    }
     if (motion.style === 'dual' && foe && motion.cut === 'reverse') {
       const step = turnState(player).step;
       motion.tight = step?.foe === foe ? step.tight : crowded(foe);
+      // The loaded foot chooses the turn. If the old edge is already
+      // following it round, let the opposite arm come through below it.
+      if (step?.foe === foe && step.sweepAt !== undefined && swords(player)) motion.side = passSide(player, step);
     }
     swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track });
     const run = Math.max(0, Math.max(pivotTime, track?.end ?? 0) - wind);
@@ -628,6 +643,7 @@ const skill: InstantSkill = {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         if (swing && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword') {
           action.cleave.response = swing.response ??= {};
+          action.cleave.releasing = swing.releasing;
         }
         const turn = turns.get(player);
         const step = turn?.at === G.time ? turn.step : undefined;
@@ -637,8 +653,9 @@ const skill: InstantSkill = {
         // of the pass and sent both arms back to the ordinary guard.
         if (step?.sweepAt !== undefined && swing) {
           const phase = Math.min(0.48, (G.time - step.sweepAt) / 0.4);
-          if (c.fired) action.cleave.sweep = { side: step.side, t: phase, tight: step.tight };
-          else if (swing.foe === step.foe && swing.side === step.side && c.form !== DRIVE) {
+          const side = passSide(player, step);
+          if (c.fired) action.cleave.sweep = { side, t: phase, tight: step.tight };
+          else if (swing.foe === step.foe && swing.side === side && c.form !== DRIVE) {
             swing.sweep ??= { step, start: c.t, phase };
             action.cleave.next = turnTo(player, bearing(player, step.foe.pos));
           }
@@ -647,7 +664,7 @@ const skill: InstantSkill = {
           const { step: planted, start, phase } = swing.sweep;
           const { side, tight } = planted;
           const t = sweepTime(c.t, start, phase, c.fireAt, c.dur);
-          action.cleave.sweep = { side, tight, t };
+          action.cleave.sweep = { side: swing.side, tight, t };
           if (action.cleave.timing) {
             // Continue the same measured pass across the change of cast.
             action.cleave.timing.pass = sweepTime(c.t + PAIR_PREVIEW, start, phase, c.fireAt, c.dur);
@@ -800,6 +817,9 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         // Charge the contact only after damage was accepted. The same
         // impulse checks the striking arm and drives the victim's pose.
         if (edge) pathOf(edge)?.spend(resistance);
+        if (edge && active && player.local && swords(player) && (form === WHEEL || form === DRIVE)) {
+          freeHand.set(player, { side: edge.hand ? 1 : -1, until: G.time + active.dur - active.t + def.combo.grace });
+        }
         const loss = edge ? motion?.response?.pair?.contact(edge.hand, resistance, scale / cut.damage) : undefined;
         const give = loss === undefined ? 1 : 0.8 + 0.45 * clamp(loss / (105 * resistance), 0, 1);
         if (resistance > strongest) {

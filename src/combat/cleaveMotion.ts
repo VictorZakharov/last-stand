@@ -46,6 +46,8 @@ export interface CleaveBeat {
   next: number;
   /** Contact can check a heavy head. A miss must continue around the body. */
   landed?: boolean;
+  /** LMB was released with no buffered follow-up. Finish this cut without loading another. */
+  releasing?: boolean;
   /** A paired attack checks the leading hand while the other keeps moving. */
   contactBeat?: number;
   /** How much of the follow-through the defender is resisting. */

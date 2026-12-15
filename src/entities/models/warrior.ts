@@ -3190,7 +3190,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const pair = a?.cleave?.move.style === 'dual';
     const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
     const swords = pair && twinSwords;
-    if (!swords) paired.dynamics?.coast(dt, !!st.flinch?.heavy);
+    if (!swords) paired.dynamics?.coast(dt, !!st.flinch?.heavy, twinSwords && !a && !st.sit && st.dead < 0);
     bladeR.trail = pair ? 1 : 0;
     bladeL.trail = pair ? -1 : 0;
     if (a && STRIKES.has(a.name)) {

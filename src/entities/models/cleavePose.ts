@@ -181,24 +181,24 @@ const cyclic = (keys: Keys): Keys => [
 ];
 const tracks = weave[0].slice(1).map((_, i) => cyclic(weave.map(row => [row[0], row[i + 1]])));
 
-// The first arm winds past the ribs as the other opens out. Its
-// follow-through stays low under the rising return, then comes back
-// round the outside. The finish crosses at two heights. Carry each
-// arm into its own next windup past the end of the cast.
+// The low hand draws in as the first shoulder opens. It is ready to
+// rise by the time the other edge clears. In turn that elbow folds
+// straight up the outside of the return, ready to lead the crossing
+// finish. No detour back down to the hip between the two.
 const circles = [
-  [0.24, -0.42,  0.01, 0.09, 0.10,  -0.47, 0.23, 0.27, -1.04, 0.91,   0.36,-0.32, 0.41, 0.36,-0.40],
-  [0.52, -0.45,  0.05, 0.09, 0.14,  -0.52, 0.29, 0.30, -1.13, 0.87,   0.46,-0.35, 0.32, 0.85,-0.48],
-  [1,     0.08,  0.24, 0.24, 0.14,  -0.16, 0.01, 0.61,  0.06, 0.28,   0.53,-0.23, 0.14, 1.72,-0.18],
-  [1.48,  0.67,  0.26, 0.32, 0.19,   0.07,-0.28, 0.40,  1.06,-0.44,   0.49, 0.06, 0.16, 2.11, 0.54],
-  [1.83,  0.62,  0.18, 0.26, 0.21,  -0.10,-0.33, 0.32,  0.62,-0.41,   0.49,-0.13, 0.22, 1.58, 0.09],
-  [2.36,  0.35,  0.03, 0.14, 0.17,  -0.32,-0.17, 0.27, -0.22, 0.06,   0.46,-0.27, 0.34, 1.29,-0.23],
-  [2.67,  0.23,  0.07, 0.17, 0.13,  -0.46,-0.02, 0.26, -0.71, 0.45,   0.37,-0.23, 0.43, 0.90,-0.17],
-  [3,    -0.11,  0.15, 0.20, 0.09,  -0.53, 0.01, 0.17, -1.65, 0.28,   0.14,-0.04, 0.61,-0.07, 0.29],
-  [3.51, -0.59,  0.07, 0.06, 0.04,  -0.57,-0.18, 0.15, -1.82,-0.21,  -0.06, 0.21, 0.45,-1.02, 0.99],
-  [3.95, -0.51, -0.06,-0.04, 0.03,  -0.51,-0.12, 0.26, -1.51, 0.08,   0.16, 0.37, 0.33,-0.18, 1.27],
-  [4.45, -0.28, -0.11,-0.07, 0.04,  -0.50, 0.17, 0.34, -1.13, 0.67,   0.49, 0.31, 0.26, 1.03, 0.91],
-  [5,     0.09,  0.10, 0.25, 0.17,  -0.12, 0.16, 0.61,  0.11, 0.43,   0.17,-0.09, 0.54,-0.22, 0.03],
-  [5.38,  0.20,  0.19, 0.37, 0.25,   0.02,-0.08, 0.45,  0.89,-0.20,   0.08,-0.33, 0.33,-1.02,-0.43],
+  [0.24, -0.42,  0.01, 0.09, 0.10,  -0.47, 0.23, 0.27, -1.04, 0.91,   0.35,-0.28, 0.36, 0.43,-0.38],
+  [0.52, -0.45,  0.05, 0.09, 0.14,  -0.52, 0.29, 0.30, -1.13, 0.87,   0.40,-0.31, 0.30, 0.98,-0.44],
+  [1,     0.08,  0.24, 0.24, 0.14,  -0.16, 0.01, 0.61,  0.06, 0.28,   0.48,-0.27, 0.17, 1.85,-0.19],
+  [1.48,  0.67,  0.26, 0.32, 0.19,   0.07,-0.28, 0.40,  1.06,-0.44,   0.49,-0.21, 0.13, 2.09, 0.19],
+  [1.83,  0.62,  0.18, 0.26, 0.21,  -0.10,-0.33, 0.32,  0.62,-0.41,   0.46,-0.24, 0.19, 1.80,-0.05],
+  [2.36,  0.35,  0.03, 0.14, 0.17,  -0.28,-0.23, 0.26, -0.23,-0.12,   0.46,-0.27, 0.34, 1.29,-0.23],
+  [2.67,  0.23,  0.07, 0.17, 0.13,  -0.39,-0.16, 0.26, -0.93,-0.13,   0.37,-0.23, 0.43, 0.90,-0.17],
+  [3,    -0.11,  0.15, 0.20, 0.09,  -0.47,-0.11, 0.17, -1.57,-0.25,   0.14,-0.04, 0.61,-0.07, 0.29],
+  [3.51, -0.59,  0.07, 0.06, 0.04,  -0.53,-0.09, 0.16, -1.80,-0.24,  -0.06, 0.21, 0.45,-1.02, 0.99],
+  [3.95, -0.51, -0.06,-0.04, 0.03,  -0.51,-0.02, 0.26, -1.53, 0.05,   0.16, 0.37, 0.33,-0.18, 1.27],
+  [4.45, -0.28, -0.11,-0.07, 0.04,  -0.49, 0.18, 0.34, -1.08, 0.72,   0.49, 0.31, 0.26, 1.03, 0.91],
+  [5,     0.09,  0.10, 0.25, 0.17,  -0.10, 0.06, 0.62,  0.16, 0.23,   0.20, 0.04, 0.49, 0.16, 0.32],
+  [5.38,  0.20,  0.19, 0.37, 0.25,   0.04,-0.19, 0.45,  0.94,-0.34,   0.05,-0.23, 0.38,-0.87,-0.38],
   [5.78, -0.08,  0.12, 0.21, 0.17,  -0.21, 0.02, 0.32, -0.14, 0.27,   0.22,-0.34, 0.35,-0.63,-0.52],
 ];
 const flow = circles[0].slice(1).map((_, i) => cyclic(circles.map(row => [row[0], row[i + 1]])));
@@ -283,22 +283,23 @@ export class PairedCut {
   dynamics?: PairedDynamics;
   private readonly anchor = new Vec3();
 
-  /** Left shoulder forward, rear hand low beyond the right hip.
-   *  A walk unwinds the torso but keeps the two levels. The stride
-   *  carries the arms in opposition on their own arcs. */
+  /** Relax the upper arms alongside the ribs. Keep the forward elbow
+   *  bent and the rear hand just behind the hip. On the move the
+   *  shoulders counter the stride and the points clear the knees. */
   guard(j: Joints, right: CutGrip, left: CutGrip, time: number, move: number, swingR: number, swingL: number, weight: number) {
     const stand = (1 - ease(move, 0.03, 0.64)) * weight;
     const breath = Math.sin(1.8 * time) * 0.014 * stand;
-    j.body.position.y -= 0.075 * stand;
-    j.spine.rotation.x += 0.09 * stand;
-    j.spine.rotation.y -= 0.14 * stand;
-    j.chest.rotation.y -= 0.29 * stand;
-    j.neck.rotation.y += 0.43 * stand;
-    j.neck.rotation.x -= 0.09 * stand;
-    right.set(-0.4 - 0.17 * stand, -0.27 - 0.04 * stand + breath - 0.1 * swingR, 0.27 - 0.17 * stand - 0.24 * swingR,
-      -0.89 - 0.93 * stand, 0.02 - 0.11 * stand - 0.13 * swingR, 0.54);
-    left.set(0.39 + 0.06 * stand, -0.13 + 0.24 * stand + breath - 0.15 * swingL, 0.33 + 0.17 * stand - 0.26 * swingL,
-      0.72 + 0.32 * stand, 0.57 - 0.19 * stand - 0.19 * swingL + breath, -0.54, 1);
+    j.body.position.y -= 0.044 * stand;
+    j.spine.rotation.x += 0.055 * stand;
+    j.spine.rotation.y -= 0.10 * stand;
+    j.chest.rotation.y -= 0.21 * stand;
+    j.neck.rotation.y += 0.31 * stand;
+    j.neck.rotation.x -= 0.055 * stand;
+    right.set(-0.4 - 0.035 * stand, -0.27 - 0.115 * stand + breath - 0.1 * swingR, 0.27 - 0.18 * stand - 0.24 * swingR,
+      -0.89 - 1.02 * stand, 0.02 - 0.59 * stand - 0.13 * swingR, 0.54);
+    left.set(0.39, -0.13 - 0.16 * stand + breath - 0.15 * swingL, 0.33 + 0.01 * stand - 0.26 * swingL,
+      0.72 + 0.15 * stand, 0.57 - 1.21 * stand - 0.19 * swingL + breath, -0.54, 1);
+    this.dynamics?.settle(right, left);
   }
 
   /** Aim past the current sample by the motor response time. Read the
@@ -345,7 +346,12 @@ export class PairedCut {
     if (frame.pivot) {
       const { side, phase, weight, angle, carry } = frame.pivot;
       const twist = side * weight * (phase - 0.5);
+      // A planted turn may hand the cut to the opposite shoulder.
+      // Load that hip before the plant unwinds, leaving the step and
+      // the gaze travelling with the original turn.
+      const counter = frame.sweep && frame.sweep.side !== side;
       hip.y -= 0.95 * twist;
+      if (counter) hip.y += 0.34 * side * weight;
       chest.y += 1.65 * twist;
       body.x = lerp(body.x, 0.05 * support + 0.135 * side * Math.cos(angle), weight);
       body.z = lerp(body.z, 0.135 * Math.sin(angle), weight);
@@ -378,8 +384,12 @@ export class PairedCut {
     // full effort later on the rise so the peak stays near contact.
     const effort = move.cut === 'rise' ? ease(t, 0.23, 0.77) : ease(t, 0.15, 0.64);
     const attack = effort * (1 - ease(t, 1.01, 1.41));
-    d.effort[0] = move.side > 0 || move.cut === 'overhead' ? attack : 0;
-    d.effort[1] = move.side < 0 || move.cut === 'overhead' ? attack : 0;
+    // The waiting arm has to get outside the descending one before it
+    // can return. Give it some drive during the opening shoulder turn.
+    const gather = !sweep && this.start === 0 && !frame.releasing
+      ? 0.44 * ease(t, 0.14, 0.78) * (1 - ease(t, 1.12, 1.85)) : 0;
+    d.effort[0] = move.side > 0 || move.cut === 'overhead' ? attack : gather;
+    d.effort[1] = move.side < 0 || move.cut === 'overhead' ? attack : gather;
     d.advance(dt, plants, hurt);
     if (frame.response) frame.response.pair = d;
     body.set(d.x.q, d.y.q, d.z.q);
@@ -399,6 +409,7 @@ export class PairedCut {
   private sign = 1;
   private from = 0;
   private mirror = 1;
+  private passing = false;
   // Two successive damped stages. A discontinuity in the target feeds
   // the first stage, leaving the second to change velocity gradually.
   private readonly target = new Float64Array(21);
@@ -452,6 +463,7 @@ export class PairedCut {
     const sign = start === 2 ? -move.side : move.side;
     this.from = linked ? (this.start + 2) % 6 : start;
     this.mirror = linked ? sign * this.sign : 1;
+    this.passing = linked && this.start === 4 && start === 0 && this.mirror < 0;
     this.start = start;
     this.sign = sign;
   }
@@ -472,12 +484,16 @@ export class PairedCut {
     // Draw up on the approach. A fist held forward until the last
     // stride put the tip on the foe's silhouette before the cut began.
     // Linked blows already have their own preparation in the release.
-    const high = !move.from && !wide && !cross ? frame.enter * (1 - ease(beat, 0.38, 1)) : 0;
+    const high = !move.from && !wide && !cross && !(swords && this.passing) ? frame.enter * (1 - ease(beat, 0.38, 1)) : 0;
     const counter = ease(beat, 0.54, 1.06) * (1 - ease(beat, 1.06, 1.56));
     const turning = wide ? (running ? Math.max(frame.enter, ease(frame.beat, 0, 0.45)) : ease(beat, 0, 0.58)) * (1 - ease(beat, 1.38, 2)) : 0;
     const arc = turning * move.side;
     const travel = speed * frame.enter * (1 - frame.drive);
-    const weight = from === start && mirror === 1 ? 1 : ease(beat, 0, 0.76);
+    const weight = from === start && (mirror === 1 || (swords && this.passing)) ? 1 : ease(beat, 0, 0.76);
+    // After a crossing hit, bring the arm that didn't connect round
+    // first. Carry the new handedness through the end of this cast.
+    const swapHands = swords && cross && frame.landed && this.dynamics?.lastSide === (sign > 0 ? 0 : 1)
+      ? ease(beat, 1.35, 2.03) : 0;
     const at = (i: number, t: number, swap = i, flip = 1) => {
       const target = curve(cycle[i], start + t);
       return weight === 1 ? target : lerp(flip * curve(cycle[swap], from + t), target, weight);
@@ -530,7 +546,8 @@ export class PairedCut {
       const t = handBeat(clock, base);
       const slot = arm === -move.side ? 4 : 9;
       const part = (n: number, lateral = false) => {
-        const p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
+        let p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
+        if (swapHands) p = lerp(p, curve(cycle[13 - i + n], start + t) * (lateral ? -sign : 1), swapHands);
         const plane = running && lead && n === 3 && t < 1 ? 0.75 : 1;
         const fanKeys = running && !lead ? underPass[n] : sweep[slot + n];
         const normal = turning ? lerp(p, curve(fanKeys, t) * (lateral ? move.side : 1) * plane, turning) : p;
@@ -555,12 +572,23 @@ export class PairedCut {
       // Bring the arm down on the final stride after a long reversal.
       // The short turn's high pass went over a standing foe at a run.
       const lowPass = lead && running && move.cut === 'reverse' ? approach * turning : 0;
+      // On release take the unused arm down first. The live edge still
+      // owns the contact window and completes its arc past the body.
+      const lower = swords && frame.releasing ? ease(beat, lead || cross ? 1.5 : 1.08, 2.38) : 0;
       grip.set(part(0, true) + arm * 0.1 * around + arm * (0.15 * open + 0.07 * Math.abs(wheel)),
         part(1) - 0.22 * lowPass - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift + 0.24 * draw,
         part(2) - open * 0.13 + 0.08 * swing - 0.14 * draw,
         part(3, true) + arm * (0.32 * draw + (closeWheel ? 0.93 : 0.24) * around + open * 0.62 + 0.49 * Math.abs(wheel)),
         part(4) - 0.33 * lowPass + 0.54 * draw - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.68 : 0.04) + 0.74 * wheel + lift,
         -arm * 0.54, arm);
+      if (lower) {
+        grip.at.x = lerp(grip.at.x, arm * 0.42, lower);
+        grip.at.y = lerp(grip.at.y, -0.29, lower);
+        grip.at.z = lerp(grip.at.z, 0.26, lower);
+        const yaw = lerp(Math.atan2(grip.dir.x, grip.dir.z), arm * 1.41, lower);
+        const pitch = lerp(Math.asin(grip.dir.y), -0.41, lower);
+        grip.dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      }
     };
     hand(right, -1, weapon);
     hand(left, 1, off);
