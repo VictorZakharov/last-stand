@@ -248,10 +248,6 @@ export class PairedCut {
     } else if (this.ready && u !== undefined) {
       lag = 0.021 * (1 - ease(u, 0.44, 0.91)) * ease(u, 0, 0.1);
     }
-    if (this.ready && this.start === 4 && !this.recovering && u === undefined) {
-      // Keep the crossing release moving past the last key into guard.
-      lag = 0.017 * ease(frame.beat, 1.27, 1.85);
-    }
     const k = lag > 0 ? Math.exp(-dt / lag) : 0;
     const { target, carry } = this;
     let i = 0;
