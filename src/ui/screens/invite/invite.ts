@@ -161,14 +161,9 @@ function besideAt(top: number, bottom: number): { left: number; right: number; l
   return { left, right, lowest };
 }
 
-/** Its place: its top (in a run under the HUD's top, in the village under its crest), and its middle and width between what
- *  stands either side of it at its height. Written only as it changes. */
-function place(box: HTMLElement): void {
-  const inRun = G.mode === 'run';
-  let top = inRun ? runTop() : villageTop();
-  // (its height as the engine draws it: the page's element is out of sight, `inviteSheet.ts`)
-  const card = box.querySelector<HTMLElement>('.it-box')!;
-  const height = drawnSeen(card) ? shownBox(card).height : 0;
+/** Safe space for brief notices under the crest or between the run HUD and the minimap. */
+export function noticeSpace(height: number) {
+  let top = G.mode === 'run' ? runTop() : villageTop();
   let span = besideAt(top, top + height);
   // (too little room between them for it: it stands lower, under the lowest of what hems it in, as an upright
   // tablet's party frames and minimap left a run's toast 354 px)
@@ -181,6 +176,12 @@ function place(box: HTMLElement): void {
   const half = Math.min(innerWidth / 2 - left, right - innerWidth / 2);
   const middle = half * 2 >= LEAST_ROOM ? innerWidth / 2 : (left + right) / 2;
   const room = half * 2 >= LEAST_ROOM ? half * 2 : right - left;
+  return { top, middle, room };
+}
+
+function place(box: HTMLElement): void {
+  const card = box.querySelector<HTMLElement>('.it-box')!;
+  const { top, middle, room } = noticeSpace(drawnSeen(card) ? shownBox(card).height : 0);
   const at = `${Math.round(top)} ${Math.round(middle)} ${Math.round(room)}`;
   if (at === placed) return;
   placed = at;

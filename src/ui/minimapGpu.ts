@@ -25,7 +25,7 @@ import { hollisHasGift } from '../game/challengeReward';
 import { trialsStarted } from '../game/trialsQuest';
 import { hollisAwaits } from './sealedDoorMark';
 import { activeMapPings } from './ping';
-import { partnersByHouse } from './houseMarks';
+import { deliveryWanted, partnersByHouse } from './houseMarks';
 import { seenWithin } from '../core/sight';
 import { mistCentre, mistRevision, mistRim } from '../core/mist';
 
@@ -575,8 +575,8 @@ export class MinimapGpu {
 
     // The hand-in marker: a gold ring and dot at the library's door while the hunt waits on Hollis (#1186), or the
     // war table's challenges' reward does (game/challengeReward.ts).
-    if (!inRun && (hollisHasGift() || hollisAwaits(trialsStarted()))) {
-      const door = houseDoor('library');
+    const markDoor = (id: 'library' | 'merchant') => {
+      const door = houseDoor(id);
       const mx = (door.x - this.middleX) * S;
       const mz = (door.z - this.middleZ) * S;
       const dx = (mx * cos - mz * sin) * toPanel;
@@ -589,7 +589,9 @@ export class MinimapGpu {
         this.placeMark(used++, px, py, outerR, 2 * toPanel, 'transparent', 'rgba(255,200,90,.9)', 1, false);
         this.placeMark(used++, px, py, Math.min(4 * toPanel, outerR), 1 * toPanel, '#ffc85a', 'rgba(0,0,0,.85)', 1, false);
       }
-    }
+    };
+    if (!inRun && (hollisHasGift() || hollisAwaits(trialsStarted()))) markDoor('library');
+    if (!inRun && deliveryWanted()) markDoor('merchant');
 
     // Co-op pings (also updates each ping's `s.map` screen coordinate for `pingsOnScreen()`).
     const active = activeMapPings(S, yaw, REF_W, this.middleX, this.middleZ);

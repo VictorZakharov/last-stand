@@ -77,8 +77,8 @@ const FRAMEWORK: Sheet = [
     minWidth: 0 }) },
   { at: '.db-view + .db-view', box: { margin: [0, 0, 0, '-100%'] } },
   { at: '.db-view.off', shut: true, look: { opacity: 0, keepsTexts: true } },
-  // A hidden curio payment grid must not push the furniture controls off a short display.
-  { at: '.db-furniture .db-one.off', when: SHORT, box: { height: 0, overflow: 'hidden' } },
+  // Never size the catalogue to the hidden payment grid left over from the Curios tab.
+  { at: '.db-furniture .db-one.off', box: { height: 0, overflow: 'hidden' } },
   { at: '.db-box .sm-title', box: { margin: 0 },
     text: () => ({ size: SHORT() ? 20 : UPRIGHT() ? 22 : 26, align: 'center' }) },
   { at: '.db-about .sm-title', text: { align: 'start' } },

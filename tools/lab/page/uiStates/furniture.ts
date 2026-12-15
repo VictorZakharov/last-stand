@@ -7,7 +7,10 @@ import { invitations, visitHome } from '../../../../src/game/home';
 import { exhibitsForGuests, readExhibits, type Outfit } from '../../../../src/game/displayGear';
 import { basesFor, gearOf, makeItem } from '../../../../src/loot/items';
 import { homeDecor, showHomeDecor } from '../../../../src/world/homeDecor';
-import { roomAt } from '../../../../src/data/houses';
+import { deliveryMark, deliveryWanted } from '../../../../src/ui/houseMarks';
+import { deliveryNoticeShown } from '../../../../src/ui/screens/merchant/deliveryNotice';
+import { unpacking, UNPACK_SECONDS } from '../../../../src/world/deliveryCases';
+import { houseDoor, roomAt } from '../../../../src/data/houses';
 import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/renderer';
 import { furnitureLot, categories } from '../../../../src/data/furnitureLot';
 import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
@@ -531,6 +534,7 @@ const STATE: Steps = {
       await click('.db-card[data-design=trestle]');
       const film = innerWidth === 1152 && innerHeight === 720;
       const arrival = innerWidth === 1152 && innerHeight === 704;
+      const directions = (innerWidth === 1152 && innerHeight === 688) || (innerWidth === 390 && innerHeight === 844);
       await previewFrame(lab);
       pictures.push(await lab.screen('furniture-order'));
       await turnPreview(lab, film ? 60 : 1);
@@ -584,6 +588,41 @@ const STATE: Steps = {
       await click('.db-list-close');
       await standAt(lab, ...crates.stand, -2.32);
       if (visible() || !crates.away?.() || ordersOf(profile).trestle === 0) fail('Early delivery');
+      if (directions) {
+        const street = async (first: boolean) => {
+          const { x, z, facing } = houseDoor('merchant');
+          const approach = (distance: number, height: number) => new Vec3(x + distance * Math.sin(facing), height,
+            z + distance * Math.cos(facing));
+          const spot = approach(4.2, 0);
+          await standAt(lab, spot.x, spot.z, facing + Math.PI);
+          const floor = G.player.pos.y;
+          stageCamera({ pos: approach(11, floor + 5), look: approach(1.6, floor + 1.6), fov: 43 }, true);
+          await lab.step(5);
+          holdShopClock(counter + DELIVERY_MS + (first ? 0 : 20000));
+          await lab.step(26);
+          if (deliveryWanted() !== first || !!deliveryMark() !== first) fail('Wrong first delivery label state');
+          if (!deliveryNoticeShown().includes(first ? 'Harvest' : 'Vesper')) fail('Missing delivery notice');
+          pictures.push(await lab.screen(first ? 'first-door' : 'later-door'));
+          stageCamera(null, true);
+        };
+        await goOut(lab);
+        await street(true);
+        await goInto(lab, 'merchant');
+        await standAt(lab, -.35, 1.9, -1.57);
+        if (!deliveryMark().includes('crates')) fail('No first directions inside');
+        pictures.push(await lab.screen('first-shop'));
+        await standAt(lab, ...crates.stand, -2.32);
+        await lab.step(1, () => ({ keys: ['e'] }));
+        await lab.step(6);
+        if (deliveryWanted() || deliveryMark() || deliveryNoticeShown() || visible()) fail('First marker not retired');
+        await goOut(lab);
+        await street(false);
+        await goInto(lab, 'merchant');
+        await standAt(lab, -.35, 1.9, -1.57);
+        if (deliveryMark() || !visible()) fail('Later delivery marker or missing case');
+        pictures.push(await lab.screen('later-shop'));
+        return found;
+      }
       if (arrival) {
         pictures.push(await lab.screen('pickup-wide'));
         await standAt(lab, .7, -.5, -1.8);
@@ -601,15 +640,29 @@ const STATE: Steps = {
           if (i % 30 === 26 && Math.abs(crate.position.y - base) > .001) fail('Crate did not settle');
           pictures.push(await lab.screenNow('stack-' + String(i).padStart(2, '0')));
         }
-        await lab.reduceMotion(true);
         const pile = G.arena.rooms.merchant.group.getObjectByName('Furniture delivery')!;
         if (pile.children.filter(n => n.visible).length !== 2) fail('Two orders did not stack');
         stageCamera(null, true);
         await standAt(lab, ...crates.stand, -2.32);
         pictures.push(await lab.screen('delivery-stack'));
+        stageCamera({ pos: new Vec3(-2.08, 2.66, .69), look: new Vec3(-3.94, .96, 2.71), fov: 45 }, true);
+        await lab.step(5);
         await lab.step(1, () => ({ keys: ['e'] }));
-        await lab.step(8);
-        if (visible() || ordersOf(profile).beacon !== 0 || ordersOf(profile).trestle !== 0) fail('Incomplete group pickup');
+        await lab.step(1);
+        if (!unpacking || !crates.away?.() || ordersOf(profile).beacon !== 0 || ordersOf(profile).trestle !== 0) {
+          fail('Collection did not grant both pieces and block repeated pickup');
+        }
+        for (let i = 0; i < Math.ceil(40 * UNPACK_SECONDS) + 5; i++) {
+          await lab.step(3);
+          const lid = pile.getObjectByName('Delivery lid ' + (i < 30 ? 2 : 1))!;
+          if ((i === 17 || i === 48) && lid.rotation.z < 1.35) fail('A lid stayed closed');
+          if (i === 17 && pile.getObjectByName('Delivery lid 1')!.rotation.z > .01) fail('Opened through a crate');
+          pictures.push(await lab.screenNow('opening-' + String(i).padStart(2, '0')));
+        }
+        if (unpacking || visible() || deliveryWanted() || deliveryNoticeShown()) fail('Stale collection');
+        stageCamera(null, true);
+        await lab.reduceMotion(true);
+        await lab.step(6);
         pictures.push(await lab.screen('delivery-collected'));
         return found;
       }

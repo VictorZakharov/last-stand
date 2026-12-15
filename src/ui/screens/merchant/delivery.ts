@@ -6,7 +6,10 @@ import { villageUse } from '../../../game/villageUses';
 import { ordersOf, collectFurniture, readyOrders } from '../../../loot/decor';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
-import { showShipment } from '../../../world/deliveryCases';
+import { leaveShipment, openShipment, showShipment, unpacking } from '../../../world/deliveryCases';
+import { saveSlot } from '../../../loot/saveSlots';
+import { pointToDelivery } from '../../houseMarks';
+import { deliveryNotice, stepDeliveryNotice } from './deliveryNotice';
 import { reducedMotion } from '../../kit/motion';
 import { on } from '../../../events';
 import { floatText } from '../../floaters';
@@ -16,39 +19,55 @@ import { chatNote } from '../../../net/chat';
 let ready = false, next = Infinity;
 let seen: typeof G.profile.furnitureOrders;
 let owner: typeof G.profile;
+let slot = -1;
+const announced = new Set<string>();
 function refresh(): void {
   const now = shopNow(), orders = ordersOf(G.profile);
   owner = G.profile;
   seen = G.profile.furnitureOrders;
-  const count = readyOrders(orders, now).length;
+  if (slot !== saveSlot()) {
+    slot = saveSlot();
+    deliveryNotice('');
+  }
+  const due = readyOrders(orders, now), count = due.length;
+  const fresh = due.filter(id => !announced.has(slot + '/' + id + '/' + orders[id]));
+  if (!count) deliveryNotice('');
+  if (fresh.length) {
+    for (const id of fresh) announced.add(slot + '/' + id + '/' + orders[id]);
+    deliveryNotice(count === 1 ? CATALOGUE[due[0]].name + ' at Odo’s Wares' : count + ' pieces at Odo’s Wares');
+  }
+  pointToDelivery(count > 0 && !Object.values(orders).includes(0));
   ready = count > 0;
   const cases = villageObject('odoDelivery')!;
   cases.verb = count > 1 ? 'Collect ' + count + ' pieces' : 'Collect furniture';
   cases.label = count >= 3 ? 2.04 : count === 2 ? 1.6 : 1.15;
   cases.tall = count >= 3 ? 1.88 : count === 2 ? 1.4 : .85;
   next = Math.min(Infinity, ...Object.values(orders).filter(at => at > now));
-  showShipment(count, Number.isFinite(next), !reducedMotion());
+  if (G.arena?.room === 'merchant') showShipment(count, Number.isFinite(next), !reducedMotion());
 }
 
 on('roomShown', room => { if (room === 'merchant') refresh(); });
+on('roomLeft', room => { if (room === 'merchant') leaveShipment(); });
 
 screen({
   init() {
-    villageObject('odoDelivery')!.away = () => !ready;
+    villageObject('odoDelivery')!.away = () => !ready || unpacking;
   },
   frame() {
-    if (G.arena?.room !== 'merchant') return;
+    if (!G.profile || !G.arena) return;
     if (owner !== G.profile || seen !== G.profile.furnitureOrders || shopNow() >= next) refresh();
+    stepDeliveryNotice();
   },
 });
 
 villageUse('delivery', {
   use(o) {
-    if (!ready || G.arena.room !== 'merchant') return;
+    if (!ready || unpacking || G.arena.room !== 'merchant') return;
     const pieces = collectFurniture(G.profile, shopNow());
+    if (pieces.length && !reducedMotion()) openShipment();
     refresh();
     if (!pieces.length) return;
-    sfx.loot(2);
+    if (reducedMotion()) sfx.loot(2);
     floatText(o.at[0], 1.6, o.at[1], 'Furniture collected', 'info', 0xffd780);
     chatNote('Collected ' + pieces.map(id => CATALOGUE[id].name).join(', ') + '. At home, open Arrange Home → Furnish.');
   },

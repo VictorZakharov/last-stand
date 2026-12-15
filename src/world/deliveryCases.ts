@@ -3,72 +3,133 @@
 import { LitMaterial, Node, Vec3 } from '../engine/api/index.ts';
 import { SHOP_DELIVERY } from '../data/decor';
 import { AHEAD } from '../engine/pipelinesAside';
-import { bead, hoop, paint, panel, soft } from './joineryKit';
+import { consignment } from '../core/sounds/consignment';
+import { bead, disk, group, hoop, paint, panel, soft } from './joineryKit';
 import { col, particles } from '../fx/particles';
 import { box, drum, keepApart, type Build, type Mats } from './rooms';
 
 const sizes = [[.96, .72, 1.13, -.035], [.85, .57, .98, .065], [.72, .46, .79, -.08]];
 let present: ((count: number, pending: boolean, animate: boolean) => void) | undefined;
+let unpack: (() => void) | undefined;
+let cancel: (() => void) | undefined;
+export function leaveShipment() { cancel?.(); }
+export let unpacking = false;
+export function openShipment() { unpack?.(); }
+const ease = (t: number) => {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+};
+export const UNPACK_SECONDS = 1.54;
 
 export function showShipment(count: number, pending: boolean, animate: boolean) {
   present?.(count, pending, animate);
 }
 
-function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial) {
-  // Rebated planks and dark backing. Raised oak battens on both faces, riveted brass corner shoes.
-  box(c, w - .04, h - .026, d - .04, 0, .012, 0, m.dark);
-  const x = w / 2, z = d / 2;
-  for (let k = 0; k < 5; k++) {
-    const y = k * h / 5;
-    box(c, w, h / 5 - .006, d - .018, 0, y, 0, m.oak);
-    box(c, w - .012, h / 5 - .006, d, 0, y, 0, m.oak);
-    box(c, w / 5 - .005, .02, d, w * (k - 2) / 5, h - .017, 0, m.oak);
-  }
-  for (const s of [-1, 1]) {
-    for (const y of [0, h - .066]) {
-      box(c, .038, .066, d, x * s, y, 0, m.timber);
-      box(c, w, .066, .038, 0, y, z * s, m.timber);
-      box(c, .042, .009, d, x * s, y + .028, 0, m.brass);
-      box(c, w, .009, .042, 0, y + .028, z * s, m.brass);
+function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, index: number) {
+  const x = w / 2, z = d / 2, seam = h - .098, p = paint();
+  // The hinge is on the wall side. Keep the boards in case coordinates at rest.
+  const hinge = group(c, -x, seam, 0), lid = group(hinge, x, -seam, 0);
+  hinge.name = 'Delivery lid ' + (index + 1);
+  const clasps: Node[] = [];
+  const rail = (on: Node, y: number, depth: number, wood: LitMaterial) => {
+    for (const s of [-1, 1]) {
+      box(on, .045, depth, d, x * s, y, 0, wood);
+      box(on, w, depth, .045, 0, y, z * s, wood);
+      box(on, .048, .007, d, x * s, y + depth * .42, 0, m.brass);
+      box(on, w, .007, .048, 0, y + depth * .42, z * s, m.brass);
     }
+  };
+  // An actual hollow carcass, lined and rebated behind the slats.
+  box(c, w, .04, d, 0, 0, 0, m.timber);
+  rail(c, 0, .057, m.timber);
+  rail(c, seam - .032, .03, m.timber);
+  rail(lid, seam + .003, .084, m.timber);
+  for (let k = 0; k < 6; k++) {
+    const y = seam * k / 6;
+    for (const s of [-1, 1]) {
+      box(c, .037, seam / 6 - .004, d, s * (x - .018), y, 0, m.oak);
+      box(c, w - .076, seam / 6 - .004, .037, 0, y, s * (z - .018), m.oak);
+    }
+    box(lid, w / 6 - .004, .051, d, w * (k - 2.5) / 6, h - .051, 0, m.oak);
+  }
+  const silk = [p.teal, p.velvet, p.blue][index];
+  soft(lid, silk, 0, seam + .036, 0, w - .064, .042, d - .064, .016);
+  for (const s of [-1, 1]) {
+    box(lid, w - .13, .01, .012, 0, seam + .011, s * (z - .076), m.brass);
+    box(lid, .012, .01, d - .13, (x - .076) * s, seam + .011, 0, m.brass);
+    box(c, .016, seam - .04, d - .075, s * (x - .045), .04, 0, m.timber);
+    box(c, w - .08, seam - .04, .016, 0, .04, s * (z - .045), m.timber);
     for (const t of [-1, 1]) {
-      box(c, .081, h, .081, (x - .02) * s, 0, (z - .02) * t, m.timber);
-      for (const y of [0, h - .109]) {
-        soft(c, m.brass, x * s, y + .0545, (z - .049) * t, .055, .109, .142, .008);
-        soft(c, m.brass, (x - .049) * s, y + .0545, z * t, .142, .109, .055, .008);
-        for (const u of [.028, .079]) bead(c, m.iron, (x + .029) * s, y + u, (z - .071) * t, .009);
+      box(c, .078, seam, .078, (x - .02) * s, 0, (z - .02) * t, m.timber);
+      for (const [where, y] of [[c, 0], [lid, h - .09]] as const) {
+        soft(where, m.brass, x * s, y + .045, (z - .056) * t, .055, .09, .165, .009);
+        soft(where, m.brass, (x - .056) * s, y + .045, z * t, .165, .09, .055, .009);
+        for (const u of [.025, .067]) {
+          bead(where, m.iron, (x + .029) * s, y + u, (z - .099) * t, .009);
+          bead(where, m.iron, (x - .099) * s, y + u, (z + .029) * t, .009);
+        }
       }
     }
-    // Leather straps with gilt edges, pierced buckles and a brass tongue.
-    const band = d * .289 * s;
-    box(c, w + .052, .014, .088, 0, h + .004, band, hide);
+    const band = d * .3 * s;
+    soft(lid, hide, 0, h + .009, band, w + .059, .018, .087, .006);
     for (const t of [-1, 1]) {
-      soft(c, hide, (x + .024) * t, (h + .01) / 2, band, .022, h + .01, .088, .006);
-      for (const edge of [-1, 1]) box(c, .003, h, .004, (x + .035) * t, 0, band + edge * .036, m.brass);
-      box(c, w + .06, .009, .006, 0, h + .016, band + t * .037, m.brass);
-      box(c, .016, .134, .013, x + .044, h * .55, band + t * .049, m.brass);
+      soft(c, hide, (x + .024) * t, seam / 2, band, .022, seam, .088, .006);
+      soft(lid, hide, (x + .024) * t, h - .04, band, .022, .096, .088, .006);
+      box(lid, w + .06, .005, .006, 0, h + .018, band + t * .036, m.brass);
+      box(c, .004, seam, .004, x + .035, 0, band + t * .036, m.brass);
+      for (let k = 0; k < 10; k++)
+        box(c, .004, .013, .003, x + .036, .025 + k * (seam - .14) / 10, band + t * .027, p.linen);
     }
-    for (const offset of [0, .12]) box(c, .017, .014, .107, x + .045, h * .55 + offset, band, m.brass);
-    box(c, .015, .079, .012, x + .052, h * .55, band, m.brass);
-    for (let k = 0; k < 3; k++) box(c, .012, .012, .012, x + .034, .078 + k * .044, band, m.brass);
-    // Recessed end grips.
-    box(c, .27, .098, .022, 0, h * .49, s * z, m.iron);
-    for (const t of [-1, 1]) box(c, .03, .057, .068, t * .104, h * .53, z * s, m.brass);
-    box(c, .23, .029, .031, 0, h * .54, (z + .038) * s, m.brass);
+    drum(c, .022, .022, .146, -x, seam - .073, band, m.brass).rotation.x = Math.PI / 2;
+    // Separate buckle pivots let each tongue kick outward before the lid rises.
+    const clasp = group(lid, x + .052, h - .041, band);
+    clasps.push(clasp);
+    drum(lid, .016, .016, .12, x + .052, h - .101, band, m.brass).rotation.x = Math.PI / 2;
+    for (const t of [-1, 1]) soft(clasp, m.brass, 0, -.069, t * .05, .018, .145, .014, .004);
+    soft(clasp, m.brass, 0, -.134, 0, .021, .021, .11, .005);
+    soft(clasp, m.brass, 0, -.063, 0, .017, .122, .014, .004);
+    bead(c, m.brass, x + .037, seam - .068, band, .017);
+    // Swing handles with two cast sockets.
+    soft(c, m.iron, 0, seam * .55, z * s, .29, .107, .023, .009);
+    for (const t of [-1, 1]) {
+      bead(c, m.brass, .107 * t, seam * .58, (z + .018) * s, .026);
+      box(c, .02, .078, .021, .107 * t, seam * .58 - .077, (z + .034) * s, m.brass);
+    }
+    soft(c, m.brass, 0, seam * .58 - .078, (z + .034) * s, .23, .027, .03, .009);
   }
-  // Seal a folded waybill on the aisle face. Repeat the merchant's eight-point mark on the lid.
-  box(c, .011, .21, .272, x + .009, h * .37, 0, m.paper);
-  panel(c, paint().letter, x + .016, h * .37 + .105, 0, .269, .207).rotation.y = Math.PI / 2;
-  const seal = drum(c, .055, .055, .019, x + .022, h * .37 + .011, .046, wax, 20);
+  const bill = group(c, x + .009, seam * .54, 0);
+  bill.rotation.x = -.075;
+  box(bill, .01, .194, .254, 0, -.097, 0, m.paper);
+  panel(bill, p.letter, .006, 0, 0, .252, .19).rotation.y = Math.PI / 2;
+  const seal = drum(bill, .042, .046, .017, .016, -.091, .047, wax, 20);
   seal.rotation.z = Math.PI / 2;
-  hoop(c, x + .034, seal.position.y, .046, .046, .003).rotation.y = Math.PI / 2;
-  hoop(c, 0, h + .021, 0, .14, .009).rotation.x = Math.PI / 2;
-  for (let k = 0; k < 4; k++) {
-    box(c, .005, .065, .009, x + .034, seal.position.y - .0325, .046, m.brass).rotation.x = k * Math.PI / 4;
-    box(c, .237, .008, .022, 0, h + .017, 0, m.brass).rotation.y = k * Math.PI / 4;
+  hoop(bill, .026, seal.position.y, .047, .035, .003).rotation.y = Math.PI / 2;
+  for (let k = 0; k < 4; k++)
+    box(bill, .005, .051, .007, .027, seal.position.y - .0255, .047, m.brass).rotation.x = k * Math.PI / 4;
+  // An enamel compass set into the top, repeated on the underside in gold.
+  drum(lid, .124, .14, .014, 0, h + .002, 0, m.brass, 32);
+  disk(lid, p.compass, 0, h + .017, 0, .119).rotation.x = -Math.PI / 2;
+  hoop(lid, 0, h + .019, 0, .124, .005).rotation.x = Math.PI / 2;
+  hoop(lid, 0, seam + .01, 0, .14, .007).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4;
+    soft(lid, m.brass, Math.cos(a) * .081, seam + .008, Math.sin(a) * .081, .088, .009, .018, .004)
+      .rotation.y = -a;
   }
-  drum(c, .129, .134, .009, 0, h + .005, 0, hide, 24);
-  drum(c, .033, .038, .012, 0, h + .025, 0, m.brass);
+  const parcel = group(c, 0, seam - .12, 0);
+  const pw = w * .7, pd = d * .72;
+  soft(parcel, silk, 0, 0, 0, pw, .17, pd, .045);
+  soft(parcel, p.linen, 0, 0, 0, pw + .011, .181, .064, .009);
+  soft(parcel, p.linen, 0, 0, 0, .064, .186, pd + .011, .009);
+  for (const s of [-1, 1]) {
+    const knot = hoop(parcel, s * .057, .12, 0, .058, .008);
+    knot.scale.y = .4;
+    knot.rotation.z = s * .42;
+  }
+  bead(parcel, m.brass, 0, .106, 0, .023);
+  // Only the leaves and hasps turn. The other fittings are batched with their boards.
+  for (const moving of [hinge, parcel, ...clasps]) keepApart(moving, true);
+  return { hinge, parcel, clasps, rest: parcel.position.y };
 }
 
 export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
@@ -88,17 +149,44 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
     const node = new Node();
     node.name = 'Consignment ' + (index + 1);
     stack.add(node);
-    banded(node, { ...m, brass, timber, oak }, w, h, d, hide, wax);
+    const moving = banded(node, { ...m, brass, timber, oak }, w, h, d, hide, wax, index);
     node.traverse(part => { part.userData.noBake = true; });
     keepApart(node, true);
     node.visible = false;
     const y = top;
     top += h + .03;
-    return { node, turn, y, w, d, age: Infinity };
+    return { node, turn, y, w, d, ...moving, age: Infinity };
   });
   keepApart(stack);
-  let levels = 0;
+  let levels = 0, opening = -1, elapsed = 0;
+  let queued: [number, boolean, boolean] = [0, false, false];
+  function begin(i: number) {
+    opening = i;
+    elapsed = 0;
+    consignment.open();
+  }
+  unpack = () => {
+    if (!levels || opening >= 0) return;
+    // Accept E even during a landing. Save the receipt immediately and play the reveal separately.
+    for (const part of cases.slice(0, levels)) {
+      part.age = Infinity;
+      part.node.visible = true;
+      part.node.scale.setScalar(1);
+      part.node.position.y = part.y;
+      part.node.rotation.y = part.turn;
+    }
+    unpacking = true;
+    begin(levels - 1);
+  };
+  cancel = () => {
+    if (opening < 0) return;
+    opening = -1;
+    levels = 0;
+    unpacking = false;
+    present?.(0, false, false);
+  };
   present = (count, pending, animate) => {
+    if (opening >= 0) { queued = [count, pending, animate]; return; }
     const next = Math.min(cases.length, count);
     packing.visible = !next && !pending;
     stack.visible = next > 0;
@@ -110,6 +198,11 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
       node.position.y = y;
       node.scale.setScalar(1);
       node.rotation.y = turn;
+      part.hinge.rotation.z = 0;
+      for (const clasp of part.clasps) clasp.rotation.z = 0;
+      part.parcel.position.y = part.rest;
+      part.parcel.scale.setScalar(1);
+      part.parcel.rotation.y = 0;
     }
     levels = next;
     AHEAD.propsRev++;
@@ -117,6 +210,40 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
   const p = new Vec3();
   b.updaters.push(dt => {
     if (!stack.visible) return;
+    if (opening >= 0) {
+      const { node, hinge, clasps, parcel, rest, y } = cases[opening];
+      const prev = elapsed;
+      elapsed += dt;
+      for (const [i, clasp] of clasps.entries()) {
+        clasp.rotation.z = 1.24 * ease((elapsed - i * .077) / .105);
+      }
+      const lift = ease((elapsed - .145) / .5);
+      hinge.rotation.z = 1.47 * lift + .045 * Math.sin(Math.PI * ease((elapsed - .61) / .16));
+      parcel.position.y = rest + .43 * ease((elapsed - .5) / .64);
+      parcel.rotation.y = .44 * ease((elapsed - .61) / .62);
+      parcel.scale.setScalar(Math.max(.001, 1 - ease((elapsed - .99) / .32)));
+      if (prev < .79 && elapsed >= .79) {
+        for (let i = 0; i < 36; i++) {
+          const a = i * Math.PI / 18, x = Math.cos(a), z = Math.sin(a);
+          stack.localToWorld(p.set(.31 * x, y + rest + .21, .36 * z));
+          particles.glow.spawn({ x: p.x, y: p.y, z: p.z, vx: x * .29, vy: .53 + i % 5 * .18, vz: z * .29,
+            life: .42 + (i % 5) * .09, size: .058, sizeEnd: .004, color: col(0xffce68, 2),
+            colorEnd: col(0xffb45d, 0), gravity: -.28, drag: 1.35 });
+        }
+      }
+      node.scale.setScalar(Math.max(.001, 1 - ease((elapsed - 1.25) / (UNPACK_SECONDS - 1.25))));
+      if (elapsed >= UNPACK_SECONDS) {
+        node.visible = false;
+        if (opening > 0) begin(opening - 1);
+        else {
+          opening = -1;
+          unpacking = false;
+          levels = 0;
+          present?.(...queued);
+        }
+      }
+      return;
+    }
     for (const part of cases) {
       if (!Number.isFinite(part.age)) continue;
       const prev = part.age;
@@ -130,6 +257,7 @@ export function deliveryCases(g: Node, m: Mats, b: Build, packing: Node) {
       node.rotation.y = turn + .38 * (1 - t) ** 2;
       node.scale.setScalar(.1 + .9 * (1 - (1 - Math.min(1, t * 1.75)) ** 3));
       if (prev < .49 && age >= .49) {
+        consignment.land();
         for (let i = 0; i < 30; i++) {
           const a = i * Math.PI / 15;
           const x = Math.cos(a), z = Math.sin(a), radius = .52 / Math.max(Math.abs(x), Math.abs(z));
