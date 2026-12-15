@@ -1,6 +1,6 @@
 # `src/audio/sfx`
 
-A skill's recorded sound effects, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
+Recorded effects for skills and the Dove pavilion, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
 effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
 time a hero has its skill (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
 offline precache, `MUSIC`, and caches each as it's fetched), and its skill's procedural sound plays till it's in.
@@ -31,3 +31,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   sample is 2 ms in and it sounds on the frame the hit is dealt (`lab moonleap`, within a frame; its canary plays it
   120 ms late). The float's recording holds a faint whistle at 4.4 kHz, 22 dB over its noise: `lab sound moonleap`
   calls it a note in a spell. The landing is 98% under 150 Hz, which a phone's or a laptop's speaker hardly plays.
+
+- Dove pavilion (`core/sounds/dove.ts`), two ElevenLabs Sound Effects v3 takes for the Homestead.
+  `npm run music -- sfx` cuts coo (2.4 s) from 0.10 to 2.25, fade 0.14, and flutter (1.24 s)
+  from 0.08 to 1.23, fade 0.15. Check the close mix with `lab sound pavilion`. The room fades it with distance.

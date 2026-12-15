@@ -1,4 +1,4 @@
-// These three displays are sculptures. They never own or refer to a player's items.
+// Shop portraits include sample gear. Installed versions mount the owner's gear separately.
 import type { Node } from '../engine/api/index.ts';
 import { showcaseSword } from './merchantWares';
 import { box, drum } from './rooms';
@@ -16,7 +16,7 @@ function display(g: Node, m: Paint, variant: number, y: number, z: number, size:
   }, { gold, ruby, sapphire: m.jade }, 0, y, z, size);
 }
 
-export function rack(g: Node, m: Paint) {
+export function rack(g: Node, m: Paint, live = false) {
   plinth(g, 1.42, .53);
   soft(g, m.walnut, 0, .756, -.136, 1.284, 1.342, .086, .02);
   for (let i = -6; i <= 6; i++) box(g, .086, 1.23, .027, .093 * i, .149, -.09, m.oak);
@@ -41,13 +41,17 @@ export function rack(g: Node, m: Paint) {
       cord(bay, m.brass, .006, [[s * .169, .433, .012], [s * .123, .336, .012], [s * .063, .311, .012], [s * .087, .369, .012]]);
       flower(bay, s * .123, .289, .013, .028);
     }
-    display(bay, m, i + 1, 1.081, .067, i === 0 ? .899 : .863);
+    if (live) {
+      for (const s of sides) bar(bay, m.brass, .012, [0, .786 + s * .24, .002], [0, .786 + s * .24, .147]);
+    } else display(bay, m, i + 1, 1.081, .067, i === 0 ? .899 : .863);
   }
   for (const s of sides) cord(g, m.brass, .014, [[0, 1.529, 0], [s * .26, 1.481, 0], [s * .56, 1.432, 0]]);
   flower(g, 0, 1.489, .024, .089, 12);
 }
 
-export function reliquary(g: Node, m: Paint) {
+export const CASE_TILT = -.54;
+
+export function reliquary(g: Node, m: Paint, live = false) {
   for (const s of sides) {
     for (const t of sides) leg(g, s * .639, t * .213, .642);
     drawer(g, s * .354, .667, .229, .691, .17);
@@ -59,38 +63,55 @@ export function reliquary(g: Node, m: Paint) {
   antique.roughness = .68;
   antique.color.setHex(0xb78443);
   const casework = group(g, 0, 1.079, -.03);
-  casework.rotation.x = -.54;
+  casework.rotation.x = CASE_TILT;
   soft(casework, m.walnut, 0, 0, -.075, 1.484, .568, .072, .024);
   soft(casework, m.velvet, 0, 0, -.024, 1.407, .504, .051, .022);
   for (const s of sides) {
     for (const t of sides) {
-      box(casework, 1.451, .028, .036, 0, s * .259 - .014, t * .088 + .058, antique);
-      box(casework, .028, .544, .032, s * .713, -.272, t * .088 + .058, antique);
-      bar(casework, m.brass, .016, [s * .712, t * .258, -.029], [s * .712, t * .258, .15]);
+      box(casework, 1.451, .028, .036, 0, s * .259 - .014, t * .124 + .094, antique);
+      box(casework, .028, .544, .032, s * .713, -.272, t * .124 + .094, antique);
+      bar(casework, m.brass, .016, [s * .712, t * .258, -.029], [s * .712, t * .258, .221]);
       flower(casework, s * .657, t * .198, .01, .039);
     }
-    panel(casework, m.pane, s * .71, 0, .056, .17, .511).rotation.y = s * tau / 4;
-    panel(casework, m.pane, 0, .254 * s, .056, 1.407, .164).rotation.x = -s * tau / 4;
+    panel(casework, m.pane, s * .71, 0, .094, .246, .511).rotation.y = s * tau / 4;
+    panel(casework, m.pane, 0, .254 * s, .094, 1.407, .246).rotation.x = -s * tau / 4;
     for (const t of sides) {
       bar(casework, m.gilt, .004, [s * .62, t * .186, .006], [0, t * .186, .006]);
       cord(casework, m.brass, .005, [[s * .652, .042 * t, .009], [s * .589, t * .128, .009],
         [s * .475, t * .171, .009], [s * .518, t * .114, .009], [s * .568, t * .15, .009]]);
-      soft(casework, m.bronze, .503 * s, t * .259, .149, .113, .041, .022, .007);
-      bead(casework, m.gilt, s * .503, t * .259, .164, .009);
+      soft(casework, m.bronze, .503 * s, t * .259, .221, .113, .041, .022, .007);
+      bead(casework, m.gilt, s * .503, t * .259, .236, .009);
     }
   }
-  panel(casework, m.pane, 0, 0, .148, 1.411, .512);
-  const mount = group(casework, .329, 0, .006);
-  mount.rotation.z = -tau / 4;
-  display(mount, m, 1, 0, 0, .997);
+  panel(casework, m.pane, 0, 0, .22, 1.411, .512);
+  if (!live) {
+    const mount = group(casework, .329, 0, .006);
+    mount.rotation.z = -tau / 4;
+    display(mount, m, 1, 0, 0, .997);
+  }
   soft(g, m.brass, 0, .816, .314, .264, .074, .019, .009);
   panel(g, m.inlay, 0, .816, .326, .234, .06);
 }
 
-export function armour(g: Node, m: Paint) {
+export function armour(g: Node, m: Paint, live = false) {
   plinth(g, .924, .618);
   turned(g, m.walnut, 0, .104, 0, [[.219, 0], [.218, .05], [.112, .116], [.056, .196], [.044, 1.21], [.083, 1.3]]);
   for (const y of [.233, .32, .554]) rim(g, y, y === .233 ? .114 : .059);
+  if (live) {
+    for (const s of sides) {
+      cord(g, m.walnut, .045, [[0, 1.351, 0], [s * .19, 1.318, 0], [s * .299, 1.241, 0], [s * .334, .951, 0]]);
+      bead(g, m.brass, s * .334, .951, 0, .049);
+    }
+    turned(g, m.walnut, 0, 1.38, 0, [[.069, 0], [.076, .14], [.093, .2], [.077, .248], [0, .264]]);
+    const form = group(g, 0, 0, 0);
+    form.scale.z = .68;
+    turned(form, m.ebony, 0, .892, 0, [[.091, 0], [.122, .121], [.106, .227], [.142, .379], [.109, .462], [.064, .479]]);
+    for (const s of sides) {
+      for (const h of [1.054, 1.102, 1.15]) rim(group(g, s * .331, 0, 0), h, .047, .006);
+    }
+    rim(g, 1.491, .078);
+    return;
+  }
   const torso = group(g, 0, .608, 0);
   torso.scale.z = .73;
   turned(torso, m.slate, 0, 0, 0, [[.295, 0], [.181, .29], [.232, .496], [.286, .612], [.14, .818]]);

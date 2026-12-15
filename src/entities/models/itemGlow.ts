@@ -66,6 +66,8 @@ export class ItemGlows {
       part.traverse((o) => {
         const mesh = o as Mesh;
         if (!mesh.isMesh || (only && !only(mesh))) return;
+        // The Homestead can take a still copy of the same dressed meshes, including non-glowing gear.
+        mesh.userData.wornSlot = slot;
         const mine = (material: Material): Material => {
           if (!(material as { kitLooks?: unknown }).kitLooks) return material;
           let copy = copies.get(material);

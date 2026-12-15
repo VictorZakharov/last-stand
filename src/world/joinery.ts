@@ -2,6 +2,7 @@
 import { LitMaterial, Mesh, Node } from '../engine/api/index.ts';
 import { CATALOGUE, designs, type Design } from '../data/joinery';
 import { keepApart, mergeRoom, type Build } from './rooms';
+import { pavilionSound } from './pavilionSound';
 import { cabinet, movable } from './furniture';
 import { chairSeat } from './seats';
 import { bouquet, notes, orrery, paint, soft } from './joineryKit';
@@ -24,15 +25,17 @@ function make(root: Node, id: Design, live?: { b: Build; owner: Node }) {
   const base = new Node();
   root.add(base);
   base.userData.mergeWithin = true;
-  const animate = makers[id](base, paint());
+  const animate = makers[id](base, paint(), !!live);
   if (live && animate) {
     // The updater belongs to the room, never a disposable shop portrait. Register only on first placement.
     const owner = live.owner;
+    const hear = id === 'aviary' ? pavilionSound(owner) : undefined;
     let age = 0;
     live.b.updaters.push(dt => {
-      if (!owner.visible) return;
+      if (!owner.visible) { hear?.(age, 0); return; }
       age += dt;
       animate(age);
+      hear?.(age, dt);
     });
   }
   if (id === 'wing') return soft(root, paint().velvet, 0, .473, .046, .626, .137, .684, .065);

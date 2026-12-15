@@ -10,6 +10,7 @@ export const ALLOWED = [
   { where: /^public\//, why: 'the page\'s own files, served as they are', most: 256 * KB },
   { where: /^src\/audio\/(bertram|hollis|odo)\/[a-zA-Z0-9]+\.mp3$/, why: 'village dialogue', most: 100 * KB },
   { where: /^src\/audio\/music\//, why: 'the music (npm run check:music holds its files)', most: null },
+  { where: /^src\/audio\/sfx\/sfx-dove-(coo|flutter)\.mp3$/, why: 'Dove pavilion effects', most: 12 * KB },
   { where: /^src\/audio\/sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)\.mp3$/,
     why: 'Moonleap effects', most: 20 * KB },
   { where: /^src\/audio\/sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star)\.mp3$/,

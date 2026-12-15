@@ -29,6 +29,8 @@ import { emit } from '../events';
 import { rand } from '../util';
 import { chronicleForDisplay, favouriteSkill } from './chronicle';
 import { invitations, visitHome, visitedHome } from './home';
+import { ownExhibits } from './displayGear';
+import { updateDisplays } from '../world/displayCopies';
 import { furnitureNode, showDeckPieces, showFurniture } from '../world/furniture';
 import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { support } from './furniture';
@@ -404,6 +406,7 @@ export function updateRooms(): void {
   const room = G.arena.rooms[now];
   room.cutAway(G.camera.getWorldPosition(_eye), viewMode() !== 'top');
   if (room === G.arena.rooms.home) {
+    updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());
     showDeckPieces(room.arranging ? room.arranging === 'loft' : upperSeen());
     for (const p of homeDecor()) {
       const id = p.shown && p.spot && support(p.spot);

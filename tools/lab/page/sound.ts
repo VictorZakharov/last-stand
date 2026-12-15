@@ -10,6 +10,7 @@ import { effectsOutput, playClip, playInto, sfx } from '../../../src/core/audio'
 import { HOLLIS_STEMS } from '../../../src/core/hollisScore';
 import { HEARTH } from '../../../src/game/hearthHandoff';
 import { KEY_AT, KEY_SCENE } from '../../../src/game/keyScene';
+import { DOVE_CUES } from '../../../src/core/sounds/dove';
 import { Clip } from '../../../src/core/clips';
 import {
   centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
@@ -414,6 +415,14 @@ const GUARDIAN_WALK: Scene = {
 };
 
 const SCENES: Record<string, Scene> = {
+  pavilion: {
+    what: 'Dove pavilion at arm’s length, through the Effects mix',
+    cues: [{ at: DOVE_CUES.coo, sound: ['dove.coo'] }, { at: DOVE_CUES.flutter, sound: ['dove.flutter'] }],
+    // Measure noise colour on the wing beats. The coo itself is naturally pitched.
+    // Peak, loudness, clipping and tail checks cover the entire recording.
+    held: [DOVE_CUES.flutter, DOVE_CUES.flutter + 1.15],
+    most: -38,
+  },
   guardianWalk: GUARDIAN_WALK,
   bolt: {
     what: 'Splintering Bolt held: four casts, each bursting on a foe and its two splits on two others',
@@ -714,6 +723,12 @@ async function measureScene(name: string, canary: boolean) {
     `  level every ${LEVEL_STEP} s (dB): ${levels.join(' ')}`,
     `  last ${TAIL} s: ${tenth(tail)} dB`,
   ];
+  if (name === 'pavilion') {
+    for (const [call, at] of Object.entries(DOVE_CUES)) {
+      const section = mixed.subarray(Math.round(at * RATE), Math.round((at + 1.2) * RATE));
+      if (loudestOf(section, RATE, LOUDEST_SPAN) < -65) problems.push('Missing dove ' + call);
+    }
+  }
   if (broken) problems.push(`${name}: a sample isn't a number`);
   if (peak >= 1) problems.push(`${name}: clipped (peak ${tenth(decibels(peak))} dB)`);
   // (a spell plays no notes over the music; a sound of the game's may ring, as metal on metal does)

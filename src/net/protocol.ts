@@ -30,6 +30,7 @@ const PARTS = [
   'friends-1: the welcome says the room as its host opened it, kind, name, max and fr (net/friends.ts)',
   'hollow-star-1: a foe caught by a mage\'s Hollow Star, enemy fx swallow, its fall into the hole played on every game (entities/swallow.ts)',
   'home-2: invitations, guest lists and display snapshots on ctl, Homestead owner and War Table stance on pl',
+  'home-exhibits-1: equipped appearances on the Homestead displays',
   'home-furniture-4: homeKey includes commissions, tabletops and finishes',
   'host-handover-1: the room handed on as its host leaves, the relay naming its heir with the leave: the heir hosts the room and its run\'s fight, the others follow it, a host no longer slot 0 (net/hostHandover.ts)',
   'houses-1: a house said by its index in ROOM_IDS, now in the order of its file in data/houses/',

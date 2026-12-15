@@ -1,14 +1,18 @@
 // Buy at Odo's counter, leave and come back, then use the delivery and the home editor.
+import { CLASS_IDS, CLASSES } from '../../../../src/data/classes/index';
+import { invitations, visitHome } from '../../../../src/game/home';
+import { exhibitsForGuests, readExhibits, type Outfit } from '../../../../src/game/displayGear';
+import { basesFor, gearOf, makeItem } from '../../../../src/loot/items';
 import { stageCamera } from '../../../../src/core/renderer';
 import { CATALOGUE, DELIVERY_MS, designs, type Design } from '../../../../src/data/joinery';
 import { holdShopClock, shopNow } from '../../../../src/game/decorShop';
-import { writeHome } from '../../../../src/game/rooms';
+import { ownRecords, writeHome } from '../../../../src/game/rooms';
 import { villageObject } from '../../../../src/game/village';
 import { furnitureOf, ordersOf } from '../../../../src/loot/decor';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
-import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { Mesh, Vec3, type Node } from '../../../../src/engine/api/index.ts';
 import { DOVE_CYCLE } from '../../../../src/world/joineryDove';
 import { furnitureNode } from '../../../../src/world/furniture';
 import { inkOf } from '../decorPictures';
@@ -31,6 +35,116 @@ async function waitCards(lab: Lab): Promise<void> {
   await lab.step(8);
 }
 
+// Measure the installed copy, in its frame after scaling. A centred but oversized
+// item, the wrong model and an empty display must all fail.
+function inside(frame: Node, base: string, glass: boolean) {
+  const inverse = frame.matrixWorld.clone().invert(), v = new Vec3();
+  let count = 0, reach = 0, span = 0;
+  frame.traverseVisible(mesh => {
+    if (!(mesh instanceof Mesh)) return;
+    const toLocal = inverse.clone().multiply(mesh.matrixWorld), p = mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(toLocal);
+      const extent = glass ? Math.max(Math.abs(v.x) / .67, Math.abs(v.y) / .231, Math.abs(v.z - .116) / .101)
+        : Math.max(Math.abs(v.x) / .178, Math.abs(v.y - .789) / .574, Math.abs(v.z - .153) / .089);
+      if (!(extent < 1)) throw new Error(base + ' outside ' + (glass ? 'glass' : 'rack') + ': ' + v.toArray());
+      reach = Math.max(reach, extent);
+      span = Math.max(span, glass ? Math.abs(v.x) : Math.abs(v.y - .789));
+      count++;
+    }
+  });
+  if (frame.userData.displayBase !== base || count < 100 || reach < .74 || span < .235) {
+    throw new Error('Incorrect display for ' + base + ', half span ' + span);
+  }
+}
+
+// A square 960 capture uses the actual guest snapshot and room updater for every class and school.
+async function exhibits(lab: Lab) {
+  const x = 1.25, z = 7.25;
+  const name = 'Workshop';
+  const visit = {
+    name, entry: 1, layout: {}, records: ownRecords(), guests: new Set<string>(), pieces: new Map(), turns: new Map(),
+    exhibits: { active: 'mage', outfits: [] as Outfit[] }, circlet: false, medallion: false, charge: 0,
+  };
+  invitations.set(name, visit);
+  visitHome(name);
+  const crop = { x: 96, y: 96, width: 768, height: 768 };
+  async function show(id: 'weaponCase' | 'rack' | 'armour', outfits: Outfit[]) {
+    const active = outfits[0].hero;
+    visit.layout = { [id]: { x, z, turn: 0 } };
+    const sent = exhibitsForGuests(visit.layout, { active, outfits });
+    visit.exhibits = readExhibits(JSON.parse(JSON.stringify(sent)))!;
+    if (!visit.exhibits) throw new Error('Rejected display for ' + active);
+    writeHome();
+    const glass = id === 'weaponCase', suit = id === 'armour';
+    const look = new Vec3(x, glass ? 1.045 : suit ? 1 : .801, z);
+    const pos = look.clone().add(glass ? new Vec3(1.14, 1.29, 3.71) : new Vec3(.95, .88, suit ? 5.12 : 4.29));
+    stageCamera({ pos, look, fov: 30 }, true);
+    const root = furnitureNode(id);
+    await lab.step(1);
+    const ready = () => outfits.every(o => root.getObjectByName('Exhibit ' + o.hero));
+    for (let n = 0; n < 100 && !ready(); n++) await lab.step(2);
+    if (!ready()) throw new Error('Missing ' + active + ' on ' + id);
+    stageCamera({ pos, look, fov: 30 }, true);
+    await lab.step(3);
+    for (const o of outfits) {
+      const frame = root.getObjectByName('Exhibit ' + o.hero)!;
+      if (!suit) inside(frame, o.gear.weapon!, glass);
+      else for (const slot of ['head', 'chest', 'hands']) {
+        if (!frame.getObjectByName('Mounted ' + slot)) throw new Error('Missing ' + active + ' ' + slot);
+      }
+    }
+  }
+  try {
+    const rack: Outfit[] = [];
+    for (const hero of CLASS_IDS) {
+      const cls = CLASSES[hero];
+      const wear = (slot: 'head' | 'chest' | 'hands') => makeItem({ slot, cls, base: basesFor(slot, cls)[0], rarity: 'epic' });
+      const suit = { head: wear('head'), chest: wear('chest'), hands: wear('hands') };
+      for (const base of basesFor('weapon', cls)) for (const school of cls.schools?.roll ?? [undefined]) {
+        const weapon = makeItem({ slot: 'weapon', cls, base, school, rarity: 'rare' });
+        const o = { hero, gear: gearOf(cls, { weapon, ...suit }), dye: null };
+        if (!rack.some(a => a.hero === hero)) rack.push(o);
+        await show('weaponCase', [o]);
+        pictures.push(await lab.screenNow('glass-' + base.replaceAll(' ', '-') + (school ? '-' + school : ''), [], crop));
+      }
+      await show('armour', [{ hero, gear: gearOf(cls, suit), dye: null }]);
+      pictures.push(await lab.screenNow('suit-' + hero, [], crop));
+    }
+    await show('rack', rack);
+    pictures.push(await lab.screenNow('rack-all', [], crop));
+    visit.exhibits = { active: 'mage', outfits: [] };
+    await lab.step(3);
+    if (rack.some(o => furnitureNode('rack').getObjectByName('Exhibit ' + o.hero))) throw new Error('Stale rack');
+
+    // Now use the local player's equipped slot. Swapping and removing gear
+    // while the display stays in view must update it without reopening the room.
+    visitHome('');
+    const profile = G.profile, equipped = profile.equipped, cls = CLASSES[profile.classId];
+    const key = 'Exhibit ' + profile.classId;
+    const root = furnitureNode('weaponCase');
+    try {
+      writeHome({ weaponCase: { x, z, turn: 1 } });
+      for (const base of basesFor('weapon', cls).slice(0, 2)) {
+        const weapon = makeItem({ slot: 'weapon', cls, base, rarity: 'legendary' });
+        profile.equipped = { ...equipped, weapon };
+        await lab.step(2);
+        for (let n = 0; n < 100 && !root.getObjectByName(key); n++) await lab.step(2);
+        const frame = root.getObjectByName(key);
+        if (!frame || profile.equipped.weapon !== weapon) throw new Error('Equipped item not copied');
+        inside(frame, base, true);
+      }
+      profile.equipped = { ...equipped, weapon: undefined };
+      await lab.step(2);
+      if (root.getObjectByName(key)) throw new Error('Case kept unequipped gear');
+    } finally { profile.equipped = equipped; }
+  } finally {
+    visitHome('');
+    invitations.delete(name);
+    writeHome();
+  }
+}
+
 // A square screen asks for the full set of portraits. Use the same real room, lighting and
 // finish as placement. Keep the camera on the front joinery and the editor outside the crop.
 async function gallery(lab: Lab): Promise<void> {
@@ -46,7 +160,10 @@ async function gallery(lab: Lab): Promise<void> {
     oven: 1.21, pantry: 1.68, rose: 1.93, lantern: 1.72, chaise: 1.09,
   };
   await standAt(lab, 3.8, -1.6, 0);
+  if (innerWidth === 960) return exhibits(lab);
+  const portrait = innerWidth === 720;
   for (const id of designs) {
+    if (portrait && id !== 'aviary') continue;
     const h = heights[id], { w, d } = CATALOGUE[id];
     const turn = id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
     const pitch = h > 1.4 ? .185 : h < .9 ? .53 : .325;
@@ -59,6 +176,9 @@ async function gallery(lab: Lab): Promise<void> {
     stageCamera({ pos, look, fov: 30 }, true);
     await lab.step(5);
     if (!furnitureNode(id).visible) throw new Error('Missing delivery: ' + id);
+    if (id === 'weaponCase' || id === 'rack' || id === 'armour') {
+      for (let n = 0; n < 45 && !furnitureNode(id).getObjectByName('Exhibit ' + G.profile.classId); n++) await lab.step(2);
+    }
     const tops = furnitureNode(id).children.filter(child => child.userData.tabletop && child.visible);
     if (tops.length !== (id === 'trestle' ? 1 : 0)) throw new Error('Overlapping tabletop displays on ' + id);
     const crop = { x: edge, y: edge, width: size, height: size };
@@ -69,7 +189,7 @@ async function gallery(lab: Lab): Promise<void> {
     if (!moving) throw new Error('Room merge lost moving parts on ' + id);
     // A square 900 viewport records a close-up. Sample one full perch cycle,
     // even on a still run, so a constantly beating wing fails too.
-    const record = lab.captureScreens && innerWidth === 900;
+    const record = lab.captureScreens && (portrait || innerWidth === 900);
     if (wing) {
       const target = new Vec3(x, 1.15, z);
       stageCamera({ pos: target.clone().add(new Vec3(.085, .079, 1.41)), look: target, fov: 30 }, true);
@@ -79,21 +199,29 @@ async function gallery(lab: Lab): Promise<void> {
       const target = new Vec3(x, .534, z);
       stageCamera({ pos: target.clone().add(new Vec3(.627, 1.47, 2.887)), look: target, fov: 30 }, true);
     }
+    const feet = furnitureNode(id).getObjectByName('Dove feet'), head = furnitureNode(id).getObjectByName('Dove head');
+    let hop = 0, preen = 0, peck = 0;
     let low = Infinity, high = -Infinity, raised = 0;
     const duration = wing ? Math.round(60 * DOVE_CYCLE) : 150;
     for (let time = 0; time < duration;) {
-      const film = record && time < (wing ? 276 : 150);
-      const step = Math.min(duration - time, film ? 2 : 6);
+      const film = record && time < (wing ? 548 : 150);
+      const step = Math.min(duration - time, film ? (wing ? 3 : 2) : 6);
       await lab.step(step);
       const value = wing ? moving.rotation.z : moving.scale.x;
       low = Math.min(low, value);
       high = Math.max(high, value);
       if (value > .01) raised += step;
-      if (film) pictures.push(await lab.screenNow(id + '-motion-' + String(time / 2).padStart(3, '0'), [], crop));
+      if (feet && head) {
+        hop = Math.max(hop, feet.position.y);
+        preen = Math.max(preen, head.rotation.y);
+        peck = Math.max(peck, head.rotation.z);
+      }
+      if (film) pictures.push(await lab.screenNow(id + '-motion-' + String(time / (wing ? 3 : 2)).padStart(3, '0'), [], crop));
       time += step;
     }
     if (high - low < (wing ? .94 : .75)) throw new Error('No full motion on ' + id + ': ' + (high - low));
-    if (wing && raised / duration > .14) throw new Error('Dove no longer rests between stretches');
+    if (wing && (hop < .064 || preen < 1.45 || peck < .4)) throw new Error('Missing dove hop, preen or peck');
+    if (wing && raised / duration > .1) throw new Error('Dove no longer rests between stretches');
   }
 }
 
@@ -123,7 +251,7 @@ const STATE: Steps = {
       pictures.push(await lab.screen('furniture-second'));
       await click('.db-prev');
       await waitCards(lab);
-      if (innerWidth === innerHeight) {
+      if (innerWidth === innerHeight && innerWidth !== 960 && innerWidth !== 720) {
         for (let start = 0; start < designs.length; start += 3) {
           await waitCards(lab);
           const cards = Array.from(document.querySelectorAll<HTMLImageElement>('.db-card img'));
