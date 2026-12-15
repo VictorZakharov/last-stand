@@ -54,6 +54,12 @@ Between runs you are in the lobby: Wardenhollow, a village you walk around.
 - The village keeps your clock's hours: day and night, with lamps lit after dusk.
 - **Duels:** in the village, a party can fight each other. The room's host sets a duel up at the weapons rack before the training yard (battleground, 1 v 1 or 2 v 2, first to 1, 3 or 5 rounds, own gear or none, who is on which side or watches), each fighter readies up there, and the host begins. No foes, no rewards, nothing lost or saved.
 
+### Homestead layouts and furniture trades
+
+Press **H** at home and choose **Furnish → Layouts**. Pick one of three slots, name it and choose **Save slot**. Each copy includes both floors, finishes, colours, tabletop decorations and the positions and rotations of your curios. **Load** asks before replacing the current room. Missing pieces leave your home as it was.
+
+Put collected furniture into storage before trading it. You can offer it alongside gear to another player, or use its listed value toward Odo’s gear, curios or furniture. Odo keeps any surplus. Auto-fill spends gear only. A player who already owns a design or has ordered it cannot receive another copy.
+
 ### Chess
 
 Knights face straight toward the opponent on all four boards, including the glass swans in the library.

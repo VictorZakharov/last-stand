@@ -192,12 +192,14 @@ function pickPlan(i: number): void {
   list.replaceChildren(...planSlots.map(n => {
     const b = document.createElement('button');
     b.className = 'btn';
-    b.textContent = (n + 1) + '   ·   ' + (all[n]?.name || 'Empty slot');
+    const plan = all[n];
+    b.textContent = (n + 1) + '   ·   ' + (plan?.name || 'Empty slot');
     b.setAttribute('aria-pressed', String(n === i));
     b.onclick = () => pickPlan(n);
     return b;
   }));
   title().value = all[i]?.name ?? '';
+  title().placeholder = 'Layout ' + (i + 1);
   button('load').disabled = !all[i];
   plans().querySelector('.ar-note')!.textContent = all[i] ? 'Save slot replaces the saved layout.' : 'Name this room and save a copy.';
 }
@@ -430,6 +432,7 @@ screen({
     button('plans').onclick = () => showSection(plans().classList.contains('hidden') ? 'plans' : 'furniture');
     button('record').onclick = () => planAction('record');
     button('load').onclick = () => planAction('load');
+    title().oninput = () => { confirming = ''; };
     title().onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') title().blur(); };
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;

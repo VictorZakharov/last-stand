@@ -2,6 +2,7 @@
 import { HOUSE_OBJECTS } from '../../../../src/data/houses';
 import { HOURGLASS } from '../../../../src/data/houses/records';
 import { offset, problem, readLayout } from '../../../../src/game/furniture';
+import { arrangementOf, keepArrangement, plansOf, turnsOf } from '../../../../src/loot/decor';
 import { writeHome } from '../../../../src/game/rooms';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
@@ -198,6 +199,7 @@ const STATE: Steps = {
     if (boxOf(item('save')).width < 1) found.problems.push('H did not reopen the editor');
     const original = G.profile.furniture;
     const initialOrders = G.profile.furnitureOrders;
+    const { homePlans, decorShown } = G.profile;
     try {
       await lab.click(aim(4.34, -2.3));
       await lab.clickOn(item('more'));
@@ -306,6 +308,44 @@ const STATE: Steps = {
       }
       await lab.press('KeyH');
       await lab.step(4);
+      // Save the actual two-floor draft, together with the turned curio and finishes.
+      const press = async (key: string) => { await lab.clickOn(item(key)); await lab.step(4); };
+      const shown = arrangementOf(G.profile);
+      const first = [...shown.keys()][0];
+      if (!first) throw new Error('Missing display curio for layout test');
+      keepArrangement(G.profile, shown, new Map([[first, 37]]));
+      await press('more');
+      await press('finish');
+      await press('colour');
+      await press('plans');
+      const names = ['Dawn room', 'Reading nook', 'Market day'];
+      for (const [i, name] of names.entries()) {
+        const choice = document.querySelectorAll<HTMLButtonElement>('#arrange .ar-list button')[i];
+        await lab.clickOn(choice);
+        await lab.step(3);
+        const field = document.querySelector<HTMLInputElement>('#arrange input')!;
+        field.value = name;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await press('record');
+      }
+      const savedPlans = plansOf(peekProfile(G.profile.classId, saveSlot())!);
+      if (savedPlans.some((p, i) => p?.name !== names[i])) found.problems.push('Lost named home plans');
+      pictures.push(await lab.screen('arrange-layouts'));
+      await press('plans');
+      await press('options');
+      await press('reset');
+      keepArrangement(G.profile, new Map());
+      await press('more');
+      await press('plans');
+      await press('load');
+      await press('load');
+      const restored = peekProfile(G.profile.classId, saveSlot())!;
+      if (restored.furniture?.layout.palette?.colour !== 1 || !restored.furniture.layout.stool?.loft
+        || turnsOf(restored).get(first) !== 37 || arrangementOf(restored).size !== shown.size) {
+        found.problems.push('Lost furniture, colours or turned curios on reload');
+      }
+      await lab.press('KeyH');
+      await lab.step(5);
       // Keep the square review strip. The landscape film also shows the ground
       // guide before the click and the settled view on each floor at 30 fps.
       const film = innerWidth === 1280 && innerHeight === 720 && devicePixelRatio === 1;
@@ -325,7 +365,7 @@ const STATE: Steps = {
         }
       }
     } finally {
-      G.profile.furniture = original;
+      Object.assign(G.profile, { furniture: original, homePlans, decorShown });
       G.profile.furnitureOrders = initialOrders;
       holdShopClock(null);
       saveProfile(G.profile);

@@ -17,6 +17,10 @@ const STATE: Steps = {
       await window.__labClock.realFrame();
     }
     lab.drawing = drawing;
+    const images = [...document.querySelectorAll<HTMLImageElement>('.cu-pieces img')];
+    if (!images.length || images.some(img => !img.getAttribute('src'))) throw new Error('Missing owned curio portrait');
+    await Promise.all(images.map(img => img.decode()));
+    await lab.step(4);
   },
   close: closeCuriosState,
   check: (canary, lab) => screenShown('curios', CURIOS, canary, lab),

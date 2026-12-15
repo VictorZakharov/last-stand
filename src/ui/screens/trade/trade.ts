@@ -96,7 +96,7 @@ function renderAsk(v: TradeView | null): void {
   if (!asking && !asked) return;
   const name = v.partner ? esc(nameOf(v.partner)) : 'A partner';
   const cls = v.partner ? ` <span class="tr-cls">(${esc(v.partner.cls.name)})</span>` : '';
-  $('#trade-ask-text').innerHTML = asked ? `<b>${name}</b>${cls} asks to trade gear with you` : `Asking <b>${name}</b> to trade…`;
+  $('#trade-ask-text').innerHTML = asked ? `<b>${name}</b>${cls} invites you to trade` : `Asking <b>${name}</b> to trade…`;
   $('#trade-ask-yes').classList.toggle('hidden', !asked);
   $('#trade-ask-no').textContent = asked ? 'Decline' : 'Cancel';
 }

@@ -3,7 +3,7 @@ import { homeKey, storedDesigns } from '../loot/decor';
 import { tradeLocked } from '../loot/trade';
 import { G } from '../state';
 import { picture } from './curioPicture';
-import { bindTooltip } from './tooltip';
+import { bindTooltip, hideTooltip } from './tooltip';
 import { rarityOf } from '../loot/items';
 import { sfx } from '../core/audio';
 
@@ -29,6 +29,7 @@ export function tradeIn(id: Design, gear: boolean, given: Set<string>, changed: 
   b.children[1].textContent = item.name;
   b.querySelector('b')!.textContent = String(item.price);
   b.onclick = () => {
+    hideTooltip();
     sfx.click();
     if (given.has(key)) given.delete(key);
     else given.add(key);

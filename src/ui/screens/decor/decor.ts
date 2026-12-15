@@ -64,6 +64,7 @@ function delivery(id: Ware): string {
 /** whether the piece shown is bought, and the stash's pieces picked to give */
 let bought = false;
 const given = new Set<string>();
+let autoPicked = false;
 
 /** the pieces on his spots as last drawn: others (a day turned over, the host's day heard) are drawn afresh */
 let drawn = '';
@@ -86,6 +87,7 @@ function tile(item: Item): HTMLElement {
   b.addEventListener('click', () => {
     if (bought) return;
     sfx.click();
+    autoPicked = false;
     if (given.has(item.id)) given.delete(item.id);
     else given.add(item.id);
     render();
@@ -138,6 +140,7 @@ function card(spot: number, id: Ware): HTMLElement {
 /** The least of the stash that pays for the piece open, picked. */
 function autoFill(): void {
   given.clear();
+  autoPicked = true;
   if (open) for (const it of offerFor(G.profile, goods(open.id).price)) given.add(it.id);
 }
 
@@ -187,7 +190,12 @@ function render(): void {
   for (const id of [...given]) if (!stash.some(it => it.id === id) && !stored.some(d => homeKey(d) === id)) given.delete(id);
   const list = $('#decor-buy .db-given');
   const scrolled = list.scrollTop;
-  list.replaceChildren(...stored.map(id => tradeIn(id, false, given, render)), ...stash.map(tile));
+  list.replaceChildren(...stored.map(id => tradeIn(id, false, given, () => {
+    // A deliberate trade-in replaces the suggested offer, never silently add the suggested gear.
+    if (autoPicked) for (const it of stash) given.delete(it.id);
+    autoPicked = false;
+    render();
+  })), ...stash.map(tile));
   list.scrollTop = scrolled;
   list.classList.toggle('empty', !bought && !stash.length && !stored.length);
   const pay = stash.filter((it) => given.has(it.id));
@@ -202,7 +210,7 @@ function render(): void {
     : !stash.length && !stored.length ? 'Bring banked gear or put furniture into storage.'
       : !given.size ? 'Choose gear or stored furniture. Auto-fill uses gear only.'
         : !enough ? `${shown(def.price - value)} more value needed.`
-          : credit ? 'Furniture credit ' + shown(credit) + ' · Odo keeps your selection and any surplus.'
+          : credit ? 'Trade-in ' + shown(credit) + (value > def.price ? ' · Odo keeps the extra ' + shown(value - def.price) + '.' : ' · Price covered.')
           : far ? 'Worth far more than he asks: no change given.'
             : 'Enough: he keeps what you give.';
   $<HTMLButtonElement>('#decor-buy .db-fill').disabled = bought || !stash.length;

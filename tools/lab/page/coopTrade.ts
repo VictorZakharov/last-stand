@@ -6,12 +6,13 @@
 import { G } from '../../../src/state';
 import { gearOf, makeItem } from '../../../src/loot/items';
 import { SLOT_INFO, SLOTS } from '../../../src/data/items';
-import { saveProfile } from '../../../src/loot/profile';
+import { itemsByCell } from '../../../src/loot/stores';
+import { cellsOf, saveProfile } from '../../../src/loot/profile';
 import { leaveRoom } from '../../../src/net/session';
 import { openCoop } from '../../../src/ui/coop';
-import { renderMenu } from '../../../src/ui/menus';
+import { renderMenu, STORE_CELLS } from '../../../src/ui/menus';
 import { itemIconSVG } from '../../../src/ui/itemIcons';
-import { sortStash } from '../../../src/ui/stashFilter';
+import { filterSet, sortStash } from '../../../src/ui/stashFilter';
 import type { Item } from '../../../src/types';
 import { boxOf, middleOf } from './lab';
 import type { Lab, Screen } from './lab';
@@ -177,8 +178,10 @@ function stashShown(): string[] {
   const cells = [...document.querySelectorAll<HTMLElement>('#inventory .sitem')];
   const tiles = cells.filter((tile) => tile.innerHTML !== '');
   if (tiles.length !== stash.length) problems.push(`the stash shows ${tiles.length} items of ${stash.length}`);
-  const sorted = sortStash(stash);
-  const wrong = sorted.filter((item, index) => tiles[index]?.innerHTML !== iconMarkup(item, tiles[index]));
+  const sorted = STORE_CELLS.kept && !filterSet()
+    ? itemsByCell(stash, cellsOf(G.profile, 'inventory')).filter((it): it is Item => !!it) : sortStash(stash);
+  const wrong = sorted.filter((item, index) => tiles[index]?.dataset.item !== item.id
+    || tiles[index]?.innerHTML !== iconMarkup(item, tiles[index]));
   if (wrong.length) problems.push(`the stash shows other items in place of ${wrong.length} of its ${stash.length}`);
   return problems;
 }
@@ -187,7 +190,9 @@ function stashShown(): string[] {
 function iconMarkup(item: Item, tile: HTMLElement | undefined): string {
   const glow = tile?.querySelector('.slot-glow')?.outerHTML ?? '';
   const parsed = document.createElement('div');
-  parsed.innerHTML = itemIconSVG(item) + glow;
+  const svg = itemIconSVG(item);
+  parsed.innerHTML = svg + glow;
+  parsed.firstElementChild?.setAttribute('data-kit-svg', svg);
   return parsed.innerHTML;
 }
 

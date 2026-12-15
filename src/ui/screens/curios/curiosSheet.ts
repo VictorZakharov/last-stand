@@ -29,7 +29,12 @@ const NARROW = mediaQuery('(max-width: 560px)');
 const GOLD = '#ffd27a';
 const PALE = '#ffe7b0';
 /** a card's size and the gap between cards (`repeat(auto-fill, 96px)`, `grid-auto-rows: 118px`, `gap: 8px`) */
-const CARD = { w: 96, h: 118, gap: 8 };
+const CARD = {
+  get w() { return PHONE() ? 152 : 96; },
+  get h() { return PHONE() ? 184 : 118; },
+  get art() { return PHONE() ? 128 : 72; },
+  gap: 8,
+};
 /** the cards' area's padding (`2px 4px 2px 2px`) */
 const PIECES_PAD = { top: 2, right: 4, bottom: 2, left: 2 };
 /** the band under the cards kept for "More below" (px) */
@@ -291,18 +296,18 @@ const CARDS: Sheet = [
   },
   { at: '.cu-item.empty', look: { fill: ['#202026', '#111116'], border: '#494451', radius: 6 } },
   { at: '.cu-item.picked', look: { fill: ['#543914', '#2a1b10'], border: GOLD, radius: 6 }, ring: GOLD },
-  { at: '.cu-item .cu-pic', box: { width: 72, height: 72, shrink: 0 },
+  { at: '.cu-item .cu-pic', box: () => ({ width: CARD.art, height: CARD.art, shrink: 0 }),
     ring: (element) => curioColour(element),
     paint: picturePaint(1, false, (element) => !!element.closest('.cu-item.empty')) },
   { at: '.cu-pic img', box: { display: 'none' } },
   // (where it stands, a badge over the picture's foot)
-  { at: '.cu-where', box: { position: 'absolute', inset: [63, 'auto', 'auto', 'auto'], maxWidth: 88, padding: [1, 6] },
+  { at: '.cu-where', box: () => ({ position: 'absolute', inset: [CARD.art - 9, 'auto', 'auto', 'auto'], maxWidth: CARD.w - 8, padding: [1, 6] }),
     look: { fill: '#f2ce8b', radius: 7, shadow: { blur: 3, y: 1, color: 'rgba(0,0,0,.7)' } },
-    text: { size: 10, line: 1.3, spacing: 0.2, color: '#1a1206', whole: true, align: 'center' } },
+    text: () => ({ size: PHONE() ? 13 : 10, line: 1.3, spacing: 0.2, color: '#1a1206', whole: true, align: 'center' }) },
   { at: '.cu-item.empty .cu-where', look: { fill: '#222532', radius: 7 }, ring: alpha(FRAME, 0.45),
     text: { color: INK_DIM, italic: true } },
-  { at: '.cu-name', flex: true, box: { margin: [9, 0, 0, 0], height: 26, alignItems: 'center', justify: 'center',
-    width: '100%' }, text: { size: 12, weight: 600, line: 13 / 12, align: 'center' } },
+  { at: '.cu-name', flex: true, box: () => ({ margin: [9, 0, 0, 0], height: PHONE() ? 34 : 26, alignItems: 'center', justify: 'center',
+    width: '100%' }), text: () => ({ size: PHONE() ? 15 : 12, weight: 600, line: 13 / 12, align: 'center' }) },
   { at: '.cu-copies', box: { position: 'absolute', inset: ['auto', 2, 2, 'auto'], padding: [0, 5], border: 1 },
     look: { fill: 'rgba(10,7,5,.85)', border: alpha(ACCENT, 0.6), radius: 8 },
     text: { size: 12, line: 16 / 12, color: PALE, whole: true } },

@@ -938,6 +938,7 @@ const STATE: Steps = {
       holdShopClock(counter);
       await lab.step(6);
       await waitCards(lab);
+      profile.furnitureOrders = { ...profile.furnitureOrders, atlas: 0 };
       await click('.db-card[data-design=trestle]');
       const film = innerWidth === 1152 && innerHeight === 720;
       const arrival = innerWidth === 1152 && innerHeight === 704;
@@ -946,6 +947,12 @@ const STATE: Steps = {
       pictures.push(await lab.screen('furniture-order'));
       await turnPreview(lab, film ? 60 : 1);
       pictures.push(await lab.screen('furniture-turned'));
+      const offered = '#decor-buy .db-given [data-id="furniture:atlas"]';
+      if (el(offered).classList.contains('picked')) fail('Auto-fill offered furniture');
+      await click(offered);
+      if (document.querySelectorAll('.db-given .picked').length !== 1) fail('Trade-in charged suggested gear too');
+      if (el('.db-buy').textContent !== 'Trade in') fail('No furniture trade-in');
+      pictures.push(await lab.screen('furniture-trade-in'));
       await click('.db-buy');
       pictures.push(await lab.screen('furniture-wait'));
       if (el('.db-time').textContent !== '5:00') fail('Missing five-minute receipt');
@@ -955,8 +962,8 @@ const STATE: Steps = {
         if (el('.db-time').textContent !== '4:' + (60 - sec)) fail('Frozen receipt countdown');
         if (film) pictures.push(await lab.screen('receipt-' + sec));
       }
-      if (saved().furnitureOrders?.trestle !== counter + DELIVERY_MS || profile.inventory.length >= inventory.length) {
-        fail('The order did not charge gear and persist its exact due time');
+      if (saved().furnitureOrders?.trestle !== counter + DELIVERY_MS || profile.inventory.length !== inventory.length || ordersOf(saved()).atlas !== undefined) {
+        fail('The order did not take only the cabinet and persist its exact due time');
         return found;
       }
       const after = profile.inventory.length;

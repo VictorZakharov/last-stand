@@ -119,7 +119,7 @@ const LIST: Sheet = [
   { at: '.db-paid .db-cpic', look: { opacity: .72 } },
   { at: '.db-paid .db-gem', box: { display: 'none' } },
   { at: '.db-paid .db-tag b', text: { size: 13, color: '#a7ecd7', weight: 700 } },
-  { at: '.db-card .db-tag', box: { padding: [1, 7] }, look: { fill: '#0c0a09', radius: 8 } },,
+  { at: '.db-card .db-tag', box: { padding: [1, 7] }, look: { fill: '#0c0a09', radius: 8 } },
   { at: '.db-cpic', box: element => {
     const furniture = element.closest('.db-furniture');
     const side = furniture ? SHORT() ? 91 : innerWidth <= 600 ? 216 : 127 : SHORT() ? 64 : UPRIGHT() ? 96 : 140;
