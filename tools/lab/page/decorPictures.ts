@@ -24,7 +24,7 @@ const menu = (): HTMLElement => document.getElementById('curios')!;
 const cardImages = (): HTMLImageElement[] => [...menu().querySelectorAll<HTMLImageElement>('.cu-pieces .cu-item img')];
 
 /** The share of image `img` its ink covers (pixels past `INK_ALPHA`), read at `READ_PX` square. */
-async function inkOf(img: HTMLImageElement): Promise<number> {
+export async function inkOf(img: HTMLImageElement): Promise<number> {
   await img.decode().catch(() => undefined);
   const canvas = document.createElement('canvas');
   canvas.width = READ_PX;

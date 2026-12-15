@@ -18,7 +18,7 @@ import { screen } from '../../screenKit';
 import { markWhileShown } from '../../shownMark';
 import { scrollToTop } from '../../kit/drawn';
 import { drawArrange } from './arrangeSheet';
-import { carry, frameHouse, hit, metres, stageHouse, upstairs } from './plan';
+import { carry, crossingFloors, frameHouse, glideHouse, hit, metres, stageHouse, upstairs } from './plan';
 
 const root = () => document.querySelector<HTMLElement>('#arrange')!;
 const button = (name: string) => root().querySelector<HTMLButtonElement>(`[data-action="${name}"]`)!;
@@ -101,11 +101,11 @@ function paint(): void {
 }
 
 function switchFloor(up: boolean): void {
-  if (upstairs() === up || drag) return;
+  if (upstairs() === up || drag || orbit) return;
   const transfer = canTransfer();
   G.arena.rooms.home.arranging = up ? 'loft' : 'ground';
   angle = 0;
-  frameHouse(angle);
+  frameHouse(angle, true);
   AHEAD.propsRev++;
   select(transfer ? selected : null);
 }
@@ -197,6 +197,7 @@ function aim(x: number, z: number): void {
 }
 
 function press(e: PointerEvent): void {
+  if (crossingFloors()) return;
   if (orbit || drag || e.button !== 0 || e.target !== root()) return;
   more().classList.add('hidden');
   if (placing()) {
@@ -217,6 +218,7 @@ function press(e: PointerEvent): void {
 }
 
 function move(e: PointerEvent): void {
+  if (crossingFloors()) return;
   if (orbit?.pointer === e.pointerId) {
     angle = orbit.start - (e.clientX - orbit.x) * Math.PI / innerWidth;
     frameHouse(angle);
@@ -235,6 +237,7 @@ function move(e: PointerEvent): void {
 }
 
 export function arrangeKeys(): void {
+  glideHouse(G.dt);
   if (wasPressed('escape')) {
     if (drag || placing()) select(null);
     else if (!more().classList.contains('hidden')) more().classList.add('hidden');

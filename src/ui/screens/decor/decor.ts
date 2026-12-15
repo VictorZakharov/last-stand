@@ -45,6 +45,7 @@ let open: { spot: number; id: Ware } | null = null;
 let furniture = false, page = 0, nextTick = 0;
 let orders: Orders = {};
 const pageSize = 3;
+const pages = Math.ceil(designs.length / pageSize);
 
 function delivery(id: Design): string {
   const at = orders[id];
@@ -129,9 +130,8 @@ function renderList(): void {
   const shows = furniture ? designs.slice(page * pageSize, (page + 1) * pageSize) : shopShows();
   $('#decor-buy .db-list').setAttribute('aria-label', furniture ? 'Furniture' : "Today's curios");
   $('#decor-buy .db-sub').textContent = furniture ? 'Made to order · One of each per home' : "Today's pieces, set out about his shop.";
-  const next = $('#decor-buy .db-next');
-  next.classList.toggle('hidden', !furniture);
-  next.textContent = page ? 'Previous designs' : 'More designs';
+  for (const item of document.querySelectorAll('#decor-buy .db-pages')) item.classList.toggle('hidden', !furniture);
+  $('#decor-buy .db-count').textContent = (page + 1) + ' / ' + pages;
   drawn = shows.join();
   const cards = shows.map((id, spot) => (id ? card(spot, id) : null)).filter((b): b is HTMLElement => !!b);
   $('#decor-buy .db-cards').replaceChildren(...cards);
@@ -340,7 +340,8 @@ screen({
       render();
       scrollToTop($('#decor-buy .db-given'));
     };
-    $('#decor-buy .db-next').onclick = () => { sfx.click(); showFurnitureList(1 - page); };
+    $('#decor-buy .db-prev').onclick = () => { sfx.click(); showFurnitureList((page + pages - 1) % pages); };
+    $('#decor-buy .db-next').onclick = () => { sfx.click(); showFurnitureList((page + 1) % pages); };
     $('#decor-buy .db-back').onclick = () => {
       sfx.click();
       if (furniture) showFurnitureList(page);

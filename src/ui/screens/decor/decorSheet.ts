@@ -173,7 +173,9 @@ const ONE: Sheet = [
     minHeight: 40, margin: ['auto', 0, 0, 0] } },
   { at: ':is(.db-row .btn, .db-row .link)', when: TOUCH, box: () => ({ minHeight: finger(44) }) },
   { at: '.db-buy', box: { minWidth: 150 }, text: { size: 18 } },
-  { at: '.db-list-close', box: { minWidth: 130 } },
+  { at: '.db-count', text: { size: 16, color: GOLD, whole: true } },
+  { at: '.db-pages.link', box: () => ({ minWidth: TOUCH() ? finger(44) : 52 }), text: { align: 'center' } },
+  { at: '.db-list-close', box: () => ({ minWidth: UPRIGHT() ? 90 : 130 }) },
   // (bought, Buy's room kept: the box's size never moves)
   { at: '.db-buy.gone', hits: false, look: { opacity: 0 } },
   { at: '.db-warn', box: () => ({ margin: 0, display: SHORT() ? 'none' : 'flex' }),

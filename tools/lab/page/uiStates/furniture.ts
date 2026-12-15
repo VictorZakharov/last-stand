@@ -1,7 +1,8 @@
 // Buy at Odo's counter, leave and come back, then use the delivery and the home editor.
 import { stageCamera } from '../../../../src/core/renderer';
-import { DELIVERY_MS } from '../../../../src/data/joinery';
+import { CATALOGUE, DELIVERY_MS, designs, type Design } from '../../../../src/data/joinery';
 import { holdShopClock, shopNow } from '../../../../src/game/decorShop';
+import { writeHome } from '../../../../src/game/rooms';
 import { villageObject } from '../../../../src/game/village';
 import { furnitureOf, ordersOf } from '../../../../src/loot/decor';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
@@ -9,6 +10,7 @@ import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { furnitureNode } from '../../../../src/world/furniture';
+import { inkOf } from '../decorPictures';
 import { goInto, goOut, standAt } from '../decorStand';
 import type { Lab, Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
@@ -25,7 +27,37 @@ async function waitCards(lab: Lab): Promise<void> {
     await lab.step(2);
     await window.__labClock.realFrame();
   }
-  await lab.step(4);
+  await lab.step(8);
+}
+
+// A square screen asks for the full set of portraits. Use the same real room, lighting and
+// finish as placement. Keep the camera on the front joinery and the editor outside the crop.
+async function gallery(lab: Lab): Promise<void> {
+  const size = Math.floor(innerHeight * .8), edge = (innerHeight - size) / 2;
+  const x = 1.25, z = 7.25;
+  const heights: Record<Design, number> = {
+    trestle: 1.36, wing: 1.47, atlas: 2.04, lodge: .87, beacon: 1.64, marble: .95,
+    sofa: 1.23, footstool: .43, bench: .97, clock: 2.37, apothecary: 1.45, bureau: 1.35, globe: 1.34,
+    telescope: 1.72, harp: 1.75, citrus: 1.84, fern: 1.49, aviary: 1.78, screen: 1.84, mirror: 1.69,
+    vanity: 1.75, cart: 1.12, cellar: 1.46, hutch: 1.94, fountain: 1.1, music: 1.43, mosaic: .8,
+  };
+  await standAt(lab, 3.8, -1.6, 0);
+  for (const id of designs) {
+    const h = heights[id], { w, d } = CATALOGUE[id];
+    const turn = id === 'screen' || id === 'harp' ? .15 : .45, pitch = h > 1.4 ? .185 : h < .9 ? .53 : .325;
+    const distance = Math.max(w * .91 + d * .48, h * Math.cos(pitch) + d * Math.sin(pitch)) * 2.85;
+    const look = new Vec3(x, h * .52, z);
+    const pos = look.clone().add(new Vec3(Math.sin(turn) * Math.cos(pitch), Math.sin(pitch),
+      Math.cos(turn) * Math.cos(pitch)).multiplyScalar(distance));
+    writeHome({ palette: { light: 1 }, war: { x: 3.3, z: 4.5, turn: 0 },
+      red: { x: 0, z: 0, turn: 0, stored: true }, [id]: { x, z, turn: 0, ...(id === 'trestle' && { top: 2 }) } });
+    stageCamera({ pos, look, fov: 30 }, true);
+    await lab.step(5);
+    if (!furnitureNode(id).visible) throw new Error('Missing delivery: ' + id);
+    const tops = furnitureNode(id).children.filter(child => child.userData.tabletop && child.visible);
+    if (tops.length !== (id === 'trestle' ? 1 : 0)) throw new Error('Overlapping tabletop displays on ' + id);
+    pictures.push(await lab.screen('piece-' + id, [], { x: edge, y: edge, width: size, height: size }));
+  }
 }
 
 const STATE: Steps = {
@@ -39,7 +71,7 @@ const STATE: Steps = {
   async check(canary, lab) {
     const found = await screenShown('furniture', {
       named: 'Furniture', root: '#merchant', box: '#decor-buy .db-box',
-      controls: '#decor-buy .db-card, #decor-buy .db-next, #decor-buy .db-list-close', least: 5,
+      controls: '#decor-buy .db-card, #decor-buy .db-prev, #decor-buy .db-next, #decor-buy .db-list-close', least: 6,
     }, canary, lab);
     if (canary || found.problems.length) return found;
     const profile = G.profile, { furniture, furnitureOrders, inventory } = profile;
@@ -52,7 +84,22 @@ const STATE: Steps = {
       await click('.db-next');
       await waitCards(lab);
       pictures.push(await lab.screen('furniture-second'));
-      await click('.db-next');
+      await click('.db-prev');
+      await waitCards(lab);
+      if (innerWidth === innerHeight) {
+        for (let start = 0; start < designs.length; start += 3) {
+          await waitCards(lab);
+          const cards = Array.from(document.querySelectorAll<HTMLImageElement>('.db-card img'));
+          if (cards.length !== 3 || cards.some((img, i) => img.dataset.curio !== designs[start + i] || !img.naturalWidth)) {
+            fail('Missing or incorrect catalogue portrait on page ' + (start / 3 + 1));
+          }
+          for (const img of cards) {
+            if (img.naturalWidth && await inkOf(img) < .03) fail('Blank shop portrait for ' + img.dataset.curio);
+          }
+          pictures.push(await lab.screen('catalogue-' + (start / 3 + 1)));
+          await click('.db-next');
+        }
+      }
       await click('.db-card');
       pictures.push(await lab.screen('furniture-order'));
       await click('.db-buy');
@@ -135,6 +182,7 @@ const STATE: Steps = {
       await lab.press('KeyH');
       await lab.step(6);
       pictures.push(await lab.screen('furniture-home'));
+      if (innerWidth === innerHeight) await gallery(lab);
       if (innerWidth > innerHeight) {
         stageCamera({ pos: new Vec3(2.8, 2.25, 10.18), look: new Vec3(1.25, .71, 7.25), fov: 30 }, true);
         await lab.step(8);

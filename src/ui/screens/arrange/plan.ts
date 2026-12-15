@@ -7,7 +7,7 @@ import { AHEAD } from '../../../engine/pipelinesAside';
 import { floor, level, loftFloor, offset, support } from '../../../game/furniture';
 import { G } from '../../../state';
 import { standsAloft } from '../../../world/ground';
-import { furnitureNode, poseFurniture } from '../../../world/furniture';
+import { furnitureNode, poseFurniture, unpackFurniture } from '../../../world/furniture';
 import { homeDecor } from '../../../world/homeDecor';
 
 /** The normal room fog is tuned to a hero's view. A portrait camera can be over 40 m away.
@@ -21,6 +21,7 @@ export function stageHouse(): () => void {
   AHEAD.propsRev++;
   frameHouse(0);
   return () => {
+    glide = view = null;
     stageCamera(null, true);
     scene.fog = fog;
     if (room.group.visible) scene.environmentIntensity = environmentIntensity;
@@ -31,7 +32,49 @@ export function stageHouse(): () => void {
 
 export const upstairs = () => G.arena.rooms.home.arranging === 'loft';
 
-export function frameHouse(angle: number): void {
+// Interpolate the orbit around the floor, not the camera's world height. The ordinary
+// room flight changes height first and briefly looks past the house on a portrait screen.
+interface View { look: Vec3; pitch: number; yaw: number; distance: number; fov: number }
+let view: View | null = null;
+let glide: { from: View; to: View; elapsed: number } | null = null;
+export const crossingFloors = () => !!glide;
+
+function pose(v: View) {
+  view = v;
+  const { look, yaw, pitch, distance, fov } = v;
+  const pos = new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  stageCamera({ pos: pos.multiplyScalar(distance).add(look), look, fov }, true);
+}
+
+export function glideHouse(dt: number): void {
+  if (!glide) return;
+  const { from, to } = glide;
+  glide.elapsed += dt;
+  const t = Math.min(1, glide.elapsed / .72);
+  if (t === 1) {
+    pose(to);
+    glide = null;
+    return;
+  }
+  const u = t * t * (3 - 2 * t);
+  const turn = to.yaw - from.yaw;
+  const mix = (a: number, b: number) => a + (b - a) * u;
+  pose({
+    look: from.look.clone().lerp(to.look, u),
+    yaw: from.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * u,
+    pitch: mix(from.pitch, to.pitch),
+    distance: from.distance * Math.pow(to.distance / from.distance, u),
+    fov: mix(from.fov, to.fov),
+  });
+}
+
+export function frameHouse(angle: number, fly = false): void {
+  const to = houseView(angle);
+  glide = fly && view ? { from: view, to, elapsed: 0 } : null;
+  if (!glide) pose(to);
+}
+
+function houseView(angle: number): View {
   if (upstairs()) {
     const { x0, x1, z0, z1 } = loftFloor;
     const look = new Vec3((x0 + x1) / 2, LOFT.top + .45, (z0 + z1) / 2);
@@ -39,9 +82,7 @@ export function frameHouse(angle: number): void {
     const across = Math.abs(z) * (x1 - x0) + Math.abs(x) * (z1 - z0);
     const depth = Math.abs(x) * (x1 - x0) + Math.abs(z) * (z1 - z0);
     const distance = 1.5 + Math.max((across + .8) * innerHeight / innerWidth, depth * 1.15 + 2) / .55;
-    const pos = look.clone().add(new Vec3(x * .6, .8, z * .6).multiplyScalar(distance));
-    stageCamera({ pos, look, fov: 31 }, true);
-    return;
+    return { look, yaw: angle, pitch: Math.asin(.8), distance, fov: 31 };
   }
   const aspect = innerWidth / innerHeight, wide = aspect > 1.2;
   const yaw = angle - (wide ? Math.PI / 2 : 0), x = Math.sin(yaw), z = Math.cos(yaw);
@@ -53,8 +94,7 @@ export function frameHouse(angle: number): void {
   const d = front * Math.cos(pitch) + Math.max((across + .35) / aspect,
     (front + .35) * Math.sin(pitch) * (innerHeight < 500 ? 1.47 : 1.27)) / Math.tan(fov * Math.PI / 360);
   const look = new Vec3(0, 0, floor.z0 + half);
-  const pos = look.clone().add(new Vec3(x * Math.cos(pitch), Math.sin(pitch), z * Math.cos(pitch)).multiplyScalar(d));
-  stageCamera({ pos, look, fov }, true);
+  return { look, yaw, pitch, distance: d, fov };
 }
 
 function attached(id: FurnitureId) {
@@ -92,6 +132,7 @@ export function hit(e: PointerEvent) {
  *  any curio on it follow the pointer. The drop or cancellation restores the ordinary casters. */
 export function carry(id: FurnitureId, start: Placement) {
   const curio = attached(id), at = curio?.position.clone(), yaw = curio?.rotation.y ?? 0;
+  unpackFurniture(id);
   const casters: Node[] = [];
   for (const root of [furnitureNode(id), curio]) root?.traverse(part => {
     if (part.castShadow) {

@@ -13,6 +13,7 @@ import { finishHome } from './homeFinishes';
 import type { Seat } from './seats';
 
 interface Piece {
+  unpack?: (node: Node) => void;
   node: Node; shift: number; seat?: Seat;
   circles: { o: Obstacle; x: number; z: number }[];
 }
@@ -22,7 +23,8 @@ let actions: ReturnType<typeof fixtures> | undefined;
 let current: Layout = {};
 export const tableAngle = () => position(current, 'war').turn * STEP_TURN;
 
-export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node: Node) => T): T {
+export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node: Node) => T,
+  unpack?: Piece['unpack']): T {
   const node = new Node(), start = b.obstacles.length, seats = b.seats.length;
   b.g.add(node);
   node.name = furnishing(id).name;
@@ -40,7 +42,7 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
     o.aloft = !!f.loft;
     return { o, x: o.x - f.x, z: o.z + shift - f.z };
   });
-  pieces.set(id, { node, shift, circles, seat: b.seats[seats] });
+  pieces.set(id, { node, unpack, shift, circles, seat: b.seats[seats] });
   return value;
 }
 
@@ -58,8 +60,17 @@ export function cabinet(b: Build, id: FurnitureId): void {
 
 export const furnitureNode = (id: FurnitureId) => pieces.get(id)!.node;
 
+/** Called before capturing a preview's shadow casters and when applying a saved placement. */
+export function unpackFurniture(id: FurnitureId): void {
+  const piece = pieces.get(id)!;
+  if (!piece.unpack) return;
+  piece.unpack(piece.node);
+  piece.unpack = undefined;
+}
+
 /** Move just the model during a drag. The walker, seats and actions stay at the last legal drop. */
 export function poseFurniture(id: FurnitureId, p: Placement): void {
+  if (!p.stored) unpackFurniture(id);
   const { node, shift } = pieces.get(id)!;
   const f = furnishing(id);
   const [x, z] = offset(p, -f.x, shift - f.z);

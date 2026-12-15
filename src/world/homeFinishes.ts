@@ -3,6 +3,7 @@
 import { ashlar, flagstone, floorboards, limewash, pbrMaterialMaps, wood } from '../core/textures';
 import type { Palette } from '../data/joinery';
 import { LitMaterial, Mesh, PointLight } from '../engine/api/index.ts';
+import { paint } from './joineryKit';
 import type { Room } from './rooms';
 
 const fabric = [0x9d213b, 0x15798c, 0x38704c, 0xd29126];
@@ -10,7 +11,8 @@ const rooms = new WeakMap<Room, ReturnType<typeof surfaces>>();
 
 function surfaces(room: Room) {
   const floor = new Set<LitMaterial>(), walls = new Set<LitMaterial>();
-  const accents = new Set<LitMaterial>(), plaid = new Set<LitMaterial>();
+  // Newly unpacked pieces share the maker's velvet. The chair baked with the room can have a tinted copy.
+  const accents = new Set<LitMaterial>([paint().velvet]), plaid = new Set<LitMaterial>();
   const lights = new Map<PointLight, number>();
   room.group.traverse(o => {
     if (o instanceof PointLight) lights.set(o, o.color.getHex());

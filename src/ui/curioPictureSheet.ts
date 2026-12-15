@@ -23,7 +23,8 @@ export function colourOf(element: Element, name: string): string {
 export function curioPicture(element: Element, w: number, h: number): Painted | null {
   if (element.classList.contains('bare')) return null;
   const image = element.querySelector<HTMLImageElement>('img');
-  const making = element.classList.contains('making');
+  // The blob URL can arrive a frame before the browser decodes it. Keep following the holder until it can paint.
+  const making = element.classList.contains('making') || (!!image?.getAttribute('src') && !image.complete);
   const shown = !making && !!image?.complete && !!image.naturalWidth;
   const turn = making ? spinTurn(1) : 0;
   if (making) runsOnTheClock();

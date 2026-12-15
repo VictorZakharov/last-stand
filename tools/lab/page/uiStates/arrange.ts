@@ -142,8 +142,16 @@ const STATE: Steps = {
       if (table().at[1] !== 2.75) found.problems.push('Undo after reset lost the saved layout');
       await lab.click(aim(3.25, 2.2, .5));
       if (item('loft').textContent !== 'Move up') found.problems.push('Could not lift the reading stool: ' + status());
+      const start = G.camera.position.clone();
       await lab.clickOn(item('loft'));
-      await lab.step(6);
+      await lab.step(14);
+      const mid = G.camera.position.clone();
+      await lab.tap(aim(1, -2.75, 2.4));
+      if (furnitureNode('stool').position.y) found.problems.push('Placed the stool during the camera move');
+      await lab.step(35);
+      if (mid.distanceTo(start) < .1 || mid.distanceTo(G.camera.position) < .1) {
+        found.problems.push('Floor switch skipped the camera glide');
+      }
       await lab.tap(aim(1, -2.75, 2.4));
       await lab.step(4);
       if (furnitureNode('stool').position.y !== 2.4) found.problems.push('Reading stool stayed below: ' + status());
@@ -153,14 +161,14 @@ const STATE: Steps = {
       await lab.step(3);
       if (item('ground').textContent !== 'Move down') found.problems.push('Could not pick the bedside stand: ' + status());
       await lab.clickOn(item('ground'));
-      await lab.step(4);
+      await lab.step(48);
       await lab.tap(aim(-1, 6.25, 0));
       await lab.step(4);
       if (stand.floor !== 0 || stand.at[1] !== 6.25 || Math.abs(placedSpot('loft-stand').at[1] - .58) > .001) {
         found.problems.push('Stand or curio stayed in the loft: ' + status());
       }
       await lab.clickOn(item('loft'));
-      await lab.step(4);
+      await lab.step(48);
       await lab.tap(aim(-1.25, -2.25, 2.4));
       await lab.step(3);
       if (!item('save').disabled || stand.floor !== 0) found.problems.push('Allowed the stand on the stair landing');
@@ -173,6 +181,17 @@ const STATE: Steps = {
       if (!kept?.bedside?.loft || !kept.stool?.loft || !kept.drawers?.stored) found.problems.push('Save lost the upper floor');
       await lab.press('KeyH');
       await lab.step(4);
+      // As in the catalogue, a square screen also records the review pictures. Two seconds
+      // of the two camera paths at 30 fps, including their approach and settle.
+      if (innerWidth === innerHeight && lab.captureScreens) {
+        for (const floor of ['loft', 'ground']) {
+          await lab.clickOn(item(floor));
+          for (let i = 0; i < 30; i++) {
+            await lab.step(2);
+            pictures.push(await lab.screenNow('glide-' + floor + '-' + String(i).padStart(2, '0')));
+          }
+        }
+      }
     } finally {
       G.profile.furniture = original;
       saveProfile(G.profile);
