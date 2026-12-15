@@ -9,6 +9,10 @@ import { fistReach, type Hand } from './hands';
 import type { Joints } from './rig';
 import { lathe, Sculpt } from './shapes';
 import type { WeaponMaterials } from './weapons';
+import { tunable } from '../../core/tuning';
+
+const path = tunable('swordCarry', { forward: 0.335, lift: 0.115, arc: 0.07, offer: 0.106, pole: 1,
+  swivel: 0.46, pull: 0.005, roll: 0.64, out: 0.56 });
 
 const ease = (v: number, lo: number, hi: number) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const up = new Vec3(0, 1, 0);
@@ -35,7 +39,8 @@ export class SwordCarry {
   readonly caseBody = { a: new Vec3(), b: new Vec3(0, 0.94, 0), ra: 0.045, rb: 0.025 };
   approach = 0;
   get reaching() { return this.approach > 0 && this.contact > 0; }
-  get gripping() { return this.approach === 1 && this.contact === 1; }
+  get gripping() { return this.approach === 1 && this.contact > 0; }
+  get clear() { return this.pinned && this.contact < 1; }
   readonly point = new Vec3();
   readonly way = new Vec3();
   readonly brace = new Vec3();
@@ -83,8 +88,8 @@ export class SwordCarry {
     const swivel = ease(draw, 0.18, 0.59) * (1 - ease(draw, 0.59, 1));
     this.approach = clamp(draw / 0.28, 0, 1);
     const offer = ease(draw, 0, 0.25) * (1 - ease(draw, 0.34, 0.6));
-    this.tube.position.set(0.239, 0.06, 0.068 + 0.106 * offer + 0.073 * swivel);
-    const y = this.along.set(0.17 + 0.54 * swivel, -0.64 + 0.12 * swivel, -0.76 + 0.28 * swivel).normalize();
+    this.tube.position.set(0.239, 0.06, 0.068 + path.offer * offer + path.pull * swivel);
+    const y = this.along.set(0.17 + 0.54 * swivel, -0.64 + 0.12 * swivel, -0.76 + path.swivel * swivel).normalize();
     const z = this.normal.set(1, 0, 0).addScaledVector(y, -y.x).normalize();
     this.tube.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.across.crossVectors(y, z), y, z));
     this.slide = 0.135 + 0.955 * ease(draw, 0.3, 0.59);
@@ -98,7 +103,7 @@ export class SwordCarry {
     // out in front of the body before relaxing beside the right hip.
     const open = ease(draw, 0.59, 0.97);
     this.point.copy(this.tube.position).addScaledVector(y, -this.slide);
-    this.point.lerp(this.across.set(-0.4, 0.24, 0.45), open);
+    this.point.lerp(this.across.set(-path.out, 0.24, 0.45), open);
     this.way.copy(y);
     this.brace.copy(this.tube.position).addScaledVector(y, 0.115);
     this.left.copy(y).negate();
@@ -124,16 +129,17 @@ export class SwordCarry {
     const { j, approach, contact, pole, wrist, palm } = this;
     const across = ease(approach, 0.3, 1);
     const lift = ease(this.slide, 0.135, 1.09);
-    palm.set(-1 + 0.86 * lift, 0.16 - 0.97 * lift, 0.22 - 0.82 * lift).transformDirection(j.hips.matrixWorld);
+    palm.set(-1 + 1.25 * lift, 0.16 + path.roll * lift, 0.22 - 1.22 * lift).transformDirection(j.hips.matrixWorld);
+    if (contact < 1) palm.lerp(this.normal.set(0, 1, 0).transformDirection(j.handR.matrixWorld), 1 - contact);
     fistReach(fingers, this.way, palm, radius, wrist).negate().add(this.point);
     const hand = j.handR.getWorldPosition(this.along);
     if (approach < 1) {
-      const front = j.hips.localToWorld(this.normal.set(-0.22, 0.115, 0.335));
+      const front = j.hips.localToWorld(this.normal.set(-0.22, path.lift, path.forward));
       front.lerp(wrist, across);
-      front.addScaledVector(this.across.set(0, 0, 1).transformDirection(j.hips.matrixWorld), 0.07 * Math.sin(across * Math.PI));
+      front.addScaledVector(this.across.set(0, 0, 1).transformDirection(j.hips.matrixWorld), path.arc * Math.sin(across * Math.PI));
       wrist.copy(hand).lerp(front, ease(approach, 0, 0.55));
     } else wrist.lerp(hand, 1 - contact);
-    pole.set(-0.7, -0.68, 1 - 1.2 * lift).transformDirection(j.hips.matrixWorld);
+    pole.set(-0.7, -0.68, path.pole - 1.2 * lift).transformDirection(j.hips.matrixWorld);
     solveArm(j, false, { wrist, pole, keep: 58, body });
   }
 

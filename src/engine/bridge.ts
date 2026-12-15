@@ -285,7 +285,7 @@ export class Bridge {
     // (a frame whose sun casts no shadow — e.g. an offscreen portrait with a default 512 DirectionalLight — must keep
     // the engine's current shadow map size so it never destroys and reallocates the main scene's 3072x3072 shadow maps)
     this.levels.tell(grade, this.lit.sun?.castShadow ? shadowSizeOf(this.lit.sun) : 0);
-    this.air.tell(grade.airCells ?? 0, apart, G.arena.place, outdoors && !grade.lite);
+    this.air.tell(grade.airCells ?? 0, apart, G.arena?.place, outdoors && !grade.lite);
     this.marks.tell(apart);
     this.frameLook.tell(grade);
     this.particles.send();

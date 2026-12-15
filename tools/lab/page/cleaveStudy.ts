@@ -41,7 +41,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   const joints = foe.model.joints;
   // Both actors stay on their marks. Keep the input strip under
   // their boots and leave the raised hand visible at full zoom.
-  const controls = ['Game', 'Side', 'Front'].map(view => new CleaveInputs('Sword  /  ' + view, false, true));
+  const controls = ['Game', 'Side', 'Front'].map(view => new CleaveInputs('Sword  /  ' + view, options.quarter && options.gameview, true));
   const focus = base.clone().addScaledVector(forward, 1);
   focus.y = hero.obj.position.y + 1.05;
   const eye = (x: number, y: number, z: number) => focus.clone().addScaledVector(left, x)
@@ -159,7 +159,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   // Check the actual input and travel paths too. Keep the high-rate film
   // on one mark. The regular gameplay film follows the two taps with
   // a moving draw in the next lane and a single uninterrupted hold.
-  if (options.metrics || (options.gameview && !options.quarter)) {
+  if (options.metrics || options.gameview) {
     hero.place(base.clone().addScaledVector(forward, -4).addScaledVector(left, -2.8), lane.facing);
     turnBy(lane.facing - 0.75 * Math.PI - cameraYaw());
     settleCamera(hero.pos);
@@ -181,7 +181,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       const tip = lab.model.carried![0].localToWorld(new Vec3(0, 1.12, 0));
       clearance = Math.min(clearance, tip.y - hero.obj.position.y);
       gait.read(t, input, lab, false);
-      if (!options.metrics) moments.push(capture(lab, cameras[0], focus, moments.length, gait, true, true));
+      if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, gait, true, true));
     }
     const walked = (speed: number) => Math.abs(speed - SWORD_CARRY.walk) < 0.01;
     if (before < 0.95 || !walked(walk) || after < 0.95 || Math.abs(runningAt - resume) > 1 / factor) {
@@ -202,7 +202,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       await lab.step(1, () => input);
       if (hero.casting && castAt < 0) castAt = t - 12;
       hold.read(t, input, lab, life > foe.life);
-      if (!options.metrics) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, true));
+      if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, true));
     }
     if (castAt < SWORD_CARRY.draw * 60 || castAt > SWORD_CARRY.draw * 60 + 1 / factor) {
       problems.push('holding from the belt did not start a cast as soon as drawn');

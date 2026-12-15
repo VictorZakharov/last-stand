@@ -7,7 +7,8 @@ export default {
     + 'inspect, eval, frames): under a second a picture',
   help: 'a page of the game kept between steps, each on the state the last one left (needs npm run lab:serve): '
     + 'start (--class, the set-up), picture (--views, --look, --on, --over, --crop), inspect [name] (--depth), eval '
-    + '<expression>, frames <count>, log, stop; its pictures in tools/lab/out/live (tools/lab/COMMANDS.md)',
+    + '<expression>, frames <count>, log, stop. For Bulwark alone: stage <frames> [move] [target] [field=number] '
+    + '--views belt,front,side,top,back. Pictures in tools/lab/out/live (tools/lab/COMMANDS.md)',
   argument: 'step',
   options: {
     views: {

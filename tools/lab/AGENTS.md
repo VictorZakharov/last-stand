@@ -2,6 +2,13 @@
 
 The lab as an agent works with it: what every command measures, in a line here and in full in [`COMMANDS.md`](COMMANDS.md); how to write a measure and what keeps it repeatable are [`WRITING.md`](WRITING.md), how the lab works [`WORKINGS.md`](WORKINGS.md). `README.md` is the short guide for people. The rules across the game are the [root AGENTS.md](../../AGENTS.md); `node/`, `page/`, `test/` and `examples/` have an AGENTS.md of their own.
 
+## A motion without the game
+
+- On this branch the Warrior's single Sword has its own Bulwark stage. For a session of pose edits set `LAB_STAGE_ONLY=1` in the process starting `npm run lab:serve`. This skips speculative game boots. Ordinary commands can still open the game. Stop with `npm run lab -- stop` as usual.
+- `npm run lab -- live stage 12,15,17,21,25,28,32,36 --views belt,side` keeps one model, one device and a white floor. Add `move` for gait, `target` for a stand-in, or a tunable such as `arc=0.07` to change the path in memory. The next stage call keeps these values. Source changes rebuild the stage. Confirm the chosen values in source and verify on a fresh page.
+- In a dev build open `/tools/lab/page/stage.html` to drag the timeline or orbit. The tap is at frame 9 of 180 at 60 Hz. Check the wrist passing **in front** of the waist, both arms, the scabbard and the fingers through the handoff. The first read on this PC took 10.3 s including compilation, then 16 pictures from the same page took 0.95 s inside the server. Shell and npm startup are extra.
+- For the real input loop and Brute reaction use `npm run lab -- cleave --class warrior --showcase --gear oneHanded --weapon Sword --encounter study --metrics --canary` at normal speed and with `--quarter` ([CLEAVE.md](page/CLEAVE.md)). The stage has no skill or damage simulation. A fresh full game boot here took 25–58 s before the measurement.
+
 ## Rules
 
 - **Every harness is permanent.** A measure is a lab command from its first use (its modules in `node/commands/` and `page/commands/`, its measure in `page/`: Commands at a glance), or part of one that measures the same thing, never a probe left in `.tmp`.

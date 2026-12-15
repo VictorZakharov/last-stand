@@ -36,7 +36,6 @@ import { sheetHeld } from './sheetHold';
 import { axe, greataxe, greatsword, mace, maul, sword, STRIKES_WITH, type WeaponMaterials } from './weapons';
 import { clamp, lerp, mulberry, damp } from '../../util';
 import { groundHeight } from '../../world/ground';
-import { propTopAt, wallTopAt } from '../../world/collision';
 import {
   fromEyes, dirFromEyes, intoEyes, dirIntoEyes, fromScreen, turnTowards, ViewFade,
 } from '../viewModel';
@@ -691,7 +690,7 @@ export const buildWarrior = (): Model => built(warriorSteps());
 
 /** buildWarrior's pieces one at a time (`ModelSteps`): built behind the lobby, a piece a frame. */
 /** `look`: his head (his look's face and hair; the one picked in the slot in play where none's given). */
-export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
+export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = groundHeight): ModelSteps {
   const kit = createKit(0xffa040);
   const rng = mulberry(11);
   const tex = (maps: ReturnType<typeof steelMaps>, rep: number, ns = 1) => { const m = pbrMaterialMaps(maps, rep, ns); return { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, normalScale: m.normalScale }; };
@@ -1538,7 +1537,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
    *  else the floor, a prop's top or the arena's wall's. */
   function landHeight(x: number, z: number): number {
     const on = strikeOn;
-    const floor = Math.max(groundHeight(x, z), propTopAt(x, z), wallTopAt(x, z));
+    const floor = surface(x, z);
     if (on && Math.hypot(x - on.x, z - on.z) < on.r) return Math.max(on.top, floor);
     return floor;
   }
@@ -3138,6 +3137,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const low = 1 - 0.33 * move;
         j.shoulderR.rotation.x += (0.46 + sway * 0.5) * low;
         j.shoulderR.rotation.y -= 0.85 * low;
+        // Give the bracer room past the belt as his stride opens
+        // again, before the elbow comes up to start the return.
+        j.shoulderR.rotation.z -= 0.13 * move * smooth(ramp(draw, 0.72, 0.92));
         j.elbowR.rotation.x += 0.63 * low;
         j.handR.rotation.x += 0.06 * ia;
       }
@@ -4914,6 +4916,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     else if (held && twoSits && twoSit.stood) holdStood(held, slantR);
     else if (held) {
       hold(handR, along(grip), held.r, carry.gripping ? carry.palm : undefined, slantR);
+      // Once the tip clears the mouth the actual curled fingers own the
+      // handle, including the interval while the wrist finishes turning.
+      if (carry.clear) seatHeld(handR, grip, held.r);
       // (reaching for it as it lies, his hand open until it's on it: closed, his fist was 90 cm off its handle)
       if (pickKeyed && pickOpen > 0) loosen(handR, SIT_HANDS.offOpen * smooth(pickOpen));
       if (carry.free > 0) loosen(handR, 0.6 * carry.free);

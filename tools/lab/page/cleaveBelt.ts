@@ -7,6 +7,7 @@ import { Vec3 } from './sceneApi';
 
 export class BeltReview {
   private readonly shape: BodyShape;
+  private slip = 0;
   private body = 0;
   private bodyAt = '';
   private tube = 0;
@@ -24,6 +25,11 @@ export class BeltReview {
     const j = lab.joints, draw = lab.player.sword!.drawn;
     if (draw === 1) { this.last = undefined; return; }
     const name = lane + ' ' + frame + 'f';
+    if (draw >= 0.3) {
+      const fist = lab.model.fists?.find(f => f.hand === 'right');
+      if (!fist) throw Error('no fist on the drawn Sword');
+      this.slip = Math.max(this.slip, fist.off);
+    }
     const deep = overlaps(this.shape).find(o => o.solid === 'belly' || o.solid === 'chest');
     if (deep && deep.depth > this.body) {
       this.body = deep.depth;
@@ -62,7 +68,9 @@ export class BeltReview {
     const across = (z: number) => z > 0.2;
     rows.push(...this.marks, 'Belt: arm in torso ' + Math.round(this.body * 1000) + 'mm ' + this.bodyAt
       + ', free arm in case ' + Math.round(this.tube * 1000) + 'mm ' + this.tubeAt
-      + ', wrist across spine at ' + this.crossings.map(z => Math.round(z * 100)).join('/') + 'cm forward');
+      + ', grip error ' + Math.round(this.slip * 1000) + 'mm, wrist across spine at '
+      + this.crossings.map(z => Math.round(z * 100)).join('/') + 'cm forward');
+    if (this.slip > 0.01) problems.push('handle left the right hand');
     if (this.body > 0.005 || this.tube > 0.005) problems.push('arm through torso or scabbard');
     if (this.crossings.length < 4 || !this.crossings.every(across)) problems.push('draw or return missed front of waist');
     if (canary && (across(-0.2) || across(0.05))) problems.push('missed reach from behind');
