@@ -123,6 +123,7 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-15 1463 Order furniture at Odo’s and press H at home to redecorate',
   '2026-12-15 1469 The Mage’s Scepter, Wand and Rod have slimmer shafts',
   '2026-12-15 1471 Chess chairs have rounded cushions and steadier brass trim',
+  '2026-12-15 1473 Trade stored furniture and save three named home layouts',
   '2026-12-15 1478 Switching heroes in the hall causes less stutter',
   '2026-12-15 1480 Hero selection opens with silhouettes that fill as heroes load',
   '2026-12-16 1483 The ruins’ waking keeps the Sunken Key in sight down the stair',
