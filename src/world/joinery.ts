@@ -28,7 +28,12 @@ function make(root: Node, id: Design, live?: { b: Build; owner: Node }) {
   if (live && animate) {
     // The updater belongs to the room, never a disposable shop portrait. Register only on first placement.
     const owner = live.owner;
-    live.b.updaters.push((_dt, t) => { if (owner.visible) animate(t); });
+    let age = 0;
+    live.b.updaters.push(dt => {
+      if (!owner.visible) return;
+      age += dt;
+      animate(age);
+    });
   }
   if (id === 'wing') return soft(root, paint().velvet, 0, .473, .046, .626, .137, .684, .065);
 }

@@ -64,7 +64,7 @@ export function bolster(g: Node, m: Paint, x: number, y: number, z: number, r: n
 
 // Two bias-cut faces meet at the piping. The corners project beyond the stuffing,
 // and short folds run inward from the seam. Rotate the entire cushion against the arm.
-function scatter(g: Node, m: Paint, side: number) {
+export function scatter(g: Node, m: Paint, side: number) {
   const cushion = group(g, side * .466, .712, .025);
   cushion.rotation.order = 'YXZ';
   cushion.rotation.set(-.38, -side * .42, side * .21);
@@ -91,6 +91,7 @@ function scatter(g: Node, m: Paint, side: number) {
     turned(cushion, m.gilt, s * .202, .115, .016, [[.019, 0], [.007, .033], [.013, .042], [0, .054]]);
   }
   cord(cushion, m.brass, .004, edge, true);
+  return cushion;
 }
 
 function salon(g: Node, m: Paint, wide: boolean) {

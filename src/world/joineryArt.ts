@@ -2,8 +2,9 @@
 import { LitMaterial, RepeatWrapping } from '../engine/api/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { damask, folio, medallion, spray, veins } from './joineryMotifs';
+import { copperwork, sailcloth, seaChart, tapestry } from './joineryPrints';
 
-type Print = 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain' | 'plate' | 'silk' | 'inlay' | 'score' | 'letter' | 'leaf';
+type Print = 'woven' | 'chart' | 'sail' | 'enamel' | 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain' | 'plate' | 'silk' | 'inlay' | 'score' | 'letter' | 'leaf';
 type Pen = CanvasRenderingContext2D;
 const tau = 2 * Math.PI;
 
@@ -180,9 +181,13 @@ function tartan(c: Pen) {
   }
 }
 
-export function textile(kind: Print | 'velvet' | 'hide' | 'silver') {
+export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') {
   const canvas = canvasOf(512), c = ctx2d(canvas);
-  if (kind === 'map') coast(c);
+  if (kind === 'woven') tapestry(c);
+  else if (kind === 'chart') seaChart(c);
+  else if (kind === 'sail') sailcloth(c);
+  else if (kind === 'enamel') copperwork(c);
+  else if (kind === 'map') coast(c);
   else if (kind === 'clock' || kind === 'compass') dial(c, kind === 'clock');
   else if (kind === 'landscape') marsh(c);
   else if (kind === 'silver') {
@@ -217,7 +222,22 @@ export function textile(kind: Print | 'velvet' | 'hide' | 'silver') {
     }
   } else if (kind === 'letter') folio(c);
   else if (kind === 'leaf') veins(c);
-  else if (kind === 'hide') {
+  else if (kind === 'feather') {
+    const shade = c.createLinearGradient(0, 0, 0, 512);
+    for (const [i, col] of ['#a9a6ad', '#d6d5da', '#fffef5', '#c8c5c7', '#969699'].entries()) shade.addColorStop(.25 * i, col);
+    c.fillStyle = shade;
+    c.fillRect(0, 0, 512, 512);
+    c.strokeStyle = '#ffffeb9c';
+    c.lineWidth = 3;
+    for (let j = -18; j < 60; j++) for (const s of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(j * 10, 256);
+      c.quadraticCurveTo(j * 10 + 72, 256 + 92 * s, j * 10 + 156, 256 + 256 * s);
+      c.stroke();
+    }
+    c.fillStyle = '#fffbed';
+    c.fillRect(0, 252, 480, 8);
+  } else if (kind === 'hide') {
     c.fillStyle = '#fefbf9';
     c.fillRect(0, 0, 512, 512);
   } else tartan(c);

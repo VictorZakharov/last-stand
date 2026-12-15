@@ -9,6 +9,7 @@ import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { DOVE_CYCLE } from '../../../../src/world/joineryDove';
 import { furnitureNode } from '../../../../src/world/furniture';
 import { inkOf } from '../decorPictures';
 import { goInto, goOut, standAt } from '../decorStand';
@@ -47,7 +48,8 @@ async function gallery(lab: Lab): Promise<void> {
   await standAt(lab, 3.8, -1.6, 0);
   for (const id of designs) {
     const h = heights[id], { w, d } = CATALOGUE[id];
-    const turn = id === 'screen' || id === 'harp' ? .15 : .45, pitch = h > 1.4 ? .185 : h < .9 ? .53 : .325;
+    const turn = id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
+    const pitch = h > 1.4 ? .185 : h < .9 ? .53 : .325;
     const distance = Math.max(w * .91 + d * .48, h * Math.cos(pitch) + d * Math.sin(pitch)) * 2.85;
     const look = new Vec3(x, h * .52, z);
     const pos = look.clone().add(new Vec3(Math.sin(turn) * Math.cos(pitch), Math.sin(pitch),
@@ -65,23 +67,33 @@ async function gallery(lab: Lab): Promise<void> {
     const wing = id === 'aviary';
     const moving = furnitureNode(id).getObjectByName(wing ? 'Dove wing' : 'Lily ripple');
     if (!moving) throw new Error('Room merge lost moving parts on ' + id);
-    // A 900 square records the two moving displays at 30 fps. Check actual travel
-    // even without a film, including when the bird starts in its resting interval.
+    // A square 900 viewport records a close-up. Sample one full perch cycle,
+    // even on a still run, so a constantly beating wing fails too.
     const record = lab.captureScreens && innerWidth === 900;
-    if (record) {
-      const target = new Vec3(x, wing ? 1.165 : .534, z);
-      stageCamera({ pos: target.clone().add(wing ? new Vec3(.21, .119, 1.81) : new Vec3(.627, 1.47, 2.887)),
-        look: target, fov: 30 }, true);
+    if (wing) {
+      const target = new Vec3(x, 1.15, z);
+      stageCamera({ pos: target.clone().add(new Vec3(.085, .079, 1.41)), look: target, fov: 30 }, true);
+      await lab.step(3);
+      pictures.push(await lab.screenNow('perched', [], crop));
+    } else if (record) {
+      const target = new Vec3(x, .534, z);
+      stageCamera({ pos: target.clone().add(new Vec3(.627, 1.47, 2.887)), look: target, fov: 30 }, true);
     }
-    let low = Infinity, high = -Infinity;
-    for (let i = 0; i < (record ? 147 : 49); i++) {
-      await lab.step(record ? 2 : 6);
-      const value = wing ? moving.rotation.x : moving.scale.x;
+    let low = Infinity, high = -Infinity, raised = 0;
+    const duration = wing ? Math.round(60 * DOVE_CYCLE) : 150;
+    for (let time = 0; time < duration;) {
+      const film = record && time < (wing ? 276 : 150);
+      const step = Math.min(duration - time, film ? 2 : 6);
+      await lab.step(step);
+      const value = wing ? moving.rotation.z : moving.scale.x;
       low = Math.min(low, value);
       high = Math.max(high, value);
-      if (record) pictures.push(await lab.screenNow(id + '-motion-' + String(i).padStart(3, '0'), [], crop));
+      if (value > .01) raised += step;
+      if (film) pictures.push(await lab.screenNow(id + '-motion-' + String(time / 2).padStart(3, '0'), [], crop));
+      time += step;
     }
-    if (high - low < (wing ? 1.1 : .75)) throw new Error('No full motion on ' + id + ': ' + (high - low));
+    if (high - low < (wing ? .94 : .75)) throw new Error('No full motion on ' + id + ': ' + (high - low));
+    if (wing && raised / duration > .14) throw new Error('Dove no longer rests between stretches');
   }
 }
 

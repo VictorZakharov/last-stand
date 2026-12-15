@@ -1,14 +1,20 @@
 // The kitchen, conservatory and reading corner.
-import { LitMaterial, type Node } from '../engine/api/index.ts';
-import { box, drum } from './rooms';
+import { DoubleSide, LitMaterial, type Node } from '../engine/api/index.ts';
+import { plane } from '../engine/api/shapes/index.ts';
+import { leaf } from './joineryGarden';
+import { box, drum, keepApart } from './rooms';
 import {
-  bar, bead, cord, drawer, flower, group, leg, panel, plinth, rim, sides, soft, tau, turned, vase, type Paint,
+  bar, bead, cord, disk, drawer, flower, group, hoop, leg, panel, part, plinth, rim, sides, soft, tau, turned, vase, type Paint,
 } from './joineryKit';
-import { bolster, piping } from './joinerySalon';
+import { bolster, piping, scatter } from './joinerySalon';
 
 function counter(g: Node, m: Paint, w: number, d: number) {
   for (const s of sides) {
     for (const t of sides) leg(g, (w / 2 - .096) * s, (d / 2 - .087) * t, .661);
+    const bracket = group(g, s * (w / 2 - .096), .533, d / 2 - .089);
+    cord(bracket, m.oak, .016, [[0, -.169, 0], [-s * .062, -.078, 0], [-s * .19, .007, 0]]);
+    hoop(bracket, -s * .073, -.034, 0, .046, .008);
+    soft(g, m.brass, s * (w / 2 - .041), .748, d / 2 - .033, .086, .069, .072, .012);
     drawer(g, s * (w - .106) / 4, .631, d / 2 - .067, (w - .142) / 2, .178);
   }
   soft(g, m.walnut, 0, .636, 0, w - .094, .19, d - .148, .013);
@@ -27,6 +33,23 @@ export function kettle(g: Node, m: Paint) {
     at.rotation.y = tau * j / 20;
     bead(at, m.brass, 0, .289, .24, .012);
   }
+  drum(pot, .248, .241, .084, 0, .151, 0, m.enamel, 40);
+  for (const y of [.15, .235]) rim(pot, y, .246, .006);
+  const dial = group(pot, 0, .205, .246);
+  bar(dial, m.bronze, .092, [0, 0, -.026], [0, 0, .025]);
+  disk(dial, m.clock, 0, 0, .027, .085);
+  hoop(dial, 0, 0, .029, .084, .008);
+  bar(dial, m.berry, .004, [0, 0, .031], [.034, .048, .032]);
+  bead(dial, m.brass, 0, 0, .032, .011);
+  for (const s of sides) {
+    cord(pot, m.brass, .013, [[s * .211, .318, 0], [s * .281, .327, 0], [s * .284, .232, 0], [s * .237, .191, 0]]);
+    rim(group(g, .32 + s * .14, .788, 0), 0, .033, .011);
+  }
+  const tap = group(g, .008, .95, .126);
+  cord(tap, m.bronze, .016, [[-.11, 0, 0], [0, 0, 0], [0, -.053, .055]]);
+  bar(tap, m.brass, .009, [0, 0, 0], [0, .083, 0]);
+  hoop(tap, 0, .082, 0, .033, .007).rotation.x = tau / 4;
+  turned(g, m.polish, .008, .785, .181, [[.047, 0], [.037, .015], [.052, .087], [.044, .088], [.031, .02]]);
   cord(g, m.bronze, .027, [[-.268, 1.301, 0], [-.228, 1.423, 0], [.144, 1.411, 0], [.439, 1.311, 0]]);
   const coil = Array.from({ length: 65 }, (_, k) => [.32 + .119 * Math.cos(tau * k / 16), 1.31 - k * .0041, .119 * Math.sin(tau * k / 16)]);
   cord(g, m.brass, .013, [...coil, [.32, 1.044, 0], [.32, 1.01, 0]]);
@@ -40,18 +63,38 @@ export function oven(g: Node, m: Paint) {
   panel(g, m.plaid, -.329, .787, 0, .559, .773).rotation.x = -tau / 4;
   panel(g, m.plaid, -.329, .656, .393, .559, .264);
   const crust = new LitMaterial({ color: 0xbf6c2a, roughness: .83 });
+  const basket = group(g, -.327, .794, .015);
+  for (let row = 0; row < 6; row++) {
+    const r = .265 + .01 * row;
+    cord(basket, row % 2 ? m.ivory : crust, .011, Array.from({ length: 48 }, (_, j) => {
+      const a = tau * j / 48, radius = r + .006 * Math.cos(12 * a + row * Math.PI);
+      return [radius * Math.sin(a), row * .018, radius * Math.cos(a)];
+    }), true);
+  }
+  for (let j = 0; j < 24; j++) {
+    const post = group(basket, 0, 0, 0);
+    post.rotation.y = j * tau / 24;
+    bar(post, m.oak, .01, [0, 0, .265], [0, .096, .317]);
+  }
   for (let i = 0; i < 3; i++) {
-    const bread = group(g, -.493 + i * .184, .866, .021);
+    const bread = group(g, -.493 + i * .177, .911, .021);
     bread.rotation.y = -.116 + i * .088;
     bead(bread, crust, 0, 0, 0, .096).scale.set(1, .89, 2.76);
     for (let k = -2; k <= 2; k++) {
       const mark = bead(bread, m.linen, 0, .081 - k * k * .005, .074 * k, .013);
       mark.scale.set(4.7, .5, 1);
       mark.rotation.y = -.48;
+      for (const s of sides) {
+        const seed = bead(bread, m.ivory, s * .056, .069 - k * k * .006, .071 * k - .016 * s, .005);
+        seed.scale.z = 1.86;
+        seed.rotation.y = s * .6;
+      }
     }
   }
+  soft(g, m.walnut, .363, .802, .193, .637, .033, .297, .015);
+  panel(g, m.inlay, .363, .82, .193, .611, .254).rotation.x = -tau / 4;
   for (let i = 0; i < 10; i++) {
-    const knot = bead(g, crust, .152 + .046 * i, .833, .167 + .033 * (i % 2), .057);
+    const knot = bead(g, crust, .152 + .046 * i, .867, .167 + .033 * (i % 2), .057);
     knot.scale.set(.96, .98, 1.57);
     knot.rotation.y = i % 2 ? -.59 : .59;
   }
@@ -59,7 +102,20 @@ export function oven(g: Node, m: Paint) {
   turned(flour, m.linen, 0, 0, 0, [[.098, 0], [.137, .076], [.132, .219], [.067, .311], [.099, .38]]);
   rim(flour, .307, .073, .012);
   drum(flour, .097, .094, .01, 0, .366, 0, m.pearl);
-  flower(flour, 0, .141, .136, .057);
+  panel(flour, m.letter, 0, .146, .14, .127, .151);
+  for (const s of sides) {
+    cord(flour, m.terra, .005, [[0, .309, .08], [.064 * s, .338, .093], [.053 * s, .307, .09], [0, .309, .08], [.042 * s, .223, .144]]);
+  }
+  for (let j = -1; j <= 1; j++) {
+    const stalk = group(g, .63 + .017 * j, .787, -.104);
+    stalk.rotation.z = j * .213;
+    bar(stalk, m.ivory, .004, [0, 0, 0], [0, .328, 0]);
+    for (let k = 0; k < 10; k++) {
+      const s = k % 2 ? 1 : -1;
+      bead(stalk, m.linen, s * .009, .199 + k * .014, 0, .01).scale.y = 1.75;
+      bar(stalk, m.ivory, .0017, [s * .009, .199 + k * .014, 0], [s * .022, .251 + k * .014, 0]);
+    }
+  }
   bar(g, m.oak, .057, [.093, .842, -.168], [.093, .842, .047]);
   bar(g, m.walnut, .023, [.093, .842, -.21], [.093, .842, .133]);
   for (let i = -2; i <= 2; i++) {
@@ -77,35 +133,69 @@ export function pantry(g: Node, m: Paint) {
     bead(g, m.brass, .571 * s, 1.668, -.163, .042);
     bar(g, m.oak, .022, [s * .571, 1.338, -.163], [s * .571, 1.574, .109]);
   }
-  soft(g, m.walnut, 0, 1.586, -.045, 1.288, .082, .414, .018);
+  soft(g, m.walnut, 0, 1.603, -.045, 1.288, .138, .414, .018);
   panel(g, m.inlay, 0, 1.585, .164, 1.22, .062);
   bar(g, m.brass, .012, [-.595, 1.514, .033], [.595, 1.514, .033]);
+  const lavender = new LitMaterial({ color: 0x9972ce, roughness: .84 });
   for (let j = -2; j <= 2; j++) {
     const bunch = group(g, .213 * j, 1.514, .033);
+    hoop(bunch, 0, -.016, 0, .026, .005).rotation.y = tau / 4;
+    bunch.rotation.z = .083 * Math.sin(j * 2);
     bar(bunch, m.linen, .007, [0, 0, 0], [0, -.112, 0]);
     for (let i = 0; i < 9; i++) {
       const sprig = group(bunch, 0, -.094, 0);
       sprig.rotation.y = i * 2.4;
       sprig.rotation.x = -.052 * i;
       bar(sprig, m.leaf, .004, [0, 0, 0], [0, -.181, 0]);
-      for (let t = 1; t <= 3; t++) {
-        const leaf = bead(sprig, i % 3 ? m.leaf : m.sage, 0, -.037 * t, .019, .018);
-        leaf.scale.set(.82, 2.39, .49);
-        leaf.rotation.x = -.51;
+      for (let t = 0; t < 4; t++) {
+        leaf(sprig, (t + i) % 3 ? m.leaf : m.sage, 0, -.038 * t, 0, .096, .044, t * 2.4, 2.15);
+        if (j % 2) bead(sprig, j < 0 ? lavender : m.berry, .008 * Math.cos(t * 2.4),
+          -.156 - .018 * t - .008 * i, .008 * Math.sin(t * 2.4), .016 - .002 * t).scale.y = 1.6;
       }
-      if (j % 2) bead(sprig, m.berry, 0, -.177, 0, .018).scale.y = 1.78;
+      if (j === 0) bead(sprig, m.ivory, 0, -.196, 0, .034).scale.y = 1.36;
     }
     rim(bunch, -.111, .028, .008);
     const jar = group(g, .218 * j, .785, 0);
-    drum(jar, .086, .097, .206, 0, 0, 0, j % 2 ? m.berry : m.terra, 20);
+    jar.scale.y = 1 - .095 * j;
+    jar.rotation.y = -.133 * j;
+    turned(jar, [m.terra, m.jade, m.berry, m.blue, m.terra][j + 2], 0, 0, 0,
+      [[.073, 0], [.095, .029], [.095, .148], [.084, .181], [.072, .202]]);
+    drum(jar, .083, .087, .025, 0, .249, 0, m.oak);
+    bead(jar, m.brass, 0, .279, 0, .018);
+    cord(jar, m.linen, .004, [[-.03, .213, .096], [0, .161, .112], [.04, .213, .096]]);
+    bead(jar, m.berry, 0, .167, .111, .019).scale.z = .46;
     drum(jar, .094, .103, .055, 0, .194, 0, m.plaid, 20);
     panel(jar, m.letter, 0, .107, .095, .09, .082);
     rim(jar, .214, .1, .006);
     vase(g, m.porcelain, j * .202, .243, 0, .263);
+    drawer(g, j * .209, 1.603, .174, .203, .125);
   }
 }
 
+// A spiral of curled petals. The open petals roll back at the lip, the inner ones stay cupped.
+function bloom(g: Node, m: Paint, pink: LitMaterial, red: LitMaterial, size: number) {
+  g.scale.setScalar(size);
+  for (let j = 0; j < 17; j++) {
+    const u = j / 17;
+    const geo = plane(2, 1, 6, 4);
+    const p = geo.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), v = p.getY(k) + .5;
+      const r = (.084 - .073 * u) * v;
+      p.setXYZ(k, x * (.053 - .036 * u) * Math.sin(2.11 * v), r * (1 - .245 * x * x),
+        v * (.061 + .024 * u) - .036 * v ** 4 * (1 - u) + .012 * x * x * v);
+    }
+    geo.computeVertexNormals();
+    const petal = part(g, geo, j < 6 ? pink : red, 0, 0, 0);
+    petal.rotation.z = j * 2.4;
+  }
+  for (let j = 0; j < 6; j++) bead(g, m.linen, .008 * Math.cos(j), .008 * Math.sin(j), .079, .004);
+}
+
 export function rose(g: Node, m: Paint) {
+  const pink = new LitMaterial({ color: 0xd74663, roughness: .89, side: DoubleSide });
+  const blush = new LitMaterial({ color: 0xef9183, roughness: .86, side: DoubleSide });
+  const red = new LitMaterial({ color: 0xa31a30, roughness: .87, side: DoubleSide });
   plinth(g, 1.313, .548);
   soft(g, m.marble, 0, .234, 0, 1.265, .296, .486, .032);
   soft(g, m.walnut, 0, .383, 0, 1.17, .022, .39, .011);
@@ -114,24 +204,30 @@ export function rose(g: Node, m: Paint) {
   for (let i = 0; i < 7; i++) bar(g, m.walnut, .014, [-.537, .513 + .174 * i, 0], [.537, .513 + .174 * i, 0]);
   cord(g, m.brass, .026, [[-.537, .39, 0], [-.537, 1.538, 0], [-.351, 1.783, 0], [0, 1.879, 0], [.351, 1.783, 0], [.537, 1.538, 0], [.537, .39, 0]]);
   for (const s of sides) {
+    const cane = [[s * .411, .394, .129], [s * .278, .79, .101], [s * .084, .981, .083],
+      [s * .131, 1.19, .05], [s * .272, 1.253, .081], [s * .297, 1.16, .097]];
+    cord(g, m.leaf, .011, cane);
+    cane.forEach(([x, y, z], j) => {
+      const twig = group(g, x, y, z);
+      twig.rotation.z = s * (j * .77 - 1);
+      for (const t of sides) leaf(twig, m.leaf, 0, 0, 0, .137, .069, t * 1.34, .422);
+      if (j % 2) bloom(group(twig, 0, 0, .029), m, j === 3 ? blush : pink, red, .74);
+    });
     const vine = Array.from({ length: 23 }, (_, i) => [s * (.477 + .069 * Math.sin(i * 1.12)) * Math.min(1, (22 - i) / 6),
       .389 + 1.452 * Math.sin(i * tau / 88), .067 + .033 * Math.sin(i * .74)]);
     cord(g, m.leaf, .012, vine);
     vine.forEach(([x, y, z], i) => {
       for (const t of sides) {
-        const leaf = bead(g, i % 3 ? m.leaf : m.sage, x + t * .049, y, z, .034);
-        leaf.scale.set(2.31, .94, .45);
-        leaf.rotation.z = .687 * t;
+        const twig = group(g, x, y, z);
+        twig.rotation.z = t * (.96 + .31 * Math.cos(i * 3.6));
+        leaf(twig, i % 4 ? m.leaf : m.sage, 0, 0, 0, .119, .078, .2 * s, -.068);
+        leaf(twig, m.leaf, 0, .021, 0, .073, .048, .801 * t, .44);
       }
-      if ((i + (s > 0 ? 1 : 0)) % 3) return;
-      const bud = group(g, x, y, z + .034);
+      if (!i || (i + (s > 0 ? 1 : 0)) % 3) return;
+      const bud = group(g, x, y, z + .038);
       bud.rotation.y = .486 * Math.cos(i * 1.53);
-      for (let j = 0; j < 13; j++) {
-        const petal = group(bud, 0, 0, .003 * j);
-        petal.rotation.z = 2.4 * j;
-        bead(petal, j % 4 === 0 ? m.velvet : m.berry, 0, .049 - .0035 * j, 0, .025).scale.set(1.54, 1.13, .63);
-      }
-      bead(bud, m.brass, 0, 0, .049, .013);
+      bud.rotation.x = -.32 + .4 * Math.sin(i * 2.4);
+      bloom(bud, m, i % 2 ? pink : blush, red, .83 + .32 * Math.cos(i * 2.7) ** 2);
     });
   }
 }
@@ -141,6 +237,8 @@ export function lantern(g: Node, m: Paint) {
   const base = group(g, 0, 0, 0);
   turned(base, m.slate, 0, 0, 0, [[.307, 0], [.316, .069], [.213, .127], [.115, .188], [.074, .519], [.201, .612], [.294, .668]]);
   for (const [y, r] of [[.073, .312], [.193, .115], [.593, .189], [.68, .302]]) rim(base, y, r);
+  drum(g, .099, .129, .224, 0, .231, 0, m.enamel, 32);
+  for (const [y, r] of [[.229, .129], [.454, .1], [.481, .098]]) rim(g, y, r);
   drum(g, .319, .322, .061, 0, .666, 0, m.bronze, 8);
   drum(g, .312, .318, .071, 0, 1.249, 0, m.bronze, 8);
   drum(g, .271, .271, .526, 0, .724, 0, m.pane, 8);
@@ -150,16 +248,38 @@ export function lantern(g: Node, m: Paint) {
     bar(side, m.brass, .014, [0, .718, .283], [0, 1.268, .283]);
     cord(side, m.gilt, .008, [[0, .749, .283], [.064, .84, .254], [0, .974, .283], [-.064, 1.127, .254], [0, 1.26, .283]]);
     cord(side, m.brass, .011, [[0, 1.306, .396], [0, 1.421, .15], [0, 1.563, .041]]);
-    bead(side, m.gilt, 0, 1.309, .395, .021);
+    cord(side, m.bronze, .014, [[0, 1.345, .302], [0, 1.312, .389], [0, 1.344, .447], [0, 1.389, .457]]);
+    bead(side, m.gilt, 0, 1.391, .457, .017);
+    bar(side, m.brass, .004, [0, 1.337, .428], [0, 1.247, .428]);
+    turned(side, m.brass, 0, 1.192, .428, [[.038, 0], [.024, .017], [.019, .047], [0, .061]]);
+    bead(side, m.jade, 0, 1.19, .428, .013);
+    for (const s of sides) {
+      cord(side, m.brass, .008, [[0, 1.082, .283], [.075 * s, 1.152, .259], [.074 * s, 1.222, .259], [.039 * s, 1.198, .272]]);
+      cord(side, m.brass, .007, [[0, .571, .147], [.071 * s, .507, .104], [.024 * s, .461, .103]]);
+    }
+    flower(side, 0, .692, .319, .039, 6);
   }
   turned(g, m.bronze, 0, 1.289, 0, [[.397, 0], [.397, .023], [.145, .137], [.044, .261], [0, .276]]);
   rim(g, 1.306, .391);
   bead(g, m.brass, 0, 1.582, 0, .053);
   bead(g, light, 0, 1.673, 0, .042);
+  turned(g, m.jade, 0, 1.435, 0, [[.158, 0], [.171, .028], [.091, .065], [.046, .119]]);
+  rim(g, 1.458, .172);
+  const flights = sides.map(() => {
+    const swarm = group(g, 0, 0, 0);
+    keepApart(swarm, true);
+    return swarm;
+  });
   for (let j = 0; j < 29; j++) {
     const r = .214 * Math.sqrt((j * 13 % 29) / 29);
-    bead(g, light, r * Math.cos(j * 2.4), .762 + j * .016, r * Math.sin(j * 2.4), .008 + .004 * (j % 3));
+    bead(flights[j % 2], light, r * Math.cos(j * 2.4), .762 + j * .016, r * Math.sin(j * 2.4), .008 + .004 * (j % 3));
   }
+  return (t: number) => {
+    flights.forEach((swarm, i) => {
+      swarm.rotation.y = t * (i ? .54 : -.46);
+      swarm.position.y = .027 * Math.sin((1.7 + i) * t);
+    });
+  };
 }
 
 export function chaise(g: Node, m: Paint) {
@@ -174,7 +294,32 @@ export function chaise(g: Node, m: Paint) {
     for (let i = -2; i <= 2; i++) panel(rail, m.inlay, i * .326, .329, s * .047, .326, .064).rotation.y = s > 0 ? 0 : Math.PI;
   }
   soft(g, m.peacock, -.778, .727, 0, .197, .553, .654, .092).rotation.z = .331;
-  bolster(g, m, -.537, .691, 0, .131, .627);
+  bolster(g, m, -.551, .691, .018, .131, .627);
+  const pillow = scatter(g, m, -1);
+  pillow.position.set(-.322, .762, -.114);
+  pillow.rotation.set(-.339, .511, .268);
+  // Continuous woven cover over the rounded seat edge, with gathered fringe.
+  const throwGeo = plane(1, 1, 40, 32), p = throwGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = (.5 - p.getY(i)) * 1.026;
+    const fold = .009 * Math.cos(u * 31) + .006 * Math.sin(u * 14 + v * 4);
+    const a = Math.min(tau / 4, Math.max(0, (v - .561) / .122));
+    const radius = .122 + fold;
+    p.setXYZ(i, u * .451, .47 + radius * Math.cos(a) - Math.max(0, v - .561 - .122 * tau / 4),
+      -.289 + Math.min(v, .561) + radius * Math.sin(a));
+  }
+  throwGeo.computeVertexNormals();
+  part(g, throwGeo, m.brocade, .427, 0, 0);
+  for (let j = 0; j <= 20; j++) {
+    const u = j / 20 - .5, x = .427 + u * .451;
+    const z = .394 + .009 * Math.cos(u * 31) + .006 * Math.sin(u * 14 + 4.104);
+    bar(g, m.ivory, .005, [x, .204, z], [x + .003, .141, z + .012]);
+    bead(g, m.gilt, x, .18, z + .004, .009);
+  }
+  for (const s of sides) {
+    flower(g, -.817, .893, .376 * s, .071);
+    hoop(g, -.817, .893, .376 * s, .071, .009);
+  }
   for (let i = 0; i < 10; i++) {
     const x = -.732 + i * .147;
     bar(g, m.brass, .011, [x, .52, -.318], [x, .874 - .032 * i, -.318]);

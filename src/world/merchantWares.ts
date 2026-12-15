@@ -84,6 +84,17 @@ function setStone(parent: Node, stone: Material, gold: Material, r: number, at: 
   piece(parent, shapes.torus(r, r * 0.22, 5, 16), gold, at);
 }
 
+/** The same jewelled warrior model hangs in the shop and in Odo’s home displays. */
+export function showcaseSword(g: Node, W: WeaponMaterials, G: Pick<Goods, 'gold' | 'ruby' | 'sapphire'>,
+  x: number, y: number, face: number, size: number): Node {
+  const sword = swordOnPegs(g, W, G.gold, x, y, face, size);
+  // (its stones, in its own frame: the guard's block's face, the pommel's wheel, each finial's ball)
+  setStone(sword, G.ruby, G.gold, 0.008, V(0, 0.112, 0.0172));
+  setStone(sword, G.ruby, G.gold, 0.0085, V(0, -0.134, 0.0142));
+  for (const sx of [-1, 1]) setStone(sword, G.sapphire, G.gold, 0.0055, V(sx * 0.13, 0.145, 0.0137));
+  return sword;
+}
+
 /** how big the showpiece is against the warrior's own sword (a hair over a metre from pommel to point), and where its
  *  pegs stand on the board (m) */
 const SHOWPIECE = { k: 0.82, pegY: 2.11 };
@@ -104,11 +115,7 @@ function showSword(room: Node, g: Node, M: Mats, A: ArmsMats, G: Goods, hz: numb
   const face = z + 0.026;
   const W: WeaponMaterials = { ...A.weapon, steel: G.polished, blade: G.polished, engraved: G.gold, brass: G.gold, leather: G.gold,
     leatherDark: M.leather };
-  const sword = swordOnPegs(g, W, G.gold, x, SHOWPIECE.pegY, face, SHOWPIECE.k);
-  // (its stones, in its own frame: the guard's block's face, the pommel's wheel, each finial's ball)
-  setStone(sword, G.ruby, G.gold, 0.008, V(0, 0.112, 0.0172));
-  setStone(sword, G.ruby, G.gold, 0.0085, V(0, -0.134, 0.0142));
-  for (const sx of [-1, 1]) setStone(sword, G.sapphire, G.gold, 0.0055, V(sx * 0.13, 0.145, 0.0137));
+  const sword = showcaseSword(g, W, G, x, SHOWPIECE.pegY, face, SHOWPIECE.k);
   restRecord(room, sword, 'the showpiece sword on its pegs', [G.gold]);
   // (a gold plaque under it, and gold tacks at the board's corners)
   box(g, 0.2, 0.05, 0.008, x, 1.27, face + 0.002, G.gold);

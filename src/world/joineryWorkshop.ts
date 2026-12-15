@@ -24,10 +24,35 @@ export function spinet(g: Node, m: Paint) {
   bar(g, m.brass, .011, [-.69, .869, -.31], [.69, .869, -.042]);
   soft(g, m.walnut, 0, .867, .143, 1.452, .092, .056, .014);
   for (let i = -1; i <= 1; i++) panel(g, m.inlay, .459 * i, .866, .173, .459, .066);
+  // A scalloped gallery with brackets and a gilded key slip.
+  for (let j = -2; j <= 2; j++) {
+    const bay = group(g, j * .289, .652, .353);
+    cord(bay, m.brass, .006, [[-.144, 0, 0], [-.089, -.04, 0], [0, -.057, 0], [.089, -.04, 0], [.144, 0, 0]]);
+    flower(bay, 0, -.017, .004, .032);
+  }
+  for (const s of sides) {
+    for (const t of sides) {
+      cord(g, m.oak, .019, [[s * .715, .392, t * .294], [s * .668, .531, t * .294],
+        [s * .553, .619, t * .294], [s * .409, .641, t * .294]]);
+    }
+    box(g, 1.382, .005, .008, 0, .74 + .009 * s, .377, m.brass);
+  }
   const lid = group(g, 0, .865, -.344);
   lid.rotation.x = .394;
   soft(lid, m.walnut, 0, .327, 0, 1.644, .674, .048, .023);
-  panel(lid, m.landscape, 0, .335, .026, 1.5, .531);
+  panel(lid, m.landscape, 0, .335, .026, .79, .531);
+  for (const s of sides) {
+    soft(lid, m.ebony, .574 * s, .334, .027, .347, .529, .019, .009);
+    for (const t of sides) {
+      const inset = group(lid, .572 * s, .335 + t * .161, .042);
+      inset.rotation.z = t > 0 ? 0 : Math.PI;
+      cord(inset, m.gilt, .006, [[-.132, .065, 0], [-.072, -.021, 0], [0, .016, 0], [.081, -.027, 0], [.132, .065, 0]]);
+      flower(inset, 0, .017, 0, .051);
+    }
+    disk(lid, m.silk, .574 * s, .332, .042, .116);
+    hoop(lid, .574 * s, .332, .047, .122, .006);
+    box(lid, .008, .54, .016, s * .398, .064, .032, m.gilt);
+  }
   for (const s of sides) {
     box(lid, 1.54, .01, .014, 0, .33 + s * .275, .03, m.gilt);
     box(lid, .01, .546, .014, s * .763, .061, .03, m.gilt);
@@ -55,9 +80,20 @@ export function loom(g: Node, m: Paint) {
   }
   for (const y of [.339, 1.528]) bar(g, m.walnut, .061, [-.647, y, 0], [.647, y, 0]);
   for (let i = -21; i <= 21; i++) bar(g, m.linen, .003, [i * .022, 1.07, .059], [i * .022, 1.53, .059]);
-  panel(g, m.landscape, 0, .728, .064, .863, .789);
+  panel(g, m.woven, 0, .728, .064, .863, .789);
   panel(g, m.brocade, 0, .728, .057, .863, .789).rotation.y = Math.PI;
   for (const s of sides) box(g, .048, .79, .015, s * .453, .333, .059, m.brocade);
+  for (let i = -16; i <= 16; i++) {
+    const x = i * .025;
+    bar(g, i % 2 ? m.ivory : m.brass, .004, [x, .348, .071], [x + .003, .293 + .006 * (i % 3), .077]);
+  }
+  for (const s of sides) {
+    for (const t of sides) {
+      box(g, .004, 1.03, .008, s * .57 + .031 * t, .405, .066, m.brass);
+      flower(g, s * .57, .448 + (t + 1) * .457, .072, .039);
+    }
+    cord(g, m.berry, .004, [[s * .476, .39, .192], [s * .518, .601, .123], [s * .51, 1.027, .123], [s * .441, 1.14, .104]]);
+  }
   soft(g, m.walnut, 0, 1.128, .067, 1.083, .074, .078, .012);
   panel(g, m.inlay, 0, 1.128, .108, 1.011, .06);
   soft(g, m.oak, 0, .246, .161, 1.124, .052, .31, .018);
@@ -65,6 +101,8 @@ export function loom(g: Node, m: Paint) {
     const spool = group(g, i * .187, .272, .211);
     drum(spool, .049, .049, .197, 0, 0, 0, m.walnut);
     drum(spool, .059, .059, .131, 0, .032, 0, [m.berry, m.linen, m.teal, m.sage, m.blue][i + 2]);
+    const thread = Array.from({ length: 56 }, (_, k) => [.06 * Math.cos(k), .036 + k * .0022, .06 * Math.sin(k)]);
+    cord(spool, i % 2 ? m.ivory : m.bronze, .002, thread);
     for (const y of [.023, .172]) rim(spool, y, .058, .006);
   }
 }
@@ -86,12 +124,26 @@ export function wheel(g: Node, m: Paint) {
     const spoke = group(hub, 0, 0, 0);
     spoke.rotation.z = tau * i / 14;
     turned(spoke, m.oak, 0, 0, 0, [[.019, .046], [.013, .111], [.025, .157], [.012, .214], [.01, .364], [.022, .391]]);
+    for (const y of [.115, .169, .332]) rim(spoke, y, y === .169 ? .024 : .012, .003);
+    bead(spoke, m.jade, 0, .378, .056, .014);
     bar(spoke, m.walnut, .019, [0, .377, -.049], [0, .377, .049]);
   }
   for (const x of [.214, .484]) {
     turned(g, m.oak, x, .38, 0, [[.047, 0], [.028, .085], [.024, .506], [.036, .541], [.019, .68]]);
     bead(g, m.brass, x, 1.058, 0, .034);
   }
+  const distaff = group(g, .491, .951, -.049);
+  bar(distaff, m.walnut, .012, [0, 0, 0], [0, .307, 0]);
+  for (let i = 0; i < 12; i++) {
+    const tuft = group(distaff, 0, .189, 0);
+    tuft.rotation.y = i * 2.4;
+    const fibre = bead(tuft, i % 2 ? m.ivory : m.linen, 0, .009 * Math.sin(i), .042, .032);
+    fibre.scale.y = 3.4 + .61 * Math.cos(i);
+    fibre.rotation.x = -.243;
+  }
+  rim(distaff, .218, .067, .004);
+  cord(g, m.ivory, .003, [[.437, 1.134, -.021], [.329, 1.083, .013], [.303, .97, .064]]);
+  for (let i = 0; i < 12; i++) hoop(g, .273 + i * .012, .927, 0, .081, .003).rotation.y = tau / 4;
   bar(g, m.linen, .08, [.264, .927, 0], [.423, .927, 0]);
   for (const x of [.26, .429]) hoop(g, x, .927, 0, .095, .014).rotation.y = tau / 4;
   for (const s of sides) bar(g, m.linen, .004, [-.227, .819 + s * .38, 0], [.25, .927 + s * .089, 0]);
@@ -105,6 +157,7 @@ export function ship(g: Node, m: Paint) {
     soft(g, m.walnut, s * .446, .219, 0, .099, .224, .426, .022);
     flower(g, s * .446, .192, .22, .039);
   }
+  for (let j = -1; j <= 1; j++) panel(g, m.enamel, j * .429, .042, .303, .429, .054);
   const hull = group(g, 0, .247, 0);
   hull.scale.set(3.01, 1, 1);
   turned(hull, m.oak, 0, 0, 0, [[.118, 0], [.198, .132], [.245, .269], [.241, .327], [0, .327]]);
@@ -114,11 +167,24 @@ export function ship(g: Node, m: Paint) {
     disk(g, m.ebony, .113 * i, .45, z, .029).rotation.y = s > 0 ? 0 : Math.PI;
     hoop(g, .113 * i, .45, z, .031, .005);
   }
+  for (let j = 0; j < 2; j++) {
+    const rail = rim(hull, .386 + .028 * j, .233, .004);
+    if (!j) rail.material = m.walnut;
+  }
+  for (let j = 0; j < 36; j++) {
+    const a = tau * j / 36;
+    bar(hull, m.walnut, .004, [.233 * Math.cos(a), .324, .233 * Math.sin(a)], [.233 * Math.cos(a), .414, .233 * Math.sin(a)]);
+  }
   for (let i = -1; i <= 1; i++) {
     const mast = group(g, i * .422, .56, 0);
     const h = 1.055 - Math.abs(i) * .205;
     drum(mast, .012, .027, h, 0, 0, 0, m.walnut);
     bead(mast, m.brass, 0, h, 0, .022);
+    drum(mast, .057, .026, .038, 0, .496 * h, 0, m.oak);
+    rim(mast, .496 * h + .038, .059, .005);
+    for (const s of sides) {
+      for (let j = 0; j < 4; j++) bar(mast, m.bronze, .003, [(j - 1.5) * .082, .038, s * .129], [0, h * .503, 0]);
+    }
     for (const s of sides) bar(mast, m.bronze, .004, [0, h - .042, 0], [s * .18, 0, s * .131]);
     for (let j = 0; j < 2; j++) {
       const y = h * (.467 + .378 * j), w = .373 - j * .071, high = h * .327;
@@ -131,7 +197,7 @@ export function ship(g: Node, m: Paint) {
             s * (.079 * (1 - 4 * v * v) + .023 * (1 - 4 * u * u)));
         }
         sail.computeVertexNormals();
-        const cloth = part(mast, sail, !i && !j ? m.silk : m.ivory, 0, y - high / 2, .023);
+        const cloth = part(mast, sail, !i && !j ? m.silk : j ? m.sail : m.ivory, 0, y - high / 2, .023);
         if (s < 0) cloth.rotation.y = Math.PI;
       }
     }
@@ -152,12 +218,23 @@ export function chart(g: Node, m: Paint) {
   const board = group(g, 0, 1.073, 0);
   board.rotation.x = -.243;
   soft(board, m.walnut, 0, 0, 0, 1.323, 1.122, .084, .028);
-  panel(board, m.map, 0, 0, .044, 1.191, .998);
+  panel(board, m.chart, 0, 0, .044, 1.191, .998);
   for (const s of sides) {
     box(board, 1.225, .013, .01, 0, s * .506, .048, m.brass);
     box(board, .013, 1.033, .01, .61 * s, -.51, .048, m.brass);
     for (const t of sides) flower(board, s * .622, t * .516, .057, .035);
     bar(board, m.gilt, .011, [.237, .24, .071], [.237 + .109 * s, -.165, .074]);
+  }
+  disk(board, m.compass, .411, -.32, .052, .12);
+  hoop(board, .411, -.32, .056, .122, .005);
+  for (const [x, y] of [[-.304, -.103], [.153, -.065], [.268, .137]]) {
+    bar(board, m.bronze, .004, [x, y, .044], [x, y, .069]);
+    bead(board, m.berry, x, y, .077, .012);
+  }
+  for (let j = 0; j < 31; j++) {
+    const u = (j / 30 - .5);
+    box(board, .005, j % 5 ? .016 : .03, .006, u * 1.16, -.493, .051, m.walnut);
+    box(board, j % 5 ? .016 : .03, .005, .006, -.583, u * .94, .051, m.walnut);
   }
   bead(board, m.brass, .237, .24, .076, .041);
   soft(g, m.walnut, 0, .513, .153, 1.348, .062, .321, .018);
@@ -174,6 +251,14 @@ export function orrery(g: Node, m: Paint) {
   for (const [y, r] of [[.058, .321], [.112, .221], [.429, .069], [.641, .298], [.694, .308]]) rim(g, y, r);
   disk(g, m.compass, 0, .708, 0, .294).rotation.x = -tau / 4;
   drum(g, .021, .039, .486, 0, .701, 0, m.brass);
+  drum(g, .302, .296, .044, 0, .65, 0, m.enamel, 48);
+  for (let k = 0; k < 6; k++) {
+    const arc = group(g, 0, 0, 0);
+    arc.rotation.y = k * tau / 6;
+    cord(arc, m.brass, .01, [[0, .099, .252], [0, .189, .124], [0, .408, .081], [0, .539, .16],
+      [0, .602, .24], [0, .65, .272]]);
+    bead(arc, m.jade, 0, .157, .171, .024);
+  }
   const sun = group(g, 0, 1.146, 0);
   bead(sun, m.gilt, 0, 0, 0, .137);
   for (let i = 0; i < 5; i++) {
@@ -187,7 +272,18 @@ export function orrery(g: Node, m: Paint) {
     if (i === 4) rim(globe, 0, .121, .008).rotation.x = 1.14;
     if (i % 2) bead(globe, m.pearl, .072, .078, 0, .019);
   }
-  hoop(sun, 0, 0, 0, .466, .009).rotation.y = -.24;
+  const meridian = group(sun, 0, 0, 0);
+  meridian.rotation.y = -.24;
+  for (const r of [.451, .476]) hoop(meridian, 0, 0, 0, r, .006);
+  for (let j = 0; j < 48; j++) {
+    const mark = group(meridian, 0, 0, 0);
+    mark.rotation.z = tau * j / 48;
+    box(mark, .005, .024, .006, 0, .451, 0, m.gilt);
+    if (j % 6 === 0) {
+      bead(mark, m.jade, 0, .464, .007, .026);
+      hoop(mark, 0, .464, .013, .026, .004);
+    }
+  }
   for (let i = 0; i < 16; i++) {
     const ray = group(sun, 0, 0, 0);
     ray.rotation.z = tau * i / 16;
