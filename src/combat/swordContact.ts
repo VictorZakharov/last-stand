@@ -13,16 +13,18 @@ interface Pose {
 
 function closest(p: Pose) {
   const edge = new Vec3(), body = new Vec3(), point = new Vec3(), normal = new Vec3();
-  let gap = Infinity;
-  for (const link of p.links) {
+  let gap = Infinity, index = 0, along = 0;
+  for (const [i, link] of p.links.entries()) {
     nearestLink(p.a, p.b, link, edge, body);
     const d = edge.distanceTo(body) - link.r - 0.022;
     if (d >= gap) continue;
     gap = d;
+    index = i;
+    along = body.distanceTo(link.a) / Math.max(1e-6, link.a.distanceTo(link.b));
     point.copy(edge);
     normal.subVectors(edge, body).normalize();
   }
-  return { gap, point, normal };
+  return { gap, point, normal, index, along };
 }
 
 const fixed = 1 / STROKE_HZ;
@@ -65,7 +67,7 @@ export class SwordContact {
           name, r, a: mix(prev.links[j].a, a, u), b: mix(prev.links[j].b, b, u),
         })),
       };
-      const { gap, point, normal } = closest(now);
+      const { gap, point, normal, index, along } = closest(now);
       if (!old || gap > 0.064 || gap < -0.025) {
         this.reset();
         continue;
@@ -79,10 +81,13 @@ export class SwordContact {
         return mix(new Vec3(x, y, z), new Vec3(tx, ty, tz), (0.13 + 0.99 * fraction) / 1.12);
       };
       const requested = tangent(intent(time).sub(intent(old.time)).applyAxisAngle(up, p.yaw), normal);
-      const travel = Math.max(0, Math.min(moved.length(), moved.dot(requested) / Math.max(1e-6, moved.length())));
-      const draw = axis.dot(moved);
-      this.across.addScaledVector(moved.normalize(), travel);
-      this.along += Math.sign(draw) * Math.max(0, Math.min(Math.abs(draw), Math.sign(draw) * axis.dot(requested), travel));
+      const surface = (pose: Pose) => mix(pose.links[index].a, pose.links[index].b, along);
+      const relative = moved.clone().sub(tangent(surface(now).sub(surface(old)), normal));
+      const way = moved.clone().normalize();
+      const travel = Math.max(0, Math.min(moved.length(), way.dot(requested), way.dot(relative)));
+      const draw = axis.dot(moved), sign = Math.sign(draw);
+      this.across.addScaledVector(way, travel);
+      this.along += sign * Math.max(0, Math.min(Math.abs(draw), sign * axis.dot(requested), sign * axis.dot(relative), travel));
       this.seconds += fixed;
       const slice = this.across.length();
       if (this.seconds + 1e-6 < 0.042 || slice < 0.22 || Math.abs(this.along) < 0.06 || Math.abs(closest(p).gap) > 0.065) continue;

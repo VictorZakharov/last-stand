@@ -38,7 +38,7 @@ export class CleaveInputs {
   private step = 'Ready';
   private lastHit = -60;
 
-  constructor(private readonly weapon: string, private readonly quarter = false) {}
+  constructor(private readonly weapon: string, private readonly quarter = false, private readonly bottom = false) {}
 
   read(i: number, input: Frame, lab: Lab, contact: boolean): void {
     this.at = i;
@@ -107,7 +107,7 @@ export class CleaveInputs {
     ctx.fillStyle = accent; ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
     ctx.restore();
     // In the closest gameplay view the near boot reaches the bottom edge.
-    if (gameview) ctx.translate(0, -740);
+    if (gameview && !this.bottom) ctx.translate(0, -740);
     box(202, 764, 1196, 112, '#090e17ef', '#ac946455', 14);
     label(this.quarter ? 'RENDING CLEAVE    0.25×' : 'RENDING CLEAVE', 235, 809, 16, gold);
     label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon === 'Axe' ? 'Dual axes' : this.weapon, 233, 848, 31);

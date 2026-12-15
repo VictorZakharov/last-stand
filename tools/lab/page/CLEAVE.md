@@ -100,6 +100,16 @@ pose after both actors have moved, and skips picture readback and sound.
   during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail
   turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.
   `--film` adds diagnostic frames at 20 fps, in `out/cleave/frames`.
+- `cleaveStudy.ts` isolates one press, an empty off hand and a stationary Brute. Run
+  `lab cleave --showcase --gear oneHanded --weapon Sword --encounter study --canary` and add
+  `--quarter` for a separate 240 Hz simulation. Compare damage events, measured draw, the actor roots,
+  chest-frame speed and the longest contact after both rigs update. The latter can differ from
+  the continuous patch at damage. Damage rolls use the ordinary random spread. A still prop and
+  movement shared with the target are negative cases in `test/swordStroke.test.mjs`.
+  Use `--metrics` for no pictures. Without it, every tick saved has three images, gameplay, side
+  and front of the Brute. The names share a frame number with prefixes empty, `side-` and `front-`.
+  At quarter speed save every other tick. Read those same frames at 120 fps for real time and
+  30 fps for slow playback. `--pictures` samples the poses instead.
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
   of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
   constant-speed pivot passed the snap test even though it started and stopped in a single frame.

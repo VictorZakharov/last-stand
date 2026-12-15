@@ -192,7 +192,8 @@ function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motio
     // The short grip follows the contact guide. Ease off as the head
     // meets resistance so the wrist can't race on through a moving arm.
     const drive = anchor?.landed && !anchor.stroke ? 0.1 + 0.9 * smooth(clamp((anchor.beat - 1) / 0.18, 0, 1)) : 1;
-    const effort = supported ? 2.15 + 2.6 * fall : anchor ? drive * (2.55 + 0.45 * fall) : 0.81 + 0.13 * fall;
+    const effort = anchor?.stroke ? 1.32 : supported ? 2.15 + 2.6 * fall
+      : anchor ? drive * (2.55 + 0.45 * fall) : 0.81 + 0.13 * fall;
     const scale = Math.max(next.distanceTo(old.palm) / (dt * load.handSpeed * effort),
       end.distanceTo(old.end) / (dt * load.swingSpeed * effort));
     if (scale <= 1.002) break;

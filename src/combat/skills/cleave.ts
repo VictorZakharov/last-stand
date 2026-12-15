@@ -61,6 +61,9 @@ const freeHand = new WeakMap<Player, { side: number; until: number }>();
 const swords = (p: Player) => !p.eyes && p.gear.weapon === 'Sword' && p.gear.offWeapon === 'Sword';
 const passSide = (p: Player, step: Step) => step.carry && swords(p) ? -step.side : step.side;
 const balance = new WeakMap<Enemy, Poise>();
+// A miss also goes through the 0.3 s return to guard in warrior.ts.
+// A held retry during that blend still needs the travelling entry.
+const swordRecovery = new WeakMap<Player, number>();
 
 /** Current sweep, read by the lab immediately after the simulation step. */
 export function cleaveContacts(player: Player): readonly Contact[] {
@@ -468,7 +471,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   }
   // If a foe closes all the way to the chest, give the next
   // windup a short settling step. Never counter a movement input.
-  if (swing.stroke && foe === swing.foe && !c.fired && gapTo(p, foe) < 1.62) return;
+  if (swing.stroke && !c.fired && gapTo(p, foe) >= 1 && gapTo(p, foe) <= 1.62) return;
   if (!c.fired && swordRoom(p, foe, goal, c.fireAt - c.t)) return;
   const maul = p.gear.weapon === 'Maul';
   const mace = p.gear.weapon === 'Mace' && p.weaponStyle !== 'dual';
@@ -637,7 +640,7 @@ function sampleCut(player: Player): boolean {
   if (swing.stroke && !swing.yielding && pass.pressure >= 0.012 && body?.alive && !body.invulnerable && !body.frozen) {
     swing.yielding = true;
     body.reel(0.14, swingWay(p, body.pos, swing.side, 0.85, 0.6),
-      { at: G.time, hold: 0, down: false, rise: -0.55 }, null);
+      { at: G.time, hold: 0, down: false, rise: -0.55 }, null, Math.min(G.dt, pass.pressure - 0.012));
   }
   nearby.length = 0;
   return pass.contacts.length > 0 || (!c.fired && c.t >= c.fireAt && ready && crossed);
@@ -714,10 +717,18 @@ const skill: InstantSkill = {
       // following it round, let the opposite arm come through below it.
       if (step?.foe === foe && step.sweepAt !== undefined && swords(player)) motion.side = passSide(player, step);
     }
-    const stroke = !player.eyes && player.gear.weapon === 'Sword' && motion.style === 'single'
-      && form === OPEN && motion.cut === 'hew' && foe?.def.model === 'brute' && foe.hasRig
-      && gapTo(player, foe) >= 1.03 && gapTo(player, foe) <= 1.62
-      ? new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gapTo(player, foe)) : undefined;
+    // A closing or crossing pair still needs the travelling attack.
+    // Check both marks through the exit before committing the feet.
+    let stroke: SwordStroke | undefined;
+    if (!player.eyes && player.gear.weapon === 'Sword' && motion.style === 'single'
+        && form === OPEN && motion.cut === 'hew' && foe?.def.model === 'brute' && foe.hasRig
+        && !foe.action && G.time >= (swordRecovery.get(player) ?? -Infinity)) {
+      const gap = gapTo(player, foe), vx = foe.vel.x - player.vel.x, vz = foe.vel.z - player.vel.z;
+      const drift = Math.hypot(vx, vz) * (wind + 0.08);
+      if (gap - drift >= 1.03 && gap + drift <= 1.62) {
+        stroke = new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gap);
+      }
+    }
     swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track, stroke });
     // After a missed turn the short head needs a full windup over
     // the approaching step. A linked return already has that lead.
@@ -756,6 +767,7 @@ const skill: InstantSkill = {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
         action.cleave.releasing = swing?.releasing;
         if (swing && player.gear.weapon === 'Sword' && c.motion.style === 'single') {
+          swordRecovery.set(player, G.time + 0.3);
           action.cleave.response = swing.response = {};
           action.cleave.stroke = swing.stroke?.at(c.t - run);
           if (swing.stroke && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
@@ -977,7 +989,8 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           const drop = chop && edge?.name === 'Mace'
             ? 0.3 * Math.max(0, -edge.direction.y) * Math.min(1, edge.impact / 0.09) : 0;
           const giveLeft = stroke?.yielding && stroke.foe === e ? 0.14 : 0;
-          e.reel(weight * (give + drop) - giveLeft, way, response, e.action ? null : windup);
+          e.reel(weight * (give + drop) - giveLeft, way, response, e.action ? null : windup,
+            edge?.duration ? G.dt * (1 - edge.fraction) : G.dt);
         }
       }
       const contact = edge?.point ?? (mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined);

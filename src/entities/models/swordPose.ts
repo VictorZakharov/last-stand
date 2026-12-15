@@ -27,7 +27,7 @@ export function meetStroke(j: Joints, grip: CutGrip, frame: CleaveBeat) {
       gap = d;
       dot = q.sub(p).normalize().dot(forward);
     }
-    if (dot < 0.5) break;
+    if (dot < 0.5 || (gap > 0.016 && beat < 0.89)) break;
     const delta = clamp((gap - 0.016) / dot, -0.14 - dz, 0.10 - dz);
     dz += delta;
     tip.addScaledVector(forward, delta);

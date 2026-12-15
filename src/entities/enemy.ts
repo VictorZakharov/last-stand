@@ -308,9 +308,10 @@ export class Enemy {
 
   /** The pre-baked crowd walk has no reaction joints. Reserve a live
    *  rig for the short recovery, respecting the per-frame pool budget. */
-  reel(weight: number, direction: XZ, impact: Impact, stopped: EnemyAction | null): void {
+  reel(weight: number, direction: XZ, impact: Impact, stopped: EnemyAction | null, elapsed = G.dt): void {
     if (this.pooled) this.ensureRig();
-    (this.response ??= new Recoil()).add(impact, weight, direction.x, direction.z, this.dazed > 0, Math.min(G.dt, 1 / 60));
+    // A swept contact part way through a frame only owns its remainder.
+    (this.response ??= new Recoil()).add(impact, weight, direction.x, direction.z, this.dazed > 0, Math.min(elapsed, 1 / 60));
     this.impact = impact;
     // Retain the pose, never the events. Fade its contribution in place
     // so a cancelled downswing doesn't play backwards on the way out.

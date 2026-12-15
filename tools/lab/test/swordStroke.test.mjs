@@ -30,6 +30,7 @@ test('a correction, moving defender, stalled arm and disconnected touches earn n
   for (const hz of [60, 120, 240]) {
     assert.equal(replay(hz, { plan: 0 }), undefined);
     assert.equal(replay(hz, { plan: -6 }), undefined);
+    assert.equal(replay(hz, { recoil: 6 }), undefined);
     assert.equal(replay(hz, { plan: 6, speed: 0, recoil: -12 }), undefined);
     assert.equal(replay(hz, { plan: 6, speed: 1, recoil: -12 }), undefined);
     assert.equal(replay(hz, { speed: 16, duration: 0.033 }), undefined);

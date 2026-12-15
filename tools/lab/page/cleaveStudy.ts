@@ -10,6 +10,7 @@ import { bindKnown } from './cast';
 import type { CleaveOptions } from './cleave';
 import { aimInView, CleaveInputs } from './cleaveInputs';
 import { capture } from './cleaveShowcase';
+import { AnatomyReview } from './cleaveAnatomy';
 import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
@@ -27,24 +28,27 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   setZoom(CAMERA.minZoom);
   settleCamera(hero.pos);
   bindKnown('cleave');
-  const foe = lab.spawnFoe('brute', base.clone().addScaledVector(forward, 2.06));
+  const foe = lab.spawnFoe('brute', base.clone().addScaledVector(forward, 2.06), { facing: lane.facing + Math.PI });
   foe.rooted = foe.cd = 10; // Hold the mark, keep the rig and hit response live.
   await lab.until(() => !foe.spawning, 180, 'no Brute');
   if (!foe.hasRig || !foe.model.joints) throw Error('missing Brute rig');
   const joints = foe.model.joints;
-  const controls = ['Game', 'Side', 'Front'].map(view => new CleaveInputs('Sword  /  ' + view));
+  // Both actors stay on their marks. Keep the input strip under
+  // their boots and leave the raised hand visible at full zoom.
+  const controls = ['Game', 'Side', 'Front'].map(view => new CleaveInputs('Sword  /  ' + view, false, true));
   const focus = base.clone().addScaledVector(forward, 1);
   focus.y = hero.obj.position.y + 1.05;
   const eye = (x: number, y: number, z: number) => focus.clone().addScaledVector(left, x)
     .addScaledVector(forward, z).add(new Vec3(0, y, 0));
-  const cameras = [eye(0, 0, 0), eye(-5.4, 1.25, -0.35), eye(-3.1, 2.6, -4.3)];
+  const cameras = [eye(0, 0, 0), eye(-5.95, 1.24, -0.35), eye(-3.3, 2.6, -4.55)];
+  const sideFocus = focus.clone().add(new Vec3(0, 0.12, 0));
   const moments: Pictured[] = [], problems: string[] = [], rows: string[] = [];
   const cm = (n: number) => Math.round(n * 100);
   const xyz = (p: Vec3) => {
     const v = p.clone().sub(base);
     return [v.dot(left), p.y - hero.obj.position.y, v.dot(forward)].map(cm).join('/');
   };
-  const start = foe.pos.clone();
+  const start = foe.pos.clone(), anatomy = new AnatomyReview();
   let hits = 0, casts = 0, duration = 0, longest = 0, depth = 0, move = 0, yieldCm = 0;
   let last = hero.casting, damage = 0;
   const at = new Vec3(), on = new Vec3();
@@ -57,6 +61,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     const life = foe.life;
     await lab.step(1, () => input);
     const c = hero.casting, paid = life > foe.life;
+    anatomy.sample(lab, [foe], i, factor);
     if (c && c !== last) casts++;
     last = c;
     syncCrowdUnder(foe.model.root);
@@ -81,9 +86,12 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       hits++;
       damage += life - foe.life;
       const hit = cleaveContacts(hero).find(h => h.foe === foe);
-      rows.push('Paid ' + (1000 * (t - 12) / 60).toFixed(1) + 'ms after press, travel ' + cm(hit?.slice ?? 0) + ', draw '
+      rows.push('Paid at ' + (1000 * (c?.t ?? 0)).toFixed(1) + 'ms of cast, measured contact '
+        + Math.round(1000 * (hit?.duration ?? 0)) + 'ms, travel ' + cm(hit?.slice ?? 0) + ', draw '
         + cm(hit?.draw ?? 0) + 'cm, nearest ' + part + ' ' + cm(gap) + 'cm');
-      if (!hit || !hit.draw || hit.draw < 0.06 || hit.slice < 0.22) problems.push('no measured draw on damage');
+      if (!hit?.posed || !hit.duration || hit.duration < 0.042 || !hit.draw || hit.draw < 0.06 || hit.slice < 0.22) {
+        problems.push('no continuous draw on the posed target at damage');
+      }
     }
     if (!c && t % 2 === 0) rows.push(t + 'f guard ' + xyz(wrist) + ' tip ' + xyz(tip) + ' ' + part + ' ' + cm(gap));
     if (i % factor === 0 && c) rows.push(t + 'f ' + c.t.toFixed(3) + '/' + c.fireAt.toFixed(3)
@@ -91,9 +99,11 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       + ' hand ' + xyz(wrist) + ' tip ' + xyz(tip) + ' ' + part + ' ' + cm(gap));
     controls.forEach(hud => hud.read(t, input, lab, paid));
     if (options.metrics || i % (options.pictures ? 3 * factor : factor === 4 ? 2 : 1)) continue;
-    const views = cameras.map((camera, n) => capture(lab, camera, focus, moments.length, controls[n], n === 0, true));
+    const views = cameras.map((camera, n) =>
+      capture(lab, camera, n === 1 ? sideFocus : focus, moments.length, controls[n], n === 0, true));
     moments.push({ ...views[0], tiles: views.map(v => v.tiles[0]) });
   }
+  anatomy.report(rows, problems, options.canary, true);
   if (casts !== 1 || hits !== 1 || hero.casting) problems.push('expected one completed attack and one paid contact');
   if (move > 0.02) problems.push('actors moved off the marks');
   if (depth > 0.015) problems.push('visible overlap');
