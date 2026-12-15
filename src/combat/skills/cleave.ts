@@ -23,6 +23,7 @@ import type { Enemy } from '../../entities/enemy';
 import { Poise, release, type Impact } from '../../entities/impact';
 import { swingOn, swingWay, type Blow } from '../fling';
 import { queryFoeRadius } from '../../world/foeGrid';
+import { contactScale } from '../cleaveSlice';
 import { BladePass, type Contact } from '../bladeContact';
 import { SwingPath } from '../swingPath';
 
@@ -44,9 +45,9 @@ interface Swing {
   crossing?: SwingPath;
   confirmed?: boolean;
   pass?: BladePass;
-  released?: boolean;
   pending?: Contact[];
   planted?: boolean;
+  landedAt?: number;
   refit?: boolean;
   sweep?: { step: Step; start: number; phase: number };
 }
@@ -57,6 +58,11 @@ const freeHand = new WeakMap<Player, { side: number; until: number }>();
 const swords = (p: Player) => !p.eyes && p.gear.weapon === 'Sword' && p.gear.offWeapon === 'Sword';
 const passSide = (p: Player, step: Step) => step.carry && swords(p) ? -step.side : step.side;
 const balance = new WeakMap<Enemy, Poise>();
+
+/** Current sweep, read by the lab immediately after the simulation step. */
+export function cleaveContacts(player: Player): readonly Contact[] {
+  return (player.casting && swings.get(player.casting.target)?.pass?.contacts) ?? [];
+}
 
 /** Apply pressure only on the player's own confirmed contact. Daze
  *  withdraws the telegraph and reports the break through co-op. */
@@ -179,8 +185,20 @@ function styleOf(player: Player): Style {
 
 /** Fit the step to the target's near edge at contact. A charging foe covers
  *  part of the distance itself. Shorten the same trajectory to intercept it. */
-const stopShort = (p: Player) => p.weaponStyle === 'dual' ? (p.gear.weapon === 'Sword' && p.gear.offWeapon === 'Sword' ? 1.65 : 1.38)
-  : p.gear.weapon === 'Mace' ? 1.43 : 1.65;
+function stopShort(p: Player) {
+  if (p.weaponStyle === 'dual') return p.gear.weapon === 'Sword' && p.gear.offWeapon === 'Sword' ? 1.65 : 1.38;
+  switch (p.gear.weapon) {
+    case 'Sword': return 1.49;
+    case 'Axe': return 1.08;
+    case 'Mace':
+      // In a turn the gripping shoulder trails the new line.
+      if (p.casting?.form === OPEN && (p.casting.motion?.cut === 'reverse' || p.casting.motion?.cut === 'cross')) return 1.03;
+      if (p.casting?.form === WHEEL) return 1.14;
+      return p.combo?.form === OPEN || p.casting?.form === RETURN ? 1.25 : 1.32;
+    case 'Greataxe': return 1.39;
+    default: return 1.65;
+  }
+}
 function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | undefined {
   const distance = gapTo(p, foe) - stopShort(p);
   if (distance < 0.28 || p.dash || p.rooted) return;
@@ -194,7 +212,10 @@ function approach(p: Player, foe: Enemy, load: number, wind: number): Stride | u
     if (d + closing * step.end < distance) lo = d;
     else hi = d;
   }
-  return stride(hi, carry, top, load, wind);
+  // A running target keeps closing during the last part of the
+  // sword's draw. Bring the start of the motion forward with it.
+  const lead = p.gear.weapon === 'Sword' && p.weaponStyle !== 'dual' ? closing * 0.16 : 0;
+  return stride(Math.max(0, hi - lead), carry, top, load, wind);
 }
 
 /** A redirect during the run can spend the last stride braking on
@@ -286,6 +307,15 @@ function crowded(foe: Enemy): boolean {
   return tight;
 }
 
+/** The last enemy can crowd a turn all by itself. Reserve room for
+ *  the foe's approach through the foot plant before choosing a lane. */
+function tightTurn(p: Player, foe: Enemy) {
+  const gap = gapTo(p, foe);
+  const d = Math.max(0.01, gap + foe.radius);
+  const closing = ((p.pos.x - foe.pos.x) * foe.vel.x + (p.pos.z - foe.pos.z) * foe.vel.z) / d;
+  return gap - 0.3 * Math.max(0, closing) < stopShort(p) + 0.14 || crowded(foe);
+}
+
 /** Step around the loaded leg. The old hand can either keep circling or
  *  fold back across the ribs. Keep that choice through the cast boundary.
  *  Integrate the tangent through ordinary locomotion so a wall, crowd or
@@ -304,10 +334,12 @@ function stepThrough(p: Player, swing: Swing, foe: Enemy, angle: number, goal: V
     // A late pointer change has already committed the foot to a stride.
     const planned = c.motion?.cut === 'reverse' && swing.side === side && c.t <= G.dt;
     const close = p.weaponStyle === 'dual' && gap < 4 && (c.fired || planned);
-    const tight = close && (c.fired ? crowded(foe) : c.motion?.tight);
+    const tight = close && (c.fired ? tightTurn(p, foe) : c.motion?.tight);
     // Surrounded, turn over the planted foot. Asking for a second
     // sidestep between bodies lifted both boots through the whole cut.
-    const radius = close ? tight ? 0 : 0.245 : p.vel.length() > 1.2 || gap > 3 ? 0 : 0.105;
+    // Set the supporting boot sooner for the shorter paired axe return.
+    const stride = p.gear.weapon === 'Axe' && p.gear.offWeapon === 'Axe' ? 0.17 : 0.245;
+    const radius = close ? tight ? 0 : stride : p.vel.length() > 1.2 || gap > 3 ? 0 : 0.105;
     step = { foe, side, carry, tight, phase: 0, angle: 0, weight: 0, start: p.facing, arc: Math.abs(remaining),
       sweepAt: close ? G.time : undefined, radius };
   }
@@ -360,8 +392,8 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     // the sidestep to choose a shoulder before committing to a half turn.
     // The speed ramp itself gives a light cut time to plant. An extra
     // pause on a side switch left the back boot planted into the run.
-    const plant = Math.abs(swing.next) > 2.25 ? swing.planted ? 0.045 : 0.06 : p.gear.twoHanded ? 0.045 : 0;
-    if (c.t - (swing.impact?.at ?? c.fireAt) < plant) return;
+    const plant = Math.abs(swing.next) > 2.25 ? (swing.planted || p.vel.lengthSq() < 0.16 ? 0.045 : 0.06) : p.gear.twoHanded ? 0.045 : 0;
+    if (c.t - (swing.landedAt ?? c.fireAt) < plant) return;
     foe = next;
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
     foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
@@ -381,7 +413,14 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     return;
   }
   const angle = bearing(p, foe.pos), x = Math.sin(angle), z = Math.cos(angle);
-  if (goal.x * x + goal.z * z < -0.4) {
+  // A lateral sweep should orbit the pointed target for the duration
+  // of the windup. Leave a backward input free to disengage.
+  const along = goal.x * x + goal.z * z;
+  if (along < 0 && !c.fired && c.form === WHEEL && p.moveHeading !== undefined
+      && angleBetween(p.moveHeading, angle) < 2.25) {
+    goal.x -= along * x;
+    goal.z -= along * z;
+  } else if (along < -0.4) {
     const state = turns.get(p);
     if (state) state.step = undefined;
     return;
@@ -402,10 +441,23 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
     goal.set(0, 0, 0);
     return;
   }
+  // If a foe closes all the way to the chest, give the next
+  // windup a short settling step. Never counter a movement input.
+  const space = p.gear.twoHanded ? 1.26 : p.gear.weapon === 'Axe' ? 0.95 : 0;
+  const short = space - gapTo(p, foe);
+  if (short > 0 && !c.fired && !p.rooted && !p.dash && goal.lengthSq() < 0.001) {
+    const ease = clamp((c.fireAt - c.t) / 0.13, 0, 1);
+    const back = Math.min(3.6, short * 7) * ease;
+    goal.set(-x * back, 0, -z * back);
+    return;
+  }
   const reach = stopShort(p), brakeAt = reach - 0.15;
   let room = gapTo(p, foe) - brakeAt;
   if (yardBinds()) room = Math.min(room, yardDashLen(p.pos.x, p.pos.z, x, z));
   if (room < 0.28) return;
+  // Finish the short Mace step on the windup so the plant can hold
+  // for a redirect without carrying the last stride into the victim.
+  if (p.gear.weapon === 'Mace' && c.motion?.cut === 'hew' && !c.fired && room < 0.5 && c.fireAt - c.t < 0.125) return;
   const track = !c.fired && swing.track;
   const desired = track ? strideSpeed(track, c.t, room + brakeAt - reach, pace(p)) : pace(p);
   const speed = Math.min(desired, Math.sqrt(2 * BRAKE * room), room * 4);
@@ -466,7 +518,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     if (!opts.contacts && (opts.meets ? !opts.meets(e) : d > e.radius + 0.6 && angleBetween(Math.atan2(dx, dz), facing) > def.arc / 2)) continue;
     const contact = opts.contacts?.[i];
     const swing = opts.swing ?? 1;
-    const blow = contact ? bladeBlow(p, contact) : opts.blow ?? { dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius) };
+    const blow = contact ? bladeBlow(p, contact, swing) : opts.blow ?? { dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius) };
     const k = opts.scale ? opts.scale(d - e.radius, contact) : 1;
     const sharp = opts.sharp?.(d - e.radius, e);
     const dealt = hitEnemy(e, def.damage * k, { by: player, skill: def, sharp, tags: def.tags, type: opts.type ?? 'physical', knock: opts.knock, from: p, blow });
@@ -512,7 +564,7 @@ function sampleCut(player: Player): boolean {
   const c = player.casting!, swing = swings.get(c.target);
   if (!swing || c.t < (c.run ?? 0)) return false;
   const dual = c.motion?.style === 'dual';
-  if (c.fired && (!dual || !swing.pass || c.t - c.fireAt > (c.dur - c.fireAt) * 0.42 + G.dt)) return false;
+  if (c.fired && (!swing.pass || c.t - c.fireAt > (c.dur - c.fireAt) * 0.42 + G.dt)) return false;
   const blades = player.model.swung, hand = dual && swing.side < 0 ? 1 : 0;
   const path = swing.path ??= new SwingPath();
   const measure = dual && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword'
@@ -520,7 +572,6 @@ function sampleCut(player: Player): boolean {
   const ready = path.track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62, measure);
   const crossed = !dual || c.form !== DRIVE
     || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46, measure);
-  if (!dual) return c.t >= c.fireAt && ready;
   const pass = swing.pass ??= new BladePass();
   const beat = c.t < c.fireAt ? (c.t - (c.run ?? 0)) / (c.fireAt - (c.run ?? 0))
     : 1 + (c.t - c.fireAt) / (c.dur - c.fireAt);
@@ -539,7 +590,7 @@ function sampleCut(player: Player): boolean {
       }
     }
   }
-  const active = ready && crossed ? c.form === DRIVE ? [hand, 1 - hand] : [hand] : [];
+  const active = ready && crossed ? dual && c.form === DRIVE ? [hand, 1 - hand] : [hand] : [];
   pass.advance(blades ?? [], beat, nearby, active, e =>
     angleBetween(bearing(player, e.pos), mid) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85));
   nearby.length = 0;
@@ -548,11 +599,15 @@ function sampleCut(player: Player): boolean {
 
 /** Follow the actual edge's velocity into the reaction. A glancing pass
  *  turns the shoulders, a direct one folds the body over the planted feet. */
-function bladeBlow(p: Vec3, contact: Contact): Blow {
+function bladeBlow(p: Vec3, contact: Contact, side: number): Blow {
   const { point, direction, foe } = contact;
   const x = foe.pos.x - p.x, z = foe.pos.z - p.z;
   const d = Math.max(0.001, Math.hypot(x, z));
-  const dx = direction.x + 0.35 * x / d, dz = direction.z + 0.35 * z / d;
+  // Blend the local contact tangent with the wider sweep through
+  // this foe's lane. A turn round a cap can point almost straight up.
+  const slide = contact.slice > 0 ? side * 0.75 : contact.name === 'Axe' ? side * 0.36 : 0;
+  const dx = direction.x + (0.35 * x + slide * z) / d;
+  const dz = direction.z + (0.35 * z - slide * x) / d;
   const span = Math.max(0.001, Math.hypot(dx, dz));
   return { dir: { x: dx / span, z: dz / span }, lift: 0.22 + direction.y * 0.48,
     on: point, at: clamp((point.y - foe.worldY) / foe.height, 0, 1) };
@@ -604,13 +659,17 @@ const skill: InstantSkill = {
     }
     if (motion.style === 'dual' && foe && motion.cut === 'reverse') {
       const step = turnState(player).step;
-      motion.tight = step?.foe === foe ? step.tight : crowded(foe);
+      motion.tight = step?.foe === foe ? step.tight : tightTurn(player, foe);
       // The loaded foot chooses the turn. If the old edge is already
       // following it round, let the opposite arm come through below it.
       if (step?.foe === foe && step.sweepAt !== undefined && swords(player)) motion.side = passSide(player, step);
     }
     swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track });
-    const run = Math.max(0, Math.max(pivotTime, track?.end ?? 0) - wind);
+    // After a missed turn the short head needs a full windup over
+    // the approaching step. A linked return already has that lead.
+    const gather = foe && !retreat && motion.style !== 'dual' && player.gear.weapon === 'Mace'
+      && form === OPEN && motion.cut === 'reverse' ? load : 0;
+    const run = Math.max(gather, Math.max(pivotTime, track?.end ?? 0) - wind);
     return { form, run, turn, motion };
   },
   pursue,
@@ -620,12 +679,12 @@ const skill: InstantSkill = {
   },
   followThrough(player) {
     const c = player.casting!, swing = swings.get(c.target);
-    if (!swing || c.motion?.style !== 'dual') return;
+    if (!swing || !c.motion) return;
     if (c.replay && !c.fired) {
       // The partner's pose may reach the victim just before the fire
       // message. Keep only visual contacts until the swing is confirmed.
       if (sampleCut(player) && swing.pass?.contacts.length) (swing.pending ??= []).push(...swing.pass.contacts);
-    } else if (swing.pass && (c.replay || swing.released) && sampleCut(player)) {
+    } else if (swing.pass && c.fired && sampleCut(player)) {
       deliver(player, c.skill.def, c.form, true);
     }
   },
@@ -641,10 +700,15 @@ const skill: InstantSkill = {
       action.hand = c.motion.side;
       if (!player.eyes) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
+        action.cleave.releasing = swing?.releasing;
         if (swing && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword') {
           action.cleave.response = swing.response ??= {};
-          action.cleave.releasing = swing.releasing;
         }
+        nearby.length = 0;
+        queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
+        action.cleave.bodies = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally)
+          .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
+        nearby.length = 0;
         const turn = turns.get(player);
         const step = turn?.at === G.time ? turn.step : undefined;
         if (step) action.cleave.pivot = step;
@@ -689,14 +753,13 @@ const skill: InstantSkill = {
           const { at, hold } = swing.impact;
           const age = c.t - at;
           const checked = 1 + release(age, c.dur - c.t + age, hold);
-          if (c.motion.style === 'dual') {
-            // Contact can come on either side of the centre key. Check
-            // the hand from where it actually met the first body.
-            const k = at < c.fireAt ? (at - run) / (c.fireAt - run) : 1 + (at - c.fireAt) / (c.dur - c.fireAt);
-            action.cleave.contactBeat = k + (2 - k) * (checked - 1);
-          }
-          else if (player.gear.weapon === 'Mace' || c.motion.style === 'maul') action.cleave.beat = checked;
-          else action.cleave.beat += 0.18 * (checked - action.cleave.beat);
+          // Check from the actual meeting point, even if the first
+          // body in a pack was reached before the authored centre key.
+          const k = at < c.fireAt ? (at - run) / (c.fireAt - run) : 1 + (at - c.fireAt) / (c.dur - c.fireAt);
+          const contact = k + (2 - k) * (checked - 1);
+          if (c.motion.style === 'dual') action.cleave.contactBeat = contact;
+          else if (player.gear.weapon === 'Mace' || c.motion.style === 'maul') action.cleave.beat = contact;
+          else action.cleave.beat += 0.18 * (contact - action.cleave.beat);
           // Momentum compresses the shoulder while the hand is checked.
           const yieldTime = Math.max(0.001, Math.min(0.125, (c.dur - at) * 0.68));
           action.cleave.resistance = Math.min(1, hold / 0.045) * Math.sin(Math.PI * Math.min(1, age / yieldTime));
@@ -704,7 +767,7 @@ const skill: InstantSkill = {
         const e = swing?.foe;
         if (player.gear.weapon === 'Mace' && c.motion.style !== 'dual' && e &&
           (c.fired || angleBetween(bearing(player, e.pos), player.facing) < 0.85) &&
-          (c.fired ? swing.landed : e.alive && !e.invulnerable)) {
+          (swing.landed || (e.alive && !e.invulnerable))) {
           action.cleave.surface = surface(e);
         }
         if (c.motion.style === 'maul' && swing && e) {
@@ -715,10 +778,10 @@ const skill: InstantSkill = {
             const gap = gapTo(player, e);
             const close = clamp((1.55 - gap) / 0.9, 0, 1);
             const reach = clamp((2.4 - gap) / 0.6, 0, 1);
-            swing.contact = reach * clamp((top - 1.25) / 1.5 + 0.34 * close, 0.18, 1);
+            swing.contact = reach * clamp((top - 1.35) / 1.45 + 0.22 * close, 0.18, 0.84);
             swing.close = close;
           }
-          if (c.fired ? swing.landed : e.alive && !e.invulnerable) {
+          if (swing.landed || (e.alive && !e.invulnerable)) {
             action.cleave.contact = swing.contact;
             action.cleave.close = swing.close;
           }
@@ -762,7 +825,6 @@ const skill: InstantSkill = {
       const swing = replay && swings.get(replay.target);
       if (!swing?.confirmed) return;
       swing.confirmed = false;
-      swing.released = true;
     }
     if (replay?.replay && replay.motion && replay.t < replay.fireAt) replay.t = replay.fireAt;
     deliver(player, rawDef, form);
@@ -773,7 +835,9 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   const replay = player.casting, stroke = replay && swings.get(replay.target);
   const def = rawDef as Def, cut = def.combo.cuts[form] ?? def.combo.cuts[OPEN];
   const facing = player.facing, p = player.pos, swing = player.casting?.motion?.side ?? player.model.swing ?? 1;
-  const maul = player.gear.weapon === 'Maul', axe = player.gear.weapon === 'Greataxe';
+  const maul = player.gear.weapon === 'Maul';
+  const blade = stroke?.pass?.contacts[0]?.name ?? player.gear.weapon;
+  const axe = blade === 'Axe' || blade === 'Greataxe';
   const crossed = form === DRIVE && player.weaponStyle === 'dual';
   const mace = player.weaponStyle !== 'dual' ? player.gear.weapon === 'Mace'
     : crossed ? player.gear.weapon === 'Mace' || player.gear.offWeapon === 'Mace'
@@ -794,15 +858,10 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   // its momentum. The swing and collision gates above still come first.
   const pathOf = (edge: Contact) => (edge.hand === (swing < 0 ? 1 : 0) ? stroke?.path : stroke?.crossing)?.momentum;
   const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
-    contacts: paired ? (!player.local && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [] : undefined,
+    contacts: (!player.local && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [],
     follow,
     knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
-    blow: chop ? { dir: { x: Math.sin(facing), z: Math.cos(facing) }, lift: -0.42, at: 0.9, force: 1.22 } : undefined,
-    meets(e) {
-      const x = e.pos.x - p.x, z = e.pos.z - p.z;
-      return angleBetween(Math.atan2(x, z), middle) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85);
-    },
-    scale: (_gap, edge) => cut.damage * (edge ? pathOf(edge)?.scale(edge.fraction) ?? 1 : 1),
+    scale: (_gap, edge) => cut.damage * (edge ? contactScale(edge.name, edge, pathOf(edge)?.scale(edge.fraction) ?? 1) : 1),
     dealt(amount) { if (amount > 0) landed++; },
     mark(e, scale, dealt, edge, blow) {
       if (edge && player.local && !dealt) return;
@@ -817,7 +876,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         // Charge the contact only after damage was accepted. The same
         // impulse checks the striking arm and drives the victim's pose.
         if (edge) pathOf(edge)?.spend(resistance);
-        if (edge && active && player.local && swords(player) && (form === WHEEL || form === DRIVE)) {
+        if (edge && paired && active && player.local && swords(player) && (form === WHEEL || form === DRIVE)) {
           freeHand.set(player, { side: edge.hand ? 1 : -1, until: G.time + active.dur - active.t + def.combo.grace });
         }
         const loss = edge ? motion?.response?.pair?.contact(edge.hand, resistance, scale / cut.damage) : undefined;
@@ -828,7 +887,8 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           // Leave the overhead enough of its recovery to clear the
           // shoulder before the next cut starts across the chest.
           const budget = active ? Math.max(0, active.dur - active.t) * (chop ? 0.24 : 0.28) : 0;
-          impact.hold = Math.min(budget, pause * (chop ? Math.min(1, resistance) : resistance));
+          const catchTime = edge && edge.slice >= 0.045 ? (edge.impact ? 0.6 : 0.22) : 1;
+          impact.hold = Math.min(budget, catchTime * pause * (chop ? Math.min(1, resistance) : resistance));
         }
         if (e.alive && !e.meter && !e.standIn && !e.boss && !e.def.dummy) {
           const windup = e.action;
@@ -854,13 +914,16 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   const c = player.casting, motion = c && swings.get(c.target);
   const first = !motion?.landed;
   if (motion && c) {
-    if (first) motion.planted = paired && player.vel.lengthSq() < 0.16;
+    if (first) {
+      motion.planted = paired && player.vel.lengthSq() < 0.16;
+      motion.landedAt = c.t;
+    }
     motion.landed = true;
     // The victim recovers in game time. His attacker can be slowed
     // mid-swing, so carry the contact on his own cast clock.
     if (first && strongest >= 0 && impact.hold) motion.impact = { ...impact, at: c.t };
   }
-  sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : mace ? 'mace' : axe ? 'axe' : undefined, material);
+  sfx.cleaveBite(heftOf(player), form, maul ? 'maul' : axe ? 'axe' : mace ? 'mace' : undefined, material);
   if (first && player.local) addShake((chop ? 0.21 : heavy ? 0.17 : 0.065) * (maul ? 1.6 : player.gear.twoHanded || mace ? 1.28 : 1),
     chop ? facing : facing + swing * 0.98);
   if (first && (form !== OPEN || maul)) {

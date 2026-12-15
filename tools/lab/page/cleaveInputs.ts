@@ -55,7 +55,7 @@ export class CleaveInputs {
       const form = c.form ?? 0;
       this.form = Math.min(form + 1, 3);
       this.step = [this.weapon === 'Maul' ? 'Slam' : this.weapon === 'Mace' ? 'Opening blow' : 'Opening cut', 'Return',
-        this.weapon === 'Sword' ? 'Crossing blades' : 'Overhead', 'Turning sweep'][form];
+        this.weapon === 'Sword' || this.weapon === 'Axe' ? 'Crossing blades' : 'Overhead', 'Turning sweep'][form];
       if (c.motion?.style === 'dual' && c.motion.cut === 'reverse') {
         this.step = c.motion.tight ? 'Close turn' : 'Rising turn';
       }
@@ -110,7 +110,7 @@ export class CleaveInputs {
     if (gameview) ctx.translate(0, -740);
     box(202, 764, 1196, 112, '#090e17ef', '#ac946455', 14);
     label(this.quarter ? 'RENDING CLEAVE    0.25×' : 'RENDING CLEAVE', 235, 809, 16, gold);
-    label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon, 233, 848, 31);
+    label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon === 'Axe' ? 'Dual axes' : this.weapon, 233, 848, 31);
     for (const [i, key] of ['w', 'a', 's', 'd'].entries()) {
       const down = this.keys.includes(key), u = i ? 496 + (i - 1) * 48 : 544, v = i ? 823 : 779;
       box(u, v, 42, 38, down ? gold : '#1a2332', down ? white : '#455269');

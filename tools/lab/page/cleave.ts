@@ -8,6 +8,7 @@ import { slipOf } from './feet';
 import { measureTurns, strikingParts, checkContact } from './cleaveTurns';
 import { clearLane, laneClear, waysOf } from './lanes';
 import { bindKnown } from './cast';
+import { cleaveContacts } from '../../../src/combat/skills/cleave';
 import { Vec3 } from './sceneApi';
 import { fitsOffhand, makeItem } from '../../../src/loot/items';
 
@@ -37,6 +38,8 @@ const LIMIT = 180;
 
 interface Blow {
   dummy: number;
+  form?: number;
+  touched: boolean;
   damage: number;
   frame: number;
 }
@@ -68,14 +71,33 @@ export async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: str
     const take = foe.takeDamage.bind(foe);
     foe.takeDamage = (amount, info) => {
       const damage = take(amount, info);
-      blows.push({ dummy, damage, frame });
+      const touched = cleaveContacts(hero).some(contact => contact.foe === foe);
+      blows.push({ dummy, damage, frame, form: hero.casting?.form, touched });
       return damage;
     };
   });
   const hips: string[] = [];
+  const passes: string[] = [];
+  let last = hero.casting;
+  let closest = Infinity;
   async function step(aim: Vec3, m0: boolean, keys: string[] = []) {
     frame++;
     await lab.step(1, () => ({ aim, m0, keys }));
+    const cast = hero.casting;
+    if (cast && hero.gear.weapon === 'Mace' && foes[0] && cast.t >= cast.fireAt - 0.08) {
+      const centre = lab.model.swung?.[0]?.to.parent?.localToWorld(new Vec3(0, 0.65, 0));
+      if (centre) closest = Math.min(closest, Math.hypot(centre.x - ahead.x, centre.z - ahead.z) - foes[0].radius);
+    }
+    if (cast?.fired && cast !== last) {
+      const dir = ahead.clone().sub(hero.pos);
+      const heading = Math.atan2(dir.x, dir.z) - hero.facing;
+      passes.push(cast.motion?.cut + ' ' + dir.length().toFixed(2) + ' m, '
+        + Math.round(Math.atan2(Math.sin(heading), Math.cos(heading)) * 180 / Math.PI) + '° off, tip '
+        + (lab.model.tip!.getWorldPosition(new Vec3()).y - hero.obj.position.y).toFixed(2) + ' m'
+        + (Number.isFinite(closest) ? ', centre ' + Math.round(100 * closest) + 'cm' : ''));
+      last = cast;
+    }
+    if (!cast || cast.fired) closest = Infinity;
     const hip = breaches(measureBody(lab.joints), 0.1).find(b => b.name.startsWith('hip'));
     if (hip) {
       const legs = lab.model.root.userData.legs as LegIK;
@@ -83,7 +105,7 @@ export async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: str
       hips.push(frame + 'f ' + hip.name + ' ' + hip.value.toFixed(1) + '°, feet ' + angles.join('/'));
     }
   }
-  return { hero, ahead, across, start, forward, blows, step, hips };
+  return { hero, ahead, across, start, forward, blows, step, hips, passes };
 }
 
 type Stand = Awaited<ReturnType<typeof stand>>;
@@ -109,8 +131,8 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     const aim = turn && before >= 2 ? across : ahead;
     await step(aim, turn ? frame === 0 || tap : before < 3);
     const current = hero.casting;
-    if (turn && hero.weaponStyle === 'dual' && current?.form === 3) {
-      const part = strikingParts(lab)[current.motion?.side === -1 ? 1 : 0];
+    if (current?.motion && (turn ? current.form === 3 : !drop && Math.abs(current.t - current.fireAt) < 0.066)) {
+      const part = strikingParts(lab)[hero.weaponStyle === 'dual' && current.motion.side === -1 ? 1 : 0];
       if (part) {
         const tip = part.tip.add(hero.obj.position).sub(ahead);
         const cm = (n: number) => Math.round(100 * n);
@@ -159,11 +181,16 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     if (!hero.casting && (turn || blows.length >= 3)) break;
   }
   const order = blows.map(blow => blow.dummy).join('');
-  const heavier = blows[2]?.damage > blows[0]?.damage * (turn ? 1.15 : 1.45);
-  const pattern = turn ? /^(0001|0010)$/ : /^000$/;
-  // Dual hits are ordered along the visible arc, one payment per body.
-  const finish = pattern.test(order) && heavier && (!turn || (hero.weaponStyle === 'dual'
-    ? blows[3].frame - blows[2].frame <= 10 : blows[2].frame === blows[3].frame));
+  // A short head or a checked impact can reach only the new target.
+  // Long edges must still cross both. Judge the strongest contact of
+  // the finisher, since its first contact can now be a light graze.
+  const broad = ['Sword', 'Greatsword', 'Greataxe'].includes(hero.gear.weapon ?? '');
+  const pattern = turn ? broad ? /^(0001|0010)$/ : /^(001|0001|0010)$/ : /^000$/;
+  const final = blows.slice(2);
+  const heavier = final.some(b => b.damage > blows[0].damage * (turn ? 1.15 : 1.45));
+  const finish = pattern.test(order) && heavier && blows.every(b => b.touched)
+    && blows[0].form === 0 && blows[1].form === 1 && final.every(b => b.form === (turn ? 3 : 2))
+    && (final.length === 1 || final[1].frame - final[0].frame <= 10);
   const text = name + ' ' + blows.map(hit => hit.frame + 'f #' + hit.dummy + ' ' + hit.damage.toFixed(1)).join(', ')
     + ' travel ' + steps.map(n => n.toFixed(2)).join('/') + ' m' + (turn ? '' : ', stance ' + width.toFixed(2) + ' m')
     + (pair ? ', blades open ' + opened.toFixed(2) + ' m, cross ' + crossed.toFixed(2) + ' m' : '');
@@ -178,7 +205,7 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     if (track[second].dot(scene.forward) < 1.4) problems.push('Maul already past the target at the return hit');
   }
   if (scene.hips.length) problems.push(name + ' ' + scene.hips.join(', '));
-  if (!finish) problems.push(text + ' — missing or wrong finisher');
+  if (!finish) problems.push(text + ' — missing or wrong finisher (' + blows.map(b => b.touched ? b.form : 'no contact').join('/') + ')');
   // Already toe to toe, a cut turns over the feet, without orbiting the dummy.
   if (steps.some(n => n > 0.45)) problems.push(text + ' — drift at close range');
   if (!turn && width < 0.36) problems.push(text + ' — feet stayed together');
@@ -202,13 +229,16 @@ async function chain(lab: Lab, scene: Stand, turn: boolean, drop: boolean, pictu
     }
     detail = '\n  ' + motion.text + (loose.length ? ', lower hand off ' + loose.join('/') + 'f' : '');
     for (const fault of motion.faults) problems.push(name + ' ' + fault);
+    if (problems.length && path.length) detail += '\n  tip relative to first dummy (cm) ' + path.join(' ');
     if (maul && canary) {
       const frozen = track.slice();
       frozen.fill(track[5], 6, 18);
       const jump = track.slice();
       jump[10] = jump[10].clone().addScaledVector(scene.forward, 2);
       const late = hits.slice();
-      late[1] += 10;
+      // A checked head can remain in the lane for ten frames. Use
+      // the start of the windup, where the measured head is absent.
+      late[1] = 0;
       for (const [path, times, fault] of [[frozen, hits, 'stall'], [jump, hits, 'jump'], [track, late, 'timing']] as const) {
         if (!readMotion([path], times, scene.forward).faults.some(f => f.startsWith(fault))) problems.push('missed ' + fault + ' canary');
       }
@@ -328,7 +358,8 @@ async function breaks(lab: Lab, gear: HeldStyle, problems: string[], weapon?: st
   const linked = !!scene.hero.combo;
   await lab.step(Math.ceil(650 / window.__labClock.frame));
   forms.push(await tap(scene, scene.ahead));
-  if (forms.join('') !== '0100' || !missed || !linked || !scene.hero.combo) problems.push('miss or pause failed ' + forms + ' targets ' + scene.blows.map(b => b.dummy));
+  if (forms.join('') !== '0100' || !missed || !linked || !scene.hero.combo) problems.push('miss or pause failed ' + forms + ' targets ' + scene.blows.map(b => b.dummy)
+    + ', missed ' + missed + ', linked after redirect/pause ' + linked + '/' + !!scene.hero.combo + ', ' + scene.passes.join(' | '));
 
   const far = await stand(lab, gear, true, weapon);
   await tap(far, far.ahead);
@@ -377,7 +408,8 @@ async function redirect(lab: Lab, style: HeldStyle, name: 'steer' | 'point' | 'r
   let best = 0, launch = 0, rotation = 0;
   for (let i = 0; i < LIMIT && blows.length === 1; i++) {
     await step(keys ? ahead : across, !keys || i === 0, keys || (shoulder && i >= 3 && i < 9) ? held : []);
-    if (shoulder && i === 8 && Math.sin(hero.facing - turn) * shoulder < 0.5) problems.push(name + ' turned the wrong way');
+    if (shoulder && i === 8 && Math.sin(hero.facing - turn) * shoulder < 0.5) problems.push(name + ' turn at 150 ms '
+      + Math.round((hero.facing - turn) * shoulder * 180 / Math.PI) + '° toward the chosen shoulder');
     if (hero.casting?.fired && hero.casting.form === 0) carry = Math.max(carry, hero.vel.length());
     feet.forEach((foot, n) => {
       const now = solePoints(foot.ankle, shapes[n]);
@@ -431,7 +463,8 @@ async function crossing(lab: Lab, gear: HeldStyle, problems: string[], weapon?: 
     sides.push(Math.sign(cast?.turn ?? 0));
     for (let i = 0; hero.casting && i < LIMIT; i++) await step(ahead, false, [key]);
     if (cast?.form !== 3 || Math.sign(cast.turn ?? 0) !== sign || !scene.blows.slice(2).some(b => b.dummy === 0)) {
-      problems.push(key + ' expected sweep toward ' + sign + ', got form ' + cast?.form + ', turn ' + cast?.turn + ', hits ' + scene.blows.length);
+      problems.push(key + ' expected sweep toward ' + sign + ', got form ' + cast?.form + ', turn ' + cast?.turn + ', hits ' + scene.blows.length
+        + ', ended ' + hero.pos.distanceTo(ahead).toFixed(2) + ' m from target, ' + scene.passes.join(' | '));
     }
     if (scene.hips.length) problems.push(key + ' ' + scene.hips.join(', '));
   }
@@ -527,12 +560,14 @@ async function pack(lab: Lab, problems: string[], pictures?: Pictured[]): Promis
     }
     last = c;
     if (!c?.fired || c === fired) continue;
+    if (!hits.has(n) && c.t < c.fireAt + (c.dur - c.fireAt) * 0.42) continue;
     fired = c;
     const distance = positions[Math.max(0, positions.length - 12)].distanceTo(hero.pos);
     const height = lab.model.tip!.getWorldPosition(new Vec3()).y - hero.obj.position.y;
     if (!hits.has(n)) missed++;
     lines.push((n + 1) + ' ' + (hits.has(n) ? 'hit' : 'miss') + ' at ' + frame + 'f, last stride '
-      + distance.toFixed(2) + ' m, tip ' + height.toFixed(2) + ' m');
+      + distance.toFixed(2) + ' m, tip ' + height.toFixed(2) + ' m, ' + c.motion?.cut
+      + ', gap ' + (hero.pos.distanceTo(marks[n]) - foes[n].radius).toFixed(2) + ' m');
     if (pictures) pictures.push(lab.picture('pack ' + (n + 1), ['top', 'third', 'leftHigh'], [], { distance: 5 }));
     n++;
   }

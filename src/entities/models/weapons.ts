@@ -9,6 +9,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { lathe, mirrorX, skipping, type Sculpt } from './shapes';
 import { taperTube, twist, scaleUV } from './armor';
 import { clamp, lerp } from '../../util';
+import { axeCurve, axeHead, greatHead, maulHead } from '../../combat/cleaveProfile';
 
 /** The materials a weapon is made of. */
 export interface WeaponMaterials {
@@ -207,7 +208,7 @@ function cubic(p: Vec3[], t: number): Vec3 {
 
 /** The cutting edge of a bearded head, from its top corner round the bit to the beard's toe (the head's own frame:
  *  the haft's axis at x 0, its middle at y 0). */
-const EDGE = [V(0.17, 0.128), V(0.24, 0.065), V(0.236, -0.095), V(0.132, -0.208)];
+const EDGE = axeCurve.map(p => V(p.x, p.y));
 
 /** The front face of a bearded head: rows from the top of the blade (s 0) to the beard (s 1), each a curve from the
  *  socket out to the edge, bowed up below so the beard hooks back under the bit, and thinning to the edge. */
@@ -283,7 +284,7 @@ export function axe(w: Sculpt, g: Node, M: WeaponMaterials): void {
   ];
   w.add(made(() => scaleUV(lathe(haft, 12), 1, 4)), M.wood, g);
   wrap(w, g, M, 0.12, -0.12, 0.0225, 7);
-  beardedHead(w, g, M, 0.61, 1, 1, true);
+  beardedHead(w, g, M, axeHead.at, axeHead.scale, 1, true);
   // the wedge spreading the haft's top in the socket
   w.add(made(() => shapes.box(0.03, 0.008, 0.006)), M.steel, g, [0, 0.733, 0]);
 }
@@ -293,7 +294,7 @@ export function greataxe(w: Sculpt, g: Node, M: WeaponMaterials): void {
   w.add(made(() => scaleUV(shapes.cylinder(0.025, 0.028, 1.52, 12), 1, 4)), M.wood, g, [0, 0.34, 0]);
   w.add(made(() => lathe([[0.001, -0.47], [0.02, -0.465], [0.031, -0.448], [0.032, -0.43], [0.027, -0.415]], 12)), M.steel, g);
   wrap(w, g, M, 0.08, -0.38, 0.0265, 10);
-  for (const side of [1, -1] as const) beardedHead(w, g, M, 0.9, 1.35, side, false);
+  for (const side of [1, -1] as const) beardedHead(w, g, M, greatHead.at, greatHead.scale, side, false);
   w.add(made(() => shapes.cone(0.028, 0.13, 6)), M.steel, g, [0, 1.17, 0]);
   w.add(ring(0.034, 0.03), M.brass, g, [0, 1.09, 0]);
 }
@@ -396,9 +397,7 @@ export function mace(w: Sculpt, g: Node, M: WeaponMaterials): void {
 
 /** the maul's head: its middle at this height on the haft, the half-length of its octagonal body along X, and the
  *  striking faces' depth beyond it */
-const MAUL_AT = 0.99;
-const MAUL_BODY = 0.15;
-const MAUL_FACE = 0.054;
+const { at: MAUL_AT, half: MAUL_BODY, face: MAUL_FACE } = maulHead;
 
 /** A maul's striking face at the end of its head on `side`: a flared, bevelled drum, and on it a knurl of pyramids
  *  (+X) or a boss (-X). */

@@ -47,7 +47,8 @@ export function macePose(j: Joints, frame: CleaveBeat, speed: number, grip: CutG
   const hip = at(0, 0.13) * 0.33 * brace, chest = at(0, 0.045) * 0.67;
   const foe = frame.surface;
   j.root.getWorldPosition(origin);
-  const crowd = foe ? 1 - ease(Math.hypot(foe.x - origin.x, foe.z - origin.z) - foe.r, 0.7, 1.5) : 0;
+  const gap = foe ? Math.hypot(foe.x - origin.x, foe.z - origin.z) - foe.r : Infinity;
+  const crowd = 1 - ease(gap, 0.7, 1.5);
   const room = 1 - crowd * ease(beat, 0.5, 0.94) * (1 - ease(beat, 1.55, 2));
   const bend = at(1) * (0.55 + 0.45 * room);
   j.hips.rotation.y += hip;
@@ -59,7 +60,12 @@ export function macePose(j: Joints, frame: CleaveBeat, speed: number, grip: CutG
   j.neck.rotation.x -= 0.6 * bend;
   j.body.position.x += at(0, 0.12) * 0.16 * brace;
   j.body.position.y -= at(4) * brace;
-  j.body.position.z += at(3) * brace * room;
+  // The short head needs the shoulder over the front knee at full
+  // extension. Unwind the extra reach as the elbow folds back in.
+  const lead = foe && !down ? ease(gap, 1.08, 1.55) * ease(beat, 0.58, 1) * (1 - ease(beat, 1.07, 1.64)) : 0;
+  j.body.position.z += at(3) * brace * room + 0.11 * lead;
+  j.spine.rotation.x += 0.095 * lead;
+  j.neck.rotation.x -= 0.06 * lead;
 
   // In close, meet the near side. On contact the head gives while the
   // shoulder keeps travelling. A miss finishes the whole empty arc.
@@ -108,7 +114,7 @@ export function meetMace(j: Joints, frame: CleaveBeat, grip: CutGrip): void {
   hand.multiplyScalar(Math.sqrt(Math.max(0, reach * reach - along * along))).add(socket).addScaledVector(way, along);
   // The return crosses the torso. Preserve the authored elbow path
   // there so the upper arm never has to roll through the breastplate.
-  const fold = side < 0 ? 1 - ease(beat, 0.83, 1.12) : 1;
+  const fold = side < 0 ? 1 - ease(beat, 0.83 + 0.15 * room, 1.12 + 0.15 * room) : 1;
   grip.at.lerp(hand, k * fold);
   grip.dir.lerp(way.subVectors(goal, grip.at).normalize(), k).normalize();
 }

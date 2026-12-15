@@ -1,6 +1,7 @@
 // Armed Rending Cleave. One clock for the step, the upper body,
 // the edge and the hit. The attacker alone fits the travel to the ground.
 import { CLEAVE } from '../data/balance';
+import type { CutBody } from './cleaveProfile';
 import { PUSH, BRAKE } from '../entities/movement';
 import { clamp, smooth } from '../util';
 
@@ -56,7 +57,9 @@ export interface CleaveBeat {
   contact?: number;
   close?: number;
   /** Near surface for the Mace's short reach, in world metres. */
-  surface?: { x: number; y: number; z: number; r: number; height: number };
+  surface?: CutBody;
+  /** Live body surfaces around both arms, including off-axis witnesses. */
+  bodies?: CutBody[];
 }
 
 export function chooseMove(style: Style, form: number, turn: number, distance: number, retreat: boolean, from?: Finish): CleaveMove {

@@ -6,6 +6,7 @@ import { frameParts } from '../../../src/perf/sceneParts';
 import { screenShakeOn, setScreenShake } from '../../../src/core/screenShake';
 import { G } from '../../../src/state';
 import { Poise, Recoil } from '../../../src/entities/impact';
+import { cleaveContacts } from '../../../src/combat/skills/cleave';
 import { SwingPath } from '../../../src/combat/swingPath';
 import { CAMERA, POISE } from '../../../src/data/balance';
 import { time } from '../../../src/dev/index';
@@ -101,7 +102,7 @@ export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, control
 // Step the game's own sound graph with the film. Otherwise the live audio
 // clock advances while the GPU is read back and hits drift off their frames.
 export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report & { audio: string }> {
-  const rate = 48000, end = (!options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Sword' ? 276 : 228) * (options.quarter ? 4 : 1);
+  const rate = 48000, end = (!options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Axe' || options.weapon === 'Sword' ? 276 : 228) * (options.quarter ? 4 : 1);
   const scale = time.scale;
   const shake = screenShakeOn();
   const audio = new OfflineAudioContext(2, rate * end / 60, rate);
@@ -135,9 +136,9 @@ export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report
 }
 
 async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i: number) => Promise<void>): Promise<Report> {
-  const weapon = options.weapon ?? 'Sword', dual = weapon === 'Sword', mace = weapon === 'Mace';
+  const weapon = options.weapon ?? 'Sword', dual = weapon === 'Sword' || weapon === 'Axe', mace = weapon === 'Mace';
   const heavy = weapon === 'Maul' || mace;
-  if (!dual && !heavy && weapon !== 'Greataxe') throw new Error('lab: choose Sword, Greataxe, Mace or Maul');
+  if (!dual && !heavy && weapon !== 'Greataxe') throw new Error('lab: choose Sword, Axe, Greataxe, Mace or Maul');
   const factor = options.quarter ? 4 : 1;
   const width = options.quarter ? options.gameview ? 1280 : 960 : 1600;
   await lab.showOn({ width, height: width * 9 / 16, ratio: 1 });
@@ -166,7 +167,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const physics = options.physics || options.legacy ? inspectPair(lab, factor, !!options.legacy) : undefined;
   let paid = 0, opener = false;
   const miss = options.encounter === 'miss';
-  const review = dual ? new ContactReview() : undefined;
+  const review = weapon === 'Sword' ? new ContactReview() : undefined;
   let lastPaid = hero.casting;
   let previousYaw = hero.facing, turned = 0;
   // A turning camera or a new wrist path can disguise a stationary,
@@ -188,12 +189,23 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     hero.guardUntil = 0;
     await lab.until(() => !!foes[0].action, 120, 'no incoming attack');
   }
+  // A Brute's slam can also kill a husk. Only the Warrior's paid
+  // contacts belong to his attack, support, damage and reaction checks.
+  const struck = new Set<number>();
+  foes.forEach((foe, n) => {
+    const take = foe.takeDamage.bind(foe);
+    foe.takeDamage = (amount, info) => {
+      const damage = take(amount, info);
+      if (info?.by === hero && damage > 0) struck.add(n);
+      return damage;
+    };
+  });
   const moments: Pictured[] = [], hits: number[] = [];
   const focus = hero.pos.clone().addScaledVector(forward, 1);
   const faults = new Map<string, string>();
   const directions: number[] = [];
   const carry: number[] = [], travel: number[] = [], finish: number[] = [];
-  const attempts: string[] = [];
+  const attempts: string[] = [], sections: string[] = [], centres: string[] = [];
   const lastHit = foes.map(() => -Infinity);
   const wind: { t: number; point: Vec3 }[] = [];
   const lean = (f: typeof foes[number]) => new Vec3(0, 1, 0).applyQuaternion(f.model.root.quaternion);
@@ -235,6 +247,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (!victim.alive && living.length) victim = living.sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
     const observe = review?.before(lab, foes);
     const beforeLife = hero.life;
+    struck.clear();
     const lives = foes.map(f => f.life);
     const prior = foes.map(lean);
     const winding = foes.map(f => f.action?.name === 'slam' && f.action.events.some(event => !event.done));
@@ -268,7 +281,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     } finally {
       restore?.();
     }
-    observe?.(i, options.canary);
+    for (let n = 0; n < foes.length; n++) if (!struck.has(n)) lives[n] = foes[n].life;
+    observe?.(i, options.canary, struck);
     drive?.sample();
     if (reversal) {
       if (hero.life < beforeLife) incoming.push(i);
@@ -299,23 +313,42 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (miss && (contact || hits.length)) faults.set('whiff', 'paid damage on the intended miss');
     }
     paid += foes.filter((f, n) => f.life < lives[n]).length;
+    if (contact) for (const [n, foe] of foes.entries()) {
+      if (foe.life >= lives[n]) continue;
+      const edge = cleaveContacts(hero).find(s => s.foe === foe);
+      if (!edge) {
+        faults.set('touch', 'damage outside a measured contact at ' + i + 'f #' + n + ' during ' + active?.motion?.cut);
+        continue;
+      }
+      const { impact, slice, hand, point } = edge;
+      const valid = heavy ? !slice && impact >= 0.025
+        : weapon === 'Sword' ? !impact && slice >= 0.06 : impact >= 0.025 || slice >= 0.045;
+      if (!valid) {
+        faults.set('material', 'wrong contact type');
+      }
+      sections.push(i + 'f ' + (hand ? 'L' : 'R') + Math.round(1000 * slice) + '/' + Math.round(1000 * impact)
+        + '@' + Math.round(100 * (point.y - foe.worldY)));
+    }
     const first = contact && lastPaid !== active;
     physics?.sample(i, paid, first);
     if (first) {
       lastPaid = active;
       if (active?.motion) drive?.contact(active.motion.side, options.canary);
     }
-    if (active?.motion && (first || !active.fired || (!dual && start < active.fireAt))) {
+    if (active?.motion && (first || active !== lastPaid)) {
       const blade = strikingParts(lab)[dual && active.motion.side < 0 ? 1 : 0];
       if (blade) {
         const point = hero.obj.worldToLocal(blade.point.add(hero.obj.position));
-        if (active.fired && (first || !dual)) {
+        if (first) {
           const span = (time: number) => Math.max(0, ...wind.filter(p => active.t - p.t <= time).map(p => p.point.distanceTo(point)));
           attempts.push(i + 'f ' + span(0.175).toFixed(2) + '/' + span(0.065).toFixed(2));
-          if (first) {
-            travel.push(span(0.175));
-            finish.push(span(0.065));
-          }
+          travel.push(span(0.175));
+          finish.push(span(0.065));
+        }
+        if (active.fired && !first && start < active.fireAt) {
+          const gap = Math.hypot(hero.pos.x - victim.pos.x, hero.pos.z - victim.pos.z) - victim.radius;
+          centres.push(i + 'f ' + active.motion.cut + ' gap ' + gap.toFixed(2) + ' m, reach '
+            + Math.hypot(point.z, point.x).toFixed(2) + ' m, height ' + point.y.toFixed(2) + ' m');
         }
         wind.push({ t: active.t, point });
       }
@@ -389,7 +422,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
         if (contact) impacts.push({ gap, deepest: gap, recoil: 0, frame: i, first: tilt,
           start: i, at: relative, creep: 0, roll: foe.model.root.rotation.z });
         const hit = impacts[impacts.length - 1];
-        if (hit) {
+        if (hit && i - hit.start < 0.18 * 60 * factor) {
           if (gap < hit.deepest) { hit.deepest = gap; hit.frame = i; }
           hit.recoil = Math.max(hit.recoil, tilt);
           if (i - hit.start <= factor) hit.creep = Math.max(hit.creep, relative.distanceTo(hit.at));
@@ -480,6 +513,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     report.push(review.report());
     problems.push(...review.faults);
   }
+  if (centres.length) report.push('Centre before a paid contact ' + centres.join(', '));
+  report.push('Slice/impact (mm) @ height (cm) ' + sections.join(', '));
   report.push('pre-contact swing / final 65 ms (m) ' + attempts.join(', '));
   if (reversal) report.push('turn between blows 2 and 3 ' + Math.round(turned * 180 / Math.PI) + '°');
   if (reversal && hits.length < 6) problems.push('missing second reversal');

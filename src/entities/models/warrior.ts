@@ -20,6 +20,7 @@ import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, should
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
 import { clearMace, meetMace } from './macePose';
+import { drawIn, skim } from './cleaveSurface';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTufts, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
@@ -3189,6 +3190,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     struck.length = 0;
     const pair = a?.cleave?.move.style === 'dual';
     const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
+    const twinAxes = !fp && held?.group.name === 'Axe' && offHeld?.group.name === 'Axe';
     const swords = pair && twinSwords;
     if (!swords) paired.dynamics?.coast(dt, !!st.flinch?.heavy, twinSwords && !a && !st.sit && st.dead < 0);
     bladeR.trail = pair ? 1 : 0;
@@ -3870,11 +3872,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
     // Use the same grips as the cuts so the fade picks up the actual
     // guard, including the lead foot and the phase of the arm swing.
-    if (twinSwords && !a && st.dead < 0) {
+    if ((twinSwords || twinAxes) && !a && st.dead < 0) {
       const k = st.sit ? 1 - smooth(ramp(satBy(st.sit), 0, 0.25)) : 1;
       if (k > 0) {
         if (!feet && !st.sit && move < 0.25) feet = CUT_LEFT;
-        paired.guard(j, cutR, cutL, t, move, swung.forearmR, swung.forearmL, k);
+        paired.guard(j, cutR, cutL, t, move, swung.forearmR, swung.forearmL, k, twinAxes);
         holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, k);
         holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, k);
       }
@@ -3886,6 +3888,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       const align = offHeld || held?.group.name === 'Mace' ? 0
         : smooth(ramp(a.cleave.beat, 0.35, 0.92)) * (1 - smooth(ramp(a.cleave.beat, 1.2, 1.75)));
       if (a.cleave.surface) meetMace(j, a.cleave, cutR);
+      if (a.cleave.bodies) {
+        if (held && offHeld) drawIn(j, cutR, held.group.name, a.cleave.bodies);
+        if (offHeld) drawIn(j, cutL, offHeld.group.name, a.cleave.bodies);
+      }
       holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
       if (offHeld) holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, 1, cutL.flat, align);
     }
@@ -4117,7 +4123,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       groundFeet(j, 0.07);
       // Keep the same pelvic support while stepping out of the wide
       // guard. The first stride can already be behind the hip.
-      const carryingPair = twinSwords && !a && !st.sit && move > 0;
+      const carryingPair = (twinSwords || twinAxes) && !a && !st.sit && move > 0;
       if ((pivoting || carryingPair) && ROM_ON && IK) {
         pushThrough();
         if (swords) {
@@ -4579,6 +4585,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     }
 
     if (a?.cleave?.surface && st.dead < 0) clearMace(j, a.cleave, grip);
+    if (two && a?.cleave?.bodies && held && st.dead < 0) skim(j, held.group, a.cleave.bodies, t, dt);
 
     // a two-hander: the left hand follows the grip wherever the right arm takes the weapon, and lets go
     // where it can't reach (a pose that flings the arms apart), the arm easing back to the pose's own
@@ -4861,6 +4868,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (!fp && a?.cleave && st.dead < 0) {
       if (held) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
       if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
+      if (a.cleave.bodies) {
+        const pass = a.cleave.sweep;
+        const fold = pass?.tight && pass.t > 0.96;
+        if (held && !two) skim(j, held.group, a.cleave.bodies, t, dt, false, fold);
+        if (offHeld) skim(j, offHeld.group, a.cleave.bodies, t, dt, true, fold);
+      }
     }
     if (dt > 0) for (const f of furs) f.update(dt);
 

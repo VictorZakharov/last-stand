@@ -7,7 +7,8 @@ import { Vec3 } from './sceneApi';
 function blades(lab: Lab) {
   return (lab.model.swung ?? []).map(({ to }) => ({
     wrist: to.parent!.getWorldPosition(new Vec3()),
-    tip: to.getWorldPosition(new Vec3()),
+    // 'to' ends the trail a little short of the rendered point.
+    tip: to.parent!.localToWorld(new Vec3(0, 1.12, 0)),
   }));
 }
 
@@ -30,18 +31,40 @@ function clearance(before: ReturnType<typeof blades>, after: ReturnType<typeof b
   return best;
 }
 
+/** Inspect the whole drawn segment on every pose, including the
+ *  spare arm and follow-through. Use a dense grid, independent of the
+ *  game's closest-point solve. The body is where it was at player.tick. */
+function outside(blade: ReturnType<typeof blades>[number], body: Vec3, r: number, height: number) {
+  const cap = Math.min(r, height / 2);
+  let gap = Infinity;
+  const point = new Vec3();
+  for (let i = 6; i <= 56; i++) {
+    point.copy(blade.wrist).lerp(blade.tip, i / 56).sub(body);
+    const above = Math.max(0, point.y - height + cap, cap - point.y);
+    gap = Math.min(gap, Math.hypot(point.x, above, point.z) - r);
+  }
+  return gap;
+}
+
 /** Match life loss to actual edge travel, even on later contacts of the same swing. */
 export class ContactReview {
   private previous: ReturnType<typeof blades> = [];
   private cast?: object;
   private victims = new Set<Enemy>();
   private notes: string[] = [];
+  private nearest = Infinity;
+  private poses = 0;
+  private intrusions = 0;
+  private deepest = '';
+  private contacts = 0;
   readonly faults: string[] = [];
 
   before(lab: Lab, foes: Enemy[]) {
     const bodies = foes.map(foe => new Vec3(foe.pos.x, foe.worldY, foe.pos.z));
     const life = foes.map(foe => foe.life);
-    return (frame: number, canary: boolean) => {
+    const heights = foes.map(foe => foe.alive && !foe.spawning
+      ? (foe.duckedTop ?? foe.worldY + foe.height) - foe.worldY : 0);
+    return (frame: number, canary: boolean, struck: Set<number>) => {
       const now = blades(lab);
       const attack = lab.player.casting;
       if (this.cast !== attack) {
@@ -50,7 +73,26 @@ export class ContactReview {
       }
       for (let n = 0; n < foes.length; n++) {
         const foe = foes[n];
-        if (foe.life >= life[n]) continue;
+        if (heights[n] > 0) now.forEach((edge, hand) => {
+          const gap = outside(edge, bodies[n], foe.radius, heights[n]);
+          this.poses++;
+          if (gap <= 0.055) this.contacts++;
+          if (gap < -0.005) this.intrusions++;
+          if (gap < this.nearest) {
+            this.nearest = gap;
+            const cm = (v: Vec3) => v.clone().sub(bodies[n]).toArray().map(x => Math.round(x * 100)).join('/');
+            this.deepest = frame + 'f #' + (n + 1) + (hand ? ' L ' : ' R ') + attack?.motion?.cut
+              + ' wrist→tip (cm) ' + cm(edge.wrist) + '→' + cm(edge.tip);
+          }
+          if (canary && this.poses === 1) {
+            const centre = bodies[n].clone();
+            centre.y += heights[n] / 2;
+            if (outside({ wrist: centre, tip: centre }, bodies[n], foe.radius, heights[n]) > -foe.radius * 0.9) {
+              this.faults.push('missed blade inside body');
+            }
+          }
+        });
+        if (foe.life >= life[n] || !struck.has(n)) continue;
         const name = frame + 'f #' + (n + 1);
         if (this.victims.has(foe)) this.faults.push(name + ' hit twice by one cut');
         this.victims.add(foe);
@@ -74,6 +116,9 @@ export class ContactReview {
   }
 
   report(): string {
-    return 'Blade clearance at damage (inside < 0) ' + this.notes.join(', ');
+    const text = 'Surface ' + this.intrusions + '/' + this.poses + ' inside, ' + this.contacts
+      + ' near, closest ' + Math.round(1000 * this.nearest) + 'mm at ' + this.deepest;
+    if (!this.poses || !this.contacts || this.intrusions) this.faults.push(text);
+    return 'Blade clearance at damage (inside < 0) ' + this.notes.join(', ') + '\n' + text;
   }
 }

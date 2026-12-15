@@ -8,7 +8,15 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
   (`swung`), never the cast point (`tip`, which switches hands). Compare with actual damage frames. The old check
   passed a Maul parked on its target for a quarter second. Watch the release and next gather with `--pictures`.
   The canaries freeze frames in the air, jump the head and report the return late. The full command adds redirects,
-  the pack, the Brute and the dropped combo link.
+  the pack, the Brute and the dropped combo link. For the turning finisher check the actual cast form,
+  the pointed dummy and a contact for each payment. Swords and the Greataxe should sweep both dummies.
+  A short axe or checked impact can catch only the new one. A later opener must never stand in for a miss.
+- `cleaveContacts.ts` samples both full sword segments against each live capsule every posed frame in the Sword
+  showcase. A grid independent of the game's projection checks the spare hand and recovery too. The minimum
+  gap during an interpolated frame can be negative even when both rendered poses are clear. Use `--quarter`
+  for four times as many real simulation poses. The showcase reports signed surface travel and closing distance
+  in mm at each paid contact and its height in cm. Only the Warrior's damage counts. A Brute can kill a husk
+  during another actor's recovery. Compare `--weapon Sword`, `--weapon Axe`, `--weapon Greataxe` and `--weapon Maul`.
 - `cleaveDrive.ts`, `cleaveSupport.ts` check the 133 ms before each strike in the live three-foe turn.
   Read the soles against the ground, then the pelvis and attacking shoulder in the root's frame. A fast
   blade used to pass with the hips moving backwards on the return. The belt must have moved and turned

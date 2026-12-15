@@ -157,17 +157,17 @@ const warrior: ClassDef = {
       needs: 'weapon', fallback: { bare: 'savageFists' },
       styles: {
         dual: { castTime: 0.3, damage: 45, gain: 3,
-          desc: 'Alternate hands. Paired swords hit harder with momentum. After two hits, cross or turn to sweep.' },
+          desc: 'Alternate hands. Paired swords reward fast, long cuts. After two hits, cross or turn to sweep.' },
         twoHanded: { castTime: 0.6, damage: 106, gain: 6, combo: cuts('Greatsword') },
       },
       weapons: {
         Greataxe: {
           castTime: 0.66, damage: 117, combo: cuts('Greataxe'),
-          desc: 'Slice wide twice, then chop down. Turn or sidestep for a sweeping cut.',
+          desc: 'The edge adds a cut to the impact. After two hits, chop down or turn to sweep.',
         },
         Maul: {
           castTime: 0.76, damage: 142, gain: 8, combo: cuts('Maul'),
-          desc: 'Slam, then swing back. Stay on line to crush. Turn or sidestep to sweep.',
+          desc: 'Deal impact damage with a slam and a return swing. Stay on line to crush or turn to sweep.',
         },
       },
       color: 0xffd9a0,
