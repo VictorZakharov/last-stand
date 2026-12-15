@@ -1,0 +1,60 @@
+# Warrior Cleave in the lab
+
+Start with `npm run lab -- cleave --class warrior --showcase --weapon Sword --turns --gameview --canary`.
+Repeat with `--quarter --plain` to see the plants and handoffs without the trails or shake.
+
+<!-- sorted -->
+- `cleave.ts`: `lab cleave --motion --canary` checks straight combos and the Maul's miss. Read each physical blade
+  (`swung`), never the cast point (`tip`, which switches hands). Compare with actual damage frames. The old check
+  passed a Maul parked on its target for a quarter second. Watch the release and next gather with `--pictures`.
+  The canaries freeze frames in the air, jump the head and report the return late. The full command adds redirects,
+  the pack, the Brute and the dropped combo link.
+- `cleaveDrive.ts`, `cleaveSupport.ts` check the 133 ms before each strike in the live three-foe turn.
+  Read the soles against the ground, then the pelvis and attacking shoulder in the root's frame. A fast
+  blade used to pass with the hips moving backwards on the return. The belt must have moved and turned
+  a tick before contact. Measure the low turn's rise vertically. Freeze each input in turn to check detection.
+  A discontinuity report includes the pass and pivot phases around the worst frame. Losing both in a crowd
+  moved a wrist about 70 cm in one frame.
+- `cleaveInputs.ts`, `cleaveShowcase.ts`: `lab cleave --showcase --weapon Sword` records actual held input against a live
+  pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
+  aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh
+  take folder. `--pictures` samples the same fight twice a second. Use the drawn hands in range checks.
+  With Maul or Mace, measure the head centre against the Brute's rounded body from damage through the rebound,
+  and its root tilt on each surviving hit. The old Mace could deal damage 35 cm short, then sink 65 cm into it.
+  Use `--quarter` to run the actual fight on the dev clock at 0.25× and `--gameview` for the closest gameplay zoom.
+  In that view put the keys above the action and draw the mouse where the game read it. Aim along the same line
+  inside the viewport when a foe is still outside it. The real-time take has audio and the plain take is silent.
+  Time scaling changes the integration step, so kills may land on different frames. Inspect the initial reaction
+  and first 1/60 s of drift as well as peak recoil. Check the pose in the recording too.
+  Read the change in world lean at each hit. On a return the Brute is still leaning into the previous blow.
+  Measure the active hand's travel in hero space up to damage, excluding the follow-through. A running
+  hero, an idle blade or contact followed by a late swing must not pass. `--canary` checks the swing gate
+  and a second hit during the first catch step.
+  Sync the crowd rig before reading head and hands in the model's own frame. A shove alone should measure zero.
+  Compare the first 1/60 s of shoulder travel to the later hip drop. Root tilt measures direction in world space,
+  but can't measure the onset of a planted reaction. Check it against the arc through each separate victim.
+  Add `--receive` to start mid-windup. Mace must lose the cast to a slam and start again on held input.
+  Sword must finish the same cast through a Husk's hit, with a measurable delay on the swing clock.
+- `cleaveLinks.ts`: `lab cleave --links --quarter --film --canary` runs five held dual attacks with dev time
+  at 0.25× and records a silent 30 fps take. Omit `--quarter` for real time or `--film` for numbers alone.
+  Watch the two physical tips and the angle of the chest within 50 ms either side of each new cast. Per-action
+  fades hid a reset to the next guard within 65 ms, even when every blow passed the older timing checks.
+  Add `--weapon Mace` for the single-hand sequence or `--weapon Mace --gear shield` for the shield.
+  Read head displacement over the 50 ms before damage, the following 50 ms of contact and the next 50 ms of
+  release, plus body travel over the preceding 100 ms. A deliberate stop must give way to a rebound.
+  A fast recovery alone can hide a weak approach. Use `--gear dual` for the handoff check with two Maces.
+- `cleaveSequence.ts`: `lab cleave --sequence --canary` changes aim from a distant target back to a close one
+  during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail
+  turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.
+  `--film` adds diagnostic frames at 20 fps, in `out/cleave/frames`.
+- `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
+  of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
+  constant-speed pivot passed the snap test even though it started and stopped in a single frame.
+  `lab cleave --showcase --turns --weapon Sword` isolates a live reversal on a fixed bearing, optionally at
+  `--quarter`. The third blow must follow a turn of at least 149°. Use `--gear twoHanded --weapon Maul`
+  for one measured route without the showcase. Alongside average slip, check the worst frame with the
+  sole on the ground at both ends. A boot already 7 cm up at toe-off could still read as planted.
+  Dual runs each offhand with the selected main hand. Compare the visible mesh's +X with the head's motion relative to the
+  travelling hero, keeping the sign on a single Axe. Use the actual recipient and the striking hand. An idle hand
+  crossing the lane can hide a miss, and a frozen wrist on a running hero can pass a world-speed check. The
+  canaries break support, turn direction, motion, arc and edge alignment in copies of a measured reversal.
