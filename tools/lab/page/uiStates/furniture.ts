@@ -86,7 +86,7 @@ async function gallery(lab: Lab): Promise<void> {
 }
 
 const STATE: Steps = {
-  order: 261,
+  order: 263,
   async open(lab) {
     pictures.length = 0;
     await openDecorState(lab);
