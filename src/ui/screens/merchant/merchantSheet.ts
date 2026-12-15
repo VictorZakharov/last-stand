@@ -41,7 +41,7 @@ function pieceWidth(list: Panel | null, inStash: boolean): number {
 
 /** The stash's most height: a share of the window's height in the box's own px (its `40vh` inside the box zoomed by
  *  the lobby's scale, so the window's share times that scale on the screen). */
-const stashMost = (): number => innerHeight * (UPRIGHT() ? 0.26 : SHORT() ? 0.34 : 0.4);
+const stashMost = (): number => innerHeight * (UPRIGHT() ? 0.15 : SHORT() ? 0.34 : 0.4);
 
 /** the lines kept for the hint, what's missing and what he says, whatever they say (`min-height: 2.5em`) */
 const HINT_LINES = 2;
@@ -90,7 +90,7 @@ const FRAMEWORK: Sheet = [
 /** The tabs, and the two pages under them laid in one row, the second pulled back over the first, the one not shown
  *  unseen and taking nothing, so the box keeps the larger's size. */
 const PAGES: Sheet = [
-  { at: '.mc-tabs button', box: () => ({ minWidth: 140, minHeight: TOUCH() ? finger(40) : undefined }),
+  { at: '.mc-tabs button', box: () => ({ minWidth: 94, minHeight: TOUCH() ? finger(40) : undefined }),
     text: { size: 16 } },
   { at: '.mc-pages', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
   { at: '.mc-page', box: { width: '100%', shrink: 0, minWidth: 0 } },
@@ -166,7 +166,7 @@ const DEAL: Sheet = [
     text: { size: 12, upper: true, spacing: 0.72, color: INK_DIM, align: 'start' } },
   // (a fixed height, whatever the ware's lines: its own height moved the centred box with each ware chosen; from
   // review, "Clicking different items causes layout shift")
-  { at: '.mc-got', flex: true, scrolls: true, box: () => ({ overflow: 'scroll', height: SHORT() ? 70 : 220 }) },
+  { at: '.mc-got', flex: true, scrolls: true, box: () => ({ overflow: 'scroll', height: SHORT() ? 70 : UPRIGHT() ? 88 : 220 }) },
   { at: '.mc-got .tt-card', box: { width: 'auto', padding: [6, 8] }, text: { size: 12 } },
   { at: '.mc-none', flex: true, box: { grow: 1, justify: 'center', padding: [14, 8], border: 1 },
     look: { border: alpha(FRAME, 0.4), radius: 3, dash: 3 },

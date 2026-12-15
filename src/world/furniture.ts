@@ -9,6 +9,7 @@ import { fixtures, level, offset, position, support } from '../game/furniture';
 import type { Obstacle } from '../types';
 import { liveFlames } from './candleFlames';
 import { keepApart, type Build, type Room } from './rooms';
+import { finishHome } from './homeFinishes';
 import type { Seat } from './seats';
 
 interface Piece {
@@ -33,7 +34,7 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
     if (part.userData.noMerge && !part.parent?.userData.mergeWithin) part.userData.moving = true;
     part.userData.noBake = true;
   });
-  keepApart(node, id !== 'chest' && !furnishing(id).stool);
+  keepApart(node, id !== 'chest' && !furnishing(id).stool && !furnishing(id).ordered);
   const shift = roomAt(room), f = furnishing(id);
   const circles = b.obstacles.slice(start).map(o => {
     o.aloft = !!f.loft;
@@ -67,6 +68,9 @@ export function poseFurniture(id: FurnitureId, p: Placement): void {
   node.userData.aloft = !!p.loft;
   node.userData.stored = !!p.stored;
   node.visible = !p.stored;
+  for (const child of node.children) {
+    if (child.userData.tabletop) child.visible = child.userData.tabletop === p.top;
+  }
   node.updateMatrixWorld(true);
 }
 
@@ -79,9 +83,10 @@ export function showFurniture(room: Room, layout: Layout): void {
   // noBake skips the room's contact bake, but its chandelier and hearth keep separate depth maps.
   if ([...pieces.keys()].some(id => {
     const a = position(current, id), b = position(layout, id);
-    return a.x !== b.x || a.z !== b.z || a.turn !== b.turn || a.stored !== b.stored || !!a.loft !== !!b.loft;
+    return a.x !== b.x || a.z !== b.z || a.turn !== b.turn || a.top !== b.top || a.stored !== b.stored || !!a.loft !== !!b.loft;
   })) AHEAD.propsRev++;
   current = layout;
+  finishHome(room, layout.palette);
   const obstacles = new Set(room.obstacles), seats = new Set(room.seats);
   for (const [id, { circles, seat }] of pieces) {
     const p = position(layout, id);
@@ -96,6 +101,10 @@ export function showFurniture(room: Room, layout: Layout): void {
       seat.ax = seat.bx = p.x;
       seat.az = seat.bz = p.z;
       seat.floor = level(p);
+      if (seat.faces) {
+        seat.faces.x = Math.sin(p.turn * STEP_TURN);
+        seat.faces.z = Math.cos(p.turn * STEP_TURN);
+      }
       for (const circle of seat.circles) { circle.x = p.x; circle.z = p.z; circle.aloft = !!p.loft; }
       if (p.stored) seats.delete(seat);
       else seats.add(seat);

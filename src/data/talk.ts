@@ -59,8 +59,9 @@ export type Said = string | ((c: TalkContext) => string);
  *  `quest`, Hollis's hunt is taken up (game/hollisQuest.ts); `reward`, the circlet taken from his hand;
  *  `challengeReward`, the Marshal's Medallion given for the war table's challenges (his hand-over,
  *  ui/screens/artifact/handOver.ts); `trade`, Odo's trade opened; `curios`, his curios of the day listed; `buyCurio`,
- *  the curio asked about shown to buy (ui/screens/decor); `trials`, the quest under the ruins taken up. */
-export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'quest' | 'reward' | 'trade' | 'trials';
+ *  the curio asked about shown to buy (ui/screens/decor). `furniture` opens Odo’s catalogue.
+ *  `trials` starts the quest under the ruins. */
+export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'furniture' | 'quest' | 'reward' | 'trade' | 'trials';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). One with a `note` is a thing to choose
  *  (a beer): its name over what it gives, three to a row. One that's `chat` is a thing to ask about, under the rest. */
@@ -360,6 +361,7 @@ const ODO_REPLIES: TalkReply[] = [
   { text: 'Other curios', note: 'The rest of today’s stock', to: null, act: 'curios', when: (c) => !!c.curio },
   { text: 'Today’s curios', note: 'What stands on his spots', to: null, act: 'curios', when: (c) => !c.curio && c.curiosLeft > 0 },
   { text: 'Swap gear', note: 'Your gear for his', to: null, act: 'trade' },
+  { text: 'Furniture', note: 'Order for your home', to: null, act: 'furniture', when: c => !c.curio },
   ask('Yourself', 'self'),
   ask('The village', 'village'),
   ask('How curios work', 'wares'),

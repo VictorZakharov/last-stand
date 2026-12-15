@@ -4,8 +4,8 @@
       <div class="mc-face folk-face" aria-hidden="true"><canvas class="folk-photo"></canvas><div class="folk-wait"></div></div>
       <div class="mc-whom"><div class="sm-title">Odo the Merchant</div><p class="mc-sub">Gear for gear, no coin. He sells nothing above legendary.</p></div>
     </div>
-    <!-- (his two pages, picked by the tabs over them, laid in one cell: the box keeps its size whichever shows) -->
-    <div class="seg mc-tabs" role="tablist"><button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button><button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button></div>
+    <!-- Gear and barter share a frame so the tabs stay put when switching pages. -->
+    <div class="seg mc-tabs" role="tablist"><button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button><button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button><button class="mc-tab" data-tab="furniture" role="tab" aria-selected="false">Furniture</button></div>
     <div class="mc-pages">
     <!-- (the gear page's two columns: the page's grid takes their children as its own, display: contents) -->
     <div class="mc-page mc-cols"><div class="mc-left">
@@ -43,7 +43,7 @@
       <p class="db-sub">Today's pieces, set out about his shop.</p>
       <div class="db-cards" role="list"></div>
       <p class="db-empty hidden">All of today's curios are bought. A fresh lot comes at the turn of the day.</p>
-      <div class="db-row"><button class="btn primary db-list-close">Done</button></div>
+      <div class="db-row"><button class="link db-next hidden">More furniture</button><button class="btn primary db-list-close">Done</button></div>
     </div>
     <div class="db-view db-one off">
       <div class="db-top">

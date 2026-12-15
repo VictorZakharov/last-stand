@@ -29,8 +29,8 @@ const rarityOf = (element: Element): string => colourOf(element, '--rc');
 const roomOf = (list: Panel | null): number => (list?.rect()?.w ?? 0) / uiScales.ui;
 
 /** A card's width: four to a row, two on an upright phone (`repeat(4, minmax(0, 1fr))`). */
-function cardWidth(list: Panel | null): number {
-  const n = UPRIGHT() ? 2 : 4;
+function cardWidth(list: Panel | null, furniture: boolean): number {
+  const n = furniture ? 3 : UPRIGHT() ? 2 : 4;
   return Math.max(0, (roomOf(list) - CARD_GAP * (n - 1)) / n - 0.01);
 }
 
@@ -94,21 +94,24 @@ export const TAG: Sheet = [
 const LIST: Sheet = [
   { at: '.db-sub', box: () => ({ margin: 0, display: SHORT() ? 'none' : 'flex' }),
     text: { size: 13, color: INK_DIM, align: 'center' } },
-  { at: '.db-cards', flex: true, box: () => ({ direction: 'row', wrap: true, gap: CARD_GAP, alignContent: 'start',
+  { at: '.db-cards', flex: true, box: element => ({ direction: 'row', wrap: true, gap: CARD_GAP,
+    alignContent: element.closest('.db-furniture') ? 'center' : 'start', grow: element.closest('.db-furniture') ? 1 : 0,
     minHeight: SHORT() || UPRIGHT() ? 0 : 240 }) },
   {
     at: '.db-card',
     flex: true,
     hits: true,
-    box: (_element, list) => ({ direction: 'column', alignItems: 'center', gap: 6, padding: [8, 6, 10, 6], border: 1,
-      width: cardWidth(list), minWidth: 0, minHeight: TOUCH() ? finger(44) : undefined }),
+    box: (element, list) => ({ direction: 'column', alignItems: 'center', gap: 6, padding: [8, 6, 10, 6], border: 1,
+      width: cardWidth(list, !!element.closest('.db-furniture')), minWidth: 0, minHeight: TOUCH() ? finger(44) : undefined }),
     look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: alpha(rarityOf(element), 0.55), radius: 4 }),
     text: { color: INK },
     hover: { look: { fill: 'rgba(255,231,176,.08)', border: GOLD } },
   },
-  { at: '.db-cpic', box: () => ({ width: SHORT() ? 64 : UPRIGHT() ? 96 : 140, height: SHORT() ? 64 : UPRIGHT() ? 96 : 140,
-    maxWidth: '100%',
-    shrink: 0 }), paint: curioPicture },
+  { at: '.db-cpic', box: element => {
+    const furniture = element.closest('.db-furniture');
+    const side = SHORT() ? (furniture ? 108 : 64) : UPRIGHT() ? (furniture ? 124 : 96) : furniture ? 194 : 140;
+    return { width: side, height: side, maxWidth: '100%', shrink: 0 };
+  }, paint: curioPicture },
   { at: '.db-cname', box: { minHeight: 13 * 1.15 * 2, width: '100%' },
     text: { size: 13, line: 1.15, color: PALE, align: 'center' } },
   { at: '.db-empty', box: { margin: 0 }, text: { size: 14, color: INK_DIM, align: 'center' } },
@@ -117,10 +120,13 @@ const LIST: Sheet = [
 
 /** One piece: its picture large beside its name, story and price; what's given; the buttons and his note. */
 const ONE: Sheet = [
+  { at: '.db-receipt', box: { justify: 'center' } },
+  { at: '.db-receipt .db-said', box: { margin: [18, 0] }, text: { size: 17, color: GOLD, align: 'center' } },
   { at: '.db-top', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: SHORT() || UPRIGHT() ? 10
     : 14 }) },
-  { at: '.db-pic', box: () => {
-    const side = SHORT() ? 72 : UPRIGHT() ? 96 : 150;
+  { at: '.db-pic', box: element => {
+    const receipt = element.closest('.db-receipt');
+    const side = SHORT() ? (receipt ? 124 : 72) : UPRIGHT() ? 96 : receipt ? 246 : 150;
     return { width: side, height: side, shrink: 0, border: 1 };
   }, look: { border: alpha(FRAME, 0.35), radius: 4 }, paint: curioPicture },
   { at: '.db-about', flex: true, box: { direction: 'column', gap: 6, minWidth: 0, grow: 1, basis: 0 } },

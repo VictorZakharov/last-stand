@@ -1,11 +1,12 @@
 // Undo and redo hold immutable drafts. Only Save writes the profile and publishes to guests.
 import { wasPressed } from '../../../core/input';
+import { CATALOGUE, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { fitsLoft, level, position, problem } from '../../../game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { closedFrom } from '../../../game/village';
-import { furnitureOf, keepFurniture } from '../../../loot/decor';
+import { furnitureOf, keepFurniture, ordersOf } from '../../../loot/decor';
 import { saveSlot } from '../../../loot/saveSlots';
 import { G } from '../../../state';
 import { furnitureNode } from '../../../world/furniture';
@@ -15,6 +16,7 @@ import { TOUCH } from '../../controlsSheet';
 import { outline } from '../../overlay/outline';
 import { forgetRoomShot } from '../../roomShot';
 import { screen } from '../../screenKit';
+import { scrollToTop } from '../../kit/drawn';
 import { drawArrange } from './arrangeSheet';
 import { carry, frameHouse, hit, metres, stageHouse, upstairs } from './plan';
 
@@ -22,6 +24,10 @@ const root = () => document.querySelector<HTMLElement>('#arrange')!;
 const button = (name: string) => root().querySelector<HTMLButtonElement>(`[data-action="${name}"]`)!;
 const more = () => root().querySelector('aside')!;
 const history: Layout[] = [];
+const finishes = () => root().querySelector('.ar-finishes')!;
+const actions = () => root().querySelector('.ar-actions')!;
+const keys = Object.keys(FINISHES) as Finish[];
+let orders: Orders = {};
 let leaveView: () => void;
 let angle = 0, orbit: { pointer: number; x: number; start: number } | null = null;
 let step = 0, slot = 0, snap = true;
@@ -45,6 +51,8 @@ export function arrangeHome(): void {
   slot = saveSlot();
   G.player.walkTo = null;
   history.push(furnitureOf(G.profile));
+  orders = ordersOf(G.profile);
+  showFinishes(false);
   angle = 0;
   leaveView = stageHouse();
   root().classList.remove('hidden');
@@ -78,9 +86,10 @@ function paint(): void {
   status.toggleAttribute('data-blocked', !!warning);
   const name = selected ? furnishing(selected).name : '';
   const where = upstairs() ? 'in the loft' : 'downstairs';
+  const help = Object.values(orders).includes(0) ? 'More · Place furniture or change finishes' : 'Drag furniture · Drag the floor to turn the view';
   status.textContent = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : selected
     ? name + ' · ' + ((ghost ?? here()).turn * 45) + '°' + (TOUCH() ? '' : ' · Scroll to rotate')
-    : 'Drag furniture · Drag the floor to turn the view');
+    : help);
   button('save').disabled = !!ghost || !!placing();
   button('rotate').disabled = !selected || (!!placing() && !ghost);
   button('undo').disabled = !step && !ghost && !placing();
@@ -103,13 +112,28 @@ function refresh(): void {
   button('ground').setAttribute('aria-pressed', String(!upstairs()));
   button('loft').setAttribute('aria-pressed', String(upstairs()));
   for (const id of furnitureIds) {
-    button(id).classList.toggle('hidden', !position(layout(), id).stored || (upstairs() && !fitsLoft(id)));
+    const owned = !isDesign(id) || orders[id] === 0;
+    button(id).classList.toggle('hidden', !owned || !position(layout(), id).stored || (upstairs() && !fitsLoft(id)));
   }
   button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!placing());
+  for (const key of keys) {
+    const label = key[0].toUpperCase() + key.slice(1);
+    button(key).textContent = label + ' · ' + FINISHES[key][layout().palette?.[key] ?? 0];
+  }
+  const table = selected && isDesign(selected) && CATALOGUE[selected].top && !placing();
+  button('top').classList.toggle('hidden', !table);
+  if (table) button('top').textContent = 'Top · ' + TABLETOPS[here().top ?? 0];
   button('redo').disabled = step === history.length - 1;
   button('snap').textContent = snap ? 'Grid on' : 'Grid off';
   button('snap').setAttribute('aria-pressed', String(snap));
   paint();
+}
+
+function showFinishes(on: boolean): void {
+  finishes().classList.toggle('hidden', !on);
+  actions().classList.toggle('hidden', on);
+  button('finish').textContent = on ? 'Back to furniture' : 'Finishes';
+  scrollToTop(more());
 }
 
 function select(id: FurnitureId | null): void {
@@ -161,7 +185,7 @@ function rotate(by = 1): void {
 
 function aim(x: number, z: number): void {
   const round = (v: number) => snap ? Math.round(v * 4) / 4 : Math.round(v * 100) / 100;
-  const p = { x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
+  const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
   if (ghost && ghost.x === p.x && ghost.z === p.z) return;
   preview(p);
 }
@@ -221,7 +245,7 @@ screen({
     for (const id of furnitureIds) {
       const item = document.createElement('button');
       item.dataset.action = id;
-      item.textContent = 'Restore ' + furnishing(id).name;
+      item.textContent = (isDesign(id) ? 'Place ' : 'Restore ') + furnishing(id).name;
       item.onclick = () => select(id);
       stored.append(item);
     }
@@ -231,7 +255,23 @@ screen({
     button('loft').onclick = () => switchFloor(true);
     button('cancel').onclick = () => close();
     button('save').onclick = () => close(true);
-    button('more').onclick = () => more().classList.toggle('hidden');
+    button('more').onclick = () => {
+      if (!more().classList.toggle('hidden')) showFinishes(false);
+    };
+    button('finish').onclick = () => showFinishes(finishes().classList.contains('hidden'));
+    for (const key of keys) button(key).onclick = () => {
+      if (drag || placing()) return;
+      const palette = { ...layout().palette };
+      palette[key] = ((palette[key] ?? 0) + 1) % FINISHES[key].length;
+      commit({ ...layout(), palette });
+      more().classList.remove('hidden');
+    };
+    button('top').onclick = () => {
+      if (!selected || placing()) return;
+      const top = ((here().top ?? 0) + 1) % TABLETOPS.length;
+      commit({ ...layout(), [selected]: { ...here(), top } });
+      more().classList.remove('hidden');
+    };
     button('reset').onclick = () => commit({}, null);
     button('undo').onclick = () => ghost || placing() ? select(null) : show(step - 1, null);
     button('redo').onclick = () => show(step + 1, null);

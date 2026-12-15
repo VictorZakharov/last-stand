@@ -4,6 +4,10 @@ import { boardObject } from '../../chess/villagers';
 import type { House } from '../houses';
 import { shopDecorObjects } from '../decor';
 
+declare module '../village' {
+  interface VillageUses { delivery: true }
+}
+
 declare module '../houses' {
   interface RoomIds { merchant: true }
 }
@@ -22,5 +26,7 @@ export const HOUSE: House = {
       tall: 2.0, name: 'Odo the Merchant', verb: 'Talk to Odo' },
     // (his curios on their stands, each bought for gear: data/decor.ts)
     ...shopDecorObjects(),
+    { id: 'odoDelivery', use: 'delivery', at: [-3.95, 2.85], reach: 1.7, stand: [-2.7, 2.75], label: 1.7,
+      tall: 1.55, name: 'Furniture delivery', verb: 'Collect furniture' },
   ],
 };

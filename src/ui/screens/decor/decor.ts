@@ -15,9 +15,10 @@
 // their places whatever it shows: the stash's area is three rows tall however many pieces, and Buy keeps its room once
 // bought.
 import { closedFrom, villageObject } from '../../../game/village';
-import { msToNewLot, shopShows, soldFrom } from '../../../game/decorShop';
+import { shopNow, msToNewLot, shopShows, soldFrom } from '../../../game/decorShop';
 import { DECOR, FAR_OVER, newLotIn, rarityCount, type DecorId } from '../../../data/decor';
-import { buyDecor, curioWorth, payableFor, payFor, worthOf } from '../../../loot/decor';
+import { designs, isDesign, CATALOGUE, type Design, type Orders } from '../../../data/joinery';
+import { buyDecor, curioWorth, payableFor, offerFor, orderFurniture, ordersOf, worthOf } from '../../../loot/decor';
 import { rarityOf } from '../../../loot/items';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
@@ -38,7 +39,20 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 
 /** the view shown: the day's list, or one piece to buy (its spot, and the piece on it as it opened) */
 let view: 'list' | 'one' = 'list';
-let open: { spot: number; id: DecorId } | null = null;
+type Ware = DecorId | Design;
+const goods = (id: Ware) => isDesign(id) ? CATALOGUE[id] : DECOR[id];
+let open: { spot: number; id: Ware } | null = null;
+let furniture = false, page = 0, nextTick = 0;
+let orders: Orders = {};
+const pageSize = 3;
+
+function delivery(id: Design): string {
+  const at = orders[id];
+  if (at === undefined) return '';
+  if (!at) return 'Owned';
+  const seconds = Math.ceil((at - shopNow()) / 1000);
+  return seconds <= 0 ? 'Ready at crates' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
 /** whether the piece shown is bought, and the stash's pieces picked to give */
 let bought = false;
 const given = new Set<string>();
@@ -73,8 +87,8 @@ function tile(item: Item): HTMLElement {
 }
 
 /** His price for `id` as his tag says it: a gem of the rarity's colour, the count of that rarity in its colour. */
-export function priceTag(tag: HTMLElement, id: DecorId): void {
-  const [count, rarity] = DECOR[id].cost;
+export function priceTag(tag: HTMLElement, id: Ware): void {
+  const [count, rarity] = goods(id).cost;
   const colour = rarityOf(rarity).color;
   tag.style.setProperty('--rc', colour);
   const words = tag.querySelector<HTMLElement>('b')!;
@@ -82,18 +96,20 @@ export function priceTag(tag: HTMLElement, id: DecorId): void {
 }
 
 /** A card of the day's list: piece `id` on spot `spot`, its picture, name and price; a click or a tap shows it. */
-function card(spot: number, id: DecorId): HTMLElement {
+function card(spot: number, id: Ware): HTMLElement {
   const b = document.createElement('button');
   b.className = 'db-card';
   b.dataset.spot = String(spot);
   b.setAttribute('role', 'listitem');
-  b.style.setProperty('--rc', rarityOf(DECOR[id].cost[1]).color);
+  b.style.setProperty('--rc', rarityOf(goods(id).cost[1]).color);
   b.innerHTML = '<span class="db-cpic"></span><span class="db-cname"></span>'
     + '<span class="db-tag"><i class="db-gem" aria-hidden="true"></i><b></b></span>';
   picture($('.db-cpic', b), id);
-  $('.db-cname', b).textContent = DECOR[id].name;
+  $('.db-cname', b).textContent = goods(id).name;
   priceTag($('.db-tag', b), id);
-  b.setAttribute('aria-label', `${DECOR[id].name}, for ${rarityCount(DECOR[id].cost[0], DECOR[id].cost[1])}`);
+  const state = isDesign(id) && delivery(id);
+  if (state) $('.db-tag b', b).textContent = state;
+  b.setAttribute('aria-label', goods(id).name + ', ' + $('.db-tag b', b).textContent);
   b.addEventListener('click', () => {
     sfx.click();
     showOne(spot);
@@ -104,12 +120,18 @@ function card(spot: number, id: DecorId): HTMLElement {
 /** The least of the stash that pays for the piece open, picked. */
 function autoFill(): void {
   given.clear();
-  if (open) for (const it of payFor(G.profile, open.id)) given.add(it.id);
+  if (open) for (const it of offerFor(G.profile, goods(open.id).price)) given.add(it.id);
 }
 
 /** The list drawn: a card for each piece still on his spots, or the day's sold out said. */
 function renderList(): void {
-  const shows = shopShows();
+  $('#decor-buy').classList.toggle('db-furniture', furniture);
+  const shows = furniture ? designs.slice(page * pageSize, (page + 1) * pageSize) : shopShows();
+  $('#decor-buy .db-list').setAttribute('aria-label', furniture ? 'Furniture' : "Today's curios");
+  $('#decor-buy .db-sub').textContent = furniture ? 'Made to order · One of each per home' : "Today's pieces, set out about his shop.";
+  const next = $('#decor-buy .db-next');
+  next.classList.toggle('hidden', !furniture);
+  next.textContent = page ? 'Previous designs' : 'More designs';
   drawn = shows.join();
   const cards = shows.map((id, spot) => (id ? card(spot, id) : null)).filter((b): b is HTMLElement => !!b);
   $('#decor-buy .db-cards').replaceChildren(...cards);
@@ -119,7 +141,13 @@ function renderList(): void {
 /** The piece open drawn, as the stash stands and what's picked. */
 function render(): void {
   if (!open) return;
-  const def = DECOR[open.id];
+  const def = goods(open.id);
+  const receipt = furniture && bought;
+  for (const part of ['.db-pay', '.db-price', '.db-unit', '.db-warn', '.db-buy']) {
+    $('#decor-buy ' + part).classList.toggle('hidden', receipt);
+  }
+  $('#decor-buy .db-one').classList.toggle('db-receipt', receipt);
+  $('#decor-buy .db-back').textContent = furniture ? 'All furniture' : 'All curios';
   picture($('#decor-buy .db-pic'), open.id);
   $('#db-name').textContent = def.name;
   $('#decor-buy .db-line').textContent = def.line;
@@ -148,6 +176,7 @@ function render(): void {
             : 'Enough: he keeps what you give.';
   $<HTMLButtonElement>('#decor-buy .db-fill').disabled = bought || !stash.length;
   const buy = $<HTMLButtonElement>('#decor-buy .db-buy');
+  buy.textContent = furniture ? 'Order' : 'Buy';
   buy.disabled = !enough || bought;
   buy.classList.toggle('gone', bought);
   $('#decor-buy .db-close').textContent = bought ? 'Done' : 'Leave';
@@ -162,7 +191,27 @@ function showView(which: 'list' | 'one'): void {
 
 /** How long till the next lot, over the page. */
 function renderRestock(): void {
-  const words = newLotIn(msToNewLot());
+  nextTick = shopNow() + 250;
+  if (furniture) {
+    const id = open?.id;
+    if (id && isDesign(id) && bought) {
+      const state = delivery(id);
+      const note = state === 'Owned' ? 'Collected · Place it at home under Arrange Home → More.'
+        : state === 'Ready at crates' ? 'Ready · Collect your furniture from the large crates beside the shop door.'
+          : 'Order placed · ' + state + ' until pickup at the crates by the shop door.';
+      const said = $('#decor-buy .db-said');
+      if (said.textContent !== note) said.textContent = note;
+    }
+    if (view === 'list') for (const card of document.querySelectorAll<HTMLElement>('#decor-buy .db-card')) {
+      const item = designs[page * pageSize + Number(card.dataset.spot)];
+      const tag = $('b', card), state = delivery(item);
+      if (state && tag.textContent !== state) {
+        tag.textContent = state;
+        card.setAttribute('aria-label', goods(item).name + ', ' + state);
+      }
+    }
+  }
+  const words = furniture ? '5 min delivery · Collect crates by the shop door' : newLotIn(msToNewLot());
   const line = $('#decor-buy .db-restock');
   if (line.textContent !== words) line.textContent = words;
 }
@@ -180,23 +229,47 @@ function showPage(): void {
 
 /** Spot `spot`'s piece shown to buy (none there: the list), the least that pays picked. */
 function showOne(spot: number): void {
-  const id = shopShows()[spot];
+  const id = furniture ? designs[page * pageSize + spot] : shopShows()[spot];
   if (!id) {
     showCurioList();
     return;
   }
   open = { spot, id };
   lookingAt('browse');
-  bought = false;
-  autoFill();
+  bought = isDesign(id) && orders[id] !== undefined;
+  if (!bought) autoFill();
   $('#decor-buy .db-said').textContent = '';
   scrollToTop($('#decor-buy .db-given'));
   showView('one');
+  if (furniture) {
+    renderRestock();
+    scrollToTop($('.mc-box'));
+  }
   render();
 }
 
-/** Odo's curios of the day listed (his talk's Show me your curios). */
+/** Furniture has its own permanent catalogue, independent of the day's curio rotation. */
+export function showFurnitureList(next = 0): void {
+  furniture = true;
+  page = next;
+  orders = ordersOf(G.profile);
+  open = null;
+  bought = false;
+  if (merchantOpen()) showMerchantTab('furniture');
+  else {
+    showVillageCard(null);
+    openPanels(null);
+    showMerchant(true, 'furniture');
+  }
+  showView('list');
+  renderList();
+  renderRestock();
+  scrollToTop($('.mc-box'));
+}
+
+/** Odo's curios of the day listed from his talk or the shop tabs. */
 export function showCurioList(): void {
+  furniture = false;
   open = null;
   bought = false;
   showPage();
@@ -207,6 +280,8 @@ export function showCurioList(): void {
 
 /** Spot `spot`'s curio shown to buy (his talk's I'll take it). */
 export function showCurioCard(spot: number): void {
+  furniture = false;
+  $('#decor-buy').classList.remove('db-furniture');
   showPage();
   showOne(spot);
 }
@@ -224,14 +299,22 @@ export const decorCardOpen = (): boolean => merchantOpen() && !$('#decor-buy').c
 /** The piece open bought with what's picked: his, the spot bare for him till the next day's lot. */
 function buy(): void {
   if (!open || bought) return;
-  if (!buyDecor(G.profile, open.id, [...given])) return;
+  const id = open.id;
+  if (isDesign(id)) {
+    if (!orderFurniture(G.profile, id, [...given], shopNow())) return;
+    orders = ordersOf(G.profile);
+    scrollToTop($('.mc-box'));
+  } else {
+    if (!buyDecor(G.profile, id, [...given])) return;
+    soldFrom(open.spot);
+    $('#decor-buy .db-said').textContent = DECOR[id].name + ' is on show in your Homestead.';
+  }
   sfx.loot(2);
   odoNods();
   sold();
-  soldFrom(open.spot);
   bought = true;
   given.clear();
-  $('#decor-buy .db-said').textContent = `The ${DECOR[open.id].name} is yours: it's on show in your homestead.`;
+  renderRestock();
   renderMenu();
   render();
 }
@@ -246,6 +329,7 @@ screen({
         sfx.click();
         // (the list, whatever was open on the page: turned to afresh, it shows what's on his spots now)
         if (tab.dataset.tab === 'curios') showCurioList();
+        else if (tab.dataset.tab === 'furniture') showFurnitureList();
         else showMerchantTab('gear');
       };
     }
@@ -256,9 +340,11 @@ screen({
       render();
       scrollToTop($('#decor-buy .db-given'));
     };
+    $('#decor-buy .db-next').onclick = () => { sfx.click(); showFurnitureList(1 - page); };
     $('#decor-buy .db-back').onclick = () => {
       sfx.click();
-      showCurioList();
+      if (furniture) showFurnitureList(page);
+      else showCurioList();
     };
     for (const close of ['.db-close', '.db-list-close']) {
       $(`#decor-buy ${close}`).onclick = () => {
@@ -270,7 +356,8 @@ screen({
   // (while it shows: the countdown kept, and a new lot under it listed)
   frame() {
     if (!decorCardOpen()) return;
-    renderRestock();
+    if (!furniture || shopNow() >= nextTick) renderRestock();
+    if (furniture) return;
     const shows = shopShows();
     if (view === 'list' && shows.join() !== drawn) renderList();
     else if (view === 'one' && open && !bought && shows[open.spot] !== open.id) showCurioList();

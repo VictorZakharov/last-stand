@@ -1,13 +1,14 @@
 // Floor pieces in the joined Homestead's coordinates. A turn is an eighth of a revolution about Y.
+import { CATALOGUE, type Palette } from './joinery';
 import { HOME_LOFT, HOME_TABLE } from './decor';
 import { roomAt } from './houses';
 import { HOME_CHEST } from './houses/home';
 import { WAR_TABLE_AT } from './houses/records';
 
-export interface Placement { x: number; z: number; turn: number; loft?: boolean; stored?: boolean }
+export interface Placement { x: number; z: number; turn: number; loft?: boolean; stored?: boolean; top?: number }
 interface Furnishing {
   name: string; x: number; z: number; w: number; d: number;
-  loft?: boolean; rug?: boolean; store?: boolean; stool?: boolean;
+  loft?: boolean; rug?: boolean; store?: boolean; stool?: boolean; ordered?: boolean;
 }
 
 const hall = roomAt('records');
@@ -19,6 +20,7 @@ const { bed, chest, stand } = HOME_LOFT;
 const centre = (bed.x0 + bed.x1) / 2;
 
 export const FURNITURE = {
+  ...CATALOGUE,
   bed: { name: 'Bed', x: centre, z: (bed.z0 + bed.z1) / 2, w: bed.x1 - bed.x0, d: bed.z1 - bed.z0, loft: true },
   blanket: { name: 'Blanket chest', ...chest, loft: true },
   bedside: { name: 'Bedside stand', x: stand.x, z: stand.z, w: stand.side, d: stand.side, loft: true },
@@ -38,7 +40,7 @@ export const FURNITURE = {
 } satisfies Record<string, Furnishing>;
 
 export type FurnitureId = keyof typeof FURNITURE;
-export type Layout = Partial<Record<FurnitureId, Placement>>;
+export type Layout = Partial<Record<FurnitureId, Placement>> & { palette?: Palette };
 export const furnitureIds = Object.keys(FURNITURE) as FurnitureId[];
 export const furnishing = (id: FurnitureId): Furnishing => FURNITURE[id];
 export const STEP_TURN = Math.PI / 4;

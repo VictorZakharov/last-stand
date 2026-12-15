@@ -16,6 +16,7 @@ import { HOME_CASES, HOME_SHELF } from '../../data/decor';
 import { takeStashChest } from '../village';
 import { preloadBust } from '../decor/bust';
 import { dressHomeDecor } from '../homeDecor';
+import { furnishOrders } from '../joinery';
 import { cabinet, movable } from '../furniture';
 import { dressDesk } from '../homeDesk';
 import { dressHomeFurniture } from '../homeFurniture';
@@ -170,6 +171,7 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   // (the loft, its stair and the nook under it; the room's floor its relief)
   gamesTable(b, 'home');
   const { relief, camera, flight } = buildLoft(b, high);
+  yield* furnishOrders(b);
   const room = finish(id, b, { relief, camera, flight });
   yield;
   yield bust;

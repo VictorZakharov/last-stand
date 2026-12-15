@@ -37,6 +37,16 @@ import {
 } from '../shopArms';
 import { dressShopDecor } from '../shopDecor';
 import { SHOP_TABLE } from '../../data/decor';
+import { AHEAD } from '../../engine/pipelinesAside';
+
+// The same reserved patch beside the door holds the packing stock or the paid orders.
+let shipment: Node | undefined, packing: Node | undefined;
+export function showShipment(ready: boolean): void {
+  if (!shipment || !packing || shipment.visible === ready) return;
+  shipment.visible = ready;
+  packing.visible = !ready;
+  AHEAD.propsRev++;
+}
 
 on('roomShown', (room) => {
   if (room === 'merchant') G.arena.rooms?.merchant?.odo?.()?.openShop();
@@ -768,9 +778,34 @@ export function build(group: Node): Room {
   g.add(chest);
   settle(chest);
   b.obstacles.push({ x: 1.7, z: 2.0, r: 0.45, h: 0.5 });
-  crate(g, M, hx - 0.48, 0, hz - 1.28, 0.54, 0.54, 0.54, 0.1);
-  crate(g, M, hx - 0.48, 0.54, hz - 1.28, 0.43, 0.43, 0.43, -0.18);
-  b.obstacles.push({ x: hx - 0.48, z: hz - 1.28, r: 0.34, h: 1.0 });
+  packing = new Node();
+  shipment = new Node();
+  shipment.name = 'Furniture delivery';
+  g.add(packing);
+  g.add(shipment);
+  for (const [x, z, s] of [[-hx + 0.5, hz - 0.6, 0.6], [-hx + 0.5, hz - 1.25, 0.5], [-hx + 0.5, hz - 0.6, 0.45]] as const) {
+    crate(packing, M, x, z === hz - 0.6 && s < 0.5 ? 0.6 : 0, z, s, s, s, s * 2);
+  }
+  // Double-banded cases with crossed braces and a wax-sealed shipping slip facing the aisle.
+  for (const [y, w, h, d, turn] of [[0, .9, .81, 1.1, 0], [.81, .81, .67, .94, -.08]]) {
+    const caseBox = crate(shipment, M, -4.07, y, 2.76, w, h, d, turn);
+    for (const s of [-1, 1]) {
+      box(caseBox, w + .02, .022, .064, 0, h, s * d * .34, M.brass);
+      box(caseBox, .022, h, .064, w / 2, 0, s * d * .34, M.brass);
+      box(caseBox, .035, .073, Math.hypot(d * .82, h * .82), w / 2 + .026, h / 2 - .036, 0, M.timber)
+        .rotation.x = s * Math.atan2(h, d);
+      box(caseBox, w, .06, .02, 0, h * .5 - .03, -d / 2, M.brass).rotation.z = s * .44;
+    }
+    box(caseBox, .02, .24, .31, w / 2 + .05, h * .53, 0, M.paper);
+    for (let k = 0; k < 3; k++) box(caseBox, .009, .012, .19 - .03 * k, w / 2 + .063, h * .53 + .18 - k * .04, 0, M.timber);
+    drum(caseBox, .045, .045, .02, w / 2 + .067, h * .53 + .04, .08, M.leather).rotation.z = Math.PI / 2;
+  }
+  for (const stack of [packing, shipment]) {
+    stack.traverse(part => { part.userData.noBake = true; });
+    keepApart(stack, true);
+  }
+  shipment.visible = false;
+  b.obstacles.push({ x: -hx + 0.5, z: hz - 0.9, r: 0.55, h: 1.0 });
   barrel(g, M, hx - 0.5, 0, hz - 0.5);
   barrel(g, M, hx - 1.15, 0, hz - 0.45);
   b.obstacles.push({ x: hx - 0.8, z: hz - 0.5, r: 0.6, h: 0.8 });

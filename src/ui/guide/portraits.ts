@@ -37,6 +37,8 @@ import type { Model, Profile } from '../../types';
 import { FOLK, folkStaged, isFolk, type FolkId } from './folkPortraits';
 import type { DecorId } from '../../data/decor';
 import { curioPiece } from '../../world/homeDecor';
+import { isDesign, type Design } from '../../data/joinery';
+import { showroomPiece } from '../../world/joinery';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
 
@@ -92,9 +94,9 @@ function picturesShare(): number {
 export const portraitPlant = { allAtOnce: false, notWhileOpen: false, failNext: null as Who | null };
 
 /** Whose picture: a foe's id, `hero:` and a class's id, one of the village folk, or `curio:` and a curio's id. */
-export type Who = EnemyId | `hero:${string}` | FolkId | `curio:${DecorId}`;
+export type Who = EnemyId | `hero:${string}` | FolkId | `curio:${DecorId | Design}`;
 /** Whether `id` is a curio's picture. */
-const isCurio = (id: Who): id is `curio:${DecorId}` => id.startsWith('curio:');
+const isCurio = (id: Who): id is `curio:${DecorId | Design}` => id.startsWith('curio:');
 
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
@@ -518,7 +520,8 @@ type Shown = Pick<Model, 'root' | 'animate'>;
  *  pieces, holding his class's starting gear. */
 function* modelOf(id: Who): Generator<void, Shown, undefined> {
   if (isCurio(id)) {
-    const root = curioPiece(id.slice('curio:'.length) as DecorId);
+    const key = id.slice('curio:'.length) as DecorId | Design;
+    const root = isDesign(key) ? showroomPiece(key) : curioPiece(key);
     if (!root) throw new Error(`no house of records built to build the ${id} with`);
     return { root, animate: () => undefined };
   }

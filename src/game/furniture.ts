@@ -1,4 +1,5 @@
 // The editor, save reader and visitor all judge the same floor plan, in metres.
+import { FINISHES, TABLETOPS, CATALOGUE, isDesign, type Finish } from '../data/joinery';
 import { HERO_RADIUS } from '../data/balance';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { HOUSE_OBJECTS, insideOf, sceneBounds } from '../data/houses';
@@ -8,8 +9,8 @@ import { spotObjectId } from '../data/decor';
 
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {
-  const { x, z, loft } = furnishing(id);
-  return layout[id] ?? { x, z, turn: 0, loft };
+  const { x, z, loft, ordered } = furnishing(id);
+  return layout[id] ?? { x, z, turn: 0, loft, stored: ordered };
 }
 
 /** Move a point on the furniture or in front of it. Positive yaw turns +z towards +x. */
@@ -182,6 +183,17 @@ export function problem(layout: Layout): string {
 export function readLayout(value: unknown): Layout | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const result: Layout = {};
+  const palette = (value as Layout).palette;
+  if (palette !== undefined) {
+    if (!palette || typeof palette !== 'object') return null;
+    result.palette = {};
+    for (const key of Object.keys(FINISHES) as Finish[]) {
+      const index = palette[key];
+      if (index === undefined) continue;
+      if (!Number.isInteger(index) || !FINISHES[key][index]) return null;
+      result.palette[key] = index;
+    }
+  }
   for (const id of furnitureIds) {
     if (!Object.hasOwn(value, id)) continue;
     const p = (value as Layout)[id];
@@ -189,6 +201,10 @@ export function readLayout(value: unknown): Layout | null {
       || (p.loft !== undefined && typeof p.loft !== 'boolean')
       || (p.stored !== undefined && (typeof p.stored !== 'boolean' || !furnishing(id).store))) return null;
     result[id] = { x: p.x, z: p.z, turn: p.turn, ...(p.loft && { loft: true }), ...(p.stored && { stored: true }) };
+    if (p.top !== undefined) {
+      if (!isDesign(id) || !CATALOGUE[id].top || !Number.isInteger(p.top) || !TABLETOPS[p.top]) return null;
+      result[id]!.top = p.top;
+    }
   }
   return problem(result) ? null : result;
 }

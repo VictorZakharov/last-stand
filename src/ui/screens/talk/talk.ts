@@ -40,7 +40,7 @@ import { curiosLeft, takeAsked } from '../../../game/decorShop';
 import { DECOR, rarityCount, type DecorId } from '../../../data/decor';
 import { odoTrades } from '../../../entities/models/merchant';
 import { showMerchant } from '../merchant/merchant';
-import { showCurioCard, showCurioList } from '../decor/decor';
+import { showCurioCard, showCurioList, showFurnitureList } from '../decor/decor';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -311,6 +311,7 @@ function acted(act: TalkAct): void {
   // (Odo's: his trade, his curios of the day, or the one asked about to buy: ui/screens/merchant, ui/screens/decor)
   if (act === 'trade') showMerchant(true);
   if (act === 'curios') showCurioList();
+  if (act === 'furniture') showFurnitureList();
   if (act === 'buyCurio' && curioAsked) showCurioCard(curioAsked.spot);
 }
 

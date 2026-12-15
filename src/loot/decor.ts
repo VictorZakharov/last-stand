@@ -8,6 +8,7 @@
 // (ui/screens/curios) and kept in the profile of the hero who arranged them last, the slot's newest shown. Decor
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
+import { CATALOGUE, DELIVERY_MS, designs, type Design, type Orders } from '../data/joinery';
 import type { Layout } from '../data/furniture';
 import { readLayout } from '../game/furniture';
 import {
@@ -36,7 +37,10 @@ function slotHeroes(current: Profile): Profile[] {
 export function furnitureOf(current: Profile): Layout {
   const latest = slotHeroes(current).map(p => p.furniture).filter(f => f && Number.isFinite(f.at))
     .sort((a, b) => b!.at - a!.at)[0];
-  return readLayout(latest?.layout) ?? {};
+  const layout = readLayout(latest?.layout) ?? {};
+  const orders = ordersOf(current);
+  for (const id of designs) if (orders[id] !== 0) delete layout[id];
+  return layout;
 }
 
 export function keepFurniture(current: Profile, layout: Layout): void {
@@ -267,7 +271,11 @@ export const payableFor = (p: Profile): Item[] =>
  * hero's best gear given for a trinket). Empty when all he carries that he'd take is worth too little.
  */
 export function payFor(p: Profile, id: DecorId): Item[] {
-  const asked = DECOR[id].price - 1e-6;
+  return offerFor(p, DECOR[id].price);
+}
+
+export function offerFor(p: Profile, price: number): Item[] {
+  const asked = price - 1e-6;
   const picked: Item[] = [];
   let total = 0;
   for (const it of payableFor(p)) {
@@ -291,13 +299,53 @@ export const worthOf = (items: readonly Item[]): number => items.reduce((sum, it
 /** Curio `id` bought by `p` with the inventory's pieces `ids`: they leave it for good, the curio is his; saved.
  *  False (nothing changed) when they aren't all in the inventory and his to give, or are worth less than he asks. */
 export function buyDecor(p: Profile, id: DecorId, ids: readonly string[]): boolean {
-  if (DECOR[id].special) return false;
-  const unique = new Set(ids);
-  const given = payableFor(p).filter((it) => unique.has(it.id));
-  if (!unique.size || given.length !== unique.size || worthOf(given) < DECOR[id].price - 1e-6) return false;
-  p.inventory = p.inventory.filter((it) => !unique.has(it.id));
+  if (DECOR[id].special || !takePayment(p, DECOR[id].price, ids)) return false;
   p.decor = [...decorOf(p), id];
   saveProfile(p);
   setOut(p, id);
   return true;
+}
+
+function takePayment(p: Profile, price: number, ids: readonly string[]): boolean {
+  const unique = new Set(ids);
+  const given = payableFor(p).filter((it) => unique.has(it.id));
+  if (!unique.size || given.length !== unique.size || worthOf(given) < price - 1e-6) return false;
+  p.inventory = p.inventory.filter((it) => !unique.has(it.id));
+  return true;
+}
+
+// A collected receipt always wins across the slot. A different hero may pick up the order.
+export function ordersOf(current: Profile): Orders {
+  const result: Orders = {};
+  for (const hero of slotHeroes(current)) {
+    const receipts = hero.furnitureOrders;
+    if (!receipts) continue;
+    for (const id of designs) {
+      const at = receipts[id];
+      if (at !== undefined && Number.isSafeInteger(at) && at >= 0) result[id] = Math.min(result[id] ?? Infinity, at);
+    }
+  }
+  return result;
+}
+
+export function orderFurniture(p: Profile, id: Design, ids: readonly string[], now: number): boolean {
+  if (ordersOf(p)[id] !== undefined || !takePayment(p, CATALOGUE[id].price, ids)) return false;
+  p.furnitureOrders = { ...p.furnitureOrders, [id]: now + DELIVERY_MS };
+  saveProfile(p);
+  return true;
+}
+
+export function readyOrders(orders: Orders, now: number): Design[] {
+  return designs.filter(id => !!orders[id] && orders[id]! <= now);
+}
+
+export function collectFurniture(p: Profile, now: number): Design[] {
+  const ready = readyOrders(ordersOf(p), now);
+  if (ready.length) {
+    const receipts = { ...p.furnitureOrders };
+    for (const id of ready) receipts[id] = 0;
+    p.furnitureOrders = receipts;
+    saveProfile(p);
+  }
+  return ready;
 }

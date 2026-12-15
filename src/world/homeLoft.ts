@@ -256,7 +256,7 @@ function beddingOf(M: Mats): { ticking: LitMaterial; wool: LitMaterial; felt: Li
     }
   });
   const wool = cloth(M, 256, 256, (cx) => {
-    cx.fillStyle = '#7a2c1c'; cx.fillRect(0, 0, 256, 256);
+    cx.fillStyle = '#eeeeee'; cx.fillRect(0, 0, 256, 256);
     for (let k = 0; k < 256; k += 64) {
       cx.fillStyle = 'rgba(40,24,16,0.55)'; cx.fillRect(k, 0, 22, 256); cx.fillRect(0, k, 256, 22);
       cx.fillStyle = 'rgba(214,170,90,0.6)'; cx.fillRect(k + 40, 0, 3, 256); cx.fillRect(0, k + 40, 256, 3);
@@ -273,6 +273,8 @@ function beddingOf(M: Mats): { ticking: LitMaterial; wool: LitMaterial; felt: Li
       cx.fillRect(rng() * 128, rng() * 128, 1 + rng() * 2, 1 + rng() * 2);
     }
   });
+  wool.name = 'Home plaid';
+  wool.color.setHex(0x812e1e);
   bedding = { ticking, wool, felt };
   return bedding;
 }

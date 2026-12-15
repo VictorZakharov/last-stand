@@ -6,6 +6,7 @@
 // thrown on the lobby's floor is another thing. Every piece has its tooltip, by the mouse and by a tap on touch, which
 // also picks it.
 import { closedFrom, villageObject } from '../../../game/village';
+import './delivery';
 import { screen } from '../../screenKit';
 import { G } from '../../../state';
 import { fewestFor, fillReason, offer, price, runsToRestock, stockOf, takes, trade, worth } from '../../../loot/merchant';
@@ -82,8 +83,8 @@ villageUse('merchant', {
   shows: () => merchantOpen(),
 });
 
-/** His window's two pages: the gear trade here, and his curios of the day (ui/screens/decor, which turns to them). */
-export type MerchantTab = 'gear' | 'curios';
+/** The gear trade and the shared barter page for curios and furniture. */
+export type MerchantTab = 'gear' | 'curios' | 'furniture';
 export function showMerchantTab(tab: MerchantTab): void {
   hideTooltip();
   // (gear paid for a curio is gone from an offer made before it)
@@ -91,7 +92,7 @@ export function showMerchantTab(tab: MerchantTab): void {
   $('#merchant .mc-cols').classList.toggle('off', tab !== 'gear');
   // (his terms are the gear trade's: unseen on the curios, its place kept so nothing moves)
   $('#merchant .mc-sub').classList.toggle('off', tab !== 'gear');
-  $('#decor-buy').classList.toggle('off', tab !== 'curios');
+  $('#decor-buy').classList.toggle('off', tab === 'gear');
   for (const b of document.querySelectorAll<HTMLElement>('#merchant .mc-tab')) {
     b.classList.toggle('active', b.dataset.tab === tab);
     b.setAttribute('aria-selected', String(b.dataset.tab === tab));

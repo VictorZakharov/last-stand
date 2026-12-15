@@ -26,6 +26,7 @@ const DAY_SEED = 0x6f646f;
 
 /** the clock the day is read by (ms since the epoch): the browser's, or a harness's held one */
 let clock: () => number = () => Date.now();
+export const shopNow = (): number => Math.floor(clock());
 /** the host's day, while this game is a guest that has heard it (null: its own) */
 let hostDay: number | null = null;
 /** the day the shop was last stocked for, and the game time it was last shown (s) */
