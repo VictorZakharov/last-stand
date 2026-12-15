@@ -1,2 +1,4 @@
 // The engine draws the controls over the room (arrangeSheet.ts).
 #arrange { touch-action: none; }
+// The floor switch occupies the same space as the village controls on a portrait phone.
+#hud.arranging :is(#btn-pause, #btn-full, #btn-view) { display: none !important; }

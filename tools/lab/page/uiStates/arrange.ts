@@ -34,12 +34,15 @@ const STATE: Steps = {
     lab.drawing = draw;
   },
   async check(canary, lab) {
-    const found = await screenShown('arrange', {
+    const controls = {
       named: 'Arrange Home', root: '#arrange', box: '#arrange .ar-tools',
       controls: '#arrange footer button, #arrange nav button',
-      least: 7,
-    }, canary, lab);
+    };
+    const found = await screenShown('arrange', { ...controls, least: 5 }, canary, lab);
     if (canary || found.problems.length) return found;
+    if (boxOf(item('rotate')).width || boxOf(item('undo')).width || status()) {
+      found.problems.push('Idle controls showed a selection, hint or empty undo');
+    }
     if (problem({})) found.problems.push('The original furniture layout failed: ' + problem({}));
     const before = table().at;
     await lab.mouseDown(aim(...before));
@@ -82,6 +85,16 @@ const STATE: Steps = {
     await lab.touchUp();
     await lab.step(6);
     if (furnitureNode('reading').position.z !== 6.75 - 2.2) found.problems.push('Desk did not follow touch: ' + status());
+    const hud = document.querySelector('#hud')!;
+    if (!hud.classList.contains('arranging')) found.problems.push('Touch HUD still over the floor switch');
+    const touch = await screenShown('arrange-touch', { ...controls, least: 7 }, false, lab);
+    found.lines.push(...touch.lines);
+    found.problems.push(...touch.problems);
+    for (const key of ['more', 'undo', 'rotate', 'cancel', 'save']) {
+      const box = boxOf(item(key));
+      if (Math.min(box.width, box.height) < 40) found.problems.push('Small touch target for ' + key);
+    }
+    pictures.push(await lab.screen('arrange-touch'));
     // Check the desk under the Hall's records, including both the lift and drop shadow updates.
     const beforeDesk = AHEAD.propsRev;
     await lab.mouseDown(aim(3.95, 7.8, .76));
@@ -102,6 +115,7 @@ const STATE: Steps = {
     if (camera.distanceTo(G.camera.position) < 1) found.problems.push('Dragging empty floor did not turn the view');
     await lab.clickOn(item('cancel'));
     await lab.step(3);
+    if (hud.classList.contains('arranging')) found.problems.push('Cancel kept the touch HUD hidden');
     if (table().at[1] !== before[1] || furnitureNode('reading').position.z !== 0) found.problems.push('Cancel kept a draft');
     await lab.press('KeyH');
     await lab.step(4);

@@ -44,7 +44,7 @@ villageUse('delivery', {
     if (!pieces.length) return;
     sfx.loot(2);
     floatText(o.at[0], 1.6, o.at[1], 'Furniture collected', 'info', 0xffd780);
-    chatNote('Collected ' + pieces.map(id => CATALOGUE[id].name).join(', ') + '. At home, open Arrange Home → More.');
+    chatNote('Collected ' + pieces.map(id => CATALOGUE[id].name).join(', ') + '. At home, open Arrange Home → Furnish.');
   },
   shows: () => false,
 });

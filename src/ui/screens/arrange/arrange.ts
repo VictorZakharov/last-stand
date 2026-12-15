@@ -12,10 +12,10 @@ import { G } from '../../../state';
 import { furnitureNode } from '../../../world/furniture';
 import { AHEAD } from '../../../engine/pipelinesAside';
 import { dialog } from '../../dialogs';
-import { TOUCH } from '../../controlsSheet';
 import { outline } from '../../overlay/outline';
 import { forgetRoomShot } from '../../roomShot';
 import { screen } from '../../screenKit';
+import { markWhileShown } from '../../shownMark';
 import { scrollToTop } from '../../kit/drawn';
 import { drawArrange } from './arrangeSheet';
 import { carry, frameHouse, hit, metres, stageHouse, upstairs } from './plan';
@@ -86,13 +86,18 @@ function paint(): void {
   status.toggleAttribute('data-blocked', !!warning);
   const name = selected ? furnishing(selected).name : '';
   const where = upstairs() ? 'in the loft' : 'downstairs';
-  const help = Object.values(orders).includes(0) ? 'More · Place furniture or change finishes' : 'Drag furniture · Drag the floor to turn the view';
-  status.textContent = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : selected
-    ? name + ' · ' + ((ghost ?? here()).turn * 45) + '°' + (TOUCH() ? '' : ' · Scroll to rotate')
-    : help);
+  const message = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : '');
+  if (status.textContent !== message) status.textContent = message;
+  status.classList.toggle('hidden', !status.textContent);
+  const turn = button('rotate');
+  const degrees = selected ? (ghost ?? here()).turn * 45 + '°' : '';
+  const angleLabel = turn.querySelector('.ar-angle')!;
+  if (angleLabel.textContent !== degrees) angleLabel.textContent = degrees;
   button('save').disabled = !!ghost || !!placing();
-  button('rotate').disabled = !selected || (!!placing() && !ghost);
+  turn.disabled = !selected || (!!placing() && !ghost);
+  turn.classList.toggle('hidden', turn.disabled);
   button('undo').disabled = !step && !ghost && !placing();
+  button('undo').classList.toggle('hidden', button('undo').disabled);
 }
 
 function switchFloor(up: boolean): void {
@@ -107,6 +112,7 @@ function switchFloor(up: boolean): void {
 
 function refresh(): void {
   const transfer = canTransfer() && !placing();
+  button('rotate').querySelector('.ar-name')!.textContent = selected ? furnishing(selected).name : '';
   button('ground').textContent = upstairs() && transfer ? 'Move down' : 'Ground';
   button('loft').textContent = !upstairs() && transfer ? 'Move up' : 'Loft';
   button('ground').setAttribute('aria-pressed', String(!upstairs()));
@@ -249,7 +255,8 @@ screen({
       item.onclick = () => select(id);
       stored.append(item);
     }
-    for (const b of root().querySelectorAll('button')) b.classList.add('btn');
+    for (const b of root().querySelectorAll('aside button')) b.classList.add('btn');
+    markWhileShown(root(), 'arranging', document.getElementById('hud')!);
     drawArrange();
     button('ground').onclick = () => switchFloor(false);
     button('loft').onclick = () => switchFloor(true);

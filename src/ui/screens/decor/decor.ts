@@ -196,7 +196,7 @@ function renderRestock(): void {
     const id = open?.id;
     if (id && isDesign(id) && bought) {
       const state = delivery(id);
-      const note = state === 'Owned' ? 'Collected · Place it at home under Arrange Home → More.'
+      const note = state === 'Owned' ? 'Collected · Place it at home under Arrange Home → Furnish.'
         : state === 'Ready at crates' ? 'Ready · Collect your furniture from the large crates beside the shop door.'
           : 'Order placed · ' + state + ' until pickup at the crates by the shop door.';
       const said = $('#decor-buy .db-said');

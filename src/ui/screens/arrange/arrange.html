@@ -22,11 +22,17 @@
     </aside>
     <span role="status"></span>
     <footer>
-      <button data-action="more">More</button>
-      <button data-action="undo">Undo</button>
-      <button data-action="rotate">Rotate</button>
-      <button data-action="cancel">Cancel</button>
-      <button data-action="save" class="primary">Save</button>
+      <div class="ar-side">
+        <button data-action="more" aria-label="Furnish"><i class="ar-chair"></i><span>Furnish</span></button>
+        <button data-action="undo" aria-label="Undo"><i class="ar-undo"></i><span>Undo</span></button>
+      </div>
+      <button data-action="rotate" aria-label="Rotate by 45 degrees" title="Rotate with the wheel or R">
+        <span class="ar-name"></span><i class="ar-turn"></i><span class="ar-angle"></span>
+      </button>
+      <div class="ar-side ar-end">
+        <button data-action="cancel">Cancel</button>
+        <button data-action="save"><i class="ar-check"></i><span>Save</span></button>
+      </div>
     </footer>
   </section>
 </div>
