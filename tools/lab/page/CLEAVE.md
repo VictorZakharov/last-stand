@@ -47,6 +47,13 @@ pose after both actors have moved, and skips picture readback and sound.
   lands. The last hit needs no new windup. Film through release and check both grips below the
   shoulders with both points down throughout the last 200 ms. The canaries repeat a hand, freeze
   the waiting tip and leave one point up.
+- `cleaveInputs.ts`, `cleaveShowcase.ts` record a lone Sword against a live Brute with
+  `lab cleave --class warrior --showcase --gear oneHanded --weapon Sword --gameview --canary`.
+  It runs into the opening cut. Add `--encounter brute` to start up close with no movement input,
+  `--quarter --plain` for a separate 240 Hz run without effects, or `--metrics` to skip film.
+  The return uses the same hand. A turn can land during follow-through, so wait for the hit before
+  moving the pointer. Read draw (mm along the edge) beside travel across the surface on the straight chain,
+  and check both the upright body and moving limbs. A contact between clear poses can look like a miss.
 - `cleaveInputs.ts`, `cleaveShowcase.ts`: `lab cleave --showcase --weapon Sword` records actual held input against a live
   pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
   aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh

@@ -12,6 +12,8 @@ export interface Strike {
   direction: Point;
   fraction: number;
   slice: number;
+  /** Net motion along the single sword's edge while on the target. */
+  draw?: number;
   impact: number;
 }
 
@@ -39,6 +41,10 @@ export class SurfacePass {
   private across = { x: 0, y: 0, z: 0 };
   private closing = 0;
   private graze?: Strike;
+  private along = 0;
+
+  private readonly single: boolean;
+  constructor(single = false) { this.single = single; }
 
   trace(name: string, before: readonly Part[], after: readonly Part[], old: CutBody, now: CutBody, lo = 0, hi = 1): Strike | undefined {
     const sword = name === 'Sword' || name === 'Greatsword';
@@ -72,7 +78,7 @@ export class SurfacePass {
       const contact = cut ?? hit;
       if (!contact) {
         if (this.graze) return this.graze;
-        this.closing = this.across.x = this.across.y = this.across.z = 0;
+        this.along = this.closing = this.across.x = this.across.y = this.across.z = 0;
         continue;
       }
       const { motion, normal, point } = contact;
@@ -87,6 +93,23 @@ export class SurfacePass {
       const slice = length(v);
       const impact = this.closing;
       if (sword) {
+        if (this.single) {
+          // A rigid sideways tap can travel quickly along the surface.
+          // Measure the draw along the edge within the same patch.
+          // Remove the normal so moving into or away from the target
+          // cannot buy a cut. Opposing moves cancel one another.
+          const axis = between(difference(before[0].b, before[0].a), difference(after[0].b, after[0].a), f);
+          const x = motion.x - normal.x * speed, y = motion.y - normal.y * speed, z = motion.z - normal.z * speed;
+          this.along += dt * (x * axis.x + y * axis.y + z * axis.z) / Math.max(1e-6, length(axis));
+          const draw = Math.abs(this.along);
+          if (slice >= 0.22 && draw >= 0.06) {
+            // A frame can straddle both sides of a limb. The pose on
+            // screen must still be near the surface when it reacts.
+            const end = nearest(before[0], after[0], 1, now, travel);
+            if (Math.abs(end.gap) <= 0.055) return { fraction: f, point, direction: { ...v }, impact: 0, slice, draw };
+          }
+          continue;
+        }
         // Give a longer visible pass the full budget. A shorter cut
         // can only resolve when the edge leaves the patch.
         this.graze = slice >= 0.06 ? { fraction: f, point, direction: { ...v }, impact: 0, slice } : undefined;

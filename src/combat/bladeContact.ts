@@ -61,6 +61,9 @@ export class BladePass {
   private beat = 0;
   readonly contacts: Contact[] = [];
 
+  private readonly single: boolean;
+  constructor(single = false) { this.single = single; }
+
   advance(blades: readonly Blade[], beat: number, foes: Enemy[], active: number[], allowed: (e: Enemy) => boolean): void {
     const edges = blades.map(edgeOf);
     this.contacts.length = 0;
@@ -72,7 +75,7 @@ export class BladePass {
       const body = { x: foe.pos.x, y, z: foe.pos.z, height: (foe.duckedTop ?? y + foe.height) - y, r: foe.radius };
       const target: Target = this.bodies.get(foe) ?? { body, paths: [] };
       const previous = target.links;
-      if (edges.some(e => e && checkLinks(e.name))) {
+      if (this.single || edges.some(e => e && checkLinks(e.name))) {
         target.links = posed(foe);
       }
       const old = target.body;
@@ -86,21 +89,22 @@ export class BladePass {
       for (const hand of active) {
         const edge = edges[hand], last = this.edges[hand];
         if (!edge || !last || edge.name !== last.name) continue;
-        const path = target.paths[hand] ??= new SurfacePass();
+        const path = target.paths[hand] ??= new SurfacePass(this.single);
         let posedHit = false;
         let hit = path.trace(edge.name, last.parts, edge.parts, old, body, lo, hi);
-        if (checkLinks(edge.name) && target.links && previous) for (const [i, link] of target.links.entries()) {
+        if ((this.single || checkLinks(edge.name)) && target.links && previous) for (const [i, link] of target.links.entries()) {
           if (!previous[i]) continue;
-          // A distant limb cannot touch the head anywhere along this step.
-          const head = edge.parts[0].kind === 'impact' ? 0 : 1;
-          const end = edge.parts[head], start = last.parts[head];
+          // A sword can contact anywhere along its span, including
+          // moving arms which kept the fitted sword away from the core.
+          const part = edge.parts[0].kind === 'solid' ? 1 : 0;
+          const end = edge.parts[part], start = last.parts[part];
           const slot = i + 2 + hand * target.links.length;
-          const margin = link.r + 0.55 + end.a.distanceTo(start.a);
+          const margin = link.r + (this.single ? end.a.distanceTo(end.b) + 0.06 : 0.55) + end.a.distanceTo(start.a);
           if (Math.hypot(end.a.x - link.x, end.a.y - link.y - link.r, end.a.z - link.z) > margin) {
             delete target.paths[slot];
             continue;
           }
-          const pass = target.paths[slot] ??= new SurfacePass();
+          const pass = target.paths[slot] ??= new SurfacePass(this.single);
           const candidate = pass.trace(edge.name, last.parts, edge.parts, previous[i], link, lo, hi);
           if (candidate && (!hit || candidate.fraction < hit.fraction)) {
             hit = candidate;

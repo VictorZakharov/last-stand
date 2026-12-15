@@ -34,7 +34,7 @@ export const PAIR_PREVIEW = 0.035;
 export interface CleaveBeat {
   /** Signed seconds to the centre key and lengths of the two halves. */
   timing?: { until: number; wind: number; out: number; lead: number; pass?: number };
-  response?: { pair?: PairResponse };
+  response?: { pair?: PairResponse; singleHit?: boolean };
   pivot?: CleavePivot;
   /** Close paired turn, from leaving the old foe through the next hit at 1. */
   sweep?: { side: number; t: number; tight?: boolean };
@@ -72,6 +72,10 @@ export function chooseMove(style: Style, form: number, turn: number, distance: n
     : distance > 0.65 ? 'advance' : from && !from.high ? 'rise' : 'hew';
   return { style, cut, side, from };
 }
+
+// The dedicated one-handed chain draws back along its own path.
+// Wheel and reverse keep the wide sweep shared with other styles.
+export const swordChain = (move: CleaveMove) => move.style === 'single' && move.cut !== 'wheel' && move.cut !== 'reverse';
 
 export const finishOf = (move: CleaveMove): Finish => ({
   side: move.side, high: move.cut === 'rise' || move.cut === 'retreat' || move.cut === 'reverse',

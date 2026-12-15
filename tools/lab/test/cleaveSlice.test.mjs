@@ -46,7 +46,40 @@ test('a short graze earns less than a full pass and a tap earns nothing', () => 
   assert.equal(contactScale(name, { slice: 0, impact: 0.5 }, 1), 0);
 });
 
+test('a single Sword needs a continuous draw along the edge as well as travel across the target', () => {
+  const at = (y, z = 0) => pose('Sword', -0.43, y, z);
+  const pass = new SurfacePass(true);
+  const trace = (a, b) => pass.trace('Sword', a, b, body, body);
+  // The edge moves across the target without sliding along its length.
+  assert.equal(trace(at(0.5, -0.18), at(0.5, 0.18)), undefined);
+  const clear = pose('Sword', -0.8, 0.5);
+  assert.equal(trace(at(0.5, 0.18), clear), undefined);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(trace(at(0.5), at(0.66)), undefined);
+    assert.equal(trace(at(0.66), at(0.5)), undefined);
+    assert.equal(trace(at(0.5), at(0.62)), undefined);
+    assert.equal(trace(at(0.62), clear), undefined);
+    assert.equal(trace(clear, at(0.5)), undefined);
+  }
+  // A pass can cover enough ground between frames but finish clear.
+  assert.equal(trace(at(0.5), pose('Sword', -0.50, 0.95)), undefined);
+  const hit = trace(at(0.5), at(0.8));
+  assert.ok(hit && hit.draw >= 0.22 && hit.impact === 0);
+});
+
 for (const hz of [30, 60, 240]) {
+  test('a single Sword can draw in either direction, ' + hz + ' Hz', () => {
+    for (const sign of [-1, 1]) {
+      const pass = new SurfacePass(true);
+      const at = t => pose('Sword', -0.43, 0.65 + sign * t * 0.3, t * 0.07);
+      let hit;
+      for (let i = 0; i < hz / 5 && !hit; i++) {
+        hit = pass.trace('Sword', at(i * 5 / hz), at((i + 1) * 5 / hz), body, body);
+      }
+      assert.ok(hit && hit.slice >= 0.22 && hit.draw > 0.2 && hit.impact === 0);
+    }
+  });
+
   test('signed surface travel in either direction at several heights, ' + hz + ' Hz', () => {
     for (const name of ['Sword', 'Greatsword']) for (const y of [0.1, 0.6, 1.2]) for (const side of [-1, 1]) {
       const hit = stroke(name, t => pose(name, -0.433, y + side * 0.21 * t), hz);

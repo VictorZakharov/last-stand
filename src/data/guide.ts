@@ -78,7 +78,7 @@ export const STYLE_NOTES: Record<string, StyleNote> = {
   },
   oneHanded: {
     name: 'A lone one-handed weapon',
-    how: 'Nothing in the off-hand: right click is empty until you bind a skill to it in the loadout. Usually a step on the way to a shield or a second weapon.',
+    how: 'Leave the other hand empty and bind any skill to right click. With a Sword, hold left click to carry a downward cut into a rising return and an overhead finish.',
     strengths: ['A free key for any skill you like.'],
     weaknesses: ['No block, no right-click attack of its own.'],
   },
@@ -154,7 +154,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'With empty hands, never stop hitting: Frenzy drains once you go two seconds without landing a blow or taking one. Hits from Bloodrush do not count.',
     ],
     skills: {
-      cleave: 'Tap or hold. Each swing must reach its target. Swords do more damage as the edge travels across a foe. Simply touching a foe with a sword deals no damage. Heavy weapons pull the Warrior’s arms lower as he reaches. Axes dip into a shorter arc. The head can deal impact damage and only the curved edge can add a cut. Maces and mauls deal impact damage alone. With paired swords, a faster swing hits harder. Each hit slows that sword, so aim at the foe you want to hit first. Aim at the next foe as you hit to close a gap. Sidestep to cut that way or pick which way to turn on a foe behind you. Backpedal to stay out. After two hits, stay on line for an overhead blow or a crossing cut with two weapons. Turn to sweep. A miss breaks the chain. Follow-up hits can reverse a reeling foe’s lean and wear down poise, especially heavy blows and hits from behind. Break a foe’s poise to interrupt it. Elites and bosses stand firm. Slams and crushes break your chain. Strikes and bolts slow you and can break your poise too. Block or step clear to recover. Both sides resist repeat staggers.',
+      cleave: 'Tap or hold. Each swing must reach its target. Swords do more damage as the edge travels across a foe. Simply touching a foe with a sword deals no damage. Heavy weapons pull the Warrior’s arms lower as he reaches. Axes dip into a shorter arc. The head can deal impact damage and only the curved edge can add a cut. Maces and mauls deal impact damage alone. With a lone Sword or paired swords, a faster swing hits harder. Each hit slows that sword, so aim at the foe you want to hit first. Aim at the next foe as you hit to close a gap. Sidestep to cut that way or pick which way to turn on a foe behind you. Backpedal to stay out. After two hits, stay on line for an overhead blow or a crossing cut with two weapons. Turn to sweep. A miss breaks the chain. Follow-up hits can reverse a reeling foe’s lean and wear down poise, especially heavy blows and hits from behind. Break a foe’s poise to interrupt it. Elites and bosses stand firm. Slams and crushes break your chain. Strikes and bolts slow you and can break your poise too. Block or step clear to recover. Both sides resist repeat staggers.',
       raiseShield: 'Turn to face the danger: only blows from the front are blocked.',
       crescent: 'Line up a pack before you loose it: it hits everything along its path.',
       twinFangs: 'Instant: use it to close a gap or finish a caster.',

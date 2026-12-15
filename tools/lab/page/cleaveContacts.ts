@@ -64,7 +64,7 @@ export class ContactReview {
     const life = foes.map(foe => foe.life);
     const heights = foes.map(foe => foe.alive && !foe.spawning
       ? (foe.duckedTop ?? foe.worldY + foe.height) - foe.worldY : 0);
-    return (frame: number, canary: boolean, struck: Set<number>) => {
+    return (frame: number, canary: boolean, struck: Set<number>, posedGap?: number) => {
       const now = blades(lab);
       const attack = lab.player.casting;
       if (this.cast !== attack) {
@@ -98,15 +98,16 @@ export class ContactReview {
         this.victims.add(foe);
         const action = attack?.motion;
         const lead = action?.side === -1 ? 1 : 0;
-        const hands = action?.cut === 'overhead' ? [0, 1] : [lead];
+        const hands = action?.style === 'single' ? [0] : action?.cut === 'overhead' ? [0, 1] : [lead];
         const distance = (p: Vec3) => hands.map(hand =>
           clearance(this.previous, now, p, foe.radius, foe.height, hand));
         const gaps = distance(bodies[n]);
-        const gap = Math.min(...gaps);
-        const hand = hands[gaps.indexOf(gap)];
+        const posed = n === 0 && posedGap !== undefined;
+        const gap = posed ? posedGap : Math.min(...gaps);
+        const hand = posed ? 0 : hands[gaps.indexOf(gap)];
         const move = action?.tight ? 'fold' : action?.cut;
-        this.notes.push(name + ' ' + move + (hand ? ' L ' : ' R ') + Math.round(100 * gap) + 'cm');
-        if (!(gap <= 0.13)) this.faults.push(name + ' damage outside blade path');
+        this.notes.push(name + ' ' + move + (hand ? ' L ' : ' R ') + Math.round(100 * gap) + 'cm' + (posed ? ' posed' : ''));
+        if (!(posed ? Math.abs(gap) <= 0.08 : gap <= 0.13)) this.faults.push(name + ' damage outside blade path');
         if (canary && Math.min(...distance(bodies[n].clone().add(new Vec3(5, 0, 0)))) <= 0.13) {
           this.faults.push('missed detached victim');
         }

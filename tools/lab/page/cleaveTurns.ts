@@ -284,7 +284,10 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     // The lead edge can reach a second body after crossing the middle
     // of the swing. Keep aiming through that interval and grade the
     // actual damage frame. An empty pass must still fail.
-    if (off && !damage.has(order[n]) && c.t < c.fireAt + (c.dur - c.fireAt) * 0.42) continue;
+    // A single Sword can also finish its draw during followThrough.
+    // Advancing the pointer at fireAt changes targets before it lands.
+    const delayed = off || (style === 'oneHanded' && base === 'Sword');
+    if (delayed && !damage.has(order[n]) && c.t < c.fireAt + (c.dur - c.fireAt) * 0.42) continue;
     fired = c;
     if (c.form !== forms[n] || !damage.has(order[n]) || !c.motion || parts[0]?.name !== base || parts[1]?.name !== off
       || (n === 5 && (redirect !== c || age < 4))) {

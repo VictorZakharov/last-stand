@@ -100,10 +100,16 @@ export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, control
   }
 }
 
+function loneSword(options: CleaveOptions) {
+  return (options.weapon ?? 'Sword') === 'Sword' && options.styles.length === 1 && options.styles[0] === 'oneHanded';
+}
+
 // Step the game's own sound graph with the film. Otherwise the live audio
 // clock advances while the GPU is read back and hits drift off their frames.
 export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report & { audio: string }> {
-  const rate = 48000, end = (!options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Axe' || options.weapon === 'Sword' ? 276 : 228) * (options.quarter ? 4 : 1);
+  const fullDuel = loneSword(options) && !options.encounter && !options.receive;
+  const frames = fullDuel ? 432 : (!options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Axe' || options.weapon === 'Sword' ? 276 : 228);
+  const rate = 48000, end = frames * (options.quarter ? 4 : 1);
   const scale = time.scale;
   const shake = screenShakeOn();
   const audio = new OfflineAudioContext(2, rate * end / 60, rate);
@@ -137,9 +143,11 @@ export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report
 }
 
 async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i: number) => Promise<void>): Promise<Report> {
-  const weapon = options.weapon ?? 'Sword', dual = weapon === 'Sword' || weapon === 'Axe', mace = weapon === 'Mace';
+  const weapon = options.weapon ?? 'Sword', mace = weapon === 'Mace';
+  const single = loneSword(options);
+  const dual = (weapon === 'Sword' && !single) || weapon === 'Axe';
   const heavy = weapon === 'Maul' || mace;
-  if (!dual && !heavy && weapon !== 'Greataxe') throw new Error('lab: choose Sword, Axe, Greataxe, Mace or Maul');
+  if (!single && !dual && !heavy && weapon !== 'Greataxe') throw new Error('lab: choose Sword, Axe, Greataxe, Mace or Maul');
   const factor = options.quarter ? 4 : 1;
   const width = options.quarter ? options.gameview ? 1280 : 960 : 1600;
   void window.__labProgress?.('Cleave opening the arena');
@@ -147,11 +155,12 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   // Look across the exchange. At full zoom a foe between the camera
   // and the Warrior covered his hands and disappeared under the keys.
   const reversal = options.turns && dual && !options.receive;
-  const corner = options.encounter === 'corner', brute = options.encounter === 'brute';
-  const solo = !!options.encounter && !corner;
+  const encounter = options.encounter ?? (single ? 'brute' : undefined);
+  const corner = encounter === 'corner', brute = encounter === 'brute';
+  const solo = !!encounter && !corner;
   const slam = mace || brute;
-  const cameraYaw = reversal ? Math.PI / 4 : 0;
-  await lab.setup({ gear: dual ? 'dual' : mace ? 'oneHanded' : 'twoHanded', weapon,
+  const cameraYaw = reversal ? Math.PI / 4 : single ? -Math.PI / 2 : 0;
+  await lab.setup({ gear: dual ? 'dual' : mace || single ? 'oneHanded' : 'twoHanded', weapon,
     wear: ['chest', 'hands'], rarity: 'legendary', yaw: cameraYaw });
   const space = { long: 15, wide: 5 };
   const lane = clearLane([12, 14], 0, space);
@@ -159,6 +168,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const { forward, left } = waysOf(lane.facing);
   const at = (z: number, x: number) => new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(forward, z).addScaledVector(left, x);
   const hero = lab.player;
+  if (single && (hero.weaponStyle !== 'oneHanded' || hero.gear.weapon !== 'Sword' || hero.gear.offWeapon)) {
+    throw new Error('lab: missing the single Sword with empty off hand');
+  }
   hero.place(at(5, 0), lane.facing);
   if (options.gameview) {
     setZoom(CAMERA.minZoom);
@@ -179,9 +191,13 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const trace: Vec3[][] = [];
   const incoming: number[] = [];
   let head = 0, drop = 0, travelAcross = 0, open = 0;
+  // Give the lone Sword an approach as well as the point-blank
+  // encounter. Explicit encounters keep their shared starting marks.
+  const approach = single && !options.encounter && !options.receive;
+  const mark = approach ? 9.2 : 7.1;
   const pack = options.receive ? [[slam ? 7.6 : 6.38, 0]]
     : corner ? [[9.5, 0], [8, 4.8], [8, -4.8]]
-    : solo ? [[miss ? 1 : 7.1, 0]]
+    : solo ? [[miss ? 1 : mark, 0]]
     : reversal ? [[9.5, 0], [0.5, 0], [14, 0]]
     : dual ? [[10, 0], [11, -2], [12, 2], [2, 0], [1, -2], [14, 0]]
     : heavy ? [[10, 0]] : [[10, 0], [10, -2], [11, 2], [13, 0], [14, 3]];
@@ -225,9 +241,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   let cancelled = 0, staggered = 0;
   const impacts: { gap: number; posedGap?: number; deepest: number; recoil: number; frame: number; first: number;
     start: number; at: Vec3; creep: number; roll: number }[] = [];
-  const controls = new CleaveInputs(weapon, options.quarter);
+  const controls = new CleaveInputs(single ? 'Single sword' : weapon, options.quarter);
   const hands = { L: drawnHand(lab.joints.handL), R: drawnHand(lab.joints.handR) };
-  const aim = solo ? at(7.1, 0) : foes[0].pos.clone();
+  const aim = solo ? at(mark, 0) : foes[0].pos.clone();
   // Project the same run onto the player's keys, even when filming
   // from the independent spectator camera.
   const screen = waysOf(cameraYaw);
@@ -261,8 +277,10 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (dual && hits.length === 2 && behind?.alive) victim = behind;
     // The solo encounters share the opener's aim and input. On a
     // miss the foe approaches from behind. Acquire it on the release.
-    if (!solo || opener || options.receive) aim.lerp(victim.pos, 1 - 0.55 ** (1 / factor));
-    const keys = options.receive || solo ? [] : i < 16 * factor && !heavy ? run : !dual && !heavy && hits.length === 2 ? strafe : [];
+    if (!solo || opener || options.receive || approach) aim.lerp(victim.pos, 1 - 0.55 ** (1 / factor));
+    // Run into the windup, then release movement for the plant.
+    const keys = options.receive || (solo && !approach) ? [] : i < 16 * factor && !heavy ? run
+      : !dual && !heavy && !single && hits.length === 2 ? strafe : [];
     // Queue each Greataxe hit with a separate press. The two other
     // takes keep the button down continuously until the last foe falls.
     const c = hero.casting;
@@ -271,7 +289,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       queued = c;
     }
     const point = options.gameview ? aimInView(hero.pos, aim) : aim;
-    const input = { aim: point, m0: living.length > 0 && (dual || heavy ? i >= 9 * factor : i - tap < 9 * factor), keys };
+    const input = { aim: point, m0: living.length > 0 && (dual || single || heavy ? i >= 9 * factor : i - tap < 9 * factor), keys };
     const start = c?.t ?? 0;
     if (options.receive) {
       const f = foes[0];
@@ -286,9 +304,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       restore?.();
     }
     for (let n = 0; n < foes.length; n++) if (!struck.has(n)) lives[n] = foes[n].life;
-    observe?.(i, options.canary, struck);
-    const posedGap = heavy && struck.has(0) && cleaveContacts(hero).some(hit => hit.posed)
+    const posedGap = (heavy || single) && struck.has(0) && cleaveContacts(hero).some(hit => hit.posed)
       ? anatomy.impactGap(lab, 0) : undefined;
+    observe?.(i, options.canary, struck, posedGap);
     anatomy.sample(lab, foes, i, factor);
     drive?.sample();
     if (reversal) {
@@ -328,13 +346,15 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
         continue;
       }
       const { impact, slice, hand, point } = edge;
-      const valid = heavy ? !slice && impact >= 0.025
+      const sweep = active?.motion?.cut === 'wheel' || active?.motion?.cut === 'reverse';
+      const valid = single ? !impact && hand === 0 && (sweep ? slice >= 0.06 : slice >= 0.22 && (edge.draw ?? 0) >= 0.06)
+        : heavy ? !slice && impact >= 0.025
         : weapon === 'Sword' ? !impact && slice >= 0.06 : impact >= 0.025 || slice >= 0.045;
       if (!valid) {
         faults.set('material', 'wrong contact type');
       }
       sections.push(i + 'f ' + (hand ? 'L' : 'R') + Math.round(1000 * slice) + '/' + Math.round(1000 * impact)
-        + '@' + Math.round(100 * (point.y - foe.worldY)));
+        + '@' + Math.round(100 * (point.y - foe.worldY)) + (single && !sweep ? ' draw ' + Math.round(1000 * (edge.draw ?? 0)) : ''));
     }
     const first = contact && lastPaid !== active;
     physics?.sample(i, paid, first);
@@ -381,7 +401,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       if (!faults.has(b.name)) faults.set(b.name, b.name + ' ' + b.by.toFixed(1) + '° at ' + i + 'f');
     }
     if (first) hits.push(i);
-    if (contact && (dual || mace)) foes.forEach((f, n) => {
+    if (contact && (dual || mace || single)) foes.forEach((f, n) => {
       if (f.life >= lives[n] || !f.alive) return;
       if (i - lastHit[n] < 0.6 * 60 * factor) carry.push(Math.hypot(prior[n].x, prior[n].z));
       lastHit[n] = i;
@@ -407,7 +427,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       r.head = Math.max(r.head, now[0].distanceTo(r.before[0]));
       r.hand = Math.max(r.hand, now[1].distanceTo(r.before[1]), now[2].distanceTo(r.before[2]));
     }
-    if ((dual || mace) && contact) {
+    if ((dual || mace || single) && contact) {
       foes.forEach((f, n) => {
         if (f.life >= lives[n] || !f.alive || !f.hasRig || !c?.motion || c.motion.cut === 'overhead') return;
         // A return can start while the victim still leans the other way.
@@ -453,9 +473,9 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     eye.y += reversal ? 3.65 : options.receive ? 1.85 + 1.2 * t : dual ? 4.7 - 2.7 * t : mace ? 2.9 + t : heavy ? 1.95 + 0.65 * t : 2.3 + 2.1 * t;
     moments.push(capture(lab, eye, focus, i / 2, controls, options.gameview, options.plain, options.physics ? physics : undefined));
   }
-  const text = weapon + ' ' + (options.metrics ? 'measurements' : moments[0].tiles[0].width + 'x' + moments[0].tiles[0].height)
+  const text = (single ? 'Single sword' : weapon) + ' ' + (options.metrics ? 'measurements' : moments[0].tiles[0].width + 'x' + moments[0].tiles[0].height)
     + ', contacts at ' + 60 * factor + ' Hz ' + hits.join('/') + ', kills ' + foes.filter(f => !f.alive).length + ' ' + [...faults.values()].join(', ');
-  const problems = hits.length < ((options.receive || solo) && dual ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
+  const problems = hits.length < ((options.receive || solo) && (dual || (single && !brute)) ? 2 : 3) || !hero.alive ? ['incomplete fight'] : [];
   problems.push(...faults.values());
   if (reversal && Math.abs(turned) < 2.6) problems.push('missing rear switch');
   if (reversal) {
@@ -490,7 +510,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     }
   }
   const reacts = (values: number[]) => values.length >= 2 && values.every(v => v > 0.45);
-  if ((mace || dual) && !reacts(directions)) problems.push('wrong recoil direction');
+  if ((mace || dual || single) && !reacts(directions)) problems.push('wrong recoil direction');
   if (options.canary && (reacts([0.8, 0]) || reacts([0.8, -0.8]))) problems.push('missed inert or reversed target');
   if (heavy && impacts.length < 2) problems.push('missing surviving Brute hits');
   const caught = (gap: number, deepest: number, recoil: number) => gap <= 0.28 && deepest > -0.19 && recoil > 0.055;
@@ -511,7 +531,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   });
   if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
-  anatomy.report(report, problems, options.canary);
+  anatomy.report(report, problems, options.canary, single);
   physics?.report(report, problems, paid, options.canary, !!reversal || corner);
   if (solo && !opener) problems.push('missing opener');
   if (corner) {
@@ -547,7 +567,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   }
   if (reversal) report.push('head drop / lateral step / hand span (cm) '
     + [drop, travelAcross, open].map(m => Math.round(m * 100)).join('/'));
-  if (mace || dual) {
+  if (mace || dual || single) {
     report.push('lean carried into next hit (deg) ' + carry.map(v => (Math.asin(v) * 180 / Math.PI).toFixed(2)).join('/'));
     report.push('arc alignment ' + directions.map(r => r.toFixed(2)).join('/')
       + ', first shoulder / later hip drop (cm) ' + responses.map(r =>

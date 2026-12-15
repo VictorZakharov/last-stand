@@ -20,7 +20,7 @@ export default {
       help: 'paired Sword or Axe showcase at right angles or with a matched opener, --receive --encounter brute for a slam' },
     pictures: { kind: 'switch', help: 'show each strike close up and in the game' },
     sequence: { kind: 'switch', help: 'hold dual through a cancelled chase and Maul through two full combos' },
-    showcase: { kind: 'switch', help: 'record a fight at 30 fps, --weapon Sword, Axe, Greataxe, Mace or Maul, --pictures samples instead' },
+    showcase: { kind: 'switch', help: 'record a fight at 30 fps, --weapon Sword, Axe, Greataxe, Mace or Maul. Add --gear oneHanded for a lone Sword. --pictures samples instead' },
     links: { kind: 'switch', help: 'check dual handoffs or Mace impacts (--weapon Mace, optionally --gear shield or dual)' },
     quarter: { kind: 'switch', help: 'run --links or --showcase at 0.25x with the dev clock' },
     plain: { kind: 'switch', help: 'review --showcase without particles, translucent effects, shake or audio' },
@@ -37,6 +37,10 @@ export default {
     if (options.plain && !options.showcase) throw new Error('--plain requires --showcase');
     if (options.gameview && !options.showcase) throw new Error('--gameview requires --showcase');
     if (options.receive && (!options.showcase || !['Mace', 'Sword'].includes(options.weapon ?? 'Sword'))) throw new Error('--receive requires --showcase with Sword or Mace');
+    if (options.showcase && options.gear === 'oneHanded' && (options.weapon ?? 'Sword') === 'Sword'
+      && (options.physics || options.legacy || options.turns || options.encounter === 'corner')) {
+      throw new Error('the one-handed Sword showcase takes a single encounter, without paired options');
+    }
     if (options.physics || options.legacy || options.encounter) {
       const axe = options.weapon === 'Axe' && options.encounter === 'corner' && !options.physics && !options.legacy;
       if (!options.showcase || ((options.weapon ?? 'Sword') !== 'Sword' && !axe) || options.links) {

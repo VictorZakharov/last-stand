@@ -321,7 +321,7 @@ const swept = { a: new Vec3(), b: new Vec3(), name: '', r: 0 };
  *  contact owns the side of the surface, even if the far end of the
  *  prop would emerge on the other side in a single simulation step. */
 export function finishArm(j: Joints, mesh: Node, left: boolean, links: Map<Joints, Link[]>,
-  bodies: CutBody[], dt: number, pre: boolean, paid: boolean, vis?: Quat) {
+  bodies: CutBody[], dt: number, pre: boolean, paid: boolean, vis?: Quat, singleSword = false) {
   const shoulder = left ? j.shoulderL : j.shoulderR;
   const elbow = left ? j.elbowL : j.elbowR;
   const memory = carry.get(shoulder);
@@ -336,7 +336,9 @@ export function finishArm(j: Joints, mesh: Node, left: boolean, links: Map<Joint
   const limit = shoulderExcess(q, left) + 0.01;
   const last = frames.get(shoulder);
   const prior = last && last.name === mesh.name && memory.time - last.time < 0.06 && memory.time > last.time ? last : undefined;
-  const steps = prior && !pre ? Math.min(4, Math.max(1, Math.round(dt * 240))) : 1;
+  // Fit the path before judging the draw. At 60 Hz two clear
+  // endpoints can otherwise straddle the arm the sword is cutting.
+  const steps = prior && (!pre || singleSword) ? Math.min(4, Math.max(1, Math.round(dt * 240))) : 1;
   const volumes: Link[] = bodies.map(body => ({
     a: new Vec3(body.x, level(body, -Infinity), body.z), b: new Vec3(body.x, level(body, Infinity), body.z),
     r: body.r, name: 'surface',
@@ -383,17 +385,21 @@ export function finishArm(j: Joints, mesh: Node, left: boolean, links: Map<Joint
             }
           }
         }
-        if (s === steps) for (const link of volumes) test(link, 1);
+        if (s === steps || singleSword) for (const link of volumes) test(link, u);
         if (depth) break;
       }
     }
     if (!depth) break;
     apply(shoulder, elbow, left, limit);
-    if (!pre || supported) {
+    if (!pre || supported || (singleSword && steps > 1 && i < 22)) {
       const r = elbow.quaternion;
       // Recoil can otherwise pull the blade away on the very
       // frame that paid the hit. Allow about 4 cm on that hand.
-      const follow = supported ? Math.min(0.42, dt * 25) : Math.min(paid ? 0.012 : 0.14, dt * 7);
+      // A moving arm can already overlap the previous pose. The
+      // interpolated constraint is then impossible. Bound its total
+      // correction and leave the final passes for the body itself.
+      const follow = supported ? Math.min(0.42, dt * 25) : singleSword && pre ? Math.min(0.24, dt * 12)
+        : Math.min(paid ? 0.012 : 0.14, dt * 7);
       q.rotateTowards(memory.pose, Math.max(0, q.angleTo(memory.pose) - follow));
       r.rotateTowards(memory.hinge, Math.max(0, r.angleTo(memory.hinge) - follow));
       project(q, left, limit);

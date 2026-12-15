@@ -111,12 +111,17 @@ export class AnatomyReview {
     this.bodies = bodies;
   }
 
-  report(lines: string[], problems: string[], canary: boolean) {
+  report(lines: string[], problems: string[], canary: boolean, single = false) {
     const p = (k: number) => this.count[k] + ' (' + Math.round(-1000 * this.worst[k]) + 'mm ' + this.events[k] + ')';
     lines.push('Anatomy ' + this.samples + ' poses, self ' + p(0) + ', foe ' + p(1)
       + ', between poses self ' + p(2) + ', foe ' + p(3));
     lines.push('Reach speed in chest frame (m/s) ' + this.speeds.map((v, k) => v.toFixed(1) + ' ' + this.peaks[k]).join(', '));
     if (!this.samples || !this.speeds[1]) problems.push('missing armed poses');
+    // Allow a half budget over the arm motor for contact corrections.
+    // A trapped wrist jumped 80 cm in one frame despite clear end poses.
+    const snap = (wrist: number, tip: number) => wrist > 12 * 1.5 || tip > 33 * 1.5;
+    if (single && snap(this.speeds[0], this.speeds[1])) problems.push('single Sword jumped during contact');
+    if (single && canary && (!snap(48, 0) || !snap(0, 161))) problems.push('missed a one-frame jump');
     if (canary) {
       const a = new Vec3(0, 0, 0), b = new Vec3(0, 1, 0);
       const d = gap(new Vec3(-1, 0.5, 0), new Vec3(1, 0.5, 0), 0.02, { name: 'arm', a, b, r: 0.08 });

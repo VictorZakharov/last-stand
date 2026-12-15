@@ -3,12 +3,13 @@
 import { type Node, Vec3 } from '../../engine/api/index.ts';
 import { STRIKES_WITH } from './weapons';
 import type { CleaveBeat, CleavePivot, Style } from '../../combat/cleaveMotion';
-import { finishOf, PAIR_PREVIEW } from '../../combat/cleaveMotion';
+import { finishOf, swordChain, PAIR_PREVIEW } from '../../combat/cleaveMotion';
 import { clamp, lerp, smooth } from '../../util';
 import type { Joints } from './rig';
 import type { LegIK } from './ik';
 import { curve, type Keys } from './motion';
 import { macePose } from './macePose';
+import { swordPose } from './swordPose';
 import { PairedDynamics } from './pairedDynamics';
 
 const ease = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
@@ -833,6 +834,9 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
     return;
   }
   if (weapon === 'Mace') return macePose(j, frame, speed, right);
+  if (weapon === 'Sword' && swordChain(move)) {
+    return swordPose(j, frame, speed, right);
+  }
   if (move.style === 'maul' || move.cut === 'overhead') {
     overheadLoop(j, frame, speed, right);
     if (weapon === 'Greataxe' || weapon === 'Axe') axePhrase(j, frame, right, -1, weapon === 'Greataxe', true);

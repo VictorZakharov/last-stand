@@ -1370,10 +1370,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let cutT = -9, cutFeet = CUT_LEFT;
   const cutR = new CutGrip(), cutL = new CutGrip();
   const paired = new PairedCut();
-  let closeBodies: { neighbours: (typeof j)[]; bodies: CutBody[]; dt: number } | undefined;
+  let closeBodies: { neighbours: (typeof j)[]; bodies: CutBody[]; dt: number; sword?: { singleHit?: boolean } } | undefined;
   function finishPose(pre = false) {
     if (!closeBodies || !held) return;
-    const { neighbours, bodies, dt } = closeBodies;
+    const { neighbours, bodies, dt, sword } = closeBodies;
     const links = new Map([[j, silhouette(j)]]);
     for (const other of neighbours) {
       syncCrowdUnder(other.root);
@@ -1385,7 +1385,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const drive = paired.dynamics;
     const contact = !pre && drive?.loss && held.group.name === 'Sword' && offHeld?.group.name === 'Sword'
       ? drive.lastSide : -1;
-    finishArm(j, held.group, false, links, bodies, dt, pre, contact === 0, handR.vis.quaternion);
+    finishArm(j, held.group, false, links, bodies, dt, pre, contact === 0 || !!sword?.singleHit, handR.vis.quaternion, !!sword);
     if (offHeld) {
       links.set(j, silhouette(j));
       finishArm(j, offHeld.group, true, links, bodies, dt, pre, contact === 1);
@@ -3217,6 +3217,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
     const twinAxes = !fp && held?.group.name === 'Axe' && offHeld?.group.name === 'Axe';
     const swords = pair && twinSwords;
+    const singleSword = a?.cleave?.move.style === 'single' && held?.group.name === 'Sword';
     if (!swords) paired.dynamics?.coast(dt, !!st.flinch?.heavy, twinSwords && !a && !st.sit && st.dead < 0);
     bladeR.trail = pair ? 1 : 0;
     bladeL.trail = pair ? -1 : 0;
@@ -3244,7 +3245,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (a fist's move fades in fast: its punch was 0.24 s, less with Frenzy, and faded in over 0.14 s from arms hanging,
     // both arms were half raised and reaching at its blow, the guard nowhere, an adversarial review's "zombie")
     const fadeIn = swords ? 0.104 : raw?.cleave?.move.style === 'dual' ? 0.065
-      : raw?.cleave && held?.group.name === 'Mace' ? 0.082
+      : singleSword ? 0.08 : raw?.cleave && held?.group.name === 'Mace' ? 0.082
       : !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
     if (began && pair && raw.cleave) paired.begin(raw.cleave, wasPair);
     if (began && !(pair && wasPair)) fade.cut(fadeIn, legsFade);
@@ -3919,7 +3920,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       }
       if (a.cleave.surface) meetMace(j, a.cleave, cutR);
       if (a.cleave.bodies) {
-        if (held && offHeld) drawIn(j, cutR, held.group.name, a.cleave.bodies);
+        if (held && (offHeld || (singleSword && a.cleave.neighbours?.length))) drawIn(j, cutR, held.group.name, a.cleave.bodies);
         if (offHeld) drawIn(j, cutL, offHeld.group.name, a.cleave.bodies);
       }
       holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
@@ -4915,7 +4916,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
         const fold = pass?.tight && pass.t > 0.96;
         if (held && !two) {
           skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, a.cleave.surface ? a.cleave : undefined);
-          if (!fixed) closeBodies = { neighbours, bodies, dt };
+          if (!fixed) closeBodies = { neighbours, bodies, dt, sword: singleSword ? a.cleave.response : undefined };
         }
         if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold);
         if (!two) finishPose(true);
