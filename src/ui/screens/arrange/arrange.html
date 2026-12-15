@@ -10,6 +10,14 @@
       <div class="ar-head">
         <i class="ar-emblem"></i><span class="ar-heading">Furniture</span>
         <button data-action="finish">Finishes</button>
+        <button data-action="plans">Layouts</button>
+      </div>
+      <div class="ar-plans hidden">
+        <span class="ar-caption">Both floors · Curios · Finishes</span>
+        <div class="ar-list"></div>
+        <input type="text" maxlength="24" aria-label="Layout name" placeholder="Layout name" autocomplete="off">
+        <div class="ar-tabs"><button data-action="record">Save slot</button><button data-action="load">Load</button></div>
+        <span class="ar-note" role="alert"></span>
       </div>
       <button data-action="deliveries" class="ar-fold hidden" aria-expanded="false" aria-controls="ar-orders">
         <i class="ar-parcel"></i><span class="ar-label">Deliveries</span>

@@ -3,6 +3,10 @@
 // of his stock, worth at least what he asks. Only banked gear is in the inventory, so nothing unbanked is ever traded.
 // He takes every rarity and sells up to legendary (`TRADED`, `STOCK_RARITIES`).
 import { CLASSES } from '../data/classes/index';
+import { saveSlot } from './saveSlots';
+import { exchangeFurniture, furniturePayment } from './decor';
+import { tradeLocked } from './trade';
+import { RUN } from '../data/balance';
 import { SLOTS } from '../data/items';
 import {
   AFFORD_SHARE, CUT, RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, VALUE_PER_LEVEL, type TradedRarity,
@@ -81,15 +85,17 @@ export function stockOf(p: Profile): Item[] {
 }
 
 /** What a trade offers: the pieces given (from the inventory), their worth against what he asks, and whether it's enough. */
-export interface Offer { given: Item[]; worth: number; price: number; enough: boolean }
+export interface Offer { given: Item[]; furniture: ReturnType<typeof furniturePayment>; full: boolean; worth: number; price: number; enough: boolean }
 
 /** `ids` from the inventory offered for his piece `wanted` (what he doesn't take counts for nothing and isn't given). */
 export function offer(p: Profile, wanted: Item, ids: readonly string[]): Offer {
-  const given = p.inventory.filter((it) => ids.includes(it.id) && takes(it));
-  const total = given.reduce((sum, it) => sum + worth(it), 0);
+  const given = p.inventory.filter((it) => ids.includes(it.id) && takes(it) && !tradeLocked.has(it.id));
+  const furniture = furniturePayment(p, ids);
+  const full = p.inventory.length - given.length >= RUN.stores.inventory;
+  const total = given.reduce((sum, it) => sum + worth(it), furniture.credit);
   const asked = price(wanted);
   // (a hair under in the floating point still counts: the pieces' worths are rounded as they're shown)
-  return { given, worth: total, price: asked, enough: given.length > 0 && total >= asked - 1e-6 };
+  return { given, furniture, full, worth: total, price: asked, enough: !full && total >= asked - 1e-6 };
 }
 
 /** The trade made: the pieces given leave the inventory for good (the merchant keeps them), his piece joins it and leaves
@@ -99,7 +105,8 @@ export function trade(p: Profile, wantedId: string, ids: readonly string[]): boo
   const wanted = stock.find((it) => it.id === wantedId);
   if (!wanted) return false;
   const o = offer(p, wanted, ids);
-  if (!o.enough || o.given.length !== new Set(ids).size) return false;
+  if (!o.enough || o.given.length + o.furniture.pieces.length !== ids.length || ids.length !== new Set(ids).size) return false;
+  exchangeFurniture(p, saveSlot(), o.furniture.pieces, []);
   p.inventory = p.inventory.filter((it) => !ids.includes(it.id));
   p.inventory.unshift(wanted);
   p.merchant!.stock = stock.filter((it) => it !== wanted);

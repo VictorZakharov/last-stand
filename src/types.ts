@@ -365,6 +365,7 @@ export interface ChronicleRecords {
 /** One class's saved progress: every class keeps its own gear, stash and records. */
 export interface Profile {
   furnitureOrders?: import('./data/joinery').Orders;
+  homePlans?: import('./loot/decor').HomePlan[];
   furniture?: { at: number; layout: import('./data/furniture').Layout };
   classId: string;
   equipped: Partial<Record<Slot, Item>>;

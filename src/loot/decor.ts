@@ -11,7 +11,7 @@ import { CLASS_IDS } from '../data/classes/index';
 import { furnitureLot } from '../data/furnitureLot';
 import { CATALOGUE, CURIO_DELIVERY_MS, DELIVERY_MS, designs, type Design, type Orders } from '../data/joinery';
 import type { Layout } from '../data/furniture';
-import { readLayout } from '../game/furniture';
+import { position, readLayout } from '../game/furniture';
 import {
   AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId,
   type SpotOn,
@@ -42,6 +42,51 @@ export function furnitureOf(current: Profile): Layout {
   const orders = ordersOf(current);
   for (const id of designs) if (orders[id] !== 0) delete layout[id];
   return layout;
+}
+
+export interface HomePlan {
+  name: string;
+  at: number;
+  layout: Layout;
+  spots: Record<string, string>;
+  angles: Record<string, number>;
+}
+export const planSlots = [0, 1, 2] as const;
+export function plansOf(p: Profile) {
+  const heroes = slotHeroes(p);
+  return planSlots.map(i => heroes.map(h => h.homePlans?.[i])
+    .filter((v): v is HomePlan => !!v && typeof v.name === 'string' && Number.isSafeInteger(v.at))
+    .sort((a, b) => b.at - a.at)[0] as HomePlan | undefined);
+}
+
+export function rememberPlan(p: Profile, index: number, name: string, draft: Layout): boolean {
+  const validated = readLayout(draft);
+  if (!validated || !Number.isInteger(index) || index < 0 || index >= planSlots.length) return false;
+  const title = name.trim().slice(0, 24) || 'Layout ' + (index + 1);
+  p.homePlans = (p.homePlans ?? []).slice(0, 3);
+  p.homePlans[index] = { name: title, at: Math.max(Date.now(), (plansOf(p)[index]?.at ?? 0) + 1),
+    layout: validated, spots: Object.fromEntries(arrangementOf(p)), angles: Object.fromEntries(turnsOf(p)) };
+  saveProfile(p);
+  return true;
+}
+
+/** Restore both floors and displays together, or leave everything unchanged. */
+export function restorePlan(p: Profile, index: number): string {
+  const saved = plansOf(p)[index], layout = readLayout(saved?.layout);
+  if (!saved || !layout || !saved.spots || !saved.angles) return 'This layout is unavailable.';
+  const orders = ordersOf(p);
+  for (const id of designs) {
+    if (orders[id] === 0) {
+      if (tradeLocked.has(homeKey(id)) && !position(layout, id).stored) return 'Finish trading first.';
+    } else if (!position(layout, id).stored) return 'Missing ' + CATALOGUE[id].name + '.';
+  }
+  const shown = heldTo(saved.spots, slotCopies(p));
+  if (shown.size !== Object.keys(saved.spots).length) return 'A curio in this layout is missing.';
+  const turns: Turns = new Map();
+  for (const spot of shown.keys()) if (Number.isFinite(saved.angles[spot])) turns.set(spot, saved.angles[spot]);
+  p.furniture = { at: Date.now(), layout };
+  keepArrangement(p, shown, turns);
+  return '';
 }
 
 export function keepFurniture(current: Profile, layout: Layout): void {
@@ -306,10 +351,25 @@ export function curioOrdersOf(p: Profile) {
   return all;
 }
 
+export const homeKey = (id: Design) => 'furniture:' + id;
+export function storedDesigns(p: Profile): Design[] {
+  const orders = ordersOf(p), layout = furnitureOf(p);
+  return designs.filter(id => orders[id] === 0 && position(layout, id).stored);
+}
+
+export function furniturePayment(p: Profile, ids: readonly string[]) {
+  const pieces = ids.some(id => id.startsWith('furniture:'))
+    ? storedDesigns(p).filter(id => ids.includes(homeKey(id)) && !tradeLocked.has(homeKey(id))) : [];
+  return { pieces, credit: pieces.reduce((sum, id) => sum + CATALOGUE[id].price, 0) };
+}
+
 function takePayment(p: Profile, price: number, ids: readonly string[]): boolean {
   const unique = new Set(ids);
   const given = payableFor(p).filter((it) => unique.has(it.id));
-  if (!unique.size || given.length !== unique.size || worthOf(given) < price - 1e-6) return false;
+  const used = furniturePayment(p, ids);
+  if (!unique.size || unique.size !== ids.length || given.length + used.pieces.length !== unique.size
+    || worthOf(given) + used.credit < price - 1e-6) return false;
+  exchangeFurniture(p, saveSlot(), used.pieces, []);
   p.inventory = p.inventory.filter((it) => !unique.has(it.id));
   return true;
 }
@@ -348,7 +408,7 @@ export function exchangeFurniture(p: Profile, slot: number, give: Design[], get:
 }
 
 export function orderFurniture(p: Profile, id: Design, ids: readonly string[], now: number, day: number): boolean {
-  if (tradeLocked.has('furniture:' + id)) return false;
+  if (tradeLocked.has(homeKey(id))) return false;
   if (!furnitureLot(day).includes(id)) return false;
   if (ordersOf(p)[id] !== undefined || !takePayment(p, CATALOGUE[id].price, ids)) return false;
   p.furnitureOrders = { ...p.furnitureOrders, [id]: now + DELIVERY_MS };

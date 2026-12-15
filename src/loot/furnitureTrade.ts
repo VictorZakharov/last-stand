@@ -1,16 +1,15 @@
 // Only Odo's collected, stored designs can change hands. A design belongs to
 // the save slot, whereas an item belongs to the hero who accepted the trade.
 import { TRADE } from '../data/balance';
-import { CATALOGUE, designs, isDesign, type Design } from '../data/joinery';
-import { position } from '../game/furniture';
+import { CATALOGUE, isDesign, type Design } from '../data/joinery';
 import type { Item, Profile } from '../types';
-import { furnitureOf, ordersOf } from './decor';
+import { homeKey, ordersOf, storedDesigns } from './decor';
 import { applySwap, cleanItem, swapProblem } from './trade';
 
 export interface FurnitureOffer { design: Design; id: string; name: string }
 export type Offer = Item | FurnitureOffer;
 export const furnitureOffer = (design: Design): FurnitureOffer =>
-  ({ design, id: 'furniture:' + design, name: CATALOGUE[design].name });
+  ({ design, id: homeKey(design), name: CATALOGUE[design].name });
 
 export function offeredDesign(id: string): Design | undefined {
   if (!id.startsWith('furniture:')) return;
@@ -19,8 +18,7 @@ export function offeredDesign(id: string): Design | undefined {
 }
 
 export function storedFurniture(p: Profile): FurnitureOffer[] {
-  const receipts = ordersOf(p), layout = furnitureOf(p);
-  return designs.filter(id => receipts[id] === 0 && position(layout, id).stored).map(furnitureOffer);
+  return storedDesigns(p).map(furnitureOffer);
 }
 
 // Trust only the design key. Never take a name, cost, placement or delivery

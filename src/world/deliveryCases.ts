@@ -50,14 +50,16 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
   const clasps: Node[] = [];
   const rail = (on: Node, y: number, depth: number, wood: LitMaterial) => {
     for (const s of [-1, 1]) {
-      box(on, .045, depth, d, x * s, y, 0, wood);
-      box(on, w, depth, .045, 0, y, z * s, wood);
-      box(on, .048, .007, d, x * s, y + depth * .42, 0, m.brass);
-      box(on, w, .007, .048, 0, y + depth * .42, z * s, m.brass);
+      // Terminate both mouldings at the corner blocks. The inlay sits on
+      // the outer wall only, clear of the boards and perpendicular rails.
+      box(on, .045, depth, d - .116, x * s, y, 0, wood);
+      box(on, w - .116, depth, .045, 0, y, z * s, wood);
+      box(on, .004, .008, d - .116, (x + .024) * s, y + depth * .42, 0, m.brass);
+      box(on, w - .116, .008, .004, 0, y + depth * .42, (z + .024) * s, m.brass);
     }
   };
   // An actual hollow carcass, lined and rebated behind the slats.
-  box(c, w, .04, d, 0, 0, 0, m.timber);
+  box(c, w - .074, .04, d - .074, 0, 0, 0, m.timber);
   rail(c, 0, .057, m.timber);
   rail(c, seam - .032, .03, m.timber);
   rail(lid, seam + .003, .084, m.timber);
@@ -73,13 +75,20 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
     box(c, .016, seam - .04, d - .075, s * (x - .045), .04, 0, m.timber);
     box(c, w - .08, seam - .04, .016, 0, .04, s * (z - .045), m.timber);
     for (const t of [-1, 1]) {
-      box(c, .078, seam, .078, (x - .02) * s, 0, (z - .02) * t, m.timber);
+      for (const [part, height, base] of [[c, seam, 0], [lid, .094, seam + .004]] as const) {
+        soft(part, m.timber, (x - .016) * s, base + height / 2, (z - .016) * t, .084, height, .084, .005);
+      }
+      // Raised studs on both edges of the corner stiles.
+      for (const y of [.135, seam - .067]) {
+        bead(c, m.brass, (x + .027) * s, y, (z - .016) * t, .009);
+        bead(c, m.brass, (x - .016) * s, y, (z + .027) * t, .009);
+      }
       for (const [where, y] of [[c, 0], [lid, h - .09]] as const) {
-        soft(where, m.brass, x * s, y + .045, (z - .056) * t, .055, .09, .165, .009);
-        soft(where, m.brass, (x - .056) * s, y + .045, z * t, .165, .09, .055, .009);
+        soft(where, m.brass, (x + .027) * s, y + .045, (z - .053) * t, .012, .09, .171, .004);
+        soft(where, m.brass, (x - .06) * s, y + .045, (z + .027) * t, .162, .09, .012, .004);
         for (const u of [.025, .067]) {
-          bead(where, m.iron, (x + .029) * s, y + u, (z - .099) * t, .009);
-          bead(where, m.iron, (x - .099) * s, y + u, (z + .029) * t, .009);
+          bead(where, m.iron, (x + .034) * s, y + u, (z - .099) * t, .009);
+          bead(where, m.iron, (x - .099) * s, y + u, (z + .034) * t, .009);
         }
       }
     }
@@ -87,7 +96,7 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
     soft(lid, hide, 0, h + .009, band, w + .059, .018, .087, .006);
     for (const t of [-1, 1]) {
       soft(c, hide, (x + .024) * t, seam / 2, band, .022, seam, .088, .006);
-      soft(lid, hide, (x + .024) * t, h - .04, band, .022, .096, .088, .006);
+      soft(lid, hide, (x + .024) * t, h - .04, band, .022, .092, .088, .006);
       box(lid, w + .06, .005, .006, 0, h + .018, band + t * .036, m.brass);
       box(c, .004, seam, .004, x + .035, 0, band + t * .036, m.brass);
       for (let k = 0; k < 10; k++)
@@ -117,10 +126,19 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
   const seal = drum(bill, .042, .046, .017, .016, -.091, .047, wax, 20);
   seal.rotation.z = Math.PI / 2;
   hoop(bill, .026, seal.position.y, .047, .035, .003).rotation.y = Math.PI / 2;
-  for (let k = 0; k < 4; k++)
-    box(bill, .005, .051, .007, .027, seal.position.y - .0255, .047, m.brass).rotation.x = k * Math.PI / 4;
+  // Eight individual rays leave the face of the wax exposed in the middle.
+  bead(bill, m.brass, .026, seal.position.y, .047, .008);
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4;
+    box(bill, .005, .017, .005, .027, seal.position.y + .019 * Math.cos(a) - .0085,
+      .047 - .019 * Math.sin(a), m.brass).rotation.x = -a;
+  }
   // An enamel compass set into the top, repeated in the tufted lining.
   drum(lid, .124, .14, .014, 0, h + .002, 0, m.brass, 32);
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6;
+    bead(lid, m.brass, .133 * Math.cos(a), h + .01, .133 * Math.sin(a), .0055);
+  }
   disk(lid, p.compass, 0, h + .017, 0, .119).rotation.x = -Math.PI / 2;
   hoop(lid, 0, h + .019, 0, .124, .005).rotation.x = Math.PI / 2;
   // The top stamp reads from above, the second one from a walk up to the latches.

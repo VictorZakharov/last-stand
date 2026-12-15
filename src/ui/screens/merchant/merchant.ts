@@ -17,6 +17,8 @@ import { dialog } from '../../dialogs';
 import { villageUse } from '../../../game/villageUses';
 import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
+import { availablePieces, tradeIn } from '../../furnitureOffer';
+import { tradeLocked } from '../../../loot/trade';
 import { itemIconSVG } from '../../itemIcons';
 import { odoNods, odoTrades } from '../../../entities/models/merchant';
 import { lookingAt, sold } from '../../../audio/odo';
@@ -165,19 +167,20 @@ function render(): void {
   const piece = stock.find((it) => it.id === wanted);
   // (his trade's pieces, the best first, so a few rares are at hand before many commons)
   const stash = $('#merchant .mc-stash');
-  const tradeable = p.inventory.filter(takes).sort((a, b) => worth(b) - worth(a));
-  stash.replaceChildren(...tradeable.map((it) => tile(it, 'Value', worth(it), given.has(it.id), () => {
+  const stored = availablePieces();
+  const tradeable = p.inventory.filter(it => takes(it) && !tradeLocked.has(it.id)).sort((a, b) => worth(b) - worth(a));
+  stash.replaceChildren(...stored.map(id => tradeIn(id, true, given, () => { fillNote = null; render(); })), ...tradeable.map((it) => tile(it, 'Value', worth(it), given.has(it.id), () => {
     if (given.has(it.id)) given.delete(it.id); else given.add(it.id);
     fillNote = null;
     render();
   })));
-  if (!tradeable.length) stash.innerHTML = EMPTY_INVENTORY;
-  $('#merchant .mc-give').classList.toggle('empty', !tradeable.length);
+  if (!tradeable.length && !stored.length) stash.innerHTML = EMPTY_INVENTORY;
+  $('#merchant .mc-give').classList.toggle('empty', !tradeable.length && !stored.length);
   $('#merchant .mc-count').textContent = `${p.inventory.length} / ${RUN.stores.inventory}`;
   // (the inventory waits for a ware to be chosen: dimmed, and says so)
   $('#merchant .mc-give').classList.toggle('waiting', !piece);
   $('#merchant .mc-hint').textContent = piece
-    ? `Click gear to offer it for ${piece.name}: its value adds up toward his price.`
+    ? `Offer gear or stored furniture for ${piece.name}.`
     : 'First choose one of his wares above.';
   $('#merchant .mc-got').innerHTML = piece ? itemTooltipHTML(piece).html : '<span class="mc-none">Nothing chosen yet</span>';
   const bar = $('#merchant .mc-bar');
@@ -209,7 +212,9 @@ function render(): void {
   says.textContent = `Value ${shown(o.worth)} of ${shown(o.price)}`;
   const extra = o.worth - o.price;
   need.classList.toggle('ok', o.enough);
-  need.textContent = fillNote && !o.enough ? fillNote : !given.size ? 'Offer gear from your inventory, or press Auto-fill cheapest.'
+  need.textContent = o.full && o.furniture.credit ? 'Make inventory space or include gear in your offer.'
+    : o.enough && o.furniture.credit ? 'Furniture credit ' + shown(o.furniture.credit) + ' · Odo keeps any surplus.'
+    : fillNote && !o.enough ? fillNote : !given.size ? 'Offer gear from your inventory, or press Auto-fill cheapest.'
     : !o.enough ? `${shown(o.price - o.worth)} more value needed.`
       : extra >= 0.5 ? `Enough. He keeps the ${shown(extra)} over.` : 'Enough: ready to trade.';
   go.disabled = !o.enough;

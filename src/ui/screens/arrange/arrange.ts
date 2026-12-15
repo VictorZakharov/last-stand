@@ -6,6 +6,7 @@ import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { fitsLoft, level, position, problem } from '../../../game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { closedFrom } from '../../../game/village';
+import { plansOf, rememberPlan, restorePlan, planSlots } from '../../../loot/decor';
 import { furnitureOf, keepFurniture, ordersOf } from '../../../loot/decor';
 import { saveSlot } from '../../../loot/saveSlots';
 import { tradeLocked } from '../../../loot/trade';
@@ -29,6 +30,10 @@ const button = (name: string) => root().querySelector<HTMLButtonElement>(`[data-
 const more = () => root().querySelector('aside')!;
 const history: Layout[] = [];
 const finishes = () => root().querySelector('.ar-finishes')!;
+const plans = () => root().querySelector<HTMLElement>('.ar-plans')!;
+const title = () => plans().querySelector('input')!;
+let chosen = 0;
+let confirming = '';
 const actions = () => root().querySelector('.ar-actions')!;
 const keys = Object.keys(FINISHES) as Finish[];
 let orders: Orders = {};
@@ -106,6 +111,7 @@ function paint(): void {
   const angleLabel = turn.querySelector('.ar-angle')!;
   if (angleLabel.textContent !== degrees) angleLabel.textContent = degrees;
   button('save').disabled = !!ghost || !!placing();
+  button('record').disabled = button('save').disabled;
   turn.disabled = !selected || (!!placing() && !ghost);
   turn.classList.toggle('hidden', turn.disabled);
   button('undo').disabled = !step && !ghost && !placing();
@@ -178,6 +184,43 @@ function refresh(): void {
   paint();
 }
 
+function pickPlan(i: number): void {
+  chosen = i;
+  confirming = '';
+  const all = plansOf(G.profile);
+  const list = plans().querySelector('.ar-list')!;
+  list.replaceChildren(...planSlots.map(n => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = (n + 1) + '   ·   ' + (all[n]?.name || 'Empty slot');
+    b.setAttribute('aria-pressed', String(n === i));
+    b.onclick = () => pickPlan(n);
+    return b;
+  }));
+  title().value = all[i]?.name ?? '';
+  button('load').disabled = !all[i];
+  plans().querySelector('.ar-note')!.textContent = all[i] ? 'Save slot replaces the saved layout.' : 'Name this room and save a copy.';
+}
+
+function planAction(action: 'load' | 'record'): void {
+  if (!allowed() || slot !== saveSlot() || !arranging()) return;
+  const note = plans().querySelector('.ar-note')!;
+  if (confirming !== action && plansOf(G.profile)[chosen]) {
+    confirming = action;
+    note.textContent = action === 'load' ? 'Load again to replace the current home and close.' : 'Press Save slot again to overwrite.';
+    return;
+  }
+  confirming = '';
+  if (action === 'load') {
+    const error = restorePlan(G.profile, chosen);
+    if (error) note.textContent = error;
+    else close();
+  } else if (rememberPlan(G.profile, chosen, title().value, layout())) {
+    pickPlan(chosen);
+    note.textContent = 'Saved to slot ' + (chosen + 1) + '.';
+  } else note.textContent = 'Finish placing furniture first.';
+}
+
 function showOptions(on: boolean): void {
   button('options').setAttribute('aria-expanded', String(on));
   root().querySelector('.ar-options')!.classList.toggle('hidden', !on);
@@ -198,13 +241,17 @@ function openShelf(section: 'furniture' | 'deliveries'): void {
   refresh();
 }
 
-function showSection(section: 'furniture' | 'deliveries' | 'finishes'): void {
+function showSection(section: 'furniture' | 'deliveries' | 'finishes' | 'plans'): void {
   const on = section === 'finishes';
   showOptions(false);
   showOrders(section === 'deliveries');
+  const naming = section === 'plans';
+  plans().classList.toggle('hidden', !naming);
+  button('plans').textContent = naming ? 'Furniture' : 'Layouts';
+  if (naming) pickPlan(chosen);
   finishes().classList.toggle('hidden', !on);
   actions().classList.toggle('hidden', section !== 'furniture');
-  root().querySelector('.ar-heading')!.textContent = on ? 'Finishes' : 'Furniture';
+  root().querySelector('.ar-heading')!.textContent = naming ? 'Layouts' : on ? 'Finishes' : 'Furniture';
   button('finish').textContent = on ? 'Furniture' : 'Finishes';
 }
 
@@ -334,6 +381,7 @@ function move(e: PointerEvent): void {
 
 export function arrangeKeys(): void {
   glideHouse(G.dt);
+  if (document.activeElement === title()) return;
   if (wasPressed('escape')) {
     if (drag || placing()) select(null);
     else if (!more().classList.contains('hidden')) panel(false);
@@ -379,6 +427,10 @@ screen({
     button('previous').onclick = () => { page--; refresh(); };
     button('next').onclick = () => { page++; refresh(); };
     button('finish').onclick = () => showSection(finishes().classList.contains('hidden') ? 'finishes' : 'furniture');
+    button('plans').onclick = () => showSection(plans().classList.contains('hidden') ? 'plans' : 'furniture');
+    button('record').onclick = () => planAction('record');
+    button('load').onclick = () => planAction('load');
+    title().onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') title().blur(); };
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;
       const palette = { ...layout().palette };

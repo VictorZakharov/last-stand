@@ -32,6 +32,8 @@ import { openPanels, renderMenu } from '../../menus';
 import { merchantOpen, showMerchant, showMerchantTab } from '../merchant/merchant';
 import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
+import { availablePieces, tradeIn } from '../../furnitureOffer';
+import { furniturePayment, homeKey } from '../../../loot/decor';
 import { picture } from '../../curioPicture';
 import { bindTurntable, stepTurntable } from './turntable';
 import { scrollToTop } from '../../kit/drawn';
@@ -181,29 +183,31 @@ function render(): void {
   $('#decor-buy .db-value').textContent = shown(def.price);
   priceTag($('#decor-buy .db-one .db-tag'), open.id);
   const stash = bought ? [] : payableFor(G.profile);
-  for (const id of [...given]) if (!stash.some((it) => it.id === id)) given.delete(id);
+  const stored = bought ? [] : availablePieces();
+  for (const id of [...given]) if (!stash.some(it => it.id === id) && !stored.some(d => homeKey(d) === id)) given.delete(id);
   const list = $('#decor-buy .db-given');
   const scrolled = list.scrollTop;
-  list.replaceChildren(...stash.map(tile));
+  list.replaceChildren(...stored.map(id => tradeIn(id, false, given, render)), ...stash.map(tile));
   list.scrollTop = scrolled;
-  list.classList.toggle('empty', !bought && !stash.length);
+  list.classList.toggle('empty', !bought && !stash.length && !stored.length);
   const pay = stash.filter((it) => given.has(it.id));
-  const value = worthOf(pay);
-  $('#decor-buy .db-one .db-count').textContent = pay.length ? `(${pay.length} ${pay.length === 1 ? 'piece' : 'pieces'}, `
-    + `value ${shown(value)})` : '';
-  const enough = pay.length > 0 && value >= def.price - 1e-6;
+  const { credit } = furniturePayment(G.profile, [...given]);
+  const value = worthOf(pay) + credit;
+  $('#decor-buy .db-one .db-count').textContent = given.size ? `· ${shown(value)} / ${shown(def.price)}` : '';
+  const enough = given.size > 0 && value >= def.price - 1e-6;
   const need = $('#decor-buy .db-need');
   const far = enough && value >= def.price * FAR_OVER;
   need.classList.toggle('ok', enough && !far);
   need.textContent = bought ? ''
-    : !stash.length ? 'You carry no gear: bank some from a run, or take some from your stash.'
-      : !pay.length ? 'Pick gear you carry, or press Auto-fill cheapest.'
+    : !stash.length && !stored.length ? 'Bring banked gear or put furniture into storage.'
+      : !given.size ? 'Choose gear or stored furniture. Auto-fill uses gear only.'
         : !enough ? `${shown(def.price - value)} more value needed.`
+          : credit ? 'Furniture credit ' + shown(credit) + ' · Odo keeps your selection and any surplus.'
           : far ? 'Worth far more than he asks: no change given.'
             : 'Enough: he keeps what you give.';
   $<HTMLButtonElement>('#decor-buy .db-fill').disabled = bought || !stash.length;
   const buy = $<HTMLButtonElement>('#decor-buy .db-buy');
-  buy.textContent = 'Order';
+  buy.textContent = credit ? 'Trade in' : 'Order';
   buy.disabled = !enough || bought;
   buy.classList.toggle('gone', bought);
   $('#decor-buy .db-close').textContent = bought ? 'Done' : 'Leave';

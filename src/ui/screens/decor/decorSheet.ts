@@ -110,22 +110,23 @@ const LIST: Sheet = [
     hits: true,
     box: (element, list) => ({ direction: 'column', alignItems: 'center', gap: 6, padding: [8, 6, 10, 6], border: 1,
       width: cardWidth(list, !!element.closest('.db-furniture')), minWidth: 0, minHeight: TOUCH() ? finger(44) : undefined }),
-    look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: alpha(rarityOf(element), 0.55), radius: 4 }),
+    look: (element) => ({ fill: ['#29211c', '#141110'], border: alpha(rarityOf(element), 0.68), radius: 6 }),
     text: { color: INK },
     hover: { look: { fill: 'rgba(255,231,176,.08)', border: GOLD } },
   },
-  { at: '.db-furniture .db-card', look: { fill: ['#241c16', '#120e0c'], border: '#61452a', radius: 5 } },
-  { at: '.db-furniture .db-card.db-paid', look: { fill: '#0e0c0b', border: '#443422' } },
-  { at: '.db-paid .db-cpic', look: { opacity: .32 } },
+  { at: '.db-furniture .db-card', look: { fill: ['#30241c', '#161110'], border: '#8e6841', radius: 6 } },
+  { at: '.db-furniture .db-card.db-paid', look: { fill: ['#162d2c', '#101919'], border: '#60867a' } },
+  { at: '.db-paid .db-cpic', look: { opacity: .72 } },
   { at: '.db-paid .db-gem', box: { display: 'none' } },
-  { at: '.db-paid .db-tag b', text: { size: 16, color: GOLD, weight: 700 } },
+  { at: '.db-paid .db-tag b', text: { size: 13, color: '#a7ecd7', weight: 700 } },
+  { at: '.db-card .db-tag', box: { padding: [1, 7] }, look: { fill: '#0c0a09', radius: 8 } },,
   { at: '.db-cpic', box: element => {
     const furniture = element.closest('.db-furniture');
     const side = furniture ? SHORT() ? 91 : innerWidth <= 600 ? 216 : 127 : SHORT() ? 64 : UPRIGHT() ? 96 : 140;
     return { width: side, height: side, maxWidth: '100%', shrink: 0 };
   }, paint: curioPicture },
   { at: '.db-cname', box: { minHeight: 13 * 1.15 * 2, width: '100%' },
-    text: { size: 13, line: 1.15, color: PALE, align: 'center' } },
+    text: { size: 13, line: 1.15, weight: 700, color: PALE, align: 'center' } },
   { at: '.db-furniture .db-cname', box: { minHeight: 18 }, text: { size: 14, weight: 700 } },
   { at: '.db-empty', box: { margin: 0 }, text: { size: 14, color: INK_DIM, align: 'center' } },
   { at: ':is(.db-pic, .db-cpic) img', box: { display: 'none' } },
@@ -167,6 +168,7 @@ const ONE: Sheet = [
   { at: '.db-pay', flex: true, box: { direction: 'column', padding: [8, 10], border: 1 },
     look: { fill: 'rgba(255,255,255,.015)', border: alpha(FRAME, 0.25), radius: 4 } },
   { at: '.db-head', flex: true, box: { direction: 'row', justify: 'between', alignItems: 'center', gap: 8 } },
+  { at: '.db-head .db-count', text: { color: GOLD, weight: 700 } },
   { at: '.db-fill', box: { padding: [2, 10] }, text: { size: 12 } },
   // (three rows of tiles tall whatever it holds, two on a short screen, scrolled past that; empty, a faint frame)
   { at: '.db-given', flex: true, scrolls: true, box: () => ({ direction: 'row', wrap: true, gap: TILE.gap,
@@ -186,6 +188,8 @@ const ONE: Sheet = [
   // (picked: a gold edge whatever its rarity, as the trade screen's)
   { at: '.db-item.picked', look: { fill: alpha(GOLD, 0.12), border: GOLD }, ring: GOLD },
   { at: '.db-icon', box: { width: 30, height: 30, shrink: 0 } },
+  { at: '.home-art', paint: curioPicture },
+  { at: '.home-art img', box: { display: 'none' } },
   { at: '.db-icon svg', picture: [30, 30] },
   // (two lines at most: `-webkit-line-clamp: 2`)
   { at: '.db-iname', box: { grow: 1, basis: 0, minWidth: 0, maxHeight: 12 * 1.15 * 2, overflow: 'hidden' },
@@ -194,7 +198,7 @@ const ONE: Sheet = [
     text: { size: 11, color: '#1a120a', whole: true } },
   { at: '.db-need', box: () => ({ margin: [6, 0, 0, 0], minHeight: 13 * (UPRIGHT() ? 1.3 * 3 : 1.2 * 2) }),
     text: () => ({ size: 13, color: '#ffb27a', align: 'start', line: UPRIGHT() ? 1.3 : undefined }) },
-  { at: '.db-need.ok', text: { color: INK_DIM } },
+  { at: '.db-need.ok', text: { color: '#afe0c1' } },
   { at: '.db-said', box: () => ({ margin: 0, minHeight: 14 * (UPRIGHT() ? 1.3 * 3 : 1.2 * 2) }),
     text: () => ({ size: 14, color: PALE, align: 'center', line: UPRIGHT() ? 1.3 : undefined }) },
   { at: '.db-furniture .db-said', box: { margin: 0, minHeight: 0 }, text: { align: 'start', line: 1.25 } },

@@ -43,6 +43,8 @@ export interface TradeNow {
   acceptOff: boolean;
   /** this game's own stash by name, sorted */
   stash: string[];
+  furniture: string[];
+  incoming: string[];
   /** the stash's items held for a trade */
   locked: number;
   /** the last word of a trade, and whether it was a trade done */
@@ -65,6 +67,7 @@ export function coopTradeStock(_lab: Lab, { tag, count, filler = 0 }: { tag: str
   const rarities = ['common', 'magic', 'rare', 'epic', 'legendary', 'ascendant', 'ultimate'] as const;
   const more = Array.from({ length: filler }, (_, i) => makeItem({ cls, rarity: rarities[i % rarities.length], ilvl: 5 + i }));
   G.profile.inventory = [...items, ...more];
+  G.profile.furnitureOrders = tag === 'Host' ? { wing: 0 } : { atlas: 0 };
   saveProfile(G.profile);
   // (drawn, as a stash banked into is: what the trade changes is then read against what was drawn before it)
   renderMenu();
@@ -92,7 +95,13 @@ export async function coopTradeAnswer(lab: Lab, { yes, by = 'click' }: { yes: bo
 /** This game puts the items named in its offer (or takes them out), each from the window's stash or offer. */
 export async function coopTradeOffer(lab: Lab, { names, by = 'click' }: { names: string[]; by?: Press }): Promise<void> {
   for (const name of names) {
-    const item = G.profile.inventory.find((it) => it.name === name);
+    const furniture = name.startsWith('furniture:');
+    const tab = required(furniture ? '#trade-furniture' : '#trade-gear');
+    if (tab.getAttribute('aria-pressed') !== 'true') {
+      await press(lab, tab, by);
+      await lab.step(3);
+    }
+    const item = furniture ? { id: name } : G.profile.inventory.find((it) => it.name === name);
     if (!item) throw new Error(`lab: no ${name} in this game's stash`);
     await press(lab, required(`#trade [data-id="${item.id}"]`), by);
     // (a finger's tap pins the item's tooltip, whose button picks it: ui/trade.ts)
@@ -148,6 +157,8 @@ export function tradeNow(): TradeNow {
     theirAccept: view?.theirAccept ?? false,
     problem: view?.problem ?? null,
     acceptOff: document.querySelector<HTMLButtonElement>('#trade-accept')?.disabled ?? false,
+    furniture: Object.keys(G.profile.furnitureOrders ?? {}).sort(),
+    incoming: view?.theirs.flatMap(it => 'design' in it ? [it.design] : []) ?? [],
     stash: G.profile.inventory.map((it) => it.name).filter((name) => NAMED.test(name)).sort(),
     locked: lootTrade?.tradeLocked.size ?? 0,
     note: note?.text ?? null,

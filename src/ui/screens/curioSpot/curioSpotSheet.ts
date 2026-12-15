@@ -169,7 +169,7 @@ const OWNED: Sheet = [
     box: (_element, list) => ({ direction: 'column', justify: 'center', alignItems: 'start', gap: 2,
       width: cardWidth(list), minWidth: 0,
       minHeight: Math.max(60, TOUCH() ? finger(44) : 0), padding: [4, 6, 4, 6 + 42 + 8], border: 1 }),
-    look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: alpha(rarityOf(element), 0.5), radius: 3 }),
+    look: (element) => ({ fill: ['#2d231b', '#171314'], border: alpha(rarityOf(element), 0.55), radius: 5 }),
     text: { color: INK, align: 'start' },
     hover: { look: { fill: 'rgba(255,231,176,.08)' } },
   },
@@ -178,7 +178,7 @@ const OWNED: Sheet = [
   { at: '.cs-item.special', look: (element) => ({ fill: 'rgba(255,255,255,.03)', border: rarityOf(element),
     radius: 3 }) },
   // (chosen: a gold edge whatever its rarity, as the buy card's pieces)
-  { at: '.cs-item.picked', look: { fill: alpha(GOLD, 0.12), border: GOLD, radius: 3 }, ring: GOLD },
+  { at: '.cs-item.picked', look: { fill: ['#543914', '#2a1b10'], border: GOLD, radius: 5 }, ring: GOLD },
   { at: '.cs-ipic', box: { position: 'absolute', inset: ['50%', 'auto', 'auto', 6], margin: [-21, 0, 0, 0],
     width: 42, height: 42 }, paint: curioPicture },
   { at: '.cs-item.special .cs-ipic', ring: (element) => rarityOf(element) },

@@ -91,6 +91,12 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   } else lines.push(`the guest adds ${guestItems[1]}: the host shows ${listed(reset[0].theirs)}, both accepts taken back`);
   if (canary) return tradeCanaries(pair, callPage, lines, problems);
 
+  await callPage(pair.host, 'coopTradeOffer', { names: ['furniture:wing'] });
+  await callPage(pair.guest, 'coopTradeOffer', { names: ['furniture:atlas'] });
+  if (!await waitFor((h, g) => h.incoming.includes('atlas') && g.incoming.includes('wing'))) {
+    throw labError('The furniture did not appear in both offers');
+  }
+  await picture('furniture');
   // --- both accept: the swap on both games ---------------------------------------------------------------
   await callPage(pair.host, 'coopTradeAccept');
   await callPage(pair.guest, 'coopTradeAccept');
@@ -99,6 +105,9 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   const traded = await waitFor((host, guest) => !host.window && !guest.window && host.done && guest.done);
   const [hostDone, guestDone] = traded ?? await now();
   lines.push(`both accept: the host's stash ${listed(hostDone.stash)}; the guest's ${listed(guestDone.stash)}`);
+  if (!sameNames(hostDone.furniture, ['atlas']) || !sameNames(guestDone.furniture, ['wing'])) {
+    problems.push('A stored design was duplicated or lost');
+  } else lines.push('Stored furniture swapped with gear on both profiles.');
   if (!traded) problems.push('the trade both accepted never ended in a trade done on both games');
   if (!sameNames(hostDone.stash, hostAfter)) problems.push(`the host's stash after the trade isn't ${listed(hostAfter)}`);
   if (!sameNames(guestDone.stash, guestAfter)) problems.push(`the guest's stash after the trade isn't ${listed(guestAfter)}`);
@@ -138,6 +147,7 @@ export async function tradeTogether(pair, callPage, lines, { canary = false, pic
   if (!dropped) problems.push('the host\'s trade window stayed open with its partner gone');
   if (!sameNames(hostLeft.stash, hostAfter)) problems.push('the host\'s stash changed with the guest gone mid-trade');
   if (!sameNames(guestLeft.stash, guestAfter)) problems.push('the guest\'s stash changed as its link went mid-trade');
+  if (!sameNames(hostLeft.furniture, ['atlas']) || !sameNames(guestLeft.furniture, ['wing'])) problems.push('Furniture changed on disconnect');
   if (hostLeft.locked || guestLeft.locked) problems.push('items stayed locked after the trade broke off');
   return problems;
 }

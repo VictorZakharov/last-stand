@@ -6,6 +6,7 @@
 // and ticked; the deal's card (the tooltip's), the bar of its value against his price. The modal is `merchant.ts`'s
 // markup, written and listened to there as before. Sizes are px of the lobby's scale. Not drawn: a name's clamp to two
 // lines, the steps' fade, the bar's gradient (a flat fill of its middle).
+import { curioPicture } from '../../curioPictureSheet';
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { FOLK_FACE, faceBox } from '../../folkFaceSheet';
 import { HELP_TEXT } from '../../helpTextSheet';
@@ -148,6 +149,8 @@ const PIECES: Sheet = [
     marks: [{ inset: [2, 5, 'auto', 'auto'], says: '✓', text: { size: 14, weight: 700, color: GOLD } }] },
   { at: '.mc-icon', box: { position: 'absolute', inset: ['50%', 'auto', 'auto', 6], margin: [-18, 0, 0, 0],
     width: 36, height: 36 } },
+  { at: '.home-art', paint: curioPicture },
+  { at: '.home-art img', box: { display: 'none' } },
   { at: '.mc-icon svg', picture: [36, 36] },
   // (two lines at most: `-webkit-line-clamp: 2`)
   { at: '.mc-name', box: { padding: [0, 12, 0, 0], maxHeight: 13 * 1.15 * 2, overflow: 'hidden' },

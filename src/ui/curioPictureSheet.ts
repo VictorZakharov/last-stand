@@ -32,13 +32,26 @@ export function curioPicture(element: Element, w: number, h: number): Painted | 
     key: `curio ${w}x${h} ${shown ? image!.src.length + image!.src.slice(-24) : making ? `making ${turn}` : 'none'}`,
     paint: (c) => {
       const well = c.createRadialGradient(w / 2, h * 0.4, 0, w / 2, h * 0.4, Math.hypot(w, h) * 0.6);
-      well.addColorStop(0, '#2a2018');
+      well.addColorStop(0, '#443225');
+      well.addColorStop(.6, '#231b17');
       well.addColorStop(1, '#120d09');
       c.fillStyle = well;
       c.beginPath();
       c.roundRect(0, 0, w, h, 3);
       c.fill();
-      if (shown) c.drawImage(image!, 0, 0, w, h);
+      if (shown) {
+        // A low elliptical shadow grounds both the furniture and curio portraits.
+        c.save();
+        c.translate(w * .5, h * .85);
+        c.scale(w * .4, h * .085);
+        const shade = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        shade.addColorStop(0, 'rgba(0,0,0,.72)');
+        shade.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = shade;
+        c.fillRect(-1, -1, 2, 2);
+        c.restore();
+        c.drawImage(image!, 0, 0, w, h);
+      }
       if (making) spinner(c, w, h, turn);
     },
   };
