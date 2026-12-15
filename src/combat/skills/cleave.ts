@@ -12,7 +12,7 @@ import { flashFree } from '../../fx/lights';
 import { lineClear } from '../../world/navigation';
 import { addShake, viewMode } from '../../core/renderer';
 import { sfx, type Heft } from '../../core/audio';
-import { clamp, rand } from '../../util';
+import { clamp, rand, smooth } from '../../util';
 import { angleBetween } from './slash';
 import type { InstantSkill, Needs } from './types';
 import { hurtProp, PROP_DAMAGE, type Prop } from '../../world/destructible';
@@ -46,7 +46,7 @@ interface Swing {
   pending?: Contact[];
   planted?: boolean;
   refit?: boolean;
-  sweep?: { side: number; start: number; phase: number; tight?: boolean };
+  sweep?: { step: Step; start: number; phase: number };
 }
 const swings = new WeakMap<object, Swing>();
 const balance = new WeakMap<Enemy, Poise>();
@@ -298,16 +298,20 @@ function stepThrough(p: Player, swing: Swing, foe: Enemy, angle: number, goal: V
     const planned = c.motion?.cut === 'reverse' && swing.side === side && c.t <= G.dt;
     const close = p.weaponStyle === 'dual' && gap < 4 && (c.fired || planned);
     const tight = close && (c.fired ? crowded(foe) : c.motion?.tight);
+    // Surrounded, turn over the planted foot. Asking for a second
+    // sidestep between bodies lifted both boots through the whole cut.
+    const radius = close ? tight ? 0 : 0.245 : p.vel.length() > 1.2 || gap > 3 ? 0 : 0.105;
     step = { foe, side, carry, tight, phase: 0, angle: 0, weight: 0, start: p.facing, arc: Math.abs(remaining),
-      sweepAt: close ? G.time : undefined, radius: close ? tight ? 0.14 : 0.245 : p.vel.length() > 1.2 || gap > 3 ? 0 : 0.105 };
+      sweepAt: close ? G.time : undefined, radius };
   }
   if (!step || G.dt <= 0) return false;
   // Don't switch shoulders at the antipode when the first step itself
   // moves the target across the seam.
-  if (step.radius && remaining * step.side < -2.75) remaining += step.side * Math.PI * 2;
+  const pivoting = step.radius > 0 || step.sweepAt !== undefined;
+  if (pivoting && remaining * step.side < -2.75) remaining += step.side * Math.PI * 2;
   // On a run, measure the turn without advancing locomotion a frame
   // early. The windup tracks the target after movement in pivot().
-  if (step.radius || c.fired) rotateInto(p, remaining, G.dt);
+  if (pivoting || c.fired) rotateInto(p, remaining, G.dt);
   const swept = (p.facing - step.start) * step.side;
   step.phase = clamp(swept / step.arc, 0, 1);
   step.angle = swept;
@@ -354,9 +358,10 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   } else if (!foe?.alive || (!swing.steered && angleBetween(aim, bearing(p, foe.pos)) > STEP_CONE)) {
     foe = ahead(p, aim, def.range + def.combo.cuts[c.form ?? OPEN].step);
     if (foe !== swing.foe) {
+      // Only refit the approach. The two hands are already in this
+      // turn, even if the pointer passes between two neighbours.
       swing.track = undefined;
       swing.refit = c.motion?.style === 'dual';
-      swing.sweep = undefined;
     }
     swing.foe = foe;
     swing.steered = false;
@@ -621,13 +626,23 @@ const skill: InstantSkill = {
           const phase = Math.min(0.48, (G.time - step.sweepAt) / 0.4);
           if (c.fired) action.cleave.sweep = { side: step.side, t: phase, tight: step.tight };
           else if (swing.foe === step.foe && swing.side === step.side && c.form !== DRIVE) {
-            swing.sweep ??= { side: step.side, start: c.t, phase, tight: step.tight };
+            swing.sweep ??= { step, start: c.t, phase };
             action.cleave.next = turnTo(player, bearing(player, step.foe.pos));
           }
         }
         if (!action.cleave.sweep && swing?.sweep) {
-          const { side, start, phase } = swing.sweep;
-          action.cleave.sweep = { side, tight: swing.sweep.tight, t: sweepTime(c.t, start, phase, c.fireAt, c.dur) };
+          const { step: planted, start, phase } = swing.sweep;
+          const { side, tight } = planted;
+          const t = sweepTime(c.t, start, phase, c.fireAt, c.dur);
+          action.cleave.sweep = { side, tight, t };
+          // Steering can leave this foot behind mid-turn. Carry the pose
+          // round with the actual facing, without steering at the old foe.
+          if (!step && planted.weight > 0 && t < 1) {
+            const angle = (player.facing - planted.start) * side;
+            const progress = clamp(angle / planted.arc, planted.phase, 1);
+            const weight = Math.sin(Math.PI * progress) ** 2 * (1 - smooth(clamp((t - 0.6) / 0.4, 0, 1)));
+            action.cleave.pivot = { side, carry: planted.carry, weight, phase: progress, angle };
+          }
         }
         if (!c.fired && !c.replay && c.t >= c.fireAt) {
           // Check the striking hand alone in a pair. Freezing both

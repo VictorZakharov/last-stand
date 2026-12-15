@@ -7,10 +7,10 @@ import { screenShakeOn, setScreenShake } from '../../../src/core/screenShake';
 import { G } from '../../../src/state';
 import { Poise, Recoil } from '../../../src/entities/impact';
 import { SwingPath } from '../../../src/combat/swingPath';
-import { POISE } from '../../../src/data/balance';
+import { CAMERA, POISE } from '../../../src/data/balance';
 import { time } from '../../../src/dev/index';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
-import { render, showOverlays, showPanels } from '../../../src/core/renderer';
+import { render, setZoom, settleCamera, showOverlays, showPanels } from '../../../src/core/renderer';
 import type { CleaveOptions } from './cleave';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi';
@@ -21,7 +21,8 @@ import { playInto } from '../../../src/core/audio';
 import { wavBytes } from './soundMeasure';
 import { breaches, measureBody } from '../../../src/entities/models/anatomy';
 import { ContactReview } from './cleaveContacts';
-import { CleaveInputs } from './cleaveInputs';
+import { trackDrive } from './cleaveDrive';
+import { aimInView, CleaveInputs } from './cleaveInputs';
 import { drawnHand } from './range';
 import { strikingParts } from './cleaveTurns';
 
@@ -51,6 +52,7 @@ function turnContinuity(trace: Vec3[][], hits: number[], incoming: number[], fac
           + coords(trace[frame + factor][i].clone().sub(at)) + ' cm' : '';
       return names[i] + ' ' + cm.toFixed(1) + 'cm at ' + frame + 'f' + velocities;
     }).join(', '),
+    worst: errors.reduce((a, b) => a.cm > b.cm ? a : b).frame,
     fault: errors.some(({ cm }, i) => cm > (i < 2 ? 3 : 6)),
   };
 }
@@ -77,7 +79,7 @@ export function capture(lab: Lab, eye: Vec3, focus: Vec3, index: number, control
     c.updateMatrixWorld();
     render();
     const frame = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
-    controls.paint(frame);
+    controls.paint(frame, gameview);
     return { label: String(index).padStart(4, '0'), notes: [], tiles: [
       { view: 'fight', width: frame.width, height: frame.height, png: frame.toDataURL('image/jpeg', 0.96) },
     ] };
@@ -135,8 +137,14 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const heavy = weapon === 'Maul' || mace;
   if (!dual && !heavy && weapon !== 'Greataxe') throw new Error('lab: choose Sword, Greataxe, Mace or Maul');
   const factor = options.quarter ? 4 : 1;
-  await lab.showOn({ width: options.quarter ? 960 : 1600, height: options.quarter ? 540 : 900, ratio: 1 });
-  await lab.setup({ gear: dual ? 'dual' : mace ? 'oneHanded' : 'twoHanded', weapon, wear: ['chest', 'hands'], rarity: 'legendary', yaw: 0 });
+  const width = options.quarter ? options.gameview ? 1280 : 960 : 1600;
+  await lab.showOn({ width, height: width * 9 / 16, ratio: 1 });
+  // Look across the exchange. At full zoom a foe between the camera
+  // and the Warrior covered his hands and disappeared under the keys.
+  const reversal = options.turns && dual && !options.receive;
+  const cameraYaw = reversal ? Math.PI / 4 : 0;
+  await lab.setup({ gear: dual ? 'dual' : mace ? 'oneHanded' : 'twoHanded', weapon,
+    wear: ['chest', 'hands'], rarity: 'legendary', yaw: cameraYaw });
   const space = { long: 15, wide: 5 };
   const lane = clearLane([12, 14], 0, space);
   if (!laneClear(lane.at, lane.facing, space)) throw new Error('lab: showcase lane obstructed');
@@ -144,8 +152,12 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const at = (z: number, x: number) => new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(forward, z).addScaledVector(left, x);
   const hero = lab.player;
   hero.place(at(5, 0), lane.facing);
+  if (options.gameview) {
+    setZoom(CAMERA.minZoom);
+    settleCamera(hero.pos);
+  }
   bindKnown('cleave');
-  const reversal = options.turns && dual && !options.receive;
+  const drive = reversal ? trackDrive(lab, factor) : undefined;
   const review = dual ? new ContactReview() : undefined;
   let lastPaid = hero.casting;
   let previousYaw = hero.facing, turned = 0;
@@ -191,12 +203,14 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   const controls = new CleaveInputs(weapon, options.quarter);
   const hands = { L: drawnHand(lab.joints.handL), R: drawnHand(lab.joints.handR) };
   const aim = foes[0].pos.clone();
-  // Movement is in the player's top-down view at yaw zero. The spectator
-  // camera moves independently and has no effect on steering.
-  const keysFor = (v: Vec3) => [
-    ...(Math.abs(v.x) > 0.38 ? [v.x > 0 ? 'd' : 'a'] : []),
-    ...(Math.abs(v.z) > 0.38 ? [v.z > 0 ? 's' : 'w'] : []),
-  ];
+  // Project the same run onto the player's keys, even when filming
+  // from the independent spectator camera.
+  const screen = waysOf(cameraYaw);
+  const keysFor = (v: Vec3) => {
+    const x = v.dot(screen.left), z = v.dot(screen.forward);
+    return [...(Math.abs(x) > 0.38 ? [x > 0 ? 'd' : 'a'] : []),
+      ...(Math.abs(z) > 0.38 ? [z > 0 ? 's' : 'w'] : [])];
+  };
   const run = keysFor(forward), strafe = keysFor(left);
   let victim = foes[0];
   let queued = hero.casting, tap = -20;
@@ -227,7 +241,8 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       tap = i;
       queued = c;
     }
-    const input = { aim, m0: living.length > 0 && (dual || heavy ? i >= 9 * factor : i - tap < 9 * factor), keys };
+    const point = options.gameview ? aimInView(hero.pos, aim) : aim;
+    const input = { aim: point, m0: living.length > 0 && (dual || heavy ? i >= 9 * factor : i - tap < 9 * factor), keys };
     const start = c?.t ?? 0;
     if (options.receive) {
       const f = foes[0];
@@ -235,8 +250,14 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
       input.m0 = held && f.alive;
       if (hurt < 0) beforeHead = heroHead();
     }
-    await lab.step(1, () => input);
+    const restore = drive?.observe();
+    try {
+      await lab.step(1, () => input);
+    } finally {
+      restore?.();
+    }
     observe?.(i, options.canary);
+    drive?.sample();
     if (reversal) {
       if (hero.life < beforeLife) incoming.push(i);
       const { hips, head, handL, handR } = lab.joints;
@@ -262,7 +283,10 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
     if (!active || c !== active) wind.length = 0;
     const contact = foes.some((f, n) => f.life < lives[n]);
     const first = contact && lastPaid !== active;
-    if (first) lastPaid = active;
+    if (first) {
+      lastPaid = active;
+      if (active?.motion) drive?.contact(active.motion.side, options.canary);
+    }
     if (active?.motion && (first || !active.fired || (!dual && start < active.fireAt))) {
       const blade = strikingParts(lab)[dual && active.motion.side < 0 ? 1 : 0];
       if (blade) {
@@ -422,6 +446,11 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   });
   if (mace && options.canary && (coupled(0, 0) || coupled(0.1, 0.4))) problems.push('missed late or sliding hit');
   if (heavy && options.canary && (caught(0, -0.5, 0.1) || caught(0, 0, 0))) problems.push('missed pass-through or absent recoil');
+  if (drive) {
+    report.push('support / early hip turn / hip travel / shoulder travel ' + drive.rows.join(', '));
+    if (drive.rows.length !== hits.length) problems.push('unmeasured strike');
+    problems.push(...drive.faults);
+  }
   if (review) {
     report.push(review.report());
     problems.push(...review.faults);
@@ -432,7 +461,7 @@ async function fight(lab: Lab, options: CleaveOptions, end: number, advance: (i:
   if (reversal && hits.length >= 6) {
     const flow = turnContinuity(trace, hits, incoming, factor);
     report.push('turn midpoint error ' + flow.text + ', received hits at ' + incoming.join('/') + 'f');
-    if (flow.fault) problems.push('abrupt turn ' + flow.text);
+    if (flow.fault) problems.push('abrupt turn ' + flow.text + ' ' + drive?.around(flow.worst));
     if (options.canary) {
       const i = hits[1] + 7 * factor;
       const broken = trace.slice();

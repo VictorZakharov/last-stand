@@ -2,10 +2,30 @@
 // project that same point into the shot, never reuse the player camera's
 // screen coordinates. Edges and hold times come from every simulation step.
 import type { Frame, Lab } from './lab';
+import { input } from '../../../src/core/input';
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi';
 
 const gold = '#ffc36a', ink = '#0a0e15', white = '#fff7e9';
+
+/** Point along the same line when a foe has yet to enter the close
+ *  view. Send the game a reachable mouse position before it takes input. */
+export function aimInView(origin: Vec3, aim: Vec3): Vec3 {
+  const p = aim.clone();
+  const fits = () => {
+    p.project(G.camera);
+    return Math.abs(p.x) <= 0.94 && p.y >= -0.87 && p.y <= 0.67;
+  };
+  if (fits()) return aim;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 10; i++) {
+    const t = (lo + hi) * 0.5;
+    p.copy(origin).lerp(aim, t);
+    if (fits()) lo = t;
+    else hi = t;
+  }
+  return p.copy(origin).lerp(aim, lo);
+}
 
 export class CleaveInputs {
   private held = -1;
@@ -45,11 +65,14 @@ export class CleaveInputs {
     }
   }
 
-  paint(canvas: HTMLCanvasElement): void {
+  paint(canvas: HTMLCanvasElement, gameview = false): void {
     const ctx = canvas.getContext('2d')!, { at, held, up } = this;
     const pressed = held >= 0, age = at - (pressed ? held : up);
     const p = this.aim.clone().project(G.camera);
-    const x = (1 + p.x) * 800, y = (1 - p.y) * 450;
+    // The camera follows after taking the mouse. In play show the
+    // coordinates it actually received, even during a fast reversal.
+    const x = gameview ? input.mouse.x * 1600 / innerWidth : (1 + p.x) * 800;
+    const y = gameview ? input.mouse.y * 900 / innerHeight : (1 - p.y) * 450;
     ctx.save();
     ctx.scale(canvas.width / 1600, canvas.height / 900);
     const box = (x: number, y: number, w: number, h: number, color: string, border: string, r = 6) => {
@@ -83,6 +106,8 @@ export class CleaveInputs {
     ctx.lineTo(19, 37); ctx.lineTo(25, 34); ctx.lineTo(18, 21); ctx.lineTo(30, 20); ctx.closePath();
     ctx.fillStyle = accent; ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
     ctx.restore();
+    // In the closest gameplay view the near boot reaches the bottom edge.
+    if (gameview) ctx.translate(0, -740);
     box(202, 764, 1196, 112, '#090e17ef', '#ac946455', 14);
     label(this.quarter ? 'RENDING CLEAVE    0.25×' : 'RENDING CLEAVE', 235, 809, 16, gold);
     label(this.weapon === 'Sword' ? 'Dual swords' : this.weapon, 233, 848, 31);

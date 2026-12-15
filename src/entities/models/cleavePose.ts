@@ -149,31 +149,49 @@ export class CutRoll {
   }
 }
 
-// A six-beat phrase. Contact at 1, 3 and 5. Neither the hands nor the
-// trunk have a key on the cast boundaries. The hips turn first, then the
-// shoulders. The other hand is already gathering as the lead comes across.
-// time, turn, bank, bend, sink, then x/y/z, yaw and pitch for each fist.
+// One six-beat phrase. Neither a hand nor the torso stops at a cast
+// boundary. Start the return under the descending shoulder of the
+// opener. Keep the low leg loaded until the other shoulder comes through.
+// time, rib turn, bank, bend, sink, then x/y/z, yaw and pitch for each fist.
 const weave = [
-  [0.46, -0.43,  0.03, 0.07, 0.04,  -0.44,  0.12, 0.33, -0.72,  0.56,   0.23, -0.24, 0.39, -0.42, -0.14],
-  [0.65, -0.37,  0.12, 0.10, 0.05,  -0.43,  0.22, 0.41, -0.92,  0.78,   0.31, -0.25, 0.33,  0.05, -0.28],
-  [1,     0.07,  0.25, 0.17, 0.08,  -0.18, -0.02, 0.57,  0.07,  0.31,   0.47, -0.18, 0.22,  0.86, -0.05],
-  [1.42,  0.50,  0.19, 0.21, 0.11,   0.04, -0.25, 0.43,  0.96, -0.18,   0.54, -0.13, 0.17,  1.36,  0.12],
-  [1.72,  0.59,  0.11, 0.19, 0.10,  -0.04, -0.27, 0.36,  0.70, -0.25,   0.55, -0.17, 0.21,  1.44,  0.05],
-  [2.42,  0.39,  0.04, 0.13, 0.07,  -0.25, -0.20, 0.33,  0.12, -0.08,   0.48, -0.30, 0.36,  1.04, -0.30],
-  [2.68,  0.27,  0.08, 0.12, 0.06,  -0.37, -0.13, 0.29, -0.33,  0.11,   0.41, -0.27, 0.45,  0.78, -0.21],
-  [3,    -0.08,  0.20, 0.10, 0.05,  -0.51,  0.03, 0.25, -1.13,  0.55,   0.17, -0.10, 0.57, -0.08,  0.24],
-  [3.43, -0.50,  0.13, 0.04, 0.03,  -0.49,  0.19, 0.29, -1.24,  0.92,  -0.02,  0.16, 0.48, -0.89,  0.79],
-  [3.68, -0.57,  0.03, 0.02, 0.02,  -0.45,  0.26, 0.33, -1.09,  1.09,   0.01,  0.23, 0.41, -0.62,  1.17],
-  [4.42, -0.28, -0.07,-0.05, 0.01,  -0.39,  0.38, 0.34, -0.67,  1.13,   0.35,  0.30, 0.33,  0.49,  1.16],
-  [4.69, -0.17, -0.02, 0.01, 0.02,  -0.35,  0.36, 0.42, -0.52,  0.96,   0.43,  0.26, 0.34,  0.68,  0.89],
-  [5,     0.04,  0.09, 0.19, 0.08,  -0.14,  0.11, 0.58,  0.07,  0.31,   0.24,  0.07, 0.48,  0.22,  0.47],
-  [5.28,  0.12,  0.14, 0.25, 0.12,   0.01, -0.12, 0.49,  0.50, -0.12,   0.09, -0.29, 0.33, -0.74, -0.24],
-  [5.56,  0.01,  0.12, 0.22, 0.10,  -0.11, -0.14, 0.39,  0.24, -0.08,   0.11, -0.34, 0.30, -0.86, -0.39],
-  [5.94, -0.15,  0.06, 0.15, 0.08,  -0.23, -0.06, 0.35, -0.14,  0.15,   0.18, -0.30, 0.35, -0.72, -0.29],
+  [0.46, -0.40,  0.03, 0.07, 0.10,  -0.44,  0.12, 0.33, -0.64,  0.55,   0.23, -0.21, 0.43, -0.43, -0.11],
+  [0.63, -0.36,  0.07, 0.10, 0.12,  -0.46,  0.24, 0.35, -0.79,  0.77,   0.31, -0.22, 0.33,  0.09, -0.24],
+  [1,     0.07,  0.24, 0.24, 0.12,  -0.18,  0.01, 0.57,  0.01,  0.36,   0.47, -0.15, 0.19,  0.86, -0.05],
+  [1.42,  0.55,  0.23, 0.28, 0.15,  0.04, -0.25, 0.43,  0.96, -0.18,   0.54, -0.13, 0.17,  1.36,  0.12],
+  [1.72,  0.60,  0.15, 0.24, 0.16,  -0.06, -0.26, 0.36,  0.59, -0.24,   0.55, -0.17, 0.21,  1.44,  0.05],
+  [2.42,  0.51,  0.05, 0.16, 0.19,  -0.25, -0.20, 0.33,  0.10, -0.08,   0.46, -0.34, 0.28,  1.04, -0.32],
+  [2.68,  0.34,  0.04, 0.17, 0.16,  -0.34, -0.15, 0.32, -0.15,  0.04,   0.41, -0.28, 0.41,  0.69, -0.22],
+  [3,    -0.07,  0.16, 0.21, 0.10,  -0.51,  0.03, 0.23, -1.13,  0.55,   0.16, -0.06, 0.57, -0.02,  0.32],
+  [3.45, -0.46,  0.12, 0.13, 0.06,  -0.49,  0.19, 0.29, -1.24,  0.92,   0.01,  0.13, 0.51, -0.81,  0.79],
+  [3.70, -0.57,  0.03, 0.06, 0.05,  -0.45,  0.26, 0.33, -1.09,  1.09,   0.01,  0.22, 0.43, -0.67,  1.08],
+  [4.42, -0.40, -0.09,-0.06, 0.03,  -0.39,  0.38, 0.34, -0.67,  1.13,   0.35,  0.30, 0.33,  0.49,  1.16],
+  [4.69, -0.28, -0.02, 0.02, 0.06,  -0.35,  0.36, 0.42, -0.52,  0.96,   0.43,  0.26, 0.34,  0.68,  0.89],
+  [5,     0.04,  0.09, 0.23, 0.15,  -0.14,  0.13, 0.58,  0.05,  0.35,   0.24,  0.07, 0.48,  0.22,  0.47],
+  [5.28,  0.12,  0.14, 0.32, 0.22,   0.01, -0.12, 0.49,  0.50, -0.12,   0.09, -0.29, 0.33, -0.74, -0.24],
+  [5.56,  0.01,  0.12, 0.26, 0.17,  -0.11, -0.14, 0.39,  0.24, -0.08,   0.11, -0.34, 0.30, -0.86, -0.39],
+  [5.94, -0.15,  0.06, 0.15, 0.10,  -0.23, -0.06, 0.35, -0.14,  0.15,   0.18, -0.30, 0.35, -0.72, -0.29],
 ];
-const cycle = [...weave.slice(-2).map(([t, ...p]) => [t - 6, ...p]), ...weave,
-  ...weave.slice(0, 2).map(([t, ...p]) => [t + 6, ...p])];
-const tracks: Keys[] = weave[0].slice(1).map((_, i) => cycle.map(row => [row[0], row[i + 1]] as const));
+// Repeat the neighbouring keys as well so the tangent matches where
+// the crossing release hands off to the next opener.
+const cyclic = (keys: Keys): Keys => [
+  ...keys.slice(-2).map(([t, v]) => [t - 6, v] as const), ...keys,
+  ...keys.slice(0, 2).map(([t, v]) => [t + 6, v] as const),
+];
+const tracks = weave[0].slice(1).map((_, i) => cyclic(weave.map(row => [row[0], row[i + 1]])));
+
+// The belt changes direction while the chest is still winding up.
+// Fore/aft travel is independent of spine bend. Tying the two together
+// made the hips retreat as he rose, cancelling the second shoulder.
+const belt = cyclic([
+  [0.40, -0.14], [0.66, -0.04], [1, 0.17], [1.57, 0.24],
+  [2.17, 0.18], [2.65, -0.03], [3, -0.17], [3.55, -0.23],
+  [4.18, -0.15], [4.61, -0.06], [5, 0.12], [5.55, 0.02],
+]);
+const depth = cyclic([
+  [0.26, -0.03], [0.66, 0.07], [1.12, 0.16],
+  [2.26, 0.02], [2.76, 0.10], [3.14, 0.16],
+  [4.38, 0], [4.82, 0.10], [5.21, 0.16],
+]);
 
 // A sweep or a reversal has two passes on different planes. The high
 // hand clears the shoulder first. The low hand unfolds underneath it
@@ -211,10 +229,10 @@ const closeTurn = [
   [0,     0.43,  0.10, 0.08, 0.06,  -0.13, 0.19, 0.43,  0.47, 0.91,   0.46, 0.16, 0.26,  1.06, 0.85],
   [0.24,  0.30,  0.12, 0.08, 0.07,  -0.13, 0.28, 0.42,  0.43, 1.14,   0.32,-0.03, 0.29,  0.47, 0.29],
   [0.48, -0.06,  0.17, 0.06, 0.10,  -0.20, 0.36, 0.33, -0.29, 1.42,   0.12,-0.19, 0.42, -0.54,-0.24],
-  [0.70, -0.47,  0.14, 0.11, 0.13,  -0.37, 0.30, 0.32, -1.08, 0.98,   0.08,-0.27, 0.42, -0.88,-0.36],
-  [0.86, -0.35,  0.06, 0.18, 0.15,  -0.43, 0.14, 0.44, -0.78, 0.64,   0.14,-0.29, 0.41, -0.58,-0.29],
-  [1,     0.06, -0.03, 0.24, 0.17,  -0.14,-0.04, 0.59,  0.06, 0.25,   0.30,-0.24, 0.33,  0.05,-0.16],
-  [1.24,  0.44, -0.10, 0.26, 0.15,   0.03,-0.23, 0.44,  0.85,-0.15,   0.44,-0.09, 0.33,  0.55, 0.22],
+  [0.70, -0.50,  0.14, 0.06, 0.13,  -0.37, 0.30, 0.32, -1.08, 0.98,   0.08,-0.27, 0.42, -0.88,-0.36],
+  [0.86, -0.33,  0.06, 0.19, 0.15,  -0.43, 0.14, 0.44, -0.78, 0.64,   0.14,-0.29, 0.41, -0.58,-0.29],
+  [1,     0.06, -0.03, 0.28, 0.17,  -0.14,-0.04, 0.59,  0.06, 0.25,   0.30,-0.24, 0.33,  0.05,-0.16],
+  [1.24,  0.44, -0.10, 0.29, 0.15,   0.03,-0.23, 0.44,  0.85,-0.15,   0.44,-0.09, 0.33,  0.55, 0.22],
   [1.56,  0.51, -0.04, 0.20, 0.12,  -0.06,-0.25, 0.35,  0.83,-0.24,   0.49, 0.12, 0.23,  1.12, 0.58],
 ];
 const close: Keys[] = tracks.map((_, i) => closeTurn.map(row => [row[0], row[i + 1]] as const));
@@ -246,7 +264,7 @@ export class PairedCut {
     if (this.ready && this.recovering) {
       lag = 0.031 * (u === undefined ? 1 - ease(frame.beat, 0, 0.68) : ease(u, 1, 1.23));
     } else if (this.ready && u !== undefined) {
-      lag = 0.021 * (1 - ease(u, 0.44, 0.91)) * ease(u, 0, 0.1);
+      lag = 0.021 * (1 - ease(u, 0.44, 0.91)) * ease(u, 0, 0.11);
     }
     const k = lag > 0 ? Math.exp(-dt / lag) : 0;
     const { target, carry } = this;
@@ -288,11 +306,11 @@ export class PairedCut {
     const { beat, move } = frame;
     const wide = move.cut === 'wheel' || move.cut === 'reverse';
     const cross = start === 4;
-    // The rising return comes out of a low outside step. In a crossing
-    // finish he opens his chest, then drops through the middle.
-    const load = ease(beat, 0.12, 0.68) * (1 - ease(beat, 0.68, 1.18));
+    // Draw up on the approach. A fist held forward until the last
+    // stride put the tip on the foe's silhouette before the cut began.
+    // Linked blows already have their own preparation in the release.
+    const high = !move.from && !wide && !cross ? frame.enter * (1 - ease(beat, 0.38, 1)) : 0;
     const counter = ease(beat, 0.54, 1.06) * (1 - ease(beat, 1.06, 1.56));
-    const coil = wide ? 0 : cross ? -0.32 * load : start === 2 ? 0.23 * load : -0.17 * load;
     const turning = wide ? ease(beat, 0, 0.58) * (1 - ease(beat, 1.38, 2)) : 0;
     const arc = turning * move.side;
     const travel = speed * frame.enter * (1 - frame.drive);
@@ -304,31 +322,32 @@ export class PairedCut {
     const pass = frame.sweep, u = pass?.t ?? 0, way = pass?.side ?? 1;
     const path = pass?.tight ? close : low;
     const blend = ease(u, 0, 0.38) * (1 - ease(u, 1.04, 1.7));
-    const yaw = (lead: number) => {
-      const normal = (1 - turning) * sign * at(0, beat + lead, 0, mirror) * 1.08
-        + arc * curve(sweep[0], beat + lead);
-      return blend ? lerp(normal, way * curve(path[0], u + 0.4 * lead), blend) : normal;
+    const transfer = (keys: Keys, flip = 1) => {
+      const target = curve(keys, start + beat);
+      return weight === 1 ? target : lerp(flip * curve(keys, from + beat), target, weight);
     };
-    const hip = yaw(0.14) * 0.31 * (1 - speed * 0.6), shoulder = yaw(0.045) * 0.69;
+    const brace = 1 - speed * 0.65;
+    const hip = lerp(lerp(sign * transfer(belt, mirror), move.side * curve(sweep[0], beat + 0.22) * 0.34, turning),
+      way * curve(path[0], u + 0.12) * 0.4, blend) * (1 - speed * 0.45);
+    const shoulder = lerp((1 - turning) * sign * at(0, beat, 0, mirror) * 0.85
+      + arc * curve(sweep[0], beat) * 0.73, way * curve(path[0], u) * 0.81, blend);
     const bank = lerp((1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat),
       way * curve(path[1], u), blend);
     const bend = lerp(lerp(at(2, beat), curve(sweep[2], beat), turning), curve(path[2], u), blend);
-    const brace = 1 - speed * 0.65;
-    j.hips.rotation.y += hip + sign * coil * 0.28 * brace;
+    j.hips.rotation.y += hip;
     j.spine.rotation.y += shoulder * 0.34;
-    j.chest.rotation.y += shoulder * 0.66 + sign * coil * 0.72;
+    j.chest.rotation.y += shoulder * 0.66 - sign * high * 0.14;
     j.spine.rotation.x += bend;
     j.chest.rotation.z += bank;
-    j.neck.rotation.y -= 0.73 * (hip + shoulder + sign * coil);
+    j.neck.rotation.y -= 0.73 * (hip + shoulder - sign * high * 0.14);
     j.neck.rotation.x -= bend * 0.6;
-    // Let the shoulders finish across the body while the belt settles
-    // over the new support. Following the full fan here threw the hips
-    // sideways just as the next arm started to rise.
-    const shift = 0.21 - 0.13 * ease(u, 0.93, 1.35) * (1 - ease(u, 1.62, 2));
-    j.body.position.x += (yaw(0.1) * shift + sign * coil * 0.34) * brace;
-    const sink = cross ? 0.08 * counter : start === 2 ? 0.085 * load : 0;
-    j.body.position.y -= lerp((lerp(at(3, beat) * 1.18, curve(sweep[3], beat), turning) + sink) * brace, curve(path[3], u), blend);
-    j.body.position.z += bend * lerp(0.78 * brace, 0.34, blend);
+    // Cross the stance before the hand. Through a pivot the leg solver
+    // takes the weight over the support foot, then yields to the new step.
+    const reach = lerp(transfer(depth), curve(sweep[2], beat) * 0.62, turning);
+    const step = ease(u, 0.59, 1.04) * (1 - ease(u, 1.06, 1.65));
+    j.body.position.x += (0.40 * hip + 0.09 * shoulder) * brace;
+    j.body.position.y -= lerp(lerp(at(3, beat), curve(sweep[3], beat), turning) * brace, curve(path[3], u), blend);
+    j.body.position.z += lerp(reach * brace, 0.05 + 0.09 * step, blend);
     const hand = (grip: CutGrip, arm: number, base?: string) => {
       const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
       const lead = arm === -move.side;
@@ -357,10 +376,12 @@ export class PairedCut {
       // On a quarter turn the old opponent is still beside him. Carry
       // the outside hand through that lane before it crosses the new one.
       const around = lead && move.cut === 'wheel' ? ease(beat, 0.46, 0.73) * (1 - ease(beat, 0.76, 1)) : 0;
-      grip.set(part(0, true) + arm * 0.1 * around + arm * (0.17 * open + 0.07 * Math.abs(wheel)),
-        part(1) - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift, part(2) - open * 0.13 + 0.08 * swing,
-        part(3, true) + arm * (0.24 * around + open * 0.78 + 0.49 * Math.abs(wheel)),
-        part(4) - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.85 : 0.04) + 0.74 * wheel + lift,
+      const draw = lead ? high : 0;
+      grip.set(part(0, true) + arm * 0.1 * around + arm * (0.15 * open + 0.07 * Math.abs(wheel)),
+        part(1) - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift + 0.24 * draw,
+        part(2) - open * 0.13 + 0.08 * swing - 0.14 * draw,
+        part(3, true) + arm * (0.32 * draw + 0.24 * around + open * 0.62 + 0.49 * Math.abs(wheel)),
+        part(4) + 0.54 * draw - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.68 : 0.04) + 0.74 * wheel + lift,
         -arm * 0.54, arm);
     };
     hand(right, -1, weapon);
