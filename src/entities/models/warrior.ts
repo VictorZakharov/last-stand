@@ -1366,6 +1366,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   let cutT = -9, cutFeet = CUT_LEFT;
   const cutR = new CutGrip(), cutL = new CutGrip();
   const paired = new PairedCut();
+  if (import.meta.env.DEV) root.userData.paired = paired;
   let pairEnd: ActionState | null = null;
   let wasPair = false;
   const rollR = new CutRoll(), rollL = new CutRoll();
@@ -3187,6 +3188,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (the weapons in his hands are swung through a strike and its follow-through, for the trail they leave)
     struck.length = 0;
     const pair = a?.cleave?.move.style === 'dual';
+    const swords = pair && !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
+    if (!swords) paired.dynamics?.coast(dt, !!st.flinch?.heavy);
     bladeR.trail = pair ? 1 : 0;
     bladeL.trail = pair ? -1 : 0;
     if (a && STRIKES.has(a.name)) {
@@ -3212,7 +3215,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // flicked the axe off the shoulder into its raise, its tip's way turning 37 cm in a frame)
     // (a fist's move fades in fast: its punch was 0.24 s, less with Frenzy, and faded in over 0.14 s from arms hanging,
     // both arms were half raised and reaching at its blow, the guard nowhere, an adversarial review's "zombie")
-    const fadeIn = raw?.cleave?.move.style === 'dual' ? 0.065
+    const fadeIn = swords ? 0.104 : raw?.cleave?.move.style === 'dual' ? 0.065
       : raw?.cleave && held?.group.name === 'Mace' ? 0.082
       : !raw ? 0.14 : chain && alternates(raw.name) ? 0.08 : shouldered > 0.5 ? OFF_SHOULDER : FISTED.has(raw.name) ? FIST_IN : 0.14;
     if (began && pair && raw.cleave) paired.begin(raw.cleave, wasPair);
@@ -3289,7 +3292,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     if (a) {
       const k = a.name === 'chop' && two ? Math.min(a.t, chopStuck) : a.t;
       if (a.cleave && !fp) {
-        cleavePose(j, a.cleave, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
+        const intent = swords ? paired.plan(a.cleave, move) : a.cleave;
+        cleavePose(j, intent, move, st.phase, cutR, cutL, paired, held?.group.name, offHeld?.group.name);
         if (!a.cleave.sweep) {
           cutR.gather(pivotSpin, a.cleave.beat, two);
           if (offHeld) cutL.gather(pivotSpin, a.cleave.beat, false);
@@ -3298,7 +3302,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
           cutR.turn(a.cleave.pivot, -1, a.cleave.move.style, held?.group.name);
           if (offHeld) cutL.turn(a.cleave.pivot, 1, a.cleave.move.style, offHeld.group.name);
         }
-        if (pair) paired.follow(j, a.cleave, cutR, cutL, dt);
+        if (swords) {
+          paired.drive(j, a.cleave, cutR, cutL, dt, legs, st.flinch?.age, support, pivotLoad);
+        } else if (pair) paired.follow(j, a.cleave, cutR, cutL, dt);
         if (a.name === 'chop' || a.cleave.move.style === 'maul') {
           stop = 1;
           strikeOn = null;
@@ -4026,21 +4032,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       if (pivoting) {
         j.chest.rotation.y += 0.17 * gaze - 0.07 * pivotSpin;
         j.spine.rotation.y += 0.08 * gaze;
-        j.hips.rotation.y -= 0.13 * pivotSpin;
+        if (!swords) j.hips.rotation.y -= 0.13 * pivotSpin;
         j.spine.rotation.z -= 0.075 * pivotSpin;
       } else gaze = pivotSpin = 0;
       const load = pivoting ? ramp(Math.abs(turned) / Math.max(dt, 0.001), 2, 8) * (1 - ramp(move, 0, 0.5)) : 0;
       pivotLoad = pivoting ? damp(pivotLoad, load, load > pivotLoad ? 22 : 13, dt) : 0;
       const planted = Number(legs.feet[0].state === 'plant') - Number(legs.feet[1].state === 'plant');
       support = damp(support, planted, 16, dt);
-      if (pivotLoad > 0.01) {
+      if (!swords && pivotLoad > 0.01) {
         j.body.position.x = lerp(j.body.position.x, support * 0.06, pivotLoad);
         j.body.position.z *= 1 - pivotLoad;
         j.body.position.y -= 0.085 * pivotLoad;
         j.spine.rotation.x += 0.12 * pivotLoad;
       }
       const step = raw?.cleave?.pivot;
-      if (step) {
+      if (step && !swords) {
         // The belt passes the ribs halfway round. Sit over the loaded
         // boot, then extend into the first stride as the chest catches up.
         const { side, phase, weight } = step;
@@ -4097,7 +4103,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       legs.rooted = bare && a?.name === 'punch';
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
       groundFeet(j, 0.07);
-      if (pivoting && ROM_ON && IK) pushThrough();
+      if (pivoting && ROM_ON && IK) {
+        pushThrough();
+        if (swords) {
+          // A bent leg swivels about the boot, not the thigh axis.
+          // Resolve the residual twist without moving the ankle.
+          unwind(j.thighL, j.kneeL, j.ankleL);
+          unwind(j.thighR, j.kneeR, j.ankleR);
+        }
+      }
       if (pickKeyed && body.legs > 0) {
         openKnee(j.thighL, j.kneeL, j.ankleL, 1, body.legs);
         openKnee(j.thighR, j.kneeR, j.ankleR, -1, body.legs);
@@ -4880,7 +4894,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
     reset: () => { legs.reset(); fade.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
-      pairEnd = null; wasPair = false;
+      pairEnd = null; wasPair = false; paired.dynamics?.reset();
       rollR.reset(); rollL.reset(); mountAll();
     },
     // through the eyes the fur at the elbows passes right by the camera: a ring of spikes filling the view

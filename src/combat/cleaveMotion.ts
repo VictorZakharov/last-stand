@@ -25,7 +25,14 @@ export interface CleavePivot {
   angle: number;
   weight: number;
 }
+/** The posed rig can take a reaction impulse and report the energy
+ *  lost on this contact. Only the cast owns this local reference. */
+export interface PairResponse { contact(hand: number, resistance: number, scale: number): number }
+export const PAIR_PREVIEW = 0.035;
 export interface CleaveBeat {
+  /** Signed seconds to the centre key and lengths of the two halves. */
+  timing?: { until: number; wind: number; out: number; lead: number; pass?: number };
+  response?: { pair?: PairResponse };
   pivot?: CleavePivot;
   /** Close paired turn, from leaving the old foe through the next hit at 1. */
   sweep?: { side: number; t: number; tight?: boolean };
@@ -139,5 +146,6 @@ export function cleaveBeat(move: CleaveMove, t: number, hit: number, end: number
   const beat = t <= hit ? clamp((t - lead) / wind, 0, 1) : 1 + clamp((t - hit) / out, 0, 1);
   const enter = smooth(clamp(t / Math.min(0.24, hit * 0.54), 0, 1));
   const drive = smooth(clamp((t - lead + 0.14) / (wind + 0.14), 0, 1));
-  return { move, beat, enter, drive, next };
+  const timing = move.style === 'dual' ? { until: hit - t, wind, out, lead } : undefined;
+  return { move, beat, enter, drive, next, timing };
 }

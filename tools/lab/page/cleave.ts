@@ -20,6 +20,9 @@ export interface CleaveOptions {
   showcase: boolean;
   links: boolean;
   quarter: boolean;
+  physics?: boolean;
+  legacy?: boolean;
+  encounter?: 'corner' | 'miss' | 'brute' | 'husk';
   gameview?: boolean;
   plain?: boolean;
   receive?: boolean;
@@ -74,7 +77,11 @@ export async function stand(lab: Lab, gear: HeldStyle, far = false, weapon?: str
     frame++;
     await lab.step(1, () => ({ aim, m0, keys }));
     const hip = breaches(measureBody(lab.joints), 0.1).find(b => b.name.startsWith('hip'));
-    if (hip) hips.push(frame + 'f ' + hip.name + ' ' + hip.value.toFixed(1));
+    if (hip) {
+      const legs = lab.model.root.userData.legs as LegIK;
+      const angles = legs.feet.map(f => f.state + ' ' + Math.round((f.yaw - hero.facing) * 180 / Math.PI));
+      hips.push(frame + 'f ' + hip.name + ' ' + hip.value.toFixed(1) + '°, feet ' + angles.join('/'));
+    }
   }
   return { hero, ahead, across, start, forward, blows, step, hips };
 }

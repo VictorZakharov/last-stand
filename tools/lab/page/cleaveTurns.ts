@@ -67,6 +67,7 @@ interface Sample {
   support: number;
   slip: number[];
   groundedSlip: number;
+  sole?: string;
   parts: Parts;
 }
 
@@ -240,7 +241,7 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
       age++;
     }
     const slip: number[] = [];
-    let groundedSlip = 0;
+    let groundedSlip = 0, sole: string | undefined;
     feet.forEach((foot, i) => {
       const now = solePoints(foot.ankle, shapes[i]), down = legs.feet[i].state === 'plant';
       const move = slipOf(now, foot.prev);
@@ -248,7 +249,22 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
       // Keep the full plant-state measure. Also distinguish toe-off
       // (the rendered sole can already be 7 cm up) from actual sliding.
       const touching = down && now.some(p => p.y - groundHeight(p.x, p.z) < 0.02);
-      if (touching && foot.touching) groundedSlip = Math.max(groundedSlip, move);
+      if (touching && foot.touching && move > groundedSlip) {
+        groundedSlip = move;
+        if (move > 0.04) {
+          // Distinguish a moving plant from the ankle losing reach or
+          // the heel rolling over a stationary toe on the way out.
+          const leg = legs.feet[i], { dropped, wanted } = legs.pelvisDrop;
+          const hip = (i ? lab.joints.thighR : lab.joints.thighL).getWorldPosition(new Vec3());
+          const cm = (n: number) => Math.round(n * 100);
+          const to = (v: Vec3) => [v.x, v.y, v.z].map(cm).join('/');
+          const pitch = Math.round(leg.pitch * 180 / Math.PI);
+          const p = leg.P.clone().sub(hip), ankle = foot.ankle.getWorldPosition(new Vec3()).sub(hip);
+          sole = (i ? 'R' : 'L') + ' ' + frame + 'f plant/ankle from hip ' + to(p) + ' / ' + to(ankle)
+            + 'cm, pitch ' + pitch + '°, drop ' + cm(dropped) + '/' + cm(wanted) + 'cm'
+            + (leg.dragged ? ' dragged' : '') + (leg.over ? ' over' : '');
+        }
+      }
       foot.touching = touching;
       foot.support = down && foot.down && move < 0.008 ? foot.support + 1 : 0;
       foot.prev = now;
@@ -257,7 +273,7 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
     const parts = strikingParts(lab);
     trace.push({ parts, pos: hero.pos.clone(), hips: lab.joints.hips.getWorldPosition(new Vec3()),
       hands: wrists.map(wrist => lab.joints.root.worldToLocal(wrist.getWorldPosition(new Vec3()))),
-      yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip, groundedSlip });
+      yaw: hero.facing, support: Math.max(...feet.map(f => f.support)), slip, groundedSlip, sole });
     if (pictures && (n === 1 || n === 2) && [9, 16, 23].includes(since)) {
       pictures.push(lab.picture(name + ' pivot ' + n + ' +' + since, ['third', 'rightHigh'], [], { distance: 4 }));
     }
@@ -320,7 +336,10 @@ async function route(lab: Lab, style: WeaponStyle, base: string, off: string | u
       const path = trace.slice(hits[n - 1], hit + 1), shoulder = n === 1 ? 1 : n === 2 ? -1 : 0;
       const turn = transfer(path, goal, shoulder);
       line += ' ' + turn.text;
-      if (turn.faults.length) problems.push(label + ' ' + turn.faults.join('/') + ' ' + turn.text);
+      if (turn.faults.length) {
+        const detail = path.flatMap(f => f.sole ? [f.sole] : []);
+        problems.push([label + ' ' + turn.faults.join('/') + ' ' + turn.text, ...detail].join(', '));
+      }
       if (canary && n === 1) {
         for (const missed of challenge(path, goal, parts, hit, hands[n], dir)) problems.push(name + ' missed ' + missed);
       }

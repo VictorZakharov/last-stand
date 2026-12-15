@@ -13,6 +13,10 @@ export default {
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     gear: { ...SETUP_OPTIONS.gear, choices: WEAPON_STYLES },
     weapon: SETUP_OPTIONS.weapon,
+    physics: { kind: 'switch', help: 'inspect both hands, support, energy and impulses in the dual Sword showcase' },
+    legacy: { kind: 'switch', help: 'replay the dual Sword showcase with the previous keyed controller' },
+    encounter: { kind: 'choice', choices: ['corner', 'miss', 'brute', 'husk'], usage: 'corner|miss|brute|husk',
+      help: 'dual Sword showcase at right angles or with a matched opener, --receive --encounter brute for a slam' },
     pictures: { kind: 'switch', help: 'show each strike close up and in the game' },
     sequence: { kind: 'switch', help: 'hold dual through a cancelled chase and Maul through two full combos' },
     showcase: { kind: 'switch', help: 'record a fight at 30 fps, --weapon Sword, Greataxe, Mace or Maul, --pictures samples instead' },
@@ -31,7 +35,18 @@ export default {
     if (options.plain && !options.showcase) throw new Error('--plain requires --showcase');
     if (options.gameview && !options.showcase) throw new Error('--gameview requires --showcase');
     if (options.receive && (!options.showcase || !['Mace', 'Sword'].includes(options.weapon ?? 'Sword'))) throw new Error('--receive requires --showcase with Sword or Mace');
+    if (options.physics || options.legacy || options.encounter) {
+      if (!options.showcase || (options.weapon ?? 'Sword') !== 'Sword' || options.links) {
+        throw new Error('--physics, --legacy and --encounter require --showcase with Sword');
+      }
+      if (options.encounter && (options.turns || (options.receive && options.encounter !== 'brute'))) {
+        throw new Error('choose one encounter, --turns or --receive. Combine --receive with --encounter brute for a slam');
+      }
+    }
     return side.command('cleave', {
+      physics: Boolean(options.physics),
+      legacy: Boolean(options.legacy),
+      encounter: options.encounter,
       styles: options.gear ? [options.gear] : WEAPON_STYLES,
       weapon: options.weapon,
       pictures: Boolean(options.pictures),

@@ -157,7 +157,7 @@ const warrior: ClassDef = {
       needs: 'weapon', fallback: { bare: 'savageFists' },
       styles: {
         dual: { castTime: 0.3, damage: 45, gain: 3,
-          desc: 'Alternate hands. After two hits, cross both blades on one foe or turn to sweep through a group.' },
+          desc: 'Alternate hands. Paired swords hit harder with momentum. After two hits, cross or turn to sweep.' },
         twoHanded: { castTime: 0.6, damage: 106, gain: 6, combo: cuts('Greatsword') },
       },
       weapons: {

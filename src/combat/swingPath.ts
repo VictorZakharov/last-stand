@@ -1,20 +1,23 @@
 import { type Node, Vec3 } from '../engine/api/index.ts';
 import type { Blade } from '../types';
+import { SwordMomentum } from './swordMomentum';
 
 /** One windup, one hand. Require displacement of the striking part
  *  AND rotation about the grip on the way into contact. Back-and-forth
  *  jitter can't accumulate distance. An early flourish followed by a
  *  stationary touch fails the shorter window. Times are cast seconds. */
 export class SwingPath {
+  momentum?: SwordMomentum;
   private points: { t: number; head: Vec3; arm: Vec3 }[] = [];
 
-  track(root: Node, blade: Blade | undefined, t: number, reach: number): boolean {
+  track(root: Node, blade: Blade | undefined, t: number, reach: number, gameTime?: number): boolean {
     if (!blade?.to.parent) return false;
     // A rigid weapon contributes zero even on a running half turn.
     blade.to.updateWorldMatrix(true, false);
     blade.from.updateWorldMatrix(false, false);
     const local = (node: Node) => root.worldToLocal(node.getWorldPosition(new Vec3()));
     const head = local(blade.from).lerp(local(blade.to), 0.7);
+    if (gameTime !== undefined) (this.momentum ??= new SwordMomentum()).sample(gameTime, head);
     return this.sample(t, head, head.clone().sub(local(blade.to.parent)), reach);
   }
 

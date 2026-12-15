@@ -15,6 +15,9 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
   a tick before contact. Measure the low turn's rise vertically. Freeze each input in turn to check detection.
   A discontinuity report includes the pass and pivot phases around the worst frame. Losing both in a crowd
   moved a wrist about 70 cm in one frame.
+- `cleaveHand.ts` reads the two physical tips separately in the moving hero frame. Look at the whole
+  1/60 s interval even on the quarter clock. Taking only the faster tip let the other arm stall.
+  Keep the stricter peak check at joins in `--links`. Reset a trace only across a real break in motion.
 - `cleaveInputs.ts`, `cleaveShowcase.ts`: `lab cleave --showcase --weapon Sword` records actual held input against a live
   pack. Maul holds on a Brute and Greataxe taps each link. Read the keys on every simulation frame. Project the
   aimed point through the moving spectator camera. The run writes 30 fps JPEGs and stereo fight.wav in a fresh
@@ -39,10 +42,24 @@ Repeat with `--quarter --plain` to see the plants and handoffs without the trail
   at 0.25× and records a silent 30 fps take. Omit `--quarter` for real time or `--film` for numbers alone.
   Watch the two physical tips and the angle of the chest within 50 ms either side of each new cast. Per-action
   fades hid a reset to the next guard within 65 ms, even when every blow passed the older timing checks.
+  Read the three grip/tip speeds around the peak. An extra 12 ms of lead on a standing opener caused
+  a 35 m/s tip spike with the grip still near 6 m/s. Anticipate the step separately from the arms.
   Add `--weapon Mace` for the single-hand sequence or `--weapon Mace --gear shield` for the shield.
   Read head displacement over the 50 ms before damage, the following 50 ms of contact and the next 50 ms of
   release, plus body travel over the preceding 100 ms. A deliberate stop must give way to a rebound.
   A fast recovery alone can hide a weak approach. Use `--gear dual` for the handoff check with two Maces.
+- `cleavePhysics.ts` draws the two tip trails, speeds, foot states and estimated centre of mass. Add
+  `--physics` to the Sword showcase. Read motion after IK separately from the reduced controller's
+  energy and yaw momentum. Positions and speeds are relative to the travelling root. The motors' masses
+  and inertias are animation parameters, so these estimates only compare runs on this rig. A stance
+  offset applied after integration moved the head twice on the first tick of the new attack.
+  The multiplier after each impulse is the striking hand’s pending damage scale before stats, armour and crits.
+  Re-run the same inputs with `--legacy` to see the previous controller. Choose `--turns` for two
+  rear switches or `--encounter corner` for the live side switch. With `--encounter miss`, `husk` or
+  `brute`, hold the same aim through the opener. On a miss he turns to the approaching enemy on release.
+  Add `--receive` to `--encounter brute` for a slam during windup. Use `--receive` alone for a light hit.
+  `--pictures --plain` checks the same encounter without recording every frame. Leave off `--physics`
+  for a player view with just the input display.
 - `cleaveSequence.ts`: `lab cleave --sequence --canary` changes aim from a distant target back to a close one
   during a long pursuit. The original wait was 97 frames. Keep the blade joints even on the frame the trail
   turns off between casts. Check two whole Maul combos, especially the transition from finisher to opener.

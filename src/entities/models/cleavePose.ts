@@ -3,11 +3,13 @@
 import { type Node, Vec3 } from '../../engine/api/index.ts';
 import { STRIKES_WITH } from './weapons';
 import type { CleaveBeat, CleavePivot, Style } from '../../combat/cleaveMotion';
-import { finishOf } from '../../combat/cleaveMotion';
+import { finishOf, PAIR_PREVIEW } from '../../combat/cleaveMotion';
 import { clamp, lerp, smooth } from '../../util';
 import type { Joints } from './rig';
+import type { LegIK } from './ik';
 import { curve, type Keys } from './motion';
 import { macePose } from './macePose';
+import { PairedDynamics } from './pairedDynamics';
 
 const ease = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
 
@@ -179,6 +181,28 @@ const cyclic = (keys: Keys): Keys => [
 ];
 const tracks = weave[0].slice(1).map((_, i) => cyclic(weave.map(row => [row[0], row[i + 1]])));
 
+// The two-sword motors aim through the *next* crossing. On the return
+// the far hand circles below the other elbow while the waist is still
+// coming round. There is no double guard between these strokes. Use
+// adjacent cycles to let the controller see beyond the end of a cast.
+const circles = [
+  [0.24, -0.42,  0.01, 0.09, 0.10,  -0.47, 0.23, 0.27, -1.04, 0.91,   0.29,-0.22, 0.41,-0.37,-0.18],
+  [0.52, -0.45,  0.05, 0.09, 0.14,  -0.52, 0.29, 0.30, -1.13, 0.87,   0.41,-0.27, 0.32, 0.28,-0.47],
+  [1,     0.08,  0.24, 0.24, 0.14,  -0.16, 0.01, 0.61,  0.06, 0.28,   0.51,-0.24, 0.11, 1.47,-0.41],
+  [1.48,  0.67,  0.26, 0.32, 0.19,   0.07,-0.28, 0.40,  1.06,-0.44,   0.56,-0.11, 0.12, 1.81, 0.15],
+  [1.83,  0.62,  0.18, 0.26, 0.21,  -0.10,-0.33, 0.32,  0.62,-0.41,   0.60,-0.21, 0.23, 1.59,-0.13],
+  [2.36,  0.35,  0.03, 0.14, 0.17,  -0.32,-0.17, 0.27, -0.22, 0.06,   0.49,-0.36, 0.32, 1.23,-0.45],
+  [2.67,  0.23,  0.07, 0.17, 0.13,  -0.46,-0.02, 0.26, -0.71, 0.45,   0.36,-0.26, 0.45, 0.82,-0.27],
+  [3,    -0.11,  0.15, 0.20, 0.09,  -0.53, 0.13, 0.22, -1.41, 0.84,   0.14,-0.04, 0.61,-0.07, 0.29],
+  [3.51, -0.59,  0.07, 0.06, 0.04,  -0.49, 0.26, 0.28, -1.39, 1.12,  -0.06, 0.21, 0.45,-1.02, 0.99],
+  [3.95, -0.51, -0.06,-0.04, 0.03,  -0.43, 0.36, 0.32, -1.10, 1.24,   0.16, 0.36, 0.33,-0.18, 1.27],
+  [4.45, -0.28, -0.11,-0.07, 0.04,  -0.48, 0.38, 0.34, -0.84, 1.18,   0.46, 0.30, 0.28, 0.85, 1.13],
+  [5,     0.09,  0.10, 0.25, 0.17,  -0.13, 0.11, 0.61,  0.08, 0.27,   0.19, 0.03, 0.54, 0.12, 0.35],
+  [5.38,  0.20,  0.19, 0.37, 0.25,   0.02,-0.18, 0.45,  0.62,-0.28,   0.08,-0.31, 0.33,-0.78,-0.38],
+  [5.78, -0.08,  0.12, 0.21, 0.17,  -0.21,-0.09, 0.32, -0.14, 0.12,   0.14,-0.31, 0.35,-0.82,-0.49],
+];
+const flow = circles[0].slice(1).map((_, i) => cyclic(circles.map(row => [row[0], row[i + 1]])));
+
 // The belt changes direction while the chest is still winding up.
 // Fore/aft travel is independent of spine bend. Tying the two together
 // made the hips retreat as he rose, cancelling the second shoulder.
@@ -240,6 +264,101 @@ const close: Keys[] = tracks.map((_, i) => closeTurn.map(row => [row[0], row[i +
 // A redirect can repeat a hand or replace the crossing finish with a
 // sweep. Start in the actual outgoing guard in that case, on either side.
 export class PairedCut {
+  /** Lab-only A/B on this hero. No global switch between sessions. */
+  legacy = false;
+  dynamics?: PairedDynamics;
+  private readonly anchor = new Vec3();
+
+  /** Aim past the current sample by the motor response time. Read the
+   *  actual approach and pivot clocks. A bridge already has beat two. */
+  plan(frame: CleaveBeat, speed: number): CleaveBeat {
+    const { timing, sweep, beat } = frame;
+    if (!timing) return frame;
+    // A running approach carries the body forward during the motor
+    // response. Open a little earlier so contact precedes the brake.
+    const stride = sweep ? 0 : speed * (1 - ease(beat, 1, 1.65));
+    const until = timing.until - PAIR_PREVIEW - 0.019 * stride;
+    // Beyond the release sample the next gather at its own slower rate.
+    const t = until < -timing.out ? 2 - (until + timing.out) / Math.max(0.13, timing.wind)
+      : 1 - until / Math.max(0.001, until > 0 ? timing.wind : timing.out);
+    return {
+      ...frame, beat: Math.max(beat, Math.min(2.28, t)), contactBeat: undefined, resistance: undefined,
+      sweep: sweep && { ...sweep, t: timing.pass ?? Math.min(0.48, sweep.t + PAIR_PREVIEW / 0.4) },
+    };
+  }
+
+  /** The whole upper body has one state through contact, turns and
+   *  handoffs. Keep the locomotion pose as the moving base of the rig. */
+  drive(j: Joints, frame: CleaveBeat, right: CutGrip, left: CutGrip, dt: number, legs: LegIK,
+    hurt: number | undefined, support: number, load: number) {
+    const d = this.dynamics ??= new PairedDynamics();
+    let plants = 0;
+    this.anchor.set(0, 0, 0);
+    for (const foot of legs.feet) {
+      if (foot.state !== 'plant') continue;
+      this.anchor.add(foot.P);
+      plants++;
+    }
+    // Integrate in the moving base frame before solving the arm lengths.
+    const body = j.body.position, hip = j.hips.rotation, spine = j.spine.rotation, chest = j.chest.rotation;
+    // Move the stance *through* the motors. Applying the pivot offset
+    // after integration let a turn move the head twice in one frame.
+    if (load > 0.01) {
+      body.x = lerp(body.x, support * 0.06, load);
+      body.z *= 1 - load;
+      body.y -= 0.085 * load;
+      spine.x += 0.12 * load;
+    }
+    if (frame.pivot) {
+      const { side, phase, weight, angle, carry } = frame.pivot;
+      const twist = side * weight * (phase - 0.5);
+      hip.y -= 0.95 * twist;
+      chest.y += 1.65 * twist;
+      body.x = lerp(body.x, 0.05 * support + 0.135 * side * Math.cos(angle), weight);
+      body.z = lerp(body.z, 0.135 * Math.sin(angle), weight);
+      if (!frame.sweep) {
+        // The next step can land farther out on a full reversal. Keep
+        // the loaded hip above the actual ankle through the crossover.
+        if (plants) {
+          const stance = j.root.worldToLocal(this.anchor.multiplyScalar(1 / plants));
+          body.x = lerp(body.x, clamp(stance.x, -0.19, 0.19), weight * 0.45);
+          body.z = lerp(body.z, clamp(stance.z, -0.16, 0.16), weight * 0.3);
+        }
+        body.y -= (carry ? 0.047 : 0.09) * weight;
+      }
+      chest.z -= side * weight * 0.09;
+    }
+    d.x.goal = body.x;
+    d.y.goal = body.y;
+    d.z.goal = body.z;
+    // Let the shoulders lead the planted pelvis around the corner.
+    const plant = frame.pivot;
+    d.hip.goal = hip.y - (plant ? plant.side * load * (0.07 + 0.12 * plant.weight) : 0);
+    d.ribs.goal = hip.y + spine.y + chest.y;
+    d.bend.goal = spine.x;
+    d.bank.goal = chest.z;
+    d.hands[0].aim(right, d.ribs.goal);
+    d.hands[1].aim(left, d.ribs.goal);
+    const { beat, move, sweep } = frame;
+    const t = sweep?.t ?? beat;
+    const attack = ease(t, 0.15, 0.64) * (1 - ease(t, 1.01, 1.41));
+    d.effort[0] = move.side > 0 || move.cut === 'overhead' ? attack : 0;
+    d.effort[1] = move.side < 0 || move.cut === 'overhead' ? attack : 0;
+    d.advance(dt, plants, hurt);
+    if (frame.response) frame.response.pair = d;
+    body.set(d.x.q, d.y.q, d.z.q);
+    hip.y = d.hip.q;
+    const turn = clamp(d.ribs.q - d.hip.q, -0.86, 0.86);
+    spine.y = turn * 0.34;
+    chest.y = turn * 0.66;
+    spine.x = d.bend.q;
+    chest.z = d.bank.q;
+    j.neck.rotation.y += 0.73 * (d.ribs.goal - hip.y - turn);
+    j.neck.rotation.x += 0.6 * (d.bend.goal - spine.x);
+    d.hands[0].apply(right, hip.y + turn);
+    d.hands[1].apply(left, hip.y + turn);
+  }
+
   private start = 0;
   private sign = 1;
   private from = 0;
@@ -303,21 +422,29 @@ export class PairedCut {
 
   pose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
     const { start, sign, mirror, from } = this;
-    const { beat, move } = frame;
+    const swords = weapon === 'Sword' && off === 'Sword' && !this.legacy;
+    const cycle = swords ? flow : tracks;
+    const { move } = frame;
     const wide = move.cut === 'wheel' || move.cut === 'reverse';
+    // On a long approach there is time to circle out before the last
+    // stride. Spread the wide pass over the entire step. The old fan
+    // asked the motors for almost the whole turn in its final 30 ms.
+    const running = swords && wide && !frame.sweep;
+    const closeWheel = running && move.cut === 'wheel' && (frame.timing?.lead ?? 0) < 0.12;
+    const beat = running && frame.beat < 1 ? 0.49 + 0.51 * frame.beat : frame.beat;
     const cross = start === 4;
     // Draw up on the approach. A fist held forward until the last
     // stride put the tip on the foe's silhouette before the cut began.
     // Linked blows already have their own preparation in the release.
     const high = !move.from && !wide && !cross ? frame.enter * (1 - ease(beat, 0.38, 1)) : 0;
     const counter = ease(beat, 0.54, 1.06) * (1 - ease(beat, 1.06, 1.56));
-    const turning = wide ? ease(beat, 0, 0.58) * (1 - ease(beat, 1.38, 2)) : 0;
+    const turning = wide ? (running ? Math.max(frame.enter, ease(frame.beat, 0, 0.45)) : ease(beat, 0, 0.58)) * (1 - ease(beat, 1.38, 2)) : 0;
     const arc = turning * move.side;
     const travel = speed * frame.enter * (1 - frame.drive);
     const weight = from === start && mirror === 1 ? 1 : ease(beat, 0, 0.76);
     const at = (i: number, t: number, swap = i, flip = 1) => {
-      const target = curve(tracks[i], start + t);
-      return weight === 1 ? target : lerp(flip * curve(tracks[swap], from + t), target, weight);
+      const target = curve(cycle[i], start + t);
+      return weight === 1 ? target : lerp(flip * curve(cycle[swap], from + t), target, weight);
     };
     const pass = frame.sweep, u = pass?.t ?? 0, way = pass?.side ?? 1;
     const path = pass?.tight ? close : low;
@@ -327,8 +454,10 @@ export class PairedCut {
       return weight === 1 ? target : lerp(flip * curve(keys, from + beat), target, weight);
     };
     const brace = 1 - speed * 0.65;
+    const approach = swords && !pass ? ease(frame.timing?.lead ?? 0, 0, 0.20) : 0;
+    const runningBase = approach * speed * (1 - frame.drive);
     const hip = lerp(lerp(sign * transfer(belt, mirror), move.side * curve(sweep[0], beat + 0.22) * 0.34, turning),
-      way * curve(path[0], u + 0.12) * 0.4, blend) * (1 - speed * 0.45);
+      way * curve(path[0], u + 0.12) * 0.4, blend) * (1 - speed * 0.45) * (1 - runningBase);
     const shoulder = lerp((1 - turning) * sign * at(0, beat, 0, mirror) * 0.85
       + arc * curve(sweep[0], beat) * 0.73, way * curve(path[0], u) * 0.81, blend);
     const bank = lerp((1 - turning) * sign * at(1, beat, 1, mirror) * 1.2 + arc * curve(sweep[1], beat),
@@ -337,17 +466,23 @@ export class PairedCut {
     j.hips.rotation.y += hip;
     j.spine.rotation.y += shoulder * 0.34;
     j.chest.rotation.y += shoulder * 0.66 - sign * high * 0.14;
-    j.spine.rotation.x += bend;
+    // At close quarters there is no running stride to bring the chest
+    // over the new foot. Roll into the pass and come back up on release.
+    const roll = closeWheel ? 0.13 * ease(beat, 0.63, 0.96) * (1 - ease(beat, 1.11, 1.58)) : 0;
+    j.spine.rotation.x += bend + roll;
     j.chest.rotation.z += bank;
     j.neck.rotation.y -= 0.73 * (hip + shoulder - sign * high * 0.14);
-    j.neck.rotation.x -= bend * 0.6;
+    j.neck.rotation.x -= (bend + roll) * 0.6;
     // Cross the stance before the hand. Through a pivot the leg solver
     // takes the weight over the support foot, then yields to the new step.
-    const reach = lerp(transfer(depth), curve(sweep[2], beat) * 0.62, turning);
+    const reach = lerp(transfer(depth) * (swords ? 1.15 : 1), curve(sweep[2], beat) * 0.62, turning);
     const step = ease(u, 0.59, 1.04) * (1 - ease(u, 1.06, 1.65));
-    j.body.position.x += (0.40 * hip + 0.09 * shoulder) * brace;
+    j.body.position.x += (0.40 * hip + 0.09 * shoulder) * brace * (1 - runningBase);
     j.body.position.y -= lerp(lerp(at(3, beat), curve(sweep[3], beat), turning) * brace, curve(path[3], u), blend);
-    j.body.position.z += lerp(reach * brace, 0.05 + 0.09 * step, blend);
+    // With both feet chasing a moving target, let the running gait
+    // supply the bounce. The stance takes the load on the last stride.
+    j.body.position.y += 0.11 * brace * runningBase;
+    j.body.position.z += lerp(reach * brace * (1 - runningBase), 0.05 + 0.09 * step, blend);
     const hand = (grip: CutGrip, arm: number, base?: string) => {
       const i = arm === sign ? 9 : 4, old = mirror === 1 ? i : 13 - i;
       const lead = arm === -move.side;
@@ -360,7 +495,8 @@ export class PairedCut {
       const slot = arm === -move.side ? 4 : 9;
       const part = (n: number, lateral = false) => {
         const p = at(i + n, t, old + n, lateral ? mirror : 1) * (lateral ? sign : 1);
-        const normal = turning ? lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1), turning) : p;
+        const plane = running && lead && n === 3 && t < 1 ? 0.75 : 1;
+        const normal = turning ? lerp(p, curve(sweep[slot + n], t) * (lateral ? move.side : 1) * plane, turning) : p;
         if (!blend) return normal;
         const index = arm === -way ? 4 : 9;
         return lerp(normal, curve(path[index + n], u + (clock - beat) * 0.6) * (lateral ? way : 1), blend);
@@ -368,19 +504,21 @@ export class PairedCut {
       // On a run the hands trade height with the stride. They open
       // apart before the crossing finish, one elbow leading the other.
       const swing = travel * arm * Math.sin(phase) * (1 - blend);
-      const open = cross ? ease(beat, 0, 0.51) * (1 - ease(beat, 0.51, 1)) : 0;
+      const open = cross && !swords ? ease(beat, 0, 0.51) * (1 - ease(beat, 0.51, 1)) : 0;
       // Alternate a high outside guard with a trailing low blade. The
       // return's spare hand scoops up into the next overhead windup.
-      const wheel = !lead && !wide && !cross ? counter * (start === 2 ? 0.38 : -1) * (1 - blend) : 0;
+      const wheel = !swords && !lead && !wide && !cross ? counter * (start === 2 ? 0.38 : -1) * (1 - blend) : 0;
       const lift = !lead && wide ? 0.16 * Math.sin(Math.PI * beat) * counter * (1 - blend) : 0;
       // On a quarter turn the old opponent is still beside him. Carry
       // the outside hand through that lane before it crosses the new one.
-      const around = lead && move.cut === 'wheel' ? ease(beat, 0.46, 0.73) * (1 - ease(beat, 0.76, 1)) : 0;
+      const around = !lead || move.cut !== 'wheel' ? 0
+        : closeWheel ? ease(beat, 0.51, 0.74) * (1 - ease(beat, 0.89, 1.07))
+        : running ? 0 : ease(beat, 0.46, 0.73) * (1 - ease(beat, 0.76, 1));
       const draw = lead ? high : 0;
       grip.set(part(0, true) + arm * 0.1 * around + arm * (0.15 * open + 0.07 * Math.abs(wheel)),
         part(1) - 0.22 * around + 0.11 * swing + 0.19 * wheel + lift + 0.24 * draw,
         part(2) - open * 0.13 + 0.08 * swing - 0.14 * draw,
-        part(3, true) + arm * (0.32 * draw + 0.24 * around + open * 0.62 + 0.49 * Math.abs(wheel)),
+        part(3, true) + arm * (0.32 * draw + (closeWheel ? 0.93 : 0.24) * around + open * 0.62 + 0.49 * Math.abs(wheel)),
         part(4) + 0.54 * draw - 0.52 * around - 0.26 * swing - open * (arm === sign ? 0.68 : 0.04) + 0.74 * wheel + lift,
         -arm * 0.54, arm);
     };

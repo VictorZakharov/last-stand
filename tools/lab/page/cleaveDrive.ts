@@ -67,7 +67,7 @@ export function trackDrive(lab: Lab, factor: number) {
     const hit = driveOf(path, side, factor, low);
     const frame = samples.length - 1;
     rows.push(frame + 'f ' + hit.text);
-    if (!hit.ok) faults.push('unsupported or arm-only strike ' + frame + 'f ' + hit.text);
+    if (!hit.ok) faults.push('unsupported or arm-only strike ' + frame + 'f ' + hit.text + ' ' + around(frame));
     if (canary && hit.ok) {
       const end = path[path.length - 1];
       const locks = [{ planted: [false, false] }, { hips: end.hips }, { yaw: end.yaw }, { shoulders: end.shoulders }];

@@ -7,7 +7,7 @@ import { strikingParts } from './cleaveTurns';
 import type { Lab, Pictured, Report } from './lab';
 import { Vec3 } from './sceneApi';
 
-interface Sample { yaw: number; tips: Vec3[]; head: Vec3; body: Vec3 }
+interface Sample { yaw: number; tips: Vec3[]; grips: Vec3[]; head: Vec3; body: Vec3 }
 
 // Sample the approach to damage, independently of how fast the weapon
 // moves later in recovery. A fast hand after a tap used to pass the test.
@@ -39,7 +39,15 @@ function handoff(path: Sample[], at: number, dt: number) {
     turn += Math.abs(now.yaw - prev.yaw) * 180 / Math.PI;
   }
   const text = turn.toFixed(1) + '° turn, ' + peak.toFixed(1) + ' m/s peak, ' + Math.round(longest * 1000) + ' ms still';
-  return { text: text + (hand ? ', left' : ', right') + ' peak at ' + fastest + 'f', fault: !(turn > 6 && peak < 24 && longest < 0.034) };
+  // A spike in the blade can come from the wrist solve or an entire
+  // arm moving. Report both on the same tick and include its neighbours.
+  const detail = fastest ? path.slice(fastest - 1, fastest + 2).map((p, n) => {
+    const prev = path[fastest - 2 + n];
+    const speed = (a: Vec3, b: Vec3) => (a.distanceTo(b) / dt).toFixed(1);
+    return speed(p.grips[hand], prev.grips[hand]) + '/' + speed(p.tips[hand], prev.tips[hand]);
+  }).join(' ') : 'still';
+  return { text: text + (hand ? ', left' : ', right') + ' peak at ' + fastest + 'f, grip/tip ' + detail,
+    fault: !(turn > 6 && peak < 24 && longest < 0.034) };
 }
 
 export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
@@ -74,7 +82,7 @@ export async function links(lab: Lab, options: CleaveOptions): Promise<Report> {
       const head = parts[0]?.hand.clone().lerp(parts[0].tip, 0.65 / 0.74) ?? new Vec3();
       const body = lab.joints.body.getWorldPosition(new Vec3()).sub(s.hero.obj.position);
       const front = new Vec3(0, 0, 1).transformDirection(lab.joints.chest.matrixWorld);
-      path.push({ tips, head, body, yaw: Math.atan2(front.x * s.forward.z - front.z * s.forward.x, front.dot(s.forward)) });
+      path.push({ tips, grips: parts.map(p => p.hand), head, body, yaw: Math.atan2(front.x * s.forward.z - front.z * s.forward.x, front.dot(s.forward)) });
       if (options.film) {
         controls.read(i, { aim: s.ahead, m0 }, lab, before < s.blows.length);
         if (!(i % 2)) moments.push(capture(lab, eye, focus, i / 2, controls));

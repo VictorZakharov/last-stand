@@ -4,7 +4,7 @@ import type { ColorRepresentation, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { CLEAVE, CLEAVE_STAGGER, POISE, PVP } from '../../data/balance';
 import { BRAKE, stepVelocity } from '../../entities/movement';
-import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, sweepTime, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
+import { chooseMove, cleaveBeat, finishOf, maceContact, stride, strideSpeed, sweepTime, PAIR_PREVIEW, type CleaveBeat, type CleavePivot, type Stride, type Style } from '../cleaveMotion';
 import { yardBinds, yardDashLen } from '../../game/yardBounds';
 import { dazeEnemy, hitEnemy } from '../damage';
 import { particles, col } from '../../fx/particles';
@@ -38,6 +38,7 @@ interface Swing {
   foe?: Enemy; steered?: boolean; landed: boolean; side: number; track?: Stride; next?: number; blocked?: number;
   contact?: number; close?: number;
   impact?: Impact;
+  response?: CleaveBeat['response'];
   path?: SwingPath;
   crossing?: SwingPath;
   confirmed?: boolean;
@@ -382,7 +383,14 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   if (viewMode() === 'top' && stepThrough(p, swing, foe, angle, goal)) return;
   if (c.fired) rotateInto(p, turnTo(p, angle), G.dt);
   // Brake on the old line. Launch when the new foot can land on its own side of the hips.
-  const opening = swing.planted && c.fired && Math.abs(swing.next ?? 0) < 1.9 ? 0.16 : 0;
+  const next = swing.next ?? 0;
+  const release = swing.planted && c.fired && Math.abs(next) < 1.9;
+  // On a planted side switch the body is already turning while the
+  // new step loads. Predict the facing at push-off using the same lead
+  // as the paired pose. A pointer reversal cannot borrow the old turn.
+  const turn = turns.get(p);
+  const opening = !release ? 0 : swing.response?.pair && turn && !turn.step
+    ? Math.max(0, Math.sign(next) * turn.speed * PAIR_PREVIEW) : 0.16;
   if (angleBetween(angle, p.facing) > pushAngle(p) + opening && viewMode() === 'top') {
     goal.set(0, 0, 0);
     return;
@@ -428,7 +436,7 @@ interface SweepOpts {
   contacts?: Contact[];
   follow?: boolean;
   /** each foe's share of the damage by how far its edge is from his middle (m): a fist's clean hit */
-  scale?: (gap: number) => number;
+  scale?: (gap: number, contact?: Contact) => number;
   /** each foe's extra chance of a critical hit by the same gap (points of a hundred) */
   sharp?: (gap: number, e: Enemy) => number;
   /** which foes in reach it strikes, in place of the arc (a punch's: what its fist's line meets) */
@@ -452,7 +460,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     const contact = opts.contacts?.[i];
     const swing = opts.swing ?? 1;
     const blow = contact ? bladeBlow(p, contact) : opts.blow ?? { dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius) };
-    const k = opts.scale ? opts.scale(d - e.radius) : 1;
+    const k = opts.scale ? opts.scale(d - e.radius, contact) : 1;
     const sharp = opts.sharp?.(d - e.radius, e);
     const dealt = hitEnemy(e, def.damage * k, { by: player, skill: def, sharp, tags: def.tags, type: opts.type ?? 'physical', knock: opts.knock, from: p, blow });
     opts.dealt?.(dealt);
@@ -500,9 +508,11 @@ function sampleCut(player: Player): boolean {
   if (c.fired && (!dual || !swing.pass || c.t - c.fireAt > (c.dur - c.fireAt) * 0.42 + G.dt)) return false;
   const blades = player.model.swung, hand = dual && swing.side < 0 ? 1 : 0;
   const path = swing.path ??= new SwingPath();
-  const ready = path.track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62);
+  const measure = dual && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword'
+    && (player.eyes || swing.response?.pair) ? G.time : undefined;
+  const ready = path.track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62, measure);
   const crossed = !dual || c.form !== DRIVE
-    || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46);
+    || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46, measure);
   if (!dual) return c.t >= c.fireAt && ready;
   const pass = swing.pass ??= new BladePass();
   const beat = c.t < c.fireAt ? (c.t - (c.run ?? 0)) / (c.fireAt - (c.run ?? 0))
@@ -616,6 +626,9 @@ const skill: InstantSkill = {
       action.hand = c.motion.side;
       if (!player.eyes) {
         action.cleave = cleaveBeat(c.motion, c.t, c.fireAt, c.dur, run, swing?.next ?? 0);
+        if (swing && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword') {
+          action.cleave.response = swing.response ??= {};
+        }
         const turn = turns.get(player);
         const step = turn?.at === G.time ? turn.step : undefined;
         if (step) action.cleave.pivot = step;
@@ -635,6 +648,10 @@ const skill: InstantSkill = {
           const { side, tight } = planted;
           const t = sweepTime(c.t, start, phase, c.fireAt, c.dur);
           action.cleave.sweep = { side, tight, t };
+          if (action.cleave.timing) {
+            // Continue the same measured pass across the change of cast.
+            action.cleave.timing.pass = sweepTime(c.t + PAIR_PREVIEW, start, phase, c.fireAt, c.dur);
+          }
           // Steering can leave this foot behind mid-turn. Carry the pose
           // round with the actual facing, without steering at the old foe.
           if (!step && planted.weight > 0 && t < 1) {
@@ -756,6 +773,9 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
   const impact: Impact = { at: G.time, down: chop, hold: 0 };
   let material: 'stone' | 'armour' | 'body' = 'body';
   let strongest = -1;
+  // A crossing finish may land with either edge. Only that hand spends
+  // its momentum. The swing and collision gates above still come first.
+  const pathOf = (edge: Contact) => (edge.hand === (swing < 0 ? 1 : 0) ? stroke?.path : stroke?.crossing)?.momentum;
   const hits = sweep(player, { ...def, arc: cut.arc }, middle, {
     contacts: paired ? (!player.local && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [] : undefined,
     follow,
@@ -765,9 +785,9 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
       const x = e.pos.x - p.x, z = e.pos.z - p.z;
       return angleBetween(Math.atan2(x, z), middle) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85);
     },
-    scale: () => cut.damage,
+    scale: (_gap, edge) => cut.damage * (edge ? pathOf(edge)?.scale(edge.fraction) ?? 1 : 1),
     dealt(amount) { if (amount > 0) landed++; },
-    mark(e, _k, dealt, edge, blow) {
+    mark(e, scale, dealt, edge, blow) {
       if (edge && player.local && !dealt) return;
       if (player.local ? dealt > 0 : !e.invulnerable) {
         const motion = replay && swings.get(replay.target);
@@ -777,6 +797,11 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
         const stone = e.def.model === 'brute';
         const armoured = e.hero || e.boss || (e.def.heft ?? 1) > 1;
         const resistance = (stone ? 1.32 : armoured ? 1.1 : 0.72) * (e.alive ? 1 : 0.6);
+        // Charge the contact only after damage was accepted. The same
+        // impulse checks the striking arm and drives the victim's pose.
+        if (edge) pathOf(edge)?.spend(resistance);
+        const loss = edge ? motion?.response?.pair?.contact(edge.hand, resistance, scale / cut.damage) : undefined;
+        const give = loss === undefined ? 1 : 0.8 + 0.45 * clamp(loss / (105 * resistance), 0, 1);
         if (resistance > strongest) {
           strongest = resistance;
           material = stone ? 'stone' : armoured ? 'armour' : 'body';
@@ -791,7 +816,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           const weight = (heavy ? 1 : maul || mace ? 0.87 : paired ? 0.68 : 0.76) * (0.88 + 0.22 * pressure);
           const way = (edge && blow?.dir) ?? swingWay(p, e.pos, chop ? 0 : swing, 0.85, chop ? 1 : 0.6);
           const response = edge ? { ...impact, height: blow?.at, rise: edge.direction.y } : impact;
-          e.reel(weight, way, response, e.action ? null : windup);
+          e.reel(weight * give, way, response, e.action ? null : windup);
         }
       }
       const contact = edge?.point ?? (mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined);

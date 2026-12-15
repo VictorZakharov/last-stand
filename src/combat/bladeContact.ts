@@ -91,6 +91,9 @@ export class BladePass {
           y: old.y + t * (body.y - old.y), z: old.z + t * (body.z - old.z) });
         const touch = firstTouch(section(lo), section(hi), centre(lo), centre(hi), hand,
           blades[hand].to.position.y > 1 ? 0.09 : 0.16);
+        // firstTouch reports a fraction of the clipped interval. The
+        // momentum sample needs its position in the complete frame.
+        if (touch) touch.fraction = lo + (hi - lo) * touch.fraction;
         if (touch && (!first || touch.fraction < first.fraction)) first = touch;
       }
       if (first) {
