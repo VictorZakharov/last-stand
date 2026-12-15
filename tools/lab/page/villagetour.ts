@@ -36,7 +36,8 @@ import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
-import { tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
+import { checkPrompt, skipByHold } from './sceneHold';
+import { tourPrompt, tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourChunks, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
@@ -506,16 +507,11 @@ async function fits(lab: Lab): Promise<Found> {
   await at(lab, longest.c.start + longest.c.length * 0.1);
   await lab.step(READ_FRAMES);
   const caption = document.querySelector<HTMLElement>('#tour .tour-caption')!;
-  const skip = document.querySelector<HTMLElement>('#tour .tour-skip')!;
   const a = boxOf(caption);
-  const b = boxOf(skip);
-  if (!a.width || !b.width) return { lines: ['the caption or Skip is not drawn'], problems: ['the caption or Skip is not drawn'] };
-  const inside = a.x >= 0 && a.y >= 0 && a.x + a.width <= innerWidth + 0.5 && a.y + a.height <= innerHeight + 0.5;
-  const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-  if (!inside) problems.push(`the caption (${a.x.toFixed(0)},${a.y.toFixed(0)} ${a.width.toFixed(0)}x${a.height.toFixed(0)}) is not inside the ${innerWidth}x${innerHeight} window`);
-  if (!apart) problems.push('the caption overlaps Skip');
-  if (b.width < 40 || b.height < 24) problems.push(`Skip is ${b.width.toFixed(0)}x${b.height.toFixed(0)} px`);
-  return { lines: [`at ${innerWidth}x${innerHeight}: the caption ${a.width.toFixed(0)}x${a.height.toFixed(0)} at (${a.x.toFixed(0)}, ${a.y.toFixed(0)}), Skip ${b.width.toFixed(0)}x${b.height.toFixed(0)}`], problems };
+  checkPrompt(tourPrompt(), a, problems);
+  if (!a.width || a.x < 0 || a.y < 0 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5)
+    problems.push('The caption is missing or outside the window');
+  return { lines: [`at ${innerWidth}x${innerHeight}: caption ${a.width.toFixed(0)}x${a.height.toFixed(0)} beside Skip`], problems };
 }
 
 /** The tour played on the fixed clock a frame at a time (30 a second), the camera read at every one: from the game's own view
@@ -687,7 +683,10 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
     if (tourTime() !== 0 || !seenOf(button) || seenOf(document.querySelector('#tour .tour-caption')!)) {
       problems.push('blocked narration did not hold the opening with just Start and Skip');
     }
-    if (seenOf(button)) await lab.clickOn(button);
+    if (seenOf(button)) {
+      const hit = boxOf(button);
+      await lab.tap({ x: hit.x + hit.width / 2, y: hit.y + hit.height / 2 });
+    }
     for (let i = 0; i < 80 && (level < -60 || tourTime() < 0.1); i++) {
       await realWait(40);
       await lab.step(2);
@@ -740,7 +739,7 @@ async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false
   if (!held) problems.push(`skip at ${when}: no sound to release`);
   // (the grass kept far for the flight, which its camera needs: on while the tour is, and put back by a skip)
   const grassBefore = grassFarSeen();
-  await lab.press('Escape');
+  await skipByHold(lab, tourPrompt, when === 8, problems);
   await lab.step(READ_FRAMES);
   if (leaveGrass) setGrassFarSeen(true);
   const where = `skipped at ${when.toFixed(1)} s`;

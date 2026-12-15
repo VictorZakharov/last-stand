@@ -4,10 +4,12 @@ import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
 import { caught } from '../uiKit';
 import type { Steps } from '../uiKit';
 import { CLIPS } from '../../../../src/data/tour';
-import { skipTour, startTour, tourOn, tourSeek } from '../../../../src/game/tour';
+import { boxOf } from '../lab';
+import { checkPrompt } from '../sceneHold';
+import { skipTour, startTour, tourOn, tourPrompt, tourSeek } from '../../../../src/game/tour';
 
 const TOUR_SCREEN: ScreenShown = {
-  named: 'the village tour', root: '#tour', box: '#tour .tour-caption', controls: '#tour .tour-skip', least: 1,
+  named: 'the village tour', root: '#tour', box: '#tour .tour-caption', controls: '#tour .tour-play', least: 0,
 };
 /** frames the kit takes to lay the screen out */
 const SETTLE = 8;
@@ -29,7 +31,11 @@ const STATE: Steps = {
     skipTour();
     await lab.step(SETTLE);
   },
-  check: (canary, lab) => screenShown('tour', TOUR_SCREEN, canary, lab),
+  async check(canary, lab) {
+    const result = await screenShown('tour', TOUR_SCREEN, canary, lab);
+    checkPrompt(tourPrompt(), boxOf(document.querySelector(TOUR_SCREEN.box)!), result.problems);
+    return result;
+  },
   canary: caught(SCREEN_CANARY),
 };
 export default STATE;

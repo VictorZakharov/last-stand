@@ -9,6 +9,8 @@ import { flashFree, release, type LightSlot } from '../fx/lights';
 import { SCHOLAR_DESK } from '../data/houses/library';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
+import { holdToSkip } from '../ui/holdToSkip';
+import { standsForAt } from '../ui/kit/press';
 import { audioContext, voiceOutput } from '../core/audio';
 import { cameraSettled, saveCamera, showOverlays } from '../core/renderer';
 import { setGrassFarSeen } from '../world/meadow';
@@ -110,6 +112,8 @@ export const tourOn = (): boolean => state.phase !== 'off';
 export const tourTime = (): number => state.t;
 
 // The normal screen step precedes the camera, sometimes by several simulation steps in a slow frame.
+let skip: ReturnType<typeof holdToSkip> | undefined;
+export const tourPrompt = () => skip;
 let updateScreen = (): void => {};
 export function onTourFrame(update: () => void): void { updateScreen = update; }
 
@@ -445,6 +449,8 @@ export function startTour(options: TourOptions = {}): boolean {
   SIGHT.uSightOn.value = 0;
   showOverlays(false);
   document.body.classList.add('tour');
+  // Let Start receive a tap if the browser requires a gesture for narration.
+  skip = holdToSkip(undefined, e => tourNeedsPlay() && !!standsForAt(e.clientX, e.clientY)?.closest('.tour-play'));
   if (!options.silent) readySound();
   if (state.manual) { state.phase = 'flying'; }
   return true;
@@ -461,6 +467,8 @@ function end(fade: number): void {
   setGrassFarSeen(false);
   G.player.show(state.heroShown);
   state.phase = 'off';
+  skip?.close();
+  skip = undefined;
   endSound(fade);
   const kept = state.kept;
   state.kept = null;
@@ -490,13 +498,9 @@ export function skipTour(): void {
 /** Whether the tour was skipped (the lab reads it). */
 export const tourSkipped = (): boolean => state.skipped;
 
-/** The tour's keys, in the place of the game's while it's on: Esc, Space and Enter skip it. */
+/** The Start shortcut is available only while narration awaits a gesture. */
 export function tourKeys(): void {
-  if (wasPressed('escape')) skipTour();
-  else if (wasPressed('space') || wasPressed('enter') || wasPressed('numpadenter')) {
-    if (tourNeedsPlay()) playTourVoice();
-    else skipTour();
-  }
+  if (tourNeedsPlay() && (wasPressed('space') || wasPressed('enter') || wasPressed('numpadenter'))) playTourVoice();
   input.pressed.clear();
 }
 
@@ -657,6 +661,8 @@ export function tourFrame(dt: number): void {
   // (a run begun by a party's host, or any way out of the village: the tour has no place there)
   if (G.mode !== 'menu' || G.arena.place !== 'village' || (G.arena.room && !state.inScene)) { end(0.3); return; }
   G.player.idle = true;
+  // Keep the hold independent of the narration clock, even while buffering.
+  if (skip?.update(dt)) { skipTour(); return; }
   if (!state.manual) tourAdvance(dt);
   if ((state.phase as Phase) === 'off') return;
   updateScene();

@@ -1,8 +1,5 @@
-// The village tour's captions and Skip button (game/tour.ts plays it): the sentence being said, in step with the
-// voice, the title card at the close, and a button that skips the tour (as Esc, Space and Enter do). A press on the
-// layer is its own, never the village's beneath it.
-import { onTourFrame, captionAt, playTourVoice, tourNeedsPlay, tourPlaying, skipTour, tourOn, tourTime } from '../../../game/tour';
-import { sfx } from '../../../core/audio';
+// The tour's caption and title follow the camera. game/tour.ts owns the hold prompt.
+import { onTourFrame, captionAt, playTourVoice, tourNeedsPlay, tourPlaying, tourOn, tourTime } from '../../../game/tour';
 import { screen } from '../../screenKit';
 import { TOUR, TOUR_LENGTH } from '../../../data/tour';
 import { svgArt } from '../../kit/svgArt';
@@ -30,11 +27,6 @@ screen({
     drawTour();
     onTourFrame(update);
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
-    box.querySelector<HTMLButtonElement>('.tour-skip')!.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sfx.click();
-      skipTour();
-    });
   },
 });
 
