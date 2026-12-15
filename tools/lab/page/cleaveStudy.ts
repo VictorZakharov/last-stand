@@ -200,6 +200,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       const input = { aim: aimInView(hero.pos, foe.pos), keys: [], m0: t >= 12 && t < 47 };
       const life = foe.life;
       await lab.step(1, () => input);
+      belt.sample(lab, t, 'hold');
       if (hero.casting && castAt < 0) castAt = t - 12;
       hold.read(t, input, lab, life > foe.life);
       if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, true));

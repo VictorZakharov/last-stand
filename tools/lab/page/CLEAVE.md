@@ -115,6 +115,12 @@ pose after both actors have moved, and skips picture readback and sound.
   at either speed. `cleaveBelt.ts` reads both arms against the torso and the free left arm against
   the case. Check the wrist crossing the front of the waist in both directions. A seated Sword
   alone once hid an elbow going through the chest on the way back.
+  `carryAudit.ts` reads both final visible hands after the finger poses, the actual grip, torso,
+  exposed blade and case. Watch turnR/L in degrees per tick, lipStep and braceGap in mm, and the
+  first failing lane and frame. Each pose gets four broken readings per arm (bent wrist with a
+  seated grip, misplaced grip, forearm too far round, elbow beyond its stop). A grip check alone
+  passed a hand bent 87 degrees against the cuff. Check front, belt, side and overhead even on a
+  passing run. The limb and trunk shapes approximate skin and do not cover individual clothing seams.
 - `cleaveTurns.ts`: `lab cleave --turns --canary` runs both rear shoulders back to back, a side switch and a change
   of aim three frames into the final cast. Check changes in angular velocity as well as peak speed. The old
   constant-speed pivot passed the snap test even though it started and stopped in a single frame.

@@ -2,11 +2,13 @@
 // sword. A prop can be seated perfectly with its owner's hand behind him.
 import { bodyShape, overlaps, type BodyShape } from '../../../src/entities/models/anatomy';
 import type { Node } from '../../../src/engine/api/index';
+import { CarryAudit } from './carryAudit';
 import type { Lab } from './lab';
 import { Vec3 } from './sceneApi';
 
 export class BeltReview {
   private readonly shape: BodyShape;
+  private readonly audit = new CarryAudit();
   private slip = 0;
   private body = 0;
   private bodyAt = '';
@@ -23,8 +25,9 @@ export class BeltReview {
 
   sample(lab: Lab, frame: number, lane: string) {
     const j = lab.joints, draw = lab.player.sword!.drawn;
-    if (draw === 1) { this.last = undefined; return; }
+    if (draw === 1) { this.last = undefined; this.audit.breakSequence(); return; }
     const name = lane + ' ' + frame + 'f';
+    this.audit.sample(lab.model, draw, name, true);
     if (draw >= 0.3) {
       const fist = lab.model.fists?.find(f => f.hand === 'right');
       if (!fist) throw Error('no fist on the drawn Sword');
@@ -70,6 +73,9 @@ export class BeltReview {
       + ', free arm in case ' + Math.round(this.tube * 1000) + 'mm ' + this.tubeAt
       + ', grip error ' + Math.round(this.slip * 1000) + 'mm, wrist across spine at '
       + this.crossings.map(z => Math.round(z * 100)).join('/') + 'cm forward');
+    rows.push('Carry audit ' + this.audit.describe());
+    for (const issue of this.audit.issues()) problems.push('invalid carry ' + issue);
+    if (!this.audit.frames || canary && this.audit.canaries !== this.audit.frames * 8) problems.push('missing arm audit');
     if (this.slip > 0.01) problems.push('handle left the right hand');
     if (this.body > 0.005 || this.tube > 0.005) problems.push('arm through torso or scabbard');
     if (this.crossings.length < 4 || !this.crossings.every(across)) problems.push('draw or return missed front of waist');

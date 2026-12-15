@@ -3024,26 +3024,6 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     q.premultiply(_fr.setFromAxisAngle(_dw, angle * k));
   }
 
-  // Even a tiny IK weight changes the elbow pole. Ease in the joint
-  // turns as the hand leaves its ordinary swing or the low resting pose.
-  const beltShoulder = new Quat(), beltElbow = new Quat(), beltHand = new Quat();
-  function beltReach(arm: typeof ARM_R, at: Vec3, dir: Vec3, pole: Vec3, k: number) {
-    if (!k) return;
-    const { shoulder, elbow, hand } = arm;
-    const fade = smooth(Math.min(1, k / 0.3));
-    if (fade < 1) {
-      beltShoulder.copy(shoulder.quaternion);
-      beltElbow.copy(elbow.quaternion);
-      beltHand.copy(hand.quaternion);
-    }
-    holdInWorld(arm, at, dir, pole, k);
-    if (fade < 1) {
-      shoulder.quaternion.slerp(beltShoulder, 1 - fade);
-      elbow.quaternion.slerp(beltElbow, 1 - fade);
-      hand.quaternion.slerp(beltHand, 1 - fade);
-      shoulder.updateMatrixWorld(true);
-    }
-  }
 
   function animate(st: AnimState): void {
     closeBodies = undefined;
@@ -3060,7 +3040,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // gripping nothing: from play, "the hand looks weird with no sword ... wrist up and zombie like walking")
     const lone = held?.group.name === 'Sword' && !shield.visible && !offHeld;
     const draw = lone && !st.action && !st.sit && !st.over && st.dead < 0 ? st.swordDraw ?? 1 : 1;
-    const freeR = !held || draw < 0.27;
+    const freeR = !held || draw < 0.28;
     if (held && lone) held.group.visible = !fp || draw >= 0.67;
     fistLine.L.set(0, 0, 0); fistLine.R.set(0, 0, 0);
     twoHold.k = 0;
@@ -4437,8 +4417,6 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       j.chest.updateWorldMatrix(true, true);
     }
     carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined);
-    if (draw >= 0.59) beltReach(ARM_R, carry.point, carry.way, carry.elbow, carry.hold);
-    beltReach(ARM_L, carry.brace, carry.left, carry.other, carry.steady);
     const gripped = !!held && !freeR;
     if (twoSits) {
       // (up to the port, then let down onto what takes its weight)
@@ -4589,8 +4567,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     }
     else if (punching && shoulderForward(false)) punchArm(false, body);
     else if (held && carry.reaching) {
-      carry.reach(handR, held.r, body);
-      slantR = 0;
+      slantR = carry.reach(handR, held.r, body, move);
     }
     else if (!fp && st.dead < 0) {
       // (sat, kept near the slant he stood with: free, the weapon went 10 cm along his fist; held to it, the wrist went
@@ -4601,6 +4578,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       // arm rolls beyond the socket trying to keep the edge aligned.
       slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
         undefined, cutShoulder).slant;
+      if (lone && !st.action) carry.rememberLow(handR, slantR);
       // (the arm as it's drawn standing still, which it's lifted from as he sits and carried in as he's taken it up
       // again: kept as he walked to the seat, his arm caught mid-swing, the pick-up ended on another carry than the one he
       // stood in once up, and the weapon turned a metre at its tip in a frame)
@@ -4795,6 +4773,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // the other arm within a body's ranges too, its hand where the pose put it
     const grippedL = offHeld && !sheathed;
     if (punching && shoulderForward(true)) punchArm(true, body);
+    else if (carry.steady) {
+      carry.seat();
+      carry.braceCase(handL, body);
+    }
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
       const stoodL = st.sit ? standL?.slant : undefined;
       const slantRange: number | [number, number] = stoodL === undefined ? SLANT : [stoodL - SIT_HANDS.slant, stoodL + SIT_HANDS.slant];
@@ -4850,7 +4832,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     root.updateMatrixWorld(true);
     // (sat, the free hand rests on the thigh)
     const standing = !fp && st.dead < 0 ? 1 - satBy(st.sit) : 0;
-    placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing : 0, freeR && !a ? standing * (1 - fistsUp) : 0);
+    placeBodies(!(offHeld && !sheathed) && !twoHeld ? standing * (1 - carry.steady) : 0, freeR && !a ? standing * (1 - fistsUp) : 0);
+    if (freeR && carry.tube.visible) carry.finishSwing();
     // (through the eyes the body isn't drawn, nor its shadow: the mail swings undraped)
     skirt.update(fL, fR, move, t, dt, fp ? undefined : legBodies.list, fp ? undefined : handBodies.list, satBy(st.sit));
 
@@ -4878,7 +4861,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // it was first held, it lay the way the last drink left it, 70 degrees off, for that frame)
     flaskOut = damp(flaskOut, flaskWant, 16, dt); flask.visible = flaskOut > 0.02; flask.scale.setScalar(Math.max(0.02, flaskOut));
     // fists round whatever they hold; an empty hand hangs loosely curled
-    carry.seat();
+    if (!carry.steady) carry.seat();
     const along = (g: Node) => _hd.set(0, 1, 0).transformDirection(g.matrixWorld);
     // The pose sets the knuckle line. `closeFist` keeps it square to the forearm even on a slanted grip line.
     // (an empty hand hanging at his side is turned on its forearm so its palm lies along his thigh, as a man's hangs:
@@ -4911,14 +4894,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // (each handle diagonal across its palm by the slant the arm took, the weapon seated in that fist)
     if (held && freeR) {
       poseHand(handR, 0.53 + 0.64 * (1 - carry.free), 0.1);
-      if (!fp) palmIn(handR, -1, carry.free);
+      if (!fp && !carry.reaching) palmIn(handR, -1, carry.free);
     }
     else if (held && twoSits && twoSit.stood) holdStood(held, slantR);
     else if (held) {
-      hold(handR, along(grip), held.r, carry.gripping ? carry.palm : undefined, slantR);
-      // Once the tip clears the mouth the actual curled fingers own the
-      // handle, including the interval while the wrist finishes turning.
-      if (carry.clear) seatHeld(handR, grip, held.r);
+      hold(handR, along(grip), held.r, undefined, slantR);
       // (reaching for it as it lies, his hand open until it's on it: closed, his fist was 90 cm off its handle)
       if (pickKeyed && pickOpen > 0) loosen(handR, SIT_HANDS.offOpen * smooth(pickOpen));
       if (carry.free > 0) loosen(handR, 0.6 * carry.free);

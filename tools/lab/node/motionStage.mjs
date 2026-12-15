@@ -7,13 +7,15 @@ import { labError } from './errors.mjs';
 
 export function stageOptions(words, views = ['belt']) {
   const [at = '15', ...parts] = words;
-  const frames = at.split(',').map(Number);
-  if (!at || frames.length > 24 || frames.some(n => !Number.isInteger(n) || n < 0 || n > 180)) {
-    throw labError('live stage: 1 to 24 frame numbers in 0..180, separated by commas');
+  const all = at === 'all';
+  const frames = all ? Array.from({ length: 181 }, (_, i) => i) : at.split(',').map(Number);
+  if (!all && (!/^\d+(,\d+)*$/.test(at) || frames.length > 24 || frames.some(n => n > 180))) {
+    throw labError('live stage: all or 1 to 24 frame numbers in 0..180, separated by commas');
   }
   if (!views.length || views.some(v => !['belt', 'front', 'side', 'back', 'top'].includes(v))) {
     throw labError('live stage views: belt, front, side, back, top');
   }
+  if (all && views.length > 1) throw labError('live stage all: choose one camera per sequence');
   const tune = {};
   for (const part of parts) {
     if (part === 'move' || part === 'target') continue;
@@ -56,16 +58,18 @@ export class MotionStage {
     mkdirSync(dir, { recursive: true });
     const take = mkdtempSync(join(dir, 'stage-')), lines = [];
     const { frames, views, moving, target, tune } = options;
+    const problems = new Set();
     let first = true;
     for (const frame of frames) for (const view of views) {
       const result = await this.page.evaluate(args => window.motionStage(...args),
         [frame, view, moving, target, first ? tune : {}]);
       first = false;
+      for (const issue of result.issues) problems.add('invalid carry ' + issue);
       const file = join(take, view + '-' + frame + '.jpg');
       await this.page.locator('#view').screenshot({ path: file, quality: 94, timeout: 5000 });
       lines.push(relative(REPO, file) + ' ' + JSON.stringify(result));
     }
     const elapsed = Date.now() - start;
-    return { text: ['Bulwark stage ' + (cold ? 'created' : 'reused') + ' (' + elapsed + ' ms)', ...lines].join('\n'), problems: [] };
+    return { text: ['Bulwark stage ' + (cold ? 'created' : 'reused') + ' (' + elapsed + ' ms)', ...lines].join('\n'), problems: [...problems] };
   }
 }

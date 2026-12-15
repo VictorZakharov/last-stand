@@ -11,6 +11,8 @@ import { bodyShape, overlaps } from '../../../src/entities/models/anatomy';
 import { SwordReady } from '../../../src/combat/swordReady';
 import { SWORD_CARRY } from '../../../src/data/sword';
 import { Orbit } from '../../handdemo/orbit';
+import { CarryAudit } from './carryAudit';
+import type { ArmPose } from './carryLimits';
 
 const view = document.querySelector<HTMLElement>('#view')!;
 const play = document.querySelector<HTMLButtonElement>('#play')!;
@@ -58,6 +60,7 @@ function viewpoint(name: string) {
   camera.position.set(...views[name]).multiplyScalar(target.checked ? 1.52 : 1).add(orbit.target);
 }
 let at = -1, phase = 0;
+let audit = new CarryAudit(), right: ArmPose;
 function pose(to: number, reset = false) {
   if (!Number.isInteger(to) || to < 0 || to > 180) throw Error('Stage frame must be 0 to 180');
   if (reset || to < at) {
@@ -65,6 +68,7 @@ function pose(to: number, reset = false) {
     sword.reset();
     at = -1;
     phase = 0;
+    audit = new CarryAudit();
   }
   while (at < to) {
     at++;
@@ -76,10 +80,12 @@ function pose(to: number, reset = false) {
       hit: 0, dead: -1, swordDraw: sword.drawn });
     hero.finishPose?.();
     hero.root.updateMatrixWorld(true);
+    right = audit.sample(hero, sword.drawn, at, true).R;
   }
   frame.value = String(at);
   const state = !sword.walking ? sword.drawn ? 'Returning' : 'Seated' : sword.drawn === 1 ? 'Ready' : 'Drawing';
-  status.value = 'Frame ' + at + '  ·  ' + state;
+  const issues = audit.issues();
+  status.value = 'Frame ' + at + '  ·  ' + state + (issues.length ? '  ·  ' + issues[0] : '');
 }
 function draw() {
   const w = Math.max(1, view.clientWidth), h = Math.max(1, view.clientHeight);
@@ -148,5 +154,8 @@ Object.assign(window, { motionStage: async (n: number, name: string, moving: boo
   const wrist = j.spine.worldToLocal(j.handR.getWorldPosition(new Vec3()));
   const fist = hero.fists?.find(f => f.hand === 'right');
   return { frame: at, draw: +sword.drawn.toFixed(3), wristCm: wrist.toArray().map(v => Math.round(v * 100)),
-    torsoMm: Math.round((arm?.depth ?? 0) * 1000), gripMm: fist && Math.round(fist.off * 1000) };
+    torsoMm: Math.round((arm?.depth ?? 0) * 1000), gripMm: fist && Math.round(fist.off * 1000),
+    right: Object.fromEntries(Object.entries(right).map(([k, value]) => [k, Math.round(value)])),
+    checks: audit.current, issues: n === 180 ? audit.issues() : [],
+    audit: n === 180 ? audit.describe() : undefined };
 } });
