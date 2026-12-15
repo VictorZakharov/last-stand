@@ -83,6 +83,8 @@ export interface Room {
   /** the walls and the ceiling the camera at `eye` stands outside of: from above left out of the frame, in the
    *  close views (`close`) a ghost of each (`roomGhosts.ts`) */
   cutAway(eye: Vec3, close?: boolean): void;
+  /** Show both rooms' ground floors during direct furniture placement. */
+  arranging?: boolean;
   /** which are cut away now: of 'back', 'front', 'west', 'east' and 'ceiling' (tools/lab `houses`) */
   cutNow(): string[];
   /** which are a ghost now, or coming to be one, by the same names */

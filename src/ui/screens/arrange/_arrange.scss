@@ -1,2 +1,2 @@
-// The layout and the floor painting are the engine's (arrangeSheet.ts, plan.ts).
-#arrange .ar-plan { touch-action: none; }
+// The engine draws the controls over the room (arrangeSheet.ts).
+#arrange { touch-action: none; }

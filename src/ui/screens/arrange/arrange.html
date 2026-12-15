@@ -1,28 +1,19 @@
-<div id="arrange" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ar-title">
-  <section class="modal-box ar-frame">
-    <header>
-      <h2 id="ar-title">Arrange Home</h2>
-      <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
+<div id="arrange" class="modal hidden" role="dialog" aria-modal="true" aria-label="Arrange Home">
+  <section class="ar-tools">
+    <aside class="hidden">
+      <button data-action="redo">Redo</button>
+      <button data-action="snap">Grid on</button>
       <button data-action="reset">Reset layout</button>
-    </header>
-    <div class="ar-work">
-      <nav aria-label="Furniture"></nav>
-      <div class="ar-view">
-        <div class="ar-plan" aria-label="Ground floor"></div>
-        <div class="ar-rooms"><span>Living Room</span><span>Hall of Records</span></div>
-      </div>
-      <aside>
-        <strong></strong>
-        <button data-action="rotate">Rotate 45°</button>
-        <button data-action="store">Put away</button>
-        <button data-action="snap" aria-pressed="true">Grid on</button>
-        <div class="ar-help">Drag a piece or select it and tap a spot. Use R to turn.</div>
-      </aside>
-    </div>
+      <button data-action="store">Put away</button>
+      <div class="ar-stored" aria-label="Stored furniture"></div>
+    </aside>
+    <span role="status"></span>
     <footer>
-      <span role="status"></span>
+      <button data-action="more">More</button>
+      <button data-action="undo">Undo</button>
+      <button data-action="rotate">Rotate</button>
       <button data-action="cancel">Cancel</button>
-      <button data-action="save">Save layout</button>
+      <button data-action="save" class="primary">Save</button>
     </footer>
   </section>
 </div>

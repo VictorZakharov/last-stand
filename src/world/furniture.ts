@@ -1,8 +1,9 @@
 // Keep each floor piece together through the room merge. Its node uses room coordinates,
 // its actions, seats and collisions use the joined house's frame after joinHouses.
 import { Node } from '../engine/api/index.ts';
+import { AHEAD } from '../engine/pipelinesAside';
 import { DISPLAY_SPOTS, type SpotId } from '../data/decor';
-import { furnishing, STEP_TURN, type FurnitureId, type Layout } from '../data/furniture';
+import { furnishing, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { roomAt, type RoomId } from '../data/houses';
 import { fixtures, offset, position, supports } from '../game/furniture';
 import type { Obstacle } from '../types';
@@ -49,16 +50,30 @@ export function cabinet(b: Build, id: 'chest' | 'drawers'): void {
   for (const t of [-1, 0, 1]) b.obstacles.push({ x: x + t * (w / 2 - r), z: z + t * (d / 2 - r), r, h: 0.88 });
 }
 
+export const furnitureNode = (id: FurnitureId) => pieces.get(id)!.node;
+
+/** Move just the model during a drag. The walker, seats and actions stay at the last legal drop. */
+export function poseFurniture(id: FurnitureId, p: Placement): void {
+  const { node, shift } = pieces.get(id)!;
+  const f = furnishing(id);
+  const [x, z] = offset(p, -f.x, shift - f.z);
+  node.position.set(x, 0, z - shift);
+  node.rotation.y = p.turn * STEP_TURN;
+  node.visible = !p.stored;
+  node.updateMatrixWorld(true);
+}
+
 export function showFurniture(room: Room, layout: Layout): void {
+  // noBake skips the room's contact bake, but its chandelier and hearth keep separate depth maps.
+  if ([...pieces.keys()].some(id => {
+    const a = position(current, id), b = position(layout, id);
+    return a.x !== b.x || a.z !== b.z || a.turn !== b.turn || a.stored !== b.stored;
+  })) AHEAD.propsRev++;
   current = layout;
   const obstacles = new Set(room.obstacles), seats = new Set(room.seats);
-  for (const [id, { node, shift, circles, seat }] of pieces) {
-    const f = furnishing(id), p = position(layout, id);
-    const [x, z] = offset(p, -f.x, shift - f.z);
-    node.position.set(x, 0, z - shift);
-    node.rotation.y = p.turn * STEP_TURN;
-    node.visible = !p.stored;
-    node.updateMatrixWorld(true);
+  for (const [id, { circles, seat }] of pieces) {
+    const p = position(layout, id);
+    poseFurniture(id, p);
     for (const c of circles) {
       [c.o.x, c.o.z] = offset(p, c.x, c.z);
       if (p.stored) obstacles.delete(c.o);

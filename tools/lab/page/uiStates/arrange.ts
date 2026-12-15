@@ -7,26 +7,25 @@ import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
-import { boxOf, middleOf } from '../lab';
+import { AHEAD } from '../../../../src/engine/pipelinesAside';
+import { furnitureNode } from '../../../../src/world/furniture';
+import { boxOf, type Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { closeCuriosState, openCuriosState, SCREEN_CANARY, screenShown } from '../uiScreens';
 
 const item = (id: string) => document.querySelector<HTMLButtonElement>(`#arrange [data-action="${id}"]`)!;
 const table = () => HOUSE_OBJECTS.find(o => o.id === 'warTable')!;
 const status = () => document.querySelector('#arrange [role=status]')!.textContent;
-const aim = (x: number, z: number) => {
-  const b = boxOf(document.querySelector('#arrange .ar-plan')!);
-  const tall = innerWidth <= 1.2 * innerHeight;
-  const scale = Math.min((tall ? b.width : b.height) / 9.9, (tall ? b.height : b.width) / 15.7);
-  return {
-    x: b.left + b.width / 2 + (tall ? x : z - 3.9) * scale,
-    y: b.top + b.height / 2 + (tall ? z - 3.9 : -x) * scale,
-  };
+const pictures: Pictured[] = [];
+const aim = (x: number, z: number, height = .8) => {
+  const p = new Vec3(x, height, z).project(G.camera);
+  return { x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
 };
 
 const STATE: Steps = {
   order: 259,
   async open(lab) {
+    pictures.length = 0;
     await openCuriosState(lab);
     await lab.clickOn(document.querySelector('#curios .cu-arrange')!);
     const draw = lab.drawing;
@@ -36,19 +35,28 @@ const STATE: Steps = {
   },
   async check(canary, lab) {
     const found = await screenShown('arrange', {
-      named: 'Arrange Home', root: '#arrange', box: '#arrange .ar-frame',
-      controls: '#arrange header button, #arrange footer button, #arrange aside button, #arrange .ar-plan',
-      least: 9,
+      named: 'Arrange Home', root: '#arrange', box: '#arrange .ar-tools',
+      controls: '#arrange footer button',
+      least: 5,
     }, canary, lab);
     if (canary || found.problems.length) return found;
     if (problem({})) found.problems.push('The original furniture layout failed: ' + problem({}));
     const before = table().at;
     await lab.mouseDown(aim(...before));
     await lab.mouseTo(aim(0.75, 2.75));
+    await lab.wheel(aim(0.75, 2.75), 100);
+    await lab.step(3);
+    if (table().at[1] !== before[1]) found.problems.push('A preview moved the action before release');
+    pictures.push(await lab.screen('arrange-drag'));
+    const lifted = AHEAD.propsRev;
     await lab.mouseUp(aim(0.75, 2.75));
+    if (AHEAD.propsRev === lifted) found.problems.push('Lamp shadows kept the old layout');
     await lab.step(4);
     if (table().at[1] !== 2.75) found.problems.push('Table did not reach the living room: ' + status());
-    await lab.tap(middleOf(item('rotate')));
+    await lab.wheel(aim(0.75, 2.75), -100);
+    await lab.step(3);
+    if (furnitureNode('war').rotation.y !== 0) found.problems.push('Wheel did not reverse the turn');
+    await lab.clickOn(item('rotate'));
     await lab.step(4);
     const expected = offset({ x: 0.75, z: 2.75, turn: 1 }, HOURGLASS.x, HOURGLASS.z);
     const glass = HOUSE_OBJECTS.find(o => o.id === 'hourglass')!;
@@ -59,22 +67,53 @@ const STATE: Steps = {
       }
     }
     await lab.clickOn(item('undo'));
+    await lab.clickOn(item('more'));
     await lab.clickOn(item('redo'));
-    await lab.click(aim(-1.4, 0));
+    await lab.mouseDown(aim(0.75, 2.75));
+    await lab.mouseTo(aim(-1.4, 0));
     await lab.step(3);
-    if (!item('save').disabled || table().at[1] !== 2.75) found.problems.push('Allowed the table on the stairs');
+    if (!item('save').disabled) found.problems.push('Allowed saving a blocked preview');
+    await lab.mouseUp(aim(-1.4, 0));
+    await lab.step(3);
+    if (item('save').disabled || table().at[1] !== 2.75) found.problems.push('Allowed the table on the stairs');
+    // The reading desk used to leave its silhouette under the portrait after a cross-room move.
+    await lab.touchDown(aim(3.95, 2.2, .76));
+    await lab.touchMove(aim(1, 6.75, .76));
+    await lab.touchUp();
+    await lab.step(6);
+    if (furnitureNode('reading').position.z !== 6.75 - 2.2) found.problems.push('Desk did not follow touch: ' + status());
+    // Check the desk under the Hall's records, including both the lift and drop shadow updates.
+    const beforeDesk = AHEAD.propsRev;
+    await lab.mouseDown(aim(3.95, 7.8, .76));
+    await lab.mouseTo(aim(-1, 6.25, .76));
+    await lab.step(3);
+    const liftedDesk = AHEAD.propsRev;
+    await lab.mouseUp(aim(-1, 6.25, .76));
+    await lab.step(6);
+    if (beforeDesk === liftedDesk || liftedDesk === AHEAD.propsRev || furnitureNode('writing').position.z === 0) {
+      found.problems.push('Records desk or its shadows stayed at the wall: ' + status());
+    }
+    pictures.push(await lab.screen('arrange-desk'));
+    const camera = G.camera.position.clone(), empty = aim(0, 9, 0);
+    await lab.mouseDown(empty);
+    await lab.mouseTo({ ...empty, x: empty.x + innerWidth * .15 });
+    await lab.mouseUp({ ...empty, x: empty.x + innerWidth * .15 });
+    await lab.step(4);
+    if (camera.distanceTo(G.camera.position) < 1) found.problems.push('Dragging empty floor did not turn the view');
     await lab.clickOn(item('cancel'));
     await lab.step(3);
-    if (table().at[1] !== before[1]) found.problems.push('Cancel kept a draft');
+    if (table().at[1] !== before[1] || furnitureNode('reading').position.z !== 0) found.problems.push('Cancel kept a draft');
     await lab.press('KeyH');
     await lab.step(4);
     if (boxOf(item('save')).width < 1) found.problems.push('H did not reopen the editor');
     const original = G.profile.furniture;
     try {
-      await lab.clickOn(item('drawers'));
+      await lab.click(aim(4.34, -2.3));
+      await lab.clickOn(item('more'));
       await lab.clickOn(item('store'));
-      await lab.clickOn(item('war'));
-      await lab.tap(aim(0.75, 2.75));
+      await lab.mouseDown(aim(...before));
+      await lab.mouseTo(aim(0.75, 2.75));
+      await lab.mouseUp(aim(0.75, 2.75));
       await lab.step(4);
       await lab.clickOn(item('save'));
       await lab.step(4);
@@ -82,6 +121,7 @@ const STATE: Steps = {
       if (saved?.war?.z !== 2.75 || !saved.drawers?.stored) found.problems.push('Save lost a move or storage');
       await lab.press('KeyH');
       await lab.step(4);
+      await lab.clickOn(item('more'));
       await lab.clickOn(item('reset'));
       if (table().at[1] !== before[1]) found.problems.push('Reset did not restore the original layout');
       await lab.clickOn(item('undo'));
@@ -93,6 +133,7 @@ const STATE: Steps = {
     }
     return found;
   },
+  async pictures() { return pictures; },
   close: closeCuriosState,
   canary: caught(SCREEN_CANARY),
 };
