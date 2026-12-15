@@ -18,7 +18,7 @@ export default {
       choices: [
         'cave-iron-crown-siege', 'cave-shaft-of-light', 'chamber-awakening', 'crypt-motif',
         'gift-from-above', 'merchants-cozy-satchel',
-        'quiet-beginnings', 'ruins-awakening', 'ruins-waiting', 'shadowed-dusk', 'sunlit-battle',
+        'quiet-beginnings', 'ruins-awakening', 'ruins-waiting', 'shadowed-dusk', 'sunlit-battle', 'tide-at-dusk',
       ],
       get default() { return this.choices.join(', '); },
       help: 'the tracks, in turn',

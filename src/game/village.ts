@@ -38,7 +38,7 @@ import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
 import { aimScore, type Upright } from './useAim';
-import type { Seat } from '../world/seats';
+import { seatPointed, type Seat } from '../world/seats';
 import { isWarm } from './warm';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
@@ -503,6 +503,18 @@ function bindPointer(): void {
     const at = pointOf(e);
     const o = dropNameAt(at.clientX, at.clientY) || pointClaimed(at.clientX, at.clientY) ? null
       : alt ? objectAt(at.clientX, at.clientY) : over(e);
+    if (!o && (alt || e.target === canvas && viewMode() === 'top') && hooks.active() && !dialogOpen()
+      && !G.menuOpen && !overPanels.at(at.clientX, at.clientY) && !pointClaimed(at.clientX, at.clientY)
+      && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.piano)) {
+      ndc.set(at.clientX * 2 / innerWidth - 1, 1 - at.clientY * 2 / innerHeight);
+      ray.setFromCamera(ndc, G.camera);
+      const hit = seatPointed(ray.ray, G.arena.seats, G.player.pos, 25);
+      if (hit?.seat.piano && G.player.sitting.playAt(G.player, hit.seat)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+    }
     if (!o) return;
     e.preventDefault();
     e.stopPropagation();

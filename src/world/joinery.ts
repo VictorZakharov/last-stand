@@ -93,7 +93,17 @@ export function* furnishOrders(b: Build): Generator<void> {
         const circle = { x: 0, z: 0, r: .4, h: 1.42 };
         b.obstacles.push(circle);
         b.seats.push(chairSeat(circle, 0, .54, .18, [cushion], [{ root }]));
-      } else cabinet(b, id);
+      } else {
+        const first = b.obstacles.length;
+        cabinet(b, id);
+        if (id === 'spinet') {
+          const seat = chairSeat({ x: 0, z: 0, r: .12, h: .47 }, Math.PI, 0, .155, [], [{ root }]);
+          seat.piano = true;
+          seat.circles = b.obstacles.slice(first);
+          seat.near = .215;
+          b.seats.push(seat);
+        }
+      }
       root.visible = false;
       root.userData.stored = true;
     }, id === 'wing' ? undefined : root => unpack(root, id, b));

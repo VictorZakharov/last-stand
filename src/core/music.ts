@@ -17,6 +17,7 @@ import merchantsCozySatchel from '../audio/music/merchants-cozy-satchel.mp3?url'
 import caveShaft from '../audio/music/cave-shaft-of-light.mp3?url';
 import caveSiege from '../audio/music/cave-iron-crown-siege.mp3?url';
 import ruinsAwakening from '../audio/music/ruins-awakening.mp3?url';
+import tide from '../audio/music/tide-at-dusk.mp3?url';
 import giftFromAbove from '../audio/music/gift-from-above.mp3?url';
 import chamberAwakening from '../audio/music/chamber-awakening.mp3?url';
 import ruinsWaiting from '../audio/music/ruins-waiting.mp3?url';
@@ -28,6 +29,7 @@ export { MUSIC_LEVEL } from './musicTrack';
 /** each track whole, for a browser that can't decode its chunks */
 export const WHOLE_TRACKS: Record<TrackId, string> = {
   'quiet-beginnings': quietBeginnings, 'shadowed-dusk': shadowedDusk, 'sunlit-battle': sunlitBattle,
+  'tide-at-dusk': tide,
   'gift-from-above': giftFromAbove,
   'crypt-motif': cryptMotif, 'cave-shaft-of-light': caveShaft, 'cave-iron-crown-siege': caveSiege,
   'ruins-awakening': ruinsAwakening, 'chamber-awakening': chamberAwakening, 'ruins-waiting': ruinsWaiting,

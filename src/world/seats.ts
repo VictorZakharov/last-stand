@@ -18,6 +18,8 @@ export interface Seat {
   /** what's outlined as the cursor points at it, and what the cursor's ray meets of it (`seatPointed`) */
   outline: OutlineTarget[];
   ground?: boolean;
+  /** Pull the stool out to play. Its cushion is still under the keyboard at approach. */
+  piano?: boolean;
   /** A movable stool belongs to its own floor, even directly above another seat. */
   floor?: number;
   /** how near its circles a hero comes to sit (m: `SEAT.near` unless given; an armchair's one circle round its arms
@@ -180,6 +182,11 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
     const fx = x - nx * SEAT.ground.foot, fz = z - nz * SEAT.ground.foot;
     if (!floorFree(seat, fx, fz, radius) || !floorFree(seat, x, z, radius)) return null;
     return { seat, x, z, fx, fz, yaw: Math.atan2(-nx, -nz), hip: SEAT.ground.hip, foot: SEAT.ground.foot };
+  }
+  if (seat.piano) {
+    const foot = .295, fx = x + nx * foot, fz = z + nz * foot;
+    if (!floorFree(seat, x, z, radius) || !floorFree(seat, fx, fz, radius)) return null;
+    return { seat, x, z, fx, fz, yaw: Math.atan2(nx, nz), hip: .578, foot };
   }
   const top = seatTopAt(seat, x, z);
   const height = top - (seat.floor ?? 0);

@@ -201,6 +201,21 @@ export class Sitting {
   }
 
   /** Whether the seat the cursor rests on is outlined, so E sits him on it (the hint to, `ui/sitHint.ts`). */
+  get pianoHint(): boolean { return !!this.pointedSeat?.piano; }
+  get pianist(): boolean { return this.placed && !!this.spot?.seat.piano; }
+  get performing(): boolean { return this.pianist && this.phase === 'sat'; }
+  finishPiece(): void { if (this.performing) this.phase = 'up'; }
+
+  playAt(me: Sitter, seat: Seat): boolean {
+    if (this.under || !seat.piano || this.asked > 0) return false;
+    const spot = seatSpot(seat, me.pos.x, me.pos.z, me.radius);
+    if (!spot || seatTaken(spot, me)) return false;
+    this.asked = SIT.asked;
+    this.askedSeat = seat;
+    this.askedAt.set(seat.ax, 0, seat.az);
+    return true;
+  }
+
   get pointed(): boolean {
     return this.lit;
   }
@@ -403,10 +418,10 @@ export class Sitting {
     // circles. Walk the village's route to the open floor in front, then step in to sit.
     const { seat, fx, fz } = s;
     const front = seat.faces;
-    if (!seat.entry) this.approach = front && (seat.ax !== seat.bx || seat.az !== seat.bz)
+    if (!seat.entry) this.approach = front && (seat.piano || seat.ax !== seat.bx || seat.az !== seat.bz)
       && (Math.hypot(me.pos.x - fx, me.pos.z - fz) > 1.5
         || (me.pos.x - fx) * front.x + (me.pos.z - fz) * front.z < 0)
-      ? walkPath(me.pos.x, me.pos.z, fx + front.x * 0.5, fz + front.z * 0.5, me.radius)
+      ? walkPath(me.pos.x, me.pos.z, fx + front.x * (seat.piano ? -.6 : .5), fz + front.z * (seat.piano ? -.6 : .5), me.radius)
       : [];
     this.best = Infinity;
     this.noNearer = 0;

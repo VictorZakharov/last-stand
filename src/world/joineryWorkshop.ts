@@ -1,13 +1,13 @@
 // Music, textiles and navigation. Each instrument is made in its own local frame.
 import type { Node } from '../engine/api/index.ts';
 import { plane } from '../engine/api/shapes/index.ts';
-import { box, drum } from './rooms';
+import { keepApart, box, drum } from './rooms';
 import {
   bar, bead, cord, disk, flower, group, hoop, leg, panel, part, plinth, rim,
   sides, soft, tau, turned, type Paint,
 } from './joineryKit';
 
-export function spinet(g: Node, m: Paint) {
+export function spinet(g: Node, m: Paint, live = false) {
   for (const s of sides) {
     for (const t of sides) leg(g, .716 * s, .294 * t, .716);
     soft(g, m.walnut, s * .765, .792, 0, .107, .245, .764, .018);
@@ -15,11 +15,34 @@ export function spinet(g: Node, m: Paint) {
   }
   plinth(g, 1.669, .774, .638);
   soft(g, m.walnut, 0, .787, -.102, 1.546, .139, .519, .023);
-  for (let i = 0; i < 35; i++) {
-    const x = -.68 + i * .04;
-    box(g, .036, .041, .226, x, .744, .26, m.ivory);
-    if (![2, 6].includes(i % 7)) box(g, .024, .059, .134, x + .02, .774, .218, m.ebony);
-    bar(g, m.brass, .002, [x, .86, .109], [x, .86, -.31 + i * .008]);
+  // Six octaves. The ivory cap overhangs a thinner key stick. A low bevel
+  // runs down each ebony sharp, with a longer slope on the player's end.
+  const ivory = m.ivory.clone(), ebony = m.ivory.clone();
+  ivory.color.setHex(0xb9ad98);
+  ivory.roughness = .72;
+  ebony.color.setHex(0x201919);
+  ebony.roughness = .58;
+  soft(g, m.walnut, 0, .732, .253, 1.422, .046, .244, .005);
+  soft(g, m.velvet, 0, .799, .177, 1.398, .014, .014, .004);
+  for (let i = -4; i <= 38; i++) {
+    const x = (i - 17) * .0325;
+    const key = group(g, x, .744, .147);
+    soft(key, m.ivory, 0, .021, .111, .031, .026, .219, .0019);
+    soft(key, ivory, 0, .0355, .114, .0314, .011, .225, .0023);
+    if (live && i >= 12 && i <= 26) {
+      key.name = 'Ivory ' + i;
+      keepApart(key, true);
+    }
+    if (![2, 6].includes((i + 7) % 7) && i < 38) {
+      const sharp = soft(g, ebony, x + .01625, .795, .225, .018, .033, .112, .0027);
+      const geo = sharp.geometry, p = geo.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const up = p.getY(j) / .033 + .5;
+        p.setXYZ(j, p.getX(j) * (1 - .23 * up), p.getY(j), p.getZ(j) - .009 * up * (p.getZ(j) / .112 + .5));
+      }
+      geo.computeVertexNormals();
+    }
+    bar(g, m.brass, .0016, [x, .86, .109], [x, .86, -.31 + (i + 4) * .0064]);
   }
   bar(g, m.brass, .011, [-.69, .869, -.31], [.69, .869, -.042]);
   soft(g, m.walnut, 0, .867, .143, 1.452, .092, .056, .014);
@@ -37,6 +60,15 @@ export function spinet(g: Node, m: Paint) {
     }
     box(g, 1.382, .005, .008, 0, .74 + .009 * s, .377, m.brass);
   }
+  // A low upholstered bench slides out from under the keybed for the seated pose.
+  const stool = group(g, 0, 0, .245);
+  stool.name = 'Piano bench';
+  for (const s of sides) for (const t of sides) leg(stool, s * .236, t * .13, .376);
+  soft(stool, m.walnut, 0, .371, 0, .616, .071, .354, .016);
+  soft(stool, m.brass, 0, .405, 0, .611, .012, .353, .005);
+  soft(stool, m.velvet, 0, .438, 0, .621, .068, .366, .028);
+  for (let j = -5; j <= 5; j++) bead(stool, m.gilt, j * .051, .435, .183, .006);
+  if (live) keepApart(stool, true);
   const lid = group(g, 0, .865, -.344);
   lid.rotation.x = .394;
   soft(lid, m.walnut, 0, .327, 0, 1.644, .674, .048, .023);
@@ -56,11 +88,11 @@ export function spinet(g: Node, m: Paint) {
   for (const s of sides) {
     box(lid, 1.54, .01, .014, 0, .33 + s * .275, .03, m.gilt);
     box(lid, .01, .546, .014, s * .763, .061, .03, m.gilt);
-    const page = group(g, .116 * s, 1.022, .061);
+    const page = group(g, .116 * s, 1.022, .072);
     page.rotation.x = -.39;
     page.rotation.y = s * -.12;
     soft(page, m.leather, 0, 0, 0, .235, .292, .035, .011);
-    panel(page, m.score, 0, 0, .019, .212, .269);
+    panel(page, m.score, 0, 0, .021, .212, .269);
     bar(g, m.brass, .009, [s * .696, .886, .051], [s * .696, 1.327, -.147]);
     bar(g, m.oak, .024, [s * .509, .751, 0], [s * .053, .129, 0]);
     bead(g, m.brass, s * .053, .125, .057, .035).scale.z = 2.5;
@@ -212,22 +244,40 @@ export function ship(g: Node, m: Paint) {
 
 export function chart(g: Node, m: Paint) {
   for (const s of sides) {
-    for (const t of sides) bar(g, m.oak, .036, [s * .529, .029, t * .329], [s * .469, 1.518, -.138]);
+    for (const t of sides) {
+      bar(g, m.oak, .036, [s * .529, .029, t * .329], [s * .529, .513, -.038]);
+      soft(g, m.brass, s * .529, .072, t * .297, .085, .041, .094, .008);
+    }
+    bar(g, m.oak, .04, [s * .529, .506, -.038], [s * .529, 1.518, -.216]);
+    bead(g, m.brass, s * .529, .324, .116, .02);
     soft(g, m.walnut, s * .529, .032, 0, .113, .064, .726, .022);
   }
   const board = group(g, 0, 1.073, 0);
   board.rotation.x = -.243;
   soft(board, m.walnut, 0, 0, 0, 1.323, 1.122, .084, .028);
-  panel(board, m.chart, 0, 0, .044, 1.191, .998);
+  soft(board, m.ebony, 0, 0, .039, 1.251, 1.062, .009, .004);
+  for (const s of sides) {
+    panel(board, m.inlay, 0, .537 * s, .045, 1.244, .032);
+    for (let k = -4; k <= 4; k++) bead(board, m.brass, .636 * s, .104 * k, .048, .008);
+    box(board, 1.246, .005, .009, 0, .522 * s, .047, m.gilt);
+  }
+  panel(board, m.chart, 0, 0, .046, 1.191, .998);
   for (const s of sides) {
     box(board, 1.225, .013, .01, 0, s * .506, .048, m.brass);
     box(board, .013, 1.033, .01, .61 * s, -.51, .048, m.brass);
     for (const t of sides) flower(board, s * .622, t * .516, .057, .035);
-    bar(board, m.gilt, .011, [.237, .24, .071], [.237 + .109 * s, -.165, .074]);
+    const tip = .422 + .076 * s;
+    bar(board, m.brass, .009, [.422, .349, .073], [tip, .097, .074]);
+    bar(board, m.ebony, .005, [tip, .097, .074], [tip + s * .023, .018, .074]);
+    bead(board, m.gilt, tip, .097, .074, .013);
   }
   disk(board, m.compass, .411, -.32, .052, .12);
+  for (let i = 0; i < 16; i++) {
+    const a = tau * i / 16;
+    bead(board, m.gilt, .411 + .128 * Math.cos(a), -.32 + .128 * Math.sin(a), .056, .004);
+  }
   hoop(board, .411, -.32, .056, .122, .005);
-  for (const [x, y] of [[-.304, -.103], [.153, -.065], [.268, .137]]) {
+  for (const [x, y] of [[-.304, -.103], [-.049, .135], [.154, -.065], [.386, .07]]) {
     bar(board, m.bronze, .004, [x, y, .044], [x, y, .069]);
     bead(board, m.berry, x, y, .077, .012);
   }
@@ -236,14 +286,24 @@ export function chart(g: Node, m: Paint) {
     box(board, .005, j % 5 ? .016 : .03, .006, u * 1.16, -.493, .051, m.walnut);
     box(board, j % 5 ? .016 : .03, .005, .006, -.583, u * .94, .051, m.walnut);
   }
-  bead(board, m.brass, .237, .24, .076, .041);
+  hoop(board, .422, .368, .075, .03, .006);
+  bead(board, m.brass, .422, .349, .076, .022);
+  bead(board, m.jade, .422, .349, .095, .01);
+  bar(g, m.walnut, .026, [-.528, .235, .092], [.528, .235, .092]);
   soft(g, m.walnut, 0, .513, .153, 1.348, .062, .321, .018);
   for (let i = 0; i < 2; i++) {
     const scroll = group(g, -.253, .591, .174 + .093 * i);
     bar(scroll, m.linen, .044, [-.311, 0, 0], [.311, 0, 0]);
     for (const s of sides) hoop(scroll, s * .161, 0, 0, .045, .009).rotation.y = tau / 4;
   }
-  disk(g, m.compass, .386, .546, .188, .103).rotation.x = -tau / 4;
+  const compass = group(g, .386, .57, .188);
+  compass.rotation.x = -tau / 4;
+  disk(compass, m.compass, 0, 0, .002, .092);
+  hoop(compass, 0, 0, 0, .097, .009);
+  hoop(compass, 0, .119, 0, .019, .004);
+  bar(compass, m.berry, .004, [0, 0, .009], [.033, .075, .009]);
+  bead(compass, m.gilt, 0, 0, .012, .01);
+  drum(g, .096, .105, .026, .386, .544, .188, m.brass, 32);
 }
 
 export function orrery(g: Node, m: Paint) {

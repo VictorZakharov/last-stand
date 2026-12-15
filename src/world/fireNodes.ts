@@ -344,11 +344,12 @@ function marchFor(shape: FlameShape): void {
     return min(hit, fireDisc(eye, dir, 0.0, bed));
   }`);
   kept(`fn fireLight(world: vec3f, eyeWorld: vec3f, centre: vec3f, pixel: vec2f, noise: texture_3d<f32>,
-    noiseAt: sampler, top: f32, reach: f32, frame: f32, turn: vec2f, glow: f32, foot: vec2f,
+    noiseAt: sampler, top: f32, ceiling: f32, reach: f32, frame: f32, turn: vec2f, glow: f32, foot: vec2f,
     belly: vec2f, rim: vec2f, logs: f32, stepShare: f32, lite: f32) -> vec4f {
     let eye = eyeWorld - centre;
     let dir = normalize(world - eyeWorld);
-    var span = fireSpan(eye, dir, top, reach);
+    // Clip the integration span only. The volume samples still use the original flame scale.
+    var span = fireSpan(eye, dir, min(top, ceiling), reach);
     span.y = min(span.y, fireBowl(eye, dir, foot, belly, rim));
     span.y = min(span.y, logs);
     if (span.y <= span.x) {

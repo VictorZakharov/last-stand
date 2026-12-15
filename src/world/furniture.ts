@@ -109,14 +109,16 @@ export function showFurniture(room: Room, layout: Layout): void {
       else obstacles.add(c.o);
     }
     if (seat) {
-      seat.ax = seat.bx = p.x;
-      seat.az = seat.bz = p.z;
+      const [cx, cz] = seat.piano ? offset(p, 0, .96) : [p.x, p.z];
+      seat.ax = seat.bx = cx;
+      seat.az = seat.bz = cz;
       seat.floor = level(p);
       if (seat.faces) {
-        seat.faces.x = Math.sin(p.turn * STEP_TURN);
-        seat.faces.z = Math.cos(p.turn * STEP_TURN);
+        const facing = p.turn * STEP_TURN + (seat.piano ? Math.PI : 0);
+        seat.faces.x = Math.sin(facing);
+        seat.faces.z = Math.cos(facing);
       }
-      for (const circle of seat.circles) { circle.x = p.x; circle.z = p.z; circle.aloft = !!p.loft; }
+      if (!seat.piano) for (const circle of seat.circles) { circle.x = cx; circle.z = cz; circle.aloft = !!p.loft; }
       if (p.stored) seats.delete(seat);
       else seats.add(seat);
     }

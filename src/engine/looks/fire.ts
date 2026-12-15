@@ -59,7 +59,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     logs = min(logs, fireLog(eye, dir, m.c[${LOGS_AT}u + i * 2u], m.c[${LOGS_AT + 1}u + i * 2u]));
   }
   // (its moment of the loop, its puff and its fade as one its own: ownNumbers.ts)
-  (*s).base = (1.0 - in.own0.z) * fireLight(in.world, g.cam_pos.xyz, centre, in.clip.xy, t_volume, samp_clamp, m.c[0].w * in.own0.y,
+  (*s).base = (1.0 - in.own0.z) * fireLight(in.world, g.cam_pos.xyz, centre, in.clip.xy, t_volume, samp_clamp, m.c[0].w * in.own0.y, m.c[1].y,
     m.c[1].x, in.own0.x, m.c[1].zw, m.c[2].x, m.c[3].xy, m.c[3].zw, m.c[4].xy, logs, m.c[2].y, m.c[2].z);
   (*s).fog = 0.0;
   return true;
@@ -84,6 +84,7 @@ export function flameLook(uniforms: FlameUniforms, shape: FlameShape): RustLook 
       uniforms.uCentre.value.toArray(out, 0);
       out[3] = uniforms.uHeight.value;
       out[4] = uniforms.uBox.value.x;
+      out[5] = uniforms.uBox.value.y;
       out[6] = uniforms.uTurn.value.x; out[7] = uniforms.uTurn.value.y;
       out[8] = uniforms.uGlow.value; out[9] = uniforms.uStepShare.value; out[10] = uniforms.uLite.value;
       const [foot, belly, rim] = uniforms.uBowl.value;

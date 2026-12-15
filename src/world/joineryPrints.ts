@@ -66,48 +66,118 @@ export function tapestry(c: Pen) {
 }
 
 export function seaChart(c: Pen) {
-  c.fillStyle = '#d4b581';
-  c.fillRect(0, 0, 512, 512);
-  c.fillStyle = '#8d593745';
-  for (let j = 0; j < 512; j += 23) {
-    c.fillRect(j, 0, 1, 512);
-    c.fillRect(0, j, 512, 1);
-  }
-  for (const [x, y, r] of [[94, 108, 96], [168, 182, 49], [337, 85, 58], [400, 137, 61],
-    [296, 267, 63], [341, 329, 38], [118, 349, 48], [156, 413, 38], [222, 351, 12]]) {
-    c.beginPath();
-    for (let i = 0; i < 180; i++) {
-      const a = i * tau / 180;
-      const length = r * (1 + .22 * Math.cos(3 * a + x) + .12 * Math.sin(a * 7) + .055 * Math.sin(23 * a));
-      c.lineTo(x + length * Math.cos(a), y + length * Math.sin(a));
-    }
-    c.closePath();
-    c.lineWidth = 11;
-    c.strokeStyle = '#5489888a';
-    c.stroke();
-    c.fillStyle = '#999053';
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = '#4e3724';
-    c.stroke();
-    for (let i = 0; i < r / 3; i++) {
-      const u = x + .64 * r * Math.sin(i * 4.6), v = y + .5 * r * Math.cos(i * 1.2);
-      c.fillStyle = '#514831';
-      c.fill(new Path2D(`M${u} ${v} l5 -10 l6 10 l-6 -4Z`));
+  // Portolan on vellum. Coastlines and their depth contours share one engraved outline.
+  c.save();
+  c.scale(2, 2);
+  let seed = 7127;
+  const rand = () => ((seed = Math.imul(1664525, seed) + 1013904223 | 0) >>> 0) / 4294967296;
+  const wash = c.createRadialGradient(213, 198, 20, 245, 260, 339);
+  wash.addColorStop(0, '#b7c9b2'); wash.addColorStop(.77, '#739f98'); wash.addColorStop(1, '#416968');
+  c.fillStyle = '#dbbb7c'; c.fillRect(0, 0, 512, 512);
+  c.save(); c.beginPath(); c.rect(21, 21, 470, 470); c.clip();
+  c.fillStyle = wash; c.fillRect(0, 0, 512, 512);
+  c.lineWidth = .52;
+  for (const [x, y] of [[74, 330], [290, 97], [433, 419]]) {
+    for (let i = 0; i < 32; i++) {
+      c.strokeStyle = i % 4 ? '#293f444d' : '#84392275';
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + 700 * Math.cos(tau * i / 32), y + 700 * Math.sin(tau * i / 32)); c.stroke();
     }
   }
-  c.strokeStyle = '#87422c';
-  c.lineWidth = 3;
-  c.setLineDash([7, 6]);
-  c.stroke(new Path2D('M130 309 Q285 377 229 266 C190 190 303 143 371 186 Q437 229 325 285'));
-  c.setLineDash([]);
-  c.fillStyle = '#422f1c';
-  c.font = 'italic 18px Georgia';
-  c.fillText('North Reach', 68, 115);
-  c.fillText('The Sound', 220, 172);
-  c.fillText('Amber Isles', 283, 308);
-  c.fillText('Westhaven', 78, 378);
-  border(c, '#653e2b');
+  for (let i = 0; i < 830; i++) {
+    const x = rand() * 512, y = rand() * 512;
+    c.strokeStyle = i % 3 ? '#fcefc379' : '#2244425e';
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 3, y - 1.9, x + 6, y); c.stroke();
+  }
+  const land = new Path2D();
+  function coast(points: number[][]) {
+    land.moveTo(points[0][0], points[0][1]);
+    const rough = (x: number, y: number, a: number, b: number, n: number) => {
+      if (!n) { land.lineTo(a, b); return; }
+      const u = (rand() - .5) * .58, mx = (x + a) / 2 + (b - y) * u, my = (y + b) / 2 - (a - x) * u;
+      rough(x, y, mx, my, n - 1); rough(mx, my, a, b, n - 1);
+    };
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1], [a, b] = points[i];
+      rough(x, y, a, b, 5);
+    }
+    land.closePath();
+  }
+  coast([[-20, -30], [245, -20], [225, 55], [154, 93], [186, 127], [221, 134], [187, 174], [129, 158],
+    [114, 199], [70, 209], [93, 257], [51, 277], [-25, 242]]);
+  coast([[372, -20], [351, 67], [303, 93], [351, 127], [392, 109], [446, 164], [412, 207], [460, 229], [550, 181], [535, -20]]);
+  coast([[-26, 400], [75, 374], [128, 360], [165, 398], [191, 414], [235, 404], [273, 424], [325, 514], [6, 542]]);
+  coast([[260, 235], [290, 263], [263, 294], [242, 322], [195, 334], [208, 277], [237, 271]]);
+  for (const [x, y, w] of [[194, 239, 10], [178, 257, 7], [273, 333, 6], [292, 313, 12], [312, 279, 7], [300, 144, 8], [157, 206, 4]]) {
+    coast([[x - w, y], [x, y - w], [x + w, y], [x, y + w * 1.4]]);
+  }
+  c.lineJoin = 'round';
+  for (const width of [16, 12, 8, 5, 2]) {
+    c.lineWidth = width; c.strokeStyle = width === 2 ? '#483b26' : width % 8 ? '#f5e6b3' : '#446863';
+    c.stroke(land);
+  }
+  c.fillStyle = '#efce87'; c.fill(land);
+  c.save(); c.clip(land);
+  for (let i = 0; i < 1800; i++) {
+    const x = rand() * 512, y = rand() * 512, d = rand() * 6 + 2;
+    c.fillStyle = '#59492d39'; c.fillRect(x, y, d, .72);
+  }
+  for (const [x, y] of [[43, 161], [128, 40], [388, 53], [470, 146], [155, 455], [248, 285]]) {
+    for (let i = 0; i < 17; i++) {
+      const a = x + 43 * Math.sin(i / 5) + rand() * 21, b = y + 3.4 * i, h = 5 + rand() * 12;
+      c.beginPath(); c.moveTo(a - h, b); c.lineTo(a, b - h); c.lineTo(a + h, b);
+      c.lineWidth = .86; c.fillStyle = '#e0af67'; c.fill(); c.strokeStyle = '#6b452b'; c.stroke();
+      c.fillStyle = '#8a603e'; c.lineTo(a, b - h); c.lineTo(a + 1, b - 2); c.fill();
+    }
+  }
+  c.restore();
+  // Pencil hatching around the ridges and small groups of pine trees toward the coasts.
+  for (const [cx, cy] of [[75, 48], [44, 118], [90, 136], [376, 78], [449, 113], [224, 435], [72, 388]]) {
+    for (let i = 0; i < 15; i++) {
+      const x = cx + rand() * 44, y = cy + rand() * 28, h = 4 + rand() * 8;
+      c.fillStyle = i % 2 ? '#42624b' : '#617753';
+      c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + h * .39, y); c.lineTo(x - h * .39, y); c.fill();
+      c.fillStyle = '#6b431e'; c.fillRect(x, y, 1, 2);
+    }
+  }
+  for (const [x, y] of [[99, 196], [373, 104], [124, 373], [223, 308]]) {
+    for (const j of [-1, 0, 1]) {
+      const a = x + j * 6, b = y - (j ? 9 : 15);
+      c.fillStyle = '#633922'; c.fillRect(a, b, 6, y - b);
+      c.fillStyle = '#f7e1ac'; c.fillRect(a + 1, b + 1, 3, y - b - 1);
+      c.fillStyle = '#922a20'; c.beginPath(); c.moveTo(a - 1, b);
+      c.lineTo(a + 3, b - 6); c.lineTo(a + 7, b); c.fill();
+    }
+  }
+  const itinerary = new Path2D('M125 309 Q97 249 131 212 T237 187 Q293 195 322 289 Q380 312 422 220');
+  c.lineWidth = 3; c.strokeStyle = '#f4dfa7'; c.stroke(itinerary);
+  c.lineWidth = 2; c.strokeStyle = '#a32c20'; c.setLineDash([5, 3]); c.stroke(itinerary); c.setLineDash([]);
+  for (const [x, y, w] of [[126, 309, 1], [235, 187, .74], [325, 289, .86]]) {
+    c.save(); c.translate(x, y); c.scale(w, w);
+    c.fillStyle = '#643c26'; c.fill(new Path2D('M-17 -5 L14 -5 L7 1 H-9 Z M-2 -31 H0 V-4 H-2Z'));
+    c.fillStyle = '#fff1c1'; c.lineWidth = 1;
+    const sail = new Path2D('M-4 -27 Q-15 -19 -12 -9 L-4 -9 Z M2 -28 Q14 -20 12 -8 L2 -8 Z');
+    c.fill(sail); c.stroke(sail); c.restore();
+  }
+  c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#f9dc9a'; c.fillStyle = '#25150d';
+  for (const [word, x, y] of [['North Reach', 104, 104], ['Westhaven', 90, 436], ['Amber Isles', 241, 291]] as const) {
+    c.font = 'italic bold 17px Georgia'; c.strokeText(word, x, y); c.fillText(word, x, y);
+  }
+  c.fillStyle = '#142a31'; c.font = 'italic bold 18px Georgia'; c.fillText('The Narrows', 224, 369);
+  c.fillStyle = '#f0d18d'; c.fillRect(282, 385, 78, 31);
+  c.strokeStyle = '#59351c'; c.lineWidth = 1.7; c.strokeRect(282, 385, 78, 31);
+  c.fillStyle = '#412112'; c.font = 'bold 10px Georgia'; c.fillText('LEAGUES', 321, 399);
+  for (let i = 0; i < 10; i++) {
+    c.fillStyle = i % 2 ? '#ffe9b0' : '#582d1b'; c.fillRect(291 + i * 6, 405, 6, 4);
+  }
+  c.restore();
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = '#452c1d'; c.fillRect(7, 7, 498, 2); c.fillRect(20, 20, 472, 1.6);
+    for (let j = 0; j < 48; j++) {
+      c.fillStyle = j % 2 ? '#f7df9a' : '#803a29'; c.fillRect(16 + j * 10, 11, 10, 7);
+    }
+    c.translate(512, 0); c.rotate(tau / 4);
+  }
+  c.restore();
 }
 
 export function sailcloth(c: Pen) {

@@ -13,6 +13,7 @@ import { ORDER, type Label } from './overlay/layer';
 const LOOK = { face: 'display', size: 14, weight: 700, spacing: 0.5, color: '#ffe7b0' } as const;
 
 let label: Label | null = null;
+let action = '';
 
 /** Where the prompt stands this frame, or none. */
 function hintAt(): { x: number; y: number; z: number } | null {
@@ -22,10 +23,13 @@ function hintAt(): { x: number; y: number; z: number } | null {
 
 /** Sets the prompt going the first time a seat is outlined: placed each frame by the overlay from then on. */
 export function updateSitHint(): void {
-  if (label || !G.player.sitting.pointed) return;
-  label = anchorLabel(ORDER.tag, hintAt, true);
+  if (!G.player.sitting.pointed) return;
+  const next = G.player.sitting.pianoHint ? 'Play piano' : 'Sit';
+  if (label && action === next) return;
+  action = next;
+  label ??= anchorLabel(ORDER.tag, hintAt, true);
   label.ay = 0.5;
-  label.show(promptArt('E', 'Sit', LOOK));
+  label.show(promptArt('E', action, LOOK));
 }
 
 /** Pause can stop the simulation before either the picker or the anchored

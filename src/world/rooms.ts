@@ -635,7 +635,7 @@ export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, u
   staticShadow(light);
   g.add(light);
   buildFire(g, {
-    at: world(0, 0.06, 0.42), radius: 0.42, height: 0.85, dish: 0, light, intensity: HEARTH.intensity,
+    at: world(0, 0.06, 0.42), radius: 0.42, height: 0.85, clearance: open.high - .06, dish: 0, light, intensity: HEARTH.intensity,
     smoke: 0, smokeColour: 0x2a2826, embers: 4, logs, glow: 0.7,
   }, updaters);
   const o = world(0, 0, D / 2);

@@ -2,6 +2,7 @@
 // Each wing folds along the flank. Its outer feathers trail the shoulder as it opens.
 import { DoubleSide, LitMaterial, type Node } from '../engine/api/index.ts';
 import { plane } from '../engine/api/shapes/index.ts';
+import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { DOVE_CUES } from '../core/sounds/dove';
 import { keepApart } from './rooms';
 import { bar, bead, cord, group, part, sides, tau, turned, type Paint } from './joineryKit';
@@ -10,10 +11,35 @@ import { textile } from './joineryArt';
 export const DOVE_CYCLE = 17.6;
 let plumage: LitMaterial[] | undefined;
 
+function plumageMap() {
+  const canvas = canvasOf(512), c = ctx2d(canvas);
+  const shade = c.createLinearGradient(0, 0, 0, 512);
+  ['#eee6d6', '#fff9ea', '#ede1db', '#ccd1de', '#939fac'].forEach((col, i) => shade.addColorStop(i / 4, col));
+  c.fillStyle = shade;
+  c.fillRect(0, 0, 512, 512);
+  let seed = 7;
+  const rand = () => ((seed = Math.imul(1664525, seed) + 1013904223 | 0) >>> 0) / 4294967296;
+  // Overlapping rounded scallops, each with its own downy barbs and warm central shaft.
+  for (let row = 19; row >= 0; row--) for (let k = 0; k <= 19; k++) {
+    const x = (k - .5 * (row % 2)) * 512 / 19, y = row * 29 - 26;
+    c.beginPath();
+    c.moveTo(x - 14, y); c.bezierCurveTo(x - 16, y + 45, x + 16, y + 45, x + 14, y);
+    c.fillStyle = row % 3 === 0 ? '#fff7e849' : '#fffef04e'; c.fill();
+    c.strokeStyle = '#5261774a'; c.lineWidth = 1.7; c.stroke();
+    for (let i = 0; i < 42; i++) {
+      const offset = (rand() - .5) * 27, h = rand() * 14 + 15 - offset * offset * .04;
+      c.strokeStyle = i % 3 ? '#fffdf785' : '#72544049'; c.lineWidth = .72;
+      c.beginPath(); c.moveTo(x + offset * .43, y + h - 18); c.lineTo(x + offset, y + h); c.stroke();
+    }
+  }
+  return textureFromCanvas(canvas, true);
+}
+
 function feathers() {
   const map = textile('feather');
-  return [0xe1daca, 0xb6bdcf, 0xf5f3e7].map(color =>
-    new LitMaterial({ map, color, roughness: .91, side: DoubleSide }));
+  const down = plumageMap();
+  return [0xf2e6cd, 0xb9c7df, 0xfffef6, 0xf9f9ff, 0xe8eee9, 0x7abfae].map((color, i) =>
+    new LitMaterial({ map: i < 3 || i === 5 ? map : down, color, roughness: i === 5 ? .4 : .87, side: DoubleSide }));
 }
 
 // Pinched at the quill, convex down the shaft, narrower on the leading edge.
@@ -42,12 +68,12 @@ function contour(g: Node, mat: LitMaterial, rows: number[][]) {
 }
 
 export function dove(perch: Node, m: Paint) {
-  const [cream, ash, snow] = plumage ??= feathers();
+  const [cream, ash, snow, down, breast, teal] = plumage ??= feathers();
   const feet = group(perch, 0, .015, 0);
   feet.name = 'Dove feet';
   feet.rotation.y = .54;
   const coral = new LitMaterial({ color: 0xc8735d, roughness: .77 });
-  const iris = new LitMaterial({ color: 0x08070a, metalness: 1, roughness: .83, envMapIntensity: .01 });
+  const iris = new LitMaterial({ color: 0x030202, metalness: 1, roughness: .965, envMapIntensity: .01 });
   const glint = new LitMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .57 });
   for (const s of sides) {
     const leg = group(feet, 0, 0, s * .027);
@@ -59,13 +85,13 @@ export function dove(perch: Node, m: Paint) {
     cord(leg, coral, .003, [[0, .004, 0], [.014, -.002, 0], [.017, -.016, 0]]);
   }
   const body = group(feet, 0, .103, 0);
-  contour(body, m.pearl, [
+  contour(body, breast, [
     [-.071, -.009, 0, 0], [-.067, -.006, .048, .031], [-.053, .003, .092, .054],
     [-.028, .01, .124, .069], [0, .006, .133, .075], [.026, -.011, .117, .069],
     [.046, -.041, .087, .059], [.063, -.067, .058, .049], [.091, -.079, .041, .04], [.111, -.084, .018, .019],
   ]);
   const head = group(body, -.08, .087, 0);
-  const down = new LitMaterial({ color: 0xd4d0c8, roughness: .95 });
+
   head.name = 'Dove head';
   contour(head, down, [
     [-.029, -.006, .021, .027], [-.016, -.009, .039, .038], [-.003, -.012, .048, .043],
@@ -73,6 +99,12 @@ export function dove(perch: Node, m: Paint) {
     [.056, -.009, .027, .023], [.062, -.008, 0, 0],
   ]);
   const eyes = sides.map(s => {
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5;
+      const tuft = plume(head, i === 1 || i === 2 ? cream : snow,
+        -.028 + u * .016, .008 - u * .016, s * (.039 - u * .002), .032, .006, -.19 + u * .4);
+      tuft.rotation.y = s * .08;
+    }
     const eye = group(head, -.033, .019, .039 * s);
     eye.rotation.y = s > 0 ? -.39 : Math.PI + .39;
     bead(eye, coral, 0, 0, 0, .012).scale.set(1.11, .97, .34);
@@ -101,13 +133,19 @@ export function dove(perch: Node, m: Paint) {
     keepApart(fan, true);
     plume(fan, Math.abs(i) > 3 ? ash : cream, 0, 0, 0, .155 - .006 * Math.abs(i), .016, 0).rotation.x = -tau / 4;
   }
-  const throat = bead(body, down, -.087, .032, 0, .044);
+  const throat = bead(body, breast, -.087, .032, 0, .044);
   keepApart(throat);
+  for (const s of sides) for (let row = 0; row < 3; row++) for (let j = 0; j < 6; j++) {
+    const a = (j + .5 * (row % 2)) * .17;
+    const tuft = plume(body, row === 0 ? snow : cream, -.084 - (.034 - .005 * row) * Math.cos(a),
+      .034 - row * .016, s * (.058 + row * .006) * Math.sin(a), .031, .0065, -1.19 + a * .5);
+    tuft.rotation.y = s * (.6 - a);
+  }
   const wings = sides.map(s => {
     const side = group(body, 0, 0, 0);
     side.scale.z = s;
     for (let i = 0; i < 6; i++) {
-      plume(side, i % 2 ? snow : cream, -.095 + .007 * i, .05 + .002 * i, .045 + .0027 * i, .049, .011, -.61);
+      plume(side, i < 2 ? snow : i < 5 ? teal : cream, -.095 + .007 * i, .05 + .002 * i, .045 + .0027 * i, .049, .011, -.61);
     }
     for (let j = 0; j < 9; j++) {
       const angle = j * .255;
@@ -118,7 +156,7 @@ export function dove(perch: Node, m: Paint) {
     arm.name = s > 0 ? 'Dove wing' : 'Far wing';
     arm.rotation.order = 'YZX';
     const wrist = group(arm, .087, -.024, .009);
-    bead(arm, m.pearl, .046, -.019, .009, .042).scale.set(1.58, 1, .53);
+    bead(arm, breast, .046, -.019, .009, .042).scale.set(1.58, 1, .53);
     for (let i = 0; i < 10; i++) {
       plume(wrist, i % 3 ? cream : ash, -.022, .022 - i * .004, .009 - i * .0014,
         .159 - .0058 * i, .014, -.036 * i - .024);

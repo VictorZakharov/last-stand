@@ -88,6 +88,7 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 | `cave-shaft-of-light.mp3` | The Shaft of Light | the Trials' stone chamber | `--from 52.004 --to 109.5169` | 54.504 to 112.0169 |
 | `cave-iron-crown-siege.mp3` | Iron Crown Siege | the Trial's fight in the Deep | `--from 56.314 --to 92.3138 --crossfade 1.5` | 58.314195 to 94.313832 |
 | `chamber-awakening.mp3` | Awakening of the Stone | the chamber waking | `--once` | 55.4935 to 55.4935 |
+| `tide-at-dusk.mp3` | Tide at Dusk | Homestead spinet, ElevenLabs solo piano | `--once` | 30 to 30 |
 | `gift-from-above.mp3` | The Gift from Above | receiving a Trial skill, ElevenLabs take four | `--once` | 9.04 to 9.04 |
 | `ruins-awakening.mp3` | The First Light Below | the ruins waking | `--once` | 39.8535 to 39.8535 |
 | `ruins-waiting.mp3` | Glass-Bedded Ruins | by the open ruins, before he goes down | `--from 9.1 --to 23.6` | 11.4629 to 21.8393 |

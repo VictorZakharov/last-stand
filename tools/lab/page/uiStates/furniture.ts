@@ -1,8 +1,11 @@
 // Buy at Odo's counter, leave and come back, then use the delivery and the home editor.
+import { recitalClock } from '../../../../src/game/recital';
 import { CLASS_IDS, CLASSES } from '../../../../src/data/classes/index';
 import { invitations, visitHome } from '../../../../src/game/home';
 import { exhibitsForGuests, readExhibits, type Outfit } from '../../../../src/game/displayGear';
 import { basesFor, gearOf, makeItem } from '../../../../src/loot/items';
+import { homeDecor, showHomeDecor } from '../../../../src/world/homeDecor';
+import { roomAt } from '../../../../src/data/houses';
 import { stageCamera } from '../../../../src/core/renderer';
 import { CATALOGUE, DELIVERY_MS, designs, type Design } from '../../../../src/data/joinery';
 import { holdShopClock, shopNow } from '../../../../src/game/decorShop';
@@ -147,6 +150,54 @@ async function exhibits(lab: Lab) {
 
 // A square screen asks for the full set of portraits. Use the same real room, lighting and
 // finish as placement. Keep the camera on the front joinery and the editor outside the crop.
+async function recital(lab: Lab) {
+  const x = 1.25, z = 7.25, p = G.player;
+  await lab.press('Escape');
+  await lab.step(5);
+  p.sits = true;
+  recitalClock.simulated = true;
+  const film = innerWidth === 640;
+  const place = { x, z, turn: 0 };
+  const layout = { war: { x: 3.3, z: 4.5, turn: 0 }, red: { x: 0, z: 0, turn: 0, stored: true } };
+  writeHome({ ...layout, spinet: place });
+  await standAt(lab, x, z + 1.49, Math.PI);
+  const seat = G.arena.seats.find(s => s.piano);
+  const root = furnitureNode('spinet');
+  const hands = { pos: new Vec3(x + .846, 1.92, z + 1.418), look: new Vec3(x + .05, .802, z + .34), fov: 33 };
+  const aim = new Vec3(x, .78, z + .32);
+  await lab.step(12, () => ({ aim }));
+  if (!seat || !p.sitting.pianoHint || !p.sitting.pointed) throw new Error('Missing piano prompt');
+  await lab.step(1, () => ({ aim, keys: ['e'] }));
+  const crop = { x: 0, y: 0, width: innerWidth, height: innerHeight };
+  let played = 0, down = 0, reach = 0;
+  const stride = film ? 4 : 3;
+  for (let frame = 0; frame < (film ? 2040 : 372); frame += stride) {
+    if (frame === 216) stageCamera({ ...hands, ease: 1.12 });
+    if (frame === 588) stageCamera({ pos: new Vec3(x - 2.34, 1.35, z + .48), look: new Vec3(x, .89, z + .46), fov: 43 }, true);
+    if (frame === 928) stageCamera({ ...hands, pos: new Vec3(x - .88, 1.89, z + 1.41), fov: 36, ease: 1.46 });
+    if (frame === 1420) stageCamera({ pos: new Vec3(x + 2.73, 1.67, z + 1.65), look: new Vec3(x, .832, z + .47), fov: 39 }, true);
+    await lab.step(stride);
+    if (p.sitting.performing) {
+      played++;
+      const r = p.model.joints!.handR.getWorldPosition(new Vec3());
+      reach = Math.max(reach, Math.abs(r.x - x));
+      if (root.children.length && root.getObjectByName('Ivory 15')?.rotation.x) down++;
+    }
+    if (film && played === 1 && p.sitting.performing) pictures.push(await lab.screenNow('down-' + frame, [], crop));
+    if (film || [60, 135, 195, 258, 306, 351].includes(frame)) {
+      pictures.push(await lab.screenNow('recital-' + String(frame / stride).padStart(3, '0'), [], crop));
+    }
+  }
+  if (!played || !down || reach < .105) throw new Error('No performance ' + [played, down, reach, p.pos.x, p.pos.z, recitalClock.elapsed]);
+  if (film && p.sitting.under) throw new Error('Did not stand after the final chord');
+  if (!film) await lab.step(5, () => ({ keys: ['w'] }));
+  await lab.step(100);
+  if (p.sitting.under || root.getObjectByName('Ivory 15')?.rotation.x) throw new Error('Piano did not release');
+  p.sits = false;
+  recitalClock.simulated = false;
+  stageCamera(null, true);
+}
+
 async function gallery(lab: Lab): Promise<void> {
   const size = Math.floor(innerHeight * .8), edge = (innerHeight - size) / 2;
   const x = 1.25, z = 7.25;
@@ -161,8 +212,49 @@ async function gallery(lab: Lab): Promise<void> {
   };
   await standAt(lab, 3.8, -1.6, 0);
   if (innerWidth === 960) return exhibits(lab);
+  if (innerWidth === 640 || innerWidth === 840) return recital(lab);
+  const details = innerWidth === 880;
+  if (details) {
+    const shift = roomAt('home');
+    showHomeDecor(new Map([['mantel-3', 'pearls']]));
+    const necklace = homeDecor().find(p => p.shown && p.spot === 'mantel-3');
+    if (!necklace?.piece.visible) throw new Error('Missing mantel necklace');
+    const gem = necklace.piece.getWorldPosition(new Vec3());
+    gem.y += .116;
+    const close = { pos: gem.clone().add(new Vec3(-.612, .488, .028)), look: gem, fov: 29 };
+    stageCamera(close, true);
+    let flames = 0;
+    G.arena.rooms.home!.group.traverse(node => {
+      if (!node.userData.fireFlames) return;
+      flames++;
+      const u = node.userData.flames;
+      if (u.uBox.value.y + u.uCentre.value.y > 1.001) throw new Error('Flames above the hearth opening');
+    });
+    if (!flames) throw new Error('No live hearth');
+    for (const tick of [1, 2, 3]) {
+      await lab.step(28);
+      pictures.push(await lab.screenNow('shelf-' + tick, [], { x: edge, y: edge, width: size, height: size }));
+    }
+    stageCamera({ pos: gem.clone().add(new Vec3(-3.41, .324, .9)), look: gem.clone().add(new Vec3(0, -.651, .19)), fov: 39 }, true);
+    await lab.step(4);
+    pictures.push(await lab.screenNow('hearth', [], { x: edge, y: edge, width: size, height: size }));
+    for (const stairs of [0, 1, 2]) {
+      writeHome({ palette: { light: 1, stairs, floor: [0, 4, 5][stairs], walls: [0, 6, 9][stairs] } });
+      stageCamera({ pos: new Vec3(2.35, 3.73, shift + 3.5), look: new Vec3(-1.63, .88, shift + .74), fov: 54 }, true);
+      await lab.step(5);
+      let panels = 0;
+      G.arena.rooms.home!.group.traverse(o => {
+        if (o.userData.railStyle === undefined) return;
+        if (o.visible !== (o.userData.railStyle === stairs)) throw new Error('Stale railing');
+        if (o.visible) panels++;
+      });
+      if (panels !== 3) throw new Error('Lost spindles ' + panels);
+      pictures.push(await lab.screenNow('stairs-' + stairs, [], { x: edge, y: edge, width: size, height: size }));
+    }
+  }
   const portrait = innerWidth === 720;
   for (const id of designs) {
+    if (details && id !== 'chart' && id !== 'aviary') continue;
     if (portrait && id !== 'aviary') continue;
     const h = heights[id], { w, d } = CATALOGUE[id];
     const turn = id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
@@ -195,6 +287,7 @@ async function gallery(lab: Lab): Promise<void> {
       stageCamera({ pos: target.clone().add(new Vec3(.085, .079, 1.41)), look: target, fov: 30 }, true);
       await lab.step(3);
       pictures.push(await lab.screenNow('perched', [], crop));
+      if (details) continue;
     } else if (record) {
       const target = new Vec3(x, .534, z);
       stageCamera({ pos: target.clone().add(new Vec3(.627, 1.47, 2.887)), look: target, fov: 30 }, true);
@@ -251,7 +344,7 @@ const STATE: Steps = {
       pictures.push(await lab.screen('furniture-second'));
       await click('.db-prev');
       await waitCards(lab);
-      if (innerWidth === innerHeight && innerWidth !== 960 && innerWidth !== 720) {
+      if (innerWidth === innerHeight && ![960, 720, 640, 840, 880].includes(innerWidth)) {
         for (let start = 0; start < designs.length; start += 3) {
           await waitCards(lab);
           const cards = Array.from(document.querySelectorAll<HTMLImageElement>('.db-card img'));
@@ -335,13 +428,13 @@ const STATE: Steps = {
       await click(action('top'));
       await click(action('top'));
       await click(action('finish'));
-      for (const key of ['floor', 'walls', 'light', 'colour']) await click(action(key));
+      for (const key of ['floor', 'walls', 'stairs', 'light', 'colour']) await click(action(key));
       pictures.push(await lab.screen('furniture-finishes'));
       await click(action('more'));
       await click(action('save'));
       const layout = furnitureOf(saved());
       if (layout.trestle?.top !== 2 || layout.trestle.z !== 7.25 || layout.palette?.floor !== 1
-        || layout.palette.light !== 1 || layout.palette.colour !== 1 || layout.palette.walls !== 1) {
+        || layout.palette.stairs !== 1 || layout.palette.light !== 1 || layout.palette.colour !== 1 || layout.palette.walls !== 1) {
         fail('Lost the tabletop, placement or finishes');
       }
       await lab.press('KeyH');

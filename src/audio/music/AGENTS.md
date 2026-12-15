@@ -4,6 +4,8 @@ The music's tracks, one for each biome's lobby (and between its runs' waves) and
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
+- `tide-at-dusk.mp3` is the Homestead spinet solo. Its once-only music clock also drives the score in `game/recital.ts`.
+
 - `merchants-cozy-satchel.mp3` plays for the whole visit to Odo's Wares. Use the hero's room, since talking,
   trading and looking around are all part of the same visit. The village track stays ready to resume outside.
   Keep the file at the usual level and the quieter shop mix in `TRACKS` so it applies to both formats.

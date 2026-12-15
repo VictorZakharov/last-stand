@@ -182,7 +182,8 @@ function tartan(c: Pen) {
 }
 
 export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') {
-  const canvas = canvasOf(512), c = ctx2d(canvas);
+  const side = kind === 'chart' ? 1024 : 512;
+  const canvas = canvasOf(side), c = ctx2d(canvas);
   if (kind === 'woven') tapestry(c);
   else if (kind === 'chart') seaChart(c);
   else if (kind === 'sail') sailcloth(c);
@@ -237,15 +238,23 @@ export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') 
     }
     c.fillStyle = '#fffbed';
     c.fillRect(0, 252, 480, 8);
+    const edge = c.createLinearGradient(0, 0, 512, 0);
+    edge.addColorStop(0, '#34445748');
+    edge.addColorStop(.64, '#f5edcb08');
+    edge.addColorStop(.87, '#5468864c');
+    edge.addColorStop(.94, '#45597d68');
+    edge.addColorStop(1, '#fffff4d9');
+    c.fillStyle = edge;
+    c.fillRect(0, 0, 512, 512);
   } else if (kind === 'hide') {
     c.fillStyle = '#fefbf9';
     c.fillRect(0, 0, 512, 512);
   } else tartan(c);
-  const image = c.getImageData(0, 0, 512, 512);
+  const image = c.getImageData(0, 0, side, side);
   let seed = 173;
   for (let i = 0; i < image.data.length; i += 4) {
     seed = Math.imul(1664525, seed) + 1013904223 | 0;
-    const x = (i >> 2) % 512, y = i >> 11;
+    const x = (i >> 2) % side, y = Math.floor(i / (side * 4));
     const depth = kind === 'hide' ? 46 : kind === 'velvet' ? 31 : 14;
     const grain = (seed >>> 24) * depth / 255 + ((x + y * 2) % 4 === 0 ? depth * .36 : 0);
     for (let j = i; j < i + 3; j++) image.data[j] -= grain;

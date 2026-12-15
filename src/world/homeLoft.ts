@@ -27,7 +27,7 @@ import { LOFT } from '../data/houses/home';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
 import { showUpper, standAt, standsAloft, type Relief } from './ground';
-import { banner, box, drum, onWall, openingOf, RIDGE_UNDER, rug, tankard, type Build, type Mats, type WallSide } from './rooms';
+import { keepApart, banner, box, drum, onWall, openingOf, RIDGE_UNDER, rug, tankard, type Build, type Mats, type WallSide } from './rooms';
 import { Wall, type WallUse } from './wall';
 import { mulberry } from '../util';
 
@@ -207,6 +207,45 @@ export function keepBox(b: Build, x0: number, z0: number, x1: number, z1: number
   intoWall(b, mesh, 'keep', aloft);
 }
 
+// Each flight and gallery has its own batches so it follows the loft cutaway.
+// Keep the original handrails, posts, stair rise, walking surface and wall.
+function balusters(parent: Node, M: Mats, alongX: boolean) {
+  const styles = [0, 1, 2].map(index => {
+    const g = new Node();
+    g.userData.railStyle = index;
+    g.visible = !index;
+    parent.add(g);
+    return g;
+  });
+  const black = new LitMaterial({ color: 0x352f30, roughness: .39, metalness: .52 });
+  const brass = new LitMaterial({ color: 0xc78a45, roughness: .34, metalness: .69 });
+  const at = (x: number, y: number, z: number, h: number) => {
+    box(styles[0], RAIL.baluster, h, RAIL.baluster, x, y, z, M.timber);
+    const stem = styles[1], diamond = styles[2];
+    drum(stem, .016, .016, h, x, y, z, M.oak, 8);
+    for (const s of [-1, 1]) {
+      const low = y + (s < 0 ? .01 : h - .145);
+      box(stem, .049, .135, .049, x, low, z, M.timber);
+      drum(stem, .032, .032, .025, x, y + h * .5 + s * .091, z, brass, 10);
+      drum(stem, s < 0 ? .036 : .018, s < 0 ? .018 : .036, .09, x, y + h * .5 + Math.min(s, 0) * .09, z, M.oak, 10);
+      const tip = new Vec3(x, y + h * .5 + s * .158, z);
+      beam(diamond, tip, new Vec3(x, y + (s < 0 ? 0 : h), z), .019, .019, black);
+      drum(diamond, .024, .024, .033, x, tip.y - .016, z, brass, 8);
+      for (const side of [-1, 1]) {
+        const off = side * .049;
+        beam(diamond, tip, new Vec3(x + (alongX ? off : 0), y + h * .5, z + (alongX ? 0 : off)), .014, .014, black);
+      }
+    }
+  };
+  const finish = () => {
+    for (const g of styles) {
+      keepApart(g, true);
+      g.traverse(part => { part.userData.noBake = true; });
+    }
+  };
+  return { at, finish };
+}
+
 /** A railing on the loft's floor from (x0, z0) to (x1, z1): posts at its ends and between, a handrail and a foot rail,
  *  balusters between them. */
 function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number): void {
@@ -219,13 +258,15 @@ function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: numbe
   }
   beam(g, at(0, LOFT.rail), at(len, LOFT.rail), RAIL.rail[0], RAIL.rail[1], M.oak);
   beam(g, at(0, 0.09), at(len, 0.09), 0.05, 0.05, M.timber);
+  const spindles = balusters(g, M, !!ux);
   const n = Math.floor(len / RAIL.gap);
   for (let k = 1; k < n; k++) {
     const t = (k / n) * len;
     if (Math.abs(((t / len) * posts) % 1) < 0.08 || Math.abs(((t / len) * posts) % 1) > 0.92) continue;
     const p = at(t, 0.115);
-    box(g, RAIL.baluster, LOFT.rail - 0.145, RAIL.baluster, p.x, p.y, p.z, M.timber);
+    spindles.at(p.x, p.y, p.z, LOFT.rail - .145);
   }
+  spindles.finish();
 }
 
 /** A canvas material of the room's cloth (`M.rug`'s, matte), its picture drawn by `draw` on `w` by `h` px. */
@@ -732,6 +773,7 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
   box(g, inside, beamFoot - 0.02, 0.03, mid, 0, front + 0.035, M.panel);
   // (a newel at the foot of each rail, the rail along the cheek's top 0.85 over the treads' nosings to the loft's posts,
   // a baluster from each tread up to it)
+  const spindles = balusters(g, M, false);
   for (const x of [x0 + 0.025, x1 - 0.025]) {
     box(g, 0.1, 1.08, 0.1, x, 0, foot - 0.06, M.timber);
     drum(g, 0.04, 0.05, 0.06, x, 1.08, foot - 0.06, M.timber, 10);
@@ -739,9 +781,10 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
     beam(g, new Vec3(x, railAt(foot - 0.06), foot - 0.06), new Vec3(x, railAt(front), front), RAIL.rail[0], RAIL.rail[1], M.oak);
     for (let k = 2; k <= LOFT.stair.steps; k++) {
       const z = foot - (k - 0.5) * RUN, from = toTop(z) + 0.08;
-      box(g, RAIL.baluster, railAt(z) - from, RAIL.baluster, x, from, z, M.timber);
+      spindles.at(x, from, z, railAt(z) - from);
     }
   }
+  spindles.finish();
   // --- the railings round what's open: along its front from the stair's top to the east wall, along its west edge ---
   railing(loft, M, x1, front, hx - 0.02, front);
   railing(loft, M, x0 + 0.04, -hz + 0.02, x0 + 0.04, front);

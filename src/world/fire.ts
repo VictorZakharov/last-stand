@@ -32,6 +32,8 @@ export interface FireSpec {
   /** its bed's radius and its flames' height (m) */
   radius: number;
   height: number;
+  /** Vertical space above the fuel bed to a solid lintel. Open fires have no ceiling. */
+  clearance?: number;
   /** how far its bed rises to its rim (m): a brazier's bowl is dished, a bonfire's ground flat */
   dish: number;
   /** the solid bowl under it, if it has one: its outside's foot, belly and rim, each a height and a radius from the
@@ -376,7 +378,10 @@ export function buildFire(scene: Node, spec: FireSpec, updaters: Updater[]): voi
   place();
   flames.uniforms.uGlow.value = spec.glow ?? 1;
   if (spec.bowl) flames.uniforms.uBowl.value = spec.bowl.map(([y, r]) => new Vec2(y, r));
-  const box = flameBox(radius, height);
+  // The entrance face is depth tested before the ray march. A tall proxy alone
+  // could sit in front of items on a shelf when viewed from above.
+  const box = flames.uniforms.uBox.value;
+  if (spec.clearance !== undefined) box.y = Math.min(box.y, spec.clearance);
   const volume = new Mesh(shapes.box(box.x * 2, box.y, box.z * 2).translate(0, box.y / 2, 0), flames);
   volume.userData.noMeshlets = true;
   // (found by the profiler, perf/sceneParts.ts, to time the flames alone)
@@ -425,7 +430,7 @@ export function buildFire(scene: Node, spec: FireSpec, updaters: Updater[]): voi
     due.embers += dt * spec.embers;
     while (due.embers >= 1) {
       due.embers -= 1;
-      spawnEmber(inWorld, radius, height);
+      spawnEmber(inWorld, radius, height, spec.clearance);
     }
     due.smoke += dt * spec.smoke;
     while (due.smoke >= 1) {
@@ -436,17 +441,18 @@ export function buildFire(scene: Node, spec: FireSpec, updaters: Updater[]): voi
 }
 
 /** An ember thrown up off the bed: a spark that rises, drifts and cools from yellow to red. */
-function spawnEmber(at: Vec3, radius: number, height: number): void {
+function spawnEmber(at: Vec3, radius: number, height: number, clearance?: number): void {
   const out = Math.sqrt(Math.random()) * radius * 0.7;
   const angle = Math.random() * Math.PI * 2;
+  const rise = rand(0.1, 0.45) * height;
+  const vx = rand(-0.45, 0.45), vy = rand(1.4, 3.2), vz = rand(-0.45, 0.45);
+  const life = rand(0.7, 1.9);
   particles.glow.spawn({
     x: at.x + Math.cos(angle) * out,
-    y: at.y + rand(0.1, 0.45) * height,
+    y: at.y + rise,
     z: at.z + Math.sin(angle) * out,
-    vx: rand(-0.45, 0.45),
-    vy: rand(1.4, 3.2),
-    vz: rand(-0.45, 0.45),
-    life: rand(0.7, 1.9),
+    vx, vy, vz,
+    life: clearance === undefined ? life : Math.min(life, Math.max(0, clearance - rise - .05) / (vy + .35 * life)),
     size: rand(0.018, 0.036),
     sizeEnd: 0.008,
     color: col(0xffc060, 4),
