@@ -8,6 +8,8 @@
 // (ui/screens/curios) and kept in the profile of the hero who arranged them last, the slot's newest shown. Decor
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
+import type { Layout } from '../data/furniture';
+import { readLayout } from '../game/furniture';
 import {
   AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId,
   type SpotOn,
@@ -28,6 +30,18 @@ function slotHeroes(current: Profile): Profile[] {
   // (each other hero as stored is read once and kept till it's written: loot/savesKept.ts)
   const others = CLASS_IDS.filter((id) => id !== current.classId).map((id) => peekProfile(id, saveSlot()));
   return [current, ...others.filter((p): p is Profile => !!p)];
+}
+
+/** Furniture and curios have separate timestamps. Moving a stool must not overwrite a newer curio arrangement. */
+export function furnitureOf(current: Profile): Layout {
+  const latest = slotHeroes(current).map(p => p.furniture).filter(f => f && Number.isFinite(f.at))
+    .sort((a, b) => b!.at - a!.at)[0];
+  return readLayout(latest?.layout) ?? {};
+}
+
+export function keepFurniture(current: Profile, layout: Layout): void {
+  current.furniture = { at: Date.now(), layout };
+  saveProfile(current);
 }
 
 /** Every copy of a curio the slot's heroes own: those bought, and Hollis's Circlet once any of them has done his hunt

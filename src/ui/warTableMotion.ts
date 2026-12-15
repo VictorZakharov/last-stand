@@ -7,6 +7,7 @@ import { Maths, Vec3 } from '../engine/api/index.ts';
 import type { WarMode } from '../game/warTable';
 import { planningAtTable, showCarriedGear } from '../game/home';
 import { G } from '../state';
+import { tableAngle } from '../world/furniture';
 import { tablePins } from '../world/warTablePins';
 import { CameraAxis as Axis } from './cameraAxis';
 import { SHORT } from './controlsSheet';
@@ -72,7 +73,9 @@ export function orbitTable(dx: number, dy: number): void {
 // The lens still covers the same span. Let it pass over the head or beside
 // the shoulders when the line of sight clears the hero.
 function clearHero(distance: number, pitch: number, atX: number, atZ: number, bearing: number): number {
-  const x = G.player.pos.x - centre.x - atX, z = G.player.pos.z - centre.z - 0.04 - atZ;
+  const dx = G.player.pos.x - centre.x, dz = G.player.pos.z - centre.z;
+  const a = tableAngle();
+  const x = dx * Math.cos(a) - dz * Math.sin(a) - atX, z = dz * Math.cos(a) + dx * Math.sin(a) - atZ - 0.04;
   const s = Math.sin(bearing), c = Math.cos(bearing);
   const along = x * s + z * c, side = Math.abs(x * c - z * s);
   if (along <= 0 || side >= 0.6) return distance;
@@ -237,14 +240,17 @@ export function fitTable(action?: 'drag' | 'zoom'): void {
 
 const movingToEye = () => G.camera.position.distanceToSquared(eye) > 1e-10 || Math.abs(G.camera.fov - targetFov) > 0.001;
 
+const vertical = new Vec3(0, 1, 0);
 function putCamera(direct: boolean): void {
   // Derive the entire shot from this frame's zoom, including the hero's
   // clearance on the way around, even if a single drag crosses the hero.
   const x = across.value + wheelX.value, z = down.value + wheelZ.value;
   const { span, distance, pitch, tilt } = lens(Math.exp(logZoom.value), x, z, turn.value, manualTilt.value);
   const s = Math.sin(turn.value), c = Math.cos(turn.value), reach = distance * Math.cos(pitch);
-  eye.set(centre.x + x + s * reach, 0.846 + distance * Math.sin(pitch), centre.z + 0.04 + z + c * reach);
-  const look = new Vec3(-s * Math.cos(tilt), -Math.sin(tilt), -c * Math.cos(tilt)).multiplyScalar(distance).add(eye);
+  eye.set(x + s * reach, 0.846 + distance * Math.sin(pitch), 0.04 + z + c * reach)
+    .applyAxisAngle(vertical, tableAngle()).add(centre);
+  const look = new Vec3(-s * Math.cos(tilt), -Math.sin(tilt), -c * Math.cos(tilt))
+    .applyAxisAngle(vertical, tableAngle()).multiplyScalar(distance).add(eye);
   targetFov = 360 / Math.PI * Math.atan(span / (2 * distance));
   stageCamera({ pos: eye.clone(), look, fov: targetFov, ease: 1.15, leave: 0.95,
     arc: { out: 0.08, outMost: 0.24, up: 0.14, upMost: 0.38 } }, direct);
@@ -262,7 +268,7 @@ export function bannerPosition(el: Element) {
   const inset = close * Math.max(0, field - height - gap) * 0.16;
   const top = header() + height / 2 + inset, bottom = header() + field - height / 2 - inset;
   function pin(which: BiomeId, width: number) {
-    point.copy(tablePins[which]).add(centre).applyMatrix4(G.camera.matrixWorldInverse);
+    point.copy(tablePins[which]).applyAxisAngle(vertical, tableAngle()).add(centre).applyMatrix4(G.camera.matrixWorldInverse);
     point.z = Math.min(-0.01, point.z);
     point.applyMatrix4(G.camera.projectionMatrix);
     const edge = margin + width / 2 + close * Math.max(0, wide() - 2 * margin - width) * 0.12;

@@ -16,6 +16,7 @@ import { HOME_CASES, HOME_SHELF } from '../../data/decor';
 import { takeStashChest } from '../village';
 import { preloadBust } from '../decor/bust';
 import { dressHomeDecor } from '../homeDecor';
+import { cabinet, movable } from '../furniture';
 import { dressDesk } from '../homeDesk';
 import { dressHomeFurniture } from '../homeFurniture';
 import { buildLoft, keepBox } from '../homeLoft';
@@ -85,7 +86,10 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   const chest = takeStashChest();
   chest.node.position.set(HOME_CHEST.x, 0, HOME_CHEST.z);
   chest.node.rotation.set(0, HOME_CHEST.facing, 0);
-  g.add(chest.node);
+  movable(b, id, 'chest', node => {
+    node.add(chest.node);
+    cabinet(b, 'chest');
+  });
   // (kept out of the room's merge: its lid swings and its hoard rises. Not merged within itself either, which is for
   // what stands still: frozen and merged a material, its lid's wood and iron joined the box's and stayed shut while
   // the lining swung up alone, and the gems, goblet and crown stood where they were built, through the shut lid; from
@@ -95,9 +99,7 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   b.updaters.push((dt) => chest.update(dt));
   // (a curio on display pointed at or tapped: its name, small, ui/trophyCard.ts)
   b.updaters.push(watchCurios());
-  // (its footprint on the floor under the loft, as the candlestand's and the drawers' are: walked by on the loft over
-  // them, world/homeLoft.ts)
-  keepBox(b, HOME_CHEST.x - 0.6, HOME_CHEST.z - 0.37, HOME_CHEST.x + 0.6, HOME_CHEST.z + 0.37, false);
+
   // (a brass candlestand by the chest's right, tucked between its end and the loft's east post (0.04 m each side), its
   // candle at a man's chest: the room's tenth light. It shuts that bay, as it did before the chest moved off the west
   // post: a body goes under the loft by the nook's front, behind the chest, `lab loft`)
@@ -114,7 +116,7 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   framed(back, M, over, 3.35, 3.3, 0.96, 0.72);
   over.write((cx, w, h) => landscape(cx, w, h, 7));
   // --- the middle: a rug before the hearth and the chest ---
-  rug(g, M, 0.8, 0.4, 3.0, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43);
+  movable(b, id, 'blue', node => rug(node, M, 0.8, 0.4, 3.0, 2.2, ['#2a3a5a', '#c0a060', '#5a1a16'], 43));
   // --- the west wall: the bookcases round a painting over the round table; the curios lectern by the door ---
   const west = onWall(g, id, 'west');
   const view = writing(M, 512, 640, 1.0, 1.25, true);
@@ -131,22 +133,28 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   // --- the east wall: the hearth, a reading desk by the door, a chest of drawers in the back corner ---
   const east = onWall(g, id, 'east');
   hearth(g, M, new Vec3(hx, 0, 0.25), -Math.PI / 2, high, b.updaters, obstacles);
-  table(g, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
-  b.seats.push(stoolSeatOf(stool(g, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
-  dressDesk(g, M, { x: hx - 0.65, z: DESK, top: 0.76 });
+  movable(b, id, 'reading', node => {
+    table(node, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
+    dressDesk(node, M, { x: hx - 0.65, z: DESK, top: 0.76 });
+  });
+  movable(b, id, 'stool', node => {
+    b.seats.push(stoolSeatOf(stool(node, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
+  });
   const drawers = new Node();
   drawers.position.set(hx - DRAWERS.d / 2 - 0.02, 0, DRAWERS.z);
   drawers.rotation.y = -Math.PI / 2;
-  g.add(drawers);
   box(drawers, DRAWERS.w, 0.08, DRAWERS.d - 0.04, 0, 0, 0, M.timber);
   box(drawers, DRAWERS.w, DRAWERS.high - 0.12, DRAWERS.d, 0, 0.08, 0, M.panel);
   box(drawers, DRAWERS.w + 0.04, 0.04, DRAWERS.d + 0.03, 0, DRAWERS.high - 0.04, 0, M.timber);
-  keepBox(b, hx - DRAWERS.d - 0.04, DRAWERS.z - DRAWERS.w / 2 - 0.02, hx, DRAWERS.z + DRAWERS.w / 2 + 0.02, false);
   for (let k = 0; k < 3; k++) {
     const y = 0.14 + k * 0.24;
     box(drawers, DRAWERS.w - 0.08, 0.2, 0.012, 0, y, DRAWERS.d / 2 + 0.004, M.oak);
     for (const sx of [-1, 1]) drum(drawers, 0.014, 0.014, 0.02, sx * 0.28, y + 0.1, DRAWERS.d / 2 + 0.02, M.brass, 8).rotation.x = Math.PI / 2;
   }
+  movable(b, id, 'drawers', node => {
+    node.add(drawers);
+    cabinet(b, 'drawers');
+  });
   const portrait = writing(M, 512, 640, 0.8, 1.0, true);
   (portrait.mesh.material as LitMaterial).color.setHex(0xffffff);
   framed(east, M, portrait, DESK, 1.8, 0.8, 1.0);
@@ -158,7 +166,7 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   // (hung low on long chains from the ridge beam: at the taller room's ceiling its light lit the beams)
   chandelier(g, M, 1.6, 4.0, 0.1, high - RIDGE_UNDER);
   // (the round table, the open shelf, the bookcases and two stacks of ledgers, each a spot for the curios)
-  dressHomeFurniture(g, west, M, obstacles, rng);
+  dressHomeFurniture(b, west);
   // (the loft, its stair and the nook under it; the room's floor its relief)
   gamesTable(b, 'home');
   const { relief, camera, flight } = buildLoft(b, high);

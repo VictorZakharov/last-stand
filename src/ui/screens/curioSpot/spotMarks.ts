@@ -8,7 +8,8 @@
 // The halo is the effects' own (an additive quad on the halo's map, `groundFlash`'s program), so nothing compiles.
 import { Mesh, Vec3 } from '../../../engine/api/index.ts';
 import * as shapes from '../../../engine/api/shapes/index.ts';
-import { DISPLAY_SPOTS, SPOT_IDS, type SpotId } from '../../../data/decor';
+import { placedSpot } from '../../../world/furniture';
+import { SPOT_IDS, type SpotId } from '../../../data/decor';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
 import { homeDecor, homeToWorld } from '../../../world/homeDecor';
@@ -31,7 +32,7 @@ let pointer: { x: number; y: number } | null = null;
 let lit: { key: string; what: Mesh[] | null } = { key: '', what: null };
 
 /** Spot `s`'s point in the world. */
-const worldAt = (s: SpotId): Vec3 => homeToWorld(new Vec3(...DISPLAY_SPOTS[s].at));
+const worldAt = (s: SpotId): Vec3 => homeToWorld(new Vec3(...placedSpot(s).at));
 
 /** The spot nearest (x, y) on the screen within `PICK_REACH`, or null. */
 function spotNear(x: number, y: number): SpotId | null {

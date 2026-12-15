@@ -11,6 +11,7 @@ import { fistReach, fistTurn, hold, loosen, SLANT } from '../entities/models/han
 import { eyesOf } from '../entities/models/readPose';
 import { villageUse } from './villageUses';
 import type { Player } from '../entities/player';
+import { tableAngle } from '../world/furniture';
 import type { runningGlass } from '../world/decor/hourglass';
 
 declare module '../data/village' {
@@ -90,7 +91,8 @@ export function updateHourglass(dt: number): void {
     hero.walkTo = null;
     hero.vel.set(0, 0, 0);
     s.t = 0;
-    s.facing = Math.atan2(Math.sin(hero.facing), Math.cos(hero.facing));
+    const delta = hero.facing - tableAngle();
+    s.facing = Math.atan2(Math.sin(delta), Math.cos(delta));
   }
   const view = viewMode();
   if (s.view !== view) {
@@ -114,7 +116,7 @@ export function updateHourglass(dt: number): void {
   s.t += dt;
   const t = s.t;
   if (t >= 3.18) return finish(s);
-  hero.facing = s.facing * (1 - ease(t / 0.49));
+  hero.facing = tableAngle() + s.facing * (1 - ease(t / 0.49));
   // One continuous roll, passing the weight to the left hand near the apex.
   // The arc comes a little towards the body before returning to its foot.
   const arc = Math.PI * clamp((t - 0.78) / 1.64, 0, 1);
@@ -125,6 +127,7 @@ export function updateHourglass(dt: number): void {
 }
 
 const at = new Vec3(), axis = new Vec3(), wrist = new Vec3(), up = new Vec3(0, 0, -1);
+const vertical = new Vec3(0, 1, 0);
 const pole = new Vec3(-0.65, -1, 0), turn = new Quat(), eye = new Vec3();
 const POST = 0.0044;
 // Reuse the finger rotations when easing from a carried item onto the post.
@@ -164,7 +167,8 @@ function grasp(left: boolean, reach: number, curl: number): void {
   axis.set(0, left ? -direction : direction, 0).transformDirection(grip.matrixWorld);
   // The approaching (or released) hand meets the horizontal bar, never following
   // the other hand round the far side of the turn.
-  if (axis.y < -0.14) axis.set(left ? 0.99 : -0.99, -0.14, 0).normalize();
+  if (axis.y < -0.14) axis.set(left ? 0.99 : -0.99, -0.14, 0).normalize().applyAxisAngle(vertical, tableAngle());
+  up.set(0, 0, -1).applyAxisAngle(vertical, tableAngle());
   at.addScaledVector(axis, 0.052);
   const r = POST / model.root.scale.x;
   fistTurn(hand, axis, up, turn);
@@ -175,7 +179,7 @@ function grasp(left: boolean, reach: number, curl: number): void {
   const neutral = wristAngles(rest[2].clone().multiply(hand.vis.quaternion), left);
   const own = remembered(shoulder), side = left ? 'L' : 'R';
   recall(shoulder, s.arms[side]);
-  pole.x = left ? 0.65 : -0.65;
+  pole.set(left ? 0.65 : -0.65, -1, 0).applyAxisAngle(vertical, tableAngle());
   const fit = solveArm(j, left, { wrist, hand: turn, pole, girdle: true,
     roll: { axis, range: 0.8, at }, slant: SLANT, slantOnHandle: true, glide: 1 - Math.exp(-20 * s.dt),
     maxMove: 1.1 * s.dt, keep: 2 });

@@ -32,6 +32,7 @@ export const followedInto = (room: RoomId | null): RoomId | null => (room && ALO
 export const inOwnHouseRoom = (room: RoomId): boolean => OWN_ROOMS.includes(room);
 
 export interface HomeView {
+  layout: import('../data/furniture').Layout;
   name: string;
   entry: number;
   guests: Set<string>;

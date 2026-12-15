@@ -364,6 +364,7 @@ export interface ChronicleRecords {
 
 /** One class's saved progress: every class keeps its own gear, stash and records. */
 export interface Profile {
+  furniture?: { at: number; layout: import('./data/furniture').Layout };
   classId: string;
   equipped: Partial<Record<Slot, Item>>;
   /** what the hero carries (I opens it anywhere; banked loot comes here first): `RUN.stores.inventory` items.

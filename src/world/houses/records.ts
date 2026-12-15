@@ -11,6 +11,7 @@ import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { trophyCardOf, watchTrophies } from '../../ui/trophyCard';
 import { artifactCardOf, medallionCardOf } from '../../ui/artifactCard';
 import { buildRoomParchment } from '../parchments';
+import { movable } from '../furniture';
 import { buildWarTable } from '../warTable';
 import { recordsDesk } from '../recordsDesk';
 import { circletPlaced, placeCirclet, showCircletForWarmUp } from '../trophies/circlet';
@@ -466,10 +467,10 @@ export function build(group: Node): Room {
   front.add(rod);
   tapestry.write((cx, w, h) => drawCrest(cx, w, h));
   // --- the war table's rug across the opening into the living room; the great ledger on its lectern against the west wall, under the board of bests ---
-  rug(g, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, 3.2, 2.2, ['#5a1a16', '#c09a50', '#1e2a40'], 31);
+  movable(b, id, 'red', node => rug(node, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, 3.2, 2.2, ['#5a1a16', '#c09a50', '#1e2a40'], 31));
   // (the war table on it, half in each room: where the trials are begun and battles set up, #995; from Kenneth's
   // review, "place war table at house -- Homestead, in middle somwhere")
-  const glass = buildWarTable(g, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, obstacles);
+  const glass = movable(b, id, 'war', node => buildWarTable(node, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, obstacles));
   b.updaters.push(glass.advance);
   // (its reader at +x, facing the wall: on the rug in the middle it stood in the way, from Kenneth's review of the one
   // room, "this should be stowed to the side, does not make sense to have in the middle")
@@ -527,9 +528,13 @@ export function build(group: Node): Room {
   const DESK = 0;
   const feats = writing(M, 512, 640, 1.0, 1.25);
   framed(east, M, feats, DESK, 1.8, 1.0, 1.25);
-  table(g, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
-  b.seats.push(stoolSeatOf(stool(g, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
-  recordsDesk(g, M, hx - 0.65, DESK);
+  movable(b, id, 'writing', node => {
+    table(node, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
+    recordsDesk(node, M, hx - 0.65, DESK);
+  });
+  movable(b, id, 'clerk', node => {
+    b.seats.push(stoolSeatOf(stool(node, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
+  });
   // (the lights by the front: on the side walls by it, as the front wall is cut away from above and a lantern on it
   // would hang in the air)
   lantern(west, M, -(hz - 0.7), 2.3, 0, 0, 1);

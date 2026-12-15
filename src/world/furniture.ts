@@ -1,0 +1,95 @@
+// Keep each floor piece together through the room merge. Its node uses room coordinates,
+// its actions, seats and collisions use the joined house's frame after joinHouses.
+import { Node } from '../engine/api/index.ts';
+import { DISPLAY_SPOTS, type SpotId } from '../data/decor';
+import { furnishing, STEP_TURN, type FurnitureId, type Layout } from '../data/furniture';
+import { roomAt, type RoomId } from '../data/houses';
+import { fixtures, offset, position, supports } from '../game/furniture';
+import type { Obstacle } from '../types';
+import { liveFlames } from './candleFlames';
+import { keepApart, type Build, type Room } from './rooms';
+import type { Seat } from './seats';
+
+interface Piece {
+  node: Node; shift: number; seat?: Seat;
+  circles: { o: Obstacle; x: number; z: number }[];
+}
+
+const pieces = new Map<FurnitureId, Piece>();
+let actions: ReturnType<typeof fixtures> | undefined;
+let current: Layout = {};
+export const tableAngle = () => position(current, 'war').turn * STEP_TURN;
+
+export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node: Node) => T): T {
+  const node = new Node(), start = b.obstacles.length, seats = b.seats.length;
+  b.g.add(node);
+  node.name = furnishing(id).name;
+  node.userData.furniture = true;
+  const value = build(node);
+  // Gather the wax flames here before the room gathers its own. Never merge the moving sand or lid.
+  liveFlames(node, new Set(), b.updaters);
+  node.traverse(part => {
+    if (part.userData.noMerge && !part.parent?.userData.mergeWithin) part.userData.moving = true;
+    part.userData.noBake = true;
+  });
+  keepApart(node, id !== 'chest' && !furnishing(id).stool);
+  const shift = roomAt(room), f = furnishing(id);
+  const circles = b.obstacles.slice(start).map(o => {
+    o.aloft = false;
+    return { o, x: o.x - f.x, z: o.z + shift - f.z };
+  });
+  pieces.set(id, { node, shift, circles, seat: b.seats[seats] });
+  return value;
+}
+
+/** Tight rows of circles instead of permanent keeps in the wall, which cannot move after sealing. */
+export function cabinet(b: Build, id: 'chest' | 'drawers'): void {
+  const { x, z, w, d } = furnishing(id);
+  const r = Math.min(w, d) / 2;
+  for (const t of [-1, 0, 1]) b.obstacles.push({ x: x + t * (w / 2 - r), z: z + t * (d / 2 - r), r, h: 0.88 });
+}
+
+export function showFurniture(room: Room, layout: Layout): void {
+  current = layout;
+  const obstacles = new Set(room.obstacles), seats = new Set(room.seats);
+  for (const [id, { node, shift, circles, seat }] of pieces) {
+    const f = furnishing(id), p = position(layout, id);
+    const [x, z] = offset(p, -f.x, shift - f.z);
+    node.position.set(x, 0, z - shift);
+    node.rotation.y = p.turn * STEP_TURN;
+    node.visible = !p.stored;
+    node.updateMatrixWorld(true);
+    for (const c of circles) {
+      [c.o.x, c.o.z] = offset(p, c.x, c.z);
+      if (p.stored) obstacles.delete(c.o);
+      else obstacles.add(c.o);
+    }
+    if (seat) {
+      seat.ax = seat.bx = p.x;
+      seat.az = seat.bz = p.z;
+      for (const circle of seat.circles) { circle.x = p.x; circle.z = p.z; }
+      if (p.stored) seats.delete(seat);
+      else seats.add(seat);
+    }
+  }
+  // A new array invalidates the walker's cached grid even for a rotation about the same centre.
+  room.obstacles = [...obstacles];
+  room.seats = [...seats];
+  actions ??= fixtures();
+  for (const { object, id, at, stand } of actions) {
+    const f = furnishing(id), p = position(layout, id);
+    object.at = offset(p, at[0] - f.x, at[1] - f.z);
+    object.stand = offset(p, stand[0] - f.x, stand[1] - f.z);
+  }
+}
+
+/** The placement book and turn limits use the original surface. The model, marker and inspection use this pose. */
+export function placedSpot(spot: SpotId) {
+  const base = DISPLAY_SPOTS[spot];
+  if (spot !== 'desk' && spot !== 'table-centre') return base;
+  const id = supports[spot], p = current[id];
+  if (!p) return base;
+  const f = furnishing(id);
+  const [x, z] = offset(p, base.at[0] - f.x, base.at[2] - f.z);
+  return { ...base, at: [x, base.at[1], z] as const, turn: base.turn + p.turn * STEP_TURN };
+}

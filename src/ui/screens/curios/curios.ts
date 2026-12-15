@@ -38,6 +38,7 @@ import { sfx } from '../../../core/audio';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
+import { arrangeHome } from '../arrange/arrange';
 import { screen } from '../../screenKit';
 import { uiScales } from '../../scale';
 import { onTouchMode } from '../../touch';
@@ -669,6 +670,10 @@ screen({
     });
     addEventListener('click', redrawn);
     addEventListener('resize', () => { if (curiosOpen()) render(false); });
+    $('#curios .cu-arrange').onclick = () => {
+      showCurios(false);
+      arrangeHome();
+    };
     $('#curios .cu-close').onclick = () => {
       sfx.click();
       showCurios(false);

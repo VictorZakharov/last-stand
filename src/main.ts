@@ -72,9 +72,10 @@ import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
-import { HOME_CHEST } from './data/houses/home';
+import { HOUSE_OBJECTS } from './data/houses';
 import { backToWarTable, clearPendingRoom, enterPendingRoom, enterRoom, everyFolkSeated, leaveRoom, onRoomChange, roomHere, seatEveryFolk, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { inOwnHouseRoom } from './game/home';
+import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
 import { initVillage, prepareLamps, updateVillage, clearVillageHover, closedFrom, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, offersHomes, holdUse, holdShare } from './game/village';
 import { updateChallengeVeil } from './ui/challengeVeil';
@@ -645,7 +646,7 @@ function spawnDummies() {
 // --- the village ------------------------------------------------------------------
 /** Whether the village takes the hero's input: the lobby up, with no screen or menu over it. */
 const villageActive = (): boolean =>
-  !homesteadOpen() &&
+  !arranging() && !homesteadOpen() &&
   revealed && G.mode === 'menu' && !G.menuOpen && !heroSelectOpen() && !savesOpen() && !villageMapOpen() && !handOverOn() && !flippingGlass()
   && G.arena.place === 'village';
 
@@ -1199,7 +1200,7 @@ function cloudCameDown(classes: string[], useSlot: (n: number) => void): void {
   }
   // (the house's curios dressed again where he stands in it: any hero's copy that came down may hold the slot's
   // curios or their arrangement, the hero in play's or not; dressed as he walked in, it showed the old ones)
-  if (roomHere() === 'home') writeHome();
+  if (roomHere() && inOwnHouseRoom(roomHere()!)) writeHome();
   if (savedClass(playing) !== playing) useSlot(1);
 }
 
@@ -1211,7 +1212,7 @@ function heroWrittenElsewhere(): void {
   heroSelectSlotSwitched(playing);
   renderMenu();
   sendLobbyChoice();
-  if (roomHere() === 'home') writeHome();
+  if (roomHere() && inOwnHouseRoom(roomHere()!)) writeHome();
 }
 
 /** The floor the camera follows `p` on: in the village the one he stands on (its terrace, a stair). */
@@ -1252,7 +1253,7 @@ function pr1349Opens(): void {
   const waited = window.setInterval(() => {
     if (G.mode !== 'menu' || roomHere() === 'home') {
       if (roomHere() === 'home') {
-        const [x, z] = HOME_CHEST.stand;
+        const [x, z] = HOUSE_OBJECTS.find(o => o.room === 'home' && o.id === 'chest')!.stand;
         G.player.place(new Vec3(x, groundHeight(x, z), z), Math.PI);
         faceCamera(Math.PI);
         window.clearInterval(waited);
@@ -1386,6 +1387,11 @@ function handleGlobalKeys() {
   if (savesOpen()) { if (wasPressed('escape')) savesBack(); return; }
   // (the guide takes the keys while it's up: Esc or G puts it away, over the pause menu it came over)
   if (guideOpen()) { if (wasPressed('escape') || wasPressed('g')) closeGuide(); return; }
+  if (arranging()) { arrangeKeys(); return; }
+  if (wasPressed('h') && villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf() && !G.player.sitting.placed) {
+    arrangeHome();
+    if (arranging()) return;
+  }
   if (homesteadOpen()) {
     if (wasPressed('escape')) closeHomestead();
     else dialogKeys();

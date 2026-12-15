@@ -13,7 +13,7 @@ export function roomContact(id: RoomId, room: Node, shell: Set<Node>): void {
   const index = (x: number, z: number) => Math.round((z + hz + 1) / STEP) * stride + Math.round((x + hx + 1) / STEP);
   const p = new Vec3(), receivers: Mesh[] = [];
   const visit = (node: Node): void => {
-    if (!node.visible || shell.has(node)) return;
+    if (!node.visible || shell.has(node) || node.userData.furniture) return;
     if (node instanceof Mesh && !('isInstancedMesh' in node)) {
       const pos = node.geometry.attributes.position;
       if (node.userData.roomSurface) receivers.push(node);

@@ -7,7 +7,8 @@ import { challengesCleared, challengesNeed, challengeRewardDone } from '../game/
 import { guests, invitations, inOwnHouseRoom, visiting, visitHome, type HomeView } from '../game/home';
 import { questDone } from '../game/hollisQuest';
 import { leaveRoom, ownRecords, writeHome, writeRecords } from '../game/rooms';
-import { arrangementOf, turnsOf } from '../loot/decor';
+import { readLayout } from '../game/furniture';
+import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { saveSlot } from '../loot/saveSlots';
 import { G } from '../state';
 import type { Board, RecordsShown } from '../world/rooms';
@@ -17,16 +18,17 @@ import { selfId, sendPeer, session, syncAway } from './session';
 
 let slot = 0;
 let displayed: typeof G.profile.decorShown;
+let furnished: typeof G.profile.furniture;
 
 function share(only?: string): void {
   if (!guests.size || slot !== saveSlot()) return;
   const pieces = arrangementOf(G.profile), turns = turnsOf(G.profile);
   const view = {
-    t: 'homeKey', guests: [...guests], records: ownRecords(),
+    t: 'homeKey', layout: furnitureOf(G.profile), guests: [...guests], records: ownRecords(),
     pieces: [...pieces].map(([spot, id]) => [spot, id, turns.get(spot)]),
     circlet: questDone(), medallion: challengeRewardDone(), charge: challengesCleared().length,
   };
-  if (!only) displayed = G.profile.decorShown;
+  if (!only) { displayed = G.profile.decorShown; furnished = G.profile.furniture; }
   for (const peer of guests) if (!only || only === peer) sendPeer(view, peer);
 }
 
@@ -51,7 +53,7 @@ export function followHome(): void {
     for (const id of guests) sendPeer({ t: 'homeClosed' }, id);
     guests.clear();
     syncAway();
-  } else if (displayed !== G.profile.decorShown) share();
+  } else if (displayed !== G.profile.decorShown || furnished !== G.profile.furniture) share();
 }
 
 function removeInvite(id: string): void {
@@ -91,7 +93,10 @@ function readView(m: Record<string, unknown>, name: string): HomeView | null {
     const count = records.slain[boss];
     if (count !== undefined && Number.isSafeInteger(count) && count > 0) slain[boss] = count;
   }
+  const layout = readLayout(m.layout);
+  if (!layout) return null;
   const view: HomeView = {
+    layout,
     name, entry: m.guests.indexOf(selfId()) + 1, guests: new Set(m.guests), pieces: new Map(), turns: new Map(), charge: m.charge,
     circlet: m.circlet === true, medallion: m.medallion === true,
     records: { bests: records.bests, feats: records.feats, left: records.left, right: records.right, slain },

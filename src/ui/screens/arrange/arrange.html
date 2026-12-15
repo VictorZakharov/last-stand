@@ -1,0 +1,28 @@
+<div id="arrange" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ar-title">
+  <section class="modal-box ar-frame">
+    <header>
+      <h2 id="ar-title">Arrange Home</h2>
+      <button data-action="undo">Undo</button><button data-action="redo">Redo</button>
+      <button data-action="reset">Reset layout</button>
+    </header>
+    <div class="ar-work">
+      <nav aria-label="Furniture"></nav>
+      <div class="ar-view">
+        <div class="ar-plan" aria-label="Ground floor"></div>
+        <div class="ar-rooms"><span>Living Room</span><span>Hall of Records</span></div>
+      </div>
+      <aside>
+        <strong></strong>
+        <button data-action="rotate">Rotate 45°</button>
+        <button data-action="store">Put away</button>
+        <button data-action="snap" aria-pressed="true">Grid on</button>
+        <div class="ar-help">Drag a piece or select it and tap a spot. Use R to turn.</div>
+      </aside>
+    </div>
+    <footer>
+      <span role="status"></span>
+      <button data-action="cancel">Cancel</button>
+      <button data-action="save">Save layout</button>
+    </footer>
+  </section>
+</div>

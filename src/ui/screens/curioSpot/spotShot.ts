@@ -6,8 +6,9 @@
 // room's own group (`homeToWorld`), and `core/renderer.ts`'s `stageCamera` glides the camera to it.
 import { Vec3 } from '../../../engine/api/index.ts';
 import type { Shot } from '../../../core/renderer';
-import { DECOR, DISPLAY_SPOTS, HOME_LOFT, type DecorId, type SpotId } from '../../../data/decor';
-import { HOUSES } from '../../../data/houses';
+import { DECOR, HOME_LOFT, type DecorId, type SpotId } from '../../../data/decor';
+import { placedSpot } from '../../../world/furniture';
+import { HOUSES, sceneBounds } from '../../../data/houses';
 import { homeToWorld } from '../../../world/homeDecor';
 
 /**
@@ -39,7 +40,7 @@ const _up = new Vec3(0, 1, 0), _fwd = new Vec3(), _right = new Vec3(), _down = n
 
 /** The shot of `spot` with `id` standing on it (or none), framed in what `covered` leaves of a screen `aspect` wide. */
 export function spotShot(spot: SpotId, id: DecorId | null, aspect: number, covered: Covered): Shot {
-  const at = DISPLAY_SPOTS[spot];
+  const at = placedSpot(spot);
   const grand = 'grand' in at && !!id && !!DECOR[id].grand;
   const [hx, hz] = HOUSES.home.half;
   const floor = at.on === 'loft' ? HOME_LOFT.top : 0;
@@ -48,7 +49,7 @@ export function spotShot(spot: SpotId, id: DecorId | null, aspect: number, cover
   const pos = new Vec3(
     clampTo(at.at[0] + Math.sin(turn) * out, hx - FRAME.inside),
     Math.max(at.at[1] + FRAME.up, floor + FRAME.lowest),
-    clampTo(at.at[2] + Math.cos(turn) * out, hz - FRAME.inside),
+    Math.max(-hz + FRAME.inside, Math.min(sceneBounds('home').z1 - FRAME.inside, at.at[2] + Math.cos(turn) * out)),
   );
   const aim = new Vec3(at.at[0], at.at[1] + (grand ? FRAME.grandAim : FRAME.aim), at.at[2]);
   // (the look turned off the spot so it stands in the middle of what the dialog leaves: right of it for a side panel,

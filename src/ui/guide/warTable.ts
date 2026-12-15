@@ -13,7 +13,7 @@ const steps = (list: readonly { name: string; mult: number }[]): string =>
 
 export const WAR_TABLE_TIP: Tip = {
   id: 'warTable', title: 'The War Table',
-  html: () => para('The <b>war table</b> stands in the middle of your Homestead. Click or tap the <b>Crypt</b> or <b>Thornwood</b> banner on the map to choose a battleground. Pick a mode along the top. In a party the host chooses for everyone. No mode stakes loot or score.')
+  html: () => para('The <b>war table</b> starts in the middle of your Homestead. Move it with <b>Arrange Home</b> at the curios lectern. Click or tap the <b>Crypt</b> or <b>Thornwood</b> banner on the map to choose a battleground. Pick a mode along the top. In a party the host chooses for everyone. No mode stakes loot or score.')
     + para('Click or tap the brass hourglass, or look at it from beside the table and press <b>E</b> at <b>Flip hourglass</b>. Your hero walks around to pick it up. You can flip it while the sand is falling. This timer is separate from battle records.')
     + para('Double-click or double-tap the map to zoom in at that spot. Repeat to return to the overview. Use the mouse wheel or pinch for finer control. Right-drag to rotate and tilt. While zoomed in, pan with <b>WASD</b>, the left mouse button or a one-finger drag.')
     + para('Hover over the Challenges badge to browse, your best time for records or the medallion for its charge and bonus. Click or tap to keep details open. Use <b>View map</b> to put the controls away and <b>Show controls</b> to bring them back.')

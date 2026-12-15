@@ -14,6 +14,7 @@ import {
   CASE_GAP, CASE_PITCH, HOME_CASES, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, DISPLAY_SPOTS, caseShelfTop,
   type SpotId,
 } from '../data/decor';
+import { movable } from './furniture';
 import { againstWall, box, drum, keepApart, type Mats } from './rooms';
 import { SPINES, lieBook, shelfOfBooks, shelve, type Shelving } from './books';
 import { mulberry } from '../util';
@@ -210,8 +211,9 @@ function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
 
 /** The round table, the west wall's bookcases, the open shelf and the two stacks, built into the room (its floor frame
  *  `g`, its west wall `west`); `rng` the room's stream, which the bookcases' books draw from as the kit's did. */
-export function dressHomeFurniture(g: Node, west: Node, M: Mats, obstacles: Obstacle[], rng: () => number): void {
-  roundTable(g, M, obstacles);
+export function dressHomeFurniture(b: import('./rooms').Build, west: Node): void {
+  const { g, M, obstacles, rng } = b;
+  movable(b, 'home', 'round', node => roundTable(node, M, obstacles));
   const shelving = shelvingOf();
   for (const { along, wide } of HOME_CASES.cases) recordsBookcase(g, west, M, shelving, along, wide, rng);
   const cases = new Node();

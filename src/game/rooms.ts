@@ -29,7 +29,8 @@ import { emit } from '../events';
 import { rand } from '../util';
 import { chronicleForDisplay, favouriteSkill } from './chronicle';
 import { invitations, visitHome, visitedHome } from './home';
-import { arrangementOf, turnsOf } from '../loot/decor';
+import { showFurniture } from '../world/furniture';
+import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { showHomeDecor } from '../world/homeDecor';
 import { readyingWhile, whenWarm, type Progress } from './warm';
 import { builtInSlices } from '../entities/models/steps';
@@ -497,7 +498,8 @@ export function writeRecords(): void {
 }
 
 /** The player's house shown as the save slot has it: its curios as arranged (world/homeDecor.ts). */
-export function writeHome(): void {
+export function writeHome(draft?: import('../data/furniture').Layout): void {
   const owner = visitedHome();
+  showFurniture(G.arena.rooms.home, owner?.layout ?? draft ?? furnitureOf(G.profile));
   showHomeDecor(owner?.pieces ?? arrangementOf(G.profile), true, owner?.turns ?? turnsOf(G.profile));
 }
