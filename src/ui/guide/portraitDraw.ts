@@ -43,7 +43,7 @@ function lights(scene: World, preview: boolean): void {
 }
 
 /** The box round what's shown of `root` (a hero's model holds every piece of gear he could wear, hidden). */
-function shownBox(root: Node): Box3 {
+export function shownBox(root: Node): Box3 {
   const box = new Box3(), part = new Box3();
   root.traverseVisible((o) => {
     const geo = (o as Mesh).geometry;

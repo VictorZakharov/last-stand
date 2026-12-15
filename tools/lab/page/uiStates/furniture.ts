@@ -1,4 +1,5 @@
 // Buy at Odo's counter, leave and come back, then use the delivery and the home editor.
+import { drawnAt } from '../../../../src/ui/kit/press';
 import { wristAngles } from '../../../../src/entities/models/anatomy';
 import { recitalClock, spinetScore } from '../../../../src/game/recital';
 import { CLASS_IDS, CLASSES } from '../../../../src/data/classes/index';
@@ -445,6 +446,38 @@ async function gallery(lab: Lab): Promise<void> {
   }
 }
 
+async function previewFrame(lab: Lab, previous?: string) {
+  const pic = el('.db-pic');
+  for (let i = 0; i < 60; i++) {
+    await lab.step(2);
+    await window.__labClock.realFrame();
+    if (pic.dataset.frame && pic.dataset.frame !== previous) return;
+  }
+  throw new Error('No new showroom picture after ' + previous);
+}
+
+async function turnPreview(lab: Lab, frames: number) {
+  await previewFrame(lab);
+  const target = el('.db-pic'), rect = drawnAt(target)!;
+  if (!rect || rect.w < 100) throw new Error('Missing large furniture preview');
+  const start = { x: rect.x + .16 * rect.w, y: rect.y + .38 * rect.h };
+  const touch = innerWidth === 390 && innerHeight === 844;
+  if (touch) await lab.touchDown(start);
+  else await lab.mouseDown(start);
+  let at = start;
+  for (let i = 1; i <= frames; i++) {
+    const before = target.dataset.frame;
+    const t = i / frames;
+    at = { x: start.x + rect.w * .91 * t, y: start.y + rect.h * (.13 * Math.sin(t * Math.PI * 2) - .07 * t) };
+    if (touch) await lab.touchMove(at);
+    else await lab.mouseTo(at);
+    await previewFrame(lab, before);
+    if (frames > 1) pictures.push(await lab.screenNow('turn-' + String(i - 1).padStart(2, '0')));
+  }
+  if (touch) await lab.touchUp();
+  else await lab.mouseUp(at);
+}
+
 const STATE: Steps = {
   order: 263,
   async open(lab) {
@@ -496,24 +529,46 @@ const STATE: Steps = {
       await lab.step(6);
       await waitCards(lab);
       await click('.db-card[data-design=trestle]');
+      const film = innerWidth === 1152 && innerHeight === 720;
+      const arrival = innerWidth === 1152 && innerHeight === 704;
+      await previewFrame(lab);
       pictures.push(await lab.screen('furniture-order'));
+      await turnPreview(lab, film ? 60 : 1);
+      pictures.push(await lab.screen('furniture-turned'));
       await click('.db-buy');
       pictures.push(await lab.screen('furniture-wait'));
+      if (el('.db-time').textContent !== '5:00') fail('Missing five-minute receipt');
+      for (let sec = 1; sec <= 2; sec++) {
+        holdShopClock(counter + sec * 1000);
+        await lab.step(4);
+        if (el('.db-time').textContent !== '4:' + (60 - sec)) fail('Frozen receipt countdown');
+        if (film) pictures.push(await lab.screen('receipt-' + sec));
+      }
       if (saved().furnitureOrders?.trestle !== counter + DELIVERY_MS || profile.inventory.length >= inventory.length) {
         fail('The order did not charge gear and persist its exact due time');
         return found;
       }
       const after = profile.inventory.length;
       await click('.db-back');
+      if (!el('.db-card').classList.contains('db-paid') || el('.db-card .db-tag b').textContent !== '4:58') fail('Missing paid card');
+      pictures.push(await lab.screen('furniture-paid'));
       await click('.db-card');
       if (!el('.db-buy').classList.contains('hidden') || profile.inventory.length !== after) fail('Offered a duplicate order');
       holdShopClock(counter + 20000);
       await click('.db-back');
       if (compact) { await click('.db-next'); await click('.db-next'); }
       await click('.db-card[data-design=beacon]');
+      if (film) {
+        await previewFrame(lab);
+        pictures.push(await lab.screen('second-order'));
+      }
       await click('.db-buy');
       if (saved().furnitureOrders?.beacon !== counter + DELIVERY_MS + 20000) fail('Lost the second order');
-      await click('.db-close');
+      if (film) {
+        await click('.db-back');
+        pictures.push(await lab.screen('two-orders'));
+        await click('.db-list-close');
+      } else await click('.db-close');
       await goOut(lab);
       holdShopClock(counter + DELIVERY_MS - 1000);
       await goInto(lab, 'merchant');
@@ -525,12 +580,43 @@ const STATE: Steps = {
       await lab.clickOn(reply);
       await lab.step(6);
       if (el('.db-card .db-tag b').textContent !== '0:01') fail('Odo did not show one second remaining');
+      if (film) pictures.push(await lab.screen('last-second'));
       await click('.db-list-close');
       await standAt(lab, ...crates.stand, -2.32);
       if (visible() || !crates.away?.() || ordersOf(profile).trestle === 0) fail('Early delivery');
+      if (arrival) {
+        pictures.push(await lab.screen('pickup-wide'));
+        await standAt(lab, .7, -.5, -1.8);
+        await lab.reduceMotion(false);
+        const [cx, cz] = crates.at;
+        stageCamera({ pos: new Vec3(cx + 2.5, 1.98, cz - 1.36), look: new Vec3(cx, .92, cz), fov: 43 }, true);
+        await lab.step(6);
+        pictures.push(await lab.screen('delivery-space'));
+        for (let i = 0; i < 60; i++) {
+          if (i === 0 || i === 30) holdShopClock(counter + DELIVERY_MS + (i ? 20000 : 0));
+          await lab.step(3);
+          const crate = G.arena.rooms.merchant.group.getObjectByName('Consignment ' + (i < 30 ? 1 : 2))!;
+          const base = i < 30 ? 0 : .75;
+          if (i % 30 === 4 && crate.position.y < base + .24) fail('No falling crate');
+          if (i % 30 === 26 && Math.abs(crate.position.y - base) > .001) fail('Crate did not settle');
+          pictures.push(await lab.screenNow('stack-' + String(i).padStart(2, '0')));
+        }
+        await lab.reduceMotion(true);
+        const pile = G.arena.rooms.merchant.group.getObjectByName('Furniture delivery')!;
+        if (pile.children.filter(n => n.visible).length !== 2) fail('Two orders did not stack');
+        stageCamera(null, true);
+        await standAt(lab, ...crates.stand, -2.32);
+        pictures.push(await lab.screen('delivery-stack'));
+        await lab.step(1, () => ({ keys: ['e'] }));
+        await lab.step(8);
+        if (visible() || ordersOf(profile).beacon !== 0 || ordersOf(profile).trestle !== 0) fail('Incomplete group pickup');
+        pictures.push(await lab.screen('delivery-collected'));
+        return found;
+      }
       holdShopClock(counter + DELIVERY_MS);
       await lab.step(8);
       if (!visible() || crates.away?.() || ordersOf(profile).trestle === 0) fail('Missing cases or automatic pickup');
+      await lab.step(45);
       pictures.push(await lab.screen('furniture-crates'));
       await lab.step(1, () => ({ keys: ['e'] }));
       await lab.step(5);
@@ -555,10 +641,12 @@ const STATE: Steps = {
       await lab.step(8);
       await click(action('more'));
       if (!el(action('wing')).classList.contains('hidden')) fail('Offered an unowned chair');
+      if (film) pictures.push(await lab.screen('collected-furniture'));
       await click(action('trestle'));
       const p = new Vec3(1.25, 0, 7.25).project(G.camera);
       await lab.tap({ x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 });
       await lab.step(4);
+      if (film) pictures.push(await lab.screen('placed-furniture'));
       if (!furnitureNode('trestle').visible) {
         fail('Could not place the delivery: ' + el('#arrange [role=status]').textContent);
         return found;

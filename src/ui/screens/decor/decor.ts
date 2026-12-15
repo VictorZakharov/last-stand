@@ -33,6 +33,7 @@ import { merchantOpen, showMerchant, showMerchantTab } from '../merchant/merchan
 import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
 import { picture } from '../../curioPicture';
+import { bindTurntable, stepTurntable } from './turntable';
 import { scrollToTop } from '../../kit/drawn';
 import type { Item } from '../../../types';
 
@@ -119,7 +120,10 @@ function card(spot: number, id: Ware): HTMLElement {
   $('.db-cname', b).textContent = goods(id).name;
   priceTag($('.db-tag', b), id);
   const state = isDesign(id) && delivery(id);
-  if (state) $('.db-tag b', b).textContent = state;
+  if (state) {
+    b.classList.add('db-paid');
+    $('.db-tag b', b).textContent = state;
+  }
   b.setAttribute('aria-label', goods(id).name + ', ' + $('.db-tag b', b).textContent);
   b.addEventListener('click', () => {
     sfx.click();
@@ -143,7 +147,7 @@ function renderList(): void {
   }
   const shows = furniture ? offered : shopShows();
   $('#decor-buy .db-list').setAttribute('aria-label', furniture ? 'Furniture' : "Today's curios");
-  $('#decor-buy .db-sub').textContent = furniture ? 'Ten designs daily · Five minutes to delivery' : "Today's pieces, set out about his shop.";
+  $('#decor-buy .db-sub').textContent = furniture ? 'Made to order   ·   Collect at the shop in five minutes' : "Today's pieces, set out about his shop.";
   for (const item of document.querySelectorAll('#decor-buy .db-pages')) item.classList.toggle('hidden', !furniture || !small.matches);
   $('#decor-buy .db-pages.db-count').textContent = (page + 1) + ' / ' + pages;
   drawn = shows.join();
@@ -162,7 +166,14 @@ function render(): void {
   }
   $('#decor-buy .db-one').classList.toggle('db-receipt', receipt);
   $('#decor-buy .db-back').textContent = furniture ? 'All furniture' : 'All curios';
-  picture($('#decor-buy .db-pic'), open.id);
+  const pic = $('#decor-buy .db-pic');
+  const turn = furniture && !receipt;
+  pic.classList.toggle('db-turnable', turn);
+  if (turn) pic.setAttribute('aria-label', 'Drag to turn ' + def.name);
+  else pic.removeAttribute('aria-label');
+  $('#decor-buy .db-turn').classList.toggle('hidden', !turn);
+  $('#decor-buy .db-tracking').classList.toggle('hidden', !receipt);
+  picture(pic, open.id);
   $('#db-name').textContent = def.name;
   $('#decor-buy .db-line').textContent = def.line;
   $('#decor-buy .db-value').textContent = shown(def.price);
@@ -210,9 +221,12 @@ function renderRestock(): void {
     const id = open?.id;
     if (id && isDesign(id) && bought) {
       const state = delivery(id);
-      const note = state === 'Owned' ? 'Collected · Place it at home under Arrange Home → Furnish.'
-        : state === 'Ready at crates' ? 'Ready · Collect your furniture from the large crates beside the shop door.'
-          : 'Order placed · ' + state + ' until pickup at the crates by the shop door.';
+      const time = $('#decor-buy .db-time');
+      const label = state === 'Owned' ? 'Collected' : state === 'Ready at crates' ? 'Ready' : state;
+      if (time.textContent !== label) time.textContent = label;
+      const note = state === 'Owned' ? 'Place it at home with Arrange Home → Furnish.'
+        : state === 'Ready at crates' ? 'Collect your order from the crates to the left as you enter.'
+          : 'Order placed. Return for the brass-bound crates by the shop door.';
       const said = $('#decor-buy .db-said');
       if (said.textContent !== note) said.textContent = note;
     }
@@ -226,7 +240,7 @@ function renderRestock(): void {
     }
   }
   const words = furniture ? view === 'list' ? newLotIn(msToNewLot(), 'furniture')
-    : '5 min delivery · Collect crates by the shop door' : newLotIn(msToNewLot());
+    : bought ? 'Order receipt' : 'Made to order   ·   Ready in five minutes' : newLotIn(msToNewLot());
   const line = $('#decor-buy .db-restock');
   if (line.textContent !== words) line.textContent = words;
 }
@@ -255,6 +269,9 @@ function showOne(spot: number): void {
   if (!bought) autoFill();
   $('#decor-buy .db-said').textContent = '';
   scrollToTop($('#decor-buy .db-given'));
+  const pay = $('#decor-buy .db-pay'), said = $('#decor-buy .db-said');
+  if (furniture) $('#decor-buy .db-about').append(pay, said);
+  else $('#decor-buy .db-top').after(pay, said);
   showView('one');
   if (furniture) {
     renderRestock();
@@ -340,6 +357,7 @@ dialog({ open: decorCardOpen, close: () => closeBox() });
 // (a screen of its own, started by ui/screens.ts: Leave or Done puts it away)
 screen({
   init() {
+    bindTurntable();
     small.addEventListener('change', () => {
       if (furniture && decorCardOpen() && view === 'list') renderList();
     });
@@ -375,7 +393,9 @@ screen({
   },
   // (while it shows: the countdown kept, and a new lot under it listed)
   frame() {
-    if (!decorCardOpen()) return;
+    const showing = decorCardOpen();
+    stepTurntable(showing && furniture && view === 'one' && !bought && open && isDesign(open.id) ? open.id : undefined);
+    if (!showing) return;
     if (!furniture || shopNow() >= nextTick) renderRestock();
     if (furniture) {
       if (day !== shopDay() && (view === 'list' || !bought)) showFurnitureList(0);

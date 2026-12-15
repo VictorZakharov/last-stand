@@ -6,7 +6,8 @@ import { villageUse } from '../../../game/villageUses';
 import { ordersOf, collectFurniture, readyOrders } from '../../../loot/decor';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
-import { showShipment } from '../../../world/houses/merchant';
+import { showShipment } from '../../../world/deliveryCases';
+import { reducedMotion } from '../../kit/motion';
 import { on } from '../../../events';
 import { floatText } from '../../floaters';
 import { screen } from '../../screenKit';
@@ -19,9 +20,14 @@ function refresh(): void {
   const now = shopNow(), orders = ordersOf(G.profile);
   owner = G.profile;
   seen = G.profile.furnitureOrders;
-  ready = readyOrders(orders, now).length > 0;
+  const count = readyOrders(orders, now).length;
+  ready = count > 0;
+  const cases = villageObject('odoDelivery')!;
+  cases.verb = count > 1 ? 'Collect ' + count + ' pieces' : 'Collect furniture';
+  cases.label = count >= 3 ? 2.04 : count === 2 ? 1.6 : 1.15;
+  cases.tall = count >= 3 ? 1.88 : count === 2 ? 1.4 : .85;
   next = Math.min(Infinity, ...Object.values(orders).filter(at => at > now));
-  showShipment(ready);
+  showShipment(count, Number.isFinite(next), !reducedMotion());
 }
 
 on('roomShown', room => { if (room === 'merchant') refresh(); });

@@ -10,6 +10,7 @@ import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
 import { finger } from '../../modalSheet';
 import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { colourOf, curioPicture } from '../../curioPictureSheet';
+import { inspectPicture } from './turntable';
 import { uiScales } from '../../scale';
 import type { Panel } from '../../kit/panel';
 import type { Painted, Sheet } from '../../kit/sheet';
@@ -68,13 +69,16 @@ const FRAMEWORK: Sheet = [
   { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 660, direction: 'column', gap: 8 },
     text: { align: 'start' } },
   { at: '.db-furniture .db-box', box: { maxWidth: 910 } },
-  { at: '.db-kind', text: { size: 13, color: GOLD, align: 'center', weight: 700 } },
+  { at: '.db-kind', text: { size: 14, color: GOLD, align: 'center', weight: 700 } },
+  { at: '.db-furniture .db-list', box: { gap: 10 } },
   { at: '.db-restock', box: { margin: 0 }, text: { size: 16, color: GOLD, align: 'center' } },
   { at: '.db-views', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
   { at: '.db-view', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 4 : 8, width: '100%', shrink: 0,
     minWidth: 0 }) },
   { at: '.db-view + .db-view', box: { margin: [0, 0, 0, '-100%'] } },
   { at: '.db-view.off', shut: true, look: { opacity: 0, keepsTexts: true } },
+  // A hidden curio payment grid must not push the furniture controls off a short display.
+  { at: '.db-furniture .db-one.off', when: SHORT, box: { height: 0, overflow: 'hidden' } },
   { at: '.db-box .sm-title', box: { margin: 0 },
     text: () => ({ size: SHORT() ? 20 : UPRIGHT() ? 22 : 26, align: 'center' }) },
   { at: '.db-about .sm-title', text: { align: 'start' } },
@@ -109,13 +113,19 @@ const LIST: Sheet = [
     text: { color: INK },
     hover: { look: { fill: 'rgba(255,231,176,.08)', border: GOLD } },
   },
+  { at: '.db-furniture .db-card', look: { fill: ['#241c16', '#120e0c'], border: '#61452a', radius: 5 } },
+  { at: '.db-furniture .db-card.db-paid', look: { fill: '#0e0c0b', border: '#443422' } },
+  { at: '.db-paid .db-cpic', look: { opacity: .32 } },
+  { at: '.db-paid .db-gem', box: { display: 'none' } },
+  { at: '.db-paid .db-tag b', text: { size: 16, color: GOLD, weight: 700 } },
   { at: '.db-cpic', box: element => {
     const furniture = element.closest('.db-furniture');
-    const side = furniture ? SHORT() ? 91 : innerWidth <= 600 ? 142 : 127 : SHORT() ? 64 : UPRIGHT() ? 96 : 140;
+    const side = furniture ? SHORT() ? 91 : innerWidth <= 600 ? 216 : 127 : SHORT() ? 64 : UPRIGHT() ? 96 : 140;
     return { width: side, height: side, maxWidth: '100%', shrink: 0 };
   }, paint: curioPicture },
   { at: '.db-cname', box: { minHeight: 13 * 1.15 * 2, width: '100%' },
     text: { size: 13, line: 1.15, color: PALE, align: 'center' } },
+  { at: '.db-furniture .db-cname', box: { minHeight: 18 }, text: { size: 14, weight: 700 } },
   { at: '.db-empty', box: { margin: 0 }, text: { size: 14, color: INK_DIM, align: 'center' } },
   { at: ':is(.db-pic, .db-cpic) img', box: { display: 'none' } },
 ];
@@ -126,12 +136,27 @@ const ONE: Sheet = [
   { at: '.db-receipt .db-said', box: { margin: [18, 0] }, text: { size: 17, color: GOLD, align: 'center' } },
   { at: '.db-top', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: SHORT() || UPRIGHT() ? 10
     : 14 }) },
+  { at: '.db-stage', flex: true, box: { direction: 'column', alignItems: 'center', shrink: 0, gap: 6 } },
+  { at: '.db-turn', text: { size: 14, color: GOLD, align: 'center' } },
   { at: '.db-pic', box: element => {
     const receipt = element.closest('.db-receipt');
     const side = SHORT() ? (receipt ? 124 : 72) : UPRIGHT() ? 96 : receipt ? 246 : 150;
     return { width: side, height: side, shrink: 0, border: 1 };
   }, look: { border: alpha(FRAME, 0.35), radius: 4 }, paint: curioPicture },
+  { at: '.db-furniture .db-top', box: () => ({ direction: UPRIGHT() ? 'column' : 'row',
+    alignItems: UPRIGHT() ? 'stretch' : 'center', gap: SHORT() ? 12 : 22, grow: 1, justify: 'center' }) },
+  { at: '.db-receipt .db-pic', look: { opacity: .48 } },
+  { at: '.db-furniture .db-pic', box: () => {
+    const side = Math.min(SHORT() ? 235 : UPRIGHT() ? 316 : 396,
+      Math.floor(innerWidth / uiScales.ui * (UPRIGHT() ? .66 : .37)), Math.floor(1000 / (devicePixelRatio * uiScales.ui)));
+    return { width: side, height: side };
+  }, look: { border: '#705033' } },
+  { at: '.db-turnable', hits: true, paint: inspectPicture, hover: { look: { border: GOLD } } },
   { at: '.db-about', flex: true, box: { direction: 'column', gap: 6, minWidth: 0, grow: 1, basis: 0 } },
+  { at: '.db-furniture .db-about', box: () => ({ gap: SHORT() ? 4 : 10, basis: 'auto', grow: 1, shrink: 1 }) },
+  { at: '.db-tracking', flex: true, box: { direction: 'column', gap: 4, padding: [12, 16], border: 1 },
+    look: { fill: ['#2a1f14', '#16120e'], border: '#61452a', radius: 4 } },
+  { at: '.db-time', text: { size: 34, weight: 700, align: 'start', color: GOLD } },
   { at: '.db-line', box: () => ({ margin: 0, minHeight: 14 * 1.35 * 2, display: SHORT() ? 'none' : 'flex' }),
     text: { size: 14, italic: true, line: 1.35, color: INK_DIM, align: 'start' } },
   { at: '.db-price', flex: true, box: { direction: 'row', alignItems: 'center', wrap: true, gap: 8 } },
@@ -171,6 +196,14 @@ const ONE: Sheet = [
   { at: '.db-need.ok', text: { color: INK_DIM } },
   { at: '.db-said', box: () => ({ margin: 0, minHeight: 14 * (UPRIGHT() ? 1.3 * 3 : 1.2 * 2) }),
     text: () => ({ size: 14, color: PALE, align: 'center', line: UPRIGHT() ? 1.3 : undefined }) },
+  { at: '.db-furniture .db-said', box: { margin: 0, minHeight: 0 }, text: { align: 'start', line: 1.25 } },
+  { at: '.db-furniture .db-one:not(.db-receipt) .db-said', box: { display: 'none' } },
+  { at: '.db-furniture .db-given', box: () => ({ height: SHORT() ? 100 : 152 }) },
+  { at: '.db-furniture .db-item', box: (_element, list) => ({ width: Math.floor((roomOf(list) - 14) / 2) }) },
+  { at: '.db-furniture .db-line', box: { minHeight: 0 } },
+  { at: '.db-furniture .db-need', box: { minHeight: 18 } },
+  { at: '.db-furniture .db-buy', box: { minWidth: 190 } },
+  { at: '.db-furniture .db-head', box: { wrap: true } },
   { at: '.db-row', flex: true, box: { direction: 'row', justify: 'center', alignItems: 'center', gap: 16,
     minHeight: 40, margin: ['auto', 0, 0, 0] } },
   { at: ':is(.db-row .btn, .db-row .link)', when: TOUCH, box: () => ({ minHeight: finger(44) }) },
