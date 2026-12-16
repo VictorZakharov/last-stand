@@ -5,8 +5,8 @@ import { plane } from '../engine/api/shapes/index.ts';
 import { box, drum } from './rooms';
 import { bar, bead, cord, flower, group, hoop, leg, panel, part, sides, soft, tau, turned, type Paint } from './joineryKit';
 
-function tuft(g: Node, m: Paint, w: number, h: number, cols: number, rows: number) {
-  const nx = cols * 16, ny = rows * 16;
+export function tuft(g: Node, m: Paint, w: number, h: number, cols: number, rows: number, samples = 16) {
+  const nx = cols * samples, ny = rows * samples;
   const fabric = plane(w, h, nx, ny);
   const p = fabric.attributes.position;
   for (let i = 0; i < p.count; i++) {

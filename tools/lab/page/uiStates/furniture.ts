@@ -15,6 +15,8 @@ import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/rendere
 import { furnitureLot, categories } from '../../../../src/data/furnitureLot';
 import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
 import { problem } from '../../../../src/game/furniture';
+import { seatSpot } from '../../../../src/world/seats';
+import { guildPieces } from '../../../../src/world/joineryGuild';
 import { CATALOGUE, DELIVERY_MS, FINISHES, designs, type Design } from '../../../../src/data/joinery';
 import { holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
 import { ownRecords, writeHome } from '../../../../src/game/rooms';
@@ -324,6 +326,9 @@ async function gallery(lab: Lab): Promise<void> {
     rack: 1.58, weaponCase: 1.34, armour: 1.97, spinet: 1.51, loom: 1.73,
     wheel: 1.29, voyager: 1.69, chart: 1.66, orrery: 1.65, kettle: 1.4,
     briarBed: 1.24, willowBed: 1.1, moonBed: 1.23, posyTable: .61, pearlTable: .62, starTable: .64,
+    lancet: 1.55, hart: 1.28, thorn: 1.69, coral: 1.01, vesperBed: 1.81,
+    feast: .81, octagon: .78, braid: .49, fold: .64, lily: .69,
+    wardens: 2.05, coffer: .74, roseLight: 1.86, vigil: 1.56, bower: 2.05,
     garnetWeave: .018, reedWeave: .018, nightWeave: .018,
     oven: 1.21, pantry: 1.68, rose: 1.93, lantern: 1.72, chaise: 1.09,
   };
@@ -384,12 +389,13 @@ async function gallery(lab: Lab): Promise<void> {
   }
   const portrait = innerWidth === 720;
   for (const id of designs) {
+    if (innerWidth === 1080 && !(id in guildPieces)) continue;
     if (innerWidth === 920 && !id.endsWith('Bed') && !id.endsWith('Table') && !id.endsWith('Weave')) continue;
     if (details && id !== 'chart' && id !== 'aviary') continue;
     if (portrait && id !== 'aviary') continue;
     const h = heights[id], { w, d } = CATALOGUE[id];
-    const turn = CATALOGUE[id].rug ? 0 : id.endsWith('Bed') ? -.49 : id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
-    const pitch = CATALOGUE[id].rug ? 1.32 : id.endsWith('Bed') ? .57 : h > 1.4 ? .185 : h < .9 ? .53 : .325;
+    const turn = CATALOGUE[id].rug ? 0 : id === 'vesperBed' ? -.85 : id.endsWith('Bed') ? -.49 : id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
+    const pitch = CATALOGUE[id].rug ? 1.32 : id === 'vesperBed' ? .325 : id.endsWith('Bed') ? .57 : h > 1.4 ? .185 : h < .9 ? .53 : .325;
     const distance = Math.max(w * .91 + d * .48, h * Math.cos(pitch) + d * Math.sin(pitch)) * 2.85;
     const look = new Vec3(x, h * .52, z);
     const pos = look.clone().add(new Vec3(Math.sin(turn) * Math.cos(pitch), Math.sin(pitch),
@@ -399,6 +405,10 @@ async function gallery(lab: Lab): Promise<void> {
     stageCamera({ pos, look, fov: 30 }, true);
     await lab.step(5);
     if (!furnitureNode(id).visible) throw new Error('Missing delivery: ' + id);
+    if (id === 'wing' || id === 'hart' || id === 'lancet' || id === 'thorn') {
+      const seat = G.arena.seats.find(s => s.outline.some(o => o.root === furnitureNode(id)));
+      if (!seat || !seatSpot(seat, x, z + 1, .28)) throw new Error('Cannot sit on ' + id);
+    }
     if (id === 'weaponCase' || id === 'rack' || id === 'armour') {
       for (let n = 0; n < 45 && !furnitureNode(id).getObjectByName('Exhibit ' + G.profile.classId); n++) await lab.step(2);
     }
@@ -733,9 +743,16 @@ const STATE: Steps = {
         const pile = stack();
         if (pile.children.filter(n => n.visible).length !== 2) fail('Two orders did not stack');
         stageCamera(null, true);
-        await standAt(lab, ...crates.stand, -2.32);
+        await standAt(lab, cx + .38, cz + .97, -2.78);
         pictures.push(await lab.screen('delivery-stack'));
-        stageCamera({ pos: new Vec3(cx + 1.96, 2.66, cz - 2.07), look: new Vec3(cx + .1, .96, cz - .05), fov: 45 }, true);
+        // Follow the open case down the stack, clear of the collector's shoulder.
+        const closeUp = (frame: number) => {
+          const t = Math.min(1, Math.max(0, (frame / 20 - UNPACK_SECONDS + .42) / .62));
+          const height = 1.09 - .43 * t * t * (3 - 2 * t);
+          stageCamera({ pos: new Vec3(cx + 1.85, height + 1.69, cz - 1.34),
+            look: new Vec3(cx, height, cz), fov: 31 }, true);
+        };
+        closeUp(0);
         await lab.step(5);
         await lab.step(1, () => ({ keys: ['e'] }));
         await lab.step(1);
@@ -743,6 +760,7 @@ const STATE: Steps = {
           fail('Collection did not grant both pieces and block repeated pickup');
         }
         for (let i = 0; i < Math.ceil(40 * UNPACK_SECONDS) + 5; i++) {
+          closeUp(i);
           await lab.step(3);
           const lid = pile.getObjectByName('Delivery lid ' + (i < 30 ? 2 : 1))!;
           if ((i === 17 || i === 48) && lid.rotation.z < 1.35) fail('A lid stayed closed');
@@ -788,7 +806,7 @@ const STATE: Steps = {
       const showcase = innerWidth === 1152 && innerHeight === 680 || innerWidth === 390 && innerHeight === 842
         || innerWidth === 844 && innerHeight === 390;
       if (showcase) profile.furnitureOrders = { ...profile.furnitureOrders, tideGlobe: 0, kettle: 0, oven: 0, weaponCase: 0, sofa: 0, pantry: 0 };
-      if (tour) profile.furnitureOrders = { ...profile.furnitureOrders, briarBed: 0, willowBed: 0, moonBed: 0 };
+      if (tour) profile.furnitureOrders = { ...profile.furnitureOrders, briarBed: 0, willowBed: 0, vesperBed: 0, moonBed: 0 };
       await lab.press('KeyH');
       await lab.step(8);
       await click(action('more'));
@@ -846,7 +864,7 @@ const STATE: Steps = {
         const bed = new Vec3(3.415, HOME_LOFT.top + .55, -3).project(G.camera);
         await lab.tap({ x: (1 + bed.x) * innerWidth / 2, y: (1 - bed.y) * innerHeight / 2 });
         await lab.step(4);
-        for (const id of ['briarBed', 'willowBed', 'moonBed'] as const) {
+        for (const id of ['briarBed', 'vesperBed', 'willowBed', 'moonBed'] as const) {
           await click(action('more'));
           if (!el(action(id)).textContent?.startsWith('Swap for')) throw new Error('No bed selected ' + el('.ar-name').textContent);
           pictures.push(await lab.screen('swap-' + id));

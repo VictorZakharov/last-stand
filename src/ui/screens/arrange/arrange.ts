@@ -1,6 +1,6 @@
 // Undo and redo hold immutable drafts. Only Save writes the profile and publishes to guests.
 import { wasPressed } from '../../../core/input';
-import { CATALOGUE, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../data/joinery';
+import { CATALOGUE, designs, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { fitsLoft, level, position, problem } from '../../../game/furniture';
@@ -116,7 +116,7 @@ function switchFloor(up: boolean): void {
   select(transfer ? selected : null);
 }
 
-const beds: FurnitureId[] = ['bed', 'briarBed', 'willowBed', 'moonBed'];
+const beds: FurnitureId[] = ['bed', ...designs.filter(id => id.endsWith('Bed'))];
 const swaps = (id: FurnitureId) => selected && !placing() && beds.includes(selected) && beds.includes(id);
 
 function refresh(): void {

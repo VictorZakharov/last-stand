@@ -14,10 +14,11 @@ import { cart, cellar, fountain, hutch, mosaic, music } from './joineryHearth';
 import { armour, rack, reliquary } from './joineryHall';
 import { chart, loom, orrery as celestial, ship, spinet, wheel } from './joineryWorkshop';
 import { chaise, kettle, lantern, oven, pantry, rose } from './joineryCourt';
+import { guildPieces } from './joineryGuild';
 import { loftPieces } from './joineryLoft';
 
 const makers = {
-  ...loftPieces,
+  ...loftPieces, ...guildPieces,
   trestle, wing, atlas, lodge, beacon, marble: consoleTable, sofa, footstool, bench, clock, apothecary, bureau,
   tideGlobe: globe, telescope, harp, citrus, fern, aviary, screen, mirror, vanity, cart, cellar, hutch, fountain, music, mosaic,
   rack, weaponCase: reliquary, armour, spinet, loom, wheel, voyager: ship, chart, orrery: celestial, kettle, oven, pantry, rose, lantern, chaise,
@@ -40,6 +41,9 @@ function make(root: Node, id: Design, live?: { b: Build; owner: Node }) {
       hear?.(age, dt);
     });
   }
+  if (id === 'lancet') return soft(root, paint().oak, 0, .471, .021, .624, .067, .664, .017);
+  if (id === 'hart') return soft(root, paint().oak, 0, .477, .028, .612, .066, .641, .019);
+  if (id === 'thorn') return soft(root, paint().peacock, 0, .477, .037, .611, .136, .656, .058);
   if (id === 'wing') return soft(root, paint().velvet, 0, .473, .046, .626, .137, .684, .065);
 }
 
@@ -73,7 +77,8 @@ export function showroomPiece(id: Design): Node {
 // Merge before attaching to the movable root. Each tabletop needs its own visibility switch.
 function unpack(root: Node, id: Design, b: Build) {
   const contents = new Node();
-  make(contents, id, { b, owner: root });
+  const seat = make(contents, id, { b, owner: root });
+  if (seat) keepApart(seat);
   const y = CATALOGUE[id].top;
   if (y) for (const [index, build] of [notes, bouquet, (g: Node) => orrery(g, 1, 0)].entries()) {
     const top = new Node();
@@ -85,17 +90,18 @@ function unpack(root: Node, id: Design, b: Build) {
   }
   mergeRoom(contents);
   for (const child of [...contents.children]) root.add(child);
+  return seat;
 }
 
 export function* furnishOrders(b: Build): Generator<void> {
   for (const id of designs) {
+    const seats: Node[] = [];
     movable(b, 'home', id, root => {
-      // The chair's compressible seat has to be registered when the room is built.
-      if (id === 'wing') {
-        const cushion = make(root, id)!;
-        const circle = { x: 0, z: 0, r: .4, h: 1.42 };
+      // Register the seat now. Its ray target arrives with the rest of the chair on first placement.
+      if (id === 'wing' || id === 'lancet' || id === 'hart' || id === 'thorn') {
+        const circle = { x: 0, z: 0, r: CATALOGUE[id].d / 2, h: 1.55 };
         b.obstacles.push(circle);
-        b.seats.push(chairSeat(circle, 0, .54, .18, [cushion], [{ root }]));
+        b.seats.push(chairSeat(circle, 0, .033, -.026, seats, [{ root }]));
       } else {
         const first = b.obstacles.length;
         if (!CATALOGUE[id].rug) cabinet(b, id);
@@ -109,7 +115,10 @@ export function* furnishOrders(b: Build): Generator<void> {
       }
       root.visible = false;
       root.userData.stored = true;
-    }, id === 'wing' ? undefined : root => unpack(root, id, b));
+    }, root => {
+      const seat = unpack(root, id, b);
+      if (seat) seats.push(seat);
+    });
     yield;
   }
 }

@@ -172,32 +172,37 @@ function bed(style: number) {
     }
     soft(g, frame, -1.01, .402, 0, .068, .31, .92, .023);
     soft(g, trim, -1.01, .565, 0, .084, .018, .914, .007);
-    const cotton = m.linen.clone();
-    cotton.color.setHex(0xcbb897);
-    soft(g, cotton, 0, .477, 0, 1.943, .206, .948, .077);
-    soft(g, fabric, -.212, .573, 0, 1.52, .124, 1.012, .056);
-    panel(g, woven(style), -.212, .636, 0, 1.423, .907).rotation.x = -tau / 4;
-    soft(g, cotton, .492, .644, 0, .162, .058, .97, .028);
-    for (const s of sides) {
-      bar(g, m.gilt, .006, [-.92, .607, .503 * s], [.48, .607, .503 * s]);
-      const pillow = group(g, .729, .678, s * .217);
-      pillow.rotation.z = .31;
-      pillow.rotation.x = -.052 * s;
-      soft(pillow, cotton, 0, 0, 0, .398, .159, .421, .078);
-      cord(pillow, trim, .004, [[-.174, 0, -.19], [.166, 0, -.19], [.184, 0, .183], [-.164, 0, .192]], true);
-      for (const t of sides) bar(pillow, fabric, .005, [.082 + t * .013, .078, -.153], [.082 + t * .013, .078, .153]);
-    }
-    // Folded throw with bound edges, overhanging both sides.
-    soft(g, fabric, -.664, .651, 0, .317, .056, .999, .026);
-    panel(g, style === 1 ? m.plaid : m.brocade, -.664, .68, 0, .277, .937).rotation.x = -tau / 4;
-    for (const s of sides) {
-      soft(g, fabric, -.664, .527, s * .501, .317, .247, .029, .013);
-      for (let i = -6; i <= 6; i++) {
-        const x = -.664 + i * .023;
-        bar(g, m.linen, .005, [x, .411, s * .506], [x + .004, .355 + Math.cos(i) * .007, s * .511]);
-      }
-    }
+    bedding(g, m, style);
   };
+}
+
+export function bedding(g: Node, m: Paint, style: number, dark = false) {
+  const fabric = [m.velvet, m.teal, m.blue][style], trim = style === 2 ? m.polish : m.brass;
+  const cotton = m.linen.clone();
+  cotton.color.setHex(dark ? 0x342e3b : 0xcbb897);
+  soft(g, cotton, 0, .477, 0, 1.943, .206, .948, .077);
+  soft(g, fabric, -.212, .573, 0, 1.52, .124, 1.012, .056);
+  if (!dark) panel(g, woven(style), -.212, .636, 0, 1.423, .907).rotation.x = -tau / 4;
+  soft(g, cotton, .492, .644, 0, .162, .058, .97, .028);
+  for (const s of sides) {
+    bar(g, m.gilt, .006, [-.92, .607, .503 * s], [.48, .607, .503 * s]);
+    const pillow = group(g, .729, .678, s * .217);
+    pillow.rotation.z = .31;
+    pillow.rotation.x = -.052 * s;
+    soft(pillow, cotton, 0, 0, 0, .398, .159, .421, .078);
+    cord(pillow, trim, .004, [[-.174, 0, -.19], [.166, 0, -.19], [.184, 0, .183], [-.164, 0, .192]], true);
+    for (const t of sides) bar(pillow, fabric, .005, [.082 + t * .013, .078, -.153], [.082 + t * .013, .078, .153]);
+  }
+  // Folded throw with bound edges, overhanging both sides.
+  soft(g, fabric, -.664, .651, 0, .317, .056, .999, .026);
+  panel(g, style === 1 ? m.plaid : m.brocade, -.664, .68, 0, .277, .937).rotation.x = -tau / 4;
+  for (const s of sides) {
+    soft(g, fabric, -.664, .527, s * .501, .317, .247, .029, .013);
+    for (let i = -6; i <= 6; i++) {
+      const x = -.664 + i * .023;
+      bar(g, m.linen, .005, [x, .411, s * .506], [x + .004, .355 + Math.cos(i) * .007, s * .511]);
+    }
+  }
 }
 
 function posyTable(g: Node, m: Paint) {

@@ -3,11 +3,14 @@
 import type { Design } from './joinery';
 
 export const ranges = {
-  Tables: ['trestle', 'posyTable', 'bureau', 'pearlTable', 'mosaic', 'oven', 'starTable', 'cart', 'marble', 'vanity'],
-  'Beds & seats': ['briarBed', 'sofa', 'wing', 'willowBed', 'chaise', 'bench', 'moonBed', 'footstool', 'screen', 'lodge'],
-  Accents: ['beacon', 'garnetWeave', 'reedWeave', 'spinet', 'clock', 'mirror', 'harp', 'nightWeave', 'music', 'lantern'],
-  'Garden & craft': ['aviary', 'loom', 'apothecary', 'citrus', 'fern', 'kettle', 'fountain', 'wheel', 'pantry', 'rose'],
-  Displays: ['atlas', 'cellar', 'weaponCase', 'tideGlobe', 'armour', 'hutch', 'telescope', 'voyager', 'rack', 'chart', 'orrery'],
+  Tables: ['trestle', 'posyTable', 'bureau', 'pearlTable', 'mosaic', 'oven', 'starTable', 'cart', 'marble', 'vanity',
+    'feast', 'octagon', 'braid', 'fold', 'lily'],
+  'Beds & seats': ['briarBed', 'sofa', 'wing', 'willowBed', 'chaise', 'bench', 'moonBed', 'footstool', 'screen', 'lodge',
+    'lancet', 'hart', 'thorn', 'coral', 'vesperBed'],
+  Accents: ['beacon', 'garnetWeave', 'reedWeave', 'spinet', 'clock', 'mirror', 'harp', 'nightWeave', 'music', 'lantern', 'roseLight', 'vigil'],
+  'Garden & craft': ['aviary', 'loom', 'apothecary', 'citrus', 'fern', 'kettle', 'fountain', 'wheel', 'pantry', 'rose', 'bower'],
+  Displays: ['atlas', 'cellar', 'weaponCase', 'tideGlobe', 'armour', 'hutch', 'telescope', 'voyager', 'rack', 'chart', 'orrery',
+    'wardens', 'coffer'],
 } satisfies Record<string, Design[]>;
 export const categories = Object.keys(ranges);
 

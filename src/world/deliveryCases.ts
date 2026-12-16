@@ -6,6 +6,7 @@ import { roomAt } from '../data/houses';
 import { AHEAD } from '../engine/pipelinesAside';
 import { consignment } from '../core/sounds/consignment';
 import { bead, disk, group, hoop, paint, panel, soft } from './joineryKit';
+import { lining } from './deliveryLining';
 import { col, particles } from '../fx/particles';
 import { box, drum, keepApart, type Build, type Mats, type Room } from './rooms';
 
@@ -53,11 +54,7 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
     }
     box(lid, w / 6 - .004, .051, d, w * (k - 2.5) / 6, h - .051, 0, m.oak);
   }
-  const silk = [p.teal, p.velvet, p.blue][index];
-  soft(lid, silk, 0, seam + .036, 0, w - .064, .042, d - .064, .016);
   for (const s of [-1, 1]) {
-    box(lid, w - .13, .01, .012, 0, seam + .011, s * (z - .076), m.brass);
-    box(lid, .012, .01, d - .13, (x - .076) * s, seam + .011, 0, m.brass);
     box(c, .016, seam - .04, d - .075, s * (x - .045), .04, 0, m.timber);
     box(c, w - .08, seam - .04, .016, 0, .04, s * (z - .045), m.timber);
     for (const t of [-1, 1]) {
@@ -107,28 +104,12 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
   hoop(bill, .026, seal.position.y, .047, .035, .003).rotation.y = Math.PI / 2;
   for (let k = 0; k < 4; k++)
     box(bill, .005, .051, .007, .027, seal.position.y - .0255, .047, m.brass).rotation.x = k * Math.PI / 4;
-  // An enamel compass set into the top, repeated on the underside in gold.
+  // An enamel compass set into the top, repeated in the tufted lining.
   drum(lid, .124, .14, .014, 0, h + .002, 0, m.brass, 32);
   disk(lid, p.compass, 0, h + .017, 0, .119).rotation.x = -Math.PI / 2;
   hoop(lid, 0, h + .019, 0, .124, .005).rotation.x = Math.PI / 2;
-  hoop(lid, 0, seam + .01, 0, .14, .007).rotation.x = Math.PI / 2;
-  for (let k = 0; k < 8; k++) {
-    const a = k * Math.PI / 4;
-    soft(lid, m.brass, Math.cos(a) * .081, seam + .008, Math.sin(a) * .081, .088, .009, .018, .004)
-      .rotation.y = -a;
-  }
-  const parcel = group(c, 0, seam - .12, 0);
-  const pw = w * .7, pd = d * .72;
-  soft(parcel, silk, 0, 0, 0, pw, .17, pd, .045);
-  soft(parcel, p.linen, 0, 0, 0, pw + .011, .181, .064, .009);
-  soft(parcel, p.linen, 0, 0, 0, .064, .186, pd + .011, .009);
-  for (const s of [-1, 1]) {
-    const knot = hoop(parcel, s * .057, .12, 0, .058, .008);
-    knot.scale.y = .4;
-    knot.rotation.z = s * .42;
-  }
-  bead(parcel, m.brass, 0, .106, 0, .023);
-  // Only the leaves and hasps turn. The other fittings are batched with their boards.
+  const parcel = lining(c, lid, p, w, d, seam, index);
+  // The gift lifts independently of the case, lining, lid and hasps.
   for (const moving of [hinge, parcel, ...clasps]) keepApart(moving, true);
   return { hinge, parcel, clasps, rest: parcel.position.y };
 }
@@ -231,8 +212,8 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
       }
       const lift = ease((elapsed - .145) / .5);
       hinge.rotation.z = 1.47 * lift + .045 * Math.sin(Math.PI * ease((elapsed - .61) / .16));
-      parcel.position.y = rest + .43 * ease((elapsed - .5) / .64);
-      parcel.rotation.y = .44 * ease((elapsed - .61) / .62);
+      parcel.position.y = rest + .50 * ease((elapsed - .47) / .65);
+      parcel.rotation.y = .44 * ease((elapsed - .80) / .45);
       parcel.scale.setScalar(Math.max(.001, 1 - ease((elapsed - .99) / .32)));
       if (prev < .79 && elapsed >= .79) {
         for (let i = 0; i < 36; i++) {

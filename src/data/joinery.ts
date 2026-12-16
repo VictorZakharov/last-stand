@@ -73,6 +73,21 @@ export const CATALOGUE = {
   posyTable: piece('Posy table', 'An embroidered round top and a turned oak stem for a narrow corner.', .51, .51, 2, 'magic', .61),
   pearlTable: piece('Pearl table', 'A small marble top, a deep drawer and a brass drop pull.', .56, .44, 2, 'rare', .62),
   starTable: piece('Star table', 'An octagonal tray with a compass rose and an openwork brass base.', .52, .52, 2, 'epic', .64),
+  lancet: piece('Clover chair', 'A pointed oak back, pierced quatrefoils and wedged rails.', 0.8, 0.76, 3, 'rare'),
+  hart: piece('White Hart seat', 'A branching stag carved in relief above a knotted oak apron.', 0.85, 0.75, 4, 'rare'),
+  thorn: piece('Briar throne', 'A high emerald seat framed in polished antlers and young leaves.', 1, 0.88, 4, 'epic'),
+  coral: piece('Coral settee', 'Silk rolls, tasseled pillows and ivory columns on caster feet.', 2.02, 0.8, 3, 'epic'),
+  vesperBed: piece('Nightfall bed', 'Twisted black posts, a pointed arcade and a claret coverlet.', bedW, bedD, 4, 'epic'),
+  feast: piece('High hall table', 'Iron-bound oak boards on two pierced trestles.', 2.12, 0.96, 4, 'rare', 0.81),
+  octagon: piece('Cloister table', 'An eight-sided top of bookmatched walnut on a fluted column.', 1.18, 1.18, 3, 'rare', 0.78),
+  braid: piece('Knotwork table', 'A low oak table with a braided rail and pegged feet.', 1.24, 0.72, 3, 'magic', 0.49),
+  fold: piece('Campaign table', 'A compact leather writing surface with crossed legs and brass pins.', 0.62, 0.52, 2, 'magic', 0.64),
+  lily: piece('Waterlily stand', 'A jade top cradled by bronze leaves and curled lily stems.', 0.56, 0.56, 2, 'epic', 0.69),
+  wardens: piece('Wardens’ cupboard', 'Two carved sentinels guard a pair of painted shields.', 1.18, 0.59, 4, 'epic'),
+  coffer: piece('Pilgrim’s coffer', 'A barrel lid, iron straps and a great chased lock.', 1.15, 0.62, 3, 'rare'),
+  roseLight: piece('Rose window', 'Freestanding tracery filled with ruby and sapphire glass.', 1.23, 0.49, 4, 'epic'),
+  vigil: piece('Vigil lamp', 'Seven warm lights on scrolling arms of blackened brass.', 0.92, 0.57, 3, 'rare'),
+  bower: piece('Wisteria arch', 'Hanging sprays of lilac over a lattice planted in two urns.', 1.63, 0.77, 4, 'epic'),
 } satisfies Record<string, ReturnType<typeof piece>> & Partial<Record<DecorId, never>>;
 export type Design = keyof typeof CATALOGUE;
 export const designs = Object.keys(CATALOGUE) as Design[];
