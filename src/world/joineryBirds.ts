@@ -6,6 +6,7 @@ import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { calling, cycles } from '../core/sounds/birds';
 import { bar, bead, cord, group, part, sides, tau, type Paint } from './joineryKit';
 import { contour, plume } from './joineryDove';
+import { owlHead, owlWing } from './joineryOwl';
 import { eye, plumage } from './joineryPlumage';
 import { keepApart } from './rooms';
 
@@ -273,83 +274,8 @@ function contourBill(g: Node, material: LitMaterial) {
   return beak;
 }
 
-// Silk-fine facial feathers radiate from each eye. Project the painted face onto the
-// curved ruff, keeping the cream bridge and russet margin across the notch.
-let face: LitMaterial | undefined;
-function facialDisc() {
-  if (face) return face;
-  const canvas = canvasOf(512), c = ctx2d(canvas);
-  c.fillStyle = '#fff3d5';
-  c.fillRect(0, 0, 512, 512);
-  for (const s of sides) {
-    const x = 256 + s * 90, y = 241;
-    const iris = c.createRadialGradient(x, y, 25, x, y, 135);
-    iris.addColorStop(0, '#2a1511');
-    iris.addColorStop(.113, '#87452a');
-    iris.addColorStop(.36, '#e3bd8f');
-    iris.addColorStop(.91, '#fff7e6');
-    iris.addColorStop(1, '#fff7e600');
-    c.fillStyle = iris;
-    c.fillRect(0, 0, 512, 512);
-    let seed = 31;
-    const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
-    for (let i = 0; i < 2800; i++) {
-      const a = i * 2.4, u = Math.cos(a), v = Math.sin(a);
-      const r = 20 + rand() * 143;
-      const end = r + 19 + rand() * 33;
-      if (s * (x + end * u - 256) < -7) continue;
-      c.lineWidth = .74 + .5 * rand();
-      c.strokeStyle = i % 3 ? '#fffff474' : '#8653274c';
-      c.beginPath();
-      c.moveTo(x + r * u + 4 * v, y + r * v - 5 * u);
-      c.quadraticCurveTo(x + (r + 15) * u, y + (r + 15) * v, x + end * u, y + end * v + 11);
-      c.stroke();
-    }
-    const shadow = c.createRadialGradient(x, y - 2, 19, x, y - 2, 74);
-    shadow.addColorStop(0, '#28130cfa');
-    shadow.addColorStop(.36, '#4d2c1acc');
-    shadow.addColorStop(1, '#73442700');
-    c.fillStyle = shadow; c.fillRect(0, 0, 512, 512);
-  }
-  // A tawny fringe follows the heart outline, feathering inward in uneven, tapered strokes.
-  for (let j = 0; j < 2300; j++) {
-    const a = j * 2.4, [x, y] = disc(Math.cos(a), Math.sin(a));
-    const d = .889 + .058 * Math.sin(j * .17) + .026 * Math.sin(j * 3.2);
-    c.fillStyle = j % 4 ? '#844424a5' : '#edc28bc4';
-    c.beginPath();
-    c.moveTo(256 + 260 * x, 256 - 260 * y);
-    c.lineTo(256 + 249 * x * d + 4 * y, 256 - 250 * y * d);
-    c.lineTo(256 + 260 * x + y * 4, 256 - 260 * y + x * 4);
-    c.fill();
-  }
-  face = new LitMaterial({ map: textureFromCanvas(canvas, true), roughness: .93 });
-  return face;
-}
-
-// Sculpt both discs from a continuous surface. The notch above the bill and tapered chin give
-// the barn owl its heart-shaped outline even when seen in profile.
-function disc(x: number, y: number) {
-  return [x * (1 + .123 * y), y > 0 ? y * (1 - .225 * Math.exp(-x * x * 16)) : y * (.931 - .24 * Math.abs(x))];
-}
-
-function ruff(g: Node, mat: LitMaterial, size: number, z: number) {
-  const geo = sphere(1, 88, 64), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), front = p.getZ(i);
-    const [u, v] = disc(x, y);
-    const dx = Math.abs(u) - .36;
-    const hollow = Math.exp(-18 * (dx * dx + (v - .06) ** 2));
-    const brow = Math.exp(-16 * dx * dx - 95 * (v - .24 - .19 * dx) ** 2);
-    const relief = .286 - .102 * hollow + .022 * brow + .032 * Math.exp(-86 * u * u);
-    p.setXYZ(i, size * u, size * v, size * relief * front);
-    geo.attributes.uv.setXY(i, .5 + p.getX(i) / (2.05 * size), .5 + v * .49);
-  }
-  geo.computeVertexNormals();
-  part(g, geo, mat, 0, 0, z);
-}
-
 export function barnOwl(perch: Node) {
-  const cream = plumage(0xffefd0), sable = plumage(0x663524), tawny = plumage(0xc49267, 'mantle');
+  const cream = plumage(0xffefd0), tawny = plumage(0xc49267, 'mantle');
   const feet = group(perch, 0, .02, 0);
   const legs = group(feet, 0, 0, 0);
   legs.rotation.y = tau / 4;
@@ -361,45 +287,9 @@ export function barnOwl(perch: Node) {
   for (const s of sides) {
     oval(body, cream, .032 * s, -.079, 0, .028, .044, .034);
   }
-  const head = group(body, 0, .126, .04);
-  oval(head, tawny, 0, .01, -.019, .102, .087, .077);
-  ruff(head, sable, .1, .034);
-  ruff(head, facialDisc(), .097, .04);
-  const eyes = sides.map(s => eye(head, s * .035, .006, .0559, .0164, s * .114, plumage(0x674331), 'owl'));
-  const bill = group(head, 0, -.023, .061);
-  oval(bill, ivory, 0, -.009, .004, .007, .014, .008);
-  const bridge = group(head, 0, -.006, .069);
-  contour(bridge, ivory, [[-.042, 0, .001, .002], [-.03, 0, .007, .013], [-.019, 0, .009, .016],
-    [0, 0, .008, .013], [.017, 0, 0, 0]]);
-  const wings = sides.map(s => {
-    const wing = group(body, s * .059, .054, -.012);
-    if (s === 1) wing.name = 'Near wing';
-    wing.scale.x = s;
-    oval(wing, tawny, .012, -.059, -.016, .037, .094, .077);
-    const flank = group(wing, 0, 0, 0);
-    flank.rotation.y = tau / 4;
-    for (let j = 0; j < 8; j++) {
-      const x = (j - 3) * .016;
-      plume(flank, plumage(j % 2 ? 0xbb8252 : 0xe0bc96, 'barred'), x, -.036, .03 - .005 * Math.abs(j - 3),
-        .156 - .01 * Math.abs(j - 5), .021, -1.23);
-    }
-    for (let tier = 3; tier >= 0; tier--) for (let j = 0; j < 6; j++) {
-      const x = -.052 + .022 * j, y = -.024 * tier, z = .045 - .003 * (j - 2.6) ** 2;
-      const covert = plume(flank, plumage((tier + j) % 3 ? 0xe3b88a : 0xbd916e, tier >= 2 ? 'barred' : 'covert'), x, y, z, .063, .019, -1.27);
-      covert.rotation.x = (2.6 - j) * .24;
-    }
-    // The leading edge wraps around the chest. The inner ranks overlap the folded flank.
-    for (let row = 3; row >= 0; row--) for (let k = 0; k < 5; k++) {
-      const a = .12 + .287 * k + .144 * (row % 2);
-      const f = plume(wing, plumage((row + k) % 3 ? 0xd4a06b : 0xc48c5d, row === 3 ? 'barred' : 'covert'),
-        .014 + .034 * Math.sin(a), -.024 * row + .008 * Math.sin(k), -.017 + .078 * Math.cos(a),
-        .061 + .002 * k + .006 * Math.cos(k + row), .011, -1.28 + .044 * k);
-      f.rotation.order = 'YZX';
-      f.rotation.y = .69 * a;
-    }
-    keepApart(wing, true);
-    return wing;
-  });
+  const head = group(body, 0, .126, .023);
+  const { eyes, bill } = owlHead(head);
+  const wings = sides.map(s => owlWing(body, s));
   joints(feet, body, head, bill);
   return (age: number) => {
     const t = age % cycles.barnOwl, call = calling('barnOwl', t);
@@ -413,11 +303,11 @@ export function barnOwl(perch: Node) {
     body.rotation.x = .063 + .26 * bow + .009 * breath;
     body.rotation.y = -.13 * scan;
     head.rotation.order = 'YXZ';
-    head.rotation.set(-.033 - .085 * call + .17 * bow + .068 * scan, -.91 * scan + .125 * cock,
-      -.395 * cock + .056 * scan);
+    head.rotation.set(-.033 - .085 * call + .17 * bow + .068 * scan, -1.32 * scan + .125 * cock,
+      -.318 * cock + .056 * scan);
     head.position.x = .014 * cock - .012 * scan;
     head.position.y = .126 - .009 * bow + .004 * call - .0014 * breath;
-    head.position.z = .04 + .013 * cock - .014 * Math.abs(scan);
+    head.position.z = .023 + .013 * cock - .01 * Math.abs(scan);
     bill.rotation.x = -.47 * call;
     const blink = Math.max(pulse(t, 2.61, .129), pulse(t, 5.99, .35), pulse(t, 9.81, .12),
       hold(t, 13.5, .17, 13.78, .32), pulse(t, 18.26, .159));

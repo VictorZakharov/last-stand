@@ -5,7 +5,7 @@ import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { group, part, sides, tau } from './joineryKit';
 import { keepApart } from './rooms';
 
-type Pattern = 'down' | 'flecks' | 'mantle' | 'flight' | 'barred' | 'covert';
+type Pattern = 'down' | 'flecks' | 'mantle' | 'flight';
 const maps = new Map<Pattern, ReturnType<typeof textureFromCanvas>>();
 const colours = new Map<string, LitMaterial>();
 
@@ -15,7 +15,7 @@ function featherMap(pattern: Pattern) {
   const canvas = canvasOf(512), c = ctx2d(canvas);
   let seed = 53;
   const rand = () => ((seed = Math.imul(1664525, seed) + 1013904223 | 0) >>> 0) / 4294967296;
-  const flight = pattern === 'flight' || pattern === 'barred' || pattern === 'covert';
+  const flight = pattern === 'flight';
   const shade = c.createLinearGradient(0, 0, 0, 512);
   const tones = flight ? ['#a28b7e', '#efe1cc', '#fffdf5', '#e7e7ee', '#8393b1']
     : ['#ebdecd', '#fffdf8', '#f6f1ea', '#dedbe0', '#adb2c0'];
@@ -31,28 +31,6 @@ function featherMap(pattern: Pattern) {
       c.moveTo(x, 256);
       c.quadraticCurveTo(x + 96, 256 + h * .46, x + 118 + rand() * 14, 256 + h);
       c.stroke();
-    }
-    if (pattern === 'covert') {
-      // Cream-tipped owl coverts with dark arrowhead markings either side of the shaft.
-      for (const y of [210, 320]) {
-        c.strokeStyle = '#41281994';
-        c.lineWidth = 21;
-        c.beginPath(); c.moveTo(y - 30, 0); c.lineTo(y + 58, 264); c.lineTo(y, 512); c.stroke();
-      }
-      c.fillStyle = '#462c1d';
-      c.beginPath(); c.ellipse(413, 251, 24, 46, 0, 0, tau); c.fill();
-      c.fillStyle = '#fffbee';
-      c.beginPath(); c.ellipse(428, 256, 19, 32, 0, 0, tau); c.fill();
-    }
-    if (pattern === 'barred') {
-      for (let j = 0; j < 4; j++) {
-        c.strokeStyle = '#44261568';
-        c.lineWidth = 34 - j * 4;
-        c.beginPath(); c.moveTo(162 + 87 * j, 0);
-        c.quadraticCurveTo(86 + j * 87, 240, 179 + j * 87, 512); c.stroke();
-      }
-      c.fillStyle = '#ffedd3';
-      c.beginPath(); c.ellipse(420, 246, 17, 36, 0, 0, tau); c.fill();
     }
     c.fillStyle = '#43272269'; c.fillRect(0, 257, 485, 6);
     c.fillStyle = '#ffffffbd'; c.fillRect(0, 248, 479, 9);
@@ -88,9 +66,10 @@ export function plumage(color: number, pattern: Pattern = 'down') {
   return colours.get(key)!;
 }
 
-const iris = new Map<boolean, LitMaterial>();
-function irisPaint(gold: boolean) {
-  const cached = iris.get(gold);
+const iris = new Map<string, LitMaterial>();
+function irisPaint(kind: 'owl' | 'parrot' | 'tit') {
+  const gold = kind === 'parrot';
+  const cached = iris.get(kind);
   if (cached) return cached;
   const canvas = canvasOf(128), c = ctx2d(canvas);
   const colour = c.createRadialGradient(64, 62, 0, 64, 64, 64);
@@ -109,10 +88,11 @@ function irisPaint(gold: boolean) {
   c.fillStyle = '#a2b9dc18';
   c.beginPath(); c.ellipse(58, 40, 38, 17, -.13, 0, tau); c.fill();
   c.fillStyle = '#fffaff';
-  c.beginPath(); c.ellipse(44, 44, 9, 8, 0, 0, tau); c.fill();
+  c.beginPath(); c.ellipse(44, 44, 10, 8, 0, 0, tau); c.fill();
   c.beginPath(); c.arc(62, 38, 3, 0, tau); c.fill();
-  const mat = new LitMaterial({ map: textureFromCanvas(canvas, true), roughness: .98, envMapIntensity: .01 });
-  iris.set(gold, mat);
+  const mat = new LitMaterial({ map: textureFromCanvas(canvas, true), roughness: .98, envMapIntensity: .01,
+    metalness: kind === 'owl' ? .62 : 0 });
+  iris.set(kind, mat);
   return mat;
 }
 
@@ -123,10 +103,10 @@ export function eye(g: Node, x: number, y: number, z: number, r: number, yaw: nu
   socket.rotation.y = yaw;
   const owl = kind === 'owl';
   if (owl) socket.rotation.z = Math.sign(x) * .136;
-  socket.scale.set(r, r * (owl ? .903 : 1.04), r * (owl ? .415 : .55));
+  socket.scale.set(r, r * (owl ? .96 : 1.04), r * (owl ? .72 : .55));
   const globe = sphere(1, 32, 20), p = globe.attributes.position;
   for (let i = 0; i < p.count; i++) globe.attributes.uv.setXY(i, .5 + .49 * p.getX(i), .5 + .49 * p.getY(i));
-  part(socket, globe, irisPaint(kind === 'parrot'), 0, 0, 0);
+  part(socket, globe, irisPaint(kind), 0, 0, 0);
   const lids = sides.map(s => {
     const pivot = group(socket, 0, 0, 0);
     for (const rim of [false, true]) {
@@ -144,7 +124,7 @@ export function eye(g: Node, x: number, y: number, z: number, r: number, yaw: nu
     return pivot;
   });
   return (shut: number) => {
-    const lower = owl ? .88 : 1.09, upper = owl ? .592 : .982;
+    const lower = owl ? .94 : 1.09, upper = owl ? .84 : .982;
     lids[0].rotation.x = lower * (1 - shut) + .2 * shut;
     lids[1].rotation.x = -upper * (1 - shut) + .2 * shut;
   };
