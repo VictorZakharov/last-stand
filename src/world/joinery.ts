@@ -10,6 +10,7 @@ import { atlas, beacon, consoleTable, lodge, trestle } from './joineryOriginals'
 import { bench, footstool, sofa, wing } from './joinerySalon';
 import { apothecary, bureau, clock, globe, harp, telescope } from './joineryStudy';
 import { aviary, citrus, fern, mirror, screen, vanity } from './joineryGarden';
+import { birdHouses } from './joineryBirdHouses';
 import { cart, cellar, fountain, hutch, mosaic, music } from './joineryHearth';
 import { armour, rack, reliquary } from './joineryHall';
 import { chart, loom, orrery as celestial, ship, spinet, wheel } from './joineryWorkshop';
@@ -18,7 +19,7 @@ import { guildPieces } from './joineryGuild';
 import { loftPieces } from './joineryLoft';
 
 const makers = {
-  ...loftPieces, ...guildPieces,
+  ...loftPieces, ...guildPieces, ...birdHouses,
   trestle, wing, atlas, lodge, beacon, marble: consoleTable, sofa, footstool, bench, clock, apothecary, bureau,
   tideGlobe: globe, telescope, harp, citrus, fern, aviary, screen, mirror, vanity, cart, cellar, hutch, fountain, music, mosaic,
   rack, weaponCase: reliquary, armour, spinet, loom, wheel, voyager: ship, chart, orrery: celestial, kettle, oven, pantry, rose, lantern, chaise,
@@ -32,7 +33,8 @@ function make(root: Node, id: Design, live?: { b: Build; owner: Node }) {
   if (live && animate) {
     // The updater belongs to the room, never a disposable shop portrait. Register only on first placement.
     const owner = live.owner;
-    const hear = id === 'aviary' ? pavilionSound(owner) : undefined;
+    const hear = id === 'aviary' || id === 'macaw' || id === 'blueTit' || id === 'barnOwl'
+      ? pavilionSound(owner, id) : undefined;
     let age = 0;
     live.b.updaters.push(dt => {
       if (!owner.visible) { hear?.(age, 0); return; }

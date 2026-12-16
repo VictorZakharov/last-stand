@@ -8,7 +8,8 @@ export const ranges = {
   'Beds & seats': ['briarBed', 'sofa', 'wing', 'willowBed', 'chaise', 'bench', 'moonBed', 'footstool', 'screen', 'lodge',
     'lancet', 'hart', 'thorn', 'coral', 'vesperBed'],
   Accents: ['beacon', 'garnetWeave', 'reedWeave', 'spinet', 'clock', 'mirror', 'harp', 'nightWeave', 'music', 'lantern', 'roseLight', 'vigil'],
-  'Garden & craft': ['aviary', 'loom', 'apothecary', 'citrus', 'fern', 'kettle', 'fountain', 'wheel', 'pantry', 'rose', 'bower'],
+  'Garden & craft': ['aviary', 'loom', 'apothecary', 'citrus', 'blueTit', 'fern', 'kettle', 'fountain', 'macaw', 'wheel',
+    'pantry', 'rose', 'barnOwl', 'bower'],
   Displays: ['atlas', 'cellar', 'weaponCase', 'tideGlobe', 'armour', 'hutch', 'telescope', 'voyager', 'rack', 'chart', 'orrery',
     'wardens', 'coffer'],
 } satisfies Record<string, Design[]>;

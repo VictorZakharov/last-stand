@@ -316,6 +316,48 @@ async function finishes(lab: Lab, moving = false) {
   stageCamera(null, true);
 }
 
+const perches = ['macaw', 'blueTit', 'barnOwl'] as const;
+
+// 860 checks the three occupants, 930/940/950 record the same motion one house at a time.
+// The camera moves through the open door. Sample the actual merged joints, including the lower bill.
+async function aviaries(lab: Lab, x: number, z: number, crop: { x: number; y: number; width: number; height: number }) {
+  const film = innerWidth !== 860;
+  for (const [i, id] of perches.entries()) {
+    if (film && innerWidth !== 930 + i * 10) continue;
+    writeHome({ palette: { light: 0 }, war: { x: 3.3, z: 4.5, turn: 0 },
+      red: { x: 0, z: 0, turn: 0, stored: true }, [id]: { x, z, turn: 0 } });
+    const root = furnitureNode(id);
+    const head = root.getObjectByName('Bird head'), feet = root.getObjectByName('Perched feet');
+    const wing = root.getObjectByName('Near wing'), bill = root.getObjectByName('Lower bill');
+    if (!root.visible || !head || !feet || !wing || !bill) throw new Error('Lost moving joints on ' + id);
+    const distance = [1.39, .836, 1.17][i], centre = [1.233, 1.063, 1.272][i];
+    const h = [1.91, 1.63, 1.99][i];
+    let raised = 0, gape = 0, travel = 0, glance = 0;
+    const rest = wing.rotation.z, standing = feet.position.y;
+    for (let frame = 0; frame < 156; frame++) {
+      const approach = Math.min(1, Math.max(0, (frame - 4) / 30));
+      const u = .5 - .5 * Math.cos(Math.PI * approach);
+      const d = h * 2.77 + (distance - h * 2.77) * u;
+      const yaw = .45 * (1 - u) + u * (.068 * Math.cos(frame * .024));
+      const follow = id === 'blueTit' ? feet.position.x * .45 : 0;
+      const look = new Vec3(x + u * follow, h * .52 + (centre - h * .52) * u, z);
+      stageCamera({ pos: look.clone().add(new Vec3(d * Math.sin(yaw), d * (.151 - u * .081), d * Math.cos(yaw))),
+        look, fov: 30 }, true);
+      await lab.step(3);
+      if (Math.abs(wing.rotation.z - rest) > .22) raised++;
+      travel = Math.max(travel, feet.position.y - standing);
+      glance = Math.max(glance, Math.abs(head.rotation.y));
+      gape = Math.max(gape, Math.abs(bill.rotation.x), Math.abs(bill.rotation.z));
+      if (film || [0, 36, 55, 84, 121, 132].includes(frame)) {
+        pictures.push(await lab.screenNow(id + '-' + String(frame).padStart(3, '0'), [], crop));
+      }
+    }
+    if (!raised || raised > 35 || gape < .18 || glance < .55 || (id === 'blueTit' && travel < .05))
+      throw new Error(id + ' missing perch action ' + [raised, gape, glance, travel]);
+  }
+  stageCamera(null, true);
+}
+
 async function gallery(lab: Lab): Promise<void> {
   const size = Math.floor(innerHeight * .8), edge = (innerHeight - size) / 2;
   const x = 1.25, z = 7.25;
@@ -330,10 +372,12 @@ async function gallery(lab: Lab): Promise<void> {
     lancet: 1.55, hart: 1.28, thorn: 1.69, coral: 1.01, vesperBed: 1.81,
     feast: .81, octagon: .78, braid: .49, fold: .64, lily: .69,
     wardens: 2.05, coffer: .74, roseLight: 1.86, vigil: 1.56, bower: 2.05,
+    macaw: 1.91, blueTit: 1.63, barnOwl: 1.99,
     garnetWeave: .018, reedWeave: .018, nightWeave: .018,
     oven: 1.21, pantry: 1.68, rose: 1.93, lantern: 1.72, chaise: 1.09,
   };
   await standAt(lab, 3.8, -1.6, 0);
+  if ([860, 930, 940, 950].includes(innerWidth)) return aviaries(lab, x, z, { x: edge, y: edge, width: size, height: size });
   if (innerWidth === 800) return finishes(lab, true);
   if (innerWidth === 960) return exhibits(lab);
   if (innerWidth === 640 || innerWidth === 672 || innerWidth === 840) return recital(lab);

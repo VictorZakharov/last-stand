@@ -11,6 +11,7 @@ import { HOLLIS_STEMS } from '../../../src/core/hollisScore';
 import { HEARTH } from '../../../src/game/hearthHandoff';
 import { KEY_AT, KEY_SCENE } from '../../../src/game/keyScene';
 import { DOVE_CUES } from '../../../src/core/sounds/dove';
+import { songTimes } from '../../../src/core/sounds/birds';
 import { Clip } from '../../../src/core/clips';
 import {
   centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
@@ -415,6 +416,10 @@ const GUARDIAN_WALK: Scene = {
 };
 
 const SCENES: Record<string, Scene> = {
+  ...Object.fromEntries(Object.entries(songTimes).map(([id, at]) => [id, {
+    what: id + ' at the perch through the Effects mix',
+    cues: [{ at, sound: ['birds.' + id] }], most: -38,
+  }])),
   pavilion: {
     what: 'Dove pavilion at arm’s length, through the Effects mix',
     cues: [{ at: DOVE_CUES.coo, sound: ['dove.coo'] }, { at: DOVE_CUES.flutter, sound: ['dove.flutter'] }],

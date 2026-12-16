@@ -11,7 +11,7 @@ import { textile } from './joineryArt';
 export const DOVE_CYCLE = 17.6;
 let plumage: LitMaterial[] | undefined;
 
-function plumageMap() {
+export function plumageMap(spotted = false) {
   const canvas = canvasOf(512), c = ctx2d(canvas);
   const shade = c.createLinearGradient(0, 0, 0, 512);
   ['#eee6d6', '#fff9ea', '#ede1db', '#ccd1de', '#939fac'].forEach((col, i) => shade.addColorStop(i / 4, col));
@@ -31,19 +31,29 @@ function plumageMap() {
       c.strokeStyle = i % 3 ? '#fffdf785' : '#72544049'; c.lineWidth = .72;
       c.beginPath(); c.moveTo(x + offset * .43, y + h - 18); c.lineTo(x + offset, y + h); c.stroke();
     }
+    if (spotted && (k + row * 2) % 3 === 1) {
+      c.fillStyle = '#623817cf';
+      c.beginPath(); c.ellipse(x, y + 24, 2.2, 3.5, -.16, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fffff8';
+      c.beginPath(); c.ellipse(x, y + 26, 1.4, 1.8, 0, 0, Math.PI * 2); c.fill();
+    }
   }
   return textureFromCanvas(canvas, true);
 }
 
+let prints: ReturnType<typeof plumageMap>[] | undefined;
+export function featherMaps() {
+  return prints ??= [textile('feather'), plumageMap()];
+}
+
 function feathers() {
-  const map = textile('feather');
-  const down = plumageMap();
+  const [map, down] = featherMaps();
   return [0xf2e6cd, 0xb9c7df, 0xfffef6, 0xf9f9ff, 0xe8eee9, 0x7abfae].map((color, i) =>
     new LitMaterial({ map: i < 3 || i === 5 ? map : down, color, roughness: i === 5 ? .4 : .87, side: DoubleSide }));
 }
 
 // Pinched at the quill, convex down the shaft, narrower on the leading edge.
-function plume(g: Node, mat: LitMaterial, x: number, y: number, z: number, length: number, w: number, a: number) {
+export function plume(g: Node, mat: LitMaterial, x: number, y: number, z: number, length: number, w: number, a: number) {
   const geo = plane(1, 1, 16, 6), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i) + .5, v = p.getY(i) * 2;
@@ -57,7 +67,7 @@ function plume(g: Node, mat: LitMaterial, x: number, y: number, z: number, lengt
 }
 
 // Each row is the height, chest centre and radii along and across the body.
-function contour(g: Node, mat: LitMaterial, rows: number[][]) {
+export function contour(g: Node, mat: LitMaterial, rows: number[][]) {
   const mesh = turned(g, mat, 0, 0, 0, rows.map(([y, , r]) => [r, y]));
   const geo = mesh.geometry, p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
