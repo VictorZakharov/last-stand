@@ -242,12 +242,38 @@ async function sleeveViews(lab: Lab, board: Villager | 'home', problems: string[
   return shots;
 }
 
+/** Watch both the selected preset and the rendered camera until the reply has landed.
+ * A villager playing White can start while the player's camera selection is still settling. */
+function watchReply(lab: Lab, name: string, view: string): () => void {
+  const button = document.querySelector<HTMLElement>(`#chess [data-view="${view}"]`)!;
+  const camera = G.camera, pos = camera.position.clone(), rotation = camera.quaternion.clone();
+  let fov = camera.fov, frames = 0;
+  const check = () => {
+    if (!button.classList.contains('on')) throw new Error(name + ' changed the selected view from ' + view);
+    if (frames++ < 3) {
+      pos.copy(camera.position);
+      rotation.copy(camera.quaternion);
+      fov = camera.fov;
+    } else if (pos.distanceTo(camera.position) > 0.001 || Math.abs(rotation.dot(camera.quaternion)) < 0.999999 ||
+        Math.abs(fov - camera.fov) > 0.01) {
+      throw new Error(name + ' moved the camera in ' + view);
+    }
+  };
+  lab.beforeFrame.push(check);
+  return () => {
+    lab.beforeFrame.splice(lab.beforeFrame.indexOf(check), 1);
+    check();
+    if (frames < 5) throw new Error('Missed the reply from ' + name);
+  };
+}
+
 export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' = 'talk'): Omit<Steps, 'order'> {
   let shots: Pictured[] = [];
   const problems: string[] = [];
   const direct = scene === 'board', victory = scene === 'victory';
   const p = PLAYERS[id];
   const side = direct && id === 'hollis' ? 'b' : 'w';
+  let finishReply: () => void;
   let start: [number, number, number];
   function answer(text: string) {
     const button = [...document.querySelectorAll<HTMLButtonElement>('#talk .tk-reply')].find(b => b.textContent?.includes(text));
@@ -376,7 +402,10 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) throw new Error(`Victory popup off center by ${dx}, ${dy} CSS px`);
         return;
       }
-      if (side === 'b') document.querySelector<HTMLElement>('#chess [data-view="opponent"]')!.click();
+      if (side === 'b') {
+        document.querySelector<HTMLElement>('#chess [data-view="opponent"]')!.click();
+        finishReply = watchReply(lab, p.name, 'opponent');
+      }
       if (side === 'w') {
         const mouth = id === 'bertram' ? builtRoom('tavern').keeper?.()?.root.getObjectByName('bertram mouth')
           : id === 'odo' ? builtRoom('merchant').odo?.()?.root.getObjectByName('odo mouth')
@@ -397,6 +426,7 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         await lab.step(3);
         if (labelSays(board).shown) throw new Error('Chess label over the game');
         checkGlow(false);
+        finishReply = watchReply(lab, p.name, view);
         if (direct || id === 'hollis') await dragOpening(lab);
         else if (!moveMatch(squareAt('e2'), squareAt('e4'))) throw new Error('Could not play e4 against ' + p.name);
         await lab.step(40);
@@ -427,7 +457,7 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       if (carried.position.y < baseY + 0.03) throw new Error(p.name + ' never lifted the piece clear');
       if (!hand.holding || hand.bend > 0.41 || hand.distance > 0.032) throw new Error(p.name + ' grip in motion: ' + hand.distance);
       // Board starts show both hands at rest. Dialogue starts show the carry.
-      if (direct) await checkReturn(lab, p.name);
+      if (direct) { await checkReturn(lab, p.name); finishReply(); }
       if (direct && id !== 'bertram') checkOpponentView(side);
     },
     async close(lab) {
@@ -444,7 +474,7 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         await standAt(lab, ...start);
         return;
       }
-      if (!direct) await checkReturn(lab, p.name);
+      if (!direct) { await checkReturn(lab, p.name); finishReply(); }
       if (!direct && id === 'bertram') {
         // Follow the body throughout the glide, including a quick reversal.
         for (const [view, frames] of [['side', 26], ['room', 72], ['side', 72], ['top', 72], ['room', 72]] as const) {
@@ -653,6 +683,7 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
         throw new Error(`Expected Wisp practice: ${m?.practice} ${m?.ghost} ${chessSkin()?.owner} ${G.arena.room}`);
       }
       reaches = await sleeveViews(lab, 'home', problems);
+      const finishReply = watchReply(lab, 'Wisp', 'seat');
       await dragOpening(lab);
       // The normal check plays Medium. With --cost, repeat with the other
       // search levels on the same page to catch stale hand state on replay.
@@ -667,15 +698,17 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
         const game = chessMatch()!;
         if (game.ghost !== level) throw new Error('Missing practice level ' + level);
         const film = innerWidth === 960 && innerHeight === 540 && level === m.ghost;
-        for (let i = 0; i < 340 && game.game.moves.length < 2; i++) {
+        let i = 0;
+        const frame = async () => {
           await lab.step(3);
-          if (!document.querySelector('#chess [data-view="seat"].on')) throw new Error('Camera left Seat during Wisp reply');
           if (film) reaches.push(await lab.screenNow('camera-' + String(i).padStart(3, '0')));
           else if (i % 2) await realWait(25);
-        }
+          i++;
+        };
+        for (; i < 340 && game.game.moves.length < 2;) await frame();
         if (game.game.moves.length !== 2) throw new Error('Wisp never answered');
         await lab.until(() => !!wispHand(), 50, 'No hand in practice');
-        await lab.step(36);
+        for (let j = 0; j < 12; j++) await frame();
         const lifted = wispHand();
         const target = pieceOn(game.game.last!.to);
         if (!lifted || !target?.userData.moving || target.position.y < BOARD.thick + .025) throw new Error('Missing Wisp lift');
@@ -699,7 +732,9 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
         }
         reaches.push(await lab.screenNow('practice-' + level));
         await gripView(lab, lifted, 'practice-' + level, reaches);
+        while (film && i < 540 && (piecesMoving() || wispHand())) await frame();
         await lab.until(() => !piecesMoving() && !wispHand(), 200, 'Practice move held');
+        if (level === m.ghost) finishReply();
         lines.push(level + ' lifted and released in Seat view');
       }
       await cameraViews(lab, reaches);
