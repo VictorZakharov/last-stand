@@ -1,6 +1,6 @@
 // Test a real piece grip and both rows of seated reactions. Film the second row at 960×540.
 import { G } from '../../../../src/state';
-import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { Quat, Vec3 } from '../../../../src/engine/api/index.ts';
 import { emotePlaying } from '../../../../src/game/emotes';
 import { chessMatch } from '../../../../src/net/chessMatch';
 import { piecesMoving } from '../../../../src/world/chessTable';
@@ -54,12 +54,20 @@ const STATE: Steps = {
       const angle = () => id === 'shake' ? joints.neck.rotation.y + joints.head.rotation.y
         : joints.neck.rotation.x + joints.head.rotation.x;
       let min = Infinity, max = -Infinity;
+      const gaze = new Quat(), current = new Quat();
+      let held = 0;
       for (let i = 0; i < 72; i++) {
         await lab.step(4);
         if (!G.player.sitting.sat || chessMatch()?.game.last) throw new Error(id + ' changed the seat or game');
         const l = joints.handL.getWorldPosition(new Vec3()), r = joints.handR.getWorldPosition(new Vec3());
         const neck = joints.neck.getWorldPosition(new Vec3());
         if (emotePlaying() === id) {
+          // After the hand reaches the chin, check the whole head in world space, including any idle turn.
+          if (id === 'think' && i >= 8) {
+            joints.head.getWorldQuaternion(current);
+            if (held++ === 0) gaze.copy(current);
+            if (gaze.angleTo(current) > 0.01) throw new Error('Head moved during Think');
+          }
           min = Math.min(min, angle());
           max = Math.max(max, angle());
         }
@@ -73,6 +81,7 @@ const STATE: Steps = {
         }
         await record();
       }
+      if (id === 'think' && held < 35) throw new Error('Think ended before the sustained hold');
       if (!seen || emotePlaying() || !el('[data-view="seat"]').classList.contains('on')) throw new Error('Missed ' + id + ' or Seat return');
     }
     await lab.step(1, () => ({ keys: ['x'] }));
