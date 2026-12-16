@@ -15,7 +15,7 @@ import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data
 import { decorOf } from '../../../loot/decor';
 import { itemPower, rarityIndex, rarityOf } from '../../../loot/items';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
-import { ChessGame, endingText, fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
+import { boardDestination, castlingRook, ChessGame, endingText, fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
 import { boardWorld, selectTable, chessSpot, chessTable, holdPiece, holdingPiece, returnPiece,
   onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
@@ -803,8 +803,8 @@ function render(said?: string): void {
       }, 'primary');
     } else button(b2, 'New game', (m.settled === null && !!m.with) || occupied() ? null : closeMatch, 'primary');
   }
-  $('#chess .ch-said').textContent = said ?? saidOf(m);
   marks = marked(m);
+  $('#chess .ch-said').textContent = said ?? saidOf(m);
   watchChosen = null;
 }
 
@@ -873,6 +873,12 @@ function saidOf(m: Match | null): string {
     if (m.draw === 'mine') return 'You offered a draw.';
     if (promoting) return 'Choose what the pawn becomes.';
     if (resignAsked) return 'Press Resign again to give up the game.';
+    const game = m.game;
+    if (chosen !== null && [...marks.values()].includes('castle')) return 'Castle by tapping a marked rook or dragging your king onto it.';
+    const last = game.last;
+    if (chosen === null && !chessNote() && last && castlingRook(game.pos.board[last.to], last)) {
+      return `${game.turn === 'w' ? 'Black' : 'White'} castled ${last.to > last.from ? 'kingside' : 'queenside'}.`;
+    }
     return chessNote() || (m.visitor ? `Victory earns ${rarityOf(PLAYERS[m.visitor.id].prize).name} gear` : 'Tap or drag a piece to move');
   }
   if (m.phase === 'over') {
@@ -894,11 +900,20 @@ function marked(m: Match | null): Map<number, Mark> {
 function gameMarks(g: ChessGame, sel: number | null, home: boolean): Map<number, Mark> {
   const out = new Map<number, Mark>();
   if (home) return out;
-  if (g.last) { out.set(g.last.from, 'last'); out.set(g.last.to, 'last'); }
+  if (g.last) {
+    out.set(g.last.from, 'last');
+    out.set(g.last.to, 'last');
+    const rook = castlingRook(g.pos.board[g.last.to], g.last);
+    if (rook) { out.set(rook.from, 'last'); out.set(rook.to, 'last'); }
+  }
   if (!g.ending && inCheck(g.pos, g.turn)) out.set(kingOf(g.pos, g.turn), 'check');
   if (sel !== null) {
     out.set(sel, 'chosen');
-    for (const mv of g.legal(sel)) out.set(mv.to, g.pos.board[mv.to] || (mv.to === g.pos.ep && g.pos.board[sel]?.k === 'p') ? 'take' : 'to');
+    for (const mv of g.legal(sel)) {
+      out.set(mv.to, g.pos.board[mv.to] || (mv.to === g.pos.ep && g.pos.board[sel]?.k === 'p') ? 'take' : 'to');
+      const rook = castlingRook(g.pos.board[sel], mv);
+      if (rook) out.set(rook.from, 'castle');
+    }
   }
   return out;
 }
@@ -955,9 +970,9 @@ function hold(sq: number, aim: Vec3 | null) {
 
 function drop(to: number | null) {
   const m = chessMatch();
-  if (to !== null && chosen !== null && ours(m, true) && m.game.legal(chosen).some(move => move.to === to)) {
-    pick(to, true);
-    return;
+  if (to !== null && chosen !== null && ours(m, true)) {
+    const target = boardDestination(m.game, chosen, to);
+    if (target !== null) { moveChosen(m.game, chosen, target); return; }
   }
   returnPiece();
   chosen = null;
@@ -965,25 +980,18 @@ function drop(to: number | null) {
 }
 
 /** A square pressed on the board (null: off it). */
-function pick(sq: number | null, dropping = false): void {
+function pick(sq: number | null): void {
   const m = chessMatch();
   if (watchingNow()) { render('The pieces are theirs to move: you’re watching.'); return; }
-  if (!ours(m, dropping) || promoting) {
+  if (!ours(m) || promoting) {
     if (m?.phase === 'playing' && !m.game.ending && m.me && m.game.turn !== m.me) render(`It's ${foeName(m)}'s move.`);
     return;
   }
   resignAsked = false;
   const g = m.game;
-  if (sq !== null && chosen !== null && g.legal(chosen).some((mv) => mv.to === sq)) {
-    if (promotes(g.pos, chosen, sq)) {
-      promoting = { from: chosen, to: sq };
-      // (what it becomes asked on the whole panel)
-      if (panelSmall()) makeSmall(false);
-      render();
-      return;
-    }
-    play(chosen, sq);
-    return;
+  if (sq !== null && chosen !== null) {
+    const target = boardDestination(g, chosen, sq);
+    if (target !== null) { moveChosen(g, chosen, target); return; }
   }
   const piece = sq !== null ? g.pos.board[sq] : null;
   chosen = piece && piece.c === g.turn && sq !== chosen && g.legal(sq!).length ? sq : null;
@@ -993,6 +1001,14 @@ function pick(sq: number | null, dropping = false): void {
   }
   // (a piece picked up: Kenneth's, "need sounds ... for selecting and placing"; set down, it's heard as it lands)
   if (chosen !== null) sfx.chessLift();
+  render();
+}
+
+function moveChosen(g: ChessGame, from: number, to: number): void {
+  resignAsked = false;
+  if (!promotes(g.pos, from, to)) { play(from, to); return; }
+  promoting = { from, to };
+  if (panelSmall()) makeSmall(false);
   render();
 }
 

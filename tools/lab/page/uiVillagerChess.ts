@@ -2,7 +2,7 @@
 import { drawnFor } from '../../../src/ui/kit/press';
 import { chessPrize } from '../../../src/chess/prize';
 import { PLAYERS, offDuty, type Villager } from '../../../src/chess/villagers';
-import { fromFen, squareAt, START_FEN } from '../../../src/chess/rules';
+import { ChessGame, fromFen, squareAt, START_FEN } from '../../../src/chess/rules';
 import { useOf } from '../../../src/game/villageUses';
 import { BOARD, boardWorld, pieceOn, piecesMoving, chessTable, sideOf, showPosition } from '../../../src/world/chessTable';
 import type { Hand } from '../../../src/entities/models/hands';
@@ -82,6 +82,46 @@ async function checkReturn(lab: Lab, name: string) {
   }, 240, 'Move never finished');
   if (back < 20) throw new Error('Skipped hand return');
   checkRestingHands(name, [reach.movingHand]);
+}
+
+/** Force a legal reply through the real NPC path, following the meshes rather
+ *  than their square labels (both labels change at the start of the turn). */
+async function checkCastle(lab: Lab, id: Villager): Promise<Pictured> {
+  const m = chessMatch()!, hand = visiting()!.reach;
+  const rank = m.me === 'w' ? '8' : '1', short = id !== 'odo';
+  const sq = (file: string) => squareAt(file + rank);
+  const corner = sq(short ? 'h' : 'a'), end = sq(short ? 'g' : 'c'), inside = sq(short ? 'f' : 'd');
+  // Use the seated player's view so the opponent's shoulder doesn't hide the rook.
+  document.querySelector<HTMLElement>('#chess [data-view="seat"]')!.click();
+  await lab.step(64);
+  const line = short ? 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5' : 'e2e4 d7d5 g1f3 b8c6 f1c4 c8g4 d2d3 d8d7';
+  const game = new ChessGame();
+  for (const ply of (rank === '8' ? line + ' h2h3' : line).split(' ')) {
+    if (!game.move(squareAt(ply.slice(0, 2)), squareAt(ply.slice(2)))) throw new Error('Illegal castle setup ' + ply);
+  }
+  m.game = game;
+  await lab.step(1);
+  const king = pieceOn(sq('e'))!, rook = pieceOn(corner)!;
+  const start = rook.position.clone(), crown = chessTable()!.heights.k;
+  if (!ghostPlays(sq('e'), end)) throw new Error(id + ' could not castle');
+  let crossing: Pictured | undefined;
+  for (let i = 0; i < 300; i++) {
+    await lab.step(1);
+    if (king.userData.moving && rook.position.distanceTo(start) > 0.0001) throw new Error(id + ' moved both pieces at once');
+    if (Math.abs(rook.position.x - king.position.x) < BOARD.sq * 0.45) {
+      const clearance = rook.position.y - king.position.y - crown;
+      if (clearance < 0.012 || !hand.holding) throw new Error(id + ' rook over king, clearance ' + clearance + ', held ' + hand.holding);
+      if (Math.abs(rook.position.x - king.position.x) < BOARD.sq * 0.15) {
+        crossing ??= await lab.screenNow('chess-' + id + '-castle');
+      }
+    }
+    if (!piecesMoving() && !hand.busy) break;
+  }
+  if (!crossing || piecesMoving() || hand.busy || pieceOn(end) !== king || pieceOn(inside) !== rook ||
+      pieceOn(corner) || pieceOn(sq('e')) || !document.querySelector('#chess .ch-said')?.textContent?.includes('castled')) {
+    throw new Error(id + ' incomplete castle');
+  }
+  return crossing;
 }
 
 function checkKeeperFacing() {
@@ -432,6 +472,7 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       // Board starts show both hands at rest. Dialogue starts show the carry.
       if (direct) { await checkReturn(lab, p.name); finishReply(); }
       if (direct && id !== 'bertram') checkOpponentView(side);
+      if (direct) shots.push(await checkCastle(lab, id));
     },
     async close(lab) {
       if (victory) {
