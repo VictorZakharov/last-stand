@@ -1,6 +1,5 @@
 {
   "tempo": 1,
-  "gap": 0.6,
   "clips": [
     {
       "id": "open",
@@ -39,7 +38,7 @@
     {
       "id": "hall",
       "start": 12.44,
-      "length": 7.63,
+      "length": 3.74,
       "parts": [
         {
           "start": 0,
@@ -47,13 +46,13 @@
         },
         {
           "start": 2.46,
-          "length": 5.17
+          "length": 1.28
         }
       ]
     },
     {
       "id": "villagers",
-      "start": 20.67,
+      "start": 18.1,
       "length": 5.72,
       "parts": [
         {
@@ -68,7 +67,7 @@
     },
     {
       "id": "campfire",
-      "start": 26.99,
+      "start": 25.3,
       "length": 2.15,
       "parts": [
         {
@@ -79,7 +78,7 @@
     },
     {
       "id": "yard",
-      "start": 29.74,
+      "start": 30.1,
       "length": 2.08,
       "parts": [
         {
@@ -90,7 +89,7 @@
     },
     {
       "id": "close",
-      "start": 32.42,
+      "start": 34.3,
       "length": 2.47,
       "parts": [
         {

@@ -1,15 +1,5 @@
-// tools/lab `villagetour`: the village tour (src/game/tour.ts) as a player meets it: a string of short cut scenes. Its voice,
-// cut into one clip a stop (the clips' order, each clip's length against its text, the cuts in near silence); its cuts
-// (each begins as its words do, its camera drifts smoothly and slowly with no whip, clear of what stands in the village);
-// its pictures (every cut's subject in the frame, nothing near black, the caption inside the window and clear of Skip);
-// every cut into a room (the hero in that room, the camera inside it, the subject in frame, nothing near black); its life
-// cycle (shown on a first visit once and never again unasked, Skip at any moment putting the camera, the sound and the
-// panels back and the hero where he stood, a replay from the pause menu leaving nothing); and the programs compiled
-// meanwhile (none). Pictured: a contact sheet, a cut a row, and a strip across the tour.
-//
-// `--canary` plants a fault in each of the checks that read a path or a timeline, and each must be caught: a key put
-// a hundred metres off (a whip), a cut begun two seconds after its words, a boundary cut in speech, and a tour that stays
-// outside.
+// Follow the live tour through every frame. Compare the written route with the spoken cues,
+// check the pictures, and verify the player's controls, audio, clock and view on return.
 import { windOn } from './crest';
 import { WIND_WATCH } from '../../../src/ui/logoWind';
 import { FetchLog, hrefOf } from './fetchLog';
@@ -21,26 +11,20 @@ import { boxOf, realWait, seenOf, revealOf, type Lab, type Pictured, type Report
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi.ts';
 import { holdHour } from '../../../src/game/clock';
-import { scholarTalk } from '../../../src/world/houses/library';
-import { keeperTalk } from '../../../src/world/tavernKeeper';
 import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
-import { sceneBounds } from '../../../src/data/houses';
-import { folkSeated } from '../../../src/game/rooms';
-import { heroesStanding } from '../../../src/game/hall';
-import { CLASS_IDS } from '../../../src/data/classes/index';
 import { COTTAGES, yardToWorld } from '../../../src/data/village';
 import { barRoot } from '../../../src/ui/bottomBar';
-import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
+import { CLIPS, FLIGHT, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { checkPrompt, skipByHold } from './sceneHold';
-import { tourHour, tourPrompt, tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
-  holdRoomsOut, tourChunks, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
+import { tourHour, tourPrompt, tourGlides, flightKeys, captionAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
+  tourChunks, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
@@ -76,7 +60,7 @@ const MOST_TURN = 0.7;
 const MOST_TURN_CHANGE = 5;
 /** the path sampled this often (s) */
 const SAMPLE = 1 / 30;
-/** the longest a frame of the flight may take (ms of the browser's own clock): a cut into a room is made in one */
+/** the longest a frame of the flight may take (ms of the browser's own clock): measured across every cue */
 const FRAME_MOST_MS = 100;
 /** how far a stop's subject may stand from the middle of the frame (a share of its half height, so a phone's narrow
  *  frame holds it too) */
@@ -84,12 +68,6 @@ const FRAMES_SUBJECT = 0.85;
 /** a picture's mean light (0 to 255) under which it is near black, and the share of its pixels under 10 that is too many */
 const DARK_MEAN = 28;
 const BLACK_SHARE = 0.45;
-/** a room is lit by its candles and fire: darker than the village by day */
-const ROOM_DARK_MEAN = 20;
-const ROOM_BLACK_SHARE = 0.6;
-/** the hall of heroes is lit by its torches and its windows alone, darker than a house */
-const HALL_DARK_MEAN = 10;
-const HALL_BLACK_SHARE = 0.8;
 /** the least time between two captions (s): none may flash faster than 1.5 times a second */
 const CAPTION_EVERY = 0.7;
 /** how long (frames) a key or a click takes to be read */
@@ -110,7 +88,7 @@ const peak = (samples: Float32Array, from: number, to: number): number => {
 };
 
 /** The voice file decoded, and each clip read: its place, its pace against its text, a click at either cut, and the
- *  silence after it. `shift` moves every cut by that many seconds (the canary's cut in speech). */
+ *  silence after it. `shift` moves every cue by that many seconds (the canary's cut in speech). */
 async function clipsRead(shift: number): Promise<Found> {
   const data = await (await fetch(voiceUrl)).arrayBuffer();
   const context = new OfflineAudioContext(1, 1, tourChunks.manifest.rate);
@@ -169,23 +147,20 @@ function roofsOf(): { x: number; z: number; r: number; h: number }[] {
   return COTTAGES.filter((c) => !c.wingOf).map((c) => ({ x: c.x, z: c.z, r: COTTAGE_ROOF_R * c.size, h: COTTAGE_ROOF_H * c.size }));
 }
 
-/** How near each cut's camera out of doors passes what stands in the village: the horizontal gap from the camera to the
- *  edge of any obstacle (a lamp post, a house's circles) it is not clear above, at every 1/30 s of the cut. Under
- *  `CLEARANCE` it feels like grazing it. */
+/** Read the clearance of the entire path, including the travel between landmarks. */
 function clearance(): Found {
   const problems: string[] = [];
   const worst = new Map<string, { gap: number; t: number; at: string }>();
-  for (const run of buildCuts()) {
-    if (run.room) continue;
-    for (let t = run.path.start; t <= run.path.end; t += SAMPLE) {
-      const at = sampled(run.path, t).pos;
-      for (const o of [...G.arena.obstacles, ...roofsOf()]) {
-        if (at.y > o.h + CLEAR_ABOVE) continue;
-        const gap = Math.hypot(at.x - o.x, at.z - o.z) - o.r;
-        const key = `(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) r${o.r.toFixed(1)} h${o.h.toFixed(1)}`;
-        const was = worst.get(key);
-        if (gap < CLEARANCE && (!was || gap < was.gap)) worst.set(key, { gap, t, at: `camera (${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)})` });
-      }
+  const path = new Path(flightKeys());
+  const obstacles = [...G.arena.obstacles, ...roofsOf()];
+  for (let t = path.start; t <= path.end; t += SAMPLE) {
+    const at = sampled(path, t).pos;
+    for (const o of obstacles) {
+      if (at.y > o.h + CLEAR_ABOVE) continue;
+      const gap = Math.hypot(at.x - o.x, at.z - o.z) - o.r;
+      const key = `(${o.x.toFixed(1)}, ${o.z.toFixed(1)}) r${o.r.toFixed(1)} h${o.h.toFixed(1)}`;
+      const was = worst.get(key);
+      if (gap < CLEARANCE && (!was || gap < was.gap)) worst.set(key, { gap, t, at: `camera (${at.x.toFixed(1)}, ${at.y.toFixed(1)}, ${at.z.toFixed(1)})` });
     }
   }
   const lines = [...worst.entries()].sort((a, b) => a[1].gap - b[1].gap).map(([key, w]) =>
@@ -194,129 +169,67 @@ function clearance(): Found {
   return { lines: [lines.length ? 'clearance: ' + lines.length + ' things passed under ' + CLEARANCE + ' m' : 'clearance: nothing passed within ' + CLEARANCE + ' m'], problems };
 }
 
-/** Each cut's path read at 30 a second: its fastest speed, its sharpest acceleration, how fast its look turns and how fast
- *  that changes. `plant` is a key put a hundred metres off in the middle cut (the canary's whip). */
+/** Read the spline across every cue, with an optional bad key in the middle. */
 function smooth(plant: boolean): Found {
-  const runs = buildCuts();
-  if (plant) {
-    const run = runs[Math.floor(runs.length / 2)];
-    const keys = run.keys.map((k, i) => (i ? { ...k, pos: [k.pos[0] + 100, k.pos[1], k.pos[2]] as [number, number, number] } : k));
-    runs[Math.floor(runs.length / 2)] = { ...run, keys, path: new Path(keys) };
-  }
+  const keys = flightKeys();
+  if (plant) keys[Math.floor(keys.length / 2)].pos[0] += 100;
+  const path = new Path(keys);
   let fastest = 0, accel = 0, turn = 0, change = 0;
   let worst = '';
-  for (const run of runs) {
-    let before: { pos: Vec3; dir: Vec3 } | null = null;
-    let speedBefore = 0, turnBefore = 0;
-    for (let t = run.path.start; t <= run.path.end; t += SAMPLE) {
-      const now = sampled(run.path, t);
-      if (before) {
-        const speed = now.pos.distanceTo(before.pos) / SAMPLE;
-        const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
-        if (speed > fastest) worst = `${run.id} at ${t.toFixed(1)} s`;
-        fastest = Math.max(fastest, speed);
-        turn = Math.max(turn, spin);
-        if (t > run.path.start + 2 * SAMPLE) {
-          accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
-          change = Math.max(change, Math.abs(spin - turnBefore) / SAMPLE);
-        }
-        speedBefore = speed;
-        turnBefore = spin;
+  let before: { pos: Vec3; dir: Vec3 } | null = null;
+  let speedBefore = 0, turnBefore = 0;
+  for (let t = path.start; t <= path.end; t += SAMPLE) {
+    const now = sampled(path, t);
+    if (before) {
+      const speed = now.pos.distanceTo(before.pos) / SAMPLE;
+      const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
+      if (speed > fastest) worst = `at ${t.toFixed(1)} s`;
+      fastest = Math.max(fastest, speed);
+      turn = Math.max(turn, spin);
+      if (t > path.start + 2 * SAMPLE) {
+        accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
+        change = Math.max(change, Math.abs(spin - turnBefore) / SAMPLE);
       }
-      before = now;
+      speedBefore = speed;
+      turnBefore = spin;
     }
+    before = now;
   }
   const problems: string[] = [];
   if (fastest > TOUR.fastest) problems.push(`a camera drifts ${fastest.toFixed(1)} m/s (most ${TOUR.fastest}, at ${worst})`);
   if (accel > MOST_ACCEL) problems.push(`a camera's speed changes ${accel.toFixed(1)} m/s^2 (most ${MOST_ACCEL})`);
   if (turn > MOST_TURN) problems.push(`a look turns ${turn.toFixed(2)} rad/s (most ${MOST_TURN})`);
   if (change > MOST_TURN_CHANGE) problems.push(`a look's turn changes ${change.toFixed(2)} rad/s^2 (most ${MOST_TURN_CHANGE})`);
-  return { lines: [`${runs.length} cuts, fastest ${fastest.toFixed(1)} m/s, speed changes up to ${accel.toFixed(1)} m/s^2, look turns up to `
+  return { lines: [`one flight, fastest ${fastest.toFixed(1)} m/s, speed changes up to ${accel.toFixed(1)} m/s^2, look turns up to `
     + `${turn.toFixed(2)} rad/s (changing ${change.toFixed(2)} rad/s^2)`], problems };
 }
 
-/** Each cut begins as its words do: the cut the tour is in at its time is that cut, and its camera stands at its first view
- *  (the cut's time `late` s before: the canary's clip behind its camera). */
-function arrivals(late: number): Found {
-  const runs = buildCuts();
-  const lines: string[] = [];
+/** Independent listening marks in the packed take. A stale manifest or delayed camera must fail. */
+function spokenCues(late = 0): Found {
   const problems: string[] = [];
-  if (runs.length !== CUTS.length) problems.push(`${runs.length} cuts run, ${CUTS.length} are written`);
-  for (let i = 0; i < runs.length; i++) {
-    const run = runs[i];
-    const clip = CLIPS.find((c) => c.id === run.id)!;
-    if (run.from < clip.start - TOUR.lead - 1e-6 || run.from > clip.start + clip.length) problems.push(`cut ${i + 1} (${run.id}) begins outside its clip`);
-    if (i && run.from - runs[i - 1].from < 1.2) problems.push(`cut ${i + 1} (${run.id}) follows the last after ${(run.from - runs[i - 1].from).toFixed(2)} s: too brief to read`);
-    const first = runs.reduce<typeof run | null>((found, r) => (r.from <= run.from - late ? r : found), null);
-    if (first !== run && late > 0) problems.push(`${run.id} cut ${i + 1}: the camera is still on the cut before ${late} s after its words begin`);
-    lines.push(`${run.id.padEnd(9)} ${run.from.toFixed(2)}-${run.to.toFixed(2)} s${run.room ? ' in the ' + run.room : ''}`);
-  }
-  return { lines: [lines.join('; ')], problems };
-}
-
-/** Each line is said over its own place: the cut a clip belongs to holds the screen until `TOUR.lineClear` after its last word
- *  (the sound leaves the device later than the element's clock says: `late` more, the canary's), so the cut to the next place
- *  never falls on a word, and the camera stands at that clip's own place through all of it. */
-function cues(late: number): Found {
-  const runs = buildCuts();
-  const problems: string[] = [];
-  const rows: string[] = [];
-  CLIPS.forEach((clip, i) => {
-    const end = clip.start + clip.length;
-    const next = runs.find((r) => r.from >= end - 1e-6 && r.id !== clip.id);
-    const own = runs.filter((r) => r.id === clip.id);
-    const clear = (next?.from ?? Infinity) - end;
-    const last = own[own.length - 1];
-    if (!last || last.to < end - 0.05) problems.push(`${clip.id}: its cut ends ${last ? last.to.toFixed(2) : '-'} s, before its last word at ${end.toFixed(2)} s`);
-    if (clear < TOUR.lineClear + late) problems.push(`${clip.id}: the camera cuts away ${clear.toFixed(2)} s after its last word (the sound needs ${(TOUR.lineClear + late).toFixed(2)} s)`);
-    rows.push(`${clip.id} ${clip.start.toFixed(1)}-${end.toFixed(1)} s, camera there ${own[0]?.from.toFixed(1)}-${last?.to.toFixed(1)} s, cut ${clear.toFixed(2)} s after`);
-  });
-  return { lines: ['cues: ' + rows.join('; ')], problems };
-}
-
-/** Check the recording independently of its manifest. The old boundary put "and the Mage" in the next clip,
- *  and a check based on that boundary alone passed even while the picture showed a cottage. */
-function spokenShots(): Found {
-  const problems: string[] = [];
-  const shots = [
+  const cues = [
     [1, 'open', 'Wardenhollow'], [3.2, 'open', 'peaceful'], [4.9, 'open', 'most part'],
-    [7, 'home', 'your home'], [9.3, 'home', 'stash', 'home'], [10.8, 'home', 'decorate', 'home'],
-    [14, 'hall', 'hall of heroes'], [15.6, 'hall', 'choose', 'row'], [16.9, 'hall', 'Warrior', 'row'],
-    [17.9, 'hall', 'Archer', 'row'], [19, 'hall', 'Mage', 'row'], [19.98, 'hall', 'Mage', 'row'],
-    [21.4, 'villagers', 'Explore'], [22.7, 'villagers', 'villagers', 'library'],
-    [24.1, 'villagers', 'talk', 'tavern'], [25.8, 'villagers', 'help', 'merchant'],
-    [28.7, 'campfire', 'campfire'], [31, 'yard', 'training yard'], [33.8, 'close', 'last stand'],
+    [7, 'home', 'your home'], [9.3, 'home', 'stash'], [10.8, 'home', 'decorate'],
+    [14, 'hall', 'hall of heroes'], [15.6, 'hall', 'Three to choose from.'],
+    [18.8, 'villagers', 'Explore'], [20.1, 'villagers', 'villagers'], [21.5, 'villagers', 'talk'],
+    [23.2, 'villagers', 'help'], [27, 'campfire', 'campfire'], [31.4, 'yard', 'training yard'],
+    [35.6, 'close', 'last stand'],
   ] as const;
-  const runs = buildCuts();
-  for (const [time, id, words, room] of shots) {
-    const cut = runs.find((run) => run.from <= time && time < run.to);
-    const subject = cut?.stand ? 'row' : cut?.room;
-    if (cut?.id !== id || subject !== room || !captionAt(time).text.includes(words)) {
-      problems.push(`${time}s: expected "${words}" over ${room ?? id}, got ${subject ?? cut?.id}`);
-    }
+  for (const [t, id, words] of cues) {
+    if (!captionAt(t).text.includes(words)) problems.push(`${id} at ${t}s: missing "${words}"`);
   }
-  return { lines: [`${shots.length} spoken cues checked against the recording`], problems };
+  const keys = flightKeys();
+  for (let i = 0; i < keys.length; i++) {
+    if (i && keys[i].t <= keys[i - 1].t) problems.push('route doubles back in time at ' + i);
+  }
+  for (const clip of CLIPS) {
+    if (!keys.some((key, i) => FLIGHT[i].id === clip.id && key.t + late >= clip.start &&
+        key.t + late < clip.start + clip.length)) problems.push(clip.id + ': no landmark during speech');
+  }
+  return { lines: [`${cues.length} spoken cues, ${keys.length} keys in one flight`], problems };
 }
 
-function checkRow(lab: Lab, problems: string[]): void {
-  for (const id of CLASS_IDS) {
-    const hero = heroesStanding().find((p) => p.cls.id === id);
-    if (!hero || !hero.obj.visible || hero.obj.parent !== G.scene) {
-      problems.push(`hall: ${id} missing at ${tourTime().toFixed(2)} s`);
-      continue;
-    }
-    const { x, y, z } = hero.obj.position;
-    for (const height of [0, hero.model.height]) {
-      const point = onScreen(lab, x, y + height, z);
-      if (!point || Math.abs(point.x) > 0.9 || Math.abs(point.y) > 0.8) {
-        problems.push(`hall: ${id} out of frame at ${tourTime().toFixed(2)} s`);
-      }
-    }
-  }
-}
-
-/** The tour begun through the eyes (V pressed till the view is first person): the hero's own model is hidden at every cut,
- *  the hall shows its own copy, and the view is first person again, the hero shown, once it ends. */
+/** Starting in first person must leave the hero and view as they were. */
 async function throughTheEyes(lab: Lab): Promise<Found> {
   const problems: string[] = [];
   for (let press = 0; press < 6 && viewMode() !== 'first'; press++) {
@@ -326,11 +239,9 @@ async function throughTheEyes(lab: Lab): Promise<Found> {
   if (viewMode() !== 'first') return { lines: [], problems: ['through the eyes: the view would not turn first person'] };
   const shownBefore = G.player.obj.visible;
   if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['through the eyes: the tour would not begin'] };
-  for (const run of buildCuts()) {
-    if (run.room) continue;
-    await at(lab, run.from + 0.6);
-    if (run.stand) checkRow(lab, problems);
-    if (G.player.obj.visible) problems.push(`through the eyes, ${run.id} at ${run.from.toFixed(1)} s: the hero is ${G.player.obj.visible ? 'shown' : 'hidden'}`);
+  for (const run of CLIPS) {
+    await at(lab, run.start + 0.6);
+    if (G.player.obj.visible) problems.push(`through the eyes, ${run.id} at ${run.start.toFixed(1)} s: the hero is ${G.player.obj.visible ? 'shown' : 'hidden'}`);
   }
   skipTour();
   await lab.step(READ_FRAMES);
@@ -341,7 +252,7 @@ async function throughTheEyes(lab: Lab): Promise<Found> {
     await lab.step(1, () => ({ keys: ['v'] }));
     await lab.step(40);
   }
-  return { lines: ['through the eyes: the hero hidden, every class on the dais, and as he was after'], problems };
+  return { lines: ['through the eyes: the hero hidden, and as he was after'], problems };
 }
 
 /** The captions: none changes faster than `CAPTION_EVERY`, each of a clip's sentences shows, and the words said are
@@ -402,30 +313,28 @@ async function at(lab: Lab, t: number): Promise<void> {
   await lab.step(READ_FRAMES);
 }
 
-/** The cuts pictured (a tour begun): each at the end of its drift (its second view), its subject in the frame, nothing near
- *  black out of doors; the rooms' are read apart (`insideRooms`). */
+/** Picture each landmark during the line that introduces it. */
 async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pictured[] }> {
   const problems: string[] = [];
   const lines: string[] = [];
   const moments: Pictured[] = [];
-  const runs = buildCuts();
-  for (let i = 0; i < runs.length; i++) {
-    const run = runs[i];
-    if (run.room) continue;
-    const t = Math.min(run.keys[run.keys.length - 1].t, run.to - 0.1);
-    await at(lab, t);
-    const key = run.keys[run.keys.length - 1];
-    const live = run.id === 'close' ? [G.player.pos.x, G.player.pos.y + 1.4, G.player.pos.z] : key.look;
+  const keys = flightKeys();
+  for (const [i, run] of CLIPS.entries()) {
+    const middle = run.start + run.length / 2;
+    const key = keys.filter((k, j) => FLIGHT[j].id === run.id && k.t >= run.start && k.t < run.start + run.length)
+      .sort((a, b) => Math.abs(a.t - middle) - Math.abs(b.t - middle))[0];
+    if (!key) { problems.push(run.id + ': no view during the line'); continue; }
+    await at(lab, key.t);
+    const live = key.look;
     const seen = onScreen(lab, live[0], live[1], live[2]);
     const name = `${String(i + 1).padStart(2, '0')}-${run.id}`;
     if (!seen || Math.abs(seen.x) > FRAMES_SUBJECT || Math.abs(seen.y) > FRAMES_SUBJECT) {
       problems.push(`${name}: no subject in frame (${seen ? `at (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind the camera'})`);
     }
     if (quick) continue;
-    const moment = await lab.screen(`cut-${name}`, [`${name} at ${tourTime().toFixed(1)} s: "${captionAt(tourTime()).text}"`]);
+    const moment = await lab.screen(`view-${name}`, [`${name} at ${tourTime().toFixed(1)} s: "${captionAt(tourTime()).text}"`]);
     const light = await lightOf(moment.tiles[0].png);
-    // (the hall's inside is lit by its torches alone, as a room is)
-    if (light.mean < (run.stand ? HALL_DARK_MEAN : DARK_MEAN) || light.black > (run.stand ? HALL_BLACK_SHARE : BLACK_SHARE)) {
+    if (light.mean < DARK_MEAN || light.black > BLACK_SHARE) {
       problems.push(`${name}: near black (mean ${light.mean.toFixed(0)}, ${(light.black * 100).toFixed(0)}% under 10)`);
     }
     lines.push(`${name.padEnd(14)} subject at ${seen ? `(${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind'}, light ${light.mean.toFixed(0)}`);
@@ -434,67 +343,6 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     setGrassFarSeen(false);
     moments.push(await lab.screen(`saving-${name}`, [`${name}: the level\'s own grass reach, as it was`]));
     setGrassFarSeen(true);
-  }
-  if (!quick) {
-    const shop = runs.find((run) => run.room === 'merchant')!;
-    await at(lab, shop.from);
-    const shopCut = await lab.screen('shop-cut', ['Direct cut to Odo']);
-    const dim = await lightOf(shopCut.tiles[0].png);
-    if (dim.mean < ROOM_DARK_MEAN || dim.black > ROOM_BLACK_SHARE) problems.push(`Odo's cut is dark (mean ${dim.mean.toFixed(1)})`);
-    moments.push(shopCut);
-    // The take says "and the Mage" from 18.99 to 19.98 s.
-    const hall = CLIPS.find((c) => c.id === 'hall')!;
-    await at(lab, hall.start + 0.5);
-    const end = hall.start + hall.length;
-    for (const [name, t] of [['mage-said', 19.5], ['mage-end', end], ['mage-after', end + TOUR.lineClear]] as const) {
-      await at(lab, t);
-      checkRow(lab, problems);
-      const room = G.arena.room ?? 'none';
-      const moment = await lab.screen(name, [`${name} at ${t.toFixed(2)} s (cut ${cutAt(t)?.id}, room ${room}, hero shown ${G.player.obj.visible}): "${captionAt(t).text}"`]);
-      if (cutAt(t)?.id !== 'hall') problems.push(`${name}: the camera is on the ${cutAt(t)?.id} cut, not the hall's`);
-      moments.push(moment);
-    }
-  }
-  return { lines, problems, moments };
-}
-
-/** Each cut into a room (a tour begun): the hero is in that room at both ends of it and out of it after, the camera inside
- *  the room's floor and its ceiling (the walls it would stand outside are cut away), the subject its key looks at in the
- *  frame, nothing near black. */
-async function insideRooms(lab: Lab, quick: boolean): Promise<Found & { moments: Pictured[] }> {
-  const problems: string[] = [];
-  const lines: string[] = [];
-  const moments: Pictured[] = [];
-  const roomCuts = buildCuts().filter((run) => run.room);
-  for (const scene of roomCuts) {
-    const bounds = sceneBounds(scene.room!);
-    const order = roomCuts.indexOf(scene) + 1;
-    for (const [name, t, key] of [['start', scene.from + 0.45, scene.keys[0]], ['end', scene.to - 0.1, scene.keys[scene.keys.length - 1]]] as const) {
-      await at(lab, t);
-      await lab.step(40);
-      const where = `${order}. ${scene.id} (${scene.room}) ${name}`;
-      if (G.arena.room !== scene.room) {
-        problems.push(`${where}: not in the ${scene.room} room (in ${G.arena.room ?? 'the village'})`);
-        continue;
-      }
-      const eye = G.camera.position;
-      const out = Math.max(bounds.x0 - eye.x, eye.x - bounds.x1, eye.y - bounds.high, 0, bounds.z0 - eye.z, eye.z - bounds.z1);
-      if (out > 0) problems.push(`${where}: the camera stands ${out.toFixed(2)} m outside the room`);
-      const seen = onScreen(lab, key.look[0], key.look[1], key.look[2]);
-      if (!seen || Math.abs(seen.x) > FRAMES_SUBJECT || Math.abs(seen.y) > FRAMES_SUBJECT) {
-        problems.push(`${where}: its subject is not in the frame`);
-      }
-      if (quick) continue;
-      const moment = await lab.screen(`inside-${String(order).padStart(2, '0')}-${scene.room}-${name}`, [`inside ${scene.room} at ${t.toFixed(1)} s`]);
-      const light = await lightOf(moment.tiles[0].png);
-      if (light.mean < ROOM_DARK_MEAN || light.black > ROOM_BLACK_SHARE) problems.push(`${where}: near black (mean ${light.mean.toFixed(0)})`);
-      lines.push(`inside ${scene.room} ${name}: light ${light.mean.toFixed(0)}, subject at (${seen ? seen.x.toFixed(2) + ', ' + seen.y.toFixed(2) : 'behind'})`);
-      moments.push(moment);
-    }
-    // (out of the room after its cut, where the next cut is not in a room itself)
-    await at(lab, scene.to + 0.4);
-    await lab.step(40);
-    if (!cutAt(scene.to + 0.4)?.room && G.arena.room) problems.push(`${order}. ${scene.id}: still in the ${G.arena.room} room after its cut`);
   }
   return { lines, problems, moments };
 }
@@ -514,13 +362,12 @@ async function fits(lab: Lab): Promise<Found> {
 }
 
 /** The tour played on the fixed clock a frame at a time (30 a second), the camera read at every one: from the game's own view
- *  before it begins, through every cut and the title's hold, to the game's view after it ends. Held to `FLIGHT_LIMITS` for
+ *  before it begins, through every cue and the title's hold, to the game's view after it ends. Held to `FLIGHT_LIMITS` for
  *  each shot, including its first and last frames. `plant` turns the view 25 degrees for one frame in the middle (the canary's snap). */
 async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promise<Found & { moments: Pictured[] }> {
   const samples: FlightSample[] = [];
   const moments: Pictured[] = [];
-  // A warm room flag alone need not mean the room's characters are built.
-  const cold = !isWarm('rooms') || !isWarm('heroes') || CUTS.some((cut) => cut.room && !folkSeated(cut.room));
+  const cold = !isWarm('rooms') || !isWarm('heroes');
   const framesMs = new Map<string, number>();
   const slowAt = new Map<string, string>();
   let lastWords = '';
@@ -529,7 +376,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   const allFrames: number[] = [];
   const heroSeen: string[] = [];
   const heroWasShown = G.player.obj.visible;
-  const stopOf = (t: number): string => cutAt(t)?.id ?? 'the title';
+  const stopOf = (t: number): string => CLIPS.findLast(c => c.start <= t)?.id ?? 'open';
   const coldProblems: string[] = [];
   const entered = new Set<string>();
   let morning = false, evening = false;
@@ -538,8 +385,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     G.camera.updateMatrixWorld();
     G.camera.getWorldDirection(dir);
     const sample: FlightSample = { t, pos: [G.camera.position.x, G.camera.position.y, G.camera.position.z],
-      dir: [dir.x, dir.y, dir.z], fov: G.camera.fov, stop,
-      cut: t > 0 && (cutAt(t)?.from ?? 0) > (samples.at(-1)?.t ?? 0) };
+      dir: [dir.x, dir.y, dir.z], fov: G.camera.fov, stop };
     samples.push(sample);
     return sample;
   };
@@ -548,19 +394,6 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   await lab.step(READ_FRAMES);
   take(-SAMPLE, 'in');
   if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['the tour would not begin for the flight'], moments };
-  // (cold, the tour readies its rooms and heroes under the loading bar and begins once they are: its frames are counted apart)
-  let readying = 0;
-  const readyFrom = window.__labClock.realNow();
-  for (let i = 0; i < 6000 && !tourOn(); i++) {
-    const began = window.__labClock.realNow();
-    await lab.step(1);
-    await window.__labClock.realFrame();
-    readying = Math.max(readying, window.__labClock.realNow() - began);
-    // (the view the tour begins from is the last one before it: the game's camera moves a little while the bar is up)
-    if (!tourOn()) { samples.length = 0; take(-SAMPLE, 'in'); }
-  }
-  if (!tourOn()) return { lines: [], problems: ['the tour never began after readying'], moments };
-  const readyMs = window.__labClock.realNow() - readyFrom;
   // The manual clock starts after presentation just as playback does. Keep the first draw timed separately.
   const opening = window.__labClock.realNow();
   await lab.step(1);
@@ -568,17 +401,13 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   const openingMs = window.__labClock.realNow() - opening;
   if (tourTime() !== 0) coldProblems.push('The tour moved before presenting its opening view');
   take(0, 'in');
-  const runs = buildCuts();
   const label = (t: number): string => {
-    const run = cutAt(t);
     const glides = tourGlides();
     if (t < glides.in) return 'glide-in';
     if (t > TOUR_LENGTH + TOUR.endHold - glides.out) return 'glide-out';
-    return run ? String(runs.findIndex((r) => r.from === run.from) + 1).padStart(2, '0') + '-' + run.id + (run.room ? '/' + run.room : '') : 'in';
+    return stopOf(t);
   };
   const middle = Math.floor(TOUR_LENGTH / 2);
-  const roomCuts = runs.filter((r) => r.room);
-  const pictured = new Set<string>();
   let steps = 0;
   let before = window.__labClock.realNow();
   while (tourOn() && steps++ < 4000) {
@@ -587,14 +416,13 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     if (cold) await window.__labClock.realFrame();
     if (!tourOn()) break;
     const t = tourTime();
-    const here = cutAt(t);
-    if (here?.id === 'open' && G.arena.village.night < 0.05) morning = true;
-    if (here?.id === 'campfire' && G.arena.village.night > 0.9 && G.arena.village.lanterns.length) evening = true;
+    const here = stopOf(t);
+    if (here === 'open' && G.arena.village.night < 0.05) morning = true;
+    if (here === 'campfire' && G.arena.village.night > 0.9 && G.arena.village.lanterns.length) evening = true;
     // The canary puts the player's live body in the shot.
     if (plant === 'seen') G.player.show(true);
     if (G.player.obj.visible) heroSeen.push(`${stopOf(t)} at ${t.toFixed(1)} s`);
-    // (the hitch canary: a task of 150 ms in the first room cut's frames)
-    if (plant === 'hitch' && roomCuts[0] && here?.from === roomCuts[0].from && t > roomCuts[0].from + 1) {
+    if (plant === 'hitch' && here === 'home') {
       plant = false;
       const until = window.__labClock.realNow() + 150;
       while (window.__labClock.realNow() < until) { /* a long task */ }
@@ -612,24 +440,6 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
 
     before = now;
     if (G.arena.room) entered.add(G.arena.room);
-    // The first clear frame, before a late furnishing could slip in.
-    if (plant === false && here?.room && !pictured.has(here.room)) {
-      pictured.add(here.room);
-      if (here.room === 'library' && !scholarTalk.talking) coldProblems.push('Hollis did not look up');
-      if (here.room === 'tavern' && !keeperTalk.talking) coldProblems.push('Bertram was not called to the bar');
-      const moment = await lab.screen(`cold-${here.room}-${here.id}`, [`${here.id} in the ${here.room}, cold, at ${t.toFixed(1)} s (in the room: ${G.arena.room === here.room})`]);
-      moments.push(moment);
-      if (G.arena.room !== here.room) coldProblems.push(`${here.room} missing on the first frame of its cut`);
-      else {
-        const light = await lightOf(moment.tiles[0].png);
-        if (light.mean < ROOM_DARK_MEAN || light.black > ROOM_BLACK_SHARE) coldProblems.push(`the ${here.room} cut shows a near black frame (mean ${light.mean.toFixed(0)})`);
-      }
-      before = window.__labClock.realNow();
-    }
-    if (here?.stand && !pictured.has('hall')) {
-      pictured.add('hall');
-      checkRow(lab, coldProblems);
-    }
     const sample = take(t, stop);
     if (plant === 'snap' && Math.abs(t - middle) < SAMPLE / 2) {
       const turn = 25 * Math.PI / 180;
@@ -638,18 +448,17 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   }
   for (let i = 0; i < 6; i++) { await lab.step(1); take(TOUR_LENGTH + TOUR.endHold + i * SAMPLE, 'out'); }
   const readings = readFlight(samples, SAMPLE);
-  const lines = [`booted ${cold ? 'cold, readied in ' + readyMs.toFixed(0) + ' ms of frames at most ' + readying.toFixed(0) + ' ms under the bar' : 'warm'}: rooms entered ${[...entered].join(', ') || 'none'} of ${roomCuts.map((r) => r.room).join(', ')}`,
+  const lines = [`booted ${cold ? 'cold' : 'warm'}, rooms entered: ${[...entered].join(', ') || 'none'}`,
     `opening frame before narration: ${openingMs.toFixed(0)} ms`,
     `frames a caption changed in: ${captionFrames.length}, ${Math.max(0, ...captionFrames).toFixed(0)} ms at most (the others ${Math.max(0, ...otherFrames).toFixed(0)}, the usual ${median(otherFrames).toFixed(0)})`,
-    'frames (worst of each cut, ms): ' + [...framesMs].sort().map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '),
-    'flight (worst per cut: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
+    'frames (worst of each cue, ms): ' + [...framesMs].sort().map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '),
+    'flight (worst per cue: view turn deg/s, its change deg/s^2, jerk deg/s^3, camera m/s, lens deg/s; limits '
     + Object.values(FLIGHT_LIMITS).join('/') + ')'];
   for (const [stop, r] of [...readings].sort((a, b) => a[0].localeCompare(b[0]))) {
     lines.push(`  ${stop.padEnd(16)} ${r.turn.toFixed(1).padStart(6)} ${r.accel.toFixed(0).padStart(6)} ${r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
   }
   const problems = flightProblems(readings).concat(coldProblems);
   if (!morning || !evening || tourHour(HOUR) !== HOUR) problems.push('Missing daylight, evening lanterns or clock restoration');
-  if (scholarTalk.talking || keeperTalk.talking) problems.push('A greeting outlived the tour');
   if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
   if (heroSeen.length) problems.push(`the hero's own model was shown at ${heroSeen.length} frames (${heroSeen[0]})`);
   if (!G.player.obj.visible && heroWasShown) problems.push('the hero was not shown again after the tour');
@@ -657,7 +466,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
   const slowest = Math.max(FRAME_MOST_MS, usual * 4);
   for (const [stop, ms] of framesMs) if (ms > slowest) problems.push(`${stop}: a frame of ${ms.toFixed(0)} ms ${slowAt.get(stop)} (most ${slowest.toFixed(0)}, the usual ${usual.toFixed(0)})`);
-  for (const run of roomCuts) if (!entered.has(run.room!)) problems.push(`the ${run.room} cut never showed its room`);
+  if (entered.size) problems.push('The flight entered a separate room');
   return { lines, problems, moments };
 }
 
@@ -755,7 +564,7 @@ async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false
   if (document.body.classList.contains('tour')) problems.push(`${where}: the page is still hiding its panels`);
   if (!grassBefore) problems.push(`${where}: the grass saving was not lifted for the flight`);
   if (grassFarSeen()) problems.push(`${where}: the grass saving was left lifted after the tour`);
-  if (G.arena.village.night > 0.01 || scholarTalk.talking || keeperTalk.talking) problems.push(`${where}: lighting or greeting left active`);
+  if (G.arena.village.night > 0.01) problems.push(`${where}: lighting left active`);
   if (G.menuOpen !== before.menu) problems.push(`${where}: the game's menu state changed`);
   if (G.player.pos.distanceTo(before.hero) > 0.01) problems.push(`${where}: the hero moved ${G.player.pos.distanceTo(before.hero).toFixed(2)} m`);
   await lab.step(30);
@@ -858,7 +667,7 @@ async function programs(lab: Lab): Promise<Found> {
   const compiled = programsCompiledInGame();
   const late = PIPELINES.late;
   startTour({ silent: true, manual: true });
-  for (const run of buildCuts()) await at(lab, run.from + 0.5);
+  for (const key of flightKeys()) await at(lab, key.t);
   await at(lab, TOUR_LENGTH);
   skipTour();
   await lab.step(READ_FRAMES);
@@ -928,22 +737,12 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   // (a check with its canary planted must see the fault: each its own line)
   const canaries: { name: string; ran: () => Promise<Found> | Found }[] = [
     { name: 'a whip in the path', ran: () => smooth(true) },
-    { name: 'a clip two seconds behind its camera', ran: () => arrivals(2) },
-    { name: 'a line cut off by the next shot', ran: () => cues(0.3) },
-    { name: 'the hero standing in the village in a cut', ran: async () => { const found = await flight(lab, 'seen'); await lab.step(READ_FRAMES); return found; } },
+    { name: 'late arrival at the landmarks', ran: () => spokenCues(4) },
+    { name: 'the hero standing in the village in flight', ran: async () => { const found = await flight(lab, 'seen'); await lab.step(READ_FRAMES); return found; } },
     { name: 'a cut in speech', ran: () => clipsRead(0.21) },
     { name: 'a snap in the view', ran: async () => { const found = await flight(lab, 'snap'); await lab.step(READ_FRAMES); return found; } },
-    { name: 'a 150 ms task in a cut into a room', ran: async () => { const found = await flight(lab, 'hitch'); await lab.step(READ_FRAMES); return found; } },
+    { name: 'a 150 ms task over the Homestead', ran: async () => { const found = await flight(lab, 'hitch'); await lab.step(READ_FRAMES); return found; } },
     { name: 'the grass saving left lifted after a skip', ran: () => skipAt(lab, 8, false, true) },
-    { name: 'a tour that stays outside', ran: async () => {
-      holdRoomsOut(true);
-      startTour({ silent: true, manual: true });
-      const found = await insideRooms(lab, true);
-      skipTour();
-      holdRoomsOut(false);
-      await lab.step(READ_FRAMES);
-      return found;
-    } },
   ];
   if (options.canary) {
     for (const canary of canaries) {
@@ -953,6 +752,8 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     }
     return { text: lines.join('\n'), problems };
   }
+  // Fly and measure the regular route. The lab boots with reduced motion enabled.
+  await lab.reduceMotion(false);
   const flown = await flight(lab, false);
   take(flown);
   moments.push(...flown.moments);
@@ -962,32 +763,26 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(await narration(lab, moments, !!options.quick));
   take(smooth(false));
   take(clearance());
-  take(arrivals(0));
-  take(cues(0));
-  take(spokenShots());
+  take(spokenCues());
   take(await throughTheEyes(lab));
   take(captions());
   if (!startTour({ silent: true, manual: true })) problems.push('the tour would not begin in the village');
   else {
-    // (the tour asks for the rooms and the heroes as it begins; a cut waits for them, so the check does)
-    for (let i = 0; i < 300 && !(isWarm('rooms') && isWarm('heroes')); i++) await lab.step(10);
-    if (!isWarm('heroes') || !isWarm('rooms')) problems.push('the rooms or the heroes never warmed after the tour asked');
     const shown = await pictures(lab, !!options.quick);
     take(shown);
     moments.push(...shown.moments);
-    const rooms = await insideRooms(lab, !!options.quick);
-    take(rooms);
-    moments.push(...rooms.moments);
     take(await fits(lab));
-    // The ordinary lab boot disables the wind. Check that path before replaying with motion enabled.
+    await lab.reduceMotion(true);
+    take(smooth(false));
+    take(clearance());
+    // Check the reduced-motion title before replaying with motion enabled.
     await at(lab, TOUR_LENGTH + TOUR.windAfter + 1.2);
     if (seenOf(document.querySelector('#tour .tour-title')!)) problems.push('The reduced-motion title stayed up');
     skipTour();
     await lab.step(READ_FRAMES);
     await closingWind(lab, !!options.quick, problems, lines, moments);
   }
-  for (const when of [0, 8, ...buildCuts().filter(c => c.room === 'library' || c.id === 'campfire').map(c => c.from + 0.5),
-    TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
+  for (const when of [0, 8, 15, 26, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
   take(await firstVisit(lab));
   take(await programs(lab));
   return { text: lines.join('\n'), problems, moments };

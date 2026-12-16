@@ -12,7 +12,7 @@ import { saveSlot } from '../loot/saveSlots';
 import { clearEnemies } from '../entities/enemy';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
-import { flash, flashFree, release, type LightSlot } from '../fx/lights';
+import { flash, release, type LightSlot } from '../fx/lights';
 import { particles } from '../fx/particles';
 import { stageCamera, type Shot } from '../core/renderer';
 import { TAU } from '../util';
@@ -190,35 +190,12 @@ function holdStill(p: Player, held: boolean): void {
 /** those standing whose plinth he can't see now, left out of the frame (`showStanding`) */
 const unseen = new Set<Player>();
 
-// The tour looks from its own camera. Stand the complete row during the exterior shot, including the
-// hall copy in the player's own gear, without moving the actual player or using his first-person model.
-let tourRow = false;
-const tourLights: LightSlot[] = [];
-export function showTourRow(on: boolean): void {
-  if (on === tourRow) return;
-  tourRow = on;
-  if (!on) {
-    for (const light of tourLights) release(light);
-    tourLights.length = 0;
-    standDown();
-    return;
-  }
-  standHeroes(true, 0);
-  // A gentler version of the selection light on each plinth. The braziers alone backlight the faces.
-  for (const dx of HALL.plinths) {
-    const x = TERRACE.x + dx, z = HALL.plinthZ;
-    const slot = flashFree({ ...KEY, intensity: 7, distance: 4.5, hold: Infinity,
-      pos: { x: x + KEY.side, y: groundHeight(x, z) + KEY.up, z: z + KEY.ahead } });
-    if (slot) tourLights.push(slot);
-  }
-}
-
 /** Each of those standing shown only while `seen` says he sees the hero's place (x, z): one in the fog of what
  *  he can't see is not drawn, nor his halo (from play, with one plinth seen through the door and all three
  *  heroes shown: "he should not see another character model if its in fog of war"). */
 export function showStanding(seen: (x: number, z: number) => boolean): void {
   for (const p of standing) {
-    const hidden = !tourRow && !seen(p.obj.position.x, p.obj.position.z);
+    const hidden = !seen(p.obj.position.x, p.obj.position.z);
     if (hidden === unseen.has(p)) continue;
     if (hidden) unseen.add(p);
     else unseen.delete(p);
@@ -300,8 +277,7 @@ function standInHall(slot: HallSlot): void {
  *  frame (`npm run lab -- perf --village --at=-0.6,7.2 --facing 180 --view third`). */
 export function standHeroes(on: boolean, dt: number, still = false): void {
   if (hallOpen() || loadingRow || leaving.length) return;
-  if (tourRow) still = false;
-  const want = tourRow ? CLASS_IDS : on ? CLASS_IDS.filter((id) => id !== G.profile.classId) : [];
+  const want = on ? CLASS_IDS.filter((id) => id !== G.profile.classId) : [];
   // (those built so far kept while they're the ones wanted: the row is built a hero a frame)
   if (standing.length > want.length || standing.some((p, i) => p.cls.id !== want[i])) {
     standDown();
@@ -494,11 +470,6 @@ export async function buildHallAhead(step: () => Promise<void>, ms?: SliceMs, pr
 function shownInGear(id: string, profile: Profile): boolean {
   const shown = kept.get(id);
   return shown?.gear === gearOf(profile) && inItsLook(shown.player, profile);
-}
-
-/** The tour needs a display copy of every class in its current gear, including the active hero. */
-export function tourRowReady(): boolean {
-  return CLASS_IDS.every(id => shownInGear(id, profileOf(id)));
 }
 
 function prepared({ id, profile }: HallSlot): boolean {

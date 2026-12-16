@@ -1,7 +1,4 @@
-// The village tour's camera as it is drawn: one sample a frame on the fixed clock (its place, where it looks, its lens, where
-// the shot begins), and what they say of the motion: how fast the view turns, how fast that changes, how fast that
-// changes in turn (jerk), how fast the camera travels and its lens changes. Only the pair of frames straddling an authored cut
-// is left out. A jump anywhere else shows as a spike. Pure: no game state.
+// Read every frame, including the joins between spoken stops. A cut anywhere is a fault.
 
 /** One frame of the camera. */
 export interface FlightSample {
@@ -12,8 +9,6 @@ export interface FlightSample {
   dir: [number, number, number];
   /** the vertical lens (degrees) */
   fov: number;
-  /** first frame after an authored cut */
-  cut: boolean;
   /** which stop's time this is */
   stop: string;
 }
@@ -54,10 +49,9 @@ export function readFlight(samples: readonly FlightSample[], dt: number): Map<st
     }
     return found;
   };
-  const turns: (number | null)[] = [];
+  const turns: number[] = [];
   for (let i = 0; i + 1 < samples.length; i++) {
     const a = samples[i], b = samples[i + 1];
-    if (b.cut) { turns.push(null); continue; }
     const turn = between(a.dir, b.dir) / dt;
     turns.push(turn);
     const speed = Math.hypot(b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]) / dt;
@@ -69,17 +63,15 @@ export function readFlight(samples: readonly FlightSample[], dt: number): Map<st
       r.lens = Math.max(r.lens, lens);
     }
   }
-  const accels: (number | null)[] = [];
+  const accels: number[] = [];
   for (let i = 0; i + 1 < turns.length; i++) {
     const a = turns[i], b = turns[i + 1];
-    if (a === null || b === null) { accels.push(null); continue; }
     const accel = Math.abs(b - a) / dt;
     accels.push(accel);
     for (const key of [samples[i + 2].stop, 'all']) reading(key).accel = Math.max(reading(key).accel, accel);
   }
   for (let i = 0; i + 1 < accels.length; i++) {
     const a = accels[i], b = accels[i + 1];
-    if (a === null || b === null) continue;
     const jerk = Math.abs(b - a) / dt;
     for (const key of [samples[i + 3].stop, 'all']) {
       const r = reading(key);

@@ -8,7 +8,7 @@ export interface TourLine { id: TourStopId; text: string }
 export const TOUR_SCRIPT: readonly TourLine[] = [
   { id: 'open', text: "Welcome to Wardenhollow. It's peaceful here... for the most part." },
   { id: 'home', text: 'This is your home. Keep your gear in the stash, and decorate it however you like.' },
-  { id: 'hall', text: 'Next, the hall of heroes. Three to choose from: the Warrior, the Archer, and the Mage.' },
+  { id: 'hall', text: 'Next, the hall of heroes. Three to choose from.' },
   { id: 'villagers', text: 'Explore the village. There are plenty of villagers to talk to, and they might help you along the way.' },
   { id: 'campfire', text: 'Play with your friends at the campfire.' },
   { id: 'yard', text: 'And train in the training yard.' },
