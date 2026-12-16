@@ -228,7 +228,7 @@ let turning: { x: number; y: number } | null = null;
 
 /** The camera on the board as the view has it (`cut`: at once). It goes there
  *  round the board in one eased move from where it is (./chessShot.ts `glideCamera`). */
-function aim(cut = false, path?: 'down' | 'up'): void {
+function aim(cut = false, path?: 'down' | 'up' | 'emote'): void {
   if (!chessOpen()) return;
   aimedSide = viewSide(chessMatch());
   const side = view === 'room' && chessMatch()?.visitor ? 'b' : aimedSide;
@@ -260,7 +260,8 @@ function makeSmall(on: boolean): void {
 }
 
 /** Re-select a preset to reset its angle and zoom. Replies never select a camera. */
-function setView(v: ChessView, quiet = false): void {
+function setView(v: ChessView, source: 'manual' | 'auto' | 'emote' = 'manual'): void {
+  const quiet = source !== 'manual';
   if (!quiet) beforeReaction = null;
   if (v === view && (quiet || v === 'free')) return;
   if (!quiet) sfx.click();
@@ -272,7 +273,8 @@ function setView(v: ChessView, quiet = false): void {
   free = null;
   viewBefore = view;
   view = v;
-  aim(false, v === 'side' && viewBefore === 'top' ? 'down' : v === 'top' && viewBefore === 'side' ? 'up' : undefined);
+  aim(false, source === 'emote' ? 'emote' :
+    v === 'side' && viewBefore === 'top' ? 'down' : v === 'top' && viewBefore === 'side' ? 'up' : undefined);
 }
 
 /** A seated hero has put away his staff. Keep him whole in every outside view.
@@ -1335,7 +1337,7 @@ function keepSat(m: Match | null): void {
     const spot = chessSpot(mySide(m));
     if (spot) {
       satFor = m.id;
-      if (viewMode() === 'first') setView('seat', true);
+      if (viewMode() === 'first') setView('seat', 'auto');
       G.player.walkTo = null;
       G.player.sitting.takeSeat(G.player, spot);
       releaseHands();
@@ -1576,11 +1578,10 @@ screen({
   init() {
     reactions = chessEmotes(
       () => G.player.sitting.sat && !G.player.casting && !promoting && !holdingPiece() && !heroReach?.busy,
+      () => view !== 'free' && view !== 'room' && !reduced(),
       () => {
-        // Preview a deliberately chosen gesture. Never override manual camera input.
-        if (view === 'free' || view === 'room') return;
         beforeReaction = view;
-        setView('room', true);
+        setView('room', 'emote');
       },
     );
     drawChess();
@@ -1651,11 +1652,12 @@ screen({
     if (prizeWaiting && chessOpen()) { showPrize(prizeWaiting); prizeWaiting = null; }
     keepSat(m);
     if (chessOpen()) {
-      reactions.update(m?.phase === 'playing' && !m.game.ending && !m.draw && !resignAsked);
-      if (beforeReaction && !emotePlaying()) {
+      reactions.update(m?.phase === 'playing' && !m.game.ending && !m.draw && !resignAsked,
+        !!beforeReaction && cameraGliding(performance.now()));
+      if (beforeReaction && !reactions.pending && !emotePlaying()) {
         const previousView = beforeReaction;
         beforeReaction = null;
-        setView(previousView, true);
+        setView(previousView, 'emote');
       }
     }
     // (aimed again when the side it's taken from changes: a game begun as black, or the stools taken by others. The room's

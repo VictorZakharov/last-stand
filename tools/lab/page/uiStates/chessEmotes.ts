@@ -1,9 +1,10 @@
-// Test a real piece grip and both rows of seated reactions. Film the second row at 960×540.
+// Test a real piece grip and both camera behaviours. Film one of each at 960×540.
 import { G } from '../../../../src/state';
 import { Quat, Vec3 } from '../../../../src/engine/api/index.ts';
 import { emotePlaying } from '../../../../src/game/emotes';
 import { chessMatch } from '../../../../src/net/chessMatch';
 import { piecesMoving } from '../../../../src/world/chessTable';
+import { cameraGliding } from '../../../../src/ui/screens/chess/chessShot';
 import { boxOf, type Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { screenShown, SCREEN_CANARY } from '../uiScreens';
@@ -36,6 +37,7 @@ const STATE: Steps = {
       }
     };
     await tapX(true);
+    if (el('#ch-preview-title').textContent?.includes('Room')) throw new Error('Reduced motion offered a camera move');
     await tapX(false);
     await lab.clickOn(el('.ch-min'));
     await lab.step(20);
@@ -72,7 +74,9 @@ const STATE: Steps = {
     await lab.reduceMotion(false);
     const joints = G.player.model.joints!;
     for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
-      recording = film && ['think', 'nod', 'shake'].includes(id);
+      const preview = ['wave', 'cheer', 'clap'].includes(id);
+      recording = film && ['clap', 'think'].includes(id);
+      const seat = G.camera.position.clone(), facing = G.camera.quaternion.clone();
       if (id === 'wave') {
         await lab.step(24, () => ({ keys: ['x'] }));
         const b = boxOf(el('[data-emote="wave"]'));
@@ -86,6 +90,8 @@ const STATE: Steps = {
         await lab.clickOn(button);
         if (!recording) await lab.step(21);
         if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
+        if (!el('#ch-preview-title').textContent?.includes('Room') ||
+            !el('.ch-reactions [data-emote="think"]')) throw new Error('Missing camera groups');
         for (let i = 0; i < (recording ? 14 : 9); i++) {
           await record();
           await lab.step(4);
@@ -98,8 +104,14 @@ const STATE: Steps = {
       let min = Infinity, max = -Infinity;
       const gaze = new Quat(), current = new Quat();
       let held = 0;
-      for (let i = 0; i < 72; i++) {
+      for (let i = 0; i < (preview ? 100 : 65); i++) {
         await lab.step(4);
+        const gliding = cameraGliding(performance.now());
+        if (!preview && (gliding || G.camera.position.distanceTo(seat) > .001 || G.camera.quaternion.angleTo(facing) > .001)) {
+          throw new Error(id + ' moved the camera');
+        }
+        if (preview && i === 16 && !gliding) throw new Error(id + ' rushed to Room');
+        if (preview && gliding && emotePlaying() === id) throw new Error(id + ' played during travel');
         if (!G.player.sitting.sat || chessMatch()?.game.last) throw new Error(id + ' changed the seat or game');
         const l = joints.handL.getWorldPosition(new Vec3()), r = joints.handR.getWorldPosition(new Vec3());
         const neck = joints.neck.getWorldPosition(new Vec3());
@@ -117,14 +129,16 @@ const STATE: Steps = {
           : id === 'nod' ? max - min > 0.3
           : id === 'shake' ? max - min > 0.85
           : id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
-        if (!seen && i > 17 && pose && emotePlaying() === id && el('[data-view="room"]').classList.contains('on')) {
+        if (!seen && i > 17 && pose && emotePlaying() === id && el(preview ? '[data-view="room"]' : '[data-view="seat"]').classList.contains('on')) {
           seen = true;
           pictures.push(await lab.screenNow('chess-' + id));
         }
         await record();
       }
       if (id === 'think' && held < 35) throw new Error('Think ended before the sustained hold');
-      if (!seen || emotePlaying() || !el('[data-view="seat"]').classList.contains('on')) throw new Error('Missed ' + id + ' or Seat return');
+      if (!seen || emotePlaying() || cameraGliding(performance.now()) || !el('[data-view="seat"]').classList.contains('on')) {
+        throw new Error('Missed ' + id + ' or Seat return');
+      }
     }
     await lab.step(1, () => ({ keys: ['x'] }));
     await lab.step(24);

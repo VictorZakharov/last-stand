@@ -181,8 +181,8 @@ let glideFrom: Pose | null = null, glideTo: Pose | null = null, glideAt = 0, gli
 
 /** The camera set going to `shot` from where `cam` stands now (`cut`: there at once). */
 export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat; fov: number }, now: number, cut: boolean,
-  path?: 'down' | 'up'): void {
-  sidePath = path;
+  path?: 'down' | 'up' | 'emote'): void {
+  sidePath = path === 'emote' ? undefined : path;
   const to = poseFrom(shot.pos, shot.look, shot.fov);
   if (cut) { glideFrom = glideTo = to; glideLong = 0; return; }
   // (from where the camera is, mid-move too: what it looks at taken as far off as the board)
@@ -200,7 +200,8 @@ export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat;
   glideFrom = from;
   glideTo = to;
   glideAt = now;
-  glideLong = LONG.least + (LONG.most - LONG.least) * turn;
+  // A hands-free round trip should feel gentler than a deliberate view change.
+  glideLong = path === 'emote' ? 1.25 + 0.4 * turn : LONG.least + (LONG.most - LONG.least) * turn;
 }
 
 /** Whether the camera is on its way to a shot. */
