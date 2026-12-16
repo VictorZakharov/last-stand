@@ -4,12 +4,25 @@ import { extrude, Outline, Path } from '../engine/api/shapes/index.ts';
 import { bead, cord, group, part, sides, tau, type Paint } from './joineryKit';
 
 export function carve(g: Node, wood: LitMaterial, shape: Outline, depth: number, z = 0, bevel = .005) {
-  const cut = extrude(shape, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2,
-    curveSegments: 8 });
+  const cut = extrude(shape, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3,
+    curveSegments: 14 });
   // Cut across a narrow strip of the oak tile, avoiding repeated seams on one board.
   const uv = cut.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, .44 + uv.getX(i) * .22, uv.getY(i) * .78);
   return part(g, cut, wood, 0, 0, z - depth / 2);
+}
+
+// A chased border follows the cut itself, including the lobes of the pierced work.
+export function outline(g: Node, mat: LitMaterial, path: Path, z: number, r = .005) {
+  const points = path.getPoints(9);
+  // Add straight runs as straight segments, so the spline cannot bulge around a sharp corner.
+  const line: number[][] = [];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / .04);
+    for (let j = 0; j < n; j++) line.push([a.x + (b.x - a.x) * j / n, a.y + (b.y - a.y) * j / n, z]);
+  }
+  cord(g, mat, r, line, true);
 }
 
 export function clover(x: number, y: number, r: number) {
@@ -48,6 +61,16 @@ export function hartRelief(g: Node, m: Paint) {
     .quadraticCurveTo(.185, -.04, .102, -.058).quadraticCurveTo(.005, -.03, -.102, -.061)
     .quadraticCurveTo(-.214, -.052, -.19, .024);
   carve(g, m.oak, body, .022);
+  outline(g, m.bronze, body, .016, .004);
+  const shoulder = bead(g, m.oak, .112, .019, .011, .044);
+  shoulder.scale.set(.87, 1.53, .52);
+  shoulder.rotation.z = -.42;
+  bead(g, m.ebony, .241, .113, .018, .009);
+  cord(g, m.ivory, .004, [[.121, .028, .022], [.166, .081, .022], [.181, .108, .022]]);
+  for (const x of [-.177, -.103, .062, .138]) {
+    const hoof = bead(g, m.ebony, x + .006, -.197, .004, .012);
+    hoof.scale.set(1.41, .65, 1);
+  }
   for (const s of sides) {
     const bough = group(g, s * .224, -.193, 0);
     cord(bough, m.oak, .007, [[0, 0, 0], [s * .025, .081, 0], [s * .02, .177, 0]]);

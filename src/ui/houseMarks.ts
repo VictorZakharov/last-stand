@@ -172,7 +172,7 @@ export function updateHouseMarks(): void {
   }
   updateSealedDoorMark();
   const guide = firstDelivery && (outside() || (sameScene(G.arena.room, 'records') && !villageObject('odoDelivery')!.away?.()))
-    ? outside() ? 'Collect your furniture' : 'Open the crates' : '';
+    ? outside() ? 'Collect your order' : 'Open the crates' : '';
   if (guide !== deliveryText) {
     deliveryText = guide;
     if (guide) {

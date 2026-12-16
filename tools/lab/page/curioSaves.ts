@@ -12,7 +12,7 @@ import { G } from '../../../src/state';
 import { CLASS_IDS, CLASSES } from '../../../src/data/classes/index';
 import { DECOR, DECOR_IDS, SPOT_IDS, type DecorId, type SpotId } from '../../../src/data/decor';
 import {
-  arrangementOf, autoPlaced, buyDecor, keepArrangement, payFor, placed, slotCopies, type Arrangement,
+  arrangementOf, autoPlaced, buyDecor, collectDelivery, keepArrangement, payFor, placed, slotCopies, type Arrangement,
 } from '../../../src/loot/decor';
 import { loadProfile, peekProfile, saveProfile, savedClass } from '../../../src/loot/profile';
 import { forgetSaves } from '../../../src/loot/savesKept';
@@ -166,7 +166,8 @@ class Steps {
 /** Curio `id` bought by the hero in play as the buying card buys it: the least of his gear that pays. */
 function buy(steps: Steps, id: DecorId): void {
   const pay = payFor(G.profile, id).map((item) => item.id);
-  if (!buyDecor(G.profile, id, pay)) throw new Error(`curiosave: ${id} couldn't be bought (${pay.length} pieces)`);
+  if (!buyDecor(G.profile, id, pay, Date.now())) throw new Error(`curiosave: ${id} couldn't be bought (${pay.length} pieces)`);
+  collectDelivery(G.profile, Infinity);
   steps.keep(arrangementOf(G.profile));
 }
 
@@ -327,7 +328,8 @@ export async function curioSaves(lab: Lab, options: CurioSavesOptions): Promise<
   await steps.step(`put away after the other tab`, () => arrange(steps, placed(arrangementOf(G.profile), d, null)));
   await steps.step('bought in another tab of his', () => sameHeroElsewhere(lab, steps, (theirs) => {
     const pay = payFor(theirs, e).map((item) => item.id);
-    if (!buyDecor(theirs, e, pay)) throw new Error('curiosave: the other tab could not buy');
+    if (!buyDecor(theirs, e, pay, Date.now())) throw new Error('curiosave: the other tab could not buy');
+    collectDelivery(theirs, Infinity);
     return arrangementOf(theirs);
   }));
   await steps.step('moved in another tab of his', () => sameHeroElsewhere(lab, steps, (theirs) => {

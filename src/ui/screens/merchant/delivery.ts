@@ -1,4 +1,7 @@
 // Pickup is a use of the physical cases. The catalogue never grants a paid order.
+import { CASE_STEP, pack } from '../../../data/delivery';
+import { DECOR } from '../../../data/decor';
+import { showHomeDecor } from '../../../world/homeDecor';
 import { CATALOGUE } from '../../../data/joinery';
 import { sameScene } from '../../../data/houses';
 import { HOME_DELIVERY } from '../../../data/houses/records';
@@ -6,7 +9,7 @@ import { visiting } from '../../../game/home';
 import { shopNow } from '../../../game/decorShop';
 import { villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
-import { ordersOf, collectFurniture, readyOrders } from '../../../loot/decor';
+import { arrangementOf, collectDelivery, curioOrdersOf, ordersOf, readyOrders, turnsOf } from '../../../loot/decor';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { leaveShipment, openShipment, showShipment, unpacking } from '../../../world/deliveryCases';
@@ -22,32 +25,41 @@ import { chatNote } from '../../../net/chat';
 const atHome = () => !visiting && sameScene(G.arena?.room ?? null, 'records');
 let ready = false, next = Infinity, wasInBattle = false;
 let seen: typeof G.profile.furnitureOrders;
+let trinkets: typeof G.profile.curioOrders;
 let owner: typeof G.profile;
 let slot = -1;
 const announced = new Set<string>();
 function refresh(returned = false): void {
   const now = shopNow(), orders = ordersOf(G.profile);
+  const curios = curioOrdersOf(G.profile);
+  trinkets = G.profile.curioOrders;
   owner = G.profile;
   seen = G.profile.furnitureOrders;
   if (slot !== saveSlot()) {
     slot = saveSlot();
     deliveryNotice('');
   }
-  const due = readyOrders(orders, now), count = due.length;
-  const fresh = due.filter(id => !announced.has(slot + '/' + id + '/' + orders[id]));
+  const due = [
+    ...readyOrders(orders, now).map(id => ({ id, name: CATALOGUE[id].name, key: slot + '/' + id + '/' + orders[id] })),
+    ...Object.entries(curios).filter(([, o]) => o.at && o.at <= now)
+      .map(([key, o]) => ({ id: o.id, name: DECOR[o.id].name, key: slot + '/' + key })),
+  ];
+  const count = due.length, cases = pack(due.map(o => o.id));
+  const fresh = due.filter(o => !announced.has(o.key));
   if (!count) deliveryNotice('');
   if (fresh.length || (returned && count)) {
-    for (const id of fresh) announced.add(slot + '/' + id + '/' + orders[id]);
-    deliveryNotice(count === 1 ? CATALOGUE[due[0]].name : count + ' pieces');
+    for (const order of fresh) announced.add(order.key);
+    deliveryNotice(count === 1 ? due[0].name : count + ' pieces');
   }
-  pointToDelivery(count > 0 && !Object.values(orders).includes(0));
+  const deadlines = [...Object.values(orders), ...Object.values(curios).map(o => o.at)];
+  pointToDelivery(count > 0 && !deadlines.includes(0));
   ready = count > 0;
-  const cases = villageObject('odoDelivery')!;
-  cases.verb = count > 1 ? 'Collect ' + count + ' pieces' : 'Collect furniture';
-  cases.tall = (count >= 3 ? 1.88 : count === 2 ? 1.4 : .85) * HOME_DELIVERY.scale;
-  cases.label = cases.tall + .34;
-  next = Math.min(Infinity, ...Object.values(orders).filter(at => at > now));
-  if (atHome()) showShipment(G.arena.rooms.records, count, !reducedMotion());
+  const object = villageObject('odoDelivery')!;
+  object.verb = count > 1 ? 'Collect ' + count + ' pieces' : cases[0]?.fragile ? 'Collect curio' : 'Collect furniture';
+  object.tall = cases.reduce((h, box) => h + CASE_STEP * box.scale, 0) * HOME_DELIVERY.scale;
+  object.label = object.tall + .34;
+  next = Math.min(Infinity, ...deadlines.filter(at => at > now));
+  if (atHome()) showShipment(G.arena.rooms.records, cases, !reducedMotion());
   else leaveShipment();
 }
 
@@ -65,7 +77,8 @@ screen({
     // A run can outlast the notice. Remind once on return, after any summary closes.
     const returned = wasInBattle && G.mode === 'menu';
     wasInBattle = G.mode === 'run';
-    if (returned || owner !== G.profile || seen !== G.profile.furnitureOrders || shopNow() >= next) refresh(returned);
+    if (returned || owner !== G.profile || seen !== G.profile.furnitureOrders
+      || trinkets !== G.profile.curioOrders || shopNow() >= next) refresh(returned);
     stepDeliveryNotice();
   },
 });
@@ -73,13 +86,16 @@ screen({
 villageUse('delivery', {
   use(o) {
     if (!ready || unpacking || !atHome()) return;
-    const pieces = collectFurniture(G.profile, shopNow());
-    if (pieces.length && !reducedMotion()) openShipment();
+    const { furniture, curios } = collectDelivery(G.profile, shopNow());
+    const names = [...furniture.map(id => CATALOGUE[id].name), ...curios.map(id => DECOR[id].name)];
+    if (names.length && !reducedMotion()) openShipment();
     refresh();
-    if (!pieces.length) return;
+    if (!names.length) return;
+    if (curios.length) showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
     if (reducedMotion()) sfx.loot(2);
-    floatText(o.at[0], 1.6, o.at[1], 'Furniture collected', 'info', 0xffd780);
-    chatNote('Collected ' + pieces.map(id => CATALOGUE[id].name).join(', ') + '. Open Arrange Home → Furnish.');
+    floatText(o.at[0], 1.6, o.at[1], names.length === 1 ? names[0] + ' collected' : 'Delivery collected', 'info', 0xffd780);
+    chatNote('Collected ' + names.join(', ') + '. ' + (curios.length ? 'Arrange curios at the Homestead lectern. ' : '')
+      + (furniture.length ? 'Open Arrange Home → Furnish.' : ''));
   },
   shows: () => false,
 });

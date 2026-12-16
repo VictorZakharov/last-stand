@@ -9,7 +9,7 @@
 // alone: nothing a run reads.
 import { CLASS_IDS } from '../data/classes/index';
 import { furnitureLot } from '../data/furnitureLot';
-import { CATALOGUE, DELIVERY_MS, designs, type Design, type Orders } from '../data/joinery';
+import { CATALOGUE, CURIO_DELIVERY_MS, DELIVERY_MS, designs, type Design, type Orders } from '../data/joinery';
 import type { Layout } from '../data/furniture';
 import { readLayout } from '../game/furniture';
 import {
@@ -245,15 +245,6 @@ export function autoPlaced(ids: readonly DecorId[]): Arrangement {
   return shown;
 }
 
-/** A curio just bought set out (a copy of one owned too): on its own spot, else the first free one, while the cap
- *  allows; else in storage. */
-function setOut(p: Profile, id: DecorId): void {
-  const shown = arrangementOf(p);
-  if (shownCopies(shown, id) >= (slotCopies(p).get(id) ?? 0) || shown.size >= DISPLAY_MOST) return;
-  const spot = !shown.has(DECOR[id].spot) ? DECOR[id].spot : SPOT_IDS.find((s) => !shown.has(s));
-  if (spot) keepArrangement(p, new Map([...shown, [spot, id]]));
-}
-
 /** What `item` is worth toward a curio: its rarity's worth (`CURIO_WORTH`: his trade's up to epic), a tenth more a
  *  level as in his trade (he gives no change). */
 export function curioWorth(item: Item): number {
@@ -297,14 +288,22 @@ export function offerFor(p: Profile, price: number): Item[] {
 /** The worth of `items` to him toward a curio. */
 export const worthOf = (items: readonly Item[]): number => items.reduce((sum, it) => sum + curioWorth(it), 0);
 
-/** Curio `id` bought by `p` with the inventory's pieces `ids`: they leave it for good, the curio is his; saved.
- *  False (nothing changed) when they aren't all in the inventory and his to give, or are worth less than he asks. */
-export function buyDecor(p: Profile, id: DecorId, ids: readonly string[]): boolean {
+// A second copy may be ordered on a later day, even before the first is unpacked.
+export function buyDecor(p: Profile, id: DecorId, ids: readonly string[], now: number): boolean {
   if (DECOR[id].special || !takePayment(p, DECOR[id].price, ids)) return false;
-  p.decor = [...decorOf(p), id];
+  const key = p.classId + '/' + id + '/' + now;
+  p.curioOrders = { ...p.curioOrders, [key]: { id, at: now + CURIO_DELIVERY_MS } };
   saveProfile(p);
-  setOut(p, id);
   return true;
+}
+
+export function curioOrdersOf(p: Profile) {
+  const all: NonNullable<Profile['curioOrders']> = {};
+  for (const hero of slotHeroes(p)) for (const [key, order] of Object.entries(hero.curioOrders ?? {})) {
+    if (!order || !known(order.id) || DECOR[order.id].special || !Number.isSafeInteger(order.at) || order.at < 0) continue;
+    if (!Object.hasOwn(all, key) || order.at < all[key].at) all[key] = order;
+  }
+  return all;
 }
 
 function takePayment(p: Profile, price: number, ids: readonly string[]): boolean {
@@ -341,13 +340,26 @@ export function readyOrders(orders: Orders, now: number): Design[] {
   return designs.filter(id => !!orders[id] && orders[id]! <= now);
 }
 
-export function collectFurniture(p: Profile, now: number): Design[] {
-  const ready = readyOrders(ordersOf(p), now);
-  if (ready.length) {
-    const receipts = { ...p.furnitureOrders };
-    for (const id of ready) receipts[id] = 0;
-    p.furnitureOrders = receipts;
-    saveProfile(p);
+export function collectDelivery(p: Profile, now: number) {
+  const furniture = readyOrders(ordersOf(p), now);
+  const parcels = Object.entries(curioOrdersOf(p)).filter(([, o]) => o.at > 0 && o.at <= now);
+  const curios = parcels.map(([, o]) => o.id);
+  if (furniture.length) {
+    p.furnitureOrders = { ...p.furnitureOrders };
+    for (const id of furniture) p.furnitureOrders[id] = 0;
   }
-  return ready;
+  if (parcels.length) {
+    // Preserve the previous positions and rotations. Set out each new copy only if there is room.
+    const shown = arrangementOf(p), turns = turnsOf(p);
+    p.curioOrders = { ...p.curioOrders };
+    p.decor = [...decorOf(p), ...curios];
+    for (const [key, { id }] of parcels) {
+      p.curioOrders[key] = { id, at: 0 };
+      if (shown.size >= DISPLAY_MOST) continue;
+      const spot = !shown.has(DECOR[id].spot) ? DECOR[id].spot : SPOT_IDS.find(s => !shown.has(s));
+      if (spot) shown.set(spot, id);
+    }
+    keepArrangement(p, shown, turns);
+  } else if (furniture.length) saveProfile(p);
+  return { furniture, curios };
 }

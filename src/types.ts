@@ -392,6 +392,8 @@ export interface Profile {
   /** Odo's curios this hero bought, a copy an entry (data/decor.ts ids; loot/decor.ts): decor in the player's house, no
    *  stat */
   decor?: string[];
+  /** One receipt per copy. A zero deadline records collection by any hero in this slot. */
+  curioOrders?: Record<string, { id: import('./data/decor').DecorId; at: number }>;
   /** where the save slot's curios stand in the player's house (display spot id to curio id, loot/decor.ts), when it
    *  was arranged (ms since the epoch: the slot's newest arrangement among its heroes is the one shown) and its version
    *  (2: the house's; none, the house of records' from before, which stands every piece in storage), and how each

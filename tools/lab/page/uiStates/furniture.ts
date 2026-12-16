@@ -8,20 +8,21 @@ import { exhibitsForGuests, readExhibits, type Outfit } from '../../../../src/ga
 import { basesFor, gearOf, makeItem } from '../../../../src/loot/items';
 import { homeDecor, showHomeDecor } from '../../../../src/world/homeDecor';
 import { deliveryMark, deliveryWanted } from '../../../../src/ui/houseMarks';
+import { spotShot } from '../../../../src/ui/screens/curioSpot/spotShot';
 import { deliveryNoticeShown } from '../../../../src/ui/screens/merchant/deliveryNotice';
 import { unpacking, UNPACK_SECONDS } from '../../../../src/world/deliveryCases';
 import { houseDoor, roomAt } from '../../../../src/data/houses';
 import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/renderer';
 import { furnitureLot, categories } from '../../../../src/data/furnitureLot';
-import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
+import { DECOR, HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
 import { problem } from '../../../../src/game/furniture';
 import { seatSpot } from '../../../../src/world/seats';
 import { guildPieces } from '../../../../src/world/joineryGuild';
 import { CATALOGUE, DELIVERY_MS, FINISHES, designs, type Design } from '../../../../src/data/joinery';
-import { holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
+import { shopShows, holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
 import { ownRecords, writeHome } from '../../../../src/game/rooms';
-import { villageObject } from '../../../../src/game/village';
-import { furnitureOf, ordersOf } from '../../../../src/loot/decor';
+import { objectNear, villageObject } from '../../../../src/game/village';
+import { curioOrdersOf, slotCopies, furnitureOf, ordersOf } from '../../../../src/loot/decor';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
@@ -534,6 +535,89 @@ async function workshop(lab: Lab) {
   stageCamera(null, true);
 }
 
+// Two real purchases, their deadlines advanced only by the shop's held clock.
+async function fragileDelivery(lab: Lab) {
+  const start = shopNow(), p = G.profile;
+  const click = async (selector: string) => {
+    await lab.clickOn(el(selector));
+    await lab.step(6);
+  };
+  const shot = async (name: string) => { pictures.push(await lab.screen('fragile-' + name)); };
+  await click('.db-card[data-design=trestle]');
+  await previewFrame(lab);
+  await click('.db-buy');
+  await click('[data-tab="curios"]');
+  await waitCards(lab);
+  await shot('shop');
+  for (const grand of [true, false]) {
+    const spot = shopShows().findIndex(id => id && !!DECOR[id].grand === grand);
+    const id = shopShows()[spot]!;
+    await click('.db-card[data-spot="' + spot + '"]');
+    await lab.step(10);
+    await shot('order-' + id);
+    await click('.db-buy');
+    if (el('.db-time').textContent !== '2:00' || shopShows()[spot]) throw new Error('Missing curio receipt');
+    await shot('receipt-' + id);
+    await click('.db-back');
+  }
+  await click('.db-list-close');
+  const pending = Object.values(curioOrdersOf(peekProfile(p.classId, saveSlot())!));
+  if (pending.length !== 2 || pending.some(o => o.at !== start + 120000 || slotCopies(p).has(o.id)))
+    throw new Error('Early or missing curio');
+  await goOut(lab);
+  await goInto(lab, 'records');
+  const crates = villageObject('odoDelivery')!;
+  const [x, z] = crates.at;
+  await standAt(lab, x + .27, z + .72, -2.78);
+  const pile = G.arena.rooms.records.group.getObjectByName('Furniture delivery')!;
+  holdShopClock(start + 119999);
+  await lab.step(4);
+  if (pile.visible || !crates.away?.()) throw new Error('Curios ready before two minutes');
+  await lab.reduceMotion(false);
+  const shotAt = (height: number) => stageCamera({ pos: new Vec3(x + 1.56, height + 1.17, z - .79),
+    look: new Vec3(x, height, z), fov: 29 }, true);
+  shotAt(.42);
+  await lab.step(4);
+  holdShopClock(start + 120000);
+  const capture = async (first: number, end: number) => {
+    for (let i = first; i < end; i++) {
+      if (i >= 50) shotAt(.42 - .136 * Math.min(1, (i - 50) / 18));
+      await lab.step(3);
+      pictures.push(await lab.screenNow('unbox-' + String(i).padStart(3, '0')));
+    }
+  };
+  await capture(0, 35);
+  // A staged camera holds the old E target. Let proximity select the new arrival first.
+  stageCamera(null, true);
+  await lab.step(4);
+  shotAt(.42);
+  if (objectNear() !== crates) throw new Error('Expected delivery, near ' + objectNear()?.id + ' instead, at ' + crates.at);
+  const [large, small] = pile.children;
+  if (!large.visible || !small.visible || large.scale.x <= small.scale.x || !deliveryNoticeShown()
+    || ![large, small].every(c => c.getObjectByName('Fragile stamp')?.visible)) throw new Error('Missing fragile cases');
+  await lab.step(1, () => ({ keys: ['e'] }));
+  await lab.step(1);
+  if (!unpacking) throw new Error('E did not open fragile crates at ' + G.player.pos.x + ', ' + G.player.pos.z);
+  await capture(35, 102);
+  if (pile.visible || unpacking || !crates.away?.() || ordersOf(p).trestle !== start + 300000)
+    throw new Error('Wrong delivery collected: ' + [pile.visible, unpacking, crates.away?.(), ordersOf(p).trestle, start]);
+  for (const { id } of pending) {
+    if (slotCopies(p).get(id) !== 1) throw new Error('Wrong copy count for ' + id);
+    const item = homeDecor().find(o => o.id === id && o.shown);
+    if (!item?.spot) throw new Error('Missing display for ' + id);
+    const display = spotShot(item.spot, id, innerWidth / innerHeight, { side: 0, foot: 0 });
+    stageCamera({ ...display, fov: 20 }, true);
+    await lab.step(6);
+    await shot('display-' + id);
+  }
+  stageCamera(null, true);
+  await lab.reduceMotion(true);
+  holdShopClock(start + 300000);
+  await lab.step(5);
+  if (!pile.visible || large.scale.x !== 1 || large.getObjectByName('Fragile stamp')?.visible)
+    throw new Error('Furniture inherited fragile wrapping');
+}
+
 const STATE: Steps = {
   order: 283,
   async open(lab) {
@@ -548,7 +632,7 @@ const STATE: Steps = {
       controls: '#decor-buy .db-card, #decor-buy .db-list-close', least: 3,
     }, canary, lab);
     if (canary || found.problems.length) return found;
-    const profile = G.profile, { furniture, furnitureOrders, inventory } = profile;
+    const profile = G.profile, { furniture, furnitureOrders, inventory, curioOrders, decor, decorShown, odoSold } = profile;
     const click = async (s: string) => { await lab.clickOn(el(s)); await lab.step(4); };
     const fail = (message: string) => found.problems.push(message);
     const saved = () => peekProfile(profile.classId, saveSlot())!;
@@ -562,6 +646,10 @@ const STATE: Steps = {
         fail('Homestead cases, footprint and pickup did not agree');
     };
     try {
+      if (innerWidth === 1152 && innerHeight === 672) {
+        await fragileDelivery(lab);
+        return found;
+      }
       if (innerWidth === 1152 && innerHeight === 648) {
         await workshop(lab);
         return found;
@@ -734,7 +822,7 @@ const STATE: Steps = {
           if (i === 0 || i === 30) holdShopClock(counter + DELIVERY_MS + (i ? 20000 : 0));
           await lab.step(3);
           const crate = stack().getObjectByName('Consignment ' + (i < 30 ? 1 : 2))!;
-          const base = i < 30 ? 0 : .75;
+          const base = i < 30 ? 0 : .65;
           if (i % 30 === 4 && crate.position.y < base + .24) fail('No falling crate');
           if (i % 30 === 26 && Math.abs(crate.position.y - base) > .001) fail('Crate did not settle');
           pictures.push(await lab.screenNow('stack-' + String(i).padStart(2, '0')));
@@ -894,7 +982,7 @@ const STATE: Steps = {
         pictures.push(await lab.screen('furniture-detail'));
       }
     } finally {
-      Object.assign(profile, { furniture, furnitureOrders, inventory });
+      Object.assign(profile, { furniture, furnitureOrders, inventory, curioOrders, decor, decorShown, odoSold });
     }
     return found;
   },

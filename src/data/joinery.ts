@@ -1,6 +1,7 @@
 // Odo commissions one of each design per Homestead. The price is paid in carried gear like a curio.
 import { HOME_LOFT, CURIO_WORTH, type DecorId } from './decor';
 
+export const CURIO_DELIVERY_MS = 2 * 60 * 1000;
 export const DELIVERY_MS = 5 * 60 * 1000;
 export const TABLETOPS = ['Bare', 'Field notes', 'Wildflowers', 'Star dial'] as const;
 export const FINISHES = {

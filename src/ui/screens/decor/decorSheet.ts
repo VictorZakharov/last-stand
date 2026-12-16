@@ -66,13 +66,14 @@ function gem(element: Element, w: number, h: number): Painted {
 /** The page: the countdown over the two views, which lie in one cell, in the page's middle. */
 const FRAMEWORK: Sheet = [
   { at: '.mc-curios', flex: true, box: { direction: 'column', alignItems: 'center' } },
-  { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 660, direction: 'column', gap: 8 },
+  // Fill the shared merchant page when a compact receipt replaces the payment grid.
+  { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 660, direction: 'column', gap: 8, grow: 1 },
     text: { align: 'start' } },
   { at: '.db-furniture .db-box', box: { maxWidth: 910 } },
   { at: '.db-kind', text: { size: 14, color: GOLD, align: 'center', weight: 700 } },
   { at: '.db-furniture .db-list', box: { gap: 10 } },
   { at: '.db-restock', box: { margin: 0 }, text: { size: 16, color: GOLD, align: 'center' } },
-  { at: '.db-views', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
+  { at: '.db-views', flex: true, box: { direction: 'row', alignItems: 'stretch', grow: 1 } },
   { at: '.db-view', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 4 : 8, width: '100%', shrink: 0,
     minWidth: 0 }) },
   { at: '.db-view + .db-view', box: { margin: [0, 0, 0, '-100%'] } },

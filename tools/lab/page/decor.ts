@@ -16,7 +16,7 @@ import {
 } from '../../../src/data/decor';
 import { makeItem } from '../../../src/loot/items';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
-import { curioWorth, decorOf, payFor, worthOf } from '../../../src/loot/decor';
+import { collectDelivery, curioOrdersOf, curioWorth, decorOf, payFor, worthOf } from '../../../src/loot/decor';
 import { CLASSES } from '../../../src/data/classes/index';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
 import { holdShopClock, shopShows } from '../../../src/game/decorShop';
@@ -146,6 +146,7 @@ async function askedOfOdo(lab: Lab, f: Findings, id: DecorId, canary: boolean, b
   }
   f.moments.push(await lab.screen(`decor-look-${id}`, [`A closer look at the ${DECOR[id].name}`]));
   await lab.clickOn(button);
+  const target = G.player.walkTo?.clone();
   if (canary) showCurioCard(0);
   const straight = cardShown() && !talkOpen();
   let frames = 0;
@@ -165,6 +166,8 @@ async function askedOfOdo(lab: Lab, f: Findings, id: DecorId, canary: boolean, b
   f.lines.push(`  replies: ${talk.replies.join(' / ')}`);
   if (straight) f.problems.push('the card opened from the bare stand, not through Odo');
   if (!talk.open) {
+    f.lines.push('Walk from ' + [stood.x, stood.z] + ' to ' + [target?.x, target?.z]
+      + ' ended at ' + [G.player.pos.x, G.player.pos.z] + ', inspection still staged ' + cameraStaged());
     f.problems.push('Talk to Odo opened no conversation');
     return false;
   }
@@ -309,9 +312,10 @@ function inventoryCharged(f: Findings, before: string[], pay: Item[], id: DecorI
   if (paid < DECOR[id].price - 1e-6 || paid - least >= DECOR[id].price - 1e-6) {
     f.problems.push(`${paid} was paid for a price of ${DECOR[id].price}`);
   }
-  if (!decorOf(G.profile).includes(id)) f.problems.push(`the ${id} bought isn't the hero's`);
+  if (decorOf(G.profile).includes(id)) f.problems.push('Curio granted before pickup');
   const saved = loadProfile(G.profile.classId);
-  if (!decorOf(saved).includes(id)) f.problems.push(`the ${id} bought wasn't saved`);
+  if (!Object.values(curioOrdersOf(saved)).some(o => o.id === id && o.at === TODAY + 120000))
+    f.problems.push('The two-minute order was not saved');
   if (saved.inventory.some((it) => gone.includes(it.id))) f.problems.push('the inventory saved still holds what was paid');
 }
 
@@ -388,14 +392,15 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
   await lab.step(SETTLE);
   if (canary) G.profile.inventory.push(...legendaries);
   const saved = loadProfile(G.profile.classId);
+  const pending = Object.values(curioOrdersOf(saved)).some(o => o.id === id && o.at > 0);
   const taken = legendaries.filter((it) => !G.profile.inventory.some((left) => left.id === it.id)
     && !saved.inventory.some((left) => left.id === it.id)).length;
   const kept = commons.filter((it) => G.profile.inventory.some((left) => left.id === it.id)).length;
   f.lines.push(`bought with ${rarity}: ${taken} of ${count * 2} taken, ${kept} of ${beside} commons kept, the ${id} `
-    + `${decorOf(saved).includes(id) ? 'his and saved' : 'not his'}`);
+    + `${pending ? 'ordered' : 'not ordered'}`);
   if (taken !== count * 2) f.problems.push(`the gear paid for a curio wasn't all taken (${taken} of ${count * 2})`);
   if (kept !== beside) f.problems.push(`${beside - kept} commons were taken with the ${rarity}`);
-  if (!decorOf(saved).includes(id)) f.problems.push(`the ${id} bought with ${rarity} isn't his`);
+  if (!pending) f.problems.push('Missing paid order for ' + id);
   await lab.clickOn(card().querySelector<HTMLElement>('.db-close')!);
   await lab.step(SETTLE);
 }
@@ -607,6 +612,7 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await restocked(lab, f, options.canary);
   await rarityPays(lab, f, options.canary);
   if (!options.shop) {
+    collectDelivery(G.profile, Infinity);
     await inTheRecords(lab, f, bought, options.canary);
     await saveSlotsReachable(lab, f, options.canary);
     await homeRead(lab, f, options.canary);

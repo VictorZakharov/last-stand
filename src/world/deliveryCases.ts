@@ -1,6 +1,8 @@
 // A consignment just inside the Homestead. Three sizes share the same reserved floor area.
 // Further orders travel packed together. The pickup prompt gives the exact count.
 import { LitMaterial, Node, Vec3 } from '../engine/api/index.ts';
+import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
+import { CASE_HEIGHT, CASE_STEP, type CaseSize } from '../data/delivery';
 import { HOME_DELIVERY } from '../data/houses/records';
 import { roomAt } from '../data/houses';
 import { AHEAD } from '../engine/pipelinesAside';
@@ -10,8 +12,21 @@ import { lining } from './deliveryLining';
 import { col, particles } from '../fx/particles';
 import { box, drum, keepApart, type Build, type Mats, type Room } from './rooms';
 
-const sizes = [[.96, .72, 1.13, -.035], [.85, .57, .98, .065], [.72, .46, .79, -.08]];
-let present: ((room: Room, count: number, animate: boolean) => void) | undefined;
+function handlingLabel() {
+  const paper = canvasOf(384, 128), pen = ctx2d(paper);
+  pen.fillStyle = '#fff4cd';
+  pen.fillRect(0, 0, 384, 128);
+  pen.strokeStyle = pen.fillStyle = '#921120';
+  pen.lineWidth = 7;
+  pen.strokeRect(7, 7, 370, 114);
+  pen.fillRect(16, 16, 352, 96);
+  pen.fillStyle = '#fff2c4';
+  pen.textAlign = 'center';
+  pen.font = 'bold 76px Georgia';
+  pen.fillText('FRAGILE', 192, 91, 321);
+  return new LitMaterial({ map: textureFromCanvas(paper), roughness: .83 });
+}
+let present: ((room: Room, boxes: CaseSize[], animate: boolean) => void) | undefined;
 let unpack: (() => void) | undefined;
 let cancel: (() => void) | undefined;
 export function leaveShipment() { cancel?.(); }
@@ -23,11 +38,11 @@ const ease = (t: number) => {
 };
 export const UNPACK_SECONDS = 1.54;
 
-export function showShipment(room: Room, count: number, animate: boolean) {
-  present?.(room, count, animate);
+export function showShipment(room: Room, boxes: CaseSize[], animate: boolean) {
+  present?.(room, boxes, animate);
 }
 
-function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, index: number) {
+function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMaterial, wax: LitMaterial, label: LitMaterial, index: number) {
   const x = w / 2, z = d / 2, seam = h - .098, p = paint();
   // The hinge is on the wall side. Keep the boards in case coordinates at rest.
   const hinge = group(c, -x, seam, 0), lid = group(hinge, x, -seam, 0);
@@ -108,10 +123,20 @@ function banded(c: Node, m: Mats, w: number, h: number, d: number, hide: LitMate
   drum(lid, .124, .14, .014, 0, h + .002, 0, m.brass, 32);
   disk(lid, p.compass, 0, h + .017, 0, .119).rotation.x = -Math.PI / 2;
   hoop(lid, 0, h + .019, 0, .124, .005).rotation.x = Math.PI / 2;
+  // The top stamp reads from above, the second one from a walk up to the latches.
+  const stamps = [panel(lid, label, .274, h + .006, 0, .485, .162),
+    panel(c, label, x + .033, seam * .59, 0, .446, .149)];
+  stamps[0].rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  stamps[1].rotation.y = Math.PI / 2;
+  for (const stamp of stamps) {
+    stamp.name = 'Fragile stamp';
+    stamp.visible = false;
+    keepApart(stamp, true);
+  }
   const parcel = lining(c, lid, p, w, d, seam, index);
   // The gift lifts independently of the case, lining, lid and hasps.
   for (const moving of [hinge, parcel, ...clasps]) keepApart(moving, true);
-  return { hinge, parcel, clasps, rest: parcel.position.y };
+  return { hinge, parcel, clasps, stamps, rest: parcel.position.y };
 }
 
 export function deliveryCases({ g, M: m, updaters }: Build) {
@@ -132,22 +157,21 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
   brass.emissive.setHex(0x301801);
   const timber = paint().walnut, oak = paint().oak;
   const wax = new LitMaterial({ color: 0xba1921, roughness: .39 });
-  let top = 0;
-  const cases = sizes.map(([w, h, d, turn], index) => {
+  const label = handlingLabel();
+  const cases = [-.035, .065, -.08].map((turn, index) => {
+    const w = .96, h = CASE_HEIGHT, d = 1.13;
     const node = new Node();
     node.name = 'Consignment ' + (index + 1);
     stack.add(node);
-    const moving = banded(node, { ...m, brass, timber, oak }, w, h, d, hide, wax, index);
+    const moving = banded(node, { ...m, brass, timber, oak }, w, h, d, hide, wax, label, index);
     node.traverse(part => { part.userData.noBake = true; });
     keepApart(node, true);
     node.visible = false;
-    const y = top;
-    top += h + .03;
-    return { node, turn, y, w, d, ...moving, age: Infinity };
+    return { node, turn, y: 0, size: 1, w, d, ...moving, age: Infinity };
   });
   keepApart(stack);
   let levels = 0, opening = -1, elapsed = 0;
-  let queued: [number, boolean] = [0, false];
+  let queued: [CaseSize[], boolean] = [[], false];
   function begin(i: number) {
     opening = i;
     elapsed = 0;
@@ -159,7 +183,7 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
     for (const part of cases.slice(0, levels)) {
       part.age = Infinity;
       part.node.visible = true;
-      part.node.scale.setScalar(1);
+      part.node.scale.setScalar(part.size);
       part.node.position.y = part.y;
       part.node.rotation.y = part.turn;
     }
@@ -170,26 +194,39 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
     if (!active) return;
     opening = -1;
     unpacking = false;
-    present?.(active, 0, false);
+    queued = [[], false];
+    present?.(active, [], false);
   };
-  present = (room, count, animate) => {
-    if (opening >= 0) { queued = [count, animate]; return; }
-    const next = Math.min(cases.length, count);
-    if (next === levels) return;
+  present = (room, boxes, animate) => {
+    if (opening >= 0) { queued = [boxes, animate]; return; }
+    const next = boxes.length;
+    if (levels === next && boxes.every((box, i) => cases[i].size === box.scale
+      && cases[i].stamps[0].visible === box.fragile)) return;
     if (!next) room.obstacles = room.obstacles.filter(o => o !== foot);
     else {
-      foot.h = (cases[next - 1].y + sizes[next - 1][1]) * scale;
-      if (!levels) room.obstacles = [...room.obstacles, foot];
+      foot.h = boxes.reduce((h, box) => h + CASE_STEP * box.scale, 0) * scale;
+      foot.r = .38 * boxes[0].scale;
+      room.obstacles = levels ? [...room.obstacles] : [...room.obstacles, foot];
     }
     active = next ? room : undefined;
     stack.visible = next > 0;
+    let y = 0;
     for (const [i, part] of cases.entries()) {
-      if (i < levels && i < next) continue;
-      const { node, y, turn } = part;
-      part.age = i < next && animate ? -(i - levels) * .47 : Infinity;
-      node.visible = i < next && !animate;
-      node.position.y = y;
-      node.scale.setScalar(1);
+      const { node, turn } = part;
+      const box = boxes[i];
+      if (!box) { node.visible = false; part.age = Infinity; continue; }
+      const unchanged = i < levels && y === part.y && part.size === box.scale
+        && part.stamps[0].visible === box.fragile;
+      part.y = y;
+      part.size = box.scale;
+      y += CASE_STEP * box.scale;
+      if (unchanged) continue;
+      for (const stamp of part.stamps) stamp.visible = box.fragile;
+      const drop = animate && i >= levels;
+      part.age = drop ? -(i - levels) * .47 : Infinity;
+      node.visible = !drop;
+      node.position.y = part.y;
+      node.scale.setScalar(box.scale);
       node.rotation.y = turn;
       part.hinge.rotation.z = 0;
       for (const clasp of part.clasps) clasp.rotation.z = 0;
@@ -204,7 +241,7 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
   updaters.push(dt => {
     if (!stack.visible) return;
     if (opening >= 0) {
-      const { node, hinge, clasps, parcel, rest, y } = cases[opening];
+      const { node, hinge, clasps, parcel, rest, y, size } = cases[opening];
       const prev = elapsed;
       elapsed += dt;
       for (const [i, clasp] of clasps.entries()) {
@@ -218,13 +255,13 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
       if (prev < .79 && elapsed >= .79) {
         for (let i = 0; i < 36; i++) {
           const a = i * Math.PI / 18, x = Math.cos(a), z = Math.sin(a);
-          stack.localToWorld(p.set(.31 * x, y + rest + .21, .36 * z));
+          stack.localToWorld(p.set(.31 * x * size, y + (rest + .21) * size, .36 * z * size));
           particles.glow.spawn({ x: p.x, y: p.y, z: p.z, vx: x * .29, vy: .53 + i % 5 * .18, vz: z * .29,
             life: .42 + (i % 5) * .09, size: .058, sizeEnd: .004, color: col(0xffce68, 2),
             colorEnd: col(0xffb45d, 0), gravity: -.28, drag: 1.35 });
         }
       }
-      node.scale.setScalar(Math.max(.001, 1 - ease((elapsed - 1.25) / (UNPACK_SECONDS - 1.25))));
+      node.scale.setScalar(size * Math.max(.001, 1 - ease((elapsed - 1.25) / (UNPACK_SECONDS - 1.25))));
       if (elapsed >= UNPACK_SECONDS) {
         node.visible = false;
         if (opening > 0) begin(opening - 1);
@@ -233,8 +270,8 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
           unpacking = false;
           // Reset the previous stack even if a new order arrived mid-opening.
           const room = active!;
-          present?.(room, 0, false);
-          if (queued[0]) present?.(room, ...queued);
+          present?.(room, [], false);
+          if (queued[0].length) present?.(room, ...queued);
         }
       }
       return;
@@ -244,18 +281,18 @@ export function deliveryCases({ g, M: m, updaters }: Build) {
       const prev = part.age;
       part.age += dt;
       if (part.age < 0) continue;
-      const { node, y, w, d, turn, age } = part;
+      const { node, y, w, d, turn, age, size } = part;
       // A short suspended turn, accelerating fall, then a much smaller rebound.
       const t = Math.min(1, age / .49), bounce = Math.min(1, Math.max(0, (age - .49) / .18));
       node.visible = true;
       node.position.y = y + .66 * (1 - t * t) + .16 * bounce * (1 - bounce);
       node.rotation.y = turn + .38 * (1 - t) ** 2;
-      node.scale.setScalar(.1 + .9 * (1 - (1 - Math.min(1, t * 1.75)) ** 3));
+      node.scale.setScalar(size * (.1 + .9 * (1 - (1 - Math.min(1, t * 1.75)) ** 3)));
       if (prev < .49 && age >= .49) {
         consignment.land();
         for (let i = 0; i < 30; i++) {
           const a = i * Math.PI / 15;
-          const x = Math.cos(a), z = Math.sin(a), radius = .52 / Math.max(Math.abs(x), Math.abs(z));
+          const x = Math.cos(a), z = Math.sin(a), radius = .52 * size / Math.max(Math.abs(x), Math.abs(z));
           stack.localToWorld(p.set(w * x * radius, y + .048, d * z * radius));
           particles.glow.spawn({ x: p.x, y: p.y, z: p.z, vx: x * .39, vy: .48 + i % 5 * .21, vz: z * .39,
             life: .48 + i % 4 * .072, size: .042, sizeEnd: .003, color: col(0xffc04c, 1.6),
