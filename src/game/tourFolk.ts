@@ -48,7 +48,7 @@ export function gatherVillagers() {
       j.neck.rotation.y = 0.15 * Math.sin(G.time * 1.6);
       gait.cycle();
       gait.standOrWalk(gait.stands(0));
-      emotePose(j, odo.hands, 'wave', t - 24.4, Math.min(1, (t - 24.4) * 2, (27.3 - t) * 2));
+      emotePose(j, odo.hands, 'wave', t - 1.3, Math.min(1, (t - 1.3) * 2, (4.2 - t) * 2));
       odo.root.updateMatrixWorld(true);
     },
     restore() {

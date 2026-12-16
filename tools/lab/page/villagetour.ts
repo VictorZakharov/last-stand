@@ -18,7 +18,7 @@ import { Path } from '../../../src/game/tourPath';
 import { heroesStanding } from '../../../src/game/hall';
 import { CAMPFIRE, CHEST, COTTAGES, YARD_DUMMIES, portalPlace, yardToWorld } from '../../../src/data/village';
 import { barRoot } from '../../../src/ui/bottomBar';
-import { CLIPS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
+import { CLIPS, CUTS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
@@ -153,9 +153,9 @@ function roofsOf(): { x: number; z: number; r: number; h: number }[] {
 function clearance(): Found {
   const problems: string[] = [];
   const worst = new Map<string, { gap: number; t: number; at: string }>();
-  const path = new Path(flightKeys());
+  const paths = flightKeys().map(keys => new Path(keys));
   const obstacles = [...G.arena.obstacles, ...roofsOf()];
-  for (let t = path.start; t <= path.end; t += SAMPLE) {
+  for (const path of paths) for (let t = path.start; t <= path.end; t += SAMPLE) {
     const at = sampled(path, t).pos;
     for (const o of obstacles) {
       if (at.y > o.h + CLEAR_ABOVE) continue;
@@ -173,37 +173,39 @@ function clearance(): Found {
 
 /** Read the spline across every cue, with an optional bad key in the middle. */
 function smooth(plant: boolean): Found {
-  const keys = flightKeys();
-  if (plant) keys[Math.floor(keys.length / 2)].pos[0] += 100;
-  const path = new Path(keys);
+  const shots = flightKeys();
+  if (plant) shots[1][1].pos[0] += 100;
   let fastest = 0, accel = 0, turn = 0, change = 0;
   let worst = '', turnAt = 0;
-  let before: { pos: Vec3; dir: Vec3 } | null = null;
-  let speedBefore = 0, turnBefore = 0;
-  for (let t = path.start; t <= path.end; t += SAMPLE) {
-    const now = sampled(path, t);
-    if (before) {
-      const speed = now.pos.distanceTo(before.pos) / SAMPLE;
-      const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
-      if (speed > fastest) worst = `at ${t.toFixed(1)} s`;
-      fastest = Math.max(fastest, speed);
-      if (spin > turn) turnAt = t;
-      turn = Math.max(turn, spin);
-      if (t > path.start + 2 * SAMPLE) {
-        accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
-        change = Math.max(change, Math.abs(spin - turnBefore) / SAMPLE);
+  for (const keys of shots) {
+    const path = new Path(keys);
+    let before: { pos: Vec3; dir: Vec3 } | null = null;
+    let speedBefore = 0, turnBefore = 0;
+    for (let t = path.start; t <= path.end; t += SAMPLE) {
+      const now = sampled(path, t);
+      if (before) {
+        const speed = now.pos.distanceTo(before.pos) / SAMPLE;
+        const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
+        if (speed > fastest) worst = `at ${t.toFixed(1)} s`;
+        fastest = Math.max(fastest, speed);
+        if (spin > turn) turnAt = t;
+        turn = Math.max(turn, spin);
+        if (t > path.start + 2 * SAMPLE) {
+          accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
+          change = Math.max(change, Math.abs(spin - turnBefore) / SAMPLE);
+        }
+        speedBefore = speed;
+        turnBefore = spin;
       }
-      speedBefore = speed;
-      turnBefore = spin;
+      before = now;
     }
-    before = now;
   }
   const problems: string[] = [];
   if (fastest > TOUR.fastest) problems.push(`a camera drifts ${fastest.toFixed(1)} m/s (most ${TOUR.fastest}, at ${worst})`);
   if (accel > MOST_ACCEL) problems.push(`a camera's speed changes ${accel.toFixed(1)} m/s^2 (most ${MOST_ACCEL})`);
   if (turn > MOST_TURN) problems.push(`a look turns ${turn.toFixed(2)} rad/s at ${turnAt.toFixed(2)} (most ${MOST_TURN})`);
   if (change > MOST_TURN_CHANGE) problems.push(`a look's turn changes ${change.toFixed(2)} rad/s^2 (most ${MOST_TURN_CHANGE})`);
-  return { lines: [`one flight, fastest ${fastest.toFixed(1)} m/s, speed changes up to ${accel.toFixed(1)} m/s^2, look turns up to `
+  return { lines: [`${shots.length} shots, fastest ${fastest.toFixed(1)} m/s, speed changes up to ${accel.toFixed(1)} m/s^2, look turns up to `
     + `${turn.toFixed(2)} rad/s (changing ${change.toFixed(2)} rad/s^2)`], problems };
 }
 
@@ -214,24 +216,28 @@ function spokenCues(late = 0): Found {
     [1, 'open', 'Wardenhollow'], [3.2, 'open', 'peaceful'], [4.9, 'open', 'most part'],
     [7, 'home', 'your home'], [9.3, 'home', 'stash'], [10.8, 'home', 'decorate'],
     [14, 'hall', 'hall of heroes'], [15.6, 'hall', 'Three to choose from.'],
-    [23.8, 'villagers', 'Explore'], [25.1, 'villagers', 'villagers'], [26.5, 'villagers', 'talk'],
-    [28.2, 'villagers', 'help'], [39, 'campfire', 'campfire'], [44.4, 'yard', 'training yard'],
-    [59.6, 'close', 'last stand'],
+    [17.6, 'villagers', 'Explore'], [18.9, 'villagers', 'villagers'], [20.3, 'villagers', 'talk'],
+    [22, 'villagers', 'help'], [27, 'campfire', 'campfire'], [29.4, 'yard', 'training yard'],
+    [34.4, 'close', 'last stand'],
   ] as const;
   for (const [t, id, words] of cues) {
     if (!captionAt(t).text.includes(words)) problems.push(`${id} at ${t}s: missing "${words}"`);
   }
-  const keys = flightKeys();
-  for (let i = 0; i < keys.length; i++) {
-    if (i && keys[i].t <= keys[i - 1].t) problems.push('route doubles back in time at ' + i);
+  const shots = flightKeys();
+  const keys = shots.flat();
+  for (const [i, shot] of shots.entries()) {
+    if (i && shot[0].t !== shots[i - 1].at(-1)!.t) problems.push('gap or overlap at shot ' + i);
+    if (shot.some((key, j) => j && key.t <= shot[j - 1].t)) problems.push('time reversed in shot ' + i);
   }
+  const expected = [7.95, 12.1, 16.55, 22.85, 25.15, 27.8, 30.4, 32.95];
+  if (expected.length !== CUTS.length || expected.some((t, i) => t !== CUTS[i])) problems.push('unexpected cut timing');
   for (const clip of CLIPS) {
     if (!keys.some(key => key.t >= clip.start && key.t + late < clip.start + clip.length)) problems.push(clip.id + ': no landmark during speech');
   }
-  for (const [time, name] of [[32, 'Thornwood'], [53, 'Crypt']] as const) {
+  for (const [time, name] of [[24, 'Thornwood'], [32, 'Crypt']] as const) {
     if (!captionAt(time).text.includes(name)) problems.push('Missing portal name ' + name);
   }
-  return { lines: [`${cues.length} spoken cues, ${keys.length} keys in one flight`], problems };
+  return { lines: [`${cues.length} spoken cues, ${keys.length} keys across ${shots.length} shots`], problems };
 }
 
 /** Starting in first person must leave the hero and view as they were. */
@@ -336,11 +342,11 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     ['stash', 10.4, point(CHEST.x, CHEST.z, 0.55)],
     ['hall', 13.2, point(-1.5, -30.6, 1.1)],
     ['heroes', 15.6, point(-1.5, -30.6, 1.1)],
-    ['villagers', 26, point(-10.8, 2.9, 1.1)],
-    ['forest', 32.5, gate('forest')],
-    ['campfire', 38.6, point(...CAMPFIRE, 1)],
-    ['yard', 44.4, point(...YARD_DUMMIES[1], 1.3)],
-    ['crypt', 53.3, gate('crypt')],
+    ['villagers', 19.8, point(-10.8, 2.9, 1.1)],
+    ['forest', 24.65, gate('forest')],
+    ['campfire', 26.6, point(...CAMPFIRE, 1)],
+    ['yard', 29.4, point(...YARD_DUMMIES[1], 1.3)],
+    ['crypt', 32.7, gate('crypt')],
   ];
   for (const [i, [id, time, target]] of shots.entries()) {
     await at(lab, time);
@@ -495,7 +501,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     }
   }
   for (let i = 0; i < 6; i++) { await lab.step(1); take(TOUR_LENGTH + TOUR.endHold + i * SAMPLE, 'out'); }
-  const readings = readFlight(samples, SAMPLE);
+  const readings = readFlight(samples, SAMPLE, CUTS);
   const lines = [`booted ${cold ? 'cold' : 'warm'}, rooms entered: ${[...entered].join(', ') || 'none'}`,
     `opening frame before narration: ${openingMs.toFixed(0)} ms`,
     `frames a caption changed in: ${captionFrames.length}, ${Math.max(0, ...captionFrames).toFixed(0)} ms at most (the others ${Math.max(0, ...otherFrames).toFixed(0)}, the usual ${median(otherFrames).toFixed(0)})`,
@@ -595,7 +601,7 @@ async function resumedVoice(lab: Lab): Promise<Found> {
   const lines: string[] = [];
   for (const [index, next] of CLIPS.entries()) {
     const previous = CLIPS[index - 1];
-    if (!previous || next.start - previous.start - previous.length < 3) continue;
+    if (!previous || next.start - next.recorded === previous.start - previous.recorded) continue;
     const end = previous.start + previous.length;
     if (!startTour({ at: end - 0.3 })) throw new Error('Cannot check ' + next.id);
     const ears = new Ears();
@@ -607,7 +613,7 @@ async function resumedVoice(lab: Lab): Promise<Found> {
       }
       if (tourTime() < end + 0.35) problems.push(previous.id + ': did not finish');
       // Skip only the instrumental travel. The player must restart the voice itself.
-      tourSeek(next.start - 0.25);
+      if (tourTime() < next.start - 0.25) tourSeek(next.start - 0.25);
       let level = -200;
       for (let i = 0; i < 90 && tourTime() < next.start + 0.65; i++) {
         await realWait(30);
@@ -765,7 +771,7 @@ async function programs(lab: Lab): Promise<Found> {
   const compiled = programsCompiledInGame();
   const late = PIPELINES.late;
   startTour({ silent: true, manual: true });
-  for (const key of flightKeys()) await at(lab, key.t);
+  for (const key of flightKeys().flat()) await at(lab, key.t);
   await at(lab, TOUR_LENGTH);
   skipTour();
   await lab.step(READ_FRAMES);
@@ -898,7 +904,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     await lab.step(READ_FRAMES);
     await closingWind(lab, !!options.quick, problems, lines, moments);
   }
-  for (const when of [0, 8, 15, 26, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
+  for (const when of [0, 8, 15, 20, 26, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
   take(await firstVisit(lab));
   take(await programs(lab));
   return { text: lines.join('\n'), problems, moments };

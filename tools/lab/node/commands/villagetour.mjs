@@ -7,7 +7,7 @@ import { join } from 'node:path';
 /** `lab villagetour`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the village tour (a first visit\'s guided flight, its voice cut into 7 clips in near silence, its camera '
-    + 'played a frame at a time with no snap, jerk or pop across all seven cues and both glides, each subject in frame and nothing near black, '
+    + 'played a frame at a time with smooth motion inside each shot and both glides, each subject in frame and nothing near black, '
     + 'its caption inside the window and clear of Skip, Skip at any moment putting everything back, shown once, '
     + 'replayed from the pause menu, no program compiled; pictured a stop a tile and across the tour)',
   help: 'the village tour as a player meets it: the voice file\'s 7 clips (order, pace against text, clean cuts, '
@@ -73,10 +73,10 @@ async function timePreview(browser) {
     if (await page.locator('.tour-play:not(.hidden)').count()) await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.tour-caption')?.textContent, null, { timeout: 12000 });
     const start = await page.evaluate(() => performance.now());
-    await page.waitForSelector('body.tour', { state: 'detached', timeout: 94000 });
+    await page.waitForSelector('body.tour', { state: 'detached', timeout: 62000 });
     const end = await page.evaluate(() => performance.now());
     const seconds = (end - start) / 1000;
     return { text: `Preview opened at ${opening.toFixed()} ms, captions at ${start.toFixed()} ms, handoff after ${seconds.toFixed(2)} s`,
-      problems: Math.abs(seconds - 64.77) > 1 ? ['Unexpected tour duration'] : [] };
+      problems: Math.abs(seconds - 39.57) > 1 ? ['Unexpected tour duration'] : [] };
   } finally { await context.close(); }
 }

@@ -17,7 +17,7 @@ import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
-import { CLIPS, FLIGHT, GATES, TOUR, TOUR_LENGTH } from '../data/tour';
+import { CLIPS, GATES, SHOTS, TOUR, TOUR_LENGTH, porchAt, villagersAt } from '../data/tour';
 import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildHallAhead, showTourRow, tourRowReady } from './hall';
@@ -35,7 +35,7 @@ import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 declare const __DEV_TOOLS__: boolean;
 
 /** What the tour is doing: not at all, presenting its first view, waiting for sound or flying. */
-type Phase = 'off' | 'opening' | 'ready' | 'blocked' | 'loading' | 'flying';
+type Phase = 'off' | 'opening' | 'ready' | 'blocked' | 'loading' | 'between' | 'flying';
 
 const state = {
   phase: 'off' as Phase,
@@ -51,7 +51,7 @@ const state = {
   voice: null as ChunkPlayer | null,
   voiceGain: null as GainNode | null,
   onEnd: null as (() => void) | null,
-  path: null as Path | null,
+  shots: [] as Path[],
   folk: null as ReturnType<typeof gatherVillagers> | null,
   heroShown: true,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
@@ -100,6 +100,7 @@ export const tourOn = (): boolean => state.phase !== 'off';
 export const tourTime = (): number => state.t;
 
 // Ease the light back to the local hour under the title. Leave the party clock alone.
+const greeting = CLIPS.find(c => c.id === 'villagers')!.start;
 const evening = CLIPS.find(c => c.id === 'campfire')!.start + 0.3;
 const practice = CLIPS.find(c => c.id === 'yard')!.start - 1.3;
 const homecoming = CLIPS.find(c => c.id === 'close')!.start;
@@ -161,16 +162,16 @@ export function tourIfPending(fromHero: boolean, onEnd?: () => void): boolean {
   return startTour({ first: true, onEnd, at: startAt });
 }
 
-/** Build once, so the spline carries its velocity through the spoken cues. */
-export function flightKeys(): PathKey[] {
+/** Interpolate within each shot, never through the space between scenes. */
+export function flightKeys(): PathKey[][] {
   const upright = Maths.clamp((1.15 - G.camera.aspect) / 0.7, 0, 1);
-  return FLIGHT.map(({ t, eye, up, target, height, narrow }) => {
+  return SHOTS.map(shot => shot.map(({ t, eye, up, target, height, narrow }) => {
     // Back away from groups in portrait so everyone stays in frame.
     const x = eye[0] + (narrow?.[0] ?? 0) * upright;
     const z = eye[1] + (narrow?.[1] ?? 0) * upright;
     return { t, pos: [x, G.arena.groundHeight(x, z) + up, z],
       look: [target[0], G.arena.groundHeight(...target) + height, target[1]] };
-  });
+  }));
 }
 
 /** The tour's captions: the sentence of the clip being said, split by the characters each takes of its clip. */
@@ -251,7 +252,7 @@ function readySound(): void {
 
 /** A blocked autoplay needs a press before the first word, even when the first chunk is already cached. */
 export const tourNeedsPlay = (): boolean => state.phase === 'blocked';
-export const tourPlaying = (): boolean => state.phase === 'flying';
+export const tourPlaying = (): boolean => state.phase === 'flying' || state.phase === 'between';
 
 /** The narrator alone, before the master volume (the lab listens here). */
 export const tourVoiceGain = (): GainNode | null => state.voiceGain;
@@ -319,7 +320,7 @@ function begin(options: TourOptions): void {
   if (!tourAllowed()) return;
   markSeen();
   const keys = flightKeys();
-  state.path = new Path(keys);
+  state.shots = keys.map(shot => new Path(shot));
   G.camera.updateMatrixWorld();
   G.camera.getWorldDirection(_dir);
   const mine = anglesOf(_dir.x, _dir.y, _dir.z);
@@ -335,10 +336,10 @@ function begin(options: TourOptions): void {
     const byLens = Math.abs(fovFor(G.camera.aspect) - state.view!.fov) * 1.875 / TOUR.glideLens;
     return Maths.clamp(Math.max(byTurn, byLens, far * 1.875 / TOUR.glideSpeed), TOUR.glideLeast, TOUR.glideMost);
   };
-  const first = keys[0], last = keys.at(-1)!;
+  const first = keys[0][0], last = keys.at(-1)!.at(-1)!;
   state.yawBefore = mine.yaw;
   state.glideIn = glideFor(first);
-  state.glideOut = glideFor(last);
+  state.glideOut = Math.min(glideFor(last), tourLength() - state.shots.at(-1)!.start);
   state.heroShown = G.player.obj.visible;
   state.phase = 'opening';
   state.t = options.at ?? 0;
@@ -381,7 +382,7 @@ function end(fade: number): void {
   endSound(fade);
   const kept = state.kept;
   state.kept = null;
-  state.path = null;
+  state.shots = [];
   holdSightOff(false);
   setWholeView(false);
   if (kept) {
@@ -439,6 +440,7 @@ export function tourAdvance(dt: number): void {
     const next = state.phrase + 1;
     if (next < CLIPS.length && state.t >= line.start + line.length + 0.12) {
       if (offsetOf(next) !== offsetOf(state.phrase)) {
+        state.phase = 'between';
         voice.stop();
         voice.load(ctx, CLIPS[next].recorded - 0.15);
       }
@@ -449,8 +451,9 @@ export function tourAdvance(dt: number): void {
     if (state.loadingFor > LOAD_PATIENCE) endSound(0);
   } else {
     state.t += dt;
-    if (voice && state.t >= CLIPS[state.phrase].start - 0.15 && state.t < CLIPS[state.phrase].start) {
-      state.t = CLIPS[state.phrase].start - 0.15;
+    if (state.phase === 'between' && voice && state.t >= CLIPS[state.phrase].start - 0.15) {
+      // Don't backtrack over a cut or miss the next line after a slow frame.
+      state.t = Math.min(state.t, CLIPS[state.phrase].start);
       state.phase = 'loading';
     }
   }
@@ -466,7 +469,7 @@ export function tourSeek(t: number): void {
 /** Whether the tour still holds a voice player or gain. */
 export const tourSoundHeld = (): boolean => !!(state.voice || state.voiceGain);
 
-const lens = new Curve(FLIGHT.map(k => k.t), FLIGHT.map(k => k.lens));
+const lenses = SHOTS.map(shot => new Curve(shot.map(k => k.t), shot.map(k => k.lens)));
 
 /** The lens for a window's shape: the tour's own on a wide one, wider on an upright one so a house still fits its width
  *  (a phone held upright is a third as wide as it is tall: the same lens showed a door and nothing round it). */
@@ -480,8 +483,9 @@ function fovFor(aspect: number, lens = TOUR.fov): number {
 
 /** The game's camera put where the tour's path has it, after the game placed its own. */
 function placeCamera(): void {
-  if (!state.path) return;
-  const at = state.path.at(state.t);
+  const index = state.shots.findLastIndex(shot => shot.start <= state.t);
+  if (index < 0) return;
+  const at = state.shots[index].at(state.t);
   const cam = G.camera;
   if (cam.view) cam.clearViewOffset();
   let [px, py, pz] = at.pos;
@@ -490,9 +494,11 @@ function placeCamera(): void {
   let { yaw, pitch } = anglesOf(at.look[0] - px, at.look[1] - py, at.look[2] - pz);
   if (state.yawBefore !== null) yaw += Math.PI * 2 * Math.round((state.yawBefore - yaw) / (Math.PI * 2));
   state.yawBefore = yaw;
-  let fov = fovFor(cam.aspect, lens.at(state.t));
+  let fov = fovFor(cam.aspect, lenses[index].at(state.t));
   const home = state.view;
-  const toward = home ? Math.min(smootherstep(state.t / state.glideIn), 1 - smootherstep((state.t - (tourLength() - state.glideOut)) / state.glideOut)) : 1;
+  const toward = index === 0 ? smootherstep(state.t / state.glideIn)
+    : index === state.shots.length - 1 ? smootherstep((tourLength() - state.t) / state.glideOut)
+    : 1;
   if (home && toward < 1) {
     const mix = (a: number, b: number): number => a + (b - a) * toward;
     // (the way round fixed once: to the tour's yaw as the glide in began, and to the game's nearest the tour's as the glide out does)
@@ -528,10 +534,10 @@ export function tourFrame(dt: number): void {
   if (!state.manual) tourAdvance(dt);
   if ((state.phase as Phase) === 'off') return;
   G.player.show(false);
-  showTourRow(state.t >= 8 && state.t < 22);
-  if (state.t >= 17 && state.t < 30.5) {
+  showTourRow(state.t >= porchAt - 0.5 && state.t < villagersAt);
+  if (state.t >= villagersAt && state.t < GATES[0].start) {
     state.folk ??= gatherVillagers();
-    state.folk?.pose(dt, state.t);
+    state.folk?.pose(dt, state.t - greeting);
   } else if (state.folk) {
     state.folk.restore();
     state.folk = null;

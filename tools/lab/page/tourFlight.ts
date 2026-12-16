@@ -1,4 +1,4 @@
-// Read every frame, including the joins between spoken stops. A cut anywhere is a fault.
+// Read every frame, including the joins between spoken stops. Only a scheduled cut starts a new sequence.
 
 /** One frame of the camera. */
 export interface FlightSample {
@@ -39,7 +39,7 @@ function between(a: readonly number[], b: readonly number[]): number {
 }
 
 /** The readings over `samples` (taken every `dt` s), kept for each stop and for the whole flight (`all`). */
-export function readFlight(samples: readonly FlightSample[], dt: number): Map<string, FlightReading> {
+export function readFlight(samples: readonly FlightSample[], dt: number, cuts: readonly number[] = []): Map<string, FlightReading> {
   const readings = new Map<string, FlightReading>();
   const reading = (stop: string): FlightReading => {
     let found = readings.get(stop);
@@ -49,6 +49,17 @@ export function readFlight(samples: readonly FlightSample[], dt: number): Map<st
     }
     return found;
   };
+  let start = 0;
+  for (let i = 1; i < samples.length; i++) {
+    if (!cuts.some(t => samples[i - 1].t < t && samples[i].t >= t)) continue;
+    measure(samples.slice(start, i), dt, reading);
+    start = i;
+  }
+  measure(samples.slice(start), dt, reading);
+  return readings;
+}
+
+function measure(samples: readonly FlightSample[], dt: number, reading: (stop: string) => FlightReading): void {
   const turns: number[] = [];
   for (let i = 0; i + 1 < samples.length; i++) {
     const a = samples[i], b = samples[i + 1];
@@ -78,7 +89,6 @@ export function readFlight(samples: readonly FlightSample[], dt: number): Map<st
       if (jerk > r.jerk) { r.jerk = jerk; r.jerkAt = samples[i + 3].t; }
     }
   }
-  return readings;
 }
 
 /** The limits a smooth flight keeps (degrees, metres and seconds). */

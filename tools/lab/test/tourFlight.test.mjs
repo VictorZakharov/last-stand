@@ -1,4 +1,4 @@
-// The entire village flight must be smooth across the spoken cues.
+// Each shot must be smooth across the spoken cues.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFlight, flightProblems } from '../page/tourFlight.ts';
@@ -31,4 +31,13 @@ test('a teleport across a narration cue is caught even with a steady turn', () =
     sample.pos[0] = 10;
   }
   assert.ok(flightProblems(readFlight(samples, DT)).some(p => p.includes('camera moves')));
+});
+
+test('a cut resets the motion history only on the intended frame', () => {
+  const samples = turning(20, 30, 15);
+  const at = 15 * DT;
+  assert.deepEqual(flightProblems(readFlight(samples, DT, [at])), []);
+  for (const frame of [14, 16]) {
+    assert.ok(flightProblems(readFlight(turning(20, 30, frame), DT, [at])).length);
+  }
 });
