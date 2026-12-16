@@ -32,7 +32,7 @@ function closeOn(d: Digit, target: Vec3, weight: number) {
   }
 }
 
-// On the Warrior's larger thumb, aiming each joint independently twists the
+// Aiming each joint independently twists the
 // fingertip sideways and folds the skin. Share the curl between two hinges
 // and steer the whole digit from its base, keeping the nail on the outside.
 function pinch(d: Digit, target: Vec3, weight: number, thumb: boolean) {
@@ -71,7 +71,7 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
   // Keep the free hand at the rim while the other reaches. Its fingers point in along the edge,
   // clear of the corner pieces, the candle and the captured men.
   const edge = BOARD.sq * 4 + BOARD.frame;
-  const setback = npc ? edge + 0.19 : cross ? 0.431 : hands[0].build.fist ? 0.35 : 0.375;
+  const setback = npc ? edge + 0.19 : cross ? 0.431 : 0.35;
   const rests = hands.map(h => ({
     h, at: board.clone().addScaledVector(forward, -setback).addScaledVector(left, h.s * 0.19).addScaledVector(up, 0.04),
     pads: [...h.f, h.thumb],
@@ -214,7 +214,7 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
       const gap = (heavy ? 0.015 : 0.014) + (1 - close) * 0.026;
       const front = at.clone().addScaledVector(forward, gap);
       const back = at.clone().addScaledVector(forward, -gap - (heavy ? 0.0015 : 0));
-      if (heavy) {
+      if (!npc || heavy) {
         pinch(hand.f[0], front, close, false);
         pinch(hand.thumb, back, close, true);
       } else {
