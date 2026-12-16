@@ -48,10 +48,11 @@ import { ghostGone, ghostGrasp, stepGhost } from './ghostHand';
 import { PLAYERS } from '../../../chess/villagers';
 import { saveProfile } from '../../../loot/profile';
 import { atBoard } from '../../../audio/bertram';
+import { recording as bertramRecording } from '../../../audio/bertram/poses';
 import { ChessCommentary } from '../../../chess/hollis';
 import { recording } from '../../../audio/odo/poses';
-import { playVoice, speaking } from '../../../audio/speech';
-import { hush, speak } from '../../../audio/hollis';
+import { chessFarewell, playVoice, speaking } from '../../../audio/speech';
+import { hush, recording as hollisRecording, speak } from '../../../audio/hollis';
 import { visiting } from '../../../world/chessVisit';
 import { finishVisit, requestGame, stepVisit } from './visit';
 import { dialog, dialogOpen } from '../../dialogs';
@@ -92,21 +93,22 @@ let satFor = '';
 let rematch: Match | null = null;
 let commentary: { match: Match; voice: ChessCommentary } | null = null;
 
-function hearVisitor(m: Match | null): void {
+function hearVisitor(m: Match | null, declined = false): void {
   if (commentary && (m !== commentary.match || !chessOpen())) {
     hush('chess');
     commentary = null;
   }
   const who = m?.visitor?.id;
-  if (!chessOpen() || !who || !m?.me || piecesMoving() || speaking('approach')) return;
+  if (!chessOpen() || !who || !m?.me || speaking('approach') || (!declined && !m.game.ending && piecesMoving())) return;
   commentary ??= { match: m, voice: new ChessCommentary() };
-  const line = commentary.voice.hear(m.game, m.me);
+  const line = commentary.voice.hear(m.game, m.me, declined);
   if (!line) return;
+  const again = !!m.game.ending && line !== 'resign' && line !== 'accept';
   if (who === 'bertram') {
-    atBoard(G.profile, line, !!m.game.ending);
+    atBoard(G.profile, line, again);
     if (m.game.ending) saveProfile(G.profile);
-  } else if (who === 'odo') playVoice('odo', 'chess', recording(`board${line}`), m.game.ending ? recording('boardagain') : undefined);
-  else speak('chess', line, m.game.ending ? 'again' : undefined);
+  } else if (who === 'odo') playVoice('odo', 'chess', recording(`board${line}`), again ? recording('boardagain') : undefined);
+  else speak('chess', line, again ? 'again' : undefined);
 }
 let heroReach: ReturnType<typeof seatReach>;
 let stepPress: () => void;
@@ -439,7 +441,17 @@ function leave(): void {
   }
   if (m?.phase === 'asked') answerMatch(false);
   else if (m && (m.phase === 'asking' || m.phase === 'stakes')) cancelMatch('they called it off');
-  else if (m?.phase === 'over') closeMatch();
+  else if (m?.phase === 'over') {
+    if (m.visitor) {
+      hearVisitor(m);
+      switch (m.visitor.id) {
+        case 'bertram': chessFarewell('bertram', bertramRecording('goodbye')); break;
+        case 'odo': chessFarewell('odo', recording('boardgoodbye')); break;
+        case 'hollis': chessFarewell('scholar', hollisRecording('goodbye')); break;
+      }
+    }
+    closeMatch();
+  }
   const source = from;
   showChess(false);
   if (m?.visitor || visiting()) finishVisit();
@@ -777,7 +789,7 @@ function render(said?: string): void {
       button(b1, 'Decline draw', () => answerDraw(false));
       button(b2, 'Accept draw', () => answerDraw(true), 'primary');
     } else {
-      button(b1, m.draw === 'mine' ? 'Draw offered' : m.with || m.ghost ? 'Offer draw' : 'Call it a draw', m.draw ? null : offerDraw);
+      button(b1, m.draw === 'mine' ? 'Draw offered' : m.with || m.ghost ? 'Offer draw' : 'Call it a draw', m.draw ? null : requestDraw);
       button(b2, resignAsked ? 'Resign?' : 'Resign', pressResign, 'danger');
     }
   } else {
@@ -890,6 +902,14 @@ function gameMarks(g: ChessGame, sel: number | null, home: boolean): Map<number,
 }
 
 // --- what the player does ----------------------------------------------------------------------------
+
+function requestDraw(): void {
+  const m = chessMatch();
+  if (m?.phase !== 'playing') return;
+  offerDraw();
+  // Villagers decide immediately. A refusal leaves the position and turn unchanged.
+  if (m.visitor) hearVisitor(m, !m.game.ending);
+}
 
 /** Resign pressed: the first press asks, the second resigns. */
 function pressResign(): void {

@@ -1,8 +1,8 @@
 # Brother Hollis
 
-These 38 lines are the requested exception for prerecorded speech. Each is one take of Hollis Voice in ElevenLabs, normalized to −18 LUFS and encoded as a mono MP3 at 24 kHz. The five main story takes use 48 kb/s, other library replies 40 kb/s and the shorter chess reactions 64 kb/s. No credentials or online speech service are needed at play time. Keep the set under 1.2 MiB, fetching only the two short door holds ahead of time. Keep changing quest totals and rewards on the card.
+These 41 lines are the requested exception for prerecorded speech. Each is one take of Hollis Voice in ElevenLabs, normalized to −18 LUFS and encoded as a mono MP3 at 24 kHz. The five main story takes use 48 kb/s, other library replies 40 kb/s and the shorter chess reactions 64 kb/s. No credentials or online speech service are needed at play time. Keep the set under 1.2 MiB, fetching only the two short door holds ahead of time. Keep changing quest totals and rewards on the card.
 
-The audio clock drives the scholar and his eight portrait poses. `poses.ts` marks the visible sounds and accented syllables on each recording in hundredths of a second. When replacing a take, retime its cues against the final MP3, including the closures on m, b and p. The filtered volume shapes the jaw drop and silences the mouth during pauses. Check all 38 tracks and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
+The audio clock drives the scholar and his eight portrait poses. `poses.ts` marks the visible sounds and accented syllables on each recording in hundredths of a second. When replacing a take, retime its cues against the final MP3, including the closures on m, b and p. The filtered volume shapes the jaw drop and silences the mouth during pauses. Check all 41 tracks and the first conversation with `npm run lab -- talk` and reactions with `npm run chess:test`.
 
 ## Script
 
@@ -45,6 +45,9 @@ The directions in brackets are for the voice performance. The player reads the s
 - `checked` — Oh, my king! I quite forgot about him.
 - `mate` — Checkmate.
 - `lost` — Checkmate. Well played, my friend.
+- `decline` — Oh, no draw just yet. I want to see how this ends.
+- `accept` — A draw, then. Half a point apiece.
+- `goodbye` — [warmly] Thank you for the game. Now, where was I?
 - `draw` — A draw. Two stubborn old kings.
 - `again` — Care for another round?
 - `brilliant` — Merlin's beard, that's a good move!

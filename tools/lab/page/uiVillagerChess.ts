@@ -24,8 +24,10 @@ import { goInto, goOut, SETTLE, standAt } from './decorStand';
 import { SCREEN_CANARY, screenShown } from './uiScreens';
 import { caught, type Steps } from './uiKit';
 import { boxOf, type Lab, type Pictured, realWait } from './lab';
-import { mouthOpen } from '../../../src/audio/hollis';
-import { speechPose } from '../../../src/audio/speech';
+import { recording as bertramLine } from '../../../src/audio/bertram/poses';
+import { clips as hollisLines } from '../../../src/audio/hollis';
+import { recording as odoLine } from '../../../src/audio/odo/poses';
+import { speaking } from '../../../src/audio/speech';
 import { checkGrip, mouse } from './uiStates/chessReach';
 import { checkOpponentView } from './uiStates/chess';
 import { builtRoom } from './roomFrame';
@@ -462,9 +464,32 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         await lab.reduceMotion(true);
       }
       const before = owned();
+      const expectLine = (line: 'accept' | 'decline' | 'resign' | 'goodbye') => {
+        const url = id === 'bertram' ? bertramLine(line).url : id === 'odo' ? odoLine(`board${line}`).url : hollisLines[line];
+        if (!url || !speaking(url)) throw new Error(p.name + ' missing chess line ' + line);
+      };
       const resign = document.querySelector<HTMLElement>('#chess .ch-b2')!;
-      resign.click();
-      resign.click();
+      const draw = document.querySelector<HTMLElement>('#chess .ch-b1')!;
+      const game = chessMatch()!.game;
+      draw.click();
+      expectLine('decline');
+      if (chessMatch()?.phase !== 'playing') throw new Error('Accepted an even opening');
+      if (direct) {
+        // Give the resident a clear material deficit, then repeat the offer on the same turn.
+        const queen = game.pos.board.findIndex(piece => piece?.k === 'q' && piece.c !== side);
+        if (queen < 0) throw new Error('Missing queen');
+        game.pos.board[queen] = null;
+        draw.click();
+        expectLine('accept');
+        if (game.ending?.why !== 'agreed' || game.ending.winner || owned().length !== before.length) {
+          throw new Error('Expected a draw without a prize');
+        }
+      } else {
+        resign.click();
+        resign.click();
+        await lab.step(1);
+        expectLine('resign');
+      }
       if (id === 'bertram' && !direct) {
         const again = async () => {
           const old = chessMatch()!;
@@ -494,11 +519,9 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       } else {
         document.querySelector<HTMLElement>('#chess .ch-close')!.click();
         await lab.step(6);
-        if (id === 'hollis' && mouthOpen()) throw new Error('Hollis still speaking after leaving chess');
-        if (id === 'bertram' && speechPose('bertram').open) throw new Error('Bertram still speaking after leaving chess');
-        if (id === 'odo' && speechPose('odo').open) throw new Error('Odo still speaking after leaving chess');
         if (!offDuty(id) || !G.player.sitting.under || !piecesMoving()) throw new Error('Skipped return or board reset');
       }
+      expectLine('goodbye');
       await lab.until(() => !visiting() && !G.player.sitting.under && !piecesMoving(), 2000, p.name + ' never got back');
       if (offDuty(id) || visiting() || chessMatch()) throw new Error(p.name + ' did not return to work');
       checkGlow(true);
