@@ -83,7 +83,10 @@ Both players can put up gear or curios, or play for rating alone. Check both sta
 
 Chess opens in Seat view with the board centered. On smaller screens the camera shifts just enough to keep the menu clear of the squares. Use **1–6** for Seat, Top, Side, Room, Opponent and Free. Your camera stays put when Bertram, Odo, Hollis or the Wisp moves. Right-drag or middle-drag in Top to rotate and tilt the board. Scroll to zoom in Seat or Side. Free starts at your current viewpoint. Use **WASD** to move, **Space/Ctrl** to rise or descend and right-drag to look around. Press **1** to return to your seat.
 
-Put down any piece first. Tap **X** or click the smile to open seated emotes, then click a gesture or press **1–6** to wave, cheer, clap, think, nod or shake your head. You can also hold **X** and release it over a gesture. **X** works even with the panel minimized. You’ll see your hero in Room view, then return to your previous view. If you’re using Free, you keep control of the camera.
+Put down any piece first. Tap **X** or click the smile to open seated emotes. You can also hold **X** and release it over a gesture, even with the panel minimized.
+
+- **1–3 · Wave, Cheer, Clap** ease into Room view before the gesture plays, then return to your previous view. Choosing a camera yourself cancels the return.
+- **4–6 · Think, Nod, Shake head** keep your current view. In Free or Room view, or with reduced motion enabled, all six gestures keep your view.
 
 You can reach either far corner on all four boards. Use the mouse wheel to zoom in or out while holding a piece. Hold a piece to pick it up and drag it over the board. Release on the gold ring to play the move. Release anywhere else and your hand puts the piece back without spending your turn. You can also click or tap the piece and then its destination. You can offer a draw, resign or ask for a rematch.
 

@@ -6,17 +6,20 @@ import { emoteFree, playEmote } from '../../../game/emotes';
 import { elementAt } from '../../kit/forward';
 import { emoteIcon } from '../emotes/emoteIcons';
 
-export function chessEmotes(handsFree: () => boolean, preview: () => void) {
+export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean, preview: () => void) {
   const root = document.getElementById('chess')!;
   const button = root.querySelector<HTMLButtonElement>('.ch-react')!;
   const panel = root.querySelector<HTMLElement>('.ch-box')!;
   const picker = root.querySelector<HTMLElement>('.ch-picker')!;
+  const heading = picker.querySelector<HTMLElement>('#ch-preview-title')!;
+  let pending: EmoteDef['id'] | null = null;
   let playing = false, open = false;
   let heldSince: number | null = null, digit = '';
 
   function show(on: boolean): void {
     if (on === open) return;
     open = on;
+    if (open) heading.textContent = canPreview() ? '1–3 · Camera moves to Room' : '1–3 · Keep current view';
     heldSince = null;
     digit = '';
     panel.classList.toggle('hidden', open);
@@ -24,7 +27,7 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
     button.setAttribute('aria-expanded', String(open));
   }
 
-  const available = () => playing && handsFree() && emoteFree('wave');
+  const available = () => playing && !pending && handsFree() && emoteFree('wave');
   function toggle(): void {
     if (!open && !available()) return;
     sfx.click();
@@ -32,21 +35,24 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
   }
   button.onclick = toggle;
   picker.querySelector<HTMLButtonElement>('.ch-back')!.onclick = toggle;
-  function gesture({ id, name }: EmoteDef) {
+  function gesture({ id, name }: EmoteDef, showRoom: boolean) {
     const choice = document.createElement('button');
     choice.className = 'ch-gesture';
     choice.dataset.emote = id;
     choice.innerHTML = emoteIcon(id) + '<span>' + name + '</span>';
     choice.onclick = () => {
-      if (!open || !available() || !playEmote(id)) return;
+      if (!open || !available()) return;
+      if (showRoom && canPreview()) {
+        pending = id;
+        preview();
+      } else if (!playEmote(id)) return;
       sfx.click();
       show(false);
-      preview();
     };
     return choice;
   }
-  const gestures = EMOTES.filter(e => e.lasts).map(gesture);
-  const reactions = CHESS_REACTIONS.map(gesture);
+  const gestures = EMOTES.filter(e => e.lasts).map(e => gesture(e, true));
+  const reactions = CHESS_REACTIONS.map(e => gesture(e, false));
   picker.querySelector('.ch-gestures')!.replaceChildren(...gestures);
   picker.querySelector('.ch-reactions')!.replaceChildren(...reactions);
   const choices = [...gestures, ...reactions];
@@ -85,7 +91,14 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
     keys,
     toggle,
     get open() { return open; },
-    update(active: boolean) {
+    get pending() { return pending !== null; },
+    update(active: boolean, approaching = false) {
+      // Start the whole gesture in frame. A new grip or leaving the table cancels it.
+      if (pending && (!active || !handsFree() || !emoteFree(pending))) pending = null;
+      if (pending && !approaching) {
+        playEmote(pending);
+        pending = null;
+      }
       if (playing !== active) {
         playing = active;
         panel.classList.toggle('ch-playing', active);
@@ -96,7 +109,7 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
       if (button.disabled !== disabled) {
         button.disabled = disabled;
         button.classList.toggle('off', disabled);
-        button.title = disabled ? 'Wait until your hands are free' : 'Emotes (X)';
+        button.title = pending ? 'Moving to Room view' : disabled ? 'Wait until your hands are free' : 'Emotes (X)';
       }
     },
   };
