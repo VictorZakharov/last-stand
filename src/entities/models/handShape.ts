@@ -972,8 +972,12 @@ function pastCuff(digit: DigitShape, frames: Float64Array[], thumb: boolean, x: 
   const lx = e[0] * x + e[4] * y + e[8] * z + e[12];
   const ly = e[1] * x + e[5] * y + e[9] * z + e[13];
   const lz = e[2] * x + e[6] * y + e[10] * z + e[14];
-  if (Math.hypot(lx, lz) > digit.width * (thumb ? THUMB_CUFF_REACH : CUFF_REACH) || ly > digit.width) return null;
-  return -ly - digit.len[n] * (thumb ? THUMB_CUFF_ALONG : CUFF_ALONG);
+  const past = -ly - digit.len[n] * (thumb ? THUMB_CUFF_ALONG : CUFF_ALONG);
+  // The Warrior's thumb is sculpted partly curled. A straight cut misses the
+  // far pad, removing skin and leaving a scrap of glove on the tip. Flare
+  // only past the hem. gloveCut still limits the cut to the thumb's own side.
+  const reach = thumb ? digit.width * THUMB_CUFF_REACH + Math.max(0, past) : digit.width * CUFF_REACH;
+  return ly > digit.width || Math.hypot(lx, lz) > reach ? null : past;
 }
 
 /** The glove: the hand's surface a little further out, cut off at each digit's cuff and at the wrist. */

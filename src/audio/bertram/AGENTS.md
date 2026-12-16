@@ -1,6 +1,6 @@
 # Bertram Voice - Last Stand
 
-These 52 English lines use the requested ElevenLabs voice of the same name (Eleven v4).
+These 55 English lines use the requested ElevenLabs voice of the same name (Eleven v4).
 Keep the individual mono MP3s at 24 kHz and 64 kb/s, normalized to −18 LUFS.
 Delivery directions in brackets are omitted from the dialogue card.
 The syllable cues in `poses.ts` are estimates based on the finished audio and text.
@@ -51,6 +51,9 @@ Playback uses local assets and needs no credentials.
 - `mate2` — [delighted] That’s mate! I’ve beaten somebody!
 - `lost1` — Checkmate, is it? [chuckles] Aye, you’ve earned that one.
 - `lost2` — You’ve got me. Fair and square. Well played.
+- `decline` — A draw? And just when I've got a plan! Play on.
+- `accept` — Aye, a draw. Shake on it.
+- `goodbye` — I'll keep your stool warm. Mind the step!
 - `draw` — A draw. Call it half a point apiece.
 - `again1` — Fancy another round?
 - `again2` — One more before I get back to the bar?

@@ -10,7 +10,7 @@ import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../../core/textures';
-import { BOARD, pieceApart, squareWorld } from '../../../world/chessTable';
+import { BOARD, holdingPiece, pieceApart, squareWorld } from '../../../world/chessTable';
 import { outline } from '../../overlay/outline';
 import { elementAt } from '../../kit/forward';
 import { G } from '../../../state';
@@ -97,7 +97,8 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
     if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
   }
   for (; i < MOST; i++) lights[i].m.removeFromParent();
-  const want = chosen ?? -1;
+  // The selection outline draws through the fingers. While carrying, use the landing ring alone.
+  const want = holdingPiece() ? -1 : chosen ?? -1;
   if (want !== lit) {
     lit = want;
     const what = pieceApart(want);

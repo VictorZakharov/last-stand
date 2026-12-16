@@ -32,6 +32,26 @@ export function checkGrip(from: string, over: string): void {
   const { L, R } = G.player.model.hands!;
   const gap = Math.min(...[L, R].map(h => Math.max(...[h.f[0], h.thumb].map(d =>
     d.j[2].localToWorld(new Vec3(0, -d.len[2] + d.r * 0.45, 0)).distanceTo(at)))));
+  if (L.build.fist) {
+    const near = [L, R].find(h => h.thumb.j[2].getWorldPosition(new Vec3()).distanceTo(at) < 0.055);
+    if (!near) throw new Error('Warrior thumb missed the pawn');
+    if (near.glove.visible) {
+      const skin = near.skin.geometry, kept = new Set(skin.index!.array);
+      const { skinIndex, skinWeight } = skin.attributes;
+      const tip = near.skin.skeleton.bones.findIndex(b => b === near.thumb.j[2]);
+      if (tip < 0) throw new Error('Missing thumb tip bone');
+      for (let i = 0; i < skinIndex.count; i++) {
+        if (kept.has(i)) continue;
+        for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === tip && skinWeight.getComponent(i, k) > 0.9) {
+          throw new Error('Glove cut through the thumb pad');
+        }
+      }
+    }
+    for (const d of [near.thumb, near.f[0]]) for (const joint of d.j.slice(1)) {
+      if (Math.hypot(joint.quaternion.y, joint.quaternion.z) > 0.001 || joint.rotation.x < 0 ||
+          joint.rotation.x > (d === near.thumb ? 1.05 : 1.66)) throw new Error('Warrior finger twisted at the hinge');
+    }
+  }
   if (!(gap < 0.033)) throw new Error(`Fingers missed the pawn over ${over} by ${gap} m`);
 }
 
@@ -80,9 +100,15 @@ const STATE: Steps = {
     if (clearance < 0.08) report.problems.push('Camera slices through the reaching arm');
     for (const hand of [j.handL, j.handR]) {
       const p = hand.getWorldPosition(new Vec3()).project(G.camera);
+      report.lines.push(`Wrist in Seat at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
       if (!G.player.obj.visible || Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1) report.problems.push('Hand outside Seat view');
     }
     return report;
+  },
+  pictures: async lab => {
+    const at = pieceOn(squareAt('d2'))!.getWorldPosition(new Vec3());
+    at.y += 0.064;
+    return [lab.picture('chess-grip', ['right', 'front', 'left', 'rightHigh'], ['Pawn held over d4'], { at, distance: 0.26 })];
   },
   canary: caught(SCREEN_CANARY),
   async close(lab) {

@@ -33,8 +33,22 @@ test('Hollis recognises each ending even without another move', () => {
   assert.equal(t.hear(), 'resign');
   const u = table('w');
   u.game.agreeDraw();
-  assert.equal(u.hear(), 'draw');
+  assert.equal(u.hear(), 'accept');
+  assert.equal(u.game.ending?.winner, null);
+  const v = table('w');
+  assert.equal(v.play('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8').at(-1), 'draw');
 });
+test('a refusal speaks once per offer, even during a move or twice on the same turn', () => {
+  const voice = new ChessCommentary(), game = new ChessGame();
+  for (const offer of [true, false, true, false]) {
+    assert.equal(voice.hear(game, 'w', offer), offer ? 'decline' : null);
+  }
+  assert.ok(game.move(squareAt('e2'), squareAt('e4')));
+  assert.equal(voice.hear(game, 'w', true), 'decline');
+  assert.equal(voice.hear(game, 'w'), null);
+  assert.equal(game.ending, null);
+});
+
 test('Hollis spots captures, promotions and castling and leaves quiet moves alone', () => {
   assert.deepEqual(table('b').play('e2e4 d7d5 e4d5 d8d5'), [null, null, 'take', null]);
   assert.deepEqual(table('w').play('e2e4 d7d5 e4d5 d8d5'), [null, null, null, 'trade']);
