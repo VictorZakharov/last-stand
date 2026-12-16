@@ -259,7 +259,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
     if (cues.some(c => c !== 'hover')) problems.push('Card cue before a pick');
     checkTable(true, problems);
     if (options.service) {
-      const keep = G.arena.rooms.tavern.tavern?.()!;
+      const keep = builtRoom('tavern').tavern?.()!;
       const here = () => keep.cupState();
       const waitFor = async (test: () => boolean, limit: number, why: string) => {
         for (let i = 0; i < limit; i++) {

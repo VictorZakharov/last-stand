@@ -425,7 +425,7 @@ function close(): void {
   if (!seated()) return;
   returnTo = undefined;
   stopEmote();
-  if (order) G.arena.rooms.tavern.tavern?.()?.leaveSeat();
+  if (order) G.arena.rooms.tavern?.tavern?.()?.leaveSeat();
   leave();
   fillStools([]);
   if (G.player.sitting.guided) G.player.sitting.stand();
@@ -491,7 +491,7 @@ function init(): void {
   for (const [name, action] of [['grab', 'grab'], ['sip', 'drink'], ['down', 'down']] as const) {
     el(name).onclick = () => {
       if (!order || panel || camera !== 'room' || emotePlaying()) return;
-      G.arena.rooms.tavern.tavern?.().cupAction(action);
+      G.arena.rooms.tavern?.tavern?.().cupAction(action);
     };
   }
   cameraControls();
