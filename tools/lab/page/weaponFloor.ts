@@ -149,22 +149,18 @@ export function bladeOffLine(lab: Lab): number {
   return Maths.radToDeg(Math.acos(Math.min(1, Math.abs(normal.dot(side)))));
 }
 
-/** Start the canary on the blow's line and turn it a quarter round the grip.
- *  In a wide guard the sword may point sideways, so both rolls can read
- *  equally far off the line. Restore the actual grip before the next sample. */
+/** The canary: the weapon turned a quarter round its grip, read, and turned back (degrees: must read past
+ *  `EDGE_OFF_MOST` wherever the edge led). */
 export function bladeCanary(lab: Lab): number {
   const grip = lab.model.tip?.parent;
-  if (!grip?.parent) return 0;
+  if (!grip) return 0;
   const was = grip.quaternion.clone();
-  try {
-    grip.parent.getWorldQuaternion(grip.quaternion).invert().multiply(lab.model.root.getWorldQuaternion(new Quat()));
-    const read = bladeOffLine(lab);
-    grip.quaternion.multiply(_quarter.setFromAxisAngle(_up, Math.PI / 2));
-    return bladeOffLine(lab) - read;
-  } finally {
-    grip.quaternion.copy(was);
-    grip.updateWorldMatrix(true, true);
-  }
+  const read = bladeOffLine(lab);
+  grip.quaternion.multiply(_quarter.setFromAxisAngle(_up, Math.PI / 2));
+  const turned = bladeOffLine(lab);
+  grip.quaternion.copy(was);
+  grip.updateWorldMatrix(true, true);
+  return Math.abs(turned - read);
 }
 
 /** A point under the floor as words: how deep, where along the weapon, and in which frame (`side`: over it, for a

@@ -1,69 +1,73 @@
-// One-handed opening cut in the travelling root frame. The hand and
-// torso carry one rigid rotation. The lift joins the swing plane before
-// release. After that only the sweep angle changes, even on a miss.
-const keys = [
-  // beat  turn  fold  bank  sink shift  lead     grip x y z      sweep lift   free arm
-  [0.00,  0.00, 0.00, 0.00,0.00, 0.00, 0.00, -0.24,0.91,-0.15, -2.59,1.18,  0.00],
-  [0.16, -0.22, 0.03,-0.03,0.03,-0.03,-0.03, -0.33,0.99,-0.14, -2.29,0.97, -0.13],
-  [0.30, -0.48, 0.04,-0.08,0.07,-0.08,-0.06, -0.48,1.15,-0.09, -2.07,0.64, -0.24],
-  [0.49, -0.72, 0.00,-0.13,0.11,-0.12,-0.08, -0.63,1.39, 0.03, -1.86,0.22, -0.33],
-  [0.63, -0.58, 0.01,-0.09,0.10,-0.09,-0.05, -0.66,1.49, 0.24, -1.54,0.00, -0.30],
-  [0.76, -0.32, 0.05,-0.01,0.08,-0.04,-0.02, -0.55,1.40, 0.36, -0.92,0.00, -0.20],
-  [0.87, -0.06, 0.10, 0.07,0.07, 0.01, 0.02, -0.38,1.23, 0.40, -0.31,0.00, -0.03],
-  [0.94,  0.09, 0.13, 0.11,0.08, 0.04, 0.03, -0.34,1.17, 0.38, -0.23,0.00,  0.07],
-  [1.00,  0.23, 0.16, 0.15,0.09, 0.07, 0.04, -0.30,1.12, 0.42, -0.17,0.00,  0.17],
-  [1.12,  0.46, 0.20, 0.20,0.12, 0.10, 0.05, -0.21,1.00, 0.52, -0.04,0.00,  0.33],
-  [1.26,  0.65, 0.24, 0.21,0.15, 0.13, 0.04, -0.02,0.93, 0.51,  0.29,0.00,  0.45],
-  [1.46,  0.93, 0.28, 0.18,0.17, 0.15, 0.03,  0.24,0.92, 0.38,  0.73,0.00,  0.52],
-  [1.72,  1.34, 0.28, 0.13,0.18, 0.16, 0.00,  0.44,0.97, 0.19,  1.22,0.00,  0.48],
-  [2.00,  1.53, 0.24, 0.07,0.16, 0.13,-0.03,  0.52,1.01, 0.04,  1.57,0.00,  0.29],
-];
+import { Quat, Vec3 } from '../engine/api/index.ts';
+import { curve, type Keys } from '../entities/models/motion.ts';
 
 export const STROKE_HZ = 240;
-const mix = (a: number, b: number, u: number) => a + (b - a) * u;
-const clamp = (a: number) => Math.max(0, Math.min(1, a));
+const deg = Math.PI / 180;
+const X = new Vec3(1, 0, 0), Y = new Vec3(0, 1, 0), Z = new Vec3(0, 0, 1);
+const rot = (axis: Vec3, angle: number) => new Quat().setFromAxisAngle(axis, angle * deg);
+
+// One action from low carry. The torso leads the arm into the upswing.
+// Time, body yaw/fold/bank, drop/side/depth in cm, free arm,
+// upper Z/X/Y, elbow, forearm roll, wrist X/Z and palm diagonal.
+const rise = [
+  [0,     0,  0,  0,  0,  0,  0,   0, -14, 18, 41, 25,-85,-13,-25,  5],
+  [0.27,-25, 10,  4, 11, -8, -6, -26, -22, 21, 13, 40,-70, -9,-25, 12],
+  [0.50,-43, 14,  7, 17,-13, -8, -39, -28, 13,  0, 55,-46, -4,-26, 33],
+  [0.70,-30, 11,  4, 15, -8,  0, -27, -34,  6, -2, 69,-20, -1,-27, 51],
+  [0.83, -5,  8,  3, 12,  0, 19,  -6, -37,  0, -4, 84,  4,  0,-27, 52],
+  [1.00,  6,  5,  0, 10,  5, 21,  10, -39,  2, -6, 95, 12,  0,-27, 52],
+  [1.22, 17,  3, -3,  8,  9, 24,  24, -41,  6, -9,108, 22, -1,-27, 52],
+  [1.37, 42,  0, -7,  5, 13,  7,  42, -41,  4, -8,114, 31, -2,-27, 52],
+  [1.59, 80,  5,-10,  6, 15, -9,  51, -26, -9,  2,106, 18, -4,-27, 51],
+  [1.78, 97, 10, -5,  8, 12,-10,  38, -13,-16, 26, 89,-14, -7,-26, 43],
+  [2.00, 89, 12,  5, 12,  9,-10,  22,  -5,-10, 44, 71,-65,-11,-25, 25],
+];
+
+// The crowded cut leaves the hand close to the body and carries it
+// across the opening. No preliminary trip out to the far side.
+const close = [
+  rise[0],
+  [0.35,-11,  6,  2,  7, -4, -4, -10, -15, 14,  6, 45,-67, -8,-26, 22],
+  [0.66,-17,  9,  3,  9, -6,-14, -15, -28, 27,-12, 92,-34, -4,-27, 47],
+  [0.88, -10,  8,  0,  9, -5,-18,  -4, -28, 34,-10,106, -6,  0,-27, 52],
+  [1.00,  2,  6, -1,  8,  0,-22,   4, -28, 37, -6,116,  4,  0,-27, 52],
+  [1.17, 17,  2, -4,  7,  3,-24,  16, -27, 37,  1,125, 19, -1,-27, 52],
+  [1.42, 40, -2, -7,  4,  8,-20,  33, -24, 24, 13,119, 28, -4,-27, 52],
+  [1.73, 77,  2, -3,  6, 12,-11,  35, -15, 12, 22,101,  1, -7,-26, 43],
+  rise[rise.length - 1],
+];
+
+const tracks = (poses: number[][]): Keys[] => poses[0].slice(1).map((_, i) => poses.map(row => [row[0], row[i + 1]] as const));
+const open = tracks(rise), tight = tracks(close);
+
 export type StrokeFrame = ReturnType<SwordStroke['at']>;
-
-// Sample in seconds, including the unequal durations before and after
-// fireAt. One velocity at each knot, including the knot at contact.
 export class SwordStroke {
-  private samples: number[][] = [];
-  constructor(wind: number, out: number, gap: number) {
-    const times = keys.map(([t]) => t <= 1 ? wind * t : wind + (t - 1) * out);
-    const slope = (i: number, j: number) => {
-      if (j === 11 && keys[i][j] === 0) return 0;
-      const a = Math.max(0, i - 1), b = Math.min(keys.length - 1, i + 1);
-      return (keys[b][j] - keys[a][j]) / (times[b] - times[a]);
-    };
-    let i = 0;
-    for (let k = 0; k <= Math.ceil((wind + out) * STROKE_HZ); k++) {
-      const t = Math.min(k / STROKE_HZ, wind + out);
-      while (i < keys.length - 2 && times[i + 1] < t) i++;
-      const h = times[i + 1] - times[i], u = clamp((t - times[i]) / h);
-      const row = keys[i].map((v, j) => mix(v, keys[i + 1][j], u * u * (3 - 2 * u))
-        + h * u * (1 - u) * ((1 - u) * slope(i, j) - u * slope(i + 1, j)));
-      // Move the contact plane with the committed distance, easing
-      // both ends back to the same guard. Never stretch the upper arm.
-      const fit = clamp(Math.min((row[0] - 0.51) / 0.4, (1.7 - row[0]) / 0.4));
-      const offset = Math.max(-0.19, Math.min(0.23, gap - 1.26)) * fit * fit * (3 - 2 * fit);
-      row[9] += offset;
-      this.samples.push(row);
-    }
-  }
+  // The actual unsolved prop endpoints, recorded by the rig before
+  // surface separation. The contact test cannot earn travel from IK.
+  readonly from = new Vec3();
+  readonly to = new Vec3();
+  constructor(readonly wind: number, readonly out: number, readonly gap: number, readonly lead = 0) {}
 
-  at(time: number) {
-    const t = Math.max(0, Math.min(this.samples.length - 1, time * STROKE_HZ)), i = Math.floor(t);
-    const a = this.samples[i], b = this.samples[i + 1] ?? a;
-    const read = (k: number) => mix(a[k], b[k], t - i);
-    // Orthonormal basis in root space. Interpolate angles before
-    // constructing the axis so even subframes have the same length.
-    const sweep = read(10), lift = read(11);
-    const u = Math.sin(sweep) * Math.cos(lift), v = Math.cos(sweep) * Math.cos(lift), n = Math.sin(lift);
-    const x = read(7), y = read(8), z = read(9);
-    return { turn: read(1), fold: read(2), bank: read(3), sink: read(4), shift: read(5), lead: read(6),
-      x, y, z, arm: read(12),
-      tx: x + 1.12 * (0.8 * u + 0.6 * (v - n) * Math.SQRT1_2),
-      ty: y + 1.12 * (-0.6 * u + 0.8 * (v - n) * Math.SQRT1_2),
-      tz: z + 1.12 * (v + n) * Math.SQRT1_2 };
+  at(t: number, reverse = false) {
+    const beat = t <= this.wind ? Math.max(0, t / this.wind) : 1 + Math.min(1, (t - this.wind) / this.out);
+    const b = reverse ? 2 - beat : beat;
+    const crowd = Math.max(0, Math.min(1, (1.21 - this.gap) / 0.57));
+    const values = open.map((track, i) => {
+      const a = curve(track, b);
+      const value = a + (curve(tight[i], b) - a) * crowd;
+      if (!this.lead || i < 7 || b >= 0.88) return value;
+      // Continue the same forearm movement the held draw has started.
+      const fromDraw = curve(tight[i], 0.55 + b * (0.88 - 0.55) / 0.88);
+      const join = Math.min(1, (0.88 - b) / 0.42);
+      return value + (fromDraw - value) * this.lead * join * join * (3 - 2 * join);
+    });
+    const [turn, fold, bank, drop, side, depth, arm, z, x, y, elbow, roll, flex, radial, diagonal] = values;
+    const reach = Math.max(-0.12, Math.min(0.28, this.gap - 1.26 + crowd * 0.57));
+    return {
+      plan: this, turn: turn * deg, fold: fold * deg, bank: bank * deg, arm: arm * deg,
+      sink: drop / 100, shift: side / 100, lead: depth / 100 + reach * Math.sin(b * Math.PI / 2) ** 2,
+      upper: rot(Z, z).multiply(rot(X, x)).multiply(rot(Y, y)), elbow: elbow * deg,
+      palm: rot(Y, roll - 90).multiply(rot(X, flex)).multiply(rot(Z, radial)), cant: diagonal * deg,
+    };
   }
 }

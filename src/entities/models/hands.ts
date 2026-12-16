@@ -1527,7 +1527,7 @@ export function fistReach(h: Hand, dir: Vec3, up: Vec3, r: number, out: Vec3, sl
  * forearm (or `up`, world), and the fingers and thumb wrap round it. Call after the arm is posed and the
  * model's world matrices are up to date.
  */
-export function hold(h: Hand, dir: Vec3, r: number, up?: Vec3, slant = 0): void {
+export function hold(h: Hand, dir: Vec3, r: number, up?: Vec3, slant = 0, diagonal = false): void {
   shut(h, false);
   const hand = h.vis.parent!;
   hand.updateWorldMatrix(true, false);
@@ -1540,6 +1540,20 @@ export function hold(h: Hand, dir: Vec3, r: number, up?: Vec3, slant = 0): void 
   const rh = r / h.vis.scale.x, cz = -(rh + GRIP_GAP);
   // the fingers close snugly round it
   // (across a slanted grip each finger meets the handle a little higher or lower)
+  if (diagonal && slant > SLANT) {
+    // On the diagonal pose the outer finger planes no longer meet the
+    // handle. Turn their roots with the hand and curl in that plane.
+    const bank = slant - SLANT, c = Math.cos(slant), s = Math.sin(slant);
+    _q3.setFromAxisAngle(Z, -bank);
+    for (const f of [...h.f, h.thumb]) {
+      const { x, y } = f.j[0].position;
+      const centre = y - ((y - GRIP_Y) * c + x * s) / Math.cos(SLANT);
+      const thumb = f === h.thumb;
+      wrap(f, centre, cz, rh + f.r + (thumb ? THUMB_OVER : 0), thumb ? -1 : 1);
+      f.j[0].quaternion.premultiply(_q3);
+    }
+    return;
+  }
   const tan = Math.tan(slant);
   for (const f of h.f) wrap(f, GRIP_Y - f.j[0].position.x * tan, cz, rh + f.r);
   // the thumb closes over them from the other side

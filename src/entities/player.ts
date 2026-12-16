@@ -1137,7 +1137,11 @@ export class Player {
       if (!isDown(key) && !pressed) continue;
       const skill = this.skillAt(key);
       if (!skill) continue;
-      if (!busy && skill.def.impl === 'cleave' && this.sword && !this.sword.request()) continue;
+      if (!busy && skill.def.impl === 'cleave' && this.sword) {
+        const aim = this.aimFoe?.pos ?? this.aim;
+        const close = Math.hypot(aim.x - this.pos.x, aim.z - this.pos.z) < (this.aimFoe?.radius ?? 0.8) + 0.88;
+        if (!this.sword.request(close)) continue;
+      }
       if (pressed && busy) {
         const cast = this.casting;
         const link = skill.def.combo && cast?.skill === skill && cast.dur - cast.t <= skill.def.combo.buffer;
@@ -2146,7 +2150,7 @@ export class Player {
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
         flinch: b && G.time - b.at < 0.4 ? { angle: b.angle, heavy: b.heavy, age: G.time - b.at } : undefined,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
-        guard: this.guarding, swordDraw: this.sword?.drawn,
+        guard: this.guarding, swordDraw: this.sword?.drawn, swordLead: this.sword?.lead,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,

@@ -67,11 +67,6 @@ const balance = new WeakMap<Enemy, Poise>();
 // A held retry during that blend still needs the travelling entry.
 const swordRecovery = new WeakMap<Player, number>();
 
-/** Current sweep, read by the lab immediately after the simulation step. */
-export function cleaveContacts(player: Player): readonly Contact[] {
-  return (player.casting && swings.get(player.casting.target)?.pass?.contacts) ?? [];
-}
-
 /** Apply pressure only on the player's own confirmed contact. Daze
  *  withdraws the telegraph and reports the break through co-op. */
 function stagger(e: Enemy, player: Player, finish: boolean, force: number): number {
@@ -259,7 +254,9 @@ function fitRedirect(p: Player, swing: Swing, foe: Enemy, angle: number): void {
  *  needed. Preserve the whole attack and recovery, including its sound. */
 function trimApproach(p: Player, swing: Swing, changed: boolean): void {
   const c = p.casting!, run = c.run ?? 0;
-  if (c.t >= run) return;
+  // The low Sword opener reserves a pivot even when its target is
+  // already in reach. A stationary plant is not a blocked approach.
+  if (c.t >= run || swing.stroke) return;
   const foe = swing.foe, angle = bearing(p, foe?.pos ?? p.aim);
   const turn = viewMode() === 'top' ? Math.abs(turnTo(p, angle)) : 0;
   const facing = turn <= pushAngle(p);
@@ -483,7 +480,7 @@ function pursue(p: Player, raw: SkillDef, goal: Vec3, continuing: boolean): void
   }
   // If a foe closes all the way to the chest, give the next
   // windup a short settling step. Never counter a movement input.
-  if (swing.stroke && !c.fired && gapTo(p, foe) >= 1 && gapTo(p, foe) <= 1.62) return;
+  if (swing.stroke && !c.fired && gapTo(p, foe) <= 1.62) return;
   if (!c.fired && swordRoom(p, foe, goal, c.fireAt - c.t)) return;
   const maul = p.gear.weapon === 'Maul';
   const mace = p.gear.weapon === 'Mace' && p.weaponStyle !== 'dual';
@@ -650,14 +647,14 @@ function sampleCut(player: Player): boolean {
   const active = ready && crossed ? dual && c.form === DRIVE ? [hand, 1 - hand] : [hand] : [];
   pass.advance(blades ?? [], beat, nearby, active, e =>
     angleBetween(bearing(player, e.pos), mid) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85),
-    swing.stroke && swing.foe ? { plan: swing.stroke, foe: swing.foe, time: c.t - (c.run ?? 0), yaw: player.facing } : undefined);
+    swing.stroke && swing.foe ? { plan: swing.stroke, foe: swing.foe, time: c.t - (c.run ?? 0) } : undefined);
   // The planted defender begins to give under the moving edge.
   // This first shoulder response spends neither health nor poise.
   const body = swing.foe;
   if (swing.stroke && !swing.yielding && pass.pressure >= 0.012 && body?.alive && !body.invulnerable && !body.frozen) {
     swing.yielding = true;
     body.reel(0.14, swingWay(p, body.pos, swing.side, 0.85, 0.6),
-      { at: G.time, hold: 0, down: false, rise: -0.55 }, null, Math.min(G.dt, pass.pressure - 0.012));
+      { at: G.time, hold: 0, down: false, rise: 0.55 }, null, Math.min(G.dt, pass.pressure - 0.012));
   }
   nearby.length = 0;
   return pass.contacts.length > 0 || (!c.fired && c.t >= c.fireAt && ready && crossed);
@@ -738,12 +735,12 @@ const skill: InstantSkill = {
     // Check both marks through the exit before committing the feet.
     let stroke: SwordStroke | undefined;
     if (!player.eyes && player.gear.weapon === 'Sword' && motion.style === 'single'
-        && form === OPEN && motion.cut === 'hew' && foe?.def.model === 'brute' && foe.hasRig
+        && form === OPEN && !retreat && foe?.def.model === 'brute' && foe.hasRig
         && !foe.action && G.time >= (swordRecovery.get(player) ?? -Infinity)) {
       const gap = gapTo(player, foe), vx = foe.vel.x - player.vel.x, vz = foe.vel.z - player.vel.z;
       const drift = Math.hypot(vx, vz) * (wind + 0.08);
-      if (gap - drift >= 1.03 && gap + drift <= 1.62) {
-        stroke = new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gap);
+      if (gap - drift >= 0.22 && gap + drift <= 1.62) {
+        stroke = new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gap, player.sword?.lead);
       }
     }
     swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track, stroke });
@@ -751,7 +748,11 @@ const skill: InstantSkill = {
     // the approaching step. A linked return already has that lead.
     const gather = foe && !retreat && motion.style !== 'dual' && player.gear.weapon === 'Mace'
       && form === OPEN && motion.cut === 'reverse' ? load : 0;
-    const run = Math.max(gather, Math.max(pivotTime, track?.end ?? 0) - wind);
+    // Let the low carry turn first. Only overlap the gather with the
+    // last part of the pivot so the rising line clears the planted leg.
+    const overlap = motion.cut === 'reverse' ? 0.15 : 0.55;
+    const plant = stroke ? pivotTime - wind * overlap : 0;
+    const run = Math.max(plant, gather, Math.max(pivotTime, track?.end ?? 0) - wind);
     return { form, run, turn, motion };
   },
   pursue,

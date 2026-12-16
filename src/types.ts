@@ -720,6 +720,8 @@ export interface AnimState {
   guard?: boolean;
   /** Lone Sword travelling from the belt (0) into the right hand (1). */
   swordDraw?: number;
+  /** Blend out of a held draw directly into the close opener. */
+  swordLead?: number;
   /** -1 = alive, otherwise 0..1 death progress */
   dead: number;
   /** a boss with a fight in phases (`EnemyDef.bossKit`): what its model shows of it */

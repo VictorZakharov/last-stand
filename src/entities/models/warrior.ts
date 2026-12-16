@@ -19,7 +19,7 @@ import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
-import { meetStroke } from './swordPose';
+import { closeEntry, meetStroke } from './swordPose';
 import { SwordCarry } from './swordCarry';
 import { clearMace, meetMace } from './macePose';
 import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
@@ -1396,7 +1396,6 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       finishArm(j, offHeld.group, true, links, bodies, dt, pre, contact === 1);
     }
   }
-  if (import.meta.env.DEV) root.userData.paired = paired;
   let pairEnd: ActionState | null = null;
   let wasPair = false;
   const rollR = new CutRoll(), rollL = new CutRoll();
@@ -3241,7 +3240,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // (the weapons in his hands are swung through a strike and its follow-through, for the trail they leave)
     struck.length = 0;
     const pair = a?.cleave?.move.style === 'dual';
-    const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword' && !paired.legacy;
+    const twinSwords = !fp && held?.group.name === 'Sword' && offHeld?.group.name === 'Sword';
     const twinAxes = !fp && held?.group.name === 'Axe' && offHeld?.group.name === 'Axe';
     const swords = pair && twinSwords;
     const singleSword = a?.cleave?.move.style === 'single' && held?.group.name === 'Sword';
@@ -3951,15 +3950,14 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         if (held && !stroke && (offHeld || (singleSword && a.cleave.neighbours?.length))) drawIn(j, cutR, held.group.name, a.cleave.bodies);
         if (offHeld) drawIn(j, cutL, offHeld.group.name, a.cleave.bodies);
       }
-      if (stroke) {
-        const { x, y, z, tx, ty, tz } = stroke;
-        root.updateMatrixWorld(true);
-        cutR.at.set(x, y, z).multiplyScalar(1 / root.scale.x);
-        root.localToWorld(cutR.at);
-        cutR.dir.set(tx - x, ty - y, tz - z).transformDirection(root.matrixWorld);
-        meetStroke(j, cutR, a.cleave);
-        cutR.flat.set(0.6, 0.8, -1).transformDirection(root.matrixWorld);
-        holdInWorld(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
+      if (stroke && held) {
+        // The prop inherits the palm's transform. The arm is never
+        // pointed at an independently animated grip during this cut.
+        j.shoulderR.quaternion.copy(stroke.upper);
+        j.elbowR.rotation.set(-stroke.elbow, 0, 0);
+        j.handR.quaternion.copy(stroke.palm).multiply(gripTurn(handR, grip, _vr, stroke.cant).invert());
+        seat(handR, grip, held.r, stroke.cant);
+        meetStroke(j, grip, a.cleave);
       } else holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
       if (offHeld) holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, 1, cutL.flat, align);
     }
@@ -4580,7 +4578,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       const slant: number | [number, number] = stood === undefined ? SLANT : [stood - SIT_HANDS.slant, stood + SIT_HANDS.slant];
       // At the end of a cut let the blade turn in the grip before the upper
       // arm rolls beyond the socket trying to keep the edge aligned.
-      if (lone && gripped && cutShoulder !== undefined) {
+      if (lone && gripped && a?.cleave?.stroke) {
+        slantR = a.cleave.stroke.cant;
+      } else if (lone && gripped && cutShoulder !== undefined) {
         // Let the forearm roll about the prop before bending the wrist.
         // Fit the visible hand through the exit back to the low carry.
         const vis = gripTurn(handR, grip, _vr);
@@ -4602,9 +4602,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
           wrist, hand: j.handR.getWorldQuaternion(_fq).multiply(vis), vis,
           pole: j.elbowR.getWorldPosition(_pw).sub(j.shoulderR.getWorldPosition(_hw1)),
           roll: { axis: _hd.set(0, 1, 0).transformDirection(grip.matrixWorld), at, range: 1.65 * turn },
-          // Ease the forearm's roll as the hand crosses the body.
-          // Keep the planned arc and the position of the grip independent.
-          slant: SLANT, slantOnHandle: true, glide: a?.cleave?.stroke && a.cleave.beat > 0.95 ? damp(0, 1, 40, dt) : 1,
+          slant: SLANT, slantOnHandle: true, glide: 1,
           body, shoulderW: cutShoulder, flexion: [-35, 26], inside: 4, wristW: 0.7,
         }).slant;
       } else slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
@@ -4631,6 +4629,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     else if (fp && st.dead < 0 && held) {
       slantR = fitInView(false, grip, gripTurn(handR, grip, _vr), SLANT, holdR) + holdR * swingSlantR;
       if (two && heldR > 0) slantR = lerp(slantR, fitHeld(gripTurn(handR, grip, _vr), heldR), heldR);
+    }
+    // The draw has cleared the case. A held press can already meet the
+    // first arm key of a compact cut, while a tap settles at the thigh.
+    if (lone && !fp && !st.action && st.swordLead && draw > 0.59) {
+      const k = smooth(st.swordLead) * smooth(ramp(draw, 0.59, 0.88));
+      j.shoulderR.quaternion.slerp(closeEntry.upper, k);
+      j.elbowR.quaternion.slerp(_fq.setFromAxisAngle(_pw.set(1, 0, 0), -closeEntry.elbow), k);
+      j.handR.quaternion.multiply(gripTurn(handR, grip, _vr, slantR)).slerp(closeEntry.palm, k);
+      slantR = lerp(slantR, closeEntry.cant, k);
+      j.handR.quaternion.multiply(gripTurn(handR, grip, _vr, slantR).invert());
     }
     // (the weapon seated in the fist as it holds it, its handle diagonal across the palm by that slant: before a lower grip is taken)
     // (a two-hander's too wherever the pose's own arm has a share of it, `viewHold`: thrown up out of the frame by
@@ -4850,7 +4858,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     if (!fp && st.dead < 0 && two && held) weaponNow(DRAWN_AT, DRAWN_TURN, DRAWN_POLE);
     // (and through the eyes, where the arms are placed after the fade, from the arms as drawn: a one-handed swing over,
     // the arm was back in the stance in a frame)
-    if (fp && st.dead < 0) fade.drawnArms();
+    // Ease from the visible low carry. The preliminary arm orientation
+    // used before fitting the carry can have a completely different roll.
+    if ((fp || lone) && st.dead < 0) fade.drawnArms();
     // (and a two-hander a move posed in the hero's own space took over from the view, where it was drawn, for the fade
     // back to the view's hold)
     if (fp && st.dead < 0 && two && held && viewHold < 1) drawnInView(eyesR, grip);
@@ -4929,7 +4939,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     }
     else if (held && twoSits && twoSit.stood) holdStood(held, slantR);
     else if (held) {
-      hold(handR, along(grip), held.r, undefined, slantR);
+      hold(handR, along(grip), held.r, undefined, slantR, lone);
       // (reaching for it as it lies, his hand open until it's on it: closed, his fist was 90 cm off its handle)
       if (pickKeyed && pickOpen > 0) loosen(handR, SIT_HANDS.offOpen * smooth(pickOpen));
       if (carry.free > 0) loosen(handR, 0.6 * carry.free);

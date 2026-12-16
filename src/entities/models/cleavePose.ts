@@ -279,8 +279,6 @@ const close: Keys[] = tracks.map((_, i) => closeTurn.map(row => [row[0], row[i +
 // A redirect can repeat a hand or replace the crossing finish with a
 // sweep. Start in the actual outgoing guard in that case, on either side.
 export class PairedCut {
-  /** Lab-only A/B on this hero. No global switch between sessions. */
-  legacy = false;
   dynamics?: PairedDynamics;
   private readonly anchor = new Vec3();
 
@@ -494,7 +492,7 @@ export class PairedCut {
 
   pose(j: Joints, frame: CleaveBeat, speed: number, phase: number, right: CutGrip, left: CutGrip, weapon?: string, off?: string): void {
     const { start, sign, mirror, from } = this;
-    const swords = weapon === 'Sword' && off === 'Sword' && !this.legacy;
+    const swords = weapon === 'Sword' && off === 'Sword';
     const cycle = swords ? flow : tracks;
     const { move } = frame;
     const wide = move.cut === 'wheel' || move.cut === 'reverse';
@@ -834,8 +832,8 @@ export function cleavePose(j: Joints, frame: CleaveBeat, speed: number, phase: n
     return;
   }
   if (weapon === 'Mace') return macePose(j, frame, speed, right);
-  if (weapon === 'Sword' && swordChain(move)) {
-    return swordPose(j, frame, speed, right);
+  if (weapon === 'Sword' && (frame.stroke || swordChain(move))) {
+    return swordPose(j, frame, speed);
   }
   if (move.style === 'maul' || move.cut === 'overhead') {
     overheadLoop(j, frame, speed, right);

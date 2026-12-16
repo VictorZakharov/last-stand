@@ -69,7 +69,7 @@ export class BladePass {
   constructor(single = false) { this.single = single; }
 
   advance(blades: readonly Blade[], beat: number, foes: Enemy[], active: number[], allowed: (e: Enemy) => boolean,
-    stroke?: { plan: SwordStroke; foe: Enemy; time: number; yaw: number }): void {
+    stroke?: { plan: SwordStroke; foe: Enemy; time: number }): void {
     const edges = blades.map(edgeOf);
     this.contacts.length = 0;
     const at = (k: number) => clamp((k - this.beat) / Math.max(1e-6, beat - this.beat), 0, 1);
@@ -81,7 +81,7 @@ export class BladePass {
         syncCrowdUnder(foe.model.root);
         const activeNow = active.includes(0) && hi > lo && allowed(foe);
         const hit = (this.guide ??= new SwordContact()).advance(stroke.plan,
-          { time: stroke.time, yaw: stroke.yaw, a, b, links: silhouette(foe.model.joints) }, activeNow);
+          { time: stroke.time, a, b, links: silhouette(foe.model.joints) }, activeNow);
         if (hit) {
           this.contacts.push({ ...hit, foe, name: 'Sword', hand: 0, posed: true,
             point: new Vec3(hit.point.x, hit.point.y, hit.point.z),

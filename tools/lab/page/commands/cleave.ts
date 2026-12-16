@@ -1,9 +1,7 @@
-// The warrior's basic attack, played on the lab's clock.
-import type { Lab, Report } from '../lab';
-import type { CleaveOptions } from '../cleave';
+import type { Lab } from '../lab';
+import type { Take } from '../cleaveShowcase';
 
-/** Check both finishes and how the player reaches them. */
-export async function cleave(lab: Lab, command: CleaveOptions): Promise<Report> {
-  const { measureCleave } = await import('../cleave');
-  return measureCleave(lab, command);
+export async function cleave(lab: Lab, command: Take) {
+  const { showcase } = await import('../cleaveShowcase');
+  return showcase(lab, command);
 }

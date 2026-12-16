@@ -265,7 +265,7 @@ export function plantLead(lab: Lab, angle: number): { plant: () => void; restore
 }
 
 /** How far `striking` (a unit way) is off `velocity` square to `axis` (degrees), as `StrikeFrame.lead`. */
-export function leadOf(velocity: Vec3, axis: Vec3, striking: Vec3, side: StrikingSide):
+function leadOf(velocity: Vec3, axis: Vec3, striking: Vec3, side: StrikingSide):
   number | null {
   if (side === 'round') return null;
   const square = velocity.clone().addScaledVector(axis, -velocity.dot(axis));
