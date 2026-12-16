@@ -1,5 +1,6 @@
 // Advanced graphics, through the pause menu's real choices and a change of preset.
 import { readCookie, removeCookie, writeCookie } from '../../../src/core/cookies';
+import { RUST } from '../../../src/engine';
 import { lampShadowsAllowed } from '../../../src/core/lamps';
 import { advancedSetting, qualityLevel, qualitySetting } from '../../../src/core/quality';
 import * as renderer from '../../../src/core/renderer';
@@ -11,6 +12,7 @@ import { openPause } from './uiPause';
 import type { Found } from './uiKit';
 
 const COOKIE = 'last-stand-advanced';
+const GRAIN_COOKIE = 'last-stand-film-grain';
 const SHAKE_COOKIE = 'last-stand-screen-shake';
 const CHOICES = {
   bloomShare: 0,
@@ -158,6 +160,19 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
   const lines: string[] = [];
   const problems: string[] = [];
   const previousQuality = qualitySetting();
+  const grainCookie = readCookie(GRAIN_COOKIE);
+  const grainWas = target('#opt-grain .active').dataset.g;
+  const checkGrain = async (on: boolean, click = true): Promise<void> => {
+    const choice = on ? 'on' : 'off';
+    const button = target('#opt-grain button[data-g="' + choice + '"]');
+    if (click) await press(lab, button);
+    await lab.step(2);
+    const selected = document.querySelectorAll('#opt-grain .active');
+    if (selected.length !== 1 || selected[0] !== button) problems.push('Film grain selection mismatch');
+    if (readCookie(GRAIN_COOKIE) !== choice) problems.push('Film grain did not persist ' + choice);
+    if (RUST.bridge?.levels.grainOn !== on) problems.push('The paused scene did not receive grain ' + choice);
+    lines.push('  film grain ' + choice + ' at ' + qualityLevel() + (click ? ' after click' : ' after preset change'));
+  };
   const previousCookie = readCookie(COOKIE);
   const previousChoices = new Map(KEYS.map((key) => [key, advancedSetting(key)]));
   const checkOutputs = async (phase: string, expected: string): Promise<void> => {
@@ -176,6 +191,8 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
   };
   try {
     await choosePreset('high');
+    if (grainCookie === null && grainWas !== 'off') problems.push('Film grain defaulted to On');
+    await checkGrain(true);
     for (const key of KEYS) {
       await press(lab, target(`#opt-adv-${key} button[data-v="${CHOICES[key]}"]`));
     }
@@ -190,6 +207,8 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
     }
     await checkOutputs('High overridden', 'bloom off, lamp shadows off, air off, 4/8 particles');
     await choosePreset('medium');
+    await checkGrain(true, false);
+    await checkGrain(false);
     await checkOutputs('Medium overridden', 'bloom off, lamp shadows off, air off, 4/8 particles');
 
     for (const key of KEYS) {
@@ -204,6 +223,9 @@ export async function checkAdvancedGraphics(lab: Lab, canary: boolean): Promise<
     await checkShake(lab, lines, problems);
     lines.push(`  ${KEYS.length} controls checked for selected buttons and typed cookie values`);
   } finally {
+    target('#opt-grain button[data-g="' + grainWas + '"]').click();
+    if (grainCookie === null) removeCookie(GRAIN_COOKIE);
+    else writeCookie(GRAIN_COOKIE, grainCookie);
     // Use the original controls to restore their labels as well as the runtime settings.
     for (const [key, value] of previousChoices) {
       target(`#opt-adv-${key} button[data-v="${value ?? ''}"]`).click();

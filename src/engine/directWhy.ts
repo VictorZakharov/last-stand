@@ -10,6 +10,7 @@ export interface DirectTold {
   bare: boolean;
   /** light in the air laid over the frame (Advanced graphics) */
   air: boolean;
+  grain: boolean;
   /** the scene's samples a pixel */
   samples: number;
   /** the scene asked for at the screen's size */
@@ -36,6 +37,7 @@ export function directWhy(told: DirectTold, blocks: number, drawn: boolean): str
   const why: string[] = [];
   if (!told.bare) why.push('not the barest level');
   if (told.air) why.push('light in the air');
+  if (told.grain) why.push('film grain');
   if (!told.tuned) why.push('rust.direct off');
   if (!told.screenSized) why.push('the scene not the screen\'s size');
   if (told.samples > 1) why.push(`${told.samples} samples a pixel asked`);

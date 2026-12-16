@@ -9,7 +9,7 @@ import { aimSight } from './sight';
 import { setWholeView, wholeView } from './wholeView';
 import { GameScreen } from './screen';
 import { G } from '../state';
-import { bootRust, drawRust, drawRustOver, fitRustTargets, rustFrame, rustFrameSquare, rustPlain, rustSamples, RUST } from '../engine';
+import { bootRust, drawRust, drawRustOver, fitRustTargets, rustFrame, rustFrameSquare, rustPlain, rustSamples, rustSwitching, RUST } from '../engine';
 import { perfClock } from './perfClock';
 import { sunShadowStill } from '../world/props';
 import type { Wall, WallHit } from '../world/wall';
@@ -26,6 +26,7 @@ import { hdrCanvasMade, hdrLevels, initHdr } from './hdr';
 import { bloodMask, fitBloodMask } from './bloodEdges';
 import { ARMS_LAYER, WARM_LAYER, GHOST_COUNT_LAYER } from './layers';
 import { gpuFence, setFrameFence } from './frameLoop';
+import { filmGrainOn } from './filmGrain';
 import { screenShakeOn } from './screenShake';
 import { engineWorkDone, PIPELINES } from '../engine/pipelinesAside';
 import { frameDrawn, frameStill } from './stillFrame';
@@ -514,7 +515,7 @@ export function setRenderQuality(p: QualityPreset, budget = Infinity): void {
   if (RUST.frames === 0) fitRustTargets(sceneRT.width, sceneRT.height);
   // (the barest level's scene straight onto the screen only with no air to lay over a frame of light: the air
   // chosen on there, Advanced graphics, draws it into one)
-  rustPlain(liteLevel, bareLevel && airCells <= 0);
+  rustPlain(liteLevel, bareLevel && airCells <= 0 && !filmGrainOn());
   // a render target re-initialises with the new sample count on its next use
   askedSamples = p.msaa;
   fitSamples();
@@ -1818,6 +1819,8 @@ export function render(): void {
     bare: bareLevel,
     casterLeast,
     airCells,
+    // Part of frameKey, so the paused world redraws when the player compares both settings.
+    filmGrain: filmGrainOn(),
     bloomShare,
     shadowHeld: !shadowDrawnLast,
     look: lookNow(u, bloomStrengthNow / BLOOM_STRENGTH),
@@ -1850,7 +1853,7 @@ export function render(): void {
   }
   const unready = PIPELINES.unready;
   drawRust(G.scene, G.camera, G.time, pixels.width, pixels.height, gl, graded);
-  frameDrawn(PIPELINES.unready === unready);
+  frameDrawn(PIPELINES.unready === unready && !rustSwitching());
   // (a photo's picture: the engine's frame, the labels in it as photo mode leaves them out)
   if (frameShot.take) {
     const frame = rustFrame(frameRect().width, frameRect().height);

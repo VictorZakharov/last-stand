@@ -57,7 +57,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   brought back toward its middle read (which lies among the four) until its green is among theirs, so its colour
   stays on the line between the edge's two. Bulwark's own `lab -- upscale` (a drawn pattern of edges, lines and
   text) holds the overshoot to 1.0 of 255 and catches the cubic unheld. No picture review found a halo.
-- **The grain is added after the laying** (`TUNE.upscaleGrain`, `Lay.grain_after`, `grained` in `post.wgsl`): the
+- **Film grain defaults to off.** It is a saved preference under Settings → Advanced graphics.
+  Its value is in the paused frame key so a click redraws the scene. Turning it on requests grading
+  even at Very low. Both the upscaler and redrawn lettering follow the switch. Earlier measurements
+  below included grain. The placement setting alone cannot enable grain.
+- **When enabled, grain is added after upscaling** (`TUNE.upscaleGrain`, `Lay.grain_after`, `grained` in `post.wgsl`): the
   grade's grain is hashed a pixel of what it draws, so added by the grade to a scene at 75% it is a grain a scene
   pixel scaled up with the frame: a regular lattice over dark flat things under the filtered read, and a coarse
   speckle through the cubic, which the first picture review failed ("grain harsher everywhere"). The grade leaves

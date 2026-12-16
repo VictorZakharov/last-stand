@@ -59,6 +59,7 @@ import { floorTags, setFloorTags } from '../game/groundItems';
 import { partyOutlineChosen } from './overlay/partyOutline';
 import { AUTO_KEY, renderFloorAutoOptions, setAutoPickup } from '../game/floorAuto';
 import { EMOTE } from '../data/emotes';
+import { filmGrainOn, setFilmGrain } from '../core/filmGrain';
 import { screenShakeOn, setScreenShake } from '../core/screenShake';
 import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type HdrStatus } from '../core/hdr';
 import { QUALITY, type QualitySetting } from '../data/quality';
@@ -357,6 +358,10 @@ export function initMenus(h: MenuHooks): void {
     b.onclick = () => { sfx.click(); setAutoPickup(b.dataset.g === 'on'); renderFloorAutoOptions(); };
   });
   renderFloorAutoOptions();
+  document.querySelectorAll<HTMLElement>('#opt-grain button').forEach((b) => {
+    b.onclick = () => { sfx.click(); setFilmGrain(b.dataset.g === 'on'); renderGrainOptions(); };
+  });
+  renderGrainOptions();
   document.querySelectorAll<HTMLElement>('#opt-shake button').forEach((b) => {
     b.onclick = () => { sfx.click(); setScreenShake(b.dataset.g === 'on'); renderShakeOptions(); };
   });
@@ -1899,6 +1904,11 @@ function renderPartyOutlineOptions(): void {
   document.querySelectorAll<HTMLElement>('#opt-party-outline button').forEach((b) => b.classList.toggle('active', b.dataset.g === on));
 }
 
+function renderGrainOptions(): void {
+  const on = filmGrainOn() ? 'on' : 'off';
+  document.querySelectorAll<HTMLElement>('#opt-grain button').forEach((b) => b.classList.toggle('active', b.dataset.g === on));
+}
+
 /** The Screen shake setting's buttons, the one in effect lit. */
 function renderShakeOptions(): void {
   const on = screenShakeOn() ? 'on' : 'off';
@@ -2081,6 +2091,7 @@ export function showPause(v: boolean): void {
     renderGearGlowOptions();
     renderFloorTagsOptions();
     renderPartyOutlineOptions();
+    renderGrainOptions();
     renderShakeOptions();
     renderTraceOptions();
     renderHdrOptions();

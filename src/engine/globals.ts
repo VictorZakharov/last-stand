@@ -370,6 +370,7 @@ export function projectionOf(camera: PerspectiveCamera | OrthoCamera, out: Mat4)
 export interface Grade {
   /** the light in the air's cells across the view (the level's `airCells`: 0 none; `air.ts`) */
   airCells?: number;
+  filmGrain?: boolean;
   /** the light the small and the large areas adapt to */
   small: number; large: number;
   /** the highlights' room over their knee */

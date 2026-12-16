@@ -40,7 +40,7 @@ export class Levels {
   /** whether the scene's size the frame asks for is the screen's, which drawing straight onto the screen needs */
   private screenSized = false;
   /** what the frame's settings last asked that drawing straight onto the screen reads (`directWhy`) */
-  private told = { bare: false, air: false, samples: 4 };
+  private told = { bare: false, air: false, grain: false, samples: 4 };
   /** whether the game left the sun's shadow out of the frame last drawn (a harness reads it) */
   shadowHeld = false;
 
@@ -50,6 +50,7 @@ export class Levels {
   private readonly plain: PlainSet;
 
   constructor(private readonly core: Core) {
+    core.engine.set_film_grain(false);
     this.sight = new SightFog(core);
     this.plain = new PlainSet(core);
     // (ahead of the warm-ups: a material readied then is given the pipelines of the frame's two passes)
@@ -88,6 +89,9 @@ export class Levels {
     if (TUNE.directAside <= 0 || !inPlay()) return true;
     return this.screenSized && samples < 4;
   }
+
+  /** Film grain requested by the last rendered scene, including a paused scene. */
+  get grainOn(): boolean { return this.told.grain; }
 
   /** The making of the lit shaders the scene is drawn with now: the plain levels' own, or the whole ones. */
   get plainNow(): boolean { return this.plain.now.plain; }
@@ -238,8 +242,10 @@ export class Levels {
     // (straight onto the screen only with no light in the air, which is laid over a frame of light: chosen on at the
     // barest level, Advanced graphics, it draws into one, that making made aside as any)
     const air = (grade.airCells ?? 0) > 0;
-    this.told = { bare: !!grade.bare, air, samples: grade.samples ?? 4 };
-    const direct = this.directAsked(!!grade.bare && !air, grade.samples ?? 4);
+    const grain = !!grade.filmGrain;
+    if (grain !== this.told.grain) engine.set_film_grain(grain);
+    this.told = { bare: !!grade.bare, air, grain, samples: grade.samples ?? 4 };
+    const direct = this.directAsked(!!grade.bare && !air && !grain, grade.samples ?? 4);
     const making = makingWanted(!!grade.lite, direct);
     if (!this.samplesPending) this.plain.tell(making);
     // (the barest level's maps read plainly: a material has both bind groups, so the switch makes nothing)

@@ -557,6 +557,10 @@ export class Engine {
      */
     set_fields_placed(on: boolean): void;
     /**
+     * Enable or disable film grain at either grade resolution.
+     */
+    set_film_grain(enabled: boolean): void;
+    /**
      * The depth drawn first at the start of the scene's own pass, or in a pass of its own (`Gpu::set_first_in_scene`).
      */
     set_first_in_scene(on: boolean): void;
@@ -1195,6 +1199,7 @@ export interface InitOutput {
     readonly engine_set_fields_first: (a: number, b: number) => void;
     readonly engine_set_fields_lit: (a: number, b: number) => void;
     readonly engine_set_fields_placed: (a: number, b: number) => void;
+    readonly engine_set_film_grain: (a: number, b: number) => void;
     readonly engine_set_first_in_scene: (a: number, b: number) => void;
     readonly engine_set_instances: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly engine_set_kept_flags: (a: number, b: number, c: number) => void;
@@ -1371,8 +1376,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6715: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6743: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6720: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6748: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
