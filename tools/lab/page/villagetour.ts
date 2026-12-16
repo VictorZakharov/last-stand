@@ -15,9 +15,10 @@ import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Path } from '../../../src/game/tourPath';
-import { COTTAGES, yardToWorld } from '../../../src/data/village';
+import { heroesStanding } from '../../../src/game/hall';
+import { CAMPFIRE, CHEST, COTTAGES, YARD_DUMMIES, portalPlace, yardToWorld } from '../../../src/data/village';
 import { barRoot } from '../../../src/ui/bottomBar';
-import { CLIPS, FLIGHT, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
+import { CLIPS, TOUR, TOUR_LENGTH } from '../../../src/data/tour';
 import { TOUR_SCRIPT } from '../../../src/data/tourScript';
 import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
@@ -29,6 +30,7 @@ import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
 export interface VillageTourOptions {
+  views?: boolean;
   film?: boolean;
   grass?: boolean;
   /** plant the faults the checks must catch */
@@ -114,8 +116,8 @@ async function clipsRead(shift: number): Promise<Found> {
     if (clip.id !== TOUR_SCRIPT[i].id) problems.push(`clip ${i + 1} is ${clip.id}, the script's is ${TOUR_SCRIPT[i].id}`);
     const pace = clip.text.length / clip.length;
     if (pace < PACE.least || pace > PACE.most) problems.push(`${clip.id}: ${pace.toFixed(1)} characters a second`);
-    const from = Math.round((clip.start + shift) * rate);
-    const to = Math.round((clip.start + clip.length + shift) * rate);
+    const from = Math.round((clip.recorded + shift) * rate);
+    const to = Math.round((clip.recorded + clip.length + shift) * rate);
     const edge = Math.round(0.003 * rate);
     const startClick = peak(samples, from - edge, from + edge);
     const endClick = peak(samples, to - edge, to + edge);
@@ -128,7 +130,7 @@ async function clipsRead(shift: number): Promise<Found> {
       + `${pace.toFixed(1)} chars/s, cuts ${startClick.toFixed(4)}/${endClick.toFixed(4)}`);
   });
   const last = CLIPS[CLIPS.length - 1];
-  if (Math.abs(audio.duration - (last.start + last.length)) > 2.5) problems.push(`the file is ${audio.duration.toFixed(2)} s, its last clip ends at ${(last.start + last.length).toFixed(2)}`);
+  if (Math.abs(audio.duration - (last.recorded + last.length)) > 2.5) problems.push(`the file is ${audio.duration.toFixed(2)} s, its last clip ends at ${(last.recorded + last.length).toFixed(2)}`);
   lines.push(`the file: ${audio.duration.toFixed(2)} s, ${TOUR_LENGTH.toFixed(1)} s of tour`);
   return { lines, problems };
 }
@@ -175,7 +177,7 @@ function smooth(plant: boolean): Found {
   if (plant) keys[Math.floor(keys.length / 2)].pos[0] += 100;
   const path = new Path(keys);
   let fastest = 0, accel = 0, turn = 0, change = 0;
-  let worst = '';
+  let worst = '', turnAt = 0;
   let before: { pos: Vec3; dir: Vec3 } | null = null;
   let speedBefore = 0, turnBefore = 0;
   for (let t = path.start; t <= path.end; t += SAMPLE) {
@@ -185,6 +187,7 @@ function smooth(plant: boolean): Found {
       const spin = Math.acos(Math.min(1, Math.max(-1, now.dir.dot(before.dir)))) / SAMPLE;
       if (speed > fastest) worst = `at ${t.toFixed(1)} s`;
       fastest = Math.max(fastest, speed);
+      if (spin > turn) turnAt = t;
       turn = Math.max(turn, spin);
       if (t > path.start + 2 * SAMPLE) {
         accel = Math.max(accel, Math.abs(speed - speedBefore) / SAMPLE);
@@ -198,7 +201,7 @@ function smooth(plant: boolean): Found {
   const problems: string[] = [];
   if (fastest > TOUR.fastest) problems.push(`a camera drifts ${fastest.toFixed(1)} m/s (most ${TOUR.fastest}, at ${worst})`);
   if (accel > MOST_ACCEL) problems.push(`a camera's speed changes ${accel.toFixed(1)} m/s^2 (most ${MOST_ACCEL})`);
-  if (turn > MOST_TURN) problems.push(`a look turns ${turn.toFixed(2)} rad/s (most ${MOST_TURN})`);
+  if (turn > MOST_TURN) problems.push(`a look turns ${turn.toFixed(2)} rad/s at ${turnAt.toFixed(2)} (most ${MOST_TURN})`);
   if (change > MOST_TURN_CHANGE) problems.push(`a look's turn changes ${change.toFixed(2)} rad/s^2 (most ${MOST_TURN_CHANGE})`);
   return { lines: [`one flight, fastest ${fastest.toFixed(1)} m/s, speed changes up to ${accel.toFixed(1)} m/s^2, look turns up to `
     + `${turn.toFixed(2)} rad/s (changing ${change.toFixed(2)} rad/s^2)`], problems };
@@ -211,9 +214,9 @@ function spokenCues(late = 0): Found {
     [1, 'open', 'Wardenhollow'], [3.2, 'open', 'peaceful'], [4.9, 'open', 'most part'],
     [7, 'home', 'your home'], [9.3, 'home', 'stash'], [10.8, 'home', 'decorate'],
     [14, 'hall', 'hall of heroes'], [15.6, 'hall', 'Three to choose from.'],
-    [18.8, 'villagers', 'Explore'], [20.1, 'villagers', 'villagers'], [21.5, 'villagers', 'talk'],
-    [23.2, 'villagers', 'help'], [27, 'campfire', 'campfire'], [31.4, 'yard', 'training yard'],
-    [35.6, 'close', 'last stand'],
+    [23.8, 'villagers', 'Explore'], [25.1, 'villagers', 'villagers'], [26.5, 'villagers', 'talk'],
+    [28.2, 'villagers', 'help'], [39, 'campfire', 'campfire'], [44.4, 'yard', 'training yard'],
+    [59.6, 'close', 'last stand'],
   ] as const;
   for (const [t, id, words] of cues) {
     if (!captionAt(t).text.includes(words)) problems.push(`${id} at ${t}s: missing "${words}"`);
@@ -223,8 +226,10 @@ function spokenCues(late = 0): Found {
     if (i && keys[i].t <= keys[i - 1].t) problems.push('route doubles back in time at ' + i);
   }
   for (const clip of CLIPS) {
-    if (!keys.some((key, i) => FLIGHT[i].id === clip.id && key.t + late >= clip.start &&
-        key.t + late < clip.start + clip.length)) problems.push(clip.id + ': no landmark during speech');
+    if (!keys.some(key => key.t >= clip.start && key.t + late < clip.start + clip.length)) problems.push(clip.id + ': no landmark during speech');
+  }
+  for (const [time, name] of [[32, 'Thornwood'], [53, 'Crypt']] as const) {
+    if (!captionAt(time).text.includes(name)) problems.push('Missing portal name ' + name);
   }
   return { lines: [`${cues.length} spoken cues, ${keys.length} keys in one flight`], problems };
 }
@@ -318,16 +323,53 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
   const problems: string[] = [];
   const lines: string[] = [];
   const moments: Pictured[] = [];
-  const keys = flightKeys();
-  for (const [i, run] of CLIPS.entries()) {
-    const middle = run.start + run.length / 2;
-    const key = keys.filter((k, j) => FLIGHT[j].id === run.id && k.t >= run.start && k.t < run.start + run.length)
-      .sort((a, b) => Math.abs(a.t - middle) - Math.abs(b.t - middle))[0];
-    if (!key) { problems.push(run.id + ': no view during the line'); continue; }
-    await at(lab, key.t);
-    const live = key.look;
-    const seen = onScreen(lab, live[0], live[1], live[2]);
-    const name = `${String(i + 1).padStart(2, '0')}-${run.id}`;
+  const home = COTTAGES[0];
+  const zero = new Vec3();
+  const point = (x: number, z: number, height: number) => new Vec3(x, G.arena.groundHeight(x, z) + height, z);
+  const gate = (id: 'forest' | 'crypt') => {
+    const { x, z } = portalPlace(id);
+    return point(x, z, 2.2);
+  };
+  const shots: [string, number, Vec3][] = [
+    ['open', 3, point(-1.5, 0, 1.9)],
+    ['home', 6.6, point(home.x, home.z, 2.4)],
+    ['stash', 10.4, point(CHEST.x, CHEST.z, 0.55)],
+    ['hall', 13.2, point(-1.5, -30.6, 1.1)],
+    ['heroes', 15.6, point(-1.5, -30.6, 1.1)],
+    ['villagers', 26, point(-10.8, 2.9, 1.1)],
+    ['forest', 32.5, gate('forest')],
+    ['campfire', 38.6, point(...CAMPFIRE, 1)],
+    ['yard', 44.4, point(...YARD_DUMMIES[1], 1.3)],
+    ['crypt', 53.3, gate('crypt')],
+  ];
+  for (const [i, [id, time, target]] of shots.entries()) {
+    await at(lab, time);
+    const seen = onScreen(lab, target.x, target.y, target.z);
+    const name = String(i + 1).padStart(2, '0') + '-' + id;
+    if (id === 'forest' || id === 'crypt') {
+      const top = onScreen(lab, target.x, target.y + 2, target.z);
+      const foot = onScreen(lab, target.x, target.y - 2, target.z);
+      if (!top || !foot || top.y - foot.y < 0.34 || top.y > 1 || foot.y < -0.95) {
+        problems.push(name + ': portal too small or clipped');
+      }
+    }
+    if (id === 'heroes' || id === 'villagers') {
+      const rooms = G.arena.rooms;
+      const row = id === 'heroes' ? heroesStanding().map(p => p.obj)
+        : [rooms.library.folk?.()?.root, rooms.merchant.odo?.()?.root, rooms.tavern.keeper?.()?.root];
+      if (row.length !== 3) problems.push(name + ': incomplete group of three');
+      for (const actor of row) {
+        if (!actor?.visible || actor.parent !== G.scene) {
+          problems.push(name + ': missing actor');
+          continue;
+        }
+        const { x, y, z } = actor.getWorldPosition(zero);
+        const face = onScreen(lab, x, y + 1.6, z);
+        if (!face || Math.abs(face.x) > 0.94 || Math.abs(face.y) > 0.85) {
+          problems.push(name + ': actor outside the frame at ' + JSON.stringify(face));
+        }
+      }
+    }
     if (!seen || Math.abs(seen.x) > FRAMES_SUBJECT || Math.abs(seen.y) > FRAMES_SUBJECT) {
       problems.push(`${name}: no subject in frame (${seen ? `at (${seen.x.toFixed(2)}, ${seen.y.toFixed(2)})` : 'behind the camera'})`);
     }
@@ -394,6 +436,12 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   await lab.step(READ_FRAMES);
   take(-SAMPLE, 'in');
   if (!startTour({ silent: true, manual: true })) return { lines: [], problems: ['the tour would not begin for the flight'], moments };
+  await waitForTour(lab, () => {
+    // The lobby camera can still settle behind the loading bar. Compare with its last real frame.
+    samples.length = 0;
+    take(-SAMPLE, 'in');
+  });
+  if (!isWarm('heroes') || !isWarm('rooms')) coldProblems.push('Tour started before its cast was ready');
   // The manual clock starts after presentation just as playback does. Keep the first draw timed separately.
   const opening = window.__labClock.realNow();
   await lab.step(1);
@@ -413,7 +461,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   while (tourOn() && steps++ < 4000) {
     tourAdvance(SAMPLE);
     await lab.step(1);
-    if (cold) await window.__labClock.realFrame();
+    // waitForTour has already yielded through the cold builds. Only the game clock drives this flight.
     if (!tourOn()) break;
     const t = tourTime();
     const here = stopOf(t);
@@ -458,7 +506,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     lines.push(`  ${stop.padEnd(16)} ${r.turn.toFixed(1).padStart(6)} ${r.accel.toFixed(0).padStart(6)} ${r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
   }
   const problems = flightProblems(readings).concat(coldProblems);
-  if (!morning || !evening || tourHour(HOUR) !== HOUR) problems.push('Missing daylight, evening lanterns or clock restoration');
+  if (!morning || !evening || tourHour(HOUR) !== HOUR) problems.push(`Lighting failed: morning ${morning}, evening ${evening}, restored hour ${tourHour(HOUR)}`);
   if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
   if (heroSeen.length) problems.push(`the hero's own model was shown at ${heroSeen.length} frames (${heroSeen[0]})`);
   if (!G.player.obj.visible && heroWasShown) problems.push('the hero was not shown again after the tour');
@@ -541,6 +589,42 @@ async function narration(lab: Lab, moments: Pictured[], quick: boolean): Promise
   return { lines, problems };
 }
 
+/** Play the end of a line, cross its music-only interval, and listen to the next line on the real audio clock. */
+async function resumedVoice(lab: Lab): Promise<Found> {
+  const problems: string[] = [];
+  const lines: string[] = [];
+  for (const [index, next] of CLIPS.entries()) {
+    const previous = CLIPS[index - 1];
+    if (!previous || next.start - previous.start - previous.length < 3) continue;
+    const end = previous.start + previous.length;
+    if (!startTour({ at: end - 0.3 })) throw new Error('Cannot check ' + next.id);
+    const ears = new Ears();
+    try {
+      ears.follow([{ id: 'line', output: tourVoiceGain() }]);
+      for (let i = 0; i < 100 && tourTime() < end + 0.35; i++) {
+        await realWait(30);
+        await lab.step(3);
+      }
+      if (tourTime() < end + 0.35) problems.push(previous.id + ': did not finish');
+      // Skip only the instrumental travel. The player must restart the voice itself.
+      tourSeek(next.start - 0.25);
+      let level = -200;
+      for (let i = 0; i < 90 && tourTime() < next.start + 0.65; i++) {
+        await realWait(30);
+        await lab.step(3);
+        if (tourTime() > next.start) level = Math.max(level, ears.levels().get('line') ?? -200);
+      }
+      if (level < -60 || tourTime() < next.start + 0.6) problems.push(next.id + ': no voice after travel');
+      lines.push(next.id + ' resumed at ' + level.toFixed(1) + ' dB RMS');
+    } finally {
+      ears.remove();
+      skipTour();
+      await lab.step(READ_FRAMES);
+    }
+  }
+  return { lines, problems };
+}
+
 /** The tour ended (skipped at `when`): the hero where he stood, the camera back where the game puts it, the page's
  *  panels back, the sound let go. */
 async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false): Promise<Found> {
@@ -565,6 +649,11 @@ async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false
   if (!grassBefore) problems.push(`${where}: the grass saving was not lifted for the flight`);
   if (grassFarSeen()) problems.push(`${where}: the grass saving was left lifted after the tour`);
   if (G.arena.village.night > 0.01) problems.push(`${where}: lighting left active`);
+  const rooms = G.arena.rooms;
+  for (const resident of [rooms.library.folk?.(), rooms.tavern.keeper?.(), rooms.merchant.odo?.()]) {
+    if (!resident?.root.parent || resident.root.parent === G.scene) problems.push(where + ': villager left outside');
+  }
+  if (heroesStanding().length === 3) problems.push(where + ': display row still on the dais');
   if (G.menuOpen !== before.menu) problems.push(`${where}: the game's menu state changed`);
   if (G.player.pos.distanceTo(before.hero) > 0.01) problems.push(`${where}: the hero moved ${G.player.pos.distanceTo(before.hero).toFixed(2)} m`);
   await lab.step(30);
@@ -662,6 +751,15 @@ async function replay(lab: Lab): Promise<Found> {
   return { lines: ['replay from the pause menu: begun, the pause menu closed, left no state'], problems };
 }
 
+async function waitForTour(lab: Lab, waiting?: () => void): Promise<void> {
+  for (let i = 0; i < 1800 && !tourOn(); i++) {
+    await lab.step(1);
+    await window.__labClock.realFrame();
+    if (!tourOn()) waiting?.();
+  }
+  if (!tourOn()) throw new Error('Tour never started');
+}
+
 /** The whole tour: every program compiled meanwhile, and the tour running by its own clock for a few seconds. */
 async function programs(lab: Lab): Promise<Found> {
   const compiled = programsCompiledInGame();
@@ -754,6 +852,23 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   }
   // Fly and measure the regular route. The lab boots with reduced motion enabled.
   await lab.reduceMotion(false);
+  if (options.views) {
+    await lab.until(cameraSettled, 600, 'camera still moving');
+    if (!startTour({ silent: true, manual: true })) throw new Error('Tour failed to start');
+    await waitForTour(lab);
+    take(smooth(false));
+    take(clearance());
+    take(spokenCues());
+    const shown = await pictures(lab, false);
+    take(shown);
+    // Review what fills the screen *between* spoken cues, too.
+    for (let second = 0; second <= TOUR_LENGTH; second++) {
+      await at(lab, second);
+      shown.moments.push(await lab.screen('travel-' + String(second).padStart(2, '0')));
+    }
+    skipTour();
+    return { text: lines.join('\n'), problems, moments: shown.moments };
+  }
   const flown = await flight(lab, false);
   take(flown);
   moments.push(...flown.moments);
@@ -761,6 +876,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   take(await yardReplay(lab, moments, !!options.quick));
   take(await clipsRead(0));
   take(await narration(lab, moments, !!options.quick));
+  take(await resumedVoice(lab));
   take(smooth(false));
   take(clearance());
   take(spokenCues());

@@ -17,6 +17,7 @@ export default {
     + 'first visit\'s rules, the pause menu\'s replay, and no program compiled. --canary plants a whip, a late '
     + 'clip, a cut in speech and a snap in the view, each of which must be caught',
   options: {
+    views: { kind: 'switch', help: 'check the camera path and frame the landmarks without playing every frame' },
     film: { kind: 'switch', help: 'record the complete flight and handoff at 30 fps, including a partial hold' },
     grass: { kind: 'switch', help: 'compare GPU times with normal and extended grass at the opening (--boot verylow)' },
     preview: { kind: 'switch', help: 'time the deployed PR 1333 tour in a fresh browser context' },
@@ -26,6 +27,7 @@ export default {
   },
   async each(side, options, session) {
     if (options.preview) return timePreview(side.page.context().browser());
+    if (options.views) return side.command('villagetour', { views: true });
     if (options.grass) return side.command('villagetour', { grass: true });
     if (options.film) {
       // textWithPictureFiles clears the stills directory at the end of a command.
@@ -71,10 +73,10 @@ async function timePreview(browser) {
     if (await page.locator('.tour-play:not(.hidden)').count()) await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.tour-caption')?.textContent, null, { timeout: 12000 });
     const start = await page.evaluate(() => performance.now());
-    await page.waitForSelector('body.tour', { state: 'detached', timeout: 55000 });
+    await page.waitForSelector('body.tour', { state: 'detached', timeout: 94000 });
     const end = await page.evaluate(() => performance.now());
     const seconds = (end - start) / 1000;
     return { text: `Preview opened at ${opening.toFixed()} ms, captions at ${start.toFixed()} ms, handoff after ${seconds.toFixed(2)} s`,
-      problems: Math.abs(seconds - 40.77) > 1 ? ['Unexpected tour duration'] : [] };
+      problems: Math.abs(seconds - 64.77) > 1 ? ['Unexpected tour duration'] : [] };
   } finally { await context.close(); }
 }

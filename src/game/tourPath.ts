@@ -11,7 +11,7 @@ export interface PathPoint { pos: [number, number, number]; look: [number, numbe
 
 /** A curve through (t, v) with monotone cubic slopes at every key: zero where it turns, the weighted harmonic mean of
  *  the two sides' slopes elsewhere, and zero at its ends. */
-class Curve {
+export class Curve {
   private readonly m: number[];
   constructor(private readonly t: number[], private readonly v: number[]) {
     const n = t.length;
