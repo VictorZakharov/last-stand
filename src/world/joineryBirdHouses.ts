@@ -57,6 +57,8 @@ function home(id: keyof typeof tenants) {
         flower(rib, 0, .708, r + .016, .027, 4);
         if (!front) {
           bead(rib, m.brass, 0, top - .05, r, .012);
+          // Each arch runs to the next rib. Leave the full width of the open door clear.
+          if (i === bars - 2) continue;
           const point = group(rib, 0, top - .105, r);
           cord(point, m.brass, .005, [[0, 0, 0], [.024, .068, -.002], [.061, .104, -.006],
             [.098, .065, -.016], [.12, 0, -.021]]);

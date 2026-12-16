@@ -1,25 +1,15 @@
 // The two song perches face -X with a slight turn towards the open doors. The owl faces +Z.
 // Dimensions in metres. Each bird keeps its own proportions, pose and cadence.
-import { DoubleSide, LitMaterial, type Node } from '../engine/api/index.ts';
+import { LitMaterial, type Node } from '../engine/api/index.ts';
 import { sphere } from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { calling, cycles } from '../core/sounds/birds';
 import { bar, bead, cord, group, part, sides, tau, type Paint } from './joineryKit';
-import { contour, featherMaps, plumageMap, plume } from './joineryDove';
+import { contour, plume } from './joineryDove';
+import { eye, plumage } from './joineryPlumage';
 import { keepApart } from './rooms';
 
-const colours = new Map<number, LitMaterial>();
-function plumage(color: number, vane = false) {
-  const key = vane ? color + 0x1000000 : color;
-  if (!colours.has(key)) colours.set(key, new LitMaterial({
-    color, map: featherMaps()[vane ? 0 : 1], side: DoubleSide, roughness: .79,
-  }));
-  return colours.get(key)!;
-}
-
 const black = new LitMaterial({ color: 0x100f18, roughness: .59 });
-const pupil = new LitMaterial({ color: 0x040208, roughness: .71, metalness: .95, envMapIntensity: .02 });
-const glint = new LitMaterial({ color: 0xfffdf5, emissive: 0xeefcff, emissiveIntensity: .76 });
 const ivory = new LitMaterial({ color: 0xffebc6, roughness: .46 });
 const pulse = (t: number, at: number, half: number) => Math.cos(Math.min(1, Math.abs(t - at) / half) * tau / 4) ** 2;
 const ease = (x: number) => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
@@ -30,17 +20,9 @@ function oval(g: Node, mat: LitMaterial, x: number, y: number, z: number, a: num
   return o;
 }
 
-function eye(g: Node, mat: LitMaterial, x: number, y: number, z: number, r: number, yaw: number, size: number) {
-  const socket = group(g, x, y, z);
-  socket.rotation.y = yaw;
-  const lid = group(socket, 0, 0, 0);
-  oval(lid, black, 0, 0, 0, r * 1.16, r * 1.11, r * .43);
-  oval(lid, mat, 0, 0, .2 * r, r, r, r * .43);
-  oval(lid, pupil, 0, 0, .49 * r, r * size, r * size, r * .37);
-  bead(lid, glint, -.26 * r, .29 * r, .805 * r, r * .173);
-  bead(lid, ivory, .26 * r, -.27 * r, .79 * r, r * .076);
-  keepApart(lid, true);
-  return lid;
+// A brief turn, a steady gaze, then an independently timed return.
+function hold(t: number, start: number, rise: number, release: number, fall: number) {
+  return ease((t - start) / rise) - ease((t - release) / fall);
 }
 
 function toes(g: Node, mat: LitMaterial, width: number, grip: number, paired = false) {
@@ -48,12 +30,16 @@ function toes(g: Node, mat: LitMaterial, width: number, grip: number, paired = f
     const ankle = group(g, 0, 0, s * width);
     bar(ankle, mat, grip * .32, [0, 0, 0], [.006, .055, 0]);
     for (const t of sides) {
-      const digits = paired ? [-.62, .62] : t < 0 ? [-1, 0, 1] : [0];
+      const digits = paired ? [-.8, .8] : t < 0 ? [-1, 0, 1] : [0];
       for (const k of digits) {
         const z = k * grip * .77;
         const x = t * grip;
         cord(ankle, mat, .203 * grip, [[0, .001, 0], [.72 * x, -.13 * grip, .66 * z],
           [1.1 * x, -grip, z], [.97 * x, -1.45 * grip, z]]);
+        for (const k of [.46, .88]) {
+          const joint = bead(ankle, mat, k * x, (.26 - .89 * k) * grip, k * z, .223 * grip);
+          joint.scale.z = .93;
+        }
         cord(ankle, black, .104 * grip, [[x, -1.42 * grip, z], [.74 * x, -1.86 * grip, z], [.37 * x, -1.96 * grip, z]]);
       }
     }
@@ -70,14 +56,24 @@ function folded(g: Node, x: number, y: number, z: number, span: number, bands: n
     const wrist = group(arm, .073, -.02, 0);
     oval(arm, plumage(bands[0]), .049, -.018, 0, .068, .043, .022);
     for (let j = 0; j < 9; j++) {
-      plume(wrist, plumage(bands[j % 3 === 0 ? 4 : 3], true), -.031, .026 - .005 * j,
+      plume(wrist, plumage(bands[j % 3 === 0 ? 4 : 3], 'flight'), -.031, .026 - .005 * j,
         .008 - .001 * j, .165 - j * .009, .012, -.034 * j - .037);
     }
-    for (let tier = 3; tier >= 0; tier--) for (let i = 0; i < 8; i++) {
-      const v = i / 7;
-      const f = plume(arm, plumage(bands[tier], true), -.012 + tier * .029, .016 - .055 * v,
-        .022 - tier * .003 + .003 * Math.sin(Math.PI * v), .067 + .011 * tier - v * .013, .012, -.15 - v * .62 + .072 * tier);
-      f.rotation.x = .6 * (v - .5);
+    const small = span < 1;
+    for (let tier = 3; tier >= 0; tier--) for (let i = 0; i < 9; i++) {
+      const v = (i + .36 * (tier % 2)) / 8.4, arch = Math.sin(Math.PI * v);
+      const x = -.014 + tier * .027 + .014 * arch + .005 * Math.sin(i * 2.3 + tier);
+      const len = .056 + .012 * tier + .01 * arch - v * .019;
+      const f = plume(arm, plumage(bands[tier], 'flight'), x, .017 - .057 * v,
+        .021 - tier * .0027 + .004 * arch, len, .0115, -.09 - v * .71 + .051 * tier);
+      f.rotation.x = .73 * (v - .5);
+    }
+    for (let row = 1; row >= 0; row--) for (let k = 0; k < 7; k++) {
+      const v = k / 6, z = .026 - .006 * (2 * v - 1) ** 2;
+      const hue = small ? (k % 2 ? 0x64bada : 0x2176a9) : (k % 2 ? 0xec3b1c : 0xff672e);
+      const f = plume(arm, plumage(hue, 'flight'), -.025 + .019 * row + .004 * Math.sin(k * 3.4),
+        .018 - .05 * v, z, .039 - .006 * v, .011, -.16 - .52 * v);
+      f.rotation.x = .69 * (v - .5);
     }
     keepApart(wrist, true);
     keepApart(arm, true);
@@ -91,7 +87,7 @@ function tailFan(g: Node, x: number, length: number, palette: number[], taper: n
   for (let i = -4; i <= 4; i++) {
     const f = group(tail, 0, -Math.abs(i) * .0015, 0);
     f.rotation.y = i * .052;
-    plume(f, plumage(palette[Math.abs(i) % palette.length], true),
+    plume(f, plumage(palette[Math.abs(i) % palette.length], 'flight'),
       0, 0, 0, length - taper * Math.abs(i), length * .073, 0).rotation.x = -tau / 4;
   }
   keepApart(tail, true);
@@ -124,17 +120,19 @@ export function macaw(perch: Node, m: Paint) {
     side.scale.z = s;
     const patch = oval(side, cheek, -.034, .013, .049, .052, .036, .021);
     patch.rotation.y = -.47;
-    for (let i = 0; i < 3; i++) {
-      // Arcs of fine facial feathers follow the sloping cheek.
-      const pts = Array.from({ length: 9 }, (_, k) => {
-        const x = (k - 4) * .006, y = -.006 - i * .006 - .004 * Math.sin(k * Math.PI / 8);
+    for (let i = 0; i < 4; i++) {
+      // Short feather tracts break up the bare cheek along the bill.
+      for (let j = 0; j < 7 - i; j++) {
+        const x = -.029 + j * .008 + .003 * i, y = -.001 - i * .0055 - .006 * Math.sin(j * .55);
         const z = .021 * Math.sqrt(1 - (x / .052) ** 2 - (y / .036) ** 2);
-        return [-.034 + .892 * x - .453 * z, .013 + y, .049 + .453 * x + .892 * z];
-      });
-      cord(side, red, .001, pts);
+        const stripe = plume(side, plumage(0xb63124, 'flight'), -.034 + .892 * x - .453 * z,
+          .013 + y, .0496 + .453 * x + .892 * z, .0095, .0012, -.41 * Math.cos(j * .55));
+        stripe.rotation.order = 'YZX';
+        stripe.rotation.y = -.4 + x * 7;
+      }
     }
-    const lid = eye(head, m.gilt, -.041, .023, .069 * s, .0113, s > 0 ? -.4 : Math.PI + .4, .69);
-    for (let k = 0; k < 6; k++) plume(side, plumage(k % 2 ? 0xe13921 : 0xc41c1f, true),
+    const lid = eye(head, -.041, .023, .0645 * s, .0114, s > 0 ? -.4 : Math.PI + .4, cheek, 'parrot');
+    for (let k = 0; k < 6; k++) plume(side, plumage(k % 2 ? 0xe13921 : 0xc41c1f, 'flight'),
       -.008 + k * .009, .015, .065 - k * .003, .049, .011, -.91);
     return lid;
   });
@@ -154,31 +152,60 @@ export function macaw(perch: Node, m: Paint) {
   joints(feet, body, head, mandible);
   return (age: number) => {
     const t = age % cycles.macaw, call = calling('macaw', t);
-    const look = pulse(t, 1.22, .78) + pulse(t, 10.6, 1.16);
-    const groom = pulse(t, 4.19, 1.14) + pulse(t, 13.37, 1.46);
-    const stretch = pulse(t, 6.31, .864);
+    const look = hold(t, .86, .34, 1.61, .37) + hold(t, 9.9, .44, 11.19, .62);
+    const listen = hold(t, 7.14, .31, 8.12, .44) - .63 * hold(t, 15.21, .26, 16.43, .34);
+    const groom = hold(t, 3.25, .68, 4.76, .61) + hold(t, 12.1, .64, 13.9, .68);
+    const nibble = pulse(t, 4.06, .21) + pulse(t, 4.55, .24) + pulse(t, 13.14, .29) + pulse(t, 13.69, .18);
+    const stretch = hold(t, 5.71, .51, 6.48, .66);
     const nod = pulse(t, 2.24, .29) + pulse(t, 2.675, .25);
-    const breath = Math.sin(age * 3.54);
-    body.rotation.z = -.081 + .018 * breath - nod * .097 + .038 * stretch;
-    body.position.y = .118 + breath * .0025 - groom * .018;
+    const breath = Math.sin(age * 3.17);
+    body.rotation.z = -.081 + .013 * breath - nod * .074 + .038 * stretch;
+    body.position.y = .118 + breath * .0019 - groom * .011;
     head.rotation.order = 'YXZ';
-    head.rotation.set(-.28 * look + .096 * Math.sin(age * 2.41), .127 * breath + look * .65 + groom * 2.18,
-      .096 * breath - nod * .16 + groom * (.81 + .11 * Math.sin(age * 21)));
-    head.position.y = .133 - .026 * groom;
-    mandible.rotation.z = .29 * call + .16 * groom * Math.sin(age * 21);
-    for (const eye of eyes) eye.scale.y = 1 - .96 * Math.max(0, Math.cos(age * 2.13 + .49)) ** 256;
-    for (const { arm, wrist } of wings) {
-      arm.rotation.set(-.98 * stretch, -.94 * stretch, -.76 + 1.06 * stretch);
-      wrist.rotation.z = -.129 + .46 * stretch;
+    head.rotation.set(-.265 * look + .23 * listen, look * .68 + groom * 2.19 - .36 * listen + .084 * stretch,
+      -.045 - nod * .16 + groom * .64 + .16 * nibble + .036 * listen);
+    head.position.x = -.051 + .018 * groom;
+    head.position.y = .133 - .023 * groom + .004 * nod;
+    head.position.z = .018 * groom;
+    mandible.rotation.z = .29 * call + .17 * nibble;
+    const blink = Math.max(pulse(t, 1.72, .1), pulse(t, 3.91, .16), pulse(t, 5.39, .121),
+      pulse(t, 8.92, .11), pulse(t, 12.92, .153), pulse(t, 15.39, .102));
+    for (const lid of eyes) lid(blink);
+    for (const [i, { arm, wrist }] of wings.entries()) {
+      const reach = hold(t, 5.7 + .09 * i, .49, 6.43 + .068 * i, .61);
+      arm.rotation.set(-.97 * reach, -.91 * reach - .22 * i * groom, -.76 + .97 * reach + i * .17 * groom);
+      wrist.rotation.z = -.129 + .46 * hold(t, 5.99 + .09 * i, .36, 6.57 + .068 * i, .5) + .1 * nibble * i;
     }
-    tail.rotation.z = -.673 + .05 * breath - .136 * stretch;
-    tail.rotation.y = .082 * Math.sin(age * 1.54) + groom * .19;
+    tail.rotation.z = -.673 + .024 * breath - .136 * stretch + .11 * groom;
+    tail.rotation.y = -.095 * look + groom * .19 - .11 * listen;
     return .22 * nod + stretch;
   };
 }
 
+// Project the dark eye stripe, cheek and cap together over a single continuous skull.
+let cap: LitMaterial | undefined;
+function capAndBib() {
+  if (cap) return cap;
+  const canvas = canvasOf(512), c = ctx2d(canvas);
+  c.fillStyle = '#10192e'; c.fillRect(0, 0, 512, 512);
+  c.fillStyle = '#fffef1'; c.beginPath(); c.moveTo(0, 61);
+  c.lineTo(512, 61); c.lineTo(464, 243);
+  c.bezierCurveTo(364, 435, 73, 415, 0, 264); c.fill();
+  c.fillStyle = '#248dda'; c.beginPath(); c.moveTo(0, 0); c.lineTo(512, 0);
+  c.lineTo(512, 77); c.quadraticCurveTo(267, 160, 0, 91); c.fill();
+  c.fillStyle = '#0c1930'; c.beginPath(); c.moveTo(0, 217);
+  c.bezierCurveTo(146, 128, 310, 177, 486, 256); c.lineTo(429, 319);
+  c.quadraticCurveTo(226, 197, 0, 273); c.fill();
+  for (let i = 0; i < 16000; i++) {
+    const x = (i * 17.121) % 512, y = 256 * (1 + Math.sin(i * 1.718));
+    c.strokeStyle = i % 3 ? '#ffffff48' : '#211e3642';
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + 17 + 6 * Math.cos(i), y + 4 + 7 * Math.sin(i)); c.stroke();
+  }
+  return cap = new LitMaterial({ map: textureFromCanvas(canvas, true), roughness: .93 });
+}
+
 export function blueTit(perch: Node, m: Paint) {
-  const yellow = plumage(0xffdc48), white = plumage(0xfffdef), cap = plumage(0x258cda), ink = plumage(0x15223d);
+  const yellow = plumage(0xffdc48), ink = plumage(0x15223d);
   const feet = group(perch, 0, .012, 0);
   feet.rotation.y = tau / 4;
   toes(feet, m.slate, .015, .012);
@@ -188,21 +215,10 @@ export function blueTit(perch: Node, m: Paint) {
     [.027, -.018, .051, .036], [.044, -.036, .027, .027], [.055, -.04, 0, 0]]);
   oval(body, plumage(0x809144), .014, .019, 0, .06, .024, .036).rotation.z = -.217;
   const head = group(body, -.038, .044, 0);
-  oval(head, ink, 0, -.005, 0, .038, .03, .036);
-  oval(head, white, -.005, .009, 0, .039, .032, .036);
-  oval(head, cap, -.002, .024, 0, .033, .019, .03);
-  const eyes = sides.map(s => {
-    const side = group(head, 0, 0, 0);
-    side.scale.z = s;
-    oval(side, white, -.012, .001, .023, .027, .014, .013);
-    cord(side, ink, .0048, [[-.043, .007, .006], [-.023, .011, .031], [-.006, .011, .035],
-      [.017, .004, .029], [.026, -.009, .017]]);
-    for (let i = 0; i < 4; i++) {
-      plume(side, plumage(0xfaffff, true), -.018 + i * .004, .002 - .003 * i, .035 - .001 * i,
-        .015, .0026, -.22);
-    }
-    return eye(head, m.bronze, -.023, .012, .032 * s, .0065, s > 0 ? -.51 : Math.PI + .51, .88);
-  });
+  const skull = sphere(1, 44, 32), p = skull.attributes.position;
+  for (let i = 0; i < p.count; i++) skull.attributes.uv.setXY(i, .5 + .498 * p.getX(i), .5 + .498 * p.getY(i));
+  part(head, skull, capAndBib(), -.004, .004, 0).scale.set(.041, .038, .037);
+  const eyes = sides.map(s => eye(head, -.023, .012, .031 * s, .0065, s > 0 ? -.51 : Math.PI + .51, ink, 'tit'));
   const bill = group(head, -.038, .006, 0);
   const lower = group(bill, 0, -.002, 0);
   for (const t of sides) {
@@ -222,23 +238,28 @@ export function blueTit(perch: Node, m: Paint) {
       lift += 4 * u * (1 - u);
       crouch += pulse(t, start - .046, .081) + pulse(t, start + .301, .091);
     }
-    const turn = ease((t - 2) / .19) - ease((t - 2.81) / .24);
+    const turn = hold(t, 1.96, .19, 2.68, .24);
+    const glance = hold(t, .48, .103, 1.21, .135) + hold(t, 6.26, .134, 7.32, .16)
+      + hold(t, 9.51, .147, 10.05, .163) - .7 * hold(t, 11.72, .16, 12.57, .19);
     const trill = calling('blueTit', t), sing = pulse(t, 3.77, .68);
     const peck = pulse(t, 5.21, .204) + pulse(t, 5.58, .148) + pulse(t, 10.47, .19);
     const breath = Math.sin(age * 6);
     feet.position.set(x, .012 + .054 * lift, 0);
-    body.rotation.y = .59 + .37 * turn - tau / 4;
+    body.rotation.y = .59 + .29 * turn + .086 * glance - tau / 4;
     body.position.y = .059 + .0014 * breath - .009 * crouch - .01 * peck;
     body.rotation.z = -.103 - .19 * sing + .087 * crouch + .59 * peck + .033 * breath;
     head.rotation.order = 'YXZ';
-    head.rotation.set(.21 * Math.sin(3.3 * age), .32 * Math.tanh(4 * Math.sin(age * 2.86)) + .57 * turn,
-      .067 * breath - .17 * sing + .49 * peck - trill * .062);
+    head.rotation.set(.215 * glance - .086 * turn, .72 * turn - .28 * glance + .09 * sing,
+      -.026 - .18 * sing + .59 * peck - trill * .062 + .104 * glance - .114 * crouch);
+    head.position.y = .044 + .003 * sing - .003 * lift - .0012 * breath;
     lower.rotation.z = .45 * trill;
-    for (const eye of eyes) eye.scale.y = 1 - .96 * Math.max(0, Math.sin(2.72 * age)) ** 420;
-    tail.rotation.z = -.048 + .094 * breath + .48 * pulse(t, 1.48, .22) + .4 * pulse(t, 6.55, .19);
+    for (const lid of eyes) lid(Math.max(pulse(t, 1.43, .075), pulse(t, 3.07, .067),
+      pulse(t, 5.23, .084), pulse(t, 8.07, .088), pulse(t, 11.98, .07)));
+    tail.rotation.z = -.092 + .039 * breath + .32 * pulse(t, 1.34, .153) + .36 * pulse(t, 6.18, .167)
+      - .24 * peck - .27 * lift + .18 * crouch;
     for (const { arm, wrist } of wings) {
-      arm.rotation.set(-lift * .65, -lift * .77, -.14 + lift * .68);
-      wrist.rotation.z = -.15 + lift * .25;
+      arm.rotation.set(-lift * .68, -lift * .67, -.14 + lift * .57 + crouch * .07);
+      wrist.rotation.z = -.15 + lift * .26 + .11 * crouch;
     }
     return lift * .58 + peck * .32;
   };
@@ -261,24 +282,45 @@ function facialDisc() {
   c.fillStyle = '#fff3d5';
   c.fillRect(0, 0, 512, 512);
   for (const s of sides) {
-    const x = 256 + s * 96, y = 240;
-    const iris = c.createRadialGradient(x, y, 32, x, y, 135);
-    iris.addColorStop(0, '#713a25');
-    iris.addColorStop(.31, '#dfb377');
+    const x = 256 + s * 90, y = 241;
+    const iris = c.createRadialGradient(x, y, 25, x, y, 135);
+    iris.addColorStop(0, '#2a1511');
+    iris.addColorStop(.113, '#87452a');
+    iris.addColorStop(.36, '#e3bd8f');
     iris.addColorStop(.91, '#fff7e6');
     iris.addColorStop(1, '#fff7e600');
     c.fillStyle = iris;
     c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 1600; i++) {
+    let seed = 31;
+    const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296;
+    for (let i = 0; i < 2800; i++) {
       const a = i * 2.4, u = Math.cos(a), v = Math.sin(a);
-      const r = 54 + 42 * Math.sin(i * .173) + 14 * Math.cos(i * .31);
-      const end = r + 105 + 37 * Math.sin(i * 1.18);
-      c.strokeStyle = i % 3 ? '#fffff42a' : '#86532729';
+      const r = 20 + rand() * 143;
+      const end = r + 19 + rand() * 33;
+      if (s * (x + end * u - 256) < -7) continue;
+      c.lineWidth = .74 + .5 * rand();
+      c.strokeStyle = i % 3 ? '#fffff474' : '#8653274c';
       c.beginPath();
-      c.moveTo(x + r * u, y + r * v);
-      c.quadraticCurveTo(x + (r + 51) * u, y + (r + 51) * v, x + end * u, y + end * v + 12);
+      c.moveTo(x + r * u + 4 * v, y + r * v - 5 * u);
+      c.quadraticCurveTo(x + (r + 15) * u, y + (r + 15) * v, x + end * u, y + end * v + 11);
       c.stroke();
     }
+    const shadow = c.createRadialGradient(x, y - 2, 19, x, y - 2, 74);
+    shadow.addColorStop(0, '#28130cfa');
+    shadow.addColorStop(.36, '#4d2c1acc');
+    shadow.addColorStop(1, '#73442700');
+    c.fillStyle = shadow; c.fillRect(0, 0, 512, 512);
+  }
+  // A tawny fringe follows the heart outline, feathering inward in uneven, tapered strokes.
+  for (let j = 0; j < 2300; j++) {
+    const a = j * 2.4, [x, y] = disc(Math.cos(a), Math.sin(a));
+    const d = .889 + .058 * Math.sin(j * .17) + .026 * Math.sin(j * 3.2);
+    c.fillStyle = j % 4 ? '#844424a5' : '#edc28bc4';
+    c.beginPath();
+    c.moveTo(256 + 260 * x, 256 - 260 * y);
+    c.lineTo(256 + 249 * x * d + 4 * y, 256 - 250 * y * d);
+    c.lineTo(256 + 260 * x + y * 4, 256 - 260 * y + x * 4);
+    c.fill();
   }
   face = new LitMaterial({ map: textureFromCanvas(canvas, true), roughness: .93 });
   return face;
@@ -286,47 +328,48 @@ function facialDisc() {
 
 // Sculpt both discs from a continuous surface. The notch above the bill and tapered chin give
 // the barn owl its heart-shaped outline even when seen in profile.
+function disc(x: number, y: number) {
+  return [x * (1 + .123 * y), y > 0 ? y * (1 - .225 * Math.exp(-x * x * 16)) : y * (.931 - .24 * Math.abs(x))];
+}
+
 function ruff(g: Node, mat: LitMaterial, size: number, z: number) {
-  const geo = sphere(1, 56, 40), p = geo.attributes.position;
+  const geo = sphere(1, 88, 64), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), front = p.getZ(i);
-    const v = y > 0 ? y * (1 - .29 * Math.exp(-x * x * 14)) : y + .19 * Math.abs(x) * -y;
-    p.setXYZ(i, size * x * (1 + .127 * y), size * v, size * .286 * front);
+    const [u, v] = disc(x, y);
+    const dx = Math.abs(u) - .36;
+    const hollow = Math.exp(-18 * (dx * dx + (v - .06) ** 2));
+    const brow = Math.exp(-16 * dx * dx - 95 * (v - .24 - .19 * dx) ** 2);
+    const relief = .286 - .102 * hollow + .022 * brow + .032 * Math.exp(-86 * u * u);
+    p.setXYZ(i, size * u, size * v, size * relief * front);
     geo.attributes.uv.setXY(i, .5 + p.getX(i) / (2.05 * size), .5 + v * .49);
   }
   geo.computeVertexNormals();
   part(g, geo, mat, 0, 0, z);
 }
 
-let freckled: LitMaterial | undefined;
-export function barnOwl(perch: Node, m: Paint) {
-  const cream = plumage(0xffefd0), sable = plumage(0x663524), tawny = plumage(0xbc733c);
+export function barnOwl(perch: Node) {
+  const cream = plumage(0xffefd0), sable = plumage(0x663524), tawny = plumage(0xc49267, 'mantle');
   const feet = group(perch, 0, .02, 0);
   const legs = group(feet, 0, 0, 0);
   legs.rotation.y = tau / 4;
-  toes(legs, m.bronze, .032, .019, true);
+  toes(legs, plumage(0xbc9779), .032, .019, true);
   const body = group(feet, 0, .126, 0);
-  freckled ??= new LitMaterial({ map: plumageMap(true), color: 0xffe5bb, roughness: .88 });
-  contour(body, freckled, [[-.099, 0, 0, 0], [-.09, 0, .046, .051], [-.052, 0, .069, .075],
+  contour(body, plumage(0xffefd2, 'flecks'), [[-.099, 0, 0, 0], [-.09, 0, .046, .051], [-.052, 0, .069, .075],
     [.004, 0, .076, .084], [.048, 0, .076, .077], [.079, 0, .061, .066], [.102, 0, .052, .057], [.117, 0, 0, 0]]);
   oval(body, tawny, 0, .014, -.044, .078, .103, .054);
   for (const s of sides) {
     oval(body, cream, .032 * s, -.079, 0, .028, .044, .034);
   }
   const head = group(body, 0, .126, .04);
-  oval(head, tawny, 0, .012, -.032, .1, .086, .079);
-  ruff(head, sable, .102, .032);
-  ruff(head, facialDisc(), .096, .037);
-  const eyes = sides.map(s => {
-    const x = s * .036;
-    const lid = eye(head, sable, x, .006, .061, .0159, s * .147, .907);
-    lid.scale.z = .63;
-    return lid;
-  });
-  const bill = group(head, 0, -.023, .06);
-  oval(bill, m.bronze, 0, -.009, .004, .009, .016, .008);
-  const bridge = group(head, 0, -.005, .063);
-  contour(bridge, m.ivory, [[-.046, 0, .001, .002], [-.03, 0, .009, .017], [-.019, 0, .013, .019],
+  oval(head, tawny, 0, .01, -.019, .102, .087, .077);
+  ruff(head, sable, .1, .034);
+  ruff(head, facialDisc(), .097, .04);
+  const eyes = sides.map(s => eye(head, s * .035, .006, .0559, .0164, s * .114, plumage(0x674331), 'owl'));
+  const bill = group(head, 0, -.023, .061);
+  oval(bill, ivory, 0, -.009, .004, .007, .014, .008);
+  const bridge = group(head, 0, -.006, .069);
+  contour(bridge, ivory, [[-.042, 0, .001, .002], [-.03, 0, .007, .013], [-.019, 0, .009, .016],
     [0, 0, .008, .013], [.017, 0, 0, 0]]);
   const wings = sides.map(s => {
     const wing = group(body, s * .059, .054, -.012);
@@ -337,13 +380,22 @@ export function barnOwl(perch: Node, m: Paint) {
     flank.rotation.y = tau / 4;
     for (let j = 0; j < 8; j++) {
       const x = (j - 3) * .016;
-      plume(flank, plumage(j % 2 ? 0x76412d : 0xb07649, true), x, -.036, .03 - .005 * Math.abs(j - 3),
+      plume(flank, plumage(j % 2 ? 0xbb8252 : 0xe0bc96, 'barred'), x, -.036, .03 - .005 * Math.abs(j - 3),
         .156 - .01 * Math.abs(j - 5), .021, -1.23);
     }
     for (let tier = 3; tier >= 0; tier--) for (let j = 0; j < 6; j++) {
       const x = -.052 + .022 * j, y = -.024 * tier, z = .045 - .003 * (j - 2.6) ** 2;
-      const covert = plume(flank, plumage((tier + j) % 3 ? 0xb26e3a : 0x804e3b, true), x, y, z, .063, .019, -1.27);
+      const covert = plume(flank, plumage((tier + j) % 3 ? 0xe3b88a : 0xbd916e, tier >= 2 ? 'barred' : 'covert'), x, y, z, .063, .019, -1.27);
       covert.rotation.x = (2.6 - j) * .24;
+    }
+    // The leading edge wraps around the chest. The inner ranks overlap the folded flank.
+    for (let row = 3; row >= 0; row--) for (let k = 0; k < 5; k++) {
+      const a = .12 + .287 * k + .144 * (row % 2);
+      const f = plume(wing, plumage((row + k) % 3 ? 0xd4a06b : 0xc48c5d, row === 3 ? 'barred' : 'covert'),
+        .014 + .034 * Math.sin(a), -.024 * row + .008 * Math.sin(k), -.017 + .078 * Math.cos(a),
+        .061 + .002 * k + .006 * Math.cos(k + row), .011, -1.28 + .044 * k);
+      f.rotation.order = 'YZX';
+      f.rotation.y = .69 * a;
     }
     keepApart(wing, true);
     return wing;
@@ -351,21 +403,30 @@ export function barnOwl(perch: Node, m: Paint) {
   joints(feet, body, head, bill);
   return (age: number) => {
     const t = age % cycles.barnOwl, call = calling('barnOwl', t);
-    const cock = pulse(t, 1.57, .85) + pulse(t, 12.3, .97);
-    const scan = ease((t - 2.37) / .58) - ease((t - 3.63) / .56);
-    const bow = pulse(t, 5.96, .8) + pulse(t, 17.6, 1.2);
-    const stretch = pulse(t, 6.68, .71) + pulse(t, 18.9, .71);
-    const breath = Math.sin(age * 3.06);
-    body.position.y = .126 + breath * .002 - .024 * bow;
-    body.rotation.x = .084 + .31 * bow + .015 * breath;
+    const cock = hold(t, 1.16, .42, 2.11, .35) - .73 * hold(t, 11.62, .25, 12.54, .68);
+    const scan = hold(t, 2.52, .34, 3.42, .55) - .71 * hold(t, 8.7, .46, 10.28, .33)
+      + .49 * hold(t, 15.1, .39, 16.44, .63);
+    const bow = hold(t, 5.52, .63, 6.29, .72) + pulse(t, 17.6, 1.2);
+    const stretch = hold(t, 5.96, .62, 6.83, .58) + pulse(t, 18.9, .71);
+    const breath = Math.sin(age * 2.33);
+    body.position.y = .126 + breath * .0017 - .017 * bow;
+    body.rotation.x = .063 + .26 * bow + .009 * breath;
+    body.rotation.y = -.13 * scan;
     head.rotation.order = 'YXZ';
-    head.rotation.set(.095 * breath - .092 * call + .29 * bow, .27 * Math.sin(t * tau / 5.4) - 1.16 * scan,
-      -.62 * cock + .06 * breath);
-    head.position.x = .019 * cock;
-    head.position.y = .126 - .009 * bow + .007 * call;
+    head.rotation.set(-.033 - .085 * call + .17 * bow + .068 * scan, -.91 * scan + .125 * cock,
+      -.395 * cock + .056 * scan);
+    head.position.x = .014 * cock - .012 * scan;
+    head.position.y = .126 - .009 * bow + .004 * call - .0014 * breath;
+    head.position.z = .04 + .013 * cock - .014 * Math.abs(scan);
     bill.rotation.x = -.47 * call;
-    for (const eye of eyes) eye.scale.y = 1 - .96 * Math.max(bow, pulse(t, 2.41, .115), pulse(t, 7.39, .17), pulse(t, 13.5, .28));
-    for (const wing of wings) wing.rotation.z = Math.sign(wing.position.x) * (.045 + .74 * stretch);
+    const blink = Math.max(pulse(t, 2.61, .129), pulse(t, 5.99, .35), pulse(t, 9.81, .12),
+      hold(t, 13.5, .17, 13.78, .32), pulse(t, 18.26, .159));
+    for (const lid of eyes) lid(blink);
+    for (const wing of wings) {
+      const s = Math.sign(wing.position.x);
+      wing.rotation.z = s * (.045 + (.62 + .119 * s) * stretch);
+      wing.rotation.x = .21 * stretch - .16 * bow;
+    }
     return .26 * bow + .71 * stretch;
   };
 }
