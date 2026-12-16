@@ -38,6 +38,10 @@ function squareSide(grid: Panel | null, n: number): number {
 const colourOf = (element: Element): string =>
   (element as HTMLElement).style.getPropertyValue('--c').trim() || '#555';
 
+/** On a short phone the inventory and furniture tabs share the grid's height budget.
+ *  Otherwise their finger-height row pushes Accept and Cancel below a 751×298 window. */
+const tabHeight = () => TOUCH() ? finger(40) : 28;
+
 /** The window: its title, the offers, the stash, the line and the buttons. */
 const WINDOW: Sheet = [
   ...HELP_TEXT,
@@ -58,7 +62,7 @@ const WINDOW: Sheet = [
   text: () => ({ face: 'display', weight: 700, size: 12, spacing: 2, upper: true, color: accent(), align: 'start' }) },
   { at: '.tr-h > span:first-child', box: { minWidth: 0, overflow: 'hidden', shrink: 1 }, text: { whole: true } },
   { at: '.tr-stash-side .tr-h', box: { gap: 6, justify: 'start' } },
-  { at: '.tr-h .btn', box: () => ({ minWidth: 0, minHeight: TOUCH() ? finger(40) : 28, padding: [3, 9] }),
+  { at: '.tr-h .btn', box: () => ({ minWidth: 0, minHeight: tabHeight(), padding: [3, 9] }),
     text: { size: 13, spacing: 0, face: 'body', upper: false } },
   { at: '.tr-h .btn[aria-pressed=true]', look: { fill: '#49351e', border: '#efc378' }, text: { color: '#ffe7b0' } },
   { at: '.tr-stash-side .tr-count', box: { margin: [0, 0, 0, 'auto'] } },
@@ -68,7 +72,7 @@ const WINDOW: Sheet = [
   { at: '.tr-grid', flex: true, box: { direction: 'row', wrap: true, gap: GRID.gap, alignContent: 'start',
     padding: GRID.pad, border: GRID.border }, look: { fill: 'rgba(0,0,0,.35)', border: alpha(FRAME, 0.35) } },
   { at: '.tr-stash', scrolls: true, box: () => ({ overflow: 'scroll',
-    maxHeight: SHORT() ? windowShare(0.64).h : 196 }) },
+    maxHeight: SHORT() ? windowShare(0.64).h - tabHeight() : 196 }) },
   {
     at: '.tr-grid > .sitem',
     flex: true,
