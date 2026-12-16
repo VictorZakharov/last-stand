@@ -1137,11 +1137,7 @@ export class Player {
       if (!isDown(key) && !pressed) continue;
       const skill = this.skillAt(key);
       if (!skill) continue;
-      if (!busy && skill.def.impl === 'cleave' && this.sword) {
-        const aim = this.aimFoe?.pos ?? this.aim;
-        const close = Math.hypot(aim.x - this.pos.x, aim.z - this.pos.z) < (this.aimFoe?.radius ?? 0.8) + 0.88;
-        if (!this.sword.request(close)) continue;
-      }
+      if (!busy && skill.def.impl === 'cleave' && this.sword && !this.sword.request()) continue;
       if (pressed && busy) {
         const cast = this.casting;
         const link = skill.def.combo && cast?.skill === skill && cast.dur - cast.t <= skill.def.combo.buffer;
@@ -1246,10 +1242,10 @@ export class Player {
     // shield ran bare (`lab rush`'s shield casts, since #399).
     if (this.channel?.skill.def.block && !s.def.overCast) this.stopChannel();
     // (the house of records' favourite skill: the local hero's casts in a run)
-    if (!s.def.ale) this.sword?.attack();
     if (this.local) countCast(s.def.impl);
-    // (a cast he stands still through is the time it takes whatever his casting speed: the ale is drunk in its 5 s)
+    // Choose the entry from the last rendered draw before the cast takes the hand.
     const plan = !s.impl.channel ? s.impl.form?.(this, s.def, target) : undefined;
+    if (!s.def.ale) this.sword?.attack();
     const form = plan?.form, run = plan?.run ?? 0;
     const cut = form === undefined ? undefined : s.def.combo?.cuts[form];
     this.combo = null;
@@ -2150,7 +2146,7 @@ export class Player {
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
         flinch: b && G.time - b.at < 0.4 ? { angle: b.angle, heavy: b.heavy, age: G.time - b.at } : undefined,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
-        guard: this.guarding, swordDraw: this.sword?.drawn, swordLead: this.sword?.lead,
+        guard: this.guarding, swordDraw: this.sword?.drawn,
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,

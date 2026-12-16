@@ -49,7 +49,7 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
   const marks: [number, number, boolean][] = options.encounter === 'all'
     ? [[0, 2.06, false], [0, 1.29, true], [-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
     : options.encounter === 'angles' ? [[-65, 1.65, false], [60, 2.31, false], [168, 2.06, false]]
-    : options.encounter === 'near' ? [[0, 1.29, true]] : [[0, 2.06, false]];
+    : options.encounter === 'near' ? [[0, 1.29, false], [0, 1.29, true]] : [[0, 2.06, false], [0, 2.06, true]];
   const factor = options.quarter ? 4 : 1, length = 126;
   const frames = marks.length * length;
   // The server receives a single JSON string. At 0.96 the 1,260
@@ -82,7 +82,8 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
       const base = new Vec3(lane.at[0], 0, lane.at[1]).addScaledVector(forward, 5);
       const hero = lab.player, start = lane.facing + angle * Math.PI / 180;
       hero.place(base, start);
-      turnBy(lane.facing - 2.15 - cameraYaw());
+      const tapOnly = options.encounter === 'near' && !hold;
+      turnBy(lane.facing - (hold || tapOnly ? 1.36 : 2.15) - cameraYaw());
       setZoom(CAMERA.minZoom);
       settleCamera(hero.pos);
       bindKnown('cleave');
@@ -99,13 +100,13 @@ export async function showcase(lab: Lab, options: Take): Promise<Report & { audi
         const t = tick / factor;
         const to = t < 48 && angle ? initial : foe.pos.clone().addScaledVector(left, Math.max(0, 1 - t / 45) * 0.52);
         const input = { aim: aimInView(hero.pos, to), keys: [],
-          m0: hold ? t >= 9 && t < 43 : (t >= 9 && t < 14) || (t >= 60 && t < 65) };
+          m0: hold ? t >= 9 && t < 43 : (t >= 9 && t < 14) || (!tapOnly && t >= 60 && t < 65) };
         const before = foe.life;
         await lab.step(1, () => input);
         controls.read(t, input, lab, foe.life < before);
         if (!options.quarter || tick % 2 === 0) moments.push(capture(lab, moments.length, controls, options.plain, quality));
       }
-      lines.push(angle + ' degrees, ' + distance + 'm, life change ' + (life - foe.life).toFixed(2));
+      lines.push((tapOnly ? 'Draw only, ' : hold ? 'Hold, ' : 'Draw then attack, ') + angle + ' degrees, ' + distance + 'm, life change ' + (life - foe.life).toFixed(2));
     }
     const result = { text: lines.join('\n'), moments, problems: [] };
     if (options.plain) return { ...result, audio: '' };

@@ -40,12 +40,14 @@ export class SwordContact {
   private tick?: Pose;
   private across = new Vec3();
   private along = 0;
+  private reached = false;
   private lastTouch = -Infinity;
   seconds = 0;
 
   private reset() {
     this.across.set(0, 0, 0);
     this.along = this.seconds = 0;
+    this.reached = false;
     this.lastTouch = -Infinity;
   }
 
@@ -62,7 +64,8 @@ export class SwordContact {
     // Requiring the *last* pose to touch as well discards the end of a
     // fast pass even when the crossing itself happened on the surface.
     const visible = Math.min(Math.abs(closest(prev).gap), Math.abs(closest(p).gap)) <= 0.065;
-    const start = Math.ceil(prev.time * STROKE_HZ - 1e-7), end = Math.floor(p.time * STROKE_HZ + 1e-7);
+    const start = Math.ceil(Math.max(prev.time, stroke.wind * stroke.start) * STROKE_HZ - 1e-7);
+    const end = Math.floor(Math.min(p.time, stroke.wind + 0.42 * stroke.out) * STROKE_HZ + 1e-7);
     for (let i = start; i <= end; i++) {
       const time = i * fixed;
       const old = this.tick;
@@ -82,6 +85,9 @@ export class SwordContact {
       if (!old || time - this.lastTouch > 1 / 60 + 1e-6) this.reset();
       if (!old || gap > 0.064 || gap < -0.025) continue;
       this.lastTouch = time;
+      // The wider band bridges samples on a rounded silhouette. A
+      // pass that only entered that band is still a miss.
+      if (Math.abs(gap) <= 0.022) this.reached = true;
       const axis = now.b.clone().sub(now.a);
       const fraction = point.distanceTo(now.a) / Math.max(0.001, axis.length());
       axis.normalize();
@@ -94,16 +100,15 @@ export class SwordContact {
       const travel = Math.max(0, Math.min(moved.length(), way.dot(requested), way.dot(relative)));
       const draw = axis.dot(moved), sign = Math.sign(draw);
       this.across.addScaledVector(way, travel);
-      // Keep the uninterrupted draw since the last reversal. Oscillating
-      // in one place cannot add up to a cut.
-      const advance = sign * Math.max(0, Math.min(Math.abs(draw), sign * axis.dot(requested), sign * axis.dot(relative), travel));
-      if (this.along * advance < 0) this.along = 0;
-      this.along += advance;
+      // Carry the net displacement in the same interval as the
+      // surface track. A change of normal at a joint can reverse one
+      // sample. Subtract it instead of starting a second draw there.
+      this.along += sign * Math.max(0, Math.min(Math.abs(draw), sign * axis.dot(requested), sign * axis.dot(relative), travel));
       this.seconds += fixed;
       const slice = this.across.length();
       // Contact can travel across a small surface in less than three frames.
       // Require the actual signed draw and continuous surface travel at any speed.
-      if (slice < 0.22 || Math.abs(this.along) < 0.06 || !visible) continue;
+      if (!this.reached || slice < 0.22 || Math.abs(this.along) < 0.06 || !visible) continue;
       return { fraction: u, point: point.addScaledVector(normal, -gap - 0.022), direction: this.across.clone(),
         impact: 0, slice, draw: Math.abs(this.along), duration: this.seconds };
     }

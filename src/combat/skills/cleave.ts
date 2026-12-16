@@ -45,7 +45,6 @@ interface Swing {
   stroke?: SwordStroke;
   /** Bearing chosen as the single Sword leaves the windup. */
   line?: number;
-  yielding?: boolean;
   path?: SwingPath;
   crossing?: SwingPath;
   confirmed?: boolean;
@@ -573,6 +572,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     const swing = opts.swing ?? 1;
     const blow = contact ? bladeBlow(p, contact, swing) : opts.blow ?? { dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius) };
     const k = opts.scale ? opts.scale(d - e.radius, contact) : 1;
+    if (contact && k <= 0) continue;
     const sharp = opts.sharp?.(d - e.radius, e);
     const dealt = hitEnemy(e, def.damage * k, { by: player, skill: def, sharp, tags: def.tags, type: opts.type ?? 'physical', knock: opts.knock, from: p, blow });
     opts.dealt?.(dealt);
@@ -626,7 +626,7 @@ function sampleCut(player: Player): boolean {
   const ready = path.track(player.obj, blades?.[hand], c.t, dual ? 0.46 : player.gear.twoHanded ? 0.85 : 0.62, measure);
   const crossed = !dual || c.form !== DRIVE
     || (swing.crossing ??= new SwingPath()).track(player.obj, blades?.[1 - hand], c.t, 0.46, measure);
-  const pass = swing.pass ??= new BladePass(single && !!c.motion && swordChain(c.motion));
+  const pass = swing.pass ??= new BladePass(single);
   const beat = c.t < c.fireAt ? (c.t - (c.run ?? 0)) / (c.fireAt - (c.run ?? 0))
     : 1 + (c.t - c.fireAt) / (c.dur - c.fireAt);
   const def = c.skill.def as Def, cut = def.combo.cuts[c.form ?? OPEN];
@@ -648,14 +648,6 @@ function sampleCut(player: Player): boolean {
   pass.advance(blades ?? [], beat, nearby, active, e =>
     angleBetween(bearing(player, e.pos), mid) <= cut.arc / 2 && lineClear(p.x, p.z, e.pos.x, e.pos.z, 0, 0.85),
     swing.stroke && swing.foe ? { plan: swing.stroke, foe: swing.foe, time: c.t - (c.run ?? 0) } : undefined);
-  // The planted defender begins to give under the moving edge.
-  // This first shoulder response spends neither health nor poise.
-  const body = swing.foe;
-  if (swing.stroke && !swing.yielding && pass.pressure >= 0.012 && body?.alive && !body.invulnerable && !body.frozen) {
-    swing.yielding = true;
-    body.reel(0.14, swingWay(p, body.pos, swing.side, 0.85, 0.6),
-      { at: G.time, hold: 0, down: false, rise: 0.55 }, null, Math.min(G.dt, pass.pressure - 0.012));
-  }
   nearby.length = 0;
   return pass.contacts.length > 0 || (!c.fired && c.t >= c.fireAt && ready && crossed);
 }
@@ -740,8 +732,12 @@ const skill: InstantSkill = {
       const gap = gapTo(player, foe), vx = foe.vel.x - player.vel.x, vz = foe.vel.z - player.vel.z;
       const drift = Math.hypot(vx, vz) * (wind + 0.08);
       if (gap - drift >= 0.22 && gap + drift <= 1.62) {
-        stroke = new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gap, player.sword?.lead);
+        stroke = new SwordStroke(wind, def.castTime * cut.time / player.haste - wind, gap, player.sword?.fromDraw);
       }
+    }
+    if (!player.eyes && form === OPEN && player.sword?.fromDraw) {
+      motion.fromDraw = true;
+      motion.side = -1;
     }
     swings.set(target, { foe, steered: !!chosen, side: motion.side, landed: false, track, stroke });
     // After a missed turn the short head needs a full windup over
@@ -961,7 +957,14 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
     contacts: (!player.local && !follow ? stroke?.pending : stroke?.pass?.contacts) ?? [],
     follow,
     knock: cut.knock, swing, lift: heavy ? 0.56 : 0.23,
-    scale: (_gap, edge) => cut.damage * (edge ? contactScale(edge.name, edge, pathOf(edge)?.scale(edge.fraction) ?? 1) : 1),
+    scale: (_gap, edge) => {
+      if (!edge) return cut.damage;
+      const motion = pathOf(edge);
+      if (!paired && player.sword && !player.eyes && edge.name === 'Sword') {
+        return cut.damage * (motion?.single(edge.fraction) ?? 0);
+      }
+      return cut.damage * contactScale(edge.name, edge, motion?.scale(edge.fraction) ?? 1);
+    },
     dealt(amount) { if (amount > 0) landed++; },
     mark(e, scale, dealt, edge, blow) {
       if (edge && player.local && !dealt) return;
@@ -1006,8 +1009,7 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
           // before the slower hip response takes over.
           const drop = chop && edge?.name === 'Mace'
             ? 0.3 * Math.max(0, -edge.direction.y) * Math.min(1, edge.impact / 0.09) : 0;
-          const giveLeft = stroke?.yielding && stroke.foe === e ? 0.14 : 0;
-          e.reel(weight * (give + drop) - giveLeft, way, response, e.action ? null : windup,
+          e.reel(weight * (give + drop), way, response, e.action ? null : windup,
             edge?.duration ? G.dt * (1 - edge.fraction) : G.dt);
         }
       }

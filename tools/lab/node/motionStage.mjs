@@ -16,16 +16,17 @@ export function stageOptions(words, views = ['belt']) {
     throw labError('live stage views: belt, front, side, back, top');
   }
   if (all && views.length > 1) throw labError('live stage all: choose one camera per sequence');
+  if (parts.includes('hold') && parts.includes('cut')) throw labError('live stage: choose hold or cut');
   const tune = {};
   for (const part of parts) {
-    if (part === 'move' || part === 'target' || part === 'cut') continue;
+    if (part === 'move' || part === 'target' || part === 'cut' || part === 'hold') continue;
     const [name, value, extra] = part.split('=');
     if (!/^[a-z][a-zA-Z]*$/.test(name) || !value || !Number.isFinite(+value) || extra !== undefined) {
-      throw labError('live stage: expected move, cut, target or field=number');
+      throw labError('live stage: expected move, cut, hold, target or field=number');
     }
     tune[name] = +value;
   }
-  return { frames, views, moving: parts.includes('move'), cut: parts.includes('cut'), target: parts.includes('target'), tune };
+  return { frames, views, moving: parts.includes('move'), input: parts.includes('hold') ? 'hold' : parts.includes('cut') ? 'cut' : 'tap', target: parts.includes('target'), tune };
 }
 
 export class MotionStage {
@@ -57,11 +58,11 @@ export class MotionStage {
     const dir = join(OUT, 'live');
     mkdirSync(dir, { recursive: true });
     const take = mkdtempSync(join(dir, 'stage-')), lines = [];
-    const { frames, views, moving, cut, target, tune } = options;
+    const { frames, views, moving, input, target, tune } = options;
     let first = true;
     for (const frame of frames) for (const view of views) {
       const result = await this.page.evaluate(args => window.motionStage(...args),
-        [frame, view, moving, target, first ? tune : {}, cut]);
+        [frame, view, moving, target, first ? tune : {}, input]);
       first = false;
       const file = join(take, view + '-' + frame + '.jpg');
       await this.page.locator('#view').screenshot({ path: file, quality: 94, timeout: 5000 });

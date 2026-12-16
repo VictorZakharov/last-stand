@@ -22,7 +22,7 @@ const rate = document.querySelector<HTMLSelectElement>('#rate')!;
 const angle = document.querySelector<HTMLSelectElement>('#viewpoint')!;
 const move = document.querySelector<HTMLInputElement>('#move')!;
 const target = document.querySelector<HTMLInputElement>('#target')!;
-const cut = document.querySelector<HTMLInputElement>('#cut')!;
+const cut = document.querySelector<HTMLSelectElement>('#cut')!;
 TUNE.screenCanvas = TUNE.doorways = 0;
 const { canvas } = await bootRust(view, false);
 const scene = new World(), camera = new PerspectiveCamera(47, 1, 0.02, 60);
@@ -58,38 +58,47 @@ function viewpoint(name: string) {
   angle.value = name;
   orbit.target.copy(origin).y = name === 'belt' ? 1.22 : 1;
   if (target.checked) orbit.target.z += 0.92;
-  if (cut.checked && name !== 'belt') orbit.target.y = 1.2;
-  camera.position.set(...views[name]).multiplyScalar(target.checked ? 1.52 : cut.checked && name !== 'belt' ? 1.36 : 1).add(orbit.target);
+  if (cut.value !== 'tap' && name !== 'belt') orbit.target.y = 1.2;
+  camera.position.set(...views[name]).multiplyScalar(target.checked ? 1.52 : cut.value !== 'tap' && name !== 'belt' ? 1.36 : 1).add(orbit.target);
 }
-// Match the second tap of the study. No pursuit, target constraints or
-// damage on stage. This exposes any change of course in the pose itself.
+// Use the same order as Player.update. A held draw gets its first
+// cast tick on the frame request() succeeds, a tap never queues one.
 const duration = 0.42, hit = duration * 0.55;
-const stroke = new SwordStroke(hit, duration - hit, 1.26);
+let began = -Infinity, stroke: SwordStroke;
 function opener(frame: number) {
-  const t = (frame - 59) / 60;
-  if (!cut.checked || t <= 0 || t >= duration) return null;
-  const cleave = cleaveBeat({ style: 'single', cut: 'hew', side: 1 }, t, hit, duration, 0, 0);
+  const t = (frame - began + 1) / 60;
+  if (t >= duration) return null;
+  const { fromDraw } = stroke;
+  const cleave = cleaveBeat({ style: 'single', cut: 'hew', side: fromDraw ? -1 : 1, fromDraw }, t, hit, duration, 0, 0);
   cleave.stroke = stroke.at(t);
   cleave.bodies = [];
-  return { name: 'swing', t: t / duration, cleave, hand: 1, form: CLEAVE.OPEN };
+  return { name: 'swing', t: t / duration, cleave, hand: cleave.move.side, form: CLEAVE.OPEN };
 }
-let at = -1, phase = 0;
+let at = -61, phase = 0;
 function pose(to: number, reset = false) {
   if (!Number.isInteger(to) || to < 0 || to > 180) throw Error('Stage frame must be 0 to 180');
   if (reset || to < at) {
     hero.reset?.();
     sword.reset();
-    at = -1;
+    began = -Infinity;
+    // As in the arena, let the planted stance settle before input.
+    at = -61;
     phase = 0;
   }
   while (at < to) {
     at++;
+    sword.step(1 / 60, (at - began) / 60 < duration);
+    const hold = cut.value === 'hold';
+    const pressed = at === 9 || (hold && at > 9) || (cut.value === 'cut' && at === 60);
+    if (began === -Infinity && pressed && sword.request()) {
+      began = at;
+      stroke = new SwordStroke(hit, duration - hit, hold ? 0.49 : 1.26, sword.fromDraw);
+      sword.attack();
+    }
     const action = opener(at);
-    sword.step(1 / 60, !!action);
-    if (at === 9) sword.request();
     const speed = move.checked ? sword.walking ? SWORD_CARRY.walk : 1 : 0;
     phase += speed * 14 / 60;
-    hero.animate({ t: at / 60, dt: 1 / 60, phase, move: speed, action,
+    hero.animate({ t: 1 + at / 60, dt: 1 / 60, phase, move: speed, action,
       hit: 0, dead: -1, swordDraw: sword.drawn });
     hero.finishPose?.();
     hero.root.updateMatrixWorld(true);
@@ -152,14 +161,14 @@ await ready();
 
 // The CLI uses the same controls. Issuing another view or changing a
 // registered parameter keeps the WebGPU device and both rigs alive.
-Object.assign(window, { motionStage: async (n: number, name: string, moving: boolean, show: boolean, tune: Record<string, number>, attack = false) => {
+Object.assign(window, { motionStage: async (n: number, name: string, moving: boolean, show: boolean, tune: Record<string, number>, input = 'tap') => {
   pause();
   for (const [field, value] of Object.entries(tune)) {
     if (field === 'detail') detail = value;
     else window.__tune!('swordCarry.' + field, [value]);
   }
-  const reset = move.checked !== moving || cut.checked !== attack || Object.keys(tune).length > 0;
-  cut.checked = attack;
+  const reset = move.checked !== moving || cut.value !== input || Object.keys(tune).length > 0;
+  cut.value = input;
   move.checked = moving;
   dummy.root.visible = target.checked = show;
   viewpoint(name);

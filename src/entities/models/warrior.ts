@@ -19,7 +19,8 @@ import { fitArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
 import { bodyShape, clampAnkle, clampWrist, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairedCut } from './cleavePose';
-import { closeEntry, meetStroke } from './swordPose';
+import { meetStroke } from './swordPose';
+import { SWORD_CARRY } from '../../data/sword';
 import { SwordCarry } from './swordCarry';
 import { clearMace, meetMace } from './macePose';
 import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
@@ -479,6 +480,7 @@ function joltOf(blockHit: number, fp: boolean): number {
 const WIDE_FEET = [0.2, 0.08, 0.35, -0.2, -0.06, -0.45];
 /** Cleave: feet outside the hips, catching the weight on the side he turned to.
  *  Keep the lead through a return cut. Flipping the stance every blow crosses both feet. */
+const DRAW_FEET = [0.31, 0.2, 0.32, -0.23, -0.12, -0.48];
 const CUT_LEFT = [0.23, 0.26, 0.15, -0.24, -0.18, -0.57];
 const CUT_RIGHT = [0.24, -0.18, 0.57, -0.23, 0.26, -0.15];
 const CUT_DOWN = [0.26, 0.17, 0.32, -0.26, -0.13, -0.45];
@@ -3832,12 +3834,24 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // support, then the leading foot plants outside the shoulders and the hips turn over it.
     if (!fp && a?.form !== undefined && !a.under && (a.name === 'swing' || a.name === 'chop')) {
       if (began) {
-        if (a.name === 'chop' || a.form === CLEAVE.DRIVE) cutFeet = CUT_DOWN;
+        if (a.cleave?.stroke?.plan.fromDraw) cutFeet = DRAW_FEET;
+        else if (a.name === 'chop' || a.form === CLEAVE.DRIVE) cutFeet = CUT_DOWN;
         else if (Math.abs(a.turn ?? 0) >= 0.6 || a.form === CLEAVE.OPEN || cutFeet === CUT_DOWN) cutFeet = side > 0 ? CUT_LEFT : CUT_RIGHT;
       }
       cutT = t;
       feet = cutFeet;
     } else if (!fp && !raw && t - cutT < 0.65 && move < 0.25) feet = cutFeet;
+    else if (lone && !fp && !raw && st.swordDraw && move < 0.25 && !st.sit && st.dead < 0) {
+      // Set the feet during the reach. A step ordered at the cut
+      // would lift the front boot as the upper body follows through.
+      feet = DRAW_FEET;
+      const ready = smooth(ramp(draw, 0, 0.55)) * (1 - smooth(ramp(draw, SWORD_CARRY.clear, 1)));
+      j.body.position.y -= 0.096 * ready;
+      j.body.position.z -= 0.104 * ready;
+      j.spine.rotation.x += 0.075 * ready;
+      j.hips.rotation.y += 0.14 * ready;
+      j.neck.rotation.y -= 0.12 * ready;
+    }
     // (a skill cast as the charge runs: the charge's legs under its arms, as they are under the charge's own, both
     // legs its own; posed by the skill alone, the legs stepped at a walk's pace as the body sped off at 26 m/s)
     if (a?.under?.name === 'charge') { legOwn = Math.max(legOwn, chargeLegs(a.under.t)); ownL = ownR = 0; }
@@ -4418,7 +4432,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       j.neck.rotation.y -= 0.29 * reach;
       j.chest.updateWorldMatrix(true, true);
     }
-    carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined);
+    // The right hand already belongs to the action. Keep the case
+    // with the other hand as it settles on the belt over the next few frames.
+    const opening = a?.cleave?.stroke?.plan.fromDraw ? a.cleave : undefined;
+    const belt = opening ? lerp(SWORD_CARRY.clear, 1, opening.enter) : draw;
+    carry.pose(lone && !fp && !st.sit && st.dead < 0 ? belt : undefined);
     const gripped = !!held && !freeR;
     if (twoSits) {
       // (up to the port, then let down onto what takes its weight)
@@ -4568,7 +4586,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       held!.group.userData.stuckIn = stuck ? SIT_HANDS.stuckIn + twoSit.lower * SIT_HANDS.sinkBy : 0;
     }
     else if (punching && shoulderForward(false)) punchArm(false, body);
-    else if (held && carry.reaching) {
+    else if (held && carry.reaching && !opening) {
       slantR = carry.reach(handR, held.r, body, move);
     }
     else if (!fp && st.dead < 0) {
@@ -4629,16 +4647,6 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     else if (fp && st.dead < 0 && held) {
       slantR = fitInView(false, grip, gripTurn(handR, grip, _vr), SLANT, holdR) + holdR * swingSlantR;
       if (two && heldR > 0) slantR = lerp(slantR, fitHeld(gripTurn(handR, grip, _vr), heldR), heldR);
-    }
-    // The draw has cleared the case. A held press can already meet the
-    // first arm key of a compact cut, while a tap settles at the thigh.
-    if (lone && !fp && !st.action && st.swordLead && draw > 0.59) {
-      const k = smooth(st.swordLead) * smooth(ramp(draw, 0.59, 0.88));
-      j.shoulderR.quaternion.slerp(closeEntry.upper, k);
-      j.elbowR.quaternion.slerp(_fq.setFromAxisAngle(_pw.set(1, 0, 0), -closeEntry.elbow), k);
-      j.handR.quaternion.multiply(gripTurn(handR, grip, _vr, slantR)).slerp(closeEntry.palm, k);
-      slantR = lerp(slantR, closeEntry.cant, k);
-      j.handR.quaternion.multiply(gripTurn(handR, grip, _vr, slantR).invert());
     }
     // (the weapon seated in the fist as it holds it, its handle diagonal across the palm by that slant: before a lower grip is taken)
     // (a two-hander's too wherever the pose's own arm has a share of it, `viewHold`: thrown up out of the frame by
@@ -4939,7 +4947,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     }
     else if (held && twoSits && twoSit.stood) holdStood(held, slantR);
     else if (held) {
-      hold(handR, along(grip), held.r, undefined, slantR, lone);
+      hold(handR, along(grip), held.r, undefined, slantR);
       // (reaching for it as it lies, his hand open until it's on it: closed, his fist was 90 cm off its handle)
       if (pickKeyed && pickOpen > 0) loosen(handR, SIT_HANDS.offOpen * smooth(pickOpen));
       if (carry.free > 0) loosen(handR, 0.6 * carry.free);

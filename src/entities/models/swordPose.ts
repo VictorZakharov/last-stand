@@ -43,10 +43,11 @@ export function meetStroke(j: Joints, grip: Joints['handR'], frame: CleaveBeat) 
 }
 
 const travelling = new SwordStroke(1, 1, 1.26);
-export const closeEntry = new SwordStroke(1, 1, 0.64, 1).at(0);
+const unsheathing = new SwordStroke(1, 1, 1.26, true);
 
 export function swordPose(j: Joints, frame: CleaveBeat, speed: number) {
-  const s = frame.stroke ??= travelling.at(frame.beat, !!frame.move.from && frame.move.side < 0);
+  const path = frame.move.fromDraw ? unsheathing : travelling;
+  const s = frame.stroke ??= path.at(frame.beat, !!frame.move.from && frame.move.side < 0);
   const plant = 1 - 0.62 * speed;
   const hip = s.turn * 0.34 * plant;
   j.hips.rotation.y += hip;

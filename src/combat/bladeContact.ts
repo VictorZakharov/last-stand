@@ -79,7 +79,7 @@ export class BladePass {
       if (stroke?.foe === foe && foe.hasRig && foe.model.joints && edges[0]?.name === 'Sword') {
         const { a, b } = edges[0].parts[0];
         syncCrowdUnder(foe.model.root);
-        const activeNow = active.includes(0) && hi > lo && allowed(foe);
+        const activeNow = active.includes(0) && hi > at(stroke.plan.start) && allowed(foe);
         const hit = (this.guide ??= new SwordContact()).advance(stroke.plan,
           { time: stroke.time, a, b, links: silhouette(foe.model.joints) }, activeNow);
         if (hit) {

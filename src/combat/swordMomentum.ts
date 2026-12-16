@@ -4,6 +4,10 @@
 interface Point { x: number; y: number; z: number }
 interface Interval extends Point { start: number; end: number }
 const WINDOW = 1 / 30;
+// Use the same span of game time at every frame rate. Include the
+// approach and the surface pass. At confirmation the fitted arm may
+// already be slowing, especially at high simulation rates.
+const SINGLE_WINDOW = 1 / 8;
 // Calibrated on the ordinary alternating hits. With 22 as the
 // reference, even the opening cut was pinned at the damage ceiling.
 const REFERENCE = 30;
@@ -22,7 +26,7 @@ export class SwordMomentum {
   sample(time: number, point: Point) {
     const p = this.last;
     if (p && time > this.time) {
-      while (this.intervals.length && this.intervals[0].end <= this.time - WINDOW) this.intervals.shift();
+      while (this.intervals.length && this.intervals[0].end <= this.time - SINGLE_WINDOW) this.intervals.shift();
       this.intervals.push({
         start: this.time, end: time,
         x: point.x - p.x, y: point.y - p.y, z: point.z - p.z,
@@ -34,20 +38,31 @@ export class SwordMomentum {
 
   /** The swept collision can occur partway through a long frame. Do
    *  not give it credit for motion that only happens after contact. */
-  scale(fraction: number) {
+  private speed(fraction: number, window = WINDOW) {
     const last = this.intervals.at(-1);
-    if (!last) return 1;
+    if (!last) return 0;
     const at = last.start + (last.end - last.start) * fraction;
     let x = 0, y = 0, z = 0;
     for (const v of this.intervals) {
-      const dt = Math.min(v.end, at) - Math.max(v.start, at - WINDOW);
+      const dt = Math.min(v.end, at) - Math.max(v.start, at - window);
       if (dt <= 0) continue;
       const k = dt / (v.end - v.start);
       x += v.x * k;
       y += v.y * k;
       z += v.z * k;
     }
-    const ratio = Math.hypot(x, y, z) / (WINDOW * REFERENCE);
+    return Math.hypot(x, y, z) / window;
+  }
+
+  // The motion and continuous contact checks already reject a tap.
+  // Scale the accepted motion from zero, with no minimum award.
+  single(fraction: number) {
+    return Math.min(1.12, this.speed(fraction, SINGLE_WINDOW) / 15);
+  }
+
+  scale(fraction: number) {
+    if (!this.intervals.length) return 1;
+    const ratio = this.speed(fraction) / REFERENCE;
     return Math.max(0.78, Math.min(1.12, 1 + 0.25 * (ratio - 1)));
   }
 

@@ -13,7 +13,9 @@ test('a tap only draws, a held key can attack once drawn, at any clock rate', ()
     for (let i = 1; i <= Math.ceil(timing.draw * hz); i++) {
       tap.step(1 / hz, false);
       hold.step(1 / hz, false);
-      assert.equal(hold.request(), i === Math.ceil(timing.draw * hz));
+      const clear = Math.ceil(timing.draw * timing.clear * hz);
+      assert.equal(hold.request(), i >= clear);
+      assert.equal(hold.fromDraw, i === clear);
     }
     assert.equal(tap.drawn, 1);
     assert.equal(tap.request(), true);
@@ -21,8 +23,21 @@ test('a tap only draws, a held key can attack once drawn, at any clock rate', ()
   }
 });
 
+test('only the frame leaving the belt opens directly from the draw', () => {
+  const sword = new SwordReady();
+  sword.request();
+  sword.step(timing.draw * timing.clear, false);
+  assert.equal(sword.request(), true);
+  assert.equal(sword.fromDraw, true);
+  sword.attack();
+  assert.equal(sword.fromDraw, false);
+  sword.step(timing.idle + timing.stow / 8, false);
+  assert.equal(sword.request(), true);
+  assert.equal(sword.fromDraw, false);
+});
+
 test('a short tap measures idle from press, regardless of release time', () => {
-  for (const frames of [1, 5, 23]) {
+  for (const frames of [1, 5, 15]) {
     const sword = new SwordReady();
     for (let i = 0; i < 120; i++) {
       if (i < frames) assert.equal(sword.request(), false);

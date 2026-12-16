@@ -16,6 +16,8 @@ export interface CleaveMove {
   cut: Cut;
   side: number;
   from?: Finish;
+  /** A held draw opens outwards, including when the target moves away. */
+  fromDraw?: boolean;
   /** In a crowded lane keep the arms inside the turn. */
   tight?: boolean;
 }
@@ -78,7 +80,7 @@ export function chooseMove(style: Style, form: number, turn: number, distance: n
 
 // The dedicated one-handed chain draws back along its own path.
 // Wheel and reverse keep the wide sweep shared with other styles.
-export const swordChain = (move: CleaveMove) => move.style === 'single' && move.cut !== 'wheel' && move.cut !== 'reverse';
+export const swordChain = (move: CleaveMove) => move.style === 'single' && (move.fromDraw || (move.cut !== 'wheel' && move.cut !== 'reverse'));
 
 export const finishOf = (move: CleaveMove): Finish => ({
   side: move.side, high: move.cut === 'rise' || move.cut === 'retreat' || move.cut === 'reverse',

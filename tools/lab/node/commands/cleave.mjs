@@ -10,7 +10,7 @@ export default {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
     encounter: { kind: 'choice', choices: ['study', 'near', 'angles', 'all'], usage: 'study|near|angles|all',
-      help: 'one Sword from idle, a held draw up close, turns at three marks, or all five takes' },
+      help: 'two taps vs hold, tap vs hold up close, turns at three marks, or five opening attacks' },
     quarter: { kind: 'switch', help: 'play at quarter speed on the dev clock' },
     plain: { kind: 'switch', help: 'omit particles, camera shake and sound' },
   },

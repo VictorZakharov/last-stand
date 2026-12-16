@@ -10,9 +10,10 @@ import type { Joints } from './rig';
 import { lathe, Sculpt } from './shapes';
 import type { WeaponMaterials } from './weapons';
 import { tunable } from '../../core/tuning';
+import { SWORD_CARRY } from '../../data/sword';
 
-const path = tunable('swordCarry', { forward: 0.335, lift: 0.115, arc: 0.07, offer: 0.106, pole: 1,
-  swivel: 0.214, pull: -0.101, roll: 0.64, out: 0.13, drop: 0.11 });
+const path = tunable('swordCarry', { forward: 0.335, lift: 0.115, arc: 0.07, offer: 0.106, pole: 1.32,
+  swivel: -0.1, pull: -0.235, roll: 0.64, out: 0.21, drop: 0.19 });
 
 const ease = (v: number, lo: number, hi: number) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const up = new Vec3(0, 1, 0);
@@ -84,23 +85,23 @@ export class SwordCarry {
   pose(draw: number | undefined) {
     this.tube.visible = draw !== undefined;
     this.steady = this.free = this.approach = 0;
-    if (draw === undefined || draw <= 0.59) this.fromWalk = false;
+    if (draw === undefined || draw <= SWORD_CARRY.clear) this.fromWalk = false;
     if (draw === undefined) return;
     this.approach = clamp(draw / 0.28, 0, 1);
-    this.open = ease(draw, 0.59, 1);
+    this.open = ease(draw, SWORD_CARRY.clear, 1);
     this.free = 1 - ease(draw, 0.22, 0.3);
     this.steady = ease(draw, 0.03, 0.28) * (1 - ease(draw, 0.72, 0.98));
-    this.slide = 0.135 + 0.955 * ease(draw, 0.3, 0.59);
-    const offer = ease(draw, 0, 0.25) * (1 - ease(draw, 0.34, 0.59));
-    const swivel = ease(draw, 0.18, 0.59);
-    const lift = ease(draw, 0.3, 0.59);
+    this.slide = 0.135 + 0.955 * ease(draw, 0.3, SWORD_CARRY.clear);
+    const offer = ease(draw, 0, 0.25) * (1 - ease(draw, 0.34, SWORD_CARRY.clear));
+    const swivel = ease(draw, 0.18, SWORD_CARRY.clear);
+    const lift = ease(draw, 0.3, SWORD_CARRY.clear);
     const hip = this.j.hips;
     // The hanging case sits outside the moving thigh. Its lip comes
     // in as the left arm takes the weight.
     const place = (k: number) => {
       this.tube.position.set(0.239 + 0.025 * (1 - this.steady) + path.out * lift * k, 0.06 - path.drop * lift * k, 0.068 + path.offer * offer + path.pull * lift * k);
       const t = swivel * k;
-      const y = this.along.set(0.23 + 0.48 * t, -0.64 + 0.12 * t, -0.76 + path.swivel * t).normalize();
+      const y = this.along.set(0.23 + 0.27 * t, -0.64 + 0.12 * t, -0.76 + path.swivel * t).normalize();
       const z = this.normal.set(1, 0, 0).addScaledVector(y, -y.x).normalize();
       this.tube.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.across.crossVectors(y, z), y, z));
     };
