@@ -17,6 +17,7 @@
 // shoulder up there the camera stays under the ceiling's ridge beam, so no beam crosses between it and him (Victor's:
 // "no AI slop", the camera among the rafters cutting his head off). Nothing of it is a light: the room keeps its ten.
 import { DoubleSide, LitMaterial, Material, Mesh, Node, Outline, Vec2, Vec3, Vec4 } from '../engine/api/index.ts';
+import { AHEAD } from '../engine/pipelinesAside';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { HOUSES } from '../data/houses';
@@ -863,8 +864,24 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
   }
   spindles.finish();
   // --- the railings round what's open: along its front from the stair's top to the east wall, along its west edge ---
-  railing(loft, M, x1, front, hx - 0.02, front);
-  railing(loft, M, x0 + 0.04, -hz + 0.02, x0 + 0.04, front);
+  const rails = new Node();
+  rails.name = 'loft railings';
+  loft.add(rails);
+  railing(rails, M, x1, front, hx - 0.02, front);
+  railing(rails, M, x0 + 0.04, -hz + 0.02, x0 + 0.04, front);
+  // The lamp maps ignore the loft fade. Keep the rails out of the fixed caster
+  // so their bars don't stripe the plaster when only the downstairs guide remains.
+  keepApart(rails, true);
+  rails.traverse(part => { part.userData.noBake = true; });
+  let casting = true;
+  b.updaters.push(() => {
+    const cast = !G.arena?.rooms.home?.arranging || deckOpacity >= .6;
+    if (cast === casting) return;
+    casting = cast;
+    // Include the other styles in case the player switches finishes downstairs.
+    rails.traverse(part => { if (part instanceof Mesh) part.castShadow = cast; });
+    AHEAD.propsRev++;
+  });
   // --- what keeps a body off where the floor drops: the stair's sides on both floors, the loft's front and west edges
   // up there alone, the stair's head from under the loft, each met by a body alone (the stair's sides were walls to the
   // boom, sheets to the loft's railing's height: the camera over his shoulder was pulled in between them as he stepped
