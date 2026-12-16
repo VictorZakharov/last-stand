@@ -11,7 +11,7 @@ import { screen } from '../../screenKit';
 let box: HTMLElement | null = null, shown = false, fortified: HTMLElement | null = null, told = '';
 /** each button's offer as last shown (E drinks, F puts it down): a button not on offer is greyed, its key hidden, so
  *  the screen never shows a second E beside a seat's or a villager's */
-let drinkOn = true, downOn = true;
+let drinkOn = true, downOn = true, holdingCup = false;
 
 /** what waits for his next run, in a line ('' with nothing) */
 function boostLine(): string {
@@ -28,7 +28,8 @@ screen({
     for (const button of box.querySelectorAll<HTMLButtonElement>('.dc-btn')) {
       button.addEventListener('click', (e) => {
         e.stopPropagation();
-        drinkChoice.choose(button.dataset.pick as DrinkPick);
+        if (drinkChoice.cup) drinkChoice.cup();
+        else drinkChoice.choose(button.dataset.pick as DrinkPick);
         button.blur();
       });
       // (a press on a button is the button's, never the game's beneath it)
@@ -45,16 +46,23 @@ screen({
       fortified.classList.toggle('hidden', !line);
     }
     if (!box) return;
-    if (drinkOn !== drinkChoice.eDrinks) {
-      drinkOn = drinkChoice.eDrinks;
+    const cup = !!drinkChoice.cup;
+    if (holdingCup !== cup) {
+      holdingCup = cup;
+      box.setAttribute('aria-label', cup ? 'Your cup' : 'Your ale');
+      box.querySelector('[data-pick="drink"] .k')!.textContent = cup ? 'F' : 'E';
+      box.querySelector('[data-pick="down"]')!.classList.toggle('hidden', cup);
+    }
+    if (drinkOn !== (cup || drinkChoice.eDrinks)) {
+      drinkOn = cup || drinkChoice.eDrinks;
       box.querySelector('[data-pick="drink"]')?.classList.toggle('off', !drinkOn);
     }
     if (downOn !== drinkChoice.downable) {
       downOn = drinkChoice.downable;
       box.querySelector('[data-pick="down"]')?.classList.toggle('off', !downOn);
     }
-    if (shown === drinkChoice.shown) return;
-    shown = drinkChoice.shown;
+    if (shown === (cup || drinkChoice.shown)) return;
+    shown = cup || drinkChoice.shown;
     box.classList.toggle('hidden', !shown);
   },
 });

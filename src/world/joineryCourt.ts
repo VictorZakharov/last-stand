@@ -64,19 +64,20 @@ export function kettle(g: Node, m: Paint, live = false) {
   const cap = group(vent, 0, .065, 0);
   turned(cap, m.bronze, 0, 0, 0, [[.033, 0], [.03, .013], [.01, .026]]);
   bead(cap, m.gilt, 0, .03, 0, .012);
-  turned(g, m.polish, .008, .785, .209, [[.047, 0], [.037, .015], [.052, .087], [.044, .088], [.031, .02]]);
-  rim(group(g, .008, .87, .209), 0, .049, .004);
-  hoop(g, .063, .834, .209, .023, .005);
+  const vessel = group(g, .008, .785, .209);
+  turned(vessel, m.polish, 0, 0, 0, [[.047, 0], [.037, .015], [.052, .087], [.044, .088], [.031, .02], [0, .02]]);
+  rim(vessel, .085, .049, .004);
+  hoop(vessel, .059, .049, 0, .027, .005);
   if (live) {
     const tea = new LitMaterial({ color: 0xe79530, roughness: .19, emissive: 0xb15a15, emissiveIntensity: .24 });
     // The room freezes mesh transforms when batching the cabinet. Animate the parent
     // joints, with the jet and the liquid surface centred on their local origins.
     const stream = group(g, .008, .958, .209);
-    const cup = group(g, .008, .805, .209);
+    const cup = group(vessel, 0, .02, 0);
     drum(stream, .005, .007, 1, 0, -.5, 0, tea).castShadow = false;
     drum(cup, .041, .041, .004, 0, -.002, 0, tea, 24).castShadow = false;
     stream.visible = cup.visible = false;
-    for (const [name, node] of Object.entries({ handle, needle, valve, cap, stream, cup })) {
+    for (const [name, node] of Object.entries({ handle, needle, valve, cap, stream, cup, vessel })) {
       node.name = 'still ' + name;
       keepApart(node, true);
     }

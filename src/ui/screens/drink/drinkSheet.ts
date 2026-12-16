@@ -35,6 +35,7 @@ const CHOICE: Sheet = [
   { at: '.dc-btn .k', box: { minWidth: 20, padding: [0, 4], border: 1 }, look: { border: FRAME, radius: 2 },
     text: () => ({ face: 'display', weight: 700, size: 12, color: accent(), align: 'center', whole: true }) },
   { at: '.dc-btn.off', hits: false, look: { opacity: 0.4 } },
+  { at: '.dc-btn.hidden', box: { display: 'none' } },
   { at: '.dc-btn.off .k', look: { opacity: 0 } },
   { at: '.dc-btn .k', when: TOUCH, box: { display: 'none' } },
 ];

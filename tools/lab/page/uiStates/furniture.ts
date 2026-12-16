@@ -1,6 +1,6 @@
 // Buy at Odo's counter, collect at the Homestead and use the home editor.
 import { drawnAt } from '../../../../src/ui/kit/press';
-import { wristAngles } from '../../../../src/entities/models/anatomy';
+import { measureBody, wristAngles } from '../../../../src/entities/models/anatomy';
 import { recitalClock, spinetScore } from '../../../../src/game/recital';
 import { CLASS_IDS, CLASSES } from '../../../../src/data/classes/index';
 import { invitations, visitHome } from '../../../../src/game/home';
@@ -540,7 +540,7 @@ async function workshop(lab: Lab) {
   await lab.press('Escape');
   await lab.step(6);
   await goInto(lab, 'home');
-  const x = 1.25, z = 6.75, place = { x, z, turn: 0 };
+  const x = .05, z = 6.75, place = { x, z, turn: 0 };
   const view = (dx: number, h: number, dz: number, y: number, fov: number, front = 0) =>
     stageCamera({ pos: new Vec3(x + dx, h, z + dz), look: new Vec3(x, y, z + front), fov }, true);
   writeHome({ oven: place });
@@ -561,6 +561,14 @@ async function workshop(lab: Lab) {
   view(1.57, 1.87, 1.01, 1.12, 46, .45);
   const valve = tap.getObjectByName('still valve')!, stream = tap.getObjectByName('still stream')!;
   const surface = tap.getObjectByName('still cup')!;
+  const vessel = tap.getObjectByName('still vessel')!;
+  const hero = G.player, startPos = hero.pos.clone();
+  const film = innerWidth === 1152;
+  let atLips = 0, walked = 0;
+  const walking = () => { hero.walkTo = new Vec3(x + 3, 0, z + .78); };
+  const along = () => new Vec3(hero.pos.x + 2, 1, hero.pos.z);
+  const hip = () => measureBody(hero.model.joints!)['hipL.flexion'];
+  let carrying = 0;
   // Read the rendered cylinders. A frozen mesh still accepts position and scale writes.
   const jet = stream instanceof Mesh ? stream : stream.children[0];
   const tea = surface instanceof Mesh ? surface : surface.children[0];
@@ -568,7 +576,33 @@ async function workshop(lab: Lab) {
   let firstLevel = Infinity, lastLevel = -Infinity;
   const capture = async (start: number, end: number) => {
     for (let i = start; i < end; i++) {
-      await lab.step(3);
+      if (i === 89) {
+        if (el('#drink-choice').classList.contains('hidden') || !vessel.visible || !surface.visible)
+          throw new Error('No Drink choice with the full cup');
+        walking();
+      }
+      const target = i < 89 ? aim : along();
+      if (i === 100) hero.walkTo = null;
+      if (i === 121 && !film) await lab.clickOn(el('#drink-choice [data-pick="drink"]'));
+      await lab.step(3, () => ({ aim: target, keys: i === 121 && film ? ['f'] : [] }));
+      if (i >= 89 && i < 121 && vessel.visible && surface.visible) {
+        walked = Math.max(walked, hero.pos.distanceTo(startPos));
+        carrying = Math.min(carrying, hip());
+      }
+      if (i >= 121 && vessel.visible) {
+        const lips = hero.model.root.getObjectByName('mouth')!.getWorldPosition(new Vec3());
+        if (vessel.localToWorld(new Vec3(0, .087, .049)).distanceTo(lips) < .012) atLips++;
+      }
+      if (i >= 70) {
+        const pan = .5 - .5 * Math.cos(Math.PI * Math.min(1, (i - 70) / 18));
+        const u = Math.max(0, Math.min(1, (i - 105) / 18)), close = .5 - .5 * Math.cos(Math.PI * u);
+        const look = new Vec3(x, 1.12, z + .45).lerp(new Vec3(hero.pos.x + .13, .96 + .41 * close, hero.pos.z), pan);
+        const offset = new Vec3(1.95 - close * 1.24, .61 - close * .35, 2.5 - close * 1.24);
+        // Follow the drinking hand in profile regardless of which way the walk ended.
+        offset.applyAxisAngle(new Vec3(0, 1, 0), close * (hero.facing - Math.PI / 2));
+        const end = look.clone().add(offset);
+        stageCamera({ pos: new Vec3(x + 1.57, 1.87, z + 1.01).lerp(end, pan), look, fov: 46 - 4 * pan }, true);
+      }
       if (stream.visible) {
         const top = tap.worldToLocal(jet.localToWorld(new Vec3(0, .5, 0)));
         const tip = tap.worldToLocal(jet.localToWorld(new Vec3(0, -.5, 0)));
@@ -581,7 +615,8 @@ async function workshop(lab: Lab) {
           lastLevel = Math.max(lastLevel, level.y);
         }
       }
-      pictures.push(await lab.screenNow('draw-cup-' + String(i).padStart(2, '0'), [],
+      if (film || [65, 73, 85, 100, 119, 136, 147, 169].includes(i))
+        pictures.push(await lab.screenNow('draw-cup-' + String(i).padStart(3, '0'), [],
         { x: 0, y: 0, width: innerWidth, height: innerHeight }));
     }
   };
@@ -593,6 +628,24 @@ async function workshop(lab: Lab) {
   await capture(33, 72);
   if (lastLevel - firstLevel < .05 || lastLevel > .87) throw new Error('Still missed the rising surface');
   if (stream.visible || valve.rotation.y) throw new Error('Valve did not shut off');
+  await capture(72, 178);
+  if (walked < 1 || atLips < 12 || vessel.visible || surface.visible || !el('#drink-choice').classList.contains('hidden'))
+    throw new Error('Cup carry, sip or release failed ' + [walked, atLips, vessel.visible, surface.visible]);
+  if (!film) {
+    // Repeat the same walk with empty hands to distinguish a gait warning from the carry pose.
+    await standAt(lab, ...still.stand, Math.PI);
+    await lab.step(6, () => ({ aim }));
+    walking();
+    let empty = 0;
+    for (let i = 89; i < 121; i++) {
+      if (i === 100) hero.walkTo = null;
+      const target = along();
+      await lab.step(3, () => ({ aim: target }));
+      empty = Math.min(empty, hip());
+    }
+    if (hero.pos.distanceTo(startPos) < 1) throw new Error('Empty walk did not happen');
+    pictures.push(await lab.screen('hip-carry-' + Math.round(carrying) + '-empty-' + Math.round(empty)));
+  }
   writeHome();
   if (!still.away?.()) throw new Error('Stored still is usable');
   stageCamera(null, true);
@@ -713,7 +766,7 @@ const STATE: Steps = {
         await fragileDelivery(lab);
         return found;
       }
-      if (innerWidth === 1152 && innerHeight === 648) {
+      if ((innerWidth === 1152 && innerHeight === 648) || (innerWidth === 960 && innerHeight === 544)) {
         await workshop(lab);
         return found;
       }

@@ -8,6 +8,8 @@ export type DrinkPick = 'drink' | 'down';
 
 /** the choice now: whether it's offered, and the tavern's hand for what's picked */
 export const drinkChoice = {
+  /** The Homestead cup has its own lifetime, independent of the tavern's ledger. */
+  cup: null as (() => void) | null,
   shown: false,
   /** whether E drinks now: not while the pointer is on a seat or a thing E uses (a stool's E Sit, Bertram's E Talk),
    *  which E is then (Kenneth's round 5: "if mouse is over seat and you press E, is instead has you sit down") */
