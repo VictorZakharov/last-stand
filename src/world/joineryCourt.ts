@@ -69,14 +69,16 @@ export function kettle(g: Node, m: Paint, live = false) {
   hoop(g, .063, .834, .209, .023, .005);
   if (live) {
     const tea = new LitMaterial({ color: 0xe79530, roughness: .19, emissive: 0xb15a15, emissiveIntensity: .24 });
-    const stream = drum(g, .005, .007, 1, .008, 0, .209, tea);
-    const cup = drum(g, .041, .041, .004, .008, .803, .209, tea, 24);
+    // The room freezes mesh transforms when batching the cabinet. Animate the parent
+    // joints, with the jet and the liquid surface centred on their local origins.
+    const stream = group(g, .008, .958, .209);
+    const cup = group(g, .008, .805, .209);
+    drum(stream, .005, .007, 1, 0, -.5, 0, tea).castShadow = false;
+    drum(cup, .041, .041, .004, 0, -.002, 0, tea, 24).castShadow = false;
     stream.visible = cup.visible = false;
-    stream.castShadow = cup.castShadow = false;
     for (const [name, node] of Object.entries({ handle, needle, valve, cap, stream, cup })) {
       node.name = 'still ' + name;
-      node.userData.moving = true;
-      keepApart(node);
+      keepApart(node, true);
     }
   }
   cord(g, m.bronze, .027, [[-.268, 1.301, 0], [-.228, 1.423, 0], [.144, 1.411, 0], [.439, 1.311, 0]]);

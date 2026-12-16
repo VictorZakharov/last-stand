@@ -559,9 +559,28 @@ async function workshop(lab: Lab) {
   await lab.step(6, () => ({ aim }));
   await lab.step(1, () => ({ aim, keys: ['e'] }));
   view(1.57, 1.87, 1.01, 1.12, 46, .45);
+  const valve = tap.getObjectByName('still valve')!, stream = tap.getObjectByName('still stream')!;
+  const surface = tap.getObjectByName('still cup')!;
+  // Read the rendered cylinders. A frozen mesh still accepts position and scale writes.
+  const jet = stream instanceof Mesh ? stream : stream.children[0];
+  const tea = surface instanceof Mesh ? surface : surface.children[0];
+  if (!(jet instanceof Mesh && tea instanceof Mesh)) throw new Error('Lost the liquid meshes');
+  let firstLevel = Infinity, lastLevel = -Infinity;
   const capture = async (start: number, end: number) => {
     for (let i = start; i < end; i++) {
       await lab.step(3);
+      if (stream.visible) {
+        const top = tap.worldToLocal(jet.localToWorld(new Vec3(0, .5, 0)));
+        const tip = tap.worldToLocal(jet.localToWorld(new Vec3(0, -.5, 0)));
+        const level = tap.worldToLocal(tea.localToWorld(new Vec3()));
+        if (top.distanceTo(new Vec3(.008, .958, .209)) > .001 || tip.y < .804 || tip.y > top.y
+          || Math.hypot(tip.x - .008, tip.z - .209) > .001 || tip.y < level.y - .001)
+          throw new Error('Still pouring outside the cup at frame ' + i + ', height ' + tip.y);
+        if (surface.visible && tip.distanceTo(level) < .002) {
+          firstLevel = Math.min(firstLevel, level.y);
+          lastLevel = Math.max(lastLevel, level.y);
+        }
+      }
       pictures.push(await lab.screenNow('draw-cup-' + String(i).padStart(2, '0'), [],
         { x: 0, y: 0, width: innerWidth, height: innerHeight }));
     }
@@ -570,9 +589,9 @@ async function workshop(lab: Lab) {
   pictures.push(await lab.screen('still-reach'));
   await capture(18, 33);
   pictures.push(await lab.screen('still-pour'));
-  const valve = tap.getObjectByName('still valve')!, stream = tap.getObjectByName('still stream')!;
   if (!stream.visible || valve.rotation.y < 1) throw new Error('Still failed to pour ' + valve.rotation.y + ' ' + G.arena.room);
   await capture(33, 72);
+  if (lastLevel - firstLevel < .05 || lastLevel > .87) throw new Error('Still missed the rising surface');
   if (stream.visible || valve.rotation.y) throw new Error('Valve did not shut off');
   writeHome();
   if (!still.away?.()) throw new Error('Stored still is usable');
