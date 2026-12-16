@@ -3,7 +3,7 @@ import { DoubleSide, LitMaterial, type Node } from '../engine/api/index.ts';
 import { plane } from '../engine/api/shapes/index.ts';
 import { leaf } from './joineryGarden';
 import { bread } from './bakery';
-import { box, drum, keepApart } from './rooms';
+import { drum, keepApart } from './rooms';
 import {
   bar, bead, cord, disk, drawer, flower, group, hoop, leg, panel, part, plinth, rim, sides, soft, tau, turned, vase, type Paint,
 } from './joineryKit';
