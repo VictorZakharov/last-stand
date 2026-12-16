@@ -30,10 +30,26 @@
         <button class="ch-view" data-view="free" title="Free (6) · WASD to move, Space/Ctrl up and down, right-drag to look"><span class="ch-view-name">Free</span><kbd class="ch-key">6</kbd></button>
       </div>
     </div>
+    <div class="ch-profile hidden">
+      <button class="ch-ratings" aria-label="Manage your Chess.com rating">
+        <span class="ch-local"></span><span class="ch-public"></span><span class="ch-change"></span>
+      </button>
+      <div class="ch-editor hidden">
+        <div class="ch-label">Chess.com username</div>
+        <input type="text" aria-label="Chess.com username" placeholder="Username" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
+        <div class="ch-feedback hidden" role="status"></div>
+        <div class="ch-actions">
+          <button class="btn primary ch-save">Save</button>
+          <button class="btn ch-cancel">Cancel</button>
+          <button class="btn ch-remove hidden">Remove</button>
+        </div>
+        <div class="ch-help">Shows your public Rapid rating, then Blitz, Bullet or Daily if needed. Saved on this device. Last Stand is unaffiliated with Chess.com.</div>
+      </div>
+    </div>
     <div class="ch-list" role="list" aria-label="The game"></div>
     <div class="ch-side ch-them hidden" role="group" aria-label="The far side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
     <div class="ch-moves hidden" role="group" aria-label="The moves made"><div class="ch-head" aria-hidden="true"><span class="ch-n"></span><span>White</span><span>Black</span></div><div class="ch-move-list" role="list"></div></div>
-    <div class="ch-side ch-us hidden" role="group" aria-label="Your side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
+    <div class="ch-side ch-us hidden" role="group" aria-label="Your side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span><span class="ch-personal hidden"></span></div><span class="ch-turn hidden"></span></div>
     <div class="ch-promo hidden" role="group" aria-label="Promote the pawn to"><span class="ch-promo-said">Promote to</span><button class="btn ch-pick" data-kind="q">Queen</button><button class="btn ch-pick" data-kind="r">Rook</button><button class="btn ch-pick" data-kind="b">Bishop</button><button class="btn ch-pick" data-kind="n">Knight</button></div>
     <p class="ch-said" role="status"></p>
     <div class="ch-row"><button class="btn ch-b1"></button><button class="btn primary ch-b2"></button><button class="btn ch-close">Leave</button></div>

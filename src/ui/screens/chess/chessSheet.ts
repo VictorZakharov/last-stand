@@ -14,7 +14,7 @@ import { orderButton, selection } from '../../warTableTrim';
 import { choiceFace } from './chessMenu';
 import { drawToast, inWindow, TOAST_LOOK } from '../../toastSheet';
 import { MODE_ICONS } from '../../warTableIcons';
-import { drawModal, finger } from '../../modalSheet';
+import { drawModal, finger, typedAbove } from '../../modalSheet';
 import { accent } from '../../diagFrame';
 import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from '../../kit/theme';
 import { colourOf } from '../../curioPictureSheet';
@@ -244,6 +244,25 @@ const TABLE: Sheet = [
 
 /** The list before a game: who to play, the stakes and what can be staked; scrolled past what the panel leaves. */
 const LIST: Sheet = [
+  { at: '.ch-profile', flex: true, scrolls: true, box: { direction: 'column', minHeight: 0, shrink: 1, overflow: 'scroll' } },
+  { at: '.ch-ratings', hits: true, flex: true,
+    box: () => ({ direction: 'row', alignItems: 'center', gap: 8, border: 1, padding: [5, 9], minHeight: TOUCH() ? finger(44) : 34, shrink: 0 }),
+    look: { fill: [alpha(GOLD, 0.09), alpha(GOLD, 0.02)], border: alpha(FRAME, 0.55), radius: 5 },
+    hover: { look: { border: GOLD } }, text: { size: 14, color: PALE, weight: 700 } },
+  { at: '.ch-local', box: { shrink: 0 } },
+  { at: '.ch-public', box: { grow: 1, shrink: 1, basis: 0, minWidth: 0 },
+    text: { size: 13, align: 'end', color: INK } },
+  { at: '.ch-change', box: { shrink: 0 }, text: { color: GOLD, size: 14, weight: 700 } },
+  { at: '.ch-editor', flex: true, box: { direction: 'column', gap: 7, padding: 2, shrink: 0 } },
+  { at: '.ch-label', text: { size: 15, weight: 700, color: PALE } },
+  { at: '.ch-editor input', hits: true, box: () => ({ height: TOUCH() ? finger(44) : 36, border: 1, padding: [0, 9] }),
+    look: { fill: '#0d0a09', border: FRAME, radius: 4 }, text: { size: 16, color: INK, align: 'start' } },
+  { at: '.ch-feedback', text: { color: '#ffaf86', size: 13 } },
+  { at: '.ch-actions', flex: true, box: { direction: 'row', gap: 5 } },
+  { at: '.ch-actions .btn', box: () => ({ minHeight: TOUCH() ? finger(44) : 34, padding: [4, 3], grow: 1, minWidth: 0 }),
+    text: { size: 13, align: 'center' } },
+  { at: '.ch-help', text: { color: INK_DIM, size: 13, line: 1.25 } },
+  { at: '.ch-editing .ch-list, .ch-editing .ch-cam, .ch-editing .ch-row', box: { display: 'none' } },
   { at: '.ch-list', flex: true, scrolls: true, box: { direction: 'column', gap: 6, overflow: 'scroll', minHeight: 0,
     shrink: 1, padding: 1 } },
   // (a heading, as the trade's: small capitals in the accent over a line)
@@ -311,6 +330,7 @@ const SIDES: Sheet = [
   // (a long name tag wraps at the bar's width, broken anywhere: `overflow-wrap: anywhere`)
   { at: '.ch-who-name', text: () => ({ face: 'display', weight: 700, size: SHORT() ? 14 : 15, line: 1.2, color: PALE,
     align: 'start', anywhere: true }) },
+  { at: '.ch-personal', text: () => ({ size: small() ? 11 : 12, line: 1.25, color: PALE, align: 'start' }) },
   { at: '.ch-who-stake', text: () => ({ size: SHORT() ? 11 : 12, line: 1.25, color: INK_DIM, align: 'start' }) },
   { at: '.ch-turn', box: { padding: [2, 8], border: 1, shrink: 0 },
     look: { fill: alpha(GOLD, 0.14), border: GOLD, radius: 10 },
@@ -435,7 +455,7 @@ export function drawChess(): void {
       { at: '#ch-arrival span', box: { shrink: 1 }, text: { size: 16, weight: 600, color: PALE, align: 'center' } },
     ],
   });
-  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...TABLE, ...SIDES, ...MOVES, ...FOOT, ...REACTIONS, ...WON]);
+  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...TABLE, ...SIDES, ...MOVES, ...FOOT, ...REACTIONS, ...WON, ...typedAbove('chess')]);
 }
 
 /** The panel's box on the screen as the sheet lays it out (css px), drawn or not yet: the room it leaves the view. */

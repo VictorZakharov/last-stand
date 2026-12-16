@@ -31,6 +31,7 @@ import type { Player } from '../../../entities/player';
 import type { Seat, SeatSpot } from '../../../world/seats';
 import { showSeatedArms } from '../../../entities/viewModel';
 import { GHOST_LEVELS, GHOST_LEVEL_IDS } from '../../../chess/ghost';
+import { ratingPanel } from './publicRating';
 import { GHOST_RATING } from '../../../chess/rating';
 import { PILL_INSET } from '../../kit/formControls';
 import { idOpen, showId } from '../../domCache';
@@ -89,6 +90,7 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 let from: VillageObject | null = null;
 let view: ChessView = 'seat';
 let reactions: ReturnType<typeof chessEmotes>;
+let ratings: ReturnType<typeof ratingPanel>;
 let beforeReaction: ChessView | null = null;
 let chosen: number | null = null;
 let promoting: { from: number; to: number } | null = null;
@@ -425,6 +427,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
     clearFour();
     showFour();
     clearRound();
+    ratings.show(false, myRating().rating);
     from = null;
     reactions.update(false);
     beforeReaction = null;
@@ -827,7 +830,7 @@ function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
   $('.ch-who-name', bar).textContent = !m.with && !m.ghost ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
     : foeName(m, true);
   // (a rated game's sides each with their chess rating: ours as it stands, moved once the game's over)
-  const rating = m.practice || (!m.with && !m.ghost) ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
+  const rating = m.practice || (!m.with && !m.ghost) || (ours && ratings.label()) ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
   $('.ch-who-stake', bar).textContent = (m.practice && m.ghost ? `${colourName(c)} · ${ours ? 'Practice · No rewards' : GHOST_LEVELS[m.ghost].difficulty + ' · Est. ' + m.theirRating}` : m.visitor
     ? `${colourName(c)}${ours ? '' : ' · ' + PLAYERS[m.visitor.id].difficulty}`
     : !m.with ? 'Practice, not rated' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`) + rating;
@@ -881,12 +884,18 @@ function render(said?: string): void {
   $('#chess .ch-x').classList.toggle('hidden', playing);
   $('#chess .ch-pause').classList.toggle('hidden', !playing);
   setupPage(!w && !fourMatch() && !chessMatch());
-  if (w) { renderWatched(w, said); return; }
   const m = chessMatch();
+  const local = myRating().rating;
+  ratings.show(!w && !m && !visiting(), local);
+  const comparison = $('#chess .ch-personal');
+  const external = !w && m?.me && (m.phase === 'playing' || m.phase === 'over') ? ratings.label() : '';
+  comparison.classList.toggle('hidden', !external);
+  comparison.textContent = external ? `Last Stand ${local} · ${external}` : '';
+  if (w) { renderWatched(w, said); return; }
   const game = m && (m.phase === 'playing' || m.phase === 'over') ? m : null;
   const four = fourMatch();
   $('#ch-title').textContent = four ? four.game.teams ? 'Teams of two' : 'Free-for-all'
-    : !m ? 'Chess' : m.phase === 'over' ? 'Game over' : m.practice ? 'Practice' : 'Chess';
+    : ratings.editing() ? 'Your ratings' : !m ? 'Chess' : m.phase === 'over' ? 'Game over' : m.practice ? 'Practice' : 'Chess';
   $('#chess .ch-box').classList.toggle('ch-game', !!game);
   const stands = four ? fourStatus(four) : status(m);
   const st = $('#chess .ch-status');
@@ -1568,11 +1577,12 @@ dialog({
   } },
   open: chessOpen,
   close: () => {
-    if (fourMatch() && !$('#chess .ch-won').classList.contains('hidden')) hidePrize();
+    if (ratings.editing()) ratings.cancel();
+    else if (fourMatch() && !$('#chess .ch-won').classList.contains('hidden')) hidePrize();
     else leave();
   },
   keys: () => {
-    if (reactions.keys()) return;
+    if (ratings.editing() || reactions.keys()) return;
     const k = VIEWS.findIndex((_, i) => wasPressed(String(i + 1)));
     if (k >= 0) setView(VIEWS[k]);
   },
@@ -1600,11 +1610,12 @@ screen({
         setView('room', 'emote');
       },
     );
+    ratings = ratingPanel($('#chess'));
     drawChess();
     takeKeyWhen(chessOpen);
     $('#chess .ch-pause').onclick = () => input.pressed.add('escape');
     $('#chess .ch-x').onclick = () => $<HTMLButtonElement>('#chess .ch-close').click();
-    $('#chess .ch-min').onclick = () => { sfx.click(); makeSmall(!panelSmall()); };
+    $('#chess .ch-min').onclick = () => { sfx.click(); if (ratings.editing()) ratings.cancel(); makeSmall(!panelSmall()); };
     $('#chess .ch-close').onclick = () => { sfx.click(); leave(); };
     $('#chess .ch-eye').onclick = () => {
       sfx.click();
