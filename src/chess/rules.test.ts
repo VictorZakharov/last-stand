@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ChessGame, START_FEN, deadPosition, endingText, fromFen, legalMoves, play, promotes, san, squareAt, toFen,
+  boardDestination, ChessGame, START_FEN, deadPosition, endingText, fromFen, legalMoves, play, promotes, san, squareAt, toFen,
   type Position,
 } from './rules.ts';
 
@@ -109,6 +109,36 @@ test('a capture en passant takes the pawn passed, and only right away', () => {
   assert.equal(g.pos.board[squareAt('d5')], null);
   const late = after('e2e4 a7a6 e4e5 d7d5 a2a3 a6a5');
   assert.equal(late.move(squareAt('e5'), squareAt('d6')), null);
+});
+
+test('only a legal castle can target a friendly rook and it records one normal king move', () => {
+  for (const color of ['w', 'b']) for (const short of [true, false]) {
+    const game = new ChessGame(`r3k2r/8/8/8/8/8/8/R3K2R ${color} KQkq - 0 1`);
+    const sq = (file: string) => squareAt(file + (color === 'w' ? '1' : '8'));
+    const king = sq('e'), rook = sq(short ? 'h' : 'a'), end = sq(short ? 'g' : 'c');
+    assert.equal(game.move(king, rook), null);
+    assert.equal(boardDestination(game, rook, king), null);
+    assert.equal(boardDestination(game, king, end), end);
+    const to = boardDestination(game, king, rook);
+    assert.equal(to, end);
+    assert.equal(game.move(king, to), short ? 'O-O' : 'O-O-O');
+    assert.equal(game.moves.length, 1);
+    assert.equal(game.last?.to, end);
+    assert.equal(game.pos.board[end]?.k, 'k');
+    assert.equal(game.pos.board[sq(short ? 'f' : 'd')]?.k, 'r');
+    assert.equal(game.pos.board[king], null);
+    assert.equal(game.pos.board[rook], null);
+  }
+});
+
+test('targeting friendly pieces cannot bypass blockers, lost rights or check', () => {
+  const e1 = squareAt('e1'), h1 = squareAt('h1');
+  for (const game of [new ChessGame(), ...['4r2k', '5r1k', '6rk'].map(row =>
+    new ChessGame(row + '/8/8/8/8/8/8/4K2R w K - 0 1')), new ChessGame('7k/8/8/8/8/8/8/4K2R w - - 0 1')]) {
+    assert.equal(boardDestination(game, e1, h1), null);
+  }
+  assert.equal(boardDestination(new ChessGame(), e1, squareAt('f1')), null);
+  assert.equal(boardDestination(new ChessGame(), squareAt('b1'), squareAt('d2')), null);
 });
 
 test('castling: both sides, never out of, through or into check', () => {

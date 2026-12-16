@@ -199,6 +199,18 @@ export function pseudoMoves(pos: Position, from: Square): Move[] {
   return out;
 }
 
+/** The rook's part of a legal castle, given the moving piece and the king's move. */
+export function castlingRook(piece: Piece | null, move: Move): Move | null {
+  if (piece?.k !== 'k' || Math.abs(move.to - move.from) !== 2) return null;
+  return { from: move.from + (move.to > move.from ? 3 : -4), to: (move.from + move.to) / 2 };
+}
+
+/** Resolve board input only. Move history and the wire always use the king's landing square. */
+export function boardDestination(game: ChessGame, from: Square, target: Square): Square | null {
+  const piece = game.pos.board[from];
+  return game.legal(from).find(m => m.to === target || castlingRook(piece, m)?.from === target)?.to ?? null;
+}
+
 /** The position after `move`, which must be one of `legalMoves(pos)` (it isn't checked here). */
 export function play(pos: Position, move: Move): Position {
   const board = pos.board.slice();
@@ -209,11 +221,10 @@ export function play(pos: Position, move: Move): Position {
   // en passant: the pawn passed takes the one behind the square it lands on
   if (p.k === 'p' && move.to === pos.ep && !captured) board[move.to + (p.c === 'w' ? -8 : 8)] = null;
   // castling: the rook comes round the king
-  if (p.k === 'k' && Math.abs(move.to - move.from) === 2) {
-    const short = move.to > move.from;
-    const rookFrom = short ? move.from + 3 : move.from - 4, rookTo = short ? move.from + 1 : move.from - 1;
-    board[rookTo] = board[rookFrom];
-    board[rookFrom] = null;
+  const rook = castlingRook(p, move);
+  if (rook) {
+    board[rook.to] = board[rook.from];
+    board[rook.from] = null;
   }
   // castling rights lost: a king moved, or a rook moved from its corner or was taken there
   let castling = pos.castling;

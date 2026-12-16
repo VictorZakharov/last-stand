@@ -100,6 +100,8 @@ Put down any piece first. Tap **X** or click the smile to open seated emotes. Yo
 
 You can reach either far corner on all four boards. Use the mouse wheel to zoom in or out while holding a piece. Hold a piece to pick it up and drag it over the board. Release on the gold ring to play the move. Release anywhere else and your hand puts the piece back without spending your turn. You can also click or tap the piece and then its destination. You can offer a draw, resign or ask for a rematch.
 
+To **castle**, select your king and tap a gold-ringed rook, drag the king onto that rook, or move the king two squares toward it. The king lands first, then the rook crosses over to the square beside it. Both moves count as one turn. The move list shows **O-O** for kingside and **O-O-O** for queenside.
+
 ### Play together
 
 ![Four players round the village's campfire at night](docs/screenshots/campfire.jpg)
