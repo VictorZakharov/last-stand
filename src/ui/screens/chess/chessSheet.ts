@@ -1,6 +1,6 @@
 // The chess panel drawn by the engine (ui/kit's sheet; #973), rule for rule from `_chess.scss`: down the screen's right
 // side with nothing dimmed (an upright screen's a sheet at its foot), its X in the corner beside the title, what
-// stands, the four views in a row each with its key's cap (none on touch); before a game one list (someone to play,
+// stands, the six views in a row each with its key's cap (none on touch); before a game one list (someone to play,
 // the stakes and what can be staked as cards edged in their rarity's colour, the one staked gold, under headings as
 // the trade's); in a game a bar for each side (its colour's swatch, its name, its stake, a tag for whose move it is,
 // a check or how it ended, the side to move edged in gold) round the moves in a frame, their sides named over them
@@ -139,26 +139,26 @@ const PANEL: Sheet = [
   { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
 ];
 
-/** The camera's bar: five views in a row, the one shown lit gold, each with
+/** The camera's bar: six views in a row, the one shown lit gold, each with
  *  its key's cap (Kenneth: "currently not obviuous that it changes camera views"). */
 const VIEWS: Sheet = [
   { at: '.ch-cam', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: small() ? 6 : 8,
     padding: [4, 4, 4, small() ? 6 : 8], border: 1, shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.28)', border: alpha(FRAME, 0.45), radius: 6 } },
-  { at: '.ch-views', flex: true, box: { direction: 'row', gap: 4, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
+  { at: '.ch-views', flex: true, box: { direction: 'row', gap: 3, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
   {
     at: '.ch-view',
     flex: true,
     hits: true,
-    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 3, padding: [0, 1], border: 1,
+    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 2, padding: [0, 1], border: 1,
       grow: 1, basis: 0, minWidth: 0, height: TOUCH() ? finger(44) : 32 }),
     look: { fill: 'rgba(255,255,255,.05)', border: alpha(FRAME, 0.4), radius: 4 },
-    text: { size: 13, weight: 600, line: 1, color: PALE, align: 'center', whole: true },
+    text: { size: 12, weight: 600, line: 1, color: PALE, align: 'center', whole: true },
     hover: { look: { fill: 'rgba(255,231,176,.12)', border: GOLD } },
   },
-  { at: '.ch-view[data-view="opponent"]', box: { grow: 1.5 } },
+  { at: '.ch-view[data-view="opponent"]', box: { grow: 1.75 } },
   { at: '.ch-view.on', look: { fill: ['#ffe3a3', '#c89148'], border: GOLD, radius: 4 }, text: { color: '#271706' } },
-  { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() || innerWidth / uiScales.ui < 895 ? 'none' : 'flex', minWidth: 15, height: 16,
+  { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() || innerWidth / uiScales.ui < 895 ? 'none' : 'flex', minWidth: 12, height: 16,
     padding: [0, 3], border: 1, alignItems: 'center', justify: 'center', shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.45)', border: alpha(FRAME, 0.6), radius: 3 },
     text: { size: 10, weight: 600, line: 1, color: PALE, align: 'center', whole: true } },

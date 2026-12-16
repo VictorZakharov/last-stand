@@ -81,7 +81,7 @@ You can also play a party member at any board. Meet in the same building and cho
 
 Both players can put up gear or curios, or play for rating alone. Check both stakes and press **Ready**. The winner takes both stakes. On a draw each player keeps their own.
 
-Chess opens in Seat view with the board centered. On smaller screens the camera shifts just enough to keep the menu clear of the squares. Use **1–5** or the camera buttons for Seat, Top, Side, Room and Opponent. Press **5** to see the board from your opponent’s chair and **1** to return to yours.
+Chess opens in Seat view with the board centered. On smaller screens the camera shifts just enough to keep the menu clear of the squares. Use **1–6** for Seat, Top, Side, Room, Opponent and Free. Your camera stays put when the Wisp replies. Right-drag or middle-drag in Top to rotate and tilt the board. Scroll to zoom in Seat or Side. Free starts at your current viewpoint. Use **WASD** to move, **Space/Ctrl** to rise or descend and right-drag to look around. Press **1** to return to your seat.
 
 You can reach either far corner on all four boards. Use the mouse wheel to zoom in or out while holding a piece. Hold a piece to pick it up and drag it over the board. Release on the gold ring to play the move. Release anywhere else and your hand puts the piece back without spending your turn. You can also click or tap the piece and then its destination. You can offer a draw, resign or ask for a rematch.
 

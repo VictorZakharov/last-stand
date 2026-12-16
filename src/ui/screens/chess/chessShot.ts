@@ -11,10 +11,10 @@ import type { Colour } from '../../../chess/rules';
 import type { Covered } from '../curioSpot/spotShot';
 
 /** The views, in their keys' order. */
-export const VIEWS = ['seat', 'top', 'side', 'room', 'opponent'] as const;
+export const VIEWS = ['seat', 'top', 'side', 'room', 'opponent', 'free'] as const;
 export type ChessView = (typeof VIEWS)[number];
 /** each view's name on its button */
-export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top', side: 'Side', room: 'Room', opponent: 'Opponent' };
+export const VIEW_NAMES: Record<ChessView, string> = { seat: 'Seat', top: 'Top', side: 'Side', room: 'Room', opponent: 'Opponent', free: 'Free' };
 
 /**
  * The shots' make (m, degrees): from the seat, how far back from the board's middle and how far over its top; from
@@ -38,9 +38,7 @@ const OPPONENT_WIDTH = 0.86;
  *  the field of view. */
 const ROOM = { out: 2.3, up: 1.2, lift: 0.3, turn: 0.55, fov: 52 } as const;
 
-/** The seat's view turned by the player (Kenneth's: "Allow to move cam around a bit, not too much though, and allow to
- *  zoom with scroll wheel, only for that view"): how far round the board (rad), how far up or down (rad), and how
- *  near (a share of the seat's distance). */
+/** Orbit offsets in radians and distance or lens magnification, kept separately for each view. */
 export interface Nudge { yaw: number; pitch: number; zoom: number }
 /** How far the seat's view turns: each way round, up and down (rad), and the nearest and farthest it goes. */
 export const NUDGE = { yaw: 0.35, pitch: 0.2, near: 0.72, far: 1.25 } as const;
@@ -51,7 +49,7 @@ const SEAT_PITCH = { least: 0.3, most: 1.2 } as const;
 
 /** The shot for `view` from `side`'s side of the board (`side` null, both stools taken by others, the seat's view is
  *  the side's), framed in what `covered` leaves of a screen `aspect` wide. */
-export function chessShot(view: ChessView, side: Colour | null, aspect: number, covered: Covered,
+export function chessShot(view: Exclude<ChessView, 'free'>, side: Colour | null, aspect: number, covered: Covered,
   nudge: Nudge = NO_NUDGE): Shot {
   if (view === 'seat' && !side) view = 'side';
   const aim = boardWorld().clone();
@@ -86,8 +84,15 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
     // it at 45 degrees, the board filled a third of the screen, "need a better topdown view", Kenneth's)
     const free = Math.min(1 - covered.foot, aspect * (1 - covered.side));
     const high = underLoft ? 1.16 : SHOT.high;
-    fov = (360 / Math.PI) * Math.atan(SHOT.keep / (2 * high * free));
-    pos.set(aim.x + s.x * SHOT.nudge, aim.y + high, aim.z + s.z * SHOT.nudge);
+    // Stay just off the pole so the camera always has a well-defined up vector.
+    // Fit the diagonal as the board turns, and leave clearance for the nearest pieces on a tilt.
+    const yaw = Math.atan2(s.z, s.x) + nudge.yaw;
+    const tilt = Math.atan(SHOT.nudge / high) - nudge.pitch;
+    const span = Math.abs(Math.cos(nudge.yaw)) + Math.abs(Math.sin(nudge.yaw));
+    const depth = high - EDGE * span * Math.sin(tilt);
+    fov = (360 / Math.PI) * Math.atan(SHOT.keep * span / (2 * depth * free));
+    pos.set(Math.cos(yaw) * Math.sin(tilt), Math.cos(tilt), Math.sin(yaw) * Math.sin(tilt))
+      .multiplyScalar(high).add(aim);
   }
   // (from the board's h-file side whoever looks, black's left hand and white's right: the candle and the watcher's stool
   // stand by its a-file, and from there the candle stood before the board, "Side view should be form other side where
@@ -118,13 +123,15 @@ export function chessShot(view: ChessView, side: Colour | null, aspect: number, 
     const width = view === 'room' ? 1.95 : 0.62;
     fov = Math.max(fov, 360 / Math.PI * Math.atan(width / (2 * far * aspect)));
   }
+  // Zoom the lens rather than moving the Side camera into a wall or the tabletop.
+  if (view === 'side') fov = 360 / Math.PI * Math.atan(Math.tan(fov * Math.PI / 360) * nudge.zoom);
   return { pos, look: aim, fov };
 }
 
 /** Centre the board in the viewport. Slide the lens only as far as needed to clear the panel.
  * Moving the overhead camera itself made the pieces lean and froze the panel's opening width into the shot. */
 export function chessLens(view: ChessView, side: Colour | null, covered: Covered, aspect: number): { x: number; y: number } {
-  if (covered.foot || !covered.side || view === 'room' || view === 'side' || (view === 'seat' && !side)) {
+  if (covered.foot || !covered.side || view === 'free' || view === 'room' || view === 'side' || (view === 'seat' && !side)) {
     return { x: 0, y: covered.foot };
   }
   const width = view === 'top' ? 2 * EDGE / SHOT.keep : view === 'seat' ? SEAT_WIDTH : OPPONENT_WIDTH;
@@ -166,10 +173,13 @@ const smoother = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 /** an angle's change the shorter way round (rad) */
 const turnOf = (from: number, to: number): number => ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
 
+let sidePath: 'down' | 'up' | undefined;
 let glideFrom: Pose | null = null, glideTo: Pose | null = null, glideAt = 0, glideLong = 0;
 
 /** The camera set going to `shot` from where `cam` stands now (`cut`: there at once). */
-export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat; fov: number }, now: number, cut: boolean): void {
+export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat; fov: number }, now: number, cut: boolean,
+  path?: 'down' | 'up'): void {
+  sidePath = path;
   const to = poseFrom(shot.pos, shot.look, shot.fov);
   if (cut) { glideFrom = glideTo = to; glideLong = 0; return; }
   // (from where the camera is, mid-move too: what it looks at taken as far off as the board)
@@ -199,17 +209,21 @@ export function cameraNow(now: number): Shot | null {
   const t = glideLong > 0 ? Math.min(1, (now - glideAt) / (glideLong * 1000)) : 1;
   const k = smoother(t), z = smoother(Math.max(0, (t - NARROW_FROM) / (1 - NARROW_FROM)));
   const a = glideFrom, b = glideTo;
-  // (from overhead it tips down first and goes round after, and going overhead the other way: round while looking
-  // straight down is the picture spinning on the screen, which it did as the two went together)
+  // For Top ↔ Side turn high above the chairs, then descend along the open edge.
+  // Run the same arc in reverse on the way up, including from a tilted Top view.
   const up = Math.abs(a.pitch) > HIGH, over = Math.abs(b.pitch) > HIGH;
-  const yawK = up && !over ? smoother(clamp01((t - LEAD) / (1 - LEAD))) : over && !up ? smoother(clamp01(t / (1 - LEAD))) : k;
-  const pitchK = up && !over ? smoother(clamp01(t / (1 - LEAD))) : over && !up ? smoother(clamp01((t - LEAD) / (1 - LEAD))) : k;
+  const early = smoother(clamp01(t / (1 - LEAD))), late = smoother(clamp01((t - LEAD) / (1 - LEAD)));
+  const turnFirst = sidePath ? sidePath === 'down' : over && !up;
+  const tipFirst = sidePath ? sidePath === 'up' : up && !over;
+  const yawK = turnFirst ? early : tipFirst ? late : k;
+  const pitchK = turnFirst ? late : tipFirst ? early : k;
   const look = a.look.clone().lerp(b.look, k);
   const yaw = a.yaw + turnOf(a.yaw, b.yaw) * yawK, pitch = a.pitch + (b.pitch - a.pitch) * pitchK;
-  const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * k);
+  const travel = sidePath ? pitchK : k;
+  const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * travel);
   const pos = new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
     .multiplyScalar(dist).add(look);
   // Arms reach in world space all the way to the lens. The usual 30 cm plane
   // cuts through the sleeve, especially as the elbow rises to clear the pieces.
-  return { pos, look, fov: a.fov + (b.fov - a.fov) * z, near: 0.03, worldArms: true, glide: 1e4 };
+  return { pos, look, fov: a.fov + (b.fov - a.fov) * (sidePath ? travel : z), near: 0.03, worldArms: true, glide: 1e4 };
 }

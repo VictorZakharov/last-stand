@@ -2,7 +2,7 @@
 // home, or a partner in the building. Only partners can put up stakes.
 // chessMatch owns the game and settlement. This panel also follows public
 // matches as a spectator, with camera controls but no move input.
-// Keep piece picking and drag targets in chessMarks, views 1–5 in chessShot.
+// Keep piece picking and drag targets in chessMarks, views 1–6 in chessShot.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { G } from '../../../state';
@@ -37,10 +37,11 @@ import {
   resignMatch, stakeCurio,
   stakeItem, tellChosen, updateChessMatch, watchedGame, type Match, type Watched,
 } from '../../../net/chessMatch';
-import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
+import { FreeCamera } from './freeCamera';
+import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NO_NUDGE, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
-import { ghostGone, ghostGrasp, ghostReaching, stepGhost } from './ghostHand';
+import { ghostGone, ghostGrasp, stepGhost } from './ghostHand';
 import { PLAYERS } from '../../../chess/villagers';
 import { saveProfile } from '../../../loot/profile';
 import { atBoard } from '../../../audio/bertram';
@@ -193,10 +194,11 @@ function viewSide(m: Match | null): Colour | null {
 let aimedSide: Colour | null | undefined;
 /** the view before the last one picked, for the hero's coming apart as the camera leaves the room's view or nears it */
 let viewBefore: ChessView = 'seat';
-/** the seat's view as the player turned it (right or middle button dragged, the wheel), where it's going and where it
- *  is on its way there, kept till the panel closes */
-const nudgeTo: Nudge = { yaw: 0, pitch: 0, zoom: 1 };
-const nudgeAt: Nudge = { yaw: 0, pitch: 0, zoom: 1 };
+// A Side zoom must not change Seat distance, nor a Top rotation change Seat yaw.
+const offsets = new Map<ChessView, Nudge>();
+const nudgeTo = { ...NO_NUDGE }, nudgeAt = { ...NO_NUDGE };
+let free: FreeCamera | null = null;
+
 /** how quickly the seat's view follows its turning (per s), the turn per pixel dragged (rad) and the zoom per wheel's
  *  pixel */
 const NUDGE_FOLLOW = 14, NUDGE_PER_PX = 0.004, ZOOM_PER_PX = 0.0012;
@@ -205,13 +207,19 @@ let turning: { x: number; y: number } | null = null;
 
 /** The camera on the board as the view has it (`cut`: at once). It goes there
  *  round the board in one eased move from where it is (./chessShot.ts `glideCamera`). */
-function aim(cut = false): void {
+function aim(cut = false, path?: 'down' | 'up'): void {
   if (!chessOpen()) return;
   aimedSide = viewSide(chessMatch());
   const side = view === 'room' && chessMatch()?.visitor ? 'b' : aimedSide;
-  const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt);
-  glideCamera(shot, G.camera, performance.now(), cut || reduced());
-  stageCamera(cameraNow(performance.now()), cut || reduced());
+  if (view === 'free') {
+    free ??= new FreeCamera();
+    stageCamera(free.shot(nudgeAt), true);
+  } else {
+    const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt);
+    const now = performance.now();
+    glideCamera(shot, G.camera, now, cut || reduced(), path);
+    stageCamera(cameraNow(now), cut || reduced());
+  }
   showHero();
   for (const b of document.querySelectorAll<HTMLElement>('#chess .ch-view')) b.classList.toggle('on', b.dataset.view === view);
 }
@@ -230,22 +238,19 @@ function makeSmall(on: boolean): void {
   aim();
 }
 
-/** View `v` shown (`quiet`: the game's own turn of the view, no click heard). */
+/** Re-select a preset to reset its angle and zoom. Replies never select a camera. */
 function setView(v: ChessView, quiet = false): void {
-  if (v === view) return;
+  if (v === view && (quiet || v === 'free')) return;
   if (!quiet) sfx.click();
+  if (v === view) offsets.delete(view);
+  else if (!free) offsets.set(view, { ...nudgeTo });
+  Object.assign(nudgeTo, offsets.get(v) ?? NO_NUDGE);
+  Object.assign(nudgeAt, nudgeTo);
+  turning = null;
+  free = null;
   viewBefore = view;
   view = v;
-  aim();
-}
-
-/** whether the Ghost's hand was coming for its piece last frame */
-let ghostWasReaching = false;
-
-/** The view turned over the board as the other side moves, the Ghost's hand coming or a partner's move heard (Kenneth:
- *  "automatically, when player opp. to you does a move, auto to Top view"); only while the panel's open. */
-function overTheBoard(): void {
-  if (chessOpen() && view !== 'opponent' && !(view === 'seat' && viewMode() === 'first')) setView('top', true);
+  aim(false, v === 'side' && viewBefore === 'top' ? 'down' : v === 'top' && viewBefore === 'side' ? 'up' : undefined);
 }
 
 /** A seated hero has put away his staff. Keep him whole in every outside view.
@@ -255,7 +260,7 @@ function showHero(): void {
   const u = G.player.model.kit.u.uDissolve;
   const seated = G.player.sitting.sat;
   const gliding = cameraGliding(performance.now()) && !reduced();
-  const armsOnly = seated && gliding && G.player.model.joints
+  const armsOnly = seated && (gliding || free) && G.player.model.joints
     ? G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
     : view === 'seat';
   showSeatedArms(seated && armsOnly ? G.player.model : null);
@@ -264,7 +269,7 @@ function showHero(): void {
     u.value = 0;
     return;
   }
-  if (!gliding || (view !== 'room' && viewBefore !== 'room')) {
+  if (!free && (!gliding || (view !== 'room' && viewBefore !== 'room'))) {
     // The standing player at the edge of the table blocks the shot in a narrow nook.
     G.player.show(view === 'room' && (G.player.sitting.under || G.arena.room === 'tavern'));
     u.value = 0;
@@ -289,57 +294,86 @@ export function chessShift(): { x: number; y: number } | null {
   return { x: to.x * innerWidth / 2, y: -to.y * innerHeight / 2 };
 }
 
-/** The seat's view turned toward `nudgeTo` a step (`dt` s), and the camera put there at once: the step is the ease. */
+/** Apply input after a glide so gestures during it aren't lost. */
 function followNudge(dt: number): void {
-  const k = 1 - Math.exp(-NUDGE_FOLLOW * dt);
-  const before = nudgeAt.yaw + nudgeAt.pitch * 7 + nudgeAt.zoom * 13;
-  nudgeAt.yaw += (nudgeTo.yaw - nudgeAt.yaw) * k;
-  nudgeAt.pitch += (nudgeTo.pitch - nudgeAt.pitch) * k;
-  nudgeAt.zoom += (nudgeTo.zoom - nudgeAt.zoom) * k;
-  if (Math.abs(nudgeAt.yaw + nudgeAt.pitch * 7 + nudgeAt.zoom * 13 - before) < 1e-6) return;
-  if (!chessOpen() || view !== 'seat' || cameraGliding(performance.now())) return;
-  const shot = chessShot(view, aimedSide ?? null, G.camera.aspect, covered(), nudgeAt);
-  glideCamera(shot, G.camera, performance.now(), true);
-  stageCamera(cameraNow(performance.now()), true);
+  if (!free && cameraGliding(performance.now())) return;
+  const k = reduced() ? 1 : 1 - Math.exp(-NUDGE_FOLLOW * dt);
+  let changed = false;
+  for (const key of ['yaw', 'pitch', 'zoom'] as const) {
+    const delta = nudgeTo[key] - nudgeAt[key];
+    if (!delta) continue;
+    nudgeAt[key] = Math.abs(delta) < 1e-6 ? nudgeTo[key] : nudgeAt[key] + delta * k;
+    changed = true;
+  }
+  if (free) {
+    if (free.move(dt, nudgeAt.yaw) || changed) stageCamera(free.shot(nudgeAt), true);
+  } else if (changed && view !== 'free') {
+    const shot = chessShot(view, aimedSide ?? null, G.camera.aspect, covered(), nudgeAt);
+    stageCamera({ ...shot, near: 0.03, worldArms: true, glide: 1e4 }, true);
+  }
 }
 
-/** The seat's view turned by `dx`, `dy` pixels dragged, kept within `NUDGE`: the other way to the drag, as a game's look
- *  about by the mouse goes (Kenneth: "the movments are reversed ... currently not natural"). */
-function turnSeat(dx: number, dy: number): void {
-  nudgeTo.yaw = Math.max(-NUDGE.yaw, Math.min(NUDGE.yaw, nudgeTo.yaw + dx * NUDGE_PER_PX));
-  nudgeTo.pitch = Math.max(-NUDGE.pitch, Math.min(NUDGE.pitch, nudgeTo.pitch + dy * NUDGE_PER_PX));
+function turnCamera(dx: number, dy: number): void {
+  const yaw = nudgeTo.yaw + dx * NUDGE_PER_PX, pitch = nudgeTo.pitch + dy * NUDGE_PER_PX;
+  nudgeTo.yaw = view === 'seat' ? Math.max(-NUDGE.yaw, Math.min(NUDGE.yaw, yaw)) : yaw;
+  nudgeTo.pitch = free ? free.tilt(pitch) : view === 'top' ? Math.max(-Math.PI / 6, Math.min(0, pitch))
+    : Math.max(-NUDGE.pitch, Math.min(NUDGE.pitch, pitch));
 }
 
-/** The seat's view nearer or farther by a wheel's `dy`, kept within `NUDGE`. */
-function zoomSeat(dy: number): void {
-  nudgeTo.zoom = Math.max(NUDGE.near, Math.min(NUDGE.far, nudgeTo.zoom * Math.exp(dy * ZOOM_PER_PX)));
+function zoomCamera(dy: number): void {
+  const zoom = nudgeTo.zoom * Math.exp(dy * ZOOM_PER_PX);
+  nudgeTo.zoom = view === 'seat' ? Math.max(NUDGE.near, Math.min(NUDGE.far, zoom))
+    : Math.max(0.5, Math.min(free ? 3 : 1.65, zoom));
 }
 
-/** The seat's view turned by a right or middle button dragged over the room, and nearer or farther on the wheel; the
- *  left button still picks the pieces (./chessMarks.ts). Over the panel the wheel scrolls its lists as before. */
+/** Leave primary clicks to chessMarks and the wheel over the panel to its lists. */
 function listenNudge(): void {
-  const onRoom = (e: MouseEvent): boolean => chessOpen() && view === 'seat' && e.target instanceof HTMLCanvasElement
+  const onRoom = (e: MouseEvent): boolean => chessOpen() && e.target instanceof HTMLCanvasElement
     && !elementAt(e.clientX, e.clientY);
+  const canTurn = () => view === 'seat' || view === 'top' || view === 'free';
+  const canZoom = () => view === 'seat' || view === 'side' || view === 'free';
+  // Two fingers over the board belong to the chess camera, not the village orbit.
+  const gesture = (a: Touch, b: Touch) => ({
+    x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2,
+    spread: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+  });
+  let pinch: ReturnType<typeof gesture> | null = null;
+  addEventListener('touchstart', e => {
+    pinch = null;
+    if (!chessOpen() || e.touches.length !== 2 || (!canTurn() && !canZoom())) return;
+    const [a, b] = Array.from(e.touches);
+    if ([a, b].some(t => elementAt(t.clientX, t.clientY))) return;
+    pinch = gesture(a, b);
+    e.stopPropagation();
+  }, { capture: true, passive: true });
+  addEventListener('touchmove', e => {
+    if (!chessOpen() || !pinch || e.touches.length !== 2) return;
+    const next = gesture(e.touches[0], e.touches[1]);
+    if (canTurn()) turnCamera(next.x - pinch.x, next.y - pinch.y);
+    if (canZoom()) zoomCamera(Math.log(pinch.spread / next.spread) / ZOOM_PER_PX);
+    pinch = next;
+    e.stopPropagation();
+  }, { capture: true, passive: true });
   addEventListener('pointerdown', (e) => {
-    if ((e.button === 1 || e.button === 2) && onRoom(e)) {
+    if ((e.button === 1 || e.button === 2) && canTurn() && onRoom(e)) {
       turning = { x: e.clientX, y: e.clientY };
       e.preventDefault();
     }
   }, true);
   addEventListener('pointermove', (e) => {
     if (!turning) return;
-    if (!chessOpen() || view !== 'seat' || !(e.buttons & 6)) { turning = null; return; }
-    turnSeat(e.clientX - turning.x, e.clientY - turning.y);
+    if (!chessOpen() || !canTurn() || !(e.buttons & 6)) { turning = null; return; }
+    turnCamera(e.clientX - turning.x, e.clientY - turning.y);
     turning = { x: e.clientX, y: e.clientY };
   }, true);
   addEventListener('pointerup', () => { turning = null; }, true);
   addEventListener('contextmenu', (e) => { if (chessOpen() && e.target instanceof HTMLCanvasElement) e.preventDefault(); },
     true);
   addEventListener('wheel', (e) => {
-    if (!onRoom(e)) return;
+    if (!onRoom(e) || !canZoom()) return;
     e.preventDefault();
     e.stopPropagation();
-    zoomSeat(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
+    zoomCamera(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY);
   }, { capture: true, passive: false });
 }
 
@@ -365,7 +399,9 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
     G.player.show(heroShown);
     G.player.model.kit.u.uDissolve.value = 0;
     G.player.idle = heroIdle;
-    Object.assign(nudgeTo, { yaw: 0, pitch: 0, zoom: 1 });
+    offsets.clear();
+    free = null;
+    Object.assign(nudgeTo, NO_NUDGE);
     Object.assign(nudgeAt, nudgeTo);
     turning = null;
     return;
@@ -966,8 +1002,6 @@ function keepBoard(): void {
   if (table === boardFor.table && key === boardFor.key) return;
   const same = table === boardFor.table && boardFor.key !== '';
   const glide = !!g && same && boardFor.key === `${b!.id}:${g.moves.length - 1}`;
-  // (the other side's move: seen from over the board)
-  if (glide && !chessMatch()?.visitor && b!.me && g.turn === b!.me) overTheBoard();
   const home = key === 'start' && same;
   boardFor = { table, key };
   if (!table) return;
@@ -1091,7 +1125,7 @@ function keepSat(m: Match | null): void {
   if (m?.phase === 'over' && boardFor.key === 'start' && !occupied()) {
     if (G.player.sitting.guided) G.player.sitting.stand();
     releaseHands();
-    if (chessOpen() && !G.player.sitting.under && !rematch &&
+    if (chessOpen() && !free && !G.player.sitting.under && !rematch &&
         (input.stick.x || input.stick.y || WALK_KEYS.some(isDown))) leave();
   }
 }
@@ -1185,7 +1219,7 @@ onChessMatch(() => {
   render();
 });
 
-// (Esc puts it away, 1 to 5 pick the view)
+// (Esc puts it away, 1 to 6 pick the view)
 dialog({
   open: chessOpen,
   close: leave,
@@ -1247,10 +1281,6 @@ screen({
     const now = performance.now();
     if (chessTable()) stepGhost(Math.min(0.1, (now - ghostAt) / 1000), goingHome() || occupied() || (chessOpen() && !G.player.sitting.sat));
     else ghostGone();
-    // (the Ghost's hand coming for its piece: seen from over the board)
-    const reaching = ghostReaching();
-    if (reaching && !ghostWasReaching) overTheBoard();
-    ghostWasReaching = reaching;
     ghostAt = now;
     openOnNews(m);
     hearVisitor(m);
@@ -1263,7 +1293,7 @@ screen({
     tellChosen(m?.phase === 'playing' ? chosen : null);
     if (chessOpen()) markSquares(marks, watchingNow() ? watchChosen : chosen);
     // (the camera on its way round the board, a step a frame)
-    if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
+    if (chessOpen() && !free && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     if (chessOpen()) { followNudge(Math.min(0.1, G.dt || 1 / 60)); showHero(); }
     nameUnderPointer();
   },

@@ -489,6 +489,73 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
   };
 }
 
+/** Exercise the actual controls after the Wisp answers. At 960x540 record at 20 fps. */
+async function cameraViews(lab: Lab, pictures: Pictured[]): Promise<void> {
+  const canvas = document.querySelector('#rust-canvas')!;
+  const point = { bubbles: true, clientX: innerWidth * 0.38, clientY: innerHeight * 0.28 };
+  const view = (name: string) => document.querySelector<HTMLElement>('#chess [data-view="' + name + '"]')!;
+  if (!view('seat').classList.contains('on')) throw new Error('Wisp changed the camera on reply');
+  const film = innerWidth === 960 && innerHeight === 540;
+  const neck = G.player.model.joints!.neck;
+  let frame = pictures.filter(p => p.label.startsWith('camera-')).length;
+  const advance = async (frames: number, keys: string[] = [], crossing = false) => {
+    for (let i = 0; i < frames; i += 3) {
+      await lab.step(3, () => ({ keys }), () => {
+        if (crossing && neck.getWorldPosition(new Vec3()).distanceTo(G.camera.position) < 0.42) {
+          throw new Error('Top/Side crossed the player');
+        }
+      });
+      if (film) pictures.push(await lab.screenNow('camera-' + String(frame++).padStart(3, '0')));
+    }
+  };
+  const drag = (dx: number, dy: number) => {
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...point, button: 2, buttons: 2 }));
+    canvas.dispatchEvent(new PointerEvent('pointermove', {
+      ...point, buttons: 2, clientX: point.clientX + dx, clientY: point.clientY + dy,
+    }));
+    canvas.dispatchEvent(new PointerEvent('pointerup', { ...point, button: 2 }));
+  };
+  await lab.reduceMotion(false);
+  view('top').click();
+  await advance(72);
+  view('side').click();
+  await advance(72, [], true);
+  view('top').click();
+  await advance(72, [], true);
+  const up = () => new Vec3(0, 1, 0).applyQuaternion(G.camera.quaternion);
+  const initial = up();
+  drag(-245, -90);
+  await advance(39);
+  if (initial.dot(up()) > 0.8 || Math.abs(up().y) < 0.2) throw new Error('Top did not rotate and tilt');
+  if (!film) pictures.push(await lab.screenNow('chess-tilted'));
+  view('side').click();
+  await advance(72, [], true);
+  const fov = G.camera.fov;
+  canvas.dispatchEvent(new WheelEvent('wheel', { ...point, deltaY: -240 }));
+  await advance(36);
+  if (G.camera.fov > fov * 0.85) throw new Error('Side wheel did not zoom');
+  if (!film) pictures.push(await lab.screenNow('chess-side-zoom'));
+  const start = G.camera.position.clone(), hero = G.player.pos.clone();
+  await advance(3, ['6']);
+  if (!view('free').classList.contains('on') || start.distanceTo(G.camera.position) > 0.01) throw new Error('Free entry jumped');
+  await advance(24, ['d', 's', 'space']);
+  const high = G.camera.position.clone();
+  if (high.y - start.y < 0.1 || Math.hypot(high.x - start.x, high.z - start.z) < 0.16) throw new Error('Free did not move');
+  drag(55, 12);
+  await advance(33);
+  await advance(12, ['a', 'w', 'controlleft']);
+  if (G.camera.position.y > high.y - 0.05 || G.player.pos.distanceTo(hero) > 0.01 || !G.player.sitting.sat) {
+    throw new Error('Free descent or seated hero moved incorrectly');
+  }
+  if (!film) pictures.push(await lab.screenNow('chess-free'));
+  view('side').click();
+  await advance(72);
+  view('top').click();
+  await advance(72, [], true);
+  if (initial.dot(up()) > 0.8) throw new Error('Lost the Top angle');
+  await lab.reduceMotion(true);
+}
+
 export function homeGame(picker = false): Omit<Steps, 'order'> {
   let before = 0;
   let reaches: Pictured[] = [];
@@ -533,9 +600,16 @@ export function homeGame(picker = false): Omit<Steps, 'order'> {
       }
       reaches = await sleeveViews(lab, 'home', problems);
       await dragOpening(lab);
-      for (let i = 0; i < 90 && m.game.moves.length < 2; i++) { await lab.step(6); await realWait(25); }
+      const film = innerWidth === 960 && innerHeight === 540;
+      for (let i = 0; i < 180 && (m.game.moves.length < 2 || piecesMoving()); i++) {
+        await lab.step(3);
+        if (!document.querySelector('#chess [data-view="seat"].on')) throw new Error('Camera left Seat during Wisp reply');
+        if (film) reaches.push(await lab.screenNow('camera-' + String(i).padStart(3, '0')));
+        else if (i % 2) await realWait(25);
+      }
       if (m.game.moves.length !== 2) throw new Error('Wisp never answered');
       await lab.until(() => !piecesMoving(), 200, 'Practice move held');
+      await cameraViews(lab, reaches);
       document.querySelector<HTMLElement>('#chess [data-view="opponent"]')!.click();
       await lab.step(SETTLE * 6);
       checkOpponentView('w');

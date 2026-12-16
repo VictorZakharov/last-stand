@@ -276,9 +276,6 @@ function show(m: Match | null): void {
   hand.glowMat.opacity = doing === 'going' ? seen * 0.5 : seen;
 }
 
-/** Whether the hand is coming up over the piece it will take. */
-export const ghostReaching = (): boolean => doing === 'coming';
-
 /** The hand put away at once (the panel's game closed, the room gone). */
 export function ghostGone(): void {
   doing = 'idle';
