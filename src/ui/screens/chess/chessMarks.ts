@@ -195,7 +195,10 @@ export function pickSquares(open: () => boolean, pick: (sq: number | null) => vo
     e.stopPropagation();
     // (the left button alone picks: the right and the middle turn the seat's view, `chess.ts`'s `listenNudge`)
     if (e.type !== 'pointerdown' || e.button !== 0 || elementAt(e.clientX, e.clientY)) return;
-    if (!(e instanceof PointerEvent) || !e.isPrimary || drag) return;
+    if (!(e instanceof PointerEvent)) return;
+    // A second finger changes a possible piece drag into a camera gesture.
+    if (!e.isPrimary && e.pointerType === 'touch') { cancel(); return; }
+    if (!e.isPrimary || drag) return;
     let from = squareNear(e.clientX, e.clientY, standing);
     // From the seat, a queen's crown can overlap the pawn one rank ahead.
     // Look past a blocked piece only when starting a move, never on a capture.
