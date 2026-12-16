@@ -202,10 +202,16 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
   if (!seats.every(s => s.sat && s.partner && s.phase === 'playing') || seats[0].side === seats[1].side) {
     return ['Did not sit on opposite sides ' + JSON.stringify(seats)];
   }
+  const white = seats[0].side === 'w' ? host : guest;
+  await act(white, 'cheer');
+  await pair.run(60);
+  const reactions = await both('read');
+  if (!reactions.every(s => s.sat && s.cheering[s.side === 'w' ? 0 : 1])) {
+    return ['Seated cheer missing ' + JSON.stringify(reactions)];
+  }
   const { pressTogether } = await import('./coopChoiceKit.mjs');
   const black = seats[0].side === 'w' ? guest : host;
   const escape = () => pressTogether(pair, callPage, [pair.pages.indexOf(black)], 'escape');
-  const white = seats[0].side === 'w' ? host : guest;
   if (drag) {
     await drag(white, black, 'duel');
     await escape();
@@ -228,7 +234,7 @@ async function playAt(pair, callPage, lines, canary, venue, drag) {
   await act(guest, 'resign');
   await pair.run(45);
   if (!(await both('read')).every(s => s.phase === 'over' && s.sat && s.open)) return ['Lost seat or result after resignation'];
-  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, e4 landed on both boards, resignation received.');
+  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, cheer seen on both clients, e4 landed on both boards, resignation received.');
   await both('leave');
   await pair.run(120);
   if (!(await both('read')).every(s => s.picker)) return ['Lost seat after returning to setup'];

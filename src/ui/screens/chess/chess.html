@@ -5,6 +5,13 @@
          views of the board; the board itself is in the room beside it -->
     <button class="ch-x" aria-label="Close" title="Close">&times;</button>
     <button class="ch-pause hidden" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20" width="20" height="20" fill="#f6da99"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+    <button class="ch-react hidden" aria-label="Emotes" title="Emotes (X)" aria-expanded="false" aria-controls="ch-emotes">
+      <svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true" fill="#ffdf96">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="#ffdf96" stroke-width="2"/>
+        <circle cx="11.5" cy="13" r="1.8"/><circle cx="20.5" cy="13" r="1.8"/>
+        <path d="M9 18Q16 22 23 18Q21 24 16 24T9 18Z"/>
+      </svg>
+    </button>
     <button class="ch-min" aria-label="Make the panel small" title="Make the panel small, out of the way">&minus;</button>
     <button class="ch-eye" aria-label="Camera views" aria-expanded="false" title="Camera views (1–5)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f6da99" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
     <div class="sm-title ch-title" id="ch-title">Chess</div>
@@ -30,6 +37,11 @@
     <div class="ch-promo hidden" role="group" aria-label="Promote the pawn to"><span class="ch-promo-said">Promote to</span><button class="btn ch-pick" data-kind="q">Queen</button><button class="btn ch-pick" data-kind="r">Rook</button><button class="btn ch-pick" data-kind="b">Bishop</button><button class="btn ch-pick" data-kind="n">Knight</button></div>
     <p class="ch-said" role="status"></p>
     <div class="ch-row"><button class="btn ch-b1"></button><button class="btn primary ch-b2"></button><button class="btn ch-close">Leave</button></div>
+  </div>
+  <div class="modal-box ch-picker hidden" id="ch-emotes" role="dialog" aria-labelledby="ch-emote-title">
+    <div class="sm-title ch-emote-title" id="ch-emote-title">Emotes</div>
+    <div class="ch-gestures"></div>
+    <button class="btn ch-back">Back to the table</button>
   </div>
   <!-- what a game won, centered on the screen: each item with its icon, name and kind, edged in its rarity's
        colour, its whole card on the pointer over it (ui/screens/chess/chess.ts `showPrize`) -->

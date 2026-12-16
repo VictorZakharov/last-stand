@@ -148,10 +148,39 @@ const PANEL: Sheet = [
   { at: '.ch-status', box: { margin: 0, shrink: 0 },
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: INK, align: 'start' }) },
   // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
+  { at: '.ch-box.ch-playing .ch-title', box: () => ({ margin: [0, xSide() * 3 + 22, 0, 0] }) },
+  { at: '.ch-box.ch-small .ch-title', box: () => ({ margin: [0, xSide() * 2 + 16, 0, 0] }) },
   { at: '.ch-box.ch-small', box: () => ({ height: 'auto', width: SMALL_WIDTH }) },
   { at: '.ch-box.ch-small .ch-title', box: () => ({ margin: [0, xSide() * 2 + 12, 0, 0] }) },
   { at: '.ch-box.ch-small > :not(.ch-x, .ch-pause, .ch-min, .ch-title, .ch-status)', box: { display: 'none' } },
   { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
+];
+
+/** Reactions take the panel's place, keeping the board visible on narrow screens too. */
+const REACTIONS: Sheet = [
+  { at: '.ch-react', hits: true, flex: true, box: () => ({
+    position: 'absolute', inset: [xTop(), (TOUCH() ? 4 : 8) + xSide() * 2 + 12, 'auto', 'auto'],
+    width: xSide(), height: xSide(), padding: 0, border: 1, justify: 'center', alignItems: 'center' }),
+    look: { border: alpha(GOLD, 0.55), fill: ['#49321b', '#251a10'], radius: 6 },
+    hover: { look: { fill: '#63421d', border: GOLD } } },
+  { at: '.ch-react svg', picture: [22, 22], box: { width: 22, height: 22 } },
+  { at: '.ch-react.off', hits: false, look: { opacity: 0.36 } },
+  { at: '.ch-picker', hits: true, box: () => ({ ...panelBox(), padding: small() ? 10 : 15, gap: small() ? 8 : 12 }),
+    look: { fill: ['#291e13', '#100e10'], border: '#a67c43', radius: 8,
+      shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.6)' } } },
+  { at: '.ch-emote-title', text: () => ({ face: 'display', weight: 700, size: PHONE() ? 27 : 21, color: PALE, align: 'center', spacing: 1 }) },
+  { at: '.ch-gestures', flex: true, box: { direction: 'row', gap: 7, alignItems: 'stretch', shrink: 0 } },
+  { at: '.ch-gesture', flex: true, hits: true,
+    box: () => ({ direction: 'column', alignItems: 'center', justify: 'center', height: PHONE() ? 106 : SHORT() ? 71 : 88,
+      grow: 1, basis: 0, minWidth: 0, gap: 5, border: 1, padding: 2 }),
+    look: { fill: ['#44301e', '#211911'], border: '#916e40', radius: 5 },
+    text: { face: 'display', weight: 700, size: 14, line: 1.1, color: PALE, align: 'center' },
+    hover: { look: { fill: ['#674724', '#362210'], border: GOLD } } },
+  { at: '.ch-gesture .em-icon', picture: () => PHONE() ? [55, 55] : [42, 42],
+    box: () => ({ width: PHONE() ? 55 : 42, height: PHONE() ? 55 : 42 }) },
+  { at: '.ch-back', box: () => ({ padding: [7, 10], minHeight: TOUCH() || PHONE() ? finger(44) : 34 }),
+    text: { size: 14, align: 'center' } },
+  { at: '.ch-gesture, .ch-back', when: PHONE, text: { size: 20 } },
 ];
 
 /** The camera's bar: six views in a row, the one shown lit gold, each with
@@ -403,7 +432,7 @@ export function drawChess(): void {
       { at: '#ch-arrival span', box: { shrink: 1 }, text: { size: 16, weight: 600, color: PALE, align: 'center' } },
     ],
   });
-  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...TABLE, ...SIDES, ...MOVES, ...FOOT, ...WON]);
+  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...TABLE, ...SIDES, ...MOVES, ...FOOT, ...REACTIONS, ...WON]);
 }
 
 /** The panel's box on the screen as the sheet lays it out (css px), drawn or not yet: the room it leaves the view. */
