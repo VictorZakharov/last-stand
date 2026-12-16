@@ -7,10 +7,11 @@ import { observePerfHud, takeGpuFrames } from '../../../src/ui/perfHud';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import type { Lab, Report } from './lab';
 import { canvasOf, readOpaque } from './pixels';
+import { windOn } from './crest';
 import { quantile } from './timing';
 
 export async function captureTour(lab: Lab, grass: boolean): Promise<Report> {
-  await lab.reduceMotion(false);
+  if (!grass) await windOn(lab, true);
   lab.drawing = true;
   await lab.until(cameraSettled, 600, 'camera still moving');
   if (!startTour({ manual: true, silent: true, at: grass ? 4 : 0 })) throw new Error('Could not start tour');
@@ -22,7 +23,10 @@ export async function captureTour(lab: Lab, grass: boolean): Promise<Report> {
     if (!tourOn()) throw new Error('Tour never began');
     await lab.step(1);
     return await (grass ? measureGrass(lab) : film(lab));
-  } finally { skipTour(); }
+  } finally {
+    skipTour();
+    if (!grass) await windOn(lab, false);
+  }
 }
 
 /** Hold a single opening view and alternate the order so warm-up and drift affect both sides. */
@@ -57,10 +61,17 @@ type Send = (index: number, jpeg: string) => Promise<void>;
 async function film(lab: Lab): Promise<Report> {
   const send = (window as Window & { __tourFrame?: Send }).__tourFrame;
   if (!send) throw new Error('No film recorder');
-  let index = 0;
+  let index = 0, windFrames = 0;
   async function frame() {
     const area = { left: 0, top: 0, width: innerWidth, height: innerHeight };
-    const jpeg = canvasOf(readOpaque(area)).toDataURL('image/jpeg', 0.94);
+    const picture = canvasOf(readOpaque(area));
+    // The lettering breaks into particles on a separate full-screen WebGPU canvas.
+    const wind = document.querySelector<HTMLCanvasElement>('canvas.tour-wind');
+    if (wind?.style.visibility === 'visible') {
+      picture.getContext('2d')!.drawImage(wind, 0, 0, picture.width, picture.height);
+      windFrames++;
+    }
+    const jpeg = picture.toDataURL('image/jpeg', 0.94);
     await send!(index++, jpeg.slice(jpeg.indexOf(',') + 1));
   }
   while (tourOn() && index < 30 * (tourLength() + 1)) {
@@ -79,5 +90,6 @@ async function film(lab: Lab): Promise<Report> {
   }
   if (Math.abs(index / 30 - tourLength()) > 0.05) throw new Error('Unexpected film duration');
   for (let i = 0; i < 30; i++) { await lab.step(2); await frame(); }
-  return { text: `${index} frames at 30 fps including one second of play`, problems: [] };
+  if (!windFrames) throw new Error('Missing closing title particles');
+  return { text: `${index} frames at 30 fps including ${windFrames} wind frames and one second of play`, problems: [] };
 }

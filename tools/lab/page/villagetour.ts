@@ -615,6 +615,8 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     // The first clear frame, before a late furnishing could slip in.
     if (plant === false && here?.room && !pictured.has(here.room)) {
       pictured.add(here.room);
+      if (here.room === 'library' && !scholarTalk.talking) coldProblems.push('Hollis did not look up');
+      if (here.room === 'tavern' && !keeperTalk.talking) coldProblems.push('Bertram was not called to the bar');
       const moment = await lab.screen(`cold-${here.room}-${here.id}`, [`${here.id} in the ${here.room}, cold, at ${t.toFixed(1)} s (in the room: ${G.arena.room === here.room})`]);
       moments.push(moment);
       if (G.arena.room !== here.room) coldProblems.push(`${here.room} missing on the first frame of its cut`);

@@ -28,7 +28,8 @@ export default {
     if (options.preview) return timePreview(side.page.context().browser());
     if (options.grass) return side.command('villagetour', { grass: true });
     if (options.film) {
-      const dir = join(session.outFor('villagetour'), 'film');
+      // textWithPictureFiles clears the stills directory at the end of a command.
+      const dir = session.outFor('villagetour-film');
       mkdirSync(dir, { recursive: true });
       await side.page.exposeFunction('__tourFrame', (i, jpeg) => {
         if (!Number.isSafeInteger(i)) throw new Error('Invalid tour frame');
@@ -43,6 +44,9 @@ export default {
     return side.command('villagetour', { canary: Boolean(options.canary), quick: Boolean(options.quick) });
   },
   finish(results, options, session) {
+    if (options.film || options.grass || options.preview || options.canary) {
+      return results.map(([, report]) => asText(report)).join('\n');
+    }
     return textWithPictureFiles(results, session.outFor('villagetour'));
   },
   textOf: asText,
@@ -55,12 +59,16 @@ async function timePreview(browser) {
   const url = 'https://pr-1333.ls.wellscoped.dev/?tour=1';
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
+    const { noCapture } = await import('../browser.mjs');
+    await context.addInitScript(noCapture);
     await context.addCookies([{ name: 'last-stand-class', value: 'mage', url }]);
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForSelector('body.tour', { state: 'attached', timeout: 60000 });
     const opening = await page.evaluate(() => performance.now());
-    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.tour-caption')?.textContent ||
+      document.querySelector('.tour-play:not(.hidden)'), null, { timeout: 12000 });
+    if (await page.locator('.tour-play:not(.hidden)').count()) await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('.tour-caption')?.textContent, null, { timeout: 12000 });
     const start = await page.evaluate(() => performance.now());
     await page.waitForSelector('body.tour', { state: 'detached', timeout: 55000 });

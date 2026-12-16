@@ -58,7 +58,8 @@ const state = {
   cuts: [] as CutRun[],
   inScene: null as CutRun | null,
   deskLight: null as LightSlot | null,
-  endGreeting: null as (() => void) | null,
+  calledKeeper: false,
+  calledScholar: false,
   waiting: 0,
   failed: new Set<string>(),
   /** the cuts into a room or the hall whose readiness was judged (once, before the camera switches) */
@@ -476,6 +477,7 @@ export function startTour(options: TourOptions = {}): boolean {
 function end(fade: number): void {
   if (state.phase === 'off') return;
   const done = state.onEnd;
+  callKeeper(false);
   showTourRow(false);
   leaveScene();
   state.restoreCamera?.();
@@ -578,9 +580,8 @@ export const cutAt = (t: number): CutRun | null => {
 
 /** The hero out of the room the tour is in (put where he stood), the village as it was. */
 function leaveScene(): void {
-  if (!state.inScene && !G.arena?.room) return;
-  state.endGreeting?.();
-  state.endGreeting = null;
+  if (!state.inScene) return;
+  if (state.calledScholar) scholarTalk.talking = state.calledScholar = false;
   release(state.deskLight);
   state.deskLight = null;
   state.inScene = null;
@@ -588,6 +589,13 @@ function leaveScene(): void {
   if (G.arena.room) leaveRoom(true, true);
   const h = state.hero;
   if (h) G.player.place(new Vec3(h.x, G.arena.groundHeight(h.x, h.z), h.z), h.facing);
+}
+
+/** Bertram works even while the tavern is off screen. Give him time to finish his task and
+ *  turn from the shelves before his short shot. Only release a greeting the tour started. */
+function callKeeper(on: boolean): void {
+  if (on && !keeperTalk.talking) keeperTalk.talking = state.calledKeeper = true;
+  if (!on && state.calledKeeper) keeperTalk.talking = state.calledKeeper = false;
 }
 
 /** The cuts followed: the hero taken into a room as its cut comes, out of it as the next goes. A room that won't open (not
@@ -603,6 +611,7 @@ function updateScene(): void {
     if (!ready) state.failed.add(run.room ?? 'hall');
   });
   const want = cut?.room && !isCoop() && !state.failed.has(cut.room) ? cut : null;
+  callKeeper(cut?.id === 'villagers' && cut.room !== 'merchant' && !isCoop() && !state.failed.has('tavern'));
   if (state.inScene && state.inScene !== want) leaveScene();
   showTourRow(cut?.id === 'hall' && !state.failed.has('hall'));
   if (want && !state.inScene) {
@@ -610,16 +619,9 @@ function updateScene(): void {
     state.inScene = want;
     state.waiting = 0;
     enterRoom(want.room!);
-    // Let Hollis look up from his book and Bertram greet the visitor without opening a dialogue.
-    // Odo already follows a customer entering the shop.
-    const greeter = want.room === 'library' ? scholarTalk : want.room === 'tavern' ? keeperTalk : null;
-    if (greeter) {
-      const wasTalking = greeter.talking;
-      greeter.talking = true;
-      state.endGreeting = () => { greeter.talking = wasTalking; };
-    }
     // The shelves behind Hollis fall into shadow. Give the candle on his desk a little more reach.
     if (want.room === 'library') {
+      if (!scholarTalk.talking) scholarTalk.talking = state.calledScholar = true;
       state.deskLight = flashFree({ color: 0xffcd90, intensity: 21, distance: 7, hold: Infinity,
         pos: { x: SCHOLAR_DESK.x + 0.12, y: 2.7, z: SCHOLAR_DESK.z + 1.35 } });
     }
