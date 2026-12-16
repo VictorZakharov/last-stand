@@ -1,6 +1,7 @@
 // Keep the floor draggable between controls. Only Furnish opens a panel over the room.
 import { SHORT, TOUCH, framed } from '../../controlsSheet';
 import { shelfArt } from './shelf';
+import { curioPicture } from '../../curioPictureSheet';
 import { safeInsets } from '../../kit/safeArea';
 import type { Painted } from '../../kit/sheet';
 import { ACCENT, DANGER, INK } from '../../kit/theme';
@@ -18,7 +19,7 @@ const artHeight = () => Math.min(155, Math.max(78, Math.floor((windowShare(1).h 
 
 function glyph(path: string, color = ACCENT): () => Painted {
   return () => ({
-    key: 'arrange ' + path, size: [48, 48],
+    key: 'arrange ' + path + color, size: [48, 48],
     paint: c => {
       c.scale(2, 2);
       c.strokeStyle = color;
@@ -44,14 +45,37 @@ export function drawArrange(): void {
     { at: 'button:disabled', look: { opacity: .46 } },
     { at: 'aside .btn', box: () => ({ width: shelf(), padding: [3, 2] }),
       text: { face: 'body', weight: 600, spacing: 0, whole: false } },
-    { at: '[data-action=deliveries]', look: { fill: '#1c2928', border: '#826b42' }, text: { color: '#ffdb92', size: 16 } },
-    { at: '.ar-orders', flex: true, scrolls: true, box: () => ({ width: shelf(), maxHeight: windowShare(.25).h,
-      overflow: 'scroll', padding: [3, 10] }), look: { fill: '#141211' } },
-    { at: '.ar-orders div', flex: true, box: { direction: 'row', justify: 'between', alignItems: 'center', gap: 8,
-      minHeight: 34, border: [0, 0, 1, 0], shrink: 0 }, look: { border: '#403223' },
-      text: { face: 'body', size: 16, color: INK } },
-    { at: '.ar-orders b', box: { shrink: 0 }, text: { color: ACCENT, weight: 700 } },
-    { at: '.ar-orders b.ready', text: { color: '#9bddb4' } },
+    { at: '.ar-quick, aside .ar-fold', flex: true, box: { direction: 'row', alignItems: 'center', gap: 12,
+      border: 1, padding: [4, 12] }, look: { fill: ['#302518', '#1e1812'], border: '#80623a', radius: 3 },
+      text: { face: 'body', size: 18, color: ACCENT, spacing: 0 } },
+    { at: '.ar-quick', box: () => ({ position: 'absolute',
+      inset: [finger(safeInsets().top) + gap(), edge(), 'auto', 'auto'], gap: 7, padding: [3, 9] }) },
+    { at: '.ar-quick.ready, aside .ar-fold[aria-expanded=true]', look: { fill: ['#26312b','#14221f'], border: '#998054' } },
+    { at: '.ar-parcel, .ar-sliders', box: { width: 24, height: 24, shrink: 0 } },
+    { at: '.ar-parcel', paint: glyph('M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M7.5 4.5L16.5 9.5V14') },
+    { at: '.ar-sliders', paint: glyph('M3 7H6M12 7H21M3 17H12M18 17H21M6 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M12 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0') },
+    { at: '.ar-chevron', box: { width: 20, height: 20, shrink: 0 }, paint: glyph('M4 8L12 16L20 8') },
+    { at: '[aria-expanded=true] .ar-chevron', paint: glyph('M4 16L12 8L20 16') },
+    { at: '.ar-label', box: { grow: 1 }, text: { size: 19, weight: 700, align: 'start', color: '#ffe6b7' } },
+    { at: '.ar-quick.ready span, .ar-ready', text: { color: '#a4dfb7', weight: 700 } },
+    { at: '.ar-next, .ar-grid-state, .ar-ready', text: { size: 17 } },
+    { at: '.ar-grid-state', text: { color: '#d9c4a2' } },
+    { at: '[aria-expanded=true] .ar-grid-state', box: { display: 'none' } },
+    { at: '.ar-orders', flex: true, scrolls: true, box: () => ({ width: shelf(), maxHeight: Math.min(212, windowShare(.42).h),
+      overflow: 'scroll', padding: [0, 10], shrink: 0 }), look: { fill: '#14100d' } },
+    { at: '.ar-order', flex: true, box: { direction: 'row', alignItems: 'center', gap: 14, padding: [7, 0],
+      minHeight: 68, border: [0, 0, 1, 0], shrink: 0 }, look: { border: '#443421' },
+      text: { face: 'body', size: 19, color: INK, weight: 600 } },
+    { at: '.ar-thumb', box: { width: 52, height: 52, border: 1, shrink: 0 },
+      look: { border: '#73583a', radius: 3 }, paint: curioPicture },
+    { at: '.ar-thumb img', box: { display: 'none' } },
+    { at: '.ar-detail', flex: true, box: { direction: 'column', grow: 1, basis: 0, minWidth: 0, gap: 6 } },
+    { at: '.ar-track', flex: true, box: { height: 3 }, look: { fill: '#483923' } },
+    { at: '.ar-track i', box: el => ({ height: 3, width: ((el as HTMLElement).style.width || '0%') as `${number}%` }),
+      look: { fill: '#dfac5e' } },
+    { at: '.ready .ar-track i', look: { fill: '#73b594' } },
+    { at: '.ar-order b', box: { shrink: 0, width: 62 }, text: { color: ACCENT, weight: 700, align: 'end' } },
+    { at: '.ar-order.ready b', text: { color: '#a4dfb7' } },
     { at: '.ar-head, .ar-options, .ar-choices, .ar-pages, .ar-context', flex: true,
       box: () => ({ direction: 'row', width: shelf(), gap: 6, alignItems: 'center' }) },
     { at: '.ar-emblem', box: { width: 32, height: 32 },

@@ -20,7 +20,7 @@ import { markWhileShown } from '../../shownMark';
 import { reducedMotion } from '../../kit/motion';
 import { shelfCard, stepShelf, stopShelf } from './shelf';
 import { showGrid, SNAP } from './grid';
-import { deliveries, deliveryTick } from './deliveries';
+import { deliveries, deliveryTick, showOrders, showShortcut } from './deliveries';
 import { drawArrange, pageSize } from './arrangeSheet';
 import { carry, crossingFloors, frameHouse, glideHouse, hit, metres, stageHouse, upstairs } from './plan';
 
@@ -61,7 +61,7 @@ export function arrangeHome(): void {
   history.push(furnitureOf(G.profile));
   orders = ordersOf(G.profile);
   deliveries(orders);
-  showFinishes(false);
+  showSection('furniture');
   angle = 0;
   leaveView = stageHouse();
   root().classList.remove('hidden');
@@ -172,14 +172,38 @@ function refresh(): void {
   if (table) button('top').textContent = 'Top · ' + TABLETOPS[here().top ?? 0];
   button('redo').disabled = step === history.length - 1;
   button('snap').textContent = snap ? 'Grid on' : 'Grid off';
+  root().querySelector('.ar-grid-state')!.textContent = button('snap').textContent;
   button('snap').setAttribute('aria-pressed', String(snap));
   showGrid(snap, upstairs());
   paint();
 }
 
-function showFinishes(on: boolean): void {
+function showOptions(on: boolean): void {
+  button('options').setAttribute('aria-expanded', String(on));
+  root().querySelector('.ar-options')!.classList.toggle('hidden', !on);
+}
+
+function panel(on: boolean): void {
+  more().classList.toggle('hidden', !on);
+  if (!on && button('deliveries').getAttribute('aria-expanded') === 'true') showSection('furniture');
+  showShortcut(!on);
+  button('more').setAttribute('aria-expanded', String(on));
+}
+
+function openShelf(section: 'furniture' | 'deliveries'): void {
+  panel(true);
+  inRoom = false;
+  page = 0;
+  showSection(section);
+  refresh();
+}
+
+function showSection(section: 'furniture' | 'deliveries' | 'finishes'): void {
+  const on = section === 'finishes';
+  showOptions(false);
+  showOrders(section === 'deliveries');
   finishes().classList.toggle('hidden', !on);
-  actions().classList.toggle('hidden', on);
+  actions().classList.toggle('hidden', section !== 'furniture');
   root().querySelector('.ar-heading')!.textContent = on ? 'Finishes' : 'Furniture';
   button('finish').textContent = on ? 'Furniture' : 'Finishes';
 }
@@ -188,7 +212,7 @@ function select(id: FurnitureId | null): void {
   if (held) held.move(here());
   release();
   selected = id;
-  more().classList.add('hidden');
+  panel(false);
   refresh();
 }
 
@@ -266,7 +290,7 @@ function aim(x: number, z: number): void {
 function press(e: PointerEvent): void {
   if (crossingFloors()) return;
   if (orbit || drag || e.button !== 0 || e.target !== root()) return;
-  more().classList.add('hidden');
+  panel(false);
   if (placing()) {
     const height = level({ loft: upstairs() });
     const { x, z } = metres(e, height);
@@ -312,7 +336,7 @@ export function arrangeKeys(): void {
   glideHouse(G.dt);
   if (wasPressed('escape')) {
     if (drag || placing()) select(null);
-    else if (!more().classList.contains('hidden')) more().classList.add('hidden');
+    else if (!more().classList.contains('hidden')) panel(false);
     else close();
   } else if (wasPressed('r')) rotate();
   else if (wasPressed('z')) button('undo').click();
@@ -341,14 +365,12 @@ screen({
     button('loft').onclick = () => switchFloor(true);
     button('cancel').onclick = () => close();
     button('save').onclick = () => close(true);
-    button('more').onclick = () => {
-      if (!more().classList.toggle('hidden')) {
-        inRoom = false;
-        page = 0;
-        showFinishes(false);
-        refresh();
-      }
+    button('more').onclick = () => more().classList.contains('hidden') ? openShelf('furniture') : panel(false);
+    button('shipment').onclick = () => openShelf('deliveries');
+    button('deliveries').onclick = () => {
+      showSection(button('deliveries').getAttribute('aria-expanded') === 'true' ? 'furniture' : 'deliveries');
     };
+    button('options').onclick = () => showOptions(button('options').getAttribute('aria-expanded') !== 'true');
     for (const tab of ['stored', 'placed']) button(tab).onclick = () => {
       inRoom = tab === 'placed';
       page = 0;
@@ -356,19 +378,19 @@ screen({
     };
     button('previous').onclick = () => { page--; refresh(); };
     button('next').onclick = () => { page++; refresh(); };
-    button('finish').onclick = () => showFinishes(finishes().classList.contains('hidden'));
+    button('finish').onclick = () => showSection(finishes().classList.contains('hidden') ? 'finishes' : 'furniture');
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;
       const palette = { ...layout().palette };
       palette[key] = ((palette[key] ?? 0) + 1) % FINISHES[key].length;
       commit({ ...layout(), palette });
-      more().classList.remove('hidden');
+      panel(true);
     };
     button('top').onclick = () => {
       if (!selected || placing()) return;
       const top = ((here().top ?? 0) + 1) % TABLETOPS.length;
       commit({ ...layout(), [selected]: { ...here(), top } });
-      more().classList.remove('hidden');
+      panel(true);
     };
     button('reset').onclick = () => commit({}, null);
     button('undo').onclick = () => ghost || placing() ? select(null) : show(step - 1, null);
@@ -410,7 +432,7 @@ screen({
     if (!allowed() || saveSlot() !== slot) return close();
     turnFrame(G.dt);
     stepShelf(G.dt);
-    if (!more().classList.contains('hidden')) deliveryTick();
+    deliveryTick();
     if (drag || orbit || placing() || crossingFloors() || !more().classList.contains('hidden')) {
       pointer = hover = null;
     } else if (pointer) {

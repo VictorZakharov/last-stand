@@ -2,13 +2,19 @@
   <nav aria-label="Floor">
     <button data-action="ground">Ground</button><button data-action="loft">Loft</button>
   </nav>
+  <button class="ar-quick hidden" data-action="shipment" aria-label="Show deliveries" aria-controls="ar-orders">
+    <i class="ar-parcel"></i><span></span>
+  </button>
   <section class="ar-tools">
     <aside class="hidden">
       <div class="ar-head">
         <i class="ar-emblem"></i><span class="ar-heading">Furniture</span>
         <button data-action="finish">Finishes</button>
       </div>
-      <button data-action="deliveries" class="hidden" aria-expanded="false" aria-controls="ar-orders"></button>
+      <button data-action="deliveries" class="ar-fold hidden" aria-expanded="false" aria-controls="ar-orders">
+        <i class="ar-parcel"></i><span class="ar-label">Deliveries</span>
+        <span class="ar-ready"></span><span class="ar-next"></span><i class="ar-chevron"></i>
+      </button>
       <div class="ar-orders hidden" id="ar-orders"></div>
       <div class="ar-finishes hidden">
         <button data-action="floor"></button>
@@ -33,7 +39,11 @@
           <span class="ar-count"></span>
           <button data-action="next" aria-label="Next page"><i></i></button>
         </div>
-        <div class="ar-options">
+        <button data-action="options" class="ar-fold" aria-expanded="false" aria-controls="ar-options">
+          <i class="ar-sliders"></i><span class="ar-label">Options</span>
+          <span class="ar-grid-state"></span><i class="ar-chevron"></i>
+        </button>
+        <div class="ar-options hidden" id="ar-options">
           <button data-action="redo">Redo</button>
           <button data-action="snap">Grid on</button>
           <button data-action="reset">Reset layout</button>

@@ -15,11 +15,12 @@ import { unpacking, UNPACK_SECONDS } from '../../../../src/world/deliveryCases';
 import { houseDoor, roomAt } from '../../../../src/data/houses';
 import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/renderer';
 import { furnitureLot, categories } from '../../../../src/data/furnitureLot';
+import { furnishing, furnitureIds, type FurnitureId } from '../../../../src/data/furniture';
 import { DECOR, HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
 import { problem } from '../../../../src/game/furniture';
 import { seatSpot } from '../../../../src/world/seats';
 import { guildPieces } from '../../../../src/world/joineryGuild';
-import { CATALOGUE, DELIVERY_MS, FINISHES, designs, type Design } from '../../../../src/data/joinery';
+import { DELIVERY_MS, FINISHES, designs, type Design } from '../../../../src/data/joinery';
 import { shopShows, holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
 import { ownRecords, writeHome } from '../../../../src/game/rooms';
 import { objectNear, villageObject } from '../../../../src/game/village';
@@ -362,7 +363,10 @@ async function aviaries(lab: Lab, x: number, z: number, crop: { x: number; y: nu
 async function gallery(lab: Lab): Promise<void> {
   const size = Math.floor(innerHeight * .8), edge = (innerHeight - size) / 2;
   const x = 1.25, z = 7.25;
-  const heights: Record<Design, number> = {
+  const heights: Record<FurnitureId, number> = {
+    bed: 1.1, blanket: .63, bedside: .62, runner: .018, press: 1.91, wash: 1,
+    war: 1.04, chess: 1.07, round: .88, reading: 1.08, writing: 1.07, chest: .85,
+    drawers: 1.02, stool: .52, clerk: .52, blue: .018, red: .018,
     trestle: 1.36, wing: 1.47, atlas: 2.04, lodge: .87, beacon: 1.64, marble: .95,
     sofa: 1.23, footstool: .43, bench: .97, clock: 2.37, apothecary: 1.45, bureau: 1.35, tideGlobe: 1.34,
     telescope: 1.72, harp: 1.75, citrus: 1.84, fern: 1.49, aviary: 1.78, screen: 1.84, mirror: 1.69,
@@ -434,20 +438,24 @@ async function gallery(lab: Lab): Promise<void> {
     await finishes(lab);
   }
   const portrait = innerWidth === 720;
-  for (const id of designs) {
+  const catalogue = innerWidth === 1000;
+  for (const id of catalogue ? furnitureIds : designs) {
     if (innerWidth === 1080 && !(id in guildPieces)) continue;
     if (innerWidth === 920 && !id.endsWith('Bed') && !id.endsWith('Table') && !id.endsWith('Weave')) continue;
     if (details && id !== 'chart' && id !== 'aviary') continue;
     if (portrait && id !== 'aviary') continue;
-    const h = heights[id], { w, d } = CATALOGUE[id];
-    const turn = CATALOGUE[id].rug ? 0 : id === 'vesperBed' ? -.85 : id.endsWith('Bed') ? -.49 : id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
-    const pitch = CATALOGUE[id].rug ? 1.32 : id === 'vesperBed' ? .325 : id.endsWith('Bed') ? .57 : h > 1.4 ? .185 : h < .9 ? .53 : .325;
+    const h = heights[id], piece = furnishing(id);
+    const yaw = ['reading', 'writing', 'drawers'].includes(id) ? 2 : 0;
+    const w = yaw ? piece.d : piece.w, d = yaw ? piece.w : piece.d;
+    const bed = id.endsWith('Bed') || id === 'bed';
+    const turn = piece.rug ? 0 : id === 'vesperBed' ? -.85 : bed ? -.49 : id === 'screen' || id === 'harp' || id === 'rack' ? .15 : .45;
+    const pitch = piece.rug ? 1.32 : id === 'vesperBed' ? .325 : bed ? .57 : h > 1.4 ? .185 : h < .9 || id === 'war' || id === 'chess' ? .53 : .325;
     const distance = Math.max(w * .91 + d * .48, h * Math.cos(pitch) + d * Math.sin(pitch)) * 2.85;
     const look = new Vec3(x, h * .52, z);
     const pos = look.clone().add(new Vec3(Math.sin(turn) * Math.cos(pitch), Math.sin(pitch),
       Math.cos(turn) * Math.cos(pitch)).multiplyScalar(distance));
     writeHome({ palette: { light: 1 }, war: { x: 3.3, z: 4.5, turn: 0 },
-      red: { x: 0, z: 0, turn: 0, stored: true }, [id]: { x, z, turn: 0, ...(id === 'trestle' && { top: 2 }) } });
+      red: { x: 0, z: 0, turn: 0, stored: true }, [id]: { x, z, turn: yaw, ...(id === 'trestle' && { top: 2 }) } });
     stageCamera({ pos, look, fov: 30 }, true);
     await lab.step(5);
     if (!furnitureNode(id).visible) throw new Error('Missing delivery: ' + id);
@@ -462,6 +470,7 @@ async function gallery(lab: Lab): Promise<void> {
     if (tops.length !== (id === 'trestle' ? 1 : 0)) throw new Error('Overlapping tabletop displays on ' + id);
     const crop = { x: edge, y: edge, width: size, height: size };
     pictures.push(await lab.screen('piece-' + id, [], crop));
+    if (catalogue) continue;
     if (id !== 'aviary' && id !== 'fountain') continue;
     const wing = id === 'aviary';
     const moving = furnitureNode(id).getObjectByName(wing ? 'Dove wing' : 'Lily ripple');
@@ -801,6 +810,17 @@ const STATE: Steps = {
         fail('Homestead cases, footprint and pickup did not agree');
     };
     try {
+      // A still of every floor piece in the same light, including the starter set.
+      if (innerWidth === 1000 && innerHeight === 1000) {
+        await lab.press('Escape');
+        await lab.step(6);
+        if (!el('#merchant').classList.contains('hidden')) await lab.press('Escape');
+        await goInto(lab, 'home');
+        try { await gallery(lab); }
+        finally { stageCamera(null, true); writeHome(); }
+        if (pictures.length !== furnitureIds.length) fail('Incomplete furniture catalogue');
+        return found;
+      }
       if (innerWidth === 1152 && innerHeight === 660) {
         await shopDetails(lab);
         return found;
@@ -1122,6 +1142,7 @@ const STATE: Steps = {
         await click(action('undo'));
         if (!furnitureNode('willowBed').visible) fail('Could not undo the bed swap');
         await click(action('more'));
+        await click(action('options'));
         await click(action('redo'));
       }
       await click(action('save'));

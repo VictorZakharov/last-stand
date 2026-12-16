@@ -47,13 +47,17 @@ const STATE: Steps = {
     const grid = () => G.scene.getObjectByName('Homestead snap grid');
     if (!grid() || grid()!.position.y > .02) found.problems.push('Missing ground grid');
     await lab.clickOn(item('more'));
+    if (boxOf(item('shipment')).width || boxOf(item('snap')).width) found.problems.push('Empty shortcut or open options');
+    await lab.clickOn(item('options'));
     await lab.clickOn(item('snap'));
     if (grid()) found.problems.push('Grid stayed visible with snapping off');
     await lab.clickOn(item('more'));
     await lab.step(3);
     pictures.push(await lab.screen('grid-off'));
     await lab.clickOn(item('more'));
+    await lab.clickOn(item('options'));
     await lab.clickOn(item('snap'));
+    await lab.clickOn(item('options'));
     if (innerWidth === 1152 && innerHeight === 648) {
       await lab.reduceMotion(false);
       await lab.clickOn(item('placed'));
@@ -141,6 +145,7 @@ const STATE: Steps = {
     }
     await lab.clickOn(item('undo'));
     await lab.clickOn(item('more'));
+    await lab.clickOn(item('options'));
     await lab.clickOn(item('redo'));
     await lab.mouseDown(aim(0.75, 2.75));
     await lab.mouseTo(aim(-1.4, 0));
@@ -208,6 +213,7 @@ const STATE: Steps = {
       await lab.press('KeyH');
       await lab.step(4);
       await lab.clickOn(item('more'));
+      await lab.clickOn(item('options'));
       await lab.clickOn(item('reset'));
       if (table().at[1] !== before[1]) found.problems.push('Reset did not restore the original layout');
       await lab.clickOn(item('undo'));
@@ -255,14 +261,31 @@ const STATE: Steps = {
       await lab.step(4);
       const kept = readLayout(peekProfile(G.profile.classId, saveSlot())?.furniture?.layout);
       if (!kept?.bedside?.loft || !kept.stool?.loft || !kept.drawers?.stored) found.problems.push('Save lost the upper floor');
-      if (innerWidth === 1152 && innerHeight === 648) {
+      if ((innerWidth === 1152 && innerHeight === 648) || (innerWidth === 390 && innerHeight === 844)) {
         const now = Date.now();
         holdShopClock(now);
         G.profile.furnitureOrders = { trestle: now - 10, wing: now + 61500, telescope: now + 220000 };
         await lab.press('KeyH');
         await lab.step(4);
+        if (!boxOf(item('shipment')).width) found.problems.push('Missing delivery shortcut');
+        pictures.push(await lab.screen('orders-quick'));
         await lab.clickOn(item('more'));
+        if (item('deliveries').getAttribute('aria-expanded') !== 'false') found.problems.push('Orders opened by default');
+        await lab.step(5);
+        pictures.push(await lab.screen('orders-folded'));
+        await lab.clickOn(item('options'));
+        await lab.step(3);
+        pictures.push(await lab.screen('orders-options'));
         await lab.clickOn(item('deliveries'));
+        const drawing = lab.drawing;
+        lab.drawing = true;
+        const images = [...document.querySelectorAll<HTMLImageElement>('.ar-orders img')];
+        for (let i = 0; i < 90 && images.some(img => !img.naturalWidth); i++) {
+          await lab.step(2);
+          await window.__labClock.realFrame();
+        }
+        lab.drawing = drawing;
+        if (images.length !== 3 || images.some(img => !img.naturalWidth)) found.problems.push('Missing order pictures');
         await lab.step(5);
         const times = () => [...document.querySelectorAll('.ar-orders b')].map(b => b.textContent).join(',');
         if (times() !== 'Ready,1:02,3:40') found.problems.push('Delivery list ' + times());
@@ -270,6 +293,14 @@ const STATE: Steps = {
         holdShopClock(now + 62000);
         await lab.step(4);
         if (times() !== 'Ready,Ready,2:38') found.problems.push('Delivery update ' + times());
+        await lab.clickOn(item('more'));
+        await lab.clickOn(item('shipment'));
+        if (item('deliveries').getAttribute('aria-expanded') !== 'true') found.problems.push('Shortcut failed');
+        await lab.clickOn(item('more'));
+        await lab.clickOn(item('more'));
+        if (item('deliveries').getAttribute('aria-expanded') !== 'false' || boxOf(item('snap')).width) {
+          found.problems.push('Orders or options stayed expanded');
+        }
         await lab.clickOn(item('cancel'));
         holdShopClock(null);
       }
