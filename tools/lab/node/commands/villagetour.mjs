@@ -1,6 +1,8 @@
 // `npm run lab -- villagetour`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { picturePairs, asText, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** `lab villagetour`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -15,11 +17,29 @@ export default {
     + 'first visit\'s rules, the pause menu\'s replay, and no program compiled. --canary plants a whip, a late '
     + 'clip, a cut in speech and a snap in the view, each of which must be caught',
   options: {
+    film: { kind: 'switch', help: 'record the complete flight and handoff at 30 fps, including a partial hold' },
+    grass: { kind: 'switch', help: 'compare GPU times with normal and extended grass at the opening (--boot verylow)' },
+    preview: { kind: 'switch', help: 'time the deployed PR 1333 tour in a fresh browser context' },
     canary: { kind: 'switch', help: 'plant faults the checks must catch: a whip in the path, a clip two seconds behind its camera, a cut in speech' },
     quick: { kind: 'switch', help: 'the measures alone, no pictures' },
     ...COMMON_OPTIONS,
   },
-  each(side, options) {
+  async each(side, options, session) {
+    if (options.preview) return timePreview(side.page.context().browser());
+    if (options.grass) return side.command('villagetour', { grass: true });
+    if (options.film) {
+      const dir = join(session.outFor('villagetour'), 'film');
+      mkdirSync(dir, { recursive: true });
+      await side.page.exposeFunction('__tourFrame', (i, jpeg) => {
+        if (!Number.isSafeInteger(i)) throw new Error('Invalid tour frame');
+        const file = (side.sha ? 'base-' : 'tour-') + String(i).padStart(4, '0') + '.jpg';
+        writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
+        if (!(i % 150)) console.log(file);
+      });
+      return side.command('villagetour', { film: true }, {
+        ms: 150_000, at: 'recording the tour', setBy: 'villagetour.mjs',
+      });
+    }
     return side.command('villagetour', { canary: Boolean(options.canary), quick: Boolean(options.quick) });
   },
   finish(results, options, session) {
@@ -29,3 +49,24 @@ export default {
   problemsOf: problemsIn,
   pictures: picturePairs,
 };
+
+/** The shipping build on a real clock, with an existing hero and no cached rooms or audio. */
+async function timePreview(browser) {
+  const url = 'https://pr-1333.ls.wellscoped.dev/?tour=1';
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  try {
+    await context.addCookies([{ name: 'last-stand-class', value: 'mage', url }]);
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForSelector('body.tour', { state: 'attached', timeout: 60000 });
+    const opening = await page.evaluate(() => performance.now());
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.tour-caption')?.textContent, null, { timeout: 12000 });
+    const start = await page.evaluate(() => performance.now());
+    await page.waitForSelector('body.tour', { state: 'detached', timeout: 55000 });
+    const end = await page.evaluate(() => performance.now());
+    const seconds = (end - start) / 1000;
+    return { text: `Preview opened at ${opening.toFixed()} ms, captions at ${start.toFixed()} ms, handoff after ${seconds.toFixed(2)} s`,
+      problems: Math.abs(seconds - 38.89) > 1 ? ['Unexpected tour duration'] : [] };
+  } finally { await context.close(); }
+}

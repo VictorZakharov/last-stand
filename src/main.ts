@@ -110,7 +110,7 @@ import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/s
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
 import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
-import { startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
+import { startTour, tourAllowed, tourFrame, tourHour, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
@@ -1744,7 +1744,7 @@ function update(dt: number, draw = true): void {
     showVillageMapSheet();
     // (the weapons' trails in each hero's own space, the arms placed in the view first)
     updateSwingTrails();
-    G.arena.setHour(hourNow());
+    G.arena.setHour(tourHour(hourNow()));
   }
 
   beforeFlights();

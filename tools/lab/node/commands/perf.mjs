@@ -218,7 +218,7 @@ export default {
     if (options.fly && !options.village) throw labError('perf --fly: with --village');
     if (options.fly && options.spin) throw labError('perf --fly: without --spin');
   },
-  each(side, options) {
+  async each(side, options) {
     const device = options.device ? DEVICES[options.device] : undefined;
     const tune = fixtureFrom(options).tune;
     const command = {
@@ -262,7 +262,17 @@ export default {
       spin: Boolean(options.spin),
       fly: Boolean(options.fly),
     };
-    return side.command('perf', command);
+    const result = await side.command('perf', command);
+    if (device && options.village) {
+      const session = await side.page.context().newCDPSession(side.page);
+      try {
+        await session.send('HeapProfiler.collectGarbage');
+        const { usedSize, backingStorageSize } = await session.send('Runtime.getHeapUsage');
+        const mib = n => (n / 1048576).toFixed(1);
+        result.text += `\nAfter GC: JS heap ${mib(usedSize)} MiB, backing storage ${mib(backingStorageSize)} MiB`;
+      } finally { await session.detach(); }
+    }
+    return result;
   },
   // (`--coming --pictures`: each side's pictures of the crowd, a sheet each, in tools/lab/out/perf)
   // (`--partners-film`: each side's frames made into an mp4 in tools/lab/out/perf/film instead)

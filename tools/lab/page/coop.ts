@@ -60,6 +60,18 @@ export {
   coopOpenHall, coopPractiseAgain, coopSummaryDone, coopTagsSeen,
 } from './coopLobby';
 export { coopChess } from './coopChess';
+
+/** Visit each would-be interior while the other player watches the viewer's hero. */
+export async function coopTour(_lab: Lab, { action }: { action?: string }) {
+  const { startTour, skipTour, tourOn, tourSeek, tourHour, buildCuts } = await import('../../../src/game/tour');
+  const cuts = buildCuts().filter(cut => cut.room);
+  if (action === 'begin') startTour({ manual: true, silent: true });
+  else if (action === 'skip') skipTour();
+  else if (action) tourSeek(cuts.find(cut => cut.room === action)!.from + 0.2);
+  const partner = G.players.find(p => !p.local)!;
+  return { cuts: cuts.map(cut => cut.room!), on: tourOn(), room: G.arena.room, sharedHour: tourHour(13) === 13,
+    x: partner.pos.x, z: partner.pos.z, visible: partner.obj.visible, away: partner.away };
+}
 export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,
   coopLeaveHouse,

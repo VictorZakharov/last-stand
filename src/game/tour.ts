@@ -7,6 +7,9 @@ import { Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { flashFree, release, type LightSlot } from '../fx/lights';
 import { SCHOLAR_DESK } from '../data/houses/library';
+import { DAY } from '../data/village';
+import { scholarTalk } from '../world/houses/library';
+import { keeperTalk } from '../world/tavernKeeper';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
 import { holdToSkip } from '../ui/holdToSkip';
@@ -55,6 +58,7 @@ const state = {
   cuts: [] as CutRun[],
   inScene: null as CutRun | null,
   deskLight: null as LightSlot | null,
+  endGreeting: null as (() => void) | null,
   waiting: 0,
   failed: new Set<string>(),
   /** the cuts into a room or the hall whose readiness was judged (once, before the camera switches) */
@@ -111,6 +115,18 @@ export const tourOn = (): boolean => state.phase !== 'off';
 /** The tour's time (s). */
 export const tourTime = (): number => state.t;
 
+// Drift from morning to lamplight. Stay on the sun's side of the horizon so the shadows never
+// flip across a shot. The final cut is back at the player's hour. Never move the party clock.
+const evening = CLIPS.find(c => c.id === 'yard')!.start - TOUR.lead;
+const homecoming = CLIPS.find(c => c.id === 'close')!.start - TOUR.lead;
+export function tourHour(hour: number): number {
+  if (!tourOn() || isCoop() || state.t >= homecoming) return hour;
+  const morning = DAY.dawn + 1.5;
+  // Keep a little light on the practice dummies while the windows and lanterns burn.
+  const sunset = DAY.dusk - 0.4;
+  return morning + (sunset - morning) * smootherstep(state.t / evening);
+}
+
 // The normal screen step precedes the camera, sometimes by several simulation steps in a slow frame.
 let skip: ReturnType<typeof holdToSkip> | undefined;
 export const tourPrompt = () => skip;
@@ -139,8 +155,8 @@ let startAt = 0;
 export function tourOnFirstVisit(firstVisit: boolean): void {
   pending = firstVisit && !tourSeen();
   afterHero = pending;
-  const asked = (import.meta.env.DEV || __DEV_TOOLS__) && new URLSearchParams(location.search).has('tour');
-  if (asked) pending = true;
+  const asked = new URLSearchParams(location.search).get('tour');
+  if (asked !== null && (import.meta.env.DEV || __DEV_TOOLS__)) pending = asked !== '0';
   const seed = seededTour(); // PR 1333
   if (seed) { pending = true; afterHero = false; startAt = seed.at; } // PR 1333
 }
@@ -563,6 +579,8 @@ export const cutAt = (t: number): CutRun | null => {
 /** The hero out of the room the tour is in (put where he stood), the village as it was. */
 function leaveScene(): void {
   if (!state.inScene && !G.arena?.room) return;
+  state.endGreeting?.();
+  state.endGreeting = null;
   release(state.deskLight);
   state.deskLight = null;
   state.inScene = null;
@@ -584,7 +602,7 @@ function updateScene(): void {
     const ready = run.room ? isWarm('rooms') && folkSeated(run.room) : isWarm('heroes');
     if (!ready) state.failed.add(run.room ?? 'hall');
   });
-  const want = cut?.room && !state.failed.has(cut.room) ? cut : null;
+  const want = cut?.room && !isCoop() && !state.failed.has(cut.room) ? cut : null;
   if (state.inScene && state.inScene !== want) leaveScene();
   showTourRow(cut?.id === 'hall' && !state.failed.has('hall'));
   if (want && !state.inScene) {
@@ -592,6 +610,14 @@ function updateScene(): void {
     state.inScene = want;
     state.waiting = 0;
     enterRoom(want.room!);
+    // Let Hollis look up from his book and Bertram greet the visitor without opening a dialogue.
+    // Odo already follows a customer entering the shop.
+    const greeter = want.room === 'library' ? scholarTalk : want.room === 'tavern' ? keeperTalk : null;
+    if (greeter) {
+      const wasTalking = greeter.talking;
+      greeter.talking = true;
+      state.endGreeting = () => { greeter.talking = wasTalking; };
+    }
     // The shelves behind Hollis fall into shadow. Give the candle on his desk a little more reach.
     if (want.room === 'library') {
       state.deskLight = flashFree({ color: 0xffcd90, intensity: 21, distance: 7, hold: Infinity,

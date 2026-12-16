@@ -21,6 +21,8 @@ import { boxOf, realWait, seenOf, revealOf, type Lab, type Pictured, type Report
 import { G } from '../../../src/state';
 import { Vec3 } from './sceneApi.ts';
 import { holdHour } from '../../../src/game/clock';
+import { scholarTalk } from '../../../src/world/houses/library';
+import { keeperTalk } from '../../../src/world/tavernKeeper';
 import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -37,12 +39,14 @@ import { isWarm } from '../../../src/game/warm';
 import { cameraSettled, viewMode } from '../../../src/core/renderer';
 import { grassFarSeen, setGrassFarSeen } from '../../../src/world/meadow';
 import { checkPrompt, skipByHold } from './sceneHold';
-import { tourPrompt, tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
+import { tourHour, tourPrompt, tourGlides, buildCuts, captionAt, cutAt, skipTour, startTour, tourAdvance, tourAllowed, tourIfPending, tourOn,
   holdRoomsOut, tourChunks, tourVoiceGain, tourOnFirstVisit, tourPending, tourSeek, tourSeen, tourSkipped, tourSoundHeld, tourTime } from '../../../src/game/tour';
 import { FLIGHT_LIMITS, flightProblems, readFlight, type FlightSample } from './tourFlight';
 import voiceUrl from '../../../src/audio/tour/tour-voice.mp3?url';
 
 export interface VillageTourOptions {
+  film?: boolean;
+  grass?: boolean;
   /** plant the faults the checks must catch */
   canary?: boolean;
   /** skip the pictures (the measures alone) */
@@ -528,6 +532,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
   const stopOf = (t: number): string => cutAt(t)?.id ?? 'the title';
   const coldProblems: string[] = [];
   const entered = new Set<string>();
+  let morning = false, evening = false;
   const dir = new Vec3();
   const take = (t: number, stop: string): FlightSample => {
     G.camera.updateMatrixWorld();
@@ -583,6 +588,8 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     if (!tourOn()) break;
     const t = tourTime();
     const here = cutAt(t);
+    if (here?.id === 'open' && G.arena.village.night < 0.05) morning = true;
+    if (here?.id === 'campfire' && G.arena.village.night > 0.9 && G.arena.village.lanterns.length) evening = true;
     // The canary puts the player's live body in the shot.
     if (plant === 'seen') G.player.show(true);
     if (G.player.obj.visible) heroSeen.push(`${stopOf(t)} at ${t.toFixed(1)} s`);
@@ -639,6 +646,8 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'seen'): Promi
     lines.push(`  ${stop.padEnd(16)} ${r.turn.toFixed(1).padStart(6)} ${r.accel.toFixed(0).padStart(6)} ${r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
   }
   const problems = flightProblems(readings).concat(coldProblems);
+  if (!morning || !evening || tourHour(HOUR) !== HOUR) problems.push('Missing daylight, evening lanterns or clock restoration');
+  if (scholarTalk.talking || keeperTalk.talking) problems.push('A greeting outlived the tour');
   if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
   if (heroSeen.length) problems.push(`the hero's own model was shown at ${heroSeen.length} frames (${heroSeen[0]})`);
   if (!G.player.obj.visible && heroWasShown) problems.push('the hero was not shown again after the tour');
@@ -744,6 +753,7 @@ async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false
   if (document.body.classList.contains('tour')) problems.push(`${where}: the page is still hiding its panels`);
   if (!grassBefore) problems.push(`${where}: the grass saving was not lifted for the flight`);
   if (grassFarSeen()) problems.push(`${where}: the grass saving was left lifted after the tour`);
+  if (G.arena.village.night > 0.01 || scholarTalk.talking || keeperTalk.talking) problems.push(`${where}: lighting or greeting left active`);
   if (G.menuOpen !== before.menu) problems.push(`${where}: the game's menu state changed`);
   if (G.player.pos.distanceTo(before.hero) > 0.01) problems.push(`${where}: the hero moved ${G.player.pos.distanceTo(before.hero).toFixed(2)} m`);
   await lab.step(30);
@@ -905,6 +915,10 @@ async function closingWind(lab: Lab, quick: boolean, problems: string[], lines: 
 export async function villagetour(lab: Lab, options: VillageTourOptions): Promise<Report> {
   holdHour(HOUR);
   await lab.step(READ_FRAMES);
+  if (options.film || options.grass) {
+    const { captureTour } = await import('./tourCapture');
+    return captureTour(lab, !!options.grass);
+  }
   const lines: string[] = [];
   const problems: string[] = [];
   const moments: Pictured[] = [];
@@ -970,7 +984,8 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
     await lab.step(READ_FRAMES);
     await closingWind(lab, !!options.quick, problems, lines, moments);
   }
-  for (const when of [0, 8, TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
+  for (const when of [0, 8, ...buildCuts().filter(c => c.room === 'library' || c.id === 'campfire').map(c => c.from + 0.5),
+    TOUR_LENGTH - 1]) take(await skipAt(lab, when, false));
   take(await firstVisit(lab));
   take(await programs(lab));
   return { text: lines.join('\n'), problems, moments };
