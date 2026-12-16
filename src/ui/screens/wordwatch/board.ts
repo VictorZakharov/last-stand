@@ -41,7 +41,7 @@ export function clearTable(active: boolean): void {
   const t = watchTable();
   for (const m of keep.mugs.mugs) {
     const mesh = keep.mugMesh(m.id), p = m.place;
-    if (p.at === 'table' && Math.hypot(p.x - t.x, p.z - t.z) < 0.8) {
+    if (!orbit && p.at === 'table' && Math.hypot(p.x - t.x, p.z - t.z) < 0.8) {
       if (mesh.visible) stowed.add(mesh);
       mesh.visible = false;
     } else if (stowed.delete(mesh)) mesh.visible = true;

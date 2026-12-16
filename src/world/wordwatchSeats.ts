@@ -59,6 +59,13 @@ export function keepStools(kept: readonly [number, { seat: Seat; root: Node }][]
   for (const [index, stool] of kept) tavernStools[index] = stool;
 }
 export const tableSeat = (chair: number) => stools[chair]?.seat;
-export function fillStools(players: readonly { chair: number }[]): void {
+const occupants = new Map<string, Seat>();
+export const occupiedSeat = (who: string) => occupants.get(who);
+export function fillStools(players: readonly { chair: number; id: string }[]): void {
+  occupants.clear();
+  for (const p of players) {
+    const seat = tableSeat(p.chair);
+    if (seat) occupants.set(p.id === 'solo' ? 'me' : p.id, seat);
+  }
   stools.forEach(({ root }, i) => { root.visible = i < 4 || players.some(p => p.chair === i); });
 }

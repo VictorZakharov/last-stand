@@ -11,7 +11,7 @@ import { watchSounds } from '../../../src/core/sounds/wordwatch';
 import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 import { cells, part, sitDown } from './uiStates/wordwatch';
 
-export function coopWordwatch(_lab: Lab, action: { sit?: boolean; go?: boolean; clue?: string; pick?: number; leave?: boolean; role?: number }) {
+export function coopWordwatch(_lab: Lab, action: { cup?: 'order' | 'grab' | 'sip' | 'down'; sit?: boolean; go?: boolean; clue?: string; pick?: number; leave?: boolean; role?: number }) {
   if (action.sit) sitDown();
   if (action.role !== undefined) part('roles').querySelectorAll('button')[action.role].click();
   if (action.clue) {
@@ -19,13 +19,22 @@ export function coopWordwatch(_lab: Lab, action: { sit?: boolean; go?: boolean; 
     field.value = action.clue;
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  if (action.cup === 'order') {
+    part('drinks').click();
+    part('orders').querySelectorAll('button')[1].click();
+    part('look').click();
+  } else if (action.cup) part(action.cup).click();
   if (action.go) part('go').click();
   if (action.pick !== undefined) cells()[action.pick].click();
   if (action.leave) { part('leave').click(); part('end').click(); }
   return {
+    drink: part('drinks-label').textContent,
     here: G.arena.room === 'tavern',
     cards: cells().map(c => c.ariaLabel || ''),
-    score: part('score').textContent,
+    // The nameplate also contains each player's own role. Only the
+    // public tally and crow count should match once the deal starts.
+    score: part('tally').textContent ? part('tally').textContent + ' · ' + part('danger').textContent
+      : part('place').textContent,
     turn: part('turn').textContent,
     notified: !part('flash').classList.contains('hidden') && part('giver').textContent?.includes('Your turn'),
     active: cells().filter(c => !c.disabled).length,

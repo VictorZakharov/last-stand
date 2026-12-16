@@ -1633,6 +1633,9 @@ export class Player {
   }
 
   faceTowards(p: Vec3, instant = false): void {
+    // A table drink follows the seat. Clicking a HUD button must not turn
+    // the hero away from the mug during the lift or the return.
+    if (this.sitting.guided && this.casting?.skill.def.ale) return;
     const a = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
     this.facing = instant ? a : angleDamp(this.facing, a, 18, G.dt);
   }

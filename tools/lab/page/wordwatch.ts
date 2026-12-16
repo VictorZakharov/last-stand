@@ -1,4 +1,5 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
+import { aleBoost } from '../../../src/game/aleBoost';
 import { emotePlaying } from '../../../src/game/emotes';
 import { loadCardSounds, watchSounds } from '../../../src/core/sounds/wordwatch';
 import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
@@ -174,7 +175,7 @@ function checkTable(playing: boolean, problems: string[], canary = false): void 
   }
 }
 
-export async function watch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
+export async function watch(lab: Lab, options: { service: boolean; film: boolean; canary: boolean }): Promise<Report> {
   const problems: string[] = [], moments: Pictured[] = [];
   checkDeals(options.canary, problems);
   const home = G.arena.room === 'home';
@@ -204,7 +205,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       const { left, top, width, height } = frameRect();
       ctx.drawImage(drawnCanvas(), left, top, width, height, 0, 0, canvas.width, canvas.height);
       const png = canvas.toDataURL('image/png');
-      moments.push({ label: 'wordwatch-' + moments.length, notes: [], tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }] });
+      moments.push({ label: (options.service ? 'service-' : 'wordwatch-') + moments.length, notes: [], tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }] });
       if (moments.length % 20 === 0) await window.__labClock.realFrame();
     }
   }
@@ -242,19 +243,98 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     };
     setTraceConsent('off');
     putAway();
-    await take(16);
-    checkTable(false, problems, options.canary);
-    if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
-      room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
-      overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
-    }));
-    if (home && !options.film) moments.push(chairShot(lab, false));
+    if (!options.service) {
+      await take(16);
+      checkTable(false, problems, options.canary);
+      if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
+        room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
+        overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
+      }));
+      if (home && !options.film) moments.push(chairShot(lab, false));
+    }
     sitDown();
-    await take(55, 'deal');
+    await take(options.service ? 28 : 55, 'deal');
     if (home && !options.film) moments.push(chairShot(lab, true));
     if (!await loadCardSounds()) problems.push('Wordwatch card recordings did not decode');
     if (cues.some(c => c !== 'hover')) problems.push('Card cue before a pick');
     checkTable(true, problems);
+    if (options.service) {
+      const keep = G.arena.rooms.tavern.tavern?.()!;
+      const here = () => keep.cupState();
+      const waitFor = async (test: () => boolean, limit: number, why: string) => {
+        for (let i = 0; i < limit; i++) {
+          if (test()) return;
+          if (options.film && (here() === 'Returning' || here() === 'Drinking' ||
+              ['deliver', 'collect'].includes(keep.doing().step) ||
+              (keep.doing().walking && keep.doing().wayLeft < 1.8 && (here() === 'Coming' || here() === 'Empty')))) {
+            await take(1);
+            i += 2;
+          } else await lab.step(1, undefined, checkSlot);
+        }
+        const d = keep.doing();
+        throw Error(why + ' · ' + here() + ' · ' + d.job + '/' + d.step + ' · ' + d.where);
+      };
+      await waitFor(() => G.player.sitting.sat, 480, 'Never seated');
+      await lab.clickOn(part('drinks'));
+      await take(19, 'menu');
+      await lab.clickOn(part('orders').children[1] as HTMLElement);
+      await take(6);
+      if (!here()) throw Error('Missing order');
+      await lab.clickOn(part('look'));
+      await waitFor(() => keep.doing().step === 'deliver', 3600, 'No delivery');
+      const mug = keep.mugs.mugs.find(m => m.place.at === 'keeper' && m.brew === 'cider');
+      if (!mug || mug.full < .95) throw Error('Bertram reached the table without the cider');
+      const id = mug.id, facing = G.player.facing;
+      let last = keep.mugAt(id), worst = 0, phase = '', at = '';
+      checkSlot = () => {
+        if (Math.cos(G.player.facing - facing) < .99 && !problems.includes('Turned away from table'))
+          problems.push('Turned away from table');
+        const next = keep.mugAt(id);
+        const gap = last.distanceTo(next);
+        if (gap > worst) { worst = gap; at = phase + ' to ' + here(); }
+        last = next;
+        phase = here() ?? 'cleared';
+      };
+      await take(7, 'delivery');
+      await waitFor(() => here() === 'Served', 270, 'No mug placed');
+      await take(20, 'served');
+      const spot = keep.mugAt(id);
+      if (!keep.mugMesh(id).visible || mug.place.at !== 'table' || !mug.full) problems.push('Missing cider on table');
+      await lab.clickOn(part('board'));
+      await take(14);
+      part('grab').click();
+      if (here() !== 'Served' || !part('tray').classList.contains('hidden')) problems.push('Grab from Board');
+      await lab.clickOn(part('angle'));
+      await take(10);
+      part('grab').click();
+      if (here() !== 'Served' || !part('tray').classList.contains('hidden')) problems.push('Grab from Tilt');
+      await lab.clickOn(part('look'));
+      await take(13);
+      const grab = async (name: string) => {
+        await lab.clickOn(part('grab'));
+        await waitFor(() => here() === 'Holding', 120, 'Did not grab');
+        await take(24, name);
+        const rise = keep.mugAt(id).y - spot.y;
+        if (rise < .08 || !keep.mugMesh(id).visible) problems.push('Held below the table, rise ' + rise.toFixed(3));
+      };
+      await grab('held');
+      await lab.clickOn(part('down'));
+      await waitFor(() => here() === 'Served', 180, 'Full cup did not return');
+      await take(12, 'down');
+      if (mug.full < .95 || mug.dirty || spot.distanceTo(keep.mugAt(id)) > .005 || aleBoost.waiting) problems.push('Put down consumed or moved the drink');
+      await grab('held-again');
+      await lab.clickOn(part('sip'));
+      await take(18, 'sip');
+      await waitFor(() => here() === 'Empty', 360, 'No empty mug');
+      await take(12, 'empty');
+      if (!aleBoost.waiting || aleBoost.brew !== 'cider' || !mug.dirty || !G.player.sitting.sat) problems.push('Drink did not finish seated');
+      await waitFor(() => mug.place.at === 'keeper', 3000, 'Bertram missed pickup');
+      await take(26, 'collect');
+      if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
+      if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
+      return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
+        Math.round(worst * 1000) + ' mm ' + at, problems, moments };
+    }
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
     if (!clue || !words) throw Error('No Wisp clue at the table');

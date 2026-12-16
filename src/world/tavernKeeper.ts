@@ -38,6 +38,7 @@ import { fistAxisLocal } from '../entities/models/hands';
 import {
   ALE_BEATS, BACK, BAR, BAR_STOOL_HIGH, BAR_STOOL_X, BAR_STOOLS, BROOM_AT, COME_TO_BAR, PLACES, POKER_AT, SET_DOWN_WITHIN, SHELF_SLOTS,
   STEER, SWEEP, TABLES, TASK, TUB, TURN_ON_SPOT, WALK, WASH, type Spot, type BrewId, BREW_IDS, } from '../data/tavern';
+import { TableService, type TableOrder, type CupState, type CupAction } from './tableService';
 import { MugLedger, type Mug, type MugPlace } from '../game/mugs';
 import { isGuest, isHost } from '../net/role';
 import { tavernLink } from '../net/tavernLink';
@@ -655,7 +656,10 @@ export interface TavernKeeper {
   keeper(): Keeper | undefined;
   /** a beer asked for by `hero` (this game's own): false if he isn't seated */
   serve(hero: Player, brew?: BrewId): boolean;
-  collectOrder(brew: BrewId): boolean;
+  orderAtSeat(brew: BrewId): boolean;
+  cupState(): CupState | undefined;
+  cupAction(action: CupAction): void;
+  leaveSeat(): void;
   /** the mugs' ledger (tools/lab `tavern`) */
   readonly mugs: MugLedger;
   /** Send the current ledger to a newly welcomed guest, even if no mug has moved. */
@@ -936,7 +940,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   const stuck = { bestLeft: Infinity, nearest: Infinity, still: 0, lost: 0, tries: 0, since: 0, left: 0, replanned: false };
   let jumped = '', reaching = 0, plan: Step[] = [], step: Step | null = null, stepT = 0, pace = 0, job = 'attend', route: [number, number][] = [], routeAt = 0, steppingOut = false, lookLength = 0.16, fired = new Set<number>();
   /** the asks for ale waiting (heroes' ids), the mug in his hand, the one he's sliding, the tools he holds */
-  const asked: { who: string; brew: BrewId }[] = [];
+  const service = new TableService(ledger);
+  const asked: { who: string; brew: BrewId; table?: TableOrder }[] = [];
   /** the velocity the brain is taking him to this frame (room m/s), told to his legs (`KeeperPose.goal`) */
   const goalV = { x: 0, z: 0 };
   /** his velocity over the floor (room m/s), moved on towards `goalV` as a hero's body is, pushing and braking
@@ -961,6 +966,47 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   // --- where things are drawn: each mug by the ledger (in his hand his own, in a hero's his model's) ---
   const shelfAt = (slot: number) => V(backX - 0.06, BACK.top + MUG.foot, SHELF_SLOTS[slot]);
   const tubAt = () => V(backX, BACK.top + 0.05, TUB.z);
+  // Once Bertram releases a mug, keep drawing that very mesh. The player's
+  // rig supplies its grip transform, including the tip at each swallow.
+  const grips = new Map<number, Node>();
+  const turn = new Quat(), handTurn = new Quat();
+  function drawServed(m: Mug, mesh: Node): boolean {
+    const order = service.forMug(m.id);
+    if (m.place.at !== 'hero' || !order) {
+      const old = grips.get(m.id);
+      if (old) {
+        delete old.userData.tableAt;
+        grips.delete(m.id);
+      }
+      return false;
+    }
+    const hero = heroById(m.place.who);
+    const { x, y, z } = order.spot;
+    mesh.position.set(x, y + MUG.foot, z);
+    mesh.scale.setScalar(1);
+    if (!hero) return true;
+    let hand = grips.get(m.id);
+    if (!hand) {
+      hand = hero.model.root.getObjectByName('mug');
+      if (!hand) return true;
+      const seat = hero.local ? hero.sitting.pose : hero.remote.sit;
+      hand.userData.tableAt = { point: W(x, y + MUG.foot, z), hip: seat?.hip ?? .51 };
+      grips.set(m.id, hand);
+    }
+    const c = hero.casting;
+    if (!c?.skill.def.ale) return true;
+    const k = c.t / c.dur;
+    // Ease through the last few centimetres even on a short-armed hero.
+    const share = smooth(clamp(Math.min((k - .09) / .045, (.95 - k) / .06), 0, 1));
+    if (share > 0) {
+      mesh.position.lerp(room(hand.getWorldPosition(new Vec3())), share);
+      mesh.quaternion.slerp(g.getWorldQuaternion(turn).invert().multiply(hand.getWorldQuaternion(handTurn)), share);
+    }
+    return true;
+  }
+  function settleFromHand(id: number) {
+    settling.set(id, { from: room(meshes[id].getWorldPosition(new Vec3())), t: 0 });
+  }
   function drawMug(m: Mug): void {
     const mesh = meshes[m.id];
     setMugBrew(mesh, m.brew ?? 'ale');
@@ -986,6 +1032,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       mesh.quaternion.identity();
     }
     const p = m.place;
+    if (drawServed(m, mesh)) return;
     const shown = p.at !== 'hero' || stillReached(m);
     if (mesh.visible !== shown) mesh.visible = shown;
     const wantScale = shown ? 1 : 0.0001;
@@ -1114,6 +1161,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       step = null;
       return;
     }
+    const empty = service.forMug(id);
+    if (empty && ledger.get(id).dirty) service.release(empty.who);
     inHand = id;
     keeper!.carry('left', meshes[id]);
     ledger.move(id, { at: 'keeper' }, set);
@@ -1129,45 +1178,49 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       reachFor: () => W(...shelfAt(slot).toArray()),
     }];
   };
-  /** filled at the tap, set down and pushed across the bar to `hero` */
   /** where he stands to pour: the cask's tap just at his left before him, so his right hand meets its handle without
    *  crossing his body (stood at his serving spot, the tap at his side, his right forearm went through his chest) */
   const pourAt: Spot = { ...PLACES.tap, z: tap.z - 0.12 };
-  const pourAndSlide = (id: number, hero: string, brew: BrewId): Step[] => [walkTo(pourAt), {
-    name: 'pour', spot: pourAt, dur: TASK.pour,
-    pose: (k) => {
-      const filling = clamp((k - 0.15) / 0.7, 0, 1);
-      ledger.pour(id, brew);
-      ledger.fill(id, filling);
-      streams[brew].scale.setScalar(k > 0.15 && k < 0.85 ? 1 : 0.001);
-      return { bend: 0.1, look: W(tap.x, tap.y - 0.1, tap.z), left: mugHold(W(tap.x, tap.y - 0.05 - MUG.up, tap.z)), right: { at: W(tap.x + 0.01, tap.y + 0.05, tap.z), grip: true, r: 0.009 } };
-    },
-    at: [[0.15, () => sfx.alePour(TASK.pour * 0.7)], [0.9, () => { streams[brew].scale.setScalar(0.001); }]],
-  }, {
-    name: 'slide', spot: pourAt, dur: TASK.slide,
-    pose: (k) => {
-      const set = V(near - 0.1, BAR.top + MUG.foot, me.z);
-      if (k < 0.35) return { bend: 0.2, look: W(...set.toArray()), left: mugHold(W(...set.toArray())) };
-      const push = sliding ? sliding.from.clone().lerp(sliding.to, 0.45 * smooth((k - 0.35) / 0.4)) : set;
-      // (his open hand behind it only as far across his front as his left arm reaches without crossing his chest, the
-      // mug gliding on alone: followed all the way to a hero at his right, his forearm went into his chest, `lab tavern`)
-      const hand = V(push.x + 0.1, push.y + 0.02, Math.max(push.z, me.z - PUSH_ACROSS));
-      return { bend: 0.35 * smooth(Math.min(1, k * 2)), look: W(...push.toArray()), left: { at: W(...hand.toArray()) } };
-    },
-    at: [[0.35, () => {
-      // (set down on the bar: from here his open hand pushes it, and it glides on to the bar's front before the hero)
-      const towardsHero = heroById(hero), z = clamp(towardsHero?.pos.z ?? me.z, BAR.from + 0.2, BAR.to - 0.15);
-      const to = V(BAR.x - BAR.half + REST_IN, BAR.top + MUG.foot, z);
-      keeper!.drop(meshes[id], g);
-      inHand = -1;
-      ledger.move(id, { at: 'bar', x: to.x, z: to.z }, { full: 1, for: hero });
-      sliding = { id, from: V(near - 0.1, BAR.top + MUG.foot, me.z), to, t: 0, dur: TASK.slide * 0.4 + GLIDE, for: hero };
-      sfx.mugSlide(sliding.dur);
-    }]],
-  }];
+  const pour = (id: number, hero: string, brew: BrewId, order?: TableOrder): Step[] => {
+    const fill: Step = {
+      name: 'pour', spot: pourAt, dur: TASK.pour,
+      pose: (k) => {
+        const filling = clamp((k - 0.15) / 0.7, 0, 1);
+        ledger.pour(id, brew);
+        ledger.fill(id, filling);
+        streams[brew].scale.setScalar(k > 0.15 && k < 0.85 ? 1 : 0.001);
+        return { bend: 0.1, look: W(tap.x, tap.y - 0.1, tap.z), left: mugHold(W(tap.x, tap.y - 0.05 - MUG.up, tap.z)), right: { at: W(tap.x + 0.01, tap.y + 0.05, tap.z), grip: true, r: 0.009 } };
+      },
+      at: [[0.15, () => sfx.alePour(TASK.pour * 0.7)], [0.9, () => { streams[brew].scale.setScalar(0.001); }]],
+    };
+    const slide: Step = {
+      name: 'slide', spot: pourAt, dur: TASK.slide,
+      pose: (k) => {
+        const set = V(near - 0.1, BAR.top + MUG.foot, me.z);
+        if (k < 0.35) return { bend: 0.2, look: W(...set.toArray()), left: mugHold(W(...set.toArray())) };
+        const push = sliding ? sliding.from.clone().lerp(sliding.to, 0.45 * smooth((k - 0.35) / 0.4)) : set;
+        // (his open hand behind it only as far across his front as his left arm reaches without crossing his chest, the
+        // mug gliding on alone: followed all the way to a hero at his right, his forearm went into his chest, `lab tavern`)
+        const hand = V(push.x + 0.1, push.y + 0.02, Math.max(push.z, me.z - PUSH_ACROSS));
+        return { bend: 0.35 * smooth(Math.min(1, k * 2)), look: W(...push.toArray()), left: { at: W(...hand.toArray()) } };
+      },
+      at: [[0.35, () => {
+        // (set down on the bar: from here his open hand pushes it, and it glides on to the bar's front before the hero)
+        const towardsHero = heroById(hero), z = clamp(towardsHero?.pos.z ?? me.z, BAR.from + 0.2, BAR.to - 0.15);
+        const to = V(BAR.x - BAR.half + REST_IN, BAR.top + MUG.foot, z);
+        keeper!.drop(meshes[id], g);
+        inHand = -1;
+        ledger.move(id, { at: 'bar', x: to.x, z: to.z }, { full: 1, for: hero });
+        sliding = { id, from: V(near - 0.1, BAR.top + MUG.foot, me.z), to, t: 0, dur: TASK.slide * 0.4 + GLIDE, for: hero };
+        sfx.mugSlide(sliding.dur);
+      }]],
+    };
+    if (order) order.id = id;
+    return [walkTo(pourAt), fill, ...(order ? collect(id, order) : [slide])];
+  };
   /** a left mug taken up from the bar or a table */
-  const collect = (id: number): Step[] => {
-    const p0 = ledger.get(id).place as { at: string; x: number; z: number; y?: number };
+  const collect = (id: number, delivery?: TableOrder): Step[] => {
+    const p0 = delivery ? { at: 'table', ...delivery.spot } : ledger.get(id).place as { at: string; x: number; z: number; y?: number };
     const onBar = p0.at === 'bar';
     // (on the bar, stood a hand's width along it so the mug is at his left hand: square behind it, his left forearm
     // crossed his belly to take it, `lab tavern`)
@@ -1219,20 +1272,31 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       return { at: palm, flat: W(x - nx, y + BRACE_PALM, z - nz).sub(palm) };
     };
     return [...(onBar ? [] : walkOut(spot)), walkTo(spot), ...(onBar ? drawIn(id, spot) : []), {
-      name: 'collect', spot, dur: shift ? BENCH_REACH.duration : TASK.collect,
+      name: delivery ? 'deliver' : 'collect', spot, dur: shift ? BENCH_REACH.duration : TASK.collect,
       pose: (k) => {
         const back = smooth(clamp((k - 0.55) / 0.45, 0, 1));
         // Finish the shift before take-up so both hands can settle as his chest comes to rest.
         const weightForward = shift * smooth(clamp((k - 0.04) / 0.3, 0, 1)) * (1 - back);
         const at = W(...where().toArray());
-        const lift = at.clone().add(V(0, 0.15 * smooth(clamp(k * 2 - 1, 0, 1)), 0));
+        const up = delivery ? 1 - k : k;
+        const lift = at.clone().add(V(0, 0.15 * smooth(clamp(up * 2 - 1, 0, 1)), 0));
         if (shift && back > 0) lift.lerp(ahead(0.34, 1.16, 0.17), back);
         const left = inHand === id ? mugHold(lift) : mugGrip(at);
         // Keep enough bend to lay the palm flat even when both legs straighten together.
         const leaning = shift ? (bend - weightForward * 1.1) * (1 - back) : bend;
         return { bend: leaning, weightForward, look: at, left, right: shift && k > 0.72 ? null : brace() };
       },
-      at: [[0.5, () => takeUp(id, ['bar', 'table'])]],
+      at: [[0.5, () => {
+        if (!delivery) return takeUp(id, ['bar', 'table']);
+        // If the guest left mid-walk, finish lowering the mug before clearing it.
+        const present = service.forHero(delivery.who) === delivery;
+        keeper!.drop(meshes[id], g);
+        inHand = -1;
+        settleFromHand(id);
+        ledger.move(id, { at: 'table', ...delivery.spot },
+          { full: present ? 1 : .03, for: present ? delivery.who : undefined, dirty: !present, held: false });
+        sfx.mugSlide(.15);
+      }]],
       reachFor: () => W(...where().toArray()),
     }, ...(onBar ? [] : walkBack())];
   };
@@ -1732,11 +1796,11 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   function nextJob(): Step[] {
     // (asked for ale: a clean mug served; none clean, one washed first; none to wash, the ask waits)
     if (asked.length) {
-      const { who: hero, brew } = asked[0], clean = ledger.clean(), dirty = ledger.left()[0];
+      const { who: hero, brew, table } = asked[0], clean = ledger.clean(), dirty = ledger.left()[0];
       if (inHand >= 0 && !ledger.get(inHand).dirty) {
         served.add(asked.shift()!.who);
         job = 'serve';
-        return pourAndSlide(inHand, hero, brew);
+        return pour(inHand, hero, brew, table);
       }
       // (a dirty one in his hand washed before anything: never served, never left in the air for another)
       if (inHand >= 0) {
@@ -1746,7 +1810,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       if (clean) {
         served.add(asked.shift()!.who);
         job = 'serve';
-        return [...homeFirst(), ...takeFromShelf(clean.id, brew), ...pourAndSlide(clean.id, hero, brew)];
+        return [...homeFirst(), ...takeFromShelf(clean.id, brew), ...pour(clean.id, hero, brew, table)];
       }
       if (dirty) {
         say('Out of clean mugs! Give me a moment.');
@@ -2275,7 +2339,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (what happens at its middle waits for his hand to be there: he leans in, and past a moment steps in towards it)
     if (s.reachFor && stepT >= s.dur / 2 && !fired.has(0) && keeper) {
       const target = s.reachFor(), hands: [Vec3, Vec3] = [new Vec3(), new Vec3()];
-      if (s.name === 'collect') {
+      if (s.name === 'collect' || s.name === 'deliver') {
         // Compare to the same axis mugGrip closes around. The back of his fist stays
         // outside HAND_AT even on contact, holding the pose until REACH_LONGEST.
         const left = keeper.handBones[0];
@@ -2602,11 +2666,74 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** this game's own hero and the mug he's drinking from: taken off the bar as his hand reaches it, set down empty
    *  where his hand puts it at its end (on the bar, or the nearest table if he's walked off from it) */
   let drinking = -1, choosing = false;
-  function myDrink(): void {
+  function reserve(who: string, brew: BrewId) {
+    const hero = heroById(who);
+    if (!hero || offDuty('bertram')) return false;
+    const table = service.reserve(who, brew, hero.cls.id === 'ranger');
+    if (!table) return false;
+    asked.push({ who, brew, table });
+    return true;
+  }
+  function releaseSeat(who: string) {
+    const order = service.forHero(who);
+    if (!order) return;
+    const pending = asked.findIndex(a => a.table === order);
+    if (pending >= 0) asked.splice(pending, 1);
+    if (order.id !== undefined && ledger.get(order.id).place.at === 'hero') {
+      settleFromHand(order.id);
+      const hero = heroById(who);
+      if (hero?.casting?.skill.def.ale) hero.standDown();
+    }
+    service.release(who);
+  }
+  function handleCup(who: string, action: unknown, id: number) {
+    const order = service.forHero(who);
+    if (!order || order.id !== id) return;
+    const state = service.state(who);
+    if (action === 'grab' && state === 'Served') {
+      if (ledger.mugs.some(m => m.place.at === 'hero' && m.place.who === who)) return;
+      ledger.move(id, { at: 'hero', who }, { for: who, held: true });
+    } else if (state === 'Holding' && action === 'drink') {
+      ledger.move(id, { at: 'hero', who }, { for: who, held: false });
+    } else if (state === 'Holding' && action === 'down') {
+      order.returning = true;
+      ledger.rev++;
+    } else if (action === 'rest' && (state === 'Returning' || state === 'Drinking')) {
+      const empty = state === 'Drinking';
+      order.returning = false;
+      ledger.move(id, { at: 'table', ...order.spot }, { for: who, full: empty ? .03 : 1, held: false, dirty: empty });
+      sfx.mugSlide(.12);
+    }
+  }
+
+  // Played by the same ale cast as a bar order. Pause at the lift, reverse
+  // just that lift to set down a full mug, or let the swallows run to the end.
+  function seatedDrink(hero: Player, mug: Mug, order: TableOrder, dt: number) {
+    const c = hero.casting;
+    drinkChoice.shown = choosing = false;
+    if (!c?.skill.def.ale) {
+      if (drinking === -2) return;
+      if (!hero.chessPose && hero.drinkAle(hero.pos.clone(), mug.brew)) drinking = mug.id;
+      return;
+    }
+    if (drinking !== mug.id) return;
+    if (order.returning) c.t = Math.max(0, c.t - dt * 2);
+    else if (mug.held) c.t = Math.min(c.t, HOLD_AT * c.dur);
+    const k = c.t / c.dur;
+    if (order.returning ? k <= .005 : k >= ALE_BEATS.setDown) {
+      const id = mug.id, who = order.who;
+      drinking = -2;
+      if (order.returning) hero.standDown();
+      tell({ t: 'tv?', a: 'cup', action: 'rest', id }, () => handleCup(who, 'rest', id));
+    } else if (!mug.held) ledger.fill(mug.id, Math.max(.03, 1 - Math.max(0, k - .26) / .42));
+  }
+  function myDrink(dt: number): void {
     const hero = G.player, c = hero?.casting, id = myId();
     if (!hero) return;
     const k = c?.skill.def.ale ? c.t / c.dur : -1;
     const mine = ledger.mugs.find((m) => m.place.at === 'hero' && m.place.who === id);
+    const order = mine && service.forMug(mine.id);
+    if (order && mine) return seatedDrink(hero, mine, order, dt);
     // (a mug come into his hand by the host's word: his drink begun, held at the lift until he picks)
     if (k < 0 && drinking < 0 && mine && mine.full > 0.5) {
       if (hero.drinkAle(takenFrom ?? hero.pos.clone(), mine.brew)) {
@@ -2731,7 +2858,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     offerSaid = `none free (room ${G.arena.room}, casting ${!!hero?.casting}, drinking ${drinking})`;
     if (hero && takeFree()) {
       const at = room(hero.pos), point = pointerNow();
-      const waiting = ledger.mugs.filter((m) => (m.place.at === 'bar' || m.place.at === 'table') && m.full > 0.5 && sliding?.id !== m.id);
+      const waiting = ledger.mugs.filter((m) => !service.forMug(m.id) && (m.place.at === 'bar' || m.place.at === 'table') && m.full > 0.5 && sliding?.id !== m.id);
       // (the one the pointer is on, the mouse's from above or the crosshair through the eyes and over the shoulder,
       // within a room's length; then within his reach it's his to take by E, and further off a click walks him to it)
       if (point) pointedAt = mugAt(point.x, point.y, waiting, POINTED_MOST);
@@ -2843,12 +2970,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   /** mug `id` into hero `who`'s hand if it still waits full on a top (the host's word: the first to ask has it) */
   function takeFor(id: number, who: string): void {
     const m = ledger.get(id);
-    if (!m || (m.place.at !== 'bar' && m.place.at !== 'table') || m.full <= 0.5) return;
+    if (!m || service.forMug(id) || (m.place.at !== 'bar' && m.place.at !== 'table') || m.full <= 0.5) return;
     if (who !== myId()) pickedFrom.set(id, m.place);
     ledger.move(id, { at: 'hero', who }, { full: m.full, held: true, for: who });
   }
 
   function guestLeft(id: string): void {
+    releaseSeat(id);
     for (let index = asked.length - 1; index >= 0; index--) {
       if (asked[index].who === id) asked.splice(index, 1);
     }
@@ -2862,12 +2990,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   }
   /** a partner's drink as the host's ledger has it: held at the lift while his mug is held, let go once it's down */
   const holders = new Set<string>();
-  function partnersDrink(): void {
+  function partnersDrink(dt: number): void {
     const now = new Set<string>();
     for (const mug of ledger.mugs) {
       if (mug.place.at !== 'hero' || mug.place.who === myId()) continue;
       now.add(mug.place.who);
       const c = heroById(mug.place.who)?.casting;
+      if (service.forMug(mug.id)?.returning && c?.skill.def.ale) c.t = Math.max(0, c.t - dt * 2);
       if (mug.held && c?.skill.def.ale && c.t > HOLD_AT * c.dur) c.t = HOLD_AT * c.dur;
     }
     // (a partner's mug put down undrunk: his copy's drink given up too)
@@ -2946,6 +3075,17 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   onMessages(['tv', 'tv?'], (m, from) => {
     if (m.t === 'tv?' && isHost()) {
       const id = Number(m.id);
+      if (m.a === 'table') {
+        if (!reserve(from, BREW_IDS.find(b => b === m.brew) ?? 'ale')) {
+          tavernLink.send({ t: 'tv', mugs: ledger.snapshot(), orders: service.snapshot() }, from);
+        }
+        return;
+      }
+      if (m.a === 'leaveSeat') return releaseSeat(from);
+      if (m.a === 'cup') return handleCup(from, m.action, id);
+      const place = ledger.get(id)?.place;
+      if ((m.a === 'drink' || m.a === 'down') &&
+          (place?.at !== 'hero' || place.who !== from || service.forMug(id))) return;
       if (m.a === 'ale') asked.push({ who: from, brew: BREW_IDS.find((id) => id === m.brew) ?? 'ale' });
       else if (m.a === 'talk') partnerTalked = PARTNER_TALK;
       else if (m.a === 'took') {
@@ -2966,6 +3106,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     if (m.t === 'tv' && isGuest() && from === tavernLink.host()) {
       if (Array.isArray(m.mugs)) {
         ledger.restore(m.mugs as Mug[]);
+        if (Array.isArray(m.orders)) service.restore(m.orders as TableOrder[]);
       }
       if (m.k) guestFrame = m.k as Record<string, number[]>;
     }
@@ -2973,7 +3114,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   let toldRev = -1, muted = false;
   function tellGuests(dt: number): void {
     if (!isHost() || muted) return;
-    if (ledger.rev !== toldRev) { toldRev = ledger.rev; tavernLink.send({ t: 'tv', mugs: ledger.snapshot() }); }
+    if (ledger.rev !== toldRev) { toldRev = ledger.rev; tavernLink.send({ t: 'tv', mugs: ledger.snapshot(), orders: service.snapshot() }); }
     toldAt += dt;
     if (toldAt < TOLD_EVERY) return;
     toldAt = 0;
@@ -2981,7 +3122,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // a room of eight paid for; one who comes in hears it within a tenth of a second)
     const inside = tavernLink.inTavern().map((partner) => partner.id);
     if (!inside.length) return;
-    tavernLink.send({ t: 'tv', k: { me: [me.x, me.z, me.facing, me.speed], b: [body.bend, body.crouch], h: [inHand, holding === 'broom' ? 1 : holding === 'poker' ? 2 : 0] } }, inside);
+    // Send the actual serving hand, including its reach before taking the empty.
+    const hand = body.left && (inHand >= 0 || step?.name === 'collect' || step?.name === 'deliver')
+      ? room(body.left.at).toArray() : undefined;
+    tavernLink.send({ t: 'tv', k: { hand, me: [me.x, me.z, me.facing, me.speed], b: [body.bend, body.crouch], h: [inHand, holding === 'broom' ? 1 : holding === 'poker' ? 2 : 0] } }, inside);
   }
   /** a guest's game: his place and turn eased towards the host's word */
   function followHost(dt: number): void {
@@ -2992,11 +3136,16 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     me.speed = sp;
     const [bend, crouch] = guestFrame.b ?? [0, 0], [hand] = guestFrame.h ?? [-1];
     if (hand !== inHand) {
-      if (inHand >= 0) keeper!.drop(meshes[inHand], g);
+      if (inHand >= 0) {
+        keeper!.drop(meshes[inHand], g);
+        if (ledger.get(inHand).place.at === 'table') settleFromHand(inHand);
+      }
       inHand = hand;
       if (inHand >= 0) keeper!.carry('left', meshes[inHand]);
     }
-    body = { speed: sp, bend, crouch, look: null, left: inHand >= 0 ? CARRY.mug() : null, right: null };
+    const at = guestFrame.hand && W(guestFrame.hand[0], guestFrame.hand[1], guestFrame.hand[2]);
+    const left = at ? (inHand >= 0 ? mugHold(at) : mugGrip(at)) : inHand >= 0 ? CARRY.mug() : null;
+    body = { speed: sp, bend, crouch, look: at ?? null, left, right: null };
   }
 
   // --- each frame: the brain where it runs (alone, or the host), his body where he's seen ---
@@ -3088,23 +3237,28 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       unposed += dt;
       slideOn(dt);
       offerMug();
-      myDrink();
-      partnersDrink();
+      myDrink(dt);
+      partnersDrink(dt);
       for (const settle of settling.values()) settle.t += dt;
       for (const m of ledger.mugs) drawMug(m);
       tellGuests(dt);
     },
     keeper: () => keeper,
-    collectOrder(brew) {
-      if (!takeFree() || !G.player.sitting.sat) return false;
-      const mug = ledger.mugs.find(m => m.place.at === 'bar' && m.for === myId() && m.brew === brew
-        && m.full > 0.5 && m.id !== sliding?.id);
-      if (!mug) return false;
-      // Table service. The seated hero lifts from his place, never reaches across the entire room.
-      takenFrom = null;
-      takenPlace = null;
-      tell({ t: 'tv?', a: 'took', id: mug.id }, () => takeFor(mug.id, myId()));
+    orderAtSeat(brew) {
+      if (!keeper || offDuty('bertram') || !G.player.sitting.guided || service.forHero(myId())) return false;
+      if (!isGuest()) return reserve(myId(), brew);
+      tavernLink.send({ t: 'tv?', a: 'table', brew }, tavernLink.host());
       return true;
+    },
+    cupState: () => service.state(myId()),
+    cupAction(action) {
+      const id = service.forHero(myId())?.id;
+      if (id === undefined || !G.player.sitting.sat || G.player.chessPose) return;
+      if (action === 'grab' ? !takeFree() : drinking !== id) return;
+      tell({ t: 'tv?', a: 'cup', action, id }, () => handleCup(myId(), action, id));
+    },
+    leaveSeat() {
+      tell({ t: 'tv?', a: 'leaveSeat' }, () => releaseSeat(myId()));
     },
     serve(hero, brew = 'ale') {
       if (!keeper || offDuty('bertram') || hero !== G.player) return false;
@@ -3114,7 +3268,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     },
     mugs: ledger,
     syncMugs(to) {
-      if (!muted) tavernLink.send({ t: 'tv', mugs: ledger.snapshot() }, to);
+      if (!muted) tavernLink.send({ t: 'tv', mugs: ledger.snapshot(), orders: service.snapshot() }, to);
     },
     guestLeft,
     settles: (id) => settling.has(id),
