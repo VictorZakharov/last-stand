@@ -40,8 +40,6 @@ let hubShown = '';
 
 /** the farthest the locked pointer's sum is let go (px): past it the aim turns at once, where it points */
 const AIM_REACH = 120;
-/** a hold shorter than this (ms) is a tap */
-const TAP_MS = 220;
 
 /** Where the wheel may show: where emotes are played, the game not paused, no other dialog up. */
 const typing = (): boolean => {
@@ -178,7 +176,7 @@ screen({
     if (!open) return;
     // (X let go: a hold plays what's aimed at, a tap leaves the wheel open for a click)
     if (held && !isDown(EMOTE.key)) {
-      if (performance.now() - openedAt < TAP_MS) { held = false; opener?.classList.add('on'); }
+      if (performance.now() - openedAt < EMOTE.tapMs) { held = false; opener?.classList.add('on'); }
       else if (!digitWait) { choose(aimedAt()); return; }
       else held = false;
     }

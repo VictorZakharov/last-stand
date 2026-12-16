@@ -4,7 +4,7 @@ import { Quat, Vec3 } from '../../../../src/engine/api/index.ts';
 import { emotePlaying } from '../../../../src/game/emotes';
 import { chessMatch } from '../../../../src/net/chessMatch';
 import { piecesMoving } from '../../../../src/world/chessTable';
-import type { Pictured } from '../lab';
+import { boxOf, type Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { screenShown, SCREEN_CANARY } from '../uiScreens';
 import { closeChess, sitAtBoard } from './chess';
@@ -27,12 +27,40 @@ const STATE: Steps = {
     const button = el('.ch-react');
     if (button.disabled) throw new Error('Seated emote button not ready');
     pictures.push(await lab.screen('chess-controls'));
+    const tapX = async (open: boolean) => {
+      await lab.press('KeyX');
+      await lab.step(4);
+      if (el('.ch-picker').classList.contains('hidden') === open ||
+          !document.getElementById('emotes')!.classList.contains('hidden')) {
+        throw new Error('Expected seated picker ' + (open ? 'open' : 'closed') + ' with ' + el('.ch-box').className);
+      }
+    };
+    await tapX(true);
+    await tapX(false);
+    await lab.clickOn(el('.ch-min'));
+    await lab.step(20);
+    if (!el('.ch-box').classList.contains('ch-small')) throw new Error('Minimize did not take');
+    await tapX(true);
+    await tapX(false);
+    await lab.step(24, () => ({ keys: ['x'] }));
+    if (el('.ch-picker').classList.contains('hidden')) throw new Error('Holding X did not open seated emotes');
+    const outside = new Vec3(-0.99, 0.99, 0.5).unproject(G.camera);
+    await lab.step(4, () => ({ aim: outside }));
+    if (!el('.ch-picker').classList.contains('hidden') || emotePlaying()) throw new Error('X missed cancellation');
+    if (!el('.ch-box').classList.contains('ch-small')) throw new Error('X expanded the minimized panel');
+    await lab.clickOn(el('.ch-min'));
+    await lab.step(20);
+    for (const [code, view] of [['Digit2', 'top'], ['Digit1', 'seat']]) {
+      await lab.press(code);
+      await lab.step(20);
+      if (!el('[data-view="' + view + '"]').classList.contains('on')) throw new Error('Camera missed ' + code);
+    }
     mouse('pointerdown', 'd2');
     mouse('pointermove', 'd4');
     await lab.step(64);
     checkGrip('d2', 'd4');
     button.click();
-    await lab.step(1, () => ({ keys: ['x'] }));
+    await tapX(false);
     if (!button.disabled || !el('.ch-picker').classList.contains('hidden') || emotePlaying()) {
       throw new Error('Could emote while holding a pawn');
     }
@@ -45,11 +73,25 @@ const STATE: Steps = {
     const joints = G.player.model.joints!;
     for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
       recording = film && ['think', 'nod', 'shake'].includes(id);
-      await lab.clickOn(button);
-      if (!recording) await lab.step(21);
-      if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
-      for (let i = 0; i < (recording ? 14 : 9); i++) { await record(); await lab.step(4); }
-      await lab.clickOn(el('[data-emote="' + id + '"]'));
+      if (id === 'wave') {
+        await lab.step(24, () => ({ keys: ['x'] }));
+        const b = boxOf(el('[data-emote="wave"]'));
+        const aim = new Vec3((2 * b.left + b.width) / innerWidth - 1, 1 - (2 * b.top + b.height) / innerHeight, 0.5);
+        await lab.step(1, () => ({ aim: aim.unproject(G.camera) }));
+      } else if (id === 'cheer') {
+        await tapX(true);
+        await lab.press('Digit2');
+        await lab.step(1);
+      } else {
+        await lab.clickOn(button);
+        if (!recording) await lab.step(21);
+        if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
+        for (let i = 0; i < (recording ? 14 : 9); i++) {
+          await record();
+          await lab.step(4);
+        }
+        await lab.clickOn(el('[data-emote="' + id + '"]'));
+      }
       let seen = false;
       const angle = () => id === 'shake' ? joints.neck.rotation.y + joints.head.rotation.y
         : joints.neck.rotation.x + joints.head.rotation.x;

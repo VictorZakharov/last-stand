@@ -1536,8 +1536,7 @@ dialog({
     else leave();
   },
   keys: () => {
-    if (wasPressed('x') && !panelSmall()) { reactions.toggle(); return; }
-    if (reactions.open) return;
+    if (reactions.keys()) return;
     const k = VIEWS.findIndex((_, i) => wasPressed(String(i + 1)));
     if (k >= 0) setView(VIEWS[k]);
   },
