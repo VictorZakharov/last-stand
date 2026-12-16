@@ -24,6 +24,7 @@ import type { Player } from '../../../entities/player';
 import type { SeatSpot } from '../../../world/seats';
 import { showSeatedArms } from '../../../entities/viewModel';
 import { GHOST_LEVELS, GHOST_LEVEL_IDS } from '../../../chess/ghost';
+import { ratingPanel } from './publicRating';
 import { GHOST_RATING } from '../../../chess/rating';
 import { PILL_INSET } from '../../kit/formControls';
 import { idOpen } from '../../domCache';
@@ -81,6 +82,7 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 let from: VillageObject | null = null;
 let view: ChessView = 'seat';
 let reactions: ReturnType<typeof chessEmotes>;
+let ratings: ReturnType<typeof ratingPanel>;
 let beforeReaction: ChessView | null = null;
 let chosen: number | null = null;
 let promoting: { from: number; to: number } | null = null;
@@ -394,6 +396,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
   document.body.classList.toggle('chess-shown', on);
   if (!on) {
     if (!was) return;
+    ratings.show(false, myRating().rating);
     rematch = null;
     from = null;
     chosen = null;
@@ -713,7 +716,7 @@ function showSide(bar: HTMLElement, m: Match | null, c: Colour): void {
   $('.ch-who-name', bar).textContent = !m.with && !m.ghost ? `${colourName(c)} (you)` : ours ? `${nameOf(G.player)} (you)`
     : foeName(m, true);
   // (a rated game's sides each with their chess rating: ours as it stands, moved once the game's over)
-  const rating = m.practice || (!m.with && !m.ghost) ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
+  const rating = m.practice || (!m.with && !m.ghost) || (ours && ratings.label()) ? '' : ` · Rated ${ours ? myRating().rating : m.theirRating}`;
   $('.ch-who-stake', bar).textContent = (m.practice && m.ghost ? `${colourName(c)} · ${ours ? 'Practice · No rewards' : GHOST_LEVELS[m.ghost].difficulty + ' · Est. ' + m.theirRating}` : m.visitor
     ? `${colourName(c)}${ours ? '' : ' · ' + PLAYERS[m.visitor.id].difficulty}`
     : !m.with ? 'Practice, not rated' : `${colourName(c)} · ${stakeLine(ours ? m.mine : m.theirs)}`) + rating;
@@ -758,10 +761,16 @@ function status(m: Match | null): string {
 function render(said?: string): void {
   if (!chessOpen()) return;
   const w = watchingNow();
-  if (w) { renderWatched(w, said); return; }
   const m = chessMatch();
+  const local = myRating().rating;
+  ratings.show(!w && !m && !visiting(), local);
+  const comparison = $('#chess .ch-personal');
+  const external = !w && m?.me && (m.phase === 'playing' || m.phase === 'over') ? ratings.label() : '';
+  comparison.classList.toggle('hidden', !external);
+  comparison.textContent = external ? `Last Stand ${local} · ${external}` : '';
+  if (w) { renderWatched(w, said); return; }
   const game = m && (m.phase === 'playing' || m.phase === 'over') ? m : null;
-  $('#ch-title').textContent = !m ? 'Choose opponent' : m.phase === 'over' ? 'Game over' : m.practice ? 'Practice' : 'Chess';
+  $('#ch-title').textContent = ratings.editing() ? 'Your ratings' : !m ? 'Choose opponent' : m.phase === 'over' ? 'Game over' : m.practice ? 'Practice' : 'Chess';
   $('#chess .ch-box').classList.toggle('ch-game', !!game);
   const stands = status(m);
   const st = $('#chess .ch-status');
@@ -1276,9 +1285,9 @@ onChessMatch(() => {
 // (Esc puts it away, 1 to 6 pick the view)
 dialog({
   open: chessOpen,
-  close: leave,
+  close: () => ratings.editing() ? ratings.cancel() : leave(),
   keys: () => {
-    if (reactions.keys()) return;
+    if (ratings.editing() || reactions.keys()) return;
     const k = VIEWS.findIndex((_, i) => wasPressed(String(i + 1)));
     if (k >= 0) setView(VIEWS[k]);
   },
@@ -1305,10 +1314,11 @@ screen({
         setView('room', 'emote');
       },
     );
+    ratings = ratingPanel($('#chess'));
     drawChess();
     takeKeyWhen(chessOpen);
     $('#chess .ch-x').onclick = () => $<HTMLButtonElement>('#chess .ch-close').click();
-    $('#chess .ch-min').onclick = () => { sfx.click(); makeSmall(!panelSmall()); };
+    $('#chess .ch-min').onclick = () => { sfx.click(); if (ratings.editing()) ratings.cancel(); makeSmall(!panelSmall()); };
     $('#chess .ch-close').onclick = () => { sfx.click(); leave(); };
     for (const b of document.querySelectorAll<HTMLButtonElement>('#chess .ch-view')) {
       b.onclick = () => setView(b.dataset.view as ChessView);
