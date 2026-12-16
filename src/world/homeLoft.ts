@@ -685,16 +685,17 @@ export const LOFT_FADE = 0.4;
  *  100% transparent partially, we should not be doing that") */
 export const LOFT_GHOST = 1;
 // Bulwark's see_kept cubes each layer's opacity and composites three of them
-// for oneLayer. Invert both steps to keep 20% of the deck over the ground floor.
+// for oneLayer. Invert both steps to keep the requested opacity over the ground floor.
 const thinning = (opacity: number) => 1 - Math.cbrt(1 - Math.cbrt(1 - opacity));
-let deckOpacity = .2;
+const GROUND_DECK_OPACITY = .3;
+let loftProgress = 0;
 let moving: { kind: SeeThrough; restore: () => void } | undefined;
 
 // Use the camera's eased progress, including on a reversal. Only the deck
 // leaves a faint outline. Borrow the upper pieces for the flight and return
 // their exact materials afterwards, without affecting matching wood below.
 export function blendLoft(share: number, pieces?: () => Node[]): void {
-  deckOpacity = .2 + .8 * share;
+  loftProgress = share;
   if (!loftKind || !pieces || share <= 0 || share >= 1) {
     moving?.restore();
     moving = undefined;
@@ -753,8 +754,9 @@ function easeLoft(dt: number): void {
   loftShare += Math.max(-step, Math.min(step, toward - loftShare));
   const eased = loftShare * loftShare * (3 - 2 * loftShare);
   // Keep the deck and railings as a guide downstairs. Blend just the nearest
-  // surface so the boards, beams and joists together still read as 20% opaque.
-  loftKind.oneLayer = !!arranging && deckOpacity < 1;
+  // surface so boards, beams and joists don't stack their opacities.
+  const deckOpacity = GROUND_DECK_OPACITY + (1 - GROUND_DECK_OPACITY) * loftProgress;
+  loftKind.oneLayer = !!arranging && loftProgress < 1;
   loftKind.whole.value = arranging ? thinning(deckOpacity) : LOFT_GHOST * eased;
   loftKind.k.value.w = loftKind.whole.value > 0 ? EVERYWHERE : 0;
 }
@@ -875,7 +877,7 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
   rails.traverse(part => { part.userData.noBake = true; });
   let casting = true;
   b.updaters.push(() => {
-    const cast = !G.arena?.rooms.home?.arranging || deckOpacity >= .6;
+    const cast = !G.arena?.rooms.home?.arranging || loftProgress >= .5;
     if (cast === casting) return;
     casting = cast;
     // Include the other styles in case the player switches finishes downstairs.
