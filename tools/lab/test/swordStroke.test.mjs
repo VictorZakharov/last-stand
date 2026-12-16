@@ -47,8 +47,27 @@ test('the cast keeps one trajectory in seconds including the join and release', 
   assert.ok(a.ty - c.ty > 0.9);
 });
 
+// The old opening cut moved the hand out, back and out again. It met
+// the target on time and passed the one-plane check with a narrow arc.
+test('the opening cut sweeps past the grip without a second reach', () => {
+  for (const gap of [1.03, 1.26, 1.62]) for (const rate of [0.75, 1, 1.6]) {
+    const wind = 0.231 / rate, out = 0.189 / rate;
+    const stroke = new SwordStroke(wind, out, gap);
+    const first = stroke.at(wind * 0.7), last = stroke.at(wind + out * 0.5);
+    const width = last.tx - first.tx, grip = last.x - first.x;
+    assert.ok(width - grip > 1.35);
+    let peak = -Infinity;
+    for (let i = 0; i <= 40; i++) {
+      const t = wind * 0.82 + i * (wind * 0.18 + out * 0.2) / 40;
+      const { z } = stroke.at(t);
+      peak = Math.max(peak, z);
+      assert.ok(peak - z < 0.1);
+    }
+  }
+});
+
 test('the released Sword rotates one way in one plane, including between ticks', () => {
-  const normal = new Vec3(-0.64, -0.48, 0.60);
+  const normal = new Vec3(-0.6, -0.8, 1).normalize();
   for (const gap of [1.03, 1.26, 1.62]) for (const rate of [0.75, 1, 1.6]) {
     const wind = 0.231 / rate, out = 0.189 / rate;
     const stroke = new SwordStroke(wind, out, gap);

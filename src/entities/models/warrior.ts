@@ -3958,7 +3958,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         root.localToWorld(cutR.at);
         cutR.dir.set(tx - x, ty - y, tz - z).transformDirection(root.matrixWorld);
         meetStroke(j, cutR, a.cleave);
-        cutR.flat.set(0.82, 0.57, 0).transformDirection(root.matrixWorld);
+        cutR.flat.set(0.6, 0.8, -1).transformDirection(root.matrixWorld);
         holdInWorld(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
       } else holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, 1, cutR.flat, align);
       if (offHeld) holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, 1, cutL.flat, align);
@@ -4590,11 +4590,22 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         // elbow and flipped the palm on the first held attack.
         const wrist = j.handR.getWorldPosition(_cur);
         const at = grip.getWorldPosition(_gw).lerp(wrist, 1 - turn);
+        // Blending the arm joints takes a shortcut through the belt
+        // on the way back to low carry. Bow that path away from the
+        // turning chest, leaving the strike and both end poses alone.
+        if (!a && turn > 0) {
+          const out = _dw.set(0, 0, 1).transformDirection(j.chest.matrixWorld).multiplyScalar(0.04 * 4 * turn * (1 - turn));
+          wrist.add(out);
+          at.add(out);
+        }
         slantR = solveArm(j, false, {
           wrist, hand: j.handR.getWorldQuaternion(_fq).multiply(vis), vis,
           pole: j.elbowR.getWorldPosition(_pw).sub(j.shoulderR.getWorldPosition(_hw1)),
           roll: { axis: _hd.set(0, 1, 0).transformDirection(grip.matrixWorld), at, range: 1.65 * turn },
-          slant: SLANT, slantOnHandle: true, glide: 1, body, shoulderW: cutShoulder, flexion: [-35, 26], inside: 4, wristW: 0.7,
+          // Ease the forearm's roll as the hand crosses the body.
+          // Keep the planned arc and the position of the grip independent.
+          slant: SLANT, slantOnHandle: true, glide: a?.cleave?.stroke && a.cleave.beat > 0.95 ? damp(0, 1, 40, dt) : 1,
+          body, shoulderW: cutShoulder, flexion: [-35, 26], inside: 4, wristW: 0.7,
         }).slant;
       } else slantR = fitArm(j, false, gripped ? gripTurn(handR, grip, _vr) : undefined, body, gripped && (!two || st.sit) ? slant : undefined,
         undefined, cutShoulder).slant;

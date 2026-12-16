@@ -108,7 +108,9 @@ function loneSword(options: CleaveOptions) {
 // clock advances while the GPU is read back and hits drift off their frames.
 export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report & { audio: string }> {
   const fullDuel = loneSword(options) && !options.encounter && !options.receive;
-  const frames = fullDuel ? 432 : (!options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Axe' || options.weapon === 'Sword' ? 276 : 228);
+  const isolated = options.encounter === 'study' ? await import('./cleaveStudy') : undefined;
+  const frames = isolated ? isolated.studyFrames(options.quarter) : fullDuel ? 432
+    : !options.weapon || options.weapon === 'Greataxe' || options.weapon === 'Axe' || options.weapon === 'Sword' ? 276 : 228;
   const rate = 48000, end = frames * (options.quarter ? 4 : 1);
   const scale = time.scale;
   const shake = screenShakeOn();
@@ -123,15 +125,10 @@ export async function showcase(lab: Lab, options: CleaveOptions): Promise<Report
     await boundary;
   };
   try {
-    if (options.plain) {
-      setScreenShake(false);
-      if (options.encounter === 'study') {
-        const { study } = await import('./cleaveStudy');
-        return { ...await study(lab, options), audio: '' };
-      }
-      return { ...await fight(lab, options, end, async () => {}), audio: '' };
-    }
-    const result = await fight(lab, options, end, advance);
+    if (options.plain) setScreenShake(false);
+    const step = options.plain ? async () => {} : advance;
+    const result = isolated ? await isolated.study(lab, options, step) : await fight(lab, options, end, step);
+    if (options.plain) return { ...result, audio: '' };
     void audio.resume();
     const buffer = await rendered!;
     const channels = [buffer.getChannelData(0), buffer.getChannelData(1)];

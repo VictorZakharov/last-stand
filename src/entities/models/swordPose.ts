@@ -42,11 +42,11 @@ export function meetStroke(j: Joints, grip: CutGrip, frame: CleaveBeat) {
 // the joins so there's no trip back to the idle guard between clicks.
 // beat, torso yaw, bend, roll, sink, advance, grip x/y/z, yaw, pitch, free upper arm.
 const phrase = [
-  [0.00, -0.28, 0.03,-0.03,0.03,-0.04, -0.44, 0.04,0.35,-1.04, 0.76,-0.72],
-  [0.39, -0.77, 0.00,-0.17,0.10,-0.10, -0.57, 0.28,0.29,-1.48, 0.86,-1.02],
-  [0.61, -0.56, 0.09,-0.06,0.12,-0.03, -0.56, 0.31,0.38,-1.28, 0.75,-0.78],
-  [0.83, -0.09, 0.16, 0.11,0.09, 0.09, -0.43, 0.17,0.55,-0.71, 0.55,-0.31],
-  [1.00,  0.26, 0.20, 0.20,0.08, 0.15, -0.17, 0.04,0.62,-0.09, 0.30, 0.09],
+  [0.00, -0.28, 0.03,-0.03,0.03,-0.04, -0.48, 0.01,0.25,-1.27, 0.56,-0.19],
+  [0.39, -0.77, 0.00,-0.17,0.10,-0.10, -0.62, 0.23,0.21,-1.65, 0.65,-0.34],
+  [0.61, -0.56, 0.09,-0.06,0.12,-0.03, -0.62, 0.29,0.33,-1.41, 0.65,-0.29],
+  [0.83, -0.09, 0.16, 0.11,0.09, 0.09, -0.46, 0.16,0.51,-0.76, 0.51,-0.08],
+  [1.00,  0.26, 0.20, 0.20,0.08, 0.15, -0.17, 0.04,0.57,-0.09, 0.30, 0.09],
   [1.21,  0.56, 0.24, 0.24,0.13, 0.12,  0.03,-0.10,0.52, 0.59, 0.03, 0.38],
   [1.51,  0.77, 0.28, 0.19,0.16, 0.04,  0.11,-0.20,0.37, 1.13,-0.21, 0.45],
   [1.85,  0.75, 0.23, 0.09,0.14,-0.03,  0.10,-0.24,0.29, 1.33,-0.39, 0.34],
@@ -90,7 +90,9 @@ export function swordPose(j: Joints, frame: CleaveBeat, speed: number, grip: Cut
     j.body.position.z += (s.lead - 0.115 * close) * plant;
     j.shoulderL.rotation.x = s.arm;
     j.shoulderL.rotation.z = 0.56 + 0.23 * s.turn;
-    j.elbowL.rotation.x = -0.76 + 0.32 * s.arm;
+    // Fold the free arm beside the ribs. Reaching straight out in
+    // front of the rising hand gave the windup a second, empty jab.
+    j.elbowL.rotation.x = -0.90 + 0.80 * s.arm;
     grip.pole.set(-0.75, -1, -0.32);
     return;
   }

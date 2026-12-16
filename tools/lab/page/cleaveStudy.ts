@@ -6,6 +6,7 @@ import { CAMERA } from '../../../src/data/balance';
 import { SWORD_CARRY } from '../../../src/data/sword';
 import { jointLoad, payloadOf } from '../../../src/entities/models/armLoad';
 import { time } from '../../../src/dev/index';
+import { G } from '../../../src/state';
 import { syncCrowdUnder } from '../../../src/engine/crowd';
 import { nearestLink, silhouette } from '../../../src/entities/models/cleaveBody';
 import { bindKnown } from './cast';
@@ -18,29 +19,59 @@ import type { Lab, Pictured, Report } from './lab';
 import { clearLane, waysOf } from './lanes';
 import { Vec3 } from './sceneApi';
 
+interface ReleasePose {
+  axis: Vec3;
+  hand: number;
+  point: number;
+  depth: number;
+  near: boolean;
+}
+
 // Compare the world-space orientation actually drawn with the direct
 // rotation between entry and exit. A prop can stay perfectly rigid and
 // still double back midway, with the correct final pose and hit.
-function reportArc(axes: Vec3[], rows: string[], problems: string[], canary: boolean) {
+function reportArc(poses: ReleasePose[], rows: string[], problems: string[], canary: boolean) {
+  const axes = poses.map(p => p.axis);
   if (axes.length < 7) { problems.push('missing Sword release poses'); return; }
   const degrees = 180 / Math.PI;
   const span = axes[0].angleTo(axes.at(-1)!) * degrees;
   const detour = (path: Vec3[]) => {
     let angle = 0;
     for (let i = 1; i < path.length; i++) angle += path[i - 1].angleTo(path[i]);
-    return angle * degrees - span;
+    return Math.max(0, angle * degrees - span);
   };
   const excess = detour(axes);
   rows.push('Arc ' + axes.length + ' poses, ' + span.toFixed(1) + ' degrees, excess rotation ' + excess.toFixed(2) + ' degrees');
   if (!(span > 55 && excess < 6)) problems.push('Sword stalled or changed course during release');
+  // A straight reach with a prop can still have a perfect arc score.
+  // Measure the sideways travel contributed by rotation and the largest
+  // pullback before the hand leaves the contact zone.
+  const first = poses[0], last = poses.at(-1)!;
+  const hand = last.hand - first.hand, point = last.point - first.point;
+  const pullback = (depths: number[]) => {
+    let peak = -Infinity, loss = 0;
+    for (const z of depths) { peak = Math.max(peak, z); loss = Math.max(loss, peak - z); }
+    return loss;
+  };
+  const depths = poses.filter(p => p.near).map(p => p.depth);
+  const sweeps = (width: number, path: number[]) => width - hand > 1.35 && path.length >= 4 && pullback(path) < 0.1;
+  rows.push('Sweep across the target, tip ' + Math.round(point * 100) + 'cm, grip ' + Math.round(hand * 100)
+    + 'cm, grip pullback ' + Math.round(pullback(depths) * 100) + 'cm');
+  if (!sweeps(point, depths)) problems.push('Sword follows a forward jab or doubles back at contact');
   if (canary) {
+    if (sweeps(hand, depths) || sweeps(point, [0.52, 0.37, 0.33, 0.42, 0.53])) problems.push('missed the old double reach');
     const bent = axes.slice();
     bent[Math.floor(axes.length * 0.6)] = axes[1];
     if (detour(bent) < 6) problems.push('missed a reversal with unchanged endpoints');
   }
 }
 
-export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
+const tapFrames = 264, walkFrames = 213, holdFrames = 78;
+// The slow recording ends with the first exchange. The other input
+// checks still run, but they have no video frames to accompany.
+export const studyFrames = (quarter = false) => tapFrames + (quarter ? 0 : walkFrames + holdFrames);
+
+export async function study(lab: Lab, options: CleaveOptions, advance: (frame: number) => Promise<void>): Promise<Report> {
   const factor = options.quarter ? 4 : 1, hz = 60 * factor;
   await lab.showOn({ width: 1280, height: 720, ratio: 1 });
   await lab.setup({ gear: 'oneHanded', weapon: 'Sword', wear: ['chest', 'hands'], rarity: 'legendary' });
@@ -90,8 +121,9 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
   const tube = lab.model.carried?.find(node => node.name === 'Sword scabbard');
   if (!tube || !hero.sword) throw Error('missing single Sword or scabbard');
   const belt = new BeltReview(lab, tube);
-  const axes: Vec3[] = [];
-  for (let i = 0; i < 264 * factor; i++) {
+  const release: ReleasePose[] = [], exit: number[] = [];
+  for (let i = 0; i < tapFrames * factor; i++) {
+    await advance(i);
     const t = i / factor - 48;
     const aim = aimInView(hero.pos, foe.pos.clone().addScaledVector(left, Math.max(0, 1 - Math.max(0, t) / 10) * 0.57));
     const input = { aim, keys: [], m0: (t >= -39 && t < -34) || (t >= 12 && t < 17) };
@@ -114,7 +146,16 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     const wrist = grip.getWorldPosition(new Vec3()), tip = grip.localToWorld(new Vec3(0, 1.12, 0));
     const edge = grip.localToWorld(new Vec3(0, 0.13, 0));
     if (c && c.t >= c.fireAt * 0.70 && c.t <= c.fireAt + (c.dur - c.fireAt) * 0.5) {
-      axes.push(tip.clone().sub(wrist).normalize());
+      release.push({ axis: tip.clone().sub(wrist).normalize(), hand: wrist.dot(left), point: tip.dot(left),
+        depth: wrist.dot(forward), near: c.t >= c.fireAt * 0.82 && c.t <= c.fireAt + (c.dur - c.fireAt) * 0.2 });
+    }
+    // At this game angle the whole exit once hid behind the Warrior.
+    // Project both joints too, so the proxy follows the turning torso.
+    if (c && c.t >= c.fireAt + (c.dur - c.fireAt) * 0.5) {
+      const x = (p: Vec3) => p.project(G.camera).x * innerWidth / 2;
+      const side = Math.min(x(lab.joints.hips.getWorldPosition(new Vec3())),
+        x(lab.joints.shoulderL.getWorldPosition(new Vec3())));
+      exit.push(side - x(tip.clone()));
     }
     floor = Math.min(floor, tip.y - hero.obj.position.y);
     if ((t >= 0 && t < 12) || (t >= 60 && t < 145)) {
@@ -165,10 +206,22 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     if (options.metrics || i % (options.pictures ? 3 * factor : factor === 4 ? 2 : 1)) continue;
     const views = (options.gameview ? cameras.slice(0, 1) : cameras).map((camera, n) =>
       capture(lab, camera, n === 1 ? sideFocus : n === 2 && options.pictures ? beltFocus : focus,
-        moments.length, controls[n], n === 0, true));
+        moments.length, controls[n], n === 0, options.plain));
     moments.push({ ...views[0], tiles: views.map(v => v.tiles[0]) });
   }
-  reportArc(axes, rows, problems, options.canary);
+  reportArc(release, rows, problems, options.canary);
+  const visibleExit = (pixels: number[]) => {
+    let outside = 0, longest = 0;
+    for (const d of pixels) {
+      outside = d >= 36 ? outside + 1 : 0;
+      longest = Math.max(longest, outside);
+    }
+    return longest / hz;
+  };
+  const visible = visibleExit(exit);
+  rows.push('Exit past the torso ' + Math.round(Math.max(0, ...exit)) + 'px, held clear ' + Math.round(1000 * visible) + 'ms');
+  if (visible < 0.032) problems.push('Sword disappears behind the torso during the exit');
+  if (options.canary && visibleExit([-6, 53, 4, -6, 41]) >= 0.032) problems.push('accepted a one-frame exit');
   anatomy.report(rows, problems, options.canary, true);
   rows.push('Rest ' + idleFrames + ' frames, shoulder load ' + worstLoad.toFixed(1) + ' Nm, hand offset '
     + cm(reach) + 'cm, tip below hand ' + cm(lower) + 'cm, floor ' + cm(floor) + 'cm, seated slip '
@@ -193,7 +246,8 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     const gait = new CleaveInputs('Sword  /  Run', false, true);
     let before = 0, walk = 0, after = 0, runningAt = -1, swinging = false, clearance = Infinity;
     const down = 42, resume = down + SWORD_CARRY.idle * 60;
-    for (let i = 0; i < 213 * factor; i++) {
+    for (let i = 0; i < walkFrames * factor; i++) {
+      if (!options.quarter) await advance(tapFrames + i);
       const t = i / factor;
       const aim = aimInView(hero.pos, hero.pos.clone().addScaledVector(forward, 1.5));
       const input = { aim, keys: ['w', 'd'], m0: t >= down && t < down + 5 };
@@ -208,7 +262,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       const tip = lab.model.carried![0].localToWorld(new Vec3(0, 1.12, 0));
       clearance = Math.min(clearance, tip.y - hero.obj.position.y);
       gait.read(t, input, lab, false);
-      if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, gait, true, true));
+      if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, gait, true, options.plain));
     }
     const walked = (speed: number) => Math.abs(speed - SWORD_CARRY.walk) < 0.01;
     if (before < 0.95 || !walked(walk) || after < 0.95 || Math.abs(runningAt - resume) > 1 / factor) {
@@ -222,7 +276,8 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
     settleCamera(hero.pos);
     const hold = new CleaveInputs('Sword  /  Hold', false, true);
     let castAt = -1, yaw = 0, away = 0, holdHits = 0;
-    for (let i = 0; i < 78 * factor; i++) {
+    for (let i = 0; i < holdFrames * factor; i++) {
+      if (!options.quarter) await advance(tapFrames + walkFrames + i);
       const t = i / factor;
       // Drag across the hero during the release. A late pointer change
       // used to throw away the plan and swivel toward empty space.
@@ -240,7 +295,7 @@ export async function study(lab: Lab, options: CleaveOptions): Promise<Report> {
       }
       if (hero.casting && castAt < 0) castAt = t - 12;
       hold.read(t, input, lab, life > foe.life);
-      if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, true));
+      if (!options.metrics && !options.quarter) moments.push(capture(lab, cameras[0], focus, moments.length, hold, true, options.plain));
     }
     rows.push('Late aim behind for ' + away + ' ticks, heading change ' + (yaw * 180 / Math.PI).toFixed(1) + ' degrees, hits ' + holdHits);
     if (away < 5 * factor || yaw > 0.04 || holdHits !== 1) problems.push('late pointer change lost the opening cut');

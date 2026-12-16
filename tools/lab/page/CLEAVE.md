@@ -111,12 +111,22 @@ pose after both actors have moved, and skips picture readback and sound.
   At quarter speed save every other tick. Read those same frames at 120 fps for real time and
   30 fps for slow playback. `--pictures` samples the whole draw and return and puts the third
   camera at the left hip. `--gameview` keeps only gameplay, from the belt through the timeout.
+  Gameplay alone includes effects and a synchronized `fight.wav`. Use `--plain` to see the motion
+  without them. The three-angle, picture and measurement runs stay silent.
   At normal speed it adds the moving tap and a hold from the belt. `--metrics` checks all three
   at either speed. `cleaveBelt.ts` reads both arms against the torso and the free left arm against
   the case. During the held attack the cursor sweeps behind the hero after the gather. Require the
   pointer to actually cross behind him and the original strike to land without turning. Check the
   visible Sword's total rotation between 70% of windup and halfway through recovery against the
   direct angle between those poses. The old opener spent about 22 extra degrees changing direction.
+  A forward jab with a rigid prop can pass that test. `Sweep` compares the lateral spans of tip and
+  grip along the same fixed camera-independent axis. During release the point must cover at least
+  1.35 m more than the grip. Near contact the grip must retreat less than 10 cm. `--canary` tests
+  a tip that follows the hand and a second reach with 19 cm of pullback.
+  `Exit` checks projection in the fixed 1280 × 720 game view. The point must extend 36 px past both
+  the hip and left shoulder for at least 32 ms during the last half of the follow-through. The same
+  cut looked clear from the front yet disappeared behind the tunic from this angle. A single frame
+  outside the torso fails. Review the film too, as the projected joints only approximate the outline.
   Compare with `live stage 60,69,72,76,81,84,180 cut --views front,side` to isolate the pose.
   Check the wrist crossing the front of the waist in both directions. A seated Sword
   alone once hid an elbow going through the chest on the way back.

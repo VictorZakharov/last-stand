@@ -61,7 +61,7 @@ export default {
       links: Boolean(options.links),
       quarter: Boolean(options.quarter),
       gameview: Boolean(options.gameview),
-      plain: Boolean(options.plain || options.metrics || options.encounter === 'study'),
+      plain: Boolean(options.plain || options.metrics || (options.encounter === 'study' && (!options.gameview || options.pictures))),
       metrics: Boolean(options.metrics),
       receive: Boolean(options.receive),
       sequence: Boolean(options.sequence || (options.film && !options.links)),
