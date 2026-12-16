@@ -74,9 +74,8 @@ const MOST_TURN_CHANGE = 5;
 const SAMPLE = 1 / 30;
 /** the longest a frame of the flight may take (ms of the browser's own clock): a cut into a room is made in one */
 const FRAME_MOST_MS = 100;
-/** how near its first view a stop's camera must be as its clip begins (m), and how far a stop's subject may stand from
- *  the middle of the frame (a share of its half height, so a phone's narrow frame holds it too) */
-const ARRIVES = 0.6;
+/** how far a stop's subject may stand from the middle of the frame (a share of its half height, so a phone's narrow
+ *  frame holds it too) */
 const FRAMES_SUBJECT = 0.85;
 /** a picture's mean light (0 to 255) under which it is near black, and the share of its pixels under 10 that is too many */
 const DARK_MEAN = 28;
@@ -93,10 +92,6 @@ const CAPTION_EVERY = 0.7;
 const READ_FRAMES = 3;
 /** frames for the engine to draw a page the pause menu has just switched to */
 const SETTLE = 12;
-/** the strip's pictures: each this many seconds apart */
-const STRIP_EVERY = 8;
-/** where in its clip a stop is pictured (a share) */
-const PICTURED_AT = 0.45;
 
 const loudness = (samples: Float32Array, from: number, to: number): number => {
   let sum = 0;
