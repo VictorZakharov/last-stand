@@ -659,7 +659,51 @@ export const LOFT_FADE = 0.4;
 export const LOFT_GHOST = 1;
 // Bulwark's see_kept cubes each layer's opacity and composites three of them
 // for oneLayer. Invert both steps to keep 20% of the deck over the ground floor.
-const ARRANGE_FADE = 1 - Math.cbrt(1 - Math.cbrt(1 - 0.2));
+const thinning = (opacity: number) => 1 - Math.cbrt(1 - Math.cbrt(1 - opacity));
+let deckOpacity = .2;
+let moving: { kind: SeeThrough; restore: () => void } | undefined;
+
+// Use the camera's eased progress, including on a reversal. Only the deck
+// leaves a faint outline. Borrow the upper pieces for the flight and return
+// their exact materials afterwards, without affecting matching wood below.
+export function blendLoft(share: number, pieces?: () => Node[]): void {
+  deckOpacity = .2 + .8 * share;
+  if (!loftKind || !pieces || share <= 0 || share >= 1) {
+    moving?.restore();
+    moving = undefined;
+    return;
+  }
+  if (!moving) {
+    const kind: SeeThrough = { ...loftKind, oneLayer: true, whole: { value: 1 },
+      k: { value: new Vec4(0, 0, 0, EVERYWHERE) } };
+    const originals = new Map<Mesh, Mesh['material']>(), copies = new Map<Material, Material>();
+    const fade = (m: Material) => {
+      let copy = copies.get(m);
+      if (!copy) {
+        copy = seeThrough(m.clone(), 'built');
+        Object.defineProperty(copy, 'seeThrough', { value: kind, configurable: true });
+        copies.set(m, copy);
+      }
+      return copy;
+    };
+    const roots = pieces();
+    for (const root of roots) {
+      root.userData.fadingLoft = true;
+      root.traverse(node => {
+        if (!(node instanceof Mesh) || originals.has(node)) return;
+        const material = node.material;
+        originals.set(node, material);
+        node.material = Array.isArray(material) ? material.map(fade) : fade(material);
+      });
+    }
+    moving = { kind, restore() {
+      for (const root of roots) delete root.userData.fadingLoft;
+      for (const [mesh, original] of originals) mesh.material = original;
+      for (const copy of copies.values()) copy.dispose();
+    } };
+  }
+  moving.kind.whole.value = thinning(share);
+}
 /** a kind's `k.w` thinning all of it wherever it stands (`GONE_REACH` in engine/seeKinds.ts: under -100) */
 const EVERYWHERE = -1000;
 const LOFT_GHOST_RAMP = 0.5;
@@ -683,8 +727,8 @@ function easeLoft(dt: number): void {
   const eased = loftShare * loftShare * (3 - 2 * loftShare);
   // Keep the deck and railings as a guide downstairs. Blend just the nearest
   // surface so the boards, beams and joists together still read as 20% opaque.
-  loftKind.oneLayer = arranging === 'ground';
-  loftKind.whole.value = arranging === 'ground' ? ARRANGE_FADE : arranging === 'loft' ? 0 : LOFT_GHOST * eased;
+  loftKind.oneLayer = !!arranging && deckOpacity < 1;
+  loftKind.whole.value = arranging ? thinning(deckOpacity) : LOFT_GHOST * eased;
   loftKind.k.value.w = loftKind.whole.value > 0 ? EVERYWHERE : 0;
 }
 

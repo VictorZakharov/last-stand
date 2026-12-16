@@ -88,7 +88,9 @@ export function poseFurniture(id: FurnitureId, p: Placement): void {
 
 /** Apply the same cut to free-standing furniture and its display pieces as to the deck itself. */
 export function showDeckPieces(visible: boolean): void {
-  for (const { node } of pieces.values()) node.visible = !node.userData.stored && (!node.userData.aloft || visible);
+  for (const { node } of pieces.values()) {
+    node.visible = !node.userData.stored && (!node.userData.aloft || visible || !!node.userData.fadingLoft);
+  }
 }
 
 // The chair obstacles have already moved with the set. Their shared third circle

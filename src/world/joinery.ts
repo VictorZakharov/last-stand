@@ -54,9 +54,6 @@ export function showroomPiece(id: Design): Node {
   const root = new Node();
   make(root, id);
   mergeRoom(root);
-  // Keep the front rail horizontal. Only lift flat items towards the viewer.
-  root.rotation.x = CATALOGUE[id].rug ? Math.PI / 2 - .12 : CATALOGUE[id].top || id === 'footstool'
-    || id === 'fountain' || id.endsWith('Bed') ? .34 : .065;
   // On the dark card a little bounced light keeps the carved feet and grain readable.
   const copies = new Map<LitMaterial, LitMaterial>();
   root.traverse(part => {

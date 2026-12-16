@@ -7,6 +7,7 @@
 // `curios.ts` in window px. The page's `#curios` is its markup, written and listened to there as before. Sizes are px of
 // the lobby's scale. Not drawn: the picked card's and marker's glow, Auto-place's shadow.
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
+import { welcomeArt } from './curiosWelcome';
 import { HELP_TEXT } from '../../helpTextSheet';
 import { drawModal, finger } from '../../modalSheet';
 import { ACCENT, FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from '../../kit/theme';
@@ -57,14 +58,16 @@ function translated(element: Element): [number, number] {
 /** The box's width: as wide as the room's walls in one row, within the window. */
 function boxWidth(box: Element): number {
   const room = pxOf(box, '--room-w', 960);
-  return Math.min((innerWidth * 0.96) / uiScales.ui, Math.max(820, room + 82));
+  return Math.min((innerWidth * 0.96) / uiScales.ui, box.classList.contains('uncollected') ? 510 : Math.max(820, room + 174));
 }
 
-/** The cards' area's height: two rows' room, or what a phone's window leaves. */
-function piecesHeight(): number {
-  if (PHONE()) return windowHeight(0.94) - 250 - MORE_BAND;
-  if (SHORT()) return windowHeight(0.94) - 160 - MORE_BAND;
-  return 252;
+/** Size the list to its cards, scrolling only when they exceed the space available. */
+function piecesHeight(list: Element, round: Panel | null): number {
+  const available = (round?.rect()?.w ?? 0) / uiScales.ui - PIECES_PAD.right - PIECES_PAD.left;
+  const cols = Math.max(1, Math.floor((available + CARD.gap) / (CARD.w + CARD.gap)));
+  const rows = Math.max(1, Math.ceil(list.childElementCount / cols));
+  const limit = TABBED() ? windowHeight(0.94) - (PHONE() ? 250 : 160) - MORE_BAND : 252;
+  return Math.min(rows * (CARD.h + CARD.gap) - CARD.gap + 4, limit);
 }
 
 /** The room's height: a row of its walls (two on an upright screen) within what the window leaves. */
@@ -73,50 +76,31 @@ function roomHeight(room: Element): number {
   if (SHORT()) return windowHeight(0.94) - 160;
   const row = pxOf(room, '--room-h', 240);
   if (UPRIGHT()) return clamp(246, windowHeight(0.94) - 465, row * 2 + 18);
-  return clamp(246, windowHeight(0.94) - 487, row + 8);
+  const pieces = room.closest('.cu-cols')?.querySelector('.cu-pieces');
+  const single = pieces && pieces.childElementCount * (CARD.w + CARD.gap) <= boxWidth(room.closest('.cu-box')!) - 52;
+  return clamp(246, windowHeight(0.94) - (single ? 357 : 487), row + 8);
 }
 
 /** the room's padding and the gap between its rows of walls (px) */
 const ROOM_PAD = 2;
 const ROOM_ROW_GAP = 10;
 
-/** How the room's walls wrap in its width as laid out (`round`, px of the lobby's scale): its rows' widest and their
- *  heights summed with the gaps between them, each wall with its border and margin. */
-function roomRows(room: Element, round: Panel | null): { widest: number; tall: number } | null {
+/** Centre wrapped rows only if every individual wall fits. Keep oversized walls reachable from the scroll origin. */
+function roomSpread(room: Element, round: Panel | null): { justify: 'center' | 'start'; alignContent: 'start' } {
   const inner = (round?.rect()?.w ?? 0) / uiScales.ui - ROOM_PAD * 2;
-  if (inner <= 0) return null;
-  const rows: { w: number; h: number }[] = [];
   for (const wall of room.querySelectorAll<HTMLElement>('.cu-wall')) {
     const margin = wall.classList.contains('first') || wall.classList.contains('second') ? 6 : 0;
     const w = (parseFloat(wall.style.width) || 0) + 2 + margin;
-    const h = (parseFloat(wall.style.height) || 0) + 2;
-    const row = rows[rows.length - 1];
-    if (row && row.w + w <= inner + 0.5) {
-      row.w += w;
-      row.h = Math.max(row.h, h);
-    } else rows.push({ w, h });
+    if (w > inner + 0.5) return { justify: 'start', alignContent: 'start' };
   }
-  const tall = rows.reduce((sum, row) => sum + row.h, 0) + ROOM_ROW_GAP * Math.max(0, rows.length - 1);
-  return { widest: Math.max(0, ...rows.map((row) => row.w)), tall };
-}
-
-/** CSS's `safe center` either way: the walls centred in the room while they fit it, from its start where they don't
- *  (centred past its view, the walls' tops and the markers on them were out of reach of its scroll). */
-function roomSpread(room: Element, round: Panel | null): { justify: 'center' | 'start'; alignContent: 'center' | 'start' } {
-  const rows = roomRows(room, round);
-  const inner = (round?.rect()?.w ?? 0) / uiScales.ui - ROOM_PAD * 2;
-  const high = roomHeight(room) - ROOM_PAD * 2;
-  return {
-    justify: rows && rows.widest <= inner + 0.5 ? 'center' : 'start',
-    alignContent: rows && rows.tall <= high + 0.5 ? 'center' : 'start',
-  };
+  return { justify: 'center', alignContent: 'start' };
 }
 
 /** The cards' area's left padding: its columns centred as a whole (`justify-content: center` on a grid), the last row
  *  started at its left as the grid fills it. */
-function piecesLeft(round: Panel | null): number {
+function piecesLeft(round: Panel | null, count: number): number {
   const inner = (round?.rect()?.w ?? 0) / uiScales.ui - PIECES_PAD.left - PIECES_PAD.right;
-  const columns = Math.max(1, Math.floor((inner + CARD.gap) / (CARD.w + CARD.gap)));
+  const columns = Math.max(1, Math.min(count, Math.floor((inner + CARD.gap) / (CARD.w + CARD.gap))));
   const used = columns * CARD.w + (columns - 1) * CARD.gap;
   return PIECES_PAD.left + Math.max(0, (inner - used) / 2);
 }
@@ -126,14 +110,15 @@ function piecesLeft(round: Panel | null): number {
 function picturePaint(scale: number, round: boolean, dim: (element: Element) => boolean) {
   return (element: Element, w: number, h: number): Painted => {
     const image = element.querySelector<HTMLImageElement>('img');
-    const making = element.classList.contains('making');
+    const making = element.classList.contains('making') || (!!image?.getAttribute('src') && !image.complete);
+    const target = round && !!element.closest('.target');
     const shown = !making && !!image?.complete && !!image.naturalWidth;
     const colour = curioColour(element);
     const faint = dim(element);
     const words = making && !!element.closest('.cu-peek');
     if (making) runsOnTheClock();
     return {
-      key: `cu ${w}x${h} ${round} ${scale} ${faint} ${colour} ${shown ? image!.src.slice(-24) : making ? 'making' : 'none'}`,
+      key: `cu ${w}x${h} ${round} ${target} ${scale} ${faint} ${colour} ${shown ? image!.src.slice(-24) : making ? 'making' : 'none'}`,
       paint: (c) => {
         c.save();
         c.beginPath();
@@ -145,6 +130,15 @@ function picturePaint(scale: number, round: boolean, dim: (element: Element) => 
         well.addColorStop(1, WELL[1]);
         c.fillStyle = well;
         c.fillRect(0, 0, w, h);
+        if (round && !shown && !making) {
+          const r = w * .14;
+          c.strokeStyle = target ? GOLD : '#b69b70';
+          c.lineWidth = 1.4;
+          c.beginPath();
+          c.moveTo(w/2-r, h/2); c.lineTo(w/2+r, h/2);
+          c.moveTo(w/2, h/2-r); c.lineTo(w/2, h/2+r);
+          c.stroke();
+        }
         if (shown) {
           c.globalAlpha = faint ? 0.55 : 1;
           const [sw, sh] = [w * scale, h * scale];
@@ -202,7 +196,14 @@ function autoMark(element: Element, w: number, h: number): Painted {
 const FRAMEWORK: Sheet = [
   ...HELP_TEXT,
   { at: '.cu-box', box: (box) => ({ width: boxWidth(box), gap: SHORT() ? 4 : 6,
-    padding: PHONE() ? [14, 12] : SHORT() ? [10, 16] : [22, 26] }), text: { align: 'start' } },
+    padding: PHONE() ? [14, 12] : SHORT() ? [10, 16] : [20, 24] }), text: { align: 'start' },
+    look: { fill: ['#231c17', '#110f0f'], border: '#a0804d', radius: 5 } },
+  { at: '.cu-welcome', flex: true, box: () => ({ alignItems: 'center', gap: SHORT() ? 5 : 12,
+    padding: SHORT() ? [2, 0, 8, 0] : [8, 0, 18, 0] }) },
+  { at: '.cu-engraving', box: () => ({ width: '100%', height: SHORT() ? 84 : 166, border: 1 }),
+    look: { border: '#997b49', radius: 3 }, paint: welcomeArt },
+  { at: '.cu-invite', text: { face: 'display', color: PALE, size: 19, weight: 600, align: 'center' } },
+  { at: '.cu-directions', box: { maxWidth: 350 }, text: { size: 15, line: 1.3, color: INK, align: 'center' } },
   { at: '.cu-box .sm-title', box: { margin: 0, shrink: 0 }, text: () => ({ size: SHORT() ? 20 : 26, align: 'center' }) },
   // (the title's row: Auto-place's cell and the count's as wide as each other, so the title stays in the middle)
   { at: '.cu-top', flex: true, box: { direction: 'row', alignItems: 'center', gap: 8, minHeight: 32 } },
@@ -223,8 +224,8 @@ const FRAMEWORK: Sheet = [
     ? { direction: 'column', gap: 4, padding: [HEAD.tab + 4, 0, 0, 0] }
     : { direction: 'column', gap: 4 }) },
   { at: '.cu-head', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 10, minWidth: 0,
-    height: TABBED() ? HEAD.tab : HEAD.plain, padding: TABBED() ? [0, 6] : 0, border: TABBED() ? [0, 0, 2, 0] : 0 }),
-    look: () => ({ border: TABBED() ? alpha(FRAME, 0.3) : 'transparent' }) },
+    height: TABBED() ? HEAD.tab : HEAD.plain, padding: [0, 6], border: [0, 0, 1, 0] }),
+    look: { fill: '#30271e', border: alpha(FRAME, .45) } },
   // (a phone's tabs side by side over the one panel shown: the headings laid over the columns' top)
   { at: '.cu-head-pieces', when: TABBED, box: { position: 'absolute', inset: [0, '50%', 'auto', 0],
     margin: [0, 5, 0, 0] } },
@@ -262,8 +263,8 @@ const CARDS: Sheet = [
   { at: '.cu-col', flex: true, box: { direction: 'column', minWidth: 0 } },
   { at: '.cu-col-pieces', box: { padding: [0, 0, MORE_BAND, 0] } },
   { at: '.cu-pieces', flex: true, scrolls: true, box: (_element, round) => ({ direction: 'row', wrap: true,
-    gap: CARD.gap, alignContent: 'start', height: piecesHeight(), overflow: 'scroll',
-    padding: [PIECES_PAD.top, PIECES_PAD.right, PIECES_PAD.bottom, piecesLeft(round)] }) },
+    gap: CARD.gap, alignContent: 'start', height: piecesHeight(_element, round), overflow: 'scroll',
+    padding: [PIECES_PAD.top, PIECES_PAD.right, PIECES_PAD.bottom, piecesLeft(round, _element.childElementCount)] }) },
   // (its foot from the page's `bottom` where one is set: the lab's canary lifts it over the cards)
   { at: '.cu-more', flex: true, hits: false, box: (more) => ({ position: 'absolute',
     inset: ['auto', 10, parseFloat((more as HTMLElement).style.bottom) || 0, 0], height: MORE_BAND,
@@ -314,7 +315,6 @@ const CARDS: Sheet = [
     const side = TOUCH() ? Math.min(28, finger(18)) : 15;
     return { width: side, height: side };
   } },
-  { at: '.cu-none', box: { width: '100%', margin: [6, 0, 0, 0] }, text: { size: 13, color: INK_DIM } },
 ];
 
 /** Step 2: the room's walls and their markers. */
@@ -324,13 +324,13 @@ const ROOM: Sheet = [
     height: roomHeight(room) }) },
   { at: '.cu-wall', box: (wall) => ({ width: parseFloat((wall as HTMLElement).style.width) || 0,
     height: parseFloat((wall as HTMLElement).style.height) || 0, border: 1, shrink: 0 }),
-    look: { fill: ['#211a15', '#15110e'], border: alpha(FRAME, 0.4), radius: 4 } },
+    look: { fill: ['#293232', '#181514'], border: alpha(FRAME, 0.62), radius: 4 } },
   { at: '.cu-wall.first', box: { margin: [0, 0, 0, 6] } },
   { at: '.cu-wall.second', box: { margin: [0, 6, 0, 0] } },
   { at: '.cu-wall > svg', box: { position: 'absolute', inset: 0 },
     picture: (svg) => [Number(svg.getAttribute('width')) || 0, Number(svg.getAttribute('height')) || 0] },
   { at: '.cu-wall-name', box: { position: 'absolute', inset: [2, 'auto', 'auto', 8] },
-    text: { size: 10, line: 1.3, spacing: 0.8, upper: true, color: INK_DIM, whole: true } },
+    text: { size: 11, line: 1.3, spacing: 0.8, upper: true, color: PALE, whole: true } },
   {
     at: '.cu-marker',
     hits: true,
@@ -340,7 +340,7 @@ const ROOM: Sheet = [
       return { position: 'absolute', inset: [parseFloat(style.top) || 0, 'auto', 'auto', parseFloat(style.left) || 0],
         width: size, height: size, padding: 0, border: 1 };
     },
-    look: { fill: 'rgba(10,8,7,.45)', border: alpha(ACCENT, 0.45), dash: 3, radius: 999 },
+    look: { fill: 'rgba(10,8,7,.45)', border: alpha(ACCENT, 0.6), radius: 999 },
     hover: { look: { border: PALE } },
   },
   { at: '.cu-marker.filled', box: { border: 2 }, look: (marker) => ({ fill: WELL[1], border: curioColour(marker),

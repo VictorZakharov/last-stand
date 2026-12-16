@@ -89,7 +89,7 @@ export function armsMats(M: Mats, steel: Material): ArmsMats {
     iron: M.iron,
     // (forged plate, a soft polish: hammered by a map over a lathe's stretched uv it read as black bumps, and a mirror
     // of the dim room as black)
-    plate: std({ color: 0xb0b4bc, metalness: 0.6, roughness: 0.38, envMapIntensity: 1.5 }),
+    plate: std({ color: 0x536784, metalness: 0.68, roughness: 0.34, envMapIntensity: 1.1 }),
   };
 }
 
@@ -883,11 +883,38 @@ export function armour(M: Mats, A: ArmsMats, mail?: Material): Node {
   // (the breastplate: a waist, a full chest, its top turned in to a rolled neck)
   const chest: [number, number][] = [[0.17, 0.86], [0.165, 0.92], [0.19, 1.04], [0.205, 1.16], [0.2, 1.24], [0.16, 1.32], [0.1, 1.36], [0.085, 1.37]];
   put(g, oval(chest, 0.72, 26), plate);
+  // Chased ribs follow the taper of the cuirass. A brass sunburst sits on
+  // a dark roundel, so its silhouette survives the firelight on the steel.
+  for (const side of [-1, 1]) for (const a of [.32, .56, .8]) {
+    const points = chest.slice(1, 7).map(([r, y]) => {
+      const angle = side * (a * (.64 + (y - .92) * 1.36));
+      return V(Math.sin(angle) * r, y, Math.cos(angle) * r * .72);
+    });
+    put(g, shapes.tube(new shapes.CatmullRom3(points), 9, .004, 4), a === .8 ? M.brass : A.iron);
+  }
+  const badge = new Node();
+  badge.position.set(0, 1.184, .147);
+  g.add(badge);
+  put(badge, shapes.cylinder(.065, .067, .014, 24).rotateX(Math.PI / 2), M.dark);
+  put(badge, shapes.torus(.064, .004, 4, 24), M.brass, V(0, 0, .007));
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6;
+    const point = shapes.octahedron(1).scale(.009, k % 2 ? .019 : .028, .005);
+    put(badge, point, M.brass, V(.031 * Math.sin(a), .031 * Math.cos(a), .009), [0, 0, -a]);
+  }
+  put(badge, nailHead(.021), M.brass, V(0, 0, .012));
+  put(g, oval([[.171, .89], [.173, .896], [.171, .922], [.176, .933]], .74), A.hideDark);
+  for (const side of [-1, 1]) {
+    put(g, shapes.box(.076, .007, .011), M.brass, V(0, .912 + side * .022, .13));
+    put(g, shapes.box(.007, .045, .011), M.brass, V(.036 * side, .912, .13));
+  }
+  put(g, shapes.box(.042, .006, .008), M.brass, V(-.014, .912, .136));
   put(g, shapes.torus(0.088, 0.008, 6, 22).rotateX(Math.PI / 2).scale(1, 1, 0.75), plate, V(0, 1.37, 0));
   // (the fauld: three lames down from the waist, each a little wider, a rivet at its sides and its front)
   for (let k = 0; k < 3; k++) {
     const top = 0.87 - k * 0.055, r = 0.172 + k * 0.012;
     put(g, oval([[r - 0.004, top - 0.06], [r + 0.004, top - 0.055], [r, top]], 0.74, 22), plate);
+    put(g, oval([[r + .005, top - .056], [r + .005, top - .05]], .74), M.brass);
     for (const angle of [Math.PI / 2, Math.PI / 2 + 1.2, Math.PI / 2 - 1.2]) {
       put(g, nailHead(0.005), M.brass, V(Math.cos(angle) * (r + 0.004), top - 0.03, Math.sin(angle) * (r + 0.004) * 0.74), [0, Math.PI / 2 - angle, 0]);
     }
@@ -905,6 +932,8 @@ export function armour(M: Mats, A: ArmsMats, mail?: Material): Node {
       const size = 0.115 - k * 0.012, out = 0.17 + k * 0.03, tilt = 0.55 + k * 0.25;
       const y = restsOn(chest, 0.72, size, PAULDRON_DEEP, out, tilt);
       put(g, shell(size, size * 0.6).scale(1, 1, PAULDRON_DEEP), plate, V(side * out, y, 0), [0, 0, -side * tilt]);
+      const trim = shapes.torus(size, .0045, 4, 18).rotateX(Math.PI / 2).scale(1, 1, PAULDRON_DEEP);
+      put(g, trim, M.brass, V(side * out, y, 0), [0, 0, -side * tilt]);
     }
   }
   helm(g, M, A, 1.5);
@@ -981,6 +1010,13 @@ function helm(g: Node, M: Mats, A: ArmsMats, head: number): void {
   };
   // (the eye slits: a dark band each side of the ridge, a lip of plate over each, the brow band above them)
   const sight = head + 0.035;
+  put(g, shapes.box(.012, .188, .008), M.brass, V(0, head - .014, .139));
+  put(g, shapes.torus(.118, .004, 4, 28).rotateX(Math.PI / 2).scale(.92, 1, 1.04), M.brass, V(0, head - .115, 0));
+  for (const side of [-1, 1]) {
+    for (const angle of [.2, .59, .98, 1.37]) {
+      put(g, nailHead(.006), M.brass, onIt(side * angle, head + .092, -.002), [0, side * angle, 0]);
+    }
+  }
   for (const side of [-1, 1]) {
     const slit = shapes.cylinder(0.1225, 0.1225, 0.012, 10, 1, true, side > 0 ? 0.27 : -0.95, 0.68).scale(0.92, 1, 1.04);
     put(g, slit, M.dark, V(0, sight, 0));
@@ -996,7 +1032,7 @@ function helm(g: Node, M: Mats, A: ArmsMats, head: number): void {
   // (rivets round its foot, and along the crown's seam)
   for (let k = 0; k < 14; k++) {
     const angle = (k / 14) * Math.PI * 2 + 0.11;
-    put(g, nailHead(0.0042), A.plate, onIt(angle, head - 0.1, 0.001), [0, angle, 0]);
+    put(g, nailHead(0.0042), M.brass, onIt(angle, head - 0.1, -0.002), [0, angle, 0]);
   }
   put(g, shapes.torus(0.1, 0.004, 5, 28).rotateX(Math.PI / 2).scale(0.92, 1, 1.04), A.plate, V(0, head + 0.15, 0));
   put(g, shapes.torus(0.012, 0.0035, 5, 12), M.brass, V(0, head + 0.188, 0));

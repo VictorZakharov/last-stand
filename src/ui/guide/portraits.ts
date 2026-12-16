@@ -38,9 +38,8 @@ import { FOLK, folkStaged, isFolk, type FolkId } from './folkPortraits';
 import type { DecorId } from '../../data/decor';
 import { curioPiece } from '../../world/homeDecor';
 import { isDesign, type Design } from '../../data/joinery';
-import { furnitureNode } from '../../world/furniture';
-import { furnishing, type FurnitureId } from '../../data/furniture';
-import { showroomPiece } from '../../world/joinery';
+import type { FurnitureId } from '../../data/furniture';
+import { furnitureModel, furnitureView } from '../furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
 
@@ -461,11 +460,18 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     yield;
     root = model.root;
     // Furniture elevations face the buyer. Oblique lighting still reveals the relief.
-    const furniture = isCurio(next) && isDesign(next.slice('curio:'.length));
-    ({ scene, camera } = piece(`${next}: staged and framed`, () => staged(model, furniture ? 0 : undefined)));
+    const id = furnitureId(next);
+    ({ scene, camera } = piece(`${next}: staged and framed`, () => id ? furnitureView(id, root) : staged(model)));
   }
   yield* handedOver(next, root);
-  return { id: next, root, scene, camera, speech, fov: camera.fov, center: !isFolk(next), tries: 0 };
+  return { id: next, root, scene, camera, speech, fov: camera.fov, center: !isFolk(next) && !furnitureId(next), tries: 0 };
+}
+
+function furnitureId(id: Who): FurnitureId | undefined {
+  if (!isCurio(id)) return;
+  const key = id.slice('curio:'.length);
+  if (key.startsWith('home-')) return key.slice(5) as FurnitureId;
+  return isDesign(key) ? key : undefined;
 }
 
 /** `root`'s meshes handed to the engine ahead of the picture's draw (their geometry, materials and pipelines), a
@@ -524,22 +530,8 @@ type Shown = Pick<Model, 'root' | 'animate'>;
  *  pieces, holding his class's starting gear. */
 function* modelOf(id: Who): Generator<void, Shown, undefined> {
   if (isCurio(id)) {
-    // Only copy the model for the original household pieces. Portrait cleanup
-    // disposes geometry, so it must never own the room's live buffers.
-    if (id.startsWith('curio:home-')) {
-      const key = id.slice('curio:home-'.length) as FurnitureId;
-      const root = furnitureNode(key).clone();
-      root.visible = true;
-      root.position.set(0, 0, 0);
-      root.rotation.set(furnishing(key).rug ? 1.2 : .12, 0, 0);
-      root.traverse(node => {
-        const mesh = node as Mesh;
-        if (mesh.isMesh) mesh.geometry = mesh.geometry.clone();
-      });
-      return { root, animate: () => undefined };
-    }
-    const key = id.slice('curio:'.length) as DecorId | Design;
-    const root = isDesign(key) ? showroomPiece(key) : curioPiece(key);
+    const furniture = furnitureId(id);
+    const root = furniture ? furnitureModel(furniture) : curioPiece(id.slice('curio:'.length) as DecorId);
     if (!root) throw new Error(`no house of records built to build the ${id} with`);
     return { root, animate: () => undefined };
   }

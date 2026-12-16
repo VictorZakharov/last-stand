@@ -1,5 +1,6 @@
 // Buy at Odo's counter, collect at the Homestead and use the home editor.
 import { drawnAt } from '../../../../src/ui/kit/press';
+import { showFurnitureList } from '../../../../src/ui/screens/decor/decor';
 import { measureBody, wristAngles } from '../../../../src/entities/models/anatomy';
 import { recitalClock, spinetScore } from '../../../../src/game/recital';
 import { CLASS_IDS, CLASSES } from '../../../../src/data/classes/index';
@@ -536,6 +537,44 @@ async function turnPreview(lab: Lab, frames: number) {
   else await lab.mouseUp(at);
 }
 
+// 1152x660 is the short shop detail check. Include the actual purchase
+// preview, then look at the floor display under the shop's own lights.
+async function shopDetails(lab: Lab) {
+  const now = shopNow();
+  try {
+    for (let i = 0; i < 10 && !furnitureLot(shopDay()).includes('telescope'); i++) {
+      holdShopClock(shopNow() + RESTOCK_EVERY);
+    }
+    showFurnitureList();
+    await lab.step(6);
+    await lab.clickOn(el('.db-card img[data-curio=telescope]').closest('button')!);
+    await previewFrame(lab);
+    await lab.step(6);
+    pictures.push(await lab.screen('star-finder'));
+    await lab.press('Escape');
+    await lab.step(6);
+    if (!el('#merchant').classList.contains('hidden')) await lab.press('Escape');
+    await lab.step(6);
+    const room = G.arena.rooms.merchant.group;
+    const suit = room.getObjectByName('armour stand');
+    if (!suit) throw new Error('Missing armour display in the shop');
+    const look = suit.localToWorld(new Vec3(0, 1.17, 0));
+    const pos = suit.localToWorld(new Vec3(.45, 1.44, 1.94));
+    stageCamera({ pos, look, fov: 36 }, true);
+    await lab.step(8);
+    pictures.push(await lab.screen('shop-armour'));
+    stageCamera(null, true);
+    await goInto(lab, 'home');
+    writeHome({ telescope: { x: .05, z: 6.75, turn: 0 } });
+    stageCamera({ pos: new Vec3(2.37, 1.78, 9.24), look: new Vec3(.05, .91, 6.75), fov: 35 }, true);
+    await lab.step(8);
+    pictures.push(await lab.screen('star-finder-home'));
+  } finally {
+    holdShopClock(now);
+    stageCamera(null, true);
+  }
+}
+
 async function workshop(lab: Lab) {
   await lab.press('Escape');
   await lab.step(6);
@@ -762,6 +801,10 @@ const STATE: Steps = {
         fail('Homestead cases, footprint and pickup did not agree');
     };
     try {
+      if (innerWidth === 1152 && innerHeight === 660) {
+        await shopDetails(lab);
+        return found;
+      }
       if (innerWidth === 1152 && innerHeight === 672) {
         await fragileDelivery(lab);
         return found;

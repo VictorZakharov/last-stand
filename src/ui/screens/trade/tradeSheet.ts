@@ -7,6 +7,7 @@
 import { CONTROLS, SHORT, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { HELP_TEXT } from '../../helpTextSheet';
+import { curioPicture } from '../../curioPictureSheet';
 import { drawModal, finger, windowShare } from '../../modalSheet';
 import { INK, INK_DIM, FRAME, alpha, mix } from '../../kit/theme';
 import { Panel, LAYERS, layer } from '../../kit/panel';
@@ -56,6 +57,11 @@ const WINDOW: Sheet = [
     margin: [0, 0, SHORT() ? 2 : 4, 0] }),
   text: () => ({ face: 'display', weight: 700, size: 12, spacing: 2, upper: true, color: accent(), align: 'start' }) },
   { at: '.tr-h > span:first-child', box: { minWidth: 0, overflow: 'hidden', shrink: 1 }, text: { whole: true } },
+  { at: '.tr-stash-side .tr-h', box: { gap: 6, justify: 'start' } },
+  { at: '.tr-h .btn', box: () => ({ minWidth: 0, minHeight: TOUCH() ? finger(40) : 28, padding: [3, 9] }),
+    text: { size: 13, spacing: 0, face: 'body', upper: false } },
+  { at: '.tr-h .btn[aria-pressed=true]', look: { fill: '#49351e', border: '#efc378' }, text: { color: '#ffe7b0' } },
+  { at: '.tr-stash-side .tr-count', box: { margin: [0, 0, 0, 'auto'] } },
   { at: '.tr-count', box: { shrink: 0 },
     text: { face: 'body', weight: 400, size: 12, spacing: 0, upper: false, color: INK_DIM, whole: true } },
   // the grids of squares
@@ -81,6 +87,9 @@ const WINDOW: Sheet = [
     return [side, side];
   } },
   { at: '.tr-item.dim', look: { opacity: 0.35 } },
+  { at: '.tr-furniture', box: { width: '100%', height: '100%' }, paint: curioPicture },
+  { at: '.tr-furniture img', box: { display: 'none' } },
+  { at: '.tr-none', box: { width: '100%', padding: 10 }, text: { size: 14, align: 'center', color: INK_DIM } },
   { at: '.tr-empty', hits: false, look: { opacity: 0.5 } },
   // the accepts, the line, the buttons
   { at: '.tr-ok', box: () => ({ margin: [SHORT() ? 2 : 4, 0, 0, 0] }),

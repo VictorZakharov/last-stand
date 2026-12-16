@@ -50,6 +50,7 @@ const PARTS = [
   'stag-1:the Stag of Ash lane, run, fire, gore, crash, antler gore, stamp, kick, breath, burning wood, toss and embers, enemy fx (entities/bosses/stag.ts)',
   'tavern-1: the tavern\'s keeper and mugs, ctl tv (the host\'s ledger and keeper) and tv? (a guest\'s asks) (world/tavernKeeper.ts)',
   'tavern-talk-1: a guest\'s talk with the keeper opened, tv? a talk, which calls him to the bar (world/tavernKeeper.ts)',
+  'trade-furniture-1: tro can carry stored furniture designs alongside gear (net/trade.ts)',
   'training-grounds-2: the ghost\'s options ride the lobby, the start and the welcome (session training, wave and opts) and the host\'s wave (re)starts with the wave, ctl treset (game/run.ts)',
   'trials-1: the stone chamber under the ruins, a house of ROOM_IDS, so StateMsg rm counts it (data/houses/trials.ts)',
   'trials-deep-1: the Guardian\'s Deep where the Trial is fought, a house of ROOM_IDS after the chamber (data/houses/trialsDeep.ts)',

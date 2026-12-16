@@ -443,24 +443,26 @@ function render(clear = true): void {
   if (chosen && !owned.has(chosen)) chosen = null;
   if (chosenFrom && shown.get(chosenFrom) !== chosen) chosenFrom = null;
   if (clear) $('#curios .cu-said').textContent = '';
-  $('#curios .cu-count').textContent = `On display ${shown.size} of ${DISPLAY_MOST}`;
-  drawRoom();
-  showMarkers(shown);
   const pieces = DECOR_IDS.filter((id) => owned.has(id));
+  const empty = pieces.length === 0;
+  $('#curios .cu-box').classList.toggle('uncollected', empty);
+  $('#curios .cu-welcome').classList.toggle('hidden', !empty);
+  for (const sel of ['.cu-auto', '.cu-cols', '.cu-store', '.cu-said']) {
+    $('#curios ' + sel).classList.toggle('hidden', empty);
+  }
+  $('#curios .cu-count').textContent = empty ? '' : `${shown.size} / ${DISPLAY_MOST} on display`;
+  if (!empty) {
+    drawRoom();
+    showMarkers(shown);
+  }
   const list = $('#curios .cu-pieces');
   list.replaceChildren(...pieces.map((id) => card(id, spotOf.get(id), pieces, copies.get(id) ?? 1, shownCopies(shown, id))));
   showTicks(pieces);
-  if (!pieces.length) {
-    const none = document.createElement('p');
-    none.className = 'cu-none';
-    none.textContent = 'You own no curios yet: Odo sells them in his shop.';
-    list.append(none);
-  }
   // (the step to take now lit: the curios' till one is chosen, then the room's)
   for (const sel of ['.cu-col-pieces', '.cu-head-pieces']) $(`#curios ${sel}`).classList.toggle('now', !chosen);
   for (const sel of ['.cu-col-spots', '.cu-head-spots']) $(`#curios ${sel}`).classList.toggle('now', !!chosen);
   $('#curios .cu-hint').textContent = chosen ? `Placing ${curioNamed(chosen)}`
-    : input.touchMode ? 'Choose a curio first' : 'Or drag a curio onto one';
+    : input.touchMode ? 'Choose a curio first' : 'Drag a curio to a spot below';
   sayMoreBelow();
   const store = $<HTMLButtonElement>('#curios .cu-store');
   store.disabled = !chosen || !spotOf.has(chosen);

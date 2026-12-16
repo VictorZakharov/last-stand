@@ -8,6 +8,8 @@
         <i class="ar-emblem"></i><span class="ar-heading">Furniture</span>
         <button data-action="finish">Finishes</button>
       </div>
+      <button data-action="deliveries" class="hidden" aria-expanded="false" aria-controls="ar-orders"></button>
+      <div class="ar-orders hidden" id="ar-orders"></div>
       <div class="ar-finishes hidden">
         <button data-action="floor"></button>
         <button data-action="walls"></button>
@@ -25,7 +27,7 @@
           <button data-action="placed">In room</button>
         </div>
         <div class="ar-stored" aria-label="Furniture"></div>
-        <span class="ar-empty">Collect furniture from Odo or put a piece away to see it here.</span>
+        <span class="ar-empty">Unpack a delivery at home or put a piece away to see it here.</span>
         <div class="ar-pages">
           <button data-action="previous" aria-label="Previous page"><i></i></button>
           <span class="ar-count"></span>

@@ -7,6 +7,9 @@ import { dialog } from '../../dialogs';
 import { G } from '../../../state';
 import { RUN, TRADE } from '../../../data/balance';
 import { byValue, rarityOf } from '../../../loot/items';
+import { CATALOGUE } from '../../../data/joinery';
+import { storedFurniture, type FurnitureOffer, type Offer } from '../../../loot/furnitureTrade';
+import { picture } from '../../curioPicture';
 import { offerProblem, stakeLocked, tradeLocked, usableBy } from '../../../loot/trade';
 import {
   answerTrade, cancelTrade, onTradeChange, onTradeMade, setAccept, toggleOffer, tradeNote, tradeView, type TradeView,
@@ -18,7 +21,6 @@ import { nameOf } from '../../coop';
 import { markNew, renderMenu } from '../../menus';
 import { sfx } from '../../../core/audio';
 import { cachedId, idOpen } from '../../domCache';
-import type { Item } from '../../../types';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -31,7 +33,10 @@ export const tradeOpen = (): boolean => idOpen('trade');
 // (it takes its own Escape first, main.ts: a trade is cancelled, never put away with the rest)
 dialog({ open: () => tradeOpen() });
 
+let furniture = false;
 function initTrade(): void {
+  $('#trade-gear').onclick = () => { furniture = false; renderTrade(); };
+  $('#trade-furniture').onclick = () => { furniture = true; renderTrade(); };
   onTradeChange(renderTrade);
   // (the inventory drawn again with what the trade gave marked new, as an item picked up off the floor is)
   onTradeMade((got) => {
@@ -69,6 +74,7 @@ function renderTrade(): void {
   const open = v?.phase === 'open';
   const box = $('#trade');
   if (!open) {
+    furniture = false;
     if (!box.classList.contains('hidden')) hideTooltip();
     box.classList.add('hidden');
   } else {
@@ -104,9 +110,10 @@ function renderWindow(v: TradeView): void {
   $('#trade-mine-count').textContent = `${v.mine.length}/${TRADE.most}`;
   $('#trade-their-count').textContent = `${v.theirs.length}/${TRADE.most}`;
   fill($('#trade-mine'), v.mine.map((it) => cell(it, {
-    tip: itemTooltip(it), verb: 'Take it out of your offer', pick: () => toggleOffer(it.id),
+    tip: 'design' in it ? furnitureTip(it) : itemTooltip(it), verb: 'Take it out of your offer', pick: () => toggleOffer(it.id),
   })), TRADE.most);
   fill($('#trade-theirs'), v.theirs.map((it) => {
+    if ('design' in it) return cell(it, { tip: furnitureTip(it), foot: 'Goes straight to your furniture storage' });
     const mine = usableBy(it, G.profile.classId);
     return cell(it, {
       tip: mine ? itemTooltip(it) : () => itemTooltipHTML(it),
@@ -116,7 +123,12 @@ function renderWindow(v: TradeView): void {
   // our inventory, best first, less what's in the offer
   const inOffer = new Set(v.mine.map((it) => it.id));
   const full = v.mine.length >= TRADE.most;
-  const stash = G.profile.inventory.filter((it) => !inOffer.has(it.id)).sort(byValue).map((it) => {
+  $('#trade-gear').setAttribute('aria-pressed', String(!furniture));
+  $('#trade-furniture').setAttribute('aria-pressed', String(furniture));
+  const stash = furniture ? storedFurniture(G.profile).filter(it => !inOffer.has(it.id)).map(it => cell(it, {
+    tip: furnitureTip(it), verb: 'Offer to ' + esc(partner), dim: full,
+    foot: full ? 'Your offer is full' : undefined, pick: full ? undefined : () => toggleOffer(it.id),
+  })) : G.profile.inventory.filter((it) => !inOffer.has(it.id)).sort(byValue).map((it) => {
     const why = stakeLocked.has(it.id) ? 'Staked on a game of chess' : tradeLocked.has(it.id) ? 'Held for the trade until the host has settled it'
       : offerProblem(it, partnerClass) ?? (full ? `An offer holds ${TRADE.most} items at most` : null);
     return cell(it, {
@@ -125,7 +137,13 @@ function renderWindow(v: TradeView): void {
     });
   });
   fill($('#trade-stash'), stash, 0);
-  $('#trade-stash-count').textContent = `${G.profile.inventory.length}/${RUN.stores.inventory}`;
+  if (furniture && !stash.length) {
+    const empty = document.createElement('span');
+    empty.className = 'tr-none';
+    empty.textContent = 'No more furniture to offer. Put a piece from Odo in storage first.';
+    $('#trade-stash').append(empty);
+  }
+  $('#trade-stash-count').textContent = furniture ? stash.length + ' stored' : `${G.profile.inventory.length}/${RUN.stores.inventory}`;
   $('#trade-mine-ok').classList.toggle('on', v.accepted);
   $('#trade-their-ok').classList.toggle('on', v.theirAccept);
   $('#trade-mine-ok').textContent = v.accepted ? '✓ You accept' : 'You have not accepted';
@@ -160,14 +178,25 @@ const actFoot = (verb: string): string =>
 
 /** An item's square: its icon in its rarity's colour, its tooltip (its foot: why it can't be picked, or how it is),
  *  and what picking it does (none: nothing). */
-function cell(it: Item, o: { tip: () => TooltipContent; foot?: string; verb?: string; pick?: () => void; dim?: boolean }): HTMLElement {
+function furnitureTip(it: FurnitureOffer): () => TooltipContent {
+  const entry = CATALOGUE[it.design];
+  return () => ({ html: '<b>' + esc(entry.name) + '</b><br>Furniture · ' + esc(entry.line), color: rarityOf(entry.cost[1]).color });
+}
+
+function cell(it: Offer, o: { tip: () => TooltipContent; foot?: string; verb?: string; pick?: () => void; dim?: boolean }): HTMLElement {
   const d = document.createElement('div');
-  const color = rarityOf(it.rarity).color;
+  const color = rarityOf('design' in it ? CATALOGUE[it.design].cost[1] : it.rarity).color;
   d.className = 'sitem tr-item' + (o.dim ? ' dim' : '');
   d.style.setProperty('--c', color);
   d.style.color = color;
   d.dataset.id = it.id;
-  d.innerHTML = itemIconSVG(it);
+  if ('design' in it) {
+    const art = document.createElement('span');
+    art.className = 'tr-furniture';
+    d.setAttribute('aria-label', it.name);
+    d.append(art);
+    picture(art, it.design);
+  } else d.innerHTML = itemIconSVG(it);
   bindTooltip(d, () => ({ ...o.tip(), foot: o.foot ?? (o.pick && o.verb ? actFoot(o.verb) : undefined) }));
   d.onclick = () => {
     // (touch: the tap pinned its tooltip, bindTooltip's, with the button that picks it)

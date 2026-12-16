@@ -9,6 +9,7 @@ import { G } from '../../../state';
 import { standsAloft } from '../../../world/ground';
 import { furnitureNode, poseFurniture, unpackFurniture } from '../../../world/furniture';
 import { homeDecor } from '../../../world/homeDecor';
+import { blendLoft } from '../../../world/homeLoft';
 
 /** The normal room fog is tuned to a hero's view. A portrait camera can be over 40 m away.
  *  Restore it and the room's ordinary lighting when the player takes the camera back. */
@@ -26,6 +27,7 @@ export function stageHouse(): () => void {
     scene.fog = fog;
     if (room.group.visible) scene.environmentIntensity = environmentIntensity;
     room.arranging = undefined;
+    blendLoft(0);
     AHEAD.propsRev++;
   };
 }
@@ -34,12 +36,23 @@ export const upstairs = () => G.arena.rooms.home.arranging === 'loft';
 
 // Interpolate the orbit around the floor, not the camera's world height. The ordinary
 // room flight changes height first and briefly looks past the house on a portrait screen.
-interface View { look: Vec3; pitch: number; yaw: number; distance: number; fov: number }
+interface View { look: Vec3; pitch: number; yaw: number; distance: number; fov: number; loft: number }
 let view: View | null = null;
 let glide: { from: View; to: View; elapsed: number } | null = null;
 export const crossingFloors = () => !!glide;
 
 function pose(v: View) {
+  blendLoft(v.loft, () => {
+    const roots: Node[] = [];
+    for (const id of furnitureIds) {
+      const piece = furnitureNode(id);
+      if (!piece.userData.aloft || piece.userData.stored) continue;
+      roots.push(piece);
+      const curio = attached(id);
+      if (curio) roots.push(curio);
+    }
+    return roots;
+  });
   view = v;
   const { look, yaw, pitch, distance, fov } = v;
   const pos = new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -65,6 +78,7 @@ export function glideHouse(dt: number): void {
     pitch: mix(from.pitch, to.pitch),
     distance: from.distance * Math.pow(to.distance / from.distance, u),
     fov: mix(from.fov, to.fov),
+    loft: mix(from.loft, to.loft),
   });
 }
 
@@ -82,7 +96,7 @@ function houseView(angle: number): View {
     const across = Math.abs(z) * (x1 - x0) + Math.abs(x) * (z1 - z0);
     const depth = Math.abs(x) * (x1 - x0) + Math.abs(z) * (z1 - z0);
     const distance = 1.5 + Math.max((across + .8) * innerHeight / innerWidth, depth * 1.15 + 2) / .55;
-    return { look, yaw: angle, pitch: Math.asin(.8), distance, fov: 31 };
+    return { look, yaw: angle, pitch: Math.asin(.8), distance, fov: 31, loft: 1 };
   }
   const aspect = innerWidth / innerHeight, wide = aspect > 1.2;
   const yaw = angle - (wide ? Math.PI / 2 : 0), x = Math.sin(yaw), z = Math.cos(yaw);
@@ -94,7 +108,7 @@ function houseView(angle: number): View {
   const d = front * Math.cos(pitch) + Math.max((across + .35) / aspect,
     (front + .35) * Math.sin(pitch) * (innerHeight < 500 ? 1.47 : 1.27)) / Math.tan(fov * Math.PI / 360);
   const look = new Vec3(0, 0, floor.z0 + half);
-  return { look, yaw, pitch, distance: d, fov };
+  return { look, yaw, pitch, distance: d, fov, loft: 0 };
 }
 
 function attached(id: FurnitureId) {

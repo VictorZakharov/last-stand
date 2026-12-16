@@ -8,6 +8,7 @@ import { roomHere, writeHome } from '../../../game/rooms';
 import { closedFrom } from '../../../game/village';
 import { furnitureOf, keepFurniture, ordersOf } from '../../../loot/decor';
 import { saveSlot } from '../../../loot/saveSlots';
+import { tradeLocked } from '../../../loot/trade';
 import { G } from '../../../state';
 import { furnitureNode } from '../../../world/furniture';
 import { AHEAD } from '../../../engine/pipelinesAside';
@@ -17,7 +18,9 @@ import { forgetRoomShot } from '../../roomShot';
 import { screen } from '../../screenKit';
 import { markWhileShown } from '../../shownMark';
 import { reducedMotion } from '../../kit/motion';
-import { shelfCard } from './shelf';
+import { shelfCard, stepShelf, stopShelf } from './shelf';
+import { showGrid, SNAP } from './grid';
+import { deliveries, deliveryTick } from './deliveries';
 import { drawArrange, pageSize } from './arrangeSheet';
 import { carry, crossingFloors, frameHouse, glideHouse, hit, metres, stageHouse, upstairs } from './plan';
 
@@ -57,6 +60,7 @@ export function arrangeHome(): void {
   G.player.walkTo = null;
   history.push(furnitureOf(G.profile));
   orders = ordersOf(G.profile);
+  deliveries(orders);
   showFinishes(false);
   angle = 0;
   leaveView = stageHouse();
@@ -76,6 +80,8 @@ function close(save = false): void {
   if (!arranging()) return;
   release();
   outline(null);
+  showGrid(false);
+  stopShelf();
   leaveView();
   if (allowed()) {
     if (save && slot === saveSlot()) keepFurniture(G.profile, layout());
@@ -132,7 +138,7 @@ function refresh(): void {
   for (const id of furnitureIds) {
     const owned = !isDesign(id) || orders[id] === 0;
     const p = position(layout(), id);
-    const available = owned && !!p.stored && (!upstairs() || fitsLoft(id));
+    const available = owned && !!p.stored && !tradeLocked.has('furniture:' + id) && (!upstairs() || fitsLoft(id));
     const standing = owned && !p.stored && !!p.loft === upstairs();
     if (available) stored++;
     if (standing) placed++;
@@ -167,6 +173,7 @@ function refresh(): void {
   button('redo').disabled = step === history.length - 1;
   button('snap').textContent = snap ? 'Grid on' : 'Grid off';
   button('snap').setAttribute('aria-pressed', String(snap));
+  showGrid(snap, upstairs());
   paint();
 }
 
@@ -246,7 +253,7 @@ function turnFrame(dt: number) {
 }
 
 function aim(x: number, z: number): void {
-  const round = (v: number) => snap ? Math.round(v * 4) / 4 : Math.round(v * 100) / 100;
+  const round = (v: number) => snap ? Math.round(v / SNAP) * SNAP : Math.round(v * 100) / 100;
   const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
   if (selected === 'chess' && !p.turn) {
     const nook = furnishing('chess');
@@ -381,7 +388,7 @@ screen({
       place();
     };
     floor.onpointercancel = () => { if (arranging()) select(null); };
-    addEventListener('blur', () => { pointer = hover = null; if (drag || orbit) select(null); });
+    addEventListener('blur', () => { stopShelf(); pointer = hover = null; if (drag || orbit) select(null); });
     addEventListener('resize', () => { if (arranging()) { frameHouse(angle); refresh(); } });
     let nextWheel = 0;
     addEventListener('wheel', e => {
@@ -402,6 +409,8 @@ screen({
     if (!arranging()) return;
     if (!allowed() || saveSlot() !== slot) return close();
     turnFrame(G.dt);
+    stepShelf(G.dt);
+    if (!more().classList.contains('hidden')) deliveryTick();
     if (drag || orbit || placing() || crossingFloors() || !more().classList.contains('hidden')) {
       pointer = hover = null;
     } else if (pointer) {

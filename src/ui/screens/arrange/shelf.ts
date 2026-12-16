@@ -3,6 +3,9 @@ import { furnishing, type FurnitureId } from '../../../data/furniture';
 import { CATALOGUE, isDesign } from '../../../data/joinery';
 import { rarityOf } from '../../../loot/items';
 import { picture } from '../../curioPicture';
+import { furnitureKey } from '../../furnitureView';
+import { reducedMotion } from '../../kit/motion';
+import { shelfFrame, stepTurntable } from '../decor/turntable';
 import { curioPicture } from '../../curioPictureSheet';
 import type { Painted } from '../../kit/sheet';
 
@@ -21,7 +24,26 @@ export function shelfCard(button: HTMLButtonElement, id: FurnitureId, placed: bo
     cost.textContent = 'Cost  ·  ' + count + ' ' + tier + (count === 1 ? ' item' : ' items');
     cost.style.color = tier === 'epic' ? '#80c8ff' : rarityOf(tier).color;
   } else cost.textContent = 'Homestead';
-  picture(button.querySelector<HTMLElement>('.ar-art')!, bought ? id : `home-${id}`);
+  picture(button.querySelector<HTMLElement>('.ar-art')!, furnitureKey(id));
+  button.onpointerenter = () => { target = { button, id, time: 0 }; };
+  button.onpointerleave = () => { if (target?.button === button) stopShelf(); };
+  button.onpointercancel = button.onpointerleave;
+}
+
+let target: { button: HTMLElement; id: FurnitureId; time: number } | undefined;
+export function stopShelf() {
+  if (target) stepTurntable(undefined, target.button);
+  target = undefined;
+}
+
+export function stepShelf(dt: number) {
+  if (!target) return;
+  const { button, id } = target;
+  if (reducedMotion() || button.closest('.hidden')) return stopShelf();
+  // Don't build a model when the cursor only passes across the card.
+  target.time += dt;
+  const art = button.querySelector<HTMLElement>('.ar-art')!;
+  if (target.time >= .24 && art.querySelector('img')?.naturalWidth) stepTurntable(id, art, dt);
 }
 
 // Give the model a broad pool of warm light without stretching a square portrait.
@@ -29,8 +51,9 @@ export function shelfArt(el: Element, w: number, h: number): Painted | null {
   const image = el.querySelector('img');
   if (!image?.naturalWidth) return curioPicture(el, w, h);
   const native = image.dataset.curio?.startsWith('home-');
+  const frame = shelfFrame(el) ?? image;
   return {
-    key: 'shelf ' + image.src + w + 'x' + h,
+    key: 'shelf ' + image.src + w + 'x' + h + '-' + el.getAttribute('data-frame'),
     paint(c) {
       const wash = c.createRadialGradient(w / 2, h * .66, 0, w / 2, h * .58, w * .6);
       wash.addColorStop(0, '#704729');
@@ -57,12 +80,14 @@ export function shelfArt(el: Element, w: number, h: number): Painted | null {
       c.fillRect(0, h - 1, w, 1);
       c.restore();
       const size = Math.min(w, h);
-      c.drawImage(image, (w - size) / 2, 0, size, size);
+      c.drawImage(frame, (w - size) / 2, 0, size, size);
       if (native) {
         c.save();
+        // Recover solid wood in the two-backdrop matte before adding the bounce.
+        c.drawImage(frame, (w - size) / 2, 0, size, size);
         c.globalCompositeOperation = 'screen';
-        c.globalAlpha = .48;
-        c.drawImage(image, (w - size) / 2, 0, size, size);
+        c.globalAlpha = .66;
+        c.drawImage(frame, (w - size) / 2, 0, size, size);
         c.restore();
       }
     },

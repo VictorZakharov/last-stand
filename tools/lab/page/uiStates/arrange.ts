@@ -6,6 +6,8 @@ import { writeHome } from '../../../../src/game/rooms';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
+import { holdShopClock } from '../../../../src/game/decorShop';
+import { loftThinned } from '../../../../src/world/homeLoft';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { AHEAD } from '../../../../src/engine/pipelinesAside';
 import { furnitureNode, placedSpot } from '../../../../src/world/furniture';
@@ -42,6 +44,47 @@ const STATE: Steps = {
     };
     const found = await screenShown('arrange', { ...controls, least: 5 }, canary, lab);
     if (canary || found.problems.length) return found;
+    const grid = () => G.scene.getObjectByName('Homestead snap grid');
+    if (!grid() || grid()!.position.y > .02) found.problems.push('Missing ground grid');
+    await lab.clickOn(item('more'));
+    await lab.clickOn(item('snap'));
+    if (grid()) found.problems.push('Grid stayed visible with snapping off');
+    await lab.clickOn(item('more'));
+    await lab.step(3);
+    pictures.push(await lab.screen('grid-off'));
+    await lab.clickOn(item('more'));
+    await lab.clickOn(item('snap'));
+    if (innerWidth === 1152 && innerHeight === 648) {
+      await lab.reduceMotion(false);
+      await lab.clickOn(item('placed'));
+      await lab.clickOn(item('next'));
+      const art = item('drawers').querySelector<HTMLElement>('.ar-art')!;
+      const drawing = lab.drawing;
+      lab.drawing = true;
+      const cards = [...document.querySelectorAll('.ar-piece:not(.hidden)')];
+      for (let i = 0; i < 120 && !cards.every(card => card.querySelector('img')?.naturalWidth); i++) {
+        await lab.step(2);
+        await window.__labClock.realFrame();
+      }
+      await lab.step(5);
+      pictures.push(await lab.screen('shelf-front'));
+      const bounds = boxOf(item('drawers'));
+      await lab.mouseTo({ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 3 });
+      for (let i = 0; i < 36; i++) {
+        await lab.step(3);
+        await window.__labClock.realFrame();
+      }
+      if (!(Number(art?.dataset.frame) > 1)) found.problems.push('Hover did not turn the drawers');
+      pictures.push(await lab.screen('shelf-turn'));
+      await lab.mouseTo({ x: innerWidth / 2, y: innerHeight / 2 });
+      await lab.step(3);
+      if (art?.dataset.frame) found.problems.push('Turntable kept drawing on leave');
+      lab.drawing = drawing;
+      await lab.reduceMotion(true);
+    }
+    await lab.clickOn(item('more'));
+    await lab.step(4);
+    pictures.push(await lab.screen('grid-on'));
     if (boxOf(item('rotate')).width || boxOf(item('undo')).width || status()) {
       found.problems.push('Idle controls showed a selection, hint or empty undo');
     }
@@ -143,11 +186,13 @@ const STATE: Steps = {
     await lab.clickOn(item('cancel'));
     await lab.step(3);
     if (hud.classList.contains('arranging')) found.problems.push('Cancel kept the touch HUD hidden');
+    if (grid()) found.problems.push('Cancel left a placement grid');
     if (table().at[1] !== before[1] || furnitureNode('reading').position.z !== 0) found.problems.push('Cancel kept a draft');
     await lab.press('KeyH');
     await lab.step(4);
     if (boxOf(item('save')).width < 1) found.problems.push('H did not reopen the editor');
     const original = G.profile.furniture;
+    const initialOrders = G.profile.furnitureOrders;
     try {
       await lab.click(aim(4.34, -2.3));
       await lab.clickOn(item('more'));
@@ -173,6 +218,9 @@ const STATE: Steps = {
       await lab.clickOn(item('loft'));
       await lab.step(14);
       const mid = G.camera.position.clone();
+      const blend = loftThinned().kind?.whole.value;
+      if (!blend || blend >= .59) found.problems.push('Loft did not fade during the glide');
+      pictures.push(await lab.screen('arrange-fading'));
       await lab.tap(aim(1, -2.75, 2.4));
       if (furnitureNode('stool').position.y) found.problems.push('Placed the stool during the camera move');
       await lab.step(35);
@@ -183,6 +231,7 @@ const STATE: Steps = {
       await lab.step(4);
       if (furnitureNode('stool').position.y !== 2.4) found.problems.push('Reading stool stayed below: ' + status());
       pictures.push(await lab.screen('arrange-loft'));
+      if (Math.abs((grid()?.position.y ?? 0) - 2.4) > .02) found.problems.push('Grid missed the loft');
       const stand = HOUSE_OBJECTS.find(o => o.id === 'curioSpot-loft-stand')!;
       await lab.click(aim(4.2, -2.05, 2.98));
       await lab.step(3);
@@ -206,6 +255,24 @@ const STATE: Steps = {
       await lab.step(4);
       const kept = readLayout(peekProfile(G.profile.classId, saveSlot())?.furniture?.layout);
       if (!kept?.bedside?.loft || !kept.stool?.loft || !kept.drawers?.stored) found.problems.push('Save lost the upper floor');
+      if (innerWidth === 1152 && innerHeight === 648) {
+        const now = Date.now();
+        holdShopClock(now);
+        G.profile.furnitureOrders = { trestle: now - 10, wing: now + 61500, telescope: now + 220000 };
+        await lab.press('KeyH');
+        await lab.step(4);
+        await lab.clickOn(item('more'));
+        await lab.clickOn(item('deliveries'));
+        await lab.step(5);
+        const times = () => [...document.querySelectorAll('.ar-orders b')].map(b => b.textContent).join(',');
+        if (times() !== 'Ready,1:02,3:40') found.problems.push('Delivery list ' + times());
+        pictures.push(await lab.screen('orders'));
+        holdShopClock(now + 62000);
+        await lab.step(4);
+        if (times() !== 'Ready,Ready,2:38') found.problems.push('Delivery update ' + times());
+        await lab.clickOn(item('cancel'));
+        holdShopClock(null);
+      }
       await lab.press('KeyH');
       await lab.step(4);
       // As in the catalogue, a square screen also records the review pictures. Two seconds
@@ -221,6 +288,8 @@ const STATE: Steps = {
       }
     } finally {
       G.profile.furniture = original;
+      G.profile.furnitureOrders = initialOrders;
+      holdShopClock(null);
       saveProfile(G.profile);
       writeHome();
     }

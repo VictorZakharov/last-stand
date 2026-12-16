@@ -19,7 +19,9 @@ import { G } from '../state';
 import { RUN, TRADE } from '../data/balance';
 import { saveProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
-import { applySwap, cleanOffer, offerProblem, swapProblem, tradeLocked } from '../loot/trade';
+import { offerProblem, tradeLocked } from '../loot/trade';
+import { exchangeFurniture } from '../loot/decor';
+import { furnitureOffer, offeredDesign, readOffers, splitTrade, storedFurniture, type Offer } from '../loot/furnitureTrade';
 import { keepOverInventory } from '../loot/stores';
 import { ilvlReached, legalFrom } from '../loot/legal';
 import { LEGAL } from '../data/legal';
@@ -46,7 +48,7 @@ export interface TradeNet {
 
 /** An accept as we sent it: what we give (ids of our inventory) and get (their offer's items), for which revisions of
  *  our offer and theirs, and the profile and save slot it was made on. */
-interface Accept { give: string[]; get: Item[]; giveRev: number; getRev: number; profile: Profile; slot: number }
+interface Accept { give: string[]; get: Offer[]; giveRev: number; getRev: number; profile: Profile; slot: number }
 
 /** The trade this game is in: with whom, where it stands, both offers and both accepts. */
 interface Trade {
@@ -62,7 +64,7 @@ interface Trade {
   mine: string[];
   mineRev: number;
   /** their offer as it came, and its revision */
-  theirs: Item[];
+  theirs: Offer[];
   theirsRev: number;
   /** whether we accept the offers as they stand, and whether they said they do (for these revisions) */
   accepted: boolean;
@@ -73,8 +75,8 @@ interface Trade {
 export interface TradeView {
   phase: Trade['phase'];
   partner: Player | null;
-  mine: Item[];
-  theirs: Item[];
+  mine: Offer[];
+  theirs: Offer[];
   accepted: boolean;
   theirAccept: boolean;
   /** why our Accept can't be pressed (null: it can) */
@@ -121,7 +123,10 @@ export function setTradeNet(n: TradeNet | null): void {
 export function tradeView(): TradeView | null {
   if (!trade || !net) return null;
   const p = G.profile;
-  const mine = trade.mine.map((id) => p.inventory.find((it) => it.id === id)).filter((it): it is Item => !!it);
+  const mine = trade.mine.map(id => {
+    const design = offeredDesign(id);
+    return design ? furnitureOffer(design) : p.inventory.find(it => it.id === id);
+  }).filter((it): it is Offer => !!it);
   return {
     phase: trade.phase, partner: net.partner(trade.with), mine, theirs: trade.theirs,
     accepted: trade.accepted, theirAccept: trade.theirAccept, problem: acceptProblem(),
@@ -163,6 +168,7 @@ export function askProblem(id: string): string | null {
   const spot = spotHere();
   if (!spot) return 'Only in the lobby or between waves';
   if (trade) return 'Already trading';
+  if (accepts.size) return 'Waiting for the last trade to settle';
   if (!net.partner(id)) return 'Not in the room';
   if (!partnerAt(id, spot)) return spot === 'lobby' ? 'In a run' : 'Not at the choice';
   return null;
@@ -192,8 +198,13 @@ export function toggleOffer(id: string): void {
   const i = trade.mine.indexOf(id);
   if (i >= 0) trade.mine.splice(i, 1);
   else {
-    const it = G.profile.inventory.find((s) => s.id === id);
-    if (!it || trade.mine.length >= TRADE.most || offerProblem(it, partnerClass())) return;
+    if (trade.mine.length >= TRADE.most) return;
+    if (offeredDesign(id)) {
+      if (!storedFurniture(G.profile).some(it => it.id === id)) return;
+    } else {
+      const it = G.profile.inventory.find((s) => s.id === id);
+      if (!it || offerProblem(it, partnerClass())) return;
+    }
     trade.mine.push(id);
   }
   trade.mineRev++;
@@ -291,11 +302,11 @@ export function tradeHeard(from: string, m: Record<string, unknown>): void {
       note = { text: m.busy ? 'They are busy: ask again in a moment.' : 'They declined the trade.', at: now(), done: false };
     }
   } else if (m.t === 'tro' && trade.phase === 'open') {
-    const items = cleanOffer(m.items);
+    const items = readOffers(m.items);
     if (!items || typeof m.rev !== 'number' || m.rev <= trade.theirsRev) return;
     // (cut down to what their play or ours could have made, as shown before it's accepted: loot/legal.ts, #1058)
     const ilvlMost = Math.max(ilvlReached(G.profile), net.best(from) + LEGAL.ilvlAhead);
-    for (const it of items) legalFrom(it, ilvlMost);
+    for (const it of items) if (!('design' in it)) legalFrom(it, ilvlMost);
     trade.theirs = items;
     trade.theirsRev = m.rev;
     resetAccepts();
@@ -400,13 +411,15 @@ function done(id: string, revs: unknown): void {
   const same = G.profile.classId === accept.profile.classId && saveSlot() === accept.slot;
   const p = same ? G.profile : accept.profile;
   if (!same) netLog(`trade ${id}: the hero changed under it`);
-  const added = applySwap(p, accept.give, accept.get);
+  const swap = splitTrade(accept.give, accept.get);
+  const added = swap.applyGear(p);
+  exchangeFurniture(p, accept.slot, swap.sending, swap.receiving, saveSlot() === accept.slot ? G.profile : undefined);
   // (more than the inventory holds, an item picked off the floor meanwhile: the newest of the trade into the stash,
   // over its size if need be; never on the floor, where it would run out)
   keepOverInventory(p, RUN.stores.inventory);
   saveProfile(p, accept.slot);
   lock();
-  const got = added.length, gave = accept.give.length;
+  const got = added.length + swap.receiving.length, gave = accept.give.length;
   note = { text: `Trade done: you gave ${gave} item${gave === 1 ? '' : 's'} and got ${got}.`, at: now(), done: true };
   if (same) for (const fn of madeListeners) fn(added);
   changed();
@@ -435,7 +448,10 @@ function endLocal(text: string): void {
 function lock(): void {
   tradeLocked.clear();
   for (const id of trade?.mine ?? []) tradeLocked.add(id);
-  for (const list of accepts.values()) for (const a of list) for (const id of a.give) tradeLocked.add(id);
+  for (const list of accepts.values()) for (const a of list) {
+    for (const id of a.give) tradeLocked.add(id);
+    for (const it of a.get) if ('design' in it) tradeLocked.add(it.id);
+  }
 }
 
 /** Both accepts off (an offer changed): ours told to the partner and the host. */
@@ -462,7 +478,7 @@ function toHost(m: Record<string, unknown>): void {
 function acceptProblem(): string | null {
   if (!trade || trade.phase !== 'open') return 'The trade is not open';
   if (!trade.mine.length && !trade.theirs.length) return 'Nothing offered yet';
-  return swapProblem(G.profile, trade.mine, trade.theirs);
+  return splitTrade(trade.mine, trade.theirs).problem(G.profile);
 }
 
 const partnerClass = (): string | null => (trade && net?.partner(trade.with)?.cls.id) ?? null;

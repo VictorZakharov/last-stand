@@ -28,9 +28,9 @@ const known = (id: string): id is DecorId => (DECOR_IDS as readonly string[]).in
 export const decorOf = (p: Profile): DecorId[] => (p.decor ?? []).filter((id): id is DecorId => known(id) && !DECOR[id].special);
 
 /** Every hero of the save slot in play: `current` (the hero played, freshest) and every other one as stored. */
-function slotHeroes(current: Profile): Profile[] {
+function slotHeroes(current: Profile, slot = saveSlot()): Profile[] {
   // (each other hero as stored is read once and kept till it's written: loot/savesKept.ts)
-  const others = CLASS_IDS.filter((id) => id !== current.classId).map((id) => peekProfile(id, saveSlot()));
+  const others = CLASS_IDS.filter((id) => id !== current.classId).map((id) => peekProfile(id, slot));
   return [current, ...others.filter((p): p is Profile => !!p)];
 }
 
@@ -328,7 +328,27 @@ export function ordersOf(current: Profile): Orders {
   return result;
 }
 
+// A hero may have ordered a piece that another collected. Remove both receipts
+// so the old order cannot reappear. The trade saves the accepting hero alongside
+// the gear. Never mutate another hero's cached read-only profile.
+export function exchangeFurniture(p: Profile, slot: number, give: Design[], get: Design[], live?: Profile): void {
+  if (!give.length && !get.length) return;
+  const changed = [...give, ...get];
+  for (const saved of slotHeroes(p, slot)) {
+    if (saved !== p && !changed.some(id => saved.furnitureOrders?.[id] !== undefined || saved.furniture?.layout[id])) continue;
+    const hero = saved === p ? p : saved.classId === live?.classId ? live : structuredClone(saved);
+    hero.furnitureOrders = { ...hero.furnitureOrders };
+    for (const id of changed) {
+      delete hero.furnitureOrders[id];
+      if (hero.furniture) delete hero.furniture.layout[id];
+    }
+    if (hero === p) for (const id of get) hero.furnitureOrders[id] = 0;
+    else saveProfile(hero, slot);
+  }
+}
+
 export function orderFurniture(p: Profile, id: Design, ids: readonly string[], now: number, day: number): boolean {
+  if (tradeLocked.has('furniture:' + id)) return false;
   if (!furnitureLot(day).includes(id)) return false;
   if (ordersOf(p)[id] !== undefined || !takePayment(p, CATALOGUE[id].price, ids)) return false;
   p.furnitureOrders = { ...p.furnitureOrders, [id]: now + DELIVERY_MS };

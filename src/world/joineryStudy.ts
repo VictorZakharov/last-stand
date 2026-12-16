@@ -161,7 +161,12 @@ export function telescope(g: Node, m: Paint) {
   for (let i = 0; i < 3; i++) {
     const end = group(g, 0, 0, 0);
     end.rotation.y = i * tau / 3 + .24;
-    for (const s of sides) bar(end, m.oak, .029, [s * .031, .04, .548], [s * .061, 1.085, .066]);
+    for (const s of sides) {
+      bar(end, m.oak, .029, [s * .031, .04, .548], [s * .061, 1.085, .066]);
+      bar(end, m.gilt, .004, [s * .033, .071, .566], [s * .06, 1.046, .116]);
+      for (const t of [.27, .86]) bead(end, m.bronze, s * .046, .059 + t * 1.045, .589 - .482 * t, .011);
+    }
+    bar(end, m.ebony, .028, [0, .041, .548], [0, .34, .412]);
     for (const t of [.041, .27, .86]) {
       const z = .548 - .482 * t;
       soft(end, m.brass, 0, .04 + t * 1.045, z, .133, .044, .086, .009).rotation.x = -.422;
@@ -174,6 +179,19 @@ export function telescope(g: Node, m: Paint) {
   drum(g, .069, .095, .181, 0, 1.131, 0, m.brass);
   drum(g, .117, .102, .029, 0, .426, 0, m.brass);
   disk(g, m.compass, 0, .456, 0, .106).rotation.x = -tau / 4;
+  rim(g, .456, .112, .005);
+  turned(g, m.ebony, 0, 1.117, 0, [[.098, 0], [.119, .029], [.099, .046], [.084, .052]]);
+  // The fork cups the brass pivot on each side of the tube.
+  for (const s of sides) {
+    cord(g, m.bronze, .024, [[0, 1.126, s * .069], [0, 1.166, s * .137], [0, 1.281, s * .144]]);
+    const pivot = group(g, 0, 1.281, s * .088);
+    pivot.rotation.x = s * tau / 4;
+    drum(pivot, .058, .064, .073, 0, 0, 0, m.brass, 32);
+    drum(pivot, .051, .051, .008, 0, .073, 0, m.ebony, 32);
+    rim(pivot, .08, .052, .005);
+    disk(pivot, m.compass, 0, .082, 0, .048).rotation.x = -tau / 4;
+    bead(pivot, m.gilt, 0, .085, 0, .013);
+  }
   const scope = group(g, 0, 1.281, 0);
   scope.rotation.z = -1.032;
   for (const [y, h, r, mat] of [[-.69, .092, .042, m.ebony], [-.6, .17, .052, m.brass], [-.44, .198, .074, m.bronze],
@@ -188,7 +206,29 @@ export function telescope(g: Node, m: Paint) {
   for (const y of [-.061, .193]) bar(sight, m.gilt, .009, [0, y, 0], [.1, y, 0]);
   drum(scope, .113, .113, .169, 0, .233, 0, m.inlay, 36);
   for (const y of [.228, .405]) rim(scope, y, .113, .007);
-  drum(scope, .11, .11, .01, 0, .597, 0, m.glass);
+  // Turned objective hood with a recessed blue-green lens and a fine sighting scale.
+  turned(scope, m.bronze, 0, .567, 0, [[.13, 0], [.139, .01], [.141, .063], [.147, .071],
+    [.146, .082], [.12, .082], [.115, .075], [.114, .035]]);
+  rim(scope, .644, .142, .006);
+  rim(scope, .623, .139, .003);
+  part(scope, sphere(.113, 32, 12), m.jade, 0, .606, 0).scale.y = .18;
+  part(scope, sphere(.111, 32, 12), m.pane, 0, .609, 0).scale.y = .19;
+  for (let i = 0; i < 36; i++) {
+    const a = tau * i / 36;
+    const tick = group(scope, 0, .46, 0);
+    tick.rotation.y = a;
+    box(tick, .004, i % 3 ? .016 : .032, .004, 0, i % 3 ? -.016 : -.032, .11, m.ebony);
+  }
+  for (let i = 0; i < 6; i++) rim(scope, -.403 + i * .018, .075, .003);
+  for (const y of [-.23, -.211, -.069, -.05, .093, .113, .14, .165]) {
+    rim(scope, y, y < 0 ? .092 : .11, .004);
+  }
+  const focus = group(scope, 0, -.302, 0);
+  focus.rotation.x = tau / 4;
+  drum(focus, .02, .02, .11, 0, 0, 0, m.bronze);
+  drum(focus, .047, .047, .03, 0, .11, 0, m.ebony);
+  for (const y of [.11, .14]) rim(focus, y, .047, .005);
+  bead(focus, m.gilt, 0, .14, 0, .022);
   for (const s of sides) {
     bar(scope, m.walnut, .026, [0, -.17, s * .086], [0, .136, s * .106]);
     bead(scope, m.gilt, 0, 0, s * .118, .024);

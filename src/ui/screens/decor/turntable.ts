@@ -1,34 +1,20 @@
 // A single, disposable showroom model. The small cached shop portraits stay front-facing.
 import { sceneApart } from '../../../core/renderer';
-import { CATALOGUE, type Design } from '../../../data/joinery';
-import { Vec3 } from '../../../engine/api/index.ts';
+import type { FurnitureId } from '../../../data/furniture';
 import { disposeGeometries } from '../../../entities/models/rig';
-import { showroomPiece } from '../../../world/joinery';
-import { drawnNow, shownBox, staged } from '../../guide/portraitDraw';
+import { furnitureKey, furnitureModel, furnitureView } from '../../furnitureView';
+import { drawnNow } from '../../guide/portraitDraw';
 import { handedOver } from '../../guide/portraits';
 import { drawnAt } from '../../kit/press';
 import { curioPicture } from '../../curioPictureSheet';
 import type { Painted } from '../../kit/sheet';
 
-function build(id: Design) {
-  const root = showroomPiece(id);
-  root.rotation.x = 0;
-  const { scene, camera } = staged({ root, animate() {} }, 0);
-  const box = shownBox(root), middle = box.getCenter(new Vec3()), size = box.getSize(new Vec3());
-  const frame = { scene, camera, fov: camera.fov, center: false, preview: true };
-  // A cylinder around the horizontal footprint keeps the scale constant through a full turn.
-  const r = Math.hypot(size.x, size.z) / 2, h = size.y / 2;
-  const half = frame.fov * Math.PI / 360;
-  function pose(yaw: number, pitch: number) {
-    root.rotation.y = yaw;
-    root.position.copy(middle).sub(middle.clone().applyQuaternion(root.quaternion));
-    const fit = Math.max(r / Math.sin(half) + h * Math.sin(pitch),
-      (h * Math.cos(pitch - half) + r * Math.sin(pitch + half)) / Math.sin(half));
-    camera.position.set(0, Math.sin(pitch), Math.cos(pitch)).multiplyScalar(fit * 1.05).add(middle);
-    camera.lookAt(middle);
-  }
-  return { id, root, frame, pose, prepare: handedOver(`curio:${id}`, root),
-    yaw: 0, pitch: CATALOGUE[id].rug ? 1.38 : h < r * .58 ? .56 : .28,
+function build(id: FurnitureId, shelf?: HTMLElement) {
+  const root = furnitureModel(id);
+  const { scene, camera, pose, pitch } = furnitureView(id, root);
+  const frame = { scene, camera, fov: camera.fov, center: false, preview: !shelf };
+  return { id, root, frame, pose, prepare: handedOver(`curio:${furnitureKey(id)}`, root),
+    yaw: 0, pitch, shelf, elapsed: 0,
     busy: false, changed: true, ready: false, retries: 0 };
 }
 
@@ -41,7 +27,7 @@ const holder = () => document.querySelector<HTMLElement>('#decor-buy .db-pic')!;
 export function inspectPicture(element: Element, w: number, h: number): Painted | null {
   const card = curioPicture(element, w, h);
   const shot = image;
-  if (!shot || !active) return card;
+  if (!shot || !active || active.shelf) return card;
   return {
     key: 'showroom-' + serial + '-' + w + '-' + h,
     paint(c) {
@@ -58,8 +44,8 @@ export function inspectPicture(element: Element, w: number, h: number): Painted 
 function clear() {
   if (sceneApart.take === render) sceneApart.take = null;
   if (active) disposeGeometries(active.root);
+  if (active) delete (active.shelf ?? holder()).dataset.frame;
   active = image = drag = undefined;
-  delete holder().dataset.frame;
 }
 
 const render: NonNullable<typeof sceneApart.take> = (w, h, grade) => {
@@ -78,14 +64,28 @@ const render: NonNullable<typeof sceneApart.take> = (w, h, grade) => {
     image = canvas;
     part.busy = false;
     part.retries = 0;
-    holder().dataset.frame = String(++serial);
+    (part.shelf ?? holder()).dataset.frame = String(++serial);
   }, () => { part.busy = false; });
 };
 
-export function stepTurntable(id?: Design) {
-  if (active?.id !== id) {
+export function shelfFrame(element: Element) {
+  return active?.shelf === element ? image : undefined;
+}
+
+// The two screens share one turntable. An idle screen never clears the other's model.
+export function stepTurntable(id?: FurnitureId, shelf?: HTMLElement, dt = 0) {
+  if (!id && !!active?.shelf !== !!shelf) return;
+  if (active?.id !== id || active?.shelf !== shelf) {
     clear();
-    if (id) active = build(id);
+    if (id) active = build(id, shelf);
+  }
+  if (active?.shelf && active.ready && active.retries <= 60) {
+    active.elapsed += dt;
+    if (active.elapsed >= 1 / 24 && !active.busy) {
+      active.yaw += active.elapsed * Math.PI / 7;
+      active.elapsed = 0;
+      active.changed = true;
+    }
   }
   if (!active || active.busy || !active.changed) return;
   if (!active.ready) active.ready = !!active.prepare.next().done;
@@ -95,7 +95,7 @@ export function stepTurntable(id?: Design) {
 export function bindTurntable() {
   const target = holder();
   target.addEventListener('pointerdown', e => {
-    if (!active || drag || e.button) return;
+    if (!active || active.shelf || drag || e.button) return;
     const rect = drawnAt(target);
     if (!rect?.w) return;
     drag = { pointer: e.pointerId, x: e.clientX, y: e.clientY, width: rect.w };
