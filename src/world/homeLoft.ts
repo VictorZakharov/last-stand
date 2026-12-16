@@ -687,7 +687,7 @@ export const LOFT_GHOST = 1;
 // Bulwark's see_kept cubes each layer's opacity and composites three of them
 // for oneLayer. Invert both steps to keep the requested opacity over the ground floor.
 const thinning = (opacity: number) => 1 - Math.cbrt(1 - Math.cbrt(1 - opacity));
-const GROUND_DECK_OPACITY = .3;
+const GROUND_DECK_OPACITY = .4;
 let loftProgress = 0;
 let moving: { kind: SeeThrough; restore: () => void } | undefined;
 

@@ -306,15 +306,22 @@ const STATE: Steps = {
       }
       await lab.press('KeyH');
       await lab.step(4);
-      // As in the catalogue, a square screen also records the review pictures. Two seconds
-      // of the two camera paths at 30 fps, including their approach and settle.
-      if (innerWidth === innerHeight && lab.captureScreens) {
-        for (const floor of ['loft', 'ground']) {
-          await lab.clickOn(item(floor));
-          for (let i = 0; i < 30; i++) {
-            await lab.step(2);
-            pictures.push(await lab.screenNow('glide-' + floor + '-' + String(i).padStart(2, '0')));
+      // Keep the square review strip. The landscape film also shows the ground
+      // guide before the click and the settled view on each floor at 30 fps.
+      const film = innerWidth === 1280 && innerHeight === 720 && devicePixelRatio === 1;
+      if ((film || innerWidth === innerHeight) && lab.captureScreens) {
+        if (film) await lab.reduceMotion(false);
+        try {
+          for (const floor of ['loft', 'ground']) {
+            const click = film && floor === 'loft' ? 30 : 0;
+            for (let i = 0; i < click + (film ? 60 : 30); i++) {
+              if (i === click) await lab.clickOn(item(floor));
+              await lab.step(2);
+              pictures.push(await lab.screenNow('glide-' + floor + '-' + String(i).padStart(2, '0')));
+            }
           }
+        } finally {
+          if (film) await lab.reduceMotion(true);
         }
       }
     } finally {
