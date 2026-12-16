@@ -49,6 +49,16 @@ async function playAt(pair, callPage, lines, canary, venue) {
   if (!reactions.every(s => s.sat && s.cheering[s.side === 'w' ? 0 : 1])) {
     return ['Seated cheer missing ' + JSON.stringify(reactions)];
   }
+  const black = white === host ? guest : host;
+  const gestures = venue === 'home' ? ['nod', 'shake'] : ['think'];
+  for (const gesture of gestures) {
+    await act(black, gesture);
+    await pair.run(65);
+    const seen = await both('read');
+    if (!seen.every(s => s.sat && s.reactions[s.side === 'b' ? 0 : 1] === gesture)) {
+      return ['Seated ' + gesture + ' missing ' + JSON.stringify(seen)];
+    }
+  }
   await act(white, 'move');
   await pair.run(155);
   const moved = await both('read');
@@ -56,7 +66,7 @@ async function playAt(pair, callPage, lines, canary, venue) {
   await act(guest, 'resign');
   await pair.run(45);
   if (!(await both('read')).every(s => s.phase === 'over')) return ['Resignation did not reach both players'];
-  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, cheer seen on both clients, e4 landed on both boards, resignation received.');
+  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, cheer and ' + gestures.join(' and ') + ' seen on both clients, e4 landed on both boards, resignation received.');
   await both('leave');
   await pair.run(120);
   if (venue === 'merchant') {

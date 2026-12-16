@@ -1,5 +1,5 @@
 // The same short, seated gestures as the other tabletop games. playEmote also tells the party.
-import { EMOTES } from '../../../data/emotes';
+import { CHESS_REACTIONS, EMOTES, type EmoteDef } from '../../../data/emotes';
 import { sfx } from '../../../core/audio';
 import { emoteFree, playEmote } from '../../../game/emotes';
 import { emoteIcon } from '../emotes/emoteIcons';
@@ -27,7 +27,7 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
   }
   button.onclick = toggle;
   picker.querySelector<HTMLButtonElement>('.ch-back')!.onclick = toggle;
-  picker.querySelector('.ch-gestures')!.replaceChildren(...EMOTES.filter(e => e.lasts).map(({ id, name }) => {
+  function gesture({ id, name }: EmoteDef) {
     const choice = document.createElement('button');
     choice.className = 'ch-gesture';
     choice.dataset.emote = id;
@@ -39,7 +39,9 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
       preview();
     };
     return choice;
-  }));
+  }
+  picker.querySelector('.ch-gestures')!.replaceChildren(...EMOTES.filter(e => e.lasts).map(gesture));
+  picker.querySelector('.ch-reactions')!.replaceChildren(...CHESS_REACTIONS.map(gesture));
 
   return {
     toggle,

@@ -1,4 +1,4 @@
-// Test a real piece grip and all three seated reactions. At 960×540 capture the whole sequence at 15 fps.
+// Test a real piece grip and both rows of seated reactions. Film the second row at 960×540.
 import { G } from '../../../../src/state';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { emotePlaying } from '../../../../src/game/emotes';
@@ -20,8 +20,9 @@ const STATE: Steps = {
     await lab.step(30);
     const film = innerWidth === 960 && innerHeight === 540;
     let count = 0;
+    let recording = false;
     const record = async () => {
-      if (film) pictures.push(await lab.screenNow('gesture-' + String(count++).padStart(3, '0')));
+      if (recording) pictures.push(await lab.screenNow('gesture-' + String(count++).padStart(3, '0')));
     };
     const button = el('.ch-react');
     if (button.disabled) throw new Error('Seated emote button not ready');
@@ -42,19 +43,30 @@ const STATE: Steps = {
     if (chessMatch()?.game.last) throw new Error('A cancelled grip made a move');
     await lab.reduceMotion(false);
     const joints = G.player.model.joints!;
-    for (const id of ['wave', 'cheer', 'clap']) {
+    for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
+      recording = film && ['think', 'nod', 'shake'].includes(id);
       await lab.clickOn(button);
-      if (!film) await lab.step(21);
+      if (!recording) await lab.step(21);
       if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
-      for (let i = 0; i < (film ? 14 : 9); i++) { await record(); await lab.step(4); }
+      for (let i = 0; i < (recording ? 14 : 9); i++) { await record(); await lab.step(4); }
       await lab.clickOn(el('[data-emote="' + id + '"]'));
       let seen = false;
+      const angle = () => id === 'shake' ? joints.neck.rotation.y + joints.head.rotation.y
+        : joints.neck.rotation.x + joints.head.rotation.x;
+      let min = Infinity, max = -Infinity;
       for (let i = 0; i < 72; i++) {
         await lab.step(4);
         if (!G.player.sitting.sat || chessMatch()?.game.last) throw new Error(id + ' changed the seat or game');
         const l = joints.handL.getWorldPosition(new Vec3()), r = joints.handR.getWorldPosition(new Vec3());
         const neck = joints.neck.getWorldPosition(new Vec3());
-        const pose = id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
+        if (emotePlaying() === id) {
+          min = Math.min(min, angle());
+          max = Math.max(max, angle());
+        }
+        const pose = id === 'think' ? r.distanceTo(joints.head.getWorldPosition(new Vec3())) < 0.24 && l.y < neck.y
+          : id === 'nod' ? max - min > 0.3
+          : id === 'shake' ? max - min > 0.85
+          : id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
         if (!seen && i > 17 && pose && emotePlaying() === id && el('[data-view="room"]').classList.contains('on')) {
           seen = true;
           pictures.push(await lab.screenNow('chess-' + id));
@@ -69,7 +81,7 @@ const STATE: Steps = {
   pictures: async () => pictures,
   check: (canary, lab) => screenShown('chess', {
     named: 'Chess emotes', root: '#chess', box: '#chess .ch-picker',
-    controls: '#chess .ch-gesture, #chess .ch-back', least: 4,
+    controls: '#chess .ch-gesture, #chess .ch-back', least: 7,
   }, canary, lab),
   canary: caught(SCREEN_CANARY),
   async close(lab) {
