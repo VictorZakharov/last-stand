@@ -841,7 +841,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   yield;
   // (the stash's chest, built with the village's materials but stood in the player's own house: world/houses/home.ts
   // takes it, `takeStashChest`; from Victor's review of #1076, "the stash moves into the house")
-  const lid = buildChest(M);
+  const lid = buildChest(M, true);
   // (drawn over the kept maps each frame: each frame of its swing, redrawn whole, was 8 million triangles and 8 to 12
   // ms of the page, and the first turn of the view by the chest fell to 70 a second)
   movesInShadows(lid);
@@ -2153,7 +2153,7 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
     // (fewer than the share: flat on the floor they cover far more of it than heaped, and by the share 10 items of 60
     // carpeted it as 30 did, a review)
     // (none under the shut lid, where they can't be seen: their triangles were drawn from across the village)
-    const coinsShown = open > 0 ? Math.max(COINS_LEAST, Math.ceil(coinCount * full ** COINS_BY)) : 0;
+    const coinsShown = open > 0 && full > 0 ? Math.max(COINS_LEAST, Math.ceil(coinCount * full ** COINS_BY)) : 0;
     coinsMesh.geometry.setDrawRange(0, coinsShown * perCoin);
     // (each thing on the coins as far up as the coins yet shown come: at the height of a full chest's top, with fewer shown
     // the gems hung in the air over the heap)
@@ -2184,7 +2184,10 @@ function chestRig(lid: Node, hoard = 'chest-hoard'): ChestRig {
   const rig: ChestRig = {
     shown: false, near: false, full: 1,
     update(dt) {
-      lidOpen += ((rig.shown || rig.near ? 1 : 0) - lidOpen) * Math.min(1, dt * 8);
+      const goal = rig.shown || rig.near ? 1 : 0;
+      lidOpen += (goal - lidOpen) * Math.min(1, dt * 8);
+      // An asymptotic close kept the coin draw range live even after walking away.
+      if (Math.abs(goal - lidOpen) < LID_STILL) lidOpen = goal;
       lid.rotation.x = -lidOpen * 1.4;
       // (as full as the stash is: at once with the lid shut, and rising or sinking where it's seen)
       hoardFull += (rig.full - hoardFull) * Math.min(1, dt * HOARD_EASE);
@@ -2215,7 +2218,7 @@ export function takeStashChest(): StashChest {
 
 /** The stash's chest: an iron-bound box, its lid hinged at the back (returned, to swing), built standing at its own
  *  origin and kept out of the village (the player's house stands it, `takeStashChest`). */
-function buildChest(M: Mats): Node {
+function buildChest(M: Mats, home = false): Node {
   const g = new Node();
   g.name = 'stash chest';
   const w = 1.15, d = 0.7, h = 0.55, side = 0.05, strap = 0.42, tile = 0.84;
@@ -2314,6 +2317,34 @@ function buildChest(M: Mats): Node {
   const hasp = new Mesh(plateGeometry(0.05, 0.075, 0.012), M.lockBrass);
   hasp.position.set(0, -0.03, d + 0.03);
   hinge.add(hasp);
+  if (home) {
+    // Each brass binding ends at the hinge. Never batch across the two halves.
+    for (const side of [-1, 1]) {
+      for (const edge of [-1, 1]) {
+        const x = side * strap + edge * .034;
+        const bead = new Mesh(shapes.cylinder(.366, .366, .008, 24, 1, true, 0, Math.PI)
+          .rotateZ(Math.PI / 2), M.brass);
+        bead.position.set(x, 0, d / 2);
+        hinge.add(bead);
+        for (const s of [-1, 1]) block(g, .008, h - .032, .005, x, .019, s * (d / 2 + .025), M.brass);
+      }
+      for (const y of [.052, h - .044]) {
+        block(g, .76, .012, .01, 0, y, side * (d / 2 + .004), M.brass);
+        block(g, .012, .012, d - .03, side * (w / 2 + .005), y, 0, M.brass);
+      }
+      for (const s of [-1,1]) {
+        const leaf = block(g, .068, .068, .011, side * .238, .238, s * (d / 2 + .004), M.brass);
+        leaf.rotation.z = Math.PI / 4;
+        rivet(side * .238, .272, s * (d / 2 + .012));
+      }
+      const cap = new Mesh(shapes.ring(.278, .291, 36, 1, 0, Math.PI), M.brass);
+      cap.position.set(side * (w / 2 + .002), 0, d / 2);
+      cap.rotation.y = side * Math.PI / 2;
+      hinge.add(cap);
+    }
+    block(hinge, .115, .026, .031, 0, .006, d + .012, M.brass);
+    for (const s of [-1,1]) block(hinge, .313, .012, .01, .224 * s, .013, d + .002, M.brass);
+  }
   // the lining's brass studs, rows across the inside of the lid (flat cloth alone read as a box's flap)
   const studs: Geometry[] = [];
   for (const a of [0.5, 1.05, 1.6, 2.15, 2.65]) {

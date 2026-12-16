@@ -8,13 +8,14 @@
 // Every book is the library's (world/books.ts: boards round a block of pages, a rounded spine, its spine painted; from
 // play, "better book models in the house of records": they were plain boxes, the leaning ones sunk into their neighbours
 // and the shelf). Built with the room (world/houses/records.ts); the spots are `DISPLAY_SPOTS`'.
-import { Box3, LitMaterial, Mat4, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
+import { Box3, Mat4, Mesh, Node, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import {
   CASE_GAP, CASE_PITCH, HOME_CASES, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, DISPLAY_SPOTS, caseShelfTop,
   type SpotId,
 } from '../data/decor';
 import { movable } from './furniture';
+import { paint, part, tau } from './joineryKit';
 import { againstWall, box, drum, keepApart, type Mats } from './rooms';
 import { SPINES, lieBook, shelfOfBooks, shelve, type Shelving } from './books';
 import { mulberry } from '../util';
@@ -69,7 +70,7 @@ function wayMade(group: Node, own: Shelving, M: Mats, id: SpotId): void {
  *  circle in `obstacles`. */
 function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
   const { x, z, radius, top } = HOME_TABLE;
-  const cloth = new LitMaterial({ color: 0x5a1420, roughness: 1 });
+  const cloth = paint().velvet;
   const t = new Node();
   t.name = 'records round table';
   t.position.set(x, 0, z);
@@ -102,6 +103,23 @@ function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
   const hem = new Mesh(shapes.torus(radius + 0.015, 0.004, 6, 48).rotateX(Math.PI / 2), M.brass);
   hem.position.set(0, top - 0.093, 0);
   t.add(hem);
+  // A stitched wreath outside the curio's foot. The cloth itself still carries the room's dye.
+  for (const r of [.29, .3, .379]) {
+    part(t, shapes.ring(r - .002, r + .002, 64).rotateX(-Math.PI / 2), paint().linen, 0, top + .001, 0);
+  }
+  for (let k = 0; k < 24; k++) {
+    const a = k * tau / 24;
+    for (const s of [-1, 1]) {
+      const angle = a + s * .036;
+      const petal = part(t, shapes.octahedron(.032, 0), paint().linen,
+        .339 * Math.sin(angle), top + .001, .339 * Math.cos(angle));
+      petal.scale.set(.265, .047, 1);
+      petal.rotation.y = angle + s * .47;
+    }
+    box(t, .013, .013, .004, .416 * Math.sin(a), top - .067, .416 * Math.cos(a), M.brass)
+      .rotation.set(0, a, Math.PI / 4, 'YXZ');
+  }
+  for (const [h, r] of [[.143,.073],[.351,.076],[.598,.056]]) drum(t, r, r, .013, 0, h, 0, M.brass, 20);
   // (tight to its cloth's hem: a circle wider than it stood in the way between it and the stair, Victor's review)
   obstacles.push({ x, z, r: radius + 0.02, h: top });
 }

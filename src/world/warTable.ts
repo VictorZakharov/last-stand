@@ -99,6 +99,16 @@ function dressFrame(t: Node, M: Mats, O: Own): void {
       const cx = s * (half - 0.064), cz = end * (deep - 0.064);
       kit.add(gold, shapes.box(0.094, 0.01, 0.094).rotateY(Math.PI / 4).translate(cx, top + 0.005, cz));
       kit.add(O.cord, shapes.cylinder(0.023, 0.04, 0.012, 8).translate(cx, top + 0.016, cz));
+      // The compass points on each corner continue around the outside of the map.
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        kit.add(gold, shapes.octahedron(.022, 0).scale(.26, .16, k % 2 ? .59 : 1)
+          .rotateY(a).translate(cx + .026 * Math.sin(a), top + .021, cz + .026 * Math.cos(a)));
+      }
+      kit.add(gold, shapes.octahedron(.015, 0).translate(cx, top + .023, cz));
+      for (const py of [.205, .274]) {
+        kit.add(gold, shapes.cylinder(.063, .063, .009, 14).translate(x, py, z));
+      }
       strip(0.043, 0.13, 0.014, s * (half - 0.064), top - 0.065, end * (deep + 0.012));
     }
   }

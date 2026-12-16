@@ -17,14 +17,17 @@ import { cameraStaged, orbitBy, stageCamera } from '../../../../src/core/rendere
 import { furnitureLot, categories } from '../../../../src/data/furnitureLot';
 import { furnishing, furnitureIds, type FurnitureId } from '../../../../src/data/furniture';
 import { DECOR, HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
-import { problem } from '../../../../src/game/furniture';
+import { offset, problem } from '../../../../src/game/furniture';
+import { RUN } from '../../../../src/data/balance';
+import { HOME_CHEST } from '../../../../src/data/houses/home';
+import { panelsOpen } from '../../../../src/ui/menus';
 import { seatSpot } from '../../../../src/world/seats';
 import { guildPieces } from '../../../../src/world/joineryGuild';
 import { DELIVERY_MS, FINISHES, designs, type Design } from '../../../../src/data/joinery';
 import { shopShows, holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
 import { ownRecords, writeHome } from '../../../../src/game/rooms';
 import { objectNear, villageObject } from '../../../../src/game/village';
-import { curioOrdersOf, slotCopies, furnitureOf, ordersOf } from '../../../../src/loot/decor';
+import { curioOrdersOf, slotCopies, furnitureOf, keepFurniture, ordersOf } from '../../../../src/loot/decor';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
@@ -360,6 +363,76 @@ async function aviaries(lab: Lab, x: number, z: number, crop: { x: number; y: nu
   stageCamera(null, true);
 }
 
+// The lid and the pile must move with the room object, then animate independently.
+// Reading only the hinge angle would miss wood merged into the fixed box.
+async function movedStash(lab: Lab) {
+  const p = G.profile, { furniture, stash } = p;
+  const at = { x: 2.25, z: 5.25, turn: 1 };
+  const draft = { chest: at };
+  if (problem(draft)) throw new Error('Stash placement: ' + problem(draft));
+  const cls = G.player.cls;
+  try {
+    keepFurniture(p, draft);
+    await goInto(lab, 'home');
+    const chest = villageObject('chest')!, stand = offset(at, 0, .95);
+    const body = furnitureNode('chest').getObjectByName('stash chest')!;
+    const lid = body.getObjectByName('chest-lid')!, pile = body.getObjectByName('chest-hoard')!;
+    const where = body.getWorldPosition(new Vec3());
+    if (Math.hypot(where.x - at.x, where.z - at.z, chest.at[0] - at.x, chest.at[1] - at.z,
+      chest.stand[0] - stand[0], chest.stand[1] - stand[1]) > .001) throw new Error('Stash stand or model stayed behind');
+    const meshes = (node: Node) => {
+      const parts: Mesh[] = [];
+      node.traverse(child => { if (child instanceof Mesh) parts.push(child); });
+      return parts;
+    };
+    const coins = meshes(pile).sort((a,b) => (b.geometry.index?.count ?? 0) - (a.geometry.index?.count ?? 0))[0];
+    const lidParts = meshes(lid);
+    if (lidParts.length < 4 || !coins) throw new Error('The moving parts were merged into the cabinet');
+    const shot = async (name: string) => {
+      const pos = body.localToWorld(new Vec3(-1.56, 2.26, 2.76));
+      stageCamera({ pos, look: where.clone().setY(.609), fov: 36 }, true);
+      await lab.step(4);
+      pictures.push(await lab.screen('stash-' + name, [], { x: 98, y: 98, width: 784, height: 784 }));
+      stageCamera(null, true);
+    };
+    p.stash = Array.from({ length: RUN.stores.stash }, () => makeItem({
+      cls, slot: 'head', base: basesFor('head', cls)[0], rarity: 'rare',
+    }));
+    await standAt(lab, ...HOME_CHEST.stand, 0);
+    await lab.step(60);
+    if (lid.rotation.x || coins.geometry.drawRange.count) throw new Error('Stash opened at its old site');
+    await shot('shut');
+    const approach = offset(at, .91, .97);
+    await standAt(lab, ...approach, Math.PI);
+    await lab.step(60);
+    if (lid.rotation.x > -1.39 || pile.scale.y < .99 || coins.geometry.drawRange.count < 10000)
+      throw new Error('Moved stash stayed shut or failed to raise its gold');
+    await shot('open');
+    await standAt(lab, ...stand, -Math.PI * .75);
+    await lab.press('KeyE');
+    await lab.step(5);
+    if (panelsOpen() !== 'chest') throw new Error('E at the new stand failed to open the stash');
+    await lab.press('Escape');
+    await lab.step(6);
+    await standAt(lab, ...HOME_CHEST.stand, 0);
+    await lab.step(60);
+    if (lid.rotation.x || coins.geometry.drawRange.count || pile.scale.y >= .99) throw new Error('Stash did not settle closed');
+    await shot('closed-again');
+    p.stash = [];
+    await lab.step(2);
+    await standAt(lab, ...approach, Math.PI);
+    await lab.step(60);
+    if (lid.rotation.x > -1.39 || pile.scale.x > .01 || coins.geometry.drawRange.count)
+      throw new Error('Moved stash failed to reopen empty');
+    await shot('empty');
+  } finally {
+    stageCamera(null, true);
+    Object.assign(p, { stash, furniture });
+    saveProfile(p);
+    writeHome();
+  }
+}
+
 async function gallery(lab: Lab): Promise<void> {
   const size = Math.floor(innerHeight * .8), edge = (innerHeight - size) / 2;
   const x = 1.25, z = 7.25;
@@ -438,8 +511,10 @@ async function gallery(lab: Lab): Promise<void> {
     await finishes(lab);
   }
   const portrait = innerWidth === 720;
-  const catalogue = innerWidth === 1000;
+  const originals = innerWidth === 980;
+  const catalogue = innerWidth === 1000 || originals;
   for (const id of catalogue ? furnitureIds : designs) {
+    if (originals && furnishing(id).ordered) continue;
     if (innerWidth === 1080 && !(id in guildPieces)) continue;
     if (innerWidth === 920 && !id.endsWith('Bed') && !id.endsWith('Table') && !id.endsWith('Weave')) continue;
     if (details && id !== 'chart' && id !== 'aviary') continue;
@@ -811,14 +886,15 @@ const STATE: Steps = {
     };
     try {
       // A still of every floor piece in the same light, including the starter set.
-      if (innerWidth === 1000 && innerHeight === 1000) {
+      if (innerWidth === innerHeight && [980, 1000].includes(innerWidth)) {
         await lab.press('Escape');
         await lab.step(6);
         if (!el('#merchant').classList.contains('hidden')) await lab.press('Escape');
         await goInto(lab, 'home');
         try { await gallery(lab); }
         finally { stageCamera(null, true); writeHome(); }
-        if (pictures.length !== furnitureIds.length) fail('Incomplete furniture catalogue');
+        if (pictures.length !== furnitureIds.length - (innerWidth === 980 ? designs.length : 0)) fail('Incomplete furniture catalogue');
+        if (innerWidth === 980) await movedStash(lab);
         return found;
       }
       if (innerWidth === 1152 && innerHeight === 660) {

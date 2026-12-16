@@ -23,6 +23,8 @@ import { HOUSES } from '../data/houses';
 import { HOME_LOFT } from '../data/decor';
 import { furnishing, type FurnitureId } from '../data/furniture';
 import { cabinet, movable } from './furniture';
+import { bedTrim, footChest, legRings, pressDoors, pull, raisedPanel, washTrim } from './homeCarving';
+import { group, paint, soft } from './joineryKit';
 import { LOFT } from '../data/houses/home';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
@@ -300,7 +302,19 @@ function beddingOf(M: Mats): { ticking: LitMaterial; wool: LitMaterial; felt: Li
     cx.fillStyle = '#eeeeee'; cx.fillRect(0, 0, 256, 256);
     for (let k = 0; k < 256; k += 64) {
       cx.fillStyle = 'rgba(40,24,16,0.55)'; cx.fillRect(k, 0, 22, 256); cx.fillRect(0, k, 256, 22);
-      cx.fillStyle = 'rgba(214,170,90,0.6)'; cx.fillRect(k + 40, 0, 3, 256); cx.fillRect(0, k + 40, 256, 3);
+      for (const i of [3, 18, 39, 43]) {
+        cx.fillStyle = i < 22 ? '#9f8279' : '#fff4b6';
+        cx.fillRect(k + i, 0, 1, 256); cx.fillRect(0, k + i, 256, 1);
+      }
+    }
+    for (const x of [8, 248]) {
+      cx.fillStyle = '#37262a'; cx.fillRect(x - 7, 0, 14, 256);
+      cx.fillStyle = '#ffe2ab';
+      for (const dx of [-6, 5]) cx.fillRect(x + dx, 0, 1, 256);
+      for (let i = 0; i < 256; i += 12) {
+        cx.save(); cx.translate(x, i); cx.rotate(Math.PI / 4);
+        cx.fillStyle = '#ffe2ab'; cx.fillRect(-2.6, -2.6, 5.2, 5.2); cx.fillStyle = '#422421'; cx.fillRect(-.8, -.8, 1.6, 1.6); cx.restore();
+      }
     }
     for (let k = 0; k < 3000; k++) {
       cx.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,220,180,0.07)';
@@ -337,6 +351,7 @@ function shaped(geometry: ReturnType<typeof shapes.box>, move: (p: Vec3) => void
 function bed(g: Node, M: Mats): void {
   const { x0, x1, z0, z1 } = HOME_LOFT.bed, y = LOFT.top, W = x1 - x0, D = z1 - z0, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
   const { ticking, wool } = beddingOf(M);
+  bedTrim(group(g, mx, y, mz), W, D);
   // (its frame: four posts, the head's taller with a headboard of three planks between, rails round a slatted base)
   for (const [px, tall] of [[x0 + 0.04, 0.62], [x1 - 0.04, 0.95]] as const) {
     for (const pz of [z0 + 0.04, z1 - 0.04]) {
@@ -374,7 +389,7 @@ function bed(g: Node, M: Mats): void {
   g.add(pillow);
   // (the blanket over the lower two thirds, its top edge turned back, falling over the front side to near the floor
   // and a little over the back's toward the wall, rumpled)
-  const bx0 = x0 + 0.06, bx1 = x1 - 0.58, over = 0.36, sx = 16, sz = 14;
+  const bx0 = x0 + 0.06, bx1 = x1 - 0.58, over = 0.36, sx = 38, sz = 24;
   const blanket = new Mesh(shaped(shapes.plane(1, 1, sx, sz).rotateX(-Math.PI / 2), (p) => {
     const u = p.x + 0.5, v = p.z + 0.5;
     const x = bx0 + u * (bx1 - bx0);
@@ -384,7 +399,11 @@ function bed(g: Node, M: Mats): void {
     // is the blanket's alone, and a blanket sunk into the sag showed the ticking through)
     const onTop = top + 0.02 + Math.max(0, rise((x - mx) / (W - 0.12), Math.min(0.5, Math.max(-0.5, (across - D / 2) / (D - 0.08)))));
     let z = z0 + across, yy = onTop;
-    if (across > D) { const fall = across - D; z = z1 + 0.03 + fall * 0.08; yy = top + 0.018 - fall; }
+    if (across > D) {
+      const fall = across - D;
+      z = z1 + .03 + fall * (.07 + .043 * Math.sin(37 * u) + .026 * Math.sin(23 * u));
+      yy = top + .018 - fall * (.97 + .04 * Math.sin(u * 14));
+    }
     if (across < 0) { z = z0 + 0.01; yy = top + 0.018 + across * 1.2; }
     yy += 0.008 * Math.abs(Math.sin(u * 9.1 + v * 3.3) * Math.sin(v * 7.7));
     p.set(x, yy, z);
@@ -408,19 +427,27 @@ function blanketChest(g: Node, M: Mats): void {
   // (two straps over its lid and down its front, toward the stair; a lock plate between)
   for (const sz of [-1, 1]) {
     box(g, w + 0.05, 0.006, 0.05, x, y + high - 0.002, z + sz * d * 0.3, M.iron);
-    box(g, 0.006, high - 0.02, 0.05, x - w / 2 - 0.018, y + 0.01, z + sz * d * 0.3, M.iron);
   }
-  box(g, 0.01, 0.1, 0.08, x - w / 2 - 0.02, y + high - 0.16, z, M.brass);
+  footChest(group(g, x, y, z), w, d, high);
 }
 
 /** The stand at the bed's head: four legs, a shelf and its top (a curio's spot). */
 function bedsideStand(g: Node, M: Mats): void {
   const { x, z, side, high } = HOME_LOFT.stand, y = LOFT.top, leg = side / 2 - 0.03;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.04, high - 0.03, 0.04, x + sx * leg, y, z + sz * leg, M.oak);
+  const stand = group(g, x, y, z);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(stand, .04, high - .03, .04, sx * leg, 0, sz * leg, M.oak);
+    legRings(stand, sx * leg, sz * leg, high);
+  }
+  box(stand, .334, .117, .332, 0, .431, 0, paint().walnut);
+  raisedPanel(stand, 0, .488, .169, .298, .11);
+  pull(stand, 0, .502, .191, .68);
+  box(stand, side, .008, side, 0, high - .037, 0, M.brass);
   box(g, side, 0.03, side, x, y + high - 0.03, z, M.oak);
   box(g, side - 0.04, 0.02, side - 0.04, x, y + 0.16, z, M.oak);
   // (a folded shirt on its shelf)
-  box(g, 0.24, 0.05, 0.2, x, y + 0.18, z, beddingOf(M).ticking);
+  soft(stand, beddingOf(M).ticking, 0, .21, 0, .253, .06, .215, .024);
+  soft(stand, beddingOf(M).felt, 0, .262, 0, .23, .044, .206, .016).rotation.y = -.1;
 }
 
 /** what stands against the back wall up in the loft west of the bed (the room's frame: each one's middle along the
@@ -443,12 +470,8 @@ function clothesPress(b: Build, g: Node): void {
     const dx = x + sx * (w / 4);
     // (each door's frame and its sunk panel, its hinges at the press's side, its ring by the meeting stiles)
     box(g, w / 2 - 0.03, high - 0.32, 0.02, dx, y + 0.18, front + 0.01, M.oak);
-    box(g, w / 2 - 0.15, high - 0.6, 0.012, dx, y + 0.32, front + 0.025, M.panel);
-    for (const hy of [0.4, high - 0.42]) box(g, 0.1, 0.03, 0.006, x + sx * (w / 2 - 0.06), y + hy, front + 0.024, M.iron);
-    const ring = new Mesh(shapes.torus(0.025, 0.005, 6, 12), M.iron);
-    ring.position.set(x + sx * 0.05, y + high * 0.5, front + 0.03);
-    g.add(ring);
   }
+  pressDoors(g, x, y, z, w, d, high);
 }
 
 /** The washstand under the back wall's window (into `g`): four turned legs, a shelf, a top with a bowl in it and a
@@ -456,7 +479,10 @@ function clothesPress(b: Build, g: Node): void {
 function washstand(b: Build, g: Node): void {
   const { M } = b, { w, d, high } = UP_THERE.wash, y = LOFT.top;
   const { x, z } = furnishing('wash');
+  const stand = group(g, x, y, z);
+  washTrim(stand, w, d, high);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    legRings(stand, sx * (w / 2 - .04), sz * (d / 2 - .04), high);
     drum(g, 0.018, 0.022, high - 0.03, x + sx * (w / 2 - 0.04), y, z + sz * (d / 2 - 0.04), M.oak, 8);
   }
   box(g, w, 0.03, d, x, y + high - 0.03, z, M.oak);
@@ -466,12 +492,12 @@ function washstand(b: Build, g: Node): void {
   box(g, 0.3, 0.32, 0.008, x + 0.1, y + high - 0.43, z + d / 2 + 0.04, beddingOf(M).ticking);
   // (the bowl in its top and the jug on the shelf, earthenware: the room's pewter's for the lip, the panel's for the clay)
   const bowl = new Mesh(shapes.lathe([[0.05, 0], [0.1, 0.03], [0.14, 0.08], [0.15, 0.09], [0.14, 0.09], [0.13, 0.08],
-    [0.09, 0.035], [0.0, 0.03]].map(([r, h]) => new Vec2(r, h)), 18), M.pewter);
+    [0.09, 0.035], [0.0, 0.03]].map(([r, h]) => new Vec2(r, h)), 32), paint().porcelain);
   bowl.position.set(x, y + high, z);
   bowl.castShadow = bowl.receiveShadow = true;
   g.add(bowl);
   const jug = new Mesh(shapes.lathe([[0.06, 0], [0.085, 0.06], [0.09, 0.14], [0.06, 0.22], [0.05, 0.26], [0.065, 0.29],
-    [0.06, 0.295], [0.0, 0.29]].map(([r, h]) => new Vec2(r, h)), 16), M.pewter);
+    [0.06, 0.295], [0.0, 0.29]].map(([r, h]) => new Vec2(r, h)), 20), paint().porcelain);
   jug.position.set(x - 0.12, y + 0.22, z);
   jug.castShadow = jug.receiveShadow = true;
   g.add(jug);

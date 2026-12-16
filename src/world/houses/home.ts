@@ -19,6 +19,7 @@ import { dressHomeDecor } from '../homeDecor';
 import { furnishOrders } from '../joinery';
 import { cabinet, movable } from '../furniture';
 import { dressDesk } from '../homeDesk';
+import { deskFrame, dresser, stoolTrim } from '../homeCarving';
 import { dressHomeFurniture } from '../homeFurniture';
 import { buildLoft, keepBox } from '../homeLoft';
 import { watchCurios } from '../../ui/trophyCard';
@@ -137,21 +138,19 @@ export function* build(group: Node): Generator<void | Promise<void>, Room, undef
   movable(b, id, 'reading', node => {
     table(node, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
     dressDesk(node, M, { x: hx - 0.65, z: DESK, top: 0.76 });
+    deskFrame(node, hx - .65, DESK, false);
   });
   movable(b, id, 'stool', node => {
-    b.seats.push(stoolSeatOf(stool(node, M, hx - 1.35, DESK, 0.5), hx - 1.35, DESK));
+    const seat = stool(node, M, hx - 1.35, DESK, 0.5);
+    stoolTrim(seat.group, hx - 1.35, DESK, false);
+    b.seats.push(stoolSeatOf(seat, hx - 1.35, DESK));
   });
   const drawers = new Node();
   drawers.position.set(hx - DRAWERS.d / 2 - 0.02, 0, DRAWERS.z);
   drawers.rotation.y = -Math.PI / 2;
   box(drawers, DRAWERS.w, 0.08, DRAWERS.d - 0.04, 0, 0, 0, M.timber);
   box(drawers, DRAWERS.w, DRAWERS.high - 0.12, DRAWERS.d, 0, 0.08, 0, M.panel);
-  box(drawers, DRAWERS.w + 0.04, 0.04, DRAWERS.d + 0.03, 0, DRAWERS.high - 0.04, 0, M.timber);
-  for (let k = 0; k < 3; k++) {
-    const y = 0.14 + k * 0.24;
-    box(drawers, DRAWERS.w - 0.08, 0.2, 0.012, 0, y, DRAWERS.d / 2 + 0.004, M.oak);
-    for (const sx of [-1, 1]) drum(drawers, 0.014, 0.014, 0.02, sx * 0.28, y + 0.1, DRAWERS.d / 2 + 0.02, M.brass, 8).rotation.x = Math.PI / 2;
-  }
+  dresser(drawers, DRAWERS.w, DRAWERS.d, DRAWERS.high);
   movable(b, id, 'drawers', node => {
     node.add(drawers);
     cabinet(b, 'drawers');

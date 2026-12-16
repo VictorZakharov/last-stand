@@ -2,9 +2,11 @@
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { mulberry } from '../util';
 
-export function wovenRug(w: number, d: number, colours: readonly string[], seed: number) {
-  const canvas = canvasOf(256, Math.round(256 * d / w)), g = ctx2d(canvas), rng = mulberry(seed);
-  const W = canvas.width, H = canvas.height, [field, gold, wool] = colours;
+export function wovenRug(w: number, d: number, colours: readonly string[], seed: number, home = false) {
+  const scale = home ? 3 : 1;
+  const canvas = canvasOf(256 * scale, Math.round(256 * d / w) * scale), g = ctx2d(canvas), rng = mulberry(seed);
+  const W = canvas.width / scale, H = canvas.height / scale, [field, gold, wool] = colours;
+  g.scale(scale, scale);
   const band = Math.min(20, H * 0.135), fringe = 6;
   const star = (x: number, y: number, r: number, points: number, inner: number, dye: string): void => {
     g.beginPath();
@@ -44,6 +46,30 @@ export function wovenRug(w: number, d: number, colours: readonly string[], seed:
   const width = W - 2 * (fringe + band), height = H - 2 * band;
   const rows = seed === 43 ? 3 : 1;
   const cols = rows === 3 ? 5 : seed === 31 ? 1 : 3;
+  if (home) {
+    // Small hooked buds between the large medallions. Keep the motif square on the runner.
+    g.save();
+    g.translate(W / 2, H / 2);
+    for (const inset of [2, 4]) {
+      g.lineWidth = .65;
+      g.strokeStyle = inset === 2 ? gold : wool;
+      g.strokeRect(-width / 2 + inset, -height / 2 + inset, width - inset * 2, height - inset * 2);
+    }
+    const count = Math.round(width / 16), down = Math.round(height / 16);
+    for (let i = 0; i < count; i++) for (let j = 0; j < down; j++) {
+      const x = ((i + .5) / count - .5) * (width - 9), y = ((j + .5) / down - .5) * (height - 9);
+      star(x, y, 4.2, 4, .49, (i + j) % 2 ? '#a17a4a' : wool);
+      star(x, y, 1.5, 4, .7, gold);
+    }
+    if (seed === 31) for (const s of [-1,1]) for (const k of [-1,1]) {
+      const x = s * (width / 2 - 24), y = k * (height / 2 - 24);
+      star(x, y, 19, 8, .68, gold);
+      star(x, y, 17, 8, .68, wool);
+      star(x, y, 13, 8, .44, gold);
+      star(x, y, 6, 4, .7, field);
+    }
+    g.restore();
+  }
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const x = fringe + band + width * (i + 0.5) / cols, y = band + height * (j + 0.5) / rows;
     const r = Math.min(width / cols, height / rows) * 0.47;
@@ -53,6 +79,14 @@ export function wovenRug(w: number, d: number, colours: readonly string[], seed:
     star(x, y, r * 0.68, points, 0.47, gold);
     star(x, y, r * 0.42, 4, 0.7, field);
     star(x, y, r * 0.23, 4, 0.52, gold);
+    if (home) {
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        star(x + Math.cos(a) * r * .706, y + Math.sin(a) * r * .706, r * .074, 4, .63, '#f4dba3');
+        star(x + Math.cos(a) * r * .483, y + Math.sin(a) * r * .483, r * .065, 4, .7, wool);
+      }
+      star(x, y, r * .106, 8, .71, wool);
+    }
   }
   for (let y = 1; y < H - 1; y += 2) {
     g.fillStyle = y % 4 === 1 ? gold : '#b69061';
@@ -60,14 +94,15 @@ export function wovenRug(w: number, d: number, colours: readonly string[], seed:
   }
   // The warp and weft catch the light unevenly. Preserve the gaps in the fringe.
   g.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < W; i += 2) {
+  g.resetTransform();
+  for (let i = 0; i < canvas.width; i += 2) {
     g.fillStyle = 'rgba(18,10,8,0.16)';
-    g.fillRect(i, 0, 1, H);
+    g.fillRect(i, 0, 1, canvas.height);
   }
-  for (let y = 0; y < H; y++) {
+  for (let y = 0; y < canvas.height; y++) {
     g.globalAlpha = rng() * 0.16;
     g.fillStyle = y % 2 ? '#ffdaa2' : '#180e0a';
-    g.fillRect(0, y, W, 1);
+    g.fillRect(0, y, canvas.width, 1);
   }
   const map = textureFromCanvas(canvas);
   map.anisotropy = 4;
