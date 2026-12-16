@@ -1,7 +1,9 @@
 // The same short, seated gestures as the other tabletop games. playEmote also tells the party.
-import { CHESS_REACTIONS, EMOTES, type EmoteDef } from '../../../data/emotes';
+import { CHESS_REACTIONS, EMOTE, EMOTES, type EmoteDef } from '../../../data/emotes';
 import { sfx } from '../../../core/audio';
+import { input, isDown, spendPress, wasPressed } from '../../../core/input';
 import { emoteFree, playEmote } from '../../../game/emotes';
+import { elementAt } from '../../kit/forward';
 import { emoteIcon } from '../emotes/emoteIcons';
 
 export function chessEmotes(handsFree: () => boolean, preview: () => void) {
@@ -10,10 +12,13 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
   const panel = root.querySelector<HTMLElement>('.ch-box')!;
   const picker = root.querySelector<HTMLElement>('.ch-picker')!;
   let playing = false, open = false;
+  let heldSince: number | null = null, digit = '';
 
   function show(on: boolean): void {
     if (on === open) return;
     open = on;
+    heldSince = null;
+    digit = '';
     panel.classList.toggle('hidden', open);
     picker.classList.toggle('hidden', !open);
     button.setAttribute('aria-expanded', String(open));
@@ -40,10 +45,44 @@ export function chessEmotes(handsFree: () => boolean, preview: () => void) {
     };
     return choice;
   }
-  picker.querySelector('.ch-gestures')!.replaceChildren(...EMOTES.filter(e => e.lasts).map(gesture));
-  picker.querySelector('.ch-reactions')!.replaceChildren(...CHESS_REACTIONS.map(gesture));
+  const gestures = EMOTES.filter(e => e.lasts).map(gesture);
+  const reactions = CHESS_REACTIONS.map(gesture);
+  picker.querySelector('.ch-gestures')!.replaceChildren(...gestures);
+  picker.querySelector('.ch-reactions')!.replaceChildren(...reactions);
+  const choices = [...gestures, ...reactions];
+
+  // The picker takes the camera numbers until the chosen key goes up, even on the frame it closes.
+  function keys(): boolean {
+    if (wasPressed(EMOTE.key)) {
+      spendPress(EMOTE.key);
+      toggle();
+      if (open) heldSince = performance.now();
+      else return true;
+    }
+    if (!open) return false;
+    for (let i = 0; i < choices.length; i++) {
+      const key = String(i + 1);
+      if (wasPressed(key)) {
+        spendPress(key);
+        digit = key;
+      }
+    }
+    if (digit && !isDown(digit)) choices[Number(digit) - 1].click();
+    else if (heldSince !== null && !isDown(EMOTE.key)) {
+      const held = performance.now() - heldSince >= EMOTE.tapMs;
+      heldSince = null;
+      if (held && !digit) {
+        const target = elementAt(input.mouse.x, input.mouse.y);
+        const choice = choices.find(button => button.contains(target));
+        if (choice) choice.click();
+        else show(false);
+      }
+    }
+    return true;
+  }
 
   return {
+    keys,
     toggle,
     get open() { return open; },
     update(active: boolean) {
