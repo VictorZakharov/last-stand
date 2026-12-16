@@ -42,14 +42,21 @@ async function playAt(pair, callPage, lines, canary, venue) {
   if (!seats.every(s => s.sat && s.partner && s.phase === 'playing') || seats[0].side === seats[1].side) {
     return ['Did not sit on opposite sides ' + JSON.stringify(seats)];
   }
-  await act(seats[0].side === 'w' ? host : guest, 'move');
+  const white = seats[0].side === 'w' ? host : guest;
+  await act(white, 'cheer');
+  await pair.run(60);
+  const reactions = await both('read');
+  if (!reactions.every(s => s.sat && s.cheering[s.side === 'w' ? 0 : 1])) {
+    return ['Seated cheer missing ' + JSON.stringify(reactions)];
+  }
+  await act(white, 'move');
   await pair.run(155);
   const moved = await both('read');
   if (!moved.every(s => s.moves === 1 && !s.moving)) return ['Unfinished e4 ' + JSON.stringify(moved)];
   await act(guest, 'resign');
   await pair.run(45);
   if (!(await both('read')).every(s => s.phase === 'over')) return ['Resignation did not reach both players'];
-  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, e4 landed on both boards, resignation received.');
+  lines.push('Chess in ' + venue + ': invitation accepted, opposite seats, cheer seen on both clients, e4 landed on both boards, resignation received.');
   await both('leave');
   await pair.run(120);
   if (venue === 'merchant') {

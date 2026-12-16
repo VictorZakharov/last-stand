@@ -1,0 +1,83 @@
+// Test a real piece grip and all three seated reactions. At 960×540 capture the whole sequence at 15 fps.
+import { G } from '../../../../src/state';
+import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { emotePlaying } from '../../../../src/game/emotes';
+import { chessMatch } from '../../../../src/net/chessMatch';
+import { piecesMoving } from '../../../../src/world/chessTable';
+import type { Pictured } from '../lab';
+import { caught, type Steps } from '../uiKit';
+import { screenShown, SCREEN_CANARY } from '../uiScreens';
+import { closeChess, sitAtBoard } from './chess';
+import { checkGrip, mouse } from './chessReach';
+
+const el = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)!;
+let pictures: Pictured[];
+const STATE: Steps = {
+  order: 281,
+  async open(lab) {
+    pictures = [];
+    await sitAtBoard(lab);
+    await lab.step(30);
+    const film = innerWidth === 960 && innerHeight === 540;
+    let count = 0;
+    const record = async () => {
+      if (film) pictures.push(await lab.screenNow('gesture-' + String(count++).padStart(3, '0')));
+    };
+    const button = el('.ch-react');
+    if (button.disabled) throw new Error('Seated emote button not ready');
+    pictures.push(await lab.screen('chess-controls'));
+    mouse('pointerdown', 'd2');
+    mouse('pointermove', 'd4');
+    await lab.step(64);
+    checkGrip('d2', 'd4');
+    button.click();
+    await lab.step(1, () => ({ keys: ['x'] }));
+    if (!button.disabled || !el('.ch-picker').classList.contains('hidden') || emotePlaying()) {
+      throw new Error('Could emote while holding a pawn');
+    }
+    checkGrip('d2', 'd4');
+    pictures.push(await lab.screenNow('chess-grip-lock'));
+    mouse('pointerup');
+    await lab.until(() => !piecesMoving() && !button.disabled, 180, 'Emote button stayed locked');
+    if (chessMatch()?.game.last) throw new Error('A cancelled grip made a move');
+    await lab.reduceMotion(false);
+    const joints = G.player.model.joints!;
+    for (const id of ['wave', 'cheer', 'clap']) {
+      await lab.clickOn(button);
+      if (!film) await lab.step(21);
+      if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
+      for (let i = 0; i < (film ? 14 : 9); i++) { await record(); await lab.step(4); }
+      await lab.clickOn(el('[data-emote="' + id + '"]'));
+      let seen = false;
+      for (let i = 0; i < 72; i++) {
+        await lab.step(4);
+        if (!G.player.sitting.sat || chessMatch()?.game.last) throw new Error(id + ' changed the seat or game');
+        const l = joints.handL.getWorldPosition(new Vec3()), r = joints.handR.getWorldPosition(new Vec3());
+        const neck = joints.neck.getWorldPosition(new Vec3());
+        const pose = id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
+        if (!seen && i > 17 && pose && emotePlaying() === id && el('[data-view="room"]').classList.contains('on')) {
+          seen = true;
+          pictures.push(await lab.screenNow('chess-' + id));
+        }
+        await record();
+      }
+      if (!seen || emotePlaying() || !el('[data-view="seat"]').classList.contains('on')) throw new Error('Missed ' + id + ' or Seat return');
+    }
+    await lab.step(1, () => ({ keys: ['x'] }));
+    await lab.step(24);
+  },
+  pictures: async () => pictures,
+  check: (canary, lab) => screenShown('chess', {
+    named: 'Chess emotes', root: '#chess', box: '#chess .ch-picker',
+    controls: '#chess .ch-gesture, #chess .ch-back', least: 4,
+  }, canary, lab),
+  canary: caught(SCREEN_CANARY),
+  async close(lab) {
+    await lab.clickOn(el('.ch-back'));
+    await lab.step(22);
+    if (!el('.ch-picker').classList.contains('hidden')) throw new Error('Back did not close reactions');
+    await lab.reduceMotion(true);
+    await closeChess(lab);
+  },
+};
+export default STATE;

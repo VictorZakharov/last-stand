@@ -37,6 +37,9 @@ import {
   resignMatch, stakeCurio,
   stakeItem, tellChosen, updateChessMatch, watchedGame, type Match, type Watched,
 } from '../../../net/chessMatch';
+import { heroEmote } from '../../../entities/heroEmote';
+import { dropEmoteOf, emotePlaying, stopEmote } from '../../../game/emotes';
+import { chessEmotes } from './chessEmotes';
 import { FreeCamera } from './freeCamera';
 import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NO_NUDGE, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
@@ -76,6 +79,8 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
  *  becomes, and whether Resign was pressed once */
 let from: VillageObject | null = null;
 let view: ChessView = 'seat';
+let reactions: ReturnType<typeof chessEmotes>;
+let beforeReaction: ChessView | null = null;
 let chosen: number | null = null;
 let promoting: { from: number; to: number } | null = null;
 let resignAsked = false;
@@ -240,6 +245,7 @@ function makeSmall(on: boolean): void {
 
 /** Re-select a preset to reset its angle and zoom. Replies never select a camera. */
 function setView(v: ChessView, quiet = false): void {
+  if (!quiet) beforeReaction = null;
   if (v === view && (quiet || v === 'free')) return;
   if (!quiet) sfx.click();
   if (v === view) offsets.delete(view);
@@ -391,6 +397,8 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
     resignAsked = false;
     markSquares(null, null);
     hidePrize();
+    reactions.update(false);
+    beforeReaction = null;
     stageCamera(null, reduced());
     showSeatedArms(null);
     if (G.player.sitting.guided) G.player.sitting.stand();
@@ -421,6 +429,7 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
 
 /** Leaving a rated game requires confirming resignation. Practice can end immediately. */
 function leave(): void {
+  if (reactions.open) { reactions.toggle(); return; }
   const m = chessMatch();
   if (m?.phase === 'playing' && (m.practice || (!m.ghost && !m.with))) resignMatch();
   if (m?.phase === 'playing') {
@@ -1091,7 +1100,14 @@ function seatReach(player: Player, spot: SeatSpot) {
   player.chessPose = dt => {
     const seated = player === G.player && view === 'seat';
     seatWeight += ((seated ? 1 : 0) - seatWeight) * (1 - Math.exp(-dt * 14));
+    // Compose a gesture over the resting hands on both clients. A piece always owns the grip.
+    if (reach.busy) {
+      if (player.local && emotePlaying()) stopEmote();
+      dropEmoteOf(player);
+    }
+    const gesture = heroEmote.over(player, dt, undefined);
     reach.update(Math.min(0.1, dt), false, false, seatWeight);
+    gesture?.();
   };
   return Object.assign(reach, { release() { player.chessPose = undefined; } });
 }
@@ -1224,6 +1240,8 @@ dialog({
   open: chessOpen,
   close: leave,
   keys: () => {
+    if (wasPressed('x') && !panelSmall()) { reactions.toggle(); return; }
+    if (reactions.open) return;
     const k = VIEWS.findIndex((_, i) => wasPressed(String(i + 1)));
     if (k >= 0) setView(VIEWS[k]);
   },
@@ -1242,6 +1260,15 @@ villageUse('chess', {
 
 screen({
   init() {
+    reactions = chessEmotes(
+      () => G.player.sitting.sat && !G.player.casting && !promoting && !holdingPiece() && !heroReach?.busy,
+      () => {
+        // Preview a deliberately chosen gesture. Never override manual camera input.
+        if (view === 'free' || view === 'room') return;
+        beforeReaction = view;
+        setView('room', true);
+      },
+    );
     drawChess();
     takeKeyWhen(chessOpen);
     $('#chess .ch-x').onclick = () => $<HTMLButtonElement>('#chess .ch-close').click();
@@ -1254,7 +1281,7 @@ screen({
       b.onclick = () => { sfx.click(); promote(b.dataset.kind as Kind); };
     }
     $('#chess .ch-won-ok').onclick = () => { sfx.click(); hidePrize(); };
-    stepPress = pickSquares(chessOpen, pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
+    stepPress = pickSquares(() => chessOpen() && !reactions.open, pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
       const m = chessMatch();
       return !promoting && ours(m) && !!m.game.legal(sq).length;
     }, hold, drop);
@@ -1286,6 +1313,14 @@ screen({
     hearVisitor(m);
     if (prizeWaiting && chessOpen()) { showPrize(prizeWaiting); prizeWaiting = null; }
     keepSat(m);
+    if (chessOpen()) {
+      reactions.update(m?.phase === 'playing' && !m.game.ending && !m.draw && !resignAsked);
+      if (beforeReaction && !emotePlaying()) {
+        const previousView = beforeReaction;
+        beforeReaction = null;
+        setView(previousView, true);
+      }
+    }
     // (aimed again when the side it's taken from changes: a game begun as black, or the stools taken by others. The room's
     // view stood on where it was aimed before the game, from across white's stool, and the hero sat down between it
     // and the board on black's)

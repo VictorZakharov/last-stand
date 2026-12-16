@@ -1,5 +1,7 @@
 // Use the board's actual cards and the partner's invitation popup.
 import { G } from '../../../src/state';
+import { emotePlayingOf } from '../../../src/game/emotes';
+import { Vec3 } from '../../../src/engine/api/index.ts';
 import { invitations } from '../../../src/game/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { chessMatch, chessPartners, moveMatch } from '../../../src/net/chessMatch';
@@ -9,7 +11,7 @@ import { villageObject } from '../../../src/game/village';
 import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
 
-type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit';
+type Action = 'cheer' | 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit';
 export function coopChess(_lab: Lab, { action }: { action: Action }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'guests') {
@@ -29,12 +31,20 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     if (chessPartners().length) press('.ch-card:last-child');
   }
   if (action === 'accept' || action === 'ready') press('.ch-b2');
+  if (action === 'cheer') { press('.ch-react'); press('[data-emote="cheer"]'); }
   if (action === 'move') moveMatch(squareAt('e2'), squareAt('e4'));
   if (action === 'resign') { press('.ch-b2'); press('.ch-b2'); }
   if (action === 'leave') press('.ch-close');
   const m = chessMatch();
+  const peer = chessPartners().find(p => p.id === m?.with)?.player;
+  const cheering = [G.player, peer].map(p => {
+    const j = p?.model.joints;
+    if (!p || !j || emotePlayingOf(p) !== 'cheer') return false;
+    const neck = j.neck.getWorldPosition(new Vec3());
+    return [j.handL, j.handR].every(hand => hand.getWorldPosition(new Vec3()).y > neck.y);
+  });
   return {
-    phase: m?.phase, side: m?.me, venue: m?.venue, moves: m?.game.moves.length, moving: piecesMoving(),
+    cheering, phase: m?.phase, side: m?.me, venue: m?.venue, moves: m?.game.moves.length, moving: piecesMoving(),
     sat: G.player.sitting.sat && m?.me && G.player.sitting.seat === chessTable()?.seats[m.me],
     at: [G.player.pos.x, G.player.pos.z], walking: G.player.sitting.walking, guided: G.player.sitting.guided,
     partners: chessPartners().length,
