@@ -18,9 +18,14 @@ import { toVillage } from './village';
 import { intoChamber } from './trialTunnel';
 import { builtRoom } from './roomFrame';
 import { OUTSIDE_MOST, outsideFrom, outsideLine } from './trialOutside';
+import { COVERED_MOST, coverStands, coveredFrom, coveredLine } from './trialCovered';
+import { settledView } from './trialOutside';
+import { TUNNEL } from '../../../src/world/trials/shape';
+import * as cavern from '../../../src/world/trials/cavern';
 
-/** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did. */
-export interface TrialZoomOptions { canary: boolean }
+/** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
+ *  reads what stands over the island's floor from above alone. */
+export interface TrialZoomOptions { canary: boolean; cover: boolean }
 
 const { cameraTargetZoom, holdZoom } = renderer;
 /** how far behind his shoulder the camera is coming to, or null on a commit that can't say (an A/B's other side) */
@@ -146,8 +151,95 @@ async function outsideJudged(
   }
 }
 
+/** The pictures' names of the floor covered, by room (a number after each: the worst view first). */
+const COVERED = { trials: 'trialzoom-chamber-covered', [DEEP]: 'trialzoom-deep-covered' } as const;
+
+/** Room `id` from above with the zoom out as far as it goes, at stands across its island and before its tunnel's
+ *  mouth: no frame may show more than `COVERED_MOST` of its island's floor with something stood before it (from play,
+ *  before the Waking Stone: "you only fixed part", a tower out in the chasm across a third of the frame). The
+ *  `PICTURED` worst views are pictured. */
+async function coveredJudged(
+  lab: Lab, id: keyof typeof COVERED, where: string, stoneStand: readonly [number, number] | null, out: Gathered,
+  pictured = PICTURED,
+): Promise<void> {
+  await lab.useView('top');
+  const stands = coverStands(id, stoneStand, id === 'trials' ? TUNNEL.mouth : null);
+  const reads = await coveredFrom(lab, id, stands, () => wheel(lab, ALL));
+  for (const read of reads) {
+    out.lines.push(coveredLine(where, read));
+    if (read.share <= COVERED_MOST) continue;
+    const looking = Math.round((read.facing * 180) / Math.PI);
+    out.problems.push(`${where} from above zoomed out at ${read.stand} looking ${looking}°: `
+      + `${(read.share * 100).toFixed(2)}% of the island's floor covered, over ${(COVERED_MOST * 100).toFixed(1)}%`);
+  }
+  for (const [rank, read] of reads.slice(0, pictured).entries()) {
+    await stand(lab, read.at, Math.PI);
+    await wheel(lab, ALL);
+    renderer.faceCamera(read.facing);
+    renderer.settleCamera(G.player.pos);
+    const looking = Math.round((read.facing * 180) / Math.PI);
+    const note = `${where} at ${read.stand} looking ${looking}°, ${(read.share * 100).toFixed(2)}% covered`;
+    out.moments.push(await lab.screen(`${COVERED[id]}-${rank + 1}`, [note]));
+  }
+}
+
+/** where the old cut's canary is read: its pictures and problems kept apart from the chamber's own */
+const OLD_CUT = 'the chamber, its walls cut as before';
+
+/** The chamber from above with its walls cut as they were (`SLICE_CUT_OLD`, where the commit has it), which must
+ *  cover the floor (before the stone, the front's rock over 47% of the frame). */
+async function oldCutCaught(lab: Lab, stoneStand: readonly [number, number]): Promise<boolean> {
+  const hold = (cavern as { SLICE_CUT_OLD?: { on: boolean } }).SLICE_CUT_OLD;
+  if (!hold) return false;
+  const seen: Gathered = { lines: [], problems: [], moments: [] };
+  intoRoomNow('trials');
+  await lab.step(SETTLE);
+  hold.on = true;
+  try {
+    await coveredJudged(lab, 'trials', OLD_CUT, stoneStand, seen, 0);
+  } finally {
+    hold.on = false;
+  }
+  return seen.problems.length > 0;
+}
+
 /** how many of a room's worst views are pictured: one alone hid a view as bad as it, turned another way */
 const PICTURED = 3;
+
+/** A view from above a play report showed, pictured as it stands whatever it reads: where he stands, the way the
+ *  camera looks (rad) and what was reported there. */
+interface Reported { at: readonly [number, number]; facing: number; note: string }
+
+/** The chamber's views from above zoomed out that play reported, beside the stone's stand (`reportedViews`). */
+function reportedViews(stoneStand: readonly [number, number]): Reported[] {
+  return [
+    { at: stoneStand, facing: Math.PI, note: 'before the stone, looking 180°: "you only fixed part"' },
+    { at: [-4, TUNNEL.mouth - 3], facing: (3 * Math.PI) / 2, note: 'beside the mouth, looking 270°: "also bug"' },
+    {
+      at: [0, TUNNEL.stairs[1] + 0.3],
+      facing: Math.PI,
+      note: 'at the steps\' head in the tunnel, looking 180°: "what is chamber black?"',
+    },
+  ];
+}
+
+/** the frames a reported view is let take for the chamber to ease in from the tunnel (a second at 60) */
+const REVEAL_FRAMES = 60;
+
+/** The views play reported in the chamber, pictured from above zoomed out (named alike on every commit, so `--ab`
+ *  pairs them). */
+async function reportedPictured(lab: Lab, stoneStand: readonly [number, number], out: Gathered): Promise<void> {
+  await lab.useView('top');
+  for (const [rank, view] of reportedViews(stoneStand).entries()) {
+    await stand(lab, view.at, Math.PI);
+    await wheel(lab, ALL);
+    renderer.faceCamera(view.facing);
+    await settledView(lab);
+    // (the chamber eases in as his place opens onto it, `REVEAL.rate` a second)
+    await lab.step(REVEAL_FRAMES);
+    out.moments.push(await lab.screen(`trialzoom-reported-${rank + 1}`, [view.note]));
+  }
+}
 
 /** His own camera's distances: the top view's zoom and the boom over his shoulder. */
 interface Own { zoom: number; boom: number | null }
@@ -170,9 +262,29 @@ async function givenBack(lab: Lab, own: Own, problems: string[]): Promise<string
 /** how far out main's chamber let the zoom go, the canary's: its eye rose over the walls' top (31 m) */
 const MAIN_MOST = 1.3;
 
+/** The chamber and the Deep from above, zoomed out: what stands over their island's floor, alone. */
+async function coverAlone(lab: Lab, out: Gathered): Promise<Report> {
+  await toVillage(lab);
+  await intoChamber(lab);
+  const stone = villageObject('trialStone');
+  if (!stone) throw new Error('lab: trialzoom: the chamber has no stone');
+  await coveredJudged(lab, 'trials', 'the chamber', stone.stand, out);
+  await reportedPictured(lab, stone.stand, out);
+  if (!G.arena.roomIsBuilt(DEEP)) await G.arena.buildRoom(DEEP);
+  intoRoomNow(DEEP);
+  await lab.step(SETTLE);
+  await coveredJudged(lab, DEEP, 'the Deep', null, out);
+  intoRoomNow('trials');
+  await lab.step(10);
+  leaveRoom();
+  await lab.step(SETTLE);
+  return { text: out.lines.join('\n'), problems: out.problems, moments: out.moments };
+}
+
 export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   lab.drawing = true;
+  if (options.cover) return coverAlone(lab, { lines, problems, moments });
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);
@@ -206,6 +318,8 @@ export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Re
   try {
     await bothViews(lab, 'the chamber', lines, problems);
     await outsideJudged(lab, 'trials', 'the chamber', stone.stand, { lines, problems, moments });
+    await coveredJudged(lab, 'trials', 'the chamber', stone.stand, { lines, problems, moments });
+    if (!options.canary) await reportedPictured(lab, stone.stand, { lines, problems, moments });
   } finally {
     chamber.zoom = zoomed;
     holdZoom(zoomed ?? null);
@@ -218,14 +332,18 @@ export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Re
   await lab.step(SETTLE);
   await bothViews(lab, 'the Deep', lines, problems);
   await outsideJudged(lab, DEEP, 'the Deep', null, { lines, problems, moments });
+  await coveredJudged(lab, DEEP, 'the Deep', null, { lines, problems, moments });
+  const caughtCut = options.canary && await oldCutCaught(lab, stone.stand);
   intoRoomNow('trials');
   await lab.step(10);
   lines.push(await givenBack(lab, own, problems));
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
+  lines.push(`canary: the walls cut by their foot alone, as they were, ${caughtCut ? 'caught' : 'missed'}`);
   lines.push(`canary: the chamber's zoom held from its start ${caughtIn ? 'caught' : 'missed'}`);
   lines.push(`canary: the chamber's zoom out to 1.3, as it was, ${caughtOut ? 'caught' : 'missed'}`);
   const rest = problems.filter((p) => !p.startsWith('the chamber from above'));
   if (!caughtIn) rest.push('canary missed: the chamber held from its start went unseen');
   if (!caughtOut) rest.push('canary missed: the chamber zoomed out to 1.3 showed nothing outside');
+  if (!caughtCut) rest.push('canary missed: the walls cut by their foot alone covered none of the floor');
   return { text: lines.join('\n'), problems: rest, moments };
 }

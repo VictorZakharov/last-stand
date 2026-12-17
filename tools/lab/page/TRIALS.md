@@ -152,6 +152,15 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   sides attacked and stayed close. The hero must fall unless `--canary` keeps the guard timer up.
 - `trialZoom.ts`: `lab trialzoom` turns the wheel in at the window's middle from where the camera starts (a run in the crypt and the Thornwood, the village, the tunnel, the chamber by the stone, the Deep; from above and over the shoulder: a pinch goes through the same `zoomBy`), reading the camera's target before and after: the wheel in never takes it out, three notches bring it in by 15% where it starts past the view's closest (a room's boom starts at its closest, 1.6 m), and from above it reaches `CAMERA.minZoom`. Out by `leaveRoom`, his own zoom and boom must be given back. On main the chamber's 0.75, the tunnel's 0.6 and the Deep's 0.95 stopped the wheel ("cannot zoom in the camera in top down"), and over the shoulder the chamber's wheel in pushed the camera out. Its canary puts the chamber's zoom as main had it (from its start out to 1.3) on the room's data, as the room
   holds it again whenever he leaves the tunnel.
+- `trialCovered.ts`: `lab trialzoom`'s cover (`--cover` alone, some 130 s), the chamber and the Deep from above at
+  their outermost zoom, at the outside's stands and three before the tunnel's mouth, each turned four ways: the
+  share of the frame where the rays' first hit is anything off the island's floor with that floor behind it, named
+  by what covers it, with the eye and the slices cut (from play, "you only fixed part": the front's rock over 48% of
+  the frame before the stone; the tunnel's portal and steps beside the mouth). Read a frame after the eye settles,
+  the room's cut was the view before's (`settledView`, `CUT_FOLLOWS`: it's cut before the camera is placed in a
+  frame), and the rock stood over half the frame where the game had cut it away. The cut by the rock up to the
+  eye's height took it to 3%, the slices crossing the line to him cut from high up and the tunnel left out from outside to under
+  1%. The chamber's floor ends at the portal's face (`FLOOR_ENDS`): past it the arch stands over it as built. Its canary cuts the slices as they were (`SLICE_CUT_OLD`), read apart from the chamber's own.
 - `trialOutside.ts`: `lab trialzoom`'s outside, the chamber and the Deep from above at their outermost zoom, from
   the middle, the stone and 8 stands round the island (one in the tunnel left out), each view turned four ways, a
   64 by 36 grid of rays through the frame. A ray is outside where it meets nothing, a slice's rock on a face that

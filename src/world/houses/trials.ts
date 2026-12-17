@@ -60,9 +60,12 @@ const KERB = { inset: 0.4, long: 1.1, high: 0.32, deep: 0.42, missing: 0.1, spac
 const TUNNEL_LANTERN = { strength: 5, reach: 12 } as const;
 /** the rim's lanterns' light, both lit (round 27) */
 export const RIM_LIGHT = 6;
-/** the chamber as the eye over the tunnel sees it (`TUNNEL_SPACES`): opened out from where the mouth first lies before
- *  him down the steps (z, their head) to past their middle, eased to what's wanted at this share a second */
-export const REVEAL = { from: TUNNEL.stairs[1] - 0.1, to: TUNNEL.stairs[0] + 1.4, rate: 1.6 } as const;
+/** the chamber as the eye over the tunnel sees it (`TUNNEL_SPACES`): opened out as he comes round the bend into the
+ *  straight leg (x, from the bend's west to the leg's own wall), eased to what's wanted at this share a second. It
+ *  opened down the steps, from their head (z) to past their middle: from the landing and the steps' head the chamber
+ *  stood black from above, where over the shoulder it showed through the mouth (from play, "what is chamber black? 3rd
+ *  person can see it fine") */
+export const REVEAL = { from: -TUNNEL.half - 1.0, to: -TUNNEL.half + 0.4, rate: 1.6 } as const;
 /** the veil over the chamber while it's dark from above: its lid's height (m: over all of the island's that stands
  *  near the mouth), how far out it reaches round (m), and its front's line (z: the mouth's, the tunnel's steps behind
  *  it) */
@@ -82,16 +85,15 @@ export const FLOOR_CRYSTAL = 'floor crystals glow';
 export const TUNNEL_SPACES = [
   { name: 'the stair up', opens: 'the mist up the stair, the west leg' },
   { name: 'the west leg', opens: 'the stair up, the bend' },
-  { name: 'the bend', opens: 'the west leg, the steps' },
-  { name: 'the steps', opens: 'the bend, the mouth, the chamber (from their head, eased in down them)' },
+  { name: 'the bend', opens: 'the west leg, the steps, the chamber (eased in as he comes round it)' },
+  { name: 'the steps', opens: 'the bend, the mouth, the chamber' },
   { name: 'the mouth', opens: 'the steps, the chamber' },
 ] as const;
 
 /** How much of the chamber the hero at (x, z) in the tunnel sees through its mouth, 0 to 1: none round the bend and
- *  beyond, all of it past the steps' middle. */
-export function chamberSeenFrom(x: number, z: number): number {
-  if (x < -TUNNEL.half - 0.5) return 0;
-  return 1 - ease(REVEAL.to, REVEAL.from, z);
+ *  beyond, all of it from the straight leg, whose line runs down the steps to the mouth. */
+export function chamberSeenFrom(x: number, _z: number): number {
+  return ease(REVEAL.from, REVEAL.to, x);
 }
 
 /** The veil over the chamber, from above (its lid) and from the tunnel's side (its front), in the room's black. */
