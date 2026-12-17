@@ -221,7 +221,10 @@ very tall, its edge guarded but the drop plain).
   `WALL_CREASE` (flat-shaded, the finer walls read as a checker of light and dark triangles). **Seen from above**
   (331: "Should not be able to zoom out of tunnel and see all around it"): in the tunnel (`inTunnel`) the room holds
   the top view's zoom close (`TUNNEL_ZOOM` in `islandLive.ts`, `holdZoom`), giving the chamber's own back past
-  its mouth. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
+  its mouth. Each holds only how far out it goes: in, the wheel and a pinch reach the game's closest (`CAMERA.minZoom`),
+  the chamber and the Deep starting where they were held from (`House.zoom.start`, 0.75 and 0.95). Held from there,
+  he came in at the closest and the wheel did nothing toward him (from play: "cannot zoom in the camera in top
+  down"); `lab trialzoom` wheels in from the start in every place, its canary the old hold. From there it runs round a bend lit by a lantern on its bracket, down stairs (`STEP_GREY`, worn in their
   middles) into the chamber. Its floor is walked as a ramp through the treads' middles (`tunnelWalk` in
   `shape.ts`, the room's relief): read as steps, his feet stood 0.25 m off them, the body's height trailing the
   ground by its damping (0.21 m still, `lab trials`' limit 0.25). Its arches pushed a ring's points out by a way

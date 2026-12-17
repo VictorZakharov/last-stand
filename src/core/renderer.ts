@@ -571,7 +571,10 @@ export function holdZoom(range: RoomHold | null, giveBack = true): void {
   if (range) {
     const own = zoomHeld?.own ?? rig.targetZoom;
     const ownBoom = zoomHeld?.ownBoom ?? rig.targetBoom;
-    zoomHeld = { ...range, own, ownBoom };
+    // (a room's hold changed within it, the Trials' tunnel's and its chamber's, keeps the room's boom where the new one
+    // gives none: dropped, the wheel in over the shoulder pushed the camera out to the village's closest and his own
+    // boom was never given back as he left)
+    zoomHeld = { ...range, boom: range.boom ?? zoomHeld?.boom, own, ownBoom };
     rig.targetZoom = clamp(rig.targetZoom, range.least, range.most);
     rig.zoom = clamp(rig.zoom, range.least, range.most);
     if (range.boom !== undefined) rig.targetBoom = rig.boom = range.boom;
