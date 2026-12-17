@@ -298,7 +298,7 @@ function rocksBlock(rocks: readonly Geometry[], blocks: readonly Geometry[]): Bl
  */
 export interface IslandLaid {
   sleeps: boolean; fog: number; lit: number; wall: Wall; obstacles: Obstacle[]; relief: Relief;
-  camera: Wall | null; ceilingEye: number; slices: { group: Node; name: string; cut: SliceCut }[]; ceiling: Node;
+  camera: Wall | null; ceilingEye: number; slices: { group: Node; name: string; cut: SliceCut; ghost: Mesh }[]; ceiling: Node;
   tunnel: { group: Node; roof: Node; caps: Node; top: number } | null;
   portal: { stones: Mesh; glyphs: Mesh } | null; veil: Mesh | null; stone: StoneLaid;
   lights: {
@@ -601,6 +601,7 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
     keepApart(side, true);
   }
   keepApart(stone.stone);
+  keepApart(cavern.ghosts);
   if (tunnel) keepApart(tunnel.group, true);
   if (tunnel) keepApart(tunnel.caps, true);
   if (portal) for (const part of [portal.stones, portal.glyphs]) keepApart(part);

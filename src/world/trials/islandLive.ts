@@ -203,13 +203,15 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         s.group.visible = !s.outside(eye) && !(overMouth && over)
           && (!dark || s.group === tunnel?.roof || (chamber && !over));
       }
+      // (a slice cut away leaves its foot as a ghost, so the rock that stops him still shows: from play, "I should
+      // see obstacles too, otherwise why I cannot move there, they should be semi transparent")
+      for (const s of island.slices) s.ghost.visible = !dark && !s.group.visible;
       // (with him out in the chamber, an eye over the tunnel's roof with the front's rock over it cut away sees the
-      // tunnel from outside: its steps, its walls' backs, the portal's back, side and top over the chamber's floor.
-      // They're left out, the room's black in their place, as all round the tunnel while he's in it: from play, "also
-      // bug", and `lab trialzoom --cover` before the mouth)
+      // tunnel with its roof cut, its steps going down, the portal's back alone left out ("also bug"): left out
+      // whole, the floor ran to a bare edge and the way out read as a cliff, "I see this, I walk down and end up
+      // here". Its walls' caps aren't shown from here: 30 m of the room's black, they lay over the chamber's floor)
       const outsideIt = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth - BESIDE_MOUTH
         && sides.some((s) => OVER_TUNNEL.includes(s.name) && !s.group.visible);
-      if (tunnel) tunnel.group.visible = !outsideIt;
       if (portal && chamber) {
         const behind = (!dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND) && !outsideIt;
         portal.stones.visible = behind;
@@ -226,6 +228,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     },
     showAll() {
       for (const s of sides) s.group.visible = true;
+      for (const s of island.slices) s.ghost.visible = true;
       if (tunnel) tunnel.group.visible = true;
       darkAround(false, true);
       if (tunnel) tunnel.caps.visible = true;

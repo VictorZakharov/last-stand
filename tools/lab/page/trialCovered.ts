@@ -75,7 +75,8 @@ function noteBy(read: Covered, mesh: Mesh): void {
 /** The frame as the camera stands now, read by rays: what share of it shows the island's floor covered, and by what. */
 export function coveredNow(id: RoomId, stand: string, at: [number, number], facing: number): Covered {
   const { meshes } = roomMeshes(builtRoom(id).group);
-  const chunks = rayChunks(meshes);
+  // (a cut wall's ghost is seen through: it covers nothing)
+  const chunks = rayChunks(meshes.filter((mesh) => !mesh.name.endsWith(' ghost')));
   const caster = new Raycaster();
   caster.far = FAR;
   const ends = FLOOR_ENDS[id] ?? Infinity;
