@@ -9,8 +9,9 @@ import { resetPose } from '../entities/models/rig';
 import { FolkGait } from '../entities/models/folkGait';
 
 export function gatherVillagers() {
-  const rooms = G.arena.rooms;
-  const keeper = rooms.tavern.keeper?.(), odo = rooms.merchant.odo?.(), scholar = rooms.library.folk?.();
+  const keeper = G.arena.roomOf('tavern').keeper?.();
+  const odo = G.arena.roomOf('merchant').odo?.();
+  const scholar = G.arena.roomOf('library').folk?.();
   if (!keeper || !odo || !scholar) return;
   const [x, z] = GREETING;
   const saved = [keeper, scholar, odo].map(({ root }, i) => {

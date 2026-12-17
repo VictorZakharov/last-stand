@@ -1,6 +1,7 @@
 // Follow the live tour through every frame. Compare the written route with the spoken cues,
 // check the pictures, and verify the player's controls, audio, clock and view on return.
 import { windOn } from './crest';
+import { builtRoom } from './roomFrame';
 import { WIND_WATCH } from '../../../src/ui/logoWind';
 import { FetchLog, hrefOf } from './fetchLog';
 import { forgetMusicBytes } from '../../../src/core/musicBytes';
@@ -360,9 +361,8 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
       }
     }
     if (id === 'heroes' || id === 'villagers') {
-      const rooms = G.arena.rooms;
       const row = id === 'heroes' ? heroesStanding().map(p => p.obj)
-        : [rooms.library.folk?.()?.root, rooms.merchant.odo?.()?.root, rooms.tavern.keeper?.()?.root];
+        : residents().map(actor => actor?.root);
       if (row.length !== 3) problems.push(name + ': incomplete group of three');
       for (const actor of row) {
         if (!actor?.visible || actor.parent !== G.scene) {
@@ -655,8 +655,7 @@ async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false
   if (!grassBefore) problems.push(`${where}: the grass saving was not lifted for the flight`);
   if (grassFarSeen()) problems.push(`${where}: the grass saving was left lifted after the tour`);
   if (G.arena.village.night > 0.01) problems.push(`${where}: lighting left active`);
-  const rooms = G.arena.rooms;
-  for (const resident of [rooms.library.folk?.(), rooms.tavern.keeper?.(), rooms.merchant.odo?.()]) {
+  for (const resident of residents()) {
     if (!resident?.root.parent || resident.root.parent === G.scene) problems.push(where + ': villager left outside');
   }
   if (heroesStanding().length === 3) problems.push(where + ': display row still on the dais');
@@ -666,6 +665,10 @@ async function skipAt(lab: Lab, when: number, first: boolean, leaveGrass = false
   const back = G.camera.position.distanceTo(before.camera);
   if (back > 1.5) problems.push(`${where}: the camera is ${back.toFixed(1)} m from where it was`);
   return { lines: [`${where}: camera ${back.toFixed(2)} m from where it was, the sound ${held ? 'held then let go' : 'none'}`], problems };
+}
+
+function residents() {
+  return [builtRoom('library').folk?.(), builtRoom('merchant').odo?.(), builtRoom('tavern').keeper?.()];
 }
 
 /** The first visit's rules: pending only on a first visit with no tour seen, started after the hero is chosen,

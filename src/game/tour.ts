@@ -21,7 +21,8 @@ import { CLIPS, GATES, SHOTS, TOUR, TOUR_LENGTH, porchAt, villagersAt } from '..
 import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildHallAhead, showTourRow, tourRowReady } from './hall';
-import { everyFolkSeated, seatEveryFolk } from './rooms';
+import { roomComing } from './rooms';
+import { roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, readyingWhile, whenWarm } from './warm';
 import { gatherVillagers } from './tourFolk';
@@ -298,18 +299,21 @@ export interface TourOptions {
   onEnd?: () => void;
 }
 
+// Only these houses supply the greeting. Their actors survive normal room cleanup.
+const greetingRooms = ['tavern', 'merchant', 'library'] as const;
+
 // A cold preview can reach the hall before the background queue has posed all three heroes.
 const prepare = whenWarm(['heroes', 'rooms'], (options: TourOptions) => {
   void readyingWhile('Readying the tour', async () => {
     if (!tourRowReady()) await buildHallAhead(painted);
-    await seatEveryFolk();
+    await Promise.all(greetingRooms.map(id => roomComing(id, false)));
   }).then(() => begin(options)).finally(() => { state.preparing = false; });
 }, 'Readying the tour');
 
 /** Fly from the player's settled view without entering a room or moving the hero. */
 export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed() || state.preparing) return false;
-  if (!isWarm('heroes') || !isWarm('rooms') || !tourRowReady() || !everyFolkSeated()) {
+  if (!isWarm('heroes') || !isWarm('rooms') || !tourRowReady() || !greetingRooms.every(roomReady)) {
     state.preparing = true;
     prepare(options);
   } else begin(options);
