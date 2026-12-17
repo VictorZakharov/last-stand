@@ -163,6 +163,6 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-17 1534 Play four-player chess with friends or Wisps at home or in the tavern',
   '2026-12-17 1536 A sword and crimson banner mark the Last Stand browser tab',
   '2026-12-17 1540 Lighter big co-op rooms: far-off partners animate less often',
-  '2026-12-17 1541 Red banners and a winged crest mark the Hall of Heroes',
+  '2026-12-17 1541 A winged crest and a woven runner adorn the Hall of Heroes',
   '2026-12-17 1544 Hollis’s Circlet: its cushion’s tassels rest on the shelf',
 ];

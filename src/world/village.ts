@@ -18,6 +18,8 @@ import { pavingLook } from '../engine/looks/paving';
 import { LanternPools } from '../engine/looks/lanternPools';
 import { hallStone } from '../engine/looks/hallStone';
 import { dressHallFront } from './hallFront';
+import { aisleShaft, bannerBays, daisInlay } from './hallInterior';
+import { hallRunner } from './hallRunner';
 import { villageSkyMaterial } from './skyNodes';
 import {
   AdditiveBlending, Attribute, BackSide, Box3, boundsOf, CanvasTexture, CatmullRom3, Color, DoubleSide, Euler, floats, Geometry,
@@ -418,7 +420,7 @@ function makeMats(pools: LanternPools): Mats {
     granite: new LitMaterial({ ...pbrMaterialMaps(granite(7), 2, 0.8), color: 0xc8c4c0 }),
     // (stuccoed, the plaster's stained wash: limestone's pits read as pocks on a shaft, a review said, and marble's
     // maps are slabs; a shaft's own uvs run once round it and once up it, so a tile round and two up are near square)
-    column: new LitMaterial({ ...pbrMaterialMaps(grunge(), [1, 2], 0.5), color: 0xccc2b0 }),
+    column: new LitMaterial({ ...pbrMaterialMaps(grunge(), [1, 2], 0.5), color: 0xccc2b0, vertexColors: true }),
     // (lime plaster, washed warm and stained: the grunge map's patches under a cream)
     plaster: new LitMaterial({ ...pbrMaterialMaps(grunge(), 1, 0.6), color: 0xd8c8a8 }),
     timber: new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0x5a4030, userData: { grained: true } }),
@@ -1595,6 +1597,9 @@ function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: 
   const lit: TorchLit = { fires, updaters, flickers: [] };
   const torches = hallColumns(roomColumns, capital, M, lit, obstacles, ceiling);
   const dais = hallDais(scene, walls, levels, M, obstacles);
+  hallRunner(scene);
+  daisInlay(scene, BRAZIERS);
+  bannerBays(walls, HALL.plinths.map((x) => X + x), y0 + HALL.daisHigh, HALL.wall, 2.04, HALL_BANNER.top);
   const daisTop = y0 + HALL.daisHigh;
   for (const s of [-1, 1]) {
     const x = X + s * BRAZIERS.x;
@@ -1616,7 +1621,6 @@ function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: 
   const portico = new Node();
   const shaft = porticoShaft(COLONNADE.high);
   const fluted = (M.column as LitMaterial).clone();
-  fluted.vertexColors = true;
   fluted.normalScale.set(1.05, 1.05);
   fluted.color.set(0xb5b2ab);
   scene.add(portico);
@@ -1768,12 +1772,12 @@ function hallColumns(scene: Node, capital: Material, M: Mats, lit: TorchLit, obs
   ceiling: number): Vec3[] {
   const y0 = TERRACE.high, torches: Vec3[] = [];
   const shaftHigh = ceiling - y0 - 0.35 - 0.3;
-  const shaft = shapes.cylinder(COLUMN_IN.radius * 0.9, COLUMN_IN.radius, shaftHigh, 18);
+  const shaft = aisleShaft(shaftHigh, COLUMN_IN.radius);
   for (const z of HALL.columnZ) {
     for (const s of [-1, 1]) {
       const x = TERRACE.x + s * HALL.columnX;
       block(scene, 0.82, 0.35, 0.82, x, y0, z, M.granite);
-      solid(scene, shaft, M.column).position.set(x, y0 + 0.35 + shaftHigh / 2, z);
+      solid(scene, shaft, M.column).position.set(x, y0 + 0.35, z);
       block(scene, 0.78, 0.3, 0.78, x, ceiling - 0.3, z, capital);
       obstacles.push({ x, z, r: 0.5, h: ceiling });
       // the torch on its aisle side, at a man's reach and a half
