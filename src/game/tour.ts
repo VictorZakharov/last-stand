@@ -540,7 +540,8 @@ export function tourFrame(dt: number): void {
   if ((state.phase as Phase) === 'off') return;
   G.player.show(false);
   showStash(insideHome(state.t));
-  if (state.t >= hallAt) reserveCameraRoom(null);
+  // Separate releasing the Homestead meshes from the first redraw of the village shadows.
+  if (state.t >= hallAt + 0.5) reserveCameraRoom(null);
   showTourRow(state.t >= hallAt && state.t < villagersAt);
   if (state.t >= villagersAt && state.t < GATES[0].start) {
     state.folk ??= gatherVillagers();
