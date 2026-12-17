@@ -24,7 +24,7 @@ import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
 import { buildBoot } from './boot';
 import { fitArm } from './armIK';
-import { SKIRT_TUCK, floorUnder, footOutOfFloor, freeHands, onFloor, restHands, satBy, sitPose } from './sit';
+import { SKIRT_TUCK, floorUnder, footOutOfFloor, freeHands, onFloor, restHands, satBy, sitPose, tableHands } from './sit';
 import { bodyShape, clampAnkle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { onTunic, tunicFront, tunicCutSteps, armholeEdge, neckHem, necklineBack, outOfTunic, tunicNormal, SetInShoulders, ARMHOLE, WAIST, type ArmBlend } from './tunic';
@@ -1735,7 +1735,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     st.look?.(1 - ramp(Math.abs(j.neck.rotation.y), 0.22, 0.68));
     const staffDown = st.sit && onFloor(st.sit) ? satBy(st.sit) : 0;
     // (his drinking hand let go of his thigh as the mug comes out, last frame's: rested, he drank sat from nothing)
-    restHands(j, st.sit, [0], undefined, 0, undefined, 1, freeHands(0, st.sit?.tableTop ? flaskWant : flaskOut));
+    if (st.sit?.tableTop === undefined) restHands(j, st.sit, [0], undefined, 0, undefined, 1, freeHands(0, flaskOut));
     body.legs = floorW * floorW * (3 - 2 * floorW);
     // The knee is the destination only after his fingers have released the staff.
     if (staffDown > 0 && (!armed || st.sit!.after > STAFF_RELEASE)) restHands(j, st.sit, [1]);
@@ -1846,6 +1846,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     }
     else if (gripped) hold(handR, _hd.set(0, 1, 0).transformDirection(staff.matrixWorld), STAFF_R, undefined, slant);
     else if (armed) poseHand(handR, 0.35, 0.1);
+    if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
     if (st.over) { st.over(); sets.bend(); }
     wrists.L.bend(handL.vis);
     wrists.R.bend(handR.vis);

@@ -10,7 +10,7 @@ import { DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, noteChan
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { leather, oiled, wool as woolMaps, felt as feltMaps, wood, bowWood as bowWoodMaps, pbrMaterialMaps } from '../../core/textures';
-import { SKIRT_TUCK, WRIST_INSIDE, floorUnder, freeHands, onFloor, restHands, satBy, sitPose, type RestTurn } from './sit';
+import { SKIRT_TUCK, WRIST_INSIDE, floorUnder, freeHands, onFloor, restHands, satBy, sitPose, tableHands, type RestTurn } from './sit';
 import { tunable } from '../../core/tuning';
 import { buildHumanoid, joint, part, resetPose, reachArm, walkCycle, idle, heroFall, groundFeet, disposeGeometries, ramp, updateJoints } from './rig';
 import { Sculpt, stripRig, lathe } from './shapes';
@@ -1258,7 +1258,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     st.look?.(aim < 0.5 ? 1 : 0);
     // (his drinking hand let go of his thigh as the mug comes out: rested, he drank sat from nothing)
     const lap = st.sit?.recline !== undefined ? .025 : 0;
-    restHands(j, st.sit, [0, 1], SIT_HANDS, lap, undefined, 1, freeHands(1, st.sit?.tableTop ? drinkOut : flaskOut));
+    if (st.sit?.tableTop === undefined) restHands(j, st.sit, [0, 1], SIT_HANDS, lap, undefined, 1, freeHands(1, flaskOut));
     body.legs = floorW;
     if (st.dead >= 0) { heroFall(j, st.dead); legs.reset(); }
     else {
@@ -1578,6 +1578,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // Solve the carry before blending away from it. Otherwise the hidden bow
     // pushes the arm off the hourglass, or the elbow jumps when the bow returns.
     if (!fp && hasBow) stringOffThigh(1 - satBy(st.sit));
+    if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 1, drinkOut);
     if (st.over) { st.over(); root.updateMatrixWorld(true); }
     // The skirt follows the hands as drawn, and only what they still hold.
     const carrying = hasBow && bow.group.visible;

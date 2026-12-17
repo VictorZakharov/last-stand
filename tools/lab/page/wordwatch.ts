@@ -338,9 +338,13 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
           clearance.set(key, min);
         }
       };
-      let last = keep.mugAt(id), worst = 0, phase = '', at = '';
+      let last = keep.mugAt(id), worst = 0, phase = '', at = '', lowering = 0, delivery = 0;
       checkSlot = () => {
         measure();
+        if (keep.doing().step === 'deliver') {
+          delivery++;
+          if (here() === 'Coming') lowering++;
+        }
         if (Math.cos(G.player.facing - facing) < .99 && !problems.includes('Turned away from table'))
           problems.push('Turned away from table');
         const next = keep.mugAt(id);
@@ -351,6 +355,10 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       };
       await take(7, 'delivery');
       await waitFor(() => here() === 'Served', 270, 'No mug placed');
+      const releaseAt = keep.mugAt(id);
+      await take(2);
+      const landedAt = keep.mugAt(id);
+      if (!options.film) moments.push(await lab.screenNow('contact'));
       await take(20, 'served');
       if (options.canary) {
         const normal = new Map(clearance);
@@ -362,6 +370,9 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
         for (const [key, d] of normal) clearance.set(key, d);
       }
       const spot = keep.mugAt(id);
+      const miss = releaseAt.distanceTo(spot);
+      if (!lowering || lowering > 48 || delivery > 78) problems.push('Slow or missing mug delivery');
+      if (miss > .04 || landedAt.distanceTo(spot) > .003) problems.push('Mug did not settle under his hand');
       if (!keep.mugMesh(id).visible || mug.place.at !== 'table' || !mug.full) problems.push('Missing cider on table');
       await lab.clickOn(part('board'));
       await take(12);
@@ -407,7 +418,9 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       }
       return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
         Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
-        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nTable clearance: ' + report.join(', '), problems, moments };
+        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nDelivery at 60 Hz: ' +
+        lowering + ' frames to contact, ' + delivery + ' including release, ' + Math.round(miss * 1000) +
+        ' mm from rest\nTable clearance: ' + report.join(', '), problems, moments };
     }
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
