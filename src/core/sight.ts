@@ -207,12 +207,12 @@ export const SIGHT = {
 };
 
 /** A room's own fog of what he can't see (`Room.sight`): its walls as lines on the floor, what he can't see past them
- *  hidden whole, from above and while anything of the room is cut away (`cut`: the fog held whole as the view
- *  glides, where eased in with the glide the chamber showed whole as its walls went, from play "switching views
- *  briefly reveals everything"). */
+ *  hidden whole, from above alone, and while the view glides to or from it or anything of the room is on its way
+ *  to cut or back (`cut`: eased in with the glide, the chamber showed whole as its walls went, from play "switching
+ *  views briefly reveals everything"). */
 export interface RoomSight {
   walls: readonly SightWall[];
-  /** whether any of the room is cut away now, or on its way back */
+  /** whether any of the room is on its way to cut or back now */
   cut?: () => boolean;
 }
 

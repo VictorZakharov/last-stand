@@ -12,17 +12,18 @@ export default {
     + 'steps, the mouth) and from no other, the cut walls capped and the chamber\'s lights out where it\'s unseen; the '
     + 'portal checked by walking to each pillar and up the centre (`--portal` for those walks alone); the '
     + 'chamber\'s fog from above at the steps (the floor out of the mouth seen, the waterfall and the side walls unseen '
-    + 'and black: "would ruin the surprise"), and whole on every frame of a switch of views up and back with the room cut; the views Kenneth pictured pictured; '
-    + '`--canary room|chamber|caps|lights|fog|glide` plants a fault each rule must catch',
+    + 'and black: "would ruin the surprise"), and whole on every frame of a switch of views up and back with the room cut, and off settled over his shoulder; the views Kenneth pictured pictured; '
+    + '`--canary room|chamber|caps|lights|fog|glide|third|glow` plants a fault each rule must catch',
   help: 'the dark round the Trials\' tunnel, every view, turn, pitch and zoom',
   options: {
     portal: { kind: 'switch', help: 'only walk to the two rune pillars and through the opening' },
     canary: {
       kind: 'choice',
-      usage: 'room|chamber|caps|lights|fog|glide',
-      choices: ['room', 'chamber', 'caps', 'lights', 'fog', 'glide'],
+      usage: 'room|chamber|caps|lights|fog|glide|third|glow',
+      choices: ['room', 'chamber', 'caps', 'lights', 'fog', 'glide', 'third', 'glow'],
       help: 'plant a fault: the room shown round the tunnel, the chamber hidden where it\'s opened onto, the caps '
-        + 'hidden, the chamber\'s lights left lit, the room\'s fog taken away, the fog eased with a switch of views; its rule must catch it',
+        + 'hidden, the chamber\'s lights left lit, the room\'s fog taken away, the fog eased with a switch of views, the fog held over his shoulder, the '
+        + 'chamber\'s lights lit through the fog; its rule must catch it',
     },
     ...COMMON_OPTIONS,
   },

@@ -43,12 +43,14 @@ import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
 import { cutAtOnce, holdCutFades } from './trialFades';
-import { fogGlides } from './trialFogGlide';
+import { fogGlides, playRoomFog } from './trialFogGlide';
 import { fogHides, fogLine, fogRead, fogWrong } from './trialFog';
+import { unseenLine, unseenLit, unseenWrong } from './trialUnseen';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
- *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views. */
-export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide';
+ *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views, the fog held over his shoulder. */
+export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide' | 'third' | 'glow';
+
 
 /** `lab trialtunnel`'s options: the canary planted, if any. */
 export interface TrialTunnelOptions { canary: TunnelCanary | null; portal: boolean }
@@ -476,6 +478,9 @@ function judged(along: Along, canary: TunnelCanary | null, lines: string[], prob
 /** The stand in the tunnel its fog is read from: where the player stood (the chamber's middle seen through the mouth,
  *  its sides not). */
 const FOG_STANDS = ["the steps' head"];
+/** the turns from the stand's own facing the floor he can't see is read at (the player's shot looked back up the
+ *  steps, the chamber over the top of the screen) */
+const UNSEEN_TURNS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 
 /** The chamber's fog of what he can't see read from above at the steps' head: the mouth's floor seen, the waterfall
  *  and the side walls unseen and drawn black (`trialFog.ts`; its canary `fog`). */
@@ -483,11 +488,23 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
   await viewAs(lab, 'top');
   const wrongs: string[] = [];
   const glidesAt: string[] = [];
+  const unseenAt: string[] = [];
+  playRoomFog(canary === 'glow' ? 'greys' : null);
   for (const at of stands().filter((stand) => FOG_STANDS.includes(stand.name))) {
     await stand(lab, at.at, at.facing);
     await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
     await lab.step(REVEAL_FRAMES);
     lines.push(`the fog from above at ${at.name}${fogHides() ? '' : ' (not hiding whole)'}:`);
+    for (const turn of UNSEEN_TURNS) {
+      await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing + turn);
+      await lab.step(REVEAL_FRAMES);
+      const unseen = unseenLit(lab, room);
+      lines.push(`  turned ${Math.round((turn * 180) / Math.PI)}°, ${unseenLine(unseen)}`);
+      const dark = unseenWrong(unseen);
+      if (dark) unseenAt.push(`at ${at.name} turned ${Math.round((turn * 180) / Math.PI)}° the fog ${dark}`);
+    }
+    await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
+    await lab.step(REVEAL_FRAMES);
     for (const read of await fogRead(lab, room, canary === 'fog')) {
       lines.push(`  ${fogLine(read)}`);
       const wrong = fogWrong(read);
@@ -495,15 +512,21 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
     }
     glidesAt.push(...await glidesThere(lab, room, canary, lines));
   }
+  playRoomFog(null);
+  if (canary === null) problems.push(...unseenAt);
+  else if (canary === 'glow') {
+    if (unseenAt.length) lines.push(`canary glow caught: ${unseenAt[0]}`);
+    else problems.push('canary glow: what he can\'t see read dark with the fog greying it, not hiding it');
+  }
   if (canary === null) problems.push(...wrongs);
   else if (canary === 'fog') {
     if (wrongs.length) lines.push(`canary fog caught: ${wrongs[0]}`);
     else problems.push('canary fog: the fog read right with the room\'s sight taken away');
   }
   if (canary === null) problems.push(...glidesAt);
-  else if (canary === 'glide') {
-    if (glidesAt.length) lines.push(`canary glide caught: ${glidesAt[0]}`);
-    else problems.push('canary glide: the fog read whole through the switches with it eased with the glide');
+  else if (canary === 'glide' || canary === 'third') {
+    if (glidesAt.length) lines.push(`canary ${canary} caught: ${glidesAt.join('; ')}`);
+    else problems.push(`canary ${canary}: the fog read right through the switches as the canary played it`);
   }
 }
 
@@ -519,7 +542,8 @@ async function glidesThere(lab: Lab, room: Room, canary: TunnelCanary | null, li
   holdCutFades(false);
   try {
     await lab.step(VIEW_SETTLE);
-    const glides = await fogGlides(lab, room, canary === 'glide');
+    const played = canary === 'glide' ? 'eased' : canary === 'third' ? 'always' : null;
+    const glides = await fogGlides(lab, room, played);
     lines.push(...glides.lines.map((line) => `  ${line}`));
     return glides.wrongs;
   } finally {
