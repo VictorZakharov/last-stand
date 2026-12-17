@@ -164,6 +164,9 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
   ].map((side) => ({ ...side, fade: fading(side.group) }));
+  // (anything cut away or on its way back, the arch's ghost too, for the room's fog: `RoomSight.cut`)
+  const cutFades = [...sides.map((s) => s.fade), ...(archFade ? [archFade] : [])];
+  const anyCut = (): boolean => cutFades.some((f) => f.shown < 1 || f.wanted < 1);
   // --- what's seen round the tunnel (`TUNNEL_SPACES`): while he's in it and the eye stands outside its passage (from
   // above, the camera kept in it otherwise), every part of the room but the tunnel is dark, its walls capped where the
   // roof is cut, and the chamber shown only as he comes down the steps to its mouth, eased in under a veil of the
@@ -203,7 +206,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     relief: island.relief,
     camera: island.camera ?? undefined,
     // (the chamber's fog of what he can't see from above, hidden whole: the island with a tunnel alone)
-    sight: tunnel ? chamberSight() : undefined,
+    sight: tunnel ? { ...chamberSight(), cut: () => shownBefore.size > 0 || anyCut() } : undefined,
     update(dt, t) {
       for (const [light, base] of lightBase) light.intensity = base;
       for (const u of updaters) u(dt, t);

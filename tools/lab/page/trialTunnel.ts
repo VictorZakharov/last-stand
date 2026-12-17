@@ -42,12 +42,13 @@ import { chamberSeenFrom } from '../../../src/world/houses/trials';
 import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
-import { cutAtOnce } from './trialFades';
+import { cutAtOnce, holdCutFades } from './trialFades';
+import { fogGlides } from './trialFogGlide';
 import { fogHides, fogLine, fogRead, fogWrong } from './trialFog';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
- *  caps hidden, the chamber's lights left lit, the room's fog taken away. */
-export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog';
+ *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views. */
+export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide';
 
 /** `lab trialtunnel`'s options: the canary planted, if any. */
 export interface TrialTunnelOptions { canary: TunnelCanary | null; portal: boolean }
@@ -481,6 +482,7 @@ const FOG_STANDS = ["the steps' head"];
 async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[], problems: string[]) {
   await viewAs(lab, 'top');
   const wrongs: string[] = [];
+  const glidesAt: string[] = [];
   for (const at of stands().filter((stand) => FOG_STANDS.includes(stand.name))) {
     await stand(lab, at.at, at.facing);
     await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
@@ -491,11 +493,39 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
       const wrong = fogWrong(read);
       if (wrong) wrongs.push(`at ${at.name} the fog ${wrong}`);
     }
+    glidesAt.push(...await glidesThere(lab, room, canary, lines));
   }
   if (canary === null) problems.push(...wrongs);
   else if (canary === 'fog') {
     if (wrongs.length) lines.push(`canary fog caught: ${wrongs[0]}`);
     else problems.push('canary fog: the fog read right with the room\'s sight taken away');
+  }
+  if (canary === null) problems.push(...glidesAt);
+  else if (canary === 'glide') {
+    if (glidesAt.length) lines.push(`canary glide caught: ${glidesAt[0]}`);
+    else problems.push('canary glide: the fog read whole through the switches with it eased with the glide');
+  }
+}
+
+/** the frames a view is given to settle before a switch is read from it */
+const VIEW_SETTLE = 60;
+
+/**
+ * Where he stands, the fog read through a switch of views up to above and back, the cut's fades let go as the game
+ * eases them (`trialFogGlide.ts`), its lines added; what's wrong in it.
+ */
+async function glidesThere(lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[]): Promise<string[]> {
+  await lab.useView('third');
+  holdCutFades(false);
+  try {
+    await lab.step(VIEW_SETTLE);
+    const glides = await fogGlides(lab, room, canary === 'glide');
+    lines.push(...glides.lines.map((line) => `  ${line}`));
+    return glides.wrongs;
+  } finally {
+    holdCutFades(true);
+    await lab.useView('top');
+    await lab.step(VIEW_SETTLE);
   }
 }
 
