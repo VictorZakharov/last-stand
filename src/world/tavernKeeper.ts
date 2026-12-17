@@ -1215,8 +1215,15 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         sfx.mugSlide(sliding.dur);
       }]],
     };
-    if (order) order.id = id;
-    return [walkTo(pourAt), fill, ...(order ? collect(id, order) : [slide])];
+    if (!order) return [walkTo(pourAt), fill, slide];
+    order.id = id;
+    // Draw the mug away from the tap before turning into the aisle. Otherwise
+    // the first stride and the switch to the carrying pose pull in opposite directions.
+    const steady: Step = {
+      name: 'steady mug', spot: pourAt, dur: .6,
+      pose: () => ({ left: CARRY.mug() }),
+    };
+    return [walkTo(pourAt), fill, steady, ...collect(id, order)];
   };
   /** a left mug taken up from the bar or a table */
   const collect = (id: number, delivery?: TableOrder): Step[] => {
@@ -1271,13 +1278,23 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       const palm = W(x, y + BRACE_PALM, z);
       return { at: palm, flat: W(x - nx, y + BRACE_PALM, z - nz).sub(palm) };
     };
+    const atSeats = top?.name === 'partyTable';
     return [...(onBar ? [] : walkOut(spot)), walkTo(spot), ...(onBar ? drawIn(id, spot) : []), {
-      name: delivery ? 'deliver' : 'collect', spot, dur: shift ? BENCH_REACH.duration : TASK.collect,
+      name: delivery ? 'deliver' : 'collect', spot, dur: atSeats ? 1.25 : shift ? BENCH_REACH.duration : TASK.collect,
       pose: (k) => {
         const back = smooth(clamp((k - 0.55) / 0.45, 0, 1));
         // Finish the shift before take-up so both hands can settle as his chest comes to rest.
         const weightForward = shift * smooth(clamp((k - 0.04) / 0.3, 0, 1)) * (1 - back);
         const at = W(...where().toArray());
+        if (atSeats) {
+          // Settle over the mug before changing hands. Lift clear of the rim on
+          // the way back, before the first stride takes the arm with it.
+          const away = k < .5 ? 1 - smooth(clamp(k / .37, 0, 1)) : back;
+          const grip = at.clone().lerp(ahead(.3, 1.16, .17), away);
+          grip.y += .08 * Math.sin(Math.PI * away);
+          const left = inHand === id ? mugHold(grip) : mugGrip(grip);
+          return { bend: bend * (1 - away), look: at, left, right: k > .72 ? null : brace() };
+        }
         const up = delivery ? 1 - k : k;
         const lift = at.clone().add(V(0, 0.15 * smooth(clamp(up * 2 - 1, 0, 1)), 0));
         if (shift && back > 0) lift.lerp(ahead(0.34, 1.16, 0.17), back);
@@ -3123,7 +3140,9 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     const inside = tavernLink.inTavern().map((partner) => partner.id);
     if (!inside.length) return;
     // Send the actual serving hand, including its reach before taking the empty.
-    const hand = body.left && (inHand >= 0 || step?.name === 'collect' || step?.name === 'deliver')
+    // A carried mug is chest-local. Let the guest carry it on his own walking
+    // rig, sending room coordinates only for an actual reach.
+    const hand = body.left && !body.left.carried && (inHand >= 0 || step?.name === 'collect' || step?.name === 'deliver')
       ? room(body.left.at).toArray() : undefined;
     tavernLink.send({ t: 'tv', k: { hand, me: [me.x, me.z, me.facing, me.speed], b: [body.bend, body.crouch], h: [inHand, holding === 'broom' ? 1 : holding === 'poker' ? 2 : 0] } }, inside);
   }

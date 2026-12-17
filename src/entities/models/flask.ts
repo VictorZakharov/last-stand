@@ -441,7 +441,9 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
     (flask.userData.grip as Vec3).copy(_t);
     // (taken up from the hip's arm and fist over the lift's first part: the solver holds the neck its own way of the
     // ranges' many. It leaves the hand joint under the slanted fist: the fist's own turn here)
-    const w = Math.max(reachTable, smooth(e / DRINK.take));
+    // A seated reach is blended once, from the tabletop by restHands. Blending here
+    // as well would pull the hand down towards the belt during pickup and release.
+    const w = table ? 1 : smooth(e / DRINK.take);
     sh.quaternion.copy(_r.slerp(sh.quaternion, w));
     el.quaternion.copy(_e.slerp(el.quaternion, w));
     hd.quaternion.copy(_fist.slerp(hd.quaternion.multiply(_sl.setFromAxisAngle(Z, fit.slant)), w));

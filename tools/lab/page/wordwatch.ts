@@ -15,6 +15,8 @@ import { shot as roomShot } from './decorShots';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { FAMILIES } from '../../../src/data/wordwatch';
+import { TABLES } from '../../../src/data/tavern';
+import { handCapsules } from '../../../src/entities/models/hands';
 import { actor, deal, play, view } from '../../../src/ui/screens/wordwatch/rules';
 import { approach, cells, part, sitDown } from './uiStates/wordwatch';
 import { drawnCanvas } from './pixels';
@@ -266,7 +268,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
           if (test()) return;
           if (options.film && (here() === 'Returning' || here() === 'Drinking' ||
               ['deliver', 'collect'].includes(keep.doing().step) ||
-              (keep.doing().walking && keep.doing().wayLeft < 1.8 && (here() === 'Coming' || here() === 'Empty')))) {
+              here() === 'Coming' || (keep.doing().walking && here() === 'Empty' && keep.doing().wayLeft < 1.8))) {
             await take(1);
             i += 2;
           } else await lab.step(1, undefined, checkSlot);
@@ -281,12 +283,64 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await take(6);
       if (!here()) throw Error('Missing order');
       await lab.clickOn(part('look'));
+      const keeper = builtRoom('tavern').keeper!()!;
+      const { chest, handL, elbowL } = keeper.joints;
+      const previous = [new Vec3(), new Vec3()], local = new Vec3();
+      let walking = 0, stride = 0, wrist = 0, elbow = 0;
+      checkSlot = () => {
+        if (here() !== 'Coming' || !keep.doing().walking) {
+          stride = 0;
+          return;
+        }
+        for (const [i, joint] of [handL, elbowL].entries()) {
+          chest.worldToLocal(joint.getWorldPosition(local));
+          if (stride) {
+            const step = local.distanceTo(previous[i]);
+            if (i) elbow = Math.max(elbow, step);
+            else wrist = Math.max(wrist, step);
+          }
+          previous[i].copy(local);
+        }
+        stride++;
+        walking++;
+      };
+      await take(30, 'room');
       await waitFor(() => keep.doing().step === 'deliver', 3600, 'No delivery');
+      // Starting the walk at the tap before settling the mug hit the rig's
+      // 20 mm wrist limit. A steady carry peaked at 8 mm per frame at 60 Hz.
+      if (walking < 60 || wrist > .015 || elbow > .031) problems.push('Check carrying arm over ' + walking + ' frames');
       const mug = keep.mugs.mugs.find(m => m.place.at === 'keeper' && m.brew === 'cider');
       if (!mug || mug.full < .95) throw Error('Bertram reached the table without the cider');
       const id = mug.id, facing = G.player.facing;
+      const { x, z, top, r } = TABLES.partyTable;
+      const center = builtRoom('tavern').group.localToWorld(new Vec3(x, top, z));
+      const hands = G.player.model.hands!;
+      const samples = [hands.L, hands.R, ...keeper.handBones].map(h => handCapsules(h));
+      const a = new Vec3(), b = new Vec3(), point = new Vec3(), scale = new Vec3();
+      const clearance = new Map<string, number>();
+      // Read palm edges and finger joints against the top and the curved rim, even
+      // between pictures. The mug alone stays above the table when a hand clips.
+      const measure = () => {
+        const label = here() ?? 'cleared';
+        for (const [i, parts] of samples.entries()) {
+          const key = i < 2 ? label + (i ? ' R' : ' L') : 'Bertram ' + (i === 2 ? 'L' : 'R');
+          let min = clearance.get(key) ?? Infinity;
+          for (const [[ja, pa], [jb, pb], radius] of parts) {
+            ja.localToWorld(a.copy(pa));
+            jb.localToWorld(b.copy(pb));
+            const radiusM = radius * ja.getWorldScale(scale).x;
+            for (let u = 0; u <= 1; u += .5) {
+              point.lerpVectors(a, b, u).sub(center);
+              const edge = Math.hypot(point.x, point.z) - r;
+              min = Math.min(min, Math.max(edge, point.y) - radiusM);
+            }
+          }
+          clearance.set(key, min);
+        }
+      };
       let last = keep.mugAt(id), worst = 0, phase = '', at = '';
       checkSlot = () => {
+        measure();
         if (Math.cos(G.player.facing - facing) < .99 && !problems.includes('Turned away from table'))
           problems.push('Turned away from table');
         const next = keep.mugAt(id);
@@ -298,18 +352,30 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await take(7, 'delivery');
       await waitFor(() => here() === 'Served', 270, 'No mug placed');
       await take(20, 'served');
+      if (options.canary) {
+        const normal = new Map(clearance);
+        center.y += .2;
+        measure();
+        center.y -= .2;
+        if (!['Served L', 'Served R'].some(key => clearance.get(key)! < -.003)) problems.push('Missed the raised table canary');
+        clearance.clear();
+        for (const [key, d] of normal) clearance.set(key, d);
+      }
       const spot = keep.mugAt(id);
       if (!keep.mugMesh(id).visible || mug.place.at !== 'table' || !mug.full) problems.push('Missing cider on table');
       await lab.clickOn(part('board'));
-      await take(14);
+      await take(12);
+      const midway = G.camera.position.clone();
+      await take(20, 'board');
+      if (midway.distanceTo(G.camera.position) < .1) problems.push('Room to Board finished too soon');
       part('grab').click();
       if (here() !== 'Served' || !part('tray').classList.contains('hidden')) problems.push('Grab from Board');
       await lab.clickOn(part('angle'));
-      await take(10);
+      await take(30, 'tilt');
       part('grab').click();
       if (here() !== 'Served' || !part('tray').classList.contains('hidden')) problems.push('Grab from Tilt');
       await lab.clickOn(part('look'));
-      await take(13);
+      await take(30);
       const grab = async (name: string) => {
         await lab.clickOn(part('grab'));
         await waitFor(() => here() === 'Holding', 120, 'Did not grab');
@@ -332,8 +398,16 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await take(26, 'collect');
       if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
       if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
+      const report = [...clearance].map(([key, d]) => key + ' ' + Math.round(d * 1000) + ' mm');
+      for (const phase of ['Served', 'Holding', 'Returning', 'Drinking', 'Empty']) {
+        if (!clearance.has(phase + ' L')) problems.push('No hand samples during ' + phase);
+      }
+      for (const [key, d] of clearance) {
+        if (d < -.003) problems.push(key + ' hand through tabletop by ' + Math.round(-d * 1000) + ' mm');
+      }
       return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
-        Math.round(worst * 1000) + ' mm ' + at, problems, moments };
+        Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
+        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nTable clearance: ' + report.join(', '), problems, moments };
     }
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);

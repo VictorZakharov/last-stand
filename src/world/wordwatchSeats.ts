@@ -4,6 +4,7 @@ import type { Node } from '../engine/api/index.ts';
 import { TABLES as venues } from '../data/tavern';
 import { HOME_WORDWATCH } from '../data/houses/home';
 import type { Seat } from './seats';
+import { TABLES } from '../data/tavern';
 
 const tavernStools: { seat: Seat; root: Node }[] = [];
 let stools = tavernStools;
@@ -60,6 +61,12 @@ export function keepStools(kept: readonly [number, { seat: Seat; root: Node }][]
 }
 export const tableSeat = (chair: number) => stools[chair]?.seat;
 const occupants = new Map<string, Seat>();
+/** Also works for a remote player whose pose carries only the seat position. */
+export function wordwatchTop(pos: { x: number; z: number }): number | undefined {
+  for (const s of occupants.values()) {
+    if (Math.hypot(pos.x - s.ax, pos.z - s.az) <= s.sit + .12) return TABLES.partyTable.top;
+  }
+}
 export const occupiedSeat = (who: string) => occupants.get(who);
 export function fillStools(players: readonly { chair: number; id: string }[]): void {
   occupants.clear();

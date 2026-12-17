@@ -441,7 +441,7 @@ function close(): void {
   document.getElementById('wordwatch')!.classList.add('hidden');
   for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
   el('info').replaceChildren();
-  stageCamera(null);
+  stageCamera(null, matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 function init(): void {

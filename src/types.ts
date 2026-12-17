@@ -750,6 +750,7 @@ export interface SitState {
   w: number; hip: number; foot: number; before: number; after: number;
   /** Undefined on ordinary seats, zero on a bed edge, signed by the side used as he reclines. */
   recline?: number;
+  tableTop?: number;
 }
 
 /** A foe an overhead blow comes down on (`AnimState.strike`): its middle on the ground, its radius and its top (m). */

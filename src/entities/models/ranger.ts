@@ -1258,7 +1258,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     st.look?.(aim < 0.5 ? 1 : 0);
     // (his drinking hand let go of his thigh as the mug comes out: rested, he drank sat from nothing)
     const lap = st.sit?.recline !== undefined ? .025 : 0;
-    restHands(j, st.sit, [0, 1], SIT_HANDS, lap, undefined, 1, freeHands(1, flaskOut));
+    restHands(j, st.sit, [0, 1], SIT_HANDS, lap, undefined, 1, freeHands(1, st.sit?.tableTop ? drinkOut : flaskOut));
     body.legs = floorW;
     if (st.dead >= 0) { heroFall(j, st.dead); legs.reset(); }
     else {

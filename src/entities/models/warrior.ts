@@ -3827,7 +3827,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     _rightArm.forEach((joint, i) => _standArm[i].copy(joint.quaternion));
     _standAt.copy(j.shoulderR.position);
     // (his drinking hand let go of his thigh as he drinks, last frame's: rested, he drank sat from nothing)
-    restHands(j, st.sit, _resting, _sitTurn, SIT_HANDS.rise, _lifted, 1, freeHands(0, drinkOn));
+    restHands(j, st.sit, _resting, _sitTurn, SIT_HANDS.rise, _lifted, 1, freeHands(0, st.sit?.tableTop ? flaskWant : drinkOn));
     if (st.sit && !fp && st.dead < 0) {
       // (ahead over his far knee on a seat, down across his shins by a fire, as a palm on the knee holds it: straight
       // across his lap, an axe's haft went through his shield, a sword over his other hand and two swords made one bar;

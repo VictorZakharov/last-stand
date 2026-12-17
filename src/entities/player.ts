@@ -12,6 +12,7 @@ import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
 import { foeNear, Sitting } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
+import { wordwatchTop } from '../world/wordwatchSeats';
 import { flippingGlass, glassPose } from '../game/hourglass';
 import { drawingCup, stillPose } from '../furniture/game/copperStill';
 import { recitalPose, puttingAway } from '../furniture/game/recital';
@@ -2114,6 +2115,7 @@ export class Player {
           : Maths.clamp(this.chessQuiet + (chess ? owed / 0.85 : -owed / 1.05), 0, 1);
       }
       const seat = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
+      if (seat) seat.tableTop = G.arena.room === 'tavern' ? wordwatchTop(this.pos) : undefined;
       const resting = bedPose(this.model, seat, t);
       const idle = this.standsIdle(move, action);
       this.animateModel({

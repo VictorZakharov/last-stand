@@ -1735,7 +1735,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     st.look?.(1 - ramp(Math.abs(j.neck.rotation.y), 0.22, 0.68));
     const staffDown = st.sit && onFloor(st.sit) ? satBy(st.sit) : 0;
     // (his drinking hand let go of his thigh as the mug comes out, last frame's: rested, he drank sat from nothing)
-    restHands(j, st.sit, [0], undefined, 0, undefined, 1, freeHands(0, flaskOut));
+    restHands(j, st.sit, [0], undefined, 0, undefined, 1, freeHands(0, st.sit?.tableTop ? flaskWant : flaskOut));
     body.legs = floorW * floorW * (3 - 2 * floorW);
     // The knee is the destination only after his fingers have released the staff.
     if (staffDown > 0 && (!armed || st.sit!.after > STAFF_RELEASE)) restHands(j, st.sit, [1]);
