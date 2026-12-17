@@ -4,7 +4,7 @@
 // off; and his skills cast in the training yard alone. In the top view the pointer picks an object; in the close views
 // the one he's near, E using it.
 import { Box3, Color, Frustum, Mat4, Maths, Node, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
-import { seeFrom, seenShareAt, sightRevision, sightWalls } from '../core/sight';
+import { SIGHT, seeFrom, seenShareAt, sightRevision, sightWalls, type RoomSight } from '../core/sight';
 import {
   columnsKeepAllDepth, fadeHallDoor, fadeWhole, type HallWallKind, columnsSeen, hallSightCone,
   propsLeftWhole, ROOF_GHOST_ABOVE,
@@ -167,8 +167,8 @@ const LOOKED_UNDER = 0.25, LOOKED_LOWEST = 0.3;
 const VILLAGE_SHINE = 0.55;
 /** how fast what he can't see blacks as the view comes down from above (the whole of it a second) */
 const SIGHT_EASES = 3;
-/** whether the place's walls were told to what he can see */
-let sightTold = false;
+/** whose walls were told to what he can see: the village's (true), a room's own, or none yet */
+let sightTold: RoomSight | boolean = false;
 /** how far before a plinth's hero the hall's hint stands (m) */
 const HERO_HINT_BEFORE = 0.8;
 
@@ -594,15 +594,21 @@ export function updateVillage(dt = 0): void {
   lightLamps(dt);
   // (from above alone: there the camera sees what he can't, and in any other view it stands where he does)
   const lobby = G.mode === 'menu' && G.arena.place === 'village' && !G.arena.hallShown && !G.arena.room;
-  if (!sightTold) {
-    sightTold = true;
+  // (a room with a fog of its own has the sight while he's in it, from above alone: the Trials' chamber)
+  const room = G.mode === 'menu' && G.arena.room ? G.arena.roomOf(G.arena.room) : null;
+  const roomSight = room?.sight ?? null;
+  if (sightTold !== (roomSight ?? true)) {
+    sightTold = roomSight ?? true;
     const sight = G.arena.village.sight;
-    sightWalls(sight.walls, sight.hall, sight.roofs, sight.doors);
+    if (roomSight) sightWalls(roomSight.walls, null, []);
+    else sightWalls(sight.walls, sight.hall, sight.roofs, sight.doors);
   }
-  const eyeZ = sightEyeZ(G.player.pos.x, G.player.pos.z);
+  SIGHT.uSightHides.value = roomSight ? 1 : 0;
+  const eyeZ = roomSight ? G.player.pos.z : sightEyeZ(G.player.pos.x, G.player.pos.z);
+  const fromAbove = lobby || !!roomSight;
   // The engine uses the houses' rule only while the fog is on. Fading it to zero in 1/3 s switched back to
   // the hall's own fades before the 0.45 s glide ended, flashing the square through the front wall (#737).
-  seeFrom(G.player.pos.x, eyeZ, lobby ? viewShare('top') : 0, Math.min(1, dt * SIGHT_EASES), dt);
+  seeFrom(G.player.pos.x, eyeZ, fromAbove ? viewShare('top') : 0, Math.min(1, dt * SIGHT_EASES), dt);
   hallInside(dt);
   const p = G.player;
   // The scene owns E and touch until the handoff, including a hold begun beside the altar.

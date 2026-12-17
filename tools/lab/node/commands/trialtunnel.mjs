@@ -11,16 +11,18 @@ export default {
     + 'chamber before the mouth left long; from above, the chamber seen from the stands that open onto it (the '
     + 'steps, the mouth) and from no other, the cut walls capped and the chamber\'s lights out where it\'s unseen; the '
     + 'portal checked by walking to each pillar and up the centre (`--portal` for those walks alone); '
-    + '`--canary room|chamber|caps|lights` plants a fault each rule must catch',
+    + 'the chamber\'s fog from above at the steps (the floor out of the mouth seen, the waterfall and the side walls unseen '
+    + 'and black: "would ruin the surprise"); the views Kenneth pictured pictured; '
+    + '`--canary room|chamber|caps|lights|fog` plants a fault each rule must catch',
   help: 'the dark round the Trials\' tunnel, every view, turn, pitch and zoom',
   options: {
     portal: { kind: 'switch', help: 'only walk to the two rune pillars and through the opening' },
     canary: {
       kind: 'choice',
-      usage: 'room|chamber|caps|lights',
-      choices: ['room', 'chamber', 'caps', 'lights'],
+      usage: 'room|chamber|caps|lights|fog',
+      choices: ['room', 'chamber', 'caps', 'lights', 'fog'],
       help: 'plant a fault: the room shown round the tunnel, the chamber hidden where it\'s opened onto, the caps '
-        + 'hidden, the chamber\'s lights left lit; its rule must catch it',
+        + 'hidden, the chamber\'s lights left lit, the room\'s fog taken away; its rule must catch it',
     },
     ...COMMON_OPTIONS,
   },

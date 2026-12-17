@@ -201,7 +201,14 @@ export const SIGHT = {
    *  what they see counts: eased in as he comes to see through it and out as he stops */
   uSightDoor: { value: new Vec4(0, 0, 0, 1) },
   uSightDoorOn: { value: 0 },
+  /** how much of what he can't see is hidden whole, black, not greyed: a room's that keeps what's past his sight for him
+   *  to find (`RoomSight`: the Trials' chamber, from play, "would ruin the surprise") */
+  uSightHides: { value: 0 },
 };
+
+/** A room's own fog of what he can't see (`Room.sight`): its walls as lines on the floor, what he can't see past them
+ *  hidden whole, from above alone. */
+export interface RoomSight { walls: readonly SightWall[] }
 
 /** How far past a wall's near face the fog is whole, none of it nearer than `wallFrom` (m): from a wall's line the place
  *  past it is unseen at once, and it took 2.3 m past the wall to come in, a green band round the hall as he stood in it
@@ -255,7 +262,9 @@ export function sightWalls(
   castFrom = null;
   doorCast = null;
   revision++;
+  // (none: a box that holds nothing, or the last building's box kept a room's places over it seen)
   if (sealedBuilding) SIGHT.uSightSealed.value.copy(sealedBuilding);
+  else SIGHT.uSightSealed.value.set(1, 1, 0, 0);
 }
 
 /** For a harness (tools/lab): the doors left out, his rays alone telling what he sees past one, as they did. */

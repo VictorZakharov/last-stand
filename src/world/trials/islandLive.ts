@@ -27,6 +27,7 @@ import { Fading, FadingGhost } from './cutFade';
 import { ARCH_GHOST } from './wallGhost';
 import { eyeInTunnel, inTunnel } from './tunnel';
 import { liveFall } from './walls';
+import { chamberSight } from './chamberSight';
 
 /** the top view's zoom held in the tunnel: never out past the passage filling the view, in as close as anywhere */
 const TUNNEL_ZOOM = { least: CAMERA.minZoom, most: 0.8 } as const;
@@ -201,6 +202,8 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     },
     relief: island.relief,
     camera: island.camera ?? undefined,
+    // (the chamber's fog of what he can't see from above, hidden whole: the island with a tunnel alone)
+    sight: tunnel ? chamberSight() : undefined,
     update(dt, t) {
       for (const [light, base] of lightBase) light.intensity = base;
       for (const u of updaters) u(dt, t);
