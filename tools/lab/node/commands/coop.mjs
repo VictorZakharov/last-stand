@@ -118,6 +118,7 @@ export default {
     ping: { kind: 'number', usage: 'ms', help: 'the link\'s least round trip (300 by default)' },
     jitter: { kind: 'number', usage: 'ms', help: 'how much later each way a message may come (60 by default)' },
     pictures: { kind: 'switch', help: 'picture both screens at a scenario\'s moments (into out/coop)' },
+    film: { kind: 'switch', help: 'chess alone: record both sides of a game through checkmate at 15 fps' },
     party: {
       kind: 'number',
       usage: 'n',
@@ -141,8 +142,12 @@ export default {
   each(side, options) {
     const { scenarios, ping, jitter, party } = options;
     const canary = Boolean(options.canary);
+    if (options.film && (scenarios?.length !== 1 || scenarios[0] !== 'chess' || canary || (party ?? 2) !== 2)) {
+      throw new Error('coop --film needs --scenarios chess with exactly two players and no canary');
+    }
     const pictures = Boolean(options.pictures);
-    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, profiled: options.profiled });
+    const film = Boolean(options.film);
+    return runCoop(side, { scenarios, ping, jitter, party, canary, pictures, film, profiled: options.profiled });
   },
   textOf: asText,
   problemsOf: problemsIn,
