@@ -27,6 +27,7 @@ import { crystalCluster, crystalMaterial, crystalTip, crystalsAfresh, growingFro
   from './crystals';
 import { STONE } from '../../data/houses/trials';
 import { gridGround } from './gridGround';
+import { ghostMaterial, wallGhost } from './wallGhost';
 
 /** the cavern's slices round the middle, its columns and rows (the walls up to `WALLS_TO`, the roof over them) */
 const SLICES = 16, AROUND = 160, WALL_ROWS = 68, ROOF_ROWS = 26;
@@ -608,7 +609,9 @@ function addCrystals(node: Node, parts: CrystalParts, glass: LitMaterial, name: 
 /** What the cavern gives the room. */
 export interface Cavern {
   /** the walls' slices, each with where it's cut away (`sliceOutside`) */
-  slices: { group: Node; name: string; cut: SliceCut }[];
+  slices: { group: Node; name: string; cut: SliceCut; ghost: Mesh }[];
+  /** the slices' ghosts, shown where a slice is cut away (`wallGhost.ts`) */
+  ghosts: Node;
   /** the roof and what hangs from it */
   ceiling: Node;
   /** how far the way up's face stands (m along +z): its steps start just past it */
@@ -730,6 +733,10 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
   const slices: Cavern['slices'] = [], sliceRock: Geometry[] = [], at: RockPoint = { p: new Vec3(), pushed: 0 };
   const entrance: Mesh[] = [];
   const wallShare = 0.72;
+  const ghosts = new Node();
+  ghosts.name = 'rock ghosts';
+  group.add(ghosts);
+  const ghostRock = ghostMaterial(M.rock);
   for (let s = 0; s < SLICES; s++) {
     const a0 = (s / SLICES) * TAU - Math.PI / SLICES, mid = a0 + Math.PI / SLICES;
     const slice = new Node();
@@ -752,7 +759,9 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
     const inner = nearestRock(g);
     const atPortal = MOUTH.open && Math.abs(wrap(mid)) <= TAU / SLICES + 0.001;
     if (atPortal) entrance.push(mesh);
-    slices.push({ group: slice, name: slice.name, cut: { mid, inner, byHeight: nearestByHeight(g), atPortal } });
+    const ghost = wallGhost(g, ghostRock, slice.name);
+    ghosts.add(ghost);
+    slices.push({ group: slice, name: slice.name, cut: { mid, inner, byHeight: nearestByHeight(g), atPortal }, ghost });
   }
   // --- what makes each wall its own: the Wardens in their niches, the fall, the columns, the seam (`walls.ts`) ---
   const wallFace = (a: number, y: number): Vec3 =>
@@ -1096,7 +1105,7 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
     return 0;
   }, (_p, _pushed, out, i) => out.set([0, 0, 0], i * 3), (u, p) => [u, p.y]), new LitMaterial({ color: 0x000000 }));
   guard.add(band);
-  return { slices, ceiling, front, guard, entrance };
+  return { slices, ghosts, ceiling, front, guard, entrance };
 }
 
 /** The cavern built into its room `group` (`buildCavern`) made to move, its updaters into `updaters`: its crystals'

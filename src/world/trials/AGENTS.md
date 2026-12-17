@@ -256,9 +256,17 @@ very tall, its edge guarded but the drop plain).
   part"). From over 8 m up a slice is cut too wherever the line from the eye to him crosses its rock (`CUT_HIGH`,
   `SIGHT_POINTS`, the hero handed in by `islandLive.ts`): before the mouth the slices beside the eye's stood over 15
   to 30%, and cut half a slice or a whole one past their own way round instead, the frame from round the island
-  showed the void past them (5%). Seen from over the tunnel with its slices cut and him out in the chamber, the tunnel and its portal are
-  left out (`islandLive.ts`, `BESIDE_MOUTH`: its steps and the portal's back stood across the floor, "also bug").
+  showed the void past them (5%). Seen from over the tunnel with its slices cut and him out in the chamber, the
+  tunnel shows with its roof cut and the portal's back is left out (`islandLive.ts`, `BESIDE_MOUTH`: "also bug");
+  left out whole, the floor ran to a bare edge and the way out read as a cliff ("I see this, I walk down and end up
+  here"), and capped as from inside it, its caps' 30 m of black lay over the chamber's floor (8% of the frame).
   `lab trialzoom --cover`, its canary the old cut (`SLICE_CUT_OLD`).
+- `wallGhost.ts`: a slice cut away leaves its foot as a ghost (`WALL_GHOST`: its rock from under the floor to 3 m
+  up, clipped level, blended at 0.5, writing no depth), so the rock that stops him still shows from above (from play:
+  "I should see obstacles too, otherwise why I cannot move there, they should be semi transparent"). It's drawn from
+  both sides: a slice is cut as the eye stands outside it, where its faces turn away, and one-sided it drew nothing.
+  It's shown as built (a hidden mesh compiles nothing) and hidden by the room's cut till its slice is cut away.
+  `lab trialzoom`'s reported views name the ghosts shown and their heights; `--cover` reads through them.
 - **The towers** (`tower` in `cavern.ts`; rounds 6 to 8: "invisible in every picture", "too dim", "still very
   dark"): 16 sides, a row every 1.85 m, with tilted shelves broken across the flutes (`TOWER_DETAIL`). Each bunch stands `off`
   (3 m) and up to 5 more in from the wall's nearest face between the water and the towers' tops (`wallNearest`):

@@ -21,6 +21,7 @@ import { OUTSIDE_MOST, outsideFrom, outsideLine } from './trialOutside';
 import { COVERED_MOST, coverStands, coveredFrom, coveredLine } from './trialCovered';
 import { settledView } from './trialOutside';
 import { TUNNEL } from '../../../src/world/trials/shape';
+import type { Mesh } from '../../../src/engine/api/index.ts';
 import * as cavern from '../../../src/world/trials/cavern';
 
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
@@ -220,6 +221,16 @@ function reportedViews(stoneStand: readonly [number, number]): Reported[] {
       facing: Math.PI,
       note: 'at the steps\' head in the tunnel, looking 180°: "what is chamber black?"',
     },
+    {
+      at: [0.5, TUNNEL.mouth - 2.5],
+      facing: Math.PI,
+      note: 'walking to the mouth, looking 180°: "I see this, I walk down and end up here"',
+    },
+    {
+      at: [-5, TUNNEL.mouth - 4],
+      facing: Math.PI,
+      note: 'beside the front wall, looking 180°: "I should see obstacles too... semi transparent"',
+    },
   ];
 }
 
@@ -237,8 +248,26 @@ async function reportedPictured(lab: Lab, stoneStand: readonly [number, number],
     await settledView(lab);
     // (the chamber eases in as his place opens onto it, `REVEAL.rate` a second)
     await lab.step(REVEAL_FRAMES);
-    out.moments.push(await lab.screen(`trialzoom-reported-${rank + 1}`, [view.note]));
+    const ghosts = ghostsShown();
+    out.lines.push(`${view.note.split(':')[0]}: ${ghosts}`);
+    out.moments.push(await lab.screen(`trialzoom-reported-${rank + 1}`, [view.note, ghosts]));
   }
+}
+
+/** The cut walls' ghosts shown now (`wallGhost.ts`), each by its slice, its triangles and the heights it spans. */
+function ghostsShown(): string {
+  const shown: string[] = [];
+  builtRoom('trials').group.traverse((node) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh || !mesh.name.endsWith(' ghost') || !mesh.visible) return;
+    const geometry = mesh.geometry;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    const triangles = geometry.getAttribute('position').count / 3;
+    const span = box ? `y ${box.min.y.toFixed(1)} to ${box.max.y.toFixed(1)}, x ${box.min.x.toFixed(1)} to ${box.max.x.toFixed(1)}, z ${box.min.z.toFixed(1)} to ${box.max.z.toFixed(1)}` : 'no box';
+    shown.push(`${mesh.name.replace(' ghost', '')} (${triangles} triangles, ${span})`);
+  });
+  return shown.length === 0 ? 'no wall ghost shown' : `ghosts shown: ${shown.join(', ')}`;
 }
 
 /** His own camera's distances: the top view's zoom and the boom over his shoulder. */
