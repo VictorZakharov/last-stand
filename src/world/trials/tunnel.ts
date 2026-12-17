@@ -27,6 +27,7 @@ import {
 } from './masonry';
 import { ease, MOUTH, TUNNEL, TUNNEL_BOUNDS, tunnelFloor, UP_STAIR } from './shape';
 import { bracket, lantern } from './lantern';
+import { PORTAL } from './portal';
 
 /** the bend's middle and radius (m): the north leg's middle line turns west round it into the west leg's */
 const BEND = { x: -2, z: TUNNEL.stairs[1], r: 2 };
@@ -620,9 +621,18 @@ function capAt(k: number): number {
   return CAP.out + (CAP.far - CAP.out) * ((k - CAP.columns) / CAP.farColumns) ** 1.5;
 }
 
-/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage (m): the north leg's west
- *  caps and the west leg's south ones meet beside the bend, and one laid there whole hung over the other's passage. */
+/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage or the chamber (m): the
+ *  north leg's west caps and the west leg's south ones meet beside the bend, and one laid there whole hung over the
+ *  other's passage; the west leg's north caps reached past the portal's face over the chamber's floor, which shows
+ *  from the steps' head on (from play, a black slab over the floor beside the arch: "its good but bugs"). */
 function capReach(way: WayPoint[], top: Vec3, dx: number, dz: number): number {
+  // (cut at the portal's face exactly: the far columns are metres apart)
+  const toFace = dz < 0 ? Math.max(0, (PORTAL.z - top.z) / dz) : Infinity;
+  return Math.min(toFace, passageReach(way, top, dx, dz));
+}
+
+/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage (m). */
+function passageReach(way: WayPoint[], top: Vec3, dx: number, dz: number): number {
   for (let k = 1; k <= CAP.columns + CAP.farColumns; k++) {
     const t = capAt(k), x = top.x + dx * t, z = top.z + dz * t;
     for (const w of way) {
