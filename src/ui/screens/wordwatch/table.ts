@@ -1,4 +1,4 @@
-// The homeowner arranges seats at home, the party host at the tavern. Only the Sun keeper holds the master deal.
+// The homeowner seats players at home, the party host at the tavern. Only the Sun keeper holds the master deal.
 import { privateTableSize, hostOf, partnersInTavern, selfId, sendPeer, session } from '../../../net/session';
 import { inOwnHouse, sharesHome, visiting } from '../../../game/home';
 import { watchRoom } from '../../../world/wordwatchSeats';

@@ -4,7 +4,7 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 export default {
   help: 'Homestead Wordwatch',
-  summary: 'place the free set, invite seven guests and play Wordwatch at home',
+  summary: 'find the home table, invite seven guests and play Wordwatch at home',
   options: {
     film: { kind: 'switch', help: 'record a practice game as an MP4' },
     canary: { kind: 'switch', help: 'send a hidden seal to a reader, which the check must catch' },

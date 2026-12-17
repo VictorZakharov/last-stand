@@ -1,6 +1,6 @@
 # Wordwatch
 
-Use the round table by the Ember & Oak hearth or the free Wordwatch set in Homestead storage. Leave the board and matching backs out between deals. Only the tavern serves drinks. Chess has its own small table.
+Use the round table by the Ember & Oak hearth or the Wordwatch table in the Homestead (`HOME_WORDWATCH`). Leave the board and matching backs out between deals. Only the tavern serves drinks. Chess has its own small table.
 
 ## Notes by module
 

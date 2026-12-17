@@ -304,7 +304,7 @@ export function showCards(v?: View): void {
     dealtAt = -Infinity;
     tapping = over = -1;
     board?.rest();
-    // The stored furniture has its own idle cards. Only the tavern keeps this board out.
+    // The home table has its own idle cards. Only the tavern keeps this board out.
     if (watchRoom() === 'home') board?.group.removeFromParent();
     return;
   }

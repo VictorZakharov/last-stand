@@ -8,7 +8,7 @@ import { invitations, visitedHome } from '../../../src/game/home';
 import { inviteHome } from '../../../src/net/homeVisits';
 import { session } from '../../../src/net/session';
 import { watchSounds } from '../../../src/core/sounds/wordwatch';
-import { watchPlan } from './wordwatchPlan';
+import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 import { cells, part, sitDown } from './uiStates/wordwatch';
 
 export function coopWordwatch(_lab: Lab, action: { sit?: boolean; go?: boolean; clue?: string; pick?: number; leave?: boolean; role?: number }) {
@@ -38,7 +38,6 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
   invite?: boolean; enter?: boolean; visitor?: boolean; stand?: boolean; endCheck?: boolean; review?: boolean;
 }) {
   if (action.invite) {
-    G.profile.furniture = { at: Date.now(), layout: watchPlan() };
     for (const id of session.peers.keys()) inviteHome(id, true);
   }
   if (action.enter) {
@@ -48,8 +47,7 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
   }
   if (action.stand) {
     const item = villageObject('homeWordwatch')!;
-    const at = visitedHome()?.layout.wordwatch ?? G.profile.furniture?.layout.wordwatch;
-    if (item.away?.() || !at || item.at[0] !== at.x || item.at[1] !== at.z) throw Error('Missing home table');
+    if (item.away?.() || item.at[0] !== HOME_WORDWATCH.x || item.at[1] !== HOME_WORDWATCH.z) throw Error('Missing home table');
     G.player.walkTo = null;
     G.player.place(new Vec3(item.stand[0], 0, item.stand[1]), 0);
   }
@@ -60,7 +58,7 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
     watchSounds.yourTurn = () => { chimes++; return playChime(); };
     const chair = G.arena.seats.find(s => s.wordwatch === (visitedHome() ? 3 : 2));
     if (!chair?.entry) throw Error('No placed Wordwatch chair');
-    G.player.place(new Vec3(chair.entry.x, chair.floor ?? 0, chair.entry.z), 0);
+    G.player.place(new Vec3(chair.entry.x, 0, chair.entry.z), 0);
     if (!G.player.sitting.playAt(G.player, chair)) throw Error('Could not sit at the home table');
   }
   if (action.clue) {

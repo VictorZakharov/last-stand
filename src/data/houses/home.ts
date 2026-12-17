@@ -23,6 +23,9 @@ export const HOME_CHEST = { x: 0.23, z: -1.55, facing: 0, stand: [0.23, -0.6] as
  *  a hair past its sides) and how far its open lid reaches past them (m): back over its hinge and up, the lid swung 1.4 rad.
  *  `lab loft` holds this whole box off every post and beam of the loft (`stashClear`: from Kenneth, twice, of its end through the
  *  wood beam on its left, "Again FIX"). */
+/** the Wordwatch table's middle, out on the open floor between the stair and the hearth's desk, its eight chairs
+ *  (1.09 m out) clear of the stair's east side, the desk's stool and the stash's chest (world/homeWordwatch.ts) */
+export const HOME_WORDWATCH = { x: 1.3, z: 1.2 };
 export const HOME_CHEST_BOX = { w: 1.15 + 0.04, d: 0.7 + 0.04, h: 0.55, lidBack: 0.4, lidUp: 0.8 };
 
 /**
@@ -66,8 +69,9 @@ export const HOUSE: House = {
     })),
     { id: 'homeStill', use: 'still', at: [0, 0], reach: 1.45, stand: [-.13, .91], floor: 0, label: 1.47,
       tall: 1.42, name: 'Copper still', verb: 'Draw a cup', away: () => true },
-    { id: 'homeWordwatch', use: 'wordwatch', at: [0, 0], stand: [0, 1.6], reach: 1.9, floor: 0,
-      label: 1.05, tall: .82, name: 'Wordwatch', verb: 'Play cards', away: () => true },
+    { id: 'homeWordwatch', use: 'wordwatch', at: [HOME_WORDWATCH.x, HOME_WORDWATCH.z],
+      stand: [HOME_WORDWATCH.x, HOME_WORDWATCH.z + 1.6], reach: 1.9, floor: 0, label: 1.05, tall: .82,
+      name: 'Wordwatch', verb: 'Play cards' },
     // (the stash's chest, moved in from the hall's porch: from the review, "the stash moves into the house")
     { id: 'chest', use: 'stash', at: [HOME_CHEST.x, HOME_CHEST.z], reach: 2.0, stand: HOME_CHEST.stand, label: 0.75,
       tall: 1.2, floor: 0, name: 'Stash', verb: 'Open the stash' },

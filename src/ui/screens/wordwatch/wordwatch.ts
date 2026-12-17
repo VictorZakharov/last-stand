@@ -1,5 +1,5 @@
-// Shared by the hearth table and the movable Homestead set.
-import { fillStools, selectWatch, tableSeat, watchMoved, watchRoom, watchTable } from '../../../world/wordwatchSeats';
+// Shared by the hearth table and the Homestead's table.
+import { fillStools, selectWatch, tableSeat, watchRoom, watchTable } from '../../../world/wordwatchSeats';
 import { inOwnHouseRoom } from '../../../game/home';
 import { wasPressed } from '../../../core/input';
 import { EMOTE } from '../../../data/emotes';
@@ -475,7 +475,7 @@ screen({ init, frame() {
     }
     return;
   }
-  const here = watchRoom() === 'home' ? atHome() && !watchMoved() : G.arena.room === 'tavern';
+  const here = watchRoom() === 'home' ? atHome() : G.arena.room === 'tavern';
   if (G.mode !== 'menu' || !here || !connected()) close();
   else {
     sitOnStool();

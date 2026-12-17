@@ -2,13 +2,13 @@
 // invisible seats with the village's click, path or interaction lists.
 import type { Node } from '../engine/api/index.ts';
 import { TABLES as venues } from '../data/tavern';
-import { STEP_TURN, type Placement } from '../data/furniture';
+import { HOME_WORDWATCH } from '../data/houses/home';
 import type { Seat } from './seats';
 
 const tavernStools: { seat: Seat; root: Node }[] = [];
 let stools = tavernStools;
 const homeStools: typeof stools = [];
-let home = { x: 0, z: 0, top: 0, turn: 0, stored: true };
+const home = { ...HOME_WORDWATCH, top: venues.partyTable.top };
 let selected: typeof home | undefined;
 let backs: Node | undefined;
 export const homeSetKept = () => ({ chairs: homeStools, backs });
@@ -25,36 +25,26 @@ export function registerHomeStool(index: number, seat: Seat, root: Node, idle: N
   backs = idle;
 }
 
-// Only a committed move changes seat positions. An incoming house snapshot
-// with an unchanged layout must not interrupt a deal.
-export function placeHomeWatch(p: Placement, floor: number, seats: Set<Seat>): void {
-  for (const { seat } of homeStools) {
-    if (seat.wordwatch === undefined) continue;
-    if (p.stored) seats.delete(seat);
-    else seats.add(seat);
-  }
-  const top = floor + venues.partyTable.top;
-  if (home.x === p.x && home.z === p.z && home.turn === p.turn && home.top === top && home.stored === !!p.stored) return;
-  home = { x: p.x, z: p.z, turn: p.turn, top, stored: !!p.stored };
+/** The home chairs set round the table's middle in the room's frame, the four always out among the room's seats. */
+export function placeHomeWatch(seats: Seat[]): void {
   homeStools.forEach(({ seat }, i) => {
-    const a = stoolAngle(i) - p.turn * STEP_TURN, dx = Math.cos(a), dz = Math.sin(a);
-    const x = p.x + dx * 1.09, z = p.z + dz * 1.09;
+    const a = stoolAngle(i), dx = Math.cos(a), dz = Math.sin(a);
+    const x = home.x + dx * 1.09, z = home.z + dz * 1.09;
     seat.ax = seat.bx = seat.circles[0].x = x;
     seat.az = seat.bz = seat.circles[0].z = z;
     seat.faces = { x: -dx, z: -dz };
     seat.entry = { x: x - dz * .25, z: z + dx * .25 };
-    seat.floor = floor;
+    if (seat.wordwatch !== undefined) seats.push(seat);
   });
 }
 export const stoolAngle = (i: number) => (i < 4 ? Math.PI / 4 : 0) - i * Math.PI / 2;
 export function selectWatch(atHome: boolean): boolean {
   stools = atHome ? homeStools : tavernStools;
   selected = atHome ? home : undefined;
-  return !selected?.stored;
+  return true;
 }
 export const watchRoom = () => selected ? 'home' : 'tavern';
 export const watchTable = () => selected ?? venues.partyTable;
-export const watchMoved = () => selected && selected !== home;
 
 export function registerStool(index: number, seat: Seat, root: Node): void {
   if (index < 4) seat.wordwatch = index;

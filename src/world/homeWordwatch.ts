@@ -1,7 +1,8 @@
 import { LitMaterial, Node } from '../engine/api/index.ts';
 import { TABLES } from '../data/tavern';
+import { HOME_WORDWATCH } from '../data/houses/home';
 import { box, drum, keepApart, pedestal, stoolSeatOf, type Build, type Mats } from './rooms';
-import { registerHomeStool, stoolAngle } from './wordwatchSeats';
+import { placeHomeWatch, registerHomeStool, stoolAngle } from './wordwatchSeats';
 import { joinParts } from './stool';
 import { woodTint } from './woodTint';
 import { roundTop } from './tavernJoinery';
@@ -40,7 +41,20 @@ function chairAt(g: Node, a: number, wood: Mats, cloth: LitMaterial) {
   return stoolSeatOf({ group: chair, top }, x, z);
 }
 
-export function homeWordwatch({ M, obstacles }: Build, g: Node): void {
+/** The table and its chairs at their spot on the living room's floor (HOME_WORDWATCH), built round a node of their own. */
+export function homeWordwatchAt(b: Build): void {
+  const node = new Node(), start = b.obstacles.length, { x, z } = HOME_WORDWATCH;
+  node.position.set(x, 0, z);
+  b.g.add(node);
+  homeWordwatch(b, node);
+  for (const o of b.obstacles.slice(start)) {
+    o.x += x;
+    o.z += z;
+  }
+  placeHomeWatch(b.seats);
+}
+
+function homeWordwatch({ M, obstacles }: Build, g: Node): void {
   const { top, r } = TABLES.partyTable;
   const table = new Node(), idle = new Node();
   g.add(table, idle);

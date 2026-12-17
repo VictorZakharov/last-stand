@@ -9,7 +9,7 @@
 // lights, two casting (the hearth and the chandelier). Built of the rooms' kit (world/rooms.ts) and found by
 // world/houses.ts with every other house's room in this folder.
 import { gamesTable } from '../chessFurniture';
-import { homeWordwatch } from '../homeWordwatch';
+import { homeWordwatchAt } from '../homeWordwatch';
 import { LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { HOME_CHEST } from '../../data/houses/home';
@@ -151,7 +151,7 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   yield;
   movable(b, 'home', 'chess', node => gamesTable({ ...b, g: node }, 'home'));
   yield;
-  homeWordwatch(b, g);
+  homeWordwatchAt(b);
   yield;
   const { relief, camera, flight } = buildLoft(b, high);
   yield;

@@ -12,6 +12,7 @@ export const ALLOWED = [
   { where: /^src\/audio\/bertram-welcome\.mp3$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
   { where: /^src\/audio\/music\//, why: 'the music (npm run check:music holds its files)', most: null },
   { where: /^src\/audio\/sfx\/sfx-dove-(coo|flutter)\.mp3$/, why: 'Dove pavilion effects', most: 12 * KB },
+  { where: /^src\/audio\/sfx\/sfx-emote-(cheer|whoop)\.mp3$/, why: 'the heroes\' cheers (#1521)', most: 12 * KB },
   { where: /^src\/audio\/sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)\.mp3$/,
     why: 'Moonleap effects', most: 20 * KB },
   { where: /^src\/audio\/sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star)\.mp3$/,

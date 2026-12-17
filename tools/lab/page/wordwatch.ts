@@ -18,14 +18,11 @@ import { boxOf, middleOf, type Lab, type Pictured, type Report } from './lab';
 import { SCREENS } from './decorMenuText';
 import { builtRoom } from './roomFrame';
 import { goInto, standAt } from './decorStand';
-import { position, readLayout } from '../../../src/game/furniture';
 import { pauseAtTable } from './tablePause';
-import { watchPlan } from './wordwatchPlan';
-import { writeHome } from '../../../src/game/rooms';
+import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 import { villageObject } from '../../../src/game/village';
 import { seatSpot } from '../../../src/world/seats';
 import { fillStools, homeSetKept, selectWatch, tableSeat, watchRoom, watchTable } from '../../../src/world/wordwatchSeats';
-import { furnitureNode } from '../../../src/world/furniture';
 
 async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary: boolean): Promise<void> {
   const was = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
@@ -380,18 +377,12 @@ async function checkInvites(lab: Lab, moments: Pictured[]) {
   }
 }
 
-async function placeSet(lab: Lab) {
+async function findSet(lab: Lab) {
   await goInto(lab, 'home');
   const item = villageObject('homeWordwatch')!;
-  const stored = () => item.away?.() && !furnitureNode('wordwatch').visible;
-  if (!position({}, 'wordwatch').stored || !stored()) throw Error('Home set should start in storage');
-  const plan = watchPlan();
-  const saved = readLayout(JSON.parse(JSON.stringify(plan)), 'exact');
-  if (!saved?.wordwatch) throw Error('Lost table on save');
-  writeHome(saved);
-  await lab.step(4);
-  if (item.away?.() || !selectWatch(true)) throw Error('Placed table unavailable');
-  const { x, z } = saved.wordwatch;
+  if (item.away?.() || !selectWatch(true)) throw Error('Home table unavailable');
+  const { x, z } = HOME_WORDWATCH;
+  if (item.at[0] !== x || item.at[1] !== z) throw Error('Home table away from its spot');
   const chairs = Array.from({ length: 8 }, (_, chair) => ({ chair, id: 'seat-' + chair }));
   fillStools(chairs);
   const spots = chairs.map(({ chair }) => {
@@ -404,20 +395,17 @@ async function placeSet(lab: Lab) {
   fillStools([]);
   await standAt(lab, ...item.stand, Math.atan2(x - item.stand[0], z - item.stand[1]));
   stageCamera({ pos: new Vec3(x + 1.1, 2.85, z + 2.2), look: new Vec3(x, .55, z), fov: 46 }, true);
-  return stored;
 }
 
 export async function homeWatch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
   await lab.abandonRun();
   const moments: Pictured[] = [];
   if (!options.film) await checkInvites(lab, moments);
-  const stored = await placeSet(lab);
+  await findSet(lab);
   await lab.step(12);
   if (!options.film) moments.push(await lab.screenNow('Home table'));
   stageCamera(null, true);
   const flags = { ...options, service: false };
   const result = await watch(lab, flags);
-  writeHome({});
-  if (!stored()) result.problems.push('Stored set still available');
   return { ...result, moments: [...moments, ...result.moments ?? []] };
 }
