@@ -7,14 +7,18 @@ import { Attribute, DoubleSide, Geometry, LitMaterial, Mesh } from '../../engine
  *  top cut level, as the roof's cut reads from above) and how much of the rock it shows */
 export const WALL_GHOST = { from: -1.5, to: 3, opacity: 0.5 } as const;
 
+/** how much of the portal's stone its ghost from above shows: as the hall of heroes' walls thin from above, the floor
+ *  past and under the arch shows through it, and its stones still read as the way out */
+export const ARCH_GHOST = { opacity: 0.55 } as const;
+
 /** The rock's material as a ghost: blended, writing no depth (what stands past it shows through), both its sides
  *  drawn: a slice is cut as the eye stands outside it, where its faces turn away from the eye. */
-export function ghostMaterial(rock: LitMaterial): LitMaterial {
+export function ghostMaterial(rock: LitMaterial, opacity: number = WALL_GHOST.opacity, bothSides = true): LitMaterial {
   const ghost = rock.clone();
   ghost.transparent = true;
-  ghost.opacity = WALL_GHOST.opacity;
+  ghost.opacity = opacity;
   ghost.depthWrite = false;
-  ghost.side = DoubleSide;
+  if (bothSides) ghost.side = DoubleSide;
   return ghost;
 }
 

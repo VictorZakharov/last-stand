@@ -22,6 +22,7 @@ import { liveCavern, sliceOutside } from './cavern';
 import { CHAMBER_WAKE, chamberNow, lookChamber, readyWake } from './chamberWake';
 import { liveStone, PEDESTAL, STONE_WAKE } from './stone';
 import { ease, MOUTH, TUNNEL } from './shape';
+import { PORTAL } from './portal';
 import { eyeInTunnel, inTunnel } from './tunnel';
 import { liveFall } from './walls';
 
@@ -35,6 +36,9 @@ const PORTAL_BEHIND = 2.5;
 /** how far before the tunnel's mouth an eye may stand and still see the tunnel from outside (m): over the chamber
  *  further off, the rock round the mouth stands between them */
 const BESIDE_MOUTH = 4;
+/** how far over the portal's top the eye stands before its arch is drawn as a ghost (m): over the shoulder the eye
+ *  is under it, and the arch stands whole */
+const ARCH_ABOVE = 1;
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
@@ -212,10 +216,15 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // here". Its walls' caps aren't shown from here: 30 m of the room's black, they lay over the chamber's floor)
       const outsideIt = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth - BESIDE_MOUTH
         && sides.some((s) => OVER_TUNNEL.includes(s.name) && !s.group.visible);
+      // (from over its top the arch is a ghost of itself, as the hall of heroes' walls thin from above: solid, its
+      // cornice and spandrels hid the floor past and under it, the floor he sees through it from the steps' head,
+      // "why didn't you thin part of the arch similar to hall of heroes? one where player can see the ground under it")
       if (portal && chamber) {
         const behind = (!dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND) && !outsideIt;
-        portal.stones.visible = behind;
-        portal.glyphs.visible = behind;
+        const thinned = eye.y > PORTAL.top + ARCH_ABOVE;
+        portal.stones.visible = behind && !thinned;
+        portal.glyphs.visible = behind && !thinned;
+        portal.ghost.visible = behind && thinned;
       }
       const over = !!tunnel && dark && eye.y > tunnel.top;
       if (tunnel) tunnel.caps.visible = over;
@@ -228,6 +237,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     },
     showAll() {
       for (const s of sides) s.group.visible = true;
+      if (portal) for (const part of [portal.stones, portal.glyphs, portal.ghost]) part.visible = true;
       for (const s of island.slices) s.ghost.visible = true;
       if (tunnel) tunnel.group.visible = true;
       darkAround(false, true);
