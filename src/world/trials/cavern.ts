@@ -736,7 +736,6 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
   const ghosts = new Node();
   ghosts.name = 'rock ghosts';
   group.add(ghosts);
-  const ghostRock = ghostMaterial(M.rock);
   for (let s = 0; s < SLICES; s++) {
     const a0 = (s / SLICES) * TAU - Math.PI / SLICES, mid = a0 + Math.PI / SLICES;
     const slice = new Node();
@@ -759,7 +758,8 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
     const inner = nearestRock(g);
     const atPortal = MOUTH.open && Math.abs(wrap(mid)) <= TAU / SLICES + 0.001;
     if (atPortal) entrance.push(mesh);
-    const ghost = wallGhost(g, ghostRock, slice.name);
+    // (a material a slice's ghost: each fades in by itself as its slice is cut, `cutFade.ts`)
+    const ghost = wallGhost(g, ghostMaterial(M.rock), slice.name);
     ghosts.add(ghost);
     slices.push({ group: slice, name: slice.name, cut: { mid, inner, byHeight: nearestByHeight(g), atPortal }, ghost });
   }

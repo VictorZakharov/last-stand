@@ -42,6 +42,7 @@ import { chamberSeenFrom } from '../../../src/world/houses/trials';
 import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
+import { cutAtOnce } from './trialFades';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
  *  caps hidden, the chamber's lights left lit. */
@@ -469,8 +470,13 @@ function judged(along: Along, canary: TunnelCanary | null, lines: string[], prob
   }
 }
 
-/** The dark round the tunnel read from every way along it; the chamber's boom past the mouth. */
+/** `lab trialtunnel`, the room's cut read settled from each eye (`cutAtOnce`: its fades are `trialzoom`'s). */
 export async function trialTunnel(lab: Lab, options: TrialTunnelOptions): Promise<Report> {
+  return cutAtOnce(() => tunnelRead(lab, options));
+}
+
+/** The dark round the tunnel read from every way along it; the chamber's boom past the mouth. */
+async function tunnelRead(lab: Lab, options: TrialTunnelOptions): Promise<Report> {
   await toVillage(lab);
   const room: Room | undefined = builtRoom('trials');
   if (!room) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
