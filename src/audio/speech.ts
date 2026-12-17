@@ -45,7 +45,7 @@ export function lineBag<T extends string>(...lines: T[]): () => T {
   };
 }
 
-type Scene = 'approach' | 'farewell' | 'talk' | 'chess' | 'shop' | 'order';
+type Scene = 'approach' | 'farewell' | 'talk' | 'chess' | 'chessFarewell' | 'shop' | 'order';
 type Speaker = 'scholar' | 'odo' | 'bertram';
 export interface Recording {
   url: string;
@@ -133,9 +133,9 @@ export function prepareVoice(line: Recording, signal: AbortSignal): Recording {
  *  and let the room change or a new conversation cancel both lines together. */
 export function chessFarewell(speaker: Speaker, line: Recording): void {
   if (current?.scene === 'chess' && current.speaker === speaker) {
-    current.scene = 'farewell';
+    current.scene = 'chessFarewell';
     current.after = line;
-  } else playVoice(speaker, 'farewell', line);
+  } else playVoice(speaker, 'chessFarewell', line);
 }
 
 export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null, after?: Recording, delay = 0): void {
