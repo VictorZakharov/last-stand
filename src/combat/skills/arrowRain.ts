@@ -12,6 +12,7 @@
 import { Color, InstancedMesh, Mat4, Mesh, Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
+import { rainArrowBase } from './rainVolley';
 import { evades } from '../../entities/evade';
 import { hurtPropsIn, PROP_DAMAGE } from '../../world/destructible';
 import { scatter } from '../../fx/rangerWind';
@@ -60,7 +61,7 @@ interface Rising { mesh: Mesh; p0: Vec3; c: Vec3; p1: Vec3; t: number }
 /** a shower's arrow: from the split (its point at `from`) straight down to `to`, `len` away, once its `wait` is up */
 interface Falling { from: Vec3; to: Vec3; dir: Vec3; len: number; wait: number; t: number; /** props it fell past */ past?: Set<Obstacle> }
 /** a volley's shower: its arrows still coming down */
-interface Shower { arrows: Falling[] }
+interface Shower { arrows: Falling[]; bossesHit: Set<Enemy> }
 
 interface RainState {
   player: Player; def: Def;
@@ -179,7 +180,7 @@ function split(s: RainState, at: Vec3): void {
     const from = at.clone().add(_b.set(rand(-0.15, 0.15), rand(-0.1, 0.1), rand(-0.15, 0.15)));
     arrows.push({ from, to, dir: to.clone().sub(from).normalize(), len: from.distanceTo(to), wait: rand(0, SPREAD), t: -1 });
   }
-  s.showers.push({ arrows });
+  s.showers.push({ arrows, bossesHit: new Set() });
 }
 
 /** The foe a falling arrow's point at `p` is coming down through: within STRIKE of its body and between its feet and its top. */
@@ -275,7 +276,7 @@ const skill: ChannelSkill<RainState> = {
             const seen = hit && !s.judged.has(hit) && s.judged.add(hit);
             if (seen && evades(hit, player, { kind: 'area', x: s.center.x, z: s.center.z, half: def.radius })) continue;
             if (hit) {
-              hitEnemy(hit, def.damage, { by: player, skill: def, tags: def.tags, type: 'physical',
+              hitEnemy(hit, rainArrowBase(def.damage, hit, sh.bossesHit), { by: player, skill: def, tags: def.tags, type: 'physical',
                 from: { x: f.from.x, z: f.from.z }, flight: vel, blow: arrowBlow(hit, _a, vel, 0.7) });
               intoFoe(hit, _a, vel);
               burst(_a, { count: 6, color: 0xd3bf8d, speed: 2, life: 0.2, size: 0.07 });
