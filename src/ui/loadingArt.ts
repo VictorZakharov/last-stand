@@ -27,13 +27,15 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   // Feather the dark perimeter so a portrait layout can move the two banners to the corners.
   const fade = (distance: number): number => Math.max(0, Math.min(1, distance));
   for (let y = 0; y < art.height; y++) {
-    const radius = Math.sqrt(Math.max(0, 425 ** 2 - (y - 412) ** 2));
-    const reach = Math.max(radius, 135);
     const top = fade(y / 20), bottom = fade((877 - y) / 77);
     for (let x = 0; x < art.width; x++) {
       const dx = Math.abs(x - 836);
-      const title = fade((625 - dx) / 48) * fade(Math.min(y - 175, 570 - y) / 100);
-      const edge = Math.max(fade((reach - dx) / 55), title);
+      const title = fade((651 - dx) / 82) * fade(Math.min(y - 171, 608 - y) / 106);
+      const radius = Math.sqrt(dx * dx + (y - 412) ** 2);
+      // Let smoke show through the dark gaps in the dial while keeping the tracery lit.
+      const metal = fade((pixels[(y * art.width + x) * 4] - 14) / 36);
+      const dial = fade((460 - radius) / 204) + metal * fade((457 - radius) / 46);
+      const edge = Math.max(fade(dial), title);
       pixels[(y * art.width + x) * 4 + 3] = 255 * edge * top * bottom;
     }
   }
@@ -61,15 +63,9 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   for (const [i, smoke] of back.querySelectorAll<HTMLCanvasElement>('.ld-smoke').entries()) {
     haze(source, smoke, i === 1);
   }
-  for (let i = 0; i < 64; i++) {
-    const ember = document.createElement('i');
-    ember.className = 'ld-ember';
-    ember.style.left = (i * 61.803 % 100) + '%';
-    ember.style.top = (8 + (i * 53 % 103)) + '%';
-    ember.style.setProperty('--dx', ((i * 17 % 13) - 4) + 'vw');
-    ember.style.animationDuration = (4 + i * 1.71 % 5) + 's';
-    ember.style.animationDelay = -(i * 2.37 % 11) + 's';
-    back.append(ember);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    smokePlumes(back);
+    sparks(back);
   }
   for (const [x, y, delay] of [[372, 290, 0], [839, 151, 2.6], [1154, 306, 1.3], [602, 435, 3.4]]) {
     const flare = document.createElement('i');
@@ -80,60 +76,84 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   root.classList.add('painted');
 }
 
-// Consecutive strips share their endpoints through the whole wave. A second, tighter ripple
-// runs through the fold as the free end lifts, the anchored edge barely moving.
+// Cut across the weave, perpendicular to the diagonal running from the loose end to the
+// attachment. The normal of this axis points down and right, so a gust bows the cloth out
+// instead of shearing the painted folds vertically. One shared position per seam, at every key.
 function cloth(source: HTMLImageElement, flag: HTMLElement, right: boolean): void {
   const width = right ? 320 : 448, height = right ? 424 : 400;
-  const left = right ? 1352 : 0, top = right ? 240 : 0;
-  const step = 16;
-  const wave = (x: number, phase: number): number => {
-    const u = right ? 1 - x / width : x / width;
-    // The upper banner enters through the top edge. Keep its upper end pinned there.
-    const weight = right ? .18 + .82 * u : .12 + .88 * Math.sin(Math.PI * u);
-    return weight * (.049 * Math.sin(phase - u * 7) + .015 * Math.sin(phase * 2 - u * 11));
-  };
+  const fabric = document.createElement('canvas');
+  fabric.width = width; fabric.height = height;
+  const ctx = fabric.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(source, right ? -1352 : 0, right ? -240 : 0);
+  const image = ctx.getImageData(0, 0, width, height);
+  const rgba = image.data;
+  for (let i = 0; i < rgba.length; i += 4) {
+    const y = Math.floor(i / 4 / width), x = i / 4 % width;
+    const inside = right ? x + y > 255 && x * .7 + y < 528 : x + y < 495;
+    const red = rgba[i] - rgba[i + 1] * 2;
+    rgba[i + 3] = inside ? Math.max(0, red - 4) * 17 : 0;
+    // Keep the lit folds opaque. Adjacent strips overlap by a pixel to cover raster rounding,
+    // and translucent highlights would draw a bright seam down every join.
+    rgba[i] *= 1.12;
+  }
+  ctx.putImageData(image, 0, 0);
+
+  const length = (width + height) * Math.SQRT1_2;
+  const band = 288, count = right ? 26 : 30;
+  const axis = document.createElement('div');
+  axis.style.cssText = `width:${100 * length / width}%;aspect-ratio:${length}/${band}`;
+  flag.append(axis);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (let x = 0; x < width; x += step) {
+  const step = length / count;
+  const duration = right ? 8700 : 10200;
+  const keys = 96;
+  for (let j = 0; j < count; j++) {
     const strip = document.createElement('canvas');
-    strip.width = step + 1; strip.height = height;
-    strip.style.left = x / width * 100 + '%';
-    strip.style.width = strip.width / width * 100 + '%';
-    const ctx = strip.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(source, -left - x, -top);
-    // Keep the red fabric alone. Black sky moving with it would draw a rectangle over the haze.
-    const image = ctx.getImageData(0, 0, strip.width, height);
-    const rgba = image.data;
-    for (let i = 0; i < rgba.length; i += 4) {
-      const y = Math.floor(i / 4 / strip.width);
-      const across = x + i / 4 % strip.width;
-      const inside = right ? across + y > 255 && across * .7 + y < 528 : across + y < 495;
-      const red = rgba[i] - rgba[i + 1] * 2;
-      rgba[i + 3] = inside ? Math.max(0, red - 4) * 17 : 0;
-    }
-    ctx.putImageData(image, 0, 0);
-    flag.append(strip);
+    strip.width = Math.ceil(step + 1); strip.height = band;
+    strip.style.left = j * 100 / count + '%';
+    strip.style.width = strip.width / length * 100 + '%';
+    const g = strip.getContext('2d')!;
+    g.translate(-j * step, band / 2);
+    g.rotate(Math.PI / 4);
+    g.drawImage(fabric, 0, -height);
+    axis.append(strip);
     if (still) continue;
-    const frames = Array.from({ length: 41 }, (_, i) => {
-      const phase = i * Math.PI / 20;
-      const rise = wave(x, phase);
-      const slope = (wave(x + step, phase) - rise) * height / step;
-      return { transform: `translateY(${rise * 100}%) skewY(${Math.atan(slope)}rad)` };
+    const frames = Array.from({ length: keys + 1 }, (_, i) => {
+      const t = 2 * Math.PI * i / keys;
+      const rise = billow(1 - j / count, t, right);
+      const slope = (billow(1 - (j + 1) / count, t, right) - rise) / step;
+      return { transform: `translateY(${rise * 100 / band}%) skewY(${Math.atan(slope)}rad)` };
     });
-    strip.animate(frames, { duration: right ? 3800 : 4600, iterations: Infinity });
+    strip.animate(frames, { duration, iterations: Infinity });
   }
 }
+
+// u runs downwind. Both ends of the upper sash leave the frame, the lower one's tip hangs free.
+// Wind arrives in gusts. The long swell leads, the short folds travel faster along the edge.
+function billow(u: number, t: number, right: boolean): number {
+  const loose = right ? Math.sin(Math.max(0, u - .22) * 2) ** 2 : Math.sin(Math.PI * u) ** 2;
+  const gust = .78 + .22 * Math.sin(t * 2 - u * 4);
+  const phase = 3 * t - 7 * u + .52 * Math.sin(t - u * 3);
+  const swell = (right ? 25 : 33) * Math.sin(phase);
+  const curl = 9 * Math.sin(5 * t - 14 * u + .8 * Math.sin(phase));
+  const flutter = 3.5 * Math.sin(9 * t - 22 * u);
+  return loose * (gust * (swell + curl + flutter) + 7 * Math.sin(t - 3 * u));
+}
+
 
 // Drifting banks from the smoke along the lower edge, softened at the edges and lit from below.
 function haze(source: HTMLImageElement, smoke: HTMLCanvasElement, right: boolean): void {
   const ctx = smoke.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(source, right ? 1132 : 0, 670, 540, 271, 0, 0, 600, 300);
-  // Sparks drift separately. Don't magnify their bright cores along with the smoke.
+  // Roll off the painted sparks into the surrounding glow. A hard cutoff leaves dark holes.
   const image = ctx.getImageData(0, 0, smoke.width, smoke.height);
   const rgba = image.data;
   for (let i = 0; i < rgba.length; i += 4) {
-    if (rgba[i] <= 78) continue;
-    const dim = 78 / rgba[i];
-    for (let c = 0; c < 3; c++) rgba[i + c] *= dim;
+    for (let c = 0; c < 3; c++) {
+      const glow = Math.max(0, rgba[i + c] - 5);
+      const knee = c === 0 ? 52 : 37;
+      rgba[i + c] = 1.8 * (glow < knee ? glow : knee + 12 * (1 - Math.exp((knee - glow) / 12)));
+    }
   }
   ctx.putImageData(image, 0, 0);
   ctx.globalCompositeOperation = 'destination-in';
@@ -144,4 +164,76 @@ function haze(source: HTMLImageElement, smoke: HTMLCanvasElement, right: boolean
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, 300, 300);
   smoke.classList.add('on');
+}
+
+// Two heights of drifting smoke. Bake the eddies once at low resolution. Different scales
+// of the same noise add fine wisps to each billow without large live filters on a phone.
+function smokePlumes(back: HTMLElement): void {
+  const cloud = document.createElement('canvas');
+  cloud.width = 320; cloud.height = 224;
+  const ctx = cloud.getContext('2d', { willReadFrequently: true })!;
+  const noise = document.createElement('canvas');
+  noise.width = noise.height = 128;
+  const g = noise.getContext('2d')!;
+  const grain = g.createImageData(128, 128);
+  let seed = 71249;
+  for (let i = 0; i < grain.data.length; i += 4) {
+    seed = Math.imul(seed, 1664525) + 1013904223;
+    grain.data[i] = seed >>> 24;
+    grain.data[i + 3] = 255;
+  }
+  g.putImageData(grain, 0, 0);
+  for (const [index, [x, y, size, seconds]] of [
+    [5, 90, 56, 9], [95, 85, 60, 11], [48, 110, 74, 13],
+    [8, 29, 52, 15], [88, 24, 68, 17], [52, 4, 62, 19],
+  ].entries()) {
+    const plume = document.createElement('canvas');
+    plume.width = cloud.width; plume.height = cloud.height;
+    plume.className = 'ld-plume';
+    const warm = index < 3;
+    plume.style.cssText = `left:${x}%;top:${y}%;width:${size}%;animation-duration:${seconds}s;`
+      + `animation-delay:-${seconds * (.24 + index * .31)}s;--wind:${index % 2 ? -1 : 1}`;
+    for (let octave = 0; octave < 5; octave++) {
+      ctx.globalAlpha = octave === 0 ? 1 : .38 - .06 * octave;
+      const span = 6 << octave;
+      ctx.drawImage(noise, 3 + index * 5, 11 + index * 7, span, span * .7, 0, 0, cloud.width, cloud.height);
+    }
+    const billows = ctx.getImageData(0, 0, cloud.width, cloud.height);
+    const pixels = billows.data;
+    // Bend the broad banks into thinner, curling strands before the compositor carries them.
+    const density = new Uint8Array(cloud.width * cloud.height);
+    for (let i = 0; i < density.length; i++) density[i] = pixels[i * 4];
+    for (let i = 0; i < pixels.length; i += 4) {
+      const dx = i / 4 % cloud.width / (cloud.width / 2) - 1;
+      const dy = Math.floor(i / 4 / cloud.width) / (cloud.height / 2) - 1;
+      const falloff = Math.max(0, 1 - dx * dx - dy * dy);
+      const curl = 11 * Math.sin(7 * dx + dy * 4 + index) + 4 * Math.sin(15 * dx - dy * 7);
+      const sample = density[i / 4 + Math.round(curl * falloff) * cloud.width];
+      const light = warm ? Math.max(0, dy + .5) : 0;
+      pixels[i + 3] = Math.max(0, sample - 98) * falloff * (warm ? 1.42 : 1.12);
+      pixels[i] = 138 + 80 * light;
+      pixels[i + 1] = 127 - 50 * light;
+      pixels[i + 2] = 124 - 84 * light;
+    }
+    plume.getContext('2d')!.putImageData(billows, 0, 0);
+    back.append(plume);
+  }
+}
+
+// Distant pinpricks hang in the air. Brighter cinders lift in the updraft from the two
+// hot corners and bank with it. Negative delays give the first paint a sky already in motion.
+function sparks(back: HTMLElement): void {
+  for (let i = 0; i < 100; i++) {
+    const ember = document.createElement('i');
+    const hot = i % 3 === 0;
+    const spread = i * 61.803 % 100;
+    const x = hot ? (i % 2 ? spread * .32 : 100 - spread * .32) : spread;
+    const y = hot ? 80 + i * 17 % 29 : 9 + i * 53 % 103;
+    const wind = (x < 50 ? 1 : -1) * (5 + i * 7 % 12);
+    const duration = hot ? 3 + i * .83 % 3 : 5 + i * 1.71 % 6;
+    ember.className = hot ? 'ld-ember hot' : 'ld-ember';
+    ember.style.cssText = `left:${x}%;top:${y}%;--wind:${wind}vw;--bend:${i * 11 % 9 - 4}vw;`
+      + `animation-duration:${duration}s;animation-delay:-${duration * (i * .379 % 1)}s`;
+    back.append(ember);
+  }
 }

@@ -65,7 +65,7 @@
     @media (max-height: 520px) { #loading { --u: max(0.6px, min(1px, 100vh / 520, 100vw / 1150)); } }
     #loading { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #c9b8a6; font-family: 'Alegreya Sans', system-ui, sans-serif;
       --scene: min(134vw, 177.68vh); --p: .025; }
-    #loading .ld-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+    #loading .ld-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate;
       background: radial-gradient(ellipse at 50% 40%, #0e0906, #060607 72%); }
     #loading.done { pointer-events: none; }
     #loading.done > .ld-back, #loading.done.plain { opacity: 0; transition: opacity .9s; }
@@ -76,14 +76,21 @@
     #loading.no-art .ld-logo::before { content: 'Last Stand'; position: absolute; bottom: 52%; width: 100%; text-align: center;
       font: bold min(10vw, 15vh) Georgia, serif; color: #efc78e; }
     #loading:not(.painted) .ld-fill { background: linear-gradient(#f9c987, #b45222) center / 100% 2px no-repeat; }
-    #loading .ld-flag { position: absolute; width: min(52vw, 48vh); aspect-ratio: 448 / 400; top: -2.8%; left: -1%; }
-    #loading .ld-flag.b { width: min(41vw, 34vh); aspect-ratio: 320 / 424; left: auto; right: -1%; top: 26%; }
+    #loading .ld-flag { position: absolute; z-index: 1; width: min(54vw, 51vh); aspect-ratio: 448 / 400; top: -4%; left: -2.5%; }
+    #loading .ld-flag.b { width: min(43vw, 37vh); aspect-ratio: 320 / 424; left: auto; right: -1%; top: 26%; }
+    #loading .ld-flag > div { position: absolute; top: 100%; left: 0; transform-origin: left top;
+      transform: rotate(-45deg) translateY(-50%); }
     #loading .ld-flag canvas { position: absolute; top: 0; height: 100%; transform-origin: left top; }
     #loading .ld-smoke { position: absolute; bottom: -9%; width: 86%; height: 50%; left: -14%; opacity: .85;
-      animation: ld-drift 12s ease-in-out -5s infinite alternate; }
-    #loading .ld-smoke.b { left: auto; right: -14%; animation-duration: 16s; animation-direction: alternate-reverse; }
-    #loading .ld-ember { position: absolute; width: max(1.5px, calc(3 * var(--u))); aspect-ratio: .62; border-radius: 50%;
-      background: #ffde92; box-shadow: 0 0 3px 1px #ff5500, 0 0 11px 2px #fa3b00bf; animation: ld-rise linear infinite; }
+      animation: ld-drift 7s ease-in-out -5s infinite alternate; }
+    #loading .ld-smoke.b { left: auto; right: -14%; animation-duration: 9s; animation-direction: alternate-reverse; }
+    #loading .ld-plume { position: absolute; translate: -50% -50%; animation: ld-roll linear infinite; }
+    #loading .ld-ember { position: absolute; width: max(1.5px, calc(3 * var(--u))); aspect-ratio: .64; border-radius: 50%;
+      background: #ffe7ac; box-shadow: 0 0 3px 1px #ff5800, 0 0 12px 3px #ff4300bf;
+      --lift: 38vh; animation: ld-rise linear infinite; }
+    #loading .ld-ember.hot { z-index: 2; aspect-ratio: .35; --lift: 64vh;
+      background: linear-gradient(#fff6ce 26%, #ffb537 58%, #f7380000);
+      box-shadow: 0 0 4px 1px #ff6800, 0 0 16px 4px #ff4b00c4, 0 0 26px 6px #ff410048; }
     #loading .ld-flare { position: absolute; width: 16%; aspect-ratio: 3; translate: -50% -50%;
       background: radial-gradient(ellipse, #ffebc9 0%, #ff8a3440 6%, #fc520b12 22%, transparent 68%);
       animation: ld-glint 4s ease-in-out infinite; }
@@ -111,18 +118,29 @@
     #loading .ld-sub { position: absolute; top: 87%; width: 100%; font: 700 max(11px, calc(13 * var(--u))) 'Cinzel', Georgia, serif;
       text-align: center; color: #dfb98e; letter-spacing: .23em; text-transform: uppercase; text-shadow: 0 1px 4px black; }
     #loading .ld-tip { position: absolute; top: 90.5%; width: 96%; left: 2%; text-align: center; font-style: italic;
-      font-size: max(11px, calc(15 * var(--u))); opacity: 0; color: #b69d8a; transition: opacity .6s; }
+      font-size: max(11px, calc(15 * var(--u))); opacity: 0; color: #cbb09b; text-shadow: 0 1px 4px #000; transition: opacity .6s; }
     #loading .ld-tip.on { opacity: 1; }
     #loading .ld-tip b { font-style: normal; color: #e08050; letter-spacing: .16em; font-size: .8em; margin-right: .6em; }
     #loading.failed :is(.ld-bar, .ld-tip, .ld-powered) { display: none; }
     #loading.failed .ld-sub { box-sizing: border-box; top: 55%; left: 50%; translate: -50% 0; max-width: 44em;
       max-height: calc(45% - 42px); overflow: auto; padding: 1em; color: #ffcdac; background: #080606ee;
       font: 16px/1.35 system-ui, sans-serif; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
-    @keyframes ld-drift { from { transform: translate(-6%, 6%) scale(1); opacity: .75; }
-      to { transform: translate(7%, -7%) scale(1.18); opacity: 1; } }
-    @keyframes ld-rise { 0% { opacity: 0; transform: translate(0, 10vh) rotate(30deg) scale(.45); }
-      20%, 65% { opacity: .95; } 45% { transform: translate(var(--dx), -5vh) rotate(45deg); opacity: .52; }
-      100% { transform: translate(calc(var(--dx) * .45), -25vh) rotate(8deg) scale(.35); opacity: 0; } }
+    @keyframes ld-drift { from { transform: translate(-9%, 8%) scale(1); opacity: .7; }
+      to { transform: translate(9%, -12%) scale(1.25); opacity: 1; } }
+    @keyframes ld-roll {
+      0% { transform: translate(calc(-14% * var(--wind)), 24%) rotate(calc(-18deg * var(--wind))) scale(.75); opacity: 0; }
+      26% { opacity: .94; } 65% { opacity: .8; }
+      100% { transform: translate(calc(26% * var(--wind)), -37%) rotate(calc(24deg * var(--wind))) scale(1.55); opacity: 0; }
+    }
+    @keyframes ld-rise {
+      0% { opacity: 0; transform: translate(0, 8vh) rotate(5deg) scale(.45); }
+      18% { opacity: 1; }
+      28% { transform: translate(calc(var(--wind) * .22), calc(var(--lift) * -.25)) rotate(22deg) scale(1.14); }
+      37% { opacity: .57; }
+      57% { opacity: 1; transform: translate(calc(var(--wind) * .55 + var(--bend)), calc(var(--lift) * -.58)) rotate(-16deg) scale(.78); }
+      75% { transform: translate(calc(var(--wind) * .66 + var(--bend)), calc(var(--lift) * -.76)) rotate(35deg) scale(.96); }
+      100% { transform: translate(var(--wind), calc(var(--lift) * -1)) rotate(16deg) scale(.26); opacity: 0; }
+    }
     @keyframes ld-glint { 0%, 65%, 100% { opacity: 0; transform: scale(.5); } 80% { opacity: .96; transform: scale(1.3); } }
     @media (max-height: 720px) {
       #loading .ld-sub { top: 86%; }
@@ -136,13 +154,14 @@
     @media (orientation: portrait) {
       #loading .ld-flag.b { top: auto; bottom: 3%; }
       #loading .ld-smoke { height: 32%; width: 135%; }
+      #loading .ld-plume { min-width: 110%; }
       #loading .ld-sub { top: 74%; }
       #loading .ld-tip { top: 79%; width: 64%; left: 18%; line-height: 1.35; text-shadow: 0 1px 3px #000; }
       #loading .ld-gh { right: 3%; }
     }
     @media (prefers-reduced-motion: reduce) {
       #loading :is(.ld-ember, .ld-flare, .ld-smoke) { animation: none; }
-      #loading :is(.ld-ember, .ld-flare) { display: none; }
+      #loading :is(.ld-ember, .ld-flare, .ld-plume) { display: none; }
       #loading .ld-flag canvas { transform: none !important; }
     }
   </style>
