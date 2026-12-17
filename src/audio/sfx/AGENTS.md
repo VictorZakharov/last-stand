@@ -39,6 +39,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   play in order. The sender supplies the take so a late joiner hears the same one.
   Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
   Nod alternates takes 2 and 4. Shake cycles all four takes. Check with `lab sound answers`.
+  Wave alternates Hello takes 2 and 3. Keep the vowel times in `waveSpeech.ts` aligned to the cuts below.
+  Check with `lab sound greetings` and `lab wordwatchhome`.
   The sleeve uses WebAudio. Check the mix with `lab sound reactions`.
 
   | Clip | Generation | Cut (s) | Fade (s) |
@@ -48,6 +50,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   | `sfx-emote-hurrah.mp3` | VP5gDYIOWiDXp2C1bCNu | 0.005 to 1.46 | 0.12 |
   | `sfx-emote-clap.mp3` | JwZEr34TrJOWfYXwN05X | 0 to 0.24 | 0.07 |
   | `sfx-emote-clap-soft.mp3` | GEjINSzF1E5uq8R3OLOD | 0.016 to 0.27 | 0.075 |
+  | `sfx-emote-hello-2.mp3` | 2YmhUApdimc4kiPUGpju | 0.21 to 1.30 | 0.12 |
+  | `sfx-emote-hello-3.mp3` | DppWogdx03u7x68j4gmd | 0.365 to 1.315 | 0.11 |
   | `sfx-emote-think-1.mp3` | Hllo7pdBnkGPcIe6G6k5 | 0.09 to 1.29 | 0.12 |
   | `sfx-emote-think-2.mp3` | 07P2CZAnYvRELBXA74nh | 0.095 to 1.33 | 0.15 |
   | `sfx-emote-think-3.mp3` | bphxvP1HyBDPYfSQ0jL4 | 0.13 to 1.45 | 0.12 |

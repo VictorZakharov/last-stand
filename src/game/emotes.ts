@@ -15,8 +15,9 @@ import { EMOTE, emoteOf, type EmoteId } from '../data/emotes';
 import { heroEmote } from '../entities/heroEmote';
 import { heroReading } from '../entities/heroReading';
 import { CLAP_CONTACT, danceSteps, EMOTE_POSE, emotePose } from '../entities/models/emotePose';
-import { CHEERS, CLAPS, HUMS, NODS, SHAKES, emoteSounds } from '../core/sounds/emotes';
-import type { ClipPlaying } from '../core/audio';
+import { waveSpeech } from '../entities/models/waveSpeech';
+import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../core/sounds/emotes';
+import { audioContext, type ClipPlaying } from '../core/audio';
 import { input, isDown, wasPressed } from '../core/input';
 import { SKILL_KEYS } from '../loot/loadoutFit';
 import { onMessages } from '../net/messages';
@@ -30,6 +31,7 @@ interface Playing {
   id: EmoteId; t: number; w: number; ending: boolean; next?: EmoteId;
   take: number;
   vocal?: ClipPlaying | null;
+  speak?: (seconds: number) => void;
   /** Fraction of the draw remaining, independent of the arms so a repeat keeps both hands empty. */
   hidden: number;
   offHand: number;
@@ -48,6 +50,7 @@ const vocals = {
   nod: { clips: NODS, next: 0, at: .425 },
   shake: { clips: SHAKES, next: 0, at: .425 },
   think: { clips: HUMS, next: 0, at: .52 },
+  wave: { clips: GREETINGS, next: 0, at: .24 },
 };
 const voiced = (id: EmoteId): id is keyof typeof vocals => Object.hasOwn(vocals, id);
 
@@ -109,6 +112,13 @@ export function stopEmote(): void {
   if (G.player) endEmote(G.player, true);
 }
 
+function hush(e: Playing): void {
+  e.vocal?.end(.065);
+  e.vocal = undefined;
+  e.speak?.(-1);
+  e.speak = undefined;
+}
+
 /** Lower the arms before the next gesture, even for a repeat. Resetting the clock at full weight
  *  left Cheer looking unchanged and snapped between different gestures. Keep the gear stowed. */
 function begin(p: Player, id: EmoteId, take = 0): void {
@@ -116,8 +126,7 @@ function begin(p: Player, id: EmoteId, take = 0): void {
   if (id === 'clap') for (const clip of CLAPS) void clip.want();
   const was = playing.get(p);
   if (was) {
-    was.vocal?.end(.065);
-    was.vocal = undefined;
+    hush(was);
     was.take = take;
     was.next = id;
     was.ending = false;
@@ -134,8 +143,7 @@ function endEmote(p: Player, tell: boolean, now = false): void {
   const e = playing.get(p);
   if (!e) return;
   if (tell && p.local && !e.ending) sendTavern({ t: 'emote', e: '' });
-  e.vocal?.end(.065);
-  e.vocal = undefined;
+  hush(e);
   e.ending = true;
   e.next = undefined;
   if (now) { restore(p, e); playing.delete(p); }
@@ -215,11 +223,13 @@ function sound(p: Player, e: Playing, before: number): void {
     return;
   }
   const head = id === 'nod' || id === 'shake', lift = head ? .48 : .12;
-  if (before < lift && t >= lift) emoteSounds.cloth(near * (head ? .32 : .8));
+  if (before < lift && t >= lift) emoteSounds.cloth(near * (head ? .32 : id === 'wave' ? .45 : .8));
   if (!voiced(id) || e.vocal !== undefined) return;
   const cue = vocals[id];
-  if (t < cue.at || t > cue.at + .5 || !cue.clips[e.take].buffer) return;
+  const buffer = cue.clips[e.take].buffer;
+  if (t < cue.at || t > cue.at + .5 || !buffer) return;
   e.vocal = emoteSounds[id](near, e.take) ?? null;
+  if (id === 'wave' && p.model.joints) e.speak = waveSpeech(p.model.joints.head, buffer, e.take);
   if (p.local) cue.next = (e.take + 1) % cue.clips.length;
 }
 
@@ -233,6 +243,11 @@ heroEmote.over = (p, dt, under) => {
   const j = p.model.joints;
   if (under || !j || !playing.has(p)) return under;
   sound(p, e, before);
+  if (e.speak) {
+    const clock = audioContext();
+    // Follow actual playback even when decoding took a few frames. Muted gestures keep their own time.
+    e.speak(e.vocal && clock ? clock.currentTime - e.vocal.at : e.t - vocals.wave.at);
+  }
   // Keep the seat's hips and feet even for Dance. Remote sit weights arrive separately from gestures.
   const { id, t, w } = e, hands = p.model.hands;
   const seated = p.local ? p.sitting.under : p.remote.sit.w > 0 || p.remote.sit.before > 0;
@@ -268,7 +283,7 @@ heroEmote.over = (p, dt, under) => {
  *  models are gone with them. Each frame, from the list's screen. */
 export function dropGoneEmotes(): void {
   for (const [p, e] of playing) if (!G.players.includes(p) && p !== G.player) {
-    e.vocal?.end(.065);
+    hush(e);
     playing.delete(p);
   }
 }

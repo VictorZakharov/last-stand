@@ -245,15 +245,22 @@ export interface Head {
   setHair(rgb: readonly [number, number, number] | null): void;
 }
 
+// A preset swaps the skin but keeps the original rig and head group. Fit speech to the active skin.
+const facesOnRig = new WeakMap<Node, { head: Head; who: FaceId }>();
+export const heroFace = (joint: Node) => facesOnRig.get(joint);
+
 /** Keep the rig, cloth, held gear and the eyes Glance already turns. Only the
  * face pieces made by headSteps move. Capture them before fitting headgear and
  * mouth/arrow anchors. Each preset reuses its worker geometry and kit materials. */
 export function heroHeads(head: Head, kit: MaterialKit, initial: HeadSpec, root: Node, hands: LitMaterial) {
-  const parts = (h: Head) => ({
+  const joint = head.group.parent!;
+  const parts = (h: Head, who: FaceId) => ({
+    face: { head: { ...h, group: head.group }, who },
     pieces: h.group.children.filter(child => !h.eyes.includes(child as Mesh)),
     iris: h.eyes[0].material, hair: h.hair, crop: h.crop, setHair: h.setHair,
   });
-  let shown = parts(head);
+  let shown = parts(head, initial.who);
+  facesOnRig.set(joint, shown.face);
   const variants = new Map([[initial.who, shown]]);
   let complexion = LOOKS[initial.who].skin;
   return {
@@ -261,7 +268,7 @@ export function heroHeads(head: Head, kit: MaterialKit, initial: HeadSpec, root:
     setLook(spec: HeadSpec) {
       let next = variants.get(spec.who);
       if (!next) {
-        next = parts(buildHead(new Node(), kit, spec.who, spec));
+        next = parts(buildHead(new Node(), kit, spec.who, spec), spec.who);
         variants.set(spec.who, next);
       }
       if (next === shown) return;
@@ -274,6 +281,7 @@ export function heroHeads(head: Head, kit: MaterialKit, initial: HeadSpec, root:
       head.hair = next.hair;
       head.crop = next.crop;
       shown = next;
+      facesOnRig.set(joint, shown.face);
       // Presets share their class's neck shape. The warrior's vary in complexion.
       if (complexion !== LOOKS[spec.who].skin) {
         complexion = LOOKS[spec.who].skin;

@@ -453,6 +453,14 @@ const SCENES: Record<string, Scene> = {
       { at: i * 1.65 + .48, sound: ['emotes.cloth'], args: [.32] },
     ]).flat(),
   },
+  greetings: {
+    what: 'Wave with a sleeve rustle and Hello takes 2, 3, 2',
+    most: -31,
+    cues: [0, 1, 0].flatMap((take, i) => [
+      { at: i * 2 + .12, sound: ['emotes.cloth'], args: [.45] },
+      { at: i * 2 + .24, sound: ['emotes.wave'], args: [1, take] },
+    ]),
+  },
   reactions: {
     what: 'Three solo cheers, four thoughtful hums and seven recorded palm contacts at the table',
     most: -29,

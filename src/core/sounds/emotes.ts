@@ -4,6 +4,8 @@ import whoop from '../../audio/sfx/sfx-emote-whoop.mp3?url&no-inline';
 import hurrah from '../../audio/sfx/sfx-emote-hurrah.mp3?url&no-inline';
 import clap from '../../audio/sfx/sfx-emote-clap.mp3?url&no-inline';
 import soft from '../../audio/sfx/sfx-emote-clap-soft.mp3?url&no-inline';
+import hello2 from '../../audio/sfx/sfx-emote-hello-2.mp3?url&no-inline';
+import hello3 from '../../audio/sfx/sfx-emote-hello-3.mp3?url&no-inline';
 import think1 from '../../audio/sfx/sfx-emote-think-1.mp3?url&no-inline';
 import think2 from '../../audio/sfx/sfx-emote-think-2.mp3?url&no-inline';
 import think3 from '../../audio/sfx/sfx-emote-think-3.mp3?url&no-inline';
@@ -19,6 +21,7 @@ import { guard, playClip, swellAt, voice } from '../audio';
 
 export const CHEERS = [new Clip(cheer), new Clip(whoop), new Clip(hurrah)] as const;
 export const CLAPS = [new Clip(clap), new Clip(soft)] as const;
+export const GREETINGS = [new Clip(hello2), new Clip(hello3)] as const;
 export const HUMS = [new Clip(think1), new Clip(think2), new Clip(think3), new Clip(think4)] as const;
 export const NODS = [new Clip(nod2), new Clip(nod4)] as const;
 export const SHAKES = [new Clip(shake1), new Clip(shake2), new Clip(shake3), new Clip(shake4)] as const;
@@ -35,6 +38,7 @@ export const emoteSounds = {
   nod: vocal(NODS, [.066, .081]),
   shake: vocal(SHAKES, [.198, .147, .125, .19]),
   think: vocal(HUMS, [.18, .35, .39, .35]),
+  wave: vocal(GREETINGS, [.205, .21]),
 
   clap: guard((near: number = 1, strike: number = 0) => {
     const take = strike % CLAPS.length;

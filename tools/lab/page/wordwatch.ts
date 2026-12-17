@@ -1,12 +1,12 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
 import { emotePlaying } from '../../../src/game/emotes';
-import { CHEERS, CLAPS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
+import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
 import { frameRect, stageCamera } from '../../../src/core/renderer';
 import { minimapDrawn } from '../../../src/ui/minimapColumn';
 import { closeCoopRoom, openCoopRoom } from './uiCoopRoom';
 import { guests } from '../../../src/game/home';
 import { closeHomestead } from '../../../src/ui/screens/homestead/homestead';
-import { type Mesh, Vec3 } from './sceneApi.ts';
+import { type Mesh, Quat, Vec3 } from './sceneApi.ts';
 import { shot as roomShot } from './decorShots';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
@@ -216,7 +216,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
   };
   const reports = traceConsent();
   const sounds = { ...emoteSounds };
-  const cheers: number[] = [], strikes: number[] = [];
+  const cheers: number[] = [], strikes: number[] = [], waves: number[] = [];
   const hums: number[] = [], nods: number[] = [], shakes: number[] = [];
   try {
     emoteSounds.clap = (near, strike) => { strikes.push(strike ?? -1); return sounds.clap(near, strike); };
@@ -224,6 +224,12 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     emoteSounds.nod = (near, take) => { nods.push(take ?? -1); return sounds.nod(near, take); };
     emoteSounds.shake = (near, take) => { shakes.push(take ?? -1); return sounds.shake(near, take); };
     emoteSounds.think = (near, take) => { hums.push(take ?? -1); return sounds.think(near, take); };
+    emoteSounds.wave = (near, take) => {
+      waves.push(take ?? -1);
+      // Play the first greeting normally. Muted replays use the deterministic gesture clock
+      // for the close-ups, since real Web Audio can advance several frames during a readback.
+      if (waves.length === 1) return sounds.wave(near, take);
+    };
     setTraceConsent('off');
     putAway();
     await take(16);
@@ -316,7 +322,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       await lab.step(4);
     }
     const gestures = ['wave', 'cheer', 'clap', 'think', 'nod', 'shake'];
-    const clips = [...CHEERS, ...CLAPS, ...HUMS, ...NODS, ...SHAKES];
+    const clips = [...CHEERS, ...CLAPS, ...HUMS, ...NODS, ...SHAKES, ...GREETINGS];
     await Promise.all(clips.map(clip => clip.want()));
     if (clips.some(clip => !clip.buffer)) throw Error('Missing reaction audio');
     for (const [i, id] of gestures.entries()) {
@@ -339,13 +345,35 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       problems.push('Unexpected reaction sounds: strikes ' + strikes + ', hums ' + hums + ', cheers ' + cheers);
     if (!options.film) {
       // Interleave the answers to prove they do not advance one another.
-      const repeats = ['think', 'nod', 'shake', 'cheer'];
+      const repeats = ['think', 'nod', 'shake', 'cheer', 'wave'];
       for (const id of [...repeats, ...repeats, ...repeats, 'think', 'nod', 'shake']) {
         await lab.clickOn(part('react'));
         await lab.step(15);
         await lab.clickOn(part('gestures').querySelector<HTMLButtonElement>('[data-emote="' + id + '"]')!);
-        await lab.step(id === 'think' ? 260 : 205);
+        if (id !== 'wave') {
+          await lab.step(id === 'think' ? 260 : 205);
+          continue;
+        }
+        const head = G.player.model.joints!.head;
+        let opened = false, rounded = false;
+        await lab.step(205, undefined, () => {
+          const lips = head.getObjectByName('Wave mouth');
+          if (!lips?.visible || lips.scale.y < .35) return;
+          const wide = lips.scale.x > .94;
+          if (wide ? opened : rounded || !opened || lips.scale.x > .78) return;
+          if (wide) opened = true;
+          else rounded = true;
+          if (waves.length > 3) return;
+          const at = lips.getWorldPosition(new Vec3());
+          at.y += .04;
+          const from = new Vec3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quat()));
+          moments.push(roomShot(lab, 'hello-' + (waves.at(-1)! + 2) + (wide ? '-he' : '-lo'), [],
+            { face: { at, from, distance: .43, fov: 36 } }, true));
+        });
+        if (!opened || !rounded || head.getObjectByName('Wave mouth')?.visible)
+          problems.push('Wave lips failed to open, round and close for take ' + waves.at(-1));
       }
+      if (waves.join() !== '0,1,0,1') problems.push('Wrong greeting rotation: ' + waves);
       if (cheers.join() !== '0,1,2,0') problems.push('Wrong cheer rotation: ' + cheers);
       if (nods.join() !== '0,1,0,1,0') problems.push('Wrong nod alternation: ' + nods);
       for (const [gesture, heard] of Object.entries({ hums, shakes })) {

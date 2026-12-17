@@ -114,9 +114,9 @@ export function filmFrame(lab: Lab, aim: Aim): string {
 }
 
 /** Each of `aims` drawn as the player would see it from there, the hero hidden, as one moment. */
-export function shot(lab: Lab, label: string, notes: string[], aims: Record<string, Aim>): Pictured {
+export function shot(lab: Lab, label: string, notes: string[], aims: Record<string, Aim>, showHero = false): Pictured {
   const hero = G.player.obj.visible;
-  G.player.obj.visible = false;
+  G.player.obj.visible = showHero;
   const tiles: Tile[] = [];
   try {
     for (const [view, aim] of Object.entries(aims)) {
