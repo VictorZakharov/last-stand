@@ -49,7 +49,7 @@ import { heroEmote } from '../../../entities/heroEmote';
 import { dropEmoteOf, emotePlaying, stopEmote } from '../../../game/emotes';
 import { chessEmotes } from './chessEmotes';
 import { FreeCamera } from './freeCamera';
-import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NO_NUDGE, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
+import { cameraGliding, cameraNow, chessLens, chessShot, gestureShot, glideCamera, NO_NUDGE, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { fourGrasp, ghostGone, ghostGrasp, prepareWisp, stepGhost } from './ghostHand';
@@ -238,7 +238,8 @@ function aim(cut = false, path?: 'down' | 'up' | 'emote'): void {
     free ??= new FreeCamera();
     stageCamera(free.shot(nudgeAt), true);
   } else {
-    const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt, fourSeat());
+    const shot = beforeReaction && view === 'room' ? gestureShot(aimedSide, G.camera.aspect, covered())
+      : chessShot(view, side, G.camera.aspect, covered(), nudgeAt, fourSeat());
     const now = performance.now();
     glideCamera(shot, G.camera, now, cut || reduced(), path);
     stageCamera(cameraNow(now), cut || reduced());
@@ -638,12 +639,12 @@ function previewBoard(): void {
     if (!opening) return;
     duelView = view;
     if (view === 'top') aim();
-    else setView('top', true);
+    else setView('top', 'auto');
   } else if (shownFour()) {
     clearFour();
     showFour();
     if (view === duelView) aim();
-    else setView(duelView, true);
+    else setView(duelView, 'auto');
   }
 }
 

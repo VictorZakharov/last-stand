@@ -19,7 +19,7 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
   function show(on: boolean): void {
     if (on === open) return;
     open = on;
-    if (open) heading.textContent = canPreview() ? '1–3 · Camera moves to Room' : '1–3 · Keep current view';
+    if (open) heading.textContent = canPreview() ? '1–3 · Camera moves closer' : '1–3 · Keep current view';
     heldSince = null;
     digit = '';
     panel.classList.toggle('hidden', open);
@@ -109,7 +109,7 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
       if (button.disabled !== disabled) {
         button.disabled = disabled;
         button.classList.toggle('off', disabled);
-        button.title = pending ? 'Moving to Room view' : disabled ? 'Wait until your hands are free' : 'Emotes (X)';
+        button.title = pending ? 'Framing your gesture' : disabled ? 'Wait until your hands are free' : 'Emotes (X)';
       }
     },
   };
