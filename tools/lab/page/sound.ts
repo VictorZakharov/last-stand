@@ -445,6 +445,14 @@ const SCENES: Record<string, Scene> = {
     held: [DOVE_CUES.flutter, DOVE_CUES.flutter + 1.15],
     most: -38,
   },
+  answers: {
+    what: 'Yes takes 2 and 4 twice, then all four No takes',
+    most: -31,
+    cues: Array.from({ length: 8 }, (_, i) => [
+      { at: i * 1.65 + .425, sound: [i < 4 ? 'emotes.nod' : 'emotes.shake'], args: [1, i < 4 ? i % 2 : i - 4] },
+      { at: i * 1.65 + .48, sound: ['emotes.cloth'], args: [.32] },
+    ]).flat(),
+  },
   reactions: {
     what: 'Three solo cheers, four thoughtful hums and seven recorded palm contacts at the table',
     most: -29,

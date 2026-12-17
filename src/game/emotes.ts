@@ -15,7 +15,7 @@ import { EMOTE, emoteOf, type EmoteId } from '../data/emotes';
 import { heroEmote } from '../entities/heroEmote';
 import { heroReading } from '../entities/heroReading';
 import { CLAP_CONTACT, danceSteps, EMOTE_POSE, emotePose } from '../entities/models/emotePose';
-import { CHEERS, CLAPS, HUMS, emoteSounds } from '../core/sounds/emotes';
+import { CHEERS, CLAPS, HUMS, NODS, SHAKES, emoteSounds } from '../core/sounds/emotes';
 import type { ClipPlaying } from '../core/audio';
 import { input, isDown, wasPressed } from '../core/input';
 import { SKILL_KEYS } from '../loot/loadoutFit';
@@ -44,9 +44,12 @@ const playing = new Map<Player, Playing>();
 // Only the local player advances each sequence. Partners receive the chosen take.
 const vocals = {
   cheer: { clips: CHEERS, next: 0, at: .3 },
+  // emotePose starts moving the head at .45 s. Each answer has a 25 ms lead-in.
+  nod: { clips: NODS, next: 0, at: .425 },
+  shake: { clips: SHAKES, next: 0, at: .425 },
   think: { clips: HUMS, next: 0, at: .52 },
 };
-const voiced = (id: EmoteId): id is keyof typeof vocals => id === 'cheer' || id === 'think';
+const voiced = (id: EmoteId): id is keyof typeof vocals => Object.hasOwn(vocals, id);
 
 heroEmote.gathering = p => {
   if (!playing.has(p) || !emotesHere()) return false;

@@ -1,6 +1,6 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
 import { emotePlaying } from '../../../src/game/emotes';
-import { CHEERS, CLAPS, HUMS, emoteSounds } from '../../../src/core/sounds/emotes';
+import { CHEERS, CLAPS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
 import { frameRect, stageCamera } from '../../../src/core/renderer';
 import { minimapDrawn } from '../../../src/ui/minimapColumn';
 import { closeCoopRoom, openCoopRoom } from './uiCoopRoom';
@@ -217,10 +217,12 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
   const reports = traceConsent();
   const sounds = { ...emoteSounds };
   const cheers: number[] = [], strikes: number[] = [];
-  const hums: number[] = [];
+  const hums: number[] = [], nods: number[] = [], shakes: number[] = [];
   try {
     emoteSounds.clap = (near, strike) => { strikes.push(strike ?? -1); return sounds.clap(near, strike); };
     emoteSounds.cheer = (near, take) => { cheers.push(take ?? -1); return sounds.cheer(near, take); };
+    emoteSounds.nod = (near, take) => { nods.push(take ?? -1); return sounds.nod(near, take); };
+    emoteSounds.shake = (near, take) => { shakes.push(take ?? -1); return sounds.shake(near, take); };
     emoteSounds.think = (near, take) => { hums.push(take ?? -1); return sounds.think(near, take); };
     setTraceConsent('off');
     putAway();
@@ -314,7 +316,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       await lab.step(4);
     }
     const gestures = ['wave', 'cheer', 'clap', 'think', 'nod', 'shake'];
-    const clips = [...CHEERS, ...CLAPS, ...HUMS];
+    const clips = [...CHEERS, ...CLAPS, ...HUMS, ...NODS, ...SHAKES];
     await Promise.all(clips.map(clip => clip.want()));
     if (clips.some(clip => !clip.buffer)) throw Error('Missing reaction audio');
     for (const [i, id] of gestures.entries()) {
@@ -336,14 +338,19 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     if (strikes.join() !== '0,1,2,3,4,5,6' || hums.join() !== '0' || cheers.join() !== '0')
       problems.push('Unexpected reaction sounds: strikes ' + strikes + ', hums ' + hums + ', cheers ' + cheers);
     if (!options.film) {
-      for (const id of ['think', 'cheer', 'think', 'cheer', 'think', 'cheer', 'think']) {
+      // Interleave the answers to prove they do not advance one another.
+      const repeats = ['think', 'nod', 'shake', 'cheer'];
+      for (const id of [...repeats, ...repeats, ...repeats, 'think', 'nod', 'shake']) {
         await lab.clickOn(part('react'));
         await lab.step(15);
         await lab.clickOn(part('gestures').querySelector<HTMLButtonElement>('[data-emote="' + id + '"]')!);
         await lab.step(id === 'think' ? 260 : 205);
       }
       if (cheers.join() !== '0,1,2,0') problems.push('Wrong cheer rotation: ' + cheers);
-      if (hums.join() !== '0,1,2,3,0') problems.push('Wrong Think rotation: ' + hums);
+      if (nods.join() !== '0,1,0,1,0') problems.push('Wrong nod alternation: ' + nods);
+      for (const [gesture, heard] of Object.entries({ hums, shakes })) {
+        if (heard.join() !== '0,1,2,3,0') problems.push('Wrong rotation for ' + gesture + ': ' + heard);
+      }
       await lab.clickOn(part('book'));
       await take(9, 'log');
       if (!part('info').querySelector('.ww-record-head')) problems.push('Log missing clue');

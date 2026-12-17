@@ -1,8 +1,8 @@
 # `src/audio/sfx`
 
-Recorded effects for skills, the Dove pavilion and the heroes' cheers, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
+Recorded effects for skills, the Dove pavilion and the heroes' emotes, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
 effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
-time a hero has its skill, a placed Dove pavilion first sounds or a hero cheers (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
+time a hero has its skill, a placed Dove pavilion first sounds or a hero reacts (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
 offline precache, `MUSIC`, and caches each as it's fetched), and its skill's procedural sound plays till it's in.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
@@ -38,6 +38,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3. The first three solo cheers
   play in order. The sender supplies the take so a late joiner hears the same one.
   Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
+  Nod alternates takes 2 and 4. Shake cycles all four takes. Check with `lab sound answers`.
   The sleeve uses WebAudio. Check the mix with `lab sound reactions`.
 
   | Clip | Generation | Cut (s) | Fade (s) |
@@ -51,3 +52,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   | `sfx-emote-think-2.mp3` | 07P2CZAnYvRELBXA74nh | 0.095 to 1.33 | 0.15 |
   | `sfx-emote-think-3.mp3` | bphxvP1HyBDPYfSQ0jL4 | 0.13 to 1.45 | 0.12 |
   | `sfx-emote-think-4.mp3` | 47TiOGRL653C1vQmOvfe | 0.105 to 1.47 | 0.12 |
+  | `sfx-emote-nod-2.mp3` | 3OFaER8ZX43j5BA3buDb | 0.065 to 1.15 | 0.1 |
+  | `sfx-emote-nod-4.mp3` | sHcSIegWWjE9Xn1Fp8o2 | 0.05 to 1.26 | 0.12 |
+  | `sfx-emote-shake-1.mp3` | oOnd4nl59wuYmZUZKVUB | 0.105 to 1.245 | 0.12 |
+  | `sfx-emote-shake-2.mp3` | gXNqa7s40dZJ13oadt1f | 0.055 to 0.745 | 0.1 |
+  | `sfx-emote-shake-3.mp3` | HNx7VY1Wk5InqqfSY0O4 | 0.09 to 1.36 | 0.11 |
+  | `sfx-emote-shake-4.mp3` | sQIGIKGlXoJzkuEPKNmw | 0.055 to 1.34 | 0.12 |
