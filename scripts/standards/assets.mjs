@@ -16,6 +16,8 @@ export const ALLOWED = [
     why: 'the heroes\' cheers, greetings, hums, claps, nods and shakes (#1521)', most: 12 * KB },
   { where: /^src\/audio\/sfx\/sfx-moonleap-(float|headshot|landing|launch|loose|mark)\.mp3$/,
     why: 'Moonleap effects', most: 20 * KB },
+  { where: /^src\/audio\/sfx\/sfx-wordwatch-(flip|hover|note|pick|wrong)\.mp3$/,
+    why: 'Wordwatch card effects requested for the two tables (#1521)', most: 4 * KB },
   { where: /^src\/audio\/sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star)\.mp3$/,
     why: 'Trials travel and Hollow Star', most: 128 * KB },
   { where: /^src\/audio\/sounds\/hollis-(dialogue|strings)\.mp3$/, why: 'Sunken Key scene', most: 300 * KB },

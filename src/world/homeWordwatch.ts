@@ -31,17 +31,22 @@ function cushion() {
 
 // A low arched crest, finished on both faces so it reads from across the
 // board and from the aisle. The open space beneath clears the hero's coat.
-function crest(chair: Node, { timber, brass }: Mats, cloth: LitMaterial) {
+function chairBack(chair: Node, { timber, oak, brass }: Mats, cloth: LitMaterial) {
+  // Rake the back away from a worn quiver, pivoting both posts at the seat rail.
+  const back = new Node();
+  back.position.set(0, .39, -.205);
+  back.rotation.x = -.32;
+  chair.add(back);
   const panel = (w: number, low: number, high: number, depth: number, mat: LitMaterial) => {
     const line = new Outline();
     line.moveTo(-w, low).lineTo(w, low).lineTo(w, high - .065);
     line.quadraticCurveTo(0, high + .065, -w, high - .065);
-    part(chair, shapes.extrude(line, { depth, curveSegments: 8, bevelSegments: 1,
-      bevelEnabled: true, bevelSize: .003, bevelThickness: .003 }), mat, [0, 0, -.184 - depth / 2]);
+    part(back, shapes.extrude(line, { depth, curveSegments: 8, bevelSegments: 1,
+      bevelEnabled: true, bevelSize: .003, bevelThickness: .003 }), mat, [0, 0, -depth / 2]);
   };
-  panel(.159, .584, .842, .044, timber);
-  panel(.133, .602, .821, .048, brass);
-  panel(.125, .611, .812, .052, cloth);
+  panel(.159, .194, .452, .044, timber);
+  panel(.133, .212, .431, .048, brass);
+  panel(.125, .221, .422, .052, cloth);
   // The four-point star from the board, cut all the way through the back.
   const star = new Outline();
   star.moveTo(0, .075);
@@ -49,9 +54,14 @@ function crest(chair: Node, { timber, brass }: Mats, cloth: LitMaterial) {
     const a = Math.PI * i / 4, r = i % 2 ? .027 : .075;
     star.lineTo(r * Math.sin(a), r * Math.cos(a));
   }
-  part(chair, shapes.extrude(star, { depth: .062, bevelEnabled: false }), brass, [0, .704, -.215]);
+  part(back, shapes.extrude(star, { depth: .062, bevelEnabled: false }), brass, [0, .314, -.031]);
   for (const s of [-1, 1]) {
-    box(chair, .021, .021, .061, .097 * s, .694, -.184, brass).rotation.z = Math.PI / 4;
+    box(back, .021, .021, .061, .097 * s, .304, 0, brass).rotation.z = Math.PI / 4;
+    const post = s * .162;
+    box(back, .044, .39, .048, post, -.02, 0, oak);
+    for (const y of [.162, .357]) drum(back, .033, .033, .014, post, y, 0, brass, 8);
+    part(back, turned([[.024, 0], [.017, .016], [.03, .039], [.021, .061], [0, .073]], 8),
+      timber, [post, .37, 0]);
   }
 }
 
@@ -75,16 +85,12 @@ function chairAt(g: Node, a: number, wood: Mats, cloth: LitMaterial) {
     box(chair, .316, .032, .024, 0, .16, i * .15, oak);
     box(chair, .033, .056, .30, i * .158, .316, 0, timber);
     box(chair, .316, .056, .033, 0, .316, i * .15, timber);
-    const post = i * .162;
-    box(chair, .044, .39, .048, post, .37, -.184, oak);
-    for (const y of [.552, .747]) drum(chair, .033, .033, .014, post, y, -.184, brass, 8);
-    part(chair, turned([[.024, 0], [.017, .016], [.03, .039], [.021, .061], [0, .073]], 8),
-      timber, [post, .76, -.184]);
   }
-  part(chair, shapes.roundedBox(.406, .055, .4, 1, .012), timber, [0, .394, -.008]);
-  part(chair, shapes.roundedBox(.394, .009, .387, 1, .004), brass, [0, .421, -.008]);
+  part(chair, shapes.roundedBox(.406, .055, .42, 1, .012), timber, [0, .394, -.018]);
+  part(chair, shapes.roundedBox(.408, .006, .422, 1, .003), brass, [0, .403, -.018]);
+  part(chair, shapes.roundedBox(.394, .012, .406, 1, .005), oak, [0, .42, -.018]);
   const top = part(chair, cushion(), cloth, [0, .444, .016]);
-  crest(chair, wood, cloth);
+  chairBack(chair, wood, cloth);
   joinParts(chair, [top]);
   keepApart(chair);
   return stoolSeatOf({ group: chair, top }, x, z);
