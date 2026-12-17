@@ -210,16 +210,25 @@ function faceDown() {
 }
 
 function makeBoard() {
-  const group = frame(W, H), backs = faceDown(), deal = new Node();
+  const group = new Node(), backs = faceDown(), deal = new Node();
   const cards: ReturnType<typeof makeCard>[] = [];
   group.add(backs);
+  const rails = new Map<string, Node>();
+  function setFrame(venue: 'home' | 'tavern') {
+    if (!rails.has(venue)) {
+      const rail = frame(W, H, venue === 'home');
+      rails.set(venue, rail);
+      group.add(rail);
+    }
+    for (const [key, rail] of rails) rail.visible = key === venue;
+  }
   group.scale.setScalar(printScale);
   const fit = (scale: number) => {
     group.scale.z = printScale * scale;
     for (const card of cards) card.fit(scale);
   };
   return {
-    group, cards, fit,
+    group, cards, fit, setFrame,
     rest() {
       deal.removeFromParent();
       group.scale.z = printScale;
@@ -248,6 +257,7 @@ on('roomShown', room => {
   }
   board ??= makeBoard();
   const t = TABLES.partyTable;
+  board.setFrame('tavern');
   board.group.position.set(t.x, t.top + .019, t.z);
   G.arena.roomOf('tavern').group.add(board.group);
 });
@@ -299,6 +309,7 @@ export function showCards(v?: View): void {
     return;
   }
   board ??= makeBoard();
+  if (!current) board.setFrame(watchRoom());
   board.play();
   const room = G.arena.roomOf(watchRoom()).group, t = watchTable();
   board.group.position.set(t.x, t.top + .019, t.z);

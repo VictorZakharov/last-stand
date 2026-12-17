@@ -5,6 +5,7 @@
 import { SCREEN_CANARY, screenShown, type ScreenShown } from '../uiScreens';
 import { goInto, goOut, SETTLE, standAt } from '../decorStand';
 import { caught } from '../uiKit';
+import { pauseAtTable } from '../tablePause';
 import { G } from '../../../../src/state';
 import { villageObject } from '../../../../src/game/village';
 import { moveMatch, playAlone } from '../../../../src/net/chessMatch';
@@ -87,6 +88,8 @@ async function openChess(lab: Lab): Promise<void> {
   await lab.step(KIT_FRAMES);
   // Let the camera settle before checking the opposite chair.
   await lab.step(SETTLE * 6);
+  checkOpponentView('w');
+  await pauseAtTable(lab, 'chess');
   checkOpponentView('w');
 }
 

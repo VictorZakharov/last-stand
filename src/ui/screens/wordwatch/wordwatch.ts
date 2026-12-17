@@ -1,4 +1,4 @@
-// The round table beside the hearth, a dialog so Escape and walking away both give back the camera.
+// Shared by the hearth table and the movable Homestead set.
 import { fillStools, selectWatch, tableSeat, watchMoved, watchRoom, watchTable } from '../../../world/wordwatchSeats';
 import { inOwnHouseRoom } from '../../../game/home';
 import { wasPressed } from '../../../core/input';
@@ -7,7 +7,7 @@ import { emotePlaying, stopEmote } from '../../../game/emotes';
 import { handsFree, tableEmotes } from '../../tableEmotes';
 import { aleBoost } from '../../../game/aleBoost';
 import { seatSpot } from '../../../world/seats';
-import { BREW_IDS, BREWS, type BrewId } from '../../../data/tavern';
+import { BREW_IDS, BREWS, TABLES, type BrewId } from '../../../data/tavern';
 import { drinkChoice } from '../../../game/drinkChoice';
 import { G } from '../../../state';
 import { stageCamera } from '../../../core/renderer';
@@ -24,7 +24,7 @@ import { wideBar } from './layout';
 import { actor, keeper, roleAt, legalClue, rivals, score, type View } from './rules';
 import { capacity, host, locked, myPlace, ready, connected, leave, move, mySeat, seated, sit, start, type Table } from './table';
 import { watchSounds } from '../../../core/sounds/wordwatch';
-import { instructions, jobs, seatChoices, standings } from './panels';
+import { instructions, jobs, playLog, seatChoices, standings } from './panels';
 import { cameraOrbit, reactionOrbit, clearTable, type Perspective, looking, setLook, turnView, dealing, animateCards, focusTable, hoverCard, showCards } from './board';
 
 const el = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>('#wordwatch .ww-' + name)!;
@@ -39,7 +39,7 @@ let order: BrewId | undefined, orderedAt = 0, collectedAt = 0;
 function sitOnStool(): void {
   const me = myPlace();
   if (!me || G.player.sitting.guided) return;
-  const t = watchTable();
+  const t = atHome() ? watchTable() : TABLES.partyTable;
   const chair = tableSeat(me.chair);
   const spot = chair && seatSpot(chair, t.x, t.z, G.player.radius);
   if (spot) {
@@ -152,18 +152,18 @@ function cameraControls(): void {
   el('resume').onclick = () => chooseView('board');
   let drag: { x: number; y: number } | undefined;
   addEventListener('pointerdown', e => {
-    if (!seated() || panel || !looking() || e.clientY < innerHeight * 0.16 || e.clientY > innerHeight * 0.84) return;
+    if (G.menuOpen || !seated() || panel || !looking() || e.clientY < innerHeight * 0.16 || e.clientY > innerHeight * 0.84) return;
     drag = { x: e.clientX, y: e.clientY };
   }, true);
   addEventListener('pointermove', e => {
-    if (!drag || !seated() || panel || !looking()) return;
+    if (G.menuOpen || !drag || !seated() || panel || !looking()) return;
     returnTo = undefined;
     turnView(e.clientX - drag.x, e.clientY - drag.y);
     drag = { x: e.clientX, y: e.clientY };
   }, true);
   for (const event of ['pointerup', 'pointercancel', 'blur']) addEventListener(event, () => { drag = undefined; }, true);
   addEventListener('wheel', e => {
-    if (!seated() || panel || !looking()) return;
+    if (G.menuOpen || !seated() || panel || !looking()) return;
     e.preventDefault();
     e.stopPropagation();
     returnTo = undefined;
@@ -200,6 +200,7 @@ function updateReactions(): void {
 }
 
 function details(name: string): void {
+  if (name === 'Drinks' && watchRoom() === 'home') return;
   if (name && panel !== name) watchSounds.turn();
   panel = name;
   el('react').setAttribute('aria-expanded', String(name === 'Emotes'));
@@ -223,15 +224,16 @@ function details(name: string): void {
   }
   if (name === 'Drinks') drinks();
   const v = shown.game;
-  const names = shown.seats.map(s => (shown.seats.length === 1 ? 'Reader' : jobs(shown.seats.length)[s.role] ?? 'Choosing')
-    + '    ·    ' + s.name + (s.id === myPlace()?.id ? ' (you)' : ''));
+  const names = shown.seats.length === 1 && v ? ['Keeper · Wisp', 'Reader · You'] : shown.seats.map(s =>
+    (jobs(shown.seats.length)[s.role] ?? 'Choosing') + ' · ' + (s.id === myPlace()?.id ? 'You' : short(s.name)));
   const lines = name === 'End this deal?' ? ['Leaving ends this round for everyone. You can stay and finish the watch.']
     : name === 'Drinks' ? [order ? BREWS[order].def.name + ' · ' + el('drinks').textContent + ' · Watch in Room view.'
       : 'On the house  ·  Bertram serves you at your seat. Choose one bonus for your next run. A new drink replaces the last.']
     : ['At the table', ...names, 'Recent plays', ...(v?.history.length ? v.history : ['No cards played yet.'])];
+  if (name === 'Log') return playLog(names, lines.slice(names.length + 2));
   el('info').replaceChildren(...lines.map(line => {
     const row = document.createElement('div');
-    row.className = line === 'Recent plays' || line === 'At the table' ? 'ww-ink' : 'ww-copy';
+    row.className = 'ww-copy';
     row.textContent = line;
     return row;
   }));
@@ -374,7 +376,7 @@ function init(): void {
   };
   el('leave').onclick = exitSeat;
   el('end').onclick = close;
-  el('drinks').onclick = () => { if (watchRoom() === 'tavern') details('Drinks'); };
+  el('drinks').onclick = () => details('Drinks');
   cameraControls();
   aboveKeyboard(document.getElementById('wordwatch')!, word());
   window.addEventListener('resize', () => { if (seated()) { focusTable(); syncView(); } });
@@ -382,7 +384,8 @@ function init(): void {
 }
 
 villageUse('wordwatch', { use: open, shows: seated, leave: close });
-dialog({ open: seated, close: () => panel ? details('') : exitSeat() });
+dialog({ open: seated, pauseOnEscape: () => !panel && !!shown.game && !shown.game.result,
+  close: () => panel ? details('') : exitSeat() });
 screen({ init, frame() {
   if (!seated()) return;
   const here = watchRoom() === 'home' ? atHome() && !watchMoved() : G.arena.room === 'tavern';

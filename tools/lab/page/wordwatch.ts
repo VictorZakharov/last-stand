@@ -18,9 +18,10 @@ import { SCREENS } from './decorMenuText';
 import { builtRoom } from './roomFrame';
 import { goInto, standAt } from './decorStand';
 import { position, readLayout } from '../../../src/game/furniture';
+import { pauseAtTable } from './tablePause';
 import { watchPlan } from './wordwatchPlan';
 import { writeHome } from '../../../src/game/rooms';
-import { goUse, villageObject } from '../../../src/game/village';
+import { villageObject } from '../../../src/game/village';
 import { seatSpot } from '../../../src/world/seats';
 import { fillStools, selectWatch, tableSeat, watchRoom } from '../../../src/world/wordwatchSeats';
 import { furnitureNode } from '../../../src/world/furniture';
@@ -111,7 +112,7 @@ function checkDeals(canary: boolean, problems: string[]): void {
 // Count the visible quads in the merged print, independently of the live
 // deal. A forgotten set of backs under the deal must fail this check too.
 function checkTable(playing: boolean, problems: string[], canary = false): void {
-  const room = builtRoom('tavern').group;
+  const room = builtRoom(watchRoom()).group;
   const visible = () => {
     let backs = 0, faces = 0;
     room.traverseVisible(node => {
@@ -129,62 +130,14 @@ function checkTable(playing: boolean, problems: string[], canary = false): void 
   }
 }
 
-async function checkInvites(lab: Lab, moments: Pictured[]) {
-  await openCoopRoom(lab, false, true);
-  try {
-    document.querySelector<HTMLButtonElement>('#coop .coop-guests')!.click();
-    await lab.step(20);
-    const rows = document.querySelectorAll<HTMLButtonElement>('#home-rows .home-row');
-    for (const [i, row] of rows.entries()) {
-      if (i < 2) await lab.clickOn(row);
-      else await lab.press('Digit' + (i + 1));
-      await lab.step(2);
-    }
-    await lab.step(10);
-    if (guests.size !== 7 || document.querySelectorAll('#home-rows .invited').length !== 7)
-      throw Error('Invited ' + guests.size + ' guests from ' + rows.length + ' rows');
-    moments.push(await lab.screenNow('Seven invitations'));
-  } finally {
-    closeHomestead();
-    guests.clear();
-    closeCoopRoom();
-  }
-}
-
-async function placeSet(lab: Lab) {
-  await goInto(lab, 'home');
-  const item = villageObject('homeWordwatch')!;
-  const stored = () => item.away?.() && !furnitureNode('wordwatch').visible;
-  if (!position({}, 'wordwatch').stored || !stored()) throw Error('Home set should start in storage');
-  const plan = watchPlan();
-  const saved = readLayout(JSON.parse(JSON.stringify(plan)), 'exact');
-  if (!saved?.wordwatch) throw Error('Lost table on save');
-  writeHome(saved);
-  await lab.step(4);
-  if (item.away?.() || !selectWatch(true)) throw Error('Placed table unavailable');
-  const { x, z } = saved.wordwatch;
-  const chairs = Array.from({ length: 8 }, (_, chair) => ({ chair }));
-  fillStools(chairs);
-  const spots = chairs.map(({ chair }) => {
-    const seat = tableSeat(chair), spot = seat && seatSpot(seat, x, z, G.player.radius);
-    if (!spot || !seat.outline[0].root.visible || Math.abs(Math.hypot(spot.x - x, spot.z - z) - 1.06) > .01)
-      throw Error('Missing or misplaced home seat ' + chair);
-    return [spot.x, spot.z].join();
-  });
-  if (new Set(spots).size !== 8) throw Error('Overlapping seats');
-  fillStools([]);
-  await standAt(lab, ...item.stand, Math.atan2(x - item.stand[0], z - item.stand[1]));
-  stageCamera({ pos: new Vec3(x + 1.1, 2.85, z + 2.2), look: new Vec3(x, .55, z), fov: 46 }, true);
-  return { sit: () => { stageCamera(null, true); goUse(item); }, stored };
-}
-
-export async function watch(lab: Lab, options: { home: boolean; film: boolean; canary: boolean }): Promise<Report> {
+export async function watch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
   const problems: string[] = [], moments: Pictured[] = [];
   checkDeals(options.canary, problems);
-  await lab.abandonRun();
-  if (options.home && !options.film) await checkInvites(lab, moments);
-  const set = options.home ? await placeSet(lab) : undefined;
-  if (!set) await approach(lab);
+  const home = G.arena.room === 'home';
+  if (!home) {
+    await lab.abandonRun();
+    await approach(lab);
+  }
   await lab.reduceMotion(false);
   const canvas = document.createElement('canvas');
   canvas.width = innerWidth;
@@ -216,19 +169,17 @@ export async function watch(lab: Lab, options: { home: boolean; film: boolean; c
   try {
     setTraceConsent('off');
     putAway();
-    await take(16, set ? 'Home table' : undefined);
-    if (set) set.sit();
-    else {
+    await take(16);
+    if (!home) {
       checkTable(false, problems, options.canary);
       if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
         room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
         overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
       }));
-      sitDown();
     }
+    sitDown();
     await take(55, 'deal');
-    if (!set) checkTable(true, problems);
-    if (set && minimapDrawn()) problems.push('Homestead minimap covers the cards');
+    checkTable(true, problems);
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
     if (!words) throw Error('No Wisp clue at the table');
@@ -277,7 +228,8 @@ export async function watch(lab: Lab, options: { home: boolean; film: boolean; c
       if (!card.ariaLabel?.includes(index < 2 ? 'Sun, revealed' : ', revealed')) problems.push('Word missed by click');
       if (index === 1 && !part('score').textContent?.includes('2/8')) problems.push('Pair did not score');
     }
-    if (set) {
+    if (home) {
+      if (minimapDrawn()) problems.push('Homestead minimap covers the cards');
       part('drinks').click();
       if (!part('drinks').classList.contains('hidden') || !part('cover').classList.contains('hidden'))
         problems.push('Drinks available at home');
@@ -306,6 +258,14 @@ export async function watch(lab: Lab, options: { home: boolean; film: boolean; c
       if (!part(manual ? 'angle' : 'board').classList.contains('active') || emotePlaying()) problems.push('Wrong view after ' + id);
       if (manual) await lab.clickOn(part('board'));
     }
+    if (!options.film) {
+      await lab.clickOn(part('book'));
+      await take(9, 'log');
+      if (!part('info').querySelector('.ww-record-head')) problems.push('Log missing clue');
+      part('back').click();
+      await lab.step(4);
+      await pauseAtTable(lab, 'wordwatch', moments);
+    }
     await lab.clickOn(part('rules'));
     await take(56, 'rules');
     part('back').click();
@@ -316,11 +276,72 @@ export async function watch(lab: Lab, options: { home: boolean; film: boolean; c
     lab.drawing = drawing;
     await lab.reduceMotion(true);
     part('leave').click();
-    if (set) {
-      writeHome({});
-      if (!set.stored()) problems.push('Stored set still available');
-    }
+
   }
-  if (!set) checkTable(false, problems);
+  if (!home) checkTable(false, problems);
   return { text: watchRoom() + ' · Checked 2–8 seats, private views, turns, two Wisp picks and all six reactions.\n' + reaches.join('\n'), problems, moments };
+}
+
+async function checkInvites(lab: Lab, moments: Pictured[]) {
+  await openCoopRoom(lab, false, true);
+  try {
+    document.querySelector<HTMLButtonElement>('#coop .coop-guests')!.click();
+    await lab.step(20);
+    const rows = document.querySelectorAll<HTMLButtonElement>('#home-rows .home-row');
+    for (const [i, row] of rows.entries()) {
+      if (i < 2) await lab.clickOn(row);
+      else await lab.press('Digit' + (i + 1));
+      await lab.step(2);
+    }
+    await lab.step(10);
+    if (guests.size !== 7 || document.querySelectorAll('#home-rows .invited').length !== 7)
+      throw Error('Invited ' + guests.size + ' guests from ' + rows.length + ' rows');
+    moments.push(await lab.screenNow('Seven invitations'));
+  } finally {
+    closeHomestead();
+    guests.clear();
+    closeCoopRoom();
+  }
+}
+
+async function placeSet(lab: Lab) {
+  await goInto(lab, 'home');
+  const item = villageObject('homeWordwatch')!;
+  const stored = () => item.away?.() && !furnitureNode('wordwatch').visible;
+  if (!position({}, 'wordwatch').stored || !stored()) throw Error('Home set should start in storage');
+  const plan = watchPlan();
+  const saved = readLayout(JSON.parse(JSON.stringify(plan)), 'exact');
+  if (!saved?.wordwatch) throw Error('Lost table on save');
+  writeHome(saved);
+  await lab.step(4);
+  if (item.away?.() || !selectWatch(true)) throw Error('Placed table unavailable');
+  const { x, z } = saved.wordwatch;
+  const chairs = Array.from({ length: 8 }, (_, chair) => ({ chair, id: 'seat-' + chair }));
+  fillStools(chairs);
+  const spots = chairs.map(({ chair }) => {
+    const seat = tableSeat(chair), spot = seat && seatSpot(seat, x, z, G.player.radius);
+    if (!spot || !seat.outline[0].root.visible || Math.abs(Math.hypot(spot.x - x, spot.z - z) - 1.06) > .01)
+      throw Error('Missing or misplaced home seat ' + chair);
+    return [spot.x, spot.z].join();
+  });
+  if (new Set(spots).size !== 8) throw Error('Overlapping seats');
+  fillStools([]);
+  await standAt(lab, ...item.stand, Math.atan2(x - item.stand[0], z - item.stand[1]));
+  stageCamera({ pos: new Vec3(x + 1.1, 2.85, z + 2.2), look: new Vec3(x, .55, z), fov: 46 }, true);
+  return stored;
+}
+
+export async function homeWatch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
+  await lab.abandonRun();
+  const moments: Pictured[] = [];
+  if (!options.film) await checkInvites(lab, moments);
+  const stored = await placeSet(lab);
+  await lab.step(12);
+  if (!options.film) moments.push(await lab.screenNow('Home table'));
+  stageCamera(null, true);
+  const flags = { ...options, service: false };
+  const result = await watch(lab, flags);
+  writeHome({});
+  if (!stored()) result.problems.push('Stored set still available');
+  return { ...result, moments: [...moments, ...result.moments ?? []] };
 }

@@ -7,13 +7,12 @@ export default {
   help: 'Wordwatch deals, private views and the tavern hand in play',
   summary: 'play Wordwatch at the tavern, checking private four-seat deals and a reader’s turn (--film records it)',
   options: {
-    home: { kind: 'switch', help: 'place the free Homestead set and check eight stools, a deal and storage' },
     film: { kind: 'switch', help: 'record a practice game as an MP4' },
     canary: { kind: 'switch', help: 'send a hidden seal to a reader, which the check must catch' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.picturedCommand('wordwatch', { home: !!options.home, film: !!options.film, canary: !!options.canary });
+    return side.picturedCommand('wordwatch', { film: !!options.film, canary: !!options.canary });
   },
   finish(results, options, session) {
     const out = session.outFor('wordwatch');

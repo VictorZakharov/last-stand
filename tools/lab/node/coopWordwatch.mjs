@@ -1,7 +1,7 @@
 // The seats arrive one at a time. Both keepers play and both readers pick on a full table.
 export async function wordwatch(pair, lines, pictures, home = false) {
   const problems = [];
-  const act = (i, action = {}) => pair.call(pair.pages[i], 'coopWordwatch', { ...action, home });
+  const act = (i, action = {}) => pair.call(pair.pages[i], home ? 'coopHomeWordwatch' : 'coopWordwatch', action);
   const read = () => Promise.all(pair.pages.map((_, i) => act(i)));
   const four = pair.pages.length === 4;
   // The third and fourth pages opened their links after the pair, resetting their wire clocks.
@@ -57,9 +57,15 @@ export async function wordwatch(pair, lines, pictures, home = false) {
     if (!after.every(s => s.cards[index]?.endsWith(', revealed') && s.cards[index] === after[0].cards[index] &&
       s.score === after[0].score)) problems.push('Reveal differed on ' + colour);
     lines.push(after[0].score);
+    if (home && n === 1) {
+      await act(0, { leave: true });
+      await pair.run(48);
+      if (!(await act(owner)).score.includes('seated')) problems.push('Home deal survived a seat leaving');
+      return problems;
+    }
   }
-  await act(1 - owner, { leave: true });
+  await act(1, { leave: true });
   await pair.run(48);
-  if (!(await act(owner)).score.includes('seated')) problems.push('Deal survived a seat leaving');
+  if (!(await act(0)).score.includes('seated')) problems.push('Deal survived a seat leaving');
   return problems;
 }

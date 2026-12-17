@@ -14,7 +14,7 @@ export async function approach(lab: Lab): Promise<void> {
   await standAt(lab, ...table.stand, Math.PI / 2);
 }
 
-export function sitDown(): void { goUse(villageObject('wordwatch')!); }
+export function sitDown(): void { goUse(villageObject(G.arena.room === 'home' ? 'homeWordwatch' : 'wordwatch')!); }
 
 const STATE: Steps = {
   order: 236,

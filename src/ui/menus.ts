@@ -1,6 +1,7 @@
 // The lobby's panels (the inventory: equipment, attributes, skills and what the hero carries; with the village's chest,
 // the stash under it), summary, pause and help modals. The village's objects open them (game/village.ts); I opens the inventory anywhere.
 import { shownBox } from './kit/press';
+import { putAway } from './kit/shownOnPage';
 import { kitFrame, onFrame } from './kit/kitCounts';
 import { perfClock } from '../core/perfClock';
 import { scrollToTop } from './kit/drawn';
@@ -2062,6 +2063,14 @@ function renderHourOption(): void {
 }
 
 export function showPause(v: boolean): void {
+  // Keep the seat and live game mounted while the menu owns the input.
+  for (const id of ['chess', 'wordwatch']) {
+    const game = document.getElementById(id);
+    if (game) {
+      if (v && document.activeElement instanceof HTMLElement && game.contains(document.activeElement)) document.activeElement.blur();
+      putAway(game, v);
+    }
+  }
   if (!v) closeColourWheel();
   resetHold($('#btn-abandon'));
   if (v) {

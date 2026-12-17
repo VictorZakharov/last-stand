@@ -51,19 +51,19 @@ export function cardBack(): UnlitMaterial {
   return new UnlitMaterial({ map: textureFromCanvas(canvas), color: 0xc8bda9 });
 }
 
-export function frame(w: number, h: number): Node {
+export function frame(w: number, h: number, home = false): Node {
   const width = w + 2 * rim, height = h + 2 * rim;
   const W = Math.round(width * 2000), H = Math.round(height * 2000);
   const canvas = canvasOf(W, H), c = ctx2d(canvas);
   const cloth = c.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, W * .57);
-  cloth.addColorStop(0, '#21564c');
-  cloth.addColorStop(1, '#082421');
+  cloth.addColorStop(0, home ? '#354f77' : '#21564c');
+  cloth.addColorStop(1, home ? '#101b32' : '#082421');
   c.fillStyle = cloth;
   c.fillRect(0, 0, W, H);
   c.strokeStyle = '#a98e54';
   c.lineWidth = 2;
   c.strokeRect(60, 60, W - 120, H - 120);
-  const metal = ['#6a321b', '#ffdfa0', '#ac6128', '#542511'];
+  const metal = home ? ['#715039', '#ffefc7', '#c69757', '#533421'] : ['#6a321b', '#ffdfa0', '#ac6128', '#542511'];
   c.lineWidth = 3;
   for (let side = 0; side < 4; side++) {
     const run = side % 2 ? H : W;
@@ -79,7 +79,9 @@ export function frame(w: number, h: number): Node {
     c.closePath();
     c.clip();
     const wood = c.createLinearGradient(0, 0, 0, 56);
-    ['#1a100f', '#a15228', '#5d2918', '#341811', '#693017', '#130908'].forEach((tone, i) => wood.addColorStop(i / 5, tone));
+    const stains = home ? ['#091325', '#59729a', '#253c61', '#14213a', '#354974', '#0b1221']
+      : ['#1a100f', '#a15228', '#5d2918', '#341811', '#693017', '#130908'];
+    stains.forEach((tone, i) => wood.addColorStop(i / 5, tone));
     c.fillStyle = wood;
     c.fillRect(0, 0, run, 56);
     for (const y of [4, 44]) {
@@ -91,6 +93,24 @@ export function frame(w: number, h: number): Node {
     const pairs = Math.round((run - 140) / 104), step = (run - 140) / pairs;
     for (let n = 0; n < pairs; n++) {
       const x = 70 + n * step;
+      if (home) {
+        c.strokeStyle = '#dfbc82';
+        c.beginPath();
+        c.moveTo(x, 29);
+        c.lineTo(x + step * .32, 29);
+        c.lineTo(x + step / 2, 18);
+        c.lineTo(x + step * .68, 29);
+        c.lineTo(x + step / 2, 40);
+        c.lineTo(x + step * .32, 29);
+        c.moveTo(x + step * .68, 29);
+        c.lineTo(x + step, 29);
+        c.stroke();
+        c.fillStyle = '#b6dcff';
+        c.beginPath();
+        c.arc(x + step / 2, 29, 4, 0, Math.PI * 2);
+        c.fill();
+        continue;
+      }
       for (const k of [-1, 1]) {
         c.strokeStyle = k > 0 ? '#ffcd73' : '#bf833c';
         c.beginPath();
@@ -121,9 +141,9 @@ export function frame(w: number, h: number): Node {
     c.rotate(Math.PI / 4);
     c.fillStyle = gilt;
     c.fillRect(-11, -11, 22, 22);
-    c.fillStyle = '#0b5548';
+    c.fillStyle = home ? '#284e89' : '#0b5548';
     c.fillRect(-8, -8, 16, 16);
-    c.fillStyle = '#75d9b3';
+    c.fillStyle = home ? '#b7e0ff' : '#75d9b3';
     c.fillRect(-7, -7, 5, 13);
     c.restore();
   }

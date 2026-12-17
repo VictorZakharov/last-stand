@@ -4,6 +4,7 @@ import { actor, roleAt, score, rivals, type View } from './rules';
 import { capacity, host, resizeTable, claim, myPlace, ready, type Table } from './table';
 import { watchSounds } from '../../../core/sounds/wordwatch';
 import { scrollToTop } from '../../kit/drawn';
+import { watchRoom } from '../../../world/wordwatchSeats';
 
 export const jobs = (n: number) => n >= 4 ? ['Sun keeper', 'Sun reader', 'Moon keeper', 'Moon reader']
   : ['Sun keeper', 'Sun reader', 'Second reader'];
@@ -98,20 +99,58 @@ export function standings(v: View): void {
   }
 }
 
+/** The history is newest first. Keep guesses in play order within their
+ * clue, even where the twelve-entry history cuts off the oldest clue. */
+export function playLog(names: string[], history: string[]): void {
+  const info = root('info');
+  info.replaceChildren(line('ink', 'Recent turns'));
+  const picks: HTMLElement[] = [];
+  function turn(side: string, clue: string) {
+    const group = line('record'), head = line('record-head ' + side.toLowerCase());
+    if (side) head.append(badge(side.toLowerCase()));
+    head.append(line('record-title', clue), line('record-kind', side ? side + ' clue' : ''));
+    group.append(head, ...picks.splice(0));
+    info.append(group);
+  }
+  for (const entry of history) {
+    const clue = /^(Sun|Moon) · (.+ × \d+)$/.exec(entry);
+    const pick = /^([A-Z]+) · (Sun|Moon|Fog|Crow)$/.exec(entry);
+    if (clue) turn(clue[1], clue[2]);
+    else if (pick) {
+      const row = line('record-pick ' + pick[2].toLowerCase());
+      row.append(badge(pick[2].toLowerCase()), line('record-title', pick[1]), line('record-kind', pick[2]));
+      picks.unshift(row);
+    } else info.append(line('copy', entry));
+  }
+  if (picks.length) turn('', 'Earlier picks');
+  info.append(line('ink', 'At the table'));
+  const players = line('record');
+  for (const name of names) {
+    const cut = name.indexOf(' · '), role = name.slice(0, cut);
+    const row = line('record-pick ' + (role.startsWith('Moon') ? 'moon' : 'sun'));
+    const icon = line('glyph');
+    icon.dataset.icon = /keeper/i.test(role) ? 'keeper' : 'reader';
+    row.append(icon, line('record-title', name.slice(cut + 3)), line('record-kind', role));
+    players.append(row);
+  }
+  if (names.length) info.append(players);
+  scrollToTop(root('paper'));
+}
+
 const chapters = [
   ['How to play',
-    ['Find eight seals', 'There are 25 word cards. Find all eight Suns before the sixth clue runs out. With four or more players, Sun and Moon race to eight instead. Sun goes first.'],
-    ['Keeper gives a clue', 'Only keepers see the hidden seals. Link one to four of your words with one clue. Tap the number to say how many cards fit. Never use a word on the board.'],
-    ['Reader makes a pick', 'Tap a card to reveal it. A match scores a point. Keep picking up to the clue number, or stop after a hit. A miss ends the turn.'],
-    ['Try this clue', 'Orchard × 2 could mean APPLE and PEAR. Find APPLE first, then risk a second pick or stop.']],
+    ['Choose a role', 'Each side needs a Keeper and a Reader. Sun goes first. The host deals and can play either role. Playing alone? The Wisp gives you clues.'],
+    ['Keeper · Give the clue', 'Only Keepers see all the seals. Find words with your team’s seal. Give your Reader one word and a number from 1 to 4 to say how many cards it connects. Never use a word on the board.'],
+    ['Reader · Pick the cards', 'You see the words, but the seals stay hidden until you tap a card. After a hit, keep guessing up to the clue number or stop. A miss ends your turn immediately.'],
+    ['Try this clue', 'The Sun Keeper sees Suns under APPLE and PEAR and gives ORCHARD × 2. The Sun Reader picks APPLE, then tries PEAR. Two hits earn two points.']],
   ['Seals',
     ['Sun', 'A Sun scores for Sun, whoever picks it. Finding the eighth wins immediately.'],
     ['Moon', 'Only in a team race. Picking a rival seal gives them a point and ends your turn.'],
-    ['Fog', 'No points. The turn ends and the next keeper gives a new clue.'],
+    ['Fog', 'No points. You lose any guesses left. The other team goes next. In co-op, your Keeper gives a new clue if time remains.'],
     ['Crow', 'The first Crow ends the turn. The side that reveals the second loses the game, even if the other side found the first.']],
   ['Seats & views',
-    ['Solo and co-op', 'Alone, you read clues from the Wisp. With two, choose a keeper and a reader. A third player takes alternate clues as the second reader.'],
-    ['Four to eight players', 'The host sets the seat limit. Each team needs a keeper and a reader. Up to two can share each job and take turns on alternate clues. Leaving ends the deal.'],
+    ['Solo and co-op', 'Find eight Suns in six clues. Alone, you are the Reader. With two players, one gives clues and one guesses. With three, the two Readers take turns guessing.'],
+    ['Four to eight players', 'Sun and Moon race to find their eight seals. Pick Keeper or Reader on your team. Two players can share a role and alternate on their team’s turns. Leaving ends the deal.'],
     ['Board, Tilt and Room', 'Pick words in Board. In Tilt or Room, drag to orbit and scroll to zoom. Return to Board to make a pick.'],
     ['At the table', 'Log lists the players and recent turns. Order a free brew from Bertram. Press X or tap Emotes to wave, cheer, clap, think, nod or shake your head. Room shows the gesture and returns you to your view.']],
 ] as const;
@@ -130,11 +169,14 @@ export function instructions(index = 0): void {
     const [title, copy] = entry;
     const row = line('lesson' + (title === 'Try this clue' ? ' example' : ''));
     const body = line('lesson-text');
-    body.append(line('ink', title), line('copy', copy));
+    const home = title === 'At the table' && watchRoom() === 'home';
+    body.append(line('ink', title), line('copy', home
+      ? 'The homeowner sets the seat limit. Log shows the turns. Use Emotes to react. Press Esc to open the pause menu during play.'
+      : copy));
     if (index === 1) row.append(badge(title.toLowerCase()));
     else {
       const icon = line('glyph');
-      icon.dataset.icon = (index === 0 ? ['board', 'keeper', 'reader', 'rules'] : ['reader', 'keeper', 'angle', 'drinks'])[infoIndex];
+      icon.dataset.icon = home ? 'look' : (index === 0 ? ['board', 'keeper', 'reader', 'rules'] : ['reader', 'keeper', 'angle', 'drinks'])[infoIndex];
       row.append(icon);
     }
     row.append(body);

@@ -1,7 +1,7 @@
 // The four extra stools are furniture for the deal only. Do not register empty
 // invisible seats with the village's click, path or interaction lists.
 import type { Node } from '../engine/api/index.ts';
-import { TABLES } from '../data/tavern';
+import { TABLES as venues } from '../data/tavern';
 import { STEP_TURN, type Placement } from '../data/furniture';
 import type { Seat } from './seats';
 
@@ -27,7 +27,7 @@ export function registerHomeStool(index: number, seat: Seat, root: Node, idle: N
 // Only a committed move changes seat positions. An incoming house snapshot
 // with an unchanged layout must not interrupt a deal.
 export function placeHomeWatch(p: Placement, floor: number): void {
-  const top = floor + TABLES.partyTable.top;
+  const top = floor + venues.partyTable.top;
   if (home.x === p.x && home.z === p.z && home.turn === p.turn && home.top === top && home.stored === !!p.stored) return;
   home = { x: p.x, z: p.z, turn: p.turn, top, stored: !!p.stored };
   homeStools.forEach(({ seat }, i) => {
@@ -47,7 +47,7 @@ export function selectWatch(atHome: boolean): boolean {
   return !selected?.stored;
 }
 export const watchRoom = () => selected ? 'home' : 'tavern';
-export const watchTable = () => selected ?? TABLES.partyTable;
+export const watchTable = () => selected ?? venues.partyTable;
 export const watchMoved = () => selected && selected !== home;
 
 export function registerStool(index: number, seat: Seat, root: Node): void {
