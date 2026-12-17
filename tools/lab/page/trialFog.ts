@@ -92,8 +92,8 @@ export async function fogRead(lab: Lab, room: Room, canary: boolean): Promise<Fo
   }
 }
 
-/** Whether the room's sight is told now: the fog hides whole and is on from above. */
-export const fogHides = (): boolean => SIGHT.uSightHides.value === 1;
+/** Whether the room's sight is told now: the fog hides whole (a commit with no such fog, an A/B's other side: no). */
+export const fogHides = (): boolean => (SIGHT as { uSightHides?: { value: number } }).uSightHides?.value === 1;
 
 /** What's wrong with a reading, or null. */
 export function fogWrong(read: FogRead): string | null {
