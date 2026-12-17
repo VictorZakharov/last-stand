@@ -203,6 +203,7 @@ function details(name: string): void {
   if (name === 'Drinks' && watchRoom() === 'home') return;
   if (name && panel !== name) watchSounds.turn();
   panel = name;
+  el('info').removeAttribute('aria-label');
   el('react').setAttribute('aria-expanded', String(name === 'Emotes'));
   toggle('cover', !!panel);
   if (!panel) return;
@@ -223,11 +224,18 @@ function details(name: string): void {
     return;
   }
   if (name === 'Drinks') drinks();
-  if (name === 'Log') return playLog(shown, short);
+  const v = shown.game;
+  const players = shown.seats.length === 1 && v ? [{ role: 'Keeper', name: 'Wisp' }, { role: 'Reader', name: 'You' }]
+    : shown.seats.map(s => ({ role: jobs(shown.seats.length)[s.role] ?? 'Choosing', name: s.id === myPlace()?.id ? 'You' : short(s.name) }));
+  const names = players.map(p => p.role + ' · ' + p.name);
   const lines = name === 'End this deal?' ? ['Leaving ends this round for everyone. You can stay and finish the watch.']
     : name === 'Drinks' ? [order ? BREWS[order].def.name + ' · ' + el('drinks').textContent + ' · Watch in Room view.'
       : 'On the house  ·  Bertram serves you at your seat. Choose one bonus for your next run. A new drink replaces the last.']
-    : [];
+    : ['At the table', ...names, 'Recent plays', ...(v?.history.length ? v.history : ['No cards played yet.'])];
+  if (name === 'Log') {
+    el('info').setAttribute('aria-label', lines.join('. '));
+    return playLog(players, v?.history ?? []);
+  }
   el('info').replaceChildren(...lines.map(line => {
     const row = document.createElement('div');
     row.className = 'ww-copy';

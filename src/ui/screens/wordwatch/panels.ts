@@ -101,8 +101,7 @@ export function standings(v: View): void {
 
 /** The history is newest first. Keep guesses in play order within their
  * clue, even where the twelve-entry history cuts off the oldest clue. */
-export function playLog({ seats, game }: Table, short: (name: string) => string): void {
-  const history = game?.history ?? [];
+export function playLog(names: { role: string; name: string }[], history: string[]): void {
   const info = root('info');
   info.replaceChildren(line('ink', 'Recent turns'));
   if (!history.length) info.append(line('copy', 'The first clue will appear here.'));
@@ -127,8 +126,6 @@ export function playLog({ seats, game }: Table, short: (name: string) => string)
   if (picks.length) turn('', 'Earlier picks');
   info.append(line('ink', 'At the table'));
   const players = line('record');
-  const names = seats.length === 1 && game ? [{ role: 'Keeper', name: 'Wisp' }, { role: 'Reader', name: 'You' }]
-    : seats.map(s => ({ role: jobs(seats.length)[s.role] ?? 'Choosing', name: s.id === myPlace()?.id ? 'You' : short(s.name) }));
   for (const { role, name } of names) {
     const row = line('record-pick ' + (role.startsWith('Moon') ? 'moon' : 'sun'));
     const icon = line('glyph');
