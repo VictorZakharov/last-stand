@@ -1,6 +1,6 @@
 # `headshots`
 
-The ranger's headshots (#750; `page/headshots.ts`): an arrow that strikes a foe's head is always a critical hit
+The ranger's headshots (#750; `page/headshots.ts`): an arrow that strikes a non-boss's head is always a critical hit
 (`HitOpts.head`, `combat/damage.ts`), judged where the shot met the body (`combat/strikes.ts` `onHead`: the piece it
 met rides the model's head joint, a rigid mesh under it or a skinned triangle that joint moves the most). This rule
 applies in every camera view.
@@ -12,7 +12,9 @@ Shot; `--skills`) is drawn to full at its head, then the foe is turned side-on a
 the front the Mossback's head juts out before its chest, and the game rightly called that shot a headshot). The aim
 follows the point each frame until the shot is loosed, as a player's would.
 
-- **Views** (`third,top` by default, `first` with `--views`): every head shot must strike and crit, loosed with the
+- **Bosses** take ordinary head hits. Before shooting, check a light Hailfletch hit and a full Nockshot from the
+  Battle Log through the boss's damage routine. Only the light hit should lose damage.
+- **Views** (`third,top` by default, `first` with `--views`): every head shot must strike and only non-boss head hits crit, loosed with the
   game's own aim on its foe (`input.foe`). In close views every chest shot must strike without a crit. Top-down checks
   the dummy by default, and all its chest shots must land. With additional `--foes`, a missed chest shot is allowed in
   top-down, where the camera may obscure the torso.
@@ -20,7 +22,7 @@ follows the point each frame until the shot is loosed, as a player's would.
   punch) alone. Any other kind with no head joint is a problem, and so is a listed one that has one: the Cantor and the
   Rootmother came after #750 with skulls drawn and none named (`Model.head`), and no shot there was a headshot (#1010).
 - `--canary`: the first foe's head joint taken to be the joint its trunk hangs from (its chest, the dummy's sway): its
-  chest shot must be found a headshot.
+  chest shot must be found a headshot. A boss loses its immunity for this control.
 - `--trace`: how high each shot was aimed and struck (shares of the foe's height), what a straight line from the bow
   to the point meets first (by the joint it rides), how far the game's own aim was from the point, and what of the
   foe the eye's ray through the aim met and how far it passed from the point.

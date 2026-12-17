@@ -17,13 +17,13 @@ export const SHARD_COLOURS = [0xc385ff, 0x63daff] as const;
 /** The Guardian's attacks' numbers (its warnings' times are its `bossKit`'s). */
 export const DEEPSTONE = {
   /** its plain blow up close: how far it reaches (m) and how wide either side of its facing (rad) */
-  swipe: { reach: 4.9, arc: 1.0, hurt: 2.5 },
+  swipe: { reach: 4.9, arc: 1.0, hurt: 3 },
   /** its smite up close (round 18, Kenneth: "an impressive close attack with wind-up and impact"): both fists locked
    *  together and raised over its helm as its carvings burn gold and its lantern blazes, then hammered down `ahead` m
    *  before it: a hero within `radius` m of where they land is struck for `hurt` of its damage and thrown `throw` m/s
    *  off it, the floor cracking open and crystals bursting up in a ring round it. Every other blow up close, its
    *  warning long (its `bossKit`'s) so a step back or aside clears it. */
-  smite: { ahead: 3.1, radius: 3.4, hurt: 4.75, throw: 9, every: 2 },
+  smite: { ahead: 3.1, radius: 3.4, hurt: 5.7, throw: 9, every: 2 },
   /** its slam's fan of crystal lanes: how many and how far apart (rad), start, length and width (m), the delay
    *  between the centre and successive pairs of lanes (s), how fast the
    *  crystals erupt along it (m/s), how far apart they rise (m), and the share of its damage each lane deals */

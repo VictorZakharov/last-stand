@@ -6,6 +6,7 @@ import { mistCentre, mistReach } from '../core/mist';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { gaitRate, legLength, type LegIK } from './models/ik';
 import { G } from '../state';
+import { afterBossArmour, bossArmour } from '../data/bossArmour';
 import { CLOAK_FADE, REVEAL_SECONDS } from '../data/challenges';
 import { BOSS_AI, ENEMIES, HERO, SCALING, type EnemyId } from '../data/enemies';
 import { buildModel } from './models/index';
@@ -258,6 +259,7 @@ export class Enemy {
   readonly speed: number;
   /** the share of a blow it takes and the protection against light hits */
   readonly blowShare: number;
+  readonly bossArmour: number;
   readonly armour: { block: number; cap: number } | undefined;
   readonly radius: number;
   readonly mass: number;
@@ -513,6 +515,7 @@ export class Enemy {
     this.training = training;
     this.ghostly = training && ghostlyTraining();
     this.boss = !!def.boss;
+    this.bossArmour = this.boss ? bossArmour(wave) : 0;
     this.guard = guard && !!def.asGuard;
     const asGuard = this.guard ? def.asGuard! : { life: 1, damage: 1, size: 1 };
     // (a challenge's foes as it makes them: bigger, tougher, quicker, data/challenges.ts)
@@ -1352,6 +1355,7 @@ export class Enemy {
     if (this.def.hits && amount > 0) amount = this.maxLife / this.def.hits + 1e-6;
     else if (amount > 0) {
       amount *= this.blowShare;
+      if (this.bossArmour) amount = afterBossArmour(amount, this.bossArmour);
       if (this.armour) amount -= Math.min(this.armour.block, amount * this.armour.cap);
     }
     if (!this.meter) this.life -= amount;

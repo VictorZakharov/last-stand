@@ -2,6 +2,7 @@
 // by wave, the biome that brings it and from which wave, how it throws, dodges and calls help) and how to fight it
 // (data/guide.ts). Its blow against the hero's own armour and resistance is worked out as the page opens.
 import { BIOMES, BIOME_IDS, bossOfWave, type BiomeId } from '../../data/biomes';
+import { BOSS_REDUCTION, bossArmour } from '../../data/bossArmour';
 import { BOSS_AI, ENEMIES, HERO, SCALING, type EnemyId } from '../../data/enemies';
 import { TWINS } from '../../data/foes/twins';
 import { BELL_WARDEN } from '../../data/foes/bellwarden';
@@ -357,6 +358,7 @@ export function foePage(foe: Foe): string {
     + `<p class="gd-ai">${AI_NOTES[d.ai] ?? ''}</p></div></div>`;
   html += `<div class="gd-glance">${glance(foe)}</div>`;
   html += head('Figures') + figures(foe);
+  if (d.boss) html += para(`<b>Boss armour.</b> The shield beside the name shows the damage threshold (${bossArmour(foe.from)} at wave ${foe.from}). Each hit below it loses up to ${pct(BOSS_REDUCTION)} of its damage. Heavier hits pass through. Ranger headshots use your usual critical chance.`);
   if (you) html += para(`<b>Its blow against you now:</b> ${you} at wave ${foe.from}.`);
   html += points('Attacks', attacks(foe));
   html += eliteLine(foe) + bossParty(foe);

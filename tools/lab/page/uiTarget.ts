@@ -5,6 +5,7 @@
 // every foe, and the frame must be found not shown.
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
+import { bossArmour } from '../../../src/data/bossArmour';
 import { uiScales } from '../../../src/ui/scale';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Frame, Lab, Pictured } from './lab';
@@ -22,7 +23,7 @@ const AREA = { width: 600, top: 70, height: 110 };
 const SLACK = 1;
 
 /** What the frame shows, as the game shows it. */
-interface Shown { name: string; sub: string; box: { x: number; y: number; w: number; h: number } | null }
+interface Shown { name: string; sub: string; armour?: string; box: { x: number; y: number; w: number; h: number } | null }
 
 /** The engine's target frame's module (ui/targetFrame.ts), where the tree has it. */
 interface TargetFrame { targetShown(): Shown | null }
@@ -81,14 +82,17 @@ export async function openTarget(lab: Lab): Promise<void> {
 
 /** `then` done with the foe aimed at made a boss, and it a plain foe again after (its frame settled again). */
 async function asBoss(lab: Lab, then: () => Promise<unknown>): Promise<void> {
-  const foe = aimed as Enemy & { boss: boolean };
+  const foe = aimed as Enemy & { boss: boolean; bossArmour: number };
   const was = foe.boss;
+  const armour = foe.bossArmour;
   foe.boss = true;
+  foe.bossArmour = bossArmour(5);
   try {
     await lab.step(REST_FRAMES, onFoe);
     await then();
   } finally {
     foe.boss = was;
+    foe.bossArmour = armour;
     await lab.step(REST_FRAMES, onFoe);
   }
 }
@@ -107,8 +111,9 @@ function frameArea(): { x: number; y: number; width: number; height: number } {
 
 /** The frame round a hurt foe, then round the same foe made a boss. */
 export async function targetPictures(lab: Lab): Promise<Pictured[]> {
-  await lab.step(1, onFoe);
-  const pictures = [await lab.screen('target-foe', ['a hurt foe aimed at'], frameArea())];
+  // screen() steps again without the mouse, losing the ordinary foe before capture.
+  await lab.step(REST_FRAMES, onFoe);
+  const pictures = [await lab.screenNow('target-foe', ['a hurt foe aimed at'], frameArea())];
   if (!aimed) return pictures;
   await asBoss(lab, async () => {
     pictures.push(await lab.screen('target-boss', ['the same foe made a boss'], frameArea()));
@@ -140,6 +145,8 @@ export async function targetChecked(canary: boolean, lab: Lab): Promise<Found> {
     if (Math.abs(off) > SLACK) problems.push(`target: the frame stands ${off.toFixed(1)} px off the screen's middle`);
   }
   const boss = read.boss;
+  if (foe.armour) problems.push('target: ordinary foe shows a boss shield');
+  if (boss?.armour !== String(bossArmour(5))) problems.push('target: missing or incorrect boss armour');
   lines.push(`  target: ${boss ? `"${boss.name}" / "${boss.sub}"` : 'not shown'} with it made a boss`);
   if (!boss || boss.sub !== 'Boss') problems.push('target: the frame doesn\'t name a boss as one');
   return { lines, problems };

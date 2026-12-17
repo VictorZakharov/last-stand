@@ -1,8 +1,8 @@
 // The bow's headshots (tools/lab `headshots`, #750): every kind of foe, the bosses and the training dummy among them,
 // stood alone before the ranger and held still, shot with each of his aimed shots drawn to full, once at the middle of
-// its head and once at its chest. An arrow that strikes a foe's head is always a critical hit (`HitOpts.head`,
+// its head and once at its chest. An arrow that strikes a non-boss's head is a critical hit (`HitOpts.head`,
 // combat/strikes.ts `onHead`); here the hero's own chance of one is put to nothing, so a critical hit is the game
-// having judged a headshot. Head shots must strike and crit; landed body controls must be ordinary hits. Where the
+// having judged a headshot. Boss head hits and landed body controls must be ordinary hits. Where the
 // head is, is read off the foe as drawn (the middle of the vertices its head joint moves), not off the game's test.
 import { Bone, Mesh, Node, Raycaster, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import type { Fixture, Frame, Lab, Report } from './lab';
@@ -392,7 +392,7 @@ function heights(landed: Landed, height: number): string {
 /** A shot's outcome as a line says it. */
 function said(landed: Landed): string {
   if (!landed.struck) return 'missed';
-  return landed.crit ? 'headshot' : 'body';
+  return landed.crit ? 'headshot' : 'normal';
 }
 
 /** What's wrong with a pair, if anything: a head shot not judged one, or loosed with the game's aim off it (#1010: on
@@ -401,7 +401,9 @@ function faultsOf(pair: Pair, top: boolean): string[] {
   const faults: string[] = [];
   const head = pair.head;
   if (head && !head.struck) faults.push('the head shot missed it');
-  else if (head && !head.crit) faults.push('the head shot struck it but was no headshot');
+  else if (head && ENEMIES[pair.kind as EnemyId].boss) {
+    if (head.crit) faults.push('the boss granted a guaranteed headshot');
+  } else if (head && !head.crit) faults.push('the head shot struck it but was no headshot');
   if (head && head.aimMet !== 'it') faults.push(`the head shot was loosed with the game's aim on ${head.aimMet}`);
   // The dummy must take the control in every view. Other torsos can be hard to reach from top-down.
   if (!pair.chest.struck && (!top || pair.kind === 'dummy')) faults.push('the chest shot missed it');
@@ -464,6 +466,8 @@ async function shootKind(
   lab: Lab, kind: EnemyId, skills: BoundSkill[], canary: boolean, aimChest: Target,
 ): Promise<Pair[] | string> {
   const foe = await standFoe(lab, kind);
+  // For the misplaced head control, remove immunity so even a boss must crit on its chest.
+  if (canary) Object.assign(foe, { boss: false });
   const trunk = trunkJoint(foe);
   const undo = canary && trunk ? plantHead(foe, trunk) : null;
   const landed: Landed = {
@@ -474,6 +478,13 @@ async function shootKind(
   const pairs: Pair[] = [];
   const headless = HEADLESS[kind];
   try {
+    if (foe.boss) {
+      // Feed the two ordinary Battle Log hits through the same foe as the shots below.
+      const light = foe.takeDamage(189.6), heavy = foe.takeDamage(348.8);
+      if (Math.abs(light - 123.24) > 0.01 || heavy !== 348.8) {
+        return `${kind} armour dealt ${light} and ${heavy}, expected 123.24 and 348.8`;
+      }
+    }
     if (headless && headJoint(foe)) return `the ${kind}, listed as ${headless} with no head, has a head joint`;
     if (headless && canary) return `the canary needs a foe with a head: the ${kind} is ${headless}`;
     for (const skill of skills) {

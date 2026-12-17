@@ -227,7 +227,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     overview: 'The ranger kills from the furthest away and moves the fastest. Every shot is drawn: hold to draw, let go to loose, and a fuller draw flies faster and hits harder. Root the pack in vines, keep it busy with your Strawman, and never let foes reach you.',
     tips: [
       'Draw fully when you can: a full draw is faster and harder.',
-      'Aim for the head: over the shoulder or through the eyes, an aimed shot that strikes a foe\'s head is always a critical hit (not Hailfletch\'s rain), bosses and dummies too.',
+      'Aim for the head over the shoulder or through the eyes. Aimed headshots guarantee a critical hit on ordinary foes and dummies. Against bosses, or with Hailfletch, your usual critical chance applies.',
       'Quarry Mark the toughest foe: everyone hits it harder, and if it dies marked your cooldowns come back.',
       'Snarebloom Arrow roots every foe where it lands: they still strike what they can reach, but take a quarter more from every hit while held. In co-op its vines catch your partners too.',
       'Strawman pulls the common foes off you for a few seconds: shoot them while they gather round it.',

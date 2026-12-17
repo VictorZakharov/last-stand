@@ -6,7 +6,7 @@ import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'the bow\'s and the fists\' headshots (#750: every kind of foe, bosses and the dummy too, stood before the '
     + 'ranger and shot with each aimed shot at the middle of its head and at its chest, his own crit chance put to '
-    + 'nothing: head shots must crit, and body hits must not; top-down checks the dummy by default; '
+    + 'nothing: head shots must crit except on bosses, and body hits must not; top-down checks the dummy by default; '
     + '`--class warrior` punches them with Savage Fists: through the eyes the head punches crit, from outside '
     + 'none) (in full: [`commands/headshots.md`](commands/headshots.md))',
   help: 'the ranger\'s headshots: every kind of foe (the bosses and the training dummy among them) stood alone before '
@@ -14,7 +14,7 @@ export default {
     + 'drawn to '
     + 'full at the middle of its head as drawn (the vertices its head joint moves) and at its chest; his own chance '
     + 'of a critical hit is put to nothing, so a crit is the game judging a headshot. A head shot that misses or '
-    + 'doesn\'t crit and a chest shot that crits are problems. Chest shots must land in close views and on the '
+    + 'crits on a boss or fails to crit on other foes is a problem. Chest shots must never crit and must land in close views and on the '
     + 'dummy in every view. A missed canary is also a problem. '
     + 'With --class warrior, both hands empty, each foe is punched with Savage Fists, the crosshair '
     + 'on its head and on its chest: through the eyes the head punch must strike and crit, the chest punch strike and '

@@ -190,7 +190,17 @@ async function castRound(
   ];
   const tally = `${counted(landed.length, 'hit')} landed, ${listed.length} listed`;
   const head = `  ${what}: ${tally}, in ${counted(lines.length, 'line')}`;
-  return { lines: [head, ...lines.map((line) => `    ${line}`)], problems };
+  // The panel groups volleys. Armour is judged per hit, so keep the
+  // individual damage range from the Battle Log, separating critical hits.
+  const ranges: string[] = [];
+  for (const crit of [false, true]) {
+    const amounts = listed.filter(e => e.crit === crit).map(e => e.amount);
+    if (!amounts.length) continue;
+    const lo = Math.min(...amounts).toFixed(1), hi = Math.max(...amounts).toFixed(1);
+    ranges.push(`${amounts.length} ${crit ? 'critical' : 'normal'} at ${lo === hi ? lo : lo + '–' + hi}`);
+  }
+  const detail = ranges.length ? ['    Per hit: ' + ranges.join(', ')] : [];
+  return { lines: [head, ...detail, ...lines.map((line) => `    ${line}`)], problems };
 }
 
 /** The skills cast held that way: those asked for, or every one he knows and can use with it. */

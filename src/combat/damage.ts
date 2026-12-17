@@ -61,8 +61,7 @@ export interface HitOpts {
   skill: SkillDef;
   /** more chance of a critical hit for this hit than his own (points of a hundred: a punch thrown well) */
   sharp?: number;
-  /** it struck the foe's head (combat/strikes.ts `onHead`: an arrow, #750): always a critical hit, its number
-   *  labelled a headshot */
+  /** It struck the head. Bosses ignore the ranger's guaranteed critical hit. */
   head?: boolean;
   tags?: readonly string[];
   type?: DamageType;
@@ -140,8 +139,9 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   const type: DamageType = opts.type ?? 'arcane';
   const tags = opts.tags ?? [type];
   const by = opts.by;
-  // (a headshot is always a critical hit, whatever his chance)
-  const { amount: rolled, crit } = rollPlayerDamage(by, base, tags, opts.head ? HEADSHOT_SHARP : opts.sharp);
+  // Keep the usual critical roll and any exposed weak spot on a boss.
+  const head = !!opts.head && !(enemy.boss && by.cls.id === 'ranger');
+  const { amount: rolled, crit } = rollPlayerDamage(by, base, tags, head ? HEADSHOT_SHARP : opts.sharp);
   // (a marked foe takes more from everyone: the largest of the marks on it)
   // (and a boss in its weak-spot window, `taken` times as much, more where a shot struck its weak spot:
   // entities/bossKit.ts)
@@ -156,12 +156,12 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   // (a duel's rival is no foe of the host's: its hits go to the hero it stands for, entities/rival.ts)
   // The host calls takeDamage too. Send the roll before armour or Glass Cannon, so each applies only once.
   if (!enemy.standIn) dealtSink?.(enemy, { amount: dealt, roll: amount, crit, type, knock, from: opts.from, chill: opts.chill, freeze: opts.freeze, fling });
-  logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head: !!opts.head });
+  logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head });
   if (!enemy.ally) countDealt(dealt, !enemy.alive);
   // (what he dealt it uses up his Insight of it, and the foe is met: game/insights.ts)
   if (dealt > 0) insightStruck(by, enemy, dealt);
   // everyone sees their own numbers (a rival's is the struck hero's own, as his game worked the hit out)
-  if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, opts.head);
+  if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, head);
   // (a partner struck by friendly fire feeds none of it: game/friendlyFire.ts)
   if (enemy.ally) return dealt;
   if (by.stats.leech > 0 && by.alive) by.heal(dealt * by.stats.leech / 100, true);

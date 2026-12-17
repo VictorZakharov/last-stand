@@ -702,6 +702,7 @@ function updateTarget() {
     life: e.life / e.maxLife,
     // (a guard aimed at is a target as any foe is, named a guard: no boss's bar of its own)
     boss: e.boss && !e.guard,
+    armour: e.bossArmour,
   }, duel);
 }
 
