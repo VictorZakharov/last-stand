@@ -1,20 +1,28 @@
 // The seats arrive one at a time. Both keepers play and both readers pick on a full table.
-export async function wordwatch(pair, lines, pictures) {
+export async function wordwatch(pair, lines, pictures, home = false) {
   const problems = [];
-  const act = (i, action = {}) => pair.call(pair.pages[i], 'coopWordwatch', action);
+  const act = (i, action = {}) => pair.call(pair.pages[i], 'coopWordwatch', { ...action, home });
   const read = () => Promise.all(pair.pages.map((_, i) => act(i)));
   const four = pair.pages.length === 4;
   // The third and fourth pages opened their links after the pair, resetting their wire clocks.
   await pair.resync();
   const places = [[-1.88, -1.9], [-3.2, -3.05], [-4.53, -1.7], [-2.67, -0.35]];
-  await Promise.all(pair.pages.map(page => pair.call(page, 'coopEnterHouse', { id: 'tavern' })));
+  const owner = home ? 1 : 0;
+  if (home) {
+    await act(owner, { invite: true });
+    await pair.run(48);
+    for (const i of pair.pages.keys()) await act(i, { enter: true, visitor: i !== owner });
+  } else await Promise.all(pair.pages.map(page => pair.call(page, 'coopEnterHouse', { id: 'tavern' })));
   for (let i = 0; i < 20 && !(await read()).every(s => s.here); i++) await pair.run(30);
   for (const [i, page] of pair.pages.entries()) {
+    if (home) { await act(i, { stand: true }); continue; }
     const [x, z] = places[i];
     await pair.call(page, 'coopTavernStandAt', { x, z, facing: 0 });
   }
   await pair.run(60);
-  for (const i of pair.pages.keys()) {
+  const order = [...pair.pages.keys()];
+  if (home) [order[0], order[1]] = [order[1], order[0]];
+  for (const i of order) {
     await act(i, { sit: true });
     await pair.run(36);
   }
@@ -22,7 +30,7 @@ export async function wordwatch(pair, lines, pictures) {
   lines.push('Table: ' + (await read()).map(s => s.score).join(' / '));
   for (const i of pair.pages.keys()) await act(i, { role: i });
   await pair.run(68);
-  await act(0, { go: true });
+  await act(owner, { go: true });
   await pair.run(210);
   for (let n = 0; n < 6 && !(await read()).every(s => s.cards.every(Boolean)); n++) await pair.run(24);
   const dealt = await read();
@@ -46,11 +54,12 @@ export async function wordwatch(pair, lines, pictures) {
     await act(reader, { pick: index });
     await pair.run(65);
     const after = await read();
-    if (!after.every(s => s.cards[index]?.endsWith(', revealed') && s.score === after[0].score)) problems.push('Reveal differed on ' + colour);
+    if (!after.every(s => s.cards[index]?.endsWith(', revealed') && s.cards[index] === after[0].cards[index] &&
+      s.score === after[0].score)) problems.push('Reveal differed on ' + colour);
     lines.push(after[0].score);
   }
-  await act(1, { leave: true });
+  await act(1 - owner, { leave: true });
   await pair.run(48);
-  if (!(await act(0)).score.includes('seated')) problems.push('Deal survived a seat leaving');
+  if (!(await act(owner)).score.includes('seated')) problems.push('Deal survived a seat leaving');
   return problems;
 }

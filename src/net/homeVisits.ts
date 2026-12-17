@@ -1,6 +1,7 @@
 // A key lasts for this party. The owner sends only what a visitor can see,
 // directly to those holding a key. No inventory, profile or save is imported.
 import { DECOR_IDS, DISPLAY_MOST, SPOT_IDS } from '../data/decor';
+import { COOP } from '../data/balance';
 import { TROPHIES } from '../data/houses';
 import { on } from '../events';
 import { challengesCleared, challengesNeed, challengeRewardDone } from '../game/challengeReward';
@@ -38,7 +39,7 @@ function share(only?: string): void {
 export function inviteHome(id: string, allow: boolean): void {
   if (!session.peers.has(id) || allow === guests.has(id)) return;
   if (allow) {
-    if (G.mode !== 'menu' || guests.size >= 3) return;
+    if (G.mode !== 'menu' || guests.size >= COOP.villagePlayers - 1) return;
     slot = saveSlot();
     guests.add(id);
   } else {
@@ -87,7 +88,7 @@ function readView(m: Record<string, unknown>, name: string): HomeView | null {
   const records = m.records as RecordsShown | null;
   if (!records || !board(records.bests) || !board(records.feats) || !board(records.left) || !board(records.right)
     || !records.slain || typeof records.slain !== 'object' || Array.isArray(records.slain)
-    || !Array.isArray(m.guests) || m.guests.length > 3 || !m.guests.includes(selfId())
+    || !Array.isArray(m.guests) || m.guests.length >= COOP.villagePlayers || !m.guests.includes(selfId())
     || !m.guests.every(id => typeof id === 'string' && id.length <= 128)
     || !Array.isArray(m.pieces) || m.pieces.length > DISPLAY_MOST
     || typeof m.charge !== 'number' || !Number.isInteger(m.charge) || m.charge < 0 || m.charge > challengesNeed()) return null;

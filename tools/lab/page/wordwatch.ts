@@ -1,6 +1,10 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
 import { emotePlaying } from '../../../src/game/emotes';
-import { frameRect } from '../../../src/core/renderer';
+import { frameRect, stageCamera } from '../../../src/core/renderer';
+import { minimapDrawn } from '../../../src/ui/minimapColumn';
+import { closeCoopRoom, openCoopRoom } from './uiCoopRoom';
+import { guests } from '../../../src/game/home';
+import { closeHomestead } from '../../../src/ui/screens/homestead/homestead';
 import { type Mesh, Vec3 } from './sceneApi.ts';
 import { shot } from './decorShots';
 import { G } from '../../../src/state';
@@ -12,6 +16,14 @@ import { drawnCanvas } from './pixels';
 import { boxOf, middleOf, type Lab, type Pictured, type Report } from './lab';
 import { SCREENS } from './decorMenuText';
 import { builtRoom } from './roomFrame';
+import { goInto, standAt } from './decorStand';
+import { position, readLayout } from '../../../src/game/furniture';
+import { watchPlan } from './wordwatchPlan';
+import { writeHome } from '../../../src/game/rooms';
+import { goUse, villageObject } from '../../../src/game/village';
+import { seatSpot } from '../../../src/world/seats';
+import { fillStools, selectWatch, tableSeat, watchRoom } from '../../../src/world/wordwatchSeats';
+import { furnitureNode } from '../../../src/world/furniture';
 
 async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary: boolean): Promise<void> {
   const was = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
@@ -28,7 +40,7 @@ async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary
       const b = boxOf(card);
       if (b.left < -1 || b.right > innerWidth + 1 || b.top < top.bottom - 1 || b.bottom > bottom.top + 1
           || b.width < 35 || b.height < 35) problems.push(name + ' card out of reach');
-      const paper = builtRoom('tavern').group.getObjectByName('Wordwatch card ' + index)!;
+      const paper = builtRoom(watchRoom()).group.getObjectByName('Wordwatch card ' + index)!;
       const at = paper.getWorldPosition(new Vec3()).project(G.camera);
       const dx = (at.x + 1) * innerWidth / 2 - (b.left + b.width / 2);
       const dy = (1 - at.y) * innerHeight / 2 - (b.top + b.height / 2);
@@ -71,13 +83,13 @@ async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary
 }
 
 function checkDeals(canary: boolean, problems: string[]): void {
-  for (const size of [2, 3, 4]) {
-    const seats = ['Ash', 'Oak', 'Pine', 'Yew'].slice(0, size).map(name => ({ id: name, name }));
+  for (const size of [2, 3, 4, 5, 6, 7, 8]) {
+    const seats = ['Ash', 'Oak', 'Pine', 'Yew', 'Maple', 'Elm', 'Birch', 'Fir'].slice(0, size).map(name => ({ id: name, name }));
     const d = deal(seats);
     if (new Set(d.cards.map(c => c.word)).size !== 25) problems.push('Duplicate word');
     for (const [i, seat] of seats.entries()) {
       const sent = JSON.parse(JSON.stringify(view(d, seat.id))) as ReturnType<typeof view>;
-      if (i === 0 || i === 2 && size === 4) {
+      if (i === 0 || size >= 4 && i % 2 === 0) {
         if (sent.cards.some(c => !c.seal)) problems.push('Missing keeper seal');
       } else {
         if (canary) sent.cards[0].seal = 'sun';
@@ -90,8 +102,8 @@ function checkDeals(canary: boolean, problems: string[]): void {
     const fog = d.cards.findIndex(c => c.seal === 'fog');
     if (play(d, 'Oak', 0, clue) || !play(d, 'Ash', 0, clue) || play(d, 'Ash', 1, pick(fog))
         || play(d, 'Oak', 0, pick(fog)) || !play(d, 'Oak', 1, pick(fog))) problems.push('Out-of-turn action');
-    const next = size === 4 ? 'Pine' : 'Ash';
-    if (!play(d, next, 2, clue) || actor(d) !== size - 1) problems.push('Wrong second seat');
+    const next = size >= 4 ? 'Pine' : 'Ash';
+    if (!play(d, next, 2, clue) || actor(d) !== Math.min(size, 4) - 1) problems.push('Wrong second seat');
     if (view(d, 'Oak').cards.filter(c => c.seal).length !== 1) problems.push('Wrong reveal count');
   }
 }
@@ -117,11 +129,62 @@ function checkTable(playing: boolean, problems: string[], canary = false): void 
   }
 }
 
-export async function watch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
+async function checkInvites(lab: Lab, moments: Pictured[]) {
+  await openCoopRoom(lab, false, true);
+  try {
+    document.querySelector<HTMLButtonElement>('#coop .coop-guests')!.click();
+    await lab.step(20);
+    const rows = document.querySelectorAll<HTMLButtonElement>('#home-rows .home-row');
+    for (const [i, row] of rows.entries()) {
+      if (i < 2) await lab.clickOn(row);
+      else await lab.press('Digit' + (i + 1));
+      await lab.step(2);
+    }
+    await lab.step(10);
+    if (guests.size !== 7 || document.querySelectorAll('#home-rows .invited').length !== 7)
+      throw Error('Invited ' + guests.size + ' guests from ' + rows.length + ' rows');
+    moments.push(await lab.screenNow('Seven invitations'));
+  } finally {
+    closeHomestead();
+    guests.clear();
+    closeCoopRoom();
+  }
+}
+
+async function placeSet(lab: Lab) {
+  await goInto(lab, 'home');
+  const item = villageObject('homeWordwatch')!;
+  const stored = () => item.away?.() && !furnitureNode('wordwatch').visible;
+  if (!position({}, 'wordwatch').stored || !stored()) throw Error('Home set should start in storage');
+  const plan = watchPlan();
+  const saved = readLayout(JSON.parse(JSON.stringify(plan)), 'exact');
+  if (!saved?.wordwatch) throw Error('Lost table on save');
+  writeHome(saved);
+  await lab.step(4);
+  if (item.away?.() || !selectWatch(true)) throw Error('Placed table unavailable');
+  const { x, z } = saved.wordwatch;
+  const chairs = Array.from({ length: 8 }, (_, chair) => ({ chair }));
+  fillStools(chairs);
+  const spots = chairs.map(({ chair }) => {
+    const seat = tableSeat(chair), spot = seat && seatSpot(seat, x, z, G.player.radius);
+    if (!spot || !seat.outline[0].root.visible || Math.abs(Math.hypot(spot.x - x, spot.z - z) - 1.06) > .01)
+      throw Error('Missing or misplaced home seat ' + chair);
+    return [spot.x, spot.z].join();
+  });
+  if (new Set(spots).size !== 8) throw Error('Overlapping seats');
+  fillStools([]);
+  await standAt(lab, ...item.stand, Math.atan2(x - item.stand[0], z - item.stand[1]));
+  stageCamera({ pos: new Vec3(x + 1.1, 2.85, z + 2.2), look: new Vec3(x, .55, z), fov: 46 }, true);
+  return { sit: () => { stageCamera(null, true); goUse(item); }, stored };
+}
+
+export async function watch(lab: Lab, options: { home: boolean; film: boolean; canary: boolean }): Promise<Report> {
   const problems: string[] = [], moments: Pictured[] = [];
   checkDeals(options.canary, problems);
   await lab.abandonRun();
-  await approach(lab);
+  if (options.home && !options.film) await checkInvites(lab, moments);
+  const set = options.home ? await placeSet(lab) : undefined;
+  if (!set) await approach(lab);
   await lab.reduceMotion(false);
   const canvas = document.createElement('canvas');
   canvas.width = innerWidth;
@@ -153,15 +216,19 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
   try {
     setTraceConsent('off');
     putAway();
-    await take(16);
-    checkTable(false, problems, options.canary);
-    if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
-      room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
-      overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
-    }));
-    sitDown();
+    await take(16, set ? 'Home table' : undefined);
+    if (set) set.sit();
+    else {
+      checkTable(false, problems, options.canary);
+      if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
+        room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
+        overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
+      }));
+      sitDown();
+    }
     await take(55, 'deal');
-    checkTable(true, problems);
+    if (!set) checkTable(true, problems);
+    if (set && minimapDrawn()) problems.push('Homestead minimap covers the cards');
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
     if (!words) throw Error('No Wisp clue at the table');
@@ -172,7 +239,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     const picks = new Set([...targets, cells()[2], cells()[0]]);
     for (const [index, card] of Array.from(picks).entries()) {
       const slot = cells().indexOf(card);
-      const paper = builtRoom('tavern').group.getObjectByName('Wordwatch card ' + slot)!;
+      const paper = builtRoom(watchRoom()).group.getObjectByName('Wordwatch card ' + slot)!;
       const home = paper.getWorldPosition(new Vec3()), at = new Vec3();
       let drift = 0;
       checkSlot = () => {
@@ -210,12 +277,18 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       if (!card.ariaLabel?.includes(index < 2 ? 'Sun, revealed' : ', revealed')) problems.push('Word missed by click');
       if (index === 1 && !part('score').textContent?.includes('2/8')) problems.push('Pair did not score');
     }
-    await lab.clickOn(part('drinks'));
-    await lab.step(12);
-    if (part('cover').classList.contains('hidden')) problems.push('Drinks did not open');
-    if (!options.film) moments.push(await lab.screenNow('drinks'));
-    part('back').click();
-    await lab.step(4);
+    if (set) {
+      part('drinks').click();
+      if (!part('drinks').classList.contains('hidden') || !part('cover').classList.contains('hidden'))
+        problems.push('Drinks available at home');
+    } else {
+      await lab.clickOn(part('drinks'));
+      await lab.step(12);
+      if (part('cover').classList.contains('hidden')) problems.push('Drinks did not open');
+      if (!options.film) moments.push(await lab.screenNow('drinks'));
+      part('back').click();
+      await lab.step(4);
+    }
     const gestures = ['wave', 'cheer', 'clap', 'think', 'nod', 'shake'];
     for (const [i, id] of gestures.entries()) {
       if (i === 0) await lab.step(1, () => ({ keys: ['x'] }));
@@ -243,7 +316,11 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     lab.drawing = drawing;
     await lab.reduceMotion(true);
     part('leave').click();
+    if (set) {
+      writeHome({});
+      if (!set.stored()) problems.push('Stored set still available');
+    }
   }
-  checkTable(false, problems);
-  return { text: 'Checked 2, 3 and 4 seats, private views, turns, two Wisp picks and all six reactions.\n' + reaches.join('\n'), problems, moments };
+  if (!set) checkTable(false, problems);
+  return { text: watchRoom() + ' · Checked 2–8 seats, private views, turns, two Wisp picks and all six reactions.\n' + reaches.join('\n'), problems, moments };
 }

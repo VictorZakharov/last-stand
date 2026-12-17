@@ -39,7 +39,7 @@ export function seatChoices({ seats }: Table): void {
   root('seats').querySelector('.ww-heading')!.textContent = n < 2 ? 'Gather your party' : 'Choose your role';
   if (n < 2) {
     teams.append(line('copy', n ? 'Invite your party to use this table. Two or three players work together. Four or more play in two teams.'
-      : 'Waiting for your host to open the hearth table.'));
+      : 'Waiting for your host to open the table.'));
   } else for (const side of n >= 4 ? ['sun', 'moon'] : ['sun']) {
     const team = line('team ' + side);
     const title = line('team-head');

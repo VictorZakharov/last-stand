@@ -113,9 +113,11 @@ export function placeHero(at: { x: number; z: number; facing: number }): void {
   updateCamera(0, p.pos, p.framedHeight(), p.obj.position.y);
 }
 
-/** offsets from a room's entry spot (`insideOf`) by guest slot (1..3), offset from `(0, 0)` so guests never stack
+/** offsets from a room's entry spot (`insideOf`) by guest slot (1..7), offset from `(0, 0)` so guests never stack
  *  on a host at the doorway or on each other, compact enough for every house and kept clear by `resolveWorld` */
-const JOIN_SPOTS: readonly [number, number][] = [[-0.85, 0.25], [0.85, 0.25], [0, -0.85]];
+const JOIN_SPOTS: readonly [number, number][] = [
+  [-.85, .25], [.85, .25], [0, -.85], [-.85, -.75], [.85, -.75], [-.45, -1.65], [.45, -1.65],
+];
 
 /** A house entry deferred while the hall of heroes is open (e.g. a first-visit invitee picking a hero): applied once
  *  the hall closes (`enterPendingRoom`). */

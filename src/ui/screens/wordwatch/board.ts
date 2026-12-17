@@ -9,9 +9,9 @@ import { tap, TAP_MS } from './tap';
 import { cardBack, frame } from './frame';
 import { on } from '../../../events';
 import { mergeChildren } from '../../../world/stillMerge';
-import { tableSeat } from '../../../world/wordwatchSeats';
-import { myPlace } from './table';
 import { TABLES } from '../../../data/tavern';
+import { showHomeBacks, tableSeat, watchRoom, watchTable } from '../../../world/wordwatchSeats';
+import { myPlace } from './table';
 import { SEALS, SIDE } from '../../../data/wordwatch';
 import { G } from '../../../state';
 import { actor, type Card, type View } from './rules';
@@ -30,6 +30,7 @@ const tones = { sun: '#a53c13', moon: '#0c527e', fog: '#484039', crow: '#50205e'
 // without touching Bertram's shared ledger or hiding the mug while held.
 const stowed = new Set<Node>();
 export function clearTable(active: boolean): void {
+  if (watchRoom() === 'home') return showHomeBacks(!active);
   if (!active) {
     for (const mesh of stowed) mesh.visible = true;
     stowed.clear();
@@ -37,7 +38,7 @@ export function clearTable(active: boolean): void {
   }
   const keep = G.arena.rooms.tavern?.tavern?.();
   if (!keep) return;
-  const t = TABLES.partyTable;
+  const t = watchTable();
   for (const m of keep.mugs.mugs) {
     const mesh = keep.mugMesh(m.id), p = m.place;
     if (p.at === 'table' && Math.hypot(p.x - t.x, p.z - t.z) < 0.8) {
@@ -213,8 +214,6 @@ function makeBoard() {
   const cards: ReturnType<typeof makeCard>[] = [];
   group.add(backs);
   group.scale.setScalar(printScale);
-  const t = TABLES.partyTable;
-  group.position.set(t.x, t.top + 0.019, t.z);
   const fit = (scale: number) => {
     group.scale.z = printScale * scale;
     for (const card of cards) card.fit(scale);
@@ -248,6 +247,8 @@ on('roomShown', room => {
     return;
   }
   board ??= makeBoard();
+  const t = TABLES.partyTable;
+  board.group.position.set(t.x, t.top + .019, t.z);
   G.arena.roomOf('tavern').group.add(board.group);
 });
 let landed = 0, struck = false;
@@ -293,10 +294,15 @@ export function showCards(v?: View): void {
     dealtAt = -Infinity;
     tapping = over = -1;
     board?.rest();
+    // The stored furniture has its own idle cards. Only the tavern keeps this board out.
+    if (watchRoom() === 'home') board?.group.removeFromParent();
     return;
   }
   board ??= makeBoard();
   board.play();
+  const room = G.arena.roomOf(watchRoom()).group, t = watchTable();
+  board.group.position.set(t.x, t.top + .019, t.z);
+  if (!board.group.parent) room.add(board.group);
   const fresh = v.round !== current?.round;
   began = performance.now();
   tapping = still() || fresh || !v.cards[v.last]?.shown ? -1 : v.last;
@@ -322,7 +328,7 @@ export function focusTable(cut = false): void {
   // A full screen of pale paper trips the tavern's local exposure control.
   // Keep ink equally dark in every row, and release it on orbit or exit.
   holdAdaptation(!!current && !orbit);
-  const room = G.arena.roomOf('tavern').group, table = TABLES.partyTable;
+  const room = G.arena.roomOf(watchRoom()).group, table = watchTable();
   const layout = grid();
   const center = table.z + (current && !orbit ? layout.offset * printScale : 0);
   const look = room.localToWorld(new Vec3(table.x, table.top + 0.019, center));

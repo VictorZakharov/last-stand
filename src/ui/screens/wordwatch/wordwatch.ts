@@ -1,12 +1,13 @@
 // The round table beside the hearth, a dialog so Escape and walking away both give back the camera.
-import { fillStools, tableSeat } from '../../../world/wordwatchSeats';
+import { fillStools, selectWatch, tableSeat, watchMoved, watchRoom, watchTable } from '../../../world/wordwatchSeats';
+import { inOwnHouseRoom } from '../../../game/home';
 import { wasPressed } from '../../../core/input';
 import { EMOTE } from '../../../data/emotes';
 import { emotePlaying, stopEmote } from '../../../game/emotes';
 import { handsFree, tableEmotes } from '../../tableEmotes';
 import { aleBoost } from '../../../game/aleBoost';
 import { seatSpot } from '../../../world/seats';
-import { BREW_IDS, BREWS, TABLES, type BrewId } from '../../../data/tavern';
+import { BREW_IDS, BREWS, type BrewId } from '../../../data/tavern';
 import { drinkChoice } from '../../../game/drinkChoice';
 import { G } from '../../../state';
 import { stageCamera } from '../../../core/renderer';
@@ -38,7 +39,7 @@ let order: BrewId | undefined, orderedAt = 0, collectedAt = 0;
 function sitOnStool(): void {
   const me = myPlace();
   if (!me || G.player.sitting.guided) return;
-  const t = TABLES.partyTable;
+  const t = watchTable();
   const chair = tableSeat(me.chair);
   const spot = chair && seatSpot(chair, t.x, t.z, G.player.radius);
   if (spot) {
@@ -257,9 +258,9 @@ function update(t: Table): void {
   word().value = '';
   count = 1;
   label('number', '× 1');
-  const deal = host() && (!isHost() || ready(t.seats)) && !locked();
+  const deal = host() && (!(isHost() || isGuest()) || ready(t.seats)) && !locked();
   toggle('go', !v || v.result ? deal : clue || myTurn(v) && v.left < v.count);
-  label('go-label', !v ? 'Deal' : v.result ? isHost() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'Stop');
+  label('go-label', !v ? 'Deal' : v.result ? isHost() || isGuest() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'Stop');
   const prompt = el('console');
   prompt.classList.toggle('giving', clue);
   prompt.classList.toggle('sun', v?.turn === 'sun');
@@ -273,7 +274,7 @@ function update(t: Table): void {
     label('place', t.seats.length + ' / ' + capacity() + ' seated');
     label('turn', !t.seats.length ? 'Waiting for the host at this table' :
       locked() ? 'Shuffling the deck…' : t.seats.length >= 4 ? 'Sun vs Moon' : 'Co-operative watch');
-    label('hint', deal ? 'Ready to deal' : isGuest() ? 'Waiting for the host' : 'Waiting for players');
+    label('hint', deal ? 'Ready to deal' : !host() ? 'Waiting for the host' : 'Waiting for players');
   } else {
     el('turn').classList.toggle('moon', v.turn === 'moon');
     el('turn').classList.toggle('sun', v.turn === 'sun');
@@ -312,8 +313,10 @@ function submit(): void {
   move({ kind: 'clue', word: value, count });
 }
 
+const atHome = () => !!G.arena.room && inOwnHouseRoom(G.arena.room);
 function open(): void {
-  if (seated()) return;
+  if (seated() || !selectWatch(atHome())) return;
+  toggle('drinks', watchRoom() === 'tavern');
   document.getElementById('wordwatch')!.classList.remove('hidden');
   sit(update);
 }
@@ -371,7 +374,7 @@ function init(): void {
   };
   el('leave').onclick = exitSeat;
   el('end').onclick = close;
-  el('drinks').onclick = () => details('Drinks');
+  el('drinks').onclick = () => { if (watchRoom() === 'tavern') details('Drinks'); };
   cameraControls();
   aboveKeyboard(document.getElementById('wordwatch')!, word());
   window.addEventListener('resize', () => { if (seated()) { focusTable(); syncView(); } });
@@ -382,10 +385,11 @@ villageUse('wordwatch', { use: open, shows: seated, leave: close });
 dialog({ open: seated, close: () => panel ? details('') : exitSeat() });
 screen({ init, frame() {
   if (!seated()) return;
-  if (G.mode !== 'menu' || G.arena.room !== 'tavern' || !connected()) close();
+  const here = watchRoom() === 'home' ? atHome() && !watchMoved() : G.arena.room === 'tavern';
+  if (G.mode !== 'menu' || !here || !connected()) close();
   else {
     sitOnStool();
-    service();
+    if (watchRoom() === 'tavern') service();
     updateReactions();
     clearTable(true);
     animateCards();

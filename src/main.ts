@@ -1582,7 +1582,7 @@ function update(dt: number, draw = true): void {
     // out of doors and in the Homestead, whose rooms it maps)
     const besideBag = villageActive() && !!panelsOpen() && !villageCardOf() && minimapBesideBag()
       && (!G.arena.room || roomMapped(G.arena.room));
-    const indoors = villageActive() && !villageCardOf() && !!G.arena.room && (!panelsOpen() || besideBag);
+    const indoors = villageActive() && !villageCardOf() && !!G.arena.room && !idOpen('wordwatch') && (!panelsOpen() || besideBag);
     updateVillageMinimap(dt, villageOut || (besideBag && !G.arena.room), indoors);
     updateCrestBlow(dt, revealed && G.mode === 'menu' && G.arena.place === 'village' && !heroSelectOpen(), villageMapOpen());
   }

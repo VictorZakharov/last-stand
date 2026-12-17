@@ -1,10 +1,11 @@
 # Wordwatch
 
-Use the round table by the Ember & Oak hearth. Leave the board and matching backs out between deals. Chess has its own small table.
+Use the round table by the Ember & Oak hearth or the free Wordwatch set in Homestead storage. Leave the board and matching backs out between deals. Only the tavern serves drinks. Chess has its own small table.
 
 ## Notes by module
 
 - `art.ts` paints the team miniatures and icons. Vary their shared atlas keys by shape and palette only. Use syncView for responsive visibility since the kit excludes `apart` elements even when their media rule is off. Check both the role picker and active roster with lab wordwatchpreview --eight.
+- `board.ts` reuses the same prints and camera across venues. Resolve the room and table on every opening. The homeowner coordinates their invited players, even as a guest of the party. Check seven invitations, placement, seats, private views, plays and storage with `npm run lab -- wordwatch --home`. Check the guest-owned table over a link with `npm run lab -- coop --scenarios wordwatch-home`.
 - `board.ts` retains 25 procedural prints at 432 × 188. Fit uppercase serif words by font size alone and compensate for the current row depth when painting. A stroke closed the counters at phone size and canvas maxWidth squeezed long words such as Schoolhouse. Hold exposure adaptation in Board only. A screen full of pale cards darkened the central rows. Release on orbit and exit. Reduce motion skips the stack and the reach. Only a publicly revealed seal can trigger its sound. Stow resting mugs while seated and leave the ledger intact.
 - `frame.ts`: keep the felt out of the sharp lettering pass. It sorts by face centre, so the cloth covered the far rows at low resolution in Room view. The idle backs share a single print independent of the deal. Detach the private faces on leaving and restore the fixed table depth. Check both transitions with lab wordwatch and the full table with lab wordwatchpreview --eight (two browser clients, six lightweight socket guests).
 - `layout.ts` fits the frame between the toolbar and three-part footer. Narrow screens keep scores in the toolbar. Camera and hit cells use the same grid in CSS pixels. Lab wordwatch projects each card to check the target after resizing. Keep the far row within a seated arm's reach.

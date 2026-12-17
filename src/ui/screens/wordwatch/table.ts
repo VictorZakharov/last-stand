@@ -1,5 +1,7 @@
-// One table per party. The host arranges seats. Only the Sun keeper holds the master deal.
+// The homeowner arranges seats at home, the party host at the tavern. Only the Sun keeper holds the master deal.
 import { privateTableSize, hostOf, partnersInTavern, selfId, sendPeer, session } from '../../../net/session';
+import { inOwnHouse, sharesHome, visiting } from '../../../game/home';
+import { watchRoom } from '../../../world/wordwatchSeats';
 import { isGuest, isHost } from '../../../net/role';
 import { onMessages } from '../../../net/messages';
 import { actor, complete, deal, keeper, play, view, type Deal, type Move, type Seat, type View } from './rules';
@@ -14,12 +16,21 @@ let refresh: (t: Table) => void;
 let state: Table = { seats: [] };
 let retry = 0;
 let limit = 4;
+const tableOwner = () => watchRoom() === 'home' ? visiting || local : isGuest() ? hostOf() : local;
+const together = (id: string) => {
+  if (watchRoom() === 'tavern') return partnersInTavern().some(s => s.id === id);
+  const peer = session.peers.get(id);
+  return !!peer?.player && !peer.inRun && inOwnHouse(peer.room) && sharesHome(local, id, peer.visiting ?? '');
+};
+function sendAtTable(message: Record<string, unknown>, id: string): void {
+  if (together(id)) sendPeer(watchRoom() === 'home' ? { ...message, home: owner } : message, id);
+}
 export const capacity = () => limit;
 export function resizeTable(n: number): boolean {
   if (!sitting || !host() || round || n < state.seats.length || n < 4 || n > 8) return false;
-  if (session.max === 4 && session.kind === 'private') {
+  if (isHost() && session.max === 4 && session.kind === 'private') {
     if (!privateTableSize(n)) return false;
-  } else if (n > session.max) return false;
+  } else if (n > Math.max(session.max, session.peers.size + 1)) return false;
   limit = n;
   roster(state.seats);
   return true;
@@ -41,7 +52,7 @@ function publish(only?: string): void {
     if (id === local) {
       state = { seats: state.seats, game };
       refresh(state);
-    } else sendPeer({ t: 'watchBoard', game }, id);
+    } else sendAtTable({ t: 'watchBoard', game }, id);
   }
 }
 
@@ -57,12 +68,12 @@ function receive(seats: Place[], key: string): void {
 }
 
 function roster(seats: Place[], key = ''): void {
-  for (const s of seats) if (s.id !== local) sendPeer({ t: 'watchSeats', seats, key, limit }, s.id);
+  for (const s of seats) if (s.id !== local) sendAtTable({ t: 'watchSeats', seats, key, limit }, s.id);
   receive(seats, key);
 }
 
 function request(kind: string, role = -1): void {
-  if (owner) sendPeer({ t: 'watchPlay', kind, role, round }, owner);
+  if (owner) sendAtTable({ t: 'watchPlay', kind, role, round }, owner);
 }
 
 export function sit(update: typeof refresh): void {
@@ -70,21 +81,21 @@ export function sit(update: typeof refresh): void {
   refresh = update;
   sitting = true;
   local = selfId() || 'solo';
-  owner = isGuest() ? hostOf() : local;
-  const seats = isGuest() ? [] : [{ id: local, name: session.tag || 'You', role: -1, chair: 0 }];
+  owner = tableOwner();
+  const seats = host() ? [{ id: local, name: session.tag || 'You', role: -1, chair: 0 }] : [];
   state = { seats };
   retry = performance.now();
-  if (isGuest()) request('sit');
+  if (!host()) request('sit');
   if (!isGuest() && !isHost()) start();
   else refresh(state);
 }
 
 export function leave(): void {
   if (!sitting) return;
-  if (host() && limit > 4) privateTableSize(4);
+  if (host() && isHost() && limit > 4) privateTableSize(4);
   limit = 4;
   if (!host()) request('leave');
-  else for (const s of state.seats.slice(1)) sendPeer({ t: 'watchSeats', closed: true }, s.id);
+  else for (const s of state.seats.slice(1)) sendAtTable({ t: 'watchSeats', closed: true }, s.id);
   sitting = false;
   master = undefined;
   round = '';
@@ -105,7 +116,7 @@ export function claim(role: number): void {
 
 export function start(): void {
   if (!host() || !sitting || locked()) return;
-  if (!isHost()) {
+  if (!isHost() && !isGuest()) {
     master = deal(state.seats);
     round = master.round;
     publish();
@@ -118,7 +129,7 @@ export function move(m: Move): void {
   if (!game || actor(game) !== mySeat()) return;
   if (master) {
     if (play(master, local, game.revision, m)) publish();
-  } else sendPeer({ t: 'watchPlay', kind: 'move', move: m, round, revision: game.revision }, game.seats[0].id);
+  } else sendAtTable({ t: 'watchPlay', kind: 'move', move: m, round, revision: game.revision }, game.seats[0].id);
 }
 
 function remove(id: string): void {
@@ -147,8 +158,8 @@ function valid(seats: Seat[], game: View): boolean {
 }
 
 onMessages(['watchPlay', 'watchBoard', 'watchSeats'], (m, from, player) => {
-  if (!sitting || !player) return;
-  if (m.t === 'watchSeats' && isGuest() && from === owner && from === hostOf()) {
+  if (!sitting || !player || m.home !== (watchRoom() === 'home' ? owner : undefined) || !together(from)) return;
+  if (m.t === 'watchSeats' && !host() && from === owner) {
     if (m.closed) return receive([], '');
     const list = m.seats as Place[];
     if (typeof m.key === 'string' && validSeats(list) && (!m.key || ready(list)) &&
@@ -171,9 +182,8 @@ onMessages(['watchPlay', 'watchBoard', 'watchSeats'], (m, from, player) => {
     if (m.kind === 'sync') return publish(from);
     if (m.kind === 'move' && play(master, from, m.revision as number, m.move as Move)) publish();
   }
-  if (!isHost() || !host()) return;
+  if (!host()) return;
   if (m.kind === 'leave') return remove(from);
-  if (!partnersInTavern().some(s => s.id === from)) return;
   const seats = state.seats;
   if (m.kind === 'claim' && m.round === round) choose(from, m.role as number);
   if (m.kind !== 'sit' || seats.some(s => s.id === from) || seats.length >= limit || round) return;
@@ -184,15 +194,16 @@ onMessages(['watchPlay', 'watchBoard', 'watchSeats'], (m, from, player) => {
 });
 
 export function connected(): boolean {
-  if ((selfId() || 'solo') !== local || (isGuest() ? hostOf() : local) !== owner) return false;
+  if ((selfId() || 'solo') !== local || tableOwner() !== owner) return false;
   if (performance.now() - retry < 1000) return true;
   retry = performance.now();
-  if (isGuest() && !state.seats.length) request('sit');
+  if (!host() && !state.seats.length) request('sit');
   // The first private view can beat the host's seating notice on another connection.
-  if (round && !state.game && dealer()) sendPeer({ t: 'watchPlay', kind: 'sync', round }, dealer()!);
-  if (isHost()) {
-    const here = partnersInTavern();
-    for (const s of state.seats.slice(1)) if (!here.some(p => p.id === s.id)) remove(s.id);
+  if (round && !state.game && dealer()) sendAtTable({ t: 'watchPlay', kind: 'sync', round }, dealer()!);
+  if (host()) {
+    for (const s of state.seats.slice(1)) if (!together(s.id)) remove(s.id);
+  } else if (state.seats.length && !together(owner)) {
+    receive([], '');
   }
   return true;
 }

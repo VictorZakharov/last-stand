@@ -50,7 +50,7 @@ export default {
         'watch-join',
         'wave-down',
         'swarm', 'outline-battle',
-        'rootmother', 'rootcage', 'rootburrow', 'stag', 'tavern', 'tavern-recovery', 'wordwatch', 'hidden-host',
+        'rootmother', 'rootcage', 'rootburrow', 'stag', 'tavern', 'tavern-recovery', 'wordwatch', 'wordwatch-home', 'hidden-host',
       ],
       help: 'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, '
         + 'outline-battle alone (the partner through a swarm, with the outline on and off), '
@@ -105,6 +105,7 @@ export default {
         + 'swarm alone: a dense wave with host-only Bulwark physics, guest copies, hits, kills and loot; '
         + 'hidden-host alone: a wave started on worker ticks while the host is hidden; '
         + 'wordwatch alone: each seat at the tavern table plays, with --party 4 for rival teams; '
+        + 'wordwatch-home alone: a partner invites the host to play in their furnished Homestead; '
         + 'tavern-recovery alone: joining with a mug held, then its holder disconnecting; '
         + 'server alone: a run\'s fight on our server (the room\'s third party), the host\'s game its guest; '
         + 'tavern alone: the keeper and his mugs as the host rules them, a guest served, '

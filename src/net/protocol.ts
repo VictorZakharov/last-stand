@@ -35,6 +35,7 @@ const PARTS = [
   'home-2: invitations, guest lists and display snapshots on ctl, Homestead owner and War Table stance on pl',
   'home-exhibits-1: equipped appearances on the Homestead displays',
   'home-furniture-5: homeKey includes carpets, interchangeable beds and loft tables',
+  'home-wordwatch-1: seven invited guests and house-specific Wordwatch messages',
   'host-handover-1: the room handed on as its host leaves, the relay naming its heir with the leave: the heir hosts the room and its run\'s fight, the others follow it, a host no longer slot 0 (net/hostHandover.ts)',
   'houses-1: a house said by its index in ROOM_IDS, now in the order of its file in data/houses/',
   'invite-version-1: a friend\'s presence says its page\'s build, so a page that says none is of an older version (net/version.ts)',

@@ -9,7 +9,7 @@ import { glowsKept, keepGlows } from '../doorGlow';
 import { keepPages, pagesKept } from '../parchments';
 import { keepStillShadows, stillShadowsKept } from '../propKit';
 import { keepShadowsOnly, shadowsOnlyKept } from '../culling';
-import { keepStools, stoolsKept } from '../wordwatchSeats';
+import { homeSetKept, keepHomeSet, keepStools, stoolsKept } from '../wordwatchSeats';
 import { keepTables, tablesKept } from '../chessTable';
 import { keepShelfBooks, shelfBooksKept } from '../homeFurniture';
 import { plainSlipware, setPlainSlipware } from '../slipware';
@@ -56,6 +56,7 @@ const CARRIERS: Record<string, Carrier<never>> = ({
   crystalsGrown: carrier(crystalsGrownKept, (kept: typeof CRYSTALS_GROWN) => keepList(CRYSTALS_GROWN, kept)),
   doorGlows: carrier(glowsKept, keepGlows),
   furniture: carrier(piecesKept, keepPieces),
+  homeSet: carrier(homeSetKept, keepHomeSet),
   pages: carrier(pagesKept, keepPages),
   // (the library's alone: another house's build leaves it as it was)
   scrollShelf: carrier(() => ({ ...shelf }), (kept: typeof shelf) => { if (kept.glow) Object.assign(shelf, kept); }),

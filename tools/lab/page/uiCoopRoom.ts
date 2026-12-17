@@ -64,7 +64,7 @@ function mockPartner(slot: number, tag: string, clsId: string, colour: string, b
   };
 }
 
-export async function openCoopRoom(lab: Lab, touch = false): Promise<void> {
+export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false): Promise<void> {
   if (touch && !document.body.classList.contains('touch')) {
     await lab.tap({ x: innerWidth * TAP_AT.x, y: innerHeight * TAP_AT.y });
     await lab.step(TOUCH_FRAMES);
@@ -80,7 +80,7 @@ export async function openCoopRoom(lab: Lab, touch = false): Promise<void> {
   session.status = 'joined';
   session.code = 'ZCGMS';
   session.tag = 'Test';
-  session.max = 4;
+  session.max = fullVillage ? 8 : 4;
   G.player.slot = 1;
   session.peers.clear();
   const host = mockPartner(0, 'Neolisk', 'mage', 'purple', 12);
@@ -88,6 +88,10 @@ export async function openCoopRoom(lab: Lab, touch = false): Promise<void> {
   const third = mockPartner(2, 'LongPartnerTag16', 'warrior', 'gold', 24);
   (session.peers as Map<string, unknown>).set(host.id, host.peer);
   (session.peers as Map<string, unknown>).set(third.id, third.peer);
+  if (fullVillage) for (const [i, name] of ['Rowan', 'Yew', 'Birch', 'Pine', 'Fir'].entries()) {
+    const guest = mockPartner(i + 3, name, 'ranger', 'green', 14);
+    (session.peers as Map<string, unknown>).set(guest.id, guest.peer);
+  }
   openCoop(true);
   renderCoop();
   await lab.step(1);

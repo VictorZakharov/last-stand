@@ -10,7 +10,7 @@ const LOW = mediaQuery('(max-height: 360px)');
 
 export const HOME_SHEET: Sheet = [
   ...PARTY_FRAME,
-  { at: '#homestead .home-box', box: () => ({ width: Math.min(590, windowShare(.94).w),
+  { at: '#homestead .home-box', box: () => ({ width: Math.min(590, windowShare(.94).w), maxHeight: windowShare(.96).h,
     gap: SHORT() ? 4 : 10, padding: SHORT() ? [9, 18] : [18, 24, 20, 24] }) },
   sceneLight,
   { at: '.home-scene', flex: true, paint: hearth, box: () => {
@@ -19,7 +19,8 @@ export const HOME_SHEET: Sheet = [
   } },
   { at: '#home-title', flex: true, box: { direction: 'row', justify: 'center' } },
   { at: '#home-title svg', picture: () => SHORT() ? [224, 33] : [300, 44] },
-  { at: '#home-rows', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 3 : 6 }) },
+  { at: '#home-rows', flex: true, scrolls: true, box: () => ({ direction: 'column', gap: SHORT() ? 3 : 6,
+    minHeight: 0, shrink: 1, overflow: 'scroll' }) },
   { at: '.home-row', flex: true, hits: true, paint: place, marks: warmEdge,
     box: () => ({ direction: 'row', alignItems: 'center', minHeight: Math.max(SHORT() ? 44 : 72, TOUCH() ? finger(42) : 0),
       padding: SHORT() ? [3, 10] : [6, 16], gap: SHORT() ? 10 : 14 }),
