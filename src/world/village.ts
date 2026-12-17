@@ -17,6 +17,7 @@ import { rustLook } from '../engine/custom';
 import { pavingLook } from '../engine/looks/paving';
 import { LanternPools } from '../engine/looks/lanternPools';
 import { hallStone } from '../engine/looks/hallStone';
+import { dressHallFront } from './hallFront';
 import { villageSkyMaterial } from './skyNodes';
 import {
   AdditiveBlending, Attribute, BackSide, Box3, boundsOf, CanvasTexture, CatmullRom3, Color, DoubleSide, Euler, floats, Geometry,
@@ -1633,6 +1634,7 @@ function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: 
   scene.add(beam);
   block(beam, half * 2, COLONNADE.lintel, HALL.beamDeep, X, y0 + HALL.beamFoot, HALL.beamZ, M.coping);
   const roof = hallRoof(scene, M, y0 + eaves, back, front);
+  dressHallFront(roof, beam, frontWall, M.coping, ROOF.rise, DOOR.frame);
   fadesWhole(roof, 'hallRoof');
   // (the doorway first, its frame and leaves, a kind of their own that never goes whole: the wall's pass leaves
   // them be. From play, "completely thinning the wall works for walls without entrance... but if there is a gap...
